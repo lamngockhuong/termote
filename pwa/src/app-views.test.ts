@@ -16,6 +16,9 @@ import {
 import { tFor } from './i18n/i18n-context'
 import { addShellRun, clearShellRuns } from './utils/shell-chat'
 
+// Where a test's commands were typed: at a bare $ prompt, the text's start
+const AT = { prompt: '$', before: [] as string[] }
+
 const ctx: ViewContext = {
   mux: { backend: 'tmux', caps: { clientSideSelect: false, copyMode: true } },
   session: { id: '1', name: 'Shell', icon: '💻', description: '' },
@@ -203,7 +206,7 @@ describe('app views', () => {
     }
     // No command run from it yet
     expect(shellChatOffered(busy)).toBe(false)
-    addShellRun('%1', 'sleep 30')
+    addShellRun('%1', 'sleep 30', AT)
     try {
       expect(shellChatOffered(busy)).toBe(true)
       expect(chatAvailable(busy)).toBe(true)
@@ -231,21 +234,21 @@ describe('app views', () => {
       ).toBe(false)
       // tmux naming the pane only by its tab (no %N): not offered, the read
       // and the typing would reach whichever pane has the focus
-      addShellRun('@1', 'sleep 30')
+      addShellRun('@1', 'sleep 30', AT)
       expect(
         shellChatOffered({
           ...busy,
           session: { ...busy.session, paneId: '@1' },
         }),
       ).toBe(false)
-      // Another backend names its panes exactly
+      // No other backend reads the cursor
       expect(
         shellChatOffered({
           ...busy,
           mux: { ...busy.mux, backend: 'herdr' },
           session: { ...busy.session, paneId: '@1' },
         }),
-      ).toBe(true)
+      ).toBe(false)
     } finally {
       clearShellRuns('@1')
       clearShellRuns('%1')

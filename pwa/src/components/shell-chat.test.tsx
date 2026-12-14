@@ -5,11 +5,17 @@ import type { KeysOutcome } from '../hooks/use-mux-api'
 import { signedOut } from '../utils/files-persist'
 import {
   addShellRun,
+  rememberPrompt,
   resetShellRunsForTest,
   shellRuns,
   updateShellRun,
 } from '../utils/shell-chat'
-import { runShellCommand, ShellChat } from './shell-chat'
+import { MAX_KEYS_BYTES, runShellCommand, ShellChat } from './shell-chat'
+
+// Where a test's commands were typed: at a bare $ prompt, the text's start
+const AT = { prompt: '$', before: [] as string[] }
+// The cursor at the end of the pane's last line
+const END = { col: 0, row: 0, atEnd: true }
 
 const mockText = vi.fn()
 const mockKeys = vi.fn()
@@ -19,7 +25,13 @@ vi.mock('../hooks/use-mux-api', async (orig) => ({
   typeKeys: (...a: unknown[]) => mockKeys(...a),
 }))
 
-const PANE = 'w1:p1'
+const PANE = '%1'
+// The pane's text with the cursor at the end of its last line (the server
+// reads it, tmux only)
+const atEnd = (text: string) => ({
+  text,
+  cursor: { col: 0, row: 0, atEnd: true },
+})
 const showView = vi.fn()
 
 function show(
@@ -48,40 +60,88 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('runShellCommand', () => {
-  it('types the command with Enter into the pane itself, at an empty prompt, and keeps it as a run', async () => {
-    mockText.mockResolvedValue({ text: 'old\nme@box:~$ \n\n' })
+  it('types the command with Enter into the pane itself, at a prompt confirmed empty, and keeps it as a run', async () => {
+    rememberPrompt(PANE, 'me@box:~$')
+    mockText.mockResolvedValue(atEnd('old\nme@box:~$\n\n'))
     mockKeys.mockResolvedValue('typed')
     await expect(runShellCommand(PANE, 'ls')).resolves.toBeNull()
-    expect(mockKeys).toHaveBeenCalledWith(PANE, 'ls\r')
+    // Both requests are bounded, so the composer never waits for ever
+    expect(mockText).toHaveBeenCalledWith(PANE, 50, expect.any(AbortSignal))
+    expect(mockKeys).toHaveBeenCalledWith(PANE, 'ls\r', expect.any(AbortSignal))
     expect(shellRuns(PANE).map((r) => r.command)).toEqual(['ls'])
   })
 
+  it('refuses a command longer than the keys route takes, Enter included', async () => {
+    rememberPrompt(PANE, '$')
+    mockText.mockResolvedValue(atEnd('$'))
+    mockKeys.mockResolvedValue('typed')
+    await expect(
+      runShellCommand(PANE, 'x'.repeat(MAX_KEYS_BYTES)),
+    ).resolves.toBe('tooLong')
+    // Bytes, not characters: 2048 two-byte letters and Enter
+    await expect(runShellCommand(PANE, 'é'.repeat(2048))).resolves.toBe(
+      'tooLong',
+    )
+    expect(mockText).not.toHaveBeenCalled()
+    await expect(
+      runShellCommand(PANE, 'x'.repeat(MAX_KEYS_BYTES - 1)),
+    ).resolves.toBeNull()
+  })
+
   it('never adds a command to text already on the command line', async () => {
-    for (const text of [
-      '$ echo ',
-      "$ printf 'P:%s\\n' ",
-      // Typed text that ends as a prompt does
-      '$ echo $',
-      '$ echo >',
-      'me@box:~$ ls #',
-      // A continuation prompt
-      '>',
-      '>>',
-      'Name? ',
-      `$ ${'x'.repeat(300)}$`,
-      '',
+    // PS1='ready: ', with "echo >" typed after it: shaped as a prompt, the
+    // cursor at its end, but not the prompt the user confirmed empty
+    rememberPrompt(PANE, 'ready:')
+    mockText.mockResolvedValue(atEnd('out\nready: echo >'))
+    await expect(runShellCommand(PANE, 'pwd')).resolves.toEqual({
+      confirm: 'ready: echo >',
+    })
+    // The cursor not at the end of the line, or not said where it is (a
+    // server or backend that reads none): never typed
+    for (const reply of [
+      { text: 'ready:', cursor: { col: 2, row: 0, atEnd: false } },
+      { text: 'ready:' },
+      atEnd(''),
     ]) {
-      mockText.mockResolvedValue({ text })
+      mockText.mockResolvedValue(reply)
       await expect(runShellCommand(PANE, 'pwd')).resolves.toBe('pending')
     }
     expect(mockKeys).not.toHaveBeenCalled()
     expect(shellRuns(PANE)).toEqual([])
   })
 
+  it('refuses a command that starts with "-", which tmux would refuse', async () => {
+    rememberPrompt(PANE, '$')
+    mockText.mockResolvedValue(atEnd('$'))
+    await expect(runShellCommand(PANE, '-x')).resolves.toBe('dash')
+    expect(mockText).not.toHaveBeenCalled()
+  })
+
+  it('keeps where a command was typed, to find its echo there only', async () => {
+    rememberPrompt(PANE, '$')
+    mockText.mockResolvedValue(atEnd('a\nb\nc\nd\n$'))
+    mockKeys.mockResolvedValue('typed')
+    await runShellCommand(PANE, 'ls')
+    expect(shellRuns(PANE)[0]).toMatchObject({
+      prompt: '$',
+      before: ['b', 'c', 'd'],
+    })
+  })
+
+  it('asks about a command line it does not know, for this pane only', async () => {
+    rememberPrompt('%2', '$')
+    mockText.mockResolvedValue(atEnd('$'))
+    await expect(runShellCommand(PANE, 'ls')).resolves.toEqual({
+      confirm: '$',
+    })
+    expect(mockKeys).not.toHaveBeenCalled()
+  })
+
   it('keeps nothing when the pane could not be read, typed into, or its outcome is unknown', async () => {
+    rememberPrompt(PANE, '$')
     mockText.mockRejectedValueOnce(new Error('offline'))
     await expect(runShellCommand(PANE, 'ls')).resolves.toBe('failed')
-    mockText.mockResolvedValue({ text: '$ ' })
+    mockText.mockResolvedValue(atEnd('$'))
     mockKeys.mockResolvedValueOnce('refused')
     await expect(runShellCommand(PANE, 'ls')).resolves.toBe('failed')
     mockKeys.mockResolvedValueOnce('unknown')
@@ -90,7 +150,8 @@ describe('runShellCommand', () => {
   })
 
   it('does not keep a command typed while the device was cleared', async () => {
-    mockText.mockResolvedValue({ text: '$ ' })
+    rememberPrompt(PANE, '$')
+    mockText.mockResolvedValue(atEnd('$'))
     let answer: (v: KeysOutcome) => void = () => {}
     mockKeys.mockImplementation(
       () =>
@@ -110,9 +171,12 @@ describe('runShellCommand', () => {
 
 describe('ShellChat', () => {
   it('reads the running command its output until the prompt comes back', async () => {
-    addShellRun(PANE, 'ls')
+    addShellRun(PANE, 'ls', AT)
     mockText.mockResolvedValueOnce({ text: '$ ls\na.txt' })
-    mockText.mockResolvedValueOnce({ text: '$ ls\na.txt\nb.txt\n$' })
+    mockText.mockResolvedValueOnce({
+      text: '$ ls\na.txt\nb.txt\n$',
+      cursor: END,
+    })
     show(true)
     expect(screen.getByText('Running…')).toBeTruthy()
     expect(screen.queryByText('composer')).toBeNull()
@@ -133,9 +197,9 @@ describe('ShellChat', () => {
   })
 
   it('reads again after a failed read', async () => {
-    addShellRun(PANE, 'ls')
+    addShellRun(PANE, 'ls', AT)
     mockText.mockRejectedValueOnce(new Error('offline'))
-    mockText.mockResolvedValueOnce({ text: '$ ls\na.txt\n$' })
+    mockText.mockResolvedValueOnce({ text: '$ ls\na.txt\n$', cursor: END })
     show(true)
     await act(async () => {
       await vi.advanceTimersByTimeAsync(300 + 1000)
@@ -145,7 +209,7 @@ describe('ShellChat', () => {
   })
 
   it('stops reading once gone, a read under way too', async () => {
-    addShellRun(PANE, 'ls')
+    addShellRun(PANE, 'ls', AT)
     for (const settle of ['reject', 'resolve'] as const) {
       mockText.mockReset()
       let done: (v?: unknown) => void = () => {}
@@ -178,7 +242,7 @@ describe('ShellChat', () => {
   })
 
   it('follows the output only while scrolled to the end', () => {
-    addShellRun(PANE, 'ls')
+    addShellRun(PANE, 'ls', AT)
     mockText.mockResolvedValue({ text: '$ ls' })
     show(false)
     const log = screen.getByRole('log')
@@ -196,7 +260,7 @@ describe('ShellChat', () => {
   })
 
   it('keeps the input and says so when the terminal took nothing, and sends only on the send key', async () => {
-    addShellRun(PANE, 'read x')
+    addShellRun(PANE, 'read x', AT)
     mockText.mockResolvedValue({ text: '$ read x' })
     const type = show(
       false,
@@ -227,9 +291,9 @@ describe('ShellChat', () => {
   })
 
   it('offers no input or Ctrl+C until a read found the command still running', async () => {
-    addShellRun(PANE, 'read x')
+    addShellRun(PANE, 'read x', AT)
     // The command ended while Chat was not shown; the pane is idle again
-    mockText.mockResolvedValue({ text: '$ read x\nhi\n$' })
+    mockText.mockResolvedValue({ text: '$ read x\nhi\n$', cursor: END })
     const type = show(true)
     const input = screen.getByRole('textbox', {
       name: 'Input to the running command',
@@ -256,7 +320,7 @@ describe('ShellChat', () => {
   })
 
   it('a new run starts with an empty input, the draft of the last one not carried over', async () => {
-    addShellRun(PANE, 'read x')
+    addShellRun(PANE, 'read x', AT)
     mockText.mockResolvedValue({ text: '$ read x' })
     show(false)
     await act(async () => {
@@ -268,13 +332,13 @@ describe('ShellChat', () => {
       }) as HTMLTextAreaElement
     fireEvent.change(box(), { target: { value: 'my password' } })
     act(() => {
-      addShellRun(PANE, 'read y')
+      addShellRun(PANE, 'read y', AT)
     })
     expect(box().value).toBe('')
   })
 
   it('types input into the running command, and Ctrl+C', async () => {
-    addShellRun(PANE, 'read x')
+    addShellRun(PANE, 'read x', AT)
     mockText.mockResolvedValue({ text: '$ read x' })
     const type = show(false)
     await act(async () => {
@@ -299,8 +363,58 @@ describe('ShellChat', () => {
     expect(type).toHaveBeenCalledWith('\x03')
   })
 
+  it('says a reply is too long instead of sending it', async () => {
+    addShellRun(PANE, 'read x', AT)
+    mockText.mockResolvedValue({ text: '$ read x' })
+    const type = show(false)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300)
+    })
+    const input = screen.getByRole('textbox', {
+      name: 'Input to the running command',
+    }) as HTMLTextAreaElement
+    fireEvent.change(input, { target: { value: 'y'.repeat(MAX_KEYS_BYTES) } })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    })
+    expect(type).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert').textContent).toMatch(/at most 4095 bytes/)
+    expect(input.value).toHaveLength(MAX_KEYS_BYTES)
+  })
+
+  it('does not end a run when the shell stops waiting while a read is on its way', async () => {
+    addShellRun(PANE, 'make', AT)
+    let answer: (v: unknown) => void = () => {}
+    mockText.mockImplementationOnce(
+      () =>
+        new Promise((ok) => {
+          answer = ok
+        }),
+    )
+    mockText.mockResolvedValue({ text: '$ make\nbuilding' })
+    const view = (idle: boolean) => (
+      <ShellChat
+        {...({ showView } as unknown as ViewProps)}
+        paneId={PANE}
+        idle={idle}
+        type={vi.fn(async (): Promise<KeysOutcome> => 'typed')}
+        composer={null}
+      />
+    )
+    const { rerender } = render(view(true))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300)
+    })
+    // A program took the pane while the read asked at the prompt was out
+    rerender(view(false))
+    await act(async () => {
+      answer({ text: '$ make\n$', cursor: END })
+    })
+    expect(shellRuns(PANE)[0].done).toBe(false)
+  })
+
   it('sends one reply at a time, the box not edited while it is on its way', async () => {
-    addShellRun(PANE, 'read -r answer')
+    addShellRun(PANE, 'read -r answer', AT)
     mockText.mockResolvedValue({ text: '$ read -r answer' })
     let answer: (v: KeysOutcome) => void = () => {}
     const type = vi.fn(
@@ -347,8 +461,8 @@ describe('ShellChat', () => {
 
   it('reads again before input is offered when Chat comes back to a pane', async () => {
     const other = 'w1:p2'
-    addShellRun(PANE, 'read x')
-    addShellRun(other, 'read y')
+    addShellRun(PANE, 'read x', AT)
+    addShellRun(other, 'read y', AT)
     mockText.mockImplementation((pane: string) =>
       Promise.resolve({ text: pane === PANE ? '$ read x' : '$ read y' }),
     )
@@ -379,7 +493,7 @@ describe('ShellChat', () => {
   })
 
   it('ends a run only on a read asked once the shell was seen waiting', async () => {
-    addShellRun(PANE, 'make')
+    addShellRun(PANE, 'make', AT)
     let answer: (v: unknown) => void = () => {}
     mockText.mockImplementationOnce(
       () =>
@@ -387,7 +501,10 @@ describe('ShellChat', () => {
           answer = ok
         }),
     )
-    mockText.mockResolvedValue({ text: '$ make\nbuilt\nall done\n$' })
+    mockText.mockResolvedValue({
+      text: '$ make\nbuilt\nall done\n$',
+      cursor: END,
+    })
     const view = (idle: boolean) => (
       <ShellChat
         {...({ showView } as unknown as ViewProps)}
@@ -404,7 +521,7 @@ describe('ShellChat', () => {
     // The shell is seen waiting while the read asked before is on its way
     rerender(view(true))
     await act(async () => {
-      answer({ text: '$ make\nbuilt\n$' })
+      answer({ text: '$ make\nbuilt\n$', cursor: END })
     })
     expect(shellRuns(PANE)[0].done).toBe(false)
     await act(async () => {
@@ -416,9 +533,78 @@ describe('ShellChat', () => {
     })
   })
 
+  // The owner's review: tmux shows bash while a script, a read or a
+  // continuation runs, the cursor at the end of a line ending in a mark
+  it.each([
+    ['./build.sh', 'step 1\nDownloading 100%'],
+    ['read -p "Value> " v', 'Value>'],
+    ['echo "abc', '>'],
+  ])(
+    'keeps %s running at a line that only looks like a prompt, typing nothing',
+    async (command, shown) => {
+      addShellRun(PANE, command, AT)
+      mockText.mockResolvedValue({
+        text: `$ ${command}\n${shown}`,
+        cursor: END,
+      })
+      const type = show(true)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(300 + 5000)
+      })
+      expect(shellRuns(PANE)[0]).toMatchObject({ done: false })
+      expect(shellRuns(PANE)[0].lost).toBeUndefined()
+      // Still running: Ctrl+C offered, no composer for a next command
+      expect(screen.queryByText('composer')).toBeNull()
+      expect(screen.getByRole('button', { name: 'Ctrl+C' })).toBeTruthy()
+      expect(type).not.toHaveBeenCalled()
+      expect(mockKeys).not.toHaveBeenCalled()
+    },
+  )
+
+  it('finds the echo of a run under the lines that were above its prompt', async () => {
+    addShellRun(PANE, 'ls', { prompt: '$', before: ['old'] })
+    mockText.mockResolvedValue({ text: 'old\n$ ls\nout\n$', cursor: END })
+    show(true)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300)
+    })
+    expect(shellRuns(PANE)[0]).toMatchObject({ done: true, output: 'out' })
+  })
+
+  it('ends a run only with the cursor at the end of the prompt', async () => {
+    addShellRun(PANE, 'ls', AT)
+    mockText.mockResolvedValue({
+      text: '$ ls\na\n$',
+      cursor: { col: 0, row: 2, atEnd: false },
+    })
+    show(true)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300 + 3000)
+    })
+    expect(shellRuns(PANE)[0].done).toBe(false)
+  })
+
+  it('refuses a reply that starts with "-" on tmux, saying why', async () => {
+    addShellRun(PANE, 'read x', AT)
+    mockText.mockResolvedValue({ text: '$ read x' })
+    const type = show(false)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300)
+    })
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Input to the running command' }),
+      { target: { value: '-1' } },
+    )
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    })
+    expect(type).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert').textContent).toMatch(/starts with "-"/)
+  })
+
   it('gives a command up once its echo is gone and the shell waits', async () => {
-    addShellRun(PANE, 'clear')
-    mockText.mockResolvedValue({ text: '$' })
+    addShellRun(PANE, 'clear', AT)
+    mockText.mockResolvedValue({ text: '$', cursor: END })
     show(true)
     await act(async () => {
       await vi.advanceTimersByTimeAsync(300 + 2000)
@@ -427,8 +613,8 @@ describe('ShellChat', () => {
   })
 
   it('keeps what the screen ends with when the echo scrolled away', async () => {
-    addShellRun(PANE, 'seq 5000')
-    mockText.mockResolvedValue({ text: '4999\n5000\n$ ' })
+    addShellRun(PANE, 'seq 5000', AT)
+    mockText.mockResolvedValue({ text: '4999\n5000\n$ ', cursor: END })
     show(true)
     await act(async () => {
       await vi.advanceTimersByTimeAsync(300 + 2000)
@@ -439,8 +625,8 @@ describe('ShellChat', () => {
   })
 
   it('clears the runs once none runs, and opens the terminal', () => {
-    addShellRun(PANE, 'ls')
-    addShellRun(PANE, 'pwd')
+    addShellRun(PANE, 'ls', AT)
+    addShellRun(PANE, 'pwd', AT)
     show(true)
     const clear = screen.getByRole('button', { name: 'Clear' })
     expect((clear as HTMLButtonElement).disabled).toBe(true)
@@ -449,8 +635,8 @@ describe('ShellChat', () => {
   })
 
   it('clears the runs of a pane whose commands finished', () => {
-    addShellRun(PANE, 'ls')
-    addShellRun(PANE, 'pwd')
+    addShellRun(PANE, 'ls', AT)
+    addShellRun(PANE, 'pwd', AT)
     // The second closes the first; mark the last one done too
     const [, last] = shellRuns(PANE)
     updateShellRun(PANE, last.id, { done: true })

@@ -5,13 +5,22 @@
 // here talks to an agent or its API.
 
 import { currentMachine } from './api-base'
-import { onSignedOutElsewhere, onSignedOutHere } from './files-persist'
+import {
+  onSignedOutElsewhere,
+  onSignedOutHere,
+  SIGNED_OUT_KEY,
+} from './files-persist'
 
 export interface ShellRun {
   id: number
   command: string
   // When it was typed (ms, this device's clock)
   at: number
+  // Where it was typed (anchorOf the text read just before): its echo is
+  // looked for there only, and only this prompt (or a bounded variant of
+  // it) ends it
+  prompt: string
+  before: string[]
   // What it printed so far, without the line that echoed it or the prompt
   // it came back to
   output: string
@@ -22,89 +31,116 @@ export interface ShellRun {
   lost?: boolean
 }
 
+// Where a command is typed: the exact command line read just before (the
+// prompt the user confirmed empty, the cursor at its end) and the lines
+// right above it, which stay above the command's echo
+export interface RunAnchor {
+  prompt: string
+  before: string[]
+}
+
+// Lines kept above the prompt to find the echo by
+const BEFORE_LINES = 3
+
+function textLines(text: string): string[] {
+  const lines = text.split('\n').map((l) => l.trimEnd())
+  while (lines.length && lines[lines.length - 1] === '') lines.pop()
+  return lines
+}
+
+export function anchorOf(text: string): RunAnchor {
+  const lines = textLines(text)
+  const prompt = lines.pop() ?? ''
+  return { prompt, before: lines.slice(-BEFORE_LINES) }
+}
+
 // What a command printed, found in the pane's text: everything after the
-// last line that echoed it (a prompt, then the command), up to the prompt
-// the shell came back to. A prompt ends it only once the pane shows its
-// shell again (shellIdle): a program's own last line may read as a prompt
-// does, even the same one (printf '$ \n'; sleep 30).
+// line that echoed it (its prompt, then the command) at the place it was
+// typed (below the anchor's lines, so an earlier run of the same command is
+// never taken for it), up to the prompt the shell came back to.
 export interface CommandOutput {
   found: boolean
   output: string
   done: boolean
 }
 
-// Prompts end in one of these, then a space (bash, zsh, sh, fish, PowerShell)
-const PROMPT_END = /[$#%>❯›»]\s*$/
+// The prompt marks a prompt ends in (bash, zsh, sh, fish, PowerShell)
+const MARK = /[$#%>❯›»]+$/
 
+// The line the shell shows when it waits again: the run's own prompt, or
+// one a cd changed in a bounded way: the same marks at its end and the same
+// head (what comes before its first space, ":", "~" or "/": a user@host),
+// so a script's last line ("Downloading 100%"), a read's question
+// ("Value>") or a continuation (">") is never taken for it
+export function isPromptAgain(line: string, prompt: string): boolean {
+  if (line === prompt) return true
+  const mark = prompt.match(MARK)?.[0]
+  const head = prompt.slice(0, prompt.search(/[\s:~/]|$/))
+  return (
+    !!mark &&
+    head.length >= 2 &&
+    line.length <= 200 &&
+    line.match(MARK)?.[0] === mark &&
+    line.startsWith(head)
+  )
+}
+
+// atPrompt: the shell waits (the pane shows its shell, both when the read
+// was asked and when it answered) and the cursor sits at the end of the
+// last line: only then can that line be the prompt it came back to
 export function commandOutput(
   text: string,
   command: string,
-  shellIdle = false,
+  anchor: RunAnchor,
+  atPrompt = false,
 ): CommandOutput {
-  const lines = text.split('\n')
-  const commandLines = command.trim().split('\n')
-  const last = commandLines[commandLines.length - 1].trim()
-  if (!last) return { found: false, output: '', done: false }
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const line = lines[i].trimEnd()
-    if (!line.endsWith(last)) continue
-    const prompt = line.slice(0, line.length - last.length)
-    // The echo line: a prompt, then the command
-    if (!PROMPT_END.test(prompt)) continue
+  const lines = textLines(text)
+  const first = command.trim().split('\n')[0].trim()
+  const { prompt, before } = anchor
+  if (!first || !prompt) return { found: false, output: '', done: false }
+  for (let i = before.length; i < lines.length; i++) {
+    const line = lines[i]
+    if (!line.startsWith(prompt) || line.slice(prompt.length).trim() !== first)
+      continue
+    // At the place it was typed: the anchor's lines right above, and the
+    // text's start when fewer were there
+    const above = lines.slice(i - before.length, i)
+    if (above.some((l, j) => l !== before[j])) continue
+    if (before.length < BEFORE_LINES && i !== before.length) continue
     const rest = lines.slice(i + 1)
-    const end = rest.length ? rest[rest.length - 1].trimEnd() : ''
-    const done = rest.length > 0 && isPromptLine(end, prompt, shellIdle)
+    const end = rest[rest.length - 1]
+    const done = atPrompt && end !== undefined && isPromptAgain(end, prompt)
     const body = done ? rest.slice(0, -1) : rest
     return { found: true, output: trimBlankEdges(body).join('\n'), done }
   }
   return { found: false, output: '', done: false }
 }
 
-// A line the shell shows when it waits for a command, while the pane shows
-// its shell: the same prompt as the echo line's, nothing typed after it, or
-// another prompt (a cd changed its folder)
-function isPromptLine(
-  line: string,
-  prompt: string,
-  shellIdle: boolean,
-): boolean {
-  if (!shellIdle) return false
-  return (
-    line === prompt.trimEnd() || (PROMPT_END.test(line) && line.length <= 200)
-  )
-}
-
-// The pane seems to wait at an empty prompt: its last line that is not
-// blank ends in a prompt's mark and holds no other one, so text typed after
-// the prompt that ends in a mark too ("$ echo $", "$ echo >") is not taken
-// for one, nor a continuation prompt (">"). A heuristic: a prompt of
-// another shape, or one with a mark inside it, is not seen as one, and the
-// command is then not typed.
-export function atEmptyPrompt(text: string): boolean {
+// The pane's last line that is not blank: the command line, when the
+// cursor sits at its end
+export function promptLine(text: string): string {
   const lines = trimBlankEdges(text.split('\n'))
-  const end = (lines[lines.length - 1] ?? '').trimEnd()
-  if (!PROMPT_END.test(end) || end.length > 200) return false
-  return end.split(/[$#%>❯›»]/).length === 2 && end !== '>'
+  return (lines[lines.length - 1] ?? '').trimEnd()
 }
 
-// The pane is named exactly, so the text read and the keys typed reach the
-// same pane: on tmux only by its own id (%N). A tab id there stands for
-// whichever pane of the window has the focus (a tmux that gave no pane id),
-// which a focus change between the read and the typing could move.
+// Commands are offered only on tmux, for a pane named by its own id (%N):
+// the keys route types into that very pane, and its text read tells where
+// the cursor is, which no other backend gives (Herdr and herdr-core read no
+// terminal cursor, Zellij none at all). Without the cursor no command line
+// can be known empty. A tmux tab id stands for whichever pane of the window
+// has the focus (a tmux that gave no pane id), so the read and the typing
+// could reach different panes.
 export function exactPane(
   backend: string | undefined,
   paneId: string,
 ): boolean {
-  return backend !== 'tmux' || /^%[0-9]+$/.test(paneId)
+  return backend === 'tmux' && /^%[0-9]+$/.test(paneId)
 }
 
-// The end of the pane's text when a command's echo is not in it: what the
-// screen shows, without the prompt the shell waits at
+// The end of the pane's text when a command's echo is not in it, the shell
+// back at its prompt: what the screen shows, without that prompt
 export function screenTail(text: string): string {
-  const lines = trimBlankEdges(text.split('\n'))
-  const end = lines[lines.length - 1]
-  if (end !== undefined && PROMPT_END.test(end.trimEnd())) lines.pop()
-  return trimBlankEdges(lines).join('\n')
+  return trimBlankEdges(textLines(text).slice(0, -1)).join('\n')
 }
 
 function trimBlankEdges(lines: string[]): string[] {
@@ -128,24 +164,87 @@ type Listener = () => void
 const listeners = new Map<string, Set<Listener>>()
 let cache: Record<string, ShellRun[]> | null = null
 
-function load(): Record<string, ShellRun[]> {
-  if (cache) return cache
+// When a tab of the origin last cleared this device (SIGNED_OUT_KEY, a
+// time): a tab that missed it, one the browser discarded then restored with
+// its sessionStorage, still drops what it ran before
+function clearedAt(): number {
   try {
-    const raw = sessionStorage.getItem(KEY)
-    const parsed = raw ? JSON.parse(raw) : {}
-    cache = parsed && typeof parsed === 'object' ? parsed : {}
+    return Number(localStorage.getItem(SIGNED_OUT_KEY)) || 0
   } catch {
-    cache = {}
+    return 0
   }
-  return cache as Record<string, ShellRun[]>
 }
 
-function save() {
+// A store's lists per pane, read from sessionStorage, without what was
+// kept before the last clear (dropped from storage too)
+function loadKept<T extends { at: number }>(
+  storageKey: string,
+): Record<string, T[]> {
+  let all: Record<string, T[]> = {}
   try {
-    sessionStorage.setItem(KEY, JSON.stringify(cache))
+    const raw = sessionStorage.getItem(storageKey)
+    const parsed = raw ? JSON.parse(raw) : {}
+    if (parsed && typeof parsed === 'object') all = parsed
+  } catch {
+    // Nothing kept
+  }
+  const since = clearedAt()
+  const kept: Record<string, T[]> = {}
+  let dropped = false
+  for (const [key, items] of Object.entries(all)) {
+    const list = Array.isArray(items) ? items : []
+    const after = list.filter((r) => r.at > since)
+    if (after.length !== list.length || !after.length) dropped = true
+    if (after.length) kept[key] = after
+  }
+  if (dropped) store(storageKey, kept)
+  return kept
+}
+
+function store(storageKey: string, value: unknown) {
+  try {
+    sessionStorage.setItem(storageKey, JSON.stringify(value))
   } catch {
     // Kept for this page only
   }
+}
+
+function load(): Record<string, ShellRun[]> {
+  if (!cache) cache = loadKept<ShellRun>(KEY)
+  return cache
+}
+
+function save() {
+  store(KEY, cache)
+}
+
+// The command lines the user confirmed empty, per pane (keyed as the runs):
+// a command is typed only at one of them, the cursor at its end. Text
+// heuristics cannot tell a prompt from a prompt with text typed after it
+// ("ready: " and "ready: echo >"); the user, looking at the line, can.
+const PROMPTS_KEY = 'termote-shell-prompts'
+const MAX_PROMPTS = 20
+interface KnownPrompt {
+  line: string
+  at: number
+}
+let prompts: Record<string, KnownPrompt[]> | null = null
+
+function loadPrompts(): Record<string, KnownPrompt[]> {
+  if (!prompts) prompts = loadKept<KnownPrompt>(PROMPTS_KEY)
+  return prompts
+}
+
+export function isKnownPrompt(paneId: string, line: string): boolean {
+  return (loadPrompts()[keyOf(paneId)] ?? []).some((p) => p.line === line)
+}
+
+export function rememberPrompt(paneId: string, line: string, at = Date.now()) {
+  const all = loadPrompts()
+  const key = keyOf(paneId)
+  const others = (all[key] ?? []).filter((p) => p.line !== line)
+  all[key] = [...others, { line, at }].slice(-MAX_PROMPTS)
+  store(PROMPTS_KEY, all)
 }
 
 const EMPTY: ShellRun[] = []
@@ -182,12 +281,17 @@ export function subscribeShellRuns(paneId: string, listener: Listener) {
   }
 }
 
-export function addShellRun(paneId: string, command: string, at = Date.now()) {
+export function addShellRun(
+  paneId: string,
+  command: string,
+  anchor: RunAnchor,
+  at = Date.now(),
+) {
   const runs = shellRuns(paneId)
   const id = (runs[runs.length - 1]?.id ?? 0) + 1
   // An earlier run still open is left as it was read
   const closed = runs.map((r) => (r.done ? r : { ...r, done: true }))
-  const run: ShellRun = { id, command, at, output: '', done: false }
+  const run: ShellRun = { id, command, at, ...anchor, output: '', done: false }
   setRuns(paneId, [...closed, run].slice(-MAX_RUNS))
   return run
 }
@@ -237,8 +341,10 @@ function forget(cleared: boolean) {
   if (!cleared) return
   generation++
   cache = {}
+  prompts = {}
   try {
     sessionStorage.removeItem(KEY)
+    sessionStorage.removeItem(PROMPTS_KEY)
   } catch {
     // Nothing kept
   }
@@ -252,6 +358,7 @@ onSignedOutElsewhere(forget)
 // (resetFilesPersist drops the listeners).
 export function resetShellRunsForTest() {
   cache = null
+  prompts = null
   listeners.clear()
   onSignedOutHere(forget)
   onSignedOutElsewhere(forget)

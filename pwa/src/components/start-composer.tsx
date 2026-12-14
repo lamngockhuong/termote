@@ -30,6 +30,7 @@ import {
   removeImageToken,
 } from '../utils/chat-image-tokens'
 import { isSendKey } from '../utils/send-key'
+import { shellRuns } from '../utils/shell-chat'
 import { imageFromClipboard, pickImageFile } from '../utils/upload-image'
 import { AgentLogo } from './agent-logo'
 import { ChatAttachments } from './chat-attachments'
@@ -39,7 +40,9 @@ import { IconButton } from './ui/button'
 import { Menu, MenuItemRadio } from './ui/menu'
 
 const MAX_ROWS = 6
-// The agent picked last on this device, offered first next time
+// The agent picked last on this device, offered first next time. Never
+// Terminal: a message meant for an agent in another pane must not run as a
+// shell command there
 const KIND_KEY = 'termote-start-kind'
 
 // An agent to start, or the pane's shell to run a command in
@@ -48,7 +51,8 @@ export type StartChoice = StartAgentKind | 'shell'
 function savedKind(kinds: StartChoice[]): StartChoice {
   try {
     const k = localStorage.getItem(KIND_KEY) as StartChoice | null
-    if (k && kinds.includes(k)) return k
+    // An older version saved Terminal too: not taken
+    if (k && k !== 'shell' && kinds.includes(k)) return k
   } catch {
     // No storage: the first kind
   }
@@ -112,7 +116,11 @@ export function StartComposer({
   const { t } = useT()
   const enterSends = useSettings().settings.chatSendKey === 'enter'
   const choices: StartChoice[] = onRunCommand ? [...kinds, 'shell'] : kinds
-  const [picked, setKind] = useState(() => savedKind(choices))
+  // Terminal first only in a pane that already ran commands from Chat,
+  // else the agent picked last
+  const [picked, setKind] = useState<StartChoice>(() =>
+    onRunCommand && shellRuns(paneId).length > 0 ? 'shell' : savedKind(choices),
+  )
   // A choice no longer offered (Run commands from Chat turned off while
   // this shows) gives way to one that is; the draft stays
   const kind = choices.includes(picked) ? picked : savedKind(choices)
@@ -163,7 +171,6 @@ export function StartComposer({
         setError(refused)
         return
       }
-      saveKind(kind)
       setError(null)
       setText('')
       saveDraft(paneId, '')

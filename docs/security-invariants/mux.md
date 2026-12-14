@@ -460,7 +460,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   container the battery is never read (its `/sys` is the VM's); its memory limit is read from its own
   cgroup files (`/sys/fs/cgroup`, fixed paths, numbers only). `termote status` asks the route the
   way it asks health (local socket, else TCP to a trusted listener) and prints only parsed numbers.
-- **Pane text** (`GET /api/mux/panes/{id}/text?lines=N` → `{text, lines, truncated, more}`,
+- **Pane text** (`GET /api/mux/panes/{id}/text?lines=N` → `{text, lines, truncated, more, cursor?}`,
   `server/mux_pane_text.go`, `caps.paneText`: tmux, never psmux, Herdr and Zellij): a same-site read
   (`crossSiteRejection`, `Sec-Fetch-Site: none` included, as the snapshot), `requireMethod(GET)`,
   then `requireWriteRole` (a view-only client gets 403 `view_only`: its role shows the screen,
@@ -478,24 +478,59 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   character itself. `Cache-Control: no-store`, `muxTimeout`, internal errors logged only. The
   history can hold secrets a program printed: the same a signed-in user saw on the stream. The Chat
   view's commands (`pwa/src/components/shell-chat.tsx`, a pane with no agent; off unless the PWA setting
-  `shellChat` is on) add no route and widen none: the PWA types the command into that exact pane through
-  the existing `POST /api/mux/panes/{id}/keys` (`writeGuard`, `requireWriteRole`, `maxKeysLen` 4096 bytes;
-  tmux `send-keys -t %N`, refusing keys that start with `-`; Herdr, Zellij and herdr-core the pane's own
-  input), never through the terminal stream, so another client changing tmux's focus does not move it. On
-  tmux it is offered only for a pane named by its own `%N` (`exactPane`): a tab id, which the snapshot falls
-  back to when tmux gave no pane id, names the window's focused pane, so the read and the typing could reach
-  different panes. Before typing a command it reads this route and refuses unless the pane's last line looks
-  like an empty prompt: it ends in one prompt mark (`$ # % > ❯ › »`) and holds no other, and is not a bare
-  `>` (`atEmptyPrompt`). That is a heuristic of the prompt's shape, not a check that the command line is
-  empty, and the line can change between the read and the typing (the server does not check it again); its
-  output is read through this route too (a full client only, as both routes require). A 4xx from the keys
-  route means nothing was typed; a 5xx or no answer leaves it unknown (a backend that timed out may have
-  queued the keys), and Chat then says to look at the terminal rather than to send again. One reply is sent
-  at a time. Its end and its replies are best effort: a prompt ends a run only while the snapshot shows the
-  shell, which can lag a few seconds, and a reply sent between a command's end and the next read reaches the
-  shell. Nothing is sent to an agent. The commands and their output stay in the tab's `sessionStorage`
-  (`termote-shell-chat`, keyed by machine and pane) and are removed on a sign-out that clears the device; a
-  command whose typing was still on its way then is not kept (a generation the clear changes)
+  `shellChat` is on) add no route: the PWA types the command into that exact pane through the existing
+  `POST /api/mux/panes/{id}/keys` (`writeGuard`, `requireWriteRole`, `maxKeysLen` 4096 bytes; tmux
+  `send-keys -t %N`, refusing keys that start with `-`, which the PWA refuses first with its own message),
+  never through the terminal stream, so another
+  client changing tmux's focus does not move it; the PWA refuses a command or reply over 4096 bytes with
+  its Enter before asking. It is offered only on tmux, for a pane named by its own `%N` (`exactPane`): a tab
+  id, which the snapshot falls back to when tmux gave no pane id, names the window's focused pane, so the
+  read and the typing could reach different panes; no other backend gives the cursor (see **Pane cursor**),
+  and Zellij's keys also go through a client of the session that another browser's stream can move. Before
+  typing a command it reads this route and types only when `cursor.atEnd` is true (a missing `cursor`, an
+  older server or a failed read, refuses) and the pane's last line equals, exactly, a line the user
+  confirmed empty in the PWA's dialog (`isKnownPrompt`, `rememberPrompt`: the last 20 per pane, in the
+  tab's `sessionStorage` `termote-shell-prompts`, keyed by machine and pane). A line not known is shown to
+  the user, never typed after, and is typed at only after they confirm it and a new read still matches. No
+  text heuristic decides it: a prompt and a prompt with text typed after it (`ready:` and `ready: echo >`)
+  look alike. Nothing clears the user's line for them (no Ctrl+U). The line can still change between the
+  read and the typing (the server does not check it again); the command's output is read through this
+  route too (a full client only, as both routes require). The read before a
+  command and each typing are given up after 15 s (a typing so given up is unknown). A 4xx from the keys
+  route is a refusal before anything was typed (the guards, the body, the pane's name, a backend that took
+  none of it); a 5xx or no answer leaves it unknown (a backend that timed out may have
+  queued the keys; on Herdr, which merges queued input into one batch, a batch that fails after part of it was sent, a batch over 128 KiB going in
+  several calls, is `errHerdrInputPartial`, a 500, never the 404 of `pane_not_found`), and Chat then says to
+  look at the terminal rather than to send again. One reply is sent
+  at a time. A run keeps the prompt line it was typed at and the (up to 3) lines above it (`anchorOf`): its
+  echo is looked for only there (an earlier run of the same command is never taken for it), and it ends only
+  when the snapshot shows the shell (both when the read is asked and when it answers), `cursor.atEnd` is true
+  and the last line is that prompt, or one a `cd` changed with the same head (before its first space, `:`, `~`
+  or `/`) and the same trailing prompt marks (`isPromptAgain`); a script, a `read` or a PS2 continuation keeps
+  the pane's shell in the snapshot, so idle alone never ends a run, and the composer for the next command,
+  which needs a confirmed line again, comes back only then. A run whose echo is gone (the screen cleared) is
+  given up the same way only. A reply sent between a command's end and the next read still reaches the shell.
+  Terminal is never saved as the start kind picked last (`termote-start-kind`): another pane's composer opens
+  on an agent. Nothing is sent to an agent. The commands and their output stay in the tab's `sessionStorage`
+  (`termote-shell-chat`, keyed by machine and pane) and are removed, with the confirmed lines, on a sign-out
+  that clears the device; a
+  command whose typing was still on its way then is not kept (a generation the clear changes), and a tab that missed the clear (discarded, then restored with its
+  `sessionStorage`) drops on load every run and confirmed line older than the clear's time
+  (`termote-signed-out`)
+- **Pane cursor** (the `cursor` `{col, row, atEnd}` of `GET /api/mux/panes/{id}/text`,
+  `server/mux_pane_text.go` `paneCursorReader`, `server/mux_tmux.go` `ReadCursor`; tmux only, never psmux):
+  read after the text, under the same route's guards, role and `muxTimeout`, by a backend that implements
+  `paneCursorReader`; Herdr (0.9.5's `pane.read` has no terminal cursor, only copy mode's), herdr-core
+  (`terminal.read` has none) and Zellij do not, and their reply has no `cursor`. tmux: one argv-only call,
+  `display-message -p -t <%N or exact window target> '#{cursor_x} #{cursor_y}' ; capture-pane -p -t <same>`
+  (`;` a separate argument, no shell, no `-e`, no `-J`), so tmux answers the cursor and the visible screen
+  from the same moment; the target comes from `parseTmuxPaneID` (an invalid id is 400, a missing pane 404,
+  logged only); the output is kept to 1 MiB (`maxCursorScreen`, past it no cursor). `atEnd` is true only when
+  the cursor's row holds text, every row below it is blank, the row (cleaned as the text is) ends at or
+  before the cursor's column, counting any non-ASCII letter as two cells so a row is never taken for shorter
+  than it is, and the row is how the text's last line ends (text typed between the two reads makes them
+  differ). A failed cursor read is logged and leaves `cursor` out: the text is still answered, and the PWA
+  types nothing. Only cell numbers and a boolean are added: nothing the text does not already show
 - **Pane layout** (`POST /api/mux/panes/{id}/split` `{direction, cwd?}` → `{ok, id}`, `zoom`
   `{mode}`, `swap` `{direction}`, `resize` `{direction, amount}` → `{ok}`;
   `server/mux_pane_layout.go`, `caps.paneLayout`: Herdr 0.9.3 or later and not on Windows, tmux

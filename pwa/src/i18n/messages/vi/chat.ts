@@ -64,10 +64,18 @@ export default {
     'Tin nhắn của bạn chạy như một command trong shell của pane này.',
   'chat.shell.placeholder': 'Command cần chạy',
   'chat.shell.notSent': 'Chưa gõ được vào pane; thử lại sau giây lát.',
+  'chat.shell.tooLong':
+    'Ở đây một command hay câu trả lời dài tối đa 4095 byte; hãy gõ cái dài hơn trong terminal.',
+  'chat.shell.dash':
+    'Trên tmux, command hay câu trả lời bắt đầu bằng "-" không gõ được từ Chat; hãy gõ nó trong terminal.',
   'chat.shell.unknown':
     'Termote không biết nó đã tới pane hay chưa: xem terminal trước khi gửi lại.',
   'chat.shell.inputPending':
-    'Dòng lệnh của pane có thể đã có sẵn text, hoặc Chat không nhận ra prompt của nó: kiểm tra và xoá text đó trong terminal rồi gửi lại.',
+    'Chưa gõ: dòng lệnh của pane có thể đang có text. Hãy gõ tiếp hoặc xoá dòng lệnh trong terminal trước, rồi gửi lại.',
+  'chat.shell.confirmTitle': 'Dòng lệnh này có trống không?',
+  'chat.shell.confirmBody':
+    'Chat chỉ gõ command ở một prompt mà bạn đã xác nhận là trống. Đây là dòng cuối của pane, cursor ở cuối dòng. Chỉ xác nhận trống khi sau prompt không có gì đã gõ: command gõ ở đây sẽ nối vào bất cứ text nào đang có trên dòng.',
+  'chat.shell.confirmEmpty': 'Dòng này trống',
   'chat.shell.title': 'Các command trong pane này',
   'chat.shell.clear': 'Xoá',
   'chat.shell.running': 'Đang chạy…',

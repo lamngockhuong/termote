@@ -578,31 +578,44 @@ through the server (into that exact pane, even when another terminal or tmux cli
 shows it in Chat with its output under it, read back from the pane's text (the screen and its
 history, as Select text reads them). Nothing goes to an agent. While a command runs, the box at the bottom types
 into it (an answer to a question it asks) and **Ctrl+C** stops it; once the shell is back at its prompt, the
-composer returns, Terminal still picked, and the chip still starts Claude Code, Codex or OpenCode in the same
-pane. **Clear** forgets the commands shown, **Open terminal** shows the pane as it is.
+composer returns, Terminal still picked in that pane, and the chip still starts Claude Code, Codex or OpenCode in
+the same pane. Terminal is never remembered as the choice for other panes: their composer opens on the agent you
+picked last. **Clear** forgets the commands shown, **Open terminal** shows the pane as it is.
 
-Before typing a command, Chat reads the pane and types it only when the last line looks like an empty prompt:
-it ends in one of `$`, `#`, `%`, `>`, `❯`, `›` or `»`, holds no other of them, and is not a bare `>` (a
-continuation). Otherwise nothing is typed and Chat says so: check that line in the terminal, clear it, then send
-again. This only looks at the prompt's shape, so a prompt of another shape is refused, and text typed in the
-terminal in the moment between Chat's read and its typing still joins the command; look at the terminal before
-sending when someone else uses it. A command or reply is at most 4096 bytes, and on tmux one that starts with `-`
-is refused. On tmux, Chat offers Terminal only for a pane tmux names by its own id. When the server gives no
-answer about a command or reply (the network dropped, or the backend timed out), it may still have been typed:
+Before typing a command, Chat reads the pane and where its cursor is, and types the command only when the cursor
+sits at the end of the pane's last line and that line is exactly one you have said is empty. The first time (and
+whenever the line is one Chat has not seen, after a `cd` that changes the prompt for instance), Chat shows the line
+and asks **Is this command line empty?**: say **It is empty** only if nothing is typed after the prompt, since a
+command typed there joins whatever is on the line. A prompt alone cannot be told from a prompt with text typed after
+it (with `PS1='ready: '`, `ready: echo >` looks like a prompt too). Otherwise nothing is typed and Chat says so: type
+or clear the command line in the terminal first, then send again. Chat remembers the last 20 lines you said are
+empty for each pane, in this tab. Text typed in the terminal in the moment between Chat's read and its typing still
+joins the command; look at the terminal before sending when someone else uses it. A command or reply is at most
+4095 bytes (4096 with its Enter). tmux refuses keys that start with `-`, so Chat says so and sends nothing for a
+command or reply such as `-1`: type it in the terminal. Chat offers Terminal only for a pane tmux names by its own id.
+When the server gives no answer about a command or reply within 15 seconds (the network dropped, the backend
+timed out, or part of a long input reached the pane before it closed), it may still have been typed:
 Chat says so, keeps the text, and asks you to look at the terminal before sending it again. One reply is sent at
 a time.
 
-Telling when a command ended is best effort. The output ends at the next prompt of the shell, once the pane
-shows its shell again; that comes from the list of sessions, refreshed every few seconds, so in the first
-seconds a line a program prints that looks like a prompt can still end it. A command that clears the screen,
-or prints more than the 1000 lines read, may lose its start in Chat, which then shows what the screen ends
-with; Chat also keeps only the last 65,536 characters of each command's output, so a few long lines can lose
+A command ends only when the pane's last line is again the prompt it was typed at, the cursor at its end, and
+the pane shows its shell (from the list of sessions, refreshed every few seconds). After a `cd` that changes the
+prompt, a line with the same start (such as `me@box`) and the same mark at its end (`$`, `#`, `%`, ...) ends it
+too, and Chat then asks about that new line before your next command. A script, a `read` waiting for an answer or
+a `>` continuation keeps it running even when its line ends in a prompt mark, so the box and **Ctrl+C** stay; a
+prompt that starts with its folder (no `user@host` before it) ends a command only when it comes back unchanged,
+so after a `cd` there, **Open terminal** to see it. Chat looks for the command's echo only where it was typed,
+under the lines that were above the prompt, so an earlier run of the same command is never taken for it. A
+command that clears the screen, or prints more than the 1000 lines read, may lose its start in Chat, which then
+shows what the screen ends with once the prompt is back; Chat also keeps only the last 65,536 characters of each command's output, so a few long lines can lose
 their start too. Open the terminal to see all of it. The box and **Ctrl+C** wait until Chat has read the pane
 and found the command still running, and Chat reads it again every second; a reply sent after the command
 ended but before that read goes to the shell, followed by Enter. A key that could not be typed is said under
 the box. The commands are kept in this tab of the browser only, for each machine apart, and **Log out and clear this
-device** forgets them. It needs a full device (not view-only) and a backend that reads a pane's text
-(tmux, Herdr, Zellij, herdr-core; not psmux).
+device** forgets them and the lines you said are empty, in a tab the browser had put to sleep too. It needs a
+full device (not view-only) and tmux: the server reads the pane's cursor from tmux, which no other backend gives
+(Herdr and herdr-core read no terminal cursor, Zellij types through a client of the session that another browser
+can move); not psmux.
 
 ## Resuming an Old Session
 

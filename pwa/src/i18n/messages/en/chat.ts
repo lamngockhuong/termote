@@ -78,7 +78,15 @@ export default {
   'chat.shell.notSent':
     'It was not typed into the pane; try again in a moment.',
   'chat.shell.inputPending':
-    "The pane's command line may already hold text, or its prompt is not one Chat recognizes: check it in the terminal and clear it, then send again.",
+    "Not typed: the pane's command line may hold text. Type or clear the command line in the terminal first, then send again.",
+  'chat.shell.confirmTitle': 'Is this command line empty?',
+  'chat.shell.confirmBody':
+    "Chat types a command only at a prompt you have said is empty. This is the pane's last line, the cursor at its end. Say it is empty only if it holds nothing typed after the prompt: a command typed here joins whatever is on it.",
+  'chat.shell.confirmEmpty': 'It is empty',
+  'chat.shell.tooLong':
+    'A command or reply can be at most 4095 bytes here; type a longer one in the terminal.',
+  'chat.shell.dash':
+    'On tmux, a command or reply that starts with "-" cannot be typed from Chat; type it in the terminal.',
   'chat.shell.unknown':
     'Termote could not tell whether it reached the pane: look at the terminal before sending it again.',
   'chat.shell.title': 'Commands in this pane',

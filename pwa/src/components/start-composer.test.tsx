@@ -4,6 +4,7 @@ import { resetChatAttachments } from '../hooks/use-chat-attachments'
 import type { StartAgentKind } from '../hooks/use-mux-api'
 import type { FirstMessage, StartRecord } from '../hooks/use-start-agent'
 import { loadDraft, saveDraft } from '../utils/chat-draft'
+import { addShellRun, clearShellRuns } from '../utils/shell-chat'
 import { StartComposer } from './start-composer'
 
 const mockUpload = vi.fn()
@@ -365,7 +366,7 @@ describe('StartComposer with the shell offered', () => {
     expect(screen.queryByRole('menuitemradio', { name: 'Terminal' })).toBeNull()
   })
 
-  it('runs the message as a command, starting no agent, and remembers it', async () => {
+  it('runs the message as a command, starting no agent, never remembered for other panes', async () => {
     const run = vi.fn(async () => null)
     const { unmount } = show({ onRunCommand: run })
     pick('Terminal')
@@ -381,9 +382,31 @@ describe('StartComposer with the shell offered', () => {
     expect(onStart).not.toHaveBeenCalled()
     expect(cmdBox().value).toBe('')
     unmount()
-    show({ onRunCommand: run, compact: true })
-    expect(cmdBox()).toBeTruthy()
-    expect(screen.queryByText(/runs as a command/)).toBeNull()
+    // Not saved as the kind picked last: a composer opens on its agent
+    expect(localStorage.getItem('termote-start-kind')).not.toBe('shell')
+    const next = show({ onRunCommand: run, compact: true })
+    expect(box()).toBeTruthy()
+    next.unmount()
+    // A pane that ran commands from Chat opens on Terminal, compact with
+    // no lead line
+    addShellRun(PANE, 'ls', { prompt: '$', before: [] })
+    try {
+      show({ onRunCommand: run, compact: true })
+      expect(cmdBox()).toBeTruthy()
+      expect(screen.queryByText(/runs as a command/)).toBeNull()
+    } finally {
+      clearShellRuns(PANE)
+    }
+  })
+
+  it('takes no Terminal an older version saved as the kind picked last', () => {
+    localStorage.setItem('termote-start-kind', 'shell')
+    try {
+      show({ onRunCommand: vi.fn(async () => null) })
+      expect(box()).toBeTruthy()
+    } finally {
+      localStorage.removeItem('termote-start-kind')
+    }
   })
 
   it('Terminal picked, then no longer offered: an agent takes its place, the draft kept', () => {

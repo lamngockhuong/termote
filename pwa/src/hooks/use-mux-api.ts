@@ -1646,6 +1646,7 @@ export type KeysOutcome = 'typed' | 'refused' | 'unknown'
 export async function typeKeys(
   paneId: string,
   keys: string,
+  signal?: AbortSignal,
 ): Promise<KeysOutcome> {
   let res: Response
   try {
@@ -1653,6 +1654,7 @@ export async function typeKeys(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ keys }),
+      signal,
     })
   } catch {
     return 'unknown'
@@ -1692,6 +1694,10 @@ export interface PaneText {
   truncated: boolean
   // The pane holds history past what was read
   more?: boolean
+  // Where the cursor is (tmux only; left out when it could not be read):
+  // its cell on the screen, and whether it sits past the last character of
+  // the text's last line with nothing after it
+  cursor?: { col: number; row: number; atEnd: boolean }
 }
 
 // A pane's plain text: lines rows of history and its screen

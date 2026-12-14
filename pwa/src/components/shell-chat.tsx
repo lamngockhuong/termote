@@ -20,9 +20,13 @@ import { useT } from '../i18n/i18n-context'
 import { isSendKey } from '../utils/send-key'
 import {
   addShellRun,
-  atEmptyPrompt,
+  anchorOf,
   clearShellRuns,
   commandOutput,
+  isKnownPrompt,
+  isPromptAgain,
+  promptLine,
+  type RunAnchor,
   type ShellRun,
   screenTail,
   shellRuns,
@@ -30,6 +34,7 @@ import {
   subscribeShellRuns,
   updateShellRun,
 } from '../utils/shell-chat'
+import { byteLength } from './chat-composer'
 import { OpenTerminalButton } from './open-terminal-button'
 import { Button, IconButton } from './ui/button'
 
@@ -49,38 +54,71 @@ export function useShellRuns(paneId: string): ShellRun[] {
 
 // Lines read to see the pane's command line before a command is typed
 const PROMPT_LINES = 50
+// The most bytes the keys route takes in one request (server maxKeysLen),
+// the Enter after a command or reply included
+export const MAX_KEYS_BYTES = 4096
+// How long the read before a command, and the typing, may take: the
+// composer waits for them, and a typing cut short is an unknown outcome
+const REQUEST_MS = 15_000
+
+// Whether data fits in one keys request
+export const fitsKeys = (data: string) => byteLength(data) <= MAX_KEYS_BYTES
+// tmux refuses keys that start with "-" (send-keys would read them as a
+// flag): such a command or reply is not sent, and Chat says why
+export const startsWithDash = (data: string) => data.startsWith('-')
 
 // Types raw input into the pane itself, through the server (POST
 // panes/{id}/keys: that pane exactly, whichever one a terminal shows, a
 // tmux pane by its %N): typed, refused before typing, or unknown
 export function typeInPane(paneId: string, data: string): Promise<KeysOutcome> {
-  return typeKeys(paneId, data)
+  return typeKeys(paneId, data, AbortSignal.timeout(REQUEST_MS))
 }
 
-// Why a command was not run: the pane's command line seems to hold text
-// (or ends in no prompt Chat knows), the server refused it before typing
-// (failed), or no answer said whether it was typed (unknown)
-export type RunRefusal = 'pending' | 'failed' | 'unknown'
+// Why a command was not run: the cursor is not at the end of the pane's
+// last line, or the server did not say where it is (pending), the server
+// refused it before typing (failed), no answer said whether it was typed
+// (unknown), it is longer than the keys route takes (tooLong), or it starts
+// with "-", which tmux refuses (dash)
+export type RunRefusal = 'pending' | 'failed' | 'unknown' | 'tooLong' | 'dash'
 
-// Types command into the pane, then Enter, and keeps it as a run: only once
-// the pane's last line seems an empty prompt (atEmptyPrompt), so the command
-// is not added to text already there. A run typed after a sign-out that
-// cleared the device began is not kept.
+// The command line is not one the user confirmed empty: line is what it
+// shows, to ask about
+export interface RunConfirm {
+  confirm: string
+}
+
+// Types command into the pane, then Enter, and keeps it as a run: only when
+// the cursor sits at the end of the pane's last line (the server reads it,
+// tmux only) and that line is exactly one the user confirmed empty
+// (rememberPrompt). A line it does not know comes back to ask about: text
+// typed after a prompt cannot be told from the prompt by its shape ("ready:
+// echo >"), and the command must never join it. A run typed after a
+// sign-out that cleared the device began is not kept.
 export async function runShellCommand(
   paneId: string,
   command: string,
-): Promise<RunRefusal | null> {
+): Promise<RunRefusal | RunConfirm | null> {
+  if (!fitsKeys(`${command}\r`)) return 'tooLong'
+  if (startsWithDash(command)) return 'dash'
   const gen = shellRunsGeneration()
+  let anchor: RunAnchor
   try {
-    const { text } = await fetchPaneText(paneId, PROMPT_LINES)
-    if (!atEmptyPrompt(text)) return 'pending'
+    const { text, cursor } = await fetchPaneText(
+      paneId,
+      PROMPT_LINES,
+      AbortSignal.timeout(REQUEST_MS),
+    )
+    const line = promptLine(text)
+    if (cursor?.atEnd !== true || line === '') return 'pending'
+    if (!isKnownPrompt(paneId, line)) return { confirm: line }
+    anchor = anchorOf(text)
   } catch {
     return 'failed'
   }
   const outcome = await typeInPane(paneId, `${command}\r`)
   if (outcome === 'refused') return 'failed'
   if (outcome === 'unknown') return 'unknown'
-  if (gen === shellRunsGeneration()) addShellRun(paneId, command)
+  if (gen === shellRunsGeneration()) addShellRun(paneId, command, anchor)
   return null
 }
 
@@ -97,6 +135,8 @@ function useRunOutput(
   idleRef.current = idle
   const id = run && !run.done ? run.id : null
   const command = run?.command ?? ''
+  const prompt = run?.prompt ?? ''
+  const before = (run?.before ?? []).join('\n')
   useEffect(() => {
     if (id === null) return
     let stopped = false
@@ -108,19 +148,30 @@ function useRunOutput(
       // shows all a finished command printed
       const idleBefore = idleRef.current
       try {
-        const { text } = await fetchPaneText(
+        const { text, cursor } = await fetchPaneText(
           paneId,
           PANE_TEXT_LINES,
           ctrl.signal,
         )
         if (stopped) return
-        const out = commandOutput(text, command, idleBefore)
+        // The shell waits, both when the read was asked and now that it
+        // answered, and the cursor sits at the end of the last line: only
+        // then can that line be the prompt it came back to. A script, a
+        // read or a continuation keeps the pane's shell, so idle alone
+        // never ends a run
+        const atPrompt = idleBefore && idleRef.current && cursor?.atEnd === true
+        const anchor = { prompt, before: before ? before.split('\n') : [] }
+        const out = commandOutput(text, command, anchor, atPrompt)
         if (out.found) {
           misses = 0
           updateShellRun(paneId, id, { output: out.output, done: out.done })
           if (out.done) return
           setSeen(`${paneId}\n${id}`)
-        } else if (++misses >= LOST_AFTER && idleBefore) {
+        } else if (
+          ++misses >= LOST_AFTER &&
+          atPrompt &&
+          isPromptAgain(promptLine(text), prompt)
+        ) {
           // What the screen shows is kept, its start unknown
           updateShellRun(paneId, id, {
             output: screenTail(text),
@@ -143,7 +194,7 @@ function useRunOutput(
       // Another pane or run: what was seen holds for this one no longer
       setSeen(null)
     }
-  }, [paneId, id, command])
+  }, [paneId, id, command, prompt, before])
   return id !== null && seen === `${paneId}\n${id}`
 }
 
@@ -262,6 +313,14 @@ function RunEntry({ run }: { run: ShellRun }) {
   )
 }
 
+// What the box says when a key was not typed
+const KEYS_FAILURE = {
+  refused: 'chat.shell.notSent',
+  unknown: 'chat.shell.unknown',
+  tooLong: 'chat.shell.tooLong',
+  dash: 'chat.shell.dash',
+} as const
+
 // While a command runs: what is typed goes to it (an answer, a password
 // prompt reads it as typed), Ctrl+C stops it. Both wait until a read found
 // it still running (ready). One key at a time: while a reply is on its
@@ -278,8 +337,10 @@ function RunningInput({
   const { t } = useT()
   const enterSends = useSettings().settings.chatSendKey === 'enter'
   const [text, setText] = useState('')
-  // What the last key typed came to, when not typed
-  const [failed, setFailed] = useState<KeysOutcome | null>(null)
+  // What the last key typed came to, when not typed, or a reply too long
+  const [failed, setFailed] = useState<
+    Exclude<KeysOutcome, 'typed'> | 'tooLong' | 'dash' | null
+  >(null)
   // A key on its way: nothing else is sent, the box is not edited (the
   // ref holds a second press in the same render too)
   const [sending, setSending] = useState(false)
@@ -295,6 +356,14 @@ function RunningInput({
     return outcome === 'typed'
   }
   const send = async () => {
+    if (!fitsKeys(`${text}\r`)) {
+      setFailed('tooLong')
+      return
+    }
+    if (startsWithDash(text)) {
+      setFailed('dash')
+      return
+    }
     if (await typeIt(`${text}\r`)) setText('')
   }
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -306,9 +375,7 @@ function RunningInput({
     <div className="m-2">
       {failed && (
         <p role="alert" className="px-1 pb-1 text-[12px] text-danger">
-          {t(
-            failed === 'unknown' ? 'chat.shell.unknown' : 'chat.shell.notSent',
-          )}
+          {t(KEYS_FAILURE[failed])}
         </p>
       )}
       <div className="flex items-end gap-1 rounded-panel border border-border-strong bg-surface-raised p-1 focus-within:border-accent ui-terminal:bg-bg">
