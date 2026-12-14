@@ -133,8 +133,12 @@ describe('ChatTranscriptList and the Chat layout setting', () => {
     expect(replies).toHaveLength(2)
     // The last reply shown keeps the footer under its text (copy, time)
     expect(replies[1].textContent).toContain('Yes.')
-    expect(replies[1].querySelector(':scope > .-mt-2')).not.toBeNull()
-    expect(replies[0].querySelector(':scope > .-mt-2')).toBeNull()
+    expect(
+      replies[1].querySelector(':scope > [data-chat-actions="under"]'),
+    ).not.toBeNull()
+    expect(
+      replies[0].querySelector(':scope > [data-chat-actions="under"]'),
+    ).toBeNull()
   })
 
   it('keeps the copy in view when the first is in hidden history (bubbles)', () => {

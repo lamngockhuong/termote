@@ -21,10 +21,10 @@
   background: var(--color-surface);
   line-height: 1.65;
 }
-[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="assistant"]:not([data-run], [data-run-entry]) > .relative {
+[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="assistant"]:not([data-run], [data-run-entry]) > [data-chat-step] {
   padding-left: 0;
 }
-[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="assistant"]:not([data-run], [data-run-entry]) > .relative > span[aria-hidden="true"] {
+[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="assistant"]:not([data-run], [data-run-entry]) > [data-chat-step] > :is([data-chat-dot], [data-chat-line]) {
   display: none;
 }
 
@@ -35,10 +35,10 @@
    cover the end of its first line. Never part of a selection: a drag that
    ends over them must not quote the time */
 @media (pointer: fine) {
-  [data-chat-layout="bubbles"] > div > [data-role="assistant"][data-step]:not([data-run], [data-run-entry]) > .-mt-2,
-  [data-chat-layout="cards"] > div > [data-role="user"].justify-end + [data-role="assistant"]:not([data-run], [data-run-entry]) > .-mt-2,
-  [data-chat-layout="cards"] > div > [data-role="assistant"]:first-child:not([data-run], [data-run-entry]) > .-mt-2,
-  [data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="assistant"]:not([data-run], [data-run-entry]) > .absolute {
+  [data-chat-layout="bubbles"] > div > [data-role="assistant"][data-step]:not([data-run], [data-run-entry]) > [data-chat-actions="under"],
+  [data-chat-layout="cards"] > div > [data-role="user"][data-chat-own] + [data-role="assistant"]:not([data-run], [data-run-entry]) > [data-chat-actions="under"],
+  [data-chat-layout="cards"] > div > [data-role="assistant"]:first-child:not([data-run], [data-run-entry]) > [data-chat-actions="under"],
+  [data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="assistant"]:not([data-run], [data-run-entry]) > [data-chat-actions="over"] {
     position: absolute;
     top: 0.375rem;
     right: 0.5rem;
@@ -51,14 +51,14 @@
   }
 }
 /* A touch screen shows them at the end of a turn, under the text */
-[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="assistant"]:not([data-run], [data-run-entry]) > .-mt-2 {
+[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="assistant"]:not([data-run], [data-run-entry]) > [data-chat-actions="under"] {
   padding-left: 0;
   user-select: none;
 }
 
 /* Cards: the agent's name over the first thing it shows after the reader's
    message (bubbles titles every step instead) */
-[data-chat-layout="cards"] > div > [data-role="user"].justify-end + [data-role="assistant"]::before,
+[data-chat-layout="cards"] > div > [data-role="user"][data-chat-own] + [data-role="assistant"]::before,
 [data-chat-layout="cards"] > div > [data-role="assistant"]:first-child::before {
   content: "✦ " var(--chat-agent, "Agent");
   font-size: 11px;
@@ -67,7 +67,7 @@
   text-transform: uppercase;
   color: var(--color-accent-text);
 }
-[data-chat-layout="cards"] > div > [data-role="user"].justify-end + [data-role="assistant"][data-run]::before {
+[data-chat-layout="cards"] > div > [data-role="user"][data-chat-own] + [data-role="assistant"][data-run]::before {
   margin-bottom: 0.25rem;
 }
 
@@ -82,17 +82,17 @@
   right: 0;
   bottom: 0.375rem;
 }
-[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-run] > .relative > span.w-px {
+[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-run] > [data-chat-step] > [data-chat-line] {
   display: none;
 }
 
 /* The reader's message: a bubble tinted with the accent, on the right. Tool
    results are entries of role user too, drawn as the agent's steps: only the
    reader's own (justify-end) are bubbles */
-[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="user"].justify-end {
+[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="user"][data-chat-own] {
   padding-top: 0.5rem;
 }
-[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="user"].justify-end > .rounded-control {
+[data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="user"][data-chat-own] > [data-chat-bubble] {
   max-width: min(85%, 40rem);
   padding: 0.625rem 0.875rem;
   border-color: color-mix(in oklab, var(--color-accent) 45%, var(--color-border));
@@ -188,7 +188,7 @@
   }
 }
 @media (pointer: fine) {
-  [data-chat-layout="bubbles"] > div > [data-role="assistant"]:not([data-run], [data-run-entry]):has([data-chat-parts]) > :is(.-mt-2, .absolute) {
+  [data-chat-layout="bubbles"] > div > [data-role="assistant"]:not([data-run], [data-run-entry]):has([data-chat-parts]) > :is([data-chat-actions]) {
     background: var(--color-bg);
   }
 }
