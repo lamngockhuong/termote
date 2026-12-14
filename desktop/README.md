@@ -237,8 +237,9 @@ Settings > Machines, Logs and Skills (`pwa/src/components/machines-section.tsx`,
 before it connects, then `machine add <alias> --scan-host-key --json` reads its host key with the user's ssh,
 which a second dialog shows; Go keeps the accepted fingerprints itself and passes them as `--host-key=` to the
 check (`--dry-run --json`) and the add, which asks each question in a dialog of its own and agrees with its flag
-(`--allow-key`, `--allow-install=<v>`, `--allow-update=<v>`), never `--yes` (`internal/core/machines.go`). A
-machine that takes only a password gets the user's own public key (`machine user-key --json`, `--create` after a
+(`--allow-key`, `--allow-install=<v>`, `--allow-update=<v>`), never `--yes` (`internal/core/machines.go`). The add
+form offers the `Host` names of the target's `~/.ssh/config` not added yet (`machine ssh-hosts --json`, names
+only); a pick fills the alias and connects nothing. A machine that takes only a password gets the user's own public key (`machine user-key --json`, `--create` after a
 dialog) with the steps to add it; the app never types an SSH password. Windows machines, `--remote-exe` and
 `--print-key` stay in a terminal. Logs reads `logs <server|all> --lines=N --max-bytes=262144` and empties them
 with `logs clean --json` after a dialog (`internal/core/logs.go`); Skills runs `skills status --json` and

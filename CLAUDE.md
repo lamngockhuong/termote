@@ -188,7 +188,8 @@ show-password        Show the saved username and passwords (native, container); 
                      what the desktop app reads after its own dialog
 machine <cmd>        Machines reached over SSH: add <alias> [--label --print-key --remote-exe --no-check --yes], list, remove [--yes |
                      --keep-remote-key], status [--json], update <id|label> [--version --yes] (its own termote update over your
-                     ssh, server/cli_machine_update.go), import --herdr, user-key [--create] [--json] (the user's own public key);
+                     ssh, server/cli_machine_update.go), import --herdr, user-key [--create] [--json] (the user's own public key),
+                     ssh-hosts [--json] (the Host names of ~/.ssh/config not added yet, server/cli_machine_ssh_hosts.go);
                      without a terminal (the desktop app): add --scan-host-key --json, then --host-key=<fp> [--dry-run --json]
                      with --allow-key, --allow-install=<v>, --allow-update=<v>, one flag per question (server/cli_machine_consent.go)
 bridge               The forced command another termote's key runs here (never by hand)

@@ -377,7 +377,7 @@ func (p *Proxy) serveOwn(w http.ResponseWriter, r *http.Request) {
 	case "/desktop/phone/addresses", "/desktop/phone/pair", "/desktop/password":
 		p.servePhone(w, r)
 	case "/desktop/machines", "/desktop/machines/scan", "/desktop/machines/check", "/desktop/machines/add",
-		"/desktop/machines/remove", "/desktop/machines/user-key", "/desktop/logs", "/desktop/logs/clean", "/desktop/skills":
+		"/desktop/machines/remove", "/desktop/machines/user-key", "/desktop/machines/hosts", "/desktop/logs", "/desktop/logs/clean", "/desktop/skills":
 		p.serveTools(w, r)
 	case "/desktop/window":
 		p.serveWindow(w, r)

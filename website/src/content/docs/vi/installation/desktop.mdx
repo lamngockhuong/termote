@@ -279,8 +279,9 @@ thoại phải ở cùng mạng, và tường lửa của máy tính có thể h
 **Skill**, cùng thẻ **Log** trong **Termote trên máy này**.
 
 **Máy** liệt kê các [máy](/vi/usage/machines/) mà Termote này kết nối tới cùng trạng thái của chúng, và cho
-thêm hoặc gỡ máy. **Thêm máy** nhận một `Host` trong `~/.ssh/config` hoặc tên máy, rồi đi từng bước; bước
-nào cũng có hộp thoại riêng của ứng dụng mà trang web không trả lời thay được:
+thêm hoặc gỡ máy. **Thêm máy** nhận một `Host` trong `~/.ssh/config` hoặc tên máy; dưới ô nhập có sẵn các tên
+`Host` trong config đó chưa được thêm (chỉ có tên, không kèm địa chỉ, user hay khóa), bấm vào một tên chỉ điền
+nó vào ô. Sau đó đi từng bước; bước nào cũng có hộp thoại riêng của ứng dụng mà trang web không trả lời thay được:
 
 1. **Kết nối**: chưa có gì ra mạng cho tới khi bạn đồng ý. Chính ssh của bạn (theo config của bạn, kể cả máy
    trung gian) đọc host key máy đó đưa ra, không đăng nhập (`termote machine add <alias> --scan-host-key --json`).

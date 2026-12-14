@@ -51,6 +51,9 @@ func (d *desktop) toolsAPI() *core.ToolsAPI {
 				return d.machines.UserKey(ctx, t, create, d.confirmer(ctx, nil))
 			})
 		},
+		MachineHosts: func(ctx context.Context) (core.MachineHosts, error) {
+			return withTarget(d, func(t core.Target) (core.MachineHosts, error) { return d.machines.Hosts(ctx, t) })
+		},
 		Logs: func(ctx context.Context, which string, lines int) (core.LogsAnswer, error) {
 			return withTarget(d, func(t core.Target) (core.LogsAnswer, error) { return d.logs.Read(ctx, t, which, lines) })
 		},

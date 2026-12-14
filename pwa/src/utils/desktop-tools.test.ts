@@ -5,11 +5,13 @@ import {
   checkMachine,
   cleanLogs,
   fetchLogs,
+  fetchMachineHosts,
   fetchMachineListing,
   fetchSkills,
   fetchUserKey,
   LOGS_CLEAN_PATH,
   MACHINE_ALIAS_RE,
+  MACHINE_HOSTS_PATH,
   MACHINES_ADD_PATH,
   MACHINES_CHANGED,
   MACHINES_CHECK_PATH,
@@ -212,6 +214,19 @@ describe('machines', () => {
     expect(await fetchUserKey(true)).toEqual({ kind: 'cancelled' })
     answer({ error: 'x', code: 'old' }, 426)
     expect((await fetchUserKey()).kind).toBe('refused')
+  })
+
+  it('reads the ssh config hosts with GET, keeping only aliases', async () => {
+    answer({ hosts: ['pi', '-oProxyCommand=x', 7, 'box.local'] })
+    expect(await fetchMachineHosts()).toEqual({
+      kind: 'ok',
+      value: ['pi', 'box.local'],
+    })
+    expect(sent()).toEqual({ path: MACHINE_HOSTS_PATH, body: undefined })
+    answer({})
+    expect(await fetchMachineHosts()).toEqual({ kind: 'ok', value: [] })
+    answer({ error: 'x', code: 'failed' }, 502)
+    expect((await fetchMachineHosts()).kind).toBe('failed')
   })
 
   it('tells the sidebar a machine changed', () => {

@@ -971,6 +971,7 @@ export default {
   'settings.machines.aliasPlaceholder': 'pi',
   'settings.machines.aliasHint':
     'Một Host trong ~/.ssh/config, hoặc tên máy: chữ, số, dấu chấm, gạch ngang và gạch dưới.',
+  'settings.machines.sshHosts': 'Có trong ~/.ssh/config của bạn:',
   'settings.machines.connect': 'Kết nối',
   'settings.machines.pending':
     'Chưa thêm xong {alias}: tiếp tục từ bước kiểm tra, hoặc hủy.',

@@ -11,6 +11,7 @@ export const MACHINES_CHECK_PATH = '/desktop/machines/check'
 export const MACHINES_ADD_PATH = '/desktop/machines/add'
 export const MACHINES_REMOVE_PATH = '/desktop/machines/remove'
 export const USER_KEY_PATH = '/desktop/machines/user-key'
+export const MACHINE_HOSTS_PATH = '/desktop/machines/hosts'
 export const LOGS_PATH = '/desktop/logs'
 export const LOGS_CLEAN_PATH = '/desktop/logs/clean'
 export const SKILLS_PATH = '/desktop/skills'
@@ -223,6 +224,17 @@ export async function fetchUserKey(create = false): Promise<Change<UserKey>> {
   if (!r.ok) return r.e
   if (r.d.asked !== true) return { kind: 'cancelled' }
   return { kind: 'ok', value: readUserKey(r.d) }
+}
+
+// The Host names of ~/.ssh/config there not added yet, to offer as an
+// alias: names only, each one the alias rule takes
+export async function fetchMachineHosts(): Promise<Read<string[]>> {
+  const r = await desktopRequest(MACHINE_HOSTS_PATH)
+  if (!r.ok) return r.e
+  const hosts = list(r.d.hosts).filter(
+    (h): h is string => typeof h === 'string' && MACHINE_ALIAS_RE.test(h),
+  )
+  return { kind: 'ok', value: hosts }
 }
 
 // The end of the logs

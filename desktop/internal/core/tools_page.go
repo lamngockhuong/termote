@@ -18,6 +18,8 @@ import (
 //   - POST /desktop/machines/add {label}: each question in a native dialog,
 //     then the add ({added:false} after a no).
 //   - POST /desktop/machines/remove {id}: after a native dialog.
+//   - GET /desktop/machines/hosts: the Host names of the target's
+//     ~/.ssh/config not added yet, to offer as an alias (names only).
 //   - GET /desktop/machines/user-key, POST /desktop/machines/user-key {}:
 //     the user's public SSH key; POST makes one after a native dialog when
 //     there is none.
@@ -36,6 +38,7 @@ type ToolsAPI struct {
 	AddMachine    func(ctx context.Context, label string) (MachineAdded, error)
 	RemoveMachine func(ctx context.Context, id string) (MachineRemoved, error)
 	UserKey       func(ctx context.Context, create bool) (UserKey, error)
+	MachineHosts  func(ctx context.Context) (MachineHosts, error)
 	Logs          func(ctx context.Context, which string, lines int) (LogsAnswer, error)
 	CleanLogs     func(ctx context.Context) (LogsCleaned, error)
 	Skills        func(ctx context.Context) (SkillsStatus, error)
@@ -51,6 +54,7 @@ var toolRoutes = map[string]string{
 	"/desktop/machines/add":      http.MethodPost,
 	"/desktop/machines/remove":   http.MethodPost,
 	"/desktop/machines/user-key": "",
+	"/desktop/machines/hosts":    http.MethodGet,
 	"/desktop/logs":              http.MethodGet,
 	"/desktop/logs/clean":        http.MethodPost,
 	"/desktop/skills":            "",
@@ -76,6 +80,8 @@ func (p *Proxy) serveTools(w http.ResponseWriter, r *http.Request) {
 			ans, err = api.Machines(r.Context())
 		case "/desktop/machines/user-key":
 			ans, err = api.UserKey(r.Context(), false)
+		case "/desktop/machines/hosts":
+			ans, err = api.MachineHosts(r.Context())
 		case "/desktop/logs":
 			which, lines, qerr := LogsQuery(r.URL.Query().Get("which"), r.URL.Query().Get("lines"))
 			if qerr != nil {
