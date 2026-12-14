@@ -126,8 +126,9 @@ Per scenario, one row per kind of process over the idle window:
 
 `measure.mjs` prints a table against the previous run of the same kind from `results.jsonl`: the same machine,
 demo or real, `--deep` or not, and the same `--idle`, `--interval` and `--rounds`; a scenario whose server
-restarted on either side shows no earlier number. A last line of `results.jsonl` cut short (a run that failed to
-append) is left out and dropped when the next run records; a damaged line before it stops the run before it measures. The machine is a random id kept in
+restarted on either side shows no earlier number. Records an append joined on one line (no newline) are split again, and a last record cut short (a run that
+failed to append) is left out: the next run to record writes the file again without it, under a lock it holds
+while it reads the file again and appends; a damaged line before the last stops the run before it measures. The machine is a random id kept in
 `~/.local/state/termote/perf-machine-id` (under `XDG_STATE_HOME` when set), which names no host or user; a
 record keeps it in `machine`. Another Windows or WebView2 version on the same machine still moves every number:
 the record names both.

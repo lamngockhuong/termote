@@ -201,16 +201,17 @@ case $cmd in
     echo $! >"$work/serve.pid"
     record serve
     new=$!
-    # Each probe bounded (a listener that accepts and never answers)
+    # Each probe bounded (a listener that accepts and never answers), and
+    # never through a proxy the caller's environment names
     for _ in $(seq 1 30); do
       if [ "$mode" = app ]; then
-        curl -fsS --max-time 5 --unix-socket "$work/state/termote/run/$port.desktop.sock" \
+        curl -fsS --noproxy '*' --max-time 5 --unix-socket "$work/state/termote/run/$port.desktop.sock" \
           http://termote.desktop/api/mux/health >/dev/null 2>&1 && exit 0
       elif listens_tcp "$new" "$port"; then
         # Only to the port this server holds: another program on it never
         # gets the password, which goes through stdin, never in an argument
         printf 'user = "admin:%s"\n' "$pass" |
-          curl -fsS --max-time 5 -K - "http://127.0.0.1:$port/api/mux/health" >/dev/null 2>&1 && exit 0
+          curl -fsS --noproxy '*' --max-time 5 -K - "http://127.0.0.1:$port/api/mux/health" >/dev/null 2>&1 && exit 0
       fi
       kill -0 "$new" 2>/dev/null || break
       sleep 1

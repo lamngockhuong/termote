@@ -576,30 +576,64 @@ if (!distro) fail('cannot tell the WSL distro')
 
 // The app's copy, its data and Chrome's profile go in your own temporary
 // folder on Windows, which other users of the machine cannot read
-// The earlier runs, read before anything is measured: a line in the middle
-// that is not JSON stops the run now, not after an hour of measuring. A
-// last line cut short (an append that failed) is left out, and dropped
-// from the file before this run appends its own
-const recordsDir = path.join(root, 'docs/records/perf')
-const jsonl = path.join(recordsDir, 'results.jsonl')
-const history = []
-// Its whole lines, as written, for the file a cut line is dropped from
-const historyLines = []
-let damagedTail = false
-if (fs.existsSync(jsonl)) {
-  const lines = fs.readFileSync(jsonl, 'utf8').split('\n')
+// The records of results.jsonl. A line that does not parse may hold whole
+// records an append without its newline joined, or end with one an append
+// cut short: the whole ones are kept. Only the last line may be cut short;
+// a damaged line before it is an error. rewrite says the file needs writing
+// again (records split apart, a cut tail dropped, or no final newline)
+function recoverLine(l) {
+  const parts = []
+  let pos = 0
+  while (pos < l.length) {
+    let end = -1
+    for (let i = l.indexOf('}', pos); i >= 0; i = l.indexOf('}', i + 1)) {
+      if (i + 1 < l.length && l[i + 1] !== '{') continue
+      try {
+        JSON.parse(l.slice(pos, i + 1))
+        end = i + 1
+        break
+      } catch {}
+    }
+    if (end < 0) return { parts, cut: true }
+    parts.push(l.slice(pos, end))
+    pos = end
+  }
+  return { parts, cut: false }
+}
+function parseHistory(text) {
+  const out = { records: [], lines: [], cut: false, rewrite: text !== '' && !text.endsWith('\n') }
+  const lines = text.split('\n')
   const last = lines.findLastIndex(Boolean)
   lines.forEach((l, i) => {
     if (!l) return
+    let r
     try {
-      history.push(JSON.parse(l))
-      historyLines.push(l)
+      JSON.parse(l)
+      r = { parts: [l], cut: false }
     } catch {
-      if (i !== last) fail(`${path.relative(root, jsonl)} line ${i + 1} is not JSON: repair it first`)
-      damagedTail = true
-      log(`${path.relative(root, jsonl)} ends with a line cut short: it is left out, and removed when this run records`)
+      r = recoverLine(l)
+      if (r.cut && i !== last) throw new Error(`${path.relative(root, jsonl)} line ${i + 1} is not JSON: repair it first`)
+      out.rewrite = true
+      out.cut ||= r.cut
+    }
+    for (const part of r.parts) {
+      out.records.push(JSON.parse(part))
+      out.lines.push(part)
     }
   })
+  return out
+}
+// Read before anything is measured: a damaged line stops the run now, not
+// after an hour of measuring
+const recordsDir = path.join(root, 'docs/records/perf')
+const jsonl = path.join(recordsDir, 'results.jsonl')
+let history = []
+try {
+  const h = fs.existsSync(jsonl) ? parseHistory(fs.readFileSync(jsonl, 'utf8')) : { records: [] }
+  history = h.records
+  if (h.cut) log(`${path.relative(root, jsonl)} ends with a record cut short: it is left out, and removed when this run records`)
+} catch (e) {
+  fail(e.message)
 }
 
 const info = ps('info')
@@ -624,11 +658,14 @@ const flowDone = new Promise((r) => (flowSettled = r))
 
 // Stops a root this run launched and its children; what survives stays in
 // live, each process as a root of its own, for the next try
+// Where the sampler keeps the tree it last listed under a root: stop finds
+// that root's surviving children there once it has ended
+const treeFile = (pid) => `${winDir}\\tree-${pid}.json`
 function stopOwned(pid, start) {
   live.delete(pid)
   let left
   try {
-    left = ps('stop', { RootPid: pid, RootStart: start }).left
+    left = ps('stop', { RootPid: pid, RootStart: start, TreeFile: treeFile(pid) }).left
   } catch {
     left = [{ pid, start }]
   }
@@ -876,7 +913,7 @@ async function scenario(name) {
     const stopFile = `${winDirWsl}/${name}.stop`
     const sampler = spawn(
       powershell,
-      psArgs('sample', { ...owned, Kind: chrome ? 'chrome' : 'desktop', IntervalSec: intervalSec, DurationSec: Math.ceil(idleMin * 60) + 3600, StopFile: `${winDir}\\${name}.stop` }),
+      psArgs('sample', { ...owned, Kind: chrome ? 'chrome' : 'desktop', IntervalSec: intervalSec, DurationSec: Math.ceil(idleMin * 60) + 3600, StopFile: `${winDir}\\${name}.stop`, TreeFile: treeFile(launched.pid) }),
       { cwd: winCwd, stdio: ['ignore', 'pipe', 'inherit'] },
     )
     let buf = ''
@@ -1241,14 +1278,31 @@ if (!opt['no-record']) {
   } finally {
     fs.rmSync(staging, { force: true })
   }
-  // The line cut short goes first (the whole file, renamed into place), so
-  // the next run reads this one
-  if (damagedTail) {
-    const tmp = `${jsonl}.${id}`
-    fs.writeFileSync(tmp, historyLines.map((l) => `${l}\n`).join(''))
-    fs.renameSync(tmp, jsonl)
+  // One run at a time (a directory made exclusively), and the file read
+  // again under it: what another run recorded since this one started stays.
+  // A file that needs it is written again first (renamed into place), so
+  // this line starts on a line of its own
+  const lock = `${jsonl}.lock`
+  for (let t = 0; ; t++) {
+    try {
+      fs.mkdirSync(lock)
+      break
+    } catch (e) {
+      if (e.code !== 'EEXIST' || t >= 120) throw new Error(`${path.relative(root, lock)} is held: another run is recording, or one stopped while it did (then remove it)`)
+      await sleep(500)
+    }
   }
-  fs.appendFileSync(jsonl, `${JSON.stringify(run)}\n`)
+  try {
+    const h = fs.existsSync(jsonl) ? parseHistory(fs.readFileSync(jsonl, 'utf8')) : { lines: [], rewrite: false }
+    if (h.rewrite) {
+      const tmp = `${jsonl}.${id}`
+      fs.writeFileSync(tmp, h.lines.map((l) => `${l}\n`).join(''))
+      fs.renameSync(tmp, jsonl)
+    }
+    fs.appendFileSync(jsonl, `${JSON.stringify(run)}\n`)
+  } finally {
+    fs.rmSync(lock, { recursive: true, force: true })
+  }
   process.stdout.write(`\nWrote ${path.relative(root, file)} and appended to ${path.relative(root, jsonl)}\n`)
 } else {
   process.stdout.write(`\n${markdown}`)

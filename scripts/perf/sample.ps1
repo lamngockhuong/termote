@@ -24,7 +24,9 @@
 #                                         in the tree under RootPid, its count, private
 #                                         working set and commit (MB), and CPU (% of one
 #                                         core) over the interval; it ends after
-#                                         DurationSec, or once StopFile exists
+#                                         DurationSec, or once StopFile exists; with
+#                                         -TreeFile it also keeps the tree's PIDs and
+#                                         start times there, for stop
 #
 # The output carries process kinds and numbers only: no path, command line,
 # user or host name.
@@ -46,7 +48,10 @@ param(
   [string]$Url,
   [int]$IntervalSec = 10,
   [int]$DurationSec = 600,
-  [string]$StopFile
+  [string]$StopFile,
+  # The tree as the sampler last listed it (pid -> start), which stop reads
+  # to find the children of a root that ended
+  [string]$TreeFile
 )
 $ErrorActionPreference = 'Stop'
 
@@ -79,10 +84,12 @@ function Get-LiveStart([int]$id) {
 # Every process under root (root included), from one listing: id -> process.
 # Windows does not give an orphan a new parent and reuses PIDs, so a child
 # counts only when it started after its parent, and the root only when it is
-# still the process launch-* started. With -Orphans, a root that ended still
-# has its children: those whose parent is its PID and that started after it
-# (and before a process that took its PID since).
-function Get-Tree([int]$root, [switch]$Orphans) {
+# still the process launch-* started. With -Known (pid -> start, the tree a
+# sampler listed while the root lived), a root that ended still has its
+# children: those whose parent is its PID and that the listing named, by PID
+# and start time. A parent PID alone proves nothing: the system may have
+# given it to another process, whose children carry it too.
+function Get-Tree([int]$root, [hashtable]$Known) {
   $all = Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name, CommandLine, CreationDate
   $children = @{}
   foreach ($p in $all) {
@@ -95,11 +102,10 @@ function Get-Tree([int]$root, [switch]$Orphans) {
   $queue = New-Object System.Collections.Queue
   if ($self -and [string](Get-Start $self) -eq $RootStart) {
     $queue.Enqueue($self)
-  } elseif ($Orphans -and $RootStart -and $children.ContainsKey($root)) {
-    $limit = if ($self) { Get-Start $self } else { [long]::MaxValue }
+  } elseif ($Known -and $children.ContainsKey($root)) {
     foreach ($c in $children[$root]) {
-      $s = Get-Start $c
-      if ($s -ge [long]$RootStart -and $s -lt $limit) { $queue.Enqueue($c) }
+      $id = [int]$c.ProcessId
+      if ($Known.ContainsKey($id) -and $Known[$id] -eq [string](Get-Start $c)) { $queue.Enqueue($c) }
     }
   }
   while ($queue.Count -gt 0) {
@@ -224,8 +230,13 @@ public delegate bool EnumProc(System.IntPtr hWnd, System.IntPtr lParam);
     # only hides it to the tray
     # A PID whose process is no longer the one listed (it ended, and the
     # system gave the PID to another) is left alone
-    # A root that ended before its children: those are still stopped
-    $tree = Get-Tree $RootPid -Orphans
+    # A root that ended before its children: those the sampler listed are
+    # still stopped
+    $known = @{}
+    if ($TreeFile -and (Test-Path -LiteralPath $TreeFile)) {
+      foreach ($k in (Get-Content -LiteralPath $TreeFile -Raw | ConvertFrom-Json)) { $known[[int]$k.pid] = [string]$k.start }
+    }
+    $tree = Get-Tree $RootPid -Known $known
     $owned = @($tree.Keys | Where-Object { (Get-LiveStart $_) -eq (Get-Start $tree[$_]) })
     foreach ($id in $owned) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
     $left = @()
@@ -254,6 +265,11 @@ public delegate bool EnumProc(System.IntPtr hWnd, System.IntPtr lParam);
       # start time no longer matches)
       $tree = Get-Tree $RootPid
       if ($tree.Count -eq 0) { Out-Json @{ error = 'gone' }; exit 1 }
+      if ($TreeFile) {
+        $list = @($tree.Keys | ForEach-Object { @{ pid = $_; start = [string](Get-Start $tree[$_]) } })
+        Set-Content -LiteralPath "$TreeFile.tmp" -Value (ConvertTo-Json -InputObject $list -Compress) -Encoding ASCII
+        Move-Item -LiteralPath "$TreeFile.tmp" -Destination $TreeFile -Force
+      }
       # Private working set: what Task Manager's Memory column shows (raw:
       # a byte count, without the formatted class's second sample)
       $ws = @{}
