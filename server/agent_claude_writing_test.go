@@ -191,6 +191,14 @@ func TestClaudeWritingOverTheQueue(t *testing.T) {
 			"",
 		},
 		{
+			"the reader's message just sent",
+			// The reader's message just sent, nothing written under it, a
+			// message queued after it: the reply over them is the last turn's
+			replaceRows(t, fixtureScreen(t, "2.1.332-working-queued-two"), "Chờ 50 giây bằng Python", 4,
+				reply, "", "\x1b[38;5;246m\x1b[48;5;237m❯ \x1b[38;5;231mA, sent just now\x1b[39m", "\x1b[49m"),
+			"",
+		},
+		{
 			// A tool's call over the queue, as recorded
 			"a call",
 			fixtureScreen(t, "2.1.332-working-queued-two"),
@@ -210,6 +218,59 @@ func TestClaudeWritingOverTheQueue(t *testing.T) {
 	above := screenRows("● Done\n\n  ⎿  Queued · ctrl+x ctrl+s to send now\n\n✻ Working… (1s)")
 	if got := claudeWriting(above); got != "" {
 		t.Errorf("a hint alone: got %q", got)
+	}
+}
+
+// Every "❯" row on a background in the recorded screens: a queued message's
+// text in its marker's colour, a sent one's in another, in both themes.
+func TestMessageColoursRecorded(t *testing.T) {
+	files, err := os.ReadDir(filepath.Join("testdata", "claude", "screens"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	queued, sent := 0, 0
+	for _, f := range files {
+		lines := parseScreen(fixtureScreen(t, strings.TrimSuffix(f.Name(), ".txt")))
+		top, h := len(lines), len(lines)
+		for i := len(lines) - 1; i >= 0; i-- {
+			if claudeQueueHintRe.MatchString(strings.TrimSpace(lines[i].text)) {
+				_, top = claudeQueueOver(lines, i)
+				h = i
+				break
+			}
+		}
+		for i, l := range lines {
+			if !strings.HasPrefix(l.text, "❯ ") || strings.TrimSpace(l.hl) == "" || len(strings.TrimSpace(l.text)) < 3 {
+				continue
+			}
+			inQueue := i >= top && i < h
+			if inQueue {
+				queued++
+			} else {
+				sent++
+			}
+			if sentAmong([]screenLine{l}) == inQueue {
+				t.Errorf("%s row %d %q: lead %q, body %q", f.Name(), i, l.text, l.leadFg, l.bodyFg)
+			}
+		}
+	}
+	if queued < 4 || sent < 200 {
+		t.Errorf("read %d queued and %d sent messages", queued, sent)
+	}
+}
+
+// The colour of a row's first character and of the one after its first word
+func TestScreenLineColours(t *testing.T) {
+	for _, tc := range []struct{ row, lead, body string }{
+		{"\x1b[33m❯ \x1b[38;2;1;2;3mtext", "33", "38;2;1;2;3"},
+		{"\x1b[38;5;246m❯ text\x1b[39m more", "38;5;246", "38;5;246"},
+		{"\x1b[38:5:246m❯ \x1b[39mtext", "38:5:246", ""},
+		{"  \x1b[31mone", "31", ""},
+	} {
+		l := parseScreen(tc.row)[0]
+		if l.leadFg != tc.lead || l.bodyFg != tc.body {
+			t.Errorf("%q: lead %q, body %q", tc.row, l.leadFg, l.bodyFg)
+		}
 	}
 }
 

@@ -31,20 +31,27 @@ import (
 // the same text with everything drawn in a colour of its own blanked: Claude
 // Code draws typed text in the default colour and a command's argument hint
 // ("/compact <optional custom summarization instructions>") in grey.
+// leadFg and bodyFg are the colours (their SGR parameters, "" for the
+// default) of the row's first character and of the first one after the
+// space that follows its first word: Claude Code draws a message queued
+// while it works in its "❯" marker's colour, a message sent in another one.
 type screenLine struct {
-	text  string
-	solid string
-	hl    string
-	rv    string
-	plain string
+	text   string
+	solid  string
+	hl     string
+	rv     string
+	plain  string
+	leadFg string
+	bodyFg string
 }
 
 // sgrStyle is the part of the SGR state the screen reader keeps.
 type sgrStyle struct {
 	faint bool
-	bg    bool // a background colour (or reverse video) is set
-	rev   bool // reverse video is set
-	fg    bool // a foreground colour is set
+	bg    bool   // a background colour (or reverse video) is set
+	rev   bool   // reverse video is set
+	fg    bool   // a foreground colour is set
+	fgc   string // its SGR parameters ("38;5;246", "33")
 }
 
 // parseScreen splits a capture into rows, keeping only text, the faint
@@ -56,6 +63,10 @@ func parseScreen(s string) []screenLine {
 	for _, row := range strings.Split(s, "\n") {
 		row = strings.TrimSuffix(row, "\r")
 		var text, solid, hl, rv, plain strings.Builder
+		// lead: 0 before the first character, 1 in the first word, 2 after
+		// the space that ends it, 3 once the body's colour is read
+		lead := 0
+		var leadFg, bodyFg string
 		for i := 0; i < len(row); {
 			c := row[i]
 			if c == 0x1b {
@@ -68,6 +79,14 @@ func parseScreen(s string) []screenLine {
 				continue
 			}
 			text.WriteRune(r)
+			switch {
+			case lead == 0 && r != ' ':
+				lead, leadFg = 1, st.fgc
+			case lead == 1 && r == ' ':
+				lead = 2
+			case lead == 2 && r != ' ':
+				lead, bodyFg = 3, st.fgc
+			}
 			if st.faint && r != ' ' {
 				solid.WriteByte(' ')
 			} else {
@@ -95,6 +114,8 @@ func parseScreen(s string) []screenLine {
 			strings.TrimRight(hl.String(), " "),
 			strings.TrimRight(rv.String(), " "),
 			strings.TrimRight(plain.String(), " "),
+			leadFg,
+			bodyFg,
 		})
 	}
 	for len(out) > 0 && strings.TrimSpace(out[len(out)-1].text) == "" {
@@ -165,25 +186,30 @@ func applySGR(params string, st *sgrStyle) {
 		case n == 49:
 			st.bg = false
 		case n >= 30 && n <= 37, n >= 90 && n <= 97:
-			st.fg = true
+			st.fg, st.fgc = true, head
 		case n == 39:
-			st.fg = false
+			st.fg, st.fgc = false, ""
 		}
 		if n == 38 || n == 48 || n == 58 { // extended colour: skip its arguments
 			switch n {
 			case 38:
-				st.fg = true
+				st.fg, st.fgc = true, ps[k]
 			case 48:
 				st.bg = true
 			}
 			if colon {
 				continue
 			}
+			args := 0
 			if k+1 < len(ps) && ps[k+1] == "5" {
-				k += 2
+				args = 2
 			} else if k+1 < len(ps) && ps[k+1] == "2" {
-				k += 4
+				args = 4
 			}
+			if n == 38 {
+				st.fgc = strings.Join(ps[k:min(k+args+1, len(ps))], ";")
+			}
+			k += args
 		}
 	}
 }

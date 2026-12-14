@@ -93,7 +93,9 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   reply being written on, off by default; any other value or none reads nothing of it, `withWriting`), while
   a Claude Code turn works (a working line without `background`), `activity.writing` is the reply
   block drawn right over that line (`server/agent_claude_writing.go`: messages queued under the block are
-  read over as `claudeQueued` reads them (`claudeQueueOver`, from the queue's hint row right over the line);
+  read over as `claudeQueued` reads them (`claudeQueueOver`, from the queue's hint row right over the line),
+  but nothing is read when one of those `❯` rows is the reader's message just sent (`sentAmong`: its text drawn
+  in another colour than its marker, where a queued message's is drawn in the marker's);
   the nearest row at column 0 above must start with `●`/`⏺`, never a tool call's head (its name and
   arguments closed on the row), a described command (ending in `· 5s`), a folded group of calls, a
   background agent's notice (`Agent "…" finished`, `N background agents launched`) or a block with a `⎿`

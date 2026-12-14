@@ -23,7 +23,9 @@ import (
 // a capture can find its head two columns in, after a blank row or at the
 // top ("  Bash(sleep 25)"): that ends the block too. Messages queued while
 // the turn works sit between the block and the working line, read as
-// claudeQueued reads them.
+// claudeQueued reads them; when the reader's message just sent sits among
+// them (drawn alike but for its text's colour), the block over it is the
+// last turn's and nothing is read.
 //
 // A reply longer than the pane has its head scrolled off: its rows are read
 // from the top of the capture, the text starting with "…", only when the top
@@ -91,6 +93,9 @@ func claudeWriting(above []screenLine) string {
 	// The messages queued under the block: read over
 	if h := queueHintOver(above, end); h >= 0 {
 		if out, top := claudeQueueOver(above, h); len(out) > 0 {
+			if sentAmong(above[top:h]) {
+				return "" // the reader's message just sent: the block over it is older
+			}
 			end = top
 		}
 	}
@@ -161,6 +166,20 @@ func queueHintOver(above []screenLine, end int) int {
 		break
 	}
 	return -1
+}
+
+// sentAmong: a "❯" row whose text is drawn in another colour than its
+// marker, a message sent with nothing written under it yet, which Claude
+// Code draws on the same background as the queue; a queued message is drawn
+// in its marker's colour (every "❯" row with a background in
+// testdata/claude/screens, dark and light themes).
+func sentAmong(rows []screenLine) bool {
+	for _, l := range rows {
+		if strings.HasPrefix(l.text, "❯") && l.leadFg != l.bodyFg {
+			return true
+		}
+	}
+	return false
 }
 
 // atColumnTwo: a row whose text starts two columns in, where a reply's
