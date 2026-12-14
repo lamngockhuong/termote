@@ -44,6 +44,9 @@ export function SwipeableSessionItem({
   const [isAnimating, setIsAnimating] = useState(false)
   const touchStartRef = useRef({ x: 0, y: 0, time: 0 })
   const startOffsetRef = useRef(0)
+  // The zoom of the row (Sidebar text size): the offset is in its own pixels,
+  // the finger's move in the screen's
+  const zoomRef = useRef(1)
   const isDraggingRef = useRef(false)
   // The action buttons are transparent while the row is closed: WebKit clips
   // the row's rounded corners per layer, so their colours would show round
@@ -63,6 +66,9 @@ export function SwipeableSessionItem({
         time: Date.now(),
       }
       startOffsetRef.current = offsetX
+      zoomRef.current =
+        (e.currentTarget as HTMLElement & { currentCSSZoom?: number })
+          .currentCSSZoom || 1
       isDraggingRef.current = false
       setIsAnimating(false)
       // A touch cuts a slide back short, and a cut transition sends no
@@ -89,7 +95,7 @@ export function SwipeableSessionItem({
 
       if (isDraggingRef.current) {
         e.preventDefault() // Prevent scroll when swiping horizontally
-        const newOffset = startOffsetRef.current + deltaX
+        const newOffset = startOffsetRef.current + deltaX / zoomRef.current
         const clampedOffset = Math.max(
           maxLeft * 1.2,
           Math.min(maxRight * 1.2, newOffset),

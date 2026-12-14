@@ -187,6 +187,24 @@ describe('SwipeableSessionItem', () => {
     expect(onSelect).not.toHaveBeenCalled()
   })
 
+  it('follows the finger in a zoomed list (Sidebar text size)', () => {
+    renderItem()
+    const content = getContent()
+    // At 80%, a CSS pixel of the row is 0.8 of the finger's
+    Object.defineProperty(content, 'currentCSSZoom', { value: 0.8 })
+    touchStart(content, 100, 100)
+    touchMove(content, 60, 100)
+    expect(content.style.transform).toContain('translateX(-50px)')
+  })
+
+  it('moves the row by the finger at the default size', () => {
+    renderItem()
+    const content = getContent()
+    touchStart(content, 100, 100)
+    touchMove(content, 60, 100)
+    expect(content.style.transform).toContain('translateX(-40px)')
+  })
+
   // ── A given row (a tablet's sidebar) ──────────────────────────────────────
 
   it('slides a given row, and a tap leaves the selecting to its click', () => {
