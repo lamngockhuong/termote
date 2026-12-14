@@ -615,6 +615,9 @@ func (c *cli) movePortIfBusy(p *startPlan) error {
 	if !autoPortAllowed(p.o.portPinned, p.o.proxy) {
 		return p.portErr(err)
 	}
+	if err := otherUserHolds(p.o.port); err != nil {
+		return err
+	}
 	port, err := pickPort(p.bind, p.o.port, c.defaultPort(), notContainerPort(p.saved))
 	if err != nil {
 		return err
@@ -641,7 +644,13 @@ func (c *cli) stopAndSave(p *startPlan) error {
 	}
 	if len(p.running) > 0 {
 		if err := c.waitStopped(p.prevPort, p.prevNoWeb, serverStopWait); err != nil {
-			return err
+			// The server is gone but its port still answers: another program
+			// took it (or held it while the service was stopped). The same
+			// port then moves below when it may; anything else fails here.
+			_, alive := c.serverProcess()
+			if alive || p.prevNoWeb || o.noWeb || o.port != p.prevPort || !autoPortAllowed(o.portPinned, o.proxy) {
+				return err
+			}
 		}
 		if !o.noWeb && !p.prevNoWeb && o.port == p.prevPort {
 			// The server is stopped already: a port that moves now is
@@ -1487,6 +1496,9 @@ func (c *cli) cmdRestart(args []string) error {
 		if err := portFreeFunc(bind, port); err != nil {
 			if saved.PortPinned {
 				return fmt.Errorf("port %d is in use by another program (%v); stop it or choose another with: termote start --web --port <port>", port, err)
+			}
+			if err := otherUserHolds(port); err != nil {
+				return err
 			}
 			newPort, err := pickPort(bind, port, c.defaultPort(), notContainerPort(saved))
 			if err != nil {

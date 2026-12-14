@@ -349,3 +349,29 @@ func TestContainerUpSkipsTheNativePortOnWindows(t *testing.T) {
 		t.Fatalf("published %s", p)
 	}
 }
+
+// A port another user's process listens on is not moved off: links and
+// the installed app would still open it and reach that process.
+func TestPortHeldByAnotherUserIsNotMoved(t *testing.T) {
+	old := listenerOwnerOf
+	t.Cleanup(func() { listenerOwnerOf = old })
+	listenerOwnerOf = func(p int) listenerOwner {
+		if p == 7680 {
+			return listenerOtherOwner
+		}
+		return listenerNoneSeen
+	}
+	stubPorts(t, busyPorts(7680), 0)
+	tc := newTestCLI(t, "linux")
+	tc.runner.paths["tmux"] = true
+	if code := tc.main([]string{"start", "--dry-run", "--json"}); code != 1 || !strings.Contains(tc.stderr.String(), "held by a process of another user") {
+		t.Fatalf("code %d stderr %q", code, tc.stderr.String())
+	}
+	cc := newContainerCLI(t)
+	if code := cc.main([]string{"container", "up"}); code != 1 || !strings.Contains(cc.stderr.String(), "held by a process of another user") {
+		t.Fatalf("container: code %d stderr %q", code, cc.stderr.String())
+	}
+	if cc.runArgs != nil {
+		t.Fatal("container started")
+	}
+}

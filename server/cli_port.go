@@ -73,6 +73,17 @@ func autoPortAllowed(pinned bool, p proxyFlags) bool {
 	return !pinned && p.cloudflare == "" && p.proxyHeader == ""
 }
 
+// otherUserHolds refuses to move off port when a process of another user
+// listens on it: links, bookmarks, the installed app and phones still open
+// that port, and would reach that user's listener (cookies are not bound
+// to a port). The user then decides: stop it, or choose --port.
+func otherUserHolds(port int) error {
+	if listenerOwnerOf(port) != listenerOtherOwner {
+		return nil
+	}
+	return fmt.Errorf("port %d is held by a process of another user; it is not moved to a free one, since links, bookmarks and the installed app still open that port and would reach it: stop that program, or choose --port", port)
+}
+
 // portMoveNote is the line saying the port moved.
 func portMoveNote(prev, port int) string {
 	return fmt.Sprintf("Port %d is in use; using %d. Pin one with --port <port>", prev, port)

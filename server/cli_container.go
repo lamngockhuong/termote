@@ -348,6 +348,11 @@ func (c *cli) containerUp(args []string) error {
 		if !autoPort {
 			return portErr(cause)
 		}
+		if cause != nil {
+			if err := otherUserHolds(o.port); err != nil {
+				return err
+			}
+		}
 		port, err := pickPort(bind, o.port, containerPort, nativeOwns)
 		if err != nil {
 			return err
