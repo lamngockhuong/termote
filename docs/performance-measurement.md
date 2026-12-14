@@ -60,7 +60,8 @@ A release build (`-tags production`) has no DevTools and ignores `TERMOTE_DESKTO
 [desktop security invariants](security-invariants/desktop.md)), so the measurement needs a development build:
 `make build-desktop-windows`. Started with `TERMOTE_DESKTOP_DEVTOOLS_PORT=<port>`, its WebView2 serves
 Chromium's remote debugging on `127.0.0.1:<port>`; `measure.mjs` uses 9339 for the app and 9340 for Chrome
-(`--cdp-port`), and refuses to start when either already answers.
+(`--cdp-port`), and refuses to start when either already answers, or to measure a page whose port another
+run's browser holds (the listener has to be in the tree it launched).
 
 The development build differs from a release in DevTools and in Wails' own log only, which do not change what
 is measured.
@@ -87,7 +88,7 @@ path, user or host name. It is compared only with other real runs. Skip writing 
 ## Scenarios
 
 The app is started again before each one: a window that has been open for a while carries what earlier views
-left behind. Each scenario has an idle window (`--idle`, 10 minutes) that the numbers come from.
+left behind. Each scenario has an idle window (`--idle`, 10 minutes, a day at most) that the numbers come from.
 
 | Scenario | What happens                                                                                                                           |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -125,7 +126,8 @@ Per scenario, one row per kind of process over the idle window:
 
 `measure.mjs` prints a table against the previous run of the same kind from `results.jsonl`: the same machine,
 demo or real, `--deep` or not, and the same `--idle`, `--interval` and `--rounds`; a scenario whose server
-restarted on either side shows no earlier number. The machine is a random id kept in
+restarted on either side shows no earlier number. A last line of `results.jsonl` cut short (a run that failed to
+append) is left out and dropped when the next run records; a damaged line before it stops the run before it measures. The machine is a random id kept in
 `~/.local/state/termote/perf-machine-id` (under `XDG_STATE_HOME` when set), which names no host or user; a
 record keeps it in `machine`. Another Windows or WebView2 version on the same machine still moves every number:
 the record names both.

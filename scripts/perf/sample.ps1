@@ -12,7 +12,11 @@
 #   -Action launch-chrome -Exe <chrome.exe> -DataDir <dir> -Port <n> -Url <url>
 #                                         start Chrome on a profile of its own; prints its PID
 #                                         and start time
-#   -Action minimize|restore -RootPid <n> minimize or restore that process's main window
+#   -Action minimize|restore -RootPid <n> -RootStart <t>
+#                                         minimize or restore that process's main window
+#   -Action port-owner -RootPid <n> -RootStart <t> -Port <n>
+#                                         whether the listener on 127.0.0.1:<n> is a process
+#                                         of that tree (its DevTools, not another run's)
 #   -Action stop -RootPid <n> -RootStart <t>
 #                                         stop that process and its children
 #   -Action sample -RootPid <n> -RootStart <t> -Kind <desktop|chrome> -IntervalSec <s> -DurationSec <s>
@@ -26,7 +30,7 @@
 # user or host name.
 param(
   [Parameter(Mandatory = $true)]
-  [ValidateSet('info', 'launch-app', 'launch-chrome', 'minimize', 'restore', 'stop', 'sample')]
+  [ValidateSet('info', 'launch-app', 'launch-chrome', 'minimize', 'restore', 'port-owner', 'stop', 'sample')]
   [string]$Action,
   [int]$RootPid,
   # The root's start time as launch-* printed it (milliseconds of FILETIME,
@@ -75,8 +79,10 @@ function Get-LiveStart([int]$id) {
 # Every process under root (root included), from one listing: id -> process.
 # Windows does not give an orphan a new parent and reuses PIDs, so a child
 # counts only when it started after its parent, and the root only when it is
-# still the process launch-* started.
-function Get-Tree([int]$root) {
+# still the process launch-* started. With -Orphans, a root that ended still
+# has its children: those whose parent is its PID and that started after it
+# (and before a process that took its PID since).
+function Get-Tree([int]$root, [switch]$Orphans) {
   $all = Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name, CommandLine, CreationDate
   $children = @{}
   foreach ($p in $all) {
@@ -86,9 +92,16 @@ function Get-Tree([int]$root) {
   }
   $tree = @{}
   $self = $all | Where-Object { $_.ProcessId -eq $root }
-  if (-not $self -or [string](Get-Start $self) -ne $RootStart) { return $tree }
   $queue = New-Object System.Collections.Queue
-  $queue.Enqueue($self)
+  if ($self -and [string](Get-Start $self) -eq $RootStart) {
+    $queue.Enqueue($self)
+  } elseif ($Orphans -and $RootStart -and $children.ContainsKey($root)) {
+    $limit = if ($self) { Get-Start $self } else { [long]::MaxValue }
+    foreach ($c in $children[$root]) {
+      $s = Get-Start $c
+      if ($s -ge [long]$RootStart -and $s -lt $limit) { $queue.Enqueue($c) }
+    }
+  }
   while ($queue.Count -gt 0) {
     $p = $queue.Dequeue()
     $id = [int]$p.ProcessId
@@ -178,6 +191,12 @@ public delegate bool EnumProc(System.IntPtr hWnd, System.IntPtr lParam);
 '@
     $cmd = if ($Action -eq 'minimize') { 6 } else { 9 }
     $script:found = 0
+    # Still the process launched: a PID the system gave again is left alone
+    $self = Get-CimInstance Win32_Process -Filter "ProcessId = $RootPid" -Property ProcessId, CreationDate
+    if (-not $self -or [string](Get-Start $self) -ne $RootStart) {
+      Out-Json @{ windows = 0 }
+      return
+    }
     # Every visible top-level window of the process (the app's main window)
     $cb = [PerfWin.Native+EnumProc] {
       param($h, $l)
@@ -192,13 +211,21 @@ public delegate bool EnumProc(System.IntPtr hWnd, System.IntPtr lParam);
     [void][PerfWin.Native]::EnumWindows($cb, [IntPtr]::Zero)
     Out-Json @{ windows = $script:found }
   }
+  'port-owner' {
+    $tree = Get-Tree $RootPid
+    $owners = @(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue | ForEach-Object { [int]$_.OwningProcess })
+    $ours = $owners.Count -gt 0
+    foreach ($o in $owners) { if (-not $tree.ContainsKey($o)) { $ours = $false } }
+    Out-Json @{ ours = $ours }
+  }
   'stop' {
     # The whole tree is listed before any of it stops (a child whose parent
     # ended is still found), and stopped by force: closing the app's window
     # only hides it to the tray
     # A PID whose process is no longer the one listed (it ended, and the
     # system gave the PID to another) is left alone
-    $tree = Get-Tree $RootPid
+    # A root that ended before its children: those are still stopped
+    $tree = Get-Tree $RootPid -Orphans
     $owned = @($tree.Keys | Where-Object { (Get-LiveStart $_) -eq (Get-Start $tree[$_]) })
     foreach ($id in $owned) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
     $left = @()

@@ -69,6 +69,8 @@ const cdpPort = Number(opt['cdp-port'])
 const serverPort = opt.port === undefined ? undefined : Number(opt.port)
 const scenarios = opt.scenarios.split(',').map((s) => s.trim().toUpperCase())
 if (!Number.isFinite(idleMin) || idleMin <= 0) fail('--idle must be a positive number of minutes')
+// A timer longer than 2^31 - 1 ms (about 24 days) fires at once
+if (idleMin > 1440) fail('--idle is at most 1440 minutes (a day)')
 // Whole numbers: sample.ps1 takes the interval as an [int], and a port or a
 // round count is one
 for (const [name, v] of Object.entries({ interval: intervalSec, rounds, 'cdp-port': cdpPort, ...(serverPort !== undefined && { port: serverPort }) })) {
@@ -171,8 +173,8 @@ function cdp(wsUrl) {
       })
   })
 }
-async function evaluate(page, expression) {
-  const r = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
+async function evaluate(page, expression, timeoutMs) {
+  const r = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, timeoutMs)
   if (r.exceptionDetails) throw new Error(`page: ${r.exceptionDetails.text}`)
   return r.result?.value
 }
@@ -239,7 +241,11 @@ async function findAgents(page) {
 // joins an idle window (S3 switches inside it)
 async function pageTrue(page, expr) {
   for (let end = Date.now() + 5000; ; ) {
-    if (await evaluate(page, expr)) return true
+    checkStop()
+    // The probe itself within what is left of the 5 s: a page that stopped
+    // answering counts as false
+    if (await evaluate(page, expr, Math.max(250, end - Date.now())).catch(() => false)) return true
+    checkStop()
     if (Date.now() > end) return false
     await sleep(250)
   }
@@ -570,13 +576,40 @@ if (!distro) fail('cannot tell the WSL distro')
 
 // The app's copy, its data and Chrome's profile go in your own temporary
 // folder on Windows, which other users of the machine cannot read
+// The earlier runs, read before anything is measured: a line in the middle
+// that is not JSON stops the run now, not after an hour of measuring. A
+// last line cut short (an append that failed) is left out, and dropped
+// from the file before this run appends its own
+const recordsDir = path.join(root, 'docs/records/perf')
+const jsonl = path.join(recordsDir, 'results.jsonl')
+const history = []
+// Its whole lines, as written, for the file a cut line is dropped from
+const historyLines = []
+let damagedTail = false
+if (fs.existsSync(jsonl)) {
+  const lines = fs.readFileSync(jsonl, 'utf8').split('\n')
+  const last = lines.findLastIndex(Boolean)
+  lines.forEach((l, i) => {
+    if (!l) return
+    try {
+      history.push(JSON.parse(l))
+      historyLines.push(l)
+    } catch {
+      if (i !== last) fail(`${path.relative(root, jsonl)} line ${i + 1} is not JSON: repair it first`)
+      damagedTail = true
+      log(`${path.relative(root, jsonl)} ends with a line cut short: it is left out, and removed when this run records`)
+    }
+  })
+}
+
 const info = ps('info')
 const id = randomBytes(4).toString('hex')
 const winDir = `${info.temp.replace(/\\+$/, '')}\\termote-perf-${id}`
 const appExe = `termote-perf-${id}.exe`
-// What this run's cli.sh exports with --real (the demo's binary is this
-// run's alone, so its links need none)
-const runMarker = opt.real ? `PERF_RUN=${id}` : ''
+// What this run's cli.sh exports, which its desktop-link inherits: another
+// run's link (the demo's binary is the checkout's, shared) or your own
+// app's has another one or none
+const runMarker = `PERF_RUN=${id}`
 const winDirWsl = execFileSync('wslpath', ['-u', winDir]).toString().trim()
 const linuxDir = fs.mkdtempSync('/tmp/termote-perf-')
 const demoDir = path.join(linuxDir, 'demo')
@@ -607,10 +640,15 @@ async function cleanup() {
   for (let i = 0; i < 2 && live.size; i++) for (const [pid, start] of [...live]) stopOwned(pid, start)
   for (const pid of live.keys()) log(`could not stop pid ${pid}, which this run launched: stop it in Task Manager`)
   live.clear()
+  // A demo that did not stop keeps its dir (and this run's), for another stop
+  let keep = false
   if (demoStarted) {
     try {
       execFileSync(demoServer, ['stop', demoDir], { stdio: 'ignore' })
-    } catch {}
+    } catch {
+      keep = fs.existsSync(demoDir)
+      if (keep) log(`the demo server did not stop: run scripts/perf/demo-server.sh stop ${demoDir}`)
+    }
   }
   // WebView2 lets go of its folder a moment after its process ends
   for (let i = 0; i < 15 && fs.existsSync(winDirWsl); i++) {
@@ -621,7 +659,7 @@ async function cleanup() {
     }
   }
   if (fs.existsSync(winDirWsl)) log(`could not remove ${winDir}: remove it once nothing uses it`)
-  fs.rmSync(linuxDir, { recursive: true, force: true })
+  if (!keep) fs.rmSync(linuxDir, { recursive: true, force: true })
 }
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, async () => {
@@ -651,9 +689,19 @@ const dirty = execFileSync('git', ['status', '--porcelain', '--untracked-files=n
 // value kept outside the repository, so a run compares only with this
 // machine's earlier runs
 const machineFile = path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local/state'), 'termote/perf-machine-id')
+// Made whole beside it and linked in, which never replaces one: two first
+// runs at once keep the id the first of them published
 if (!fs.existsSync(machineFile)) {
   fs.mkdirSync(path.dirname(machineFile), { recursive: true })
-  fs.writeFileSync(machineFile, `${randomBytes(8).toString('hex')}\n`, { mode: 0o600 })
+  const tmp = `${machineFile}.${id}`
+  fs.writeFileSync(tmp, `${randomBytes(8).toString('hex')}\n`, { mode: 0o600 })
+  try {
+    fs.linkSync(tmp, machineFile)
+  } catch (e) {
+    if (e.code !== 'EEXIST') throw e
+  } finally {
+    fs.rmSync(tmp, { force: true })
+  }
 }
 const machine = fs.readFileSync(machineFile, 'utf8').trim()
 const run = {
@@ -701,7 +749,7 @@ exec "$c" "$@"' termote "$@"
     // argument (termote.cmd passes the path to wsl.exe unquoted)
     cliScript = path.join(linuxDir, 'cli.sh')
     const q = (v) => `'${v.replaceAll("'", `'\\''`)}'`
-    fs.writeFileSync(cliScript, `#!/bin/sh\nexec ${q(demoServer)} cli ${q(demoDir)} "$@"\n`, { mode: 0o700 })
+    fs.writeFileSync(cliScript, `#!/bin/sh\nexport ${runMarker}\nexec ${q(demoServer)} cli ${q(demoDir)} "$@"\n`, { mode: 0o700 })
   }
   fs.writeFileSync(path.join(winDirWsl, 'termote.cmd'), `@"%SystemRoot%\\System32\\wsl.exe" -d ${distro} --exec ${cliScript} %*\r\n`)
   if (!opt.real) {
@@ -779,6 +827,9 @@ async function scenario(name) {
   try {
     const target = await openTarget(chrome ? 'chrome' : 'desktop', port, launched.pid)
     page = target.page
+    // The page and the processes sampled are the same browser's: the port's
+    // listener is in the tree this run launched (not another run's on it)
+    if (!ps('port-owner', { RootPid: launched.pid, RootStart: launched.start, Port: port }).ours) throw new Error(`DevTools on port ${port} is not this run's ${chrome ? 'Chrome' : 'app'}: is another run using it? Choose --cdp-port`)
     const browserVersion = target.browserVersion
     if (chrome && (!opt.real || realAuth)) {
       // Your own server: signed in like a phone, with a pairing code typed
@@ -795,11 +846,13 @@ async function scenario(name) {
         if (pair.target !== 'native') throw new Error(`termote pair made its code on your ${pair.target} server: --real measures only a native one`)
         fields = { code: pair.code }
       } else fields = { username: 'admin', password: fs.readFileSync(path.join(demoDir, 'pass'), 'utf8').trim() }
+      // Before the submit: the server may pair the device even when the
+      // answer never comes back, and then it is revoked, or its hint printed
+      paired = opt.real
       await evaluate(
         page,
         `(() => { const f = ${JSON.stringify(fields)}; for (const [k, v] of Object.entries(f)) document.querySelector('input[name=' + k + ']').value = v; document.querySelector('form').submit() })()`,
       )
-      paired = opt.real
     }
     // S1 only needs the server's panes (your own server, --real, may run no
     // agent); the others need agents
@@ -900,7 +953,7 @@ async function scenario(name) {
         checkStop()
         await selectAgent(page, labels, i, 'Chat')
       }
-      if (!(ps('minimize', { RootPid: launched.pid }).windows > 0)) throw new Error('S3: no window of the app to minimize: nothing recorded')
+      if (!(ps('minimize', { RootPid: launched.pid, RootStart: launched.start }).windows > 0)) throw new Error('S3: no window of the app to minimize: nothing recorded')
     }
     await sleep(intervalSec * 1000 + 2000)
     checkStop()
@@ -1067,19 +1120,10 @@ run.webview2 = Object.values(run.scenarios).find((s) => s.client === 'webview2')
 run.chrome = run.scenarios.S4?.browserVersion?.replace(/^Chrome\//, '') || ''
 run.agents = first?.agents ?? 0
 
-const recordsDir = path.join(root, 'docs/records/perf')
-const jsonl = path.join(recordsDir, 'results.jsonl')
 // Only runs of the same kind on the same machine compare; each scenario
 // with the latest of them that measured it validly (a scenario marked
 // invalid in results.jsonl never is a baseline)
-const earlier = fs.existsSync(jsonl)
-  ? fs
-      .readFileSync(jsonl, 'utf8')
-      .split('\n')
-      .filter(Boolean)
-      .map((l) => JSON.parse(l))
-      .filter((r) => ['machine', 'server', 'deep', 'idleMinutes', 'intervalSeconds', 'rounds'].every((k) => r[k] === run[k]))
-  : []
+const earlier = history.filter((r) => ['machine', 'server', 'deep', 'idleMinutes', 'intervalSeconds', 'rounds'].every((k) => r[k] === run[k]))
 // The latest earlier scenario that compares: valid, and on a server known
 // to have stayed up through it
 const previousOf = (n) => earlier.findLast((r) => r.scenarios?.[n] && !r.scenarios[n].invalid && r.scenarios[n].serverRestarted === false)
@@ -1178,16 +1222,31 @@ process.stdout.write(`\n${baselines.size ? `Compared with ${[...baselines].join(
 
 if (!opt['no-record']) {
   fs.mkdirSync(recordsDir, { recursive: true })
-  // Created exclusively: another run finishing at once takes the next name
+  // Written whole to a staging file, then published by a hard link, which
+  // never replaces a file: another run finishing at once takes the next
+  // name, and a write that fails leaves no half report under a real name
+  const staging = path.join(recordsDir, `.record-${id}.md.part`)
   let file
-  for (let i = 1; ; i++) {
-    file = path.join(recordsDir, `${run.date}-${run.termote}-windows${i > 1 ? `-${i}` : ''}.md`)
-    try {
-      fs.writeFileSync(file, markdown, { flag: 'wx' })
-      break
-    } catch (e) {
-      if (e.code !== 'EEXIST') throw e
+  try {
+    fs.writeFileSync(staging, markdown, { flag: 'wx' })
+    for (let i = 1; ; i++) {
+      file = path.join(recordsDir, `${run.date}-${run.termote}-windows${i > 1 ? `-${i}` : ''}.md`)
+      try {
+        fs.linkSync(staging, file)
+        break
+      } catch (e) {
+        if (e.code !== 'EEXIST') throw e
+      }
     }
+  } finally {
+    fs.rmSync(staging, { force: true })
+  }
+  // The line cut short goes first (the whole file, renamed into place), so
+  // the next run reads this one
+  if (damagedTail) {
+    const tmp = `${jsonl}.${id}`
+    fs.writeFileSync(tmp, historyLines.map((l) => `${l}\n`).join(''))
+    fs.renameSync(tmp, jsonl)
   }
   fs.appendFileSync(jsonl, `${JSON.stringify(run)}\n`)
   process.stdout.write(`\nWrote ${path.relative(root, file)} and appended to ${path.relative(root, jsonl)}\n`)

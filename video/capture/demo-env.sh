@@ -28,6 +28,8 @@
 #   DEMO_AGENTS=<n>      n more Claude Code workspaces (svc-1 ... svc-n, Herdr
 #                        only), each the stand-in on a session of its own that
 #                        starts with the demo's conversation
+#   DEMO_KEEP_MUX=1      stop leaves the Herdr or tmux on the port's socket
+#                        alone (its caller found another demo's there)
 set -euo pipefail
 
 usage="usage: demo-env.sh start <work-dir> [herdr|tmux] | stop <work-dir>"
@@ -53,7 +55,9 @@ if [ "$cmd" = stop ]; then
     [ -f "$work/$pid.pid" ] && kill "$(cat "$work/$pid.pid")" 2>/dev/null || true
   done
   tmux -S "$machine/tmux/tmux-$(id -u)/default" kill-server 2>/dev/null || true
-  if [ "$mux" = herdr ]; then
+  if [ "${DEMO_KEEP_MUX:-}" = 1 ]; then
+    :
+  elif [ "$mux" = herdr ]; then
     h server stop >/dev/null 2>&1 || true
   else
     tmux -S "$sock" kill-server 2>/dev/null || true
