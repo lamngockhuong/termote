@@ -447,9 +447,14 @@ func TestPaneCursorAtEnd(t *testing.T) {
 		{"changed since the text", paneCursor{Col: 9, Row: 0, rows: screen("ready: ab")}, "ready:", false},
 		// A wrapped line ends with its last row
 		{"wrapped", paneCursor{Col: 4, Row: 1, rows: screen("long-prompt-xxxx", "end$ ")}, "long-prompt-xxxxend$", true},
-		// A wide letter may take two cells: never taken for shorter
-		{"wide letters", paneCursor{Col: 3, Row: 0, rows: screen("❯❯ ")}, "❯❯", false},
-		{"wide letters fit", paneCursor{Col: 4, Row: 0, rows: screen("❯❯ ")}, "❯❯", true},
+		// Cells as the terminal draws them: a narrow letter one, a wide one
+		// two, a combining mark none
+		{"narrow non-ASCII", paneCursor{Col: 4, Row: 0, rows: screen("éé$ ")}, "éé$", true},
+		{"narrow non-ASCII, cursor inside", paneCursor{Col: 2, Row: 0, rows: screen("éé$ ")}, "éé$", false},
+		{"prompt arrow", paneCursor{Col: 2, Row: 0, rows: screen("❯ ")}, "❯", true},
+		{"wide letters", paneCursor{Col: 3, Row: 0, rows: screen("中文 ")}, "中文", false},
+		{"wide letters fit", paneCursor{Col: 5, Row: 0, rows: screen("中文 ")}, "中文", true},
+		{"combining mark", paneCursor{Col: 3, Row: 0, rows: screen("e\u0301$ ")}, "e\u0301$", true},
 		{"escape in the row", paneCursor{Col: 5, Row: 0, rows: screen("\x1b[1m$")}, "[1m$", true},
 	} {
 		if got := tc.c.atEnd(tc.text); got != tc.want {

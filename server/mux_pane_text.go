@@ -82,24 +82,10 @@ type paneCursor struct {
 	rows     []string
 }
 
-// cellsAtMost is how many cells s takes at most: one per ASCII character,
-// two for any other (a wide letter takes two, most others one), so a row
-// is never taken for shorter than it is.
-func cellsAtMost(s string) int {
-	n := 0
-	for _, r := range s {
-		if r < utf8.RuneSelf {
-			n++
-		} else {
-			n += 2
-		}
-	}
-	return n
-}
-
 // atEnd reports whether the cursor sits past the last character of text's
 // last line, with nothing after it: the cursor's row holds something, every
-// row below is blank, the row ends at or before the cursor's column, and
+// row below is blank, the row ends at or before the cursor's column (in
+// cells, cellWidth: a wide letter two, a combining mark none), and
 // the row is how text's last line ends (a line wrapped over several rows
 // ends with its last one). The row is cleaned as text was, so text typed
 // between the two reads makes them differ and the answer false.
@@ -113,7 +99,7 @@ func (c paneCursor) atEnd(text string) bool {
 		}
 	}
 	row := cleanPaneText(c.rows[c.Row])
-	if row == "" || strings.Contains(row, "\n") || cellsAtMost(row) > c.Col {
+	if row == "" || strings.Contains(row, "\n") || cellWidth(row) > c.Col {
 		return false
 	}
 	last := text[strings.LastIndexByte(text, '\n')+1:]
