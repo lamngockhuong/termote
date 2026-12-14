@@ -148,6 +148,7 @@ export function SimpleShellChat({
   const text = usePaneText(paneId, last?.id ?? 0)
   const shown = (text ?? '').replace(/\s+$/, '')
   const boxRef = useRef<HTMLElement>(null)
+  const textRef = useRef<HTMLPreElement>(null)
   const stuckRef = useRef(true)
   // Follows the text while it is scrolled to its end
   // biome-ignore lint/correctness/useExhaustiveDependencies: follows each new text
@@ -155,6 +156,20 @@ export function SimpleShellChat({
     const box = boxRef.current
     if (box && stuckRef.current) box.scrollTop = box.scrollHeight
   }, [shown])
+  // A narrower view, or another chat width, wraps the text onto more lines
+  // with no new text, and a taller composer leaves the view less room: one
+  // at its end stays there
+  useEffect(() => {
+    const box = boxRef.current
+    const lines = textRef.current
+    if (!box || !lines || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => {
+      if (stuckRef.current) box.scrollTop = box.scrollHeight
+    })
+    ro.observe(box)
+    ro.observe(lines)
+    return () => ro.disconnect()
+  }, [])
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 text-[12px] text-fg-muted">
@@ -190,6 +205,7 @@ export function SimpleShellChat({
         className={`min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-3 ${column ? '[scrollbar-gutter:stable_both-edges]' : ''}`}
       >
         <pre
+          ref={textRef}
           data-shell-text=""
           style={{ fontFamily: terminalFontFamily(terminalFont) }}
           className={`text-[13px] leading-snug text-fg whitespace-pre-wrap [overflow-wrap:anywhere] ${column}`}
