@@ -1237,7 +1237,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   so a job added meanwhile never makes an import push one out (`TestJobImportKeepsFinishedJobsUnderRace`);
   a server whose `jobFields` lack `noEvict` is refused before the first write, a dry run still allowed
   (`TestJobImportCreateAnswers`). An unfinished job with the same title and prompt, in the workspace of
-  `--workspace` when it is given, is the entry already imported and is skipped, so a run stopped halfway
+  `--workspace` when it is given (its `workspace`, or its `workspaceNow` once that one was closed and
+  opened again), is the entry already imported and is skipped, so a run stopped halfway
   is run again safely; one without the issue its entry carries, or with another one, is named in a
   warning and never changed, the user attaching it with `job set` in a workspace of that repository while
   no agent or worktree is bound to the job (`errJobIssueBound` otherwise)
@@ -1264,7 +1265,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   (`TestJobTransferOnMachineRefused`): a scope choice, since `machineHintWriter` rewrites the command
   lines a prompt holds, not a limit of the bridge's writes (`job add --machine` still writes there).
   The prompts of an imported file come from elsewhere: `--dry-run` prints, under each job it would
-  make, the start of its prompt (`promptPreview`: at most 12 lines and 600 runes, each line through
+  make, the start of its prompt (`promptPreview`: at most 12 lines and 600 runes, line breaks counted, each line through
   `plainText`, marked when cut), and `--json` carries the same start with the prompt's size, so a
   prompt cannot hide under a harmless title (`TestJobImportPromptPreview`,
   `TestJobImportChecksBeforeWriting`). The agent guide and the orchestrator skill tell an agent to

@@ -142,6 +142,11 @@ func TestPlanJobImport(t *testing.T) {
 	if err != nil || steps[0].existing != "" || steps[2].existing != "cccccccccccccccc" {
 		t.Errorf("workspace %+v %v", steps, err)
 	}
+	// A job whose workspace was closed and opened again under a new id.
+	l = fullListing(jobView{job: job{ID: "aaaaaaaaaaaaaaaa", Title: "A", State: "todo", Workspace: "old"}, WorkspaceNow: "w"})
+	if steps, err = planJobImport(f, l, "w"); err != nil || steps[0].existing != "aaaaaaaaaaaaaaaa" {
+		t.Errorf("workspace now %+v %v", steps, err)
+	}
 
 	many := make([]jobView, maxJobs-1)
 	for i := range many {
@@ -206,5 +211,15 @@ func TestJobImportPromptPreview(t *testing.T) {
 	}
 	if _, cut := promptPreview(strings.Repeat("a", promptPreviewRunes)); cut {
 		t.Error("exactly the limit is cut")
+	}
+	// Line breaks count: twelve lines of 50 runes and their eleven breaks
+	// do not fit in 600.
+	lines := strings.TrimSuffix(strings.Repeat(strings.Repeat("a", 50)+"\n", promptPreviewLines), "\n")
+	if got, cut := promptPreview(lines); !cut || utf8.RuneCountInString(got) > promptPreviewRunes {
+		t.Errorf("breaks: %d %v", utf8.RuneCountInString(got), cut)
+	}
+	fits := strings.TrimSuffix(strings.Repeat(strings.Repeat("a", 40)+"\n", promptPreviewLines), "\n")
+	if got, cut := promptPreview(fits); cut || got != fits {
+		t.Errorf("fits: %d %v", utf8.RuneCountInString(got), cut)
 	}
 }

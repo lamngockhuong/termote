@@ -379,7 +379,7 @@ func planJobImport(f jobTransferFile, l jobsListing, workspace string) ([]jobImp
 		st := jobImportStep{entry: e}
 		for _, j := range l.Jobs {
 			if !jobFinished(j.State) && !used[j.ID] && j.Title == e.Title && j.Prompt == e.Prompt &&
-				(workspace == "" || j.Workspace == workspace) {
+				(workspace == "" || j.Workspace == workspace || j.WorkspaceNow == workspace) {
 				st.existing = j.ID
 				st.existingIssue = j.Issue
 				used[j.ID] = true
@@ -466,8 +466,16 @@ func promptPreview(p string) (string, bool) {
 	}
 	left := promptPreviewRunes
 	var out []string
-	for _, l := range lines {
+	for i, l := range lines {
 		l = plainText(l)
+		// The line break before a line counts toward the limit too.
+		if i > 0 {
+			if left == 0 {
+				cut = true
+				break
+			}
+			left--
+		}
 		if n := utf8.RuneCountInString(l); n > left {
 			out = append(out, cutRunes(l, left))
 			cut = true
