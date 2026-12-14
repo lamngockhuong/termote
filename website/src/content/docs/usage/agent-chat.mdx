@@ -548,13 +548,16 @@ sessions to resume below. Your first message starts that agent in the pane with 
   in a signed-in browser or the desktop app, never `termote agents start` (which takes only
   `default`, `plan` and `read-only`). Started in **Bypass permissions**, Claude Code first shows its
   own warning, answered in the Chat view like a trust question; it refuses this mode when it runs as
-  root. A server or machine too old for modes starts the agent in its default mode and says so.
+  root. A server or machine too old for modes shows no mode chip and starts the agent in its default mode,
+  whatever mode Settings holds. Where you sign in without a password (`--no-auth`), only the modes that
+  ask are offered.
 - In the desktop app, **Settings → Desktop app → Extra flags when an agent starts** adds flags to
   every start and resume from a browser or the app (never from the CLI), such as `--model=opus` (a value always goes
   with its flag after `=`).
   They cannot change permissions, the sandbox, settings files, MCP servers or the session (use the
   mode), and they show in `ps`, so keep secrets out of them. A start with extra flags that exits at
-  once offers **Retry without extra flags**, which starts it again with your first message in one click.
+  once offers **Retry without extra flags** while you are still on its pane, which starts it again with
+  your first message in one click.
 - Before typing the command, Termote presses Ctrl+C in the pane, so a half-typed line, a
   continuation prompt or a heredoc does not take the command. A pane running anything else is
   refused with nothing typed.
@@ -674,9 +677,9 @@ start composer; they are kept in this tab only, and **Log out and clear this dev
 
 A session resumed from a browser or the desktop app starts in its agent's mode from
 **Settings → Chat**, with the desktop app's extra flags. Opened with `/resume` in an agent already
-running in the pane, it keeps that agent's mode, and Termote says so. When that default mode lets
+running in the pane, it keeps that agent's mode, and Termote says so. When the mode in Settings lets
 the agent act without asking you, the Resume buttons name it in the warning colour (for example
-**Resumes in Bypass permissions**).
+**Mode in Settings: Bypass permissions**).
 
 Every pane can list the Claude Code, Codex and OpenCode sessions that ran in its folder: the pane's root
 (its git repository, as [Files](/usage/files/) finds it) or a folder under it, newest first. Open the
