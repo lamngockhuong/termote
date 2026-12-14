@@ -4,6 +4,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
+  type RefObject,
   useEffect,
   useId,
   useLayoutEffect,
@@ -246,6 +247,7 @@ function ShownPlanLimitsChip({ variant, pollInterval }: Props) {
           loading={loading}
           anchor={anchor}
           placement={variant === 'header' ? 'below' : 'above'}
+          trigger={buttonRef}
           onClose={close}
         />
       )}
@@ -302,6 +304,7 @@ interface PopoverProps {
   loading: readonly OverviewAccount['agent'][]
   anchor: DOMRect
   placement: 'above' | 'below'
+  trigger: RefObject<HTMLElement | null>
   onClose: () => void
 }
 
@@ -337,6 +340,9 @@ interface HeaderPopoverProps {
   label: string
   // A dialog of its own is open over it: a tap outside does not close it
   hold?: boolean
+  // The button that opens it: a tap there is left to its own toggle, which
+  // closes the popover, instead of closing it here first and opening it again
+  trigger?: RefObject<HTMLElement | null>
   testId: string
   onClose: () => void
   children: ReactNode
@@ -350,6 +356,7 @@ export function HeaderPopover({
   placement,
   label,
   hold = false,
+  trigger,
   testId,
   onClose,
   children,
@@ -368,11 +375,12 @@ export function HeaderPopover({
     const onDown = (e: PointerEvent) => {
       if (hold) return
       if (panelRef.current?.contains(e.target as Node)) return
+      if (trigger?.current?.contains(e.target as Node)) return
       onClose()
     }
     document.addEventListener('pointerdown', onDown)
     return () => document.removeEventListener('pointerdown', onDown)
-  }, [onClose, hold])
+  }, [onClose, hold, trigger])
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Escape') {

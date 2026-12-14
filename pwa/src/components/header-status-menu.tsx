@@ -154,6 +154,7 @@ function StatusMenu({
           placement="below"
           label={t('shell.statusMenu.title')}
           hold={hold}
+          trigger={buttonRef}
           testId="header-status-popover"
           onClose={close}
         >

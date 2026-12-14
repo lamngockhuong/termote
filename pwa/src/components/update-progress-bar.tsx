@@ -105,6 +105,7 @@ export function UpdateProgressBar({ variant, update }: Props) {
           anchor={anchor}
           placement={variant === 'header' ? 'below' : 'above'}
           label={t('desktop.update.progress')}
+          trigger={buttonRef}
           testId="update-progress-popover"
           onClose={close}
         >

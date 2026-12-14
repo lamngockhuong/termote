@@ -153,6 +153,22 @@ describe('HeaderStatusMenu', () => {
     expect(popover()).toBeNull()
   })
 
+  it('closes on a second tap on the button, not opening again', async () => {
+    render(<HeaderStatusMenu paneId="p1" hasAgent pollInterval={5000} />)
+    await act(async () => {
+      fireEvent.pointerDown(button())
+      fireEvent.click(button())
+    })
+    expect(popover()).not.toBeNull()
+    // A real tap: pointerdown on the button, then its click
+    await act(async () => {
+      fireEvent.pointerDown(button())
+      fireEvent.click(button())
+    })
+    expect(popover()).toBeNull()
+    expect(button()).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('opens the Host sheet from its row', async () => {
     render(<HeaderStatusMenu paneId="p1" hasAgent pollInterval={5000} />)
     await act(async () => fireEvent.click(button()))
