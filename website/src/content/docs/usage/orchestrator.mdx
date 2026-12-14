@@ -209,6 +209,30 @@ give grants. The card of an agent working on a job names the job. **Copy ID** in
 a line with the job's id, its title and `termote agents job show <id>` on the clipboard: paste it to
 an agent to point it at that job rather than naming it by its title.
 
+### Move jobs to another machine
+
+Jobs still to do can be carried to another machine as a file you move yourself; nothing is sent
+anywhere and nothing syncs:
+
+```bash
+termote agents job export <id> <id> --out jobs.json      # on this machine: the jobs stay here
+termote agents job import jobs.json --workspace <id> --dry-run   # on the other one: what it would make
+termote agents job import jobs.json --workspace <id>
+```
+
+The file holds each job's title, prompt, note, priority, which jobs of the same file it waits on and
+its GitHub issue, never a folder, pane, workspace or history. It holds the prompts, so where you keep
+it is up to you; `--out` makes a new file readable by you only on Linux and macOS (on Windows it gets
+its folder's permissions). On Windows, write it with `--out` rather than `>`, which saves UTF-16.
+Only `todo` jobs are exported; mark the originals abandoned yourself once they are moved.
+
+Import checks every job before it makes any, makes the jobs a job waits on first, and keeps an issue
+only when the repository of `--workspace` is the issue's. A job already there with the same title and
+prompt is skipped, so importing again after an interruption makes no copies; if a write fails halfway,
+the jobs it made are taken back. It refuses to push finished jobs out of a full ledger (200 jobs):
+remove some first with `jobs prune`. Neither command runs with `--machine`: copy the file to that
+machine and run it there.
+
 ## Questions waiting on you
 
 The orchestrator asks each question one way only. When its agent has a dialog of its own for

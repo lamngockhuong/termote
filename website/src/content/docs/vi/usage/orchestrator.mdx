@@ -208,6 +208,31 @@ quyền. Agent đang làm một việc thì thẻ của nó ghi kèm tiêu đề
 chi tiết chép một dòng gồm mã việc, tiêu đề và lệnh `termote agents job show <id>`: dán dòng đó cho
 agent để chỉ đúng việc ấy, khỏi phải gọi theo tiêu đề.
 
+### Chuyển việc sang máy khác
+
+Muốn mang những việc chưa làm sang máy khác, bạn xuất chúng ra một file rồi tự chép file đó đi.
+Termote không gửi file tới đâu và không tự đồng bộ gì:
+
+```bash
+termote agents job export <id> <id> --out jobs.json      # trên máy này: việc gốc vẫn ở lại
+termote agents job import jobs.json --workspace <id> --dry-run   # trên máy kia: xem trước sẽ tạo gì
+termote agents job import jobs.json --workspace <id>
+```
+
+File chỉ chứa tiêu đề, prompt, ghi chú, mức ưu tiên của từng việc, những việc trong cùng file mà nó
+chờ, và issue GitHub của nó. Thư mục, pane, workspace hay lịch sử thì không bao giờ có trong file.
+Vì file chứa prompt, cất nó ở đâu là quyền của bạn. Trên Linux và macOS, `--out` tạo file mới chỉ
+mình bạn đọc được; trên Windows file nhận quyền của thư mục chứa nó. Trên Windows hãy ghi file bằng
+`--out`, đừng dùng `>`, vì `>` lưu thành UTF-16. Chỉ việc ở trạng thái `todo` mới xuất được; chuyển
+xong thì bạn tự đặt việc gốc thành abandoned.
+
+Lệnh import kiểm tra mọi việc trước khi tạo việc đầu tiên, tạo những việc được chờ trước, và chỉ giữ
+issue khi repo của `--workspace` trùng với repo của issue. Việc nào đã có sẵn với cùng tiêu đề và
+prompt thì được bỏ qua, nên chạy lại sau khi bị ngắt không sinh bản trùng. Nếu một lần ghi lỗi giữa
+chừng, những việc vừa tạo được gỡ đi. Sổ việc đã đầy (200 việc) thì import từ chối thay vì đẩy việc
+đã xong ra ngoài: hãy dọn bớt bằng `jobs prune` trước. Cả hai lệnh đều không chạy với `--machine`:
+chép file sang máy đó rồi chạy ở đó.
+
 ## Câu hỏi chờ bạn
 
 Mỗi câu hỏi, orchestrator chỉ hỏi theo một cách. Nếu agent của nó có hộp thoại hỏi riêng (như

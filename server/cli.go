@@ -554,6 +554,8 @@ Commands:
                        workspace's repository, read with the user's gh),
                        job finish <id> [--close] [--remove-worktree] [--close-tabs <key>,...]
                        (after the user's yes),
+                       job export <id>... [--out <file>], job import <file|-> [--workspace]
+                       [--dry-run] (jobs to do moved to another machine in a file),
                        ask add --text [--choice]... [--job], ask list [--all],
                        ask close <Qn> [--answer] (your questions for the user);
                        --machine <label|id>: the same on one of your machines
@@ -734,6 +736,13 @@ Options of agents (a <pane> is its id or a name only one pane has):
                              shells, that a refusal named and the user agreed to close
   jobs prune [--older-than <duration>] [--dry-run] [--json]  Remove every finished job, or those
                              not changed for --older-than (12h, 7d, 2w); --dry-run lists them
+  job export <id>... [--out <file>]  Write jobs to do (todo) to a JSON file (stdout without --out;
+                             --out makes a new file, 0600 on Linux and macOS): title, prompt, note,
+                             priority, the jobs of the file each waits on and its issue; the jobs stay
+  job import <file | -> [--workspace <id|name>] [--dry-run] [--json]  Make the jobs of an exported
+                             file here, each checked first; one already here is skipped, and a
+                             failure halfway takes back the jobs it made. --dry-run only says what
+                             it would do
 
 Options of update:
   --version <X.Y.Z>          Update to a specific version

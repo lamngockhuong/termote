@@ -44,6 +44,8 @@ const agentsUsage = `usage: termote agents list [--json]
        termote agents job ci <id> [--refresh] [--send | --send-review] [--json]
        termote agents job remove <id>
        termote agents job finish <id> [--close] [--remove-worktree] [--close-tabs <key>[,<key>...]] [--json]
+       termote agents job export <id>... [--out <file>]
+       termote agents job import <file | -> [--workspace <id | name>] [--dry-run] [--json]
        termote agents jobs prune [--older-than <duration>] [--dry-run] [--json]
        termote agents ask add --text <question | -> [--choice <choice>]... [--job <id>] [--json]
        termote agents ask list [--all] [--json]
@@ -188,7 +190,11 @@ func (c *cli) agentsCall(port int, method, path string, body any, timeout time.D
 func (c *cli) agentsCallOn(port int, machine, method, path string, body any, timeout time.Duration) (agentsReply, error) {
 	path = machineAPIPath(machine, path)
 	var data []byte
-	if body != nil {
+	// A json.RawMessage goes as written: json.Marshal would escape its <, >
+	// and & again (job import's bodies keep them, rawJSON).
+	if raw, ok := body.(json.RawMessage); ok {
+		data = raw
+	} else if body != nil {
 		var err error
 		if data, err = json.Marshal(body); err != nil {
 			return agentsReply{}, err

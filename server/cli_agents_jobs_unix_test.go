@@ -560,7 +560,7 @@ func TestAgentsJobsWorktreeElsewhere(t *testing.T) {
 // A wrong job command says what is wrong and prints its own usage, never
 // every agents command's; each usage is the line agentsUsage has.
 func TestAgentsJobUsage(t *testing.T) {
-	for _, u := range []string{jobsUsage, jobAddUsage, jobShowUsage, jobSetUsage, jobCIUsage, jobRemoveUsage, jobsPruneUsage, waitJobUsage} {
+	for _, u := range []string{jobsUsage, jobAddUsage, jobShowUsage, jobSetUsage, jobCIUsage, jobRemoveUsage, jobsPruneUsage, waitJobUsage, jobFinishUsage, jobExportUsage, jobImportUsage} {
 		if !strings.Contains(agentsUsage, strings.TrimPrefix(u, "usage: ")) {
 			t.Errorf("agentsUsage lacks %q", u)
 		}
@@ -574,7 +574,12 @@ func TestAgentsJobUsage(t *testing.T) {
 		{[]string{"job", "add", "--title", "x", "extra"}, "job add takes no arguments", jobAddUsage},
 		{[]string{"job", "add"}, "job add needs --title <title> or --issue <number>", ""},
 		{[]string{"job", "add", "--title", "  "}, "job add needs --title <title>", ""},
-		{[]string{"job"}, "agents job needs add, show, set, ci, remove or finish", jobFinishUsage},
+		{[]string{"job"}, "agents job needs add, show, set, ci, remove, finish, export or import", jobImportUsage},
+		{[]string{"job", "nope"}, "unknown agents job command: nope", jobExportUsage},
+		{[]string{"job", "export"}, "job export takes one or more job ids", jobExportUsage},
+		{[]string{"job", "export", "J3"}, "is not a job id", jobExportUsage},
+		{[]string{"job", "import"}, "job import takes one file", jobImportUsage},
+		{[]string{"job", "import", "a", "b"}, "job import takes one file", jobImportUsage},
 		{[]string{"job", "finish"}, "job finish takes one job id", jobFinishUsage},
 		{[]string{"job", "finish", "a", "b", "--close"}, "job finish takes one job id", jobFinishUsage},
 		{[]string{"job", "finish", "a"}, "job finish needs --close, --remove-worktree or both", jobFinishUsage},

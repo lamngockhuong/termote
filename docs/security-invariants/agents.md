@@ -1211,6 +1211,42 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   that machine wrote them. The Copy ID line marks every unsafe character as `⟨U+XXXX⟩`, tab and line
   feed included (`markAllUnsafe`), so a line pasted into a shell holds no control character
   (`use-mux-api-jobs.test.ts`, `job-detail.test.tsx`).
+- **Job export and import** (`termote agents job export|import`, `server/cli_agents_jobs_transfer.go`):
+  jobs to do move between machines only as a file the user carries; no gist, service or sync. Export
+  writes `todo` jobs only, each with `title, prompt, note, priority, after` (only the jobs of the same
+  file) and `issue {repo: host/owner/repo, number}`; never a local path, a pane, a workspace, a
+  worktree, an owner (`createdBy`, `startedBy`), a read mark, events or pull requests, and the original
+  jobs stay as they are (`TestJobExportImportRoundTrip` checks every key, `TestJobTransferEntryFields`).
+  It refuses a job that is not `todo`, an id it does not find or a listing that is `readOnly` (no
+  prompts) before writing anything, and encodes without HTML escaping, checking the size against
+  `maxJobTransferBytes` before it writes. `--out` creates the file with `O_EXCL` (never over a file or
+  through a link) and mode 0600, which holds on POSIX only: on Windows the file takes its folder's ACL.
+  Import reads at most `maxJobTransferBytes` (stdin for `-`) and at most `maxJobs` entries, refuses UTF-16, takes off a UTF-8 BOM and
+  decodes with `DisallowUnknownFields` (a newer file's field is refused, never dropped); `kind` must be
+  `termote-jobs` and `v` at most `jobTransferFormat`, which rises with any new field. Before its first
+  write it checks every entry with the ledger's own rules (`checkTransferEntry`: `validJobTitle`,
+  `validJobPrompt`, `validJobNote`, `validJobPriority`, `validJobAfter` and `maxJobAfter`,
+  `validTemplateID` for each ref, `parseRepoString` in its canonical form for the issue's repo, and the
+  request it makes within `jobBody`, export checking the same), refs
+  unique, every `after` a ref of the file and no cycle; the room left; and the server's `jobFields` for
+  each field it sends (`TestPlanJobImport`, `TestJobImportChecksBeforeWriting`). It never makes the
+  server push a finished job out of the ledger: it refuses when the jobs it would make bring the
+  ledger past `maxJobs` (`TestJobImportRefusesFullLedger`). An unfinished job with the same title and
+  prompt is the entry already imported and is skipped, so a run stopped halfway is run again safely.
+  It makes jobs only through `POST /api/mux/jobs`, with the body as written (a `json.RawMessage` that
+  `agentsCallOn` sends unchanged, so `<`, `>` and `&` stay one byte each), and gives an
+  issue only afterwards with `PATCH`, and only when the repository of `--workspace`, read through
+  `GET /api/mux/jobs/issues` with the user's `gh`, is the file's `issue.repo`; otherwise, or without
+  `--workspace`, the issue is dropped with a warning, and a failing `PATCH` keeps the job. A ref is
+  never sent to a server: `after` is rewritten to the ids just made. Every string from the file (ref,
+  title, repo, a decoder error) goes through `plainText` before it is printed. When a write fails
+  halfway, it takes back the jobs it made, newest first, each with the `updated` it last read
+  (`PATCH state: abandoned`, then `DELETE`): a job someone changed meanwhile is kept and named
+  (`TestJobImportUndo`). `job export` and `job import` are refused under `--machine`
+  (`TestJobTransferOnMachineRefused`): a scope choice, since `machineHintWriter` rewrites the command
+  lines a prompt holds, not a limit of the bridge's writes (`job add --machine` still writes there).
+  The prompts of an imported file come from elsewhere: the agent guide and the orchestrator skill tell
+  an agent to import only when the user asks, after showing the user a `--dry-run`.
 - **Orchestrator asks** (`/api/mux/asks*`, `POST /api/mux/asks/{id}/dismiss` among them,
   `server/ask_store.go`, `server/ask_routes.go`, `server/cli_agents_ask.go`): an ask is `open`,
   `answered` or `dismissed`. The orchestrator's questions for the user live in `jobs.json` (`asks`,

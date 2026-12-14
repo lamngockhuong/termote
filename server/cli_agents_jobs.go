@@ -503,7 +503,7 @@ func (c *cli) tildeDir(dir string) string {
 
 func (c *cli) agentsJob(args []string) error {
 	if len(args) == 0 {
-		return usageError("agents job needs add, show, set, ci, remove or finish\n%s\n%s\n%s\n%s\n%s\n%s", jobAddUsage, jobShowUsage, jobSetUsage, jobCIUsage, jobRemoveUsage, jobFinishUsage)
+		return usageError("agents job needs add, show, set, ci, remove, finish, export or import\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s", jobAddUsage, jobShowUsage, jobSetUsage, jobCIUsage, jobRemoveUsage, jobFinishUsage, jobExportUsage, jobImportUsage)
 	}
 	switch args[0] {
 	case "add":
@@ -518,8 +518,12 @@ func (c *cli) agentsJob(args []string) error {
 		return c.agentsJobRemove(args[1:])
 	case "finish":
 		return c.agentsJobFinish(args[1:])
+	case "export":
+		return c.agentsJobExport(args[1:])
+	case "import":
+		return c.agentsJobImport(args[1:])
 	}
-	return usageError("unknown agents job command: %s\n%s\n%s\n%s\n%s\n%s\n%s", args[0], jobAddUsage, jobShowUsage, jobSetUsage, jobCIUsage, jobRemoveUsage, jobFinishUsage)
+	return usageError("unknown agents job command: %s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s", args[0], jobAddUsage, jobShowUsage, jobSetUsage, jobCIUsage, jobRemoveUsage, jobFinishUsage, jobExportUsage, jobImportUsage)
 }
 
 func (c *cli) agentsJobAdd(args []string) error {
