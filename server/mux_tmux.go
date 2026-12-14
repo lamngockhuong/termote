@@ -1775,7 +1775,8 @@ func (tmuxMux) ReadText(ctx context.Context, paneID string, lines int, w io.Writ
 // ReadCursor reads the cursor's cell and the visible screen in one tmux
 // call (display-message, then capture-pane, chained with ";" as argv), so
 // tmux answers both from the same moment. No -e, no -J: the rows as the
-// screen shows them. Not on psmux.
+// screen shows them. pane_in_mode: a pane in copy mode (or another mode)
+// takes keys as that mode's commands, not the shell's. Not on psmux.
 func (tmuxMux) ReadCursor(ctx context.Context, paneID string) (paneCursor, error) {
 	if tmuxIsPsmux {
 		return paneCursor{}, errUnsupported
@@ -1784,7 +1785,7 @@ func (tmuxMux) ReadCursor(ctx context.Context, paneID string) (paneCursor, error
 	if !ok {
 		return paneCursor{}, inputError("invalid pane id")
 	}
-	cmd := tmuxCmd(ctx, "display-message", "-p", "-t", p.target(), "#{cursor_x} #{cursor_y}", ";", "capture-pane", "-p", "-t", p.target())
+	cmd := tmuxCmd(ctx, "display-message", "-p", "-t", p.target(), "#{cursor_x} #{cursor_y} #{pane_in_mode}", ";", "capture-pane", "-p", "-t", p.target())
 	out := &tailBuffer{max: maxCursorScreen}
 	cmd.Stdout = out
 	var stderr strings.Builder
@@ -1801,9 +1802,11 @@ func (tmuxMux) ReadCursor(ctx context.Context, paneID string) (paneCursor, error
 	head, screen, _ := strings.Cut(string(out.buf), "\n")
 	var c paneCursor
 	// A pane gone answers nothing: no cursor
-	if n, err := fmt.Sscanf(head, "%d %d", &c.Col, &c.Row); n != 2 || err != nil {
+	var mode int
+	if n, err := fmt.Sscanf(head, "%d %d %d", &c.Col, &c.Row, &mode); n != 3 || err != nil {
 		return paneCursor{}, fmt.Errorf("cursor: %q", head)
 	}
+	c.inMode = mode != 0
 	c.rows = strings.Split(strings.TrimSuffix(screen, "\n"), "\n")
 	return c, nil
 }

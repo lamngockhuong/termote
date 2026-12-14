@@ -466,7 +466,7 @@ func TestPaneCursorAtEnd(t *testing.T) {
 func TestTmuxReadCursor(t *testing.T) {
 	usePsmux(t, false)
 	args := useFakeTmuxScript(t, map[string]fakeTmuxReply{
-		"display-message": {out: "7 1\nout\nready: \n\n"},
+		"display-message": {out: "7 1 0\nout\nready: \n\n"},
 	})
 	c, err := (tmuxMux{}).ReadCursor(context.Background(), "%3")
 	if err != nil {
@@ -477,8 +477,24 @@ func TestTmuxReadCursor(t *testing.T) {
 	}
 	// One tmux call, argv only: the screen read with the cursor, unjoined,
 	// no escapes
-	if got := args(); got != "display-message -p -t %3 #{cursor_x} #{cursor_y} ; capture-pane -p -t %3\n" {
+	if got := args(); got != "display-message -p -t %3 #{cursor_x} #{cursor_y} #{pane_in_mode} ; capture-pane -p -t %3\n" {
 		t.Errorf("args %q", got)
+	}
+	if c.inMode || !c.atEnd("out\nready:") {
+		t.Errorf("not in a mode, at the end: %+v", c)
+	}
+	// Copy mode: keys would go to it, never at the prompt's end
+	useFakeTmuxScript(t, map[string]fakeTmuxReply{
+		"display-message": {out: "7 1 1\nout\nready: \n\n"},
+	})
+	c, err = (tmuxMux{}).ReadCursor(context.Background(), "%3")
+	if err != nil || !c.inMode || c.atEnd("out\nready:") {
+		t.Errorf("copy mode: %+v %v", c, err)
+	}
+	// An answer without the mode is not taken
+	useFakeTmuxScript(t, map[string]fakeTmuxReply{"display-message": {out: "7 1\nready: \n"}})
+	if _, err := (tmuxMux{}).ReadCursor(context.Background(), "%3"); err == nil {
+		t.Error("a cursor without its mode")
 	}
 	var ie inputError
 	if _, err := (tmuxMux{}).ReadCursor(context.Background(), "nope;"); !errors.As(err, &ie) {
@@ -497,7 +513,7 @@ func TestTmuxReadCursor(t *testing.T) {
 	if _, err := (tmuxMux{}).ReadCursor(context.Background(), "%3"); err == nil || errors.As(err, &ie) {
 		t.Errorf("tmux failure: %v", err)
 	}
-	big := "0 0\n" + strings.Repeat("x", maxCursorScreen+1)
+	big := "0 0 0\n" + strings.Repeat("x", maxCursorScreen+1)
 	useFakeTmuxScript(t, map[string]fakeTmuxReply{"display-message": {out: big}})
 	if _, err := (tmuxMux{}).ReadCursor(context.Background(), "%3"); err == nil {
 		t.Error("a screen past the limit gave a cursor")

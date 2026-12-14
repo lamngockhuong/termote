@@ -80,6 +80,9 @@ type paneCursorReader interface {
 type paneCursor struct {
 	Col, Row int
 	rows     []string
+	// The pane is in a mode (tmux's copy mode): what is typed goes to the
+	// mode, never to the shell, so the cursor is never at its prompt's end
+	inMode bool
 }
 
 // atEnd reports whether the cursor sits past the last character of text's
@@ -90,7 +93,7 @@ type paneCursor struct {
 // ends with its last one). The row is cleaned as text was, so text typed
 // between the two reads makes them differ and the answer false.
 func (c paneCursor) atEnd(text string) bool {
-	if c.Row < 0 || c.Row >= len(c.rows) || c.Col < 0 {
+	if c.inMode || c.Row < 0 || c.Row >= len(c.rows) || c.Col < 0 {
 		return false
 	}
 	for _, below := range c.rows[c.Row+1:] {
