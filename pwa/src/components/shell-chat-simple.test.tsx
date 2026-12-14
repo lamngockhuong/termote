@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ViewProps } from '../app-views'
 import { signedOut } from '../utils/files-persist'
 import {
+  clearShellRuns,
   recordSentCommand,
   resetShellRunsForTest,
   shellRuns,
@@ -118,6 +119,37 @@ describe('runSimpleCommand', () => {
       expect(shellRuns(PANE)).toEqual([])
     },
   )
+
+  it('calls typed once the command is in the pane, before keeping it', async () => {
+    mockText.mockResolvedValue({ text: '$' })
+    mockKeys.mockResolvedValue('typed')
+    const order: string[] = []
+    const typed = vi.fn(() => order.push(`typed:${shellRuns(PANE).length}`))
+    expect(await runSimpleCommand(PANE, 'ls', typed)).toBeNull()
+    expect(order).toEqual(['typed:0'])
+    expect(shellRuns(PANE)).toHaveLength(1)
+  })
+
+  it('keeps no command whose typing Clear overtook, and keeps the next', async () => {
+    recordSentCommand(PANE, 'pwd')
+    mockText.mockResolvedValue({ text: '$' })
+    let typed: (o: string) => void = () => {}
+    mockKeys.mockReturnValueOnce(
+      new Promise((resolve) => {
+        typed = resolve
+      }),
+    )
+    const run = runSimpleCommand(PANE, 'ls')
+    await vi.waitFor(() => expect(mockKeys).toHaveBeenCalled())
+    clearShellRuns(PANE)
+    typed('typed')
+    expect(await run).toBeNull()
+    expect(shellRuns(PANE)).toEqual([])
+    // A command sent after Clear is kept
+    mockKeys.mockResolvedValue('typed')
+    expect(await runSimpleCommand(PANE, 'date')).toBeNull()
+    expect(shellRuns(PANE).map((r) => r.command)).toEqual(['date'])
+  })
 
   it('keeps no command typed while a sign-out cleared the device', async () => {
     mockText.mockResolvedValue({ text: '$' })

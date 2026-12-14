@@ -2736,9 +2736,14 @@ describe('ChatView without an agent', () => {
       expect(
         screen.getByRole('button', { name: 'Copy the terminal text' }),
       ).toBeTruthy()
+      // The composer drawn under it holds no sent command to send again
       expect(
-        screen.getByRole('textbox', { name: 'Command to run' }),
-      ).toBeTruthy()
+        (
+          screen.getByRole('textbox', {
+            name: 'Command to run',
+          }) as HTMLTextAreaElement
+        ).value,
+      ).toBe('')
       cleanSimple()
     },
   )

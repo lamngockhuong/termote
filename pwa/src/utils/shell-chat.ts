@@ -444,7 +444,16 @@ export function updateShellRun(
   )
 }
 
+// Times each pane's commands were cleared: a command typed before then is
+// not kept after it
+const clears = new Map<string, number>()
+
+export function shellRunsClears(paneId: string): number {
+  return clears.get(keyOf(paneId)) ?? 0
+}
+
 export function clearShellRuns(paneId: string) {
+  clears.set(keyOf(paneId), shellRunsClears(paneId) + 1)
   setRuns(paneId, [])
 }
 
@@ -485,6 +494,7 @@ export function resetShellRunsForTest() {
   prompts = null
   drafts = null
   draftRevs.clear()
+  clears.clear()
   listeners.clear()
   onSignedOutHere(forget)
   onSignedOutElsewhere(forget)

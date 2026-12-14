@@ -13,6 +13,7 @@ import { secretPromptLine } from '../utils/secret-prompt'
 import {
   clearShellRuns,
   recordSentCommand,
+  shellRunsClears,
   shellRunsGeneration,
 } from '../utils/shell-chat'
 import { CopyButton } from './chat-copy-button'
@@ -48,15 +49,18 @@ export type SimpleRefusal =
 // Types command, then Enter, into the pane, and keeps it as a sent command
 // (recordSentCommand): after a read that found no password prompt at the
 // pane's end. The line can change between that read and the typing: a
-// guard, not a proof. A command typed after a sign-out that cleared the
-// device began is not kept.
+// guard, not a proof. A command whose typing a sign-out that cleared the
+// device, or Clear, overtook is not kept. typed runs once it is in the pane,
+// before it is kept.
 export async function runSimpleCommand(
   paneId: string,
   command: string,
+  typed?: () => void,
 ): Promise<SimpleRefusal | null> {
   if (/[\r\n]/.test(command)) return 'multiline'
   if (!fitsKeys(`${command}\r`)) return 'tooLong'
   const gen = shellRunsGeneration()
+  const cleared = shellRunsClears(paneId)
   try {
     const { text } = await fetchPaneText(
       paneId,
@@ -70,7 +74,10 @@ export async function runSimpleCommand(
   const outcome = await typeInPane(paneId, `${command}\r`)
   if (outcome === 'refused') return 'failed'
   if (outcome === 'unknown') return 'unknown'
-  if (gen === shellRunsGeneration()) recordSentCommand(paneId, command)
+  typed?.()
+  if (gen === shellRunsGeneration() && cleared === shellRunsClears(paneId)) {
+    recordSentCommand(paneId, command)
+  }
   return null
 }
 

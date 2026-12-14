@@ -251,8 +251,8 @@ function NoAgentChat(props: ViewProps) {
         },
       })
     })
-  const runSimple = async (command: string) => {
-    const refused = await runSimpleCommand(paneId, command)
+  const runSimple = async (command: string, typed?: () => void) => {
+    const refused = await runSimpleCommand(paneId, command, typed)
     return refused === null ? null : t(SIMPLE_REFUSAL[refused])
   }
   const runCommand = simple

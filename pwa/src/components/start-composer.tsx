@@ -93,7 +93,12 @@ interface StartComposerProps {
   compact?: boolean
 }
 
-type RunCommand = (command: string) => Promise<string | null>
+// typed, when given, is called once the command is in the pane and before
+// Chat shows it, which may draw this composer anew (the simple mode)
+type RunCommand = (
+  command: string,
+  typed?: () => void,
+) => Promise<string | null>
 
 function ChoiceLogo({ kind, size }: { kind: StartChoice; size: number }) {
   if (kind === 'shell') {
@@ -198,15 +203,18 @@ export function StartComposer({
       const run = onRunCommand as RunCommand
       // The draft as sent: cleared after only if nothing changed it since
       const revision = shellDraftRevision(paneId)
+      const sent = () => {
+        if (clearShellDraft(paneId, revision)) setText('')
+      }
       setSending(true)
-      const refused = await run(text.trim())
+      const refused = await run(text.trim(), sent)
       setSending(false)
       if (refused !== null) {
         setError(refused)
         return
       }
       setError(null)
-      if (clearShellDraft(paneId, revision)) setText('')
+      sent()
       return
     }
     // "!" runs the rest as a shell command in the agent when the message
