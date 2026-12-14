@@ -267,6 +267,7 @@ export default {
   'settings.startFlagsSaved': 'Đã lưu',
   'settings.startFlagsBad': 'Tham số thứ {n} không được phép: {flag}',
   'settings.startFlagsReadFailed': 'Không đọc được tham số bổ sung',
+  'settings.startFlagsReload': 'Đọc lại',
   'settings.chatSend.ctrlEnter': 'Ctrl+Enter',
   'settings.chatSend.ctrlEnterDesc':
     'Enter xuống dòng; Ctrl+Enter (Cmd+Enter trên Mac) gửi',

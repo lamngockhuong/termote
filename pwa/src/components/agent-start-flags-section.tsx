@@ -42,12 +42,13 @@ export function AgentStartFlagsSection() {
       },
       (err) => {
         if (n !== reads.current || !alive.current) return
-        setView(null)
         // An older server has no such route: nothing to show
         if (err instanceof RequestError && err.status === 404) {
+          setView(null)
           setReadError(null)
           return
         }
+        // The rows read before stay, with what is typed in them
         setReadError(
           err instanceof RequestError && err.code
             ? serverErrorText(err, t)
@@ -64,14 +65,21 @@ export function AgentStartFlagsSection() {
     }
   }, [load])
 
-  if (readError) {
-    return (
-      <p role="alert" className="m-0 px-4 py-2.5 text-sm text-danger">
-        {readError}
-      </p>
-    )
+  const alert = readError && (
+    <p role="alert" className="m-0 text-sm text-danger">
+      {readError}{' '}
+      <button
+        type="button"
+        onClick={() => void load()}
+        className="underline hover:text-fg"
+      >
+        {t('settings.startFlagsReload')}
+      </button>
+    </p>
+  )
+  if (!view?.editable) {
+    return alert ? <div className="px-4 py-2.5">{alert}</div> : null
   }
-  if (!view?.editable) return null
   return (
     <div className="flex flex-col gap-3 px-4 py-2.5 ui-native:bg-surface-raised">
       <div>
@@ -82,6 +90,7 @@ export function AgentStartFlagsSection() {
           {t('settings.startFlagsDesc')}
         </p>
       </div>
+      {alert}
       {KINDS.map((kind) => (
         <FlagsRow
           key={kind}

@@ -19,8 +19,8 @@ import { fetchAgentStartFlags, type StartAgentKind } from '../hooks/use-mux-api'
 import { useSettings } from '../hooks/use-settings'
 import {
   type FirstMessage,
-  queueableKind,
   type StartChoice as ModeChoice,
+  queueableKind,
   type StartRecord,
 } from '../hooks/use-start-agent'
 import { useT } from '../i18n/i18n-context'
@@ -171,12 +171,17 @@ export function StartComposer({
     kind: StartAgentKind
     mode: string
   }>()
+  // Either one only while this client may still pick it
   const mode =
     kind === 'shell'
       ? 'default'
-      : modes && pickedMode?.kind === kind
-        ? pickedMode.mode
-        : startModeOf(kind, settings[AGENT_MODE_SETTING[kind]], modes)
+      : startModeOf(
+          kind,
+          pickedMode?.kind === kind
+            ? pickedMode.mode
+            : settings[AGENT_MODE_SETTING[kind]],
+          modes,
+        )
   // How many extra flags the desktop app set for each agent, on the machine
   // the start runs on
   const [extra, setExtra] = useState<Partial<Record<StartAgentKind, number>>>(

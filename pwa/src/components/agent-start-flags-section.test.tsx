@@ -241,7 +241,7 @@ describe('AgentStartFlagsSection', () => {
     render(<AgentStartFlagsSection />)
     await act(async () => {})
     expect(screen.getByRole('alert').textContent).toBe(
-      'The saved flags cannot be read. Fix or remove the file on the host',
+      'The saved flags cannot be read. Fix or remove the file on the host Read again',
     )
   })
 
@@ -270,5 +270,39 @@ describe('AgentStartFlagsSection', () => {
     await act(async () => {
       fail(new TypeError('network'))
     })
+  })
+
+  it('keeps the rows and what is typed when a read after a save fails', async () => {
+    let gets = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          return json(200, { ok: true, kind: 'claude', version: 2 })
+        }
+        gets++
+        if (gets === 2) throw new TypeError('network')
+        return json(200, view(gets === 1 ? [] : ['--verbose'], gets).body)
+      }),
+    )
+    render(<AgentStartFlagsSection />)
+    await act(async () => {})
+    const codex = () =>
+      screen.getByRole('textbox', { name: 'Codex' }) as HTMLInputElement
+    fireEvent.change(codex(), { target: { value: '--oss' } })
+    fireEvent.change(claudeBox(), { target: { value: '--verbose' } })
+    await act(async () => {
+      fireEvent.click(saveButtons()[0])
+    })
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Could not read the extra flags',
+    )
+    expect(codex().value).toBe('--oss')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Read again' }))
+    })
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(codex().value).toBe('--oss')
+    expect(claudeBox().value).toBe('--verbose')
   })
 })

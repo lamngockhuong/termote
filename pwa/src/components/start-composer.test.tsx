@@ -695,6 +695,40 @@ describe('StartComposer: the mode chip', () => {
     vi.unstubAllGlobals()
   })
 
+  it('drops a mode picked that this client may no longer pick', async () => {
+    stubFlags({})
+    const view = show({ modes: 'all' })
+    await act(async () => {})
+    fireEvent.click(modeChip())
+    fireEvent.click(
+      screen.getByRole('menuitemradio', { name: /^Bypass permissions/ }),
+    )
+    view.rerender(
+      <StartComposer
+        paneId={PANE}
+        kinds={KINDS}
+        uploads
+        onStart={onStart}
+        modes="safe"
+      />,
+    )
+    expect(modeChip().getAttribute('aria-label')).toBe('Mode: Default')
+    view.rerender(
+      <StartComposer
+        paneId={PANE}
+        kinds={KINDS}
+        uploads
+        onStart={onStart}
+        modes="all"
+      />,
+    )
+    // Allowed again: the pick stands
+    expect(modeChip().getAttribute('aria-label')).toBe(
+      'Mode: Bypass permissions',
+    )
+    vi.unstubAllGlobals()
+  })
+
   it("goes back to the other agent's default when the agent changes", async () => {
     stubFlags({})
     localStorage.setItem(

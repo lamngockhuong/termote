@@ -466,6 +466,9 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
                   ? {
                       label: t('dialogs.startAgent.retryWithoutFlags'),
                       onClick: () => {
+                        // Another start took the pane since: its message
+                        // and record stay as they are
+                        if (startUnderWay(startsRef.current[paneId])) return
                         if (message) takeBack(paneId, message)
                         void startRef
                           .current(paneId, kind, message, {

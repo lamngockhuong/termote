@@ -275,6 +275,7 @@ export default {
   'settings.startFlagsSaved': 'Saved',
   'settings.startFlagsBad': 'Flag {n} is not allowed: {flag}',
   'settings.startFlagsReadFailed': 'Could not read the extra flags',
+  'settings.startFlagsReload': 'Read again',
   'settings.chatSend.ctrlEnter': 'Ctrl+Enter',
   'settings.chatSend.ctrlEnterDesc':
     'Enter starts a new line; Ctrl+Enter (Cmd+Enter on a Mac) sends',

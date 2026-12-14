@@ -448,6 +448,36 @@ describe('useStartAgent', () => {
     })
   })
 
+  it('does nothing on the retry once another start took the pane', async () => {
+    postReplies = [
+      { status: 200, body: { ok: true, extraFlags: 1 } },
+      { status: 200, body: { ok: true, extraFlags: 0 } },
+    ]
+    const { result, opts } = setup()
+    const message = { text: 'hi', ids: [], at: [], draft: 'hi', items: [] }
+    act(() => {
+      void result.current.start(PANE, 'claude', message)
+    })
+    await settle()
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    const newer = { text: 'new', ids: [], at: [], draft: 'new', items: [] }
+    act(() => {
+      void result.current.start(PANE, 'codex', newer)
+    })
+    await settle()
+    const posts = requests.filter((r) => r.method === 'POST').length
+    const [, options] = opts.notify.mock.calls[0]
+    act(() => options?.action?.onClick())
+    await settle()
+    expect(requests.filter((r) => r.method === 'POST')).toHaveLength(posts)
+    expect(result.current.starts[PANE]).toMatchObject({
+      kind: 'codex',
+      first: 'new',
+    })
+    expect(loadDraft(PANE)).toBe('hi')
+  })
+
   it('leaves a draft written over since alone on the retry', async () => {
     postReply = { status: 200, body: { ok: true, extraFlags: 1 } }
     const { result, opts } = setup()
