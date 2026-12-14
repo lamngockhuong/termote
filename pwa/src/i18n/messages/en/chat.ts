@@ -84,7 +84,7 @@ export default {
     "Chat types a command only at a prompt you have said is empty. This is the pane's last line, the cursor at its end. Say it is empty only if it holds nothing typed after the prompt: a command typed here joins whatever is on it.",
   'chat.shell.confirmEmpty': 'It is empty',
   'chat.shell.tooLong':
-    'A command or reply can be at most 4095 bytes here; type a longer one in the terminal.',
+    'A command or reply can be at most 4095 bytes here, fewer with many \\ or " characters; type a longer one in the terminal.',
   'chat.shell.dash':
     'On tmux, a command or reply that starts with "-" cannot be typed from Chat; type it in the terminal.',
   'chat.shell.unknown':

@@ -554,7 +554,8 @@ text thì không phân biệt được một prompt với một prompt có text 
 cũng trông như một prompt). Nếu không, Chat không gõ gì và báo lại: hãy gõ tiếp hoặc xoá dòng lệnh trong terminal
 trước, rồi gửi lại. Chat nhớ 20 dòng gần nhất bạn đã xác nhận trống cho mỗi pane, trong tab này. Text gõ trong
 terminal đúng lúc giữa lần Chat đọc và lần Chat gõ vẫn sẽ dính vào command; hãy xem terminal trước khi gửi nếu có
-người khác đang dùng nó. Một command hay câu trả lời dài tối đa 4095 byte (4096 tính cả Enter). tmux từ chối phím bắt đầu bằng
+người khác đang dùng nó. Một command hay câu trả lời dài tối đa 4095 byte (4096 tính cả Enter), và ít hơn khi nó có nhiều ký tự
+`\` hoặc `"`, vì mỗi ký tự đó chiếm hai byte trong request (body của nó tối đa 8192 byte). tmux từ chối phím bắt đầu bằng
 `-`, nên với một command hay câu trả lời như `-1`, Chat báo lại và không gửi gì: hãy gõ nó trong terminal. Chat
 chỉ có Terminal cho pane mà tmux gọi bằng id riêng của nó. Khi server
 không trả lời gì về một command hay câu trả lời trong 15 giây (mất mạng, backend bị timeout, hoặc một phần của
@@ -563,12 +564,16 @@ nhắc bạn xem terminal trước khi gửi lại. Mỗi lần chỉ gửi mộ
 
 Một command chỉ kết thúc khi dòng cuối của pane lại đúng là prompt nơi nó được gõ, cursor ở cuối dòng, và pane
 hiện shell của nó (lấy từ danh sách session, được làm mới vài giây một lần). Sau một `cd` làm prompt đổi, một
-dòng có cùng phần đầu (như `me@box`) và cùng ký tự prompt ở cuối (`$`, `#`, `%`, ...) cũng làm nó kết thúc, và
-Chat sẽ hỏi về dòng mới đó trước command tiếp theo của bạn. Một script, một `read` đang chờ câu trả lời hoặc một
+dòng cũng làm nó kết thúc khi dòng đó bắt đầu giống prompt tới trước khoảng trắng, `:`, `~` hoặc `/` đầu tiên của
+prompt (ít nhất hai ký tự: `me@box` trong `me@box:~/p$`, `projects` trong `projects/a $`) và kết thúc bằng cùng ký
+tự prompt (`$`, `#`, `%`, ...): `me@box:~/q$` sau `me@box:~/p$`, hoặc `projects/b $` sau `projects/a $`. Chat sẽ
+hỏi về dòng mới đó trước command tiếp theo của bạn. Một script, một `read` đang chờ câu trả lời hoặc một
 dòng tiếp nối `>` vẫn được coi là đang chạy dù dòng của nó kết thúc bằng ký tự prompt, nên ô nhập và **Ctrl+C**
-vẫn còn; prompt bắt đầu bằng thư mục (không có `user@host` phía trước) chỉ làm command kết thúc khi nó quay lại y
-như cũ, nên sau một `cd` ở đó, hãy **Mở terminal** để xem. Chat chỉ tìm dòng echo của command ở đúng chỗ nó được
-gõ, dưới các dòng nằm trên prompt lúc đó, nên một lần chạy trước của cùng command không bao giờ bị nhầm với nó.
+vẫn còn. Prompt có ít hơn hai ký tự trước khoảng trắng, `:`, `~` hoặc `/` đầu tiên (`~/p $`, `$`) chỉ làm command
+kết thúc khi nó quay lại y như cũ, nên sau một `cd` ở đó, hãy **Mở terminal** để xem. Chat chỉ tìm dòng echo của
+command ở đúng chỗ nó được gõ (đúng số dòng đó khi lịch sử của pane vừa trong 1000 dòng được đọc, nếu không thì
+dưới các dòng nằm trên prompt lúc đó), nên một lần chạy trước của cùng command không bao giờ bị nhầm với nó; khi
+không phân biệt được, Chat coi như phần đầu đã mất.
 Một command xoá màn hình, hoặc in nhiều hơn 1000 dòng được đọc, có thể mất phần đầu trong Chat, khi đó Chat hiện
 phần cuối của màn hình khi prompt đã quay lại; Chat cũng chỉ giữ 65.536 ký tự cuối của output mỗi command, nên vài dòng rất dài cũng có thể mất phần đầu.
 Mở terminal để xem toàn bộ. Ô nhập và **Ctrl+C** chờ tới khi Chat đã đọc pane và thấy command vẫn đang chạy, và

@@ -2510,6 +2510,33 @@ describe('ChatView without an agent', () => {
     cleanShell()
   })
 
+  it('gives each pane its own composer: no choice or draft carried to another', () => {
+    const paneB = {
+      ...tmuxIdle.session,
+      id: 'w1:t2',
+      paneId: '%2',
+      panes: [{ id: '%2', label: 'Pane 2', hasAgent: false, command: 'bash' }],
+    }
+    const { rerender } = render(<ChatView {...tmuxIdle} shellChat />)
+    fireEvent.click(screen.getByRole('button', { name: 'Agent: Claude Code' }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Terminal' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Command to run' }), {
+      target: { value: 'rm -rf build' },
+    })
+    rerender(<ChatView {...tmuxIdle} session={paneB} shellChat />)
+    // Pane B opens on its agent with its own (empty) draft
+    expect(screen.queryByRole('textbox', { name: 'Command to run' })).toBeNull()
+    expect(
+      (
+        screen.getByRole('textbox', {
+          name: /^Message to /,
+        }) as HTMLTextAreaElement
+      ).value,
+    ).toBe('')
+    expect(screen.queryByDisplayValue('rm -rf build')).toBeNull()
+    cleanShell()
+  })
+
   it('offers no Terminal on tmux for a pane named only by its tab, nor on another backend', () => {
     // A tmux that gave no %N: the tab id stands for its focused pane
     const shell = { ...tmuxIdle, session: idle.session, shellChat: true }

@@ -33,6 +33,7 @@ import {
   shellRunsGeneration,
   subscribeShellRuns,
   updateShellRun,
+  wholeHistory,
 } from '../utils/shell-chat'
 import { byteLength } from './chat-composer'
 import { OpenTerminalButton } from './open-terminal-button'
@@ -52,17 +53,20 @@ export function useShellRuns(paneId: string): ShellRun[] {
   )
 }
 
-// Lines read to see the pane's command line before a command is typed
-const PROMPT_LINES = 50
 // The most bytes the keys route takes in one request (server maxKeysLen),
-// the Enter after a command or reply included
+// the Enter after a command or reply included, and the most its JSON body
+// may take (server maxJSONBody): "\\", '"' and control characters take
+// more there
 export const MAX_KEYS_BYTES = 4096
+const MAX_KEYS_BODY = 8192
 // How long the read before a command, and the typing, may take: the
 // composer waits for them, and a typing cut short is an unknown outcome
 const REQUEST_MS = 15_000
 
-// Whether data fits in one keys request
-export const fitsKeys = (data: string) => byteLength(data) <= MAX_KEYS_BYTES
+// Whether data fits in one keys request: its bytes, and its body as sent
+export const fitsKeys = (data: string) =>
+  byteLength(data) <= MAX_KEYS_BYTES &&
+  byteLength(JSON.stringify({ keys: data })) <= MAX_KEYS_BODY
 // tmux refuses keys that start with "-" (send-keys would read them as a
 // flag): such a command or reply is not sent, and Chat says why
 export const startsWithDash = (data: string) => data.startsWith('-')
@@ -103,15 +107,17 @@ export async function runShellCommand(
   const gen = shellRunsGeneration()
   let anchor: RunAnchor
   try {
-    const { text, cursor } = await fetchPaneText(
+    // As many lines as the output's reads: the prompt's line number is
+    // theirs too while the pane's history fits in them
+    const read = await fetchPaneText(
       paneId,
-      PROMPT_LINES,
+      PANE_TEXT_LINES,
       AbortSignal.timeout(REQUEST_MS),
     )
-    const line = promptLine(text)
-    if (cursor?.atEnd !== true || line === '') return 'pending'
+    const line = promptLine(read.text)
+    if (read.cursor?.atEnd !== true || line === '') return 'pending'
     if (!isKnownPrompt(paneId, line)) return { confirm: line }
-    anchor = anchorOf(text)
+    anchor = anchorOf(read.text, wholeHistory(read))
   } catch {
     return 'failed'
   }
@@ -137,6 +143,7 @@ function useRunOutput(
   const command = run?.command ?? ''
   const prompt = run?.prompt ?? ''
   const before = (run?.before ?? []).join('\n')
+  const index = run?.index
   useEffect(() => {
     if (id === null) return
     let stopped = false
@@ -147,12 +154,19 @@ function useRunOutput(
       // The shell seen waiting before this read was asked: its text then
       // shows all a finished command printed
       const idleBefore = idleRef.current
+      // Each read ends after REQUEST_MS, a body that stalls too: the next
+      // one is asked as after a failed read
+      const readCtrl = new AbortController()
+      const abortRead = () => readCtrl.abort()
+      ctrl.signal.addEventListener('abort', abortRead)
+      const deadline = setTimeout(abortRead, REQUEST_MS)
       try {
-        const { text, cursor } = await fetchPaneText(
+        const got = await fetchPaneText(
           paneId,
           PANE_TEXT_LINES,
-          ctrl.signal,
+          readCtrl.signal,
         )
+        const { text, cursor } = got
         if (stopped) return
         // The shell waits, both when the read was asked and now that it
         // answered, and the cursor sits at the end of the last line: only
@@ -160,8 +174,18 @@ function useRunOutput(
         // read or a continuation keeps the pane's shell, so idle alone
         // never ends a run
         const atPrompt = idleBefore && idleRef.current && cursor?.atEnd === true
-        const anchor = { prompt, before: before ? before.split('\n') : [] }
-        const out = commandOutput(text, command, anchor, atPrompt)
+        const anchor = {
+          prompt,
+          before: before ? before.split('\n') : [],
+          index,
+        }
+        const out = commandOutput(
+          text,
+          command,
+          anchor,
+          atPrompt,
+          wholeHistory(got),
+        )
         if (out.found) {
           misses = 0
           updateShellRun(paneId, id, { output: out.output, done: out.done })
@@ -182,6 +206,9 @@ function useRunOutput(
         }
       } catch {
         if (stopped) return
+      } finally {
+        clearTimeout(deadline)
+        ctrl.signal.removeEventListener('abort', abortRead)
       }
       timer = setTimeout(read, POLL_MS)
     }
@@ -194,7 +221,7 @@ function useRunOutput(
       // Another pane or run: what was seen holds for this one no longer
       setSeen(null)
     }
-  }, [paneId, id, command, prompt, before])
+  }, [paneId, id, command, prompt, before, index])
   return id !== null && seen === `${paneId}\n${id}`
 }
 

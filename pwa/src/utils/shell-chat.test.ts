@@ -17,6 +17,7 @@ import {
   shellRuns,
   subscribeShellRuns,
   updateShellRun,
+  wholeHistory,
 } from './shell-chat'
 
 // Where a test's commands were typed: at a bare $ prompt, the text's start
@@ -113,6 +114,33 @@ describe('commandOutput', () => {
     ).toEqual({ found: true, output: 'q', done: true })
   })
 
+  it('tells the same command run four times apart by its line, else takes none', () => {
+    // echo x three times, the fourth typed at the prompt on line 6
+    const ran = '$ echo x\nx\n$ echo x\nx\n$ echo x\nx\n$'
+    const anchor = anchorOf(ran, true)
+    expect(anchor).toEqual({
+      prompt: '$',
+      before: ['x', '$ echo x', 'x'],
+      index: 6,
+    })
+    // Not echoed yet: the third run's echo, under the same lines, is not it
+    expect(commandOutput(ran, 'echo x', anchor, true, true).found).toBe(false)
+    const fourth = `${ran} echo x\nx\n$`
+    expect(commandOutput(fourth, 'echo x', anchor, true, true)).toEqual({
+      found: true,
+      output: 'x',
+      done: true,
+    })
+    // A read that does not hold the whole history: two echoes fit, none taken
+    expect(commandOutput(fourth, 'echo x', anchor, true, false).found).toBe(
+      false,
+    )
+    // The line number past the text (the screen cleared): none
+    expect(
+      commandOutput('$', 'echo x', { ...anchor, index: 9 }, true, true).found,
+    ).toBe(false)
+  })
+
   it('finds nothing for an empty command or prompt, nor a command echoed elsewhere', () => {
     expect(commandOutput('$ ls', ' ', at('$')).found).toBe(false)
     expect(commandOutput('$ ls', 'ls', at('')).found).toBe(false)
@@ -131,12 +159,23 @@ describe('commandOutput', () => {
 })
 
 describe('anchorOf', () => {
-  it('is the last line and up to three lines above it', () => {
+  it('is the last line and up to three lines above it, its number when the read holds it all', () => {
     expect(anchorOf('a\nb\nc\nd\n$  \n\n')).toEqual({
       prompt: '$',
       before: ['b', 'c', 'd'],
     })
+    expect(anchorOf('a\nb\nc\nd\n$', true)).toEqual({
+      prompt: '$',
+      before: ['b', 'c', 'd'],
+      index: 4,
+    })
     expect(anchorOf('')).toEqual({ prompt: '', before: [] })
+  })
+
+  it('takes a read as whole only when it is neither cut nor short of history', () => {
+    expect(wholeHistory({})).toBe(true)
+    expect(wholeHistory({ more: true })).toBe(false)
+    expect(wholeHistory({ truncated: true })).toBe(false)
   })
 })
 

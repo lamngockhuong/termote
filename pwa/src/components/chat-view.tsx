@@ -269,6 +269,9 @@ function NoAgentChat(props: ViewProps) {
   const composer = (compact: boolean) =>
     startable || (runCommand && idle) ? (
       <StartComposer
+        // Its own per pane: its choice and draft never go with another
+        // pane's commands
+        key={paneId}
         paneId={paneId}
         kinds={startable ? kinds : []}
         record={record}

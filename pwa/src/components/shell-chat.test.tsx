@@ -66,7 +66,8 @@ describe('runShellCommand', () => {
     mockKeys.mockResolvedValue('typed')
     await expect(runShellCommand(PANE, 'ls')).resolves.toBeNull()
     // Both requests are bounded, so the composer never waits for ever
-    expect(mockText).toHaveBeenCalledWith(PANE, 50, expect.any(AbortSignal))
+    // As many lines as the output's reads, so line numbers match
+    expect(mockText).toHaveBeenCalledWith(PANE, 1000, expect.any(AbortSignal))
     expect(mockKeys).toHaveBeenCalledWith(PANE, 'ls\r', expect.any(AbortSignal))
     expect(shellRuns(PANE).map((r) => r.command)).toEqual(['ls'])
   })
@@ -110,6 +111,19 @@ describe('runShellCommand', () => {
     expect(shellRuns(PANE)).toEqual([])
   })
 
+  it('refuses a command whose JSON body is past the limit of the route', async () => {
+    rememberPrompt(PANE, '$')
+    mockText.mockResolvedValue(atEnd('$'))
+    mockKeys.mockResolvedValue('typed')
+    // 4095 backslashes and Enter: 4096 bytes, but 8203 once escaped
+    await expect(runShellCommand(PANE, '\\'.repeat(4095))).resolves.toBe(
+      'tooLong',
+    )
+    // Within both
+    await expect(runShellCommand(PANE, '\\'.repeat(4000))).resolves.toBeNull()
+    expect(mockKeys).toHaveBeenCalledTimes(1)
+  })
+
   it('refuses a command that starts with "-", which tmux would refuse', async () => {
     rememberPrompt(PANE, '$')
     mockText.mockResolvedValue(atEnd('$'))
@@ -125,7 +139,12 @@ describe('runShellCommand', () => {
     expect(shellRuns(PANE)[0]).toMatchObject({
       prompt: '$',
       before: ['b', 'c', 'd'],
+      index: 4,
     })
+    // A read that does not hold the whole history keeps no line number
+    mockText.mockResolvedValue({ ...atEnd('d\n$'), more: true })
+    await runShellCommand(PANE, 'pwd')
+    expect(shellRuns(PANE)[1].index).toBeUndefined()
   })
 
   it('asks about a command line it does not know, for this pane only', async () => {
@@ -569,6 +588,28 @@ describe('ShellChat', () => {
       await vi.advanceTimersByTimeAsync(300)
     })
     expect(shellRuns(PANE)[0]).toMatchObject({ done: true, output: 'out' })
+  })
+
+  it('gives each read of the output a deadline, then reads again', async () => {
+    addShellRun(PANE, 'ls', AT)
+    // A body that stalls until its read is aborted
+    mockText.mockImplementationOnce(
+      (_p: string, _l: number, signal: AbortSignal) =>
+        new Promise((_ok, fail) => {
+          signal.addEventListener('abort', () => fail(new Error('aborted')))
+        }),
+    )
+    mockText.mockResolvedValue({ text: '$ ls\na\n$', cursor: END })
+    show(true)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300 + 5000)
+    })
+    expect(mockText).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000 + 1000)
+    })
+    expect(mockText).toHaveBeenCalledTimes(2)
+    expect(shellRuns(PANE)[0]).toMatchObject({ done: true, output: 'a' })
   })
 
   it('ends a run only with the cursor at the end of the prompt', async () => {

@@ -483,7 +483,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   `send-keys -t %N`, refusing keys that start with `-`, which the PWA refuses first with its own message),
   never through the terminal stream, so another
   client changing tmux's focus does not move it; the PWA refuses a command or reply over 4096 bytes with
-  its Enter before asking. It is offered only on tmux, for a pane named by its own `%N` (`exactPane`): a tab
+  its Enter, or whose JSON body would pass `maxJSONBody` (8192; `\`, `"` and control characters are
+  escaped), before asking. It is offered only on tmux, for a pane named by its own `%N` (`exactPane`): a tab
   id, which the snapshot falls back to when tmux gave no pane id, names the window's focused pane, so the
   read and the typing could reach different panes; no other backend gives the cursor (see **Pane cursor**),
   and Zellij's keys also go through a client of the session that another browser's stream can move. Before
@@ -496,14 +497,18 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   look alike. Nothing clears the user's line for them (no Ctrl+U). The line can still change between the
   read and the typing (the server does not check it again); the command's output is read through this
   route too (a full client only, as both routes require). The read before a
-  command and each typing are given up after 15 s (a typing so given up is unknown). A 4xx from the keys
+  command, each typing and each read of a command's output are given up after 15 s (a typing so given up is
+  unknown; a read so given up is asked again). A 4xx from the keys
   route is a refusal before anything was typed (the guards, the body, the pane's name, a backend that took
   none of it); a 5xx or no answer leaves it unknown (a backend that timed out may have
   queued the keys; on Herdr, which merges queued input into one batch, a batch that fails after part of it was sent, a batch over 128 KiB going in
   several calls, is `errHerdrInputPartial`, a 500, never the 404 of `pane_not_found`), and Chat then says to
   look at the terminal rather than to send again. One reply is sent
-  at a time. A run keeps the prompt line it was typed at and the (up to 3) lines above it (`anchorOf`): its
-  echo is looked for only there (an earlier run of the same command is never taken for it), and it ends only
+  at a time. A run keeps the prompt line it was typed at, the (up to 3) lines above it and, when that read
+  held the pane's whole history (`wholeHistory`: not `more`, not `truncated`; it reads as many lines as the
+  output's reads), the prompt's line number (`anchorOf`): its echo is looked for only on that line while the
+  reads hold the whole history, else under those lines, and an echo that more than one place could be is
+  taken for none (an earlier run of the same command is never taken for it), and the run ends only
   when the snapshot shows the shell (both when the read is asked and when it answers), `cursor.atEnd` is true
   and the last line is that prompt, or one a `cd` changed with the same head (before its first space, `:`, `~`
   or `/`) and the same trailing prompt marks (`isPromptAgain`); a script, a `read` or a PS2 continuation keeps
@@ -527,8 +532,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   from the same moment; the target comes from `parseTmuxPaneID` (an invalid id is 400, a missing pane 404,
   logged only); the output is kept to 1 MiB (`maxCursorScreen`, past it no cursor). `atEnd` is true only when
   the cursor's row holds text, every row below it is blank, the row (cleaned as the text is) ends at or
-  before the cursor's column, counting any non-ASCII letter as two cells so a row is never taken for shorter
-  than it is, and the row is how the text's last line ends (text typed between the two reads makes them
+  before the cursor's column, in cells as the terminal draws them (`cellWidth`: a wide or fullwidth letter
+  two, a combining mark none, any other one), and the row is how the text's last line ends (text typed between the two reads makes them
   differ). A failed cursor read is logged and leaves `cursor` out: the text is still answered, and the PWA
   types nothing. Only cell numbers and a boolean are added: nothing the text does not already show
 - **Pane layout** (`POST /api/mux/panes/{id}/split` `{direction, cwd?}` → `{ok, id}`, `zoom`

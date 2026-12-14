@@ -65,7 +65,7 @@ export default {
   'chat.shell.placeholder': 'Command cần chạy',
   'chat.shell.notSent': 'Chưa gõ được vào pane; thử lại sau giây lát.',
   'chat.shell.tooLong':
-    'Ở đây một command hay câu trả lời dài tối đa 4095 byte; hãy gõ cái dài hơn trong terminal.',
+    'Ở đây một command hay câu trả lời dài tối đa 4095 byte, ít hơn nếu có nhiều ký tự \\ hoặc "; hãy gõ cái dài hơn trong terminal.',
   'chat.shell.dash':
     'Trên tmux, command hay câu trả lời bắt đầu bằng "-" không gõ được từ Chat; hãy gõ nó trong terminal.',
   'chat.shell.unknown':

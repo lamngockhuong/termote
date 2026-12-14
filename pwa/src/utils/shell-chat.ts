@@ -21,6 +21,7 @@ export interface ShellRun {
   // it) ends it
   prompt: string
   before: string[]
+  index?: number
   // What it printed so far, without the line that echoed it or the prompt
   // it came back to
   output: string
@@ -37,6 +38,19 @@ export interface ShellRun {
 export interface RunAnchor {
   prompt: string
   before: string[]
+  // The prompt's line number from the history's start, when the read held
+  // all of it (wholeHistory): the echo is on that very line while the next
+  // reads hold all of it too
+  index?: number
+}
+
+// A read of the pane's text from the start of its history: not cut, and
+// none left past it
+export function wholeHistory(read: {
+  more?: boolean
+  truncated?: boolean
+}): boolean {
+  return !read.more && !read.truncated
 }
 
 // Lines kept above the prompt to find the echo by
@@ -48,10 +62,12 @@ function textLines(text: string): string[] {
   return lines
 }
 
-export function anchorOf(text: string): RunAnchor {
+export function anchorOf(text: string, whole = false): RunAnchor {
   const lines = textLines(text)
   const prompt = lines.pop() ?? ''
-  return { prompt, before: lines.slice(-BEFORE_LINES) }
+  const anchor: RunAnchor = { prompt, before: lines.slice(-BEFORE_LINES) }
+  if (whole) anchor.index = lines.length
+  return anchor
 }
 
 // What a command printed, found in the pane's text: everything after the
@@ -87,33 +103,50 @@ export function isPromptAgain(line: string, prompt: string): boolean {
 
 // atPrompt: the shell waits (the pane shows its shell, both when the read
 // was asked and when it answered) and the cursor sits at the end of the
-// last line: only then can that line be the prompt it came back to
+// last line: only then can that line be the prompt it came back to. whole:
+// this read holds the pane's history from its start (wholeHistory).
 export function commandOutput(
   text: string,
   command: string,
   anchor: RunAnchor,
   atPrompt = false,
+  whole = false,
 ): CommandOutput {
   const lines = textLines(text)
   const first = command.trim().split('\n')[0].trim()
-  const { prompt, before } = anchor
-  if (!first || !prompt) return { found: false, output: '', done: false }
-  for (let i = before.length; i < lines.length; i++) {
+  const { prompt, before, index } = anchor
+  const none = { found: false, output: '', done: false }
+  if (!first || !prompt) return none
+  // The echo: the prompt, then the command, under the lines that were
+  // above the prompt (and at the text's start when fewer were there)
+  const echoAt = (i: number) => {
     const line = lines[i]
     if (!line.startsWith(prompt) || line.slice(prompt.length).trim() !== first)
-      continue
-    // At the place it was typed: the anchor's lines right above, and the
-    // text's start when fewer were there
+      return false
     const above = lines.slice(i - before.length, i)
-    if (above.some((l, j) => l !== before[j])) continue
-    if (before.length < BEFORE_LINES && i !== before.length) continue
-    const rest = lines.slice(i + 1)
-    const end = rest[rest.length - 1]
-    const done = atPrompt && end !== undefined && isPromptAgain(end, prompt)
-    const body = done ? rest.slice(0, -1) : rest
-    return { found: true, output: trimBlankEdges(body).join('\n'), done }
+    if (above.some((l, j) => l !== before[j])) return false
+    return before.length === BEFORE_LINES || i === before.length
   }
-  return { found: false, output: '', done: false }
+  let at: number
+  if (index !== undefined && whole) {
+    // Both reads from the history's start: on that very line, or nowhere
+    if (index >= lines.length || !echoAt(index)) return none
+    at = index
+  } else {
+    // An earlier run of the same command under the same lines ("echo x"
+    // four times) cannot be told from this one: not taken
+    const found: number[] = []
+    for (let i = before.length; i < lines.length; i++) {
+      if (echoAt(i)) found.push(i)
+    }
+    if (found.length !== 1) return none
+    at = found[0]
+  }
+  const rest = lines.slice(at + 1)
+  const end = rest[rest.length - 1]
+  const done = atPrompt && end !== undefined && isPromptAgain(end, prompt)
+  const body = done ? rest.slice(0, -1) : rest
+  return { found: true, output: trimBlankEdges(body).join('\n'), done }
 }
 
 // The pane's last line that is not blank: the command line, when the

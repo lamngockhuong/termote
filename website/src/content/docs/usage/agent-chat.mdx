@@ -591,7 +591,8 @@ it (with `PS1='ready: '`, `ready: echo >` looks like a prompt too). Otherwise no
 or clear the command line in the terminal first, then send again. Chat remembers the last 20 lines you said are
 empty for each pane, in this tab. Text typed in the terminal in the moment between Chat's read and its typing still
 joins the command; look at the terminal before sending when someone else uses it. A command or reply is at most
-4095 bytes (4096 with its Enter). tmux refuses keys that start with `-`, so Chat says so and sends nothing for a
+4095 bytes (4096 with its Enter), and fewer when it holds many `\` or `"` characters, which take two bytes each
+in the request (its body is at most 8192 bytes). tmux refuses keys that start with `-`, so Chat says so and sends nothing for a
 command or reply such as `-1`: type it in the terminal. Chat offers Terminal only for a pane tmux names by its own id.
 When the server gives no answer about a command or reply within 15 seconds (the network dropped, the backend
 timed out, or part of a long input reached the pane before it closed), it may still have been typed:
@@ -600,12 +601,16 @@ a time.
 
 A command ends only when the pane's last line is again the prompt it was typed at, the cursor at its end, and
 the pane shows its shell (from the list of sessions, refreshed every few seconds). After a `cd` that changes the
-prompt, a line with the same start (such as `me@box`) and the same mark at its end (`$`, `#`, `%`, ...) ends it
-too, and Chat then asks about that new line before your next command. A script, a `read` waiting for an answer or
-a `>` continuation keeps it running even when its line ends in a prompt mark, so the box and **Ctrl+C** stay; a
-prompt that starts with its folder (no `user@host` before it) ends a command only when it comes back unchanged,
-so after a `cd` there, **Open terminal** to see it. Chat looks for the command's echo only where it was typed,
-under the lines that were above the prompt, so an earlier run of the same command is never taken for it. A
+prompt, a line ends it too when it starts with the same text as the prompt up to the prompt's first space, `:`,
+`~` or `/` (at least two characters: `me@box` in `me@box:~/p$`, `projects` in `projects/a $`) and ends in the same
+marks (`$`, `#`, `%`, ...): `me@box:~/q$` after `me@box:~/p$`, or `projects/b $` after `projects/a $`. Chat then
+asks about that new line before your next command. A script, a `read` waiting for an answer or
+a `>` continuation keeps it running even when its line ends in a prompt mark, so the box and **Ctrl+C** stay. A
+prompt with less than two characters before its first space, `:`, `~` or `/` (`~/p $`, `$`) ends a command only
+when it comes back unchanged, so after a `cd` there, **Open terminal** to see it. Chat looks for the command's echo only where it was typed (on
+that very line while the pane's history fits in the 1000 lines read, else under the lines that were above the
+prompt), so an earlier run of the same command is never taken for it; when it cannot tell them apart, Chat treats
+the start as lost. A
 command that clears the screen, or prints more than the 1000 lines read, may lose its start in Chat, which then
 shows what the screen ends with once the prompt is back; Chat also keeps only the last 65,536 characters of each command's output, so a few long lines can lose
 their start too. Open the terminal to see all of it. The box and **Ctrl+C** wait until Chat has read the pane
