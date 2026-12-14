@@ -13,6 +13,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf16"
 )
 
 // fakeSpawn answers each command by its last two words: what it prints and
@@ -378,11 +379,41 @@ func TestUpdaterBeginCancelStart(t *testing.T) {
 	}
 }
 
+func TestWSLEnv(t *testing.T) {
+	if got := wslEnv("termote", nil); got != nil {
+		t.Fatalf("not wsl.exe: %q", got)
+	}
+	base := []string{"A=1", "WSL_UTF8=0"}
+	got := wslEnv("C:/Windows/System32/WSL.EXE", base)
+	if !reflect.DeepEqual(got, []string{"A=1", "WSL_UTF8=0", "WSL_UTF8=1"}) || len(base) != 2 {
+		t.Fatalf("%q", got)
+	}
+	got = wslEnv("wsl.exe", nil)
+	if len(got) == 0 || got[len(got)-1] != "WSL_UTF8=1" || len(got) != len(os.Environ())+1 {
+		t.Fatalf("app env: %d", len(got))
+	}
+}
+
 func TestLineTail(t *testing.T) {
 	var l lineTail
 	fmt.Fprint(&l, "\x1b[1;31mred\x1b[0m\tx\n10%\r50%\r100%\nbell\a‮end\npartial")
 	if got := l.lines(); !reflect.DeepEqual(got, []string{"red x", "100%", "bellend", "partial"}) {
 		t.Fatalf("%q", got)
+	}
+	// CRLF only ends the line: wsl.exe's own messages, in UTF-8 or
+	// UTF-16LE (a NUL between CR and LF), the two cut between reads.
+	var crlf lineTail
+	fmt.Fprint(&crlf, "There is no distribution with the supplied name.\r")
+	fmt.Fprint(&crlf, "\nError code: Wsl/Service/WSL_E_DISTRO_NOT_FOUND\r\n10%\r20%")
+	if got := crlf.lines(); !reflect.DeepEqual(got, []string{"There is no distribution with the supplied name.", "Error code: Wsl/Service/WSL_E_DISTRO_NOT_FOUND", "20%"}) {
+		t.Fatalf("crlf %q", got)
+	}
+	var wide lineTail
+	for _, c := range utf16.Encode([]rune("Catastrophic failure\r\nError code: Wsl/E_UNEXPECTED\r\n")) {
+		wide.Write([]byte{byte(c), byte(c >> 8)})
+	}
+	if got := wide.lines(); !reflect.DeepEqual(got, []string{"Catastrophic failure", "Error code: Wsl/E_UNEXPECTED"}) {
+		t.Fatalf("utf-16 %q", got)
 	}
 	var many lineTail
 	for i := range updateLines + 50 {
