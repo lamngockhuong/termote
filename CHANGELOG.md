@@ -1,5 +1,47 @@
 # Changelog
 
+## [2.49.0](https://github.com/lamngockhuong/termote/compare/v2.48.0...v2.49.0) (2026-12-14)
+
+
+### Features
+
+* **desktop:** add global shortcuts to show Termote and the next waiting agent ([#1354](https://github.com/lamngockhuong/termote/issues/1354)) ([1cc3156](https://github.com/lamngockhuong/termote/commit/1cc3156ba25db6143883f682e32bf9af898fb419))
+* **desktop:** keep running in the background when the window closes ([#1342](https://github.com/lamngockhuong/termote/issues/1342)) ([5c5b8c4](https://github.com/lamngockhuong/termote/commit/5c5b8c46d480cf080ad8e6ec1ace14017306710d))
+* **desktop:** keep the computer awake while agents work ([#1352](https://github.com/lamngockhuong/termote/issues/1352)) ([ae15e88](https://github.com/lamngockhuong/termote/commit/ae15e88e7e217063062e5eab18ebeb1bfe1963d3))
+* **desktop:** run one copy of the app per config folder ([#1356](https://github.com/lamngockhuong/termote/issues/1356)) ([5208767](https://github.com/lamngockhuong/termote/commit/5208767614307e8f2d9535eb3441fdc4a7f4f97f))
+* **perf:** measure RAM and CPU of the desktop app and the PWA before a release ([#1364](https://github.com/lamngockhuong/termote/issues/1364)) ([05f050f](https://github.com/lamngockhuong/termote/commit/05f050f7b043522459bd63bc47cf1d79e82ecab5))
+* **pwa:** a setting to open new tabs on Chat ([#1330](https://github.com/lamngockhuong/termote/issues/1330)) ([2046978](https://github.com/lamngockhuong/termote/commit/20469786f3c0a74df7e913aece9a01716db6c1cd))
+* **pwa:** copy a Chat table as Markdown or CSV ([#1343](https://github.com/lamngockhuong/termote/issues/1343)) ([6b1e20d](https://github.com/lamngockhuong/termote/commit/6b1e20d80645aeed656a696192a99cbf0c55a1cd))
+* **pwa:** list what ended recently in the Chat running card ([#1350](https://github.com/lamngockhuong/termote/issues/1350)) ([caa1dc4](https://github.com/lamngockhuong/termote/commit/caa1dc4072aa2e7d7ab5bb749b56724291b875ae))
+* **pwa:** name what runs in the background in a Chat bar, off by default ([#1331](https://github.com/lamngockhuong/termote/issues/1331)) ([c2db8bf](https://github.com/lamngockhuong/termote/commit/c2db8bfe88f270dd75af9e7e71eb484e897ca7ce))
+* **pwa:** say what runs in one chip in the Chat composer, on by default ([#1347](https://github.com/lamngockhuong/termote/issues/1347)) ([2cd12e0](https://github.com/lamngockhuong/termote/commit/2cd12e0d87f6fda1668baea89dc928999ef4e608))
+* **pwa:** show a Chat table's copy buttons on hover or focus ([#1345](https://github.com/lamngockhuong/termote/issues/1345)) ([ffbf4f6](https://github.com/lamngockhuong/termote/commit/ffbf4f62324fc8b6337cda2a69a277c309f7ae8d))
+* **server:** give the server's Go profiles to the CLI over its local socket ([#1368](https://github.com/lamngockhuong/termote/issues/1368)) ([24a5a76](https://github.com/lamngockhuong/termote/commit/24a5a76958bb8c6dda0eec0807def732ff05142b))
+
+
+### Bug Fixes
+
+* **desktop:** show why wsl.exe failed instead of exit status 0xffffffff ([#1349](https://github.com/lamngockhuong/termote/issues/1349)) ([6cd7a2d](https://github.com/lamngockhuong/termote/commit/6cd7a2d6831567d88b642980a477dee5b6309526))
+* **desktop:** stop the Windows renderer keeping every response body ([#1359](https://github.com/lamngockhuong/termote/issues/1359)) ([e5adb83](https://github.com/lamngockhuong/termote/commit/e5adb83ffb1f156c549afeabd7b6d40ab6f08f38))
+* make the newer Vietnamese strings and pages read naturally ([#1370](https://github.com/lamngockhuong/termote/issues/1370)) ([3a0b50a](https://github.com/lamngockhuong/termote/commit/3a0b50a1fe404797d88a6f5293f87baf79c9631c))
+* **pwa:** close the Chat running card on a tap outside it ([#1353](https://github.com/lamngockhuong/termote/issues/1353)) ([871c6c1](https://github.com/lamngockhuong/termote/commit/871c6c1c3d5911c62acfee98c3b83288d5c34331))
+* **pwa:** Ctrl+Enter sends in a narrow Chat window with a mouse ([#1334](https://github.com/lamngockhuong/termote/issues/1334)) ([c290a58](https://github.com/lamngockhuong/termote/commit/c290a58478ffd90c01aa069bdf58138f40534012))
+* **pwa:** keep a new tab on the terminal where Chat is not offered or the pane is split ([#1340](https://github.com/lamngockhuong/termote/issues/1340)) ([3c31088](https://github.com/lamngockhuong/termote/commit/3c310888b4d4df94c9a59b7de210264c3a3c8d62))
+* **pwa:** keep the word through SwiftKey's tone mark compositions on Android ([#1362](https://github.com/lamngockhuong/termote/issues/1362)) ([5dae5b1](https://github.com/lamngockhuong/termote/commit/5dae5b11c01e44f5b38c83c7ba5e7e458cd2ee59))
+* **pwa:** keep the word typed on Android so a suggestion or tone mark replaces it ([#1355](https://github.com/lamngockhuong/termote/issues/1355)) ([bb033c2](https://github.com/lamngockhuong/termote/commit/bb033c2a34f0bfcffcb8913abbf9246d10774fec))
+* **pwa:** leave finished background commands out of the Chat bar ([#1344](https://github.com/lamngockhuong/termote/issues/1344)) ([29df052](https://github.com/lamngockhuong/termote/commit/29df052c362e117e5e26a873b3573aea6cd59ccd))
+* **pwa:** let go of left terminals and conversations while the window is hidden ([#1348](https://github.com/lamngockhuong/termote/issues/1348)) ([0731c5b](https://github.com/lamngockhuong/termote/commit/0731c5b20c819a411400b1897b5c4b169d320bd8))
+* **pwa:** show the Ctrl+Enter hint in a narrow Chat window with a mouse ([#1341](https://github.com/lamngockhuong/termote/issues/1341)) ([a964216](https://github.com/lamngockhuong/termote/commit/a96421616029a212572e4887323d416675c0d034))
+* **pwa:** type and delete with an Android keyboard in the terminal ([#1332](https://github.com/lamngockhuong/termote/issues/1332)) ([00fc50b](https://github.com/lamngockhuong/termote/commit/00fc50b1ea43bd8da89253a927a4e9f5863e74e6))
+* **server:** read background commands started before a long transcript's tail ([#1351](https://github.com/lamngockhuong/termote/issues/1351)) ([ebcb64f](https://github.com/lamngockhuong/termote/commit/ebcb64f17d5ab9700688f216f23efcd42b201c25))
+
+
+### Performance Improvements
+
+* **jobs:** answer only unchanged when the job list is the one the client holds ([#1357](https://github.com/lamngockhuong/termote/issues/1357)) ([c8d07a9](https://github.com/lamngockhuong/termote/commit/c8d07a9c9ed195bbe092f2bdb106ad15ea823af3))
+* **pwa:** turn the working icons on the compositor, in eight steps ([#1365](https://github.com/lamngockhuong/termote/issues/1365)) ([12e3aa9](https://github.com/lamngockhuong/termote/commit/12e3aa95a8f4e5252a8bebbdf62de54e77eb7f3f))
+* **server:** keep the Claude transcript path a search found ([#1369](https://github.com/lamngockhuong/termote/issues/1369)) ([98d7eaf](https://github.com/lamngockhuong/termote/commit/98d7eaf67a35954bf7bfc339df43c9102ac61410))
+
 ## [2.48.0](https://github.com/lamngockhuong/termote/compare/v2.47.0...v2.48.0) (2026-12-11)
 
 
