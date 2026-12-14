@@ -17,8 +17,21 @@ import (
 // A reply is a row at column 0 that starts with "● " (or "⏺ " on some
 // systems), its wrapped and later rows indented under it. A tool call draws
 // the same marker over its name ("● Bash(ls)", "● Read 2 files (ctrl+o to
-// expand)") with "⎿" rows under it, and so does a background agent's notice
-// ("Agent "…" finished"): neither is ever taken for a reply.
+// expand)", a described command "● Waiting 30 seconds · 5s") with "⎿" rows
+// under it, and so does a background agent's notice ("Agent "…" finished"):
+// neither is ever taken for a reply. The marker of a running call blinks, so
+// a capture can find its head two columns in, after a blank row or at the
+// top ("  Bash(sleep 25)"): that ends the block too. Messages queued while
+// the turn works sit between the block and the working line, read as
+// claudeQueued reads them; when the reader's message just sent sits among
+// them (drawn alike but for its text's colour), the block over it is the
+// last turn's and nothing is read.
+//
+// A reply longer than the pane has its head scrolled off: its rows are read
+// from the top of the capture, the text starting with "…", only when the top
+// row is a paragraph's, two columns in, and no row is on a background (the
+// reader's message) or under a "⎿" (a tool's result, drawn from column 5:
+// "      1 abc", "     --flag20" in testdata/claude/screens).
 
 // claudeWritingMax bounds the text kept, its end: what is being written.
 const (
@@ -27,9 +40,15 @@ const (
 )
 
 var (
-	// claudeToolHeadRe: a tool call's head, its name then "(" ("Bash(ls)",
-	// "mcp__x__y(…)", "Update(file)")
-	claudeToolHeadRe = regexp.MustCompile(`^[A-Za-z][\w.:-]*\(`)
+	// claudeToolHeadRe: a tool call's head, its name then its arguments in
+	// parentheses, closed on the row ("Bash(ls)", "mcp__x__y(…)",
+	// "Write(/tmp/claude-1000/-home-lamngockhuo…/cr5.txt)"); a reply that
+	// opens on a call ("useEffect(…) runs twice under StrictMode") goes on
+	claudeToolHeadRe = regexp.MustCompile(`^[A-Za-z][\w.:-]*\(.*\)$`)
+	// claudeCommandHeadRe: a described command, its description then how
+	// long it has run ("Waiting 30 seconds using Python · 5s", "… · 2m 35s"),
+	// the "⎿" row under it maybe not drawn yet
+	claudeCommandHeadRe = regexp.MustCompile(` · \d+[hms](?: \d+[hms])*$`)
 	// claudeToolSummaryRe: a folded group of calls ("Read 2 files (ctrl+o to
 	// expand)", "Searched for 3 patterns, read 1 file (ctrl+o to expand)")
 	claudeToolSummaryRe = regexp.MustCompile(`\(ctrl\+[a-z] to (?:expand|see)`)
@@ -71,34 +90,119 @@ func claudeWriting(above []screenLine) string {
 		return ""
 	}
 	end := i
+	// The messages queued under the block: read over
+	if h := queueHintOver(above, end); h >= 0 {
+		if out, top := claudeQueueOver(above, h); len(out) > 0 {
+			if sentAmong(above[top:h]) {
+				return "" // the reader's message just sent: the block over it is older
+			}
+			end = top
+		}
+	}
 	// The block over it: indented rows up to the row at column 0 that heads it
-	for i--; i >= 0; i-- {
+	for i = end - 1; i >= 0; i-- {
 		if atColumnZero(above[i]) {
 			break
 		}
 	}
-	if i < 0 {
-		return ""
+	var rows []string
+	cut := i < 0
+	if cut {
+		if !replyTail(above[:end]) {
+			return ""
+		}
+	} else {
+		head, ok := cutReplyMarker(strings.TrimRight(above[i].text, " "))
+		if !ok || toolHead(head) {
+			return ""
+		}
+		rows = []string{stripControl(head)}
 	}
-	head, ok := cutReplyMarker(strings.TrimRight(above[i].text, " "))
-	if !ok || claudeToolHeadRe.MatchString(head) || claudeToolSummaryRe.MatchString(head) || claudeAgentNoticeRe.MatchString(head) {
-		return ""
-	}
-	rows := []string{stripControl(head)}
-	for _, l := range above[i+1 : end] {
-		row := stripControl(strings.TrimRight(l.text, " "))
+	for j := i + 1; j < end; j++ {
+		row := stripControl(strings.TrimRight(above[j].text, " "))
 		if strings.HasPrefix(strings.TrimSpace(row), "⎿") {
 			return "" // a tool's result under its call
+		}
+		if (j == 0 || strings.TrimSpace(above[j-1].text) == "") && atColumnTwo(row) && toolHead(strings.TrimSpace(row)) {
+			return "" // a call's head, its marker blinking off
 		}
 		rows = append(rows, strings.TrimPrefix(strings.TrimPrefix(row, " "), " "))
 	}
 	for len(rows) > 0 && strings.TrimSpace(rows[len(rows)-1]) == "" {
 		rows = rows[:len(rows)-1]
 	}
+	for len(rows) > 0 && strings.TrimSpace(rows[0]) == "" {
+		rows = rows[1:] // blank rows at the top of the capture
+	}
 	if len(rows) > claudeWritingMaxRows {
 		rows = rows[len(rows)-claudeWritingMaxRows:]
+		cut = true
 	}
-	return clipWritingStart(strings.Join(rows, "\n"), claudeWritingMaxBytes)
+	text := strings.Join(rows, "\n")
+	if cut {
+		text = "…" + text
+	}
+	return clipWritingStart(text, claudeWritingMaxBytes)
+}
+
+// toolHead: a block's head (its marker cut) that is a tool call's, a folded
+// group of calls or a background agent's notice, never a reply.
+func toolHead(head string) bool {
+	return claudeToolHeadRe.MatchString(head) || claudeCommandHeadRe.MatchString(head) ||
+		claudeToolSummaryRe.MatchString(head) || claudeAgentNoticeRe.MatchString(head)
+}
+
+// queueHintOver returns the row of the queue's hint right over row end,
+// blank rows between, or -1.
+func queueHintOver(above []screenLine, end int) int {
+	for j := end - 1; j >= 0; j-- {
+		t := strings.TrimSpace(above[j].text)
+		if t == "" {
+			continue
+		}
+		if claudeQueueHintRe.MatchString(t) {
+			return j
+		}
+		break
+	}
+	return -1
+}
+
+// sentAmong: a "❯" row whose text is drawn in another colour than its
+// marker, a message sent with nothing written under it yet, which Claude
+// Code draws on the same background as the queue; a queued message is drawn
+// in its marker's colour (every "❯" row with a background in
+// testdata/claude/screens, dark and light themes).
+func sentAmong(rows []screenLine) bool {
+	for _, l := range rows {
+		if strings.HasPrefix(l.text, "❯") && l.leadFg != l.bodyFg {
+			return true
+		}
+	}
+	return false
+}
+
+// atColumnTwo: a row whose text starts two columns in, where a reply's
+// paragraphs are drawn (a tool's result starts at column 5).
+func atColumnTwo(row string) bool {
+	return len(row) > 2 && row[:2] == "  " && row[2] != ' '
+}
+
+// replyTail: the rows under a head scrolled off the top read as a reply's:
+// the top one a paragraph's, none on a background (the reader's message).
+// A row under a "⎿" is refused as it is read.
+func replyTail(rows []screenLine) bool {
+	top := true
+	for _, l := range rows {
+		if strings.TrimSpace(l.text) == "" {
+			continue
+		}
+		if strings.TrimSpace(l.hl) != "" || top && !atColumnTwo(l.text) {
+			return false
+		}
+		top = false
+	}
+	return !top
 }
 
 // stripControl drops control characters from a row (its newlines are the

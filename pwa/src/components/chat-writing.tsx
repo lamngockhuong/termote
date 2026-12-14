@@ -1,8 +1,16 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAgentActivity } from '../hooks/use-agent-prompt'
 import type { TranscriptEntry } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import type { AgentStatus } from '../types/session'
-import { inTranscript, turnTexts, unwrapRows } from '../utils/chat-writing'
+import {
+  inTranscript,
+  newTexts,
+  opensAlike,
+  turnTexts,
+  unwrapRows,
+  writingKey,
+} from '../utils/chat-writing'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 
 // The reply the agent is writing, live from its terminal, under the
@@ -22,8 +30,25 @@ export function ChatWriting({
   const { t } = useT()
   const { activity, dialog } = useAgentActivity(paneId, status)
   const writing = activity?.writing
+  const texts = useMemo(() => turnTexts(entries), [entries])
+  // A block the transcript got but drew too unlike the screen for
+  // inTranscript to find: the text that came in opening as it does takes it
+  // away while the screen still shows that block. The next one Claude Code
+  // writes reads otherwise and shows; a text already there is never new, so
+  // a reply that only opens like an earlier one stays.
+  const seen = useRef(texts)
+  const [dismissed, setDismissed] = useState('')
+  useEffect(() => {
+    const added = newTexts(seen.current, texts)
+    seen.current = texts
+    if (writing && added.some((t) => opensAlike(writing, t)))
+      setDismissed(writingKey(writing))
+  }, [texts, writing])
   const shown =
-    !dialog && !!writing && !inTranscript(writing, turnTexts(entries))
+    !dialog &&
+    !!writing &&
+    writingKey(writing) !== dismissed &&
+    !inTranscript(writing, texts)
   // A polite live region, kept while the turn works, so a screen reader
   // hears the reply as it comes without the focus leaving the composer.
   // Empty, it takes no room: no margin from the list's space-y.

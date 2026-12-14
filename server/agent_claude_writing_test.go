@@ -2,8 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -49,6 +52,38 @@ func TestClaudeWriting(t *testing.T) {
 		"a reply on a finished agent": {"● Agent \"reviewer\" finished the review: two fixes.\n\n✻ Working… (1s)", "Agent \"reviewer\" finished the review: two fixes."},
 		"a reply about agents":        {"● 2 background agents still run.\n\n✻ Working… (1s)", "2 background agents still run."},
 		"control characters":          {"● a\x07b\x1b\n  c\n\n✻ Working… (1s)", "ab\nc"},
+		"a reply opening on a call": {
+			"● useEffect(...) chạy hai lần vì StrictMode\n  bật trong dev.\n\n✻ Working… (1s)",
+			"useEffect(...) chạy hai lần vì StrictMode\nbật trong dev.",
+		},
+		"a described command, no result yet": {"● Waiting 30 seconds using Python · 5s\n\n· Architecting… (9s)", ""},
+		"a described command, in minutes":    {"● Chờ 50 giây · 2m 35s\n\n✻ Working… (1s)", ""},
+		"a reply naming a time":              {"● Builds take 5s · tests 9s more\n\n✻ Working… (1s)", "Builds take 5s · tests 9s more"},
+		"a call's head, its marker off": {
+			"● Reading the test now.\n\n  Bash(sleep 25)\n\n✻ Working… (1s)",
+			"",
+		},
+		"a described command, its marker off": {
+			"● Reading the test now.\n\n  Chờ 50 giây bằng Python · 10s\n\n✻ Working… (1s)",
+			"",
+		},
+		"a paragraph opening on a call": {
+			"● One\n\n  Next(paragraph) goes on\n\n✻ Working… (1s)",
+			"One\n\nNext(paragraph) goes on",
+		},
+		"the head scrolled off": {
+			"  tail of a long reply\n  - an item\n    its wrapped row\n\n  last row\n\n✻ Working… (1s)",
+			"…tail of a long reply\n- an item\n  its wrapped row\n\nlast row",
+		},
+		"the head scrolled off, blank rows on top": {"\n\n  tail\n\n✻ Working… (1s)", "…tail"},
+		"only blank rows":                          {"\n\n\n✻ Working… (1s)", ""},
+		"a tool's result, its call scrolled off":   {"      12 +  added\n      13    kept\n\n✻ Working… (1s)", ""},
+		"a result under its call, scrolled off":    {"  text\n  ⎿  done\n\n✻ Working… (1s)", ""},
+		"a call's head on top, scrolled":           {"  Bash(ls)\n      out\n\n✻ Working… (1s)", ""},
+		"a result on top, a paragraph under": {
+			"     --flag20 --end\n  more\n\n✻ Working… (1s)",
+			"",
+		},
 	}
 	for name, tc := range cases {
 		if got := claudeWriting(screenRows(tc.screen)); got != tc.want {
@@ -58,10 +93,184 @@ func TestClaudeWriting(t *testing.T) {
 }
 
 func TestClaudeWritingKeepsTheEnd(t *testing.T) {
-	long := "● " + strings.Repeat("é", claudeWritingMaxBytes) + "\n  the end\n\n✻ Working… (1s)"
+	long := "● " + strings.Repeat("é", claudeWritingMaxBytes) + "\n  the end.\n\n✻ Working… (1s)"
 	got := claudeWriting(screenRows(long))
-	if !strings.HasPrefix(got, "…") || !strings.HasSuffix(got, "the end") || len(got) > claudeWritingMaxBytes+len("…") {
+	if !strings.HasPrefix(got, "…") || !strings.HasSuffix(got, "the end.") || len(got) > claudeWritingMaxBytes+len("…") {
 		t.Errorf("clipped: %d bytes, %q…", len(got), got[:12])
+	}
+}
+
+// The rows of a reply longer than the pane: its last ones, from "…".
+func TestClaudeWritingKeepsTheLastRows(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("● head\n")
+	for i := range claudeWritingMaxRows + 5 {
+		fmt.Fprintf(&b, "  row %d\n", i)
+	}
+	b.WriteString("\n✻ Working… (1s)")
+	got := claudeWriting(screenRows(b.String()))
+	want := "…row 5\n"
+	if !strings.HasPrefix(got, want) || !strings.HasSuffix(got, fmt.Sprintf("row %d", claudeWritingMaxRows+4)) || strings.Count(got, "\n") != claudeWritingMaxRows-1 {
+		t.Errorf("got %q", got)
+	}
+}
+
+// The reader's message whose "❯" row scrolled off, drawn on a background
+func TestClaudeWritingReaderMessageScrolledOff(t *testing.T) {
+	above := []screenLine{{text: "  the rest of my message", hl: "xxxxxxxxxx"}, {}, {text: "✻ Working… (1s)"}}
+	if got := claudeWriting(above); got != "" {
+		t.Errorf("got %q", got)
+	}
+}
+
+// The recorded screens: the poem in "2.1.312-working-hooks-stop-tokens" is
+// longer than the pane, its head scrolled off; no other shows a reply over
+// its working line.
+func TestClaudeWritingRecorded(t *testing.T) {
+	files, err := os.ReadDir(filepath.Join("testdata", "claude", "screens"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		name := strings.TrimSuffix(f.Name(), ".txt")
+		sc := readScreen(t, name)
+		got := claudeWriting(aboveRecap(sc.workingAbove))
+		if name == "2.1.312-working-hooks-stop-tokens" {
+			if !strings.HasPrefix(got, "…lá vàng rơi xuống, chẳng ai nghe tiếng.\n") || !strings.HasSuffix(got, "\nvà mùa thu trong tim thôi đã chín vàng.") {
+				t.Errorf("%s: writing = %q", name, got)
+			}
+		} else if got != "" {
+			t.Errorf("%s: writing = %q, want none", name, got)
+		}
+	}
+}
+
+// replaceRows swaps the row of a recorded screen holding from, and the n-1
+// rows under it, for rows.
+func replaceRows(t *testing.T, screen, from string, n int, rows ...string) string {
+	t.Helper()
+	lines := strings.Split(screen, "\n")
+	for i, l := range lines {
+		if strings.Contains(l, from) {
+			return strings.Join(append(append(append([]string{}, lines[:i]...), rows...), lines[i+n:]...), "\n")
+		}
+	}
+	t.Fatalf("no row with %q", from)
+	return ""
+}
+
+// Messages queued while the turn works sit between the reply and the working
+// line: the reply over them is read; the reader's own message is not one.
+func TestClaudeWritingOverTheQueue(t *testing.T) {
+	const reply = "\x1b[49m● Đang chờ lệnh chạy xong,"
+	cases := []struct {
+		name, screen, want string
+	}{
+		{
+			// Two queued messages, one of several rows, the hint "⎿  Queued · …"
+			"two queued",
+			replaceRows(t, fixtureScreen(t, "2.1.332-working-queued-two"), "Chờ 50 giây bằng Python", 3, reply, "  rồi trả lời."),
+			"Đang chờ lệnh chạy xong,\nrồi trả lời.",
+		},
+		{
+			// The hint alone ("ctrl+x ctrl+s to send now", 2.1.310)
+			"one queued",
+			replaceRows(t, fixtureScreen(t, "2.1.310-working-queued"), "Bash", 2, reply),
+			"Đang chờ lệnh chạy xong,",
+		},
+		{
+			// A message cut to its first row and "… +2 lines"
+			"collapsed",
+			reply + "\n\n" + fixtureScreen(t, "2.1.332-working-queued-collapsed"),
+			"Đang chờ lệnh chạy xong,",
+		},
+		{
+			// The reader's message right over the queue
+			"the reader's message",
+			replaceRows(t, fixtureScreen(t, "2.1.332-working-queued-two"), "Chờ 50 giây bằng Python", 4),
+			"",
+		},
+		{
+			"the reader's message just sent",
+			// The reader's message just sent, nothing written under it, a
+			// message queued after it: the reply over them is the last turn's
+			replaceRows(t, fixtureScreen(t, "2.1.332-working-queued-two"), "Chờ 50 giây bằng Python", 4,
+				reply, "", "\x1b[38;5;246m\x1b[48;5;237m❯ \x1b[38;5;231mA, sent just now\x1b[39m", "\x1b[49m"),
+			"",
+		},
+		{
+			// A tool's call over the queue, as recorded
+			"a call",
+			fixtureScreen(t, "2.1.332-working-queued-two"),
+			"",
+		},
+	}
+	for _, tc := range cases {
+		sc := readClaudeScreen(tc.screen)
+		if len(sc.queued) == 0 {
+			t.Fatalf("%s: no queue read", tc.name)
+		}
+		if got := claudeWriting(aboveRecap(sc.workingAbove)); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	// A hint with no message over it is no queue: its "⎿" row ends the read
+	above := screenRows("● Done\n\n  ⎿  Queued · ctrl+x ctrl+s to send now\n\n✻ Working… (1s)")
+	if got := claudeWriting(above); got != "" {
+		t.Errorf("a hint alone: got %q", got)
+	}
+}
+
+// Every "❯" row on a background in the recorded screens: a queued message's
+// text in its marker's colour, a sent one's in another, in both themes.
+func TestMessageColoursRecorded(t *testing.T) {
+	files, err := os.ReadDir(filepath.Join("testdata", "claude", "screens"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	queued, sent := 0, 0
+	for _, f := range files {
+		lines := parseScreen(fixtureScreen(t, strings.TrimSuffix(f.Name(), ".txt")))
+		top, h := len(lines), len(lines)
+		for i := len(lines) - 1; i >= 0; i-- {
+			if claudeQueueHintRe.MatchString(strings.TrimSpace(lines[i].text)) {
+				_, top = claudeQueueOver(lines, i)
+				h = i
+				break
+			}
+		}
+		for i, l := range lines {
+			if !strings.HasPrefix(l.text, "❯ ") || strings.TrimSpace(l.hl) == "" || len(strings.TrimSpace(l.text)) < 3 {
+				continue
+			}
+			inQueue := i >= top && i < h
+			if inQueue {
+				queued++
+			} else {
+				sent++
+			}
+			if sentAmong([]screenLine{l}) == inQueue {
+				t.Errorf("%s row %d %q: lead %q, body %q", f.Name(), i, l.text, l.leadFg, l.bodyFg)
+			}
+		}
+	}
+	if queued < 4 || sent < 200 {
+		t.Errorf("read %d queued and %d sent messages", queued, sent)
+	}
+}
+
+// The colour of a row's first character and of the one after its first word
+func TestScreenLineColours(t *testing.T) {
+	for _, tc := range []struct{ row, lead, body string }{
+		{"\x1b[33m❯ \x1b[38;2;1;2;3mtext", "33", "38;2;1;2;3"},
+		{"\x1b[38;5;246m❯ text\x1b[39m more", "38;5;246", "38;5;246"},
+		{"\x1b[38:5:246m❯ \x1b[39mtext", "38:5:246", ""},
+		{"  \x1b[31mone", "31", ""},
+	} {
+		l := parseScreen(tc.row)[0]
+		if l.leadFg != tc.lead || l.bodyFg != tc.body {
+			t.Errorf("%q: lead %q, body %q", tc.row, l.leadFg, l.bodyFg)
+		}
 	}
 }
 
