@@ -462,7 +462,7 @@ func TestSelfConfirmText(t *testing.T) {
 		!strings.Contains(got, "Termote on x stays on its current version: some new features may work only once it is updated, and if it becomes too old for the app, the app shows how to update it.") {
 		t.Fatal(got)
 	}
-	if got := SelfConfirmText("vi", "x", "2.39.0", "2.40.0", ahead); !strings.HasPrefix(got, "Cập nhật ứng dụng này từ v2.39.0 lên v2.41.0, bản phát hành mới nhất?") ||
+	if got := SelfConfirmText("vi", "x", "2.39.0", "2.40.0", ahead); !strings.HasPrefix(got, "Cập nhật ứng dụng này từ v2.39.0 lên v2.41.0 (bản phát hành mới nhất)?") ||
 		!strings.Contains(got, "Termote trên x vẫn ở phiên bản hiện tại") {
 		t.Fatal(got)
 	}

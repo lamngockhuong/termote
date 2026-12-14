@@ -20,7 +20,7 @@ Termote cần một backend terminal: **tmux** (trên Windows là **psmux**) ho�
 [Backend Zellij](#backend-zellij)). Lựa chọn thứ tư, có trên mọi hệ điều hành, là **[herdr-core](https://herdr.dev/core/)**
 (`hc`) 0.1.16 trở lên, tức phần lõi mà ứng dụng herdr kết nối tới (xem [Backend herdr-core](#backend-herdr-core)).
 
-Files và Changes dùng **git** của bạn; để đi theo link sang một work tree khác của cùng repository cần git 2.36
+File và Changes dùng **git** của bạn; để đi theo link sang một work tree khác của cùng repository cần git 2.36
 trở lên (Ubuntu 22.04 đi kèm 2.34). Với git cũ hơn, những link đó không được đi theo.
 
 <Tabs>
@@ -174,7 +174,7 @@ sẽ khởi động server y như lần trước. Muốn tắt một tùy chọn
 | `--remove-host <name>`      | Bỏ một tên đã cho phép (lặp được)                                      |
 | `--allow-local-user <name>` | Cho một OS user khác trên máy này kết nối, ví dụ proxy đứng trước      |
 | `--remove-local-user <name>`| Thôi cho user đó kết nối (lặp được)                                    |
-| `--allow-path <dir>`        | Hiện một thư mục trong Files, ở mục [Places](/vi/usage/files/#places) (lặp được) |
+| `--allow-path <dir>`        | Hiện một thư mục trong File, ở mục [Places](/vi/usage/files/#places) (lặp được) |
 | `--remove-path <dir>`       | Bỏ một thư mục đã cho phép (lặp được)                                  |
 | `--allow-herdr-no-auth`     | Bắt buộc khi dùng `--mux herdr --no-auth`                              |
 | `--allow-hc-no-auth`        | Bắt buộc khi dùng `--mux hc --no-auth`                                 |
@@ -291,7 +291,7 @@ và, trên macOS, `TMPDIR` từ shell của bạn sang service, để service th
 ## Backend herdr-core
 
 [herdr-core](https://herdr.dev/core/) giữ các terminal chạy cho ứng dụng herdr và mọi client khác. Với
-`--mux hc`, Termote là thêm một client như thế: nó hiện các space, tab và pane của terminal trên máy này, theo
+`--mux hc`, Termote cũng là một client như thế: nó hiện các space, tab và pane của terminal trên máy này, theo
 bố cục riêng của Termote hoặc theo bố cục của ứng dụng herdr. Cần có `hc` 0.1.16 trở lên trong PATH (bản phát hành của hc chỉ kèm
 mã băm để đối chiếu, không có chữ ký); `start` kiểm tra phiên bản rồi lưu lại đường dẫn tới `hc`. Termote không bao giờ tự
 chọn backend này:
@@ -424,7 +424,7 @@ Trên Windows, các file của `termote.exe` đang chạy được xóa một l�
 
 ## Ngăn macOS ngủ
 
-macOS tự động ngủ sau một thời gian không hoạt động, làm ngắt các phiên terminal từ xa. Dùng `caffeinate` để giữ máy thức trong khi Termote đang chạy:
+macOS tự động ngủ sau một thời gian không hoạt động, làm ngắt các phiên terminal từ xa. Dùng `caffeinate` để máy không ngủ trong khi Termote đang chạy:
 
 ```bash
 # Prevent system sleep (runs until you press Ctrl+C)

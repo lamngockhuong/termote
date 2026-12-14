@@ -46,7 +46,7 @@ export default {
   'desktop.update.server': 'Đang cập nhật server',
   'desktop.update.app': 'Đang tải v{version}',
   'desktop.update.cancelling': 'Đang hủy…',
-  'desktop.update.ready': 'Đã sẵn sàng v{version}',
+  'desktop.update.ready': 'Bản v{version} đã sẵn sàng',
   'desktop.update.restart': 'Khởi động lại',
   'desktop.update.onQuit': 'Hoặc bản mới sẽ được cài khi bạn thoát Termote',
   'desktop.update.restarting': 'Đang khởi động lại…',

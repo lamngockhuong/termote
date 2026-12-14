@@ -70,7 +70,7 @@ giới hạn những gì Termote chạm tới, hãy chạy nó dưới một tà
   bị chỉ xem theo dõi pane Zellij qua `zellij subscribe`, vốn không gõ được.
 - Với herdr-core (`--mux hc`), vốn không có đăng nhập riêng, Termote chỉ chạy native, không bao giờ trong
   container, và `--no-auth` phải kèm `--allow-hc-no-auth`. Termote chỉ gọi một danh sách cố định các
-  method của core, và chỉ trên terminal của máy này. Bên giữ bố cục được lưu trong document riêng của
+  method của core, và chỉ trên terminal của máy này. Lựa chọn bên nào giữ bố cục được lưu trong document riêng của
   Termote, `termote-layout`, và chỉ đổi được từ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã
   ghép cặp (kể cả qua máy khác). Khi Termote giữ bố cục (mặc định), tên, thứ tự và pane chỉ được ghi
   vào `termote-layout`, còn bố cục của ứng dụng herdr chỉ được đọc một lần để làm điểm xuất phát. Khi
@@ -89,7 +89,7 @@ giới hạn những gì Termote chạm tới, hãy chạy nó dưới một tà
   | Split, sắp xếp, di chuyển      | không                              | không            |
 
   Trước khi đóng, Termote đọc lại terminal: nó phải vẫn đang chạy, vẫn không có nhãn của ứng dụng, và
-  vẫn do đúng terminal như lúc hiện mở ra.
+  vẫn do chính terminal đã thấy lúc trước mở ra.
 - Lý do agent bị chặn là lời của chính chương trình (bất cứ thứ gì in ra terminal cũng đặt được): nó
   được làm sạch, hiện dưới dạng trích lời agent, chỉ cho thiết bị toàn quyền, và không bao giờ có trong
   thông báo.

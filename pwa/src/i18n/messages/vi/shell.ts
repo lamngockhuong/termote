@@ -254,7 +254,7 @@ export default {
   'shell.menu.logout': 'Đăng xuất',
   'shell.menu.logoutClear': 'Đăng xuất và xóa dữ liệu trên thiết bị này',
   'shell.menu.logoutClearHint':
-    'Nên dùng trên máy dùng chung: xóa luôn các tab, bản nháp và workspace đã ẩn mà trình duyệt này đang lưu',
+    'Dành cho máy dùng chung: xóa luôn các tab, bản nháp và workspace đã ẩn mà trình duyệt này đang lưu',
   'shell.menu.clearing': 'Đang xóa...',
   'shell.menu.clearCache': 'Xóa cache và tải lại',
 
@@ -369,7 +369,7 @@ export default {
   'shell.windowFailed': 'Không mở được cửa sổ. Hãy thử lại.',
   'shell.desktopProgress.web-checking': 'Đang kiểm tra truy cập web…',
   'shell.desktopProgress.web-restarting':
-    'Termote đang khởi động lại với chế độ truy cập web mới; các terminal sẽ kết nối lại ngay…',
+    'Termote đang khởi động lại với chế độ truy cập web mới; các terminal sẽ kết nối lại sau giây lát…',
   'shell.packetLoss':
     'Mạng này có vẻ làm rớt các gói phản hồi lớn nên terminal không tải được. Hãy hạ MTU của Tailscale trên server để khắc phục',
   'shell.packetLoss.fix': 'Cách khắc phục',
@@ -380,10 +380,10 @@ export default {
   'shell.image.insert': 'Chèn',
   'shell.drop.notInserted': 'Chưa chèn được đường dẫn: {path}',
   'shell.drop.otherMachine':
-    'Máy đang mở không thấy file trên máy tính này: hãy thả file khi đang mở chính máy này',
+    'Máy đang mở ở đây không truy cập được file trên máy tính này: hãy chuyển sang máy này rồi thả lại',
   'shell.drop.unreachable': 'Pane của Termote không mở được file này: {path}',
   'shell.drop.notImage':
-    'Trình duyệt chỉ thả được ảnh. Muốn thả file khác, hãy dùng app desktop: app sẽ chèn đường dẫn của file',
+    'Trình duyệt chỉ thả được ảnh. Muốn thả file khác, hãy dùng ứng dụng desktop: ứng dụng sẽ chèn đường dẫn của file',
   'shell.copied': 'Đã sao chép',
   'shell.copyFailed': 'Không sao chép được',
   'shell.dragReported':
@@ -394,7 +394,7 @@ export default {
   'shell.addTabFailed': 'Không thêm được tab',
   'shell.empty.title': 'Chưa có {noun} nào',
   'shell.empty.desc': 'Tạo một {noun} để bắt đầu dùng terminal.',
-  'shell.empty.descView': 'Phiên được mở trên server sẽ hiện ở đây.',
+  'shell.empty.descView': 'Các phiên mở trên server sẽ hiện ở đây.',
   'shell.empty.newSession': 'Tạo phiên',
   'shell.link.fileMissing': 'Không tìm thấy file hoặc không được phép mở',
   'shell.link.noChanges': 'File này không có thay đổi',

@@ -119,9 +119,9 @@ kiểm tra trước khi mở:
   <TabItem label="Windows">
 
     Trên Windows 11, cách gọn nhất là [Microsoft Store](https://apps.microsoft.com/detail/9PC93GBDGRX7): bấm **Get** (hoặc **Nhận**), rồi mở Termote từ menu
-    Start. SmartScreen không hỏi gì, và Store lo việc cập nhật ứng dụng. Bản từ Store giữ cài đặt và thông tin đăng
-    nhập riêng, tách khỏi bản cài bằng bộ cài hay file zip, nên nó sẽ ghép nối với server thêm một lần nữa, như một
-    thiết bị riêng.
+    Start. SmartScreen không hỏi gì, và Store tự cập nhật ứng dụng. Bản từ Store giữ cài đặt và thông tin đăng
+    nhập riêng, tách khỏi bản cài bằng bộ cài hay file zip, nên nó ghép cặp với server thêm một lần nữa và được tính là
+    một thiết bị riêng.
 
     Nếu không, hãy chạy bộ cài. Nó chỉ cài cho tài khoản của bạn, không xin quyền quản trị, vào
     `%LOCALAPPDATA%\Programs\Termote`, rồi thêm Termote vào menu Start (thêm lối tắt trên màn hình nền nếu bạn
@@ -226,7 +226,7 @@ thao tác khác phải chờ (Cài đặt sẽ báo). `termote start`, `stop` v�
 
 **Cài đặt → Termote trên máy này** còn liệt kê các tùy chọn server đang chạy, đúng như `termote start` đã
 lưu: truy cập (cổng, cổng web, LAN, Tailscale, Cloudflare, header IP client của proxy, đăng nhập), backend
-terminal, các Place trong Files, các host được phép, người dùng cục bộ và tài khoản, mỗi nhóm một thẻ. Tùy chọn
+terminal, các Place trong File, các host được phép, người dùng cục bộ và tài khoản, mỗi nhóm một thẻ. Tùy chọn
 đã sửa có một dấu chấm và một nút để trả lại riêng nó; thanh ở đáy đếm số thay đổi và áp dụng tất cả trong một lần
 khởi động lại. Công tắc nào Termote sẽ từ chối khi đi cùng các tùy chọn khác thì bị khóa, kèm lý do bên dưới: truy
 cập web phải bật khi còn LAN, Tailscale, Cloudflare hay header IP client của proxy, và đăng nhập phải bật khi dùng
@@ -314,7 +314,7 @@ skill mà Termote không tạo ra sẽ được để nguyên.
 
 ## Menu Termote
 
-Menu **Termote** chứa Chọn Termote, Truy cập web, phiên bản của server, Giữ máy thức khi agent làm việc, Cả khi
+Menu **Termote** chứa Chọn Termote, Truy cập web, phiên bản của server, Không cho máy ngủ khi agent đang làm việc, Cả khi
 dùng pin, Tải lại và Thoát.
 
 - **Windows**: nhấp chuột phải vào biểu tượng Termote ở khay hệ thống; nhấp chuột trái thì cửa sổ hiện lên trước.
@@ -328,34 +328,34 @@ terminal.
 
 ## Chạy nền
 
-Đóng cửa sổ chính không làm ứng dụng thoát: cửa sổ chỉ ẩn đi, thông báo và số agent đang chờ vẫn tiếp tục. Bấm biểu
+Đóng cửa sổ chính không làm ứng dụng thoát: cửa sổ chỉ ẩn đi, bạn vẫn nhận thông báo và thấy số agent đang chờ. Bấm biểu
 tượng ở khay hệ thống (hoặc **Mở Termote** ở đầu menu của nó), hay trên macOS bấm biểu tượng Dock, thì cửa sổ hiện
 lại; bấm vào một thông báo cũng vậy. Muốn thoát hẳn, chọn **Thoát Termote** trong menu của biểu tượng ở khay, bấm
 `Ctrl+Shift+Q` trong một cửa sổ, hoặc trên macOS bấm `Cmd+Q` hay chọn Thoát trong menu của biểu tượng Dock. Lần đầu
 cửa sổ ẩn đi, một thông báo cho bạn biết điều này, chỉ một lần.
 
-Muốn tắt, vào **Cài đặt > Ứng dụng desktop**: khi đó đóng cửa sổ sẽ thoát ứng dụng như trước. Trên Linux không có
+Muốn tắt chế độ chạy nền, vào **Cài đặt > Ứng dụng desktop**: khi đó đóng cửa sổ sẽ thoát ứng dụng như trước. Trên Linux không có
 biểu tượng khay (GNOME chưa cài extension AppIndicator), không có gì để mở lại cửa sổ, nên đóng cửa sổ luôn thoát
 ứng dụng và công tắc bị khóa.
 
 Mỗi lúc chỉ có một bản ứng dụng chạy. Khi Termote đang chạy, kể cả lúc đang ẩn, mà bạn mở nó lần nữa (từ menu Start,
 Dock, trình khởi chạy hay dòng lệnh) thì cửa sổ của bản đang chạy hiện lên, không có bản thứ hai nào được mở. Bản từ
-Microsoft Store và bản cài bằng bộ cài hay file zip là hai ứng dụng riêng, nên mỗi bản chạy được một lần, song song
-với nhau.
+Microsoft Store và bản cài bằng bộ cài hay file zip là hai ứng dụng riêng, nên quy tắc trên áp dụng riêng cho
+từng bản, và hai bản có thể chạy song song.
 
-## Giữ máy thức
+## Không cho máy ngủ
 
-Khi còn agent của Termote mà ứng dụng đang mở làm việc (Termote của máy này hoặc của distro WSL; agent trên một máy
+Khi Termote mà ứng dụng đang mở còn agent đang làm việc (Termote của máy này hoặc của distro WSL; agent trên một máy
 nối qua SSH thì không tính), ứng dụng không để máy tự ngủ. Màn hình vẫn tắt được, và gập laptop thì máy vẫn ngủ. Mặc
 định chỉ giữ khi đang cắm điện; bật **Cả khi dùng pin** để giữ cả lúc dùng pin. Agent trong workspace bị ẩn trên
 thiết bị này cũng được tính. Hết agent làm việc, không kết nối được server, hoặc thoát ứng dụng thì máy lại được ngủ
 ngay.
 
 Bật hay tắt trong **Cài đặt > Ứng dụng desktop** hoặc trong menu **Termote**. Khi đang giữ, menu có một dòng như
-"Đang giữ máy thức: 2 agent đang làm việc", dòng chữ hiện khi rê chuột lên biểu tượng khay cũng vậy; khi không giữ, Cài đặt cho biết lý
+"Đang giữ máy không ngủ: 2 agent đang làm việc", dòng chữ hiện khi rê chuột lên biểu tượng khay cũng vậy; khi không giữ, Cài đặt cho biết lý
 do (đang dùng pin, không có agent nào làm việc, desktop này không hỗ trợ).
 
-Muốn kiểm bằng công cụ của hệ thống: `pmset -g assertions` trên macOS, `powercfg /requests` trong terminal quyền
+Muốn kiểm tra bằng công cụ của hệ thống: `pmset -g assertions` trên macOS, `powercfg /requests` trong terminal quyền
 quản trị trên Windows, `systemd-inhibit --list` trên Linux. Mỗi lệnh đều hiện `Termote: coding agents are working`.
 Trên Linux cần `xdg-desktop-portal` (GNOME, KDE) hoặc `systemd-logind`; WSLg không có cả hai.
 
@@ -369,12 +369,12 @@ Hai phím tắt dùng được cả khi ứng dụng khác đang ở phía trư�
   lượt), tính từ pane đang mở theo thứ tự của thanh bên, hết thì quay lại pane đầu. Không bao giờ mở workspace đã ẩn
   trên thiết bị này hay pane của một máy. Không có agent nào chờ thì một thông báo nói vậy.
 
-Chưa phím nào có tổ hợp cho tới khi bạn chọn trong **Cài đặt > Ứng dụng desktop**: bấm **Đổi**, rồi bấm tổ hợp phím.
+Cả hai phím tắt đều chưa gán tổ hợp nào cho tới khi bạn chọn trong **Cài đặt > Ứng dụng desktop**: bấm **Đổi**, rồi bấm tổ hợp phím.
 Tổ hợp phải có Ctrl hoặc phím Windows (Cmd hoặc Control trên macOS), có thể thêm Alt hay Shift, và không được trùng
 phím Tải lại hay Thoát của ứng dụng. Nếu ứng dụng khác hoặc hệ thống đã dùng tổ hợp đó, phím cũ vẫn giữ nguyên và Cài đặt
 cho biết lý do; phím đã lưu mà lúc mở ứng dụng bị ứng dụng khác chiếm thì có thông báo.
 
-Trên Linux dùng Wayland, desktop quyết định phím cuối cùng: lần đầu có thể hỏi bạn, và bạn xác nhận hoặc đổi trong
+Trên Linux dùng Wayland, môi trường desktop mới quyết định tổ hợp phím được dùng: lần đầu có thể hỏi bạn, và bạn xác nhận hoặc đổi trong
 cài đặt bàn phím của hệ thống. Desktop không có portal GlobalShortcuts (GNOME trước bản 48, WSLg) thì không cho ứng
 dụng dùng phím tắt toàn cục, và Cài đặt nói rõ điều đó. Với X11, phím hoạt động như trên Windows và macOS.
 
@@ -417,15 +417,15 @@ Khi một trong hai chưa lên bản phát hành mới nhất, nút cập nhật
 (`v2.46.0 ▬▬▬ 57% ✕`; bấm ✕ để hủy tải), rồi kiểm tra chữ ký của `checksums.txt` và sha256 của file, và giải nén
 bản mới. Xong, thanh báo bản mới đã sẵn sàng, kèm nút **Khởi động lại**: chỉ khi bạn bấm, ứng dụng mới đóng các cửa
 sổ và mở lại bằng bản mới. Nếu bạn thoát ứng dụng trước (chọn Thoát Termote, không phải đóng cửa sổ, vì đóng cửa sổ chỉ ẩn nó), bản mới được cài ngay lúc thoát và lần mở sau sẽ chạy bản
-mới (trên Windows, việc này không diễn ra khi máy đăng xuất hay tắt: lần mở sau ứng dụng sẽ hỏi lại). Bấm ✕ trên
-thanh đã sẵn sàng thì thanh ẩn đi, nhưng bản mới vẫn được cài khi bạn thoát. Trong lúc đang tải hay
+mới (trên Windows, bản mới không được cài nếu máy đăng xuất hay tắt: lần mở sau ứng dụng sẽ hỏi lại). Khi thanh báo bản mới đã
+sẵn sàng, bấm ✕ thì thanh ẩn đi, nhưng bản mới vẫn được cài khi bạn thoát. Trong lúc đang tải hay
 đang chờ khởi động lại, mở ứng dụng lần nữa chỉ đưa cửa sổ của nó lên; sau khi bấm **Khởi động lại**, bản mới trở
 thành bản duy nhất đang chạy. Cài đặt, các đích và phiên đăng nhập được giữ nguyên. Ứng dụng không
 bao giờ lùi về bản cũ hơn và không nhận bản phát hành chưa ký. Nếu sau khi khởi động lại, bản mới không chạy được
 trong vòng ba phút, bản cũ tự khôi phục lại; bản mới được cài lúc thoát mà hỏng ở cả hai lần mở đầu tiên cũng được
 trả về bản cũ như vậy.
 
-Bản cài từ Microsoft Store không bao giờ tự cập nhật: Store làm việc đó, thường vài ngày sau mỗi bản phát hành,
+Bản cài từ Microsoft Store không bao giờ tự cập nhật: Store lo phần này, thường vài ngày sau mỗi bản phát hành,
 khi Store duyệt xong. Cài đặt có ghi rõ điều này, và sau khi server cập nhật, ứng dụng có thể báo đã cũ cho tới khi
 Store đưa bản mới về.
 
@@ -488,7 +488,7 @@ trong terminal vẫn được tìm thấy. Với Termote cũ hơn bản này, h�
   Cloudflare hoặc header IP client của proxy, câu hỏi còn nhắc bạn dừng tunnel hoặc proxy đang trỏ vào cổng đó.
 
 Trong lúc ứng dụng kiểm tra server trước khi hỏi, và trong lúc server khởi động lại sau đó, cửa sổ hiện một thông báo
-cho biết việc đang làm.
+cho biết ứng dụng đang làm gì.
 
 Nếu server không trả lời sau khi đổi, ứng dụng khởi động lại nó ở chế độ cũ.
 

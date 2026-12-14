@@ -135,7 +135,7 @@ Thanh công cụ ở dưới cùng có các phím bổ trợ:
 ### Trả lời agent trong chế độ xem Chat
 
 Khi một pane chạy Claude Code, Codex (khởi động bằng `codex --no-daemon`) hoặc OpenCode 2, thanh
-tiêu đề có thêm chế độ xem **Chat**: cuộc hội thoại hiện thành các tin nhắn, có ô để gửi tin tiếp theo
+tiêu đề có thêm chế độ xem **Chat**: cuộc trò chuyện hiện thành các tin nhắn, có ô để gửi tin tiếp theo
 (kèm ảnh), lệnh `/`, và các thẻ để trả lời hộp thoại xin quyền của agent. Tin bạn gửi lúc agent
 đang làm sẽ chờ tới khi lượt đó kết thúc. Xem [Agent Chat](https://termote.ohnice.app/vi/usage/agent-chat/).
 

@@ -24,7 +24,7 @@ tìm kiếm như vậy; nếu mở một nhóm từ kết quả tìm kiếm thì
 
 ## Các nhóm
 
-Nhóm nào làm được gì ở nơi đang mở thì mới hiện: các nhóm riêng của ứng dụng desktop không có trong trình
+Một nhóm chỉ hiện khi dùng được ở nơi đang mở: các nhóm riêng của ứng dụng desktop không có trong trình
 duyệt, thiết bị chỉ xem không có Câu hỏi của Claude Code và Task, còn cụm không còn nhóm nào thì mất luôn
 tiêu đề.
 
@@ -34,18 +34,18 @@ tiêu đề.
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Giao diện**       | [Kiểu giao diện](#kiểu-giao-diện), [màu nhấn](#màu-nhấn), chế độ sáng tối và [ngôn ngữ](#ngôn-ngữ)                                                                                                                                                                                                                                                            |
 | **Thanh bên & tab** | [Bố cục sidebar](#bố-cục-sidebar-chỉ-desktop), [thanh tab phiên](#hiện-thanh-tab-phiên-chỉ-desktop), [nhóm tab](#nhóm-tab-chỉ-desktop), [vị trí thanh công cụ](#vị-trí-thanh-công-cụ-chỉ-desktop), [phiên đang chờ lên đầu](#phiên-đang-chờ-lên-đầu), [tab mới mở ở chế độ](#tab-mới-mở-ở-chế-độ), chip máy chủ và [chu kỳ cập nhật danh sách phiên](#chu-kỳ-cập-nhật-danh-sách-phiên) |
-| **Chat**            | [Độ rộng chat](#độ-rộng-chat), [Markdown](#markdown), [việc đang chạy trong ô soạn tin](#việc-đang-chạy-trong-ô-soạn-tin) và, trên máy tính, phím gửi tin nhắn                                                                                                                                                                                                 |
+| **Chat**            | [Độ rộng chat](#độ-rộng-chat), [Markdown](#markdown), [những gì đang chạy, hiện ở ô soạn tin](#những-gì-đang-chạy-hiện-ở-ô-soạn-tin) và, trên máy tính, phím gửi tin nhắn                                                                                                                                                                                                 |
 | **Terminal**        | [Font terminal](#font-terminal), [menu chuột phải](#tắt-menu-chuột-phải), [tự sao chép khi bôi đen](#tự-sao-chép-khi-bôi-đen), [vẽ bằng GPU](#vẽ-terminal-bằng-gpu) và các dòng của Herdr, herdr-core                                                                                                                                                         |
 | **Bàn phím**        | [Hành vi gửi text](#hành-vi-gửi-text), [nguồn nút Paste](#nguồn-nút-paste), [toolbar mặc định mở rộng](#toolbar-mặc-định-mở-rộng) và, trên máy tính, thanh phím                                                                                                                                                                                              |
 | **Phím tắt**        | Phím của các lệnh trong ứng dụng, trên máy tính ([Phím tắt](/vi/usage/keyboard-shortcuts/))                                                                                                                                                                                                                                                                   |
-| **Thông báo**       | [Báo khi agent cần tôi](#báo-khi-agent-cần-tôi), [thông báo trong app](#thông-báo-trong-app), [khi agent xong một lượt](#khi-agent-xong-một-lượt), [số đếm trên biểu tượng ứng dụng](#số-đếm-trên-biểu-tượng-ứng-dụng), [tên tab trong tiêu đề trang](#tên-tab-trong-tiêu-đề-trang) và thời gian để coi agent là bị kẹt                                         |
+| **Thông báo**       | [Thông báo khi agent cần bạn](#thông-báo-khi-agent-cần-bạn), [thông báo trong ứng dụng](#thông-báo-trong-ứng-dụng), [khi agent xong một lượt](#khi-agent-xong-một-lượt), [số đếm trên biểu tượng ứng dụng](#số-đếm-trên-biểu-tượng-ứng-dụng), [tên tab trong tiêu đề trang](#tên-tab-trong-tiêu-đề-trang) và thời gian để coi agent là bị kẹt                                         |
 | **File**            | [Thư mục loại trừ](#thư-mục-loại-trừ) và [trình soạn thảo](#trình-soạn-thảo)                                                                                                                                                                                                                                                                                  |
 
 ### Agent
 
 | Nhóm                        | Gồm những gì                                                                       |
 | --------------------------- | ---------------------------------------------------------------------------------- |
-| **Mức sử dụng**             | Chip mức dùng của agent trên header, [chi phí ước tính](#chi-phí-ước-tính) và giới hạn gói |
+| **Mức sử dụng**             | Chip mức sử dụng của agent trên thanh tiêu đề, [chi phí ước tính](#chi-phí-ước-tính) và giới hạn gói |
 | **Câu hỏi của Claude Code** | Câu hỏi của Claude Code có được gửi tới ứng dụng hay không                         |
 | **Mẫu prompt**              | [Mẫu prompt](#mẫu-prompt-prompt-templates) mà server lưu                           |
 | **Task**                    | [Task](#task-tasks) và số dòng đọc cho Gửi cho agent                               |
@@ -95,7 +95,7 @@ hiệu lực ngay và được lưu trong trình duyệt này.
 ## Markdown
 
 Cài đặt → Chat → **Markdown**, dưới Độ rộng chat, chọn cách hiển thị câu trả lời của agent trong Chat
-và bản xem trước Markdown hay Word trong Files. **Đơn giản** (mặc định) giữ nguyên giao diện như trước.
+và bản xem trước Markdown hay Word trong File. **Đơn giản** (mặc định) giữ nguyên giao diện như trước.
 **Điểm nhấn** thêm vài nét màu nhấn: đường kẻ dưới tiêu đề lớn, dấu đầu dòng màu nhấn, trích dẫn có nền
 và mã trong dòng nằm trong khung. **Màu nhẹ** phủ một sắc màu nhạt lên tiêu đề, trích dẫn và mã trong
 dòng; **Nhiều màu** tô màu rõ cho tiêu đề, chữ đậm, chữ nghiêng và mã trong dòng. Màu đi theo kiểu giao
@@ -105,7 +105,7 @@ Tin nhắn của bạn và các khối mã giữ nguyên. Thay đổi có hiệu
 ## Độ rộng chat
 
 Cài đặt → Chat → **Độ rộng chat**, ở đầu nhóm, chọn độ rộng của Chat trên màn hình rộng. Cuộc trò
-chuyện, các tin nhắn đang chờ gửi, các câu hỏi bên dưới và ô nhập tin nằm chung một cột ở giữa nên luôn
+chuyện, các tin nhắn đang chờ gửi, các câu hỏi bên dưới và ô soạn tin nằm chung một cột ở giữa nên luôn
 thẳng hàng: **Hẹp** (640 px), **Vừa** (768 px), **Rộng** (960 px, mặc định) hoặc **Toàn bộ**, dùng hết
 chiều ngang như trước đây. Trên màn hình hẹp hơn mức đã chọn thì không có gì thay đổi. Bảng rộng hay diff
 dài trong câu trả lời cuộn ngang ngay trong khối của nó. Thay đổi có hiệu lực ngay và được lưu trong trình
@@ -114,20 +114,20 @@ duyệt này.
 ## Tab mới mở ở chế độ
 
 Cài đặt → Thanh bên & tab → **Tab mới mở ở chế độ** quyết định một tab hiện lần đầu trên thiết bị này sẽ mở ở
-**Terminal** (mặc định, giống như trước giờ) hay **Chat**. Tùy chọn này tắt sẵn; muốn bật thì chọn **Chat**. Khi
+**Terminal** (mặc định, giống như trước giờ) hay **Chat**. Mặc định là Terminal; muốn tab mới mở ở Chat thì chọn **Chat**. Khi
 đó, nếu tab chỉ có một shell trống, Chat cho bạn khởi động Claude Code, Codex hoặc OpenCode ngay. Tab đang chạy
 một chương trình khác (không phải shell hay agent) thì chưa có Chat, nên vẫn mở ở terminal và ở lại đó cả khi
 chương trình ấy thoát. Pane vừa tách hoặc vừa chọn trong tab đang xem cũng mở ở terminal. Bạn chuyển qua lại
 trên thanh tiêu đề lúc nào cũng được, và tab để ở chế độ nào thì lần sau mở lại đúng chế độ đó.
 
-## Việc đang chạy trong ô soạn tin
+## Những gì đang chạy, hiện ở ô soạn tin
 
-Cài đặt → Chat → **Việc đang chạy trong ô soạn tin**, dưới Markdown, mặc định bật. Trong
-Chat, một chip giữa các nút của ô nhập tin cho biết những gì còn chạy (`● 1 shell · 2 subagent`): các lệnh
-một lượt Claude Code đã xong để lại chạy nền và các subagent đang làm việc. Chạm vào chip để mở một thẻ ghi
-tên từng việc và thời gian đã chạy, rồi đến những việc vừa xong; khi chỉ còn những việc đã xong, chip vẫn
-ở lại nhưng mờ đi. Khi tắt, một dòng ở cuối hội thoại báo còn bao nhiêu lệnh đang chạy
-(`Đã xong lượt · 1 shell vẫn đang chạy`), và một dải phía trên ô nhập tin liệt kê các subagent. Thay đổi có
+Cài đặt → Chat → **Những gì đang chạy, hiện ở ô soạn tin**, dưới Markdown, mặc định bật. Trong
+Chat, một chip giữa các nút của ô soạn tin cho biết những gì còn chạy (`● 1 shell · 2 subagent`): các lệnh
+Claude Code vẫn chạy nền sau khi xong một lượt, và các subagent đang làm việc. Chạm vào chip để mở một thẻ ghi
+tên từng mục và thời gian đã chạy, rồi đến những mục vừa xong; khi chỉ còn những mục đã xong, chip vẫn
+ở lại nhưng mờ đi. Khi tắt, một dòng ở cuối cuộc trò chuyện báo còn bao nhiêu lệnh đang chạy
+(`Đã xong lượt · 1 shell vẫn đang chạy`), và một dải phía trên ô soạn tin liệt kê các subagent. Thay đổi có
 hiệu lực ngay và được lưu trong trình duyệt này.
 
 ## Hành vi gửi text
@@ -221,8 +221,8 @@ hiện từng pane một kèm dải pane. Xem [Backend Herdr](/vi/usage/sessions
 | Bật      | Tab được chia hiện các pane cạnh nhau      | ✓        |
 | Tắt      | Mỗi lần một pane                           |          |
 
-Cài đặt này chỉ hiện với Herdr 0.9.3 trở lên, không có trên Windows, hoặc với herdr-core (`--mux hc`),
-trên máy tính có toàn quyền. Với herdr-core khi ứng dụng herdr chưa chạy trên phần lõi, Termote tự giữ bố
+Cài đặt này chỉ hiện trên máy tính có toàn quyền, khi dùng Herdr 0.9.3 trở lên (trừ Windows) hoặc
+herdr-core (`--mux hc`). Với herdr-core khi ứng dụng herdr chưa chạy trên phần lõi, Termote tự giữ bố
 cục và mỗi pane lấy khổ theo ô của nó (máy tính bạn gõ hoặc bấm vào sau cùng quyết định khổ), nên cỡ chữ
 vừa với từng ô chứ không theo một desktop.
 
@@ -254,14 +254,15 @@ báo và tiếp tục hiện pane theo kích thước desktop; lần tới trang
 
 Trên điện thoại và máy tính bảng, công tắc mặc định tắt: nếu bật, mỗi lần điện thoại hiện pane, pane trên
 desktop sẽ co lại chỉ còn vài chục cột. Cài đặt này đặt riêng trên từng thiết bị, Xuất và nhập không mang
-nó theo. Cài đặt này chỉ hiện với backend Herdr và herdr-core. Trên macOS, nếu server bị kill (`kill -9`) lúc một
+nó theo. Cài đặt này chỉ hiện với backend Herdr và herdr-core. Trên macOS, nếu server bị dừng bằng `kill -9` lúc một
 thiết bị đang giữ kích thước pane, pane giữ nguyên kích thước đó cho tới khi service khởi động lại.
 
 ## Khôi phục màn hình khi mất terminal (Chỉ herdr-core)
 
 Nhãn trong ứng dụng: **Khôi phục màn hình khi mất terminal**.
 
-herdr-core mở lại một terminal được giữ sau khi nó bị dừng (sự cố, khởi động lại máy, `hc server stop`).
+Khi một terminal được giữ lại bị dừng (sự cố, khởi động lại máy, `hc server stop`), herdr-core mở lại
+terminal đó.
 Khi bật công tắc này, terminal được mở lại sẽ hiện nội dung màn hình cũ phía trên shell mới. Thay đổi có
 hiệu lực từ lần sau phần lõi mở lại terminal.
 
@@ -272,8 +273,8 @@ hiệu lực từ lần sau phần lõi mở lại terminal.
 
 Công tắc này chính là thiết lập `restore_screen` của herdr-core, lưu trong `config.toml` của nó (đường
 dẫn hiện ngay dưới công tắc); ứng dụng herdr và `hc` cũng đọc file này. Termote chỉ sửa đúng dòng đó, và
-chỉ khi bạn bật hoặc tắt công tắc. Công tắc chỉ hiện với herdr-core 0.1.23 trở lên chạy cùng thiết lập với
-Termote, trên thiết bị có toàn quyền, và chỉ đổi được từ trình duyệt đăng
+chỉ khi bạn bật hoặc tắt công tắc. Công tắc chỉ hiện với herdr-core 0.1.23 trở lên, được khởi động với cùng
+thiết lập như Termote, trên thiết bị có toàn quyền, và chỉ đổi được từ trình duyệt đăng
 nhập bằng mật khẩu hoặc thiết bị đã ghép cặp. Nếu không đọc được file, công tắc tắt và mờ đi cho tới khi bạn sửa file.
 
 ## Nguồn bố cục (Chỉ herdr-core)
@@ -402,12 +403,12 @@ tắt, mọi nơi chỉ hiện số token.
 | Bật      | Token và chi phí ước tính      | ✓        |
 | Tắt      | Chỉ token                      |          |
 
-## Báo khi agent cần tôi
+## Thông báo khi agent cần bạn
 
 Cài đặt → Thông báo → **Thông báo khi agent cần bạn** hiện một thông báo khi hộp thoại của agent đang chờ
 bạn trả lời, hoặc khi agent làm xong một lượt. Chạm vào thông báo sẽ mở đúng pane đó. Lúc bạn đang nhìn
 ứng dụng, agent ở pane khác hiện banner trong ứng dụng thay cho thông báo (xem
-[Thông báo trong app](#thông-báo-trong-app)), còn pane bạn đang xem không bao giờ báo. Khi có Web Push,
+[Thông báo trong ứng dụng](#thông-báo-trong-ứng-dụng)), còn pane bạn đang xem không bao giờ báo. Khi có Web Push,
 push của một pane không hiện thông báo nếu đang có cửa sổ của ứng dụng trên màn hình và cửa sổ đó nhận
 nó thành banner, hoặc không cần báo cho pane đó; riêng Safari (iPhone, iPad, Mac) vẫn luôn hiện thông
 báo, vì Safari tắt push của trang nào nhận push mà không hiện gì. Thông báo ghi tên agent, group và tab,
@@ -444,7 +445,7 @@ Giới hạn:
 | Tắt      | Không có thông báo                            | ✓        |
 | Bật      | Báo khi agent đang chờ hoặc đã làm xong       |          |
 
-## Thông báo trong app
+## Thông báo trong ứng dụng
 
 Cài đặt → Thông báo → **Thông báo trong ứng dụng** hiện một banner ngay dưới header khi agent ở pane khác cần
 bạn lúc bạn đang nhìn ứng dụng: hộp thoại của nó đang chờ bạn trả lời, hoặc nó vừa xong một lượt. Một

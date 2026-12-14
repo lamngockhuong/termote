@@ -18,12 +18,12 @@ tới ở đây có chính sách quyền riêng tư riêng, có link ở mục [
 
 ## Trang web
 
-Trang web được host trên GitHub Pages. Như mọi nơi host web khác, GitHub nhận được mọi request: địa chỉ IP, User-Agent
+Trang web được host trên GitHub Pages. Như mọi dịch vụ host web, GitHub nhận được mọi request: địa chỉ IP, User-Agent
 của trình duyệt và trang bạn mở.
 
 Trang web đếm lượt xem trang và bốn loại lượt bấm (mở bản demo, sao chép lệnh cài đặt, tải ứng dụng desktop, vào kho
 GitHub) bằng [GoatCounter](https://www.goatcounter.com/). Script của GoatCounter tải từ `gc.zgo.at` và gửi số liệu về
-`termote.goatcounter.com`; mỗi lần đếm, GoatCounter nhận địa chỉ IP, User-Agent, trang bạn đến từ đó và kích thước màn
+`termote.goatcounter.com`; mỗi lần đếm, GoatCounter nhận địa chỉ IP, User-Agent, trang đã dẫn bạn tới và kích thước màn
 hình. Script không đặt cookie, không chạy trên localhost và không đếm gì trong [bản demo](/demo/). Người duy trì chỉ
 xem được số liệu tổng của GoatCounter, không biết bạn là ai.
 
@@ -40,7 +40,7 @@ Server và lệnh `termote` chỉ kết nối ra ngoài trong những trường 
 - **Kiểm tra và tải bản cập nhật:** `termote update`, trình cài đặt và phần kiểm tra cập nhật của PWA hỏi GitHub
   (`api.github.com`) bản phát hành mới nhất, rồi tải về từ `github.com`. PWA kiểm tra ngay trong trình duyệt của bạn
   khi ứng dụng mở ra, tối đa một lần mỗi giờ, hoặc khi bạn bấm **Kiểm tra cập nhật**; đây là host bên ngoài duy nhất
-  mà Content Security Policy của PWA cho phép. Trong ứng dụng desktop, việc kiểm tra này do chính ứng dụng làm.
+  mà Content Security Policy của PWA cho phép. Trong ứng dụng desktop, chính ứng dụng tự kiểm tra.
 - **Chế độ container:** `termote container up` để podman hoặc docker kéo image của Termote từ GitHub Container
   Registry (`ghcr.io`).
 - **Cập nhật backend terminal:** khi bạn mở phần cài đặt cập nhật, server kiểm tra phiên bản mới nhất của backend, tối
@@ -48,7 +48,7 @@ Server và lệnh `termote` chỉ kết nối ra ngoài trong những trường 
   `releases.herdr.dev` cho herdr-core, và Homebrew nếu bạn cài bằng Homebrew. Nút **Cập nhật … trong tab mới** chạy
   trình cập nhật của chính backend đó (`brew upgrade`, `herdr update`, `hc update`, hoặc với bản cài từ crates.io là
   `cargo install`), và trình này kết nối tới đúng những nơi trên.
-- **Công việc (job):** issue GitHub, pull request và trạng thái CI của một job được đọc bằng lệnh `gh` của bạn, dưới
+- **Việc (job):** issue GitHub, pull request và trạng thái CI của một job được đọc bằng lệnh `gh` của bạn, dưới
   tài khoản GitHub của bạn.
 - **Máy (Machines):** máy khác trong **Máy** được nối tới qua `ssh` của bạn, bằng khóa trên máy bạn. Khi thêm một máy,
   bạn có thể cài Termote lên đó bằng trình cài đặt trực tuyến, trình này tải bản phát hành từ GitHub.
@@ -67,7 +67,7 @@ bạn:
 - **Codex:** `~/.codex/auth.json` (hoặc `CODEX_HOME`); Termote không đọc thông tin đăng nhập mà Codex cất trong
   keyring của hệ điều hành.
 
-Token chỉ được gửi, trong đúng một request đó, tới chính dịch vụ đã cấp nó: Anthropic (`api.anthropic.com`) với Claude
+Token chỉ dùng cho đúng request này và chỉ được gửi tới chính dịch vụ đã cấp nó: Anthropic (`api.anthropic.com`) với Claude
 Code, OpenAI (`chatgpt.com`) với Codex, kèm `User-Agent: termote/<phiên bản>`. Dịch vụ đó biết tài khoản của bạn vừa
 hỏi mức sử dụng, từ địa chỉ IP của server. Termote không lưu token. Tắt giới hạn gói, chạy `termote start --fresh`
 hoặc `termote uninstall` đều rút lại sự đồng ý.
@@ -78,14 +78,14 @@ Thông báo tắt cho tới khi bạn bật nó trong một trình duyệt. Khi 
 push của hãng làm ra trình duyệt: Google với Chrome, Apple với Safari, Mozilla với Firefox, Microsoft với Edge. Khi
 một agent cần bạn, server gửi thông báo tới đó.
 
-Nội dung được mã hóa đầu cuối: chỉ trình duyệt của bạn đọc được. Dịch vụ push vẫn thấy địa chỉ IP của server, thời điểm
-gửi và kích thước của mỗi thông báo, thời gian tối đa nó được giữ khi chưa giao được (một giờ) và mức khẩn, một topic
-dạng chuỗi băm ứng với một pane và loại thông báo nhưng không để lộ chúng, và khóa ký của server, có thông tin liên hệ
-là `https://termote.ohnice.app`. Tắt thông báo trong trình duyệt đó, hoặc đăng xuất, sẽ xóa địa chỉ của nó khỏi server.
+Nội dung được mã hóa đầu cuối: chỉ trình duyệt của bạn đọc được. Dịch vụ push vẫn thấy: địa chỉ IP của server;
+thời điểm gửi và kích thước của mỗi thông báo; thời gian tối đa thông báo được giữ khi chưa giao được (một giờ) và
+mức khẩn; một topic dạng chuỗi băm, ứng với một pane và một loại thông báo nhưng không để lộ chúng; và khóa ký của
+server, với thông tin liên hệ là `https://termote.ohnice.app`. Tắt thông báo trong trình duyệt đó, hoặc đăng xuất, sẽ xóa địa chỉ của nó khỏi server.
 
 ## Ứng dụng desktop
 
-Ứng dụng desktop nói chuyện với Termote trên cùng máy, hoặc trên Windows là Termote trong một bản phân phối WSL qua
+Ứng dụng desktop kết nối với Termote trên cùng máy, hoặc trên Windows là Termote trong một bản phân phối WSL qua
 `wsl.exe`. Ngoài ra nó chỉ kết nối ra ngoài để:
 
 - **Tải bản cập nhật của chính nó từ GitHub** (`User-Agent: termote-desktop`); phiên bản mới nhất lấy từ phần kiểm
@@ -94,7 +94,7 @@ là `https://termote.ohnice.app`. Tắt thông báo trong trình duyệt đó, h
 - **Thêm máy:** ứng dụng chạy `ssh` và `ssh-keygen` của bạn; sau khi bạn đồng ý từng bước, nó thêm một khóa vào máy
   đó và có thể cài hoặc cập nhật Termote ở đó.
 - **Ảnh từ máy khác:** khi file Markdown bạn xem trước có ảnh https trên một trang khác, ảnh đó chỉ là một liên
-  kết cho tới khi bạn bấm **Hiện ảnh từ máy khác** phía trên bản xem trước. Lúc đó ứng dụng tải các ảnh ấy của
+  kết cho tới khi bạn bấm **Hiện ảnh từ trang web khác** phía trên bản xem trước. Lúc đó ứng dụng tải các ảnh ấy của
   file từ trang chứa chúng, ngay trên máy bạn, không kèm cookie hay trang dẫn tới. Mỗi trang sẽ biết địa chỉ IP
   của bạn, lúc bạn mở file và ảnh nào của nó được file nhắc tới. Lựa chọn này chỉ áp dụng cho file đó trong tab
   đó và không được lưu lại.
@@ -104,8 +104,8 @@ vụ push nào.
 
 ## Dịch vụ bên thứ ba
 
-Mỗi dịch vụ dưới đây chỉ thấy những gì các mục trên đã nói, và chỉ khi bạn dùng tính năng tương ứng. Chính sách
-riêng của họ được áp dụng:
+Mỗi dịch vụ dưới đây chỉ thấy những gì các mục trên đã nói, và chỉ khi bạn dùng tính năng tương ứng. Mỗi dịch vụ
+theo chính sách riêng của mình:
 
 - GitHub, GitHub Pages và GitHub Container Registry: [GitHub Privacy Statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)
 - GoatCounter: [chính sách quyền riêng tư của GoatCounter](https://www.goatcounter.com/help/privacy)
@@ -123,13 +123,13 @@ trì.
 
 ## Thay đổi chính sách
 
-Mỗi thay đổi về những gì Termote gửi đi, hoặc gửi cho ai, sẽ cập nhật trang này trong cùng thay đổi đó, và cập nhật
-ngày hiệu lực ở trên khi nội dung chính sách thay đổi. Toàn bộ lịch sử chỉnh sửa có trên
+Khi Termote thay đổi những gì nó gửi đi hoặc gửi cho ai, trang này được cập nhật ngay trong thay đổi đó; ngày hiệu
+lực ở trên đổi theo khi nội dung chính sách thay đổi. Toàn bộ lịch sử chỉnh sửa có trên
 [GitHub](https://github.com/lamngockhuong/termote/commits/main/website/src/content/docs/vi/privacy.mdx).
 
 ## Liên hệ
 
 - Email: [termote@ohnice.app](mailto:termote@ohnice.app)
 - Câu hỏi: mở một [issue trên GitHub](https://github.com/lamngockhuong/termote/issues).
-- Việc nhạy cảm, như một lỗ hổng bảo mật: báo riêng, như
+- Vấn đề nhạy cảm, chẳng hạn lỗ hổng bảo mật: báo riêng, như
   [chính sách bảo mật](https://github.com/lamngockhuong/termote/blob/main/SECURITY.md) hướng dẫn.
