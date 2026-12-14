@@ -36,9 +36,13 @@ type startOptions struct {
 	hcNoAuth    bool
 	// hcBin is hc's absolute path (--mux hc), found by findHc; hcEnv the
 	// core's session, from the shell, else as saved.
-	hcBin       string
-	hcEnv       hcEnv
-	port        int
+	hcBin string
+	hcEnv hcEnv
+	port  int
+	// portAuto: --port auto; portPinned: the port was chosen with --port
+	// (now or before), so it never moves to a free one.
+	portAuto    bool
+	portPinned  bool
 	tailscale   string
 	noTailscale bool
 	// proxy holds --cloudflare and --proxy-client-header.
@@ -88,7 +92,7 @@ func (c *cli) parseOptionArgs(cmd string, args []string) (startOptions, map[stri
 	fs.BoolVar(&o.jsonOut, "json", false, "")
 	fs.BoolVar(&o.herdrNoAuth, "allow-herdr-no-auth", false, "")
 	fs.BoolVar(&o.hcNoAuth, "allow-hc-no-auth", false, "")
-	fs.IntVar(&o.port, "port", 0, "")
+	fs.Var(portFlag{&o.port, &o.portAuto}, "port", "")
 	fs.StringVar(&o.tailscale, "tailscale", "", "")
 	fs.BoolVar(&o.noTailscale, "no-tailscale", false, "")
 	o.proxy.add(fs)
@@ -147,9 +151,7 @@ func mergeSaved(o *startOptions, set map[string]bool, s *savedConfig) {
 	if !set["web"] {
 		o.noWeb = s.NoWeb
 	}
-	if !set["port"] && s.Port != 0 {
-		o.port = s.Port
-	}
+	o.port, o.portPinned = mergePort(o.port, o.portAuto, set["port"], s.Port, s.PortPinned)
 	if !set["tailscale"] && !o.noTailscale {
 		o.tailscale = s.Tailscale
 	}
@@ -475,6 +477,9 @@ type startPlan struct {
 	// named, for the audit line.
 	cmd   string
 	given map[string]bool
+	// portMoved: the port was in use and moved from movedFrom to o.port.
+	portMoved bool
+	movedFrom int
 }
 
 // errNotSetUp is restart's refusal without a saved config or a service; the
@@ -560,9 +565,10 @@ func (c *cli) planStart(o startOptions, set map[string]bool, restart, dryRun boo
 	// only once that server is gone (a server with web off holds none).
 	// With web off nothing binds it.
 	if !o.noWeb && (len(p.running) == 0 || o.port != p.prevPort || p.prevNoWeb) {
-		if err := portFree(p.bind, o.port); err != nil {
-			return nil, p.portErr(err)
+		if err := c.movePortIfBusy(p); err != nil {
+			return nil, err
 		}
+		o = p.o
 	}
 	if o.tailscale != "" {
 		ownPort := 0
@@ -581,7 +587,43 @@ func (c *cli) planStart(o startOptions, set map[string]bool, restart, dryRun boo
 }
 
 func (p *startPlan) portErr(err error) error {
+	switch {
+	case p.o.proxy.cloudflare != "":
+		return fmt.Errorf("port %d is in use by another program (%v); it is not moved to a free one, since your Cloudflare Tunnel points at it: stop that program, or choose --port and point the tunnel there", p.o.port, err)
+	case p.o.proxy.proxyHeader != "":
+		return fmt.Errorf("port %d is in use by another program (%v); it is not moved to a free one, since the proxy you run points at it: stop that program, or choose --port and point the proxy there", p.o.port, err)
+	}
 	return fmt.Errorf("port %d is in use by another program (%v); stop it or choose --port", p.o.port, err)
+}
+
+// notContainerPort rules out the container's saved port for the native
+// server: the CLI sends the container's password there (passwordFor).
+func notContainerPort(saved *savedConfig) func(int) bool {
+	return func(port int) bool {
+		return saved != nil && saved.Container != nil && saved.Container.Port == port
+	}
+}
+
+// movePortIfBusy checks the plan's port, and when it is in use and may move
+// (autoPortAllowed), moves it to a free one (pickPort), noting the port it
+// had. A pinned port in use is refused as before.
+func (c *cli) movePortIfBusy(p *startPlan) error {
+	err := portFreeFunc(p.bind, p.o.port)
+	if err == nil {
+		return nil
+	}
+	if !autoPortAllowed(p.o.portPinned, p.o.proxy) {
+		return p.portErr(err)
+	}
+	port, err := pickPort(p.bind, p.o.port, c.defaultPort(), notContainerPort(p.saved))
+	if err != nil {
+		return err
+	}
+	if !p.portMoved {
+		p.portMoved, p.movedFrom = true, p.o.port
+	}
+	p.o.port = port
+	return nil
 }
 
 // stopAndSave stops the running server, waits until its port is free, and
@@ -602,10 +644,21 @@ func (c *cli) stopAndSave(p *startPlan) error {
 			return err
 		}
 		if !o.noWeb && !p.prevNoWeb && o.port == p.prevPort {
-			if err := portFree(p.bind, o.port); err != nil {
-				return p.portErr(err)
+			// The server is stopped already: a port that moves now is
+			// published on Tailscale again here.
+			if err := c.movePortIfBusy(p); err != nil {
+				return err
 			}
+			if p.o.port != o.port && o.tailscale != "" {
+				if err := c.setupTailscale(o.tailscale, p.o.port, o.port); err != nil {
+					return err
+				}
+			}
+			o = p.o
 		}
+	}
+	if p.portMoved {
+		c.infof("%s", portMoveNote(p.movedFrom, o.port))
 	}
 	if p.prevTS != "" && p.prevTS != o.tailscale {
 		c.removeTailscale(p.prevTS, p.prevPort)
@@ -615,6 +668,7 @@ func (c *cli) stopAndSave(p *startPlan) error {
 		NoAuth:            o.noAuth,
 		NoWeb:             o.noWeb,
 		Port:              o.port,
+		PortPinned:        o.portPinned,
 		Tailscale:         o.tailscale,
 		Cloudflare:        o.proxy.cloudflare,
 		ProxyClientHeader: o.proxy.proxyHeader,
@@ -634,7 +688,7 @@ func (c *cli) stopAndSave(p *startPlan) error {
 	}); err != nil {
 		return fmt.Errorf("save config: %w", err)
 	}
-	c.auditToServerLog(c.startOptionsAudit(p.cmd, saved, o, p.given, p.devicesWillSignOut))
+	c.auditToServerLog(c.startOptionsAudit(p.cmd, saved, o, p.given, p.devicesWillSignOut, p.movedFrom))
 	if o.fresh {
 		// A new password takes back the consent to read the agents'
 		// logins: whoever had the old one gave it.
@@ -736,9 +790,14 @@ func (c *cli) restartWithOptions(o startOptions, set map[string]bool) error {
 // dryRunResult is what start --dry-run and restart --dry-run print: the
 // options the command would run with, never a password or a secret.
 type dryRunResult struct {
-	Command            string   `json:"command"`
-	User               string   `json:"user"`
-	Port               int      `json:"port"`
+	Command string `json:"command"`
+	User    string `json:"user"`
+	Port    int    `json:"port"`
+	// PortMoved: port is in use, so the command would use port instead of
+	// PreviousPort. The running server's own port is not checked (it is
+	// free only once that server stops), so it never moves here.
+	PortMoved          bool     `json:"portMoved"`
+	PreviousPort       int      `json:"previousPort,omitempty"`
 	Web                bool     `json:"web"`
 	LAN                bool     `json:"lan"`
 	NoAuth             bool     `json:"noAuth"`
@@ -779,6 +838,8 @@ func (c *cli) dryRunStart(o startOptions, set map[string]bool, restart bool) err
 		Command:            "start",
 		User:               p.o.user,
 		Port:               p.o.port,
+		PortMoved:          p.portMoved,
+		PreviousPort:       p.movedFrom,
 		Web:                !p.o.noWeb,
 		LAN:                p.o.lan,
 		NoAuth:             p.o.noAuth,
@@ -810,6 +871,9 @@ func (c *cli) dryRunStart(o startOptions, set map[string]bool, restart bool) err
 	}
 	c.infof("Every check of %s passed; nothing was changed. It would run with:", r.Command)
 	fmt.Fprintf(c.out, "  Port: %d (web %s, LAN %s)\n  Backend: %s\n  Backends available: %s\n  User: %s (auth %s)\n", r.Port, onOff(r.Web), onOff(r.LAN), r.Mux, strings.Join(r.AvailableMuxes, ", "), r.User, onOff(!r.NoAuth))
+	if r.PortMoved {
+		c.infof("%s", portMoveNote(r.PreviousPort, r.Port))
+	}
 	for _, w := range r.Warnings {
 		c.warnf("%s", w)
 	}
@@ -1416,20 +1480,34 @@ func (c *cli) cmdRestart(args []string) error {
 	if saved.LAN {
 		bind = "0.0.0.0"
 	}
+	movedFrom := 0
 	if setWeb && web && wasOff {
 		// Checked before the server stops; with web off it holds no port.
-		if err := portFree(bind, port); err != nil {
-			return fmt.Errorf("port %d is in use by another program (%v); stop it or choose another with: termote start --web --port <port>", port, err)
+		// Web off runs with no tunnel or proxy, so only a pinned port stays.
+		if err := portFreeFunc(bind, port); err != nil {
+			if saved.PortPinned {
+				return fmt.Errorf("port %d is in use by another program (%v); stop it or choose another with: termote start --web --port <port>", port, err)
+			}
+			newPort, err := pickPort(bind, port, c.defaultPort(), notContainerPort(saved))
+			if err != nil {
+				return err
+			}
+			movedFrom, port = port, newPort
 		}
 	}
 	if err := sup.Stop(); err != nil {
 		return err
 	}
-	if err := c.waitStopped(port, wasOff, serverStopWait); err != nil {
+	if err := c.waitStopped(cmp.Or(movedFrom, port), wasOff, serverStopWait); err != nil {
 		return err
 	}
 	if setWeb && saved.NoWeb != !web {
 		saved.NoWeb = !web
+		changed := []string{"web"}
+		if movedFrom != 0 {
+			saved.Port = port
+			changed = append(changed, "port")
+		}
 		if err := c.saveConfig(*saved); err != nil {
 			// Not changed: the server starts again as it ran.
 			if startErr := sup.Start(); startErr != nil {
@@ -1437,7 +1515,10 @@ func (c *cli) cmdRestart(args []string) error {
 			}
 			return fmt.Errorf("save config: %w", err)
 		}
-		c.auditToServerLog(auditLine("start_options", "command", "restart", "changed", []string{"web"}, "by", "cli"))
+		c.auditToServerLog(auditLine("start_options", "command", "restart", "changed", changed, "by", "cli"))
+		if movedFrom != 0 {
+			c.infof("%s", portMoveNote(movedFrom, port))
+		}
 	}
 	if err := sup.Start(); err != nil {
 		return err

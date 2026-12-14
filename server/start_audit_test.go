@@ -16,7 +16,7 @@ func TestStartOptionsAudit(t *testing.T) {
 		herdrNoAuth: true, hcNoAuth: true, user: "bob", allowHosts: []string{"box.local", "new.lan"},
 		allowPaths: []string{"/srv/b"}, fresh: true}
 	o.proxy.cloudflare, o.proxy.proxyHeader = "t.example.com", "X-Real-IP"
-	got := tc.startOptionsAudit("restart", prev, o, nil, true)
+	got := tc.startOptionsAudit("restart", prev, o, nil, true, 0)
 	want := `audit: start_options command="restart" changed="port,web,lan,no-auth,mux,tailscale,cloudflare,proxy-client-header,` +
 		`allow-herdr-no-auth,allow-hc-no-auth,user,allow-host,remove-host,allow-path,remove-path,remove-local-user,fresh" ` +
 		`devicesSignedOut="true" by="cli"`
@@ -31,11 +31,11 @@ func TestStartOptionsAudit(t *testing.T) {
 
 	// Nothing changed (an old config without a backend saved): no line.
 	same := startOptions{port: 7680, mux: "tmux", user: "admin"}
-	if got := tc.startOptionsAudit("start", &savedConfig{}, same, map[string]bool{"port": true}, false); got != "" {
+	if got := tc.startOptionsAudit("start", &savedConfig{}, same, map[string]bool{"port": true}, false, 0); got != "" {
 		t.Errorf("unchanged: %s", got)
 	}
 	// A first start names the options it was given, never the dry run's.
-	first := tc.startOptionsAudit("start", nil, same, map[string]bool{"port": true, "lan": true, "json": true, "dry-run": true}, false)
+	first := tc.startOptionsAudit("start", nil, same, map[string]bool{"port": true, "lan": true, "json": true, "dry-run": true}, false, 0)
 	if first != `audit: start_options command="start" first="true" options="lan,port" by="cli"` {
 		t.Errorf("first: %s", first)
 	}

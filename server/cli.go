@@ -575,7 +575,10 @@ Commands:
   (no command)         Interactive menu
 
 Options of start (saved; a flag not given keeps its saved value):
-  --port <port>              Port (default: %d)
+  --port <port|auto>         Port (default: %d). A port not chosen with --port that is in
+                             use moves to a free one (default +10000 ... +40000, else
+                             one the OS gives) and stays there; auto lets it move again
+                             (never with --cloudflare or --proxy-client-header)
   --lan[=false]              Listen on every interface, not only this machine
   --web[=false]              Serve on the port (default); =false opens no TCP port, only the
                              local sockets the CLI and the desktop app use (refused while
