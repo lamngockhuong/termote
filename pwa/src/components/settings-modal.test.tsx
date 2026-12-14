@@ -122,6 +122,7 @@ const DEFAULT_SETTINGS: Settings = {
   toolbarDefaultExpanded: false,
   disableContextMenu: true,
   copyOnSelect: false,
+  chatWritingPreview: false,
   showSessionTabs: false,
   tabGroups: true,
   tabGroupsLayout: 'inline',
@@ -415,6 +416,16 @@ describe('SettingsModal', () => {
       screen.getByRole('switch', { name: 'Disable right-click menu' }),
     )
     expect(onUpdateSetting).toHaveBeenCalledWith('disableContextMenu', false)
+  })
+
+  it('toggles the reply being written in Chat, off by default', () => {
+    const { onUpdateSetting } = renderModal()
+    const sw = screen.getByRole('switch', {
+      name: 'Show the reply being written',
+    })
+    expect(sw).not.toBeChecked()
+    fireEvent.click(sw)
+    expect(onUpdateSetting).toHaveBeenCalledWith('chatWritingPreview', true)
   })
 
   it('toggles copyOnSelect', () => {

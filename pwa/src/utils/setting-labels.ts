@@ -19,6 +19,7 @@ export const SETTING_LABEL: Record<string, MessageKey> = {
   terminalFont: 'settings.font',
   disableContextMenu: 'settings.contextMenu',
   copyOnSelect: 'settings.copyOnSelect',
+  chatWritingPreview: 'settings.chatWritingPreview',
   pasteSource: 'settings.paste',
   imeSendBehavior: 'settings.ime',
   chatSendKey: 'settings.chatSend',

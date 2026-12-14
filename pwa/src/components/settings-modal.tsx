@@ -1745,6 +1745,17 @@ export function SettingsModal({
             onChange={(v) => onUpdateSetting('chatRunningChip', v)}
           />
         </SettingsRow>
+        <SettingsRow
+          title="settings.chatWritingPreview"
+          keywords="settings.keywords.chatWritingPreview"
+          desc={t('settings.chatWritingPreviewDesc')}
+        >
+          <Switch
+            label={t('settings.chatWritingPreview')}
+            checked={settings.chatWritingPreview}
+            onChange={(v) => onUpdateSetting('chatWritingPreview', v)}
+          />
+        </SettingsRow>
         {/* A phone sends with its button; Enter there is a new line */}
         {!isMobile && (
           <SettingsRow

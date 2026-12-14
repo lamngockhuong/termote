@@ -46,6 +46,9 @@
 #               the turn while it runs (the recorded line "· 1 shell still
 #               running" from then on; with "three" in it too, three
 #               commands and that line saying "3 shells"),
+#               "writing" draws a reply row by row over the recorded
+#               working line (FAKE_CLAUDE_WRITE_STEP seconds apart, default
+#               1.5), then writes it to the transcript,
 #               "work" runs four commands one after another under the
 #               recorded working line, FAKE_CLAUDE_WORK_STEP seconds apart
 #               (default 2), the third failing, then answers,
@@ -381,6 +384,29 @@ submit() {
         # Esc ends the turn, as Claude Code records it
         entry user '[{"type":"text","text":"[Request interrupted by user]"}]'
       fi
+      set_status idle
+      ;;
+    *writing*)
+      # A reply drawn row by row over the recorded working line, as Claude
+      # Code streams one, FAKE_CLAUDE_WRITE_STEP seconds apart (default
+      # 1.5); the transcript gets it once it is whole
+      local rows_w=("I'll read the failing test first, then the helper" "it calls, so the fix lands in the right place." "" "Two things stand out:" "- the mock never resets between runs")
+      local k j
+      for k in 1 2 3 4 5; do
+        printf '\e[H\e[2J\e[3J'
+        {
+          printf '● %s\n' "${rows_w[0]}"
+          for ((j = 1; j < k; j++)); do printf '  %s\n' "${rows_w[j]}"; done
+          printf '\n'
+          sed -n '/Incubating/,$p' "$screens/2.1.312-working-thinking.txt"
+        } | fit
+        sleep "${FAKE_CLAUDE_WRITE_STEP:-1.5}"
+      done
+      say "I'll read the failing test first, then the helper it calls, so the fix lands in the right place.
+
+Two things stand out:
+
+- the mock never resets between runs"
       set_status idle
       ;;
     *work*)

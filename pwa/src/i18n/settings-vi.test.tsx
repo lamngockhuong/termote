@@ -51,6 +51,7 @@ const SETTINGS: Settings = {
   toolbarDefaultExpanded: false,
   disableContextMenu: true,
   copyOnSelect: false,
+  chatWritingPreview: false,
   showSessionTabs: false,
   tabGroups: true,
   tabGroupsLayout: 'inline',

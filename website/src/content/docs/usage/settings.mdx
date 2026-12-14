@@ -33,7 +33,7 @@ view-only device has no Claude Code questions or Tasks, and a run with no group 
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Appearance**     | [Interface style](#interface-style), [accent color](#accent-color), the color mode and the [language](#language)                                                                                                                                                                               |
 | **Sidebar & tabs** | [Sidebar layout](#sidebar-layout-desktop-only), [session tabs](#show-session-tabs-desktop-only), [tab groups](#tab-groups-desktop-only), [toolbar position](#toolbar-position-desktop-only), [blocked sessions first](#blocked-sessions-first), [new tabs open on](#new-tabs-open-on), the host chip and the [session poll interval](#session-poll-interval) |
-| **Chat**           | [Chat width](#chat-width), [Markdown](#markdown), [running work in the composer](#running-work-in-the-composer) and, on desktop, the key that sends a message                                                                                                                                  |
+| **Chat**           | [Chat width](#chat-width), [Markdown](#markdown), [running work in the composer](#running-work-in-the-composer), [show the reply being written](#show-the-reply-being-written) and, on desktop, the key that sends a message                                                                                                                                  |
 | **Terminal**       | [Terminal font](#terminal-font), [right-click menu](#disable-right-click-menu), [copy on select](#copy-on-select), [the GPU](#draw-the-terminal-with-the-gpu) and the Herdr and herdr-core rows                                                                                                 |
 | **Keyboard**       | [Text input send behavior](#text-input-send-behavior), [paste button source](#paste-button-source), [toolbar default expanded](#toolbar-default-expanded) and, on desktop, the key toolbar                                                                                                     |
 | **Shortcuts**      | The keys of the app's commands, on desktop ([Keyboard shortcuts](/usage/keyboard-shortcuts/))                                                                                                                                                                                                  |
@@ -128,6 +128,15 @@ a card that names each one and how long it has run, then the last ones to end; w
 the chip stays, dimmed. Off, a row at the end of the conversation says how
 many commands still run (`Turn done · 1 shell still running`) and a strip above the message box lists the
 subagents. The change applies at once and is saved in this browser.
+
+## Show the Reply Being Written
+
+Settings → Chat → **Show the reply being written**, below Running work in the composer, is **off by default**. Turn it
+on and, while Claude Code works, the Chat view shows the reply it is writing in a dashed box,
+"✦ Claude Code is writing…", as its terminal draws it, until the reply reaches the conversation (Claude
+Code writes a reply to its transcript only once it is complete). Only the terminal screen Termote already
+reads for the working line is read: nothing is asked of Claude Code or of any service, and with the
+setting off the server does not read it at all. The change applies at once and is saved in this browser.
 
 ## Text Input Send Behavior
 
