@@ -435,8 +435,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   shell's, so a `claude` alias or function in the user's shell runs instead of the program.
   **A permission mode** (`server/agent_start_mode.go`, `caps.agentStartModes`: `agentStart` and a
   shellStarter, so every backend that starts agents): the body's optional `mode` is a name, never a
-  flag; `agentModeFlags` turns it into the agent's own flags (`claude`: `default`, `acceptEdits`,
-  `plan` and `auto` as `--permission-mode <m>`, `bypass` as `--dangerously-skip-permissions`;
+  flag; `agentModeFlags` turns it into the agent's own flags (`default` adds no flag for any agent, so the agent's own
+  configured default applies; `claude`: `acceptEdits`, `plan` and `auto` as `--permission-mode <m>`, `bypass` as `--dangerously-skip-permissions`;
   `codex`: `read-only` `-s read-only`, `workspace-write` `-s workspace-write -a on-request`, `bypass`
   `--dangerously-bypass-approvals-and-sandbox`; `opencode`: `auto` `--auto`; checked against Claude Code
   2.1.346, Codex 0.174.0 and OpenCode 2.3.2), placed after the server's own arguments and before the
@@ -449,8 +449,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   another start already under way (`starting`, which it would otherwise follow as its own). The snapshot's
   `caps.agentStartLoosen` is `canGrant` for that request: the PWA offers the modes that loosen only then.
   It is a hint for the UI; the routes check `canGrant` themselves.
-  A start with a mode, or with extra flags, always takes the shellStarter path, on Herdr too (Herdr's
-  `agent.start` quotes POSIX-style for fish and pwsh). A bypass start of Claude Code may then wait on its
+  A start whose mode adds flags, or with extra flags, always takes the shellStarter path, on Herdr too
+  (Herdr's `agent.start` quotes POSIX-style for fish and pwsh); one in `default` with neither (and no
+  prompt) still goes through Herdr's own `agent.start` there, with nothing of the start's added. A bypass start of Claude Code may then wait on its
   Bypass Permissions warning, read as a `trust` card (Startup trust dialogs): only the user accepts it.
   **Extra flags** (`server/agent_start_flags_store.go`, `<state>/agent-start-flags/agent-start-flags.json`,
   0600 in a 0700 dir, written whole under its lock file, a version per agent kind): the desktop app's
