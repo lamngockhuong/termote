@@ -1239,7 +1239,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   (`TestJobImportCreateAnswers`). An unfinished job with the same title and prompt, in the workspace of
   `--workspace` when it is given, is the entry already imported and is skipped, so a run stopped halfway
   is run again safely; one without the issue its entry carries, or with another one, is named in a
-  warning and never changed, the user attaching it with `job set` in a workspace of that repository
+  warning and never changed, the user attaching it with `job set` in a workspace of that repository while
+  no agent or worktree is bound to the job (`errJobIssueBound` otherwise)
   (`TestJobImportSkippedJobWithoutIssue`, `TestJobImportSkippedJobOtherIssue`).
   It makes jobs only through `POST /api/mux/jobs`, with the body as written (a `json.RawMessage` that
   `agentsCallOn` sends unchanged, so `<`, `>` and `&` stay one byte each), and gives an
@@ -1254,7 +1255,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   job not read whole (`errAgentsAnswerLost`, or a body that does not decode), may have made a job that
   waits on the jobs made before it, so those are kept, never taken back, and the error says to run the
   import again, which skips every job already made that is still unfinished; one finished meanwhile is
-  made again, and a job made before it keeps waiting on the finished one (`TestJobImportMaybeSentKeepsJobs`,
+  made again, and a job of the first run that waits on it keeps the finished one's id in its `after`
+  (`jobWaits`: it still waits only when that job failed or was abandoned, not when it is done)
+  (`TestJobImportMaybeSentKeepsJobs`,
   `TestJobImportCreateAnswers`). `job export` and `job import` are refused under `--machine`
   (`TestJobTransferOnMachineRefused`): a scope choice, since `machineHintWriter` rewrites the command
   lines a prompt holds, not a limit of the bridge's writes (`job add --machine` still writes there).

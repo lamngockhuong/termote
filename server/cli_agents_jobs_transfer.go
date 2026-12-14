@@ -551,7 +551,7 @@ func (c *cli) agentsJobImport(args []string) error {
 			// Told, never changed: the job may be one the user made, and
 			// job set --issue reads the number in the job's own workspace.
 			if old := st.existingIssue; e.Issue != nil && old == nil {
-				warn("job %s has no issue, its entry had %s#%d: attach it yourself if it belongs there (termote agents job set, in a workspace of that repository)",
+				warn("job %s has no issue, its entry had %s#%d: attach it yourself if it belongs there (termote agents job set, in a workspace of that repository, while no agent or worktree is bound to the job)",
 					plainText(st.existing), plainText(e.Issue.Repo), e.Issue.Number)
 			} else if e.Issue != nil && (!strings.EqualFold(old.Repo, e.Issue.Repo) || old.Number != e.Issue.Number) {
 				warn("job %s has issue %s#%d, its entry had %s#%d: kept as it is",
