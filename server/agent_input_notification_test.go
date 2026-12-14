@@ -277,6 +277,18 @@ func TestNotificationMessage(t *testing.T) {
 	if code, body := post(f, map[string]any{"text": "go", "cursor": cur}); code != http.StatusConflict || body["code"] != "input_has_draft" || len(f.pasted) != 0 {
 		t.Errorf("draft = %d %v", code, body)
 	}
+	// A draft that reads as the reply is still the user's: refused, never
+	// submitted, as it would be for an earlier paste of the PWA's.
+	f = newFakeWriter()
+	f.screen = boxScreen("go")
+	if code, body := post(f, map[string]any{"text": "go", "cursor": cur}); code != http.StatusConflict || body["code"] != "input_has_draft" || len(f.pasted) != 0 || len(f.keys) != 0 {
+		t.Errorf("draft with the same text = %d %v pasted %v keys %v", code, body, f.pasted, f.keys)
+	}
+	f = newFakeWriter()
+	f.screen = boxScreen("go")
+	if code, body := postJSON(t, agentMux(f), "/api/mux/panes/0/agent/message", map[string]any{"text": "go", "cursor": cur}); code != http.StatusNoContent || len(f.pasted) != 0 || len(f.keys) != 1 {
+		t.Errorf("PWA resend = %d %v pasted %v keys %v", code, body, f.pasted, f.keys)
+	}
 	f = newFakeWriter()
 	if code, body := post(f, map[string]any{"text": "go", "cursor": cursorFor("another")}); code != http.StatusConflict || body["code"] != "session_changed" {
 		t.Errorf("another session = %d %v", code, body)

@@ -659,7 +659,14 @@ func (a *agentAPI) handleMessage(w http.ResponseWriter, r *http.Request) {
 	if body.Starting {
 		err = a.startingSend(ctx, wr, paneID, text)
 	} else {
-		err = a.sendMessage(ctx, wr, paneID, c.Session, parts, paths, body.ReplaceDraft)
+		drafts := draftKeep
+		switch {
+		case body.ReplaceDraft:
+			drafts = draftReplace
+		case notification:
+			drafts = draftNever
+		}
+		err = a.sendMessage(ctx, wr, paneID, c.Session, parts, paths, drafts)
 	}
 	if cli {
 		// Every message the CLI sends, as every answer: its hash and size,
@@ -759,11 +766,26 @@ func (a *agentAPI) imagePaths(ids []string) ([]string, error) {
 	return paths, nil
 }
 
+// draftPolicy is what sendMessage does with a draft in the input box.
+type draftPolicy int
+
+const (
+	// draftKeep refuses a draft (input_has_draft); a box holding this very
+	// message as text is an earlier send's paste, submitted as it is.
+	draftKeep draftPolicy = iota
+	// draftReplace clears the draft first (the user's replaceDraft).
+	draftReplace
+	// draftNever refuses every draft, the same text too: a reply from a
+	// notification never submits what the box holds, which may be the
+	// user's own typing.
+	draftNever
+)
+
 // sendMessage pastes a message into an empty input box of session and
 // submits it: parts[i] before the image at paths[i], the last part after the
-// last image (one part more than paths). replace clears a draft the box
-// holds first (clearDraft); without it a draft is refused.
-func (a *agentAPI) sendMessage(ctx context.Context, wr agentWriter, paneID, session string, parts, paths []string, replace bool) error {
+// last image (one part more than paths). drafts says what is done with a
+// draft the box holds (draftPolicy).
+func (a *agentAPI) sendMessage(ctx context.Context, wr agentWriter, paneID, session string, parts, paths []string, drafts draftPolicy) error {
 	text := parts[len(parts)-1]
 	s, err := sessionNow(ctx, wr, paneID)
 	if err != nil {
@@ -817,9 +839,9 @@ func (a *agentAPI) sendMessage(ctx context.Context, wr agentWriter, paneID, sess
 	case inputEmpty:
 	case inputDraft:
 		switch {
-		case len(paths) == 0 && draftIsText(sc.draft, text):
+		case drafts != draftNever && len(paths) == 0 && draftIsText(sc.draft, text):
 			resend = true
-		case replace:
+		case drafts == draftReplace:
 			if err := a.clearDraft(ctx, wr, paneID, s); err != nil {
 				return err
 			}

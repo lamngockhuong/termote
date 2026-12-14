@@ -292,7 +292,8 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   answer from a notification writes only `notification_answer` (pane, agent, kind, the option's number,
   confirmed, by, `origin=notification`; the key is `origin` since `via` names the transport in other audit
   lines). On `agent/message` it is text alone: `replaceDraft`, `starting`, `images` or `at` with it are 400, a
-  draft in the box stays 409 `input_has_draft`, and a first text starting with `!` after `messageParts` and
+  draft in the box stays 409 `input_has_draft`, one that reads as the reply too
+  (`draftNever`: never taken for an earlier paste and submitted), and a first text starting with `!` after `messageParts` and
   `cleanText` is 403 `shell_refused` (`shellEscape`, as for the CLI); the audit line `notification_message` holds
   pane, chars, sent, queued, by and `origin`, never the text nor a hash of it. A server without this keeps
   ignoring the field (`decodeJSONMax` refuses no unknown field), so the app applies the same rules itself

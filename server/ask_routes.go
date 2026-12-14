@@ -519,7 +519,7 @@ func (a *agentAPI) sendAskAnswer(ctx context.Context, q ask, msg string) (queued
 		return false, askAgentErr(err)
 	}
 	parts, _ := messageParts(msg, nil, 0)
-	err = a.sendMessage(ctx, wr, paneID, s.ID, parts, nil, false)
+	err = a.sendMessage(ctx, wr, paneID, s.ID, parts, nil, draftKeep)
 	if err != nil && !errors.Is(err, errQueued) {
 		return false, err
 	}
