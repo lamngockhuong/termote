@@ -111,6 +111,20 @@ describe('splitReply with fences and links', () => {
       "A [e].\n\n[e]: <a b> (one\ntwo)\n[f]: /f '\nT'\n[g]: /g x",
       "## B\n\n[e]: <a b> (one\ntwo)\n[f]: /f '\nT'\n[g]: /g x",
     ])
+    // A title's rows are its text, never a definition of their own
+    expect(
+      splitReply(
+        'A [d] [x].\n\n## B\n\n[d]: /safe "Long\n[x]: https://example.com\nend"',
+      ),
+    ).toEqual([
+      'A [d] [x].\n\n[d]: /safe "Long\n[x]: https://example.com\nend"',
+      '## B\n\n[d]: /safe "Long\n[x]: https://example.com\nend"',
+    ])
+    expect(
+      splitReply(
+        'A [x].\n\n## B\n\n[d]: /safe "Long\n[x]: https://example.com',
+      ),
+    ).toEqual(['A [x].', '## B\n\n[d]: /safe "Long\n[x]: https://example.com'])
     // A title never closed before a blank row is no definition
     expect(splitReply('A [h].\n\n## B\n\n[h]: /h "open\n\nMore.')).toEqual([
       'A [h].',

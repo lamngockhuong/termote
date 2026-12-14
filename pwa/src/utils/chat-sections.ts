@@ -122,18 +122,27 @@ const isCode = (b: string[]) => FENCE.test(b[0]) || isIndented(b[0])
 // left unfinished there is none.
 function definitions(text: string): string[] {
   const rows = code(text)
-  return rows.flatMap(([row, isCodeRow], i) => {
-    if (isCodeRow || !DEFINITION.test(row)) return []
+  const out: string[] = []
+  // The rows a definition took (its destination, its title's rows) are its
+  // own, never a definition of their own, nor are those of one left
+  // unfinished: that is a paragraph, which a definition cannot break into
+  let next = 0
+  rows.forEach(([row, isCodeRow], i) => {
+    if (i < next || isCodeRow || !DEFINITION.test(row)) return
     let def = row
     for (
-      let j = i + 1;
-      unfinished(def) && j < rows.length && !rows[j][1] && rows[j][0].trim();
-      j++
+      next = i + 1;
+      unfinished(def) &&
+      next < rows.length &&
+      !rows[next][1] &&
+      rows[next][0].trim();
+      next++
     ) {
-      def += `\n${rows[j][0]}`
+      def += `\n${rows[next][0]}`
     }
-    return unfinished(def) ? [] : [def]
+    if (!unfinished(def)) out.push(def)
   })
+  return out
 }
 
 export function splitReply(text: string): string[] {
