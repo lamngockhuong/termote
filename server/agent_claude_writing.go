@@ -34,10 +34,11 @@ var (
 	// expand)", "Searched for 3 patterns, read 1 file (ctrl+o to expand)")
 	claudeToolSummaryRe = regexp.MustCompile(`\(ctrl\+[a-z] to (?:expand|see)`)
 	// claudeAgentNoticeRe: what Claude Code says of background agents with
-	// the same marker, never a reply ("Agent "Run the tests" finished · 27s",
+	// the same marker, never a reply, its words after the name as recorded
+	// in testdata/claude/screens ("Agent "Run the tests" finished · 27s",
 	// "Agent "…" is waiting on its own background work", "5 background
-	// agents launched (↓ to manage)", recorded in testdata/claude/screens)
-	claudeAgentNoticeRe = regexp.MustCompile(`^Agent "[^"]*" |^\d+ background agents? launched\b`)
+	// agents launched (↓ to manage)"); a reply naming an agent stays
+	claudeAgentNoticeRe = regexp.MustCompile(`^Agent "[^"]*" (?:finished|is waiting on its own background work)(?: · |$)|^\d+ background agents? launched\b`)
 )
 
 // withWriting sets the reply being written on a screen read, for a client

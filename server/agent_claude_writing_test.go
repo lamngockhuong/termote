@@ -43,9 +43,12 @@ func TestClaudeWriting(t *testing.T) {
 			"● 5 background agents launched (↓ to manage)\n   ├ Background sleep 240, reply done\n   └ Background sleep 240, reply done\n\n✻ Working… (1s)",
 			"",
 		},
-		"one agent launched":   {"● 1 background agent launched (↓ to manage)\n   └ Run the tests\n\n✻ Working… (1s)", ""},
-		"a reply about agents": {"● 2 background agents still run.\n\n✻ Working… (1s)", "2 background agents still run."},
-		"control characters":   {"● a\x07b\x1b\n  c\n\n✻ Working… (1s)", "ab\nc"},
+		"one agent launched":          {"● 1 background agent launched (↓ to manage)\n   └ Run the tests\n\n✻ Working… (1s)", ""},
+		"an agent finished, no time":  {"● Agent \"x\" finished\n\n✻ Working… (1s)", ""},
+		"a reply naming an agent":     {"● Agent \"reviewer\" checks the tests.\n\n✻ Working… (1s)", "Agent \"reviewer\" checks the tests."},
+		"a reply on a finished agent": {"● Agent \"reviewer\" finished the review: two fixes.\n\n✻ Working… (1s)", "Agent \"reviewer\" finished the review: two fixes."},
+		"a reply about agents":        {"● 2 background agents still run.\n\n✻ Working… (1s)", "2 background agents still run."},
+		"control characters":          {"● a\x07b\x1b\n  c\n\n✻ Working… (1s)", "ab\nc"},
 	}
 	for name, tc := range cases {
 		if got := claudeWriting(screenRows(tc.screen)); got != tc.want {
