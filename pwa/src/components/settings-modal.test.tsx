@@ -440,7 +440,7 @@ describe('SettingsModal', () => {
       screen.queryByRole('combobox', { name: 'Claude Code starts in' }),
     ).toBeNull()
     off.unmount()
-    const { onUpdateSetting } = renderModal({ agentStartModes: true })
+    const { onUpdateSetting } = renderModal({ agentStartModes: 'all' })
     const claude = screen.getByRole('combobox', {
       name: 'Claude Code starts in',
     })

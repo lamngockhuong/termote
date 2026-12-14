@@ -100,7 +100,7 @@ describe('RecentSessions', () => {
       <RecentSessions
         paneId="p1"
         where="tab"
-        modes
+        modes="all"
         onResume={vi.fn()}
         onOpen={vi.fn()}
       />,

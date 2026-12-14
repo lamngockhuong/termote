@@ -75,6 +75,38 @@ export function agentModeInfo(
   return AGENT_MODES[kind].find((m) => m.mode === mode) ?? AGENT_MODES[kind][0]
 }
 
+// Which modes a start may take here: the ones that ask, or all of them when
+// this client may loosen the agent's permissions (caps.agentStartLoosen);
+// undefined when the server takes no mode
+export type AgentModes = 'safe' | 'all'
+
+export function agentModesOf(caps: {
+  agentStartModes?: boolean
+  agentStartLoosen?: boolean
+}): AgentModes | undefined {
+  if (!caps.agentStartModes) return undefined
+  return caps.agentStartLoosen ? 'all' : 'safe'
+}
+
+// The modes of kind offered here
+export function offeredModes(kind: StartAgentKind, modes: AgentModes) {
+  return AGENT_MODES[kind].filter((m) => modes === 'all' || !m.loosens)
+}
+
+// The mode a start or resume takes from the saved default: default when the
+// server takes none, or when it loosens and this client may not pick that
+export function startModeOf(
+  kind: StartAgentKind,
+  saved: unknown,
+  modes: AgentModes | undefined,
+): string {
+  if (!modes) return 'default'
+  const mode = agentModeOf(kind, saved)
+  return modes === 'all' || !agentModeInfo(kind, mode).loosens
+    ? mode
+    : 'default'
+}
+
 // A setting's resolver: a mode kind has, else default
 export function resolveAgentMode<K extends StartAgentKind>(kind: K) {
   return (value: unknown) => agentModeOf(kind, value)

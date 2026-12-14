@@ -23,7 +23,7 @@ afterEach(() => {
   localStorage.clear()
 })
 
-function setup(reply: () => Promise<Response>, modes = false) {
+function setup(reply: () => Promise<Response>, modes?: 'safe' | 'all') {
   const fetch = vi.fn((_url: string, _init?: RequestInit) => reply())
   vi.stubGlobal('fetch', fetch)
   const opts = { notify: vi.fn(), onResumed: vi.fn(), onLive: vi.fn() }
@@ -130,7 +130,7 @@ describe('useResumeSession', () => {
 
     const on = setup(
       async () => json(200, { tabId: 't', paneId: 'p', modeApplied: false }),
-      true,
+      'all',
     )
     await act(() => on.hook.result.current.resume('p1', S, 'here'))
     expect(JSON.parse(on.fetch.mock.calls[0][1]?.body as string)).toMatchObject(
@@ -140,5 +140,18 @@ describe('useResumeSession', () => {
     expect(on.notify).toHaveBeenCalledWith(
       'The session opened with /resume in the agent already running, which keeps its own mode.',
     )
+  })
+
+  it('resumes in the default mode where a saved one that loosens would be refused', async () => {
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ agentStartModeClaude: 'bypass' }),
+    )
+    const r = setup(async () => json(200, { tabId: 't', paneId: 'p' }), 'safe')
+    await act(() => r.hook.result.current.resume('p1', S, 'tab'))
+    expect(
+      JSON.parse(r.fetch.mock.calls[0][1]?.body as string),
+    ).not.toHaveProperty('mode')
+    localStorage.clear()
   })
 })

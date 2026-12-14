@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -417,5 +418,27 @@ func TestAgentStartFlagsGet(t *testing.T) {
 	})
 	if status != http.StatusForbidden {
 		t.Errorf("view-only GET = %d", status)
+	}
+}
+
+// The snapshot offers the modes that loosen only to a client the start and
+// resume routes would let pick one.
+func TestSnapshotCapsAgentStartLoosen(t *testing.T) {
+	h, _, _ := shellStartAPI(t)
+	read := func(req *http.Request) Caps {
+		t.Helper()
+		rec := serve(h, req)
+		var snap Snapshot
+		if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &snap) != nil {
+			t.Fatalf("snapshot = %d %s", rec.Code, rec.Body.String())
+		}
+		return snap.Caps
+	}
+	get := func() *http.Request { return apiRequest(http.MethodGet, "/api/mux/snapshot", "") }
+	if c := read(asBrowser(get())); !c.AgentStartModes || !c.AgentStartLoosen {
+		t.Errorf("browser: %v %v", c.AgentStartModes, c.AgentStartLoosen)
+	}
+	if c := read(get()); !c.AgentStartModes || c.AgentStartLoosen {
+		t.Errorf("no sign-in: %v %v", c.AgentStartModes, c.AgentStartLoosen)
 	}
 }

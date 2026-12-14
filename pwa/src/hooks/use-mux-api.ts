@@ -155,6 +155,8 @@ export interface MuxSnapshot {
     // A start and a resume take a permission mode and the desktop app's
     // extra flags; an older server or machine ignores a mode.
     agentStartModes?: boolean
+    // This client may pick a mode that loosens the agent's permissions
+    agentStartLoosen?: boolean
     // A tab can be moved within its group (/tabs/{id}/move): Herdr 0.8.0
     // or later, tmux 3.2 or later, not psmux nor Herdr on Windows.
     reorderTabs?: boolean

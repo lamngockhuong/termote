@@ -77,8 +77,9 @@ import { MARKDOWN_STYLES, type MarkdownStyle } from '../markdown-style'
 import { UI_ACCENTS, UI_STYLES, type UiAccent, type UiStyle } from '../ui-style'
 import {
   AGENT_MODE_SETTING,
-  AGENT_MODES,
-  agentModeOf,
+  type AgentModes,
+  offeredModes,
+  startModeOf,
 } from '../utils/agent-modes'
 import { STUCK_MINUTES_OPTIONS } from '../utils/agent-stuck'
 import { badgeSupported } from '../utils/app-badge'
@@ -236,9 +237,9 @@ interface Props {
   // user's tasks (caps.userTasks); a full client only
   tasks?: boolean
   userTasks?: boolean
-  // Agents start in a permission mode (caps.agentStartModes): the modes in
-  // Chat, and in the desktop app the extra flags
-  agentStartModes?: boolean
+  // Agents start in a permission mode (agentModesOf): the modes this client
+  // may pick, in Chat
+  agentStartModes?: AgentModes
   // Log out, for Signed-in browsers to sign this browser out with, and in
   // the desktop app the first Sign out button of Devices & sign-in
   onLogout?: () => Promise<void> | void
@@ -1175,7 +1176,7 @@ export function SettingsModal({
   templates = false,
   tasks = false,
   userTasks = false,
-  agentStartModes = false,
+  agentStartModes,
   onLogout,
   onLogoutClear,
   initialGroup,
@@ -1837,13 +1838,13 @@ export function SettingsModal({
               >
                 <select
                   aria-label={t(title)}
-                  value={agentModeOf(kind, settings[key])}
+                  value={startModeOf(kind, settings[key], agentStartModes)}
                   onChange={(e) =>
                     onUpdateSetting(key, e.target.value as never)
                   }
                   className={`px-2 ${CONTROL} ${FOCUS_RING}`}
                 >
-                  {AGENT_MODES[kind].map((m) => (
+                  {offeredModes(kind, agentStartModes).map((m) => (
                     <option key={m.mode} value={m.mode}>
                       {m.loosens ? `⚠ ${t(m.label)}` : t(m.label)}
                     </option>

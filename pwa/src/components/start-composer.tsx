@@ -24,7 +24,11 @@ import {
   type StartRecord,
 } from '../hooks/use-start-agent'
 import { useT } from '../i18n/i18n-context'
-import { AGENT_MODE_SETTING, agentModeOf } from '../utils/agent-modes'
+import {
+  AGENT_MODE_SETTING,
+  type AgentModes,
+  startModeOf,
+} from '../utils/agent-modes'
 import { loadDraft, saveDraft } from '../utils/chat-draft'
 import {
   imageTokensIn,
@@ -88,7 +92,7 @@ interface StartComposerProps {
   uploads: boolean
   isMobile?: boolean
   // The server takes a permission mode (caps.agentStartModes): the mode chip
-  modes?: boolean
+  modes?: AgentModes
   // Starts kind with the message in choice's mode; true once on its way,
   // false when refused
   onStart: (
@@ -168,11 +172,11 @@ export function StartComposer({
     mode: string
   }>()
   const mode =
-    !modes || kind === 'shell'
+    kind === 'shell'
       ? 'default'
-      : pickedMode?.kind === kind
+      : modes && pickedMode?.kind === kind
         ? pickedMode.mode
-        : agentModeOf(kind, settings[AGENT_MODE_SETTING[kind]])
+        : startModeOf(kind, settings[AGENT_MODE_SETTING[kind]], modes)
   // How many extra flags the desktop app set for each agent, on the machine
   // the start runs on
   const [extra, setExtra] = useState<Partial<Record<StartAgentKind, number>>>(
@@ -433,7 +437,10 @@ export function StartComposer({
                 key={k}
                 checked={k === kind}
                 icon={<ChoiceLogo kind={k} size={16} />}
-                onSelect={() => pick(k)}
+                onSelect={() => {
+                  pick(k)
+                  setPickedMode(undefined)
+                }}
               >
                 {label(k)}
               </MenuItemRadio>
@@ -443,6 +450,7 @@ export function StartComposer({
             <AgentModeChip
               kind={kind as StartAgentKind}
               mode={mode}
+              modes={modes}
               onChange={(m) =>
                 setPickedMode({ kind: kind as StartAgentKind, mode: m })
               }

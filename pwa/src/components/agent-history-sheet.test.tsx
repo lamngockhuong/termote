@@ -395,7 +395,7 @@ describe('AgentHistorySheet', () => {
       JSON.stringify({ agentStartModeClaude: 'bypass' }),
     )
     lists.push(listOf([session('a'), session('x', { agent: 'codex' })]))
-    setup({}, { resumeModes: true })
+    setup({}, { resumeModes: 'all' })
     fireEvent.click(await screen.findByText('Title a'))
     expect(screen.getByText('Resumes in Bypass permissions')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Back to the list' }))

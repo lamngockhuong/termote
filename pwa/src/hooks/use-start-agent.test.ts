@@ -398,6 +398,55 @@ describe('useStartAgent', () => {
     expect(loadDraft(PANE)).toBe('later')
   })
 
+  it('puts the message back in the draft when the retry is refused', async () => {
+    postReplies = [
+      { status: 200, body: { ok: true, extraFlags: 1 } },
+      { status: 409, body: { code: 'pane_busy', error: 'x' } },
+    ]
+    const { result, opts } = setup()
+    const message = {
+      text: 'hi',
+      ids: ['u1'],
+      at: [],
+      draft: 'hi',
+      items: [
+        { key: 7, n: 1, thumb: null, id: 'u1', status: 'ready' as const },
+      ],
+    }
+    const images = renderHook(() => useChatAttachments(PANE, () => {}))
+    act(() => {
+      void result.current.start(PANE, 'claude', message)
+    })
+    await settle()
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    expect(images.result.current.items.map((a) => a.key)).toEqual([7])
+    const [, options] = opts.notify.mock.calls[0]
+    act(() => options?.action?.onClick())
+    await settle()
+    expect(result.current.starts[PANE]).toMatchObject({ phase: 'failed' })
+    // The image is back with it
+    expect(images.result.current.items.map((a) => a.key)).toEqual([7])
+    expect(loadDraft(PANE)).toBe('hi')
+  })
+
+  it('leaves a draft written over since alone on the retry', async () => {
+    postReply = { status: 200, body: { ok: true, extraFlags: 1 } }
+    const { result, opts } = setup()
+    const message = { text: 'hi', ids: [], at: [], draft: 'hi' }
+    act(() => {
+      void result.current.start(PANE, 'claude', message)
+    })
+    await settle()
+    getReplies = [{ status: 200, body: { kind: 'claude', state: 'exited' } }]
+    await poll()
+    saveDraft(PANE, 'other')
+    const [, options] = opts.notify.mock.calls[0]
+    act(() => options?.action?.onClick())
+    await settle()
+    expect(loadDraft(PANE)).toBe('other')
+  })
+
   it('names the mode, with the terminal, when a start in a mode exits', async () => {
     postReply = {
       status: 200,

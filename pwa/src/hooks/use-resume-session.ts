@@ -1,7 +1,11 @@
 import { useCallback, useState } from 'react'
 import type { NotifyOptions } from '../app-views'
 import { useT } from '../i18n/i18n-context'
-import { AGENT_MODE_SETTING, agentModeOf } from '../utils/agent-modes'
+import {
+  AGENT_MODE_SETTING,
+  type AgentModes,
+  startModeOf,
+} from '../utils/agent-modes'
 import { serverErrorText } from '../utils/server-error'
 import {
   type HistorySession,
@@ -21,9 +25,9 @@ export interface ResumeOptions {
   // The session turned out to run in a pane already (a list read before
   // it was opened elsewhere)
   onLive?: (id: string, live: { tabId: string; paneId: string }) => void
-  // The server takes a permission mode (caps.agentStartModes): a session
-  // resumes in its agent's mode from Settings
-  modes?: boolean
+  // The server takes a permission mode (agentModesOf): a session resumes
+  // in its agent's mode from Settings, one it may take here
+  modes?: AgentModes
 }
 
 // Resuming a session of the history from a pane: one request at a time, the
@@ -46,9 +50,11 @@ export function useResumeSession({
     ) => {
       if (pending) return
       setPending(s.id)
-      const mode = modes
-        ? agentModeOf(s.agent, readSettings()[AGENT_MODE_SETTING[s.agent]])
-        : 'default'
+      const mode = startModeOf(
+        s.agent,
+        readSettings()[AGENT_MODE_SETTING[s.agent]],
+        modes,
+      )
       try {
         const result = await resumeAgentSession(paneId, {
           agent: s.agent,

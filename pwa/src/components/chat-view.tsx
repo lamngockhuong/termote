@@ -40,6 +40,7 @@ import { useSettings } from '../hooks/use-settings'
 import { startUnderWay } from '../hooks/use-start-agent'
 import { useT } from '../i18n/i18n-context'
 import { toAgentStatus } from '../types/session'
+import { agentModesOf } from '../utils/agent-modes'
 import { canResumeHere, canStartAgent, paneCommand } from '../utils/agent-start'
 import {
   matchOutgoing,
@@ -314,7 +315,7 @@ function NoAgentChat(props: ViewProps) {
         record={record}
         uploads={!!mux.caps.uploads}
         isMobile={isMobile}
-        modes={!!mux.caps.agentStartModes}
+        modes={agentModesOf(mux.caps)}
         onStart={
           agentStart
             ? (kind, message, choice) =>
@@ -398,7 +399,7 @@ function Recent({
   const { pending, resume } = useResumeSession({
     notify,
     onResumed: (result, where) => onSessionResumed?.(result, where),
-    modes: !!mux.caps.agentStartModes,
+    modes: agentModesOf(mux.caps),
   })
   if (!paneId || !openHistory || !mux.caps.files) return null
   const where: ResumeWhere | undefined =
@@ -414,7 +415,7 @@ function Recent({
       pending={pending}
       onResume={(s, w) => resume(paneId, s, w)}
       onOpen={(s) => openHistory(paneId, s)}
-      modes={!!mux.caps.agentStartModes}
+      modes={agentModesOf(mux.caps)}
     />
   )
 }

@@ -25,6 +25,7 @@ import { useResumeSession } from '../hooks/use-resume-session'
 import { useSessionUsage } from '../hooks/use-session-usage'
 import { useUsageSummary } from '../hooks/use-usage-summary'
 import { useT } from '../i18n/i18n-context'
+import type { AgentModes } from '../utils/agent-modes'
 import { AgentHistoryRow, HistoryTitle } from './agent-history-row'
 import { AgentLogo } from './agent-logo'
 import { ResumeModeBadge } from './agent-mode-chip'
@@ -60,7 +61,7 @@ export interface AgentHistorySheetProps {
   // The server can resume a session (it runs tasks)
   canResume: boolean
   // A resume takes a permission mode (caps.agentStartModes)
-  resumeModes?: boolean
+  resumeModes?: AgentModes
   onClose: () => void
   notify: (message: string, options?: NotifyOptions) => void
   // Resumed: the tab and pane it runs in, and where it was asked to
@@ -461,7 +462,7 @@ function ResumeBar({
   here: boolean
   pending: boolean
   // A resume takes a permission mode: one that loosens is named here
-  modes?: boolean
+  modes?: AgentModes
   onResume: (where: ResumeWhere, fork?: boolean) => void
   onOpenLive: (live: LiveTab) => void
 }) {
@@ -475,7 +476,13 @@ function ResumeBar({
             {t('chat.history.resuming')}
           </span>
         ) : (
-          modes && <ResumeModeBadge agent={session.agent} className="mr-auto" />
+          modes && (
+            <ResumeModeBadge
+              agent={session.agent}
+              modes={modes}
+              className="mr-auto"
+            />
+          )
         )}
         {live ? (
           <>

@@ -31,9 +31,10 @@ export function AgentStartFlagsSection() {
   const reads = useRef(0)
   const alive = useRef(false)
 
+  // Settles once the read did, either way
   const load = useCallback(() => {
     const n = ++reads.current
-    fetchAgentStartFlags().then(
+    return fetchAgentStartFlags().then(
       (v) => {
         if (n !== reads.current || !alive.current) return
         setView(v)
@@ -103,7 +104,9 @@ function FlagsRow({
   kind: StartAgentKind
   flags: string[]
   version: number
-  onSaved: () => void
+  // Reads the flags again; the row stays busy until it did, so the read
+  // never replaces what is typed after the save
+  onSaved: () => Promise<void>
 }) {
   const { t } = useT()
   const id = useId()
@@ -127,7 +130,7 @@ function FlagsRow({
       const r = await saveAgentStartFlags(kind, tokens, ver)
       setVer(r.version)
       setDone(true)
-      onSaved()
+      await onSaved()
     } catch (err) {
       if (
         err instanceof RequestError &&
@@ -145,7 +148,7 @@ function FlagsRow({
       } else if (err instanceof RequestError) {
         setError(serverErrorText(err, t))
         // Changed elsewhere: shows what is saved now
-        if (err.code === 'flags_conflict') onSaved()
+        if (err.code === 'flags_conflict') await onSaved()
       } else {
         setError(t('errors.unknown'))
       }

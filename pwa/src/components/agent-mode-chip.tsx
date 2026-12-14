@@ -5,15 +5,18 @@ import { useSettings } from '../hooks/use-settings'
 import { useT } from '../i18n/i18n-context'
 import {
   AGENT_MODE_SETTING,
-  AGENT_MODES,
+  type AgentModes,
   agentModeInfo,
-  agentModeOf,
+  offeredModes,
+  startModeOf,
 } from '../utils/agent-modes'
 import { Menu, MenuItemRadio } from './ui/menu'
 
 interface AgentModeChipProps {
   kind: StartAgentKind
   mode: string
+  // The modes this client may pick (agentModesOf)
+  modes: AgentModes
   onChange: (mode: string) => void
   disabled?: boolean
   // The extra flags the desktop app set for kind (shown as +n)
@@ -25,6 +28,7 @@ interface AgentModeChipProps {
 export function AgentModeChip({
   kind,
   mode,
+  modes,
   onChange,
   disabled,
   extraFlags = 0,
@@ -61,7 +65,7 @@ export function AgentModeChip({
         </>
       }
     >
-      {AGENT_MODES[kind].map((m) => (
+      {offeredModes(kind, modes).map((m) => (
         <MenuItemRadio
           key={m.mode}
           checked={m.mode === info.mode}
@@ -91,16 +95,18 @@ export function AgentModeChip({
 // the chip's warning colour.
 export function ResumeModeBadge({
   agent,
+  modes,
   className = '',
 }: {
   agent: StartAgentKind
+  modes: AgentModes
   className?: string
 }) {
   const { t } = useT()
   const { settings } = useSettings()
   const info = agentModeInfo(
     agent,
-    agentModeOf(agent, settings[AGENT_MODE_SETTING[agent]]),
+    startModeOf(agent, settings[AGENT_MODE_SETTING[agent]], modes),
   )
   if (!info.loosens) return null
   return (

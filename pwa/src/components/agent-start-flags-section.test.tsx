@@ -128,6 +128,107 @@ describe('AgentStartFlagsSection', () => {
     expect(claudeBox().value).toBe('--verbose')
   })
 
+  it('saves with Enter and stays busy until the list was read again', async () => {
+    let reread!: (r: Response) => void
+    let gets = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          return json(200, { ok: true, kind: 'claude', version: 2 })
+        }
+        gets++
+        if (gets === 1) return json(200, view([], 1).body)
+        return new Promise<Response>((r) => {
+          reread = r
+        })
+      }),
+    )
+    render(<AgentStartFlagsSection />)
+    await act(async () => {})
+    fireEvent.change(claudeBox(), { target: { value: '--verbose' } })
+    await act(async () => {
+      fireEvent.keyDown(claudeBox(), { key: 'Enter' })
+    })
+    // Nothing typed now can be replaced by the read under way
+    expect(claudeBox().disabled).toBe(true)
+    await act(async () => {
+      reread(json(200, view(['--verbose'], 2).body))
+    })
+    expect(claudeBox().disabled).toBe(false)
+    expect(claudeBox().value).toBe('--verbose')
+  })
+
+  it('says a save that never reached the server failed', async () => {
+    let first = true
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        if (!first) throw new TypeError('network')
+        first = false
+        return json(200, view([], 1).body)
+      }),
+    )
+    render(<AgentStartFlagsSection />)
+    await act(async () => {})
+    fireEvent.change(claudeBox(), { target: { value: '--verbose' } })
+    // Enter with nothing changed saves nothing
+    fireEvent.change(screen.getByRole('textbox', { name: 'Codex' }), {
+      target: { value: '' },
+    })
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Codex' }), {
+      key: 'Enter',
+    })
+    await act(async () => {
+      fireEvent.click(saveButtons()[0])
+    })
+    expect(screen.getByRole('alert').textContent).toBeTruthy()
+    expect(claudeBox().value).toBe('--verbose')
+  })
+
+  it("says the server's reason a save failed, and drops a read after it closed", async () => {
+    stub(
+      [
+        {
+          status: 200,
+          body: {
+            kinds: { claude: { flags: [], version: 0 } },
+            editable: true,
+          },
+        },
+      ],
+      [{ status: 500, body: { code: 'flags_save_failed', error: 'x' } }],
+    )
+    render(<AgentStartFlagsSection />)
+    await act(async () => {})
+    // A kind the server did not list starts empty
+    expect(
+      (screen.getByRole('textbox', { name: 'Codex' }) as HTMLInputElement)
+        .value,
+    ).toBe('')
+    fireEvent.change(claudeBox(), { target: { value: '--verbose' } })
+    await act(async () => {
+      fireEvent.click(saveButtons()[0])
+    })
+    expect(screen.getByRole('alert').textContent).toBeTruthy()
+    expect(claudeBox().value).toBe('--verbose')
+    let late!: (r: Response) => void
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((r) => {
+            late = r
+          }),
+      ),
+    )
+    const gone = render(<AgentStartFlagsSection />)
+    gone.unmount()
+    await act(async () => {
+      late(json(200, view(['--verbose'], 1).body))
+    })
+  })
+
   it('shows nothing where the server has no such route', async () => {
     stub([{ status: 404, body: { code: 'not_found', error: 'x' } }])
     const { container } = render(<AgentStartFlagsSection />)
@@ -142,5 +243,32 @@ describe('AgentStartFlagsSection', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       'The saved flags cannot be read. Fix or remove the file on the host',
     )
+  })
+
+  it('says the flags could not be read without a reason, and drops a late failure', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('network')
+      }),
+    )
+    render(<AgentStartFlagsSection />)
+    await act(async () => {})
+    expect(screen.getByRole('alert').textContent).toBeTruthy()
+    let fail!: (e: Error) => void
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((_, reject) => {
+            fail = reject
+          }),
+      ),
+    )
+    const gone = render(<AgentStartFlagsSection />)
+    gone.unmount()
+    await act(async () => {
+      fail(new TypeError('network'))
+    })
   })
 })

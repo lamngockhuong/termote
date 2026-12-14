@@ -601,6 +601,41 @@ describe('StartComposer: the mode chip', () => {
       ),
     )
 
+  it('shows no count of extra flags it could not read', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{}', { status: 500 })),
+    )
+    show({ modes: 'all' })
+    await act(async () => {})
+    expect(modeChip().getAttribute('aria-label')).toBe('Mode: Default')
+    expect(screen.queryByText(/^\+\d/)).toBeNull()
+    vi.unstubAllGlobals()
+  })
+
+  it('counts an agent listed without flags as none, and drops a late read', async () => {
+    let answer!: (r: Response) => void
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((r) => {
+            answer = r
+          }),
+      ),
+    )
+    const gone = show({ modes: 'all' })
+    gone.unmount()
+    await act(async () => {
+      answer(new Response(JSON.stringify({ kinds: {} }), { status: 200 }))
+    })
+    stubFlags({ claude: null as never })
+    show({ modes: 'all' })
+    await act(async () => {})
+    expect(screen.queryByText(/^\+\d/)).toBeNull()
+    vi.unstubAllGlobals()
+  })
+
   it('is not shown when the server takes no mode', () => {
     show()
     expect(screen.queryByRole('button', { name: /^Mode: / })).toBeNull()
@@ -612,7 +647,7 @@ describe('StartComposer: the mode chip', () => {
       'termote-settings',
       JSON.stringify({ agentStartModeClaude: 'plan' }),
     )
-    show({ modes: true })
+    show({ modes: 'all' })
     await act(async () => {})
     expect(modeChip().getAttribute('aria-label')).toBe('Mode: Plan')
     // The desktop app's extra flags for Claude Code
@@ -640,14 +675,44 @@ describe('StartComposer: the mode chip', () => {
     vi.unstubAllGlobals()
   })
 
+  it('offers only the modes that ask where this client may not loosen them', async () => {
+    stubFlags({})
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ agentStartModeClaude: 'bypass' }),
+    )
+    show({ modes: 'safe' })
+    await act(async () => {})
+    // The saved default loosens: this server would refuse it
+    expect(modeChip().getAttribute('aria-label')).toBe('Mode: Default')
+    fireEvent.click(modeChip())
+    expect(
+      screen.getAllByRole('menuitemradio').map((e) => e.textContent),
+    ).toEqual(['Default', 'Plan'])
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: 'Escape',
+    })
+    vi.unstubAllGlobals()
+  })
+
   it("goes back to the other agent's default when the agent changes", async () => {
     stubFlags({})
-    show({ modes: true })
+    localStorage.setItem(
+      'termote-settings',
+      JSON.stringify({ agentStartModeClaude: 'plan' }),
+    )
+    show({ modes: 'all' })
     await act(async () => {})
     fireEvent.click(modeChip())
-    fireEvent.click(screen.getByRole('menuitemradio', { name: /^Plan/ }))
+    fireEvent.click(
+      screen.getByRole('menuitemradio', { name: /^Bypass permissions/ }),
+    )
     pick('Codex')
     expect(modeChip().getAttribute('aria-label')).toBe('Mode: Default')
+    // Back to Claude Code: its default from Settings, not the mode picked
+    pick('Claude Code')
+    expect(modeChip().getAttribute('aria-label')).toBe('Mode: Plan')
+    pick('Codex')
     fireEvent.click(modeChip())
     fireEvent.click(screen.getByRole('menuitemradio', { name: /^Read only/ }))
     type('go')

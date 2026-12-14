@@ -445,7 +445,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   when `canGrant` (a signed-in browser or a full device, the bridge only for a browser's request), never
   from the local socket, Basic auth or `--no-auth` (403 `mode_refused`, nothing sent); `termote agents
   start --mode` takes only `default`, `plan` and `read-only` and refuses the others before it makes a tab
-  or a worktree (`cliStartMode`), and refuses a server that answers in another mode (an older one).
+  or a worktree (`cliStartMode`), and refuses a server that answers in another mode (an older one) or
+  another start already under way (`starting`, which it would otherwise follow as its own). The snapshot's
+  `caps.agentStartLoosen` is `canGrant` for that request: the PWA offers the modes that loosen only then.
+  It is a hint for the UI; the routes check `canGrant` themselves.
   A start with a mode, or with extra flags, always takes the shellStarter path, on Herdr too (Herdr's
   `agent.start` quotes POSIX-style for fish and pwsh). A bypass start of Claude Code may then wait on its
   Bypass Permissions warning, read as a `trust` card (Startup trust dialogs): only the user accepts it.

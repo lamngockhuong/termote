@@ -466,10 +466,15 @@ export function useStartAgent(opts: StartAgentOptions): AgentStartControl {
                       label: t('dialogs.startAgent.retryWithoutFlags'),
                       onClick: () => {
                         if (message) takeBack(paneId, message)
-                        void startRef.current(paneId, kind, message, {
-                          mode,
-                          noExtraFlags: true,
-                        })
+                        void startRef
+                          .current(paneId, kind, message, {
+                            mode,
+                            noExtraFlags: true,
+                          })
+                          .then((sent) => {
+                            // Refused (the pane got busy): back in the draft
+                            if (!sent) putBack(paneId, message)
+                          })
                       },
                     }
                   : {
