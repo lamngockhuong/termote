@@ -49,6 +49,16 @@ socket only the user can open (a named pipe on Windows) with one fixed line, not
 holds the app but never answers gets a dialog saying to quit it first (`internal/core/primary*.go`,
 `instance.go`). The Microsoft Store copy and a zip or setup install are two apps here, one running copy each.
 
+When the process of a window's page ends (a crash, running out of memory, the OS ending it, often after a
+long time hidden or asleep), the window does not stay blank. On Linux the app reloads that window's own view,
+on the same page and pane, at once and then at most once every 30 s, even while the main window is hidden in
+the tray (Wails watches nothing there: the app finds the window's `WebKitWebView` itself). On macOS WebKit
+reloads it; after the 4th time in 5 minutes the app stops that loop: the main window shows a page saying so,
+with a Reload button, and a window opened from it closes. On Windows WebView2, through Wails, loads the app's
+start again (the pane open is lost) with no limit when the page keeps ending after it loaded; an offline page
+it would load again goes on to the app once Termote is reached. The Reload menu item drops a reload waiting
+(`internal/core/renderer_gone.go`, `webview_gone*.go`).
+
 The server runs as usual, best without a TCP port at all:
 
 ```sh

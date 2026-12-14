@@ -872,6 +872,8 @@ On Linux under Wayland the desktop decides the final key: it may ask the first t
 
 **Open in new window** (and Shift+Click for a smaller one) opens a session, the overview or another machine in a window of the app, as in the browser; at most 8 open at once. Each window’s title follows its page. Reload reloads the window in front only. Closing the main window hides it and leaves the other windows open (see Running in the background); changing the target, or the server going offline, closes the other windows. A notification opens its session in the main window.
 
+If a window’s page stops (a crash or running out of memory, often after the computer slept), the window reloads it instead of staying blank. On Linux it reloads the same pane at once, then at most once every 30 seconds. On macOS the system reloads it, and after four times in five minutes the app shows a page with a **Reload** button instead. On Windows the window goes back to the app’s start screen.
+
 ## Updating Termote
 
 [Section titled “Updating Termote”](#updating-termote)

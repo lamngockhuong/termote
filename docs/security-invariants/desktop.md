@@ -50,7 +50,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   The object and method numbers are Wails' constants: a test fails when Wails or `@wailsio/runtime` is not
   3.1.0. A failure to reach
   the server answers 502 `desktop_unreachable` and logs only the path and Go's error. `/desktop/offline`,
-  `/desktop/retry`, `/desktop/app-old` and `GET`/`HEAD /desktop/update` take no token and show only the
+  `/desktop/retry`, `/desktop/app-old`, `/desktop/crashed` and `GET`/`HEAD /desktop/update` take no token and show only the
   target's label, the CLI's first line, or the app's own update's output, HTML-escaped, under `pagePolicy`
   (no script, no frame), in the page's language: their words are constants of `nativeTexts`
   (`native_text.go`, `page_text.go`), and every value put into one is escaped first; `/desktop/retry` starts the target's process at most once every 2 s,
@@ -68,7 +68,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   notification and dock services are started by hand): the page reaches Go only through these routes, Streams, and the clipboard and browser-open calls, which the
   runtime filter above now holds it to.
 - **Desktop windows and device permissions** (`desktop/windows.go`, `desktop/main.go`,
-  `desktop/internal/core/windows.go`, `pwa/src/utils/desktop-net.ts`, `pwa/src/utils/desktop-windows.ts`):
+  `desktop/internal/core/windows.go`, `desktop/webview_gone*.go`, `pwa/src/utils/desktop-net.ts`,
+  `pwa/src/utils/desktop-windows.ts`):
   the webview never opens a window itself. The page's `window.open` answers null, and a click on a link of
   the app with a target that opens a new window, or on a link of a scheme other than http, https or mailto,
   is stopped in the capture phase (a handler stopping the click cannot let it through): WebView2 would
@@ -89,7 +90,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   on Windows, and media capture on Linux, to any document of the window), clipboard reads and
   notifications allowed as before, any other kind asks; the same Reload and Quit shortcuts. Each window's
   token hook and closing hook are set in `Window.OnCreate`, which Wails runs before the window does, so a
-  page that loads at once still gets its token, under the same main-frame and origin check. The window that
+  page that loads at once still gets its token, under the same main-frame and origin check; the same hook
+  starts watching the end of its page's process (Desktop webview recovery). The window that
   sent a request is the ID in `x-wails-window-id`, which Wails sets on every request from the native window
   it came from, over whatever the page sent (`x-wails-window-name` is set the same way; this code never reads it). `POST /desktop/window/main` (same checks) sends the main window to a
   `ValidWindowLink` and closes only the window that sent it, and only when that is a window Go opened (403
@@ -123,6 +125,33 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   for a window Go finds by ID then, never into JS or HTML, and is never logged. This is the only way a page
   changes a window's title: the runtime filter refuses `Window.SetTitle` (Desktop proxy), and Wails'
   native message channel has no title command.
+- **Desktop webview recovery** (`desktop/internal/core/renderer_gone.go`, `desktop/webview_gone*.go`,
+  `desktop/internal/core/proxy.go` `serveCrashed`, `servePage`): when the process of a window's page ends (a
+  crash, out of memory, the OS killing it), the app only ever loads again the page that window's own view
+  holds, in that view, or the app's own pages below; it never takes a URL from the page, the server or the
+  event, and never navigates elsewhere. On Linux (GTK 4 and WebKitGTK 6.0, cgo; Wails watches nothing there)
+  the app finds the window's `WebKitWebView` by walking the GTK window's children at most 8 levels deep
+  (none found: logged once, the window runs as before), on the main thread at the first load's start and
+  again when the runtime is ready (once per window), connects its `web-process-terminated`, `destroy` and a
+  weak reference, and calls `webkit_web_view_reload` on that view (its URL and the pane in its hash kept)
+  only on the main thread and only while the view is still in its table: `destroy`, its finalization and the
+  window's closing remove it, so a freed view is never used. A reload runs at once, then at most once every
+  30 s per window: an end within 30 s of the last reload waits for the rest, with at most one reload waiting,
+  so a page that keeps ending neither loops fast nor stays blank; an end the webview asked for
+  (`TERMINATED_BY_API`) is none, and a reload the user asks (Reload, its shortcut) drops the one waiting.
+  Closing the main window into the background keeps the watch (a hidden window is the one the OS ends
+  first). On macOS WebKit's view reloads the page itself (Wails, no limit): the app counts the ends
+  (`events.Mac.WebViewWebContentProcessDidTerminate`), and the 4th within 5 minutes sends the main window to
+  `/desktop/crashed` and closes a window Go opened; the count then starts again. `/desktop/crashed` is one of
+  the app's own pages: GET or HEAD only (405 otherwise), the page policy (no script, no frame), the app's
+  words in the page's language and a link to `/`, nothing of the target. On Windows the app adds nothing:
+  Wails reloads, after the browser or the renderer process ended, the last URL Go set (not the page's), with
+  no limit when the page loads and ends again, a known limit. That URL may be `/desktop/offline`: the
+  offline page, loaded once the last check reached the target, uses up the keys of its Start and Install
+  buttons as any page of another state and goes on to `/` (a page that reloads there, no redirect). The
+  token reaches a reloaded page only through `giveToken` at its runtime's readiness, under the same
+  main-frame and origin check. The log names the window's ID and the reason (`crashed`, `memory`), never a
+  URL or a title.
 - **Desktop file drop** (`desktop/windows.go`, `pwa/src/utils/file-drop.ts`, `pwa/src/hooks/use-file-drop.ts`,
   `server/files_wsl.go`): every window takes a file drop (`EnableFileDrop`), acted on only over an element marked
   `data-file-drop-target` (the terminal, the Chat composer). Go hands the dropped paths and that mark to the page
