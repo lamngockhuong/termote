@@ -1015,6 +1015,13 @@ func (d *desktop) toggleWeb() {
 	// not after it: it is needed when web access goes off.
 	exposed := make(chan webOffPlan, 1)
 	go func() { exposed <- d.planWebOff(ctx, b.Target) }()
+	// Likewise what turning it on would run with: the port moves when
+	// another program holds it. A Termote that cannot say gives none.
+	webOn := make(chan core.StartOptionsInfo, 1)
+	go func() {
+		info, _ := d.startOpts.WebOnPreview(ctx, b.Target)
+		webOn <- info
+	}()
 	s, err := toggle.Status(ctx)
 	if err != nil || !s.Running {
 		release()
@@ -1036,8 +1043,12 @@ func (d *desktop) toggleWeb() {
 			return
 		}
 	}
+	var next core.StartOptionsInfo
+	if on {
+		next = <-webOn
+	}
 	d.pageProgress(progressNone)
-	dlg := d.app.Dialog.Question().SetTitle(d.tr("web.title")).SetMessage(core.WebConfirmText(d.lang(), s, on))
+	dlg := d.app.Dialog.Question().SetTitle(d.tr("web.title")).SetMessage(core.WebConfirmText(d.lang(), s, on, next))
 	yes := dlg.AddButton(d.tr(map[bool]string{true: "web.yes.on", false: "web.yes.off"}[on]))
 	no := dlg.AddButton(d.tr("cancel"))
 	dlg.SetDefaultButton(no).SetCancelButton(no)
@@ -1058,6 +1069,16 @@ func (d *desktop) toggleWeb() {
 				return
 			}
 			d.refreshWeb(context.Background())
+			if !on {
+				return
+			}
+			// Web access never comes on with LAN, Tailscale or Cloudflare
+			// (web off refuses them), so the new address is this computer's.
+			if now, err := toggle.Status(setCtx); err == nil {
+				if msg := core.WebMovedText(d.lang(), s.Port, now); msg != "" {
+					d.app.Dialog.Info().SetTitle(d.tr("web.title")).SetMessage(msg).Show()
+				}
+			}
 		}()
 	})
 	dlg.Show()

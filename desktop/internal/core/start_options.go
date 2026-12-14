@@ -39,9 +39,13 @@ import (
 // StartOptionsInfo is what `start|restart --dry-run --json` prints
 // (server/cli_start.go dryRunResult): never a password.
 type StartOptionsInfo struct {
-	Command            string   `json:"command"`
-	User               string   `json:"user"`
-	Port               int      `json:"port"`
+	Command string `json:"command"`
+	User    string `json:"user"`
+	Port    int    `json:"port"`
+	// PortMoved: the port was in use, so the command would use Port
+	// instead of PreviousPort (false from a Termote that does not move it).
+	PortMoved          bool     `json:"portMoved"`
+	PreviousPort       int      `json:"previousPort"`
 	Web                bool     `json:"web"`
 	LAN                bool     `json:"lan"`
 	NoAuth             bool     `json:"noAuth"`
@@ -334,10 +338,15 @@ func listFlags(want *[]string, cur []string, name string, eq func(a, b string) b
 
 // restoreFlags are the options of restart that bring back before, after a
 // change that applied flags: every value, and the lists' entries the change
-// added or removed. Never --fresh: a new password cannot be undone.
+// added or removed. Never --fresh: a new password cannot be undone. The port
+// only when the change named one: --port pins it, and a port Termote chose
+// itself (moved off one in use) stays free to move.
 func restoreFlags(before StartOptionsInfo, flags []string) []string {
-	f := []string{
-		strFlag("port", strconv.Itoa(before.Port)),
+	var f []string
+	if namesPort(flags) {
+		f = append(f, strFlag("port", strconv.Itoa(before.Port)))
+	}
+	f = append(f,
 		boolFlag("web", before.Web),
 		boolFlag("lan", before.LAN),
 		boolFlag("no-auth", before.NoAuth),
@@ -345,7 +354,7 @@ func restoreFlags(before StartOptionsInfo, flags []string) []string {
 		boolFlag("allow-herdr-no-auth", before.AllowHerdrNoAuth),
 		boolFlag("allow-hc-no-auth", before.AllowHcNoAuth),
 		strFlag("user", before.User),
-	}
+	)
 	for _, kv := range [][2]string{{"tailscale", before.Tailscale}, {"cloudflare", before.Cloudflare}, {"proxy-client-header", before.ProxyClientHeader}} {
 		if kv[1] == "" {
 			f = append(f, "--no-"+kv[0])
@@ -362,6 +371,11 @@ func restoreFlags(before StartOptionsInfo, flags []string) []string {
 		}
 	}
 	return f
+}
+
+// namesPort reports a --port among flags.
+func namesPort(flags []string) bool {
+	return slices.ContainsFunc(flags, func(f string) bool { return strings.HasPrefix(f, "--port=") })
 }
 
 // StartOptions reads and changes the options of the targets' Termote.
@@ -446,6 +460,13 @@ func (s *StartOptions) dryRun(ctx context.Context, t Target, cmd string, flags [
 		return info, errors.New("termote gave no answer to read")
 	}
 	return info, nil
+}
+
+// WebOnPreview is what `restart --web` would run with on t, checked by its
+// CLI (`restart --web --dry-run --json`): the port, and whether it moves
+// because it is in use.
+func (s *StartOptions) WebOnPreview(ctx context.Context, t Target) (StartOptionsInfo, error) {
+	return s.dryRun(ctx, t, "restart", []string{"--web"})
 }
 
 // optionFlagRefused reports the CLI refusing --<name> while parsing: a
@@ -566,7 +587,7 @@ func (s *StartOptions) Apply(ctx context.Context, t Target, p StartPreview, conf
 	cmd := command(p.Current)
 	_, runErr := s.run(ctx, t, cmd, p.Flags...)
 	if runErr == nil {
-		if s.waitFor(ctx, t, p.Next) {
+		if s.waitFor(ctx, t, p.Next, namesPort(p.Flags)) {
 			return done, nil
 		}
 	} else if now, err := s.Read(ctx, t); err == nil && sameOptions(now, p.Current) && s.healthy(ctx, t) {
@@ -581,7 +602,7 @@ func (s *StartOptions) Apply(ctx context.Context, t Target, p StartPreview, conf
 	if _, err := s.run(ctx, t, "restart", restoreFlags(p.Current, p.Flags)...); err != nil {
 		return done, fmt.Errorf("%s, and starting it again as before failed too: %s. Run in a terminal there: termote logs server", reason, cliRefusal(err).Error())
 	}
-	if !s.waitFor(ctx, t, p.Current) {
+	if !s.waitFor(ctx, t, p.Current, namesPort(p.Flags)) {
 		return done, fmt.Errorf("%s; it was started again as before, but does not answer yet. Run in a terminal there: termote logs server", reason)
 	}
 	return done, fmt.Errorf("%s; it was started again as before", reason)
@@ -604,12 +625,14 @@ func (s *StartOptions) healthy(ctx context.Context, t Target) bool {
 	return err == nil && st.healthy()
 }
 
-// waitFor reports whether t's server answers with want's port and web mode
-// within s.Wait.
-func (s *StartOptions) waitFor(ctx context.Context, t Target, want StartOptionsInfo) bool {
+// waitFor reports whether t's server answers with want's web mode, and with
+// checkPort its port, within s.Wait. Without a port named, the server may
+// have moved off its own port, taken while it was stopped: its CLI already
+// waited for it on the new one.
+func (s *StartOptions) waitFor(ctx context.Context, t Target, want StartOptionsInfo, checkPort bool) bool {
 	deadline := time.Now().Add(s.Wait)
 	for {
-		if st, err := ReadStatus(ctx, s.Run, t); err == nil && st.healthy() && st.Web == want.Web && (!want.Web || st.Port == want.Port) {
+		if st, err := ReadStatus(ctx, s.Run, t); err == nil && st.healthy() && st.Web == want.Web && (!want.Web || !checkPort || st.Port == want.Port) {
 			return true
 		}
 		if !time.Now().Before(deadline) {

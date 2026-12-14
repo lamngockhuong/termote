@@ -247,6 +247,31 @@ func TestRestoreFlags(t *testing.T) {
 	}
 }
 
+// Without --port in the change, the rollback names no port: --port would
+// pin one Termote chose itself.
+func TestRestoreFlagsWithoutPort(t *testing.T) {
+	got := restoreFlags(newFakeOptions().saved, []string{"--lan=true"})
+	if slices.ContainsFunc(got, func(f string) bool { return strings.HasPrefix(f, "--port") }) {
+		t.Fatalf("restore named the port: %q", got)
+	}
+}
+
+// WebOnPreview is restart --web's dry run, its moved port included.
+func TestStartOptionsWebOnPreview(t *testing.T) {
+	var ran []string
+	s := &StartOptions{RunEnv: func(_ context.Context, argv, _ []string) ([]byte, error) {
+		ran = argv
+		return []byte(`{"command":"restart","port":17680,"portMoved":true,"previousPort":7680,"web":true,"mux":"tmux"}`), nil
+	}}
+	info, err := s.WebOnPreview(context.Background(), optTarget)
+	if err != nil || info.Port != 17680 || !info.PortMoved || info.PreviousPort != 7680 {
+		t.Fatalf("%+v %v", info, err)
+	}
+	if got := strings.Join(ran, " "); !strings.HasSuffix(got, "restart --dry-run --json --web") {
+		t.Fatalf("ran %q", got)
+	}
+}
+
 // Read uses restart's dry run, start's without a service; an old Termote
 // says it must be updated.
 func TestStartOptionsRead(t *testing.T) {

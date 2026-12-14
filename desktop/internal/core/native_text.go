@@ -92,6 +92,11 @@ var nativeTexts = map[string]map[string]string{
 		"web.confirm.on": "Turn web access on?\n\ntermote restarts and listens on port %d again, on this computer only " +
 			"unless LAN, Tailscale or Cloudflare is set: a browser can then open it with the password or a paired device. " +
 			"Open terminals reconnect; anyone signed in with the password, this app too, has to sign in again (a paired device stays signed in).",
+		"web.confirm.onMoved": "Turn web access on?\n\nPort %d is in use by another program, so termote restarts and " +
+			"listens on port %d instead, on this computer only, and keeps that port: a browser that opened the old address " +
+			"has to open the new one. Open terminals reconnect; anyone signed in with the password, this app too, has to " +
+			"sign in again (a paired device stays signed in).",
+		"web.moved":      "Web access is on. Port %d was in use, so Termote now answers at %s.",
 		"web.yes.offAll": "Turn all off",
 		"web.confirm.offExposed": "Termote is open beyond this computer right now:\n%s\n\nTurning web access off turns " +
 			"these off too: phones, browsers and other computers that reach Termote through them lose access. termote " +
@@ -277,6 +282,11 @@ var nativeTexts = map[string]map[string]string{
 		"web.confirm.on": "Bật truy cập web?\n\nTermote sẽ khởi động lại và mở cổng %d, chỉ máy này vào được, trừ khi đã bật " +
 			"LAN, Tailscale hoặc Cloudflare: khi đó trình duyệt mở được Termote bằng mật khẩu hoặc từ thiết bị đã ghép. " +
 			"Các terminal đang mở sẽ kết nối lại; ai đăng nhập bằng mật khẩu, kể cả ứng dụng này, phải đăng nhập lại (thiết bị đã ghép vẫn giữ đăng nhập).",
+		"web.confirm.onMoved": "Bật truy cập web?\n\nCổng %d đang bị chương trình khác dùng, nên Termote khởi động lại và " +
+			"mở cổng %d thay thế, chỉ máy này vào được, và giữ cổng đó cho các lần sau: trình duyệt đã mở địa chỉ cũ phải " +
+			"mở địa chỉ mới. Các terminal đang mở sẽ kết nối lại; ai đăng nhập bằng mật khẩu, kể cả ứng dụng này, phải " +
+			"đăng nhập lại (thiết bị đã ghép vẫn giữ đăng nhập).",
+		"web.moved":      "Đã bật truy cập web. Cổng %d đang bị dùng, nên giờ Termote trả lời ở %s.",
 		"web.yes.offAll": "Tắt tất cả",
 		"web.confirm.offExposed": "Termote đang truy cập được từ bên ngoài máy này:\n%s\n\nTắt truy cập web sẽ tắt luôn những cách " +
 			"này: điện thoại, trình duyệt và máy khác đang vào Termote qua đó sẽ mất quyền truy cập. Termote khởi động " +
