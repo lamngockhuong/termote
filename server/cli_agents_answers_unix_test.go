@@ -793,4 +793,13 @@ func TestAgentsStartMode(t *testing.T) {
 	if last := s.posts[len(s.posts)-1]; strings.Contains(last, `"mode"`) {
 		t.Errorf("default body: %s", last)
 	}
+	// Another start under way is not followed as this mode's; in the
+	// default mode it still is
+	s.set("POST /api/mux/panes/%2/agent/start", answer(http.StatusConflict, `{"error":"x","code":"starting"}`))
+	if err := start("claude", "--mode", "plan"); err == nil || !strings.Contains(err.Error(), "not in plan mode as asked") {
+		t.Errorf("another start: %v", err)
+	}
+	if err := start("claude"); err != nil {
+		t.Errorf("another start, default: %v", err)
+	}
 }

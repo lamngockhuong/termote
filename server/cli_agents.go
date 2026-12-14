@@ -1947,6 +1947,12 @@ func (c *cli) startInPane(port int, t startTarget, kind, prompt, mode string, to
 		}
 		return t.fail(agentsRefusal(r))
 	}
+	// Another start under way there was not asked for this mode: followed,
+	// it could report an agent in another mode as this one.
+	if code := r.failure().Code; code == "starting" && mode != "" && mode != "default" {
+		return t.note(fmt.Errorf("another start of an agent is under way in pane %s, not in %s mode as asked; nothing was started by this command: wait for it, then check its mode",
+			plainText(paneID), mode))
+	}
 	// Only a 200 says whether the prompt was taken; start_unknown and
 	// starting are followed without claiming it.
 	took := r.status == http.StatusOK && startTookPrompt(r)
