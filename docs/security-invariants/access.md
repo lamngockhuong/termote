@@ -391,7 +391,7 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   route or socket request can. `restart --web[=false]` saves only `NoWeb` and starts the registered
   service again without registering it (the service keeps the environment `start` gave it, and the
   backend is not looked up in the caller's PATH); it checks the port is free before stopping when it
-  turns web on, refuses when a saved password cannot be read (saving again would drop it), and
+  turns web on (a port not pinned moves, as in **Port in use**, and is saved with `NoWeb`), refuses when a saved password cannot be read (saving again would drop it), and
   starts the server again as it ran when the config cannot be saved. `--web=false` is refused while `--lan`, `--tailscale`, `--cloudflare` or
   `--proxy-client-header` remains, given or saved (the message names `--lan=false`, `--no-tailscale`,
   `--no-cloudflare`, `--no-proxy-client-header`), and `validateConfig` refuses such a config written by
@@ -534,6 +534,44 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
 - **Tailscale mapping**: `serve` removes its `tailscale serve` mapping when it stops (only while
   it still proxies to its port), so the name never leads to a free port another user could take;
   `start --lan` warns when lingering is off (the port is free while the user is logged out)
+- **Port in use** (`server/cli_port.go`; `planStart`/`stopAndSave` and `cmdRestart` (plain `restart` and
+  `restart --web`) in `server/cli_start.go`, `containerUp` in `server/cli_container.go`): only the CLI, as this user, moves
+  a port; `serve` binds the saved port or fails, and no route or socket request changes it. A port in
+  use moves only when it is not pinned (`PortPinned`, `TERMOTE_PORT_PINNED` and
+  `TERMOTE_CONTAINER_PORT_PINNED`, Windows `PortPinned`, always written; `--port <n>` pins, `--port
+  auto` unpins; a config without the key pins a port other than that side's default) and no
+  `--cloudflare` or `--proxy-client-header` is set, given or saved (`autoPortAllowed`): a tunnel or
+  proxy the user runs points at the port, and would otherwise lead to one another user could take.
+  It moves only off a port whose listeners the `listenerOwnerOf` lookup of the health wait sees as
+  this user's or root/SYSTEM's (`otherUserHolds`): links, bookmarks, the installed PWA and phones still
+  open the old port, and cookies are not bound to a port, so a listener of another user, or one the
+  lookup cannot see (unprivileged `lsof` on macOS shows only this user's sockets), fails the command
+  as before. A registered service that does not run (`Status`) holds nothing, so its port is checked
+  before anything stops, and the dry run reports the move; the server is waited for only when it ran.
+  After the running server stopped, its port still answering with no serve process left is handled as
+  a port in use, not as a server that did not stop. After `rm -f` the container's own port gets 2 s to
+  be released by the runtime's proxy before it moves. When the port cannot move after the running
+  server stopped (pinned, a tunnel or proxy, another user's listener, no port free, or Tailscale
+  refusing the new one), nothing is saved and the server starts again as it ran, on the old port
+  (`startAgain`, which waits for it there with the old saved password), and the error says so.
+  The candidates are the default, then the default + 10000 to + 40000, then one the OS assigns
+  (`pickPort`), each checked on the bind the server will use (`127.0.0.1`, `0.0.0.0` with `--lan`;
+  the container on Windows always `127.0.0.1`). The native server skips the container's saved port
+  (`passwordFor` would send the container's password there) and the container the native server's, on
+  every OS; on Windows the container also refuses the registered native server's saved port (exit 2) when the port may not move: given
+  with `--port` now or before, or with `--cloudflare`/`--proxy-client-header` set. A port that
+  moves after the running server or container stopped is published on Tailscale again
+  (`setupTailscale` with the old port as the one it may replace) and, for the Windows container with
+  `--lan`, the old portproxy rule is removed. The move is printed (`Port <old> is in use; using
+  <new>`) and saved before the server starts; `start` and `restart` (with `--web` too) write it in the
+  `start_options` audit line (`portMovedFrom`, `port`; `container up` writes none); the health wait then talks to the new port with the same owner check as any
+  other (`TestPickPort`, `TestStartDryRunPortMoves`, `TestRestartWebPortTakenMoves`,
+  `TestRestartMovesTheOwnPortTakenAfterStop`, `TestContainerUpPortMoves`,
+  `TestContainerUpSkipsTheNativePortOnWindows`, `TestPortPinnedConfig`,
+  `TestPortHeldByAnotherUserIsNotMoved`, `TestRestartMovesThePortOfAServiceThatDoesNotRun`,
+  `TestPlainRestartMovesItsPort`, `TestPlainRestartKeepsAPortThatMayNotMove`,
+  `TestPlainRestartMovesThePortOfAServiceThatDoesNotRun`, `TestRestartStartsAgainWhenNoPortIsFree`,
+  `TestContainerUpMovesItsOwnPortAfterRemove`, `TestContainerUpSkipsTheNativeSavedPort`)
 - **Config persistence**: the native server and the container each have their own saved password
   (only the username is shared). Each is AES-256-CBC with an HMAC, keyed by a random per-install
   `secret` file (0600) on Unix (`TERMOTE_SAVED_PASS` and `TERMOTE_CONTAINER_SAVED_PASS`, each with

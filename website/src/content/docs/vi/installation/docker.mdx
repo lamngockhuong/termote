@@ -57,8 +57,10 @@ này khi các terminal không cần công cụ trên máy (như `claude` hay `gi
 - Khi cập nhật từ phiên bản mà container dùng chung mật khẩu với bản native, lần `container up` kế tiếp cấp cho
   container mật khẩu riêng và báo một lần: các trình duyệt đã đăng nhập container bằng mật khẩu phải đăng nhập lại,
   và các thiết bị đã ghép cặp với container phải ghép cặp lại. Phía server native không bị ảnh hưởng.
-- Cổng mặc định của container là 7680. Nếu server native đang giữ cổng đó, `container up` từ chối và gợi ý dùng
-  `--port`.
+- Cổng mặc định của container là 7680. Nếu server native hay chương trình khác đang giữ cổng đó, `container up`
+  chuyển sang cổng trống (17680, 27680, ..., rồi cổng do hệ điều hành cấp), in cổng mới và giữ nó cho các lần
+  sau. Cổng chọn bằng `--port`, hay cổng mà đường hầm `--cloudflare` trỏ tới, thì bị từ chối; `--port auto` cho
+  phép đổi lại.
 - Khi chạy từ thư mục mã nguồn clone bằng git, hoặc với `--build`, nó tự dựng `termote:local` từ Dockerfile
   thay vì tải về.
 
@@ -103,7 +105,7 @@ tắt một tùy chọn bật/tắt thì thêm `=false`.
 
 | Tùy chọn                    | Mô tả                                                                  |
 | --------------------------- | ---------------------------------------------------------------------- |
-| `--port <port>`             | Cổng trên máy (mặc định 7680)                                          |
+| `--port <port\|auto>`       | Cổng trên máy (mặc định 7680); `auto`: cho đổi cổng khi bị chiếm       |
 | `--lan[=false]`             | Mở cho mạng LAN (mặc định: chỉ máy này)                                |
 | `--tailscale <host[:port]>` | Công khai qua [Tailscale HTTPS](/vi/installation/tailscale/) (mặc định 443) |
 | `--no-tailscale`            | Ngừng công khai qua Tailscale                                          |
@@ -193,7 +195,7 @@ Nếu bạn dùng Podman, thay `docker` bằng `podman`.
 | Sự cố                             | Cách xử lý                                                                                  |
 | --------------------------------- | ------------------------------------------------------------------------------------------- |
 | Không có podman lẫn docker        | Cài một trong hai, rồi chạy lại `termote container up`                                      |
-| Cổng đang bị dùng                 | Thường là server native: `termote container up --port <port>`, hoặc chạy `termote stop` trước |
+| Cổng đang bị dùng                 | Cổng đã chọn (`--port`) không tự đổi: `termote container up --port <port>`, `--port auto`, hoặc chạy `termote stop` trước |
 | Không tải được image              | Bản thử nghiệm chưa có image cho tới khi được phát hành; hãy cài một bản ổn định            |
 | Server không trả lời              | `termote container logs` cho biết lý do                                                     |
 | Mất sau khi khởi động lại (Podman)| Podman chạy dưới user thường thì không tự chạy lại: chạy lại `termote container up`, hoặc dùng unit Quadlet |

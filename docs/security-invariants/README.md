@@ -39,6 +39,7 @@ Covers who gets in and as what: config, sign-in, cookies, guards, devices, roles
 - Content-Security-Policy
 - Cloudflare hostname
 - Tailscale mapping
+- Port in use
 - Config persistence
 
 ## [Mux backends and panes](mux.md)

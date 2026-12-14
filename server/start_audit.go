@@ -64,7 +64,7 @@ func containsBy(l []string, v string, eq func(a, b string) bool) bool {
 // startOptionsAudit is the audit line of cmd applying o over prev, or ""
 // when nothing changed. given are the options named on the command line,
 // what a first start reports.
-func (c *cli) startOptionsAudit(cmd string, prev *savedConfig, o startOptions, given map[string]bool, devicesSignedOut bool) string {
+func (c *cli) startOptionsAudit(cmd string, prev *savedConfig, o startOptions, given map[string]bool, devicesSignedOut bool, portMovedFrom int) string {
 	kv := []any{"command", cmd}
 	if prev == nil {
 		names := make([]string, 0, len(given))
@@ -84,6 +84,10 @@ func (c *cli) startOptionsAudit(cmd string, prev *savedConfig, o startOptions, g
 	}
 	if devicesSignedOut {
 		kv = append(kv, "devicesSignedOut", true)
+	}
+	if portMovedFrom != 0 {
+		// The port was in use, so it moved from portMovedFrom to o.port.
+		kv = append(kv, "portMovedFrom", portMovedFrom, "port", o.port)
 	}
 	return auditLine("start_options", append(kv, "by", "cli")...)
 }

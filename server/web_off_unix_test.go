@@ -3,9 +3,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -599,8 +601,8 @@ func TestRestartWebTransitions(t *testing.T) {
 	}
 }
 
-// restart --web refuses a port another program holds before it stops the
-// server, which keeps running with web off.
+// restart --web refuses a pinned port another program holds before it
+// stops the server, which keeps running with web off.
 func TestRestartWebPortTaken(t *testing.T) {
 	tc, _ := socketCLI(t)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -609,7 +611,7 @@ func TestRestartWebPortTaken(t *testing.T) {
 	}
 	t.Cleanup(func() { ln.Close() })
 	port := ln.Addr().(*net.TCPAddr).Port
-	tc.saveConfig(savedConfig{Port: port, NoWeb: true, Password: "pw", Mux: "tmux"})
+	tc.saveConfig(savedConfig{Port: port, PortPinned: true, NoWeb: true, Password: "pw", Mux: "tmux"})
 	svc := &modeService{c: tc.cli}
 	tc.testSupervisors = []supervisor{svc}
 	if err := svc.Start(); err != nil {
@@ -624,5 +626,222 @@ func TestRestartWebPortTaken(t *testing.T) {
 	}
 	if got := strings.Join(svc.calls, ","); got != "start socket" {
 		t.Errorf("service calls: %s", got)
+	}
+}
+
+// restart --web moves a port it was not given that another program holds,
+// saves the new one and reaches the server there.
+func TestRestartWebPortTakenMoves(t *testing.T) {
+	tc, _ := socketCLI(t)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	port := ln.Addr().(*net.TCPAddr).Port
+	tc.saveConfig(savedConfig{Port: port, NoWeb: true, Password: "pw", Mux: "tmux"})
+	svc := &modeService{c: tc.cli}
+	tc.testSupervisors = []supervisor{svc}
+	if err := svc.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { svc.Stop() })
+	if code := tc.main([]string{"restart", "--web"}); code != 0 {
+		t.Fatalf("code %d stderr %q", code, tc.stderr.String())
+	}
+	cfg, _ := tc.loadConfig()
+	if cfg.NoWeb || cfg.Port == port || cfg.Port == 0 || cfg.PortPinned {
+		t.Fatalf("config after the move: %+v", cfg)
+	}
+	if want := fmt.Sprintf("Port %d is in use; using %d", port, cfg.Port); !strings.Contains(tc.stdout.String(), want) {
+		t.Errorf("stdout lacks %q: %q", want, tc.stdout.String())
+	}
+	if got := strings.Join(svc.calls, ","); got != "start socket,stop,start web" {
+		t.Errorf("service calls: %s", got)
+	}
+	if !strings.Contains(string(mustRead(t, tc.serverLog())), `changed="web,port"`) {
+		t.Errorf("audit line lacks the port: %s", mustRead(t, tc.serverLog()))
+	}
+}
+
+// restart with options checks the running server's own port once it
+// stopped: taken by then and not pinned, it moves, and the server starts
+// again on the new one.
+func TestRestartMovesTheOwnPortTakenAfterStop(t *testing.T) {
+	tc, _ := socketCLI(t)
+	port, free := freePort(t), freePort(t)
+	tc.saveConfig(savedConfig{Port: port, Password: "pw", Mux: "tmux"})
+	svc := &modeService{c: tc.cli}
+	tc.testSupervisors = []supervisor{svc}
+	if err := svc.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { svc.Stop() })
+	// The port and every candidate are in use once the server stopped.
+	busy := append(portCandidates(port), portCandidates(tc.defaultPort())...)
+	stubPorts(t, busyPorts(busy...), free)
+	if code := tc.main([]string{"restart", "--allow-host", "box.lan"}); code != 0 {
+		t.Fatalf("code %d stdout %q stderr %q", code, tc.stdout.String(), tc.stderr.String())
+	}
+	cfg, _ := tc.loadConfig()
+	if cfg.Port != free || cfg.PortPinned {
+		t.Fatalf("config: %+v", cfg)
+	}
+	if want := fmt.Sprintf("Port %d is in use; using %d", port, free); !strings.Contains(tc.stdout.String(), want) {
+		t.Errorf("stdout lacks %q: %q", want, tc.stdout.String())
+	}
+	if log := string(mustRead(t, tc.serverLog())); !strings.Contains(log, fmt.Sprintf("portMovedFrom=\"%d\"", port)) {
+		t.Errorf("audit line lacks the move: %s", log)
+	}
+}
+
+// A registered service that does not run holds nothing: another program on
+// its port is seen before anything stops, the dry run says the port moves,
+// and restart moves it without waiting for a server to stop.
+func TestRestartMovesThePortOfAServiceThatDoesNotRun(t *testing.T) {
+	tc, _ := socketCLI(t)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	port := ln.Addr().(*net.TCPAddr).Port
+	tc.saveConfig(savedConfig{Port: port, Password: "pw", Mux: "tmux"})
+	svc := &modeService{c: tc.cli}
+	tc.testSupervisors = []supervisor{svc}
+	t.Cleanup(func() { svc.Stop() })
+	if r := dryRun(t, tc, "restart", "--dry-run", "--json", "--allow-host", "box.lan"); !r.PortMoved || r.PreviousPort != port || r.Port == port {
+		t.Fatalf("dry run: %+v", r)
+	}
+	tc.stdout.Reset()
+	start := time.Now()
+	if code := tc.main([]string{"restart", "--allow-host", "box.lan"}); code != 0 {
+		t.Fatalf("code %d stderr %q", code, tc.stderr.String())
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("took %v: waited for a server that was not running", d)
+	}
+	if cfg, _ := tc.loadConfig(); cfg.Port == port || cfg.PortPinned {
+		t.Fatalf("config: %+v", cfg)
+	}
+}
+
+// Plain restart moves its own port, taken once the server stopped, like
+// start: saved unpinned, reported, audited, and the server answers there.
+func TestPlainRestartMovesItsPort(t *testing.T) {
+	tc, _ := socketCLI(t)
+	port, free := freePort(t), freePort(t)
+	tc.saveConfig(savedConfig{Port: port, Password: "pw", Mux: "tmux"})
+	svc := &modeService{c: tc.cli}
+	tc.testSupervisors = []supervisor{svc}
+	if err := svc.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { svc.Stop() })
+	stubPorts(t, busyPorts(append(portCandidates(port), portCandidates(tc.defaultPort())...)...), free)
+	if code := tc.main([]string{"restart"}); code != 0 {
+		t.Fatalf("code %d stdout %q stderr %q", code, tc.stdout.String(), tc.stderr.String())
+	}
+	cfg, _ := tc.loadConfig()
+	if cfg.Port != free || cfg.PortPinned {
+		t.Fatalf("config: %+v", cfg)
+	}
+	if want := fmt.Sprintf("Port %d is in use; using %d", port, free); !strings.Contains(tc.stdout.String(), want) {
+		t.Errorf("stdout lacks %q: %q", want, tc.stdout.String())
+	}
+	if log := string(mustRead(t, tc.serverLog())); !strings.Contains(log, `changed="port"`) || !strings.Contains(log, fmt.Sprintf("portMovedFrom=\"%d\"", port)) {
+		t.Errorf("audit: %s", log)
+	}
+}
+
+// Plain restart keeps the rules of start: a pinned port, or one a tunnel
+// points at, does not move; the server, already stopped, starts again as it
+// ran and nothing is saved.
+func TestPlainRestartKeepsAPortThatMayNotMove(t *testing.T) {
+	for name, saved := range map[string]savedConfig{
+		"pinned":     {PortPinned: true},
+		"cloudflare": {Cloudflare: "t.example.com", ProxyClientHeader: "CF-Connecting-IP"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tc, _ := socketCLI(t)
+			port := freePort(t)
+			saved.Port, saved.Password, saved.Mux = port, "pw", "tmux"
+			tc.saveConfig(saved)
+			before := mustRead(t, tc.configFile())
+			svc := &modeService{c: tc.cli}
+			tc.testSupervisors = []supervisor{svc}
+			if err := svc.Start(); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { svc.Stop() })
+			stubPorts(t, busyPorts(port), 0)
+			if code := tc.main([]string{"restart"}); code != 1 || !strings.Contains(tc.stderr.String(), "in use") ||
+				!strings.Contains(tc.stderr.String(), fmt.Sprintf("started again as before on port %d", port)) {
+				t.Fatalf("code %d stderr %q", code, tc.stderr.String())
+			}
+			if got := strings.Join(svc.calls, ","); got != "start web,stop,start web" {
+				t.Errorf("service calls: %s", got)
+			}
+			if !bytes.Equal(before, mustRead(t, tc.configFile())) {
+				t.Error("config changed")
+			}
+		})
+	}
+}
+
+// Plain restart of a service that does not run moves a port another
+// program holds before stopping anything; its dry run says so.
+func TestPlainRestartMovesThePortOfAServiceThatDoesNotRun(t *testing.T) {
+	tc, _ := socketCLI(t)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	port := ln.Addr().(*net.TCPAddr).Port
+	tc.saveConfig(savedConfig{Port: port, Password: "pw", Mux: "tmux"})
+	svc := &modeService{c: tc.cli}
+	tc.testSupervisors = []supervisor{svc}
+	t.Cleanup(func() { svc.Stop() })
+	if r := dryRun(t, tc, "restart", "--dry-run", "--json"); !r.PortMoved || r.PreviousPort != port {
+		t.Fatalf("dry run: %+v", r)
+	}
+	tc.stdout.Reset()
+	start := time.Now()
+	if code := tc.main([]string{"restart"}); code != 0 {
+		t.Fatalf("code %d stderr %q", code, tc.stderr.String())
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("took %v", d)
+	}
+	if cfg, _ := tc.loadConfig(); cfg.Port == port || cfg.PortPinned {
+		t.Fatalf("config: %+v", cfg)
+	}
+}
+
+// restart with options whose port cannot move once the server stopped
+// starts it again as it ran, saving none of the new options.
+func TestRestartStartsAgainWhenNoPortIsFree(t *testing.T) {
+	tc, _ := socketCLI(t)
+	port := freePort(t)
+	tc.saveConfig(savedConfig{Port: port, Password: "pw", Mux: "tmux"})
+	before := mustRead(t, tc.configFile())
+	svc := &modeService{c: tc.cli}
+	tc.testSupervisors = []supervisor{svc}
+	if err := svc.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { svc.Stop() })
+	// Every candidate is busy and the OS gives none.
+	stubPorts(t, busyPorts(append(portCandidates(port), portCandidates(tc.defaultPort())...)...), 0)
+	if code := tc.main([]string{"restart", "--allow-host", "box.lan"}); code != 1 ||
+		!strings.Contains(tc.stderr.String(), "no other port is free") || !strings.Contains(tc.stderr.String(), "nothing was saved") {
+		t.Fatalf("code %d stderr %q", code, tc.stderr.String())
+	}
+	if got := strings.Join(svc.calls, ","); got != "start web,stop,start web" {
+		t.Errorf("service calls: %s", got)
+	}
+	if !bytes.Equal(before, mustRead(t, tc.configFile())) {
+		t.Error("config changed")
 	}
 }

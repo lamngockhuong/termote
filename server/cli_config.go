@@ -32,9 +32,14 @@ type savedConfig struct {
 	// NoWeb turns the TCP port off (start --web=false): the server serves
 	// its local sockets only. Saved as the negative, so a config written
 	// before it existed keeps the port on.
-	NoWeb     bool
-	Port      int
-	Tailscale string
+	NoWeb bool
+	Port  int
+	// PortPinned: the user chose Port (--port), so it never moves to a free
+	// one. portPinnedSaved says the config had the key; without it (a config
+	// saved before it existed) loadConfig pins a port other than the default.
+	PortPinned      bool
+	portPinnedSaved bool
+	Tailscale       string
 	// Cloudflare is the hostname a Cloudflare Tunnel the user runs serves
 	// this server on (--cloudflare); ProxyClientHeader the header set with
 	// --proxy-client-header (see proxyClientHeader).
@@ -76,10 +81,13 @@ type savedConfig struct {
 
 // containerConfig is the container's part of the config.
 type containerConfig struct {
-	LAN       bool
-	NoAuth    bool
-	Port      int
-	Tailscale string
+	LAN    bool
+	NoAuth bool
+	Port   int
+	// PortPinned and portPinnedSaved are as in savedConfig.
+	PortPinned      bool
+	portPinnedSaved bool
+	Tailscale       string
 	// Cloudflare and ProxyClientHeader are the container's own, as in
 	// savedConfig.
 	Cloudflare        string
@@ -148,10 +156,24 @@ func (c *cli) loadConfig() (*savedConfig, error) {
 	if err != nil {
 		return nil, err
 	}
+	var cfg *savedConfig
 	if c.goos == "windows" {
-		return parseWindowsConfig(data)
+		cfg, err = parseWindowsConfig(data)
+	} else {
+		cfg, err = parseUnixConfig(data, c.readSecret)
 	}
-	return parseUnixConfig(data, c.readSecret)
+	if err != nil {
+		return nil, err
+	}
+	// A config saved before ports could move: a port other than the default
+	// was chosen with --port.
+	if !cfg.portPinnedSaved {
+		cfg.PortPinned = cfg.Port != 0 && cfg.Port != c.defaultPort()
+	}
+	if cc := cfg.Container; cc != nil && !cc.portPinnedSaved {
+		cc.PortPinned = cc.Port != 0 && cc.Port != containerPort
+	}
+	return cfg, nil
 }
 
 func (c *cli) saveConfig(cfg savedConfig) error {
@@ -239,6 +261,7 @@ const (
 	keyNoAuth       = "TERMOTE_NO_AUTH"
 	keyNoWeb        = "TERMOTE_NO_WEB" // written only when true
 	keyPort         = "TERMOTE_PORT"
+	keyPortPinned   = "TERMOTE_PORT_PINNED"
 	keyTailscale    = "TERMOTE_TAILSCALE"
 	keySavedPass    = "TERMOTE_SAVED_PASS"
 	keySavedPassMAC = "TERMOTE_SAVED_PASS_MAC"
@@ -265,6 +288,7 @@ const (
 	keyContainerLAN         = "TERMOTE_CONTAINER_LAN"
 	keyContainerNoAuth      = "TERMOTE_CONTAINER_NO_AUTH"
 	keyContainerPort        = "TERMOTE_CONTAINER_PORT"
+	keyContainerPortPinned  = "TERMOTE_CONTAINER_PORT_PINNED"
 	keyContainerTailscale   = "TERMOTE_CONTAINER_TAILSCALE"
 	keyContainerHosts       = "TERMOTE_CONTAINER_ALLOWED_HOSTS"
 	keyContainerPaths       = "TERMOTE_CONTAINER_ALLOWED_PATHS"
@@ -313,6 +337,8 @@ func parseUnixConfig(data []byte, key func() string) (*savedConfig, error) {
 		User:              kv[keyUser],
 	}
 	cfg.Port, _ = strconv.Atoi(kv[keyPort])
+	_, cfg.portPinnedSaved = kv[keyPortPinned]
+	cfg.PortPinned = kv[keyPortPinned] == "true"
 	if _, ok := kv[keyContainerPort]; ok {
 		cc := &containerConfig{
 			LAN:               kv[keyContainerLAN] == "true",
@@ -327,6 +353,8 @@ func parseUnixConfig(data []byte, key func() string) (*savedConfig, error) {
 			HerdrAllowNoAuth:  kv[keyContainerHerdrNoAuth] == "true",
 		}
 		cc.Port, _ = strconv.Atoi(kv[keyContainerPort])
+		_, cc.portPinnedSaved = kv[keyContainerPortPinned]
+		cc.PortPinned = kv[keyContainerPortPinned] == "true"
 		if enc := kv[keyContainerSavedPass]; enc != "" {
 			pass, err := decryptPassword(enc, kv[keyContainerSavedPassMAC], key(), containerPasswordMAC)
 			cc.Password, cc.PasswordUnreadable = pass, err != nil
@@ -389,6 +417,7 @@ func formatUnixConfig(cfg savedConfig, key string) ([]byte, error) {
 		w(keyNoWeb, "true")
 	}
 	w(keyPort, strconv.Itoa(cfg.Port))
+	w(keyPortPinned, strconv.FormatBool(cfg.PortPinned))
 	w(keyTailscale, cfg.Tailscale)
 	w(keySavedPass, enc)
 	w(keySavedPassMAC, mac)
@@ -424,6 +453,7 @@ func formatUnixConfig(cfg savedConfig, key string) ([]byte, error) {
 		w(keyContainerLAN, strconv.FormatBool(cc.LAN))
 		w(keyContainerNoAuth, strconv.FormatBool(cc.NoAuth))
 		w(keyContainerPort, strconv.Itoa(cc.Port))
+		w(keyContainerPortPinned, strconv.FormatBool(cc.PortPinned))
 		w(keyContainerTailscale, cc.Tailscale)
 		w(keyContainerHosts, strings.Join(cc.AllowHosts, ","))
 		if len(cc.AllowPaths) > 0 {
@@ -454,6 +484,7 @@ type windowsConfigFile struct {
 	NoAuth           bool                 `json:"NoAuth"`
 	NoWeb            bool                 `json:"NoWeb,omitempty"`
 	Port             int                  `json:"Port"`
+	PortPinned       *bool                `json:"PortPinned"`
 	Tailscale        string               `json:"Tailscale"`
 	Cloudflare       string               `json:"Cloudflare,omitempty"`
 	ProxyHeader      string               `json:"ProxyClientHeader,omitempty"`
@@ -478,6 +509,7 @@ type windowsContainerCfg struct {
 	Lan              bool     `json:"Lan"`
 	NoAuth           bool     `json:"NoAuth"`
 	Port             int      `json:"Port"`
+	PortPinned       *bool    `json:"PortPinned"`
 	Tailscale        string   `json:"Tailscale,omitempty"`
 	Cloudflare       string   `json:"Cloudflare,omitempty"`
 	ProxyHeader      string   `json:"ProxyClientHeader,omitempty"`
@@ -523,10 +555,16 @@ func parseWindowsConfig(data []byte) (*savedConfig, error) {
 		CodexHome:         f.CodexHome,
 		User:              f.User,
 	}
+	if f.PortPinned != nil {
+		cfg.PortPinned, cfg.portPinnedSaved = *f.PortPinned, true
+	}
 	if cc := f.Container; cc != nil {
 		cfg.Container = &containerConfig{LAN: cc.Lan, NoAuth: cc.NoAuth, Port: cc.Port, Tailscale: cc.Tailscale, Cloudflare: cc.Cloudflare, ProxyClientHeader: cc.ProxyHeader,
 			AllowHosts: cc.AllowHost, AllowPaths: cc.AllowPath,
 			Workspace: cc.Workspace, Mux: cc.Mux, HerdrAllowNoAuth: cc.HerdrAllowNoAuth}
+		if cc.PortPinned != nil {
+			cfg.Container.PortPinned, cfg.Container.portPinnedSaved = *cc.PortPinned, true
+		}
 		cfg.Container.Password, cfg.Container.PasswordUnreadable = dpapiDecryptPassword(cc.EncryptedPass)
 	}
 	cfg.Password, cfg.PasswordUnreadable = dpapiDecryptPassword(f.EncryptedPass)
@@ -568,6 +606,7 @@ func formatWindowsConfig(cfg savedConfig, now time.Time) ([]byte, error) {
 		NoAuth:           cfg.NoAuth,
 		NoWeb:            cfg.NoWeb,
 		Port:             cfg.Port,
+		PortPinned:       &cfg.PortPinned,
 		Tailscale:        cfg.Tailscale,
 		Cloudflare:       cfg.Cloudflare,
 		ProxyHeader:      cfg.ProxyClientHeader,
@@ -586,7 +625,7 @@ func formatWindowsConfig(cfg savedConfig, now time.Time) ([]byte, error) {
 		SavedAt:          now.Format(time.RFC3339),
 	}
 	if cc := cfg.Container; cc != nil {
-		f.Container = &windowsContainerCfg{Lan: cc.LAN, NoAuth: cc.NoAuth, Port: cc.Port, Tailscale: cc.Tailscale, Cloudflare: cc.Cloudflare, ProxyHeader: cc.ProxyClientHeader,
+		f.Container = &windowsContainerCfg{Lan: cc.LAN, NoAuth: cc.NoAuth, Port: cc.Port, PortPinned: &cc.PortPinned, Tailscale: cc.Tailscale, Cloudflare: cc.Cloudflare, ProxyHeader: cc.ProxyClientHeader,
 			AllowHost: cc.AllowHosts, AllowPath: cc.AllowPaths,
 			Workspace: cc.Workspace, Mux: cc.Mux, HerdrAllowNoAuth: cc.HerdrAllowNoAuth}
 		var err error

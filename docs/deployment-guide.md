@@ -255,7 +255,7 @@ setup wizard, tips or release notes) and starts the session `main`.
 | `--proxy-client-header <name>`    | Header a proxy sets to the client's address (default with `--cloudflare`: CF-Connecting-IP) | ✓       | ✓ (no `--lan`) |
 | `--no-proxy-client-header`        | Stop reading it                                                                             | ✓       | ✓              |
 | `--no-auth[=false]`               | Disable basic authentication                                                                | ✓       | ✓              |
-| `--port <port>`                   | Listen port (default 7680, Windows 7690 for `start`)                                        | ✓       | ✓              |
+| `--port <port\|auto>`             | Listen port (default 7680, Windows 7690 for `start`); see Port in use below                 | ✓       | ✓              |
 | `--mux <tmux\|herdr\|zellij\|hc>` | Terminal backend (`start`: detected, zellij and hc never; container: asked; hc native only) | ✓       | ✓              |
 | `--allow-host <name>`             | Allow an extra Host header value (repeatable, no wildcard)                                  | ✓       | ✓              |
 | `--remove-host <name>`            | Remove a previously allowed name (repeatable)                                               | ✓       | ✓              |
@@ -291,6 +291,33 @@ and the encrypted password.
 Running `start` from 1.20.0 or older (a rollback) saves the config
 without those names; after updating again, give them back with `termote start --allow-local-user
 <name>` (`start` prints the list it keeps).
+
+### Port in use
+
+When the port `start`, `restart` (with or without options, and `restart --web`, the desktop app's Web access)
+or `container up` would use is in use by another program, and the port was not chosen with `--port`, Termote moves to a free
+one and keeps it for the next runs, even once the old one is free again. It tries the default port, then the
+default plus 10000, 20000, 30000 and 40000 (7680 → 17680, 27680, 37680, 47680; the native server on
+Windows 7690 → 17690, ...), then a port the OS gives, and prints `Port 7680 is in use; using 17680. Pin one
+with --port <port>`. `termote url` and `termote status` show the new port; `start|restart --dry-run --json`
+reports it as `port`, with `portMoved` and `previousPort`.
+
+The port never moves when:
+
+- it was chosen with `--port <port>`, now or in an earlier run (saved as `TERMOTE_PORT_PINNED` and
+  `TERMOTE_CONTAINER_PORT_PINNED`, Windows `PortPinned`; a config saved before this existed counts a port
+  other than the default as chosen). `--port auto` lets it move again;
+- `--cloudflare` or `--proxy-client-header` is set, given or saved: the tunnel or proxy you run points at the
+  port, so the command fails instead;
+- a process of another user of this machine listens on the port, or Termote cannot tell whose it is (on
+  macOS it sees only your own): links, bookmarks and the installed app still open that port, so the
+  command fails and names it;
+- the server only starts at login (`serve`): only the CLI moves a port.
+
+The native server never takes the container's saved port, nor the container the native server's.
+
+When the port cannot move once the running server has stopped (one of the cases above, or no port is
+free), nothing is saved: Termote starts again as it ran, on the old port, and the command fails saying so.
 
 ## Places: Folders Outside the Pane
 
@@ -382,7 +409,7 @@ server's local-user check refuses every connection `tailscale serve` makes
 
 Termote does not run `cloudflared` and never sees the tunnel token: you create the tunnel in the
 Cloudflare dashboard, point its public hostname at `http://127.0.0.1:7680` (Windows 7690; the
-container's `--port`), and run `cloudflared` as a service. Then name the hostname:
+container's `--port`; the port `termote status` shows if Termote moved it, see Port in use), and run `cloudflared` as a service. Then name the hostname:
 
 ```bash
 termote start --cloudflare term.example.com
@@ -739,9 +766,9 @@ termote container logs -f    # Follow logs
 termote container status
 docker ps -a | grep termote   # or: podman ps -a | grep termote
 
-# Common: port already in use
+# Port already in use: up moves a port not given with --port by itself
+# (see Port in use); a pinned one has to be freed or changed
 lsof -i :7680
-# Kill conflicting process or change port
 termote container up --port 7690
 ```
 

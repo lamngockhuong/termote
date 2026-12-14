@@ -567,7 +567,7 @@ A tunnel puts the sign-in page on the Internet. Without Cloudflare Access, the T
    sudo cloudflared service install <token>
    ```
 
-3. In the tunnel’s **Routes** tab, select **Add route → Published application**, for example `term.example.com`, with the service URL `http://127.0.0.1:7680` (Windows: `http://127.0.0.1:7690`; the container: its `--port`).
+3. In the tunnel’s **Routes** tab, select **Add route → Published application**, for example `term.example.com`, with the service URL `http://127.0.0.1:7680` (Windows: `http://127.0.0.1:7690`; the container: its `--port`; the port `termote status` shows if Termote moved it because that one was in use). With `--cloudflare` set, Termote no longer moves the port.
 
 4. Turn on Cloudflare Access for that hostname: **Zero Trust → Access controls → Applications → Create new application → Self-hosted and private**, with the same hostname and a policy that lets in only you (for example, your email).
 
@@ -983,7 +983,7 @@ If the server does not answer after the change, the app starts it again in the p
 * The password and settings reach the container through the environment of the `docker`/`podman` process (`-e NAME`, no value), so they never appear on a command line or in a file on disk (`docker inspect` still shows them, as with any environment variable).
 * The container settings are saved apart from the native `termote start` options, its password included: code running in the container can read the container’s password, so it opens only the container, never the native server on the host. `--fresh` sets a new password for the container only; `termote show-password` shows both. The username is shared: a new one (`--user`) applies to both, and the native server takes it at its next `termote restart`.
 * Updating from a version where the container shared the native password, the next `container up` gives the container its own and says so once: browsers signed in to the container with the password sign in again, and devices paired with the container pair again. The native server’s are unaffected.
-* The container’s default port is 7680. If the native server already uses that port, `container up` refuses and suggests `--port`.
+* The container’s default port is 7680. If the native server or another program already uses it, `container up` moves to a free one (17680, 27680, …, then one the OS gives), prints it and keeps it. A port chosen with `--port`, or one a `--cloudflare` tunnel points at, is refused instead; `--port auto` lets it move again.
 * From a git checkout, or with `--build`, it builds `termote:local` from the Dockerfile instead of pulling.
 
 ## Terminal Backend
@@ -1022,7 +1022,7 @@ Like `termote start`, every option is saved, a flag you leave out keeps its save
 
 | Option                         | Description                                                                                             |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| `--port <port>`                | Port on the host (default 7680)                                                                         |
+| `--port <port\|auto>`          | Port on the host (default 7680); `auto`: let it move when in use                                        |
 | `--lan[=false]`                | Expose to the LAN (default: this machine only)                                                          |
 | `--tailscale <host[:port]>`    | Publish over [Tailscale HTTPS](/installation/tailscale/) (default 443)                                  |
 | `--no-tailscale`               | Stop publishing over Tailscale                                                                          |
@@ -1116,15 +1116,15 @@ Replace `docker` with `podman` if that is your runtime.
 
 [Section titled “Common Issues”](#common-issues)
 
-| Issue                        | Solution                                                                                          |
-| ---------------------------- | ------------------------------------------------------------------------------------------------- |
-| Neither podman nor docker    | Install one of them, then `termote container up` again                                            |
-| Port in use                  | Often the native server: `termote container up --port <port>`, or `termote stop` first            |
-| Image cannot be pulled       | A pre-release has no image until it is published; install a stable release                        |
-| Server does not answer       | `termote container logs` shows why                                                                |
-| Gone after a reboot (Podman) | Rootless Podman does not restart it: `termote container up` again, or use a Quadlet unit          |
-| Host rejected (403)          | Add the name the error suggests: `termote container up --allow-host <name>`                       |
-| Stale PWA cache              | More (⋯) menu → “Clear cache & reload” to refresh (it also signs out and drops unsaved file text) |
+| Issue                        | Solution                                                                                                            |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Neither podman nor docker    | Install one of them, then `termote container up` again                                                              |
+| Port in use                  | A chosen port (`--port`) is not moved: `termote container up --port <port>`, `--port auto`, or `termote stop` first |
+| Image cannot be pulled       | A pre-release has no image until it is published; install a stable release                                          |
+| Server does not answer       | `termote container logs` shows why                                                                                  |
+| Gone after a reboot (Podman) | Rootless Podman does not restart it: `termote container up` again, or use a Quadlet unit                            |
+| Host rejected (403)          | Add the name the error suggests: `termote container up --allow-host <name>`                                         |
+| Stale PWA cache              | More (⋯) menu → “Clear cache & reload” to refresh (it also signs out and drops unsaved file text)                   |
 
 ### API Test
 
@@ -1282,7 +1282,7 @@ Every option is saved. A flag you leave out keeps its saved value, so `termote s
 
 | Option                            | Description                                                                                   |
 | --------------------------------- | --------------------------------------------------------------------------------------------- |
-| `--port <port>`                   | Port (default 7680; Windows 7690)                                                             |
+| `--port <port\|auto>`             | Port (default 7680; Windows 7690); `auto`: let it move when in use                            |
 | `--lan[=false]`                   | Listen on every interface instead of `127.0.0.1` only                                         |
 | `--tailscale <host[:port]>`       | Publish over [Tailscale HTTPS](/installation/tailscale/) (default 443)                        |
 | `--no-tailscale`                  | Stop publishing over Tailscale                                                                |
@@ -1510,22 +1510,22 @@ termote logs server     # last server log lines
 
 [Section titled “Common Issues”](#common-issues)
 
-| Issue                                       | Solution                                                                                                                                                   |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `termote: command not found`                | Open a new terminal, or add `~/.local/bin` to your PATH as the installer printed                                                                           |
-| No terminal backend found                   | Install tmux (Windows: `winget install psmux`) or Herdr, then `termote start --mux herdr`                                                                  |
-| `zellij not found` / `is too old`           | Install Zellij 0.45.0 or later, then `termote start --mux zellij`                                                                                          |
-| Zellij sessions missing                     | Run `termote start` from the shell that sees them (`zellij list-sessions`); EXITED ones are not listed                                                     |
-| `zellij_version_mismatch` after an upgrade  | Restart the Zellij sessions of the old version (or Termote)                                                                                                |
-| `zellij_socket_dir`                         | The Zellij socket dir is not private to you (the log says why): `chmod 700` it, or set `ZELLIJ_SOCKET_DIR` to a private dir                                |
-| Port in use                                 | `start` names the port; stop the other program or choose `termote start --port <port>`                                                                     |
-| Host rejected (403)                         | Run the `termote start --allow-host <name>` the error names                                                                                                |
-| Reverse proxy gets no answer                | The log shows `local-user-refused`: run the `termote start --allow-local-user <name>` it names                                                             |
-| Saved password cannot be decrypted          | The `secret` file was removed or replaced: `termote start --fresh`                                                                                         |
-| Stops when you log out (Linux)              | `loginctl enable-linger $USER`                                                                                                                             |
-| Not running after a reboot (WSL2)           | No user systemd there: `termote start` again, or enable systemd in WSL                                                                                     |
-| No sessions, `mux command failed` (Windows) | `psmux list-windows -t main` prints nothing while `psmux ls` lists it: a filter is intercepting localhost traffic. In AdGuard, turn off “Filter localhost” |
-| Stale PWA cache                             | More (⋯) menu → “Clear cache & reload” to refresh (it also signs out and drops unsaved file text)                                                          |
+| Issue                                       | Solution                                                                                                                                                                  |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `termote: command not found`                | Open a new terminal, or add `~/.local/bin` to your PATH as the installer printed                                                                                          |
+| No terminal backend found                   | Install tmux (Windows: `winget install psmux`) or Herdr, then `termote start --mux herdr`                                                                                 |
+| `zellij not found` / `is too old`           | Install Zellij 0.45.0 or later, then `termote start --mux zellij`                                                                                                         |
+| Zellij sessions missing                     | Run `termote start` from the shell that sees them (`zellij list-sessions`); EXITED ones are not listed                                                                    |
+| `zellij_version_mismatch` after an upgrade  | Restart the Zellij sessions of the old version (or Termote)                                                                                                               |
+| `zellij_socket_dir`                         | The Zellij socket dir is not private to you (the log says why): `chmod 700` it, or set `ZELLIJ_SOCKET_DIR` to a private dir                                               |
+| Port in use                                 | A port not chosen with `--port` moves to a free one (`start` prints the new one); a chosen one is refused: stop the other program or choose `termote start --port <port>` |
+| Host rejected (403)                         | Run the `termote start --allow-host <name>` the error names                                                                                                               |
+| Reverse proxy gets no answer                | The log shows `local-user-refused`: run the `termote start --allow-local-user <name>` it names                                                                            |
+| Saved password cannot be decrypted          | The `secret` file was removed or replaced: `termote start --fresh`                                                                                                        |
+| Stops when you log out (Linux)              | `loginctl enable-linger $USER`                                                                                                                                            |
+| Not running after a reboot (WSL2)           | No user systemd there: `termote start` again, or enable systemd in WSL                                                                                                    |
+| No sessions, `mux command failed` (Windows) | `psmux list-windows -t main` prints nothing while `psmux ls` lists it: a filter is intercepting localhost traffic. In AdGuard, turn off “Filter localhost”                |
+| Stale PWA cache                             | More (⋯) menu → “Clear cache & reload” to refresh (it also signs out and drops unsaved file text)                                                                         |
 
 ### tmux / psmux Session
 

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -50,11 +51,14 @@ var containerStartWait = 30 * time.Second
 // containerOptions are the flags of container up after merging the saved
 // container settings.
 type containerOptions struct {
-	lan         bool
-	noAuth      bool
-	fresh       bool
-	build       bool
-	port        int
+	lan    bool
+	noAuth bool
+	fresh  bool
+	build  bool
+	port   int
+	// portAuto and portPinned are as in startOptions.
+	portAuto    bool
+	portPinned  bool
 	tailscale   string
 	noTailscale bool
 	proxy       proxyFlags
@@ -97,7 +101,7 @@ func (c *cli) parseContainerArgs(args []string) (containerOptions, map[string]bo
 	fs.BoolVar(&o.noAuth, "no-auth", false, "")
 	fs.BoolVar(&o.fresh, "fresh", false, "")
 	fs.BoolVar(&o.build, "build", false, "")
-	fs.IntVar(&o.port, "port", 0, "")
+	fs.Var(portFlag{&o.port, &o.portAuto}, "port", "")
 	fs.StringVar(&o.tailscale, "tailscale", "", "")
 	fs.BoolVar(&o.noTailscale, "no-tailscale", false, "")
 	o.proxy.add(fs)
@@ -153,9 +157,7 @@ func (c *cli) mergeContainer(o *containerOptions, set map[string]bool, s *contai
 	if !set["no-auth"] {
 		o.noAuth = s.NoAuth
 	}
-	if !set["port"] {
-		o.port = s.Port
-	}
+	o.port, o.portPinned = mergePort(o.port, o.portAuto, set["port"], s.Port, s.PortPinned)
 	if !set["tailscale"] && !o.noTailscale {
 		o.tailscale = s.Tailscale
 	}
@@ -274,6 +276,10 @@ func (c *cli) chooseContainerMux() string {
 	return "tmux"
 }
 
+// containerPortRelease bounds the wait for the old container's port after
+// rm; a test shortens it.
+var containerPortRelease = 2 * time.Second
+
 // containerUp runs the image for this version (or, from a checkout, one
 // built from its Dockerfile) with the saved container settings.
 func (c *cli) containerUp(args []string) error {
@@ -301,8 +307,14 @@ func (c *cli) containerUp(args []string) error {
 	}
 	// On Windows a port the registered native server is saved on is the
 	// native server's (pipeOnly): the container's server there would never
-	// get the password.
-	if c.goos == "windows" && o.port == c.savedPort(saved) && c.installedSupervisor() != nil {
+	// get the password. A port that may move skips it instead.
+	nativeOwns := func(int) bool { return false }
+	if c.goos == "windows" && c.installedSupervisor() != nil {
+		nativePort := c.savedPort(saved)
+		nativeOwns = func(p int) bool { return p == nativePort }
+	}
+	autoPort := autoPortAllowed(o.portPinned, o.proxy)
+	if nativeOwns(o.port) && !autoPort {
 		return usageError("port %d is the registered native server's; choose another with --port", o.port)
 	}
 	rt := c.containerRuntime()
@@ -327,7 +339,35 @@ func (c *cli) containerUp(args []string) error {
 		bind = "0.0.0.0" // Windows maps to localhost; LAN goes through portproxy
 	}
 	portErr := func(err error) error {
+		if !o.portPinned {
+			// Not pinned, so a tunnel or a proxy keeps it where it is.
+			return fmt.Errorf("port %d is in use (%v); it is not moved to a free one, since the tunnel or proxy you run points at it: stop what holds it, or choose --port and point that there", o.port, err)
+		}
 		return fmt.Errorf("port %d is in use (%v); is the native server running? Choose another with --port", o.port, err)
+	}
+	// movePort takes a free port instead of o.port, in use (cause), when it
+	// may move; movedFrom is the port it had.
+	movedFrom := 0
+	movePort := func(cause error) error {
+		if !autoPort {
+			return portErr(cause)
+		}
+		if cause != nil {
+			if err := otherUserHolds(o.port); err != nil {
+				return err
+			}
+		}
+		// Nor does it move to the native server's saved port, on any OS: the
+		// native server would not start there, and passwordFor would send it
+		// the container's password.
+		skip := func(p int) bool { return nativeOwns(p) || saved != nil && saved.Port != 0 && p == saved.Port }
+		port, err := pickPort(bind, o.port, containerPort, skip)
+		if err != nil {
+			return err
+		}
+		movedFrom = cmp.Or(movedFrom, o.port)
+		o.port = port
+		return nil
 	}
 	// What can fail is checked before the running container is replaced: a
 	// port other than its own now, its own port once it is removed.
@@ -335,9 +375,15 @@ func (c *cli) containerUp(args []string) error {
 	if prev != nil {
 		prevPort = prev.Port
 	}
-	if o.port != prevPort {
-		if err := portFree(bind, o.port); err != nil {
-			return portErr(err)
+	if nativeOwns(o.port) {
+		if err := movePort(nil); err != nil {
+			return err
+		}
+	} else if o.port != prevPort {
+		if err := portFreeFunc(bind, o.port); err != nil {
+			if err := movePort(err); err != nil {
+				return err
+			}
 		}
 	}
 	if o.tailscale != "" {
@@ -384,8 +430,33 @@ func (c *cli) containerUp(args []string) error {
 
 	// Replace the old container, then check the port is free for the new.
 	c.run.Output("", nil, rt, "rm", "-f", containerName)
-	if err := portFree(bind, o.port); err != nil {
-		return portErr(err)
+	err = portFreeFunc(bind, o.port)
+	// The runtime's port proxy may let go of the old container's port a
+	// moment after rm: a short wait, so that does not move it for good.
+	for deadline := time.Now().Add(containerPortRelease); err != nil && o.port == prevPort && time.Now().Before(deadline); {
+		time.Sleep(100 * time.Millisecond)
+		err = portFreeFunc(bind, o.port)
+	}
+	if err != nil {
+		// The old container is gone already: a port that moves now is
+		// published on Tailscale, and forwarded to the LAN, anew.
+		held := o.port
+		if err := movePort(err); err != nil {
+			return err
+		}
+		if o.tailscale != "" {
+			if err := c.setupTailscale(o.tailscale, o.port, held); err != nil {
+				return err
+			}
+		}
+		if prev != nil && prev.LAN && o.lan && c.goos == "windows" && prev.Port == held {
+			if err := c.runElevated(portProxyScript(prev.Port, false)); err != nil {
+				c.warnf("Could not remove the LAN port forwarding of port %d: %v", prev.Port, err)
+			}
+		}
+	}
+	if movedFrom != 0 {
+		c.infof("%s", portMoveNote(movedFrom, o.port))
 	}
 	c.warnSensitiveDirs(o.workspace)
 	// Docker Desktop does not create a missing bind-mount source, and Docker
@@ -408,7 +479,7 @@ func (c *cli) containerUp(args []string) error {
 	cfg.User = o.user
 	// --no-auth runs the container without a password but keeps its saved
 	// one; the native server's is never touched here.
-	cfg.Container = &containerConfig{LAN: o.lan, NoAuth: o.noAuth, Port: o.port, Tailscale: o.tailscale,
+	cfg.Container = &containerConfig{LAN: o.lan, NoAuth: o.noAuth, Port: o.port, PortPinned: o.portPinned, Tailscale: o.tailscale,
 		Cloudflare: o.proxy.cloudflare, ProxyClientHeader: o.proxy.proxyHeader, AllowHosts: o.allowHosts, AllowPaths: o.allowPaths,
 		Workspace: o.workspace, Mux: o.mux, HerdrAllowNoAuth: o.herdrNoAuth, Password: keptPassword(pass, side.pass)}
 	if err := c.saveConfig(cfg); err != nil {
