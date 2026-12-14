@@ -34,6 +34,25 @@ func TestHelpFlagsStillPrintHelp(t *testing.T) {
 	}
 }
 
+// The help and the guide name job export and import: the check of the
+// guide's commands compares only the word after termote.
+func TestHelpNamesJobTransfer(t *testing.T) {
+	tc := newTestCLI(t, runtime.GOOS)
+	if code := tc.main([]string{"help"}); code != 0 {
+		t.Fatalf("help: code %d", code)
+	}
+	for _, want := range []string{"job export <id>... [--out <file>]", "job import <file | ->", "job import <file|->"} {
+		if !strings.Contains(tc.stdout.String(), want) {
+			t.Errorf("help lacks %q", want)
+		}
+	}
+	for _, want := range []string{"job export <id>", "job import jobs.json", "--dry-run"} {
+		if !strings.Contains(agentGuide, want) {
+			t.Errorf("the agent guide lacks %q", want)
+		}
+	}
+}
+
 func TestHelpUnknownTopic(t *testing.T) {
 	for _, args := range [][]string{{"help", "bogus"}, {"help", "agent", "extra"}} {
 		tc := newTestCLI(t, runtime.GOOS)

@@ -1211,6 +1211,65 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   that machine wrote them. The Copy ID line marks every unsafe character as `⟨U+XXXX⟩`, tab and line
   feed included (`markAllUnsafe`), so a line pasted into a shell holds no control character
   (`use-mux-api-jobs.test.ts`, `job-detail.test.tsx`).
+- **Job export and import** (`termote agents job export|import`, `server/cli_agents_jobs_transfer.go`):
+  jobs to do move between machines only as a file the user carries; no gist, service or sync. Export
+  writes `todo` jobs only, each with `title, prompt, note, priority, after` (only the jobs of the same
+  file) and `issue {repo: host/owner/repo, number}`; never a local path, a pane, a workspace, a
+  worktree, an owner (`createdBy`, `startedBy`), a read mark, events or pull requests, and the original
+  jobs stay as they are (`TestJobExportImportRoundTrip` checks every key, `TestJobTransferEntryFields`).
+  It refuses a job that is not `todo`, an id it does not find or a listing that is `readOnly` (no
+  prompts) before writing anything, and encodes without HTML escaping, checking the size against
+  `maxJobTransferBytes` before it writes. `--out` creates the file with `O_EXCL` (never over a file or
+  through a link) and mode 0600, which holds on POSIX only: on Windows the file takes its folder's ACL.
+  Import reads at most `maxJobTransferBytes` (stdin for `-`) and at most `maxJobs` entries, refuses UTF-16, takes off a UTF-8 BOM and
+  decodes with `DisallowUnknownFields` (a newer file's field is refused, never dropped); `kind` must be
+  `termote-jobs` and `v` at most `jobTransferFormat`, which rises with any new field. Before its first
+  write it checks every entry with the ledger's own rules (`checkTransferEntry`: `validJobTitle`,
+  `validJobPrompt`, `validJobNote`, `validJobPriority`, `validJobAfter` and `maxJobAfter`,
+  `validTemplateID` for each ref, `parseRepoString` in its canonical form for the issue's repo, and the
+  request it makes within `jobBody`, export checking the same), refs
+  unique, every `after` a ref of the file and no cycle; the room left; and the server's `jobFields` for
+  each field it sends (`TestPlanJobImport`, `TestJobImportChecksBeforeWriting`). It never makes the
+  server push a finished job out of the ledger: it refuses when the jobs it would make bring the
+  ledger past `maxJobs` (`TestJobImportRefusesFullLedger`), and each create sends `noEvict`, which the
+  server checks under the ledger's lock with the write (`createKeepingFinished` refuses with
+  `too_many_jobs` instead of dropping the oldest finished job; `job add` and the PWA keep dropping it),
+  so a job added meanwhile never makes an import push one out (`TestJobImportKeepsFinishedJobsUnderRace`);
+  a server whose `jobFields` lack `noEvict` is refused before the first write, a dry run still allowed
+  (`TestJobImportCreateAnswers`). An unfinished job with the same title and prompt, in the workspace of
+  `--workspace` when it is given (its `workspace`, or its `workspaceNow` once that one was closed and
+  opened again), is the entry already imported and is skipped, so a run stopped halfway
+  is run again safely; one without the issue its entry carries, or with another one, is named in a
+  warning and never changed, the user attaching it with `job set` in a workspace of that repository while
+  no agent or worktree is bound to the job (`errJobIssueBound` otherwise)
+  (`TestJobImportSkippedJobWithoutIssue`, `TestJobImportSkippedJobOtherIssue`).
+  It makes jobs only through `POST /api/mux/jobs`, with the body as written (a `json.RawMessage` that
+  `agentsCallOn` sends unchanged, so `<`, `>` and `&` stay one byte each), and gives an
+  issue only afterwards with `PATCH`, and only when the repository of `--workspace`, read through
+  `GET /api/mux/jobs/issues` with the user's `gh` through up to `issueRepoTries` of the file's issues
+  (`TestJobImportIssueRepoTriesNext`), is the file's `issue.repo`; otherwise, or without
+  `--workspace`, the issue is dropped with a warning, and a failing `PATCH` keeps the job. A ref is
+  never sent to a server: `after` is rewritten to the ids just made. Every string from the file (ref,
+  title, repo, a decoder error) goes through `plainText` before it is printed. When a write fails
+  halfway, it takes back the jobs it made, newest first, each with the `updated` it last read
+  (`PATCH state: abandoned`, then `DELETE`): a job someone changed meanwhile is kept and named, and so
+  are the jobs of this import it waits on, since removing one would drop it from the kept job's `after`;
+  a write whose answer is lost is named as not known, never as kept or removed (`TestJobImportUndo`). A create whose answer is lost (`errAgentsMaybeSent`), or answered `201` with a
+  job not read whole (`errAgentsAnswerLost`, or a body that does not decode), may have made a job that
+  waits on the jobs made before it, so those are kept, never taken back, and the error says to run the
+  import again, which skips every job already made that is still unfinished; one finished meanwhile is
+  made again, and a job of the first run that waits on it keeps the finished one's id in its `after`
+  (`jobWaits`: it still waits only when that job failed or was abandoned, not when it is done)
+  (`TestJobImportMaybeSentKeepsJobs`,
+  `TestJobImportCreateAnswers`). `job export` and `job import` are refused under `--machine`
+  (`TestJobTransferOnMachineRefused`): a scope choice, since `machineHintWriter` rewrites the command
+  lines a prompt holds, not a limit of the bridge's writes (`job add --machine` still writes there).
+  The prompts of an imported file come from elsewhere: `--dry-run` prints, under each job it would
+  make, the start of its prompt (`promptPreview`: at most 12 lines and 600 runes, line breaks counted, each line through
+  `plainText`, marked when cut), and `--json` carries the same start with the prompt's size, so a
+  prompt cannot hide under a harmless title (`TestJobImportPromptPreview`,
+  `TestJobImportChecksBeforeWriting`). The agent guide and the orchestrator skill tell an agent to
+  import only when the user asks, after showing the user that dry run.
 - **Orchestrator asks** (`/api/mux/asks*`, `POST /api/mux/asks/{id}/dismiss` among them,
   `server/ask_store.go`, `server/ask_routes.go`, `server/cli_agents_ask.go`): an ask is `open`,
   `answered` or `dismissed`. The orchestrator's questions for the user live in `jobs.json` (`asks`,

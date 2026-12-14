@@ -215,6 +215,8 @@ agents <cmd>         The agents in the panes, for an orchestrator agent (native 
                      the user's gh, server/job_issue.go),
                      job ci <id> [--refresh] [--send] (its pull requests via the user's gh, server/job_ci.go),
                      job finish <id> [--close] [--remove-worktree] (after the user's yes, server/job_finish.go)
+                     job export <id>... [--out <file>], job import <file|-> [--workspace] [--dry-run] (jobs to do
+                     moved to another machine in a file, server/cli_agents_jobs_transfer.go; not under --machine)
                      ask add --text [--choice]... [--job <id>], ask list [--all], ask close <Qn> [--answer]
                      (its questions for the user, answered or dismissed in the PWA, server/ask_store.go);
                      --machine <label|id> <cmd>: any but ask on one of the machines, through this server
