@@ -176,6 +176,7 @@ Covers the desktop app and its proxy between the webview and the desktop socket.
 - Desktop update
 - Desktop self-update
 - Desktop app settings
+- Agent start flags
 - Desktop keep awake
 - Desktop global shortcuts
 - Desktop single instance
