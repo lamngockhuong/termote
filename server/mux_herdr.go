@@ -2009,6 +2009,12 @@ func (m *herdrMux) writer(pane string) *paneWriter {
 	return w
 }
 
+// errHerdrInputPartial: a batch of input failed after some of it was sent
+// (a batch over herdrTextChunk goes in several calls). Not a refusal: the
+// keys route answers 500, an outcome the client cannot know, never the
+// 404 of a pane that took nothing.
+var errHerdrInputPartial = errors.New("herdr input sent in part")
+
 // paneWriter sends input to one pane strictly in order: concurrent
 // pane.send_text calls can be applied out of order (measured 59 of 300).
 // Input queued while a call is in flight is merged into the next one.
@@ -2053,12 +2059,18 @@ func (w *paneWriter) run() {
 		w.mu.Unlock()
 
 		var err error
-		for _, chunk := range splitUTF8(batch, herdrTextChunk) {
+		for i, chunk := range splitUTF8(batch, herdrTextChunk) {
 			ctx, cancel := context.WithTimeout(context.Background(), muxTimeout)
 			err = w.rpc.call(ctx, "pane.send_text", map[string]string{"pane_id": w.pane, "text": string(chunk)}, nil)
 			cancel()
 			if err != nil {
 				log.Printf("herdr send_text %s: %v", w.pane, err)
+				// An earlier chunk of the batch reached the pane: whatever
+				// Herdr said of this one (pane_not_found too), the input
+				// was not refused, so no waiter may be told it was
+				if i > 0 {
+					err = errHerdrInputPartial
+				}
 				break
 			}
 		}
