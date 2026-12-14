@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // termote agents job export / import: jobs to do carried to another
@@ -429,6 +430,47 @@ type importedJob struct {
 	Title string `json:"title"`
 }
 
+// wouldJob is a job a dry run would make, its prompt shown cut short so the
+// user sees what an agent would be given before importing it.
+type wouldJob struct {
+	Ref    string `json:"ref"`
+	Title  string `json:"title"`
+	Prompt string `json:"prompt"`
+	// PromptBytes: the whole prompt's size; PromptCut: Prompt is its start.
+	PromptBytes int  `json:"promptBytes"`
+	PromptCut   bool `json:"promptCut,omitempty"`
+}
+
+// The start of a prompt a dry run shows: this many lines, this many runes.
+const (
+	promptPreviewLines = 12
+	promptPreviewRunes = 600
+)
+
+// promptPreview is the start of prompt p, each line without control or
+// hidden characters, and whether it was cut.
+func promptPreview(p string) (string, bool) {
+	lines := strings.Split(p, "\n")
+	cut := len(lines) > promptPreviewLines
+	if cut {
+		lines = lines[:promptPreviewLines]
+	}
+	left := promptPreviewRunes
+	var out []string
+	for _, l := range lines {
+		l = plainText(l)
+		if n := utf8.RuneCountInString(l); n > left {
+			out = append(out, cutRunes(l, left))
+			cut = true
+			break
+		} else {
+			left -= n
+		}
+		out = append(out, l)
+	}
+	return strings.Join(out, "\n"), cut
+}
+
 type skippedJob struct {
 	Ref string `json:"ref"`
 	ID  string `json:"id"`
@@ -649,10 +691,12 @@ func (c *cli) undoImport(port int, made []jobView) {
 // importDryRun prints what an import would do, in the order it would.
 func (c *cli) importDryRun(steps []jobImportStep, skipped []skippedJob, warnings []string, asJSON bool) error {
 	if asJSON {
-		would := []importedJob{}
+		would := []wouldJob{}
 		for _, st := range steps {
 			if st.existing == "" {
-				would = append(would, importedJob{Ref: st.entry.Ref, Title: st.entry.Title})
+				prompt, cut := promptPreview(st.entry.Prompt)
+				would = append(would, wouldJob{Ref: st.entry.Ref, Title: plainText(st.entry.Title), Prompt: prompt,
+					PromptBytes: len(st.entry.Prompt), PromptCut: cut})
 			}
 		}
 		if skipped == nil {
@@ -676,6 +720,19 @@ func (c *cli) importDryRun(steps []jobImportStep, skipped []skippedJob, warnings
 			parts = append(parts, "issue "+plainText(e.Issue.Repo)+"#"+strconv.Itoa(e.Issue.Number))
 		}
 		fmt.Fprintf(c.out, "Would import %s: %s (%s)\n", e.Ref, plainText(e.Title), strings.Join(parts, ", "))
+		prompt, cut := promptPreview(e.Prompt)
+		switch {
+		case e.Prompt == "":
+			fmt.Fprintln(c.out, "    (no prompt)")
+		default:
+			fmt.Fprintln(c.out, "    Prompt:")
+			for _, l := range strings.Split(prompt, "\n") {
+				fmt.Fprintf(c.out, "    | %s\n", l)
+			}
+			if cut {
+				fmt.Fprintf(c.out, "    | … (cut; %d bytes in all)\n", len(e.Prompt))
+			}
+		}
 	}
 	fmt.Fprintf(c.out, "Would import %d job(s), skip %d\n", n, len(skipped))
 	return nil

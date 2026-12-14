@@ -742,7 +742,7 @@ Options of agents (a <pane> is its id or a name only one pane has):
   job import <file | -> [--workspace <id|name>] [--dry-run] [--json]  Make the jobs of an exported
                              file here, each checked first; one already here is skipped, and a
                              failure halfway takes back the jobs it made. --dry-run only says what
-                             it would do
+                             it would do, with the start of each job's prompt
 
 Options of update:
   --version <X.Y.Z>          Update to a specific version

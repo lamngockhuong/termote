@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 const (
@@ -177,5 +178,25 @@ func TestJobTransferEntryFields(t *testing.T) {
 	}
 	if e.Issue == nil || *e.Issue != (jobTransferIssue{Repo: "github.com/o/r", Number: 3}) {
 		t.Errorf("issue %+v", e.Issue)
+	}
+}
+
+func TestJobImportPromptPreview(t *testing.T) {
+	if got, cut := promptPreview("Fix it\n\tthen \x1b[31mtest\u202e"); cut || got != "Fix it\nthen [31mtest" {
+		t.Errorf("short: %q %v", got, cut)
+	}
+	if got, cut := promptPreview(""); cut || got != "" {
+		t.Errorf("empty: %q %v", got, cut)
+	}
+	many := strings.Repeat("line\n", promptPreviewLines+5)
+	if got, cut := promptPreview(many); !cut || strings.Count(got, "\n") != promptPreviewLines-1 {
+		t.Errorf("many lines: %d %v", strings.Count(got, "\n"), cut)
+	}
+	long := strings.Repeat("é", promptPreviewRunes+10)
+	if got, cut := promptPreview(long); !cut || utf8.RuneCountInString(got) != promptPreviewRunes {
+		t.Errorf("long: %d %v", utf8.RuneCountInString(got), cut)
+	}
+	if _, cut := promptPreview(strings.Repeat("a", promptPreviewRunes)); cut {
+		t.Error("exactly the limit is cut")
 	}
 }

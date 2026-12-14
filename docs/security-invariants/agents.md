@@ -1245,8 +1245,12 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   (`TestJobImportUndo`). `job export` and `job import` are refused under `--machine`
   (`TestJobTransferOnMachineRefused`): a scope choice, since `machineHintWriter` rewrites the command
   lines a prompt holds, not a limit of the bridge's writes (`job add --machine` still writes there).
-  The prompts of an imported file come from elsewhere: the agent guide and the orchestrator skill tell
-  an agent to import only when the user asks, after showing the user a `--dry-run`.
+  The prompts of an imported file come from elsewhere: `--dry-run` prints, under each job it would
+  make, the start of its prompt (`promptPreview`: at most 12 lines and 600 runes, each line through
+  `plainText`, marked when cut), and `--json` carries the same start with the prompt's size, so a
+  prompt cannot hide under a harmless title (`TestJobImportPromptPreview`,
+  `TestJobImportChecksBeforeWriting`). The agent guide and the orchestrator skill tell an agent to
+  import only when the user asks, after showing the user that dry run.
 - **Orchestrator asks** (`/api/mux/asks*`, `POST /api/mux/asks/{id}/dismiss` among them,
   `server/ask_store.go`, `server/ask_routes.go`, `server/cli_agents_ask.go`): an ask is `open`,
   `answered` or `dismissed`. The orchestrator's questions for the user live in `jobs.json` (`asks`,

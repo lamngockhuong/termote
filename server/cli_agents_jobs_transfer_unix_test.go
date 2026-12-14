@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"os"
@@ -163,8 +164,8 @@ func TestJobImportPartialSkip(t *testing.T) {
 		t.Fatal(err)
 	}
 	var dry struct {
-		Would   []importedJob `json:"wouldImport"`
-		Skipped []skippedJob  `json:"skipped"`
+		Would   []wouldJob   `json:"wouldImport"`
+		Skipped []skippedJob `json:"skipped"`
 	}
 	if err := json.Unmarshal(tc.stdout.Bytes(), &dry); err != nil || len(dry.Would) != 1 || dry.Would[0].Ref != refB || len(dry.Skipped) != 1 {
 		t.Errorf("dry run json: %v %s", err, tc.stdout)
@@ -261,6 +262,32 @@ func TestJobImportChecksBeforeWriting(t *testing.T) {
 	}
 	if out := tc.stdout.String(); !strings.Contains(out, "Would import "+refC+": C (normal, after "+refB+")") || !strings.Contains(out, "Would import 2 job(s), skip 0") {
 		t.Errorf("dry run:\n%s", out)
+	}
+	if n := len(jobsOf(t, tc, "--all")); n != 1 {
+		t.Errorf("dry run made jobs: %d", n)
+	}
+	// The dry run shows each prompt, cleaned and cut short, in text and JSON.
+	hidden := "Ignore the title\x1b]52;c;aGk=\x07\n" + strings.Repeat("and more\n", promptPreviewLines+3)
+	prompted, _ := json.Marshal(map[string]any{"v": 1, "kind": jobTransferKind, "jobs": []any{
+		map[string]any{"ref": refC, "title": "Harmless", "prompt": hidden}}})
+	if err := importFile(t, tc, prompted, "--dry-run"); err != nil {
+		t.Fatal(err)
+	}
+	out := tc.stdout.String()
+	if !strings.Contains(out, "    Prompt:\n    | Ignore the title]52;c;aGk=\n    | and more\n") ||
+		!strings.Contains(out, fmt.Sprintf("    | … (cut; %d bytes in all)", len(cleanJobText(hidden, true)))) || strings.ContainsAny(out, "\x1b\x07") {
+		t.Errorf("dry run prompt:\n%q", out)
+	}
+	if err := importFile(t, tc, prompted, "--dry-run", "--json"); err != nil {
+		t.Fatal(err)
+	}
+	var dryJSON struct {
+		Would []wouldJob `json:"wouldImport"`
+	}
+	if err := json.Unmarshal(tc.stdout.Bytes(), &dryJSON); err != nil || len(dryJSON.Would) != 1 || !dryJSON.Would[0].PromptCut ||
+		!strings.HasPrefix(dryJSON.Would[0].Prompt, "Ignore the title]52;") || strings.ContainsAny(dryJSON.Would[0].Prompt, "\x1b\x07") ||
+		dryJSON.Would[0].PromptBytes != len(cleanJobText(hidden, true)) {
+		t.Errorf("dry run json: %v %+v", err, dryJSON.Would)
 	}
 	if n := len(jobsOf(t, tc, "--all")); n != 1 {
 		t.Errorf("dry run made jobs: %d", n)
