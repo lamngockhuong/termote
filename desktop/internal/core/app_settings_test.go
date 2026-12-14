@@ -46,7 +46,10 @@ func TestAppSettingsGetDefaults(t *testing.T) {
 		if out["closeToBackground"] != true || out["closeAvailable"] != tc.available || out["platform"] != tc.goos {
 			t.Errorf("%s tray=%v: %v", tc.goos, tc.tray, out)
 		}
-		if len(out) != 8 {
+		if out["zoom"] != float64(1) {
+			t.Errorf("%s: zoom %v", tc.goos, out["zoom"])
+		}
+		if len(out) != 9 {
 			t.Errorf("%s: answers more than its fields: %v", tc.goos, out)
 		}
 		awake, _ := out["awake"].(map[string]any)
@@ -101,26 +104,30 @@ func TestAppSettingsRefuses(t *testing.T) {
 		status       int
 		code         string
 	}{
-		"no token":       {"POST", off, map[string]string{"Content-Type": "application/json"}, 403, "desktop_refused"},
-		"wrong token":    {"POST", off, map[string]string{TokenHeader: "nope", "Content-Type": "application/json"}, 403, "desktop_refused"},
-		"GET no token":   {"GET", "", nil, 403, "desktop_refused"},
-		"other origin":   {"POST", off, jsonHdr("Origin", "https://evil.example"), 403, "desktop_refused"},
-		"cross-site":     {"POST", off, jsonHdr("Sec-Fetch-Site", "cross-site"), 403, "desktop_refused"},
-		"GET cross-site": {"GET", "", withToken("Sec-Fetch-Site", "same-site"), 403, "desktop_refused"},
-		"PUT":            {"PUT", off, jsonHdr(), 405, "bad_request"},
-		"text/plain":     {"POST", off, withToken("Content-Type", "text/plain"), 415, "unsupported"},
-		"no type":        {"POST", off, withToken(), 415, "unsupported"},
-		"too large":      {"POST", `{"closeToBackground":false` + strings.Repeat(" ", maxAppSettingsBody) + `}`, jsonHdr(), 413, "too_large"},
-		"unknown field":  {"POST", `{"closeToBackground":false,"closeHintShown":true}`, jsonHdr(), 400, "bad_settings"},
-		"wrong type":     {"POST", `{"closeToBackground":"no"}`, jsonHdr(), 400, "bad_settings"},
-		"null is kept":   {"POST", `{"closeToBackground":null}`, jsonHdr(), 200, ""},
-		"two values":     {"POST", off + off, jsonHdr(), 400, "bad_settings"},
-		"broken JSON":    {"POST", `{"closeToBackground":`, jsonHdr(), 400, "bad_settings"},
-		"array":          {"POST", `[false]`, jsonHdr(), 400, "bad_settings"},
-		"awake unknown":  {"POST", `{"awake":{"whileWorking":false,"reason":"x"}}`, jsonHdr(), 400, "bad_settings"},
-		"awake state":    {"POST", `{"awakeState":{"holding":true}}`, jsonHdr(), 400, "bad_settings"},
-		"awake string":   {"POST", `{"awake":{"onBattery":"yes"}}`, jsonHdr(), 400, "bad_settings"},
-		"awake array":    {"POST", `{"awake":[true]}`, jsonHdr(), 400, "bad_settings"},
+		"no token":         {"POST", off, map[string]string{"Content-Type": "application/json"}, 403, "desktop_refused"},
+		"wrong token":      {"POST", off, map[string]string{TokenHeader: "nope", "Content-Type": "application/json"}, 403, "desktop_refused"},
+		"GET no token":     {"GET", "", nil, 403, "desktop_refused"},
+		"other origin":     {"POST", off, jsonHdr("Origin", "https://evil.example"), 403, "desktop_refused"},
+		"cross-site":       {"POST", off, jsonHdr("Sec-Fetch-Site", "cross-site"), 403, "desktop_refused"},
+		"GET cross-site":   {"GET", "", withToken("Sec-Fetch-Site", "same-site"), 403, "desktop_refused"},
+		"PUT":              {"PUT", off, jsonHdr(), 405, "bad_request"},
+		"text/plain":       {"POST", off, withToken("Content-Type", "text/plain"), 415, "unsupported"},
+		"no type":          {"POST", off, withToken(), 415, "unsupported"},
+		"too large":        {"POST", `{"closeToBackground":false` + strings.Repeat(" ", maxAppSettingsBody) + `}`, jsonHdr(), 413, "too_large"},
+		"unknown field":    {"POST", `{"closeToBackground":false,"closeHintShown":true}`, jsonHdr(), 400, "bad_settings"},
+		"wrong type":       {"POST", `{"closeToBackground":"no"}`, jsonHdr(), 400, "bad_settings"},
+		"null is kept":     {"POST", `{"closeToBackground":null}`, jsonHdr(), 200, ""},
+		"two values":       {"POST", off + off, jsonHdr(), 400, "bad_settings"},
+		"broken JSON":      {"POST", `{"closeToBackground":`, jsonHdr(), 400, "bad_settings"},
+		"array":            {"POST", `[false]`, jsonHdr(), 400, "bad_settings"},
+		"awake unknown":    {"POST", `{"awake":{"whileWorking":false,"reason":"x"}}`, jsonHdr(), 400, "bad_settings"},
+		"awake state":      {"POST", `{"awakeState":{"holding":true}}`, jsonHdr(), 400, "bad_settings"},
+		"awake string":     {"POST", `{"awake":{"onBattery":"yes"}}`, jsonHdr(), 400, "bad_settings"},
+		"awake array":      {"POST", `{"awake":[true]}`, jsonHdr(), 400, "bad_settings"},
+		"zoom not a level": {"POST", `{"zoom":1.05,"closeToBackground":false}`, jsonHdr(), 400, "bad_settings"},
+		"zoom zero":        {"POST", `{"zoom":0}`, jsonHdr(), 400, "bad_settings"},
+		"zoom too large":   {"POST", `{"zoom":5}`, jsonHdr(), 400, "bad_settings"},
+		"zoom string":      {"POST", `{"zoom":"1.1"}`, jsonHdr(), 400, "bad_settings"},
 	} {
 		status, c, _ := call(tc.method, tc.body, tc.hdr)
 		if status != tc.status || c != tc.code {
@@ -128,7 +135,7 @@ func TestAppSettingsRefuses(t *testing.T) {
 		}
 	}
 	st := store.Load()
-	if !st.App.KeepsRunning() || st.App.CloseHintShown || st.Target != "local" || st.App.Awake != (AwakeSettings{}) {
+	if !st.App.KeepsRunning() || st.App.CloseHintShown || st.Target != "local" || st.App.Awake != (AwakeSettings{}) || st.App.Zoom != nil {
 		t.Fatalf("a refused request changed the settings: %+v", st)
 	}
 }
@@ -173,6 +180,93 @@ func TestAppSettingsAwake(t *testing.T) {
 	}
 	if a := store.App().Awake; !a.Enabled() || a.Battery() || a.WhileWorking == nil || a.OnBattery == nil {
 		t.Fatalf("kept %+v", a)
+	}
+}
+
+// The page sets the interface size: kept, told to the windows, and the
+// other choices stay.
+func TestAppSettingsZoom(t *testing.T) {
+	store, p, call := appSettingsProxy(t, "windows", true)
+	var told []float64
+	p.AppSettings.OnZoom = func(f float64) { told = append(told, f) }
+	jsonHdr := withToken("Content-Type", "application/json")
+	if err := store.SetCloseToBackground(false); err != nil {
+		t.Fatal(err)
+	}
+	status, _, out := call("POST", `{"zoom":1.25}`, jsonHdr)
+	if status != 200 || out["zoom"] != 1.25 || out["closeToBackground"] != false {
+		t.Fatalf("1.25: %d %v", status, out)
+	}
+	if got := store.App().ZoomLevel(); got != 1.25 || len(told) != 1 || told[0] != 1.25 {
+		t.Fatalf("kept %v, told %v", got, told)
+	}
+	// Another field alone keeps the size; 100% is kept as none.
+	if _, _, out := call("POST", `{"closeToBackground":true}`, jsonHdr); out["zoom"] != 1.25 || len(told) != 1 {
+		t.Fatalf("kept size: %v, told %v", out, told)
+	}
+	p.AppSettings.OnZoom = nil
+	if status, _, out := call("POST", `{"zoom":1}`, jsonHdr); status != 200 || out["zoom"] != float64(1) {
+		t.Fatalf("100%%: %d %v", status, out)
+	}
+	if store.App().Zoom != nil {
+		t.Fatalf("100%% kept as %v", *store.App().Zoom)
+	}
+}
+
+func TestAppSettingsZoomSaveFails(t *testing.T) {
+	store, p, call := appSettingsProxy(t, "linux", true)
+	told := 0
+	p.AppSettings.OnZoom = func(float64) { told++ }
+	store.dir = filepath.Join(t.TempDir(), "missing", "dir")
+	if err := os.WriteFile(filepath.Dir(store.dir), []byte("a file"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	status, c, _ := call("POST", `{"zoom":1.1}`, withToken("Content-Type", "application/json"))
+	if status != 500 || c != "save_failed" || told != 0 {
+		t.Fatalf("%d %q, told %d", status, c, told)
+	}
+}
+
+// The keys step the size one level at a time, at the ends it stays, and an
+// odd number in the file steps from the nearest level.
+func TestAppSettingsStepZoom(t *testing.T) {
+	dir := t.TempDir()
+	s := NewSettingsStore(dir)
+	if err := s.SetTarget("local"); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		dir     int
+		level   float64
+		changed bool
+	}{{1, 1.1, true}, {1, 1.25, true}, {-1, 1.1, true}, {0, 1, true}, {0, 1, false}, {-1, 0.9, true}} {
+		level, changed, err := s.StepZoom(tc.dir)
+		if err != nil || level != tc.level || changed != tc.changed {
+			t.Fatalf("step %d: %v %v %v, want %v %v", tc.dir, level, changed, err, tc.level, tc.changed)
+		}
+	}
+	if err := s.SetZoom(2); err != nil {
+		t.Fatal(err)
+	}
+	if level, changed, _ := s.StepZoom(1); level != 2 || changed {
+		t.Fatalf("at the top: %v %v", level, changed)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(`{"target":"local","app":{"zoom":1.3}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.App().ZoomLevel(); got != 1.25 {
+		t.Fatalf("odd level read as %v", got)
+	}
+	if level, _, _ := s.StepZoom(1); level != 1.5 || s.Load().Target != "local" {
+		t.Fatalf("from an odd level: %v %+v", level, s.Load())
+	}
+	s.dir = filepath.Join(dir, "missing")
+	if err := os.WriteFile(s.dir, []byte("a file"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s.dir = filepath.Join(s.dir, "dir")
+	if _, _, err := s.StepZoom(1); err == nil {
+		t.Fatal("saved under a file")
 	}
 }
 

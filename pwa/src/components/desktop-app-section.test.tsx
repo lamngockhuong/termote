@@ -49,6 +49,7 @@ const settings = (o: Partial<DesktopAppSettings> = {}): DesktopAppSettings => ({
   shortcuts: { toggle: '', nextWaiting: '' },
   shortcutState: { toggle: 'none', nextWaiting: 'none' },
   shortcutMode: 'direct',
+  zoom: 1,
   ...o,
 })
 
@@ -169,6 +170,69 @@ describe('DesktopAppSection', () => {
     expect(awakeSwitch(ON_BATTERY).disabled).toBe(true)
     expect(screen.getByRole('alert')).toBeTruthy()
     expect(screen.queryByRole('status')).toBeNull()
+  })
+})
+
+describe('DesktopAppSection: interface size', () => {
+  const button = (name: string) =>
+    screen.getByRole('button', { name }) as HTMLButtonElement
+
+  it('shows the size, with the keys that change it', async () => {
+    mock.read.mockResolvedValue(settings({ zoom: 1.25 }))
+    await show()
+    expect(screen.getByRole('region', { name: 'Interface size' })).toBeTruthy()
+    expect(screen.getByText('125%')).toBeTruthy()
+    expect(
+      screen.getByText(
+        'Ctrl + and Ctrl − change it in every window, Ctrl 0 sets it back.',
+      ),
+    ).toBeTruthy()
+    expect(button('Reset').disabled).toBe(false)
+  })
+
+  it('names Cmd on macOS', async () => {
+    mock.read.mockResolvedValue(settings({ platform: 'darwin' }))
+    await show()
+    expect(screen.getByText(/^Cmd \+ and Cmd −/)).toBeTruthy()
+  })
+
+  it('steps the size up, down and back, showing what the app kept', async () => {
+    mock.read.mockResolvedValue(settings())
+    await show()
+    expect(button('Reset').disabled).toBe(true)
+    mock.change.mockResolvedValue(settings({ zoom: 1.1 }))
+    await act(async () => {
+      fireEvent.click(button('Larger interface'))
+    })
+    expect(mock.change).toHaveBeenLastCalledWith({ zoom: 1.1 })
+    expect(screen.getByText('110%')).toBeTruthy()
+    mock.change.mockResolvedValue(settings({ zoom: 1 }))
+    await act(async () => {
+      fireEvent.click(button('Smaller interface'))
+    })
+    expect(mock.change).toHaveBeenLastCalledWith({ zoom: 1 })
+    mock.change.mockResolvedValue(settings({ zoom: 1.5 }))
+    await act(async () => {
+      fireEvent.click(button('Larger interface'))
+    })
+    mock.change.mockResolvedValue(settings({ zoom: 1 }))
+    await act(async () => {
+      fireEvent.click(button('Reset'))
+    })
+    expect(mock.change).toHaveBeenLastCalledWith({ zoom: 1 })
+    expect(screen.getByText('100%')).toBeTruthy()
+  })
+
+  it('locks the button of an end', async () => {
+    mock.read.mockResolvedValue(settings({ zoom: 0.5 }))
+    await show()
+    expect(button('Smaller interface').disabled).toBe(true)
+    expect(button('Larger interface').disabled).toBe(false)
+    cleanup()
+    mock.read.mockResolvedValue(settings({ zoom: 2 }))
+    await show()
+    expect(button('Larger interface').disabled).toBe(true)
+    expect(button('Smaller interface').disabled).toBe(false)
   })
 })
 

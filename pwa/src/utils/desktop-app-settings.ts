@@ -18,6 +18,25 @@ export interface DesktopAppSettings {
   shortcuts: DesktopShortcuts
   shortcutState: Record<DesktopShortcutAction, DesktopShortcutStatus>
   shortcutMode: DesktopShortcutMode
+  // The interface size of every window, one of DESKTOP_ZOOM_STEPS
+  zoom: number
+}
+
+// The interface sizes the app offers (desktop/internal/core/zoom.go), the
+// smallest first; it refuses any other
+export const DESKTOP_ZOOM_STEPS: readonly number[] = [
+  0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2,
+]
+
+// The size one step from zoom: up when dir > 0, down when dir < 0; the
+// same at an end
+export function nextDesktopZoom(zoom: number, dir: number): number {
+  const i = DESKTOP_ZOOM_STEPS.indexOf(zoom)
+  const j = Math.min(
+    DESKTOP_ZOOM_STEPS.length - 1,
+    Math.max(0, i + Math.sign(dir)),
+  )
+  return DESKTOP_ZOOM_STEPS[j] as number
 }
 
 // The global shortcuts (global_shortcuts.go): a chord per action as
@@ -99,6 +118,7 @@ export interface DesktopAppSettingsChange {
   closeToBackground?: boolean
   awake?: Partial<DesktopAwakeChoices>
   shortcuts?: Partial<DesktopShortcuts>
+  zoom?: number
 }
 
 function obj(v: unknown): Record<string, unknown> {
@@ -152,6 +172,7 @@ function read(d: Record<string, unknown>): DesktopAppSettings {
     shortcutState: readShortcutState(d.shortcutState),
     shortcutMode:
       SHORTCUT_MODES.find((m) => m === d.shortcutMode) ?? 'unsupported',
+    zoom: DESKTOP_ZOOM_STEPS.find((z) => z === d.zoom) ?? 1,
   }
 }
 

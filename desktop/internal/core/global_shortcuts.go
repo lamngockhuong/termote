@@ -190,7 +190,7 @@ const (
 // is CmdOrCtrl, Ctrl the Control key, Alt OptionOrAlt, Meta Super (the
 // Windows key; Cmd on macOS, the same key as Mod there). A chord needs a
 // modifier besides Shift, ends with a key of the allowlist, and is never
-// one of the app's own keys (Reload, Quit); otherwise ErrBadShortcut.
+// one of the app's own keys (appAccels); otherwise ErrBadShortcut.
 func AcceleratorFromChord(chord, goos string) (string, error) {
 	if chord == "" || len(chord) > maxChord {
 		return "", ErrBadShortcut
@@ -241,18 +241,27 @@ func AcceleratorFromChord(chord, goos string) (string, error) {
 		return "", ErrBadShortcut
 	}
 	accel := strings.Join(append(parts, key), "+")
-	if accel == appReloadAccel || accel == appQuitAccel {
+	if appAccels[accel] || goos == "darwin" && accel == appMacFullscreenAccel {
 		return "", ErrBadShortcut
 	}
 	return accel, nil
 }
 
-// The app's own Reload and Quit keys (reloadShortcut and quitShortcut of
-// the main package), as AcceleratorFromChord writes them.
-const (
-	appReloadAccel = "CmdOrCtrl+Shift+R"
-	appQuitAccel   = "CmdOrCtrl+Shift+Q"
-)
+// appAccels are the app's own keys in its windows, as AcceleratorFromChord
+// writes them: Reload and Quit (reloadShortcut and quitShortcut of the main
+// package) and the interface size (its zoom shortcuts; Zoom In is Ctrl+=
+// and Ctrl+Shift+=, which types "+"). Full screen is F11, never a global
+// shortcut (no modifier), and Ctrl+Cmd+F on macOS.
+var appAccels = map[string]bool{
+	"CmdOrCtrl+Shift+R": true,
+	"CmdOrCtrl+Shift+Q": true,
+	"CmdOrCtrl+=":       true,
+	"CmdOrCtrl+Shift+=": true,
+	"CmdOrCtrl+-":       true,
+	"CmdOrCtrl+0":       true,
+}
+
+const appMacFullscreenAccel = "CmdOrCtrl+Ctrl+F"
 
 // chordSymbols are how a key shows in a chord, as the PWA's formatChord
 // shows it.

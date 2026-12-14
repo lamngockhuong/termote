@@ -752,6 +752,7 @@ export default {
   'settings.shortcuts.usedByEditor': 'Trình soạn thảo đang dùng',
   'settings.shortcuts.usedByTerminal': 'Terminal đang dùng',
   'settings.shortcuts.usedForText': 'Dùng để sửa chữ',
+  'settings.shortcuts.usedByApp': 'Ứng dụng desktop đang dùng phím này',
   'settings.shortcuts.alsoUsedBy': '{name} cũng dùng phím này',
   'settings.shortcuts.replacedBy': 'Đã thay bằng phím tắt bạn đặt cho {name}',
   'settings.shortcuts.noKey': 'Không có phím',
@@ -1058,7 +1059,7 @@ export default {
   'settings.signOut.logoutClearButton': 'Đăng xuất và xóa',
   'settings.group.desktopApp': 'Ứng dụng desktop',
   'settings.keywords.desktopApp':
-    'khay hệ thống, chạy nền, đóng cửa sổ, thoát, dock, không cho máy ngủ, ngủ, pin, phím tắt toàn cục, tham số bổ sung, tham số khởi động, flags, model',
+    'khay hệ thống, chạy nền, đóng cửa sổ, thoát, dock, không cho máy ngủ, ngủ, pin, phím tắt toàn cục, tham số bổ sung, tham số khởi động, flags, model, zoom, phóng to, thu nhỏ, cỡ giao diện, cỡ chữ',
   'settings.desktopApp.closeToBackground': 'Vẫn chạy nền khi đóng cửa sổ',
   'settings.desktopApp.closeToBackgroundDesc.tray':
     'Bạn vẫn nhận thông báo và thấy số agent đang chờ. Muốn thoát hẳn, chọn Thoát Termote trong menu của biểu tượng ở khay hệ thống.',
@@ -1067,6 +1068,12 @@ export default {
   'settings.desktopApp.noTray':
     'Desktop của bạn không hiện biểu tượng khay hệ thống, nên đóng cửa sổ sẽ thoát Termote.',
   'settings.desktopApp.error': 'Ứng dụng desktop không phản hồi. Hãy thử lại.',
+  'settings.desktopApp.zoom.title': 'Cỡ giao diện',
+  'settings.desktopApp.zoom.desc':
+    '{mod} + và {mod} − đổi cỡ ở mọi cửa sổ, {mod} 0 đưa về như cũ.',
+  'settings.desktopApp.zoom.smaller': 'Thu nhỏ giao diện',
+  'settings.desktopApp.zoom.larger': 'Phóng to giao diện',
+  'settings.desktopApp.zoom.reset': 'Đặt lại',
   'settings.desktopApp.awake.title': 'Không cho máy ngủ',
   'settings.desktopApp.awake.whileWorking':
     'Không cho máy ngủ khi agent đang làm việc',

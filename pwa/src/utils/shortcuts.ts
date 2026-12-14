@@ -5,6 +5,7 @@
 // change with the keyboard layout's Shift characters.
 
 import type { MessageKey } from '../i18n/messages/en'
+import { isDesktop } from './desktop'
 
 // Every id a command can have, whether or not this pane, backend or role
 // shows it: a saved shortcut is kept or dropped by this list alone, so an
@@ -251,6 +252,32 @@ export function isRefusedChord(
   if (TEXT_KEYS.includes(chord)) return 'settings.shortcuts.usedForText'
 }
 
+// The desktop app's own keys in its windows (desktop/zoom.go, main.go): the
+// interface size, Reload, Quit and full screen. The app takes them before
+// the page sees them, so a shortcut on one would never run.
+const DESKTOP_APP_KEYS = [
+  'Mod+Equal',
+  'Mod+Shift+Equal',
+  'Mod+Minus',
+  'Mod+0',
+  'Mod+Shift+R',
+  'Mod+Shift+Q',
+]
+
+// The message saying a chord is the desktop app's own, in the desktop app
+// only, or undefined. Apart from isRefusedChord on purpose: that one must
+// match the server's check of a proposed setting (chordRefused), which the
+// web app shares.
+export function desktopReservedChord(
+  chord: string,
+  apple: boolean,
+): MessageKey | undefined {
+  if (!isDesktop()) return
+  const full = apple ? 'Mod+Ctrl+F' : 'F11'
+  if (chord === full || DESKTOP_APP_KEYS.includes(chord))
+    return 'settings.shortcuts.usedByApp'
+}
+
 // Keys xterm sends nothing for with Cmd: letters, digits and punctuation
 // (with Cmd it still sends Enter, Backspace, Escape, the arrows, F-keys...)
 const CHARACTER_KEYS = new Set([
@@ -314,7 +341,12 @@ export function readSaved(raw: unknown, apple: boolean): SavedShortcuts {
     if (key === null) entry.key = null
     else if (typeof key === 'string') {
       const chord = parseChord(key)
-      if (chord && !isRefusedChord(chord, apple)) entry.key = chord
+      if (
+        chord &&
+        !isRefusedChord(chord, apple) &&
+        !desktopReservedChord(chord, apple)
+      )
+        entry.key = chord
     }
     if (typeof inTerminal === 'boolean') entry.inTerminal = inTerminal
     if (Object.keys(entry).length) out[id] = entry

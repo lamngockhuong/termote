@@ -4,6 +4,7 @@ import type { MessageKey } from '../i18n/messages/en'
 import {
   changeDesktopAppSettings,
   DESKTOP_SHORTCUT_ACTIONS,
+  DESKTOP_ZOOM_STEPS,
   type DesktopAppSettings,
   type DesktopAppSettingsChange,
   type DesktopAppSettingsError,
@@ -11,6 +12,7 @@ import {
   type DesktopShortcutAction,
   type DesktopShortcutStatus,
   fetchDesktopAppSettings,
+  nextDesktopZoom,
   setDesktopShortcut,
 } from '../utils/desktop-app-settings'
 import { chordFromEvent, formatChord, MODIFIER_CODE } from '../utils/shortcuts'
@@ -222,6 +224,77 @@ function GlobalShortcuts({
   )
 }
 
+// The interface size of every window: smaller, the size now, larger, and
+// back to 100%; the keys that change it in any window under its title
+function ZoomRow({
+  zoom,
+  apple,
+  disabled,
+  onChange,
+}: {
+  zoom: number
+  apple: boolean
+  disabled: boolean
+  onChange: (zoom: number) => void
+}) {
+  const { t } = useT()
+  const titleId = useId()
+  const min = DESKTOP_ZOOM_STEPS[0]
+  const max = DESKTOP_ZOOM_STEPS[DESKTOP_ZOOM_STEPS.length - 1]
+  return (
+    <section
+      aria-labelledby={titleId}
+      className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2"
+    >
+      <div className="min-w-0 flex-1 basis-40">
+        <p
+          id={titleId}
+          className="m-0 block text-[15px] text-fg ui-terminal:font-label ui-terminal:text-[13px]"
+        >
+          {t('settings.desktopApp.zoom.title')}
+        </p>
+        <p className="m-0 text-[12px] text-fg-muted">
+          {t('settings.desktopApp.zoom.desc', { mod: apple ? 'Cmd' : 'Ctrl' })}
+        </p>
+      </div>
+      <div className="flex items-center gap-1">
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={disabled || zoom === min}
+          aria-label={t('settings.desktopApp.zoom.smaller')}
+          onClick={() => onChange(nextDesktopZoom(zoom, -1))}
+        >
+          −
+        </Button>
+        <span
+          aria-live="polite"
+          className="min-w-12 text-center font-ui text-[13px] tabular-nums text-fg"
+        >
+          {Math.round(zoom * 100)}%
+        </span>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={disabled || zoom === max}
+          aria-label={t('settings.desktopApp.zoom.larger')}
+          onClick={() => onChange(nextDesktopZoom(zoom, 1))}
+        >
+          +
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={disabled || zoom === 1}
+          onClick={() => onChange(1)}
+        >
+          {t('settings.desktopApp.zoom.reset')}
+        </Button>
+      </div>
+    </section>
+  )
+}
+
 // One setting: its title, what it does, its switch
 function Row({
   title,
@@ -264,7 +337,8 @@ function Row({
 // Linux without a tray icon the switch is locked, closing quits there.
 // Keeping the computer awake while the agents of this Termote work, on
 // battery too when chosen, with what the app does now under the switches.
-// The global shortcuts' keys, none until chosen.
+// The global shortcuts' keys, none until chosen. The interface size of
+// every window.
 export function DesktopAppSection() {
   const { t } = useT()
   const awakeId = useId()
@@ -346,6 +420,14 @@ export function DesktopAppSection() {
         disabled={!available || busy}
         onChange={(v) => void change({ closeToBackground: v })}
       />
+      {state && (
+        <ZoomRow
+          zoom={state.zoom}
+          apple={state.platform === 'darwin'}
+          disabled={busy}
+          onChange={(zoom) => void change({ zoom })}
+        />
+      )}
       <section aria-labelledby={awakeId} className="flex flex-col">
         <h3
           id={awakeId}
