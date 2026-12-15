@@ -967,4 +967,13 @@ export default {
   'files.worktree.branchLine': 'Nhánh <name></name>',
   'files.worktree.deletes':
     'Dừng terminal của worktree, xóa <name></name> rồi đóng workspace này. File git bỏ qua (.env, node_modules) cũng bị xóa. Nhánh vẫn giữ nguyên.',
+  // Đi tới định nghĩa (Ctrl/Cmd+click vào một tên trong file code)
+  'files.definition.searching': 'Đang tìm định nghĩa…',
+  'files.definition.notFound': 'Không tìm thấy định nghĩa của {name}',
+  'files.definition.busy': 'Server đang bận, hãy thử lại sau giây lát',
+  'files.definition.failed': 'Lúc này không tìm được định nghĩa',
+  'files.definition.list': 'Các định nghĩa của {name}',
+  'files.definition.unverified': 'chưa xác nhận',
+  'files.definition.unverifiedTitle':
+    'Tìm kiếm thấy dòng này, nhưng chưa đọc lại để xác nhận nó khai báo {name}',
 } satisfies Translation<typeof en>

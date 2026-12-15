@@ -111,13 +111,17 @@ export interface FileTab extends TabBase {
   col?: number
   marks?: LineMark[]
   jump?: number
+  // The jump whose line was found in the text shown (a definition, Back,
+  // Forward): right in a draft too, unlike a search result's
+  ownJump?: number
   // A CSV/TSV table's column widths and wrapped columns, with the scroll
   // offset they were left at; another path starts over
   table?: TableLayout
-  // Files of this tab left by following a link, the latest last: Back
-  // returns to them. reveal: a sensitive file the user had chosen to show,
-  // never kept on the device
-  history: { path: string; scrollTop: number; reveal?: boolean }[]
+  // Places of this tab left by following a link or going to a definition,
+  // the latest last: Back returns to them, and puts where it was in
+  // forward for Forward (emptied by the next link or definition followed)
+  history: HistoryEntry[]
+  forward?: HistoryEntry[]
   // A sensitive file the user chose to show; starts over with another path
   reveal: boolean
   // Opens straight into editing: a file this view just created. Dropped
@@ -131,6 +135,35 @@ export interface FileTab extends TabBase {
   // file's folder (root) and whose only file is path. Read only; kept
   // when the root moves, never kept on the device.
   mentioned?: string
+}
+
+// A place a tab was left at: the file, where it was scrolled to, and for
+// a definition followed the line (1-based) and column (UTF-16) clicked.
+// reveal: a sensitive file the user had chosen to show, never kept on the
+// device.
+export interface HistoryEntry {
+  path: string
+  scrollTop: number
+  line?: number
+  col?: number
+  reveal?: boolean
+}
+
+// Places a tab keeps to go back or forward to, at most
+export const HISTORY_MAX = 50
+const capped = (h: HistoryEntry[]) => h.slice(-HISTORY_MAX)
+
+// Where a definition is (line 1-based, col UTF-16 0-based), and where the
+// tab was when it was followed
+export interface JumpTarget {
+  path: string
+  line: number
+  col?: number
+}
+export interface JumpFrom {
+  scrollTop: number
+  line?: number
+  col?: number
 }
 
 export interface FilesState {
@@ -256,9 +289,15 @@ interface Store {
     scrollTop: number,
     opts?: FollowOptions,
   ) => Promise<FollowResult>
-  // Back to the file of this tab a link was followed from, else to the
-  // tree (the tab stays open)
+  // Back to the place of this tab a link or a definition was followed
+  // from, else to the tree (the tab stays open)
   back: () => void
+  // To the place Back last left, if any
+  forward: () => void
+  // Goes to a definition: in the tab shown (a line of the same file too),
+  // in the tab the file has already, or in a new one beside a tab with
+  // unsaved changes. Back returns to from.
+  jumpTo: (to: JumpTarget, from: JumpFrom) => void
   // Where tab id is scrolled to: kept for when it shows again, without
   // telling readers (no render per scroll event)
   setScroll: (id: string, top: number) => void
@@ -562,6 +601,133 @@ function createStore(id: string): Store {
     })
   }
 
+  // Where tab is now, to come back to
+  function placeOf(tab: FileTab): HistoryEntry {
+    return {
+      path: tab.path,
+      scrollTop: tab.scrollTop ?? 0,
+      ...(tab.line !== undefined && { line: tab.line, col: tab.col }),
+      ...(tab.reveal && { reveal: true }),
+    }
+  }
+
+  // The fields of a tab that shows to (a line: moved there again)
+  function showing(to: HistoryEntry | JumpTarget): Partial<FileTab> {
+    return {
+      line: to.line,
+      col: to.line === undefined ? undefined : to.col,
+      marks: undefined,
+      ...(to.line !== undefined && { jump: ++clock, ownJump: clock }),
+      anchor: undefined,
+    }
+  }
+
+  // Back, or Forward: the tab shows the place last left that way, and
+  // where it was goes the other way. When another tab shows that file
+  // meanwhile, that tab shows it, one step less to go here and one more to
+  // come back there; so does a new tab for this one's unsaved changes.
+  function step(way: 'back' | 'forward') {
+    const tab = activeTab(state)
+    if (!tab) return
+    const list = way === 'back' ? tab.history : (tab.forward ?? [])
+    const to = list[list.length - 1]
+    if (!to) {
+      if (way === 'back') set({ activeId: null })
+      return
+    }
+    const rest = list.slice(0, -1)
+    const from = placeOf(tab)
+    const other = state.tabs.find(
+      (t) => t.path === to.path && here(t) && t !== tab,
+    )
+    if (other) {
+      patchTab(tab.id, way === 'back' ? { history: rest } : { forward: rest })
+      patchTab(other.id, {
+        ...(to.line !== undefined && showing(to)),
+        ...(way === 'back'
+          ? { forward: capped([...(other.forward ?? []), from]) }
+          : { history: capped([...other.history, from]) }),
+      })
+      activate(other.id)
+      return
+    }
+    // Unsaved changes stay in view (a key pressed while editing): the
+    // place opens in another tab
+    if (to.path !== tab.path && isDirty(tab)) {
+      patchTab(tab.id, way === 'back' ? { history: rest } : { forward: rest })
+      openByUser(to.path, { line: to.line, col: to.col })
+      const shown = activeTab(state)
+      if (shown && shown.id !== tab.id)
+        patchTab(shown.id, {
+          ...(to.line === undefined && { scrollTop: to.scrollTop }),
+          ...(way === 'back'
+            ? { forward: capped([...(shown.forward ?? []), from]) }
+            : { history: capped([...shown.history, from]) }),
+        })
+      return
+    }
+    patchTab(tab.id, {
+      path: to.path,
+      scrollTop: to.scrollTop,
+      ...showing(to),
+      table: to.path === tab.path ? tab.table : undefined,
+      reveal: to.path === tab.path ? tab.reveal : false,
+      intent: undefined,
+      missing: undefined,
+      history: way === 'back' ? rest : capped([...tab.history, from]),
+      forward: way === 'back' ? capped([...(tab.forward ?? []), from]) : rest,
+    })
+  }
+
+  function jumpTo(to: JumpTarget, from: JumpFrom) {
+    const current = activeTab(state)
+    if (!current) {
+      openByUser(to.path, { line: to.line, col: to.col })
+      return
+    }
+    const entry: HistoryEntry = {
+      path: current.path,
+      scrollTop: from.scrollTop,
+      ...(from.line !== undefined && { line: from.line, col: from.col }),
+      ...(current.reveal && { reveal: true }),
+    }
+    if (to.path === current.path) {
+      patchTab(current.id, {
+        ...showing(to),
+        history: capped([...current.history, entry]),
+        forward: undefined,
+      })
+      return
+    }
+    const elsewhere = state.tabs.find(
+      (t) => t.path === to.path && here(t) && t !== current,
+    )
+    // The file has a tab of its own, or this one has unsaved changes
+    // (kept in view, never hidden behind another file): another tab
+    if (elsewhere || isDirty(current) || current.mentioned) {
+      openByUser(to.path, { line: to.line, col: to.col })
+      const shown = activeTab(state)
+      if (shown && shown.id !== current.id)
+        patchTab(shown.id, {
+          history: capped([...shown.history, entry]),
+          forward: undefined,
+        })
+      return
+    }
+    patchTab(current.id, {
+      path: to.path,
+      scrollTop: undefined,
+      ...showing(to),
+      table: undefined,
+      reveal: false,
+      intent: undefined,
+      missing: undefined,
+      history: capped([...current.history, entry]),
+      forward: undefined,
+    })
+    remember(to.path)
+  }
+
   function close(id: string) {
     const tab = state.tabs.find((t) => t.id === id)
     if (!tab) return
@@ -682,14 +848,15 @@ function createStore(id: string): Store {
       history:
         current.path === target.path
           ? current.history
-          : [
+          : capped([
               ...current.history,
               {
                 path: current.path,
                 scrollTop,
                 ...(current.reveal && { reveal: true }),
               },
-            ],
+            ]),
+      forward: current.path === target.path ? current.forward : undefined,
     })
     remember(target.path)
     return 'opened'
@@ -736,18 +903,19 @@ function createStore(id: string): Store {
 
   // The file from was renamed to to (reveal: shown as sensitive): its tabs
   // show to, keeping their place and pinned state (a tab already on to
-  // closes), Back goes to to, and the tree reads both directories again.
+  // closes), Back and Forward go to to, and the tree reads both
+  // directories again.
   // Tabs kept from another root (pendingRootClose) are another file.
   function renamed(from: string, to: string, reveal: boolean) {
     const mine = (t: FileTab) => t.root === state.root
-    const follow = (t: FileTab) =>
-      mine(t) && t.history.some((e) => e.path === from)
-        ? t.history.map((e) =>
+    const follow = (t: FileTab, list: HistoryEntry[]) =>
+      mine(t) && list.some((e) => e.path === from)
+        ? list.map((e) =>
             e.path === from
               ? { ...e, path: to, ...(reveal && { reveal: true }) }
               : e,
           )
-        : t.history
+        : list
     const r = retargetTabs(
       state.tabs,
       from,
@@ -759,8 +927,12 @@ function createStore(id: string): Store {
     const gone = new Set(r.dropped.map((t) => t.id))
     set({
       tabs: r.tabs.map((t) => {
-        const history = follow(t)
-        return history === t.history ? t : { ...t, history }
+        const history = follow(t, t.history)
+        // Forward goes to to as well
+        const forward = t.forward && follow(t, t.forward)
+        return history === t.history && forward === t.forward
+          ? t
+          : { ...t, history, forward }
       }),
       // A tab dropped for being on to: the moved one shows in its place
       activeId:
@@ -897,36 +1069,9 @@ function createStore(id: string): Store {
     },
     close,
     follow,
-    back() {
-      const tab = activeTab(state)
-      if (!tab) return
-      const prev = tab.history[tab.history.length - 1]
-      if (!prev) {
-        set({ activeId: null })
-        return
-      }
-      // The file went back to has a tab of its own meanwhile: shown there,
-      // this tab stays as it is, one step less to go back
-      const other = state.tabs.find((t) => t.path === prev.path && here(t))
-      if (other) {
-        patchTab(tab.id, { history: tab.history.slice(0, -1) })
-        activate(other.id)
-        return
-      }
-      patchTab(tab.id, {
-        path: prev.path,
-        anchor: undefined,
-        scrollTop: prev.scrollTop,
-        line: undefined,
-        col: undefined,
-        marks: undefined,
-        table: undefined,
-        reveal: false,
-        intent: undefined,
-        missing: undefined,
-        history: tab.history.slice(0, -1),
-      })
-    },
+    back: () => step('back'),
+    forward: () => step('forward'),
+    jumpTo,
     setScroll(id, top) {
       const tab = state.tabs.find((t) => t.id === id)
       if (!tab) return
@@ -1059,6 +1204,11 @@ export function useFiles(paneId: string) {
       [store],
     ),
     back: useCallback(() => store.back(), [store]),
+    forward: useCallback(() => store.forward(), [store]),
+    jumpTo: useCallback(
+      (to: JumpTarget, from: JumpFrom) => store.jumpTo(to, from),
+      [store],
+    ),
     setScroll: useCallback(
       (id: string, top: number) => store.setScroll(id, top),
       [store],

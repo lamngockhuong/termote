@@ -93,6 +93,7 @@ import {
   maxTreeWidth,
 } from '../utils/files-tree-width'
 import { isFocusWindow } from '../utils/focus-mode'
+import { historyKeyOf } from '../utils/history-keys'
 import { keepHtmlPreviews } from '../utils/html-preview'
 import type { LinkPath } from '../utils/markdown-links'
 import {
@@ -279,6 +280,15 @@ const RUN_LOCAL_BODY: Record<LocalRunsWhy, MessageKey> = {
 // files opened from it, one tab each (a tab bar on a desktop, a sheet of open
 // files on a phone). The same component is the mobile view and the desktop
 // panel.
+// The Files view clicked last: a key pressed with nothing focused (the
+// click that went to a definition moves no focus, and opening a file hides
+// the tree) is its own while it shows
+let lastClicked: HTMLElement | null = null
+const shows = (el: HTMLElement) =>
+  el.isConnected &&
+  !el.closest('[hidden], [inert]') &&
+  (typeof el.checkVisibility !== 'function' || el.checkVisibility())
+
 export function FilesView({
   session,
   isMobile,
@@ -795,6 +805,41 @@ function PaneFiles({
         !e.altKey &&
         e.key.toLowerCase() === 'f'
       : !!searchKey && chordFromEvent(e, isApplePlatform()) === searchKey
+  // Back and Forward among the places the tab shown was left at, from
+  // anywhere in Files but a field or a dialog: before the editor, whose
+  // Alt+Left moves by syntax, and the browser, whose Alt+Left leaves the page
+  const historyKey = useRef<(e: globalThis.KeyboardEvent) => void>(undefined)
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      const el = viewRef.current
+      if (e.target !== document.body || !el || el !== lastClicked) return
+      if (shows(el)) historyKey.current?.(e)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      if (lastClicked === viewRef.current) lastClicked = null
+    }
+  }, [])
+  const onHistoryKey = (e: KeyboardEvent | globalThis.KeyboardEvent) => {
+    const way = historyKeyOf(e, isApplePlatform())
+    if (!way || !tab) return
+    const target = e.target as HTMLElement
+    // A text box's keys, and the tab bar's: Alt+Left/Right moves a tab there
+    if (
+      target.closest?.(
+        'input, textarea, select, [role="tablist"], [role="dialog"], [role="alertdialog"], dialog, [inert]',
+      )
+    )
+      return
+    const places = way === 'back' ? tab.history : tab.forward
+    if (!places?.length) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (way === 'back') f.back()
+    else f.forward()
+  }
+  historyKey.current = onHistoryKey
   const onKeyDown = (e: KeyboardEvent) => {
     if (!isSearchKey(e)) return
     const target = e.target as HTMLElement
@@ -1234,6 +1279,10 @@ function PaneFiles({
       className="flex h-full min-h-0 flex-col"
       onDoubleClick={pinIfDoubleClick}
       onKeyDown={onKeyDown}
+      onKeyDownCapture={onHistoryKey}
+      onPointerDownCapture={() => {
+        lastClicked = viewRef.current
+      }}
       onDragOverCapture={onDragOver}
       onDragLeave={onDragLeave}
       onDropCapture={onDrop}
@@ -1536,6 +1585,7 @@ function PaneFiles({
               col={tab.col}
               marks={tab.marks}
               jump={tab.jump}
+              ownJump={tab.ownJump}
               refresh={fileRefresh}
               tableLayout={tab.table}
               onTableLayout={(l) => f.setTableLayout(tab.id, l)}
@@ -1564,6 +1614,9 @@ function PaneFiles({
               }
               onScroll={(top) => f.setScroll(tab.id, top)}
               onCloseTab={() => requestClose(tab.id)}
+              // A file the agent named outside every root has no files to
+              // search around it
+              onDefinition={named ? undefined : f.jumpTo}
               headerExtra={openFiles}
               onRename={
                 canRename && !named

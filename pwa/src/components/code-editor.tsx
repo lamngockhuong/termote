@@ -43,8 +43,10 @@ import { useTheme } from '../contexts/theme-context'
 import type { SyncSide } from '../hooks/use-scroll-sync'
 import { useSettings } from '../hooks/use-settings'
 import { useT } from '../i18n/i18n-context'
+import { goToDefinition } from '../utils/cm-go-to-definition'
 import { loadLanguage } from '../utils/cm-languages'
 import { baseTheme, darkCode, lightCode } from '../utils/cm-theme'
+import { definitionModifier, defLangOf } from '../utils/definition-langs'
 import type { LineMark } from '../utils/file-position'
 import { HIGHLIGHT_MAX_LINE } from '../utils/highlight'
 import { languageFor } from '../utils/highlight-langs'
@@ -93,6 +95,13 @@ export interface CodeEditorProps {
   // An image pasted (alone: a paste with text is text): edit puts text at
   // the cursor, then replaces it (pasteEdit)
   onPasteImage?: (file: File, edit: PasteEdit) => void
+  // Ctrl/Cmd+click on a name of a Go, JavaScript, TypeScript or Python
+  // file: the editor's text, the name's offset and the point clicked
+  onDefinition?: (
+    text: string,
+    pos: number,
+    point: { x: number; y: number },
+  ) => void
 }
 
 // Marks a change made from the props, which onChange is not told about
@@ -253,6 +262,7 @@ export default function CodeEditor({
   hidden = false,
   onSyncSide,
   onPasteImage,
+  onDefinition,
 }: CodeEditorProps) {
   const { t } = useT()
   const label = t('files.editor.text', { path })
@@ -273,6 +283,7 @@ export default function CodeEditor({
     onSelectText,
     hidden,
     onPasteImage,
+    onDefinition,
     t,
   })
   latest.current = {
@@ -285,6 +296,7 @@ export default function CodeEditor({
     onSelectText,
     hidden,
     onPasteImage,
+    onDefinition,
     t,
   }
   // What the editor told onChange last: a render with it is no change
@@ -298,6 +310,7 @@ export default function CodeEditor({
     fontSize: new Compartment(),
     tabs: new Compartment(),
     vim: new Compartment(),
+    definition: new Compartment(),
   })
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: created once; props after that reconfigure it
@@ -315,6 +328,9 @@ export default function CodeEditor({
       drawSelection(),
       dropCursor(),
       EditorState.allowMultipleSelections.of(true),
+      // Alt+click adds a cursor: Ctrl/Cmd+click goes to a definition
+      EditorView.clickAddsSelectionRange.of((e) => e.altKey),
+      c.definition.of([]),
       indentOnInput(),
       bracketMatching(),
       rectangularSelection(),
@@ -464,6 +480,24 @@ export default function CodeEditor({
       live = false
     }
   }, [path])
+
+  // Go to definition, in the languages it knows, while it is offered
+  const definable = !!onDefinition
+  useEffect(() => {
+    const lang = defLangOf(languageFor(path))
+    reconfigure(
+      view.current,
+      parts.current.definition,
+      definable && lang
+        ? goToDefinition({
+            lang,
+            held: definitionModifier,
+            onDefinition: (text, pos, point) =>
+              latest.current.onDefinition?.(text, pos, point),
+          })
+        : [],
+    )
+  }, [path, definable])
 
   useEffect(() => {
     if (!editorVim) return

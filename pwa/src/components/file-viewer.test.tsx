@@ -3536,6 +3536,21 @@ describe('FileViewer at a search result', () => {
     expect(textarea()).toHaveValue('changed')
   })
 
+  it('a line found in the draft itself (a definition, Back) is not told', async () => {
+    mockContent.mockResolvedValue(editable('x\ny'))
+    const view = await startEdit()
+    type('changed\nmore')
+    rerenderAt(view, { canEdit: true, line: 2, jump: 6, ownJump: 6 })
+    expect(view.notify).not.toHaveBeenCalledWith(
+      'Unsaved changes: line 2 may have moved',
+    )
+    // A search result's after it still is
+    rerenderAt(view, { canEdit: true, line: 2, jump: 7, ownJump: 6 })
+    expect(view.notify).toHaveBeenCalledWith(
+      'Unsaved changes: line 2 may have moved',
+    )
+  })
+
   describe('in the desktop editor', () => {
     beforeEach(() => {
       pointer.fine = true

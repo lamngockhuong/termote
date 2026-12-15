@@ -1074,4 +1074,15 @@ export default {
   // terminals first even without force; elsewhere closing the workspace does
   'files.worktree.deletes':
     'Ends its terminals, deletes <name></name> and closes this workspace. Files ignored by git (.env, node_modules) are deleted too. The branch is kept.',
+  // Go to definition (Ctrl/Cmd+click a name in a code file): searching,
+  // nothing found, the list of several. Not checked: a line the search
+  // found that was not read again to check it declares the name.
+  'files.definition.searching': 'Looking for the definition…',
+  'files.definition.notFound': 'No definition of {name} found',
+  'files.definition.busy': 'The server is busy; try again in a moment',
+  'files.definition.failed': "The definition can't be looked for right now",
+  'files.definition.list': 'Definitions of {name}',
+  'files.definition.unverified': 'not checked',
+  'files.definition.unverifiedTitle':
+    'Found by the search, not read to check that it declares {name}',
 } as const

@@ -2830,8 +2830,10 @@ async function filesGet<T>(
   target: FilesTarget,
   op: string,
   query: Record<string, string | undefined>,
+  signal?: AbortSignal,
 ): Promise<T> {
-  const res = await fetch(filesUrl(target, op, query))
+  const url = filesUrl(target, op, query)
+  const res = await (signal ? fetch(url, { signal }) : fetch(url))
   if (!res.ok) throw await requestError(res, true)
   return res.json()
 }
@@ -2869,14 +2871,24 @@ export function fetchFilesTree(
 export function fetchFileContent(
   target: FilesTarget,
   path: string,
-  opts: { root?: string; reveal?: boolean; encoding?: FileEncoding } = {},
+  opts: {
+    root?: string
+    reveal?: boolean
+    encoding?: FileEncoding
+    signal?: AbortSignal
+  } = {},
 ): Promise<FileContent> {
-  return filesGet(target, 'content', {
-    path,
-    root: opts.root,
-    reveal: opts.reveal ? '1' : undefined,
-    encoding: opts.encoding,
-  })
+  return filesGet(
+    target,
+    'content',
+    {
+      path,
+      root: opts.root,
+      reveal: opts.reveal ? '1' : undefined,
+      encoding: opts.encoding,
+    },
+    opts.signal,
+  )
 }
 
 // A save gets longer than a read: up to 6 MiB of JSON from a slow link.
