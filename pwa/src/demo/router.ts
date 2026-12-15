@@ -10,13 +10,19 @@ import type { DemoState } from './state'
 // path segment. Every route the PWA can call is here; one that is not is a
 // bug the demo reports (console.error, which fails the demo's E2E spec).
 
-// What the demo cannot offer: sign-in, pairing, push and image uploads. The
-// snapshot's caps hide them; a call that comes anyway is told so.
+// What the demo cannot offer: sign-in, pairing, push, alert destinations and
+// image uploads. The snapshot's caps hide them; a call that comes anyway is
+// told so.
 const REFUSED: Record<string, Handler> = {
   'POST /logout': unsupported,
   'GET /push/key': unsupported,
   'POST /push/subscribe': unsupported,
   'DELETE /push/subscribe': unsupported,
+  // No outside alert destination: the snapshot never offers it (caps.alertWebhook)
+  'GET /alerts/webhook': unsupported,
+  'PUT /alerts/webhook': unsupported,
+  'DELETE /alerts/webhook': unsupported,
+  'POST /alerts/webhook/test': unsupported,
   'GET /devices': unsupported,
   'POST /devices/pair': unsupported,
   'DELETE /devices/{id}': unsupported,

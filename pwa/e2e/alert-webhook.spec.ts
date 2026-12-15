@@ -84,7 +84,8 @@ test('sends a test to a JSON destination, never showing its URL again', async ({
   const testButton = settings.getByRole('button', { name: 'Send a test' })
   await expect(testButton).toBeEnabled()
   await testButton.click()
-  await expect(settings.getByRole('status')).toHaveText('Sent')
+  // The settings sheet has a live region of its own: pick the test's
+  await expect(settings.getByRole('status').filter({ hasText: 'Sent' })).toBeVisible()
   await expect.poll(() => received.length).toBe(1)
   expect(received[0].path).toBe('/hook')
   expect(received[0].body.type).toBe('test')
