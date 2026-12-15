@@ -1106,6 +1106,14 @@ export default {
   'settings.desktopApp.launchAtLogin.managedByPolicy':
     'Your organization manages this setting.',
   'settings.desktopApp.launchAtLogin.openSettings': 'Open startup settings',
+  'settings.desktopApp.linkHandler': 'termote:// links',
+  'settings.desktopApp.linkHandlerDesc':
+    'A termote:// link opens its tab or pane in this app, on this device only.',
+  'settings.desktopApp.linkHandlerUse': 'Open termote:// links with this copy',
+  'settings.desktopApp.linkHandlerRemove': 'Stop opening them',
+  'settings.desktopApp.linkHandlerThis': 'This copy opens them.',
+  'settings.desktopApp.linkHandlerOther': 'Another app opens them now.',
+  'settings.desktopApp.linkHandlerInstalled': 'Set up by the installer.',
   'settings.desktopApp.launchAtLogin.reason.dev':
     'Not available in a development build.',
   'settings.desktopApp.launchAtLogin.reason.dmg':

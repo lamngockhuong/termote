@@ -3,6 +3,7 @@ package main
 import (
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/lamngockhuong/termote/desktop/internal/core"
 )
@@ -52,7 +53,7 @@ func TestClaimPrimary(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer a.Close()
-	if !claimPrimary(a, "", dir, false) {
+	if !claimPrimary(a, "", dir, false, "") {
 		t.Fatal("the first copy did not run")
 	}
 	var told atomic.Value
@@ -67,7 +68,7 @@ func TestClaimPrimary(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	if claimPrimary(b, "", dir, false) {
+	if claimPrimary(b, "", dir, false, "") {
 		t.Fatal("a second copy ran beside a silent one")
 	}
 	if told.Load() != "vi" {
@@ -82,7 +83,7 @@ func TestClaimPrimary(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	if claimPrimary(c, "", dir, false) || shown.Load() != 1 {
+	if claimPrimary(c, "", dir, false, "") || shown.Load() != 1 {
 		t.Fatalf("second launch: shown %d", shown.Load())
 	}
 }
@@ -97,5 +98,40 @@ func TestSaveLocale(t *testing.T) {
 	d.saveLocale()
 	if core.SavedLocale(d.dir) != "vi" {
 		t.Fatal("not saved")
+	}
+}
+
+// A launch with a link hands it to the running copy and ends; at login a
+// link is never read (the OS's launch at login carries none).
+func TestClaimPrimaryLink(t *testing.T) {
+	dir := t.TempDir()
+	a, err := core.OpenInstanceLock(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	if !claimPrimary(a, "", dir, false, "") {
+		t.Fatal("the first copy did not run")
+	}
+	got := make(chan core.DeepLink, 1)
+	if err := a.ServeOpen(func() bool { return true }, func(l core.DeepLink, _ bool) bool { got <- l; return true }); err != nil {
+		t.Fatal(err)
+	}
+	b, err := core.OpenInstanceLock(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	link := core.DeepLink{Group: "g", Tab: "t", Pane: "p"}
+	if claimPrimary(b, "", dir, false, link.Query()) {
+		t.Fatal("a launch with a link ran beside the first copy")
+	}
+	select {
+	case l := <-got:
+		if l != link {
+			t.Fatalf("%+v", l)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the link never reached the first copy")
 	}
 }

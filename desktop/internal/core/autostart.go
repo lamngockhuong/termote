@@ -217,8 +217,10 @@ func (a *Autostart) Repair() bool {
 
 // AutostartLaunch reports whether this launch is the OS's at login: the
 // flag given, and no update's nonce (a new copy of an update always shows).
+// A launch with an argument that starts with the link scheme never is: a
+// launcher that split a link into arguments must not make it start hidden.
 func AutostartLaunch(args []string, nonce string) bool {
-	if nonce != "" {
+	if nonce != "" || hasLinkArg(args) {
 		return false
 	}
 	for _, a := range args {

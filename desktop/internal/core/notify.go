@@ -386,14 +386,23 @@ func encodeURIComponent(s string) string {
 	return b.String()
 }
 
+// linkSeg is one encoded id of a pane's link.
+const linkSeg = `[A-Za-z0-9%\-_.!~*'()]+`
+
 var (
 	// linkSegRe is one encoded id of a pane's link.
-	linkSegRe = regexp.MustCompile(`^[A-Za-z0-9%\-_.!~*'()]+$`)
-	linkRe    = regexp.MustCompile(`^/(\?machine=[0-9a-f]{16})?(#/s/[A-Za-z0-9%\-_.!~*'()]+/[A-Za-z0-9%\-_.!~*'()]+/[A-Za-z0-9%\-_.!~*'()]+(\?view=chat)?|#/overview\?plan=1)?$`)
+	linkSegRe = regexp.MustCompile(`^` + linkSeg + `$`)
+	// linkRe: the start; a machine's; a pane's, its Chat view too (a
+	// notification's); a tab's or a pane's of a deep link, with one of
+	// LinkViews and local=1 in this order (DeepLink.AppLink); the plan.
+	linkRe = regexp.MustCompile(`^/((\?machine=[0-9a-f]{16})?(#/s/` + linkSeg + `/` + linkSeg + `/` + linkSeg + `(\?view=chat)?` +
+		`|#/overview\?plan=1)?` +
+		`|#/s/` + linkSeg + `/` + linkSeg + `(/` + linkSeg + `)?\?(view=(` + strings.Join(LinkViews, "|") + `)&)?local=1)$`)
 )
 
-// ValidLink reports a link the app may open on a click: one compose makes,
-// a pane's in its Chat view (ChatLinkSuffix) too.
+// ValidLink reports a link the app may open: a notification's (compose), a
+// pane's in its Chat view (ChatLinkSuffix), a waiting agent's in the menu,
+// and a deep link's (DeepLink.AppLink), which never names a machine.
 func ValidLink(link string) bool { return linkRe.MatchString(link) }
 
 type paneNames struct {

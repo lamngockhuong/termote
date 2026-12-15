@@ -42,6 +42,9 @@ SetCompressor /SOLID lzma
 ; Opening the app at login (desktop/internal/core/autostart_windows.go).
 !define RUNKEY "Software\Microsoft\Windows\CurrentVersion\Run"
 !define APPROVEDKEY "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
+; termote:// links (desktop/internal/core/link_handler_windows.go writes the
+; same keys for a zip's copy, from its Settings > Desktop app).
+!define LINKKEY "Software\Classes\termote"
 
 Name "Termote"
 OutFile "${OUTFILE}"
@@ -213,6 +216,11 @@ Section "-Termote" SecMain
   ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
   WriteRegDWORD HKCU "${UNKEY}" "EstimatedSize" $0
   WriteRegDWORD HKCU "${UNKEY}" "DesktopShortcut" 0
+  ; termote:// links open this install: the link is the one argument.
+  WriteRegStr HKCU "${LINKKEY}" "" "URL:Termote link"
+  WriteRegStr HKCU "${LINKKEY}" "URL Protocol" ""
+  WriteRegStr HKCU "${LINKKEY}\DefaultIcon" "" "$INSTDIR\${APPEXE},0"
+  WriteRegStr HKCU "${LINKKEY}\shell\open\command" "" '"$INSTDIR\${APPEXE}" "%1"'
 SectionEnd
 
 Section /o "$(DesktopShortcut)" SecDesktop
@@ -330,6 +338,12 @@ Section "Uninstall"
   ${If} $0 == '"$INSTDIR\${APPEXE}" --autostart'
     DeleteRegValue HKCU "${RUNKEY}" "Termote"
     DeleteRegValue HKCU "${APPROVEDKEY}" "Termote"
+  ${EndIf}
+  ; termote:// links, only when they open this install's exe; another copy's
+  ; (a zip's, registered from its Settings) stays.
+  ReadRegStr $0 HKCU "${LINKKEY}\shell\open\command" ""
+  ${If} $0 == '"$INSTDIR\${APPEXE}" "%1"'
+    DeleteRegKey HKCU "${LINKKEY}"
   ${EndIf}
   RMDir "$INSTDIR"
   ; This install's update marker and results name files that are gone now.

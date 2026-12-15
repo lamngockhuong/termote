@@ -107,9 +107,24 @@ the page there too: the Wails fork `go.mod` replaces it with carries those fixes
 
 Only one copy of the app runs. Opening it again (the launcher, the Start menu, the Dock, the command line)
 shows the running copy's window, even hidden in the tray, and the new launch ends. The two copies speak over a
-socket only the user can open (a named pipe on Windows) with one fixed line, nothing of the launch; a copy that
-holds the app but never answers gets a dialog saying to quit it first (`internal/core/primary*.go`,
-`instance.go`). The Microsoft Store copy and a zip or setup install are two apps here, one running copy each.
+socket only the user can open (a named pipe on Windows) with a fixed show line, or an open line carrying only a
+checked `termote://` link; a copy that holds the app but never answers gets a dialog saying to quit it first
+(`internal/core/primary*.go`, `instance.go`). The Microsoft Store copy and a zip or setup install are two apps
+here, one running copy each.
+
+A `termote://open?group=<g>&tab=<t>[&pane=<p>][&view=<v>][&target=local|wsl:<distro>]` link opens that tab or
+pane in the app, whether the app is closed, open or hidden in the tray: the running copy gets it over the same
+socket, and a launch before the app has started keeps it until the first target is chosen (at most 60 s). It only
+chooses what the app shows: on tmux, a pane in another window or not the focused one is offered in a toast instead,
+because choosing it there moves tmux's focus for every client; its Open button does that. A link to another target
+than the one open (a WSL distro, or this computer) asks first in a native dialog. A link the app does not take
+(another host, an unknown name, a value too long or with a control character) is dropped with one log line that
+holds none of it (`internal/core/deep_link.go`, `deep_link.go`, `pwa/src/utils/deep-link.ts`). The setup, the
+`.deb`/`.rpm`, the macOS bundle and the Store package register the scheme themselves; a zip copy and an AppImage
+register it from Settings > Desktop app > termote:// links, which also removes it again, and only when it runs
+that copy (`internal/core/link_handler*.go`: the key `HKCU\Software\Classes\termote`, or
+`~/.local/share/applications/termote-desktop-appimage.desktop` made the default with `xdg-mime`). A build from
+source never registers.
 
 Settings > Desktop app turns on Open Termote when you log in, off by default. The app then opens hidden at the
 next login, in the tray (Windows, Linux with a tray host) or the Dock (macOS), minimised on Linux without a tray
@@ -388,6 +403,9 @@ with `logs clean --json` after a dialog (`internal/core/logs.go`); Skills runs `
 | `zoom.go`                           | The interface size and full screen keys, the View menu, the size given to every window                          |
 | `internal/core/primary*.go`         | One copy per config folder: `primary.lock`, the socket or pipe another launch asks to show the window on        |
 | `instance.go`                       | That wired to the start: ending a second launch, showing the window, the dialog of a copy that does not answer  |
+| `internal/core/deep_link.go`        | A `termote://` link: the check of every part, the query sent to the running copy, the app's own address of it   |
+| `deep_link.go`                      | That link wired to the app: the one link waiting, the dialog for another target, the page sent to the pane      |
+| `internal/core/link_handler*.go`    | The button that registers the scheme for a zip copy or an AppImage, and the state Settings shows                |
 | `internal/core/autostart*.go`       | Opening at login: each OS's registration, its state read from the OS, the path registered, repair at start      |
 | `internal/core/startup_task*.go`    | The Store copy's opening at login: its StartupTask through WinRT, the states read, waiting for an operation     |
 | `internal/core/activation*.go`      | Whether Windows started the Store copy through that StartupTask: it then opens as with `--autostart`            |

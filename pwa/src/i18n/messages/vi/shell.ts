@@ -400,6 +400,9 @@ export default {
   'shell.link.noChanges': 'File này không có thay đổi',
   'shell.link.noSession': 'Không tìm thấy phiên trong liên kết',
   'shell.link.noPane': 'Không tìm thấy pane trong liên kết',
+  'shell.link.otherWindow':
+    'Mở pane này sẽ chuyển focus của tmux cho mọi client đang gắn vào nó',
+  'shell.link.openPane': 'Mở',
   'shell.link.copied': 'Đã sao chép liên kết',
   'shell.link.copyFailed': 'Không sao chép được liên kết',
   'shell.focus.overview': 'Tổng quan',

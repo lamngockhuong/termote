@@ -1873,14 +1873,29 @@ export default function App({
 
   // A view-only device on tmux watches each session's current window: the
   // server refuses to switch it, so another tab is only explained.
+  // local (a termote:// link): a pane that would move tmux's focus, which
+  // every client shares, is offered rather than selected; its button
+  // selects it as a click would.
+  const selectSessionRef = useRef<typeof selectSession>(undefined as never)
   const selectSession = useCallback(
-    async (id: string, paneId?: string) => {
-      if ((await switchSession(id, paneId)) !== 'view-only') return true
+    async (id: string, paneId?: string, local?: boolean) => {
+      const outcome = local
+        ? await switchSession(id, paneId, true)
+        : await switchSession(id, paneId)
+      if (outcome === 'focus') {
+        showToast(t('shell.link.otherWindow'), 'info', {
+          label: t('shell.link.openPane'),
+          onClick: () => void selectSessionRef.current(id, paneId),
+        })
+        return false
+      }
+      if (outcome !== 'view-only') return true
       showToast(t('shell.viewOnly.follows'), 'info')
       return false
     },
     [switchSession, showToast, t],
   )
+  selectSessionRef.current = selectSession
 
   // The view is kept for the pane, as a link's is: the pane comes up on it
   // once shown, and nothing selects the tab being left again (tmux shares
@@ -2114,7 +2129,7 @@ export default function App({
     const left = currentLinkRef.current
     const hash = window.location.hash
     linkLeftRef.current = left
-    void selectSession(target.id, link.pane).then((shown) => {
+    void selectSession(target.id, link.pane, link.local).then((shown) => {
       linkLeftRef.current = null
       if (shown && currentLinkRef.current !== left) return
       settledHashRef.current = hash

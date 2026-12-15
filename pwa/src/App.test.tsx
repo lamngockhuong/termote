@@ -7148,6 +7148,24 @@ describe('App views, view-only and deep links', () => {
       )
     })
 
+    it('a termote:// link offers a pane that would move the tmux focus', async () => {
+      switchSession.mockResolvedValueOnce('focus')
+      window.history.replaceState(
+        null,
+        '',
+        '/#/s/w1/w1%3At1/w1%3At1%3Ap2?local=1',
+      )
+      render(<App />)
+      const toast = await screen.findByTestId('toast')
+      expect(toast).toHaveTextContent("Opening this pane moves tmux's focus")
+      expect(switchSession).toHaveBeenCalledWith('w1:t1', 'w1:t1:p2', true)
+      // Its button selects it as a click would
+      fireEvent.click(within(toast).getByRole('button', { name: 'Open' }))
+      await waitFor(() =>
+        expect(switchSession).toHaveBeenLastCalledWith('w1:t1', 'w1:t1:p2'),
+      )
+    })
+
     it('a pane that is gone opens its tab and says so', async () => {
       window.history.replaceState(null, '', '/#/s/w1/w1%3At1/gone')
       render(<App />)

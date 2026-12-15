@@ -23,8 +23,11 @@ contents:
     dst: /usr/bin/termote-desktop
     file_info:
       mode: 0755
-  # The same file name as the AppImage's: the badge finds the app by this desktop ID.
-  - src: ${TERMOTE_ROOT}/termote-desktop.desktop
+  # The same file name as the AppImage's: the badge finds the app by this desktop ID. The
+  # package's own entry (termote-desktop-package.desktop) adds the termote:// links' MimeType,
+  # which the AppImage's never declares (its users register it in Settings > Desktop app):
+  # desktop-file-utils' trigger updates the cache of /usr/share/applications, no script runs.
+  - src: ${TERMOTE_DESKTOP_ENTRY}
     dst: /usr/share/applications/termote-desktop.desktop
     file_info:
       mode: 0644

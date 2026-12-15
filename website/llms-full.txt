@@ -897,6 +897,20 @@ Each system keeps one entry for it, in your own profile:
 
 It is not offered for a development build, a copy run from the disk image or from where macOS moved it (App Translocation: move it to Applications first), an extracted AppImage or a copy in the temporary folder. Turn the switch off before deleting a zip copy, an AppImage or the macOS app.
 
+## Opening a pane from a link
+
+[Section titled “Opening a pane from a link”](#opening-a-pane-from-a-link)
+
+A `termote://` link opens a tab or a pane in the app, whether the app is closed, open or hidden in the tray:
+
+```text
+termote://open?group=<group>&tab=<tab>&pane=<pane>&view=chat&target=wsl:Ubuntu
+```
+
+`group` and `tab` are required; `pane`, `view` (`terminal`, `chat`, `files`, `changes` or `tasks`) and `target` (`local`, or `wsl:<distro>` on Windows) are optional. The link only chooses what the app shows, on this device: with tmux, a pane in another window or one that is not the focused pane is not switched to on its own, since that would move tmux’s focus for every client attached to it; a message offers **Open** instead. A link to another target than the one open asks first. A link the app does not take (another host, an unknown name, a value that is too long) is dropped.
+
+The setup, the `.deb`/`.rpm` package, the macOS app and the Microsoft Store app register `termote://` when they are installed. A zip copy or an AppImage registers it from **Settings > Desktop app > termote:// links > Open termote:// links with this copy**, and **Stop opening them** removes it again; it is not offered for a development build, an extracted AppImage or a copy in the temporary folder. The browser asks before it opens the app from a web page.
+
 ## Keeping the computer awake
 
 [Section titled “Keeping the computer awake”](#keeping-the-computer-awake)

@@ -657,11 +657,16 @@ export function useLocalSessions(pollInterval = 5) {
   // Resolves to 'view-only' when a view-only device asked for a tab the
   // server would refuse to switch to (tmux: only each session's current
   // window can be watched); nothing changes then.
+  // local (a termote:// link): never selected on the server, whose tmux
+  // focus every client shares. A tab that is its session's current window,
+  // on its focused pane, is shown as is; anything else resolves to 'focus'
+  // and nothing changes (the caller offers to select it).
   const switchSession = useCallback(
     async (
       sessionId: string,
       paneId?: string,
-    ): Promise<'view-only' | undefined> => {
+      local?: boolean,
+    ): Promise<'view-only' | 'focus' | undefined> => {
       const session = sessions.find((s) => s.id === sessionId)
       if (!session) return
       const isActive = session.id === activeSession?.id
@@ -683,9 +688,11 @@ export function useLocalSessions(pollInterval = 5) {
           ? paneId
           : undefined
       if (isActive && !pane) return
-      if (muxRef.current.caps.role === 'view') {
-        // Moving the focus is a write
-        if (pane || !currentTabsRef.current.has(session.id)) return 'view-only'
+      const viewOnly = muxRef.current.caps.role === 'view'
+      if (viewOnly || local) {
+        // Moving the focus is a write, and a link's to ask for
+        if (pane || !currentTabsRef.current.has(session.id))
+          return viewOnly ? 'view-only' : 'focus'
         // Another session's current window: shown, nothing switched
         selectionVersionRef.current++
         storeSelection({ tabId: session.id, groupId: session.groupId })

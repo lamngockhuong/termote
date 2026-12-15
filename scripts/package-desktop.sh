@@ -123,6 +123,8 @@ darwin)
   short=${VERSION%%-*}
   sed "s|<string>0.0.0</string>|<string>$short</string>|g" desktop/build/darwin/Info.plist >"$app/Contents/Info.plist"
   plutil -lint "$app/Contents/Info.plist" >/dev/null || die "Info.plist does not parse"
+  [ "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw -o - "$app/Contents/Info.plist")" = termote ] ||
+    die "Info.plist does not declare the termote:// links"
   # Ad-hoc, no identity and no key: it seals the bundle so Apple Silicon runs
   # it once Gatekeeper is told to (the app is not notarized).
   codesign --force --deep --sign - "$app"

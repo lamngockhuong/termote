@@ -1,8 +1,11 @@
 package core
 
 import (
+	"errors"
 	"io"
+	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -276,10 +279,10 @@ func TestPrimaryOwnUpdateNotHeld(t *testing.T) {
 
 func TestReadInstanceLine(t *testing.T) {
 	for in, want := range map[string]string{
-		"termote-desktop/1 show\n":       "termote-desktop/1 show",
-		"ok\nmore":                       "ok",
-		"no newline":                     "",
-		string(make([]byte, 256)) + "\n": "",
+		"termote-desktop/1 show\n": "termote-desktop/1 show",
+		"ok\nmore":                 "ok",
+		"no newline":               "",
+		string(make([]byte, instanceMaxLine)) + "\n": "",
 	} {
 		got, err := readInstanceLine(strings.NewReader(in))
 		if got != want || (want == "") != (err != nil) {
@@ -402,4 +405,201 @@ func TestPrimaryClaimQuietHandover(t *testing.T) {
 	if time.Since(start) < claimWaits.handover {
 		t.Fatal("ran during the handover")
 	}
+}
+
+// linkRecorder is a primary's onOpen that keeps the links it took, in order.
+type linkRecorder struct {
+	mu    sync.Mutex
+	links []DeepLink
+	shows []bool
+	// refuse answers false (the copy quits).
+	refuse atomic.Bool
+}
+
+func (r *linkRecorder) open(l DeepLink, show bool) bool {
+	if r.refuse.Load() {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.links, r.shows = append(r.links, l), append(r.shows, show)
+	return true
+}
+
+func (r *linkRecorder) got() ([]DeepLink, []bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.links), slices.Clone(r.shows)
+}
+
+// waitLink waits until the primary took the link want, the last it took.
+func (r *linkRecorder) waitLink(t *testing.T, want DeepLink) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		links, _ := r.got()
+		if len(links) > 0 && links[len(links)-1] == want {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("took %+v, want last %+v", links, want)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// serveLinks makes l the primary of its dir, taking links.
+func serveLinks(t *testing.T, l *InstanceLock) (*atomic.Int32, *linkRecorder) {
+	t.Helper()
+	if got := l.Claim(""); got != ClaimPrimary {
+		t.Fatalf("first copy: %v", got)
+	}
+	var shown atomic.Int32
+	r := &linkRecorder{}
+	if err := l.ServeOpen(func() bool { shown.Add(1); return true }, r.open); err != nil {
+		t.Fatal(err)
+	}
+	return &shown, r
+}
+
+// A launch with a link hands it to the primary, which checks it again; a
+// second within instanceShowGap still opens (the later one), only the window
+// is not brought forward again.
+func TestPrimaryClaimLink(t *testing.T) {
+	shortClaimWaits(t)
+	dir := t.TempDir()
+	a := openLock(t, dir)
+	shown, rec := serveLinks(t, a)
+	first := DeepLink{Group: "$1", Tab: "@1", Pane: "%2", View: "chat"}
+	start := time.Now()
+	if got := openLock(t, dir).ClaimLink(first.Query()); got != ClaimShown {
+		t.Fatalf("launch with a link: %v", got)
+	}
+	if time.Since(start) > claimWaits.answer {
+		t.Fatal("the primary made the launch wait")
+	}
+	rec.waitLink(t, first)
+	second := DeepLink{Group: "$1", Tab: "@3"}
+	time.Sleep(100 * time.Millisecond)
+	if err := sendLaunch(dir, second.Query()); err != nil {
+		t.Fatal(err)
+	}
+	rec.waitLink(t, second)
+	links, shows := rec.got()
+	if len(links) != 2 || !shows[0] || shows[1] {
+		t.Fatalf("links %+v, brought forward %v", links, shows)
+	}
+	if shown.Load() != 0 {
+		t.Fatal("an open line showed the window as a show line")
+	}
+	// Past the gap, the window comes forward again.
+	time.Sleep(instanceShowGap)
+	if err := sendLaunch(dir, first.Query()); err != nil {
+		t.Fatal(err)
+	}
+	rec.waitLink(t, first)
+	if _, shows = rec.got(); !shows[2] {
+		t.Fatal("not brought forward after the gap")
+	}
+}
+
+// An open line whose query is not a link's is dropped, unanswered, as any
+// line a launch does not send; the window does not show.
+func TestPrimaryDropsBadLinks(t *testing.T) {
+	shortClaimWaits(t)
+	dir := t.TempDir()
+	shown, rec := serveLinks(t, openLock(t, dir))
+	for _, q := range []string{"group=g", "group=g&tab=t&file=x", "group=g%00&tab=t", strings.Repeat("a", instanceMaxLine)} {
+		if err := sendOpen(dir, q); !errors.Is(err, errNoOpen) {
+			t.Errorf("%.40q: %v", q, err)
+		}
+	}
+	if links, _ := rec.got(); len(links) != 0 || shown.Load() != 0 {
+		t.Fatalf("took %+v, shown %d", links, shown.Load())
+	}
+}
+
+// A primary from before links closes an open line without a word: the
+// launch then has it show its window, and ends shown.
+func TestPrimaryClaimLinkOldCopy(t *testing.T) {
+	shortClaimWaits(t)
+	dir := t.TempDir()
+	shown := servePrimary(t, openLock(t, dir))
+	if got := openLock(t, dir).ClaimLink(DeepLink{Group: "g", Tab: "t"}.Query()); got != ClaimShown {
+		t.Fatalf("launch: %v", got)
+	}
+	waitShown(t, shown, 1)
+}
+
+// A primary that quits answers busy: the launch keeps trying through the
+// handover's time, and the copy that runs next takes the link.
+func TestPrimaryClaimLinkBusy(t *testing.T) {
+	shortClaimWaits(t)
+	dir := t.TempDir()
+	a := openLock(t, dir)
+	_, rec := serveLinks(t, a)
+	rec.refuse.Store(true)
+	link := DeepLink{Group: "g", Tab: "t"}
+	if err := sendOpen(dir, link.Query()); !errors.Is(err, errBusy) {
+		t.Fatalf("while quitting: %v", err)
+	}
+	// Past the usual wait for an answer, still within the handover's.
+	go func() {
+		time.Sleep(claimWaits.answer + 200*time.Millisecond)
+		a.Close()
+	}()
+	b := openLock(t, dir)
+	if got := b.ClaimLink(link.Query()); got != ClaimPrimary {
+		t.Fatalf("launch while the other quit: %v", got)
+	}
+}
+
+// Busy past the handover's time: the link is dropped, the window shown.
+func TestPrimaryClaimLinkBusyTooLong(t *testing.T) {
+	shortClaimWaits(t)
+	dir := t.TempDir()
+	a := openLock(t, dir)
+	if a.Claim("") != ClaimPrimary {
+		t.Fatal("not primary")
+	}
+	var shown atomic.Int32
+	if err := a.ServeOpen(func() bool { shown.Add(1); return true }, func(DeepLink, bool) bool { return false }); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	if got := openLock(t, dir).ClaimLink(DeepLink{Group: "g", Tab: "t"}.Query()); got != ClaimShown {
+		t.Fatalf("launch: %v", got)
+	}
+	if time.Since(start) < claimWaits.handover {
+		t.Fatal("gave up before the handover's time")
+	}
+	waitShown(t, &shown, 1)
+}
+
+// SendLink waits through a busy primary for the copy that takes over.
+func TestSendLink(t *testing.T) {
+	shortClaimWaits(t)
+	dir := t.TempDir()
+	a := openLock(t, dir)
+	_, old := serveLinks(t, a)
+	old.refuse.Store(true)
+	link := DeepLink{Group: "g", Tab: "t", Pane: "p"}
+	rec := &linkRecorder{}
+	go func() {
+		time.Sleep(150 * time.Millisecond)
+		a.Close()
+		b, err := OpenInstanceLockWait(dir, time.Second)
+		if err != nil || b.Claim("") != ClaimPrimary {
+			t.Error("the new copy did not run")
+			return
+		}
+		t.Cleanup(b.Close)
+		if err := b.ServeOpen(func() bool { return true }, rec.open); err != nil {
+			t.Error(err)
+		}
+	}()
+	if err := SendLink(dir, link.Query()); err != nil {
+		t.Fatal(err)
+	}
+	rec.waitLink(t, link)
 }

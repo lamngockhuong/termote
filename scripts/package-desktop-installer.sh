@@ -223,6 +223,7 @@ linux)
   # are filled in here (the values are this script's own: no | in them).
   sed -e "s|\${TERMOTE_ARCH}|$GOARCH_T|g" -e "s|\${TERMOTE_VERSION}|$core|g" -e "s|\${TERMOTE_PRERELEASE}|$pre|g" \
     -e "s|\${TERMOTE_ROOT}|$app|g" -e "s|\${TERMOTE_ICON_DIR}|$icondir|g" -e "s|\${TERMOTE_LICENSE}|$ROOT/LICENSE|g" \
+    -e "s|\${TERMOTE_DESKTOP_ENTRY}|$ROOT/desktop/build/linux/termote-desktop-package.desktop|g" \
     desktop/build/linux/nfpm.yaml >"$TMP/nfpm.yaml"
   ! grep -q '\${' "$TMP/nfpm.yaml" || die "nfpm.yaml names a variable this script does not fill in"
   for p in deb rpm; do

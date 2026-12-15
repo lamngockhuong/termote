@@ -76,7 +76,9 @@ func main() {
 	// Before any window: this copy's hold on the instance lock, whether it
 	// is the one copy that runs (or shows the running one's window), and
 	// what an update of the app left. The nonce is read first: reading it
-	// removes it from the environment.
+	// removes it from the environment. A termote:// link is the command
+	// line's one argument (Windows, Linux), never read with others.
+	link, hasLink := startLink(os.Args[1:])
 	nonce := core.UpdateNonce()
 	// The OS's launch at login opens hidden, and ends quietly when a copy
 	// runs; an update's new copy never counts as one.
@@ -85,7 +87,11 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if !claimPrimary(lock, nonce, dir, atLogin) {
+	linkQuery := ""
+	if hasLink {
+		linkQuery = link.Query()
+	}
+	if !claimPrimary(lock, nonce, dir, atLogin, linkQuery) {
 		lock.Close()
 		return
 	}
@@ -106,6 +112,11 @@ func main() {
 		lock:      lock,
 		autostart: core.NewAutostart(appVersion),
 		atLogin:   atLogin,
+		ownDistro: ownDistro(runtime.GOOS, os.Getenv),
+	}
+	if hasLink {
+		// Opened once the app runs with a target.
+		d.links.put(link)
 	}
 	installer.BeforeSwap = d.serverRuns
 	d.run(files)
@@ -163,6 +174,10 @@ type desktop struct {
 	// autostart opens the app at login; atLogin: this launch is that one.
 	autostart *core.Autostart
 	atLogin   bool
+	// links holds the termote:// link waiting to open (deep_link.go);
+	// ownDistro is the WSL distro this copy runs in (WSLg), "" for none.
+	links     linkBox
+	ownDistro string
 	handoff   atomic.Pointer[core.Handoff]
 	// sessionEnding: the OS ends the session (Windows logoff or shutdown),
 	// so a ready update is not installed on this quit, and the main window
@@ -241,7 +256,8 @@ func (d *desktop) run(files fs.FS) {
 	d.trayMode = useTray(runtime.GOOS, trayHost(runtime.GOOS, d.atLogin, statusNotifierHost, waitStatusNotifierHost))
 	d.proxy.AppSettings = &core.AppSettingsAPI{Store: d.settings, Tray: d.trayMode,
 		OnZoom:    func(level float64) { go d.applyZoom(level) },
-		Autostart: d.autostart, OpenStartup: startupSettingsOpener(runtime.GOOS)}
+		Autostart: d.autostart, OpenStartup: startupSettingsOpener(runtime.GOOS),
+		Links: core.NewLinkHandler(appVersion)}
 	d.proxy.AutoPair = core.NewAutoPairer(core.RunCommand)
 	d.proxy.OnSignedIn = func() {
 		d.feed.Wake()
@@ -360,6 +376,7 @@ func (d *desktop) run(files fs.FS) {
 		},
 	})
 	d.app.HandleStream(core.StreamName, func(c *application.StreamConn) { d.proxy.ServeStream(c) })
+	d.watchLinks()
 	d.newShortcuts()
 
 	saved := d.settings.Load()
@@ -429,10 +446,13 @@ func (d *desktop) run(files fs.FS) {
 		if d.showPending.Swap(false) {
 			go mainStep(d, stepShow)
 		}
+		// A link given before the app ran opens once its page loads.
+		go d.deliverLink(false)
 		go d.refresh()
 	})
-	// Another launch asks this copy to show its window (primary.go).
-	if err := d.lock.ServeShow(d.showAsked); err != nil {
+	// Another launch asks this copy to show its window, or to open a link
+	// (primary.go).
+	if err := d.lock.ServeOpen(d.showAsked, d.receiveLink); err != nil {
 		log.Printf("instance: no channel for other launches: %v", err)
 	}
 	if err := d.app.Run(); err != nil {
@@ -546,6 +566,8 @@ func (d *desktop) pickTarget(first bool) {
 				if w := d.mainWebview(); first && w != nil {
 					w.Show()
 				}
+				// A link that waited for the choice loads with the start.
+				d.deliverLink(true)
 			}()
 		})
 	}

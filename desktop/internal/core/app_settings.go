@@ -134,6 +134,8 @@ type AppSettingsAPI struct {
 	// opens the OS's own list of startup apps (Windows); nil: none.
 	Autostart   *Autostart
 	OpenStartup func() error
+	// Links is who opens termote:// links; nil: not supported.
+	Links *LinkHandler
 	// goos is the OS the answer names; runtime.GOOS when "".
 	goos string
 }
@@ -163,6 +165,8 @@ type appSettingsView struct {
 	// StartupSettings: the page may ask Go to open the OS's list of
 	// startup apps (openStartupSettings).
 	StartupSettings bool `json:"startupSettings"`
+	// LinkHandler is who opens termote:// links now (link_handler.go).
+	LinkHandler LinkHandlerState `json:"linkHandler"`
 }
 
 // awakeView is the choices of keeping the computer awake, with their
@@ -182,6 +186,9 @@ type appSettingsUpdate struct {
 	LaunchAtLogin     *bool            `json:"launchAtLogin"`
 	// OpenStartupSettings opens the OS's list of startup apps: only true.
 	OpenStartupSettings *bool `json:"openStartupSettings"`
+	// LinkHandler registers this copy to open termote:// links (true), or
+	// removes its registration (false).
+	LinkHandler *bool `json:"linkHandler"`
 }
 
 // shortcutsUpdate is the part of a POST that changes a global shortcut's
@@ -220,11 +227,16 @@ func (a *AppSettingsAPI) view() appSettingsView {
 	if a.Autostart != nil {
 		launch = a.Autostart.State()
 	}
+	links := LinkHandlerUnavailable
+	if a.Links != nil {
+		links = a.Links.State().State
+	}
 	return appSettingsView{
 		LaunchAtLogin:       launch.On(),
 		LaunchAtLoginState:  launch.State,
 		LaunchAtLoginReason: launch.Reason,
 		StartupSettings:     a.OpenStartup != nil,
+		LinkHandler:         links,
 		CloseToBackground:   st.KeepsRunning(),
 		CloseAvailable:      CloseAvailable(a.os(), a.Tray),
 		Platform:            a.os(),
@@ -291,6 +303,25 @@ func (a *AppSettingsAPI) setLaunchAtLogin(w http.ResponseWriter, on bool) bool {
 	return false
 }
 
+// setLinkHandler registers this copy to open termote:// links or removes its
+// registration, and answers an error itself: false then.
+func (a *AppSettingsAPI) setLinkHandler(w http.ResponseWriter, on bool) bool {
+	if a.Links == nil {
+		writeJSONCode(w, http.StatusBadRequest, "bad_settings", "termote:// links are not supported")
+		return false
+	}
+	switch err := a.Links.Set(on); {
+	case err == nil:
+		return true
+	case errors.Is(err, ErrLinkHandlerRefused):
+		writeJSONCode(w, http.StatusBadRequest, "bad_settings", "termote:// links cannot be changed here")
+	default:
+		log.Printf("app settings: termote:// links: %v", err)
+		writeJSONCode(w, http.StatusInternalServerError, "save_failed", "the settings could not be saved")
+	}
+	return false
+}
+
 func (a *AppSettingsAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
@@ -312,6 +343,10 @@ func (a *AppSettingsAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		// Before every other field: a registration that fails changes
 		// nothing else.
 		if in.LaunchAtLogin != nil && !a.setLaunchAtLogin(w, *in.LaunchAtLogin) {
+			return
+		}
+		// Before the other fields, as opening at login.
+		if in.LinkHandler != nil && !a.setLinkHandler(w, *in.LinkHandler) {
 			return
 		}
 		// First: a key refused changes nothing else.
