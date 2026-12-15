@@ -257,7 +257,9 @@ and in the editor. While the key is held, the name under the pointer is underlin
 - One declaration opens at its line, in the same tab. Several show a list: pick one with a click,
   or with ↑/↓ and Enter; Escape closes it. A file past the first 10 is marked `not checked`: its
   line matched the search, but was not read again to confirm it. A single place that is not
-  checked is shown in the list too, rather than opened.
+  checked is shown in the list too, rather than opened. When the search stopped early (too many
+  matching lines, or files it could not finish), the list ends with
+  `Results were cut short; a definition may be missing`, even for a single place.
 - No declaration found shows `No definition of <name> found`. When the server is busy with other
   searches, `The server is busy; try again in a moment`.
 - **Back and Forward**: Alt+← and Alt+→ (Ctrl+- and Ctrl+Shift+- on a Mac) go back to where you
