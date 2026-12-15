@@ -394,4 +394,9 @@ export default {
     'Cần cài Claude Code 2.1.330 trở lên trên máy chạy Termote (trong PATH của Termote)',
   'errors.claude_hook_browser_only':
     'Mục này chỉ bật được từ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp',
+  'errors.alerts_unavailable':
+    'Server này không gửi được cảnh báo tới dịch vụ khác',
+  'errors.invalid_webhook': 'Đích nhận không hợp lệ với dịch vụ này',
+  'errors.webhook_not_configured': 'Chưa lưu đích nhận nào',
+  'errors.webhook_failed': 'Đích nhận không nhận tin thử',
 } satisfies Translation<typeof en>

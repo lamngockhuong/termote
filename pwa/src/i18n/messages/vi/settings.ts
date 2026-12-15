@@ -39,7 +39,7 @@ export default {
     'Dữ liệu & trợ giúp, trợ giúp, cập nhật, phiên bản, nâng cấp, bản phát hành, màn hình chào, hướng dẫn',
   'settings.keywords.layout': 'phiên, thanh bên, nhóm tab, thanh tiêu đề',
   'settings.keywords.notifications':
-    'cảnh báo, huy hiệu, thông báo đẩy, bị kẹt',
+    'cảnh báo, huy hiệu, thông báo đẩy, bị kẹt, webhook, ntfy, slack, discord, telegram',
   'settings.keywords.usage': 'giới hạn gói, chi phí, token, ngữ cảnh',
   'settings.keywords.devices':
     'ghép, trình duyệt đã đăng nhập, đăng xuất, ghép cặp lại, người dùng khác, xóa dữ liệu thiết bị',
@@ -1156,4 +1156,41 @@ export default {
   'settings.skills.uninstallFor': 'Gỡ cho {name}',
   'settings.skills.old':
     'Termote này quá cũ để cài skill từ ứng dụng. Hãy cập nhật nó trước.',
+  'settings.alertWebhook': 'Gửi thêm tới',
+  'settings.alertWebhook.desc':
+    'Server này gửi thêm cảnh báo của agent và job tới một dịch vụ khác',
+  'settings.alertWebhook.keywords':
+    'webhook, ntfy, slack, discord, telegram, json, chat, điện thoại',
+  'settings.alertWebhook.preset.off': 'Tắt',
+  'settings.alertWebhook.preset.ntfy': 'ntfy',
+  'settings.alertWebhook.preset.slack': 'Slack',
+  'settings.alertWebhook.preset.discord': 'Discord',
+  'settings.alertWebhook.preset.telegram': 'Telegram',
+  'settings.alertWebhook.preset.json': 'JSON tới URL bất kỳ',
+  'settings.alertWebhook.warning':
+    'Tin nhắn mang tên máy, workspace, tab, pane và tiêu đề job tới dịch vụ này dưới dạng văn bản thường. Chỉ nên gửi vào kênh hoặc cuộc trò chuyện riêng tư của bạn.',
+  'settings.alertWebhook.url': 'URL webhook',
+  'settings.alertWebhook.token': 'Bot token',
+  'settings.alertWebhook.chatId': 'Chat ID',
+  'settings.alertWebhook.keep': 'Để trống thì giữ giá trị đã lưu',
+  'settings.alertWebhook.ntfyHint':
+    'Server ntfy có mật khẩu thì thêm ?auth=… vào URL. Nên dùng https://.',
+  'settings.alertWebhook.saved': 'Đã lưu: {target}',
+  'settings.alertWebhook.save': 'Lưu',
+  'settings.alertWebhook.test': 'Gửi thử',
+  'settings.alertWebhook.sent': 'Đã gửi',
+  'settings.alertWebhook.lastError': 'Lần gửi gần nhất lỗi: {error} ({ago})',
+  'settings.alertWebhook.unreachable':
+    'Link trong tin nhắn chỉ mở được trên máy này. Hãy mở Termote bằng địa chỉ LAN hoặc Tailscale rồi lưu lại.',
+  'settings.alertWebhook.blocked': 'Cần bạn',
+  'settings.alertWebhook.done': 'Khi xong lượt',
+  'settings.alertWebhook.jobReview': 'Job chờ xem lại',
+  'settings.alertWebhook.jobCiFailed': 'Check không đạt',
+  'settings.alertWebhook.jobMerged': 'Đã merge pull request',
+  'settings.alertWebhook.jobPrReview': 'Pull request có review mới',
+  'settings.alertWebhook.link': 'Link tới pane',
+  'settings.alertWebhook.offTitle': 'Ngừng gửi cảnh báo?',
+  'settings.alertWebhook.offBody':
+    'Đích {preset} đã lưu sẽ bị xóa khỏi server này.',
+  'settings.alertWebhook.offConfirm': 'Ngừng gửi',
 } satisfies Translation<typeof en>
