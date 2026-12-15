@@ -14,6 +14,8 @@ export interface OpenInWindowsTarget {
   reveal: boolean
   // The user confirmed that Windows runs this file as a program
   run?: boolean
+  // Shown selected in Explorer rather than opened
+  select?: boolean
 }
 
 // Why Windows did not open name, from the server's refusal
@@ -51,7 +53,8 @@ export function openInWindowsError(
 }
 
 // Has Windows open the file (or folder) with its default program on the
-// machine the server runs on, then says so: the user may be on another
+// machine the server runs on, or show it selected in Explorer (select),
+// then says so: the user may be on another
 // device and see nothing happen. onRootChanged: a 409 naming the pane's
 // root now. onRunsProgram: Windows would run the file as a program, so the
 // user is asked first, then it is opened again with run.
@@ -71,9 +74,15 @@ export async function openFileInWindows(
         path: file.path || '.',
         reveal: file.reveal,
         ...(file.run ? { run: true } : {}),
+        ...(file.select ? { select: true } : {}),
       },
     )
-    notify(t('files.openWindows.done', { name }), { variant: 'success' })
+    notify(
+      t(file.select ? 'files.openWindows.shown' : 'files.openWindows.done', {
+        name,
+      }),
+      { variant: 'success' },
+    )
   } catch (err) {
     if (
       onRunsProgram &&

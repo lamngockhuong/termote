@@ -213,6 +213,7 @@ func fakeServer() http.Handler {
 	}
 	mux.HandleFunc("/api/mux/panes/{id}/files/html", htmlPreview)
 	mux.HandleFunc("/api/machines/0123456789abcdef/mux/panes/{id}/files/html", htmlPreview)
+	mux.HandleFunc("/api/mux/panes/{id}/files/open-local", fakeOpenLocal)
 	mux.HandleFunc("/api/file", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, "file-content:"+r.URL.Query().Get("p")+":"+r.Header.Get("Cookie"))
 	})
@@ -509,4 +510,36 @@ func readLines(r io.Reader) []string {
 		out = append(out, sc.Text())
 	}
 	return out
+}
+
+// fakeOpenLocal answers files/open-local by the pane's id: "ok" the item
+// at fakeOpenAbs, its path telling what the request carried (query, body,
+// method, Content-Type, Origin); the others each a refusal or a broken
+// answer.
+func fakeOpenLocal(w http.ResponseWriter, r *http.Request) {
+	body, _ := io.ReadAll(r.Body)
+	w.Header().Set("Content-Type", "application/json")
+	switch r.PathValue("id") {
+	case "ok":
+		seen := r.Method + " " + r.Header.Get("Content-Type") + " " + r.Header.Get("Origin") + " " + r.URL.RawQuery + " " + string(body)
+		_ = json.NewEncoder(w).Encode(map[string]string{"path": seen, "abs": fakeOpenAbs, "kind": "file", "id": "1:2"})
+	case "sensitive":
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = io.WriteString(w, `{"code":"sensitive","error":"no"}`)
+	case "moved":
+		w.WriteHeader(http.StatusConflict)
+		_, _ = io.WriteString(w, `{"code":"root_changed","error":"moved","root":"/new/root","extra":"dropped"}`)
+	case "wsl":
+		w.WriteHeader(http.StatusNotImplemented)
+		_, _ = io.WriteString(w, `{"code":"unavailable"}`)
+	case "weird":
+		w.WriteHeader(http.StatusTeapot)
+		_, _ = io.WriteString(w, `{"code":"Not A Code!"}`)
+	case "redirect":
+		w.WriteHeader(http.StatusFound)
+	case "relative":
+		_, _ = io.WriteString(w, `{"path":"a","abs":"a.txt","kind":"file","id":"1:2"}`)
+	default:
+		_, _ = io.WriteString(w, `not json`)
+	}
 }

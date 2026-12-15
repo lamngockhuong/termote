@@ -83,6 +83,11 @@ const mockOpenWindows = vi.fn()
 vi.mock('../utils/open-in-windows', () => ({
   openFileInWindows: (...a: unknown[]) => mockOpenWindows(...a),
 }))
+const mockOpenLocal = vi.fn()
+vi.mock('../utils/desktop-open', () => ({
+  openFileLocally: (...a: unknown[]) => mockOpenLocal(...a),
+  desktopFileManager: async () => 'finder',
+}))
 vi.mock('../utils/highlight', async (orig) => ({
   ...(await orig<typeof import('../utils/highlight')>()),
   highlight: async () => null,
@@ -3541,6 +3546,45 @@ describe('FilesView under WSL', () => {
     })
   })
 
+  it('shows a row or a tab in Explorer', async () => {
+    mockContent.mockResolvedValue({
+      root: ROOT,
+      path: 'README.md',
+      size: 3,
+      text: '# a',
+      hash: 'h',
+      encoding: 'utf-8',
+      editable: true,
+    })
+    await show()
+    fireEvent.click(actions('src'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Show in Explorer' }))
+    expect(mockOpenWindows.mock.calls[0][0]).toEqual({
+      paneId: '%1',
+      root: ROOT,
+      path: 'src',
+      reveal: false,
+      select: true,
+    })
+    fireEvent.click(item('README.md'))
+    await screen.findByTestId('markdown-preview')
+    fireEvent.contextMenu(
+      screen.getByRole('tab', { name: /^README\.md/ }).parentElement as Element,
+      { clientX: 20, clientY: 10 },
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Show in Explorer' }))
+    expect(mockOpenWindows.mock.calls[1][0]).toEqual({
+      paneId: '%1',
+      root: ROOT,
+      path: 'README.md',
+      reveal: false,
+      select: true,
+    })
+    expect(
+      screen.queryByRole('menuitem', { name: 'Open with Default App' }),
+    ).toBeNull()
+  })
+
   it('only copies the Windows path when Windows cannot be reached', async () => {
     const real = mockTree.getMockImplementation()!
     mockTree.mockImplementation(async (...a: [string, string]) => ({
@@ -3553,5 +3597,175 @@ describe('FilesView under WSL', () => {
       screen.getByRole('menuitem', { name: 'Copy Windows path' }),
     ).toBeTruthy()
     expect(openItem()).toBeNull()
+  })
+})
+
+describe('FilesView in the desktop app', () => {
+  const ROOT = '/home/kim/app'
+  beforeEach(() => {
+    vi.stubEnv('MODE', 'desktop')
+    mockOpenLocal.mockReset()
+    HTMLDialogElement.prototype.showModal = vi.fn(function (
+      this: HTMLDialogElement,
+    ) {
+      this.setAttribute('open', '')
+    })
+    HTMLDialogElement.prototype.close = vi.fn()
+    mockTree.mockImplementation(async (_p: string, path: string) => ({
+      root: ROOT,
+      isRepo: true,
+      path,
+      entries: DIRS[path],
+      truncated: false,
+      localOpen: true,
+    }))
+  })
+  afterEach(() => vi.unstubAllEnvs())
+  const actions = (name: string) =>
+    within(item(name)).getByRole('button', { name: `Actions for ${name}` })
+  const closeMenu = () =>
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: 'Escape',
+    })
+  const openItem = () =>
+    screen.queryByRole('menuitem', { name: 'Open with Default App' })
+  const showItem = () =>
+    screen.queryByRole('menuitem', { name: 'Show in Finder' })
+
+  it('opens a file or folder of the tree with the default app, or shows it, never a sensitive one or a link', async () => {
+    const p = await show()
+    fireEvent.click(actions('README.md'))
+    await waitFor(() => expect(showItem()).toBeTruthy())
+    expect(
+      screen.queryByRole('menuitem', { name: 'Open in Windows' }),
+    ).toBeNull()
+    fireEvent.click(openItem() as HTMLElement)
+    expect(mockOpenLocal).toHaveBeenCalledWith(
+      {
+        paneId: '%1',
+        root: ROOT,
+        path: 'README.md',
+        reveal: false,
+        select: false,
+      },
+      p.notify,
+      expect.any(Function),
+      expect.any(Function),
+      expect.any(Function),
+    )
+    fireEvent.click(actions('src'))
+    fireEvent.click(showItem() as HTMLElement)
+    expect(mockOpenLocal.mock.calls[1][0]).toMatchObject({
+      path: 'src',
+      select: true,
+    })
+    for (const name of ['.env', 'link']) {
+      fireEvent.click(actions(name))
+      expect(openItem()).toBeNull()
+      expect(showItem()).toBeNull()
+      closeMenu()
+    }
+  })
+
+  it.each([
+    ['metadata', 'carries settings beside its name'],
+    ['downloaded', 'was downloaded from the internet'],
+    ['other', 'its name or content is not a type known only to be shown'],
+  ] as const)(
+    'asks before the system runs a file (%s), and runs it only on Run',
+    async (why, text) => {
+      const p = await show()
+      const refuse = async (...a: unknown[]) =>
+        (a[4] as (f: unknown, w: string) => void)(a[0], why)
+      mockOpenLocal.mockImplementationOnce(refuse)
+      fireEvent.click(actions('README.md'))
+      await waitFor(() => expect(openItem()).toBeTruthy())
+      fireEvent.click(openItem() as HTMLElement)
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Run this file as a program?',
+      })
+      expect(dialog.textContent).toContain('README.md')
+      expect(dialog.textContent).toContain(text)
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(mockOpenLocal).toHaveBeenCalledOnce()
+
+      mockOpenLocal.mockImplementationOnce(refuse)
+      fireEvent.click(actions('README.md'))
+      fireEvent.click(openItem() as HTMLElement)
+      fireEvent.click(
+        within(
+          await screen.findByRole('dialog', {
+            name: 'Run this file as a program?',
+          }),
+        ).getByRole('button', { name: 'Run' }),
+      )
+      await waitFor(() => expect(mockOpenLocal).toHaveBeenCalledTimes(3))
+      expect(mockOpenLocal.mock.calls[2]).toEqual([
+        {
+          paneId: '%1',
+          root: ROOT,
+          path: 'README.md',
+          reveal: false,
+          select: false,
+          run: true,
+        },
+        p.notify,
+        expect.any(Function),
+        expect.any(Function),
+      ])
+    },
+  )
+
+  it("opens a file tab's file with the default app, or shows it", async () => {
+    mockContent.mockResolvedValue({
+      root: ROOT,
+      path: 'README.md',
+      size: 3,
+      text: '# a',
+      hash: 'h',
+      encoding: 'utf-8',
+      editable: true,
+    })
+    await show()
+    fireEvent.click(item('README.md'))
+    await screen.findByTestId('markdown-preview')
+    const tabMenu = () =>
+      fireEvent.contextMenu(
+        screen.getByRole('tab', { name: /^README\.md/ })
+          .parentElement as Element,
+        { clientX: 20, clientY: 10 },
+      )
+    tabMenu()
+    await waitFor(() => expect(showItem()).toBeTruthy())
+    fireEvent.click(openItem() as HTMLElement)
+    tabMenu()
+    fireEvent.click(showItem() as HTMLElement)
+    expect(mockOpenLocal.mock.calls.map((c) => c[0])).toEqual([
+      {
+        paneId: '%1',
+        root: ROOT,
+        path: 'README.md',
+        reveal: false,
+        select: false,
+      },
+      {
+        paneId: '%1',
+        root: ROOT,
+        path: 'README.md',
+        reveal: false,
+        select: true,
+      },
+    ])
+  })
+
+  it('offers neither outside the desktop app, whatever the server says', async () => {
+    vi.unstubAllEnvs()
+    await show()
+    fireEvent.click(actions('README.md'))
+    expect(openItem()).toBeNull()
+    expect(
+      screen.queryByRole('menuitem', { name: 'Show in Folder' }),
+    ).toBeNull()
   })
 })

@@ -275,6 +275,49 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   control, reserved, invisible or direction characters (the notifications' rule, so a name cannot show
   another extension than it has), at most 200 characters with its extension kept; the page never names the
   path written.
+- **Desktop open with system app** (`desktop/internal/core/open_file*.go`, `pwa/src/utils/desktop-open.ts`,
+  `pwa/src/components/files-view.tsx`, `file-actions-menu.tsx`): Files' **Open with Default App** and **Show in
+  Finder | Explorer | Folder** are offered only when the tree answers `localOpen` (Opening a file with the
+  system's app in [files-read](files-read.md): the desktop socket, not the bridge, full role, a server on the
+  host) and the page is the desktop build, never for a sensitive file not shown nor a path the tree reads
+  through a link. `POST /desktop/open-file` `{pane, place, root, path, reveal, run, select}`: token, Origin and
+  `Sec-Fetch-Site` as every `/desktop/*` route, POST and `application/json` only, 16 KiB, no unknown field
+  (400); `pane` a pane id as the held reply takes it (`validPaneID`), `place` `[A-Za-z0-9_-]{1,64}`, `root`
+  and `path` non-empty, at most 4096 bytes, valid UTF-8, no NUL or line break (400). No target → 503
+  `desktop_unreachable`; a target other than this computer's (WSL) → 409 `use_windows`; one open at a time
+  (429 `busy`); 20 s for the server and the opener. The app posts `files/open-local` itself, with its cookie
+  and the server's own Origin, the root and Place in the query; a refusal reaches the page as its status, its
+  code when it is a word and the `root` of a 409, nothing else of the body; the server's 501 (a server under
+  WSL) → 409 `use_windows`. The path opened is only the answer's `abs`, which must be absolute, at most 4096
+  bytes, valid UTF-8, without NUL or a line break, `kind` `file` or `dir`, `id` two decimal numbers, else 502
+  `open_failed`. Right before the opener runs the app opens `abs` itself and refuses it (409 `changed`) unless
+  it is still that item: on macOS and Linux `open(O_NOFOLLOW|O_NONBLOCK)` then `fstat` (a link, a FIFO,
+  another device and inode or kind refused); on Windows a handle opened with `FILE_FLAG_OPEN_REPARSE_POINT`
+  (any reparse point refused), its volume serial, file index and kind. Unless `run` or `select`, what the
+  name does not show asks the user (403 `runs_program` with `why`; the page asks **Run this file as a
+  program?**, Cancel focused, and posts again once with `run`): on macOS, read on that descriptor
+  (`fgetxattr`), `com.apple.FinderInfo` with the bundle or alias flag, or on a file a type or creator code
+  (a short one counts), a non-empty `com.apple.ResourceFork` or `com.apple.LaunchServices.OpenWith`
+  (`metadata`), `com.apple.quarantine` (`downloaded`); on Linux a file's first 4 KiB read from that
+  descriptor: ELF, `#!`, `MZ`, a Java class, a first group `[Desktop Entry]`, `[KDE Desktop Entry]`,
+  `[Desktop Action`, `[Flatpak Ref]` or `[Flatpak Repo]` (`content`), so `application/x-executable`,
+  `x-shellscript`, `x-desktop` and the like ask whatever the name. The openers, argv only, never a shell,
+  `ShellExecute` or PATH, cwd `/` (Windows: the system directory), the app's environment, an exit status
+  read (except Explorer's) for at most 10 s, after which one still running is left to end: macOS
+  `/usr/bin/open <abs>` or `open -R <abs>` (`abs` starts with `/`, never an option); Linux the portal's
+  `org.freedesktop.portal.OpenURI.OpenFile` (`OpenDirectory` to show) with that descriptor, so nothing reads
+  the path again; only when there is no session bus, portal or method, `gio open`, else `xdg-open`, from
+  `/usr/bin` or `/bin`, after an `lstat` of `abs` matches the id once more (to show: the file manager's
+  `org.freedesktop.FileManager1.ShowItems` with an escaped `file://` URI, else the folder holding it opened
+  the same way); a portal that refused or did not answer is the answer, never passed by; Windows
+  `<GetWindowsDirectory>\explorer.exe` with a command line written by the app, the path quoted as an argument
+  of its own after `/select,` (Explorer drops `/select,` from a quoted argument; a path holding `"` refused).
+  An opener's error goes to the app's log only; the page gets 500 `open_failed`, never its words. Not covered: on macOS and
+  Windows, and on Linux without a portal, the opener reads the path again after the check, so a swap in that
+  gap is opened (as files/open-windows); what changes after the read (a folder's contents, a file's bytes or
+  attributes, LaunchServices' own database or a handler chosen for the type, a type's app picked by content
+  on Linux where the name is viewable) is the system's, as when the user opens the file themselves; a file
+  manager showing a folder draws thumbnails of what it holds.
 - **Desktop remote images** (`desktop/internal/core/remote_image.go`, `pwa/src/utils/desktop-image.ts`,
   `pwa/src/hooks/use-markdown-image.ts`, `pwa/src/components/markdown-preview.tsx`): an https image of another
   host that a previewed Markdown file names stays a link until the user presses **Show images from other hosts**

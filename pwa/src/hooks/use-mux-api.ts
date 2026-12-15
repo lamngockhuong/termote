@@ -2616,6 +2616,9 @@ export interface FilesTree {
   windowsRoot?: string
   // files/open-windows works for this client (WSL with interop, full role)
   windowsOpen?: boolean
+  // files/open-local works for this client: the desktop app on the machine
+  // the server runs on (its desktop socket), full role, not under WSL
+  localOpen?: boolean
 }
 
 // The encodings the server reads and saves a text file in. The PWA only
@@ -3093,13 +3096,20 @@ export async function renameFile(
 }
 
 // Has Windows open the file or folder path under root with its default
-// program, on the machine the server runs on (WSL). A refusal is a
+// program, on the machine the server runs on (WSL), or show it selected in
+// Explorer (select). A refusal is a
 // RequestError with the server's code (unavailable, sensitive, not_allowed,
 // symlink, not_file, windows_name, runs_program without run, busy), a 404
 // once the file is gone, or a 409 with the root once it moved.
 export async function openInWindows(
   target: FilesTarget,
-  open: { root: string; path: string; reveal: boolean; run?: boolean },
+  open: {
+    root: string
+    path: string
+    reveal: boolean
+    run?: boolean
+    select?: boolean
+  },
 ): Promise<void> {
   const { root, ...body } = open
   const res = await fetch(filesUrl(target, 'open-windows', { root }), {

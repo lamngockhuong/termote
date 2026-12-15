@@ -9,6 +9,7 @@ import type { MessageKey } from '../i18n/messages/en'
 import { isAbsolutePath, underRoot } from '../utils/chat-file-links'
 import type { TableOp } from '../utils/csv-edits'
 import type { Delimiter } from '../utils/csv-parse'
+import { isDesktop } from '../utils/desktop'
 import { isFileEncoding } from '../utils/file-encoding'
 import { formatMarks, type LineMark } from '../utils/file-position'
 import {
@@ -145,6 +146,9 @@ export interface FilesState {
   // may have Windows open a file there
   windowsRoot?: string
   windowsOpen?: boolean
+  // The desktop app may have the system open a file there, or show it in
+  // the file manager (files/open-local)
+  localOpen?: boolean
   // Directories read so far, by path ("" is the root)
   dirs: Record<string, DirState>
   expanded: Record<string, boolean>
@@ -408,6 +412,7 @@ function createStore(id: string): Store {
       isRepo: tree.isRepo,
       windowsRoot: tree.windowsRoot,
       windowsOpen: !!tree.windowsOpen,
+      localOpen: !!tree.localOpen && isDesktop(),
     })
     setDir(path, {
       entries: tree.entries,

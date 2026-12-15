@@ -177,6 +177,8 @@ When the server runs under WSL (natively, not in the container), the menus add:
   it with the program it uses for that type, on the computer the server runs on, as if you opened
   it in Explorer. It needs a full device and WSL interop turned on, and is never offered for a
   [machine](/usage/machines/) reached over SSH.
+- **Show in Explorer**, beside it: Explorer opens the folder holding the file or folder, with it
+  selected. Nothing is run, so it never asks first.
 
 Text, code, PDF files and pictures open at once. A file of any other type may be run by Windows
 as a program (a script, an Office file that fetches a template, a page a browser opens), so
@@ -184,6 +186,25 @@ Termote first asks **Run this file as a program?**, with **Run** and **Cancel**.
 that is not shown, a path through a link, a name Windows reads differently (with `\` or a comma)
 and a folder holding shortcuts or `desktop.ini` files Windows could follow to another computer are
 never opened; a toast says why.
+
+### In the desktop app
+
+In the [desktop app](/installation/desktop/), when the server runs on the same computer as the app
+(not in WSL, not a [machine](/usage/machines/) reached over SSH), a file's or folder's row and its tab
+add:
+
+- **Open with Default App**: the system opens it with the app it uses for that type, as a double
+  click in the file manager does.
+- **Show in Finder** (macOS), **Show in Explorer** (Windows) or **Show in Folder** (Linux): the file
+  manager opens the folder holding it, with it selected.
+
+A file the system may run as a program is asked about first with **Run this file as a program?**,
+**Run** and **Cancel**: on Windows the types above; on macOS and Linux a name without an extension, a
+file with an execute bit, a type not known only to be shown, and also, on macOS, a file or folder
+that carries a bundle flag, an app chosen for it alone or was downloaded from the internet, and on
+Linux a file that is a program, a script or a `.desktop` launcher by its content, whatever its name.
+A sensitive file that is not shown and a path through a link are never opened, and an item swapped
+for another since Termote checked it is not opened either. Both need a full device.
 
 ## Open Files as Tabs
 

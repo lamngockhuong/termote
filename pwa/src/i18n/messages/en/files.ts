@@ -257,9 +257,29 @@ export default {
   'files.actions.notPasteable':
     "This path has a line break or a quote; it can't be typed into the terminal",
   'files.actions.openWindows': 'Open in Windows',
+  'files.actions.showWindows': 'Show in Explorer',
+  'files.actions.openLocal': 'Open with Default App',
+  'files.actions.showInFinder': 'Show in Finder',
+  'files.actions.showInExplorer': 'Show in Explorer',
+  'files.actions.showInFolder': 'Show in Folder',
+  // The desktop app opening a file with the system's app
+  // (utils/desktop-open.ts)
+  'files.openLocal.failed': 'The system could not open {name}',
+  'files.openLocal.useWindows':
+    'This server runs in WSL: use Open in Windows for its files',
+  'files.openLocal.unavailable': "This app can't open files on this system",
+  'files.openLocal.changed':
+    '{name} changed since it was checked; not opened. Try again',
+  'files.openLocal.askRunBody':
+    "Your system may run <name></name> as a program with your account's access, not just show it: its name or content is not a type known only to be shown. Run it only if you trust it.",
+  'files.openLocal.askRunMetadata':
+    "<name></name> carries settings beside its name (a bundle, a file type, an app chosen for it) that may make your system run it as a program with your account's access. Run it only if you trust it.",
+  'files.openLocal.askRunDownloaded':
+    "<name></name> was downloaded from the internet, and your system may run it as a program with your account's access. Run it only if you trust it.",
   // Windows opening a file for the Files view (utils/open-in-windows.ts)
   'files.openWindows.done': 'Opened {name} in Windows',
   'files.openWindows.failed': 'Windows could not open {name}',
+  'files.openWindows.shown': 'Showed {name} in Explorer',
   'files.openWindows.unavailable':
     "Windows can't be reached from this server (WSL interop is off)",
   'files.openWindows.sensitive': '{name} may contain secrets; not opened',
