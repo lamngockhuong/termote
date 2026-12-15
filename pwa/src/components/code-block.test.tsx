@@ -792,7 +792,57 @@ describe('CodeBlock go to definition', () => {
     expect(onDefinition).toHaveBeenCalledWith(
       { line: 2, col: 9, offset: 16 + 9 },
       { x: 3, y: 4 },
+      false,
     )
+  })
+
+  it('Ctrl+Shift+click and a middle click open it in a new tab', () => {
+    vi.useFakeTimers()
+    const { onDefinition, frame } = setup()
+    at(2, 9)
+    expect(press(frame, { shiftKey: true })).toBe(false)
+    expect(onDefinition).toHaveBeenLastCalledWith(
+      { line: 2, col: 9, offset: 16 + 9 },
+      { x: 3, y: 4 },
+      true,
+    )
+    // The middle button's own (autoscroll, its click) is the page's no more
+    expect(press(frame, { button: 1, ctrlKey: false })).toBe(false)
+    expect(onDefinition).toHaveBeenCalledTimes(2)
+    expect(onDefinition).toHaveBeenLastCalledWith(
+      { line: 2, col: 9, offset: 16 + 9 },
+      { x: 3, y: 4 },
+      true,
+    )
+    expect(fireEvent.mouseUp(frame, { button: 1 })).toBe(false)
+    fireEvent(frame, new MouseEvent('auxclick', { bubbles: true, button: 1 }))
+    vi.runAllTimers()
+    vi.useRealTimers()
+  })
+
+  it('a middle click goes to the definition while text is selected too', () => {
+    vi.useFakeTimers()
+    const { onDefinition, frame } = setup()
+    const code = frame.querySelector('[data-line="1"] code') as HTMLElement
+    getSelection()?.selectAllChildren(code)
+    at(2, 9)
+    press(frame, { button: 1, ctrlKey: false })
+    expect(onDefinition).toHaveBeenCalledTimes(1)
+    getSelection()?.removeAllRanges()
+    vi.runAllTimers()
+    vi.useRealTimers()
+  })
+
+  it('reads the file as the pointer moves, so a middle click on a keyword finds no name', async () => {
+    const { onDefinition, frame } = setup()
+    at(1, 2)
+    // No key held: nothing underlined, but the tree is read
+    fireEvent.mouseMove(frame)
+    const read = vi.mocked(parseCode).mock.results.at(-1)
+    expect(read).toBeDefined()
+    await read?.value
+    press(frame, { button: 1, ctrlKey: false })
+    expect(onDefinition).not.toHaveBeenCalled()
   })
 
   it('takes the point from caretRangeFromPoint where that is what the browser has', () => {
@@ -808,6 +858,7 @@ describe('CodeBlock go to definition', () => {
     expect(onDefinition).toHaveBeenCalledWith(
       { line: 1, col: 7, offset: 7 },
       { x: 3, y: 4 },
+      false,
     )
   })
 
@@ -816,8 +867,10 @@ describe('CodeBlock go to definition', () => {
     await parsed(frame)
     at(2, 9)
     press(frame, { ctrlKey: false })
-    press(frame, { shiftKey: true })
-    press(frame, { button: 1 })
+    press(frame, { ctrlKey: false, shiftKey: true })
+    // Alt with it, the right button
+    press(frame, { altKey: true })
+    press(frame, { button: 2 })
     // On a keyword, between two names, on an empty line, in the gutter
     at(1, 2)
     press(frame)

@@ -46,7 +46,11 @@ import { useT } from '../i18n/i18n-context'
 import { goToDefinition } from '../utils/cm-go-to-definition'
 import { loadLanguage } from '../utils/cm-languages'
 import { baseTheme, darkCode, lightCode } from '../utils/cm-theme'
-import { definitionModifier, defLangOf } from '../utils/definition-langs'
+import {
+  definitionClick,
+  definitionModifier,
+  defLangOf,
+} from '../utils/definition-langs'
 import type { LineMark } from '../utils/file-position'
 import { HIGHLIGHT_MAX_LINE } from '../utils/highlight'
 import { languageFor } from '../utils/highlight-langs'
@@ -96,11 +100,13 @@ export interface CodeEditorProps {
   // the cursor, then replaces it (pasteEdit)
   onPasteImage?: (file: File, edit: PasteEdit) => void
   // Ctrl/Cmd+click on a name of a Go, JavaScript, TypeScript or Python
-  // file: the editor's text, the name's offset and the point clicked
+  // file: the editor's text, the name's offset and the point clicked;
+  // newTab for Ctrl/Cmd+Shift+click and a middle click
   onDefinition?: (
     text: string,
     pos: number,
     point: { x: number; y: number },
+    newTab: boolean,
   ) => void
 }
 
@@ -492,8 +498,9 @@ export default function CodeEditor({
         ? goToDefinition({
             lang,
             held: definitionModifier,
-            onDefinition: (text, pos, point) =>
-              latest.current.onDefinition?.(text, pos, point),
+            click: definitionClick,
+            onDefinition: (text, pos, point, newTab) =>
+              latest.current.onDefinition?.(text, pos, point, newTab),
           })
         : [],
     )

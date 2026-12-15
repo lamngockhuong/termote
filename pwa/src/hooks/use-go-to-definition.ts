@@ -5,7 +5,7 @@ import {
   type DefLocation,
   findDefinition,
 } from '../utils/definition-find'
-import type { JumpFrom } from './use-files'
+import type { JumpFrom, JumpOptions } from './use-files'
 import { type FilesTarget, RequestError } from './use-mux-api'
 import { useSettings } from './use-settings'
 
@@ -25,6 +25,8 @@ export type DefinitionView =
       locations: DefLocation[]
       point: ScreenPoint
       from: JumpFrom
+      // Where the one picked opens (a new tab)
+      opts?: JumpOptions
       // The search stopped early: said under the list
       partial?: boolean
     }
@@ -34,8 +36,8 @@ interface Options {
   root?: string
   path: string
   notify: (message: string) => void
-  // Goes to a declaration, from where the user clicked
-  onGo: (to: DefLocation, from: JumpFrom) => void
+  // Goes to a declaration, from where the user clicked (in a new tab)
+  onGo: (to: DefLocation, from: JumpFrom, opts?: JumpOptions) => void
   // The network, replaced in tests
   deps?: DefDeps
 }
@@ -71,7 +73,13 @@ export function useGoToDefinition({
   useEffect(() => cancel, [cancel])
 
   const run = useCallback(
-    async (text: string, pos: number, point: ScreenPoint, from: JumpFrom) => {
+    async (
+      text: string,
+      pos: number,
+      point: ScreenPoint,
+      from: JumpFrom,
+      opts?: JumpOptions,
+    ) => {
       running.current?.abort()
       const abort = new AbortController()
       running.current = abort
@@ -100,9 +108,17 @@ export function useGoToDefinition({
         // One place read and checked goes straight there; one the search
         // alone found, or a search cut short, is shown first, to be picked
         if (locations.length === 1 && locations[0].verified && !partial)
-          latest.current.onGo(locations[0], from)
+          latest.current.onGo(locations[0], from, opts)
         else if (locations.length)
-          setView({ kind: 'list', name, locations, point, from, partial })
+          setView({
+            kind: 'list',
+            name,
+            locations,
+            point,
+            from,
+            opts,
+            partial,
+          })
         else
           latest.current.notify(
             latest.current.t(
@@ -133,7 +149,7 @@ export function useGoToDefinition({
   const pick = useCallback((loc: DefLocation) => {
     const v = shown.current
     setView(undefined)
-    if (v?.kind === 'list') latest.current.onGo(loc, v.from)
+    if (v?.kind === 'list') latest.current.onGo(loc, v.from, v.opts)
   }, [])
 
   return { run, view, cancel, pick }

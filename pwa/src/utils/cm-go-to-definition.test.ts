@@ -26,6 +26,16 @@ function setup() {
         goToDefinition({
           lang: 'js',
           held: (e) => e.ctrlKey,
+          click: (e) =>
+            e.altKey
+              ? null
+              : e.button === 1
+                ? 'newTab'
+                : e.button === 0 && e.ctrlKey
+                  ? e.shiftKey
+                    ? 'newTab'
+                    : 'here'
+                  : null,
           onDefinition,
         }),
       ],
@@ -124,25 +134,75 @@ describe('goToDefinition', () => {
     const { view, onDefinition } = setup()
     const e = mouse(view, 'mousedown', at(valueUse + 1), { ctrlKey: true })
     expect(e.defaultPrevented).toBe(true)
-    expect(onDefinition).toHaveBeenCalledWith(TEXT, valueUse, {
-      x: at(valueUse + 1),
-      y: 5,
-    })
+    expect(onDefinition).toHaveBeenCalledWith(
+      TEXT,
+      valueUse,
+      { x: at(valueUse + 1), y: 5 },
+      false,
+    )
     expect(view.state.selection.ranges).toHaveLength(1)
     expect(view.state.selection.main.head).toBe(3)
   })
 
-  it('leaves any other click to the editor', () => {
+  it('Ctrl+Shift+click opens it in a new tab', () => {
     const { view, onDefinition } = setup()
-    // No modifier, or another one with it
-    mouse(view, 'mousedown', at(valueUse + 1))
-    mouse(view, 'mousedown', at(valueUse + 1), {
+    const e = mouse(view, 'mousedown', at(valueUse + 1), {
       ctrlKey: true,
       shiftKey: true,
     })
+    expect(e.defaultPrevented).toBe(true)
+    expect(onDefinition).toHaveBeenCalledWith(
+      TEXT,
+      valueUse,
+      { x: at(valueUse + 1), y: 5 },
+      true,
+    )
+    // Shift+click did not extend the selection
+    expect(view.state.selection.main.empty).toBe(true)
+    expect(view.state.selection.main.head).toBe(3)
+  })
+
+  it('a middle click on a name opens it in a new tab, and pastes nothing', () => {
+    vi.useFakeTimers()
+    const { view, onDefinition } = setup()
+    const down = mouse(view, 'mousedown', at(valueUse + 1), { button: 1 })
+    expect(down.defaultPrevented).toBe(true)
+    expect(onDefinition).toHaveBeenCalledWith(
+      TEXT,
+      valueUse,
+      { x: at(valueUse + 1), y: 5 },
+      true,
+    )
+    // The primary selection's paste (Linux) never reaches the editor
+    expect(
+      mouse(view, 'mouseup', at(valueUse + 1), { button: 1 }).defaultPrevented,
+    ).toBe(true)
+    const paste = new Event('paste', { bubbles: true, cancelable: true })
+    view.contentDOM.dispatchEvent(paste)
+    expect(paste.defaultPrevented).toBe(true)
+    expect(view.state.doc.toString()).toBe(TEXT)
+    mouse(view, 'auxclick', at(valueUse + 1), { button: 1 })
+    vi.runAllTimers()
+    vi.useRealTimers()
+  })
+
+  it("a middle click off a name is the editor's", () => {
+    const { view, onDefinition } = setup()
+    const down = mouse(view, 'mousedown', at(1), { button: 1 })
+    expect(down.defaultPrevented).toBe(false)
+    expect(onDefinition).not.toHaveBeenCalled()
+    const up = mouse(view, 'mouseup', at(1), { button: 1 })
+    expect(up.defaultPrevented).toBe(false)
+  })
+
+  it('leaves any other click to the editor', () => {
+    const { view, onDefinition } = setup()
+    // No modifier, or Alt with it (a cursor added)
+    mouse(view, 'mousedown', at(valueUse + 1))
+    mouse(view, 'mousedown', at(valueUse + 1), { shiftKey: true })
     mouse(view, 'mousedown', at(valueUse + 1), { ctrlKey: true, altKey: true })
-    // Not the main button, not a name
-    mouse(view, 'mousedown', at(valueUse + 1), { ctrlKey: true, button: 1 })
+    // The right button, not a name
+    mouse(view, 'mousedown', at(valueUse + 1), { ctrlKey: true, button: 2 })
     mouse(view, 'mousedown', at(1), { ctrlKey: true })
     expect(onDefinition).not.toHaveBeenCalled()
   })

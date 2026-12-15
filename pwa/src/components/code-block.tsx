@@ -22,12 +22,17 @@ import type { FileBlame } from '../hooks/use-mux-api'
 import { formatNumber } from '../i18n/format'
 import { useT } from '../i18n/i18n-context'
 import { parseCode } from '../utils/definition-find'
-import { definitionModifier, nameAround } from '../utils/definition-langs'
+import {
+  definitionClick,
+  definitionModifier,
+  nameAround,
+} from '../utils/definition-langs'
 import { nameNodeAt } from '../utils/definition-local'
 import { type DomTextIndex, indexText, rangeOf } from '../utils/dom-text-index'
 import type { LineMark } from '../utils/file-position'
 import { highlight, type Token } from '../utils/highlight'
 import { inPick, pickSpan, type TextLines } from '../utils/line-range'
+import { swallowMiddleClick } from '../utils/middle-click'
 import { lineText } from '../utils/review-message'
 import { rangeFrom } from '../utils/text-find'
 import { BlameCell, BlamePopover, blameWidth, lineOwners } from './blame-gutter'
@@ -190,10 +195,12 @@ interface Props {
   // brought into it each time moved changes. Never the line numbers.
   find?: TextFind
   // Ctrl/Cmd+click on a name (a mouse only): where (line 1-based, col and
-  // offset in the lines shown joined with '\n') and the point clicked
+  // offset in the lines shown joined with '\n') and the point clicked;
+  // newTab for Ctrl/Cmd+Shift+click and a middle click
   onDefinition?: (
     at: { line: number; col: number; offset: number },
     point: ScreenPoint,
+    newTab: boolean,
   ) => void
 }
 
@@ -460,6 +467,8 @@ export function CodeBlock({
     }
     const onMove = (e: MouseEvent) => {
       pointer = { x: e.clientX, y: e.clientY }
+      // Read before a middle click, which no key held announces
+      read()
       update(definitionModifier(e))
     }
     const onLeave = () => {
@@ -489,17 +498,19 @@ export function CodeBlock({
   const defineAt = (e: ReactMouseEvent) => {
     const box = frame.current
     const at = definitionAt.current
-    if (!onDefinition || !box || !at || e.button !== 0) return
-    if (!definitionModifier(e) || e.shiftKey || e.altKey) return
-    // A selection made: the click is the browser's
+    const how = definitionClick(e)
+    if (!onDefinition || !box || !at || !how) return
+    // A selection made: the left click is the browser's
     const sel = box.ownerDocument.getSelection()
-    if (sel && !sel.isCollapsed) return
+    if (e.button === 0 && sel && !sel.isCollapsed) return
     const place = at(e.clientX, e.clientY)
     if (!place) return
     e.preventDefault()
+    if (e.button === 1) swallowMiddleClick()
     onDefinition(
       { line: place.line, col: place.col, offset: place.offset },
       { x: e.clientX, y: e.clientY },
+      how === 'newTab',
     )
   }
 

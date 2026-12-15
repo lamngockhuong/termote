@@ -260,6 +260,13 @@ and in the editor. While the key is held, the name under the pointer is underlin
   checked is shown in the list too, rather than opened. When the search stopped early (too many
   matching lines, or files it could not finish), the list ends with
   `Results were cut short; a definition may be missing`, even for a single place.
+- **In a new tab**: Ctrl+Shift+click (Cmd+Shift+click on a Mac) or a middle click on the name
+  opens its declaration in a tab of its own, kept open (not a preview) and shown; the file you
+  clicked in stays open in its tab. With several declarations,
+  the list shows as before and the one picked opens in the new tab. A declaration in the same
+  file moves there in the same tab, and a file already open shows its tab. A middle click on a
+  name never pastes text into the editor (as Linux does with the selected text); elsewhere it
+  does what it always did.
 - No declaration found shows `No definition of <name> found`. When the server is busy with other
   searches, `The server is busy; try again in a moment`.
 - **Back and Forward**: Alt+← and Alt+→ (Ctrl+- and Ctrl+Shift+- on a Mac) go back to where you

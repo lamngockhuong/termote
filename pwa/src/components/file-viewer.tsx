@@ -46,6 +46,7 @@ import {
   type FilesError,
   filesError,
   type JumpFrom,
+  type JumpOptions,
   type JumpTarget,
   useFileDraft,
 } from '../hooks/use-files'
@@ -650,8 +651,9 @@ interface Props {
   htmlPreviewTab?: string
   // Go to definition is offered (Ctrl/Cmd+click on a name of a Go,
   // JavaScript, TypeScript or Python file, in its source or its editor):
-  // goes to the declaration found, from where the click was
-  onDefinition?: (to: JumpTarget, from: JumpFrom) => void
+  // goes to the declaration found, from where the click was, in a new tab
+  // for Ctrl/Cmd+Shift+click and a middle click
+  onDefinition?: (to: JumpTarget, from: JumpFrom, opts?: JumpOptions) => void
 }
 
 // Why a blame cannot be shown
@@ -821,8 +823,12 @@ export function FileViewer({
     root,
     path,
     notify,
-    onGo: (loc, from) =>
-      onDefinition?.({ path: loc.path, line: loc.line, col: loc.col }, from),
+    onGo: (loc, from, opts) =>
+      onDefinition?.(
+        { path: loc.path, line: loc.line, col: loc.col },
+        from,
+        opts,
+      ),
   })
   // Where a Markdown preview reads the images the file names
   const mdImages = useMemo(
@@ -2018,13 +2024,19 @@ export function FileViewer({
               }
               onDefinition={
                 definable
-                  ? (text, pos, point) => {
+                  ? (text, pos, point, newTab) => {
                       const at = lineCol(text, pos)
-                      definition.run(text, pos, point, {
-                        scrollTop: scrolled.current ?? 0,
-                        line: at.line,
-                        col: at.col,
-                      })
+                      definition.run(
+                        text,
+                        pos,
+                        point,
+                        {
+                          scrollTop: scrolled.current ?? 0,
+                          line: at.line,
+                          col: at.col,
+                        },
+                        { newTab },
+                      )
                     }
                   : undefined
               }
@@ -2203,12 +2215,18 @@ export function FileViewer({
             find={findOn ? codeFind : undefined}
             onDefinition={
               definable
-                ? (at, point) =>
-                    definition.run(state.text, at.offset, point, {
-                      scrollTop: scrolled.current ?? 0,
-                      line: at.line,
-                      col: at.col,
-                    })
+                ? (at, point, newTab) =>
+                    definition.run(
+                      state.text,
+                      at.offset,
+                      point,
+                      {
+                        scrollTop: scrolled.current ?? 0,
+                        line: at.line,
+                        col: at.col,
+                      },
+                      { newTab },
+                    )
                 : undefined
             }
           />

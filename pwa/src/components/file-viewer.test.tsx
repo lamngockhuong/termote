@@ -69,6 +69,7 @@ vi.mock('./code-editor', async () => {
       text: string,
       pos: number,
       point: { x: number; y: number },
+      newTab: boolean,
     ) => void
   }) {
     // Given once, like the editor
@@ -81,15 +82,25 @@ vi.mock('./code-editor', async () => {
       <div data-testid="code-editor" data-hidden={String(!!p.hidden)}>
         at {p.at ? `${p.at.line}:${p.at.col ?? 0}` : 'none'}
         {p.onDefinition && (
-          // Ctrl+click at the text's end
-          <button
-            type="button"
-            onClick={() =>
-              p.onDefinition?.(p.text, p.text.length, { x: 1, y: 2 })
-            }
-          >
-            Definition at the end
-          </button>
+          // Ctrl+click at the text's end, and Ctrl+Shift+click
+          <>
+            <button
+              type="button"
+              onClick={() =>
+                p.onDefinition?.(p.text, p.text.length, { x: 1, y: 2 }, false)
+              }
+            >
+              Definition at the end
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                p.onDefinition?.(p.text, p.text.length, { x: 1, y: 2 }, true)
+              }
+            >
+              Definition at the end in a new tab
+            </button>
+          </>
         )}
         <input
           aria-label={`Text of ${p.path}`}
@@ -3588,6 +3599,25 @@ describe('FileViewer at a search result', () => {
         expect(onDefinition).toHaveBeenCalledWith(
           { path: 'src/a.ts', line: 1, col: 6 },
           { scrollTop: 0, line: 2, col: 1 },
+          { newTab: false },
+        ),
+      )
+    })
+
+    it('goes to a definition in a new tab from the editor', async () => {
+      mockContent.mockResolvedValue(editable('const v = 1\nv'))
+      const onDefinition = vi.fn()
+      await startEdit({ onDefinition })
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Definition at the end in a new tab',
+        }),
+      )
+      await waitFor(() =>
+        expect(onDefinition).toHaveBeenCalledWith(
+          { path: 'src/a.ts', line: 1, col: 6 },
+          { scrollTop: 0, line: 2, col: 1 },
+          { newTab: true },
         ),
       )
     })
@@ -3630,6 +3660,7 @@ describe('FileViewer at a search result', () => {
       expect(onDefinition).toHaveBeenCalledWith(
         { path: 'src/c.ts', line: 1, col: 13 },
         { scrollTop: 0, line: 1, col: 3 },
+        { newTab: false },
       )
       expect(screen.queryByRole('listbox')).toBeNull()
     })

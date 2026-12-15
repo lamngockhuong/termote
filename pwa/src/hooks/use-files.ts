@@ -165,6 +165,11 @@ export interface JumpFrom {
   line?: number
   col?: number
 }
+// newTab: Ctrl/Cmd+Shift+click or a middle click, a new pinned tab (as a
+// link followed with FollowOptions.newTab)
+export interface JumpOptions {
+  newTab?: boolean
+}
 
 export interface FilesState {
   root?: string
@@ -296,8 +301,10 @@ interface Store {
   forward: () => void
   // Goes to a definition: in the tab shown (a line of the same file too),
   // in the tab the file has already, or in a new one beside a tab with
-  // unsaved changes. Back returns to from.
-  jumpTo: (to: JumpTarget, from: JumpFrom) => void
+  // unsaved changes. Back returns to from. With newTab, another file opens
+  // in a new pinned tab (or its own tab, pinned), which has nothing to go
+  // back to; a line of the file shown stays a jump in its tab.
+  jumpTo: (to: JumpTarget, from: JumpFrom, opts?: JumpOptions) => void
   // Where tab id is scrolled to: kept for when it shows again, without
   // telling readers (no render per scroll event)
   setScroll: (id: string, top: number) => void
@@ -679,8 +686,12 @@ function createStore(id: string): Store {
     })
   }
 
-  function jumpTo(to: JumpTarget, from: JumpFrom) {
+  function jumpTo(to: JumpTarget, from: JumpFrom, opts?: JumpOptions) {
     const current = activeTab(state)
+    if (opts?.newTab && current?.path !== to.path) {
+      openByUser(to.path, { pin: true, line: to.line, col: to.col })
+      return
+    }
     if (!current) {
       openByUser(to.path, { line: to.line, col: to.col })
       return
@@ -1206,7 +1217,8 @@ export function useFiles(paneId: string) {
     back: useCallback(() => store.back(), [store]),
     forward: useCallback(() => store.forward(), [store]),
     jumpTo: useCallback(
-      (to: JumpTarget, from: JumpFrom) => store.jumpTo(to, from),
+      (to: JumpTarget, from: JumpFrom, opts?: JumpOptions) =>
+        store.jumpTo(to, from, opts),
       [store],
     ),
     setScroll: useCallback(
