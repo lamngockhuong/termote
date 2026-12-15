@@ -110,9 +110,11 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   and `/llms.txt` (`website/llms.txt`, which CI's `check-website` compares with the one the build
   makes of `astro.config.mjs`), which sends a coding agent there, and `/llms-full.txt` and
   `/llms-small.txt` (`website/llms-full.txt`, `website/llms-small.txt`, the docs as text a coding
-  agent reads, committed with `make llms`, which runs the build's dependencies on the machine of
-  whoever regenerates them, the result reviewed in the pull request; `check-website` compares them
-  with the build, so a docs change carries them).
+  agent reads, committed with `make llms` on release-please's pull request, which runs the build's
+  dependencies on the machine of whoever regenerates them, the result reviewed in that pull request;
+  `check-website` compares them with the build only when the head branch starts with
+  `release-please--`, where `build-website` always runs, so a docs change elsewhere leaves them stale
+  and the deploy's own comparison of the tag stays the last guard).
   The download page's desktop app links are read in the `build` job's first step (`Check the tag`), the only
   one that holds `GH_TOKEN`, before the checkout and any dependency: `gh api releases?per_page=30`, kept to
   published stable releases from 1.0 to the tag, each asset name only compared with `release.yml`'s 14 exact

@@ -46,11 +46,13 @@ pnpm lint         # Biome
 ```bash
 pnpm --filter @termote/website dev    # Docs site
 pnpm --filter @termote/website build
-make llms                             # After a docs change: regenerate website/llms-full.txt and llms-small.txt
+make llms                             # On the release pull request: regenerate website/llms-full.txt and llms-small.txt
 ```
 
-The site serves `llms-full.txt` and `llms-small.txt` from the committed files, so a docs change commits them
-too; CI fails while they differ from the build.
+The site serves `llms-full.txt` and `llms-small.txt` from the files committed in the release tag. A docs pull
+request leaves them as they are; on release-please's pull request, run `make llms` and commit both files just
+before merging it (CI fails there while they differ from the build, and release-please rewrites its branch when
+`main` moves, so run it again after that).
 
 ### Server Development
 
