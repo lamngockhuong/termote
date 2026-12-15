@@ -94,8 +94,9 @@ export default defineConfig({
         // /llms.txt, /llms-full.txt and /llms-small.txt of the current docs;
         // a coding agent that sets Termote up reads /agents.md first. The
         // site serves website/llms.txt, llms-full.txt and llms-small.txt
-        // from the tag in place of the generated ones (`make llms`); CI
-        // checks they are the same.
+        // from the tag in place of the generated ones; CI checks llms.txt
+        // whenever it builds the site, and llms-full.txt and llms-small.txt
+        // (`make llms`) on release-please's pull request only.
         starlightLlmsTxt({
           description:
             "Termote serves a PWA that controls terminal sessions (tmux, Herdr, Zellij, herdr-core) of a machine from a phone or another computer.",

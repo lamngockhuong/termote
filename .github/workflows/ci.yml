@@ -1638,7 +1638,10 @@ jobs:
     name: Build Website
     runs-on: ubuntu-latest
     needs: changes
-    if: needs.changes.outputs.website == 'true'
+    # Always on release-please's pull request: Check Website, which needs
+    # this job, compares llms-full.txt and llms-small.txt there, and a
+    # skipped required check counts as passed.
+    if: needs.changes.outputs.website == 'true' || startsWith(github.head_ref, 'release-please--')
     outputs:
       site: ${{ steps.site.outputs.artifact-id }}
     steps:
@@ -1686,7 +1689,8 @@ jobs:
   # What the deploy job checks before it publishes, in a job that runs no
   # dependency code, as deploy does: the build above could rewrite the check
   # or its sources in its own job. And the llms.txt deploy serves from the
-  # tag must be what the build makes of astro.config.mjs.
+  # tag must be what the build makes of astro.config.mjs (llms-full.txt and
+  # llms-small.txt too, on the release pull request).
   check-website:
     name: Check Website
     runs-on: ubuntu-latest
@@ -1712,14 +1716,27 @@ jobs:
           path: site
 
       # The files deploy takes from the tag must be what the build made of
-      # the checkout, and the check reads every other one. llms-full.txt and
-      # llms-small.txt are committed: a docs change regenerates them.
+      # the checkout, and the check reads every other one.
       - name: Check the site's install commands and the files from the tag
         run: |
           node scripts/check-site-installs.mjs site .
-          for pair in scripts/install.sh:install.sh scripts/install.ps1:install.ps1 server/agent-guide.md:agents.md website/llms.txt:llms.txt website/llms-full.txt:llms-full.txt website/llms-small.txt:llms-small.txt; do
+          for pair in scripts/install.sh:install.sh scripts/install.ps1:install.ps1 server/agent-guide.md:agents.md website/llms.txt:llms.txt; do
             cmp "${pair%%:*}" "site/${pair#*:}" || {
-              echo "::error::${pair%%:*} differs from the build: run make llms and commit it"; exit 1; }
+              echo "::error::${pair%%:*} differs from the build: commit what the build makes of it"; exit 1; }
+          done
+
+      # llms-full.txt and llms-small.txt are the docs as text, committed and
+      # served from the tag, so they only have to be right in the release
+      # commit: compared on release-please's pull request only, and a docs
+      # change elsewhere leaves them stale. Not on a push to main either: main
+      # lags between releases by design, and the release pull request's check
+      # and deploy-website.yml's check of the tag guard what is served.
+      - name: Check llms-full.txt and llms-small.txt (release pull request)
+        if: startsWith(github.head_ref, 'release-please--')
+        run: |
+          for f in llms-full.txt llms-small.txt; do
+            cmp "website/$f" "site/$f" || {
+              echo "::error::website/$f differs from the build: run make llms on this release pull request and commit both files before merging"; exit 1; }
           done
 
   format-check:

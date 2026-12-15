@@ -180,7 +180,9 @@ brand-assets:
 	@./scripts/build-brand-assets.sh
 
 # The website's llms-full.txt and llms-small.txt, which deploy serves from the
-# tag: regenerate them after a docs change (CI fails while they differ).
+# tag: regenerate them on release-please's pull request, just before merging
+# it (CI fails there while they differ). Other pull requests leave them as
+# they are.
 llms:
 	cd website && pnpm build
 	cp website/dist/llms-full.txt website/dist/llms-small.txt website/
