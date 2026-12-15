@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useRef,
 } from 'react'
+import type { ScreenPoint } from '../hooks/use-go-to-definition'
 import { useMediaQuery } from '../hooks/use-media-query'
 import { type FileEncoding, RequestError } from '../hooks/use-mux-api'
 import type { SyncSide } from '../hooks/use-scroll-sync'
@@ -111,6 +112,9 @@ interface Props {
   // An image pasted alone: edit puts text where the cursor is, then
   // replaces it
   onPasteImage?: (file: File, edit: PasteEdit) => void
+  // Ctrl/Cmd+click on a name in the desktop editor: its text, the offset
+  // clicked and the point (the textarea has none)
+  onDefinition?: (text: string, pos: number, point: ScreenPoint) => void
 }
 
 // Why the last save of a draft failed, and what the user can do about it:
@@ -220,6 +224,7 @@ export function FileEditor(props: Props) {
               hidden={props.hidden}
               onSyncSide={props.onSyncSide}
               onPasteImage={props.onPasteImage}
+              onDefinition={props.onDefinition}
             />
           </Suspense>
         </LazyBoundary>

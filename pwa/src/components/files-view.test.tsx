@@ -952,6 +952,140 @@ describe('FilesView content search', () => {
     expect(screen.getByRole('tree')).toBeInTheDocument()
   })
 
+  it('Alt+Left goes back and Alt+Right forward again, never from a text box', async () => {
+    mockContent.mockImplementation(async (_p: string, path: string) => ({
+      root: '/home/kim/app',
+      path,
+      size: 3,
+      text: path === 'README.md' ? '[code](src/a.ts)' : 'code',
+    }))
+    await show()
+    fireEvent.click(item('README.md'))
+    fireEvent.click(await screen.findByRole('button', { name: 'code' }))
+    expect(await screen.findByTestId('code-block')).toHaveTextContent('code')
+    const key = (key: string, at: Element = screen.getByTestId('code-block')) =>
+      fireEvent.keyDown(at, { key, code: key, altKey: true })
+    // Nothing further to go forward to
+    expect(key('ArrowRight')).toBe(true)
+    expect(key('ArrowLeft')).toBe(false)
+    expect(await screen.findByTestId('markdown-preview')).toBeInTheDocument()
+    expect(key('ArrowRight', screen.getByTestId('markdown-preview'))).toBe(
+      false,
+    )
+    expect(await screen.findByTestId('code-block')).toHaveTextContent('code')
+    // Nothing focused, after a click in Files: its own too
+    fireEvent.pointerDown(screen.getByTestId('code-block'))
+    expect(
+      fireEvent.keyDown(document.body, {
+        key: 'ArrowLeft',
+        code: 'ArrowLeft',
+        altKey: true,
+      }),
+    ).toBe(false)
+    expect(await screen.findByTestId('markdown-preview')).toBeInTheDocument()
+    fireEvent.keyDown(document.body, {
+      key: 'ArrowRight',
+      code: 'ArrowRight',
+      altKey: true,
+    })
+    expect(await screen.findByTestId('code-block')).toHaveTextContent('code')
+    // Files no longer seen (another sidebar view over it): not its key
+    const proto = HTMLElement.prototype as Partial<HTMLElement>
+    proto.checkVisibility = () => false
+    try {
+      expect(
+        fireEvent.keyDown(document.body, {
+          key: 'ArrowLeft',
+          code: 'ArrowLeft',
+          altKey: true,
+        }),
+      ).toBe(true)
+    } finally {
+      delete proto.checkVisibility
+    }
+    // On the tab bar: the tab's own (it moves)
+    const tablist = document.createElement('div')
+    tablist.setAttribute('role', 'tablist')
+    screen.getByTestId('code-block').append(tablist)
+    expect(key('ArrowLeft', tablist)).toBe(true)
+    tablist.remove()
+    // Typed in a text box: the text's own
+    const box = document.createElement('input')
+    screen.getByTestId('code-block').append(box)
+    expect(key('ArrowLeft', box)).toBe(true)
+    box.remove()
+    expect(screen.getByTestId('code-block')).toBeInTheDocument()
+  })
+
+  it('Ctrl+click on a name imported opens its declaration, and Alt+Left comes back', async () => {
+    const matchMedia = window.matchMedia
+    window.matchMedia = ((query: string) => ({
+      ...matchMedia(query),
+      matches: query === '(pointer: fine)',
+    })) as typeof matchMedia
+    const doc = document as unknown as Record<string, unknown>
+    let caret: { offsetNode: Node; offset: number } | null = null
+    doc.caretPositionFromPoint = () => caret
+    try {
+      const TEXTS: Record<string, string> = {
+        'src/a.ts': "import { run } from './lib/b'\nrun()",
+        'src/lib/b.ts': 'export function run() {}',
+      }
+      mockContent.mockImplementation(async (_p: string, path: string) => ({
+        root: '/home/kim/app',
+        path,
+        size: 3,
+        text: TEXTS[path],
+      }))
+      mockSearch.mockReset()
+      mockSearch.mockResolvedValue({
+        root: '/home/kim/app',
+        isRepo: true,
+        files: [
+          {
+            path: 'src/lib/b.ts',
+            matches: [
+              {
+                line: 1,
+                text: TEXTS['src/lib/b.ts'],
+                col: 0,
+                ranges: [[16, 19]],
+              },
+            ],
+            more: 0,
+          },
+        ],
+        truncated: false,
+        incomplete: false,
+        skipped: { sensitive: 0, hidden: 0, binary: 0, tooLarge: 0 },
+      })
+      await show()
+      fireEvent.click(item('src'))
+      fireEvent.click(await screen.findByRole('treeitem', { name: /^a\.ts/ }))
+      const block = await screen.findByTestId('code-block')
+      await waitFor(() => expect(block).toHaveTextContent('run()'))
+      const code = block.querySelector('[data-line="2"] code') as HTMLElement
+      caret = { offsetNode: code.firstChild as Node, offset: 1 }
+      fireEvent.mouseDown(block, { button: 0, ctrlKey: true })
+      await waitFor(() =>
+        expect(screen.getByTestId('code-block')).toHaveTextContent(
+          'export function run',
+        ),
+      )
+      expect(mockSearch).toHaveBeenCalledTimes(1)
+      fireEvent.keyDown(screen.getByTestId('code-block'), {
+        key: 'ArrowLeft',
+        altKey: true,
+      })
+      await waitFor(() =>
+        expect(screen.getByTestId('code-block')).toHaveTextContent('run()'),
+      )
+    } finally {
+      window.matchMedia = matchMedia
+      delete doc.caretPositionFromPoint
+    }
+  })
+
   it('Ctrl+Shift+F from inside Files shows and focuses the search, from a file too', async () => {
     await show()
     fireEvent.keyDown(item('src'), {

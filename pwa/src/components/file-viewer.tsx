@@ -45,8 +45,11 @@ import {
   type FileDraft,
   type FilesError,
   filesError,
+  type JumpFrom,
+  type JumpTarget,
   useFileDraft,
 } from '../hooks/use-files'
+import { useGoToDefinition } from '../hooks/use-go-to-definition'
 import { imageErrorCode, useImageBlob } from '../hooks/use-image-blob'
 import { useMediaQuery } from '../hooks/use-media-query'
 import {
@@ -74,11 +77,14 @@ import {
   isTablePath,
 } from '../utils/csv-parse'
 import { CsvClient } from '../utils/csv-parse-client'
+import { lineCol } from '../utils/definition-find'
+import { defLangOf } from '../utils/definition-langs'
 import { isDocumentPath } from '../utils/document-path'
 import { drawingKindOf } from '../utils/drawing-path'
 import type { LineMark } from '../utils/file-position'
 import { formatSize, keepOrder, TRUNCATE_START } from '../utils/files-format'
 import { HIGHLIGHT_MAX_BYTES } from '../utils/highlight'
+import { languageFor } from '../utils/highlight-langs'
 import {
   htmlPreviewState,
   isHtmlPath,
@@ -108,6 +114,7 @@ import {
 } from '../utils/upload-image'
 import { CodeBlock, shownCodeText } from './code-block'
 import type { EditorAt } from './code-editor'
+import { DefinitionPicker } from './definition-picker'
 import type { DrawingControl, DrawingPreviewProps } from './drawing-preview'
 import {
   FileEditor,
@@ -551,6 +558,9 @@ interface Props {
   col?: number
   marks?: LineMark[]
   jump?: number
+  // jump, when its line was found in the text shown: no warning that a
+  // draft's lines may have moved
+  ownJump?: number
   // The tree's Refresh, each time it changes: the file is read again as it
   // is on the host now, never while it is being edited
   refresh?: number
@@ -638,6 +648,10 @@ interface Props {
   // may be previewed here (the server serves files/html): the preview and
   // its scripts are chosen per tab
   htmlPreviewTab?: string
+  // Go to definition is offered (Ctrl/Cmd+click on a name of a Go,
+  // JavaScript, TypeScript or Python file, in its source or its editor):
+  // goes to the declaration found, from where the click was
+  onDefinition?: (to: JumpTarget, from: JumpFrom) => void
 }
 
 // Why a blame cannot be shown
@@ -757,6 +771,7 @@ export function FileViewer({
   col,
   marks,
   jump,
+  ownJump,
   refresh,
   editAt,
   tableLayout,
@@ -793,11 +808,22 @@ export function FileViewer({
   onBlameChange,
   treeToggle,
   htmlPreviewTab,
+  onDefinition,
 }: Props) {
   const { t, locale } = useT()
   const [state, setState] = useState<Loaded>({ kind: 'loading' })
   const [mine, setDraft] = useFileDraft(paneId, draftRoot ?? root ?? '', path)
   const target = { paneId, place }
+  // Go to definition, in the languages it knows
+  const definable = !!onDefinition && !!defLangOf(languageFor(path))
+  const definition = useGoToDefinition({
+    target,
+    root,
+    path,
+    notify,
+    onGo: (loc, from) =>
+      onDefinition?.({ path: loc.path, line: loc.line, col: loc.col }, from),
+  })
   // Where a Markdown preview reads the images the file names
   const mdImages = useMemo(
     () => ({ paneId, root, place }),
@@ -1172,7 +1198,7 @@ export function FileViewer({
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per pick
   useEffect(() => {
     const d = mineRef.current
-    if (pick && d && d.text !== d.base)
+    if (pick && d && d.text !== d.base && pick.jump !== ownJump)
       notify(t('files.viewer.lineMoved', { line: pick.line }))
   }, [pick?.jump])
 
@@ -1990,6 +2016,18 @@ export function FileViewer({
                   ? pasteImage
                   : undefined
               }
+              onDefinition={
+                definable
+                  ? (text, pos, point) => {
+                      const at = lineCol(text, pos)
+                      definition.run(text, pos, point, {
+                        scrollTop: scrolled.current ?? 0,
+                        line: at.line,
+                        col: at.col,
+                      })
+                    }
+                  : undefined
+              }
             />
           )
           if (!markdown) return editor
@@ -2163,6 +2201,16 @@ export function FileViewer({
                 : undefined
             }
             find={findOn ? codeFind : undefined}
+            onDefinition={
+              definable
+                ? (at, point) =>
+                    definition.run(state.text, at.offset, point, {
+                      scrollTop: scrolled.current ?? 0,
+                      line: at.line,
+                      col: at.col,
+                    })
+                : undefined
+            }
           />
         </>
       )}
@@ -2199,6 +2247,13 @@ export function FileViewer({
         }}
         onCancel={onCancelReveal ?? onClose}
       />
+      {definition.view && (
+        <DefinitionPicker
+          view={definition.view}
+          onPick={definition.pick}
+          onClose={definition.cancel}
+        />
+      )}
       <ConfirmDialog
         isOpen={!!discarding}
         title={t('files.viewer.askDiscard')}

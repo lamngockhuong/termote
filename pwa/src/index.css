@@ -1052,6 +1052,11 @@ tr[data-open] .md-cell[data-clamped]::after,
 ::highlight(termote-find) {
   background-color: color-mix(in srgb, var(--tm-warning) 25%, transparent);
 }
+/* The name a Ctrl/Cmd+click goes to the definition of (code-block.tsx) */
+::highlight(termote-definition) {
+  text-decoration: underline;
+  text-decoration-color: var(--tm-accent);
+}
 ::highlight(termote-find-current) {
   background-color: color-mix(in srgb, var(--tm-warning) 45%, transparent);
 }

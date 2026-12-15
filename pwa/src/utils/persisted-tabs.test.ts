@@ -98,6 +98,43 @@ describe('restoreFilesState', () => {
     expect(restoreFilesState(JSON.parse(JSON.stringify(kept)))).toEqual(kept)
   })
 
+  it('keeps the places to go back and forward to, without a sensitive file shown', () => {
+    const kept = persistedFilesState({
+      tabs: [
+        fileTab('t1', {
+          history: [
+            { path: 'a.ts', scrollTop: 5, line: 3, col: 7 },
+            { path: 'shown.key', scrollTop: 0, reveal: true },
+          ],
+          forward: [
+            { path: 'b.ts', scrollTop: 1, line: 9 },
+            { path: 'shown.key', scrollTop: 0, line: 2, reveal: true },
+          ],
+        }),
+        fileTab('t2', { forward: [] }),
+      ],
+      activeId: 't1',
+    })
+    expect(kept?.tabs[0]).toMatchObject({
+      history: [{ path: 'a.ts', scrollTop: 5, line: 3, col: 7 }],
+      forward: [{ path: 'b.ts', scrollTop: 1, line: 9 }],
+    })
+    expect(kept?.tabs[1]).not.toHaveProperty('forward')
+    expect(JSON.stringify(kept)).not.toContain('shown.key')
+    expect(restoreFilesState(JSON.parse(JSON.stringify(kept)))).toEqual(kept)
+  })
+
+  it('leaves out a tab whose places are not numbers', () => {
+    const kept = persistedFilesState({
+      tabs: [fileTab('t1'), fileTab('t2')],
+      activeId: 't1',
+    })
+    const raw = JSON.parse(JSON.stringify(kept))
+    raw.tabs[1].history = [{ path: 'a', scrollTop: 0, line: '3' }]
+    raw.tabs[0].forward = [{ path: 'a', scrollTop: 0, col: null }]
+    expect(restoreFilesState(raw)?.tabs ?? []).toEqual([])
+  })
+
   it('reads the lines of wrapped cells, or none from a tab kept before them', () => {
     const tabs = [
       fileTab('t1', { table: { key: 'k', widths: {}, wrapped: [0] } }),

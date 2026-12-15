@@ -11,10 +11,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '../contexts/theme-context'
 import { FIND_CURRENT, FIND_HIGHLIGHT } from '../hooks/use-find-highlights'
 import type { FileBlame } from '../hooks/use-mux-api'
+import { parseCode } from '../utils/definition-find'
+import { nameAround } from '../utils/definition-langs'
 import type { LineMark } from '../utils/file-position'
 import { compileTextFind, findRanges } from '../utils/text-find'
 import {
   CodeBlock,
+  DEFINITION_HIGHLIGHT,
   lineAt,
   lineStarts,
   MAX_LINES,
@@ -25,7 +28,14 @@ import {
 import type { TextFind } from './preview-find'
 
 const mockHighlight = vi.fn()
-vi.mock('../utils/highlight', () => ({
+// The real parse, made to fail where a test says so
+vi.mock('../utils/definition-find', async (load) => {
+  const real = await load<typeof import('../utils/definition-find')>()
+  return { ...real, parseCode: vi.fn(real.parseCode) }
+})
+
+vi.mock('../utils/highlight', async (orig) => ({
+  ...(await orig<typeof import('../utils/highlight')>()),
   highlight: (...a: unknown[]) => mockHighlight(...a),
 }))
 
@@ -703,5 +713,241 @@ describe('CodeBlock find', () => {
       view(text, { ranges: Int32Array.from([2, 3]), current: 0, moved: 1 }),
     )
     expect(painted()).toEqual([])
+  })
+})
+
+describe('CodeBlock go to definition', () => {
+  class FakeHighlight extends Set<Range> {}
+  let registry: Map<string, FakeHighlight>
+  const matchMedia = window.matchMedia
+  const underlined = () =>
+    [...(registry.get(DEFINITION_HIGHLIGHT) ?? [])].map((r) => r.toString())
+  // The point under which is column col of line, as the browser says
+  let caret: { node: Node; offset: number } | null = null
+  // jsdom has neither: each test gives the one it means
+  const doc = document as unknown as Record<string, unknown>
+  beforeEach(() => {
+    registry = new Map()
+    vi.stubGlobal('Highlight', FakeHighlight)
+    vi.stubGlobal('CSS', { highlights: registry })
+    window.matchMedia = ((query: string) => ({
+      ...matchMedia(query),
+      matches: query === '(pointer: fine)',
+    })) as typeof matchMedia
+    doc.caretPositionFromPoint = () =>
+      caret && { offsetNode: caret.node, offset: caret.offset }
+    mockHighlight.mockResolvedValue(null)
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    window.matchMedia = matchMedia
+    delete doc.caretPositionFromPoint
+    delete doc.caretRangeFromPoint
+    caret = null
+  })
+
+  const TEXT = 'const value = 1\nreturn value\n\n'
+  function setup(on = true, text = TEXT, path = 'a.ts') {
+    const onDefinition = vi.fn()
+    render(
+      <ThemeProvider>
+        <CodeBlock
+          text={text}
+          path={path}
+          wrap={false}
+          onDefinition={on ? onDefinition : undefined}
+        />
+      </ThemeProvider>,
+    )
+    return { onDefinition, frame: screen.getByTestId('code-block') }
+  }
+  const at = (line: number, col: number) => {
+    const code = screen
+      .getByTestId('code-block')
+      .querySelector(`[data-line="${line}"] code`) as HTMLElement
+    caret = { node: code.firstChild as Node, offset: col }
+  }
+  // The file's tree read (once a name is first looked for): a keyword
+  // stops being one
+  async function parsed(frame: HTMLElement) {
+    at(1, 2)
+    fireEvent.mouseMove(frame, { ctrlKey: true })
+    await waitFor(() => expect(underlined()).toEqual([]))
+    fireEvent.keyUp(window, { key: 'Control' })
+  }
+  const press = (el: Element, init: MouseEventInit = {}) =>
+    fireEvent.mouseDown(el, {
+      button: 0,
+      ctrlKey: true,
+      clientX: 3,
+      clientY: 4,
+      ...init,
+    })
+
+  it('Ctrl+click on a name gives its line, column and offset, and the point', () => {
+    const { onDefinition, frame } = setup()
+    at(2, 9)
+    const e = press(frame)
+    expect(e).toBe(false)
+    expect(onDefinition).toHaveBeenCalledWith(
+      { line: 2, col: 9, offset: 16 + 9 },
+      { x: 3, y: 4 },
+    )
+  })
+
+  it('takes the point from caretRangeFromPoint where that is what the browser has', () => {
+    delete doc.caretPositionFromPoint
+    doc.caretRangeFromPoint = () => {
+      const r = document.createRange()
+      if (caret) r.setStart(caret.node, caret.offset)
+      return r
+    }
+    const { onDefinition, frame } = setup()
+    at(1, 7)
+    press(frame)
+    expect(onDefinition).toHaveBeenCalledWith(
+      { line: 1, col: 7, offset: 7 },
+      { x: 3, y: 4 },
+    )
+  })
+
+  it('leaves any other click alone', async () => {
+    const { onDefinition, frame } = setup()
+    await parsed(frame)
+    at(2, 9)
+    press(frame, { ctrlKey: false })
+    press(frame, { shiftKey: true })
+    press(frame, { button: 1 })
+    // On a keyword, between two names, on an empty line, in the gutter
+    at(1, 2)
+    press(frame)
+    at(1, 13)
+    press(frame)
+    at(3, 0)
+    press(frame)
+    caret = {
+      node: frame.querySelector('[data-line="2"] span')?.firstChild as Node,
+      offset: 0,
+    }
+    press(frame)
+    expect(onDefinition).not.toHaveBeenCalled()
+  })
+
+  it('leaves the click to the browser while text is selected', () => {
+    const { onDefinition, frame } = setup()
+    const code = frame.querySelector('[data-line="1"] code') as HTMLElement
+    getSelection()?.selectAllChildren(code)
+    at(2, 9)
+    press(frame)
+    expect(onDefinition).not.toHaveBeenCalled()
+    getSelection()?.removeAllRanges()
+  })
+
+  it('is off without a fine pointer, and when not asked for', () => {
+    window.matchMedia = matchMedia
+    const coarse = setup()
+    at(2, 9)
+    press(coarse.frame)
+    expect(coarse.onDefinition).not.toHaveBeenCalled()
+  })
+
+  it('underlines the name under the pointer while Ctrl is held', async () => {
+    const { frame } = setup()
+    await parsed(frame)
+    at(2, 9)
+    fireEvent.mouseMove(frame, { clientX: 3, clientY: 4 })
+    expect(underlined()).toEqual([])
+    fireEvent.keyDown(window, { key: 'Control', ctrlKey: true })
+    expect(underlined()).toEqual(['value'])
+    expect(frame.style.cursor).toBe('pointer')
+    fireEvent.keyUp(window, { key: 'Control', ctrlKey: false })
+    expect(underlined()).toEqual([])
+    expect(frame.style.cursor).toBe('')
+    fireEvent.mouseMove(frame, { ctrlKey: true })
+    expect(underlined()).toEqual(['value'])
+    // On a keyword: nothing
+    at(2, 3)
+    fireEvent.mouseMove(frame, { ctrlKey: true })
+    expect(underlined()).toEqual([])
+    at(2, 9)
+    fireEvent.mouseMove(frame, { ctrlKey: true })
+    fireEvent.mouseLeave(frame)
+    expect(underlined()).toEqual([])
+    fireEvent.mouseMove(frame, { ctrlKey: true })
+    fireEvent.blur(window)
+    expect(underlined()).toEqual([])
+  })
+
+  it('finds no place off the text, nor on an element rather than its text', () => {
+    const { onDefinition, frame } = setup()
+    // caretPositionFromPoint answers nothing
+    press(frame)
+    delete doc.caretPositionFromPoint
+    doc.caretRangeFromPoint = () => null
+    press(frame)
+    delete doc.caretRangeFromPoint
+    // Neither is there
+    press(frame)
+    doc.caretPositionFromPoint = () =>
+      caret && { offsetNode: caret.node, offset: caret.offset }
+    caret = {
+      node: frame.querySelector('[data-line="2"] code') as Node,
+      offset: 0,
+    }
+    press(frame)
+    expect(onDefinition).not.toHaveBeenCalled()
+  })
+
+  it('takes a component tag, not an HTML element', async () => {
+    const text = 'const a = <div><Card /></div>\n'
+    const { frame } = setup(true, text, 'a.tsx')
+    at(1, 2)
+    fireEvent.mouseMove(frame, { ctrlKey: true })
+    await waitFor(() => expect(underlined()).toEqual([]))
+    at(1, text.indexOf('div') + 1)
+    fireEvent.mouseMove(frame, { ctrlKey: true })
+    expect(underlined()).toEqual([])
+    at(1, text.indexOf('Card') + 1)
+    fireEvent.mouseMove(frame, { ctrlKey: true })
+    expect(underlined()).toEqual(['Card'])
+  })
+
+  it('keeps any word when the file cannot be parsed', async () => {
+    vi.mocked(parseCode).mockRejectedValueOnce(new Error('parse'))
+    const { frame } = setup()
+    at(1, 2)
+    fireEvent.mouseMove(frame, { ctrlKey: true })
+    await Promise.resolve()
+    expect(underlined()).toEqual(['const'])
+  })
+
+  it('leaves the other underlines of the page', async () => {
+    const { frame } = setup()
+    await parsed(frame)
+    at(2, 9)
+    fireEvent.mouseMove(frame, { ctrlKey: true })
+    const other = document.createRange()
+    registry.get(DEFINITION_HIGHLIGHT)?.add(other)
+    fireEvent.keyUp(window, { key: 'Control' })
+    expect(registry.get(DEFINITION_HIGHLIGHT)?.has(other)).toBe(true)
+    fireEvent.keyDown(window, { key: 'Control', ctrlKey: true })
+    expect(underlined()).toEqual(['', 'value'])
+  })
+
+  it('shows only the pointer where the browser cannot underline', () => {
+    vi.stubGlobal('CSS', {})
+    const { frame } = setup()
+    at(2, 9)
+    fireEvent.mouseMove(frame, { ctrlKey: true })
+    expect(frame.style.cursor).toBe('pointer')
+    fireEvent.keyUp(window, { key: 'Control' })
+    expect(frame.style.cursor).toBe('')
+  })
+
+  it('names the name around a column', () => {
+    expect(nameAround('a.$bc + 1', 3)).toEqual([2, 5])
+    expect(nameAround('a.$bc + 1', 5)).toEqual([2, 5])
+    expect(nameAround('a + b', 2)).toBeNull()
+    expect(nameAround('café', 0)).toEqual([0, 4])
   })
 })

@@ -8,6 +8,14 @@ import { type TableLayout, WRAP_LINE_CHOICES } from './table-columns'
 // an intent, the tree's open directories. A record read back is checked
 // field by field: a tab that is not one is left out, the rest still opens.
 
+// A place a tab was left at, to go back or forward to
+export interface PersistedHistoryEntry {
+  path: string
+  scrollTop: number
+  line?: number
+  col?: number
+}
+
 export interface PersistedFileTab {
   id: string
   pinned: boolean
@@ -17,7 +25,8 @@ export interface PersistedFileTab {
   anchor?: string
   scrollTop?: number
   table?: TableLayout
-  history: { path: string; scrollTop: number }[]
+  history: PersistedHistoryEntry[]
+  forward?: PersistedHistoryEntry[]
 }
 
 export interface PersistedChangeTab {
@@ -78,9 +87,16 @@ function isTable(v: unknown): v is TableLayout {
   )
 }
 
-const isHistory = (v: unknown): v is PersistedFileTab['history'] =>
+const isHistory = (v: unknown): v is PersistedHistoryEntry[] =>
   Array.isArray(v) &&
-  v.every((e) => isObject(e) && isString(e.path) && isNumber(e.scrollTop))
+  v.every(
+    (e) =>
+      isObject(e) &&
+      isString(e.path) &&
+      isNumber(e.scrollTop) &&
+      optional(isNumber)(e.line) &&
+      optional(isNumber)(e.col),
+  )
 
 function isFileTab(v: unknown): v is PersistedFileTab {
   return (
@@ -93,7 +109,8 @@ function isFileTab(v: unknown): v is PersistedFileTab {
     optional(isString)(v.anchor) &&
     optional(isNumber)(v.scrollTop) &&
     optional(isTable)(v.table) &&
-    isHistory(v.history)
+    isHistory(v.history) &&
+    optional(isHistory)(v.forward)
   )
 }
 
@@ -163,10 +180,25 @@ function restored<P extends { id: string }>(
   }
 }
 
+// The places of a tab's history kept: not a sensitive file shown
+function kept(
+  h: (PersistedHistoryEntry & { reveal?: boolean })[],
+): PersistedHistoryEntry[] {
+  return h
+    .filter((e) => !e.reveal)
+    .map((e) => ({
+      path: e.path,
+      scrollTop: e.scrollTop,
+      ...(e.line !== undefined && { line: e.line }),
+      ...(e.col !== undefined && { col: e.col }),
+    }))
+}
+
 export function persistedFilesState<
-  T extends Omit<PersistedFileTab, 'history'> & {
+  T extends Omit<PersistedFileTab, 'history' | 'forward'> & {
     reveal: boolean
-    history: { path: string; scrollTop: number; reveal?: boolean }[]
+    history: (PersistedHistoryEntry & { reveal?: boolean })[]
+    forward?: (PersistedHistoryEntry & { reveal?: boolean })[]
     // A file the agent named: its id does not outlive the server's memory
     mentioned?: string
   },
@@ -184,9 +216,8 @@ export function persistedFilesState<
       scrollTop: t.scrollTop,
       table: t.table,
       // A sensitive file shown and left by a link: not its name either
-      history: t.history
-        .filter((e) => !e.reveal)
-        .map((e) => ({ path: e.path, scrollTop: e.scrollTop })),
+      history: kept(t.history),
+      ...(t.forward?.length && { forward: kept(t.forward) }),
     }),
   )
 }

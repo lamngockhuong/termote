@@ -492,6 +492,64 @@ describe('CodeEditor', () => {
   })
 })
 
+// jsdom lays nothing out: the point (x, 0) is offset x / 10 of the text
+function layOut(view: EditorView) {
+  vi.spyOn(view, 'posAtCoords').mockImplementation(({ x }) =>
+    Math.min(Math.floor(x / 10), view.state.doc.length),
+  )
+  vi.spyOn(view, 'coordsAtPos').mockImplementation((pos) => ({
+    left: pos * 10,
+    right: pos * 10,
+    top: 0,
+    bottom: 10,
+  }))
+}
+const ctrlClick = (view: EditorView, offset: number) =>
+  view.contentDOM.dispatchEvent(
+    new MouseEvent('mousedown', {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+      ctrlKey: true,
+      clientX: offset * 10 + 5,
+      clientY: 5,
+    }),
+  )
+const text = 'const value = 1\nvalue\n'
+
+describe('CodeEditor go to definition', () => {
+  it('adds a cursor with Alt+click, never with Ctrl or Cmd', () => {
+    const { view } = setup()
+    const adds = view.state.facet(EditorView.clickAddsSelectionRange)[0]
+    expect(adds(new MouseEvent('mousedown', { altKey: true }))).toBe(true)
+    expect(adds(new MouseEvent('mousedown', { ctrlKey: true }))).toBe(false)
+    expect(adds(new MouseEvent('mousedown', { metaKey: true }))).toBe(false)
+  })
+
+  it('Ctrl+click on a name of a file it knows gives the text and the offset', async () => {
+    const onDefinition = vi.fn()
+    const { view } = setup({ path: 'a.ts', text, onDefinition })
+    await waitFor(() => expect(view.state.facet(language)).toBeTruthy())
+    layOut(view)
+    ctrlClick(view, 17)
+    expect(onDefinition).toHaveBeenCalledWith(text, 16, { x: 175, y: 5 })
+  })
+
+  it('is off for another language, or when not offered', async () => {
+    const onDefinition = vi.fn()
+    const other = setup({ path: 'a.json', text: '{"value": 1}', onDefinition })
+    await waitFor(() => expect(other.view.state.facet(language)).toBeTruthy())
+    layOut(other.view)
+    ctrlClick(other.view, 3)
+    other.unmount()
+    const off = setup({ path: 'a.ts', text })
+    await waitFor(() => expect(off.view.state.facet(language)).toBeTruthy())
+    layOut(off.view)
+    ctrlClick(off.view, 17)
+    expect(onDefinition).not.toHaveBeenCalled()
+  })
+})
+
 describe('CodeEditor Vim mode', () => {
   it('is loaded when turned on, :w saves when it can, and off removes it', async () => {
     setting('editorVim', false)
@@ -571,5 +629,19 @@ describe('CodeEditor lines for a comment', () => {
     expect(linesRef.current?.()).toEqual({ from: 1, to: 1, lines: ['one'] })
     unmount()
     expect(linesRef.current).toBeNull()
+  })
+})
+
+describe('CodeEditor go to definition with Vim', () => {
+  it('still goes with Vim on', async () => {
+    setting('editorVim', true)
+    const onDefinition = vi.fn()
+    const { view } = setup({ path: 'a.ts', text, onDefinition })
+    await waitFor(() => expect(vimMock.vim).toHaveBeenCalled())
+    await waitFor(() => expect(view.state.facet(language)).toBeTruthy())
+    layOut(view)
+    ctrlClick(view, 17)
+    expect(onDefinition).toHaveBeenCalledTimes(1)
+    setting('editorVim', false)
   })
 })

@@ -258,6 +258,13 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/utils/git-ref.ts`                        | Branch names the server accepts (validBranchName)                   |
 | `pwa/src/components/file-search.tsx`              | Files: find a file by name under the root, results, switch          |
 | `pwa/src/components/content-search.tsx`           | Files: Search tab, file contents, options, globs, results           |
+| `pwa/src/utils/definition-find.ts`                | Go to definition: the file first, then files/search, checked        |
+| `pwa/src/utils/definition-local.ts`               | Go to definition: names and declarations of a file (Lezer)          |
+| `pwa/src/utils/definition-patterns.json`          | Declaration regexes per language, also tested by the server         |
+| `pwa/src/hooks/use-go-to-definition.ts`           | Go to definition from a click: one result, a list, none             |
+| `pwa/src/utils/cm-go-to-definition.ts`            | Go to definition in the desktop editor: Ctrl/Cmd+click, underline   |
+| `pwa/src/components/definition-picker.tsx`        | Go to definition: the list of several declarations                  |
+| `pwa/src/utils/history-keys.ts`                   | Files: the Back and Forward keys (Alt+Left/Right, Mac Ctrl+-)       |
 | `pwa/src/components/delete-file-dialog.tsx`       | Files: asks before a delete, second ask for a permanent one         |
 | `pwa/src/components/trash-sheet.tsx`              | Files: Trash button and sheet, restore or remove for good           |
 | `pwa/src/components/rename-file-dialog.tsx`       | Files: a file's new path, renames/moves it, says why not            |

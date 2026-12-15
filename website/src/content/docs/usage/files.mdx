@@ -242,6 +242,35 @@ where you were in that file and its unsaved changes.
   keeps it shown until the tab closes.
 - Tabs live only in the page's memory: reloading the app starts with none.
 
+## Going to a Definition
+
+On a computer with a mouse, Ctrl+click (Cmd+click on a Mac) on a name in a Go, JavaScript,
+TypeScript or Python file goes to where that name is declared. It works on a file shown as code
+and in the editor. While the key is held, the name under the pointer is underlined.
+
+- A name declared in the same file, such as a local variable, a parameter or a function of the
+  file, is found at once, without a search.
+- Otherwise Termote searches the pane's files for a line that declares the name, with the same
+  search and skipped folders as [Searching File Contents](#searching-file-contents). It reads
+  the first 10 files found and keeps only the real declarations. The file the name is imported
+  from comes first, then the files of the same folder (a Go package), then test files.
+- One declaration opens at its line, in the same tab. Several show a list: pick one with a click,
+  or with ↑/↓ and Enter; Escape closes it. A file past the first 10 is marked `not checked`: its
+  line matched the search, but was not read again to confirm it. A single place that is not
+  checked is shown in the list too, rather than opened. When the search stopped early (too many
+  matching lines, or files it could not finish), the list ends with
+  `Results were cut short; a definition may be missing`, even for a single place.
+- No declaration found shows `No definition of <name> found`. When the server is busy with other
+  searches, `The server is busy; try again in a moment`.
+- **Back and Forward**: Alt+← and Alt+→ (Ctrl+- and Ctrl+Shift+- on a Mac) go back to where you
+  were and forward again, in the same file or between files. Back in the file's bar goes back
+  too. A file with unsaved changes is never hidden: going away from it opens the other file in a
+  tab of its own.
+- It is a search, not a language server. It does not know types, so `obj.name` lists every
+  member called `name`, those of the file first. A name declared outside the pane's directory,
+  such as in the standard library or `node_modules`, is not found. Nothing in the project is run.
+- On a phone or a touch tablet, a tap does what it always did.
+
 ## The Files List Beside a File
 
 With a file open, the tree stays on the left of the file, with its **Files | Search** switch, so

@@ -1,5 +1,6 @@
 import {
   type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   useEffect,
   useLayoutEffect,
@@ -8,12 +9,21 @@ import {
   useState,
 } from 'react'
 import { useTheme } from '../contexts/theme-context'
-import { paintedWindow, useFindHighlights } from '../hooks/use-find-highlights'
+import {
+  highlightsSupported,
+  paintedWindow,
+  useFindHighlights,
+} from '../hooks/use-find-highlights'
+import type { ScreenPoint } from '../hooks/use-go-to-definition'
 import { useLinePick } from '../hooks/use-line-pick'
 import { BLOCK_LINES, useLineWindow } from '../hooks/use-line-window'
+import { useMediaQuery } from '../hooks/use-media-query'
 import type { FileBlame } from '../hooks/use-mux-api'
 import { formatNumber } from '../i18n/format'
 import { useT } from '../i18n/i18n-context'
+import { parseCode } from '../utils/definition-find'
+import { definitionModifier, nameAround } from '../utils/definition-langs'
+import { nameNodeAt } from '../utils/definition-local'
 import { type DomTextIndex, indexText, rangeOf } from '../utils/dom-text-index'
 import type { LineMark } from '../utils/file-position'
 import { highlight, type Token } from '../utils/highlight'
@@ -89,6 +99,58 @@ export function lineAt(starts: Int32Array, offset: number) {
   return lo
 }
 
+// The highlight that underlines the name under the pointer while Ctrl
+// (Cmd on Apple platforms) is held: a click there goes to its definition
+export const DEFINITION_HIGHLIGHT = 'termote-definition'
+
+type CaretDocument = Document & {
+  caretPositionFromPoint?: (
+    x: number,
+    y: number,
+  ) => { offsetNode: Node; offset: number } | null
+  caretRangeFromPoint?: (x: number, y: number) => Range | null
+}
+
+// The text node and offset under a point of the screen
+function caretAt(doc: Document, x: number, y: number) {
+  const d = doc as CaretDocument
+  if (d.caretPositionFromPoint) {
+    const p = d.caretPositionFromPoint(x, y)
+    return p ? { node: p.offsetNode, offset: p.offset } : null
+  }
+  const r = d.caretRangeFromPoint?.(x, y)
+  return r ? { node: r.startContainer, offset: r.startOffset } : null
+}
+
+// The line (1-based) and the column in it under a point, on a row's code
+// (never its number or blame), with that code's text index
+function placeAt(frame: HTMLElement, x: number, y: number, lines: string[]) {
+  const caret = caretAt(frame.ownerDocument, x, y)
+  if (!caret) return null
+  const el =
+    caret.node instanceof Element ? caret.node : caret.node.parentElement
+  const code = el?.closest('code')
+  const row = code?.closest<HTMLElement>('[data-line]')
+  if (!code || !row || !frame.contains(row)) return null
+  const line = Number(row.dataset.line)
+  const idx = indexText(code)
+  // An empty line shows a space
+  if (idx.text !== lines[line - 1]) return null
+  const i = idx.nodes.indexOf(caret.node as Text)
+  if (i < 0) return null
+  return { line, col: idx.starts[i] + caret.offset, idx }
+}
+
+// A name under the pointer: its line (1-based), the column and offset
+// pointed at, the name's columns [from, to) and the code's text index
+interface DefinitionPlace {
+  line: number
+  col: number
+  offset: number
+  name: [number, number]
+  idx: DomTextIndex
+}
+
 // fontStyle bits from Shiki
 const ITALIC = 1
 const BOLD = 2
@@ -127,6 +189,12 @@ interface Props {
   // (shownCodeText): painted on the lines in the page, the current one
   // brought into it each time moved changes. Never the line numbers.
   find?: TextFind
+  // Ctrl/Cmd+click on a name (a mouse only): where (line 1-based, col and
+  // offset in the lines shown joined with '\n') and the point clicked
+  onDefinition?: (
+    at: { line: number; col: number; offset: number },
+    point: ScreenPoint,
+  ) => void
 }
 
 export interface BlameView {
@@ -151,6 +219,7 @@ export function CodeBlock({
   commentedLines,
   blame,
   find,
+  onDefinition,
 }: Props) {
   const { resolvedTheme } = useTheme()
   const { t, locale } = useT()
@@ -309,6 +378,131 @@ export function CodeBlock({
     }
   }, [text, path, resolvedTheme])
 
+  // Go to definition: the name under the pointer underlined while the
+  // modifier is held, a click there asks for its definition
+  const fine = useMediaQuery('(pointer: fine)')
+  const definable = !!onDefinition && fine
+  // The name under a point, and where it is: set while definable
+  const definitionAt =
+    useRef<(x: number, y: number) => DefinitionPlace | null>(undefined)
+  useEffect(() => {
+    const box = frame.current
+    if (!definable || !box) return
+    let live = true
+    const starts = lineStarts(lines)
+    // The file's tree, read the first time a name is looked for: a name is
+    // then one of its name nodes (never a keyword, a string, a comment);
+    // until it is read, or when it cannot be, any word
+    let reading = false
+    let parsed: Awaited<ReturnType<typeof parseCode>> = null
+    const read = () => {
+      if (reading) return
+      reading = true
+      parseCode(path, text).then(
+        (p) => {
+          if (!live) return
+          parsed = p
+          update(held)
+        },
+        () => {},
+      )
+    }
+    const at = (x: number, y: number): DefinitionPlace | null => {
+      read()
+      const place = placeAt(box, x, y, lines)
+      if (!place) return null
+      const line = lines[place.line - 1]
+      const start = starts[place.line - 1]
+      let name = nameAround(line, place.col)
+      if (parsed) {
+        const node = nameNodeAt(
+          parsed.tree,
+          parsed.lang,
+          start + place.col,
+          (a, b) => text.slice(a, b),
+        )
+        name =
+          node && node.to <= start + line.length
+            ? [node.from - start, node.to - start]
+            : null
+      }
+      if (!name) return null
+      return { ...place, offset: start + place.col, name }
+    }
+    definitionAt.current = at
+    let pointer: { x: number; y: number } | null = null
+    let held = false
+    let painted: Range | null = null
+    const clear = () => {
+      if (painted && highlightsSupported()) {
+        const h = CSS.highlights.get(DEFINITION_HIGHLIGHT)
+        h?.delete(painted)
+        if (h?.size === 0) CSS.highlights.delete(DEFINITION_HIGHLIGHT)
+      }
+      painted = null
+      box.style.cursor = ''
+    }
+    const update = (now: boolean) => {
+      held = now
+      clear()
+      const place = held && pointer && at(pointer.x, pointer.y)
+      if (!place) return
+      box.style.cursor = 'pointer'
+      if (!highlightsSupported()) return
+      // A name found is never empty
+      painted = rangeOf(place.idx, place.name[0], place.name[1]) as Range
+      let h = CSS.highlights.get(DEFINITION_HIGHLIGHT)
+      if (!h) {
+        h = new Highlight()
+        CSS.highlights.set(DEFINITION_HIGHLIGHT, h)
+      }
+      h.add(painted)
+    }
+    const onMove = (e: MouseEvent) => {
+      pointer = { x: e.clientX, y: e.clientY }
+      update(definitionModifier(e))
+    }
+    const onLeave = () => {
+      pointer = null
+      clear()
+    }
+    const onKey = (e: KeyboardEvent) => update(definitionModifier(e))
+    const onBlur = () => update(false)
+    box.addEventListener('mousemove', onMove)
+    box.addEventListener('mouseleave', onLeave)
+    box.addEventListener('scroll', clear)
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('keyup', onKey)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      live = false
+      definitionAt.current = undefined
+      clear()
+      box.removeEventListener('mousemove', onMove)
+      box.removeEventListener('mouseleave', onLeave)
+      box.removeEventListener('scroll', clear)
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keyup', onKey)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [definable, lines, text, path])
+  const defineAt = (e: ReactMouseEvent) => {
+    const box = frame.current
+    const at = definitionAt.current
+    if (!onDefinition || !box || !at || e.button !== 0) return
+    if (!definitionModifier(e) || e.shiftKey || e.altKey) return
+    // A selection made: the click is the browser's
+    const sel = box.ownerDocument.getSelection()
+    if (sel && !sel.isCollapsed) return
+    const place = at(e.clientX, e.clientY)
+    if (!place) return
+    e.preventDefault()
+    onDefinition(
+      { line: place.line, col: place.col, offset: place.offset },
+      { x: e.clientX, y: e.clientY },
+    )
+  }
+
   // Blamed lines are the file's: none for an empty one, which still shows one
   const blamed = blame?.data
   const owners = useMemo(
@@ -420,6 +614,7 @@ export function CodeBlock({
         data-testid="code-block"
         data-scroll-restore
         data-native-menu
+        onMouseDown={definable ? defineAt : undefined}
       >
         <div
           className={wrap ? '' : 'w-max min-w-full'}
