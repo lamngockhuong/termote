@@ -32,7 +32,8 @@ import (
 //     phone and its password, its machines, logs and skill
 //     (tools_page.go), the app's own settings (app_settings.go), opening a
 //     window, a page's title;
-//     windows.go), an image of another host for a previewed Markdown file
+//     windows.go), the reply of a done notification that was not sent
+//     (held_reply.go), an image of another host for a previewed Markdown file
 //     (remote_image.go), with the token
 //     too; /desktop/offline and /desktop/retry are pages the window is sent
 //     to when the target cannot be reached (the offline page goes on to "/"
@@ -176,6 +177,9 @@ type Proxy struct {
 	// RecheckUpdate reads the target's version again for an update whose
 	// wait for the server ran out.
 	RecheckUpdate func()
+	// Held keeps the replies of done notifications that were not sent
+	// (held_reply.go); nil answers its route 404.
+	Held *HeldReplies
 	// AppSettings serves the app's own settings (app_settings.go); nil
 	// answers its route 404.
 	AppSettings *AppSettingsAPI
@@ -399,6 +403,8 @@ func (p *Proxy) serveOwn(w http.ResponseWriter, r *http.Request) {
 		p.RemoteImages.serveHTTP(w, r)
 	case HTMLFramePath:
 		p.serveHTMLFrameKey(w, r)
+	case HeldReplyPath:
+		p.serveHeldReply(w, r)
 	default:
 		writeJSONCode(w, http.StatusNotFound, "not_found", "not found")
 	}

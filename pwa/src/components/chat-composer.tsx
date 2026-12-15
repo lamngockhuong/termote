@@ -862,6 +862,24 @@ export function ChatComposer({
     setCaret(next.caret)
   }
 
+  // Puts text after the whole draft, a blank line between them, the caret
+  // at the end: nothing the user typed is replaced
+  const appendText = (text: string) => {
+    const draft = textRef.current
+    const sep =
+      !draft || draft.endsWith('\n\n')
+        ? ''
+        : draft.endsWith('\n')
+          ? '\n'
+          : '\n\n'
+    const next = { text: draft + sep + text, caret: 0 }
+    next.caret = next.text.length
+    caretAfterPick.current = next
+    textRef.current = next.text
+    update(next.text)
+    setCaret(next.caret)
+  }
+
   // The text selected in the conversation, quoted as a paragraph of its own
   // with a line under it for the answer; nothing sent.
   // (The store keeps no selection of only whitespace: never an empty quote.)
@@ -876,14 +894,17 @@ export function ChatComposer({
   // A command picked in the command palette goes in front of the draft, the
   // caret after it, nothing sent; the palette's Show Chat only focuses. A
   // filled template goes where the caret was (or in place of the "/name" it
-  // was picked with, or at the end), nothing sent either.
+  // was picked with, or at the end), nothing sent either; a reply the
+  // desktop app kept goes after the draft, not sent.
   // biome-ignore lint/correctness/useExhaustiveDependencies: update and the refs read the latest state
   useEffect(() => {
     const take = () => {
       const c = takeDraftInsert(paneId, agentRef.current)
       if (c === undefined) return
       if (isTextInsert(c)) {
-        insertText(c.text, c.at)
+        if (c.append) appendText(c.text)
+        else insertText(c.text, c.at)
+        c.onTaken?.()
       } else if (c) {
         const at = { trigger: c.trigger ?? '/', query: '', start: 0, end: 0 }
         const next = applyPick(textRef.current, at, c)

@@ -14,7 +14,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   (Wails reports the runtime ready for any main-frame document that says so); the page takes it off the window at once and adds it to its own
   fetch and XMLHttpRequest calls to the app's origin only. A sandboxed frame (the Mermaid page) never gets
   it. The proxy compares it with `crypto/subtle.ConstantTimeCompare` and deletes the header before the
-  request is forwarded, so the server never sees it.
+  request is forwarded, so the server never sees it. `/desktop/held-reply` (a done notification's reply
+  that was not sent, Desktop notification answers) is one of these routes: the token, the origin check and
+  a 1 KB body limit, like the others.
 - **Desktop proxy** (`desktop/internal/core/proxy.go`, `webview_args.go`, `desktop/main.go` `windowsOptions`): the
   page's requests to its own origin reach only this middleware, never the network. On Windows that origin is an
   ordinary http host, which WebView2 hands to the app only while the window's `WebResourceRequested` handler
@@ -320,15 +322,16 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   reaches them. It is kept in `settings.json` (`locale`, only `en` or `vi`; `SetLocale`), so the next start's
   menu and dialogs speak it before a page loads; a saved value the app does not speak reads as `en`
   (`SavedLocale`). A click opens only a link Go
-  built itself and that matches `ValidLink` (a pane of this server or a machine, or the Plan), always in
-  the main window. No native notification shows while any window of the app is on screen and focused, asked
+  built itself and that matches `ValidLink` (a pane of this server or a machine, that pane's Chat with the
+  exact suffix `?view=chat` and nothing after it, or the Plan), always in the main window. No native notification shows while any window of the app is on screen and focused, asked
   of each window as it is at that moment (the page shows its own banner); a hidden window is not on screen.
   The notice that the app still runs, sent once the first time the main window hides (`closeHint`), is one
   of the app's own texts with the fixed link `/`, kept as sent in `settings.json` only once it was. On
   Windows,
   Wails registers the toast activator for the current user only (`HKCU\Software\Classes\CLSID\<app
   GUID>\LocalServer32`, naming the running exe); the manifest runs the app `asInvoker`, never elevated.
-- **Desktop notification answers** (`desktop/internal/core/notify_answer.go`, `notify_worker.go`,
+- **Desktop notification answers** (`desktop/internal/core/notify_answer.go`, `notify_reply.go`,
+  `held_reply.go`, `notify_worker.go`, `pwa/src/hooks/use-desktop-held-reply.ts`,
   `notify_linux.go`, `notify_categories_darwin.go`, `screen_lock*.go`, `desktop/main.go`): a `blocked`
   notification has buttons only for a card that `agent/prompt` gave a `promptId` (role full; never a
   view-only device's card, never Codex on tmux) and whose session `agent/transcript?head=1` names (read at
@@ -379,6 +382,37 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `agents.md` says), so these checks remove an easy path, not a barrier: such a process can still call
   Windows' toast activator with arguments read from Action Center's database, or take the daemon's name
   on Linux, and pick at most a safe option of the latest notification within 10 minutes.
+  A `done` notification of a pane whose workspace is not hidden here gets a reply field (macOS, Windows:
+  the fixed category `termote-reply`, `TEXT_REPLY`, registered as the others, on macOS with
+  `UNNotificationActionOptionAuthenticationRequired`) or a Reply button (Linux, `termote-reply-open`, through
+  the app's own D-Bus client, which only opens the pane's Chat) when `agent/transcript?head=1`, read on the
+  event's worker, names an agent that takes a message (claude, codex, opencode), a session and a cursor.
+  Its record, in the same store under the same token rules, holds the target, the pane, that session and
+  that cursor, 30 minutes. The reply is taken on the OS's thread only to copy the token and the text, and
+  sent on a goroutine (7 min 45 s, past the server's longest wait for a queued message): Go cleans it as
+  the server's `cleanText` does (CRLF and CR to LF, no control character but newline and tab) and also
+  drops the spaces, control, format and invisible characters before its first character, then checks
+  the screen lock, the token (known, unused, unexpired, the pane's latest, the current target, one send of
+  a pane at a time), a first character "!" (refused, as the server's `shellEscape`) and 16 KB, and posts
+  `agent/message` with that text, the cursor read when the notification was shown and `"via":
+  "notification"` alone: never `replaceDraft`, an image or `starting`, so the server sends it to that
+  session only and never over a draft. On `session_changed` Go reads `head=1` once: the same session (the
+  server restarted and cannot check the old cursor) gets the message once more with the new cursor,
+  another session does not. A reply that is not sent (a draft, another session, not ready, a "!", too
+  long, locked, out of date, any failure) is kept, in memory only (never on disk, never in a log), one per
+  target, machine and pane, the newest in place of an older one, 30 minutes, at most 64, each cut to
+  64 KB; a reply to a token
+  ended by an event or a reset is kept too (the ended reply records stay known for that, at most 256), one
+  to a token Go never issued is not. Go then shows one of its own notices with the pane's Chat link; a
+  click opens it and dispatches the fixed page event `termote-desktop-held-reply` (no data, the app's
+  origin only). The page asks `GET /desktop/held-reply?machine=&pane=` (a valid machine id, a pane id of
+  at most 256 bytes that `ValidLink`'s pattern takes once encoded) when a pane's Chat opens and on that
+  event, gets `{text, id}` of the current target's reply or 204, puts it after the composer's draft
+  (nothing replaced, never sent) and confirms with `POST {id}`: only then, and only that reply (a random
+  64-bit id; an older id leaves a newer reply), is it dropped. The log names the outcome only, never the
+  reply, the token or the cursor. Scope: as for the buttons, a process of the same user that calls
+  Windows' toast activator with a token read from Action Center can send any text to that session within
+  30 minutes, which it could already do with the app's cookie file.
 - **Desktop icon badge** (`desktop/internal/core/badge.go`, `launcher_entry.go`, `desktop/badge.go`,
   `pwa/src/utils/app-badge.ts`): `POST /desktop/badge` (token and Origin checks as above, 1 KB limit,
   `no-store`) takes only `{"count": n}` with n a JSON number written as a whole number from 0 to 9999 (no

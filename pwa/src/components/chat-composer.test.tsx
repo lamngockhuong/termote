@@ -2165,6 +2165,29 @@ describe('ChatComposer prompt templates', () => {
     expect(box()).toHaveValue('shipX it')
   })
 
+  it('a reply the desktop app kept goes after the draft, a blank line between, taken once', () => {
+    const taken = vi.fn()
+    sessionStorage.setItem('termote-chat-draft:%3', 'mine')
+    requestDraftInsert('%3', { text: 'kept', append: true, onTaken: taken })
+    render(<ChatComposer {...props()} />)
+    expect(box()).toHaveValue('mine\n\nkept')
+    expect(box()).toHaveFocus()
+    expect((box() as HTMLTextAreaElement).selectionStart).toBe(10)
+    expect(taken).toHaveBeenCalledTimes(1)
+    expect(mockSend).not.toHaveBeenCalled()
+    // An empty draft takes it as it is; one ending in a line or a blank
+    // line gets what is missing
+    type('')
+    act(() => requestDraftInsert('%3', { text: 'a', append: true }))
+    expect(box()).toHaveValue('a')
+    type('x\n')
+    act(() => requestDraftInsert('%3', { text: 'b', append: true }))
+    expect(box()).toHaveValue('x\n\nb')
+    type('y\n\n')
+    act(() => requestDraftInsert('%3', { text: 'c', append: true }))
+    expect(box()).toHaveValue('y\n\nc')
+  })
+
   it('a template for a composer never focused goes at the end of the draft', () => {
     sessionStorage.setItem('termote-chat-draft:%3', 'draft ')
     requestDraftInsert('%3', { text: 'more' }, 'claude')

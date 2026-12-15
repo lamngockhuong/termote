@@ -242,6 +242,22 @@ func TestDBusNotifier(t *testing.T) {
 	expect(nil)
 	next.emit(t, "ActionInvoked", id, "answer-0")
 	expect(&clickSeen{"/#/s/a/b/c", "tok1", "answer-0"})
+	// A done notification's Reply button: from the daemon alone.
+	done := Notification{ID: "%1", Title: "Agent finished", Body: "x", Link: "/#/s/a/b/c", Token: "tok2", Category: categoryReplyOpen,
+		Actions: []NotificationAction{{ID: ReplyActionOpen, Title: "Reply"}}}
+	if err := n.Send(done); err != nil {
+		t.Fatal(err)
+	}
+	if c := next.last(); !slices.Equal(c.actions, []string{"default", "", ReplyActionOpen, "Reply"}) {
+		t.Fatalf("%+v", c)
+	}
+	id = idOf()
+	if err := fake.Emit(notifyPath, notifyIface+".ActionInvoked", id, ReplyActionOpen); err != nil {
+		t.Fatal(err)
+	}
+	expect(nil)
+	next.emit(t, "ActionInvoked", id, ReplyActionOpen)
+	expect(&clickSeen{"/#/s/a/b/c", "tok2", ReplyActionOpen})
 	n.signal(nil)
 	n.Close()
 	n.Close()

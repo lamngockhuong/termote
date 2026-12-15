@@ -380,4 +380,40 @@ func realServerAnswers(t *testing.T, b *Backend, env []string, root string) {
 	if _, err := os.Stat(filepath.Join(cwd, "scratch-one.txt")); err == nil {
 		t.Fatal("the command ran")
 	}
+
+	// A done notification's reply goes to the session, as a turn of the
+	// transcript; a draft in the agent's box keeps it, not sent.
+	a.replyField, a.Held = true, NewHeldReplies()
+	transcript := func() string {
+		var all strings.Builder
+		_ = filepath.WalkDir(filepath.Join(claudeDir, "projects"), func(p string, d os.DirEntry, err error) error {
+			if err == nil && !d.IsDir() && strings.HasSuffix(p, ".jsonl") {
+				data, _ := os.ReadFile(p)
+				all.Write(data)
+			}
+			return nil
+		})
+		return all.String()
+	}
+	done := func() Notification {
+		t.Helper()
+		n := a.AttachReply(ctx, b, b.Target.ID, "", pane, Notification{ID: pane, Link: "/"})
+		if n.Category != categoryReply || n.Token == "" {
+			t.Fatalf("done notification %+v", n)
+		}
+		return n
+	}
+	if out := a.reply(ctx, done().Token, "hello from a notification"); out != "" {
+		t.Fatalf("reply: %q", out)
+	}
+	wait("the agent's answer to the reply", func() bool { return strings.Contains(transcript(), "You said: hello from a notification") })
+	tmux("send-keys", "-t", window, "-l", "half typed")
+	wait("the draft in the box", func() bool { return strings.Contains(tmux("capture-pane", "-p", "-t", window), "half typed") })
+	if out := a.reply(ctx, done().Token, "kept for later"); out != "draft" {
+		t.Fatalf("reply over a draft: %q", out)
+	}
+	if text, _, _ := a.Held.get(b.Target.ID, "", pane); text != "kept for later" || strings.Contains(transcript(), "kept for later") {
+		t.Fatalf("held %q", text)
+	}
+	tmux("send-keys", "-t", window, "C-c")
 }

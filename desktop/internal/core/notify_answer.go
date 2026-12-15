@@ -127,6 +127,7 @@ type promptCard struct {
 type transcriptHeadInfo struct {
 	Agent     string `json:"agent"`
 	SessionID string `json:"sessionId"`
+	Cursor    string `json:"cursor"`
 }
 
 // answerPlan is what a notification of a card offers: its category, the
@@ -297,7 +298,8 @@ type AgentClient interface {
 	PostJSON(ctx context.Context, path string, body any) (int, string, error)
 }
 
-// answerRecord is what a notification's buttons answer.
+// answerRecord is what a notification's buttons answer, or what a done
+// notification's reply is sent to (reply, notify_reply.go).
 type answerRecord struct {
 	target, machine, pane string
 	session, fingerprint  string
@@ -306,6 +308,10 @@ type answerRecord struct {
 	used                  bool
 	// id and link: the notification's, for the notice of a click.
 	id, link string
+	// reply: a done notification's; cursor is the session's, read when
+	// it was shown.
+	reply  bool
+	cursor string
 }
 
 // Answers keeps the records of the notifications with buttons and answers
@@ -326,11 +332,22 @@ type Answers struct {
 	// Buttons reports that notifications can show buttons now: the
 	// categories are registered, or the Linux daemon has actions.
 	Buttons func() bool
+	// Held keeps a reply that was not sent until the page takes it
+	// (held_reply.go); nil keeps none.
+	Held *HeldReplies
+	// Open brings the main window forward on link (a done notification's
+	// Reply button on Linux).
+	Open func(link string)
 
 	mu      sync.Mutex
 	records map[string]*answerRecord
 	latest  map[string]string
 	order   []string
+	// retired are the reply records ended before their reply came: a reply
+	// to one is not sent, but kept for its pane (retiredOrder, oldest
+	// first, bounds them).
+	retired      map[string]*answerRecord
+	retiredOrder []string
 	// gen counts each pane's events and epoch the resets, so a card read
 	// while one came is not given buttons.
 	gen   map[string]uint64
@@ -343,6 +360,10 @@ type Answers struct {
 	retry        time.Duration
 	readBudget   time.Duration
 	clickTimeout time.Duration
+	replyTimeout time.Duration
+	// replyField: a done notification has a reply field (macOS, Windows);
+	// else a Reply button that opens the pane (Linux).
+	replyField bool
 	// unknownUnlocked: a lock state that cannot be read counts as unlocked
 	// (Linux, whose lock screen shows no buttons).
 	unknownUnlocked bool
@@ -364,11 +385,16 @@ func newAnswers(client func() (AgentClient, string), lang func() string) *Answer
 	return &Answers{
 		client: client, lang: lang,
 		records: map[string]*answerRecord{}, latest: map[string]string{}, gen: map[string]uint64{},
-		busy: map[string]bool{}, clicks: make(chan struct{}, 8),
+		retired: map[string]*answerRecord{},
+		busy:    map[string]bool{}, clicks: make(chan struct{}, 8),
 		now: time.Now, retry: 400 * time.Millisecond, readBudget: 3 * time.Second,
 		// More than the server's own wait for an answer
 		// (12*agentConfirmWait + muxTimeout).
-		clickTimeout:    35 * time.Second,
+		clickTimeout: 35 * time.Second,
+		// More than the server's longest wait for a message
+		// (agentRequestMost): a queued one may wait long.
+		replyTimeout:    replyTimeout,
+		replyField:      runtime.GOOS != "linux",
 		unknownUnlocked: runtime.GOOS == "linux",
 	}
 }
@@ -384,8 +410,28 @@ func (a *Answers) Reset() {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	for _, t := range a.order {
+		a.retire(t)
+	}
 	a.records, a.latest, a.order = map[string]*answerRecord{}, map[string]string{}, nil
 	a.epoch++
+}
+
+// retire ends token's record; a reply record is kept among the retired, so
+// a reply to it is kept for its pane. a.mu is held.
+func (a *Answers) retire(token string) {
+	rec := a.records[token]
+	delete(a.records, token)
+	if rec == nil || !rec.reply {
+		return
+	}
+	a.retiredOrder = slices.DeleteFunc(a.retiredOrder, func(t string) bool { _, ok := a.retired[t]; return !ok || t == token })
+	for len(a.retiredOrder) >= answerRecordsMax {
+		delete(a.retired, a.retiredOrder[0])
+		a.retiredOrder = a.retiredOrder[1:]
+	}
+	a.retired[token] = rec
+	a.retiredOrder = append(a.retiredOrder, token)
 }
 
 // Invalidate ends the token of machine's pane: an event came for it, shown
@@ -398,7 +444,7 @@ func (a *Answers) Invalidate(machine, pane string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if t, ok := a.latest[key]; ok {
-		delete(a.records, t)
+		a.retire(t)
 		delete(a.latest, key)
 	}
 	a.gen[key]++
@@ -427,11 +473,11 @@ func (a *Answers) issue(rec *answerRecord, st [2]uint64) string {
 		return ""
 	}
 	if old, ok := a.latest[key]; ok {
-		delete(a.records, old)
+		a.retire(old)
 	}
 	a.order = slices.DeleteFunc(a.order, func(t string) bool { _, ok := a.records[t]; return !ok })
 	for len(a.order) >= answerRecordsMax {
-		delete(a.records, a.order[0])
+		a.retire(a.order[0])
 		a.order = a.order[1:]
 	}
 	a.records[token] = rec
@@ -599,7 +645,7 @@ func (a *Answers) answerWith(ctx context.Context, token string, button int) (str
 	a.mu.Lock()
 	switch {
 	case a.records[token] != rec || rec.used || a.latest[key] != token || !a.now().Before(rec.expires) ||
-		c == nil || target != rec.target || button >= len(rec.indexes):
+		c == nil || target != rec.target || rec.reply || button >= len(rec.indexes):
 		a.mu.Unlock()
 		return "stale", &copied
 	case a.busy[key]:

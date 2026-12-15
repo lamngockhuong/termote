@@ -377,6 +377,19 @@ lệnh. Trên Linux, nút chỉ có khi trình hiện thông báo hỗ trợ nú
 Trên Windows, thông báo đã trả lời vẫn nằm trong Action Center nhưng các nút của nó không còn tác dụng. Nội dung hộp
 thoại vẫn còn trong lịch sử thông báo của hệ điều hành sau khi bạn đã trả lời.
 
+### Nhắn tiếp cho agent vừa xong
+
+Khi Claude Code, Codex hay OpenCode xong một lượt, bạn gửi được tin tiếp theo ngay từ thông báo của nó. Trên macOS
+và Windows, thông báo có ô trả lời: tin bạn gõ đi tới đúng phiên mà agent vừa xong, hoặc vào hàng đợi nếu agent đã
+làm việc tiếp. Thông báo trên Linux không có ô trả lời, nên có nút **Trả lời** mở Chat của pane với con trỏ đặt sẵn
+trong ô soạn tin.
+
+Tin không được gửi khi ô nhập của agent đang có bản nháp (Termote không bao giờ xoá bản nháp đó), khi agent đã sang
+phiên khác, khi tin bắt đầu bằng `!`, khi màn hình đang khoá, hay khi thông báo đã quá 30 phút. Một thông báo mới cho
+bạn biết lý do, và tin được giữ lại: mở Chat của pane, từ thông báo đó hay theo cách nào khác, tin sẽ nằm sau bản
+nháp trong ô soạn tin, chưa gửi. Tin giữ lại chỉ nằm trong bộ nhớ của ứng dụng trong 30 phút; thoát hay cập nhật ứng
+dụng thì tin mất.
+
 ## Chạy nền
 
 Đóng cửa sổ chính không làm ứng dụng thoát: cửa sổ chỉ ẩn đi, bạn vẫn nhận thông báo và thấy số agent đang chờ. Bấm biểu
