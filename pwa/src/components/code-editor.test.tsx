@@ -504,7 +504,11 @@ function layOut(view: EditorView) {
     bottom: 10,
   }))
 }
-const ctrlClick = (view: EditorView, offset: number) =>
+const ctrlClick = (
+  view: EditorView,
+  offset: number,
+  init: MouseEventInit = {},
+) =>
   view.contentDOM.dispatchEvent(
     new MouseEvent('mousedown', {
       bubbles: true,
@@ -513,6 +517,7 @@ const ctrlClick = (view: EditorView, offset: number) =>
       ctrlKey: true,
       clientX: offset * 10 + 5,
       clientY: 5,
+      ...init,
     }),
   )
 const text = 'const value = 1\nvalue\n'
@@ -532,7 +537,15 @@ describe('CodeEditor go to definition', () => {
     await waitFor(() => expect(view.state.facet(language)).toBeTruthy())
     layOut(view)
     ctrlClick(view, 17)
-    expect(onDefinition).toHaveBeenCalledWith(text, 16, { x: 175, y: 5 })
+    expect(onDefinition).toHaveBeenCalledWith(text, 16, { x: 175, y: 5 }, false)
+    // Ctrl+Shift+click: a new tab
+    ctrlClick(view, 17, { shiftKey: true })
+    expect(onDefinition).toHaveBeenLastCalledWith(
+      text,
+      16,
+      { x: 175, y: 5 },
+      true,
+    )
   })
 
   it('is off for another language, or when not offered', async () => {

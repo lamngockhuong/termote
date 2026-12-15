@@ -113,8 +113,14 @@ interface Props {
   // replaces it
   onPasteImage?: (file: File, edit: PasteEdit) => void
   // Ctrl/Cmd+click on a name in the desktop editor: its text, the offset
-  // clicked and the point (the textarea has none)
-  onDefinition?: (text: string, pos: number, point: ScreenPoint) => void
+  // clicked and the point (the textarea has none); newTab for
+  // Ctrl/Cmd+Shift+click and a middle click
+  onDefinition?: (
+    text: string,
+    pos: number,
+    point: ScreenPoint,
+    newTab: boolean,
+  ) => void
 }
 
 // Why the last save of a draft failed, and what the user can do about it:

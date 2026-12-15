@@ -71,8 +71,31 @@ describe('useGoToDefinition', () => {
     expect(onGo).toHaveBeenCalledWith(
       expect.objectContaining({ path: 'a.ts', line: 1, col: 6 }),
       from,
+      undefined,
     )
     expect(result.current.view).toBeUndefined()
+  })
+
+  it('goes to a new tab when asked, straight or after the list', async () => {
+    const one = setup(network([]).deps)
+    const text = 'const x = 1\nx'
+    await act(() =>
+      one.result.current.run(text, text.length, point, from, { newTab: true }),
+    )
+    expect(one.onGo).toHaveBeenCalledWith(
+      expect.objectContaining({ path: 'a.ts', line: 1 }),
+      from,
+      { newTab: true },
+    )
+    const several = setup(network(['b.ts', 'c.ts']).deps)
+    await act(() =>
+      several.result.current.run('val', 1, point, from, { newTab: true }),
+    )
+    const view = several.result.current.view
+    expect(view?.kind).toBe('list')
+    const locs = view?.kind === 'list' ? view.locations : []
+    act(() => several.result.current.pick(locs[0]))
+    expect(several.onGo).toHaveBeenCalledWith(locs[0], from, { newTab: true })
   })
 
   it('lists several, then goes to the one picked', async () => {
@@ -84,7 +107,7 @@ describe('useGoToDefinition', () => {
     expect(locs.map((l: DefLocation) => l.path)).toEqual(['b.ts', 'c.ts'])
     expect(onGo).not.toHaveBeenCalled()
     act(() => result.current.pick(locs[1]))
-    expect(onGo).toHaveBeenCalledWith(locs[1], from)
+    expect(onGo).toHaveBeenCalledWith(locs[1], from, undefined)
     expect(result.current.view).toBeUndefined()
   })
 

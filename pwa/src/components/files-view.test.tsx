@@ -1086,6 +1086,77 @@ describe('FilesView content search', () => {
     }
   })
 
+  it('a middle click on a name imported opens its declaration in a new tab, shown', async () => {
+    const matchMedia = window.matchMedia
+    window.matchMedia = ((query: string) => ({
+      ...matchMedia(query),
+      matches: query === '(pointer: fine)',
+    })) as typeof matchMedia
+    const doc = document as unknown as Record<string, unknown>
+    let caret: { offsetNode: Node; offset: number } | null = null
+    doc.caretPositionFromPoint = () => caret
+    try {
+      const TEXTS: Record<string, string> = {
+        'src/a.ts': "import { run } from './lib/b'\nrun()",
+        'src/lib/b.ts': 'export function run() {}',
+      }
+      mockContent.mockImplementation(async (_p: string, path: string) => ({
+        root: '/home/kim/app',
+        path,
+        size: 3,
+        text: TEXTS[path],
+      }))
+      mockSearch.mockReset()
+      mockSearch.mockResolvedValue({
+        root: '/home/kim/app',
+        isRepo: true,
+        files: [
+          {
+            path: 'src/lib/b.ts',
+            matches: [
+              {
+                line: 1,
+                text: TEXTS['src/lib/b.ts'],
+                col: 0,
+                ranges: [[16, 19]],
+              },
+            ],
+            more: 0,
+          },
+        ],
+        truncated: false,
+        incomplete: false,
+        skipped: { sensitive: 0, hidden: 0, binary: 0, tooLarge: 0 },
+      })
+      await show()
+      fireEvent.click(item('src'))
+      fireEvent.click(await screen.findByRole('treeitem', { name: /^a\.ts/ }))
+      const block = await screen.findByTestId('code-block')
+      await waitFor(() => expect(block).toHaveTextContent('run()'))
+      const code = block.querySelector('[data-line="2"] code') as HTMLElement
+      caret = { offsetNode: code.firstChild as Node, offset: 1 }
+      fireEvent.mouseDown(block, { button: 1 })
+      await waitFor(() =>
+        expect(screen.getByTestId('code-block')).toHaveTextContent(
+          'export function run',
+        ),
+      )
+      const open = within(screen.getByRole('tablist', { name: 'Open files' }))
+      // A pinned tab, shown; a.ts stays as it was
+      expect(open.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+        'Files',
+        'a.ts (preview)',
+        'b.ts',
+      ])
+      expect(open.getByRole('tab', { selected: true })).toHaveTextContent(
+        'b.ts',
+      )
+    } finally {
+      window.matchMedia = matchMedia
+      delete doc.caretPositionFromPoint
+    }
+  })
+
   it('Ctrl+Shift+F from inside Files shows and focuses the search, from a file too', async () => {
     await show()
     fireEvent.keyDown(item('src'), {

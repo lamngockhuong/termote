@@ -12,22 +12,28 @@ import {
   ViewPlugin,
   type ViewUpdate,
 } from '@codemirror/view'
-import type { DefLang } from './definition-langs'
+import type { DefinitionClick, DefLang } from './definition-langs'
 import { nameNodeAt } from './definition-local'
+import { swallowMiddleClick } from './middle-click'
 
 // Go to definition in the desktop editor: while Ctrl (Cmd on Apple
 // platforms) is held, the name under the pointer is underlined; a click on
 // it gives the editor's text and the offset to onDefinition, instead of
-// placing the cursor. A click anywhere else is the editor's as before.
+// placing the cursor, with Shift or the middle button for a new tab (whose
+// paste of the primary selection is swallowed). A click anywhere else is the
+// editor's as before.
 
 export interface GoToDefinitionOptions {
   lang: DefLang
   // The modifier of a click that goes to a definition
   held: (e: { ctrlKey: boolean; metaKey: boolean }) => boolean
+  // Where a click goes to a definition, if it does
+  click: (e: MouseEvent) => DefinitionClick | null
   onDefinition: (
     text: string,
     pos: number,
     point: { x: number; y: number },
+    newTab: boolean,
   ) => void
 }
 
@@ -86,16 +92,19 @@ export function goToDefinition(opts: GoToDefinitionOptions): Extension {
     theme,
     EditorView.domEventHandlers({
       mousedown(e, view) {
-        if (e.button !== 0 || !opts.held(e) || e.shiftKey || e.altKey)
-          return false
+        const how = opts.click(e)
+        if (!how) return false
         const name = nameAtPoint(view, opts.lang, e.clientX, e.clientY)
         if (!name) return false
         // The cursor stays where it was, no range is added
         e.preventDefault()
-        opts.onDefinition(view.state.doc.toString(), name.from, {
-          x: e.clientX,
-          y: e.clientY,
-        })
+        if (e.button === 1) swallowMiddleClick()
+        opts.onDefinition(
+          view.state.doc.toString(),
+          name.from,
+          { x: e.clientX, y: e.clientY },
+          how === 'newTab',
+        )
         return true
       },
     }),

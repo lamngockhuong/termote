@@ -33,6 +33,24 @@ export const definitionModifier = (e: {
   metaKey: boolean
 }) => (isApplePlatform() ? e.metaKey : e.ctrlKey)
 
+// Where a click on a name opens its definition: in the tab shown
+// (Ctrl/Cmd+click), in a new tab (Ctrl/Cmd+Shift+click, a middle click), or
+// nowhere (any other click, Alt held: the editor's own)
+export type DefinitionClick = 'here' | 'newTab'
+
+export function definitionClick(e: {
+  button: number
+  ctrlKey: boolean
+  metaKey: boolean
+  shiftKey: boolean
+  altKey: boolean
+}): DefinitionClick | null {
+  if (e.altKey) return null
+  if (e.button === 1) return 'newTab'
+  if (e.button !== 0 || !definitionModifier(e)) return null
+  return e.shiftKey ? 'newTab' : 'here'
+}
+
 // The files a search for a declaration reads (files/search globs, matched
 // against the base name)
 export const DEF_FILES: Record<DefLang, string[]> = {

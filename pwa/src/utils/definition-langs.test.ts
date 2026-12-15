@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   DEF_FILES,
   declarationPattern,
+  definitionClick,
   definitionModifier,
   defLangOf,
   escapeName,
@@ -74,5 +75,50 @@ describe('definitionModifier', () => {
     vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')
     expect(definitionModifier(ctrl)).toBe(false)
     expect(definitionModifier(cmd)).toBe(true)
+  })
+})
+
+describe('definitionClick', () => {
+  afterEach(() => vi.restoreAllMocks())
+  const click = (over: Partial<Parameters<typeof definitionClick>[0]>) => ({
+    button: 0,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    altKey: false,
+    ...over,
+  })
+
+  it('opens in the tab shown with Ctrl, in a new tab with Ctrl+Shift', () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Win32')
+    expect(definitionClick(click({ ctrlKey: true }))).toBe('here')
+    expect(definitionClick(click({ ctrlKey: true, shiftKey: true }))).toBe(
+      'newTab',
+    )
+  })
+
+  it('takes Cmd on Apple platforms, where Ctrl+click is a right click', () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')
+    expect(definitionClick(click({ metaKey: true }))).toBe('here')
+    expect(definitionClick(click({ metaKey: true, shiftKey: true }))).toBe(
+      'newTab',
+    )
+    expect(definitionClick(click({ ctrlKey: true }))).toBeNull()
+  })
+
+  it('opens a middle click in a new tab, whatever else is held but Alt', () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Linux x86_64')
+    expect(definitionClick(click({ button: 1 }))).toBe('newTab')
+    expect(definitionClick(click({ button: 1, ctrlKey: true }))).toBe('newTab')
+    expect(definitionClick(click({ button: 1, altKey: true }))).toBeNull()
+  })
+
+  it('leaves every other click to the view or the editor', () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Linux x86_64')
+    expect(definitionClick(click({}))).toBeNull()
+    expect(definitionClick(click({ shiftKey: true }))).toBeNull()
+    // Alt+click adds a cursor in the editor
+    expect(definitionClick(click({ ctrlKey: true, altKey: true }))).toBeNull()
+    expect(definitionClick(click({ button: 2, ctrlKey: true }))).toBeNull()
   })
 })

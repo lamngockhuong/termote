@@ -1244,6 +1244,86 @@ describe('tabs', () => {
       })
     })
 
+    it('opens another file in a new pinned tab, shown, when asked', async () => {
+      const { result } = await loaded()
+      act(() => result.current.open('a.ts'))
+      const first = result.current.activeId
+      act(() =>
+        result.current.jumpTo(
+          { path: 'b.ts', line: 7, col: 4 },
+          { scrollTop: 3, line: 1 },
+          { newTab: true },
+        ),
+      )
+      expect(result.current.tabs.map((t) => t.path)).toEqual(['a.ts', 'b.ts'])
+      const shown = result.current.active
+      expect(result.current.activeId).not.toBe(first)
+      expect(shown).toMatchObject({
+        path: 'b.ts',
+        pinned: true,
+        line: 7,
+        col: 4,
+        history: [],
+      })
+      // The tab clicked in is as it was
+      expect(result.current.tabs[0]).toMatchObject({
+        id: first,
+        path: 'a.ts',
+        history: [],
+      })
+      expect(result.current.recent[0]).toMatchObject({ path: 'b.ts' })
+    })
+
+    it('a new tab for a file open already shows its tab, pinned, at the line', async () => {
+      const { result } = await loaded()
+      act(() => result.current.open('b.ts'))
+      const b = result.current.activeId
+      act(() => result.current.open('a.ts', { pin: true }))
+      act(() =>
+        result.current.jumpTo(
+          { path: 'b.ts', line: 9 },
+          { scrollTop: 0 },
+          { newTab: true },
+        ),
+      )
+      expect(result.current.tabs).toHaveLength(2)
+      expect(result.current.activeId).toBe(b)
+      expect(result.current.active).toMatchObject({ pinned: true, line: 9 })
+    })
+
+    it('a line of the file shown stays a jump in its tab, with Back', async () => {
+      const { result } = await loaded()
+      act(() => result.current.open('a.ts'))
+      act(() =>
+        result.current.jumpTo(
+          { path: 'a.ts', line: 20 },
+          { scrollTop: 2, line: 1 },
+          { newTab: true },
+        ),
+      )
+      expect(result.current.tabs).toHaveLength(1)
+      expect(result.current.active).toMatchObject({
+        line: 20,
+        history: [{ path: 'a.ts', scrollTop: 2, line: 1 }],
+      })
+    })
+
+    it('opens a new tab with none shown', async () => {
+      const { result } = await loaded()
+      act(() =>
+        result.current.jumpTo(
+          { path: 'b.ts', line: 3 },
+          { scrollTop: 0 },
+          { newTab: true },
+        ),
+      )
+      expect(result.current.active).toMatchObject({
+        path: 'b.ts',
+        pinned: true,
+        line: 3,
+      })
+    })
+
     it('goes across three files, Back twice, Forward once', async () => {
       const { result } = await loaded()
       act(() => result.current.open('a.ts'))

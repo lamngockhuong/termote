@@ -33,8 +33,14 @@ const UTIL = `${filler(80)}\n\nexport function helperFn(n: number) {\n  return n
 const TWICE = 'export const twice = 2\n'
 const TOOL = 'package src\n\nfunc tool() int {\n\tvalue := 1\n\treturn value\n}\n'
 
-// Ctrl+click (Cmd on macOS) on the first occurrence of word in a line
-async function ctrlClick(page: Page, line: Locator, word: string) {
+// A click on the first occurrence of word in a line: Ctrl+click (Cmd on
+// macOS), with Shift too, or with the middle button
+async function clickName(
+  page: Page,
+  line: Locator,
+  word: string,
+  how: 'ctrl' | 'ctrlShift' | 'middle' = 'ctrl',
+) {
   const box = await line.evaluate((el, w) => {
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -49,13 +55,24 @@ async function ctrlClick(page: Page, line: Locator, word: string) {
     return null
   }, word)
   if (!box) throw new Error(`${word} not in the line`)
-  const key = process.platform === 'darwin' ? 'Meta' : 'Control'
   await page.mouse.move(box.x, box.y)
-  await page.keyboard.down(key)
+  if (how === 'middle') {
+    await page.mouse.down({ button: 'middle' })
+    await page.mouse.up({ button: 'middle' })
+    return
+  }
+  const keys = [process.platform === 'darwin' ? 'Meta' : 'Control']
+  if (how === 'ctrlShift') keys.push('Shift')
+  for (const k of keys) await page.keyboard.down(k)
   await page.mouse.down()
   await page.mouse.up()
-  await page.keyboard.up(key)
+  for (const k of keys.reverse()) await page.keyboard.up(k)
 }
+const ctrlClick = (page: Page, line: Locator, word: string) =>
+  clickName(page, line, word)
+
+const openTabs = (page: Page) =>
+  page.getByRole('tablist', { name: 'Open files' }).getByRole('tab')
 
 test.describe('go to definition', () => {
   test.skip(
@@ -139,6 +156,51 @@ test.describe('go to definition', () => {
     await expect(code.locator('[data-line="82"]')).toContainText('export function helperFn')
     await page.keyboard.press(back)
     await expect(code.locator('[data-line="4"]')).toContainText('helperFn(3)')
+  })
+
+  test('Ctrl+Shift+click opens the declaration in a new tab, shown, the file clicked in kept', async ({ page }) => {
+    const panel = await open(page, 'app.ts')
+    const code = panel.getByTestId('code-block')
+    await expect(code.locator('[data-line="4"]')).toContainText('helperFn(3)')
+    await clickName(page, code.locator('[data-line="4"] code'), 'helperFn', 'ctrlShift')
+    await expect(code.locator('[data-line="82"]')).toContainText('export function helperFn')
+    await expect(code.locator('[data-line="82"]')).toBeInViewport()
+    // A pinned tab of its own, shown; app.ts still open beside it
+    await expect(openTabs(page).filter({ hasText: /^util\.ts$/ })).toHaveAttribute('aria-selected', 'true')
+    await expect(openTabs(page).filter({ hasText: /^app\.ts/ })).toHaveCount(1)
+  })
+
+  test('a middle click on a name declared twice lists them, and opens the one picked in a new tab', async ({ page }) => {
+    const panel = await open(page, 'app.ts')
+    const code = panel.getByTestId('code-block')
+    await clickName(page, code.locator('[data-line="5"] code'), 'twice', 'middle')
+    const list = page.getByRole('listbox', { name: 'Definitions of twice' })
+    await expect(list.getByRole('option')).toHaveCount(2)
+    await list.getByRole('option', { name: /src\/twice\.ts:1/ }).click()
+    await expect(list).toHaveCount(0)
+    await expect(code.locator('[data-line="1"]')).toContainText('export const twice = 2')
+    await expect(openTabs(page).filter({ hasText: /^twice\.ts$/ })).toHaveAttribute('aria-selected', 'true')
+    await expect(openTabs(page).filter({ hasText: /^app\.ts/ })).toHaveCount(1)
+  })
+
+  test('in the editor, a middle click on a name opens it in a new tab and pastes nothing', async ({ page }) => {
+    const panel = await open(page, 'app.ts')
+    await panel.getByRole('button', { name: 'Edit', exact: true }).click()
+    const box = panel.getByRole('textbox', { name: 'Text of src/app.ts' })
+    const line = box.locator('.cm-line').nth(3)
+    await expect(line).toHaveText('  const local = helperFn(3)')
+    // Text selected: on Linux the middle button would paste it
+    await box.locator('.cm-line').nth(2).dblclick()
+    await clickName(page, line, 'helperFn', 'middle')
+    const code = panel.getByTestId('code-block')
+    await expect(code.locator('[data-line="82"]')).toContainText('export function helperFn')
+    await expect(openTabs(page).filter({ hasText: /^util\.ts$/ })).toHaveAttribute('aria-selected', 'true')
+    // Back in app.ts: its text as it was
+    await openTabs(page).filter({ hasText: /^app\.ts/ }).click()
+    await expect(panel.getByRole('textbox', { name: 'Text of src/app.ts' }).locator('.cm-line').nth(3)).toHaveText(
+      '  const local = helperFn(3)',
+    )
+    await expect(panel.getByRole('textbox', { name: 'Text of src/app.ts' })).toHaveText(APP.replaceAll('\n', ''))
   })
 
   test('lists a name declared twice, and opens the one picked', async ({ page }) => {
