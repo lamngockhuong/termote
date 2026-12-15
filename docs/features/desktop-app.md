@@ -1,0 +1,164 @@
+---
+title: "Desktop app"
+status: IN REVIEW
+owner: Hoang Nguyen Tan Vinh
+approver: Lam Ngoc Khuong
+created: 2026-12-15
+updated: 2026-12-15
+---
+
+# Desktop app
+
+The desktop app (in `desktop/`, built with Wails v3) is a window onto a Termote server that needs no web
+port. For example, with the server started as `termote start --web=false`, the app runs `termote
+desktop-link` on the same computer, talks HTTP to the server over that process's stdin and stdout, pairs
+itself once as a full device by running `termote pair --json`, and shows the PWA's desktop build in a
+system webview, with native notifications, a waiting-agents count on its icon and a tray icon. On Windows
+it can also reach a Termote inside a WSL distro. Everything it changes on the server, it changes by
+running the server's own CLI.
+
+## Where it is reached
+
+| Entry point                                                              | Who                    | Note                                                                                                        |
+| ------------------------------------------------------------------------ | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
+| The app's main window                                                    | The computer's user    | The PWA's desktop build, served from the app (`desktop/internal/core/proxy.go:21`)                          |
+| Tray icon (Windows, Linux with a tray host), Dock (macOS)                | The computer's user    | Opens the window again (`desktop/main.go:398`)                                                              |
+| Native notifications                                                     | The computer's user    | Agents waiting or done (`desktop/main.go:1638`)                                                             |
+| `termote desktop-link`                                                   | The app, never by hand | One long-lived process per target (`server/cli_desktop_link.go:22`)                                         |
+| The server's desktop socket                                              | `desktop-link` only    | `<stateDir>/run/<port>.desktop.sock`, a named pipe on Windows (`server/desktop_socket.go:10`)               |
+| Settings > Termote on this computer, Machines, Logs, Skills, Desktop app | The app's user         | Shown only in the desktop build (`docs/key-files.md` rows for `server-section.tsx`, `machines-section.tsx`) |
+
+## Behaviour
+
+### Reaching the server: `desktop-link`
+
+- The app starts `termote desktop-link` natively, or through `wsl.exe` for a WSL target, and keeps one
+  process for every connection (`desktop/internal/core/transport.go:21`, `server/cli_desktop_link.go:11`).
+- `desktop-link` needs a native server here: with no saved config it fails with "no native Termote here:
+  run 'termote start' on this machine first"; with none running, "the Termote server is not running
+  here" (`server/cli_desktop_link.go:42`, `server/cli_desktop_link.go:48`).
+- It then writes the greeting `TERMOTE-DESKTOP 1 <version>` and carries a yamux session; each stream the
+  app opens is one connection to the desktop socket (`server/cli_desktop_link.go:53`,
+  `server/cli_desktop_link.go:62`, `server/desktop_socket.go:33`). The app treats a missing greeting as
+  "termote desktop-link did not start" (`desktop/internal/core/transport.go:278`).
+- A Termote older than 2.38.0 has no `desktop-link`; the app names it too old and offers to update it
+  (`desktop/internal/core/transport.go:38`, `desktop/README.md:197`).
+- **The socket signs nobody in.** A request arriving on it signs in exactly as one over TCP does (a
+  password session, a paired device, or nothing with `--no-auth`), never as the CLI and never as another
+  Termote (`server/desktop_socket.go:16`). Its Host is `termote.desktop`, accepted on that socket only
+  (`server/desktop_socket.go:28`, `server/guard.go:74`). All its sign-in attempts count as one client for
+  the rate limit (`server/serve.go:1254`).
+- The terminal goes over Wails Streams, not a WebSocket (`desktop/internal/core/proxy.go:350`).
+
+### Signing in: automatic pairing
+
+- On a target's first run the app runs `termote pair --json --role=full --name=<name> --expires=never`
+  and redeems the code through the server's `/pair`, like a typed code. The code stays in the app's memory:
+  never logged, put in an argv, sent to the webview or written to disk (`desktop/internal/core/autopair.go:14`,
+  `desktop/internal/core/autopair.go:56`, `desktop/internal/core/autopair.go:160`).
+- The name is "Desktop (<computer>)" from the host name, or plain "Desktop" when the CLI refuses it
+  (`desktop/internal/core/device_name.go:24`, `desktop/internal/core/autopair.go:198`).
+- At most 3 codes per 30 seconds per target are minted automatically; a full device list maps to
+  `auto_too_many_devices` (`desktop/internal/core/autopair.go:38`, `desktop/internal/core/autopair.go:181`).
+- After Log out, a revoke or a new password, the app does not pair again on its own: its sign-in page
+  offers "Pair automatically", with the manual form behind it (`desktop/internal/core/autopair.go:22`,
+  `desktop/README.md:194`). The app never revokes a device itself (`desktop/internal/core/autopair.go:28`).
+- The header menu has no Log out in the desktop app; sign-out is in Settings > Devices & sign-in
+  (`pwa/src/App.tsx:3174`, `pwa/src/App.tsx:3176`). Pairing rules are in [device-pairing.md](device-pairing.md).
+
+### Pairing a phone and showing the password
+
+- Settings > Devices > Pair a device runs `pair --json --role=<r> --name=<n> --expires=<e>` after a native
+  dialog naming the access and its duration, at most 5 codes per 10 minutes per target
+  (`desktop/internal/core/phone.go:35`, `desktop/internal/core/phone.go:52`).
+- The password is shown by running `show-password --json` after a native dialog; the app reads only the
+  native password from `{user, native, container}` (`desktop/internal/core/phone.go:503`,
+  `desktop/internal/core/phone.go:523`, `server/cli_menu.go:165`).
+- Both need the app's own session to be a full device or the password, and go only to the page that asked,
+  never to a log, an argv or a file (`desktop/internal/core/phone.go:43`).
+
+### Changing the server: `restart`, `start`, `stop`
+
+- **Web access** (menu): `termote restart --web` or `--web=false`. `restart` is used, not `start`, so the
+  registered service keeps the user's PATH; the CLI's refusal (LAN, Tailscale, Cloudflare or a proxy header
+  saved) is shown as is (`desktop/internal/core/webtoggle.go:16`).
+- **Start, Stop, Restart** (offline page, Settings): stop and restart after a native dialog; start runs
+  `restart` when a service is registered, else `start` with the saved options, else
+  `start --web=false [--mux=<chosen>]` (`desktop/internal/core/server_control.go:1`,
+  `desktop/internal/core/server_control.go:296`).
+- Server options change only through `restart` (with a `--dry-run --json` check first)
+  (`desktop/internal/core/start_options.go:469`).
+- Only one change of a target runs at a time (web access, updates, server actions)
+  (`desktop/internal/core/opgate.go`, per `docs/key-files.md:115`).
+- Every command and flag the app may run is listed in `desktop/internal/core/cli_contract.txt`; a server
+  test checks each against `termote help` (`desktop/internal/core/cli_contract.txt:1`).
+
+### What the app shows
+
+- **The page and its guard:** the webview loads the PWA from the app. `/api/*` requests are forwarded to
+  the server only with the per-launch token the app put into the page, compared in constant time and
+  stripped, and only from the app's own origin; the app's own event feed `/api/mux/desktop*` is refused to
+  the page (`desktop/internal/core/proxy.go:291`, `desktop/internal/core/proxy.go:340`,
+  `pwa/src/utils/desktop-net.ts:4`).
+- **Own pages:** offline (target unreachable, with Start and Install), crashed, app-old (server API newer
+  than the app's page), update progress, server action progress, install progress
+  (`desktop/internal/core/proxy.go:298`).
+- **Notifications and badge:** native notifications for waiting and finished agents, answerable from the
+  notification on some platforms, and the waiting count on the icon (`desktop/main.go:326`,
+  `desktop/main.go:1638`; details per platform in `desktop/README.md:18`).
+- **Closing the window** hides it and the app keeps running, unless Settings > Desktop app turns that off
+  (`desktop/windows.go:495`).
+- **Updates:** Settings > About learns of a newer Termote from the target's `termote update --check
+  --json`, never from GitHub; the app runs `termote update` itself after a native dialog, and updates its
+  own binary separately (`desktop/internal/core/release.go:13`, `desktop/internal/core/updater.go:349`,
+  `desktop/README.md:200`). See [self-update.md](self-update.md).
+- **Machines:** added and removed through the CLI's consent flags; see [machines.md](machines.md)
+  (`desktop/internal/core/cli_contract.txt:16`).
+
+## States
+
+```mermaid
+stateDiagram-v2
+    [*] --> Linking: app starts, target chosen
+    Linking --> Offline: no greeting / server not running
+    Offline --> Linking: Start, Install, or server comes up
+    Linking --> SignedOut: 401
+    SignedOut --> SignedIn: first run auto-pair, or Pair automatically / manual form
+    SignedIn --> SignedOut: Log out, revoke, new password
+    Linking --> TooOld: Termote before 2.38.0
+```
+
+## Permissions
+
+| Role                                   | May                                                              | May not                                                                            |
+| -------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| The app (a full paired device)         | Every PWA action; pair a phone; show the password after a dialog | Sign in by the socket alone (`server/desktop_socket.go:16`)                        |
+| Another local process of the same user | Open the desktop socket                                          | Gain any sign-in from it (`server/desktop_socket.go:16`)                           |
+| The webview page                       | `/api/*` with the launch token; the app's `/desktop/*` routes    | Read the app's event feed; open a WebSocket (`desktop/internal/core/proxy.go:346`) |
+
+## Validation and messages
+
+N/A as identifiers: the app's messages are its own strings in `desktop/internal/core/native_text.go`, in
+English and Vietnamese (`desktop/internal/core/native_text.go:174`, `desktop/internal/core/native_text.go:404`).
+
+## Data touched
+
+- The app's config dir: the chosen target and each target's cookies, kept apart
+  (`desktop/internal/core/targets.go:17`).
+- On the server: one paired device per app and target (see [device-pairing.md](device-pairing.md)).
+
+## Known limits
+
+- Only a native server can be reached; `desktop-link` needs a saved config (`server/cli_desktop_link.go:42`).
+- A WSL target in NAT mode has no address a phone reaches (`desktop/internal/core/phone.go:30`).
+- Most platform-specific behaviour (autostart, keep awake, global shortcuts, self-update swap) is described
+  only in `desktop/README.md` and not repeated here.
+
+## Open questions
+
+- This spec covers how the app reaches and changes the server; the platform features in `desktop/README.md`
+  (notification answers, keep awake, global shortcuts, autostart, self-update) were not traced to code
+  line by line. Should they get their own specs? Who answers: Lam Ngoc Khuong.
+- `CLAUDE.md` says the desktop app "changes options only through" `restart`, but the app also runs `start`
+  when no service is registered (`desktop/internal/core/server_control.go:314`). Is the CLAUDE.md line
+  meant for options only, not the first start? Who answers: Lam Ngoc Khuong.

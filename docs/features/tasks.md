@@ -1,0 +1,176 @@
+---
+title: "Tasks"
+status: IN REVIEW
+owner: Hoang Nguyen Tan Vinh
+approver: Lam Ngoc Khuong
+created: 2026-12-15
+updated: 2026-12-15
+---
+
+# Tasks
+
+The Tasks view lists what the pane's folder offers to run: the scripts of its `package.json`, the
+targets of its Makefile, the standard tasks of other build tools (Gradle, Maven, Cargo, Go, just
+and others), and commands the user saved. **Run** starts one in a tab of its own, at that folder,
+by typing its command into the tab's shell. When the run is over, **Send to agent** passes its
+output to a coding agent. It is for a user who would otherwise type `pnpm run test` or `make build`
+on a phone keyboard, and then copy the failure out of the terminal for the agent.
+
+## Where it is reached
+
+| Entry point                                            | Who                   | Note                                                                                               |
+| ------------------------------------------------------ | --------------------- | -------------------------------------------------------------------------------------------------- |
+| **Tasks** view of a pane                               | Full-access device    | Offered only when the backend runs tasks and the device can write (`pwa/src/app-views.ts:196-201`) |
+| **Settings > Tasks** and the **+** beside **My tasks** | Full-access device    | The user's own tasks; see [Settings](settings.md)                                                  |
+| `GET /api/mux/panes/{id}/tasks`                        | Same, through the API | The list (`server/tasks.go:33`, `server/tasks.go:123-144`)                                         |
+| `POST /api/mux/panes/{id}/tasks/run`                   | Same                  | Runs one (`server/tasks.go:34`, `server/tasks_run.go:326-394`)                                     |
+| `GET /api/mux/tasks/runs/{runId}`                      | Same                  | The run's state (`server/tasks.go:35`, `server/tasks_run_state.go:93-95`)                          |
+| `/api/mux/tasks`, `/api/mux/tasks/{id}`                | Same                  | Read, add, change, delete the user's tasks (`server/task_routes.go:15-60`)                         |
+
+Termote's own update and the terminal backend's update also run as tasks of their own kind, in
+no folder's list (`server/tasks_run.go:22-27`); they belong to [Self-update](self-update.md).
+
+## Behaviour
+
+### Which folder
+
+The folder is the root Files uses: the top of the git repository the pane is in, else the pane's
+folder (`server/tasks.go:29-30`, `server/tasks.go:116-121`). See
+[Files and Changes](files-and-changes.md).
+
+### What is listed
+
+- Nothing runs to list the tasks. The server reads the files through `os.Root`, skipping any path
+  Files never serves (`server/tasks.go:71-114`).
+- **Scripts**: the `scripts` of `package.json`, in the file's order, each naming its `pre<name>`
+  and `post<name>` scripts (`server/tasks_discover.go:72-76`, `server/tasks_discover.go:162-176`).
+  The package manager is the one the `packageManager` field names, else the one whose lock file is
+  in the folder, else npm (`server/tasks_discover.go:178-197`).
+- **Make targets**: from the file make would read (`GNUmakefile`, `makefile`, then `Makefile`),
+  only targets written out. `.PHONY` and other special targets, pattern rules and names built from
+  variables are left out (`server/tasks_discover.go:199-242`).
+- **Other tools**: one section per tool whose file is in the folder, in a fixed order
+  (`server/tasks.go:52-55`, `server/tasks_tools.go`).
+- **My tasks**: the user's saved tasks, the same in every pane (`server/tasks.go:110-112`).
+- The last run of each task in this folder, so every device shows the same status
+  (`server/tasks.go:66-68`, `server/tasks.go:142`).
+
+### What is left out
+
+- A name a shell would read differently: a name must start with a letter or digit and hold only
+  letters, digits and `: _ . @ / + -`, at most 100 characters. Names left out are counted, and the
+  list says how many (`server/tasks_discover.go:28`, `server/tasks.go:56-58`).
+- Past 500 scripts, or 500 targets (`server/tasks_discover.go:18-19`).
+- A `package.json` or Makefile larger than 1 MiB, or a TOML file larger than 256 KiB, is not
+  read, and is named in the list (`server/tasks_discover.go:16-17`, `server/tasks_tools_toml.go:14`,
+  `server/tasks.go:59-61`). A file that cannot be read as its
+  tool's is named too (`server/tasks.go:62-65`).
+
+### Running a task
+
+- The client names the task by kind and name, or by id for a saved task, never by its command.
+  The server reads the folder again and refuses a task it no longer finds, 404 `task_not_found`
+  (`server/tasks_run.go:249-321`).
+- A request whose folder is no longer the pane's root is answered 409 with the new root
+  (`server/tasks_run.go:351-355`).
+- The tab is named `task:<name>`, or `task:<tool>:<name>` for another tool's task, and opens at the
+  folder in the pane's group (`server/tasks_run.go:431-438`).
+- The line typed is `<package manager> run <name>`, `make <name>`, the tool's program with its
+  arguments, or for a saved task `eval` of the command (`Invoke-Expression` in PowerShell), each
+  name quoted for the shell (`server/tasks_shell.go:100-131`).
+- The command runs between two marker lines that carry a random code for this run; the end marker
+  carries the exit status (`server/tasks_shell.go:153-186`).
+- Each run writes one `audit: task-run` line with the kind and name, or id (`server/tasks_run.go:386-390`).
+
+### Running again, and two devices at once
+
+- When the last run's tab still exists, its shell is the same one and it waits at its prompt, the
+  task runs in that tab again; a half-typed line there is cleared first
+  (`server/tasks_run.go:418-424`, `server/tasks_run.go:462-468`).
+- When the last run still runs, the server answers 409 `task_running` with its tab; the user may
+  ask for a new tab instead (`server/tasks_run.go:415-416`, `server/tasks_run.go:376-379`).
+- Each task holds a lock from looking up its last run until the new one is typed, so two devices
+  pressing Run at once open one tab (`server/tasks_run.go:134-136`).
+- Typing holds the pane's input lock that the agent routes use, so nothing else types in between
+  (`server/tasks_run.go:462-468`).
+
+### Shells
+
+- Supported: `bash`, `zsh`, `sh`, `dash`, `ash`, `ksh`, `mksh`, `yash`, `fish` and PowerShell 7
+  (`pwsh`). Any other shell is refused with `unsupported_shell`, since its quoting and exit status
+  are unknown (`server/tasks_shell.go:47-69`, `server/tasks_run.go:45`).
+- A new tab's shell gets up to 15 seconds to draw its prompt; still busy, the run is refused with
+  `shell_busy` and the tab is kept for the next Run (`server/tasks_run.go:36-39`,
+  `server/tasks_run.go:446-454`, `server/tasks_run.go:527`).
+- psmux on Windows lists and runs no tasks (`server/tasks.go:127-131`).
+
+### The run's state
+
+- A run is `running`, `exited` with a status, `ended` (the shell came back without the end
+  marker), or `gone` (the tab was closed) (`server/tasks_run_state.go:12-15`).
+- The markers are a hint: a program in the same terminal could print one
+  (`server/tasks_run_state.go:29-32`).
+- Runs are kept in memory: at most 200, for 24 hours; a restart forgets them and the client shows
+  the last state as unknown (`server/tasks_run.go:29-31`, `server/tasks_run.go:117-118`).
+
+### Send to agent
+
+- The browser takes the run's output between its own two markers only, writes hidden characters
+  out as `⟨U+XXXX⟩`, and cuts the message from its start to 16 KB
+  (`pwa/src/utils/task-failure-message.ts:8`, `pwa/src/utils/task-failure-message.ts:47-52`).
+- It reads 400 lines of the tab by default; the user can pick 100 to 5000
+  (`pwa/src/hooks/use-settings.ts:149-153`).
+- The message goes to the agent through the Chat view's send; see [Chat view](chat-view.md).
+
+### The user's own tasks
+
+- Name up to 64 characters, command up to 4096 bytes, at most 100 tasks; no control or hidden
+  character (`server/task_store.go:26-29`, `server/task_store.go:365-384`).
+- Saved on the server, in `tasks/tasks.json` under the state dir, shared by every device
+  (`server/main.go:93`, `server/task_store.go:21`). A file written by a newer Termote is read but
+  never written (`server/task_store.go:23-25`).
+- A saved task is checked again before it runs; one that no longer passes is
+  `invalid_task` (`server/tasks_run.go:306-313`).
+
+## Permissions
+
+| Role                                   | May                                                           | May not                                                                                                              |
+| -------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Full-access device or password sign-in | List, run, see run state, save tasks                          | Run a command the server did not read from the folder or the store                                                   |
+| View-only device                       | Nothing: the view is not offered (`pwa/src/app-views.ts:201`) | List or run (`server/tasks.go:116-121`, `server/tasks_run.go:327`), read saved tasks (`server/task_routes.go:23-25`) |
+| Another site                           | Nothing                                                       | Same-site check on every route (`server/task_routes.go:18-22`, `server/files.go:244-247`)                            |
+
+## Validation and messages
+
+Codes: `task_not_found`, `run_not_found`, `invalid_root`, `unsupported_shell`, `shell_busy`,
+`invalid_task` (`server/tasks_run.go:41-48`), `task_running` (`server/tasks_run.go:376`),
+`tab_gone` (`server/tasks_shell.go:45`), `too_large` for a run request over 4 KiB
+(`server/tasks_run.go:32-33`, `server/tasks_run.go:331-337`). The PWA's texts are under the
+`tasks.*` keys of `pwa/src/i18n/messages/en/tasks.ts`.
+
+## Data touched
+
+- Reads `package.json`, the Makefile and other tools' files in the pane's root.
+- Writes `tasks.json` in the state dir (saved tasks).
+- Opens tabs in the pane's group, and types into them.
+- Run states in memory only.
+
+## Known limits
+
+- Only the folder's own files count: a package inside a monorepo is not listed
+  (`website/src/content/docs/usage/tasks.mdx` "Where Tasks Come From").
+- Gradle and Maven are never run, so their list is a fixed standard one
+  (`website/src/content/docs/usage/tasks.mdx` "Where Tasks Come From").
+- With Zellij a tab can only be added to a session a terminal is attached to
+  (`website/src/content/docs/usage/tasks.mdx` "Running a Task").
+- Send to agent sends the output as printed; a secret the task printed goes too
+  (`website/src/content/docs/usage/tasks.mdx` "Send to Agent").
+
+## Open questions
+
+- The user doc says a file larger than "1 MB (256 KB for a TOML file)" is not read; the code's
+  limits are 1 MiB and 256 KiB (`server/tasks_discover.go:17`, `server/tasks_tools_toml.go:14`).
+  Should the doc say MiB and KiB? (Lam Ngoc Khuong)
+- The error text for `unsupported_shell` names "bash, zsh, sh, fish, pwsh" only
+  (`server/tasks_run.go:45`), while `ksh`, `mksh`, `yash`, `dash` and `ash` are accepted too
+  (`server/tasks_shell.go:61`). Should the message list them? (Lam Ngoc Khuong)
