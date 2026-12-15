@@ -294,3 +294,65 @@ describe('declarations', () => {
     ])
   })
 })
+
+describe('declarations of a file', () => {
+  const sites = (lang: DefLang, text: string) =>
+    declarations(PARSERS[lang].parse(text), text, lang).map((s) => ({
+      name: s.name,
+      kind: s.kind,
+      member: s.member,
+      ...(s.import && { import: s.import }),
+    }))
+
+  it("keeps a Go interface's methods as members", () => {
+    expect(sites('go', 'package p\ntype I interface { M() }\n')).toEqual([
+      { name: 'I', kind: 'type', member: false },
+      { name: 'M', kind: 'method', member: true },
+    ])
+  })
+
+  it('reads an import missing its module as from nowhere', () => {
+    expect(sites('js', 'import x from\n')).toEqual([
+      {
+        name: 'x',
+        kind: 'import',
+        member: false,
+        import: { original: 'default', source: '' },
+      },
+    ])
+  })
+
+  it('binds only what a Python import names', () => {
+    expect(sites('python', 'import os.path\nfrom a.b import c\n')).toEqual([
+      {
+        name: 'os',
+        kind: 'import',
+        member: false,
+        import: { original: '*', source: 'os' },
+      },
+      {
+        name: 'c',
+        kind: 'import',
+        member: false,
+        import: { original: 'c', source: 'a.b' },
+      },
+    ])
+  })
+
+  it('takes a Python name used, after = or in, for no declaration', () => {
+    expect(
+      sites('python', 'a, c = b\nfor i, j in xs:\n    pass\n').map(
+        (s) => s.name,
+      ),
+    ).toEqual(['a', 'c', 'i', 'j'])
+  })
+})
+
+describe('Python class bodies', () => {
+  it('finds a class nested in a class from that class body', () => {
+    expectResolved(
+      'python',
+      'class A:\n    class ¶B:\n        pass\n    b = ‸B',
+    )
+  })
+})

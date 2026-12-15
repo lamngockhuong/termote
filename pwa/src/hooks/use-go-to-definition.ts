@@ -25,6 +25,8 @@ export type DefinitionView =
       locations: DefLocation[]
       point: ScreenPoint
       from: JumpFrom
+      // The search stopped early: said under the list
+      partial?: boolean
     }
 
 interface Options {
@@ -75,10 +77,9 @@ export function useGoToDefinition({
       running.current = abort
       const { target, root, path, deps } = latest.current
       // Shown only when the search takes a while: a name of the file is
-      // found at once
-      const slow = setTimeout(() => {
-        if (running.current === abort) setView({ kind: 'searching', point })
-      }, 150)
+      // found at once. Never once it was stopped (a click again, cancel).
+      const slow = setTimeout(() => setView({ kind: 'searching', point }), 150)
+      abort.signal.addEventListener('abort', () => clearTimeout(slow))
       try {
         const res = await findDefinition(
           {
@@ -95,16 +96,21 @@ export function useGoToDefinition({
         if (abort.signal.aborted) return
         setView(undefined)
         if (res.kind === 'none') return
-        const { locations, name } = res
+        const { locations, name, partial } = res
         // One place read and checked goes straight there; one the search
-        // alone found is shown first, to be picked
-        if (locations.length === 1 && locations[0].verified)
+        // alone found, or a search cut short, is shown first, to be picked
+        if (locations.length === 1 && locations[0].verified && !partial)
           latest.current.onGo(locations[0], from)
         else if (locations.length)
-          setView({ kind: 'list', name, locations, point, from })
+          setView({ kind: 'list', name, locations, point, from, partial })
         else
           latest.current.notify(
-            latest.current.t('files.definition.notFound', { name }),
+            latest.current.t(
+              partial
+                ? 'files.definition.notFoundPartial'
+                : 'files.definition.notFound',
+              { name },
+            ),
           )
       } catch (err) {
         if (abort.signal.aborted) return

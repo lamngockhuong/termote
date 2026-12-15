@@ -5,6 +5,7 @@ import type {
   SearchResponse,
 } from '../hooks/use-mux-api'
 import { RequestError } from '../hooks/use-mux-api'
+import { loadLanguage } from './cm-languages'
 import {
   DEF_VERIFY_FILES,
   type DefDeps,
@@ -14,6 +15,12 @@ import {
   lineCol,
 } from './definition-find'
 import { declarationPattern } from './definition-langs'
+
+// The real loader, made to fail once where a test says so
+vi.mock('./cm-languages', async (load) => {
+  const real = await load<typeof import('./cm-languages')>()
+  return { ...real, loadLanguage: vi.fn(real.loadLanguage) }
+})
 
 const target = { paneId: '%1' }
 
@@ -34,7 +41,13 @@ function request(path: string, src: string, extra: Partial<DefRequest> = {}) {
 // would for a declaration pattern (each file's lines given whole)
 function deps(
   files: Record<string, string>,
-  opts: { failRead?: string[] } = {},
+  opts: {
+    failRead?: string[]
+    // The search stopped early, so
+    cut?: 'truncated' | 'incomplete'
+    // Matches without the ranges of what matched
+    noRanges?: boolean
+  } = {},
 ) {
   const read = vi.fn(
     async (_t: unknown, path: string): Promise<FileContent> => {
@@ -62,7 +75,10 @@ function deps(
           line: i + 1,
           text: line,
           col: 0,
-          ranges: [[0, line.length]] as [number, number][],
+          ranges: (opts.noRanges ? [] : [[0, line.length]]) as [
+            number,
+            number,
+          ][],
         }))
       if (matches.length) out.push({ path, matches, more: 0 })
     }
@@ -70,8 +86,8 @@ function deps(
       root: '/r',
       isRepo: true,
       files: out,
-      truncated: false,
-      incomplete: false,
+      truncated: opts.cut === 'truncated',
+      incomplete: opts.cut === 'incomplete',
       skipped: { sensitive: 0, hidden: 0, binary: 0, tooLarge: 0 },
     }
     return res
@@ -398,6 +414,126 @@ describe('findDefinition', () => {
       'pkg/m.py',
       'a/m.py',
     ])
+  })
+
+  it('ranks a Python absolute import first, and one from a parent folder', async () => {
+    const files = {
+      'a/other.py': 'def helper():\n    pass\n',
+      'pkg/m.py': 'def helper():\n    pass\n',
+      'pkg/__init__.py': 'def helper():\n    pass\n',
+    }
+    const { d } = deps(files)
+    d.name('helper')
+    const paths = async (path: string, src: string) => {
+      const r = await findDefinition(request(path, src), d)
+      return r.kind === 'found' && r.locations.map((l) => l.path)
+    }
+    expect(
+      await paths('main.py', 'from pkg.m import helper\n‸helper()'),
+    ).toEqual(['pkg/m.py', 'a/other.py', 'pkg/__init__.py'])
+    expect(
+      await paths('pkg/sub/main.py', 'from .. import helper\n‸helper()'),
+    ).toEqual(['pkg/__init__.py', 'a/other.py', 'pkg/m.py'])
+    // Above the root (Python, then JavaScript; the fake search takes no
+    // globs): no module ranked first
+    expect(
+      await paths('main.py', 'from ...m import helper\n‸helper()'),
+    ).toEqual(['a/other.py', 'pkg/__init__.py', 'pkg/m.py'])
+    expect(
+      await paths('a.ts', "import { helper } from '../../m'\n‸helper()"),
+    ).toEqual(['a/other.py', 'pkg/__init__.py', 'pkg/m.py'])
+  })
+
+  it('keeps the first of a Python name assigned again', async () => {
+    const { d } = deps({ 'b.py': 'LIMIT = 1\nLIMIT = 2\n' })
+    d.name('LIMIT')
+    const r = await findDefinition(request('a.py', '‸LIMIT'), d)
+    expect(r.kind === 'found' && r.locations).toMatchObject([
+      { path: 'b.py', line: 1, verified: true },
+    ])
+  })
+
+  it('places an unchecked line at the name as a whole word, or its start', async () => {
+    const files = {
+      'b.ts': 'export const running = run',
+      'c.ts': 'export const rerun = 1',
+    }
+    const { d } = deps(files, { failRead: ['b.ts', 'c.ts'] })
+    d.name('run')
+    const r = await findDefinition(request('a.ts', '‸run'), d)
+    expect(r.kind === 'found' && r.locations).toMatchObject([
+      { path: 'b.ts', col: files['b.ts'].lastIndexOf('run'), verified: false },
+      { path: 'c.ts', col: 0, verified: false },
+    ])
+    // A match without its ranges: from the line's start
+    const bare = deps(
+      { 'b.ts': 'export const x = run' },
+      { failRead: ['b.ts'], noRanges: true },
+    )
+    bare.d.name('run')
+    const r2 = await findDefinition(request('a.ts', '‸run'), bare.d)
+    expect(r2.kind === 'found' && r2.locations).toMatchObject([
+      { path: 'b.ts', col: 17 },
+    ])
+  })
+
+  it('says when the search stopped early', async () => {
+    for (const cut of ['truncated', 'incomplete'] as const) {
+      const { d } = deps({ 'b.ts': 'export const val = 1\n' }, { cut })
+      d.name('val')
+      expect(await findDefinition(request('a.ts', '‸val'), d)).toMatchObject({
+        kind: 'found',
+        locations: [{ path: 'b.ts', verified: true }],
+        partial: true,
+      })
+    }
+    // A member found here, and the rest cut short
+    const { d } = deps(
+      { 'b.ts': 'class B { go() {} }\n' },
+      { cut: 'truncated' },
+    )
+    d.name('go')
+    const r = await findDefinition(
+      request('a.ts', 'class A { go() {} }\nnew A().‸go()'),
+      d,
+    )
+    expect(r).toMatchObject({ partial: true })
+    expect(r.kind === 'found' && r.locations).toHaveLength(2)
+    // A default export found in a search cut short
+    const def = deps({ 'm.ts': 'export default 1\n' }, { cut: 'incomplete' })
+    def.d.name('export default')
+    expect(
+      await findDefinition(request('a.ts', "import m from './m'\n‸m"), def.d),
+    ).toMatchObject({ partial: true, locations: [{ path: 'm.ts' }] })
+  })
+
+  it('looks for no name too long for a search', async () => {
+    const { d, search } = deps({})
+    const long = 'n'.repeat(300)
+    expect(await findDefinition(request('a.ts', `‸${long}()`), d)).toEqual({
+      kind: 'found',
+      name: long,
+      locations: [],
+    })
+    expect(search).not.toHaveBeenCalled()
+  })
+
+  it('without a parser: the word searched, a file found left unchecked', async () => {
+    const files = { 'b.ts': 'export const val = 1\n' }
+    const { d } = deps(files)
+    d.name('val')
+    vi.mocked(loadLanguage).mockResolvedValueOnce(null)
+    expect(await findDefinition(request('a.ts', '‸val'), d)).toMatchObject({
+      locations: [{ path: 'b.ts', verified: true }],
+    })
+    // The file clicked parsed, the one found not
+    const real = vi.mocked(loadLanguage).getMockImplementation()!
+    vi.mocked(loadLanguage)
+      .mockImplementationOnce(real)
+      .mockResolvedValueOnce(null)
+    expect(await findDefinition(request('a.ts', '‸val'), d)).toMatchObject({
+      locations: [{ path: 'b.ts', verified: false }],
+    })
   })
 
   it('keeps the files past those it checks, marked as not checked, after them', async () => {

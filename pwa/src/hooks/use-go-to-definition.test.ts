@@ -100,6 +100,38 @@ describe('useGoToDefinition', () => {
     })
   })
 
+  it('lists even one place when the search stopped early, and says so', async () => {
+    const net = network(['b.ts'])
+    net.search.mockResolvedValue({ ...response(['b.ts']), truncated: true })
+    const { result, onGo, notify } = setup(net.deps)
+    await act(() => result.current.run('val', 1, point, from))
+    expect(onGo).not.toHaveBeenCalled()
+    expect(result.current.view).toMatchObject({
+      kind: 'list',
+      partial: true,
+      locations: [{ path: 'b.ts', verified: true }],
+    })
+    net.search.mockResolvedValue({ ...response([]), incomplete: true })
+    await act(() => result.current.run('val', 1, point, from))
+    expect(notify).toHaveBeenCalledWith(
+      'No definition of val found; the search was cut short',
+    )
+  })
+
+  it('picks nothing once the list is gone', () => {
+    const { result, onGo } = setup(network([]).deps)
+    act(() =>
+      result.current.pick({
+        path: 'b.ts',
+        line: 1,
+        col: 0,
+        text: '',
+        verified: true,
+      }),
+    )
+    expect(onGo).not.toHaveBeenCalled()
+  })
+
   it('says when there is none, and nothing on a keyword', async () => {
     const { result, notify, onGo } = setup(network([]).deps)
     await act(() => result.current.run('nowhere()', 1, point, from))
@@ -165,18 +197,25 @@ describe('useGoToDefinition', () => {
   it('stops the search when it goes away', async () => {
     const net = network([])
     const signals: AbortSignal[] = []
+    // A fetch stopped fails
     net.search.mockImplementation(
       (_t: unknown, _q: unknown, signal?: AbortSignal) => {
         if (signal) signals.push(signal)
-        return new Promise<SearchResponse>(() => {})
+        return new Promise<SearchResponse>((_done, fail) =>
+          signal?.addEventListener('abort', () => fail(new Error('aborted'))),
+        )
       },
     )
-    const { result, unmount } = setup(net.deps)
+    const { result, unmount, notify } = setup(net.deps)
+    let running: Promise<void> = Promise.resolve()
     act(() => {
-      result.current.run('val', 1, point, from)
+      running = result.current.run('val', 1, point, from)
     })
     await waitFor(() => expect(signals).toHaveLength(1))
     unmount()
     expect(signals[0].aborted).toBe(true)
+    await running
+    // Nothing said for a search stopped
+    expect(notify).not.toHaveBeenCalled()
   })
 })

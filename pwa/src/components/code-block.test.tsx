@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '../contexts/theme-context'
 import { FIND_CURRENT, FIND_HIGHLIGHT } from '../hooks/use-find-highlights'
 import type { FileBlame } from '../hooks/use-mux-api'
+import { parseCode } from '../utils/definition-find'
 import { nameAround } from '../utils/definition-langs'
 import type { LineMark } from '../utils/file-position'
 import { compileTextFind, findRanges } from '../utils/text-find'
@@ -27,6 +28,12 @@ import {
 import type { TextFind } from './preview-find'
 
 const mockHighlight = vi.fn()
+// The real parse, made to fail where a test says so
+vi.mock('../utils/definition-find', async (load) => {
+  const real = await load<typeof import('../utils/definition-find')>()
+  return { ...real, parseCode: vi.fn(real.parseCode) }
+})
+
 vi.mock('../utils/highlight', async (orig) => ({
   ...(await orig<typeof import('../utils/highlight')>()),
   highlight: (...a: unknown[]) => mockHighlight(...a),
@@ -740,13 +747,13 @@ describe('CodeBlock go to definition', () => {
   })
 
   const TEXT = 'const value = 1\nreturn value\n\n'
-  function setup(on = true) {
+  function setup(on = true, text = TEXT, path = 'a.ts') {
     const onDefinition = vi.fn()
     render(
       <ThemeProvider>
         <CodeBlock
-          text={TEXT}
-          path="a.ts"
+          text={text}
+          path={path}
           wrap={false}
           onDefinition={on ? onDefinition : undefined}
         />
@@ -869,6 +876,72 @@ describe('CodeBlock go to definition', () => {
     fireEvent.mouseMove(frame, { ctrlKey: true })
     fireEvent.blur(window)
     expect(underlined()).toEqual([])
+  })
+
+  it('finds no place off the text, nor on an element rather than its text', () => {
+    const { onDefinition, frame } = setup()
+    // caretPositionFromPoint answers nothing
+    press(frame)
+    delete doc.caretPositionFromPoint
+    doc.caretRangeFromPoint = () => null
+    press(frame)
+    delete doc.caretRangeFromPoint
+    // Neither is there
+    press(frame)
+    doc.caretPositionFromPoint = () =>
+      caret && { offsetNode: caret.node, offset: caret.offset }
+    caret = {
+      node: frame.querySelector('[data-line="2"] code') as Node,
+      offset: 0,
+    }
+    press(frame)
+    expect(onDefinition).not.toHaveBeenCalled()
+  })
+
+  it('takes a component tag, not an HTML element', async () => {
+    const text = 'const a = <div><Card /></div>\n'
+    const { frame } = setup(true, text, 'a.tsx')
+    at(1, 2)
+    fireEvent.mouseMove(frame, { ctrlKey: true })
+    await waitFor(() => expect(underlined()).toEqual([]))
+    at(1, text.indexOf('div') + 1)
+    fireEvent.mouseMove(frame, { ctrlKey: true })
+    expect(underlined()).toEqual([])
+    at(1, text.indexOf('Card') + 1)
+    fireEvent.mouseMove(frame, { ctrlKey: true })
+    expect(underlined()).toEqual(['Card'])
+  })
+
+  it('keeps any word when the file cannot be parsed', async () => {
+    vi.mocked(parseCode).mockRejectedValueOnce(new Error('parse'))
+    const { frame } = setup()
+    at(1, 2)
+    fireEvent.mouseMove(frame, { ctrlKey: true })
+    await Promise.resolve()
+    expect(underlined()).toEqual(['const'])
+  })
+
+  it('leaves the other underlines of the page', async () => {
+    const { frame } = setup()
+    await parsed(frame)
+    at(2, 9)
+    fireEvent.mouseMove(frame, { ctrlKey: true })
+    const other = document.createRange()
+    registry.get(DEFINITION_HIGHLIGHT)?.add(other)
+    fireEvent.keyUp(window, { key: 'Control' })
+    expect(registry.get(DEFINITION_HIGHLIGHT)?.has(other)).toBe(true)
+    fireEvent.keyDown(window, { key: 'Control', ctrlKey: true })
+    expect(underlined()).toEqual(['', 'value'])
+  })
+
+  it('shows only the pointer where the browser cannot underline', () => {
+    vi.stubGlobal('CSS', {})
+    const { frame } = setup()
+    at(2, 9)
+    fireEvent.mouseMove(frame, { ctrlKey: true })
+    expect(frame.style.cursor).toBe('pointer')
+    fireEvent.keyUp(window, { key: 'Control' })
+    expect(frame.style.cursor).toBe('')
   })
 
   it('names the name around a column', () => {

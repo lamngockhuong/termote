@@ -1079,6 +1079,11 @@ export default {
   // found that was not read again to check it declares the name.
   'files.definition.searching': 'Looking for the definition…',
   'files.definition.notFound': 'No definition of {name} found',
+  // The search stopped early (too many lines, files left unread)
+  'files.definition.notFoundPartial':
+    'No definition of {name} found; the search was cut short',
+  'files.definition.partial':
+    'Results were cut short; a definition may be missing',
   'files.definition.busy': 'The server is busy; try again in a moment',
   'files.definition.failed': "The definition can't be looked for right now",
   'files.definition.list': 'Definitions of {name}',

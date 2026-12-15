@@ -34,6 +34,9 @@ describe('historyKeyOf', () => {
     ).toBeNull()
     expect(historyKeyOf(key({ key: 'ArrowLeft' }), false)).toBeNull()
     expect(
+      historyKeyOf(key({ key: 'ArrowUp', altKey: true }), false),
+    ).toBeNull()
+    expect(
       historyKeyOf(key({ code: 'Minus', ctrlKey: true }), false),
     ).toBeNull()
   })

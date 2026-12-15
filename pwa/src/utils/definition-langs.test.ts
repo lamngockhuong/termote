@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   DEF_FILES,
   declarationPattern,
+  definitionModifier,
   defLangOf,
   escapeName,
   NAME,
@@ -58,5 +59,20 @@ describe('declarationPattern', () => {
     expect(NAME.test('café_1$')).toBe(true)
     expect(NAME.test('a.b')).toBe(false)
     expect(NAME.test('')).toBe(false)
+  })
+})
+
+describe('definitionModifier', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('is Ctrl off Apple platforms and Cmd on them', () => {
+    const ctrl = { ctrlKey: true, metaKey: false }
+    const cmd = { ctrlKey: false, metaKey: true }
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Linux x86_64')
+    expect(definitionModifier(ctrl)).toBe(true)
+    expect(definitionModifier(cmd)).toBe(false)
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')
+    expect(definitionModifier(ctrl)).toBe(false)
+    expect(definitionModifier(cmd)).toBe(true)
   })
 })

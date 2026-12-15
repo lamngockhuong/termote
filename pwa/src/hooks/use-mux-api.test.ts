@@ -1559,7 +1559,11 @@ describe('files API client', () => {
       reveal: true,
     })
     await fetchFileContent({ paneId: '1' }, 'j.txt', { encoding: 'shift_jis' })
-    expect(calls.map((c) => c.url)).toEqual([
+    // A read that can be stopped
+    const signal = new AbortController().signal
+    await fetchFileContent({ paneId: '1' }, 'b', { signal })
+    expect(calls[3].init).toEqual({ signal })
+    expect(calls.slice(0, 3).map((c) => c.url)).toEqual([
       '/api/mux/panes/1/files/content?path=a',
       '/api/mux/panes/1/files/content?path=.env&root=%2Fr&reveal=1',
       '/api/mux/panes/1/files/content?path=j.txt&encoding=shift_jis',

@@ -100,8 +100,8 @@ function memberOf(
   node: SyntaxNode,
   src: string,
 ): { member: boolean; qualifier?: string } {
-  const parent = node.parent
-  if (!parent) return { member: false }
+  // A name is never the tree's top
+  const parent = node.parent as SyntaxNode
   const isAccess =
     parent.name === 'SelectorExpr' ||
     parent.name === 'MemberExpression' ||
@@ -139,8 +139,7 @@ function stringValue(src: string, node: SyntaxNode | null | undefined) {
 }
 
 function goDecl(node: SyntaxNode, src: string): DeclInfo | null {
-  const parent = node.parent
-  if (!parent) return null
+  const parent = node.parent as SyntaxNode
   if (node.name === 'DefName') {
     switch (parent.name) {
       case 'PackageClause':
@@ -227,9 +226,10 @@ function jsImport(node: SyntaxNode, src: string): ImportOf {
   const source = stringValue(src, decl?.getChild('String'))
   const prev = node.prevSibling
   if (prev?.name === 'as') {
-    const was = prev.prevSibling
-    if (was?.name === 'Star') return { original: '*', source }
-    return { original: was ? text(src, was) : text(src, node), source }
+    // a as b: as always has a name before it
+    const was = prev.prevSibling as SyntaxNode
+    if (was.name === 'Star') return { original: '*', source }
+    return { original: text(src, was), source }
   }
   if (node.parent?.name === 'ImportDeclaration')
     return { original: 'default', source }
@@ -237,8 +237,7 @@ function jsImport(node: SyntaxNode, src: string): ImportOf {
 }
 
 function pyDecl(node: SyntaxNode, src: string): DeclInfo | null {
-  const parent = node.parent
-  if (!parent) return null
+  const parent = node.parent as SyntaxNode
   const prev = node.prevSibling
   if (node.name === 'PropertyName') {
     // self.name = ..., in a method: a field of the class
@@ -246,21 +245,20 @@ function pyDecl(node: SyntaxNode, src: string): DeclInfo | null {
       parent.name === 'MemberExpression' &&
       parent.parent?.name === 'AssignStatement' &&
       beforeAssign(parent) &&
-      /^(?:self|cls)$/.test(
-        parent.firstChild ? text(src, parent.firstChild) : '',
-      )
+      /^(?:self|cls)$/.test(text(src, parent.firstChild as SyntaxNode))
     )
       return { kind: 'field', member: true }
     return null
   }
   switch (parent.name) {
+    // The only name right under def and class is the one they declare (a
+    // return type and the bases are in nodes of their own)
     case 'FunctionDefinition':
-      if (prev?.name !== 'def') return null
       return inClass(parent)
         ? { kind: 'method', member: true, outside: true }
         : { kind: 'function', outside: true }
     case 'ClassDefinition':
-      return prev?.name === 'class' ? { kind: 'class', outside: true } : null
+      return { kind: 'class', outside: true }
     case 'ParamList':
       // Not a default value (q=X) nor an annotation (p: T)
       if (prev && (prev.name === 'AssignOp' || prev.name === ':')) return null
@@ -292,10 +290,8 @@ function beforeAssign(node: SyntaxNode) {
 
 // for a, b in ...: the names before in
 function betweenFor(node: SyntaxNode) {
-  for (let n = node.nextSibling; n; n = n.nextSibling) {
+  for (let n = node.nextSibling; n && n.name !== 'Body'; n = n.nextSibling)
     if (n.name === 'in') return true
-    if (n.name === 'Body') return false
-  }
   return false
 }
 
@@ -311,33 +307,30 @@ function pyImport(
   stmt: SyntaxNode,
   src: string,
 ): DeclInfo | null {
-  let afterImport = false
   let from = ''
   // The module (from x.y), written before import
   for (let n = stmt.firstChild; n && n.name !== 'import'; n = n.nextSibling)
     if (n.name !== 'from') from += text(src, n)
-  for (let n = stmt.firstChild; n; n = n.nextSibling) {
-    if (n.name === 'import') afterImport = true
-    if (n.from !== node.from) continue
-    if (!afterImport) return null
-    const prev = n.prevSibling
-    const next = n.nextSibling
-    // a.b: only its first part is bound (import a.b)
-    if (prev?.name === '.') return null
-    // c as d: d is bound, c is not
-    if (next?.name === 'as') return null
-    const original =
-      prev?.name === 'as' && prev.prevSibling
-        ? text(src, prev.prevSibling)
-        : text(src, n)
-    return {
-      kind: 'import',
-      import: from
-        ? { original, source: from }
-        : { original: '*', source: original },
-    }
+  // A name before import is the module's (from a.b), not one bound
+  let at = node.prevSibling
+  while (at && at.name !== 'import') at = at.prevSibling
+  if (!at) return null
+  // import is before it
+  const prev = node.prevSibling as SyntaxNode
+  // a.b: only its first part is bound (import a.b)
+  if (prev.name === '.') return null
+  // c as d: d is bound, c is not
+  if (node.nextSibling?.name === 'as') return null
+  const original =
+    prev.name === 'as'
+      ? text(src, prev.prevSibling as SyntaxNode)
+      : text(src, node)
+  return {
+    kind: 'import',
+    import: from
+      ? { original, source: from }
+      : { original: '*', source: original },
   }
-  return null
 }
 
 const DECL: Record<
@@ -355,10 +348,12 @@ function scopeOf(
   node: SyntaxNode,
   outside: boolean,
   scopes: ReadonlySet<string>,
-): SyntaxNode | null {
-  let n = outside ? node.parent?.parent : node.parent
-  while (n && !scopes.has(n.name)) n = n.parent
-  return n ?? null
+): SyntaxNode {
+  // The tree's top is a scope, and a name is always under it
+  let n = node.parent as SyntaxNode
+  if (outside) n = n.parent as SyntaxNode
+  while (!scopes.has(n.name)) n = n.parent as SyntaxNode
+  return n
 }
 
 // Every declaration of the file, in the order written
@@ -396,7 +391,7 @@ export function declarations(
       const node = ref.node
       const info = decl(node, src)
       if (!info) return
-      const scope = scopeOf(node, !!info.outside, scopes) ?? top
+      const scope = scopeOf(node, !!info.outside, scopes)
       out.push({
         name: text(src, node),
         from: node.from,

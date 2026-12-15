@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DefLocation } from '../utils/definition-find'
 import { DefinitionPicker } from './definition-picker'
 
@@ -18,12 +18,12 @@ const locations = [
 const point = { x: 10, y: 10 }
 const from = { scrollTop: 0 }
 
-function setup() {
+function setup(partial?: boolean) {
   const onPick = vi.fn()
   const onClose = vi.fn()
   const r = render(
     <DefinitionPicker
-      view={{ kind: 'list', name: 'run', locations, point, from }}
+      view={{ kind: 'list', name: 'run', locations, point, from, partial }}
       onPick={onPick}
       onClose={onClose}
     />,
@@ -32,6 +32,85 @@ function setup() {
 }
 
 describe('DefinitionPicker', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('says under the list when the search stopped early', () => {
+    setup(true)
+    expect(screen.getByTestId('definition-partial')).toHaveTextContent(
+      'Results were cut short; a definition may be missing',
+    )
+  })
+
+  it('says nothing of the kind after a full search', () => {
+    setup()
+    expect(screen.queryByTestId('definition-partial')).toBeNull()
+  })
+
+  it('follows the pointer, and leaves other keys alone', () => {
+    const { list, onPick } = setup()
+    const options = screen.getAllByRole('option')
+    fireEvent.pointerMove(options[2])
+    expect(options[2]).toHaveAttribute('aria-selected', 'true')
+    fireEvent.keyDown(list, { key: 'a' })
+    expect(options[2]).toHaveAttribute('aria-selected', 'true')
+    expect(onPick).not.toHaveBeenCalled()
+  })
+
+  it('is capped in height when the screen is short', () => {
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(40)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200)
+    const { list } = setup()
+    expect(list.style.maxHeight).not.toBe('')
+  })
+
+  it('goes in the top layer where the browser has one, shown once', () => {
+    const show = vi.fn()
+    Object.defineProperty(HTMLElement.prototype, 'showPopover', {
+      configurable: true,
+      value: show,
+    })
+    const matches = HTMLElement.prototype.matches
+    vi.spyOn(HTMLElement.prototype, 'matches').mockImplementation(function (
+      this: HTMLElement,
+      sel: string,
+    ) {
+      return sel === ':popover-open'
+        ? show.mock.contexts.includes(this)
+        : matches.call(this, sel)
+    })
+    try {
+      const props = { onPick: vi.fn(), onClose: vi.fn() }
+      const { rerender } = render(
+        <DefinitionPicker view={{ kind: 'searching', point }} {...props} />,
+      )
+      expect(screen.getByTestId('definition-searching')).toHaveAttribute(
+        'popover',
+        'manual',
+      )
+      // The same element, from the search to the list (its point moved)
+      rerender(
+        <DefinitionPicker
+          view={{ kind: 'searching', point: { x: 20, y: 20 } }}
+          {...props}
+        />,
+      )
+      expect(show).toHaveBeenCalledTimes(1)
+      rerender(
+        <DefinitionPicker
+          view={{ kind: 'list', name: 'run', locations, point, from }}
+          {...props}
+        />,
+      )
+      // jsdom hides a popover it cannot show: found by its test id
+      expect(screen.getByTestId('definition-picker')).toHaveAttribute(
+        'popover',
+        'manual',
+      )
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).showPopover
+    }
+  })
+
   it('lists every declaration with its place and line, the unchecked marked', () => {
     const { list } = setup()
     expect(list).toHaveAccessibleName('Definitions of run')

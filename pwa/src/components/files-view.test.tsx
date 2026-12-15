@@ -989,6 +989,20 @@ describe('FilesView content search', () => {
       altKey: true,
     })
     expect(await screen.findByTestId('code-block')).toHaveTextContent('code')
+    // Files no longer seen (another sidebar view over it): not its key
+    const proto = HTMLElement.prototype as Partial<HTMLElement>
+    proto.checkVisibility = () => false
+    try {
+      expect(
+        fireEvent.keyDown(document.body, {
+          key: 'ArrowLeft',
+          code: 'ArrowLeft',
+          altKey: true,
+        }),
+      ).toBe(true)
+    } finally {
+      delete proto.checkVisibility
+    }
     // On the tab bar: the tab's own (it moves)
     const tablist = document.createElement('div')
     tablist.setAttribute('role', 'tablist')

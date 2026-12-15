@@ -55,7 +55,15 @@ export interface DefLocation {
 export type DefResult =
   // No name at the place (a keyword, a string, a comment, a language Go to
   // definition does not know)
-  { kind: 'none' } | { kind: 'found'; name: string; locations: DefLocation[] }
+  | { kind: 'none' }
+  | {
+      kind: 'found'
+      name: string
+      locations: DefLocation[]
+      // The search stopped early (too many lines, or files it could not
+      // finish): a declaration may be missing
+      partial?: boolean
+    }
 
 export interface DefRequest {
   target: FilesTarget
@@ -107,11 +115,7 @@ export function lineCol(text: string, offset: number) {
 
 // The line an offset is on, as shown in a list
 function lineTextAt(text: string, start: number) {
-  const end = text.indexOf('\n', start)
-  return text
-    .slice(start, end < 0 ? undefined : end)
-    .trim()
-    .slice(0, 200)
+  return text.slice(start).split('\n', 1)[0].trim().slice(0, 200)
 }
 
 function siteLocation(
@@ -162,19 +166,17 @@ function importedPaths(
     return { exact: [stripExt(base), base, `${base}/index`] }
   }
   if (lang === 'python') {
-    const dots = /^\.*/.exec(source)?.[0].length ?? 0
-    const mod = source.slice(dots).split('.').filter(Boolean).join('/')
-    if (!dots) return mod ? { exact: [], suffix: mod } : null
-    let base: string | null = dir
-    for (let i = 1; i < dots && base !== null; i++)
-      base = joinRelative(base, '..')
-    if (base === null) return null
-    const full = mod ? joinRelative(base, mod) : base
+    // from ..a.b import x: one folder up per dot past the first
+    const rest = source.replace(/^\.+/, '')
+    const dots = source.length - rest.length
+    const mod = rest.split('.').filter(Boolean).join('/')
+    if (!dots) return { exact: [], suffix: mod }
+    const full = joinRelative(dir, '../'.repeat(dots - 1) + mod)
     if (full === null) return null
     return { exact: [full, `${full}/__init__`] }
   }
   // Go: the import path's last folders are the package's folder here
-  return source ? { exact: [], suffix: source } : null
+  return { exact: [], suffix: source }
 }
 
 // A JavaScript line the declaration pattern takes, that starts a statement
@@ -295,14 +297,16 @@ export async function findDefinition(
     return {
       kind: 'found',
       name: ident.name,
-      locations: [...here, ...more].slice(0, DEF_MAX_RESULTS),
+      locations: [...here, ...more.locations].slice(0, DEF_MAX_RESULTS),
+      ...partial(more),
     }
   }
-  const found = await findElsewhere(req, lang, ident, sites, viaImport, deps)
+  const more = await findElsewhere(req, lang, ident, sites, viaImport, deps)
+  const found = more.locations
   // Nowhere else: the import line, which says where it comes from
   if (!found.length && viaImport)
     found.push(siteLocation(req.path, req.text, viaImport))
-  return { kind: 'found', name: ident.name, locations: found }
+  return { kind: 'found', name: ident.name, locations: found, ...partial(more) }
 }
 
 // A file too large to parse: the word clicked is looked for everywhere,
@@ -317,7 +321,7 @@ async function unparsed(req: DefRequest, deps: DefDeps): Promise<DefResult> {
   const name = req.text.slice(start + at[0], start + at[1])
   if (!NAME.test(name) || /^\p{N}/u.test(name)) return { kind: 'none' }
   const member = req.text[start + at[0] - 1] === '.'
-  const found = await findElsewhere(
+  const more = await findElsewhere(
     req,
     lang,
     { name, from: start + at[0], to: start + at[1], member },
@@ -326,8 +330,19 @@ async function unparsed(req: DefRequest, deps: DefDeps): Promise<DefResult> {
     deps,
     true,
   )
-  return { kind: 'found', name, locations: found }
+  return { kind: 'found', name, locations: more.locations, ...partial(more) }
 }
+
+interface Found {
+  locations: DefLocation[]
+  partial: boolean
+}
+
+// partial set only when the search stopped early
+const partial = (f: Found) => (f.partial ? { partial: true } : {})
+
+// The search's answer was cut at its line limit, or left files unread
+const cut = (res: SearchResponse) => res.truncated || res.incomplete
 
 async function findElsewhere(
   req: DefRequest,
@@ -337,7 +352,7 @@ async function findElsewhere(
   viaImport: DefSite | undefined,
   deps: DefDeps,
   self = false,
-): Promise<DefLocation[]> {
+): Promise<Found> {
   // obj.name where obj is an imported package or module: a name of it
   const qualifier =
     ident.qualifier !== undefined ? importOf(sites, ident.qualifier) : undefined
@@ -354,10 +369,11 @@ async function findElsewhere(
   // import x from './m': the default export of that module
   if (lang === 'js' && original === 'default' && imported) {
     const found = await defaultExport(req, imported.exact, deps)
-    if (found.length) return found
+    if (found.locations.length) return found
   }
   const q = declarationPattern(lang, name)
-  if (new TextEncoder().encode(q).length > SEARCH_MAX_QUERY) return []
+  if (new TextEncoder().encode(q).length > SEARCH_MAX_QUERY)
+    return { locations: [], partial: false }
   const res: SearchResponse = await deps.search(
     req.target,
     {
@@ -399,7 +415,10 @@ async function findElsewhere(
     if (got) sure.push(...got)
     else unsure.push(...matchLocations(file, name))
   })
-  return [...sure, ...unsure].slice(0, DEF_MAX_RESULTS)
+  return {
+    locations: [...sure, ...unsure].slice(0, DEF_MAX_RESULTS),
+    partial: cut(res),
+  }
 }
 
 // Where the module imported as one of paths (without their extension)
@@ -408,7 +427,7 @@ async function defaultExport(
   req: DefRequest,
   paths: string[],
   deps: DefDeps,
-): Promise<DefLocation[]> {
+): Promise<Found> {
   const bases = new Set(paths.map((p) => p.slice(p.lastIndexOf('/') + 1)))
   const res = await deps.search(
     req.target,
@@ -432,10 +451,13 @@ async function defaultExport(
     req.signal,
   )
   const want = new Set(paths)
-  return res.files
-    .filter((f) => want.has(stripExt(f.path)))
-    .flatMap((f) => matchLocations(f, 'default'))
-    .map((l) => ({ ...l, verified: true }))
+  return {
+    locations: res.files
+      .filter((f) => want.has(stripExt(f.path)))
+      .flatMap((f) => matchLocations(f, 'default'))
+      .map((l) => ({ ...l, verified: true })),
+    partial: cut(res),
+  }
 }
 
 // The declarations of name in a file the search found, read and parsed;

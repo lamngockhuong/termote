@@ -1,5 +1,5 @@
 import { javascript } from '@codemirror/lang-javascript'
-import { EditorSelection, EditorState } from '@codemirror/state'
+import { EditorSelection, EditorState, StateEffect } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { goToDefinition, nameAtPoint } from './cm-go-to-definition'
@@ -81,6 +81,41 @@ describe('nameAtPoint', () => {
     expect(nameAtPoint(view, 'js', at(1), 5)).toBeNull()
     // Past the line's end: the last name of the line is not under it
     expect(nameAtPoint(view, 'js', 10_000, 5)).toBeNull()
+    // Below the name's line
+    expect(nameAtPoint(view, 'js', at(valueUse + 2), 50)).toBeNull()
+  })
+
+  it('finds nothing off the text, nor where the name cannot be placed', () => {
+    const { view } = setup()
+    vi.mocked(view.posAtCoords).mockReturnValueOnce(null)
+    expect(nameAtPoint(view, 'js', at(valueUse + 2), 5)).toBeNull()
+    vi.mocked(view.coordsAtPos).mockReturnValueOnce(null)
+    expect(nameAtPoint(view, 'js', at(valueUse + 2), 5)).toBeNull()
+  })
+
+  it('takes a component tag, not an HTML element', () => {
+    const doc = 'const a = <div><Card /></div>\n'
+    const v = new EditorView({
+      parent: document.body,
+      state: EditorState.create({
+        doc,
+        extensions: [javascript({ typescript: true, jsx: true })],
+      }),
+    })
+    view = v
+    vi.spyOn(v, 'posAtCoords').mockImplementation(({ x }) => Math.floor(x / 10))
+    vi.spyOn(v, 'coordsAtPos').mockImplementation((pos) => ({
+      left: pos * 10,
+      right: pos * 10,
+      top: 0,
+      bottom: 10,
+    }))
+    const card = doc.indexOf('Card')
+    expect(nameAtPoint(v, 'js', at(card + 1), 5)).toEqual({
+      from: card,
+      to: card + 4,
+    })
+    expect(nameAtPoint(v, 'js', at(doc.indexOf('div') + 1), 5)).toBeNull()
   })
 })
 
@@ -138,6 +173,9 @@ describe('goToDefinition', () => {
   it('drops the underline when the text changes, and its listeners with the editor', () => {
     const { view: v } = setup()
     mouse(v, 'mousemove', at(valueUse + 1), { ctrlKey: true })
+    // Another extension's effect leaves it
+    v.dispatch({ effects: StateEffect.define<null>().of(null) })
+    expect(underlined(v)).toEqual(['value'])
     v.dispatch({ changes: { from: 0, insert: ' ' } })
     expect(underlined(v)).toEqual([])
     // Still held, the pointer still: the name of the new text again

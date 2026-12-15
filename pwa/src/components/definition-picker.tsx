@@ -180,6 +180,14 @@ export function DefinitionPicker({
           </div>
         )
       })}
+      {view.partial && (
+        <p
+          data-testid="definition-partial"
+          className="mt-1 border-t border-border px-3 pt-1.5 pb-1 text-[12px] text-fg-subtle"
+        >
+          {t('files.definition.partial')}
+        </p>
+      )}
     </div>
   )
 }

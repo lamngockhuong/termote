@@ -449,8 +449,8 @@ export function CodeBlock({
       if (!place) return
       box.style.cursor = 'pointer'
       if (!highlightsSupported()) return
-      painted = rangeOf(place.idx, place.name[0], place.name[1])
-      if (!painted) return
+      // A name found is never empty
+      painted = rangeOf(place.idx, place.name[0], place.name[1]) as Range
       let h = CSS.highlights.get(DEFINITION_HIGHLIGHT)
       if (!h) {
         h = new Highlight()

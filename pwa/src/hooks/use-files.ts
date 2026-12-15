@@ -655,15 +655,15 @@ function createStore(id: string): Store {
     // place opens in another tab
     if (to.path !== tab.path && isDirty(tab)) {
       patchTab(tab.id, way === 'back' ? { history: rest } : { forward: rest })
+      // Another file: always another tab
       openByUser(to.path, { line: to.line, col: to.col })
-      const shown = activeTab(state)
-      if (shown && shown.id !== tab.id)
-        patchTab(shown.id, {
-          ...(to.line === undefined && { scrollTop: to.scrollTop }),
-          ...(way === 'back'
-            ? { forward: capped([...(shown.forward ?? []), from]) }
-            : { history: capped([...shown.history, from]) }),
-        })
+      const shown = activeTab(state) as FileTab
+      patchTab(shown.id, {
+        ...(to.line === undefined && { scrollTop: to.scrollTop }),
+        ...(way === 'back'
+          ? { forward: capped([...(shown.forward ?? []), from]) }
+          : { history: capped([...shown.history, from]) }),
+      })
       return
     }
     patchTab(tab.id, {
@@ -705,13 +705,13 @@ function createStore(id: string): Store {
     // The file has a tab of its own, or this one has unsaved changes
     // (kept in view, never hidden behind another file): another tab
     if (elsewhere || isDirty(current) || current.mentioned) {
+      // Another file: always another tab
       openByUser(to.path, { line: to.line, col: to.col })
-      const shown = activeTab(state)
-      if (shown && shown.id !== current.id)
-        patchTab(shown.id, {
-          history: capped([...shown.history, entry]),
-          forward: undefined,
-        })
+      const shown = activeTab(state) as FileTab
+      patchTab(shown.id, {
+        history: capped([...shown.history, entry]),
+        forward: undefined,
+      })
       return
     }
     patchTab(current.id, {

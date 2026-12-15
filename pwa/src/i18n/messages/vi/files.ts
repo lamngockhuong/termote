@@ -974,6 +974,9 @@ export default {
   'files.definition.failed': 'Lúc này không tìm được định nghĩa',
   'files.definition.list': 'Các định nghĩa của {name}',
   'files.definition.unverified': 'chưa xác nhận',
+  'files.definition.notFoundPartial':
+    'Không tìm thấy định nghĩa của {name}; kết quả tìm kiếm đã bị cắt bớt',
+  'files.definition.partial': 'Kết quả bị cắt bớt, có thể thiếu định nghĩa',
   'files.definition.unverifiedTitle':
     'Tìm kiếm thấy dòng này, nhưng chưa đọc lại để xác nhận nó khai báo {name}',
 } satisfies Translation<typeof en>

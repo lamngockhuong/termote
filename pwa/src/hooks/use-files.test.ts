@@ -1377,6 +1377,45 @@ describe('tabs', () => {
       expect(result.current.activeId).toBe(b)
     })
 
+    it('Forward to another file from unsaved changes: another tab, Back to them', async () => {
+      const { result } = await loaded()
+      act(() => result.current.open('a.md'))
+      // Nothing to go forward to yet
+      act(() => result.current.forward())
+      expect(result.current.active?.path).toBe('a.md')
+      act(() =>
+        result.current.jumpTo({ path: 'b.md', line: 4 }, { scrollTop: 0 }),
+      )
+      act(() => result.current.back())
+      const a = result.current.activeId
+      edit('a.md')
+      act(() => result.current.forward())
+      expect(paths(result.current.tabs)).toEqual(['a.md', 'b.md'])
+      expect(result.current.tabs[0]).toMatchObject({ id: a, forward: [] })
+      expect(result.current.active).toMatchObject({
+        path: 'b.md',
+        line: 4,
+        history: [{ path: 'a.md' }],
+      })
+      act(() => result.current.back())
+      expect(result.current.activeId).toBe(a)
+    })
+
+    it('Back from unsaved changes to a place without a line keeps its scroll', async () => {
+      const { result } = await loaded()
+      act(() => result.current.open('a.md'))
+      act(() =>
+        result.current.jumpTo({ path: 'b.md', line: 4 }, { scrollTop: 7 }),
+      )
+      edit('b.md')
+      act(() => result.current.back())
+      expect(result.current.active).toMatchObject({
+        path: 'a.md',
+        scrollTop: 7,
+      })
+      expect(result.current.active?.line).toBeUndefined()
+    })
+
     it('opens the file when no tab shows', async () => {
       const { result } = await loaded()
       act(() =>

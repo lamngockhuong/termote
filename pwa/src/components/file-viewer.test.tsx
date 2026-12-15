@@ -49,6 +49,7 @@ const mockContent = vi.fn()
 const mockImage = vi.fn()
 const mockDocument = vi.fn()
 const mockSave = vi.fn()
+const mockSearch = vi.fn()
 const mockBlame = vi.fn()
 // The desktop editor: shows where it was told to open
 // What the desktop editor gives a preview that scrolls with it, when set
@@ -64,6 +65,11 @@ vi.mock('./code-editor', async () => {
     hidden?: boolean
     onSyncSide?: (side: SyncSide | null) => void
     onPasteImage?: (file: File, edit: PasteEdit) => void
+    onDefinition?: (
+      text: string,
+      pos: number,
+      point: { x: number; y: number },
+    ) => void
   }) {
     // Given once, like the editor
     useEffect(() => {
@@ -74,6 +80,17 @@ vi.mock('./code-editor', async () => {
     return (
       <div data-testid="code-editor" data-hidden={String(!!p.hidden)}>
         at {p.at ? `${p.at.line}:${p.at.col ?? 0}` : 'none'}
+        {p.onDefinition && (
+          // Ctrl+click at the text's end
+          <button
+            type="button"
+            onClick={() =>
+              p.onDefinition?.(p.text, p.text.length, { x: 1, y: 2 })
+            }
+          >
+            Definition at the end
+          </button>
+        )}
         <input
           aria-label={`Text of ${p.path}`}
           data-scroll-restore
@@ -184,6 +201,7 @@ vi.mock('../hooks/use-mux-api', async (orig) => ({
   fetchFileDocument: (...a: unknown[]) => mockDocument(...a),
   fetchFileBlame: (...a: unknown[]) => mockBlame(...a),
   saveFileContent: (...a: unknown[]) => mockSave(...a),
+  searchFiles: (...a: unknown[]) => mockSearch(...a),
 }))
 const mockPasteUpload = vi.fn()
 vi.mock('../utils/upload-image', async (orig) => ({
@@ -3557,6 +3575,72 @@ describe('FileViewer at a search result', () => {
     })
     afterEach(() => {
       pointer.fine = false
+    })
+
+    it('goes to a definition from the editor, from the line clicked', async () => {
+      mockContent.mockResolvedValue(editable('const v = 1\nv'))
+      const onDefinition = vi.fn()
+      await startEdit({ onDefinition })
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Definition at the end' }),
+      )
+      await waitFor(() =>
+        expect(onDefinition).toHaveBeenCalledWith(
+          { path: 'src/a.ts', line: 1, col: 6 },
+          { scrollTop: 0, line: 2, col: 1 },
+        ),
+      )
+    })
+
+    it('lists the definitions a search found, to be picked', async () => {
+      mockContent.mockImplementation(async (_t: unknown, path: string) =>
+        path === 'src/a.ts'
+          ? editable('val')
+          : editable('export const val = 1\n', { path }),
+      )
+      mockSearch.mockResolvedValue({
+        root: '/r',
+        isRepo: true,
+        files: ['src/b.ts', 'src/c.ts'].map((path) => ({
+          path,
+          matches: [
+            {
+              line: 1,
+              text: 'export const val = 1',
+              col: 0,
+              ranges: [[0, 16]],
+            },
+          ],
+          more: 0,
+        })),
+        truncated: false,
+        incomplete: false,
+        skipped: { sensitive: 0, hidden: 0, binary: 0, tooLarge: 0 },
+      })
+      const onDefinition = vi.fn()
+      await startEdit({ onDefinition })
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Definition at the end' }),
+      )
+      const list = await screen.findByRole('listbox', {
+        name: 'Definitions of val',
+      })
+      fireEvent.keyDown(list, { key: 'ArrowDown' })
+      fireEvent.keyDown(list, { key: 'Enter' })
+      expect(onDefinition).toHaveBeenCalledWith(
+        { path: 'src/c.ts', line: 1, col: 13 },
+        { scrollTop: 0, line: 1, col: 3 },
+      )
+      expect(screen.queryByRole('listbox')).toBeNull()
+    })
+
+    it('offers no definition for a language it does not know', async () => {
+      mockContent.mockResolvedValue(editable('x', { path: 'src/a.rs' }))
+      await startEdit({ path: 'src/a.rs', onDefinition: vi.fn() })
+      await screen.findByTestId('code-editor')
+      expect(
+        screen.queryByRole('button', { name: 'Definition at the end' }),
+      ).toBeNull()
     })
 
     it('a result picked while editing moves the cursor to its match', async () => {
