@@ -235,37 +235,45 @@ func TestFeedRunNotifies(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { f.Run(ctx); close(done) }()
-	waitFor := func(n int) {
+	// waitUntil waits until the notifications shown so far satisfy ok. The
+	// event workers show theirs in any order, another machine's among them,
+	// so a count says nothing about which ones arrived.
+	waitUntil := func(what string, ok func([]Notification) bool) {
 		t.Helper()
 		deadline := time.Now().Add(10 * time.Second)
 		for {
 			mu.Lock()
-			l := len(got)
+			done := ok(got)
+			l := append([]Notification(nil), got...)
 			mu.Unlock()
-			if l >= n {
+			if done {
 				return
 			}
 			if time.Now().After(deadline) {
-				t.Fatalf("got %d notifications, want %d", l, n)
+				t.Fatalf("%s: %+v", what, l)
 			}
 			time.Sleep(10 * time.Millisecond)
 		}
 	}
-	waitFor(3)
-	mu.Lock()
 	// Each event's worker shows its own: in any order.
-	titles := map[string]string{}
-	for _, n := range got {
-		titles[n.ID] = n.Title
-	}
-	if titles["%1"] != "Agent needs you" || titles["%3"] != "Agent finished" || titles["termote-settings"] == "" {
-		t.Fatalf("%+v", got)
-	}
-	mu.Unlock()
+	waitUntil("this machine's notifications", func(got []Notification) bool {
+		titles := map[string]string{}
+		for _, n := range got {
+			titles[n.ID] = n.Title
+		}
+		return titles["%1"] == "Agent needs you" && titles["%3"] == "Agent finished" && titles["termote-settings"] != ""
+	})
 	// A wake reads the feed again from its start.
 	f.Wake()
 	f.Wake()
-	waitFor(6)
+	// The second read shows this machine's two agents again.
+	waitUntil("a second read", func(got []Notification) bool {
+		seen := map[string]int{}
+		for _, n := range got {
+			seen[n.ID+" "+n.Title]++
+		}
+		return seen["%1 Agent needs you"] >= 2 && seen["%3 Agent finished"] >= 2
+	})
 	// Once per read of the feed, not per event.
 	if n := connects.Load(); n < 2 || n > 3 {
 		t.Fatalf("%d connects", n)
