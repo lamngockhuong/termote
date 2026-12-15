@@ -29,14 +29,16 @@ type Notification struct {
 	Body  string
 	Link  string
 	// Category, Token and Actions: a blocked notification's buttons
-	// (notify_answer.go); empty for every other.
+	// (notify_answer.go), a done one's reply field or Reply button
+	// (notify_reply.go); empty for every other.
 	Category string
 	Token    string
 	Actions  []NotificationAction
 	// answerable: a blocked notification of a pane whose workspace is not
-	// hidden here, which may be given buttons; machine and pane name it.
-	answerable    bool
-	machine, pane string
+	// hidden here, which may be given buttons; replyable: a done one, which
+	// may be given a reply field. machine and pane name it.
+	answerable, replyable bool
+	machine, pane         string
 }
 
 // feedEvent is one line of the feed (desktopEvent in
@@ -209,8 +211,11 @@ func (f *Feed) show(ctx context.Context, b *Backend, ev feedEvent) {
 	if !ok {
 		return
 	}
-	if n.answerable {
+	switch {
+	case n.answerable:
 		n = f.Answers.Attach(ctx, b, b.Target.ID, n.machine, n.pane, n)
+	case n.replyable:
+		n = f.Answers.AttachReply(ctx, b, b.Target.ID, n.machine, n.pane, n)
 	}
 	if err := f.notify(n); err != nil {
 		log.Printf("feed: notify: %v", err)
@@ -323,6 +328,7 @@ func (f *Feed) compose(ctx context.Context, b *Backend, ev feedEvent) (Notificat
 		// A hidden workspace's pane shows no question: it may name the
 		// project.
 		n.answerable = ev.Kind == "blocked" && !names.hidden
+		n.replyable = ev.Kind == "done" && !names.hidden
 		agent := cleanName(names.pane)
 		if agent == "" {
 			agent = cleanName(names.agent)
@@ -380,9 +386,14 @@ func encodeURIComponent(s string) string {
 	return b.String()
 }
 
-var linkRe = regexp.MustCompile(`^/(\?machine=[0-9a-f]{16})?(#/s/[A-Za-z0-9%\-_.!~*'()]+/[A-Za-z0-9%\-_.!~*'()]+/[A-Za-z0-9%\-_.!~*'()]+|#/overview\?plan=1)?$`)
+var (
+	// linkSegRe is one encoded id of a pane's link.
+	linkSegRe = regexp.MustCompile(`^[A-Za-z0-9%\-_.!~*'()]+$`)
+	linkRe    = regexp.MustCompile(`^/(\?machine=[0-9a-f]{16})?(#/s/[A-Za-z0-9%\-_.!~*'()]+/[A-Za-z0-9%\-_.!~*'()]+/[A-Za-z0-9%\-_.!~*'()]+(\?view=chat)?|#/overview\?plan=1)?$`)
+)
 
-// ValidLink reports a link the app may open on a click: one compose makes.
+// ValidLink reports a link the app may open on a click: one compose makes,
+// a pane's in its Chat view (ChatLinkSuffix) too.
 func ValidLink(link string) bool { return linkRe.MatchString(link) }
 
 type paneNames struct {

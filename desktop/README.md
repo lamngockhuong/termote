@@ -39,6 +39,22 @@ notification says why. The dialog's text stays in the system's notification hist
 | OpenCode    | Deny only (its card may not hold the whole command)  |
 | Codex       | Where the server can answer its dialog (not on tmux) |
 
+A notification of an agent that finished its turn (Claude Code, Codex, OpenCode) takes the next message. On
+macOS and Windows it has a reply field: what you type goes to the session the agent just finished, or into its
+queue while it works. It is not sent when the agent's input box holds a draft (the draft stays), when the agent
+moved to another session, when it starts with "!", when the screen is locked or when the notification is older
+than 30 minutes; a notification says why, and the message is kept: open the pane's Chat (from that notification
+or any other way) and it waits after your draft in the composer, not sent. A kept message lives in the app's
+memory only, for 30 minutes: quitting or updating the app drops it. On Linux, whose notifications have no reply
+field, the notification has a Reply button that opens the pane's Chat with the cursor in the composer
+(`internal/core/notify_reply.go`, `internal/core/held_reply.go`).
+
+|         | Done notification                                                          |
+| ------- | -------------------------------------------------------------------------- |
+| macOS   | Reply field; sending needs the Mac unlocked                                |
+| Windows | Reply field                                                                |
+| Linux   | Reply button that opens the pane's Chat (with a daemon that shows actions) |
+
 While at least one agent of the target's server works (this computer's, or the WSL distro's; never an agent
 on a machine reached over SSH), the app keeps the computer from going to sleep on its own, plugged in by
 default and on battery too once chosen: the display can still turn off, and closing a laptop still puts it to
@@ -359,8 +375,10 @@ with `logs clean --json` after a dialog (`internal/core/logs.go`); Skills runs `
 | `badge.go`                          | That count on the dock (macOS) or the taskbar button (Windows), through Wails' dock service                     |
 | `internal/core/notify.go`           | The server's event feed turned into native notifications, each built on a worker (`notify_worker.go`)           |
 | `internal/core/notify_answer.go`    | A blocked notification's buttons: which options, the in-memory tokens, a click checked again then answered      |
+| `internal/core/notify_reply.go`     | A done notification's reply field (Reply button on Linux): the reply cleaned, checked, sent to the session      |
+| `internal/core/held_reply.go`       | The replies not sent, kept in memory for the page (`/desktop/held-reply`) to put in the pane's composer         |
 | `internal/core/notify_linux.go`     | Linux: the app's own client of the notification daemon, taking clicks only from the daemon's owner              |
-| `internal/core/notify_categories*`  | macOS: the buttons' categories, registered with the app's own code                                              |
+| `internal/core/notify_categories*`  | macOS: the buttons' and the reply field's categories, registered with the app's own code                        |
 | `internal/core/screen_lock*.go`     | Whether the screen is locked, on each OS: no answer from a notification then                                    |
 | `internal/core/targets*.go`         | This computer and WSL distros                                                                                   |
 | `internal/core/webtoggle.go`        | Web access on or off through `termote restart --web[=false]`                                                    |

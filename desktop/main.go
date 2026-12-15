@@ -303,6 +303,10 @@ func (d *desktop) run(files fs.FS) {
 	d.answers = core.NewAnswers(d.proxy)
 	d.answers.Notify, d.answers.Remove = d.notify, d.removeNotification
 	d.answers.Locked, d.answers.Buttons = core.ScreenLocked, d.buttonsShown
+	// The replies of done notifications that were not sent wait here for
+	// the page.
+	held := core.NewHeldReplies()
+	d.answers.Held, d.proxy.Held, d.answers.Open = held, held, d.open
 	d.feed.Answers = d.answers
 	d.startAwake()
 	d.startWaiting()
@@ -1546,10 +1550,15 @@ func (d *desktop) startNotifications() {
 		if r.Error != nil {
 			return
 		}
-		// A button: its token and id go to the answers, which read and
-		// answer on a goroutine of their own; this thread is the OS's.
+		// A button or the reply field: its token and id (and the reply)
+		// go to the answers, which read and send on a goroutine of their
+		// own; this thread is the OS's.
 		if action := r.Response.ActionIdentifier; action != "" && action != notifications.DefaultActionIdentifier {
 			token, _ := r.Response.UserInfo["token"].(string)
+			if action == core.ReplyActionText {
+				d.answers.Reply(token, r.Response.UserText)
+				return
+			}
 			d.answers.Click(token, action)
 			return
 		}
@@ -1560,11 +1569,14 @@ func (d *desktop) startNotifications() {
 	if runtime.GOOS == "linux" {
 		if n, err := core.NewDBusNotifier("Termote"); err == nil {
 			n.OnAction = func(link, token, action string) {
-				if action == "default" {
+				switch action {
+				case "default":
 					d.open(link)
-					return
+				case core.ReplyActionOpen:
+					d.answers.ReplyOpen(token)
+				default:
+					d.answers.Click(token, action)
 				}
-				d.answers.Click(token, action)
 			}
 			// The ids and tokens of the old daemon's notifications mean
 			// nothing to a new owner of the name.
@@ -1606,6 +1618,13 @@ func (d *desktop) registerCategories() {
 				log.Printf("notifications: category: %v", err)
 				ok = false
 			}
+		}
+		// A done notification's reply field, with no other button.
+		rc := core.ReplyCategoryIn(d.lang())
+		if err := d.notifier.RegisterNotificationCategory(notifications.NotificationCategory{ID: rc.ID,
+			HasReplyField: true, ReplyPlaceholder: rc.Placeholder, ReplyButtonTitle: rc.Button}); err != nil {
+			log.Printf("notifications: category: %v", err)
+			ok = false
 		}
 		d.categoriesOK.Store(ok)
 	}
@@ -1682,11 +1701,14 @@ func (d *desktop) warnNotify(err error) {
 // its own banner then.
 func (d *desktop) quiet() bool { return d.anyWindowInFront() }
 
-// open brings the main window forward on link, a notification's.
+// open brings the main window forward on link, a notification's. A link
+// to a pane's Chat also tells the page (heldReplyEvent, no data) to ask for
+// the pane's kept reply and focus its composer.
 func (d *desktop) open(link string) {
 	if !core.ValidLink(link) {
 		link = "/"
 	}
+	chat := strings.HasSuffix(link, core.ChatLinkSuffix)
 	w := d.mainWebview()
 	if w == nil {
 		return
@@ -1697,7 +1719,22 @@ func (d *desktop) open(link string) {
 		w.UnMinimise()
 		w.Focus()
 		w.ExecJS("location.assign(" + jsString(link) + ")")
+		if chat {
+			w.ExecJS(heldReplyScript(core.AppOrigin()))
+		}
 	})
+}
+
+// heldReplyEvent is the page event that asks for the kept reply of the
+// pane on screen (HELD_REPLY_EVENT in
+// pwa/src/hooks/use-desktop-held-reply.ts): it carries no data.
+const heldReplyEvent = "termote-desktop-held-reply"
+
+// heldReplyScript dispatches heldReplyEvent only on the app's own origin,
+// as nextWaitingScript.
+func heldReplyScript(origin string) string {
+	return "if(location.protocol+'//'+location.host===" + jsString(origin) + "){window.dispatchEvent(new Event(" +
+		jsString(heldReplyEvent) + "))}"
 }
 
 // windowPermissions is what the webview answers a page asking for a device

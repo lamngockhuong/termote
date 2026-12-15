@@ -107,7 +107,8 @@ func TestNextWaiting(t *testing.T) {
 	}
 }
 
-// The event reaches only a page of the app's own origin.
+// The event reaches only a page of the app's own origin, as the held
+// reply's.
 func TestNextWaitingScript(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -116,7 +117,14 @@ func TestNextWaitingScript(t *testing.T) {
 		}
 		t.Skip("node is not on PATH")
 	}
-	script := nextWaitingScript("wails://localhost")
+	pageEventReachesOwnOrigin(t, node, nextWaitingScript("wails://localhost"), nextWaitingEvent)
+	pageEventReachesOwnOrigin(t, node, heldReplyScript("wails://localhost"), heldReplyEvent)
+}
+
+// pageEventReachesOwnOrigin runs script in node for a page of the app's
+// origin and one of another: only the first gets event, with no data.
+func pageEventReachesOwnOrigin(t *testing.T, node, script, event string) {
+	t.Helper()
 	var b strings.Builder
 	b.WriteString("const out=[];class Event{constructor(t){this.type=t}}\n")
 	for _, host := range []string{"localhost", "evil"} {
@@ -130,7 +138,7 @@ func TestNextWaitingScript(t *testing.T) {
 	if err != nil {
 		t.Fatalf("node: %v", err)
 	}
-	if want := `[["termote-desktop-next-waiting",1],null]`; strings.TrimSpace(string(got)) != want {
+	if want := `[["` + event + `",1],null]`; strings.TrimSpace(string(got)) != want {
 		t.Fatalf("node said %s, want %s", got, want)
 	}
 }

@@ -106,6 +106,7 @@ import {
 import { useAppBadge } from './hooks/use-app-badge'
 import { useChatHold } from './hooks/use-chat-hold'
 import { useCommandHistory } from './hooks/use-command-history'
+import { useDesktopHeldReply } from './hooks/use-desktop-held-reply'
 import { useDesktopNextWaiting } from './hooks/use-desktop-next-waiting'
 import { useDesktopUpdateStatus } from './hooks/use-desktop-update-status'
 import { useExitTransition } from './hooks/use-exit-transition'
@@ -2502,6 +2503,13 @@ export default function App({
     refresh: refreshSessions,
     open: openWaitingPane,
     onNone: () => showToast(t('desktop.nextWaiting.none')),
+  })
+  // The desktop app's reply that a done notification could not send: put
+  // after the draft of its pane's Chat composer, never sent
+  useDesktopHeldReply({
+    enabled: isDesktop(),
+    paneId: activeSession.paneId,
+    chat: currentView.id === CHAT_VIEW_ID,
   })
 
   const [paletteMode, setPaletteMode] = useState<PaletteMode | null>(null)

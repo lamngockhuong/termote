@@ -289,6 +289,22 @@ func fakeServer() http.Handler {
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
+	// A done notification's reply: "draft" finds a draft in the agent's
+	// box; anything but the text, the cursor and via is refused.
+	mux.HandleFunc("/api/mux/panes/{id}/agent/message", func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if r.Method != http.MethodPost || r.Header.Get("Content-Type") != "application/json" || r.Header.Get("Origin") != serverOrigin ||
+			json.NewDecoder(r.Body).Decode(&body) != nil || len(body) != 3 || body["cursor"] != "c" || body["via"] != "notification" {
+			http.Error(w, `{"error":"bad","code":"invalid_request"}`, http.StatusBadRequest)
+			return
+		}
+		if body["text"] == "draft" {
+			w.WriteHeader(http.StatusConflict)
+			_, _ = io.WriteString(w, `{"error":"draft","code":"input_has_draft"}`)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	mux.HandleFunc("/api/mux/desktop/events", func(w http.ResponseWriter, r *http.Request) {
 		if !strings.Contains(r.Header.Get("Cookie"), "termote_dev=") {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)

@@ -68,6 +68,11 @@ export function adoptChatDrafts(moves: Map<string, string>) {
 export interface TextInsert {
   text: string
   at?: { start: number; end: number; was: string }
+  // After the whole draft instead, a blank line between them, the caret at
+  // the end (a reply the desktop app kept: nothing of the draft replaced)
+  append?: true
+  // Runs once the composer put it in its draft
+  onTaken?: () => void
 }
 
 // What the command palette or a template asks paneId's Chat composer to put

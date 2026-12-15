@@ -9,8 +9,10 @@ package core
 #import <UserNotifications/UserNotifications.h>
 #include <stdlib.h>
 
-// Registers the categories of json ([{id, actions: [{id, title}]}]), each
-// button needing the computer unlocked (Wails' have no such option) and
+// Registers the categories of json ([{id, actions: [{id, title}], reply:
+// {button, placeholder}}]), each button and reply field (TEXT_REPLY, as
+// Wails' delegate reads it) needing the computer unlocked (Wails' have no
+// such option) and
 // the body replaced by placeholder on the lock screen, keeping every other
 // category registered (Wails'). 1 done, 0 not (no bundle: no notification
 // center).
@@ -28,6 +30,12 @@ static int termote_register_categories(const char *json, const char *placeholder
 			for (NSDictionary *a in c[@"actions"]) {
 				[actions addObject:[UNNotificationAction actionWithIdentifier:a[@"id"] title:a[@"title"]
 					options:UNNotificationActionOptionAuthenticationRequired]];
+			}
+			NSDictionary *reply = c[@"reply"];
+			if ([reply isKindOfClass:[NSDictionary class]]) {
+				[actions addObject:[UNTextInputNotificationAction actionWithIdentifier:@"TEXT_REPLY" title:reply[@"button"]
+					options:UNNotificationActionOptionAuthenticationRequired textInputButtonTitle:reply[@"button"]
+					textInputPlaceholder:reply[@"placeholder"]]];
 			}
 			UNNotificationCategory *cat;
 			if (@available(macOS 10.14, *)) {
@@ -76,15 +84,21 @@ func RegisterNativeCategories(lang string) bool {
 	return C.termote_register_categories(cj, ph) == 1
 }
 
-// categoriesJSON is AnswerCategories(lang) as the C side reads it.
+// categoriesJSON is AnswerCategories(lang) and ReplyCategoryIn(lang) as
+// the C side reads them.
 func categoriesJSON(lang string) string {
 	type action struct {
 		ID    string `json:"id"`
 		Title string `json:"title"`
 	}
+	type reply struct {
+		Button      string `json:"button"`
+		Placeholder string `json:"placeholder"`
+	}
 	type category struct {
 		ID      string   `json:"id"`
 		Actions []action `json:"actions"`
+		Reply   *reply   `json:"reply,omitempty"`
 	}
 	var out []category
 	for _, c := range AnswerCategories(lang) {
@@ -94,6 +108,8 @@ func categoriesJSON(lang string) string {
 		}
 		out = append(out, cat)
 	}
+	rc := ReplyCategoryIn(lang)
+	out = append(out, category{ID: rc.ID, Actions: []action{}, Reply: &reply{rc.Button, rc.Placeholder}})
 	b, _ := json.Marshal(out)
 	return string(b)
 }

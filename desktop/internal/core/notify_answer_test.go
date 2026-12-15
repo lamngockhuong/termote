@@ -162,10 +162,20 @@ type fakeAgent struct {
 	hangPost   chan struct{}
 	hangPrompt chan struct{}
 	failGet    bool
+	// cursor is the session's; replies answer the posts in turn before
+	// status and code do.
+	cursor  string
+	replies []fakeReply
+}
+
+// fakeReply is a post's answer.
+type fakeReply struct {
+	status int
+	code   string
 }
 
 func newFakeAgent() *fakeAgent {
-	return &fakeAgent{card: permCard, agent: "claude", session: "s1", status: http.StatusNoContent}
+	return &fakeAgent{card: permCard, agent: "claude", session: "s1", cursor: "c", status: http.StatusNoContent}
 }
 
 func (f *fakeAgent) GetJSONMax(ctx context.Context, path string, v any, max int64) (int, error) {
@@ -183,7 +193,7 @@ func (f *fakeAgent) GetJSONMax(ctx context.Context, path string, v any, max int6
 		body = `{"prompt":` + card + `}`
 	case strings.HasSuffix(path, "/agent/transcript?head=1"):
 		hang = nil
-		body = `{"agent":"` + f.agent + `","sessionId":"` + f.session + `","cursor":"c"}`
+		body = `{"agent":"` + f.agent + `","sessionId":"` + f.session + `","cursor":"` + f.cursor + `"}`
 	default:
 		f.mu.Unlock()
 		return http.StatusNotFound, nil
@@ -214,6 +224,9 @@ func (f *fakeAgent) PostJSON(ctx context.Context, path string, body any) (int, s
 	f.paths = append(f.paths, path)
 	hang := f.hangPost
 	status, code := f.status, f.code
+	if len(f.replies) > 0 {
+		status, code, f.replies = f.replies[0].status, f.replies[0].code, f.replies[1:]
+	}
 	f.mu.Unlock()
 	if hang != nil {
 		select {

@@ -371,6 +371,19 @@ screen shows "Agent needs you" instead of the command. On Linux the buttons need
 actions (GNOME, KDE, dunst and most others). On Windows an answered notification stays in Action Center, but its
 buttons no longer answer. The dialog's text stays in your system's notification history after you answer.
 
+### Replying to a finished agent
+
+When Claude Code, Codex or OpenCode finishes its turn, you can send the next message from its notification. On
+macOS and Windows the notification has a reply field: what you type goes to the session the agent just finished,
+or into its queue if it is working again. On Linux, whose notifications have no reply field, it has a **Reply**
+button that opens the pane's Chat with the cursor in the message box.
+
+Your message is not sent when the agent's input box already holds a draft (Termote never clears it), when the
+agent moved to another session, when the message starts with `!`, when the screen is locked, or when the
+notification is more than 30 minutes old. A new notification tells you why, and the message is kept: open the
+pane's Chat, from that notification or any other way, and it waits after your draft in the message box, not sent.
+A kept message lives only in the app's memory for 30 minutes; quitting or updating the app drops it.
+
 ## Running in the background
 
 Closing the main window does not quit the app: the window hides, and notifications and the count of waiting
