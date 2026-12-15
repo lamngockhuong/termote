@@ -169,6 +169,10 @@ type Caps struct {
 	// Push: the server can send Web Push (/api/mux/push/*). Set by the
 	// snapshot route, not by the backend.
 	Push bool `json:"push"`
+	// AlertWebhook: the server can send the alerts to an outside
+	// destination (/api/mux/alerts/webhook). Set by the snapshot route for
+	// a client that may change it.
+	AlertWebhook bool `json:"alertWebhook,omitempty"`
 	// Worktrees: git worktree workspaces can be listed, created, opened and
 	// removed (/api/mux/worktrees): Herdr 0.9.2 or later.
 	Worktrees bool `json:"worktrees"`
@@ -288,6 +292,11 @@ type Snapshot struct {
 	InstanceID string `json:"instanceId,omitempty"`
 	// Machines are the machines this server reaches, with their status.
 	Machines []MachineInfo `json:"machines,omitempty"`
+	// AlertWebhookOn: this server sends its agents' alerts to an outside
+	// destination itself, so another Termote polling it as a machine sends
+	// none of them to its own (observeMachine). A boolean only, for a full
+	// client or the machine bridge.
+	AlertWebhookOn bool `json:"alertWebhookOn,omitempty"`
 	// SettingsProposal: an agent proposed PWA settings, which each device
 	// reads and applies itself. Never through the machine bridge: a
 	// machine's proposal is for that machine's own browsers.
@@ -576,6 +585,9 @@ func registerMuxRoutes(mux *http.ServeMux, m Mux, tokens *tokenStore, uploads *u
 			snap.Caps.ViewStream = ok && va.CanView(ctx)
 		}
 		snap.Caps.Push = push != nil
+		snap.Caps.AlertWebhook = agent.webhook != nil && !isViewOnly(r)
+		// The machine poll reads as a view client over the bridge.
+		snap.AlertWebhookOn = agent.webhook.active() && (!isViewOnly(r) || isBridge(r.Context()))
 		snap.Caps.Devices = agent.devices
 		snap.Caps.Signins = agent.signins
 		snap.Caps.Templates = agent.templates
