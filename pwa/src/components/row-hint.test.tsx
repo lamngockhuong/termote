@@ -63,7 +63,7 @@ describe('RowHint', () => {
     expect(card).toHaveTextContent('What it does')
   })
 
-  it('places the card under the row from its rect', () => {
+  it('places the card over the row, just above its name, from its rect', () => {
     const spy = vi
       .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
       .mockImplementation(function (this: HTMLElement) {
@@ -71,14 +71,18 @@ describe('RowHint', () => {
           ? rect(100, 10, 600, 56)
           : rect(110, 26, 80, 20)
       })
+    const tall = vi
+      .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+      .mockReturnValue(40)
     // A row is there before its card opens
     const { rerender } = render(<Harness mode="hidden" />)
     rerender(<Harness mode="float" />)
     const card = document.querySelector<HTMLElement>('[data-row-hint-card]')
-    expect(card?.style.top).toBe('160px')
+    expect(card?.style.top).toBe('66px')
     expect(card?.style.left).toBe('26px')
     expect(card?.style.width).toBe('448px')
     spy.mockRestore()
+    tall.mockRestore()
   })
 
   it('places the card from the row itself when it has no name marked', () => {
@@ -125,29 +129,38 @@ describe('RowHint', () => {
 })
 
 describe('placeRowHint', () => {
-  const view = { width: 1280, height: 800 }
+  const view = { width: 1280, height: 800, top: 60 }
 
-  it('goes under the row, as wide as the row from the name, at most 28rem', () => {
+  it('goes over the row, just above its name, as wide as the row from the name, at most 28rem', () => {
     expect(
-      placeRowHint(rect(100, 10, 300, 56), rect(110, 26, 80, 20), 40, view),
-    ).toEqual({ top: 160, left: 26, width: 284 })
+      placeRowHint(
+        rect(100, 10, 300, 56),
+        rect(110, 26, 80, 20),
+        108,
+        40,
+        view,
+      ),
+    ).toEqual({ top: 64, left: 26, width: 284 })
   })
 
-  it('goes over the row when there is no room under it', () => {
+  it('goes under the row when there is no room over it in the view that scrolls', () => {
     expect(
-      placeRowHint(rect(740, 10, 600, 56), rect(750, 26, 80, 20), 40, view),
-    ).toEqual({ top: 696, left: 26, width: 448 })
+      placeRowHint(rect(70, 10, 600, 56), rect(80, 26, 80, 20), 78, 40, view),
+    ).toEqual({ top: 130, left: 26, width: 448 })
   })
 
-  it('stays under when there is no room over it either', () => {
+  it('counts from the window top when given no view top', () => {
     expect(
-      placeRowHint(rect(20, 10, 600, 56), rect(30, 26, 80, 20), 900, view).top,
-    ).toBe(80)
+      placeRowHint(rect(50, 10, 600, 56), rect(60, 26, 80, 20), 58, 40, {
+        width: 1280,
+        height: 800,
+      }).top,
+    ).toBe(14)
   })
 
   it('never goes past the window on the right', () => {
     expect(
-      placeRowHint(rect(100, 0, 400, 56), rect(110, 200, 80, 20), 40, {
+      placeRowHint(rect(100, 0, 400, 56), rect(110, 200, 80, 20), 108, 40, {
         width: 390,
         height: 844,
       }).width,

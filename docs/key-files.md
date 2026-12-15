@@ -10,7 +10,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/components/settings-modal.tsx`           | Settings dialog: groups in four runs, two of them headed            |
 | `pwa/src/components/settings-card.tsx`            | A titled card of rows, for a group of several parts                 |
 | `pwa/src/components/settings-search.tsx`          | Settings search: the box, rows that match themselves, gates         |
-| `pwa/src/components/row-hint.tsx`                 | A settings row's hint: hidden, a card under the row, or a line      |
+| `pwa/src/components/row-hint.tsx`                 | A settings row's hint: hidden, a card over the row, or a line       |
 | `pwa/src/hooks/use-row-hint.ts`                   | When a row's hint shows: mouse rest, Tab, a tap on the name; Escape |
 | `pwa/src/components/welcome-host.tsx`             | Welcome screen: once per device, from the app's real state          |
 | `pwa/src/components/welcome-sheet.tsx`            | Welcome screen: setup, next actions, areas, EN/VI switch            |

@@ -10,7 +10,7 @@ import {
 } from 'react'
 
 // Where the line explaining a settings row shows: nowhere (kept for screen
-// readers only), in a card floating under the row (a mouse resting on it, or
+// readers only), in a card floating over the row (a mouse resting on it, or
 // focus moved in with the keyboard), or as a line under its name (a tap on
 // the name, or a search that found the row by that line)
 export type RowHintMode = 'hidden' | 'float' | 'inline'
@@ -152,7 +152,9 @@ export function useRowHint({
       clearTimeout(rest.current)
       dismissed.current = false
       if (shown !== null) return
-      if (Date.now() - closedAt < ROW_HINT_FOLLOW_MS) {
+      // Another row's card still open (its leave not rendered yet), or one
+      // closed just now
+      if (closeOpen !== null || Date.now() - closedAt < ROW_HINT_FOLLOW_MS) {
         setShown('hover')
         return
       }
@@ -164,7 +166,11 @@ export function useRowHint({
     onPointerLeave: () => {
       clearTimeout(rest.current)
       dismissed.current = false
-      if (shown === 'hover') setShown(null)
+      if (shown !== 'hover') return
+      // Now, not when the card's effect cleans up: the next row's enter
+      // comes before that render
+      closedAt = Date.now()
+      setShown(null)
     },
     onPointerDown: (e: PointerEvent) => {
       finger.current = e.pointerType !== 'mouse'
