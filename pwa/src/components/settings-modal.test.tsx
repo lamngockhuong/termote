@@ -1694,6 +1694,47 @@ describe('SettingsModal', () => {
       expect(row('shell.menu.theme')).not.toHaveAttribute('hidden')
     })
 
+    it('shows the hint of a row found only by it, not of one found by its title', () => {
+      renderModal()
+      const hintOf = (key: string) =>
+        document.getElementById(
+          row(key)!
+            .querySelector('[role="switch"], input')!
+            .getAttribute('aria-describedby')!,
+        )!
+      // htop: a word only in Copy on select's hint
+      type('htop')
+      expect(row('settings.copyOnSelect')).not.toHaveAttribute('hidden')
+      expect(hintOf('settings.copyOnSelect')).not.toHaveClass('sr-only')
+      expect(hintOf('settings.copyOnSelect')).toHaveTextContent('htop')
+      type('copy on select')
+      expect(hintOf('settings.copyOnSelect')).toHaveClass('sr-only')
+      type('')
+      expect(hintOf('settings.copyOnSelect')).toHaveClass('sr-only')
+    })
+
+    it('closes a hint open on Escape first, keeping the search and Settings', () => {
+      const { onClose } = renderModal()
+      type('htop')
+      const sw = within(row('settings.copyOnSelect')!).getByRole('switch')
+      // Tab moves focus to the switch: its hint opens in a card
+      fireEvent.keyDown(document, { key: 'Tab' })
+      type('copy on select')
+      act(() => sw.focus())
+      expect(
+        row('settings.copyOnSelect')!.querySelector('[data-row-hint-card]'),
+      ).not.toBeNull()
+      expect(fireEvent.keyDown(sw, { key: 'Escape' })).toBe(false)
+      expect(
+        row('settings.copyOnSelect')!.querySelector('[data-row-hint-card]'),
+      ).toBeNull()
+      expect(box()).toHaveValue('copy on select')
+      expect(onClose).not.toHaveBeenCalled()
+      // The next empties the box as before
+      expect(fireEvent.keyDown(sw, { key: 'Escape' })).toBe(false)
+      expect(box()).toHaveValue('')
+    })
+
     it('shows a group found by its title whole', () => {
       renderModal()
       type('keyboard')

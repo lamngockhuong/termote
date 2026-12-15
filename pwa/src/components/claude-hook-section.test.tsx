@@ -64,7 +64,12 @@ describe('ClaudeHookSection', () => {
     )
     expect(mockSet).toHaveBeenCalledWith(true, [])
     expect(screen.getByRole('switch', { name: NAME })).toBeChecked()
-    expect(screen.getByText('On in /home/u/.claude')).toBeTruthy()
+    expect(screen.getByText('On in /home/u/.claude')).not.toHaveClass('sr-only')
+    // What it does stays out of sight, describing the switch
+    const sw = screen.getByRole('switch', { name: NAME })
+    expect(
+      document.getElementById(sw.getAttribute('aria-describedby')!),
+    ).toHaveClass('sr-only')
   })
 
   it('turns off without asking and says what was left alone', async () => {
@@ -116,7 +121,7 @@ describe('ClaudeHookSection', () => {
       await screen.findByText(
         'Only a native server takes Claude Code questions',
       ),
-    ).toBeTruthy()
+    ).not.toHaveClass('sr-only')
     expect(screen.getByRole('switch', { name: NAME })).toBeDisabled()
     unmount()
 

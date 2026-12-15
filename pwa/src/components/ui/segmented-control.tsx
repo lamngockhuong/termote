@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type ReactNode, useRef } from 'react'
+import { useRowHintId } from '../../hooks/use-row-hint'
 import { FOCUS_RING } from './button'
 
 export interface SegmentOption<T extends string> {
@@ -37,6 +38,8 @@ export function SegmentedControl<T extends string>({
   const cards = variant === 'cards'
   const groupRef = useRef<HTMLDivElement>(null)
   const current = options.findIndex((o) => o.value === value)
+  // Inside a settings row, the row's explaining line describes the group
+  const hintId = useRowHintId()
 
   const onKeyDown = (e: KeyboardEvent) => {
     const last = options.length - 1
@@ -63,6 +66,7 @@ export function SegmentedControl<T extends string>({
       ref={groupRef}
       role="radiogroup"
       aria-label={label}
+      aria-describedby={hintId}
       onKeyDown={onKeyDown}
       className={
         cards

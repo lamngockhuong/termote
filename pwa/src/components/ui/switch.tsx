@@ -1,3 +1,4 @@
+import { useRowHintId } from '../../hooks/use-row-hint'
 import { FOCUS_RING } from './button'
 
 // A switch needs a name: its own label, or the id of a visible one.
@@ -17,6 +18,8 @@ export function Switch({
   labelledBy,
   disabled = false,
 }: Props) {
+  // Inside a settings row, the row's explaining line describes it
+  const hintId = useRowHintId()
   return (
     <button
       type="button"
@@ -24,6 +27,7 @@ export function Switch({
       aria-checked={checked}
       aria-label={label}
       aria-labelledby={labelledBy}
+      aria-describedby={hintId}
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={`relative inline-flex h-7 w-12 before:absolute before:-inset-x-2 before:-inset-y-2.5 before:content-[''] shrink-0 items-center rounded-full transition-colors duration-(--duration-fast) disabled:opacity-50 ui-terminal:h-6 ui-terminal:w-10 ui-terminal:rounded-control ${FOCUS_RING} ${checked ? 'bg-accent' : 'bg-border-strong'}`}

@@ -7,6 +7,7 @@ import {
 import { useT } from '../i18n/i18n-context'
 import { planLimitsErrorText } from '../utils/plan-limits'
 import { visibleUnsafe } from '../utils/unsafe-chars'
+import { HintRow } from './row-hint'
 import { Button } from './ui/button'
 import { ConfirmDialog } from './ui/confirm-dialog'
 import { Switch } from './ui/switch'
@@ -69,28 +70,35 @@ export function ClaudeHookSection({ machine }: { machine?: string } = {}) {
   const dirs = named(state.dirs)
   return (
     <div className="flex flex-col gap-3 px-4 py-2.5 ui-native:bg-surface-raised">
-      <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="m-0 text-[15px] text-fg ui-terminal:font-label ui-terminal:text-[13px]">
-            {t('settings.claudeHook')}
-          </p>
-          <p className="m-0 text-[12px] text-fg-muted">
-            {state.reason
-              ? t(`settings.claudeHook.${state.reason}`)
-              : t('settings.claudeHookDesc')}
-            {!full &&
-              ` ${t(
-                offOnly
-                  ? 'settings.claudeHook.signInOnly'
-                  : 'settings.claudeHook.fullOnly',
-              )}`}
-          </p>
-          {on && dirs && (
-            <p className="m-0 break-words text-[12px] text-fg-muted">
-              {t('settings.claudeHook.dirs', { dirs })}
-            </p>
-          )}
-        </div>
+      <HintRow
+        className="flex items-center gap-3"
+        title={t('settings.claudeHook')}
+        desc={state.reason ? undefined : t('settings.claudeHookDesc')}
+        note={
+          <>
+            {(state.reason || !full) && (
+              <p className="m-0 text-[12px] text-fg-muted">
+                {[
+                  state.reason && t(`settings.claudeHook.${state.reason}`),
+                  !full &&
+                    t(
+                      offOnly
+                        ? 'settings.claudeHook.signInOnly'
+                        : 'settings.claudeHook.fullOnly',
+                    ),
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+              </p>
+            )}
+            {on && dirs && (
+              <p className="m-0 break-words text-[12px] text-fg-muted">
+                {t('settings.claudeHook.dirs', { dirs })}
+              </p>
+            )}
+          </>
+        }
+      >
         <Switch
           label={t('settings.claudeHook')}
           checked={on}
@@ -99,7 +107,7 @@ export function ClaudeHookSection({ machine }: { machine?: string } = {}) {
           }
           onChange={(v) => (v ? setAsking(true) : void change(false))}
         />
-      </div>
+      </HintRow>
       {full &&
         state.pendingDirs.map((d) => (
           <div key={d.key} className="flex items-center gap-3">
