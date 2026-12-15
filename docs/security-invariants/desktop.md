@@ -1121,7 +1121,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   [&view=<v>][&target=local|wsl:<distro>]` (scheme in any case; host exactly `open`; no user, port, path but `/`,
   fragment or other name; no name twice; each value non-empty, not `.` or `..`, at most 256 bytes of valid
   UTF-8 with no control or bidi character; the raw link at most 4096 bytes and its query at most 1024 once
-  written again). A view the app does not know is dropped and the link kept; anything else refuses the whole
+  written again). `termote url` prints such a link for a session when the server's web port is off (Web off,
+  `access.md`), with the same bounds and views. A view the app does not know is dropped and the link kept; anything else refuses the whole
   link, logged as one fixed line with no value. The app reads it only from `os.Args`, once, when exactly one
   argument starts with `termote:`, and on macOS from Wails' `ApplicationLaunchedWithUrl`; Wails' URL event is
   ignored on Windows and Linux. A launch with an argument that starts with the scheme never reads an update's

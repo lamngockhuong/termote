@@ -185,7 +185,7 @@ func TestNoWebDowngrade(t *testing.T) {
 func TestSignInLinkWebOff(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	// resolveLink gives no link with web off.
-	info := linkInfo{report: statusReport{Running: true, Auth: true, Web: false, Port: 7700}}
+	info := linkInfo{report: statusReport{Running: true, Auth: true, Web: false, Port: 7700}, appLink: "termote://open?group=g&tab=t"}
 	if _, err := tc.loginLinkFile(info); !errors.Is(err, errWebOff) {
 		t.Errorf("loginLinkFile: %v", err)
 	}
@@ -200,10 +200,12 @@ func TestSignInLinkWebOff(t *testing.T) {
 // The panel shows web off and offers no link to open or copy.
 func TestPanelWebOff(t *testing.T) {
 	tc := newTestCLI(t, "linux")
-	info := linkInfo{report: statusReport{Running: true, Status: "ok", Version: "1.0.0", Backend: "tmux", Web: false, URLs: accessURLs{LAN: []string{}}}}
+	info := linkInfo{report: statusReport{Running: true, Status: "ok", Version: "1.0.0", Backend: "tmux", Web: false, URLs: accessURLs{LAN: []string{}}},
+		appLink: "termote://open?group=g&tab=t"}
 	tc.drawPanel(info, true, "")
 	out := tc.stdout.String()
-	if !strings.Contains(out, "Web: off") || strings.Contains(out, "o open") || strings.Contains(out, "Local:") || strings.Contains(out, "█") {
+	if !strings.Contains(out, "Web: off") || strings.Contains(out, "o open") || strings.Contains(out, "Local:") || strings.Contains(out, "█") ||
+		strings.Contains(out, "termote://") {
 		t.Fatalf("panel with web off:\n%s", out)
 	}
 	if !strings.Contains(out, "x stop") {
@@ -265,6 +267,10 @@ func TestHelpListsWeb(t *testing.T) {
 	}
 	if !strings.Contains(agentGuide, "--web=false") || !strings.Contains(agentGuide, "`web`") {
 		t.Error("agent guide does not document web off")
+	}
+	// url's termote:// link with web off, and the status field that says so.
+	if !strings.Contains(tc.stdout.String(), "termote://open?") || !strings.Contains(agentGuide, "termote://open?") || !strings.Contains(agentGuide, "`appLink`") {
+		t.Error("help or agent guide does not document url's termote:// link")
 	}
 }
 

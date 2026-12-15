@@ -22,7 +22,8 @@ import (
 )
 
 // With web off there is no address: status says so, its JSON keeps
-// urls.local as "" and says web false, and url refuses.
+// urls.local as "" and says web false (appLink true), and url without a
+// session refuses: a termote:// link only selects one.
 func TestStatusAndURLWebOff(t *testing.T) {
 	tc, dir := socketCLI(t)
 	var l headerLog
@@ -37,7 +38,7 @@ func TestStatusAndURLWebOff(t *testing.T) {
 		t.Fatal(err)
 	}
 	urls, _ := raw["urls"].(map[string]any)
-	if raw["web"] != false || urls == nil || urls["local"] != "" || raw["via"] != transportSocket {
+	if raw["web"] != false || raw["appLink"] != true || urls == nil || urls["local"] != "" || raw["via"] != transportSocket {
 		t.Fatalf("status --json with web off:\n%s", tc.stdout.String())
 	}
 	if lan, _ := urls["lan"].([]any); lan == nil || len(lan) != 0 {
@@ -63,7 +64,7 @@ func TestStatusAndURLWebOff(t *testing.T) {
 	tc.stdout.Reset()
 	tc.main([]string{"status", "--json"})
 	var on statusReport
-	if err := json.Unmarshal(tc.stdout.Bytes(), &on); err != nil || !on.Web || on.URLs.Local != "http://127.0.0.1:7700" {
+	if err := json.Unmarshal(tc.stdout.Bytes(), &on); err != nil || !on.Web || on.AppLink || on.URLs.Local != "http://127.0.0.1:7700" {
 		t.Fatalf("web on: %+v %v", on, err)
 	}
 }
@@ -843,5 +844,95 @@ func TestRestartStartsAgainWhenNoPortIsFree(t *testing.T) {
 	}
 	if !bytes.Equal(before, mustRead(t, tc.configFile())) {
 		t.Error("config changed")
+	}
+}
+
+// With web off, url of a session prints the termote:// link the desktop app
+// opens, copies it, draws it, and --open hands it to the system without
+// asking the server for a sign-in token.
+func TestURLAppLinkWebOff(t *testing.T) {
+	tc, dir := socketCLI(t)
+	paths := serveSocketJSON(t, dir, 7700, 200, herdrHealth)
+	tc.saveConfig(savedConfig{Port: 7700, NoWeb: true, Password: "p"})
+	run := func(args ...string) (int, string) {
+		tc.stdout.Reset()
+		tc.stderr.Reset()
+		code := tc.main(append([]string{"url"}, args...))
+		return code, tc.stdout.String()
+	}
+
+	if code, out := run("--group", "w1", "--tab", "w1:t1", "--view", "files"); code != 0 ||
+		out != "termote://open?group=w1&tab=w1%3At1&view=files&target=local\n" {
+		t.Fatalf("group/tab: %d %q %s", code, out, tc.stderr.String())
+	}
+	tc.env["HERDR_PLUGIN_CONTEXT_JSON"] = `{"workspace_id":"w2","tab_id":"w2:t1","focused_pane_id":"w2:p3"}`
+	if code, out := run("--herdr", "--view", "terminal"); code != 0 || out != "termote://open?group=w2&tab=w2%3At1&pane=w2%3Ap3&target=local\n" {
+		t.Fatalf("herdr: %d %q %s", code, out, tc.stderr.String())
+	}
+	if code, out := run("--herdr", "--qr"); code != 0 || !strings.HasPrefix(out, "termote://open?") || !strings.Contains(out, "█") {
+		t.Fatalf("qr: %d\n%s", code, out)
+	}
+
+	link := "termote://open?group=w2&tab=w2%3At1&pane=w2%3Ap3&target=local"
+	tc.runner.paths["xdg-open"], tc.runner.paths["xclip"] = true, true
+	*paths = nil
+	if code, _ := run("--herdr", "--open", "--copy"); code != 0 {
+		t.Fatalf("open: %d %s", code, tc.stderr.String())
+	}
+	if !tc.runner.called("xdg-open "+link) || !tc.runner.called("xclip -selection clipboard") || tc.runner.inputs[0] != link {
+		t.Fatalf("calls %v inputs %v", tc.runner.calls, tc.runner.inputs)
+	}
+	for _, p := range *paths {
+		if p != "GET /api/mux/health" && p != "GET /api/mux/system" {
+			t.Fatalf("--open with web off asked the server for %s", p)
+		}
+	}
+	tc.runner.fail["xdg-open "+link] = true
+	if code, _ := run("--herdr", "--open"); code != 1 || !strings.Contains(tc.stderr.String(), "xdg-open could not open") {
+		t.Fatalf("opener failing: %d %s", code, tc.stderr.String())
+	}
+
+	// A value the app would drop is refused, not printed.
+	if code, out := run("--group", strings.Repeat("g", appLinkMaxValue+1), "--tab", "t"); code != 1 || out != "" ||
+		!strings.Contains(tc.stderr.String(), "would not open") {
+		t.Fatalf("long id: %d %q %s", code, out, tc.stderr.String())
+	}
+}
+
+// With web off, Herdr ids on another backend select nothing, so there is
+// no link: url refuses as for the home screen.
+func TestURLAppLinkWebOffOtherBackend(t *testing.T) {
+	tc, dir := socketCLI(t)
+	serveSocketJSON(t, dir, 7700, 200, `{"status":"ok","version":"1.0.0","backend":"tmux","pid":1}`)
+	tc.saveConfig(savedConfig{Port: 7700, NoWeb: true, Password: "p"})
+	tc.env["HERDR_PLUGIN_CONTEXT_JSON"] = `{"workspace_id":"w2","tab_id":"w2:t1"}`
+	if code := tc.main([]string{"url", "--herdr", "--open"}); code == 0 || !strings.Contains(tc.stderr.String(), "web port is off") || tc.stdout.Len() != 0 {
+		t.Fatalf("herdr on tmux: %d %q %s", code, tc.stdout.String(), tc.stderr.String())
+	}
+	if tc.runner.called("xdg-open") || tc.runner.called("wslview") {
+		t.Error("opened a link with web off and no session")
+	}
+	// tmux's own ids still select.
+	tc.stderr.Reset()
+	if code := tc.main([]string{"url", "--group", "main", "--tab", "1"}); code != 0 || tc.stdout.String() != "termote://open?group=main&tab=1&target=local\n" {
+		t.Fatalf("tmux ids: %d %q %s", code, tc.stdout.String(), tc.stderr.String())
+	}
+}
+
+// A WSL server names its distro, read from wslpath, so the Windows app opens
+// the pane of that distro; --open goes to wslview, which hands the link to
+// Windows, before xdg-open.
+func TestURLAppLinkWebOffWSL(t *testing.T) {
+	tc, dir := socketCLI(t)
+	serveSocketJSON(t, dir, 7700, 200, herdrHealth)
+	tc.saveConfig(savedConfig{Port: 7700, NoWeb: true, Password: "p"})
+	tc.runner.paths["wslpath"], tc.runner.paths["wslview"], tc.runner.paths["xdg-open"] = true, true, true
+	tc.runner.outputs[`wslpath -w /`] = "\\\\wsl.localhost\\Ubuntu-24.04\\\n"
+	link := "termote://open?group=w1&tab=t1&target=wsl%3AUbuntu-24.04"
+	if code := tc.main([]string{"url", "--group", "w1", "--tab", "t1", "--open"}); code != 0 || tc.stdout.String() != link+"\n" {
+		t.Fatalf("wsl: %d %q %s", code, tc.stdout.String(), tc.stderr.String())
+	}
+	if !tc.runner.called("wslview "+link) || tc.runner.called("xdg-open "+link) {
+		t.Fatalf("calls %v", tc.runner.calls)
 	}
 }

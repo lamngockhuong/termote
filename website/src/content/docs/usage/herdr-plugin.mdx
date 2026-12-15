@@ -101,12 +101,14 @@ On Windows, bind `lamngockhuong.termote.panel-windows` instead.
 The plugin is a thin layer over two commands you can use yourself:
 
 - `termote status --json` prints the server's state as one JSON object: `running`, `status`,
-  `version`, `backend`, `pid`, `port`, `lan`, `auth`, `tailscale`, `urls` (`local`, `lan`, `tailscale`) and
-  `supervisor`. It exits with 1 when the server is not running.
+  `version`, `backend`, `pid`, `port`, `lan`, `auth`, `tailscale`, `urls` (`local`, `lan`, `tailscale`),
+  `web`, `appLink` and `supervisor`. It exits with 1 when the server is not running.
 - `termote url` prints the link: `--group`, `--tab` and `--pane` select a session (the IDs of
   `/api/mux/snapshot`), `--view` a view, and `--herdr` takes the session from the Herdr plugin
   context. `--open`, `--copy` and `--qr` open it, copy it, or print it as a QR code. Only the
-  link goes to stdout.
+  link goes to stdout. When the server runs with `--web=false` (`web` is `false`, `appLink` `true`), the link of a
+  session is a `termote://open?...` link that the [desktop app](/installation/desktop/#opening-a-pane-from-a-link)
+  opens, and the **open** action opens the pane there.
 
 ```bash
 termote url --group main --tab 1          # tmux: session "main", window 1

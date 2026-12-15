@@ -406,8 +406,21 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   port (`localRequest`, `serverCall`: whatever answers there is not this server), waits for the old
   server's socket and PID instead of the port (`waitStopped` keyed on the old server's mode; with web on it
   waits for the port and the PID, since serve closes its listener before its cleanup ends), skips
-  `portFree`, and `url`, `url --open/--copy/--qr` and sign-in links refuse (`errWebOff`: no token is
-  posted to a port nobody holds); `pair` prints the code without a link. `update` refuses a release
+  `portFree`, and sign-in links refuse (`errWebOff`: no token is posted to a port nobody holds); `pair`
+  prints the code without a link. `url` keeps `linkInfo.url` `""` (the panel, `openApp` and
+  `loginLinkFile` read that as web off) and, for a session only, puts in `linkInfo.appLink` a
+  `termote://open?group=…&tab=…[&pane=…][&view=…][&target=…]` link that only selects a pane in the
+  desktop app (Desktop deep links): its values written as `encodeURIComponent`, the default view left
+  out, and a value or query the app would drop (`appLink`: empty, `.`/`..`, over 256 bytes, invalid
+  UTF-8, a control or format character, a query over 1024 bytes) refused instead of printed. `target` is
+  `wsl:<distro>` under WSL, the distro read from `wslpath -w /` (never `WSL_DISTRO_NAME`), left out when
+  that gives no `\\<server>\<distro>`, and `local` elsewhere. `url` without a session, and `--herdr` on a
+  backend other than Herdr, still refuse with `errWebOff`; `--open/--copy/--qr` use the app link, and
+  `--open` hands it to `openURL` (wslview before xdg-open on Linux, so WSL opens the Windows app), never
+  to `openApp`: no sign-in token is asked for. `--view` takes only `linkViews` (the app's `LinkViews`, a
+  test of the app compares them) with web on too. `status --json` says `appLink: true` with web off
+  (`TestURLAppLinkWebOff`, `TestURLAppLinkWebOffOtherBackend`, `TestURLAppLinkWebOffWSL`,
+  `TestSignInLinkWebOff`, `TestPanelWebOff`). `update` refuses a release
   below `firstNoWebVersion` while web is off: it would ignore `NoWeb` and open the port. Its rollback
   after a failed health check is checked the same way (`noWebDowngrade` on the version it would go
   back to): below `firstNoWebVersion` it does not roll back, keeps both versions and says how to

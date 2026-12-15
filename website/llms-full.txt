@@ -909,6 +909,14 @@ termote://open?group=<group>&tab=<tab>&pane=<pane>&view=chat&target=wsl:Ubuntu
 
 `group` and `tab` are required; `pane`, `view` (`terminal`, `chat`, `files`, `changes` or `tasks`) and `target` (`local`, or `wsl:<distro>` on Windows) are optional. The link only chooses what the app shows, on this device: with tmux, a pane in another window or one that is not the focused pane is not switched to on its own, since that would move tmux’s focus for every client attached to it; a message offers **Open** instead. A link to another target than the one open asks first. A link the app does not take (another host, an unknown name, a value that is too long) is dropped.
 
+When the server runs with the web port off, `termote url` prints such a link for a session instead of an address, and `--open` hands it to the system, which opens it in the app:
+
+```bash
+termote url --group w1 --tab w1:t2 --open   # prints termote://open?group=w1&tab=w1%3At2&target=local
+```
+
+The Herdr plugin’s **open** action does the same. Under WSL the link names the distro (`target=wsl:<distro>`) and `--open` asks Windows to open it, so the Windows app opens that distro’s pane. Without `--group` and `--tab` (or `--herdr`) there is still no link: it only chooses a pane.
+
 The setup, the `.deb`/`.rpm` package, the macOS app and the Microsoft Store app register `termote://` when they are installed. A zip copy or an AppImage registers it from **Settings > Desktop app > termote:// links > Open termote:// links with this copy**, and **Stop opening them** removes it again; it is not offered for a development build, an extracted AppImage or a copy in the temporary folder. The browser asks before it opens the app from a web page.
 
 ## Keeping the computer awake
@@ -999,7 +1007,7 @@ The app runs `termote desktop-link` inside the distro through `wsl.exe` and a lo
 **Termote → Web access** shows whether the server’s web port is on, and turns it on or off by running `termote restart --web` or `termote restart --web=false` on the target, after asking you. `restart` keeps the service as `termote start` set it up, with the `PATH` of your own shell, so the backend (Herdr, Zellij) and the tools your terminals use are still found. A Termote older than this needs `termote update` first. With the port off:
 
 * no Termote TCP listener exists; only the CLI and the desktop app can reach the server;
-* browsers and phones cannot, and `termote url` and sign-in links say the web port is off;
+* browsers and phones cannot, and sign-in links say the web port is off; `termote url` prints a `termote://` link for a session instead, which opens in this app (see [Opening a pane from a link](#opening-a-pane-from-a-link));
 * the CLI refuses `--web=false` while LAN, Tailscale, Cloudflare or a proxy client header is saved. When one is, the app asks first, listing each with the addresses other devices use now (the LAN addresses, for example), and **Turn all off** turns them off together with web access (`termote restart --web=false --lan=false`, and so on); the devices that reached Termote through them lose access. Cancel is the default and changes nothing. With Cloudflare or a proxy client header, the question also asks you to stop the tunnel or proxy that points at the port.
 
 While the app checks the server before its question, and while the server restarts after it, the window shows a notice saying so.
@@ -3214,8 +3222,8 @@ Note
 
 The plugin is a thin layer over two commands you can use yourself:
 
-* `termote status --json` prints the server’s state as one JSON object: `running`, `status`, `version`, `backend`, `pid`, `port`, `lan`, `auth`, `tailscale`, `urls` (`local`, `lan`, `tailscale`) and `supervisor`. It exits with 1 when the server is not running.
-* `termote url` prints the link: `--group`, `--tab` and `--pane` select a session (the IDs of `/api/mux/snapshot`), `--view` a view, and `--herdr` takes the session from the Herdr plugin context. `--open`, `--copy` and `--qr` open it, copy it, or print it as a QR code. Only the link goes to stdout.
+* `termote status --json` prints the server’s state as one JSON object: `running`, `status`, `version`, `backend`, `pid`, `port`, `lan`, `auth`, `tailscale`, `urls` (`local`, `lan`, `tailscale`), `web`, `appLink` and `supervisor`. It exits with 1 when the server is not running.
+* `termote url` prints the link: `--group`, `--tab` and `--pane` select a session (the IDs of `/api/mux/snapshot`), `--view` a view, and `--herdr` takes the session from the Herdr plugin context. `--open`, `--copy` and `--qr` open it, copy it, or print it as a QR code. Only the link goes to stdout. When the server runs with `--web=false` (`web` is `false`, `appLink` `true`), the link of a session is a `termote://open?...` link that the [desktop app](/installation/desktop/#opening-a-pane-from-a-link) opens, and the **open** action opens the pane there.
 
 ```bash
 termote url --group main --tab 1          # tmux: session "main", window 1

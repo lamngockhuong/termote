@@ -159,6 +159,26 @@ func TestLinkViewsArePWAViews(t *testing.T) {
 	}
 }
 
+// LinkViews are the views termote url offers (linkViews in
+// server/cli_url.go), so it never prints a view the app drops.
+func TestLinkViewsAreCLIViews(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", "server", "cli_url.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?m)^var linkViews = \[\]string\{([^}]*)\}`).FindSubmatch(data)
+	if m == nil {
+		t.Fatal("no linkViews in server/cli_url.go")
+	}
+	var views []string
+	for _, v := range regexp.MustCompile(`"([a-z-]+)"`).FindAllSubmatch(m[1], -1) {
+		views = append(views, string(v[1]))
+	}
+	if !slices.Equal(views, LinkViews) {
+		t.Fatalf("termote url's views %v, the links' %v", views, LinkViews)
+	}
+}
+
 func TestLinkArg(t *testing.T) {
 	for _, c := range []struct {
 		args []string
