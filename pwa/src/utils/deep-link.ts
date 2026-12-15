@@ -1,11 +1,15 @@
 // Links that open one session (and pane, and view) directly:
-//   #/s/<group>/<tab>[/<pane>][?view=<view>][&solo=1][&file=<path>[&staged=1][&orig=<path>][&place=<id>]]
+//   #/s/<group>/<tab>[/<pane>][?view=<view>][&solo=1][&local=1][&file=<path>[&staged=1][&orig=<path>][&place=<id>]]
 // group, tab and pane are the ids of /api/mux/snapshot, each URI-encoded. The
 // hash never reaches the server, so a link needs no route and stays out of
 // its logs. A link only selects: it never sends keys or creates or closes tabs.
 //
 // solo=1 opens the link in a focus window, which shows only its target and
-// keeps nothing on the device. file is a path under the pane's root, shown in
+// keeps nothing on the device. local=1 (the desktop app's termote:// links,
+// which any page or program can open) shows the pane on this device only:
+// where the server selects tabs for every client (tmux), a pane that is not
+// already its session's current one is offered rather than selected. The
+// address written back never keeps it. file is a path under the pane's root, shown in
 // the Files view, or its diff in the Changes view (staged and orig pick the
 // side). place names the Place a Files path is under (its id), absent for
 // the pane's folder. The server still opens it under the root; the path
@@ -18,6 +22,8 @@ export interface DeepLink {
   pane?: string
   view?: string
   solo?: true
+  // Shown here only, never selected on the server (a termote:// link)
+  local?: true
   file?: string
   // A diff's side: the staged one, and a rename's or copy's source
   staged?: true
@@ -67,6 +73,7 @@ export function parseDeepLink(hash: string): DeepLink | null {
   const [group, tab, pane] = parts
   const view = params.get('view') || undefined
   const solo = params.get('solo') === '1'
+  const local = params.get('local') === '1'
   const target = fileTarget(params, view)
   return {
     group,
@@ -74,6 +81,7 @@ export function parseDeepLink(hash: string): DeepLink | null {
     ...(pane !== undefined && { pane }),
     ...(view && { view }),
     ...(solo && { solo: true as const }),
+    ...(local && { local: true as const }),
     ...target,
   }
 }

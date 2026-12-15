@@ -24,5 +24,16 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>(c) Termote contributors</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>app.ohnice.termote.link</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>termote</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

@@ -66,6 +66,11 @@ var nativeTexts = map[string]map[string]string{
 		"instance.ok":       "OK",
 
 		// The choice of target.
+		// A termote:// link to a pane of another target than the one open.
+		"link.switchTitle": "Open a pane of another target?",
+		"link.switchBody":  "This link opens a pane of %s. Switch to it?",
+		"link.switch":      "Switch",
+
 		"pick.title":   "Choose a Termote",
 		"pick.message": "Which Termote should the app open? The choice is kept; change it later in the Termote menu (the tray icon on Windows and Linux).",
 
@@ -297,6 +302,10 @@ var nativeTexts = map[string]map[string]string{
 		"instance.title":       "Termote đã chạy sẵn",
 		"instance.noAnswer":    "Một bản Termote khác đang chạy nhưng không phản hồi. Hãy thoát nó từ biểu tượng ở khay hệ thống hoặc Dock (hoặc kết thúc termote-desktop trong trình quản lý tác vụ của hệ thống), rồi mở lại Termote.",
 		"instance.ok":          "OK",
+
+		"link.switchTitle": "Mở pane của target khác?",
+		"link.switchBody":  "Link này mở một pane của %s. Chuyển sang target đó?",
+		"link.switch":      "Chuyển",
 
 		"pick.title":   "Chọn Termote",
 		"pick.message": "Ứng dụng nên mở Termote nào? Lựa chọn này được lưu lại; muốn đổi thì vào menu Termote (biểu tượng ở khay hệ thống trên Windows và Linux).",

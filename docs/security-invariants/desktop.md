@@ -970,8 +970,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   (flock, `LockFileEx` on Windows; taken without waiting, before `AtStart` and any window). The Store's copy
   and a zip or setup install's have config dirs of their own, so each is a single instance of its own; a
   developer's build shares the installed one's. Another launch takes no lock it keeps: it sends the running
-  copy one fixed line over the instance channel, `termote-desktop/1 show`, and ends with code 0 once answered
-  `ok`; nothing of the launch travels (no argument, path or environment variable). The channel opens to the
+  copy one line over the instance channel, `termote-desktop/1 show`, and ends with code 0 once answered
+  `ok`; nothing of the launch travels (no argument, path or environment variable) but a checked `termote://`
+  link, as `termote-desktop/1 open <query>` (Desktop deep links). The channel opens to the
   current user only: on macOS and Linux a Unix socket `instance.sock` (0600) in the config dir (0700), or,
   when that path is too long for `sun_path`, a socket named from a hash of the config dir in
   `termote-desktop-<uid>` under `$XDG_RUNTIME_DIR` (absolute only), else the temp dir, kept only when it is a dir (not a link) this user owns that no one else
@@ -981,9 +982,14 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   and writes it to `instance.pipe` in the config dir (a name of exactly that form is followed), as the
   server does (CLI local socket). A launch sends only to a pipe whose object is owned by the current user or
   SYSTEM (`pipeTrusted`), then lets that pipe's server process bring its window forward
-  (`AllowSetForegroundWindow`). The primary reads at most 256 bytes within 2 s, one connection at a time;
-  a line other than the fixed one is dropped unanswered and never logged; a window is shown at most once
-  every 250 ms. A show only brings the main window forward (as the `toggle` shortcut does), and nothing while
+  (`AllowSetForegroundWindow`). The primary reads at most 2048 bytes within 2 s, one connection at a time;
+  a line other than the show line or an open line is dropped unanswered and never logged; an open line whose
+  query `ParseDeepLinkQuery` refuses is dropped the same way (one fixed log line, no value). A window is shown
+  at most once every 250 ms; an open line within that gap still opens its link (the later of two wins), only
+  the window is not brought forward again. The primary answers `ok open`, or `busy` while it quits: the
+  launch then tries again for the handover's time and gives up by showing the window. A primary from before
+  deep links closes an open line unanswered: the launch then sends the show line, so it never shows the
+  no-answer dialog. A show only brings the main window forward (as the `toggle` shortcut does), and nothing while
   the first target is being chosen; while the app quits it does not answer, so that launch tries again and
   runs once the old process is gone. A socket file is removed only by the copy holding `primary.lock` (one
   an ended copy left, before listening, and its own on close); the channel closes before `primary.lock` goes.
@@ -1039,6 +1045,43 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   feed connected and the target was reached again. Uninstalling the setup removes its Run value (Desktop
   installers). Windows' startup list is opened only by Go, with the fixed URI `ms-settings:startupapps`
   (`ShellExecute`, from the zip, setup and Store copies alike), never from a string of the page.
+- **Desktop deep links** (`desktop/internal/core/deep_link.go`, `link_handler*.go`, `primary.go`, `notify.go`
+  `linkRe`, `self_swap.go` `nonceArg`, `app_settings.go`, `desktop/deep_link.go`, `desktop/main.go`,
+  `desktop/instance.go`, `pwa/src/utils/deep-link.ts`, `pwa/src/hooks/use-local-sessions.ts`, `pwa/src/App.tsx`,
+  the package files): any web page can ask the OS to open a `termote://` link (the browser asks first), so a
+  link only chooses which tab or pane the app shows. Its only form is `termote://open?group=<g>&tab=<t>[&pane=<p>]
+  [&view=<v>][&target=local|wsl:<distro>]` (scheme in any case; host exactly `open`; no user, port, path but `/`,
+  fragment or other name; no name twice; each value non-empty, not `.` or `..`, at most 256 bytes of valid
+  UTF-8 with no control or bidi character; the raw link at most 4096 bytes and its query at most 1024 once
+  written again). A view the app does not know is dropped and the link kept; anything else refuses the whole
+  link, logged as one fixed line with no value. The app reads it only from `os.Args`, once, when exactly one
+  argument starts with `termote:`, and on macOS from Wails' `ApplicationLaunchedWithUrl`; Wails' URL event is
+  ignored on Windows and Linux. A launch with an argument that starts with the scheme never reads an update's
+  nonce (`nonceArg`) nor counts as a launch at login (`AutostartLaunch`), so a link split into arguments
+  cannot pose as a self-update handover or start the app hidden. A second launch sends only the query
+  written again from the checked fields (Desktop single instance), and the primary checks it again. The link
+  becomes only `/#/s/<g>/<t>[/<p>]?[view=<v>&]local=1`, every value `encodeURIComponent`'d, and is opened only
+  when `ValidLink` takes it (`linkRe`: that exact form, never with `?machine=`, never a file, Settings, a dialog
+  or another address); in the running page it is assigned only when the page is the app's own origin at `/`.
+  `local=1` makes the PWA choose the pane in the app only: it never calls the server's `select` while that
+  would move tmux's focus, which every client attached to that session shares. On tmux, a pane in another window or not
+  the focused one is not opened: the page says so in a toast whose Open button (the user's click) selects it as a
+  click in the sidebar does; Herdr, Zellij and herdr-core choose in the page alone. One link waits at a time,
+  the newest replacing an older one, at most 60 s, until the app started and its first target is chosen. A
+  link to another target than the one open (`target`, `wsl:<distro>`; WSLg's own distro is `local`) switches
+  only after the native dialog's Switch (`link.switch*`, the app's own words); a target the app does not have
+  is dropped. A link that comes while that dialog is open replaces the waiting one and the dialog's answer is
+  dropped (Wails cannot close a dialog). The scheme is registered only by an installer (setup's
+  `HKCU\Software\Classes\termote`, the `.deb`/`.rpm`'s menu entry, the macOS bundle's `CFBundleURLTypes`
+  `app.ohnice.termote.link`, the Store package's `windows.protocol`) or by the user's button in Settings >
+  Desktop app (`POST linkHandler`, with every check of that route) for a zip copy or an AppImage: the four
+  values of `HKCU\Software\Classes\termote` (command `"<exe>" "%1"`), or
+  `termote-desktop-appimage.desktop` (`NoDisplay`, `Exec="<AppImage>" %u`, written as the launch-at-login file
+  is) in `$XDG_DATA_HOME/applications` plus `xdg-mime default` for `x-scheme-handler/termote` (argv only, 5 s).
+  The path is the one launch at login registers, never from the page; a build from source, a copy in the
+  temporary folder or an extracted AppImage cannot register, and an installer's copy has nothing to change.
+  Removing deletes the key or the file only when it runs this copy, and from `mimeapps.list` only the
+  `[Default Applications]` line naming that file; another copy's or app's registration stays.
 - **Desktop installers** (`scripts/package-desktop-installer.sh`, `desktop/build/windows/installer.nsi`,
   `desktop/build/linux/nfpm.yaml`, `desktop/internal/core/uninstall_entry*.go`, `self_swap_darwin.go`,
   `self_swap_linux.go`): every installer is built from the release's own self-update package, checked
@@ -1059,7 +1102,10 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   results only when the marker's `cur` is this install's exe (they name files now gone; another copy's
   marker is how that copy recovers, so it stays); it deletes the value `Termote` of `HKCU\...\CurrentVersion\Run`
   (and of `Explorer\StartupApproved\Run`) only when it is exactly the command the app writes for this
-  install's exe (`"$INSTDIR\termote-desktop.exe" --autostart`), whatever `/PURGE` says; another copy's stays. The app's data, shared by every unpackaged copy (`%LOCALAPPDATA%\termote-desktop`
+  install's exe (`"$INSTDIR\termote-desktop.exe" --autostart`), whatever `/PURGE` says; another copy's stays.
+  Setup registers the `termote` scheme in `HKCU\Software\Classes\termote` (its command
+  `"$INSTDIR\termote-desktop.exe" "%1"`, Desktop deep links); the uninstaller deletes that key only when its
+  command is exactly that one, so another copy's registration stays. The app's data, shared by every unpackaged copy (`%LOCALAPPDATA%\termote-desktop`
   and WebView2's `%AppData%\termote-desktop.exe`, fixed paths in the script), goes only on the user's tick
   (unticked by default) or `/S /PURGE`, and only after the running check passed; the CLI's
   `%LOCALAPPDATA%\termote` and a Store copy's `termote-desktop-store` are never touched. Self-update replaces only `termote-desktop.exe`, so a file added
@@ -1067,7 +1113,10 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   zip entry the uninstaller does not delete. A release build writes its version into that key's
   `DisplayVersion` only once its start is final (`ConfirmStart`: no update pending, or the update
   confirmed), and only when the key's `InstallLocation` equals its own exe's folder (case-insensitive,
-  cleaned); errors are logged only. The `.deb`/`.rpm` run no maintainer script.
+  cleaned); errors are logged only. The `.deb`/`.rpm` run no maintainer script; their menu entry
+  (`termote-desktop-package.desktop`, installed as `termote-desktop.desktop`) declares
+  `x-scheme-handler/termote` and `Exec=termote-desktop %u`, which the system's own desktop-file-utils trigger
+  reads, and CI checks both lines in the built `.deb`. The AppImage's entry declares no scheme.
   A copy whose exe is exactly `/usr/bin/termote-desktop` is the package's, decided before `$APPIMAGE` (which
   may be inherited) and without running `dpkg` or `rpm`, and is told to download the new package; a macOS
   bundle in an unwritable folder under `/Volumes/` (its mounted DMG) is told to drag it out. None of the
@@ -1126,7 +1175,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   release asset nor in `checksums.txt`, and is uploaded unsigned (the Store signs it). Only the maintainer
   submits in Partner Center, with phishing-resistant MFA; the uploaded file's sha256 must equal the
   artifact's `.sha256`, and the exe a Store install runs must equal the signed zip's. The manifest asks only
-  `runFullTrust`, declares one extension, the `windows.startupTask` `TermoteStartup` off by default (Desktop
-  launch at login), and admits Windows 11 only (`MinVersion` 10.0.22000.0, the builds where a packaged app's
+  `runFullTrust`, declares two extensions, the `windows.startupTask` `TermoteStartup` off by default (Desktop
+  launch at login) and the `windows.protocol` `termote` (Desktop deep links; Windows starts the packaged exe with
+  the link as its one argument), and admits Windows 11 only (`MinVersion` 10.0.22000.0, the builds where a packaged app's
   child processes, the CLI included, were measured to write the real profile). The packaged app itself:
   Desktop self-update

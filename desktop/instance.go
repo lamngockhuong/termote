@@ -13,11 +13,18 @@ import (
 // claimPrimary makes this copy the one that runs in dir (core.Claim): false
 // when it ends instead, once the running copy showed its window, or once
 // the user was told that copy does not answer. A launch at login
-// (core.ClaimQuiet) ends quietly when a copy runs.
-func claimPrimary(lock *core.InstanceLock, nonce, dir string, atLogin bool) bool {
+// (core.ClaimQuiet) ends quietly when a copy runs; a launch with a link
+// (linkQuery, its checked query) hands it to the running copy
+// (core.ClaimLink).
+func claimPrimary(lock *core.InstanceLock, nonce, dir string, atLogin bool, linkQuery string) bool {
 	claim := lock.Claim
-	if atLogin {
+	switch {
+	case atLogin:
 		claim = lock.ClaimQuiet
+	case linkQuery != "" && nonce == "":
+		// The running copy opens the link (or, from before links, shows
+		// its window).
+		claim = func(string) core.ClaimResult { return lock.ClaimLink(linkQuery) }
 	}
 	switch claim(nonce) {
 	case core.ClaimPrimary:

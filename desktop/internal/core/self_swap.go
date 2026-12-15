@@ -612,13 +612,24 @@ type StartAction struct {
 
 // UpdateNonce is the nonce this copy was started with ("" for none).
 // The variable is removed once read: the processes the app starts (the
-// link) do not inherit it.
+// link) do not inherit it. A launch with a deep link is never read for the
+// flag: a launcher that passes a link's quote unescaped splits it into
+// arguments, which must not make opening it an update's handover.
 func UpdateNonce() string {
 	if n := os.Getenv(NonceEnv); n != "" {
 		os.Unsetenv(NonceEnv)
 		return n
 	}
-	for _, a := range os.Args[1:] {
+	return nonceArg(os.Args[1:])
+}
+
+// nonceArg is the nonce flag's value among args, "" for none or when any
+// of args starts with the deep link's scheme.
+func nonceArg(args []string) string {
+	if hasLinkArg(args) {
+		return ""
+	}
+	for _, a := range args {
 		if n, ok := strings.CutPrefix(a, nonceFlag); ok {
 			return n
 		}

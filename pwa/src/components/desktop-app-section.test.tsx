@@ -54,6 +54,7 @@ const settings = (o: Partial<DesktopAppSettings> = {}): DesktopAppSettings => ({
   launchAtLoginState: 'off',
   launchAtLoginReason: '',
   startupSettings: false,
+  linkHandler: 'unavailable',
   ...o,
 })
 
@@ -718,5 +719,57 @@ describe('DesktopAppSection: open at login', () => {
     await show()
     expect(launchSwitch().disabled).toBe(true)
     expect(screen.queryByRole('note')).toBeNull()
+  })
+})
+
+describe('DesktopAppSection termote:// links', () => {
+  const USE = 'Open termote:// links with this copy'
+  const REMOVE = 'Stop opening them'
+
+  beforeEach(() => {
+    mock.read.mockReset()
+    mock.change.mockReset()
+  })
+
+  it('shows nothing for a copy that cannot be registered', async () => {
+    mock.read.mockResolvedValue(settings())
+    await show()
+    expect(screen.queryByText('termote:// links')).toBeNull()
+  })
+
+  it('says the installer set them up, with no button', async () => {
+    mock.read.mockResolvedValue(settings({ linkHandler: 'installed' }))
+    await show()
+    expect(screen.getByText('termote:// links')).toBeTruthy()
+    expect(screen.getByText('Set up by the installer.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: USE })).toBeNull()
+    expect(screen.queryByRole('button', { name: REMOVE })).toBeNull()
+  })
+
+  it.each([
+    ['none', ''],
+    ['other', 'Another app opens them now.'],
+  ] as const)('registers this copy (%s)', async (h, status) => {
+    mock.read.mockResolvedValue(settings({ linkHandler: h }))
+    await show()
+    if (status) expect(screen.getByText(status)).toBeTruthy()
+    mock.change.mockResolvedValue(settings({ linkHandler: 'this' }))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: USE }))
+    })
+    expect(mock.change).toHaveBeenLastCalledWith({ linkHandler: true })
+    expect(screen.getByText('This copy opens them.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: REMOVE })).toBeTruthy()
+  })
+
+  it('removes the registration of this copy', async () => {
+    mock.read.mockResolvedValue(settings({ linkHandler: 'this' }))
+    await show()
+    mock.change.mockResolvedValue(settings({ linkHandler: 'none' }))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: REMOVE }))
+    })
+    expect(mock.change).toHaveBeenLastCalledWith({ linkHandler: false })
+    expect(screen.getByRole('button', { name: USE })).toBeTruthy()
   })
 })

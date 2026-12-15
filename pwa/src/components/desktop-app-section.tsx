@@ -375,6 +375,60 @@ function LaunchAtLoginRow({
   )
 }
 
+// Who opens termote:// links: what the installer set up (nothing to change
+// here), or for a zip or an AppImage a button that registers this copy, or
+// removes that. None for a copy that cannot be registered
+function LinkHandlerRow({
+  state,
+  busy,
+  onChange,
+}: {
+  state: DesktopAppSettings
+  busy: boolean
+  onChange: (c: DesktopAppSettingsChange) => void
+}) {
+  const { t } = useT()
+  const titleId = useId()
+  const h = state.linkHandler
+  if (h === 'unavailable') return null
+  const status =
+    h === 'installed'
+      ? t('settings.desktopApp.linkHandlerInstalled')
+      : h === 'this'
+        ? t('settings.desktopApp.linkHandlerThis')
+        : h === 'other'
+          ? t('settings.desktopApp.linkHandlerOther')
+          : ''
+  return (
+    <section aria-labelledby={titleId} className="flex flex-col gap-1">
+      <h3
+        id={titleId}
+        className="m-0 pt-2 text-[12px] font-semibold uppercase tracking-wide text-fg-muted"
+      >
+        {t('settings.desktopApp.linkHandler')}
+      </h3>
+      <p className="m-0 text-[12px] text-fg-muted">
+        {t('settings.desktopApp.linkHandlerDesc')}
+      </p>
+      {status && <p className="m-0 text-[12px] text-fg-muted">{status}</p>}
+      {h !== 'installed' && (
+        <div>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={busy}
+            onClick={() => onChange({ linkHandler: h !== 'this' })}
+          >
+            {h === 'this'
+              ? t('settings.desktopApp.linkHandlerRemove')
+              : t('settings.desktopApp.linkHandlerUse')}
+          </Button>
+        </div>
+      )}
+    </section>
+  )
+}
+
 // One setting: its title, what it does (out of sight, RowHint), why it is
 // held (note, shown always), its switch
 function Row({
@@ -418,7 +472,8 @@ function Row({
 // Keeping the computer awake while the agents of this Termote work, on
 // battery too when chosen, with what the app does now under the switches.
 // The global shortcuts' keys, none until chosen. The interface size of
-// every window. Opening the app at login, off until turned on.
+// every window. Opening the app at login, off until turned on. Who opens
+// termote:// links.
 export function DesktopAppSection() {
   const { t } = useT()
   const awakeId = useId()
@@ -544,6 +599,13 @@ export function DesktopAppSection() {
       </section>
       {state && (
         <GlobalShortcuts state={state} busy={busy} onSet={setShortcut} />
+      )}
+      {state && (
+        <LinkHandlerRow
+          state={state}
+          busy={busy}
+          onChange={(c) => void change(c)}
+        />
       )}
       {error && (
         <p role="alert" className="m-0 text-sm text-danger">

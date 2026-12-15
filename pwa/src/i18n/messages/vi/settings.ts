@@ -1083,6 +1083,15 @@ export default {
   'settings.desktopApp.launchAtLogin.managedByPolicy':
     'Tổ chức của bạn quản lý cài đặt này.',
   'settings.desktopApp.launchAtLogin.openSettings': 'Mở cài đặt khởi động',
+  'settings.desktopApp.linkHandler': 'Link termote://',
+  'settings.desktopApp.linkHandlerDesc':
+    'Link termote:// mở tab hay pane của nó trong app này, chỉ trên thiết bị này.',
+  'settings.desktopApp.linkHandlerUse': 'Dùng bản này để mở link termote://',
+  'settings.desktopApp.linkHandlerRemove': 'Thôi mở bằng bản này',
+  'settings.desktopApp.linkHandlerThis': 'Bản này đang mở các link này.',
+  'settings.desktopApp.linkHandlerOther':
+    'Hiện có app khác đang mở các link này.',
+  'settings.desktopApp.linkHandlerInstalled': 'Bộ cài đã đăng ký.',
   'settings.desktopApp.launchAtLogin.reason.dev':
     'Không dùng được ở bản phát triển.',
   'settings.desktopApp.launchAtLogin.reason.dmg':

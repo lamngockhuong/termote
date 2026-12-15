@@ -558,6 +558,9 @@ jobs:
           ldd /usr/bin/termote-desktop >ldd.txt
           ! grep 'not found' ldd.txt || { echo "::error::a library of the app is missing"; exit 1; }
           dpkg -L termote-desktop
+          # The package's entry opens termote:// links (the AppImage's does not).
+          grep -qx 'MimeType=x-scheme-handler/termote;' /usr/share/applications/termote-desktop.desktop
+          grep -qx 'Exec=termote-desktop %u' /usr/share/applications/termote-desktop.desktop
           sudo apt-get remove -y termote-desktop
           for f in /usr/bin/termote-desktop /usr/share/applications/termote-desktop.desktop; do
             [ ! -e "$f" ] || { echo "::error::$f is left after apt-get remove"; exit 1; }

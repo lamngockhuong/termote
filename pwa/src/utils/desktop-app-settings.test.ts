@@ -29,6 +29,7 @@ const awakeDefaults = {
   launchAtLoginState: 'unavailable',
   launchAtLoginReason: '',
   startupSettings: false,
+  linkHandler: 'unavailable',
 }
 
 beforeEach(() => {
@@ -95,7 +96,17 @@ describe('fetchDesktopAppSettings', () => {
       launchAtLoginState: 'unavailable',
       launchAtLoginReason: '',
       startupSettings: false,
+      linkHandler: 'unavailable',
     })
+  })
+
+  it('reads who opens termote:// links, an unknown one as unavailable', async () => {
+    for (const h of ['this', 'other', 'none', 'installed', 'unavailable']) {
+      vi.mocked(fetch).mockResolvedValue(json({ linkHandler: h }))
+      expect((await fetchDesktopAppSettings())?.linkHandler).toBe(h)
+    }
+    vi.mocked(fetch).mockResolvedValue(json({ linkHandler: 'mine' }))
+    expect((await fetchDesktopAppSettings())?.linkHandler).toBe('unavailable')
   })
 
   it('reads opening at login, an unknown state as unavailable', async () => {

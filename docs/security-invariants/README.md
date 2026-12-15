@@ -187,6 +187,7 @@ Covers the desktop app and its proxy between the webview and the desktop socket.
 - Desktop global shortcuts
 - Desktop single instance
 - Desktop launch at login
+- Desktop deep links
 - Desktop installers
 - Desktop release build
 - Desktop Microsoft Store channel

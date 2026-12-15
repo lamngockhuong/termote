@@ -141,7 +141,7 @@ func TestClaimPrimaryAtLogin(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer a.Close()
-	if !claimPrimary(a, "", dir, true) {
+	if !claimPrimary(a, "", dir, true, "") {
 		t.Fatal("the first copy at login did not run")
 	}
 	var shown atomic.Int32
@@ -156,7 +156,7 @@ func TestClaimPrimaryAtLogin(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	if claimPrimary(b, "", dir, true) {
+	if claimPrimary(b, "", dir, true, "") {
 		t.Fatal("a second copy ran at login")
 	}
 	time.Sleep(50 * time.Millisecond)

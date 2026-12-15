@@ -2452,6 +2452,92 @@ describe('useLocalSessions for a view-only device on tmux', () => {
   })
 })
 
+describe('useLocalSessions for a termote:// link on tmux', () => {
+  // A full device: the link shows only what needs no tmux focus moved
+  const full = () => {
+    const snap = viewOnly()
+    return { ...snap, caps: { ...snap.caps, role: 'full' } }
+  }
+  // The groups of the view-only suite, main's first window split
+  const viewOnly = () => ({
+    backend: 'tmux',
+    caps: { clientSideSelect: false, copyMode: true, role: 'view' },
+    groups: [
+      {
+        id: 'main',
+        name: 'main',
+        tabs: [
+          {
+            ...WIN_SHELL,
+            panes: [
+              { id: '%3', active: false },
+              { id: '%4', active: true },
+            ],
+          },
+          { ...WIN_VIM, active: false },
+        ],
+      },
+      {
+        id: 'w2',
+        name: 'web',
+        tabs: [
+          { id: 'w2:t1', name: 'dev', active: true, panes: [] },
+          { id: 'w2:t2', name: 'logs', active: false, panes: [] },
+        ],
+      },
+    ],
+  })
+
+  beforeEach(() => {
+    localStorage.clear()
+    vi.clearAllMocks()
+    mockSnapshot.extra = full()
+    mockSelectTab.mockResolvedValue(true)
+  })
+
+  it("shows another group's current window without selecting it", async () => {
+    const { result } = renderHook(() => useLocalSessions(1))
+    await act(async () => {})
+    let outcome: unknown = 'unset'
+    await act(async () => {
+      outcome = await result.current.switchSession('w2:t1', undefined, true)
+    })
+    expect(outcome).toBeUndefined()
+    expect(mockSelectTab).not.toHaveBeenCalled()
+    expect(result.current.activeSession.id).toBe('w2:t1')
+  })
+
+  it('asks for a window that is not current, or a pane without focus', async () => {
+    const { result } = renderHook(() => useLocalSessions(1))
+    await act(async () => {})
+    await act(async () => {
+      expect(await result.current.switchSession('w2:t2', undefined, true)).toBe(
+        'focus',
+      )
+      expect(await result.current.switchSession('0', '%3', true)).toBe('focus')
+    })
+    expect(mockSelectTab).not.toHaveBeenCalled()
+    expect(result.current.activeSession.id).toBe('0')
+    expect(result.current.activeSession.paneId).toBe('%4')
+    // Without the flag, the same pick selects it on the server
+    await act(async () => {
+      expect(await result.current.switchSession('w2:t2')).toBeUndefined()
+    })
+    expect(mockSelectTab).toHaveBeenLastCalledWith('w2:t2')
+  })
+
+  it('a view-only device is told so, as without the flag', async () => {
+    mockSnapshot.extra = viewOnly()
+    const { result } = renderHook(() => useLocalSessions(1))
+    await act(async () => {})
+    await act(async () => {
+      expect(await result.current.switchSession('w2:t2', undefined, true)).toBe(
+        'view-only',
+      )
+    })
+  })
+})
+
 describe('useLocalSessions with no tab yet', () => {
   beforeEach(() => {
     localStorage.clear()

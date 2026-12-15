@@ -437,6 +437,25 @@ Mỗi hệ điều hành giữ một mục đăng ký cho nó, trong hồ sơ c�
 Tính năng này không có ở bản phát triển, bản chạy từ ảnh đĩa hay từ chỗ macOS chuyển tới (App Translocation: hãy
 kéo ứng dụng vào Applications trước), bản AppImage đã giải nén hay bản nằm trong thư mục tạm. Hãy tắt công tắc trước khi xóa bản zip, file AppImage hay ứng dụng trên macOS.
 
+## Mở pane từ một link
+
+Link `termote://` mở một tab hay một pane trong ứng dụng, dù ứng dụng đang tắt, đang mở hay đang ẩn trong khay:
+
+```text
+termote://open?group=<group>&tab=<tab>&pane=<pane>&view=chat&target=wsl:Ubuntu
+```
+
+`group` và `tab` là bắt buộc; `pane`, `view` (`terminal`, `chat`, `files`, `changes` hay `tasks`) và `target`
+(`local`, hoặc `wsl:<distro>` trên Windows) có thể bỏ. Link chỉ chọn thứ ứng dụng hiển thị trên thiết bị này. Với
+tmux, ứng dụng không tự chuyển tới pane nằm ở window khác hay pane không đang focus, vì như vậy sẽ chuyển focus của
+tmux cho mọi client đang gắn vào nó; thay vào đó một thông báo hiện nút **Mở**. Link tới đích khác đích đang mở thì
+ứng dụng hỏi trước. Link mà ứng dụng không nhận (host khác, tên lạ, giá trị quá dài) bị bỏ qua.
+
+Bộ cài setup, gói `.deb`/`.rpm`, ứng dụng macOS và ứng dụng từ Microsoft Store tự đăng ký `termote://` khi cài.
+Bản zip hay file AppImage đăng ký trong **Cài đặt > Ứng dụng desktop > Link termote:// > Dùng bản này để mở link
+termote://**, và **Thôi mở bằng bản này** gỡ đăng ký đó; bản phát triển, bản AppImage đã giải nén hay bản nằm
+trong thư mục tạm không có nút này. Trình duyệt hỏi trước khi mở ứng dụng từ một trang web.
+
 ## Không cho máy ngủ
 
 Khi Termote mà ứng dụng đang mở còn agent đang làm việc (Termote của máy này hoặc của distro WSL; agent trên một máy

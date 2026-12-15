@@ -116,6 +116,34 @@ describe('parseScreenLink', () => {
   })
 })
 
+describe('local links', () => {
+  // The desktop app's termote:// links (desktop/internal/core/deep_link.go)
+  it('reads local=1 after the view, and only 1', () => {
+    expect(parseDeepLink('#/s/w1/t3/p7?view=chat&local=1')).toEqual({
+      group: 'w1',
+      tab: 't3',
+      pane: 'p7',
+      view: 'chat',
+      local: true,
+    })
+    expect(parseDeepLink('#/s/w1/t3?local=1')).toEqual({
+      group: 'w1',
+      tab: 't3',
+      local: true,
+    })
+    expect(parseDeepLink('#/s/w1/t3?local=0')).toEqual({
+      group: 'w1',
+      tab: 't3',
+    })
+  })
+
+  it('never writes it back', () => {
+    expect(
+      formatDeepLink({ group: 'w1', tab: 't3', pane: 'p7', local: true }),
+    ).toBe('#/s/w1/t3/p7')
+  })
+})
+
 describe('focus links', () => {
   it('reads solo', () => {
     expect(parseDeepLink('#/s/main/2?solo=1')).toEqual({

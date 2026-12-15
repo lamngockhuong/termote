@@ -27,7 +27,28 @@ export interface DesktopAppSettings {
   launchAtLoginState: DesktopLaunchState
   launchAtLoginReason: DesktopLaunchReason | ''
   startupSettings: boolean
+  // Who opens termote:// links (link_handler.go)
+  linkHandler: DesktopLinkHandler
 }
+
+// Who opens termote:// links now: this copy (registered from here),
+// another copy or app, none, this copy's installer (nothing to change),
+// or none this copy can register (a build from source, an extracted
+// AppImage, a temporary folder)
+export type DesktopLinkHandler =
+  | 'this'
+  | 'other'
+  | 'none'
+  | 'installed'
+  | 'unavailable'
+
+const LINK_HANDLERS: readonly DesktopLinkHandler[] = [
+  'this',
+  'other',
+  'none',
+  'installed',
+  'unavailable',
+]
 
 // What opening at login does now (desktop/internal/core/autostart.go)
 export type DesktopLaunchState =
@@ -165,6 +186,8 @@ export interface DesktopAppSettingsChange {
   launchAtLogin?: boolean
   // Has the app open the OS's list of startup apps (Windows)
   openStartupSettings?: true
+  // Registers this copy to open termote:// links, or removes that
+  linkHandler?: boolean
 }
 
 function obj(v: unknown): Record<string, unknown> {
@@ -225,6 +248,8 @@ function read(d: Record<string, unknown>): DesktopAppSettings {
     launchAtLoginReason:
       LAUNCH_REASONS.find((r) => r === d.launchAtLoginReason) ?? '',
     startupSettings: d.startupSettings === true,
+    linkHandler:
+      LINK_HANDLERS.find((h) => h === d.linkHandler) ?? 'unavailable',
   }
 }
 

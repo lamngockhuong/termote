@@ -451,6 +451,9 @@ export default {
   'shell.link.noChanges': 'No changes for this file',
   'shell.link.noSession': 'Session in link not found',
   'shell.link.noPane': 'Pane in link not found',
+  'shell.link.otherWindow':
+    "Opening this pane moves tmux's focus for every client attached to it",
+  'shell.link.openPane': 'Open',
   'shell.link.copied': 'Link copied',
   'shell.link.copyFailed': 'Could not copy the link',
   'shell.focus.overview': 'Overview',

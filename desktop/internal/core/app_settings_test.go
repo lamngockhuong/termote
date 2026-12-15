@@ -54,7 +54,10 @@ func TestAppSettingsGetDefaults(t *testing.T) {
 		if out["launchAtLogin"] != false || out["launchAtLoginState"] != "unavailable" || out["startupSettings"] != false {
 			t.Errorf("%s: launch at login %v", tc.goos, out)
 		}
-		if len(out) != 12 {
+		if out["linkHandler"] != "unavailable" {
+			t.Errorf("%s: links %v", tc.goos, out["linkHandler"])
+		}
+		if len(out) != 13 {
 			t.Errorf("%s: answers more than its fields: %v", tc.goos, out)
 		}
 		awake, _ := out["awake"].(map[string]any)
@@ -477,5 +480,38 @@ func TestAppSettingsOpenStartupSettings(t *testing.T) {
 	fail = errors.New("no shell")
 	if status, _, _ := call("POST", `{"openStartupSettings":true}`, jsonHdr); status != 200 || opened != 2 {
 		t.Fatalf("failed: %d %d", status, opened)
+	}
+}
+
+func TestAppSettingsLinkHandler(t *testing.T) {
+	store, p, call := appSettingsProxy(t, "linux", true)
+	jsonHdr := withToken("Content-Type", "application/json")
+	// Not supported: refused, nothing else changed.
+	if status, code, _ := call("POST", `{"linkHandler":true,"closeToBackground":false}`, jsonHdr); status != 400 || code != "bad_settings" {
+		t.Fatalf("unsupported: %d %s", status, code)
+	}
+	f := &fakeLinkHandler{path: "/apps/Termote.AppImage"}
+	p.AppSettings.Links = &LinkHandler{version: "1.2.3", plat: f}
+	if _, _, out := call("GET", "", withToken()); out["linkHandler"] != "none" {
+		t.Fatalf("default: %v", out)
+	}
+	if status, _, out := call("POST", `{"linkHandler":true}`, jsonHdr); status != 200 || out["linkHandler"] != "this" || len(f.writes) != 1 {
+		t.Fatalf("on: %d %v", status, out)
+	}
+	if status, _, out := call("POST", `{"linkHandler":false}`, jsonHdr); status != 200 || out["linkHandler"] != "none" || f.removes != 1 {
+		t.Fatalf("off: %d %v", status, out)
+	}
+	// The installer's: refused, nothing else changed.
+	f.inst = true
+	if status, code, _ := call("POST", `{"linkHandler":true,"closeToBackground":false}`, jsonHdr); status != 400 || code != "bad_settings" {
+		t.Fatalf("installed: %d %s", status, code)
+	}
+	f.inst = false
+	f.writeErr = errors.New("denied")
+	if status, code, _ := call("POST", `{"linkHandler":true,"closeToBackground":false}`, jsonHdr); status != 500 || code != "save_failed" {
+		t.Fatalf("failed write: %d %s", status, code)
+	}
+	if !store.App().KeepsRunning() {
+		t.Fatal("a refused change changed something else")
 	}
 }

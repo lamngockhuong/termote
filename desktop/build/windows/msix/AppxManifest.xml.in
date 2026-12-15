@@ -3,9 +3,10 @@
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap desktop rescap">
+  IgnorableNamespaces="uap uap3 desktop rescap">
   <Identity Name="@IDENTITY_NAME@" Publisher="@PUBLISHER@" Version="@VERSION@"
     ProcessorArchitecture="@ARCH@" />
   <Properties>
@@ -33,6 +34,12 @@
         <desktop:Extension Category="windows.startupTask" Executable="termote-desktop.exe" EntryPoint="Windows.FullTrustApplication">
           <desktop:StartupTask TaskId="TermoteStartup" Enabled="false" DisplayName="Termote" />
         </desktop:Extension>
+        <!-- termote:// links: the link is the app's one argument (Parameters), which it reads from its command line. -->
+        <uap3:Extension Category="windows.protocol">
+          <uap3:Protocol Name="termote" Parameters="&quot;%1&quot;">
+            <uap:DisplayName>Termote</uap:DisplayName>
+          </uap3:Protocol>
+        </uap3:Extension>
       </Extensions>
     </Application>
   </Applications>
