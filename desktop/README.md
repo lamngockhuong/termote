@@ -15,6 +15,30 @@ notification says so once. Settings > Desktop app turns this off (closing the wi
 on Linux without a tray host nothing could show the window again, so closing it always quits there
 (`internal/core/app_settings.go`, `windowClosing` in `windows.go`).
 
+A notification of an agent waiting on a dialog can be answered from the notification itself. It shows the
+dialog's title and its command or file (cut at 240 characters), or a question and its options numbered, with up
+to three buttons: Allow once and Deny for a permission dialog (Allow once only when the whole command shows,
+never an option that allows more), 1, 2, 3 for a question of one to three options ("Chat about this" and the
+"Type something" option are never buttons; the body says to open the pane to type another answer). A question
+with more options, a wizard of several questions, a form, a multiple choice, a trust dialog or a workspace hidden
+on this device has no buttons: a click on the notification opens the pane, as before. Before it sends anything,
+the app reads the dialog again: when it changed, was answered elsewhere, the agent moved to another session, the
+pane had a new event, the screen is locked or the notification is older than 10 minutes, nothing is sent and a
+notification says why. The dialog's text stays in the system's notification history after the answer
+(`internal/core/notify_answer.go`).
+
+|         | Buttons                                                                                          | Taken away once answered                                                   |
+| ------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| macOS   | Yes; each needs the Mac unlocked, the lock screen shows "Agent needs you" instead of the command | Yes                                                                        |
+| Windows | Yes                                                                                              | No: Windows keeps the toast in Action Center, its buttons no longer answer |
+| Linux   | With a notification daemon that shows actions (GNOME, KDE, dunst...), else none                  | Yes                                                                        |
+
+| Agent       | Buttons                                              |
+| ----------- | ---------------------------------------------------- |
+| Claude Code | Every backend                                        |
+| OpenCode    | Deny only (its card may not hold the whole command)  |
+| Codex       | Where the server can answer its dialog (not on tmux) |
+
 While at least one agent of the target's server works (this computer's, or the WSL distro's; never an agent
 on a machine reached over SSH), the app keeps the computer from going to sleep on its own, plugged in by
 default and on battery too once chosen: the display can still turn off, and closing a laptop still puts it to
@@ -309,7 +333,11 @@ with `logs clean --json` after a dialog (`internal/core/logs.go`); Skills runs `
 | `internal/core/packaged*.go`        | Whether this copy runs from an MSIX package (the Microsoft Store's): no self-update, its own data               |
 | `internal/core/badge.go`            | The icon's count the page posts to `/desktop/badge`; `launcher_entry.go` shows it on Linux                      |
 | `badge.go`                          | That count on the dock (macOS) or the taskbar button (Windows), through Wails' dock service                     |
-| `internal/core/notify.go`           | The server's event feed turned into native notifications                                                        |
+| `internal/core/notify.go`           | The server's event feed turned into native notifications, each built on a worker (`notify_worker.go`)           |
+| `internal/core/notify_answer.go`    | A blocked notification's buttons: which options, the in-memory tokens, a click checked again then answered      |
+| `internal/core/notify_linux.go`     | Linux: the app's own client of the notification daemon, taking clicks only from the daemon's owner              |
+| `internal/core/notify_categories*`  | macOS: the buttons' categories, registered with the app's own code                                              |
+| `internal/core/screen_lock*.go`     | Whether the screen is locked, on each OS: no answer from a notification then                                    |
 | `internal/core/targets*.go`         | This computer and WSL distros                                                                                   |
 | `internal/core/webtoggle.go`        | Web access on or off through `termote restart --web[=false]`                                                    |
 | `internal/core/opgate.go`           | One change of a target at a time: web access, updates, server actions, machines, logs, skills                   |

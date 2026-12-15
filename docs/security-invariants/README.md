@@ -168,6 +168,7 @@ Covers the desktop app and its proxy between the webview and the desktop socket.
 - Desktop save
 - Desktop remote images
 - Desktop notifications
+- Desktop notification answers
 - Desktop icon badge
 - Desktop targets and web access
 - Desktop server control

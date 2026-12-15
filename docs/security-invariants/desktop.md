@@ -308,7 +308,12 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   with nothing hidden no snapshot is read for a job, and a job with no workspace, or one no longer in the
   snapshot, keeps its title, as the service worker does. The notifications read the snapshot themselves
   (`readSnapshot`, every event a new request, a machine's too); they never take the shared reader of keeping
-  the computer awake and the waiting agents menu (`readTargetSnapshot`). The page
+  the computer awake and the waiting agents menu (`readTargetSnapshot`). The reads and the notification of
+  each event run on a worker of what the event is about (`notify_worker.go`: one job at a time, the newest
+  waiting one replacing an older), never on the feed's loop, which only ends the pane's answer tokens
+  (Desktop notification answers) before it hands the event on. A `blocked` notification of a pane whose
+  workspace is not hidden here may also carry the dialog's title, its cleaned body and its options' labels,
+  with buttons (Desktop notification answers); a hidden workspace's keeps the names-only body. The page
   tells Go its language, hidden workspaces and finished-turn choice through `POST /desktop/prefs` (token
   required, 64 KB limit, unknown values ignored, at most 1024 hidden keys). The language only picks which of
   the app's own word tables (en, vi) the dialogs, the menu and the app's pages use: no text of the page
@@ -323,6 +328,57 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   Windows,
   Wails registers the toast activator for the current user only (`HKCU\Software\Classes\CLSID\<app
   GUID>\LocalServer32`, naming the running exe); the manifest runs the app `asInvoker`, never elevated.
+- **Desktop notification answers** (`desktop/internal/core/notify_answer.go`, `notify_worker.go`,
+  `notify_linux.go`, `notify_categories_darwin.go`, `screen_lock*.go`, `desktop/main.go`): a `blocked`
+  notification has buttons only for a card that `agent/prompt` gave a `promptId` (role full; never a
+  view-only device's card, never Codex on tmux) and whose session `agent/transcript?head=1` names (read at
+  most 1 MiB, for a server without `head=1`); both are read on the event's worker, the dialog up to 3
+  times 400 ms apart, within 3 s, else the notification is the names-only one. `planAnswer` keeps the
+  server's `notificationMayChoose` rules (a test shares its cases' names): only `permission` or `select`,
+  no `fields`, one question (no tab row, or the question's own tab and Submit with the question's open);
+  never an option that `grants`, the free-text option or "Chat about this"; on a permission dialog only
+  the first "No…" option ("Deny") and, when the first option reads `^Yes(, (proceed|once))?( \([a-z]\))?$`
+  and the card is not cut (no `cut`, no body starting with "…", not OpenCode, body not over 240
+  characters in the notification), "Allow once"; on a `select` 1 to 3 options (none with more, none on a
+  `cut` card), each button only a number, the labels listed in the body (64 characters each). The body
+  is cleaned (control, format and invisible characters removed, spaces joined, 240 characters). Go keeps,
+  in memory only, a record under a 128-bit `crypto/rand` token: the target, the machine and pane, the
+  session, a SHA-256 fingerprint of the card (kind, title, body, `cut`, each option's index and label,
+  the steps; not the `promptId`), the option of each button, 10 minutes; at most 256 records, and only
+  the latest token of a pane counts. Every `blocked` or `done` event of a pane ends its token on the
+  feed's loop, before the checks that may show nothing (a focused window, finished turns off, a hidden
+  workspace); a card read while an event came or a reset happened gets no token; the end of a read of the feed and the next read,
+  a change of target, and on Linux a new owner of the daemon's name end every token. The notification's
+  data holds the link and the token only, never the `promptId` nor an option's number. A click is taken
+  on the OS's thread only to copy the action and the token (at most 8 handled at once, more dropped) and
+  answered on a goroutine (35 s): nothing while the screen is locked (macOS
+  `CGSessionCopyCurrentDictionary`, Windows `WTSQuerySessionInformationW` `WTSSessionInfoEx`, Linux
+  logind's `LockedHint`; a state that cannot be read counts as locked on macOS and Windows, unlocked on
+  Linux, whose lock screens show no buttons); the token must be known, unused, unexpired, the pane's
+  latest and of the current target, one click of a pane at a time; Go reads the dialog and the session
+  again, both must match, then posts `agent/answer` with the `promptId` just read, the option from the
+  record (never from what the OS returns) and `"via": "notification"`, so the server applies the same
+  rules (`via: notification` under Agent chat in [agent chat](agent-chat.md)). A refusal at any step sends
+  nothing and shows one of the app's own notices (out of date, changed, locked, view only, refused, not
+  confirmed, failed) with the pane's link; the log names that outcome only, never the dialog, an option,
+  the token or the `promptId`. The categories are fixed and hold no word of a question (Wails keeps them in
+  a 0644 file on Linux and in the registry on Windows): `termote-perm-yes-no`, `termote-perm-no`,
+  `termote-choice-1..3`, registered at start and on a change of language; Windows through Wails, macOS
+  with the app's own cgo (buttons with `UNNotificationActionOptionAuthenticationRequired`, the body
+  replaced by "Agent needs you" on the lock screen, other categories kept), Linux none: the app's own
+  D-Bus client sends each notification's buttons and takes `ActionInvoked` and `NotificationClosed` only
+  from the current unique owner of `org.freedesktop.Notifications` (`GetNameOwner`, then
+  `NameOwnerChanged`) on `/org/freedesktop/Notifications`, never from another connection (a test fakes
+  one); a daemon without `actions` gets no buttons. Once a pane had such a notification, its later ones go
+  through that client so `replaces_id` replaces it. An answered notification is removed on macOS and
+  Linux; Windows cannot remove or replace a toast (Wails has no way), so only its token ends. By the
+  user's choice (2026-12-13) the dialog's text stays in the OS's notification store after the answer:
+  Action Center (whose toast also copies the whole notification, body and data, into each button's
+  arguments), Notification Center, the daemon's history. Scope: a process running as the same user can
+  already read the app's cookie file or run `termote show-password` and call `agent/answer` itself (as
+  `agents.md` says), so these checks remove an easy path, not a barrier: such a process can still call
+  Windows' toast activator with arguments read from Action Center's database, or take the daemon's name
+  on Linux, and pick at most a safe option of the latest notification within 10 minutes.
 - **Desktop icon badge** (`desktop/internal/core/badge.go`, `launcher_entry.go`, `desktop/badge.go`,
   `pwa/src/utils/app-badge.ts`): `POST /desktop/badge` (token and Origin checks as above, 1 KB limit,
   `no-store`) takes only `{"count": n}` with n a JSON number written as a whole number from 0 to 9999 (no

@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -32,8 +33,13 @@ func TestRealServer(t *testing.T) {
 	}
 	// The device the app pairs is named after the computer.
 	stubHostname(t, "studio", nil)
-	// Short: the unix sockets live under it.
-	root, err := os.MkdirTemp("", "tdk")
+	// Short: the unix sockets live under it (at most 104 bytes on macOS,
+	// whose own temporary dir is long).
+	tmp := ""
+	if runtime.GOOS == "darwin" {
+		tmp = "/tmp"
+	}
+	root, err := os.MkdirTemp(tmp, "tdk")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,6 +228,12 @@ func TestRealServer(t *testing.T) {
 		t.Fatalf("reused token: %d", c)
 	}
 
+	// A blocked notification's buttons answer the stand-in Claude Code's
+	// permission dialog (Linux only, like the stand-in).
+	if runtime.GOOS == "linux" {
+		realServerAnswers(t, b, env, root)
+	}
+
 	// The device is listed; revoked, the app is signed out and does not
 	// pair again on its own, only on the user's press.
 	out, err := run("devices")
@@ -273,5 +285,99 @@ func isolatedEnv(t *testing.T, root string) []string {
 		"HOME=" + dirs["home"], "XDG_CONFIG_HOME=" + dirs["config"], "XDG_STATE_HOME=" + dirs["state"],
 		"XDG_CACHE_HOME=" + dirs["cache"], "XDG_DATA_HOME=" + dirs["data"], "TMUX_TMPDIR=" + dirs["tmux"],
 		"PATH=" + farm, "SHELL=/bin/sh", "LANG=C.UTF-8", "TERM=xterm-256color",
+	}
+}
+
+// realServerAnswers opens the stand-in Claude Code's Bash permission
+// dialog (tests/fixtures/fake-claude.sh) in a window of session "desk",
+// then answers it as a click on a notification's button would: a dialog
+// answered in the terminal first is not answered again, and Deny closes
+// the dialog.
+func realServerAnswers(t *testing.T, b *Backend, env []string, root string) {
+	ctx := context.Background()
+	script, err := filepath.Abs("../../../tests/fixtures/fake-claude.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("no bash")
+	}
+	claudeDir, cwd := filepath.Join(root, "claude"), filepath.Join(root, "cwd")
+	for _, d := range []string{claudeDir, cwd} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tmux := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("tmux", args...)
+		cmd.Env = env
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("tmux %v: %v %s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	window := tmux("new-window", "-d", "-P", "-F", "#{window_id}", "-t", "desk:", "-n", "fake", "-c", cwd,
+		"env", "CLAUDE_CONFIG_DIR="+claudeDir, "bash", script)
+	tmux("select-window", "-t", window)
+	var pane string
+	wait := func(what string, ok func() bool) {
+		t.Helper()
+		deadline := time.Now().Add(20 * time.Second)
+		for !ok() {
+			if time.Now().After(deadline) {
+				t.Fatalf("%s never came", what)
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+	}
+	wait("the stand-in's agent", func() bool {
+		var s snapshot
+		_, _ = b.GetJSON(ctx, "/api/mux/snapshot", &s)
+		for _, g := range s.Groups {
+			for _, tb := range g.Tabs {
+				if tb.Name != "fake" {
+					continue
+				}
+				for _, p := range tb.Panes {
+					if p.Agent != nil {
+						pane = p.ID
+					}
+				}
+			}
+		}
+		return pane != ""
+	})
+	a := newAnswers(func() (AgentClient, string) { return b, b.Target.ID }, func() string { return "en" })
+	a.Locked = func() (bool, bool) { return false, true }
+	a.readBudget = 10 * time.Second
+	card := func() *promptCard { return a.readCard(ctx, b, "", pane, 1) }
+	open := func() Notification {
+		t.Helper()
+		tmux("send-keys", "-t", window, "-l", "permission please")
+		tmux("send-keys", "-t", window, "Enter")
+		wait("the permission dialog", func() bool { c := card(); return c != nil && c.Kind == "permission" })
+		n := a.Attach(ctx, b, b.Target.ID, "", pane, Notification{ID: pane, Link: "/"})
+		if n.Category != categoryPermYesNo || !strings.Contains(n.Body, "touch scratch-one.txt") {
+			t.Fatalf("notification %+v", n)
+		}
+		return n
+	}
+	// Answered in the terminal before the click: nothing is sent.
+	n := open()
+	tmux("send-keys", "-t", window, "3")
+	wait("the dialog to close", func() bool { return card() == nil })
+	if out := a.answer(ctx, n.Token, 1); out != "changed" {
+		t.Fatalf("answered elsewhere: %q", out)
+	}
+	// Deny from the notification.
+	n = open()
+	if out := a.answer(ctx, n.Token, 1); out != "" {
+		t.Fatalf("deny: %q", out)
+	}
+	wait("the dialog to close after Deny", func() bool { return card() == nil })
+	if _, err := os.Stat(filepath.Join(cwd, "scratch-one.txt")); err == nil {
+		t.Fatal("the command ran")
 	}
 }

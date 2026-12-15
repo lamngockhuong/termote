@@ -349,6 +349,28 @@ The app takes these keys before the page, so they no longer reach the terminal: 
 (readline's undo), as in a browser, where they are zoom too. **Settings > Shortcuts** does not offer them, nor
 Reload and Quit, for a command of the app.
 
+## Answering from a notification
+
+When an agent waits on a permission dialog or a question, its notification shows the dialog's title and its
+command or file, or the question and its options numbered, with up to three buttons:
+
+- **Allow once** and **Deny** for a permission dialog. Allow once shows only when the whole command fits in the
+  notification; an option that allows more (always, don't ask again) is never a button.
+- **1**, **2**, **3** for a question with one to three options. "Chat about this" and the option where you type
+  your own answer are never buttons: open the pane for those.
+
+A question with four options or more, several questions at once, a multiple choice, a form, a folder trust
+dialog, or a pane in a workspace you hid on this device shows no buttons: click the notification to open the
+pane, as before. OpenCode's permission dialogs get only Deny; Codex gets buttons where Termote can answer its
+dialog (not with tmux).
+
+Before it sends your answer, the app reads the dialog again. If it changed, was answered elsewhere, the agent
+moved to another session, the notification is more than 10 minutes old, or the screen is locked, nothing is
+sent and a new notification tells you why. On macOS each button asks you to unlock the Mac first, and the lock
+screen shows "Agent needs you" instead of the command. On Linux the buttons need a notification daemon that shows
+actions (GNOME, KDE, dunst and most others). On Windows an answered notification stays in Action Center, but its
+buttons no longer answer. The dialog's text stays in your system's notification history after you answer.
+
 ## Running in the background
 
 Closing the main window does not quit the app: the window hides, and notifications and the count of waiting

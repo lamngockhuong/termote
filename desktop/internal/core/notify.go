@@ -28,6 +28,15 @@ type Notification struct {
 	Title string
 	Body  string
 	Link  string
+	// Category, Token and Actions: a blocked notification's buttons
+	// (notify_answer.go); empty for every other.
+	Category string
+	Token    string
+	Actions  []NotificationAction
+	// answerable: a blocked notification of a pane whose workspace is not
+	// hidden here, which may be given buttons; machine and pane name it.
+	answerable    bool
+	machine, pane string
 }
 
 // feedEvent is one line of the feed (desktopEvent in
@@ -64,13 +73,19 @@ type Feed struct {
 	// OnTargetEvent, when set, runs with the kind of each event of the
 	// target's own server (no machine named), after OnEvent.
 	OnTargetEvent func(kind string)
+	// Answers, when set, gives a blocked notification its buttons and ends
+	// a pane's tokens on each of its events (notify_answer.go).
+	Answers *Answers
+	// work runs the reads and the notification of each event off the
+	// feed's loop (notify_worker.go).
+	work *workers
 	// retry and retryMax bound the wait before connecting again.
 	retry, retryMax time.Duration
 }
 
 // NewFeed returns the feed of p's backend, shown through notify.
 func NewFeed(p *Proxy, notify func(Notification) error, quiet func() bool) *Feed {
-	return &Feed{proxy: p, notify: notify, quiet: quiet, wake: make(chan struct{}, 1),
+	return &Feed{proxy: p, notify: notify, quiet: quiet, wake: make(chan struct{}, 1), work: newWorkers(),
 		retry: 2 * time.Second, retryMax: time.Minute}
 }
 
@@ -100,6 +115,9 @@ func (f *Feed) Run(ctx context.Context) {
 			}()
 			var err error
 			connected, err = f.read(readCtx, b)
+			// Events are lost from here until the feed is read again: no
+			// notification's buttons answer meanwhile.
+			f.Answers.Reset()
 			woken := readCtx.Err() != nil && ctx.Err() == nil
 			cancel()
 			if woken {
@@ -145,8 +163,13 @@ func (f *Feed) read(ctx context.Context, b *Backend) (connected bool, err error)
 		if json.Unmarshal(sc.Bytes(), &ev) != nil {
 			continue
 		}
-		if !connected && f.OnConnect != nil {
-			f.OnConnect()
+		if !connected {
+			// Events may have been lost while the feed was not read: no
+			// notification's buttons answer any more.
+			f.Answers.Reset()
+			if f.OnConnect != nil {
+				f.OnConnect()
+			}
 		}
 		connected = true
 		// hello carries the last number published; a gap after it only
@@ -164,15 +187,43 @@ func (f *Feed) read(ctx context.Context, b *Backend) (connected bool, err error)
 	return connected, sc.Err()
 }
 
-// handle shows the notification of ev, if it has one.
+// handle ends the tokens of ev's pane, whether ev shows a notification or
+// not, then hands the notification to ev's worker: the loop never waits on
+// its reads.
 func (f *Feed) handle(ctx context.Context, b *Backend, ev feedEvent) {
+	key := "kind/" + ev.Kind + "/" + ev.JobID
+	if (ev.Kind == "blocked" || ev.Kind == "done") && ev.PaneID != "" {
+		machine := eventMachine(ev)
+		f.Answers.Invalidate(machine, ev.PaneID)
+		key = "pane/" + paneKey(machine, ev.PaneID)
+	}
+	// The worker's reads have their own timeouts; a new read of the feed
+	// does not cancel a notification on its way.
+	ctx = context.WithoutCancel(ctx)
+	f.work.post(key, func() { f.show(ctx, b, ev) })
+}
+
+// show shows the notification of ev, if it has one, with its buttons.
+func (f *Feed) show(ctx context.Context, b *Backend, ev feedEvent) {
 	n, ok := f.compose(ctx, b, ev)
 	if !ok {
 		return
 	}
+	if n.answerable {
+		n = f.Answers.Attach(ctx, b, b.Target.ID, n.machine, n.pane, n)
+	}
 	if err := f.notify(n); err != nil {
 		log.Printf("feed: notify: %v", err)
 	}
+}
+
+// eventMachine is ev's machine, "" for this server (or an id that is not
+// one).
+func eventMachine(ev feedEvent) string {
+	if machineIDRe.MatchString(ev.MachineID) {
+		return ev.MachineID
+	}
+	return ""
 }
 
 // texts are the words of notify-sw.js, in each language of the app.
@@ -263,15 +314,15 @@ func (f *Feed) compose(ctx context.Context, b *Backend, ev feedEvent) (Notificat
 	if f.quiet != nil && f.quiet() {
 		return Notification{}, false
 	}
-	machine := ""
-	if machineIDRe.MatchString(ev.MachineID) {
-		machine = ev.MachineID
-	}
-	n := Notification{ID: ev.PaneID, Title: text[ev.Kind], Link: paneLink(machine, ev)}
+	machine := eventMachine(ev)
+	n := Notification{ID: ev.PaneID, Title: text[ev.Kind], Link: paneLink(machine, ev), machine: machine, pane: ev.PaneID}
 	if machine != "" {
 		n.ID = machine + "/" + ev.PaneID
 	}
 	if names, ok := f.paneNames(ctx, b, machine, ev); ok {
+		// A hidden workspace's pane shows no question: it may name the
+		// project.
+		n.answerable = ev.Kind == "blocked" && !names.hidden
 		agent := cleanName(names.pane)
 		if agent == "" {
 			agent = cleanName(names.agent)
@@ -334,7 +385,11 @@ var linkRe = regexp.MustCompile(`^/(\?machine=[0-9a-f]{16})?(#/s/[A-Za-z0-9%\-_.
 // ValidLink reports a link the app may open on a click: one compose makes.
 func ValidLink(link string) bool { return linkRe.MatchString(link) }
 
-type paneNames struct{ group, tab, pane, agent string }
+type paneNames struct {
+	group, tab, pane, agent string
+	// hidden: the pane's workspace is hidden here (or its checkout's).
+	hidden bool
+}
 
 // snapshot is the part of the snapshot the names come from.
 type snapshot struct {
@@ -469,7 +524,8 @@ func (f *Feed) paneNames(ctx context.Context, b *Backend, machine string, ev fee
 		if g.ID != ev.GroupID {
 			continue
 		}
-		if !f.groupHidden(snap, machine, g.ID) {
+		out.hidden = f.groupHidden(snap, machine, g.ID)
+		if !out.hidden {
 			out.group = g.Name
 		}
 		for _, t := range g.Tabs {

@@ -253,7 +253,12 @@ func TestFeedRunNotifies(t *testing.T) {
 	}
 	waitFor(3)
 	mu.Lock()
-	if got[0].Title != "Agent needs you" || got[1].Title != "Agent finished" || got[2].ID != "termote-settings" {
+	// Each event's worker shows its own: in any order.
+	titles := map[string]string{}
+	for _, n := range got {
+		titles[n.ID] = n.Title
+	}
+	if titles["%1"] != "Agent needs you" || titles["%3"] != "Agent finished" || titles["termote-settings"] == "" {
 		t.Fatalf("%+v", got)
 	}
 	mu.Unlock()
@@ -320,5 +325,181 @@ func TestFeedWakeAndHandle(t *testing.T) {
 	f.handle(context.Background(), b, feedEvent{Kind: "unknown"})
 	if called {
 		t.Fatal("notified an unknown kind")
+	}
+}
+
+// Every event of a pane ends its token on the feed's loop, shown or not;
+// a new read of the feed ends them all.
+func TestFeedEndsTokens(t *testing.T) {
+	f, b := newTestFeed(t, "serve")
+	a := newAnswers(func() (AgentClient, string) { return b, b.Target.ID }, func() string { return "en" })
+	a.Buttons = func() bool { return false }
+	f.Answers = a
+	var quiet atomic.Bool
+	quiet.Store(true)
+	f.quiet = quiet.Load
+	has := func(tok string) bool {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		return a.records[tok] != nil
+	}
+	for _, ev := range []feedEvent{
+		{Kind: "blocked", GroupID: "$1", TabID: "@1", PaneID: "%1"},
+		{Kind: "done", GroupID: "$1", TabID: "@1", PaneID: "%1"},
+		{Kind: "blocked", GroupID: "$1", TabID: "@1", PaneID: "%1", MachineID: "0123456789abcdef"},
+	} {
+		machine := eventMachine(ev)
+		tok := a.issue(&answerRecord{machine: machine, pane: "%1"}, a.stamp(paneKey(machine, "%1")))
+		other := a.issue(&answerRecord{pane: "%2"}, a.stamp("/%2"))
+		f.handle(context.Background(), b, ev)
+		if has(tok) || !has(other) {
+			t.Fatalf("%+v: tokens %v", ev, a.records)
+		}
+	}
+	quiet.Store(false)
+	tok := a.issue(&answerRecord{pane: "%2"}, a.stamp("/%2"))
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if connected, _ := f.read(ctx, b); !connected || has(tok) {
+		t.Fatal("a read of the feed kept a token")
+	}
+	// The feed's end ends them too, before it is read again.
+	tok = a.issue(&answerRecord{pane: "%2"}, a.stamp("/%2"))
+	f.retry = time.Hour
+	ctx, cancel = context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+	f.proxy.SetBackend(newFakeBackend(t, "fail"))
+	f.Run(ctx)
+	if has(tok) {
+		t.Fatal("the feed's end kept a token")
+	}
+}
+
+// A blocked notification gets its buttons on its worker, and a click on
+// Deny answers through the link; the feed's loop never waits on a dialog's
+// read, the server hanging.
+func TestFeedAnswerButtons(t *testing.T) {
+	f, b := newTestFeed(t, "serve")
+	a := newAnswers(func() (AgentClient, string) { return b, b.Target.ID }, func() string { return "en" })
+	a.unknownUnlocked = true
+	removed := make(chan string, 1)
+	a.Remove = func(id string) { removed <- id }
+	f.Answers = a
+	shown := make(chan Notification, 8)
+	f.notify = func(n Notification) error { shown <- n; return nil }
+	f.handle(context.Background(), b, feedEvent{Kind: "blocked", GroupID: "$1", TabID: "@1", PaneID: "%1"})
+	var n Notification
+	select {
+	case n = <-shown:
+	case <-time.After(10 * time.Second):
+		t.Fatal("no notification")
+	}
+	if n.Category != categoryPermYesNo || n.Token == "" || n.Body != "Claude Code · proj / main\nBash command\ntouch x" {
+		t.Fatalf("%+v", n)
+	}
+	a.Click(n.Token, "answer-1")
+	select {
+	case id := <-removed:
+		if id != "%1" {
+			t.Fatal(id)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("not answered")
+	}
+	// Allow once is refused by this server: the notice says so.
+	n2 := f.Answers.Attach(context.Background(), b, b.Target.ID, "", "%1", Notification{ID: "%1"})
+	notices := make(chan Notification, 1)
+	a.Notify = func(n Notification) error { notices <- n; return nil }
+	if out := a.answer(context.Background(), n2.Token, 0); out != "refused" || (<-notices).Body != NativeText("en", "notify.answer.refused") {
+		t.Fatalf("allow once: %q", out)
+	}
+
+	// The server hangs on the dialog: the other events show first, the blocked pane after its reads' budget, without
+	// buttons.
+	f, b = newTestFeed(t, "hangprompt")
+	a = newAnswers(func() (AgentClient, string) { return b, b.Target.ID }, func() string { return "en" })
+	a.readBudget = 700 * time.Millisecond
+	f.Answers = a
+	var mu sync.Mutex
+	var got []Notification
+	f.notify = func(n Notification) error { mu.Lock(); got = append(got, n); mu.Unlock(); return nil }
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go f.Run(ctx)
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		mu.Lock()
+		ids := make([]string, len(got))
+		for i, n := range got {
+			ids[i] = n.ID
+		}
+		mu.Unlock()
+		// The feed's other events (finished turns, the settings, a
+		// machine's pane) all show before the blocked pane.
+		if len(ids) >= 4 {
+			if ids[3] != "%1" {
+				t.Fatalf("order %v", ids)
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("got %v", ids)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if got[3].Category != "" || got[3].Token != "" {
+		t.Fatalf("%+v", got[3])
+	}
+}
+
+// The worker of a key runs one job at a time; a job posted while one
+// waits takes its place.
+func TestWorkers(t *testing.T) {
+	w := newWorkers()
+	release := make(chan struct{})
+	var mu sync.Mutex
+	var ran []int
+	job := func(i int) func() {
+		return func() {
+			if i == 0 {
+				<-release
+			}
+			mu.Lock()
+			ran = append(ran, i)
+			mu.Unlock()
+		}
+	}
+	w.post("a", job(0))
+	time.Sleep(20 * time.Millisecond)
+	w.post("a", job(1))
+	w.post("a", job(2))
+	other := make(chan struct{})
+	w.post("b", func() { close(other) })
+	select {
+	case <-other:
+	case <-time.After(5 * time.Second):
+		t.Fatal("another key waited")
+	}
+	close(release)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		mu.Lock()
+		n := len(ran)
+		mu.Unlock()
+		w.mu.Lock()
+		idle := len(w.running) == 0
+		w.mu.Unlock()
+		if n == 2 && idle {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("ran %v", ran)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if ran[0] != 0 || ran[1] != 2 {
+		t.Fatalf("ran %v", ran)
 	}
 }

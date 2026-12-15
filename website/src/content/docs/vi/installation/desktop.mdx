@@ -355,6 +355,28 @@ Mọi cửa sổ dùng chung một cỡ: đổi ở cửa sổ nào thì tất c
 hoàn tác của readline). Trên trình duyệt các phím này cũng là phím zoom. **Cài đặt > Phím tắt** không cho gán chúng,
 cũng như Tải lại và Thoát, cho lệnh nào của ứng dụng.
 
+## Trả lời ngay từ thông báo
+
+Khi agent dừng ở một hộp thoại xin quyền hay một câu hỏi, thông báo của nó hiện tiêu đề hộp thoại và lệnh hoặc file,
+hay câu hỏi cùng các lựa chọn được đánh số, kèm tối đa ba nút:
+
+- **Cho phép lần này** và **Từ chối** cho hộp thoại xin quyền. Nút Cho phép lần này chỉ có khi thông báo hiện đủ
+  cả lệnh; lựa chọn cho phép rộng hơn (luôn cho phép, không hỏi lại) không bao giờ thành nút.
+- **1**, **2**, **3** cho câu hỏi có từ một đến ba lựa chọn. "Chat about this" và lựa chọn để tự gõ câu trả lời
+  không thành nút: muốn chọn chúng thì mở pane.
+
+Câu hỏi có từ bốn lựa chọn trở lên, nhiều câu hỏi cùng lúc, câu hỏi chọn nhiều, form, hộp thoại tin cậy thư mục,
+hay pane thuộc workspace bạn đã ẩn trên thiết bị này thì không có nút: bấm vào thông báo để mở pane như trước. Hộp
+thoại xin quyền của OpenCode chỉ có nút Từ chối; Codex có nút khi Termote trả lời được hộp thoại của nó (không có
+khi dùng tmux).
+
+Trước khi gửi câu trả lời, ứng dụng đọc lại hộp thoại. Hộp thoại đã đổi, đã được trả lời ở nơi khác, agent đã sang
+phiên khác, thông báo đã quá 10 phút, hay màn hình đang khoá thì không có gì được gửi, và một thông báo mới cho bạn
+biết lý do. Trên macOS, bấm nút nào cũng phải mở khoá máy trước, còn màn hình khoá chỉ hiện "Agent cần bạn" thay cho
+lệnh. Trên Linux, nút chỉ có khi trình hiện thông báo hỗ trợ nút bấm (GNOME, KDE, dunst và phần lớn các trình khác).
+Trên Windows, thông báo đã trả lời vẫn nằm trong Action Center nhưng các nút của nó không còn tác dụng. Nội dung hộp
+thoại vẫn còn trong lịch sử thông báo của hệ điều hành sau khi bạn đã trả lời.
+
 ## Chạy nền
 
 Đóng cửa sổ chính không làm ứng dụng thoát: cửa sổ chỉ ẩn đi, bạn vẫn nhận thông báo và thấy số agent đang chờ. Bấm biểu

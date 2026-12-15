@@ -210,6 +210,13 @@ type desktop struct {
 
 	warnedNotify  atomic.Bool
 	notifyStarted chan struct{}
+	// answers answers a click on a blocked notification's button; buttons
+	// show once categoriesOK (macOS, Windows) or with dbusNotes (Linux,
+	// the app's own client of the notification daemon).
+	answers      *core.Answers
+	dbusNotes    atomic.Pointer[core.DBusNotifier]
+	categoriesOK atomic.Bool
+	notifyOK     atomic.Bool
 }
 
 func (d *desktop) run(files fs.FS) {
@@ -234,6 +241,8 @@ func (d *desktop) run(files fs.FS) {
 	d.proxy.Prefs.OnLocale = func() {
 		d.saveLocale()
 		go d.relabelMenu()
+		// The buttons' words too.
+		go d.registerCategories()
 	}
 	d.gate = core.NewOpGate()
 	d.servers = core.NewServerControl()
@@ -279,6 +288,10 @@ func (d *desktop) run(files fs.FS) {
 	d.proxy.Badge = d.badge
 	d.proxy.RemoteImages = core.NewRemoteImages()
 	d.feed = core.NewFeed(d.proxy, d.notify, d.quiet)
+	d.answers = core.NewAnswers(d.proxy)
+	d.answers.Notify, d.answers.Remove = d.notify, d.removeNotification
+	d.answers.Locked, d.answers.Buttons = core.ScreenLocked, d.buttonsShown
+	d.feed.Answers = d.answers
 	d.startAwake()
 	d.startWaiting()
 	d.renderers.onEnded = d.pageEnded
@@ -431,6 +444,8 @@ func (d *desktop) setTarget(t core.Target, reload bool) {
 	if old != nil {
 		old.Close()
 	}
+	// No notification of the old target's answers any more.
+	d.answers.Reset()
 	// The last read was the old target's, and so was the page's word on
 	// its hidden workspaces.
 	if d.awake != nil {
@@ -1400,9 +1415,35 @@ func (d *desktop) startNotifications() {
 		if r.Error != nil {
 			return
 		}
+		// A button: its token and id go to the answers, which read and
+		// answer on a goroutine of their own; this thread is the OS's.
+		if action := r.Response.ActionIdentifier; action != "" && action != notifications.DefaultActionIdentifier {
+			token, _ := r.Response.UserInfo["token"].(string)
+			d.answers.Click(token, action)
+			return
+		}
 		link, _ := r.Response.UserInfo["link"].(string)
 		d.open(link)
 	})
+	d.notifyOK.Store(true)
+	if runtime.GOOS == "linux" {
+		if n, err := core.NewDBusNotifier("Termote"); err == nil {
+			n.OnAction = func(link, token, action string) {
+				if action == "default" {
+					d.open(link)
+					return
+				}
+				d.answers.Click(token, action)
+			}
+			// The ids and tokens of the old daemon's notifications mean
+			// nothing to a new owner of the name.
+			n.OnOwnerChange = d.answers.Reset
+			d.dbusNotes.Store(n)
+		} else {
+			log.Printf("notifications: no buttons (%v)", err)
+		}
+	}
+	d.registerCategories()
 	if runtime.GOOS == "darwin" {
 		if ok, err := d.notifier.RequestNotificationAuthorization(); err != nil || !ok {
 			log.Printf("notifications: not allowed (%v)", err)
@@ -1410,17 +1451,76 @@ func (d *desktop) startNotifications() {
 	}
 }
 
+// registerCategories registers the fixed categories of the buttons in the
+// page's language: macOS with its own code (buttons that need the computer
+// unlocked, a placeholder for the body on the lock screen), Windows
+// through Wails (the registry holds only these fixed words). Linux needs
+// none: DBusNotifier sends each notification's buttons.
+func (d *desktop) registerCategories() {
+	<-d.notifyStarted
+	if !d.notifyOK.Load() {
+		return
+	}
+	switch runtime.GOOS {
+	case "darwin":
+		d.categoriesOK.Store(core.RegisterNativeCategories(d.lang()))
+	case "windows":
+		ok := true
+		for _, c := range core.AnswerCategories(d.lang()) {
+			cat := notifications.NotificationCategory{ID: c.ID}
+			for _, a := range c.Actions {
+				cat.Actions = append(cat.Actions, notifications.NotificationAction{ID: a.ID, Title: a.Title})
+			}
+			if err := d.notifier.RegisterNotificationCategory(cat); err != nil {
+				log.Printf("notifications: category: %v", err)
+				ok = false
+			}
+		}
+		d.categoriesOK.Store(ok)
+	}
+}
+
+// buttonsShown reports that a notification shows buttons now.
+func (d *desktop) buttonsShown() bool {
+	if runtime.GOOS == "linux" {
+		return d.dbusNotes.Load() != nil
+	}
+	return d.categoriesOK.Load()
+}
+
+// removeNotification takes notification id away once its answer went:
+// macOS and Linux can, Windows cannot (Wails has no way to).
+func (d *desktop) removeNotification(id string) {
+	switch runtime.GOOS {
+	case "linux":
+		if n := d.dbusNotes.Load(); n != nil {
+			n.Remove(id)
+		}
+	case "darwin":
+		_ = d.notifier.RemoveNotification(id)
+	}
+}
+
 // notify shows n natively: on Windows on the toast thread (see osThread),
-// elsewhere on the main thread.
+// elsewhere on the main thread; on Linux a notification with buttons, and
+// every later one of its pane, through the app's own D-Bus client.
 func (d *desktop) notify(n core.Notification) error {
 	<-d.notifyStarted
-	send := func() error {
-		return d.notifier.SendNotification(notifications.NotificationOptions{
-			ID:    n.ID,
-			Title: n.Title,
-			Body:  n.Body,
-			Data:  map[string]any{"link": n.Link},
-		})
+	if dn := d.dbusNotes.Load(); dn != nil && (n.Category != "" || dn.Handles(n.ID)) {
+		err := dn.Send(n)
+		if err != nil {
+			d.warnNotify(err)
+		}
+		return err
+	}
+	opts := notifications.NotificationOptions{ID: n.ID, Title: n.Title, Body: n.Body, Data: map[string]any{"link": n.Link}}
+	send := func() error { return d.notifier.SendNotification(opts) }
+	if n.Category != "" {
+		// Data holds the link and the token alone: never the question's
+		// promptId or an option's number.
+		opts.CategoryID = n.Category
+		opts.Data["token"] = n.Token
+		send = func() error { return d.notifier.SendNotificationWithActions(opts) }
 	}
 	var err error
 	if d.toasts != nil {
