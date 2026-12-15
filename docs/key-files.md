@@ -655,6 +655,12 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/instance_id.go`                           | The snapshot's `instanceId` (`<stateDir>/instance-id`)              |
 | `server/push_watch.go`                            | Agent status transitions → Web Push (queue, back-off)               |
 | `server/webpush.go`                               | aes128gcm + VAPID sender, hardened HTTP client                      |
+| `server/alert_webhook.go`                         | Alert destination (`alert-webhook.json`): checks, view, owner       |
+| `server/alert_webhook_post.go`                    | The request for ntfy, Slack, Discord, Telegram or JSON; its client  |
+| `server/alert_webhook_send.go`                    | One alert at a time, folding, retries, Send a test                  |
+| `server/alert_webhook_text.go`                    | A message's line (en, vi) and its link to the pane                  |
+| `server/alert_webhook_routes.go`                  | `/api/mux/alerts/webhook` (+ `/test`)                               |
+| `pwa/src/components/alert-webhook-section.tsx`    | Settings → Notifications → Also send to                             |
 | `server/testdata/agent-transitions.json`          | Transition and turn-length cases shared by the PWA and server       |
 | `pwa/src/utils/agent-notify.ts`                   | When an agent alerts (banner or notification), turn length          |
 | `pwa/src/hooks/use-agent-notifications.ts`        | Alerts from the open page; answers the worker's banner ask          |

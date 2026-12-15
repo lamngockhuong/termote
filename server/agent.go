@@ -458,11 +458,14 @@ type agentAPI struct {
 	// desktopFeed hands the push watcher's events to the desktop app
 	// (desktop_events.go).
 	desktopFeed *desktopFeed
-	loc         agentSessionLocator // nil when the backend has none
-	sessions    *ttlCache[agentLookup]
-	reads       *ttlCache[transcriptResponse]
-	input       *agentInput
-	starts      *agentStarts
+	// webhook sends the alerts to an outside destination (nil when the
+	// server has no push dir).
+	webhook  *alertWebhook
+	loc      agentSessionLocator // nil when the backend has none
+	sessions *ttlCache[agentLookup]
+	reads    *ttlCache[transcriptResponse]
+	input    *agentInput
+	starts   *agentStarts
 	// Set by registerCommandsRoute: the files routes' pane roots, the host
 	// allowlist, the custom command listings and the server user's home
 	// (for ~/.agents/skills).

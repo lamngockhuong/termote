@@ -4946,7 +4946,7 @@ A group shows only where it can do something: the desktop app’s own groups are
 | **Terminal**       | [Terminal font](#terminal-font), [right-click menu](#disable-right-click-menu), [copy on select](#copy-on-select), [the GPU](#draw-the-terminal-with-the-gpu) and the Herdr and herdr-core rows                                                                                                                                                              |
 | **Keyboard**       | [Text input send behavior](#text-input-send-behavior), [paste button source](#paste-button-source), [toolbar default expanded](#toolbar-default-expanded) and, on desktop, the key toolbar                                                                                                                                                                   |
 | **Shortcuts**      | The keys of the app’s commands, on desktop ([Keyboard shortcuts](/usage/keyboard-shortcuts/))                                                                                                                                                                                                                                                                |
-| **Notifications**  | [Notify when an agent needs me](#notify-when-an-agent-needs-me), [alert in the app](#alert-in-the-app), [when a turn finishes](#when-a-turn-finishes), [count on the app icon](#count-on-the-app-icon), [tab in the page title](#tab-in-the-page-title) and the stuck agent’s time                                                                           |
+| **Notifications**  | [Notify when an agent needs me](#notify-when-an-agent-needs-me), [alert in the app](#alert-in-the-app), [when a turn finishes](#when-a-turn-finishes), [also send to](#also-send-to), [count on the app icon](#count-on-the-app-icon), [tab in the page title](#tab-in-the-page-title) and the stuck agent’s time                                            |
 | **Files**          | [Excluded folders](#excluded-folders) and the [editor](#editor)                                                                                                                                                                                                                                                                                              |
 
 ### Agents
@@ -5326,6 +5326,30 @@ Settings → Notifications → **When a turn finishes** picks which finished tur
 | Off        | A finished turn never alerts    |         |
 | Long turns | Only a turn of 1 minute or more |         |
 | Always     | Every finished turn             | ✓       |
+
+## Also Send To
+
+[Section titled “Also Send To”](#also-send-to)
+
+Settings → Notifications → **Also send to** makes the server send its alerts to another service too: [ntfy](https://ntfy.sh), Slack, Discord, Telegram, or JSON to any URL. It works with the app closed and on every device, as the server sends them, for this server’s agents and for those of the [machines](/usage/machines/) it reaches. One destination per server; any device or browser with full rights sees and changes it, and a view-only device does not see it.
+
+Choosing a destination always shows a warning: **a message carries the names of the machine, its workspaces, tabs and panes, and job titles, to that service in plain text**, hidden workspaces included. It never carries what the agent asked or answered. Send the messages only to a private channel or chat of yours.
+
+| Service  | What to enter                                                                                                  |
+| -------- | -------------------------------------------------------------------------------------------------------------- |
+| ntfy     | The topic’s URL, such as `https://ntfy.sh/<topic>`. A self-hosted server on your LAN or over `http` works too  |
+| Slack    | An incoming webhook URL (`https://hooks.slack.com/services/…`): create a Slack app, turn on Incoming Webhooks  |
+| Discord  | A channel webhook URL (`https://discord.com/api/webhooks/…`): channel settings → Integrations → Webhooks       |
+| Telegram | A bot token from @BotFather and the chat id of the chat or channel to post in (a number, or `@channelname`)    |
+| JSON     | Any URL: each alert is a `POST` of `{"type", "kind", "text", "machine", "workspace", "tab", "pane", "url", …}` |
+
+Press **Save**, then **Send a test**. The URL or token is never shown again: the row shows only its host (**Saved: hooks.slack.com/…**), and a field left empty when you save keeps it. An ntfy server with a password takes `?auth=…` in the URL (a user name in the URL is refused); prefer `https://`.
+
+Each kind of alert has its own switch: **Needs you** (a dialog waits), **Finished turns** (Off, Long turns or Always, as in [When a turn finishes](#when-a-turn-finishes)), and the job alerts of the Plan: ready for review, checks failed, pull requests merged, new review on a pull request. **Link to the pane** adds a link that opens the pane (or the Plan, for a job). The link uses the address you saved from: save it from the LAN or Tailscale address, as one saved from `127.0.0.1` opens on this computer only (the row says so).
+
+A message reads like `laptop · api › main › claude: needs you`. While the service does not answer, one alert waits and later ones fold into it (a dialog waiting wins, with “+N more alerts”); a network error, a 429 or a 5xx is tried again after 5 seconds, 30 seconds and 2 minutes. The row shows the last failure, such as **Last send failed: HTTP 404**.
+
+The destination is removed when you choose **Off**, when the password changes, and when the paired device that saved it is revoked or expires. A machine with its own destination sends its alerts there, and this server does not send them a second time.
 
 ## Count on the App Icon
 

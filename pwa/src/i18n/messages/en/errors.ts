@@ -395,4 +395,9 @@ export default {
     'Claude Code 2.1.330 or later must be installed where Termote runs (on its PATH)',
   'errors.claude_hook_browser_only':
     'Claude Code questions are turned on only from a browser signed in with the password or a paired device',
+  'errors.alerts_unavailable':
+    'Sending alerts to another service is not available on this server',
+  'errors.invalid_webhook': 'The destination is not valid for this service',
+  'errors.webhook_not_configured': 'No destination is saved yet',
+  'errors.webhook_failed': 'The destination did not take the test message',
 } as const

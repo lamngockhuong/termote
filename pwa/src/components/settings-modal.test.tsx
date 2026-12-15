@@ -70,6 +70,10 @@ vi.mock('./devices-section', () => ({
     </div>
   ),
 }))
+// The Also send to rows' own behaviour is tested in alert-webhook-section.test.tsx.
+vi.mock('./alert-webhook-section', () => ({
+  AlertWebhookSection: () => <div data-testid="alert-webhook-section" />,
+}))
 // And Machines', Logs' and Skills' in their own tests.
 vi.mock('./machines-section', () => ({
   MachinesSection: () => <div data-testid="machines-section" />,
@@ -216,6 +220,24 @@ describe('SettingsModal', () => {
     })
     return { ...result, onClose, onUpdateSetting }
   }
+
+  it('offers Also send to only when the server has it and the client may change it', () => {
+    const { unmount } = renderModal({
+      initialGroup: 'notifications',
+      alertWebhook: true,
+    })
+    expect(screen.getByTestId('alert-webhook-section')).toBeInTheDocument()
+    unmount()
+    const viewOnly = renderModal({
+      initialGroup: 'notifications',
+      alertWebhook: true,
+      readOnly: true,
+    })
+    expect(screen.queryByTestId('alert-webhook-section')).toBeNull()
+    viewOnly.unmount()
+    renderModal({ initialGroup: 'notifications' })
+    expect(screen.queryByTestId('alert-webhook-section')).toBeNull()
+  })
 
   it('renders nothing when isOpen is false', () => {
     const { container } = renderModal({ isOpen: false })

@@ -95,6 +95,57 @@ Part of the [security invariants](README.md): notifications, settings proposals 
   Cache Storage (`termote-prefs`, `/__badge`, on when unreadable). Log out and any 401 of the
   snapshot or health read clear it. The container opens
   `/home/termote/.local/state` 1777 like `.cache`/`.config`
+- **Alert webhook** (`/api/mux/alerts/webhook`, `caps.alertWebhook`, `server/alert_webhook*.go`,
+  Settings → Notifications → Also send to, `pwa/src/components/alert-webhook-section.tsx`): the
+  server sends the push watcher's `blocked`, `done` (`doneAllowed` on its own mode) and job alerts
+  (`job_review`, `job_ci_failed`, `job_merged`, `job_pr_review`) to one outside destination too:
+  ntfy, Slack, Discord, Telegram or JSON to any URL. Never `settings` or `worktree-setup`. Unlike
+  Web Push, a message carries names in plain text: the machine (this host's name, a machine's
+  label), workspace, tab, pane, agent and a job's title, each stripped of control and invisible
+  runes and capped (64 bytes, a title 120 runes); hidden workspaces are not filtered (hiding only
+  tidies the page), never what an agent asked or answered. Choosing a destination always shows a
+  warning saying so. The names go only to the webhook (`transitionsNamed`, `webhook.offer`), never
+  into `pushEvent`: the Web Push payload and the desktop feed stay ids only. Slack names have `&<>`
+  as entities and a zero-width space before `*_~` and the backtick; Discord names a backslash
+  before each markdown character, and `allowed_mentions.parse` is empty; Telegram has no
+  `parse_mode`. Every route needs a full client (`requireWriteRole`, the `GET` too) and same-site
+  (`writeGuard` for `PUT`/`DELETE`/`POST`, `crossSiteRejection` in the `GET`), bodies at most
+  8 KiB, `codedError`s (`alerts_unavailable` 503 without a push dir, `invalid_webhook` 400,
+  `webhook_not_configured` 404, `webhook_failed` 502 naming fixed words only). The machine bridge
+  is refused (`machineForbidden`): the destination is this machine's own, and the PWA calls it
+  through `LOCAL_API` with a machine open. The secret (the URL, or Telegram's bot token) is kept
+  in `<stateDir>/push/alert-webhook.json` (0600 through `writeStateFile`, owner-only ACL required)
+  and never goes back to a client: the view shows `host/…` (Telegram `…`) and the chat id. It is
+  never logged or put in an `audit:` line (those name the kind and who), and every error, log line,
+  `lastError` and 502 is built from fixed words (`HTTP 404`, `no response`, `timed out`,
+  `redirect not followed: use https`), never a Go error, which quotes the URL and with it
+  Telegram's token. Input: at most 2048 bytes, an absolute http(s) URL without userinfo, the
+  fragment dropped; Slack only `https://hooks.slack.com/services/…`, Discord only
+  `https://{,ptb.,canary.}discord.com` or `discordapp.com` `/api/webhooks/…` (port 443), Telegram a
+  token matching `\d{3,20}:[A-Za-z0-9_-]{20,100}` sent to `https://api.telegram.org` only and a
+  numeric or `@name` chat id; ntfy and JSON take http or a LAN address by the user's choice (a
+  self-hosted ntfy, `?auth=` in the URL). Slack, Discord and Telegram dial through `pushDialCheck`
+  (public addresses after DNS); ntfy and JSON through a plain dialer. No proxy, no redirect (a 3xx
+  is a failure), TLS 1.2+, 10 s per request, at most 4 KiB of the answer read and dropped, never
+  returned. One alert is sent at a time and one waits: another is folded in (the more urgent stays,
+  `blocked` > job > `done`, the newer when equal, with "(+N more alerts)"). A network error, 429 or
+  5xx is tried again after 5 s, 30 s and 2 min (`Retry-After` at most 2 min) unless a newer alert
+  waits; a new destination or a removal bumps a generation, so a send for the old one records
+  nothing and stops. The file is bound to the user and password (`Gen`, the push store's
+  `bindKey` HMAC; another password removes it at start) and to the paired device that set it
+  (`Owner`; the password leaves it empty): revoking or expiring that device removes it
+  (`deviceAuth.end`, and at start), and no message goes out once `deviceStore.alive` says no. The
+  owner changes only with the destination, not when a switch is flipped. The links start with the
+  `Origin` of the `PUT` (a loopback origin never replaces another, `reachableLink` says so) and
+  open a pane as `termote url` builds it (`?machine=<id>` for a machine's) or the Plan for a job.
+  The watcher reads the panes and keeps the machines polled while a destination has an alert on
+  (`alertWebhook.active`). A server that has one says so in its snapshot as the boolean
+  `alertWebhookOn`, for a full client or the machine bridge only (a machine's snapshot read through
+  the machine proxy carries it to that client, view-only too: one boolean), and another Termote polling it
+  then sends none of that machine's alerts to its own destination (Web Push and the desktop feed
+  still get them); a machine without the field (older) still goes through this server's, so no
+  alert is lost. Removing or saving the destination, and a password change, delete a corrupt copy
+  kept aside (`.bad`) too
 - **Settings proposals** (`termote settings schema|propose`, `server/cli_settings.go`,
   `server/pwa_settings.go`, `server/pwa_settings_schema.json`, `server/settings_proposal*.go`,
   `caps.settingsProposals`; PWA `pwa/src/utils/settings-registry.ts`,

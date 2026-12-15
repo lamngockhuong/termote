@@ -144,6 +144,9 @@ export interface MuxSnapshot {
     renameTab?: boolean
     // The server sends Web Push when an agent needs the user (/push).
     push?: boolean
+    // The server sends the alerts to an outside destination too
+    // (/alerts/webhook); a client that may change it only.
+    alertWebhook?: boolean
     // Claude Code can be started in a pane that shows only its shell
     // (/agent/start): Herdr 0.8.2 or later.
     agentStart?: boolean
@@ -930,6 +933,97 @@ export function unsubscribePush(
   signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 ): Promise<void> {
   return pushWrite('DELETE', { endpoint }, signal)
+}
+
+// The outside destination the server sends its alerts to too
+// (/api/mux/alerts/webhook): never its URL or token, only their host.
+export type AlertWebhookPreset =
+  | 'ntfy'
+  | 'slack'
+  | 'discord'
+  | 'telegram'
+  | 'json'
+
+export interface AlertWebhookEvents {
+  blocked: boolean
+  done: NotifyDoneMode
+  jobReview: boolean
+  jobCiFailed: boolean
+  jobMerged: boolean
+  jobPrReview: boolean
+}
+
+export interface AlertWebhookView {
+  configured: boolean
+  preset?: AlertWebhookPreset
+  // host/… of the URL; … for Telegram
+  target?: string
+  chatId?: string
+  events: AlertWebhookEvents
+  link: boolean
+  // The links start with an address other devices can open
+  reachableLink: boolean
+  lang?: string
+  lastSuccessAt?: string
+  lastFailureAt?: string
+  lastError?: string
+}
+
+export interface AlertWebhookInput {
+  preset: AlertWebhookPreset
+  // Left out (or empty): the server keeps the saved one for this preset
+  url?: string
+  token?: string
+  chatId?: string
+  events?: AlertWebhookEvents
+  link?: boolean
+  lang?: string
+}
+
+// Always this server's own (LOCAL_API): a machine's routes are never
+// reached through it, and its destination is set on that machine.
+const ALERT_WEBHOOK = `${LOCAL_API}/alerts/webhook`
+
+async function alertWebhookRequest<T>(
+  method: 'GET' | 'PUT' | 'DELETE' | 'POST',
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  // Every write is JSON, a DELETE too: writeGuard refuses any other.
+  const res = await fetch(path, {
+    method,
+    ...(method !== 'GET' && {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body ?? {}),
+    }),
+    signal: AbortSignal.timeout(
+      path.endsWith('/test') ? 20_000 : REQUEST_TIMEOUT_MS,
+    ),
+  })
+  if (!res.ok) throw await requestError(res)
+  return res.json()
+}
+
+// Throws RequestError (alerts_unavailable, view_only).
+export function getAlertWebhook(): Promise<AlertWebhookView> {
+  return alertWebhookRequest('GET', ALERT_WEBHOOK)
+}
+
+// Throws RequestError (invalid_webhook, alerts_unavailable).
+export function saveAlertWebhook(
+  input: AlertWebhookInput,
+): Promise<AlertWebhookView> {
+  return alertWebhookRequest('PUT', ALERT_WEBHOOK, input)
+}
+
+export async function removeAlertWebhook(): Promise<void> {
+  await alertWebhookRequest('DELETE', ALERT_WEBHOOK)
+}
+
+// Sends the test message now. Throws RequestError (webhook_not_configured,
+// webhook_failed).
+export async function testAlertWebhook(): Promise<void> {
+  await alertWebhookRequest('POST', `${ALERT_WEBHOOK}/test`, {})
 }
 
 export async function selectTab(id: string): Promise<boolean> {

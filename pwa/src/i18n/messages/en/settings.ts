@@ -43,7 +43,8 @@ export default {
   'settings.keywords.about':
     'Data & help, help, updates, version, upgrade, release, welcome, tour',
   'settings.keywords.layout': 'sessions, sidebar, tab groups, header',
-  'settings.keywords.notifications': 'alerts, badge, push, stuck',
+  'settings.keywords.notifications':
+    'alerts, badge, push, stuck, webhook, ntfy, slack, discord, telegram',
   'settings.keywords.usage': 'plan limits, cost, tokens, context',
   'settings.keywords.devices':
     'pair, signed-in browsers, log out, sign out, pair again, another user, clear this device',
@@ -1193,4 +1194,41 @@ export default {
   'settings.skills.uninstallFor': 'Remove for {name}',
   'settings.skills.old':
     'This Termote is too old to install its skill from the app. Update it first.',
+  'settings.alertWebhook': 'Also send to',
+  'settings.alertWebhook.desc':
+    'Send agent and job alerts to another service too, from this server',
+  'settings.alertWebhook.keywords':
+    'webhook, ntfy, slack, discord, telegram, json, chat, phone',
+  'settings.alertWebhook.preset.off': 'Off',
+  'settings.alertWebhook.preset.ntfy': 'ntfy',
+  'settings.alertWebhook.preset.slack': 'Slack',
+  'settings.alertWebhook.preset.discord': 'Discord',
+  'settings.alertWebhook.preset.telegram': 'Telegram',
+  'settings.alertWebhook.preset.json': 'JSON to any URL',
+  'settings.alertWebhook.warning':
+    'Messages carry the names of this machine, its workspaces, tabs and panes, and job titles, to this service in plain text. Send them only to a private channel or chat of yours.',
+  'settings.alertWebhook.url': 'Webhook URL',
+  'settings.alertWebhook.token': 'Bot token',
+  'settings.alertWebhook.chatId': 'Chat ID',
+  'settings.alertWebhook.keep': 'Leave empty to keep the saved one',
+  'settings.alertWebhook.ntfyHint':
+    'An ntfy server with a password takes ?auth=… in the URL. Prefer https://.',
+  'settings.alertWebhook.saved': 'Saved: {target}',
+  'settings.alertWebhook.save': 'Save',
+  'settings.alertWebhook.test': 'Send a test',
+  'settings.alertWebhook.sent': 'Sent',
+  'settings.alertWebhook.lastError': 'Last send failed: {error} ({ago})',
+  'settings.alertWebhook.unreachable':
+    'The links in the messages open on this computer only. Open Termote at its LAN or Tailscale address and save again.',
+  'settings.alertWebhook.blocked': 'Needs you',
+  'settings.alertWebhook.done': 'Finished turns',
+  'settings.alertWebhook.jobReview': 'Job ready for review',
+  'settings.alertWebhook.jobCiFailed': 'Checks failed',
+  'settings.alertWebhook.jobMerged': 'Pull requests merged',
+  'settings.alertWebhook.jobPrReview': 'New review on a pull request',
+  'settings.alertWebhook.link': 'Link to the pane',
+  'settings.alertWebhook.offTitle': 'Stop sending alerts?',
+  'settings.alertWebhook.offBody':
+    'The saved {preset} destination is removed from this server.',
+  'settings.alertWebhook.offConfirm': 'Stop sending',
 } as const

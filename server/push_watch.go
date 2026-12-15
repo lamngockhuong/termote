@@ -106,6 +106,9 @@ type pushWatcher struct {
 	// desktop app's readers (nil without it). Either is a sink.
 	store *pushStore
 	feed  *desktopFeed
+	// webhook is the outside destination of the alerts (nil without one):
+	// a sink too, which gets the names the others never do.
+	webhook *alertWebhook
 	// activity is told every snapshot the tick reads (may be nil).
 	activity *activityTracker
 	send     pushSendFunc
@@ -141,9 +144,10 @@ func newPushWatcher(peek func(context.Context) (Snapshot, error), store *pushSto
 }
 
 // startPushWatcher runs the watcher until ctx is done and returns it;
-// nothing (nil) without a store and a feed. Its reads feed activity too.
-func startPushWatcher(ctx context.Context, m Mux, store *pushStore, feed *desktopFeed, activity *activityTracker, machines *machinePoller) *pushWatcher {
-	if store == nil && feed == nil {
+// nothing (nil) without a store, a feed and a webhook. Its reads feed
+// activity too.
+func startPushWatcher(ctx context.Context, m Mux, store *pushStore, feed *desktopFeed, activity *activityTracker, machines *machinePoller, webhook *alertWebhook) *pushWatcher {
+	if store == nil && feed == nil && webhook == nil {
 		return nil
 	}
 	var send pushSendFunc
@@ -155,6 +159,7 @@ func startPushWatcher(ctx context.Context, m Mux, store *pushStore, feed *deskto
 	}
 	w := newPushWatcher(func(ctx context.Context) (Snapshot, error) { return peekSnapshot(ctx, m) }, store, send)
 	w.feed = feed
+	w.webhook = webhook
 	w.activity = activity
 	if machines != nil {
 		// The machines' agents notify through this server's subscriptions:
@@ -169,9 +174,10 @@ func startPushWatcher(ctx context.Context, m Mux, store *pushStore, feed *deskto
 }
 
 // active reports whether an event has anywhere to go: a subscription a push
-// can be sent to, or a reader of the desktop feed.
+// can be sent to, a reader of the desktop feed, or an outside destination
+// with an alert on.
 func (w *pushWatcher) active() bool {
-	return w.store != nil && w.store.anySendable() || w.feed.active()
+	return w.store != nil && w.store.anySendable() || w.feed.active() || w.webhook.active()
 }
 
 // notifySettings queues the push saying an agent proposed PWA settings:
@@ -208,7 +214,7 @@ func (w *pushWatcher) notifyJobCIFailed(id string) {
 // notifyJobPRReview queues the push saying a pull request of job id has a
 // new review: its id only, never a login or a review's text.
 func (w *pushWatcher) notifyJobPRReview(id string) {
-	if !w.store.anySendable() {
+	if !w.active() {
 		return
 	}
 	w.enqueue(pushEvent{Kind: "job_pr_review", JobID: id})
@@ -266,8 +272,17 @@ func foldPaneStatus(last string, a *AgentInfo) string {
 // Each pane keeps when its status began with the status (paneStatus), so a
 // done event carries the length of the working stretch it ends (workedMs).
 func transitions(prev map[string]paneStatus, snap Snapshot) (map[string]paneStatus, []pushEvent) {
+	next, events, _ := transitionsNamed(prev, snap)
+	return next, events
+}
+
+// transitionsNamed is transitions that also returns, for each event, the
+// names of its pane in snap: they go to the alert webhook alone, never into
+// a pushEvent (a Web Push payload, the desktop feed).
+func transitionsNamed(prev map[string]paneStatus, snap Snapshot) (map[string]paneStatus, []pushEvent, []eventNames) {
 	next := map[string]paneStatus{}
 	var events []pushEvent
+	var names []eventNames
 	for _, g := range snap.Groups {
 		for _, t := range g.Tabs {
 			for _, p := range t.Panes {
@@ -291,11 +306,16 @@ func transitions(prev map[string]paneStatus, snap Snapshot) (map[string]paneStat
 						e.Worked = workedMs(last, cur)
 					}
 					events = append(events, e)
+					n := eventNames{Workspace: g.Name, Tab: t.Name, Pane: p.Name}
+					if p.Agent != nil {
+						n.Agent, n.BlockKind = p.Agent.Name, p.Agent.Kind
+					}
+					names = append(names, n)
 				}
 			}
 		}
 	}
-	return next, events
+	return next, events, names
 }
 
 func (w *pushWatcher) run(ctx context.Context) {
@@ -312,7 +332,8 @@ func (w *pushWatcher) run(ctx context.Context) {
 }
 
 // tick reads the panes and queues the events. Without a subscription to send
-// to (anySendable) and a reader of the desktop feed it reads nothing, and
+// to (anySendable), a reader of the desktop feed and an outside destination
+// with an alert on it reads nothing, and
 // forgets the statuses: they would be stale by the time one arrives. A failed
 // read keeps them.
 func (w *pushWatcher) tick(ctx context.Context) {
@@ -330,16 +351,19 @@ func (w *pushWatcher) tick(ctx context.Context) {
 	}
 	// The tracker's copy carries each agent's since, which times a turn.
 	snap = w.activity.observe(gen, snap)
-	next, events := transitions(w.prev, snap)
+	next, events, names := transitionsNamed(w.prev, snap)
 	w.prev = next
-	for _, e := range events {
-		w.enqueue(e)
+	for i, e := range events {
+		w.enqueueNamed(e, names[i], true)
 	}
 }
 
 // observeMachine queues the events of a machine's snapshot, as tick does
 // for this server's: its panes are keyed under the machine's id, and each
-// event names the machine.
+// event names the machine. A machine that sends its alerts to an outside
+// destination itself (AlertWebhookOn) sends none through this server's,
+// so the user never gets one twice; Web Push and the desktop feed still
+// get them.
 func (w *pushWatcher) observeMachine(id string, snap Snapshot) {
 	w.mmu.Lock()
 	defer w.mmu.Unlock()
@@ -355,22 +379,32 @@ func (w *pushWatcher) observeMachine(id string, snap Snapshot) {
 			delete(w.machinePrev, k)
 		}
 	}
-	next, events := transitions(prev, snap)
+	next, events, names := transitionsNamed(prev, snap)
 	for k, v := range next {
 		w.machinePrev[prefix+k] = v
 	}
-	for _, e := range events {
+	for i, e := range events {
 		e.MachineID = id
-		w.enqueue(e)
+		w.enqueueNamed(e, names[i], !snap.AlertWebhookOn)
 	}
 }
 
 // enqueue never blocks the tick: a full queue loses its oldest event. The
 // tick and the machine poll send to the queue. The desktop feed gets the
-// event at once, through its readers' own buffers; the queue is Web Push's
-// only, and there is none without a store.
+// event at once, through its readers' own buffers, and the alert webhook
+// through its own one-alert queue; the queue is Web Push's only, and there
+// is none without a store.
 func (w *pushWatcher) enqueue(e pushEvent) {
+	w.enqueueNamed(e, eventNames{}, true)
+}
+
+// enqueueNamed is enqueue that offers e, with its pane's names, to the
+// alert webhook too when toWebhook.
+func (w *pushWatcher) enqueueNamed(e pushEvent, names eventNames, toWebhook bool) {
 	w.feed.publish(e)
+	if toWebhook {
+		w.webhook.offer(e, names)
+	}
 	if w.store == nil {
 		return
 	}

@@ -31,6 +31,9 @@ type deviceAuth struct {
 	hub     *streamHub
 	// push, when set, holds the subscriptions a device's end removes.
 	push *pushStore
+	// webhook, when set, holds the alert destination a device's end
+	// removes when that device set it.
+	webhook *alertWebhook
 
 	// mu guards the expiry timer and ended. Taken under the store's lock
 	// (arm, from the store's onReload), never the other way round.
@@ -120,8 +123,8 @@ func (d *deviceAuth) expire(id string) {
 
 // end closes what a device holds: its stream tokens, its open streams (a
 // stream still opening is closed by the hub's alive check), the codes it
-// made and its push subscriptions. A request it already has running
-// finishes.
+// made, its push subscriptions and the alert destination it set. A request
+// it already has running finishes.
 func (d *deviceAuth) end(id string) {
 	d.tokens.revokeDevice(id)
 	d.hub.closeDevice(id)
@@ -130,6 +133,9 @@ func (d *deviceAuth) end(id string) {
 		if err := d.push.removeDevices(func(dev string) bool { return dev != id }); err != nil {
 			log.Printf("push subscriptions of device %s: %v", id, err)
 		}
+	}
+	if err := d.webhook.removeDevices(func(dev string) bool { return dev != id }); err != nil {
+		log.Printf("alert destination of device %s: %v", id, err)
 	}
 }
 

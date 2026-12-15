@@ -576,6 +576,15 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 			log.Printf("push notifications disabled: %v", err)
 		}
 	}
+	// The alert destination lives beside the push key, bound to the same
+	// password.
+	var webhook *alertWebhook
+	if push != nil {
+		var err error
+		if webhook, err = newAlertWebhook(push.dir, push.gen); err != nil {
+			log.Printf("alert destinations disabled: %v", err)
+		}
+	}
 	var devices *deviceAuth
 	if cfg.DevicesDir != "" && !cfg.NoAuth {
 		if store, err := newDeviceStore(cfg.DevicesDir, cfg.User, cfg.Pass); err != nil {
@@ -590,6 +599,13 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 				// A device revoked or expired while the server was down.
 				if err := push.removeDevices(store.alive); err != nil {
 					log.Printf("push subscriptions of gone devices: %v", err)
+				}
+			}
+			if webhook != nil {
+				devices.webhook = webhook
+				webhook.ownerAlive = store.alive
+				if err := webhook.removeDevices(store.alive); err != nil {
+					log.Printf("alert destination of a gone device: %v", err)
 				}
 			}
 		}
@@ -621,9 +637,11 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 		}
 	}
 	agent := registerMuxRoutes(mux, m, tokenStore, uploads, push)
+	agent.webhook = webhook
 	// While a device is subscribed to Web Push, and its sign-in has not ended,
-	// every machine is polled for its agents, so their masters stay up.
-	agent.machines = newServeMachines(cfg, func() bool { return push != nil && push.anySendable() })
+	// or an outside destination takes the alerts, every machine is polled for
+	// its agents, so their masters stay up.
+	agent.machines = newServeMachines(cfg, func() bool { return push != nil && push.anySendable() || webhook.active() })
 	if agent.machines != nil {
 		agent.machinePoll = newMachinePoller(agent.machines)
 	}
@@ -634,6 +652,23 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	registerSigninRoutes(mux, sessions, devices, allowed)
 	registerLoginLinkRoutes(mux, sessions)
 	registerPushRoutes(mux, push)
+	registerAlertWebhookRoutes(mux, webhook, allowed)
+	if webhook != nil {
+		// A message names a machine's pane by its label, a job by its title.
+		webhook.label = func(id string) string {
+			if l := agent.machines.link(id); l != nil {
+				return l.rec.Label
+			}
+			return ""
+		}
+		webhook.jobTitle = func(id string) string {
+			if agent.jobs == nil {
+				return ""
+			}
+			j, _ := agent.jobs.job(id)
+			return j.Title
+		}
+	}
 	var templates *templateStore
 	if cfg.TemplatesDir != "" {
 		var err error
@@ -930,7 +965,8 @@ func runServer(ctx context.Context, cfg serveConfig, m Mux, ln net.Listener) err
 	if agent.machinePoll != nil {
 		go agent.machinePoll.run(ctx)
 	}
-	if w := startPushWatcher(ctx, m, push, agent.desktopFeed, agent.activity, agent.machinePoll); w != nil {
+	go agent.webhook.run(ctx)
+	if w := startPushWatcher(ctx, m, push, agent.desktopFeed, agent.activity, agent.machinePoll, agent.webhook); w != nil {
 		agent.settings.setNotify(w.notifySettings)
 		agent.setupProposals.setNotify(w.notifyWorktreeSetup)
 		if agent.jobs != nil {

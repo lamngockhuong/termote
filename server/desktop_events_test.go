@@ -96,7 +96,7 @@ func TestDesktopFeedNoReaderNoPeek(t *testing.T) {
 func TestStartPushWatcherFeedOnly(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	w := startPushWatcher(ctx, &fakeMux{}, nil, newDesktopFeed(), nil, nil)
+	w := startPushWatcher(ctx, &fakeMux{}, nil, newDesktopFeed(), nil, nil, nil)
 	if w == nil || w.send != nil {
 		t.Fatalf("watcher %v", w)
 	}

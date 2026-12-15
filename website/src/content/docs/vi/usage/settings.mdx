@@ -38,7 +38,7 @@ tiêu đề.
 | **Terminal**        | [Font terminal](#font-terminal), [menu chuột phải](#tắt-menu-chuột-phải), [tự sao chép khi bôi đen](#tự-sao-chép-khi-bôi-đen), [vẽ bằng GPU](#vẽ-terminal-bằng-gpu) và các dòng của Herdr, herdr-core                                                                                                                                                         |
 | **Bàn phím**        | [Hành vi gửi text](#hành-vi-gửi-text), [nguồn nút Paste](#nguồn-nút-paste), [toolbar mặc định mở rộng](#toolbar-mặc-định-mở-rộng) và, trên máy tính, thanh phím                                                                                                                                                                                              |
 | **Phím tắt**        | Phím của các lệnh trong ứng dụng, trên máy tính ([Phím tắt](/vi/usage/keyboard-shortcuts/))                                                                                                                                                                                                                                                                   |
-| **Thông báo**       | [Thông báo khi agent cần bạn](#thông-báo-khi-agent-cần-bạn), [thông báo trong ứng dụng](#thông-báo-trong-ứng-dụng), [khi agent xong một lượt](#khi-agent-xong-một-lượt), [số đếm trên biểu tượng ứng dụng](#số-đếm-trên-biểu-tượng-ứng-dụng), [tên tab trong tiêu đề trang](#tên-tab-trong-tiêu-đề-trang) và thời gian để coi agent là bị kẹt                                         |
+| **Thông báo**       | [Thông báo khi agent cần bạn](#thông-báo-khi-agent-cần-bạn), [thông báo trong ứng dụng](#thông-báo-trong-ứng-dụng), [khi agent xong một lượt](#khi-agent-xong-một-lượt), [gửi thêm tới](#gửi-thêm-tới), [số đếm trên biểu tượng ứng dụng](#số-đếm-trên-biểu-tượng-ứng-dụng), [tên tab trong tiêu đề trang](#tên-tab-trong-tiêu-đề-trang) và thời gian để coi agent là bị kẹt                                         |
 | **File**            | [Thư mục loại trừ](#thư-mục-loại-trừ) và [trình soạn thảo](#trình-soạn-thảo)                                                                                                                                                                                                                                                                                  |
 
 ### Agent
@@ -509,6 +509,46 @@ push của thiết bị này, nên vẫn có tác dụng khi ứng dụng đã �
 | Tắt          | Xong lượt thì không bao giờ báo          |          |
 | Chỉ lượt dài | Chỉ báo lượt từ 1 phút trở lên           |          |
 | Luôn báo     | Báo mọi lượt                             | ✓        |
+
+## Gửi thêm tới
+
+Cài đặt → Thông báo → **Gửi thêm tới** cho server gửi thêm cảnh báo tới một dịch vụ khác:
+[ntfy](https://ntfy.sh), Slack, Discord, Telegram, hoặc JSON tới URL bất kỳ. Vì server tự gửi nên
+cảnh báo vẫn tới khi ứng dụng đã đóng, trên mọi thiết bị, cho agent của server này lẫn agent của các
+[máy](/vi/usage/machines/) mà nó kết nối. Mỗi server có một đích; thiết bị hay trình duyệt có toàn
+quyền đều xem và đổi được, thiết bị chỉ xem thì không thấy mục này.
+
+Chọn một đích thì màn hình luôn hiện cảnh báo: **tin nhắn mang tên máy, workspace, tab, pane và tiêu
+đề job tới dịch vụ đó dưới dạng văn bản thường**, kể cả workspace đang ẩn. Tin không bao giờ chứa
+câu agent hỏi hay trả lời. Chỉ nên gửi vào kênh hoặc cuộc trò chuyện riêng tư của bạn.
+
+| Dịch vụ  | Cần nhập                                                                                                          |
+| -------- | ----------------------------------------------------------------------------------------------------------------- |
+| ntfy     | URL của topic, ví dụ `https://ntfy.sh/<topic>`. Server ntfy tự host trong LAN hoặc qua `http` cũng dùng được       |
+| Slack    | URL webhook của Slack (`https://hooks.slack.com/services/…`): tạo một Slack app rồi bật Incoming Webhooks         |
+| Discord  | URL webhook của kênh (`https://discord.com/api/webhooks/…`): cài đặt kênh → Integrations → Webhooks                |
+| Telegram | Bot token lấy từ @BotFather và chat id của cuộc trò chuyện hay kênh cần gửi (một số, hoặc `@tenkenh`)              |
+| JSON     | URL bất kỳ: mỗi cảnh báo là một `POST` chứa `{"type", "kind", "text", "machine", "workspace", "tab", "pane", "url", …}` |
+
+Bấm **Lưu**, rồi **Gửi thử**. URL hay token không bao giờ hiện lại: hàng này chỉ hiện host của nó
+(**Đã lưu: hooks.slack.com/…**), và lưu khi để trống ô thì giữ giá trị cũ. Server ntfy có mật khẩu
+thì thêm `?auth=…` vào URL (URL có tên người dùng sẽ bị từ chối); nên dùng `https://`.
+
+Mỗi loại cảnh báo có công tắc riêng: **Cần bạn** (hộp thoại đang chờ), **Khi xong lượt** (Tắt, Chỉ
+lượt dài hoặc Luôn báo, như ở [Khi agent xong một lượt](#khi-agent-xong-một-lượt)), và các cảnh báo
+job của Plan: chờ xem lại, check không đạt, đã merge pull request, pull request có review mới.
+**Link tới pane** thêm một link mở đúng pane đó (với job thì mở Plan). Link lấy địa chỉ bạn dùng lúc
+lưu: hãy lưu từ địa chỉ LAN hoặc Tailscale, vì link lưu từ `127.0.0.1` chỉ mở được trên máy này
+(hàng này sẽ báo).
+
+Tin nhắn có dạng `laptop · api › main › claude: cần bạn`. Khi dịch vụ không trả lời, một cảnh báo
+nằm chờ và các cảnh báo sau được gộp vào nó (hộp thoại đang chờ được ưu tiên, kèm "+N cảnh báo
+khác"); lỗi mạng, 429 hay 5xx thì gửi lại sau 5 giây, 30 giây và 2 phút. Hàng này hiện lần gửi lỗi
+gần nhất, ví dụ **Lần gửi gần nhất lỗi: HTTP 404**.
+
+Đích bị xóa khi bạn chọn **Tắt**, khi đổi mật khẩu, và khi thiết bị đã ghép cặp từng lưu nó bị thu
+hồi hoặc hết hạn. Máy nào đã có đích riêng thì tự gửi cảnh báo của nó tới đó, server này không gửi
+lại lần nữa.
 
 ## Số đếm trên biểu tượng ứng dụng
 

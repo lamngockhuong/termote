@@ -3809,6 +3809,10 @@ export default function App({
         hcLayoutSource={mux.backend === 'hc' && !readOnly}
         onHcLayoutSourceChange={() => void refreshSessions()}
         pushAvailable={!!mux.caps.push}
+        // This server's own destination: on a machine its caps are the
+        // machine's, so the rows read this server's route and hide when
+        // it has none.
+        alertWebhook={currentMachine() ? true : !!mux.caps.alertWebhook}
         readOnly={readOnly}
         devices={!!mux.caps.devices && !readOnly}
         signins={!!mux.caps.signins && !readOnly}
