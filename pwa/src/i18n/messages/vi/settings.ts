@@ -1080,6 +1080,8 @@ export default {
     'Đã bị tắt trong cài đặt tự khởi động của desktop. Hãy bật lại ở đó.',
   'settings.desktopApp.launchAtLogin.unverified':
     'macOS có thể tắt nó trong Cài đặt hệ thống > Cài đặt chung > Mục đăng nhập.',
+  'settings.desktopApp.launchAtLogin.managedByPolicy':
+    'Tổ chức của bạn quản lý cài đặt này.',
   'settings.desktopApp.launchAtLogin.openSettings': 'Mở cài đặt khởi động',
   'settings.desktopApp.launchAtLogin.reason.dev':
     'Không dùng được ở bản phát triển.',

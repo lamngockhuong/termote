@@ -644,6 +644,31 @@ describe('DesktopAppSection: open at login', () => {
     expect(mock.change).toHaveBeenLastCalledWith({ openStartupSettings: true })
   })
 
+  it.each([
+    [true, 'true'],
+    [false, 'false'],
+  ] as const)(
+    "locks the switch the organization's policy set (on: %s)",
+    async (on, checked) => {
+      mock.read.mockResolvedValue(
+        settings({
+          launchAtLogin: on,
+          launchAtLoginState: 'managedByPolicy',
+          startupSettings: true,
+        }),
+      )
+      await show()
+      expect(launchSwitch().disabled).toBe(true)
+      expect(launchSwitch().getAttribute('aria-checked')).toBe(checked)
+      expect(screen.getByRole('note').textContent).toBe(
+        'Your organization manages this setting.',
+      )
+      expect(
+        screen.queryByRole('button', { name: 'Open startup settings' }),
+      ).toBeNull()
+    },
+  )
+
   it("names the desktop's autostart settings on Linux, with no button", async () => {
     mock.read.mockResolvedValue(
       settings({ platform: 'linux', launchAtLoginState: 'disabledBySystem' }),

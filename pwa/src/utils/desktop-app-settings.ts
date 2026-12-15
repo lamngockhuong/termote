@@ -36,6 +36,7 @@ export type DesktopLaunchState =
   | 'disabledBySystem'
   | 'unverified'
   | 'unavailable'
+  | 'managedByPolicy'
 
 const LAUNCH_STATES: readonly DesktopLaunchState[] = [
   'on',
@@ -43,6 +44,7 @@ const LAUNCH_STATES: readonly DesktopLaunchState[] = [
   'disabledBySystem',
   'unverified',
   'unavailable',
+  'managedByPolicy',
 ]
 
 // Why this copy cannot open at login

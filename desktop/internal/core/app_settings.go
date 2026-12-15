@@ -278,7 +278,12 @@ func (a *AppSettingsAPI) setLaunchAtLogin(w http.ResponseWriter, on bool) bool {
 	case err == nil:
 		return true
 	case errors.Is(err, ErrAutostartRefused):
-		writeJSONCode(w, http.StatusBadRequest, "bad_settings", "opening at login cannot be turned on here")
+		writeJSONCode(w, http.StatusBadRequest, "bad_settings", "opening at login cannot be changed here")
+	case errors.Is(err, errAutostartTimeout):
+		// The OS may still have done it: the answer is what it reads now,
+		// and nothing else of the body changes.
+		log.Printf("app settings: opening at login: %v", err)
+		writeJSON(w, a.view())
 	default:
 		log.Printf("app settings: opening at login: %v", err)
 		writeJSONCode(w, http.StatusInternalServerError, "save_failed", "the settings could not be saved")

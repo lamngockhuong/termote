@@ -891,10 +891,11 @@ Only one copy of the app runs. Opening Termote again (from the Start menu, the D
 Each system keeps one entry for it, in your own profile:
 
 * **Windows** (setup and zip): the value `Termote` under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. Turned off in Task Manager or **Settings → Apps → Startup**, the switch says so and is locked: turn it on there (**Open startup settings** opens that list). The setup and a zip copy share one entry: the copy that turned it on keeps it until its file is gone. Uninstalling the setup removes the entry when it opens that install.
+* **Windows** (Microsoft Store): the app’s own startup task, which Windows lists as Termote in **Settings → Apps → Startup**; the app writes no registry value. Turned off there or in Task Manager, the switch says so and is locked: turn it on there (**Open startup settings** opens that list). When your organization sets it by policy, the switch shows its position, locked. The Store copy and a setup or zip install each keep their own entry.
 * **Linux**: `~/.config/autostart/termote-desktop.desktop`, which runs the AppImage itself or the package’s `/usr/bin/termote-desktop`. Turned off by your desktop’s autostart settings, the switch says so and is locked. Some desktops (Hyprland, Sway without `dex`) do not read this folder. At login the app waits up to 30 seconds for the tray to appear.
 * **macOS**: `~/Library/LaunchAgents/app.ohnice.termote.autostart.plist`, which takes effect at the next login; macOS may say once that a background item was added. **System Settings > General > Login Items** can turn it off, which the app cannot see.
 
-It is not offered for a development build, a copy run from the disk image or from where macOS moved it (App Translocation: move it to Applications first), an extracted AppImage, a copy in the temporary folder, or the Microsoft Store copy yet. Turn the switch off before deleting a zip copy, an AppImage or the macOS app.
+It is not offered for a development build, a copy run from the disk image or from where macOS moved it (App Translocation: move it to Applications first), an extracted AppImage or a copy in the temporary folder. Turn the switch off before deleting a zip copy, an AppImage or the macOS app.
 
 ## Keeping the computer awake
 

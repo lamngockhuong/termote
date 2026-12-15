@@ -80,7 +80,7 @@ func main() {
 	nonce := core.UpdateNonce()
 	// The OS's launch at login opens hidden, and ends quietly when a copy
 	// runs; an update's new copy never counts as one.
-	atLogin := core.AutostartLaunch(os.Args[1:], nonce)
+	atLogin := launchedAtLogin(os.Args[1:], nonce, core.StartupTaskLaunch)
 	lock, err := core.OpenInstanceLock(dir)
 	if err != nil {
 		log.Fatal(err)
@@ -241,7 +241,7 @@ func (d *desktop) run(files fs.FS) {
 	d.trayMode = useTray(runtime.GOOS, trayHost(runtime.GOOS, d.atLogin, statusNotifierHost, waitStatusNotifierHost))
 	d.proxy.AppSettings = &core.AppSettingsAPI{Store: d.settings, Tray: d.trayMode,
 		OnZoom:    func(level float64) { go d.applyZoom(level) },
-		Autostart: d.autostart, OpenStartup: startupSettingsOpener(runtime.GOOS, core.Packaged())}
+		Autostart: d.autostart, OpenStartup: startupSettingsOpener(runtime.GOOS)}
 	d.proxy.AutoPair = core.NewAutoPairer(core.RunCommand)
 	d.proxy.OnSignedIn = func() {
 		d.feed.Wake()
@@ -656,11 +656,21 @@ func startWindow(atLogin, pick, closeAvailable bool) (hidden, minimised bool) {
 	return closeAvailable, !closeAvailable
 }
 
+// launchedAtLogin reports whether the OS started this launch at login: the
+// flag --autostart (zip, setup, Linux, macOS), or the Store's StartupTask,
+// read only when neither the flag nor an update's nonce decided.
+func launchedAtLogin(args []string, nonce string, startupTask func() bool) bool {
+	if core.AutostartLaunch(args, nonce) {
+		return true
+	}
+	return nonce == "" && startupTask()
+}
+
 // startupSettingsOpener opens the OS's list of startup apps where the user
-// turns opening at login on again: Windows' Settings, not for the Store's
-// copy (phase of its own); nil elsewhere.
-func startupSettingsOpener(goos string, packaged bool) func() error {
-	if goos != "windows" || packaged {
+// turns opening at login on again: Windows' Settings, for the Run value and
+// the Store's StartupTask alike; nil elsewhere.
+func startupSettingsOpener(goos string) func() error {
+	if goos != "windows" {
 		return nil
 	}
 	return core.OpenStartupSettings

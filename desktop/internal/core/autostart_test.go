@@ -57,6 +57,8 @@ func TestAutostartState(t *testing.T) {
 		{"on", func() { f.entry = autostartEntry{present: true, target: "/app"} }, AutostartOn, true},
 		{"unverified", func() { f.unverif = true }, AutostartUnverified, true},
 		{"disabled", func() { f.unverif, f.entry.disabled = false, true }, AutostartDisabledBySystem, false},
+		{"policy on", func() { f.entry = autostartEntry{present: true, policy: true} }, AutostartManagedByPolicy, true},
+		{"policy off", func() { f.entry = autostartEntry{policy: true} }, AutostartManagedByPolicy, false},
 		{"unreadable", func() { f.readErr = errors.New("no") }, AutostartOff, false},
 		{"unavailable", func() { f.readErr, f.why = nil, AutostartReasonDev }, AutostartUnavailable, false},
 	} {
@@ -121,6 +123,27 @@ func TestAutostartSet(t *testing.T) {
 	if err := a.Set(false); err == nil {
 		t.Fatal("a failed removal said nothing")
 	}
+	f.writeErr, f.removeErr = nil, nil
+	// The organization's policy: what it holds is no error, the other way
+	// is refused, and nothing is written or removed.
+	writes, removes := f.writes, f.removes
+	f.entry = autostartEntry{present: true, target: "/app", policy: true}
+	if err := a.Set(true); err != nil {
+		t.Fatalf("on when the policy turned it on: %v", err)
+	}
+	if err := a.Set(false); !errors.Is(err, ErrAutostartRefused) {
+		t.Fatalf("off against the policy: %v", err)
+	}
+	f.entry = autostartEntry{policy: true}
+	if err := a.Set(false); err != nil {
+		t.Fatalf("off when the policy turned it off: %v", err)
+	}
+	if err := a.Set(true); !errors.Is(err, ErrAutostartRefused) {
+		t.Fatalf("on against the policy: %v", err)
+	}
+	if f.writes != writes || f.removes != removes {
+		t.Fatalf("the policy's setting changed: %d %d", f.writes, f.removes)
+	}
 }
 
 // Repair points the registration at this copy only when the file it runs
@@ -144,6 +167,7 @@ func TestAutostartRepair(t *testing.T) {
 		{"gone", autostartEntry{present: true, target: filepath.Join(dir, "gone")}, true},
 		{"unreadable command", autostartEntry{present: true}, true},
 		{"self-update's old", autostartEntry{present: true, target: self + ".old"}, true},
+		{"the policy's", autostartEntry{present: true, target: filepath.Join(dir, "gone"), policy: true}, false},
 	} {
 		f.entry, f.writes = tc.entry, 0
 		if tc.name == "self-update's old" {
