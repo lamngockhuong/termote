@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -249,6 +250,12 @@ func (b *Backend) do(req *http.Request) (*http.Response, error) {
 
 // GetJSON reads the server's JSON answer at path into v.
 func (b *Backend) GetJSON(ctx context.Context, path string, v any) (int, error) {
+	return b.GetJSONMax(ctx, path, v, 32<<20)
+}
+
+// GetJSONMax is GetJSON reading at most max bytes of the answer: a longer
+// one fails to decode.
+func (b *Backend) GetJSONMax(ctx context.Context, path string, v any, max int64) (int, error) {
 	req, err := b.request(ctx, http.MethodGet, path, nil)
 	if err != nil {
 		return 0, err
@@ -261,7 +268,37 @@ func (b *Backend) GetJSON(ctx context.Context, path string, v any) (int, error) 
 	if res.StatusCode != http.StatusOK {
 		return res.StatusCode, nil
 	}
-	return res.StatusCode, json.NewDecoder(io.LimitReader(res.Body, 32<<20)).Decode(v)
+	return res.StatusCode, json.NewDecoder(io.LimitReader(res.Body, max)).Decode(v)
+}
+
+// PostJSON posts body as JSON to path, as a page of the server's own does:
+// the status, and the code of an error's JSON body ("" when it has none).
+// GetJSON drops the body of an answer other than 200; a write's refusal
+// says why in its code.
+func (b *Backend) PostJSON(ctx context.Context, path string, body any) (status int, code string, err error) {
+	data, err := json.Marshal(body)
+	if err != nil {
+		return 0, "", err
+	}
+	req, err := b.request(ctx, http.MethodPost, path, bytes.NewReader(data))
+	if err != nil {
+		return 0, "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	res, err := b.do(req)
+	if err != nil {
+		return 0, "", err
+	}
+	defer res.Body.Close()
+	if res.StatusCode >= 300 {
+		var e struct {
+			Code string `json:"code"`
+		}
+		_ = json.NewDecoder(io.LimitReader(res.Body, 64<<10)).Decode(&e)
+		code = e.Code
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 64<<10))
+	return res.StatusCode, code, nil
 }
 
 // signinRequest is what the PWA's sign-in screen posts: a pairing code, a

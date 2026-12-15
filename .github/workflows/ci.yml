@@ -307,12 +307,17 @@ jobs:
             desktop/go.sum
             server/go.sum
 
-      - name: Install GTK 4, WebKitGTK and tmux
+      # dbus: the notifier's tests start a bus of their own (dbus-daemon).
+      - name: Install GTK 4, WebKitGTK, tmux and D-Bus
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev tmux
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev tmux dbus
+
+      - name: Install tmux
+        if: runner.os == 'macOS'
+        run: brew install tmux
 
       - name: Build the server for the real-server test
-        if: runner.os == 'Linux'
+        if: runner.os != 'Windows'
         working-directory: server
         run: |
           go build -o "$RUNNER_TEMP/termote" .

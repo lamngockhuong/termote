@@ -257,6 +257,38 @@ func fakeServer() http.Handler {
 	mux.HandleFunc("/api/mux/jobs", jobs)
 	mux.HandleFunc("/api/machines/0123456789abcdef/mux/jobs", jobs)
 	mux.HandleFunc("/api/machines/fedcba9876543210/mux/jobs", jobs)
+	// A blocked pane's dialog and session (notify_answer.go): a permission
+	// dialog; in mode hangprompt the dialog's read never ends. The answer
+	// takes the refusal of the dialog read from a notification.
+	mux.HandleFunc("/api/mux/panes/{id}/agent/prompt", func(w http.ResponseWriter, r *http.Request) {
+		if os.Getenv(fakeLinkEnv) == "hangprompt" {
+			<-r.Context().Done()
+			return
+		}
+		_, _ = io.WriteString(w, `{"prompt":{"promptId":"p1","kind":"permission","title":"Bash command","body":"touch x",
+ "options":[{"index":1,"label":"Yes"},{"index":2,"label":"Yes, and don't ask again"},{"index":3,"label":"No"}]}}`)
+	})
+	mux.HandleFunc("/api/mux/panes/{id}/agent/transcript", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"agent":"claude","sessionId":"s1","cursor":"c"}`)
+	})
+	mux.HandleFunc("/api/mux/panes/{id}/agent/answer", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			PromptID string `json:"promptId"`
+			Choice   int    `json:"choice"`
+			Via      string `json:"via"`
+		}
+		if r.Method != http.MethodPost || r.Header.Get("Content-Type") != "application/json" || r.Header.Get("Origin") != serverOrigin ||
+			json.NewDecoder(r.Body).Decode(&body) != nil {
+			http.Error(w, `{"error":"bad","code":"invalid_request"}`, http.StatusBadRequest)
+			return
+		}
+		if body.PromptID != "p1" || body.Choice != 3 || body.Via != "notification" {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = io.WriteString(w, `{"error":"no","code":"answer_not_allowed"}`)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	mux.HandleFunc("/api/mux/desktop/events", func(w http.ResponseWriter, r *http.Request) {
 		if !strings.Contains(r.Header.Get("Cookie"), "termote_dev=") {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)

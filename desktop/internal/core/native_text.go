@@ -227,8 +227,21 @@ var nativeTexts = map[string]map[string]string{
 			"wherever you add it. To protect it with a passphrase, make it yourself (ssh-keygen -t ed25519) and load it into your ssh-agent, then check again.",
 
 		// Notifications.
-		"notify.title":  "Notifications",
-		"notify.cannot": "Termote cannot show notifications: %s",
+		// A blocked notification's buttons (notify_answer.go), and the
+		// notice of a click that was not answered.
+		"notify.action.allowOnce":     "Allow once",
+		"notify.action.deny":          "Deny",
+		"notify.answer.typeInPane":    "Open the pane to type another answer",
+		"notify.answer.hiddenPreview": "Agent needs you",
+		"notify.answer.locked":        "Unlock the computer to answer from a notification",
+		"notify.answer.stale":         "This notification is out of date; open the pane to answer",
+		"notify.answer.changed":       "The question changed; open the pane to answer",
+		"notify.answer.viewOnly":      "This device can only view",
+		"notify.answer.refused":       "That answer is only given in the pane",
+		"notify.answer.notConfirmed":  "Answer sent, but the dialog is still open",
+		"notify.answer.failed":        "Termote could not send the answer",
+		"notify.title":                "Notifications",
+		"notify.cannot":               "Termote cannot show notifications: %s",
 		"notify.noService": "Termote cannot show notifications: no notification service answers on this desktop's session bus " +
 			"(org.freedesktop.Notifications). Start one (your desktop's, or dunst or mako), then restart the app.",
 	},
@@ -424,8 +437,19 @@ var nativeTexts = map[string]map[string]string{
 		"machine.userKey": "Tạo khóa SSH cho bạn trên %s?\n\nssh-keygen tạo ~/.ssh/id_ed25519 không có passphrase: ai đọc được file của bạn cũng dùng được khóa này để đăng nhập " +
 			"vào mọi nơi bạn thêm nó. Muốn bảo vệ bằng passphrase thì hãy tự tạo khóa (ssh-keygen -t ed25519), nạp vào ssh-agent, rồi kiểm tra lại.",
 
-		"notify.title":  "Thông báo",
-		"notify.cannot": "Termote không hiện được thông báo: %s",
+		"notify.action.allowOnce":     "Cho phép lần này",
+		"notify.action.deny":          "Từ chối",
+		"notify.answer.typeInPane":    "Mở pane để gõ câu trả lời khác",
+		"notify.answer.hiddenPreview": "Agent cần bạn",
+		"notify.answer.locked":        "Mở khoá máy rồi trả lời từ thông báo",
+		"notify.answer.stale":         "Thông báo này đã cũ; mở pane để trả lời",
+		"notify.answer.changed":       "Câu hỏi đã đổi; mở pane để trả lời",
+		"notify.answer.viewOnly":      "Thiết bị này chỉ được xem",
+		"notify.answer.refused":       "Câu trả lời này chỉ chọn được trong pane",
+		"notify.answer.notConfirmed":  "Đã gửi câu trả lời nhưng hộp thoại vẫn mở",
+		"notify.answer.failed":        "Termote không gửi được câu trả lời",
+		"notify.title":                "Thông báo",
+		"notify.cannot":               "Termote không hiện được thông báo: %s",
 		"notify.noService": "Termote không hiện được thông báo: không có dịch vụ thông báo nào trả lời trên session bus của desktop này " +
 			"(org.freedesktop.Notifications). Hãy khởi động một dịch vụ (của môi trường desktop, hoặc dunst hay mako), rồi khởi động lại ứng dụng.",
 	},
