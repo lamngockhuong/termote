@@ -81,6 +81,27 @@ describe('RowHint', () => {
     spy.mockRestore()
   })
 
+  it('places the card from the row itself when it has no name marked', () => {
+    const spy = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(() => rect(100, 10, 600, 56))
+    function Bare({ mode }: { mode: RowHintMode }) {
+      const rowRef = useRef<HTMLDivElement>(null)
+      return (
+        <div ref={rowRef}>
+          <RowHint id="hint" mode={mode} rowRef={rowRef} onLeaveView={() => {}}>
+            What it does
+          </RowHint>
+        </div>
+      )
+    }
+    const { rerender } = render(<Bare mode="hidden" />)
+    rerender(<Bare mode="float" />)
+    const card = document.querySelector<HTMLElement>('[data-row-hint-card]')
+    expect(card?.style.left).toBe('10px')
+    spy.mockRestore()
+  })
+
   it('closes when the row scrolls out of its scroller', () => {
     const onLeaveView = vi.fn()
     const spy = vi

@@ -12,20 +12,36 @@ function Row({
   name,
   hasHint = true,
   forceInline = false,
+  plainName = false,
 }: {
   name: string
   hasHint?: boolean
   forceInline?: boolean
+  // The name as text, not as the label of the field
+  plainName?: boolean
 }) {
-  const { rowRef, rowEvents, mode } = useRowHint({ hasHint, forceInline })
+  const { rowRef, rowEvents, mode, close } = useRowHint({
+    hasHint,
+    forceInline,
+  })
   return (
-    <div ref={rowRef} data-testid={name} data-mode={mode} {...rowEvents}>
-      <div data-row-text="">
-        <label htmlFor={`${name}-field`}>{name} title</label>
+    <>
+      <div ref={rowRef} data-testid={name} data-mode={mode} {...rowEvents}>
+        <div data-row-text="">
+          {plainName ? (
+            <p>{name} title</p>
+          ) : (
+            <label htmlFor={`${name}-field`}>{name} title</label>
+          )}
+        </div>
+        <input id={`${name}-field`} aria-label={`${name} field`} />
+        <button type="button">{name} button</button>
       </div>
-      <input id={`${name}-field`} aria-label={`${name} field`} />
-      <button type="button">{name} button</button>
-    </div>
+      {/* What RowHint calls when the row scrolls out of view */}
+      <button type="button" onClick={close}>
+        {name} close
+      </button>
+    </>
   )
 }
 
@@ -34,8 +50,12 @@ const mode = (name: string) => screen.getByTestId(name).dataset.mode
 const tab = () => fireEvent.keyDown(document, { key: 'Tab' })
 
 describe('useRowHint', () => {
+  // Each test's clock starts past when the last one closed a card: no
+  // test takes the next row's quick open by chance
+  let clock = Date.now()
   beforeEach(() => {
-    vi.useFakeTimers()
+    clock += 60_000
+    vi.useFakeTimers({ now: clock })
   })
   afterEach(() => {
     act(() => {
@@ -227,6 +247,75 @@ describe('useRowHint', () => {
       closed = closeOpenRowHint()
     })
     expect(closed).toBe(false)
+  })
+
+  it('closes with the close it returns, which does nothing while idle', () => {
+    const { rerender } = render(<Row name="a" />)
+    tab()
+    fireEvent.focus(screen.getByLabelText('a field'))
+    expect(mode('a')).toBe('float')
+    fireEvent.click(screen.getByText('a close'))
+    expect(mode('a')).toBe('hidden')
+    rerender(<Row name="a" forceInline />)
+    fireEvent.click(screen.getByText('a close'))
+    expect(mode('a')).toBe('inline')
+  })
+
+  it('closes a card opened by the mouse on a press', () => {
+    render(<Row name="a" />)
+    const row = screen.getByTestId('a')
+    fireEvent.pointerEnter(row, { pointerType: 'mouse' })
+    act(() => vi.advanceTimersByTime(ROW_HINT_REST_MS))
+    expect(mode('a')).toBe('float')
+    fireEvent.pointerDown(row, { pointerType: 'mouse' })
+    expect(mode('a')).toBe('hidden')
+  })
+
+  it('keeps a card opened by Tab when the mouse comes and goes', () => {
+    render(<Row name="a" />)
+    tab()
+    fireEvent.focus(screen.getByLabelText('a field'))
+    fireEvent.pointerEnter(screen.getByTestId('a'), { pointerType: 'mouse' })
+    act(() => vi.advanceTimersByTime(ROW_HINT_REST_MS))
+    expect(mode('a')).toBe('float')
+    fireEvent.pointerLeave(screen.getByTestId('a'), { pointerType: 'mouse' })
+    expect(mode('a')).toBe('float')
+  })
+
+  it('does not open over a row that opened while the mouse rested', () => {
+    render(
+      <>
+        <Row name="a" />
+        <Row name="b" />
+      </>,
+    )
+    fireEvent.pointerEnter(screen.getByTestId('a'), { pointerType: 'mouse' })
+    tab()
+    fireEvent.focus(screen.getByLabelText('b field'))
+    expect(mode('b')).toBe('float')
+    act(() => vi.advanceTimersByTime(ROW_HINT_REST_MS))
+    expect(mode('a')).toBe('hidden')
+    expect(mode('b')).toBe('float')
+  })
+
+  it('takes typing with nothing open as it is', () => {
+    render(<Row name="a" />)
+    fireEvent.input(screen.getByLabelText('a field'), {
+      target: { value: 'x' },
+    })
+    expect(mode('a')).toBe('hidden')
+    // Not dismissed: Tab in opens it
+    tab()
+    fireEvent.focus(screen.getByLabelText('a field'))
+    expect(mode('a')).toBe('float')
+  })
+
+  it('lets a tap on a name that is no label go through', () => {
+    render(<Row name="a" plainName />)
+    const title = screen.getByText('a title')
+    fireEvent.pointerDown(title, { pointerType: 'touch' })
+    expect(fireEvent.click(title)).toBe(true)
+    expect(mode('a')).toBe('inline')
   })
 
   it('drops the rest timer on unmount', () => {
