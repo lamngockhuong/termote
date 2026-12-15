@@ -175,6 +175,10 @@ type Backend struct {
 	Cookies   *CookieStore
 	transport *http.Transport
 	client    *http.Client
+	// snapMu guards snapCall, the read of the snapshot in flight
+	// (readTargetSnapshot).
+	snapMu   sync.Mutex
+	snapCall *snapFlight
 }
 
 // NewBackend returns the backend of target, reached through link.

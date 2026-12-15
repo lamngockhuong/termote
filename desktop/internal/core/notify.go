@@ -61,6 +61,9 @@ type Feed struct {
 	// OnEvent, when set, runs with the kind of each event read, before its
 	// notification.
 	OnEvent func(kind string)
+	// OnTargetEvent, when set, runs with the kind of each event of the
+	// target's own server (no machine named), after OnEvent.
+	OnTargetEvent func(kind string)
 	// retry and retryMax bound the wait before connecting again.
 	retry, retryMax time.Duration
 }
@@ -151,6 +154,9 @@ func (f *Feed) read(ctx context.Context, b *Backend) (connected bool, err error)
 		if ev.Kind != "hello" {
 			if f.OnEvent != nil {
 				f.OnEvent(ev.Kind)
+			}
+			if f.OnTargetEvent != nil && ev.MachineID == "" {
+				f.OnTargetEvent(ev.Kind)
 			}
 			f.handle(ctx, b, ev)
 		}
@@ -377,19 +383,71 @@ func readSnapshot(ctx context.Context, b *Backend, machine string) (snap snapsho
 	return snap, true
 }
 
+// snapFlight is a read of the target's snapshot in flight
+// (readTargetSnapshot), the callers that joined it waiting on done.
+type snapFlight struct {
+	started time.Time
+	done    chan struct{}
+	snap    snapshot
+	ok      bool
+}
+
+// snapshotRead is readSnapshot; a test replaces it.
+var snapshotRead = readSnapshot
+
+// readTargetSnapshot reads the snapshot of b's own server, never a
+// machine's: keeping the computer awake and the waiting agents menu share
+// it. A read in flight that started at or after after is joined, so the two
+// reading in the same beat make one request; one that started before it (an
+// event came since) is not, and a new read starts. Nothing is kept once a
+// read ended: the next call reads again.
+func readTargetSnapshot(ctx context.Context, b *Backend, after time.Time) (snapshot, bool) {
+	b.snapMu.Lock()
+	c := b.snapCall
+	if c == nil || c.started.Before(after) {
+		c = &snapFlight{started: time.Now(), done: make(chan struct{})}
+		b.snapCall = c
+		// Not bound to one caller's ctx: another may wait on it.
+		// readSnapshot bounds it with snapshotTimeout.
+		go func() {
+			c.snap, c.ok = snapshotRead(context.Background(), b, "")
+			b.snapMu.Lock()
+			if b.snapCall == c {
+				b.snapCall = nil
+			}
+			b.snapMu.Unlock()
+			close(c.done)
+		}()
+	}
+	b.snapMu.Unlock()
+	select {
+	case <-c.done:
+		return c.snap, c.ok
+	case <-ctx.Done():
+		return snapshot{}, false
+	}
+}
+
 // groupHidden reports group id of snap hidden on this device: by its name,
 // or its checkout's for a linked worktree. A group no longer listed is not.
 func (f *Feed) groupHidden(snap snapshot, machine, id string) bool {
+	return groupHidden(f.proxy.Prefs, snap, machine, id)
+}
+
+// groupHidden reports group id of machine's snap hidden in prefs, by its
+// name or its checkout's for a linked worktree; a group no longer listed is
+// not. The notifications and the waiting agents menu share it.
+func groupHidden(prefs *Prefs, snap snapshot, machine, id string) bool {
 	for _, g := range snap.Groups {
 		if g.ID != id {
 			continue
 		}
-		if f.proxy.Prefs.Hidden(hiddenKey(machine, g.Name)) {
+		if prefs.Hidden(hiddenKey(machine, g.Name)) {
 			return true
 		}
 		if g.Worktree != nil {
 			for _, p := range snap.Groups {
-				if p.ID == g.Worktree.Parent && f.proxy.Prefs.Hidden(hiddenKey(machine, p.Name)) {
+				if p.ID == g.Worktree.Parent && prefs.Hidden(hiddenKey(machine, p.Name)) {
 					return true
 				}
 			}

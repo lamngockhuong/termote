@@ -27,6 +27,13 @@ type Prefs struct {
 	locale     string
 	notifyDone string
 	hidden     map[string]bool
+	// hiddenKnown: the page posted the hidden workspaces since its last
+	// load (ForgetHidden): until then the list may be missing or the last
+	// target's, and the waiting agents menu names nobody.
+	hiddenKnown bool
+	// OnHidden, when set, runs after the hidden workspaces or whether they
+	// are known changed (the waiting agents menu is built again).
+	OnHidden func()
 	// OnLocale, when set, runs after the page changed the language (the
 	// app saves it, its menu takes its words again).
 	OnLocale func()
@@ -73,11 +80,15 @@ func (p *Prefs) serveHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			p.hidden[k] = true
 		}
+		p.hiddenKnown = true
 	}
-	onLocale := p.OnLocale
+	onLocale, onHidden := p.OnLocale, p.OnHidden
 	p.mu.Unlock()
 	if changed && onLocale != nil {
 		onLocale()
+	}
+	if in.Hidden != nil && onHidden != nil {
+		onHidden()
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -126,4 +137,27 @@ func (p *Prefs) AnyHidden() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return len(p.hidden) > 0
+}
+
+// HiddenKnown reports that the page posted the hidden workspaces since it
+// last loaded: the waiting agents menu names agents only then.
+func (p *Prefs) HiddenKnown() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.hiddenKnown
+}
+
+// ForgetHidden tells that the page's word on the hidden workspaces no
+// longer holds: the target changed, the page went offline, reloaded or its
+// process ended. The list stays for the notifications; the waiting agents
+// menu names nobody until the page posts it again.
+func (p *Prefs) ForgetHidden() {
+	p.mu.Lock()
+	was := p.hiddenKnown
+	p.hiddenKnown = false
+	onHidden := p.OnHidden
+	p.mu.Unlock()
+	if was && onHidden != nil {
+		onHidden()
+	}
 }

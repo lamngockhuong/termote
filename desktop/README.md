@@ -43,6 +43,18 @@ change it in its keyboard settings), and where there is no such portal (GNOME be
 it is not available. Hiding the window with the shortcut hides the app on macOS and minimises it on Linux
 without a tray icon (`internal/core/global_shortcuts.go`, `shortcuts.go`, `toggleMain` in `windows.go`).
 
+The Termote menu lists the agents waiting on the target's own server (never a machine's): blocked ones first,
+then those that finished their turn, in the sidebar's order, at most 10 by name. With a tray icon they sit right
+under Open Termote; in a menu bar (macOS, Linux without a tray host) they are the Waiting Agents submenu. A row
+opens its pane in the main window, as a notification's click does, even while the window is hidden in the tray.
+Rows are named as notifications are (`<agent> · <workspace> / <tab>`, then the status), never with the agent's
+question; an agent in a workspace hidden on this device has no row, only a count, and until the page told which
+workspaces are hidden (after each load, change of target or reconnect) the menu only counts. Go reads the
+target's snapshot every 15 s and at once after the target's `blocked`/`done` events, through the same read as
+keeping the computer awake, so both make one request when they read together. The tray icon's tooltip adds the
+count. This count can differ from the icon's badge, which counts the server the page shows (maybe a machine) and
+follows its own setting (`internal/core/waiting.go`, `waiting.go`).
+
 Ctrl `+`, Ctrl `−` and Ctrl `0` (Cmd on macOS) make every window's interface larger, smaller, or 100% again, in
 Chromium's steps from 50% to 200%; F11 (Ctrl+Cmd+F on macOS) toggles full screen. On macOS and on Linux without a
 tray icon they are the View menu's items too. The size is one for every window, kept in `settings.json` and given
@@ -284,6 +296,8 @@ with `logs clean --json` after a dialog (`internal/core/logs.go`); Skills runs `
 | `internal/core/app_settings.go`     | `/desktop/app-settings`: the app's own settings (closing the window keeps it running), in settings.json         |
 | `internal/core/awake*.go`           | Keeping the computer awake while agents work: the decision, the watcher, each OS's hold and power source        |
 | `awake.go`                          | That watcher's menu items, status line and tray tooltip                                                         |
+| `internal/core/waiting.go`          | The waiting agents of the target: the watcher, the list from the snapshot, its labels                           |
+| `waiting.go`                        | That list in the Termote menu (the tray's block or the menu bar's submenu) and the tray tooltip                 |
 | `internal/core/global_shortcuts.go` | The global shortcuts: the chord check, registering a change, their state (`portal_shortcuts_linux.go`: Wayland) |
 | `shortcuts.go`                      | Those shortcuts wired to Wails: the two actions, the notice of a key refused at start                           |
 | `internal/core/zoom.go`             | The interface size: its levels, the next one, a level read from the file brought to the nearest                 |

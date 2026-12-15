@@ -309,8 +309,8 @@ the skill's name that Termote did not write is left alone.
 
 ## The Termote menu
 
-The **Termote** menu holds Target, Web access, the server's version, Keep Computer Awake While Agents Work, Also
-on Battery, Reload and Quit.
+The **Termote** menu holds the waiting agents, Target, Web access, the server's version, Keep Computer Awake While
+Agents Work, Also on Battery, Reload and Quit.
 
 - **Windows**: right-click the Termote icon in the notification area; a left click brings the window forward.
   The window has no menu bar.
@@ -321,6 +321,20 @@ on Battery, Reload and Quit.
 Reload is `Ctrl+Shift+R` (`Cmd+Shift+R` on macOS) and Quit is `Ctrl+Shift+Q`: `Ctrl+R` and `Ctrl+Q` stay with the
 terminal. On macOS, and on Linux without a tray icon, a **View** menu holds Actual Size, Zoom In, Zoom Out and
 Toggle Full Screen.
+
+### Waiting agents
+
+The menu lists the agents of this Termote that wait for you: those that need you first, then those that finished
+their turn, in the sidebar's order (at most 10 by name, then a line with how many more). With a tray icon they
+sit right under **Open Termote**; on macOS, and on Linux without a tray icon, they are in the **Waiting Agents**
+submenu. A click opens that pane in the main window, even while it is hidden. A row reads like a notification,
+`reviewer · my-project / main — needs you`, and never shows the agent's question. An agent in a workspace you hid
+on this device has no row, only a count, and right after the app starts or reloads the menu only counts until the
+page has said which workspaces are hidden. Agents on [Machines](/usage/machines/) are not listed.
+
+The list follows the agents within 15 seconds, and at once when one stops. The tray icon's tooltip shows the count
+too. It can differ from the number on the app's icon, which counts the Termote the page shows (a machine's too)
+and follows its own setting.
 
 ## Interface size and full screen
 

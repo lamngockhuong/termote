@@ -106,11 +106,11 @@ func TestWorkingAgents(t *testing.T) {
 // workspace's too.
 func TestReadWorking(t *testing.T) {
 	b := newFakeBackend(t, "serve")
-	n, ok := readWorking(context.Background(), b)
+	n, ok := readWorking(context.Background(), b, time.Time{})
 	if !ok || n != 2 {
 		t.Fatalf("%d %v", n, ok)
 	}
-	if n, ok := readWorking(context.Background(), newFakeBackend(t, "fail")); ok || n != 0 {
+	if n, ok := readWorking(context.Background(), newFakeBackend(t, "fail"), time.Time{}); ok || n != 0 {
 		t.Fatalf("unreachable: %d %v", n, ok)
 	}
 }
@@ -169,7 +169,7 @@ func newAwakeRig(t *testing.T) *awakeRig {
 	r := &awakeRig{blocker: &fakeBlocker{}, power: &fakePower{}, readOK: true,
 		backend: &Backend{Target: NativeTarget("")}}
 	r.w = newAwakeWatcher(r.blocker, r.power, func() AwakeSettings { return r.settings }, func() *Backend { return r.backend })
-	r.w.count = func(ctx context.Context, b *Backend) (int, bool) {
+	r.w.count = func(ctx context.Context, b *Backend, _ time.Time) (int, bool) {
 		if _, ok := ctx.Deadline(); !ok {
 			t.Error("a read without a deadline")
 		}
@@ -333,7 +333,7 @@ func TestAwakeWatcherHoldFails(t *testing.T) {
 func TestAwakeWatcherNoBlocker(t *testing.T) {
 	reads := 0
 	w := newAwakeWatcher(nil, nil, func() AwakeSettings { return AwakeSettings{} }, func() *Backend { return &Backend{Target: NativeTarget("")} })
-	w.count = func(context.Context, *Backend) (int, bool) { reads++; return 1, true }
+	w.count = func(context.Context, *Backend, time.Time) (int, bool) { reads++; return 1, true }
 	if st := w.State(); st.Supported {
 		t.Fatalf("%+v", st)
 	}
@@ -379,7 +379,7 @@ func TestAwakeWatcherRun(t *testing.T) {
 	var working atomic.Int32
 	var reads atomic.Int32
 	w := newAwakeWatcher(blocker, &fakePower{}, func() AwakeSettings { return AwakeSettings{} }, func() *Backend { return &Backend{Target: NativeTarget("")} })
-	w.count = func(context.Context, *Backend) (int, bool) { reads.Add(1); return int(working.Load()), true }
+	w.count = func(context.Context, *Backend, time.Time) (int, bool) { reads.Add(1); return int(working.Load()), true }
 	w.interval = time.Hour
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -416,7 +416,7 @@ func TestAwakeWatcherRun(t *testing.T) {
 	// A short interval reads again by itself.
 	w2 := newAwakeWatcher(&fakeBlocker{}, nil, func() AwakeSettings { return AwakeSettings{} }, func() *Backend { return &Backend{Target: NativeTarget("")} })
 	var reads2 atomic.Int32
-	w2.count = func(context.Context, *Backend) (int, bool) { reads2.Add(1); return 0, true }
+	w2.count = func(context.Context, *Backend, time.Time) (int, bool) { reads2.Add(1); return 0, true }
 	w2.interval = time.Millisecond
 	ctx2, cancel2 := context.WithCancel(context.Background())
 	defer cancel2()

@@ -98,3 +98,36 @@ func TestSavedLocale(t *testing.T) {
 		t.Fatal("an unknown language kept")
 	}
 }
+
+// The hidden workspaces are known once the page posted them, and forgotten
+// when told; the list itself stays for the notifications. OnHidden runs on
+// each post of the list and when a known list is forgotten.
+func TestPrefsHiddenKnown(t *testing.T) {
+	p := &Prefs{}
+	var calls int
+	p.OnHidden = func() { calls++ }
+	if p.HiddenKnown() {
+		t.Fatal("known at start")
+	}
+	p.ForgetHidden()
+	postPrefs(t, p, `{"locale":"vi"}`)
+	if p.HiddenKnown() || calls != 0 {
+		t.Fatalf("known without the list (%d calls)", calls)
+	}
+	postPrefs(t, p, `{"hidden":["\u0000proj"]}`)
+	if !p.HiddenKnown() || calls != 1 {
+		t.Fatalf("not known (%d calls)", calls)
+	}
+	p.ForgetHidden()
+	if p.HiddenKnown() || calls != 2 || !p.Hidden("\x00proj") {
+		t.Fatalf("not forgotten, or the list lost (%d calls)", calls)
+	}
+	p.ForgetHidden()
+	if calls != 2 {
+		t.Fatalf("%d calls", calls)
+	}
+	// Without OnHidden.
+	q := &Prefs{}
+	postPrefs(t, q, `{"hidden":[]}`)
+	q.ForgetHidden()
+}

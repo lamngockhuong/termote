@@ -304,9 +304,11 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   the generic body (`jobFallback`, `jobOther`) when the job's workspace (`workspaceNow`, else
   `workspace`) is hidden on this device: its group in that server's `snapshot?peek=1` has a hidden key
   (`hiddenKey` with that machine's id), or its checkout's for a linked worktree (`groupHidden`, shared with
-  a pane's names). With a hidden key and no readable snapshot the body is generic too (`workspaceHidden`);
+  a pane's names and the waiting agents menu). With a hidden key and no readable snapshot the body is generic too (`workspaceHidden`);
   with nothing hidden no snapshot is read for a job, and a job with no workspace, or one no longer in the
-  snapshot, keeps its title, as the service worker does. The page
+  snapshot, keeps its title, as the service worker does. The notifications read the snapshot themselves
+  (`readSnapshot`, every event a new request, a machine's too); they never take the shared reader of keeping
+  the computer awake and the waiting agents menu (`readTargetSnapshot`). The page
   tells Go its language, hidden workspaces and finished-turn choice through `POST /desktop/prefs` (token
   required, 64 KB limit, unknown values ignored, at most 1024 hidden keys). The language only picks which of
   the app's own word tables (en, vi) the dialogs, the menu and the app's pages use: no text of the page
@@ -788,8 +790,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   and the CLI cannot change the list, and the deny list keeps a mode the only way to loosen an agent.
 - **Desktop keep awake** (`desktop/internal/core/awake*.go`, `desktop/internal/core/notify.go` `snapshot`,
   `desktop/internal/core/app_settings.go`, `desktop/awake.go`, `desktop/main.go`): Go reads only the current
-  target's own `GET /api/mux/snapshot?peek=1` with the app's cookie (`readSnapshot` of the notifications,
-  3 s timeout), never `/api/machines/...`: a machine's agents never keep this computer awake. It uses only
+  target's own `GET /api/mux/snapshot?peek=1` with the app's cookie (`readTargetSnapshot`, shared with the
+  waiting agents menu, 3 s timeout), never `/api/machines/...`: a machine's agents never keep this computer
+  awake. It uses only
   each pane's `agent.status`, to count the `working` ones (a workspace hidden on this device counts, and is
   still named nowhere); no name is read for it or logged. It reads every 15 s only while the choice is on,
   the power source allows it and the target runs here (`awakeEligible`: this computer or one of its WSL
@@ -807,6 +810,31 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   computer runs on battery without "also on battery", the snapshot cannot be read, the target changes, the
   server is unreachable, or the app quits (`quit` and Wails' `ShouldQuit` stop the watcher first). A hold
   that fails is logged once and shown as `failed`; nothing else is retried faster than the read.
+- **Desktop waiting agents menu** (`desktop/internal/core/waiting.go`, `desktop/internal/core/notify.go`
+  `readTargetSnapshot`, `desktop/internal/core/prefs.go` `HiddenKnown`, `desktop/waiting.go`, `desktop/main.go`):
+  the Termote menu (the tray icon's, or a submenu of the menu bar) lists the agents of the current target's own
+  server whose pane's `agent.status` is `blocked` or `done`. Go reads only that target's
+  `GET /api/mux/snapshot?peek=1` with the app's cookie, never `/api/machines/...` (`readTargetSnapshot` takes no
+  machine): every 15 s, at once after a feed event with no `machineId` (`OnTargetEvent`) and when the feed
+  connected again. `readTargetSnapshot` is shared with keeping the computer awake: a read in flight is joined
+  only when it started at or after the poke that asked for it (a read asked after an event is a new request
+  started after it), and nothing is kept once a read ended (no cache in time). A read of an old target that
+  ends after a change of target is dropped (`Reset` counts generations); the list is emptied when the target
+  changes or cannot be reached. A row is named as a notification is (`cleanName`: control, format and invisible
+  characters removed, 64 characters; the pane's name, else its agent's, else "Agent"; then workspace / tab and
+  the status in the app's own words). A pane in a workspace hidden on this device, or in a linked worktree whose
+  checkout is hidden (`groupHidden`, the notifications' rule), has no row and no name anywhere, only a count. Until
+  the page posted the hidden workspaces since it last loaded (`Prefs.HiddenKnown`: set by a `POST /desktop/prefs`
+  carrying `hidden`, cleared on a change of target, when the target cannot be reached, when the main window
+  reloads, and when its page's process ends on Linux and macOS), no agent is named at all: the menu and the
+  tooltip show only a count. No question of an agent and no text of its screen is shown (the snapshot holds
+  none, and no other route is read); the tray icon's tooltip adds only the count. A row opens only the
+  `paneLink` Go built for that pane (no `?machine=`), through `open` and so `ValidLink`, in the main window;
+  the count lines only show the main window. Names go into labels with each OS's access key mark doubled
+  (`MenuLabel`: `&` on Windows, `_` on Linux, whose GTK and D-Bus tray menus read them; Wails passes labels
+  through as they are). At most 10 rows; the menu is built again only when the list changed, at most once in
+  500 ms. No name is logged: a failed read logs that it failed, and the count of failed reads once it reads
+  again.
 - **Desktop global shortcuts** (`desktop/internal/core/global_shortcuts.go`,
   `desktop/internal/core/portal_shortcuts_linux.go`, `desktop/internal/core/app_settings.go`,
   `desktop/shortcuts.go`, `desktop/windows.go` `toggleMain`, `pwa/src/hooks/use-desktop-next-waiting.ts`,

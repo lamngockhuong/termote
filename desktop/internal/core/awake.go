@@ -13,7 +13,8 @@ import (
 // (awake_<os>.go). The display may still turn off, and closing a laptop's
 // lid still sleeps it. The count comes from Go's own read of the target's
 // snapshot (?peek=1, never a machine's over /api/machines), every
-// awakeInterval and at once when the feed tells an agent stopped, so a page
+// awakeInterval and at once when the feed tells an agent stopped, through
+// readTargetSnapshot, which the waiting agents menu shares, so a page
 // the webview slows down while hidden plays no part. Only the agents'
 // statuses are read; no name is read or logged.
 
@@ -147,13 +148,18 @@ type AwakeWatcher struct {
 	power    powerSource
 	settings func() AwakeSettings
 	backend  func() *Backend
-	// count reads the backend's working agents; ok false when it cannot.
-	count func(ctx context.Context, b *Backend) (int, bool)
+	// count reads the backend's working agents, through a read that started
+	// at or after after; ok false when it cannot.
+	count func(ctx context.Context, b *Backend, after time.Time) (int, bool)
 	// OnChange runs, off the lock, each time the state changed.
 	OnChange func(AwakeState)
 
 	interval, powerInterval time.Duration
 	wake                    chan struct{}
+	// poked is when Poke last ran (zero once a check took it): the read
+	// that follows starts after it.
+	pokeMu sync.Mutex
+	poked  time.Time
 
 	// op is held around each call to the OS (a D-Bus call may take
 	// seconds) and the fields it decides, so State never waits on one.
@@ -181,9 +187,10 @@ func newAwakeWatcher(blocker sleepBlocker, power powerSource, settings func() Aw
 	return w
 }
 
-// readWorking reads b's snapshot and counts its working agents.
-func readWorking(ctx context.Context, b *Backend) (int, bool) {
-	snap, ok := readSnapshot(ctx, b, "")
+// readWorking reads b's snapshot, through the reader the waiting agents
+// menu shares, and counts its working agents.
+func readWorking(ctx context.Context, b *Backend, after time.Time) (int, bool) {
+	snap, ok := readTargetSnapshot(ctx, b, after)
 	if !ok {
 		return 0, false
 	}
@@ -201,6 +208,9 @@ func (w *AwakeWatcher) State() AwakeState {
 // connected again, the settings or the power source changed, the computer
 // woke up.
 func (w *AwakeWatcher) Poke() {
+	w.pokeMu.Lock()
+	w.poked = time.Now()
+	w.pokeMu.Unlock()
 	select {
 	case w.wake <- struct{}{}:
 	default:
@@ -296,8 +306,12 @@ func (w *AwakeWatcher) check(ctx context.Context) time.Duration {
 	b := w.backend()
 	in.eligible = b == nil || awakeEligible(b.Target)
 	if w.blocker != nil && b != nil && in.mayRead() {
+		w.pokeMu.Lock()
+		after := w.poked
+		w.poked = time.Time{}
+		w.pokeMu.Unlock()
 		rctx, cancel := context.WithTimeout(ctx, snapshotTimeout)
-		in.working, in.read = w.count(rctx, b)
+		in.working, in.read = w.count(rctx, b, after)
 		cancel()
 	}
 	hold, reason := holdAwake(in)

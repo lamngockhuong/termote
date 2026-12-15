@@ -269,6 +269,7 @@ func fakeServer() http.Handler {
 			`{"seq":5,"kind":"blocked","groupId":"$1","tabId":"@1","paneId":"%1"}`,
 			`{"seq":7,"kind":"done","groupId":"$2","tabId":"@2","paneId":"%3","workedMs":1000}`,
 			`{"seq":8,"kind":"settings"}`,
+			`{"seq":9,"kind":"done","groupId":"$1","tabId":"@1","paneId":"%1","machineId":"0123456789abcdef"}`,
 		} {
 			_, _ = io.WriteString(w, line+"\n")
 			w.(http.Flusher).Flush()

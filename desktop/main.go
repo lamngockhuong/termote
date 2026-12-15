@@ -114,7 +114,9 @@ type desktop struct {
 	feed  *core.Feed
 	// awake holds the computer awake while the target's agents work
 	// (awake.go).
-	awake    *core.AwakeWatcher
+	awake *core.AwakeWatcher
+	// waiting lists the target's waiting agents in the menu (waiting.go).
+	waiting  *core.WaitingWatcher
 	notifier *notifications.NotificationService
 	icon     *iconBadge
 	badge    *core.Badge
@@ -192,6 +194,8 @@ type desktop struct {
 	awakeStatus      *application.MenuItem
 	awakeItem        *application.MenuItem
 	awakeBatteryItem *application.MenuItem
+	// waitingItems: the waiting agents' items (waiting.go).
+	waitingItems *waitingMenu
 	// shortcuts are the global shortcuts (shortcuts.go).
 	shortcuts *core.GlobalShortcuts
 
@@ -276,10 +280,13 @@ func (d *desktop) run(files fs.FS) {
 	d.proxy.RemoteImages = core.NewRemoteImages()
 	d.feed = core.NewFeed(d.proxy, d.notify, d.quiet)
 	d.startAwake()
+	d.startWaiting()
+	d.renderers.onEnded = d.pageEnded
 	// The server may have restarted: its agents are read again too.
 	d.feed.OnConnect = func() {
 		go d.watchVersion()
 		d.awake.Poke()
+		d.waiting.Poke()
 	}
 
 	d.app = application.New(application.Options{
@@ -313,6 +320,7 @@ func (d *desktop) run(files fs.FS) {
 		ShouldQuit: func() bool {
 			d.quitting.Store(true)
 			d.awake.Stop()
+			d.waiting.Stop()
 			return true
 		},
 	})
@@ -366,6 +374,7 @@ func (d *desktop) run(files fs.FS) {
 		go d.icon.start()
 		go d.feed.Run(context.Background())
 		go d.awake.Run(context.Background())
+		go d.waiting.Run(context.Background())
 		go d.startShortcuts()
 		if pick {
 			d.pickTarget(true)
@@ -422,10 +431,12 @@ func (d *desktop) setTarget(t core.Target, reload bool) {
 	if old != nil {
 		old.Close()
 	}
-	// The last read was the old target's.
+	// The last read was the old target's, and so was the page's word on
+	// its hidden workspaces.
 	if d.awake != nil {
 		d.awake.Reset()
 	}
+	d.forgetWaiting()
 	for id, item := range d.targetItems {
 		item.SetChecked(id == t.ID)
 	}
@@ -526,10 +537,11 @@ func (d *desktop) refresh() bool {
 	if err := d.check(ctx); err != nil {
 		// No page counts there: the count shown would be stale.
 		go d.badge.Set(0)
-		// Nor do its agents keep this computer awake.
+		// Nor do its agents keep this computer awake, or wait in the menu.
 		if d.awake != nil {
 			d.awake.Reset()
 		}
+		d.forgetWaiting()
 		// The windows Go opened show what cannot be reached now.
 		d.closeWindows()
 		d.wins.setOffline(true)
@@ -868,6 +880,9 @@ func (d *desktop) quit() {
 	if d.awake != nil {
 		d.awake.Stop()
 	}
+	if d.waiting != nil {
+		d.waiting.Stop()
+	}
 	appQuit(d)
 }
 
@@ -1203,6 +1218,7 @@ func statusNotifierHost() bool {
 func (d *desktop) reload() {
 	// A reload of its page waiting after its process ended is dropped.
 	d.renderers.userReload(d.mainID())
+	d.pageEnded(d.mainID())
 	if w := d.mainWebview(); w != nil {
 		// refresh shows the offline page again when the target is still
 		// unreachable.
@@ -1239,8 +1255,10 @@ func (d *desktop) menu(tray bool) *application.Menu {
 	} else {
 		// The window may be hidden: the tray icon's menu opens it again.
 		d.showItem = t.Add(d.tr("menu.show")).OnClick(func(*application.Context) { d.showWindow() })
-		t.AddSeparator()
 	}
+	// The waiting agents: a block under Open Termote, or a submenu.
+	d.addWaitingMenu(t, tray)
+	t.AddSeparator()
 	if len(d.targets) > 1 {
 		d.targetItems = map[string]*application.MenuItem{}
 		sub := t.AddSubmenu(d.tr("menu.target"))
@@ -1330,9 +1348,12 @@ func (d *desktop) relabelMenu() {
 		}
 	})
 	d.updateMenu()
-	// The status line and the tooltip too.
+	// The status line, the waiting agents and the tooltip too.
 	if d.awake != nil {
 		d.showAwake(d.awake.State())
+	}
+	if d.waiting != nil {
+		d.showWaiting(d.waiting.List())
 	}
 	// The titles name this computer in the new language too.
 	for _, w := range d.wins.all() {
