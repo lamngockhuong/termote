@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,20 +16,24 @@ import (
 // which files Windows runs as a program, which names it reads as another
 // path, and which folders Explorer reaches out of while it shows them.
 
-// windowsViews: the extensions, lowercase, of a file Windows opens to show
-// it (text, code, a PDF or a picture) with the program installed for it. Any other extension may run: a deny list kept missing
-// types Windows or a common program runs on open (.sh with Git for Windows,
-// .py with the py launcher, .wsb, a theme, a disk image), so an extension
-// not listed here asks first. Left out too: a type whose program acts on
-// what the file says as it opens it (Office and RTF fetch a remote template
-// or picture, Excel opens a .csv, an .xml names the Office program to open
-// it with, a browser opens .html, .svg and .epub, an interpreter may be the
-// default program for .lua or .jl, Photoshop and ExtendScript run a .jsx,
-// WinGHCi a .hs, and a media player such as VLC reads a sound or a video
-// by its content, a playlist naming another computer's share among them;
-// .ts and .mts are MPEG transport streams as well as TypeScript),
-// and .zip, which Explorer shows as a folder without the folder check.
-var windowsViews = map[string]bool{}
+// openViews: the extensions, lowercase, of a file the system opens to show
+// it (text, code, a PDF or a picture) with the program installed for it, on
+// Windows (files/open-windows, files/open-local) as on macOS and Linux
+// (files/open-local, openMayRun). Any other extension may run: a deny list
+// kept missing types Windows or a common program runs on open (.sh with Git
+// for Windows, .py with the py launcher, .wsb, a theme, a disk image; .command
+// and .tool in Terminal, .fileloc and .webloc on macOS; .desktop on Linux), so
+// an extension not listed here asks first. Left out too: a type whose program
+// acts on what the file says as it opens it (Office and RTF fetch a remote
+// template or picture, Excel opens a .csv, an .xml names the Office program to
+// open it with, a browser opens .html, .svg and .epub, an interpreter may be
+// the default program for .lua or .jl, Photoshop and ExtendScript run a .jsx,
+// WinGHCi a .hs, and a media player such as VLC reads a sound or a video by
+// its content, a playlist naming another computer's share among them; .ts and
+// .mts are MPEG transport streams as well as TypeScript), and .zip, which
+// Explorer shows as a folder without the folder check and other systems
+// unpack.
+var openViews = map[string]bool{}
 
 func init() {
 	for _, ext := range strings.Fields(`
@@ -38,26 +43,146 @@ func init() {
 		.tsx .cts .mjs .cjs .vue .svelte .astro .ex .exs .erl .ml .clj .r
 		.png .jpg .jpeg .gif .webp .bmp .ico .tif .tiff .heic .heif .avif
 		.pdf`) {
-		windowsViews[ext] = true
+		openViews[ext] = true
 	}
 }
 
+// extViewed: ext (with its dot) is one openViews lists. One holding a byte
+// beyond ASCII is not, whatever it looks like: Windows folds case its own way
+// (U+017F, a long s, is an S to it, not to strings.ToLower), and macOS
+// matches a type by a name folded and normalized its own way.
+func extViewed(ext string) bool {
+	for i := 0; i < len(ext); i++ {
+		if ext[i] >= 0x80 {
+			return false
+		}
+	}
+	return openViews[strings.ToLower(ext)]
+}
+
 // windowsMayRun: Windows may run the file name when it opens it, unless its
-// extension is one it opens to show (windowsViews). An extension holding a
-// letter beyond ASCII may run too, whatever it looks like: Windows folds
-// case its own way (U+017F, a long s, is an S to it, not to strings.ToLower).
-// A name with no extension makes Windows ask which program to open it with.
+// extension is one it opens to show (extViewed). A name with no extension
+// makes Windows ask which program to open it with.
 func windowsMayRun(name string) bool {
 	ext := filepath.Ext(name)
 	if ext == "" {
 		return false
 	}
-	for i := 0; i < len(ext); i++ {
-		if ext[i] >= 0x80 {
-			return true
+	return !extViewed(ext)
+}
+
+// openMayRun: opening name, a file or a folder of mode, may make the system
+// run it as a program, so files/open-local asks first (run). Windows keeps
+// the rules of files/open-windows (windowsMayRun, windowsFolderMayRun).
+// macOS and Linux are stricter, since they run what Windows asks about: a
+// name with no extension (macOS opens a Unix program in Terminal, which runs
+// it), a file with any execute bit, whatever its extension, and an extension
+// not in openViews (.desktop, .command, .webloc...). On macOS every folder
+// with an extension asks too: LaunchServices takes many such folders for a
+// bundle (an app, a plug-in) and runs it, and a list of bundle extensions
+// would miss some.
+func openMayRun(goos, name string, mode fs.FileMode) bool {
+	if goos == "windows" {
+		if mode.IsDir() {
+			return windowsFolderMayRun(name)
+		}
+		return windowsMayRun(name)
+	}
+	ext := filepath.Ext(name)
+	if mode.IsDir() {
+		return goos == "darwin" && ext != ""
+	}
+	return ext == "" || mode&0o111 != 0 || !extViewed(ext)
+}
+
+// windowsRootReadsAsIs: root, a pane root on Windows itself, is a full drive
+// path (C:\x) or a share (\\host\share\x) whose names Windows reads as
+// they are (windowsReadsAsIs, a backslash separating): never a device or
+// \\?\ path, a drive-relative one (C:x), a stream, or a name losing a
+// trailing dot or space.
+func windowsRootReadsAsIs(root string) bool {
+	var rest string
+	switch {
+	case len(root) >= 3 && (root[0]|0x20) >= 'a' && (root[0]|0x20) <= 'z' && root[1] == ':' && root[2] == '\\':
+		rest = root[3:]
+	case strings.HasPrefix(root, `\\`):
+		rest = root[2:]
+		// A host and a share at least
+		if host, share, ok := strings.Cut(rest, `\`); !ok || host == "" || strings.SplitN(share, `\`, 2)[0] == "" {
+			return false
+		}
+	default:
+		return false
+	}
+	if rest == "" {
+		return true
+	}
+	if strings.Contains(rest, "/") {
+		return false
+	}
+	for _, c := range strings.Split(rest, `\`) {
+		if c == "" || c == "." || c == ".." {
+			return false
 		}
 	}
-	return !windowsViews[strings.ToLower(ext)]
+	return windowsReadsAsIs(strings.ReplaceAll(rest, `\`, "/"))
+}
+
+// windowsShowReaches reports whether Explorer reaches out of the folders it
+// shows (folderReaches) when it opens rel under the pane root root, a folder
+// when dir, or with sel shows rel selected in the folder holding it: a shell
+// object on the way that holds a shortcut (shellsOnWayReach), the folder
+// Explorer lists (rel itself, or the one holding it), and the folders its
+// navigation pane shows on the way there (ancestorsReach). Selecting the
+// root lists the folder above it, read as a root of its own. thumbs: see
+// folderReaches.
+func windowsShowReaches(root, rel string, dir, sel, thumbs bool) (bool, error) {
+	rt, err := os.OpenRoot(root)
+	if err != nil {
+		return false, err
+	}
+	defer rt.Close()
+	if reaches, err := shellsOnWayReach(rt, root, rel); reaches || err != nil {
+		return reaches, err
+	}
+	switch {
+	case sel && rel == ".":
+		above, err := os.OpenRoot(filepath.Dir(root))
+		if err != nil {
+			return false, err
+		}
+		defer above.Close()
+		seen := 0
+		return folderShows(above, ".", filepath.Base(root), &seen, windowsReaches, thumbs)
+	case sel:
+		// The item itself, a shell object, is left to run
+		parent, seen := filepath.Dir(rel), 0
+		if reaches, err := folderShows(rt, parent, filepath.Base(rel), &seen, windowsReaches, thumbs); reaches || err != nil || parent == "." {
+			return reaches, err
+		}
+		return ancestorsReach(rt, parent)
+	case dir && rel == ".":
+		return folderReaches(rt, ".", thumbs)
+	case dir:
+		if reaches, err := folderReaches(rt, rel, thumbs); reaches || err != nil {
+			return reaches, err
+		}
+		return ancestorsReach(rt, rel)
+	}
+	return false, nil
+}
+
+// checkReaches refuses a folder Explorer would reach out of while it shows
+// it (folderReaches, ancestorsReach); an error reading it refuses it too.
+func checkReaches(reaches bool, err error) error {
+	if err != nil {
+		log.Printf("files open: %v", err)
+		return errWSLReaches
+	}
+	if reaches {
+		return errWSLReaches
+	}
+	return nil
 }
 
 // windowsFolderMayRun: a folder named like x.{CLSID} is a shell object to

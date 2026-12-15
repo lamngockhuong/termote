@@ -362,7 +362,12 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   (429 `desktop_feed_busy`). The handler clears the 60 s read deadline, gives each line a 10 s write
   deadline (a reader that stopped reading is dropped rather than holding the handler in a write) and
   ends when shutdown starts (`RegisterOnShutdown`), so it never holds `srv.Shutdown`. A connected reader makes the push watcher
-  read the panes as a Web Push subscription does; it starts with a feed and no push store
+  read the panes as a Web Push subscription does; it starts with a feed and no push store.
+  `POST /api/mux/panes/{id}/files/open-local` is the second route that answers on this socket only
+  (501 `unavailable` elsewhere, the bridge included, and on a server under WSL or in a container):
+  it answers the absolute path of a checked file or folder for the app to open with the system's app
+  (Opening a file with the system's app in [files-read](files-read.md)); the tree's `localOpen` says
+  so only here
 - **Server profiles** (`GET /api/mux/debug/profile`, `server/debug_profile.go`, `termote debug profile`,
   `server/cli_debug.go`): the server's Go profiles (cpu, heap, goroutine, allocs), for measuring what it spends
   CPU and memory on. Only a request that arrived on the CLI local socket gets one: over TCP, the desktop socket

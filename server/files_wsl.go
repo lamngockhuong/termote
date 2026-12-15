@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -187,13 +188,17 @@ type openWindowsRequest struct {
 	Reveal bool   `json:"reveal"`
 	// Run: the user confirmed that Windows runs this file as a program
 	Run bool `json:"run"`
+	// Select: Explorer shows the folder holding the item, the item
+	// selected, instead of opening it
+	Select bool `json:"select"`
 }
 
 // handleOpenWindows serves POST files/open-windows?root=: Windows opens a
 // file or folder under the root with its default program (a page in the
-// browser, a folder in Explorer), on the machine the server runs on: never
-// for another Termote over the machine bridge, whose user sits elsewhere.
-// writeGuard has refused a cross-site or non-JSON POST already.
+// browser, a folder in Explorer), or with select shows it in the folder
+// holding it, on the machine the server runs on: never for another Termote
+// over the machine bridge, whose user sits elsewhere. writeGuard has refused
+// a cross-site or non-JSON POST already.
 func (f *filesAPI) handleOpenWindows(w http.ResponseWriter, r *http.Request) {
 	var in openWindowsRequest
 	req, cancel, ok := f.startJSONWrite(w, r, "files open-windows", &in)
@@ -218,16 +223,26 @@ func (f *filesAPI) handleOpenWindows(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	by, via := auditWho(r)
+	kv := []any{"path", filepath.ToSlash(rel)}
+	if in.Select {
+		kv = append(kv, "select", true)
+	}
 	if in.Run {
-		auditf("open-windows", "path", filepath.ToSlash(rel), "run", true, "by", by, "via", via)
-	} else {
-		auditf("open-windows", "path", filepath.ToSlash(rel), "by", by, "via", via)
+		kv = append(kv, "run", true)
+	}
+	auditf("open-windows", append(kv, "by", by, "via", via)...)
+	args := []string{winPath}
+	if in.Select {
+		// Two arguments: WSL quotes one holding a space whole, and Explorer
+		// ignores a quoted "/select,<path>"; `/select, "C:\a b"` it reads.
+		// windowsReadsAsIs refused a comma or a quote in the path.
+		args = []string{"/select,", winPath}
 	}
 	ctx, stop := context.WithTimeout(context.Background(), wslTimeout)
 	defer stop()
 	// explorer.exe exits 1 when it handed the file on, as when it did not:
 	// only a program that never ran is an error.
-	if _, err := wslRun(ctx, f.wsl.explorer, winPath); err != nil {
+	if _, err := wslRun(ctx, f.wsl.explorer, args...); err != nil {
 		var exit *exec.ExitError
 		if !errors.As(err, &exit) {
 			f.error(w, "files open-windows", err)
@@ -239,8 +254,10 @@ func (f *filesAPI) handleOpenWindows(w http.ResponseWriter, r *http.Request) {
 
 // checkOpenWindows checks rel under root as a download does, a folder
 // allowed too: not denied, no symlink or junction on the way or at the end,
-// a sensitive name only with reveal, a file Windows runs only with run, and
-// a path Windows reads as this one. It answers the Windows path to open.
+// a sensitive name only with reveal, a file Windows runs only with run
+// (select shows a file without opening it), a path Windows reads as this
+// one, and no folder Explorer shows reaching out (windowsShowReaches). It
+// answers the Windows path to open.
 func (f *filesAPI) checkOpenWindows(root filesRoot, in openWindowsRequest) (string, string, error) {
 	rel, err := cleanRelPath(in.Path)
 	if err != nil {
@@ -257,66 +274,22 @@ func (f *filesAPI) checkOpenWindows(root filesRoot, in openWindowsRequest) (stri
 	if f.createDenied(root, rel) {
 		return "", "", errCreateNotAllowed
 	}
+	dir := true
 	if rel != "." {
-		rt, err := os.OpenRoot(root.Root)
+		fi, err := f.lstatOpen(root, rel, in.Reveal)
 		if err != nil {
 			return "", "", err
 		}
-		defer rt.Close()
-		parent, err := f.walkParents(rt, root, filepath.Dir(rel), false)
-		if err != nil {
-			return "", "", deleteError(err)
-		}
-		defer parent.Close()
-		fi, err := parent.Lstat(filepath.Base(rel))
-		if err != nil {
-			return "", "", deleteError(err)
-		}
-		if fi.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0 {
-			return "", "", errCreateSymlink
-		}
-		if !fi.Mode().IsRegular() && !fi.IsDir() {
-			return "", "", errWSLNotFile
-		}
-		if sensitivePath(root.Root, rel) && !in.Reveal {
-			return "", "", errWSLSensitive
-		}
-		shells := shellFoldersOnWay(root.Root, rel)
-		if !in.Run && (len(shells) > 0 || fi.Mode().IsRegular() && windowsMayRun(rel) || fi.IsDir() && windowsFolderMayRun(rel)) {
+		dir = fi.IsDir()
+		if !in.Run && (fi.Mode().IsRegular() && !in.Select && windowsMayRun(rel) || dir && windowsFolderMayRun(rel)) {
 			return "", "", errWSLRuns
 		}
-		// walkParents closed rt; links are followed within the pane root.
-		up, err := os.OpenRoot(root.Root)
-		if err != nil {
-			return "", "", err
-		}
-		defer up.Close()
-		if err := checkReaches(shellsOnWayReach(up, root.Root, rel)); err != nil {
-			return "", "", err
-		}
-		if fi.IsDir() {
-			if err := checkReaches(folderReaches(up, rel, thumbs)); err != nil {
-				return "", "", err
-			}
-			if err := checkReaches(ancestorsReach(up, rel)); err != nil {
-				return "", "", err
-			}
-		}
-	} else {
-		rt, err := os.OpenRoot(root.Root)
-		if err != nil {
-			return "", "", err
-		}
-		defer rt.Close()
-		if !in.Run && len(shellFoldersOnWay(root.Root, ".")) > 0 {
-			return "", "", errWSLRuns
-		}
-		if err := checkReaches(shellsOnWayReach(rt, root.Root, ".")); err != nil {
-			return "", "", err
-		}
-		if err := checkReaches(folderReaches(rt, ".", thumbs)); err != nil {
-			return "", "", err
-		}
+	}
+	if !in.Run && len(shellFoldersOnWay(root.Root, rel)) > 0 {
+		return "", "", errWSLRuns
+	}
+	if err := checkReaches(windowsShowReaches(root.Root, rel, dir, in.Select, thumbs)); err != nil {
+		return "", "", err
 	}
 	winPath := f.wsl.windowsPath(abs)
 	// Never a switch of explorer.exe, nor a line break in its command line
@@ -324,28 +297,50 @@ func (f *filesAPI) checkOpenWindows(root filesRoot, in openWindowsRequest) (stri
 		return "", "", errWSLNotFile
 	}
 	// On a Windows drive, an NT link may show to Linux as a plain file:
-	// Windows answers for it (the distribution's share shows Linux's view).
-	if !strings.HasPrefix(winPath, `\\`) {
+	// Windows answers for it (the distribution's share shows Linux's view),
+	// about the folder Explorer lists when it selects the item in it.
+	shown := winPath
+	if in.Select {
+		shown = f.wsl.windowsPath(path.Dir(abs))
+	}
+	if !strings.HasPrefix(shown, `\\`) {
 		ctx, cancel := context.WithTimeout(context.Background(), wslTimeout)
 		defer cancel()
-		if err := checkReaches(f.wsl.windowsLinks(ctx, winPath)); err != nil {
+		if err := checkReaches(f.wsl.windowsLinks(ctx, shown)); err != nil {
 			return "", "", err
 		}
 	}
 	return rel, winPath, nil
 }
 
-// checkReaches refuses a folder Explorer would reach out of while it shows
-// it (folderReaches, ancestorsReach); an error reading it refuses it too.
-func checkReaches(reaches bool, err error) error {
+// lstatOpen reads rel under root, not the root itself, as a download does:
+// no symlink or junction on the way (walkParents) or at the end, only a
+// file or a folder, a sensitive name only with reveal.
+func (f *filesAPI) lstatOpen(root filesRoot, rel string, reveal bool) (fs.FileInfo, error) {
+	rt, err := os.OpenRoot(root.Root)
 	if err != nil {
-		log.Printf("files open-windows: %v", err)
-		return errWSLReaches
+		return nil, err
 	}
-	if reaches {
-		return errWSLReaches
+	defer rt.Close()
+	parent, err := f.walkParents(rt, root, filepath.Dir(rel), false)
+	if err != nil {
+		return nil, deleteError(err)
 	}
-	return nil
+	defer parent.Close()
+	fi, err := parent.Lstat(filepath.Base(rel))
+	if err != nil {
+		return nil, deleteError(err)
+	}
+	if fi.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0 {
+		return nil, errCreateSymlink
+	}
+	if !fi.Mode().IsRegular() && !fi.IsDir() {
+		return nil, errWSLNotFile
+	}
+	if sensitivePath(root.Root, rel) && !reveal {
+		return nil, errWSLSensitive
+	}
+	return fi, nil
 }
 
 // wslTreeFields fills what the tree answer says about Windows: the root as

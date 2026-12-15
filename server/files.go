@@ -127,6 +127,9 @@ type filesAPI struct {
 	// wsl is how Windows names the files here (detectWSLWindows); zero
 	// outside WSL.
 	wsl wslWindows
+	// desktopOpen: files/open-local answers the desktop app here, a server
+	// on the host (not under WSL, not in a container: systemScope)
+	desktopOpen bool
 }
 
 // filesDenyDirs returns the directories the files routes never serve, as
@@ -197,6 +200,7 @@ func registerFilesRoutes(mux *http.ServeMux, m Mux, allowed hostAllowlist, denyD
 	mux.HandleFunc("/api/mux/panes/{id}/files/document", f.handleDocument)
 	mux.HandleFunc("/api/mux/panes/{id}/files/html", f.handleHTML)
 	mux.HandleFunc("/api/mux/panes/{id}/files/open-windows", f.handleOpenWindows)
+	mux.HandleFunc("/api/mux/panes/{id}/files/open-local", f.handleOpenLocal)
 	mux.HandleFunc("/api/mux/files/places", f.handlePlaces)
 	mux.HandleFunc("/api/mux/panes/{id}/files/mentioned", f.handleMentioned)
 	return f
@@ -533,6 +537,9 @@ type treeResponse struct {
 	// WindowsOpen: files/open-windows works for this client.
 	WindowsRoot string `json:"windowsRoot,omitempty"`
 	WindowsOpen bool   `json:"windowsOpen,omitempty"`
+	// LocalOpen: files/open-local works for this client (localOpenFor),
+	// the desktop app on this machine
+	LocalOpen bool `json:"localOpen,omitempty"`
 }
 
 func (f *filesAPI) handleTree(w http.ResponseWriter, r *http.Request) {
@@ -567,6 +574,7 @@ func (f *filesAPI) handleTree(w http.ResponseWriter, r *http.Request) {
 		res.Dir = ""
 	}
 	f.wslTreeFields(&res, req.root.Root, req.view != nil, isBridge(r.Context()))
+	res.LocalOpen = f.localOpenFor(r, req.view != nil)
 	jsonOK(w, res)
 }
 

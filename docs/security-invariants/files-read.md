@@ -636,8 +636,9 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   path through a link the tree has read) and on each regular file's row menu (a sensitive one asks
   first); never on a directory or a symlink row, never for a view-only client. Out of scope:
   directories, git versions, ranges
-- **Opening a file in Windows** (`POST files/open-windows?root=` `{path, reveal, run}`,
-  `server/files_wsl.go`): only when the server runs under WSL outside a container
+- **Opening a file in Windows** (`POST files/open-windows?root=` `{path, reveal, run, select}`,
+  `server/files_wsl.go`; its Windows checks are in `server/files_windows_checks.go`, shared with
+  files/open-local on Windows itself): only when the server runs under WSL outside a container
   (`systemScope() == "wsl"`), with WSL interop on (`WSLInterop` or `WSLInterop-late` reads
   `enabled`) and `explorer.exe` found under the drives' mount (`wslpath -u C:\` at startup, never
   `WSL_DISTRO_NAME` or `PATH`), and never over the machine bridge (`isBridge`: the user of another
@@ -658,7 +659,7 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   `reveal` → 403 `sensitive`, a regular file Windows may run as a program without `run: true` → 403
   `runs_program` (`windowsMayRun`): an allow list, not a deny list, since a deny list kept missing
   types Windows or a common program runs on open (`.sh` with Git for Windows, `.py` with the `py`
-  launcher, `.wsb`, a theme, a disk image). Only an extension in `windowsViews` (text and code,
+  launcher, `.wsb`, a theme, a disk image). Only an extension in `openViews` (text and code,
   `.pdf`, pictures; compared in ASCII lower case) opens without asking. Left out, so
   asked about: a type whose program acts on what the file says as it opens it (Office, ODF and
   `.rtf` fetch a remote template, Excel opens `.csv`/`.tsv`, an `.xml` names the Office program, a
@@ -716,19 +717,78 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   `\\wsl.localhost` was asked about, one under `/mnt/c` ran at once), so Termote asks itself. The Windows path is built from the absolute
   path (`/mnt/<x>/…` → `X:\…`, else the distribution's share from `wslpath -w /`) and refused (400
   `not_file`) when it is empty or holds NUL, a line break or `"`; `explorer.exe` runs with it as its only argv entry (never a shell, `cmd.exe` or
-  `start`), cwd `/`, a 10 s timeout, its exit status ignored (it exits 1 on success); a program that
+  `start`), or with `select: true` with two, `/select,` then the path (Explorer shows the folder holding
+  it, the item selected: WSL interop quotes an argument holding a space whole, and Explorer ignores a
+  quoted `"/select,<path>"`, checked on Windows 11; `/select, "C:\a b\c d.txt"` selects it, the path
+  holding no `,` or `"` (`windowsReadsAsIs`)), cwd `/`, a 10 s timeout, its exit status ignored (it exits 1 on success); a program that
   never started is logged and answered as an internal error. One `audit: open-windows path by via`
-  line before the run, with `run=true` after `path` when the user said to run it. Windows then opens it with the default program for its type, on the machine
+  line before the run, with `select=true` then `run=true` after `path` when asked. `select` never
+  asks about the file as a program (it is shown, not opened), but a directory named like a shell
+  object and a path through one still ask, and the folder checks above apply to the folder Explorer
+  lists, the one holding the item (`windowsShowReaches`: its entries, the item itself left to `run`,
+  and the folders on the way to it; selecting the root lists the folder above it, read as a root of
+  its own), and on a Windows drive PowerShell is asked about that folder. Windows then opens it with the default program for its type, on the machine
   the server runs on: a full client can run a Windows program this way, as it can from its shell.
   The tree answer carries `windowsRoot` (the root as Windows names it, also to a view-only client:
   it already gets `root`) and `windowsOpen` (full role and the route usable), neither over the
   machine bridge. The PWA offers Copy
   Windows path on every row and tab menu, and Open in Windows on a file's or folder's row and on a
-  tab of the current root, never for a sensitive file not shown nor for a path through a link. On
+  tab of the current root, never for a sensitive file not shown nor for a path through a link (it
+  offers no `select` yet). On
   `runs_program` it asks first ("Run this file as a program?", naming the file and that Windows
   runs it with the Windows account's access; Run and Cancel, Cancel focused), then sends the same
   request with `run: true` once; Cancel sends nothing. `windows_name` shows that the path has a
   character Windows reads differently
+- **Opening a file with the system's app** (`POST files/open-local?root=` `{path, reveal, run,
+  select}`, `server/files_open_local.go`): the desktop app opens a file or folder under the pane
+  root with the system's default app, or shows it selected in the file manager (`select`), on the
+  machine both run on. The server checks the path and answers where it is; it runs nothing (it runs
+  as a service, which may lack the graphical session's environment; the app is in that session). It
+  answers only a request on the desktop socket (`isDesktopSocket`, see Desktop socket in
+  [access](access.md)), never over the machine bridge (`isBridge`), and only on a server on the host
+  (`systemScope() == "host"`, read once at startup: under WSL the path names a Linux file, which
+  files/open-windows opens; a container opens no desktop socket); otherwise 501 `unavailable`, so a
+  browser over TCP, another Termote's user and the app in WSLg never get a path from it.
+  `startJSONWrite` (POST, `root` required, `writeGuard`, `requireWriteRole`: a view-only client gets
+  403 `view_only`), one of the 4 `files/raw` slots (429 `busy`, no wait). The path, in
+  files/open-windows' order: `cleanRelPath` (`.` is the root); an absolute path holding NUL or a line
+  break → 400 `not_file`; on Windows the root must be a full drive path (`X:\…`) or a share
+  (`\\host\share\…`), no `\\?\` or device path, and its names past that, and the part under it
+  (never the absolute path: every one holds `:` and `\`), must read as they are
+  (`windowsRootReadsAsIs`, `windowsReadsAsIs`), else 400 `windows_name`; `createDenied` → 403
+  `not_allowed`; `walkParents` and the entry's `Lstat` (`lstatOpen`, shared with files/open-windows:
+  link or junction → 403 `symlink`, missing → 404, only a regular file or a directory, else 400
+  `not_file`); the root itself, resolved already, must still be a directory (a link or a file
+  swapped in → 403 `symlink`); a sensitive name without `reveal` → 403 `sensitive`. Then, unless
+  `select` (shown, not opened) or `run: true`, an item the system may run as a program → 403
+  `runs_program` (`openMayRun`): on Windows `windowsMayRun` and `windowsFolderMayRun` as for
+  files/open-windows; on macOS and Linux, stricter, since they run what Windows only asks about: a
+  name with no extension (macOS opens a Unix program in Terminal, which runs it), a regular file with
+  any execute bit whatever its extension, an extension not in `openViews` or holding a byte beyond
+  ASCII (`.desktop`, `.command`, `.tool`, `.terminal`, `.fileloc`, `.webloc`, `.inetloc`, `.html`...
+  all ask), and on macOS every directory with an extension (LaunchServices takes many such folders
+  for a bundle and runs it; an allow list of none rather than a list of bundle extensions). On
+  Windows itself the rest of files/open-windows' checks apply too: a directory named like a shell
+  object or a path through one asks (`select` included: Explorer runs the handler to show it), and
+  `windowsShowReaches` refuses (403 `folder_reaches`) the folder Explorer lists (the folder opened,
+  or with `select` the one holding the item; the root's parent when the root is selected) and the
+  folders its navigation pane shows on the way, each as files/open-windows checks them, a subfolder's
+  links included (Go reads a junction as it is, so nothing is asked of PowerShell); and the item and
+  every folder above it up to its drive or share must not be a symbolic link or a junction, read
+  from its reparse tag on a handle opened with `FILE_FLAG_OPEN_REPARSE_POINT` (`windowsLinksOnWay`;
+  a folder above the root was never resolved by the server; other reparse points, OneDrive's
+  placeholders among them, are not links), else 403 `folder_reaches`; an error reading any of these
+  refuses too. One `audit: open-local path by via` line, with `select=true` then `run=true` after
+  `path` when asked, before the answer. The answer is `{path, abs, kind, id}`: `abs` the absolute
+  path on this machine, `kind` `file` or `dir`, `id` the item itself, decimal `<device>:<inode>` from
+  the `Lstat` on Unix, `<volume serial>:<file index>` on Windows from a handle opened on the item
+  itself (a reparse point there now → 403 `symlink`): the app compares it with its own read of
+  `abs` right before it opens it, so a path swapped for a link or another item since is not opened;
+  what changes after that read is not covered: a folder's
+  contents (a `desktop.ini` added since, a bundle's `Contents/`), a file's contents or, on macOS,
+  its extended attributes, and a file manager drawing thumbnails reads the files it shows, as it
+  does when the user opens that folder. The tree answer carries `localOpen` (`localOpenFor`: the
+  desktop socket, not the bridge, not a view-only client, a server on the host)
 - **Reading a document to preview** (`GET files/document?root=&path=&reveal=`,
   `server/files_document.go`): the bytes of a `.pdf`, `.xlsx` or `.docx` under the pane root, for
   the PWA to parse in a worker. Read like `files/raw`'s worktree file: `begin`, `viewHides` (a
