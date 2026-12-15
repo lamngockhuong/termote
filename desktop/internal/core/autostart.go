@@ -324,10 +324,14 @@ func desktopExecArg(path string) string {
 // desktopString is s as a value of the string type: \ escaped.
 func desktopString(s string) string { return strings.ReplaceAll(s, `\`, `\\`) }
 
+// unixAbs reports whether p is an absolute path as Linux and macOS read it,
+// on every OS the tests run on: the formats that name it are theirs.
+func unixAbs(p string) bool { return strings.HasPrefix(p, "/") }
+
 // desktopEntry is the autostart file that runs path hidden. TryExec makes
 // the session skip it once the file is gone.
 func desktopEntry(path string) ([]byte, error) {
-	if hasControl(path) || !filepath.IsAbs(path) {
+	if hasControl(path) || !unixAbs(path) {
 		return nil, errAutostartPath
 	}
 	var b bytes.Buffer
@@ -440,7 +444,7 @@ const launchAgentLabel = "app.ohnice.termote.autostart"
 // executable (not through open(1), which would show the window), once at
 // login, never again when it ends.
 func launchAgentPlist(exe string) ([]byte, error) {
-	if hasControl(exe) || !filepath.IsAbs(exe) {
+	if hasControl(exe) || !unixAbs(exe) {
 		return nil, errAutostartPath
 	}
 	var b bytes.Buffer
