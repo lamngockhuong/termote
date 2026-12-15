@@ -158,13 +158,6 @@ func (fx *downloadFixture) open(body any, a *authInfo) *http.Response {
 	return serve(fx.mux, req).Result()
 }
 
-func errorCode(t *testing.T, res *http.Response) string {
-	t.Helper()
-	var body struct{ Code string }
-	json.NewDecoder(res.Body).Decode(&body)
-	return body.Code
-}
-
 func TestFilesOpenWindows(t *testing.T) {
 	fx, calls := newOpenFixture(t)
 	logs := captureLog(t)
@@ -455,6 +448,58 @@ func TestFilesOpenWindowsAsksWindowsForLinks(t *testing.T) {
 	fx.write(t, "it's $(x).txt", "x")
 	if res := fx.open(openWindowsRequest{Path: "it's $(x).txt"}, full); res.StatusCode != 200 || (*calls)[0] != `ps C:\repo\it's $(x).txt` {
 		t.Errorf("quoted name = %d, %q", res.StatusCode, *calls)
+	}
+}
+
+// Select shows the item in the folder holding it: explorer.exe gets
+// "/select," and the path as two arguments (WSL quotes one holding a space
+// whole, and Explorer ignores a quoted "/select,<path>"), the file is not
+// asked about as a program, and the folder Explorer lists is checked.
+func TestFilesOpenWindowsSelect(t *testing.T) {
+	fx, calls := newOpenFixture(t)
+	logs := captureLog(t)
+	full := &authInfo{Kind: authSession, Role: roleFull}
+	fx.write(t, "site/a b.md", "x")
+	fx.write(t, "tool.cmd", "x")
+	fx.write(t, "lnk/a.txt", "x")
+	fx.write(t, "lnk/b.lnk", "x")
+	fx.write(t, ".env", "K=v")
+	exe := "/mnt/c/Windows/explorer.exe /select, "
+	share := `\\wsl.localhost\Ubuntu` + strings.ReplaceAll(fx.root, "/", `\`)
+	for path, want := range map[string]string{
+		"site/a b.md": share + `\site\a b.md`,
+		"tool.cmd":    share + `\tool.cmd`,
+		"site":        share + `\site`,
+		".":           share,
+	} {
+		*calls = nil
+		res := fx.open(openWindowsRequest{Path: path, Select: true}, full)
+		if res.StatusCode != 200 {
+			t.Fatalf("%s = %d %s", path, res.StatusCode, errorCode(t, res))
+		}
+		if len(*calls) != 1 || (*calls)[0] != exe+want {
+			t.Errorf("%s ran %q, want %q", path, *calls, exe+want)
+		}
+	}
+	if !strings.Contains(logs.String(), `audit: open-windows path="tool.cmd" select="true" by=`) {
+		t.Errorf("no select in the audit line:\n%s", logs)
+	}
+	*calls = nil
+	for path, code := range map[string]string{"lnk/a.txt": "folder_reaches", ".env": "sensitive"} {
+		if res := fx.open(openWindowsRequest{Path: path, Select: true}, full); res.StatusCode != 403 || errorCode(t, res) != code {
+			t.Errorf("select %s = %d, want %s", path, res.StatusCode, code)
+		}
+	}
+	if len(*calls) != 0 {
+		t.Errorf("ran %q", *calls)
+	}
+	// On a drive, Windows is asked about the folder it lists
+	dfx, dcalls := newDriveOpenFixture(t, "none", false)
+	if res := dfx.open(openWindowsRequest{Path: "d/b.txt", Select: true}, full); res.StatusCode != 200 {
+		t.Fatalf("drive select = %d %s", res.StatusCode, errorCode(t, res))
+	}
+	if want := []string{`ps C:\repo\d`, `/x/explorer.exe /select, C:\repo\d\b.txt`}; strings.Join(*dcalls, "|") != strings.Join(want, "|") {
+		t.Errorf("drive select calls %q, want %q", *dcalls, want)
 	}
 }
 

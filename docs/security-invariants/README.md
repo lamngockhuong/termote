@@ -121,6 +121,7 @@ Covers Files/Changes, Places, previews, the editor, state kept on the device, do
 - Files/Changes state kept on the device
 - Downloading a file
 - Opening a file in Windows
+- Opening a file with the system's app
 - Reading a document to preview
 - Previewing an HTML file
 - Office and PDF previews

@@ -697,7 +697,9 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 		// snapshot runs before the routes serve, so nothing reads it yet.
 		h.roots = files.roots
 	}
-	files.wsl = detectWSLWindows(systemScope())
+	scope := systemScope()
+	files.wsl = detectWSLWindows(scope)
+	files.desktopOpen = scope == scopeHost
 	if cfg.TrashDir != "" {
 		var err error
 		if files.trash, err = newTrashStore(cfg.TrashDir); err != nil {
