@@ -243,6 +243,35 @@ chỗ bạn đang đọc, phần sửa dở chưa lưu cũng còn nguyên.
   cho tới khi đóng tab.
 - Tab chỉ nằm trong bộ nhớ của trang: tải lại ứng dụng là không còn tab nào.
 
+## Đi tới định nghĩa
+
+Trên máy tính dùng chuột, giữ Ctrl (Cmd trên Mac) và bấm vào một tên trong file Go, JavaScript,
+TypeScript hay Python để tới chỗ tên đó được khai báo. Cách này dùng được cả khi file đang hiện
+dạng mã nguồn lẫn khi đang sửa. Trong lúc giữ phím, tên nằm dưới con trỏ chuột được gạch chân.
+
+- Tên khai báo ngay trong file, như biến cục bộ, tham số hay một hàm của file, được tìm thấy ngay,
+  không cần tìm kiếm.
+- Nếu không, Termote tìm trong các file của pane một dòng khai báo tên đó, dùng cùng cách tìm và
+  cùng các thư mục bị bỏ qua như [Tìm trong nội dung file](#tìm-trong-nội-dung-file). Termote đọc
+  10 file đầu tiên tìm được và chỉ giữ các khai báo thật. File mà tên được import từ đó đứng đầu,
+  rồi tới các file cùng thư mục (một package Go), file test xếp sau cùng.
+- Có một khai báo thì file mở ngay tại dòng đó, trong tab hiện tại. Có nhiều khai báo thì một danh
+  sách hiện ra: bấm vào một mục, hoặc chọn bằng ↑/↓ rồi Enter; Escape để đóng. File nằm ngoài 10
+  file đầu được gắn nhãn `chưa xác nhận`: dòng của nó khớp với tìm kiếm nhưng chưa được đọc lại
+  để chắc chắn là khai báo. Nếu chỉ có một chỗ và chỗ đó chưa xác nhận, Termote vẫn hiện nó trong
+  danh sách chứ không mở ngay.
+- Không có khai báo nào thì Termote báo `Không tìm thấy định nghĩa của <tên>`. Khi server đang bận
+  với các lượt tìm khác, thông báo là `Server đang bận, hãy thử lại sau giây lát`.
+- **Quay lại và Đi tới**: Alt+← và Alt+→ (trên Mac là Ctrl+- và Ctrl+Shift+-) đưa bạn về chỗ vừa
+  xem rồi đi tới lại, trong cùng một file hay giữa các file. Nút Back trên thanh của file cũng quay
+  lại được. File còn thay đổi chưa lưu không bao giờ bị che mất: rời khỏi nó thì file kia mở trong
+  một tab riêng.
+- Đây là tìm kiếm, không phải language server. Termote không biết kiểu dữ liệu, nên với `obj.name`
+  danh sách gồm mọi thành viên tên `name`, các thành viên trong file hiện tại đứng trước. Tên khai
+  báo ngoài thư mục của pane, như trong thư viện chuẩn hay `node_modules`, sẽ không tìm thấy.
+  Termote không chạy bất cứ thứ gì trong dự án.
+- Trên điện thoại hay máy tính bảng cảm ứng, chạm vào tên vẫn như trước.
+
 ## Danh sách file bên cạnh file đang mở
 
 Khi đang mở một file, cây thư mục vẫn nằm bên trái file, kèm công tắc **File | Tìm**, nên muốn mở

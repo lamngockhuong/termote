@@ -2376,16 +2376,20 @@ The pencil button (**Edit**) in a text file’s bar turns its text into an edito
 
 On a computer with a mouse the editor shows line numbers and colors the code, and has the keys below. On a phone or a touch tablet the text is in a plain text box, as it always was. If the editor cannot load (the connection dropped), the plain text box takes its place with `Could not load the editor` and **Retry**: what you typed is kept either way.
 
-| Keys                                               | What they do                                                        |
-| -------------------------------------------------- | ------------------------------------------------------------------- |
-| Ctrl+S (Cmd+S on a Mac)                            | Save                                                                |
-| Ctrl+F (Cmd+F on a Mac)                            | Find in the file; Enter or F3 goes to the next match, Escape closes |
-| Ctrl+H                                             | Find and replace (Cmd+Alt+F too on a Mac)                           |
-| Ctrl+G                                             | Go to a line                                                        |
-| Ctrl+D (Cmd+D on a Mac)                            | Select the next occurrence of the selection                         |
-| Alt+drag, Ctrl+Alt+↑/↓ (Cmd+Alt+↑/↓ on a Mac)      | Several cursors                                                     |
-| Ctrl+Z, Ctrl+Shift+Z (Cmd+Z, Cmd+Shift+Z on a Mac) | Undo, redo                                                          |
-| Tab, Shift+Tab                                     | Indent, unindent                                                    |
+| Keys                                                     | What they do                                                                                        |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Ctrl+S (Cmd+S on a Mac)                                  | Save                                                                                                |
+| Ctrl+F (Cmd+F on a Mac)                                  | Find in the file; Enter or F3 goes to the next match, Escape closes                                 |
+| Ctrl+H                                                   | Find and replace (Cmd+Alt+F too on a Mac)                                                           |
+| Ctrl+G                                                   | Go to a line                                                                                        |
+| Ctrl+D (Cmd+D on a Mac)                                  | Select the next occurrence of the selection                                                         |
+| Alt+click, Alt+drag, Ctrl+Alt+↑/↓ (Cmd+Alt+↑/↓ on a Mac) | Several cursors: Alt+click adds one, Alt+drag a rectangle                                           |
+| Ctrl+click (Cmd+click on a Mac)                          | Go to where the name is declared (see [Going to a Definition](/usage/files/#going-to-a-definition)) |
+| Alt+←, Alt+→ (Ctrl+-, Ctrl+Shift+- on a Mac)             | Back to where you were, forward again                                                               |
+| Ctrl+Z, Ctrl+Shift+Z (Cmd+Z, Cmd+Shift+Z on a Mac)       | Undo, redo                                                                                          |
+| Tab, Shift+Tab                                           | Indent, unindent                                                                                    |
+
+Ctrl+click no longer adds a cursor, in any file: Alt+click does. In a Go, JavaScript, TypeScript or Python file, Ctrl+click goes to a definition instead. Alt+drag keeps the cursors you already have and adds the rectangle.
 
 Ctrl+H and Ctrl+G are the Ctrl key on a Mac too: Cmd+H hides the browser there, and Cmd+G finds the next match. Tab indents inside the editor; to move the focus out with the keyboard, press Ctrl+M (Shift+Alt+M on a Mac), then Tab. Font size, tab size, line wrapping and Vim keys are in Settings → Files (see [Settings](/usage/settings/#editor)). With Vim keys on, the keys are Vim’s (`/` finds, `:w` saves), except Ctrl+S, which still saves.
 
@@ -2937,6 +2941,20 @@ Opening a file keeps the ones already open: each has a tab, and going back to a 
 * When the pane moves to another directory, the tabs opened in the old one close. Tabs with unsaved changes ask first: **Discard and close** drops the changes, **Keep** leaves them open so you can copy their text (they can no longer be saved).
 * A file that may contain secrets asks again in every new tab. A tab where you chose to show it keeps it shown until the tab closes.
 * Tabs live only in the page’s memory: reloading the app starts with none.
+
+## Going to a Definition
+
+[Section titled “Going to a Definition”](#going-to-a-definition)
+
+On a computer with a mouse, Ctrl+click (Cmd+click on a Mac) on a name in a Go, JavaScript, TypeScript or Python file goes to where that name is declared. It works on a file shown as code and in the editor. While the key is held, the name under the pointer is underlined.
+
+* A name declared in the same file, such as a local variable, a parameter or a function of the file, is found at once, without a search.
+* Otherwise Termote searches the pane’s files for a line that declares the name, with the same search and skipped folders as [Searching File Contents](#searching-file-contents). It reads the first 10 files found and keeps only the real declarations. The file the name is imported from comes first, then the files of the same folder (a Go package), then test files.
+* One declaration opens at its line, in the same tab. Several show a list: pick one with a click, or with ↑/↓ and Enter; Escape closes it. A file past the first 10 is marked `not checked`: its line matched the search, but was not read again to confirm it. A single place that is not checked is shown in the list too, rather than opened.
+* No declaration found shows `No definition of <name> found`. When the server is busy with other searches, `The server is busy; try again in a moment`.
+* **Back and Forward**: Alt+← and Alt+→ (Ctrl+- and Ctrl+Shift+- on a Mac) go back to where you were and forward again, in the same file or between files. Back in the file’s bar goes back too. A file with unsaved changes is never hidden: going away from it opens the other file in a tab of its own.
+* It is a search, not a language server. It does not know types, so `obj.name` lists every member called `name`, those of the file first. A name declared outside the pane’s directory, such as in the standard library or `node_modules`, is not found. Nothing in the project is run.
+* On a phone or a touch tablet, a tap does what it always did.
 
 ## The Files List Beside a File
 
@@ -3495,6 +3513,18 @@ These keys are for the editor of Files and Changes on a computer with a mouse, n
 | Ctrl+F (Cmd+F on a Mac) | Find in the file |
 | Ctrl+H                  | Find and replace |
 | Ctrl+G                  | Go to a line     |
+
+## Going to a Definition
+
+[Section titled “Going to a Definition”](#going-to-a-definition)
+
+These keys work in Files on a computer with a mouse, on a Go, JavaScript, TypeScript or Python file shown as code or being edited; the full description is in [Going to a Definition](/usage/files/#going-to-a-definition).
+
+| Keys                            | What they do                     |
+| ------------------------------- | -------------------------------- |
+| Ctrl+click (Cmd+click on a Mac) | Go to where the name is declared |
+| Alt+← (Ctrl+- on a Mac)         | Back to where you were           |
+| Alt+→ (Ctrl+Shift+- on a Mac)   | Forward again                    |
 
 ## Finding in a File
 

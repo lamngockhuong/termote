@@ -29,9 +29,15 @@ editor cannot load (the connection dropped), the plain text box takes its place 
 | Ctrl+H                                 | Find and replace (Cmd+Alt+F too on a Mac)                     |
 | Ctrl+G                                 | Go to a line                                                  |
 | Ctrl+D (Cmd+D on a Mac)                | Select the next occurrence of the selection                   |
-| Alt+drag, Ctrl+Alt+↑/↓ (Cmd+Alt+↑/↓ on a Mac)                 | Several cursors                                               |
+| Alt+click, Alt+drag, Ctrl+Alt+↑/↓ (Cmd+Alt+↑/↓ on a Mac)      | Several cursors: Alt+click adds one, Alt+drag a rectangle     |
+| Ctrl+click (Cmd+click on a Mac)        | Go to where the name is declared (see [Going to a Definition](/usage/files/#going-to-a-definition)) |
+| Alt+←, Alt+→ (Ctrl+-, Ctrl+Shift+- on a Mac) | Back to where you were, forward again                   |
 | Ctrl+Z, Ctrl+Shift+Z (Cmd+Z, Cmd+Shift+Z on a Mac)                   | Undo, redo                                                    |
 | Tab, Shift+Tab                         | Indent, unindent                                              |
+
+Ctrl+click no longer adds a cursor, in any file: Alt+click does. In a Go, JavaScript, TypeScript
+or Python file, Ctrl+click goes to a definition instead. Alt+drag keeps the cursors you already
+have and adds the rectangle.
 
 Ctrl+H and Ctrl+G are the Ctrl key on a Mac too: Cmd+H hides the browser there, and Cmd+G finds
 the next match. Tab indents inside the editor; to move the focus out with the keyboard, press
