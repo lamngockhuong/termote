@@ -626,8 +626,11 @@ Options of container up (saved apart from start's, the password too; the usernam
 Options of url (the Herdr plugin runs: url --herdr --open):
   --herdr                    The session the Herdr plugin was invoked on
   --group <id> --tab <id> [--pane <id>]   Select a session (ids of /api/mux/snapshot)
-  --view <terminal|chat|files|changes>    The view to open on it
+  --view <terminal|chat|files|changes|tasks>  The view to open on it
   --open / --copy / --qr     Open it in the browser, copy it, print a QR code
+  With web off (start --web=false) a session's link is termote://open?..., which the
+  desktop app opens (--open hands it to the system, never signing in); without a
+  session there is no link
 
 Options of pair (the code works once, for 5 minutes):
   --role <view|full>         What the device may do (default: view, which only watches)

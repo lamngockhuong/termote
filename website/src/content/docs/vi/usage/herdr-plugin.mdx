@@ -101,12 +101,14 @@ Trên Windows, hãy gán `lamngockhuong.termote.panel-windows`.
 Plugin chỉ là lớp mỏng bên trên hai lệnh mà bạn cũng có thể tự dùng:
 
 - `termote status --json` in trạng thái server thành một object JSON: `running`, `status`,
-  `version`, `backend`, `pid`, `port`, `lan`, `auth`, `tailscale`, `urls` (`local`, `lan`, `tailscale`) và
-  `supervisor`. Lệnh trả mã thoát 1 khi server không chạy.
+  `version`, `backend`, `pid`, `port`, `lan`, `auth`, `tailscale`, `urls` (`local`, `lan`, `tailscale`),
+  `web`, `appLink` và `supervisor`. Lệnh trả mã thoát 1 khi server không chạy.
 - `termote url` in liên kết: `--group`, `--tab` và `--pane` chọn phiên (ID trong
   `/api/mux/snapshot`), `--view` chọn view, còn `--herdr` lấy phiên từ ngữ cảnh plugin của
   Herdr. `--open`, `--copy` và `--qr` lần lượt mở, chép hoặc in liên kết thành mã QR. Chỉ
-  liên kết được ghi ra stdout.
+  liên kết được ghi ra stdout. Khi server chạy với `--web=false` (`web` là `false`, `appLink` là `true`), liên kết
+  của một phiên là link `termote://open?...` mà [ứng dụng desktop](/vi/installation/desktop/#mở-pane-từ-một-link) mở
+  được, và thao tác **open** mở pane đó trong ứng dụng.
 
 ```bash
 termote url --group main --tab 1          # tmux: session "main", window 1

@@ -432,3 +432,90 @@ func TestStatusReportUsesSavedUser(t *testing.T) {
 		t.Fatalf("admin accepted: %+v", r)
 	}
 }
+
+// appLink writes the form the desktop app reads, as encodeURIComponent
+// does, leaves out the default view, and refuses what the app would drop.
+func TestDeepLinkAppLink(t *testing.T) {
+	for _, c := range []struct {
+		l      deepLink
+		target string
+		want   string
+	}{
+		{deepLink{group: "g", tab: "t"}, "local", "termote://open?group=g&tab=t&target=local"},
+		{deepLink{group: "$1", tab: "@1", pane: "%2", view: "chat"}, "", "termote://open?group=%241&tab=%401&pane=%252&view=chat"},
+		{deepLink{group: "a b+c", tab: "t", view: "terminal"}, "wsl:Ubuntu", "termote://open?group=a%20b%2Bc&tab=t&target=wsl%3AUbuntu"},
+	} {
+		if got, err := c.l.appLink(c.target); err != nil || got != c.want {
+			t.Errorf("%+v %q: %q %v", c.l, c.target, got, err)
+		}
+	}
+	// Within the bound decoded, past the query's once encoded.
+	long := strings.Repeat("/", appLinkMaxValue)
+	for _, bad := range []deepLink{
+		{group: strings.Repeat("x", appLinkMaxValue+1), tab: "t"},
+		{group: "g", tab: "a\x01b"},
+		{group: "g", tab: "a\u202eb"},
+		{group: "g", tab: "t", pane: ".."},
+		{group: "g", tab: "\xff"},
+		{group: long, tab: long, pane: long, view: "files"},
+	} {
+		if got, err := bad.appLink("local"); err == nil {
+			t.Errorf("%q accepted: %q", bad.tab, got)
+		}
+	}
+}
+
+// The target is wsl:<distro> from wslpath under WSL, local elsewhere, and
+// left out under WSL when wslpath gives nothing a distro can be read from.
+func TestAppLinkTarget(t *testing.T) {
+	for _, goos := range []string{"darwin", "windows", "linux"} {
+		if got := newTestCLI(t, goos).appLinkTarget(); got != "local" {
+			t.Errorf("%s: %q", goos, got)
+		}
+	}
+	for out, want := range map[string]string{
+		"\\\\wsl.localhost\\Ubuntu\\\n": "wsl:Ubuntu",
+		"\\\\wsl$\\Debian\n":            "wsl:Debian",
+		"C:\\\n":                        "",
+		"\\\\wsl.localhost\\\n":         "",
+		"\\\\wsl.localhost\\a:b\\\n":    "",
+		"\\\\wsl.localhost\\a\\b\n":     "",
+		"\\\\wsl.localhost\\a\x1bb\n":   "",
+		"\\\\wsl.localhost\\a\rb\n":     "",
+	} {
+		tc := newTestCLI(t, "linux")
+		tc.runner.paths["wslpath"] = true
+		tc.runner.outputs["wslpath -w /"] = out
+		if got := tc.appLinkTarget(); got != want {
+			t.Errorf("%q: %q, want %q", out, got, want)
+		}
+	}
+	tc := newTestCLI(t, "linux")
+	tc.runner.paths["wslpath"] = true
+	if got := tc.appLinkTarget(); got != "" {
+		t.Errorf("wslpath failing: %q", got)
+	}
+}
+
+// --view takes the views a link may name, with web on too: the app drops
+// any other.
+func TestURLRefusesUnknownView(t *testing.T) {
+	tc := newTestCLI(t, "linux")
+	if code := tc.main([]string{"url", "--group", "g", "--tab", "t", "--view", "settings"}); code != 2 || !strings.Contains(tc.stderr.String(), "terminal, chat, files, changes, tasks") {
+		t.Fatalf("code %d %s", code, tc.stderr.String())
+	}
+}
+
+// A termote:// link tries wslview first on Linux, which under WSL hands it to
+// the Windows app; a web address keeps xdg-open first.
+func TestOpenURLAppLinkOrder(t *testing.T) {
+	tc := newTestCLI(t, "linux")
+	tc.runner.paths["xdg-open"], tc.runner.paths["wslview"] = true, true
+	if err := tc.openURL("termote://open?group=g&tab=t"); err != nil || tc.runner.calls[0] != "wslview termote://open?group=g&tab=t" {
+		t.Fatalf("%v %v", err, tc.runner.calls)
+	}
+	tc.runner.calls = nil
+	if err := tc.openURL("http://x/"); err != nil || tc.runner.calls[0] != "xdg-open http://x/" {
+		t.Fatalf("%v %v", err, tc.runner.calls)
+	}
+}

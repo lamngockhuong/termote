@@ -176,7 +176,7 @@ stop                 Stop the server (it starts again at the next login)
 restart [options]    Stop and start with the saved options; start's options (--fresh too) change them
                      first, without registering the service again (the service keeps its PATH)
 status [--json]      Show what the running server reports (alias: health; --no-probe skips the Cloudflare Access check)
-url [options]        Print the link to open, or a deep link to one session
+url [options]        Print the link to open, or a deep link to one session (termote:// with web off)
 panel                Status, links and a QR code, with keys to open, copy, start, stop
 container <cmd>      Run the server in a container: up, down, logs [-f], status
 update               Update to the latest release (--check [--json]: only say whether one exists)
@@ -248,7 +248,7 @@ that is in use moves to a free one, default +10000…+40000 then the OS's, and i
 never with `--cloudflare`/`--proxy-client-header`; saved as `PortPinned`; `auto` unpins), `--lan[=false]`,
 `--web[=false]` (`=false`: no TCP listener, only the CLI, bridge and desktop sockets, saved as `NoWeb`;
 refused while `--lan`, `--tailscale`, `--cloudflare` or `--proxy-client-header` remains and by
-`container up`; `url`/sign-in links refuse and `update` will not go below 2.38.0 while it is off),
+`container up`; sign-in links refuse, `url` prints a `termote://` link for a session only, and `update` will not go below 2.38.0 while it is off),
 `--tailscale <host[:port]>`, `--no-tailscale`, `--cloudflare <host>`/`--no-cloudflare` (a tunnel the user
 runs; refused with `--no-auth`, and in `container up` with `--lan`),
 `--proxy-client-header <name>`/`--no-proxy-client-header` (default with `--cloudflare`: `CF-Connecting-IP`),
@@ -265,8 +265,11 @@ the service again (`planStart`/`stopAndSave` in `server/cli_start.go`); the desk
 `update` takes `--version <X.Y.Z>` and `--force`.
 `container up` additionally takes `--workspace <dir>` and `--build`. `url` prints `http://127.0.0.1:<port>` for this machine (never `localhost`, whose `::1` another
 user could hold), and takes `--herdr` (ids from
-the Herdr plugin context) or `--group/--tab/--pane`, `--view`, and `--open`/`--copy`/`--qr`; only
-the link goes to stdout. There is no `--ttyd` flag
+the Herdr plugin context) or `--group/--tab/--pane`, `--view` (`terminal`, `chat`, `files`, `changes`, `tasks`:
+`linkViews`, equal to the desktop app's `LinkViews`), and `--open`/`--copy`/`--qr`; only
+the link goes to stdout. With web off it prints, for a session only, `termote://open?...` for the desktop app
+(`target=wsl:<distro>` from `wslpath` under WSL, else `local`), `--open` hands that to `openURL` and never asks for
+a sign-in token, and `status --json` says `appLink: true`; without a session it still refuses. There is no `--ttyd` flag
 and no PowerShell `-Flag` variants in 1.0.
 
 The `update` command:

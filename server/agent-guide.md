@@ -108,8 +108,10 @@ server over its local socket, and browsers cannot. It is refused while `--lan`, 
 `--cloudflare` or `--proxy-client-header` is set: the message names the flags that clear them.
 `termote start --web` turns the port on again. `termote restart --web=false` (or `--web`) changes
 only that, with the same refusals, and keeps the registered service as it is: its PATH stays the
-one of the shell that ran `start`, and the backend is not looked up again. With web off, `termote url` and sign-in links
-exit with a "web off" message, and `termote pair` prints the code without a link.
+one of the shell that ran `start`, and the backend is not looked up again. With web off, sign-in links
+exit with a "web off" message, and `termote pair` prints the code without a link. `termote url` with a session
+(`--group`/`--tab`, or `--herdr`) prints a `termote://open?...` link that only the desktop app opens (`--open`
+hands it to the system and signs nothing in); `termote url` without a session exits with the "web off" message.
 
 Desktop app: a separate download (https://termote.ohnice.app/download/ links the files of the
 release, `termote-desktop-<version>-<os>-<arch>`, each listed in the signed `checksums.txt`), not installed by the installers or `termote update`; once it
@@ -133,6 +135,8 @@ It exits 0 when the server answers. Read:
 - `lan`, `auth`, `backend`, `port`, `version`;
 - `web`: `false` when the port is off (`--web=false`); `urls.local` is then `""` and
   `urls.lan` empty;
+- `appLink`: `true` when the port is off, so `termote url` prints a `termote://` link for the
+  desktop app instead of an address;
 - `urls.local`, `urls.lan` (a list), `urls.tailscale`, `urls.cloudflare`;
 - `cloudflareAccess`: `"on"` is what you want; `"off"` means anyone on the Internet reaches the
   sign-in page, so tell the user.

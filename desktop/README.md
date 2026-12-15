@@ -113,7 +113,8 @@ checked `termote://` link; a copy that holds the app but never answers gets a di
 here, one running copy each.
 
 A `termote://open?group=<g>&tab=<t>[&pane=<p>][&view=<v>][&target=local|wsl:<distro>]` link opens that tab or
-pane in the app, whether the app is closed, open or hidden in the tray: the running copy gets it over the same
+pane in the app, whether the app is closed, open or hidden in the tray (`termote url --group … --tab …` or
+`--herdr` prints one when the server runs with `--web=false`, and `--open` hands it to the system): the running copy gets it over the same
 socket, and a launch before the app has started keeps it until the first target is chosen (at most 60 s). It only
 chooses what the app shows: on tmux, a pane in another window or not the focused one is offered in a toast instead,
 because choosing it there moves tmux's focus for every client; its Open button does that. A link to another target

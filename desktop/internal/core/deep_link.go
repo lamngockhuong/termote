@@ -34,7 +34,8 @@ const (
 )
 
 // LinkViews are the views of a pane a link may name: the pane's main views
-// (pwa/src/view-ids.ts). termote url (server/cli_url.go) offers the same.
+// (pwa/src/view-ids.ts). termote url (linkViews in server/cli_url.go)
+// offers the same, which a test checks.
 var LinkViews = []string{"terminal", "chat", "files", "changes", "tasks"}
 
 // deepLinkNames are the names a link's query may hold, in the order the

@@ -9,8 +9,11 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"rsc.io/qr"
 )
@@ -84,9 +87,12 @@ type statusReport struct {
 	Port    int    `json:"port"`
 	// Web is false when the port is off (start --web=false): the server
 	// serves its local sockets only, and URLs holds no address.
-	Web  bool `json:"web"`
-	LAN  bool `json:"lan"`
-	Auth bool `json:"auth"`
+	Web bool `json:"web"`
+	// AppLink is true when termote url prints a termote:// link for the
+	// desktop app instead of an address: web is off.
+	AppLink bool `json:"appLink"`
+	LAN     bool `json:"lan"`
+	Auth    bool `json:"auth"`
 	// Tailscale is the saved `host[:port]` ("" when not published).
 	Tailscale string `json:"tailscale"`
 	// Cloudflare is the saved tunnel hostname ("" without --cloudflare);
@@ -110,6 +116,7 @@ type statusReport struct {
 func (c *cli) statusReport(saved *savedConfig, port int) statusReport {
 	pass := ""
 	r := statusReport{Port: port, Auth: true, Web: !saved.webOffOn(port, c.defaultPort()), URLs: c.accessURLs(saved, port)}
+	r.AppLink = !r.Web
 	if saved != nil {
 		pass = saved.passwordFor(port)
 		r.Configured = true
@@ -321,26 +328,106 @@ func (c *cli) herdrContext() (deepLink, error) {
 	return l, nil
 }
 
+// linkViews are the views of a pane a link may name: the pane's main views
+// (pwa/src/view-ids.ts), the same as the desktop app's LinkViews
+// (desktop/internal/core/deep_link.go), which a test of the app compares.
+var linkViews = []string{"terminal", "chat", "files", "changes", "tasks"}
+
+const (
+	// appLinkScheme is the scheme the desktop app registers.
+	appLinkScheme = "termote"
+	// appLinkMaxValue and appLinkMaxQuery are the desktop app's bounds on
+	// one value of a link and on its query: a link past them it drops.
+	appLinkMaxValue = 256
+	appLinkMaxQuery = 1024
+)
+
+// appLink is sel as a link the desktop app opens (web off has no address):
+// termote://open?group=<id>&tab=<id>[&pane=<id>][&view=<view>][&target=<t>],
+// the form the app reads (ParseDeepLink), values written as
+// encodeURIComponent writes them. target is "" when unknown (the app then
+// uses the one it has open). An error names what the app would drop.
+func (l deepLink) appLink(target string) (string, error) {
+	var parts []string
+	for _, f := range []struct{ name, v string }{
+		{"group", l.group}, {"tab", l.tab}, {"pane", l.pane}, {"view", l.view}, {"target", target},
+	} {
+		if f.v == "" || f.name == "view" && f.v == "terminal" {
+			continue
+		}
+		if f.v == "." || f.v == ".." || len(f.v) > appLinkMaxValue || !utf8.ValidString(f.v) || strings.ContainsFunc(f.v, appLinkControl) {
+			return "", fmt.Errorf("the desktop app would not open a link with this %s (at most %d bytes, no control character)", f.name, appLinkMaxValue)
+		}
+		parts = append(parts, f.name+"="+encodeURIComponent(f.v))
+	}
+	q := strings.Join(parts, "&")
+	if len(q) > appLinkMaxQuery {
+		return "", fmt.Errorf("the desktop app would not open a link this long (at most %d bytes of ids)", appLinkMaxQuery)
+	}
+	return appLinkScheme + "://open?" + q, nil
+}
+
+// appLinkControl reports a rune the desktop app refuses in a link: a
+// control or format (bidi) character, as its hasControl reads them.
+func appLinkControl(r rune) bool { return unicode.IsControl(r) || unicode.In(r, unicode.Cf) }
+
+// appLinkTarget is the target of this server as the desktop app names it:
+// wsl:<distro> under WSL (the distro read from wslpath, as the files routes
+// read the share, never from WSL_DISTRO_NAME, which a service lacks), local
+// elsewhere; "" under WSL when the distro cannot be read.
+func (c *cli) appLinkTarget() string {
+	if c.goos != "linux" {
+		return "local"
+	}
+	if _, err := c.run.LookPath("wslpath"); err != nil {
+		return "local"
+	}
+	out, err := c.run.Output("/", nil, "wslpath", "-w", "/")
+	root := strings.TrimRight(strings.TrimSpace(string(out)), `\`)
+	if err != nil || !strings.HasPrefix(root, `\\`) || strings.ContainsAny(root, "\r\n") {
+		return ""
+	}
+	// \\<server>\<distro>: the distro is the share's one name.
+	server, distro, _ := strings.Cut(root[2:], `\`)
+	if server == "" || distro == "" || strings.ContainsAny(distro, `\/:`) || strings.ContainsFunc(distro, appLinkControl) {
+		return ""
+	}
+	return "wsl:" + distro
+}
+
 // linkInfo is the link to open and why it may not select the session.
 type linkInfo struct {
 	report statusReport
-	url    string
-	notes  []string
+	// url is the address to open, "" when web is off: the panel, openApp
+	// and sign-in links (loginLinkFile) read "" as web off.
+	url string
+	// appLink is the termote:// link of the session for the desktop app,
+	// set only with web off and a session it can select; appErr says why a
+	// session it would select has none.
+	appLink string
+	appErr  error
+	notes   []string
 }
 
 // resolveLink builds the URL of sel (no session when sel.group is empty) on
 // the primary address. A Herdr link selects nothing unless the server runs
-// the Herdr backend, whose ids it carries.
+// the Herdr backend, whose ids it carries. With web off there is no
+// address: a session gets a termote:// link instead, which only selects it
+// (so none for the home screen, nor for Herdr ids another backend lacks).
 func (c *cli) resolveLink(sel deepLink, fromHerdr bool) linkInfo {
 	saved, _ := c.loadConfig()
 	r := c.statusReport(saved, c.savedPort(saved))
 	info := linkInfo{report: r, url: r.URLs.primary() + "/"}
+	foreignHerdr := fromHerdr && r.Backend != "" && r.Backend != "herdr"
 	switch {
 	case !r.Web:
 		// No address to link to.
 		info.url = ""
+		if sel.group != "" && !foreignHerdr {
+			info.appLink, info.appErr = sel.appLink(c.appLinkTarget())
+		}
 	case sel.group == "":
-	case fromHerdr && r.Backend != "" && r.Backend != "herdr":
+	case foreignHerdr:
 		info.notes = append(info.notes, fmt.Sprintf("The server runs the %s backend, so the link opens its home screen (switch: termote start --mux herdr)", r.Backend))
 	default:
 		info.url += sel.hash()
@@ -378,27 +465,46 @@ func (c *cli) cmdURL(args []string) error {
 	case (sel.group == "") != (sel.tab == "") || sel.pane != "" && sel.tab == "":
 		return usageError("--group and --tab go together, and --pane needs both")
 	}
+	if sel.view != "" && !slices.Contains(linkViews, sel.view) {
+		return usageError("--view is one of %s", strings.Join(linkViews, ", "))
+	}
 	info := c.resolveLink(sel, fromHerdr)
 	if !info.report.Running {
 		return errors.New("Termote is not running; start it: termote start")
 	}
+	link := info.url
 	if !info.report.Web {
-		return errWebOff
+		switch {
+		case info.appErr != nil:
+			return info.appErr
+		case info.appLink == "":
+			return errWebOff
+		}
+		link = info.appLink
 	}
 	// stdout carries the link alone, so `$(termote url)` gets just that.
 	for _, n := range info.notes {
 		fmt.Fprintf(c.errOut, "%s %s\n", c.paint(ansiYellow, "[WARN]"), n)
 	}
-	fmt.Fprintln(c.out, info.url)
+	fmt.Fprintln(c.out, link)
 	if showQR {
-		fmt.Fprint(c.out, qrText(info.url))
+		fmt.Fprint(c.out, qrText(link))
 	}
 	if copyLink {
-		via, err := c.copyText(info.url)
+		via, err := c.copyText(link)
 		if err != nil {
 			return err
 		}
 		fmt.Fprintf(c.errOut, "%s Copied the link (%s)\n", c.paint(ansiGreen, "[INFO]"), via)
+	}
+	if open && !info.report.Web {
+		// Straight to the desktop app, never through openApp: web off has
+		// no port to post a sign-in token to.
+		if err := c.openURL(link); err != nil {
+			return err
+		}
+		fmt.Fprintf(c.errOut, "%s If the desktop app did not open, it may not be installed or set to open termote:// links\n", c.paint(ansiGreen, "[INFO]"))
+		return nil
 	}
 	if open {
 		unsigned, err := c.openApp(info)
@@ -445,7 +551,8 @@ func qrText(text string) string {
 	return b.String()
 }
 
-// openURL opens url in the default browser, without a shell.
+// openURL opens url in the default browser (a termote:// link in the
+// desktop app), without a shell.
 func (c *cli) openURL(url string) error {
 	var openers [][]string
 	switch c.goos {
@@ -455,6 +562,11 @@ func (c *cli) openURL(url string) error {
 		openers = [][]string{{"rundll32", "url.dll,FileProtocolHandler"}}
 	default:
 		openers = [][]string{{"xdg-open"}, {"wslview"}}
+		if strings.HasPrefix(url, appLinkScheme+":") {
+			// Under WSL, wslview hands the link to Windows, whose desktop
+			// app opens it; xdg-open would start the Linux one in WSLg.
+			openers = [][]string{{"wslview"}, {"xdg-open"}}
+		}
 	}
 	var failed error
 	for _, o := range openers {

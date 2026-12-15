@@ -445,6 +445,17 @@ would move tmux's focus for every client attached to it; a message offers **Open
 target than the one open asks first. A link the app does not take (another host, an unknown name, a value that is
 too long) is dropped.
 
+When the server runs with the web port off, `termote url` prints such a link for a session instead of an address,
+and `--open` hands it to the system, which opens it in the app:
+
+```bash
+termote url --group w1 --tab w1:t2 --open   # prints termote://open?group=w1&tab=w1%3At2&target=local
+```
+
+The Herdr plugin's **open** action does the same. Under WSL the link names the distro (`target=wsl:<distro>`) and
+`--open` asks Windows to open it, so the Windows app opens that distro's pane. Without `--group` and `--tab` (or
+`--herdr`) there is still no link: it only chooses a pane.
+
 The setup, the `.deb`/`.rpm` package, the macOS app and the Microsoft Store app register `termote://` when they
 are installed. A zip copy or an AppImage registers it from **Settings > Desktop app > termote:// links > Open
 termote:// links with this copy**, and **Stop opening them** removes it again; it is not offered for a
@@ -606,7 +617,8 @@ tools your terminals use are still found. A Termote older than this needs `termo
 port off:
 
 - no Termote TCP listener exists; only the CLI and the desktop app can reach the server;
-- browsers and phones cannot, and `termote url` and sign-in links say the web port is off;
+- browsers and phones cannot, and sign-in links say the web port is off; `termote url` prints a `termote://`
+  link for a session instead, which opens in this app (see [Opening a pane from a link](#opening-a-pane-from-a-link));
 - the CLI refuses `--web=false` while LAN, Tailscale, Cloudflare or a proxy client header is saved. When one is,
   the app asks first, listing each with the addresses other devices use now (the LAN addresses, for example), and
   **Turn all off** turns them off together with web access (`termote restart --web=false --lan=false`, and so on);
