@@ -23,6 +23,12 @@ const mock = vi.hoisted(() => ({
       ) => Promise<DesktopAppSettings | DesktopAppSettingsError>
     >(),
 }))
+const updateCheck = vi.hoisted(() => ({
+  app: null as null | { version: string; canUpdate: boolean; store?: boolean },
+}))
+vi.mock('../hooks/use-update-check', () => ({
+  useUpdateCheck: () => ({ app: updateCheck.app }),
+}))
 vi.mock('../utils/desktop-app-settings', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../utils/desktop-app-settings')>()),
   fetchDesktopAppSettings: () => mock.read(),
@@ -55,6 +61,7 @@ const settings = (o: Partial<DesktopAppSettings> = {}): DesktopAppSettings => ({
   launchAtLoginReason: '',
   startupSettings: false,
   linkHandler: 'unavailable',
+  autoDownloadUpdates: true,
   ...o,
 })
 
@@ -72,6 +79,7 @@ async function show() {
 }
 
 beforeEach(() => {
+  updateCheck.app = null
   mock.read.mockReset()
   mock.change.mockReset()
   mock.shortcut.mockReset()
@@ -771,5 +779,44 @@ describe('DesktopAppSection termote:// links', () => {
     })
     expect(mock.change).toHaveBeenLastCalledWith({ linkHandler: false })
     expect(screen.getByRole('button', { name: USE })).toBeTruthy()
+  })
+})
+
+describe('DesktopAppSection: download updates automatically', () => {
+  const AUTO = 'Download updates automatically'
+  const autoSwitch = () =>
+    screen.getByRole('switch', { name: AUTO }) as HTMLButtonElement
+
+  it('turns it off and on, on by default', async () => {
+    updateCheck.app = { version: '2.40.0', canUpdate: true }
+    mock.read.mockResolvedValue(settings())
+    await show()
+    expect(autoSwitch().getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByText(/waits for you to restart/)).toBeTruthy()
+    mock.change.mockResolvedValue(settings({ autoDownloadUpdates: false }))
+    await act(async () => {
+      fireEvent.click(autoSwitch())
+    })
+    expect(mock.change).toHaveBeenLastCalledWith({ autoDownloadUpdates: false })
+    expect(autoSwitch().getAttribute('aria-checked')).toBe('false')
+    mock.change.mockResolvedValue(settings())
+    await act(async () => {
+      fireEvent.click(autoSwitch())
+    })
+    expect(mock.change).toHaveBeenLastCalledWith({ autoDownloadUpdates: true })
+  })
+
+  it('is hidden where the app does not update itself', async () => {
+    for (const app of [
+      null,
+      { version: '2.40.0', canUpdate: false },
+      { version: '2.40.0', canUpdate: true, store: true },
+    ]) {
+      updateCheck.app = app
+      mock.read.mockResolvedValue(settings())
+      await show()
+      expect(screen.queryByRole('switch', { name: AUTO })).toBeNull()
+      cleanup()
+    }
   })
 })

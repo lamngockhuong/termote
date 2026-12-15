@@ -20,15 +20,18 @@ import (
 //     did: 202 {"started":true,"choice","serverStep"} after a yes, 200
 //     {"started":false} after Cancel (the page then stays where it was), 409
 //     update_busy while one is asked or running, 409 update_ready while the
-//     app's new version waits ready (shown again: Reveal). Its body is
+//     app's new version downloads or waits ready (shown again: Reveal) and
+//     the server has nothing to update; with a server behind, its update
+//     alone runs beside that version, which is kept. Its body is
 //     ignored (optional, JSON). The server's part always runs through the
 //     app's Updater (serverStep "updater"; "none": only the app is updated),
 //     never as a task in a tab of the PWA, and the window stays on the PWA.
 //   - GET /desktop/update-status (token): the update as the PWA's bar shows
 //     it (UpdateStatusAnswer). POST /desktop/update-restart (token): swaps
 //     the ready version in and quits for it (204; 409 update_not_ready).
-//     POST /desktop/update-cancel (token): cancels the app's download, hides
-//     a ready update (it still installs on quit) or clears an update that
+//     POST /desktop/update-cancel (token): cancels the app's download (one
+//     on its own also skips its version), hides a ready update (it still
+//     installs on quit, unless it came on its own) or clears an update that
 //     ended (204); 409 update_running during the server's part (never
 //     stopped) or a restart. Both take an empty or {} body.
 //   - GET /desktop/update: the update's progress and output (the bar's
@@ -128,6 +131,9 @@ func (p *Proxy) serveUpdateCheck(w http.ResponseWriter, r *http.Request) {
 	info := ReleaseInfo{Failed: true}
 	if b := p.backend(); b != nil && p.Releases != nil {
 		info = p.Releases.Check(r.Context(), b.Target, r.URL.Query().Get("force") == "1")
+	}
+	if p.OnChecked != nil {
+		go p.OnChecked(info)
 	}
 	var app *AppUpdateInfo
 	if p.AppInfo != nil {

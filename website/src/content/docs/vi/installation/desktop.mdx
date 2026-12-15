@@ -531,12 +531,24 @@ Khi một trong hai chưa lên bản phát hành mới nhất, nút cập nhật
   server. Nếu hai bên không còn dùng chung một phiên bản API, ứng dụng hiện một trang hướng dẫn cách cập nhật Termote.
 - **Hủy**: không có gì thay đổi.
 
+Phần lớn thời gian bạn không cần đến hộp thoại này cho ứng dụng: ở nơi tự cập nhật được, hễ biết có bản phát hành
+mới hơn (khi Cài đặt hay thanh bên kiểm tra cập nhật; chỉ bản ổn định, trừ khi ứng dụng đang chạy một bản
+pre-release: muốn lên pre-release thì dùng nút cập nhật), ứng dụng tự tải bản đó về, rồi thanh báo bản mới đã sẵn sàng
+kèm nút **Khởi động lại**. Ứng dụng không bao giờ tự cập nhật server và không tự khởi động lại khi bạn chưa bấm. Muốn
+tắt, vào Cài đặt → Ứng dụng desktop → **Tự tải bản cập nhật** (mặc định bật; bản từ Store hay bản không tự cập nhật
+được thì không có mục này). Bấm ✕ khi ứng dụng đang tự tải thì lần tải bị hủy, và phiên bản đó sẽ không được tự tải
+nữa: bản mới hơn thì vẫn tải, và nút cập nhật vẫn nhận phiên bản đó. Bấm ✕ khi bản mới đã sẵn sàng chỉ ẩn nó tạm
+thời: thoát ứng dụng lúc ấy sẽ không cài, và lần mở sau ứng dụng tải lại rồi hiện **Khởi động lại**. Lần tự tải nào
+thất bại thì ứng dụng im lặng và thử lại ở lần mở sau. Trong lúc bản mới của ứng dụng đang tải hay đang chờ, nút cập
+nhật vẫn cập nhật server nếu server cũ (chỉ server: ứng dụng giữ bản mới của nó), và nếu server lên một bản còn mới
+hơn, ứng dụng tải bản đó thay vào.
+
 Ứng dụng tải bản mới từ trang phát hành ở chế độ nền, thanh cập nhật cho biết đã tải được bao nhiêu
 (`v2.46.0 ▬▬▬ 57% ✕`; bấm ✕ để hủy tải), rồi kiểm tra chữ ký của `checksums.txt` và sha256 của file, và giải nén
 bản mới. Xong, thanh báo bản mới đã sẵn sàng, kèm nút **Khởi động lại**: chỉ khi bạn bấm, ứng dụng mới đóng các cửa
 sổ và mở lại bằng bản mới. Nếu bạn thoát ứng dụng trước (chọn Thoát Termote, không phải đóng cửa sổ, vì đóng cửa sổ chỉ ẩn nó), bản mới được cài ngay lúc thoát và lần mở sau sẽ chạy bản
 mới (trên Windows, bản mới không được cài nếu máy đăng xuất hay tắt: lần mở sau ứng dụng sẽ hỏi lại). Khi thanh báo bản mới đã
-sẵn sàng, bấm ✕ thì thanh ẩn đi, nhưng bản mới vẫn được cài khi bạn thoát. Trong lúc đang tải hay
+sẵn sàng, bấm ✕ thì thanh ẩn đi, nhưng bản bạn đã yêu cầu bằng nút cập nhật vẫn được cài khi bạn thoát. Trong lúc đang tải hay
 đang chờ khởi động lại, mở ứng dụng lần nữa chỉ đưa cửa sổ của nó lên; sau khi bấm **Khởi động lại**, bản mới trở
 thành bản duy nhất đang chạy. Cài đặt, các đích và phiên đăng nhập được giữ nguyên. Ứng dụng không
 bao giờ lùi về bản cũ hơn và không nhận bản phát hành chưa ký. Nếu sau khi khởi động lại, bản mới không chạy được

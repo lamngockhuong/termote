@@ -1059,12 +1059,15 @@ export default {
   'settings.signOut.logoutClearButton': 'Đăng xuất và xóa',
   'settings.group.desktopApp': 'Ứng dụng desktop',
   'settings.keywords.desktopApp':
-    'khay hệ thống, chạy nền, đóng cửa sổ, thoát, dock, không cho máy ngủ, ngủ, pin, phím tắt toàn cục, tham số bổ sung, tham số khởi động, flags, model, zoom, phóng to, thu nhỏ, cỡ giao diện, cỡ chữ, đăng nhập, khởi động, tự khởi động, login, startup',
+    'khay hệ thống, chạy nền, đóng cửa sổ, thoát, dock, không cho máy ngủ, ngủ, pin, phím tắt toàn cục, tham số bổ sung, tham số khởi động, flags, model, zoom, phóng to, thu nhỏ, cỡ giao diện, cỡ chữ, đăng nhập, khởi động, tự khởi động, login, startup, cập nhật, tự cập nhật, tải bản mới',
   'settings.desktopApp.closeToBackground': 'Vẫn chạy nền khi đóng cửa sổ',
   'settings.desktopApp.closeToBackgroundDesc.tray':
     'Bạn vẫn nhận thông báo và thấy số agent đang chờ. Muốn thoát hẳn, chọn Thoát Termote trong menu của biểu tượng ở khay hệ thống.',
   'settings.desktopApp.closeToBackgroundDesc.dock':
     'Bạn vẫn nhận thông báo và thấy số đếm trên biểu tượng Dock. Muốn thoát hẳn, bấm Cmd+Q hoặc chọn Thoát trong menu của biểu tượng Dock.',
+  'settings.desktopApp.autoDownloadUpdates': 'Tự tải bản cập nhật',
+  'settings.desktopApp.autoDownloadUpdatesDesc':
+    'Ứng dụng tự tải và kiểm tra bản mới ở chế độ nền, rồi chờ bạn khởi động lại. Thoát ứng dụng cũng sẽ cài bản đó. Máy chủ thì chỉ được cập nhật khi bạn đồng ý.',
   'settings.desktopApp.noTray':
     'Desktop của bạn không hiện biểu tượng khay hệ thống, nên đóng cửa sổ sẽ thoát Termote.',
   'settings.desktopApp.launchAtLogin': 'Mở Termote khi đăng nhập',

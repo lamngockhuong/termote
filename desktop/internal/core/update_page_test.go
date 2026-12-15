@@ -892,3 +892,44 @@ func TestUpdaterClear(t *testing.T) {
 		t.Fatal("not cleared")
 	}
 }
+
+// Each check the page asks for is told once, in the background, with its
+// answer; a failed one too.
+func TestProxyUpdateCheckOnChecked(t *testing.T) {
+	r := &checkRunner{out: `{"current":"2.39.0","latest":"2.40.0","install":"release","updateAvailable":true,"command":"termote update"}`}
+	p, h := newTestProxy(t, nil)
+	told := make(chan ReleaseInfo, 4)
+	p.OnChecked = func(info ReleaseInfo) { told <- info }
+	next := func() ReleaseInfo {
+		t.Helper()
+		select {
+		case info := <-told:
+			return info
+		case <-time.After(5 * time.Second):
+			t.Fatal("not told")
+		}
+		return ReleaseInfo{}
+	}
+	do(h, http.MethodGet, "/desktop/update-check", nil, withToken())
+	if got := next(); !got.Failed {
+		t.Fatalf("no backend: %+v", got)
+	}
+	p.SetBackend(newFakeBackend(t, "serve"))
+	p.Releases, _ = newTestChecker(r)
+	do(h, http.MethodGet, "/desktop/update-check", nil, withToken())
+	if got := next(); got.Failed || got.Latest != "2.40.0" {
+		t.Fatalf("%+v", got)
+	}
+	select {
+	case info := <-told:
+		t.Fatalf("told twice: %+v", info)
+	case <-time.After(20 * time.Millisecond):
+	}
+	// A refused request tells nothing.
+	do(h, http.MethodPost, "/desktop/update-check", nil, withToken())
+	select {
+	case info := <-told:
+		t.Fatalf("a POST told %+v", info)
+	case <-time.After(20 * time.Millisecond):
+	}
+}

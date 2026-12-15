@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useUpdateCheck } from '../hooks/use-update-check'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import {
@@ -473,9 +474,12 @@ function Row({
 // battery too when chosen, with what the app does now under the switches.
 // The global shortcuts' keys, none until chosen. The interface size of
 // every window. Opening the app at login, off until turned on. Who opens
-// termote:// links.
+// termote:// links. Downloading the app's new version on its own, only where
+// the app updates itself (not a Store copy).
 export function DesktopAppSection() {
   const { t } = useT()
+  const { app } = useUpdateCheck()
+  const selfUpdates = app?.canUpdate === true && app.store !== true
   const awakeId = useId()
   const [state, setState] = useState<DesktopAppSettings | null>(null)
   const [error, setError] = useState(false)
@@ -569,6 +573,15 @@ export function DesktopAppSection() {
           apple={state.platform === 'darwin'}
           disabled={busy}
           onChange={(zoom) => void change({ zoom })}
+        />
+      )}
+      {state && selfUpdates && (
+        <Row
+          title={t('settings.desktopApp.autoDownloadUpdates')}
+          desc={t('settings.desktopApp.autoDownloadUpdatesDesc')}
+          checked={state.autoDownloadUpdates}
+          disabled={busy}
+          onChange={(v) => void change({ autoDownloadUpdates: v })}
         />
       )}
       <section aria-labelledby={awakeId} className="flex flex-col">

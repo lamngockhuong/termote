@@ -255,7 +255,12 @@ func (d *desktop) run(files fs.FS) {
 	d.proxy.Settings = d.settings
 	d.trayMode = useTray(runtime.GOOS, trayHost(runtime.GOOS, d.atLogin, statusNotifierHost, waitStatusNotifierHost))
 	d.proxy.AppSettings = &core.AppSettingsAPI{Store: d.settings, Tray: d.trayMode,
-		OnZoom:    func(level float64) { go d.applyZoom(level) },
+		OnZoom: func(level float64) { go d.applyZoom(level) },
+		OnAutoDownload: func(on bool) {
+			if !on {
+				d.self.StopAuto()
+			}
+		},
 		Autostart: d.autostart, OpenStartup: startupSettingsOpener(runtime.GOOS),
 		Links: core.NewLinkHandler(appVersion)}
 	d.proxy.AutoPair = core.NewAutoPairer(core.RunCommand)
@@ -303,6 +308,13 @@ func (d *desktop) run(files fs.FS) {
 	d.speakPageLanguage()
 	d.self.Stage = d.stageSelf
 	d.self.OnRestart = d.restartForUpdate
+	d.self.Skipped = func() string { return d.settings.App().SkippedUpdate }
+	d.self.OnSkip = func(v string) {
+		if err := d.settings.SetSkippedUpdate(v); err != nil {
+			log.Printf("update: cannot keep the skipped version: %v", err)
+		}
+	}
+	d.proxy.OnChecked = d.autoStage
 	d.proxy.Self, d.proxy.AppInfo = d.self, d.appInfo
 	d.proxy.StartAppUpdate, d.proxy.RecheckUpdate = d.startAppUpdate, d.recheckUpdate
 	d.watch = core.NewVersionWatch(d.serverVersion)
@@ -734,6 +746,7 @@ func (d *desktop) watchVersion() {
 	d.refresh()
 	if b != nil {
 		d.self.Seen(b.Target.ID, v)
+		d.restageBeside(b.Target, v)
 	}
 }
 
@@ -742,16 +755,15 @@ func (d *desktop) watchVersion() {
 // once they did. The server's part always runs through the app's Updater,
 // in the background. False when one is asked or running, or was just asked,
 // and (with Ready) while the app's new version waits for a restart, which
-// is shown again. A server whose check names an install that does not
-// update itself (a checkout, an unknown one) is never offered its update:
-// only the app's.
+// is shown again, or downloads, with nothing left to update on the server.
+// While the app alone downloads or waits ready, a server behind is updated
+// alone, beside it (the stage is kept). A server whose check names an
+// install that does not update itself (a checkout, an unknown one) is never
+// offered its update: only the app's.
 func (d *desktop) startUpdate(ctx context.Context, _ core.UpdateRequest) (core.UpdateAnswer, bool) {
 	b := d.current()
 	if b == nil {
 		return core.UpdateAnswer{}, false
-	}
-	if d.self.Reveal() {
-		return core.UpdateAnswer{Ready: true}, false
 	}
 	t := b.Target
 	d.mu.Lock()
@@ -765,6 +777,16 @@ func (d *desktop) startUpdate(ctx context.Context, _ core.UpdateRequest) (core.U
 	install := core.ServerInstall(info, from)
 	behind := !kept || info.TooOld || info.Failed || info.UpdateAvailable
 	latest := keptLatest(info, kept)
+	if _, staged := d.self.StagedOrStaging(); staged {
+		if behind && core.ServerUpdates(install) {
+			return d.startServerUpdate(ctx, t, from, homebrew, old)
+		}
+		d.self.Reveal()
+		return core.UpdateAnswer{Ready: true}, false
+	}
+	if d.self.Reveal() {
+		return core.UpdateAnswer{Ready: true}, false
+	}
 	opts := core.SelfUpdatePlan(appVersion, from, install, behind, latest)
 	canSelf, _ := d.installer.Supported()
 	if old || !canSelf || !opts.Any() {
@@ -941,6 +963,48 @@ func (d *desktop) appInfo() core.AppUpdateInfo {
 	return a
 }
 
+// autoStage downloads the app's new version on its own after the current
+// target's update check (info), when the setting is on, the app can update
+// itself here and the check found a newer signed release: no dialog, and
+// nothing is replaced before the user's Restart or the quit. Never while the
+// target's server is updated, nor while an update of the app is asked or
+// runs (BeginAuto); it takes no operation gate on the target.
+func (d *desktop) autoStage(info core.ReleaseInfo) {
+	b := d.current()
+	if b == nil || d.updater.Busy(b.Target) {
+		return
+	}
+	d.mu.Lock()
+	from := d.version
+	if from == "" {
+		from = d.offline.Version
+	}
+	d.mu.Unlock()
+	ok, _ := d.installer.Supported()
+	if v := core.AutoStageVersion(appVersion, from, info, d.settings.App().AutoDownloads(), ok, core.Packaged()); v != "" {
+		d.self.BeginAuto(b.Target, from, v)
+	}
+}
+
+// restageBeside tells the app's stage that target t's server now runs
+// version, after its own update beside the stage: a stage older than that
+// version is dropped and the newer one downloaded on its own, from a new
+// check. Only while downloading on its own is on: otherwise the stage stays.
+// In the background: dropping a download waits for its end.
+func (d *desktop) restageBeside(t core.Target, version string) {
+	if !d.settings.App().AutoDownloads() {
+		return
+	}
+	go func() {
+		if !d.self.ServerSettledBeside(version) {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		d.autoStage(d.releases.Check(ctx, t, false))
+	}()
+}
+
 // stageSelf downloads, checks and unpacks the app's version beside it, in
 // the background: the app waits ready for the user's restart.
 func (d *desktop) stageSelf(ctx context.Context, version string, step func(string), progress func(done, total int64)) (core.StagedApp, error) {
@@ -1077,10 +1141,12 @@ func (d *desktop) updateDone(t core.Target, ok bool) {
 	// read the version again.
 	if reached {
 		d.self.Settled(t.ID, v, true)
+		d.restageBeside(t, v)
 	} else {
 		d.self.Unreached(t.ID)
 	}
-	if reached && d.self.Status().State == core.SelfIdle && d.pageUpdate.Swap(false) {
+	_, beside := d.self.StagedOrStaging()
+	if reached && (d.self.Status().State == core.SelfIdle || beside) && d.pageUpdate.Swap(false) {
 		d.closeWindows()
 		if w := d.mainWebview(); w != nil {
 			w.SetURL("/")

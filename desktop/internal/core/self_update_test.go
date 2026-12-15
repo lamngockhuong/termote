@@ -664,8 +664,9 @@ func TestSelfUpdateCancelDownload(t *testing.T) {
 	s.Begin(tgA, "2.40.0", "")
 	s.Answer(ChoiceApp, "")
 	<-h.done
-	if !s.Busy() {
-		t.Fatal("not busy while downloading")
+	// The app alone downloading holds nothing of the server.
+	if s.Busy() {
+		t.Fatal("busy while the app alone downloads")
 	}
 	if !s.CancelApp() || s.Status().State != SelfCancelling || s.CancelApp() || s.Restart() == nil {
 		t.Fatalf("%+v", s.Status())
@@ -791,4 +792,354 @@ func TestSelfUpdateQuitInstall(t *testing.T) {
 	if c, q, d := h.staged.counts(); c != 1 || q != 1 || d != 0 {
 		t.Fatalf("%d %d %d", c, q, d)
 	}
+}
+
+// waitIdle waits until no run is left (a cancel or a quiet failure ended).
+func (h *selfHarness) waitIdle(t *testing.T) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for h.s.Status().State != SelfIdle && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if st := h.s.Status(); st.State != SelfIdle {
+		t.Fatalf("not idle: %+v", st)
+	}
+}
+
+// The app's part started on its own stages with no dialog and waits ready;
+// the server stays free meanwhile.
+func TestSelfUpdateAuto(t *testing.T) {
+	h := newSelfHarness("2.39.0")
+	h.gate = make(chan struct{})
+	s := h.s
+	if !s.BeginAuto(tgA, "2.39.0", "2.40.0") {
+		t.Fatal("BeginAuto refused")
+	}
+	<-h.done
+	if st := s.Status(); st.State != SelfApp || !st.Auto || st.To != "2.40.0" || st.Choice != ChoiceApp {
+		t.Fatalf("%+v", st)
+	}
+	if s.Busy() || s.Asking() != 0 || s.FollowsServer() {
+		t.Fatal("an automatic download holds the server, asks, or follows the server")
+	}
+	if v, ok := s.StagedOrStaging(); !ok || v != "2.40.0" {
+		t.Fatalf("%q %v", v, ok)
+	}
+	if s.BeginAuto(tgA, "2.39.0", "2.40.0") || s.Begin(tgA, "2.39.0", "2.40.0") {
+		t.Fatal("a second run began during the download")
+	}
+	if _, _, ok := s.Answered(context.Background()); !ok {
+		t.Fatal("Answered of an automatic run")
+	}
+	close(h.gate)
+	deadline := time.Now().Add(5 * time.Second)
+	for s.Status().State == SelfApp && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if st := s.Status(); st.State != SelfReady || !st.Auto || s.Busy() || s.RestartKey() == "" {
+		t.Fatalf("%+v", st)
+	}
+	if v, ok := s.StagedOrStaging(); !ok || v != "2.40.0" {
+		t.Fatalf("%q %v", v, ok)
+	}
+	// Not dismissed: installed on quit, as a ready manual update.
+	if !s.QuitInstall(false) {
+		t.Fatal("not installed on quit")
+	}
+	if _, q, d := h.staged.counts(); q != 1 || d != 0 {
+		t.Fatalf("%d %d", q, d)
+	}
+}
+
+func TestSelfUpdateAutoRefused(t *testing.T) {
+	cases := []struct {
+		name, app, version, skipped string
+	}{
+		{"same version", "2.40.0", "2.40.0", ""},
+		{"older", "2.41.0", "2.40.0", ""},
+		{"dev app", DevVersion, "2.40.0", ""},
+		{"not a release", "2.39.0", "x", ""},
+		{"unsigned", "1.8.0", "1.9.0", ""},
+		{"skipped", "2.39.0", "2.40.0", "2.40.0"},
+		{"pre-release for a stable app", "2.39.0", "2.40.0-rc.1", ""},
+	}
+	for _, c := range cases {
+		h := newSelfHarness(c.app)
+		skipped := c.skipped
+		h.s.Skipped = func() string { return skipped }
+		if h.s.BeginAuto(tgA, "2.39.0", c.version) {
+			t.Errorf("%s: taken", c.name)
+		}
+	}
+	// A newer one than the skipped is taken.
+	h := newSelfHarness("2.39.0")
+	h.s.Skipped = func() string { return "2.40.0" }
+	if !h.s.BeginAuto(tgA, "2.39.0", "2.41.0") {
+		t.Fatal("a version past the skipped one refused")
+	}
+	h.waitStage(t)
+	// While a dialog is asked, and while the server's part runs.
+	h = newSelfHarness("2.39.0")
+	h.s.Begin(tgA, "2.39.0", "2.40.0")
+	if h.s.BeginAuto(tgA, "2.39.0", "2.40.0") {
+		t.Fatal("taken while asked")
+	}
+	h.s.Answer(ChoiceBoth, StepUpdater)
+	if h.s.BeginAuto(tgA, "2.39.0", "2.40.0") || !h.s.Busy() {
+		t.Fatal("taken while the server's part runs")
+	}
+	// While a manual update waits ready.
+	h = newSelfHarness("2.39.0")
+	h.s.Begin(tgA, "2.40.0", "")
+	h.s.Answer(ChoiceApp, "")
+	h.waitStage(t)
+	if h.s.BeginAuto(tgA, "2.40.0", "2.41.0") {
+		t.Fatal("taken while staged")
+	}
+}
+
+// A failure on its own is quiet and not tried again for that version in
+// this launch.
+func TestSelfUpdateAutoFailure(t *testing.T) {
+	for _, err := range []error{errors.New("checksums.txt is not signed"), fmt.Errorf("%w: linux/arm64", ErrNoPackage), ErrOtherCopies} {
+		h := newSelfHarness("2.39.0")
+		h.err = err
+		// A copy handed back with the error is dropped.
+		if !h.s.BeginAuto(tgA, "2.39.0", "2.40.0") {
+			t.Fatal("refused")
+		}
+		h.waitStage(t)
+		h.waitIdle(t)
+		if h.s.BeginAuto(tgA, "2.39.0", "2.40.0") {
+			t.Fatalf("%v: tried again", err)
+		}
+		h.err = nil
+		if !h.s.BeginAuto(tgA, "2.39.0", "2.41.0") {
+			t.Fatalf("%v: a newer one refused", err)
+		}
+		h.waitStage(t)
+	}
+	// A copy the stage hands back with its error is discarded.
+	h := newSelfHarness("2.39.0")
+	h.s.Stage = func(context.Context, string, func(string), func(int64, int64)) (StagedApp, error) {
+		h.done <- struct{}{}
+		return h.staged, errors.New("late")
+	}
+	h.s.BeginAuto(tgA, "2.39.0", "2.40.0")
+	h.waitStage(t)
+	h.waitIdle(t)
+	if _, _, d := h.staged.counts(); d != 1 {
+		t.Fatal("kept")
+	}
+}
+
+// ✕ during the automatic download skips that version; on a ready one it
+// dismisses it until the next launch: the quit discards it.
+func TestSelfUpdateAutoCancel(t *testing.T) {
+	h := newSelfHarness("2.39.0")
+	h.gate = make(chan struct{})
+	var skipped []string
+	h.s.OnSkip = func(v string) { skipped = append(skipped, v) }
+	h.s.BeginAuto(tgA, "2.39.0", "2.40.0")
+	<-h.done
+	if !h.s.CancelApp() {
+		t.Fatal("not cancelled")
+	}
+	h.waitIdle(t)
+	if len(skipped) != 1 || skipped[0] != "2.40.0" {
+		t.Fatalf("%v", skipped)
+	}
+	if _, _, d := h.staged.counts(); d != 1 {
+		t.Fatal("the stage was kept")
+	}
+	// Ready: dismissed, never skipped, discarded on quit.
+	h = newSelfHarness("2.39.0")
+	skipped = nil
+	h.s.OnSkip = func(v string) { skipped = append(skipped, v) }
+	h.s.BeginAuto(tgA, "2.39.0", "2.40.0")
+	h.waitStage(t)
+	if !h.s.CancelApp() || !h.s.Status().Hidden || len(skipped) != 0 {
+		t.Fatalf("%+v %v", h.s.Status(), skipped)
+	}
+	if h.s.QuitInstall(false) {
+		t.Fatal("a dismissed update installed on quit")
+	}
+	if _, q, d := h.staged.counts(); q != 0 || d != 1 {
+		t.Fatalf("%d %d", q, d)
+	}
+	// Shown again (the page's update): installs on quit again.
+	h = newSelfHarness("2.39.0")
+	h.s.BeginAuto(tgA, "2.39.0", "2.40.0")
+	h.waitStage(t)
+	h.s.CancelApp()
+	if !h.s.Reveal() || !h.s.QuitInstall(false) {
+		t.Fatal("a revealed update did not install on quit")
+	}
+	// A manual run's ✕ still only hides, and installs on quit.
+	h = newSelfHarness("2.39.0")
+	called := false
+	h.s.OnSkip = func(string) { called = true }
+	h.s.Begin(tgA, "2.40.0", "")
+	h.s.Answer(ChoiceApp, "")
+	h.waitStage(t)
+	h.s.CancelApp()
+	if called || !h.s.QuitInstall(false) {
+		t.Fatal("a manual ✕")
+	}
+	// A manual download's ✕ skips nothing.
+	h = newSelfHarness("2.39.0")
+	h.gate = make(chan struct{})
+	h.s.OnSkip = func(string) { called = true }
+	h.s.Begin(tgA, "2.40.0", "")
+	h.s.Answer(ChoiceApp, "")
+	<-h.done
+	h.s.CancelApp()
+	h.waitIdle(t)
+	if called {
+		t.Fatal("a manual download skipped")
+	}
+}
+
+// The server updated beside the stage: an equal or older version keeps it, a
+// newer one drops it.
+func TestSelfUpdateServerSettledBeside(t *testing.T) {
+	h := newSelfHarness("2.39.0")
+	if h.s.ServerSettledBeside("2.41.0") {
+		t.Fatal("no stage")
+	}
+	h.s.BeginAuto(tgA, "2.39.0", "2.40.0")
+	h.waitStage(t)
+	for _, v := range []string{"2.40.0", "2.39.5", "x"} {
+		if h.s.ServerSettledBeside(v) {
+			t.Fatalf("%s dropped the stage", v)
+		}
+	}
+	if !h.s.ServerSettledBeside("2.41.0") {
+		t.Fatal("kept an older stage")
+	}
+	if st := h.s.Status(); st.State != SelfIdle {
+		t.Fatalf("%+v", st)
+	}
+	if _, _, d := h.staged.counts(); d != 1 {
+		t.Fatal("not discarded")
+	}
+	if !h.s.BeginAuto(tgA, "2.41.0", "2.41.0") {
+		t.Fatal("the newer one refused")
+	}
+	h.waitStage(t)
+	// Downloading: cancelled and waited for, not skipped.
+	h = newSelfHarness("2.39.0")
+	h.gate = make(chan struct{})
+	called := false
+	h.s.OnSkip = func(string) { called = true }
+	h.s.BeginAuto(tgA, "2.39.0", "2.40.0")
+	<-h.done
+	if !h.s.ServerSettledBeside("2.41.0") || called {
+		t.Fatal("not dropped, or skipped")
+	}
+	if st := h.s.Status(); st.State != SelfIdle {
+		t.Fatalf("%+v", st)
+	}
+	// A run that follows its server is no stage beside it.
+	h = newSelfHarness("2.39.0")
+	h.s.Begin(tgA, "2.39.0", "2.40.0")
+	h.s.Answer(ChoiceBoth, StepUpdater)
+	h.s.Settled(tgA.ID, "2.40.0", true)
+	h.waitStage(t)
+	if _, ok := h.s.StagedOrStaging(); ok || h.s.ServerSettledBeside("2.41.0") {
+		t.Fatal("both is beside")
+	}
+}
+
+func TestAutoStageVersion(t *testing.T) {
+	release := ReleaseInfo{Current: "2.40.0", Latest: "2.41.0", Install: "release", UpdateAvailable: true, Command: "termote update"}
+	onLatest := ReleaseInfo{Current: "2.41.0", Latest: "2.41.0", Install: "release", Command: "termote update"}
+	cases := []struct {
+		name                    string
+		app, server             string
+		info                    ReleaseInfo
+		on, supported, packaged bool
+		want                    string
+	}{
+		{"server behind", "2.39.0", "2.40.0", release, true, true, false, "2.41.0"},
+		{"server on latest", "2.39.0", "2.41.0", onLatest, true, true, false, "2.41.0"},
+		{"app on latest", "2.41.0", "2.41.0", onLatest, true, true, false, ""},
+		{"setting off", "2.39.0", "2.40.0", release, false, true, false, ""},
+		{"cannot update itself", "2.39.0", "2.40.0", release, true, false, false, ""},
+		{"packaged", "2.39.0", "2.40.0", release, true, true, true, ""},
+		{"check failed", "2.39.0", "2.40.0", ReleaseInfo{Failed: true}, true, true, false, ""},
+		{"dev app", DevVersion, "2.40.0", release, true, true, false, ""},
+		// A Termote without the check: the server's version.
+		{"too old", "2.39.0", "2.40.0", ReleaseInfo{TooOld: true}, true, true, false, "2.40.0"},
+		// A stable app takes only a stable release on its own: a pre-release
+		// the check or the server names is left to the dialog, and a stable
+		// one past the app is still taken.
+		{"latest pre-release", "2.39.0", "2.39.0", ReleaseInfo{Current: "2.39.0", Latest: "2.40.0-rc.1", Install: "release", UpdateAvailable: true, Command: "termote update"}, true, true, false, ""},
+		{"server on a pre-release", "2.39.0", "2.42.0-rc.1", ReleaseInfo{Current: "2.42.0-rc.1", Latest: "2.41.0", Install: "release", Command: "termote update"}, true, true, false, "2.41.0"},
+		{"server pre-release only", "2.41.0", "2.42.0-rc.1", ReleaseInfo{Current: "2.42.0-rc.1", Latest: "2.41.0", Install: "release", Command: "termote update"}, true, true, false, ""},
+		// An app on a pre-release follows pre-releases on its own.
+		{"pre-release app", "2.42.0-rc.1", "2.42.0-rc.2", ReleaseInfo{Current: "2.42.0-rc.2", Latest: "2.41.0", Install: "release", Command: "termote update"}, true, true, false, "2.42.0-rc.2"},
+		{"pre-release app to stable", "2.42.0-rc.1", "2.42.0", onLatest, true, true, false, "2.42.0"},
+	}
+	for _, c := range cases {
+		if got := AutoStageVersion(c.app, c.server, c.info, c.on, c.supported, c.packaged); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// Turning the setting off cancels a download on its own, without skipping
+// it; a ready copy and a manual download stay.
+func TestSelfUpdateStopAuto(t *testing.T) {
+	h := newSelfHarness("2.39.0")
+	if h.s.StopAuto() {
+		t.Fatal("stopped nothing")
+	}
+	h.gate = make(chan struct{})
+	called := false
+	h.s.OnSkip = func(string) { called = true }
+	h.s.BeginAuto(tgA, "2.39.0", "2.40.0")
+	<-h.done
+	if !h.s.StopAuto() || h.s.StopAuto() {
+		t.Fatal("StopAuto")
+	}
+	h.waitIdle(t)
+	if called {
+		t.Fatal("skipped")
+	}
+	if _, _, d := h.staged.counts(); d != 1 {
+		t.Fatal("kept")
+	}
+	h = newSelfHarness("2.39.0")
+	h.s.BeginAuto(tgA, "2.39.0", "2.40.0")
+	h.waitStage(t)
+	if h.s.StopAuto() || h.s.Status().State != SelfReady {
+		t.Fatal("a ready copy stopped")
+	}
+	h = newSelfHarness("2.39.0")
+	h.gate = make(chan struct{})
+	h.s.Begin(tgA, "2.40.0", "")
+	h.s.Answer(ChoiceApp, "")
+	<-h.done
+	if h.s.StopAuto() {
+		t.Fatal("a manual download stopped")
+	}
+	close(h.gate)
+}
+
+// The dialog still takes a pre-release for a stable app; on its own, a
+// pre-release app takes one.
+func TestSelfUpdatePreRelease(t *testing.T) {
+	h := newSelfHarness("2.39.0")
+	h.s.Begin(tgA, "2.40.0-rc.1", "")
+	h.s.Answer(ChoiceApp, "")
+	h.waitStage(t)
+	if h.asked[0] != "2.40.0-rc.1" || h.s.Status().State != SelfReady {
+		t.Fatalf("%v %+v", h.asked, h.s.Status())
+	}
+	h = newSelfHarness("2.40.0-rc.1")
+	if !h.s.BeginAuto(tgA, "2.40.0-rc.1", "2.40.0-rc.2") {
+		t.Fatal("a pre-release app refused the next pre-release")
+	}
+	h.waitStage(t)
 }
