@@ -72,6 +72,13 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { Trans } from '../i18n/trans'
 import type { Session } from '../types/session'
+import {
+  desktopFileManager,
+  type FileManager,
+  type LocalOpenTarget,
+  type LocalRunsWhy,
+  openFileLocally,
+} from '../utils/desktop-open'
 import { downloadFile } from '../utils/download-file'
 import { setDraggedPaths } from '../utils/file-drop'
 import { fileNameProblem } from '../utils/file-name'
@@ -260,6 +267,13 @@ const carriesFiles = (e: DragEvent) =>
 
 // How soon after a file opens from the tree a double click still pins it
 export const TREE_DOUBLE_CLICK_MS = 500
+
+// The run question's words for why the system may run the file
+const RUN_LOCAL_BODY: Record<LocalRunsWhy, MessageKey> = {
+  metadata: 'files.openLocal.askRunMetadata',
+  downloaded: 'files.openLocal.askRunDownloaded',
+  other: 'files.openLocal.askRunBody',
+}
 
 // Files: the pane's root as a tree, read one directory at a time, and the
 // files opened from it, one tab each (a tab bar on a desktop, a sheet of open
@@ -550,6 +564,14 @@ function PaneFiles({
   }>()
   // The file Windows would run as a program, asked about before it runs
   const [running, setRunning] = useState<OpenInWindowsTarget>()
+  // Likewise the file this computer's system would run (the desktop app),
+  // and why
+  const [runningLocal, setRunningLocal] = useState<{
+    file: LocalOpenTarget
+    why: LocalRunsWhy
+  }>()
+  // The file manager the desktop app shows an item in, named in its menu
+  const [fileManager, setFileManager] = useState<FileManager>()
   // The search box's text: kept while a result is open, so Back returns
   // to the results
   const [query, setQuery] = useState('')
@@ -629,6 +651,12 @@ function PaneFiles({
     const tab = f.tabs.find((x) => x.id === id) as FileTab
     const here = tab.root === f.root
     const revealed = !!tab.reveal
+    // Opened by the system, as the viewer's download: never through a link
+    // the tree knows of, a sensitive file only once shown
+    const openable =
+      here &&
+      !throughLink(f, tab.path) &&
+      (revealed || !entryAt(f, tab.path)?.sensitive)
     return (
       <>
         {!tab.pinned && (
@@ -656,13 +684,26 @@ function PaneFiles({
           }
           // A sensitive file only once shown
           onOpenWindows={
-            here &&
-            f.windowsOpen &&
-            !throughLink(f, tab.path) &&
-            (revealed || !entryAt(f, tab.path)?.sensitive)
+            openable && f.windowsOpen
               ? () => openWindows(tab.path, revealed)
               : undefined
           }
+          onShowWindows={
+            openable && f.windowsOpen
+              ? () => openWindows(tab.path, revealed, true)
+              : undefined
+          }
+          onOpenLocal={
+            openable && f.localOpen
+              ? () => openLocal(tab.path, revealed)
+              : undefined
+          }
+          onShowLocal={
+            openable && f.localOpen
+              ? () => openLocal(tab.path, revealed, true)
+              : undefined
+          }
+          fileManager={fileManager}
           onRename={
             here && canRename ? () => askRename(tab.path, revealed) : undefined
           }
@@ -686,6 +727,9 @@ function PaneFiles({
   const moved = f.pendingRootClose?.length ?? 0
 
   useEffect(() => load(), [load])
+  useEffect(() => {
+    if (f.localOpen) void desktopFileManager().then(setFileManager)
+  }, [f.localOpen])
 
   // One notice per move of the root, not one per view that saw it (the
   // store does not count a move to a Place the user picked)
@@ -857,16 +901,35 @@ function PaneFiles({
       f.rootChanged,
     )
 
-  // Windows opens a file or folder of the tree (server under WSL); one it
-  // would run as a program is asked about first
-  const openWindows = (path: string, reveal: boolean) =>
+  // Windows opens a file or folder of the tree, or shows it in Explorer
+  // (server under WSL); one it would run as a program is asked about first
+  const openWindows = (path: string, reveal: boolean, select = false) =>
     openFileInWindows(
       // The tree and a file show once the root is read
-      { paneId, place: f.place, root: f.root as string, path, reveal },
+      {
+        paneId,
+        place: f.place,
+        root: f.root as string,
+        path,
+        reveal,
+        ...(select ? { select } : {}),
+      },
       notify,
       t,
       f.rootChanged,
       setRunning,
+    )
+
+  // The system opens a file or folder of the tree, or shows it in the file
+  // manager (the desktop app, server on this computer); likewise asked
+  const openLocal = (path: string, reveal: boolean, select = false) =>
+    openFileLocally(
+      // The tree and a file show once the root is read
+      { paneId, place: f.place, root: f.root as string, path, reveal, select },
+      notify,
+      t,
+      f.rootChanged,
+      (file, why) => setRunningLocal({ file, why }),
     )
 
   // A file of the tree, or the one shown, to rename
@@ -1136,6 +1199,20 @@ function PaneFiles({
                 onOpenWindows={
                   f.windowsOpen ? (path) => openWindows(path, false) : undefined
                 }
+                onShowWindows={
+                  f.windowsOpen
+                    ? (path) => openWindows(path, false, true)
+                    : undefined
+                }
+                onOpenLocal={
+                  f.localOpen ? (path) => openLocal(path, false) : undefined
+                }
+                onShowLocal={
+                  f.localOpen
+                    ? (path) => openLocal(path, false, true)
+                    : undefined
+                }
+                fileManager={fileManager}
                 onRename={
                   canRename
                     ? // A sensitive name is asked about: renaming it to an
@@ -1329,6 +1406,32 @@ function PaneFiles({
           <Trans
             k="files.openWindows.askRunBody"
             tags={{ name: () => visibleUnsafe(baseName(running.path)) }}
+          />
+        </ConfirmDialog>
+      )}
+      {runningLocal && (
+        <ConfirmDialog
+          isOpen
+          title={t('files.openWindows.askRun')}
+          confirmLabel={t('files.openWindows.run')}
+          destructive
+          defaultAction="cancel"
+          onConfirm={() => {
+            setRunningLocal(undefined)
+            openFileLocally(
+              { ...runningLocal.file, run: true },
+              notify,
+              t,
+              f.rootChanged,
+            )
+          }}
+          onCancel={() => setRunningLocal(undefined)}
+        >
+          <Trans
+            k={RUN_LOCAL_BODY[runningLocal.why]}
+            tags={{
+              name: () => visibleUnsafe(baseName(runningLocal.file.path)),
+            }}
           />
         </ConfirmDialog>
       )}
@@ -1720,6 +1823,10 @@ function FileTree({
   onRename,
   onDownload,
   onOpenWindows,
+  onShowWindows,
+  onOpenLocal,
+  onShowLocal,
+  fileManager,
   actions,
   scrollTop,
   onScroll,
@@ -1746,6 +1853,12 @@ function FileTree({
   // reached through a link (the server refuses both), when Windows can open
   // it (server under WSL)
   onOpenWindows?: (path: string) => void
+  onShowWindows?: (path: string) => void
+  // Likewise when the desktop app's system can open it or show it in
+  // fileManager (server on this computer)
+  onOpenLocal?: (path: string) => void
+  onShowLocal?: (path: string) => void
+  fileManager?: FileManager
   actions: TreeActions
   // Where the tree was left scrolled, read once it shows again (a file
   // shown in its place unmounts it), and each scroll kept by the view
@@ -1884,6 +1997,16 @@ function FileTree({
         onOpenWindows={
           onOpenWindows && openable ? () => onOpenWindows(r.path) : undefined
         }
+        onShowWindows={
+          onShowWindows && openable ? () => onShowWindows(r.path) : undefined
+        }
+        onOpenLocal={
+          onOpenLocal && openable ? () => onOpenLocal(r.path) : undefined
+        }
+        onShowLocal={
+          onShowLocal && openable ? () => onShowLocal(r.path) : undefined
+        }
+        fileManager={fileManager}
         onRename={
           onRename && file ? () => onRename(r.path, r.entry) : undefined
         }

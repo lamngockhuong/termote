@@ -33,7 +33,8 @@ import (
 //     (tools_page.go), the app's own settings (app_settings.go), opening a
 //     window, a page's title;
 //     windows.go), the reply of a done notification that was not sent
-//     (held_reply.go), an image of another host for a previewed Markdown file
+//     (held_reply.go), opening a file of Files with the system's app
+//     (open_file.go), an image of another host for a previewed Markdown file
 //     (remote_image.go), with the token
 //     too; /desktop/offline and /desktop/retry are pages the window is sent
 //     to when the target cannot be reached (the offline page goes on to "/"
@@ -183,6 +184,9 @@ type Proxy struct {
 	// AppSettings serves the app's own settings (app_settings.go); nil
 	// answers its route 404.
 	AppSettings *AppSettingsAPI
+	// OpenFile opens a file of Files with the system's app, or shows it in
+	// the file manager (open_file.go); nil answers its route 404.
+	OpenFile *FileOpener
 	// OpenWindow, OpenInMain and SetTitle serve the window routes
 	// (windows.go); nil answers them 404.
 	OpenWindow WindowOpener
@@ -405,6 +409,8 @@ func (p *Proxy) serveOwn(w http.ResponseWriter, r *http.Request) {
 		p.serveHTMLFrameKey(w, r)
 	case HeldReplyPath:
 		p.serveHeldReply(w, r)
+	case OpenFilePath:
+		p.serveOpenFile(w, r)
 	default:
 		writeJSONCode(w, http.StatusNotFound, "not_found", "not found")
 	}

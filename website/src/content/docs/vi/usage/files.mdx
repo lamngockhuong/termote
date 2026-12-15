@@ -178,6 +178,8 @@ Khi server chạy trong WSL (native, không phải trong container), menu có th
   nó bằng chương trình dành cho loại file đó, trên máy đang chạy server, như khi bạn mở trong
   Explorer. Mục này cần thiết bị có toàn quyền và WSL interop đang bật, và không bao giờ có với một
   [máy](/vi/usage/machines/) kết nối qua SSH.
+- **Hiện trong Explorer**, ngay bên dưới: Explorer mở thư mục chứa file hay thư mục đó và chọn sẵn
+  nó. Không có gì được chạy nên mục này không bao giờ hỏi trước.
 
 Văn bản, mã nguồn, PDF và ảnh được mở ngay. File loại khác có thể bị Windows chạy như một chương
 trình (một script, một file Office tải template về, một trang mà trình duyệt mở), nên Termote hỏi
@@ -185,6 +187,26 @@ trước **Chạy file này như một chương trình?**, với **Chạy** và 
 đường dẫn đi qua một link, tên mà Windows đọc khác đi (có `\` hoặc dấu phẩy) và thư mục chứa
 shortcut hay file `desktop.ini` mà Windows có thể lần theo sang máy khác thì không bao giờ được mở;
 một toast cho biết lý do.
+
+### Trong app desktop
+
+Trong [app desktop](/vi/installation/desktop/), khi server chạy trên cùng máy với app (không trong
+WSL, không phải một [máy](/vi/usage/machines/) kết nối qua SSH), dòng của một file hay thư mục và tab
+của nó có thêm:
+
+- **Mở bằng app mặc định**: hệ thống mở nó bằng app dành cho loại file đó, như khi bấm đúp trong
+  trình quản lý file.
+- **Hiện trong Finder** (macOS), **Hiện trong Explorer** (Windows) hay **Hiện trong thư mục**
+  (Linux): trình quản lý file mở thư mục chứa nó và chọn sẵn nó.
+
+File mà hệ thống có thể chạy như một chương trình thì Termote hỏi trước **Chạy file này như một
+chương trình?**, với **Chạy** và **Hủy**. Trên Windows là các loại file kể ở trên. Trên macOS và
+Linux là tên không có đuôi, file có quyền thực thi và loại file không thuộc nhóm chỉ mở để xem; thêm
+nữa, trên macOS là file hay thư mục mang cờ gói ứng dụng, có app được chọn riêng cho nó hoặc được tải
+từ mạng về, còn trên Linux là file mà nội dung cho thấy nó là chương trình, script hay launcher
+`.desktop`, dù tên là gì. File nhạy cảm đang bị ẩn và đường dẫn đi qua một link không bao giờ được
+mở; mục đã bị thay bằng mục khác từ lúc Termote kiểm tra cũng không được mở. Cả hai mục cần thiết bị
+có toàn quyền.
 
 ## Mở nhiều file theo tab
 

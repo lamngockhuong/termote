@@ -149,6 +149,20 @@ start again (the pane open is lost) with no limit when the page keeps ending aft
 it would load again goes on to the app once Termote is reached. The Reload menu item drops a reload waiting
 (`internal/core/renderer_gone.go`, `webview_gone*.go`).
 
+In Files, a file's or folder's menu (its row in the tree, or its tab) has **Open with Default App** and
+**Show in Finder** (Explorer on Windows, Folder on Linux) when the target is the server on this computer. The
+page posts `/desktop/open-file`; the server checks the path on `files/open-local`, which answers only on the
+desktop socket, and gives back where the item is and which item it is; the app opens it again on its own
+(`O_NOFOLLOW` on macOS and Linux, a handle of the item itself on Windows), refuses it unless it is still that
+item, then runs the system's opener by absolute path, never a shell: `/usr/bin/open` (`-R` to show it),
+the desktop portal's `OpenURI` with that descriptor (else `gio open`, `xdg-open`, and the file manager's
+`ShowItems` to show it), `explorer.exe` from the Windows directory (`/select,` to show it). A file the system
+may run as a program is asked about first, with Run and Cancel: the server's name and mode rules, then on macOS
+the item's extended attributes (a bundle or alias flag, a file type or creator code, a resource fork, an "open
+with" of its own, a quarantine) and on Linux a file's first bytes (a program, a script, a `.desktop` launcher,
+a Windows program, a Flatpak reference). A server in WSL keeps Open in Windows, with Show in Explorer beside
+it; a machine reached over SSH gets neither (`internal/core/open_file*.go`).
+
 The server runs as usual, best without a TCP port at all:
 
 ```sh

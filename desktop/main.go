@@ -299,6 +299,7 @@ func (d *desktop) run(files fs.FS) {
 	d.badge = core.NewBadge(d.icon.show)
 	d.proxy.Badge = d.badge
 	d.proxy.RemoteImages = core.NewRemoteImages()
+	d.proxy.OpenFile = core.NewFileOpener()
 	d.feed = core.NewFeed(d.proxy, d.notify, d.quiet)
 	d.answers = core.NewAnswers(d.proxy)
 	d.answers.Notify, d.answers.Remove = d.notify, d.removeNotification

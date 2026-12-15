@@ -103,9 +103,11 @@ describe('FileActionItems', () => {
 
   it('copies the path as Windows names it, and opens it there (WSL)', async () => {
     const onOpenWindows = vi.fn()
+    const onShowWindows = vi.fn()
     const { notify } = renderItems({
       windowsRoot: '\\\\wsl.localhost\\Ubuntu\\home\\me\\repo',
       onOpenWindows,
+      onShowWindows,
       onDownload: vi.fn(),
     })
     expect(items()).toEqual([
@@ -114,8 +116,11 @@ describe('FileActionItems', () => {
       'Copy Windows path',
       'Copy name',
       'Open in Windows',
+      'Show in Explorer',
       'Download',
     ])
+    choose('Show in Explorer')
+    expect(onShowWindows).toHaveBeenCalledOnce()
     choose('Copy Windows path')
     expect(copyText).toHaveBeenLastCalledWith(
       '\\\\wsl.localhost\\Ubuntu\\home\\me\\repo\\pwa\\src\\my file.ts',
@@ -123,6 +128,33 @@ describe('FileActionItems', () => {
     await waitFor(() => expect(notify).toHaveBeenCalledWith('Path copied'))
     choose('Open in Windows')
     expect(onOpenWindows).toHaveBeenCalledOnce()
+  })
+
+  it('opens it with the default app and shows it in the file manager (desktop app)', () => {
+    const onOpenLocal = vi.fn()
+    const onShowLocal = vi.fn()
+    renderItems({ onOpenLocal, onShowLocal, onDownload: vi.fn() })
+    expect(items()).toEqual([
+      'Copy relative path',
+      'Copy absolute path',
+      'Copy name',
+      'Open with Default App',
+      'Show in Folder',
+      'Download',
+    ])
+    choose('Open with Default App')
+    expect(onOpenLocal).toHaveBeenCalledOnce()
+    choose('Show in Folder')
+    expect(onShowLocal).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['finder', 'Show in Finder'],
+    ['explorer', 'Show in Explorer'],
+    ['folder', 'Show in Folder'],
+  ] as const)('names the %s file manager', (fileManager, label) => {
+    renderItems({ onShowLocal: vi.fn(), fileManager })
+    expect(items()).toContain(label)
   })
 
   it('copies a drive path for a root under a mounted drive', () => {

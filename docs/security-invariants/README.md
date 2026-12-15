@@ -167,6 +167,7 @@ Covers the desktop app and its proxy between the webview and the desktop socket.
 - Desktop HTML preview frame
 - Desktop terminal relay
 - Desktop save
+- Desktop open with system app
 - Desktop remote images
 - Desktop notifications
 - Desktop notification answers

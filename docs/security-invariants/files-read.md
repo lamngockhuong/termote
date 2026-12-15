@@ -788,7 +788,9 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   contents (a `desktop.ini` added since, a bundle's `Contents/`), a file's contents or, on macOS,
   its extended attributes, and a file manager drawing thumbnails reads the files it shows, as it
   does when the user opens that folder. The tree answer carries `localOpen` (`localOpenFor`: the
-  desktop socket, not the bridge, not a view-only client, a server on the host)
+  desktop socket, not the bridge, not a view-only client, a server on the host). What the app checks
+  before it opens the answer (the id, and macOS metadata or Linux content that runs a file whatever its
+  name) is in Desktop open with system app ([desktop](desktop.md))
 - **Reading a document to preview** (`GET files/document?root=&path=&reveal=`,
   `server/files_document.go`): the bytes of a `.pdf`, `.xlsx` or `.docx` under the pane root, for
   the PWA to parse in a worker. Read like `files/raw`'s worktree file: `begin`, `viewHides` (a

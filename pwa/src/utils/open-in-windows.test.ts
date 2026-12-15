@@ -116,6 +116,21 @@ describe('openFileInWindows', () => {
     })
   })
 
+  it('shows an item in Explorer and says so', async () => {
+    mockOpen.mockResolvedValue(undefined)
+    const notify = vi.fn()
+    await openFileInWindows({ ...file, select: true }, notify, tFor('en'))
+    expect(mockOpen.mock.calls[0][1]).toEqual({
+      root: '/home/me/repo',
+      path: 'site/index.html',
+      reveal: false,
+      select: true,
+    })
+    expect(notify).toHaveBeenCalledWith('Showed index.html in Explorer', {
+      variant: 'success',
+    })
+  })
+
   it('never asks again once run was sent', async () => {
     mockOpen.mockRejectedValueOnce(err(403, 'runs_program'))
     const notify = vi.fn()

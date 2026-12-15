@@ -239,9 +239,28 @@ export default {
   'files.actions.notPasteable':
     'Đường dẫn này có ký tự xuống dòng hoặc dấu ngoặc kép nên không thể gõ vào terminal',
   'files.actions.openWindows': 'Mở trên Windows',
+  'files.actions.showWindows': 'Hiện trong Explorer',
+  'files.actions.openLocal': 'Mở bằng app mặc định',
+  'files.actions.showInFinder': 'Hiện trong Finder',
+  'files.actions.showInExplorer': 'Hiện trong Explorer',
+  'files.actions.showInFolder': 'Hiện trong thư mục',
+  // App desktop mở một file bằng app của hệ thống (utils/desktop-open.ts)
+  'files.openLocal.failed': 'Hệ thống không mở được {name}',
+  'files.openLocal.useWindows':
+    'Server này chạy trong WSL: file của nó thì dùng Mở trên Windows',
+  'files.openLocal.unavailable': 'App không mở được file trên hệ thống này',
+  'files.openLocal.changed':
+    '{name} đã thay đổi từ lúc kiểm tra nên không mở. Hãy thử lại',
+  'files.openLocal.askRunBody':
+    'Hệ thống có thể chạy <name></name> như một chương trình (không chỉ hiển thị) với quyền của tài khoản của bạn, vì tên hoặc nội dung của nó không thuộc loại chỉ mở để xem. Chỉ chạy nếu bạn tin file này.',
+  'files.openLocal.askRunMetadata':
+    '<name></name> mang theo thiết lập nằm ngoài tên file (một gói ứng dụng, một kiểu file, một app được chọn riêng cho nó) có thể khiến hệ thống chạy nó như một chương trình với quyền của tài khoản của bạn. Chỉ chạy nếu bạn tin file này.',
+  'files.openLocal.askRunDownloaded':
+    '<name></name> được tải từ internet về, và hệ thống có thể chạy nó như một chương trình với quyền của tài khoản của bạn. Chỉ chạy nếu bạn tin file này.',
   // Windows mở một file cho Files (utils/open-in-windows.ts)
   'files.openWindows.done': 'Đã mở {name} trên Windows',
   'files.openWindows.failed': 'Windows không mở được {name}',
+  'files.openWindows.shown': 'Đã hiện {name} trong Explorer',
   'files.openWindows.unavailable':
     'Server này không gọi được Windows (WSL interop đang tắt)',
   'files.openWindows.sensitive': '{name} có thể chứa bí mật nên không mở',

@@ -4,6 +4,7 @@ import {
   Download,
   ExternalLink,
   FilePlus,
+  FolderOpen,
   FolderPlus,
   TextCursorInput,
   Trash2,
@@ -14,6 +15,7 @@ import type { ViewProps } from '../app-views'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { copyText } from '../utils/copy-text'
+import type { FileManager } from '../utils/desktop-open'
 import {
   absolutePath,
   fileName,
@@ -43,19 +45,33 @@ export interface FileActionsProps {
   onNewFolder?: () => void
   onUpload?: () => void
   onDownload?: () => void
-  // Windows opens it with its default program (server under WSL)
+  // Windows opens it with its default program, or shows it in Explorer
+  // (server under WSL)
   onOpenWindows?: () => void
+  onShowWindows?: () => void
+  // The desktop app has the system open it with its default app, or show
+  // it in fileManager (server on this computer)
+  onOpenLocal?: () => void
+  onShowLocal?: () => void
+  fileManager?: FileManager
   onRename?: () => void
   onDelete?: () => void
   // A folder that holds something: Delete stays, off, and says why
   deleteBlocked?: boolean
 }
 
+const SHOW_IN: Record<FileManager, MessageKey> = {
+  finder: 'files.actions.showInFinder',
+  explorer: 'files.actions.showInExplorer',
+  folder: 'files.actions.showInFolder',
+}
+
 // The items of a file's or folder's menu, for a Menu the caller owns (a tree
 // row's, a file tab's, a Changes row's): copy its path (also as Windows
 // names it, under WSL) or name, type its @path at the agent, make a file or
-// folder in it or upload into it, then Open in Windows, Download, Rename and
-// Delete. Groups with nothing in them are left out with
+// folder in it or upload into it, then Open with Default App and Show in
+// Folder (the desktop app), Open in Windows and Show in Explorer (WSL),
+// Download, Rename and Delete. Groups with nothing in them are left out with
 // their separator.
 export function FileActionItems({
   path,
@@ -70,6 +86,10 @@ export function FileActionItems({
   onUpload,
   onDownload,
   onOpenWindows,
+  onShowWindows,
+  onOpenLocal,
+  onShowLocal,
+  fileManager = 'folder',
   onRename,
   onDelete,
   deleteBlocked = false,
@@ -170,6 +190,24 @@ export function FileActionItems({
       ),
     ],
     [
+      onOpenLocal && (
+        <MenuItem
+          key="open-local"
+          icon={<ExternalLink size={16} />}
+          onSelect={onOpenLocal}
+        >
+          {t('files.actions.openLocal')}
+        </MenuItem>
+      ),
+      onShowLocal && (
+        <MenuItem
+          key="show-local"
+          icon={<FolderOpen size={16} />}
+          onSelect={onShowLocal}
+        >
+          {t(SHOW_IN[fileManager])}
+        </MenuItem>
+      ),
       onOpenWindows && (
         <MenuItem
           key="open-windows"
@@ -177,6 +215,15 @@ export function FileActionItems({
           onSelect={onOpenWindows}
         >
           {t('files.actions.openWindows')}
+        </MenuItem>
+      ),
+      onShowWindows && (
+        <MenuItem
+          key="show-windows"
+          icon={<FolderOpen size={16} />}
+          onSelect={onShowWindows}
+        >
+          {t('files.actions.showWindows')}
         </MenuItem>
       ),
       onDownload && (
