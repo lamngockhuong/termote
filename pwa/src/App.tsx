@@ -255,7 +255,6 @@ import {
 } from './utils/terminal-bridge'
 import { desktopSteps, MOBILE_STEPS, type TourStep } from './utils/tour-steps'
 import { applyUiFont } from './utils/ui-font'
-import { applyUiScale } from './utils/ui-scale'
 import { visibleUnsafe } from './utils/unsafe-chars'
 import {
   pickImageFile,
@@ -1411,7 +1410,6 @@ export default function App({
     [settings.markdownStyle],
   )
   useLayoutEffect(() => applyUiFont(settings.uiFont), [settings.uiFont])
-  useEffect(() => applyUiScale(settings.uiScale), [settings.uiScale])
   useLayoutEffect(() => applyUiAccent(settings.uiAccent), [settings.uiAccent])
   // biome-ignore lint/correctness/useExhaustiveDependencies: the tokens it reads change with both
   useEffect(() => syncThemeColor(), [settings.uiStyle, resolvedTheme])

@@ -129,7 +129,6 @@ const DEFAULT_SETTINGS: Settings = {
   agentStartModeCodex: 'default',
   agentStartModeOpencode: 'default',
   uiFont: '',
-  uiScale: 100,
   chatTextSize: 16,
   sidebarScale: 100,
   pasteSource: 'clipboard',
@@ -1388,23 +1387,6 @@ describe('SettingsModal', () => {
       ).getByRole('radio', { name: '85%' }),
     )
     expect(onUpdateSetting).toHaveBeenCalledWith('sidebarScale', 85)
-    // The interface size is the desktop app's window zoom: not in a browser
-    expect(
-      screen.queryByRole('radiogroup', { name: 'Interface size' }),
-    ).not.toBeInTheDocument()
-  })
-
-  it('offers the interface size in the desktop app, 100% by default', () => {
-    desktop.isDesktop.mockReturnValue(true)
-    try {
-      const { onUpdateSetting } = renderModal()
-      const group = screen.getByRole('radiogroup', { name: 'Interface size' })
-      expect(within(group).getByRole('radio', { name: '100%' })).toBeChecked()
-      fireEvent.click(within(group).getByRole('radio', { name: '110%' }))
-      expect(onUpdateSetting).toHaveBeenCalledWith('uiScale', 110)
-    } finally {
-      desktop.isDesktop.mockReturnValue(false)
-    }
   })
 
   it('saves a font typed under Other on blur, trimmed', () => {

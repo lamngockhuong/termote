@@ -254,10 +254,6 @@ export default {
   'settings.chatLayout.bubbles': 'Bong bóng',
   'settings.chatLayout.cards': 'Thẻ',
   'settings.chatLayout.classic': 'Cổ điển',
-  'settings.uiScale': 'Cỡ giao diện',
-  'settings.uiScaleDesc':
-    'Cỡ của mọi thứ trong cửa sổ này, cả terminal: nhỏ hơn thì hiện được nhiều hơn trên màn hình',
-  'settings.keywords.uiScale': 'thu phóng, cỡ chữ, phóng to, thu nhỏ',
   'settings.chatTextSize': 'Cỡ chữ Chat',
   'settings.chatTextSizeDesc':
     'Cỡ chữ của cuộc trò chuyện trong Chat, tính bằng px; 16 là cỡ thường. Terminal giữ cỡ riêng (cỡ chữ trong menu)',

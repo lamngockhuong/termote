@@ -260,11 +260,6 @@ export default {
   'settings.chatLayout.bubbles': 'Bubbles',
   'settings.chatLayout.cards': 'Cards',
   'settings.chatLayout.classic': 'Classic',
-  'settings.uiScale': 'Interface size',
-  'settings.uiScaleDesc':
-    'The size of everything in this window, the terminal too: smaller shows more on the screen',
-  'settings.keywords.uiScale':
-    'zoom, text size, font size, scale, smaller, bigger',
   'settings.chatTextSize': 'Chat text size',
   'settings.chatTextSizeDesc':
     "The size of the conversation's text in Chat, in px; 16 is the usual size. The terminal keeps its own (its font size in the menu)",

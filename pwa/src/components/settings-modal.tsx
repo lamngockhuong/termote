@@ -121,7 +121,6 @@ import {
   TOOLBAR_POSITIONS,
   type ToolbarPosition,
 } from '../utils/toolbar-position'
-import { resolveUiScale, UI_SCALES } from '../utils/ui-scale'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { AgentStartFlagsSection } from './agent-start-flags-section'
 import { ClaudeHookSection } from './claude-hook-section'
@@ -1628,27 +1627,6 @@ export function SettingsModal({
             className="self-start"
           />
         </SettingsRow>
-        {isDesktop() && (
-          <SettingsRow
-            title="settings.uiScale"
-            keywords="settings.keywords.uiScale"
-            desc={t('settings.uiScaleDesc')}
-            layout="stack"
-          >
-            <SegmentedControl
-              label={t('settings.uiScale')}
-              options={UI_SCALES.map((s) => ({
-                value: String(s),
-                content: `${s}%`,
-              }))}
-              value={String(settings.uiScale)}
-              onChange={(v) =>
-                onUpdateSetting('uiScale', resolveUiScale(Number(v)))
-              }
-              className="self-start"
-            />
-          </SettingsRow>
-        )}
         <TerminalFontRow
           id="ui-font"
           title="settings.uiFont"

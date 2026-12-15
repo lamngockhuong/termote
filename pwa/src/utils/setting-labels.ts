@@ -25,7 +25,6 @@ export const SETTING_LABEL: Record<string, MessageKey> = {
   imeSendBehavior: 'settings.ime',
   chatSendKey: 'settings.chatSend',
   chatLayout: 'settings.chatLayout',
-  uiScale: 'settings.uiScale',
   chatTextSize: 'settings.chatTextSize',
   sidebarScale: 'settings.sidebarScale',
   uiFont: 'settings.uiFont',

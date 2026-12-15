@@ -111,14 +111,6 @@
       "description": "Interface font installed on the device, tried before the style's sans-serif fonts (empty: the style's); the terminal keeps its own"
     },
     {
-      "key": "uiScale",
-      "store": "settings",
-      "type": "enum",
-      "values": [75, 80, 90, 100, 110, 125],
-      "default": 100,
-      "description": "Desktop app: the zoom of its windows, in percent"
-    },
-    {
       "key": "chatTextSize",
       "store": "settings",
       "type": "enum",

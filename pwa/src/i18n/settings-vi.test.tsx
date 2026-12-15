@@ -52,7 +52,6 @@ const SETTINGS: Settings = {
   agentStartModeCodex: 'default',
   agentStartModeOpencode: 'default',
   uiFont: '',
-  uiScale: 100,
   chatTextSize: 16,
   sidebarScale: 100,
   pasteSource: 'clipboard',
