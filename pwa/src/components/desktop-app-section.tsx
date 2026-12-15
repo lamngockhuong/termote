@@ -9,6 +9,7 @@ import {
   type DesktopAppSettingsChange,
   type DesktopAppSettingsError,
   type DesktopAwakeState,
+  type DesktopLaunchReason,
   type DesktopShortcutAction,
   type DesktopShortcutStatus,
   fetchDesktopAppSettings,
@@ -295,6 +296,77 @@ function ZoomRow({
   )
 }
 
+// Why this copy cannot open at login
+const LAUNCH_REASONS: Record<DesktopLaunchReason, MessageKey> = {
+  dev: 'settings.desktopApp.launchAtLogin.reason.dev',
+  dmg: 'settings.desktopApp.launchAtLogin.reason.dmg',
+  translocated: 'settings.desktopApp.launchAtLogin.reason.translocated',
+  extracted: 'settings.desktopApp.launchAtLogin.reason.extracted',
+  temp: 'settings.desktopApp.launchAtLogin.reason.temp',
+  store: 'settings.desktopApp.launchAtLogin.reason.store',
+}
+
+// Opening the app at login: how it starts, and under it what the OS does
+// when that is not plain on or off. Turned off in the OS's own settings,
+// the switch is locked: it is turned on again there (Windows: a button
+// opens them)
+function LaunchAtLoginRow({
+  state,
+  busy,
+  onChange,
+}: {
+  state: DesktopAppSettings
+  busy: boolean
+  onChange: (c: DesktopAppSettingsChange) => void
+}) {
+  const { t } = useT()
+  const s = state.launchAtLoginState
+  const desc = !state.closeAvailable
+    ? t('settings.desktopApp.launchAtLoginDesc.minimised')
+    : state.platform === 'darwin'
+      ? t('settings.desktopApp.launchAtLoginDesc.dock')
+      : t('settings.desktopApp.launchAtLoginDesc.tray')
+  const note =
+    s === 'unavailable'
+      ? state.launchAtLoginReason &&
+        t(LAUNCH_REASONS[state.launchAtLoginReason])
+      : s === 'disabledBySystem'
+        ? state.platform === 'windows'
+          ? t('settings.desktopApp.launchAtLogin.disabled.windows')
+          : t('settings.desktopApp.launchAtLogin.disabled.linux')
+        : s === 'unverified'
+          ? t('settings.desktopApp.launchAtLogin.unverified')
+          : ''
+  return (
+    <div className="flex flex-col">
+      <Row
+        title={t('settings.desktopApp.launchAtLogin')}
+        desc={desc}
+        checked={state.launchAtLogin}
+        disabled={s === 'unavailable' || s === 'disabledBySystem' || busy}
+        onChange={(v) => onChange({ launchAtLogin: v })}
+      />
+      {note && (
+        <p role="note" className="m-0 text-[12px] text-fg-muted">
+          {note}
+        </p>
+      )}
+      {s === 'disabledBySystem' && state.startupSettings && (
+        <div className="pt-1">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={busy}
+            onClick={() => onChange({ openStartupSettings: true })}
+          >
+            {t('settings.desktopApp.launchAtLogin.openSettings')}
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 // One setting: its title, what it does, its switch
 function Row({
   title,
@@ -338,7 +410,7 @@ function Row({
 // Keeping the computer awake while the agents of this Termote work, on
 // battery too when chosen, with what the app does now under the switches.
 // The global shortcuts' keys, none until chosen. The interface size of
-// every window.
+// every window. Opening the app at login, off until turned on.
 export function DesktopAppSection() {
   const { t } = useT()
   const awakeId = useId()
@@ -413,6 +485,13 @@ export function DesktopAppSection() {
 
   return (
     <div className="flex flex-col gap-2 px-4 py-2.5 ui-native:bg-surface-raised">
+      {state && (
+        <LaunchAtLoginRow
+          state={state}
+          busy={busy}
+          onChange={(c) => void change(c)}
+        />
+      )}
       <Row
         title={t('settings.desktopApp.closeToBackground')}
         desc={desc}

@@ -65,6 +65,9 @@ const (
 	// ClaimLate: the new copy of an update never got the lock; it ends, and
 	// the old copy gives up on it as on one that did not come up.
 	ClaimLate
+	// ClaimRunning: a launch at login (ClaimQuiet) found a copy running; it
+	// ends without showing that copy's window or telling anything.
+	ClaimRunning
 )
 
 // claimWaits are Claim's times; tests shorten them.
@@ -112,6 +115,28 @@ func (l *InstanceLock) Claim(nonce string) ClaimResult {
 		if time.Since(start) > wait {
 			return ClaimNoAnswer
 		}
+		time.Sleep(claimWaits.poll)
+	}
+}
+
+// ClaimQuiet is Claim for the OS's launch at login: when a copy holds the
+// lock (or an update hands over to its new copy), this one ends at once,
+// asks no window to show and shows no dialog. With an update's nonce it is
+// Claim.
+func (l *InstanceLock) ClaimQuiet(nonce string) ClaimResult {
+	if nonce != "" {
+		return l.Claim(nonce)
+	}
+	start := time.Now()
+	for {
+		if l.takePrimary() != nil {
+			return ClaimRunning
+		}
+		if !l.updateHeld() || time.Since(start) > claimWaits.handover {
+			return ClaimPrimary
+		}
+		// An update hands over: its new copy gets the lock, and runs.
+		l.dropPrimary()
 		time.Sleep(claimWaits.poll)
 	}
 }

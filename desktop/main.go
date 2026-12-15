@@ -78,11 +78,14 @@ func main() {
 	// what an update of the app left. The nonce is read first: reading it
 	// removes it from the environment.
 	nonce := core.UpdateNonce()
+	// The OS's launch at login opens hidden, and ends quietly when a copy
+	// runs; an update's new copy never counts as one.
+	atLogin := core.AutostartLaunch(os.Args[1:], nonce)
 	lock, err := core.OpenInstanceLock(dir)
 	if err != nil {
 		log.Fatal(err)
 	}
-	if !claimPrimary(lock, nonce, dir) {
+	if !claimPrimary(lock, nonce, dir, atLogin) {
 		lock.Close()
 		return
 	}
@@ -101,6 +104,8 @@ func main() {
 		installer: installer,
 		confirm:   start.Confirm,
 		lock:      lock,
+		autostart: core.NewAutostart(appVersion),
+		atLogin:   atLogin,
 	}
 	installer.BeforeSwap = d.serverRuns
 	d.run(files)
@@ -152,7 +157,13 @@ type desktop struct {
 	lock *core.InstanceLock
 	// started: the app runs (ApplicationStarted), its main window exists.
 	started atomic.Bool
-	handoff atomic.Pointer[core.Handoff]
+	// showPending: another launch asked for the main window before the app
+	// ran; it shows once it does (a launch at login starts hidden).
+	showPending atomic.Bool
+	// autostart opens the app at login; atLogin: this launch is that one.
+	autostart *core.Autostart
+	atLogin   bool
+	handoff   atomic.Pointer[core.Handoff]
 	// sessionEnding: the OS ends the session (Windows logoff or shutdown),
 	// so a ready update is not installed on this quit, and the main window
 	// closes instead of hiding.
@@ -227,9 +238,10 @@ func (d *desktop) run(files fs.FS) {
 	d.proxy.Save = d.askSavePath
 	d.proxy.OpenWindow, d.proxy.OpenInMain, d.proxy.SetTitle = d.openWindow, d.openInMain, d.setTitle
 	d.proxy.Settings = d.settings
-	d.trayMode = useTray(runtime.GOOS, statusNotifierHost)
+	d.trayMode = useTray(runtime.GOOS, trayHost(runtime.GOOS, d.atLogin, statusNotifierHost, waitStatusNotifierHost))
 	d.proxy.AppSettings = &core.AppSettingsAPI{Store: d.settings, Tray: d.trayMode,
-		OnZoom: func(level float64) { go d.applyZoom(level) }}
+		OnZoom:    func(level float64) { go d.applyZoom(level) },
+		Autostart: d.autostart, OpenStartup: startupSettingsOpener(runtime.GOOS, core.Packaged())}
 	d.proxy.AutoPair = core.NewAutoPairer(core.RunCommand)
 	d.proxy.OnSignedIn = func() {
 		d.feed.Wake()
@@ -300,6 +312,11 @@ func (d *desktop) run(files fs.FS) {
 		go d.watchVersion()
 		d.awake.Poke()
 		d.waiting.Poke()
+		// The server came up after the app (at login): the offline page
+		// does not try again by itself.
+		if d.wins.isOffline() {
+			go d.backOnline()
+		}
 	}
 
 	d.app = application.New(application.Options{
@@ -353,9 +370,17 @@ func (d *desktop) run(files fs.FS) {
 	// page that loads at once still finds them.
 	d.app.Window.OnCreate(d.onWindowCreated)
 	opts := d.windowOptions("/", false)
-	opts.Hidden = pick
+	hidden, minimised := startWindow(d.atLogin, pick, core.CloseAvailable(runtime.GOOS, d.trayMode))
+	opts.Hidden = pick || hidden
+	if minimised {
+		opts.StartState = application.WindowStateMinimised
+	}
 	d.win = d.app.Window.NewWithOptions(opts)
 	d.wins.setMain(d.win)
+	if hidden {
+		// In the background from the start, as if closed: no notice.
+		d.wins.hideMain()
+	}
 	if runtime.GOOS == "windows" {
 		d.watchPower()
 	}
@@ -389,9 +414,15 @@ func (d *desktop) run(files fs.FS) {
 		go d.awake.Run(context.Background())
 		go d.waiting.Run(context.Background())
 		go d.startShortcuts()
+		// Off the main thread: it reads the OS's registration.
+		go d.repairAutostart()
 		if pick {
 			d.pickTarget(true)
 			return
+		}
+		// Another launch asked for the window before this one ran.
+		if d.showPending.Swap(false) {
+			go mainStep(d, stepShow)
 		}
 		go d.refresh()
 	})
@@ -589,6 +620,46 @@ func (d *desktop) refresh() bool {
 	d.applyTitle(d.mainID())
 	d.refreshWeb(ctx)
 	return true
+}
+
+// backOnline sends the main window from the offline page back to Termote
+// once the event feed reached the target again, when the target is reached.
+func (d *desktop) backOnline() {
+	if !d.wins.isOffline() || !d.refresh() {
+		return
+	}
+	if w := d.mainWebview(); w != nil {
+		w.SetURL("/")
+	}
+}
+
+// repairAutostart points the registration of opening at login at this copy
+// when the file it runs is gone (core.Autostart.Repair).
+func (d *desktop) repairAutostart() {
+	if d.autostart != nil && d.autostart.Repair() {
+		log.Printf("autostart: the registration now runs this copy")
+	}
+}
+
+// startWindow is how the main window starts: hidden at login when the app
+// can run in the background (a tray icon, the Dock), minimised at login
+// without one; as usual otherwise, and when a target is to be chosen (its
+// dialog shows).
+func startWindow(atLogin, pick, closeAvailable bool) (hidden, minimised bool) {
+	if !atLogin || pick {
+		return false, false
+	}
+	return closeAvailable, !closeAvailable
+}
+
+// startupSettingsOpener opens the OS's list of startup apps where the user
+// turns opening at login on again: Windows' Settings, not for the Store's
+// copy (phase of its own); nil elsewhere.
+func startupSettingsOpener(goos string, packaged bool) func() error {
+	if goos != "windows" || packaged {
+		return nil
+	}
+	return core.OpenStartupSettings
 }
 
 // serverVersion is the version the target's server reports now.
@@ -1214,19 +1285,79 @@ func useTray(goos string, hostRunning func() bool) bool {
 	return false
 }
 
+// statusNotifierName is the service a Linux tray icon registers with.
+const statusNotifierName = "org.kde.StatusNotifierWatcher"
+
+// trayHostWait bounds the wait for a tray host at login, whose panel may
+// come up after the app.
+const trayHostWait = 30 * time.Second
+
+// trayHost is how the app finds a tray host: at login on Linux it waits up
+// to trayHostWait for one, else it asks once.
+func trayHost(goos string, atLogin bool, now func() bool, wait func(time.Duration) bool) func() bool {
+	if goos == "linux" && atLogin {
+		return func() bool { return wait(trayHostWait) }
+	}
+	return now
+}
+
 // statusNotifierHost reports whether the session bus has a
-// StatusNotifierWatcher, the service a Linux tray icon registers with.
+// StatusNotifierWatcher.
 func statusNotifierHost() bool {
 	conn, err := dbus.ConnectSessionBus()
 	if err != nil {
 		return false
 	}
 	defer conn.Close()
+	return nameHasOwner(conn)
+}
+
+func nameHasOwner(conn *dbus.Conn) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	var has bool
-	err = conn.BusObject().CallWithContext(ctx, "org.freedesktop.DBus.NameHasOwner", 0, "org.kde.StatusNotifierWatcher").Store(&has)
+	err := conn.BusObject().CallWithContext(ctx, "org.freedesktop.DBus.NameHasOwner", 0, statusNotifierName).Store(&has)
 	return err == nil && has
+}
+
+// waitStatusNotifierHost waits up to wait for a StatusNotifierWatcher on
+// the session bus: one there already, or one that takes the name.
+func waitStatusNotifierHost(wait time.Duration) bool {
+	conn, err := dbus.ConnectSessionBus()
+	if err != nil {
+		return false
+	}
+	defer conn.Close()
+	// Listened to before asking, so a host that comes in between is seen.
+	if err := conn.AddMatchSignal(
+		dbus.WithMatchInterface("org.freedesktop.DBus"),
+		dbus.WithMatchMember("NameOwnerChanged"),
+		dbus.WithMatchArg(0, statusNotifierName),
+	); err != nil {
+		return nameHasOwner(conn)
+	}
+	signals := make(chan *dbus.Signal, 8)
+	conn.Signal(signals)
+	if nameHasOwner(conn) {
+		return true
+	}
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	for {
+		select {
+		case sig := <-signals:
+			if sig == nil {
+				return nameHasOwner(conn)
+			}
+			if len(sig.Body) == 3 {
+				if owner, _ := sig.Body[2].(string); owner != "" {
+					return true
+				}
+			}
+		case <-timer.C:
+			return nameHasOwner(conn)
+		}
+	}
 }
 
 // reload sends the main window to the app's start again.

@@ -324,6 +324,13 @@ func (s *windowSet) setOffline(offline bool) {
 	s.mainOffline = offline
 }
 
+// isOffline reports whether the main window shows the offline page.
+func (s *windowSet) isOffline() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.mainOffline
+}
+
 // setLabel names the target in the titles ("" with a single target).
 func (s *windowSet) setLabel(label string) {
 	s.mu.Lock()

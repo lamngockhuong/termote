@@ -95,6 +95,29 @@ socket only the user can open (a named pipe on Windows) with one fixed line, not
 holds the app but never answers gets a dialog saying to quit it first (`internal/core/primary*.go`,
 `instance.go`). The Microsoft Store copy and a zip or setup install are two apps here, one running copy each.
 
+Settings > Desktop app turns on Open Termote when you log in, off by default. The app then opens hidden at the
+next login, in the tray (Windows, Linux with a tray host) or the Dock (macOS), minimised on Linux without a tray
+host, so its notifications, the count and keeping the computer awake run without the window; a target still to
+be chosen shows its dialog. Each OS gets one registration of a fixed name, in the user's own profile, that runs
+the app's own path with `--autostart`: the value `Termote` of `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
+(zip and setup), `~/.config/autostart/termote-desktop.desktop` (`$XDG_CONFIG_HOME` when set; the AppImage file
+itself, or `/usr/bin/termote-desktop` of the `.deb`/`.rpm`), and the LaunchAgent
+`~/Library/LaunchAgents/app.ohnice.termote.autostart.plist`, which runs the bundle's executable directly and
+takes effect at the next login. A build from source, a copy in a disk image or run by App Translocation, an
+extracted AppImage, a copy in the temporary folder and the Microsoft Store copy (a later change) cannot be
+registered, and Settings says why. Turned off in Task Manager or Settings > Apps > Startup, or by the desktop's
+autostart tool (`Hidden=true`), Settings says so and the app does not turn it on again: it is turned on there
+(on Windows a button opens that list). macOS does not tell the app whether Login Items turned it off, so
+Settings only says where. The zip and the setup share one registration: the copy that registered first keeps it
+until its file is gone, when the next copy that starts takes it over; uninstalling the setup removes the value
+when it runs that install. A launch at login that finds the app running ends without a word; one opened by hand
+while it starts shows its window once it runs. At login the app waits up to 30 s for a Linux tray host, and
+when the server comes up after the app (a WSL target starts its distro then), the offline page goes on to
+Termote once the event feed reaches it. Turn the switch off before deleting a zip copy, an AppImage or the
+macOS app: Linux skips a file gone (`TryExec`) and Windows a Run value whose exe is gone, but launchd logs an
+error at each login (`internal/core/autostart*.go`, `instance.go`, `main.go`). Some desktops (Hyprland, Sway
+without `dex`) do not read `~/.config/autostart`.
+
 When the process of a window's page ends (a crash, running out of memory, the OS ending it, often after a
 long time hidden or asleep), the window does not stay blank. On Linux the app reloads that window's own view,
 on the same page and pane, at once and then at most once every 30 s, even while the main window is hidden in
@@ -328,6 +351,7 @@ with `logs clean --json` after a dialog (`internal/core/logs.go`); Skills runs `
 | `zoom.go`                           | The interface size and full screen keys, the View menu, the size given to every window                          |
 | `internal/core/primary*.go`         | One copy per config folder: `primary.lock`, the socket or pipe another launch asks to show the window on        |
 | `instance.go`                       | That wired to the start: ending a second launch, showing the window, the dialog of a copy that does not answer  |
+| `internal/core/autostart*.go`       | Opening at login: each OS's registration, its state read from the OS, the path registered, repair at start      |
 | `internal/core/native_text.go`      | The words of the native dialogs and menu, in English and Vietnamese, as the page's language says                |
 | `internal/core/page_text.go`        | The words of the app's own pages and of the messages they show, joined to the native ones                       |
 | `internal/core/packaged*.go`        | Whether this copy runs from an MSIX package (the Microsoft Store's): no self-update, its own data               |

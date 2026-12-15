@@ -823,7 +823,15 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `unsupported`, `failed`), the two chords (none by default), `shortcutState` (for each, one of the fixed
   `none`, `active`, `taken`, `requested`, `refused`, `unsupported`) and `shortcutMode` (`direct`, `portal`,
   `unsupported`), and `zoom`, the interface size every window shows (a level read from the file that is not
-  one is shown as the nearest). The Termote menu's two awake checkboxes write the same two choices through
+  one is shown as the nearest), `launchAtLogin` (the switch), `launchAtLoginState` (one of the fixed `on`, `off`,
+  `disabledBySystem`, `unverified`, `unavailable`, read from the OS at each answer, never kept in the file),
+  `launchAtLoginReason` (when unavailable, one of the fixed `dev`, `dmg`, `translocated`, `extracted`, `temp`,
+  `store`) and `startupSettings` (the app can open Windows' list of startup apps). `POST` takes
+  `launchAtLogin`, a boolean, handled after the zoom check and before every other field: refused (400
+  `bad_settings`) where this copy cannot be registered or the user turned it off in the OS, failed (500
+  `save_failed`, the error logged only), it changes nothing else of the body (Desktop launch at login); and
+  `openStartupSettings`, only `true` and only where `startupSettings` is (else 400 `bad_settings`, checked
+  first), which has Go open the fixed URI `ms-settings:startupapps` (its failure logged only). The Termote menu's two awake checkboxes write the same two choices through
   `SettingsStore`, and the keys of the interface size and the View menu step `zoom` one level through
   `SettingsStore.StepZoom`, one change at a time. A field added later is added to this entry in the same change.
 - **Agent start flags** (`server/agent_start_flags_routes.go`, `server/agent_start_flags_store.go`,
@@ -944,7 +952,44 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   an ended copy left, before listening, and its own on close); the channel closes before `primary.lock` goes.
   A launch tries the lock and the channel for 5 s; a copy that holds the lock but never answers is never run
   beside: the launch shows a native dialog of the app's own words (`instance.noAnswer`, in the saved language)
-  in an app with no window, and ends.
+  in an app with no window, and ends. A launch at login (`--autostart`, Desktop launch at login) claims with
+  `ClaimQuiet`: finding the lock held (or an update handing over to its new copy) it ends at once with code 0,
+  sends no `termote-desktop/1 show` and shows no dialog; with an update's nonce it is `Claim`. A show asked
+  before the running copy's app started (its main window may start hidden) is kept, and done once it started;
+  never one while the first target is being chosen.
+- **Desktop launch at login** (`desktop/internal/core/autostart*.go`, `self_swap_linux.go` `appLocation`,
+  `app_settings.go`, `primary.go` `ClaimQuiet`, `desktop/main.go`, `desktop/instance.go`,
+  `desktop/build/windows/installer.nsi`): off until the user turns it on in Settings > Desktop app (`POST
+  launchAtLogin`, with every check of that route). The app writes exactly one registration of a fixed name per
+  OS, in the user's own profile, with no administrator right and no program run to write it: the value
+  `Termote` of `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, the file
+  `~/.config/autostart/termote-desktop.desktop` (`$XDG_CONFIG_HOME` only when absolute; 0644, its folder made
+  0700, written through a temporary file renamed over it, a link there replaced, not followed) and
+  `~/Library/LaunchAgents/app.ohnice.termote.autostart.plist` (0644, the same write, no `launchctl`). Its content
+  is Go's, from the app's own path, never from the page: the path as self-update finds it (`appLocation`: the
+  `.deb`/`.rpm`'s exact `/usr/bin/termote-desktop`, else the AppImage file only when the exe is
+  `$APPDIR/usr/bin/termote-desktop`, `$APPDIR` a FUSE mount and `$APPIMAGE` a regular file, so variables
+  inherited from another AppImage are not trusted; the exe on Windows, links resolved; the bundle's executable on
+  macOS), and the one fixed flag `--autostart`; a path that is relative or holds a control character (or a `"`
+  on Windows) is never written. Each format is escaped by its own rules: the Run value's path quoted; the
+  `.desktop`'s `Exec` one quoted argument (`"`, `` ` ``, `$`, `\` escaped, then `\` again for the string type,
+  `%` doubled) with `TryExec` the same path, `Hidden` and `NoDisplay` never written; the plist built with
+  `encoding/xml`, with `RunAtLoad` and no `KeepAlive`. Never registered: a build from source (`dev`), a copy in a
+  disk image (`/Volumes/`) or run by App Translocation, an AppImage extracted or not mounted, a copy under the
+  temporary folder (resolved, short names and links followed), the Microsoft Store copy. At start (after
+  `ApplicationStarted`) the app rewrites a registration that is on only when the file it runs is gone or is
+  this copy's `.old` of self-update; it never takes over one that runs another copy still there. The state is
+  read from the OS at each answer: Task Manager's and Settings' `StartupApproved\Run` (a first byte odd is off),
+  and `Hidden=true` or `X-GNOME-Autostart-enabled=false` in the `.desktop`'s `[Desktop Entry]` group, are
+  `disabledBySystem`, which the app never writes over nor turns on again (it only removes on off); macOS's
+  Login Items cannot be read, so a registration there is `unverified`. Turning it on when a registration exists
+  writes nothing. `--autostart` counts only without an update's nonce, and only makes the main window start
+  hidden (minimised on Linux without a tray host; shown when a target is to be chosen), with no notice sent,
+  makes the launch claim quietly (Desktop single instance) and, on Linux, waits up to 30 s for a tray host
+  (`NameOwnerChanged` of `org.kde.StatusNotifierWatcher`). The offline page goes back to `/` only once the event
+  feed connected and the target was reached again. Uninstalling the setup removes its Run value (Desktop
+  installers). Windows' startup list is opened only by Go, with the fixed URI `ms-settings:startupapps`
+  (`ShellExecute`), never from a string of the page.
 - **Desktop installers** (`scripts/package-desktop-installer.sh`, `desktop/build/windows/installer.nsi`,
   `desktop/build/linux/nfpm.yaml`, `desktop/internal/core/uninstall_entry*.go`, `self_swap_darwin.go`,
   `self_swap_linux.go`): every installer is built from the release's own self-update package, checked
@@ -963,7 +1008,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   names it installed, its two shortcuts (the Desktop one only when it made it), its key
   `HKCU\...\Uninstall\TermoteDesktop`, then `RMDir` (never `/r`) `$INSTDIR`, and the update marker and
   results only when the marker's `cur` is this install's exe (they name files now gone; another copy's
-  marker is how that copy recovers, so it stays). The app's data, shared by every unpackaged copy (`%LOCALAPPDATA%\termote-desktop`
+  marker is how that copy recovers, so it stays); it deletes the value `Termote` of `HKCU\...\CurrentVersion\Run`
+  (and of `Explorer\StartupApproved\Run`) only when it is exactly the command the app writes for this
+  install's exe (`"$INSTDIR\termote-desktop.exe" --autostart`), whatever `/PURGE` says; another copy's stays. The app's data, shared by every unpackaged copy (`%LOCALAPPDATA%\termote-desktop`
   and WebView2's `%AppData%\termote-desktop.exe`, fixed paths in the script), goes only on the user's tick
   (unticked by default) or `/S /PURGE`, and only after the running check passed; the CLI's
   `%LOCALAPPDATA%\termote` and a Store copy's `termote-desktop-store` are never touched. Self-update replaces only `termote-desktop.exe`, so a file added

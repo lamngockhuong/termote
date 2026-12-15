@@ -12,11 +12,18 @@ import (
 
 // claimPrimary makes this copy the one that runs in dir (core.Claim): false
 // when it ends instead, once the running copy showed its window, or once
-// the user was told that copy does not answer.
-func claimPrimary(lock *core.InstanceLock, nonce, dir string) bool {
-	switch lock.Claim(nonce) {
+// the user was told that copy does not answer. A launch at login
+// (core.ClaimQuiet) ends quietly when a copy runs.
+func claimPrimary(lock *core.InstanceLock, nonce, dir string, atLogin bool) bool {
+	claim := lock.Claim
+	if atLogin {
+		claim = lock.ClaimQuiet
+	}
+	switch claim(nonce) {
 	case core.ClaimPrimary:
 		return true
+	case core.ClaimRunning:
+		log.Printf("instance: Termote already runs here: this launch at login ends")
 	case core.ClaimShown:
 		log.Printf("instance: Termote already runs here: its window was shown")
 		// A developer's build shares the config dir of the installed one:
@@ -63,13 +70,20 @@ func (d *desktop) saveLocale() {
 
 // showAsked shows the main window another launch of the app asked for:
 // false while the app quits, so that launch tries again and runs once this
-// copy is gone. Nothing to show before the app runs (its window shows as it
-// starts) or while the first choice of target is asked (its dialog is open).
+// copy is gone. Before the app runs the show waits for it (a launch at
+// login starts hidden); nothing while the first choice of target is asked
+// (its dialog is open).
 func (d *desktop) showAsked() bool {
 	switch {
 	case d.quitting.Load():
 		return false
 	case !d.started.Load():
+		d.showPending.Store(true)
+		// The app may have started in between: whichever takes the
+		// pending show shows it.
+		if d.started.Load() && d.showPending.Swap(false) {
+			mainStep(d, stepShow)
+		}
 	case d.current() == nil:
 		log.Printf("instance: another launch asked for the window while the target is being chosen")
 	default:

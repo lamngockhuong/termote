@@ -1081,7 +1081,7 @@ export default {
   'settings.signOut.logoutClearButton': 'Log out and clear',
   'settings.group.desktopApp': 'Desktop app',
   'settings.keywords.desktopApp':
-    'tray, background, close the window, quit, dock, keep awake, sleep, battery, global shortcut, hotkey, extra flags, flags, start flags, model, zoom, interface size, text size, scale',
+    'tray, background, close the window, quit, dock, keep awake, sleep, battery, global shortcut, hotkey, extra flags, flags, start flags, model, zoom, interface size, text size, scale, log in, login, startup, autostart, start at login',
   'settings.desktopApp.closeToBackground':
     'Keep running in the background when the window closes',
   'settings.desktopApp.closeToBackgroundDesc.tray':
@@ -1090,6 +1090,32 @@ export default {
     "Notifications and the count on the Dock icon go on. To quit, press Cmd+Q or choose Quit in the Dock icon's menu.",
   'settings.desktopApp.noTray':
     'Your desktop shows no tray icon, so closing the window quits Termote.',
+  'settings.desktopApp.launchAtLogin': 'Open Termote when you log in',
+  'settings.desktopApp.launchAtLoginDesc.tray':
+    'It starts hidden in the tray: notifications and the count of waiting agents work at once.',
+  'settings.desktopApp.launchAtLoginDesc.dock':
+    'It starts hidden in the Dock: notifications and the count on its icon work at once.',
+  'settings.desktopApp.launchAtLoginDesc.minimised':
+    'It starts minimised: your desktop shows no tray icon.',
+  'settings.desktopApp.launchAtLogin.disabled.windows':
+    "Turned off in Windows' startup apps. Turn it on there.",
+  'settings.desktopApp.launchAtLogin.disabled.linux':
+    "Turned off in your desktop's autostart settings. Turn it on there.",
+  'settings.desktopApp.launchAtLogin.unverified':
+    'macOS may turn it off in System Settings > General > Login Items.',
+  'settings.desktopApp.launchAtLogin.openSettings': 'Open startup settings',
+  'settings.desktopApp.launchAtLogin.reason.dev':
+    'Not available in a development build.',
+  'settings.desktopApp.launchAtLogin.reason.dmg':
+    'Move Termote out of the disk image first.',
+  'settings.desktopApp.launchAtLogin.reason.translocated':
+    'Run Termote from the Applications folder first.',
+  'settings.desktopApp.launchAtLogin.reason.extracted':
+    'Run the AppImage itself, not its extracted files.',
+  'settings.desktopApp.launchAtLogin.reason.temp':
+    'Move Termote out of the temporary folder first.',
+  'settings.desktopApp.launchAtLogin.reason.store':
+    'Not available in the Microsoft Store version yet.',
   'settings.desktopApp.error': 'The desktop app did not answer. Try again.',
   'settings.desktopApp.zoom.title': 'Interface size',
   'settings.desktopApp.zoom.desc':
