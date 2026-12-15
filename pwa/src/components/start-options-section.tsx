@@ -1,5 +1,6 @@
 import { RotateCcw, X } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useId, useState } from 'react'
+import { RowHintId, useRowHint } from '../hooks/use-row-hint'
 import { useT } from '../i18n/i18n-context'
 import {
   applyStartOptions,
@@ -10,6 +11,7 @@ import {
   type StartOptionsError,
   type StartOptionsState,
 } from '../utils/desktop-start-options'
+import { describeFields, RowHint } from './row-hint'
 import { SettingsCard } from './settings-card'
 import { Button, FOCUS_RING } from './ui/button'
 import { Switch } from './ui/switch'
@@ -173,13 +175,15 @@ function RevertButton({
 
 const ICON_BUTTON = `inline-flex size-7 shrink-0 items-center justify-center rounded-control text-fg-muted hover:bg-surface hover:text-fg disabled:opacity-50 pointer-coarse:size-touch ${FOCUS_RING}`
 
-// One option: its name and a line under it on the left, its control on the
-// right (under it for a list), a dot while it differs from what Termote runs
-// with, and a button that puts that one back
+// One option: its name on the left, its control on the right (under it for a
+// list), a dot while it differs from what Termote runs with, and a button that
+// puts that one back. Its hint (desc) stays out of sight like a settings
+// row's (RowHint); why it cannot change now (note) and a warning show always.
 function Row({
   label,
   htmlFor,
   desc,
+  note,
   warn,
   stack = false,
   wide = false,
@@ -192,6 +196,7 @@ function Row({
   label: string
   htmlFor?: string
   desc?: string
+  note?: string
   warn?: string
   stack?: boolean
   // wide: a text field, the whole width once it wraps under its name
@@ -207,8 +212,18 @@ function Row({
   const revertButton = changed && (
     <RevertButton label={revertLabel} onClick={onRevert} disabled={disabled} />
   )
+  const hint = useRowHint({ hasHint: !!desc })
+  const id = useId()
+  const hintId = desc ? `${id}-hint` : undefined
+  const control = (
+    <RowHintId.Provider value={hintId}>
+      {describeFields(children, hintId)}
+    </RowHintId.Provider>
+  )
   return (
     <div
+      ref={hint.rowRef}
+      {...hint.rowEvents}
       data-changed={changed || undefined}
       className={`flex px-4 py-2.5 ui-native:bg-surface-raised ${
         stack
@@ -220,7 +235,7 @@ function Row({
         className={`flex min-w-0 items-start gap-2 ${stack ? '' : 'flex-1 basis-40'}`}
       >
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
+          <div data-row-text="" className="flex items-center gap-1.5">
             {changed && (
               <span
                 aria-hidden="true"
@@ -235,7 +250,17 @@ function Row({
               <span className={title}>{label}</span>
             )}
           </div>
-          {desc && <p className="m-0 text-[12px] text-fg-muted">{desc}</p>}
+          {desc && hintId && (
+            <RowHint
+              id={hintId}
+              mode={hint.mode}
+              rowRef={hint.rowRef}
+              onLeaveView={hint.close}
+            >
+              {desc}
+            </RowHint>
+          )}
+          {note && <p className="m-0 text-[12px] text-fg-muted">{note}</p>}
           {warn && (
             <p role="note" className="m-0 text-[12px] text-danger">
               {warn}
@@ -245,13 +270,13 @@ function Row({
         {stack && revertButton}
       </div>
       {stack ? (
-        children
+        control
       ) : (
         <div
           className={`flex min-w-0 max-w-full items-center gap-2 ${wide ? 'w-full sm:w-auto' : ''}`}
         >
           {revertButton}
-          {children}
+          {control}
         </div>
       )}
     </div>
@@ -437,7 +462,7 @@ export function StartOptionsSection({
         </Row>
         <Row
           {...rowProps('web', t('settings.options.web'))}
-          desc={
+          note={
             webHeld
               ? t('settings.options.webHeld')
               : noWeb
@@ -480,10 +505,11 @@ export function StartOptionsSection({
           {...rowProps('cloudflare', t('settings.options.cloudflare'))}
           wide
           htmlFor={`${id}-cf`}
-          desc={
+          desc={t('settings.options.cloudflareHint')}
+          note={
             draft.noAuth && draft.cloudflare.trim() === ''
               ? t('settings.options.cloudflareHeld')
-              : t('settings.options.cloudflareHint')
+              : undefined
           }
         >
           <input
@@ -517,7 +543,7 @@ export function StartOptionsSection({
         </Row>
         <Row
           {...rowProps('noAuth', t('settings.options.noAuth'))}
-          desc={noAuthHeld ? t('settings.options.noAuthHeld') : undefined}
+          note={noAuthHeld ? t('settings.options.noAuthHeld') : undefined}
           warn={draft.noAuth ? t('settings.options.noAuthWarn') : undefined}
         >
           <Switch

@@ -269,7 +269,10 @@ describe('StartOptionsSection', () => {
       screen.getByRole('switch', { name }) as HTMLButtonElement
     // Web off: nothing that reaches the port from elsewhere can be turned on
     fireEvent.click(sw('Web access (a TCP port)'))
-    expect(screen.getByText(/only this computer reaches Termote/)).toBeTruthy()
+    // Why it is held shows always, not as a hint
+    expect(
+      screen.getByText(/only this computer reaches Termote/),
+    ).not.toHaveClass('sr-only')
     expect(sw('Reachable from your network (LAN)').disabled).toBe(true)
     expect(field('Tailscale name').disabled).toBe(true)
     expect(field('Cloudflare Tunnel hostname').disabled).toBe(true)
@@ -299,6 +302,23 @@ describe('StartOptionsSection', () => {
     fireEvent.click(sw('Turn sign-in off'))
     expect(field('Cloudflare Tunnel hostname').disabled).toBe(true)
     expect(screen.getByText('Not available while sign-in is off.')).toBeTruthy()
+  })
+
+  it('keeps a hint out of sight, describing its field', async () => {
+    mock.read.mockResolvedValue(ok())
+    render(<StartOptionsSection />)
+    await screen.findByDisplayValue('7680')
+    const ts = field('Tailscale name')
+    const hint = document.getElementById(ts.getAttribute('aria-describedby')!)
+    expect(hint).toHaveClass('sr-only')
+    expect(ts).toHaveAccessibleDescription(hint!.textContent!)
+    // A tap on the name shows it under the name
+    const name = screen.getByText('Tailscale name')
+    fireEvent.pointerDown(name, { pointerType: 'touch' })
+    fireEvent.click(name)
+    expect(
+      document.getElementById(ts.getAttribute('aria-describedby')!),
+    ).not.toHaveClass('sr-only')
   })
 
   it('checks the port before asking anything', async () => {

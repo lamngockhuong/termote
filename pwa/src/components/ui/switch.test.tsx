@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { RowHintId } from '../../hooks/use-row-hint'
 import { Switch } from './switch'
 
 describe('Switch', () => {
@@ -38,5 +39,19 @@ describe('Switch', () => {
     render(<Switch checked onChange={onChange} label="X" disabled />)
     fireEvent.click(screen.getByRole('switch'))
     expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('is described by the line of the settings row it is in', () => {
+    const { rerender } = render(<Switch checked onChange={vi.fn()} label="X" />)
+    expect(screen.getByRole('switch')).not.toHaveAttribute('aria-describedby')
+    rerender(
+      <RowHintId.Provider value="row-hint">
+        <span id="row-hint">What it does</span>
+        <Switch checked onChange={vi.fn()} label="X" />
+      </RowHintId.Provider>,
+    )
+    expect(screen.getByRole('switch')).toHaveAccessibleDescription(
+      'What it does',
+    )
   })
 })

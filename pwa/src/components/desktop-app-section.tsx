@@ -17,6 +17,7 @@ import {
   setDesktopShortcut,
 } from '../utils/desktop-app-settings'
 import { chordFromEvent, formatChord, MODIFIER_CODE } from '../utils/shortcuts'
+import { HintRow } from './row-hint'
 import { Button } from './ui/button'
 import { Switch } from './ui/switch'
 
@@ -243,55 +244,54 @@ function ZoomRow({
   const min = DESKTOP_ZOOM_STEPS[0]
   const max = DESKTOP_ZOOM_STEPS[DESKTOP_ZOOM_STEPS.length - 1]
   return (
-    <section
-      aria-labelledby={titleId}
-      className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2"
-    >
-      <div className="min-w-0 flex-1 basis-40">
-        <p
-          id={titleId}
-          className="m-0 block text-[15px] text-fg ui-terminal:font-label ui-terminal:text-[13px]"
-        >
-          {t('settings.desktopApp.zoom.title')}
-        </p>
-        <p className="m-0 text-[12px] text-fg-muted">
-          {t('settings.desktopApp.zoom.desc', { mod: apple ? 'Cmd' : 'Ctrl' })}
-        </p>
-      </div>
-      <div className="flex items-center gap-1">
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={disabled || zoom === min}
-          aria-label={t('settings.desktopApp.zoom.smaller')}
-          onClick={() => onChange(nextDesktopZoom(zoom, -1))}
-        >
-          −
-        </Button>
-        <span
-          aria-live="polite"
-          className="min-w-12 text-center font-ui text-[13px] tabular-nums text-fg"
-        >
-          {Math.round(zoom * 100)}%
-        </span>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={disabled || zoom === max}
-          aria-label={t('settings.desktopApp.zoom.larger')}
-          onClick={() => onChange(nextDesktopZoom(zoom, 1))}
-        >
-          +
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={disabled || zoom === 1}
-          onClick={() => onChange(1)}
-        >
-          {t('settings.desktopApp.zoom.reset')}
-        </Button>
-      </div>
+    <section aria-labelledby={titleId}>
+      <HintRow
+        className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2"
+        title={t('settings.desktopApp.zoom.title')}
+        titleId={titleId}
+        desc={t('settings.desktopApp.zoom.desc', {
+          mod: apple ? 'Cmd' : 'Ctrl',
+        })}
+      >
+        {(hintId) => (
+          <div className="flex items-center gap-1">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={disabled || zoom === min}
+              aria-label={t('settings.desktopApp.zoom.smaller')}
+              aria-describedby={hintId}
+              onClick={() => onChange(nextDesktopZoom(zoom, -1))}
+            >
+              −
+            </Button>
+            <span
+              aria-live="polite"
+              className="min-w-12 text-center font-ui text-[13px] tabular-nums text-fg"
+            >
+              {Math.round(zoom * 100)}%
+            </span>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={disabled || zoom === max}
+              aria-label={t('settings.desktopApp.zoom.larger')}
+              aria-describedby={hintId}
+              onClick={() => onChange(nextDesktopZoom(zoom, 1))}
+            >
+              +
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={disabled || zoom === 1}
+              onClick={() => onChange(1)}
+            >
+              {t('settings.desktopApp.zoom.reset')}
+            </Button>
+          </div>
+        )}
+      </HintRow>
     </section>
   )
 }
@@ -367,39 +367,39 @@ function LaunchAtLoginRow({
   )
 }
 
-// One setting: its title, what it does, its switch
+// One setting: its title, what it does (out of sight, RowHint), why it is
+// held (note, shown always), its switch
 function Row({
   title,
   desc,
+  note,
   checked,
   disabled,
   onChange,
 }: {
   title: string
   desc?: string
+  note?: string
   checked: boolean
   disabled: boolean
   onChange: (on: boolean) => void
 }) {
   const titleId = useId()
   return (
-    <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2">
-      <div className="min-w-0 flex-1 basis-40">
-        <p
-          id={titleId}
-          className="m-0 block text-[15px] text-fg ui-terminal:font-label ui-terminal:text-[13px]"
-        >
-          {title}
-        </p>
-        {desc && <p className="m-0 text-[12px] text-fg-muted">{desc}</p>}
-      </div>
+    <HintRow
+      className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2"
+      title={title}
+      titleId={titleId}
+      desc={desc}
+      note={note}
+    >
       <Switch
         labelledBy={titleId}
         checked={checked}
         disabled={disabled}
         onChange={onChange}
       />
-    </div>
+    </HintRow>
   )
 }
 
@@ -474,12 +474,12 @@ export function DesktopAppSection() {
 
   const available = state?.closeAvailable === true
   const desc = !state
-    ? ''
-    : !available
-      ? t('settings.desktopApp.noTray')
-      : state.platform === 'darwin'
-        ? t('settings.desktopApp.closeToBackgroundDesc.dock')
-        : t('settings.desktopApp.closeToBackgroundDesc.tray')
+    ? undefined
+    : state.platform === 'darwin'
+      ? t('settings.desktopApp.closeToBackgroundDesc.dock')
+      : t('settings.desktopApp.closeToBackgroundDesc.tray')
+  // Why it is held: no tray icon to show the app again
+  const held = state && !available ? t('settings.desktopApp.noTray') : undefined
   const awake = state?.awake
   const status = state ? awakeStatus(t, state.awakeState) : ''
 
@@ -494,7 +494,8 @@ export function DesktopAppSection() {
       )}
       <Row
         title={t('settings.desktopApp.closeToBackground')}
-        desc={desc}
+        desc={held ? undefined : desc}
+        note={held}
         checked={available && state.closeToBackground}
         disabled={!available || busy}
         onChange={(v) => void change({ closeToBackground: v })}

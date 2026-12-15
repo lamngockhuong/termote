@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { RowHintId } from '../../hooks/use-row-hint'
 import { SegmentedControl } from './segmented-control'
 
 type Theme = 'light' | 'dark' | 'system'
@@ -160,5 +161,37 @@ describe('SegmentedControl', () => {
     expect(screen.getByRole('radiogroup')).toHaveClass('flex-wrap')
     expect(radio('Dark theme')).toHaveClass('bg-fg')
     expect(radio('Light theme')).toHaveClass('bg-surface')
+  })
+
+  it('is described by the line of the settings row it is in', () => {
+    const options = [
+      { value: 'a', content: 'A' },
+      { value: 'b', content: 'B' },
+    ]
+    const { rerender } = render(
+      <SegmentedControl
+        label="L"
+        options={options}
+        value="a"
+        onChange={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('radiogroup')).not.toHaveAttribute(
+      'aria-describedby',
+    )
+    rerender(
+      <RowHintId.Provider value="row-hint">
+        <SegmentedControl
+          label="L"
+          options={options}
+          value="a"
+          onChange={vi.fn()}
+        />
+      </RowHintId.Provider>,
+    )
+    expect(screen.getByRole('radiogroup')).toHaveAttribute(
+      'aria-describedby',
+      'row-hint',
+    )
   })
 })

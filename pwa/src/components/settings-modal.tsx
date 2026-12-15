@@ -57,6 +57,12 @@ import {
   setHcRestoreScreen,
 } from '../hooks/use-mux-api'
 import {
+  closeOpenRowHint,
+  describedBy,
+  RowHintId,
+  useRowHint,
+} from '../hooks/use-row-hint'
+import {
   type ChatSendKey,
   EDITOR_FONT_SIZES,
   EDITOR_TAB_SIZES,
@@ -121,6 +127,7 @@ import { LogsSection } from './logs-section'
 import { MachinesSection } from './machines-section'
 import { PlanLimitsSection } from './plan-limits-section'
 import { PromptTemplatesSection } from './prompt-templates-section'
+import { describeFields, RowHint } from './row-hint'
 import { ServerSection } from './server-section'
 import { SettingsCard } from './settings-card'
 import { ITEM_LIST } from './settings-item-list'
@@ -262,12 +269,15 @@ const AGENT_MODE_ROWS: { kind: StartAgentKind; title: MessageKey }[] = [
 const CONTROL =
   'h-9 rounded-control border border-border bg-bg text-[13px] text-fg pointer-coarse:h-touch'
 
-// One line of a settings group: the title (and hint) on the left, the control
-// on the right; `stack` puts the control under the title instead, for a choice
-// of three or more. `htmlFor` makes the title the label of a text field.
+// One line of a settings group: the title on the left, the control on the
+// right; `stack` puts the control under the title instead, for a choice of
+// three or more. `htmlFor` makes the title the label of a text field.
+// Its hint stays out of sight (RowHint): a card under the row while the mouse
+// rests on it or Tab moved focus into it, a line under the title after a tap
+// on the title; its control names it in aria-describedby either way.
 // During a search it matches on its title (in English too), its hint as shown
 // and its keywords; one that does not is hidden, not unmounted, so what was
-// typed in it stays.
+// typed in it stays. One found only by its hint shows the hint.
 function SettingsRow({
   title,
   desc,
@@ -282,19 +292,25 @@ function SettingsRow({
   keywords?: MessageKey
   htmlFor?: string
   layout?: 'inline' | 'stack'
-  children: ReactNode
+  // A function is given the hint's id, for a field it holds deeper down
+  children: ReactNode | ((hintId: string | undefined) => ReactNode)
 }) {
   const { t } = useT()
   const words = useSettingsWords()
   const texts = useMessageTexts()
   const groupTexts = useContext(SettingsGroupTexts)
-  const found =
-    words.length === 0 ||
-    matchesSettings(words, [...texts(title, keywords), desc, ...groupTexts])
+  const named = [...texts(title, keywords), ...groupTexts]
+  const found = words.length === 0 || matchesSettings(words, [...named, desc])
+  const byHint =
+    !!desc && found && words.length > 0 && !matchesSettings(words, named)
+  const hint = useRowHint({ hasHint: !!desc, forceInline: byHint })
+  const id = useId()
+  const hintId = desc ? `${id}-hint` : undefined
   const titleClass =
     'block text-[15px] text-fg ui-terminal:font-label ui-terminal:text-[13px]'
   return (
     <div
+      ref={hint.rowRef}
       // The key: where a search result lands
       data-setting={title}
       hidden={!found}
@@ -303,8 +319,12 @@ function SettingsRow({
           ? 'flex-col gap-2'
           : 'min-h-14 flex-wrap items-center gap-x-3 gap-y-2'
       }`}
+      {...hint.rowEvents}
     >
-      <div className={layout === 'stack' ? '' : 'min-w-0 flex-1 basis-40'}>
+      <div
+        data-row-text=""
+        className={layout === 'stack' ? '' : 'min-w-0 flex-1 basis-40'}
+      >
         {htmlFor ? (
           <label htmlFor={htmlFor} className={titleClass}>
             {t(title)}
@@ -312,9 +332,22 @@ function SettingsRow({
         ) : (
           <p className={`m-0 ${titleClass}`}>{t(title)}</p>
         )}
-        {desc && <p className="m-0 text-[12px] text-fg-muted">{desc}</p>}
+        {desc && hintId && (
+          <RowHint
+            id={hintId}
+            mode={hint.mode}
+            rowRef={hint.rowRef}
+            onLeaveView={hint.close}
+          >
+            {desc}
+          </RowHint>
+        )}
       </div>
-      {children}
+      <RowHintId.Provider value={hintId}>
+        {typeof children === 'function'
+          ? children(hintId)
+          : describeFields(children, hintId)}
+      </RowHintId.Provider>
     </div>
   )
 }
@@ -667,68 +700,79 @@ function ExcludedFoldersRow({
       htmlFor={inputId}
       layout="stack"
     >
-      <ul
-        aria-label={t('settings.excluded.list')}
-        className="flex flex-wrap gap-1.5"
-      >
-        {value.map((v) => (
-          <li
-            key={v}
-            className="flex items-center gap-0.5 rounded-control border border-border bg-bg pl-2 font-term text-[12px] text-fg"
+      {(hintId) => (
+        <>
+          <ul
+            aria-label={t('settings.excluded.list')}
+            className="flex flex-wrap gap-1.5"
           >
-            {v}
-            <IconButton
+            {value.map((v) => (
+              <li
+                key={v}
+                className="flex items-center gap-0.5 rounded-control border border-border bg-bg pl-2 font-term text-[12px] text-fg"
+              >
+                {v}
+                <IconButton
+                  size="sm"
+                  variant="ghost"
+                  aria-label={t('settings.excluded.remove', { name: v })}
+                  onClick={() => onSave(value.filter((x) => x !== v))}
+                >
+                  <X size={12} aria-hidden="true" />
+                </IconButton>
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              id={inputId}
+              type="text"
+              value={name}
+              placeholder={t('settings.excluded.placeholder')}
+              spellCheck={false}
+              autoCapitalize="off"
+              autoCorrect="off"
+              aria-invalid={problem ? true : undefined}
+              aria-describedby={describedBy(
+                problem ? errorId : undefined,
+                hintId,
+              )}
+              onChange={(e) => {
+                setName(e.target.value)
+                setProblem(undefined)
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return
+                e.preventDefault()
+                add()
+              }}
+              className={`w-40 px-2 font-term ${CONTROL} ${FOCUS_RING}`}
+            />
+            <Button size="sm" onClick={add}>
+              {t('settings.excluded.add')}
+            </Button>
+            <Button
               size="sm"
               variant="ghost"
-              aria-label={t('settings.excluded.remove', { name: v })}
-              onClick={() => onSave(value.filter((x) => x !== v))}
+              disabled={isDefault}
+              onClick={() => {
+                onSave(FIND_EXCLUDES_DEFAULT)
+                setProblem(undefined)
+              }}
             >
-              <X size={12} aria-hidden="true" />
-            </IconButton>
-          </li>
-        ))}
-      </ul>
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          id={inputId}
-          type="text"
-          value={name}
-          placeholder={t('settings.excluded.placeholder')}
-          spellCheck={false}
-          autoCapitalize="off"
-          autoCorrect="off"
-          aria-invalid={problem ? true : undefined}
-          aria-describedby={problem ? errorId : undefined}
-          onChange={(e) => {
-            setName(e.target.value)
-            setProblem(undefined)
-          }}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter') return
-            e.preventDefault()
-            add()
-          }}
-          className={`w-40 px-2 font-term ${CONTROL} ${FOCUS_RING}`}
-        />
-        <Button size="sm" onClick={add}>
-          {t('settings.excluded.add')}
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={isDefault}
-          onClick={() => {
-            onSave(FIND_EXCLUDES_DEFAULT)
-            setProblem(undefined)
-          }}
-        >
-          {t('settings.excluded.reset')}
-        </Button>
-      </div>
-      {problem && (
-        <p id={errorId} role="alert" className="m-0 text-[12px] text-danger">
-          {problem}
-        </p>
+              {t('settings.excluded.reset')}
+            </Button>
+          </div>
+          {problem && (
+            <p
+              id={errorId}
+              role="alert"
+              className="m-0 text-[12px] text-danger"
+            >
+              {problem}
+            </p>
+          )}
+        </>
       )}
     </SettingsRow>
   )
@@ -1306,6 +1350,12 @@ export function SettingsModal({
         return
       }
       if (e.key !== 'Escape') return
+      // A row's hint open closes first, Settings and its search stay
+      if (!child && !e.isComposing && e.keyCode !== 229 && closeOpenRowHint()) {
+        e.preventDefault()
+        e.stopPropagation()
+        return
+      }
       // Not the Escape that ends an IME composition
       if (
         !child &&

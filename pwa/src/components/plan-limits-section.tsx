@@ -10,6 +10,7 @@ import { useT } from '../i18n/i18n-context'
 import { formatAgo } from '../utils/format-ago'
 import { planLimitsDocsUrl, planLimitsErrorText } from '../utils/plan-limits'
 import { visibleUnsafe } from '../utils/unsafe-chars'
+import { HintRow } from './row-hint'
 import { ConfirmDialog } from './ui/confirm-dialog'
 import { Switch } from './ui/switch'
 
@@ -101,15 +102,14 @@ export function PlanLimitsSection({ machine }: { machine?: string } = {}) {
           {t('settings.planLimitsMachine', { machine: machineName })}
         </p>
       )}
-      <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="m-0 text-[15px] text-fg ui-terminal:font-label ui-terminal:text-[13px]">
-            {t('settings.planLimitsRead')}
-          </p>
-          <p className="m-0 text-[12px] text-fg-muted">
-            {t('settings.planLimitsReadDesc')}
-            {!full &&
-              ` ${t(
+      <HintRow
+        className="flex items-center gap-3"
+        title={t('settings.planLimitsRead')}
+        desc={t('settings.planLimitsReadDesc')}
+        note={
+          full
+            ? undefined
+            : t(
                 offOnly
                   ? machineName
                     ? 'settings.planLimitsSignInOnlyMachine'
@@ -117,9 +117,9 @@ export function PlanLimitsSection({ machine }: { machine?: string } = {}) {
                   : machineName
                     ? 'settings.planLimitsFullOnlyMachine'
                     : 'settings.planLimitsFullOnly',
-              )}`}
-          </p>
-        </div>
+              )
+        }
+      >
         <Switch
           label={t('settings.planLimitsRead')}
           checked={status.consent.enabled}
@@ -132,23 +132,24 @@ export function PlanLimitsSection({ machine }: { machine?: string } = {}) {
             on ? setAsking('consent') : void setConsent(false)
           }
         />
-      </div>
-      <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="m-0 text-[15px] text-fg ui-terminal:font-label ui-terminal:text-[13px]">
-            {t('settings.planLimitsStatusline')}
-          </p>
-          <p className="m-0 text-[12px] text-fg-muted">
-            {reason
-              ? t(`settings.planLimitsStatusline.${reason}`)
-              : t('settings.planLimitsStatuslineDesc')}
-            {statuslineOn &&
+      </HintRow>
+      <HintRow
+        className="flex items-center gap-3"
+        title={t('settings.planLimitsStatusline')}
+        desc={reason ? undefined : t('settings.planLimitsStatuslineDesc')}
+        note={
+          [
+            reason && t(`settings.planLimitsStatusline.${reason}`),
+            statuslineOn &&
               Number.isFinite(lastAt) &&
-              ` ${t('settings.planLimitsStatusline.lastAt', {
+              t('settings.planLimitsStatusline.lastAt', {
                 ago: formatAgo(Math.max(0, Date.now() - lastAt), t),
-              })}`}
-          </p>
-        </div>
+              }),
+          ]
+            .filter(Boolean)
+            .join(' ') || undefined
+        }
+      >
         <Switch
           label={t('settings.planLimitsStatusline')}
           checked={statuslineOn}
@@ -161,7 +162,7 @@ export function PlanLimitsSection({ machine }: { machine?: string } = {}) {
             on ? setAsking('statusline') : void setStatusline(false)
           }
         />
-      </div>
+      </HintRow>
       {error && (
         <p role="alert" className="m-0 text-sm text-danger">
           {error}

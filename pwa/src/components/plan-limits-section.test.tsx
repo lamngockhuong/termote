@@ -117,9 +117,26 @@ describe('PlanLimitsSection', () => {
       }),
     ).toBeDisabled()
     expect(statuslineSwitch()).toBeDisabled()
+    // Why it is held shows, not as a hint
+    expect(screen.getByText(/Only a device with full access/)).not.toHaveClass(
+      'sr-only',
+    )
+  })
+
+  it("keeps each switch's hint out of sight, describing the switch", async () => {
+    mockFetch.mockResolvedValue(status())
+    render(<PlanLimitsSection />)
+    const sw = await screen.findByRole('switch', {
+      name: 'Read the sign-ins for plan limits',
+    })
+    const hint = document.getElementById(sw.getAttribute('aria-describedby')!)
+    expect(hint).toHaveClass('sr-only')
+    expect(sw).toHaveAccessibleDescription(hint!.textContent!)
     expect(
-      screen.getByText(/Only a device with full access/),
-    ).toBeInTheDocument()
+      document.getElementById(
+        statuslineSwitch().getAttribute('aria-describedby')!,
+      ),
+    ).toHaveClass('sr-only')
   })
 
   it('asks before changing settings.json, and says where it left a changed status line', async () => {
@@ -172,7 +189,9 @@ describe('PlanLimitsSection', () => {
       }),
     )
     render(<PlanLimitsSection />)
-    expect(await screen.findByText(/Last report 2 min ago/)).toBeInTheDocument()
+    expect(await screen.findByText(/Last report 2 min ago/)).not.toHaveClass(
+      'sr-only',
+    )
     await clickSwitch('Read the sign-ins for plan limits')
     expect(screen.getByTestId('plan-limits-consent')).toHaveTextContent(
       '(freebsd)',
@@ -238,7 +257,8 @@ describe('PlanLimitsSection', () => {
         name: "Read Claude's limits from its status line",
       }),
     ).toBeDisabled()
-    expect(screen.getByText(/not the container/)).toBeInTheDocument()
+    expect(screen.getByText(/not the container/)).not.toHaveClass('sr-only')
+    expect(statuslineSwitch()).not.toHaveAttribute('aria-describedby')
     cleanup()
     mockFetch.mockResolvedValue(status())
     mockStatusline.mockRejectedValue(

@@ -85,9 +85,10 @@ describe('DesktopAppSection', () => {
     const sw = await show()
     expect(sw.getAttribute('aria-checked')).toBe('true')
     expect((sw as HTMLButtonElement).disabled).toBe(false)
-    expect(
-      screen.getByText(/Quit Termote in the tray icon's menu/),
-    ).toBeTruthy()
+    // What it does is the switch's hint, out of sight
+    const hint = screen.getByText(/Quit Termote in the tray icon's menu/)
+    expect(hint).toHaveClass('sr-only')
+    expect(sw).toHaveAttribute('aria-describedby', hint.id)
   })
 
   it('names the Dock on macOS', async () => {
@@ -103,7 +104,11 @@ describe('DesktopAppSection', () => {
     const sw = await show()
     expect(sw.getAttribute('aria-checked')).toBe('false')
     expect((sw as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText(/closing the window quits Termote/)).toBeTruthy()
+    // Why it is held shows always
+    expect(
+      screen.getByText(/closing the window quits Termote/),
+    ).not.toHaveClass('sr-only')
+    expect(sw).not.toHaveAttribute('aria-describedby')
   })
 
   it('turns the setting off and shows what the app kept', async () => {
@@ -186,11 +191,18 @@ describe('DesktopAppSection: interface size', () => {
     await show()
     expect(screen.getByRole('region', { name: 'Interface size' })).toBeTruthy()
     expect(screen.getByText('125%')).toBeTruthy()
-    expect(
-      screen.getByText(
-        'Ctrl + and Ctrl − change it in every window, Ctrl 0 sets it back.',
-      ),
-    ).toBeTruthy()
+    const hint = screen.getByText(
+      'Ctrl + and Ctrl − change it in every window, Ctrl 0 sets it back.',
+    )
+    expect(hint).toHaveClass('sr-only')
+    expect(button('Smaller interface')).toHaveAttribute(
+      'aria-describedby',
+      hint.id,
+    )
+    expect(button('Larger interface')).toHaveAttribute(
+      'aria-describedby',
+      hint.id,
+    )
     expect(button('Reset').disabled).toBe(false)
   })
 
