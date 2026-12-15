@@ -12,12 +12,14 @@ Part of the [security invariants](README.md): other Termote servers reached over
   400); the header is ignored on every other connection. `X-Termote-Origin-Auth` (`password|device|none|basic|socket`,
   anything else dropped; the forwarding Termote sends `socket` for its local socket whatever its sign-in,
   `none` for a client of a server without sign-in, `originAuth`) reaches the audit `via`
-  (`machine:<origin>`), never a job's grant, and decides: an answer to a permission dialog from
+  (`machine:<origin>`), is never stored in a job's grant, and decides: an answer to a permission dialog from
   `password`, `device` or `none` (a browser there) may pick any option, every other origin (its CLI, or
   an older Termote that names none) is held to `cliMayChoose`; and a full role with `password` or
   `device` (a browser signed in there, `signedInBrowserOrigin`) passes `canGrant` (a repository's
   worktree setup, see Worktree setup), changes plan limits' consent and status line and gets the
-  accounts' emails in the overview (see Plan limits), never `none`, `basic`, `socket` or no origin. The forwarding Termote already holds the
+  accounts' emails in the overview (see Plan limits), starts or resumes an agent in a mode that loosens
+  and reads the extra flags' tokens (see Starting an agent in agents.md; changing them stays on the desktop
+  socket), never `none`, `basic`, `socket` or no origin. The forwarding Termote already holds the
   role and can type any key into the pane, and so run whatever a worktree setup or plan limits would,
   so the header gives it nothing it lacks; the origin keeps those decisions with a person in a
   browser, not an agent there. `isCLI` is false for `authMachine`. On the bridge, sign-in and sign-out

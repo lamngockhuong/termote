@@ -43,8 +43,10 @@ type authInfo struct {
 	// SessionID: the password session's id (authSession only).
 	SessionID string
 	// OriginAuth: how the request signed in on the other Termote
-	// (authMachine only, "password" or "device"); written to the audit log,
-	// never used to grant anything.
+	// (authMachine only: password, device, none, basic or socket). Written to
+	// the audit log; with a full role, password or device (a browser signed in
+	// there) passes canGrant, and an origin that is not a browser is held to
+	// cliMayChoose when it answers a permission dialog.
 	OriginAuth string
 }
 
