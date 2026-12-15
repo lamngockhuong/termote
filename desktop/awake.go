@@ -78,7 +78,7 @@ func (d *desktop) awakeLabel(st core.AwakeState) string {
 }
 
 // showAwake shows st and the kept choices in the menu and the tray icon's
-// tooltip.
+// tooltip (with the waiting agents' count, showTooltip).
 func (d *desktop) showAwake(st core.AwakeState) {
 	if d.awakeItem == nil {
 		return
@@ -93,11 +93,5 @@ func (d *desktop) showAwake(st core.AwakeState) {
 		d.awakeBatteryItem.SetEnabled(a.Enabled())
 	})
 	d.updateMenu()
-	if d.tray != nil {
-		tip := "Termote"
-		if label != "" {
-			tip = d.tr("tray.tooltipAwake", label)
-		}
-		d.tray.SetTooltip(tip)
-	}
+	d.showTooltip()
 }

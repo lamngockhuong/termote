@@ -41,6 +41,10 @@ type rendererWatch struct {
 	reloadView func(view unsafe.Pointer)
 	// warned: a window's view was not found once, which was logged.
 	warned atomic.Bool
+	// onEnded, when set, runs with the window whose page ended, before
+	// it reloads (the menu names no waiting agent until the page posts the
+	// hidden workspaces again).
+	onEnded func(id uint)
 }
 
 // liveRenderers is the watch the native callbacks report to (they carry
@@ -79,6 +83,9 @@ func (r *rendererWatch) notFound(id uint) {
 
 // ended tells that the page of window id ended for reason.
 func (r *rendererWatch) ended(id uint, reason core.GoneReason) {
+	if r.onEnded != nil {
+		r.onEnded(id)
+	}
 	action, wait := r.gone.Gone(id, reason, func() { r.reload(id) })
 	switch action {
 	case core.GoneReloaded:
@@ -125,6 +132,8 @@ func (r *rendererWatch) userReload(id uint) {
 // itself (macOS): the 4th in 5 minutes sends the main window to the crashed
 // page and closes a window Go opened.
 func (d *desktop) rendererDied(id uint) {
+	// WebKit reloaded the page: it posts the hidden workspaces again.
+	d.pageEnded(id)
 	if d.renderers == nil || !d.renderers.gone.Died(id) {
 		return
 	}

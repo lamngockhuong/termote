@@ -181,6 +181,7 @@ Covers the desktop app and its proxy between the webview and the desktop socket.
 - Desktop app settings
 - Agent start flags
 - Desktop keep awake
+- Desktop waiting agents menu
 - Desktop global shortcuts
 - Desktop single instance
 - Desktop installers

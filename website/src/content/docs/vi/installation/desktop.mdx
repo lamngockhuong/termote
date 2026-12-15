@@ -315,8 +315,8 @@ skill mà Termote không tạo ra sẽ được để nguyên.
 
 ## Menu Termote
 
-Menu **Termote** chứa Chọn Termote, Truy cập web, phiên bản của server, Không cho máy ngủ khi agent đang làm việc, Cả khi
-dùng pin, Tải lại và Thoát.
+Menu **Termote** chứa các agent đang chờ, Chọn Termote, Truy cập web, phiên bản của server, Không cho máy ngủ khi agent
+đang làm việc, Cả khi dùng pin, Tải lại và Thoát.
 
 - **Windows**: nhấp chuột phải vào biểu tượng Termote ở khay hệ thống; nhấp chuột trái thì cửa sổ hiện lên trước.
   Cửa sổ không có thanh menu.
@@ -327,6 +327,21 @@ dùng pin, Tải lại và Thoát.
 Tải lại là `Ctrl+Shift+R` (`Cmd+Shift+R` trên macOS), Thoát là `Ctrl+Shift+Q`: `Ctrl+R` và `Ctrl+Q` để lại cho
 terminal. Trên macOS, và trên Linux không có biểu tượng khay, menu **Xem** có Cỡ thật, Phóng to, Thu nhỏ và Bật/tắt
 toàn màn hình.
+
+### Agent đang chờ
+
+Menu liệt kê các agent của Termote này đang chờ bạn: agent cần bạn đứng trước, rồi tới agent đã xong lượt, theo thứ
+tự của sidebar (tối đa 10 dòng có tên, sau đó một dòng cho biết còn bao nhiêu agent khác). Khi có biểu tượng khay,
+danh sách nằm ngay dưới **Mở Termote**; trên macOS, và trên Linux không có biểu tượng khay, danh sách nằm trong menu
+con **Agent đang chờ**. Bấm một dòng thì pane đó mở trong cửa sổ chính, kể cả khi cửa sổ đang ẩn. Mỗi dòng ghi như
+một thông báo, `reviewer · my-project / main — cần bạn`, và không bao giờ hiện câu hỏi của agent. Agent trong
+workspace bạn đã ẩn trên thiết bị này không có dòng riêng, chỉ được đếm; ngay sau khi app khởi động hay tải lại,
+menu chỉ có số đếm cho tới khi trang báo workspace nào đang ẩn. Agent trên [Machines](/vi/usage/machines/) không
+được liệt kê.
+
+Danh sách bắt kịp các agent trong vòng 15 giây, và ngay lập tức khi một agent dừng. Dòng chú thích hiện khi rê chuột
+lên biểu tượng khay cũng có số này. Số này có thể khác con số trên biểu tượng của app, vốn đếm Termote mà trang đang
+xem (cả của một machine) và theo cài đặt riêng của nó.
 
 ## Cỡ giao diện và toàn màn hình
 
