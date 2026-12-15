@@ -272,7 +272,7 @@ const CONTROL =
 // One line of a settings group: the title on the left, the control on the
 // right; `stack` puts the control under the title instead, for a choice of
 // three or more. `htmlFor` makes the title the label of a text field.
-// Its hint stays out of sight (RowHint): a card under the row while the mouse
+// Its hint stays out of sight (RowHint): a card over the row while the mouse
 // rests on it or Tab moved focus into it, a line under the title after a tap
 // on the title; its control names it in aria-describedby either way.
 // During a search it matches on its title (in English too), its hint as shown

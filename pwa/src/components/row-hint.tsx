@@ -57,30 +57,30 @@ export function describeFields(
   })
 }
 
-// Where the card goes: under the row, its left edge on the row's name, over
-// the row when there is no room under it in the window
+// Where the card goes: over the row, its bottom just above the row's name
+// and controls (clear), so it stays next to the name and never covers the
+// row below, where the pointer goes on; under the row when there is no room
+// over it inside the view that scrolls (top)
 export function placeRowHint(
   row: DOMRect,
   text: DOMRect,
+  clear: number,
   height: number,
-  view: { width: number; height: number },
+  view: { width: number; height: number; top?: number },
 ) {
   const width = Math.max(
     0,
     Math.min(MAX_WIDTH, row.right - text.left, view.width - text.left - GAP),
   )
-  const below = row.bottom + GAP
-  const top =
-    below + height > view.height && row.top - GAP - height >= 0
-      ? row.top - GAP - height
-      : below
+  const above = clear - GAP - height
+  const top = above >= (view.top ?? 0) ? above : row.bottom + GAP
   return { top, left: text.left, width }
 }
 
 // The line explaining a settings row. It is always in the page under `id`,
 // which its control names in aria-describedby: hidden for screen readers
 // only, as a line under the name (inline), or hidden with a copy of it in a
-// card under the row that takes no pointer and is never read twice (float).
+// card over the row that takes no pointer and is never read twice (float).
 export function RowHint({
   id,
   mode,
@@ -143,13 +143,26 @@ function FloatingHint({
         leaveRef.current()
         return
       }
-      const at = placeRowHint(r, text ?? r, card.offsetHeight, {
+      // The highest of what the row shows: its name, or a control taller
+      // than it beside it (the card is fixed: its parent's box leaves it out)
+      const tops = [...row.children]
+        .filter((child) => child !== card)
+        .map((child) => child.getBoundingClientRect())
+        .filter((box) => box.height > 0)
+        .map((box) => box.top)
+      const clear = Math.min(text?.top ?? r.top, ...tops)
+      const view = {
         width: window.innerWidth,
         height: window.innerHeight,
-      })
+        top: Math.max(0, s?.top ?? 0),
+      }
+      // Its width first: a narrower card wraps to more lines, and the
+      // height that puts it over the name is the wrapped one
+      const { width } = placeRowHint(r, text ?? r, clear, 0, view)
+      card.style.width = `${width}px`
+      const at = placeRowHint(r, text ?? r, clear, card.offsetHeight, view)
       card.style.top = `${at.top}px`
       card.style.left = `${at.left}px`
-      card.style.width = `${at.width}px`
     }
     place()
     window.addEventListener('scroll', place, true)

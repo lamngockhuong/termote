@@ -96,6 +96,26 @@ describe('useRowHint', () => {
     expect(mode('a')).toBe('hidden')
   })
 
+  it('opens the next row at once when the leave and the enter render together', () => {
+    // A browser batches the pointer leaving a row and entering the next into
+    // one render: the card that closes has not run its cleanup yet
+    render(
+      <>
+        <Row name="a" />
+        <Row name="b" />
+      </>,
+    )
+    fireEvent.pointerEnter(screen.getByTestId('a'), { pointerType: 'mouse' })
+    act(() => vi.advanceTimersByTime(ROW_HINT_REST_MS))
+    expect(mode('a')).toBe('float')
+    act(() => {
+      fireEvent.pointerLeave(screen.getByTestId('a'), { pointerType: 'mouse' })
+      fireEvent.pointerEnter(screen.getByTestId('b'), { pointerType: 'mouse' })
+    })
+    expect(mode('a')).toBe('hidden')
+    expect(mode('b')).toBe('float')
+  })
+
   it('keeps one open at a time', () => {
     render(
       <>

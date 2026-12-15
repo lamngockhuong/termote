@@ -43,10 +43,12 @@ test.describe('settings row hints on desktop', () => {
     await row(page, 'settings.copyOnSelect').getByText('Copy on select').hover()
     await expect(card(page, 'settings.copyOnSelect')).toBeVisible()
     await expect(card(page, 'settings.copyOnSelect')).toHaveAttribute('aria-hidden', 'true')
-    // Under the row, never over its switch
-    const rowBox = await row(page, 'settings.copyOnSelect').boundingBox()
+    // Just above the name, never over the row's switch nor the row below
+    const nameBox = await row(page, 'settings.copyOnSelect').getByText('Copy on select').boundingBox()
+    const switchBox = await toggle(page, 'settings.copyOnSelect').boundingBox()
     const cardBox = await card(page, 'settings.copyOnSelect').boundingBox()
-    expect(cardBox!.y).toBeGreaterThanOrEqual(rowBox!.y + rowBox!.height - 1)
+    expect(cardBox!.y + cardBox!.height).toBeLessThanOrEqual(Math.min(nameBox!.y, switchBox!.y) + 1)
+    expect(nameBox!.y - (cardBox!.y + cardBox!.height)).toBeLessThan(24)
 
     await row(page, 'settings.gpuRenderer').getByText('Draw the terminal with the GPU').hover()
     await expect(card(page, 'settings.gpuRenderer')).toBeVisible()
