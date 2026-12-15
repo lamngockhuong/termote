@@ -30,6 +30,7 @@ const awakeDefaults = {
   launchAtLoginReason: '',
   startupSettings: false,
   linkHandler: 'unavailable',
+  autoDownloadUpdates: true,
 }
 
 beforeEach(() => {
@@ -97,6 +98,7 @@ describe('fetchDesktopAppSettings', () => {
       launchAtLoginReason: '',
       startupSettings: false,
       linkHandler: 'unavailable',
+      autoDownloadUpdates: true,
     })
   })
 
@@ -107,6 +109,18 @@ describe('fetchDesktopAppSettings', () => {
     }
     vi.mocked(fetch).mockResolvedValue(json({ linkHandler: 'mine' }))
     expect((await fetchDesktopAppSettings())?.linkHandler).toBe('unavailable')
+  })
+
+  it('reads downloading updates on its own, on unless turned off', async () => {
+    for (const [v, want] of [
+      [false, false],
+      [true, true],
+      [undefined, true],
+      ['no', true],
+    ] as const) {
+      vi.mocked(fetch).mockResolvedValue(json({ autoDownloadUpdates: v }))
+      expect((await fetchDesktopAppSettings())?.autoDownloadUpdates).toBe(want)
+    }
   })
 
   it('reads opening at login, an unknown state as unavailable', async () => {

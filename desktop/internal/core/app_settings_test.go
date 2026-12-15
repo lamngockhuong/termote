@@ -57,7 +57,10 @@ func TestAppSettingsGetDefaults(t *testing.T) {
 		if out["linkHandler"] != "unavailable" {
 			t.Errorf("%s: links %v", tc.goos, out["linkHandler"])
 		}
-		if len(out) != 13 {
+		if out["autoDownloadUpdates"] != true {
+			t.Errorf("%s: autoDownloadUpdates %v", tc.goos, out["autoDownloadUpdates"])
+		}
+		if len(out) != 14 {
 			t.Errorf("%s: answers more than its fields: %v", tc.goos, out)
 		}
 		awake, _ := out["awake"].(map[string]any)
@@ -513,5 +516,59 @@ func TestAppSettingsLinkHandler(t *testing.T) {
 	}
 	if !store.App().KeepsRunning() {
 		t.Fatal("a refused change changed something else")
+	}
+}
+
+// Downloading updates on its own: on by default, the page turns it off and
+// on; the skipped version is Go's own, never set or shown by the page.
+func TestAppSettingsAutoDownloadUpdates(t *testing.T) {
+	store, p, call := appSettingsProxy(t, "linux", true)
+	var told []bool
+	p.AppSettings.OnAutoDownload = func(on bool) { told = append(told, on) }
+	jsonHdr := withToken("Content-Type", "application/json")
+	if !store.App().AutoDownloads() {
+		t.Fatal("off by default")
+	}
+	status, _, out := call("POST", `{"autoDownloadUpdates":false}`, jsonHdr)
+	if status != 200 || out["autoDownloadUpdates"] != false || store.App().AutoDownloads() || len(told) != 1 || told[0] {
+		t.Fatalf("off: %d %v %v", status, out, told)
+	}
+	// Another field alone keeps it, and tells nothing.
+	if _, _, out := call("POST", `{"closeToBackground":false}`, jsonHdr); out["autoDownloadUpdates"] != false || len(told) != 1 {
+		t.Fatalf("kept: %v %v", out, told)
+	}
+	p.AppSettings.OnAutoDownload = nil
+	if status, _, out := call("POST", `{"autoDownloadUpdates":true}`, jsonHdr); status != 200 || out["autoDownloadUpdates"] != true || !store.App().AutoDownloads() {
+		t.Fatalf("on: %d %v", status, out)
+	}
+	// The page cannot set the skipped version, nor read it.
+	if status, c, _ := call("POST", `{"skippedUpdate":"9.9.9"}`, jsonHdr); status != 400 || c != "bad_settings" {
+		t.Fatalf("skippedUpdate taken: %d %q", status, c)
+	}
+	if err := store.SetSkippedUpdate("2.40.0"); err != nil {
+		t.Fatal(err)
+	}
+	if store.App().SkippedUpdate != "2.40.0" {
+		t.Fatal("not kept")
+	}
+	if _, _, out := call("GET", "", withToken()); out["skippedUpdate"] != nil || len(out) != 14 {
+		t.Fatalf("shown: %v", out)
+	}
+	if status, c, _ := call("POST", `{"autoDownloadUpdates":"no"}`, jsonHdr); status != 400 || c != "bad_settings" {
+		t.Fatalf("a string: %d %q", status, c)
+	}
+}
+
+func TestAppSettingsAutoDownloadSaveFails(t *testing.T) {
+	store, p, call := appSettingsProxy(t, "linux", true)
+	told := 0
+	p.AppSettings.OnAutoDownload = func(bool) { told++ }
+	store.dir = filepath.Join(t.TempDir(), "missing", "dir")
+	if err := os.WriteFile(filepath.Dir(store.dir), []byte("a file"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	status, c, _ := call("POST", `{"autoDownloadUpdates":false}`, withToken("Content-Type", "application/json"))
+	if status != 500 || c != "save_failed" || told != 0 {
+		t.Fatalf("%d %q, told %d", status, c, told)
 	}
 }

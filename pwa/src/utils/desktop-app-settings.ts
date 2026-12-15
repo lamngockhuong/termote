@@ -29,6 +29,9 @@ export interface DesktopAppSettings {
   startupSettings: boolean
   // Who opens termote:// links (link_handler.go)
   linkHandler: DesktopLinkHandler
+  // A newer release of the app is downloaded on its own and waits for the
+  // user's Restart (on by default)
+  autoDownloadUpdates: boolean
 }
 
 // Who opens termote:// links now: this copy (registered from here),
@@ -184,6 +187,7 @@ export interface DesktopAppSettingsChange {
   shortcuts?: Partial<DesktopShortcuts>
   zoom?: number
   launchAtLogin?: boolean
+  autoDownloadUpdates?: boolean
   // Has the app open the OS's list of startup apps (Windows)
   openStartupSettings?: true
   // Registers this copy to open termote:// links, or removes that
@@ -250,6 +254,7 @@ function read(d: Record<string, unknown>): DesktopAppSettings {
     startupSettings: d.startupSettings === true,
     linkHandler:
       LINK_HANDLERS.find((h) => h === d.linkHandler) ?? 'unavailable',
+    autoDownloadUpdates: d.autoDownloadUpdates !== false,
   }
 }
 

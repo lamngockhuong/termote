@@ -33,6 +33,19 @@ type AppSettings struct {
 	Shortcuts ShortcutSettings `json:"shortcuts,omitzero"`
 	// Zoom: the interface size of every window (zoom.go); nil is 100%.
 	Zoom *float64 `json:"zoom,omitempty"`
+	// AutoDownloadUpdates: a newer release of the app is downloaded on its
+	// own and waits for the user's Restart (default on).
+	AutoDownloadUpdates *bool `json:"autoDownloadUpdates,omitempty"`
+	// SkippedUpdate: the version the user cancelled during its automatic
+	// download, never downloaded on its own again. Go's own: the page
+	// cannot set it.
+	SkippedUpdate string `json:"skippedUpdate,omitempty"`
+}
+
+// AutoDownloads reports whether a newer release is downloaded on its own:
+// the setting, on by default.
+func (a AppSettings) AutoDownloads() bool {
+	return a.AutoDownloadUpdates == nil || *a.AutoDownloadUpdates
 }
 
 // ZoomLevel is the interface size of every window: the level kept, brought
@@ -63,6 +76,17 @@ func (s *SettingsStore) App() AppSettings { return s.Load().App }
 // SetCloseToBackground keeps whether closing the main window hides it.
 func (s *SettingsStore) SetCloseToBackground(on bool) error {
 	return s.change(func(st *Settings) { st.App.CloseToBackground = &on })
+}
+
+// SetAutoDownloadUpdates keeps whether a newer release is downloaded on its
+// own.
+func (s *SettingsStore) SetAutoDownloadUpdates(on bool) error {
+	return s.change(func(st *Settings) { st.App.AutoDownloadUpdates = &on })
+}
+
+// SetSkippedUpdate keeps the version not to download on its own again.
+func (s *SettingsStore) SetSkippedUpdate(version string) error {
+	return s.change(func(st *Settings) { st.App.SkippedUpdate = version })
 }
 
 // SetAwake keeps the choices of keeping the computer awake given; a nil
@@ -130,6 +154,9 @@ type AppSettingsAPI struct {
 	// OnZoom runs after the page changed the interface size, with the new
 	// level: the windows take it.
 	OnZoom func(level float64)
+	// OnAutoDownload runs after the page turned downloading updates on its
+	// own on or off.
+	OnAutoDownload func(on bool)
 	// Autostart opens the app at login; nil: not supported. OpenStartup
 	// opens the OS's own list of startup apps (Windows); nil: none.
 	Autostart   *Autostart
@@ -156,6 +183,8 @@ type appSettingsView struct {
 	ShortcutMode  ShortcutMode     `json:"shortcutMode"`
 	// Zoom is the interface size of every window, a level of zoomSteps.
 	Zoom float64 `json:"zoom"`
+	// AutoDownloadUpdates: a newer release is downloaded on its own.
+	AutoDownloadUpdates bool `json:"autoDownloadUpdates"`
 	// LaunchAtLogin is the switch's position; LaunchAtLoginState what the
 	// OS does (read from it each time), LaunchAtLoginReason why this copy
 	// cannot be registered when unavailable.
@@ -184,6 +213,8 @@ type appSettingsUpdate struct {
 	Shortcuts         *shortcutsUpdate `json:"shortcuts"`
 	Zoom              *float64         `json:"zoom"`
 	LaunchAtLogin     *bool            `json:"launchAtLogin"`
+	// AutoDownloadUpdates turns downloading updates on its own on or off.
+	AutoDownloadUpdates *bool `json:"autoDownloadUpdates"`
 	// OpenStartupSettings opens the OS's list of startup apps: only true.
 	OpenStartupSettings *bool `json:"openStartupSettings"`
 	// LinkHandler registers this copy to open termote:// links (true), or
@@ -246,6 +277,7 @@ func (a *AppSettingsAPI) view() appSettingsView {
 		ShortcutState:       shortcuts,
 		ShortcutMode:        mode,
 		Zoom:                st.ZoomLevel(),
+		AutoDownloadUpdates: st.AutoDownloads(),
 	}
 }
 
@@ -366,6 +398,15 @@ func (a *AppSettingsAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 			if err := a.Store.SetCloseToBackground(*in.CloseToBackground); err != nil {
 				writeJSONCode(w, http.StatusInternalServerError, "save_failed", "the settings could not be saved")
 				return
+			}
+		}
+		if in.AutoDownloadUpdates != nil {
+			if err := a.Store.SetAutoDownloadUpdates(*in.AutoDownloadUpdates); err != nil {
+				writeJSONCode(w, http.StatusInternalServerError, "save_failed", "the settings could not be saved")
+				return
+			}
+			if a.OnAutoDownload != nil {
+				a.OnAutoDownload(*in.AutoDownloadUpdates)
 			}
 		}
 		if in.Awake != nil && (in.Awake.WhileWorking != nil || in.Awake.OnBattery != nil) {

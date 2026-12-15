@@ -717,17 +717,20 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `POST /desktop/update` (token). The body is optional JSON of at most 1 KB (400 otherwise) and nothing in it
   is read; where the app can update itself the same request asks in the dialog of Desktop self-update
   instead, and the answer adds `choice` and `serverStep` (`updater`: the app runs `termote update`, `none`:
-  only the app updates). While the app's new version waits ready (Desktop self-update), `POST` starts nothing
-  and answers 409 `update_ready`, showing the ready update again. The PWA's bar reads
+  only the app updates). While the app's new version downloads or waits ready (Desktop self-update), `POST`
+  updates the server alone through the same dialog when the target's check says it is behind and its install
+  updates itself (the stage is kept), and otherwise starts nothing and answers 409 `update_ready`, showing the
+  ready update again. The PWA's bar reads
   `GET /desktop/update-status` (token, same origin, `no-store`): the state, the app's version, its
   download's bytes, a message (plain text, escaped by React) and whether `/desktop/update` has more to show;
   a ready update the user hid reads as idle. `POST /desktop/update-restart` and `POST /desktop/update-cancel`
   (token, same origin, an empty or `{}` body of at most 1 KB, else 400) answer 204, or 409 with a code
   (`update_not_ready`, `update_failed` when the restart did not go on, its reason in the status, `update_running`). Cancel never stops the server's part (the Updater never kills
   `termote update`) nor a restart: it cancels the app's download, hides a ready update (it still installs
-  on quit), or clears a run that ended (`SelfUpdater.Clear`, `Updater.Clear`, which drops finished runs
+  on quit, unless it started on its own: Desktop self-update), or clears a run that ended (`SelfUpdater.Clear`, `Updater.Clear`, which drops finished runs
   only). The Updater holds the target in the operation gate (Desktop server control) from its
-  `Begin` until its run ended, and the update of the app holds it while it is asked or runs; while web
+  `Begin` until its run ended, and the update of the app holds it while it is asked or its server's part runs
+  (never while the app alone downloads or waits ready); while web
   access or a server action holds the target, `Begin` refuses (409). Either only
   asks: nothing runs before Yes in a native dialog a page cannot click; a pending dialog counts as a run
   (one per target, compare-and-swap) for 10 min at most (a dialog never shown must not block the target),
@@ -763,8 +766,22 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
 - **Desktop self-update** (`desktop/internal/core/self_update.go`, `self_download.go`, `release_key.go`,
   `self_swap.go`, `self_swap_<os>.go`, `instance_lock*.go`, `version_compare.go`, `packaged*.go`, `targets.go`,
   `desktop/main.go`,
-  `scripts/package-desktop.sh`): the app replaces itself only after the user's click in a native dialog a
-  page cannot click: "Update server and app" (the target's check says a newer release exists, or could not
+  `scripts/package-desktop.sh`, `app_settings.go`): the app replaces itself only after the user's click: its
+  Restart (below) or its quit, for a version staged on its own or after a native dialog a page cannot click.
+  On its own (`BeginAuto`, `AutoStageVersion`, `desktop/main.go:autoStage`) it only stages, never replaces and
+  never touches the server: after each update check the page asks for (`/desktop/update-check`, its answer
+  never waiting for it), only while `autoDownloadUpdates` is on (default), where the app can update itself
+  (`installer.Supported`: never a Store copy, the `.deb`/`.rpm` install, a copy run from the DMG or a `dev`
+  build), only to a signed release newer than the app (1.10.0 or later) that the target's own check reports,
+  the same version "App only" would take, never the version the user skipped (`skippedUpdate`), never while
+  an update is asked or runs (`SelfUpdater.active`) or the target's server is updated (`Updater.Busy`), and
+  once per version per launch at most when it fails (its failure only logged, the bar shows nothing). It takes
+  no operation gate on the target. ✕ during that download cancels it, removes the stage and keeps its version
+  in `skippedUpdate` (written by Go only: never downloaded on its own again, a newer one is, and the dialog
+  still takes it); ✕ on its ready copy hides it and marks it dismissed: the quit then discards it instead of
+  installing it, and the next launch stages it again (the stage is never kept across launches). Turning the
+  setting off cancels such a download (not a ready copy) without skipping its version. The dialogs:
+  "Update server and app" (the target's check says a newer release exists, or could not
   tell, and names an install that updates itself: never a `checkout` or an `unknown` one, which `termote update`
   refuses, and never a check of another Termote than the server the app reaches (`ServerInstall`: the CLI the app
   runs reports another version than that server, or no command for a release or Homebrew install, its service
@@ -791,8 +808,12 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   during the download cancels it and removes the stage. The staged copy has one owner
   (staged → committing → committed or discarded): a commit, an install on quit and a discard each act only
   while it is staged, and a discard during a commit waits for it and does nothing, so a quit during a restart
-  never discards half a swap; a new update, or the Updater's server-only update, is refused while it waits
-  (`update_ready`), and nothing drops it but cancel, quit or its commit's failure. A commit another copy of the
+  never discards half a swap; a new update of the app is refused while it downloads or waits (`update_ready`),
+  but the Updater's server-only update runs beside a stage of the app alone (`StagedOrStaging`; `Busy` is false
+  for it): when that server ends on a release newer than the staged version (`ServerSettledBeside`, from the
+  Updater's end and the version watch, only while `autoDownloadUpdates` is on), the stage is cancelled or
+  discarded without skipping its version and that newer one is staged on its own; an equal or older version
+  keeps it. Nothing else drops it but cancel, quit or its commit's failure. A commit another copy of the
   app refuses (`ErrOtherCopies`, before the marker or any rename: nothing swapped) keeps it staged, the update
   lock still held and `running.lock` back to shared: the update waits ready again with the reason, a new restart
   key, and still installs on quit; any other commit failure discards it. While it waits the update
@@ -884,16 +905,18 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `POST /desktop/app-settings` take the token, an Origin and `Sec-Fetch-Site` as every `/desktop/*` route,
   and answer `Cache-Control: no-store`; any other method is 405. `POST` takes only `application/json` (415
   otherwise), at most 4 KB (413), one JSON object of the fields the page may change, today only
-  `closeToBackground` (a boolean), `awake`, an object of two booleans `whileWorking` and `onBattery`, and
+  `closeToBackground` (a boolean), `autoDownloadUpdates` (a boolean: the app downloads its new version on its
+  own, Desktop self-update; turning it off cancels such a download), `awake`, an object of two booleans `whileWorking` and `onBattery`, and
   `shortcuts`, an object of two strings `toggle` and `nextWaiting` (a chord, `""` for none; a field left out
   or null keeps its value), and `zoom`, a number that must be one of the fixed levels 0.5, 0.67, 0.75, 0.8,
   0.9, 1, 1.1, 1.25, 1.5, 1.75, 2 (`desktop/internal/core/zoom.go`; any other number is 400 `bad_settings`,
   checked first, and changes nothing; 1 is kept as none); an unknown field (in `awake` and `shortcuts` too), a wrong type or a second value
   is 400 `bad_settings` and changes nothing. A chord the app does not take is 400 `bad_shortcut`, one the OS
   refuses 409 `shortcut_taken`; either is checked before any other field of the body, which then changes
-  nothing (Desktop global shortcuts). What Go alone decides (`closeHintShown`, `closeAvailable`,
+  nothing (Desktop global shortcuts). What Go alone decides (`closeHintShown`, `skippedUpdate`, the version the user cancelled during its
+  automatic download, neither shown nor written by the page, `closeAvailable`,
   `platform`, `awakeState`, `shortcutState`, `shortcutMode`) the page cannot write. Both answer the settings
-  in effect: the choice (on by default), whether the app can keep running with its window closed (macOS, or a
+  in effect: the choice (on by default), `autoDownloadUpdates` (on by default), whether the app can keep running with its window closed (macOS, or a
   tray icon; Linux without a tray host quits whatever the setting says), the OS, the two awake choices (on
   while agents work, off on battery, by default), `awakeState` (`supported`, `holding`, `working`,
   `onBattery`, and `reason`, one of the fixed `holding`, `off`, `battery`, `noAgents`, `unreachable`,

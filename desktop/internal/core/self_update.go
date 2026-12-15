@@ -26,6 +26,14 @@ import (
 // quits (QuitInstall). While it waits the server is not touched, so the
 // target's other operations go on (Busy is false); the staged copy holds the
 // run until it is committed or discarded (holdsStage).
+//
+// The app's part may also start on its own (BeginAuto), with no dialog, after
+// the target's update check found a newer signed release: it only downloads,
+// checks and unpacks; replacing the app still waits for the user's Restart
+// or the quit. Such a run stays quiet when it fails, and the user's ✕ during
+// its download keeps its version from downloading on its own again (OnSkip).
+// While the app alone downloads or waits ready, the server's own update may
+// run beside it (Busy is false, StagedOrStaging).
 
 const (
 	// quitWait bounds a quit's wait for a commit or a stage that is
@@ -152,8 +160,11 @@ type SelfStatus struct {
 	// Done and Total are the bytes of the app's download (Total -1 when
 	// unknown, 0 before it starts).
 	Done, Total int64
-	// Hidden: the user hid the ready update (it still installs on quit).
+	// Hidden: the user hid the ready update (it still installs on quit,
+	// unless it started on its own: Auto).
 	Hidden bool
+	// Auto: the app's part started on its own (BeginAuto), no dialog.
+	Auto bool
 }
 
 // ErrNoPackage reports a release without the desktop app for this
@@ -181,13 +192,21 @@ type SelfUpdater struct {
 	// OnRestart runs once the user's restart swapped the new version in:
 	// the caller quits, and h starts the new copy.
 	OnRestart func(h *Handoff)
-	now       func() time.Time
-	after     func(d time.Duration, f func()) *time.Timer
+	// Skipped is the version the user cancelled during its automatic
+	// download, never downloaded on its own again ("" for none; nil: none);
+	// OnSkip keeps a new one. The caller keeps it (settings.json).
+	Skipped func() string
+	OnSkip  func(version string)
+	now     func() time.Time
+	after   func(d time.Duration, f func()) *time.Timer
 
 	mu        sync.Mutex
 	run       *selfRun
 	lastBegin time.Time
 	seq       uint64
+	// autoFailed holds the versions whose automatic run failed in this
+	// launch: not tried on their own again until the next one.
+	autoFailed map[string]bool
 }
 
 type selfRun struct {
@@ -214,6 +233,10 @@ type selfRun struct {
 	stageEnded  chan struct{}
 	committed   chan struct{}
 	hidden      bool
+	// auto: started on its own (BeginAuto); dismissed: its ready copy was
+	// hidden with ✕, so a quit discards it instead of installing it.
+	auto      bool
+	dismissed bool
 	// key is the ready run's restart key for the details page's link.
 	key string
 }
@@ -241,6 +264,116 @@ func (s *SelfUpdater) Begin(t Target, from, latest string) bool {
 	s.lastBegin = now
 	s.seq++
 	s.run = &selfRun{id: s.seq, state: SelfConfirming, targetID: t.ID, label: t.Label, from: from, latest: latest, started: now, answered: make(chan struct{})}
+	return true
+}
+
+// BeginAuto starts the app's part on its own, with no dialog, to version
+// (a release the target's check reported, the server at version from):
+// it only stages, as "App only" does, and waits ready for the user's Restart
+// or the quit. Refused while an update is asked or runs, while the app's new
+// version is downloaded or waits ready, for a version that is not a signed
+// release newer than the app, for the version the user cancelled (Skipped),
+// and for one whose automatic run already failed in this launch.
+func (s *SelfUpdater) BeginAuto(t Target, from, version string) bool {
+	skipped := ""
+	if s.Skipped != nil {
+		skipped = s.Skipped()
+	}
+	s.mu.Lock()
+	if s.active(s.now()) || s.holdsStage() || version == skipped || s.autoFailed[version] ||
+		!releaseVersionRe.MatchString(s.AppVersion) || !releaseVersionRe.MatchString(version) ||
+		compareVersions(version, s.AppVersion) <= 0 || compareVersions(version, signedUpdateVersion) < 0 {
+		s.mu.Unlock()
+		return false
+	}
+	s.seq++
+	r := &selfRun{id: s.seq, targetID: t.ID, label: t.Label, from: from, latest: version, choice: ChoiceApp, step: StepNone, auto: true, answered: make(chan struct{})}
+	close(r.answered)
+	s.run = r
+	s.beginApp(r, version)
+	s.mu.Unlock()
+	s.runApp(r, version)
+	return true
+}
+
+// StopAuto cancels a download that started on its own (the setting was
+// turned off), without skipping its version: true when one was cancelled. A
+// ready copy stays for the user's Restart or the quit.
+func (s *SelfUpdater) StopAuto() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r := s.run
+	if r == nil || !r.auto || r.state != SelfApp {
+		return false
+	}
+	r.state = SelfCancelling
+	if r.cancel != nil {
+		r.cancel()
+	}
+	return true
+}
+
+// AutoStageVersion is the version the app downloads on its own after its
+// target's update check (info; the server at version server), "" for none:
+// only when the setting is on (on), the app can update itself here
+// (supported) and is no packaged copy, the check answered, and it reports a
+// signed release newer than the app, as "App only" would take.
+func AutoStageVersion(app, server string, info ReleaseInfo, on, supported, packaged bool) string {
+	if !on || !supported || packaged || info.Failed {
+		return ""
+	}
+	behind := info.TooOld || info.UpdateAvailable
+	return SelfUpdatePlan(app, server, ServerInstall(info, server), behind, info.Latest).AppTo
+}
+
+// beside reports the app alone downloading or waiting ready, which the
+// server's own update may run beside; s.mu held.
+func (s *SelfUpdater) beside() bool {
+	r := s.run
+	return r != nil && (r.auto || r.choice == ChoiceApp) && (r.state == SelfApp || r.state == SelfReady)
+}
+
+// StagedOrStaging is the app's new version while the app alone downloads it
+// or it waits ready: the server's own update may then run beside it.
+func (s *SelfUpdater) StagedOrStaging() (version string, ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.beside() {
+		return "", false
+	}
+	return s.run.to, true
+}
+
+// ServerSettledBeside tells that the server, updated beside the app's
+// stage, now runs version: when that is a release newer than the staged
+// one, the stage is cancelled or discarded (the user's skip is not touched)
+// and true says the caller may stage the newer one. An equal or older
+// version keeps the stage.
+func (s *SelfUpdater) ServerSettledBeside(version string) bool {
+	s.mu.Lock()
+	r := s.run
+	if !s.beside() || !releaseVersionRe.MatchString(version) || compareVersions(version, r.to) <= 0 {
+		s.mu.Unlock()
+		return false
+	}
+	if r.state == SelfReady {
+		staged := r.staged
+		r.staged, s.run = nil, nil
+		s.mu.Unlock()
+		if staged != nil {
+			staged.Discard()
+		}
+		return true
+	}
+	// Downloading: cancelled, and the stage's end waited for, so a new
+	// run may begin.
+	r.state = SelfCancelling
+	if r.cancel != nil {
+		r.cancel()
+	}
+	wait := r.stageEnded
+	s.mu.Unlock()
+	waitAtMost(wait, quitWait)
 	return true
 }
 
@@ -281,23 +414,25 @@ func (s *SelfUpdater) Clear() {
 	}
 }
 
-// Reveal shows again a ready update the user hid: true when one waits
-// ready (a new update is then refused).
+// Reveal shows again a ready update the user hid (or dismissed: it installs
+// on quit again): true when one waits ready (a new update is then refused).
 func (s *SelfUpdater) Reveal() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if r := s.run; r != nil && r.state == SelfReady {
-		r.hidden = false
+		r.hidden, r.dismissed = false, false
 		return true
 	}
 	return false
 }
 
-// Busy reports an update of the app asked or going on.
+// Busy reports an update of the app asked or going on: a dialog asked, the
+// server's part, a cancel or a restart. The app alone downloading holds
+// nothing of the server: not busy.
 func (s *SelfUpdater) Busy() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.active(s.now())
+	return s.active(s.now()) && !s.beside()
 }
 
 // FollowsServer reports whether the app's part, about to replace the
@@ -557,6 +692,21 @@ func (s *SelfUpdater) runApp(r *selfRun, version string) {
 			}
 			return
 		}
+		if r.auto && err != nil {
+			// On its own: quiet, and not tried again for this version
+			// in this launch.
+			log.Printf("update: automatic download of v%s: %v", version, err)
+			if s.autoFailed == nil {
+				s.autoFailed = map[string]bool{}
+			}
+			s.autoFailed[version] = true
+			s.run = nil
+			s.mu.Unlock()
+			if staged != nil {
+				staged.Discard()
+			}
+			return
+		}
 		switch {
 		case err == nil:
 			r.state, r.doing, r.staged, r.key = SelfReady, "", staged, NewToken()[:32]
@@ -576,13 +726,16 @@ func (s *SelfUpdater) runApp(r *selfRun, version string) {
 
 // CancelApp cancels the app's download (the run ends once its stage
 // returned, what it wrote removed) or hides the ready update, which still
-// installs on quit. False in any other state: the server's part is never
-// stopped, nor a restart.
+// installs on quit. A download that started on its own is skipped too
+// (OnSkip: never downloaded on its own again); its ready copy is dismissed
+// instead, so the quit discards it and the next launch offers it again.
+// False in any other state: the server's part is never stopped, nor a
+// restart.
 func (s *SelfUpdater) CancelApp() bool {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	r := s.run
 	if r == nil {
+		s.mu.Unlock()
 		return false
 	}
 	switch r.state {
@@ -591,11 +744,19 @@ func (s *SelfUpdater) CancelApp() bool {
 		if r.cancel != nil {
 			r.cancel()
 		}
+		skip, to := r.auto, r.to
+		s.mu.Unlock()
+		if skip && s.OnSkip != nil {
+			s.OnSkip(to)
+		}
 		return true
 	case SelfReady:
 		r.hidden = true
+		r.dismissed = r.auto
+		s.mu.Unlock()
 		return true
 	}
+	s.mu.Unlock()
 	return false
 }
 
@@ -663,8 +824,8 @@ func (s *SelfUpdater) restart(key string) error {
 }
 
 // QuitInstall runs as the app quits (no network): a ready update is swapped
-// in for the next launch, unless the OS ends the session (sessionEnd), when
-// it is discarded; a download going on is cancelled and what it wrote
+// in for the next launch, unless the OS ends the session (sessionEnd) or the
+// user dismissed one that started on its own, when it is discarded; a download going on is cancelled and what it wrote
 // removed; a restart going on is waited for. True when it installed.
 func (s *SelfUpdater) QuitInstall(sessionEnd bool) bool {
 	s.mu.Lock()
@@ -680,7 +841,7 @@ func (s *SelfUpdater) QuitInstall(sessionEnd bool) bool {
 		s.mu.Unlock()
 		installed := false
 		if staged != nil {
-			if sessionEnd {
+			if sessionEnd || r.dismissed {
 				staged.Discard()
 			} else if err := staged.CommitOnQuit(); err != nil {
 				log.Printf("update: cannot install v%s on quit: %v", r.to, err)
@@ -745,6 +906,6 @@ func (s *SelfUpdater) Status() SelfStatus {
 	return SelfStatus{
 		State: r.state, Target: r.label, Choice: r.choice, Step: r.step, From: r.from, To: r.to,
 		App: s.AppVersion, Doing: r.doing, Message: r.message, Recheck: r.recheck,
-		Done: r.done, Total: r.total, Hidden: r.hidden,
+		Done: r.done, Total: r.total, Hidden: r.hidden, Auto: r.auto,
 	}
 }

@@ -1081,13 +1081,16 @@ export default {
   'settings.signOut.logoutClearButton': 'Log out and clear',
   'settings.group.desktopApp': 'Desktop app',
   'settings.keywords.desktopApp':
-    'tray, background, close the window, quit, dock, keep awake, sleep, battery, global shortcut, hotkey, extra flags, flags, start flags, model, zoom, interface size, text size, scale, log in, login, startup, autostart, start at login',
+    'tray, background, close the window, quit, dock, keep awake, sleep, battery, global shortcut, hotkey, extra flags, flags, start flags, model, zoom, interface size, text size, scale, log in, login, startup, autostart, start at login, update, auto update, download updates',
   'settings.desktopApp.closeToBackground':
     'Keep running in the background when the window closes',
   'settings.desktopApp.closeToBackgroundDesc.tray':
     "Notifications and the count of waiting agents go on. To quit, choose Quit Termote in the tray icon's menu.",
   'settings.desktopApp.closeToBackgroundDesc.dock':
     "Notifications and the count on the Dock icon go on. To quit, press Cmd+Q or choose Quit in the Dock icon's menu.",
+  'settings.desktopApp.autoDownloadUpdates': 'Download updates automatically',
+  'settings.desktopApp.autoDownloadUpdatesDesc':
+    'A new version of the app is downloaded and checked in the background, then waits for you to restart. Closing the app installs it. The server is never updated without you.',
   'settings.desktopApp.noTray':
     'Your desktop shows no tray icon, so closing the window quits Termote.',
   'settings.desktopApp.launchAtLogin': 'Open Termote when you log in',

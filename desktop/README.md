@@ -209,7 +209,15 @@ The app updates itself to the newest release (`internal/core/self_update.go`), w
 one native dialog offers "Update server and app" (never for a checkout or an unknown install, which `termote
 update` refuses), "App only" (to the newest release the server's check reports, past the server if need be; the
 PWA's `apiVersion` check catches a server the app no longer speaks to) or Cancel. With both, the server goes
-first and the app follows to the version it then runs. The app downloads that version from the release in the
+first and the app follows to the version it then runs. Where the app can update itself it does not wait for the
+dialog to download: after the page's update check finds a newer signed release, it downloads that version on its own
+and the bar says "Restart" once it is ready (Settings > Desktop app > Download updates automatically, on by
+default; it never updates the server, never restarts on its own, and a failure stays quiet, tried again at the
+next launch). ✕ during such a download cancels it and that version is not downloaded on its own again (a newer one
+is, and the update button still takes it); ✕ once it is ready only hides it until the next launch, and quitting
+then does not install it. While the app's new version downloads or waits ready, "Update server and app" updates the
+server alone, keeping it; when the server ends on a newer version than the one staged, the stage is dropped and
+that newer one downloaded. The app downloads that version from the release in the
 background, the sidebar's bar showing its percentage (`self_download.go`: fixed addresses, `checksums.txt`
 checked with the pinned Ed25519 key in `release_key.go`, the package's sha256 checked as it is written), and
 unpacks it beside itself; ✕ cancels the download. Once it is ready the bar says "Restart": the app then renames
