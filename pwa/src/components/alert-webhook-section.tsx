@@ -95,8 +95,7 @@ export function AlertWebhookSection() {
       ? (token.trim() !== '' && chatId.trim() !== '') || isSaved
       : url.trim() !== '' || isSaved
 
-  const save = async () => {
-    if (!preset) return
+  const save = async (preset: AlertWebhookPreset) => {
     const ok = await hook.save(
       preset === 'telegram'
         ? { preset, token: token.trim(), chatId: chatId.trim(), lang }
@@ -200,7 +199,7 @@ export function AlertWebhookSection() {
               variant="primary"
               size="sm"
               disabled={hook.busy || !filled}
-              onClick={() => void save()}
+              onClick={() => void save(preset)}
             >
               {t('settings.alertWebhook.save')}
             </Button>

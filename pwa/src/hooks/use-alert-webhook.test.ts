@@ -34,6 +34,8 @@ function json(status: number, body: unknown) {
   })
 }
 
+const UNKNOWN = 'The server could not finish this. Try again'
+
 let fetchMock: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
@@ -125,6 +127,54 @@ describe('useAlertWebhook', () => {
     expect(del.headers['Content-Type']).toBe('application/json')
     expect(del.body).toBe('{}')
     expect(result.current.view).toEqual(empty)
+  })
+
+  it('says an unknown error when the read fails without an answer', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('offline'))
+    const { result } = renderHook(() => useAlertWebhook())
+    await waitFor(() => expect(result.current.unavailable).toBe(true))
+    expect(result.current.error).toBe(UNKNOWN)
+  })
+
+  it('ignores a read that ends after unmounting', async () => {
+    let fail: (e: unknown) => void = () => {}
+    fetchMock.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject
+      }),
+    )
+    const { result, unmount } = renderHook(() => useAlertWebhook())
+    unmount()
+    await act(async () => fail(new TypeError('offline')))
+    expect(result.current.unavailable).toBe(false)
+  })
+
+  it('keeps the destination when removing it fails', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json(200, saved))
+      .mockRejectedValueOnce(new TypeError('offline'))
+    const { result } = renderHook(() => useAlertWebhook())
+    await waitFor(() => expect(result.current.view).toEqual(saved))
+    let ok = true
+    await act(async () => {
+      ok = await result.current.remove()
+    })
+    expect(ok).toBe(false)
+    expect(result.current.error).toBe(UNKNOWN)
+    expect(result.current.view).toEqual(saved)
+  })
+
+  it('keeps the view when reading it after a test fails', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json(200, saved))
+      .mockResolvedValueOnce(json(200, { ok: true }))
+      .mockRejectedValueOnce(new TypeError('offline'))
+    const { result } = renderHook(() => useAlertWebhook())
+    await waitFor(() => expect(result.current.view).toEqual(saved))
+    await act(() => result.current.test())
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
+    expect(result.current.testResult).toBe('sent')
+    expect(result.current.view).toEqual(saved)
   })
 
   it('shows it removed even when reading it again fails', async () => {

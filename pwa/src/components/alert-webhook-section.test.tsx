@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AlertWebhookState } from '../hooks/use-alert-webhook'
 import type { AlertWebhookView } from '../hooks/use-mux-api'
@@ -167,6 +167,100 @@ describe('AlertWebhookSection', () => {
     render(<AlertWebhookSection />)
     fireEvent.click(screen.getByRole('radio', { name: 'Always' }))
     expect(hook.state.save).not.toHaveBeenCalled()
+  })
+
+  it('keeps what was typed when saving fails, and says why', async () => {
+    hook.state = state({ save: vi.fn(async () => false), error: 'Refused' })
+    render(<AlertWebhookSection />)
+    choose('json')
+    const url = screen.getByLabelText('Webhook URL')
+    fireEvent.change(url, { target: { value: 'https://example.test/h' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(hook.state.save).toHaveBeenCalled())
+    expect(url).toHaveValue('https://example.test/h')
+    expect(screen.getByRole('alert')).toHaveTextContent('Refused')
+  })
+
+  it('keeps a saved Telegram token and shows its chat id', () => {
+    hook.state = state({
+      view: { ...saved, preset: 'telegram', target: '…', chatId: '-1009' },
+    })
+    const { rerender } = render(<AlertWebhookSection />)
+    expect(screen.getByLabelText('Bot token')).toHaveAttribute(
+      'placeholder',
+      'Leave empty to keep the saved one',
+    )
+    expect(screen.getByLabelText('Chat ID')).toHaveAttribute(
+      'placeholder',
+      '-1009',
+    )
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+    hook.state = state({ view: { ...saved, preset: 'telegram', target: '…' } })
+    rerender(<AlertWebhookSection />)
+    expect(screen.getByLabelText('Chat ID')).toHaveAttribute(
+      'placeholder',
+      '-1001234567890',
+    )
+  })
+
+  it('saves the Needs you switch', () => {
+    hook.state = state({ view: saved })
+    render(<AlertWebhookSection />)
+    fireEvent.click(screen.getByRole('switch', { name: 'Needs you' }))
+    expect(hook.state.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        events: { ...saved.events, blocked: false },
+      }),
+    )
+  })
+
+  it('says Sent after a test went through', () => {
+    hook.state = state({ view: saved, testResult: 'sent' })
+    render(<AlertWebhookSection />)
+    expect(screen.getByRole('status')).toHaveTextContent('Sent')
+  })
+
+  it('hides a failure older than the last send that went through', () => {
+    const at = (s: number) => new Date(Date.now() - s * 1000).toISOString()
+    hook.state = state({
+      view: {
+        ...saved,
+        lastError: 'HTTP 500',
+        lastFailureAt: at(60),
+        lastSuccessAt: at(10),
+      },
+    })
+    const { rerender } = render(<AlertWebhookSection />)
+    expect(screen.queryByText(/Last send failed/)).toBeNull()
+    hook.state = state({
+      view: { ...saved, lastError: 'HTTP 500', lastFailureAt: 'not a date' },
+    })
+    rerender(<AlertWebhookSection />)
+    expect(screen.queryByText(/Last send failed/)).toBeNull()
+    hook.state = state({
+      view: {
+        ...saved,
+        lastError: 'HTTP 500',
+        lastFailureAt: at(10),
+        lastSuccessAt: at(60),
+      },
+    })
+    rerender(<AlertWebhookSection />)
+    expect(screen.getByText(/Last send failed: HTTP 500/)).toBeInTheDocument()
+  })
+
+  it('keeps the destination when Off is cancelled or removing fails', async () => {
+    hook.state = state({ view: saved, remove: vi.fn(async () => false) })
+    render(<AlertWebhookSection />)
+    const select = screen.getByRole('combobox', { name: 'Also send to' })
+    choose('off')
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    expect(hook.state.remove).not.toHaveBeenCalled()
+    expect(select).toHaveValue('slack')
+    choose('off')
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop sending' }))
+    await waitFor(() => expect(hook.state.remove).toHaveBeenCalled())
+    expect(select).toHaveValue('slack')
   })
 
   it('says when the links open on this computer only', () => {
