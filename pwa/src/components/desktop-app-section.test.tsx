@@ -50,6 +50,10 @@ const settings = (o: Partial<DesktopAppSettings> = {}): DesktopAppSettings => ({
   shortcutState: { toggle: 'none', nextWaiting: 'none' },
   shortcutMode: 'direct',
   zoom: 1,
+  launchAtLogin: false,
+  launchAtLoginState: 'off',
+  launchAtLoginReason: '',
+  startupSettings: false,
   ...o,
 })
 
@@ -567,5 +571,115 @@ describe('DesktopAppSection: global shortcuts', () => {
       answer('taken')
     })
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('DesktopAppSection: open at login', () => {
+  const LAUNCH = 'Open Termote when you log in'
+  const launchSwitch = () =>
+    screen.getByRole('switch', { name: LAUNCH }) as HTMLButtonElement
+
+  it('turns it on and off, off by default', async () => {
+    mock.read.mockResolvedValue(settings())
+    await show()
+    expect(launchSwitch().getAttribute('aria-checked')).toBe('false')
+    expect(launchSwitch().disabled).toBe(false)
+    expect(screen.getByText(/It starts hidden in the tray/)).toBeTruthy()
+    mock.change.mockResolvedValue(
+      settings({ launchAtLogin: true, launchAtLoginState: 'on' }),
+    )
+    await act(async () => {
+      fireEvent.click(launchSwitch())
+    })
+    expect(mock.change).toHaveBeenLastCalledWith({ launchAtLogin: true })
+    expect(launchSwitch().getAttribute('aria-checked')).toBe('true')
+    expect(screen.queryByRole('note')).toBeNull()
+  })
+
+  it('says how it starts on macOS and without a tray', async () => {
+    mock.read.mockResolvedValue(
+      settings({
+        platform: 'darwin',
+        launchAtLogin: true,
+        launchAtLoginState: 'unverified',
+      }),
+    )
+    await show()
+    expect(screen.getByText(/It starts hidden in the Dock/)).toBeTruthy()
+    expect(launchSwitch().getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('note').textContent).toContain('Login Items')
+    cleanup()
+    mock.read.mockResolvedValue(
+      settings({ platform: 'linux', closeAvailable: false }),
+    )
+    render(<DesktopAppSection />)
+    await act(async () => {})
+    expect(screen.getByText(/It starts minimised/)).toBeTruthy()
+  })
+
+  it('locks the switch when Windows turned it off, and opens its settings', async () => {
+    mock.read.mockResolvedValue(
+      settings({
+        launchAtLoginState: 'disabledBySystem',
+        startupSettings: true,
+      }),
+    )
+    await show()
+    expect(launchSwitch().disabled).toBe(true)
+    expect(launchSwitch().getAttribute('aria-checked')).toBe('false')
+    expect(screen.getByRole('note').textContent).toContain(
+      "Windows' startup apps",
+    )
+    mock.change.mockResolvedValue(
+      settings({
+        launchAtLoginState: 'disabledBySystem',
+        startupSettings: true,
+      }),
+    )
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Open startup settings' }),
+      )
+    })
+    expect(mock.change).toHaveBeenLastCalledWith({ openStartupSettings: true })
+  })
+
+  it("names the desktop's autostart settings on Linux, with no button", async () => {
+    mock.read.mockResolvedValue(
+      settings({ platform: 'linux', launchAtLoginState: 'disabledBySystem' }),
+    )
+    await show()
+    expect(screen.getByRole('note').textContent).toContain(
+      "desktop's autostart settings",
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Open startup settings' }),
+    ).toBeNull()
+  })
+
+  it.each([
+    ['dev', 'development build'],
+    ['dmg', 'disk image'],
+    ['translocated', 'Applications folder'],
+    ['extracted', 'AppImage itself'],
+    ['temp', 'temporary folder'],
+    ['store', 'Microsoft Store'],
+  ] as const)('says why a copy cannot: %s', async (reason, text) => {
+    mock.read.mockResolvedValue(
+      settings({
+        launchAtLoginState: 'unavailable',
+        launchAtLoginReason: reason,
+      }),
+    )
+    await show()
+    expect(launchSwitch().disabled).toBe(true)
+    expect(screen.getByRole('note').textContent).toContain(text)
+  })
+
+  it('says nothing more when unavailable without a reason', async () => {
+    mock.read.mockResolvedValue(settings({ launchAtLoginState: 'unavailable' }))
+    await show()
+    expect(launchSwitch().disabled).toBe(true)
+    expect(screen.queryByRole('note')).toBeNull()
   })
 })

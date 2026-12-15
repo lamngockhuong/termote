@@ -1059,7 +1059,7 @@ export default {
   'settings.signOut.logoutClearButton': 'Đăng xuất và xóa',
   'settings.group.desktopApp': 'Ứng dụng desktop',
   'settings.keywords.desktopApp':
-    'khay hệ thống, chạy nền, đóng cửa sổ, thoát, dock, không cho máy ngủ, ngủ, pin, phím tắt toàn cục, tham số bổ sung, tham số khởi động, flags, model, zoom, phóng to, thu nhỏ, cỡ giao diện, cỡ chữ',
+    'khay hệ thống, chạy nền, đóng cửa sổ, thoát, dock, không cho máy ngủ, ngủ, pin, phím tắt toàn cục, tham số bổ sung, tham số khởi động, flags, model, zoom, phóng to, thu nhỏ, cỡ giao diện, cỡ chữ, đăng nhập, khởi động, tự khởi động, login, startup',
   'settings.desktopApp.closeToBackground': 'Vẫn chạy nền khi đóng cửa sổ',
   'settings.desktopApp.closeToBackgroundDesc.tray':
     'Bạn vẫn nhận thông báo và thấy số agent đang chờ. Muốn thoát hẳn, chọn Thoát Termote trong menu của biểu tượng ở khay hệ thống.',
@@ -1067,6 +1067,32 @@ export default {
     'Bạn vẫn nhận thông báo và thấy số đếm trên biểu tượng Dock. Muốn thoát hẳn, bấm Cmd+Q hoặc chọn Thoát trong menu của biểu tượng Dock.',
   'settings.desktopApp.noTray':
     'Desktop của bạn không hiện biểu tượng khay hệ thống, nên đóng cửa sổ sẽ thoát Termote.',
+  'settings.desktopApp.launchAtLogin': 'Mở Termote khi đăng nhập',
+  'settings.desktopApp.launchAtLoginDesc.tray':
+    'Termote mở ẩn trong khay hệ thống: thông báo và số agent đang chờ có ngay.',
+  'settings.desktopApp.launchAtLoginDesc.dock':
+    'Termote mở ẩn trong Dock: thông báo và số đếm trên biểu tượng có ngay.',
+  'settings.desktopApp.launchAtLoginDesc.minimised':
+    'Termote mở thu nhỏ, vì desktop của bạn không hiện biểu tượng khay hệ thống.',
+  'settings.desktopApp.launchAtLogin.disabled.windows':
+    'Đã bị tắt trong danh sách ứng dụng khởi động của Windows. Hãy bật lại ở đó.',
+  'settings.desktopApp.launchAtLogin.disabled.linux':
+    'Đã bị tắt trong cài đặt tự khởi động của desktop. Hãy bật lại ở đó.',
+  'settings.desktopApp.launchAtLogin.unverified':
+    'macOS có thể tắt nó trong Cài đặt hệ thống > Cài đặt chung > Mục đăng nhập.',
+  'settings.desktopApp.launchAtLogin.openSettings': 'Mở cài đặt khởi động',
+  'settings.desktopApp.launchAtLogin.reason.dev':
+    'Không dùng được ở bản phát triển.',
+  'settings.desktopApp.launchAtLogin.reason.dmg':
+    'Hãy kéo Termote ra khỏi ảnh đĩa trước.',
+  'settings.desktopApp.launchAtLogin.reason.translocated':
+    'Hãy chạy Termote từ thư mục Applications trước.',
+  'settings.desktopApp.launchAtLogin.reason.extracted':
+    'Hãy chạy chính file AppImage, không chạy bản đã giải nén.',
+  'settings.desktopApp.launchAtLogin.reason.temp':
+    'Hãy chuyển Termote ra khỏi thư mục tạm trước.',
+  'settings.desktopApp.launchAtLogin.reason.store':
+    'Bản Microsoft Store chưa dùng được tính năng này.',
   'settings.desktopApp.error': 'Ứng dụng desktop không phản hồi. Hãy thử lại.',
   'settings.desktopApp.zoom.title': 'Cỡ giao diện',
   'settings.desktopApp.zoom.desc':

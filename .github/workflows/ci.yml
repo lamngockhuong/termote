@@ -399,6 +399,7 @@ jobs:
           $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\TermoteDesktop'
           $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Termote.lnk'
           $desk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Termote.lnk'
+          $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
           function Fail($m) { Write-Host "::error::$m"; exit 1 }
           function Check($ok, $m) { if (-not $ok) { Fail $m } }
           function Run($exe, $argv) { (Start-Process -FilePath $exe -ArgumentList $argv -Wait -PassThru).ExitCode }
@@ -429,6 +430,9 @@ jobs:
           Set-Content (Join-Path $inst '.termote-desktop-update-x\p.zip') 'x'
           Set-Content (Join-Path $inst 'termote-desktop.exe.old') 'x'
           Set-Content (Join-Path $inst '.termote-desktop-write-1') 'x'
+          # Opening at login, as the app registers it for this install.
+          if (-not (Test-Path $run)) { New-Item $run | Out-Null }
+          Set-ItemProperty $run 'Termote' ('"' + (Join-Path $inst 'termote-desktop.exe') + '" --autostart')
 
           # Uninstall keeping the data: nothing of the app's is left, the
           # update marker goes, the settings, WebView2's data and the CLI stay.
@@ -441,6 +445,7 @@ jobs:
           Check (-not (Test-Path (Join-Path $data 'update-x.result'))) 'the update result stayed'
           Check (Test-Path (Join-Path $webview 'x')) "WebView2's data went"
           Check (Test-Path (Join-Path $cli 'marker')) "the CLI's folder was touched"
+          Check ($null -eq (Get-ItemProperty $run -Name 'Termote' -ErrorAction SilentlyContinue)) 'the Run value of this install stayed'
 
           # A Desktop shortcut asked for is kept by an upgrade.
           Check ((Run $setup '/S /DESKTOPSHORTCUT') -eq 0) 'setup /S /DESKTOPSHORTCUT failed'
@@ -461,10 +466,15 @@ jobs:
           # start ends its update), and the uninstaller keeps it.
           $other = @{ nonce = 'y'; cur = 'C:\portable\termote-desktop.exe' } | ConvertTo-Json -Compress
           Set-Content (Join-Path $data 'update-pending.json') $other
+          # A zip copy's opening at login is not this install's: it stays.
+          $zipRun = '"C:\portable\termote-desktop.exe" --autostart'
+          Set-ItemProperty $run 'Termote' $zipRun
           Check ((Run $setup '/S') -ne 0) 'setup ran over an update marker'
           Uninstall '/S'
           Check (-not (Test-Path $inst)) 'the app is still there'
           Check (Test-Path (Join-Path $data 'update-pending.json')) "another copy's update marker went"
+          Check ((Get-ItemProperty $run -Name 'Termote').Termote -eq $zipRun) "another copy's Run value went"
+          Remove-ItemProperty $run -Name 'Termote'
           Remove-Item (Join-Path $data 'update-pending.json')
           Check ((Run $setup '/S /DESKTOPSHORTCUT') -eq 0) 'setup failed again'
 

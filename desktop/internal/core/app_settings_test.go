@@ -2,6 +2,7 @@ package core
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -49,7 +50,11 @@ func TestAppSettingsGetDefaults(t *testing.T) {
 		if out["zoom"] != float64(1) {
 			t.Errorf("%s: zoom %v", tc.goos, out["zoom"])
 		}
-		if len(out) != 9 {
+		// Without a registration, opening at login is unavailable.
+		if out["launchAtLogin"] != false || out["launchAtLoginState"] != "unavailable" || out["startupSettings"] != false {
+			t.Errorf("%s: launch at login %v", tc.goos, out)
+		}
+		if len(out) != 12 {
 			t.Errorf("%s: answers more than its fields: %v", tc.goos, out)
 		}
 		awake, _ := out["awake"].(map[string]any)
@@ -356,5 +361,96 @@ func TestCloseAvailable(t *testing.T) {
 		if got := CloseAvailable(tc.goos, tc.tray); got != tc.want {
 			t.Errorf("%s tray=%v: %v", tc.goos, tc.tray, got)
 		}
+	}
+}
+
+// The page turns opening at login on and off; Go reads its state from the
+// registration each time, refuses what cannot be turned on, and a
+// registration that fails changes nothing else of the body.
+func TestAppSettingsLaunchAtLogin(t *testing.T) {
+	store, p, call := appSettingsProxy(t, "windows", true)
+	f := &fakeAutostart{path: `C:\app\termote-desktop.exe`}
+	p.AppSettings.Autostart = &Autostart{plat: f}
+	jsonHdr := withToken("Content-Type", "application/json")
+	if _, _, out := call("GET", "", withToken()); out["launchAtLogin"] != false || out["launchAtLoginState"] != "off" || out["launchAtLoginReason"] != nil {
+		t.Fatalf("default: %v", out)
+	}
+	status, _, out := call("POST", `{"launchAtLogin":true}`, jsonHdr)
+	if status != 200 || out["launchAtLogin"] != true || out["launchAtLoginState"] != "on" || f.writes != 1 {
+		t.Fatalf("on: %d %v", status, out)
+	}
+	// Turned off in Task Manager: read, and not turned on again.
+	f.entry.disabled = true
+	if _, _, out := call("GET", "", withToken()); out["launchAtLogin"] != false || out["launchAtLoginState"] != "disabledBySystem" {
+		t.Fatalf("disabled: %v", out)
+	}
+	if status, code, _ := call("POST", `{"launchAtLogin":true,"closeToBackground":false}`, jsonHdr); status != 400 || code != "bad_settings" {
+		t.Fatalf("on when disabled: %d %s", status, code)
+	}
+	if !store.App().KeepsRunning() || !f.entry.disabled {
+		t.Fatal("a refused registration changed something")
+	}
+	status, _, out = call("POST", `{"launchAtLogin":false}`, jsonHdr)
+	if status != 200 || out["launchAtLoginState"] != "off" || f.entry.present {
+		t.Fatalf("off: %d %v", status, out)
+	}
+	// A write that fails: 500, nothing else changed.
+	f.writeErr = errors.New("denied")
+	if status, code, _ := call("POST", `{"launchAtLogin":true,"zoom":1.25}`, jsonHdr); status != 500 || code != "save_failed" {
+		t.Fatalf("failed write: %d %s", status, code)
+	}
+	if store.App().Zoom != nil {
+		t.Fatal("a failed registration changed the zoom")
+	}
+	f.writeErr = nil
+	// A copy that cannot be registered says why.
+	f.why = AutostartReasonTemp
+	if _, _, out := call("GET", "", withToken()); out["launchAtLoginState"] != "unavailable" || out["launchAtLoginReason"] != "temp" {
+		t.Fatalf("unavailable: %v", out)
+	}
+	if status, code, _ := call("POST", `{"launchAtLogin":true}`, jsonHdr); status != 400 || code != "bad_settings" {
+		t.Fatalf("on when unavailable: %d %s", status, code)
+	}
+	for name, body := range map[string]string{
+		"string":  `{"launchAtLogin":"yes"}`,
+		"state":   `{"launchAtLoginState":"on"}`,
+		"reason":  `{"launchAtLoginReason":"dev"}`,
+		"setting": `{"startupSettings":true}`,
+	} {
+		if status, code, _ := call("POST", body, jsonHdr); status != 400 || code != "bad_settings" {
+			t.Errorf("%s: %d %s", name, status, code)
+		}
+	}
+	// No registration at all: refused.
+	p.AppSettings.Autostart = nil
+	if status, code, _ := call("POST", `{"launchAtLogin":false}`, jsonHdr); status != 400 || code != "bad_settings" {
+		t.Fatalf("unsupported: %d %s", status, code)
+	}
+}
+
+// openStartupSettings opens the OS's list once, only when the app can, and
+// only true is taken.
+func TestAppSettingsOpenStartupSettings(t *testing.T) {
+	_, p, call := appSettingsProxy(t, "windows", true)
+	jsonHdr := withToken("Content-Type", "application/json")
+	if status, code, _ := call("POST", `{"openStartupSettings":true}`, jsonHdr); status != 400 || code != "bad_settings" {
+		t.Fatalf("without a way: %d %s", status, code)
+	}
+	opened := 0
+	var fail error
+	p.AppSettings.OpenStartup = func() error { opened++; return fail }
+	if _, _, out := call("GET", "", withToken()); out["startupSettings"] != true {
+		t.Fatalf("not offered: %v", out)
+	}
+	if status, code, _ := call("POST", `{"openStartupSettings":false}`, jsonHdr); status != 400 || code != "bad_settings" || opened != 0 {
+		t.Fatalf("false: %d %s %d", status, code, opened)
+	}
+	if status, _, _ := call("POST", `{"openStartupSettings":true}`, jsonHdr); status != 200 || opened != 1 {
+		t.Fatalf("true: %d %d", status, opened)
+	}
+	// A failure is logged only.
+	fail = errors.New("no shell")
+	if status, _, _ := call("POST", `{"openStartupSettings":true}`, jsonHdr); status != 200 || opened != 2 {
+		t.Fatalf("failed: %d %d", status, opened)
 	}
 }

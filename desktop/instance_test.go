@@ -52,7 +52,7 @@ func TestClaimPrimary(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer a.Close()
-	if !claimPrimary(a, "", dir) {
+	if !claimPrimary(a, "", dir, false) {
 		t.Fatal("the first copy did not run")
 	}
 	var told atomic.Value
@@ -67,7 +67,7 @@ func TestClaimPrimary(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	if claimPrimary(b, "", dir) {
+	if claimPrimary(b, "", dir, false) {
 		t.Fatal("a second copy ran beside a silent one")
 	}
 	if told.Load() != "vi" {
@@ -82,7 +82,7 @@ func TestClaimPrimary(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	if claimPrimary(c, "", dir) || shown.Load() != 1 {
+	if claimPrimary(c, "", dir, false) || shown.Load() != 1 {
 		t.Fatalf("second launch: shown %d", shown.Load())
 	}
 }

@@ -20,7 +20,48 @@ export interface DesktopAppSettings {
   shortcutMode: DesktopShortcutMode
   // The interface size of every window, one of DESKTOP_ZOOM_STEPS
   zoom: number
+  // Opening the app at login: the switch, what the OS does (read from it
+  // each time), why this copy cannot when unavailable, and whether the app
+  // can open the OS's list of startup apps
+  launchAtLogin: boolean
+  launchAtLoginState: DesktopLaunchState
+  launchAtLoginReason: DesktopLaunchReason | ''
+  startupSettings: boolean
 }
+
+// What opening at login does now (desktop/internal/core/autostart.go)
+export type DesktopLaunchState =
+  | 'on'
+  | 'off'
+  | 'disabledBySystem'
+  | 'unverified'
+  | 'unavailable'
+
+const LAUNCH_STATES: readonly DesktopLaunchState[] = [
+  'on',
+  'off',
+  'disabledBySystem',
+  'unverified',
+  'unavailable',
+]
+
+// Why this copy cannot open at login
+export type DesktopLaunchReason =
+  | 'dev'
+  | 'dmg'
+  | 'translocated'
+  | 'extracted'
+  | 'temp'
+  | 'store'
+
+const LAUNCH_REASONS: readonly DesktopLaunchReason[] = [
+  'dev',
+  'dmg',
+  'translocated',
+  'extracted',
+  'temp',
+  'store',
+]
 
 // The interface sizes the app offers (desktop/internal/core/zoom.go), the
 // smallest first; it refuses any other
@@ -119,6 +160,9 @@ export interface DesktopAppSettingsChange {
   awake?: Partial<DesktopAwakeChoices>
   shortcuts?: Partial<DesktopShortcuts>
   zoom?: number
+  launchAtLogin?: boolean
+  // Has the app open the OS's list of startup apps (Windows)
+  openStartupSettings?: true
 }
 
 function obj(v: unknown): Record<string, unknown> {
@@ -173,6 +217,12 @@ function read(d: Record<string, unknown>): DesktopAppSettings {
     shortcutMode:
       SHORTCUT_MODES.find((m) => m === d.shortcutMode) ?? 'unsupported',
     zoom: DESKTOP_ZOOM_STEPS.find((z) => z === d.zoom) ?? 1,
+    launchAtLogin: d.launchAtLogin === true,
+    launchAtLoginState:
+      LAUNCH_STATES.find((st) => st === d.launchAtLoginState) ?? 'unavailable',
+    launchAtLoginReason:
+      LAUNCH_REASONS.find((r) => r === d.launchAtLoginReason) ?? '',
+    startupSettings: d.startupSettings === true,
   }
 }
 

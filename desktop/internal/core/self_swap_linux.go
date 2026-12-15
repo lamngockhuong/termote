@@ -51,8 +51,24 @@ const packagedExe = "/usr/bin/termote-desktop"
 var errPackaged = errors.New("installed from a .deb/.rpm package: download the new package from " + releasesURL)
 
 func (l *linuxSwap) locate(string) (string, error) {
+	cur, err := l.appLocation()
+	if err != nil {
+		return "", err
+	}
+	if !writableDir(filepath.Dir(cur)) {
+		return "", fmt.Errorf("the app cannot write in %s, where its AppImage is; download the new version from %s", filepath.Dir(cur), releasesURL)
+	}
+	return cur, nil
+}
+
+// appLocation is what the OS runs this copy from: packagedExe for the
+// .deb or .rpm (errPackaged), else the AppImage file, only when the exe is
+// $APPDIR/usr/bin/termote-desktop, $APPDIR a FUSE mount and $APPIMAGE a
+// regular file (the variables may be inherited from another AppImage's
+// terminal). Self-update and opening at login both find the app here.
+func (l *linuxSwap) appLocation() (string, error) {
 	if exe, err := l.selfExe(); err == nil && exe == packagedExe {
-		return "", errPackaged
+		return packagedExe, errPackaged
 	}
 	appdir, appimage := l.getenv("APPDIR"), l.getenv("APPIMAGE")
 	if appdir == "" || appimage == "" || !filepath.IsAbs(appdir) || !filepath.IsAbs(appimage) {
@@ -68,9 +84,6 @@ func (l *linuxSwap) locate(string) (string, error) {
 	st, err := os.Lstat(appimage)
 	if err != nil || !st.Mode().IsRegular() {
 		return "", errNotAppImage
-	}
-	if !writableDir(filepath.Dir(appimage)) {
-		return "", fmt.Errorf("the app cannot write in %s, where its AppImage is; download the new version from %s", filepath.Dir(appimage), releasesURL)
 	}
 	return appimage, nil
 }

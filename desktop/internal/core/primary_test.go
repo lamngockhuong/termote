@@ -323,3 +323,83 @@ func TestPrimaryRefusesWhileQuitting(t *testing.T) {
 		t.Fatalf("asked %d times", asked.Load())
 	}
 }
+
+// A launch at login finding a copy running ends at once, without showing
+// its window; finding none it runs; with a nonce it is Claim.
+func TestPrimaryClaimQuiet(t *testing.T) {
+	shortClaimWaits(t)
+	dir := t.TempDir()
+	a := openLock(t, dir)
+	if got := a.ClaimQuiet(""); got != ClaimPrimary {
+		t.Fatalf("first copy: %v", got)
+	}
+	var shown atomic.Int32
+	if err := a.ServeShow(func() bool { shown.Add(1); return true }); err != nil {
+		t.Fatal(err)
+	}
+	b := openLock(t, dir)
+	start := time.Now()
+	if got := b.ClaimQuiet(""); got != ClaimRunning {
+		t.Fatalf("second copy: %v", got)
+	}
+	if time.Since(start) > claimWaits.answer {
+		t.Fatal("waited for an answer")
+	}
+	time.Sleep(50 * time.Millisecond)
+	if shown.Load() != 0 {
+		t.Fatal("the running copy's window was shown")
+	}
+	if got := b.ClaimQuiet("nonce"); got != ClaimLate {
+		t.Fatalf("with a nonce: %v", got)
+	}
+	// A copy that never answers: still no wait.
+	c := openLock(t, t.TempDir())
+	if got := c.Claim(""); got != ClaimPrimary {
+		t.Fatal(got)
+	}
+	d := openLock(t, c.dir)
+	start = time.Now()
+	if got := d.ClaimQuiet(""); got != ClaimRunning || time.Since(start) > claimWaits.answer {
+		t.Fatalf("silent copy: %v", got)
+	}
+}
+
+// A launch at login during an update's handover ends once the new copy
+// holds the lock, without showing it; when none comes, it runs.
+func TestPrimaryClaimQuietHandover(t *testing.T) {
+	shortClaimWaits(t)
+	handover := func(dir string) *InstanceLock {
+		old := openLock(t, dir)
+		old.mu.Lock()
+		if err := old.takeUpdate(); err != nil {
+			t.Fatal(err)
+		}
+		old.mu.Unlock()
+		old.ReleaseRunning()
+		return old
+	}
+	dir := t.TempDir()
+	handover(dir)
+	launch := openLock(t, dir)
+	newCopy := openLock(t, dir)
+	go func() {
+		time.Sleep(200 * time.Millisecond)
+		if got := newCopy.Claim("nonce"); got != ClaimPrimary {
+			t.Errorf("new copy: %v", got)
+		}
+	}()
+	if got := launch.ClaimQuiet(""); got != ClaimRunning {
+		t.Fatalf("launch during the handover: %v", got)
+	}
+
+	dir = t.TempDir()
+	handover(dir)
+	launch = openLock(t, dir)
+	start := time.Now()
+	if got := launch.ClaimQuiet(""); got != ClaimPrimary {
+		t.Fatalf("after the handover: %v", got)
+	}
+	if time.Since(start) < claimWaits.handover {
+		t.Fatal("ran during the handover")
+	}
+}

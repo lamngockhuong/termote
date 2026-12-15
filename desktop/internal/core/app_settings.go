@@ -2,6 +2,7 @@ package core
 
 import (
 	"errors"
+	"log"
 	"net/http"
 	"runtime"
 )
@@ -129,6 +130,10 @@ type AppSettingsAPI struct {
 	// OnZoom runs after the page changed the interface size, with the new
 	// level: the windows take it.
 	OnZoom func(level float64)
+	// Autostart opens the app at login; nil: not supported. OpenStartup
+	// opens the OS's own list of startup apps (Windows); nil: none.
+	Autostart   *Autostart
+	OpenStartup func() error
 	// goos is the OS the answer names; runtime.GOOS when "".
 	goos string
 }
@@ -149,6 +154,15 @@ type appSettingsView struct {
 	ShortcutMode  ShortcutMode     `json:"shortcutMode"`
 	// Zoom is the interface size of every window, a level of zoomSteps.
 	Zoom float64 `json:"zoom"`
+	// LaunchAtLogin is the switch's position; LaunchAtLoginState what the
+	// OS does (read from it each time), LaunchAtLoginReason why this copy
+	// cannot be registered when unavailable.
+	LaunchAtLogin       bool           `json:"launchAtLogin"`
+	LaunchAtLoginState  AutostartState `json:"launchAtLoginState"`
+	LaunchAtLoginReason string         `json:"launchAtLoginReason,omitempty"`
+	// StartupSettings: the page may ask Go to open the OS's list of
+	// startup apps (openStartupSettings).
+	StartupSettings bool `json:"startupSettings"`
 }
 
 // awakeView is the choices of keeping the computer awake, with their
@@ -165,6 +179,9 @@ type appSettingsUpdate struct {
 	Awake             *awakeUpdate     `json:"awake"`
 	Shortcuts         *shortcutsUpdate `json:"shortcuts"`
 	Zoom              *float64         `json:"zoom"`
+	LaunchAtLogin     *bool            `json:"launchAtLogin"`
+	// OpenStartupSettings opens the OS's list of startup apps: only true.
+	OpenStartupSettings *bool `json:"openStartupSettings"`
 }
 
 // shortcutsUpdate is the part of a POST that changes a global shortcut's
@@ -199,16 +216,24 @@ func (a *AppSettingsAPI) view() appSettingsView {
 	if a.Shortcuts != nil {
 		shortcuts, mode = a.Shortcuts.State(), a.Shortcuts.Mode()
 	}
+	launch := AutostartStatus{State: AutostartUnavailable}
+	if a.Autostart != nil {
+		launch = a.Autostart.State()
+	}
 	return appSettingsView{
-		CloseToBackground: st.KeepsRunning(),
-		CloseAvailable:    CloseAvailable(a.os(), a.Tray),
-		Platform:          a.os(),
-		Awake:             awakeView{WhileWorking: st.Awake.Enabled(), OnBattery: st.Awake.Battery()},
-		AwakeState:        awake,
-		Shortcuts:         st.Shortcuts,
-		ShortcutState:     shortcuts,
-		ShortcutMode:      mode,
-		Zoom:              st.ZoomLevel(),
+		LaunchAtLogin:       launch.On(),
+		LaunchAtLoginState:  launch.State,
+		LaunchAtLoginReason: launch.Reason,
+		StartupSettings:     a.OpenStartup != nil,
+		CloseToBackground:   st.KeepsRunning(),
+		CloseAvailable:      CloseAvailable(a.os(), a.Tray),
+		Platform:            a.os(),
+		Awake:               awakeView{WhileWorking: st.Awake.Enabled(), OnBattery: st.Awake.Battery()},
+		AwakeState:          awake,
+		Shortcuts:           st.Shortcuts,
+		ShortcutState:       shortcuts,
+		ShortcutMode:        mode,
+		Zoom:                st.ZoomLevel(),
 	}
 }
 
@@ -242,6 +267,25 @@ func (a *AppSettingsAPI) setShortcuts(w http.ResponseWriter, in *shortcutsUpdate
 	return true
 }
 
+// setLaunchAtLogin registers or removes opening the app at login, and
+// answers an error itself: false then.
+func (a *AppSettingsAPI) setLaunchAtLogin(w http.ResponseWriter, on bool) bool {
+	if a.Autostart == nil {
+		writeJSONCode(w, http.StatusBadRequest, "bad_settings", "opening at login is not supported")
+		return false
+	}
+	switch err := a.Autostart.Set(on); {
+	case err == nil:
+		return true
+	case errors.Is(err, ErrAutostartRefused):
+		writeJSONCode(w, http.StatusBadRequest, "bad_settings", "opening at login cannot be turned on here")
+	default:
+		log.Printf("app settings: opening at login: %v", err)
+		writeJSONCode(w, http.StatusInternalServerError, "save_failed", "the settings could not be saved")
+	}
+	return false
+}
+
 func (a *AppSettingsAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
@@ -254,6 +298,15 @@ func (a *AppSettingsAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		// A level not offered is refused before anything changes.
 		if in.Zoom != nil && !ValidZoom(*in.Zoom) {
 			writeJSONCode(w, http.StatusBadRequest, "bad_settings", "this interface size is not offered")
+			return
+		}
+		if in.OpenStartupSettings != nil && (!*in.OpenStartupSettings || a.OpenStartup == nil) {
+			writeJSONCode(w, http.StatusBadRequest, "bad_settings", "the startup settings cannot be opened here")
+			return
+		}
+		// Before every other field: a registration that fails changes
+		// nothing else.
+		if in.LaunchAtLogin != nil && !a.setLaunchAtLogin(w, *in.LaunchAtLogin) {
 			return
 		}
 		// First: a key refused changes nothing else.
@@ -282,6 +335,11 @@ func (a *AppSettingsAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			if a.OnAwake != nil {
 				a.OnAwake()
+			}
+		}
+		if in.OpenStartupSettings != nil {
+			if err := a.OpenStartup(); err != nil {
+				log.Printf("app settings: cannot open the startup settings: %v", err)
 			}
 		}
 		writeJSON(w, a.view())

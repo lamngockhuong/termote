@@ -394,6 +394,32 @@ Dock, trình khởi chạy hay dòng lệnh) thì cửa sổ của bản đang c
 Microsoft Store và bản cài bằng bộ cài hay file zip là hai ứng dụng riêng, nên quy tắc trên áp dụng riêng cho
 từng bản, và hai bản có thể chạy song song.
 
+## Mở Termote khi đăng nhập
+
+**Cài đặt > Ứng dụng desktop > Mở Termote khi đăng nhập** tắt cho tới khi bạn bật. Bật rồi thì lần đăng nhập sau,
+ứng dụng mở ẩn trong khay hệ thống (trên macOS là Dock; trên Linux không có biểu tượng khay thì mở thu nhỏ), nên
+thông báo, số agent đang chờ và chế độ không cho máy ngủ chạy ngay mà không cần mở cửa sổ. Nếu có nhiều đích để
+chọn mà bạn chưa chọn đích nào, cửa sổ vẫn hiện để hỏi. Server Termote lên sau ứng dụng (đích WSL khởi động distro
+lúc đăng nhập) thì ứng dụng tự chuyển sang Termote ngay khi kết nối được.
+
+Mỗi hệ điều hành giữ một mục đăng ký cho nó, trong hồ sơ của chính bạn:
+
+- **Windows** (bộ cài và file zip): giá trị `Termote` trong
+  `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. Nếu bị tắt trong Task Manager hoặc
+  **Settings → Apps → Startup**, công tắc báo điều đó và bị khóa: hãy bật lại ở đó (nút **Mở cài đặt khởi động**
+  mở danh sách này). Bản cài bằng bộ cài và bản zip dùng chung một mục: bản bật trước giữ mục đó cho tới khi file
+  của nó không còn. Gỡ bản cài bằng bộ cài sẽ xóa mục này nếu nó mở đúng bản đó.
+- **Linux**: `~/.config/autostart/termote-desktop.desktop`, chạy chính file AppImage hoặc `/usr/bin/termote-desktop`
+  của gói. Nếu bị tắt trong cài đặt tự khởi động của desktop, công tắc báo điều đó và bị khóa. Một số desktop
+  (Hyprland, Sway không có `dex`) không đọc thư mục này. Lúc đăng nhập, ứng dụng chờ khay hệ thống tối đa 30 giây.
+- **macOS**: `~/Library/LaunchAgents/app.ohnice.termote.autostart.plist`, có hiệu lực từ lần đăng nhập sau; macOS
+  có thể báo một lần rằng vừa có mục chạy nền mới. **Cài đặt hệ thống > Cài đặt chung > Mục đăng nhập** có thể tắt
+  nó mà ứng dụng không biết.
+
+Tính năng này không có ở bản phát triển, bản chạy từ ảnh đĩa hay từ chỗ macOS chuyển tới (App Translocation: hãy
+kéo ứng dụng vào Applications trước), bản AppImage đã giải nén, bản nằm trong thư mục tạm, và hiện chưa có ở bản
+Microsoft Store. Hãy tắt công tắc trước khi xóa bản zip, file AppImage hay ứng dụng trên macOS.
+
 ## Không cho máy ngủ
 
 Khi Termote mà ứng dụng đang mở còn agent đang làm việc (Termote của máy này hoặc của distro WSL; agent trên một máy

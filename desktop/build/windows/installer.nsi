@@ -39,6 +39,9 @@ SetCompressor /SOLID lzma
 !define WEBVIEWDIR "$APPDATA\termote-desktop.exe"
 !define UPDATEPREFIX ".termote-desktop-update-"
 !define WRITEPREFIX ".termote-desktop-write-"
+; Opening the app at login (desktop/internal/core/autostart_windows.go).
+!define RUNKEY "Software\Microsoft\Windows\CurrentVersion\Run"
+!define APPROVEDKEY "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
 
 Name "Termote"
 OutFile "${OUTFILE}"
@@ -321,6 +324,13 @@ Section "Uninstall"
     Delete "$DESKTOP\Termote.lnk"
   ${EndIf}
   DeleteRegKey HKCU "${UNKEY}"
+  ; Opening at login, only when it runs this install's exe (the app writes
+  ; exactly this command); another copy's (a zip's) stays.
+  ReadRegStr $0 HKCU "${RUNKEY}" "Termote"
+  ${If} $0 == '"$INSTDIR\${APPEXE}" --autostart'
+    DeleteRegValue HKCU "${RUNKEY}" "Termote"
+    DeleteRegValue HKCU "${APPROVEDKEY}" "Termote"
+  ${EndIf}
   RMDir "$INSTDIR"
   ; This install's update marker and results name files that are gone now.
   Call un.OwnMarker

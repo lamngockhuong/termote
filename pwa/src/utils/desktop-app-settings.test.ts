@@ -25,6 +25,10 @@ const awakeDefaults = {
   shortcutState: { toggle: 'unsupported', nextWaiting: 'unsupported' },
   shortcutMode: 'unsupported',
   zoom: 1,
+  launchAtLogin: false,
+  launchAtLoginState: 'unavailable',
+  launchAtLoginReason: '',
+  startupSettings: false,
 }
 
 beforeEach(() => {
@@ -87,7 +91,40 @@ describe('fetchDesktopAppSettings', () => {
       shortcutState: awakeDefaults.shortcutState,
       shortcutMode: 'unsupported',
       zoom: 1,
+      launchAtLogin: false,
+      launchAtLoginState: 'unavailable',
+      launchAtLoginReason: '',
+      startupSettings: false,
     })
+  })
+
+  it('reads opening at login, an unknown state as unavailable', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      json({
+        launchAtLogin: true,
+        launchAtLoginState: 'unverified',
+        launchAtLoginReason: 'dmg',
+        startupSettings: true,
+      }),
+    )
+    const s = await fetchDesktopAppSettings()
+    expect(s?.launchAtLogin).toBe(true)
+    expect(s?.launchAtLoginState).toBe('unverified')
+    expect(s?.launchAtLoginReason).toBe('dmg')
+    expect(s?.startupSettings).toBe(true)
+    vi.mocked(fetch).mockResolvedValue(
+      json({
+        launchAtLogin: 'yes',
+        launchAtLoginState: 'maybe',
+        launchAtLoginReason: 'other',
+        startupSettings: 1,
+      }),
+    )
+    const odd = await fetchDesktopAppSettings()
+    expect(odd?.launchAtLogin).toBe(false)
+    expect(odd?.launchAtLoginState).toBe('unavailable')
+    expect(odd?.launchAtLoginReason).toBe('')
+    expect(odd?.startupSettings).toBe(false)
   })
 
   it('reads the interface size, an odd one as 100%', async () => {
