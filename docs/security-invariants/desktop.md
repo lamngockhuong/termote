@@ -773,7 +773,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   never waiting for it), only while `autoDownloadUpdates` is on (default), where the app can update itself
   (`installer.Supported`: never a Store copy, the `.deb`/`.rpm` install, a copy run from the DMG or a `dev`
   build), only to a signed release newer than the app (1.10.0 or later) that the target's own check reports,
-  the same version "App only" would take, never the version the user skipped (`skippedUpdate`), never while
+  the version "App only" would take, and only a stable release while the app runs one (`preRelease`: a
+  pre-release the check or the server names is dropped before the choice, and `BeginAuto` refuses one again;
+  the dialog still takes it), so a target cannot move a stable app to a pre-release without a click, never the version the user skipped (`skippedUpdate`), never while
   an update is asked or runs (`SelfUpdater.active`) or the target's server is updated (`Updater.Busy`), and
   once per version per launch at most when it fails (its failure only logged, the bar shows nothing). It takes
   no operation gate on the target. ✕ during that download cancels it, removes the stage and keeps its version

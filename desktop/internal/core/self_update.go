@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"errors"
 	"log"
+	"strings"
 	"sync"
 	"time"
 )
@@ -272,7 +273,8 @@ func (s *SelfUpdater) Begin(t Target, from, latest string) bool {
 // it only stages, as "App only" does, and waits ready for the user's Restart
 // or the quit. Refused while an update is asked or runs, while the app's new
 // version is downloaded or waits ready, for a version that is not a signed
-// release newer than the app, for the version the user cancelled (Skipped),
+// release newer than the app, for a pre-release while the app runs a stable
+// release (the dialog still takes one), for the version the user cancelled (Skipped),
 // and for one whose automatic run already failed in this launch.
 func (s *SelfUpdater) BeginAuto(t Target, from, version string) bool {
 	skipped := ""
@@ -282,7 +284,8 @@ func (s *SelfUpdater) BeginAuto(t Target, from, version string) bool {
 	s.mu.Lock()
 	if s.active(s.now()) || s.holdsStage() || version == skipped || s.autoFailed[version] ||
 		!releaseVersionRe.MatchString(s.AppVersion) || !releaseVersionRe.MatchString(version) ||
-		compareVersions(version, s.AppVersion) <= 0 || compareVersions(version, signedUpdateVersion) < 0 {
+		compareVersions(version, s.AppVersion) <= 0 || compareVersions(version, signedUpdateVersion) < 0 ||
+		preRelease(version) && !preRelease(s.AppVersion) {
 		s.mu.Unlock()
 		return false
 	}
@@ -317,13 +320,28 @@ func (s *SelfUpdater) StopAuto() bool {
 // target's update check (info; the server at version server), "" for none:
 // only when the setting is on (on), the app can update itself here
 // (supported) and is no packaged copy, the check answered, and it reports a
-// signed release newer than the app, as "App only" would take.
+// signed release newer than the app, as "App only" would take. An app on a
+// stable release takes only a stable one on its own: a pre-release the check
+// or the server names is left to the dialog.
 func AutoStageVersion(app, server string, info ReleaseInfo, on, supported, packaged bool) string {
 	if !on || !supported || packaged || info.Failed {
 		return ""
 	}
-	behind := info.TooOld || info.UpdateAvailable
-	return SelfUpdatePlan(app, server, ServerInstall(info, server), behind, info.Latest).AppTo
+	latest := info.Latest
+	if !preRelease(app) {
+		if preRelease(latest) {
+			latest = ""
+		}
+		if preRelease(server) {
+			server = ""
+		}
+	}
+	return appTarget(app, server, latest)
+}
+
+// preRelease reports a release version with a pre-release part (X.Y.Z-pre).
+func preRelease(v string) bool {
+	return releaseVersionRe.MatchString(v) && strings.Contains(v, "-")
 }
 
 // beside reports the app alone downloading or waiting ready, which the

@@ -861,6 +861,7 @@ func TestSelfUpdateAutoRefused(t *testing.T) {
 		{"not a release", "2.39.0", "x", ""},
 		{"unsigned", "1.8.0", "1.9.0", ""},
 		{"skipped", "2.39.0", "2.40.0", "2.40.0"},
+		{"pre-release for a stable app", "2.39.0", "2.40.0-rc.1", ""},
 	}
 	for _, c := range cases {
 		h := newSelfHarness(c.app)
@@ -1070,6 +1071,15 @@ func TestAutoStageVersion(t *testing.T) {
 		{"dev app", DevVersion, "2.40.0", release, true, true, false, ""},
 		// A Termote without the check: the server's version.
 		{"too old", "2.39.0", "2.40.0", ReleaseInfo{TooOld: true}, true, true, false, "2.40.0"},
+		// A stable app takes only a stable release on its own: a pre-release
+		// the check or the server names is left to the dialog, and a stable
+		// one past the app is still taken.
+		{"latest pre-release", "2.39.0", "2.39.0", ReleaseInfo{Current: "2.39.0", Latest: "2.40.0-rc.1", Install: "release", UpdateAvailable: true, Command: "termote update"}, true, true, false, ""},
+		{"server on a pre-release", "2.39.0", "2.42.0-rc.1", ReleaseInfo{Current: "2.42.0-rc.1", Latest: "2.41.0", Install: "release", Command: "termote update"}, true, true, false, "2.41.0"},
+		{"server pre-release only", "2.41.0", "2.42.0-rc.1", ReleaseInfo{Current: "2.42.0-rc.1", Latest: "2.41.0", Install: "release", Command: "termote update"}, true, true, false, ""},
+		// An app on a pre-release follows pre-releases on its own.
+		{"pre-release app", "2.42.0-rc.1", "2.42.0-rc.2", ReleaseInfo{Current: "2.42.0-rc.2", Latest: "2.41.0", Install: "release", Command: "termote update"}, true, true, false, "2.42.0-rc.2"},
+		{"pre-release app to stable", "2.42.0-rc.1", "2.42.0", onLatest, true, true, false, "2.42.0"},
 	}
 	for _, c := range cases {
 		if got := AutoStageVersion(c.app, c.server, c.info, c.on, c.supported, c.packaged); got != c.want {
@@ -1115,4 +1125,21 @@ func TestSelfUpdateStopAuto(t *testing.T) {
 		t.Fatal("a manual download stopped")
 	}
 	close(h.gate)
+}
+
+// The dialog still takes a pre-release for a stable app; on its own, a
+// pre-release app takes one.
+func TestSelfUpdatePreRelease(t *testing.T) {
+	h := newSelfHarness("2.39.0")
+	h.s.Begin(tgA, "2.40.0-rc.1", "")
+	h.s.Answer(ChoiceApp, "")
+	h.waitStage(t)
+	if h.asked[0] != "2.40.0-rc.1" || h.s.Status().State != SelfReady {
+		t.Fatalf("%v %+v", h.asked, h.s.Status())
+	}
+	h = newSelfHarness("2.40.0-rc.1")
+	if !h.s.BeginAuto(tgA, "2.40.0-rc.1", "2.40.0-rc.2") {
+		t.Fatal("a pre-release app refused the next pre-release")
+	}
+	h.waitStage(t)
 }

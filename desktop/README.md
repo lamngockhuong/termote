@@ -210,7 +210,8 @@ one native dialog offers "Update server and app" (never for a checkout or an unk
 update` refuses), "App only" (to the newest release the server's check reports, past the server if need be; the
 PWA's `apiVersion` check catches a server the app no longer speaks to) or Cancel. With both, the server goes
 first and the app follows to the version it then runs. Where the app can update itself it does not wait for the
-dialog to download: after the page's update check finds a newer signed release, it downloads that version on its own
+dialog to download: after the page's update check finds a newer signed release, it downloads that version on its own (only a stable
+release while the app runs one; a pre-release stays for the dialog)
 and the bar says "Restart" once it is ready (Settings > Desktop app > Download updates automatically, on by
 default; it never updates the server, never restarts on its own, and a failure stays quiet, tried again at the
 next launch). ✕ during such a download cancels it and that version is not downloaded on its own again (a newer one
