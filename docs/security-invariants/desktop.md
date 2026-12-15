@@ -858,12 +858,15 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `none`, `active`, `taken`, `requested`, `refused`, `unsupported`) and `shortcutMode` (`direct`, `portal`,
   `unsupported`), and `zoom`, the interface size every window shows (a level read from the file that is not
   one is shown as the nearest), `launchAtLogin` (the switch), `launchAtLoginState` (one of the fixed `on`, `off`,
-  `disabledBySystem`, `unverified`, `unavailable`, read from the OS at each answer, never kept in the file),
+  `disabledBySystem`, `unverified`, `unavailable`, `managedByPolicy`, read from the OS at each answer, never kept
+  in the file),
   `launchAtLoginReason` (when unavailable, one of the fixed `dev`, `dmg`, `translocated`, `extracted`, `temp`,
   `store`) and `startupSettings` (the app can open Windows' list of startup apps). `POST` takes
   `launchAtLogin`, a boolean, handled after the zoom check and before every other field: refused (400
-  `bad_settings`) where this copy cannot be registered or the user turned it off in the OS, failed (500
-  `save_failed`, the error logged only), it changes nothing else of the body (Desktop launch at login); and
+  `bad_settings`) where this copy cannot be registered, the user turned it off in the OS or the organization's
+  policy holds the other way, failed (500 `save_failed`, the error logged only), not finished by WinRT in time
+  (200 with the state read again, the error logged only), it changes nothing else of the body (Desktop launch at
+  login); and
   `openStartupSettings`, only `true` and only where `startupSettings` is (else 400 `bad_settings`, checked
   first), which has Go open the fixed URI `ms-settings:startupapps` (its failure logged only). The Termote menu's two awake checkboxes write the same two choices through
   `SettingsStore`, and the keys of the interface size and the View menu step `zoom` one level through
@@ -991,9 +994,10 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   sends no `termote-desktop/1 show` and shows no dialog; with an update's nonce it is `Claim`. A show asked
   before the running copy's app started (its main window may start hidden) is kept, and done once it started;
   never one while the first target is being chosen.
-- **Desktop launch at login** (`desktop/internal/core/autostart*.go`, `self_swap_linux.go` `appLocation`,
-  `app_settings.go`, `primary.go` `ClaimQuiet`, `desktop/main.go`, `desktop/instance.go`,
-  `desktop/build/windows/installer.nsi`): off until the user turns it on in Settings > Desktop app (`POST
+- **Desktop launch at login** (`desktop/internal/core/autostart*.go`, `startup_task*.go`, `activation*.go`,
+  `self_swap_linux.go` `appLocation`, `app_settings.go`, `primary.go` `ClaimQuiet`, `desktop/main.go`,
+  `desktop/instance.go`, `desktop/build/windows/installer.nsi`, `desktop/build/windows/msix/AppxManifest.xml.in`):
+  off until the user turns it on in Settings > Desktop app (`POST
   launchAtLogin`, with every check of that route). The app writes exactly one registration of a fixed name per
   OS, in the user's own profile, with no administrator right and no program run to write it: the value
   `Termote` of `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, the file
@@ -1010,10 +1014,21 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `%` doubled) with `TryExec` the same path, `Hidden` and `NoDisplay` never written; the plist built with
   `encoding/xml`, with `RunAtLoad` and no `KeepAlive`. Never registered: a build from source (`dev`), a copy in a
   disk image (`/Volumes/`) or run by App Translocation, an AppImage extracted or not mounted, a copy under the
-  temporary folder (resolved, short names and links followed), the Microsoft Store copy. At start (after
+  temporary folder (resolved, short names and links followed). The Microsoft Store copy (package identity) never
+  writes the Run value nor any file for this: it uses only the one StartupTask its manifest declares
+  (`TermoteStartup`, `Enabled="false"`), turned on or off only when the user changes the switch, through WinRT
+  `StartupTask.RequestEnableAsync`/`Disable` (no cgo; the IIDs and vtable places are the Windows SDK's, a test
+  keeps them). Every WinRT call runs on one goroutine of its own, locked to its thread, which enters the
+  multithreaded apartment once and never the main thread Wails keeps in a single-threaded one; an operation is
+  waited for at most 5 s, then canceled, and the state is read again. `DisabledByUser` is `disabledBySystem`
+  (never turned on again), `DisabledByPolicy` and `EnabledByPolicy` are `managedByPolicy`, changed neither way.
+  Its launch at login is known by Windows' activation kind (`AppInstance.GetActivatedEventArgs`,
+  `ActivationKind.StartupTask`), read once before the instance lock, only with package identity and without an
+  update's nonce, never from an argument. At start (after
   `ApplicationStarted`) the app rewrites a registration that is on only when the file it runs is gone or is
   this copy's `.old` of self-update; it never takes over one that runs another copy still there. The state is
   read from the OS at each answer: Task Manager's and Settings' `StartupApproved\Run` (a first byte odd is off),
+  the StartupTask's `State`,
   and `Hidden=true` or `X-GNOME-Autostart-enabled=false` in the `.desktop`'s `[Desktop Entry]` group, are
   `disabledBySystem`, which the app never writes over nor turns on again (it only removes on off); macOS's
   Login Items cannot be read, so a registration there is `unverified`. Turning it on when a registration exists
@@ -1023,7 +1038,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   (`NameOwnerChanged` of `org.kde.StatusNotifierWatcher`). The offline page goes back to `/` only once the event
   feed connected and the target was reached again. Uninstalling the setup removes its Run value (Desktop
   installers). Windows' startup list is opened only by Go, with the fixed URI `ms-settings:startupapps`
-  (`ShellExecute`), never from a string of the page.
+  (`ShellExecute`, from the zip, setup and Store copies alike), never from a string of the page.
 - **Desktop installers** (`scripts/package-desktop-installer.sh`, `desktop/build/windows/installer.nsi`,
   `desktop/build/linux/nfpm.yaml`, `desktop/internal/core/uninstall_entry*.go`, `self_swap_darwin.go`,
   `self_swap_linux.go`): every installer is built from the release's own self-update package, checked
@@ -1111,6 +1126,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   release asset nor in `checksums.txt`, and is uploaded unsigned (the Store signs it). Only the maintainer
   submits in Partner Center, with phishing-resistant MFA; the uploaded file's sha256 must equal the
   artifact's `.sha256`, and the exe a Store install runs must equal the signed zip's. The manifest asks only
-  `runFullTrust` and admits Windows 11 only (`MinVersion` 10.0.22000.0, the builds where a packaged app's
+  `runFullTrust`, declares one extension, the `windows.startupTask` `TermoteStartup` off by default (Desktop
+  launch at login), and admits Windows 11 only (`MinVersion` 10.0.22000.0, the builds where a packaged app's
   child processes, the CLI included, were measured to write the real profile). The packaged app itself:
   Desktop self-update

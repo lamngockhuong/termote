@@ -309,7 +309,8 @@ const LAUNCH_REASONS: Record<DesktopLaunchReason, MessageKey> = {
 // Opening the app at login: how it starts, and under it what the OS does
 // when that is not plain on or off. Turned off in the OS's own settings,
 // the switch is locked: it is turned on again there (Windows: a button
-// opens them)
+// opens them). Set by the organization's policy (the Microsoft Store
+// copy's startup task), it is locked in that position
 function LaunchAtLoginRow({
   state,
   busy,
@@ -336,14 +337,21 @@ function LaunchAtLoginRow({
           : t('settings.desktopApp.launchAtLogin.disabled.linux')
         : s === 'unverified'
           ? t('settings.desktopApp.launchAtLogin.unverified')
-          : ''
+          : s === 'managedByPolicy'
+            ? t('settings.desktopApp.launchAtLogin.managedByPolicy')
+            : ''
   return (
     <div className="flex flex-col">
       <Row
         title={t('settings.desktopApp.launchAtLogin')}
         desc={desc}
         checked={state.launchAtLogin}
-        disabled={s === 'unavailable' || s === 'disabledBySystem' || busy}
+        disabled={
+          s === 'unavailable' ||
+          s === 'disabledBySystem' ||
+          s === 'managedByPolicy' ||
+          busy
+        }
         onChange={(v) => onChange({ launchAtLogin: v })}
       />
       {note && (

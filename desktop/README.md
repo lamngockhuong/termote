@@ -119,9 +119,14 @@ the app's own path with `--autostart`: the value `Termote` of `HKCU\Software\Mic
 (zip and setup), `~/.config/autostart/termote-desktop.desktop` (`$XDG_CONFIG_HOME` when set; the AppImage file
 itself, or `/usr/bin/termote-desktop` of the `.deb`/`.rpm`), and the LaunchAgent
 `~/Library/LaunchAgents/app.ohnice.termote.autostart.plist`, which runs the bundle's executable directly and
-takes effect at the next login. A build from source, a copy in a disk image or run by App Translocation, an
-extracted AppImage, a copy in the temporary folder and the Microsoft Store copy (a later change) cannot be
-registered, and Settings says why. Turned off in Task Manager or Settings > Apps > Startup, or by the desktop's
+takes effect at the next login. The Microsoft Store copy turns on instead the one StartupTask its package
+declares (`TermoteStartup`, off by default), through WinRT `StartupTask.RequestEnableAsync` and `Disable`
+(`internal/core/startup_task*.go`, no cgo, on one thread of its own in the multithreaded apartment); it writes no
+registry value, and Windows' launch of that task (`AppInstance.GetActivatedEventArgs`, kind `StartupTask`,
+`internal/core/activation_windows.go`) counts as `--autostart`. Turned off in Settings > Apps > Startup, it is
+turned on again there; set by the organization's policy, Settings shows it locked (`managedByPolicy`). A build
+from source, a copy in a disk image or run by App Translocation, an extracted AppImage and a copy in the
+temporary folder cannot be registered, and Settings says why. Turned off in Task Manager or Settings > Apps > Startup, or by the desktop's
 autostart tool (`Hidden=true`), Settings says so and the app does not turn it on again: it is turned on there
 (on Windows a button opens that list). macOS does not tell the app whether Login Items turned it off, so
 Settings only says where. The zip and the setup share one registration: the copy that registered first keeps it
@@ -284,7 +289,9 @@ workflow artifact the maintainer uploads to the Store; it is not a release asset
 The Store copy runs on Windows 11 only and keeps its own data, `%LOCALAPPDATA%\termote-desktop-store` and its
 WebView2 folder inside it (in the package's private storage, removed with the app), apart from a zip or setup
 install: it pairs with each server again as its own device, and nothing is moved between the two. The two may
-run side by side, each a single instance with its own main window. The listing:
+run side by side, each a single instance with its own main window. Its manifest declares the StartupTask
+`TermoteStartup` (`windows.startupTask`, off by default), which Settings > Desktop app turns on; turned off in
+Settings > Apps > Startup, it is turned on again there. The listing:
 [apps.microsoft.com/detail/9PC93GBDGRX7](https://apps.microsoft.com/detail/9PC93GBDGRX7) (Store ID `9PC93GBDGRX7`).
 
 Before a release that ships a new Wails version, check its advisories (see `docs/release-guide.md`).
@@ -368,6 +375,8 @@ with `logs clean --json` after a dialog (`internal/core/logs.go`); Skills runs `
 | `internal/core/primary*.go`         | One copy per config folder: `primary.lock`, the socket or pipe another launch asks to show the window on        |
 | `instance.go`                       | That wired to the start: ending a second launch, showing the window, the dialog of a copy that does not answer  |
 | `internal/core/autostart*.go`       | Opening at login: each OS's registration, its state read from the OS, the path registered, repair at start      |
+| `internal/core/startup_task*.go`    | The Store copy's opening at login: its StartupTask through WinRT, the states read, waiting for an operation     |
+| `internal/core/activation*.go`      | Whether Windows started the Store copy through that StartupTask: it then opens as with `--autostart`            |
 | `internal/core/native_text.go`      | The words of the native dialogs and menu, in English and Vietnamese, as the page's language says                |
 | `internal/core/page_text.go`        | The words of the app's own pages and of the messages they show, joined to the native ones                       |
 | `internal/core/packaged*.go`        | Whether this copy runs from an MSIX package (the Microsoft Store's): no self-update, its own data               |

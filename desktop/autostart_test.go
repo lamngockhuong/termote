@@ -53,17 +53,40 @@ func TestTrayHost(t *testing.T) {
 	}
 }
 
-// The startup apps' list opens from Windows' zip and setup copies only.
+// The startup apps' list opens on Windows only: the zip's and setup's Run
+// value and the Store's StartupTask are both turned on again there.
 func TestStartupSettingsOpener(t *testing.T) {
-	if startupSettingsOpener("windows", false) == nil {
+	if startupSettingsOpener("windows") == nil {
 		t.Fatal("none on Windows")
 	}
+	for _, goos := range []string{"linux", "darwin"} {
+		if startupSettingsOpener(goos) != nil {
+			t.Errorf("%s: offered", goos)
+		}
+	}
+}
+
+// A launch at login is the flag's, or the Store's StartupTask, read only
+// when neither the flag nor an update's nonce decided.
+func TestLaunchedAtLogin(t *testing.T) {
 	for _, tc := range []struct {
-		goos     string
-		packaged bool
-	}{{"windows", true}, {"linux", false}, {"darwin", false}} {
-		if startupSettingsOpener(tc.goos, tc.packaged) != nil {
-			t.Errorf("%+v: offered", tc)
+		name  string
+		args  []string
+		nonce string
+		task  bool
+		want  bool
+		reads bool
+	}{
+		{"flag", []string{core.AutostartFlag}, "", true, true, false},
+		{"task", nil, "", true, true, true},
+		{"neither", nil, "", false, false, true},
+		{"update, flag", []string{core.AutostartFlag}, "n", true, false, false},
+		{"update, task", nil, "n", true, false, false},
+	} {
+		read := false
+		got := launchedAtLogin(tc.args, tc.nonce, func() bool { read = true; return tc.task })
+		if got != tc.want || read != tc.reads {
+			t.Errorf("%s: got %v, read %v", tc.name, got, read)
 		}
 	}
 }

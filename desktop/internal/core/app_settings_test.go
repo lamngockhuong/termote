@@ -402,7 +402,32 @@ func TestAppSettingsLaunchAtLogin(t *testing.T) {
 	if store.App().Zoom != nil {
 		t.Fatal("a failed registration changed the zoom")
 	}
+	// A change the OS did not finish in time (the Store's StartupTask) may
+	// still have happened: the answer is the state read again, 200, and
+	// nothing else of the body changes.
+	f.writeErr = errAutostartTimeout
+	status, _, out = call("POST", `{"launchAtLogin":true,"zoom":1.25}`, jsonHdr)
+	if status != 200 || out["launchAtLoginState"] != "off" || store.App().Zoom != nil {
+		t.Fatalf("timeout: %d %v", status, out)
+	}
 	f.writeErr = nil
+	// The organization's policy: shown, the switch in its position, and
+	// changed neither way.
+	f.entry = autostartEntry{present: true, policy: true}
+	if _, _, out := call("GET", "", withToken()); out["launchAtLogin"] != true || out["launchAtLoginState"] != "managedByPolicy" {
+		t.Fatalf("policy on: %v", out)
+	}
+	if status, code, _ := call("POST", `{"launchAtLogin":false}`, jsonHdr); status != 400 || code != "bad_settings" || !f.entry.present {
+		t.Fatalf("off against the policy: %d %s", status, code)
+	}
+	f.entry = autostartEntry{policy: true}
+	if _, _, out := call("GET", "", withToken()); out["launchAtLogin"] != false || out["launchAtLoginState"] != "managedByPolicy" {
+		t.Fatalf("policy off: %v", out)
+	}
+	if status, code, _ := call("POST", `{"launchAtLogin":true}`, jsonHdr); status != 400 || code != "bad_settings" || f.entry.present {
+		t.Fatalf("on against the policy: %d %s", status, code)
+	}
+	f.entry = autostartEntry{}
 	// A copy that cannot be registered says why.
 	f.why = AutostartReasonTemp
 	if _, _, out := call("GET", "", withToken()); out["launchAtLoginState"] != "unavailable" || out["launchAtLoginReason"] != "temp" {

@@ -32,6 +32,10 @@ const (
 )
 
 func newAutostartPlatform(version string) autostartPlatform {
+	if Packaged() {
+		// The Store's copy: its package's StartupTask, never the Run key.
+		return newStoreAutostart(version)
+	}
 	return &windowsAutostart{
 		version:     version,
 		exe:         selfExePath,
@@ -56,7 +60,9 @@ func (w *windowsAutostart) location() (string, string) {
 	case w.version == DevVersion:
 		return "", AutostartReasonDev
 	case w.packaged():
-		// The Store's copy opens at login through its package's StartupTask.
+		// The Store's copy opens at login through its package's StartupTask
+		// (storeAutostart); its Run value would sit in the package's own
+		// registry, which Windows does not read at login.
 		return "", AutostartReasonStore
 	}
 	exe, err := w.exe()

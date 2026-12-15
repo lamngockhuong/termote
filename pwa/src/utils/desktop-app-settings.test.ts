@@ -113,6 +113,12 @@ describe('fetchDesktopAppSettings', () => {
     expect(s?.launchAtLoginReason).toBe('dmg')
     expect(s?.startupSettings).toBe(true)
     vi.mocked(fetch).mockResolvedValue(
+      json({ launchAtLogin: true, launchAtLoginState: 'managedByPolicy' }),
+    )
+    expect((await fetchDesktopAppSettings())?.launchAtLoginState).toBe(
+      'managedByPolicy',
+    )
+    vi.mocked(fetch).mockResolvedValue(
       json({
         launchAtLogin: 'yes',
         launchAtLoginState: 'maybe',

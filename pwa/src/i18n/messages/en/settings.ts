@@ -1103,6 +1103,8 @@ export default {
     "Turned off in your desktop's autostart settings. Turn it on there.",
   'settings.desktopApp.launchAtLogin.unverified':
     'macOS may turn it off in System Settings > General > Login Items.',
+  'settings.desktopApp.launchAtLogin.managedByPolicy':
+    'Your organization manages this setting.',
   'settings.desktopApp.launchAtLogin.openSettings': 'Open startup settings',
   'settings.desktopApp.launchAtLogin.reason.dev':
     'Not available in a development build.',

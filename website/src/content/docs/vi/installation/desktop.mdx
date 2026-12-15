@@ -422,6 +422,11 @@ Mỗi hệ điều hành giữ một mục đăng ký cho nó, trong hồ sơ c�
   **Settings → Apps → Startup**, công tắc báo điều đó và bị khóa: hãy bật lại ở đó (nút **Mở cài đặt khởi động**
   mở danh sách này). Bản cài bằng bộ cài và bản zip dùng chung một mục: bản bật trước giữ mục đó cho tới khi file
   của nó không còn. Gỡ bản cài bằng bộ cài sẽ xóa mục này nếu nó mở đúng bản đó.
+- **Windows** (Microsoft Store): tác vụ khởi động riêng của ứng dụng, Windows liệt kê với tên Termote trong
+  **Settings → Apps → Startup**; ứng dụng không ghi giá trị registry nào. Nếu bị tắt ở đó hoặc trong Task Manager,
+  công tắc báo điều đó và bị khóa: hãy bật lại ở đó (nút **Mở cài đặt khởi động** mở danh sách này). Khi tổ chức
+  của bạn đặt nó bằng chính sách, công tắc hiện đúng vị trí đó và bị khóa. Bản Store và bản cài bằng bộ cài hay bản
+  zip mỗi bản giữ mục riêng.
 - **Linux**: `~/.config/autostart/termote-desktop.desktop`, chạy chính file AppImage hoặc `/usr/bin/termote-desktop`
   của gói. Nếu bị tắt trong cài đặt tự khởi động của desktop, công tắc báo điều đó và bị khóa. Một số desktop
   (Hyprland, Sway không có `dex`) không đọc thư mục này. Lúc đăng nhập, ứng dụng chờ khay hệ thống tối đa 30 giây.
@@ -430,8 +435,7 @@ Mỗi hệ điều hành giữ một mục đăng ký cho nó, trong hồ sơ c�
   nó mà ứng dụng không biết.
 
 Tính năng này không có ở bản phát triển, bản chạy từ ảnh đĩa hay từ chỗ macOS chuyển tới (App Translocation: hãy
-kéo ứng dụng vào Applications trước), bản AppImage đã giải nén, bản nằm trong thư mục tạm, và hiện chưa có ở bản
-Microsoft Store. Hãy tắt công tắc trước khi xóa bản zip, file AppImage hay ứng dụng trên macOS.
+kéo ứng dụng vào Applications trước), bản AppImage đã giải nén hay bản nằm trong thư mục tạm. Hãy tắt công tắc trước khi xóa bản zip, file AppImage hay ứng dụng trên macOS.
 
 ## Không cho máy ngủ
 

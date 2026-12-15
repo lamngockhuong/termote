@@ -18,7 +18,10 @@ import (
 //
 //   - Windows: the value Termote of HKCU\...\CurrentVersion\Run;
 //   - Linux: ~/.config/autostart/termote-desktop.desktop ($XDG_CONFIG_HOME);
-//   - macOS: ~/Library/LaunchAgents/app.ohnice.termote.autostart.plist.
+//   - macOS: ~/Library/LaunchAgents/app.ohnice.termote.autostart.plist;
+//   - the Microsoft Store's copy: the StartupTask TermoteStartup its package
+//     declares, turned on and off through WinRT (startup_task_windows.go);
+//     it writes no registry value and no file.
 //
 // The state is read from the OS each time, never kept in settings.json: the
 // user may turn it off outside the app (Task Manager, the desktop's
@@ -48,6 +51,9 @@ const (
 	AutostartUnverified AutostartState = "unverified"
 	// AutostartUnavailable: this copy cannot be registered (AutostartReason).
 	AutostartUnavailable AutostartState = "unavailable"
+	// AutostartManagedByPolicy: the organization's policy turned it on or
+	// off (the Store's StartupTask); the app changes neither.
+	AutostartManagedByPolicy AutostartState = "managedByPolicy"
 )
 
 // Why a copy cannot be registered: fixed words the page names.
@@ -62,7 +68,11 @@ const (
 
 // ErrAutostartRefused is a turning on the app does not do: this copy cannot
 // be registered, or the user turned it off in the OS's settings.
-var ErrAutostartRefused = errors.New("opening at login cannot be turned on here")
+var ErrAutostartRefused = errors.New("opening at login cannot be changed here")
+
+// errAutostartTimeout is a change the OS did not finish in time (the Store's
+// StartupTask): it may still have happened, so the state is read again.
+var errAutostartTimeout = errors.New("the OS did not answer in time")
 
 // autostartEntry is the registration as the OS holds it.
 type autostartEntry struct {
@@ -72,6 +82,9 @@ type autostartEntry struct {
 	target string
 	// disabled: the user turned it off outside the app.
 	disabled bool
+	// policy: the organization's policy set it (present: on); the app
+	// changes it neither way.
+	policy bool
 }
 
 // autostartPlatform is one OS's registration.
@@ -106,11 +119,14 @@ func NewAutostart(version string) *Autostart {
 type AutostartStatus struct {
 	State  AutostartState
 	Reason string
+	// policyOn: managed by policy, which turned it on.
+	policyOn bool
 }
 
 // On reports the switch's position: registered and not turned off.
 func (s AutostartStatus) On() bool {
-	return s.State == AutostartOn || s.State == AutostartUnverified
+	return s.State == AutostartOn || s.State == AutostartUnverified ||
+		(s.State == AutostartManagedByPolicy && s.policyOn)
 }
 
 // State reads what opening at login does now.
@@ -126,7 +142,11 @@ func (a *Autostart) stateLocked() AutostartStatus {
 	}
 	e, err := a.plat.read()
 	switch {
-	case err != nil || !e.present:
+	case err != nil:
+		return AutostartStatus{State: AutostartOff}
+	case e.policy:
+		return AutostartStatus{State: AutostartManagedByPolicy, policyOn: e.present}
+	case !e.present:
 		return AutostartStatus{State: AutostartOff}
 	case e.disabled:
 		return AutostartStatus{State: AutostartDisabledBySystem}
@@ -139,14 +159,18 @@ func (a *Autostart) stateLocked() AutostartStatus {
 // Set turns opening at login on or off. On is refused when this copy cannot
 // be registered or the user turned it off in the OS's settings (the app
 // never turns that on again), and does nothing when already registered (the
-// copy registered first keeps it). Off removes the registration.
+// copy registered first keeps it). Off removes the registration. Either is
+// refused against the organization's policy, unless it already holds.
 func (a *Autostart) Set(on bool) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if !on {
 		e, err := a.plat.read()
-		if err == nil && !e.present {
+		switch {
+		case err == nil && !e.present:
 			return nil
+		case err == nil && e.policy:
+			return ErrAutostartRefused
 		}
 		return a.plat.remove()
 	}
@@ -163,6 +187,8 @@ func (a *Autostart) Set(on bool) error {
 		return ErrAutostartRefused
 	case e.present:
 		return nil
+	case e.policy:
+		return ErrAutostartRefused
 	}
 	return a.plat.write(path)
 }
@@ -178,7 +204,7 @@ func (a *Autostart) Repair() bool {
 		return false
 	}
 	e, err := a.plat.read()
-	if err != nil || !e.present || e.disabled || a.plat.samePath(e.target, path) {
+	if err != nil || !e.present || e.disabled || e.policy || a.plat.samePath(e.target, path) {
 		return false
 	}
 	if e.target != "" && !a.plat.samePath(e.target, a.plat.oldPath(path)) {
