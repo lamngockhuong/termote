@@ -29,7 +29,7 @@ func syncUninstallEntry(version string) {
 		err = syncEntry(uninstallKey, exe, version)
 	}
 	if err != nil {
-		log.Printf("uninstall entry: %v", err)
+		log.Printf("uninstall entry: %v", ErrKind(err))
 	}
 }
 

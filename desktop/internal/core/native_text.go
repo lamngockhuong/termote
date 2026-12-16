@@ -25,6 +25,7 @@ var nativeTexts = map[string]map[string]string{
 		"menu.version":        "Server version %s",
 		"menu.versionUnknown": "Server version unknown",
 		"menu.reload":         "Reload",
+		"menu.openLogs":       "Open Logs Folder",
 		"menu.quit":           "Quit Termote",
 		"menu.show":           "Open Termote",
 		// The View menu (macOS, and Linux without a tray host): the
@@ -273,6 +274,7 @@ var nativeTexts = map[string]map[string]string{
 		"menu.version":           "Phiên bản server %s",
 		"menu.versionUnknown":    "Chưa rõ phiên bản server",
 		"menu.reload":            "Tải lại",
+		"menu.openLogs":          "Mở thư mục log",
 		"menu.quit":              "Thoát Termote",
 		"menu.show":              "Mở Termote",
 		"menu.view":              "Xem",

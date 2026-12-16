@@ -30,7 +30,8 @@ import (
 //     icon's badge, the update check, starting the update of the target and
 //     the app, the target's server and start options, opening it on a
 //     phone and its password, its machines, logs and skill
-//     (tools_page.go), the app's own settings (app_settings.go), opening a
+//     (tools_page.go), the app's own settings (app_settings.go) and log
+//     (app_log_page.go, needing no target), opening a
 //     window, a page's title;
 //     windows.go), the reply of a done notification that was not sent
 //     (held_reply.go), opening a file of Files with the system's app
@@ -188,6 +189,8 @@ type Proxy struct {
 	// AppSettings serves the app's own settings (app_settings.go); nil
 	// answers its route 404.
 	AppSettings *AppSettingsAPI
+	// AppLog serves the app's own log (app_log_page.go); nil answers 404.
+	AppLog *AppLogAPI
 	// OpenFile opens a file of Files with the system's app, or shows it in
 	// the file manager (open_file.go); nil answers its route 404.
 	OpenFile *FileOpener
@@ -218,7 +221,7 @@ func NewProxy(token, origin string, policies *Policies) *Proxy {
 		// The event-like answers (an agent's progress) go out as they come.
 		FlushInterval: -1,
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
-			log.Printf("proxy %s: %v", r.URL.Path, err)
+			log.Printf("proxy: %s", ErrKind(err))
 			writeJSONCode(w, http.StatusBadGateway, "desktop_unreachable", "the Termote server cannot be reached")
 		},
 	}
@@ -263,7 +266,7 @@ func (p *Proxy) rewrite(pr *httputil.ProxyRequest) {
 func (p *Proxy) modifyResponse(res *http.Response) error {
 	if b := p.backend(); b != nil {
 		if err := b.Cookies.Update(res.Cookies()); err != nil {
-			log.Printf("proxy: cannot keep the cookies: %v", err)
+			log.Printf("proxy: cannot keep the cookies: %v", ErrKind(err))
 		}
 	}
 	res.Header.Del("Set-Cookie")
@@ -403,6 +406,8 @@ func (p *Proxy) serveOwn(w http.ResponseWriter, r *http.Request) {
 		p.serveTitle(w, r)
 	case AppSettingsPath:
 		p.serveAppSettings(w, r)
+	case AppLogPath, AppLogOpenPath:
+		p.serveAppLog(w, r)
 	case "/desktop/image":
 		if p.RemoteImages == nil {
 			writeJSONCode(w, http.StatusNotFound, "not_found", "not found")

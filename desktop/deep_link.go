@@ -196,7 +196,7 @@ func (d *desktop) linkEvent(raw string) {
 	if d.handoff.Load() != nil {
 		go func() {
 			if err := core.SendLink(d.dir, l.Query()); err != nil {
-				log.Printf("deep link: the new copy did not take the link: %v", err)
+				log.Printf("deep link: the new copy did not take the link: %v", core.ErrKind(err))
 			}
 		}()
 	}

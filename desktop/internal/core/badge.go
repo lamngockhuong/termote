@@ -60,7 +60,7 @@ func (b *Badge) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := b.Set(n); err != nil {
-		log.Printf("badge: %v", err)
+		log.Printf("badge: %v", ErrKind(err))
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

@@ -29,6 +29,10 @@ const updateCheck = vi.hoisted(() => ({
 vi.mock('../hooks/use-update-check', () => ({
   useUpdateCheck: () => ({ app: updateCheck.app }),
 }))
+// The log block has its own tests (desktop-app-log.test.tsx)
+vi.mock('./desktop-app-log', () => ({
+  DesktopAppLog: () => <div data-testid="app-log" />,
+}))
 vi.mock('../utils/desktop-app-settings', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../utils/desktop-app-settings')>()),
   fetchDesktopAppSettings: () => mock.read(),
@@ -98,6 +102,8 @@ describe('DesktopAppSection', () => {
     const hint = screen.getByText(/Quit Termote in the tray icon's menu/)
     expect(hint).toHaveClass('sr-only')
     expect(sw).toHaveAttribute('aria-describedby', hint.id)
+    // The app's own log, under the settings
+    expect(screen.getByTestId('app-log')).toBeTruthy()
   })
 
   it('names the Dock on macOS', async () => {

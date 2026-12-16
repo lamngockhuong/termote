@@ -301,7 +301,7 @@ func (d *desktop) pairAgain(ctx context.Context, t core.Target) (bool, string) {
 		return false, code
 	}
 	if err := d.settings.MarkSignedIn(t); err != nil {
-		log.Printf("cannot keep that the app signed in: %v", err)
+		log.Printf("cannot keep that the app signed in: %v", core.ErrKind(err))
 	}
 	d.proxy.OnSignedIn()
 	return true, ""

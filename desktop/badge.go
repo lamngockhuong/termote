@@ -48,7 +48,7 @@ func (b *iconBadge) start() {
 		return b.dock.ServiceStartup(context.Background(), application.ServiceOptions{})
 	})
 	if b.err != nil {
-		log.Printf("badge: %v", b.err)
+		log.Printf("badge: %v", core.ErrKind(b.err))
 	}
 }
 

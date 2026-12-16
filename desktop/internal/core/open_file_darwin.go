@@ -67,3 +67,10 @@ func readMacAttrs(fd int) (map[string][]byte, error) {
 	}
 	return attrs, nil
 }
+
+// openFolder opens dir, the app's own logs folder, in Finder.
+func openFolder(dir string) error {
+	cmd := exec.Command("/usr/bin/open", dir)
+	cmd.Dir = "/"
+	return startOpener(cmd, true)
+}

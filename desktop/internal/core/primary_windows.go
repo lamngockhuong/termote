@@ -54,7 +54,7 @@ func listenInstance(dir string) (net.Listener, func(), error) {
 		lockedRemove(file) // a name an earlier primary wrote
 		return ln, func() {}, nil
 	}
-	log.Printf("audit: instance pipe name taken pipe=%q: listening on another name", pipe)
+	log.Printf("audit: instance pipe name taken: listening on another name")
 	alt := pipe + "-" + newNonce()
 	ln, err = winio.ListenPipe(alt, cfg)
 	if err != nil {

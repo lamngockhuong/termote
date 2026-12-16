@@ -151,6 +151,10 @@ running the server's own CLI.
 - **Logs:** Settings > Termote on this computer > Logs reads the end of the server logs with the target's
   CLI; they can be followed, saved with the system dialog, or emptied after a native dialog
   (`pwa/src/components/logs-section.tsx:26-30`).
+- **The app's own log:** Settings > Desktop app > Desktop app log shows `desktop.log` from the app's config
+  dir, read by the app itself, so it works when no Termote is reached; it can be followed, saved, or its folder
+  opened, also from the menu's Open Logs Folder. The log keeps no password, token, URL, home path, window
+  title or target name (`desktop/internal/core/app_log.go:21-37`, `pwa/src/components/desktop-app-log.tsx:14-18`).
 - **Agent start flags:** Settings > Desktop app keeps extra flags each agent starts with, saved on the
   target's server, which takes the change only over its desktop socket
   (`pwa/src/components/agent-start-flags-section.tsx:22-25`).

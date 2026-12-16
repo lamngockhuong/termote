@@ -326,10 +326,10 @@ func (a *AppSettingsAPI) setLaunchAtLogin(w http.ResponseWriter, on bool) bool {
 	case errors.Is(err, errAutostartTimeout):
 		// The OS may still have done it: the answer is what it reads now,
 		// and nothing else of the body changes.
-		log.Printf("app settings: opening at login: %v", err)
+		log.Printf("app settings: opening at login: %v", ErrKind(err))
 		writeJSON(w, a.view())
 	default:
-		log.Printf("app settings: opening at login: %v", err)
+		log.Printf("app settings: opening at login: %v", ErrKind(err))
 		writeJSONCode(w, http.StatusInternalServerError, "save_failed", "the settings could not be saved")
 	}
 	return false
@@ -348,7 +348,7 @@ func (a *AppSettingsAPI) setLinkHandler(w http.ResponseWriter, on bool) bool {
 	case errors.Is(err, ErrLinkHandlerRefused):
 		writeJSONCode(w, http.StatusBadRequest, "bad_settings", "termote:// links cannot be changed here")
 	default:
-		log.Printf("app settings: termote:// links: %v", err)
+		log.Printf("app settings: termote:// links: %v", ErrKind(err))
 		writeJSONCode(w, http.StatusInternalServerError, "save_failed", "the settings could not be saved")
 	}
 	return false
@@ -420,7 +420,7 @@ func (a *AppSettingsAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.OpenStartupSettings != nil {
 			if err := a.OpenStartup(); err != nil {
-				log.Printf("app settings: cannot open the startup settings: %v", err)
+				log.Printf("app settings: cannot open the startup settings: %v", ErrKind(err))
 			}
 		}
 		writeJSON(w, a.view())

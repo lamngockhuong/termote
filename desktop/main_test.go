@@ -73,6 +73,7 @@ func TestRelabelMenu(t *testing.T) {
 	d.webItem = m.AddCheckbox("Web access", false)
 	d.versionItem = m.Add("Server version unknown")
 	d.reloadItem = m.Add("Reload")
+	d.logsItem = m.Add("Open Logs Folder")
 	d.proxy.Prefs.OnLocale = d.relabelMenu
 	r := httptest.NewRequest(http.MethodPost, "/desktop/prefs", strings.NewReader(`{"locale":"vi"}`))
 	r.Header.Set(core.TokenHeader, token)
@@ -83,6 +84,7 @@ func TestRelabelMenu(t *testing.T) {
 	}
 	for item, want := range map[*application.MenuItem]string{
 		d.webItem: "Truy cập web", d.versionItem: "Phiên bản server 2.40.0", d.reloadItem: "Tải lại",
+		d.logsItem: "Mở thư mục log",
 	} {
 		if item.Label() != want {
 			t.Errorf("%q, want %q", item.Label(), want)

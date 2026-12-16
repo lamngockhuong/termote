@@ -713,7 +713,7 @@ func (s *SelfUpdater) runApp(r *selfRun, version string) {
 		if r.auto && err != nil {
 			// On its own: quiet, and not tried again for this version
 			// in this launch.
-			log.Printf("update: automatic download of v%s: %v", version, err)
+			log.Printf("update: automatic download of v%s: %v", version, ErrKind(err))
 			if s.autoFailed == nil {
 				s.autoFailed = map[string]bool{}
 			}
@@ -862,7 +862,7 @@ func (s *SelfUpdater) QuitInstall(sessionEnd bool) bool {
 			if sessionEnd || r.dismissed {
 				staged.Discard()
 			} else if err := staged.CommitOnQuit(); err != nil {
-				log.Printf("update: cannot install v%s on quit: %v", r.to, err)
+				log.Printf("update: cannot install v%s on quit: %v", r.to, ErrKind(err))
 				staged.Discard()
 			} else {
 				installed = true

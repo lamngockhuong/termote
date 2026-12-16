@@ -436,6 +436,6 @@ func instanceHash(dir string) string {
 // holds primary.lock (callers do).
 func lockedRemove(path string) {
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		log.Printf("instance: cannot remove an old channel file: %v", err)
+		log.Printf("instance: cannot remove an old channel file: %v", ErrKind(err))
 	}
 }

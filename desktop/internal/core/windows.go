@@ -182,7 +182,7 @@ func writeWindowError(w http.ResponseWriter, route string, err error) {
 	case errors.Is(err, ErrNotAWindow):
 		writeJSONCode(w, http.StatusForbidden, "not_a_window", "not a window of the app")
 	default:
-		log.Printf("%s: %v", route, err)
+		log.Printf("%s: %v", route, ErrKind(err))
 		writeJSONCode(w, http.StatusInternalServerError, "window_failed", "cannot open the window")
 	}
 }

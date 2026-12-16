@@ -4,6 +4,8 @@ import (
 	"log"
 	"math"
 
+	"github.com/lamngockhuong/termote/desktop/internal/core"
+
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -51,7 +53,7 @@ func (d *desktop) stepZoom(dir int) {
 	}
 	level, changed, err := d.settings.StepZoom(dir)
 	if err != nil {
-		log.Printf("cannot save the settings: %v", err)
+		log.Printf("cannot save the settings: %v", core.ErrKind(err))
 		return
 	}
 	if changed {
