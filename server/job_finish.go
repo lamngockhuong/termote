@@ -345,6 +345,9 @@ func (a *agentAPI) finishCheck(ctx context.Context, j job, in jobFinishInput) (f
 		if selfFound && (slices.Contains(groups, self.group.ID) || dirInTree(j.Worktree.Dir, self.cwd())) {
 			return finishPlan{}, errFinishSelf
 		}
+		if err := runsFromTree(j.Worktree.Dir); err != nil {
+			return finishPlan{}, err
+		}
 	} else if in.RemoveWorktree {
 		return finishPlan{}, errFinishNoWorktree
 	}

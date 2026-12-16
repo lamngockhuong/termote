@@ -260,6 +260,20 @@ func TestWorktreeRoutes(t *testing.T) {
 		}
 	}
 
+	// The worktree holds the binary this server runs: refused, nothing
+	// removed (the service could not start again after a reboot).
+	old := runningExe
+	runningExe = func() string { return "/wt/feat-x/server/termote-dev" }
+	f.mu.Lock()
+	f.calls = nil
+	f.mu.Unlock()
+	rec = serve(h, apiRequest(http.MethodDelete, "/api/mux/worktrees/w13", `{"force":true,"path":"/wt/feat-x","branch":"feat/x"}`))
+	runningExe = old
+	if calls := f.recorded(); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"worktree_runs_termote"`) ||
+		slices.ContainsFunc(calls, func(c string) bool { return strings.HasPrefix(c, "remove") }) {
+		t.Errorf("remove of Termote's own worktree = %d %s, calls %q", rec.Code, rec.Body, calls)
+	}
+
 	for path, allow := range map[string]string{"/api/mux/worktrees": "GET, POST", "/api/mux/worktrees/open": "POST", "/api/mux/worktrees/w13": "DELETE"} {
 		rec := serve(h, apiRequest(http.MethodPut, path, "{}"))
 		if rec.Code != http.StatusMethodNotAllowed || rec.Header().Get("Allow") != allow || rec.Header().Get("Content-Type") != "application/json" {

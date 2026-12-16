@@ -197,3 +197,36 @@ func (s *systemdSupervisor) RegisteredExe() (string, bool) {
 	}
 	return "", false
 }
+
+// LastFailure says why the unit does not run when systemd reports a failed
+// run: its result and the exit status of its binary, 203 when systemd could
+// not run the binary at all (removed, or no longer executable).
+func (s *systemdSupervisor) LastFailure() string {
+	out, err := s.systemctl("show", systemdUnit, "-p", "ActiveState", "-p", "Result", "-p", "ExecMainStatus")
+	if err != nil {
+		return ""
+	}
+	var active, result, status string
+	for _, line := range strings.Split(string(out), "\n") {
+		k, v, _ := strings.Cut(strings.TrimSpace(line), "=")
+		switch k {
+		case "ActiveState":
+			active = v
+		case "Result":
+			result = v
+		case "ExecMainStatus":
+			status = v
+		}
+	}
+	if active == "active" || result == "" || result == "success" {
+		return ""
+	}
+	if status == "203" {
+		exe, ok := s.RegisteredExe()
+		if !ok {
+			exe = "the service's binary"
+		}
+		return fmt.Sprintf("systemd could not run %s (status 203/EXEC); register the service again with: termote start", exe)
+	}
+	return fmt.Sprintf("systemd reports the service %s (%s, exit status %s; see: journalctl --user -u %s)", active, result, status, systemdUnit)
+}

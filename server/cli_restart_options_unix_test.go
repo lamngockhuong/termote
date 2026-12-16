@@ -4,6 +4,7 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -132,6 +133,13 @@ func TestRestartUnderLaunchdWhileBootingOut(t *testing.T) {
 	port, next := freePort(t), freePort(t)
 	tc.saveConfig(savedConfig{Port: port, Password: "pw", Mux: "herdr", HerdrAllowNoAuth: true})
 	l := &launchdSupervisor{c: tc.cli}
+	// The registered binary exists: restart refuses one that is gone.
+	if err := os.MkdirAll(filepath.Dir(tc.exe), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(tc.exe, nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if err := l.Install(tc.exe, tc.serviceEnv()); err != nil {
 		t.Fatal(err)
 	}

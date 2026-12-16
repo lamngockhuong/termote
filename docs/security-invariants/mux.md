@@ -754,13 +754,16 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   too; a list or git failure there leaves the create to say what is wrong. The DELETE needs all three fields (400
   `invalid_request`; only a JSON `true` forces) and lists again under the slot: unless the entry
   whose group is the id is linked with that path and branch → 409 `changed` (`not_linked` for the
-  repo's own). With the worktree setup on, the same check runs once before the slot too, and only a
+  repo's own). A worktree holding the binary this server runs (`runningExe`, links resolved, in the
+  confirmed path by `dirInTree`: a dev shim there ran `termote start`) is 409 `worktree_runs_termote`
+  (`runsFromTree`), after that check and before the teardown: removed, the service could not start again.
+  With the worktree setup on, the same check runs once before the slot too, and only a
   worktree that passes it gets its teardown (out of the slot, Worktree setup below); the check under
   the slot still decides the remove. Without `force`, once that check passes, the links the
   repository's setup made there (`heldSetupLinks`, the worktree's path as the list names it, never
   the body's alone) are unlinked through the worktree's `os.Root` (`dropSetupLinks`), only when the
   worktree is clean but for them (`worktreeDirtyExcept`); any other change keeps them, and the
-  remove refuses as `dirty`. Codes: `unknown_group`, `not_found`, `not_git`, `linked_source`, `not_linked`,
+  remove refuses as `dirty`. Codes: `unknown_group`, `not_found`, `not_git`, `linked_source`, `not_linked`, `worktree_runs_termote`,
   `ambiguous`, `create_failed`, `open_failed`, `dirty` (the PWA asks again, then sends `force`),
   `in_use` (409, git backend on Windows, below), `busy`, `unsupported`, else 500 `worktree_failed`; the backend's or git's message (git's stderr,
   with paths) is logged, never returned. The GET's `branches` come from the files routes'

@@ -253,6 +253,12 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   holds it they refuse with "an update is running" and change nothing, and an update started meanwhile
   refuses. Without an install root (`<dataDir>` missing: a checkout, Homebrew) no update can run, so they
   make nothing and take nothing; a lock that cannot be taken (a dir in its place) is an error, never a pass.
+  `restart` (every form, `--dry-run` too) refuses before it touches the service or the config when the
+  registered service's binary (`exeRegistrar`) no longer exists (`serviceExeGone`: a checkout or worktree
+  whose dev shim ran `start`, removed since), in the words of the not set up refusal, so the desktop app
+  runs `start`, which registers the binary that runs it. A start or restart that does not become healthy
+  names what the supervisor reports (`failureReporter`; systemd's result and exit status, 203 with the
+  registered binary) and only the log lines written after it started the service (`startFailure`).
   Before the lock, `update` refuses when the registered service runs another binary than this install's
   `current` one (`exeRegistrar`): systemd's `ExecStart`, launchd's `ProgramArguments`, and on Windows the
   binary named in the launcher the `Termote` task's action runs (`taskSupervisor.RegisteredExe`,

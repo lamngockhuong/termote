@@ -125,6 +125,8 @@ in the overview's Plan tab. The commands that drive agents are in
 - Before anything closes, and again under the locks: the agent at rest, its last turn read, no open
   question about the job, nothing else in its tab or worktree, the worktree made by this job, clean,
   and pushed or merged (`server/job_finish.go:16-27`, `server/job_finish.go:48-61`).
+- A remove of the worktree this server's own binary is in is refused with `worktree_runs_termote`
+  (`server/job_finish.go:348-350`).
 - Other tabs of the worktree's workspace that are idle shells are refused with `finish_tabs_open`,
   naming each; they close only with `--close-tabs` listing exactly those keys
   (`server/job_finish_tabs.go:38-39`).

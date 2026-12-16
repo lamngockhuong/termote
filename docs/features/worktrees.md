@@ -93,6 +93,9 @@ seconds for a create or remove and the mux timeout for an open (`server/mux_work
 - The client must send the folder and branch it confirmed; nothing is removed unless the group
   still shows that linked checkout, else `changed` or `not_linked` (`server/mux_worktrees.go:454-479`,
   `server/mux_worktrees.go:558-581`).
+- A worktree that holds the binary this server runs (a dev shim there ran `termote start`) is refused
+  with `worktree_runs_termote`, before the teardown: removed, the service could not start again
+  (`server/mux_worktrees.go:125-151`, `server/mux_worktrees.go:516-520`, `server/mux_worktrees.go:547-549`).
 - Without `force`, a worktree with uncommitted or untracked changes is refused with `dirty`; links
   the setup made do not count as changes and are removed first, never their targets
   (`server/mux_worktrees.go:517-520`, `server/mux_worktrees.go:533-556`).
@@ -168,8 +171,8 @@ seconds for a create or remove and the mux timeout for an open (`server/mux_work
 
 Worktree codes: `unsupported`, `invalid_name`, `invalid_request`, `not_found`, `not_git`,
 `linked_source`, `not_linked`, `changed`, `branch_exists`, `branch_clash`, `ambiguous`,
-`create_failed`, `open_failed`, `dirty`, `in_use`, `busy`, `unknown`, `worktree_failed`
-(`server/mux_worktrees.go:103-122`). Setup codes: `worktree_setup_unavailable`, `newer_format`,
+`create_failed`, `open_failed`, `dirty`, `in_use`, `busy`, `unknown`, `worktree_failed`,
+`worktree_runs_termote` (`server/mux_worktrees.go:105-129`). Setup codes: `worktree_setup_unavailable`, `newer_format`,
 `busy`, `too_many`, `too_large`, `worktree_setup_pwa_only`, `invalid_worktree_setup`,
 `worktree_setup_conflict` (`server/worktree_setup_store.go:62-123`), `setup_running`
 (`server/worktree_setup_registry.go:25`), `proposal_gone` (`server/worktree_setup_proposal.go:21`),

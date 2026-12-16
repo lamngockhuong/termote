@@ -171,3 +171,25 @@ func TestJobFinishAcceptRefused(t *testing.T) {
 		}
 	}
 }
+
+// A worktree whose dev shim registered the service holds the binary this
+// server runs: removed, the service could not start again at the next
+// reboot. The finish refuses before anything closes.
+func TestJobFinishRefusesTheWorktreeTermoteRunsFrom(t *testing.T) {
+	fa := newFinishAccept(t)
+	old := runningExe
+	t.Cleanup(func() { runningExe = old })
+	runningExe = func() string { return filepath.Join(fa.repo.wt, "server", "termote-dev") }
+	if err := fa.run("--close", "--remove-worktree"); err == nil || !strings.Contains(err.Error(), "(worktree_runs_termote)") {
+		t.Fatalf("got %v", err)
+	}
+	if len(fa.wm.removed) > 0 || len(fa.ff.closed) > 0 {
+		t.Errorf("closed %v removed %v", fa.ff.closed, fa.wm.removed)
+	}
+	if _, err := os.Stat(fa.repo.wt); err != nil {
+		t.Errorf("worktree: %v", err)
+	}
+	if j := fa.job(t); j.State != "review" {
+		t.Errorf("state %s", j.State)
+	}
+}
