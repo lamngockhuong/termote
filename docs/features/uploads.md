@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Uploads
@@ -25,14 +25,14 @@ site cannot send one without a CORS preflight, which the server never answers
 
 ## Where it is reached
 
-| Entry point                                           | Who                   | Note                                                                                                               |
-| ----------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Image attached in the Chat view composer              | Full-access user      | Sends the upload ids with the message; see [Chat view](chat-view.md)                                               |
-| Image pasted or picked for the terminal               | Full-access user      | Types the saved path and a space into the pane (`pwa/src/utils/terminal-bridge.ts:190-206`); see [Paste](paste.md) |
-| Image pasted into a Markdown file in Files            | Full-access user      | `POST files/image` (`server/files_image.go:41-45`)                                                                 |
-| **Upload files**, a drop or a paste of files in Files | Full-access user      | `POST files/upload` (`server/files_upload.go:71-81`)                                                               |
-| `POST /api/mux/uploads`                               | Same, through the API | `server/mux.go:770`                                                                                                |
-| Server start and each image upload                    | Nobody                | Sweeps old images from the store (`server/uploads.go:129-131`, `server/uploads.go:199-208`)                        |
+| Entry point                                           | Who                   | Note                                                                                                                |
+| ----------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Image attached in the Chat view composer              | Full-access user      | Sends the upload ids with the message; see [Chat view](chat-view.md)                                                |
+| Image pasted or picked for the terminal               | Full-access user      | Pastes the saved path and a space into the pane (`pwa/src/utils/terminal-bridge.ts:190-206`); see [Paste](paste.md) |
+| Image pasted into a Markdown file in Files            | Full-access user      | `POST files/image` (`server/files_image.go:41-45`)                                                                  |
+| **Upload files**, a drop or a paste of files in Files | Full-access user      | `POST files/upload` (`server/files_upload.go:71-81`)                                                                |
+| `POST /api/mux/uploads`                               | Same, through the API | `server/mux.go:770`                                                                                                 |
+| Server start and each image upload                    | Nobody                | Sweeps old images from the store (`server/uploads.go:129-131`, `server/uploads.go:199-208`)                         |
 
 ## Behaviour
 
@@ -42,7 +42,7 @@ site cannot send one without a CORS preflight, which the server never answers
   bytes; any other type is `unsupported_image` (`server/uploads.go:41-47`,
   `server/uploads.go:216-232`). The browser refuses HEIC before sending
   (`pwa/src/utils/upload-image.ts`, `imageRefusal`).
-- At most 10 MB a file; a larger declared length is refused before reading, and a body that grows
+- At most 10 MiB a file; a larger declared length is refused before reading, and a body that grows
   past it is `too_large` (`server/uploads.go:25`, `server/uploads.go:320-327`,
   `server/uploads.go:267-273`).
 - At most two image uploads at once, server-wide; the next is `busy` at once
@@ -71,8 +71,10 @@ site cannot send one without a CORS preflight, which the server never answers
 
 ### An image pasted into a Markdown file (`files/image`)
 
-- Same four image types and the same 10 MB limit as above (`server/files_image.go:41-45`,
-  `server/files_image.go:67-71`).
+- Same four image types and the same 10 MiB limit as above (`server/files_image.go:41-45`,
+  `server/files_image.go:67-71`). An image over 40 megapixels is also refused with 413
+  `too_many_pixels`; the agent upload route has no such check (`server/files_image.go:176-186`,
+  `server/files_raw.go:27`, `server/files_raw.go:47`).
 - Saved in the Markdown file's folder, or in its `assets` folder when that is a real folder
   (`server/files_image.go:23-25`, `server/files_image.go:225-235`).
 - Named `pasted-<date>-<time>.<ext>`, then `-2` up to `-99` when taken; past that it is refused.
@@ -122,18 +124,20 @@ site cannot send one without a CORS preflight, which the server never answers
 
 ## Validation and messages
 
-| Code                  | Kind        | When                                                                                         |
-| --------------------- | ----------- | -------------------------------------------------------------------------------------------- |
-| `unsupported_image`   | image       | Not PNG, JPEG, GIF or WebP, by header or by bytes (`server/uploads.go:63`)                   |
-| `too_large`           | all         | Over 10 MB (images) or 100 MiB (files) (`server/uploads.go:64`, `server/files_upload.go:56`) |
-| `storage_full`        | image       | Image store full (`server/uploads.go:65`)                                                    |
-| `busy`, `upload_busy` | image, file | No free slot (`server/uploads.go:66`, `server/files_upload.go:59`)                           |
-| `uploads_unavailable` | image       | No usable store (`server/uploads.go:67`)                                                     |
-| `timeout`             | file        | The body stalled (`server/files_upload.go:57`)                                               |
-| `unsupported_type`    | file        | Body not `application/octet-stream` (`server/files_upload.go:58`)                            |
+| Code                                                                         | Kind              | When                                                                                                                                                                                                                              |
+| ---------------------------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unsupported_image`                                                          | image             | Not PNG, JPEG, GIF or WebP, by header or by bytes (`server/uploads.go:63`)                                                                                                                                                        |
+| `too_large`                                                                  | all               | Over 10 MiB (images) or 100 MiB (files) (`server/uploads.go:64`, `server/files_upload.go:56`)                                                                                                                                     |
+| `too_many_pixels`                                                            | files/image       | Over 40 megapixels (`server/files_raw.go:47`)                                                                                                                                                                                     |
+| `exists`, `not_found`, `not_allowed`, `sensitive`, `invalid_name`, `symlink` | file, files/image | 99 names taken, folder gone, denied folder, unconfirmed sensitive name, bad name, link on the way (`server/files_upload.go:243-266`, `server/files_upload.go:283-298`, `server/files_image.go:27-29`, `server/files_image.go:64`) |
+| `storage_full`                                                               | image             | Image store full (`server/uploads.go:65`)                                                                                                                                                                                         |
+| `busy`, `upload_busy`                                                        | image, file       | No free slot (`server/uploads.go:66`, `server/files_upload.go:59`)                                                                                                                                                                |
+| `uploads_unavailable`                                                        | image             | No usable store (`server/uploads.go:67`)                                                                                                                                                                                          |
+| `timeout`                                                                    | file              | The body stalled (`server/files_upload.go:57`)                                                                                                                                                                                    |
+| `unsupported_type`                                                           | file              | Body not `application/octet-stream` (`server/files_upload.go:58`)                                                                                                                                                                 |
 
 The browser maps each code to a message: `pwa/src/utils/upload-image.ts` for images and
-`pwa/src/utils/upload-file.ts` for files (reasons listed at `pwa/src/utils/upload-file.ts:15-39`).
+`pwa/src/utils/upload-file.ts` for files (reasons listed at `pwa/src/utils/upload-file.ts:16-42`).
 
 ## Data touched
 
@@ -152,9 +156,12 @@ The browser maps each code to a message: `pwa/src/utils/upload-image.ts` for ima
 
 ## Open questions
 
-- The user doc and the error text say "100 MB" while the limit is 100 MiB (104,857,600 bytes,
-  `server/files_download.go:17`); and the image limit reads "10 MB" for 10 MiB
-  (`server/uploads.go:25`). Should the messages say MiB? (Lam Ngoc Khuong)
+- The user doc (`website/src/content/docs/usage/files.mdx:430`, `:452`) and the PWA message
+  (`pwa/src/i18n/messages/en/files.ts:789`) say "100 MB" while the limit is 100 MiB (104,857,600
+  bytes, `server/files_download.go:17`); the server's own text already says MiB
+  (`server/files_upload.go:56`). For images both the server text (`server/uploads.go:64`) and the
+  PWA (`pwa/src/i18n/messages/en/dialogs.ts:57`) say "10 MB" for 10 MiB (`server/uploads.go:25`).
+  Should the messages say MiB? (Lam Ngoc Khuong)
 - A pasted image in Markdown takes one of the two save slots and answers `busy` with the save's
   message (`server/files_image.go:72-78`). Is sharing that slot with text saves intended?
   (Lam Ngoc Khuong)

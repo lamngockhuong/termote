@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Appearance
@@ -82,8 +82,9 @@ Related: [settings.md](settings.md), [interface-language.md](interface-language.
 
 ### Terminal font size
 
-- From 6 to 24 px, in steps of 2; the default is 14 (`pwa/src/hooks/use-font-size.ts:3-7`,
-  `:60-80`). A stored value outside the range, or not a whole number, reads as 14 (`:9-18`).
+- Any whole number from 6 to 24 px; the default is 14. A−/A+, pinch and the palette change it by 2, and a
+  proposal or import may set an odd size (`pwa/src/hooks/use-font-size.ts:3-18`, `:68-74`,
+  `server/pwa_settings_schema.json:89-96`). A stored value outside the range, or not a whole number, reads as 14 (`:9-18`).
 - On a phone the size appears in the More menu with A− and A+ that keep the menu open
   (`pwa/src/components/settings-menu.tsx:181-199`); on desktop A−, the size and A+ sit in the header
   (`pwa/src/components/app-header.tsx:352-376`).
@@ -120,7 +121,7 @@ Related: [settings.md](settings.md), [interface-language.md](interface-language.
 
 Labels: `settings.style`, `settings.style.neutral|terminal|native`, `settings.accent`,
 `shell.menu.theme|light|dark|system`, `settings.font`, `settings.fontDesc`, `shell.menu.fontSize`
-(`pwa/src/i18n/messages/en/settings.ts:211-215`, `:296`, `pwa/src/i18n/messages/en/shell.ts`).
+(`pwa/src/i18n/messages/en/settings.ts:211-216`, `:295-296`, `pwa/src/i18n/messages/en/shell.ts:289-293`).
 
 ## Data touched
 
@@ -133,13 +134,18 @@ and `uiStyle`, `uiAccent` and `terminalFont` inside `termote-settings` (`pwa/src
 - A terminal font must be installed on the device the browser runs on; a phone usually has none,
   which is why the icon font is bundled (`pwa/src/utils/terminal-font.ts:32-34`).
 - Font size has no row in Settings; it changes only from the header, the More menu, pinch or the palette.
+- Where storage refuses the write, a new mode or size is not kept and does not show; nothing says so. Both
+  writes swallow the error and re-read storage (`pwa/src/contexts/theme-context.tsx:72-79`, `:44-50`,
+  `pwa/src/hooks/use-font-size.ts:51-58`, `:24-30`).
+- Where storage is blocked, the inline script stops at its first, unguarded read (`pwa/index.html:18`), so
+  the class, `data-ui-style` and `data-accent` are not set before the first frame. The module script still
+  runs: the theme read falls back to system mode inside a try, and the class and style are set before paint
+  (`pwa/index.html:41`, `pwa/src/contexts/theme-context.tsx:44-50`, `:98-105`). The page loads in system mode
+  and the Neutral style; only the no-flash protection is lost. Read from the code, not tried in a browser.
 
 ## Open questions
 
-1. The page's inline script reads `termote-theme` and `termote-settings` without guarding the theme
-   read (`pwa/index.html:18`); in a browser that blocks storage, does the page still load with the
-   system mode? Not verified. — Lam Ngoc Khuong
-2. The user doc's style table describes Terminal as "monospace labels, small corner radius" and Native
+1. The user doc's style table describes Terminal as "monospace labels, small corner radius" and Native
    as "large corner radius" (`website/src/content/docs/usage/settings.mdx:74-78`); the token values
    behind those words are in `pwa/src/index.css` and were not checked one by one here. Should this spec
    state them? — Lam Ngoc Khuong

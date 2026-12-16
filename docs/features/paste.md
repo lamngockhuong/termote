@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Paste into the terminal
@@ -39,8 +39,11 @@ the buffer reads as the clipboard.
 
 - The setting row shows only when the backend has tmux copy mode, which tmux and psmux report
   (`pwa/src/components/settings-modal.tsx:1922`, `pwa/src/App.tsx:588`, `:3800`,
-  `server/mux_tmux.go:328`). The buffer option is labelled _tmux buffer_ when the backend is tmux and
-  _Session buffer_ otherwise (`pwa/src/App.tsx:3801-3805`).
+  `server/mux_tmux.go:328`). The buffer option is labelled _tmux buffer_: the label is _Session
+  buffer_ only when the backend is not `tmux`, but psmux also reports itself as `tmux` and only the
+  tmux backend sets copy mode, so _Session buffer_ is never shown while the row is
+  (`pwa/src/App.tsx:3563`, `:3801-3805`, `server/mux_tmux.go:312-321`, `:328`). The settings guide's
+  wording is wrong on this point.
 - The buffer source applies to the Paste key only, and only on a backend with copy mode; on any other
   backend the key reads the clipboard whatever is saved (`pwa/src/App.tsx:1831-1837`).
 - Long press and ^⇧V always read the clipboard (`pwa/src/App.tsx:1681-1683`, `:1791-1794`).
@@ -65,7 +68,9 @@ Each clipboard paste goes through one path (`pwa/src/App.tsx:1633-1647`,
    `pwa/src/App.tsx:1642-1644`). If reading items fails, the text is read instead.
 4. Empty text: nothing is pasted and no toast shows (`pwa/src/utils/terminal-bridge.ts:162`,
    `pwa/src/App.tsx:268-271`).
-5. Text is pasted into the pane (`pwa/src/utils/terminal-bridge.ts:163`).
+5. Text is pasted into the pane. The result of the paste is not checked: if the stream is not
+   connected the text is dropped and no toast shows (`pwa/src/utils/terminal-bridge.ts:163-164`,
+   `pwa/src/components/terminal-view.tsx:788-799`).
 
 The desktop app reads text through its own clipboard, since its web view refuses the page's, and
 never pastes an image this way (`pwa/src/utils/copy-text.ts:11-14`,
@@ -76,16 +81,19 @@ never pastes an image this way (`pwa/src/utils/copy-text.ts:11-14`,
 Every paste, from any entry point, has its control characters removed (tab and line breaks are
 kept) and any bracketed-paste end marker taken out, so nothing in the text ends the paste early and
 reaches the program as typed keys (`pwa/src/components/terminal-view.tsx:274-299`, `:788-800`).
-On a Herdr pane running an agent the text is wrapped in bracketed-paste markers; otherwise the
-terminal library brackets it when the program asked for that
-(`pwa/src/components/terminal-view.tsx:93-94`, `:791-798`). When the stream is not connected nothing
-is sent (`pwa/src/components/terminal-view.tsx:797`).
+On a Herdr, herdr-core or Zellij pane running an agent the text is wrapped in bracketed-paste
+markers; otherwise the terminal library brackets it when the program asked for that
+(`pwa/src/App.tsx:3380-3382`, `pwa/src/components/terminal-view.tsx:93-94`, `:791-798`). On either
+path nothing is sent while the stream is not connected (`pwa/src/components/terminal-view.tsx:791-797`,
+`pwa/src/hooks/use-term-socket.ts:387-392`).
 
-### Browser paste on a desktop
+### Browser paste event
 
-A paste event in the terminal with text pastes that text through the same cleaning path. With no
-text, an image is uploaded when the server takes uploads; otherwise the event is left alone
-(`pwa/src/components/terminal-view.tsx:1046-1061`, `pwa/src/App.tsx:3423`).
+A paste event in the terminal, on any device, with text pastes that text through the same cleaning
+path; on a view-only device the event is still taken and the paste is then dropped. With no text,
+an image is uploaded when the server takes uploads and the device is not view-only; otherwise the
+event is left alone (`pwa/src/components/terminal-view.tsx:1042-1063`, `:789`,
+`pwa/src/App.tsx:3423`).
 
 ### Errors and toasts
 
@@ -124,7 +132,10 @@ pasted goes to the server's uploads ([uploads.md](uploads.md)). Clipboard conten
 ## Known limits
 
 - The buffer paste assumes tmux's default prefix Ctrl+B (`pwa/src/utils/terminal-bridge.ts:339`).
-- A page over plain HTTP cannot read the clipboard; the toasts point to the text input instead.
+- A page over plain HTTP cannot read the clipboard; the toast shown is _not supported_, which points
+  to the text input (`pwa/src/utils/terminal-bridge.ts:153-155`, `pwa/src/i18n/messages/en/shell.ts:401-402`).
+  The permission toast instead says to check the browser settings, and the long-press one to use the
+  Paste button (`pwa/src/i18n/messages/en/shell.ts:397-399`).
 - A clipboard holding text and an image pastes the text, never the image
   (`pwa/src/utils/terminal-bridge.ts:116-128`).
 
@@ -134,13 +145,8 @@ pasted goes to the server's uploads ([uploads.md](uploads.md)). Clipboard conten
    `pwa/src/utils/terminal-bridge.ts:153` returns _not supported_ and the toast says
    "not supported" rather than the HTTPS message meant for that case. Should the secure-context
    check come first? (Lam Ngoc Khuong)
-2. The settings guide says the buffer option is hidden "with the Herdr, Zellij and herdr-core
-   backends" and labelled _Session buffer_ "with any other backend"; with the row shown only for
-   copy-mode backends, psmux is the only backend that could show _Session buffer_. The tmux
-   backend names itself `tmux` (`server/mux_tmux.go:321`), apparently on psmux too; if so,
-   _Session buffer_ is never shown. Which is right? (Lam Ngoc Khuong)
-3. The gestures guide says long press is "not supported" on iOS Safari. The code does not detect
+2. The gestures guide says long press is "not supported" on iOS Safari. The code does not detect
    iOS; the long-press toast shows only when the browser refuses permission. Is the guide's
    statement measured? (Lam Ngoc Khuong)
-4. A tmux user whose prefix is not Ctrl+B gets `]` typed into the pane instead of a paste. Is that
+3. A tmux user whose prefix is not Ctrl+B gets `]` typed into the pane instead of a paste. Is that
    accepted? (Lam Ngoc Khuong)

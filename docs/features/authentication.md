@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Authentication
@@ -39,12 +39,14 @@ before any password is compared. Paired devices, which sign in without the passw
 - When a password is saved and `--fresh` is not given, `start` reuses it (`server/cli_start.go:1081`).
   With `--fresh`, or when the saved one cannot be decrypted, a new one is set: typed at an interactive
   prompt, or generated as 12 random letters and digits (`server/cli_start.go:1089`,
-  `server/cli_config.go:752`). The native server and the container each keep their own password, and
-  `start` refuses to reuse the other side's (`server/cli_start.go:1094`).
+  `server/cli_config.go:752`). The native server and the container each keep their own password: a
+  typed password equal to the other side's is replaced by a generated one, with a warning, and a
+  generated one never equals it (`server/cli_start.go:1094-1110`).
 - A new password is printed only when stdout is a terminal and not inside a Herdr plugin action;
   otherwise only the username and the hint `termote show-password` are printed (`server/cli_start.go:1933`).
-- A new password also removes the paired devices of the old one and takes back the plan limits consent
-  (`server/cli_start.go:735`, `server/cli_start.go:740`, `server/cli_devices.go:438`).
+- A new password removes the paired devices of the old one (`server/cli_start.go:740-742`,
+  `server/cli_devices.go:438`). Only `--fresh` also takes back the plan limits consent; a new password
+  set because the saved one could not be decrypted does not (`server/cli_start.go:735-739`).
 - The server refuses to start with sign-in on and an empty password, or with a username containing `:`
   (`server/guard.go:249`).
 
@@ -72,9 +74,9 @@ before any password is compared. Paired devices, which sign in without the passw
   `server/serve.go:1562`, `server/guard.go:285`).
 - At most 256 sessions are live; a new one past that pushes out the least recently used, whose browser
   signs in again (`server/serve.go:1524`, `server/sessions.go:81`). A Basic auth sign-in never pushes one
-  out (`server/sessions.go:79`).
-- Sessions are held in memory: a restart signs every browser out (`server/signin_routes.go:107`;
-  `website/src/content/docs/usage/security.mdx:172`).
+  out: it is refused as busy instead (`server/sessions.go:77-80`, `server/serve.go:368-373`).
+- Sessions are held in memory: a restart signs every browser out (`server/sessions.go:52-53`,
+  `server/signin_routes.go:110-112`; `website/src/content/docs/usage/security.mdx:172`).
 - Log out ends the session on the server, closes its streams and expires the cookie; it needs no
   credentials and counts as no failure (`server/serve.go:1814`). On a paired device it revokes that
   device (see [device-pairing.md](device-pairing.md)).
@@ -94,6 +96,13 @@ or sent no credentials, so a burst of parallel guesses cannot all pass (`server/
 - The key is the address a proxy reports in the `--proxy-client-header` header (`CF-Connecting-IP` with
   `--cloudflare`); else, with `--tailscale` and a loopback request, the tailnet login; else the request's
   address. A request over the desktop app's socket always counts as one client (`server/serve.go:1251`).
+- The proxy header is trusted only on a request that came over loopback (from any source only in the
+  container); otherwise it is ignored. Of `X-Forwarded-For` only the last entry counts
+  (`server/serve.go:1268-1282`).
+- A sign-in link token is never counted against the limiter: a wrong or expired one only shows the
+  expired-link message (`server/serve.go:1673-1677`, `server/serve.go:1708-1711`). Only the CLI (Basic
+  auth or the local socket) can make one, and at most 5 wait at once, the oldest going first
+  (`server/login_link.go:27`, `server/login_link.go:50-52`).
 - A blocked form POST answers 429 with "Too many failed attempts. Wait a minute and try again."; a
   blocked Basic auth request answers 429 (`server/serve.go:1657`, `server/serve.go:1907`).
 - Pairing codes have a limiter of their own, so mistyped codes never lock out the password
@@ -110,7 +119,8 @@ or sent no credentials, so a burst of parallel guesses cannot all pass (`server/
 - **Cross-site writes:** an `/api/` write whose `Sec-Fetch-Site` is not `same-origin`, or whose `Origin`
   host is not allowed, gets 403; one whose body is not `application/json` gets 415, except the image and
   file upload routes (`server/guard.go:171`, `server/guard.go:228`). The `/login`, `/pair` and sign-in
-  link POSTs are checked for a foreign Origin before the rate limiter counts them (`server/guard.go:176`, `server/login.go:142`).
+  link POSTs are checked for a foreign Origin before the rate limiter counts them (`server/guard.go:176`,
+  `server/login.go:142`).
 - The guards run outside sign-in, so a refused Host never reaches the password check
   (`server/serve.go:828`).
 
@@ -127,7 +137,7 @@ or sent no credentials, so a burst of parallel guesses cannot all pass (`server/
   not (`server/signin_routes.go:25`, `server/device_store.go:545`). When the devices cannot be removed
   the answer is 500 `devices_not_revoked` (`server/signin_routes.go:12`).
 - An id whose session is already gone still revokes the devices it paired; with none, 404
-  `unknown_session` (`server/signin_routes.go:107`).
+  `unknown_session` (`server/signin_routes.go:110-122`).
 
 ### Sign-in off (`--no-auth`)
 
@@ -135,7 +145,14 @@ or sent no credentials, so a burst of parallel guesses cannot all pass (`server/
   routes answer 501 `unsupported` (`server/device_routes.go:364`, `server/signin_routes.go:28`).
 - `start` warns that anyone who reaches the port gets a shell, louder with LAN or Tailscale on
   (`server/cli_start.go:1817`). It is refused with `--cloudflare`, and with Herdr or herdr-core unless
-  `--allow-herdr-no-auth`/`--allow-hc-no-auth` is also given (`server/guard.go:258`).
+  `--allow-herdr-no-auth`/`--allow-hc-no-auth` is also given (`server/guard.go:258-271`).
+
+### Localhost notice
+
+- A page opened through `localhost` shows a banner offering the same page at `127.0.0.1`, until it is
+  dismissed (`pwa/src/components/localhost-notice.tsx:10-38`, `pwa/src/App.tsx:3277-3278`). That is
+  another origin: the sign-in cookie does not follow, so the browser signs in again there
+  (`pwa/src/components/localhost-notice.tsx:10-13`).
 
 ## States
 
@@ -144,12 +161,12 @@ machine with more than one transition (`server/sessions.go:121`).
 
 ## Permissions
 
-| Role                                         | May                                                               | May not                                                                                   |
-| -------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Password (session, Basic auth, local socket) | Everything; list and sign out browsers; pair full or view devices | N/A                                                                                       |
-| Full paired device                           | Every write; list browsers                                        | Sign a browser out (403 `full_needs_password`) (`server/signin_routes.go:35`)             |
-| View-only paired device                      | Watch terminal, Chat, Files/Changes; Log out                      | Any write method on any path (403 `view_only`) (`server/auth_role.go:136`); list browsers |
-| Not signed in                                | Public PWA files, `/login`, `/pair`, Log out                      | Anything else (401)                                                                       |
+| Role                                         | May                                                                                       | May not                                                                                                                                                                          |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Password (session, Basic auth, local socket) | Everything; list and sign out browsers; pair full or view devices                         | A password session cannot make a sign-in link; only Basic auth or the local socket can (`server/login_link.go:50`, `server/auth_role.go:35`)                                     |
+| Full paired device                           | Every write; list browsers                                                                | Sign a browser out, pair a full device, make a sign-in link (403 `full_needs_password`) (`server/signin_routes.go:35`, `server/device_routes.go:401`, `server/login_link.go:50`) |
+| View-only paired device                      | Watch terminal, Chat, Files/Changes; Log out                                              | Any write method on any path (403 `view_only`) (`server/auth_role.go:136`); list browsers                                                                                        |
+| Not signed in                                | Public PWA files, `/login`, `/login/link`, `/pair`, Log out (`server/serve.go:1866-1876`) | Anything else (401)                                                                                                                                                              |
 
 A role left empty or unknown on a record reads as view, never full (`server/auth_role.go:73`).
 
@@ -169,8 +186,11 @@ A role left empty or unknown on a record reads as view, never full (`server/auth
 
 - The username and the encrypted password in the saved config (`server/cli_start.go:728`).
 - Sessions and sign-in link tokens: memory only (`server/sessions.go:67`, `server/login_link.go:34`).
-- `audit:` lines in the server log for form and link sign-ins and sign-outs; Basic auth is not logged
-  (`server/serve.go:1667`).
+- `audit:` lines in the server log: `login` for form and link sign-ins, `revoke-session` for a signins
+  revoke, `session-ended` for a session that expired or was pushed out (`server/serve.go:1669`,
+  `server/serve.go:1716`, `server/signin_routes.go:93`, `server/signin_routes.go:123`,
+  `server/sessions.go:118-123`). Basic auth and a password session's Log out are not logged; a Log out on
+  a paired device logs its revoke (`server/serve.go:1814-1850`, `server/serve.go:1835`).
 
 ## Known limits
 

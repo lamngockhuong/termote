@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Orchestrator agents CLI
@@ -22,21 +22,22 @@ use it (`termote skills`). The job ledger it writes is in
 
 ## Where it is reached
 
-| Entry point                                        | Who                                | Note                                                                                     |
-| -------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------- |
-| `termote agents <command>`                         | An agent or the user, same OS user | Full usage text at `server/cli_agents.go:27-50`                                          |
-| `termote agents --machine <label \| id> <command>` | Same                               | Runs the command on one of the user's machines, see [machines.md](machines.md)           |
-| `termote skills install \| uninstall \| status`    | The user                           | Writes or removes the embedded orchestrator skill (`server/cli_skills.go:34-36`)         |
-| Settings > Skills in the desktop app               | The user                           | Same install, run through the target's own CLI (`desktop/internal/core/skills.go:14-20`) |
-| `termote uninstall`                                | The user                           | Removes the skill Termote wrote (`server/install_layout.go:370-385`)                     |
-| `termote help agent`                               | An agent                           | The guide that names these commands (`server/agent-guide.md:214-264`)                    |
+| Entry point                                        | Who                                | Note                                                                                                                                   |
+| -------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `termote agents <command>`                         | An agent or the user, same OS user | Full usage text at `server/cli_agents.go:27-53`                                                                                        |
+| `termote agents --machine <label \| id> <command>` | Same                               | Runs the command on one of the user's machines, see [machines.md](machines.md)                                                         |
+| `termote skills install \| uninstall \| status`    | The user                           | Writes or removes the embedded orchestrator skill (`server/cli_skills.go:34-36`)                                                       |
+| Settings > Skills in the desktop app               | The user                           | Same install, run through the target's own CLI (`desktop/internal/core/skills.go:14-20`)                                               |
+| `termote uninstall`                                | The user                           | Removes the skill Termote wrote (`server/install_layout.go:370-385`), unless another install remains (`server/cli_start.go:1765-1772`) |
+| `termote help agent`                               | An agent                           | The guide that names these commands (`server/agent-guide.md:214-264`)                                                                  |
 
 ## Behaviour
 
 ### Reaching the server
 
-- In container mode every `agents` command refuses before sending anything, telling the user to run
-  Termote natively (`server/cli_agents.go:150-157`).
+- When the saved config is a container one and no native service is installed, every `agents`
+  command refuses before sending anything, telling the user to run Termote natively
+  (`server/cli_agents.go:150-157`).
 - Every request goes over the local socket only. When the server does not answer there, the command
   fails with a message naming `termote start` and `termote status`; it never falls back to TCP
   (`server/cli_agents.go:203-206`).
@@ -53,6 +54,8 @@ use it (`termote skills`). The job ledger it writes is in
 - A pane is named by its id, or by a name exactly one agent pane has (its own name, its tab's, or
   `workspace/name`). A shell pane sharing an agent's tab name does not make the name ambiguous
   (`server/cli_agents.go:371-389`).
+- When no agent pane has the name, the name is matched against every pane, so a shell pane can match
+  and is then refused as running no agent (`server/cli_agents.go:390-392`, `server/cli_agents.go:429-431`).
 - No match: the command fails and points to `termote agents list`. Two or more matches: it fails and
   lists each match with its id (`server/cli_agents.go:391-405`).
 - `read`, `send`, `answer` and `stop` refuse a pane that runs no agent (`server/cli_agents.go:420-436`).
@@ -96,7 +99,8 @@ use it (`termote skills`). The job ledger it writes is in
 ### wait
 
 - `wait <pane>[@<seq>]...` follows up to 32 panes, by default for 30 minutes
-  (`server/cli_agents.go:1013-1035`). `wait --job <id>...` and `wait --mine` follow jobs instead (see
+  (`server/cli_agents.go:1013-1035`); `wait --job` and `wait --mine` wait 20 minutes by default
+  (`server/cli_agents_jobs.go:27-28`, `server/cli_agents_wait_mine.go:51-54`). `wait --job <id>...` and `wait --mine` follow jobs instead (see
   [orchestrator-jobs.md](orchestrator-jobs.md)); `--mine` refuses when the pane it runs in is not
   known for sure (`server/cli_agents_wait_mine.go:41-47`).
 - Exit statuses: 0 a turn ended, 3 a dialog waits, 4 timeout, 5 the agent is gone, 6 nothing to wait
@@ -112,7 +116,11 @@ use it (`termote skills`). The job ledger it writes is in
   form (`server/cli_agents.go:1418-1460`). It sends the dialog id the server issued, so the server's
   own dialog checks decide (`server/cli_agents.go:1506-1510`).
 - `--delegated` sends no option, only "answer under the user's grant"; exit 9 when no grant covers the
-  dialog (`server/cli_agents.go:1507-1509`, `server/cli_agents.go:1525-1533`).
+  dialog (`server/cli_agents.go:1507-1509`, `server/cli_agents.go:1525-1533`). What a grant covers and
+  who gives one is in [job-grants.md](job-grants.md).
+- An option of a permission dialog that would stop it asking again, or of a trust dialog that trusts
+  a folder or hooks, is refused by the server with 403 `answer_always_refused`
+  (`server/agent_input.go:1566-1573`, hint at `server/cli_agents.go:267-268`).
 
 ### stop
 
@@ -173,23 +181,24 @@ their states in [orchestrator-jobs.md](orchestrator-jobs.md).
 
 ## Permissions
 
-| Role                                 | May                                                                                   | May not                                                                                                                                                                             |
-| ------------------------------------ | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The machine's OS user (local socket) | Every command, as a full client without the password (`server/local_socket.go:11-16`) | Pick a mode that loosens permissions; give a job grant; choose a permission option that stops the agent asking (`server/cli_agents.go:2027-2029`, `server/cli_agents.go:1525-1532`) |
-| Another OS user on the machine       | Nothing: the socket refuses them (`server/local_socket_unix.go:33-45`)                | Any command                                                                                                                                                                         |
-| A browser or paired device over TCP  | N/A: `termote agents` never uses TCP (`server/cli_agents.go:203-206`)                 | Run these commands                                                                                                                                                                  |
-| A container-mode install             | Nothing (`server/cli_agents.go:152-155`)                                              | Any `agents` command                                                                                                                                                                |
+| Role                                 | May                                                                                   | May not                                                                                                                                                                              |
+| ------------------------------------ | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The machine's OS user (local socket) | Every command, as a full client without the password (`server/local_socket.go:11-16`) | Pick a mode that loosens permissions; give a job grant; choose a permission option that stops the agent asking (`server/cli_agents.go:2027-2029`, `server/agent_input.go:1566-1573`) |
+| Another OS user on the machine       | Nothing: the socket refuses them (`server/local_socket_unix.go:33-45`)                | Any command                                                                                                                                                                          |
+| A browser or paired device over TCP  | N/A: `termote agents` never uses TCP (`server/cli_agents.go:203-206`)                 | Run these commands                                                                                                                                                                   |
+| A container-mode install             | Nothing (`server/cli_agents.go:152-155`)                                              | Any `agents` command                                                                                                                                                                 |
 
 ## Validation and messages
 
-| Rule                               | Where                | Identifier / code                                |
-| ---------------------------------- | -------------------- | ------------------------------------------------ |
-| Message or prompt starts with `!`  | `send`, `start`      | `shell_refused` (`server/agent_input.go:1356`)   |
-| Input box holds a draft            | `send`               | `input_has_draft` (`server/cli_agents.go:253`)   |
-| Conversation changed               | `send`, `stop`       | `session_changed` (`server/cli_agents.go:257`)   |
-| No grant covers a delegated answer | `answer --delegated` | exit 9 (`server/cli_agents.go:66-68`)            |
-| More than 32 panes                 | `wait`               | usage error (`server/cli_agents.go:1033-1035`)   |
-| Unknown subcommand or bad flags    | every command        | usage error, exit 2 (`server/cli_agents.go:145`) |
+| Rule                               | Where                | Identifier / code                                                                                   |
+| ---------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------- |
+| Message starts with `!`            | `send`               | `shell_refused` (`server/agent_input.go:1356`)                                                      |
+| Prompt starts with `!`             | `start`              | refused by the CLI before sending (`server/cli_agents.go:1798-1800`)                                |
+| Input box holds a draft            | `send`               | `input_has_draft` (`server/cli_agents.go:253`)                                                      |
+| Conversation changed               | `send`, `stop`       | `session_changed`; `send` retries once (`server/cli_agents.go:257`, `server/cli_agents.go:901-902`) |
+| No grant covers a delegated answer | `answer --delegated` | exit 9 (`server/cli_agents.go:66-68`)                                                               |
+| More than 32 panes                 | `wait`               | usage error (`server/cli_agents.go:1033-1035`)                                                      |
+| Unknown subcommand or bad flags    | every command        | usage error, exit 2 (`server/cli_agents.go:145`)                                                    |
 
 ## Data touched
 
@@ -210,7 +219,7 @@ their states in [orchestrator-jobs.md](orchestrator-jobs.md).
 ## Open questions
 
 - The website page `usage/orchestrator.mdx` and `agent-guide.md` agree with the code on the exit
-  codes and limits checked here; nobody has confirmed whether the 30-minute default `wait` timeout
-  is meant as a product promise or an internal default. Who answers: Lam Ngoc Khuong.
+  codes and limits checked here; nobody has confirmed whether the default `wait` timeouts (30 minutes
+  for panes, 20 for jobs) are meant as a product promise or an internal default. Who answers: Lam Ngoc Khuong.
 - Should `termote skills install` also be offered from the PWA in a browser (today only the desktop
   app's Settings > Skills runs it)? Who answers: Lam Ngoc Khuong.

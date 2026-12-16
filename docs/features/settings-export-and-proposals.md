@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Settings export, import and agent proposals
@@ -124,7 +124,9 @@ Related: [settings.md](settings.md), [appearance.md](appearance.md),
   (`pwa/src/App.tsx:3220-3225`, `:3264-3276`, `pwa/src/components/settings-diff-dialog.tsx:94-123`).
 - **Apply** applies, shows a toast with the count and hides the proposal; **Dismiss** only hides it.
   Either way this browser never shows that proposal again, and its other tabs hide it at once
-  (`pwa/src/App.tsx:571-579`, `:3227-3229`, `pwa/src/hooks/use-settings-proposal.ts:14-74`).
+  (`pwa/src/App.tsx:571-579`, `:3227-3229`, `pwa/src/hooks/use-settings-proposal.ts:14-74`). Where storage
+  refuses the seen-list write, it shows again after a reload; the list keeps the last 10 ids
+  (`pwa/src/hooks/use-settings-proposal.ts:17`, `:62-73`).
 - The bar goes away when the proposal expires, by the server's clock corrected for this device's
   offset (`pwa/src/hooks/use-settings-proposal.ts:76-85`, `:147-153`).
 
@@ -143,9 +145,12 @@ Related: [settings.md](settings.md), [appearance.md](appearance.md),
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
 | Proposal is one JSON object, not empty, at most 32 KiB                  | CLI problem lines; 400 `invalid_settings`, 413 `too_large`                                 | `server/pwa_settings.go:103-118`, `server/settings_proposal_routes.go:38-53` |
 | Key known and not device-only; value within the schema's type and range | `unknown setting (see: termote settings schema)`, `set on the device only, never proposed` | `server/pwa_settings.go:119-131`, `:147-183`                                 |
-| Font and folder names: no control or hidden characters, byte limits     | Per-key reason                                                                             | `server/pwa_settings.go:197-265`                                             |
-| Shortcut chord in normal form, not refused on every platform            | Per-key reason                                                                             | `server/pwa_settings.go:267-356`                                             |
+| Font and folder names: no control or hidden characters, byte limits     | Per-key reason                                                                             | `server/pwa_settings.go:194-248`                                             |
+| Shortcut chord in normal form, not refused on every platform            | Per-key reason                                                                             | `server/pwa_settings.go:250-356`                                             |
 | Import file errors                                                      | `settings.transfer.error.json`, `.format`, `.version`, `.tooLarge`                         | `pwa/src/components/settings-transfer-section.tsx:20-25`                     |
+| File unreadable, save failed, copy failed                               | `settings.transfer.readFailed`, `.saveFailed`, `.copyFailed`                               | `pwa/src/components/settings-transfer-section.tsx:50`, `:56`, `:85`          |
+| Copied, applied (with count)                                            | `settings.transfer.copied`, `settings.transfer.applied`                                    | `pwa/src/components/settings-transfer-section.tsx:55`, `:98`                 |
+| Nothing can apply                                                       | `settings.diff.nothing`                                                                    | `pwa/src/components/settings-diff-dialog.tsx:124-128`                        |
 | Skipped rows                                                            | `settings.diff.skip.unknown`, `.invalid`, `.device`, `.deviceOnly`                         | `pwa/src/components/settings-diff-dialog.tsx:16-21`                          |
 | Stale table                                                             | `settings.diff.stale`, `settings.diff.gone`                                                | `pwa/src/components/settings-diff-dialog.tsx:119-123`                        |
 
@@ -166,11 +171,17 @@ Related: [settings.md](settings.md), [appearance.md](appearance.md),
   (`server/settings_proposal.go:11-14`, `:50-59`).
 - A browser with a machine open does not see its own server's proposal until it goes back
   (`pwa/src/App.tsx:545`).
+- When storage refuses the write, Apply stops at `termote-settings` with an error in the console: the theme,
+  font size and shortcuts in the same set are not written, and no message or toast shows. For an import the
+  "applied" message does not show; for a proposal it is not marked seen and the bar stays
+  (`pwa/src/utils/settings-registry.ts:239-242`, `pwa/src/hooks/use-settings.ts:601-607`,
+  `pwa/src/components/settings-transfer-section.tsx:95-98`, `pwa/src/App.tsx:575-578`). Read from the code,
+  not tried on a device.
 
 ## Open questions
 
 1. The import error `settings.transfer.error.format` writes the product name in lower case ("an
-   export of termote settings", `pwa/src/i18n/messages/en/settings.ts`), against the naming rule in
+   export of termote settings", `pwa/src/i18n/messages/en/settings.ts:946`), against the naming rule in
    `CLAUDE.md`. Should it read "Termote"? — Lam Ngoc Khuong
 2. The user doc lists only notifications, the app badge, the GPU and fit-pane as staying on each
    device (`website/src/content/docs/usage/settings.mdx:745-752`); the code also keeps when a turn

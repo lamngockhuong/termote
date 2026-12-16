@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Connection and sync
@@ -52,7 +52,8 @@ While the link is down, the indicator is a button; clicking it reconnects the te
 disabled. The **Reconnect** button over the terminal does the same, and its text names why the stream
 is down: "Disconnected", "Connection lost" (the error state) or "Disconnected by a newer window"
 (`pwa/src/components/terminal-view.tsx:149-154`, `:1246-1248`). A manual retry resets the back-off
-(`pwa/src/hooks/use-term-socket.ts:407-410`).
+(`pwa/src/hooks/use-term-socket.ts:407-410`). Pressing Enter on the key toolbar while the stream is down
+reconnects it instead of sending the key (`pwa/src/App.tsx:1738-1744`).
 
 ### How a dropped stream is noticed
 
@@ -60,6 +61,9 @@ is down: "Disconnected", "Connection lost" (the error state) or "Disconnected by
   to 30 seconds, each delay picked at random between half and all of its step
   (`use-term-socket.ts:79-86`, `:197-203`, `:289`). A successful open resets the count
   (`use-term-socket.ts:248-251`).
+- **The token is refused.** A failed token fetch retries on the back-off in the error state; a spare
+  token refused before the socket opened is retried at once with a fresh one, not on the back-off
+  (`use-term-socket.ts:207-211`, `:275-282`).
 - **The stream opens but shows nothing.** Every stream starts with a full redraw, so a stream with no
   output 15 seconds after it was created is closed and retried as an error
   (`use-term-socket.ts:74-78`, `:240-246`).
@@ -82,6 +86,9 @@ is down: "Disconnected", "Connection lost" (the error state) or "Disconnected by
   its own (`server/stream.go:130`, `:207-227`). The closed stream gets close code 4001
   (`server/stream.go:32-35`). The app then shows the evicted state and waits for the user, so two
   windows do not push each other out in turn (`use-term-socket.ts:69-71`, `:283-287`).
+- **Too many viewers.** A view-only stream never pushes out a full one: with no view-only stream to close
+  it is refused with "too many viewers" (close 1013). That is not code 4001, so the app retries it on the
+  normal back-off (`server/stream.go:218-223`, `:454-456`; `use-term-socket.ts:283-289`).
 - **The program exited.** A stream that ended with an exit frame shows disconnected and does not retry
   (`use-term-socket.ts:283-287`). It reconnects once if a later session poll still lists the pane
   (`use-term-socket.ts:43-46`, `:312-317`).
@@ -108,8 +115,9 @@ setting's description shows the current interval (`settings-modal.tsx:1655-1657`
   one shell tab and reads again; a view-only device waits (`use-local-sessions.ts:582-589`).
 
 How other devices' changes show up depends on the backend: with tmux the device follows its session's
-current window, with Herdr and Zellij it keeps its own pick (`use-local-sessions.ts:460-462`,
-`:538-568`). See [session tabs](session-tabs.md) and [mux backends](mux-backends.md).
+current window; with Herdr, Zellij and herdr-core (the `clientSideSelect` capability) it keeps its own pick
+(`use-local-sessions.ts:460-462`, `:538-568`; `server/mux_herdr.go:167`, `server/mux_zellij.go:146`,
+`server/mux_hc_ops.go:57`). See [session tabs](session-tabs.md) and [mux backends](mux-backends.md).
 
 ### Large replies lost on the way
 
@@ -123,8 +131,11 @@ page load, for 15 seconds, with a **How to fix** link to the Tailscale guide
 
 When the stream comes back after being down, and when the app is shown again (at most every
 30 seconds), the app reads the server's health (`pwa/src/App.tsx:1454-1477`,
-`pwa/src/utils/app-update.ts:31`, `:272-277`). Another API version reloads the page once; another
-release only marks the page stale (`app-update.ts:224-270`). See [self-update](self-update.md).
+`pwa/src/utils/app-update.ts:31`, `:272-277`). Another API version reloads the page, once per API
+version; another release only marks the page stale (`app-update.ts:224-270`). In the desktop app another
+API version opens the app's own update page instead, and another release marks nothing stale
+(`app-update.ts:246-265`). This check reads the server's own version; the check of GitHub for a newer
+release is separate, see [self-update](self-update.md).
 
 ## Permissions
 
@@ -138,12 +149,12 @@ View-only limits: `server/stream.go:181-227`, `use-local-sessions.ts:582-583`.
 
 ## Validation and messages
 
-| Case                  | Message key                                                            |
-| --------------------- | ---------------------------------------------------------------------- |
-| Indicator states      | `shell.connection.*` (`pwa/src/i18n/messages/en/shell.ts:87-91`)       |
-| Reconnect button      | `shell.terminal.reconnect`, `shell.terminal.lost` (`shell.ts:390-391`) |
-| Large replies lost    | `shell.packetLoss`, `shell.packetLoss.fix` (`shell.ts:423-425`)        |
-| Poll interval setting | `settings.poll`, `settings.pollDesc`                                   |
+| Case                  | Message key                                                                                                                                                                      |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Indicator states      | `shell.connection.*` (`pwa/src/i18n/messages/en/shell.ts:87-91`)                                                                                                                 |
+| Reconnect button      | `shell.terminal.reconnect` with `shell.connection.disconnected`, `shell.terminal.lost` or `shell.connection.evicted` (`shell.ts:89-91`, `:390-391`; `terminal-view.tsx:150-154`) |
+| Large replies lost    | `shell.packetLoss`, `shell.packetLoss.fix` (`shell.ts:423-425`)                                                                                                                  |
+| Poll interval setting | `settings.poll`, `settings.pollDesc` (`pwa/src/i18n/messages/en/settings.ts:480-481`)                                                                                            |
 
 ## Data touched
 

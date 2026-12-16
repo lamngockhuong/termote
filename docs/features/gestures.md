@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Touch gestures on the terminal
@@ -20,10 +20,10 @@ Related: [virtual-keyboard.md](virtual-keyboard.md), [paste.md](paste.md),
 
 ## Where it is reached
 
-| Entry point                           | Who                   | Note                                                                                                           |
-| ------------------------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------- |
-| A layer over the terminal             | Phone (≤ 767 px wide) | Laid over the terminal only on a phone (`pwa/src/App.tsx:3427-3434`, `pwa/src/hooks/use-media-query.ts:16-18`) |
-| Help & gestures, welcome screen, tour | Any user              | Describe the gestures (`pwa/src/i18n/messages/en/help.ts:12-21`, `pwa/src/utils/tour-steps.ts:46`)             |
+| Entry point                           | Who                   | Note                                                                                                                                                                                                                                            |
+| ------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A layer over the terminal             | Phone (≤ 767 px wide) | Laid over the terminal only on a phone (`pwa/src/App.tsx:3427-3434`, `pwa/src/hooks/use-media-query.ts:16-18`)                                                                                                                                  |
+| Help & gestures, welcome screen, tour | Phone (≤ 767 px wide) | Describe the gestures; the help's Gestures tab and the tour's gestures step are phone-only (`pwa/src/i18n/messages/en/help.ts:11-22`, `pwa/src/components/help-modal.tsx:266-272`, `pwa/src/App.tsx:3791`, `pwa/src/utils/tour-steps.ts:45-51`) |
 
 The layer covers the terminal area only; the header, key toolbar and sheets sit outside it
 (`pwa/src/App.tsx:3427-3434`). A desktop-width window has no layer, so it takes no gesture.
@@ -53,7 +53,9 @@ open the keyboard; the keyboard key of the toolbar does that (`pwa/src/App.tsx:1
   (`pwa/src/hooks/use-gestures.ts:60-61`, `:98-103`).
 - When the backend has no tmux copy mode, or the device is view-only, a vertical drag moves the
   history with the finger, one row per row height dragged; dragging down shows older rows
-  (`pwa/src/App.tsx:1649-1651`, `pwa/src/utils/terminal-bridge.ts:259-286`). A fast release keeps it
+  (`pwa/src/App.tsx:1649-1651`, `pwa/src/utils/terminal-bridge.ts:259-286`). The history moved is
+  the backend's own when it scrolls the pane (Herdr), else xterm's scrollback
+  (`pwa/src/utils/terminal-bridge.ts:285`). A fast release keeps it
   gliding, slowing down, until it stops or the next touch (`pwa/src/hooks/use-gestures.ts:19-23`,
   `:76-95`, `:109-112`).
 - With tmux copy mode on a full-access device, a swipe up sends Page Down and a swipe down sends
@@ -62,7 +64,8 @@ open the keyboard; the keyboard key of the toolbar does that (`pwa/src/App.tsx:1
 
 ### A pane larger than the screen
 
-With a pane that keeps the backend's size (Herdr's stream, or Zellij watched view-only), a pane
+With a pane that keeps the backend's size (Herdr and herdr-core, which stream each pane at its own
+size, or Zellij watched view-only; `pwa/src/App.tsx:717-718`, `:1653-1655`), a pane
 wider than the screen is dragged sideways, and a swipe left or right sends nothing, so a stray
 swipe does not interrupt an agent with Ctrl+C (`pwa/src/App.tsx:1653-1670`). A drag moves such a
 pane first, to its edge, then scrolls the history (`pwa/src/App.tsx:1671-1674`,
@@ -81,9 +84,10 @@ not supported and points to the Paste key; other failures share the Paste key's 
 The size is saved in this browser and every terminal of it follows, other tabs included
 (`pwa/src/hooks/use-font-size.ts:20-58`). A pinch fires a step for each pinch event the recogniser
 reports, so one pinch can change the size by several steps (`pwa/src/hooks/use-gestures.ts:121-122`).
-On a pane that keeps the backend's size, the chosen size counts zoom steps from the size that fits
-the pane to the screen, each 2 px step showing as 1 px (`pwa/src/components/terminal-view.tsx:329-334`,
-`:575-585`).
+On a pane that keeps the backend's size and does not fit the screen at 14 px, the chosen size
+counts zoom steps from the size that fits, each 2 px step showing as 1 px; when it fits at 14 px,
+the chosen size applies, shrunk only as far as the grid needs
+(`pwa/src/components/terminal-view.tsx:329-335`, `:581-597`).
 
 ## Permissions
 
@@ -110,7 +114,8 @@ The terminal font size, saved in this browser under `terminal-font-size`
 - The gestures and what they send are fixed in the code; there is no setting to change or turn them
   off (`pwa/src/App.tsx:1659-1686`).
 - Text cannot be selected on the terminal itself on a phone, since a touch is a gesture; the Select
-  text key is the way to copy (`pwa/src/components/keyboard-toolbar.tsx:134-139`).
+  text key is the way to copy (the layer: `pwa/src/App.tsx:3428-3433`; the key:
+  `pwa/src/components/keyboard-toolbar.tsx:134-139`).
 
 ## Open questions
 

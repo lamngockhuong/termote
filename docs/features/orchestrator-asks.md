@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Orchestrator asks
@@ -118,9 +118,12 @@ is [orchestrator-jobs](orchestrator-jobs.md), and the rest of the CLI is
 
 ### Effect on jobs
 
-- A job with an open question about it cannot be finished until the user confirms the finish in the PWA
-  (`server/job_finish.go:406-408`); a machine's job likewise through the proxy
-  (`server/machine_proxy.go:254`). See [orchestrator-jobs](orchestrator-jobs.md).
+- A finish of a job with an open question about it is refused with `finish_open_ask`
+  (`server/job_finish.go:406-408`). The only exception is a finish that was waiting over `.env` files or
+  other tabs and that the user confirms in the PWA (`server/job_finish_env.go:363-364`); a refusal over
+  an open question does not itself wait for a confirm (`server/job_finish.go:184-200`). A machine's job
+  is refused outright by this server's proxy while such a question is open
+  (`server/machine_proxy.go:250-256`). See [orchestrator-jobs](orchestrator-jobs.md).
 
 ## States
 
@@ -131,13 +134,13 @@ answer or dismissal from the PWA is also unreported until `wait --mine` prints i
 
 ## Permissions
 
-| Role                                          | May                                           | May not                                                                                                |
-| --------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Orchestrator (CLI, local socket)              | Add, list, close, mark reported               | Answer or dismiss; act on another pane's question (`server/ask_store.go:257-263`)                      |
-| Any process of the user over the local socket | The same as the orchestrator, naming its pane | Not refused by process id (`server/ask_routes.go:201-202`)                                             |
-| Full device in the PWA                        | Read every question, answer, dismiss          | Add or close (`server/ask_routes.go:140-150`, 403 `socket_only`)                                       |
-| View-only device                              | See how many wait and their ids               | See text, choices, answers or who asked (`server/ask_routes.go:78-85`, `server/ask_routes.go:230-238`) |
-| Another Termote, from a signed-in browser     | List, answer, dismiss its machine's questions | Answer or dismiss from its CLI (`server/ask_routes.go:431-441`, 403 `ask_browser_only`)                |
+| Role                                          | May                                                                                    | May not                                                                                                                                                                                                             |
+| --------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Orchestrator (CLI, local socket)              | Add, list, close, mark reported                                                        | Act on another pane's question (`server/ask_store.go:257-263`). No CLI command answers or dismisses, but the routes do not refuse the local socket (`server/ask_routes.go:352-358`, `server/ask_routes.go:455-457`) |
+| Any process of the user over the local socket | The same as the orchestrator, naming its pane                                          | Not refused by process id (`server/ask_routes.go:201-202`)                                                                                                                                                          |
+| Full device in the PWA                        | Read every question, answer, dismiss                                                   | Add or close (`server/ask_routes.go:140-150`, 403 `socket_only`)                                                                                                                                                    |
+| View-only device                              | See how many wait, their ids, job ids and created times (`server/ask_routes.go:80-85`) | See text, choices, answers or who asked (`server/ask_routes.go:78-85`, `server/ask_routes.go:230-238`)                                                                                                              |
+| Another Termote, from a signed-in browser     | List, answer, dismiss its machine's questions                                          | Answer or dismiss from its CLI (`server/ask_routes.go:431-441`, 403 `ask_browser_only`)                                                                                                                             |
 
 ## Validation and messages
 
@@ -183,4 +186,8 @@ answer or dismissal from the PWA is also unreported until `wait --mine` prints i
   so? Who answers: Lam Ngoc Khuong.
 - A question dismissed because its machine was removed records `answeredBy: server`
   (`server/remote_jobs.go:140`), which `wait --mine` never reports (it reports only `pwa`,
-  `server/cli_agents_ask.go:291`). Is the orchestrator meant to learn of it? Who answers: Lam Ngoc Khuong.
+  `server/cli_agents_ask.go:291`; `markAskReported` refuses any other, `server/ask_store.go:333-336`).
+  Yet `ask list --all` labels it "dismissed in the PWA" (`server/cli_agents_ask.go:225-226`), `ask close`
+  prints "was dismissed in the PWA: the user chose not to answer it" (`server/cli_agents_ask.go:265-268`),
+  and once its orchestrator's jobs are all finished it is pruned (`server/ask_store.go:157-160`). Is the
+  orchestrator meant to learn of it, and should those messages name the server? Who answers: Lam Ngoc Khuong.

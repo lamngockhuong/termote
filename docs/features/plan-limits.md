@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Plan limits
@@ -19,16 +19,16 @@ a signed-in browser turns them on. Token counts and cost per session are a diffe
 
 ## Where it is reached
 
-| Entry point                                                                     | Who                                       | Note                                                                                                            |
-| ------------------------------------------------------------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Sidebar chip and its popover (Refresh, confirm a directory)                     | Any device                                | `pwa/src/components/plan-limits-chip.tsx:470-571`                                                               |
-| Overview accounts                                                               | Any device                                | Sent in the overview's `accounts`, `server/agent_overview.go:172-174`; see [agent-overview](agent-overview.md)  |
-| Settings > Usage > Plan limits                                                  | A full device                             | `pwa/src/components/plan-limits-section.tsx:23-28`; see [settings](settings.md)                                 |
-| `GET /api/mux/plan-limits`, `POST .../refresh`, `.../consent`, `.../statusline` | The PWA                                   | `server/plan_limits_routes.go:78-84`                                                                            |
-| `POST /api/mux/plan-limits/report`                                              | `termote statusline`, local socket only   | `server/plan_limits_routes.go:374-381`                                                                          |
-| `termote statusline`                                                            | Claude Code, on every status line refresh | `server/cli_statusline.go:22-36`                                                                                |
-| `termote start --fresh`, `termote uninstall`                                    | The user, CLI                             | Take the consent back, put the status line back, `server/cli_start.go:735-739`, `server/cli_start.go:1771-1776` |
-| Another Termote's Machines                                                      | A browser signed in there                 | `server/plan_limits_routes.go:28-31`; see [machines](machines.md)                                               |
+| Entry point                                                                     | Who                                       | Note                                                                                                                                                 |
+| ------------------------------------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sidebar chip and its popover (Refresh, confirm a directory)                     | Any device                                | `pwa/src/components/plan-limits-chip.tsx:470-571`                                                                                                    |
+| Overview accounts                                                               | Any device                                | Sent in the overview's `accounts`, `server/agent_overview.go:172-174`; see [agent-overview](agent-overview.md)                                       |
+| Settings > Usage > Plan limits                                                  | A full device                             | `pwa/src/components/plan-limits-section.tsx:23-28`; see [settings](settings.md)                                                                      |
+| `GET /api/mux/plan-limits`, `POST .../refresh`, `.../consent`, `.../statusline` | The PWA                                   | `server/plan_limits_routes.go:78-84`                                                                                                                 |
+| `POST /api/mux/plan-limits/report`                                              | `termote statusline`, local socket only   | `server/plan_limits_routes.go:374-381`                                                                                                               |
+| `termote statusline`                                                            | Claude Code, on every status line refresh | `server/cli_statusline.go:22-36`                                                                                                                     |
+| `termote start --fresh`, `termote uninstall`                                    | The user, CLI                             | `start --fresh` takes the consent back (`server/cli_start.go:735-739`); `uninstall` also puts the status line back (`server/cli_start.go:1771-1776`) |
+| Another Termote's Machines                                                      | A browser signed in there                 | `server/plan_limits_routes.go:28-31`; see [machines](machines.md)                                                                                    |
 
 ## Behaviour
 
@@ -36,7 +36,7 @@ a signed-in browser turns them on. Token counts and cost per session are a diffe
 
 - A Claude directory whose status line reported within 30 minutes uses that report, and its usage API is
   not called (`server/plan_limits.go:24-25`, `server/plan_limits.go:45`, `server/plan_limits.go:372-377`).
-  Reports count with or without the consent (`server/plan_limits.go:356`).
+  Reports count with or without the consent (`server/plan_limits.go:361-373`).
 - Otherwise, with the consent on, the provider's usage API is read
   (`server/plan_limits.go:378-410`). A Codex account the API cannot tell keeps the limits its transcripts
   recorded (`server/plan_limits.go:345-353`).
@@ -86,7 +86,7 @@ a signed-in browser turns them on. Token counts and cost per session are a diffe
 ### Consent
 
 - Turning the consent on in Settings opens a dialog listing every place read and the risks (the server, the
-  unofficial APIs, the macOS Keychain, the panes' directories) (`pwa/src/components/plan-limits-section.tsx:155-200`).
+  unofficial APIs, the macOS Keychain, the panes' directories) (`pwa/src/components/plan-limits-section.tsx:184-231`).
 - Turning it off forgets every confirmed directory and every reading, but keeps when each account was last
   asked, so turning it on again asks no provider within 15 minutes (`server/plan_limits.go:637-671`,
   `server/plan_limits_consent.go:94-105`). A read scheduled or answered after the consent was taken back
@@ -159,17 +159,20 @@ not. N/A for a state diagram: three transitions or fewer each.
 
 - `<stateDir>/plan-limits/consent.json`: on/off, since when, a salt and the keyed hashes of confirmed
   directories, never a path (`server/plan_limits_consent.go:16-34`). Who changed it goes to an
-  `audit: plan_limits_consent` line (`server/plan_limits_routes.go:266-267`).
+  `audit: plan_limits_consent` line (`server/plan_limits_routes.go:264-265`).
 - `<stateDir>/plan-limits/statusline.json` (the manifest) and Claude Code's `settings.json`
   (`server/statusline.go:23-30`); audit line `plan_limits_statusline` (`server/plan_limits_routes.go:340-341`).
-- The agents' login files are read, never written (`server/plan_limits.go:438-450`).
+- The agents' login files are read, never written: opened read-only under `os.OpenRoot`
+  (`server/plan_limits_claude.go:402-422`).
 
 ## Known limits
 
-- A Codex sign-in kept in the OS keyring has no file and is not read (see
-  `docs/security-invariants/agents.md`, Plan limits).
+- A Codex sign-in kept in the OS keyring has no file and is not read. It reads as absent: no API account
+  is shown for it, while the limits Codex's transcripts recorded still show
+  (`server/plan_limits_claude.go:419-421`, `server/plan_limits.go:72-77`, `server/plan_limits.go:393-396`,
+  `server/plan_limits.go:331-336`).
 - The usage APIs are not public and may change; the consent dialog names this risk
-  (`pwa/src/components/plan-limits-section.tsx:184-192`).
+  (`pwa/src/components/plan-limits-section.tsx:213-221`).
 - `brew uninstall` does not run `termote uninstall`, so the status line stays until turned off
   (`website/src/content/docs/usage/overview.mdx:248-250`, a user doc statement not checked in code).
 
@@ -181,6 +184,7 @@ not. N/A for a state diagram: three transitions or fewer each.
 - `uninstall` skips putting the status line back when another install remains
   (`server/cli_start.go:1765-1772`), leaving `settings.json` pointing at Termote. Is that intended, and
   should the user doc say so? Who answers: Lam Ngoc Khuong.
-- The user doc says a Codex keyring sign-in "reads as unavailable" (`website/src/content/docs/usage/overview.mdx:229-230`), while the
-  security invariant says "reads as absent", which the overview does not show as an account
-  (`server/plan_limits.go:390-392`). Which is right? Who answers: Lam Ngoc Khuong.
+- A Codex keyring sign-in reads as absent in the code (see Known limits), as the security invariant says.
+  The user doc says it "reads as unavailable" (`website/src/content/docs/usage/overview.mdx:229-230`) and a
+  code comment says "unreadable" (`server/plan_limits_codex.go:17-18`). Should both be corrected to
+  "absent"? Who answers: Lam Ngoc Khuong.

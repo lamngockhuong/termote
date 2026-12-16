@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Container mode
@@ -52,7 +52,9 @@ saved value, as with `start` (`cli_container.go:148-183`, `:475-487`). Options: 
   the native server's saved port (`cli_container.go:341-371`).
 - **Backend.** tmux, herdr or zellij. The first `up` asks in a terminal and picks tmux otherwise; the
   choice is saved (`cli_container.go:259-277`). `--mux hc` is refused: "--mux hc is not available in a
-  container; run it natively" (`cli_container.go:191-199`).
+  container; run it natively", and any other unknown `--mux` is refused too (`cli_container.go:191-199`).
+  `--mux herdr --no-auth` is refused unless `--allow-herdr-no-auth` is given (`cli_container.go:200-202`;
+  `cli_start.go:265-268`).
 - **Workspace.** The folder mounted at `/workspace`, which is also the working directory. Default
   `~/termote-workspace`; a relative path is made absolute; a path with `"`, `,` or a line break is
   refused (`cli_container.go:40-42`, `:222-236`). The folder is created if missing
@@ -64,8 +66,10 @@ saved value, as with `start` (`cli_container.go:148-183`, `:475-487`). Options: 
 
 ### container up: the run
 
-1. **Checks first.** Port, Tailscale and auth are checked before the running container is replaced
-   (`cli_container.go:372-395`).
+1. **Checks first.** Auth, port and Tailscale are checked before the running container is replaced
+   (`cli_container.go:329-395`). On Windows, a LAN port forward left from the previous `up` is removed
+   first; when that fails while a proxy client header is set, `up` refuses
+   (`cli_container.go:397-408`).
 2. **Image.** From a git checkout it builds `termote:local`: the PWA, then a Linux binary for this
    machine's architecture, then the Dockerfile (`cli_container.go:36-38`, `:696-722`). Otherwise it
    pulls `ghcr.io/lamngockhuong/termote:<version of this binary>`, by the digest the release's signed
@@ -80,7 +84,8 @@ saved value, as with `start` (`cli_container.go:148-183`, `:475-487`). Options: 
    new container keeps them (`cli_container.go:552-553`, `:644-652`).
 6. **File ownership.** A rootful runtime runs the container as the user's uid:gid; rootless podman
    uses `--userns=keep-id`; rootless docker runs as the container's root, which is the host user
-   (`cli_container.go:673-694`).
+   (`cli_container.go:673-694`). On Windows neither `--user` nor `--userns` is passed
+   (`cli_container.go:680-682`).
 7. **Wait.** It waits up to 30 seconds for the server to answer, else points to
    `termote container logs` (`cli_container.go:47-49`, `:495-497`). It then prints the access info
    (`cli_container.go:502`).
@@ -100,7 +105,8 @@ its next restart (`cli_container.go:301-304`, `:513-517`). See [authentication](
 
 - `--lan` publishes the port on `0.0.0.0`. On Windows the port stays on localhost and the LAN goes
   through a `netsh` port forward made in an elevated PowerShell, removed again on `down` or when `--lan`
-  is dropped (`cli_container.go:337-340`, `:397-408`, `:488-490`, `:740-744`, `:995-1000`).
+  is dropped (`cli_container.go:337-340`, `:397-408`, `:488-490`, `:740-744`; the forward itself
+  `:1012-1030`, run elevated `:995-1000`).
 - The allowed hosts are the LAN addresses with `--lan`, the Tailscale and Cloudflare names and the
   `--allow-host` names; unlike the native server, the LAN addresses are listed when the container
   starts rather than read per request (`cli_container.go:876-903`).
@@ -127,6 +133,8 @@ Prints the runtime, image and state of the container, then asks its server for h
 the container's server has no local socket of this user (`cli_container.go:776-801`). It reports when
 device pairing is off because the state volume is not usable (`cli_container.go:802-804`). It exits 1
 when there is no container or its server does not answer (`cli_container.go:779-782`, `:808-813`).
+With a container but no saved container config, it prints the runtime state, skips the health check and
+exits 0 (`cli_container.go:785-789`).
 
 ## What differs from the native server
 
@@ -169,7 +177,8 @@ The container part of the saved config, the container named `termote`, the image
 
 - With podman on Linux the container does not come back after a reboot unless the user sets up a
   Quadlet unit.
-- `container down` keeps the state volume; only `uninstall --purge` removes it.
+- `container down` keeps the state volume; only `uninstall --purge` removes it, and that fails while a
+  container uses the volume, with a hint to run `container down` first (`cli_container.go:666-668`).
 
 ## Open questions
 

@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Tokens and cost
@@ -39,7 +39,7 @@ machine route is passed on to an open machine, `server/machine_proxy.go:51-57`).
 
 The routes return numbers, model ids and times only: no path, title or text (`server/agent_usage_routes.go:22`).
 Tokens are split into input, cache read, cache write, output and reasoning, plus a total
-(`server/agent_usage.go:42-51`). Input does not count cached input, and output includes reasoning. Reasoning
+(`server/agent_usage_routes.go:40-53`). Input does not count cached input, and output includes reasoning. Reasoning
 is shown on its own but is never priced apart (`server/agent_usage.go:25-26`, `server/agent_usage.go:78`).
 
 ### Counting Claude Code tokens
@@ -69,8 +69,10 @@ is shown on its own but is never priced apart (`server/agent_usage.go:25-26`, `s
   of them (`server/agent_usage_opencode.go:308-310`).
 - The summaries page through each session's assistant messages, at most 5000 per session, and skip the
   messages a fork copied (`server/agent_usage_opencode.go:34-37`, `server/agent_usage_opencode.go:101-102`).
-- With the service down, OpenCode adds nothing, no route fails, and the summary is marked truncated
-  (`server/agent_usage_opencode.go:197`, `server/agent_usage_opencode.go:268-271`). The one-session route
+- With no service running (or none answering its check), OpenCode adds nothing, no route fails, and the
+  summary is not marked (`server/agent_usage_opencode.go:209-211`, `server/agent_usage_opencode.go:260-262`).
+  A service that was reached and then failed a list or messages read marks the summary truncated
+  (`server/agent_usage_opencode.go:197`, `server/agent_usage_opencode.go:266-272`). The one-session route
   answers 404 instead (`server/agent_usage_opencode.go:295`, `server/agent_usage_opencode.go:304`).
 
 ### One session, and its subagents' share
@@ -82,7 +84,7 @@ is shown on its own but is never priced apart (`server/agent_usage.go:25-26`, `s
 - The one-session total adds every file of the session as it is. It does not remove copies across files, so
   a forked session counts the messages it copied (`server/agent_usage_routes.go:260-263`). The history line
   says so in its tooltip (`pwa/src/components/session-usage-line.tsx:70`).
-- An old session is read once, when it is opened, with no polling (`pwa/src/hooks/use-session-usage.ts:6-10`).
+- An old session is read once, when it is opened, with no polling (`pwa/src/hooks/use-session-usage.ts:8-12`).
 
 ### Daily totals
 
@@ -102,8 +104,11 @@ is shown on its own but is never priced apart (`server/agent_usage.go:25-26`, `s
   `server/agent_usage_routes.go:459-465`).
 - **The folder summary** takes the same sessions the history lists for the pane's root
   (`server/agent_usage_routes.go:301-327`).
-- Each agent's files are read newest first, at most 5000. Past that, the summary is marked truncated
-  (`server/agent_usage_routes.go:38`, `server/agent_usage_routes.go:359-364`).
+- The machine summary reads each agent's newest 5000 files (OpenCode: sessions); the folder summary takes
+  the history's list, capped at 2000 files per agent. Past either cap the summary is marked truncated
+  (`server/agent_usage_routes.go:36-38`, `server/agent_usage_routes.go:357-364`,
+  `server/agent_usage_routes.go:417`, `server/agent_usage_routes.go:499`, `server/agent_usage_routes.go:327`,
+  `server/agent_history.go:56`).
 
 ### Where prices come from
 
@@ -111,22 +116,23 @@ is shown on its own but is never priced apart (`server/agent_usage.go:25-26`, `s
   (`server/agent_pricing.go:60`). Its sources are Anthropic's and OpenAI's public price pages (OpenAI's
   standard tier), read on the date in `pricesUpdated`, which is `2026-11-15` on this checkout. The date goes
   out in every reply (`server/agent_pricing.go:11-19`).
-- The table lists Claude models from Haiku 4.5 to Opus 5.5 and the Fable and Mythos models, and OpenAI models
-  from `gpt-5` to `gpt-6-astra` (`server/agent_pricing.go:63-102`).
+- The table lists Claude models from Opus 4 and Sonnet 4 to the 5.5 family, and the Fable and Mythos models,
+  and OpenAI models from `gpt-5` to `gpt-6-astra` (`server/agent_pricing.go:63-102`).
 - Anthropic cache writes cost 1.25 times input for 5 minutes and 2 times input for 1 hour. An OpenAI write
   price of 0 means the write is billed as input (`server/agent_pricing.go:38-46`).
 - **Matching a model id.** The id is lowercased, a `[1m]` suffix is removed, and a provider prefix before
   `claude-` is cut. An exact match wins; otherwise the longest prefix followed by a date or `@`/`:`
   (`server/agent_pricing.go:106-153`). Another version or variant gets no price
-  (`server/agent_pricing_test.go:29`).
-- **Long context.** Haiku 5.5 above 100k input tokens, and some OpenAI models above 272k, bill the whole
+  (`server/agent_pricing_test.go:32-37`).
+- **Long context.** Haiku 5.5 when the whole input, cached input included, is above 100k tokens, and
+  some OpenAI models above 272k, bill the whole
   request at the long price. Each record is priced at its own size (`server/agent_pricing.go:58`,
-  `server/agent_pricing.go:82-93`, `server/agent_pricing.go:158-159`, `server/agent_usage.go:99-100`).
+  `server/agent_pricing.go:82-93`, `server/agent_pricing.go:20-23`, `server/agent_pricing.go:156-159`, `server/agent_usage.go:99-100`).
 - **Cost** = sum of each token kind × its price ÷ 1,000,000, rounded to a hundredth of a cent
-  (`server/agent_pricing.go:165-166`, `server/agent_usage.go:122`).
+  (`server/agent_pricing.go:165-166`, `server/agent_usage_routes.go:120-124`).
 - **A model with no price** shows its tokens only. Its tokens and its id are returned as unpriced, and a total
   has a cost only when at least one model in it is priced (`server/agent_pricing.go:16-17`,
-  `server/agent_usage.go:110-116`).
+  `server/agent_usage_routes.go:99-118`, `server/agent_usage_routes.go:141-146`).
 - **OpenCode's cost** is the cost OpenCode recorded, at the prices of the user's provider. Termote's table is
   not used. A recorded cost of 0 shows no cost and does not count as unpriced (`server/agent_usage.go:52-54`,
   `server/agent_usage.go:103-104`, `pwa/src/chat-agents.ts:23-28`).
@@ -156,11 +162,11 @@ N/A: the feature only reads and adds up; nothing it shows has a state.
 
 ## Permissions
 
-| Role             | May                                      | May not                                                                                                                         |
-| ---------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Full device      | Read all three routes                    | –                                                                                                                               |
-| View-only device | Read one session and the machine summary | Read a folder summary where Files hides the root from it (not a git repo, or a home folder) (`server/agent_history.go:244-245`) |
-| Cross-site page  | –                                        | Any route (403) (`server/agent_usage_routes.go:212-222`)                                                                        |
+| Role             | May                                                                                                                                   | May not                                                                                                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Full device      | Read all three routes                                                                                                                 | –                                                                                                                                                                                             |
+| View-only device | Read the running session's usage and the machine summary; a history session and the folder summary only where Files shows it the root | Read a history session or a folder summary where Files hides the root from it (not a git repo, or a home folder) (`server/agent_session_files.go:230-233`, `server/agent_history.go:244-245`) |
+| Cross-site page  | –                                                                                                                                     | Any route (403) (`server/agent_usage_routes.go:212-222`)                                                                                                                                      |
 
 All three routes are GET only, are not cached by the browser (`Cache-Control: no-store`), and let every
 signed-in role through (`server/agent_usage_routes.go:212-222`, `server/auth_role.go:106`). Rules:
@@ -182,7 +188,7 @@ signed-in role through (`server/agent_usage_routes.go:212-222`, `server/auth_rol
 
 Nothing is written. The routes read Claude Code session files, Codex rollouts and OpenCode's service. The
 results are cached in memory: 30 seconds for summaries and 5 seconds for one session
-(`server/agent_usage.go:31-33`). Up to 12,000 files are remembered for reading only what was added
+(`server/agent_usage_routes.go:30-33`). Up to 12,000 files are remembered for reading only what was added
 (`server/agent_journal_scan.go:14-27`). OpenCode's per-session records are kept for an hour
 (`server/agent_usage_opencode.go:45`). The PWA setting `showCost` is on by default
 (`pwa/src/hooks/use-settings.ts:327`, `pwa/src/hooks/use-settings.ts:398`).

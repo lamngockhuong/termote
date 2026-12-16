@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Open in Windows
@@ -19,13 +19,13 @@ toast. Browsing and editing the files themselves are in
 
 ## Where it is reached
 
-| Entry point                                                        | Who                                      | Note                                                                                                |
-| ------------------------------------------------------------------ | ---------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| **Copy Windows path** in a file's, folder's or tab's menu in Files | Any signed-in device, view-only included | Shown whenever the server names a Windows root (`pwa/src/components/file-actions-menu.tsx:141-149`) |
-| **Open in Windows** in the same menus                              | Full-access device                       | `pwa/src/components/file-actions-menu.tsx:211-219`                                                  |
-| **Show in Explorer** beside it                                     | Full-access device                       | Sends the same request with `select` (`pwa/src/components/files-view.tsx:1247-1251`)                |
-| `POST /api/mux/panes/{id}/files/open-windows?root=`                | Same, through the API                    | `server/files.go:202`, `server/files_wsl.go:202`                                                    |
-| Server start                                                       | Nobody                                   | Reads once how Windows names this distribution (`server/files_wsl.go:63-94`)                        |
+| Entry point                                                        | Who                                      | Note                                                                                                                                                                                          |
+| ------------------------------------------------------------------ | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Copy Windows path** in a file's, folder's or tab's menu in Files | Any signed-in device, view-only included | Shown whenever the server names a Windows root; on a tab only for a tab of the current root (`pwa/src/components/file-actions-menu.tsx:141-149`, `pwa/src/components/files-view.tsx:660-685`) |
+| **Open in Windows** in the same menus                              | Full-access device                       | `pwa/src/components/file-actions-menu.tsx:211-219`                                                                                                                                            |
+| **Show in Explorer** beside it                                     | Full-access device                       | Sends the same request with `select` (`pwa/src/components/files-view.tsx:1247-1251`)                                                                                                          |
+| `POST /api/mux/panes/{id}/files/open-windows?root=`                | Same, through the API                    | `server/files.go:202`, `server/files_wsl.go:202`                                                                                                                                              |
+| Server start                                                       | Nobody                                   | Reads once how Windows names this distribution (`server/files_wsl.go:63-94`)                                                                                                                  |
 
 ## Behaviour
 
@@ -63,12 +63,16 @@ toast. Browsing and editing the files themselves are in
 
 The request carries `path`, `reveal`, `run` and `select` (`server/files_wsl.go:186-194`). In order:
 
+0. It must be a POST with `root`, same-site, from a full client (else `view_only`), with a JSON body
+   (`server/files_wsl.go:204`, `server/files_delete.go:100-121`).
 1. Refused with `unavailable` when `explorer.exe` was not found, or when the request came from
    another Termote over the machine bridge (`server/files_wsl.go:209-212`).
-2. One of the four server-wide slots it shares with image reads, else `busy`, without waiting
-   (`server/files_wsl.go:213-219`).
-3. The path must name the same file to Windows: no `\ : * ? " < > | ,`, no control character
-   (`server/files_wsl.go:267-269`, `server/files_windows_checks.go:417-420`), else `windows_name`.
+2. One of the four server-wide raw-read slots, shared with image reads and other raw reads, else
+   `busy`, without waiting (`server/files_wsl.go:213-219`, `server/files_raw.go:30`).
+3. The path must name the same file to Windows: no `\ : * ? " < > | ,`, no control character, no
+   character from U+F000 to U+F0FF (which WSL maps back to those characters), and no name ending in
+   a dot or a space (`server/files_wsl.go:267-269`, `server/files_windows_checks.go:412-434`), else
+   `windows_name`.
 4. A path Files never serves or never writes is refused with `not_allowed`
    (`server/files_wsl.go:274-276`).
 5. A link on the way or at the end is `symlink`; anything but a regular file or folder is
@@ -82,12 +86,12 @@ The request carries `path`, `reveal`, `run` and `select` (`server/files_wsl.go:1
 7. A folder that holds or sits beside entries Explorer may follow to another computer while it
    shows the folder (shortcuts, `desktop.ini`, links out of the root) is refused with
    `folder_reaches`, run or not (`server/files_wsl.go:291-293`).
-8. On a Windows drive, Windows PowerShell is asked with a fixed script whether the item, a folder
+8. A Windows path that is empty or holds NUL, a line break or `"` is `not_file`
+   (`server/files_wsl.go:294-298`).
+9. On a Windows drive, Windows PowerShell is asked with a fixed script whether the item, a folder
    on the way, or an entry of the folder is a link or junction; a link, a failure or no
    PowerShell refuses it with `folder_reaches` (`server/files_wsl.go:299-312`,
    `server/files_wsl.go:111-153`).
-9. A Windows path that is empty or holds NUL, a line break or `"` is `not_file`
-   (`server/files_wsl.go:294-298`).
 
 When all pass, one `audit: open-windows` line is written with the path, `select` and `run`
 (`server/files_wsl.go:225-233`), and `explorer.exe` runs with the path as its only argument, or with
@@ -116,7 +120,7 @@ and says so (`server/files.go:274-276`, `pwa/src/utils/open-in-windows.ts:96-98`
 | Full-access device or password sign-in  | Copy the Windows path; open or show a file or folder in Windows | Open a sensitive file without showing it first                                                                                                |
 | View-only device                        | Copy the Windows path (`server/files_wsl.go:354`)               | Open or show anything: the menu items are absent (`server/files_wsl.go:355`) and the route answers `view_only` (`server/files_delete.go:112`) |
 | Another Termote over the machine bridge | Nothing                                                         | See the Windows root, or open anything (`server/files_wsl.go:209`, `server/files_wsl.go:351-353`)                                             |
-| Server not under WSL, or in a container | Nothing                                                         | The route answers `unavailable` (`server/files_wsl.go:64-66`)                                                                                 |
+| Server not under WSL, or in a container | Nothing                                                         | The route answers `unavailable`, after the view-only and root checks (`server/files_wsl.go:63-66`, `server/files_wsl.go:209-212`)             |
 
 ## Validation and messages
 
@@ -128,8 +132,10 @@ and says so (`server/files.go:274-276`, `pwa/src/utils/open-in-windows.ts:96-98`
 | `folder_reaches`                      | Entries Explorer may follow elsewhere | `files.openWindows.folderReaches`                                       |
 | `sensitive`, `not_allowed`, `symlink` | As above                              | `files.openWindows.sensitive`, `.notAllowed`, `.symlink`                |
 | `busy`, `view_only`                   | No slot; view-only client             | `files.downloadError.busy`, `files.downloadError.viewOnly`              |
+| `not_file`                            | Not a regular file or folder          | No own text: `files.openWindows.failed`                                 |
+| HTTP 404                              | The file is gone                      | `files.downloadError.gone`                                              |
 
-Mapping: `pwa/src/utils/open-in-windows.ts:31-52`.
+Mapping: `pwa/src/utils/open-in-windows.ts:28-53`.
 
 ## Data touched
 
@@ -146,12 +152,13 @@ and share for files dropped on it (`server/files_wsl.go:363-368`); see
   is not looked at (`docs/security-invariants/files-read.md`, entry "Opening a file in Windows").
 - The desktop app's own open of a local file is a different route, refused under WSL in favour of
   this one (`server/files_open_local.go:45-52`).
+- `docs/security-invariants/files-read.md:737` says the PWA "offers no `select` yet". It is out of
+  date: **Show in Explorer** on rows and tabs sends `select` (`pwa/src/components/files-view.tsx:701-705`,
+  `pwa/src/components/files-view.tsx:1247-1251`, `pwa/src/utils/open-in-windows.ts:77`). That entry
+  should be updated.
 
 ## Open questions
 
-- `docs/security-invariants/files-read.md` (entry "Opening a file in Windows") says the PWA "offers
-  no `select` yet", but the PWA offers **Show in Explorer**, which sends `select`
-  (`pwa/src/components/files-view.tsx:1247-1251`). Is the invariant entry out of date? (Lam Ngoc Khuong)
-- The same entry seems to list "a name with no extension" among the types that are asked about,
+- `docs/security-invariants/files-read.md` (entry "Opening a file in Windows") seems to list "a name with no extension" among the types that are asked about,
   while the code opens such a file without asking (`server/files_windows_checks.go:66-71`). Which
   is intended? (Lam Ngoc Khuong)

@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Command history
@@ -19,14 +19,14 @@ Related: [virtual-keyboard.md](virtual-keyboard.md), [settings.md](settings.md),
 
 ## Where it is reached
 
-| Entry point                                     | Who                | Note                                                                                                                                                    |
-| ----------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Clock key, Text · Scroll row of the key toolbar | Full-access device | Toggles the list open and closed (`pwa/src/components/keyboard-toolbar.tsx:122-127`, `pwa/src/App.tsx:3509-3512`)                                       |
-| Command palette: Command history                | Full-access device | Switches to the Terminal view and opens the list; disabled on a view-only device (`pwa/src/utils/app-commands.ts:459-465`, `pwa/src/App.tsx:2625-2628`) |
-| Settings → Data → Clear Command History (n)     | Any user           | Empties the whole history (`pwa/src/components/settings-modal.tsx:2412-2423`, `pwa/src/App.tsx:3846-3847`)                                              |
+| Entry point                                     | Who                                                                                               | Note                                                                                                                                                    |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Clock key, Text · Scroll row of the key toolbar | Full-access device                                                                                | Toggles the list open and closed (`pwa/src/components/keyboard-toolbar.tsx:122-127`, `pwa/src/App.tsx:3509-3512`)                                       |
+| Command palette: Command history                | Full-access device on a desktop (fine pointer, wider than 767 px; `pwa/src/App.tsx:449`, `:3849`) | Switches to the Terminal view and opens the list; disabled on a view-only device (`pwa/src/utils/app-commands.ts:459-465`, `pwa/src/App.tsx:2625-2628`) |
+| Settings → Data → Clear Command History (n)     | Any user                                                                                          | Empties the whole history (`pwa/src/components/settings-modal.tsx:2412-2423`, `pwa/src/App.tsx:3846-3847`)                                              |
 
-The list opens above the key toolbar, in the Terminal view only, and not on a view-only device
-(`pwa/src/App.tsx:3467-3487`). It is there even on a desktop that hides the key toolbar, so the
+The list opens above the key toolbar, in the Terminal view only, not while the overview is open,
+and not on a view-only device (`pwa/src/App.tsx:3467-3487`). It is there even on a desktop that hides the key toolbar, so the
 palette command still opens it (`pwa/src/App.tsx:3480-3488`).
 
 ## Behaviour
@@ -37,7 +37,9 @@ palette command still opens it (`pwa/src/App.tsx:3480-3488`).
   (`pwa/src/App.tsx:1839-1848`). It is the only place that records
   (`pwa/src/hooks/use-command-history.ts:49`, called only from `pwa/src/App.tsx:1842`).
 - Keys typed into the terminal, toolbar keys, quick actions, pastes and the Chat view's messages are
-  not recorded (`pwa/src/App.tsx:1852-1863`).
+  not recorded: `addCommand` is called only at `pwa/src/App.tsx:1842`; quick actions
+  (`pwa/src/App.tsx:1852-1863`), pastes (`:1635-1647`) and history replays (`:1865-1872`) do not
+  call it.
 - The text is stored trimmed; text that is empty after trimming is not stored
   (`pwa/src/hooks/use-command-history.ts:50-51`).
 - A text already in the history moves to the top instead of appearing twice; the newest is first
@@ -68,8 +70,8 @@ the top (`pwa/src/App.tsx:1865-1872` does not record).
 
 ### Removing entries
 
-- Each entry has a delete key; on a wide screen it shows only while the pointer is over the entry
-  (`pwa/src/components/command-history-dropdown.tsx:163-172`). It removes that entry at once, with no
+- Each entry has a delete key; at 640 px and wider it shows only while the pointer is over the
+  entry (`pwa/src/components/command-history-dropdown.tsx:163-172`). It removes that entry at once, with no
   confirmation (`pwa/src/hooks/use-command-history.ts:69-72`).
 - **Clear all history** at the foot of the list shows only while the history has entries, and empties
   it at once, with no confirmation (`pwa/src/components/command-history-dropdown.tsx:178-188`,
@@ -113,7 +115,8 @@ same list serves every server and machine this browser opens.
 - Per browser: the history is not synced across devices, and it is not part of the settings export
   (the export covers settings, theme, font size and shortcuts only, `pwa/src/utils/settings-registry.ts:41`).
 - The list is shared by every session, pane and machine; there is no per-session history.
-- Texts are stored in plain text in local storage, including any secret typed into the IME input.
+- Texts are stored in plain text in local storage, including any secret typed into the IME input
+  (`pwa/src/hooks/use-command-history.ts:26-27`, `:61-62`).
 
 ## Open questions
 

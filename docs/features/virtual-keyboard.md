@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Virtual keyboard (key toolbar)
@@ -21,13 +21,13 @@ Related: [command-history.md](command-history.md), [quick-actions.md](quick-acti
 
 ## Where it is reached
 
-| Entry point                                    | Who                            | Note                                                                                                                          |
-| ---------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| Bottom of the Terminal view                    | Full-access device, any screen | Shown only while the Terminal view is the current view (`pwa/src/App.tsx:3478-3516`)                                          |
-| Settings → Keyboard → Text input send behavior | Any user                       | Send text only, or Send + Enter (`pwa/src/components/settings-modal.tsx:1910-1921`)                                           |
-| Settings → Keyboard → Toolbar default expanded | Any user                       | `pwa/src/components/settings-modal.tsx:1936-1945`                                                                             |
-| Settings → Keyboard → Show key toolbar         | Desktop width only             | Not offered on a phone (`pwa/src/components/settings-modal.tsx:1946-1958`)                                                    |
-| Command palette: IME input                     | Full-access device             | Switches to the Terminal view and opens the text input (`pwa/src/App.tsx:2630-2633`, `pwa/src/utils/app-commands.ts:478-484`) |
+| Entry point                                    | Who                                                               | Note                                                                                                                                           |
+| ---------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bottom of the Terminal view                    | Full-access device, any screen                                    | Shown only while the Terminal view is the current view and the overview is not open (`pwa/src/App.tsx:3467-3516`)                              |
+| Settings → Keyboard → Text input send behavior | Any user                                                          | Send text only, or Send + Enter (`pwa/src/components/settings-modal.tsx:1910-1921`)                                                            |
+| Settings → Keyboard → Toolbar default expanded | Any user                                                          | `pwa/src/components/settings-modal.tsx:1936-1945`                                                                                              |
+| Settings → Keyboard → Show key toolbar         | Desktop width only                                                | Not offered on a phone (`pwa/src/components/settings-modal.tsx:1946-1958`)                                                                     |
+| Command palette: IME input                     | Full-access device on a desktop (fine pointer, wider than 767 px) | Switches to the Terminal view and opens the text input (`pwa/src/App.tsx:449`, `:3849`, `:2630-2633`, `pwa/src/utils/app-commands.ts:478-484`) |
 
 "Phone" below means a window at most 767 px wide (`pwa/src/hooks/use-media-query.ts:16-18`).
 
@@ -46,8 +46,8 @@ More key (⋯) sits outside the scrolling part, so it is always on screen
   (`pwa/src/components/keyboard-toolbar.tsx:219-245`, `:588`).
 - Every other key keeps focus on the terminal: a tap does not close the on-screen keyboard
   (`pwa/src/components/keyboard-toolbar.tsx:223-240`).
-- Every key gives a light haptic tap where the device supports it
-  (`pwa/src/components/keyboard-toolbar.tsx:444`).
+- Every key gives a haptic tap where the device supports it: light for keys, medium for More and
+  the IME toggle (`pwa/src/components/keyboard-toolbar.tsx:365`, `:414`, `:444`).
 - Enter while the terminal stream is down and not retrying asks for a reconnect instead of sending
   Enter (`pwa/src/App.tsx:1738-1748`).
 
@@ -58,7 +58,8 @@ When the More key is tapped, up to three labelled rows show above the bottom row
 
 1. **Actions**, on a phone only: see [quick-actions.md](quick-actions.md) (`pwa/src/App.tsx:3514`).
 2. **Text · Scroll**: command history, paste, attach image, select text, tmux copy mode, scroll up,
-   scroll down (`pwa/src/components/keyboard-toolbar.tsx:121-175`). Attach image shows only when the
+   scroll down (`pwa/src/components/keyboard-toolbar.tsx:121-140`, `:161-175`, row built at `:324`).
+   Attach image shows only when the
    server takes uploads; tmux copy mode only when the backend has copy mode
    (`pwa/src/components/keyboard-toolbar.tsx:322-334`, `pwa/src/App.tsx:3496-3501`).
 3. **Navigate**: Shift, ⇧Tab, Left, Right, Home, End, PgUp, PgDn, Delete, Backspace, Insert
@@ -75,28 +76,36 @@ first shows (`pwa/src/components/keyboard-toolbar.tsx:296`, `pwa/src/hooks/use-s
 Closing the rows also turns Shift off, since its key is no longer on screen
 (`pwa/src/components/keyboard-toolbar.tsx:406-411`).
 
-The scroll keys page tmux's own history (in copy mode) when the backend has copy mode, and the
-terminal's scrollback otherwise; a view-only device always scrolls the scrollback
-(`pwa/src/App.tsx:1502-1512`).
+With copy mode (tmux, psmux) on a full-access device the scroll keys send Page Up/Page Down, which
+page tmux's history only while it is in copy mode (`pwa/src/App.tsx:1500-1510`,
+`pwa/src/utils/terminal-bridge.ts:319-327`). Otherwise they scroll 5 lines: through the backend
+when it scrolls the pane itself (Herdr always, its xterm scrollback being 0; herdr-core in a
+full-screen program that takes the mouse), else xterm's scrollback
+(`pwa/src/utils/terminal-bridge.ts:228-242`, `pwa/src/components/terminal-view.tsx:492-519`,
+`:1198-1200`, `server/mux_herdr.go:167`, `server/mux_hc_ops.go:57`). A view-only device always
+scrolls xterm's scrollback (`pwa/src/App.tsx:3376-3379`).
 
 ### Modifiers
 
 Ctrl and Shift are sticky: a tap turns the modifier on, the next key is sent with it, and the
 modifier turns off (`pwa/src/components/keyboard-toolbar.tsx:480-516`).
 
-| On           | Next key sends                                                                                                                      |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Ctrl         | Ctrl+key; a letter becomes its control character (`pwa/src/utils/terminal-bridge.ts:69-79`)                                         |
-| Shift        | Shift+key; a letter becomes upper case (`pwa/src/utils/terminal-bridge.ts:80-83`)                                                   |
-| Ctrl + Shift | Ctrl+Shift+key (`pwa/src/components/keyboard-toolbar.tsx:504-507`)                                                                  |
-| Either       | An arrow, Home, End, PgUp/PgDn, Delete or Insert goes out as the xterm modified sequence (`pwa/src/utils/terminal-bridge.ts:63-68`) |
+| On                                      | Next key sends                                                                                                                                                                                                                                 |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ctrl                                    | Ctrl+key; a letter becomes its control character (`pwa/src/utils/terminal-bridge.ts:69-79`)                                                                                                                                                    |
+| Shift                                   | Shift+key; a letter becomes upper case (`pwa/src/utils/terminal-bridge.ts:80-83`)                                                                                                                                                              |
+| Ctrl + Shift                            | ^⇧V pastes and ^⇧C copies a selection (`pwa/src/App.tsx:1789-1802`); any other letter goes out as its plain control character, the same as Ctrl alone: the Shift is dropped (`pwa/src/App.tsx:1803`, `pwa/src/utils/terminal-bridge.ts:69-79`) |
+| Either                                  | An arrow, Home, End, PgUp/PgDn, Delete or Insert goes out as the xterm modified sequence, modifier 6 for both (`pwa/src/utils/terminal-bridge.ts:63-68`)                                                                                       |
+| Either, on Tab, Enter, Esc or Backspace | The plain key; the modifier is dropped, except Shift+Tab = `ESC[Z` (`pwa/src/utils/terminal-bridge.ts:16-23`, `:59-62`, `:84-87`)                                                                                                              |
 
 - While Ctrl alone is on, a floating row of combos shows above the toolbar: ^C ^D ^Z ^L ^A ^E ^B ^X
   ^K ^U ^W ^R ^P ^N. With Ctrl and Shift both on, the row is ^⇧C ^⇧V ^⇧Z ^⇧X
   (`pwa/src/components/keyboard-toolbar.tsx:177-199`, `:685-695`). It floats rather than adding a
   row, so the terminal keeps its size (`pwa/src/components/keyboard-toolbar.tsx:619-622`).
 - ^⇧V pastes from the clipboard and ^⇧C copies the terminal's selection when there is one; without a
-  selection ^⇧C is sent to the program (`pwa/src/App.tsx:1789-1806`). See [paste.md](paste.md).
+  selection ^⇧C is sent as Ctrl+C (0x03), which interrupts the program. ^⇧Z and ^⇧X likewise send
+  ^Z and ^X (`pwa/src/App.tsx:1789-1806`, `pwa/src/utils/terminal-bridge.ts:69-79`). See
+  [paste.md](paste.md).
 - While Ctrl is on, focus moves to a hidden input, so a letter typed on the device's own keyboard is
   sent as Ctrl+letter and Ctrl turns off (`pwa/src/App.tsx:1707-1729`). Leaving that input turns
   Ctrl off (`pwa/src/App.tsx:3604-3615`).
@@ -130,7 +139,8 @@ off autocomplete, autocorrect, auto-capitalisation and spell check
 With **Show key toolbar** off (default on), a desktop-width window shows no toolbar under the
 terminal (`pwa/src/App.tsx:1818-1820`, `pwa/src/hooks/use-settings.ts:362`). A phone always shows it.
 Select text, command history, attach image, IME input and tmux copy mode stay in the command
-palette (`pwa/src/utils/app-commands.ts:453-495`).
+palette (`pwa/src/utils/app-commands.ts:453-495`), which needs a mouse or trackpad: a wide
+touch-only screen with the toolbar hidden has neither (`pwa/src/App.tsx:449`, `:3849`).
 
 ## Permissions
 
@@ -163,14 +173,15 @@ Shift, the IME field and the expanded rows are on is kept in memory only and res
   but no key sends it).
 - Changing **Toolbar default expanded** does not open or close rows already on screen; it applies
   the next time the toolbar mounts (`pwa/src/components/keyboard-toolbar.tsx:296`).
-- The tmux copy mode key sends Ctrl+B then `[`, so it assumes tmux's default prefix
-  (`pwa/src/utils/terminal-bridge.ts:303-309`).
+- The tmux copy mode key toggles: it sends Ctrl+B, then `[` 50 ms later, to enter, and `q` to leave;
+  it does nothing without copy mode. Entering assumes tmux's default prefix
+  (`pwa/src/utils/terminal-bridge.ts:294-309`, `:330-334`).
 
 ## Open questions
 
 1. A tmux user whose prefix is not Ctrl+B: the copy mode key sends the wrong keys. Is the default
    prefix a stated requirement, or should the server's prefix be used? (Lam Ngoc Khuong)
 2. The user guide's Text · Scroll table says the scroll keys page "the terminal scrollback with
-   Herdr"; the code scrolls the scrollback for every backend without copy mode (Herdr, Zellij,
-   herdr-core) (`pwa/src/App.tsx:1502-1512`). Should the guide say so? (Lam Ngoc Khuong)
+   Herdr"; the code scrolls Herdr's own history on the server (`server/mux_herdr.go:167`,
+   `pwa/src/components/terminal-view.tsx:495`). Should the guide say so? (Lam Ngoc Khuong)
 3. Should the absence of an Alt key be recorded as a decision, or is it a gap? (Lam Ngoc Khuong)

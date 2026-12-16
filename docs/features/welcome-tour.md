@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Welcome screen and tour
@@ -63,11 +63,14 @@ screen never opens and both About buttons and the tour are absent (`pwa/src/App.
   desktop, whether sign-in is on (`pwa/src/components/welcome-sheet.tsx:140-178`).
 - **Next**: at most two actions, taken in this order from those that apply: open the first waiting
   agent; start a session (no session, full rights); turn on notifications (off, full rights); add
-  the app to the home screen (the browser offers it); pair a phone (desktop, none paired yet, device
+  the app to the home screen (the browser offers a prompt, or on iPhone and iPad a line saying where to tap
+  in Safari's Share menu, with no button) (`pwa/src/utils/welcome.ts:17-19`, `:82`,
+  `pwa/src/components/welcome-sheet.tsx:449-465`); pair a phone (desktop, none paired yet, device
   may pair) (`pwa/src/utils/welcome.ts:76-92`, `pwa/src/components/welcome-host.tsx:123-132`).
-- **What you can do here**: Terminal (phone), Chat, Files, Tasks (not view-only), Panes (desktop),
-  Gestures (phone), each only when the server offers it, with a note on a view-only device
-  (`pwa/src/components/welcome-sheet.tsx:204-232`, `pwa/src/App.tsx:3902-3907`).
+- **What you can do here**: Terminal and Gestures on a phone, always; Chat, Files, Tasks and Panes
+  (desktop) when the server offers them; Files and Tasks not on a view-only device, and Tasks not when the
+  Tasks view is turned off; a note on a view-only device (`pwa/src/components/welcome-sheet.tsx:204-232`,
+  `pwa/src/App.tsx:1014`, `pwa/src/App.tsx:3902-3907`).
 - On desktop, the keys of the command palette and Go to file (`pwa/src/components/welcome-sheet.tsx:234-256`).
 - An EN / VI switch; see [interface-language.md](interface-language.md)
   (`pwa/src/components/welcome-sheet.tsx:282-293`).
@@ -78,7 +81,8 @@ screen never opens and both About buttons and the tour are absent (`pwa/src/App.
   the terminal (`pwa/src/components/welcome-sheet.tsx:258-270`, `pwa/src/components/welcome-host.tsx:170-174`,
   `pwa/src/App.tsx:3912-3916`).
 - A next action closes the screen, then acts: opens the pane, starts a session, or opens Settings at
-  Notifications or Devices. "Add to home screen" runs the browser's prompt and leaves the screen open
+  Notifications or Devices. "Add to home screen" runs the browser's prompt and leaves the screen open; the iPhone
+  and iPad card has no button
   (`pwa/src/components/welcome-host.tsx:134-152`).
 - Close (desktop), Skip (phone), Esc, or a press that starts and ends on the dimmed backdrop close it
   (`pwa/src/components/welcome-sheet.tsx:118`, `:313-336`). A line tells where to see it again

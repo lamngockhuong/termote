@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Quick actions (Actions row)
@@ -54,8 +54,13 @@ An action with a text sends the text then Enter; any other sends its key, with C
   on or not, and a modifier that is on stays on (`pwa/src/components/keyboard-toolbar.tsx:662-665`
   call the action directly, not the toolbar's key handling at `:427-517`).
 - Clear's text is not saved to command history (`pwa/src/App.tsx:1859-1860` sends without recording).
-- It does not close the expanded rows; they close when the on-screen keyboard opens or the More key
-  is tapped ([virtual-keyboard.md](virtual-keyboard.md)).
+- It does not close the expanded rows; they close when the on-screen keyboard opens, or the More
+  key or the command history key is tapped (`pwa/src/components/keyboard-toolbar.tsx:413-425`,
+  `:449-455`, [virtual-keyboard.md](virtual-keyboard.md)).
+- Actions go straight to the terminal (`sendKeyToTerminal`), not through the toolbar's key handler,
+  so Clear's Enter does not reconnect a dropped stream the way the toolbar's Enter does; on a stream
+  that is down the keys are not delivered (`pwa/src/App.tsx:1852-1863`, against `:1738-1748`;
+  `pwa/src/hooks/use-term-socket.ts:387-392`).
 - Labels are translated (`pwa/src/components/keyboard-toolbar.tsx:671`); the action sent is the same
   in every language.
 

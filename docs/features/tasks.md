@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Tasks
@@ -25,7 +25,7 @@ on a phone keyboard, and then copy the failure out of the terminal for the agent
 | `GET /api/mux/panes/{id}/tasks`                        | Same, through the API | The list (`server/tasks.go:33`, `server/tasks.go:123-144`)                                         |
 | `POST /api/mux/panes/{id}/tasks/run`                   | Same                  | Runs one (`server/tasks.go:34`, `server/tasks_run.go:326-394`)                                     |
 | `GET /api/mux/tasks/runs/{runId}`                      | Same                  | The run's state (`server/tasks.go:35`, `server/tasks_run_state.go:93-95`)                          |
-| `/api/mux/tasks`, `/api/mux/tasks/{id}`                | Same                  | Read, add, change, delete the user's tasks (`server/task_routes.go:15-60`)                         |
+| `/api/mux/tasks`, `/api/mux/tasks/{id}`                | Same                  | Read, add, change, delete the user's tasks (`server/task_routes.go:14-94`)                         |
 
 Termote's own update and the terminal backend's update also run as tasks of their own kind, in
 no folder's list (`server/tasks_run.go:22-27`); they belong to [Self-update](self-update.md).
@@ -102,7 +102,8 @@ folder (`server/tasks.go:29-30`, `server/tasks.go:116-121`). See
 - A new tab's shell gets up to 15 seconds to draw its prompt; still busy, the run is refused with
   `shell_busy` and the tab is kept for the next Run (`server/tasks_run.go:36-39`,
   `server/tasks_run.go:446-454`, `server/tasks_run.go:527`).
-- psmux on Windows lists and runs no tasks (`server/tasks.go:127-131`).
+- psmux on Windows lists and runs no tasks (`server/tasks.go:127-131`,
+  `server/mux_tmux_tasks.go:18-29`).
 
 ### The run's state
 
@@ -115,17 +116,27 @@ folder (`server/tasks.go:29-30`, `server/tasks.go:116-121`). See
 
 ### Send to agent
 
-- The browser takes the run's output between its own two markers only, writes hidden characters
-  out as `⟨U+XXXX⟩`, and cuts the message from its start to 16 KB
-  (`pwa/src/utils/task-failure-message.ts:8`, `pwa/src/utils/task-failure-message.ts:47-52`).
+- The browser takes the run's output between its own two markers only
+  (`pwa/src/utils/task-failure-message.ts:25-43`), writes hidden characters out as `⟨U+XXXX⟩`
+  (`pwa/src/utils/task-failure-message.ts:47-54`), and keeps the end of the message, dropping
+  earlier lines, to fit 16 KB (`pwa/src/utils/task-failure-message.ts:8`,
+  `pwa/src/utils/task-failure-message.ts:98-125`).
 - It reads 400 lines of the tab by default; the user can pick 100 to 5000
   (`pwa/src/hooks/use-settings.ts:149-153`).
-- The message goes to the agent through the Chat view's send; see [Chat view](chat-view.md).
+- The message goes to the agent through the Chat view's send
+  (`pwa/src/components/tasks-view.tsx:186-192`); see [Chat view](chat-view.md).
 
 ### The user's own tasks
 
-- Name up to 64 characters, command up to 4096 bytes, at most 100 tasks; no control or hidden
-  character (`server/task_store.go:26-29`, `server/task_store.go:365-384`).
+- Name up to 64 characters, unique (else 409 `name_taken`), command of one line up to 4096 bytes,
+  at most 100 tasks; no control or hidden character (`server/task_store.go:26-29`,
+  `server/task_store.go:49`, `server/task_store.go:365-390`). A request body over 16 KiB is 413
+  `too_large` (`server/task_store.go:33-35`, `server/task_store.go:51`).
+- A change or delete carries the `updated` value it read; when another device changed the task
+  since, the answer is a conflict carrying the current task (`server/task_store.go:54-59`,
+  `server/task_routes.go:120-127`).
+- A server whose state dir cannot hold the tasks answers 503 `tasks_unavailable`
+  (`server/task_routes.go:9-13`, `server/task_store.go:44`).
 - Saved on the server, in `tasks/tasks.json` under the state dir, shared by every device
   (`server/main.go:93`, `server/task_store.go:21`). A file written by a newer Termote is read but
   never written (`server/task_store.go:23-25`).
@@ -134,16 +145,18 @@ folder (`server/tasks.go:29-30`, `server/tasks.go:116-121`). See
 
 ## Permissions
 
-| Role                                   | May                                                           | May not                                                                                                              |
-| -------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Full-access device or password sign-in | List, run, see run state, save tasks                          | Run a command the server did not read from the folder or the store                                                   |
-| View-only device                       | Nothing: the view is not offered (`pwa/src/app-views.ts:201`) | List or run (`server/tasks.go:116-121`, `server/tasks_run.go:327`), read saved tasks (`server/task_routes.go:23-25`) |
-| Another site                           | Nothing                                                       | Same-site check on every route (`server/task_routes.go:18-22`, `server/files.go:244-247`)                            |
+| Role                                   | May                                                           | May not                                                                                                                                                                                                             |
+| -------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Full-access device or password sign-in | List, run, see run state, save tasks                          | Run a command the server did not read from the folder or the store                                                                                                                                                  |
+| View-only device                       | Nothing: the view is not offered (`pwa/src/app-views.ts:201`) | List or run (`server/tasks.go:116-121`, `server/tasks_run.go:327`), read saved tasks (`server/task_routes.go:23-25`)                                                                                                |
+| Another site                           | Nothing                                                       | Same-site check on every route: the GET (`server/task_routes.go:18-22`, `server/files.go:244-247`), the writes through `writeGuard` (`server/guard.go:168-171`), the run state (`server/tasks_run_state.go:99-102`) |
 
 ## Validation and messages
 
 Codes: `task_not_found`, `run_not_found`, `invalid_root`, `unsupported_shell`, `shell_busy`,
-`invalid_task` (`server/tasks_run.go:41-48`), `task_running` (`server/tasks_run.go:376`),
+`invalid_task`, `update_unsupported` (`server/tasks_run.go:41-48`), `task_running`
+(`server/tasks_run.go:376`); for saved tasks `tasks_unavailable`, `newer_format`, `busy`,
+`not_found`, `name_taken`, `too_many`, `too_large` (`server/task_store.go:44-50`),
 `tab_gone` (`server/tasks_shell.go:45`), `too_large` for a run request over 4 KiB
 (`server/tasks_run.go:32-33`, `server/tasks_run.go:331-337`). The PWA's texts are under the
 `tasks.*` keys of `pwa/src/i18n/messages/en/tasks.ts`.

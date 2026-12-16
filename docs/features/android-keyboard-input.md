@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Android keyboard input in the terminal
@@ -75,11 +75,16 @@ composition ended at once; the word goes on after it (`pwa/src/utils/android-inp
 
 ### Real keys
 
-Keys that come as real keys (Enter, a hardware keyboard, the key toolbar) are still sent by the
-terminal library (`pwa/src/utils/android-input.ts:21`, `:84-91`). After such a key, the field
-follows what the library did to the line: a Backspace removes the last character of the kept word,
-any other key (not Shift, Ctrl, Alt, Meta or Caps Lock) starts a new word
-(`pwa/src/utils/android-input.ts:29-30`, `:91-97`).
+Keys that come as real keys from the phone's keyboard or a hardware keyboard (Enter, and Gboard's
+Backspace) are still sent by the terminal library (`pwa/src/utils/android-input.ts:84-91`). After
+such a key, a Backspace removes the last character of the kept word and any other key (not Shift,
+Ctrl, Alt, Meta or Caps Lock) starts a new word (`pwa/src/utils/android-input.ts:29-30`, `:91-97`).
+
+The key toolbar's keys do not pass through the terminal's text field: they go straight to the
+stream (`pwa/src/utils/terminal-bridge.ts:89`, `pwa/src/components/terminal-view.tsx:783-787`).
+So the field does not follow them: after a toolbar Backspace or Enter, the keyboard's next
+suggestion edit is worked out against the word kept before it. The source comment at
+`pwa/src/utils/android-input.ts:21` says otherwise. See Open questions.
 
 ## Permissions
 
@@ -98,8 +103,8 @@ None. Typed input goes over the terminal stream ([terminal-stream.md](terminal-s
 
 ## Known limits
 
-- Detection is by the browser's user agent string; a browser that hides "Android" there keeps the
-  library's own handling (`pwa/src/utils/platform.ts:3-8`).
+- Detection is by the user agent string and, where present, `userAgentData.platform`; a browser that
+  names Android in neither keeps the library's own handling (`pwa/src/utils/platform.ts:3-8`).
 - The handling was measured with Samsung Keyboard, Gboard and SwiftKey in Chrome
   (`docs/android-device-testing.md`, Keyboards). Other keyboards and browsers are not described.
 - Testing it needs a real phone; an emulator or a desktop browser does not send what a phone
@@ -116,3 +121,7 @@ None. Typed input goes over the terminal stream ([terminal-stream.md](terminal-s
    Internet) a supported target? (Lam Ngoc Khuong)
 3. The user guide has no page on Android typing; should the keyboard page state what this changes
    for a user (for example that autocorrect edits are sent as deletes and retyping)? (Lam Ngoc Khuong)
+4. After a key toolbar Backspace or Enter, the kept word is stale, so the next suggestion edit may
+   delete or retype the wrong characters (`pwa/src/utils/terminal-bridge.ts:89`,
+   `pwa/src/utils/android-input.ts:91-97`). Should toolbar keys reset or update the kept word? (Lam
+   Ngoc Khuong)

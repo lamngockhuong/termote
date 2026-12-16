@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Device pairing
@@ -67,14 +67,19 @@ itself works is in [authentication.md](authentication.md).
   (`server/device_pairing.go:137`).
 - The device is named by the code's name, else the name typed on the form, else its browser
   ("iPhone Safari") (`server/pair_page.go:134`).
-- A browser already signed in with the password or as a full device is refused with 409 "This browser is
-  already signed in. Log out first to pair it as another device." A view-only device may pair again; its
-  old device is then revoked (`server/serve.go:1759`, `server/serve.go:1804`).
+- The POST is refused with 403 when it is cross-site and with 415 when it is not form-encoded, before
+  anything is counted (`server/serve.go:1739-1746`, `server/login.go:133`).
+- A browser already signed in with the password or as a full device, or whose cookies name more than one
+  live device with none chosen, is refused with 409 "This browser is already signed in. Log out first to
+  pair it as another device." A view-only device may pair again; its old device is then revoked
+  (`server/serve.go:1754-1759`, `server/serve.go:1804`).
 - With no code waiting, a guess answers "Wrong or expired code." and is not counted
-  (`server/serve.go:1763`). Otherwise wrong codes are rate limited per client by a limiter separate from
-  the password's: past the limit, 429 "Too many wrong codes. Wait a minute and try again."
-  (`server/serve.go:1771`, `server/device_routes.go:22`).
-- A code is gone once tried, whether the pairing then succeeds or not (`server/device_pairing.go:103`).
+  (`server/serve.go:1763`). Otherwise wrong codes are rate limited by a limiter separate from the
+  password's, with the same limits (5 per client, 20 per IPv6 /64, 30 shared, per minute) but never keyed
+  by a tailnet login: past the limit, 429 "Too many wrong codes. Wait a minute and try again."
+  (`server/serve.go:1541-1544`, `server/serve.go:1768-1771`, `server/device_routes.go:22`).
+- A wrong guess uses up no code. The right code is gone once redeemed, whether the device is then added
+  or not (`server/device_pairing.go:103-118`).
 - At most 50 devices are paired; past that, 409 "Too many paired devices. Revoke one, then ask for a new
   code." (`server/device_store.go:32`, `server/serve.go:1788`). A code whose maker was revoked meanwhile
   answers "This code is no longer valid. Ask for a new code." (`server/serve.go:1792`).
@@ -94,8 +99,11 @@ itself works is in [authentication.md](authentication.md).
 
 - `termote devices` prints id, name, role, paired, last used, valid until (`never`, a date, or
   `expired`) and paired by (`server/cli_devices.go:334`). "Paired by" reads "the password (kept when a
-  browser signs out)", "a signed-in browser (<id>)", the pairing device's name, or "a removed device"
-  (`server/cli_devices.go:374`).
+  browser signs out)", "unknown" (a record from before it was kept), "a signed-in browser (<id>)", the
+  pairing device's name, or "a removed device" (`server/cli_devices.go:374-381`).
+- Settings > Devices & sign-in shows each device's role and last use, where it came from, and its time
+  limit or "Expired"; Revoke asks first, naming the devices it takes along and warning for a full device
+  (`pwa/src/components/devices-section.tsx:43-68`, `:195-198`, `:274-284`).
 
 ### Revoking, and the cascade
 
@@ -118,20 +126,20 @@ itself works is in [authentication.md](authentication.md).
 ```mermaid
 stateDiagram-v2
     [*] --> CodeWaiting: pair (CLI or Settings)
-    CodeWaiting --> [*]: 5 minutes pass, tried once, or maker revoked
+    CodeWaiting --> [*]: 5 minutes pass, redeemed, or maker revoked
     CodeWaiting --> Paired: right code on /pair
     Paired --> [*]: revoked (itself or its parent), Log out, time limit, password changed
 ```
 
 ## Permissions
 
-| Role                                | May                                                               | May not                                                                 |
-| ----------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Password (session, Basic auth, CLI) | Pair `view` or `full`, any limit or none; list; revoke any device | N/A                                                                     |
-| Full paired device                  | Pair `view` within its own limit; list; revoke devices            | Pair `full` (`server/device_routes.go:401`)                             |
-| View-only paired device             | Log out (revokes itself)                                          | Pair, list, revoke: 403 `view_only` (`server/device_routes.go:382`)     |
-| Not signed in                       | Open `/pair` and type a code                                      | Anything else                                                           |
-| `--no-auth` server                  | N/A                                                               | Pairing routes answer 501 `unsupported` (`server/device_routes.go:364`) |
+| Role                                | May                                                                                                                           | May not                                                                 |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Password (session, Basic auth, CLI) | Pair `view` or `full`, any limit or none; list; revoke any device                                                             | N/A                                                                     |
+| Full paired device                  | Pair `view` within its own limit; list; revoke any device, with no check on who paired it (`server/device_routes.go:449-466`) | Pair `full` (`server/device_routes.go:401`)                             |
+| View-only paired device             | Log out (revokes itself)                                                                                                      | Pair, list, revoke: 403 `view_only` (`server/device_routes.go:382`)     |
+| Not signed in                       | Open `/pair` and type a code                                                                                                  | Anything else                                                           |
+| `--no-auth` server                  | N/A                                                                                                                           | Pairing routes answer 501 `unsupported` (`server/device_routes.go:364`) |
 
 A view-only device holds at most 2 open terminals (`server/stream.go:130`). What else it can and cannot
 see is listed in `website/src/content/docs/usage/devices.mdx` ("View only").
@@ -148,8 +156,9 @@ see is listed in `website/src/content/docs/usage/devices.mdx` ("View only").
 | Maker revoked                       | N/A        | `creator_gone` (`server/device_store.go:72`)                               |
 | Unknown id on revoke                | `{id}`     | `unknown_device` (`server/device_store.go:67`)                             |
 
-The PWA maps these codes to its own strings under `settings.pair.*`
-(`pwa/src/components/pair-device-sheet.tsx:104`).
+The PWA maps `too_many_codes`, `invalid_name`, `view_only`, `full_needs_password`, `creator_gone` and
+`invalid_validity` to strings of their own under `settings.pair.*`; any other code shows
+`settings.pair.failed` (`pwa/src/components/pair-device-sheet.tsx:100-118`).
 
 ## Data touched
 
@@ -157,8 +166,9 @@ The PWA maps these codes to its own strings under `settings.pair.*`
   In the container they live in the `termote-state-<uid>` volume
   (`website/src/content/docs/usage/devices.mdx:88`).
 - Waiting codes: memory only.
-- `audit:` lines `pair-code`, `pair`, `revoke`, `device-expired` (`server/device_routes.go:415`,
-  `server/serve.go:1799`).
+- `audit:` lines `pair-code` (`server/device_routes.go:415`), `pair` (`server/serve.go:1799`), `revoke`
+  (`server/device_routes.go:465`, `server/serve.go:1804`, `server/serve.go:1835`), `device-expired`
+  (`server/device_routes.go:121`) and `device-gone` (`server/device_routes.go:54`).
 
 ## Known limits
 
@@ -174,6 +184,6 @@ The PWA maps these codes to its own strings under `settings.pair.*`
 - A server restart forgets every waiting code (`server/device_pairing.go:13`), but
   `website/src/content/docs/usage/devices.mdx` says only that a code "works once and expires after 5
   minutes". Should the user doc say a restart ends it too? Who answers: Lam Ngoc Khuong.
-- The Settings list of paired devices was not read line by line here; which columns it shows is taken
-  from `devices.mdx:35`, not from the code. Should this spec cite the PWA list too? Who answers: Lam Ngoc
-  Khuong.
+- A full paired device can revoke any device, including a full one the password paired and the desktop
+  app's (`server/device_routes.go:449-466`), while it may not sign a browser out. Is that intended? Who
+  answers: Lam Ngoc Khuong.

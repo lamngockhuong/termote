@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Settings
@@ -22,16 +22,18 @@ Related: [appearance.md](appearance.md), [interface-language.md](interface-langu
 [virtual-keyboard.md](virtual-keyboard.md), [paste.md](paste.md), [chat-view.md](chat-view.md),
 [files-and-changes.md](files-and-changes.md), [plan-limits.md](plan-limits.md),
 [claude-code-questions.md](claude-code-questions.md), [device-pairing.md](device-pairing.md),
-[desktop-app.md](desktop-app.md), [machines.md](machines.md), [self-update.md](self-update.md).
+[desktop-app.md](desktop-app.md), [machines.md](machines.md), [self-update.md](self-update.md),
+[notifications.md](notifications.md), [prompt-templates.md](prompt-templates.md),
+[command-palette-and-shortcuts.md](command-palette-and-shortcuts.md), [terminal-stream.md](terminal-stream.md).
 
 ## Where it is reached
 
-| Entry point                                        | Who                      | Note                                                                                                                      |
-| -------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| More (⋯) menu in the header → **Settings**         | Any user                 | Opens at the last group, or the first (`pwa/src/App.tsx:3166-3169`, `pwa/src/components/settings-menu.tsx:202`)           |
-| Command palette: open Settings, Devices, Shortcuts | Any user, keyboard       | Each command can also take a key of its own (`pwa/src/utils/app-commands.ts:359-391`, `pwa/src/utils/shortcuts.ts:40-42`) |
-| Address `#/settings/updates`                       | A machine's update badge | Opens Settings at About, then drops the address so a reload does not reopen it (`pwa/src/App.tsx:1143-1151`)              |
-| Welcome screen next actions                        | First visit              | Open Settings at Notifications or Devices (`pwa/src/components/welcome-host.tsx:144-150`)                                 |
+| Entry point                                        | Who                      | Note                                                                                                                                                                                                                                   |
+| -------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| More (⋯) menu in the header → **Settings**         | Any user                 | On desktop opens at the last group shown (Appearance the first time); on a phone, at the list of groups (`pwa/src/components/settings-modal.tsx:1171-1182`, `pwa/src/components/settings-modal.tsx:1146`, `pwa/src/App.tsx:3166-3169`) |
+| Command palette: open Settings, Devices, Shortcuts | Any user, keyboard       | Each command can also take a key of its own (`pwa/src/utils/app-commands.ts:359-391`, `pwa/src/utils/shortcuts.ts:40-42`)                                                                                                              |
+| Address `#/settings/updates`                       | A machine's update badge | Opens Settings at About, then drops the address so a reload does not reopen it (`pwa/src/App.tsx:1143-1151`)                                                                                                                           |
+| Welcome screen next actions                        | First visit              | Open Settings at Notifications or Devices (`pwa/src/components/welcome-host.tsx:144-150`)                                                                                                                                              |
 
 ## Behaviour
 
@@ -53,55 +55,50 @@ The groups come in four runs. Only the two middle runs have a heading: **Agents*
 **Connections** (`pwa/src/components/settings-modal.tsx:1076-1085`). A group shows only where it can do
 something:
 
-| Group (as shown)         | Run         | Shown when                                                    | Source                               |
-| ------------------------ | ----------- | ------------------------------------------------------------- | ------------------------------------ |
-| Appearance               | first       | Always                                                        | `:1434`                              |
-| Sidebar & tabs           | first       | Always                                                        | `:1517`                              |
-| Chat                     | first       | Always                                                        | `:1679`                              |
-| Terminal                 | first       | Always                                                        | `:1824`                              |
-| Keyboard                 | first       | Always                                                        | `:1903`                              |
-| Shortcuts                | first       | Desktop layout (the app's commands are passed in)             | `:1964-1965`, `pwa/src/App.tsx:3823` |
-| Notifications            | first       | Always                                                        | `:1978`                              |
-| Files                    | first       | Always                                                        | `:2067`                              |
-| Usage                    | Agents      | Always                                                        | `:2135`                              |
-| Claude Code questions    | Agents      | Device has full rights                                        | `:2195-2196`                         |
-| Prompt templates         | Agents      | Server offers templates                                       | `:2210-2211`, `pwa/src/App.tsx:3819` |
-| Tasks                    | Agents      | Full rights, and the server offers tasks                      | `:2224-2225`                         |
-| Skills                   | Agents      | Desktop app only                                              | `:2275-2276`                         |
-| Termote on this computer | Connections | Desktop app only                                              | `:2288-2290`                         |
-| Machines                 | Connections | Desktop app only                                              | `:2312-2313`                         |
-| Devices & sign-in        | Connections | Paired devices or sign-ins can be listed here, or desktop app | `:2327-2331`                         |
-| Desktop app              | Connections | Desktop app only                                              | `:2388-2389`                         |
-| Data                     | last        | Always                                                        | `:2403-2404`                         |
-| About                    | last        | Updates are known, or the welcome screen or tour can open     | `:2429-2430`                         |
+| Group (as shown)         | Run         | Shown when                                                                                                        | Source                                                          |
+| ------------------------ | ----------- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Appearance               | first       | Always                                                                                                            | `:1434`                                                         |
+| Sidebar & tabs           | first       | Always                                                                                                            | `:1517`                                                         |
+| Chat                     | first       | Always                                                                                                            | `:1679`                                                         |
+| Terminal                 | first       | Always                                                                                                            | `:1824`                                                         |
+| Keyboard                 | first       | Always                                                                                                            | `:1903`                                                         |
+| Shortcuts                | first       | Desktop layout with a mouse or trackpad; see [command-palette-and-shortcuts.md](command-palette-and-shortcuts.md) | `:1964-1965`, `pwa/src/App.tsx:447-449`, `pwa/src/App.tsx:3823` |
+| Notifications            | first       | Always; see [notifications.md](notifications.md)                                                                  | `:1978`                                                         |
+| Files                    | first       | Always                                                                                                            | `:2067`                                                         |
+| Usage                    | Agents      | Always                                                                                                            | `:2135`                                                         |
+| Claude Code questions    | Agents      | Device has full rights                                                                                            | `:2194-2196`                                                    |
+| Prompt templates         | Agents      | Server offers templates; see [prompt-templates.md](prompt-templates.md)                                           | `:2209-2211`, `pwa/src/App.tsx:3819`                            |
+| Tasks                    | Agents      | Full rights, and the server offers tasks or user tasks                                                            | `:2223-2225`, `pwa/src/App.tsx:3820-3821`                       |
+| Skills                   | Agents      | Desktop app only                                                                                                  | `:2274-2276`                                                    |
+| Termote on this computer | Connections | Desktop app only                                                                                                  | `:2288-2290`                                                    |
+| Machines                 | Connections | Desktop app only                                                                                                  | `:2312-2313`                                                    |
+| Devices & sign-in        | Connections | Paired devices or sign-ins can be listed here, or the desktop app with sign-in on                                 | `:2328-2331`, `pwa/src/App.tsx:3825`                            |
+| Desktop app              | Connections | Desktop app only                                                                                                  | `:2387-2389`                                                    |
+| Data                     | last        | Always                                                                                                            | `:2403-2404`                                                    |
+| About                    | last        | Always (the app always passes update state); its welcome and tour buttons only outside a focus window             | `:2428-2430`, `pwa/src/App.tsx:3828-3845`                       |
 
 All sources in the table are `pwa/src/components/settings-modal.tsx` unless named. The group names
-come from `pwa/src/i18n/messages/en/settings.ts:52-68`.
+come from `settings.group.*` in `pwa/src/i18n/messages/en/settings.ts` (`:56-68`, `:209`, `:448`, `:996`,
+`:1083`, `:1178`), and Terminal, Files and Tasks from `common.terminal`, `common.files` and `common.tasks`
+(`pwa/src/i18n/messages/en/common.ts:10-14`).
 
 ### Search and keys
 
-- The search box finds a setting by its title, its hint or extra keywords; the text is compared in
-  lower case without diacritics (`pwa/src/utils/text-fold.ts:1-13`). In the Vietnamese app a word
-  matches in Vietnamese or in English (`pwa/src/components/settings-search.tsx:45-53`).
+- The search box finds a setting by its title, its keywords, its group's title or keywords, or its
+  hint; a match on a group's title shows the whole group. The text is compared in lower case without
+  diacritics (`pwa/src/components/settings-row.tsx:45-50`, `pwa/src/components/settings-modal.tsx:426-429`,
+  `pwa/src/utils/text-fold.ts:1-13`). In the Vietnamese app a title or keyword matches in Vietnamese or in
+  English; a hint matches only in the app's language (`pwa/src/components/settings-search.tsx:47-53`).
 - On desktop with a mouse, the box has focus when Settings opens, unless Settings opened at a group
   (`pwa/src/components/settings-modal.tsx:2552-2557`). Ctrl+F (⌘F on Apple platforms), or `/` typed
   outside a field, moves focus to the box (`:160-173`, `:1256-1263`).
 - Esc first closes an open row hint, then empties a search that shows results, then closes Settings
   (`:1265-1287`). On a phone, Back inside a group returns to the list (`:1231-1242`, `:1295-1301`).
 
-### Settings that belong to no other area
+### Settings owned by other specs
 
-- **Session poll interval** (Sidebar & tabs): how often the session list is fetched from the
-  server. Choices are 3 s, 5 s, 10 s, 15 s, 30 s, 1 min, 2 min and 5 min; the default is 5 s
-  (`pwa/src/hooks/use-settings.ts:182-187`, `pwa/src/components/settings-modal.tsx:1652-1673`). The
-  list is fetched every interval, skipped while a fetch is still running
-  (`pwa/src/hooks/use-local-sessions.ts:645-653`). The same value is passed to other polled parts,
-  such as the plan limits chip (`pwa/src/App.tsx:2988-3000`, `:3120-3148`). See [connection-and-sync.md](connection-and-sync.md).
-- **Disable right-click menu** (Terminal): on by default. When on, the browser's context menu is
-  blocked over the terminal; when off, it opens there (`pwa/src/hooks/use-settings.ts:344`,
-  `pwa/src/components/terminal-view.tsx:1211-1226`). Over the rest of the app the browser menu is
-  always blocked, except in a text field, on a link or image, in a region marked to keep it, and over
-  selected text (`pwa/src/utils/context-menu-guard.ts:1-27`, `pwa/src/main.tsx:31`).
+- **Session poll interval** (Sidebar & tabs): see [connection-and-sync.md](connection-and-sync.md).
+- **Disable right-click menu** (Terminal): see [terminal-stream.md](terminal-stream.md).
 
 ### Where preferences are kept
 
@@ -113,7 +110,7 @@ other tabs of the same browser pick it up through the `storage` event:
 | `termote-settings`   | One JSON object with every other setting       | `pwa/src/hooks/use-settings.ts:83`, `:532-545`, `:601-607` |
 | `termote-theme`      | Light, dark or system                          | `pwa/src/contexts/theme-context.tsx:31`, `:56-79`          |
 | `terminal-font-size` | Terminal font size, as text                    | `pwa/src/hooks/use-font-size.ts:7`, `:36-58`               |
-| `termote-shortcuts`  | Keyboard shortcuts changed from their defaults | `pwa/src/utils/shortcuts.ts:24`                            |
+| `termote-shortcuts`  | Keyboard shortcuts changed from their defaults | `pwa/src/hooks/use-shortcuts.ts:24`, `:53-82`              |
 
 - Every value is checked when it is read. A missing, unknown or out-of-range value reads as that
   setting's default, and a key written by a newer version is kept as it is
@@ -124,8 +121,9 @@ other tabs of the same browser pick it up through the `storage` event:
   `fitPaneToDevice` is the exception: its default is on with a mouse or trackpad and off with touch
   (`:438-442`, `:486`).
 - A few settings are markers or device choices that never leave the browser: the welcome version
-  seen, the language notice, the localhost notice, notifications, the app badge, the GPU renderer,
-  fitting the pane, and the modes agents start in (`pwa/src/hooks/use-settings.ts:410-432`). See
+  seen, the language notice, the localhost notice, notifications, when a finished turn notifies
+  (`notifyDone`), in-app alerts (`inAppAlerts`), the app badge, the GPU renderer, fitting the pane, and the
+  modes agents start in (`pwa/src/hooks/use-settings.ts:410-432`). See
   [settings-export-and-proposals.md](settings-export-and-proposals.md).
 
 ## Permissions
@@ -138,10 +136,9 @@ other tabs of the same browser pick it up through the `storage` event:
 
 ## Validation and messages
 
-Each setting's checks are listed in its area's spec. The poll interval accepts only the listed
-choices (`pwa/src/hooks/use-settings.ts:185-187`). Row titles and hints come from
-`pwa/src/i18n/messages/en/settings.ts`; for example `settings.poll`, `settings.pollDesc`,
-`settings.contextMenu`, `settings.contextMenuDesc` (`:297-298`, `:480-483`).
+Each setting's checks are listed in its area's spec. Row titles and hints come from
+`pwa/src/i18n/messages/en/settings.ts`; for example `settings.poll`, `settings.pollDesc` (`:480-481`) and
+`settings.contextMenu`, `settings.contextMenuDesc` (`:297-298`).
 
 ## Data touched
 
@@ -152,8 +149,13 @@ Only the browser's `localStorage` keys above. The server never stores a browser'
 
 - Settings are per browser and per origin: the same server opened under another host name or port
   starts from the defaults.
-- Writing `termote-settings` has no guard for blocked storage, unlike the theme and font size writes
-  (`pwa/src/hooks/use-settings.ts:601-607` against `pwa/src/contexts/theme-context.tsx:72-78`).
+- A write that storage refuses (quota full, storage blocked) changes nothing and tells the user nothing.
+  `termote-settings` is written with no guard: the setting keeps its old value, and the error escapes the
+  click handler to the console only (`pwa/src/hooks/use-settings.ts:601-607`, `:613-625`). The theme and font
+  size writes swallow the error and re-read storage, so the choice does not stick either
+  (`pwa/src/contexts/theme-context.tsx:72-79`, `pwa/src/hooks/use-font-size.ts:51-58`). Shortcuts keep the
+  change in memory until the page reloads (`pwa/src/hooks/use-shortcuts.ts:69-82`). Read from the code, not
+  tried on a device.
 
 ## Open questions
 
@@ -164,6 +166,5 @@ Only the browser's `localStorage` keys above. The server never stores a browser'
    `pwa/src/utils/files-persist.ts:606-610`). Which is intended? — Lam Ngoc Khuong
 2. The user doc says search finds a setting "in English or Vietnamese"
    (`website/src/content/docs/usage/settings.mdx:17-18`); in the English app only English words match
-   (`pwa/src/components/settings-search.tsx:45-53`). Is that intended? — Lam Ngoc Khuong
-3. When `localStorage` refuses a write (quota full, storage blocked), does changing a setting fail
-   with an error the user sees, or silently? Not verified on a device. — Lam Ngoc Khuong
+   (`pwa/src/components/settings-search.tsx:47-53`). Is that intended? — Lam Ngoc Khuong
+3. Should a refused settings write (see Known limits) tell the user? — Lam Ngoc Khuong

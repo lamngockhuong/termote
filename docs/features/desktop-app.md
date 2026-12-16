@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Desktop app
@@ -19,14 +19,14 @@ running the server's own CLI.
 
 ## Where it is reached
 
-| Entry point                                                              | Who                    | Note                                                                                                        |
-| ------------------------------------------------------------------------ | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
-| The app's main window                                                    | The computer's user    | The PWA's desktop build, served from the app (`desktop/internal/core/proxy.go:21`)                          |
-| Tray icon (Windows, Linux with a tray host), Dock (macOS)                | The computer's user    | Opens the window again (`desktop/main.go:398`)                                                              |
-| Native notifications                                                     | The computer's user    | Agents waiting or done (`desktop/main.go:1638`)                                                             |
-| `termote desktop-link`                                                   | The app, never by hand | One long-lived process per target (`server/cli_desktop_link.go:22`)                                         |
-| The server's desktop socket                                              | `desktop-link` only    | `<stateDir>/run/<port>.desktop.sock`, a named pipe on Windows (`server/desktop_socket.go:10`)               |
-| Settings > Termote on this computer, Machines, Logs, Skills, Desktop app | The app's user         | Shown only in the desktop build (`docs/key-files.md` rows for `server-section.tsx`, `machines-section.tsx`) |
+| Entry point                                                              | Who                    | Note                                                                                                                                                                                                                    |
+| ------------------------------------------------------------------------ | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The app's main window                                                    | The computer's user    | The PWA's desktop build, served from the app (`desktop/internal/core/proxy.go:21`)                                                                                                                                      |
+| Tray icon (Windows, Linux with a tray host), Dock (macOS)                | The computer's user    | Opens the window again (`desktop/main.go:398`, `desktop/README.md:11-16`)                                                                                                                                               |
+| Native notifications                                                     | The computer's user    | Agents waiting or done (`desktop/main.go:1638`)                                                                                                                                                                         |
+| `termote desktop-link`                                                   | The app, never by hand | One long-lived process per target (`server/cli_desktop_link.go:22`)                                                                                                                                                     |
+| The server's desktop socket                                              | `desktop-link` only    | `<stateDir>/run/<port>.desktop.sock`, a named pipe on Windows (`server/desktop_socket.go:10`)                                                                                                                           |
+| Settings > Termote on this computer, Machines, Logs, Skills, Desktop app | The app's user         | Shown only in the desktop build (`docs/key-files.md:122`, `:127`; `pwa/src/components/logs-section.tsx:26-30`, `pwa/src/components/skills-section.tsx:33-37`, `pwa/src/components/agent-start-flags-section.tsx:22-25`) |
 
 ## Behaviour
 
@@ -58,11 +58,16 @@ running the server's own CLI.
   `desktop/internal/core/autopair.go:56`, `desktop/internal/core/autopair.go:160`).
 - The name is "Desktop (<computer>)" from the host name, or plain "Desktop" when the CLI refuses it
   (`desktop/internal/core/device_name.go:24`, `desktop/internal/core/autopair.go:198`).
-- At most 3 codes per 30 seconds per target are minted automatically; a full device list maps to
-  `auto_too_many_devices` (`desktop/internal/core/autopair.go:38`, `desktop/internal/core/autopair.go:181`).
+- Per target, at most one code is minted every 30 seconds and 3 per launch (past them `auto_limit`; a user's
+  press of "Pair automatically" resets the count once), and attempts start at least 2 seconds apart
+  (`auto_wait`); a full device list maps to `auto_too_many_devices` (`desktop/internal/core/autopair.go:26-42`,
+  `desktop/internal/core/autopair.go:126-137`, `desktop/internal/core/autopair.go:181`).
 - After Log out, a revoke or a new password, the app does not pair again on its own: its sign-in page
   offers "Pair automatically", with the manual form behind it (`desktop/internal/core/autopair.go:22`,
-  `desktop/README.md:194`). The app never revokes a device itself (`desktop/internal/core/autopair.go:28`).
+  `desktop/README.md:194`). The one exception: when a start-option change made in the app signed every
+  device out, the app pairs again by itself, as a press would, trying up to 5 times while the server comes
+  back (`desktop/internal/core/autopair.go:323-347`, `desktop/server.go:299`). The app never revokes a
+  device itself (`desktop/internal/core/autopair.go:28`).
 - The header menu has no Log out in the desktop app; sign-out is in Settings > Devices & sign-in
   (`pwa/src/App.tsx:3174`, `pwa/src/App.tsx:3176`). Pairing rules are in [device-pairing.md](device-pairing.md).
 
@@ -86,10 +91,13 @@ running the server's own CLI.
   `restart` when a service is registered, else `start` with the saved options, else
   `start --web=false [--mux=<chosen>]` (`desktop/internal/core/server_control.go:1`,
   `desktop/internal/core/server_control.go:296`).
-- Server options change only through `restart` (with a `--dry-run --json` check first)
-  (`desktop/internal/core/start_options.go:469`).
-- Only one change of a target runs at a time (web access, updates, server actions)
-  (`desktop/internal/core/opgate.go`, per `docs/key-files.md:115`).
+- Server options change through `restart <flags>` when a service is registered (it keeps the service's
+  PATH), else `start <flags>` with the PATH read from the user's shell, after a `--dry-run --json` check
+  and a native dialog (`desktop/internal/core/start_options.go:20-32`,
+  `desktop/internal/core/start_options.go:534-541`).
+- One kind of operation holds a target at a time: web access, update, server actions, install, options,
+  machines, logs, skills. A second kind is refused with `busy`; holds of the same kind may overlap
+  (`desktop/internal/core/opgate.go:9-39`).
 - Every command and flag the app may run is listed in `desktop/internal/core/cli_contract.txt`; a server
   test checks each against `termote help` (`desktop/internal/core/cli_contract.txt:1`).
 
@@ -106,14 +114,48 @@ running the server's own CLI.
 - **Notifications and badge:** native notifications for waiting and finished agents, answerable from the
   notification on some platforms, and the waiting count on the icon (`desktop/main.go:326`,
   `desktop/main.go:1638`; details per platform in `desktop/README.md:18`).
-- **Closing the window** hides it and the app keeps running, unless Settings > Desktop app turns that off
-  (`desktop/windows.go:495`).
+- **Closing the window** hides it and the app keeps running, unless Settings > Desktop app turns that off;
+  on Linux without a tray host closing always quits, since nothing could show it again
+  (`desktop/windows.go:495`, `desktop/README.md:11-16`).
 - **Updates:** Settings > About learns of a newer Termote from the target's `termote update --check
   --json`, never from GitHub; the app runs `termote update` itself after a native dialog, and updates its
   own binary separately (`desktop/internal/core/release.go:13`, `desktop/internal/core/updater.go:349`,
   `desktop/README.md:200`). See [self-update.md](self-update.md).
 - **Machines:** added and removed through the CLI's consent flags; see [machines.md](machines.md)
   (`desktop/internal/core/cli_contract.txt:16`).
+
+### Platform features
+
+- **Keep awake:** while at least one agent of the target's own server works, the app holds the OS's "no
+  idle sleep" (the display may still turn off, a closed lid still sleeps). It reads only the agents'
+  statuses from the snapshot every 15 s and at once when an agent stops; two choices in the menu and
+  Settings change it (`desktop/internal/core/awake.go:11-19`, `desktop/internal/core/awake.go:40`,
+  `desktop/awake.go:11-41`).
+- **Global shortcuts:** two fixed actions on keys the user picks in Settings > Desktop app: show or hide the
+  main window, and bring it forward to open the next waiting agent. A key another app holds gets a notice
+  (`desktop/shortcuts.go:9-33`).
+- **Autostart:** off until turned on in Settings > Desktop app. It writes one registration of a fixed name
+  in the user's own profile (Windows `HKCU\...\Run` value, Linux `~/.config/autostart`, macOS a
+  LaunchAgent, the Microsoft Store copy its StartupTask), whose command is the app's own path and a fixed
+  flag; the state is read from the OS each time (`desktop/internal/core/autostart.go:13-27`).
+- **More windows:** Go opens extra windows on a link of the app when the page asks (`POST /desktop/window`);
+  the webview never opens one itself (`desktop/windows.go:18-20`, `desktop/windows.go:597-614`).
+- **Interface size:** one zoom level for every window, kept in the app's settings and changed by keys, the
+  View menu or Settings > Desktop app; full screen is per window and not kept (`desktop/zoom.go:10-20`).
+- **`termote://` links:** a link reaches the app from its command line, from another launch, or from macOS's
+  Apple event; it waits at most a short hold until a target is open, opens only over the app's own start
+  page, and a link to another target asks first (`desktop/deep_link.go:15-25`).
+- **Single instance:** a second launch hands over to the running copy (showing its window, or passing its
+  link); a launch at login ends quietly when a copy runs; a copy that does not answer is reported
+  (`desktop/instance.go:13-49`).
+- **Logs:** Settings > Termote on this computer > Logs reads the end of the server logs with the target's
+  CLI; they can be followed, saved with the system dialog, or emptied after a native dialog
+  (`pwa/src/components/logs-section.tsx:26-30`).
+- **Agent start flags:** Settings > Desktop app keeps extra flags each agent starts with, saved on the
+  target's server, which takes the change only over its desktop socket
+  (`pwa/src/components/agent-start-flags-section.tsx:22-25`).
+- **Skills:** Settings > Skills installs or removes the orchestrator skill for Claude Code and Codex on the
+  target with its CLI (`pwa/src/components/skills-section.tsx:33-37`).
 
 ## States
 
@@ -139,7 +181,7 @@ stateDiagram-v2
 ## Validation and messages
 
 N/A as identifiers: the app's messages are its own strings in `desktop/internal/core/native_text.go`, in
-English and Vietnamese (`desktop/internal/core/native_text.go:174`, `desktop/internal/core/native_text.go:404`).
+English and Vietnamese (`desktop/internal/core/native_text.go:13-14`, `desktop/internal/core/native_text.go:265`).
 
 ## Data touched
 
@@ -151,14 +193,13 @@ English and Vietnamese (`desktop/internal/core/native_text.go:174`, `desktop/int
 
 - Only a native server can be reached; `desktop-link` needs a saved config (`server/cli_desktop_link.go:42`).
 - A WSL target in NAT mode has no address a phone reaches (`desktop/internal/core/phone.go:30`).
-- Most platform-specific behaviour (autostart, keep awake, global shortcuts, self-update swap) is described
-  only in `desktop/README.md` and not repeated here.
+- The app's self-update swap and the per-platform notification details are described in
+  `desktop/README.md`, not here.
+- `CLAUDE.md` says the desktop app "changes options only through" `restart`; it also runs `start` whenever
+  no service is registered (`desktop/internal/core/start_options.go:534-541`,
+  `desktop/internal/core/server_control.go:26-28`).
 
 ## Open questions
 
-- This spec covers how the app reaches and changes the server; the platform features in `desktop/README.md`
-  (notification answers, keep awake, global shortcuts, autostart, self-update) were not traced to code
-  line by line. Should they get their own specs? Who answers: Lam Ngoc Khuong.
-- `CLAUDE.md` says the desktop app "changes options only through" `restart`, but the app also runs `start`
-  when no service is registered (`desktop/internal/core/server_control.go:314`). Is the CLAUDE.md line
-  meant for options only, not the first start? Who answers: Lam Ngoc Khuong.
+- Should the platform features above (keep awake, shortcuts, autostart, windows, links) each get a spec of
+  their own, or stay a section here? Who answers: Lam Ngoc Khuong.

@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Agent overview
@@ -17,14 +17,14 @@ history, its subagents and a log of every status change.
 
 ## Where it is reached
 
-| Entry point                                                  | Who                                      | Note                                                                                                                                 |
-| ------------------------------------------------------------ | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `#/overview` in the address                                  | Any signed-in device                     | A deep link the PWA recognises (`pwa/src/utils/deep-link.ts:147`, `pwa/src/utils/deep-link.ts:157`); see [deep-links](deep-links.md) |
-| The overview button in the sidebar or the header's view menu | Any signed-in device                     | Mapped in `docs/key-files.md`; not re-verified here                                                                                  |
-| `GET /api/mux/overview`                                      | The PWA, polled while the overview shows | `server/agent.go:623`, `server/agent_overview.go:134`                                                                                |
-| `GET /api/mux/overview?pane=<id>`                            | The header's usage chip for one pane     | `server/agent_overview.go:150`                                                                                                       |
-| `GET /api/mux/activity`                                      | The activity log and the History strip   | `server/mux.go:777`                                                                                                                  |
-| `termote agents list`                                        | An orchestrator agent                    | Reads the same overview route (`server/cli_agents.go:523`); see [orchestrator-agents-cli](orchestrator-agents-cli.md)                |
+| Entry point                                                                       | Who                                                                              | Note                                                                                                                                                                                                       |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `#/overview` in the address                                                       | Any signed-in device                                                             | A deep link the PWA recognises (`pwa/src/utils/deep-link.ts:147`, `pwa/src/utils/deep-link.ts:157`); see [deep-links](deep-links.md)                                                                       |
+| The overview button in the sidebar, or the Overview entry of the mobile view menu | Any signed-in device                                                             | `pwa/src/components/overview-button.tsx:37`, `pwa/src/components/session-sidebar.tsx:1451`; the menu entry `pwa/src/components/overview-button.tsx:85`                                                     |
+| `GET /api/mux/overview`                                                           | The PWA: the overview, the sidebar's plan-limits chip and the header status menu | `server/agent.go:623`, `server/agent_overview.go:134`; readers `pwa/src/components/overview-screen.tsx:144`, `pwa/src/components/plan-limits-chip.tsx:104`, `pwa/src/components/header-status-menu.tsx:54` |
+| `GET /api/mux/overview?pane=<id>`                                                 | The header's usage chip for one pane                                             | `server/agent_overview.go:150`                                                                                                                                                                             |
+| `GET /api/mux/activity`                                                           | The activity log and the History strip                                           | `server/mux.go:777`                                                                                                                                                                                        |
+| `termote agents list`                                                             | An orchestrator agent                                                            | Reads the same overview route (`server/cli_agents.go:523`); see [orchestrator-agents-cli](orchestrator-agents-cli.md)                                                                                      |
 
 The overview has two tabs, **Agents** and **Plan**. This document covers Agents. The Plan tab is the
 job ledger ([orchestrator-jobs](orchestrator-jobs.md)) and the orchestrators' questions
@@ -37,9 +37,14 @@ job ledger ([orchestrator-jobs](orchestrator-jobs.md)) and the orchestrators' qu
 
 ### Which agents get a card
 
-- When the server reads the overview, it takes every pane with an agent in the activity tracker's last
-  snapshot, at most 64 (`server/agent_overview.go:27`, `server/agent_overview.go:224`). It never reads
-  the panes itself. The tracker only learns of panes through snapshot reads that already run, so with
+- Every pane the PWA's session snapshot shows running an agent gets a card
+  (`pwa/src/utils/agent-cards.ts:18-29`, `pwa/src/components/overview-screen.tsx:245`). Agents, events
+  and jobs of workspaces hidden on this browser are left out
+  (`pwa/src/components/overview-screen.tsx:71-73`, `pwa/src/components/overview-screen.tsx:135-142`).
+- The server summarizes (last text, context, changes) at most 64 of those panes, in snapshot order,
+  taken from the activity tracker's last snapshot; a card past that has no summary
+  (`server/agent_overview.go:26-27`, `server/agent_overview.go:223`). The server never reads the panes
+  itself. The tracker only learns of panes through snapshot reads that already run, so with
   no page open, no push subscription and no agent followed, nothing is recorded
   (`server/agent_activity.go:11`).
 - With tmux and psmux only the active pane of each window is tracked, and the overview says so
@@ -47,8 +52,10 @@ job ledger ([orchestrator-jobs](orchestrator-jobs.md)) and the orchestrators' qu
 - One read is shared by every client for 2 seconds (`server/agent_overview.go:25`). Transcripts are
   read 4 at a time (`server/agent_overview.go:29`). A pane not read within 3 seconds answers
   `unavailable: ["transcript"]`, and the card shows that part as pending (`server/agent_overview.go:41`).
-- The PWA polls every 5 seconds while the overview shows, and every 1 second while account limits are
-  loading (`pwa/src/hooks/use-agent-overview.ts:12`, `pwa/src/hooks/use-agent-overview.ts:15`). A hidden
+- The PWA polls at the session list's refresh period from Settings (5 seconds by default) while the
+  overview shows, and every 1 second while plan limits are shown and an account is still loading
+  (`pwa/src/hooks/use-agent-overview.ts:12-18`, `pwa/src/hooks/use-agent-overview.ts:59-61`,
+  `pwa/src/hooks/use-agent-overview.ts:142`). A hidden
   page reads nothing (`pwa/src/hooks/use-agent-overview.ts:66`).
 
 ### What a card shows
@@ -71,8 +78,7 @@ job ledger ([orchestrator-jobs](orchestrator-jobs.md)) and the orchestrators' qu
 
 - Cards are ordered by status: blocked, then working, done and idle. A blocked agent that has waited
   longest comes first. In every other status, the agent that entered it most recently comes first.
-  A card without a time goes last (`pwa/src/utils/overview-order.ts:14`,
-  `pwa/src/utils/overview-order.ts:25`).
+  Within a status, a card without a time goes last (`pwa/src/utils/overview-order.ts:14-34`).
 - Each section after the blocked one gets a heading row before its first card. The blocked cards sit
   under the dialogs (`pwa/src/components/overview-screen.tsx:272`).
 - The filter (All, Needs you, Working) belongs to the overview alone, not the sidebar
@@ -89,7 +95,7 @@ job ledger ([orchestrator-jobs](orchestrator-jobs.md)) and the orchestrators' qu
 - After an answer, the card stays marked as answered until the user presses **Next**. Nothing moves
   on by itself, so a second tap cannot land on another agent's dialog (`pwa/src/utils/needs-me-queue.ts:3`,
   `pwa/src/utils/needs-me-queue.ts:121`). **Next** is disabled for 400 ms after the answered mark
-  shows (`pwa/src/components/needs-me-queue.tsx:24`).
+  shows (`pwa/src/components/needs-me-queue.tsx:24-26`).
 - A skipped dialog stays out while it lasts. **Show again** puts the skipped ones back at the end
   (`pwa/src/utils/needs-me-queue.ts:5`, `pwa/src/utils/needs-me-queue.ts:152`).
 - If a pane is still blocked 10 seconds after it was answered, it is waiting on a new dialog and comes
@@ -111,8 +117,8 @@ job ledger ([orchestrator-jobs](orchestrator-jobs.md)) and the orchestrators' qu
 
 ### Stopping an agent
 
-- A card shows **Stop** only when the device may stop the agent and the agent is working
-  (`pwa/src/components/agent-card.tsx:235`). The Stop names the signed cursor of the conversation the
+- A card shows **Stop** only when the device may stop the agent, the overview read the conversation's
+  cursor, and the agent is working (or a stop is under way) (`pwa/src/components/agent-card.tsx:235-238`). The Stop names the signed cursor of the conversation the
   card sums up, so it never reaches another session (`server/agent_overview.go:103`).
 - A Claude Code agent whose turn is done and only waits on background work has no Stop. Its card
   names what it waits for instead (`server/agent_overview.go:107`, `pwa/src/components/agent-card.tsx:233`).
@@ -126,6 +132,8 @@ job ledger ([orchestrator-jobs](orchestrator-jobs.md)) and the orchestrators' qu
 - For Claude Code and OpenCode the History also lists the session's subagents
   (`pwa/src/components/agent-card.tsx:214`). When the transcript cannot tell whether a subagent ended,
   one whose file has not changed for 10 minutes is taken as done (`server/agent_subagents.go:61`).
+  A subagent's conversation opens only for Claude Code, and never on a view-only device
+  (`pwa/src/components/overview-screen.tsx:751-757`).
 
 ### Activity log
 
@@ -155,11 +163,11 @@ to its new section without redrawing it (`pwa/src/components/overview-screen.tsx
 
 ## Permissions
 
-| Role               | May                                                                   | May not                                                                                                                                                                                                                      |
-| ------------------ | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Full device        | Read every card, answer dialogs, pick and message agents, stop agents | Read another server's data without going through [machines](machines.md)                                                                                                                                                     |
-| View-only device   | Read the cards, the queue and the activity log                        | Answer dialogs, pick agents, stop agents (`pwa/src/components/overview-screen.tsx:354`, `pwa/src/components/overview-screen.tsx:748`); see a hidden directory's changes or an account email (`server/agent_overview.go:171`) |
-| Cross-site request | Nothing                                                               | `GET /api/mux/overview` and `/api/mux/activity` refuse it with 403 (`server/agent_overview.go:140`, `server/mux.go:781`)                                                                                                     |
+| Role               | May                                                                   | May not                                                                                                                                                                                                                                                      |
+| ------------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Full device        | Read every card, answer dialogs, pick and message agents, stop agents | Read another server's data without going through [machines](machines.md)                                                                                                                                                                                     |
+| View-only device   | Read the cards, the queue and the activity log                        | Answer dialogs, pick agents, stop agents (`pwa/src/components/overview-screen.tsx:354`, `pwa/src/components/overview-screen.tsx:748`); see a hidden directory's changes or an account email (`server/agent_overview.go:171`, `server/agent_overview.go:183`) |
+| Cross-site request | Nothing                                                               | `GET /api/mux/overview` and `/api/mux/activity` refuse it with 403 (`server/agent_overview.go:140`, `server/mux.go:781`)                                                                                                                                     |
 
 The read guard itself lets every signed-in role read the overview (`server/auth_role.go:106`).
 
@@ -183,18 +191,16 @@ The browser keeps the last tab in `localStorage` (`pwa/src/components/overview-t
 
 ## Known limits
 
-- At most 64 agent panes get a card (`server/agent_overview.go:27`).
+- At most 64 agent panes get the server's summary; later ones get a card without it
+  (`server/agent_overview.go:27`, `server/agent_overview.go:223`).
 - Times start when the server first sees an agent. They are recorded only while something reads
   snapshots (`server/agent_activity.go:11`).
 - tmux and psmux show only the active pane of each window (`pwa/src/components/overview-screen.tsx:82`).
 
 ## Open questions
 
-- Lam Ngoc Khuong: the user doc says a phone reaches the overview from the header's view menu and a
-  desktop from a grid button in the sidebar (`website/src/content/docs/usage/overview.mdx`). This spec
-  did not verify those entry points in the code. Should they be stated as the product's entry points?
 - Lam Ngoc Khuong: `website/src/content/docs/usage/overview.mdx` gives `≥ 5 min ago` as the example of
   a first-seen age. The code adds `≥` from one minute (`pwa/src/components/agent-card.tsx:104`). Is the
   doc's example meant only as an illustration?
-- Lam Ngoc Khuong: is the 64-card cap (`server/agent_overview.go:27`) a product limit the user should
-  be told about? Today no doc mentions it.
+- Lam Ngoc Khuong: is the 64-pane summary cap (`server/agent_overview.go:27`) a product limit the user
+  should be told about? Today no doc mentions it.

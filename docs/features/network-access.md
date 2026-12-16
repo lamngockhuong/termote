@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Network access
@@ -21,14 +21,14 @@ refused. Starting and saving options is in [server-lifecycle](server-lifecycle.m
 
 ## Where it is reached
 
-| Entry point                                | Who                | Note                                                                                  |
-| ------------------------------------------ | ------------------ | ------------------------------------------------------------------------------------- |
-| `termote start` / `restart` options        | The machine's user | Parsed in `server/cli_start.go:82-136`, checked in `:196-233`                         |
-| `termote container up` options             | Same               | `server/cli_container.go:96-146`, `:150-257`; see [container-mode](container-mode.md) |
-| Host check on every request                | Nobody (server)    | `server/guard.go:117-143`                                                             |
-| Local-user check on every local connection | Nobody (server)    | `server/peer_user_listener.go:13-21`                                                  |
-| Tailscale mapping at server start and stop | Nobody (server)    | `server/tailscale.go:86-137`                                                          |
-| `termote status`, `panel`                  | The machine's user | Show the addresses and the Cloudflare Access check (`server/cli_start.go:1687-1717`)  |
+| Entry point                                | Who                | Note                                                                                                              |
+| ------------------------------------------ | ------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `termote start` / `restart` options        | The machine's user | Parsed in `server/cli_start.go:82-136`, checked in `:196-233`                                                     |
+| `termote container up` options             | Same               | `server/cli_container.go:96-146`, `:150-257`; see [container-mode](container-mode.md)                             |
+| Host check on every request                | Nobody (server)    | `server/guard.go:117-143`                                                                                         |
+| Local-user check on every local connection | Nobody (server)    | `server/peer_user_listener.go:13-21`                                                                              |
+| Tailscale mapping at server start and stop | Nobody (server)    | `server/tailscale.go:86-137`                                                                                      |
+| `termote status`, `panel`                  | The machine's user | Show the addresses and the Cloudflare Access check (`server/cli_start.go:1687-1717`, `server/cli_panel.go:24-34`) |
 
 All of these options are saved and kept until changed, like every start option
 (`cli_start.go:138-191`).
@@ -72,6 +72,9 @@ Termote publishes `http://127.0.0.1:<port>` at `https://<host>:<port>` with
   remove it the same way (`tailscale.go:236-258`; `cli_start.go:706-708`, `:1457-1459`).
 - **Value check.** `host[:port]`, else "invalid --tailscale" (`tailscale.go:260-270`).
 - `--no-tailscale` drops it; giving both is refused (`cli_start.go:120-122`).
+- **Tailscale stopped.** When the mapping already exists but Tailscale is not running, `start` only warns
+  that the address "answers once you run: tailscale up"; a `tailscale serve` refused because Tailscale is
+  stopped suggests `tailscale up` or `--no-tailscale` (`tailscale.go:170-178`, `:228-234`).
 
 ### --cloudflare <host>
 
@@ -94,8 +97,8 @@ Termote never runs `cloudflared` nor holds a tunnel token: the user runs the tun
 ### --proxy-client-header <name>
 
 Names the header a proxy in front sets to the client's address, so failed sign-ins count per client
-(`server/serve.go:80-85`). Natively the header is read only from connections over loopback
-(`serve_config.go:54-56`). The name must be an HTTP token of 1 to 64 characters, and cannot be `Host`,
+(`server/serve.go:80-85`). Natively the header is read only from connections over loopback, and of
+`X-Forwarded-For` only the last entry counts (`server/serve.go:1268-1297`). The name must be an HTTP token of 1 to 64 characters, and cannot be `Host`,
 `Cookie`, `Authorization` or `Proxy-Authorization` (`serve.go:1300-1330`). `--no-proxy-client-header`
 drops it; giving both is refused (`cloudflare.go:42-44`).
 
@@ -123,33 +126,38 @@ address with `--lan`, the Tailscale and Cloudflare names, and the `--allow-host`
 
 On Linux and Windows, the native server checks the OS user behind every connection made from this
 machine before reading it. It accepts only its own user, root or SYSTEM, and the users named here
-(`peer_user_listener.go:13-21`); Windows also trusts running services (`cli_start.go:1841-1846`).
+(`peer_user_listener.go:13-21`). Windows also trusts SYSTEM and running services' processes whose token
+this user cannot read; a per-user service is not one (`server/peer_user_windows.go:20-29`, `:221`).
 A refused user is logged with the command that would allow it (`peer_user_listener.go:383`).
 
 - A name being added must exist on the machine, else "no local user … on this machine"; a saved user
   deleted since does not stop a start (`cli_config.go:780-795`; `cli_start.go:217-223`).
 - A connection whose owner cannot be found, or whose lookup takes more than 2 seconds, is refused
   (`peer_user_listener.go:23-32`, `:48-61`).
-- macOS checks nothing, and `start` says the option has no effect there (`server/peer_user_other.go:1`;
+- `--remove-local-user` matches case-sensitively, unlike `--remove-host` (`cli_start.go:186-188`).
+- macOS checks nothing, and `start` says the option has no effect there (`server/peer_user_other.go:7-10`;
   `cli_start.go:1866-1871`).
-- Under WSL 2, any Windows program gets through (`cli_start.go:1829-1840`).
+- Under WSL 2, any Windows program gets through: root is trusted, so NAT mode's relay passes, and
+  mirrored mode's foreign loopback peer is let in (`server/peer_user_linux.go:46-58`,
+  `server/peer_user_listener.go:34-37`; `cli_start.go:1829-1840`).
+- On native Windows a service this user cannot open is refused, which includes `tailscaled` for a
+  standard user, so `tailscale serve` does not reach the server there (`server/peer_user_windows.go:26-28`).
 - The container has no such option (`cli_container.go:96-146`).
 
 ### --web=false
 
-Turns the TCP port off entirely, so it is refused while `--lan`, `--tailscale`, `--cloudflare` or
-`--proxy-client-header` remains (`cli_start.go:235-256`). See [server-lifecycle](server-lifecycle.md).
+Described in [server-lifecycle](server-lifecycle.md#--webfalse), which owns it.
 
 ## Combinations
 
-| Combination                                         | Native          | Container                                    |
-| --------------------------------------------------- | --------------- | -------------------------------------------- |
-| `--cloudflare` + `--no-auth`                        | Refused         | Refused (`cli_container.go:213`)             |
-| `--lan` + `--cloudflare` or `--proxy-client-header` | Allowed         | Refused (`cli_container.go:216-221`)         |
-| `--lan` / `--tailscale` + `--no-auth`               | Allowed, warned | Allowed                                      |
-| `--web=false` + any remote access                   | Refused         | `--web` refused (`cli_container.go:129-131`) |
-| `--allow-local-user`                                | Linux, Windows  | Not an option                                |
-| `--x` + `--no-x` in one command                     | Refused         | Refused                                      |
+| Combination                                         | Native          | Container                                                                   |
+| --------------------------------------------------- | --------------- | --------------------------------------------------------------------------- |
+| `--cloudflare` + `--no-auth`                        | Refused         | Refused (`cli_container.go:213`)                                            |
+| `--lan` + `--cloudflare` or `--proxy-client-header` | Allowed         | Refused (`cli_container.go:216-221`)                                        |
+| `--lan` / `--tailscale` + `--no-auth`               | Allowed, warned | Allowed, warned (`cli_container.go:502`; `cli_start.go:1817-1818`, `:1921`) |
+| `--web=false` + any remote access                   | Refused         | `--web` refused (`cli_container.go:129-131`)                                |
+| `--allow-local-user`                                | Linux, Windows  | Not an option                                                               |
+| `--x` + `--no-x` in one command                     | Refused         | Refused                                                                     |
 
 ## Permissions
 
@@ -176,6 +184,5 @@ The saved config (`LAN`, `Tailscale`, `Cloudflare`, `ProxyClientHeader`, `AllowH
    are bounded at 4 (`server/peer_user_linux.go:110`). Should the guide say so? Lam Ngoc Khuong.
 2. Natively, `--lan` with `--no-auth` is only warned about, while `--cloudflare` with `--no-auth` is
    refused. Is that difference a decision, or should `--lan --no-auth` also be refused? Lam Ngoc Khuong.
-3. `docs/deployment-guide.md:402-406` says `--tailscale` does not work on native Windows for a standard
-   user because the local-user check cannot read `tailscaled`'s account. `start` does not warn about
-   this. Should it? Lam Ngoc Khuong.
+3. `--tailscale` does not work on native Windows for a standard user (see the local-user section), and
+   `start` does not warn about it. Should it? Lam Ngoc Khuong.

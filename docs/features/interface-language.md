@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Interface language
@@ -64,20 +64,24 @@ Related: [settings.md](settings.md), [appearance.md](appearance.md),
 - `{name}` placeholders are replaced by the values given; a placeholder with no value stays as written
   (`pwa/src/i18n/translate.ts:9-15`).
 - A `count` value picks the plural form through the language's plural rules, using the key with
-  `_one` or `_other`, else `_other` (`pwa/src/i18n/translate.ts:17-31`). Vietnamese gives only `_other`
+  the language's plural suffix (`_one`, `_other` and so on), else `_other`, else the plain key
+  (`pwa/src/i18n/translate.ts:17-31`). Vietnamese gives only `_other`
   (`pwa/src/i18n/messages/types.ts:1-11`).
 - A message with markup (`<b>`, `<kbd>` and the like) is drawn by a function per tag; an unknown tag
   shows its text alone, and the message is never parsed as HTML (`pwa/src/i18n/trans.tsx:6-44`).
-- Dates, times and numbers are written with `Intl` in the picked language
-  (`pwa/src/i18n/format.ts:1-30`).
+- Dates, times, numbers and relative times ("5 minutes ago") are written with `Intl` in the picked language
+  (`pwa/src/i18n/format.ts:1-50`).
 
 ### What keeps the two catalogs level
 
-- The Vietnamese catalog is typed against the English one: a key missing or extra fails the type
-  check (`pwa/src/i18n/messages/vi/index.ts:18`, `pwa/src/i18n/messages/types.ts:1-8`).
+- The Vietnamese catalog is typed against the English one with `satisfies Translation<Messages>`: a
+  missing key fails the type check (`pwa/src/i18n/messages/vi/index.ts:19-34`,
+  `pwa/src/i18n/messages/types.ts:1-8`). Whether `tsc` also rejects an extra key brought in by a spread was
+  not tried; an extra key fails the placeholder test below, since its English source is missing
+  (`pwa/src/i18n/messages.test.ts:13-20`).
 - Unit tests check that every Vietnamese message has the English placeholders and tags, that every
-  English key is translated, and that every key is named after its area
-  (`pwa/src/i18n/messages.test.ts:13`, `:23`, `:30`).
+  English key is translated, and that every key has an area prefix (`area.name`); the prefix is not compared
+  with the catalog file's area (`pwa/src/i18n/messages.test.ts:13`, `:23`, `:30-32`).
 
 ### `check-i18n`
 
@@ -102,8 +106,9 @@ Related: [settings.md](settings.md), [appearance.md](appearance.md),
 ## Validation and messages
 
 - Setting values: `auto`, `en`, `vi` only (`pwa/src/i18n/index.ts:16-21`).
-- Labels: `settings.language`, `settings.languageDesc`, `settings.languageAuto`, `welcome.language`,
-  `shell.languageNotice.body|english|dismiss`.
+- Labels: `settings.language`, `settings.languageDesc`, `settings.languageAuto`
+  (`pwa/src/i18n/messages/en/settings.ts:4-6`), `welcome.language` (`pwa/src/i18n/messages/en/welcome.ts:13`),
+  `shell.languageNotice.body|english|dismiss` (`pwa/src/i18n/messages/en/shell.ts:119-122`).
 - `check-i18n` message: `check-i18n: put interface text in src/i18n/messages and read it with t() …`
   (`pwa/scripts/check-i18n.mjs:122-125`).
 
@@ -125,5 +130,7 @@ the `termote-prefs` cache entry `/__locale` for the service worker (`pwa/src/uti
 1. `docs/code-standards.md:173-174` lists eleven message areas; the catalogs hold fourteen: `desktop`,
    `jobs` and `worktree-setup` are not in the list (`pwa/src/i18n/messages/en/index.ts:2-15`).
    Should the standard be updated? — Lam Ngoc Khuong
-2. `languageNoticeSeen` is device-only, so an import into a new browser that brings `language: vi`
-   would show the banner there once. Is that intended? — Lam Ngoc Khuong
+2. An import or an applied agent proposal that brings `language: vi` shows the language banner once in
+   that browser: they write through `writeSettingsPatch`, and only a pick in the UI (`updateSetting`) marks
+   the banner seen (`pwa/src/utils/settings-registry.ts:239`, `pwa/src/hooks/use-settings.ts:597-599`,
+   `:613-623`, `pwa/src/App.tsx:3211`). Is that intended? — Lam Ngoc Khuong
