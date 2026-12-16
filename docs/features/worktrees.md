@@ -1,0 +1,206 @@
+---
+title: "Worktrees"
+status: IN REVIEW
+owner: Hoang Nguyen Tan Vinh
+approver: Lam Ngoc Khuong
+created: 2026-12-15
+updated: 2026-12-16
+---
+
+# Worktrees
+
+A group whose first pane works in a git repository can open git worktrees of that repository as
+groups of their own: a new branch checked out in its own folder, with its own terminals, beside the
+main checkout. It is for a user who runs several agents on several branches of one repository at
+once, each in its own checkout. A repository can also have a worktree setup: files copied or linked
+from the main checkout into each new worktree, commands run after it is made, and commands run
+before it is removed. An agent may read that setup or propose a new one from the command line; only
+the user applies it, in the PWA.
+
+## Where it is reached
+
+| Entry point                                                                                       | Who                                          | Note                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **New worktree**, **Open worktree**, **Remove worktree** in a group's **⋯** menu                  | Full-access device                           | `website/src/content/docs/usage/sessions.mdx` "Worktrees"                                                                              |
+| **Setup** in the worktree dialog: read the form, Suggest ignored files, Log                       | Any full client                              | `server/worktree_setup_routes.go:82-98`                                                                                                |
+| **Setup**: save the form, Rerun setup, apply a proposal                                           | Password sign-in or full paired device       | `server/worktree_setup_routes.go:100-116`                                                                                              |
+| `GET`/`POST /api/mux/worktrees`, `POST /api/mux/worktrees/open`, `DELETE /api/mux/worktrees/{id}` | Same, through the API                        | `server/mux_worktrees.go:194-199`                                                                                                      |
+| `termote worktree-setup show [--workspace <id>] [--json]`                                         | An agent or the user on the server's machine | `server/cli_worktree_setup.go:16-23`                                                                                                   |
+| `termote worktree-setup propose [--workspace <id>] <json \| ->`                                   | Same                                         | Proposal applied in the PWA (`server/worktree_setup_proposal.go:11-17`)                                                                |
+| `termote agents start --worktree <branch>` and `agents job finish --remove-worktree`              | Orchestrator agent                           | Make and remove worktrees too; see [Orchestrator agents CLI](orchestrator-agents-cli.md) and [Orchestrator jobs](orchestrator-jobs.md) |
+
+## Behaviour
+
+### Which backends
+
+- Herdr 0.9.2 or later makes and removes worktrees itself, over its own RPC
+  (`server/mux_herdr.go:185-188`, `server/mux_herdr.go:1551`, `server/mux_herdr.go:1595`).
+- tmux (psmux on Windows), Zellij and herdr-core: Termote runs git itself and opens or closes the
+  group through the backend (`server/git_worktree_mux.go:15-18`, `server/git_worktree_mux.go:35-43`).
+- Any other backend, or an older Herdr, answers 501 `unsupported` (`server/mux_worktrees.go:103`,
+  `server/mux_worktrees.go:201-204`). See [Mux backends](mux-backends.md).
+
+### Listing
+
+- The list names the repository's worktrees, the groups showing each, and up to 500 of its local
+  branches, newest commit first (names the server refuses as branches are dropped), as bases for a new branch (`server/mux_worktrees.go:218-262`,
+  `server/mux_worktrees.go:264-285`).
+- A view-only client gets no worktree's folder and no setup state (`server/mux_worktrees.go:247-257`).
+
+### New worktree
+
+- The client sends the group, a branch, an optional base and an optional group name
+  (`server/mux_worktrees.go:287-312`).
+- The branch must pass git's own rules and more: no space, control, bidi or zero-width character,
+  at most 255 bytes, so a name cannot pose as another in a confirmation
+  (`server/mux_worktrees.go:124-145`, `server/mux_worktrees.go:83`). The base is empty, `HEAD`, or a
+  branch name (`server/mux_worktrees.go:147-151`).
+- A branch that exists is checked out as it is. When the client also sent a base, the server
+  answers `branch_exists` rather than ignore the base (`server/mux_worktrees.go:380-388`).
+- A branch whose name is a folder of another (`test` and `test/x`) is refused with `branch_clash`
+  (`server/mux_worktrees.go:389-397`, `server/mux_worktrees.go:404-416`).
+- On tmux, Zellij and herdr-core the folder is `~/.termote/worktrees/<repo>/<slug>`, or
+  `~/.herdr/worktrees/<repo>/<slug>` for herdr-core, and under the container's workspace in a
+  container (`server/git_worktrees.go:220-241`). The slug is the branch with each run of characters
+  other than letters, digits, `.`, `_` and `-` made one `-` (`server/git_worktrees.go:193`,
+  `server/git_worktrees.go:204-217`). A folder that exists, or one under a denied folder, is refused
+  (`server/git_worktrees.go:243-278`); so is a folder on the way that is a symlink, a junction or not
+  a plain directory, and a target inside the repository's git directories
+  (`server/git_worktrees.go:288-330`). The source group must not itself show a linked worktree:
+  `linked_source` (`server/git_worktree_mux.go:211-213`).
+- The repository's folder under that base is made for the current user only, 0700
+  (`server/git_worktrees.go:389-410`).
+- git runs with hooks and filters off: a Git LFS repository gets pointer files
+  (`server/git_worktrees.go:350-385`, `server/files_root.go:317-370`). A failed checkout removes the
+  new folder again (`server/git_worktrees.go:378-384`).
+- The group is named after the label, or the slug with `.` made `-`, at most 64 bytes; a name the
+  backend would refuse is `invalid_name`, checked before anything is made, and herdr-core gets no
+  name (`server/git_worktree_mux.go:161-188`). When the
+  checkout is made but the group does not open, the answer is `open_failed` and **Open worktree**
+  recovers it (`server/git_worktree_mux.go:190-192`).
+
+### One change at a time
+
+Every create, open and remove, from the routes or from a job finish, takes one server-wide slot,
+waiting a short while; otherwise `busy` (`server/mux_worktrees.go:153-159`,
+`server/mux_worktrees.go:585-597`). A change keeps running when the client leaves, up to 60
+seconds for a create or remove and the mux timeout for an open (`server/mux_worktrees.go:95-97`,
+`server/mux_worktrees.go:311`, `server/mux_worktrees.go:441`, `server/mux_worktrees.go:503`,
+`server/mux_worktrees.go:589-596`).
+
+### Remove worktree
+
+- The client must send the folder and branch it confirmed; nothing is removed unless the group
+  still shows that linked checkout, else `changed` or `not_linked` (`server/mux_worktrees.go:454-479`,
+  `server/mux_worktrees.go:558-581`).
+- Without `force`, a worktree with uncommitted or untracked changes is refused with `dirty`; links
+  the setup made do not count as changes and are removed first, never their targets
+  (`server/mux_worktrees.go:517-520`, `server/mux_worktrees.go:533-556`).
+- On tmux, Zellij and herdr-core every group working there closes first, then the folder is deleted,
+  ignored files included; the branch stays. On Windows the delete waits for the closed group's
+  programs to let go of the folder, else `in_use` and nothing is deleted
+  (`server/git_worktree_mux.go:291-299`).
+
+### Worktree setup: what it holds
+
+- Per repository, keyed by the main checkout's real path, kept in `<stateDir>/worktree-setup`, never
+  in the repository (`server/worktree_setup_store.go:304-306`, `server/worktree_setup_store.go:330-333`).
+- Copy (up to 100 items), symlink (up to 20), setup and teardown commands (up to 20 each, 4096 bytes
+  each), timeouts in minutes: setup 10 by default, up to 60; teardown 5, up to 30
+  (`server/worktree_setup_store.go:28-50`, `server/worktree_setup_store.go:71-80`). At most 200
+  repositories (`server/worktree_setup_store.go:35`, `server/worktree_setup_store.go:65`).
+
+### Worktree setup: when it runs
+
+- After a create, the copies and links are made before the create answers and the commands after;
+  a setup failure never fails the create (`server/mux_worktrees.go:333-337`).
+- A copy is a regular file of at most 8 MiB, written only where nothing is there yet, its mode kept
+  (`server/worktree_setup_copy.go:71-108`, `server/job_finish_env.go:38`).
+- Commands run one after another and stop at the first failure (`server/worktree_setup_run.go:98-100`).
+  They get `WORKTREE_BRANCH`, `WORKTREE_PATH`, `WORKTREE_NAME`, `WORKTREE_SLUG`, `REPO_PATH`,
+  `REPO_NAME` and `WORKTREE_PORT`, a port from 10000 to 19999 drawn from the branch, and none of
+  the `TERMOTE_*` or `GIT_*` variables (`server/worktree_setup_run.go:47-84`).
+- Teardown runs before a remove, in the worktree the client confirmed (`server/mux_worktrees.go:481-503`).
+- **Rerun setup** runs it again in a worktree the server lists; it is refused with `setup_running`
+  while a setup or teardown of that worktree runs (`server/worktree_setup_routes.go:239-250`,
+  `server/worktree_setup_registry.go:25`, `server/worktree_setup_registry.go:199-211`).
+
+### Worktree setup: who changes it
+
+- Reading the setup, its runs and logs, and suggesting ignored files (names only, nothing read) need
+  a full client, same-site (`server/worktree_setup_routes.go:82-98`,
+  `server/worktree_setup_routes.go:204-208`, `server/worktree_setup_routes.go:317-335`).
+- Changing it, rerunning it, and applying or dismissing a proposal need a browser that may give a
+  grant: signed in
+  with the password or a full paired device, here or through a Termote that has this one as a
+  machine. Never the local socket, Basic auth or a server without sign-in:
+  `worktree_setup_pwa_only` (`server/worktree_setup_routes.go:99-116`,
+  `server/worktree_setup_store.go:67-68`).
+
+### The `worktree-setup` CLI
+
+- `show` prints the setup of a workspace's repository; `propose` sends a new one. The workspace is
+  `--workspace`, else this pane's, else the one whose folder holds the current folder; no path is
+  ever sent (`server/cli_worktree_setup.go:16-20`, `server/cli_worktree_setup.go:48-52`).
+- A proposal is JSON with only the setup's fields; an unknown field or a second JSON value is
+  refused, and so is one over 64 KiB (`server/cli_worktree_setup.go:201-216`,
+  `server/worktree_setup_store.go:56`).
+- The server takes a proposal only over its local socket, so only from the CLI on its own machine;
+  TCP gets `cli_only` (`server/worktree_setup_proposal.go:140-145`); a request over the machine
+  bridge is refused before that with 403 `machine_forbidden` (`server/worktree_setup_proposal.go:111-122`).
+- One proposal is kept for the whole server, in memory, for 15 minutes; a new one replaces it
+  (`server/worktree_setup_proposal.go:11-14`, `server/settings_proposal.go:16`).
+- The PWA shows it beside the setup it replaces; applying needs the same grant as a change. It is
+  refused with `proposal_gone` once replaced or expired, and with `worktree_setup_conflict` when the
+  setup changed since (`server/worktree_setup_proposal.go:217-228`,
+  `server/worktree_setup_store.go:472-480`).
+
+## Permissions
+
+| Role                                                                | May                                                                            | May not                                                                                                                                                                   |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Password sign-in or full paired device                              | Create, open, remove; read, change, rerun the setup; apply a proposal          | Remove a worktree other than the one confirmed                                                                                                                            |
+| Full client without a grant (local socket, Basic auth, `--no-auth`) | Create, open, remove; read the setup, its runs and logs; suggest ignored files | Change it or rerun it (`server/worktree_setup_routes.go:105-109`)                                                                                                         |
+| View-only device                                                    | See the list without folders or setup states                                   | Create, open, remove (`server/mux_worktrees.go:288`, `server/mux_worktrees.go:419`, `server/mux_worktrees.go:458`); read the setup (`server/worktree_setup_routes.go:89`) |
+| The CLI on the server's machine                                     | `worktree-setup show`, `propose`                                               | Change or run a setup                                                                                                                                                     |
+
+## Validation and messages
+
+Worktree codes: `unsupported`, `invalid_name`, `invalid_request`, `not_found`, `not_git`,
+`linked_source`, `not_linked`, `changed`, `branch_exists`, `branch_clash`, `ambiguous`,
+`create_failed`, `open_failed`, `dirty`, `in_use`, `busy`, `unknown`, `worktree_failed`
+(`server/mux_worktrees.go:103-122`). Setup codes: `worktree_setup_unavailable`, `newer_format`,
+`busy`, `too_many`, `too_large`, `worktree_setup_pwa_only`, `invalid_worktree_setup`,
+`worktree_setup_conflict` (`server/worktree_setup_store.go:62-123`), `setup_running`
+(`server/worktree_setup_registry.go:25`), `proposal_gone` (`server/worktree_setup_proposal.go:21`),
+`cli_only` (`server/worktree_setup_proposal.go:143`), `machine_forbidden`
+(`server/bridge_socket.go:80`), `worktree_setup_none`, `not_found`, `invalid_request`
+(`server/worktree_setup_routes.go:30-33`). git's own text is logged, never answered (`server/git_worktrees.go:409-420`).
+
+## Data touched
+
+- Linked worktree folders under the worktree base, and the repository's worktree list and branches.
+- `<stateDir>/worktree-setup` (setups) and the setup runs' logs (`docs/key-files.md`,
+  `server/worktree_setup_log.go`).
+- Groups of the backend: opened on create and open, closed on remove.
+
+## Known limits
+
+- In a container, git records the container's path; git on the host sees such a worktree as
+  prunable (`website/src/content/docs/usage/sessions.mdx` "Worktrees").
+- With Herdr, creating and removing run git with the user's own config and hooks; the
+  herdr-worktree-setup plugin may also set up each new worktree, which Termote only warns about
+  (`server/worktree_setup_herdr.go`, `website/src/content/docs/usage/sessions.mdx` "Setup and teardown").
+- Setup commands run the branch's own code with the user's rights
+  (`website/src/content/docs/usage/sessions.mdx:664-665`).
+
+## Open questions
+
+- The user doc ("Setup and teardown") says "a view-only device sees the states, not the commands or
+  the logs", but a view-only client gets no setup state anywhere: the list sends none
+  (`server/mux_worktrees.go:247-257`), and runs and logs need a full client
+  (`server/worktree_setup_routes.go:320`, `server/worktree_setup_routes.go:333`). Which is intended?
+  (Lam Ngoc Khuong)
+- The copy size limit of a setup reuses the job finish's `.env` comparison limit
+  (`server/worktree_setup_copy.go:80-81`, `server/job_finish_env.go:38`). Should the two limits stay
+  tied together? (Lam Ngoc Khuong)

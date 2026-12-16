@@ -1,0 +1,235 @@
+---
+title: "Session history"
+status: IN REVIEW
+owner: Hoang Nguyen Tan Vinh
+approver: Lam Ngoc Khuong
+created: 2026-12-15
+updated: 2026-12-16
+---
+
+# Session history
+
+Session history lists the Claude Code, Codex and OpenCode sessions that ran in a pane's folder, newest first.
+From the list the user can read an old conversation (read only), resume it in the pane or in a new tab, fork
+it into a new session, or jump to the tab where it already runs. It is for picking up work an agent did
+earlier without remembering session ids or typing `claude --resume` by hand. Termote keeps no history of its
+own: it reads what the agents already wrote to disk, or asks OpenCode's service.
+
+## Where it is reached
+
+| Entry point                                                  | Who                                        | Note                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| History button in the Chat view's header                     | Any device                                 | Needs the Files feature on the backend (`pwa/src/components/chat-view.tsx:893-898`)                                                                                                                                                                                                              |
+| Command palette, `agent.history`                             | Any device                                 | Disabled without Files; no default key, can be bound (`pwa/src/utils/app-commands.ts:352-357`, `pwa/src/utils/shortcuts.ts:39`)                                                                                                                                                                  |
+| Sidebar group menu                                           | Full device, backend with groups and Files | Opens the sheet without "Resume here" (`pwa/src/components/session-sidebar.tsx:978-983`, `pwa/src/App.tsx:850-852`, `pwa/src/App.tsx:869-879`)                                                                                                                                                   |
+| Recent sessions in the Chat view of a pane with no agent     | Full device (needs Files)                  | The 3 newest sessions not running now; the no-agent Chat view is offered only to a full device (`pwa/src/components/recent-sessions.tsx:13`, `pwa/src/components/recent-sessions.tsx:44-47`, `pwa/src/app-views.ts:231-232`, `pwa/src/app-views.ts:250`, `pwa/src/components/chat-view.tsx:409`) |
+| `GET /api/mux/panes/{id}/agent/history`                      | Any role                                   | The list (`server/agent_history.go:223`)                                                                                                                                                                                                                                                         |
+| `GET /api/mux/panes/{id}/agent/history/{session}/transcript` | Any role                                   | One old conversation (`server/agent_resume.go:45`)                                                                                                                                                                                                                                               |
+| `POST /api/mux/panes/{id}/agent/resume`                      | Full role, CLI                             | Resume, fork (`server/agent_resume.go:46`)                                                                                                                                                                                                                                                       |
+
+Related: [chat-view](chat-view.md), [tokens-and-cost](tokens-and-cost.md) (the totals strip and each session's
+line), [files-and-changes](files-and-changes.md) (the pane root, files a session changed),
+[orchestrator-agents-cli](orchestrator-agents-cli.md).
+
+## Behaviour
+
+### Which sessions are listed
+
+- The folder is the pane's root as Files finds it: the git toplevel, or the folder itself outside a repo
+  (`server/agent_history.go:239`, `server/files_root.go:872-874`).
+- A session is listed when the working directory it recorded is the root or a folder under it, after
+  symlinks are resolved. The folder the file was found in does not decide this. No absolute path is ever
+  returned (`server/agent_history.go:22-30`, `server/agent_history.go:428-448`).
+- On Windows and macOS, paths are compared without regard to case (`server/agent_history.go:461`).
+- The agents' folders are those of the user Termote runs as: `CLAUDE_CONFIG_DIR` or `~/.claude`, and
+  `CODEX_HOME` or `~/.codex` (`server/agent_history.go:192-194`).
+- **Claude Code.** Sessions are read from `<claudeDir>/projects/<dir>/<id>.jsonl`. A file without a
+  recorded folder is dropped, and so is one no larger than the 64 KB head that has no title or first prompt;
+  a longer file without a prompt is kept (`server/agent_history_claude.go:11-15`,
+  `server/agent_history_claude.go:180`).
+- **Codex.** Rollouts under `sessions/<Y>/<M>/<D>/` are walked newest day first. Subagent and tool threads
+  are hidden (`server/agent_history_codex.go:15-17`, `server/agent_history_codex.go:148`,
+  `server/agent_history_codex.go:171`).
+- **OpenCode.** Root sessions come from its running service only, never from its database file. With no
+  service running, there are no OpenCode rows and nothing else fails
+  (`server/agent_history_opencode.go:18-23`, `server/agent_history_opencode.go:74`,
+  `server/agent_history_opencode.go:142-143`).
+- Files are opened only when they resolve inside the agent's folder, and only regular files
+  (`server/agent_history.go:524-534`).
+- One scan is shared for 10 seconds, so a session created in that window may be missing until the next scan
+  (`server/agent_history.go:35`).
+
+### Order, pages and limits
+
+- Sessions are sorted newest first by last update, then by agent, then by id. Claude Code and Codex use the
+  file's modification time, OpenCode its own update time (`server/agent_history.go:356-363`,
+  `server/agent_history.go:550`, `server/agent_history_opencode.go:204`).
+- A page holds 30 rows, and the next page comes from a signed cursor (`server/agent_history.go:37`,
+  `server/agent_history.go:328-332`, `server/agent_history.go:386-388`).
+- At most 2000 files (OpenCode: sessions) are scanned per agent. Past that, the reply is marked
+  `truncated` (`server/agent_history.go:56`, `server/agent_history_claude.go:82-83`,
+  `server/agent_history_codex.go:66-67`, `server/agent_history_opencode.go:169`,
+  `server/agent_history.go:416-421`). Only Codex is scanned newest first; Claude Code files are counted in
+  directory-listing order, so past the cap which of its sessions are missing is arbitrary
+  (`server/agent_history_codex.go:52-61`, `server/agent_history_claude.go:69-85`).
+- The reply says which agents have sessions in the root, whatever the filter
+  (`server/agent_history.go:102-109`). The agent filter asks the server again. Search filters the rows
+  already loaded, by title and branch only. The filter menu shows only when more than one agent has
+  sessions (`pwa/src/components/agent-history-sheet.tsx:127-128`,
+  `pwa/src/components/agent-history-sheet.tsx:141-146`, `pwa/src/components/agent-history-sheet.tsx:273`).
+
+### What a row shows
+
+- Each row shows the agent, the title, the age, the branch, the folder relative to the root, the model
+  (OpenCode only) and a **Running** badge when the session runs in a tab now
+  (`server/agent_history.go:69-82`, `pwa/src/components/agent-history-row.tsx:49-76`).
+- **Title.** For Claude Code: the custom title, else the AI title, else the first prompt, never a
+  command's output (`server/agent_history_claude.go:138`, `server/agent_history_claude.go:172-178`). For
+  Codex: the thread name from `session_index.jsonl`, else the first prompt; a fork with no prompt of its
+  own takes its parent's (`server/agent_history_codex.go:83-107`, `server/agent_history_codex.go:151-152`).
+  For OpenCode: the service's title (`server/agent_history_opencode.go:206`). Titles are one line of at most
+  200 bytes, cut with "…" (`server/agent_history.go:465-480`). A title taken from the first prompt shows in
+  italics (`pwa/src/components/agent-history-row.tsx:20`).
+- **Branch.** Claude Code's recorded branch other than `HEAD`, or Codex's recorded branch
+  (`server/agent_history_claude.go:165`, `server/agent_history_codex.go:184-185`).
+- **Age.** Whole days from one day on, otherwise "… ago" (`pwa/src/utils/session-age.ts:15-16`).
+
+### Reading an old conversation
+
+- Only a session the list would show for this pane can be read. Any other session, or a transcript that is
+  gone, answers `session_not_found` (`server/agent_resume.go:49-57`, `server/agent_resume.go:102-109`).
+- The file read is the one the scan matched (`server/agent_resume.go:62-70`). The first read is the end of
+  the conversation, and **Show earlier** loads older entries (`server/agent_resume.go:90-96`). The PWA reads
+  it once and does not poll (`pwa/src/hooks/use-history-transcript.ts:10-12`).
+- The size limits are those of the Chat view: 200 entries per read, at most 8 MB read from a file's end,
+  and 4 reads at once across the server (`server/agent.go:28-39`, `server/agent.go:704`).
+- A view-only device gets the words only, without tool calls or notes, as in Chat
+  (`server/agent_resume.go:116-117`).
+
+### Resuming
+
+The server builds the command line itself; the client names only the agent, the session, where, fork, a
+mode and whether to skip extra flags (`server/agent_resume.go:32-40`, `server/agent_resume.go:15-21`). The
+request body is at most 8 KB (`server/agent_resume.go:217`).
+
+| Agent       | Resume                          | Fork                                          |
+| ----------- | ------------------------------- | --------------------------------------------- |
+| Claude Code | `claude --resume <id>`          | `claude --resume <id> --fork-session`         |
+| Codex       | `codex resume --no-daemon <id>` | `codex fork --no-daemon <id>`                 |
+| OpenCode    | `opencode --session <id>`       | The service forks it, then the fork is opened |
+
+Sources: `server/agent_resume.go:171-180`, `server/agent_history_opencode.go:307`,
+`server/agent_resume.go:349-354`.
+
+- **The folder.** The command runs in the folder the session ran in, while that folder still exists
+  inside the root, otherwise in the root (`server/agent_resume.go:197-209`). A new tab opens in that folder itself, with no
+  `cd` typed (`server/agent_resume.go:356-360`, `server/agent_resume.go:384`). "Here" puts a `cd` in front, in
+  the shell's own syntax (fish, PowerShell, others), only when the pane is in another folder
+  (`server/agent_resume.go:190-194`, `server/agent_resume.go:482-485`).
+- **In a new tab.** A tab opens in the pane's group at that folder, named after the title cut to 32
+  characters (else `agent:<first 8 of id>`). Once its shell is ready, the line is typed. An unsupported
+  shell closes the tab again (`server/agent_resume.go:329-336`, `server/agent_resume.go:359-384`).
+- **Here, in a shell at its prompt.** The shell must be idle. Termote sends Ctrl+C, waits 200 ms, checks
+  again, then types the line; a busy pane answers `pane_busy` (`server/agent_resume.go:460-490`).
+- **Here, in a running agent.** Only Claude Code and Codex, idle, of the same kind and in the same folder,
+  take `/resume <id>` as a chat message. Another kind, or a fork, answers `resume_agent_kind`; another
+  folder answers `resume_agent_dir` (`server/agent_resume.go:294-297`, `server/agent_resume.go:409-448`).
+- **A session that already runs** is never opened a second time. The server answers `session_live` with
+  that tab and pane, and the PWA marks the row as running. A fork is still allowed
+  (`server/agent_resume.go:268-270`, `pwa/src/hooks/use-resume-session.ts:73-79`).
+- Once text starts to be typed, it is finished even if the client goes away
+  (`server/agent_resume.go:285`). The PWA waits up to 45 seconds (`pwa/src/hooks/use-mux-api.ts:2287`).
+- A start mode applies only to a typed line, and the reply says whether it was applied. Extra flags never
+  apply to a request from the CLI (`server/agent_resume.go:241`, `server/agent_resume.go:315-319`). A mode that
+  loosens the agent's permissions is refused with 403 `mode_refused` to a request that may not give a grant
+  (the CLI, for one); an unknown mode answers `invalid_mode` (`server/agent_resume.go:231-237`,
+  `server/agent_start_mode.go:48-52`, `server/agent_start_mode.go:78-90`).
+- After a resume, "here" switches to the Chat view. "Tab" opens the new tab's Chat view once the session list
+  shows it (`pwa/src/App.tsx:1243-1257`).
+- Each resume writes an audit line naming the agent, the first 8 characters of the id, where and fork
+  (`server/agent_resume.go:321-323`).
+
+### Which buttons show
+
+- A running session shows **Fork** (always into a new tab) and **Open the running tab**. Any other session
+  shows **Resume here**, when allowed, and **Resume in a new tab**
+  (`pwa/src/components/agent-history-sheet.tsx:487-529`).
+- **Resume here** is offered only in these cases (`pwa/src/utils/agent-start.ts:27-45`,
+  `pwa/src/App.tsx:1222-1225`, `pwa/src/components/agent-history-sheet.tsx:207-208`):
+  - The pane is the one on screen, on a full device, and the backend runs Tasks.
+  - The pane shows a shell, or it runs Claude Code or Codex idle or done. For a pane running an agent, only
+    that agent's own sessions.
+
+## States
+
+N/A: a session listed here has no state Termote changes. Only "running in a tab now" is shown, read from the
+session list at each request (`server/agent_resume.go:126-162`).
+
+## Permissions
+
+| Role             | May                                                                     | May not                                                                                                                                                                                                           |
+| ---------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Full device      | List, read, resume, fork, open the running tab                          | –                                                                                                                                                                                                                 |
+| View-only device | List and read in a git repository that is not a home folder; words only | List outside such a repository (`view_only`); see OpenCode titles; resume or fork (`server/agent_history.go:244-245`, `server/files.go:328-329`, `server/agent_history.go:296-300`, `server/agent_resume.go:213`) |
+| Local CLI        | The same routes; resume without the desktop app's extra flags           | Pick a mode that loosens permissions (`mode_refused`, `server/agent_start_mode.go:78-90`)                                                                                                                         |
+
+The list and the transcript refuse a cross-site page (`server/agent_history.go:255-256`,
+`server/agent_resume.go:77`). Resume passes the server-wide write guard (`server/serve.go:824`). Rules:
+`docs/security-invariants/agents.md`, "Agent session history and resume".
+
+## Validation and messages
+
+| Case                                                       | Code                                                   | Where                                                                                             |
+| ---------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| Unknown agent, bad cursor, bad id, bad where               | `invalid_request`                                      | `server/agent_history.go:265-272`, `server/agent_resume.go:87`, `server/agent_resume.go:226-228`  |
+| Body over 8 KB                                             | `too_large`                                            | `server/agent_resume.go:220`                                                                      |
+| Backend without Files, or without Tasks (psmux)            | `unsupported` (501)                                    | `server/agent_history.go:234`, `server/agent_resume.go:246-247`, `server/mux_tmux_tasks.go:18-20` |
+| Session not in this folder                                 | `session_not_found`                                    | `server/agent_resume.go:24`                                                                       |
+| Session runs in another tab                                | `session_live`                                         | `server/agent_resume.go:25`                                                                       |
+| Agent in the pane cannot take it                           | `resume_agent_kind`, `resume_agent_dir`                | `server/agent_resume.go:26-27`                                                                    |
+| Pane not at an idle prompt                                 | `pane_busy`                                            | `server/agent_start.go:85`                                                                        |
+| Shell not supported                                        | `unsupported_shell`                                    | `server/tasks_run.go:45`                                                                          |
+| Mode that loosens, without a grant                         | `mode_refused` (403)                                   | `server/agent_start_mode.go:50-51`, `server/agent_start_mode.go:86-88`                            |
+| Unknown mode                                               | `invalid_mode`                                         | `server/agent_start_mode.go:49`, `server/agent_resume.go:235-237`                                 |
+| Pane gone from the snapshot                                | `unknown_pane`                                         | `server/agent_resume.go:273-277`                                                                  |
+| Session folder not usable                                  | `invalid_root`                                         | `server/agent_resume.go:278-282`                                                                  |
+| OpenCode service does not answer a fork                    | `agent_unavailable`                                    | `server/agent_opencode_input.go:54`                                                               |
+| View-only device where Files hides the root                | `view_only`                                            | `server/agent_history.go:244-245`                                                                 |
+| "Here" in a running agent that is not idle, or has a draft | `input_not_ready`, `input_has_draft`, other send codes | `server/agent_resume.go:415-425`                                                                  |
+
+The PWA shows `errors.<code>` for each (`pwa/src/i18n/messages/en/errors.ts`, for example `:251`, `:286-291`, `:343`). The sheet's own states
+are `chat.history.loading`, `empty`, `noMatch`, `failed`, `viewOnly` and `truncated`
+(`pwa/src/i18n/messages/en/chat.ts:546-578`).
+
+## Data touched
+
+Nothing is written by the list or the reader. The agents' own files are read, and OpenCode's service is asked
+over HTTP. Resume types into a pane or opens a tab, and writes an audit line (`server/agent_resume.go:321-323`). An OpenCode fork creates a session in OpenCode's service
+(`server/agent_history_opencode.go:307`).
+
+## Known limits
+
+- Termote does not handle worktrees specially. A linked worktree is its own root, so its pane lists only the
+  sessions that ran inside it (`server/agent_history.go:239`, `server/agent_history.go:428-436`).
+- psmux cannot resume (`server/mux_tmux_tasks.go:18-20`). On Zellij, a session with no client attached
+  cannot open the new tab (`server/mux_zellij_tasks.go:8-9`).
+- Windows PowerShell 5.1 is accepted for resume, with PowerShell syntax (`server/tasks_shell.go:76-78`).
+
+## Open questions
+
+1. The `truncated` notice says only "the latest 2000 Codex runs" (`pwa/src/i18n/messages/en/chat.ts:559-560`),
+   and the user guide covers Codex and OpenCode only (`website/src/content/docs/usage/agent-chat.mdx:739-742`).
+   The 2000-file cap also applies to Claude Code (`server/agent_history_claude.go:82-83`). Should the message
+   and the guide name every agent? Who answers: Lam Ngoc Khuong.
+2. The user guide says a pane with no agent shows "its three latest sessions with a **Resume** button each"
+   (`website/src/content/docs/usage/agent-chat.mdx:700-701`). The code leaves out running sessions, and hides
+   Resume on a view-only device or a backend without Tasks (`pwa/src/components/recent-sessions.tsx:45`,
+   `pwa/src/components/recent-sessions.tsx:84-94`, `pwa/src/components/chat-view.tsx:410-412`). Should the guide say so? Who answers: Lam Ngoc Khuong.
+3. The user guide says Resume in a new tab opens "in the folder the session ran in"
+   (`website/src/content/docs/usage/agent-chat.mdx:716`). The code falls back to the root when that folder is
+   gone (`server/agent_resume.go:197-209`). Should the guide mention the fallback? Who answers: Lam Ngoc Khuong.
+4. `docs/security-invariants/agents.md:531` says resume takes "only the four fields". The request has six,
+   with `mode` and `noExtraFlags` (`server/agent_resume.go:32-40`). Should the invariant entry be corrected?
+   Who answers: Lam Ngoc Khuong.
+5. Is it intended that a linked worktree's pane does not list the sessions of its main checkout, and the
+   other way round? Who answers: Lam Ngoc Khuong.
