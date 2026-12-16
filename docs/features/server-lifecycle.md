@@ -58,7 +58,9 @@ through the running server (`cli_start.go:491-591`): the options' values, the ba
 none is saved, then checked as installed), the Places, the password, a free port and Tailscale. Only
 then does it stop the running server, wait for its port, save the options and register the service
 (`cli_start.go:665-744`, `:780-801`). It waits up to 15 seconds for the new server to answer and, if it
-does not, fails with the last 15 log lines (`cli_start.go:73-74`, `:795-797`).
+does not, fails with what the service manager reports (systemd's result and exit status; 203 names the
+registered binary) and at most 15 log lines written after it started the service, never an earlier
+run's (`cli_start.go:1990-2028`, `cli_service_systemd.go:201-231`).
 
 - **Default port.** 7680, or 7690 on Windows (`server/cli.go:439-444`).
 - **Port in use.** A port the user never chose with `--port` moves to a free one (the default, then
@@ -135,6 +137,10 @@ Without options, it stops and starts the registered service with the saved optio
 registers the service again, so the service keeps the PATH of the shell that ran `start`
 (`cli_start.go:1468-1475`). Without a saved config or a service it refuses with "Termote is not set up
 yet; run: termote start" (`cli_start.go:487-489`, `:1503-1505`).
+When the registered service's binary no longer exists (a checkout or worktree whose dev shim ran
+`start`, removed since), every `restart`, `--dry-run` too, refuses before it touches the service, in
+the same "not set up yet" words, naming the binary: the desktop app then runs `start`, which registers
+the binary on the user's PATH (`cli_start.go:492-512`, `:525-527`, `:1533-1535`).
 
 - **With options of start** (anything but `--web` alone), it runs start's checks and saves the options
   like `start`, then starts the service without registering it again (`cli_start.go:803-831`,
@@ -238,6 +244,7 @@ prints the help and fails with "the menu needs a terminal; pass a command instea
 | Port 1 to 65535                                | `cli_start.go:200-202`    |
 | `--web=false` with a remote access flag        | `cli_start.go:229-231`    |
 | Not set up (restart)                           | `cli_start.go:487-489`    |
+| Registered binary gone (restart)               | `cli_start.go:492-512`    |
 | Update running                                 | `cli_update_check.go:156` |
 | Unknown log service                            | `cli_logs.go:57`          |
 | Unknown profile kind, `--seconds` out of range | `cli_debug.go:34-41`      |
