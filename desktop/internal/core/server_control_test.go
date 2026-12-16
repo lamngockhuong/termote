@@ -151,6 +151,14 @@ func TestServerControlStart(t *testing.T) {
 	if op := s.Op(tg); op.Warning != warning {
 		t.Fatalf("op warning %+v", op)
 	}
+	// The service runs a binary removed since (a worktree whose dev shim
+	// ran start): restart refuses in the same words, and start registers
+	// the binary on the user's PATH.
+	f = &fakeServerCLI{supervisor: "systemd", configured: true, restartFail: "Termote is not set up yet here: the service runs /wt/server/termote-dev, which no longer exists (a checkout or worktree removed since?); register it again with: termote start"}
+	s = newTestControl(f, UserPath{Path: "/usr/bin"})
+	if _, err = s.Do(ctx, tg, ActionStart); err != nil || !slices.Equal(f.calls, []string{"restart", "start"}) {
+		t.Fatalf("binary gone: %v %v", err, f.calls)
+	}
 	// On Windows this computer's target reads no PATH: nothing to say.
 	setWindows(t, true)
 	f = &fakeServerCLI{supervisor: "systemd", configured: true, restartFail: "Termote is not set up yet; run: termote start"}

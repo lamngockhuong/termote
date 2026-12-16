@@ -6,6 +6,8 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -120,7 +122,33 @@ var (
 	errWorktreeBusy         = &codedError{"busy", "another worktree change is still running; try again", http.StatusServiceUnavailable}
 	errWorktreeUnknown      = &codedError{"unknown", "the worktree change did not finish in time; check the list", http.StatusGatewayTimeout}
 	errWorktreeFailed       = &codedError{"worktree_failed", "could not change the worktree", http.StatusInternalServerError}
+	// errWorktreeRunsTermote: the worktree holds the binary this server
+	// runs (its dev shim ran termote start). Removed, the service could not
+	// start again at the next reboot or stop.
+	errWorktreeRunsTermote = &codedError{"worktree_runs_termote", "Termote runs from this worktree: run termote start from another checkout or install first", http.StatusConflict}
 )
+
+// runningExe is this server's own binary, its links resolved; "" when it
+// cannot be read. A variable for the tests.
+var runningExe = func() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	if real, err := filepath.EvalSymlinks(exe); err == nil {
+		return real
+	}
+	return exe
+}
+
+// runsFromTree refuses a remove of the worktree at dir when this server
+// runs from a binary inside it.
+func runsFromTree(dir string) error {
+	if dirInTree(dir, runningExe()) {
+		return errWorktreeRunsTermote
+	}
+	return nil
+}
 
 // validBranchName accepts what `git check-ref-format --branch` accepts,
 // and refuses more: every Unicode control, format (bidi, zero-width) and
@@ -486,6 +514,10 @@ func (a *worktreeAPI) handleRemove(w http.ResponseWriter, r *http.Request) {
 		if err == nil {
 			err = a.confirmed(repo.List, id, *body.Path, *body.Branch)
 		}
+		if err == nil {
+			// Before the teardown: the remove would be refused after it.
+			err = runsFromTree(*body.Path)
+		}
 		switch {
 		case errors.Is(err, errWorktreeNotGit):
 			// No main checkout to key a setup by: nothing to tear down.
@@ -511,6 +543,9 @@ func (a *worktreeAPI) handleRemove(w http.ResponseWriter, r *http.Request) {
 	err = listFailure(err)
 	if err == nil {
 		err = a.confirmed(list, id, *body.Path, *body.Branch)
+	}
+	if err == nil {
+		err = runsFromTree(*body.Path)
 	}
 	if err == nil {
 		a.setup.stopSetup(*body.Path)

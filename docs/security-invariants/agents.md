@@ -1726,7 +1726,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   the job's folder; tmux, Zellij, herdr-core: the group's first pane, which `RemoveWorktree` takes
   the worktree from, is not in the job's folder, or is in another worktree nested in it: the top of
   that pane's repository must be the job's folder) is 409 `finish_worktree_shared`; `by`'s pane in one, or
-  in the worktree's folder, is 409 `finish_self`; the job's tab in the worktree without `close` is
+  in the worktree's folder, is 409 `finish_self`; the worktree holding the binary this server runs
+  (`runsFromTree`, as the worktree remove in mux.md) is 409 `worktree_runs_termote`; the job's tab in the worktree without `close` is
   400 `finish_needs_close`, and `close` alone on the last tab of a workspace in the job's worktree
   400 `finish_needs_remove` (the workspace would go with it). The other tabs of the job tab's group, when a
   remove runs on it (`job_finish_tabs.go`), are closed only when the user confirmed them, and every pane of

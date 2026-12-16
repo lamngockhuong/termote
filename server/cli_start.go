@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httptrace"
@@ -488,6 +489,27 @@ type startPlan struct {
 // desktop app reads its words ("not set up yet") to run start instead.
 var errNotSetUp = errors.New("Termote is not set up yet; run: termote start")
 
+// serviceExeGone refuses a restart of a service whose registered binary no
+// longer exists: a checkout or worktree whose dev shim ran start, removed
+// since. The service manager cannot start it (systemd: 203/EXEC), so a
+// restart would only wait for a server that never answers. start registers
+// the binary that runs it instead; the refusal keeps the words of
+// errNotSetUp, so the desktop app runs start too.
+func (c *cli) serviceExeGone() error {
+	reg, ok := c.installedSupervisor().(exeRegistrar)
+	if !ok {
+		return nil
+	}
+	exe, ok := reg.RegisteredExe()
+	if !ok {
+		return nil
+	}
+	if _, err := os.Stat(exe); !errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return fmt.Errorf("Termote is not set up yet here: the service runs %s, which no longer exists (a checkout or worktree removed since?); register it again with: termote start", exe)
+}
+
 // planStart runs every check of start (restart: of restart with options)
 // that comes before the running server stops: the user may be connected
 // through it, so nothing that can fail is left for later. dryRun checks
@@ -500,6 +522,9 @@ func (c *cli) planStart(o startOptions, set map[string]bool, restart, dryRun boo
 	if restart {
 		if saved == nil || c.installedSupervisor() == nil {
 			return nil, errNotSetUp
+		}
+		if err := c.serviceExeGone(); err != nil {
+			return nil, err
 		}
 		if saved.PasswordUnreadable || saved.Container != nil && saved.Container.PasswordUnreadable {
 			// Saving again would drop the password that cannot be read.
@@ -789,11 +814,12 @@ func (c *cli) cmdStart(args []string) error {
 	if err != nil {
 		return err
 	}
+	mark := c.logMark()
 	if err := sup.Start(); err != nil {
 		return err
 	}
 	if err := c.waitForServer(p.o.port, p.o.user, p.pass, c.version, serverStartWait, c.detachedExited); err != nil {
-		return fmt.Errorf("%v; last log lines:\n%s", err, tailFile(c.serverLog(), 15))
+		return c.startFailure(err, sup, mark)
 	}
 	c.infof("Server running under %s (backend: %s)", sup.Name(), p.o.mux)
 	c.reportStarted(p, sup)
@@ -819,11 +845,12 @@ func (c *cli) restartWithOptions(o startOptions, set map[string]bool) error {
 	if err := c.stopAndSave(p); err != nil {
 		return err
 	}
+	mark := c.logMark()
 	if err := sup.Start(); err != nil {
 		return err
 	}
 	if err := c.waitForServer(p.o.port, p.o.user, p.pass, c.version, serverStartWait, c.detachedExited); err != nil {
-		return fmt.Errorf("%v; last log lines:\n%s", err, tailFile(c.serverLog(), 15))
+		return c.startFailure(err, sup, mark)
 	}
 	c.infof("Termote restarted (%s, backend: %s)", sup.Name(), p.o.mux)
 	c.reportStarted(p, sup)
@@ -1503,6 +1530,9 @@ func (c *cli) cmdRestart(args []string) error {
 	if saved == nil || sup == nil {
 		return errNotSetUp
 	}
+	if err := c.serviceExeGone(); err != nil {
+		return err
+	}
 	if saved.Mux == "zellij" && c.goos == "windows" {
 		return errZellijWindows
 	}
@@ -1605,11 +1635,12 @@ func (c *cli) cmdRestart(args []string) error {
 			c.infof("%s", portMoveNote(oldPort, port))
 		}
 	}
+	mark := c.logMark()
 	if err := sup.Start(); err != nil {
 		return err
 	}
 	if err := c.waitForServer(port, saved.authUser(), saved.passwordFor(port), c.version, serverStartWait, c.detachedExited); err != nil {
-		return fmt.Errorf("%v; last log lines:\n%s", err, tailFile(c.serverLog(), 15))
+		return c.startFailure(err, sup, mark)
 	}
 	c.infof("Termote restarted (%s)", sup.Name())
 	c.warnSharedPassword(saved)
@@ -1952,6 +1983,46 @@ func portFree(bind string, port int) error {
 		return err
 	}
 	return ln.Close()
+}
+
+// failureReporter is a supervisor that can say why the server it runs
+// stopped (systemd's result and exit status).
+type failureReporter interface {
+	LastFailure() string
+}
+
+// logMark is the size of the server's log now: what a start writes comes
+// after it.
+func (c *cli) logMark() int64 {
+	st, err := os.Stat(c.serverLog())
+	if err != nil {
+		return 0
+	}
+	return st.Size()
+}
+
+// startFailure is err, from a server that did not become healthy after sup
+// started it, with what sup says went wrong and only the log lines written
+// since mark: lines from an earlier run read as this one's.
+func (c *cli) startFailure(err error, sup supervisor, mark int64) error {
+	msg := err.Error()
+	if r, ok := sup.(failureReporter); ok {
+		if why := r.LastFailure(); why != "" {
+			msg += "; " + why
+		}
+	}
+	lines := "(no log)"
+	if st, statErr := os.Stat(c.serverLog()); statErr == nil {
+		if st.Size() < mark {
+			// Emptied since (termote logs clean): all of it is new.
+			mark = 0
+		}
+		lines = "(the server wrote nothing to its log after it was started)"
+		if st.Size() > mark {
+			lines = tailFileMax(c.serverLog(), 15, st.Size()-mark)
+		}
+	}
+	return fmt.Errorf("%s; last log lines:\n%s", msg, lines)
 }
 
 // tailFile returns the last n lines of a file.
