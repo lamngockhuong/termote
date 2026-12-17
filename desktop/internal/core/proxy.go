@@ -31,7 +31,9 @@ import (
 //     the app, the target's server and start options, opening it on a
 //     phone and its password, its machines, logs and skill
 //     (tools_page.go), the app's own settings (app_settings.go) and log
-//     (app_log_page.go, needing no target), opening a
+//     (app_log_page.go, needing no target; GET /desktop/app-log/view
+//     is the same read as a page without script or token, which the
+//     offline page links to), opening a
 //     window, a page's title;
 //     windows.go), the reply of a done notification that was not sent
 //     (held_reply.go), opening a file of Files with the system's app
@@ -316,6 +318,8 @@ func (p *Proxy) Middleware(next http.Handler) http.Handler {
 			p.serveAPI(w, r)
 		case pth == "/desktop/offline" || pth == "/desktop/retry":
 			p.servePage(w, r)
+		case pth == AppLogViewPath:
+			p.serveAppLogView(w, r)
 		case pth == "/desktop/crashed":
 			p.serveCrashed(w, r)
 		case pth == "/desktop/app-old":
@@ -620,7 +624,8 @@ func offlinePageWith(lang string, info OfflineInfo, canUpdate bool, button strin
 	if info.Message != "" {
 		b.WriteString(`<p>` + tr("page.termoteSaid") + ` <code>` + html.EscapeString(info.Message) + `</code></p>`)
 	}
-	b.WriteString(`<p><a href="/desktop/retry">` + tr("page.retry") + `</a></p></main></body></html>`)
+	b.WriteString(`<p><a href="/desktop/retry">` + tr("page.retry") + `</a> · <a href="` + AppLogViewPath + `">` +
+		tr("offline.showLog") + `</a></p></main></body></html>`)
 	return b.String()
 }
 

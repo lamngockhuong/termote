@@ -53,7 +53,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   3.1.0. A failure to reach
   the server answers 502 `desktop_unreachable` and logs only the path and Go's error. `/desktop/offline`,
   `/desktop/retry`, `/desktop/app-old`, `/desktop/crashed` and `GET`/`HEAD /desktop/update` take no token and show only the
-  target's label, the CLI's first line, or the app's own update's output, HTML-escaped, under `pagePolicy`
+  target's label, the CLI's first line, or the app's own update's output (`GET`/`HEAD /desktop/app-log/view`: the
+  app's own log, Desktop app log), HTML-escaped, under `pagePolicy`
   (no script, no frame), in the page's language: their words are constants of `nativeTexts`
   (`native_text.go`, `page_text.go`), and every value put into one is escaped first; `/desktop/retry` starts the target's process at most once every 2 s,
   `/desktop/update?start=1` only asks for the app's update, and `/desktop/update?check=1` (reads the server's
@@ -705,6 +706,29 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   (a field such as a path: 400), opens exactly `<config>/logs` with Explorer from the Windows directory, `open`
   or `gio`/`xdg-open` from `/usr/bin` and `/bin` (argv, no shell), at most once per 2 s (429 `too_fast`); the
   OS's error is logged only (`TestAppLogPageOpensFolder`). The menu's "Open Logs Folder" runs the same function.
+  `GET`/`HEAD /desktop/app-log/view`, which the offline page links to, is the same read as a page Go writes,
+  for when no Termote answers and the PWA is not loaded: no token (a page without script has none), refused to
+  another Origin or a cross-site `Sec-Fetch-Site`, any other method 405, `pagePolicy` (no script, no frame),
+  `no-store`, every value HTML-escaped; it takes nothing and changes nothing, and opening the folder stays the
+  menu's (`TestAppLogViewPage`).
+- **Desktop debug mode** (`desktop/internal/core/debug.go`, `desktop/debug.go`, the Desktop app settings'
+  `debug`): debug mode lowers Wails' level to Debug (still only messages starting with `tray`, through the
+  Desktop app log's filter and its dropped attributes; the pinned fork has none yet, they come with its update) and writes the app's own trace of the tray's left click, a menu rebuild's wait, and a window shown,
+  hidden, focused, minimised or closing: a window's id and kind (`main` or `other`), a duration, never a title,
+  a URL, a path or text, and every line still passes `ScrubLogLine` (`TestDebugTraceKeepsNoPayload`, with a
+  marker in a window title, clipboard text and a request query). The trace is handed to a goroutine through a
+  queue of 256 lines that never waits (a full queue drops the line and the next line written says how many),
+  so a trace point on the main thread does no file I/O (`TestDebugTrace`); the menu's wait is measured on the
+  caller once `InvokeSync` returned. The tray keeps Wails' own right-click handler (`TestTrayKeepsDefaultRightClick`).
+  It is on while the setting is, which turns itself off 24 h after it was turned on (`debugSince`, Go's own: the
+  page cannot set it, 400 `bad_settings`; one more than a minute ahead of the clock counts as expired; checked at
+  start, by a timer when it ends and at least every hour, and the running app turns debug mode off then even when
+  the file cannot be written; read and applied under one lock; `TestSettingsDebugExpires`, `TestAppSettingsDebug`,
+  `TestDebugExpiresWhileRunningUnwritable`, `TestDebugWait`), or for one run with
+  `TERMOTE_DESKTOP_DEBUG=1` (removed from the environment once read, so no child inherits it) or `--debug`,
+  taken only when no argument is a `termote://` link, beside which a link is no link either (`TestDebugLaunch`).
+  The log's first line says how it is on (`debug=off|setting|env|flag`), and the settings' `debugRun` (`env`,
+  `flag` or left out) lets the page say the switch does not turn the run's own way off.
 - **Desktop install** (`desktop/internal/core/install.go`, `install_page.go`, `installer/`,
   `desktop/install.go`, `desktop/main.go`): the app installs Termote on a target whose offline state is
   `Missing` by running the release installer it carries, never one fetched: `installer/install.sh` and
@@ -945,7 +969,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   and answer `Cache-Control: no-store`; any other method is 405. `POST` takes only `application/json` (415
   otherwise), at most 4 KB (413), one JSON object of the fields the page may change, today only
   `closeToBackground` (a boolean), `autoDownloadUpdates` (a boolean: the app downloads its new version on its
-  own, Desktop self-update; turning it off cancels such a download), `awake`, an object of two booleans `whileWorking` and `onBattery`, and
+  own, Desktop self-update; turning it off cancels such a download), `debug` (a boolean: Desktop debug mode),
+  `awake`, an object of two booleans `whileWorking` and `onBattery`, and
   `shortcuts`, an object of two strings `toggle` and `nextWaiting` (a chord, `""` for none; a field left out
   or null keeps its value), and `zoom`, a number that must be one of the fixed levels 0.5, 0.67, 0.75, 0.8,
   0.9, 1, 1.1, 1.25, 1.5, 1.75, 2 (`desktop/internal/core/zoom.go`; any other number is 400 `bad_settings`,

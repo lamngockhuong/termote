@@ -3,6 +3,7 @@ package core
 import (
 	"encoding/json"
 	"errors"
+	"html"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -99,5 +100,71 @@ func TestAppLogPageWithoutAPI(t *testing.T) {
 	_, h := newTestProxy(t, nil)
 	if w := do(h, http.MethodGet, AppLogPath, nil, withToken()); w.Code != http.StatusNotFound {
 		t.Fatalf("%d", w.Code)
+	}
+}
+
+// The offline page links to the log as a page of its own: no script, no
+// token, everything escaped, for a GET of the app's own origin only.
+func TestAppLogViewPage(t *testing.T) {
+	h, a, _, _ := appLogProxy(t)
+	if err := os.WriteFile(filepath.Join(a.Dir, AppLogName), []byte("start <script>x</script> & go\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(a.Dir, CrashLogName), []byte("panic\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w := do(h, http.MethodGet, AppLogViewPath, nil, nil)
+	body := w.Body.String()
+	if w.Code != http.StatusOK || w.Header().Get("Content-Security-Policy") != pagePolicy || w.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("%d %v", w.Code, w.Header())
+	}
+	if strings.Contains(body, "<script") || !strings.Contains(body, "start &lt;script&gt;x&lt;/script&gt; &amp; go") {
+		t.Fatalf("not escaped: %s", body)
+	}
+	if strings.Contains(body, testToken) || !strings.Contains(body, `role="note">The app crashed before: its trace is in crash.txt in`) || !strings.Contains(body, html.EscapeString(a.Dir)) {
+		t.Fatalf("token, crash note or folder: %s", body)
+	}
+	if !strings.Contains(body, `href="`+AppLogViewPath+`"`) || !strings.Contains(body, `href="/desktop/offline"`) {
+		t.Fatalf("links: %s", body)
+	}
+	for name, hdr := range map[string]map[string]string{
+		"other origin": {"Origin": "https://evil.example"},
+		"cross site":   {"Sec-Fetch-Site": "cross-site"},
+	} {
+		if w := do(h, http.MethodGet, AppLogViewPath, nil, hdr); w.Code != http.StatusForbidden {
+			t.Errorf("%s: %d", name, w.Code)
+		}
+	}
+	if w := do(h, http.MethodPost, AppLogViewPath, strings.NewReader("{}"), withToken()); w.Code != http.StatusMethodNotAllowed {
+		t.Errorf("POST: %d", w.Code)
+	}
+	// Empty, cut and failed reads say so.
+	if err := os.WriteFile(filepath.Join(a.Dir, AppLogName), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if body := do(h, http.MethodGet, AppLogViewPath, nil, nil).Body.String(); !strings.Contains(body, NativeText("en", "appLog.empty")) {
+		t.Errorf("empty: %s", body)
+	}
+	if p := appLogPage("vi", AppLogText{Text: "x\n", Cut: true}, false); !strings.Contains(p, NativeText("vi", "appLog.cut")) || !strings.Contains(p, `lang="vi"`) {
+		t.Errorf("cut: %s", p)
+	}
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a.Dir = file
+	if body := do(h, http.MethodGet, AppLogViewPath, nil, nil).Body.String(); !strings.Contains(body, `role="alert"`) {
+		t.Errorf("failed: %s", body)
+	}
+	_, bare := newTestProxy(t, nil)
+	if w := do(bare, http.MethodGet, AppLogViewPath, nil, nil); w.Code != http.StatusNotFound {
+		t.Errorf("without the API: %d", w.Code)
+	}
+}
+
+// The offline page links to the log's page.
+func TestOfflinePageLinksTheLog(t *testing.T) {
+	if p := offlinePage("en", OfflineInfo{Target: "local"}, false); !strings.Contains(p, `href="`+AppLogViewPath+`"`) {
+		t.Fatalf("%s", p)
 	}
 }

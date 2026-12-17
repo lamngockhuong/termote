@@ -1092,6 +1092,13 @@ export default {
   'settings.desktopApp.autoDownloadUpdates': 'Download updates automatically',
   'settings.desktopApp.autoDownloadUpdatesDesc':
     'A new version of the app is downloaded and checked in the background, then waits for you to restart. Closing the app installs it. The server is never updated without you.',
+  'settings.desktopApp.debug': 'Debug mode',
+  'settings.desktopApp.debugDesc':
+    "Adds to the app's log the tray icon's clicks, how long the menu waited to be rebuilt, and each window shown, hidden, focused, minimised or closed, by its number only: never a title, a link or text. Turns off by itself after 24 hours.",
+  'settings.desktopApp.debugRunEnv':
+    'On for this run anyway: the app was started with TERMOTE_DESKTOP_DEBUG=1, which this switch does not turn off.',
+  'settings.desktopApp.debugRunFlag':
+    'On for this run anyway: the app was started with --debug, which this switch does not turn off.',
   'settings.desktopApp.noTray':
     'Your desktop shows no tray icon, so closing the window quits Termote.',
   'settings.desktopApp.launchAtLogin': 'Open Termote when you log in',

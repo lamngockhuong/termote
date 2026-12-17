@@ -438,6 +438,7 @@ func (d *desktop) onWindowCreated(w application.Window) {
 	// Its page's end is watched from its first load (webview_gone.go).
 	watchRenderer(d, ww)
 	ww.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) { filesDropped(ww, e) })
+	d.traceWindow(ww)
 	ww.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		if d.windowClosing(ww.ID()) {
 			e.Cancel()
@@ -810,4 +811,35 @@ var mainStep = func(d *desktop, step toggleStep) {
 	case stepMinimise:
 		w.Minimise()
 	}
+}
+
+// traceWindow traces w's showing, hiding, focus, minimising and closing
+// while debug mode is on: its id and kind, never its title or URL.
+func (d *desktop) traceWindow(w *application.WebviewWindow) {
+	for _, ev := range []struct {
+		typ  events.WindowEventType
+		what string
+	}{
+		{events.Common.WindowShow, "shown"},
+		{events.Common.WindowHide, "hidden"},
+		{events.Common.WindowFocus, "focused"},
+		{events.Common.WindowMinimise, "minimised"},
+		{events.Common.WindowClosing, "closing"},
+	} {
+		what := ev.what
+		w.OnWindowEvent(ev.typ, func(*application.WindowEvent) {
+			if !d.trace.On() {
+				return
+			}
+			d.debugf("window %d (%s): %s", w.ID(), d.windowKind(w), what)
+		})
+	}
+}
+
+// windowKind names w for the trace: the main window or another one.
+func (d *desktop) windowKind(w *application.WebviewWindow) string {
+	if w == d.mainWebview() {
+		return "main"
+	}
+	return "other"
 }

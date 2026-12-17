@@ -153,8 +153,13 @@ running the server's own CLI.
   (`pwa/src/components/logs-section.tsx:26-30`).
 - **The app's own log:** Settings > Desktop app > Desktop app log shows `desktop.log` from the app's config
   dir, read by the app itself, not through the server; it can be followed, saved, or its folder opened. The
-  offline page has no Settings: there the menu's Open Logs Folder opens the folder. The log keeps no password, token, URL, home path, window
+  offline page has no Settings: its Show the app's log link shows the log as a page of its own
+  (`desktop/internal/core/app_log_page.go`), and the menu's Open Logs Folder opens the folder. The log keeps no password, token, URL, home path, window
   title or target name (`desktop/internal/core/app_log.go:21-37`, `pwa/src/components/desktop-app-log.tsx:14-18`).
+- **Debug mode:** a switch in Settings > Desktop app (off by default, off again by itself after 24 hours), or
+  `TERMOTE_DESKTOP_DEBUG=1` or `--debug` for one run, adds a trace of the tray's click, the menu's rebuilds and
+  the windows' state to the app's log: ids, kinds and durations, never a title or text
+  (`desktop/internal/core/debug.go`, `desktop/debug.go`).
 - **Agent start flags:** Settings > Desktop app keeps extra flags each agent starts with, saved on the
   target's server, which takes the change only over its desktop socket
   (`pwa/src/components/agent-start-flags-section.tsx:22-25`).

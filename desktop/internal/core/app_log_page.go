@@ -2,8 +2,10 @@ package core
 
 import (
 	"errors"
+	"html"
 	"log"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -18,11 +20,18 @@ import (
 //     with the system's file manager; it takes no path, and opens at most
 //     once per appLogOpenGap (429 too_fast).
 //
+// GET /desktop/app-log/view is the same read as a page Go writes, as the
+// offline page (no script, no frame, no-store), which links to it: the log
+// is read there when no Termote answers, so the PWA and its Settings are not
+// loaded. It needs no token (a page without script has none), only a GET of
+// the app's own origin; it takes nothing and changes nothing.
+//
 // Neither route logs a read, so following the log does not feed it.
 
 const (
 	AppLogPath     = "/desktop/app-log"
 	AppLogOpenPath = "/desktop/app-log/open"
+	AppLogViewPath = "/desktop/app-log/view"
 	// appLogReadMax bounds what the page reads of the log.
 	appLogReadMax = 512 << 10
 	appLogOpenGap = 2 * time.Second
@@ -107,4 +116,54 @@ func (p *Proxy) serveAppLog(w http.ResponseWriter, r *http.Request) {
 			writeJSONCode(w, http.StatusInternalServerError, "open_failed", "the system could not open the folder")
 		}
 	}
+}
+
+// serveAppLogView answers the log as a page (AppLogViewPath).
+func (p *Proxy) serveAppLogView(w http.ResponseWriter, r *http.Request) {
+	if !getOnly(w, r) {
+		return
+	}
+	if !p.sameOrigin(r) {
+		refuse(w)
+		return
+	}
+	if p.AppLog == nil {
+		http.NotFound(w, r)
+		return
+	}
+	text, err := ReadAppLog(p.AppLog.Dir, appLogReadMax)
+	if err != nil {
+		log.Printf("app log: reading: %s", ErrKind(err))
+	}
+	writePage(w, appLogPage(p.lang(), text, err != nil))
+}
+
+// appLogPage shows, in lang, the log read (failed: it could not be), with
+// links to read it again and back to the offline page. Everything put in it
+// is escaped.
+func appLogPage(lang string, text AppLogText, failed bool) string {
+	tr := func(key string) string { return NativeText(lang, key) }
+	var b strings.Builder
+	b.WriteString(pageHead(lang, ""))
+	b.WriteString(`<h1>` + tr("appLog.title") + `</h1><p>` + tr("appLog.intro") + `</p>`)
+	if text.Dir != "" {
+		b.WriteString(`<p>` + tr("appLog.folder") + ` <code>` + html.EscapeString(text.Dir) + `</code></p>`)
+	}
+	if text.Crash != "" {
+		b.WriteString(`<p role="note">` + html.EscapeString(NativeText(lang, "appLog.crash", text.Crash)) + `</p>`)
+	}
+	switch {
+	case failed:
+		b.WriteString(`<p role="alert">` + tr("appLog.failed") + `</p>`)
+	case text.Text == "":
+		b.WriteString(`<p>` + tr("appLog.empty") + `</p>`)
+	default:
+		if text.Cut {
+			b.WriteString(`<p>` + tr("appLog.cut") + `</p>`)
+		}
+		b.WriteString(`<pre role="log">` + html.EscapeString(text.Text) + `</pre>`)
+	}
+	b.WriteString(`<p><a class="button" href="` + AppLogViewPath + `">` + tr("appLog.reload") + `</a> <a href="/desktop/offline">` +
+		tr("page.back") + `</a></p></main></body></html>`)
+	return b.String()
 }
