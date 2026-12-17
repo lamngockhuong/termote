@@ -378,7 +378,7 @@ func TestWailsLoggerFilter(t *testing.T) {
 		l.Info("Handling request url", "url", "/assets/a.js?q="+marker)
 		l.Debug("Asset Request:", "path", "/x?"+marker, "code", 200)
 		l.Info("Build Info:", "os.Args", []string{"termote-desktop", "termote://open?pane=" + marker})
-		l.Error("Error writing response data.", "uri", "/api/x?"+marker, "error", &url.Error{Op: "Get", URL: "https://h/?" + marker, Err: errors.New("EOF")})
+		l.Error("Error writing response data.", "uri", "/api/x?"+marker, "error", &url.Error{Op: "Get", URL: "https://h/?" + marker, Err: io.EOF})
 		l.Warn("cannot open", "filename", "/home/u/"+marker, "count", 2)
 		l.With("payload", marker).WithGroup("g").Warn("grouped", "details", marker, "n", 1)
 		l.Debug("tray: right click", "window", "0x10")
@@ -387,7 +387,7 @@ func TestWailsLoggerFilter(t *testing.T) {
 		t.Fatalf("a payload reached the log:\n%s", got)
 	}
 	for _, want := range []string{
-		`wails: level=ERROR msg="Error writing response data." uri=<dropped> error="Get: EOF"`,
+		`wails: level=ERROR msg="Error writing response data." uri=<dropped> error="Get: connection closed"`,
 		`wails: level=WARN msg="cannot open" filename=<dropped> count=2`,
 		`wails: level=WARN msg=grouped payload=<dropped> g.details=<dropped> g.n=1`,
 		`wails: level=DEBUG msg="tray: right click" window=0x10`,
