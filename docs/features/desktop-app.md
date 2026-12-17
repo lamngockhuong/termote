@@ -152,8 +152,8 @@ running the server's own CLI.
   CLI; they can be followed, saved with the system dialog, or emptied after a native dialog
   (`pwa/src/components/logs-section.tsx:26-30`).
 - **The app's own log:** Settings > Desktop app > Desktop app log shows `desktop.log` from the app's config
-  dir, read by the app itself, so it works when no Termote is reached; it can be followed, saved, or its folder
-  opened, also from the menu's Open Logs Folder. The log keeps no password, token, URL, home path, window
+  dir, read by the app itself, not through the server; it can be followed, saved, or its folder opened. The
+  offline page has no Settings: there the menu's Open Logs Folder opens the folder. The log keeps no password, token, URL, home path, window
   title or target name (`desktop/internal/core/app_log.go:21-37`, `pwa/src/components/desktop-app-log.tsx:14-18`).
 - **Agent start flags:** Settings > Desktop app keeps extra flags each agent starts with, saved on the
   target's server, which takes the change only over its desktop socket

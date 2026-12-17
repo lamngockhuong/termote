@@ -128,8 +128,9 @@ func main() {
 	}
 	installer.BeforeSwap = d.serverRuns
 	d.run(files)
-	lock.Close()
+	// The log first: a copy that takes the lock next rotates it.
 	appLog.Close()
+	lock.Close()
 }
 
 // startLog makes the log package write the app's log file

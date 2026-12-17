@@ -1110,7 +1110,7 @@ export default {
   'settings.desktopApp.error': 'Ứng dụng desktop không phản hồi. Hãy thử lại.',
   'settings.desktopApp.log.title': 'Log của ứng dụng desktop',
   'settings.desktopApp.log.intro':
-    'Những gì ứng dụng desktop tự ghi lại, kể cả khi không kết nối được Termote nào. Log nằm trên máy này, trừ khi bạn lưu ra file; hãy xem qua trước khi đính kèm vào báo lỗi.',
+    'Những gì ứng dụng desktop tự ghi lại. Log nằm trên máy này, trừ khi bạn lưu ra file; hãy xem qua trước khi đính kèm vào báo lỗi.',
   'settings.desktopApp.log.folder': 'Thư mục:',
   'settings.desktopApp.log.crash':
     'Ứng dụng đã từng bị sập: file crash.txt trong thư mục log chứa những gì nó ghi lại lúc đó.',

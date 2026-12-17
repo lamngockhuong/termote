@@ -862,7 +862,7 @@ func (s *SelfUpdater) QuitInstall(sessionEnd bool) bool {
 			if sessionEnd || r.dismissed {
 				staged.Discard()
 			} else if err := staged.CommitOnQuit(); err != nil {
-				log.Printf("update: cannot install v%s on quit: %v", r.to, ErrKind(err))
+				log.Printf("update: cannot install v%s on quit: %v%s", r.to, ErrKind(err), oldNotBackNote(err))
 				staged.Discard()
 			} else {
 				installed = true
@@ -926,4 +926,13 @@ func (s *SelfUpdater) Status() SelfStatus {
 		App: s.AppVersion, Doing: r.doing, Message: r.message, Recheck: r.recheck,
 		Done: r.done, Total: r.total, Hidden: r.hidden, Auto: r.auto,
 	}
+}
+
+// oldNotBackNote is what the log adds when a failed swap also left the old
+// version out of place: the path itself is never logged.
+func oldNotBackNote(err error) string {
+	if errors.Is(err, errOldNotBack) {
+		return "; the old version was not put back: rename the app's .old file back by hand"
+	}
+	return ""
 }

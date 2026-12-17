@@ -122,6 +122,10 @@ var quickRenameFile = os.Rename
 // puts cur back at once.
 func swapIn(cur, next string) error { return swapInWith(cur, next, renameFile) }
 
+// errOldNotBack: a swap failed and so did putting the old version back,
+// which the user must rename back by hand.
+var errOldNotBack = errors.New("putting the old version back failed")
+
 // swapInWith is swapIn renaming with rename.
 func swapInWith(cur, next string, rename func(string, string) error) error {
 	old := cur + ".old"
@@ -133,7 +137,7 @@ func swapInWith(cur, next string, rename func(string, string) error) error {
 	}
 	if err := rename(next, cur); err != nil {
 		if rerr := rename(old, cur); rerr != nil {
-			return fmt.Errorf("%w; and putting the old version back failed: %v (rename %s to %s by hand)", err, rerr, old, cur)
+			return fmt.Errorf("%w; and %w: %v (rename %s to %s by hand)", err, errOldNotBack, rerr, old, cur)
 		}
 		return err
 	}

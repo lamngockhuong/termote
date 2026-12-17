@@ -1133,7 +1133,7 @@ export default {
   'settings.desktopApp.error': 'The desktop app did not answer. Try again.',
   'settings.desktopApp.log.title': 'Desktop app log',
   'settings.desktopApp.log.intro':
-    'What the desktop app itself logs, also when it reaches no Termote. It stays on this computer unless you save it; look it over before you attach it to a bug report.',
+    'What the desktop app itself logs. It stays on this computer unless you save it; look it over before you attach it to a bug report.',
   'settings.desktopApp.log.folder': 'Folder:',
   'settings.desktopApp.log.crash':
     'The app crashed once: crash.txt in the logs folder holds what it wrote.',

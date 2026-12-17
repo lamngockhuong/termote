@@ -48,9 +48,20 @@ export function DesktopAppLog() {
       return null
     }
     setError(false)
-    const changed = r.value.text !== last.current
-    last.current = r.value.text
-    if (changed) setLog(r.value)
+    // Whether the text changed sets the follow's pace; any field shown
+    // (the crash note too) is taken when it changed
+    const v = r.value
+    const changed = v.text !== last.current
+    last.current = v.text
+    setLog((prev) =>
+      prev &&
+      prev.text === v.text &&
+      prev.cut === v.cut &&
+      prev.crash === v.crash &&
+      prev.dir === v.dir
+        ? prev
+        : v,
+    )
     return changed
   }, [])
 

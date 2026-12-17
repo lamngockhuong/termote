@@ -118,4 +118,196 @@ describe('DesktopAppLog', () => {
       'The logs folder could not be opened.',
     )
   })
+
+  it('takes a crash note that went away though the text stayed', async () => {
+    mock.read.mockResolvedValue(text('one\n', { crash: true }))
+    await act(async () => {
+      render(<DesktopAppLog />)
+    })
+    expect(screen.getByRole('note')).toBeTruthy()
+    mock.read.mockResolvedValue(text('one\n'))
+    await click('Read again')
+    expect(screen.queryByRole('note')).toBeNull()
+    // The same answer again keeps what is shown
+    await click('Read again')
+    expect(screen.getByRole('log').textContent).toBe('one\n')
+  })
+
+  it('shows an empty log, with nothing to save, and no folder line', async () => {
+    mock.read.mockResolvedValue(text('', { dir: '' }))
+    await act(async () => {
+      render(<DesktopAppLog />)
+    })
+    expect(screen.getByRole('log').textContent).toBe('The logs are empty.')
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Save as a file',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true)
+    expect(screen.queryByText(/Folder:/)).toBeNull()
+  })
+
+  it('says when saving failed, and nothing when it was cancelled', async () => {
+    await act(async () => {
+      render(<DesktopAppLog />)
+    })
+    mock.save.mockResolvedValue(false)
+    await click('Save as a file')
+    expect(screen.queryByRole('status')).toBeNull()
+    mock.save.mockRejectedValue(new Error('disk'))
+    await click('Save as a file')
+    expect(screen.getByRole('alert').textContent).toBe(
+      'The logs could not be saved.',
+    )
+  })
+
+  it('reads one at a time, and slows the follow while nothing changes', async () => {
+    vi.useFakeTimers()
+    let answer: (v: Read<AppLogText>) => void = () => {}
+    await act(async () => {
+      render(<DesktopAppLog />)
+    })
+    mock.read.mockImplementation(
+      () =>
+        new Promise((r) => {
+          answer = r
+        }),
+    )
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Read again' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Read again' }))
+    })
+    expect(mock.read).toHaveBeenCalledTimes(2)
+    await act(async () => {
+      answer(text('one\ntwo\n'))
+    })
+    mock.read.mockResolvedValue(text('one\ntwo\n'))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('checkbox'))
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FOLLOW_MIN)
+    })
+    expect(mock.read).toHaveBeenCalledTimes(3)
+    // Unchanged: the next read waits twice as long
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FOLLOW_MIN)
+    })
+    expect(mock.read).toHaveBeenCalledTimes(3)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FOLLOW_MIN)
+    })
+    expect(mock.read).toHaveBeenCalledTimes(4)
+  })
+
+  it('does not read while the page is hidden', async () => {
+    vi.useFakeTimers()
+    await act(async () => {
+      render(<DesktopAppLog />)
+    })
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      get: () => true,
+    })
+    try {
+      await act(async () => {
+        fireEvent.click(screen.getByRole('checkbox'))
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(FOLLOW_MIN)
+      })
+      expect(mock.read).toHaveBeenCalledTimes(1)
+    } finally {
+      Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        get: () => false,
+      })
+    }
+  })
+
+  it('shows nothing once closed', async () => {
+    let answer: (v: Read<AppLogText>) => void = () => {}
+    let opened: (v: ToolError | null) => void = () => {}
+    let saved: (v: boolean) => void = () => {}
+    const view = await act(async () => render(<DesktopAppLog />))
+    mock.read.mockImplementation(
+      () =>
+        new Promise((r) => {
+          answer = r
+        }),
+    )
+    mock.open.mockImplementation(
+      () =>
+        new Promise((r) => {
+          opened = r
+        }),
+    )
+    mock.save.mockImplementation(
+      () =>
+        new Promise((r) => {
+          saved = r
+        }),
+    )
+    await click('Read again')
+    await click('Open logs folder')
+    await click('Save as a file')
+    view.unmount()
+    await act(async () => {
+      answer({ kind: 'failed' })
+      opened({ kind: 'failed' })
+      saved(true)
+    })
+    mock.save.mockRejectedValue(new Error('late'))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('says nothing of a failed save once closed', async () => {
+    let fail: (e: Error) => void = () => {}
+    const view = await act(async () => render(<DesktopAppLog />))
+    mock.save.mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          fail = reject
+        }),
+    )
+    await click('Save as a file')
+    view.unmount()
+    await act(async () => {
+      fail(new Error('late'))
+    })
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('stops following though a read was on its way', async () => {
+    vi.useFakeTimers()
+    let answer: (v: Read<AppLogText>) => void = () => {}
+    await act(async () => {
+      render(<DesktopAppLog />)
+    })
+    mock.read.mockImplementation(
+      () =>
+        new Promise((r) => {
+          answer = r
+        }),
+    )
+    await act(async () => {
+      fireEvent.click(screen.getByRole('checkbox'))
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FOLLOW_MIN)
+    })
+    expect(mock.read).toHaveBeenCalledTimes(2)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('checkbox'))
+    })
+    await act(async () => {
+      answer(text('late\n'))
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FOLLOW_MIN * 8)
+    })
+    expect(mock.read).toHaveBeenCalledTimes(2)
+  })
 })

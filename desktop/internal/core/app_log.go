@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net"
+	"net/textproto"
 	"net/url"
 	"os"
 	"os/exec"
@@ -314,10 +315,11 @@ func (o logOutput) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// logPathTail is the rest of a path: up to a space, a quote or an angle
-// bracket, and on past a space while the next word holds a separator before
-// any colon (a folder named with a space: My Projects/x; never a URL).
-const logPathTail = `[^\s"'<>]*(?: [^\s"'<>:]*[/\\][^\s"'<>:]*)*`
+// logPathTail is the rest of a path, spaces included (a folder named My
+// Secret Project): up to a quote, an angle bracket, the end of the line, or
+// a colon that ends a word (Go's "op path: error"). It may take more than
+// the path; the log loses words, never keeps a name.
+const logPathTail = `(?:[^"'<>\r\n:]|:[^\s"'<>])*`
 
 var (
 	// A URL: a scheme and //, then anything up to a space, a double quote or
@@ -404,6 +406,11 @@ func ErrKind(err error) string {
 	var verify *tls.CertificateVerificationError
 	if errors.As(err, &invalid) || errors.As(err, &hostname) || errors.As(err, &authority) || errors.As(err, &verify) {
 		return "tls: certificate not trusted"
+	}
+	// A malformed answer quotes the line it failed on.
+	var proto textproto.ProtocolError
+	if errors.As(err, &proto) {
+		return "protocol: malformed response"
 	}
 	var ee *exec.Error
 	if errors.As(err, &ee) {

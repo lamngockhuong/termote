@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net"
+	"net/textproto"
 	"net/url"
 	"os"
 	"os/exec"
@@ -272,7 +273,7 @@ func TestLogOutputScrubsAndIgnoresStderr(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := readFile(t, filepath.Join(l.Dir(), AppLogName))
-	if strings.Contains(got, "secret-project") || strings.Contains(got, "marker") || !strings.Contains(got, "open <path> <url>") {
+	if strings.Contains(got, "secret-project") || strings.Contains(got, "marker") || !strings.Contains(got, "open <path>") {
 		t.Fatalf("%q", got)
 	}
 }
@@ -283,16 +284,18 @@ func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("no stder
 
 func TestScrubLogLine(t *testing.T) {
 	for in, want := range map[string]string{
-		`read /home/alice/work/acme/plan.md: denied`:     `read <path>: denied`,
-		`stat /Users/bob/Library/x: no such file`:        `stat <path>: no such file`,
-		`open C:\Users\carol\AppData\x.json: denied`:     `open <path>: denied`,
-		`open \\wsl.localhost\Ubuntu\srv\a: no`:          `open <path>: no`,
-		`get "https://h.example/a?b=marker": EOF`:        `get "<url>": EOF`,
-		`termote://open?target=local&pane=marker failed`: `<url> failed`,
-		`window 3: its page stopped`:                     `window 3: its page stopped`,
-		`open /home/u/My Projects/client-x/f: denied`:    `open <path>: denied`,
-		`uri='https://h.example/?q=it's-marker' bad`:     `uri='<url>' bad`,
-		`mailto:someone@example.com failed`:              `<url> failed`,
+		`read /home/alice/work/acme/plan.md: denied`:              `read <path>: denied`,
+		`stat /Users/bob/Library/x: no such file`:                 `stat <path>: no such file`,
+		`open C:\Users\carol\AppData\x.json: denied`:              `open <path>: denied`,
+		`open \\wsl.localhost\Ubuntu\srv\a: no`:                   `open <path>: no`,
+		`get "https://h.example/a?b=marker": EOF`:                 `get "<url>": EOF`,
+		`termote://open?target=local&pane=marker failed`:          `<url> failed`,
+		`window 3: its page stopped`:                              `window 3: its page stopped`,
+		`open /home/u/My Projects/client-x/f: denied`:             `open <path>: denied`,
+		`uri='https://h.example/?q=it's-marker' bad`:              `uri='<url>' bad`,
+		`mailto:someone@example.com failed`:                       `<url> failed`,
+		`cannot remove C:\Users\alice\My Secret Project`:          `cannot remove <path>`,
+		`read /home/u/My Secret Project/notes.md: denied (retry)`: `read <path>: denied (retry)`,
 	} {
 		if got := ScrubLogLine(in); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
@@ -327,7 +330,8 @@ func TestErrKind(t *testing.T) {
 		Err: &net.DNSError{Err: "no such host", Name: "marker.example", IsNotFound: true}}}
 	dialErr := &net.OpError{Op: "dial", Net: "tcp4", Addr: &net.TCPAddr{IP: net.IPv4(10, 1, 2, 3), Port: 443}, Err: errors.New("connect: connection refused")}
 	tlsErr := &url.Error{Op: "Get", URL: "https://x/", Err: x509.HostnameError{Host: "marker.example", Certificate: &x509.Certificate{}}}
-	for _, err := range []error{perr, fmt.Errorf("save: %w", perr), uerr, cerr, lerr, &exec.Error{Name: home, Err: exec.ErrNotFound}, tokenErr, dnsErr, tlsErr} {
+	protoErr := &url.Error{Op: "Get", URL: "https://x/", Err: textproto.ProtocolError("malformed MIME header line: marker-host/secret")}
+	for _, err := range []error{perr, fmt.Errorf("save: %w", perr), uerr, cerr, lerr, &exec.Error{Name: home, Err: exec.ErrNotFound}, tokenErr, dnsErr, tlsErr, protoErr} {
 		if got := ErrKind(err); strings.Contains(got, "marker") || got == "" {
 			t.Errorf("%v: %q", err, got)
 		}
