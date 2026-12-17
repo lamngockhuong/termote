@@ -369,21 +369,30 @@ func trailingPunct(m string) string {
 // ErrKind is err for the log: an error naming a path, a URL, a host or a
 // program gives its operation and its kind only (open: permission denied),
 // a command its exit status; any other its text, scrubbed.
-func ErrKind(err error) string {
+func ErrKind(err error) string { return errKind(err, false) }
+
+// RemoteErrKind is ErrKind for an error of a request to another host: what
+// none of ErrKind's kinds names may quote that host's answer (a malformed
+// status line, a header), so it becomes a fixed word, never its text.
+func RemoteErrKind(err error) string { return errKind(err, true) }
+
+func errKind(err error, remote bool) string {
 	if err == nil {
 		return "<nil>"
 	}
+	// An HTTP client's error: what follows the URL is the transport's,
+	// which quotes the other host's answer.
 	var ue *url.Error
 	if errors.As(err, &ue) {
-		return ue.Op + ": " + ErrKind(ue.Err)
+		return ue.Op + ": " + errKind(ue.Err, true)
 	}
 	var pe *fs.PathError
 	if errors.As(err, &pe) {
-		return pe.Op + ": " + ErrKind(pe.Err)
+		return pe.Op + ": " + errKind(pe.Err, remote)
 	}
 	var le *os.LinkError
 	if errors.As(err, &le) {
-		return le.Op + ": " + ErrKind(le.Err)
+		return le.Op + ": " + errKind(le.Err, remote)
 	}
 	// A network error names a host or an address: its operation and kind.
 	var de *net.DNSError
@@ -398,7 +407,7 @@ func ErrKind(err error) string {
 	}
 	var oe *net.OpError
 	if errors.As(err, &oe) {
-		return oe.Op + ": " + ErrKind(oe.Err)
+		return oe.Op + ": " + errKind(oe.Err, remote)
 	}
 	var invalid x509.CertificateInvalidError
 	var hostname x509.HostnameError
@@ -414,16 +423,35 @@ func ErrKind(err error) string {
 	}
 	var ee *exec.Error
 	if errors.As(err, &ee) {
-		return "exec: " + ErrKind(ee.Err)
+		return "exec: " + errKind(ee.Err, remote)
 	}
 	var ce *CommandError
 	if errors.As(err, &ce) {
 		if ce.Err != nil {
-			return "command failed: " + ErrKind(ce.Err)
+			return "command failed: " + errKind(ce.Err, remote)
 		}
 		return "command failed"
 	}
+	if remote {
+		return remoteKind(err)
+	}
 	return ScrubLogLine(err.Error())
+}
+
+// remoteKind names an error of another host's answer that ErrKind has no
+// kind for, by fixed words only.
+func remoteKind(err error) string {
+	switch {
+	case errors.Is(err, context.Canceled):
+		return "canceled"
+	case errors.Is(err, context.DeadlineExceeded) || os.IsTimeout(err):
+		return "timeout"
+	case errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF):
+		return "connection closed"
+	case strings.Contains(err.Error(), "malformed HTTP"):
+		return "protocol: malformed response"
+	}
+	return "failed"
 }
 
 // appLogDropped are the attributes of a Wails record that may carry a

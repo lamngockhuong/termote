@@ -337,7 +337,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   element is `<svg`; anything else is 415 `not_image`. The answer carries the type Go read, `Cache-Control:
   no-store`, `nosniff` and `Content-Security-Policy: sandbox; default-src 'none'`, and none of the host's
   headers (no cookie, CSP or CORS header passes). A refusal is 400 `refused`, an unreachable host or a status
-  but 200 is 502 `unreachable`; the log names Go's error kind only (`ErrKind`), never the host, the path or the query. The page
+  but 200 is 502 `unreachable`; the log names Go's error kind only (`RemoteErrKind`: fixed words, never the answer's text), never the host, the path or the query. The page
   shows a raster image from a `blob:` URL (revoked once replaced or unmounted) and an SVG as a `data:` URL,
   read again by `imageSource`, inside an `<img>`, so its CSP (`img-src 'self' data: blob:`) is unchanged; one
   that cannot be read stays the link. An http image never loads.
@@ -683,7 +683,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   password, a token, a cookie, clipboard text, a URL or its query, a path under a home folder, a window title, a
   target's label or a CLI's stderr (the one exception: a failed macOS update names what `ditto` or `codesign` said
   of the downloaded package): the app's own lines are written without them (an error naming a path, a URL, a
-  host or address, a certificate or a program as its operation and kind, `ErrKind`, `TestErrKind`), and every
+  host or address, a certificate or a program as its operation and kind, `ErrKind`, `TestErrKind`; what an HTTP
+  client's error quotes of another host's answer, such as a malformed status line, becomes fixed words,
+  `RemoteErrKind`, `TestRemoteErrKindMalformedAnswer`), and every
   line, Wails' too, passes `ScrubLogLine`, which replaces a URL (also `mailto:`) and any path under the user's
   home, `/home/`, `/Users/`, `C:\Users\` or `\\wsl$\`, a folder named with a space included
   (`TestScrubLogLine`, `TestScrubLogLineOwnHome`, `TestLogOutputScrubsAndIgnoresStderr`). Wails' own logger (`NewWailsLogger`) passes Warn and Error, and at

@@ -6,9 +6,11 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net"
+	"net/http"
 	"net/textproto"
 	"net/url"
 	"os"
@@ -409,5 +411,58 @@ func TestWailsLoggerFilter(t *testing.T) {
 	h := NewWailsLogger(&lv, func(string) {}).Handler()
 	if h.Enabled(context.Background(), slog.LevelDebug) || !h.Enabled(context.Background(), slog.LevelInfo) {
 		t.Fatal("Enabled ignores the level")
+	}
+}
+
+// A host answering a malformed status line or header gets its kind in the
+// log, never its text.
+func TestRemoteErrKindMalformedAnswer(t *testing.T) {
+	for _, answer := range []string{
+		"HTTP/1.1 marker-token\r\n\r\n",
+		"HTTP/9 200 OK\r\n\r\n",
+		"marker-token\r\n\r\n",
+		"HTTP/1.1 200 OK\r\nmarker-token\r\n\r\n",
+	} {
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		go func() {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			defer c.Close()
+			_, _ = c.Read(make([]byte, 4096))
+			_, _ = c.Write([]byte(answer))
+		}()
+		_, err = http.Get("http://" + ln.Addr().String() + "/x?t=marker-query")
+		ln.Close()
+		if err == nil {
+			t.Fatalf("%q: no error", answer)
+		}
+		var ue *url.Error
+		inner := err
+		if errors.As(err, &ue) {
+			inner = ue.Err
+		}
+		for _, got := range []string{ErrKind(err), RemoteErrKind(inner)} {
+			if strings.Contains(got, "marker") || strings.Contains(got, "HTTP/9") {
+				t.Fatalf("%q: %q", answer, got)
+			}
+		}
+	}
+	for err, want := range map[error]string{
+		context.Canceled:                "canceled",
+		context.DeadlineExceeded:        "timeout",
+		io.ErrUnexpectedEOF:             "connection closed",
+		errors.New("marker-other text"): "failed",
+	} {
+		if got := RemoteErrKind(err); got != want {
+			t.Fatalf("%v: %q", err, got)
+		}
+	}
+	if got := RemoteErrKind(&fs.PathError{Op: "open", Path: "/x", Err: fs.ErrNotExist}); got != "open: failed" {
+		t.Fatalf("%q", got)
 	}
 }

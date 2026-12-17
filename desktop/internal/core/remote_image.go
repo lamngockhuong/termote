@@ -227,7 +227,7 @@ func (ri *RemoteImages) read(ctx context.Context, u *url.URL) ([]byte, string, s
 		if errors.As(err, &ue) {
 			err = ue.Err
 		}
-		log.Printf("desktop image: %s", ErrKind(err))
+		log.Printf("desktop image: %s", RemoteErrKind(err))
 		if errors.Is(err, errRemoteRefused) {
 			return nil, "", "refused"
 		}
@@ -243,7 +243,7 @@ func (ri *RemoteImages) read(ctx context.Context, u *url.URL) ([]byte, string, s
 	}
 	body, err := io.ReadAll(io.LimitReader(res.Body, maxRemoteImageBytes+1))
 	if err != nil {
-		log.Printf("desktop image: reading: %s", ErrKind(err))
+		log.Printf("desktop image: reading: %s", RemoteErrKind(err))
 		return nil, "", "unreachable"
 	}
 	if len(body) > maxRemoteImageBytes {
