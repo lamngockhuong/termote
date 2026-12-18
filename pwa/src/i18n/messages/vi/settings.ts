@@ -1126,6 +1126,14 @@ export default {
   'settings.desktopApp.log.openFailed': 'Không mở được thư mục log.',
   'settings.desktopApp.log.openUnavailable':
     'Hệ thống này không có trình quản lý file nào để ứng dụng mở.',
+  'settings.desktopApp.log.dump': 'Ghi goroutine dump',
+  'settings.desktopApp.log.dumped':
+    'Đã ghi {file} vào thư mục log. Khi ứng dụng bị treo, hãy đính kèm file này cùng log vào báo lỗi.',
+  'settings.desktopApp.log.dumpBusy':
+    'Đang ghi một bản dump. Hãy thử lại sau giây lát.',
+  'settings.desktopApp.log.dumpTooFast':
+    'Vừa ghi một bản dump cách đây vài giây. Hãy thử lại sau giây lát.',
+  'settings.desktopApp.log.dumpFailed': 'Không ghi được bản dump.',
   'settings.desktopApp.zoom.title': 'Cỡ giao diện',
   'settings.desktopApp.zoom.desc':
     '{mod} + và {mod} − đổi cỡ ở mọi cửa sổ, {mod} 0 đưa về như cũ.',

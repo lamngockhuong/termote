@@ -48,6 +48,9 @@ type InstanceLock struct {
 	prim   *os.File
 	ln     net.Listener
 	lnDone func()
+	// onDump answers a dump line (SetDump); srv answers the channel.
+	onDump func() (string, error)
+	srv    *instanceServer
 }
 
 func openLockFile(dir, name string) (*os.File, error) {

@@ -64,6 +64,11 @@ func versionOf(stamp string) string {
 }
 
 func main() {
+	// --dump only asks the running copy for a goroutine dump: before
+	// anything else reads the arguments, and never beside a link.
+	if core.DumpArg(os.Args[1:]) {
+		os.Exit(runDump())
+	}
 	files, err := fs.Sub(assets, "frontend/pwa")
 	if err == nil {
 		_, err = fs.Stat(files, "index.html")
@@ -120,9 +125,17 @@ func main() {
 		return
 	}
 	origin := core.AppOrigin()
+	// Goroutine dumps, asked by another launch (--dump), the page or the
+	// main thread's watchdog; the channel answers a dump line even while
+	// the main thread hangs.
+	dumper := core.NewDumper(core.LogsDir(dir), appVersion)
+	lock.SetDump(func() (string, error) { return dumper.Write(core.DumpCLI) })
+	appLogAPI := core.NewAppLogAPI(core.LogsDir(dir))
+	appLogAPI.Dump = dumper.Write
 	d := &desktop{
 		dir:       dir,
-		appLog:    core.NewAppLogAPI(core.LogsDir(dir)),
+		appLog:    appLogAPI,
+		dumper:    dumper,
 		settings:  settings,
 		targets:   core.ListTargets(os.Getenv(binEnv)),
 		proxy:     core.NewProxy(core.NewToken(), origin, core.NewPolicies(files, origin)),
@@ -277,6 +290,10 @@ type desktop struct {
 	// quitting: the app quits for good (quit, or Wails' own quit asked
 	// ShouldQuit), so closing the main window no longer hides it.
 	quitting atomic.Bool
+	// dumper writes goroutine dumps (dump.go); watchdog watches the main
+	// thread from the app's start until it quits.
+	dumper   dumpWriter
+	watchdog atomic.Pointer[core.Watchdog]
 	// hintSending: the notice that the app still runs is being sent.
 	hintSending atomic.Bool
 	// pageUpdate: the Updater's run started from the old-termote page,
@@ -475,12 +492,7 @@ func (d *desktop) run(files fs.FS) {
 		// Every quit asks this first, Wails' own too (macOS's Quit, Cmd+Q
 		// and the Dock's menu): the main window, closed on the way out,
 		// closes then instead of hiding.
-		ShouldQuit: func() bool {
-			d.quitting.Store(true)
-			d.awake.Stop()
-			d.waiting.Stop()
-			return true
-		},
+		ShouldQuit: d.shouldQuit,
 	})
 	d.app.HandleStream(core.StreamName, func(c *application.StreamConn) { d.proxy.ServeStream(c) })
 	d.watchLinks()
@@ -537,6 +549,8 @@ func (d *desktop) run(files fs.FS) {
 			return
 		}
 		d.started.Store(true)
+		// Before the picker's branch: a hang there is caught too.
+		d.startWatchdog()
 		go d.startNotifications()
 		go d.icon.start()
 		go d.feed.Run(context.Background())
@@ -1132,11 +1146,21 @@ const (
 func (d *desktop) watchSessionEnd(_ uintptr, msg uint32, wParam, _ uintptr) (uintptr, bool) {
 	if msg == wmQueryEndSession || msg == wmEndSession && wParam != 0 {
 		d.sessionEnding.Store(true)
+		if msg == wmEndSession {
+			// The session ends: a main thread closing down is no stall.
+			d.stopWatchdog()
+		}
 	} else if msg == wmEndSession {
 		// The end was cancelled.
 		d.sessionEnding.Store(false)
 	}
 	return 0, false
+}
+
+// shouldQuit is asked by every quit, Wails' own too: the app quits for good.
+func (d *desktop) shouldQuit() bool {
+	d.stopRunning()
+	return true
 }
 
 // quitForUpdate stops what writes the app's data (the event feed's
@@ -1157,15 +1181,23 @@ func (d *desktop) quitForUpdate() {
 // quit ends the app for good, whatever the main window would do on close:
 // the windows and the tray icon go.
 func (d *desktop) quit() {
+	d.stopRunning()
+	appQuit(d)
+}
+
+// stopRunning marks the app as quitting for good and stops what runs on its
+// own: the watchdog (a main thread closing down is no stall), the hold on
+// sleep (the OS lets go too when the process ends; this is at once) and the
+// waiting agents' watch.
+func (d *desktop) stopRunning() {
 	d.quitting.Store(true)
-	// The OS lets go too when the process ends; this is at once.
+	d.stopWatchdog()
 	if d.awake != nil {
 		d.awake.Stop()
 	}
 	if d.waiting != nil {
 		d.waiting.Stop()
 	}
-	appQuit(d)
 }
 
 // appQuit quits Wails' app; a test replaces it.
@@ -1177,6 +1209,7 @@ var appQuit = func(d *desktop) { d.app.Quit() }
 // going on is dropped; a restart going on is waited for, and its handoff
 // then runs.
 func (d *desktop) afterShutdown() {
+	d.stopWatchdog()
 	if h := d.handoff.Swap(nil); h != nil {
 		h.Run()
 		return

@@ -1149,6 +1149,14 @@ export default {
   'settings.desktopApp.log.openFailed': 'The logs folder could not be opened.',
   'settings.desktopApp.log.openUnavailable':
     'This system has no file manager the app can open.',
+  'settings.desktopApp.log.dump': 'Write a goroutine dump',
+  'settings.desktopApp.log.dumped':
+    'Wrote {file} in the logs folder. When the app hangs, attach it to the bug report with the log.',
+  'settings.desktopApp.log.dumpBusy':
+    'A dump is being written. Try again in a moment.',
+  'settings.desktopApp.log.dumpTooFast':
+    'A dump was written a few seconds ago. Try again in a moment.',
+  'settings.desktopApp.log.dumpFailed': 'The dump could not be written.',
   'settings.desktopApp.zoom.title': 'Interface size',
   'settings.desktopApp.zoom.desc':
     '{mod} + and {mod} − change it in every window, {mod} 0 sets it back.',

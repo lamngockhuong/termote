@@ -19,6 +19,9 @@ import (
 //   - POST /desktop/app-log/open {}: opens the logs folder, the app's own,
 //     with the system's file manager; it takes no path, and opens at most
 //     once per appLogOpenGap (429 too_fast).
+//   - POST /desktop/app-log/dump {}: writes a goroutine dump into the logs
+//     folder (dump.go) and answers its base name: 409 busy while one is
+//     written, 429 too_fast right after one the user asked for.
 //
 // GET /desktop/app-log/view is the same read as a page Go writes, as the
 // offline page (no script, no frame, no-store), which links to it: the log
@@ -32,6 +35,7 @@ const (
 	AppLogPath     = "/desktop/app-log"
 	AppLogOpenPath = "/desktop/app-log/open"
 	AppLogViewPath = "/desktop/app-log/view"
+	AppLogDumpPath = "/desktop/app-log/dump"
 	// appLogReadMax bounds what the page reads of the log.
 	appLogReadMax = 512 << 10
 	appLogOpenGap = 2 * time.Second
@@ -44,6 +48,9 @@ var errLogsTooFast = errors.New("the logs folder was opened just now")
 type AppLogAPI struct {
 	// Dir is the logs folder (LogsDir).
 	Dir string
+	// Dump writes a goroutine dump for reason (Dumper.Write); nil answers
+	// 404 on the dump route.
+	Dump func(reason string) (string, error)
 	// open opens a folder with the system's file manager (openFolder).
 	open func(dir string) error
 	now  func() time.Time
@@ -93,15 +100,10 @@ func (p *Proxy) serveAppLog(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, text)
+	case AppLogDumpPath:
+		a.serveDump(w, r)
 	default: // AppLogOpenPath
-		if r.Method != http.MethodPost {
-			w.Header().Set("Allow", http.MethodPost)
-			writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
-			return
-		}
-		var body struct{}
-		if !readToolBody(r, &body) {
-			writeJSONError(w, http.StatusBadRequest, "bad request body")
+		if !postEmpty(w, r) {
 			return
 		}
 		switch err := a.OpenFolder(); {
@@ -116,6 +118,43 @@ func (p *Proxy) serveAppLog(w http.ResponseWriter, r *http.Request) {
 			writeJSONCode(w, http.StatusInternalServerError, "open_failed", "the system could not open the folder")
 		}
 	}
+}
+
+// serveDump writes a goroutine dump the page asked for (AppLogDumpPath).
+func (a *AppLogAPI) serveDump(w http.ResponseWriter, r *http.Request) {
+	if a.Dump == nil {
+		writeJSONCode(w, http.StatusNotFound, "not_found", "not found")
+		return
+	}
+	if !postEmpty(w, r) {
+		return
+	}
+	switch name, err := a.Dump(DumpSettings); {
+	case err == nil:
+		writeJSON(w, map[string]string{"file": name})
+	case errors.Is(err, ErrDumpBusy):
+		writeJSONCode(w, http.StatusConflict, "busy", "a dump is being written")
+	case errors.Is(err, ErrDumpTooFast):
+		writeJSONCode(w, http.StatusTooManyRequests, "too_fast", "a dump was written just now")
+	default:
+		// Dumper.Write logged why.
+		writeJSONCode(w, http.StatusInternalServerError, "dump_failed", "the dump could not be written")
+	}
+}
+
+// postEmpty takes a POST whose body is {}, else answers and returns false.
+func postEmpty(w http.ResponseWriter, r *http.Request) bool {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return false
+	}
+	var body struct{}
+	if !readToolBody(r, &body) {
+		writeJSONError(w, http.StatusBadRequest, "bad request body")
+		return false
+	}
+	return true
 }
 
 // serveAppLogView answers the log as a page (AppLogViewPath).

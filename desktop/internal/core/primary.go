@@ -30,6 +30,10 @@ import (
 // waits. A copy that quits answers busy, and the launch tries again. A copy
 // from before deep links closes the connection on an open line without a
 // word: the launch then sends the show line, so the window still shows.
+// The fixed dump line (termote-desktop --dump) asks for a goroutine dump:
+// the answer carries the base name the primary chose, nothing of the
+// sender's reaches a path. A copy from before dumps closes it without a
+// word.
 //
 // An update hands over through the same lock: the old copy lets go of
 // primary.lock and closes the channel with running.lock (ReleaseRunning),
@@ -54,6 +58,19 @@ const (
 	instanceOpenPrefix = "termote-desktop/1 open "
 	instanceOpenOK     = "ok open"
 	instanceBusy       = "busy"
+	// instanceDumpLine asks the primary for a goroutine dump (dump.go); it
+	// answers instanceDumpOK and the dump's base name, instanceBusy while
+	// one is written, instanceTooFast right after one, or
+	// instanceDumpFailed.
+	instanceDumpLine   = "termote-desktop/1 dump"
+	instanceDumpOK     = "ok dump "
+	instanceTooFast    = "too-fast"
+	instanceDumpFailed = "failed"
+	// instanceMaxConns bounds the connections answered at once; one more
+	// has instanceBusyWait to send its line, and as long to be answered
+	// busy.
+	instanceMaxConns = 16
+	instanceBusyWait = 100 * time.Millisecond
 	// instanceMaxLine bounds what the primary reads of a connection.
 	instanceMaxLine = 2048
 	// instanceShowGap is the least time between two windows shown.
@@ -62,6 +79,10 @@ const (
 
 // instanceIOWait bounds a connection, on either side; tests shorten it.
 var instanceIOWait = 2 * time.Second
+
+// instanceDumpWait bounds a dump line's connection, on either side: the
+// dump is written before the answer. Tests shorten it.
+var instanceDumpWait = 10 * time.Second
 
 // ClaimResult is what a starting copy does after Claim.
 type ClaimResult int
@@ -240,18 +261,33 @@ func (l *InstanceLock) updateHeld() bool {
 
 // ServeShow listens on the instance channel, which only this user can open,
 // and runs onShow for each launch that asks (at most once every
-// instanceShowGap), one connection at a time, until ReleaseRunning or Close.
+// instanceShowGap), one launch at a time, until ReleaseRunning or Close.
 // A launch is answered only when onShow takes it (true): one this copy
 // refuses (it quits) tries again, and runs once this copy is gone. Only the
 // primary listens: an error when this copy is not it. Open lines are
 // dropped as any other line (ServeOpen takes them).
 func (l *InstanceLock) ServeShow(onShow func() bool) error { return l.ServeOpen(onShow, nil) }
 
+// SetDump has the channel answer a dump line (termote-desktop --dump) with
+// what onDump returns: the base name of the dump written, or ErrDumpBusy,
+// ErrDumpTooFast or another error. Without it a dump line is dropped as any
+// other. It takes effect at ServeOpen.
+func (l *InstanceLock) SetDump(onDump func() (string, error)) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.onDump = onDump
+}
+
 // ServeOpen is ServeShow that also takes deep links: onOpen runs with each
 // link a launch sends, checked again, and with show false when a window was
 // shown less than instanceShowGap before (the link still opens: only the
-// window is not brought forward again). It must not wait: the channel
-// answers one launch at a time. false (the copy quits) answers busy.
+// window is not brought forward again). It must not wait: shows and links
+// are answered one at a time. false (the copy quits) answers busy.
+//
+// Each connection is answered on its own goroutine (at most
+// instanceMaxConns at once): a dump line never waits for a show stuck on a
+// hung main thread, and a show or link that waits instanceIOWait for the
+// one before it is dropped unanswered.
 func (l *InstanceLock) ServeOpen(onShow func() bool, onOpen func(link DeepLink, show bool) bool) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -266,12 +302,33 @@ func (l *InstanceLock) ServeOpen(onShow func() bool, onOpen func(link DeepLink, 
 		return err
 	}
 	l.ln, l.lnDone = ln, done
-	go serveShow(ln, onShow, onOpen)
+	s := &instanceServer{
+		onShow: onShow, onOpen: onOpen, onDump: l.onDump,
+		ioWait: instanceIOWait, dumpWait: instanceDumpWait,
+		conns: make(chan struct{}, instanceMaxConns), turn: make(chan struct{}, 1),
+	}
+	l.srv = s
+	go s.serve(ln)
 	return nil
 }
 
-func serveShow(ln net.Listener, onShow func() bool, onOpen func(DeepLink, bool) bool) {
-	var last time.Time
+// instanceServer answers the launches of one listener.
+type instanceServer struct {
+	onShow func() bool
+	onOpen func(DeepLink, bool) bool
+	onDump func() (string, error)
+	// ioWait and dumpWait are instanceIOWait and instanceDumpWait when it
+	// started.
+	ioWait, dumpWait time.Duration
+	// conns holds a slot per connection being answered; turn is held by
+	// the show or open answered, and guards last, when the window was last
+	// shown.
+	conns chan struct{}
+	turn  chan struct{}
+	last  time.Time
+}
+
+func (s *instanceServer) serve(ln net.Listener) {
 	for {
 		c, err := ln.Accept()
 		if err != nil {
@@ -281,19 +338,72 @@ func serveShow(ln net.Listener, onShow func() bool, onOpen func(DeepLink, bool) 
 			time.Sleep(50 * time.Millisecond)
 			continue
 		}
-		last = answerShow(c, last, onShow, onOpen)
+		select {
+		case s.conns <- struct{}{}:
+			go func() {
+				defer func() { <-s.conns }()
+				s.answer(c)
+			}()
+		default:
+			// More launches at once than any user makes: told to try
+			// again, briefly, and closed. Its line is read first: a pipe
+			// closed under a sender's write loses the answer (Windows).
+			_ = c.SetDeadline(time.Now().Add(instanceBusyWait))
+			_, _ = readInstanceLine(c)
+			_ = c.SetDeadline(time.Now().Add(instanceBusyWait))
+			_, _ = io.WriteString(c, instanceBusy+"\n")
+			c.Close()
+			log.Printf("instance: dropped a connection: too many at once")
+		}
 	}
 }
 
-// answerShow reads one line from c, at most instanceMaxLine bytes within
-// instanceIOWait, and when it asks to show the window, shows it (unless it
-// was shown less than instanceShowGap after last) and answers; an open
-// line goes to onOpen (answerOpen). It returns when the window was last
-// shown.
-func answerShow(c net.Conn, last time.Time, onShow func() bool, onOpen func(DeepLink, bool) bool) time.Time {
+// answer reads one line from c, at most instanceMaxLine bytes within
+// instanceIOWait, and answers it: a dump line at once, a show or an open
+// line in its turn (answerShow), dropped when that turn does not come
+// within instanceIOWait.
+func (s *instanceServer) answer(c net.Conn) {
 	defer c.Close()
-	_ = c.SetDeadline(time.Now().Add(instanceIOWait))
+	_ = c.SetDeadline(time.Now().Add(s.ioWait))
 	line, err := readInstanceLine(c)
+	if err == nil && line == instanceDumpLine && s.onDump != nil {
+		answerDump(c, s.dumpWait, s.onDump)
+		return
+	}
+	wait := time.NewTimer(s.ioWait)
+	defer wait.Stop()
+	select {
+	case s.turn <- struct{}{}:
+	case <-wait.C:
+		log.Printf("instance: dropped a launch: the one before it is still answered")
+		return
+	}
+	defer func() { <-s.turn }()
+	s.last = answerShow(c, line, err, s.last, s.onShow, s.onOpen)
+}
+
+// answerDump has onDump write a goroutine dump, and answers with its base
+// name, or with why there is none, within wait (the sender's).
+func answerDump(c net.Conn, wait time.Duration, onDump func() (string, error)) {
+	_ = c.SetDeadline(time.Now().Add(wait))
+	name, err := onDump()
+	answer := instanceDumpOK + name
+	switch {
+	case errors.Is(err, ErrDumpBusy):
+		answer = instanceBusy
+	case errors.Is(err, ErrDumpTooFast):
+		answer = instanceTooFast
+	case err != nil || !validDumpName(name):
+		answer = instanceDumpFailed
+	}
+	_, _ = io.WriteString(c, answer+"\n")
+}
+
+// answerShow answers line, read with err: when it asks to show the window,
+// shows it (unless it was shown less than instanceShowGap after last) and
+// answers; an open line goes to onOpen (answerOpen). It returns when the
+// window was last shown.
+func answerShow(c net.Conn, line string, err error, last time.Time, onShow func() bool, onOpen func(DeepLink, bool) bool) time.Time {
 	if q, ok := strings.CutPrefix(line, instanceOpenPrefix); err == nil && ok && onOpen != nil {
 		return answerOpen(c, last, q, onOpen)
 	}
@@ -423,6 +533,49 @@ func sendShow(dir string) error {
 		return errNoPrimary
 	}
 	return nil
+}
+
+var (
+	// errDumpOld: the primary closed the dump line without a word (a copy
+	// from before dumps).
+	errDumpOld = errors.New("the running copy does not write goroutine dumps")
+	// errDumpNoAnswer: the primary did not answer within instanceDumpWait,
+	// or cut the connection.
+	errDumpNoAnswer = errors.New("the running copy did not answer")
+	// errDumpFailed: the primary could not write the dump.
+	errDumpFailed = errors.New("the running copy could not write a goroutine dump")
+)
+
+// SendDump asks the primary of dir for a goroutine dump and returns its
+// base name: errNoPrimary when no copy runs, ErrDumpBusy or ErrDumpTooFast
+// as the primary answered, errDumpOld from a copy from before dumps.
+func SendDump(dir string) (string, error) {
+	c, err := dialInstance(dir)
+	if err != nil {
+		return "", errNoPrimary
+	}
+	defer c.Close()
+	_ = c.SetDeadline(time.Now().Add(instanceDumpWait))
+	// A write that fails leaves nothing to read: the read says why.
+	_, _ = io.WriteString(c, instanceDumpLine+"\n")
+	line, err := readInstanceLine(c)
+	switch {
+	case errors.Is(err, io.EOF):
+		// Closed without a word, as a copy from before dumps does.
+		return "", errDumpOld
+	case err != nil:
+		// Its time ran out, or the connection was cut (too many at once,
+		// the copy quits).
+		return "", errDumpNoAnswer
+	case line == instanceBusy:
+		return "", ErrDumpBusy
+	case line == instanceTooFast:
+		return "", ErrDumpTooFast
+	}
+	if name, ok := strings.CutPrefix(line, instanceDumpOK); ok && validDumpName(name) {
+		return name, nil
+	}
+	return "", errDumpFailed
 }
 
 // instanceHash names dir's channel outside it: the first 16 hex digits of

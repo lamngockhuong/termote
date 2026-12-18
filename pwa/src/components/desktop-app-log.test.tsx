@@ -8,12 +8,14 @@ import { FOLLOW_MIN } from './logs-section'
 const mock = vi.hoisted(() => ({
   read: vi.fn<() => Promise<Read<AppLogText>>>(),
   open: vi.fn<() => Promise<ToolError | null>>(),
+  dump: vi.fn<() => Promise<Read<string>>>(),
   save: vi.fn<(name: string, from: { body: Blob }) => Promise<boolean>>(),
 }))
 vi.mock('../utils/desktop-app-log', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../utils/desktop-app-log')>()),
   fetchAppLog: () => mock.read(),
   openAppLogFolder: () => mock.open(),
+  writeAppLogDump: () => mock.dump(),
 }))
 vi.mock('../utils/desktop-save', () => ({
   desktopSave: (name: string, from: { body: Blob }) => mock.save(name, from),
@@ -311,5 +313,66 @@ describe('DesktopAppLog', () => {
       await vi.advanceTimersByTimeAsync(FOLLOW_MIN * 8)
     })
     expect(mock.read).toHaveBeenCalledTimes(2)
+  })
+
+  it('writes a goroutine dump and says where, or why not', async () => {
+    await act(async () => {
+      render(<DesktopAppLog />)
+    })
+    const name = 'Write a goroutine dump'
+    let finish: (r: Read<string>) => void = () => {}
+    mock.dump.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
+    await click(name)
+    expect(
+      (screen.getByRole('button', { name }) as HTMLButtonElement).disabled,
+    ).toBe(true)
+    await act(async () => {
+      finish({ kind: 'ok', value: 'goroutines-20261218-093000.123.txt' })
+    })
+    expect(screen.getByRole('status').textContent).toMatch(
+      /^Wrote goroutines-20261218-093000\.123\.txt in the logs folder/,
+    )
+    expect(
+      (screen.getByRole('button', { name }) as HTMLButtonElement).disabled,
+    ).toBe(false)
+    for (const [answer, text] of [
+      [
+        { kind: 'refused', code: 'busy', message: '' },
+        'A dump is being written. Try again in a moment.',
+      ],
+      [
+        { kind: 'refused', code: 'too_fast', message: '' },
+        'A dump was written a few seconds ago. Try again in a moment.',
+      ],
+      [
+        { kind: 'refused', code: 'dump_failed', message: '' },
+        'The dump could not be written.',
+      ],
+      [{ kind: 'failed' }, 'The dump could not be written.'],
+    ] as const) {
+      mock.dump.mockResolvedValue(answer)
+      await click(name)
+      expect(screen.getByRole('alert').textContent).toBe(text)
+    }
+  })
+
+  it('says nothing of a dump once closed', async () => {
+    let finish: (r: Read<string>) => void = () => {}
+    mock.dump.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
+    const { unmount } = await act(async () => render(<DesktopAppLog />))
+    await click('Write a goroutine dump')
+    unmount()
+    await act(async () => {
+      finish({ kind: 'ok', value: 'goroutines-20261218-093000.123.txt' })
+    })
+    expect(screen.queryByRole('status')).toBeNull()
   })
 })

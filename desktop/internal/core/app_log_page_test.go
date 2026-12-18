@@ -174,3 +174,58 @@ func TestOfflinePageLinksTheLog(t *testing.T) {
 		t.Fatalf("%s", p)
 	}
 }
+
+// The dump route writes a dump for the page, with the token only, and says
+// why there is none.
+func TestAppLogPageDump(t *testing.T) {
+	h, a, _, _ := appLogProxy(t)
+	if w := do(h, http.MethodPost, AppLogDumpPath, strings.NewReader("{}"), withToken()); w.Code != http.StatusNotFound {
+		t.Fatalf("no dumper: %d", w.Code)
+	}
+	var reasons []string
+	var answer error
+	a.Dump = func(reason string) (string, error) {
+		reasons = append(reasons, reason)
+		if answer != nil {
+			return "", answer
+		}
+		return "goroutines-20261218-093000.123.txt", nil
+	}
+	w := do(h, http.MethodPost, AppLogDumpPath, strings.NewReader("{}"), withToken())
+	var got struct {
+		File string `json:"file"`
+	}
+	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &got) != nil || got.File != "goroutines-20261218-093000.123.txt" {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	for _, c := range []struct {
+		err    error
+		status int
+		code   string
+	}{
+		{ErrDumpBusy, http.StatusConflict, "busy"},
+		{ErrDumpTooFast, http.StatusTooManyRequests, "too_fast"},
+		{errors.New("disk full"), http.StatusInternalServerError, "dump_failed"},
+	} {
+		answer = c.err
+		w := do(h, http.MethodPost, AppLogDumpPath, strings.NewReader("{}"), withToken())
+		if w.Code != c.status || code(t, w) != c.code {
+			t.Errorf("%v: %d %s", c.err, w.Code, w.Body)
+		}
+	}
+	if len(reasons) != 4 || reasons[0] != DumpSettings {
+		t.Fatalf("%q", reasons)
+	}
+	if w := do(h, http.MethodGet, AppLogDumpPath, nil, withToken()); w.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("GET: %d", w.Code)
+	}
+	if w := do(h, http.MethodPost, AppLogDumpPath, strings.NewReader(`{"reason":"x"}`), withToken()); w.Code != http.StatusBadRequest {
+		t.Fatalf("a field: %d", w.Code)
+	}
+	if w := do(h, http.MethodPost, AppLogDumpPath, strings.NewReader("{}"), nil); w.Code != http.StatusForbidden {
+		t.Fatalf("no token: %d", w.Code)
+	}
+	if len(reasons) != 4 {
+		t.Fatalf("refused requests wrote a dump: %q", reasons)
+	}
+}

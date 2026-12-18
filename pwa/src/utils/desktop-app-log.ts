@@ -6,6 +6,10 @@ import type { Read, ToolError } from './desktop-tools'
 // sends no path: the app opens its own logs folder.
 export const APP_LOG_PATH = '/desktop/app-log'
 export const APP_LOG_OPEN_PATH = '/desktop/app-log/open'
+export const APP_LOG_DUMP_PATH = '/desktop/app-log/dump'
+
+// A dump's file name as the app makes it: no folder, no other file
+const DUMP_NAME = /^goroutines-\d{8}-\d{6}\.\d{3}(-\d+)?\.txt$/
 
 // The crash files the app keeps: crash.txt, and the one before it
 export type CrashFile = 'crash.txt' | 'crash.txt.1'
@@ -35,6 +39,15 @@ export async function fetchAppLog(): Promise<Read<AppLogText>> {
       dir: typeof d.dir === 'string' ? d.dir : '',
     },
   }
+}
+
+// Has the app write a goroutine dump into its logs folder: the file's name.
+// A name that is not a dump's reads as failed
+export async function writeAppLogDump(): Promise<Read<string>> {
+  const r = await desktopRequest(APP_LOG_DUMP_PATH, {})
+  if (!r.ok) return r.e
+  const file = typeof r.d.file === 'string' ? r.d.file : ''
+  return DUMP_NAME.test(file) ? { kind: 'ok', value: file } : { kind: 'failed' }
 }
 
 // Opens the logs folder with the system's file manager; null once it did

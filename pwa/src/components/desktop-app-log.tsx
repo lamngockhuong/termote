@@ -4,6 +4,7 @@ import {
   type AppLogText,
   fetchAppLog,
   openAppLogFolder,
+  writeAppLogDump,
 } from '../utils/desktop-app-log'
 import { desktopSave } from '../utils/desktop-save'
 import { FOLLOW_MAX, FOLLOW_MIN } from './logs-section'
@@ -22,6 +23,7 @@ export function DesktopAppLog() {
   const [error, setError] = useState(false)
   const [follow, setFollow] = useState(false)
   const [notice, setNotice] = useState<Notice>(null)
+  const [dumping, setDumping] = useState(false)
   const pre = useRef<HTMLPreElement>(null)
   // A reply after the section closed shows nothing
   const closed = useRef(false)
@@ -125,6 +127,33 @@ export function DesktopAppLog() {
     })
   }
 
+  // A goroutine dump, written by the app into its logs folder
+  const dump = async () => {
+    setNotice(null)
+    setDumping(true)
+    const r = await writeAppLogDump()
+    if (closed.current) return
+    setDumping(false)
+    if (r.kind === 'ok') {
+      setNotice({
+        tone: 'status',
+        text: t('settings.desktopApp.log.dumped', { file: r.value }),
+      })
+      return
+    }
+    const code = r.kind === 'refused' ? r.code : ''
+    setNotice({
+      tone: 'alert',
+      text: t(
+        code === 'busy'
+          ? 'settings.desktopApp.log.dumpBusy'
+          : code === 'too_fast'
+            ? 'settings.desktopApp.log.dumpTooFast'
+            : 'settings.desktopApp.log.dumpFailed',
+      ),
+    })
+  }
+
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-2">
       <h3
@@ -197,6 +226,9 @@ export function DesktopAppLog() {
         )}
         <Button size="sm" onClick={() => void openFolder()}>
           {t('settings.desktopApp.log.openFolder')}
+        </Button>
+        <Button size="sm" disabled={dumping} onClick={() => void dump()}>
+          {t('settings.desktopApp.log.dump')}
         </Button>
       </div>
       {notice && (
