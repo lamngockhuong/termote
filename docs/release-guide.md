@@ -143,9 +143,13 @@ release, check that no Wails advisory affects the pinned version:
 2026-12-03). CI's `desktop-test` also runs `govulncheck` on `desktop/`. While `desktop/go.mod` replaces Wails
 with a fork's commits on top of v3.1.0, the advisories of v3.1.0 apply to it. The fork carries these fixes: the
 Network buffer fix (wailsapp/wails#6688), the Windows punctuation key fix (the key matching part of
-wailsapp/wails#6547) and the Linux key binding fix (digits and punctuation match, a matched key is consumed). When
+wailsapp/wails#6547), the Linux key binding fix (digits and punctuation match, a matched key is consumed) and the
+Windows tray menu's log lines (why a menu did not open at Warn, the right click's path at Debug, every message
+starting with `tray`; its upstream PR is still to come, opened once the lines have caught a tray menu that stopped
+opening on a real machine, and its number is added here then). When
 moving to a new Wails version, rebase the commits it does not fix onto it, or drop the ones it fixes, and remove the
-replace once none is left: `TestWailsKeepsNoResponseBodies` and `TestWailsMatchesAppKeys` read the linked source.
+replace once none is left: `TestWailsKeepsNoResponseBodies`, `TestWailsMatchesAppKeys` and
+`TestWailsTrayLinesReachTheLog` read the linked source.
 A new Wails version must still drop
 DevTools under the `production` tag the packages are built with: `TestReleaseBuildHasNoDevTools` checks it, and
 the checklist's release package item checks it on each OS.

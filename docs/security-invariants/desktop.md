@@ -703,7 +703,14 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   Debug and Info only messages starting with `tray` (the fork's tray and menu lines), never a runtime call, a
   request or an asset line; every record's `url`, `uri`, `args`, `arg`, `message`, `details`, `path`, `file`,
   `payload`, `filename`, `label` and `title` become `<dropped>`, groups and `With` attributes too (`TestWailsLoggerFilter`, with a
-  marker in clipboard text, a request query, a launch argument and a file name). `GET /desktop/app-log` and
+  marker in clipboard text, a request query, a launch argument and a file name). The fork's tray lines (Windows) say at
+  Warn why a tray menu did not open (one still showing for a second or more, `TrackPopupMenuEx`'s last error, no
+  position) and trace the right click at Debug (the event's number, where the menu is placed,
+  `SetForegroundWindow`'s result, how long it tracked, whether a command came back): fixed messages, numbers and
+  booleans under the keys `error`, `event`, `source`, `ok`, `ms`, `known` and `dropped`, never a coordinate, a
+  label or a menu's text; only the tray's menu writes them, through one queue of 256 lines and one goroutine, so
+  the UI thread never writes the file (`TestWailsTrayLinesReachTheLog` reads every call from the linked Wails,
+  refuses another key, and runs each line through this filter). `GET /desktop/app-log` and
   `POST /desktop/app-log/open` take the token, an Origin and `Sec-Fetch-Site` as every `/desktop/*` route,
   answer `no-store` and need no target (`TestAppLogPageReads`). `GET` answers the end of `desktop.log.1` then
   `desktop.log` (at most 512 KB, a cut first line dropped; read again, three times at most, when the log was rotated
@@ -720,7 +727,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   (Desktop goroutine dump and watchdog).
 - **Desktop debug mode** (`desktop/internal/core/debug.go`, `desktop/debug.go`, the Desktop app settings'
   `debug`): debug mode lowers Wails' level to Debug (still only messages starting with `tray`, through the
-  Desktop app log's filter and its dropped attributes; the pinned fork has none yet, they come with its update) and writes the app's own trace of the tray's left click, a menu rebuild's wait, and a window shown,
+  Desktop app log's filter and its dropped attributes: the fork's tray lines) and writes the app's own trace of the tray's left click, a menu rebuild's wait, and a window shown,
   hidden, focused, minimised or closing (a hook set before the one that may cancel the close, `TestWindowClosingTracedBeforeCancel`): a window's id and kind (`main` or `other`, fixed when it is created), a duration, never a title,
   a URL, a path or text, and every line still passes `ScrubLogLine` (`TestDebugTraceKeepsNoPayload`, with a
   marker in a window title, clipboard text and a request query). The trace is handed to a goroutine through a

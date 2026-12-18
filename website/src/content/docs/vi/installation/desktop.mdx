@@ -644,6 +644,40 @@ Khi cổng web đang bật, hai mục ngay dưới nó giúp vào server từ tr
 
 Không địa chỉ nào chứa mật khẩu hay token đăng nhập. Khi cổng tắt, cả hai mục đều mờ đi.
 
+## Khi có sự cố
+
+Ứng dụng tự ghi log riêng vào `desktop.log`, trong thư mục `logs` nằm ở thư mục cấu hình riêng của nó cho người
+dùng hiện tại (không phải nơi cài ứng dụng). Log ở yên trên máy này: không gì được gửi đi, trừ khi bạn tự lưu ra file
+rồi đính kèm.
+
+| Kiểu cài             | Thư mục log                                                                         |
+| -------------------- | ----------------------------------------------------------------------------------- |
+| Windows (zip, setup) | `%LOCALAPPDATA%\termote-desktop\logs`                                               |
+| Windows (Store)      | `termote-desktop-store\logs`, trong thư mục `LocalCache` riêng của gói              |
+| macOS                | `~/Library/Application Support/termote-desktop/logs`                                |
+| Linux                | `~/.config/termote-desktop/logs` (hoặc `$XDG_CONFIG_HOME/termote-desktop/logs`)     |
+
+- **Xem log**: **Cài đặt > Ứng dụng desktop > Log của ứng dụng desktop** hiện phần cuối log; ở đó bạn theo dõi log,
+  lưu thành file, hoặc bấm **Mở thư mục log**. Khi không Termote nào trả lời, trang mà ứng dụng hiện thay vào có
+  liên kết **Xem log của ứng dụng**, còn mục **Mở thư mục log** trong menu mở thư mục chứa log.
+- **Quá 1 MB**, log được đổi tên thành `desktop.log.1` (chỉ giữ một file cũ). Nếu ứng dụng bị crash, dấu vết của lần
+  crash nằm trong `crash.txt` cùng thư mục.
+- **Chế độ gỡ lỗi** ghi thêm những gì biểu tượng khay, menu và các cửa sổ làm. Bật nó ở
+  **Cài đặt > Ứng dụng desktop > Chế độ gỡ lỗi** (tự tắt sau 24 giờ), hoặc chỉ cho một lần chạy bằng
+  `TERMOTE_DESKTOP_DEBUG=1` hay tham số `--debug`. Trên Windows, log còn cho biết vì sao menu ở khay không mở, kể cả khi chế độ gỡ lỗi đang tắt.
+- **Bản goroutine dump** cho thấy mỗi phần của ứng dụng đang làm gì ngay lúc đó. Bấm **Ghi goroutine dump** trong Cài
+  đặt > Ứng dụng desktop, hoặc chạy `termote-desktop --dump` trong terminal; lệnh này chạy được cả khi cửa sổ không
+  phản hồi (trong PowerShell, thêm `| Out-String` để lệnh chờ xong rồi in đường dẫn file; trên macOS chạy
+  `/Applications/Termote.app/Contents/MacOS/termote-desktop --dump`; bản Store chỉ có nút bấm). File dump nằm
+  trong thư mục log, và chỉ 5 file mới nhất được giữ lại.
+- **Khi cửa sổ bị treo**: nếu luồng chính của ứng dụng 10 giây không trả lời, log ghi lại điều đó và tự ghi một bản
+  dump, rồi ghi thêm một dòng khi luồng chính trả lời trở lại.
+
+Log không bao giờ chứa mật khẩu, token, địa chỉ web, đường dẫn trong thư mục home của bạn, tiêu đề cửa sổ hay tên của
+đích; dù vậy, hãy đọc qua trước khi đính kèm. Muốn báo lỗi, hãy
+[mở một issue](https://github.com/lamngockhuong/termote/issues/new?template=bug_report.md) và đính kèm
+`desktop.log` (cùng `desktop.log.1` và `crash.txt` nếu có) và một bản dump ghi đúng lúc lỗi đang xảy ra.
+
 ## Chưa có
 
 - Ký mã và gửi Apple kiểm duyệt (khi đó các cảnh báo ở trên sẽ hết).

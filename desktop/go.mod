@@ -28,7 +28,11 @@ require (
 // Windows punctuation key match the accelerator written with its character
 // (CmdOrCtrl+=, CmdOrCtrl+-). Two make a Linux digit or punctuation key match
 // at all and consumes a matched key instead of letting it reach the page too
-// (an issue to open on wailsapp/wails). Drop each commit once a Wails release
-// has its fix, and this replace with the last; TestWailsKeepsNoResponseBodies
-// and TestWailsMatchesAppKeys check the Wails source the build links.
-replace github.com/wailsapp/wails/v3 => github.com/khuongln-1346/wails/v3 v3.1.1-0.20261214151248-b553e34f5055
+// (an issue to open on wailsapp/wails). One logs why a Windows tray menu
+// does not open, at Warn, and traces the right click at Debug, every message
+// starting with "tray" (its PR on wailsapp/wails is still to come, once the
+// lines have caught a tray menu that stopped opening). Drop each commit once
+// a Wails release has its fix, and this replace with the last;
+// TestWailsKeepsNoResponseBodies, TestWailsMatchesAppKeys and
+// TestWailsTrayLinesReachTheLog check the Wails source the build links.
+replace github.com/wailsapp/wails/v3 => github.com/khuongln-1346/wails/v3 v3.1.1-0.20261218112142-4551f3845b2d
