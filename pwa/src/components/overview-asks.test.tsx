@@ -2,12 +2,14 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reloadJobs, resetJobs, useJobs } from '../hooks/use-jobs'
 import { type Ask, RequestError } from '../hooks/use-mux-api'
+import { setCurrentMachineForTest } from '../utils/api-base'
 import { OverviewAsks } from './overview-asks'
 
 const api = vi.hoisted(() => ({
   fetchAsks: vi.fn(),
   answerAsk: vi.fn(),
   dismissAsk: vi.fn(),
+  fetchAskFile: vi.fn(),
 }))
 vi.mock('../hooks/use-mux-api', async (orig) => ({
   ...(await orig<typeof import('../hooks/use-mux-api')>()),
@@ -21,6 +23,7 @@ vi.mock('../hooks/use-mux-api', async (orig) => ({
   fetchAsks: () => api.fetchAsks(),
   answerAsk: (id: string, a: unknown) => api.answerAsk(id, a),
   dismissAsk: (id: string, updated: string) => api.dismissAsk(id, updated),
+  fetchAskFile: (id: string, path: string) => api.fetchAskFile(id, path),
 }))
 vi.mock('../hooks/use-agent-overview', () => ({
   followOverview: () => () => {},
@@ -61,6 +64,7 @@ function Harness({
     <OverviewAsks
       asks={s.asks}
       readOnly={readOnly || s.asksReadOnly}
+      canReview={s.asksCanReview}
       now={NOW}
       onOpenJob={onOpenJob}
       openableJobs={new Set(['j1'])}
@@ -78,12 +82,14 @@ async function show(
     listReadOnly?: boolean
     onOpenPane?: (id: string) => void
     hideable?: boolean
+    canReview?: boolean
   } = {},
   onOpenJob?: (id: string) => void,
 ) {
   api.fetchAsks.mockResolvedValue({
     asks,
     readOnly: opts.listReadOnly ?? false,
+    canReview: opts.canReview ?? true,
   })
   const view = render(
     <Harness
@@ -326,7 +332,7 @@ describe('OverviewAsks', () => {
     expect(screen.queryByRole('article')).toBeNull()
     // The note stays, though no ask is left
     expect(within(region()).getByRole('status')).toHaveTextContent(
-      'Sent; the orchestrator reads it when it is ready',
+      'Sent; the agent reads it when it is ready',
     )
   })
 
@@ -366,27 +372,182 @@ describe('OverviewAsks', () => {
     expect(screen.queryByRole('region', { name: 'Waiting on you' })).toBeNull()
   })
 
-  it('offers no answer when the orchestrator that asked is gone, only a dismissal', async () => {
+  it('answers when the agent that asked is gone, the answer kept for later', async () => {
     await show([ask('Q1', { live: { status: 'gone' } })])
     expect(
-      within(card('Q1'))
-        .getAllByRole('button')
-        .map((b) => b.getAttribute('aria-label')),
-    ).toEqual(['Dismiss Q1'])
-    expect(within(card('Q1')).queryByRole('textbox')).toBeNull()
-    expect(
       within(card('Q1')).getByText(
-        'The orchestrator that asked is no longer running; answer it in its terminal, or dismiss it',
+        'The agent that asked is no longer running; an answer is kept for it if its conversation comes back to that pane',
       ),
     ).toBeVisible()
+    api.answerAsk.mockResolvedValue({
+      ask: ask('Q1', { state: 'answered', delivery: 'pending' }),
+      queued: false,
+      recorded: true,
+      delivered: false,
+    })
+    await act(async () => {
+      fireEvent.click(within(card('Q1')).getByRole('button', { name: 'Yes' }))
+    })
+    expect(within(region()).getByRole('status')).toHaveTextContent(
+      'Answer kept; it is typed in for the agent once it is at rest',
+    )
+    // Listed as on its way until the server typed it in
+    expect(screen.getByTestId('ask-delivery')).toHaveTextContent(
+      'Q1 answered; typed in once the agent is at rest',
+    )
+  })
+
+  it("says when the dismissal of a gone agent's question is told", async () => {
+    await show([ask('Q1', { live: { status: 'gone' } })])
     fireEvent.click(
       within(card('Q1')).getByRole('button', { name: 'Dismiss Q1' }),
     )
     expect(
       within(card('Q1')).getByText(
-        'Dismiss Q1? Its orchestrator is no longer running; one that runs again in that pane is told once.',
+        'Dismiss Q1? The agent that asked is no longer running; it is told if its conversation comes back.',
       ),
     ).toBeVisible()
+  })
+
+  it('lists the answers the server could not type in, never a delivered one', async () => {
+    await show([
+      ask('Q1', { state: 'answered', delivery: 'undeliverable' }),
+      ask('Q2', { state: 'dismissed', delivery: 'pending' }),
+      ask('Q3', { state: 'answered', delivery: 'delivered' }),
+      ask('Q4', { state: 'dismissed', delivery: 'undeliverable' }),
+    ])
+    expect(screen.queryByRole('article')).toBeNull()
+    expect(
+      screen.getAllByTestId('ask-delivery').map((li) => li.textContent),
+    ).toEqual([
+      'Q1 answered, but it could not be typed in for the agent; tell it in its terminal',
+      'Q2 dismissed; the agent is told once it is at rest',
+    ])
+  })
+
+  it('shows a review: its files read only, Approve, or Request changes with a note', async () => {
+    api.fetchAskFile.mockResolvedValue({
+      kind: 'text',
+      text: 'plan body',
+      size: 9,
+    })
+    await show([
+      ask('Q1', {
+        kind: 'review',
+        text: 'Review these files.',
+        files: ['docs/notes.txt', 'img/a.png'],
+        choices: ['Approve', 'Request changes'],
+      }),
+    ])
+    const files = within(card('Q1')).getByRole('list', {
+      name: 'Files to review for Q1',
+    })
+    // No free answer box, no choice buttons of its own
+    expect(
+      within(card('Q1')).queryByRole('textbox', { name: 'Your answer to Q1' }),
+    ).toBeNull()
+    await act(async () => {
+      fireEvent.click(
+        within(files).getByRole('button', { name: 'docs/notes.txt' }),
+      )
+    })
+    expect(api.fetchAskFile).toHaveBeenCalledWith('Q1', 'docs/notes.txt')
+    expect(screen.getByTestId('review-ask-file')).toHaveTextContent('plan body')
+    fireEvent.click(within(files).getByRole('button', { name: 'img/a.png' }))
+    expect(
+      within(screen.getByTestId('review-ask-file')).getByRole('img'),
+    ).toHaveAttribute(
+      'src',
+      expect.stringContaining('/asks/Q1/files/raw?path=img%2Fa.png'),
+    )
+    const changes = within(card('Q1')).getByRole('button', {
+      name: 'Request changes',
+    })
+    // Changes need a note
+    expect(changes).toBeDisabled()
+    fireEvent.change(
+      within(card('Q1')).getByRole('textbox', { name: 'Your note on Q1' }),
+      { target: { value: 'split it' } },
+    )
+    api.answerAsk.mockResolvedValue({
+      ask: ask('Q1', { state: 'answered', choice: 2 }),
+      queued: false,
+      recorded: true,
+      delivered: true,
+    })
+    await act(async () => {
+      fireEvent.click(changes)
+    })
+    expect(api.answerAsk).toHaveBeenCalledWith('Q1', {
+      choice: 2,
+      text: 'split it',
+      updated: 'Q1-1',
+    })
+  })
+
+  it('says only a signed-in browser answers a review, its files still readable', async () => {
+    api.fetchAskFile.mockResolvedValue({ kind: 'text', text: 'body', size: 4 })
+    await show([ask('Q1', { kind: 'review', files: ['a.txt'] })], {
+      canReview: false,
+    })
+    expect(card('Q1')).toHaveTextContent(
+      'Only a browser signed in to Termote answers a review',
+    )
+    expect(
+      within(card('Q1')).queryByRole('button', { name: 'Approve' }),
+    ).toBeNull()
+    await act(async () => {
+      fireEvent.click(within(card('Q1')).getByRole('button', { name: 'a.txt' }))
+    })
+    expect(screen.getByTestId('review-ask-file')).toHaveTextContent('body')
+    // Dismissing stays offered: the server says whether it may
+    expect(
+      within(card('Q1')).getByRole('button', { name: 'Dismiss Q1' }),
+    ).toBeEnabled()
+  })
+
+  it("names a machine's review files without opening them", async () => {
+    setCurrentMachineForTest('0123456789abcdef')
+    try {
+      await show([ask('Q1', { kind: 'review', files: ['a.md'] })])
+      expect(
+        within(card('Q1')).queryByRole('button', { name: 'a.md' }),
+      ).toBeNull()
+      expect(card('Q1')).toHaveTextContent('a.md')
+      expect(card('Q1')).toHaveTextContent(
+        'Open this machine’s own Termote to read these files',
+      )
+    } finally {
+      setCurrentMachineForTest('')
+    }
+  })
+
+  it('tells a refused review file in its viewer', async () => {
+    api.fetchAskFile.mockRejectedValue(
+      new RequestError(400, 'review_file_invalid', 'x'),
+    )
+    await show([ask('Q1', { kind: 'review', files: ['a.md'] })])
+    await act(async () => {
+      fireEvent.click(within(card('Q1')).getByRole('button', { name: 'a.md' }))
+    })
+    expect(
+      within(screen.getByTestId('review-ask-file')).getByRole('alert'),
+    ).toHaveTextContent('That file cannot be reviewed')
+    api.answerAsk.mockResolvedValue({
+      ask: ask('Q1', { state: 'answered', choice: 1 }),
+      queued: false,
+      recorded: true,
+    })
+    await act(async () => {
+      fireEvent.click(
+        within(card('Q1')).getByRole('button', { name: 'Approve' }),
+      )
+    })
+    expect(api.answerAsk).toHaveBeenCalledWith('Q1', {
+      choice: 1,
+      text: '',
+      updated: 'Q1-1',
+    })
   })
 
   it('dismisses an ask after a confirmation on its card', async () => {
@@ -398,7 +559,7 @@ describe('OverviewAsks', () => {
     expect(api.dismissAsk).not.toHaveBeenCalled()
     const group = within(card('Q1')).getByRole('group', { name: 'Dismiss Q1' })
     expect(group).toHaveTextContent(
-      'Dismiss Q1? The orchestrator is told you chose not to answer it.',
+      'Dismiss Q1? The agent that asked is told you chose not to answer it.',
     )
     // Confirming: the answer is held, the focus in the confirmation
     expect(within(group).getByRole('button', { name: 'Cancel' })).toHaveFocus()

@@ -143,6 +143,20 @@ describe('JobGraph', () => {
     ).toBeVisible()
   })
 
+  it('tells a job that waits on an answer of the user', () => {
+    show({
+      jobs: [
+        job('a', { blockedBy: 'open_ask', openAsks: ['Q1'] }),
+        job('b', { after: ['a'], waitsOn: ['a'] }),
+      ],
+    })
+    expect(
+      within(screen.getByRole('button', { name: 'job a' })).getByText(
+        'To do · Waits on you',
+      ),
+    ).toBeVisible()
+  })
+
   it('draws the edges from the nodes measured, styled by kind', () => {
     placeNodes()
     show({

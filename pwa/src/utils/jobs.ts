@@ -40,14 +40,23 @@ export function jobWaits(job: Job): number {
   return job.waitsOn?.length ?? 0
 }
 
-// The jobs to do: those that wait on nothing first (what to start next),
-// then the waiting ones, each by priority
+// A job to do that can start now, as the server says (blockedBy: another
+// job it waits on, a question of the user's open about it); an older server
+// sends no blockedBy, and what it waits on is all there is
+export function jobReady(job: Job): boolean {
+  return job.state === 'todo' && !job.blockedBy && jobWaits(job) === 0
+}
+
+// The questions about job still open: it waits on the user
+export function jobWaitsOnYou(job: Job): number {
+  return job.openAsks?.length ?? 0
+}
+
+// The jobs to do: those that can start first (what to start next), then
+// the waiting ones, each by priority
 export function sortTodo(jobs: readonly Job[]): Job[] {
   const sorted = sortByPriority(jobs)
-  return [
-    ...sorted.filter((j) => jobWaits(j) === 0),
-    ...sorted.filter((j) => jobWaits(j) > 0),
-  ]
+  return [...sorted.filter(jobReady), ...sorted.filter((j) => !jobReady(j))]
 }
 
 // The workspace (group id) job belongs to, '' for none: the one the server

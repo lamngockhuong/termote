@@ -104,7 +104,11 @@ const ask = (id: string, over: Partial<Ask> = {}): Ask => ({
   ...over,
 })
 
-const asks = (list: Ask[], readOnly = false) => ({ asks: list, readOnly })
+const asks = (list: Ask[], readOnly = false, canReview = true) => ({
+  asks: list,
+  readOnly,
+  canReview,
+})
 
 const refusal = (code: string, status = 409) =>
   new RequestError(status, code, code)
@@ -399,6 +403,7 @@ describe('useJobs', () => {
     expect(result.current).toMatchObject({
       asks: [ask('Q1')],
       asksReadOnly: false,
+      asksCanReview: true,
       jobs: [job('a')],
     })
     // A failed read keeps the last asks, and never marks the jobs failed
@@ -695,15 +700,23 @@ describe('useOpenAsks', () => {
     const { result, unmount } = renderHook(() => useOpenAsks())
     await flush()
     expect(api.fetchAsks).toHaveBeenCalledTimes(1)
-    expect(result.current).toEqual({ open: [ask('Q1')], readOnly: false })
+    expect(result.current).toEqual({
+      open: [ask('Q1')],
+      readOnly: false,
+      canReview: true,
+    })
     // Never the ledger, nor the overview
     expect(api.fetchJobs).not.toHaveBeenCalled()
     expect(api.follow).not.toHaveBeenCalled()
 
-    api.fetchAsks.mockResolvedValue(asks([ask('Q3')], true))
+    api.fetchAsks.mockResolvedValue(asks([ask('Q3')], true, false))
     await act(() => vi.advanceTimersByTimeAsync(5000))
     expect(api.fetchAsks).toHaveBeenCalledTimes(2)
-    expect(result.current).toEqual({ open: [ask('Q3')], readOnly: true })
+    expect(result.current).toEqual({
+      open: [ask('Q3')],
+      readOnly: true,
+      canReview: false,
+    })
 
     unmount()
     await act(() => vi.advanceTimersByTimeAsync(20_000))

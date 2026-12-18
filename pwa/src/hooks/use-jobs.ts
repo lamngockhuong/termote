@@ -67,6 +67,8 @@ export interface JobsState {
   asks: Ask[]
   // The asks were read view-only: ids only, no text
   asksReadOnly: boolean
+  // This browser may answer a review ask (AskList.canReview)
+  asksCanReview: boolean
   // The machine open in this page keeps a ledger but runs a Termote from
   // before the asks: Waiting for you asks for an update instead
   asksOutdated: boolean
@@ -90,6 +92,7 @@ const INITIAL: JobsState = {
   outdated: false,
   asks: [],
   asksReadOnly: false,
+  asksCanReview: false,
   asksOutdated: false,
   remoteOwned: [],
 }
@@ -247,7 +250,12 @@ async function reloadAsks(): Promise<void> {
     const list = await fetchAsks()
     if (id !== askSeq) return
     asksMissing = false
-    set({ asks: list.asks, asksReadOnly: list.readOnly, asksOutdated: false })
+    set({
+      asks: list.asks,
+      asksReadOnly: list.readOnly,
+      asksCanReview: list.canReview,
+      asksOutdated: false,
+    })
   } catch (err) {
     if (id !== askSeq) return
     if (
@@ -354,6 +362,8 @@ export interface OpenAsks {
   open: Ask[]
   // Read view-only: ids only, no text
   readOnly: boolean
+  // May answer a review ask
+  canReview: boolean
 }
 
 // The open asks, read on their own while a reader is shown. A view-only
@@ -362,7 +372,7 @@ export interface OpenAsks {
 export function useOpenAsks(hidden: ReadonlySet<string> = NO_IDS): OpenAsks {
   const s = useSyncExternalStore(subscribeAsks, get)
   const hiding = hidden.size > 0
-  const { asks, asksReadOnly } = s
+  const { asks, asksReadOnly, asksCanReview } = s
   // A write of a job changes the list only while it can hide an ask
   const jobs = hiding ? s.jobs : NO_JOBS
   useEffect(() => {
@@ -380,8 +390,9 @@ export function useOpenAsks(hidden: ReadonlySet<string> = NO_IDS): OpenAsks {
         hidden,
       ),
       readOnly: asksReadOnly,
+      canReview: asksCanReview,
     }),
-    [asks, asksReadOnly, jobs, hidden],
+    [asks, asksReadOnly, asksCanReview, jobs, hidden],
   )
 }
 
@@ -593,14 +604,16 @@ export function useCurrentJob(job: Job): Job {
   return jobs.find((j) => j.id === job.id) ?? job
 }
 
-// Answers ask as it was read, with a choice (1-based) or text; the ask is
-// shown answered at once. queued: the orchestrator was working and reads
-// it when it is ready. Throws RequestError: after ask_conflict, ask_closed
-// or ask_not_found the asks are read again first.
+// Answers ask as it was read, with a choice (1-based) or text (a review:
+// its choice and an optional note as text); the ask is shown answered at
+// once. queued: the agent was working and reads it when it is ready;
+// delivered false: the server keeps it and types it in later. Throws
+// RequestError: after ask_conflict, ask_closed or ask_not_found the asks
+// are read again first.
 export async function answerQuestion(
   ask: Ask,
-  answer: { choice: number } | { text: string },
-): Promise<{ queued: boolean }> {
+  answer: { choice: number; text?: string } | { text: string },
+): Promise<{ queued: boolean; delivered: boolean }> {
   try {
     const r = await answerAsk(ask.id, { ...answer, updated: ask.updated ?? '' })
     askSeq++
@@ -614,7 +627,7 @@ export async function answerQuestion(
     set({
       asks: state.asks.map((a) => (a.id === ask.id ? answered : a)),
     })
-    return { queued: r.queued }
+    return { queued: r.queued, delivered: r.delivered !== false }
   } catch (err) {
     await reloadAsksAfter(err)
     throw err

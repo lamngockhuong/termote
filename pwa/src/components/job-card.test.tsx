@@ -189,6 +189,28 @@ describe('JobCard', () => {
       expect(within(card()).queryByText(/priority/)).toBeNull()
     })
 
+    it('tells that a job waits on the user while a question about it is open', () => {
+      const { rerender } = render(
+        <JobCard
+          job={job({
+            state: 'todo',
+            openAsks: ['Q2', 'Q3'],
+            blockedBy: 'open_ask',
+          })}
+          now={NOW}
+        />,
+      )
+      const chip = screen.getByTestId('job-asks')
+      expect(chip).toHaveTextContent('Waits on you')
+      expect(chip).toHaveTextContent('Waits on your answer to Q2 Q3')
+      rerender(
+        <JobCard job={job({ state: 'done', openAsks: ['Q2'] })} now={NOW} />,
+      )
+      expect(screen.queryByTestId('job-asks')).toBeNull()
+      rerender(<JobCard job={job({ state: 'todo' })} now={NOW} />)
+      expect(screen.queryByTestId('job-asks')).toBeNull()
+    })
+
     it('tells what a job to do waits on, flagged when one failed', () => {
       const { rerender } = render(
         <JobCard

@@ -477,6 +477,7 @@ export function OverviewJobs({
         <OverviewAsks
           asks={asks}
           readOnly={!canWrite || store.asksReadOnly}
+          canReview={store.asksCanReview}
           outdated={store.asksOutdated}
           now={now}
           onOpenJob={canWrite ? openJob : undefined}

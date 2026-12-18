@@ -4436,6 +4436,11 @@ export interface Job {
   // waiting on a dialog
   waitsOn?: string[]
   waitsOnFailed?: string[]
+  // Why a job to do cannot start now (a server since review asks):
+  // waits_on, open_ask, not_todo, has_agent; absent when it can. openAsks:
+  // the ids of the open asks about it
+  blockedBy?: string
+  openAsks?: string[]
   // To do and waits on nothing (full clients)
   ready?: boolean
   agent?: JobAgent
@@ -4887,16 +4892,31 @@ export interface Ask {
   answer?: string
   // The choice answered, 1-based
   choice?: number
-  answeredBy?: 'pwa' | 'agent'
+  answeredBy?: 'pwa' | 'agent' | 'server'
+  // Where an answer or a dismissal from the server's routes came from
+  answeredVia?: 'pwa' | 'cli'
   reported?: boolean
   updated?: string
   live?: AskLive
+  // review: files of its job's worktree for the user to approve or send
+  // back, answered with choice 1 (Approve) or 2 (Request changes) and a note
+  kind?: 'review'
+  files?: string[]
+  note?: string
+  // An answer or a dismissal on its way to the agent that asked: pending
+  // until it is typed into its box, undeliverable once the server gave up
+  // (deliveryError: the last failure's code)
+  delivery?: 'pending' | 'delivered' | 'undeliverable'
+  deliveryError?: string
 }
 
 export interface AskList {
   asks: Ask[]
   // View-only: the open asks' ids, no content, no answer
   readOnly: boolean
+  // This client may answer a review (a browser signed in): the server
+  // refuses one from a server without sign-in, Basic auth or a command
+  canReview: boolean
 }
 
 // Every ask the server keeps, answered ones too. Throws RequestError
@@ -4904,7 +4924,9 @@ export interface AskList {
 // Only the open asks: the PWA shows no other, and an older server that
 // answers every ask has them filtered where they are shown
 export async function fetchAsks(): Promise<AskList> {
-  const res = await fetch(`${apiBase()}/asks?state=open`, {
+  // delivery=1: the answered ones still on their way too (an older
+  // server leaves the parameter out)
+  const res = await fetch(`${apiBase()}/asks?state=open&delivery=1`, {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
   if (!res.ok) throw await requestError(res, true)
@@ -4912,20 +4934,28 @@ export async function fetchAsks(): Promise<AskList> {
   return {
     asks: Array.isArray(body.asks) ? body.asks : [],
     readOnly: body.readOnly === true,
+    canReview: body.canReview === true,
   }
 }
 
 // Answers the ask as it was when updated was read, with a choice (1-based)
-// or with text, typed into the orchestrator's input box; queued when it was
-// working. recorded: the answer was saved too. Throws RequestError
-// (ask_conflict, ask_closed, ask_busy, ask_no_agent, input_has_draft...).
+// or with text; a review with its choice and, as text, an optional note.
+// The server records it, then types it into the asker's input box:
+// delivered when it went now (queued: the agent was working), otherwise the
+// server keeps trying. Throws RequestError (ask_conflict, ask_closed,
+// ask_busy, review_ask_user_only...).
 export async function answerAsk(
   id: string,
   answer: { updated: string } & (
-    | { choice: number; text?: never }
+    | { choice: number; text?: string }
     | { text: string; choice?: never }
   ),
-): Promise<{ ask: Ask; queued: boolean; recorded: boolean }> {
+): Promise<{
+  ask: Ask
+  queued: boolean
+  recorded: boolean
+  delivered: boolean
+}> {
   const res = await fetch(
     `${apiBase()}/asks/${encodeURIComponent(id)}/answer`,
     {
@@ -4942,12 +4972,15 @@ export async function answerAsk(
     ask: body.ask,
     queued: body.queued === true,
     recorded: body.recorded === true,
+    // An older server answers only once it typed the answer
+    delivered: body.delivered !== false,
   }
 }
 
-// Dismisses the ask as it was when updated was read: nothing is typed into
-// the orchestrator's input box, wait --mine tells it. Throws RequestError
-// (ask_conflict, ask_closed, ask_busy...).
+// Dismisses the ask as it was when updated was read: recorded, then the
+// asker is told as for an answer (an older server tells it nothing; wait
+// --mine does). Throws RequestError (ask_conflict, ask_closed, ask_busy,
+// review_ask_user_only...).
 export async function dismissAsk(
   id: string,
   updated: string,
@@ -4958,10 +4991,40 @@ export async function dismissAsk(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ updated }),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      // It may wait for the pane and paste, as an answer does
     },
   )
   if (!res.ok) throw await requestError(res)
   const body = await res.json()
   return { ask: body.ask }
+}
+
+// The text of one file of a review ask, read only, as files/content answers
+// it. Throws RequestError (review_file_invalid, review_no_worktree,
+// ask_not_found; 404 from an older server).
+export async function fetchAskFile(
+  id: string,
+  path: string,
+): Promise<
+  | { kind: 'text'; text: string; size: number }
+  | { kind: 'unpreviewable'; reason: string; size: number }
+> {
+  const res = await fetch(
+    `${apiBase()}/asks/${encodeURIComponent(id)}/files/content?path=${encodeURIComponent(path)}`,
+    { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
+  )
+  if (!res.ok) throw await requestError(res)
+  const body = await res.json()
+  if (typeof body.text === 'string')
+    return { kind: 'text', text: body.text, size: body.size ?? 0 }
+  return {
+    kind: 'unpreviewable',
+    reason: String(body.reason ?? 'binary'),
+    size: body.size ?? 0,
+  }
+}
+
+// Where an image of a review ask is served from
+export function askFileRawUrl(id: string, path: string): string {
+  return `${apiBase()}/asks/${encodeURIComponent(id)}/files/raw?path=${encodeURIComponent(path)}`
 }

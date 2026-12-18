@@ -43,7 +43,7 @@ export function ChatAsks({
 }: Props) {
   const { t } = useT()
   const column = useChatColumn()
-  const { open, readOnly } = useOpenAsks(hiddenGroupIds)
+  const { open, readOnly, canReview } = useOpenAsks(hiddenGroupIds)
   const box = useRef<HTMLDivElement>(null)
   const [below, setBelow] = useState(false)
   const mine =
@@ -82,6 +82,7 @@ export function ChatAsks({
           key={paneId}
           asks={mine}
           readOnly={false}
+          canReview={canReview}
           collapsible
           hideable
           now={Date.now() + clockOffset}
