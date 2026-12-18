@@ -1365,11 +1365,12 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `ask list` show. A busy agent spends no try. Delivery is at least once, so every message names its
   `Qn` and the skill and the agent guide tell the agent to ignore a repeat. The message is built from
   the stored record, never the client: `Qn answered in the PWA: <text>`, `Qn answered in the PWA
-  (choice k): <label>`, for a review `Qn answered in the PWA: approved` or `... changes requested:
-  <note>`, and `in the PWA` becomes `over the CLI` when the local socket or Basic auth answered
-  (`answeredVia`), so the server never labels a command's answer as the user's. A process can still
-  type such a line into the asker's box (`agents send`), so the skill and the agent guide have the
-  agent act on a review's answer only once `ask close` prints it from the ledger (`ask list` and
+  (choice k): <label>`, and `in the PWA` becomes `over the CLI` when the local socket or Basic auth
+  answered (`answeredVia`), so the server never labels a command's answer as the user's. A review's
+  message never holds its answer (`Qn was answered in the PWA; run termote agents ask close Qn`):
+  a process can type any line into the asker's box (`agents send`), so a forged "approved" names
+  nothing the agent acts on; the skill and the agent guide have the agent act on a review's answer
+  only once `ask close` prints it from the ledger (`reviewVerdict`; `ask list` and
   `ask close` print `cli` for an answer through the route from a command), and read
   `review_ask_user_only` as not answered yet. A full ledger never drops an ask still to
   deliver nor one a live process is typing (`TestAskDeliveryNotDroppedWhenFull`). An older Termote

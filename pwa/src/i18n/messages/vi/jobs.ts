@@ -391,6 +391,8 @@ export default {
   'jobs.asks.review.readFailed': 'Không đọc được file',
   'jobs.asks.review.note': 'Ghi chú cho agent (cần có khi yêu cầu sửa)',
   'jobs.asks.review.noteLabel': 'Ghi chú của bạn cho {id}',
+  'jobs.asks.review.changed':
+    'Các file này đã đổi từ khi agent hỏi: {files}. Hãy đọc lại; agent sẽ hỏi lại về bản mới',
   'jobs.asks.review.approve': 'Duyệt',
   'jobs.asks.review.changes': 'Cần sửa',
   'jobs.asks.review.onMachine': 'Mở Termote của chính máy này để đọc các file',

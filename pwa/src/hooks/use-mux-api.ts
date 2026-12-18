@@ -1991,6 +1991,9 @@ export interface RequestErrorDetails {
   problems?: SetupProblem[]
   // agent/message 409 input_has_draft: the text the terminal's box holds
   draft?: string
+  // asks/{id}/answer 409 review_files_changed: the files of the review
+  // that changed since it was asked
+  files?: string[]
 }
 
 // A refused request: the HTTP status and the server's stable code.
@@ -2016,6 +2019,7 @@ export class RequestError extends Error implements RequestErrorDetails {
   readonly current?: WorktreeSetupView | null
   readonly problems?: SetupProblem[]
   readonly draft?: string
+  readonly files?: string[]
 
   constructor(
     readonly status: number,
@@ -2071,6 +2075,9 @@ export async function requestError(
           : undefined,
       problems: setupProblems(body.problems),
       draft: typeof body.draft === 'string' ? body.draft : undefined,
+      files: Array.isArray(body.files)
+        ? body.files.filter((f: unknown) => typeof f === 'string')
+        : undefined,
     },
   )
 }

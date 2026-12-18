@@ -25,6 +25,8 @@ export default {
   'errors.ask_not_found': 'Câu hỏi này không còn tồn tại',
   'errors.review_ask_user_only':
     'Chỉ bạn mới trả lời được yêu cầu duyệt, khi đăng nhập từ trình duyệt',
+  'errors.review_files_changed':
+    'File của yêu cầu duyệt đã đổi từ khi agent hỏi: hãy đọc lại',
   'errors.review_file_invalid':
     'Không duyệt được file này: nó không phải file thường trong worktree của việc, hoặc là file bí mật',
   'errors.review_no_worktree': 'Việc này không có worktree để duyệt file',

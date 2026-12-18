@@ -30,6 +30,8 @@ export default {
   'errors.ask_not_found': 'This question no longer exists',
   'errors.review_ask_user_only':
     'Only you answer a review, signed in from a browser',
+  'errors.review_files_changed':
+    'Files of this review changed since the agent asked: read them again',
   'errors.review_file_invalid':
     'That file cannot be reviewed: it is not a regular file of the job’s worktree, or it is a secret',
   'errors.review_no_worktree': 'The job has no worktree to review files in',

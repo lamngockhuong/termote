@@ -139,6 +139,9 @@ type ask struct {
 	// in the job's worktree, "/"-separated).
 	Kind  string   `json:"kind,omitempty"`
 	Files []string `json:"files,omitempty"`
+	// Hashes: the SHA-256 (hex) of each of Files, in order, as read when
+	// the ask was added: an answer approves that content only.
+	Hashes []string `json:"hashes,omitempty"`
 	// Note: what the user wrote with a review's choice.
 	Note string `json:"note,omitempty"`
 	// AnsweredVia: where an answer or a dismissal from the server's routes
@@ -182,6 +185,7 @@ func (c *askClaim) abandoned(now time.Time, self askClaim) bool {
 func (q ask) clone() ask {
 	q.Choices = slices.Clone(q.Choices)
 	q.Files = slices.Clone(q.Files)
+	q.Hashes = slices.Clone(q.Hashes)
 	if q.Delivering != nil {
 		c := *q.Delivering
 		q.Delivering = &c

@@ -411,8 +411,13 @@ func TestAgentsAskReview(t *testing.T) {
 	if code, out := runAgents(tc, "ask", "close", "Q7"); code != 1 || !strings.Contains(out, "not answered yet") {
 		t.Errorf("close an open review: %d %s", code, out)
 	}
-	s.set("POST /api/mux/asks/Q8/close", answer(http.StatusConflict, `{"code":"ask_closed","error":"x","ask":{"id":"Q8","state":"answered","answer":"Approve","note":"ok","answeredBy":"pwa"}}`))
-	if code, out := runAgents(tc, "ask", "close", "Q8"); code != 0 || out != "Q8 was already answered (pwa): Approve: ok\n" {
-		t.Errorf("close an answered review: %d %q", code, out)
+	// Answered: ask close prints the verdict the line typed in never holds
+	s.set("POST /api/mux/asks/Q8/close", answer(http.StatusConflict, `{"code":"ask_closed","error":"x","ask":{"id":"Q8","kind":"review","state":"answered","answer":"Approve","choice":1,"note":"ok","answeredBy":"pwa"}}`))
+	if code, out := runAgents(tc, "ask", "close", "Q8"); code != 0 || out != "Q8 was already answered (pwa): approved: ok\n" {
+		t.Errorf("close an approved review: %d %q", code, out)
+	}
+	s.set("POST /api/mux/asks/Q8/close", answer(http.StatusConflict, `{"code":"ask_closed","error":"x","ask":{"id":"Q8","kind":"review","state":"answered","answer":"Request changes","choice":2,"answeredBy":"pwa"}}`))
+	if code, out := runAgents(tc, "ask", "close", "Q8"); code != 0 || out != "Q8 was already answered (pwa): changes requested\n" {
+		t.Errorf("close a review with changes requested: %d %q", code, out)
 	}
 }

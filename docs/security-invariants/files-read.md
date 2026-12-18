@@ -395,10 +395,16 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   take these paths (`machineRouteRe`): another Termote's PWA answers a machine's review without its
   files (`TestAskReviewFileRead`). The PWA shows a Markdown file rendered (a link to another file leads nowhere; an anchor scrolls within the file and an http(s) link
   opens in a new tab with `noopener noreferrer`, as in Files; an image the route refuses shows a
-  message). The limit: an answer approves the paths, not their bytes; each opening reads the file
-  as it is then, so a file changed between the user's reading and the answer is approved as it is
-  now. The skill has the agent leave the files alone until the answer., an
-  image as itself, other text as plain text (`visibleUnsafe`).
+  message), an image as itself, other text as plain text (`visibleUnsafe`). The answer approves the
+  bytes the agent asked about, not only the paths: `ask add --review` keeps the SHA-256 of each file
+  (`hashes`, read through `os.Root`, at most `maxReviewHashBytes`, 64 MiB, a larger file refused as
+  `review_file_invalid`), and an answer hashes each again first; a file changed, gone, unreadable or
+  no longer one a review may name, or a job without its worktree, refuses the answer with
+  `409 review_files_changed` and those files (`files`), nothing recorded, and an
+  `audit: ask_review_changed` line with their count (`TestAskReviewFilesChanged`). The PWA reads the
+  open file again and names them; the agent closes the ask and asks again about the new version. A
+  dismissal is not checked, nor an ask added before hashes were kept (it has none). The limit left: a
+  file changed and changed back before the answer reads as unchanged, which is what was asked.
 - **HTML in a previewed Markdown file** (`filesHtmlPlugins` in `pwa/src/utils/markdown-html.ts`,
   `pwa/src/components/markdown-preview.tsx`, Files/Changes only, web, PWA and desktop app alike): a
   file's raw HTML is parsed with its markdown into one tree and only an allow list of it is kept;

@@ -294,8 +294,8 @@ func (c *cli) agentsAskClose(args []string) error {
 				fmt.Fprintf(c.out, "%s was dismissed %s: the user chose not to answer it\n", id, askDismissedWhere(q.ask))
 			} else {
 				answer := q.Answer
-				if q.Note != "" {
-					answer += ": " + q.Note
+				if q.Kind == askReview {
+					answer = reviewVerdict(q.ask)
 				}
 				fmt.Fprintf(c.out, "%s was already answered (%s): %s\n", id, askAnsweredFrom(q.ask), dash(clipLine(answer, 300)))
 			}

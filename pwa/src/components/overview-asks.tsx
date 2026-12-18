@@ -295,6 +295,9 @@ function AskCard({
   const [note, setNote] = useState('')
   const [sending, setSending] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  // Bumped when the server says the review's files changed: the open one
+  // is read again
+  const [reload, setReload] = useState(0)
   // Asking on the card whether to dismiss it
   const [confirming, setConfirming] = useState(false)
   const dismissRef = useRef<HTMLButtonElement>(null)
@@ -338,6 +341,18 @@ function AskCard({
             : t('jobs.asks.sent'),
       )
     } catch (err) {
+      if (err instanceof RequestError && err.code === 'review_files_changed') {
+        // Not what was read: read the open file again, and name the
+        // changed ones
+        setReload((n) => n + 1)
+        const files = (err.files ?? []).map((f) => visibleUnsafe(f))
+        setProblem(
+          files.length > 0
+            ? t('jobs.asks.review.changed', { files: files.join(', ') })
+            : serverErrorText(err, t),
+        )
+        return
+      }
       setProblem(
         err instanceof RequestError
           ? serverErrorText(err, t)
@@ -446,7 +461,7 @@ function AskCard({
       <p className="m-0 whitespace-pre-wrap break-words text-fg">
         {visibleUnsafe(ask.text ?? '', true)}
       </p>
-      {review && <ReviewAskFiles ask={ask} />}
+      {review && <ReviewAskFiles ask={ask} reload={reload} />}
       {confirming && (
         // Escape anywhere in it cancels
         <fieldset

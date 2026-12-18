@@ -95,9 +95,16 @@ is [orchestrator-jobs](orchestrator-jobs.md), and the rest of the CLI is
 - Termote records the answer first (`delivery: pending`), then types it into the asker's input box after
   checking under the pane's lock that the same agent still runs there (`server/ask_deliver.go`,
   `typeAskDelivery`). The line names the question and where the answer came from: `Qn answered in the PWA:
-  <text>`, `Qn answered in the PWA (choice k): <label>`, for a review `Qn answered in the PWA: approved` or
-  `... changes requested: <note>`; `over the CLI` instead of `in the PWA` when a command answered
-  (`server/ask_deliver.go`, `askDeliveryMessage`).
+  <text>`, `Qn answered in the PWA (choice k): <label>`; `over the CLI` instead of `in the PWA` when a
+  command answered (`server/ask_deliver.go`, `askDeliveryMessage`). A review's line never holds the answer:
+  `Qn was answered in the PWA; run termote agents ask close Qn`, and `ask close` prints it from the ledger
+  (`Qn was already answered (pwa): approved` or `... changes requested: <note>`), so a line another process
+  types into the box cannot pass for an approval (`reviewVerdict`).
+- A review approves the files as they were asked: `ask add --review` keeps the SHA-256 of each, and an answer
+  is refused with `409 review_files_changed` and the changed files when one changed, went or cannot be read
+  since (`server/ask_review_files.go`, `changedReviewFiles`). The card names them and reads the open file
+  again (`pwa/src/components/overview-asks.tsx`); the agent closes the ask and asks again about the new
+  version.
 - When the box holds a draft, the agent shows a dialog or is gone, the answer stays recorded and the card
   says it is kept (`pwa/src/components/overview-asks.tsx`); the deliverer types it once the agent is at
   rest, backing off 1, 2, 4 and 8 minutes after a failure and giving up after 5

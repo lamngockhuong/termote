@@ -276,8 +276,10 @@ dòng lệnh của một Termote khác thì không.
 Agent được giao một việc cũng hỏi được về việc đó, và nó hoặc orchestrator có thể nhờ bạn duyệt các
 file trong worktree của việc, chẳng hạn một bản kế hoạch hay một thiết kế, trước khi làm tiếp. Thẻ
 liệt kê các file; bấm file nào thì file đó mở ngay bên dưới, chỉ để đọc. Bấm **Duyệt**, hoặc **Cần
-sửa** kèm ghi chú, là trả lời xong, và agent nhận `Q3 answered in the PWA: approved` hoặc
-`Q3 answered in the PWA: changes requested: <ghi chú của bạn>`. Chỉ trình duyệt đã đăng nhập Termote
+sửa** kèm ghi chú, là trả lời xong. Agent chỉ được báo là Q3 đã có câu trả lời, rồi tự đọc câu trả
+lời từ Termote, nên một dòng do chương trình khác gõ vào ô nhập không giả được lời duyệt của bạn. Câu
+trả lời duyệt đúng nội dung file lúc agent hỏi: file nào đã đổi từ lúc đó thì thẻ nêu tên, hiện lại
+file, và agent hỏi lại về bản mới. Chỉ trình duyệt đã đăng nhập Termote
 mới trả lời được yêu cầu duyệt: dòng lệnh thì không, server chạy với `--no-auth` cũng không. Qua Máy
 bạn trả lời được yêu cầu duyệt của máy khác, nhưng file của nó chỉ mở được trong Termote của chính máy
 đó.

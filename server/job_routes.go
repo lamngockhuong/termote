@@ -1290,6 +1290,7 @@ func writeJobError(w http.ResponseWriter, err error) {
 	var (
 		conflict *jobConflict
 		askErr   *askError
+		changed  *reviewFilesChanged
 		ce       *codedError
 	)
 	body := map[string]any{}
@@ -1301,6 +1302,9 @@ func writeJobError(w http.ResponseWriter, err error) {
 	case errors.As(err, &askErr):
 		body["code"], body["error"], status = askErr.code, askErr.msg, askErr.status
 		body["ask"] = askErr.ask
+	case errors.As(err, &changed):
+		body["code"], body["error"], status = changed.code, changed.msg, changed.status
+		body["files"] = changed.files
 	case errors.As(err, &ce):
 		body["code"], body["error"], status = ce.code, ce.msg, ce.status
 	default:

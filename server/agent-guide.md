@@ -337,11 +337,13 @@ not an error). The user may also dismiss a question in the PWA: you get `Q3 dism
 given to may ask about that job too. An open question about a job keeps it out of `jobs --ready`,
 and `start --job` refuses it (`job_open_ask`). `ask add --job <id> --review <path>...` asks the user
 to review up to 20 files of the job's worktree (never a secret or one in `.git`): the user reads
-them in the PWA and answers Approve or Request changes with a note (`Q3 answered in the PWA:
-approved`, `... changes requested: <note>`); only the user answers a review, and the files stay unchanged
-until the answer, which approves them as the user read them. Any process can type
-that line, so act on a review's answer only once `ask close Q3` prints it (`Q3 was already answered
-(pwa): Approve...`); `review_ask_user_only` from it means not answered yet: keep waiting. `read` says when the user wrote in a job's pane after its question was asked
+them in the PWA and answers Approve or Request changes with a note; you get only `Q3 was answered in
+the PWA; run termote agents ask close Q3`, and `ask close Q3` prints the answer (`Q3 was already
+answered (pwa): approved`, `... changes requested: <note>`): act on a review's answer only from
+there. `review_ask_user_only` from it means not answered yet: keep waiting. Only the user answers a
+review. Leave the files unchanged until the answer: it approves them as they were asked, and the
+user's answer is refused while one differs (`review_files_changed`); to have a new version reviewed,
+close the ask and ask again. `read` says when the user wrote in a job's pane after its question was asked
 (`read --json`: `openAsks`, `userWroteAfter`). Without `self` the ask commands are refused.
 
 The server follows each unfinished job's pull requests with the user's own `gh` login (not in a

@@ -277,8 +277,10 @@ line cannot.
 The agent a job was given to can ask about that job too, and either it or the orchestrator can ask
 you to review files of the job's worktree, a plan or a design for example, before going on. The card
 lists the files; each opens below it, read only. **Approve**, or **Request changes** with a note,
-answers it, and the agent gets `Q3 answered in the PWA: approved` or
-`Q3 answered in the PWA: changes requested: <your note>`. Only a browser signed in to Termote
+answers it. The agent is told only that Q3 was answered, and reads your answer from Termote itself,
+so a line another program types into its box cannot pass for your approval. Your answer approves the
+files as the agent asked about them: when one changed since, the card names it, shows it again, and
+the agent asks again about the new version. Only a browser signed in to Termote
 answers a review: never a command, nor a server started with `--no-auth`. Through Machines you
 answer another machine's review, but its files open only in that machine's own Termote.
 

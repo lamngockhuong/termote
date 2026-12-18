@@ -547,13 +547,25 @@ func TestAskMessageAndErrors(t *testing.T) {
 		{ask{ID: "Q3", State: askAnswered, Answer: "B", Choice: 2}, "Q3 answered in the PWA (choice 2): B"},
 		{ask{ID: "Q3", State: askAnswered, Answer: "B", AnsweredVia: "cli"}, "Q3 answered over the CLI: B"},
 		{ask{ID: "Q3", State: askDismissed}, "Q3 dismissed in the PWA: the user chose not to answer it; do not ask it again"},
-		{ask{ID: "Q4", State: askAnswered, Kind: askReview, Choice: 1, Answer: "Approve"}, "Q4 answered in the PWA: approved"},
-		{ask{ID: "Q4", State: askAnswered, Kind: askReview, Choice: 1, Answer: "Approve", Note: "ok"}, "Q4 answered in the PWA: approved: ok"},
-		{ask{ID: "Q4", State: askAnswered, Kind: askReview, Choice: 2, Answer: "Request changes", Note: "fix 2"}, "Q4 answered in the PWA: changes requested: fix 2"},
-		{ask{ID: "Q4", State: askAnswered, Kind: askReview, Choice: 2, AnsweredVia: "cli"}, "Q4 answered over the CLI: changes requested"},
+		// A review's answer is never in the line: ask close prints it
+		{ask{ID: "Q4", State: askAnswered, Kind: askReview, Choice: 1, Answer: "Approve"}, "Q4 was answered in the PWA; run termote agents ask close Q4"},
+		{ask{ID: "Q4", State: askAnswered, Kind: askReview, Choice: 2, Answer: "Request changes", Note: "fix 2"}, "Q4 was answered in the PWA; run termote agents ask close Q4"},
+		{ask{ID: "Q4", State: askAnswered, Kind: askReview, Choice: 2, AnsweredVia: "cli"}, "Q4 was answered over the CLI; run termote agents ask close Q4"},
 	} {
 		if got := askDeliveryMessage(c.q); got != c.want {
 			t.Errorf("%+v = %q, want %q", c.q, got, c.want)
+		}
+	}
+	for _, c := range []struct {
+		q    ask
+		want string
+	}{
+		{ask{Choice: 1}, "approved"},
+		{ask{Choice: 1, Note: "ok"}, "approved: ok"},
+		{ask{Choice: 2, Note: "fix 2"}, "changes requested: fix 2"},
+	} {
+		if got := reviewVerdict(c.q); got != c.want {
+			t.Errorf("verdict %+v = %q, want %q", c.q, got, c.want)
 		}
 	}
 	if askAgentErr(nil) != errAskNoAgent || askAgentErr(errTargetChanged) != errAskNoAgent || askAgentErr(errAgentUnsupported) != errAskNoAgent {

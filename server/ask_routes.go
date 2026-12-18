@@ -217,12 +217,12 @@ func (a *agentAPI) addAskRoute(w http.ResponseWriter, r *http.Request, in askInp
 			writeJobError(w, invalidAsk("a review is about a job of this server: name it"))
 			return
 		}
-		files, d, err := a.checkReviewFiles(in.Job, in.Review)
+		files, hashes, d, err := a.checkReviewFiles(in.Job, in.Review)
 		if err != nil {
 			writeJobError(w, err)
 			return
 		}
-		q.Kind, q.Files, q.Choices, dir = askReview, files, slices.Clone(reviewChoices), d
+		q.Kind, q.Files, q.Hashes, q.Choices, dir = askReview, files, hashes, slices.Clone(reviewChoices), d
 	}
 	q, err = a.jobs.addAsk(q, dir)
 	if err != nil {
@@ -432,6 +432,13 @@ func (a *agentAPI) handleAskAnswer(w http.ResponseWriter, r *http.Request) {
 		// A review: its choice, and the note the user may add
 		if in.Choice == nil {
 			writeJobError(w, invalidAsk("answer a review with Approve or Request changes"))
+			return
+		}
+		// The answer is about the files as they were asked: one changed
+		// since was never what the user read in the ask.
+		if changed := a.changedReviewFiles(q); len(changed) > 0 {
+			auditf("ask_review_changed", "ask", id, "files", strconv.Itoa(len(changed)))
+			writeJobError(w, newReviewFilesChanged(changed))
 			return
 		}
 		if in.Text != nil {

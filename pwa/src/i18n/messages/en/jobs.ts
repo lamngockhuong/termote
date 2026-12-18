@@ -478,6 +478,8 @@ export default {
   'jobs.asks.review.readFailed': 'Could not read the file',
   'jobs.asks.review.note': 'A note for the agent (needed to request changes)',
   'jobs.asks.review.noteLabel': 'Your note on {id}',
+  'jobs.asks.review.changed':
+    'These files changed since the agent asked: {files}. Read them again; the agent asks again about the new version',
   'jobs.asks.review.approve': 'Approve',
   'jobs.asks.review.changes': 'Request changes',
   'jobs.asks.review.onMachine':
