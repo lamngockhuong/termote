@@ -1778,15 +1778,19 @@ are the Finishing a job entry of [`security-invariants/agents.md`](security-inva
 `server/ask_store.go` keeps the questions an orchestrator puts to the user (`termote agents ask
 add`), in the job ledger's file under its lock, so a question outlives a compacted conversation and
 keeps its id (`Q1`, `Q2`... from a counter that only grows). A question belongs to the pane of the
-orchestrator that added it: its activity key and the agent that ran there, which an answer must
-still find there. At most 20 open per pane and 200 in all; answered ones make room, oldest first.
+orchestrator that added it, or of the agent its job was given to: its activity key and the agent
+that ran there, which an answer must still find there. At most 20 open per pane and 200 in all;
+answered ones make room, oldest first, never one still to deliver.
 
 Only `termote agents`, over the local socket, adds, closes or marks one reported; the server looks
 up the orchestrator's agent from the pane named in the body, never from a key in the request
-(`server/ask_routes.go`). A full client reads them and answers one: the server types a fixed English
-message (`Answer to Q3 (choice 2): ...`) into the orchestrator's input box, checked under the pane's
-lock as a job's failed checks are, and records the answer; or dismisses one, typing nothing, and
-`wait --mine` tells the orchestrator once. A view-only client sees how many wait and their ids, never
+(`server/ask_routes.go`). A full client reads them and answers or dismisses one: the server records
+it first, then types a fixed English message (`Q3 answered in the PWA (choice 2): ...`,
+`Q3 dismissed in the PWA: ...`) into the asker's input box, checked under the pane's lock as a job's
+failed checks are; an agent busy or away gets it later from the deliverer (`server/ask_deliver.go`),
+at least once, and `wait --mine` tells the orchestrator once too. A review names files of the job's
+worktree, read through `asks/{id}/files/*` and answered only from a signed-in browser
+(`server/ask_review_files.go`). A view-only client sees how many wait and their ids, never
 their text. The machine proxy forwards the list, an answer and a dismissal only, so another
 Termote's browser answers through its Machines, never its CLI. The PWA reads them with the ledger
 after each overview read (`use-jobs.ts`) and shows them in the Plan, in the chat of the orchestrator

@@ -4,17 +4,19 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 
 # Orchestrator asks
 
-An orchestrator agent (a coding agent in a pane that runs other agents through `termote agents`) records
-each question it has for the user with `termote agents ask add`. Termote keeps the question with an id
-(`Q3`) that never changes, so the list of what waits on the user outlives a compacted conversation. The
-user answers a question in the PWA, from the overview's Plan tab or from the orchestrator's own chat, or
-dismisses it. Termote types the answer into the orchestrator's input box as a fixed English line, and
-the orchestrator closes the question. This spec covers the questions only; the job ledger they sit in
+An orchestrator agent (a coding agent in a pane that runs other agents through `termote agents`), or the
+agent a job was given to, records each question it has for the user with `termote agents ask add`.
+Termote keeps the question with an id (`Q3`) that never changes, so the list of what waits on the user
+outlives a compacted conversation. The user answers a question in the PWA, from the overview's Plan tab
+or from the orchestrator's own chat, or dismisses it. Termote records the answer first, then types it
+into the asker's input box as a fixed English line, at once or once that agent is at rest, and the
+asker closes the question. A review asks the user to approve files of a job's worktree, or to send
+them back with a note. This spec covers the questions only; the job ledger they sit in
 is [orchestrator-jobs](orchestrator-jobs.md), and the rest of the CLI is
 [orchestrator-agents-cli](orchestrator-agents-cli.md).
 
@@ -23,6 +25,9 @@ is [orchestrator-jobs](orchestrator-jobs.md), and the rest of the CLI is
 | Entry point                                                            | Who                                           | Note                                                                                |
 | ---------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------- |
 | `termote agents ask add / list / close`                                | The orchestrator agent, over the local socket | `server/cli_agents_ask.go:22-26`                                                    |
+| `termote agents ask add --job <id> --review <path>...`                 | The orchestrator or the job's agent           | `server/cli_agents_ask.go`, `server/ask_review_files.go` (`checkReviewFiles`)       |
+| `GET /api/mux/asks/{id}/files/content\|raw?path=`                      | A full device of this server                  | A review's files, read only, `server/ask_review_files.go` (`askFileRead`)           |
+| The deliverer, every 15 s                                              | The server                                    | Types the answers still on their way, `server/ask_deliver.go` (`runAskDeliverer`)   |
 | `termote agents wait --mine`                                           | The orchestrator                              | Reports answers and dismissals from the PWA, `server/cli_agents_jobs.go:1262-1278`  |
 | Overview, Plan tab, "Waiting on you" section                           | A full or view-only device                    | `pwa/src/components/overview-jobs.tsx:477`; see [agent-overview](agent-overview.md) |
 | The orchestrator's chat, above the message box                         | A full device                                 | `pwa/src/components/chat-asks.tsx:25-32`; see [chat-view](chat-view.md)             |
@@ -43,7 +48,8 @@ is [orchestrator-jobs](orchestrator-jobs.md), and the rest of the CLI is
 - `--text` is required (`-` reads it from stdin); up to 6 `--choice` values may be given
   (`server/cli_agents_ask.go:75-96`, `server/ask_store.go:394-412`).
 - `--job <id>` ties the question to a job: it must be an unfinished job this same pane made or started,
-  checked under the ledger lock (`server/ask_store.go:209-212`). `--job <machine>::<id>` names a job of
+  or one whose recorded agent is the agent running in this pane (`jobAgent.same`), checked under the
+  ledger lock (`server/ask_store.go`, `addAsk`). `--job <machine>::<id>` names a job of
   one of this server's machines: the CLI checks that this pane made or started it there and that it is
   still unfinished on the machine (`server/cli_agents_ask.go:130-155`), and the server checks its own
   index again (`server/ask_store.go:202-208`).
@@ -53,15 +59,25 @@ is [orchestrator-jobs](orchestrator-jobs.md), and the rest of the CLI is
   caller pid, never the text (`server/ask_routes.go:201-203`).
 - After a `/clear` or a resume in the same pane, every add, close and list that names the pane hands
   that pane's open questions to the agent now running there, but only an agent of the same kind
-  (`server/ask_store.go:350-373`).
+  (`server/ask_store.go`, `repinAsks`). Answers still on their way move only to an agent that carries
+  on the same process or the same session, never into an unrelated conversation started in that pane
+  since. `rebindJobAgent` moves a job and the questions its agent asked about it to a new agent in one
+  write (`server/ask_store.go`, audit `job_agent_rebound`); nothing calls it yet.
+- `--review <path>` (up to 20, with `--job` of this server and no `--choice`) asks the user to review
+  files of the job's worktree. Each path must be a regular file inside the worktree, not in a git dir,
+  not on the deny list and not a secret's name (`server/ask_review_files.go`, `reviewFileOK`), else
+  `review_file_invalid`; a job without a worktree is `review_no_worktree`. The server sets the choices,
+  `Approve` and `Request changes`, and the text defaults to "Review these files."
+  (`server/ask_routes.go`, `addAskRoute`).
 
 ### Listing
 
 - `ask list` shows this pane's open questions; `--all` adds answered and dismissed ones, with who answered
   (`server/cli_agents_ask.go:168-230`). With none it prints "No open questions." or "No questions."
   (`server/cli_agents_ask.go:197-203`).
-- The PWA reads only open questions (`?state=open`); any other `state` value is refused
-  (`server/ask_routes.go:213-222`). It polls every 5 s while a page is shown, every 60 s from a server that
+- The PWA reads only open questions, and those answered from the PWA still on their way to the asker
+  (`?state=open&delivery=1`); any other `state` value is refused (`server/ask_routes.go`, `listAsks`). The
+  list also says whether this client may answer a review (`canReview`). It polls every 5 s while a page is shown, every 60 s from a server that
   keeps no questions (`pwa/src/hooks/use-jobs.ts:267-274`).
 - For each open question a full client also learns whether the asking agent still runs in its pane
   (`running` or `gone`), the job's title, and the machine's label (`server/ask_routes.go:258-276`).
@@ -73,33 +89,49 @@ is [orchestrator-jobs](orchestrator-jobs.md), and the rest of the CLI is
 - A card shows the id, the pane that asked (a link to open it while it runs), its age, its job, a button
   per choice and a text box (`pwa/src/components/overview-asks.tsx:318-460`). What the agent wrote is shown
   as plain text with unsafe characters marked (`pwa/src/components/overview-asks.tsx:64-69`).
-- An answer carries exactly one of a choice number or text (`server/ask_routes.go:372-375`). A choice's
-  label is taken from the stored question, never from the client (`server/ask_routes.go:394-400`).
-- Termote types `Answer to Qn: <text>` or `Answer to Qn (choice k): <label>` into the orchestrator's input
-  box (`server/ask_routes.go:339-346`), after checking under the pane's lock that the same agent still
-  runs there (`server/ask_routes.go:490-528`). Only then is the answer recorded
-  (`server/ask_routes.go:421-428`).
-- When the box holds a draft or the agent shows a dialog, the send is refused and the question stays open
-  (`server/ask_routes.go:348-351`, `server/ask_routes.go:521-525`). The card shows the server's message
-  (`pwa/src/components/overview-asks.tsx:281-286`).
-- When the asking agent is gone, the card says so and offers no answer box, only Dismiss
-  (`pwa/src/components/overview-asks.tsx:419-420`); a forced answer is refused as `ask_no_agent`
-  (`server/ask_routes.go:544-552`).
+- An answer carries exactly one of a choice number or text; a review's carries a choice and an optional
+  note (`server/ask_routes.go`, `handleAskAnswer`). A choice's label is taken from the stored question,
+  never from the client.
+- Termote records the answer first (`delivery: pending`), then types it into the asker's input box after
+  checking under the pane's lock that the same agent still runs there (`server/ask_deliver.go`,
+  `typeAskDelivery`). The line names the question and where the answer came from: `Qn answered in the PWA:
+  <text>`, `Qn answered in the PWA (choice k): <label>`, for a review `Qn answered in the PWA: approved` or
+  `... changes requested: <note>`; `over the CLI` instead of `in the PWA` when a command answered
+  (`server/ask_deliver.go`, `askDeliveryMessage`).
+- When the box holds a draft, the agent shows a dialog or is gone, the answer stays recorded and the card
+  says it is kept (`pwa/src/components/overview-asks.tsx`); the deliverer types it once the agent is at
+  rest, backing off 1, 2, 4 and 8 minutes after a failure and giving up after 5
+  (`server/ask_deliver.go`, `deliverDue`). Until then the Plan lists it under the questions as on its
+  way, or as not delivered.
+- An answer may reach the agent more than once (a server stopped mid-send types it again); the skill
+  and the agent guide tell the agent to handle each `Qn` once.
 - In the chat, only questions whose agent still runs in this pane show, the oldest first with the others
   folded, and none while the agent has its own dialog open (`pwa/src/components/chat-asks.tsx:46-54`).
   The Plan still lists them.
 
 ### Dismissing
 
-- Dismiss asks for a confirmation on the card itself (`pwa/src/components/overview-asks.tsx:375-415`). It
-  works whether the agent runs or not and types nothing (`server/ask_routes.go:452-488`).
-- The next `wait --mine` prints `Qn dismissed in the PWA: the user chose not to answer it; do not ask it
-  again`, once (`server/cli_agents_ask.go:302-317`).
+- Dismiss asks for a confirmation on the card itself (`pwa/src/components/overview-asks.tsx`). It works
+  whether the agent runs or not; it is recorded, then typed in as an answer is: `Qn dismissed in the PWA:
+  the user chose not to answer it; do not ask it again` (`server/ask_routes.go`, `handleAskDismiss`).
+- The next `wait --mine` prints the same line, once (`server/cli_agents_ask.go`).
+
+### Reviews
+
+- A review card lists its files; each opens below the list read only, Markdown rendered, an image as
+  itself, other text as it is (`pwa/src/components/review-ask-files.tsx`). The server reads each file
+  again at each opening, only the paths the question holds.
+- Approve, or Request changes with a note, answers it. Only a browser signed in to Termote answers or
+  dismisses a review; elsewhere (a server without sign-in, Basic auth, a command) the card says so and the
+  server refuses with `review_ask_user_only` (`server/ask_routes.go`). The agent cannot close an open
+  review with `ask close` either.
+- Another Termote's browser answers a machine's review through Machines, but does not read its files: the
+  card names them and says to open that machine's own Termote (`pwa/src/components/review-ask-files.tsx`).
 
 ### The orchestrator closing a question
 
 - `ask close Qn [--answer ...]` records that the user answered somewhere else
-  (`server/ask_store.go:277-298`). Closing one already answered or dismissed is not an error: the command
+  (`server/ask_store.go`, `closeAsk`); an open review is refused (`review_ask_user_only`). Closing one already answered or dismissed is not an error: the command
   prints the answer it has and exits 0 (`server/cli_agents_ask.go:264-273`).
 - While an answer from the PWA is being typed, a close is refused as busy; the command retries 10 times,
   500 ms apart (`server/cli_agents_ask.go:28-33`, `server/cli_agents_ask.go:248-259`).
@@ -118,6 +150,11 @@ is [orchestrator-jobs](orchestrator-jobs.md), and the rest of the CLI is
 
 ### Effect on jobs
 
+- A job with an open question about it is not ready: `jobs --ready` leaves it out, the view says
+  `blockedBy: open_ask` and lists `openAsks`, and `start --job` and the start route refuse it with
+  `job_open_ask` (`server/job_deps.go`, `jobStartBlock`). The PWA marks it "Waits on you"
+  (`pwa/src/components/job-card.tsx`, `JobAsksChip`).
+
 - A finish of a job with an open question about it is refused with `finish_open_ask`
   (`server/job_finish.go:406-408`). The only exception is a finish that was waiting over `.env` files or
   other tabs and that the user confirms in the PWA (`server/job_finish_env.go:363-364`); a refusal over
@@ -130,17 +167,20 @@ is [orchestrator-jobs](orchestrator-jobs.md), and the rest of the CLI is
 `open` moves to `answered` (from the PWA, or closed by the orchestrator) or to `dismissed` (from the PWA, or
 by the server when the machine is removed) (`server/ask_store.go:28-32`, `server/remote_jobs.go:140`). An
 answer or dismissal from the PWA is also unreported until `wait --mine` prints it
-(`server/ask_store.go:331-348`). Neither closed state goes back to `open`.
+(`server/ask_store.go`, `markAskReported`). Neither closed state goes back to `open`. An answer or dismissal
+from a route is also `pending` until typed in, then `delivered`, or `undeliverable` after 5 tries; a
+repin to a new agent makes it `pending` again (`server/ask_store.go`, `finishDelivery`, `repinAsks`).
 
 ## Permissions
 
-| Role                                          | May                                                                                    | May not                                                                                                                                                                                                             |
-| --------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Orchestrator (CLI, local socket)              | Add, list, close, mark reported                                                        | Act on another pane's question (`server/ask_store.go:257-263`). No CLI command answers or dismisses, but the routes do not refuse the local socket (`server/ask_routes.go:352-358`, `server/ask_routes.go:455-457`) |
-| Any process of the user over the local socket | The same as the orchestrator, naming its pane                                          | Not refused by process id (`server/ask_routes.go:201-202`)                                                                                                                                                          |
-| Full device in the PWA                        | Read every question, answer, dismiss                                                   | Add or close (`server/ask_routes.go:140-150`, 403 `socket_only`)                                                                                                                                                    |
-| View-only device                              | See how many wait, their ids, job ids and created times (`server/ask_routes.go:80-85`) | See text, choices, answers or who asked (`server/ask_routes.go:78-85`, `server/ask_routes.go:230-238`)                                                                                                              |
-| Another Termote, from a signed-in browser     | List, answer, dismiss its machine's questions                                          | Answer or dismiss from its CLI (`server/ask_routes.go:431-441`, 403 `ask_browser_only`)                                                                                                                             |
+| Role                                          | May                                                                                    | May not                                                                                                                                                                                                                |
+| --------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Orchestrator (CLI, local socket)              | Add, list, close, mark reported                                                        | Act on another pane's question (`server/ask_store.go:257-263`). No CLI command answers or dismisses, but the routes do not refuse the local socket for a question that is not a review; its answer says `over the CLI` |
+| The agent a job was given to (local socket)   | Add questions and reviews about that job                                               | Ask about another job; answer, dismiss or close an open review (`review_ask_user_only`)                                                                                                                                |
+| Any process of the user over the local socket | The same as the orchestrator, naming its pane                                          | Not refused by process id (`server/ask_routes.go:201-202`)                                                                                                                                                             |
+| Full device in the PWA                        | Read every question, answer, dismiss; read a review's files                            | Add or close (`server/ask_routes.go:140-150`, 403 `socket_only`); answer a review without being signed in (`review_ask_user_only`)                                                                                     |
+| View-only device                              | See how many wait, their ids, job ids and created times (`server/ask_routes.go:80-85`) | See text, choices, answers or who asked (`server/ask_routes.go:78-85`, `server/ask_routes.go:230-238`)                                                                                                                 |
+| Another Termote, from a signed-in browser     | List, answer, dismiss its machine's questions                                          | Answer or dismiss from its CLI (`server/ask_routes.go:431-441`, 403 `ask_browser_only`)                                                                                                                                |
 
 ## Validation and messages
 
@@ -154,16 +194,26 @@ answer or dismissal from the PWA is also unreported until `wait --mine` prints i
 | Id must match `Q<n>` (`server/ask_store.go:47`)                                                                            | `ask_not_found`                            |
 | Asking agent no longer in its pane (`server/ask_routes.go:29-33`)                                                          | `ask_no_agent`                             |
 | Answered or dismissed already / changed since read / send in flight                                                        | `ask_closed` / `ask_conflict` / `ask_busy` |
+| A review: 1 to 20 regular files of the job's worktree, no secret, no git dir (`server/ask_review_files.go`)                | `review_file_invalid`                      |
+| A review's job has no worktree                                                                                             | `review_no_worktree`                       |
+| A review answered or dismissed by anything but a signed-in browser, or closed by the agent while open                      | `review_ask_user_only`                     |
+| Starting a job with an open question about it                                                                              | `job_open_ask`                             |
 
 ## Data touched
 
 - The job ledger file `jobs.json`, fields `asks` and `askSeq`, under the same lock as the jobs
-  (`server/job_store.go:203-210`).
+  (`server/job_store.go:203-210`); an ask's `kind`, `files`, `note`, `answeredVia`, `delivery`,
+  `delivering`, `deliveryTries`, `deliveryNext` and `deliveryError`. The file `ask-delivery` beside it
+  records when this ledger first recorded deliveries, so an answer an older Termote's rewrite stripped
+  of `delivery` is typed in again (`server/ask_store.go`, `recoverDeliveries`).
+- A full file never drops an answer still to deliver, nor one being typed.
 - Pruning on every write: questions unchanged for 30 days go; once every job of an orchestrator is
   finished, its answered and dismissed questions go (except an unreported answer from the PWA) and its open
   questions about a job; an open question about no job, or about a machine's job, stays
   (`server/ask_store.go:125-164`, `server/job_store.go:49`, `server/job_store.go:472-475`).
-- Audit lines `ask_added`, `ask_closed`, `ask_answered`, `ask_dismissed`, never the text
+- Audit lines `ask_added` (with `kind` and the number of `files` for a review), `ask_closed`,
+  `ask_answered`, `ask_dismissed`, `ask_delivered`, `ask_undeliverable`, `job_agent_rebound`, never the
+  text
   (`server/ask_routes.go:203`, `server/ask_routes.go:312`, `server/ask_routes.go:420`,
   `server/ask_routes.go:486`).
 
@@ -171,8 +221,10 @@ answer or dismissal from the PWA is also unreported until `wait --mine` prints i
 
 - An agent of the same kind that later runs at a reused pane address takes over the open questions
   (`server/ask_store.go:350-353`).
-- An answer that is typed but fails to be recorded is answered `recorded: false`; the orchestrator closes
-  the question itself from the message (`server/ask_routes.go:421-428`).
+- Delivery is at least once: a server that stops between the paste and its record types the answer
+  again; the agent is told to ignore a repeat of the same `Qn`.
+- A machine's review is answered from another Termote without its files: the file route is not
+  forwarded through Machines.
 - Questions are not refused by caller process: any program of the user can name the orchestrator's pane,
   which is why the card shows the pane that asked (`server/ask_routes.go:201-202`).
 - The CLI's `ask list` reads only this server's questions; a machine's part of `wait --mine` reports none

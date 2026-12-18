@@ -112,6 +112,7 @@ Covers Files/Changes, Places, previews, the editor, state kept on the device, do
 - Branch since its base
 - Places
 - A file the agent named
+- Review ask files
 - HTML in a previewed Markdown file
 - Tables in a previewed Markdown file
 - Mermaid diagrams

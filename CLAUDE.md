@@ -217,8 +217,10 @@ agents <cmd>         The agents in the panes, for an orchestrator agent (native 
                      job finish <id> [--close] [--remove-worktree] (after the user's yes, server/job_finish.go)
                      job export <id>... [--out <file>], job import <file|-> [--workspace] [--dry-run] (jobs to do
                      moved to another machine in a file, server/cli_agents_jobs_transfer.go; not under --machine)
-                     ask add --text [--choice]... [--job <id>], ask list [--all], ask close <Qn> [--answer]
-                     (its questions for the user, answered or dismissed in the PWA, server/ask_store.go);
+                     ask add --text [--choice]... [--job <id>], ask add --job <id> --review <path>... (files of the
+                     job's worktree the user approves in the PWA, server/ask_review_files.go), ask list [--all],
+                     ask close <Qn> [--answer] (its questions for the user, answered or dismissed in the PWA,
+                     server/ask_store.go; recorded first, then typed in, server/ask_deliver.go);
                      --machine <label|id> <cmd>: any but ask on one of the machines, through this server
                      (server/cli_agents_machine.go; its jobs' owners here: server/remote_jobs.go)
 skills <cmd>         The embedded orchestrator skill for Claude Code and Codex: install, uninstall [--agent], status [--json]
@@ -392,9 +394,10 @@ no sign-in, port 7681) and this server with `TERMOTE_E2E_MACHINE_BRIDGE` joining
 `XDG_STATE_HOME`: they write the service.json of a stand-in OpenCode service there (`pwa/e2e/fake-opencode.ts`,
 127.0.0.1:7689) and refuse a real one's. CI's main E2E job sets it.
 
-`pwa/e2e/orchestrator-asks.spec.ts` skips unless `TERMOTE_E2E_ASKS=1` (with `TMUX_SOCKET` and
-`TERMOTE_E2E_STATE`): it adds questions over the server's local socket, which only a native server (a
-saved config) opens, so CI's `e2e-machines` job runs it against that job's native machine server (7681).
+`pwa/e2e/orchestrator-asks.spec.ts` and `orchestrator-review-asks.spec.ts` skip unless `TERMOTE_E2E_ASKS=1`
+(with `TMUX_SOCKET` and `TERMOTE_E2E_STATE`): they add questions over the server's local socket, which only a
+native server (a saved config) opens, so CI's `e2e-machines` job runs them against that job's native machine
+server (7681, without sign-in: no browser of it answers a review).
 
 `pwa/e2e/hc.spec.ts` skips unless `TERMOTE_E2E_HC=1` (with `HC_SOCKET`, `HC_SESSION`,
 `TERMOTE_E2E_HC_DIR` and `TERMOTE_PASS`): CI's `e2e-hc` job runs it against hc 0.1.23 (sha256 pinned)

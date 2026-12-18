@@ -530,10 +530,14 @@ orchestrator.
 - [ ] `ask add --text 'Merge now?' --choice Yes --choice Later --job <id>` in ra `Q1`: nút tổng quan
       hiện số câu hỏi (một chấm trên menu chế độ xem của điện thoại), mục "Chờ bạn" của Kế hoạch và danh sách
       chat của orchestrator liệt kê câu hỏi đó
-- [ ] Trả lời bằng một lựa chọn thì gõ `Answer to Q1 (choice 1): ...` vào ô nhập của orchestrator;
-      nếu ô đó đang có bản nháp thì câu trả lời bị từ chối cho tới khi bản nháp được gửi hoặc xóa
-- [ ] **Bỏ qua** không gõ gì; lần `agents wait --mine` tiếp theo báo `Q1 dismissed in the PWA`
+- [ ] Trả lời bằng một lựa chọn thì gõ `Q1 answered in the PWA (choice 1): ...` vào ô nhập của
+      orchestrator; nếu ô đó đang có bản nháp thì câu trả lời được lưu lại, hiện là đang chờ gõ vào, và
+      được gõ vào khi bản nháp không còn và agent rảnh
+- [ ] **Bỏ qua** gõ `Q1 dismissed in the PWA: ...` theo cùng cách; `agents wait --mine` báo điều đó
       một lần
+- [ ] `ask add --job <id> --review <file>` cho một việc có worktree: thẻ liệt kê file, mở file ở chế độ
+      chỉ đọc, và **Cần sửa** kèm ghi chú gõ `Q1 answered in the PWA: changes requested: <ghi chú>`;
+      một việc chưa bắt đầu còn câu hỏi mở hiện **Chờ bạn** và `start --job` từ chối nó
 - [ ] Thiết bị chỉ xem thấy có bao nhiêu câu hỏi đang chờ và id của chúng, không bao giờ thấy nội dung
 - [ ] Một máy mở qua mục Máy hiện tab Kế hoạch của máy đó; các câu hỏi của máy đó được trả lời và bỏ qua
       ngay tại đó

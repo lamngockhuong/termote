@@ -200,6 +200,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/utils/job-ci.ts`                         | A job's pull requests: names and colours of the server's worst      |
 | `pwa/src/hooks/use-jobs.ts`                       | Job ledger and open questions, read after each overview read        |
 | `pwa/src/components/overview-asks.tsx`            | Plan: the orchestrators' questions, answered or dismissed           |
+| `pwa/src/components/review-ask-files.tsx`         | A review question's files, opened read only                         |
 | `pwa/src/components/chat-asks.tsx`                | Chat: this pane's orchestrator's open questions, answered here      |
 | `pwa/src/components/overview-button.tsx`          | Overview button or menu dot with the count of open questions        |
 | `pwa/src/utils/orchestrator-setup.ts`             | Plan's install sheet lines (`orchestrator-setup-sheet.tsx`)         |
@@ -627,6 +628,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/job_owner.go`                             | A job's owner panes and `remoteOwned` for a full client's list      |
 | `server/ask_store.go`                             | Orchestrator questions (Q1, Q2...) in the job file, limits          |
 | `server/ask_routes.go`                            | `/api/mux/asks*`: add, close (socket); answer, dismiss (PWA)        |
+| `server/ask_deliver.go`                           | Types recorded answers into the asker's pane, retried at rest       |
+| `server/ask_review_files.go`                      | A review's files: checked paths, `asks/{id}/files/*` read routes    |
 | `server/job_deps.go`                              | A job's priority and the jobs it waits on: checks, order            |
 | `server/job_repo.go`                              | A job's repository: kept with its workspace, `workspaceNow`         |
 | `server/job_identity.go`                          | A job's agent: activity key + pid and start time, or session        |
