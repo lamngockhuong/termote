@@ -148,11 +148,13 @@ func TestAppLogViewPage(t *testing.T) {
 	if p := appLogPage("vi", AppLogText{Text: "x\n", Cut: true}, false); !strings.Contains(p, NativeText("vi", "appLog.cut")) || !strings.Contains(p, `lang="vi"`) {
 		t.Errorf("cut: %s", p)
 	}
-	file := filepath.Join(t.TempDir(), "file")
-	if err := os.WriteFile(file, nil, 0o600); err != nil {
+	// A log that cannot be read: a folder where the file goes fails on
+	// every OS (a folder named as the logs folder is not found on Windows).
+	broken := t.TempDir()
+	if err := os.Mkdir(filepath.Join(broken, AppLogName), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	a.Dir = file
+	a.Dir = broken
 	if body := do(h, http.MethodGet, AppLogViewPath, nil, nil).Body.String(); !strings.Contains(body, `role="alert"`) {
 		t.Errorf("failed: %s", body)
 	}
