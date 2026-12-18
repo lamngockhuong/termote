@@ -667,6 +667,8 @@ const listAsks: Handler = (req) =>
       : req.state.asks
     ).map((a) => withLive(req.state, a)),
     readOnly: false,
+    // The demo's visitor is the signed-in user, who answers reviews too
+    canReview: true,
   })
 
 // An ask with its job's title, and for an open one whether its
@@ -720,7 +722,8 @@ const answerAsk: Handler = (req) => {
     answeredBy: 'pwa',
     updated: iso(req.state),
   })
-  return json({ ask: q, queued: false, recorded: true })
+  // The demo's agents take an answer at once: it is never left on its way
+  return json({ ask: q, queued: false, recorded: true, delivered: true })
 }
 
 // A dismissal: the open ask, at the version read, is only recorded.
@@ -796,8 +799,17 @@ const dismissEnv: Handler = (req) => {
   return json({ job: view(req.state, j) })
 }
 
+// A review's files: the demo makes no worktrees (see fixtures/workspace.ts),
+// so no job has files to review, as the server answers a job without one
+const askFile: Handler = (req) =>
+  req.state.asks.some((a) => a.id === req.params.id)
+    ? fail(400, 'review_no_worktree', 'the job has no worktree')
+    : fail(404, 'ask_not_found', 'no such question')
+
 export const JOB_ROUTES: Record<string, Handler> = {
   'GET /asks': listAsks,
+  'GET /asks/{id}/files/content': askFile,
+  'GET /asks/{id}/files/raw': askFile,
   'POST /asks/{id}/answer': answerAsk,
   'POST /asks/{id}/dismiss': dismissAsk,
   'GET /jobs': list,

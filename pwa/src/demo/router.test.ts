@@ -199,6 +199,7 @@ describe('router', () => {
     expect((await call('GET', '/asks')).body).toEqual({
       asks: [],
       readOnly: false,
+      canReview: true,
     })
     state.asks.push({
       id: 'Q1',
@@ -223,6 +224,7 @@ describe('router', () => {
     )
     const ok = await post({ updated: 'u1', choice: 2 })
     expect(ok.status).toBe(200)
+    expect(ok.body).toMatchObject({ recorded: true, delivered: true })
     expect(ok.body.ask).toMatchObject({
       state: 'answered',
       answer: 'B',
@@ -232,6 +234,13 @@ describe('router', () => {
     expect(
       (await post({ updated: ok.body.ask.updated, text: 'x' })).body.code,
     ).toBe('ask_closed')
+    // The demo makes no worktree, so a review's files are never there
+    expect(
+      (await call('GET', '/asks/Q1/files/content?path=a.md')).body.code,
+    ).toBe('review_no_worktree')
+    expect((await call('GET', '/asks/Q9/files/raw?path=a.png')).body.code).toBe(
+      'ask_not_found',
+    )
     state.asks.push({
       id: 'Q2',
       state: 'open',
