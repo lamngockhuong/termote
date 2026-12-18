@@ -108,9 +108,9 @@ Used by the desktop app and by scripts that want to see every question first (`s
 | `offline`      | Anything else, no Termote server running there included                                                                                | `server/machine_conn.go:47`                                                                     |
 
 After a failure the next try waits 5 seconds, doubling up to 5 minutes; requests meanwhile fail at once
-(`server/machine_link.go:46`, `server/machine_link.go:350`). A change of status is logged with ssh's
+(`server/machine_link.go:46`, `server/machine_link.go:362`). A change of status is logged with ssh's
 stderr; the same status again is logged as `still <status>` at most every 10 minutes, and always after a
-retry (`server/machine_link.go:53`, `server/machine_link.go:413`). The sidebar shows an unknown status as
+retry (`server/machine_link.go:53`, `server/machine_link.go:425`). The sidebar shows an unknown status as
 `offline` and, under a machine that cannot be reached, its status, a hint and a Retry button (none for a
 view-only device); Settings > Machines offers Retry beside a machine not online. Both call
 `POST /api/mux/machines/retry`, which tries the machine once at once, whatever the backoff (also one
@@ -119,7 +119,7 @@ try's own status; it never writes the snapshot other clients see, which the poll
 round. A record removed or replaced connects no more, with or without a master: reload retires its link
 before it closes its connections, and a master is registered, reused and forgotten only for the record
 that started it, so none outlives a machine removed or replaced during a retry or a poll, and a replaced
-record never stops its replacement's (`server/machine_link.go:413`,
+record never stops its replacement's (`server/machine_link.go:425`,
 `server/machine_routes.go:257`,
 `pwa/src/components/sidebar-machines.tsx:305`, `pwa/src/components/machines-section.tsx:299`).
 
@@ -149,7 +149,7 @@ It warns when the machine is now newer than this Termote or on another API versi
 ## States
 
 N/A as a diagram: a machine record has no lifecycle beyond saved or removed; the link status above
-changes on each connection attempt (`server/machine_link.go:350`, `server/machine_link.go:390`).
+changes on each connection attempt (`server/machine_link.go:362`, `server/machine_link.go:402`).
 
 ## Permissions
 
@@ -194,7 +194,7 @@ changes on each connection attempt (`server/machine_link.go:350`, `server/machin
   (`pwa/src/components/sidebar-machines.tsx:34-41`, `pwa/src/i18n/messages/en/shell.ts:364-369`).
 - Only the API version is enforced, not the release: the add warns on another API version, and the health
   check and the link fail only on it (`server/cli_machine.go:220-221`, `server/cli_machine.go:573-574`,
-  `server/machine_link.go:259-261`).
+  `server/machine_link.go:270-272`).
 
 ## Open questions
 

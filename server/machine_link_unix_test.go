@@ -124,7 +124,7 @@ func TestSSHDialerMaster(t *testing.T) {
 	if f.count("-O") != exits+1 {
 		t.Error("the stale master was not asked to exit")
 	}
-	d.idle(m.ID)
+	d.idle(m)
 	d.mu.Lock()
 	n := len(d.masters)
 	d.mu.Unlock()
@@ -234,6 +234,11 @@ func TestSSHDialerReplacedRecord(t *testing.T) {
 	d.mu.Unlock()
 	if p == nil || p.exited(0) || rec != repl {
 		t.Errorf("forgetting the old record stopped its replacement's master: %v %+v", p, rec)
+	}
+	// idle is record-aware too
+	d.idle(old)
+	if p.exited(0) {
+		t.Error("an idle stop of the old record stopped its replacement's master")
 	}
 	d.forget(repl)
 	if !p.exited(time.Second) {

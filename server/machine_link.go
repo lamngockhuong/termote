@@ -28,9 +28,9 @@ import (
 type machineDialer interface {
 	dial(ctx context.Context, m machineRecord) (net.Conn, string, error)
 	// idle stops what keeps a machine reachable without a client (a
-	// master); forget stops it for a record removed or replaced, never
-	// what a newer record of the same machine started.
-	idle(id string)
+	// master); forget stops it for a record removed or replaced. Neither
+	// stops what a newer record of the same machine started.
+	idle(m machineRecord)
 	forget(m machineRecord)
 	stop()
 }
@@ -221,6 +221,17 @@ func (l *machineLink) closeAll() {
 	}
 }
 
+// idle reports whether no request used the link for machineIdleStop.
+func (l *machineLink) idle() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.idleLocked()
+}
+
+func (l *machineLink) idleLocked() bool {
+	return l.active == 0 && !l.lastUsed.IsZero() && time.Since(l.lastUsed) > machineIdleStop
+}
+
 // begin and end bracket a request (or stream) forwarded to the machine.
 func (l *machineLink) begin() {
 	l.mu.Lock()
@@ -273,11 +284,12 @@ func (l *machineLink) dial(ctx context.Context) (net.Conn, error) {
 
 // connect opens a bridge connection whatever the backoff, comparing the
 // machine's apiVersion first when it was not since the last failure. A
-// failure is written to the log when logIt (a retry's own), else as fail
-// decides.
-func (l *machineLink) connect(ctx context.Context, logIt bool) (net.Conn, error) {
+// retry's own (retry) always compares it, whatever another connection
+// checked meanwhile, and writes its failure to the log, else fail decides.
+func (l *machineLink) connect(ctx context.Context, retry bool) (net.Conn, error) {
+	logIt := retry
 	l.mu.Lock()
-	checked, retired := l.checked, l.retired
+	checked, retired := l.checked && !retry, l.retired
 	l.mu.Unlock()
 	if retired {
 		return nil, errMachineRetired
@@ -415,7 +427,7 @@ func (l *machineLink) retry(ctx context.Context) error {
 	l.begin()
 	defer l.end()
 	l.mu.Lock()
-	l.nextTry, l.checked = time.Time{}, false
+	l.nextTry = time.Time{}
 	l.mu.Unlock()
 	c, err := l.connect(ctx, true)
 	if err == nil {
@@ -496,13 +508,16 @@ func (mm *machineManager) reload() error {
 	}
 	mm.mu.Lock()
 	keep := map[string]bool{}
-	var dropped []*machineLink
+	// kept are tried again after mm.mu: a link's lock is never taken
+	// under it (stopIdle holds a link's lock while it stops a master,
+	// whose start asks isCurrent, under mm.mu).
+	var dropped, kept []*machineLink
 	mm.order = mm.order[:0]
 	for _, rec := range list {
 		keep[rec.ID] = true
 		mm.order = append(mm.order, rec.ID)
 		if l, ok := mm.links[rec.ID]; ok && l.rec == rec {
-			l.retryNow()
+			kept = append(kept, l)
 			continue
 		} else if ok {
 			dropped = append(dropped, l)
@@ -516,6 +531,9 @@ func (mm *machineManager) reload() error {
 		}
 	}
 	mm.mu.Unlock()
+	for _, l := range kept {
+		l.retryNow()
+	}
 	// Stopping an ssh takes up to a second: never while the list is held
 	// (the snapshot reads it).
 	for _, l := range dropped {
@@ -578,13 +596,18 @@ func (mm *machineManager) stopIdle() {
 		return
 	}
 	for _, l := range mm.all() {
-		l.mu.Lock()
-		idle := l.active == 0 && !l.lastUsed.IsZero() && time.Since(l.lastUsed) > machineIdleStop
-		l.mu.Unlock()
-		if idle {
-			l.transport.CloseIdleConnections()
-			mm.dialer.idle(l.rec.ID)
+		if !l.idle() {
+			continue
 		}
+		// Its pooled connections first: closing one takes the link's lock.
+		l.transport.CloseIdleConnections()
+		// Decided again and stopped under the link's lock: a request that
+		// begins meanwhile waits for the stop, then starts its own master.
+		l.mu.Lock()
+		if l.idleLocked() {
+			mm.dialer.idle(l.rec)
+		}
+		l.mu.Unlock()
 	}
 }
 
@@ -776,7 +799,7 @@ func socketAnswers(path string) bool {
 	return true
 }
 
-func (d *sshDialer) idle(id string) { d.stopMaster(id) }
+func (d *sshDialer) idle(m machineRecord) { d.stopMasterOf(m.ID, &m) }
 
 // forget stops the master of record m: one a newer record of the machine
 // started is not its to stop.
