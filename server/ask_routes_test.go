@@ -195,17 +195,18 @@ func TestAskAnswerFromPWA(t *testing.T) {
 	}
 
 	code, out := jt.answer("Q1", map[string]any{"choice": 2})
-	if code != http.StatusOK || out["queued"] != false || out["recorded"] != true {
+	if code != http.StatusOK || out["queued"] != false || out["recorded"] != true || out["delivered"] != true {
 		t.Fatalf("choice = %d %v", code, out)
 	}
-	if q := out["ask"].(map[string]any); q["state"] != "answered" || q["answeredBy"] != "pwa" || q["answer"] != "Right" || q["choice"] != 2.0 {
+	if q := out["ask"].(map[string]any); q["state"] != "answered" || q["answeredBy"] != "pwa" || q["answer"] != "Right" || q["choice"] != 2.0 ||
+		q["delivery"] != "delivered" || q["answeredVia"] != "pwa" || q["delivering"] != nil {
 		t.Errorf("answered %v", q)
 	}
 	code, out = jt.answer("Q2", map[string]any{"text": " parse-v2\t(final) "})
 	if code != http.StatusOK {
 		t.Fatalf("text = %d %v", code, out)
 	}
-	want := []string{"Answer to Q1 (choice 2): Right", "Answer to Q2: parse-v2\t(final)"}
+	want := []string{"Q1 answered in the PWA (choice 2): Right", "Q2 answered in the PWA: parse-v2\t(final)"}
 	if strings.Join(jt.f.pasted, "|") != strings.Join(want, "|") {
 		t.Errorf("pasted %q", jt.f.pasted)
 	}
@@ -213,99 +214,184 @@ func TestAskAnswerFromPWA(t *testing.T) {
 		t.Errorf("twice = %d %v", code, out)
 	}
 	text := logs.String()
-	if !strings.Contains(text, `audit: ask_answered ask="Q1" by="session:s"`) || strings.Contains(text, "parse-v2") || strings.Contains(text, "Right") {
+	if !strings.Contains(text, `audit: ask_answered ask="Q1" by="session:s"`) || !strings.Contains(text, `audit: ask_delivered ask="Q1" pane="w1:pa" by="route"`) ||
+		strings.Contains(text, "parse-v2") || strings.Contains(text, "Right") {
 		t.Errorf("audit:\n%s", text)
 	}
 }
 
-// A draft in the orchestrator's box, a dialog: refused, the question stays
-// open, nothing is recorded.
+// deliverLater has the deliverer run as if its backoff were over.
+func (jt *jobsTest) deliverLater(after time.Duration) {
+	jt.t.Helper()
+	jt.agent.jobs.now = func() time.Time { return time.Now().Add(after) }
+	jt.agent.deliverDue(jt.t.Context())
+}
+
+// A draft in the orchestrator's box, a dialog: the answer is recorded all
+// the same, its delivery pending; the deliverer types it once the box is
+// clear and the backoff over.
 func TestAskAnswerRefusedSend(t *testing.T) {
 	jt := newAsksTest(t)
+	logs := captureLog(t)
 	jt.addAsk(map[string]any{"text": "q"})
 	jt.f.mu.Lock()
 	jt.f.screen = boxScreen("half typed")
 	jt.f.mu.Unlock()
-	if code, out := jt.answer("Q1", map[string]any{"text": "yes"}); code != http.StatusConflict || out["code"] != "input_has_draft" {
-		t.Errorf("draft = %d %v", code, out)
+	code, out := jt.answer("Q1", map[string]any{"text": "yes"})
+	if code != http.StatusOK || out["recorded"] != true || out["delivered"] != false {
+		t.Fatalf("draft = %d %v", code, out)
 	}
-	if q, _ := jt.agent.jobs.askByID("Q1"); q.State != askOpen || len(jt.f.pasted) != 0 {
-		t.Errorf("after a draft %+v %q", q, jt.f.pasted)
+	q, _ := jt.agent.jobs.askByID("Q1")
+	if q.State != askAnswered || q.Delivery != deliveryPending || q.DeliveryTries != 1 || q.DeliveryError != "input_has_draft" ||
+		q.Delivering != nil || q.DeliveryNext.IsZero() || len(jt.f.pasted) != 0 {
+		t.Fatalf("after a draft %+v %q", q, jt.f.pasted)
 	}
-	// The server has no agent lookup (a backend without one)
+	// Not before the backoff, nor while the draft stays
+	jt.agent.deliverDue(t.Context())
+	if q2, _ := jt.agent.jobs.askByID("Q1"); q2.DeliveryTries != 1 || len(jt.f.pasted) != 0 {
+		t.Fatalf("before the backoff %+v", q2)
+	}
+	jt.deliverLater(2 * time.Minute)
+	if q2, _ := jt.agent.jobs.askByID("Q1"); q2.DeliveryTries != 2 || q2.Delivery != deliveryPending || len(jt.f.pasted) != 0 {
+		t.Fatalf("draft still there %+v", q2)
+	}
 	jt.f.mu.Lock()
 	jt.f.screen = boxScreen("")
 	jt.f.mu.Unlock()
-	loc := jt.agent.loc
-	jt.agent.loc = nil
-	if code, _ := jt.answer("Q1", map[string]any{"text": "yes"}); code == http.StatusOK {
-		t.Error("answered without an agent lookup")
+	jt.deliverLater(10 * time.Minute)
+	if q2, _ := jt.agent.jobs.askByID("Q1"); q2.Delivery != deliveryDone || q2.Delivering != nil || len(jt.f.pasted) != 1 || jt.f.pasted[0] != "Q1 answered in the PWA: yes" {
+		t.Fatalf("delivered %+v %q", q2, jt.f.pasted)
 	}
-	jt.agent.loc = loc
-	// The backend cannot be read
-	jt.f.err = errors.New("tmux gone")
-	if code, _ := jt.answer("Q1", map[string]any{"text": "yes"}); code == http.StatusOK {
-		t.Error("answered without a snapshot")
+	if !strings.Contains(logs.String(), `audit: ask_delivered ask="Q1" pane="w1:pa" by="deliverer"`) {
+		t.Errorf("audit:\n%s", logs)
 	}
-	jt.f.err = nil
-	// The session cannot be read again under the lock
-	jt.f.mu.Lock()
-	jt.f.nowErr = errors.New("tmux busy")
-	jt.f.mu.Unlock()
-	if code, out := jt.answer("Q1", map[string]any{"text": "yes"}); code == http.StatusOK || out["code"] == "ask_no_agent" {
-		t.Errorf("session error = %d %v", code, out)
-	}
-	jt.f.mu.Lock()
-	jt.f.nowErr = nil
-	jt.f.mu.Unlock()
-	if q, _ := jt.agent.jobs.askByID("Q1"); q.State != askOpen || len(jt.f.pasted) != 0 {
-		t.Errorf("after refusals %+v %q", q, jt.f.pasted)
+	// Delivered once: the deliverer never types it again
+	jt.deliverLater(30 * time.Minute)
+	if len(jt.f.pasted) != 1 {
+		t.Errorf("typed twice %q", jt.f.pasted)
 	}
 }
 
-// Another agent at the orchestrator's pane does not get its answers until
-// the orchestrator there names itself again (any ask command repins).
-func TestAskAnswerOtherAgent(t *testing.T) {
+// The deliverer waits while the agent works, spending no try; a backend
+// that cannot be read, or an agent lookup the server lacks, spends one.
+func TestAskDeliverWaitsForRest(t *testing.T) {
 	jt := newAsksTest(t)
+	captureLog(t)
 	jt.addAsk(map[string]any{"text": "q"})
-	jt.f.mu.Lock()
-	jt.f.session.PID = 4242
-	jt.f.mu.Unlock()
-	if code, out := jt.answer("Q1", map[string]any{"text": "yes"}); code != http.StatusConflict || out["code"] != "ask_no_agent" {
-		t.Errorf("another agent = %d %v", code, out)
+	loc := jt.agent.loc
+	jt.agent.loc = nil
+	if code, out := jt.answer("Q1", map[string]any{"text": "yes"}); code != http.StatusOK || out["delivered"] != false {
+		t.Fatalf("no lookup = %d %v", code, out)
 	}
-	if l := jt.asks("full")[0]["live"].(map[string]any); l["status"] != "gone" {
-		t.Errorf("live %v", l)
+	jt.agent.loc = loc
+	if q, _ := jt.agent.jobs.askByID("Q1"); q.DeliveryTries != 1 || q.DeliveryError != "ask_no_agent" {
+		t.Fatalf("no lookup %+v", q)
 	}
-	// The pane runs no agent the server finds
-	jt.f.mu.Lock()
-	jt.f.found = false
-	jt.f.mu.Unlock()
-	if code, out := jt.answer("Q1", map[string]any{"text": "yes"}); code == http.StatusOK {
-		t.Errorf("no session = %d %v", code, out)
+	setPaneStatus(jt.f, "working")
+	for range 3 {
+		jt.deliverLater(time.Hour)
 	}
-	jt.f.mu.Lock()
-	jt.f.found = true
-	jt.f.mu.Unlock()
-	// The pane is gone from the snapshot
+	if q, _ := jt.agent.jobs.askByID("Q1"); q.DeliveryTries != 1 || q.Delivery != deliveryPending || len(jt.f.pasted) != 0 {
+		t.Fatalf("while working %+v %q", q, jt.f.pasted)
+	}
+	setPaneStatus(jt.f, "idle")
+	jt.deliverLater(time.Hour)
+	if q, _ := jt.agent.jobs.askByID("Q1"); q.Delivery != deliveryDone || len(jt.f.pasted) != 1 {
+		t.Fatalf("at rest %+v %q", q, jt.f.pasted)
+	}
+}
+
+// After askDeliverTries failed tries the ask is undeliverable: the PWA
+// still lists it with delivery=1, the deliverer stops.
+func TestAskDeliverGivesUp(t *testing.T) {
+	jt := newAsksTest(t)
+	logs := captureLog(t)
+	jt.addAsk(map[string]any{"text": "q"})
 	snap := jt.f.snap
 	jt.f.snap = Snapshot{Backend: snap.Backend}
-	if code, out := jt.answer("Q1", map[string]any{"text": "yes"}); code != http.StatusConflict || out["code"] != "ask_no_agent" {
-		t.Errorf("no pane = %d %v", code, out)
+	if code, out := jt.answer("Q1", map[string]any{"text": "yes"}); code != http.StatusOK || out["delivered"] != false {
+		t.Fatalf("gone = %d %v", code, out)
 	}
+	for i := 2; i <= askDeliverTries+2; i++ {
+		jt.deliverLater(time.Duration(i) * time.Hour)
+	}
+	q, _ := jt.agent.jobs.askByID("Q1")
+	if q.Delivery != deliveryUndeliverable || q.DeliveryTries != askDeliverTries || q.DeliveryError != "ask_no_agent" || !q.DeliveryNext.IsZero() {
+		t.Fatalf("given up %+v", q)
+	}
+	if !strings.Contains(logs.String(), `audit: ask_undeliverable ask="Q1" pane="w1:pa" code="ask_no_agent"`) {
+		t.Errorf("audit:\n%s", logs)
+	}
+	code, out := jt.do("full", http.MethodGet, "/api/mux/asks?state=open&delivery=1", nil)
+	if list := out["asks"].([]any); code != http.StatusOK || len(list) != 1 || list[0].(map[string]any)["delivery"] != "undeliverable" {
+		t.Errorf("delivery list = %d %v", code, out)
+	}
+	if code, out := jt.do("full", http.MethodGet, "/api/mux/asks?state=open", nil); code != http.StatusOK || len(out["asks"].([]any)) != 0 {
+		t.Errorf("open list = %d %v", code, out)
+	}
+	// The agent comes back and names itself: tried again
 	jt.f.snap = snap
-	if len(jt.f.pasted) != 0 {
-		t.Fatalf("pasted %q", jt.f.pasted)
-	}
-	// ask list from the new agent's pane gives it the open asks
 	if code, _ := jt.do("socket", http.MethodGet, "/api/mux/asks?pane=w1:pa", nil); code != http.StatusOK {
 		t.Fatal(code)
 	}
-	if q, _ := jt.agent.jobs.askByID("Q1"); q.Agent.PID != 4242 {
-		t.Errorf("not repinned %+v", q.Agent)
+	if q, _ := jt.agent.jobs.askByID("Q1"); q.Delivery != deliveryPending || q.DeliveryTries != 0 {
+		t.Errorf("after the repin %+v", q)
 	}
-	if code, out := jt.answer("Q1", map[string]any{"text": "yes"}); code != http.StatusOK {
-		t.Errorf("after repin = %d %v", code, out)
+	jt.deliverLater(time.Hour)
+	if len(jt.f.pasted) != 1 {
+		t.Errorf("pasted %q", jt.f.pasted)
+	}
+	// Reported by wait --mine before it was delivered: no longer listed
+	jt.addAsk(map[string]any{"text": "q2"})
+	jt.f.snap = Snapshot{Backend: snap.Backend}
+	jt.answer("Q2", map[string]any{"text": "no"})
+	jt.f.snap = snap
+	if code, _ := jt.do("socket", http.MethodPost, "/api/mux/asks/Q2/reported", map[string]any{"pane": "w1:pa"}); code != http.StatusOK {
+		t.Fatal(code)
+	}
+	jt.deliverLater(3 * time.Hour)
+	if len(jt.f.pasted) != 1 {
+		t.Errorf("a reported answer typed %q", jt.f.pasted)
+	}
+}
+
+// Another agent at the orchestrator's pane never gets its answers: they
+// wait until the orchestrator there names itself again (any ask command
+// repins), and only then go.
+func TestAskAnswerOtherAgent(t *testing.T) {
+	jt := newAsksTest(t)
+	captureLog(t)
+	jt.addAsk(map[string]any{"text": "q"})
+	jt.addAsk(map[string]any{"text": "q2"})
+	jt.f.mu.Lock()
+	jt.f.session.PID = 4242
+	jt.f.mu.Unlock()
+	if code, out := jt.answer("Q1", map[string]any{"text": "yes"}); code != http.StatusOK || out["delivered"] != false {
+		t.Errorf("another agent = %d %v", code, out)
+	}
+	if q, _ := jt.agent.jobs.askByID("Q1"); q.DeliveryError != "ask_no_agent" {
+		t.Errorf("another agent %+v", q)
+	}
+	if l := jt.asks("full")[1]["live"].(map[string]any); l["status"] != "gone" {
+		t.Errorf("live %v", l)
+	}
+	jt.deliverLater(time.Hour)
+	if len(jt.f.pasted) != 0 {
+		t.Fatalf("pasted %q", jt.f.pasted)
+	}
+	// ask list from the new agent's pane gives it the asks, open or still
+	// to deliver
+	if code, _ := jt.do("socket", http.MethodGet, "/api/mux/asks?pane=w1:pa", nil); code != http.StatusOK {
+		t.Fatal(code)
+	}
+	for _, id := range []string{"Q1", "Q2"} {
+		if q, _ := jt.agent.jobs.askByID(id); q.Agent.PID != 4242 {
+			t.Errorf("%s not repinned %+v", id, q.Agent)
+		}
+	}
+	jt.deliverLater(2 * time.Hour)
+	if len(jt.f.pasted) != 1 || jt.f.pasted[0] != "Q1 answered in the PWA: yes" {
+		t.Errorf("after repin %q", jt.f.pasted)
 	}
 	// A list naming a pane without an agent still lists
 	if code, out := jt.do("socket", http.MethodGet, "/api/mux/asks?pane=w9:zz", nil); code != http.StatusOK {
@@ -375,8 +461,8 @@ func TestAskCloseAndReported(t *testing.T) {
 	}
 }
 
-// The answer reached the orchestrator but could not be recorded (a newer
-// Termote's file now): 200, recorded false; the orchestrator closes it.
+// An answer that cannot be recorded (a newer Termote's file now) is never
+// typed: recorded first, or nothing.
 func TestAskAnswerNotRecorded(t *testing.T) {
 	jt := newAsksTest(t)
 	captureLog(t)
@@ -384,10 +470,10 @@ func TestAskAnswerNotRecorded(t *testing.T) {
 	b, _ := os.ReadFile(filepath.Join(jt.dir, jobsFile))
 	os.WriteFile(filepath.Join(jt.dir, jobsFile), bytes.Replace(b, []byte(`"v":1`), []byte(`"v":2`), 1), 0o600)
 	code, out := jt.do("full", http.MethodPost, "/api/mux/asks/Q1/answer", map[string]any{"text": "yes", "updated": q["updated"]})
-	if code != http.StatusOK || out["recorded"] != false || out["ask"].(map[string]any)["state"] != "open" {
+	if code != http.StatusConflict || out["code"] != "newer_format" {
 		t.Errorf("not recorded = %d %v", code, out)
 	}
-	if len(jt.f.pasted) != 1 || jt.f.pasted[0] != "Answer to Q1: yes" {
+	if len(jt.f.pasted) != 0 {
 		t.Errorf("pasted %q", jt.f.pasted)
 	}
 	// A newer file is read: its asks are read-only
@@ -402,8 +488,22 @@ func TestAskAnswerNotRecorded(t *testing.T) {
 }
 
 func TestAskMessageAndErrors(t *testing.T) {
-	if askMessage("Q3", 0, "a\nb") != "Answer to Q3: a\nb" || askMessage("Q3", 2, "B") != "Answer to Q3 (choice 2): B" {
-		t.Error("message")
+	for _, c := range []struct {
+		q    ask
+		want string
+	}{
+		{ask{ID: "Q3", State: askAnswered, Answer: "a\nb"}, "Q3 answered in the PWA: a\nb"},
+		{ask{ID: "Q3", State: askAnswered, Answer: "B", Choice: 2}, "Q3 answered in the PWA (choice 2): B"},
+		{ask{ID: "Q3", State: askAnswered, Answer: "B", AnsweredVia: "cli"}, "Q3 answered over the CLI: B"},
+		{ask{ID: "Q3", State: askDismissed}, "Q3 dismissed in the PWA: the user chose not to answer it; do not ask it again"},
+		{ask{ID: "Q4", State: askAnswered, Kind: askReview, Choice: 1, Answer: "Approve"}, "Q4 answered in the PWA: approved"},
+		{ask{ID: "Q4", State: askAnswered, Kind: askReview, Choice: 1, Answer: "Approve", Note: "ok"}, "Q4 answered in the PWA: approved: ok"},
+		{ask{ID: "Q4", State: askAnswered, Kind: askReview, Choice: 2, Answer: "Request changes", Note: "fix 2"}, "Q4 answered in the PWA: changes requested: fix 2"},
+		{ask{ID: "Q4", State: askAnswered, Kind: askReview, Choice: 2, AnsweredVia: "cli"}, "Q4 answered over the CLI: changes requested"},
+	} {
+		if got := askDeliveryMessage(c.q); got != c.want {
+			t.Errorf("%+v = %q, want %q", c.q, got, c.want)
+		}
 	}
 	if askAgentErr(nil) != errAskNoAgent || askAgentErr(errTargetChanged) != errAskNoAgent || askAgentErr(errAgentUnsupported) != errAskNoAgent {
 		t.Error("no agent")
@@ -411,6 +511,9 @@ func TestAskMessageAndErrors(t *testing.T) {
 	other := errors.New("x")
 	if askAgentErr(other) != other {
 		t.Error("other")
+	}
+	if deliveryErrorCode(errAskNoAgent) != "ask_no_agent" || deliveryErrorCode(errDialogOpen) != "input_not_ready" || deliveryErrorCode(other) != "agent_unavailable" {
+		t.Error("codes")
 	}
 }
 
@@ -484,8 +587,8 @@ func (jt *jobsTest) dismiss(as, id string, body map[string]any) (int, map[string
 	return jt.do(as, http.MethodPost, "/api/mux/asks/"+id+"/dismiss", body)
 }
 
-// The user dismisses an open question in the PWA: nothing is typed into
-// the orchestrator's pane, the audit line names who and never the text.
+// The user dismisses an open question in the PWA: the orchestrator is told
+// as for an answer, the audit line names who and never the text.
 func TestAskDismissFromPWA(t *testing.T) {
 	jt := newAsksTest(t)
 	logs := captureLog(t)
@@ -543,7 +646,9 @@ func TestAskDismissFromPWA(t *testing.T) {
 	if code, out := jt.dismiss("socket", "Q2", map[string]any{}); code != http.StatusOK || out["ask"].(map[string]any)["state"] != "dismissed" {
 		t.Errorf("socket = %d %v", code, out)
 	}
-	if len(jt.f.pasted) != 0 {
+	want := []string{"Q1 dismissed in the PWA: the user chose not to answer it; do not ask it again",
+		"Q2 dismissed over the CLI: the user chose not to answer it; do not ask it again"}
+	if strings.Join(jt.f.pasted, "|") != strings.Join(want, "|") {
 		t.Errorf("typed into the pane %q", jt.f.pasted)
 	}
 	text := logs.String()

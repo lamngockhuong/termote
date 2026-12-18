@@ -38,3 +38,36 @@ func findJobPane(snap Snapshot, key string) (snapPane, bool) {
 	}
 	return snapPane{}, false
 }
+
+// recorded reports whether b is the agent a records: the very record, or
+// the same agent (same). An agent found with neither a process nor a session
+// is only ever its own record.
+func (a jobAgent) recorded(b jobAgent) bool {
+	return a == b || a.same(b)
+}
+
+// continuedBy reports whether b, at a's pane and of a's kind, carries on a's
+// conversation: the same process (a /clear starts a new session in it) or
+// the same session (resumed in a new process).
+func (a jobAgent) continuedBy(b jobAgent) bool {
+	if a.Key == "" || a.Key != b.Key || a.Kind != b.Kind {
+		return false
+	}
+	if a.PID != 0 && a.PID == b.PID && a.Start != "" && a.Start == b.Start {
+		return true
+	}
+	return a.Session != "" && a.Session == b.Session
+}
+
+// same reports whether b records the same agent as a: the same pane, kind
+// and process (or session, where the backend finds no process), as matches
+// compares a recorded agent with one running.
+func (a jobAgent) same(b jobAgent) bool {
+	if a.Key == "" || a.Key != b.Key || a.Kind == "" || a.Kind != b.Kind {
+		return false
+	}
+	if a.PID != 0 || b.PID != 0 {
+		return a.PID == b.PID && a.Start != "" && a.Start == b.Start
+	}
+	return a.Session != "" && a.Session == b.Session
+}

@@ -1821,6 +1821,9 @@ func (c *cli) agentsStart(args []string) error {
 		case len(j.WaitsOn) > 0:
 			return fmt.Errorf("job %s waits on %s; start it when they are done, or drop them: termote agents job set %s --no-after %s",
 				plainText(jobID), waitsText(list, j.WaitsOn, j.WaitsOnFailed), shellArg(jobID), shellArg(j.WaitsOn[0]))
+		case j.BlockedBy == blockOpenAsk || len(j.OpenAsks) > 0:
+			return fmt.Errorf("job %s waits for the user to answer %s (job_open_ask); start it once they are answered or dismissed in the PWA",
+				plainText(jobID), plainText(strings.Join(j.OpenAsks, " ")))
 		}
 		todo = &j
 		if prompt == "" {

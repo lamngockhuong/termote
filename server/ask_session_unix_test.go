@@ -56,8 +56,9 @@ func TestAskSession(t *testing.T) {
 		}
 		return strings.Join(ids, " ")
 	}
-	// browser sends a request over TCP as a client signed in with the
-	// password would (never naming a pane: nothing is repinned).
+	// browser sends a request over TCP with the password, as Basic auth
+	// (never naming a pane: nothing is repinned); its answers reach the
+	// orchestrator as from the CLI, never "in the PWA".
 	browser := func(method, path string, body any, out any) int {
 		t.Helper()
 		port, _ := tc.agentsPort()
@@ -123,7 +124,7 @@ func TestAskSession(t *testing.T) {
 	f.mu.Lock()
 	pasted := strings.Join(f.pasted, "|")
 	f.mu.Unlock()
-	if pasted != "Answer to Q1: the new one|Answer to Q2 (choice 2): B" {
+	if pasted != "Q1 answered over the CLI: the new one|Q2 answered over the CLI (choice 2): B" {
 		t.Errorf("the orchestrator got %q", pasted)
 	}
 	// 4. Q3 answered in a tab, closed by the orchestrator
@@ -141,7 +142,7 @@ func TestAskSession(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "Q4  Parser  Merge PR #12 now?") || !strings.Contains(out, "Q5  -       What next?") {
 		t.Errorf("list: %s", out)
 	}
-	startAgentsServer(t, tc, dir, f)
+	agent := startAgentsServerWith(t, tc, dir, f, nil)
 	if got := openIDs(false); got != "Q4:open Q5:open" {
 		t.Fatalf("after a restart %s", got)
 	}
@@ -151,11 +152,11 @@ func TestAskSession(t *testing.T) {
 	}
 	// 7. wait --mine reports the PWA's answers once
 	code, out = run("wait", "--mine", "--timeout", "2s")
-	if code != 0 || !strings.Contains(out, "Q1 answered in the PWA: the new one") || !strings.Contains(out, "Q2 answered in the PWA: B") {
+	if code != 0 || !strings.Contains(out, "Q1 answered over the CLI: the new one") || !strings.Contains(out, "Q2 answered over the CLI (choice 2): B") {
 		t.Errorf("wait --mine: %d\n%s", code, out)
 	}
 	code, out = run("wait", "--mine", "--timeout", "2s")
-	if code != agentsExitIdle || strings.Contains(out, "answered in the PWA") || !strings.Contains(out, "open: Q4 Q5 Q6") {
+	if code != agentsExitIdle || strings.Contains(out, "answered over the CLI") || !strings.Contains(out, "open: Q4 Q5 Q6") {
 		t.Errorf("wait --mine again: %d\n%s", code, out)
 	}
 	// 8. Every job done: the answered asks and the job's go, the open
@@ -172,19 +173,17 @@ func TestAskSession(t *testing.T) {
 	f.session.PID, f.session.ProcStart = 4242, "later"
 	f.mu.Unlock()
 	settle()
-	if code, out := answer("Q6", map[string]any{"text": "ship it"}); code != http.StatusConflict || out["code"] != "ask_no_agent" {
+	if code, out := answer("Q6", map[string]any{"text": "ship it"}); code != http.StatusOK || out["delivered"] != false {
 		t.Errorf("before the repin: %d %v", code, out)
 	}
-	if code, out := run("ask", "list"); code != 0 || !strings.Contains(out, "Q6") {
+	if code, out := run("ask", "list", "--all"); code != 0 || !strings.Contains(out, "Q6") || !strings.Contains(out, "[delivery pending]") {
 		t.Fatalf("list from the new session: %d %s", code, out)
 	}
-	if code, out := answer("Q6", map[string]any{"text": "ship it"}); code != http.StatusOK {
-		t.Errorf("after the repin: %d %v", code, out)
-	}
+	agent.deliverDue(t.Context())
 	f.mu.Lock()
 	last := f.pasted[len(f.pasted)-1]
 	f.mu.Unlock()
-	if last != "Answer to Q6: ship it" {
+	if last != "Q6 answered over the CLI: ship it" {
 		t.Errorf("last message %q", last)
 	}
 }

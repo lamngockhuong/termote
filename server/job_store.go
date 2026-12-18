@@ -232,10 +232,13 @@ type jobStore struct {
 	remote  []remoteJob
 	// readOnly: the file is a newer version's
 	readOnly bool
-	modTime  time.Time
-	size     int64
-	badTime  time.Time
-	badSize  int64
+	// deliverySince: when this ledger was first opened by a Termote that
+	// records an answer's delivery (askDeliveryMark).
+	deliverySince time.Time
+	modTime       time.Time
+	size          int64
+	badTime       time.Time
+	badSize       int64
 }
 
 func newJobStore(dir string) (*jobStore, error) {
@@ -253,6 +256,7 @@ func newJobStore(dir string) (*jobStore, error) {
 	}
 	s := &jobStore{dir: dir, now: time.Now}
 	removeStateParts(dir, jobPartRe)
+	s.deliverySince = loadAskDeliverySince(dir, s.now())
 	s.mu.Lock()
 	if err := s.reloadLocked(); err != nil {
 		s.mu.Unlock()
@@ -342,6 +346,7 @@ func (s *jobStore) reloadLocked() error {
 		return err
 	}
 	s.list = f.Jobs
+	recoverDeliveries(f.Asks, s.deliverySince)
 	s.asks, s.askSeq, s.remote = f.Asks, f.AskSeq, f.Remote
 	s.readOnly = f.V > jobsFormat
 	s.modTime, s.size = time.Time{}, 0

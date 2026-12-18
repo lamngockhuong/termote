@@ -8,19 +8,23 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
 
-// /api/mux/asks: the orchestrator's questions for the user (ask_store.go).
-// Only termote agents, over the local socket, adds, closes or marks one
-// reported; the orchestrator is the pane named in the body, whose agent the
-// server looks up itself (never a key or an identity from the request). A
-// full client reads them and answers one: the server types a fixed English
-// message into the input box of the orchestrator that asked, checked under
-// the pane's lock as sendCI checks a job's agent, and records the answer;
-// or dismisses one, typing nothing (wait --mine tells the orchestrator). A
-// view-only client sees how many wait and their ids, never their text.
+// /api/mux/asks: the agents' questions for the user (ask_store.go). Only
+// termote agents, over the local socket, adds, closes or marks one reported;
+// the asker is the pane named in the body, whose agent the server looks up
+// itself (never a key or an identity from the request). A full client reads
+// them and answers or dismisses one: the server records it first, then
+// types a fixed English message into the input box of the agent that asked,
+// checked under the pane's lock as sendCI checks a job's agent; what it
+// could not type now the deliverer types later (ask_deliver.go). A review
+// ask is answered or dismissed by the user only (canGrant): never the local
+// socket, Basic auth or another Termote's CLI, so an agent never approves
+// its own files. A view-only client sees how many wait and their ids, never
+// their text.
 //
 // The machine proxy forwards the list, an answer and a dismissal only
 // (machine_proxy.go): another Termote's browser answers or dismisses
@@ -30,6 +34,7 @@ var (
 	errAskBusy        = &codedError{"ask_busy", "an answer to the question is being sent", http.StatusConflict}
 	errAskNoAgent     = &codedError{"ask_no_agent", "the orchestrator that asked no longer runs in its pane", http.StatusConflict}
 	errAskBrowserOnly = &codedError{"ask_browser_only", "another Termote answers a question from a browser only", http.StatusForbidden}
+	errReviewUserOnly = &codedError{"review_ask_user_only", "only the user, in a signed-in browser, answers or dismisses a review", http.StatusForbidden}
 )
 
 // askReservations holds the ids of the asks a write is in flight for: an
@@ -93,6 +98,8 @@ type askInput struct {
 	// --job <machine>::<id>).
 	Machine string `json:"machine"`
 	Answer  string `json:"answer"`
+	// Review: the files of the job's worktree a review ask names.
+	Review []string `json:"review"`
 }
 
 type askDismissInput struct {
@@ -111,6 +118,7 @@ func (a *agentAPI) registerAskRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/mux/asks/{id}/reported", a.handleAskReported)
 	mux.HandleFunc("/api/mux/asks/{id}/answer", a.handleAskAnswer)
 	mux.HandleFunc("/api/mux/asks/{id}/dismiss", a.handleAskDismiss)
+	a.registerAskFileRoutes(mux)
 }
 
 func (a *agentAPI) handleAsks(w http.ResponseWriter, r *http.Request) {
@@ -170,6 +178,10 @@ func (a *agentAPI) askOrchestrator(pane string) (jobAgent, error) {
 }
 
 func (a *agentAPI) addAskRoute(w http.ResponseWriter, r *http.Request, in askInput) {
+	review := in.Review != nil
+	if review && strings.TrimSpace(in.Text) == "" {
+		in.Text = "Review these files."
+	}
 	text, err := validAskText(in.Text)
 	if err != nil {
 		writeJobError(w, err)
@@ -193,22 +205,49 @@ func (a *agentAPI) addAskRoute(w http.ResponseWriter, r *http.Request, in askInp
 		writeJobError(w, err)
 		return
 	}
-	q, err := a.jobs.addAsk(ask{Text: text, Choices: choices, Job: in.Job, Machine: in.Machine, CreatedBy: ag.Key, Agent: ag})
+	q := ask{Text: text, Choices: choices, Job: in.Job, Machine: in.Machine, CreatedBy: ag.Key, Agent: ag}
+	dir := ""
+	if review {
+		if len(choices) > 0 {
+			writeJobError(w, invalidAsk("a review's choices are the server's: Approve or Request changes"))
+			return
+		}
+		if in.Job == "" || in.Machine != "" {
+			writeJobError(w, invalidAsk("a review is about a job of this server: name it"))
+			return
+		}
+		files, d, err := a.checkReviewFiles(in.Job, in.Review)
+		if err != nil {
+			writeJobError(w, err)
+			return
+		}
+		q.Kind, q.Files, q.Choices, dir = askReview, files, slices.Clone(reviewChoices), d
+	}
+	q, err = a.jobs.addAsk(q, dir)
 	if err != nil {
 		writeJobError(w, err)
 		return
 	}
 	// Who asked, never what: any process of the user's can reach the
 	// socket and name the orchestrator's pane, as it can agents send there.
-	auditf("ask_added", "ask", q.ID, "pane", ag.PaneID, "peer_pid", localPeerPID(r.Context()))
+	auditf("ask_added", "ask", q.ID, "pane", ag.PaneID, "peer_pid", localPeerPID(r.Context()), "kind", askKindName(q.Kind), "files", strconv.Itoa(len(q.Files)))
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(map[string]any{"ask": a.viewAsk(q)})
 }
 
+// askKindName is an ask's kind for the audit line.
+func askKindName(kind string) string {
+	if kind == "" {
+		return "question"
+	}
+	return kind
+}
+
 // listAsks answers every ask to a full client, or only the open ones with
-// ?state=open (the PWA shows nothing else, and polls), the open ones' ids
-// to a view-only one. A pane named by termote agents (ask list) is the
+// ?state=open (the PWA shows nothing else, and polls), with delivery=1 also
+// those answered or dismissed whose delivery is pending or given up on (the
+// PWA shows how it goes); the open ones' ids to a view-only one. A pane named by termote agents (ask list) is the
 // orchestrator's, whose asks get its agent now.
 func (a *agentAPI) listAsks(w http.ResponseWriter, r *http.Request) {
 	openOnly := false
@@ -237,16 +276,19 @@ func (a *agentAPI) listAsks(w http.ResponseWriter, r *http.Request) {
 		jsonOK(w, map[string]any{"asks": brief, "readOnly": true})
 		return
 	}
+	withDelivery := r.URL.Query().Get("delivery") == "1"
 	snap, _ := a.activity.lastSnapshot()
 	jobs, _ := a.jobs.jobs()
 	out := make([]askView, 0, len(list))
 	for _, q := range list {
-		if openOnly && q.State != askOpen {
+		if openOnly && q.State != askOpen && !(withDelivery && askOnItsWay(q, a.jobs.now())) {
 			continue
 		}
 		out = append(out, a.askViewIn(snap, jobs, q))
 	}
-	jsonOK(w, map[string]any{"asks": out, "readOnly": readOnly})
+	// canReview: this client may answer a review (a signed-in browser,
+	// here or another Termote's), so the PWA offers its buttons
+	jsonOK(w, map[string]any{"asks": out, "readOnly": readOnly, "canReview": canGrant(r)})
 }
 
 func (a *agentAPI) viewAsk(q ask) askView {
@@ -256,6 +298,8 @@ func (a *agentAPI) viewAsk(q ask) askView {
 }
 
 func (a *agentAPI) askViewIn(snap Snapshot, jobs []job, q ask) askView {
+	// Which process types it is the server's own business
+	q.Delivering = nil
 	v := askView{ask: q}
 	if i := slices.IndexFunc(jobs, func(j job) bool { return j.ID == q.Job }); q.Job != "" && q.Machine == "" && i >= 0 {
 		v.JobTitle = jobs[i].Title
@@ -336,19 +380,11 @@ func (a *agentAPI) handleAskReported(w http.ResponseWriter, r *http.Request) {
 	jsonOK(w, map[string]bool{"ok": true})
 }
 
-// askMessage is what the orchestrator gets for an answer: fixed English
-// the skill knows, the choice's label taken from the ask, never the client.
-func askMessage(id string, choice int, text string) string {
-	if choice > 0 {
-		return "Answer to " + id + " (choice " + strconv.Itoa(choice) + "): " + text
-	}
-	return "Answer to " + id + ": " + text
-}
-
 // handleAskAnswer: the user answers an ask in the PWA, with one of its
-// choices or text. The answer is typed into the orchestrator's input box,
-// then recorded; a refused send (a draft in the box, a dialog) leaves the
-// ask open.
+// choices or text; a review with its choice and an optional note (text).
+// The answer is recorded first, then typed into the asker's input box; a
+// refused send (a draft in the box, a dialog, the agent gone) leaves it
+// pending for the deliverer.
 func (a *agentAPI) handleAskAnswer(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) || !requireWriteRole(w, r) {
 		return
@@ -369,10 +405,6 @@ func (a *agentAPI) handleAskAnswer(w http.ResponseWriter, r *http.Request) {
 		writeJobError(w, errAskNotFound)
 		return
 	}
-	if (in.Choice == nil) == (in.Text == nil) {
-		writeJobError(w, invalidAsk("answer with a choice or with text"))
-		return
-	}
 	release, ok := a.asking.take(id)
 	if !ok {
 		writeJobError(w, errAskBusy)
@@ -384,6 +416,9 @@ func (a *agentAPI) handleAskAnswer(w http.ResponseWriter, r *http.Request) {
 	case !ok:
 		writeJobError(w, errAskNotFound)
 		return
+	case q.Kind == askReview && !canGrant(r):
+		writeJobError(w, errReviewUserOnly)
+		return
 	case q.State != askOpen:
 		writeJobError(w, askClosed(q))
 		return
@@ -391,7 +426,24 @@ func (a *agentAPI) handleAskAnswer(w http.ResponseWriter, r *http.Request) {
 		writeJobError(w, askConflict(q))
 		return
 	}
-	choice, answer := 0, ""
+	choice, answer, note := 0, "", ""
+	if q.Kind == askReview {
+		// A review: its choice, and the note the user may add
+		if in.Choice == nil {
+			writeJobError(w, invalidAsk("answer a review with Approve or Request changes"))
+			return
+		}
+		if in.Text != nil {
+			var err error
+			if note, err = validAskAnswer(*in.Text); err != nil {
+				writeJobError(w, err)
+				return
+			}
+		}
+	} else if (in.Choice == nil) == (in.Text == nil) {
+		writeJobError(w, invalidAsk("answer with a choice or with text"))
+		return
+	}
 	if in.Choice != nil {
 		if choice = *in.Choice; choice < 1 || choice > len(q.Choices) {
 			writeJobError(w, invalidAsk("no such choice"))
@@ -409,23 +461,40 @@ func (a *agentAPI) handleAskAnswer(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	holdForLock(w)
-	queued, err := a.sendAskAnswer(r.Context(), q, askMessage(id, choice, answer))
+	saved, err := a.jobs.answerAsk(id, in.Updated, answer, choice, note, askVia(r))
 	if err != nil {
-		a.writeCIError(w, err)
+		writeJobError(w, err)
 		return
 	}
 	by, via := askWho(r)
 	// Never the answer's text
 	auditf("ask_answered", "ask", id, "by", by, "via", via)
-	saved, err := a.jobs.answerAsk(id, in.Updated, answer, choice)
-	recorded := err == nil
-	if !recorded {
-		// The orchestrator has the answer: it closes the ask itself.
-		log.Printf("asks: record the answer to %s: %v", id, err)
-		saved = q
+	a.answerDelivered(w, r, saved)
+}
+
+// answerDelivered tries to deliver the answer or dismissal just recorded
+// and answers the client: recorded, and whether it reached the agent now
+// (queued: into its queue) or waits for the deliverer.
+func (a *agentAPI) answerDelivered(w http.ResponseWriter, r *http.Request, saved ask) {
+	holdForLock(w)
+	d := a.deliverAsk(r.Context(), saved.ID, false)
+	if d.ask.ID == "" {
+		d.ask = saved
 	}
-	jsonOK(w, map[string]any{"ask": a.viewAsk(saved), "queued": queued, "recorded": recorded})
+	jsonOK(w, map[string]any{"ask": a.viewAsk(d.ask), "recorded": true, "delivered": d.delivered, "queued": d.queued})
+}
+
+// askVia is where an answer or a dismissal came from, for the message the
+// asker gets: cli for the local socket and Basic auth, pwa otherwise (a
+// browser here, or another Termote's, askFromBrowser).
+func askVia(r *http.Request) string {
+	if isLocalSocket(r.Context()) {
+		return "cli"
+	}
+	if a, ok := authFrom(r.Context()); ok && isCLI(a) {
+		return "cli"
+	}
+	return "pwa"
 }
 
 // askFromBrowser refuses an answer or a dismissal over the bridge from
@@ -450,8 +519,8 @@ func askWho(r *http.Request) (by, via string) {
 }
 
 // handleAskDismiss: the user chooses in the PWA not to answer an open ask,
-// whether its orchestrator still runs or not. Nothing is typed into its
-// pane; wait --mine tells the orchestrator once (reported).
+// whether its asker still runs or not. It is recorded, then the asker is
+// told as for an answer; wait --mine tells the orchestrator once (reported).
 func (a *agentAPI) handleAskDismiss(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) || !requireWriteRole(w, r) || !askFromBrowser(w, r) {
 		return
@@ -476,7 +545,11 @@ func (a *agentAPI) handleAskDismiss(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer release()
-	saved, err := a.jobs.dismissAsk(id, in.Updated)
+	if q, ok := a.jobs.askByID(id); ok && q.Kind == askReview && !canGrant(r) {
+		writeJobError(w, errReviewUserOnly)
+		return
+	}
+	saved, err := a.jobs.dismissAsk(id, in.Updated, askVia(r))
 	if err != nil {
 		writeJobError(w, err)
 		return
@@ -484,47 +557,7 @@ func (a *agentAPI) handleAskDismiss(w http.ResponseWriter, r *http.Request) {
 	by, via := askWho(r)
 	// Never the question's text
 	auditf("ask_dismissed", "ask", id, "by", by, "via", via)
-	jsonOK(w, map[string]any{"ask": a.viewAsk(saved)})
-}
-
-// sendAskAnswer types msg into the input box of the orchestrator q was
-// asked by, once the pane is found to run that very agent under its lock.
-func (a *agentAPI) sendAskAnswer(ctx context.Context, q ask, msg string) (queued bool, err error) {
-	wr, ok := a.m.(agentWriter)
-	if !ok || a.loc == nil {
-		return false, errAgentUnsupported
-	}
-	p, err := a.askPane(ctx, q)
-	if err != nil {
-		return false, err
-	}
-	paneID := p.pane.ID
-	budget := messageBudget(0, pasteGrowMost(msg))
-	unlock, err := a.lockPane(ctx, paneID, budget)
-	if err != nil {
-		return false, askAgentErr(err)
-	}
-	defer unlock()
-	// Once text is pasted, the Enter must follow even if the client goes
-	// away, or the text stays stranded in the input box.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), budget)
-	defer cancel()
-	// Under the pane's lock: the pane still runs the agent that asked (a
-	// pane reused since would get another agent's answer).
-	s, err := sessionNow(ctx, wr, paneID)
-	if err != nil {
-		return false, askAgentErr(err)
-	}
-	if p, err = a.askPane(ctx, q); err != nil || p.pane.ID != paneID || !q.Agent.matches(p, s) {
-		return false, askAgentErr(err)
-	}
-	parts, _ := messageParts(msg, nil, 0)
-	err = a.sendMessage(ctx, wr, paneID, s.ID, parts, nil, draftKeep)
-	if err != nil && !errors.Is(err, errQueued) {
-		return false, err
-	}
-	a.follower.follow(paneID)
-	return errors.Is(err, errQueued), nil
+	a.answerDelivered(w, r, saved)
 }
 
 // askPane is the pane of the snapshot whose activity key is the one q was
@@ -563,4 +596,23 @@ func decodeAskBody(w http.ResponseWriter, r *http.Request, v any) bool {
 		return false
 	}
 	return true
+}
+
+// askListedUndelivered is how long the PWA still lists an answer the
+// server gave up typing in: long enough to be seen, never for the 30 days
+// the ask itself is kept.
+const askListedUndelivered = 24 * time.Hour
+
+// askOnItsWay: q, answered or dismissed from a route, is listed with the
+// open asks (delivery=1): while it waits to be typed in, and an answer
+// given up on for a day after (a dismissal the agent never got needs
+// nothing of the user).
+func askOnItsWay(q ask, now time.Time) bool {
+	if !q.undelivered() {
+		return false
+	}
+	if q.Delivery == deliveryPending {
+		return true
+	}
+	return q.State == askAnswered && now.Sub(q.Updated) < askListedUndelivered
 }

@@ -360,3 +360,59 @@ func TestAgentsReadMarksUnfinishedJobs(t *testing.T) {
 		}
 	}
 }
+
+// ask add --review names files of a job of this machine, without choices;
+// ask list prints a review's files and how a delivery goes.
+func TestAgentsAskReview(t *testing.T) {
+	tc, s, _, self := mineCLI(t)
+	s.set("POST /api/mux/asks", answer(http.StatusCreated, `{"ask":{"id":"Q7","kind":"review","state":"open"}}`))
+	code, out := runAgents(tc, "ask", "add", "--job", "j1", "--review", "docs/plan.md", "--review", "README.md")
+	if code != 0 || out != "Q7\n" {
+		t.Fatalf("review: %d %q", code, out)
+	}
+	if p := lastPost(s, "/api/mux/asks"); !strings.Contains(p, `"review":["docs/plan.md","README.md"]`) || !strings.Contains(p, `"job":"j1"`) {
+		t.Errorf("posted %s", p)
+	}
+	many := []string{"ask", "add", "--job", "j1"}
+	for range maxReviewFiles + 1 {
+		many = append(many, "--review", "a.md")
+	}
+	for name, args := range map[string][]string{
+		"no job":  {"ask", "add", "--review", "a.md"},
+		"machine": {"ask", "add", "--job", "pi::j1", "--review", "a.md"},
+		"choice":  {"ask", "add", "--job", "j1", "--review", "a.md", "--choice", "Yes"},
+		"many":    many,
+	} {
+		if code, out := runAgents(tc, args...); code != 2 {
+			t.Errorf("%s: %d %s", name, code, out)
+		}
+	}
+	r := mineAsk("Q7", self, askOpen)
+	r.Kind, r.Files, r.Choices = askReview, []string{"docs/plan.md", "README.md"}, reviewChoices
+	a := mineAsk("Q8", self, askAnswered)
+	a.AnsweredBy, a.Answer, a.Note, a.Delivery = "pwa", "Request changes", "fix it", deliveryPending
+	d := mineAsk("Q9", self, askDismissed)
+	d.AnsweredBy, d.Delivery, d.DeliveryError = "pwa", deliveryUndeliverable, "ask_no_agent"
+	asksOf(s, r, a, d)
+	code, out = runAgents(tc, "ask", "list", "--all")
+	if code != 0 || !strings.Contains(out, "review: docs/plan.md README.md") || !strings.Contains(out, "answered (pwa): Request changes: fix it [delivery pending]") ||
+		!strings.Contains(out, "dismissed in the PWA [not delivered: ask_no_agent]") {
+		t.Errorf("list: %d\n%s", code, out)
+	}
+	// Where an answer came from: a command, never passing for the user
+	a.AnsweredVia, d.AnsweredVia = "cli", "cli"
+	asksOf(s, a, d)
+	code, out = runAgents(tc, "ask", "list", "--all")
+	if code != 0 || !strings.Contains(out, "answered (cli): Request changes: fix it") || !strings.Contains(out, "dismissed over the CLI") {
+		t.Errorf("list from the CLI: %d\n%s", code, out)
+	}
+	// An open review: the agent waits for the user
+	s.set("POST /api/mux/asks/Q7/close", answer(http.StatusForbidden, `{"code":"review_ask_user_only","error":"x"}`))
+	if code, out := runAgents(tc, "ask", "close", "Q7"); code != 1 || !strings.Contains(out, "not answered yet") {
+		t.Errorf("close an open review: %d %s", code, out)
+	}
+	s.set("POST /api/mux/asks/Q8/close", answer(http.StatusConflict, `{"code":"ask_closed","error":"x","ask":{"id":"Q8","state":"answered","answer":"Approve","note":"ok","answeredBy":"pwa"}}`))
+	if code, out := runAgents(tc, "ask", "close", "Q8"); code != 0 || out != "Q8 was already answered (pwa): Approve: ok\n" {
+		t.Errorf("close an answered review: %d %q", code, out)
+	}
+}

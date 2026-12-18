@@ -980,6 +980,10 @@ func runServer(ctx context.Context, cfg serveConfig, m Mux, ln net.Listener) err
 	if agent.ci != nil {
 		go agent.ci.run(ctx)
 	}
+	// Answers and dismissals the routes could not type at once
+	if agent.jobs != nil {
+		go agent.runAskDeliverer(ctx)
+	}
 	stopSystem := startSystemSampler(ctx, agent.system)
 	defer stopSystem()
 	pwa := "embedded"

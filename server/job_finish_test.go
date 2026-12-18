@@ -452,13 +452,13 @@ func TestJobFinishStateAndAgent(t *testing.T) {
 	ft.f.snap.Groups[0].Tabs[1].Panes[1].ID = "gone" // closed meanwhile
 	ft.f.mu.Unlock()
 	// An open question of the job's.
-	if _, err := ft.agent.jobs.addAsk(ask{Text: "Merge?", Job: ft.id, CreatedBy: "w1:self", State: askOpen}); err != nil {
+	if _, err := ft.agent.jobs.addAsk(ask{Text: "Merge?", Job: ft.id, CreatedBy: "w1:self", State: askOpen}, ""); err != nil {
 		t.Fatal(err)
 	}
 	ft.refused("open ask", map[string]any{"close": true}, http.StatusConflict, "finish_open_ask")
 	// Dismissed in the PWA, it holds the finish no more
 	q, _ := ft.agent.jobs.askByID("Q1")
-	if _, err := ft.agent.jobs.dismissAsk(q.ID, q.Updated.Format(time.RFC3339Nano)); err != nil {
+	if _, err := ft.agent.jobs.dismissAsk(q.ID, q.Updated.Format(time.RFC3339Nano), "pwa"); err != nil {
 		t.Fatal(err)
 	}
 	if code, out := ft.finish(map[string]any{"close": true}); code != http.StatusOK || out["closed"] != true {
@@ -1131,7 +1131,7 @@ func TestJobFinishAndDependencies(t *testing.T) {
 		t.Fatal(err)
 	}
 	list, _ := ft.agent.jobs.jobs()
-	if jobReady(list, next) {
+	if jobReady(jobFile{Jobs: list}, next) {
 		t.Fatal("next ready before the finish")
 	}
 	if code, out := ft.finish(map[string]any{"close": true}); code != http.StatusOK {
@@ -1139,8 +1139,8 @@ func TestJobFinishAndDependencies(t *testing.T) {
 	}
 	list, _ = ft.agent.jobs.jobs()
 	next, _ = ft.agent.jobs.job(next.ID)
-	if j := ft.job(); j.State != "done" || !jobReady(list, next) {
-		t.Errorf("job %s, next ready %v", j.State, jobReady(list, next))
+	if j := ft.job(); j.State != "done" || !jobReady(jobFile{Jobs: list}, next) {
+		t.Errorf("job %s, next ready %v", j.State, jobReady(jobFile{Jobs: list}, next))
 	}
 }
 

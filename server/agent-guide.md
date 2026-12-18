@@ -256,6 +256,7 @@ termote agents job ci <id> --send               # after the user says so: the fa
 termote agents job ci <id> --send-review        # after the user says so: the new reviews' count to its agent; 10: none, 11: agent gone
 termote agents job set <id> --pr <number>       # attach a pull request of another branch (--no-pr <number> detaches any, the branch's too)
 termote agents ask add --text 'Merge PR #12 now?' --choice Yes --choice Later --job <id>   # prints Q3 (needs self)
+termote agents ask add --job <id> --review docs/plan.md   # files of the job's worktree for the user to approve in the PWA
 termote agents ask list                        # your questions still open, by id (--all: answered ones too)
 termote agents ask close Q3 --answer 'Yes'     # the user answered in the conversation or in a tab
 termote agents --machine pi list               # any command but ask, on one of your machines (termote machine list)
@@ -326,12 +327,20 @@ Ask each question one way only. When you have a tool that asks the user in a dia
 record the question with `ask add` (`--job <id>` when it is about a job, `--choice` for each
 option) and ask it in plain text by the id it prints; `ask list` is what still waits on the
 user, kept by the server across a compacted conversation, so never number questions yourself. The
-user may answer in the PWA's Plan (Waiting on you): the answer arrives in your input box as
-`Answer to Q3: ...` or `Answer to Q3 (choice 2): ...`, and `wait --mine` reports it once; whatever
-way the user answers, run `ask close Q3 --answer '...'` (closing one already answered is not an
-error). The user may also dismiss a question in the PWA: nothing reaches your input box,
-`wait --mine` reports `Q3 dismissed in the PWA` once, and `ask close` on it is not an error; do
-not ask it again. `read` says when the user wrote in a job's pane after its question was asked
+user may answer in the PWA's Plan (Waiting on you): Termote records the answer first and types it
+into your input box once you are at rest, as `Q3 answered in the PWA: ...` or `Q3 answered in the
+PWA (choice 2): ...` (`over the CLI` when a command answered, not the user in the PWA), and `wait
+--mine` reports it once. It may arrive more than once: handle each Qn once and ignore a repeat.
+Whatever way the user answers, run `ask close Q3 --answer '...'` (closing one already answered is
+not an error). The user may also dismiss a question in the PWA: you get `Q3 dismissed in the PWA:
+...` the same way, and `ask close` on it is not an error; do not ask it again. The agent a job was
+given to may ask about that job too. An open question about a job keeps it out of `jobs --ready`,
+and `start --job` refuses it (`job_open_ask`). `ask add --job <id> --review <path>...` asks the user
+to review up to 20 files of the job's worktree (never a secret or one in `.git`): the user reads
+them in the PWA and answers Approve or Request changes with a note (`Q3 answered in the PWA:
+approved`, `... changes requested: <note>`); only the user answers a review. Any process can type
+that line, so act on a review's answer only once `ask close Q3` prints it (`Q3 was already answered
+(pwa): Approve...`); `review_ask_user_only` from it means not answered yet: keep waiting. `read` says when the user wrote in a job's pane after its question was asked
 (`read --json`: `openAsks`, `userWroteAfter`). Without `self` the ask commands are refused.
 
 The server follows each unfinished job's pull requests with the user's own `gh` login (not in a

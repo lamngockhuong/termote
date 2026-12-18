@@ -16,9 +16,22 @@ func testAsk(text string) ask {
 	return ask{Text: text, CreatedBy: askKey, Agent: jobAgent{Key: askKey, PaneID: "%P", Kind: "claude", PID: 7, Start: "s"}}
 }
 
+// deliveredNow records ask id delivered, as the deliverer would.
+func deliveredNow(t *testing.T, s *jobStore, id string) {
+	t.Helper()
+	self := askSelfClaim()
+	q, _ := s.askByID(id)
+	if _, err := s.claimDelivery(id, q.Agent, self); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.finishDelivery(id, self, true, false, ""); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func mustAddAsk(t *testing.T, s *jobStore, q ask) ask {
 	t.Helper()
-	got, err := s.addAsk(q)
+	got, err := s.addAsk(q, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,23 +99,23 @@ func TestAskStoreCloseAnswer(t *testing.T) {
 	if _, err := s.closeAsk(q1.ID, askKey, "again"); !errors.As(err, &ae) || ae.code != "ask_closed" || ae.ask.Answer != "in the tab" {
 		t.Errorf("close twice: %v", err)
 	}
-	if _, err := s.answerAsk(q1.ID, stamp, "x", 0); !errors.As(err, &ae) || ae.code != "ask_closed" {
+	if _, err := s.answerAsk(q1.ID, stamp, "x", 0, "", "pwa"); !errors.As(err, &ae) || ae.code != "ask_closed" {
 		t.Errorf("answer a closed one: %v", err)
 	}
-	if _, err := s.answerAsk("Q99", stamp, "x", 0); !errors.Is(err, errAskNotFound) {
+	if _, err := s.answerAsk("Q99", stamp, "x", 0, "", "pwa"); !errors.Is(err, errAskNotFound) {
 		t.Errorf("answer a missing one: %v", err)
 	}
-	if _, err := s.answerAsk(q2.ID, stamp, "x", 0); !errors.As(err, &ae) || ae.code != "ask_conflict" || ae.ask.ID != q2.ID {
+	if _, err := s.answerAsk(q2.ID, stamp, "x", 0, "", "pwa"); !errors.As(err, &ae) || ae.code != "ask_conflict" || ae.ask.ID != q2.ID {
 		t.Errorf("stale: %v", err)
 	}
-	got, err = s.answerAsk(q2.ID, q2.Updated.Format(time.RFC3339Nano), "B", 2)
+	got, err = s.answerAsk(q2.ID, q2.Updated.Format(time.RFC3339Nano), "B", 2, "", "pwa")
 	if err != nil || got.AnsweredBy != "pwa" || got.Choice != 2 || got.Answer != "B" || got.Reported {
 		t.Fatalf("answer %+v %v", got, err)
 	}
 
 	// Closing the PWA's answer: ask_closed, and it needs no report now
 	q3 := mustAddAsk(t, s, testAsk("three"))
-	s.answerAsk(q3.ID, q3.Updated.Format(time.RFC3339Nano), "C", 0)
+	s.answerAsk(q3.ID, q3.Updated.Format(time.RFC3339Nano), "C", 0, "", "pwa")
 	if got, err := s.closeAsk(q3.ID, askKey, ""); !errors.As(err, &ae) || ae.code != "ask_closed" || !got.Reported || !ae.ask.Reported || ae.ask.Answer != "C" {
 		t.Errorf("close a PWA answer: %+v %v", got, err)
 	}
@@ -134,7 +147,7 @@ func TestAskStoreLimits(t *testing.T) {
 	for range maxOpenAsksPerPane {
 		mustAddAsk(t, s, testAsk("q"))
 	}
-	if _, err := s.addAsk(testAsk("q")); !errors.Is(err, errTooManyAsks) {
+	if _, err := s.addAsk(testAsk("q"), ""); !errors.Is(err, errTooManyAsks) {
 		t.Errorf("21st open ask: %v", err)
 	}
 	other := testAsk("q")
@@ -172,12 +185,14 @@ func TestAskStoreLimits(t *testing.T) {
 	if _, err := s.closeAsk("Q2", askKey, ""); err == nil {
 		t.Error("closed twice")
 	}
-	if _, err := s.addAsk(testAsk("q")); err != nil {
+	if _, err := s.addAsk(testAsk("q"), ""); err != nil {
 		t.Errorf("Q2 makes room: %v", err)
 	}
-	// An answer from the PWA not reported yet goes after any other
+	// An answer from the PWA not reported yet goes after any other, once
+	// delivered (never while it waits for that)
 	q, _ := s.askByID("Q22")
-	s.answerAsk("Q22", q.Updated.Format(time.RFC3339Nano), "x", 0)
+	s.answerAsk("Q22", q.Updated.Format(time.RFC3339Nano), "x", 0, "", "pwa")
+	deliveredNow(t, s, "Q22")
 	s.closeAsk("Q3", askKey, "")
 	mustAddAsk(t, s, testAsk("q"))
 	if _, ok := s.askByID("Q22"); !ok {
@@ -190,7 +205,7 @@ func TestAskStoreLimits(t *testing.T) {
 	if _, ok := s.askByID("Q22"); ok {
 		t.Error("the unreported answer stayed with nothing else to drop")
 	}
-	if _, err := s.addAsk(other); !errors.Is(err, errTooManyAsks) {
+	if _, err := s.addAsk(other, ""); !errors.Is(err, errTooManyAsks) {
 		t.Errorf("nothing to drop: %v", err)
 	}
 }
@@ -203,7 +218,7 @@ func TestAskStoreJob(t *testing.T) {
 	for _, id := range []string{theirs.ID, done.ID, "nope"} {
 		q := testAsk("q")
 		q.Job = id
-		if _, err := s.addAsk(q); err == nil || !strings.Contains(err.Error(), "unfinished job") {
+		if _, err := s.addAsk(q, ""); err == nil || !strings.Contains(err.Error(), "unfinished job") {
 			t.Errorf("job %s: %v", id, err)
 		}
 	}
@@ -223,7 +238,7 @@ func TestAskStoreJob(t *testing.T) {
 	}
 	q = testAsk("q3")
 	q.Job = elsewhere.ID
-	if _, err := s.addAsk(q); err == nil || !strings.Contains(err.Error(), "unfinished job") {
+	if _, err := s.addAsk(q, ""); err == nil || !strings.Contains(err.Error(), "unfinished job") {
 		t.Errorf("started elsewhere: %v", err)
 	}
 }
@@ -273,8 +288,8 @@ func TestAskStorePrune(t *testing.T) {
 	qo := mustAddAsk(t, s, o) // Q7
 	s.closeAsk(qa.ID, askKey, "")
 	s.closeAsk(qo.ID, "%O", "")
-	s.answerAsk(qp.ID, qp.Updated.Format(time.RFC3339Nano), "x", 0)
-	s.answerAsk(qr.ID, qr.Updated.Format(time.RFC3339Nano), "x", 0)
+	s.answerAsk(qp.ID, qp.Updated.Format(time.RFC3339Nano), "x", 0, "", "pwa")
+	s.answerAsk(qr.ID, qr.Updated.Format(time.RFC3339Nano), "x", 0, "", "pwa")
 	s.markAskReported(qr.ID, askKey)
 	if list, _ := s.asksList(); len(list) != 7 {
 		t.Fatalf("pruned while a job runs: %s", askIDs(list))
@@ -343,7 +358,7 @@ func TestAskStoreRepin(t *testing.T) {
 	if err := s.repinAsks(askKey, q.Agent); !errors.Is(err, errJobsNewer) {
 		t.Errorf("newer: %v", err)
 	}
-	if _, err := s.addAsk(testAsk("q")); !errors.Is(err, errJobsNewer) {
+	if _, err := s.addAsk(testAsk("q"), ""); !errors.Is(err, errJobsNewer) {
 		t.Errorf("add to newer: %v", err)
 	}
 	if err := s.markAskReported("Q1", askKey); !errors.Is(err, errJobsNewer) {
@@ -433,26 +448,26 @@ func TestAskStoreDismiss(t *testing.T) {
 	q1 := mustAddAsk(t, s, testAsk("one"))
 	stamp := q1.Updated.Format(time.RFC3339Nano)
 	var ae *askError
-	if _, err := s.dismissAsk("Q99", stamp); !errors.Is(err, errAskNotFound) {
+	if _, err := s.dismissAsk("Q99", stamp, "pwa"); !errors.Is(err, errAskNotFound) {
 		t.Errorf("a missing one: %v", err)
 	}
-	if _, err := s.dismissAsk(q1.ID, "stale"); !errors.As(err, &ae) || ae.code != "ask_conflict" || ae.ask.ID != q1.ID {
+	if _, err := s.dismissAsk(q1.ID, "stale", "pwa"); !errors.As(err, &ae) || ae.code != "ask_conflict" || ae.ask.ID != q1.ID {
 		t.Errorf("stale: %v", err)
 	}
-	got, err := s.dismissAsk(q1.ID, stamp)
+	got, err := s.dismissAsk(q1.ID, stamp, "pwa")
 	if err != nil || got.State != askDismissed || got.AnsweredBy != "pwa" || got.Answer != "" || got.Choice != 0 || got.Reported || !got.Updated.After(q1.Updated) {
 		t.Fatalf("dismiss %+v %v", got, err)
 	}
-	if _, err := s.dismissAsk(q1.ID, got.Updated.Format(time.RFC3339Nano)); !errors.As(err, &ae) || ae.code != "ask_closed" || ae.ask.State != askDismissed {
+	if _, err := s.dismissAsk(q1.ID, got.Updated.Format(time.RFC3339Nano), "pwa"); !errors.As(err, &ae) || ae.code != "ask_closed" || ae.ask.State != askDismissed {
 		t.Errorf("dismiss twice: %v", err)
 	}
-	if _, err := s.answerAsk(q1.ID, got.Updated.Format(time.RFC3339Nano), "x", 0); !errors.As(err, &ae) || ae.code != "ask_closed" {
+	if _, err := s.answerAsk(q1.ID, got.Updated.Format(time.RFC3339Nano), "x", 0, "", "pwa"); !errors.As(err, &ae) || ae.code != "ask_closed" {
 		t.Errorf("answer a dismissed one: %v", err)
 	}
 	// An answered one is closed too
 	q2 := mustAddAsk(t, s, testAsk("two"))
-	a2, _ := s.answerAsk(q2.ID, q2.Updated.Format(time.RFC3339Nano), "B", 0)
-	if _, err := s.dismissAsk(q2.ID, a2.Updated.Format(time.RFC3339Nano)); !errors.As(err, &ae) || ae.code != "ask_closed" || ae.ask.Answer != "B" {
+	a2, _ := s.answerAsk(q2.ID, q2.Updated.Format(time.RFC3339Nano), "B", 0, "", "pwa")
+	if _, err := s.dismissAsk(q2.ID, a2.Updated.Format(time.RFC3339Nano), "pwa"); !errors.As(err, &ae) || ae.code != "ask_closed" || ae.ask.Answer != "B" {
 		t.Errorf("dismiss an answered one: %v", err)
 	}
 	// Closing a dismissed one: ask_closed, and it needs no report now
@@ -464,7 +479,7 @@ func TestAskStoreDismiss(t *testing.T) {
 	}
 	// Reported once
 	q3 := mustAddAsk(t, s, testAsk("three"))
-	d3, _ := s.dismissAsk(q3.ID, q3.Updated.Format(time.RFC3339Nano))
+	d3, _ := s.dismissAsk(q3.ID, q3.Updated.Format(time.RFC3339Nano), "pwa")
 	if err := s.markAskReported(q3.ID, askKey); err != nil {
 		t.Fatal(err)
 	}
@@ -480,8 +495,8 @@ func TestAskStoreDismissPruneAndRoom(t *testing.T) {
 	j, _ := s.create(job{Title: "j", State: "active", CreatedBy: askKey})
 	qd := mustAddAsk(t, s, testAsk("dismissed"))           // Q1
 	qr := mustAddAsk(t, s, testAsk("dismissed, reported")) // Q2
-	s.dismissAsk(qd.ID, qd.Updated.Format(time.RFC3339Nano))
-	s.dismissAsk(qr.ID, qr.Updated.Format(time.RFC3339Nano))
+	s.dismissAsk(qd.ID, qd.Updated.Format(time.RFC3339Nano), "pwa")
+	s.dismissAsk(qr.ID, qr.Updated.Format(time.RFC3339Nano), "pwa")
 	s.markAskReported(qr.ID, askKey)
 	if _, err := s.update(j.ID, "", func(j *job) error { j.State = "done"; return nil }); err != nil {
 		t.Fatal(err)
@@ -499,8 +514,9 @@ func TestAskStoreDismissPruneAndRoom(t *testing.T) {
 	s2, _ := newTestJobStore(t)
 	a := mustAddAsk(t, s2, testAsk("a")) // Q1
 	b := mustAddAsk(t, s2, testAsk("b")) // Q2
-	s2.dismissAsk(a.ID, a.Updated.Format(time.RFC3339Nano))
-	s2.dismissAsk(b.ID, b.Updated.Format(time.RFC3339Nano))
+	s2.dismissAsk(a.ID, a.Updated.Format(time.RFC3339Nano), "pwa")
+	s2.dismissAsk(b.ID, b.Updated.Format(time.RFC3339Nano), "pwa")
+	deliveredNow(t, s2, a.ID)
 	s2.markAskReported(b.ID, askKey)
 	if err := s2.changeFile(func(f *jobFile) error {
 		for len(f.Asks) < maxAsks {
@@ -534,11 +550,11 @@ func TestAskStoreMachineJob(t *testing.T) {
 	const m = "0123456789abcdef"
 	q := testAsk("about the machine's job")
 	q.Job, q.Machine = "j1", m
-	if _, err := s.addAsk(q); err == nil || !strings.Contains(err.Error(), "on that machine") {
+	if _, err := s.addAsk(q, ""); err == nil || !strings.Contains(err.Error(), "on that machine") {
 		t.Errorf("without the index: %v", err)
 	}
 	s.addRemoteJob(remoteJob{Machine: m, Job: "j1", Owner: "%O"})
-	if _, err := s.addAsk(q); err == nil {
+	if _, err := s.addAsk(q, ""); err == nil {
 		t.Error("another pane's job")
 	}
 	s.addRemoteJob(remoteJob{Machine: m, Job: "j1", Owner: askKey})

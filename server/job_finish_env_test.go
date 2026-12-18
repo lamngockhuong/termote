@@ -288,7 +288,7 @@ func TestJobFinishEnvConfirmWithOpenAsk(t *testing.T) {
 	if code, out := ft.finish(map[string]any{"close": true, "removeWorktree": true}); code != http.StatusConflict || out["code"] != "finish_worktree_env" {
 		t.Fatalf("finish = %d %v", code, out)
 	}
-	if _, err := ft.agent.jobs.addAsk(ask{Text: "Close and clean up?", Job: ft.id, CreatedBy: "w1:self", State: askOpen}); err != nil {
+	if _, err := ft.agent.jobs.addAsk(ask{Text: "Close and clean up?", Job: ft.id, CreatedBy: "w1:self", State: askOpen}, ""); err != nil {
 		t.Fatal(err)
 	}
 	ft.refused("CLI with an open ask", map[string]any{"close": true, "removeWorktree": true}, http.StatusConflict, "finish_open_ask")
