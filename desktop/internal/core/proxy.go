@@ -410,7 +410,7 @@ func (p *Proxy) serveOwn(w http.ResponseWriter, r *http.Request) {
 		p.serveTitle(w, r)
 	case AppSettingsPath:
 		p.serveAppSettings(w, r)
-	case AppLogPath, AppLogOpenPath:
+	case AppLogPath, AppLogOpenPath, AppLogDumpPath:
 		p.serveAppLog(w, r)
 	case "/desktop/image":
 		if p.RemoteImages == nil {

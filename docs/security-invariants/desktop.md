@@ -710,7 +710,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   for when no Termote answers and the PWA is not loaded: no token (a page without script has none), refused to
   another Origin or a cross-site `Sec-Fetch-Site`, any other method 405, `pagePolicy` (no script, no frame),
   `no-store`, every value HTML-escaped; it takes nothing and changes nothing, and opening the folder stays the
-  menu's (`TestAppLogViewPage`).
+  menu's (`TestAppLogViewPage`). `POST /desktop/app-log/dump` writes a goroutine dump into the same folder
+  (Desktop goroutine dump and watchdog).
 - **Desktop debug mode** (`desktop/internal/core/debug.go`, `desktop/debug.go`, the Desktop app settings'
   `debug`): debug mode lowers Wails' level to Debug (still only messages starting with `tray`, through the
   Desktop app log's filter and its dropped attributes; the pinned fork has none yet, they come with its update) and writes the app's own trace of the tray's left click, a menu rebuild's wait, and a window shown,
@@ -732,6 +733,35 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   taken only when no argument is a `termote://` link, beside which a link is no link either (`TestDebugLaunch`).
   The log's first line says how it is on (`debug=off|setting|env|flag`), and the settings' `debugRun` (`env`,
   `flag` or left out) lets the page say the switch does not turn the run's own way off.
+- **Desktop goroutine dump and watchdog** (`desktop/internal/core/dump*.go`, `watchdog.go`, `primary.go`
+  `SendDump`, `app_log_page.go`, `desktop/dump.go`, `desktop/console_windows.go`, `desktop/main.go`): a dump is
+  every goroutine's stack (`runtime/pprof`'s goroutine profile at debug 2: function names, `file:line`, argument
+  words, never heap content) under a header of the time, the app's version, the OS and arch, the reason (`cli`,
+  `settings` or `watchdog`) and, on Windows, the process's GDI and USER object counts (`GetGuiResources` on
+  itself; counts only). It is written by the app into its own logs folder, never anywhere else and never sent:
+  `goroutines-<YYYYMMDD-HHMMSS.mmm>.txt`, a name the app makes from its clock alone, opened `O_EXCL` with 0600 (a
+  name taken gets `-<n>`, at most 100 tried; never over another file, `TestDumpNameClash`), a dump that failed
+  removed; only the 5 newest dumps are kept, the one just written always, ordered by their names, and only
+  regular files named exactly as the app names them are ever removed (`TestDumpKeepsNewest`,
+  `TestDumpPruneByName`). One dump at a time (`busy`), and the user's (`cli`, `settings`) at most one per 10 s
+  written (`too_fast`; a dump that failed does not count; `TestDumpBusyAndRate`, `TestDumpFails`). Three ways ask for one, none of which takes a name, a path or a format:
+  `termote-desktop --dump` (taken only when no argument is a `termote://` link, and read before anything else;
+  it starts no app and takes no lock) sends the fixed line `termote-desktop/1 dump` over the instance channel
+  (Desktop single instance) and prints the path made of the logs folder and the base name the running copy
+  answered, which it takes only in the form the app makes (`validDumpName`, `TestValidDumpName`); without a
+  console of its own (a `windowsgui` build) it writes to the redirected stdout and stderr, or attaches to the
+  console of the terminal it was run from, never a message box; it logs one line in `desktop.log` and ends 0
+  once written, else 1 (`TestDumpCommand`, `TestRunDumpNoCopy`). `POST /desktop/app-log/dump` takes the token, an
+  Origin and `Sec-Fetch-Site` as every `/desktop/*` route, an empty JSON object only (a field: 400), needs no
+  target and answers `{file}` (409 `busy`, 429 `too_fast`, 500 `dump_failed`, the error logged only;
+  `TestAppLogPageDump`); the page takes a file name only in the dump's form. The watchdog posts a probe to the
+  main thread every 2 s (at most one waiting); one that has not run 10 s after it was posted logs one line and
+  writes one dump for that stall (one line instead when another dump is being written), and one line once it
+  ran (`TestWatchdogStallAndRecovery`, `TestMainStalledBusy`); a gap between two
+  ticks past three periods (the computer slept) starts the wait again (`TestWatchdogSleepIsNoStall`). It runs
+  only in the primary, from `ApplicationStarted` (the target's picker included), and stops on every quit
+  (`ShouldQuit`, `quit`, `afterShutdown`) and when Windows ends the session; a stall while the app or the session
+  ends writes nothing (`TestMainStalled`, `TestWatchdogStartStop`, `TestWatchdogStopsOnShouldQuitAndShutdown`). Its log lines run off the main thread.
 - **Desktop install** (`desktop/internal/core/install.go`, `install_page.go`, `installer/`,
   `desktop/install.go`, `desktop/main.go`): the app installs Termote on a target whose offline state is
   `Missing` by running the release installer it carries, never one fetched: `installer/install.sh` and
@@ -1115,8 +1145,15 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   and writes it to `instance.pipe` in the config dir (a name of exactly that form is followed), as the
   server does (CLI local socket). A launch sends only to a pipe whose object is owned by the current user or
   SYSTEM (`pipeTrusted`), then lets that pipe's server process bring its window forward
-  (`AllowSetForegroundWindow`). The primary reads at most 2048 bytes within 2 s, one connection at a time;
-  a line other than the show line or an open line is dropped unanswered and never logged; an open line whose
+  (`AllowSetForegroundWindow`). The primary answers each connection on its own goroutine, at most 16 at once (one
+  more is answered `busy` within 100 ms and closed, `TestPrimaryTooManyConnections`), and reads at most 2048 bytes within 2 s; shows and
+  open lines are answered one at a time, and one that waits 2 s for the one before it (a show stuck on a hung main
+  thread) is dropped unanswered, so its launch reports the copy does not answer. The fixed dump line
+  `termote-desktop/1 dump` (Desktop goroutine dump and watchdog) never waits for that turn: it is answered within
+  10 s, `ok dump <base name>`, `busy`, `too-fast` or `failed`, even while a show hangs
+  (`TestPrimaryDumpWhileShowBlocks`); a copy from before dumps closes it unanswered and the launch says that copy is
+  too old, while a time run out or a connection cut is reported as no answer (`TestPrimaryDumpOldSlowNone`). A line other than the show line, an open line or the dump line is
+  dropped unanswered and never logged; an open line whose
   query `ParseDeepLinkQuery` refuses is dropped the same way (one fixed log line, no value). A window is shown
   at most once every 250 ms; an open line within that gap still opens its link (the later of two wins), only
   the window is not brought forward again. The primary answers `ok open`, or `busy` while it quits: the

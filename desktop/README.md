@@ -279,6 +279,25 @@ TERMOTE_DESKTOP_DEBUG=1 termote-desktop        # Linux; macOS: open -a Termote -
 
 The log's first line says how it is on (`debug=off`, `setting`, `env` or `flag`).
 
+A **goroutine dump** is every goroutine's stack, what each part of the app is doing at that moment, written
+into the logs folder as `goroutines-<date>-<time>.txt` (on Windows with the process's GDI and USER object
+counts). Ask the running copy for one with **Write a goroutine dump** in Settings > Desktop app, or from a
+terminal, which works even while the app's window does not respond:
+
+```bash
+termote-desktop --dump        # macOS: /Applications/Termote.app/Contents/MacOS/termote-desktop --dump
+```
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\Termote\termote-desktop.exe" --dump | Out-String   # waits for it, prints its path
+```
+
+In `cmd.exe` the prompt comes back before the answer: run it with `start /wait` there, or use PowerShell
+as above. It prints the dump's path, or why there is none (no copy running, one written a few seconds ago). The app also
+watches its main thread: when it does not answer for 10 s, the log says so and one dump is written, and the log
+says again when it answers. The 5 newest dumps are kept. The Microsoft Store copy has no command for a terminal:
+use the Settings button there.
+
 ## System libraries
 
 | OS      | Needs                                                                                                                                                                                                                                 |

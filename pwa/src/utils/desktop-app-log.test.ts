@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  APP_LOG_DUMP_PATH,
   APP_LOG_OPEN_PATH,
   APP_LOG_PATH,
   fetchAppLog,
   openAppLogFolder,
+  writeAppLogDump,
 } from './desktop-app-log'
 
 const answer = (body: unknown, status = 200) =>
@@ -68,6 +70,37 @@ describe('openAppLogFolder', () => {
       kind: 'refused',
       code: 'too_fast',
       message: 'just now',
+    })
+  })
+})
+
+describe('writeAppLogDump', () => {
+  it('posts an empty body and takes only a dump name', async () => {
+    answer({ file: 'goroutines-20261218-093000.123.txt' })
+    expect(await writeAppLogDump()).toEqual({
+      kind: 'ok',
+      value: 'goroutines-20261218-093000.123.txt',
+    })
+    const [path, init] = vi.mocked(fetch).mock.calls[0]
+    expect(String(path)).toBe(APP_LOG_DUMP_PATH)
+    expect((init as RequestInit).body).toBe('{}')
+    answer({ file: 'goroutines-20261218-093000.123-2.txt' })
+    expect((await writeAppLogDump()).kind).toBe('ok')
+    for (const file of [
+      '../desktop.log',
+      'goroutines-x.txt',
+      'goroutines-20261218-093000.123.txt/..',
+      3,
+      undefined,
+    ]) {
+      answer({ file })
+      expect(await writeAppLogDump()).toEqual({ kind: 'failed' })
+    }
+    answer({ code: 'busy', error: 'writing' }, 409)
+    expect(await writeAppLogDump()).toEqual({
+      kind: 'refused',
+      code: 'busy',
+      message: 'writing',
     })
   })
 })

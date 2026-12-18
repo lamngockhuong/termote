@@ -128,6 +128,9 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `desktop/internal/core/app_log_page.go`           | Desktop: `/desktop/app-log` routes, open the logs folder            |
 | `desktop/internal/core/debug.go`                  | Desktop: debug mode's switch and its trace queue                    |
 | `desktop/debug.go`                                | Desktop: debug mode wiring, tray click trace                        |
+| `desktop/internal/core/dump.go`                   | Desktop: goroutine dumps into the logs folder, `--dump`'s command   |
+| `desktop/internal/core/watchdog.go`               | Desktop: the main thread's watchdog (probe, stall, recovery)        |
+| `desktop/dump.go`                                 | Desktop: `--dump` and the watchdog's wiring                         |
 | `pwa/src/components/desktop-app-log.tsx`          | Settings > Desktop app > Desktop app log (desktop app only)         |
 | `pwa/src/components/machines-section.tsx`         | Settings > Machines: the add, step by step (desktop only)           |
 | `pwa/src/components/logs-section.tsx`             | Settings > Termote on this computer > Logs (desktop app only)       |

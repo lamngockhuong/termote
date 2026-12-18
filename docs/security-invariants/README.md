@@ -181,6 +181,7 @@ Covers the desktop app and its proxy between the webview and the desktop socket.
 - Desktop machines, logs and skills
 - Desktop app log
 - Desktop debug mode
+- Desktop goroutine dump and watchdog
 - Desktop install
 - Desktop update
 - Desktop self-update
