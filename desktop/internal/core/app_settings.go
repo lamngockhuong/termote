@@ -102,7 +102,7 @@ func (s *SettingsStore) App() AppSettings {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	a := LoadSettings(s.dir).App
-	if a.Debug && s.debugRetired != 0 && a.DebugSince == s.debugRetired {
+	if a.Debug && s.retired && a.DebugSince == s.debugRetired {
 		a.Debug, a.DebugSince = false, 0
 	}
 	return a
@@ -182,9 +182,10 @@ func (s *SettingsStore) SetDebug(on bool, now time.Time) error {
 // it as off; a later call saves it again.
 func (s *SettingsStore) ExpireDebug(now time.Time) (expired bool, err error) {
 	s.mu.Lock()
-	a, retired := LoadSettings(s.dir).App, s.debugRetired
+	a := LoadSettings(s.dir).App
+	isRetired := s.retired && a.DebugSince == s.debugRetired
 	s.mu.Unlock()
-	if !a.Debug || (a.DebugSince != retired && a.DebugOn(now)) {
+	if !a.Debug || (!isRetired && a.DebugOn(now)) {
 		return false, nil
 	}
 	since := a.DebugSince
@@ -192,7 +193,7 @@ func (s *SettingsStore) ExpireDebug(now time.Time) (expired bool, err error) {
 		if st.App.Debug && st.App.DebugSince == since {
 			st.App.Debug, st.App.DebugSince, expired = false, 0, true
 			// change holds mu.
-			s.debugRetired = since
+			s.debugRetired, s.retired = since, true
 		}
 	})
 	return expired && err == nil, err
