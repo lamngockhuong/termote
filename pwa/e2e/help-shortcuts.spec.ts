@@ -67,8 +67,15 @@ test.describe('shortcuts in the usage guide', () => {
   })
 
   test('? typed in the terminal stays the terminal’s', async ({ page }) => {
+    const rows = page.locator('[data-testid="terminal-view"] .xterm-rows')
+    // The prompt line ends with the ? typed, nothing after it
+    const typed = async () => /\$ \?\s*$/m.test(await rows.innerText())
     await page.locator('[data-testid="terminal-view"] .xterm-helper-textarea').focus()
     await page.keyboard.press('Shift+Slash')
+    await expect.poll(typed, { timeout: 10000 }).toBe(true)
     await expect(page.getByRole('dialog')).toHaveCount(0)
+    // The specs share one shell: leave its line empty for the next one
+    await page.keyboard.press('Backspace')
+    await expect.poll(typed, { timeout: 10000 }).toBe(false)
   })
 })
