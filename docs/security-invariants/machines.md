@@ -294,8 +294,9 @@ Part of the [security invariants](README.md): other Termote servers reached over
   with Web Push; a failed poll only changes the machine's status. `POST /api/mux/machines/reload` is
   the local socket's only (403 `cli_only` otherwise, with or without sign-in). `POST
   /api/mux/machines/retry` (`writeGuard`'s same-site JSON, `requireWriteRole`, a 1 KiB body `{id}`) only
-  drops a stored machine's backoff and tries it once, as the poller would (the view role, the snapshot
-  route): it names no alias, user or path, adds or changes no machine, and answers `{status}` only, an
+  tries a stored machine once, whatever its backoff: the health check and one bridge connection, closed
+  at once, up to 15 s; it reads no snapshot and never writes the one other clients see, and a machine
+  removed during it gets its master stopped. It names no alias, user or path, adds or changes no machine, and answers `{status}` only (that try's own), an
   unknown id 404 `machine_unknown`; it is this server's own route, never forwarded to a machine
   (`machineRouteRe`). ssh's stderr goes to the log only (`logSSHStderr`), on a change of status, at most
   every 10 minutes while it stays, and after a retry (`TestMachineRetryRoute`,

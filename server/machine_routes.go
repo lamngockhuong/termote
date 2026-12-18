@@ -157,13 +157,8 @@ func (p *machinePoller) poll(ctx context.Context, l *machineLink) {
 // machineRetryBody bounds the body of a retry: one machine id.
 const machineRetryBody = 1 << 10
 
-// retry tries machine l at once, its backoff dropped, and keeps the
-// machines polled as a listing would: the status it reaches is the answer.
-func (p *machinePoller) retry(ctx context.Context, l *machineLink) {
-	l.retryNow()
-	p.touch()
-	p.poll(ctx, l)
-}
+// machineRetryWait bounds a retry, as a poll is bounded.
+var machineRetryWait = 15 * time.Second
 
 func (p *machinePoller) drop(id string) {
 	p.mu.Lock()
@@ -277,8 +272,20 @@ func registerMachineRoutes(mux *http.ServeMux, agent *agentAPI, poller *machineP
 			writeCoded(w, errMachineUnknown)
 			return
 		}
-		poller.retry(r.Context(), l)
-		status, _ := l.state()
+		// The poller reads its snapshot at its next round, as for a listing:
+		// the retry never writes what other clients see.
+		poller.touch()
+		ctx, cancel := context.WithTimeout(r.Context(), machineRetryWait)
+		err := l.retry(ctx)
+		cancel()
+		if agent.machines.link(in.ID) != l {
+			// Removed or replaced meanwhile: no master stays up for it.
+			agent.machines.dialer.forget(in.ID)
+		}
+		status := "online"
+		if err != nil {
+			status = machineStatus(err)
+		}
 		jsonOK(w, map[string]any{"status": status})
 	})
 	registerMachineProxy(mux, agent, fwd, allowed, proxyHeader)

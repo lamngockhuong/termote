@@ -293,6 +293,13 @@ describe('router', () => {
     ).toBe('ask_closed')
   })
 
+  it('reaches no machine, so retries none', async () => {
+    expect(await call('POST', '/machines/retry', { id: 'x' })).toMatchObject({
+      status: 404,
+      body: { code: 'machine_unknown' },
+    })
+  })
+
   it('answers the snapshot with the demo workspaces', async () => {
     const { status, body } = await call('GET', '/snapshot')
     expect(status).toBe(200)

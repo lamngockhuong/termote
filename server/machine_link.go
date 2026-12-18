@@ -243,6 +243,14 @@ func (l *machineLink) dial(ctx context.Context) (net.Conn, error) {
 		l.mu.Unlock()
 		return nil, err
 	}
+	l.mu.Unlock()
+	return l.connect(ctx)
+}
+
+// connect opens a bridge connection whatever the backoff, comparing the
+// machine's apiVersion first when it was not since the last failure.
+func (l *machineLink) connect(ctx context.Context) (net.Conn, error) {
+	l.mu.Lock()
 	checked := l.checked
 	l.mu.Unlock()
 	if !checked {
@@ -322,6 +330,21 @@ func (l *machineLink) onlineVersion() string {
 		return ""
 	}
 	return l.version
+}
+
+// retry tries the machine once now, as a user asked: whatever the backoff,
+// even one a failure of another request set meanwhile, its apiVersion
+// compared again and its failure written to the log. The answer is this
+// try's own: nil once a connection was made (closed again at once).
+func (l *machineLink) retry(ctx context.Context) error {
+	l.mu.Lock()
+	l.nextTry, l.logNext, l.checked = time.Time{}, true, false
+	l.mu.Unlock()
+	c, err := l.connect(ctx)
+	if err == nil {
+		c.Close()
+	}
+	return err
 }
 
 // retryNow drops the backoff, so the next request tries again, and has its
