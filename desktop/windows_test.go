@@ -70,10 +70,11 @@ func newTestDesktop(t *testing.T) *testDesktop {
 	d.wins.setMain(td.main)
 	d.backend = &core.Backend{}
 
-	origNew, origTitle, origMain := newWindow, setNativeTitle, onMainThread
+	origNew, origTitle, origMain, origAsync := newWindow, setNativeTitle, onMainThread, onMainThreadAsync
 	origOS, origNotice, origQuit := currentOS, sendNotice, appQuit
+	onMainThreadAsync = func(fn func()) { fn() }
 	t.Cleanup(func() {
-		newWindow, setNativeTitle, onMainThread = origNew, origTitle, origMain
+		newWindow, setNativeTitle, onMainThread, onMainThreadAsync = origNew, origTitle, origMain, origAsync
 		currentOS, sendNotice, appQuit = origOS, origNotice, origQuit
 	})
 	// Linux without a tray host unless a test says otherwise: closing the

@@ -73,7 +73,7 @@ func TestRelabelMenu(t *testing.T) {
 	d.webItem = m.AddCheckbox("Web access", false)
 	d.openWebItem = m.Add("Open in Browser")
 	d.copyWebItem = m.Add("Copy Web Address")
-	d.webCopy = "http://192.168.1.5:7680"
+	d.webShown = "http://192.168.1.5:7680"
 	d.versionItem = m.Add("Server version unknown")
 	d.reloadItem = m.Add("Reload")
 	d.logsItem = m.Add("Open Logs Folder")
@@ -212,5 +212,56 @@ func TestCopyWebLabel(t *testing.T) {
 	}
 	if got := d.copyWebLabel("https://box.tail.ts.net"); got != "Copy https://box.tail.ts.net" {
 		t.Errorf("address: %q", got)
+	}
+}
+
+// The web links follow the current backend: a new target starts without
+// the previous one's, a read for a replaced backend changes nothing, and
+// the copy item's label names what it copies, the address published last.
+func TestSetWebLinks(t *testing.T) {
+	origMain, origAsync := onMainThread, onMainThreadAsync
+	t.Cleanup(func() { onMainThread, onMainThreadAsync = origMain, origAsync })
+	var queued []func()
+	onMainThread = func(fn func()) { fn() }
+	onMainThreadAsync = func(fn func()) { queued = append(queued, fn) }
+	run := func() {
+		for _, fn := range queued {
+			fn()
+		}
+		queued = nil
+	}
+	a, b := &core.Backend{}, &core.Backend{}
+	d := &desktop{proxy: core.NewProxy(core.NewToken(), "wails://localhost", nil), backend: a}
+	m := application.NewMenu()
+	d.openWebItem = m.Add("Open in Browser").SetEnabled(false)
+	d.copyWebItem = m.Add("Copy Web Address").SetEnabled(false)
+
+	if !d.setWebLinks(a, "http://127.0.0.1:7680", "http://192.168.1.5:7680") {
+		t.Fatal("the current backend's links were refused")
+	}
+	// Published, then shown when the main thread runs it: both calls'
+	// updates show the last address.
+	d.setWebLinks(a, "http://127.0.0.1:7680", "https://box.tail.ts.net")
+	run()
+	if d.webShown != "https://box.tail.ts.net" || d.copyWebItem.Label() != "Copy https://box.tail.ts.net" ||
+		!d.copyWebItem.Enabled() || !d.openWebItem.Enabled() {
+		t.Fatalf("shown %q, label %q", d.webShown, d.copyWebItem.Label())
+	}
+
+	// Another target: its links start empty, and a late read for the old
+	// one is dropped.
+	d.mu.Lock()
+	d.backend = b
+	d.mu.Unlock()
+	d.setWebLinks(b, "", "")
+	if d.setWebLinks(a, "http://127.0.0.1:7680", "http://192.168.1.5:7680") {
+		t.Fatal("a replaced backend's links were published")
+	}
+	run()
+	if open, copyLink := d.webLinks(); open != "" || copyLink != "" || d.webShown != "" {
+		t.Fatalf("links %q, %q, shown %q after the target changed", open, copyLink, d.webShown)
+	}
+	if d.copyWebItem.Label() != "Copy Web Address" || d.copyWebItem.Enabled() || d.openWebItem.Enabled() {
+		t.Fatalf("items still offer the old target: %q", d.copyWebItem.Label())
 	}
 }

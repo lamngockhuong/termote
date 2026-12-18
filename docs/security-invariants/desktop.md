@@ -504,7 +504,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   Open in Browser and Copy &lt;address&gt; (enabled only while status reports a healthy server with the web port
   on) take the addresses from `status --json` `urls` through `WebLinks`, which keeps only a plain `http`/`https`
   link with a host, no user info and no control character; the app opens or copies that link as is, never
-  with the password or a sign-in token, the clipboard written on the main thread.
+  with the password or a sign-in token, the clipboard written on the main thread. The addresses belong to
+  the current backend: a target change and a failed check clear them, a status read for a replaced backend is
+  dropped, and Copy copies the address its label names (both read on the main thread).
   A Termote older than 2.38.0 prints its help on
   stdout before refusing `desktop-link`: the link reads the first stdout line, and `Termote vX.Y.Z -` below
   2.38.0 makes the offline page name it as too old with its version (the process reads to its end and exits
