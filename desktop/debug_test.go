@@ -229,4 +229,59 @@ func TestDebugExpiresWhileRunningUnwritable(t *testing.T) {
 	if d.trace.On() || d.wailsLevel.Level() != slog.LevelInfo {
 		t.Fatal("still on past its age")
 	}
+	// Not saved, it is not tried again every second: the next check is an
+	// hour away, and the clock back in its day leaves it off.
+	if w := debugWait(d.settings.App(), time.Now()); w != debugExpireEvery {
+		t.Fatalf("next check in %s", w)
+	}
+	d.checkDebug(time.Now())
+	if d.trace.On() {
+		t.Fatal("on again with the clock back")
+	}
+}
+
+// A check whose time is behind the clock (a timer that fired, then waited)
+// never takes a choice made since as being ahead of the clock.
+func TestDebugCheckWithAStaleTime(t *testing.T) {
+	captureLog(t)
+	d := &desktop{settings: core.NewSettingsStore(t.TempDir())}
+	stop := make(chan struct{})
+	t.Cleanup(func() { close(stop); d.trace.Close() })
+	d.startDebug("", stop)
+	stale := time.Now().Add(-10 * time.Minute)
+	if err := d.settings.SetDebug(true, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	d.checkDebug(stale)
+	if !d.trace.On() || !d.settings.App().Debug {
+		t.Fatal("a new choice turned off by a stale check")
+	}
+	if got := laterNow(stale); got.Before(time.Now().Add(-time.Second)) {
+		t.Fatalf("%s", got)
+	}
+	future := time.Now().Add(time.Hour)
+	if !laterNow(future).Equal(future) {
+		t.Fatal("a later time not kept")
+	}
+}
+
+// A window's closing is traced by a hook registered before the one that
+// may cancel it (Wails calls no listener of a cancelled event), and its
+// kind is fixed when it is created.
+func TestWindowClosingTracedBeforeCancel(t *testing.T) {
+	b, err := os.ReadFile("windows.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(b)
+	trace := strings.Index(src, "d.traceWindow(ww, kind)")
+	cancel := strings.Index(src, "ww.RegisterHook(events.Common.WindowClosing")
+	if trace < 0 || cancel < 0 || trace > cancel {
+		t.Fatal("the trace is not set before the closing hook")
+	}
+	fn := src[strings.Index(src, "func (d *desktop) traceWindow("):]
+	fn = fn[:strings.Index(fn, "\n}\n")]
+	if !strings.Contains(fn, "w.RegisterHook(events.Common.WindowClosing") || strings.Contains(fn, `{events.Common.WindowClosing, "closing"}`) {
+		t.Fatal("closing is not traced by a hook")
+	}
 }

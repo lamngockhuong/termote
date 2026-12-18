@@ -438,7 +438,13 @@ func (d *desktop) onWindowCreated(w application.Window) {
 	// Its page's end is watched from its first load (webview_gone.go).
 	watchRenderer(d, ww)
 	ww.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) { filesDropped(ww, e) })
-	d.traceWindow(ww)
+	// The main window is the first one created (run sets OnCreate just
+	// before it).
+	kind := "other"
+	if d.mainSeen.CompareAndSwap(false, true) {
+		kind = "main"
+	}
+	d.traceWindow(ww, kind)
 	ww.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		if d.windowClosing(ww.ID()) {
 			e.Cancel()
@@ -814,8 +820,17 @@ var mainStep = func(d *desktop, step toggleStep) {
 }
 
 // traceWindow traces w's showing, hiding, focus, minimising and closing
-// while debug mode is on: its id and kind, never its title or URL.
-func (d *desktop) traceWindow(w *application.WebviewWindow) {
+// while debug mode is on: its id and kind (main or other), never its title
+// or URL.
+func (d *desktop) traceWindow(w *application.WebviewWindow, kind string) {
+	// Closing as a hook, registered before the one that may cancel it (a
+	// main window closed into the background): Wails calls no listener of
+	// a cancelled event.
+	w.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) {
+		if d.trace.On() {
+			d.debugf("window %d (%s): closing", w.ID(), kind)
+		}
+	})
 	for _, ev := range []struct {
 		typ  events.WindowEventType
 		what string
@@ -824,22 +839,13 @@ func (d *desktop) traceWindow(w *application.WebviewWindow) {
 		{events.Common.WindowHide, "hidden"},
 		{events.Common.WindowFocus, "focused"},
 		{events.Common.WindowMinimise, "minimised"},
-		{events.Common.WindowClosing, "closing"},
 	} {
 		what := ev.what
 		w.OnWindowEvent(ev.typ, func(*application.WindowEvent) {
 			if !d.trace.On() {
 				return
 			}
-			d.debugf("window %d (%s): %s", w.ID(), d.windowKind(w), what)
+			d.debugf("window %d (%s): %s", w.ID(), kind, what)
 		})
 	}
-}
-
-// windowKind names w for the trace: the main window or another one.
-func (d *desktop) windowKind(w *application.WebviewWindow) string {
-	if w == d.mainWebview() {
-		return "main"
-	}
-	return "other"
 }

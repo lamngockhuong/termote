@@ -213,6 +213,8 @@ type desktop struct {
 	debugApplied bool
 	debugOn      bool
 	debugWake    chan struct{}
+	// mainSeen: the first window created, the main one, was traced.
+	mainSeen atomic.Bool
 
 	win   *application.WebviewWindow
 	proxy *core.Proxy

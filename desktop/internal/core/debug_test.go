@@ -2,6 +2,8 @@ package core
 
 import (
 	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -171,5 +173,54 @@ func TestDebugEnds(t *testing.T) {
 	}
 	if got := (AppSettings{Debug: true, DebugSince: now.Unix()}).DebugEnds(); !got.Equal(now.Add(DebugMaxAge)) {
 		t.Fatalf("%v", got)
+	}
+}
+
+// A setting past its age that cannot be saved off reads as off from then
+// on, even when the clock goes back into its day; a later call saves it,
+// and a setting turned on again meanwhile is never turned off.
+func TestSettingsDebugRetiredUnsaved(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("a read-only folder needs a Unix user")
+	}
+	dir := filepath.Join(t.TempDir(), "cfg")
+	s := NewSettingsStore(dir)
+	now := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
+	if err := s.SetDebug(true, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	if expired, err := s.ExpireDebug(now.Add(DebugMaxAge)); expired || err == nil {
+		t.Fatalf("saved: %v %v", expired, err)
+	}
+	if LoadSettings(dir).App.DebugSince != now.Unix() {
+		t.Fatal("the file changed")
+	}
+	if a := s.App(); a.Debug || a.DebugOn(now.Add(time.Hour)) || !a.DebugEnds().IsZero() {
+		t.Fatalf("still on: %+v", a)
+	}
+	// The clock back in its day: still off, and saved again.
+	if expired, err := s.ExpireDebug(now.Add(time.Hour)); expired || err == nil {
+		t.Fatalf("not tried again: %v %v", expired, err)
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if expired, err := s.ExpireDebug(now.Add(time.Hour)); !expired || err != nil {
+		t.Fatalf("not saved: %v %v", expired, err)
+	}
+	if LoadSettings(dir).App.Debug {
+		t.Fatal("still on in the file")
+	}
+	// Turned on again: a new choice, not the retired one.
+	later := now.Add(2 * DebugMaxAge)
+	if err := s.SetDebug(true, later); err != nil {
+		t.Fatal(err)
+	}
+	if !s.App().DebugOn(later) {
+		t.Fatal("a new choice read as off")
 	}
 }

@@ -55,6 +55,9 @@ func debugWait(a core.AppSettings, now time.Time) time.Duration {
 // whether or not the file could be written: a setting past its age is read
 // as off anyway.
 func (d *desktop) checkDebug(now time.Time) {
+	// A timer's time is when it fired: a check that waited since must not
+	// take a later choice as being ahead of the clock.
+	now = laterNow(now)
 	d.expireDebug(now)
 	d.applyDebugAt(now)
 }
@@ -77,10 +80,19 @@ func (d *desktop) expireDebug(now time.Time) bool {
 // timer is set again.
 func (d *desktop) applyDebug() { d.applyDebugAt(time.Now()) }
 
-// applyDebugAt is applyDebug at now.
+// laterNow is now, or the clock when it is later.
+func laterNow(now time.Time) time.Time {
+	if c := time.Now(); c.After(now) {
+		return c
+	}
+	return now
+}
+
+// applyDebugAt is applyDebug at now (the clock when that is later).
 func (d *desktop) applyDebugAt(now time.Time) {
 	d.debugMu.Lock()
 	defer d.debugMu.Unlock()
+	now = laterNow(now)
 	d.setDebugLocked(core.DebugSource(d.debugLaunch, d.settings.App(), now) != core.DebugOff)
 	select {
 	case d.debugWake <- struct{}{}:

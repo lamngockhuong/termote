@@ -155,6 +155,9 @@ func appLogPage(lang string, text AppLogText, failed bool) string {
 	switch {
 	case failed:
 		b.WriteString(`<p role="alert">` + tr("appLog.failed") + `</p>`)
+	case text.Text == "" && text.Cut:
+		// Its end is one line longer than what is read.
+		b.WriteString(`<p>` + tr("appLog.cut") + `</p>`)
 	case text.Text == "":
 		b.WriteString(`<p>` + tr("appLog.empty") + `</p>`)
 	default:

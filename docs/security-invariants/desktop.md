@@ -714,7 +714,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
 - **Desktop debug mode** (`desktop/internal/core/debug.go`, `desktop/debug.go`, the Desktop app settings'
   `debug`): debug mode lowers Wails' level to Debug (still only messages starting with `tray`, through the
   Desktop app log's filter and its dropped attributes; the pinned fork has none yet, they come with its update) and writes the app's own trace of the tray's left click, a menu rebuild's wait, and a window shown,
-  hidden, focused, minimised or closing: a window's id and kind (`main` or `other`), a duration, never a title,
+  hidden, focused, minimised or closing (a hook set before the one that may cancel the close, `TestWindowClosingTracedBeforeCancel`): a window's id and kind (`main` or `other`, fixed when it is created), a duration, never a title,
   a URL, a path or text, and every line still passes `ScrubLogLine` (`TestDebugTraceKeepsNoPayload`, with a
   marker in a window title, clipboard text and a request query). The trace is handed to a goroutine through a
   queue of 256 lines that never waits (a full queue drops the line and the next line written says how many),
@@ -723,8 +723,11 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   It is on while the setting is, which turns itself off 24 h after it was turned on (`debugSince`, Go's own: the
   page cannot set it, 400 `bad_settings`; one more than a minute ahead of the clock counts as expired; checked at
   start, by a timer when it ends and at least every hour, and the running app turns debug mode off then even when
-  the file cannot be written; read and applied under one lock; `TestSettingsDebugExpires`, `TestAppSettingsDebug`,
-  `TestDebugExpiresWhileRunningUnwritable`, `TestDebugWait`), or for one run with
+  the file cannot be written: the store then reads that setting as off for the run, the clock set back
+  included, and saves it off at the next hourly check; read and applied under one lock, at the clock's time when a
+  check's is behind, and expiry turns off only the setting it checked; `TestSettingsDebugExpires`,
+  `TestSettingsDebugRetiredUnsaved`, `TestAppSettingsDebug`, `TestDebugExpiresWhileRunningUnwritable`,
+  `TestDebugCheckWithAStaleTime`, `TestDebugWait`), or for one run with
   `TERMOTE_DESKTOP_DEBUG=1` (removed from the environment once read, so no child inherits it) or `--debug`,
   taken only when no argument is a `termote://` link, beside which a link is no link either (`TestDebugLaunch`).
   The log's first line says how it is on (`debug=off|setting|env|flag`), and the settings' `debugRun` (`env`,

@@ -145,6 +145,10 @@ func TestAppLogViewPage(t *testing.T) {
 	if body := do(h, http.MethodGet, AppLogViewPath, nil, nil).Body.String(); !strings.Contains(body, NativeText("en", "appLog.empty")) {
 		t.Errorf("empty: %s", body)
 	}
+	// A log whose end is one line longer than what is read is cut, not empty.
+	if p := appLogPage("en", AppLogText{Cut: true}, false); !strings.Contains(p, NativeText("en", "appLog.cut")) || strings.Contains(p, NativeText("en", "appLog.empty")) {
+		t.Errorf("cut, no line: %s", p)
+	}
 	if p := appLogPage("vi", AppLogText{Text: "x\n", Cut: true}, false); !strings.Contains(p, NativeText("vi", "appLog.cut")) || !strings.Contains(p, `lang="vi"`) {
 		t.Errorf("cut: %s", p)
 	}

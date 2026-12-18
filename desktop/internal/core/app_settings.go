@@ -97,7 +97,16 @@ func CloseAvailable(goos string, tray bool) bool {
 }
 
 // App reads the app's settings.
-func (s *SettingsStore) App() AppSettings { return s.Load().App }
+// A debug setting turned off past its age but not saved reads as off.
+func (s *SettingsStore) App() AppSettings {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a := LoadSettings(s.dir).App
+	if a.Debug && s.debugRetired != 0 && a.DebugSince == s.debugRetired {
+		a.Debug, a.DebugSince = false, 0
+	}
+	return a
+}
 
 // SetCloseToBackground keeps whether closing the main window hides it.
 func (s *SettingsStore) SetCloseToBackground(on bool) error {
@@ -167,17 +176,25 @@ func (s *SettingsStore) SetDebug(on bool, now time.Time) error {
 }
 
 // ExpireDebug turns the debug setting off when it was on for DebugMaxAge
-// at now: expired is true when it did.
+// at now, or is one it turned off without saving: expired is true when it
+// saved that. It turns off only the setting it checked, never one turned on
+// again meanwhile. Not saved, the setting stays in the file but App reads
+// it as off; a later call saves it again.
 func (s *SettingsStore) ExpireDebug(now time.Time) (expired bool, err error) {
-	if a := s.App(); !a.Debug || a.DebugOn(now) {
+	s.mu.Lock()
+	a, retired := LoadSettings(s.dir).App, s.debugRetired
+	s.mu.Unlock()
+	if !a.Debug || (a.DebugSince != retired && a.DebugOn(now)) {
 		return false, nil
 	}
+	since := a.DebugSince
 	err = s.change(func(st *Settings) {
-		if st.App.Debug && !st.App.DebugOn(now) {
+		if st.App.Debug && st.App.DebugSince == since {
 			st.App.Debug, st.App.DebugSince, expired = false, 0, true
+			// change holds mu.
+			s.debugRetired = since
 		}
 	})
-	// Not saved: still on in the file, read as off past its age anyway.
 	return expired && err == nil, err
 }
 
