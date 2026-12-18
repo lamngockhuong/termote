@@ -22,8 +22,8 @@ sees its host name, user or key.
 | --------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `termote machine add/list/remove/status/update/import --herdr/user-key/ssh-hosts` | The machine's owner                 | `server/cli_machine.go:42`                                                                                                                                                                             |
 | `termote bridge`                                                                  | Termote's key on the other computer | The SSH forced command; never typed by hand (`server/cli_bridge.go:18`)                                                                                                                                |
-| `GET /api/mux/machines`                                                           | Any signed-in client                | Machines with status and agents (`server/machine_routes.go:205`)                                                                                                                                       |
-| `POST /api/mux/machines/reload`                                                   | The CLI over the local socket       | Reads `machines.json` again (`server/machine_routes.go:220`)                                                                                                                                           |
+| `GET /api/mux/machines`                                                           | Any signed-in client                | Machines with status and agents (`server/machine_routes.go:211`)                                                                                                                                       |
+| `POST /api/mux/machines/reload`                                                   | The CLI over the local socket       | Reads `machines.json` again (`server/machine_routes.go:226`)                                                                                                                                           |
 | `/api/machines/{id}/mux/*`                                                        | The PWA with a machine open         | Only the routes in the allowlist `machineRouteRe` are forwarded to that machine's `/api/mux/*` (`server/machine_proxy.go:21-29`, `server/machine_proxy.go:43-60`)                                      |
 | Sidebar **Machines**, `?machine=<id>`                                             | Any signed-in client                | Status dot, busy agents, switch (`pwa/src/components/sidebar-machines.tsx:92`, `pwa/src/utils/api-base.ts:45`)                                                                                         |
 | Settings > Machines (desktop app)                                                 | Desktop app user                    | See [desktop-app.md](desktop-app.md)                                                                                                                                                                   |
@@ -100,17 +100,28 @@ Used by the desktop app and by scripts that want to see every question first (`s
 
 | Status         | When                                                                                                                                   | Citation                                                                                        |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `connecting`   | Not tried yet                                                                                                                          | `server/machine_link.go:39`                                                                     |
-| `online`       | It answers                                                                                                                             | `server/machine_conn.go:36`                                                                     |
-| `unauthorized` | Termote's key is refused                                                                                                               | `server/machine_conn.go:38`                                                                     |
-| `hostkey`      | The host key is not the saved one                                                                                                      | `server/machine_conn.go:40`                                                                     |
-| `incompatible` | Different API versions, or no bridge greeting: a key without the forced command, a Termote too old to bridge, or a first line too long | `server/machine_conn.go:42`, `server/machine_conn.go:164-168`, `server/machine_conn.go:247-262` |
-| `offline`      | Anything else, no Termote server running there included                                                                                | `server/machine_conn.go:44`                                                                     |
+| `connecting`   | Not tried yet                                                                                                                          | `server/machine_link.go:40`                                                                     |
+| `online`       | It answers                                                                                                                             | `server/machine_conn.go:39`                                                                     |
+| `unauthorized` | Termote's key is refused                                                                                                               | `server/machine_conn.go:41`                                                                     |
+| `hostkey`      | The host key is not the saved one                                                                                                      | `server/machine_conn.go:43`                                                                     |
+| `incompatible` | Different API versions, or no bridge greeting: a key without the forced command, a Termote too old to bridge, or a first line too long | `server/machine_conn.go:45`, `server/machine_conn.go:167-171`, `server/machine_conn.go:250-265` |
+| `offline`      | Anything else, no Termote server running there included                                                                                | `server/machine_conn.go:47`                                                                     |
 
 After a failure the next try waits 5 seconds, doubling up to 5 minutes; requests meanwhile fail at once
-(`server/machine_link.go:45`, `server/machine_link.go:268`). The sidebar shows an unknown status as
-`offline` and, under a machine that cannot be reached, its status and a hint
-(`pwa/src/components/sidebar-machines.tsx:52`, `pwa/src/components/sidebar-machines.tsx:283`).
+(`server/machine_link.go:46`, `server/machine_link.go:350`). A change of status is logged with ssh's
+stderr; the same status again is logged as `still <status>` at most every 10 minutes, and always after a
+retry (`server/machine_link.go:53`, `server/machine_link.go:413`). The sidebar shows an unknown status as
+`offline` and, under a machine that cannot be reached, its status, a hint and a Retry button (none for a
+view-only device); Settings > Machines offers Retry beside a machine not online. Both call
+`POST /api/mux/machines/retry`, which tries the machine once at once, whatever the backoff (also one
+another request's failure set meanwhile), its apiVersion compared again, up to 15 s, and answers that
+try's own status; it never writes the snapshot other clients see, which the poller reads at its next
+round. A record removed or replaced connects no more, with or without a master: reload retires its link
+before it closes its connections, and a master is registered, reused and forgotten only for the record
+that started it, so none outlives a machine removed or replaced during a retry or a poll, and a replaced
+record never stops its replacement's (`server/machine_link.go:413`,
+`server/machine_routes.go:257`,
+`pwa/src/components/sidebar-machines.tsx:305`, `pwa/src/components/machines-section.tsx:299`).
 
 ### List, status, remove, import
 
@@ -120,7 +131,7 @@ After a failure the next try waits 5 seconds, doubling up to 5 minutes; requests
   line from that computer over the user's ssh, never for a Windows machine (`--yes` removes,
   `--keep-remote-key` keeps), then forgets
   its host key (`server/cli_machine.go:629`, `server/cli_machine.go:656`, `server/cli_machine.go:663`).
-  Reload also drops the jobs of removed machines (`server/machine_routes.go:240`).
+  Reload also drops the jobs of removed machines (`server/machine_routes.go:246`).
 - `machine import --herdr` reads `herdr machine list --json`, asks about each alias, and runs the add for
   each one agreed (`server/cli_machine.go:783`).
 
@@ -138,14 +149,14 @@ It warns when the machine is now newer than this Termote or on another API versi
 ## States
 
 N/A as a diagram: a machine record has no lifecycle beyond saved or removed; the link status above
-changes on each connection attempt (`server/machine_link.go:268`, `server/machine_link.go:289`).
+changes on each connection attempt (`server/machine_link.go:350`, `server/machine_link.go:390`).
 
 ## Permissions
 
 | Role                       | May                                                    | May not                                                                                                          |
 | -------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | The CLI (server's OS user) | Add, remove, update, reload machines                   | N/A                                                                                                              |
-| Full client in the PWA     | List machines, open one and act there with a full role | Add or remove a machine (`server/machine_routes.go:226`)                                                         |
+| Full client in the PWA     | List machines, open one and act there with a full role | Add or remove a machine (`server/machine_routes.go:232`)                                                         |
 | View-only device           | List machines, open one with a view role there         | Any write on the machine (`server/machine_proxy.go:311`)                                                         |
 | Another Termote (bridge)   | What its forwarded role allows here                    | Sign-in, pairing, sign-ins, push, alerts, proposals: 403 `machine_forbidden` (`server/bridge_socket.go:109-142`) |
 
@@ -160,7 +171,7 @@ changes on each connection attempt (`server/machine_link.go:268`, `server/machin
 | Alias or label already added                  | "a machine named … is already added (remove it first: …)" (`server/cli_machine.go:141-145`)                                                                              |
 | No `ssh` or `ssh-keygen` on PATH              | "… was not found: install the OpenSSH client" (`server/cli_machine.go:149-153`)                                                                                          |
 | Unknown id or label                           | "no machine … (list them: termote machine list)" (`server/cli_machine.go:647`)                                                                                           |
-| Reload not from the local socket              | `cli_only` (`server/machine_routes.go:227`)                                                                                                                              |
+| Reload not from the local socket              | `cli_only` (`server/machine_routes.go:233`)                                                                                                                              |
 | Flags that do not go together                 | `server/cli_machine_consent.go:138`                                                                                                                                      |
 
 ## Data touched
@@ -174,7 +185,7 @@ changes on each connection attempt (`server/machine_link.go:268`, `server/machin
 ## Known limits
 
 - A Termote in container mode cannot be reached as a machine; the add warns when the remote Termote has no saved config (`server/cli_machine.go:218`).
-- At most 16 ssh connections per machine (`server/machine_link.go:50`).
+- At most 16 ssh connections per machine (`server/machine_link.go:56`).
 - A Windows machine's key line names one version's `termote.exe`, so after an update there it is added
   again (`website/src/content/docs/usage/machines.mdx:176`).
 
@@ -183,7 +194,7 @@ changes on each connection attempt (`server/machine_link.go:268`, `server/machin
   (`pwa/src/components/sidebar-machines.tsx:34-41`, `pwa/src/i18n/messages/en/shell.ts:364-369`).
 - Only the API version is enforced, not the release: the add warns on another API version, and the health
   check and the link fail only on it (`server/cli_machine.go:220-221`, `server/cli_machine.go:573-574`,
-  `server/machine_link.go:225-228`).
+  `server/machine_link.go:259-261`).
 
 ## Open questions
 

@@ -28,9 +28,10 @@ import (
 type machineDialer interface {
 	dial(ctx context.Context, m machineRecord) (net.Conn, string, error)
 	// idle stops what keeps a machine reachable without a client (a
-	// master), forget stops it for a machine removed.
+	// master); forget stops it for a record removed or replaced, never
+	// what a newer record of the same machine started.
 	idle(id string)
-	forget(id string)
+	forget(m machineRecord)
 	stop()
 }
 
@@ -45,6 +46,11 @@ var (
 	machineBackoffMin = 5 * time.Second
 	machineBackoffMax = 5 * time.Minute
 )
+
+// machineRepeatLogEvery bounds how often a machine that keeps failing with
+// the same status writes why to the log: a change of status is always
+// written, and so is the first failure after retryNow.
+var machineRepeatLogEvery = 10 * time.Minute
 
 // machineMaxConns bounds the connections (ssh processes) open to a machine.
 const machineMaxConns = 16
@@ -145,10 +151,21 @@ type machineLink struct {
 	// version is the machine's Termote release, from the greeting of the
 	// last connection; "" while it is not online, so a stale one never
 	// shows.
-	version  string
-	backoff  time.Duration
-	nextTry  time.Time
-	checked  bool // health compared since the last failure
+	version string
+	backoff time.Duration
+	nextTry time.Time
+	checked bool // health compared since the last failure
+	// retired: its record was removed or replaced; it connects no more,
+	// and a connection made meanwhile is closed (reload's closeAll).
+	retired bool
+	// life ends when the link retires (endLife): a dial in flight,
+	// waiting for the bridge's greeting, ends with it.
+	life    context.Context
+	endLife context.CancelFunc
+	// logged is when the last failure was written to the log; logNext
+	// writes the next one whatever its status (a retry asked for).
+	logged   time.Time
+	logNext  bool
 	lastUsed time.Time
 	// active counts the requests and streams forwarded to the machine now:
 	// a machine in use is never idle, even on pooled connections.
@@ -173,6 +190,21 @@ func (c *linkConn) Close() error {
 		c.l.mu.Unlock()
 	})
 	return c.Conn.Close()
+}
+
+// retire marks the link's record removed or replaced, before closeAll.
+func (l *machineLink) retire() {
+	l.mu.Lock()
+	l.retired = true
+	l.mu.Unlock()
+	l.endLife()
+}
+
+// isRetired reports whether the link retired.
+func (l *machineLink) isRetired() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.retired
 }
 
 // closeAll closes every connection open to the machine.
@@ -206,6 +238,7 @@ func (l *machineLink) end() {
 
 func newMachineLink(rec machineRecord, d machineDialer) *machineLink {
 	l := &machineLink{rec: rec, dialer: d, status: machineConnecting, conns: map[*linkConn]struct{}{}}
+	l.life, l.endLife = context.WithCancel(context.Background())
 	l.transport = linkTransport{&http.Transport{
 		DialContext:         func(ctx context.Context, _, _ string) (net.Conn, error) { return l.dial(ctx) },
 		MaxConnsPerHost:     machineMaxConns,
@@ -234,17 +267,42 @@ func (l *machineLink) dial(ctx context.Context) (net.Conn, error) {
 		l.mu.Unlock()
 		return nil, err
 	}
-	checked := l.checked
 	l.mu.Unlock()
+	return l.connect(ctx, false)
+}
+
+// connect opens a bridge connection whatever the backoff, comparing the
+// machine's apiVersion first when it was not since the last failure. A
+// failure is written to the log when logIt (a retry's own), else as fail
+// decides.
+func (l *machineLink) connect(ctx context.Context, logIt bool) (net.Conn, error) {
+	l.mu.Lock()
+	checked, retired := l.checked, l.retired
+	l.mu.Unlock()
+	if retired {
+		return nil, errMachineRetired
+	}
+	// The dials and the health check end when the request does, or when
+	// the link retires.
+	ctx, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(l.life, cancel)
+	defer func() {
+		stop()
+		cancel()
+	}()
 	if !checked {
 		conn, stderr, err := l.dialer.dial(ctx, l.rec)
 		if err == nil {
-			err = checkMachineHealth(ctx, conn)
-			conn.Close()
+			// Tracked like any other, so a reload retiring the link
+			// closes it during the check too.
+			var tc *linkConn
+			if tc, err = l.track(conn); err == nil {
+				err = checkMachineHealth(ctx, tc)
+				tc.Close()
+			}
 		}
 		if err != nil {
-			l.fail(err, stderr)
-			return nil, err
+			return nil, l.connectFailed(err, stderr, logIt)
 		}
 		l.mu.Lock()
 		l.checked = true
@@ -252,12 +310,36 @@ func (l *machineLink) dial(ctx context.Context) (net.Conn, error) {
 	}
 	conn, stderr, err := l.dialer.dial(ctx, l.rec)
 	if err != nil {
-		l.fail(err, stderr)
+		return nil, l.connectFailed(err, stderr, logIt)
+	}
+	tc, err := l.track(conn)
+	if err != nil {
 		return nil, err
 	}
 	l.succeed(connBridgeVersion(conn))
+	return tc, nil
+}
+
+// connectFailed records a failed connection and names it: a link retired
+// meanwhile (its dial cancelled, or its master stopped) failed for that.
+func (l *machineLink) connectFailed(err error, stderr string, logIt bool) error {
+	if l.isRetired() {
+		return errMachineRetired
+	}
+	l.failLogged(err, stderr, logIt)
+	return err
+}
+
+// track adds conn to the link's connections, which reload's closeAll
+// closes; a link retired meanwhile closes it at once instead.
+func (l *machineLink) track(conn net.Conn) (*linkConn, error) {
 	tc := &linkConn{Conn: conn, l: l}
 	l.mu.Lock()
+	if l.retired {
+		l.mu.Unlock()
+		conn.Close()
+		return nil, errMachineRetired
+	}
 	l.conns[tc] = struct{}{}
 	l.mu.Unlock()
 	return tc, nil
@@ -265,16 +347,35 @@ func (l *machineLink) dial(ctx context.Context) (net.Conn, error) {
 
 // fail records a failed connection: the status, ssh's stderr in the log
 // (never in a client's answer) and the next try.
-func (l *machineLink) fail(err error, stderr string) {
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+func (l *machineLink) fail(err error, stderr string) { l.failLogged(err, stderr, false) }
+
+// failLogged is fail, writing the failure to the log whatever came before
+// when logIt.
+func (l *machineLink) failLogged(err error, stderr string, logIt bool) {
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, errMachineRetired) {
 		return
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if l.retired {
+		// A reload stopping its master fails what was in flight: no
+		// failure of the machine.
+		return
+	}
 	status := machineStatus(err)
-	if status != l.status {
+	now := time.Now()
+	write := true
+	switch {
+	case status != l.status:
 		log.Printf("machine %s: %s", l.rec.Label, status)
+	case logIt || l.logNext || now.Sub(l.logged) >= machineRepeatLogEvery:
+		log.Printf("machine %s: still %s", l.rec.Label, status)
+	default:
+		write = false
+	}
+	if write {
 		logSSHStderr(l.rec.Label, stderr)
+		l.logged, l.logNext = now, false
 	}
 	l.status, l.err, l.checked, l.version = status, err, false, ""
 	if l.backoff == 0 {
@@ -305,10 +406,30 @@ func (l *machineLink) onlineVersion() string {
 	return l.version
 }
 
-// retryNow drops the backoff, so the next request tries again.
+// retry tries the machine once now, as a user asked: whatever the backoff,
+// even one a failure of another request set meanwhile, its apiVersion
+// compared again and its failure written to the log. The answer is this
+// try's own: nil once a connection was made (closed again at once).
+func (l *machineLink) retry(ctx context.Context) error {
+	// In use meanwhile: the janitor stops no master it starts.
+	l.begin()
+	defer l.end()
+	l.mu.Lock()
+	l.nextTry, l.checked = time.Time{}, false
+	l.mu.Unlock()
+	c, err := l.connect(ctx, true)
+	if err == nil {
+		c.Close()
+	}
+	return err
+}
+
+// retryNow drops the backoff, so the next request tries again, and has its
+// failure written to the log.
 func (l *machineLink) retryNow() {
 	l.mu.Lock()
 	l.nextTry = time.Time{}
+	l.logNext = true
 	l.mu.Unlock()
 }
 
@@ -398,10 +519,19 @@ func (mm *machineManager) reload() error {
 	// Stopping an ssh takes up to a second: never while the list is held
 	// (the snapshot reads it).
 	for _, l := range dropped {
+		l.retire()
 		l.closeAll()
-		mm.dialer.forget(l.rec.ID)
+		mm.dialer.forget(l.rec)
 	}
 	return nil
+}
+
+// isCurrent reports whether rec is the stored record of its machine.
+func (mm *machineManager) isCurrent(rec machineRecord) bool {
+	mm.mu.Lock()
+	defer mm.mu.Unlock()
+	l := mm.links[rec.ID]
+	return l != nil && l.rec == rec
 }
 
 // link is the machine with id, or nil.
@@ -483,13 +613,22 @@ type sshDialer struct {
 
 	mu      sync.Mutex
 	masters map[string]*sshProc
+	// masterRec is the record each master was started for.
+	masterRec map[string]machineRecord
 	// starting serialises a machine's master start, without holding up
-	// the other machines.
-	starting map[string]*sync.Mutex
+	// the other machines: a one-slot channel, so a wait for it ends with
+	// its request.
+	starting map[string]chan struct{}
+	// current reports whether a record is still the stored one (nil:
+	// always). A master is registered only for a current record, checked
+	// under mu: reload replaces the link before it forgets the old one's
+	// master, so a master started for a record removed or replaced
+	// meanwhile is either forgotten by that reload or never registered.
+	current func(machineRecord) bool
 }
 
 func newSSHDialer(paths sshPaths, ctlDir string) *sshDialer {
-	d := &sshDialer{paths: paths, masters: map[string]*sshProc{}, starting: map[string]*sync.Mutex{}}
+	d := &sshDialer{paths: paths, masters: map[string]*sshProc{}, masterRec: map[string]machineRecord{}, starting: map[string]chan struct{}{}}
 	if runtime.GOOS != "windows" {
 		d.ctlDir = ctlDir
 		// macOS has no Pdeathsig: masters a server killed hard left
@@ -538,6 +677,9 @@ func (d *sshDialer) dial(ctx context.Context, m machineRecord) (net.Conn, string
 		if stderr, err := d.ensureMaster(ctx, m, ctl); err != nil {
 			return nil, stderr, err
 		}
+	} else if !d.isCurrent(m) {
+		// Without a master (Windows): no ssh for a retired record.
+		return nil, "", errMachineRetired
 	}
 	return dialMachineSSH(ctx, sshBridgeArgv(d.paths, m, ctl))
 }
@@ -548,20 +690,33 @@ func (d *sshDialer) ensureMaster(ctx context.Context, m machineRecord, ctl strin
 	d.mu.Lock()
 	start := d.starting[m.ID]
 	if start == nil {
-		start = &sync.Mutex{}
+		start = make(chan struct{}, 1)
 		d.starting[m.ID] = start
 	}
 	d.mu.Unlock()
-	start.Lock()
-	defer start.Unlock()
+	select {
+	case start <- struct{}{}:
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+	defer func() { <-start }()
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	d.mu.Lock()
-	p := d.masters[m.ID]
+	if d.current != nil && !d.current(m) {
+		d.mu.Unlock()
+		return "", errMachineRetired
+	}
+	p, rec := d.masters[m.ID], d.masterRec[m.ID]
 	d.mu.Unlock()
 	if p != nil {
-		if !p.exited(0) && socketAnswers(ctl) {
+		// Reused for its own record only: another one's (a record this one
+		// replaced) is stopped, as reload's forget of it would.
+		if rec == m && !p.exited(0) && socketAnswers(ctl) {
 			return "", nil
 		}
-		d.forget(m.ID)
+		d.stopMaster(m.ID)
 	}
 	if fileExists(ctl) {
 		exit := sshMasterExitArgv(d.paths, m, ctl)
@@ -593,9 +748,22 @@ func (d *sshDialer) ensureMaster(ctx context.Context, m machineRecord, ctl strin
 		}
 	}
 	d.mu.Lock()
-	d.masters[m.ID] = p
+	if d.current != nil && !d.current(m) {
+		d.mu.Unlock()
+		p.stop()
+		return "", errMachineRetired
+	}
+	d.masters[m.ID], d.masterRec[m.ID] = p, m
 	d.mu.Unlock()
 	return "", nil
+}
+
+// isCurrent reports whether m is still the stored record (always without
+// current).
+func (d *sshDialer) isCurrent(m machineRecord) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.current == nil || d.current(m)
 }
 
 // socketAnswers reports whether a Unix socket at path takes a connection.
@@ -608,13 +776,28 @@ func socketAnswers(path string) bool {
 	return true
 }
 
-func (d *sshDialer) idle(id string) { d.forget(id) }
+func (d *sshDialer) idle(id string) { d.stopMaster(id) }
 
-// forget stops the master of id.
-func (d *sshDialer) forget(id string) {
+// forget stops the master of record m: one a newer record of the machine
+// started is not its to stop.
+func (d *sshDialer) forget(m machineRecord) { d.stopMasterOf(m.ID, &m) }
+
+// stopMaster stops the master of machine id, whatever its record.
+func (d *sshDialer) stopMaster(id string) { d.stopMasterOf(id, nil) }
+
+// stopMasterOf stops the master of id, when rec is nil or the record it was
+// started for, in one hold of mu.
+func (d *sshDialer) stopMasterOf(id string, rec *machineRecord) {
 	d.mu.Lock()
+	if rec != nil {
+		if r, ok := d.masterRec[id]; ok && r != *rec {
+			d.mu.Unlock()
+			return
+		}
+	}
 	p := d.masters[id]
 	delete(d.masters, id)
+	delete(d.masterRec, id)
 	d.mu.Unlock()
 	if p != nil {
 		p.stop()
@@ -629,6 +812,6 @@ func (d *sshDialer) stop() {
 	}
 	d.mu.Unlock()
 	for _, id := range ids {
-		d.forget(id)
+		d.stopMaster(id)
 	}
 }

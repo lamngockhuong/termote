@@ -114,6 +114,7 @@ const setupFollows = vi.hoisted(
       end: (run: import('./hooks/use-mux-api').SetupRunRef) => void
     }>,
 )
+const mockRetryMachine = vi.fn(async (_id: string) => 'online')
 const mockRunTermoteUpdate = vi.fn(
   async (
     _paneId: string,
@@ -154,6 +155,7 @@ vi.mock('./utils/desktop-update', async (orig) => ({
 vi.mock('./hooks/use-mux-api', async (orig) => ({
   ...(await orig<typeof import('./hooks/use-mux-api')>()),
   runTermoteUpdate: (paneId: string) => mockRunTermoteUpdate(paneId),
+  retryMachine: (id: string) => mockRetryMachine(id),
   runMuxUpdate: (paneId: string) => mockRunMuxUpdate(paneId),
   fetchSettingsProposal: () => mockFetchSettingsProposal(),
   getWorktreeSetupProposal: () => mockGetSetupProposal(),
@@ -3996,6 +3998,62 @@ describe('App', () => {
         mockMachines = []
         mockLatestRelease = null
         mockSwitchMachine.mockClear()
+      }
+    })
+
+    it('retries a machine that failed, reading the list again', async () => {
+      const pi = '1123456789abcdef'
+      mockMachines = [{ id: pi, label: 'Pi', status: 'offline' }]
+      const changed = vi.fn()
+      window.addEventListener('termote:machines-changed', changed)
+      try {
+        const { unmount } = render(<App />)
+        const name = 'Try connecting to Pi again now'
+        await act(async () => {
+          fireEvent.click(await screen.findByRole('button', { name }))
+        })
+        expect(mockRetryMachine).toHaveBeenCalledWith(pi)
+        expect(changed).toHaveBeenCalledTimes(1)
+        expect(screen.queryByTestId('toast')).toBeNull()
+        // A failed request says so; a view-only refusal is said elsewhere
+        mockRetryMachine.mockRejectedValueOnce(new Error('down'))
+        await act(async () => {
+          fireEvent.click(screen.getByRole('button', { name }))
+        })
+        const toast = await screen.findByTestId('toast')
+        expect(toast).toHaveTextContent(
+          'Could not ask Termote to retry the machine',
+        )
+        expect(toast).toHaveAttribute('data-variant', 'danger')
+        expect(changed).toHaveBeenCalledTimes(2)
+        unmount()
+        mockRetryMachine.mockRejectedValueOnce(
+          new RequestError(403, 'view_only', 'view-only device'),
+        )
+        const again = render(<App />)
+        await act(async () => {
+          fireEvent.click(await screen.findByRole('button', { name }))
+        })
+        expect(screen.queryByTestId('toast')).toBeNull()
+        again.unmount()
+        // A view-only device gets no button
+        const base = mockUseLocalSessions()
+        mockUseLocalSessions.mockReturnValueOnce({
+          ...base,
+          mux: { ...base.mux, caps: { ...base.mux.caps, role: 'view' } },
+        } as any)
+        const view = render(<App />)
+        expect(
+          await screen.findByText(
+            'Offline. Check it with: termote machine status',
+          ),
+        ).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name })).toBeNull()
+        view.unmount()
+      } finally {
+        window.removeEventListener('termote:machines-changed', changed)
+        mockMachines = []
+        mockRetryMachine.mockClear()
       }
     })
 

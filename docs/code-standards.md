@@ -296,7 +296,8 @@ pnpm test:e2e:ui                  # Run e2e tests with UI debugger
 
 - Return JSON errors with `jsonError(w, msg, code)`
 - Validate all user inputs before passing to `exec.Command`
-- Handle JSON decode errors explicitly (`decodeJSON` in `mux.go`)
+- Handle JSON decode errors explicitly (`decodeJSON` in `mux.go`): its limit covers the whole body, one JSON
+  value with nothing after it but whitespace (`decodeJSONMax` answers 400 otherwise)
 
 ## Shell Script Standards
 

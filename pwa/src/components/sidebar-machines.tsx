@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronRight,
   Monitor,
+  RotateCw,
   Server,
 } from 'lucide-react'
 import {
@@ -86,6 +87,8 @@ interface Props {
   onOpenWindow?: (id: string, e: OpenWindowEvent) => void
   // Opens Settings > About on a machine (its update badge)
   onOpenUpdates?: (id: string) => void
+  // Tries a machine that failed again at once (none for a view-only device)
+  onRetry?: (id: string) => Promise<void>
 }
 
 // The sidebar's Machines: this machine first, then each machine this server
@@ -105,10 +108,25 @@ export function SidebarMachines({
   onSelect,
   onOpenWindow,
   onOpenUpdates,
+  onRetry,
 }: Props) {
   const { t } = useT()
   const { latest } = useUpdateCheck()
   const [collapsed, setCollapsed] = useState(false)
+  // The machines being tried again (their button disabled meanwhile)
+  const [retrying, setRetrying] = useState<ReadonlySet<string>>(new Set())
+  const retry = async (run: (id: string) => Promise<void>, id: string) => {
+    setRetrying((s) => new Set(s).add(id))
+    try {
+      await run(id)
+    } finally {
+      setRetrying((s) => {
+        const next = new Set(s)
+        next.delete(id)
+        return next
+      })
+    }
+  }
   // The row whose menu is open, and the point it was right clicked at
   const [menu, setMenu] = useState<{
     id: string
@@ -279,9 +297,35 @@ export function SidebarMachines({
                   )}
                 </div>
                 {failed && (
-                  <p className="m-0 pb-1 pl-8 pr-2 text-[12px] text-fg-muted">
-                    {t(STATUS_LABEL[status])}. {t('shell.machines.hint')}
-                  </p>
+                  <div className="flex min-w-0 items-start gap-1 pb-1 pl-8 pr-1">
+                    <p className="m-0 min-w-0 flex-1 text-[12px] text-fg-muted">
+                      {t(STATUS_LABEL[status])}. {t('shell.machines.hint')}
+                    </p>
+                    {onRetry && (
+                      <button
+                        type="button"
+                        disabled={retrying.has(m.id)}
+                        aria-busy={retrying.has(m.id) || undefined}
+                        aria-label={t('shell.machines.retryNamed', { label })}
+                        title={t('shell.machines.retryNamed', { label })}
+                        onClick={() => void retry(onRetry, m.id)}
+                        className={`flex h-6 shrink-0 items-center gap-1 rounded-control px-1.5 text-[12px] text-fg hover:bg-surface-raised disabled:opacity-60 pointer-coarse:h-touch ${ROW_PRESS} ${FOCUS_RING}`}
+                      >
+                        <RotateCw
+                          size={12}
+                          aria-hidden="true"
+                          className={
+                            retrying.has(m.id)
+                              ? 'motion-safe:animate-spin'
+                              : undefined
+                          }
+                        />
+                        {retrying.has(m.id)
+                          ? t('shell.machines.retrying')
+                          : t('shell.machines.retry')}
+                      </button>
+                    )}
+                  </div>
                 )}
               </li>
             )

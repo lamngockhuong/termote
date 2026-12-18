@@ -126,7 +126,10 @@ termote machine status                  # what the running server sees: online, 
 | Another Termote release | The two Termotes speak different API versions | Update both to the same release ([`termote machine update`](#update-a-machine)) |
 
 After a failure the server waits before trying again (5 seconds, doubling up to 5 minutes); `Termote
-machine status` and the sidebar show why.
+machine status` and the sidebar show why. To try at once, without that wait (the computer is back on, or
+the VPN connected again), press **Retry** under the machine in the sidebar, or beside it in
+**Settings > Machines** of the desktop app. While a machine keeps failing, the server log repeats why at
+most every 10 minutes, and after each Retry: `termote logs server`.
 
 ## Update a machine
 

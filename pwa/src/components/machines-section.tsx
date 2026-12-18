@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import type { MachineStatus } from '../hooks/use-mux-api'
+import {
+  type MachineStatus,
+  RequestError,
+  retryMachine,
+} from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import {
   addMachine,
@@ -201,6 +205,39 @@ export function MachinesSection() {
       },
     )
 
+  // A machine not online is tried again at once; its new status shows
+  const retry = async (machine: string, name: string) => {
+    setWorking(true)
+    setNotice(null)
+    let status = ''
+    try {
+      status = await retryMachine(machine)
+    } catch (err) {
+      if (closed.current) return
+      setWorking(false)
+      if (!(err instanceof RequestError && err.code === 'view_only'))
+        setNotice({
+          tone: 'alert',
+          text: t('settings.machines.retryFailed', { name }),
+        })
+      return
+    }
+    if (closed.current) return
+    setWorking(false)
+    machinesChanged()
+    setNotice({
+      tone: status === 'online' ? 'status' : 'alert',
+      text:
+        status === 'online'
+          ? t('settings.machines.retryOnline', { name })
+          : t('settings.machines.retryStill', {
+              name,
+              status: knownStatus(status) ? t(STATUS_LABEL[status]) : status,
+            }),
+    })
+    await load()
+  }
+
   const showKey = (create: boolean) =>
     void run(
       () => fetchUserKey(create),
@@ -258,17 +295,32 @@ export function MachinesSection() {
                   {knownStatus(m.status) ? t(STATUS_LABEL[m.status]) : m.status}
                 </span>
               </span>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={working}
-                onClick={() => remove(m.id, m.label)}
-                aria-label={t('settings.machines.removeNamed', {
-                  name: m.label,
-                })}
-              >
-                {t('settings.machines.remove')}
-              </Button>
+              <span className="flex shrink-0 items-center gap-1">
+                {m.status !== 'online' && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={working}
+                    onClick={() => void retry(m.id, m.label)}
+                    aria-label={t('shell.machines.retryNamed', {
+                      label: m.label,
+                    })}
+                  >
+                    {t('shell.machines.retry')}
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={working}
+                  onClick={() => remove(m.id, m.label)}
+                  aria-label={t('settings.machines.removeNamed', {
+                    name: m.label,
+                  })}
+                >
+                  {t('settings.machines.remove')}
+                </Button>
+              </span>
             </li>
           ))}
         </ul>

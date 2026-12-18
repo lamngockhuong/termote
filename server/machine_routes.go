@@ -154,6 +154,12 @@ func (p *machinePoller) poll(ctx context.Context, l *machineLink) {
 	}
 }
 
+// machineRetryBody bounds the body of a retry: one machine id.
+const machineRetryBody = 1 << 10
+
+// machineRetryWait bounds a retry, as a poll is bounded.
+var machineRetryWait = 15 * time.Second
+
 func (p *machinePoller) drop(id string) {
 	p.mu.Lock()
 	delete(p.last, id)
@@ -247,6 +253,38 @@ func registerMachineRoutes(mux *http.ServeMux, agent *agentAPI, poller *machineP
 			}
 		}
 		jsonOK(w, map[string]any{"machines": len(keep)})
+	})
+	mux.HandleFunc("/api/mux/machines/retry", func(w http.ResponseWriter, r *http.Request) {
+		if !requireMethod(w, r, http.MethodPost) {
+			return
+		}
+		var in struct {
+			ID string `json:"id"`
+		}
+		if !requireWriteRole(w, r) || !decodeJSONMax(w, r, &in, machineRetryBody) {
+			return
+		}
+		var l *machineLink
+		if agent.machines != nil && poller != nil {
+			l = agent.machines.link(in.ID)
+		}
+		if l == nil {
+			writeCoded(w, errMachineUnknown)
+			return
+		}
+		// The poller reads its snapshot at its next round, as for a listing:
+		// the retry never writes what other clients see.
+		poller.touch()
+		ctx, cancel := context.WithTimeout(r.Context(), machineRetryWait)
+		// A machine removed or replaced meanwhile keeps no master
+		// (sshDialer.current).
+		err := l.retry(ctx)
+		cancel()
+		status := "online"
+		if err != nil {
+			status = machineStatus(err)
+		}
+		jsonOK(w, map[string]any{"status": status})
 	})
 	registerMachineProxy(mux, agent, fwd, allowed, proxyHeader)
 }

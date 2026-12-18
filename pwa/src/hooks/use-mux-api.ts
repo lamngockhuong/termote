@@ -308,6 +308,24 @@ export async function fetchMachines(): Promise<MachineInfo[]> {
   return Array.isArray(body.machines) ? body.machines : []
 }
 
+// How long a retry may take: the server tries the machine at once, for up
+// to 15 s
+export const MACHINE_RETRY_TIMEOUT_MS = 20_000
+
+// Tries a machine of this server again at once, without waiting out the
+// backoff after its last failure; the status it reached
+export async function retryMachine(id: string): Promise<string> {
+  const res = await fetch(`${LOCAL_API}/machines/retry`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id }),
+    signal: AbortSignal.timeout(MACHINE_RETRY_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res)
+  const body = (await res.json()) as { status?: unknown }
+  return typeof body.status === 'string' ? body.status : 'offline'
+}
+
 // State-changing calls always send JSON: the server rejects any other
 // Content-Type on writes to block cross-site form posts.
 async function write(

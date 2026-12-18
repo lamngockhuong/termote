@@ -31,6 +31,11 @@ vi.mock('../utils/desktop-tools', async (importOriginal) => ({
   fetchMachineHosts: () => mock.hosts(),
   machinesChanged: () => mock.changed(),
 }))
+const retry = vi.hoisted(() => vi.fn<(id: string) => Promise<string>>())
+vi.mock('../hooks/use-mux-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../hooks/use-mux-api')>()),
+  retryMachine: (id: string) => retry(id),
+}))
 vi.mock('../utils/copy-text', () => ({
   writeClipboard: (s: string) => mock.copy(s),
 }))
@@ -90,6 +95,7 @@ const startAdd = async (alias = 'pi') => {
 
 beforeEach(() => {
   for (const f of Object.values(mock)) f.mockReset()
+  retry.mockReset()
   mock.list.mockResolvedValue(listing())
   mock.hosts.mockResolvedValue({ kind: 'ok', value: [] })
   mock.copy.mockResolvedValue()
@@ -154,6 +160,57 @@ describe('MachinesSection', () => {
     expect(screen.getByRole('alert').textContent).toContain(
       'Another change of this Termote',
     )
+  })
+
+  it('retries a machine not online, saying the status it reached', async () => {
+    const { RequestError } = await import('../hooks/use-mux-api')
+    render(<MachinesSection />)
+    await screen.findByText('Pi')
+    // Only the machine not online offers a retry
+    expect(
+      screen.queryByRole('button', { name: 'Try connecting to Pi again now' }),
+    ).toBeNull()
+    retry.mockResolvedValueOnce('online')
+    await click('Try connecting to Box again now')
+    expect(retry).toHaveBeenCalledWith('m2')
+    expect(mock.changed).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('status').textContent).toBe('Box is online again.')
+    retry.mockResolvedValueOnce('unauthorized')
+    await click('Try connecting to Box again now')
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Box is still not reachable: Key refused.',
+    )
+    retry.mockResolvedValueOnce('newer')
+    await click('Try connecting to Box again now')
+    expect(screen.getByRole('alert').textContent).toContain(': newer.')
+    retry.mockRejectedValueOnce(new Error('down'))
+    await click('Try connecting to Box again now')
+    expect(screen.getByRole('alert').textContent).toBe('Could not retry Box.')
+    // View-only: the app says so itself, nothing here
+    retry.mockRejectedValueOnce(
+      new RequestError(403, 'view_only', 'view-only device'),
+    )
+    await click('Try connecting to Box again now')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('drops a retry answer that comes after the section closed', async () => {
+    let done: (s: string) => void = () => {}
+    let fail: (e: Error) => void = () => {}
+    retry.mockReturnValueOnce(new Promise((r) => (done = r)))
+    const { unmount } = render(<MachinesSection />)
+    await screen.findByText('Box')
+    await click('Try connecting to Box again now')
+    unmount()
+    await act(async () => done('online'))
+    expect(mock.changed).not.toHaveBeenCalled()
+    retry.mockReturnValueOnce(new Promise((_, r) => (fail = r)))
+    const second = render(<MachinesSection />)
+    await screen.findByText('Box')
+    await click('Try connecting to Box again now')
+    second.unmount()
+    await act(async () => fail(new Error('down')))
+    expect(mock.changed).not.toHaveBeenCalled()
   })
 
   it('offers the Hosts of ~/.ssh/config; a pick fills the alias only', async () => {

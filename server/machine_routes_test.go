@@ -490,3 +490,100 @@ func TestMachineInterimDropSame(t *testing.T) {
 		t.Errorf("other dropped: %v", h)
 	}
 }
+
+// A retry drops the machine's backoff and tries it at once, answering the
+// status it reached; a view-only client, an unknown machine and a server
+// without machines are refused.
+func TestMachineRetryRoute(t *testing.T) {
+	logs := captureLog(t)
+	cfg := testConfig(t)
+	store := filepath.Join(t.TempDir(), "machines.json")
+	cfg.MachinesFile = store
+	cfg.MachineSSHDir = t.TempDir()
+	h, hub, _, agent, err := buildServerWith(cfg, &fakeMux{snap: oneTabSnapshot()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { hub.shutdown(context.Background()); agent.machines.stop() })
+	d := &fakeDialer{t: t, v: apiVersion, err: errMachineOffline, stderr: "ssh: connect to host box port 22: No route to host"}
+	agent.machines.dialer = d
+	saveMachines(store, []machineRecord{testMachine("0123456789abcdef", "Box", "box")})
+	if err := agent.machines.reload(); err != nil {
+		t.Fatal(err)
+	}
+	l := agent.machines.link("0123456789abcdef")
+	l.dial(context.Background())
+	if s, _ := l.state(); s != "offline" {
+		t.Fatalf("status before the retry: %q", s)
+	}
+	n := d.dials
+	// During the backoff a request fails without trying.
+	l.dial(context.Background())
+	if d.dials != n {
+		t.Fatalf("dialled during the backoff")
+	}
+	logs.Reset()
+	rec := serve(h, apiRequest("POST", "/api/mux/machines/retry", `{"id":"0123456789abcdef"}`))
+	if rec.Code != http.StatusOK || decodeBody(t, rec)["status"] != "offline" || d.dials == n {
+		t.Errorf("retry of an offline machine: %d %s, %d dials", rec.Code, rec.Body, d.dials-n)
+	}
+	if out := logs.String(); !strings.Contains(out, "machine Box: still offline") || !strings.Contains(out, "No route to host") {
+		t.Errorf("the retry's failure was not logged:\n%s", out)
+	}
+	d.set(nil, apiVersion)
+	rec = serve(h, apiRequest("POST", "/api/mux/machines/retry", `{"id":"0123456789abcdef"}`))
+	if rec.Code != http.StatusOK || decodeBody(t, rec)["status"] != "online" {
+		t.Errorf("retry of a machine back: %d %s", rec.Code, rec.Body)
+	}
+
+	// The routes alone: the full handler sets the role from the sign-in.
+	routes := http.NewServeMux()
+	registerMachineRoutes(routes, agent, newMachinePoller(agent.machines), hub, hostAllowlist{}, "")
+	n = d.dials
+	if rec := serve(routes, viewOnlyRequest(apiRequest("POST", "/api/mux/machines/retry", `{"id":"0123456789abcdef"}`))); rec.Code != http.StatusForbidden || decodeBody(t, rec)["code"] != "view_only" || d.dials != n {
+		t.Errorf("view-only retry: %d %s, %d dials", rec.Code, rec.Body, d.dials-n)
+	}
+	rec = serve(h, apiRequest("POST", "/api/mux/machines/retry", `{"id":"fedcba9876543210"}`))
+	if rec.Code != http.StatusNotFound || decodeBody(t, rec)["code"] != "machine_unknown" {
+		t.Errorf("unknown machine: %d %s", rec.Code, rec.Body)
+	}
+	// A failure of another request meanwhile set a backoff again: the retry
+	// still tries, and answers its own try.
+	d.set(errMachineUnauthorized, apiVersion)
+	l.retryNow()
+	l.dial(context.Background())
+	d.set(nil, apiVersion)
+	n = d.dials
+	rec = serve(h, apiRequest("POST", "/api/mux/machines/retry", `{"id":"0123456789abcdef"}`))
+	if rec.Code != http.StatusOK || decodeBody(t, rec)["status"] != "online" || d.dials == n {
+		t.Errorf("retry during a backoff set meanwhile: %d %s, %d dials", rec.Code, rec.Body, d.dials-n)
+	}
+	if rec := serve(h, apiRequest("POST", "/api/mux/machines/retry", `{"id":"`+strings.Repeat("a", machineRetryBody)+`"}`)); rec.Code != http.StatusBadRequest {
+		t.Errorf("oversized body: %d", rec.Code)
+	}
+	// The whole body counts: nothing but whitespace after the id
+	for _, body := range []string{
+		`{"id":"0123456789abcdef"} {}`,
+		`{"id":"0123456789abcdef"}` + strings.Repeat(" ", machineRetryBody),
+	} {
+		if rec := serve(h, apiRequest("POST", "/api/mux/machines/retry", body)); rec.Code != http.StatusBadRequest {
+			t.Errorf("trailing data (%d bytes): %d", len(body), rec.Code)
+		}
+	}
+	if rec := serve(h, apiRequest("POST", "/api/mux/machines/retry", `{"id":"0123456789abcdef"}`+"\n")); rec.Code != http.StatusOK {
+		t.Errorf("a trailing newline: %d %s", rec.Code, rec.Body)
+	}
+	if rec := serve(h, apiRequest("GET", "/api/mux/machines/retry", "")); rec.Code != http.StatusMethodNotAllowed {
+		t.Errorf("GET retry: %d", rec.Code)
+	}
+	req := apiRequest("POST", "/api/mux/machines/retry", `{"id":"0123456789abcdef"}`)
+	req.Header.Set("Content-Type", "text/plain")
+	if rec := serve(h, req); rec.Code != http.StatusUnsupportedMediaType {
+		t.Errorf("non-JSON retry: %d", rec.Code)
+	}
+
+	plain := newTestHandler(t, &fakeMux{snap: oneTabSnapshot()})
+	if rec := serve(plain, apiRequest("POST", "/api/mux/machines/retry", `{"id":"0123456789abcdef"}`)); rec.Code != http.StatusNotFound {
+		t.Errorf("retry without machines: %d", rec.Code)
+	}
+}
