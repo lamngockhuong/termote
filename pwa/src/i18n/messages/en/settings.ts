@@ -1136,7 +1136,7 @@ export default {
     'What the desktop app itself logs. It stays on this computer unless you save it; look it over before you attach it to a bug report.',
   'settings.desktopApp.log.folder': 'Folder:',
   'settings.desktopApp.log.crash':
-    'The app crashed once: crash.txt in the logs folder holds what it wrote.',
+    'The app crashed once: {file} in the logs folder holds what it wrote.',
   'settings.desktopApp.log.readFailed': 'The log could not be read.',
   'settings.desktopApp.log.openFolder': 'Open logs folder',
   'settings.desktopApp.log.openFailed': 'The logs folder could not be opened.',

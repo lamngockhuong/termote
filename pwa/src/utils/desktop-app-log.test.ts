@@ -24,17 +24,26 @@ afterEach(() => {
 
 describe('fetchAppLog', () => {
   it('reads the app log, odd fields as empty', async () => {
-    answer({ text: 'a\n', cut: true, crash: true, dir: '/x/logs' })
+    answer({ text: 'a\n', cut: true, crash: 'crash.txt', dir: '/x/logs' })
     expect(await fetchAppLog()).toEqual({
       kind: 'ok',
-      value: { text: 'a\n', cut: true, crash: true, dir: '/x/logs' },
+      value: { text: 'a\n', cut: true, crash: 'crash.txt', dir: '/x/logs' },
     })
     expect(String(vi.mocked(fetch).mock.calls[0][0])).toBe(APP_LOG_PATH)
     answer({ text: 3, cut: 'yes' })
     expect(await fetchAppLog()).toEqual({
       kind: 'ok',
-      value: { text: '', cut: false, crash: false, dir: '' },
+      value: { text: '', cut: false, crash: '', dir: '' },
     })
+    for (const [crash, want] of [
+      ['crash.txt.1', 'crash.txt.1'],
+      ['../x', ''],
+      [true, ''],
+    ]) {
+      answer({ crash })
+      const r = await fetchAppLog()
+      expect(r.kind === 'ok' && r.value.crash).toBe(want)
+    }
   })
 
   it('passes a refusal on', async () => {

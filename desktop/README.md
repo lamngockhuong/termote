@@ -256,7 +256,7 @@ evidence even on Windows, where a release build has no console:
 | Linux                | `~/.config/termote-desktop/logs` (or `$XDG_CONFIG_HOME/termote-desktop/logs`)                                 |
 
 Past 1 MB the log becomes `desktop.log.1` (one older file is kept); a crash writes its trace to `crash.txt`
-there. Settings > Desktop app > Desktop app log shows the log (read by the app itself, so it keeps working if
+there (past 1 MB it becomes `crash.txt.1` at the next start; Settings names the file that holds a trace). Settings > Desktop app > Desktop app log shows the log (read by the app itself, so it keeps working if
 the server stops answering), and can follow it, save it, and open the folder. While the window shows the offline
 page, which has no Settings, the menu's **Open Logs Folder** opens the folder. The log holds the app's
 own lines and Wails' warnings and errors, never a password, a token, a URL, a path under your home folder, a

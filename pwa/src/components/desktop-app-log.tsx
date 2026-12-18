@@ -144,7 +144,7 @@ export function DesktopAppLog() {
       )}
       {log?.crash && (
         <p role="note" className="m-0 text-[12px] text-fg-muted">
-          {t('settings.desktopApp.log.crash')}
+          {t('settings.desktopApp.log.crash', { file: log.crash })}
         </p>
       )}
       <label className="flex items-center gap-1.5 text-sm text-fg">

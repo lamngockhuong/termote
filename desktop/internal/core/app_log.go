@@ -151,7 +151,7 @@ func (l *AppLog) fail(now time.Time) {
 // file opened for this line only.
 func (l *AppLog) write(p []byte) error {
 	if !l.rotator {
-		f, err := openAppend(l.path())
+		f, err := l.openCurrent()
 		if err != nil {
 			return err
 		}
@@ -166,12 +166,55 @@ func (l *AppLog) write(p []byte) error {
 			return err
 		}
 	}
+	// The file's own size: other copies append to it too.
+	if fi, err := l.f.Stat(); err == nil {
+		l.size = fi.Size()
+	}
 	if l.size > 0 && l.size+int64(len(p)) > appLogMax {
 		l.rotate()
 	}
 	n, err := l.f.Write(p)
 	l.size += int64(n)
 	return err
+}
+
+// openCurrent opens the log for one line, again when the rotator renamed it
+// between the open and the check, so the line goes to the current file and
+// not the one kept before it (short of a lock across copies, the window left
+// is between the check and the write).
+func (l *AppLog) openCurrent() (*os.File, error) {
+	for try := 0; ; try++ {
+		f, err := openAppend(l.path())
+		if err != nil || try > 0 || names(f, l.path()) {
+			return f, err
+		}
+		f.Close()
+	}
+}
+
+// names reports whether name still names f's file.
+func names(f *os.File, name string) bool {
+	held, err := f.Stat()
+	if err != nil {
+		return false
+	}
+	cur, err := os.Stat(name)
+	return err == nil && os.SameFile(held, cur)
+}
+
+// Recheck lets go of the held file when the log's name no longer names it
+// (the user removed the file or its folder to start afresh): the next line
+// opens the log again, folder included. The rotator runs it from time to
+// time.
+func (l *AppLog) Recheck() {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.f != nil && !names(l.f, l.path()) {
+		l.closeFile()
+	}
 }
 
 func (l *AppLog) reopen() error {
@@ -213,14 +256,75 @@ func (l *AppLog) rotate() {
 	l.size = int64(n)
 }
 
-// OpenCrashLog opens the crash file of the logs folder for appending (0600),
-// for debug.SetCrashOutput; a file past crashLogMax becomes crash.txt.1.
-func OpenCrashLog(dir string) (*os.File, error) {
-	name := filepath.Join(dir, CrashLogName)
-	if fi, err := os.Stat(name); err == nil && fi.Size() > crashLogMax {
-		_ = os.Rename(name, name+".1")
+// CrashLog points the runtime's crash output (set: debug.SetCrashOutput)
+// at crash.txt of the logs folder (0600), and again once that name no longer
+// names the file it writes to: the output keeps a file, not a name, so a
+// crash.txt the user removed would take a later trace with it.
+type CrashLog struct {
+	dir string
+	set func(*os.File) error
+
+	mu   sync.Mutex
+	held os.FileInfo
+}
+
+// NewCrashLog is the crash file of the logs folder dir; set hands the
+// runtime a file to write its trace to (it keeps its own copy).
+func NewCrashLog(dir string, set func(*os.File) error) *CrashLog {
+	return &CrashLog{dir: dir, set: set}
+}
+
+func (c *CrashLog) path() string { return filepath.Join(c.dir, CrashLogName) }
+
+// Open points the crash output at crash.txt. With rotate (the primary only,
+// once it is: two copies starting at once would each rename the other's
+// file over the one kept) a file past crashLogMax becomes crash.txt.1 first.
+func (c *CrashLog) Open(rotate bool) error {
+	if c == nil {
+		return nil
 	}
-	return openAppend(name)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if rotate {
+		if fi, err := os.Stat(c.path()); err == nil && fi.Size() > crashLogMax {
+			_ = os.Rename(c.path(), c.path()+".1")
+		}
+	}
+	return c.open()
+}
+
+func (c *CrashLog) open() error {
+	if err := os.MkdirAll(c.dir, 0o700); err != nil {
+		return err
+	}
+	f, err := openAppend(c.path())
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	if err := c.set(f); err != nil {
+		return err
+	}
+	c.held = fi
+	return nil
+}
+
+// Recheck points the crash output at crash.txt again when that name no
+// longer names the file it writes to, or none was set yet.
+func (c *CrashLog) Recheck() error {
+	if c == nil {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if cur, err := os.Stat(c.path()); err == nil && c.held != nil && os.SameFile(cur, c.held) {
+		return nil
+	}
+	return c.open()
 }
 
 // AppLogText is what GET /desktop/app-log answers.
@@ -228,16 +332,54 @@ type AppLogText struct {
 	Text string `json:"text"`
 	// Cut: the log was longer than what is read; its end is shown.
 	Cut bool `json:"cut"`
-	// Crash: the crash file holds a trace.
-	Crash bool `json:"crash"`
+	// Crash names the crash file that holds a trace, the newer one when
+	// both do (crash.txt, crash.txt.1); "" for none.
+	Crash string `json:"crash"`
 	// Dir is the logs folder, shown to the user.
 	Dir string `json:"dir"`
 }
 
+// appLogReadTries bounds the reads of a log rotated while it was read.
+const appLogReadTries = 3
+
+// afterAppLogRead runs between a read of the log and its check; a test
+// rotates the log there.
+var afterAppLogRead = func() {}
+
 // ReadAppLog reads the end of desktop.log.1 then desktop.log in dir, at most
-// maxBytes in all; a first line cut by the limit is dropped. Crash reports a
-// trace in crash.txt or the one kept before it.
+// maxBytes in all; a first line cut by the limit is dropped. A rotation while
+// it read (desktop.log no longer the file it was) would show lines twice or
+// lose some: it reads again, a few times at most. Crash names the crash file
+// holding a trace.
 func ReadAppLog(dir string, maxBytes int) (AppLogText, error) {
+	cur := filepath.Join(dir, AppLogName)
+	for try := 1; ; try++ {
+		before, berr := heldStat(cur)
+		out, err := readAppLog(dir, maxBytes)
+		if err != nil {
+			return out, err
+		}
+		afterAppLogRead()
+		after, aerr := os.Stat(cur)
+		if try == appLogReadTries || berr != nil || (aerr == nil && os.SameFile(before, after)) {
+			return out, nil
+		}
+	}
+}
+
+// heldStat is name's file info read through a handle: on Windows, os.Stat's
+// file identity is read from the name only when compared, by then perhaps
+// another file's.
+func heldStat(name string) (os.FileInfo, error) {
+	f, err := openRead(name)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return f.Stat()
+}
+
+func readAppLog(dir string, maxBytes int) (AppLogText, error) {
 	out := AppLogText{Dir: dir}
 	// The newest file first, each read from its end: at most maxBytes, and
 	// one byte more to tell whether the line before the kept part was cut.
@@ -267,7 +409,8 @@ func ReadAppLog(dir string, maxBytes int) (AppLogText, error) {
 	out.Text = strings.ToValidUTF8(string(all), "\uFFFD")
 	for _, name := range []string{CrashLogName, CrashLogName + ".1"} {
 		if fi, err := os.Stat(filepath.Join(dir, name)); err == nil && fi.Size() > 0 {
-			out.Crash = true
+			out.Crash = name
+			break
 		}
 	}
 	return out, nil

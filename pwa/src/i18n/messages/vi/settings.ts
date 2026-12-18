@@ -1113,7 +1113,7 @@ export default {
     'Những gì ứng dụng desktop tự ghi lại. Log nằm trên máy này, trừ khi bạn lưu ra file; hãy xem qua trước khi đính kèm vào báo lỗi.',
   'settings.desktopApp.log.folder': 'Thư mục:',
   'settings.desktopApp.log.crash':
-    'Ứng dụng đã từng bị sập: file crash.txt trong thư mục log chứa những gì nó ghi lại lúc đó.',
+    'Ứng dụng đã từng bị sập: file {file} trong thư mục log chứa những gì nó ghi lại lúc đó.',
   'settings.desktopApp.log.readFailed': 'Không đọc được log.',
   'settings.desktopApp.log.openFolder': 'Mở thư mục log',
   'settings.desktopApp.log.openFailed': 'Không mở được thư mục log.',

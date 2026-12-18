@@ -75,7 +75,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("no config dir: %s", core.ErrKind(err))
 	}
-	appLog := startLog(dir)
+	appLog, crashLog := startLog(dir)
 	// Before any window: this copy's hold on the instance lock, whether it
 	// is the one copy that runs (or shows the running one's window), and
 	// what an update of the app left. The nonce is read first: reading it
@@ -101,6 +101,13 @@ func main() {
 	// The primary keeps its log open and rotates it, until an update hands
 	// over to the new copy.
 	appLog.SetRotator(true)
+	// Only the primary rotates the crash file too, and points both files
+	// at their names again when the user removed them.
+	if err := crashLog.Open(true); err != nil {
+		log.Printf("log: no crash file: %s", core.ErrKind(err))
+	}
+	stopLogs := make(chan struct{})
+	go recheckLogs(appLog, crashLog, stopLogs)
 	installer := core.NewSelfInstaller(dir, appVersion, lock)
 	installer.BeforeHandoff = func() { appLog.SetRotator(false) }
 	start := installer.AtStart(nonce)
@@ -128,6 +135,7 @@ func main() {
 	}
 	installer.BeforeSwap = d.serverRuns
 	d.run(files)
+	close(stopLogs)
 	// The log first: a copy that takes the lock next rotates it.
 	appLog.Close()
 	lock.Close()
@@ -135,26 +143,49 @@ func main() {
 
 // startLog makes the log package write the app's log file
 // (<dir>/logs/desktop.log) as well as stderr, and a crash's trace go to
-// crash.txt there. Without the file the app runs on with stderr only.
-func startLog(dir string) *core.AppLog {
+// crash.txt there (not rotated: the primary does that once it is). Without
+// the file the app runs on with stderr only.
+func startLog(dir string) (*core.AppLog, *core.CrashLog) {
 	log.SetFlags(log.LstdFlags | log.Lmicroseconds)
 	appLog, err := core.OpenAppLog(dir)
 	if err != nil {
 		log.SetOutput(core.LogOutput(nil, os.Stderr))
 		log.Printf("log: no log file, logging to stderr only: %s", core.ErrKind(err))
-		return nil
+		return nil, nil
 	}
 	log.SetOutput(core.LogOutput(appLog, os.Stderr))
 	log.Printf("start: Termote desktop %s %s/%s packaged=%t", appVersion, runtime.GOOS, runtime.GOARCH, core.Packaged())
-	if f, err := core.OpenCrashLog(appLog.Dir()); err != nil {
+	crashLog := core.NewCrashLog(appLog.Dir(), func(f *os.File) error { return debug.SetCrashOutput(f, debug.CrashOptions{}) })
+	if err := crashLog.Open(false); err != nil {
 		log.Printf("log: no crash file: %s", core.ErrKind(err))
-	} else {
-		if err := debug.SetCrashOutput(f, debug.CrashOptions{}); err != nil {
+	}
+	return appLog, crashLog
+}
+
+// logsRecheckEvery is how often the primary checks that its log and crash
+// file are still the files their names hold.
+const logsRecheckEvery = 30 * time.Second
+
+// recheckLogs points the log and the crash output at their names again
+// when the user removed them, until stop closes; a failure is logged once
+// until it works again.
+func recheckLogs(appLog *core.AppLog, crashLog *core.CrashLog, stop <-chan struct{}) {
+	t := time.NewTicker(logsRecheckEvery)
+	defer t.Stop()
+	failing := false
+	for {
+		select {
+		case <-stop:
+			return
+		case <-t.C:
+		}
+		appLog.Recheck()
+		err := crashLog.Recheck()
+		if err != nil && !failing {
 			log.Printf("log: no crash file: %s", core.ErrKind(err))
 		}
-		f.Close()
+		failing = err != nil
 	}
-	return appLog
 }
 
 type desktop struct {

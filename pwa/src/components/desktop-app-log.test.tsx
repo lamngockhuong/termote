@@ -21,7 +21,7 @@ vi.mock('../utils/desktop-save', () => ({
 
 const text = (s: string, o: Partial<AppLogText> = {}): Read<AppLogText> => ({
   kind: 'ok',
-  value: { text: s, cut: false, crash: false, dir: '/cfg/logs', ...o },
+  value: { text: s, cut: false, crash: '', dir: '/cfg/logs', ...o },
 })
 
 const click = async (name: string) => {
@@ -41,13 +41,15 @@ afterEach(() => {
 
 describe('DesktopAppLog', () => {
   it('shows the log, its folder and a crash', async () => {
-    mock.read.mockResolvedValue(text('one\n', { crash: true, cut: true }))
+    mock.read.mockResolvedValue(
+      text('one\n', { crash: 'crash.txt.1', cut: true }),
+    )
     await act(async () => {
       render(<DesktopAppLog />)
     })
     expect(screen.getByRole('log').textContent).toBe('one\n')
     expect(screen.getByText('/cfg/logs')).toBeTruthy()
-    expect(screen.getByRole('note').textContent).toMatch(/crash\.txt/)
+    expect(screen.getByRole('note').textContent).toMatch(/crash\.txt\.1 in/)
     expect(screen.getByText('Only their end is shown.')).toBeTruthy()
   })
 
@@ -120,7 +122,7 @@ describe('DesktopAppLog', () => {
   })
 
   it('takes a crash note that went away though the text stayed', async () => {
-    mock.read.mockResolvedValue(text('one\n', { crash: true }))
+    mock.read.mockResolvedValue(text('one\n', { crash: 'crash.txt' }))
     await act(async () => {
       render(<DesktopAppLog />)
     })

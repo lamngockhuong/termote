@@ -7,12 +7,16 @@ import type { Read, ToolError } from './desktop-tools'
 export const APP_LOG_PATH = '/desktop/app-log'
 export const APP_LOG_OPEN_PATH = '/desktop/app-log/open'
 
+// The crash files the app keeps: crash.txt, and the one before it
+export type CrashFile = 'crash.txt' | 'crash.txt.1'
+
 export interface AppLogText {
   text: string
   // Longer than the app reads: its end is shown
   cut: boolean
-  // The app crashed once: crash.txt in the folder holds the trace
-  crash: boolean
+  // The crash file in the folder that holds a trace ('' for none)
+  crash: CrashFile | ''
+
   // The logs folder, shown to the user
   dir: string
 }
@@ -26,7 +30,8 @@ export async function fetchAppLog(): Promise<Read<AppLogText>> {
     value: {
       text: typeof d.text === 'string' ? d.text : '',
       cut: d.cut === true,
-      crash: d.crash === true,
+      crash:
+        d.crash === 'crash.txt' || d.crash === 'crash.txt.1' ? d.crash : '',
       dir: typeof d.dir === 'string' ? d.dir : '',
     },
   }

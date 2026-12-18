@@ -217,7 +217,7 @@ func TestReadAppLog(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := ReadAppLog(dir, 1<<20)
-	if err != nil || got.Text != "old one\nold two\nnew one\n" || got.Cut || got.Crash || got.Dir != dir {
+	if err != nil || got.Text != "old one\nold two\nnew one\n" || got.Cut || got.Crash != "" || got.Dir != dir {
 		t.Fatalf("%+v %v", got, err)
 	}
 	// The end only, from a whole line.
@@ -228,15 +228,22 @@ func TestReadAppLog(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, CrashLogName), []byte("panic: x\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ = ReadAppLog(dir, 1<<20); !got.Crash {
-		t.Fatal("no crash")
+	if got, _ = ReadAppLog(dir, 1<<20); got.Crash != CrashLogName {
+		t.Fatalf("crash: %q", got.Crash)
 	}
 	// The crash kept before the file grew too large counts too.
 	if err := os.Rename(filepath.Join(dir, CrashLogName), filepath.Join(dir, CrashLogName+".1")); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ = ReadAppLog(dir, 1<<20); !got.Crash {
-		t.Fatal("no kept crash")
+	// It names the file that holds the trace.
+	if got, _ = ReadAppLog(dir, 1<<20); got.Crash != CrashLogName+".1" {
+		t.Fatalf("kept crash: %q", got.Crash)
+	}
+	if err := os.WriteFile(filepath.Join(dir, CrashLogName), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = ReadAppLog(dir, 1<<20); got.Crash != CrashLogName+".1" {
+		t.Fatalf("an empty crash.txt: %q", got.Crash)
 	}
 	// A limit that falls right after a newline keeps that whole line.
 	if got, _ = ReadAppLog(dir, 16); got.Text != "old two\nnew one\n" || !got.Cut {
@@ -248,22 +255,141 @@ func TestReadAppLog(t *testing.T) {
 	}
 }
 
-func TestOpenCrashLogKeepsOnePastTheLimit(t *testing.T) {
+// The crash output goes to crash.txt; only a rotating copy (the primary)
+// keeps a file past the limit as crash.txt.1; a crash.txt removed or moved
+// is pointed at again.
+func TestCrashLog(t *testing.T) {
 	dir := t.TempDir()
 	name := filepath.Join(dir, CrashLogName)
 	if err := os.WriteFile(name, bytes.Repeat([]byte("p"), crashLogMax+1), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	f, err := OpenCrashLog(dir)
+	var set []string
+	c := NewCrashLog(dir, func(f *os.File) error {
+		set = append(set, f.Name())
+		_, err := f.WriteString("x")
+		return err
+	})
+	if err := c.Open(false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(name + ".1"); err == nil {
+		t.Fatal("rotated without the role")
+	}
+	if err := c.Open(true); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Stat(name + ".1"); err != nil || fi.Size() != crashLogMax+2 {
+		t.Fatalf("%v", err)
+	}
+	if fi, _ := os.Stat(name); fi.Size() != 1 {
+		t.Fatalf("%d", fi.Size())
+	}
+	if err := c.Recheck(); err != nil || len(set) != 2 {
+		t.Fatalf("set again for the same file: %v %d", err, len(set))
+	}
+	if err := os.Remove(name); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Recheck(); err != nil || len(set) != 3 || readFile(t, name) != "x" {
+		t.Fatalf("not set again: %v %d", err, len(set))
+	}
+	bad := NewCrashLog(dir, func(*os.File) error { return errors.New("refused") })
+	if err := bad.Recheck(); err == nil {
+		t.Fatal("no error")
+	}
+	var none *CrashLog
+	if none.Open(true) != nil || none.Recheck() != nil {
+		t.Fatal("a nil crash log")
+	}
+}
+
+// The rotator lets go of a file the user removed, and the next line makes
+// it again; it rotates by the file's size, others' lines included.
+func TestAppLogRecheck(t *testing.T) {
+	l, _ := newTestLog(t)
+	l.SetRotator(true)
+	fmt.Fprintln(l, "one")
+	l.Recheck()
+	if l.f == nil {
+		t.Fatal("let go of the file it names")
+	}
+	if err := os.Remove(filepath.Join(l.Dir(), AppLogName)); err != nil {
+		t.Fatal(err)
+	}
+	l.Recheck()
+	fmt.Fprintln(l, "two")
+	if got := readFile(t, filepath.Join(l.Dir(), AppLogName)); got != "two\n" {
+		t.Fatalf("%q", got)
+	}
+	other := &AppLog{dir: l.Dir(), now: time.Now}
+	big := bytes.Repeat([]byte("o"), appLogMax)
+	big[len(big)-1] = '\n'
+	if _, err := other.Write(big); err != nil {
+		t.Fatal(err)
+	}
+	fmt.Fprintln(l, "three")
+	if got := readFile(t, filepath.Join(l.Dir(), AppLogName)); got != "three\n" {
+		t.Fatalf("not rotated by the file's size: %d bytes", len(got))
+	}
+	var none *AppLog
+	none.Recheck()
+}
+
+// A line of a copy without the role goes to the file the name holds, not to
+// one renamed away from it.
+func TestNames(t *testing.T) {
+	dir := t.TempDir()
+	name := filepath.Join(dir, AppLogName)
+	f, err := openAppend(name)
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.Close()
-	if fi, err := os.Stat(name + ".1"); err != nil || fi.Size() != crashLogMax+1 {
-		t.Fatalf("%v", err)
+	defer f.Close()
+	if !names(f, name) {
+		t.Fatal("the same file")
 	}
-	if fi, _ := os.Stat(name); fi.Size() != 0 {
-		t.Fatalf("%d", fi.Size())
+	if err := os.Rename(name, filepath.Join(dir, AppLogOld)); err != nil {
+		t.Fatal(err)
+	}
+	if names(f, name) {
+		t.Fatal("a renamed file")
+	}
+}
+
+// A rotation while the log is read makes it read again: no line twice.
+func TestReadAppLogRotatedWhileRead(t *testing.T) {
+	dir := t.TempDir()
+	cur := filepath.Join(dir, AppLogName)
+	if err := os.WriteFile(cur, []byte("one\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rotations := 0
+	orig := afterAppLogRead
+	t.Cleanup(func() { afterAppLogRead = orig })
+	afterAppLogRead = func() {
+		if rotations > 0 {
+			return
+		}
+		rotations++
+		if err := os.Rename(cur, filepath.Join(dir, AppLogOld)); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(cur, []byte("two\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := ReadAppLog(dir, 1<<20)
+	if err != nil || got.Text != "one\ntwo\n" {
+		t.Fatalf("%q %v", got.Text, err)
+	}
+	// One that keeps rotating is read a few times at most.
+	afterAppLogRead = func() {
+		_ = os.Rename(cur, filepath.Join(dir, AppLogOld))
+		_ = os.WriteFile(cur, []byte("again\n"), 0o600)
+	}
+	if _, err := ReadAppLog(dir, 1<<20); err != nil {
+		t.Fatal(err)
 	}
 }
 

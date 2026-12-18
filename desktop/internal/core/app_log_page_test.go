@@ -40,7 +40,7 @@ func TestAppLogPageReads(t *testing.T) {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 	var got AppLogText
-	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || got.Text != "2026/12/16 start\n" || got.Dir != a.Dir || got.Crash {
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || got.Text != "2026/12/16 start\n" || got.Dir != a.Dir || got.Crash != "" {
 		t.Fatalf("%+v %v", got, err)
 	}
 	for name, hdr := range map[string]map[string]string{
