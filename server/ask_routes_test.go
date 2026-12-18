@@ -316,6 +316,40 @@ func TestAskDeliverWaitsForRest(t *testing.T) {
 	if q, _ := jt.agent.jobs.askByID("Q3"); q.Delivery != deliveryPending || q.DeliveryTries != 0 || len(jt.f.pasted) != 2 {
 		t.Fatalf("deliverer while working %+v %q", q, jt.f.pasted)
 	}
+	// Working with a draft in its box: busy, not a draft that spends a try
+	jt.f.mu.Lock()
+	jt.f.screen = boxScreen("half typed")
+	jt.f.mu.Unlock()
+	jt.deliverLater(3 * time.Hour)
+	if q, _ := jt.agent.jobs.askByID("Q3"); q.DeliveryTries != 0 || q.DeliveryError != "" || len(jt.f.pasted) != 2 {
+		t.Fatalf("draft while working %+v %q", q, jt.f.pasted)
+	}
+	// At rest when the send starts, working at the read right before the
+	// paste: nothing pasted, no try spent
+	jt.f.mu.Lock()
+	jt.f.screen = boxScreen("")
+	idle := jt.f.session
+	idle.Status = "idle"
+	busy := idle
+	busy.Status = "working"
+	jt.f.session = idle
+	jt.f.sessions = []AgentSession{idle, idle, busy}
+	jt.f.mu.Unlock()
+	jt.deliverLater(4 * time.Hour)
+	if q, _ := jt.agent.jobs.askByID("Q3"); q.Delivery != deliveryPending || q.DeliveryTries != 0 || len(jt.f.pasted) != 2 {
+		t.Fatalf("working before the paste %+v %q", q, jt.f.pasted)
+	}
+}
+
+// A body whose rest after the JSON value is over the limit is too large, not
+// an invalid one.
+func TestAskBodyOversizeRest(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/api/mux/asks/Q1/dismiss", strings.NewReader(`{}`+strings.Repeat(" ", askBody+16)))
+	rec := httptest.NewRecorder()
+	var body struct{}
+	if decodeAskBody(rec, req, &body) || rec.Code != http.StatusRequestEntityTooLarge {
+		t.Errorf("oversize rest = %d %s", rec.Code, rec.Body)
+	}
 }
 
 // After askDeliverTries failed tries the ask is undeliverable: the PWA

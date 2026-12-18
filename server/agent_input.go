@@ -856,6 +856,10 @@ func (a *agentAPI) sendMessage(ctx context.Context, wr agentWriter, paneID, sess
 	// (paste_not_confirmed), sent again. It is submitted as it is rather
 	// than refused as the user's draft or pasted twice.
 	resend := false
+	// Waiting for rest: a working agent is busy, whatever its box holds
+	if drafts == draftKeepAtRest && agentWorking(s, sc) {
+		return errAgentWorking
+	}
 	switch sc.input {
 	case inputEmpty:
 	case inputDraft:
@@ -874,9 +878,6 @@ func (a *agentAPI) sendMessage(ctx context.Context, wr agentWriter, paneID, sess
 	default:
 		return fail(http.StatusConflict, "input_not_ready", "the screen is not the input box")
 	}
-	if drafts == draftKeepAtRest && agentWorking(s, sc) {
-		return errAgentWorking
-	}
 	// The same agent, still taking a message, before every paste that
 	// follows an image.
 	stillReady := func() bool {
@@ -892,8 +893,14 @@ func (a *agentAPI) sendMessage(ctx context.Context, wr agentWriter, paneID, sess
 		if err != nil {
 			return err
 		}
-		if p := readAgentScreen(s.Agent, screen).prompt; p != nil {
-			return errBlockedOn(p)
+		now := readAgentScreen(s.Agent, screen)
+		if now.prompt != nil {
+			return errBlockedOn(now.prompt)
+		}
+		// A send that waits for rest pastes its one part only into an
+		// agent still at rest (draftKeepAtRest takes no image)
+		if drafts == draftKeepAtRest && now.working {
+			return errAgentWorking
 		}
 		return nil
 	}
@@ -943,6 +950,9 @@ func (a *agentAPI) sendMessage(ctx context.Context, wr agentWriter, paneID, sess
 		}
 		if !sameAgent(now, s) {
 			return errSessionChanged
+		}
+		if drafts == draftKeepAtRest && now.Status == "working" {
+			return errAgentWorking
 		}
 		if err := agentReady(now, true); err != nil {
 			return err

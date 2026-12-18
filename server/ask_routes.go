@@ -590,9 +590,15 @@ func decodeAskBody(w http.ResponseWriter, r *http.Request, v any) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, askBody)
 	dec := json.NewDecoder(r.Body)
 	err := dec.Decode(v)
-	if err == nil && dec.Decode(&struct{}{}) != io.EOF {
-		// One JSON value, nothing after it but whitespace
-		err = errors.New("more than one JSON value")
+	if err == nil {
+		// One JSON value, nothing after it but whitespace; an oversize
+		// rest keeps its own error
+		switch rest := dec.Decode(&struct{}{}); {
+		case rest == nil:
+			err = errors.New("more than one JSON value")
+		case rest != io.EOF:
+			err = rest
+		}
 	}
 	if err != nil {
 		if errors.As(err, new(*http.MaxBytesError)) {
