@@ -98,7 +98,7 @@ func (p *Proxy) serveSave(w http.ResponseWriter, r *http.Request) {
 	sender, _ := senderID(r)
 	dest, err := p.Save(sender, saveName(q.Get("name")))
 	if err != nil {
-		log.Printf("save: dialog: %v", err)
+		log.Printf("save: dialog: %v", ErrKind(err))
 		writeJSONCode(w, http.StatusInternalServerError, "save_failed", "cannot ask where to save")
 		return
 	}
@@ -130,7 +130,7 @@ func (p *Proxy) serveSave(w http.ResponseWriter, r *http.Request) {
 			writeJSONCode(w, http.StatusRequestEntityTooLarge, "too_large", "file is larger than 100 MiB")
 			return
 		}
-		log.Printf("save: %v", err)
+		log.Printf("save: %v", ErrKind(err))
 		writeJSONCode(w, http.StatusInternalServerError, "save_failed", "cannot write the file")
 		return
 	}

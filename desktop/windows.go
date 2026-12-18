@@ -576,7 +576,7 @@ func (d *desktop) closeHint() {
 		return
 	}
 	if _, err := d.settings.MarkCloseHintShown(); err != nil {
-		log.Printf("cannot save the settings: %v", err)
+		log.Printf("cannot save the settings: %v", core.ErrKind(err))
 	}
 }
 

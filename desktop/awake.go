@@ -61,7 +61,7 @@ func (d *desktop) toggleAwake(battery bool) {
 		err = d.settings.SetAwake(&on, nil)
 	}
 	if err != nil {
-		log.Printf("awake: cannot save the choice: %v", err)
+		log.Printf("awake: cannot save the choice: %v", core.ErrKind(err))
 	}
 	d.awakeChosen()
 }

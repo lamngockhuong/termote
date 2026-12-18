@@ -408,7 +408,7 @@ func (p *Proxy) serveSignin(w http.ResponseWriter, r *http.Request) {
 	if ans.OK {
 		if p.Settings != nil {
 			if err := p.Settings.MarkSignedIn(b.Target); err != nil {
-				log.Printf("cannot keep that the app signed in: %v", err)
+				log.Printf("cannot keep that the app signed in: %v", ErrKind(err))
 			}
 		}
 		if p.OnSignedIn != nil {

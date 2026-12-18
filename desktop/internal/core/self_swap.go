@@ -122,6 +122,10 @@ var quickRenameFile = os.Rename
 // puts cur back at once.
 func swapIn(cur, next string) error { return swapInWith(cur, next, renameFile) }
 
+// errOldNotBack: a swap failed and so did putting the old version back,
+// which the user must rename back by hand.
+var errOldNotBack = errors.New("putting the old version back failed")
+
 // swapInWith is swapIn renaming with rename.
 func swapInWith(cur, next string, rename func(string, string) error) error {
 	old := cur + ".old"
@@ -133,7 +137,7 @@ func swapInWith(cur, next string, rename func(string, string) error) error {
 	}
 	if err := rename(next, cur); err != nil {
 		if rerr := rename(old, cur); rerr != nil {
-			return fmt.Errorf("%w; and putting the old version back failed: %v (rename %s to %s by hand)", err, rerr, old, cur)
+			return fmt.Errorf("%w; and %w: %v (rename %s to %s by hand)", err, errOldNotBack, rerr, old, cur)
 		}
 		return err
 	}
@@ -260,6 +264,10 @@ type SelfInstaller struct {
 	// never at the commit or at quit): an error stops the update (the
 	// target's server no longer runs that version).
 	BeforeSwap func(ctx context.Context, version string) error
+	// BeforeHandoff, when set, runs as the handoff starts, before the
+	// running lock is let go: this copy stops holding its log, which the
+	// new copy rotates from then on.
+	BeforeHandoff func()
 }
 
 // NewSelfInstaller returns the installer of the app at version, keeping its
@@ -536,10 +544,13 @@ func (st *Staged) swap(deferred bool) (*updateMarker, error) {
 // caller has closed every window and stopped writing its cookies.
 func (h *Handoff) Run() {
 	s, m := h.s, h.marker
+	if s.BeforeHandoff != nil {
+		s.BeforeHandoff()
+	}
 	s.lock.ReleaseRunning()
 	proc, err := s.plat.launch(h.cur, m.Nonce)
 	if err != nil {
-		log.Printf("update: cannot start v%s: %v", m.To, err)
+		log.Printf("update: cannot start v%s: %v", m.To, ErrKind(err))
 		h.giveUp(nil)
 		return
 	}
@@ -592,11 +603,11 @@ func (h *Handoff) giveUp(proc *os.Process) bool {
 		np.kill(m.Nonce)
 	}
 	if err := restoreOld(h.cur); err != nil {
-		log.Printf("update: cannot put v%s back: %v (rename %s.old to %s by hand)", m.From, err, h.cur, h.cur)
+		log.Printf("update: cannot put v%s back: %s (rename the app's .old file back by hand)", m.From, ErrKind(err))
 		return true
 	}
 	if _, err := s.plat.launch(h.cur, ""); err != nil {
-		log.Printf("update: cannot start v%s again: %v", m.From, err)
+		log.Printf("update: cannot start v%s again: %v", m.From, ErrKind(err))
 	}
 	return true
 }
@@ -662,7 +673,7 @@ func (s *SelfInstaller) AtStart(nonce string) StartAction {
 		// handing over (its old copy waits for the new one), so the marker
 		// stays, unless its time ran out and that copy is gone.
 		if _, err := os.Lstat(m.Cur); s.now().UnixMilli() > m.Deadline && errors.Is(err, os.ErrNotExist) {
-			log.Printf("update: dropping the marker of %s", m.Cur)
+			log.Printf("update: dropping the marker of another install")
 			os.Remove(filepath.Join(s.dir, markerName))
 		}
 		return StartAction{}
@@ -697,7 +708,7 @@ func (s *SelfInstaller) AtStart(nonce string) StartAction {
 		// (a hung new copy): never two versions on one data folder.
 		m.Attempts++
 		if err := writeMarker(s.dir, m); err != nil {
-			log.Printf("update: %v", err)
+			log.Printf("update: %v", ErrKind(err))
 		}
 		if m.Attempts >= 2 && m.Deferred {
 			exit, back := false, false
@@ -732,11 +743,11 @@ func (s *SelfInstaller) putBack(m *updateMarker, cur string) bool {
 	err := restoreOld(cur)
 	if err == nil {
 		if _, err := s.plat.launch(cur, ""); err != nil {
-			log.Printf("update: cannot start v%s again: %v", m.From, err)
+			log.Printf("update: cannot start v%s again: %v", m.From, ErrKind(err))
 		}
 		return true
 	}
-	log.Printf("update: cannot put v%s back: %v; v%s runs on", m.From, err, m.To)
+	log.Printf("update: cannot put v%s back: %v; v%s runs on", m.From, ErrKind(err), m.To)
 	os.Remove(resultPath(s.dir, m.Nonce))
 	os.Remove(filepath.Join(s.dir, markerName))
 	return false
@@ -749,7 +760,7 @@ func (s *SelfInstaller) finish(m *updateMarker, cur, gone string) {
 		return
 	}
 	if err := os.RemoveAll(gone); err != nil {
-		log.Printf("update: cannot remove %s: %v", gone, err)
+		log.Printf("update: cannot remove the old version: %s", ErrKind(err))
 	}
 	if m.Tmp != "" && filepath.Dir(m.Tmp) == filepath.Dir(cur) && strings.HasPrefix(filepath.Base(m.Tmp), stagePrefix) {
 		os.RemoveAll(m.Tmp)
@@ -767,7 +778,7 @@ func removeLeftovers(cur string) {
 	for _, p := range append(paths, stages...) {
 		if _, err := os.Lstat(p); err == nil {
 			if err := os.RemoveAll(p); err != nil {
-				log.Printf("update: cannot remove %s: %v", p, err)
+				log.Printf("update: cannot remove a leftover file: %s", ErrKind(err))
 			}
 		}
 	}

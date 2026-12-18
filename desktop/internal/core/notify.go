@@ -127,7 +127,7 @@ func (f *Feed) Run(ctx context.Context) {
 				continue
 			}
 			if err != nil && ctx.Err() == nil {
-				log.Printf("feed: %v", err)
+				log.Printf("feed: %v", ErrKind(err))
 			}
 		}
 		if connected {
@@ -218,7 +218,7 @@ func (f *Feed) show(ctx context.Context, b *Backend, ev feedEvent) {
 		n = f.Answers.AttachReply(ctx, b, b.Target.ID, n.machine, n.pane, n)
 	}
 	if err := f.notify(n); err != nil {
-		log.Printf("feed: notify: %v", err)
+		log.Printf("feed: notify: %v", ErrKind(err))
 	}
 }
 

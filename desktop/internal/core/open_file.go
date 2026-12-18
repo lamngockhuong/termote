@@ -176,7 +176,7 @@ func (p *Proxy) serveOpenFile(w http.ResponseWriter, r *http.Request) {
 		writeJSONCode(w, http.StatusNotImplemented, "unavailable", "no opener on this system")
 	default:
 		// The OS's words stay in the log, never reach the page
-		log.Printf("open-file: %v", err)
+		log.Printf("open-file: %v", ErrKind(err))
 		writeJSONCode(w, http.StatusInternalServerError, "open_failed", "the system could not open it")
 	}
 }
@@ -202,7 +202,7 @@ func askOpenLocal(ctx context.Context, w http.ResponseWriter, b *Backend, in ope
 	req.Header.Set("Content-Type", "application/json")
 	res, err := b.do(req)
 	if err != nil {
-		log.Printf("open-file: %v", err)
+		log.Printf("open-file: %v", ErrKind(err))
 		writeJSONCode(w, http.StatusBadGateway, "desktop_unreachable", "the Termote server cannot be reached")
 		return item, false
 	}

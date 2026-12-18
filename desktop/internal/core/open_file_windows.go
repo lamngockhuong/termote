@@ -98,3 +98,24 @@ func sameWindowsItem(item openItem, d *windows.ByHandleFileInformation) bool {
 	}
 	return id == item.ID && kind == item.Kind
 }
+
+// openFolder opens dir, the app's own logs folder, with Explorer from the
+// Windows directory; a path holding a quote is refused.
+func openFolder(dir string) error {
+	if strings.ContainsRune(dir, '"') {
+		return errOpenQuote
+	}
+	win, err := windows.GetWindowsDirectory()
+	if err != nil {
+		return err
+	}
+	sys, err := windows.GetSystemDirectory()
+	if err != nil {
+		return err
+	}
+	explorer := filepath.Join(win, "explorer.exe")
+	cmd := exec.Command(explorer)
+	cmd.Dir = sys
+	cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: explorerLine(explorer, dir, false)}
+	return startOpener(cmd, false)
+}

@@ -258,7 +258,7 @@ func (w *AwakeWatcher) letGo() bool {
 		return false
 	}
 	if err := w.blocker.Release(); err != nil {
-		log.Printf("awake: release: %v", err)
+		log.Printf("awake: release: %v", ErrKind(err))
 	}
 	w.held = false
 	return true
@@ -335,7 +335,7 @@ func (w *AwakeWatcher) check(ctx context.Context) time.Duration {
 			hold, reason, supported = false, AwakeUnsupported, false
 		default:
 			if !w.failed {
-				log.Printf("awake: hold: %v", err)
+				log.Printf("awake: hold: %v", ErrKind(err))
 			}
 			w.failed = true
 			hold, reason = false, AwakeFailed

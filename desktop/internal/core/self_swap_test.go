@@ -1169,3 +1169,32 @@ func TestSelfSwapHandsPrimaryOver(t *testing.T) {
 		t.Fatalf("result %q, shown %d", readResult(h.dir, ho.marker.Nonce), shown.Load())
 	}
 }
+
+// A swap whose rollback failed too says so in the log, without a path.
+func TestSwapRollbackFailedNote(t *testing.T) {
+	dir := t.TempDir()
+	cur, next := filepath.Join(dir, "app"), filepath.Join(dir, "app.new")
+	for _, f := range []string{cur, next} {
+		if err := os.WriteFile(f, []byte("x"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	calls := 0
+	err := swapInWith(cur, next, func(from, to string) error {
+		calls++
+		if calls == 1 {
+			return os.Rename(from, to)
+		}
+		return &os.LinkError{Op: "rename", Old: from, New: to, Err: os.ErrPermission}
+	})
+	if !errors.Is(err, errOldNotBack) {
+		t.Fatalf("%v", err)
+	}
+	note := ErrKind(err) + oldNotBackNote(err)
+	if strings.Contains(note, dir) || !strings.Contains(note, "was not put back") {
+		t.Fatalf("%q", note)
+	}
+	if oldNotBackNote(errors.New("other")) != "" {
+		t.Fatal("a note for another error")
+	}
+}

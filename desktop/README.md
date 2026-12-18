@@ -243,6 +243,26 @@ warning that the app may not open the server's new version until the Store updat
 from `scripts/package-desktop.sh` (`-X main.versionStamp=termote-desktop-version=<v>`); `make build-desktop`
 builds `dev`, which never updates itself.
 
+## Diagnostics
+
+The app writes what it logs to `desktop.log` in the `logs` folder of its config dir, so a problem leaves
+evidence even on Windows, where a release build has no console:
+
+| Install              | Logs folder                                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Windows (zip, setup) | `%LOCALAPPDATA%\termote-desktop\logs`                                                                         |
+| Windows (Store)      | `termote-desktop-store\logs`, under the package's own `LocalCache` (Windows redirects `%LOCALAPPDATA%` there) |
+| macOS                | `~/Library/Application Support/termote-desktop/logs`                                                          |
+| Linux                | `~/.config/termote-desktop/logs` (or `$XDG_CONFIG_HOME/termote-desktop/logs`)                                 |
+
+Past 1 MB the log becomes `desktop.log.1` (one older file is kept); a crash writes its trace to `crash.txt`
+there (past 1 MB it becomes `crash.txt.1` at the next start; Settings names the file that holds a trace). Settings > Desktop app > Desktop app log shows the log (read by the app itself, so it keeps working if
+the server stops answering), and can follow it, save it, and open the folder. While the window shows the offline
+page, which has no Settings, the menu's **Open Logs Folder** opens the folder. The log holds the app's
+own lines and Wails' warnings and errors, never a password, a token, a URL, a path under your home folder, a
+window title or a target's name (`internal/core/app_log.go`); still, look it over before you attach it to a bug
+report.
+
 ## System libraries
 
 | OS      | Needs                                                                                                                                                                                                                                 |

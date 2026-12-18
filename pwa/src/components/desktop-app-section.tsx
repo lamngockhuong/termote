@@ -18,6 +18,7 @@ import {
   setDesktopShortcut,
 } from '../utils/desktop-app-settings'
 import { chordFromEvent, formatChord, MODIFIER_CODE } from '../utils/shortcuts'
+import { DesktopAppLog } from './desktop-app-log'
 import { HintRow } from './row-hint'
 import { Button } from './ui/button'
 import { Switch } from './ui/switch'
@@ -625,6 +626,7 @@ export function DesktopAppSection() {
           {t('settings.desktopApp.error')}
         </p>
       )}
+      <DesktopAppLog />
     </div>
   )
 }

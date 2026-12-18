@@ -1,0 +1,103 @@
+package core
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// appLogProxy is a proxy without a backend serving the log of a temporary
+// folder, whose folder opener is recorded.
+func appLogProxy(t *testing.T) (http.Handler, *AppLogAPI, *[]string, *time.Time) {
+	t.Helper()
+	p, h := newTestProxy(t, nil)
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, AppLogName), []byte("2026/12/16 start\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var opened []string
+	now := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
+	a := NewAppLogAPI(dir)
+	a.open = func(d string) error {
+		opened = append(opened, d)
+		return nil
+	}
+	a.now = func() time.Time { return now }
+	p.AppLog = a
+	return h, a, &opened, &now
+}
+
+// The log is read with no Termote reached, with the token only.
+func TestAppLogPageReads(t *testing.T) {
+	h, a, _, _ := appLogProxy(t)
+	w := do(h, http.MethodGet, AppLogPath, nil, withToken())
+	if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	var got AppLogText
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || got.Text != "2026/12/16 start\n" || got.Dir != a.Dir || got.Crash != "" {
+		t.Fatalf("%+v %v", got, err)
+	}
+	for name, hdr := range map[string]map[string]string{
+		"no token":     nil,
+		"other origin": withToken("Origin", "https://evil.example"),
+		"cross site":   withToken("Sec-Fetch-Site", "cross-site"),
+	} {
+		if w := do(h, http.MethodGet, AppLogPath, nil, hdr); w.Code != http.StatusForbidden {
+			t.Errorf("%s: %d", name, w.Code)
+		}
+	}
+	if w := do(h, http.MethodPost, AppLogPath, strings.NewReader("{}"), withToken()); w.Code != http.StatusMethodNotAllowed {
+		t.Errorf("POST: %d", w.Code)
+	}
+}
+
+// The open route opens the app's own folder and takes no path; at most one
+// per appLogOpenGap.
+func TestAppLogPageOpensFolder(t *testing.T) {
+	h, a, opened, now := appLogProxy(t)
+	if w := do(h, http.MethodPost, AppLogOpenPath, strings.NewReader(`{"path":"/etc"}`), withToken()); w.Code != http.StatusBadRequest {
+		t.Fatalf("a path: %d", w.Code)
+	}
+	if w := do(h, http.MethodPost, AppLogOpenPath, strings.NewReader("{}"), withToken()); w.Code != http.StatusOK {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if w := do(h, http.MethodPost, AppLogOpenPath, strings.NewReader("{}"), withToken()); w.Code != http.StatusTooManyRequests || code(t, w) != "too_fast" {
+		t.Fatalf("again: %d %s", w.Code, w.Body)
+	}
+	*now = now.Add(appLogOpenGap)
+	if w := do(h, http.MethodPost, AppLogOpenPath, strings.NewReader("{}"), withToken()); w.Code != http.StatusOK {
+		t.Fatalf("later: %d", w.Code)
+	}
+	if len(*opened) != 2 || (*opened)[0] != a.Dir || (*opened)[1] != a.Dir {
+		t.Fatalf("%q", *opened)
+	}
+	if w := do(h, http.MethodGet, AppLogOpenPath, nil, withToken()); w.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("GET: %d", w.Code)
+	}
+	if w := do(h, http.MethodPost, AppLogOpenPath, strings.NewReader("{}"), nil); w.Code != http.StatusForbidden {
+		t.Fatalf("no token: %d", w.Code)
+	}
+	*now = now.Add(appLogOpenGap)
+	a.open = func(string) error { return errOpenUnsupported }
+	if w := do(h, http.MethodPost, AppLogOpenPath, strings.NewReader("{}"), withToken()); w.Code != http.StatusNotImplemented {
+		t.Fatalf("unsupported: %d", w.Code)
+	}
+	*now = now.Add(appLogOpenGap)
+	a.open = func(string) error { return errors.New("failed") }
+	if w := do(h, http.MethodPost, AppLogOpenPath, strings.NewReader("{}"), withToken()); w.Code != http.StatusInternalServerError || code(t, w) != "open_failed" {
+		t.Fatalf("failed: %d", w.Code)
+	}
+}
+
+func TestAppLogPageWithoutAPI(t *testing.T) {
+	_, h := newTestProxy(t, nil)
+	if w := do(h, http.MethodGet, AppLogPath, nil, withToken()); w.Code != http.StatusNotFound {
+		t.Fatalf("%d", w.Code)
+	}
+}

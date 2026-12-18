@@ -30,7 +30,7 @@ import (
 // connect, 15 s in all, 5 MiB, 40 megapixels, an SVG 256 KiB, four at once. Only PNG, JPEG,
 // GIF, WebP and SVG pass, by their bytes; the answer carries the type Go
 // read and none of the host's headers. A refusal is a code only, and the log
-// names the host, never the path or query.
+// names neither the host, nor the path or query.
 
 const (
 	maxRemoteImageURL    = 2048
@@ -214,7 +214,6 @@ func (ri *RemoteImages) serveHTTP(w http.ResponseWriter, r *http.Request) {
 // read fetches u: its bytes and type, or the code of why not ("refused",
 // "too_large", "not_image", "unreachable").
 func (ri *RemoteImages) read(ctx context.Context, u *url.URL) ([]byte, string, string) {
-	host := u.Hostname()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return nil, "", "refused"
@@ -228,7 +227,7 @@ func (ri *RemoteImages) read(ctx context.Context, u *url.URL) ([]byte, string, s
 		if errors.As(err, &ue) {
 			err = ue.Err
 		}
-		log.Printf("desktop image %s: %v", host, err)
+		log.Printf("desktop image: %s", RemoteErrKind(err))
 		if errors.Is(err, errRemoteRefused) {
 			return nil, "", "refused"
 		}
@@ -236,7 +235,7 @@ func (ri *RemoteImages) read(ctx context.Context, u *url.URL) ([]byte, string, s
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		log.Printf("desktop image %s: status %d", host, res.StatusCode)
+		log.Printf("desktop image: status %d", res.StatusCode)
 		return nil, "", "unreachable"
 	}
 	if res.ContentLength > maxRemoteImageBytes {
@@ -244,7 +243,7 @@ func (ri *RemoteImages) read(ctx context.Context, u *url.URL) ([]byte, string, s
 	}
 	body, err := io.ReadAll(io.LimitReader(res.Body, maxRemoteImageBytes+1))
 	if err != nil {
-		log.Printf("desktop image %s: reading: %v", host, err)
+		log.Printf("desktop image: reading: %s", RemoteErrKind(err))
 		return nil, "", "unreachable"
 	}
 	if len(body) > maxRemoteImageBytes {

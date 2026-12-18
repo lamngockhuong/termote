@@ -49,7 +49,7 @@ func (d *desktop) startInstallFromPage(ctx context.Context) bool {
 // so it finds the new install. The caller holds t in the operation gate.
 func (d *desktop) install(t core.Target) {
 	if err := d.installs.Run(t); err != nil {
-		log.Printf("install on %s: %v", t.Label, err)
+		log.Printf("install: %s", core.ErrKind(err))
 		return
 	}
 	// Reach the target again: the offline state is no longer "not

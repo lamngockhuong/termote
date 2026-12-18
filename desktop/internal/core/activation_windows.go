@@ -23,7 +23,7 @@ func StartupTaskLaunch() bool {
 	}
 	kind, err := activationKind()
 	if err != nil {
-		log.Printf("autostart: the launch's kind cannot be read: %v", err)
+		log.Printf("autostart: the launch's kind cannot be read: %v", ErrKind(err))
 		return false
 	}
 	return kind == activationKindStartupTask

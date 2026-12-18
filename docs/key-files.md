@@ -124,6 +124,9 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `desktop/internal/core/logs.go`                   | Desktop: the target's logs read from their end, emptied             |
 | `desktop/internal/core/skills.go`                 | Desktop: the orchestrator skill installed per agent                 |
 | `desktop/internal/core/tools_page.go`             | Desktop: `/desktop/machines*`, `/logs*`, `/skills` routes           |
+| `desktop/internal/core/app_log.go`                | Desktop: the app's own log file, rotation, scrub, Wails filter      |
+| `desktop/internal/core/app_log_page.go`           | Desktop: `/desktop/app-log` routes, open the logs folder            |
+| `pwa/src/components/desktop-app-log.tsx`          | Settings > Desktop app > Desktop app log (desktop app only)         |
 | `pwa/src/components/machines-section.tsx`         | Settings > Machines: the add, step by step (desktop only)           |
 | `pwa/src/components/logs-section.tsx`             | Settings > Termote on this computer > Logs (desktop app only)       |
 | `pwa/src/components/skills-section.tsx`           | Settings > Skills: install for Claude Code, Codex (desktop)         |

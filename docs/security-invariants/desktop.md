@@ -337,7 +337,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   element is `<svg`; anything else is 415 `not_image`. The answer carries the type Go read, `Cache-Control:
   no-store`, `nosniff` and `Content-Security-Policy: sandbox; default-src 'none'`, and none of the host's
   headers (no cookie, CSP or CORS header passes). A refusal is 400 `refused`, an unreachable host or a status
-  but 200 is 502 `unreachable`; the log names the host and Go's error, never the path or query. The page
+  but 200 is 502 `unreachable`; the log names Go's error kind only (`RemoteErrKind`: fixed words, never the answer's text), never the host, the path or the query. The page
   shows a raster image from a `blob:` URL (revoked once replaced or unmounted) and an SVG as a `data:` URL,
   read again by `imageSource`, inside an `<img>`, so its CSP (`img-src 'self' data: blob:`) is unchanged; one
   that cannot be read stays the link. An http image never loads.
@@ -667,7 +667,44 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   then `skills <action> --agent=<agent>` and the status again; no dialog, since the skill goes only into a
   directory Termote writes and marks as its own, and uninstall removes nothing else. A Termote without these
   flags answers 426 `old`. The three groups exist only in the desktop build (`isDesktop()`); after an add or a
-  removal the sidebar's list (`use-machines.ts`) is read again at once.
+  removal the sidebar's list (`use-machines.ts`) is read again at once. `which=server|all` is always the target
+  server's logs; the app's own log has its own routes (Desktop app log).
+- **Desktop app log** (`desktop/internal/core/app_log*.go`, `desktop/main.go` `startLog`, the Wails `Logger`,
+  `pwa/src/utils/desktop-app-log.ts`, `pwa/src/components/desktop-app-log.tsx`): every line the app logs goes to
+  `<config>/logs/desktop.log` (the folder 0700, the files 0600; on Windows the ACL of the user's
+  `%LOCALAPPDATA%`), rotated to `desktop.log.1` past 1 MB, a crash's trace to `crash.txt` there
+  (`debug.SetCrashOutput`; the runtime's own trace, not scrubbed, and never served to the page, which only learns
+  that it holds one). The files stay on the machine and are never sent anywhere: the user saves them through
+  Desktop save or opens the folder. Only the primary holds the file and rotates it (the role set after
+  `claimPrimary`, dropped before an update's handoff lets go of the running lock), by the file's own size, other
+  copies' lines included, and renames only the file it holds (a name that holds another file is opened again,
+  `TestAppLogRotateOnlyTheHeldFile`); any other copy opens, checks the name still holds the file it opened (else opens it
+  again), appends one line and closes (`TestAppLogRecheck`, `TestNames`). Only the primary keeps a `crash.txt`
+  past 1 MB as `crash.txt.1`, once it is (`CrashLog`, `TestCrashLog`), and every 30 s it points the log and the
+  crash output at their names again when the user removed a file or the folder. On Windows every handle is opened with `FILE_SHARE_DELETE`, so another handle never
+  blocks a rename, and a rename that fails anyway keeps the lines (emptied with a line saying so past 2 MB),
+  never drops them (`TestAppLogRotatesWithAnotherHandleOpen`, `TestAppLogRenameFailsKeepsLines`). No line holds a
+  password, a token, a cookie, clipboard text, a URL or its query, a path under a home folder, a window title, a
+  target's label or a CLI's stderr (the one exception: a failed macOS update names what `ditto` or `codesign` said
+  of the downloaded package): the app's own lines are written without them (an error naming a path, a URL, a
+  host or address, a certificate or a program as its operation and kind, `ErrKind`, `TestErrKind`; what an HTTP
+  client's error quotes of another host's answer, such as a malformed status line, becomes fixed words,
+  `RemoteErrKind`, `TestRemoteErrKindMalformedAnswer`), and every
+  line, Wails' too, passes `ScrubLogLine`, which replaces a URL (also `mailto:`) and any path under the user's
+  home, `/home/`, `/Users/`, `C:\Users\` or `\\wsl$\`, a folder named with a space included
+  (`TestScrubLogLine`, `TestScrubLogLineOwnHome`, `TestLogOutputScrubsAndIgnoresStderr`). Wails' own logger (`NewWailsLogger`) passes Warn and Error, and at
+  Debug and Info only messages starting with `tray` (the fork's tray and menu lines), never a runtime call, a
+  request or an asset line; every record's `url`, `uri`, `args`, `arg`, `message`, `details`, `path`, `file`,
+  `payload`, `filename`, `label` and `title` become `<dropped>`, groups and `With` attributes too (`TestWailsLoggerFilter`, with a
+  marker in clipboard text, a request query, a launch argument and a file name). `GET /desktop/app-log` and
+  `POST /desktop/app-log/open` take the token, an Origin and `Sec-Fetch-Site` as every `/desktop/*` route,
+  answer `no-store` and need no target (`TestAppLogPageReads`). `GET` answers the end of `desktop.log.1` then
+  `desktop.log` (at most 512 KB, a cut first line dropped; read again, three times at most, when the log was rotated
+  or made meanwhile, `TestReadAppLogRotatedWhileRead`), which crash file holds a trace (`crash.txt` or `crash.txt.1`), and the folder's
+  path (its real name: a Store copy's redirected folder, `realFolder`, `TestRealFolder`); neither route logs a read, so following the log does not feed it. `POST` takes an empty JSON object only
+  (a field such as a path: 400), opens exactly `<config>/logs` with Explorer from the Windows directory, `open`
+  or `gio`/`xdg-open` from `/usr/bin` and `/bin` (argv, no shell), at most once per 2 s (429 `too_fast`); the
+  OS's error is logged only (`TestAppLogPageOpensFolder`). The menu's "Open Logs Folder" runs the same function.
 - **Desktop install** (`desktop/internal/core/install.go`, `install_page.go`, `installer/`,
   `desktop/install.go`, `desktop/main.go`): the app installs Termote on a target whose offline state is
   `Missing` by running the release installer it carries, never one fetched: `installer/install.sh` and

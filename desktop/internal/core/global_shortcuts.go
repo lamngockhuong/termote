@@ -364,7 +364,7 @@ func (g *GlobalShortcuts) Start() (taken []ShortcutAction) {
 			continue
 		}
 		if err := g.reg.Register(accel, g.actions[a]); err != nil {
-			log.Printf("shortcuts: cannot register the %s key: %v", a, err)
+			log.Printf("shortcuts: cannot register the %s key: %v", a, ErrKind(err))
 			g.status[a] = ShortcutTaken
 			taken = append(taken, a)
 			continue
@@ -423,7 +423,7 @@ func (g *GlobalShortcuts) Set(a ShortcutAction, chord string) error {
 		return nil
 	}
 	if err := g.reg.Register(accel, g.actions[a]); err != nil {
-		log.Printf("shortcuts: cannot register the %s key: %v", a, err)
+		log.Printf("shortcuts: cannot register the %s key: %v", a, ErrKind(err))
 		return ErrShortcutTaken
 	}
 	if err := g.store.SetShortcut(a, chord); err != nil {
@@ -440,7 +440,7 @@ func (g *GlobalShortcuts) Set(a ShortcutAction, chord string) error {
 
 func (g *GlobalShortcuts) unregister(accel string) {
 	if err := g.reg.Unregister(accel); err != nil {
-		log.Printf("shortcuts: cannot unregister a key: %v", err)
+		log.Printf("shortcuts: cannot unregister a key: %v", ErrKind(err))
 	}
 }
 

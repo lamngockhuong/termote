@@ -63,7 +63,7 @@ var showNoAnswer = func(lang string) {
 		go dlg.Show()
 	})
 	if err := app.Run(); err != nil {
-		log.Printf("instance: %v", err)
+		log.Printf("instance: %v", core.ErrKind(err))
 	}
 }
 
@@ -71,7 +71,7 @@ var showNoAnswer = func(lang string) {
 // and menu speak it before a page loads.
 func (d *desktop) saveLocale() {
 	if err := d.settings.SetLocale(d.proxy.Prefs.Locale()); err != nil {
-		log.Printf("settings: cannot save the language: %v", err)
+		log.Printf("settings: cannot save the language: %v", core.ErrKind(err))
 	}
 }
 

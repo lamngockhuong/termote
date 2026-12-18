@@ -15,9 +15,11 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"runtime"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -71,8 +73,9 @@ func main() {
 	}
 	dir, err := core.ConfigDir()
 	if err != nil {
-		log.Fatalf("no config dir: %v", err)
+		log.Fatalf("no config dir: %s", core.ErrKind(err))
 	}
+	appLog, crashLog := startLog(dir)
 	// Before any window: this copy's hold on the instance lock, whether it
 	// is the one copy that runs (or shows the running one's window), and
 	// what an update of the app left. The nonce is read first: reading it
@@ -85,7 +88,7 @@ func main() {
 	atLogin := launchedAtLogin(os.Args[1:], nonce, core.StartupTaskLaunch)
 	lock, err := core.OpenInstanceLock(dir)
 	if err != nil {
-		log.Fatal(err)
+		log.Fatal(core.ErrKind(err))
 	}
 	linkQuery := ""
 	if hasLink {
@@ -95,7 +98,18 @@ func main() {
 		lock.Close()
 		return
 	}
+	// The primary keeps its log open and rotates it, until an update hands
+	// over to the new copy.
+	appLog.SetRotator(true)
+	// Only the primary rotates the crash file too, and points both files
+	// at their names again when the user removed them.
+	if err := crashLog.Open(true); err != nil {
+		log.Printf("log: no crash file: %s", core.ErrKind(err))
+	}
+	stopLogs := make(chan struct{})
+	go recheckLogs(appLog, crashLog, stopLogs)
 	installer := core.NewSelfInstaller(dir, appVersion, lock)
+	installer.BeforeHandoff = func() { appLog.SetRotator(false) }
 	start := installer.AtStart(nonce)
 	if start.Exit {
 		lock.Close()
@@ -104,6 +118,7 @@ func main() {
 	origin := core.AppOrigin()
 	d := &desktop{
 		dir:       dir,
+		appLog:    core.NewAppLogAPI(core.LogsDir(dir)),
 		settings:  core.NewSettingsStore(dir),
 		targets:   core.ListTargets(os.Getenv(binEnv)),
 		proxy:     core.NewProxy(core.NewToken(), origin, core.NewPolicies(files, origin)),
@@ -120,11 +135,67 @@ func main() {
 	}
 	installer.BeforeSwap = d.serverRuns
 	d.run(files)
+	close(stopLogs)
+	// The log first: a copy that takes the lock next rotates it.
+	appLog.Close()
 	lock.Close()
 }
 
+// startLog makes the log package write the app's log file
+// (<dir>/logs/desktop.log) as well as stderr, and a crash's trace go to
+// crash.txt there (not rotated: the primary does that once it is). Without
+// the file the app runs on with stderr only.
+func startLog(dir string) (*core.AppLog, *core.CrashLog) {
+	log.SetFlags(log.LstdFlags | log.Lmicroseconds)
+	appLog, err := core.OpenAppLog(dir)
+	if err != nil {
+		log.SetOutput(core.LogOutput(nil, os.Stderr))
+		log.Printf("log: no log file, logging to stderr only: %s", core.ErrKind(err))
+		return nil, nil
+	}
+	log.SetOutput(core.LogOutput(appLog, os.Stderr))
+	log.Printf("start: Termote desktop %s %s/%s packaged=%t", appVersion, runtime.GOOS, runtime.GOARCH, core.Packaged())
+	crashLog := core.NewCrashLog(appLog.Dir(), func(f *os.File) error { return debug.SetCrashOutput(f, debug.CrashOptions{}) })
+	if err := crashLog.Open(false); err != nil {
+		log.Printf("log: no crash file: %s", core.ErrKind(err))
+	}
+	return appLog, crashLog
+}
+
+// logsRecheckEvery is how often the primary checks that its log and crash
+// file are still the files their names hold.
+const logsRecheckEvery = 30 * time.Second
+
+// recheckLogs points the log and the crash output at their names again
+// when the user removed them, until stop closes; a failure is logged once
+// until it works again.
+func recheckLogs(appLog *core.AppLog, crashLog *core.CrashLog, stop <-chan struct{}) {
+	t := time.NewTicker(logsRecheckEvery)
+	defer t.Stop()
+	failing := false
+	for {
+		select {
+		case <-stop:
+			return
+		case <-t.C:
+		}
+		appLog.Recheck()
+		err := crashLog.Recheck()
+		if err != nil && !failing {
+			log.Printf("log: no crash file: %s", core.ErrKind(err))
+		}
+		failing = err != nil
+	}
+}
+
 type desktop struct {
-	app   *application.App
+	app *application.App
+	// appLog serves the app's own log to the page and the menu
+	// (app_log_page.go); wailsLevel is the lowest level of Wails' lines it
+	// keeps.
+	appLog     *core.AppLogAPI
+	wailsLevel slog.LevelVar
+
 	win   *application.WebviewWindow
 	proxy *core.Proxy
 	feed  *core.Feed
@@ -202,10 +273,11 @@ type desktop struct {
 	webItem     *application.MenuItem
 	versionItem *application.MenuItem
 	targetItems map[string]*application.MenuItem
-	// targetMenu, reloadItem and quitItem take the page's language again
+	// targetMenu, reloadItem, logsItem and quitItem take the page's language again
 	// with the items above (relabelMenu); nil when the menu has none.
 	targetMenu *application.MenuItem
 	reloadItem *application.MenuItem
+	logsItem   *application.MenuItem
 	quitItem   *application.MenuItem
 	// The View menu and its items (zoom.go); nil with a tray.
 	viewItem       *application.MenuItem
@@ -253,6 +325,7 @@ func (d *desktop) run(files fs.FS) {
 	d.proxy.Save = d.askSavePath
 	d.proxy.OpenWindow, d.proxy.OpenInMain, d.proxy.SetTitle = d.openWindow, d.openInMain, d.setTitle
 	d.proxy.Settings = d.settings
+	d.proxy.AppLog = d.appLog
 	d.trayMode = useTray(runtime.GOOS, trayHost(runtime.GOOS, d.atLogin, statusNotifierHost, waitStatusNotifierHost))
 	d.proxy.AppSettings = &core.AppSettingsAPI{Store: d.settings, Tray: d.trayMode,
 		OnZoom: func(level float64) { go d.applyZoom(level) },
@@ -311,7 +384,7 @@ func (d *desktop) run(files fs.FS) {
 	d.self.Skipped = func() string { return d.settings.App().SkippedUpdate }
 	d.self.OnSkip = func(v string) {
 		if err := d.settings.SetSkippedUpdate(v); err != nil {
-			log.Printf("update: cannot keep the skipped version: %v", err)
+			log.Printf("update: cannot keep the skipped version: %v", core.ErrKind(err))
 		}
 	}
 	d.proxy.OnChecked = d.autoStage
@@ -366,11 +439,12 @@ func (d *desktop) run(files fs.FS) {
 		Mac:     application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: false},
 		Linux:   application.LinuxOptions{ProgramName: "termote-desktop"},
 		Windows: d.windowsOptions(),
-		// A release build (-tags production, no DevTools) gets a Wails logger
-		// that discards everything: its errors go to the app's own log, in
-		// every build alike.
+		// Wails' own lines go to the app's log, filtered: Warn and Error,
+		// at Debug and Info only the fork's tray lines, never a payload
+		// (core.NewWailsLogger). Its errors go there through ErrorHandler.
+		Logger: core.NewWailsLogger(&d.wailsLevel, func(line string) { log.Print(line) }),
 		ErrorHandler: func(err error) {
-			log.Printf("wails: %v", err)
+			log.Printf("wails: %s", core.ErrKind(err))
 			d.shortcutError(err)
 		},
 		// After the windows and the tray icon are gone: the app's own update
@@ -465,10 +539,10 @@ func (d *desktop) run(files fs.FS) {
 	// Another launch asks this copy to show its window, or to open a link
 	// (primary.go).
 	if err := d.lock.ServeOpen(d.showAsked, d.receiveLink); err != nil {
-		log.Printf("instance: no channel for other launches: %v", err)
+		log.Printf("instance: no channel for other launches: %v", core.ErrKind(err))
 	}
 	if err := d.app.Run(); err != nil {
-		log.Fatal(err)
+		log.Fatal(core.ErrKind(err))
 	}
 	if b := d.current(); b != nil {
 		b.Close()
@@ -497,7 +571,7 @@ func (d *desktop) current() *core.Backend {
 // choice. reload sends the window to the app's start again.
 func (d *desktop) setTarget(t core.Target, reload bool) {
 	if err := d.settings.SetTarget(t.ID); err != nil {
-		log.Printf("cannot save the target: %v", err)
+		log.Printf("cannot save the target: %v", core.ErrKind(err))
 	}
 	// The command is computed at each start of the link: an update may
 	// move the install's current version (on Windows, its own exe).
@@ -1530,6 +1604,8 @@ func (d *desktop) menu(tray bool) *application.Menu {
 	// The window in front reloads: the menu bar's accelerator works in any
 	// window.
 	d.reloadItem = t.Add(d.tr("menu.reload")).SetAccelerator(reloadShortcut).OnClick(func(*application.Context) { d.reloadWindow(d.app.Window.Current()) })
+	// The app's own log, also when no Termote is reached.
+	d.logsItem = t.Add(d.tr("menu.openLogs")).OnClick(func(*application.Context) { go d.openLogsFolder() })
 	if runtime.GOOS != "darwin" {
 		t.AddSeparator()
 		d.quitItem = t.Add(d.tr("menu.quit")).SetAccelerator(quitShortcut).OnClick(func(*application.Context) { d.quit() })
@@ -1544,6 +1620,14 @@ func (d *desktop) menu(tray bool) *application.Menu {
 		m.AddRole(application.WindowMenu)
 	}
 	return m
+}
+
+// openLogsFolder opens the app's logs folder with the system's file
+// manager.
+func (d *desktop) openLogsFolder() {
+	if err := d.appLog.OpenFolder(); err != nil {
+		log.Printf("app log: opening the folder: %s", core.ErrKind(err))
+	}
 }
 
 // speakPageLanguage makes what the parts ask in a dialog and tell on a
@@ -1574,6 +1658,7 @@ func (d *desktop) relabelMenu() {
 		{d.awakeBatteryItem, d.tr("menu.awakeBattery")},
 		{d.versionItem, versionLabel},
 		{d.reloadItem, d.tr("menu.reload")},
+		{d.logsItem, d.tr("menu.openLogs")},
 		{d.quitItem, d.tr("menu.quit")},
 		{d.viewItem, d.tr("menu.view")},
 		{d.zoomResetItem, d.tr("menu.zoomReset")},
@@ -1641,7 +1726,7 @@ func (d *desktop) startNotifications() {
 		return d.notifier.ServiceStartup(context.Background(), application.ServiceOptions{})
 	})
 	if err != nil {
-		log.Printf("notifications: %v", err)
+		log.Printf("notifications: %v", core.ErrKind(err))
 		d.warnNotify(err)
 		return
 	}
@@ -1682,13 +1767,13 @@ func (d *desktop) startNotifications() {
 			n.OnOwnerChange = d.answers.Reset
 			d.dbusNotes.Store(n)
 		} else {
-			log.Printf("notifications: no buttons (%v)", err)
+			log.Printf("notifications: no buttons (%v)", core.ErrKind(err))
 		}
 	}
 	d.registerCategories()
 	if runtime.GOOS == "darwin" {
 		if ok, err := d.notifier.RequestNotificationAuthorization(); err != nil || !ok {
-			log.Printf("notifications: not allowed (%v)", err)
+			log.Printf("notifications: not allowed (%v)", core.ErrKind(err))
 		}
 	}
 }
@@ -1714,7 +1799,7 @@ func (d *desktop) registerCategories() {
 				cat.Actions = append(cat.Actions, notifications.NotificationAction{ID: a.ID, Title: a.Title})
 			}
 			if err := d.notifier.RegisterNotificationCategory(cat); err != nil {
-				log.Printf("notifications: category: %v", err)
+				log.Printf("notifications: category: %v", core.ErrKind(err))
 				ok = false
 			}
 		}
@@ -1722,7 +1807,7 @@ func (d *desktop) registerCategories() {
 		rc := core.ReplyCategoryIn(d.lang())
 		if err := d.notifier.RegisterNotificationCategory(notifications.NotificationCategory{ID: rc.ID,
 			HasReplyField: true, ReplyPlaceholder: rc.Placeholder, ReplyButtonTitle: rc.Button}); err != nil {
-			log.Printf("notifications: category: %v", err)
+			log.Printf("notifications: category: %v", core.ErrKind(err))
 			ok = false
 		}
 		d.categoriesOK.Store(ok)

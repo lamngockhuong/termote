@@ -179,6 +179,7 @@ Covers the desktop app and its proxy between the webview and the desktop socket.
 - Desktop phone access
 - Desktop password
 - Desktop machines, logs and skills
+- Desktop app log
 - Desktop install
 - Desktop update
 - Desktop self-update

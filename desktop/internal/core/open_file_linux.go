@@ -150,3 +150,7 @@ func fallbackOpen(abs string) error {
 	}
 	return errors.Join(errOpenUnsupported, errors.New("no portal, gio or xdg-open"))
 }
+
+// openFolder opens dir, the app's own logs folder (an absolute path), with
+// gio or xdg-open.
+func openFolder(dir string) error { return fallbackOpen(dir) }

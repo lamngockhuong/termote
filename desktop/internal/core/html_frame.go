@@ -208,7 +208,7 @@ func (p *Proxy) serveHTMLFrame(w http.ResponseWriter, r *http.Request) {
 	page, err := io.ReadAll(io.LimitReader(res.Body, htmlFrameMaxSize+1))
 	if err != nil || len(page) > htmlFrameMaxSize {
 		if err != nil {
-			log.Printf("html frame: reading the page: %v", err)
+			log.Printf("html frame: reading the page: %v", ErrKind(err))
 		}
 		writePageStatus(w, http.StatusBadGateway, htmlFramePage(p.lang(), "htmlFrame.failed"))
 		return
