@@ -383,7 +383,7 @@ DELETE /api/mux/push/subscribe     body: {endpoint}             → {ok}   (unkn
 GET    /api/mux/panes/{id}/agent/transcript?cursor=&before=     → {agent, sessionId, status, entries, cursor, before, reset}
        ?head=1: → {agent, sessionId, cursor} only, no entry read (a cursor to reply with)
 GET    /api/mux/panes/{id}/agent/image?src=<part.image>          → the image bytes (PNG/JPEG/GIF/WebP) | 404 not_found | 429 busy
-POST   /api/mux/panes/{id}/agent/message  body: {text, cursor, images?, at?, replaceDraft?, via?: "notification"}  → 204 | 202 (queued) | 409 input_has_draft {draft} | 403 shell_refused
+POST   /api/mux/panes/{id}/agent/message  body: {text, cursor, images?, at?, replaceDraft?, via?: "notification"}  → 204 | 202 (queued) | 409 input_has_draft {draft} | agent_blocked {prompt} | 403 shell_refused
 POST   /api/mux/panes/{id}/agent/submit-draft body: {cursor, draft} → 204 | 409 draft_changed | input_not_ready | session_changed | 403 draft_cli_refused | 502 draft_not_submitted
 GET    /api/mux/panes/{id}/agent/prompt                          → {prompt: null | {promptId, kind, title, body, options, steps, freeText, cut}}
 POST   /api/mux/panes/{id}/agent/interrupt body: {cursor} → 204 | 409 agent_not_working | agent_blocked | agent_no_turn | interrupt_pending | session_changed
@@ -885,7 +885,8 @@ else is refused and sends nothing:
 | `session_changed`         | 409    | The pane runs another session now (the client's `cursor` names the old one)            |
 | `target_changed`          | 409    | The agent is no longer in this pane, or its process, session or rollout changed        |
 | `input_has_draft`         | 409    | The input box holds text that is not this message (typed in the terminal)              |
-| `input_not_ready`         | 409    | Not an input box: a dialog, the agent waiting on a dialog, copy mode                   |
+| `agent_blocked`           | 409    | The agent waits on a dialog (its status, or a card on its screen); `prompt` names it   |
+| `input_not_ready`         | 409    | Not an input box: copy mode, a screen it cannot read, an agent not ready               |
 | `paste_not_confirmed`     | 409    | The pasted text did not show in the input box; Enter was not sent                      |
 | `delivered_not_submitted` | 502    | The text is in the input box but was not submitted; check the terminal                 |
 | `prompt_changed`          | 409    | The dialog on screen is not the one the client answered; the reply carries the new one |
@@ -982,11 +983,15 @@ numbered `› N.` row, the options after it numbered on, and a footer of key hin
 select · esc back` or `enter/esc confirm · ^c quit` as the last row or two; herdr draws that row in
 colours, not reverse video. It reads as a read-only dialog, never as a composer draft (a typed
 `1. foo` has the composer's hint rows under it instead), so `/model` is confirmed submitted and a
-message onto an open dialog gets 409 `input_not_ready`.
+message onto an open dialog gets 409 `agent_blocked`.
 
 `prompt` reads the screen and recognises the dialog anchored at its bottom: `permission`, a
 single-choice `select` (at most 9 options), a `multiselect` tab, or `unsupported` for anything
-else, which the PWA shows read-only with a way to the terminal. A question keeps its buttons,
+else, which the PWA shows read-only with a way to the terminal. A Claude Code menu that is neither
+(numbered options under `❯`, a footer of only the keys that move, pick with Enter and cancel, such
+as `enter to confirm · esc to cancel`) is a `select` picked with the arrows and Enter, also when
+Claude Code draws it over its input box (an onboarding nudge), where it leaves its status idle; the
+CLI never picks its option that stops it asking ("Don't show again"). A question keeps its buttons,
 "Chat about this" included; its free-text option is not one of them. That option is the last
 one above "Chat about this": its label is "Type something" (drawn faint under the pointer, so
 text typed to read the same is not taken for it) until text is typed into it, then the text,

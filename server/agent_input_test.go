@@ -423,9 +423,9 @@ func TestMessageRedrawRefusals(t *testing.T) {
 		code     string
 		msg      string
 	}{
-		{"settles into a dialog", dialog, nil, "input_not_ready", "a dialog is open"},
+		{"settles into a dialog", dialog, nil, "agent_blocked", "the agent waits for an answer to a dialog"},
 		{"pane changed during the redraw", boxScreen(""), []AgentSession{labSession, moved}, "session_changed", "the pane runs another session now"},
-		{"agent asks something during the redraw", boxScreen(""), []AgentSession{labSession, blocked}, "input_not_ready", "the agent is waiting for an answer"},
+		{"agent asks something during the redraw", boxScreen(""), []AgentSession{labSession, blocked}, "agent_blocked", "the agent waits for an answer to a dialog"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -462,9 +462,9 @@ func TestMessageRefusals(t *testing.T) {
 		{"session changed", nil, cursorFor("99999999-2222-4333-8444-555555555555"), 409, "session_changed", false, false},
 		{"cursor from before a restart", nil, "forged.cursor", 409, "session_changed", false, false},
 		{"agent gone", func(f *fakeWriter) { f.found = false }, "", 409, "target_changed", false, false},
-		{"waiting on a dialog", func(f *fakeWriter) { f.session = blocked }, "", 409, "input_not_ready", false, false},
+		{"waiting on a dialog", func(f *fakeWriter) { f.session = blocked }, "", 409, "agent_blocked", false, false},
 		{"draft in the box", func(f *fakeWriter) { f.screen = boxScreen("half typed") }, "", 409, "input_has_draft", false, false},
-		{"dialog open", func(f *fakeWriter) { f.screen = fixtureScreen(t, "2.1.286-permission-bash") }, "", 409, "input_not_ready", false, false},
+		{"dialog open", func(f *fakeWriter) { f.screen = fixtureScreen(t, "2.1.286-permission-bash") }, "", 409, "agent_blocked", false, false},
 		{"unknown screen", func(f *fakeWriter) { f.screen = "$ ls\nfile\n$ " }, "", 409, "input_not_ready", false, false},
 		{"paste never shows", func(f *fakeWriter) { f.onPaste = nil }, "", 409, "paste_not_confirmed", true, false},
 		// Read again right before the paste: an agent that exited since the
@@ -1610,7 +1610,7 @@ func TestMessageImagesRecheckAfterRedraw(t *testing.T) {
 	f.sessions = []AgentSession{labSession, blocked}
 	mux, ids, _ := imageMux(t, f, 1)
 	code, body := postMessage(t, mux, "hello", ids)
-	if code != http.StatusConflict || body["code"] != "input_not_ready" {
+	if code != http.StatusConflict || body["code"] != "agent_blocked" {
 		t.Errorf("POST = %d %v", code, body)
 	}
 	if len(f.pasted) != 0 || len(f.keys) != 0 {
@@ -1813,7 +1813,7 @@ func TestMessageRechecksDialogBeforePaste(t *testing.T) {
 		f.screens = []string{boxScreen("")}
 		f.screen = dialog
 		code, body := postJSON(t, agentMux(f), "/api/mux/panes/0/agent/message", map[string]string{"text": "2", "cursor": cursorFor(testSessionID)})
-		if code != http.StatusConflict || body["code"] != "input_not_ready" {
+		if code != http.StatusConflict || body["code"] != "agent_blocked" {
 			t.Errorf("POST = %d %v", code, body)
 		}
 		if len(f.pasted) != 0 || len(f.keys) != 0 {

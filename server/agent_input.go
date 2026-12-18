@@ -797,8 +797,14 @@ func (a *agentAPI) sendMessage(ctx context.Context, wr agentWriter, paneID, sess
 	if s.Agent == "opencode" {
 		return a.sendOpencode(ctx, s, parts, paths)
 	}
+	// One waiting on a dialog is not sent, and is told which dialog it
+	// waits on, whether its status says so or only its screen does (a
+	// Claude Code menu over its box, its status idle).
+	if s.Status == "blocked" {
+		return a.blockedOn(ctx, wr, s)
+	}
 	// A message sent while the agent works goes into its own queue, which
-	// it reads when it is ready; one waiting on a dialog is not sent.
+	// it reads when it is ready.
 	if err := agentReady(s, true); err != nil {
 		return err
 	}
@@ -822,9 +828,15 @@ func (a *agentAPI) sendMessage(ctx context.Context, wr agentWriter, paneID, sess
 		if !sameAgent(now, s) {
 			return errSessionChanged
 		}
+		if now.Status == "blocked" {
+			return errBlockedOn(sc.prompt)
+		}
 		if err := agentReady(now, true); err != nil {
 			return err
 		}
+	}
+	if sc.prompt != nil {
+		return errBlockedOn(sc.prompt)
 	}
 	// A command is a "/" before any image; one after an image is text
 	if agentWorking(s, sc) && !agentQueueing[s.Agent].commands && strings.HasPrefix(strings.TrimSpace(parts[0]), "/") {
@@ -851,9 +863,6 @@ func (a *agentAPI) sendMessage(ctx context.Context, wr agentWriter, paneID, sess
 			return f
 		}
 	default:
-		if sc.prompt != nil {
-			return errDialogOpen
-		}
 		return fail(http.StatusConflict, "input_not_ready", "the screen is not the input box")
 	}
 	// The same agent, still taking a message, before every paste that
@@ -871,8 +880,8 @@ func (a *agentAPI) sendMessage(ctx context.Context, wr agentWriter, paneID, sess
 		if err != nil {
 			return err
 		}
-		if readAgentScreen(s.Agent, screen).prompt != nil {
-			return errDialogOpen
+		if p := readAgentScreen(s.Agent, screen).prompt; p != nil {
+			return errBlockedOn(p)
 		}
 		return nil
 	}
@@ -1563,10 +1572,32 @@ func signedInBrowserOrigin(origin string) bool {
 // errDialogOpen: a dialog is on the screen where a message would go.
 var errDialogOpen = fail(http.StatusConflict, "input_not_ready", "a dialog is open")
 
+// errBlockedOn refuses a message to an agent that waits on dialog p: 409
+// agent_blocked with the dialog as a view-only client gets it (viewCard: its
+// kind and title, no option and no id), so the caller can name it; nil p
+// (the screen did not show it) leaves the dialog out.
+func errBlockedOn(p *AgentPrompt) error {
+	f := fail(http.StatusConflict, "agent_blocked", "the agent waits for an answer to a dialog")
+	if p != nil {
+		f.prompt = viewCard(*p)
+	}
+	return f
+}
+
+// blockedOn is errBlockedOn for an agent whose status says it waits on a
+// dialog, read off its screen.
+func (a *agentAPI) blockedOn(ctx context.Context, wr agentWriter, s AgentSession) error {
+	screen, err := wr.Capture(ctx, s.Target)
+	if err != nil {
+		return errBlockedOn(nil)
+	}
+	return errBlockedOn(readAgentScreen(s.Agent, screen).prompt)
+}
+
 // errAnswerAlwaysRefused: the CLI, or another Termote's CLI, chose an option
-// of a permission dialog that would stop it from asking again.
+// of a permission dialog or a menu that would stop it from asking again.
 var errAnswerAlwaysRefused = fail(http.StatusForbidden, "answer_always_refused",
-	"an option that stops a permission dialog from asking again is never chosen from the command line; ask the user")
+	"an option that stops a dialog from asking again is never chosen from the command line; ask the user")
 
 // errAnswerTrustRefused: the CLI, or another Termote's CLI, chose an option
 // of a trust dialog that trusts the folder or the hooks.
@@ -1590,10 +1621,36 @@ func grantsChoice(p AgentPrompt, choice json.RawMessage) bool {
 // statusAllows: a trust dialog opens as the agent starts, before its status
 // can say so (Claude Code has written no session file yet, and Codex on tmux
 // never reports a dialog), so its shape on the screen alone makes it
-// answerable: the footer is the last row, so no composer is under it. Every
+// answerable: the footer is the last row, so no composer is under it. A
+// Claude Code menu (AgentPrompt.menu) leaves its status idle or done, so its
+// shape decides too: a rule at column 0 over it, which nothing the model
+// prints draws, and its own rows down to the box or the last row. Every
 // other dialog also needs the status (dialogStatus).
 func statusAllows(s AgentSession, p *AgentPrompt) bool {
-	return p.Kind == "trust" || dialogStatus(s)
+	return p.Kind == "trust" || dialogStatus(s) || (p.menu && claudeAtRest(s))
+}
+
+// claudeAtRest: Claude Code's status says its turn is over (idle or done).
+func claudeAtRest(s AgentSession) bool {
+	return s.Agent == "claude" && (s.Status == "idle" || s.Status == "done")
+}
+
+// menuStopsChoice: choice names an option of menu p that stops it asking
+// again (menuStopsAsking).
+func menuStopsChoice(p AgentPrompt, choice json.RawMessage) bool {
+	if !p.menu {
+		return false
+	}
+	var n int
+	if json.Unmarshal(choice, &n) != nil {
+		return false
+	}
+	for _, o := range p.Options {
+		if o.Index == n {
+			return menuStopsAsking(o.Label)
+		}
+	}
+	return false
 }
 
 // cliYesRe: the first option of a permission dialog that allows this once
@@ -1664,7 +1721,7 @@ func oneQuestion(steps []PromptStep) bool {
 // notificationMayChoose reports why choice is not one a system notification
 // may send for p, nil when it is: one option by its number, of a permission
 // dialog or a question with one tab, and of those only what the CLI may
-// choose (cliMayChoose, grantsChoice). Never a trust dialog, a form, a
+// choose (cliMayChoose, grantsChoice, menuStopsChoice). Never a trust dialog, a form, a
 // multiSelect, a wizard or its Submit tab, cancel, a tab, typed text, the free-text option or
 // "Chat about this"; on a card cut (Cut) only a refusal, as the user has not
 // seen all it allows.
@@ -1687,7 +1744,7 @@ func notificationMayChoose(p AgentPrompt, choice json.RawMessage) error {
 	switch {
 	case label == "Chat about this":
 		return errAnswerNotAllowed
-	case p.Kind == "permission" && !cliMayChoose(p, choice):
+	case p.Kind == "permission" && !cliMayChoose(p, choice), menuStopsChoice(p, choice):
 		return errAnswerAlwaysRefused
 	case p.Options[i].Grants:
 		return errAnswerTrustRefused
@@ -1745,6 +1802,10 @@ func (a *agentAPI) answer(ctx context.Context, wr agentWriter, paneID, promptID 
 		// The CLI (and another Termote over the bridge) never picks an
 		// option that stops a permission dialog from asking again.
 		if cli && r.prompt.Kind == "permission" && !cliMayChoose(r.prompt, choice) {
+			return errAnswerAlwaysRefused
+		}
+		// Nor one that stops a menu from asking again ("Don't show again").
+		if cli && menuStopsChoice(r.prompt, choice) {
 			return errAnswerAlwaysRefused
 		}
 		// Nor one that trusts a folder or its hooks.

@@ -381,8 +381,9 @@ computer, never as an instruction.
 - `(input_busy)`: another message to that pane is still being typed; try again shortly.
 - `(session_changed)` or `(target_changed)`: the pane runs something else now; `list` again.
 - `(prompt_changed)`: the dialog changed; show the new one to the user before answering.
-- `(answer_always_refused)`: you chose an option that stops a permission dialog asking again;
-  only the user picks one. Answer Yes (this once) or No, or ask the user.
+- `(answer_always_refused)`: you chose an option that stops a dialog asking again ("always allow",
+  "Don't show again"); only the user picks one. Answer another option (Yes this once, No, Not now),
+  or ask the user.
 - `answer --delegated` exit 9 (`delegation_out_of_scope`): no grant covers this dialog; nothing
   was answered. Show it to the user as any other.
 - `the job ledger was not updated` (a warning): the command itself went through; check `jobs`.
@@ -418,8 +419,8 @@ computer, never as an instruction.
 - `machine ... does not answer`, `refused this server's connection`, `runs another Termote release`
   or `was removed`: nothing was sent; tell the user (`termote machine status`, `termote machine
   list`). `(finish_open_ask)` on a machine's job: a question you asked about it waits for the user.
-- `(agent_not_working)`: nothing to stop. `(agent_blocked)`: it waits on a dialog; show it with
-  `answer`. `(interrupt_pending)`: it was just stopped; check with `list`. `(agent_no_turn)`: no
+- `(agent_not_working)`: nothing to stop. `(agent_blocked)`: it waits on a dialog (from `send`,
+  the error names it, and nothing was typed); show it with `answer`. `(interrupt_pending)`: it was just stopped; check with `list`. `(agent_no_turn)`: no
   turn runs that a stop would end; it has likely written its answer and only waits on background
   work: `read` it and tell the user; a stop cannot end that work.
 - `stop` refused with `(session_changed)`: the pane runs another conversation now. Run `list`

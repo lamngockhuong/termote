@@ -138,7 +138,7 @@ tin bị từ chối và pane không nhận phím nào:
 
 | Thông báo                                                  | Mã                        | Ý nghĩa                                                                              |
 | ---------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------ |
-| Chưa gửi: Lúc này agent chưa nhận được nội dung nhập       | `input_not_ready`         | Một hộp thoại đang mở                                                                |
+| Chưa gửi: Agent đang chờ trả lời một hộp thoại             | `agent_blocked`           | Đang có hộp thoại mở, hoặc một menu nằm trên ô nhập; hãy trả lời nó trước, trên thẻ của nó hoặc trong terminal |
 | Chưa gửi: Ô nhập trong terminal đang có chữ                | `input_has_draft`         | Ô nhập trong terminal đang có nội dung khác; hãy gửi hoặc xóa nó trong terminal, hoặc bấm **Xóa bản nháp rồi gửi** (không có khi agent đang làm việc) |
 | Chưa gửi: Lúc này agent chưa nhận được nội dung nhập       | `input_not_ready`         | Pane tmux đang cuộn lại trong copy mode; hãy thoát (`q`) trong terminal              |
 | Chưa gửi: nội dung chưa hiện trong ô nhập                  | `paste_not_confirmed`     | Enter chưa được gửi; có thể chữ đã nằm trong ô nhập. Gửi lại đúng tin đó sẽ gửi nó đi |

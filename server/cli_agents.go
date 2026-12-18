@@ -264,8 +264,12 @@ func agentsRefusal(r agentsReply) error {
 		hint = "; its answer may be written already: read it (termote agents read <pane>)"
 	case "agent_blocked":
 		hint = "; it waits on a dialog: termote agents answer <pane>"
+		var p AgentPrompt
+		if json.Unmarshal(e.Prompt, &p) == nil && strings.TrimSpace(p.Title) != "" {
+			hint = fmt.Sprintf("; it waits on the dialog \"%s\": termote agents answer <pane>", clipLine(p.Title, 120))
+		}
 	case "answer_always_refused":
-		hint = "; only the user picks an option that stops it asking: ask the user, or answer Yes (this once) or No"
+		hint = "; only the user picks an option that stops it asking: ask the user, or answer another option (Yes this once, No, Not now)"
 	case "grant_pwa_only":
 		hint = "; only the user gives a grant, from the PWA"
 	case "ci_gh_auth":
@@ -546,7 +550,13 @@ func (c *cli) agentsList(args []string) error {
 			Tab: p.tab.Name, TabID: p.tab.ID, Agent: p.pane.Agent.Name, Status: p.pane.Agent.Status,
 			Since: p.pane.Agent.Since, Cwd: p.cwd(), Self: l.Self != "" && p.pane.ID == l.Self}
 		if row.Agent == "claude" && row.Status != "blocked" {
-			row.Background = c.paneBackground(port, p.pane.ID)
+			// A dialog its status does not report (a menu over the box)
+			// still makes it wait on the user.
+			if dialog, bg := c.paneScreen(port, p.pane.ID); dialog {
+				row.Status = "blocked"
+			} else {
+				row.Background = bg
+			}
 		}
 		if o, ok := byPane[p.pane.ID]; ok {
 			row.Branch, row.Changed, row.LastText, row.LastTS = o.Branch, o.Changed, o.LastText, o.LastTS
@@ -1114,7 +1124,7 @@ func (c *cli) agentsWait(args []string) error {
 			// restarted (its seqs start again): reset, as for an old one,
 			// rather than skip the pane's changes up to it.
 			if page.Reset || marksPast(marks, page.Latest) {
-				return c.waitReset(s, w, page.Latest)
+				return c.waitReset(port, s, w, page.Latest)
 			}
 			for _, e := range page.Events {
 				if waited[e.Key] {
@@ -1123,6 +1133,7 @@ func (c *cli) agentsWait(args []string) error {
 			}
 			from = max(from, page.Latest)
 			if ends := waitVerdict(events, keys, marks, s); len(ends) > 0 {
+				c.screenDialogEnds(port, s, ends)
 				w.jobs = c.paneJobIDs(port)
 				return c.waitEnded(port, s, w, ends, nil, marks, page.Latest)
 			}
@@ -1138,7 +1149,7 @@ func (c *cli) agentsWait(args []string) error {
 					busyAt = time.Now()
 					c.waitIdle(false)
 				} else if time.Since(busyAt) >= agentsWaitGrace && !c.waitIdle(true) {
-					return c.waitNothing(s, w, page.Latest)
+					return c.waitNothing(port, s, w, page.Latest)
 				}
 			}
 		}
@@ -1163,6 +1174,20 @@ func (c *cli) agentsWait(args []string) error {
 		} else {
 			s, snapFailures = now, 0
 			c.waitReadOK()
+		}
+	}
+}
+
+// screenDialogEnds makes a turn that ended on a Claude Code pane whose screen
+// then shows a dialog its status does not report (a menu over its input box,
+// its status idle) a dialog to answer rather than a turn done.
+func (c *cli) screenDialogEnds(port int, s Snapshot, ends map[string]waitEnd) {
+	for key, end := range ends {
+		if end != waitDone {
+			continue
+		}
+		if p, ok := findPaneByKey(s, key); ok && c.screenDialog(port, p) {
+			ends[key] = waitDialog
 		}
 	}
 }
@@ -1201,11 +1226,35 @@ func startedAfter(events []activityEvent, key string, mark uint64) bool {
 // runs once its turn's answer is written ("1 background agent", "2
 // shells"), or "" when it shows none or cannot be read.
 func (c *cli) paneBackground(port int, paneID string) string {
+	_, bg := c.paneScreen(port, paneID)
+	return bg
+}
+
+// paneScreen reads the pane's agent/prompt once: whether its screen shows a
+// dialog, and else the background work it says it still runs. A read that
+// fails shows neither.
+func (c *cli) paneScreen(port int, paneID string) (dialog bool, background string) {
 	var pr promptResponse
-	if err := c.agentsGet(port, panePath(paneID, "/agent/prompt"), &pr); err != nil || pr.Prompt != nil || pr.Activity == nil {
-		return ""
+	if err := c.agentsGet(port, panePath(paneID, "/agent/prompt"), &pr); err != nil {
+		return false, ""
 	}
-	return pr.Activity.Background
+	if pr.Prompt != nil {
+		return true, ""
+	}
+	if pr.Activity == nil {
+		return false, ""
+	}
+	return false, pr.Activity.Background
+}
+
+// screenDialog: the Claude Code pane p shows a dialog its status does not
+// report (a menu over its input box), read off its screen.
+func (c *cli) screenDialog(port int, p snapPane) bool {
+	if p.pane.Agent == nil || p.pane.Agent.Name != "claude" || p.status() == "blocked" {
+		return false
+	}
+	dialog, _ := c.paneScreen(port, p.pane.ID)
+	return dialog
 }
 
 // busyPanes names the panes of keys whose agent works in s, or whose
@@ -1362,14 +1411,14 @@ func (c *cli) waitEnded(port int, s Snapshot, w waitPanes, ends map[string]waitE
 
 // waitStatus prints what each pane shows now, for a wait that cannot tell
 // what ended.
-func (c *cli) waitStatus(s Snapshot, w waitPanes) {
+func (c *cli) waitStatus(port int, s Snapshot, w waitPanes) {
 	for _, key := range w.keys {
 		ref, pid := w.name(s, key)
 		p, ok := findPaneByKey(s, key)
 		switch {
 		case !ok || p.pane.Agent == nil:
 			fmt.Fprintf(c.out, "%s (%s) no longer runs an agent\n", ref, pid)
-		case p.status() == "blocked":
+		case p.status() == "blocked" || c.screenDialog(port, p):
 			fmt.Fprintf(c.out, "%s (%s) waits on a dialog; see it: termote agents answer %s\n", ref, pid, shellArg(pid))
 		default:
 			fmt.Fprintf(c.out, "%s (%s) is %s; read it: termote agents read %s\n", ref, pid, dash(plainText(p.status())), shellArg(pid))
@@ -1379,18 +1428,18 @@ func (c *cli) waitStatus(s Snapshot, w waitPanes) {
 
 // waitNothing: no pane works and none ended since its mark, so nothing
 // would ever end the wait.
-func (c *cli) waitNothing(s Snapshot, w waitPanes, latest uint64) error {
+func (c *cli) waitNothing(port int, s Snapshot, w waitPanes, latest uint64) error {
 	fmt.Fprintln(c.out, "Nothing to wait for: no pane is working and none ended a turn since its mark.")
-	c.waitStatus(s, w)
+	c.waitStatus(port, s, w)
 	c.waitNext(s, w, w.keys, sameMarks(w.keys, latest))
 	return &exitError{code: agentsExitIdle}
 }
 
 // waitReset: the server dropped the changes after a mark (too many, or it
 // restarted), so each pane is read again rather than guessed.
-func (c *cli) waitReset(s Snapshot, w waitPanes, latest uint64) error {
+func (c *cli) waitReset(port int, s Snapshot, w waitPanes, latest uint64) error {
 	fmt.Fprintln(c.out, "history was reset; check each pane with read")
-	c.waitStatus(s, w)
+	c.waitStatus(port, s, w)
 	c.waitNext(s, w, w.keys, sameMarks(w.keys, latest))
 	return &exitError{code: agentsExitReset}
 }
