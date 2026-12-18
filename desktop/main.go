@@ -309,6 +309,17 @@ type desktop struct {
 	tray        *application.SystemTray
 	webItem     *application.MenuItem
 	versionItem *application.MenuItem
+	// openWebItem and copyWebItem open the current target's web address in
+	// the browser and copy the one other devices reach; enabled while its
+	// web port is on. webOpen and webCopy (under mu) are what setWebLinks
+	// last published for the current backend; webShown, written on the main
+	// thread only, is the address the copy item's label names, which is the
+	// one it copies.
+	openWebItem *application.MenuItem
+	copyWebItem *application.MenuItem
+	webOpen     string
+	webCopy     string
+	webShown    string
 	targetItems map[string]*application.MenuItem
 	// targetMenu, reloadItem, logsItem and quitItem take the page's language again
 	// with the items above (relabelMenu); nil when the menu has none.
@@ -663,6 +674,8 @@ func (d *desktop) useBackend(b *core.Backend, reload bool) *core.Backend {
 	old := d.backend
 	d.backend, d.version = b, ""
 	d.mu.Unlock()
+	// The previous target's addresses are never offered for this one.
+	d.setWebLinks(b, "", "")
 	d.watch.Set("")
 	d.proxy.SetBackend(b)
 	// An update of the app waits on one target's server only.
@@ -736,6 +749,8 @@ func (d *desktop) refresh() bool {
 			d.awake.Reset()
 		}
 		d.forgetWaiting()
+		// Nor are its web addresses offered.
+		d.setWebLinks(d.current(), "", "")
 		// The windows Go opened show what cannot be reached now.
 		d.closeWindows()
 		d.wins.setOffline(true)
@@ -1289,9 +1304,96 @@ func (d *desktop) refreshWeb(ctx context.Context) {
 		return
 	}
 	s, err := core.NewWebToggle(b.Target).Status(ctx)
+	if d.current() != b {
+		// Read for a target replaced meanwhile: the new one's own read shows it.
+		return
+	}
 	d.webItem.SetEnabled(err == nil && s.Running)
 	d.webItem.SetChecked(err == nil && s.Web)
+	var open, copyLink string
+	if err == nil {
+		open, copyLink = core.WebLinks(s)
+	}
+	if !d.setWebLinks(b, open, copyLink) {
+		return
+	}
 	d.updateMenu()
+}
+
+// setWebLinks publishes b's web addresses to the menu, reporting whether it
+// did: nothing changes when b is no longer the current backend. The items
+// take the addresses on the main thread, which also orders overlapping
+// calls: the label and what Copy copies are always the address published
+// last, read there.
+func (d *desktop) setWebLinks(b *core.Backend, open, copyLink string) bool {
+	d.mu.Lock()
+	if d.backend != b {
+		d.mu.Unlock()
+		return false
+	}
+	d.webOpen, d.webCopy = open, copyLink
+	d.mu.Unlock()
+	// Not waited for: useBackend runs before the app's main loop at start,
+	// where a wait would never end. The items read the addresses when it
+	// runs, so a later call's never loses to an earlier one's.
+	onMainThreadAsync(func() {
+		d.applyWebLinks()
+		d.rebuildMenu()
+	})
+	return true
+}
+
+// applyWebLinks shows the published addresses on the items; on the main
+// thread, where a label is GTK's on Linux.
+func (d *desktop) applyWebLinks() {
+	open, copyLink := d.webLinks()
+	d.webShown = copyLink
+	if d.openWebItem != nil {
+		d.openWebItem.SetEnabled(open != "")
+	}
+	if d.copyWebItem != nil {
+		d.copyWebItem.SetLabel(d.copyWebLabel(copyLink))
+		d.copyWebItem.SetEnabled(copyLink != "")
+	}
+}
+
+// copyWebLabel names the address Copy puts on the clipboard, so the menu
+// shows it; without one, the item's plain name.
+func (d *desktop) copyWebLabel(link string) string {
+	if link == "" {
+		return d.tr("menu.copyWebNone")
+	}
+	return d.tr("menu.copyWeb", link)
+}
+
+// webLinks are the addresses the menu opens and copies now.
+func (d *desktop) webLinks() (open, copyLink string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.webOpen, d.webCopy
+}
+
+// openWeb opens the target's web address in the system's browser, which
+// signs in as any other browser.
+func (d *desktop) openWeb() {
+	open, _ := d.webLinks()
+	if open == "" {
+		return
+	}
+	if err := d.app.Browser.OpenURL(open); err != nil {
+		log.Printf("web access: opening the browser: %s", core.ErrKind(err))
+	}
+}
+
+// copyWeb puts the address the copy item names on the clipboard, on the
+// main thread: GTK's clipboard belongs to its main loop, and webShown is
+// written there.
+func (d *desktop) copyWeb() {
+	onMainThread(func() {
+		if d.webShown != "" && !d.app.Clipboard.SetText(d.webShown) {
+			log.Printf("web access: copying the address failed")
+		}
+	})
 }
 
 // updateMenu shows the menu's changes, in the menu bar or on the tray icon.
@@ -1309,20 +1411,27 @@ func (d *desktop) refreshWeb(ctx context.Context) {
 // here once InvokeSync returned (never inside the main thread's closure).
 func (d *desktop) updateMenu() {
 	start := time.Now()
-	onMainThread(func() {
-		switch {
-		case d.tray != nil:
-			d.tray.SetMenu(d.menuBar)
-		case d.menuBar != nil:
-			d.menuBar.Update()
-		}
-	})
+	onMainThread(d.rebuildMenu)
 	d.debugf("menu: rebuilt, waited %s", time.Since(start).Round(time.Millisecond))
+}
+
+// rebuildMenu shows the menu's changes; on the main thread.
+func (d *desktop) rebuildMenu() {
+	switch {
+	case d.tray != nil:
+		d.tray.SetMenu(d.menuBar)
+	case d.menuBar != nil:
+		d.menuBar.Update()
+	}
 }
 
 // onMainThread runs fn on the main thread and waits for it (at once when
 // called there); a test replaces it.
 var onMainThread = application.InvokeSync
+
+// onMainThreadAsync runs fn on the main thread without waiting for it
+// (before the app runs, once it does); a test replaces it.
+var onMainThreadAsync = application.InvokeAsync
 
 // toggleWeb turns the target's web port on or off, after the user agreed to
 // what changes. The page shows that it is checking until the question
@@ -1655,6 +1764,10 @@ func (d *desktop) menu(tray bool) *application.Menu {
 	}
 	d.webItem = t.AddCheckbox(d.tr("menu.web"), false).OnClick(func(*application.Context) { go d.toggleWeb() })
 	d.webItem.SetEnabled(false)
+	d.openWebItem = t.Add(d.tr("menu.openWeb")).OnClick(func(*application.Context) { go d.openWeb() })
+	d.openWebItem.SetEnabled(false)
+	d.copyWebItem = t.Add(d.tr("menu.copyWebNone")).OnClick(func(*application.Context) { go d.copyWeb() })
+	d.copyWebItem.SetEnabled(false)
 	d.versionItem = t.Add(d.tr("menu.versionUnknown"))
 	d.versionItem.SetEnabled(false)
 	t.AddSeparator()
@@ -1713,6 +1826,7 @@ func (d *desktop) relabelMenu() {
 		{d.showItem, d.tr("menu.show")},
 		{d.targetMenu, d.tr("menu.target")},
 		{d.webItem, d.tr("menu.web")},
+		{d.openWebItem, d.tr("menu.openWeb")},
 		{d.awakeItem, d.tr("menu.awake")},
 		{d.awakeBatteryItem, d.tr("menu.awakeBattery")},
 		{d.versionItem, versionLabel},
@@ -1738,6 +1852,10 @@ func (d *desktop) relabelMenu() {
 			if l.item != nil {
 				l.item.SetLabel(l.label)
 			}
+		}
+		// webShown is the main thread's: read here, never before.
+		if d.copyWebItem != nil {
+			d.copyWebItem.SetLabel(d.copyWebLabel(d.webShown))
 		}
 	})
 	d.updateMenu()

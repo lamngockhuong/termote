@@ -634,6 +634,16 @@ cho biết ứng dụng đang làm gì.
 
 Nếu server không trả lời sau khi đổi, ứng dụng khởi động lại nó ở chế độ cũ.
 
+Khi cổng web đang bật, hai mục ngay dưới nó giúp vào server từ trình duyệt:
+
+- **Mở trong trình duyệt** mở địa chỉ của máy này (`http://127.0.0.1:<port>`) trong trình duyệt mặc định; trình
+  duyệt đăng nhập bằng mật khẩu hoặc link đăng nhập như mọi trình duyệt khác;
+- **Sao chép &lt;địa chỉ&gt;** hiện và sao chép địa chỉ mà thiết bị khác nhiều khả năng vào được, chọn giống
+  `termote url`: địa chỉ Tailscale, không có thì Cloudflare, rồi đến địa chỉ LAN đầu tiên, cuối cùng là địa chỉ của
+  máy này.
+
+Không địa chỉ nào chứa mật khẩu hay token đăng nhập. Khi cổng tắt, cả hai mục đều mờ đi.
+
 ## Chưa có
 
 - Ký mã và gửi Apple kiểm duyệt (khi đó các cảnh báo ở trên sẽ hết).

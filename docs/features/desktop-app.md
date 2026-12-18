@@ -86,7 +86,10 @@ running the server's own CLI.
 
 - **Web access** (menu): `termote restart --web` or `--web=false`. `restart` is used, not `start`, so the
   registered service keeps the user's PATH; the CLI's refusal (LAN, Tailscale, Cloudflare or a proxy header
-  saved) is shown as is (`desktop/internal/core/webtoggle.go:16`).
+  saved) is shown as is (`desktop/internal/core/webtoggle.go:16`). While the port is on, **Open in Browser**
+  opens `urls.local` of `status --json` with the system browser, and **Copy &lt;address&gt;** copies the address
+  another device most likely reaches (Tailscale, Cloudflare, the first LAN address, else local), naming it in
+  the item's label (`WebLinks` in `desktop/internal/core/webtoggle.go`).
 - **Start, Stop, Restart** (offline page, Settings): stop and restart after a native dialog; start runs
   `restart` when a service is registered, else `start` with the saved options, else
   `start --web=false [--mux=<chosen>]` (`desktop/internal/core/server_control.go:1`,

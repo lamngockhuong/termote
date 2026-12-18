@@ -630,6 +630,15 @@ notice saying so.
 
 If the server does not answer after the change, the app starts it again in the previous mode.
 
+While the web port is on, two items under it reach the server from a browser:
+
+- **Open in Browser** opens this computer's address (`http://127.0.0.1:<port>`) in your default browser, which
+  signs in with the password or a sign-in link as any other browser does;
+- **Copy &lt;address&gt;** names and copies the address another device most likely reaches, picked as `termote url`
+  picks it: the Tailscale address, else the Cloudflare one, else the first LAN address, else this computer's.
+
+Neither address carries the password or a sign-in token. With the port off, both are greyed out.
+
 ## Not there yet
 
 - Code signing and notarization (the warnings above go away then).

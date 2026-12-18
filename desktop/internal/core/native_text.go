@@ -22,6 +22,9 @@ var nativeTexts = map[string]map[string]string{
 		// The Termote menu (the menu bar, or the tray icon's).
 		"menu.target":         "Target",
 		"menu.web":            "Web access",
+		"menu.openWeb":        "Open in Browser",
+		"menu.copyWeb":        "Copy %s",
+		"menu.copyWebNone":    "Copy Web Address",
 		"menu.version":        "Server version %s",
 		"menu.versionUnknown": "Server version unknown",
 		"menu.reload":         "Reload",
@@ -271,6 +274,9 @@ var nativeTexts = map[string]map[string]string{
 
 		"menu.target":            "Chọn Termote",
 		"menu.web":               "Truy cập web",
+		"menu.openWeb":           "Mở trong trình duyệt",
+		"menu.copyWeb":           "Sao chép %s",
+		"menu.copyWebNone":       "Sao chép địa chỉ web",
 		"menu.version":           "Phiên bản server %s",
 		"menu.versionUnknown":    "Chưa rõ phiên bản server",
 		"menu.reload":            "Tải lại",
