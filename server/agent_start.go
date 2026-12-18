@@ -96,6 +96,7 @@ var (
 	errStartPending = &codedError{code: "start_pending", msg: "Herdr still holds the last start in this pane", status: http.StatusConflict}
 	errNoStart      = &codedError{code: "no_start", msg: "no agent was started in this pane", status: http.StatusNotFound}
 	errJobNotTodo   = &codedError{code: "job_not_todo", msg: "the job was started already", status: http.StatusConflict}
+	errJobOpenAsk   = &codedError{code: "job_open_ask", msg: "the job waits for the user to answer a question about it", status: http.StatusConflict}
 )
 
 // agentStarter is a backend that can start an agent in an idle pane.
@@ -431,8 +432,8 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 	jsonOK(w, out)
 }
 
-// startIssueLine checks the job a start names: it exists and waits for its
-// first agent (todo). The sentence about its issue, "" for a job without
+// startIssueLine checks the job a start names: it exists, waits for its
+// first agent (todo) and on no open ask of the user's. The sentence about its issue, "" for a job without
 // one or a start that names none.
 func (a *agentAPI) startIssueLine(id string) (string, error) {
 	if id == "" {
@@ -445,12 +446,19 @@ func (a *agentAPI) startIssueLine(id string) (string, error) {
 		return "", errJobNotFound
 	}
 	j, ok := a.jobs.job(id)
-	switch {
-	case !ok:
+	if !ok {
 		return "", errJobNotFound
-	case j.State != "todo" || j.Agent != nil:
+	}
+	asks, _ := a.jobs.asksList()
+	switch jobStartBlock(jobFile{Jobs: []job{j}, Asks: asks}, j) {
+	case blockNotTodo, blockHasAgent:
 		return "", errJobNotTodo
-	case j.Issue == nil:
+	case blockOpenAsk:
+		// What it waits on is the user's answer; another job it waits on
+		// is the CLI's to refuse (start --job), the PWA's to show.
+		return "", errJobOpenAsk
+	}
+	if j.Issue == nil {
 		return "", nil
 	}
 	return issueLine(*j.Issue), nil

@@ -556,7 +556,8 @@ Commands:
                        (after the user's yes),
                        job export <id>... [--out <file>], job import <file|-> [--workspace]
                        [--dry-run] (jobs to do moved to another machine in a file),
-                       ask add --text [--choice]... [--job], ask list [--all],
+                       ask add --text [--choice]... [--job], ask add --job --review <path>...
+                       (files for the user to review), ask list [--all],
                        ask close <Qn> [--answer] (your questions for the user);
                        --machine <label|id>: the same on one of your machines
   skills <cmd>         The orchestrator skill for Claude Code and Codex, embedded here:

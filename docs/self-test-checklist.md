@@ -531,10 +531,14 @@ orchestrator.
 - [ ] `ask add --text 'Merge now?' --choice Yes --choice Later --job <id>` prints `Q1`: the overview
       button shows the count (a dot on the phone's view menu), the Plan's "Waiting on you" and the
       orchestrator's chat list it
-- [ ] Answering with a choice types `Answer to Q1 (choice 1): ...` into the orchestrator's input
-      box; a draft in that box refuses the answer until it is sent or cleared
-- [ ] **Dismiss** types nothing; the next `agents wait --mine` reports `Q1 dismissed in the PWA`
+- [ ] Answering with a choice types `Q1 answered in the PWA (choice 1): ...` into the orchestrator's
+      input box; with a draft in that box the answer is kept and listed as on its way, then typed in
+      once the draft is gone and the agent is at rest
+- [ ] **Dismiss** types `Q1 dismissed in the PWA: ...` the same way; `agents wait --mine` reports it
       once
+- [ ] `ask add --job <id> --review <file>` for a job with a worktree: the card lists the file, opens it
+      read only, and **Request changes** with a note types `Q1 answered in the PWA: changes requested:
+      <note>`; a job to do with an open question shows **Waits on you** and `start --job` refuses it
 - [ ] A view-only device sees how many questions wait and their ids, never their text
 - [ ] A machine open through Machines shows its Plan tab; its questions are answered and dismissed
       from there

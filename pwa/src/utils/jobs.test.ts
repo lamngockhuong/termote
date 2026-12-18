@@ -15,10 +15,12 @@ import {
   jobFinished,
   jobNames,
   jobPaneRef,
+  jobReady,
   jobsByWorkspace,
   jobsNeeding,
   jobUnlocks,
   jobWaits,
+  jobWaitsOnYou,
   jobWorkspace,
   prRef,
   safeIssueUrl,
@@ -221,6 +223,18 @@ describe('priority and dependencies', () => {
     ])
     expect(jobWaits(jobs[0])).toBe(1)
     expect(jobWaits(jobs[1])).toBe(0)
+  })
+
+  it('takes what blocks a job from the server, else what it waits on', () => {
+    const asked = job('asked', { blockedBy: 'open_ask', openAsks: ['Q2'] })
+    expect(jobReady(asked)).toBe(false)
+    expect(jobWaitsOnYou(asked)).toBe(1)
+    // An older server sends no blockedBy
+    expect(jobReady(job('old', { waitsOn: ['x'] }))).toBe(false)
+    expect(jobReady(job('free'))).toBe(true)
+    expect(jobReady(job('active', { state: 'active' }))).toBe(false)
+    expect(jobWaitsOnYou(job('none'))).toBe(0)
+    expect(ids(sortTodo([asked, job('free')]))).toEqual(['free', 'asked'])
   })
 
   it('sorts the open columns, never the finished ones', () => {

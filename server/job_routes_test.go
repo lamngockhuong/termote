@@ -1060,7 +1060,7 @@ func TestJobListKeepAndMax(t *testing.T) {
 			t.Errorf("%s list = %d %v", as, code, out)
 		}
 	}
-	os.WriteFile(filepath.Join(jt.dir, jobsFile), []byte(`{"v":2,"jobs":[{"id":"x","title":"new","state":"done"}]}`), 0o600)
+	os.WriteFile(filepath.Join(jt.dir, jobsFile), []byte(`{"v":3,"jobs":[{"id":"x","title":"new","state":"done"}]}`), 0o600)
 	for _, as := range []string{"full", "view"} {
 		code, out := jt.do(as, http.MethodGet, "/api/mux/jobs?all=1", nil)
 		_, keep := out["finishedKeepSeconds"]
@@ -1140,7 +1140,7 @@ func TestJobListLeavesOutKeptFields(t *testing.T) {
 		t.Errorf("view-only list has keptThrough: %v", out)
 	}
 	// A newer Termote's ledger is sent whole, with no mark
-	os.WriteFile(filepath.Join(jt.dir, jobsFile), []byte(`{"v":2,"jobs":[{"id":"x","title":"new","prompt":"p","state":"done","updated":"2026-01-01T00:00:00Z"}]}`), 0o600)
+	os.WriteFile(filepath.Join(jt.dir, jobsFile), []byte(`{"v":3,"jobs":[{"id":"x","title":"new","prompt":"p","state":"done","updated":"2026-01-01T00:00:00Z"}]}`), 0o600)
 	_, out = jt.do("full", http.MethodGet, "/api/mux/jobs?all=1&keptThrough=2027-01-01T00:00:00Z", nil)
 	if _, has := out["keptThrough"]; has || byID(out)["x"]["prompt"] != "p" {
 		t.Errorf("newer ledger = %v", out)

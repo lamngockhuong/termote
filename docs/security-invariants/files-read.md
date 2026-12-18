@@ -379,6 +379,26 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   sensitive-name `reveal`, the size limits. In the PWA such a file is a Files tab of its own
   (`FileTab.mentioned` holds the id), pinned: read only (no edit, rename, delete, download, blame, review
   comment or link followed), kept when the pane's root moves, and never kept on the device.
+- **Review ask files** (`GET /api/mux/asks/{id}/files/content?path=` and `.../files/raw?path=`,
+  `server/ask_review_files.go`; the files a review ask names, see Agents, Orchestrator asks): the
+  PWA reads them read only, never through another route. `requireMethod` GET (a `POST` is 405),
+  `crossSiteRejection`, `requireWriteRole` (a view role is refused before the ledger is read), then
+  the ask: a valid id of this ledger's review (none of a machine's, `ask_not_found`), the `path`
+  exactly one of those the ask holds (else 400 `review_file_invalid`), its job still with a worktree
+  (409 `review_no_worktree`). At each read the path is checked again as when the ask was added
+  (`reviewFileOK`: `cleanRelPath`, the deny lists, `sensitivePath`, `os.Root` at the worktree, a
+  regular file), so a file made a link to a secret or out of the worktree since is refused (400
+  `review_file_invalid`). `content` then reads it as `files/content` does (no `reveal`, the size and
+  encoding limits, `filesTimeout`) and always answers `editable: false` (`notEditable: review`);
+  `raw` serves an image as the worktree's images are served (`rawSlots`, `serveWorktreeImage`). A
+  missing file is `review_file_invalid`; other errors are logged only. The machine proxy does not
+  take these paths (`machineRouteRe`): another Termote's PWA answers a machine's review without its
+  files (`TestAskReviewFileRead`). The PWA shows a Markdown file rendered (a link to another file leads nowhere; an anchor scrolls within the file and an http(s) link
+  opens in a new tab with `noopener noreferrer`, as in Files; an image the route refuses shows a
+  message). The limit: an answer approves the paths, not their bytes; each opening reads the file
+  as it is then, so a file changed between the user's reading and the answer is approved as it is
+  now. The skill has the agent leave the files alone until the answer., an
+  image as itself, other text as plain text (`visibleUnsafe`).
 - **HTML in a previewed Markdown file** (`filesHtmlPlugins` in `pwa/src/utils/markdown-html.ts`,
   `pwa/src/components/markdown-preview.tsx`, Files/Changes only, web, PWA and desktop app alike): a
   file's raw HTML is parsed with its markdown into one tree and only an allow list of it is kept;

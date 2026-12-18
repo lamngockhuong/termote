@@ -20,7 +20,7 @@ import (
 // /clear); a pane the environment does not name for sure is refused.
 
 const (
-	askAddUsage   = "usage: termote agents ask add --text <question | -> [--choice <choice>]... [--job <id> | <machine>::<id>] [--json]"
+	askAddUsage   = "usage: termote agents ask add --text <question | -> [--choice <choice>]... [--job <id> | <machine>::<id>] [--json]\n       termote agents ask add --job <id> --review <path>... [--text <note | ->] [--json]"
 	askListUsage  = "usage: termote agents ask list [--all] [--json]"
 	askCloseUsage = "usage: termote agents ask close <Qn> [--answer <answer>]"
 )
@@ -74,11 +74,12 @@ func (c *cli) askSelf() (port int, pane, key string, err error) {
 
 func (c *cli) agentsAskAdd(args []string) error {
 	var text, job string
-	var choices []string
+	var choices, review []string
 	asJSON := false
 	fs := c.newFlagSet("agents ask add")
 	fs.StringVar(&text, "text", "", "")
 	fs.Func("choice", "", func(s string) error { choices = append(choices, s); return nil })
+	fs.Func("review", "", func(s string) error { review = append(review, s); return nil })
 	fs.StringVar(&job, "job", "", "")
 	fs.BoolVar(&asJSON, "json", false, "")
 	pos, err := parseArgs(fs, args)
@@ -91,7 +92,18 @@ func (c *cli) agentsAskAdd(args []string) error {
 	if text, err = c.readText(text); err != nil {
 		return err
 	}
-	if strings.TrimSpace(text) == "" {
+	if len(review) > 0 {
+		// A review: files of the job's worktree, answered by the user
+		// with Approve or Request changes in the PWA
+		switch {
+		case len(choices) > 0:
+			return usageError("a review's choices are Approve and Request changes; leave out --choice\n%s", askAddUsage)
+		case job == "" || strings.Contains(job, machineSep):
+			return usageError("--review needs --job <id>, a job of this machine with a worktree\n%s", askAddUsage)
+		case len(review) > maxReviewFiles:
+			return usageError("--review names up to %d files", maxReviewFiles)
+		}
+	} else if strings.TrimSpace(text) == "" {
 		return usageError("ask add needs --text <question>\n%s", askAddUsage)
 	}
 	port, pane, key, err := c.askSelf()
@@ -99,6 +111,9 @@ func (c *cli) agentsAskAdd(args []string) error {
 		return err
 	}
 	body := map[string]any{"pane": pane, "text": text, "choices": choices, "job": job}
+	if len(review) > 0 {
+		body["review"] = review
+	}
 	if m, id, named := strings.Cut(job, machineSep); named {
 		machine, err := c.askMachineJob(port, key, m, id)
 		if err != nil {
@@ -212,6 +227,13 @@ func (c *cli) agentsAskList(args []string) error {
 			}
 		}
 		fmt.Fprintf(tw, "%s\t%s\t%s\n", plainText(q.ID), job, clipLine(q.Text, 200))
+		if q.Kind == askReview {
+			var fs []string
+			for _, f := range q.Files {
+				fs = append(fs, plainText(f))
+			}
+			fmt.Fprintf(tw, "\t\treview: %s\n", strings.Join(fs, " "))
+		}
 		if len(q.Choices) > 0 {
 			var cs []string
 			for i, ch := range q.Choices {
@@ -221,9 +243,13 @@ func (c *cli) agentsAskList(args []string) error {
 		}
 		switch q.State {
 		case askAnswered:
-			fmt.Fprintf(tw, "\t\tanswered (%s): %s\n", plainText(q.AnsweredBy), dash(clipLine(q.Answer, 200)))
+			answer := q.Answer
+			if q.Note != "" {
+				answer += ": " + q.Note
+			}
+			fmt.Fprintf(tw, "\t\tanswered (%s): %s%s\n", askAnsweredFrom(q.ask), dash(clipLine(answer, 200)), deliveryNote(q.ask))
 		case askDismissed:
-			fmt.Fprintf(tw, "\t\tdismissed in the PWA\n")
+			fmt.Fprintf(tw, "\t\tdismissed %s%s\n", askDismissedWhere(q.ask), deliveryNote(q.ask))
 		}
 	}
 	return tw.Flush()
@@ -265,14 +291,55 @@ func (c *cli) agentsAskClose(args []string) error {
 		// Closing again is no error: the skill closes every answer it gets.
 		if q, err := askReply(r); err == nil {
 			if q.State == askDismissed {
-				fmt.Fprintf(c.out, "%s was dismissed in the PWA: the user chose not to answer it\n", id)
+				fmt.Fprintf(c.out, "%s was dismissed %s: the user chose not to answer it\n", id, askDismissedWhere(q.ask))
 			} else {
-				fmt.Fprintf(c.out, "%s was already answered (%s): %s\n", id, plainText(q.AnsweredBy), dash(clipLine(q.Answer, 300)))
+				answer := q.Answer
+				if q.Note != "" {
+					answer += ": " + q.Note
+				}
+				fmt.Fprintf(c.out, "%s was already answered (%s): %s\n", id, askAnsweredFrom(q.ask), dash(clipLine(answer, 300)))
 			}
 			return nil
 		}
+	case r.failure().Code == "review_ask_user_only":
+		// Not answered yet: the user answers a review in the PWA.
+		return fmt.Errorf("%s is a review only the user answers, in the PWA: it is not answered yet, so wait for the answer (review_ask_user_only)", id)
 	}
 	return agentsRefusal(r)
+}
+
+// askAnsweredFrom is who answered q, as ask list and ask close print it:
+// pwa only for an answer from a browser (the user), cli for one from a
+// command through the answer route, agent for ask close, server for
+// Termote itself.
+func askAnsweredFrom(q ask) string {
+	if q.AnsweredBy == "pwa" && q.AnsweredVia == "cli" {
+		return "cli"
+	}
+	return plainText(q.AnsweredBy)
+}
+
+// askDismissedWhere is where q was dismissed, as the asker is told.
+func askDismissedWhere(q ask) string {
+	switch {
+	case q.AnsweredBy == "server":
+		return "by Termote"
+	case q.AnsweredVia == "cli":
+		return "over the CLI"
+	}
+	return "in the PWA"
+}
+
+// deliveryNote says how typing an answer into the asker's box goes, when it
+// has not gone yet.
+func deliveryNote(q ask) string {
+	switch {
+	case !q.undelivered():
+		return ""
+	case q.Delivery == deliveryUndeliverable:
+		return " [not delivered: " + plainText(q.DeliveryError) + "]"
+	}
+	return " [delivery pending]"
 }
 
 // mineAsks reads the questions of the orchestrator key: the PWA's answers
@@ -301,11 +368,7 @@ func (c *cli) mineAsks(port int, key string) (answers []askView, open []string) 
 // knows.
 func (c *cli) reportAskReplies(port int, pane string, answers []askView) {
 	for _, q := range answers {
-		if q.State == askDismissed {
-			fmt.Fprintf(c.out, "%s dismissed in the PWA: the user chose not to answer it; do not ask it again\n", plainText(q.ID))
-		} else {
-			fmt.Fprintf(c.out, "%s answered in the PWA: %s\n", plainText(q.ID), dash(clipLine(q.Answer, 300)))
-		}
+		fmt.Fprintln(c.out, plainText(clipLine(askDeliveryMessage(q.ask), 400)))
 		r, err := c.agentsCall(port, http.MethodPost, "/api/mux/asks/"+q.ID+"/reported", map[string]any{"pane": pane}, agentsReadTimeout)
 		if err == nil && r.status != http.StatusOK {
 			err = agentsRefusal(r)

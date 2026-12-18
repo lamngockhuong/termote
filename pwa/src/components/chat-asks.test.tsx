@@ -64,6 +64,34 @@ describe('ChatAsks', () => {
     ).toHaveClass('mx-auto', 'max-w-[960px]')
   })
 
+  it("lists this pane's answers still on their way, or given up on", async () => {
+    api.fetchAsks.mockResolvedValue({
+      asks: [
+        ask('Q1', { state: 'answered', live: undefined, delivery: 'pending' }),
+        ask('Q2', {
+          state: 'answered',
+          live: undefined,
+          delivery: 'undeliverable',
+        }),
+        ask('Q3', {
+          state: 'answered',
+          live: undefined,
+          delivery: 'pending',
+          agent: { key: 'k2', paneId: '%2', kind: 'claude' },
+        }),
+      ],
+      readOnly: false,
+    })
+    render(<ChatAsks paneId="%1" clockOffset={0} />)
+    await settle()
+    expect(
+      screen.getAllByTestId('ask-delivery').map((li) => li.textContent),
+    ).toEqual([
+      'Q1 answered; typed in once the agent is at rest',
+      'Q2 answered, but it could not be typed in for the agent; tell it in its terminal',
+    ])
+  })
+
   it("waits while the pane's agent has a dialog open, and shows again once it closes", async () => {
     api.fetchAsks.mockResolvedValue({ asks: [ask('Q1')], readOnly: false })
     const { rerender } = render(

@@ -779,7 +779,16 @@ const (
 	// notification never submits what the box holds, which may be the
 	// user's own typing.
 	draftNever
+	// draftKeepAtRest is draftKeep for a send that waits for the agent's
+	// rest (an answer the asks deliverer types): an agent found working
+	// before the paste is errAgentWorking, nothing pasted. One that starts a
+	// turn after the paste still takes it into its queue: text left in the
+	// box would be worse.
+	draftKeepAtRest
 )
+
+// errAgentWorking: a draftKeepAtRest send found the agent working.
+var errAgentWorking = errors.New("the agent is working")
 
 // sendMessage pastes a message into an empty input box of session and
 // submits it: parts[i] before the image at paths[i], the last part after the
@@ -847,6 +856,10 @@ func (a *agentAPI) sendMessage(ctx context.Context, wr agentWriter, paneID, sess
 	// (paste_not_confirmed), sent again. It is submitted as it is rather
 	// than refused as the user's draft or pasted twice.
 	resend := false
+	// Waiting for rest: a working agent is busy, whatever its box holds
+	if drafts == draftKeepAtRest && agentWorking(s, sc) {
+		return errAgentWorking
+	}
 	switch sc.input {
 	case inputEmpty:
 	case inputDraft:
@@ -880,8 +893,14 @@ func (a *agentAPI) sendMessage(ctx context.Context, wr agentWriter, paneID, sess
 		if err != nil {
 			return err
 		}
-		if p := readAgentScreen(s.Agent, screen).prompt; p != nil {
-			return errBlockedOn(p)
+		now := readAgentScreen(s.Agent, screen)
+		if now.prompt != nil {
+			return errBlockedOn(now.prompt)
+		}
+		// A send that waits for rest pastes its one part only into an
+		// agent still at rest (draftKeepAtRest takes no image)
+		if drafts == draftKeepAtRest && now.working {
+			return errAgentWorking
 		}
 		return nil
 	}
@@ -931,6 +950,9 @@ func (a *agentAPI) sendMessage(ctx context.Context, wr agentWriter, paneID, sess
 		}
 		if !sameAgent(now, s) {
 			return errSessionChanged
+		}
+		if drafts == draftKeepAtRest && now.Status == "working" {
+			return errAgentWorking
 		}
 		if err := agentReady(now, true); err != nil {
 			return err

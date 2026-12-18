@@ -101,6 +101,8 @@ export default {
   'jobs.card.waitsOn_other': 'Chờ {count} việc',
   'jobs.card.waitsOnFailed_other': '{count} việc thất bại hoặc đã bỏ',
   'jobs.card.waitsOnNames': 'Đang chờ: {names}',
+  'jobs.card.waitsOnYou': 'Chờ bạn',
+  'jobs.card.waitsOnYouIds': 'Chờ bạn trả lời {ids}',
   'jobs.card.unlocks_other': '{count} việc đang chờ việc này',
   'jobs.card.unlocksNames': 'Xong việc này thì chạy được: {names}',
   'jobs.card.workspace': 'Thuộc workspace {name}',
@@ -368,19 +370,38 @@ export default {
   'jobs.asks.send': 'Gửi',
   'jobs.asks.sendFor': 'Gửi câu trả lời cho {id}',
   'jobs.asks.sent': 'Đã gửi',
-  'jobs.asks.queued': 'Đã gửi; orchestrator sẽ đọc khi rảnh',
+  'jobs.asks.queued': 'Đã gửi; agent sẽ đọc khi rảnh',
+  'jobs.asks.recorded':
+    'Đã lưu câu trả lời; nó sẽ được gõ vào cho agent khi agent rảnh',
   'jobs.asks.failed': 'Không gửi được câu trả lời',
   'jobs.asks.dismiss': 'Bỏ qua',
   'jobs.asks.dismissFor': 'Bỏ qua {id}',
   'jobs.asks.dismissConfirm':
-    'Bỏ qua {id}? Orchestrator sẽ được báo là bạn không trả lời câu này.',
+    'Bỏ qua {id}? Agent đặt câu hỏi sẽ được báo là bạn không trả lời câu này.',
   'jobs.asks.dismissConfirmGone':
-    'Bỏ qua {id}? Orchestrator của câu này đã thoát; orchestrator chạy lại trong pane đó sẽ được báo một lần.',
+    'Bỏ qua {id}? Agent đặt câu hỏi đã thoát; nó sẽ được báo nếu cuộc trò chuyện của nó quay lại.',
   'jobs.asks.dismissCancel': 'Hủy',
   'jobs.asks.dismissed': 'Đã bỏ qua {id}',
   'jobs.asks.dismissFailed': 'Không bỏ qua được câu hỏi',
   'jobs.asks.gone':
-    'Orchestrator đặt câu hỏi này không còn chạy; hãy trả lời trong terminal của nó, hoặc bỏ qua câu này',
+    'Agent đặt câu hỏi này không còn chạy; câu trả lời được giữ lại cho nó nếu cuộc trò chuyện của nó quay lại pane đó',
+  'jobs.asks.review.files': 'Các file cần duyệt cho {id}',
+  'jobs.asks.review.viewer': '{path}, chỉ đọc',
+  'jobs.asks.review.unpreviewable': 'Không hiển thị được file này ở đây',
+  'jobs.asks.review.readFailed': 'Không đọc được file',
+  'jobs.asks.review.note': 'Ghi chú cho agent (cần có khi yêu cầu sửa)',
+  'jobs.asks.review.noteLabel': 'Ghi chú của bạn cho {id}',
+  'jobs.asks.review.approve': 'Duyệt',
+  'jobs.asks.review.changes': 'Cần sửa',
+  'jobs.asks.review.onMachine': 'Mở Termote của chính máy này để đọc các file',
+  'jobs.asks.review.signIn':
+    'Chỉ trình duyệt đã đăng nhập Termote mới trả lời được yêu cầu duyệt; hãy đăng nhập để duyệt hoặc yêu cầu sửa',
+  'jobs.asks.delivery.title': 'Đang chờ gõ vào cho agent',
+  'jobs.asks.delivery.pending': 'đã trả lời; sẽ được gõ vào khi agent rảnh',
+  'jobs.asks.delivery.dismissedPending':
+    'đã bỏ qua; agent sẽ được báo khi rảnh',
+  'jobs.asks.delivery.failed':
+    'đã trả lời nhưng không gõ vào được cho agent; hãy báo nó trong terminal',
   'jobs.asks.viewOnly_other':
     '{count} câu hỏi đang chờ trên một thiết bị có toàn quyền',
   'jobs.asks.more_other': 'Xem thêm {count} câu khác',

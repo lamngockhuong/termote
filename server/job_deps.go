@@ -121,11 +121,48 @@ func jobWaits(list []job, j job) (waiting, failed []string) {
 	return waiting, failed
 }
 
-// jobReady: j is to do and waits on nothing.
-func jobReady(list []job, j job) bool {
-	w, _ := jobWaits(list, j)
-	return j.State == "todo" && len(w) == 0
+// Why a job cannot be started now (jobStartBlock): not to do, given to an
+// agent already, waiting on another job, or on an answer of the user's.
+const (
+	blockNotTodo  = "not_todo"
+	blockHasAgent = "has_agent"
+	blockWaitsOn  = "waits_on"
+	blockOpenAsk  = "open_ask"
+)
+
+// jobStartBlock is why j, as f holds it, cannot be started now, or "": what
+// start --job and the start route check before a start, and the ready
+// list, the view and the PWA show. Binding an agent with job set --pane
+// does not check it.
+func jobStartBlock(f jobFile, j job) string {
+	switch {
+	case j.State != "todo":
+		return blockNotTodo
+	case j.Agent != nil:
+		return blockHasAgent
+	}
+	if w, _ := jobWaits(f.Jobs, j); len(w) > 0 {
+		return blockWaitsOn
+	}
+	if len(jobOpenAsks(f.Asks, j.ID)) > 0 {
+		return blockOpenAsk
+	}
+	return ""
 }
+
+// jobOpenAsks are the ids of the open asks about job id of this ledger.
+func jobOpenAsks(asks []ask, id string) []string {
+	var out []string
+	for _, q := range asks {
+		if q.Job == id && q.Machine == "" && q.State == askOpen {
+			out = append(out, q.ID)
+		}
+	}
+	return out
+}
+
+// jobReady: j is to do and nothing stops its start.
+func jobReady(f jobFile, j job) bool { return jobStartBlock(f, j) == "" }
 
 // sortJobs orders list by priority; within one, the jobs to do come first,
 // oldest first (first added, first started), then the others newest first.

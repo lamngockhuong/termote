@@ -150,6 +150,10 @@ export default {
   'jobs.card.waitsOnFailed_other': '{count} failed or abandoned',
   // For a screen reader and as the chip's tooltip; {names}: "Fix login, Hidden"
   'jobs.card.waitsOnNames': 'Waits on: {names}',
+  // A question about the job still open (job-card.tsx): it starts only once
+  // it is answered or dismissed; {ids}: Q3 Q4
+  'jobs.card.waitsOnYou': 'Waits on you',
+  'jobs.card.waitsOnYouIds': 'Waits on your answer to {ids}',
   // The unfinished jobs that wait on this one, which its being done lets go on
   'jobs.card.unlocks_one': 'Unlocks {count} job',
   'jobs.card.unlocks_other': 'Unlocks {count} jobs',
@@ -449,21 +453,46 @@ export default {
   'jobs.asks.send': 'Send',
   'jobs.asks.sendFor': 'Send the answer to {id}',
   'jobs.asks.sent': 'Sent',
-  'jobs.asks.queued': 'Sent; the orchestrator reads it when it is ready',
+  'jobs.asks.queued': 'Sent; the agent reads it when it is ready',
+  'jobs.asks.recorded':
+    'Answer kept; it is typed in for the agent once it is at rest',
   'jobs.asks.failed': 'Could not send the answer',
   // Dismissing a question: confirmed on its card, nothing typed to the
   // orchestrator
   'jobs.asks.dismiss': 'Dismiss',
   'jobs.asks.dismissFor': 'Dismiss {id}',
   'jobs.asks.dismissConfirm':
-    'Dismiss {id}? The orchestrator is told you chose not to answer it.',
+    'Dismiss {id}? The agent that asked is told you chose not to answer it.',
   'jobs.asks.dismissConfirmGone':
-    'Dismiss {id}? Its orchestrator is no longer running; one that runs again in that pane is told once.',
+    'Dismiss {id}? The agent that asked is no longer running; it is told if its conversation comes back.',
   'jobs.asks.dismissCancel': 'Cancel',
   'jobs.asks.dismissed': '{id} dismissed',
   'jobs.asks.dismissFailed': 'Could not dismiss the question',
   'jobs.asks.gone':
-    'The orchestrator that asked is no longer running; answer it in its terminal, or dismiss it',
+    'The agent that asked is no longer running; an answer is kept for it if its conversation comes back to that pane',
+  // A review: files of a job's worktree to approve or send back with a
+  // note; {path}: one of them
+  'jobs.asks.review.files': 'Files to review for {id}',
+  'jobs.asks.review.viewer': '{path}, read only',
+  'jobs.asks.review.unpreviewable': 'This file cannot be shown here',
+  'jobs.asks.review.readFailed': 'Could not read the file',
+  'jobs.asks.review.note': 'A note for the agent (needed to request changes)',
+  'jobs.asks.review.noteLabel': 'Your note on {id}',
+  'jobs.asks.review.approve': 'Approve',
+  'jobs.asks.review.changes': 'Request changes',
+  'jobs.asks.review.onMachine':
+    'Open this machine’s own Termote to read these files',
+  // Only a browser signed in with the password or a paired device answers
+  // a review: never a server without sign-in, nor a command
+  'jobs.asks.review.signIn':
+    'Only a browser signed in to Termote answers a review; sign in to approve or request changes',
+  // Answers and dismissals not typed in for the agent yet
+  'jobs.asks.delivery.title': 'On their way to the agent',
+  'jobs.asks.delivery.pending': 'answered; typed in once the agent is at rest',
+  'jobs.asks.delivery.dismissedPending':
+    'dismissed; the agent is told once it is at rest',
+  'jobs.asks.delivery.failed':
+    'answered, but it could not be typed in for the agent; tell it in its terminal',
   // A view-only device: how many, and their ids, never what they ask
   'jobs.asks.viewOnly_one':
     '{count} question waits on a device with full access',

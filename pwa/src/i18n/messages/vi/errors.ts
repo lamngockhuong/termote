@@ -23,6 +23,11 @@ export default {
   'errors.ask_no_agent':
     'Orchestrator đặt câu hỏi này không còn chạy nữa. Hãy trả lời trong terminal của nó',
   'errors.ask_not_found': 'Câu hỏi này không còn tồn tại',
+  'errors.review_ask_user_only':
+    'Chỉ bạn mới trả lời được yêu cầu duyệt, khi đăng nhập từ trình duyệt',
+  'errors.review_file_invalid':
+    'Không duyệt được file này: nó không phải file thường trong worktree của việc, hoặc là file bí mật',
+  'errors.review_no_worktree': 'Việc này không có worktree để duyệt file',
   'errors.base_not_found': 'Nhánh gốc không trỏ tới commit nào',
   'errors.base_required': 'Hãy chọn nhánh gốc: đây là worktree chính',
   'errors.branch_exists':
@@ -189,6 +194,8 @@ export default {
     'Việc này đã có agent hoặc worktree nên không đổi issue được nữa',
   'errors.job_no_agent': 'Không có agent nào chạy trong pane đó',
   'errors.job_not_found': 'Việc này không còn tồn tại',
+  'errors.job_open_ask':
+    'Việc này đang chờ bạn trả lời một câu hỏi về nó. Hãy trả lời hoặc bỏ qua câu đó trước',
   'errors.job_not_todo': 'Việc này đã được bắt đầu rồi',
   'errors.job_unfinished': 'Chỉ xóa được việc đã xong, thất bại hoặc bị bỏ',
   'errors.job_workspace_bound':

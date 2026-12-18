@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   answerAsk,
+  askFileRawUrl,
   confirmFinishEnv,
   createGrant,
   createJob,
   deleteJob,
   dismissAsk,
   dismissFinishEnv,
+  fetchAskFile,
   fetchAsks,
   fetchJobs,
   jobCI,
@@ -427,11 +429,22 @@ const ASK = {
 
 describe('ask requests', () => {
   it('lists the open asks, a missing list as none', async () => {
-    const sent = mockFetch({ asks: [ASK], readOnly: true })
-    expect(await fetchAsks()).toEqual({ asks: [ASK], readOnly: true })
-    expect(sent[0]).toEqual({ url: '/api/mux/asks?state=open', method: 'GET' })
+    const sent = mockFetch({ asks: [ASK], readOnly: true, canReview: true })
+    expect(await fetchAsks()).toEqual({
+      asks: [ASK],
+      readOnly: true,
+      canReview: true,
+    })
+    expect(sent[0]).toEqual({
+      url: '/api/mux/asks?state=open&delivery=1',
+      method: 'GET',
+    })
     mockFetch({ asks: null })
-    expect(await fetchAsks()).toEqual({ asks: [], readOnly: false })
+    expect(await fetchAsks()).toEqual({
+      asks: [],
+      readOnly: false,
+      canReview: false,
+    })
   })
 
   it('throws the refusal of a read', async () => {
@@ -449,18 +462,59 @@ describe('ask requests', () => {
       ask: { ...ASK, state: 'answered' },
       queued: true,
       recorded: true,
+      delivered: true,
     })
     expect(sent[0]).toEqual({
       url: '/api/mux/asks/Q%201/answer',
       method: 'POST',
       body: { choice: 2, updated: 'u1' },
     })
-    mockFetch({ ask: ASK })
+    mockFetch({ ask: ASK, recorded: true, delivered: false })
     expect(await answerAsk('Q1', { text: 'yes', updated: 'u1' })).toEqual({
       ask: ASK,
       queued: false,
-      recorded: false,
+      recorded: true,
+      delivered: false,
     })
+  })
+
+  it("reads a review's file, as text or as one it cannot show", async () => {
+    const sent = mockFetch({ path: 'a.md', size: 3, text: '# a' })
+    expect(await fetchAskFile('Q 1', 'docs/a b.md')).toEqual({
+      kind: 'text',
+      text: '# a',
+      size: 3,
+    })
+    expect(sent[0]).toEqual({
+      url: '/api/mux/asks/Q%201/files/content?path=docs%2Fa%20b.md',
+      method: 'GET',
+    })
+    mockFetch({ text: '' })
+    expect(await fetchAskFile('Q1', 'empty.md')).toEqual({
+      kind: 'text',
+      text: '',
+      size: 0,
+    })
+    mockFetch({ size: 9, reason: 'binary' })
+    expect(await fetchAskFile('Q1', 'a.bin')).toEqual({
+      kind: 'unpreviewable',
+      reason: 'binary',
+      size: 9,
+    })
+    mockFetch({})
+    expect(await fetchAskFile('Q1', 'b.bin')).toEqual({
+      kind: 'unpreviewable',
+      reason: 'binary',
+      size: 0,
+    })
+    mockFetch({ code: 'review_file_invalid', error: 'x' }, 400)
+    await expect(fetchAskFile('Q1', 'x')).rejects.toMatchObject({
+      status: 400,
+      code: 'review_file_invalid',
+    })
+    expect(askFileRawUrl('Q 1', 'img/a b.png')).toBe(
+      '/api/mux/asks/Q%201/files/raw?path=img%2Fa%20b.png',
+    )
   })
 
   it('throws the refusal of an answer', async () => {

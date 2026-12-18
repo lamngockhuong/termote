@@ -72,6 +72,10 @@ type jobView struct {
 	WaitsOn       []string `json:"waitsOn,omitempty"`
 	WaitsOnFailed []string `json:"waitsOnFailed,omitempty"`
 	Ready         bool     `json:"ready,omitempty"`
+	// BlockedBy: why a job to do cannot start now (jobStartBlock), "" when
+	// it can; OpenAsks, the ids of the open asks about it.
+	BlockedBy string   `json:"blockedBy,omitempty"`
+	OpenAsks  []string `json:"openAsks,omitempty"`
 	// WorkspaceNow: the open group of the job's repository it is shown
 	// under while its workspace is gone (job_repo.go).
 	WorkspaceNow string `json:"workspaceNow,omitempty"`
@@ -109,6 +113,8 @@ type jobBrief struct {
 	After         []string `json:"after,omitempty"`
 	WaitsOn       []string `json:"waitsOn,omitempty"`
 	WaitsOnFailed []string `json:"waitsOnFailed,omitempty"`
+	BlockedBy     string   `json:"blockedBy,omitempty"`
+	OpenAsks      []string `json:"openAsks,omitempty"`
 	Workspace     string   `json:"workspace,omitempty"`
 	WorkspaceNow  string   `json:"workspaceNow,omitempty"`
 	// CISummary: the colour and numbers of the job's pull requests, never a check
@@ -983,6 +989,8 @@ var jobFields = []string{"priority", "after", "workspace", "issue", "noEvict"}
 // ready=1, by priority (sortJobs).
 func (a *agentAPI) listJobs(w http.ResponseWriter, r *http.Request) {
 	list, readOnly := a.jobs.jobs()
+	asks, _ := a.jobs.asksList()
+	led := jobFile{Jobs: list, Asks: asks}
 	sortJobs(list)
 	q := r.URL.Query()
 	all, ws, ready := q.Get("all") == "1", q.Get("workspace"), q.Get("ready") == "1"
@@ -1015,7 +1023,7 @@ func (a *agentAPI) listJobs(w http.ResponseWriter, r *http.Request) {
 	}
 	var shown []job
 	for _, j := range list {
-		if (!all && jobFinished(j.State)) || (ws != "" && j.Workspace != ws && now[j.ID] != ws) || (ready && !jobReady(list, j)) {
+		if (!all && jobFinished(j.State)) || (ws != "" && j.Workspace != ws && now[j.ID] != ws) || (ready && !jobReady(led, j)) {
 			continue
 		}
 		shown = append(shown, j)
@@ -1029,6 +1037,10 @@ func (a *agentAPI) listJobs(w http.ResponseWriter, r *http.Request) {
 			b := jobBrief{ID: j.ID, Title: j.Title, State: j.State, Live: live, Updated: j.Updated,
 				Priority: j.Priority, After: j.After, Workspace: j.Workspace, WorkspaceNow: now[j.ID]}
 			b.WaitsOn, b.WaitsOnFailed = jobWaits(list, j)
+			b.OpenAsks = jobOpenAsks(asks, j.ID)
+			if j.State == "todo" {
+				b.BlockedBy = jobStartBlock(led, j)
+			}
 			b.Live.LastTS, b.Live.EntryTS, b.Live.Dir, b.Live.OutsideWorktree = "", "", "", false
 			if live.branchHidden {
 				b.Live.Branch = ""
@@ -1047,7 +1059,7 @@ func (a *agentAPI) listJobs(w http.ResponseWriter, r *http.Request) {
 			brief = append(brief, b)
 			continue
 		}
-		v := a.jobViewOf(list, j, live)
+		v := a.jobViewOf(led, j, live)
 		v.WorkspaceNow = now[j.ID]
 		v.Owners = ownersIn(snap, j)
 		full = append(full, v)
@@ -1122,17 +1134,22 @@ func jobListHash(out map[string]any) (string, error) {
 func (a *agentAPI) viewJob(j job) jobView {
 	snap, _ := a.activity.lastSnapshot()
 	list, _ := a.jobs.jobs()
-	v := a.jobViewOf(list, j, a.jobLiveIn(snap, j))
+	asks, _ := a.jobs.asksList()
+	v := a.jobViewOf(jobFile{Jobs: list, Asks: asks}, j, a.jobLiveIn(snap, j))
 	v.WorkspaceNow = workspaceNow(snap, a.groupRepos(snap, false), j)
 	v.Owners = ownersIn(snap, j)
 	return v
 }
 
-// jobViewOf is j for a full client, what it waits on read from list.
-func (a *agentAPI) jobViewOf(list []job, j job, live jobLive) jobView {
+// jobViewOf is j for a full client, what it waits on read from f.
+func (a *agentAPI) jobViewOf(f jobFile, j job, live jobLive) jobView {
 	v := jobView{job: j, Live: live}
-	v.WaitsOn, v.WaitsOnFailed = jobWaits(list, j)
-	v.Ready = jobReady(list, j)
+	v.WaitsOn, v.WaitsOnFailed = jobWaits(f.Jobs, j)
+	v.OpenAsks = jobOpenAsks(f.Asks, j.ID)
+	if j.State == "todo" {
+		v.BlockedBy = jobStartBlock(f, j)
+	}
+	v.Ready = v.BlockedBy == "" && j.State == "todo"
 	if a.ci.available() {
 		v.CISummary = ciSummary(j.CI)
 	}

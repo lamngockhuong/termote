@@ -143,6 +143,32 @@ describe('JobGraph', () => {
     ).toBeVisible()
   })
 
+  it('tells a job that waits on an answer of the user', () => {
+    show({
+      jobs: [
+        job('a', { blockedBy: 'open_ask', openAsks: ['Q1'] }),
+        job('b', { after: ['a'], waitsOn: ['a'] }),
+      ],
+    })
+    expect(
+      within(screen.getByRole('button', { name: 'job a' })).getByText(
+        'To do · Waits on you',
+      ),
+    ).toBeVisible()
+  })
+
+  it('names only the state of a job to do that has an agent already', () => {
+    show({
+      jobs: [
+        job('a', { blockedBy: 'has_agent' }),
+        job('b', { after: ['a'], waitsOn: ['a'] }),
+      ],
+    })
+    const node = screen.getByRole('button', { name: 'job a' })
+    expect(within(node).getByText('To do')).toBeVisible()
+    expect(within(node).queryByText(/Waits on you/)).toBeNull()
+  })
+
   it('draws the edges from the nodes measured, styled by kind', () => {
     placeNodes()
     show({

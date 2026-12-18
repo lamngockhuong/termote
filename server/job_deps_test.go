@@ -113,14 +113,14 @@ func TestJobWaits(t *testing.T) {
 	if !slices.Equal(waiting, []string{jid(1), jid(2), jid(3), jid(4), jid(5)}) || !slices.Equal(failed, []string{jid(4), jid(5)}) {
 		t.Errorf("waits %v failed %v", waiting, failed)
 	}
-	if jobReady(list, list[6]) || !jobReady(list, list[1]) || jobReady(list, list[2]) {
+	if jobReady(jobFile{Jobs: list}, list[6]) || !jobReady(jobFile{Jobs: list}, list[1]) || jobReady(jobFile{Jobs: list}, list[2]) {
 		t.Error("ready")
 	}
 	// Only done satisfies: once every one is, the job is ready.
 	for i := range 6 {
 		list[i].State = "done"
 	}
-	if !jobReady(list, list[6]) {
+	if !jobReady(jobFile{Jobs: list}, list[6]) {
 		t.Error("ready once all are done")
 	}
 }

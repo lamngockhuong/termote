@@ -254,24 +254,37 @@ to the conversation; **Show N questions** brings them back, and so does a new qu
 
 You can answer here in the conversation, in an agent's tab, or in the Plan tab of the
 [Overview](/usage/overview/#plan): its "Waiting on you" section shows each open question with the
-pane that asked (tap it to open that pane while it still runs), its job, and a button for each choice or a box for your own words. Termote types
-your answer into the orchestrator's input box as `Answer to Q3: ...` (or
-`Answer to Q3 (choice 2): ...`), and the orchestrator closes the question with
-`termote agents ask close Q3`. A draft you left in the orchestrator's input box is never replaced:
-the answer is refused and the question stays open until you send or clear the draft. When the
-orchestrator that asked no longer runs, the PWA says so: answer it in its terminal, or dismiss it.
+pane that asked (tap it to open that pane while it still runs), its job, and a button for each choice or a box for your own words. Termote
+keeps your answer first, then types it into the asker's input box as `Q3 answered in the PWA: ...`
+(or `Q3 answered in the PWA (choice 2): ...`), and the agent closes the question with
+`termote agents ask close Q3`. A draft you left in that input box is never replaced, and an agent
+that is busy, shows a dialog or no longer runs does not lose the answer: Termote types it in once
+the agent is at rest, trying again a few times over about a quarter of an hour, and the Plan lists
+it under the questions until then (or says it could not be typed in, so you tell the agent in its
+terminal). An answer can arrive twice; the agent handles each question once.
 
 A question you do not want to answer can be dismissed: **Dismiss** on its card, in the Plan or in
 the chat, asks you to confirm on the card itself, then takes it off the list, whether its
-orchestrator still runs or has exited. Nothing is typed into the orchestrator's input box: the next
-`termote agents wait --mine` tells it once (`Q3 dismissed in the PWA`), and it does not ask that
-question again. A dismissed question no longer counts as waiting, and no longer holds a job's
-finish. A view-only device sees how many questions wait and their ids, never their text. A machine open
-through [Machines](/usage/machines/) shows its own questions, and you answer or dismiss them from the
-browser; another Termote's command line cannot.
+orchestrator still runs or has exited. The agent is told the same way as for an answer
+(`Q3 dismissed in the PWA: ...`, also once in `termote agents wait --mine`), and it does not ask
+that question again. A dismissed question no longer counts as waiting. While a question about a
+job is open, the job waits on you: the Plan marks it **Waits on you**, `termote agents jobs --ready`
+leaves it out, no agent starts it, and it cannot be finished. A view-only device sees how many
+questions wait and their ids, never their text. A machine open through [Machines](/usage/machines/)
+shows its own questions, and you answer or dismiss them from the browser; another Termote's command
+line cannot.
+
+The agent a job was given to can ask about that job too, and either it or the orchestrator can ask
+you to review files of the job's worktree, a plan or a design for example, before going on. The card
+lists the files; each opens below it, read only. **Approve**, or **Request changes** with a note,
+answers it, and the agent gets `Q3 answered in the PWA: approved` or
+`Q3 answered in the PWA: changes requested: <your note>`. Only a browser signed in to Termote
+answers a review: never a command, nor a server started with `--no-auth`. Through Machines you
+answer another machine's review, but its files open only in that machine's own Termote.
 
 ```bash
 termote agents ask add --text 'Merge PR #12 now?' --choice Yes --choice Later --job <id>
+termote agents ask add --job <id> --review docs/plan.md --text 'Is this plan right?'
 termote agents ask list
 termote agents ask close Q3 --answer 'Later'
 ```

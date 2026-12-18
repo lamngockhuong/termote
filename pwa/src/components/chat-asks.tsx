@@ -43,15 +43,20 @@ export function ChatAsks({
 }: Props) {
   const { t } = useT()
   const column = useChatColumn()
-  const { open, readOnly } = useOpenAsks(hiddenGroupIds)
+  const { open, answered, readOnly, canReview } = useOpenAsks(hiddenGroupIds)
   const box = useRef<HTMLDivElement>(null)
   const [below, setBelow] = useState(false)
+  // With this pane's answers still on their way to its agent, or given up
+  // on, so the chat says so after the note that an answer went out is gone
   const mine =
     readOnly || dialogOpen
       ? []
-      : open.filter(
-          (a) => a.live?.status === 'running' && a.live.paneId === paneId,
-        )
+      : [
+          ...open.filter(
+            (a) => a.live?.status === 'running' && a.live.paneId === paneId,
+          ),
+          ...answered.filter((a) => a.agent?.paneId === paneId),
+        ]
 
   const measure = useCallback((el: HTMLElement) => {
     setBelow(el.scrollHeight - el.scrollTop - el.clientHeight > END_SLACK)
@@ -82,6 +87,7 @@ export function ChatAsks({
           key={paneId}
           asks={mine}
           readOnly={false}
+          canReview={canReview}
           collapsible
           hideable
           now={Date.now() + clockOffset}

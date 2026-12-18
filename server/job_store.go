@@ -32,10 +32,16 @@ import (
 const (
 	jobsFile = "jobs.json"
 	jobsLock = "jobs.lock"
-	// jobsFormat is the file's v. A file with a higher one was written by a
-	// newer Termote: it is read, never written.
-	jobsFormat = 1
-	maxJobs    = 200
+	// jobsFormat is the highest v this Termote reads and writes. A file
+	// with a higher one was written by a newer Termote: it is read, never
+	// written. It writes jobsFormatBase while it holds no review ask, and
+	// jobsFormatReview with one: a Termote before reviews reads such a file
+	// read only, so its write never drops a review's kind (which keeps an
+	// answer to the user's browser) nor its files.
+	jobsFormat       = 2
+	jobsFormatBase   = 1
+	jobsFormatReview = 2
+	maxJobs          = 200
 	// maxJobTitle is in runes, the others in bytes.
 	maxJobTitle  = 200
 	maxJobPrompt = 16 << 10
@@ -232,10 +238,13 @@ type jobStore struct {
 	remote  []remoteJob
 	// readOnly: the file is a newer version's
 	readOnly bool
-	modTime  time.Time
-	size     int64
-	badTime  time.Time
-	badSize  int64
+	// deliverySince: when this ledger was first opened by a Termote that
+	// records an answer's delivery (askDeliveryMark).
+	deliverySince time.Time
+	modTime       time.Time
+	size          int64
+	badTime       time.Time
+	badSize       int64
 }
 
 func newJobStore(dir string) (*jobStore, error) {
@@ -253,6 +262,7 @@ func newJobStore(dir string) (*jobStore, error) {
 	}
 	s := &jobStore{dir: dir, now: time.Now}
 	removeStateParts(dir, jobPartRe)
+	s.deliverySince = loadAskDeliverySince(dir, s.now())
 	s.mu.Lock()
 	if err := s.reloadLocked(); err != nil {
 		s.mu.Unlock()
@@ -342,6 +352,7 @@ func (s *jobStore) reloadLocked() error {
 		return err
 	}
 	s.list = f.Jobs
+	recoverDeliveries(f.Asks, s.deliverySince)
 	s.asks, s.askSeq, s.remote = f.Asks, f.AskSeq, f.Remote
 	s.readOnly = f.V > jobsFormat
 	s.modTime, s.size = time.Time{}, 0
@@ -473,6 +484,10 @@ func (s *jobStore) changeFile(op func(f *jobFile) error) error {
 	f.Jobs = slices.DeleteFunc(f.Jobs, func(j job) bool { return jobFinished(j.State) && j.Updated.Before(cutoff) })
 	s.pruneAfter(&f)
 	pruneAsks(&f, cutoff)
+	f.V = jobsFormatBase
+	if slices.ContainsFunc(f.Asks, func(q ask) bool { return q.Kind == askReview }) {
+		f.V = jobsFormatReview
+	}
 	data, err := json.Marshal(f)
 	if err != nil {
 		return err

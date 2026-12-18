@@ -20,6 +20,7 @@ import { OVERVIEW_PLAN_HASH } from '../utils/deep-link'
 import { serverErrorText } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { statusAge } from './agent-card'
+import { ReviewAskFiles } from './review-ask-files'
 import { Button, FOCUS_RING } from './ui/button'
 
 interface Props {
@@ -27,6 +28,9 @@ interface Props {
   asks: Ask[]
   // View-only: how many wait, and their ids, never what they ask
   readOnly: boolean
+  // This browser may answer a review (signed in): otherwise a review only
+  // says so, its files still readable
+  canReview?: boolean
   // The machine open in this page keeps no asks yet (an older Termote):
   // says to update it instead
   outdated?: boolean
@@ -61,15 +65,19 @@ const NOTICE_MS = 8000
 const FIELD =
   'w-full min-w-0 rounded-control border border-border bg-bg px-2.5 py-2 text-sm text-fg outline-none placeholder:text-fg-subtle focus:border-accent disabled:opacity-50'
 
-// The questions orchestrator agents asked the user (termote agents ask),
-// above the Plan's columns. A full client answers one with a choice or with
-// text, typed into the orchestrator's input box by the server, or dismisses
-// it after a confirmation on its card (nothing typed); a view-only
-// device only learns that some wait. What an agent wrote is shown as plain
+// The questions orchestrator agents, and the agents of their jobs, asked
+// the user (termote agents ask), above the Plan's columns. A full client
+// answers one with a choice or with text, or dismisses it after a
+// confirmation on its card; the server records it, then types it into the
+// asker's input box, now or once that agent is at rest. A review asks for
+// files of a job's worktree to be approved or sent back with a note. An
+// answer on its way is listed below the questions until it got there; a
+// view-only device only learns that some wait. What an agent wrote is shown as plain
 // text: never markdown, never a link, its unsafe characters marked.
 export function OverviewAsks({
   asks,
   readOnly,
+  canReview = false,
   outdated = false,
   now,
   onOpenJob,
@@ -96,6 +104,16 @@ export function OverviewAsks({
   }, [notice])
 
   const open = asks.filter((a) => a.state === 'open')
+  // Answered or dismissed here, not typed into the asker's box yet
+  const onTheirWay = readOnly
+    ? []
+    : asks.filter(
+        (a) =>
+          a.state !== 'open' &&
+          (a.delivery === 'pending' ||
+            // A dismissal the agent never got needs nothing of the user
+            (a.delivery === 'undeliverable' && a.state === 'answered')),
+      )
   // Hidden while every open ask was there when the user hid them
   const hidden =
     hideable &&
@@ -108,7 +126,8 @@ export function OverviewAsks({
   useEffect(() => {
     if (!folds) setExpanded(false)
   }, [folds])
-  if (open.length === 0 && !notice && !outdated) return null
+  if (open.length === 0 && onTheirWay.length === 0 && !notice && !outdated)
+    return null
   const shown = folds && !expanded ? open.slice(0, 1) : open
 
   return (
@@ -204,6 +223,7 @@ export function OverviewAsks({
                   <AskCard
                     ask={a}
                     now={now}
+                    canReview={canReview}
                     onOpenJob={
                       a.job && !a.machine && openableJobs?.has(a.job)
                         ? onOpenJob
@@ -222,6 +242,25 @@ export function OverviewAsks({
               ))}
             </ul>
           )}
+      {onTheirWay.length > 0 && (
+        <ul
+          aria-label={t('jobs.asks.delivery.title')}
+          className="m-0 flex list-none flex-col gap-1 p-0 text-[12px] text-fg-muted"
+        >
+          {onTheirWay.map((a) => (
+            <li key={a.id} data-testid="ask-delivery" className="break-words">
+              <span className="font-term font-semibold text-fg">
+                {visibleUnsafe(a.id)}
+              </span>{' '}
+              {a.delivery === 'undeliverable'
+                ? t('jobs.asks.delivery.failed')
+                : a.state === 'dismissed'
+                  ? t('jobs.asks.delivery.dismissedPending')
+                  : t('jobs.asks.delivery.pending')}
+            </li>
+          ))}
+        </ul>
+      )}
       {notice && (
         <p role="status" className="m-0 text-[12px] text-fg-muted">
           {notice}
@@ -234,16 +273,26 @@ export function OverviewAsks({
 interface CardProps {
   ask: Ask
   now: number
+  canReview: boolean
   onOpenJob?: (jobId: string) => void
   onOpenPane?: (paneId: string) => void
   // What the answer or the dismissal done says
   onDone: (notice: string) => void
 }
 
-function AskCard({ ask, now, onOpenJob, onOpenPane, onDone }: CardProps) {
+function AskCard({
+  ask,
+  now,
+  canReview,
+  onOpenJob,
+  onOpenPane,
+  onDone,
+}: CardProps) {
   const { t } = useT()
   const ids = useId()
   const [text, setText] = useState('')
+  // A review's note, sent with Approve or Request changes
+  const [note, setNote] = useState('')
   const [sending, setSending] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   // Asking on the card whether to dismiss it
@@ -267,17 +316,27 @@ function AskCard({ ask, now, onOpenJob, onOpenPane, onDone }: CardProps) {
   const paneId = ask.live?.paneId
   const age = statusAge(ask.created, false, now, t)
   const gone = ask.live?.status === 'gone'
-  const choices = ask.choices ?? []
+  const review = ask.kind === 'review'
+  const choices = review ? [] : (ask.choices ?? [])
   const jobId = ask.job
   const jobTitle = ask.jobTitle ? visibleUnsafe(ask.jobTitle) : undefined
 
-  const send = async (answer: { choice: number } | { text: string }) => {
+  const send = async (
+    answer: { choice: number; text?: string } | { text: string },
+  ) => {
     setSending(true)
     setProblem(null)
     try {
       const r = await answerQuestion(ask, answer)
       setText('')
-      onDone(r.queued ? t('jobs.asks.queued') : t('jobs.asks.sent'))
+      setNote('')
+      onDone(
+        !r.delivered
+          ? t('jobs.asks.recorded')
+          : r.queued
+            ? t('jobs.asks.queued')
+            : t('jobs.asks.sent'),
+      )
     } catch (err) {
       setProblem(
         err instanceof RequestError
@@ -366,7 +425,8 @@ function AskCard({ ask, now, onOpenJob, onOpenPane, onDone }: CardProps) {
             )}
           </span>
         )}
-        {!confirming && (
+        {/* Only the user's browser settles a review, a dismissal too */}
+        {!confirming && (!review || canReview) && (
           <Button
             ref={dismissRef}
             size="sm"
@@ -386,6 +446,7 @@ function AskCard({ ask, now, onOpenJob, onOpenPane, onDone }: CardProps) {
       <p className="m-0 whitespace-pre-wrap break-words text-fg">
         {visibleUnsafe(ask.text ?? '', true)}
       </p>
+      {review && <ReviewAskFiles ask={ask} />}
       {confirming && (
         // Escape anywhere in it cancels
         <fieldset
@@ -416,8 +477,46 @@ function AskCard({ ask, now, onOpenJob, onOpenPane, onDone }: CardProps) {
           </Button>
         </fieldset>
       )}
-      {gone ? (
+      {gone && (
         <p className="m-0 text-[12px] text-fg-muted">{t('jobs.asks.gone')}</p>
+      )}
+      {review && !canReview ? (
+        <p className="m-0 text-[12px] text-fg-muted">
+          {t('jobs.asks.review.signIn')}
+        </p>
+      ) : review ? (
+        <fieldset
+          aria-label={t('jobs.asks.choices', { id })}
+          className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0"
+        >
+          <label htmlFor={`${ids}-note`} className="sr-only">
+            {t('jobs.asks.review.noteLabel', { id })}
+          </label>
+          <textarea
+            id={`${ids}-note`}
+            value={note}
+            rows={2}
+            placeholder={t('jobs.asks.review.note')}
+            disabled={sending || confirming}
+            onChange={(e) => setNote(e.target.value)}
+            className={`${FIELD} min-h-9 resize-y pointer-coarse:min-h-touch`}
+          />
+          <div className="flex flex-wrap gap-1.5">
+            <Button
+              variant="primary"
+              disabled={sending || confirming}
+              onClick={() => void send({ choice: 1, text: note })}
+            >
+              {t('jobs.asks.review.approve')}
+            </Button>
+            <Button
+              disabled={sending || confirming || !note.trim()}
+              onClick={() => void send({ choice: 2, text: note })}
+            >
+              {t('jobs.asks.review.changes')}
+            </Button>
+          </div>
+        </fieldset>
       ) : (
         <>
           {choices.length > 0 && (

@@ -3,6 +3,7 @@ import {
   ChevronsUp,
   Link2,
   LockOpen,
+  MessageCircleQuestion,
   SquareStack,
 } from 'lucide-react'
 import { useId, useRef } from 'react'
@@ -13,6 +14,7 @@ import type { Translate } from '../i18n/translate'
 import {
   activeGrants,
   jobAssignedBy,
+  jobFinished,
   jobNames,
   jobPaneRef,
   jobUnlocks,
@@ -130,6 +132,27 @@ export function JobWaitsChip({
       <span aria-hidden="true">{t('jobs.card.waitsOn', { count })}</span>
       {failed > 0 && ` · ${t('jobs.card.waitsOnFailed', { count: failed })}`}
       <span className="sr-only">{names}</span>
+    </span>
+  )
+}
+
+// A question about the job still open: it waits on the user's answer (a
+// job to do starts only once it is answered or dismissed)
+export function JobAsksChip({ job }: { job: Job }) {
+  const { t } = useT()
+  const asks = job.openAsks ?? []
+  if (asks.length === 0 || jobFinished(job.state)) return null
+  return (
+    <span
+      data-testid="job-asks"
+      title={t('jobs.card.waitsOnYouIds', { ids: asks.join(' ') })}
+      className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-danger/50 px-2 text-[11px] text-danger"
+    >
+      <MessageCircleQuestion size={12} aria-hidden="true" />
+      {t('jobs.card.waitsOnYou')}
+      <span className="sr-only">
+        {t('jobs.card.waitsOnYouIds', { ids: asks.join(' ') })}
+      </span>
     </span>
   )
 }
@@ -263,6 +286,7 @@ export function JobCard({
     job.priority === 'high' ||
     job.priority === 'low' ||
     (job.waitsOn?.length ?? 0) > 0 ||
+    (job.openAsks?.length ?? 0) > 0 ||
     (job.state !== 'done' && jobUnlocks(job, jobs).length > 0) ||
     !!workspace ||
     owner
@@ -282,6 +306,7 @@ export function JobCard({
           <span className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2.5 gap-y-1">
             <JobPriorityMark job={job} />
             <JobWaitsChip job={job} jobs={jobs} hidden={hidden} />
+            <JobAsksChip job={job} />
             <JobUnlocksChip job={job} jobs={jobs} hidden={hidden} />
             {workspace && (
               <span className="inline-flex min-w-0 items-center gap-1 text-[11px] text-fg-muted">

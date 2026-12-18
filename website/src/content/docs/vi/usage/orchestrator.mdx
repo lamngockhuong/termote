@@ -254,24 +254,37 @@ chuyện; bấm **Hiện N câu hỏi** để mở lại, và hộp cũng tự m
 
 Bạn trả lời ngay trong cuộc trò chuyện, trong tab của một agent, hoặc trong tab Kế hoạch của
 [Tổng quan agent](/vi/usage/overview/#kế-hoạch). Mục "Chờ bạn" ở đó liệt kê từng câu còn mở, kèm pane đã
-hỏi (bấm vào để mở pane đó nếu nó còn chạy), việc liên quan, mỗi lựa chọn một nút, và một ô để bạn tự viết. Termote gõ câu trả lời vào ô
-nhập của orchestrator dưới dạng `Answer to Q3: ...` (hoặc `Answer to Q3 (choice 2): ...`), rồi
-orchestrator đóng câu hỏi bằng `termote agents ask close Q3`. Termote không bao giờ ghi đè chữ bạn
-đang gõ dở trong ô nhập của orchestrator: câu trả lời bị từ chối và câu hỏi vẫn mở cho tới khi bạn
-gửi hoặc xóa phần gõ dở. Nếu orchestrator đã hỏi không còn chạy, PWA báo điều đó: bạn trả lời trong
-terminal của nó, hoặc bỏ qua câu hỏi.
+hỏi (bấm vào để mở pane đó nếu nó còn chạy), việc liên quan, mỗi lựa chọn một nút, và một ô để bạn tự viết. Termote
+lưu câu trả lời trước, rồi gõ nó vào ô nhập của agent đã hỏi dưới dạng `Q3 answered in the PWA: ...`
+(hoặc `Q3 answered in the PWA (choice 2): ...`), và agent đóng câu hỏi bằng
+`termote agents ask close Q3`. Termote không bao giờ ghi đè chữ bạn đang gõ dở trong ô nhập đó. Agent
+đang bận, đang mở hộp thoại hay đã thoát cũng không làm mất câu trả lời: Termote gõ vào khi agent
+rảnh, thử lại vài lần trong khoảng mười lăm phút, và tới lúc đó tab Kế hoạch vẫn liệt kê câu trả lời
+ngay dưới các câu hỏi (hoặc báo không gõ vào được, để bạn nhắn agent trong terminal của nó). Một câu
+trả lời có thể tới hai lần; agent chỉ xử lý mỗi câu hỏi một lần.
 
 Câu nào bạn không muốn trả lời thì bỏ qua được, dù orchestrator còn chạy hay đã thoát: bấm **Bỏ
 qua** trên thẻ của câu đó (trong Kế hoạch hay trong chat), xác nhận ngay trên thẻ, và câu hỏi rời
-khỏi danh sách. Termote không gõ gì vào ô nhập của orchestrator; lần chạy
-`termote agents wait --mine` kế tiếp báo cho nó đúng một lần (`Q3 dismissed in the PWA`), và nó
-không hỏi lại câu đó. Câu đã bỏ qua không còn được đếm là đang chờ, cũng không còn chặn việc kết
-thúc một việc. Thiết bị chỉ xem chỉ thấy có bao nhiêu câu đang chờ và ID của chúng, không
-thấy nội dung. Một máy mở qua [Máy](/vi/usage/machines/) hiện câu hỏi của chính nó, và bạn trả
-lời hay bỏ qua chúng từ trình duyệt; dòng lệnh của một Termote khác thì không.
+khỏi danh sách. Agent được báo giống như với câu trả lời (`Q3 dismissed in the PWA: ...`, và một lần
+trong `termote agents wait --mine`), và nó không hỏi lại câu đó. Câu đã bỏ qua không còn được đếm là
+đang chờ. Khi còn câu hỏi mở về một việc, việc đó chờ bạn: tab Kế hoạch đánh dấu **Chờ bạn**,
+`termote agents jobs --ready` bỏ nó ra, không agent nào bắt đầu nó, và nó chưa kết thúc được. Thiết bị
+chỉ xem chỉ thấy có bao nhiêu câu đang chờ và ID của chúng, không thấy nội dung. Một máy mở qua
+[Máy](/vi/usage/machines/) hiện câu hỏi của chính nó, và bạn trả lời hay bỏ qua chúng từ trình duyệt;
+dòng lệnh của một Termote khác thì không.
+
+Agent được giao một việc cũng hỏi được về việc đó, và nó hoặc orchestrator có thể nhờ bạn duyệt các
+file trong worktree của việc, chẳng hạn một bản kế hoạch hay một thiết kế, trước khi làm tiếp. Thẻ
+liệt kê các file; bấm file nào thì file đó mở ngay bên dưới, chỉ để đọc. Bấm **Duyệt**, hoặc **Cần
+sửa** kèm ghi chú, là trả lời xong, và agent nhận `Q3 answered in the PWA: approved` hoặc
+`Q3 answered in the PWA: changes requested: <ghi chú của bạn>`. Chỉ trình duyệt đã đăng nhập Termote
+mới trả lời được yêu cầu duyệt: dòng lệnh thì không, server chạy với `--no-auth` cũng không. Qua Máy
+bạn trả lời được yêu cầu duyệt của máy khác, nhưng file của nó chỉ mở được trong Termote của chính máy
+đó.
 
 ```bash
 termote agents ask add --text 'Merge PR #12 now?' --choice Yes --choice Later --job <id>
+termote agents ask add --job <id> --review docs/plan.md --text 'Is this plan right?'
 termote agents ask list
 termote agents ask close Q3 --answer 'Later'
 ```

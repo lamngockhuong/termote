@@ -104,7 +104,11 @@ const ask = (id: string, over: Partial<Ask> = {}): Ask => ({
   ...over,
 })
 
-const asks = (list: Ask[], readOnly = false) => ({ asks: list, readOnly })
+const asks = (list: Ask[], readOnly = false, canReview = true) => ({
+  asks: list,
+  readOnly,
+  canReview,
+})
 
 const refusal = (code: string, status = 409) =>
   new RequestError(status, code, code)
@@ -399,6 +403,7 @@ describe('useJobs', () => {
     expect(result.current).toMatchObject({
       asks: [ask('Q1')],
       asksReadOnly: false,
+      asksCanReview: true,
       jobs: [job('a')],
     })
     // A failed read keeps the last asks, and never marks the jobs failed
@@ -695,15 +700,25 @@ describe('useOpenAsks', () => {
     const { result, unmount } = renderHook(() => useOpenAsks())
     await flush()
     expect(api.fetchAsks).toHaveBeenCalledTimes(1)
-    expect(result.current).toEqual({ open: [ask('Q1')], readOnly: false })
+    expect(result.current).toEqual({
+      open: [ask('Q1')],
+      answered: [ask('Q2', { state: 'answered' })],
+      readOnly: false,
+      canReview: true,
+    })
     // Never the ledger, nor the overview
     expect(api.fetchJobs).not.toHaveBeenCalled()
     expect(api.follow).not.toHaveBeenCalled()
 
-    api.fetchAsks.mockResolvedValue(asks([ask('Q3')], true))
+    api.fetchAsks.mockResolvedValue(asks([ask('Q3')], true, false))
     await act(() => vi.advanceTimersByTimeAsync(5000))
     expect(api.fetchAsks).toHaveBeenCalledTimes(2)
-    expect(result.current).toEqual({ open: [ask('Q3')], readOnly: true })
+    expect(result.current).toEqual({
+      open: [ask('Q3')],
+      answered: [],
+      readOnly: true,
+      canReview: false,
+    })
 
     unmount()
     await act(() => vi.advanceTimersByTimeAsync(20_000))
@@ -802,6 +817,24 @@ describe('useOpenAsks', () => {
     renderHook(() => useJobs())
     await act(() => vi.advanceTimersByTimeAsync(5000))
     expect(api.fetchJobs).toHaveBeenCalledTimes(2)
+    unmount()
+  })
+
+  it("leaves out a hidden workspace's answers on their way, reading the jobs for them", async () => {
+    api.fetchAsks.mockResolvedValue(
+      asks([
+        ask('Q1', { job: 'a', state: 'answered', delivery: 'pending' }),
+        ask('Q2', { job: 'b', state: 'answered', delivery: 'undeliverable' }),
+      ]),
+    )
+    api.fetchJobs.mockResolvedValue(
+      list([job('a', { workspace: 'w2' }), job('b', { workspace: 'w1' })]),
+    )
+    const hide = new Set(['w2'])
+    const { result, unmount } = renderHook(() => useOpenAsks(hide))
+    await flush()
+    expect(api.fetchJobs).toHaveBeenCalledTimes(1)
+    expect(result.current.answered.map((a) => a.id)).toEqual(['Q2'])
     unmount()
   })
 

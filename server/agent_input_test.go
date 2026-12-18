@@ -105,6 +105,14 @@ func (f *fakeWriter) AgentSessionNow(context.Context, string) (AgentSession, boo
 	return f.session, f.found, nil
 }
 
+// Snapshot is fakeMux's under the writer's lock: the asks deliverer reads
+// the panes beside a route.
+func (f *fakeWriter) Snapshot(ctx context.Context) (Snapshot, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.fakeMux.Snapshot(ctx)
+}
+
 func (f *fakeWriter) Capture(context.Context, string) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

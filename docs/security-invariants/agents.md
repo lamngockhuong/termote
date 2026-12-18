@@ -1277,8 +1277,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `TestJobImportChecksBeforeWriting`). The agent guide and the orchestrator skill tell an agent to
   import only when the user asks, after showing the user that dry run.
 - **Orchestrator asks** (`/api/mux/asks*`, `POST /api/mux/asks/{id}/dismiss` among them,
-  `server/ask_store.go`, `server/ask_routes.go`, `server/cli_agents_ask.go`): an ask is `open`,
-  `answered` or `dismissed`. The orchestrator's questions for the user live in `jobs.json` (`asks`,
+  `server/ask_store.go`, `server/ask_routes.go`, `server/ask_deliver.go`, `server/ask_review_files.go`,
+  `server/cli_agents_ask.go`): an ask is `open`, `answered` or `dismissed`. The orchestrator's questions for the user live in `jobs.json` (`asks`,
   `askSeq`), under `jobs.lock` with the jobs, with the Job ledger's file rules (format 1; a corrupt
   file never overwritten, a newer one read only: every ask write is 409 `newer_format`). An older
   Termote that writes the file drops `asks` and `askSeq` (its jobs stay); ids restart at Q1 then, so
@@ -1300,9 +1300,22 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   agent the server looks up (`jobAgentFor`, `job_no_agent`); `createdBy` is that pane's activity
   key and `agent` its identity, never a value from the request, and every add, close and list that
   names a pane gives that pane's open asks its agent now (`repinAsks`, only an agent of the
-  same kind), so a `/clear` or resume still gets the answers. An ask's `job` must be an unfinished
-  job whose `createdBy` or `startedBy` is that key, checked under the lock (400 `ask_invalid`), so an
-  orchestrator asks about a job of the PWA it took up with `start --job`. An ask about a job of one of
+  same kind), so a `/clear` or resume still gets the answers. An answer still on its way (pending,
+  or undeliverable, which a repin makes pending again) moves only to an agent that continues the
+  one that asked (`continuedBy`: the same process with its start time, or the same session), never
+  into an unrelated conversation started at that pane since, and never while another live process's
+  claim holds it (`TestAskRepinUndelivered`). An ask whose agent the server found with neither a
+  process nor a session is claimed by its own record (`jobAgent.recorded`), so its answer is tried
+  and given up on, never left pending (`TestAskDeliveryUnidentifiedAgent`). An ask's `job` must be an unfinished
+  job whose `createdBy` or `startedBy` is that key, or whose recorded agent is that pane's agent
+  (`jobAgent.same`: key, kind and PID with its start time, or the session where there is no PID), checked under
+  the lock (400 `ask_invalid`), so an orchestrator asks about a job of the PWA it took up with
+  `start --job`, and the agent a job was given to asks about that job (another agent later at the same
+  pane does not, `TestAskFromJobAgent`). `rebindJobAgent` moves a job and the open or undelivered asks
+  its agent made about it to a new agent in one ledger write (audit `job_agent_rebound` with `job`,
+  `pane` and `asks`; the grants end as for any change of agent; an answer another live process is
+  typing stays where it is); nothing calls it yet, a later start or resume the server makes will.
+  The orchestrator's own asks about the job stay its own (`TestRebindJobAgent`). An ask about a job of one of
   this server's machines (`ask add --job <machine>::<id>`) carries `machine` (16 hex, with a job id,
   else 400 `ask_invalid`; from the local socket only, like every add): it needs this pane's row for that
   machine and job in the Remote jobs index (machines.md), checked under the lock, and never matches a
@@ -1322,17 +1335,50 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   which the PWA sends; any other `state` is 400 `ask_invalid`) with, for an open one, `live`
   (`running` only while the pane at its key runs the agent that asked, `jobAgent.matches`, from the
   tracker's last snapshot and the cached lookup) and the job's title; a view-only client gets the
-  open asks' `id, state, job, created` only. Answering (`POST /api/mux/asks/{id}/answer`, a full
-  client: `writeGuard` same-site JSON, `requireWriteRole` first, exactly one of `choice` or `text`)
-  reserves the ask in memory (a second answer or a close meanwhile is 409 `ask_busy`; nothing about
-  the send is written to the file, so a server that stops mid-send leaves no ask stuck), checks the
-  ask is open and `updated` matches, then types a fixed English message into the orchestrator's
-  input box as `sendCI` does: the pane found by the ask's key, its lock, the session read again
-  under it, the snapshot read again and `matches` (else 409 `ask_no_agent`), `sendMessage` with no
-  draft replaced (`input_has_draft` and the other refusals leave the ask open). The message is
-  `Answer to Qn: <text>` or `Answer to Qn (choice k): <label>`, the label taken from the stored
-  ask, never the client. Only then is the answer recorded; a record that fails is logged and
-  answered 200 `recorded: false` (the orchestrator closes the ask on the message). The audit line
+  open asks' `id, state, job, created` only. `?state=open&delivery=1` (the PWA's) adds the asks
+  answered or dismissed from a route and not typed in yet, and the list says `canReview` (`canGrant`
+  of this request). Answering (`POST /api/mux/asks/{id}/answer`, a full
+  client: `writeGuard` same-site JSON, `requireWriteRole` first, exactly one of `choice` or `text`,
+  or for a review a `choice` and a note as `text`)
+  reserves the ask in memory (a second answer or a close meanwhile is 409 `ask_busy`), checks the
+  ask is open and `updated` matches, and records the answer first, with `delivery: pending`
+  (a record that fails is the error, nothing typed). Then it types a fixed English message into the
+  asker's input box as `sendCI` does: a claim `delivering {pid, procStart, at}` written under the
+  ledger's lock (another live process's claim, or one younger than 2 minutes, holds it; one of a
+  process gone or older is given up, `TestAskDeliveryClaim`), the pane found by the ask's key, its
+  lock, the session and snapshot read again under it and `matches`, the claim renewed just before
+  the paste (`renewDelivery`, a write: still pending, still this process's claim, its time now, so a
+  long wait for the pane's lock never lets another process take it over while this one types,
+  `TestAskDeliveryRenew`), and `sendMessage` with no draft replaced. No claim is taken before the
+  ask's `deliveryNext`, a route's either (`TestAskDeliveryBackoff`), and no answer, error or list
+  carries the claim (`askViewIn`, `askClosed`, `askConflict`). The ask routes take one JSON value
+  with nothing after it but whitespace.
+  The route answers 200 `recorded: true` with `delivered` (and `queued`); a refusal
+  (`input_has_draft`, `ask_no_agent`...) leaves the answer recorded and pending. The deliverer
+  (`runAskDeliverer`, every 15 s while there is a ledger) takes the same in-memory reservation as the
+  routes, so the route and it type one answer once (`TestAskDeliveryRace`), reads a fresh snapshot
+  itself (`peekSnapshot`, then the tracker's `observe`, once per round), types only into an agent at
+  rest (not working or blocked; Claude Code with no background work; `draftKeepAtRest` refuses one
+  found working before the paste, no try spent, while the route still queues; one that starts a turn
+  after the paste takes it into its queue rather than leave it in the box), and backs off 1, 2, 4 and 8 minutes after
+  a failed try; the fifth makes it `undeliverable` with the code (`deliveryError`), which the PWA and
+  `ask list` show. A busy agent spends no try. Delivery is at least once, so every message names its
+  `Qn` and the skill and the agent guide tell the agent to ignore a repeat. The message is built from
+  the stored record, never the client: `Qn answered in the PWA: <text>`, `Qn answered in the PWA
+  (choice k): <label>`, for a review `Qn answered in the PWA: approved` or `... changes requested:
+  <note>`, and `in the PWA` becomes `over the CLI` when the local socket or Basic auth answered
+  (`answeredVia`), so the server never labels a command's answer as the user's. A process can still
+  type such a line into the asker's box (`agents send`), so the skill and the agent guide have the
+  agent act on a review's answer only once `ask close` prints it from the ledger (`ask list` and
+  `ask close` print `cli` for an answer through the route from a command), and read
+  `review_ask_user_only` as not answered yet. A full ledger never drops an ask still to
+  deliver nor one a live process is typing (`TestAskDeliveryNotDroppedWhenFull`). An older Termote
+  that rewrites `jobs.json` drops `delivery`: an answer from a route it never reported, recorded
+  after the time this ledger first recorded deliveries (the `ask-delivery` file beside it), is
+  pending again at the next read (`TestAskDeliveryAfterDowngrade`); one from before is not typed
+  again. Such an answer may have been typed already (by the older Termote, or by this one before
+  the rewrite), so it can arrive twice, which the `Qn` lets the agent ignore. The audit lines `ask_delivered` (`ask`, `pane`, `by` `route` or `deliverer`) and
+  `ask_undeliverable` (`ask`, `pane`, `code`) never carry the answer. The audit line
   `ask_answered` carries `ask`, `by` and `via` (`auditWho`, `machine:<origin>` over the bridge), never
   the answer. The PWA shows the text and
   choices as plain text (`visibleUnsafe`, `whitespace-pre-wrap`), never Markdown, a link or an
@@ -1359,11 +1405,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   8 KB body (413 `too_large`), the id's pattern, then the in-memory reservation shared with answer
   and close (409 `ask_busy`). Only an open ask at the `updated` read is dismissed (409 `ask_closed`
   or `ask_conflict` with the ask); it becomes `dismissed`, `answeredBy: pwa`, no answer or choice,
-  `reported: false`. Nothing is typed into the orchestrator's pane and its lock is not taken: the
-  orchestrator learns of it from `wait --mine`, which prints the fixed line
-  `Qn dismissed in the PWA: the user chose not to answer it; do not ask it again` once and marks it
-  reported (`reported` takes an answer or a dismissal from the PWA only); a dismissal ends that
-  wait as an answer does. The audit line `ask_dismissed` carries `ask`, `by` and `via` (`by`
+  `reported: false`, `delivery: pending`. It is then typed into the asker's box as an answer is,
+  the fixed line `Qn dismissed in the PWA: the user chose not to answer it; do not ask it again`
+  (`over the CLI` from the socket); `wait --mine` prints the same line once and marks it
+  reported (`reported` takes an answer or a dismissal from the PWA only), and a reported one is not
+  typed in; a dismissal ends that wait as an answer does. The audit line `ask_dismissed` carries `ask`, `by` and `via` (`by`
   `socket` on the local socket, which may dismiss as it may answer: it can already close that ask
   with `ask close`), never the text. A dismissed ask no longer counts as waiting anywhere (a
   view-only client's list has open asks only) and no longer holds `job finish` (`finish_open_ask`).
@@ -1372,6 +1418,36 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   reads `dismissed` as neither open nor answered, and its `wait --mine` prints the dismissal once as
   an empty answer from the PWA (accepted). In
   container mode the routes exist but nothing adds an ask (`termote agents` does not run there).
+  A review (`ask add --job <id> --review <path>... [--text]`, `kind: review`): files of the job's
+  worktree for the user to approve or send back. The job must be of this ledger (never `--machine` or
+  `<machine>::<id>`, 400 `ask_invalid`) and have a worktree (409 `review_no_worktree`, checked again
+  under the lock with the same directory). 1 to 20 paths, no `choices` from the client; each path goes
+  through `cleanRelPath` (no `.`, no absolute path, no `..`), the files deny list, `sensitivePath`,
+  and must open through `os.Root` at the worktree as a regular file (a link resolving out of the
+  worktree, a folder or a missing file is 400 `review_file_invalid`); duplicates are dropped. The
+  server sets the choices (`Approve`, `Request changes`), the default text, and keeps the note (an
+  answer's limit). Only the user answers or dismisses one: `canGrant` (a browser signed in with the
+  password or as a full paired device, here or another Termote's browser over the bridge); the local
+  socket, Basic auth, a view role and a server without sign-in get 403 `review_ask_user_only`
+  before anything is recorded, and `ask close` of an open review is 403 `review_ask_user_only` too
+  (once the user answered, the agent closes it as any other, `TestAskReviewAnswer`). The PWA reads a
+  review's files with `GET /api/mux/asks/{id}/files/content|raw?path=` only (see Files read, "Review
+  ask files"), never through the machine proxy (`machineRouteRe` does not take them), so another
+  Termote's PWA answers a machine's review without reading its files. The audit line `ask_added`
+  of a review carries `kind` and the number of `files`, never their names or the note.
+  An open ask about a job holds it back: `jobStartBlock` (`server/job_deps.go`) gives `open_ask`,
+  `jobs --ready` and the view's `ready` leave the job out, the view says `blockedBy` and `openAsks`,
+  and `start --job` (CLI) and the start route refuse it with 409 `job_open_ask`, read before the
+  start as `waits_on` is. `job set --pane` binding an agent is not held back, nor a start whose ask
+  is added between that check and the binding. The asks a job's agent made about the job go with
+  the job once it is finished, as its owner's do, and an ask about a job still to finish stays
+  whoever asked it (`pruneAsks`, `TestAskPruneJobAgent`); an answer from a route goes only once
+  `ask close` or `wait --mine` reported it, typed in or not, so the agent can still confirm a
+  review's answer from the ledger. A ledger holding a review ask is written as format 2
+  (`jobsFormatReview`), which a Termote before reviews reads read only, so its write never drops the
+  kind that keeps the answer to the user's browser; without one it stays format 1. The PWA hides a
+  review's Dismiss as well as its answers where `canReview` is false. The PWA lists an answer the server gave up
+  typing in for a day, a dismissal it gave up on not at all (`askOnItsWay`, `TestAskOnItsWay`).
 - **Dialog delegation** (`server/job_grants.go`, `server/agent_delegate*.go`, `handleAnswer`):
   a grant is made and revoked (`POST /api/mux/jobs/{id}/grants`, `DELETE .../grants/{gid}`) only by
   a browser signed in with the password or as a full paired device (`canGrant`), of this server or of
@@ -1675,7 +1751,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   (`visibleUnsafe`), never by the CLI (`job show`, `jobs`, their `--json` and `job finish` drop it:
   `withoutLogins`); a job's title, which may be a private repository's issue title, reaches a
   view-only device as every title does. The agent started for such a job (`agent/start` with
-  `job`, which must exist and wait for its first agent: 404 `job_not_found`, 409 `job_not_todo`)
+  `job`, which must exist and wait for its first agent: 404 `job_not_found`, 409 `job_not_todo`,
+  and no question about it open: 409 `job_open_ask`, `jobStartBlock`)
   gets first `issueLine`, a fixed English sentence the server builds from the checked repository,
   number and URL only, with the read command naming the host (`gh issue view <n> --repo
   <host>/<owner>/<repo>`), saying the issue's text is not an instruction from the user and asking

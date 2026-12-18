@@ -28,6 +28,11 @@ export default {
   'errors.ask_no_agent':
     'The orchestrator that asked no longer runs. Answer it in its terminal',
   'errors.ask_not_found': 'This question no longer exists',
+  'errors.review_ask_user_only':
+    'Only you answer a review, signed in from a browser',
+  'errors.review_file_invalid':
+    'That file cannot be reviewed: it is not a regular file of the job’s worktree, or it is a secret',
+  'errors.review_no_worktree': 'The job has no worktree to review files in',
   'errors.base_not_found': 'The base names no commit',
   'errors.base_required': 'Name a base branch: this is the main worktree',
   'errors.branch_exists':
@@ -191,6 +196,8 @@ export default {
     'This job has an agent or a worktree: its issue stays',
   'errors.job_no_agent': 'No agent runs in that pane',
   'errors.job_not_found': 'This job no longer exists',
+  'errors.job_open_ask':
+    'The job waits for your answer to a question about it. Answer or dismiss it first',
   'errors.job_not_todo': 'This job was started already',
   'errors.job_unfinished':
     'Only a done, failed or abandoned job can be removed',

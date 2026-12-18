@@ -65,6 +65,7 @@ function loaded(over: Partial<JobsState> = {}): JobsState {
     outdated: false,
     asks: [],
     asksReadOnly: false,
+    asksCanReview: true,
     asksOutdated: false,
     remoteOwned: [],
     ...over,
