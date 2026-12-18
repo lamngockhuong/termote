@@ -97,7 +97,11 @@ func TestMachineLinkVersion(t *testing.T) {
 		t.Errorf("version after the machine updated: %q", v)
 	}
 }
-func (d *fakeDialer) idle(id string) { d.mu.Lock(); d.idled = append(d.idled, id); d.mu.Unlock() }
+func (d *fakeDialer) idle(m machineRecord) {
+	d.mu.Lock()
+	d.idled = append(d.idled, m.ID)
+	d.mu.Unlock()
+}
 func (d *fakeDialer) forget(m machineRecord) {
 	d.mu.Lock()
 	d.forgot = append(d.forgot, m.ID)
@@ -331,7 +335,7 @@ func TestNewServeMachines(t *testing.T) {
 	if c, _, err := sd.dial(context.Background(), all[0].rec); err != nil || c != a {
 		t.Errorf("socket dial ok: %v", err)
 	}
-	sd.idle("x")
+	sd.idle(machineRecord{ID: "x"})
 	sd.forget(machineRecord{ID: "x"})
 	sd.stop()
 
@@ -587,4 +591,59 @@ func (b *busyDialer) dial(ctx context.Context, m machineRecord) (net.Conn, strin
 	*b.seen = b.l.active
 	b.l.mu.Unlock()
 	return b.fakeDialer.dial(ctx, m)
+}
+
+// A retry compares the machine's apiVersion itself, whatever another
+// connection checked before.
+func TestMachineLinkRetryChecksHealth(t *testing.T) {
+	d := &fakeDialer{t: t, v: apiVersion + 1}
+	l := newMachineLink(testMachine("0123456789abcdef", "Box", "box"), d)
+	l.mu.Lock()
+	l.checked, l.status = true, "online"
+	l.mu.Unlock()
+	if err := l.retry(context.Background()); !errors.Is(err, errMachineIncompatible) {
+		t.Errorf("a retry after a check of another connection: %v", err)
+	}
+}
+
+// The janitor stops an idle master under the link's lock: a request that
+// begins meanwhile waits for the stop, so its own master is never the one
+// stopped.
+func TestMachineManagerStopIdleHoldsLink(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "machines.json")
+	saveMachines(path, []machineRecord{testMachine("0123456789abcdef", "Box", "box")})
+	d := &slowIdleDialer{fakeDialer: &fakeDialer{t: t, v: apiVersion}, started: make(chan struct{})}
+	mm := newMachineManager(path, d)
+	t.Cleanup(mm.stop)
+	l := mm.link("0123456789abcdef")
+	l.mu.Lock()
+	l.lastUsed = time.Now().Add(-2 * machineIdleStop)
+	l.mu.Unlock()
+	began := make(chan time.Time)
+	go func() {
+		<-d.started
+		l.begin()
+		began <- time.Now()
+		l.end()
+	}()
+	mm.stopIdle()
+	stopped := time.Now()
+	if at := <-began; at.Before(stopped.Add(-10 * time.Millisecond)) {
+		t.Errorf("a request began %v before the idle stop ended", stopped.Sub(at))
+	}
+	if len(d.idled) != 1 {
+		t.Errorf("idle stops: %v", d.idled)
+	}
+}
+
+// slowIdleDialer takes a while to stop a master, saying when it starts.
+type slowIdleDialer struct {
+	*fakeDialer
+	started chan struct{}
+}
+
+func (s *slowIdleDialer) idle(m machineRecord) {
+	close(s.started)
+	time.Sleep(100 * time.Millisecond)
+	s.fakeDialer.idle(m)
 }

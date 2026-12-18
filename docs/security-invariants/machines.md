@@ -299,8 +299,10 @@ Part of the [security invariants](README.md): other Termote servers reached over
   at once, up to 15 s; it reads no snapshot and never writes the one other clients see, and a record
   removed or replaced connects no more: its link is retired before reload closes its connections (one made
   meanwhile is closed), and the ssh dialer starts no ssh for it, registers a master only for the stored
-  record (checked under its lock), reuses a master only for the record that started it, and forgets a
-  record's own master only, never its replacement's; the health check's connection is tracked like any
+  record (checked under its lock), reuses a master only for the record that started it, and forgets or idles a
+  record's own master only, never its replacement's; the janitor stops an idle master under the link's
+  lock, so a request that begins meanwhile waits and starts its own; a retry always compares the
+  apiVersion itself; the health check's connection is tracked like any
   other, a dial still waiting for the bridge's greeting ends when its link retires, a retired link records no failure, and a wait for another request's master start ends with the
   request (`TestSSHDialerRetiredRecord`,
   `TestSSHDialerReplacedRecord`, `TestSSHDialerRetiredWithoutMaster`, `TestMachineManagerReloadReplacesMaster`,
