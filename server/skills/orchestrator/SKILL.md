@@ -53,6 +53,8 @@ termote agents job add --title '<title>' [--pane <pane>] [--priority high|normal
 termote agents job set <id> --priority <p> | --after <job> | --no-after <job> | --workspace <id> | --no-workspace
 termote agents job add --issue <n> --workspace <id> [--title '<title>']   # a job made from a GitHub issue of that workspace's repository
 termote agents job set <id> --issue <n> | --no-issue   # only before the job starts
+termote agents job set <id> --kind <kind> [--mode <m>] [--worktree <branch> [--base <ref>]] [--setup none] | --no-run   # propose a run
+termote agents jobs --auto                    # the jobs Termote may start on its own once the user approved their run
 termote agents job remove <id>                # a done, failed or abandoned job only
 termote agents job finish <id> --close [--remove-worktree]   # after the user's yes: close its tab, remove its worktree
 termote agents job finish <id> --close --remove-worktree --close-tabs <key>,...   # also the idle shell tabs the user agreed to close
@@ -247,6 +249,11 @@ The rest of this section is about the questions you recorded with `ask add`.
   not want to answer it: never ask it again, nor `ask add` the same question. If it held up a job,
   ask in the conversation what to do next, or go on with the safest choice that needs no decision
   of the user's.
+- Runs: `job add|set --kind --mode --worktree --base` proposes how Termote may start a job's agent on
+  its own, with no orchestrator. Only the user approves it in the PWA and turns Automation on; never
+  ask them to, and never propose a mode that loosens permissions unless they asked. An approved job
+  is started by Termote when the machine has room: never `start --job` it (`job_dispatching` while
+  Termote starts it); follow it with `wait --job <id>` and review it as any other job.
 - An open question about a job holds the job back: `jobs --ready` leaves it out and `start --job`
   refuses it (`job_open_ask`) until the user answers or dismisses it.
 - To have the user review files (a plan, a design, a report) in a job's worktree before going on,

@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 
 # Orchestrator jobs
@@ -17,7 +17,8 @@ pull requests, and finally finish it (close its tab, remove its worktree). The P
 in the overview's Plan tab. The commands that drive agents are in
 [orchestrator-agents-cli.md](orchestrator-agents-cli.md), questions about a job in
 [orchestrator-asks.md](orchestrator-asks.md), the overview page in
-[agent-overview.md](agent-overview.md), and worktrees in [worktrees.md](worktrees.md).
+[agent-overview.md](agent-overview.md), worktrees in [worktrees.md](worktrees.md), and Termote starting
+approved jobs on its own in [job-automation.md](job-automation.md).
 
 ## Where it is reached
 
@@ -53,7 +54,7 @@ in the overview's Plan tab. The commands that drive agents are in
 ### Listing
 
 - `jobs` lists unfinished jobs; `--all` adds finished ones; `--ready` only jobs to do that wait on
-  nothing; `--workspace` narrows to one workspace; `--mine` to jobs made or started from this pane,
+  nothing; `--auto` only jobs with a run Termote may start on its own ([job-automation.md](job-automation.md)); `--workspace` narrows to one workspace; `--mine` to jobs made or started from this pane,
   refused when the pane is not known for sure (`server/cli_agents_jobs.go:346-388`,
   `server/job_routes.go:1016-1021`).
 - Order: by priority (high, normal, low); within one, jobs to do first, oldest first, then the
@@ -76,7 +77,8 @@ in the overview's Plan tab. The commands that drive agents are in
   is `job_after_missing`; a loop is `job_cycle` (`server/job_deps.go:16-27`, `server/job_deps.go:54-108`).
 - Only a `done` job satisfies a dependency. A `failed` or `abandoned` one keeps the job waiting and
   flagged, for the user to decide (`server/job_deps.go:9-14`, `server/job_deps.go:110-123`).
-- The order only feeds what is shown, `--ready` and the refusal of `start --job`; it never holds up a
+- The order only feeds what is shown, `--ready`, the refusal of `start --job` and the dispatcher's choice of
+  the next job; it never holds up a
   state change or a finish (`server/job_deps.go:9-11`, `server/cli_agents.go:1772-1774`).
 - A removed job is dropped from every other job's `after`, with an event on each
   (`server/job_deps.go:152-179`).

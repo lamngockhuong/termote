@@ -410,4 +410,22 @@ export default {
   'errors.invalid_webhook': 'Đích nhận không hợp lệ với dịch vụ này',
   'errors.webhook_not_configured': 'Chưa lưu đích nhận nào',
   'errors.webhook_failed': 'Đích nhận không nhận tin thử',
+  'errors.run_invalid': 'Cấu hình chạy này không hợp lệ',
+  'errors.run_unsupported': 'Máy chủ này không tự khởi động được agent đó',
+  'errors.run_changed':
+    'Việc này đã thay đổi từ lúc bạn xem. Hãy xem lại trước khi duyệt',
+  'errors.run_none': 'Việc này chưa có cấu hình chạy',
+  'errors.run_no_repo':
+    'Việc chỉ tự chạy được trong workspace của một repository git',
+  'errors.run_bound':
+    'Cấu hình chạy của việc chỉ đổi được khi việc còn chờ agent đầu tiên',
+  'errors.run_user_only':
+    'Chỉ bạn mới duyệt được, từ trình duyệt đã đăng nhập vào máy chủ này',
+  'errors.run_prompt':
+    'Việc tự chạy cần một prompt: không rỗng, không quá dài và không phải lệnh shell',
+  'errors.run_remote':
+    'Orchestrator của một Termote khác đã tạo hoặc khởi động việc này: nó sẽ khởi động việc',
+  'errors.job_dispatching': 'Termote đang khởi động agent của việc này',
+  'errors.dispatch_invalid':
+    'Số agent chạy cùng lúc từ 1 đến 8; các tỉ lệ phần trăm từ 10 đến 100',
 } satisfies Translation<typeof en>

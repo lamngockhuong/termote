@@ -457,8 +457,9 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   never its path. A failed reading is `null` and its error is logged once until it works again, never
   sent. The only commands run are `ps -A -o %cpu=` and `pmset -g batt` on macOS, by argv with a 2 s
   timeout and `LC_ALL=C`; their output is parsed into numbers and never returned or logged. In a
-  container the battery is never read (its `/sys` is the VM's); its memory limit is read from its own
-  cgroup files (`/sys/fs/cgroup`, fixed paths, numbers only). `termote status` asks the route the
+  container the battery is never read (its `/sys` is the VM's); its memory limit, and its CPU use against
+  its CPU limit (`cpu.max`, `cpu.stat`), are read from its own cgroup files (`/sys/fs/cgroup`, fixed paths,
+  numbers only). `termote status` asks the route the
   way it asks health (local socket, else TCP to a trusted listener) and prints only parsed numbers.
 - **Pane text** (`GET /api/mux/panes/{id}/text?lines=N` → `{text, lines, truncated, more, cursor?}`,
   `server/mux_pane_text.go`, `caps.paneText`: tmux, never psmux, Herdr and Zellij): a same-site read

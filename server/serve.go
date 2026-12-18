@@ -745,6 +745,11 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	if agent.jobs != nil && files != nil && !runningInContainer() {
 		agent.ci = newCIPoller(agent, files, cfg.JobsDir)
 	}
+	// The dispatcher starts agents on the host's own tools: never in a
+	// container, whose agents the user starts.
+	if agent.jobs != nil && !runningInContainer() {
+		agent.dispatch = newDispatcher(cfg.JobsDir)
+	}
 	tasks := registerTaskRoutes(mux, files, userTasks, agent.input)
 	agent.tasks = runsTasks(m)
 	agent.muxUpdate = tasks.muxUpdate != nil
@@ -972,6 +977,7 @@ func runServer(ctx context.Context, cfg serveConfig, m Mux, ln net.Listener) err
 		if agent.jobs != nil {
 			agent.jobs.setOnReview(w.notifyJobReview)
 		}
+		agent.dispatchFailed = w.notifyJobDispatchFailed
 		if agent.ci != nil {
 			agent.ci.onFailed, agent.ci.onMerged, agent.ci.onReviewed = w.notifyJobCIFailed, w.notifyJobMerged, w.notifyJobPRReview
 		}
@@ -983,6 +989,10 @@ func runServer(ctx context.Context, cfg serveConfig, m Mux, ln net.Listener) err
 	// Answers and dismissals the routes could not type at once
 	if agent.jobs != nil {
 		go agent.runAskDeliverer(ctx)
+	}
+	// The jobs whose run the user approved, while the user turned it on
+	if agent.dispatch != nil {
+		go agent.runDispatcher(ctx)
 	}
 	stopSystem := startSystemSampler(ctx, agent.system)
 	defer stopSystem()

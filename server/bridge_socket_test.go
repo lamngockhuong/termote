@@ -261,7 +261,15 @@ func TestMachineForbidden(t *testing.T) {
 		"/api/mux/jobs/abc/finishx":    false,
 		"/api/mux/jobs/abc/ci":         false,
 		"/api/mux/jobs/abc/event":      false,
-		"/api/mux/settings/proposal":   true,
+		// A run's approval and retry and the dispatcher's settings are this
+		// machine's browsers' only.
+		"/api/mux/jobs/abc/run/approve": true,
+		"/api/mux/jobs/abc/run/retry":   true,
+		"/api/mux/jobs/abc/run":         true,
+		"/api/mux/jobs/abc/runner":      false,
+		"/api/mux/dispatch":             true,
+		"/api/mux/dispatched":           false,
+		"/api/mux/settings/proposal":    true,
 		// A worktree setup proposal is this machine's browsers' only; the
 		// setup itself and its logs are a full client's.
 		"/api/mux/worktree-setup/proposal":       true,

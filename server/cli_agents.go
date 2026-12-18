@@ -37,10 +37,10 @@ const agentsUsage = `usage: termote agents list [--json]
        termote agents start --workspace <id | name> --kind <claude | codex | opencode> [--name <tab name>]
                             [--worktree <new branch> [--base <branch>]] [--title <title> | --job <id>]
                             [--mode default | plan | read-only] [<prompt> | -]
-       termote agents jobs [--workspace <id | name>] [--mine] [--ready] [--all] [--json]
-       termote agents job add [--title <title>] [--issue <number>] [--pane <pane>] [--note <text | ->] [--priority high|normal|low] [--after <job>]... [--workspace <id | name>] [--json]
+       termote agents jobs [--workspace <id | name>] [--mine] [--ready] [--auto] [--all] [--json]
+       termote agents job add [--title <title>] [--issue <number>] [--pane <pane>] [--note <text | ->] [--priority high|normal|low] [--after <job>]... [--workspace <id | name>] [--kind claude|codex|opencode [--mode <mode>] [--worktree <branch> [--base <ref>]] [--setup full|none]] [--json]
        termote agents job show <id> [--json]
-       termote agents job set <id> [--state active|review|done|failed|abandoned] [--title <title>] [--note <text | ->] [--pane <pane>] [--pr <number>]... [--no-pr <number>]... [--priority high|normal|low] [--after <job>]... [--no-after <job>]... [--workspace <id | name> | --no-workspace] [--issue <number> | --no-issue]
+       termote agents job set <id> [--state active|review|done|failed|abandoned] [--title <title>] [--note <text | ->] [--pane <pane>] [--pr <number>]... [--no-pr <number>]... [--priority high|normal|low] [--after <job>]... [--no-after <job>]... [--workspace <id | name> | --no-workspace] [--issue <number> | --no-issue] [--kind claude|codex|opencode [--mode <mode>] [--worktree <branch> [--base <ref>]] [--setup full|none]] [--no-run]
        termote agents job ci <id> [--refresh] [--send | --send-review] [--json]
        termote agents job remove <id>
        termote agents job finish <id> [--close] [--remove-worktree] [--close-tabs <key>[,<key>...]] [--json]
@@ -1818,6 +1818,9 @@ func (c *cli) agentsStart(args []string) error {
 			return fmt.Errorf("no job %s; see: termote agents jobs", plainText(jobID))
 		case j.State != "todo" || j.Agent != nil:
 			return fmt.Errorf("job %s is %s, not a job waiting for an agent (todo); see: termote agents job show %s", plainText(jobID), plainText(j.State), shellArg(jobID))
+		case j.BlockedBy == blockDispatching:
+			return fmt.Errorf("Termote is starting job %s's agent now (job_dispatching); follow it: termote agents wait --job %s",
+				plainText(jobID), shellArg(jobID))
 		case len(j.WaitsOn) > 0:
 			return fmt.Errorf("job %s waits on %s; start it when they are done, or drop them: termote agents job set %s --no-after %s",
 				plainText(jobID), waitsText(list, j.WaitsOn, j.WaitsOnFailed), shellArg(jobID), shellArg(j.WaitsOn[0]))

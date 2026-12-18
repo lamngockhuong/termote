@@ -1,0 +1,248 @@
+package main
+
+import (
+	"context"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+)
+
+// dispatchFake is a shell-start backend whose NewTab opens tab t7 with the
+// pane %0 in group g, in the group's folder.
+type dispatchFake struct {
+	*shellStartFake
+	newTabs []string
+	closed  []string
+	keys    []string
+	// shellOnly: the new tab's pane shows no agent
+	shellOnly bool
+}
+
+func (f *dispatchFake) CloseTab(_ context.Context, id, key string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.closed, f.keys = append(f.closed, id), append(f.keys, key)
+	return nil
+}
+
+func (f *dispatchFake) NewTab(_ context.Context, group, name string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.newTabs = append(f.newTabs, group)
+	g := &f.snap.Groups[0]
+	p := Pane{ID: shellStartPane, Process: &ProcessInfo{Name: "claude", Cwd: f.dir}, Agent: &AgentInfo{Name: "claude", Status: "idle"}}
+	if f.shellOnly {
+		p.Process.Name, p.Agent = "zsh", nil
+	}
+	g.Tabs = append(g.Tabs, Tab{ID: "t7", Key: "g:t7", Panes: []Pane{p}})
+	return "t7", nil
+}
+
+func (f *dispatchFake) AgentSession(ctx context.Context, paneID string) (AgentSession, bool, error) {
+	return f.AgentSessionNow(ctx, paneID)
+}
+
+func (f *dispatchFake) Snapshot(context.Context) (Snapshot, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	s := f.snap
+	s.Groups = append([]Group(nil), s.Groups...)
+	return s, nil
+}
+
+func shortDispatch(t *testing.T) {
+	t.Helper()
+	wait, poll := dispatchPaneWait, dispatchPoll
+	dispatchPaneWait, dispatchPoll = 2*time.Second, 10*time.Millisecond
+	t.Cleanup(func() { dispatchPaneWait, dispatchPoll = wait, poll })
+}
+
+// A dispatched start opens a tab in the job's workspace, starts its agent
+// there without the prompt, and gives the job that agent in the write that
+// clears the lease.
+// dispatchStartTest is an agent API over a dispatchFake whose group g is a
+// repository, with an approved job to do there (mode plan).
+func dispatchStartTest(t *testing.T) (*agentAPI, *dispatchFake, job) {
+	t.Helper()
+	shortStart(t)
+	shortDispatch(t)
+	setShellStartProc(t, "claude")
+	stubUnattended(t, false)
+	dir := t.TempDir()
+	f := &dispatchFake{shellStartFake: &shellStartFake{taskFakeMux: newTaskFake(t, dir)}}
+	f.snap.Groups[0].Tabs[0].Panes[0].Process = &ProcessInfo{Name: "zsh", Cwd: dir}
+	f.shell = "zsh"
+	f.text[shellStartPane] = "% "
+	mux := http.NewServeMux()
+	a := registerMuxRoutes(mux, f, newStreamTokenStore(), nil, nil)
+	a.sessions = newTTLCache[agentLookup](0)
+	fr := &fakeRepos{repos: map[string]gitRepoInfo{dir: {Top: dir, Main: dir}}}
+	a.nester = newTestNester(fr.lookup)
+	store, err := newJobStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.jobs = store
+	a.dispatch = newDispatcher("")
+	ctx := context.Background()
+	// The nester learns the group's repository.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		snap, _ := a.freshSnapshot(ctx)
+		if len(a.groupRepos(snap, true)) == 1 || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	j, _ := store.create(job{Title: "a", Prompt: "fix it", State: "todo", Workspace: "g", Repo: dir,
+		Run: &jobRun{Kind: "claude", Mode: "plan", Setup: runSetupFull}})
+	j, _ = store.update(j.ID, "", func(j *job) error {
+		j.Run.Approval = &jobRunApproval{By: "password", Digest: runDigest(*j)}
+		return nil
+	})
+	return a, f, j
+}
+
+func TestDispatchJobStartsAgent(t *testing.T) {
+	logs := captureLog(t)
+	ctx := context.Background()
+	a, f, j := dispatchStartTest(t)
+	store := a.jobs
+	f.setAgent(AgentSession{ID: testSessionID, Agent: "claude", Target: shellStartPane, PID: 4242}, true)
+	snap, _ := a.freshSnapshot(ctx)
+	next, resume, ok := a.nextDispatch(snap)
+	if !ok || resume || next.ID != j.ID {
+		t.Fatalf("next = %+v %v %v", next.ID, resume, ok)
+	}
+	a.dispatchJob(ctx, next)
+	got, _ := store.job(j.ID)
+	if got.leasing() || got.Agent == nil || got.Agent.PaneID != shellStartPane || got.State != "active" ||
+		got.StartedBy != startedByDispatcher || got.Dispatch == nil || !got.Dispatch.Prompt || got.Dispatch.Fails != 0 {
+		t.Fatalf("job %+v dispatch %+v\n%s", got, got.Dispatch, logs)
+	}
+	typed := f.typedLines()
+	if len(typed) != 1 || !strings.HasPrefix(typed[0], shellStartPane+" claude") || !strings.Contains(typed[0], "plan") ||
+		strings.Contains(typed[0], "fix it") {
+		t.Errorf("typed %q", typed)
+	}
+	if len(f.newTabs) != 1 || f.newTabs[0] != "g" {
+		t.Errorf("tabs %q", f.newTabs)
+	}
+	for _, want := range []string{`audit: job_dispatched job="` + j.ID + `" kind="claude" mode="plan"`,
+		`audit: agent_start pane="%0" kind="claude" mode="plan" started="true" by="dispatcher" job="` + j.ID + `"`,
+		`audit: job_bound job="` + j.ID + `" pane="%0" by="dispatcher"`} {
+		if !strings.Contains(logs.String(), want) {
+			t.Errorf("no %s in\n%s", want, logs)
+		}
+	}
+}
+
+// A start that fails closes the tab it opened and counts the failure; the
+// job waits for the next round.
+func TestDispatchJobStartFails(t *testing.T) {
+	ctx := context.Background()
+	a, f, j := dispatchStartTest(t)
+	f.shellOnly = true
+	f.busy[shellStartPane] = true
+	logs := captureLog(t)
+	a.dispatchJob(ctx, j)
+	got, _ := a.jobs.job(j.ID)
+	if got.leasing() || got.Agent != nil || got.State != "todo" || got.Dispatch == nil || got.Dispatch.Fails != 1 || got.Dispatch.Failed {
+		t.Fatalf("job %+v dispatch %+v", got, got.Dispatch)
+	}
+	// Closed through its pane, by the tab's key: never an index alone.
+	if len(f.closed) != 1 || f.closed[0] != "t7" || f.keys[0] != "g:t7" || len(f.typedLines()) != 0 {
+		t.Errorf("closed %q %q typed %q", f.closed, f.keys, f.typedLines())
+	}
+	if !strings.Contains(logs.String(), `audit: job_dispatch_failed job="`+j.ID+`" code="start" final="false"`) {
+		t.Errorf("audit:\n%s", logs)
+	}
+	// Taken by another start meanwhile: nothing is started.
+	a.dispatch.take(j.ID)
+	a.dispatchJob(ctx, j)
+	a.dispatch.done(j.ID)
+	if len(f.newTabs) != 1 {
+		t.Errorf("tabs %q", f.newTabs)
+	}
+}
+
+// What a failed start leaves: never a tab whose pane is gone (its index may
+// be a tab the user opened since), never an agent that runs in its pane
+// (the lease waits for it), and nothing at all when the server stops.
+func TestDispatchFailKeeps(t *testing.T) {
+	ctx := context.Background()
+	a, f, j := dispatchStartTest(t)
+	self := askSelfClaim()
+	lease := func(l jobLease) {
+		t.Helper()
+		l.At, l.PID, l.ProcStart = time.Now(), self.PID, self.ProcStart
+		leaseJob(t, a.jobs, j.ID, l)
+	}
+	// The pane is gone: the tab id is not closed.
+	lease(jobLease{Step: leaseAgent, Tab: "t1", Pane: "%9"})
+	a.failDispatch(ctx, j.ID, "start")
+	if got, _ := a.jobs.job(j.ID); got.leasing() || got.Dispatch.Fails != 1 || len(f.closed) != 0 {
+		t.Fatalf("pane gone: %+v closed %q", got.Dispatch, f.closed)
+	}
+	// An agent runs in its pane: the lease waits for it, nothing counted.
+	f.NewTab(ctx, "g", "")
+	// Another server's lease whose pane id now names a pane in another
+	// folder (tmux numbers panes again once its server starts again): that
+	// pane is not the lease's, never closed nor taken.
+	leaseJob(t, a.jobs, j.ID, jobLease{At: time.Now(), PID: 1 << 30, ProcStart: "gone", Step: leaseDialog, Tab: "t7",
+		Pane: shellStartPane, Dir: t.TempDir()})
+	snap, _ := a.freshSnapshot(ctx)
+	list, _ := a.jobs.jobs()
+	a.settleLeases(ctx, snap, list)
+	if got, _ := a.jobs.job(j.ID); got.leasing() || got.Agent != nil || got.Dispatch.Fails != 2 || len(f.closed) != 0 {
+		t.Fatalf("reused pane id: %+v %+v closed %q", got.Agent, got.Dispatch, f.closed)
+	}
+	lease(jobLease{Step: leaseAgent, Tab: "t7", Pane: shellStartPane, Dir: f.dir})
+	a.failDispatch(ctx, j.ID, "start_timeout")
+	got, _ := a.jobs.job(j.ID)
+	if !got.leasing() || got.Dispatch.Lease.Step != leaseDialog || got.Dispatch.Fails != 2 || len(f.closed) != 0 {
+		t.Fatalf("agent there: %+v closed %q", got.Dispatch, f.closed)
+	}
+	// The server stops: the lease stays for the next one.
+	cctx, cancel := context.WithCancel(ctx)
+	cancel()
+	f.shellOnly = true
+	a.failDispatch(cctx, j.ID, "start")
+	if got, _ := a.jobs.job(j.ID); !got.leasing() || got.Dispatch.Fails != 2 {
+		t.Fatalf("stopped: %+v", got.Dispatch)
+	}
+}
+
+// The user ending the job while its start waits on a dialog drops the
+// lease; a start whose lease is gone starts no agent.
+func TestDispatchEndedByUser(t *testing.T) {
+	ctx := context.Background()
+	a, f, j := dispatchStartTest(t)
+	if _, err := a.jobs.takeLease(j.ID, runDigest(j), jobLease{At: time.Now(), PID: 1 << 30, ProcStart: "x", Step: leaseTaken}); err != nil {
+		t.Fatal(err)
+	}
+	code, err := a.dispatchSteps(ctx, j, askSelfClaim())
+	if code != "ended" || err == nil || len(f.typedLines()) != 0 {
+		t.Errorf("code %q err %v typed %q", code, err, f.typedLines())
+	}
+}
+
+// A workspace whose panes are in different folders tells nothing of where
+// a new tab opens: no tab is opened there.
+func TestDispatchTabNeedsOneFolder(t *testing.T) {
+	ctx := context.Background()
+	a, f, j := dispatchStartTest(t)
+	f.mu.Lock()
+	g := &f.snap.Groups[0]
+	g.Tabs = append(g.Tabs, Tab{ID: "t2", Key: "g:t2", Panes: []Pane{{ID: "%5", Process: &ProcessInfo{Name: "zsh", Cwd: t.TempDir()}}}})
+	f.mu.Unlock()
+	snap, _ := a.freshSnapshot(ctx)
+	g2, ok := a.dispatchGroup(snap, j)
+	if !ok {
+		t.Skip("the group no longer shows the repository with a second folder")
+	}
+	if _, err := a.dispatchTab(ctx, j, g2, askSelfClaim()); err == nil || len(f.newTabs) != 0 {
+		t.Errorf("err %v tabs %q", err, f.newTabs)
+	}
+}

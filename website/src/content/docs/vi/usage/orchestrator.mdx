@@ -233,6 +233,36 @@ chừng, những việc vừa tạo được gỡ đi. Sổ việc đã đầy (
 đã xong ra ngoài: hãy dọn bớt bằng `jobs prune` trước. Cả hai lệnh đều không chạy với `--machine`:
 chép file sang máy đó rồi chạy ở đó.
 
+### Tự khởi động việc
+
+Termote có thể tự khởi động agent cho một việc, không cần orchestrator hay trình duyệt nào đang mở.
+Việc khi đó mang một cấu hình chạy: agent nào, chế độ quyền nào, worktree nó tạo và có chạy thiết lập
+worktree của repository hay không. Orchestrator đề xuất cấu hình này, hoặc bạn tự đặt:
+
+```bash
+termote agents job set <id> --kind claude --mode plan --worktree fix-docs --base main
+termote agents jobs --auto        # các việc có cấu hình chạy
+```
+
+Đề xuất chưa khởi động gì cả. Mở việc trong thẻ Plan: mục **Tự chạy** cho thấy agent và chế độ,
+worktree, đoạn đầu của prompt (dòng bắt đầu bằng `!` được đánh dấu, vì agent có thể chạy nó như một
+lệnh shell) và, với chế độ nới quyền của agent, lời cảnh báo rằng worktree không phải ranh giới: agent
+vẫn ghi được ra ngoài, đọc được `~/.ssh`, sửa được danh sách việc hay gõ vào pane khác. **Duyệt** chỉ
+áp dụng cho đúng những gì bạn thấy; prompt, issue, agent, chế độ hay worktree đổi sau đó thì việc cần
+bạn duyệt lại. Chỉ trình duyệt đã đăng nhập vào máy chủ này mới duyệt được, không bao giờ là agent,
+CLI hay một máy khác.
+
+Sau đó bật **Cài đặt → Tự động** (mặc định tắt). Termote khởi động các việc đã duyệt và không còn chờ
+việc nào, theo thứ tự trong danh sách, mỗi lần một việc và tối đa một việc mỗi phút, khi máy còn sức:
+số agent của việc đang làm ít hơn giới hạn (2), còn CPU, bộ nhớ và giới hạn gói dưới ngưỡng (70 %,
+80 %, 90 %, tính trung bình trong phút vừa qua). Trang này cho biết vì sao Termote đang chờ, kể cả khi
+không đo được tải của máy; khi đó không việc nào khởi động. Agent khởi động trong một tab mới của
+worktree, rồi nhận prompt khi đã rảnh; hộp thoại tin cậy thư mục lúc khởi động sẽ chờ bạn. Nếu agent
+dừng trong lúc một câu trả lời cho câu hỏi của nó còn chờ giao, Termote tiếp tục phiên đó; nơi không
+làm được thì việc trở về Chưa làm. Sau ba lần khởi động thất bại liên tiếp, Termote ngừng thử và báo
+cho bạn; bấm **Thử lại** trong việc để tiếp tục. Tự động chỉ chạy ở máy chủ native, không chạy trong
+container.
+
 ## Câu hỏi chờ bạn
 
 Mỗi câu hỏi, orchestrator chỉ hỏi theo một cách. Nếu agent của nó có hộp thoại hỏi riêng (như

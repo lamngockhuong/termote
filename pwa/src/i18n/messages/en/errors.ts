@@ -411,4 +411,22 @@ export default {
   'errors.invalid_webhook': 'The destination is not valid for this service',
   'errors.webhook_not_configured': 'No destination is saved yet',
   'errors.webhook_failed': 'The destination did not take the test message',
+  'errors.run_invalid': 'This run configuration is not valid',
+  'errors.run_unsupported': 'This server cannot start that agent on its own',
+  'errors.run_changed':
+    'The job changed since you read it. Look at it again before approving',
+  'errors.run_none': 'This job has no run configuration',
+  'errors.run_no_repo':
+    'A job runs on its own only in a workspace of a git repository',
+  'errors.run_bound':
+    'The run of a job changes only while it waits for its first agent',
+  'errors.run_user_only':
+    'Only you approve a run, from a browser signed in to this server',
+  'errors.run_prompt':
+    'A job that runs on its own needs a prompt: not empty, not too long, and not a shell command',
+  'errors.run_remote':
+    "Another Termote's orchestrator made or started this job: it starts it",
+  'errors.job_dispatching': "Termote is starting this job's agent now",
+  'errors.dispatch_invalid':
+    'Running agents is 1 to 8; the percentages are 10 to 100',
 } as const

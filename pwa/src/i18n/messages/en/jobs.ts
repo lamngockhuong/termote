@@ -525,4 +525,39 @@ export default {
   'jobs.setup.docs': 'Orchestrator guide',
   // {command}: the line the button copies
   'jobs.setup.copy': 'Copy {command}',
+  // A job's run: what Termote starts for it on its own once approved
+  'jobs.run.title': 'Run on its own',
+  // {kind}: the agent's name; {mode}: its permission mode
+  'jobs.run.summary': '{kind}, mode {mode}',
+  'jobs.run.from': 'from {base}',
+  'jobs.run.noSetup': 'without the worktree setup',
+  'jobs.run.starting': 'Termote is starting its agent',
+  'jobs.run.gaveUp_one':
+    'Termote stopped after {count} failed start. Try again once the cause is fixed',
+  'jobs.run.gaveUp_other':
+    'Termote stopped after {count} failed starts. Try again once the cause is fixed',
+  'jobs.run.promptPending':
+    'Its agent started; Termote sends the prompt once the agent is at rest',
+  'jobs.run.started': 'This job has an agent already',
+  'jobs.run.unsupported':
+    'This server cannot start this agent on its own (its terminal backend or system)',
+  'jobs.run.approved':
+    'Approved. Termote starts it while Automation is on and the machine has room',
+  'jobs.run.changed': 'Changed since you approved it. Approve it again',
+  'jobs.run.waiting': 'Waits for your approval',
+  // {code}: the failure's code, as the server recorded it
+  'jobs.run.lastError': 'Last failure: {code}',
+  'jobs.run.loosens':
+    "This mode loosens the agent's permissions. A worktree is no boundary: the agent can write outside it, read ~/.ssh, change Termote's job list or type into other panes.",
+  'jobs.run.noResume':
+    'If its agent exits while an answer waits for it, the job goes back to To do: this server cannot resume it',
+  'jobs.run.promptStart': 'The prompt Termote sends begins with:',
+  'jobs.run.bangLines_one':
+    '{count} line starts with "!": an agent may run such a line as a shell command',
+  'jobs.run.bangLines_other':
+    '{count} lines start with "!": an agent may run such a line as a shell command',
+  'jobs.run.approve': 'Approve',
+  'jobs.run.retry': 'Try again',
+  'jobs.run.failed': 'Could not reach the server',
+  'jobs.event.run': 'Run',
 }

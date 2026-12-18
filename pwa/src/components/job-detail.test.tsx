@@ -14,6 +14,7 @@ vi.mock('../hooks/use-jobs', async (orig) => ({
 }))
 
 import { type Job, type JobGrant, RequestError } from '../hooks/use-mux-api'
+import { setCurrentMachineForTest } from '../utils/api-base'
 import { UNSAFE_CHARS } from '../utils/unsafe-chars'
 import { JobDetail } from './job-detail'
 
@@ -662,6 +663,36 @@ describe('JobDetail', () => {
       expect(screen.getByText(': Normal')).toBeVisible()
       expect(screen.getByText(': +Release, -gone')).toBeVisible()
     })
+  })
+})
+
+describe('JobDetail run', () => {
+  const run = job({
+    state: 'todo',
+    live: {},
+    prompt: 'go',
+    run: { kind: 'claude' },
+    runView: { approved: false, digest: 'd' },
+  })
+  const approve = () => screen.queryByRole('button', { name: 'Approve' })
+
+  it("shows the run, approved only on this server's own jobs", () => {
+    const { rerender } = render(<JobDetail job={run} now={NOW} canEndGrants />)
+    expect(
+      screen.getByRole('region', { name: 'Run on its own' }),
+    ).toBeInTheDocument()
+    expect(approve()).toBeInTheDocument()
+    rerender(<JobDetail job={run} now={NOW} />)
+    expect(approve()).toBeNull()
+    setCurrentMachineForTest('0123456789abcdef')
+    try {
+      rerender(<JobDetail job={run} now={NOW} canEndGrants />)
+      expect(approve()).toBeNull()
+    } finally {
+      setCurrentMachineForTest('')
+    }
+    rerender(<JobDetail job={job()} now={NOW} canEndGrants />)
+    expect(screen.queryByRole('region', { name: 'Run on its own' })).toBeNull()
   })
 })
 

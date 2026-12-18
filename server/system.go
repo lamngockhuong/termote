@@ -34,6 +34,9 @@ type systemStats struct {
 type cpuStats struct {
 	Percent float64 `json:"percent"`
 	Count   int     `json:"count"`
+	// Limit: a container's share of its own CPU limit (cgroup), Count
+	// that limit rounded up.
+	Limit bool `json:"limit,omitempty"`
 }
 
 // memStats is memory or swap in bytes. Approx marks a used figure the OS
@@ -73,6 +76,9 @@ type batteryStats struct {
 type cpuTimes struct {
 	busy, total uint64
 	ok          bool
+	// cgroup: a container's own CPU use under its limit (Linux), read
+	// instead of the kernel's counters where the limit is set.
+	cgroup cgroupCPU
 }
 
 // cpuPercent is the busy share between prev and cur, nil without two

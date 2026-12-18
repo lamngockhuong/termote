@@ -21,6 +21,7 @@ import {
   type JobOrderChange,
   type JobState,
   jobCI,
+  jobRunAction,
   type RemoteOwned,
   RequestError,
   revokeGrant,
@@ -492,6 +493,7 @@ async function write<T>(run: () => Promise<T>): Promise<T> {
       err instanceof RequestError &&
       (err.code === 'job_conflict' ||
         err.code === 'job_not_found' ||
+        err.code === 'run_changed' ||
         err.code === 'grant_not_found')
     )
       await reloadJobs()
@@ -582,6 +584,14 @@ export function grantJob(
 // Ends a grant of job. Throws RequestError.
 export function revokeJobGrant(job: Job, grantId: string): Promise<Job> {
   return write(() => saved(revokeGrant(job.id, grantId)))
+}
+
+// Approves job's run as the user read it, or has Termote try its start
+// again after it gave up. Throws RequestError.
+export function runJob(job: Job, op: 'approve' | 'retry'): Promise<Job> {
+  return write(() =>
+    saved(jobRunAction(job.id, op, job.updated, job.runView?.digest ?? '')),
+  )
 }
 
 // Runs the cleanup of job the orchestrator asked for, its ignored .env

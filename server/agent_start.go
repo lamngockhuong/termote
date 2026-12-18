@@ -319,80 +319,17 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 	// pane's shell, never Herdr's (not safe for fish and PowerShell), as a
 	// prompt does.
 	viaShell := prompt != "" || len(modeArgs) > 0 || len(extra) > 0
-	st, ok := a.starter(w, viaShell)
-	if !ok {
+	if _, ok := a.starter(w, viaShell); !ok {
 		return
 	}
 	if !agentStartKind(body.Kind) {
 		jsonErrorCode(w, errStartKind.code, errStartKind.msg, errStartKind.status)
 		return
 	}
-	// The sentence goes in a prompt, which only the line typed by the
-	// server can hand over, and never on Windows (startShellOK): tried there
-	// first, and a shell that refuses a prompt gets the start it would have
-	// had without the sentence.
-	withLine, tryLine := shellStarter{}, false
-	if line != "" && startPromptGOOS != "windows" {
-		withLine, tryLine = shellStarterOf(a.m)
-	}
 	paneID := r.PathValue("id")
-	// The pane is resolved before its lock, so the locks map only ever
-	// holds panes that exist.
-	rctx, cancel := context.WithTimeout(r.Context(), muxTimeout)
-	_, err = st.requirePane(rctx, paneID)
-	cancel()
-	if err != nil {
-		a.startError(w, err)
-		return
-	}
-	// The pane's lock is the one message and answer take (Herdr's
-	// AgentSession.Target is the pane id).
-	work := 2*agentStartIdleWait + agentStartClearWait + 4*agentStartCallTimeout
-	if body.NewTab {
-		work += taskNewShellWait // the wait for a new shell's prompt
-	}
-	if tryLine {
-		// the start without the sentence after a refusal
-		work += work
-	}
-	holdForLock(w)
-	unlock, err := a.input.lockWithin(r.Context(), paneID, agentRequestMost-work)
-	if err != nil {
-		a.writeFailure(w, err)
-		return
-	}
-	defer unlock()
-	// Once the line is cleared the start must go on even if the client
-	// leaves, or the pane is left with nothing typed for no reason.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), work)
-	defer cancel()
-	if p, ok := a.starts.get(paneID, time.Now()); ok && p.ended.IsZero() {
-		if !startFinal(a.followStart(ctx, paneID, p)) {
-			a.startError(w, errStarting)
-			return
-		}
-	}
-	// The pane's last start, ended: a refused start puts it back, so a
-	// client that has not read its final state yet still can.
-	prev, hadPrev := a.starts.get(paneID, time.Now())
-	// Recorded before Herdr is asked, so a GET while the POST runs (which
-	// can take seconds) reports it starting rather than no_start.
-	a.starts.put(paneID, pendingStart{kind: body.Kind, started: time.Now(), state: startStarting, shell: viaShell || tryLine, issueLine: line})
-	shell, delivered := viaShell, false
-	var name string
-	if tryLine {
-		name, err = withLine.StartAgent(ctx, paneID, body.Kind, args, withIssueLine(line, prompt), body.NewTab)
-		// A shell that cannot take a prompt refuses before anything is typed
-		// but the C-c that clears the line.
-		if refused := errors.Is(err, errStartPromptShell) || errors.Is(err, errTaskShell); !refused {
-			shell, delivered = true, err == nil || errors.Is(err, errStartUnknown)
-		} else {
-			tryLine = false
-		}
-	}
-	if !tryLine {
-		name, err = st.StartAgent(ctx, paneID, body.Kind, args, prompt, body.NewTab)
-	}
+	res, err := a.startAgentIn(r.Context(), startCall{paneID: paneID, kind: body.Kind, args: args, prompt: prompt,
+		line: line, viaShell: viaShell, newTab: body.NewTab, hold: func() { holdForLock(w) }})
+	delivered := res.delivered
 	started := err == nil || errors.Is(err, errStartUnknown)
 	if cli {
 		// Every start the CLI asks for, as every message it sends: the
@@ -407,20 +344,15 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 		auditf("agent_start", "pane", paneID, "kind", body.Kind, "mode", mode, "extra_flags", len(extra),
 			"extra_sha256", startFlagsSum(extra), "started", started, "by", by, "via", via)
 	}
-	switch {
-	case err == nil || errors.Is(err, errStartUnknown):
-		a.starts.put(paneID, pendingStart{kind: body.Kind, name: name, started: time.Now(), state: startStarting, shell: shell,
-			issueLine: line, issueDelivered: delivered})
-	case hadPrev:
-		a.starts.put(paneID, prev)
-	default:
-		a.starts.drop(paneID)
-	}
 	if err != nil {
+		var f *agentFailure
+		if errors.As(err, &f) {
+			a.writeFailure(w, err)
+			return
+		}
 		a.startError(w, err)
 		return
 	}
-	a.follower.follow(paneID)
 	// prompt tells a client that the prompt was taken (an older server
 	// starts the agent without it), mode the mode it started in (an older
 	// server, or machine, starts in the agent's default and says none),
@@ -430,6 +362,119 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 		out["issueLine"], out["issueDelivered"] = line, delivered
 	}
 	jsonOK(w, out)
+}
+
+// startCall is one start in a pane, its arguments checked by the caller:
+// the route (from a client) or the dispatcher (from an approved run).
+type startCall struct {
+	paneID, kind string
+	// args: the server's arguments for the kind, the mode's flags and any
+	// extra flags, in that order.
+	args []string
+	// prompt: the first message, cleaned and bounded; line: the sentence
+	// about the job's issue, put first when the shell can take a prompt.
+	prompt, line string
+	// viaShell: type the line through Termote's own quoting (a prompt, a
+	// mode or extra flags).
+	viaShell, newTab bool
+	// hold runs before the wait for the pane's lock (the route keeps its
+	// client's connection alive); nil for none.
+	hold func()
+}
+
+// startResult: the alias the backend started the agent under, and whether
+// the line typed handed it the issue's sentence first.
+type startResult struct {
+	name      string
+	delivered bool
+}
+
+// startAgentIn starts c.kind in c.paneID under the pane's lock and records
+// the start for its followers (GET .../agent/start, the dispatcher). A
+// start that may have typed its line (errStartUnknown) is followed too.
+func (a *agentAPI) startAgentIn(parent context.Context, c startCall) (startResult, error) {
+	st, ok := a.starterOf(c.viaShell)
+	if !ok || !a.m.Caps().AgentStart {
+		return startResult{}, errStartUnsupported
+	}
+	// The sentence goes in a prompt, which only the line typed by the
+	// server can hand over, and never on Windows (startShellOK): tried there
+	// first, and a shell that refuses a prompt gets the start it would have
+	// had without the sentence.
+	withLine, tryLine := shellStarter{}, false
+	if c.line != "" && startPromptGOOS != "windows" {
+		withLine, tryLine = shellStarterOf(a.m)
+	}
+	paneID := c.paneID
+	// The pane is resolved before its lock, so the locks map only ever
+	// holds panes that exist.
+	rctx, cancel := context.WithTimeout(parent, muxTimeout)
+	_, err := st.requirePane(rctx, paneID)
+	cancel()
+	if err != nil {
+		return startResult{}, err
+	}
+	// The pane's lock is the one message and answer take (Herdr's
+	// AgentSession.Target is the pane id).
+	work := 2*agentStartIdleWait + agentStartClearWait + 4*agentStartCallTimeout
+	if c.newTab {
+		work += taskNewShellWait // the wait for a new shell's prompt
+	}
+	if tryLine {
+		// the start without the sentence after a refusal
+		work += work
+	}
+	if c.hold != nil {
+		c.hold()
+	}
+	unlock, err := a.input.lockWithin(parent, paneID, agentRequestMost-work)
+	if err != nil {
+		return startResult{}, err
+	}
+	defer unlock()
+	// Once the line is cleared the start must go on even if the client
+	// leaves, or the pane is left with nothing typed for no reason.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), work)
+	defer cancel()
+	if p, ok := a.starts.get(paneID, time.Now()); ok && p.ended.IsZero() {
+		if !startFinal(a.followStart(ctx, paneID, p)) {
+			return startResult{}, errStarting
+		}
+	}
+	// The pane's last start, ended: a refused start puts it back, so a
+	// client that has not read its final state yet still can.
+	prev, hadPrev := a.starts.get(paneID, time.Now())
+	// Recorded before Herdr is asked, so a GET while the POST runs (which
+	// can take seconds) reports it starting rather than no_start.
+	a.starts.put(paneID, pendingStart{kind: c.kind, started: time.Now(), state: startStarting, shell: c.viaShell || tryLine, issueLine: c.line})
+	shell, delivered := c.viaShell, false
+	var name string
+	if tryLine {
+		name, err = withLine.StartAgent(ctx, paneID, c.kind, c.args, withIssueLine(c.line, c.prompt), c.newTab)
+		// A shell that cannot take a prompt refuses before anything is typed
+		// but the C-c that clears the line.
+		if refused := errors.Is(err, errStartPromptShell) || errors.Is(err, errTaskShell); !refused {
+			shell, delivered = true, err == nil || errors.Is(err, errStartUnknown)
+		} else {
+			tryLine = false
+		}
+	}
+	if !tryLine {
+		name, err = st.StartAgent(ctx, paneID, c.kind, c.args, c.prompt, c.newTab)
+	}
+	switch {
+	case err == nil || errors.Is(err, errStartUnknown):
+		a.starts.put(paneID, pendingStart{kind: c.kind, name: name, started: time.Now(), state: startStarting, shell: shell,
+			issueLine: c.line, issueDelivered: delivered})
+	case hadPrev:
+		a.starts.put(paneID, prev)
+	default:
+		a.starts.drop(paneID)
+	}
+	if err == nil {
+		a.follower.follow(paneID)
+	}
+	return startResult{name: name, delivered: delivered}, err
 }
 
 // startIssueLine checks the job a start names: it exists, waits for its
@@ -453,6 +498,8 @@ func (a *agentAPI) startIssueLine(id string) (string, error) {
 	switch jobStartBlock(jobFile{Jobs: []job{j}, Asks: asks}, j) {
 	case blockNotTodo, blockHasAgent:
 		return "", errJobNotTodo
+	case blockDispatching:
+		return "", errJobDispatching
 	case blockOpenAsk:
 		// What it waits on is the user's answer; another job it waits on
 		// is the CLI's to refuse (start --job), the PWA's to show.

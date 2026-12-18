@@ -475,6 +475,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   so); a flag the deny list misses (a new one in a later agent) is still the user's own choice made in
   the desktop app; Claude Code refuses `bypass` as root and exits, which the PWA reports with the
   causes and a retry without the extra flags
+  The route's body is decoded and checked here, then the start itself runs in `startAgentIn`, which
+  the job dispatcher calls too (Job dispatcher): that caller passes no prompt, no desktop flags and only
+  the approved mode's arguments, and its start of a job whose lease stands is never refused by itself;
+  every other start for a job being dispatched is 409 `job_dispatching`.
 - **Agent session history and resume** (`GET /api/mux/panes/{id}/agent/history`,
   `GET /api/mux/panes/{id}/agent/history/{session}/transcript?agent=`, `POST
   /api/mux/panes/{id}/agent/resume` `{agent, session, where, fork}`; `server/agent_history*.go`,
@@ -1217,6 +1221,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   that machine wrote them. The Copy ID line marks every unsafe character as `⟨U+XXXX⟩`, tab and line
   feed included (`markAllUnsafe`), so a line pasted into a shell holds no control character
   (`use-mux-api-jobs.test.ts`, `job-detail.test.tsx`).
+  A job's `run` (Job dispatcher) is a proposal any write client may set while it waits for its first
+  agent; its `approval` and `approvedFrom` never come from a request, and its `dispatch` record (the
+  lease, failures, the prompt still to send) is the server's only. While a lease stands, every `PATCH`
+  of the job is 409 `job_dispatching` (nothing a start reads changes under it, no other pane is bound). The list's `runView` says whether the
+  approval holds now and what keeps the run from a start.
 - **Job export and import** (`termote agents job export|import`, `server/cli_agents_jobs_transfer.go`):
   jobs to do move between machines only as a file the user carries; no gist, service or sync. Export
   writes `todo` jobs only, each with `title, prompt, note, priority, after` (only the jobs of the same
@@ -1954,3 +1963,87 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   first reads before the locks, bounded per pane only (`muxTimeout`, one that times out refuses); the
   CLI waits 5 minutes and never sends again, and its hang-up ends a finish still before the locks, a
   refusal.
+- **Job dispatcher** (`server/job_run.go`, `server/job_dispatch.go`, `server/job_dispatch_gate.go`,
+  `POST /api/mux/jobs/{id}/run/approve|retry`, `GET`/`PUT /api/mux/dispatch`, the `run` field of the job
+  routes, `termote agents job add|set --kind --mode --worktree --base --setup --no-run`, `jobs --auto`):
+  Termote starts the agent of a job whose run the user approved, with no orchestrator and no client open.
+  Only a native server with the job ledger runs it (`serve.go`; never in a container), and it does nothing
+  until the user turns it on (`dispatch.json` in the jobs dir, written with `writeStateFile`, off by default).
+  - **A proposal, never an approval.** The CLI and any client with the write role set a job's `run`
+    (`parseRunInput`: unknown fields refused, `kind` one of `agentStartArgs`, `mode` one of the kind's
+    (`agentModeArgs`), `branch`/`base` valid branch names, `setup` `full`|`none`, `postReview`
+    `draft`|`post`; an `approval` or `approvedFrom` in a request is 400 `run_invalid`), only while the job
+    waits for its first agent (`todo`, no agent, no worktree; else 409 `run_bound`), and a run set again
+    drops its approval. `PATCH` refuses binding a pane or a worktree in the same request (`run_bound`).
+  - **Only the user approves.** `run/approve` and `run/retry`: `writeGuard`, `requireWriteRole`, then
+    `canGrant` and not `authMachine` (403 `run_user_only`: never the CLI's socket, an agent, a view-only
+    device, or another Termote's bridge, which `machineForbidden` also refuses with `machine_forbidden`;
+    `machineRouteRe` does not match them, so the PWA posts them to `LOCAL_API` only); the job body limit
+    (`decodeJobBody`), `updated` required. Approve checks the job as it is (`checkRunStartable`: a
+    repository and workspace, `run_no_repo`; not made or started by another Termote's orchestrator,
+    `run_remote`; the prompt with the issue's sentence not empty, at most `agentMaxText`, unchanged by
+    `cleanText` and not a shell escape, `run_prompt`; no worktree bound to the job outside its run,
+    `run_bound`, so a worktree an agent binds after the approval is never where the approved mode
+    runs; a backend that can start the kind unattended, `run_unsupported`) and the digest the client read against the job inside the ledger's write (409
+    `run_changed`, so a change made meanwhile is never approved unseen). The digest (`runDigest`)
+    covers the repository's main checkout, the issue, the prompt as typed (with the issue's
+    sentence), kind, mode, worktree, setup and `postReview`; any change leaves the job unapproved. A
+    job made by the server from an approved template carries `approvedFrom` and is approved only while
+    `deriveJob` gives it back unchanged and the template's own approval holds (`derivedApproved`).
+    Audits `job_run_approve` / `job_run_retry` (job, digest, kind, mode, by, via).
+  - **The approval card** (`pwa/src/components/job-run-section.tsx`) shows the agent, mode, worktree,
+    the start of the prompt with every line starting with `!` marked, and for a mode that loosens the
+    agent's permissions (`modeLoosens`) the warning that a worktree is no boundary: the agent can write
+    outside it, read `~/.ssh`, change the job ledger and type into other panes. Approve appears only
+    for `canGrant` on this server's own jobs (`currentMachine() === ''`).
+  - **Settings.** `GET /api/mux/dispatch`: `crossSiteRejection`, `requireWriteRole`; `PUT`: `writeGuard`,
+    `requireWriteRole`, `canGrant` and not `authMachine` (`run_user_only`), the job body limit,
+    `maxWorking` 1–8 and each percentage 10–100 (400 `dispatch_invalid`); audit `dispatch_config`.
+  - **The gate** opens only when every reading is under its threshold: the mean of the last 12 host
+    samples (at least 6 not null, else closed as `unmeasured`: an unmeasured machine never admits a
+    start), the job agents working (a Codex whose rollout has not grown for 10 minutes counts as
+    waiting; a start under way and an agent still waiting for its prompt count as working), and the
+    highest plan limit use of the windows not reset since their reading (a stale reading still counts;
+    no reading at all admits, and the PWA says so). At most one start per round and per minute
+    (`dispatchSpacing`), one at a time per job (`dispatcher.take`).
+  - **A start** reads the panes itself every 15 s (`freshSnapshot`), takes the first ready job in the
+    ledger's order (`jobStartBlock` empty, approved now, not failed, `checkRunStartable` again, its
+    workspace open and showing its repository), and writes a lease under the ledger's lock before its
+    first step (`takeLease`, with the digest it read and the approval recorded: a job changed or
+    unapproved since is not taken). The start runs beside the rounds. The lease names the process (pid
+    and start time), the step and what it made. While it stands, `start --job`, a `DELETE` and any
+    `PATCH` of the job (binding a pane among them) are refused with 409 `job_dispatching`
+    (`blockDispatching`), except a `PATCH` that only ends the job (a finished state), which drops the
+    lease and leaves its tab and agent to the user; a start whose lease is gone starts no agent. The agent is
+    started through the same core as the route (`startAgentIn`: the kind's arguments and the approved
+    mode's, no desktop flags, the server's Herdr alias) in a new tab (only of a workspace whose panes
+    share one folder, and only once the new pane shows in it), or in the worktree its run names, made
+    with the server's own worktree code and slot (held until the setup's copies and links are made), with the workspace's setup unless `setup: none`; it starts
+    without a prompt, and a trust or folder dialog is never answered (the job waits, blocked, for the
+    user). Audit `agent_start ... by=dispatcher job=<id>` and `job_dispatched`.
+  - **The prompt** is typed once the agent is at rest (`askerAtRest`, under the pane's lock, the
+    session read again), only while the job is `active`, the run still approved and the text passes the
+    same checks;
+    otherwise it is never sent (`prompt_not_approved`). Audit `job_prompt_sent` (SHA-256 and length,
+    never the text) or `job_prompt_failed`; at most 5 tries.
+  - **Failure.** A failed step undoes what the lease made and counts a failure: its tab only through
+    its pane, found in a fresh snapshot in the folder the lease recorded (`leasePane`: tmux numbers
+    pane and session ids again from 0 once its server starts again) and closed by the tab's key (a tmux
+    tab id is a window index a tab the user opened since may hold; a tab whose pane is gone is left),
+    a worktree it made with `RemoveWorktree` without force, through the workspace that still shows its
+    folder (`leaseGroup`). A pane is bound to the job on the same check. When its pane runs an agent (a slow start, a dialog) nothing is
+    undone or counted: the lease waits for the agent. When the panes cannot be read, or the server is
+    stopping, the lease is left for the next round or server. A lease whose process is gone or older
+    than 5 minutes is settled at the next round the same way, or bound when its pane runs an agent. After 3 failures in
+    a row the job is failed for the dispatcher until the user retries (`run/retry`), with a push
+    (`job_dispatch_failed`; the alert webhook does not send it) and audit `job_dispatch_failed`.
+  - **Resume.** A job whose agent is gone while an answer to one of its asks waits to be typed is
+    resumed only when that agent is the one the dispatcher bound (`dispatch.agentKey`, written by the
+    server only) and of the run's kind: an agent bound by `start --job` or `job set --pane` never runs
+    with the approved mode. It is resumed in a new tab of its worktree's workspace with the approved mode (`resumeInTab`,
+    `findHistorySession`, `validTaskDir`; audit `agent-resume ... via=dispatcher` and `job_resumed`).
+    Where the kind or backend cannot resume (`unattendedSupport`), the job goes back to `todo` with a
+    note (`job_back_to_todo`), never resumed elsewhere; it keeps its worktree, so it is not dispatched
+    again (`run_bound`) until the user decides.
+  - **Accepted gaps.** An approved agent runs with the user's rights, so its mode is what the user
+    approved, the digest binds what is typed and how it starts, not what the agent then does.

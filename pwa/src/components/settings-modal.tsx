@@ -24,6 +24,7 @@ import {
   Sparkles,
   SquareTerminal,
   Trash2,
+  Workflow,
   X,
 } from 'lucide-react'
 import {
@@ -124,6 +125,7 @@ import { AlertWebhookSection } from './alert-webhook-section'
 import { ClaudeHookSection } from './claude-hook-section'
 import { DesktopAppSection } from './desktop-app-section'
 import { DevicesSection } from './devices-section'
+import { DispatchSettingsSection } from './dispatch-settings-section'
 import { LogsSection } from './logs-section'
 import { MachinesSection } from './machines-section'
 import { PlanLimitsSection } from './plan-limits-section'
@@ -1071,6 +1073,7 @@ export type SettingsGroupId =
   | 'agentStart'
   | 'usage'
   | 'claudeQuestions'
+  | 'automation'
   | 'templates'
   | 'tasks'
   | 'skills'
@@ -2238,6 +2241,22 @@ export function SettingsModal({
       rows: (
         <SearchGate>
           <ClaudeHookSection machine={machine} />
+        </SearchGate>
+      ),
+    })
+  }
+
+  // The dispatcher is this server's own: a machine's is set on it
+  if (!readOnly && !machine) {
+    groups.push({
+      id: 'automation',
+      cluster: 'agents',
+      titleKey: 'settings.group.automation',
+      keywords: 'settings.keywords.automation',
+      icon: Workflow,
+      rows: (
+        <SearchGate>
+          <DispatchSettingsSection />
         </SearchGate>
       ),
     })

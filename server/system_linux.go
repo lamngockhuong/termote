@@ -1,6 +1,9 @@
 package main
 
-import "os"
+import (
+	"os"
+	"time"
+)
 
 // collectSystem reads one sample from /proc and /sys. prev is the previous
 // sample's CPU counters (the first sample has no CPU share).
@@ -14,6 +17,14 @@ func collectSystem(scope string, prev cpuTimes) (systemStats, cpuTimes, sysError
 		errs.add(sysCPU, err)
 	} else {
 		s.CPU = cpuPercent(prev, cur)
+	}
+	// /proc/stat in a container is the whole machine's: under a CPU limit
+	// (cgroup v2), its share of that limit is what it runs out of.
+	if scope == scopeContainer {
+		cur.cgroup = readCgroupCPU("/sys/fs/cgroup", time.Now())
+		if c := cgroupCPUPercent(prev.cgroup, cur.cgroup); c != nil {
+			s.CPU = c
+		}
 	}
 	if b, err := os.ReadFile("/proc/loadavg"); err != nil {
 		errs.add(sysLoad, err)

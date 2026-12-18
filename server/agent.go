@@ -534,6 +534,15 @@ type agentAPI struct {
 	// ci follows the jobs' pull requests (job_ci.go); nil in a container
 	// or without the files routes.
 	ci *ciPoller
+	// dispatch starts the jobs whose run the user approved
+	// (job_dispatch.go); nil without the ledger or in a container.
+	dispatch *dispatcher
+	// dispatchFailed tells the user a job's dispatch failed for good (a
+	// push); nil for none.
+	dispatchFailed func(id string)
+	// runSources: the templates a derived job's approval comes from, by
+	// source name; none yet.
+	runSources map[string]runTemplateSource
 	// finishEnv: the finishes refused over ignored .env files, waiting for
 	// the user's confirm in the PWA (job_finish_env.go).
 	finishEnv finishEnvAsks

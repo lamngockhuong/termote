@@ -119,5 +119,6 @@ export default {
   'dialogs.notify.jobCIFailed': 'Checks failed',
   'dialogs.notify.jobMerged': 'Pull requests merged',
   'dialogs.notify.jobPRReview': 'New review on a pull request',
+  'dialogs.notify.jobDispatchFailed': "Termote could not start a job's agent",
   'dialogs.notify.jobOther': 'A job of the plan needs a look',
 } as const

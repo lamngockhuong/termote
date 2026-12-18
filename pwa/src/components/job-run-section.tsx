@@ -1,0 +1,201 @@
+import { ShieldAlert } from 'lucide-react'
+import { useState } from 'react'
+import { agentLabel } from '../chat-agents'
+import { runJob } from '../hooks/use-jobs'
+import { type Job, RequestError } from '../hooks/use-mux-api'
+import { useT } from '../i18n/i18n-context'
+import { errorKey, serverErrorText } from '../utils/server-error'
+import { visibleUnsafe } from '../utils/unsafe-chars'
+import { Button } from './ui/button'
+
+// The prompt Termote sends the agent it starts: the issue's sentence first,
+// a blank line, then the job's prompt (withIssueLine on the server)
+export function runPromptOf(job: Job): string {
+  const line = job.issueLine ?? ''
+  const prompt = job.prompt ?? ''
+  if (!line || prompt.startsWith(line)) return prompt
+  if (!prompt) return line
+  return `${line}\n\n${prompt}`
+}
+
+interface Props {
+  job: Job
+  // This browser may approve: signed in to this server (canGrant) and
+  // looking at its own jobs, not a machine's
+  canApprove: boolean
+}
+
+// A job's run: what Termote starts for it on its own and how that stands.
+// The card shows what an approval covers before the button: the agent and
+// its mode, the worktree, the start of the prompt with any line that would
+// run as a shell command, and a warning for a mode that loosens the agent's
+// permissions. Approve sends the digest the server gave for that, so a
+// change made meanwhile is refused (run_changed), never approved unseen.
+export function JobRunSection({ job, canApprove }: Props) {
+  const { t } = useT()
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const run = job.run
+  if (!run) return null
+  const view = job.runView
+  const dispatch = job.dispatch
+  const kind = agentLabel(run.kind)
+  const mode = run.mode || 'default'
+  const prompt = runPromptOf(job)
+  const lines = prompt.split('\n')
+  const shown = lines.slice(0, 6)
+  const bang = lines.filter((l) => l.trimStart().startsWith('!')).length
+  const open = job.state === 'todo' && !job.agent
+  const act = async (op: 'approve' | 'retry') => {
+    setBusy(true)
+    setProblem(null)
+    try {
+      await runJob(job, op)
+    } catch (err) {
+      setProblem(
+        err instanceof RequestError
+          ? serverErrorText(err, t)
+          : t('jobs.run.failed'),
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+  // How the run stands, the most pressing first
+  let state: string
+  let tone = 'text-fg-muted'
+  if (dispatch?.lease) state = t('jobs.run.starting')
+  else if (dispatch?.failed) {
+    state = t('jobs.run.gaveUp', { count: dispatch.fails ?? 0 })
+    tone = 'text-danger'
+  } else if (dispatch?.prompt) state = t('jobs.run.promptPending')
+  else if (!open) state = t('jobs.run.started')
+  else if (view?.unsupported) {
+    state = t('jobs.run.unsupported')
+    tone = 'text-warning'
+  } else if (view?.blocked) {
+    state = t(errorKey(view.blocked))
+    tone = 'text-warning'
+  } else if (view?.approved) {
+    state = t('jobs.run.approved')
+    tone = 'text-success'
+  } else if (run.approval) {
+    state = t('jobs.run.changed')
+    tone = 'text-warning'
+  } else state = t('jobs.run.waiting')
+  const canAct = canApprove && !busy
+  return (
+    <section
+      aria-label={t('jobs.run.title')}
+      className="flex flex-col gap-2 rounded-control border border-border px-3 py-2.5 text-[12px]"
+    >
+      <h4 className="m-0 text-[12px] font-semibold text-fg-muted">
+        {t('jobs.run.title')}
+      </h4>
+      <p className="m-0">
+        {t('jobs.run.summary', {
+          kind: kind === 'agent' ? visibleUnsafe(run.kind) : kind,
+          mode: visibleUnsafe(mode),
+        })}
+        {run.worktree && (
+          <>
+            {' · '}
+            <span className="break-all font-term text-[11px]">
+              {visibleUnsafe(run.worktree.branch)}
+            </span>
+            {run.worktree.base && (
+              <span className="text-fg-muted">
+                {' '}
+                {t('jobs.run.from', { base: visibleUnsafe(run.worktree.base) })}
+              </span>
+            )}
+            {run.setup === 'none' && (
+              <span className="text-fg-muted">
+                {' · '}
+                {t('jobs.run.noSetup')}
+              </span>
+            )}
+          </>
+        )}
+      </p>
+      <p role="status" className={`m-0 ${tone}`}>
+        {state}
+      </p>
+      {dispatch?.error && !dispatch.lease && (
+        <p className="m-0 text-fg-muted">
+          {t('jobs.run.lastError', { code: visibleUnsafe(dispatch.error) })}
+        </p>
+      )}
+      {view?.loosens && (
+        <p className="m-0 flex items-start gap-1.5 text-warning">
+          <ShieldAlert
+            size={14}
+            aria-hidden="true"
+            className="mt-px shrink-0"
+          />
+          <span>{t('jobs.run.loosens')}</span>
+        </p>
+      )}
+      {view?.noResume && !view.unsupported && (
+        <p className="m-0 text-fg-muted">{t('jobs.run.noResume')}</p>
+      )}
+      {open && prompt && (
+        <div className="flex flex-col gap-1">
+          <span className="text-fg-muted">{t('jobs.run.promptStart')}</span>
+          <pre className="m-0 max-h-32 overflow-y-auto whitespace-pre-wrap break-words rounded-control bg-surface-raised px-2.5 py-2 font-term text-[11px] ui-terminal:bg-bg">
+            {shown.map((l, i) => (
+              <span
+                // biome-ignore lint/suspicious/noArrayIndexKey: the lines of one prompt, in order
+                key={i}
+                className={
+                  l.trimStart().startsWith('!') ? 'text-danger' : undefined
+                }
+              >
+                {visibleUnsafe(l)}
+                {'\n'}
+              </span>
+            ))}
+            {lines.length > shown.length && '…'}
+          </pre>
+          {bang > 0 && (
+            <span className="text-danger">
+              {t('jobs.run.bangLines', { count: bang })}
+            </span>
+          )}
+        </div>
+      )}
+      {canApprove && (
+        <div className="flex flex-wrap items-center gap-2">
+          {open &&
+            !view?.approved &&
+            !view?.unsupported &&
+            !view?.blocked &&
+            !dispatch?.lease && (
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={!canAct}
+                onClick={() => void act('approve')}
+              >
+                {t('jobs.run.approve')}
+              </Button>
+            )}
+          {dispatch?.failed && (
+            <Button
+              size="sm"
+              disabled={!canAct}
+              onClick={() => void act('retry')}
+            >
+              {t('jobs.run.retry')}
+            </Button>
+          )}
+        </div>
+      )}
+      {problem && (
+        <p role="alert" className="m-0 text-danger">
+          {problem}
+        </p>
+      )}
+    </section>
+  )
+}

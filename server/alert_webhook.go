@@ -90,7 +90,8 @@ func (e webhookEvents) wants(ev pushEvent) bool {
 	case "job_pr_review":
 		return e.JobPRReview
 	}
-	// settings and worktree-setup never leave the server.
+	// settings, worktree-setup and job_dispatch_failed (seen in the PWA,
+	// which starts the job again) never leave the server.
 	return false
 }
 

@@ -122,12 +122,14 @@ func jobWaits(list []job, j job) (waiting, failed []string) {
 }
 
 // Why a job cannot be started now (jobStartBlock): not to do, given to an
-// agent already, waiting on another job, or on an answer of the user's.
+// agent already, its agent being started by Termote (job_dispatch.go),
+// waiting on another job, or on an answer of the user's.
 const (
-	blockNotTodo  = "not_todo"
-	blockHasAgent = "has_agent"
-	blockWaitsOn  = "waits_on"
-	blockOpenAsk  = "open_ask"
+	blockNotTodo     = "not_todo"
+	blockHasAgent    = "has_agent"
+	blockDispatching = "dispatching"
+	blockWaitsOn     = "waits_on"
+	blockOpenAsk     = "open_ask"
 )
 
 // jobStartBlock is why j, as f holds it, cannot be started now, or "": what
@@ -140,6 +142,8 @@ func jobStartBlock(f jobFile, j job) string {
 		return blockNotTodo
 	case j.Agent != nil:
 		return blockHasAgent
+	case j.leasing():
+		return blockDispatching
 	}
 	if w, _ := jobWaits(f.Jobs, j); len(w) > 0 {
 		return blockWaitsOn

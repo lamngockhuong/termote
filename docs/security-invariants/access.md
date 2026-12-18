@@ -342,7 +342,8 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   CLI's or the bridge's, so `basicAuth` signs a request there in exactly as over TCP (session cookie,
   paired device, Basic auth, or 401; with `--no-auth`, nothing to sign in) and never as `authLocal` or
   `authMachine`. Any process of the same OS user can open it, so signing it in by connection would let
-  an agent approve its own grants, proposals and dialogs; the app instead pairs once as a full device
+  an agent approve its own grants, proposals, dialogs and job runs (Job dispatcher in [agents](agents.md),
+  which Termote then starts on its own); the app instead pairs once as a full device
   (`termote pair --role full --name "Desktop (<computer>)" --expires never`, redeemed on the pair page over
   the socket), which `canGrant` takes as it takes any full device (`TestDesktopSocketRouteTable`). The app
   runs that command itself (`--json`), as the same OS user, on a target's first run (Desktop device

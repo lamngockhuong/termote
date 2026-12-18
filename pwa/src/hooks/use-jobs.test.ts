@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   createGrant: vi.fn(),
   revokeGrant: vi.fn(),
   jobCI: vi.fn(),
+  jobRunAction: vi.fn(),
   confirmFinishEnv: vi.fn(),
   dismissFinishEnv: vi.fn(),
   getWorktreeSetup: vi.fn(),
@@ -35,6 +36,7 @@ vi.mock('./use-mux-api', async (orig) => ({
   createGrant: (id: string, g: unknown) => api.createGrant(id, g),
   revokeGrant: (id: string, g: string) => api.revokeGrant(id, g),
   jobCI: (id: string, a: string) => api.jobCI(id, a),
+  jobRunAction: (...a: unknown[]) => api.jobRunAction(...a),
   confirmFinishEnv: (
     id: string,
     u: string,
@@ -70,6 +72,7 @@ import {
   removeJob,
   resetJobs,
   revokeJobGrant,
+  runJob,
   runJobCI,
   useCurrentJob,
   useJobs,
@@ -189,6 +192,18 @@ describe('useJobs', () => {
     await act(() => dismissJobEnv(job('a')).then(() => {}))
     expect(api.dismissFinishEnv).toHaveBeenCalledWith('a')
     expect(result.current.jobs[0].updated).toBe('a-3')
+
+    api.jobRunAction.mockResolvedValue(job('a', { updated: 'a-4' }))
+    await act(() =>
+      runJob(
+        job('a', { updated: 'a-3', runView: { approved: false, digest: 'd' } }),
+        'approve',
+      ).then(() => {}),
+    )
+    expect(api.jobRunAction).toHaveBeenCalledWith('a', 'approve', 'a-3', 'd')
+    await act(() => runJob(job('a'), 'retry').then(() => {}))
+    expect(api.jobRunAction).toHaveBeenLastCalledWith('a', 'retry', 'a-1', '')
+    expect(result.current.jobs[0].updated).toBe('a-4')
   })
 
   it('follows the overview while read, and reads with it', async () => {
@@ -360,7 +375,12 @@ describe('useJobs', () => {
   it('reads again after a job changed or went elsewhere, then throws', async () => {
     api.fetchJobs.mockResolvedValue(list([job('a', { updated: 'a-9' })]))
     const { result } = renderHook(() => useJobs())
-    for (const code of ['job_conflict', 'job_not_found', 'grant_not_found']) {
+    for (const code of [
+      'job_conflict',
+      'job_not_found',
+      'run_changed',
+      'grant_not_found',
+    ]) {
       api.updateJob.mockRejectedValueOnce(refusal(code))
       await act(async () => {
         await expect(changeJob(job('a'), { title: 'x' })).rejects.toMatchObject(
@@ -368,7 +388,7 @@ describe('useJobs', () => {
         )
       })
     }
-    expect(api.fetchJobs).toHaveBeenCalledTimes(3)
+    expect(api.fetchJobs).toHaveBeenCalledTimes(4)
     expect(result.current.jobs[0].updated).toBe('a-9')
     // Any other refusal reads nothing
     api.createJob.mockRejectedValueOnce(refusal('job_invalid', 400))
@@ -377,7 +397,7 @@ describe('useJobs', () => {
     })
     api.deleteJob.mockRejectedValueOnce(new Error('offline'))
     await expect(removeJob(job('a'))).rejects.toThrow('offline')
-    expect(api.fetchJobs).toHaveBeenCalledTimes(3)
+    expect(api.fetchJobs).toHaveBeenCalledTimes(4)
   })
 
   it('finds a job as the last read has it, else as given', async () => {

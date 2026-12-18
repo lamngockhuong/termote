@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func systemFixture(t *testing.T, name string) []byte {
@@ -330,5 +331,64 @@ func TestSystemContainerMemory(t *testing.T) {
 	}
 	if m := containerMemory(t.TempDir(), kernel); m != nil {
 		t.Errorf("no cgroup files = %+v", m)
+	}
+}
+
+// In a container under a CPU limit (cgroup v2), the CPU share is of that
+// limit: 1.5 CPUs of a 2-CPU limit for a second is 75 %; no limit, a
+// missing file, a changed limit or a counter going back is none.
+func TestSystemCgroupCPU(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if c := readCgroupCPU(dir, time.Now()); c.ok {
+		t.Errorf("no files = %+v", c)
+	}
+	write("cpu.max", "max 100000\n")
+	write("cpu.stat", "usage_usec 1000\nuser_usec 800\n")
+	if c := readCgroupCPU(dir, time.Now()); c.ok {
+		t.Errorf("no limit = %+v", c)
+	}
+	write("cpu.max", "200000 100000\n")
+	at := time.Unix(1000, 0)
+	prev := readCgroupCPU(dir, at)
+	if !prev.ok || prev.cpus != 2 || prev.usage != 1000 {
+		t.Fatalf("read = %+v", prev)
+	}
+	write("cpu.stat", "usage_usec 1501000\n")
+	cur := readCgroupCPU(dir, at.Add(time.Second))
+	if c := cgroupCPUPercent(prev, cur); c == nil || c.Percent != 75 || c.Count != 2 || !c.Limit {
+		t.Errorf("share = %+v", c)
+	}
+	// Used past the limit (a burst between reads): at most 100 %
+	write("cpu.stat", "usage_usec 9001000\n")
+	if c := cgroupCPUPercent(prev, readCgroupCPU(dir, at.Add(time.Second))); c == nil || c.Percent != 100 {
+		t.Errorf("over = %+v", c)
+	}
+	for name, c := range map[string]cgroupCPU{
+		"first":   {},
+		"limit":   {usage: 2000, at: at.Add(time.Second), cpus: 1, ok: true},
+		"back":    {usage: 10, at: at.Add(time.Second), cpus: 2, ok: true},
+		"no time": {usage: 2000, at: at, cpus: 2, ok: true},
+	} {
+		if got := cgroupCPUPercent(prev, c); got != nil {
+			t.Errorf("%s = %+v", name, got)
+		}
+	}
+	write("cpu.stat", "user_usec 1\n")
+	if c := readCgroupCPU(dir, at); c.ok {
+		t.Errorf("no usage line = %+v", c)
+	}
+	write("cpu.max", "abc 100000\n")
+	if c := readCgroupCPU(dir, at); c.ok {
+		t.Errorf("bad limit = %+v", c)
+	}
+	os.Remove(filepath.Join(dir, "cpu.stat"))
+	write("cpu.max", "100000 100000\n")
+	if c := readCgroupCPU(dir, at); c.ok {
+		t.Errorf("no stat = %+v", c)
 	}
 }

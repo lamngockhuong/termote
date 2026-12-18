@@ -792,3 +792,35 @@ func TestPlanLimitsNothingLoadingWithoutConsent(t *testing.T) {
 		t.Fatal("asked a provider without consent")
 	}
 }
+
+// The gate reads the highest share used of every reading kept, the age of
+// that one, and none at all as unknown.
+func TestPlanGateUse(t *testing.T) {
+	var none *planLimits
+	if u := none.gateUse(); u.Known {
+		t.Errorf("nil %+v", u)
+	}
+	p := newPlanLimits("", t.TempDir(), "", "")
+	clock := time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
+	p.now = func() time.Time { return clock }
+	if u := p.gateUse(); u.Known {
+		t.Errorf("no reading %+v", u)
+	}
+	p.mu.Lock()
+	p.reports = map[string]statuslineReading{
+		"/a": {windows: []usageWindow{{UsedPercent: 40}, {UsedPercent: 91}}, at: clock.Add(-planFreshFor - time.Minute)},
+		"/b": {windows: []usageWindow{{UsedPercent: 60}}, at: clock},
+	}
+	p.mu.Unlock()
+	if u := p.gateUse(); !u.Known || u.Highest != 91 || !u.Stale {
+		t.Errorf("readings %+v", u)
+	}
+	// A window that has reset since its reading counts no more.
+	p.mu.Lock()
+	p.reports["/a"] = statuslineReading{windows: []usageWindow{{UsedPercent: 95, ResetsAt: clock.Add(-time.Minute).Format(time.RFC3339)},
+		{UsedPercent: 30, ResetsAt: clock.Add(time.Hour).Format(time.RFC3339)}}, at: clock.Add(-time.Hour)}
+	p.mu.Unlock()
+	if u := p.gateUse(); !u.Known || u.Highest != 60 || u.Stale {
+		t.Errorf("after a reset %+v", u)
+	}
+}

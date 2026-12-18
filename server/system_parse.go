@@ -5,12 +5,14 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Parsers for the host stats sources of every OS, kept free of build tags so
@@ -211,6 +213,58 @@ func containerMemory(root string, kernelTotal uint64) *memStats {
 	}
 	return cgroupMemory(read("memory/memory.limit_in_bytes"), read("memory/memory.usage_in_bytes"),
 		read("memory/memory.stat"), "total_inactive_file", kernelTotal)
+}
+
+// cgroupCPU is a container's CPU use (cpu.stat usage_usec, cgroup v2) when
+// it read, at at, with its limit in CPUs (cpu.max quota / period); ok is
+// false without a limit or a reading.
+type cgroupCPU struct {
+	usage uint64
+	at    time.Time
+	cpus  float64
+	ok    bool
+}
+
+// readCgroupCPU reads root's cpu.stat and cpu.max (cgroup v2); a limit of
+// "max" is none: not ok.
+func readCgroupCPU(root string, now time.Time) cgroupCPU {
+	limit, err := os.ReadFile(filepath.Join(root, "cpu.max"))
+	if err != nil {
+		return cgroupCPU{}
+	}
+	quota, period, ok := strings.Cut(strings.TrimSpace(string(limit)), " ")
+	q, err1 := strconv.ParseFloat(quota, 64)
+	p, err2 := strconv.ParseFloat(period, 64)
+	if !ok || err1 != nil || err2 != nil || q <= 0 || p <= 0 {
+		return cgroupCPU{}
+	}
+	stat, err := os.ReadFile(filepath.Join(root, "cpu.stat"))
+	if err != nil {
+		return cgroupCPU{}
+	}
+	for _, line := range strings.Split(string(stat), "\n") {
+		if name, v, ok := strings.Cut(line, " "); ok && name == "usage_usec" {
+			if n, err := strconv.ParseUint(strings.TrimSpace(v), 10, 64); err == nil {
+				return cgroupCPU{usage: n, at: now, cpus: q / p, ok: true}
+			}
+		}
+	}
+	return cgroupCPU{}
+}
+
+// cgroupCPUPercent is the share of the container's CPU limit it used
+// between prev and cur, nil without two readings under the same limit that
+// moved forward.
+func cgroupCPUPercent(prev, cur cgroupCPU) *cpuStats {
+	if !prev.ok || !cur.ok || prev.cpus != cur.cpus || cur.usage < prev.usage || !cur.at.After(prev.at) {
+		return nil
+	}
+	wall := float64(cur.at.Sub(prev.at).Microseconds())
+	if wall <= 0 {
+		return nil
+	}
+	p := float64(cur.usage-prev.usage) / (wall * cur.cpus) * 100
+	return &cpuStats{Percent: round1(min(p, 100)), Count: max(1, int(math.Ceil(cur.cpus))), Limit: true}
 }
 
 // cgroupMemory builds a container's memory from its limit, usage and

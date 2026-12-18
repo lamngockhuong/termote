@@ -103,6 +103,7 @@ Covers agent status, overview, subagents, starting and resuming agents, usage, p
 - Job pull requests
 - Job issues
 - Finishing a job
+- Job dispatcher
 
 ## [Files: reading and previews](files-read.md)
 

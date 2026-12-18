@@ -727,3 +727,50 @@ func (p *planLimits) confirmed(d planDir) bool {
 	defer p.mu.Unlock()
 	return p.isDefault(d.agent, d.path) || p.consent.allows(d.agent, d.path)
 }
+
+// planUse is what the dispatcher's gate reads of the plan limits: the
+// highest share used of any window of any account it has a reading of,
+// fresh or not (a stale reading counts as it last read), and whether there
+// was any reading at all.
+type planUse struct {
+	Highest float64
+	Known   bool
+	// Stale: the highest comes from a reading older than planFreshFor.
+	Stale bool
+}
+
+// gateUse asks for the readings that are due (in the background, only once
+// the consent is on, as an open client would) and returns the highest share
+// used of every reading kept: the status line's reports and the API's.
+func (p *planLimits) gateUse() planUse {
+	if p == nil {
+		return planUse{}
+	}
+	p.accountsWithLoading(nil, false, true)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	now := p.now()
+	var u planUse
+	consider := func(windows []usageWindow, at time.Time) {
+		for _, w := range windows {
+			// A window that has reset since the reading is used no more.
+			if reset, err := time.Parse(time.RFC3339, w.ResetsAt); err == nil && !now.Before(reset) {
+				continue
+			}
+			stale := now.Sub(at) >= planFreshFor
+			if !u.Known || w.UsedPercent > u.Highest {
+				u.Highest, u.Stale = w.UsedPercent, stale
+			}
+			u.Known = true
+		}
+	}
+	for _, r := range p.reports {
+		consider(r.windows, r.at)
+	}
+	for _, acc := range p.accounts {
+		if acc.reading.state == planOK {
+			consider(acc.reading.windows, acc.reading.at)
+		}
+	}
+	return u
+}
