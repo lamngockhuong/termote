@@ -273,14 +273,23 @@ func TestWindowClosingTracedBeforeCancel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	src := string(b)
+	// A Windows checkout may end its lines with CRLF.
+	src := strings.ReplaceAll(string(b), "\r\n", "\n")
 	trace := strings.Index(src, "d.traceWindow(ww, kind)")
 	cancel := strings.Index(src, "ww.RegisterHook(events.Common.WindowClosing")
 	if trace < 0 || cancel < 0 || trace > cancel {
 		t.Fatal("the trace is not set before the closing hook")
 	}
-	fn := src[strings.Index(src, "func (d *desktop) traceWindow("):]
-	fn = fn[:strings.Index(fn, "\n}\n")]
+	start := strings.Index(src, "func (d *desktop) traceWindow(")
+	if start < 0 {
+		t.Fatal("no traceWindow")
+	}
+	fn := src[start:]
+	end := strings.Index(fn, "\n}\n")
+	if end < 0 {
+		t.Fatal("traceWindow has no end")
+	}
+	fn = fn[:end]
 	if !strings.Contains(fn, "w.RegisterHook(events.Common.WindowClosing") || strings.Contains(fn, `{events.Common.WindowClosing, "closing"}`) {
 		t.Fatal("closing is not traced by a hook")
 	}
