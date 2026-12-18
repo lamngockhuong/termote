@@ -306,6 +306,10 @@ export default {
   'shell.machines.open': 'Mở {label}',
   'shell.machines.busy_other': '{count} agent đang chờ bạn hoặc đang chạy',
   'shell.machines.hint': 'Kiểm tra bằng: termote machine status',
+  'shell.machines.retry': 'Thử lại',
+  'shell.machines.retrying': 'Đang thử…',
+  'shell.machines.retryNamed': 'Thử kết nối lại {label} ngay',
+  'shell.machines.retryFailed': 'Không yêu cầu Termote thử lại máy được',
   'shell.machines.update':
     '{label} đang chạy v{version}, đã có bản v{latest}. Mở Cài đặt > Giới thiệu của máy đó',
   'shell.machines.switch': 'Đổi máy',

@@ -108,9 +108,14 @@ Used by the desktop app and by scripts that want to see every question first (`s
 | `offline`      | Anything else, no Termote server running there included                                                                                | `server/machine_conn.go:44`                                                                     |
 
 After a failure the next try waits 5 seconds, doubling up to 5 minutes; requests meanwhile fail at once
-(`server/machine_link.go:45`, `server/machine_link.go:268`). The sidebar shows an unknown status as
-`offline` and, under a machine that cannot be reached, its status and a hint
-(`pwa/src/components/sidebar-machines.tsx:52`, `pwa/src/components/sidebar-machines.tsx:283`).
+(`server/machine_link.go:45`, `server/machine_link.go:277`). A change of status is logged with ssh's
+stderr; the same status again is logged as `still <status>` at most every 10 minutes, and always after a
+retry (`server/machine_link.go:52`, `server/machine_link.go:329`). The sidebar shows an unknown status as
+`offline` and, under a machine that cannot be reached, its status, a hint and a Retry button (none for a
+view-only device); Settings > Machines offers Retry beside a machine not online. Both call
+`POST /api/mux/machines/retry`, which drops the backoff, tries the machine at once (up to 15 s) and
+answers the status it reached (`server/machine_routes.go:162`, `server/machine_routes.go:262`,
+`pwa/src/components/sidebar-machines.tsx:305`, `pwa/src/components/machines-section.tsx:299`).
 
 ### List, status, remove, import
 

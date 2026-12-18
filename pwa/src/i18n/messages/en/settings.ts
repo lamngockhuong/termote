@@ -998,6 +998,9 @@ export default {
     'Other computers this Termote reaches over SSH, listed in the sidebar. Adding one runs your own ssh (your ~/.ssh/config, a jump host too); the app asks before it connects, shows the host key the machine offers, and asks again before it installs anything there.',
   'settings.machines.none': 'No machine yet.',
   'settings.machines.remove': 'Remove',
+  'settings.machines.retryOnline': '{name} is online again.',
+  'settings.machines.retryStill': '{name} is still not reachable: {status}.',
+  'settings.machines.retryFailed': 'Could not retry {name}.',
   'settings.machines.removeNamed': 'Remove {name}',
   'settings.machines.removed': '{name} removed, and Termote’s key with it.',
   'settings.machines.removedKeyKept':

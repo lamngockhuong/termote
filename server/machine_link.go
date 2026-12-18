@@ -46,6 +46,11 @@ var (
 	machineBackoffMax = 5 * time.Minute
 )
 
+// machineRepeatLogEvery bounds how often a machine that keeps failing with
+// the same status writes why to the log: a change of status is always
+// written, and so is the first failure after retryNow.
+var machineRepeatLogEvery = 10 * time.Minute
+
 // machineMaxConns bounds the connections (ssh processes) open to a machine.
 const machineMaxConns = 16
 
@@ -145,10 +150,14 @@ type machineLink struct {
 	// version is the machine's Termote release, from the greeting of the
 	// last connection; "" while it is not online, so a stale one never
 	// shows.
-	version  string
-	backoff  time.Duration
-	nextTry  time.Time
-	checked  bool // health compared since the last failure
+	version string
+	backoff time.Duration
+	nextTry time.Time
+	checked bool // health compared since the last failure
+	// logged is when the last failure was written to the log; logNext
+	// writes the next one whatever its status (a retry asked for).
+	logged   time.Time
+	logNext  bool
 	lastUsed time.Time
 	// active counts the requests and streams forwarded to the machine now:
 	// a machine in use is never idle, even on pooled connections.
@@ -272,9 +281,19 @@ func (l *machineLink) fail(err error, stderr string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	status := machineStatus(err)
-	if status != l.status {
+	now := time.Now()
+	write := true
+	switch {
+	case status != l.status:
 		log.Printf("machine %s: %s", l.rec.Label, status)
+	case l.logNext || now.Sub(l.logged) >= machineRepeatLogEvery:
+		log.Printf("machine %s: still %s", l.rec.Label, status)
+	default:
+		write = false
+	}
+	if write {
 		logSSHStderr(l.rec.Label, stderr)
+		l.logged, l.logNext = now, false
 	}
 	l.status, l.err, l.checked, l.version = status, err, false, ""
 	if l.backoff == 0 {
@@ -305,10 +324,12 @@ func (l *machineLink) onlineVersion() string {
 	return l.version
 }
 
-// retryNow drops the backoff, so the next request tries again.
+// retryNow drops the backoff, so the next request tries again, and has its
+// failure written to the log.
 func (l *machineLink) retryNow() {
 	l.mu.Lock()
 	l.nextTry = time.Time{}
+	l.logNext = true
 	l.mu.Unlock()
 }
 

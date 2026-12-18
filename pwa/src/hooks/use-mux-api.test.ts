@@ -89,6 +89,7 @@ import {
   resizePane,
   restoreFile,
   resumeAgentSession,
+  retryMachine,
   revokeDevice,
   revokeOtherSignins,
   revokeSignin,
@@ -185,6 +186,28 @@ describe('mux API client', () => {
     expect(calls[0].url).toBe('/api/mux/machines')
     mockFetch({ status: 404, body: { error: 'not found' } })
     await expect(fetchMachines()).rejects.toMatchObject({ status: 404 })
+  })
+
+  it("retryMachine asks this server's route, whatever machine is open", async () => {
+    setCurrentMachineForTest('0123456789abcdef')
+    try {
+      const { calls } = mockFetch({ body: { status: 'online' } })
+      expect(await retryMachine('fedcba9876543210')).toBe('online')
+      expect(calls[0].url).toBe('/api/mux/machines/retry')
+      expect(calls[0].init?.method).toBe('POST')
+      expect(JSON.parse(String(calls[0].init?.body))).toEqual({
+        id: 'fedcba9876543210',
+      })
+    } finally {
+      setCurrentMachineForTest('')
+    }
+    mockFetch({ body: {} })
+    expect(await retryMachine('x')).toBe('offline')
+    mockFetch({ status: 404, body: { code: 'machine_unknown', error: 'x' } })
+    await expect(retryMachine('x')).rejects.toMatchObject({
+      status: 404,
+      code: 'machine_unknown',
+    })
   })
 
   it("fetchSettingsProposal reads this server's, whatever machine is open", async () => {

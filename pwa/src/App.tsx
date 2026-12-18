@@ -140,6 +140,7 @@ import {
   onViewOnlyRefusal,
   RequestError,
   type ResumeWhere,
+  retryMachine,
   runMuxUpdate,
   runTermoteUpdate,
   type SetupRunRef,
@@ -192,6 +193,7 @@ import {
 } from './utils/deep-link'
 import { isDesktop } from './utils/desktop'
 import { onDesktopProgress } from './utils/desktop-progress'
+import { machinesChanged } from './utils/desktop-tools'
 import { APP_UPDATE_CODES, askAppUpdate } from './utils/desktop-update'
 import {
   type DesktopWindowResult,
@@ -467,22 +469,6 @@ export default function App({
     },
     [showToast, t, reportWindow],
   )
-  const machinesSection = (
-    <>
-      <SidebarMachines
-        machines={machines}
-        current={currentMachine()}
-        onSelect={switchMachine}
-        onOpenWindow={otherWindows ? openMachineWindow : undefined}
-        onOpenUpdates={(id) =>
-          id === currentMachine()
-            ? openSettings('about')
-            : switchMachine(id, SETTINGS_UPDATES_HASH)
-        }
-      />
-      <MachineListHeading machines={machines} current={currentMachine()} />
-    </>
-  )
   const {
     isVisible: keyboardVisible,
     keyboardHeight,
@@ -579,6 +565,37 @@ export default function App({
   }
   // The server refuses every write of a view-only device; the UI hides them.
   const readOnly = readOnlyProp || mux.caps.role === 'view'
+  // A machine offline or refused is tried again at once (the server drops
+  // its backoff); the list is read again for the status it reached
+  const retryMachineNow = useCallback(
+    async (id: string) => {
+      try {
+        await retryMachine(id)
+      } catch (err) {
+        if (!(err instanceof RequestError && err.code === 'view_only'))
+          showToast(t('shell.machines.retryFailed'), 'danger')
+      }
+      machinesChanged()
+    },
+    [showToast, t],
+  )
+  const machinesSection = (
+    <>
+      <SidebarMachines
+        machines={machines}
+        current={currentMachine()}
+        onSelect={switchMachine}
+        onOpenWindow={otherWindows ? openMachineWindow : undefined}
+        onOpenUpdates={(id) =>
+          id === currentMachine()
+            ? openSettings('about')
+            : switchMachine(id, SETTINGS_UPDATES_HASH)
+        }
+        onRetry={readOnly ? undefined : retryMachineNow}
+      />
+      <MachineListHeading machines={machines} current={currentMachine()} />
+    </>
+  )
   // The Places, read once: a root found by a search or a file opened
   // lately opens the Place it is the root of
   usePlaces(!readOnly && !!mux.caps.places)

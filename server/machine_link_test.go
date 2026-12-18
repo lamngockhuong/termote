@@ -416,3 +416,43 @@ func TestMachineLinkResponseHeaderWait(t *testing.T) {
 		}
 	}
 }
+
+// A machine that keeps failing with the same status writes why to the log
+// at most once per machineRepeatLogEvery, and at once after a retry.
+func TestMachineLinkRepeatedFailureLog(t *testing.T) {
+	logs := captureLog(t)
+	d := &fakeDialer{t: t, v: apiVersion, err: errMachineOffline, stderr: "no greeting from the bridge in time"}
+	l := newMachineLink(testMachine("0123456789abcdef", "Box", "box"), d)
+	again := func() {
+		l.mu.Lock()
+		l.nextTry = time.Time{}
+		l.mu.Unlock()
+		l.dial(context.Background())
+	}
+	again()
+	if out := logs.String(); !strings.Contains(out, "machine Box: offline") || !strings.Contains(out, "ssh: no greeting") {
+		t.Fatalf("first failure:\n%s", out)
+	}
+	logs.Reset()
+	again()
+	if logs.Len() != 0 {
+		t.Errorf("a repeated failure logged at once:\n%s", logs)
+	}
+	l.mu.Lock()
+	l.logged = time.Now().Add(-machineRepeatLogEvery)
+	l.mu.Unlock()
+	again()
+	if out := logs.String(); !strings.Contains(out, "machine Box: still offline") || !strings.Contains(out, "ssh: no greeting") {
+		t.Errorf("after machineRepeatLogEvery:\n%s", out)
+	}
+	logs.Reset()
+	again()
+	if logs.Len() != 0 {
+		t.Errorf("logged again within machineRepeatLogEvery:\n%s", logs)
+	}
+	l.retryNow()
+	l.dial(context.Background())
+	if out := logs.String(); !strings.Contains(out, "machine Box: still offline") {
+		t.Errorf("a retry's failure was not logged:\n%s", out)
+	}
+}

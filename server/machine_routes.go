@@ -154,6 +154,17 @@ func (p *machinePoller) poll(ctx context.Context, l *machineLink) {
 	}
 }
 
+// machineRetryBody bounds the body of a retry: one machine id.
+const machineRetryBody = 1 << 10
+
+// retry tries machine l at once, its backoff dropped, and keeps the
+// machines polled as a listing would: the status it reaches is the answer.
+func (p *machinePoller) retry(ctx context.Context, l *machineLink) {
+	l.retryNow()
+	p.touch()
+	p.poll(ctx, l)
+}
+
 func (p *machinePoller) drop(id string) {
 	p.mu.Lock()
 	delete(p.last, id)
@@ -247,6 +258,28 @@ func registerMachineRoutes(mux *http.ServeMux, agent *agentAPI, poller *machineP
 			}
 		}
 		jsonOK(w, map[string]any{"machines": len(keep)})
+	})
+	mux.HandleFunc("/api/mux/machines/retry", func(w http.ResponseWriter, r *http.Request) {
+		if !requireMethod(w, r, http.MethodPost) {
+			return
+		}
+		var in struct {
+			ID string `json:"id"`
+		}
+		if !requireWriteRole(w, r) || !decodeJSONMax(w, r, &in, machineRetryBody) {
+			return
+		}
+		var l *machineLink
+		if agent.machines != nil && poller != nil {
+			l = agent.machines.link(in.ID)
+		}
+		if l == nil {
+			writeCoded(w, errMachineUnknown)
+			return
+		}
+		poller.retry(r.Context(), l)
+		status, _ := l.state()
+		jsonOK(w, map[string]any{"status": status})
 	})
 	registerMachineProxy(mux, agent, fwd, allowed, proxyHeader)
 }

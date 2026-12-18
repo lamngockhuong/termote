@@ -975,6 +975,9 @@ export default {
     'Các máy khác mà Termote này kết nối qua SSH, hiện ở thanh bên. Thêm máy sẽ dùng chính lệnh ssh của bạn (theo ~/.ssh/config, kể cả jump host); ứng dụng hỏi trước khi kết nối, cho bạn xem host key của máy, và hỏi lại trước khi cài bất cứ thứ gì lên đó.',
   'settings.machines.none': 'Chưa có máy nào.',
   'settings.machines.remove': 'Xóa',
+  'settings.machines.retryOnline': '{name} đã trực tuyến trở lại.',
+  'settings.machines.retryStill': 'Vẫn chưa kết nối được {name}: {status}.',
+  'settings.machines.retryFailed': 'Không thử lại {name} được.',
   'settings.machines.removeNamed': 'Xóa {name}',
   'settings.machines.removed':
     'Đã xóa {name} và gỡ khóa của Termote trên máy đó.',

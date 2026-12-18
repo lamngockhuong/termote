@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MachineInfo } from '../hooks/use-mux-api'
 import type { LatestRelease } from '../hooks/use-update-check'
@@ -115,6 +115,47 @@ describe('SidebarMachines', () => {
     expect(
       screen.queryByRole('button', { name: 'This machine' }),
     ).not.toBeInTheDocument()
+  })
+
+  it('retries a machine that failed, one try at a time', async () => {
+    let done: () => void = () => {}
+    const onRetry = vi.fn(() => new Promise<void>((r) => (done = r)))
+    const machines: MachineInfo[] = [
+      BOX,
+      { id: '1123456789abcdef', label: 'Pi', status: 'offline' },
+    ]
+    const { rerender } = render(
+      <SidebarMachines machines={machines} current="" onSelect={vi.fn()} />,
+    )
+    // Without onRetry (view-only), no button
+    expect(screen.queryByRole('button', { name: /again now/ })).toBeNull()
+    rerender(
+      <SidebarMachines
+        machines={machines}
+        current=""
+        onSelect={vi.fn()}
+        onRetry={onRetry}
+      />,
+    )
+    // An online machine has none
+    expect(
+      screen.queryByRole('button', { name: 'Try connecting to Box again now' }),
+    ).toBeNull()
+    const button = screen.getByRole('button', {
+      name: 'Try connecting to Pi again now',
+    })
+    expect(button).toHaveTextContent('Retry')
+    fireEvent.click(button)
+    expect(onRetry).toHaveBeenCalledWith('1123456789abcdef')
+    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('aria-busy', 'true')
+    expect(button).toHaveTextContent('Retrying…')
+    // A second click while it runs asks nothing more
+    fireEvent.click(button)
+    expect(onRetry).toHaveBeenCalledTimes(1)
+    await act(async () => done())
+    expect(button).toBeEnabled()
+    expect(button).toHaveTextContent('Retry')
   })
 
   it('opens another machine in a new window, never the one open', () => {

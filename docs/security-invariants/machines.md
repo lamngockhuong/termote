@@ -292,6 +292,13 @@ Part of the [security invariants](README.md): other Termote servers reached over
   path. The snapshot carries `machines: [{id, label, status}]` and `caps.machines`. Listing keeps
   every machine's snapshot polled (`peek=1`, as view) every 5 s (Windows 15 s) for 60 s, or always
   with Web Push; a failed poll only changes the machine's status. `POST /api/mux/machines/reload` is
-  the local socket's only (403 `cli_only` otherwise, with or without sign-in). Web Push events of a
+  the local socket's only (403 `cli_only` otherwise, with or without sign-in). `POST
+  /api/mux/machines/retry` (`writeGuard`'s same-site JSON, `requireWriteRole`, a 1 KiB body `{id}`) only
+  drops a stored machine's backoff and tries it once, as the poller would (the view role, the snapshot
+  route): it names no alias, user or path, adds or changes no machine, and answers `{status}` only, an
+  unknown id 404 `machine_unknown`; it is this server's own route, never forwarded to a machine
+  (`machineRouteRe`). ssh's stderr goes to the log only (`logSSHStderr`), on a change of status, at most
+  every 10 minutes while it stays, and after a retry (`TestMachineRetryRoute`,
+  `TestMachineLinkRepeatedFailureLog`). Web Push events of a
   machine's agents go to this server's subscriptions with `machineId` (panes keyed `<id>/<paneKey>`,
   the topic too)
