@@ -1021,10 +1021,29 @@ vi.mock('./components/about-modal', () => ({
 }))
 
 vi.mock('./components/help-modal', () => ({
-  HelpModal: ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) =>
+  HelpModal: ({
+    isOpen,
+    onClose,
+    initialTab,
+    commands,
+    onOpenShortcutSettings,
+  }: {
+    isOpen: boolean
+    onClose: () => void
+    initialTab?: string
+    commands?: unknown[]
+    onOpenShortcutSettings?: () => void
+  }) =>
     isOpen ? (
-      <div data-testid="help-modal">
+      <div
+        data-testid="help-modal"
+        data-initial-tab={initialTab ?? ''}
+        data-commands={commands ? 'yes' : 'no'}
+      >
         <button onClick={onClose}>CloseHelp</button>
+        {onOpenShortcutSettings && (
+          <button onClick={onOpenShortcutSettings}>ChangeKeys</button>
+        )}
       </div>
     ) : null,
 }))
@@ -2014,6 +2033,46 @@ describe('App', () => {
     await waitFor(() => screen.getByRole('button', { name: 'Help' }))
     fireEvent.click(screen.getByRole('button', { name: 'Help' }))
     expect(screen.getByTestId('help-modal')).toBeInTheDocument()
+  })
+
+  it('opens help on its Shortcuts tab on ?', async () => {
+    render(<App />)
+    await waitFor(() => screen.getByRole('button', { name: 'Help' }))
+    fireEvent.keyDown(document.body, { key: '?', shiftKey: true })
+    expect(screen.getByTestId('help-modal')).toHaveAttribute(
+      'data-initial-tab',
+      'shortcuts',
+    )
+    // Without a fine pointer: only the fixed keys, nothing to change
+    expect(screen.getByTestId('help-modal')).toHaveAttribute(
+      'data-commands',
+      'no',
+    )
+    expect(screen.queryByRole('button', { name: 'ChangeKeys' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'CloseHelp' }))
+    // The menu opens it on the tab shown last
+    fireEvent.click(screen.getByRole('button', { name: 'Help' }))
+    expect(screen.getByTestId('help-modal')).toHaveAttribute(
+      'data-initial-tab',
+      '',
+    )
+  })
+
+  it('opens Settings > Shortcuts from the help on a desktop', async () => {
+    mockFinePointer.mockReturnValue(true)
+    render(<App />)
+    await waitFor(() => screen.getByRole('button', { name: 'Help' }))
+    fireEvent.keyDown(document.body, { key: '?', shiftKey: true })
+    expect(screen.getByTestId('help-modal')).toHaveAttribute(
+      'data-commands',
+      'yes',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'ChangeKeys' }))
+    expect(screen.queryByTestId('help-modal')).not.toBeInTheDocument()
+    expect(screen.getByTestId('settings-modal')).toHaveAttribute(
+      'data-initial-group',
+      'shortcuts',
+    )
   })
 
   it('closes help modal', async () => {

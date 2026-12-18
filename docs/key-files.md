@@ -60,6 +60,10 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/utils/shortcuts.ts`                      | Key chords: parse, show, refused keys, the keymap                   |
 | `pwa/src/hooks/use-shortcuts.ts`                  | Saved keys, the one key listener, keys taken in the terminal        |
 | `pwa/src/components/shortcuts-section.tsx`        | Settings > Shortcuts: change, remove, reset keys                    |
+| `pwa/src/components/help-shortcuts.tsx`           | Usage Guide > Shortcuts: every key, read only; `?` opens it         |
+| `pwa/src/utils/shortcut-guide.ts`                 | What that tab lists: commands with their keys, then fixed keys      |
+| `pwa/src/utils/fixed-shortcuts.ts`                | The keys no setting changes, by area, each with its docs section    |
+| `pwa/src/utils/editor-shortcuts.ts`               | The editor's keymaps, and its key list made from them               |
 | `pwa/src/components/brand-mark.tsx`               | Prompt Owl symbol inline (sidebar, header when collapsed)           |
 | `pwa/src/components/session-switcher-chip.tsx`    | Mobile header chip that opens the sessions sheet                    |
 | `pwa/src/utils/reorder.ts`                        | Move up/down and drop indexes, groups that can move                 |

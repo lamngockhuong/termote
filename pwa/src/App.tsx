@@ -43,7 +43,7 @@ import {
   groupNoun as groupNounOf,
 } from './components/group-dialog'
 import { HeaderStatusMenu } from './components/header-status-menu'
-import { HelpModal } from './components/help-modal'
+import { HelpModal, type TabId as HelpTab } from './components/help-modal'
 import { HeaderHostChip } from './components/host-chip'
 import { KeyboardToolbar } from './components/keyboard-toolbar'
 import { LanguageNotice } from './components/language-notice'
@@ -124,6 +124,7 @@ import { useFontSize } from './hooks/use-font-size'
 import { useFullscreen } from './hooks/use-fullscreen'
 import { useGestures } from './hooks/use-gestures'
 import { openChangeFromLink } from './hooks/use-git-changes'
+import { useHelpKey } from './hooks/use-help-key'
 import { useHiddenWorkspaces } from './hooks/use-hidden-workspaces'
 import {
   dropStaleViewerEntry,
@@ -380,6 +381,8 @@ export default function App({
   // The session history open, on a pane
   const [historyTarget, setHistoryTarget] = useState<HistoryTarget | null>(null)
   const [helpOpen, setHelpOpen] = useState(false)
+  // The tab ? opens the guide on; the menu opens it on the tab shown last
+  const [helpTab, setHelpTab] = useState<HelpTab>()
   const [settingsOpen, setSettingsOpen] = useState(false)
   // Group Settings opens at; About's "Check for updates" asks for Updates
   const [settingsGroup, setSettingsGroup] = useState<SettingsGroupId>()
@@ -2714,6 +2717,16 @@ export default function App({
     ],
   )
   useShortcutDispatcher(commands, desktop)
+  // ? lists every key, in the guide's Shortcuts tab
+  useHelpKey(() => {
+    setHelpTab('shortcuts')
+    setHelpOpen(true)
+  })
+  const openShortcutSettings = () => {
+    setHelpOpen(false)
+    setHelpTab(undefined)
+    openSettings('shortcuts')
+  }
   const keymap = useKeymap(commands)
   const paletteKey = keymap.byId['palette.commands']?.key
   const quickOpenKey = keymap.byId['palette.quickOpen']?.key
@@ -3803,9 +3816,15 @@ export default function App({
       />
       <HelpModal
         isOpen={helpOpen}
-        onClose={() => setHelpOpen(false)}
+        onClose={() => {
+          setHelpOpen(false)
+          setHelpTab(undefined)
+        }}
         copyModeSupported={copyModeSupported}
         gesturesSupported={isMobile}
+        commands={desktop ? commands : undefined}
+        onOpenShortcutSettings={desktop ? openShortcutSettings : undefined}
+        initialTab={helpTab}
       />
       <SettingsModal
         isOpen={settingsOpen}
