@@ -3,10 +3,15 @@ import { expect, type Page, test } from './fixtures'
 // The Usage Guide's Shortcuts tab on a desktop: every key of the app, the
 // ones changed in Settings > Shortcuts marked, read only
 
-const waitForTerminal = (page: Page) =>
-  page.waitForSelector('[data-testid="terminal-view"] .xterm', {
+const rows = (page: Page) => page.locator('[data-testid="terminal-view"] .xterm-rows')
+
+// Keys typed before the stream opens are dropped: wait for the prompt
+const waitForTerminal = async (page: Page) => {
+  await page.waitForSelector('[data-testid="terminal-view"] .xterm', {
     timeout: 10000,
   })
+  await expect(rows(page)).toHaveText(/\S/, { timeout: 15000 })
+}
 
 const openFromMenu = async (page: Page, item: string) => {
   await page.getByRole('button', { name: 'More' }).click()
@@ -67,9 +72,8 @@ test.describe('shortcuts in the usage guide', () => {
   })
 
   test('? typed in the terminal stays the terminal’s', async ({ page }) => {
-    const rows = page.locator('[data-testid="terminal-view"] .xterm-rows')
     // The prompt line ends with the ? typed, nothing after it
-    const typed = async () => /\$ \?\s*$/m.test(await rows.innerText())
+    const typed = async () => /\$ \?\s*$/m.test(await rows(page).innerText())
     await page.locator('[data-testid="terminal-view"] .xterm-helper-textarea').focus()
     await page.keyboard.press('Shift+Slash')
     await expect.poll(typed, { timeout: 10000 }).toBe(true)

@@ -105,4 +105,27 @@ describe('opensShortcuts', () => {
     document.body.innerHTML = '<dialog open></dialog>'
     expect(opensShortcuts(event({}))).toBe(false)
   })
+
+  // jsdom lays nothing out: a box stands for an element on screen
+  const onScreen = (el: Element) => {
+    el.getClientRects = () =>
+      [new DOMRect(0, 0, 10, 10)] as unknown as DOMRectList
+  }
+
+  it.each(['dialog', 'alertdialog'])(
+    'leaves ? while a %s popover is on screen, the focus out of it',
+    (role) => {
+      document.body.innerHTML = `<button id="t"></button><div role="${role}"></div>`
+      onScreen(document.querySelector('[role]') as Element)
+      const target = document.getElementById('t') as Element
+      expect(opensShortcuts(event({}, target))).toBe(false)
+    },
+  )
+
+  it('takes ? with a dialog popover hidden or inert', () => {
+    document.body.innerHTML =
+      '<div role="dialog" style="display:none"></div><div inert><div role="alertdialog" id="d"></div></div>'
+    onScreen(document.getElementById('d') as Element)
+    expect(opensShortcuts(event({}))).toBe(true)
+  })
 })
