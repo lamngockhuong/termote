@@ -16,11 +16,13 @@ import {
   Languages,
   TextSelect,
 } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
+import type { AppCommand } from '../utils/app-commands'
 import { APP_INFO } from '../utils/app-info'
 import { AgentStatusBadge } from './agent-status-badge'
+import { HelpShortcuts } from './help-shortcuts'
 import { FOCUS_RING } from './ui/button'
 import { SegmentedControl } from './ui/segmented-control'
 import { Sheet } from './ui/sheet'
@@ -33,9 +35,16 @@ interface Props {
   // The touch gestures exist only in the phone layout (the gesture overlay);
   // false hides their tab, as on a desktop browser or the desktop app.
   gesturesSupported?: boolean
+  // The commands of Settings > Shortcuts, listed with their keys in the
+  // Shortcuts tab; without them it lists only the fixed keys
+  commands?: AppCommand[]
+  // Opens Settings > Shortcuts (closing this guide)
+  onOpenShortcutSettings?: () => void
+  // The tab shown each time the guide opens; the last one shown otherwise
+  initialTab?: TabId
 }
 
-type TabId = 'gestures' | 'tmux' | 'toolbar'
+export type TabId = 'gestures' | 'shortcuts' | 'tmux' | 'toolbar'
 
 // A key drawn as it is typed (a keycap, an icon), or named in words
 type GuideKey = { key: ReactNode } | { keyLabel: MessageKey }
@@ -250,8 +259,10 @@ const TMUX_GUIDE: GuideSection[] = [
   },
 ]
 
+// The Shortcuts tab comes first on a desktop, where Gestures is hidden
 const TABS: { id: TabId; labelKey: MessageKey }[] = [
   { id: 'gestures', labelKey: 'help.tab.gestures' },
+  { id: 'shortcuts', labelKey: 'help.tab.shortcuts' },
   { id: 'toolbar', labelKey: 'help.tab.toolbar' },
   { id: 'tmux', labelKey: 'help.tab.tmux' },
 ]
@@ -261,10 +272,16 @@ export function HelpModal({
   onClose,
   copyModeSupported = true,
   gesturesSupported = true,
+  commands,
+  onOpenShortcutSettings,
+  initialTab,
 }: Props) {
   const { t } = useT()
-  const firstTab: TabId = gesturesSupported ? 'gestures' : 'toolbar'
-  const [activeTab, setActiveTab] = useState<TabId>(firstTab)
+  const firstTab: TabId = gesturesSupported ? 'gestures' : 'shortcuts'
+  const [activeTab, setActiveTab] = useState<TabId>(initialTab ?? firstTab)
+  useEffect(() => {
+    if (isOpen && initialTab) setActiveTab(initialTab)
+  }, [isOpen, initialTab])
   const tabs = TABS.filter(
     (tab) =>
       (copyModeSupported || tab.id !== 'tmux') &&
@@ -277,6 +294,8 @@ export function HelpModal({
 
   const getGuide = (): GuideSection[] => {
     switch (shownTab) {
+      case 'shortcuts':
+        return []
       case 'gestures':
         return GESTURES_GUIDE
       case 'toolbar':
@@ -304,6 +323,12 @@ export function HelpModal({
           value={shownTab}
           onChange={setActiveTab}
         />
+        {shownTab === 'shortcuts' && (
+          <HelpShortcuts
+            commands={commands}
+            onOpenSettings={onOpenShortcutSettings}
+          />
+        )}
         {getGuide().map((section) => (
           <section key={section.title}>
             <h3 className="m-0 mb-2 font-label text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">

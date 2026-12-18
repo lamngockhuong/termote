@@ -635,12 +635,13 @@ test.describe('help sheet', () => {
     await expect(page.getByRole('dialog', { name: 'Usage Guide' })).toBeVisible()
   })
 
-  test('opens on the toolbar keys, with no touch gestures on a desktop layout', async ({ page }) => {
+  test('opens on the shortcuts, with no touch gestures on a desktop layout', async ({ page }) => {
     const dialog = page.getByRole('dialog')
-    await expect(dialog.getByRole('radio', { name: 'Toolbar' })).toBeChecked()
+    await expect(dialog.getByRole('radio', { name: 'Shortcuts' })).toBeChecked()
     await expect(dialog.getByRole('radio', { name: 'Gestures' })).toHaveCount(0)
-    await expect(dialog).toContainText('Ctrl')
     await expect(dialog).not.toContainText('Swipe')
+    await dialog.getByRole('radio', { name: 'Toolbar' }).click()
+    await expect(dialog).toContainText('Ctrl')
   })
 
   test('closes on the close button', async ({ page }) => {

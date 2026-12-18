@@ -1,22 +1,10 @@
-import {
-  defaultKeymap,
-  history,
-  historyKeymap,
-  indentWithTab,
-  isolateHistory,
-} from '@codemirror/commands'
+import { history, isolateHistory } from '@codemirror/commands'
 import {
   bracketMatching,
   indentOnInput,
   indentUnit,
 } from '@codemirror/language'
-import {
-  gotoLine,
-  highlightSelectionMatches,
-  openSearchPanel,
-  search,
-  searchKeymap,
-} from '@codemirror/search'
+import { highlightSelectionMatches, search } from '@codemirror/search'
 import {
   Annotation,
   Compartment,
@@ -51,6 +39,10 @@ import {
   definitionModifier,
   defLangOf,
 } from '../utils/definition-langs'
+import {
+  CODEMIRROR_KEYMAP,
+  TERMOTE_EDITOR_KEYMAP,
+} from '../utils/editor-shortcuts'
 import type { LineMark } from '../utils/file-position'
 import { HIGHLIGHT_MAX_LINE } from '../utils/highlight'
 import { languageFor } from '../utils/highlight-langs'
@@ -112,13 +104,6 @@ export interface CodeEditorProps {
 
 // Marks a change made from the props, which onChange is not told about
 const external = Annotation.define<boolean>()
-
-// Ctrl+H opens the search panel with its replace field focused
-function openReplace(view: EditorView): boolean {
-  openSearchPanel(view)
-  view.dom.querySelector<HTMLInputElement>('.cm-search [name=replace]')?.focus()
-  return true
-}
 
 type VimModule = typeof import('@replit/codemirror-vim')
 
@@ -344,21 +329,8 @@ export default function CodeEditor({
       highlightActiveLine(),
       highlightSelectionMatches(),
       search({ top: true }),
-      // The real Ctrl key on every system: Cmd+G stays find next on macOS
-      // and Cmd+H hides the browser there
-      Prec.high(
-        keymap.of([
-          { key: 'Ctrl-g', run: gotoLine, preventDefault: true },
-          { key: 'Ctrl-h', run: openReplace, preventDefault: true },
-          { mac: 'Mod-Alt-f', run: openReplace, preventDefault: true },
-        ]),
-      ),
-      keymap.of([
-        ...searchKeymap,
-        ...historyKeymap,
-        ...defaultKeymap,
-        indentWithTab,
-      ]),
+      Prec.high(keymap.of(TERMOTE_EDITOR_KEYMAP)),
+      keymap.of(CODEMIRROR_KEYMAP),
       EditorView.domEventHandlers({
         paste: (e, v) => {
           const paste = latest.current.onPasteImage

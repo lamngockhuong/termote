@@ -34,11 +34,12 @@ const ENGLISH = [
 
 // Each text, label, title and placeholder on screen equal to an English
 // message; the terminal, the agent's conversation and a file's content are
-// what the pane holds, not the app's words
+// what the pane holds, not the app's words, and a key cap shows the key's
+// own name (End, Delete) in every language
 async function englishLeft(page: Page): Promise<string[]> {
   const shown = await page.evaluate(() => {
     const skip = (el: Element | null) =>
-      !!el?.closest('.xterm, [data-testid="terminal-view"], [role="log"], .cm-editor, pre, code')
+      !!el?.closest('.xterm, [data-testid="terminal-view"], [role="log"], .cm-editor, pre, code, kbd')
     const out: string[] = []
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {

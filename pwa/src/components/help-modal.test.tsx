@@ -130,7 +130,7 @@ describe('HelpModal', () => {
     expect(screen.getByText('Touch Gestures')).toBeInTheDocument()
   })
 
-  it('hides the Gestures tab and opens on Toolbar without the touch layout', () => {
+  it('hides the Gestures tab and opens on Shortcuts without the touch layout', () => {
     render(
       <HelpModal isOpen={true} onClose={vi.fn()} gesturesSupported={false} />,
     )
@@ -138,11 +138,77 @@ describe('HelpModal', () => {
       screen.queryByRole('radio', { name: 'Gestures' }),
     ).not.toBeInTheDocument()
     expect(screen.queryByText('Touch Gestures')).not.toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: 'Toolbar' })).toBeChecked()
-    expect(screen.getByRole('radio', { name: 'tmux' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Shortcuts' })).toBeChecked()
+    expect(
+      screen
+        .getAllByRole('radio')
+        .map((r) => r.getAttribute('aria-label') ?? r.textContent),
+    ).toEqual(['Shortcuts', 'Toolbar', 'tmux'])
   })
 
-  it('falls back to Toolbar when the open tabs go away without gestures', () => {
+  it('puts Shortcuts after Gestures on a touch device', () => {
+    render(<HelpModal isOpen={true} onClose={vi.fn()} />)
+    expect(screen.getByRole('radio', { name: 'Gestures' })).toBeChecked()
+    expect(
+      screen
+        .getAllByRole('radio')
+        .map((r) => r.getAttribute('aria-label') ?? r.textContent),
+    ).toEqual(['Gestures', 'Shortcuts', 'Toolbar', 'tmux'])
+  })
+
+  it('opens on the tab asked for each time it opens', () => {
+    const { rerender } = render(
+      <HelpModal isOpen={true} onClose={vi.fn()} initialTab="shortcuts" />,
+    )
+    expect(screen.getByRole('radio', { name: 'Shortcuts' })).toBeChecked()
+    expect(
+      screen.getByRole('searchbox', { name: 'Filter shortcuts' }),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Toolbar'))
+    rerender(
+      <HelpModal isOpen={false} onClose={vi.fn()} initialTab="shortcuts" />,
+    )
+    rerender(
+      <HelpModal isOpen={true} onClose={vi.fn()} initialTab="shortcuts" />,
+    )
+    expect(screen.getByRole('radio', { name: 'Shortcuts' })).toBeChecked()
+  })
+
+  it('keeps the tab shown last without a tab asked for', () => {
+    const { rerender } = render(<HelpModal isOpen={true} onClose={vi.fn()} />)
+    fireEvent.click(screen.getByText('Toolbar'))
+    rerender(<HelpModal isOpen={false} onClose={vi.fn()} />)
+    rerender(<HelpModal isOpen={true} onClose={vi.fn()} />)
+    expect(screen.getByRole('radio', { name: 'Toolbar' })).toBeChecked()
+  })
+
+  it('lists the commands and opens their settings from the Shortcuts tab', () => {
+    const onOpen = vi.fn()
+    render(
+      <HelpModal
+        isOpen={true}
+        onClose={vi.fn()}
+        gesturesSupported={false}
+        commands={[
+          {
+            id: 'app.about',
+            title: 'tasks.command.about',
+            category: 'tasks.category.app',
+            defaultKey: 'F1',
+            run: vi.fn(),
+          },
+        ]}
+        onOpenShortcutSettings={onOpen}
+      />,
+    )
+    expect(screen.getByText('About Termote')).toBeInTheDocument()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Change keys in Settings' }),
+    )
+    expect(onOpen).toHaveBeenCalledTimes(1)
+  })
+
+  it('falls back to Shortcuts when the open tabs go away without gestures', () => {
     const { rerender } = render(<HelpModal isOpen={true} onClose={vi.fn()} />)
     rerender(
       <HelpModal
@@ -152,7 +218,7 @@ describe('HelpModal', () => {
         copyModeSupported={false}
       />,
     )
-    expect(screen.getByRole('radio', { name: 'Toolbar' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Shortcuts' })).toBeChecked()
     expect(screen.queryByText('Touch Gestures')).not.toBeInTheDocument()
   })
 
