@@ -12,7 +12,8 @@ import { expect, test } from './fixtures'
 // adds a question, over the server's local socket, so the spec posts there
 // itself (<TERMOTE_E2E_STATE>/termote/run/<port>.sock, the server's own
 // XDG_STATE_HOME) naming the stand-in's pane; the answers go through the
-// PWA, as do the dismissals. Only a native server (a saved config) opens that socket, so the spec
+// PWA, as do the dismissals: the server records each, then types it into
+// the stand-in's box. Only a native server (a saved config) opens that socket, so the spec
 // runs only with TERMOTE_E2E_ASKS=1: CI sets it in the machines job, against
 // that job's native server. The server's other answers are
 // the Go tests'.
@@ -144,7 +145,7 @@ test.describe('orchestrator questions', () => {
     await expect(card).toContainText(`Which parser? ${tag}`)
     await card.getByRole('button', { name: 'Beta' }).click()
     await expect(card).toHaveCount(0)
-    await expect.poll(() => transcriptText(claudeDir), { timeout: 15_000 }).toContain(`Answer to ${id} (choice 2): Beta`)
+    await expect.poll(() => transcriptText(claudeDir), { timeout: 15_000 }).toContain(`${id} answered in the PWA (choice 2): Beta`)
   })
 
   test('an answer in words reaches the orchestrator', async ({ page }) => {
@@ -155,10 +156,10 @@ test.describe('orchestrator questions', () => {
     await card.getByRole('textbox', { name: `Your answer to ${id}` }).fill('parse-v2')
     await card.getByRole('button', { name: `Send the answer to ${id}` }).click()
     await expect(card).toHaveCount(0)
-    await expect.poll(() => transcriptText(claudeDir), { timeout: 15_000 }).toContain(`Answer to ${id}: parse-v2`)
+    await expect.poll(() => transcriptText(claudeDir), { timeout: 15_000 }).toContain(`${id} answered in the PWA: parse-v2`)
   })
 
-  test('a draft in the orchestrator box is never replaced', async ({ page }) => {
+  test('a draft in the orchestrator box is never replaced: the answer is kept', async ({ page }) => {
     test.setTimeout(60_000)
     const id = await ask(`Keep the old API? ${tag}`)
     tmux('set-buffer', '-b', 'e2e-asks', 'half typed')
@@ -167,14 +168,19 @@ test.describe('orchestrator questions', () => {
     const card = waiting(page).getByRole('article', { name: id })
     await card.getByRole('textbox', { name: `Your answer to ${id}` }).fill('yes')
     await card.getByRole('button', { name: `Send the answer to ${id}` }).click()
-    await expect(card.getByRole('alert')).toHaveText("The terminal's input box already holds text; send or clear it there")
-    await expect(card).toBeVisible()
-    expect(transcriptText(claudeDir)).not.toContain(`Answer to ${id}`)
+    // Recorded, and listed until it is typed in
+    await expect(card).toHaveCount(0)
+    await expect(waiting(page).getByRole('status')).toHaveText('Answer kept; it is typed in for the agent once it is at rest')
+    await expect(waiting(page).getByTestId('ask-delivery').filter({ hasText: id })).toBeVisible()
+    const list = await overSocket(port, '/api/mux/asks?state=open&delivery=1')
+    expect(list.body.asks?.find((q) => q.id === id)).toMatchObject({ state: 'answered', answeredBy: 'pwa' })
+    expect(transcriptText(claudeDir)).not.toContain(`${id} answered`)
+    expect(tmux('capture-pane', '-p', '-t', pane)).toContain('half typed')
     // Ctrl+C clears the stand-in's box
     tmux('send-keys', '-t', pane, 'C-c')
   })
 
-  test('a dismissal asks first, then takes the question off without typing', async ({ page }) => {
+  test('a dismissal asks first, then takes the question off and tells the orchestrator', async ({ page }) => {
     test.setTimeout(60_000)
     const id = await ask(`Rename the package? ${tag}`, ['Yes', 'No'])
     await openPlan(page)
@@ -183,7 +189,7 @@ test.describe('orchestrator questions', () => {
     // Cancelled: the question stays, its answer offered again
     await card.getByRole('button', { name: `Dismiss ${id}` }).click()
     const confirm = card.getByRole('group', { name: `Dismiss ${id}` })
-    await expect(confirm).toContainText(`Dismiss ${id}? The orchestrator is told you chose not to answer it.`)
+    await expect(confirm).toContainText(`Dismiss ${id}? The agent that asked is told you chose not to answer it.`)
     await expect(card.getByRole('button', { name: 'Yes' })).toBeDisabled()
     await confirm.getByRole('button', { name: 'Cancel' }).click()
     await expect(confirm).toHaveCount(0)
@@ -196,9 +202,10 @@ test.describe('orchestrator questions', () => {
     // The server keeps it dismissed, for wait --mine to report
     const list = await overSocket(port, '/api/mux/asks')
     expect(list.body.asks?.find((q) => q.id === id)).toMatchObject({ state: 'dismissed', answeredBy: 'pwa' })
-    // Nothing reached the orchestrator's input box
-    expect(transcriptText(claudeDir)).not.toContain(`Answer to ${id}`)
-    expect(tmux('capture-pane', '-p', '-t', pane)).not.toContain(id)
+    // The orchestrator is told not to ask it again
+    await expect
+      .poll(() => transcriptText(claudeDir), { timeout: 15_000 })
+      .toContain(`${id} dismissed in the PWA: the user chose not to answer it; do not ask it again`)
   })
 
   test('text that looks like markup shows as it is', async ({ page }) => {
