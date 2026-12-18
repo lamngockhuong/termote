@@ -257,11 +257,27 @@ evidence even on Windows, where a release build has no console:
 
 Past 1 MB the log becomes `desktop.log.1` (one older file is kept); a crash writes its trace to `crash.txt`
 there (past 1 MB it becomes `crash.txt.1` at the next start; Settings names the file that holds a trace). Settings > Desktop app > Desktop app log shows the log (read by the app itself, so it keeps working if
-the server stops answering), and can follow it, save it, and open the folder. While the window shows the offline
-page, which has no Settings, the menu's **Open Logs Folder** opens the folder. The log holds the app's
-own lines and Wails' warnings and errors, never a password, a token, a URL, a path under your home folder, a
-window title or a target's name (`internal/core/app_log.go`); still, look it over before you attach it to a bug
-report.
+the server stops answering), and can follow it, save it, and open the folder. When no Termote answers, the
+offline page's **Show the app's log** shows it too, and the menu's **Open Logs Folder** opens the folder. The
+log holds the app's own lines and Wails' warnings and errors, never a password, a token, a URL, a path under
+your home folder, a window title or a target's name (`internal/core/app_log.go`); still, look it over before
+you attach it to a bug report.
+
+**Debug mode** adds what the tray icon, the menu and the windows do: the tray's click, how long a menu
+rebuild waited for the main thread, and each window shown, hidden, focused, minimised or closing, by its id
+and kind, never its title (`debug.go`, `internal/core/debug.go`). Turn it on in Settings > Desktop app (it turns
+itself off after 24 hours), or for one run with `TERMOTE_DESKTOP_DEBUG=1` or the `--debug` argument, which
+the switch does not turn off:
+
+```bash
+TERMOTE_DESKTOP_DEBUG=1 termote-desktop        # Linux; macOS: open -a Termote --args --debug
+```
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\Termote\termote-desktop.exe" --debug   # where the setup installed it
+```
+
+The log's first line says how it is on (`debug=off`, `setting`, `env` or `flag`).
 
 ## System libraries
 

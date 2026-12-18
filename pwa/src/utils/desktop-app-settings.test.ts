@@ -31,6 +31,8 @@ const awakeDefaults = {
   startupSettings: false,
   linkHandler: 'unavailable',
   autoDownloadUpdates: true,
+  debug: false,
+  debugRun: '',
 }
 
 beforeEach(() => {
@@ -99,7 +101,30 @@ describe('fetchDesktopAppSettings', () => {
       startupSettings: false,
       linkHandler: 'unavailable',
       autoDownloadUpdates: true,
+      debug: false,
+      debugRun: '',
     })
+  })
+
+  it('reads debug mode, off unless on', async () => {
+    for (const [v, want] of [
+      [true, true],
+      [false, false],
+      [undefined, false],
+      ['yes', false],
+    ] as const) {
+      vi.mocked(fetch).mockResolvedValue(json({ debug: v }))
+      expect((await fetchDesktopAppSettings())?.debug).toBe(want)
+    }
+    for (const [v, want] of [
+      ['env', 'env'],
+      ['flag', 'flag'],
+      ['setting', ''],
+      [undefined, ''],
+    ] as const) {
+      vi.mocked(fetch).mockResolvedValue(json({ debugRun: v }))
+      expect((await fetchDesktopAppSettings())?.debugRun).toBe(want)
+    }
   })
 
   it('reads who opens termote:// links, an unknown one as unavailable', async () => {

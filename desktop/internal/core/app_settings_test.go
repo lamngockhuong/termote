@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func appSettingsProxy(t *testing.T, goos string, tray bool) (*SettingsStore, *Proxy, func(method, body string, hdr map[string]string) (int, string, map[string]any)) {
@@ -60,7 +61,7 @@ func TestAppSettingsGetDefaults(t *testing.T) {
 		if out["autoDownloadUpdates"] != true {
 			t.Errorf("%s: autoDownloadUpdates %v", tc.goos, out["autoDownloadUpdates"])
 		}
-		if len(out) != 14 {
+		if len(out) != 15 {
 			t.Errorf("%s: answers more than its fields: %v", tc.goos, out)
 		}
 		awake, _ := out["awake"].(map[string]any)
@@ -551,7 +552,7 @@ func TestAppSettingsAutoDownloadUpdates(t *testing.T) {
 	if store.App().SkippedUpdate != "2.40.0" {
 		t.Fatal("not kept")
 	}
-	if _, _, out := call("GET", "", withToken()); out["skippedUpdate"] != nil || len(out) != 14 {
+	if _, _, out := call("GET", "", withToken()); out["skippedUpdate"] != nil || len(out) != 15 {
 		t.Fatalf("shown: %v", out)
 	}
 	if status, c, _ := call("POST", `{"autoDownloadUpdates":"no"}`, jsonHdr); status != 400 || c != "bad_settings" {
@@ -570,5 +571,45 @@ func TestAppSettingsAutoDownloadSaveFails(t *testing.T) {
 	status, c, _ := call("POST", `{"autoDownloadUpdates":false}`, withToken("Content-Type", "application/json"))
 	if status != 500 || c != "save_failed" || told != 0 {
 		t.Fatalf("%d %q, told %d", status, c, told)
+	}
+}
+
+// The page turns the debug setting on and off; the answer is the setting as
+// kept, off past its age, and the time it was turned on is Go's own.
+func TestAppSettingsDebug(t *testing.T) {
+	store, p, call := appSettingsProxy(t, "linux", true)
+	now := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
+	p.AppSettings.now = func() time.Time { return now }
+	var told []bool
+	p.AppSettings.OnDebug = func(on bool) { told = append(told, on) }
+	if _, _, out := call("GET", "", withToken()); out["debug"] != false || out["debugRun"] != nil {
+		t.Fatalf("default: %v", out)
+	}
+	p.AppSettings.DebugRun = DebugFlagOn
+	if _, _, out := call("GET", "", withToken()); out["debugRun"] != "flag" {
+		t.Fatalf("debugRun: %v", out["debugRun"])
+	}
+	p.AppSettings.DebugRun = ""
+	status, _, out := call("POST", `{"debug":true}`, withToken("Content-Type", "application/json"))
+	if status != 200 || out["debug"] != true || store.App().DebugSince != now.Unix() || len(told) != 1 || !told[0] {
+		t.Fatalf("on: %d %v %+v %v", status, out, store.App(), told)
+	}
+	if status, c, _ := call("POST", `{"debugSince":1}`, withToken("Content-Type", "application/json")); status != 400 || c != "bad_settings" {
+		t.Fatalf("debugSince: %d %q", status, c)
+	}
+	now = now.Add(DebugMaxAge)
+	if _, _, out := call("GET", "", withToken()); out["debug"] != false {
+		t.Fatalf("past its age: %v", out["debug"])
+	}
+	status, _, out = call("POST", `{"debug":false}`, withToken("Content-Type", "application/json"))
+	if status != 200 || out["debug"] != false || store.App().Debug || len(told) != 2 || told[1] {
+		t.Fatalf("off: %d %v %v", status, out, told)
+	}
+	store.dir = filepath.Join(t.TempDir(), "missing", "dir")
+	if err := os.WriteFile(filepath.Dir(store.dir), []byte("a file"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if status, c, _ := call("POST", `{"debug":true}`, withToken("Content-Type", "application/json")); status != 500 || c != "save_failed" || len(told) != 2 {
+		t.Fatalf("save fails: %d %q %v", status, c, told)
 	}
 }

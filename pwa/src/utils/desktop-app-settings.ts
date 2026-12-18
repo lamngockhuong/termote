@@ -32,6 +32,12 @@ export interface DesktopAppSettings {
   // A newer release of the app is downloaded on its own and waits for the
   // user's Restart (on by default)
   autoDownloadUpdates: boolean
+  // Debug mode as set here (off by default); the app turns it off by itself
+  // after 24 hours
+  debug: boolean
+  // How this run turned debug mode on by itself, which the switch does not
+  // turn off: the variable, the argument, or neither
+  debugRun: 'env' | 'flag' | ''
 }
 
 // Who opens termote:// links now: this copy (registered from here),
@@ -192,6 +198,7 @@ export interface DesktopAppSettingsChange {
   openStartupSettings?: true
   // Registers this copy to open termote:// links, or removes that
   linkHandler?: boolean
+  debug?: boolean
 }
 
 function obj(v: unknown): Record<string, unknown> {
@@ -255,6 +262,8 @@ function read(d: Record<string, unknown>): DesktopAppSettings {
     linkHandler:
       LINK_HANDLERS.find((h) => h === d.linkHandler) ?? 'unavailable',
     autoDownloadUpdates: d.autoDownloadUpdates !== false,
+    debug: d.debug === true,
+    debugRun: d.debugRun === 'env' || d.debugRun === 'flag' ? d.debugRun : '',
   }
 }
 

@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"runtime"
+	"time"
 )
 
 // The app's own settings, which the page shows in Settings > Desktop app and
@@ -40,6 +41,31 @@ type AppSettings struct {
 	// download, never downloaded on its own again. Go's own: the page
 	// cannot set it.
 	SkippedUpdate string `json:"skippedUpdate,omitempty"`
+	// Debug: debug mode (debug.go), on until DebugMaxAge after DebugSince
+	// (unix seconds, Go's own: the page cannot set it).
+	Debug      bool  `json:"debug,omitempty"`
+	DebugSince int64 `json:"debugSince,omitempty"`
+}
+
+// debugClockSkew is how far ahead of now DebugSince may be (a clock set
+// back a little) and still count.
+const debugClockSkew = time.Minute
+
+// DebugOn reports whether the debug setting is on at now: on, and turned on
+// less than DebugMaxAge before. A time further ahead of now than
+// debugClockSkew (a clock that was wrong, a hand-edited file) counts as
+// expired, so it never keeps debug mode on for longer.
+func (a AppSettings) DebugOn(now time.Time) bool {
+	since := time.Unix(a.DebugSince, 0)
+	return a.Debug && now.Sub(since) < DebugMaxAge && !since.After(now.Add(debugClockSkew))
+}
+
+// DebugEnds is when the debug setting turns itself off; zero when it is off.
+func (a AppSettings) DebugEnds() time.Time {
+	if !a.Debug {
+		return time.Time{}
+	}
+	return time.Unix(a.DebugSince, 0).Add(DebugMaxAge)
 }
 
 // AutoDownloads reports whether a newer release is downloaded on its own:
@@ -71,7 +97,16 @@ func CloseAvailable(goos string, tray bool) bool {
 }
 
 // App reads the app's settings.
-func (s *SettingsStore) App() AppSettings { return s.Load().App }
+// A debug setting turned off past its age but not saved reads as off.
+func (s *SettingsStore) App() AppSettings {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a := LoadSettings(s.dir).App
+	if a.Debug && s.retired && a.DebugSince == s.debugRetired {
+		a.Debug, a.DebugSince = false, 0
+	}
+	return a
+}
 
 // SetCloseToBackground keeps whether closing the main window hides it.
 func (s *SettingsStore) SetCloseToBackground(on bool) error {
@@ -130,6 +165,40 @@ func zoomField(f float64) *float64 {
 	return &f
 }
 
+// SetDebug keeps the debug setting, on from now.
+func (s *SettingsStore) SetDebug(on bool, now time.Time) error {
+	return s.change(func(st *Settings) {
+		st.App.Debug, st.App.DebugSince = on, 0
+		if on {
+			st.App.DebugSince = now.Unix()
+		}
+	})
+}
+
+// ExpireDebug turns the debug setting off when it was on for DebugMaxAge
+// at now, or is one it turned off without saving: expired is true when it
+// saved that. It turns off only the setting it checked, never one turned on
+// again meanwhile. Not saved, the setting stays in the file but App reads
+// it as off; a later call saves it again.
+func (s *SettingsStore) ExpireDebug(now time.Time) (expired bool, err error) {
+	s.mu.Lock()
+	a := LoadSettings(s.dir).App
+	isRetired := s.retired && a.DebugSince == s.debugRetired
+	s.mu.Unlock()
+	if !a.Debug || (!isRetired && a.DebugOn(now)) {
+		return false, nil
+	}
+	since := a.DebugSince
+	err = s.change(func(st *Settings) {
+		if st.App.Debug && st.App.DebugSince == since {
+			st.App.Debug, st.App.DebugSince, expired = false, 0, true
+			// change holds mu.
+			s.debugRetired, s.retired = since, true
+		}
+	})
+	return expired && err == nil, err
+}
+
 // MarkCloseHintShown keeps that the notice was sent: first is true when it
 // had not been, so the caller sends it this once.
 func (s *SettingsStore) MarkCloseHintShown() (first bool, err error) {
@@ -163,6 +232,14 @@ type AppSettingsAPI struct {
 	OpenStartup func() error
 	// Links is who opens termote:// links; nil: not supported.
 	Links *LinkHandler
+	// OnDebug runs after the page turned the debug setting on or off.
+	// DebugRun is how this run turned debug mode on by itself (DebugEnvOn,
+	// DebugFlagOn, "" for neither): the page says the switch does not turn
+	// that off.
+	OnDebug  func(on bool)
+	DebugRun string
+	// now is the clock; time.Now when nil.
+	now func() time.Time
 	// goos is the OS the answer names; runtime.GOOS when "".
 	goos string
 }
@@ -196,6 +273,12 @@ type appSettingsView struct {
 	StartupSettings bool `json:"startupSettings"`
 	// LinkHandler is who opens termote:// links now (link_handler.go).
 	LinkHandler LinkHandlerState `json:"linkHandler"`
+	// Debug is the debug setting as kept (not whether this run turned debug
+	// mode on by itself); it turns itself off after DebugMaxAge.
+	Debug bool `json:"debug"`
+	// DebugRun is how this run turned debug mode on by itself: "env",
+	// "flag", or left out.
+	DebugRun string `json:"debugRun,omitempty"`
 }
 
 // awakeView is the choices of keeping the computer awake, with their
@@ -220,6 +303,8 @@ type appSettingsUpdate struct {
 	// LinkHandler registers this copy to open termote:// links (true), or
 	// removes its registration (false).
 	LinkHandler *bool `json:"linkHandler"`
+	// Debug turns the debug setting on or off.
+	Debug *bool `json:"debug"`
 }
 
 // shortcutsUpdate is the part of a POST that changes a global shortcut's
@@ -241,6 +326,13 @@ func (a *AppSettingsAPI) os() string {
 		return a.goos
 	}
 	return runtime.GOOS
+}
+
+func (a *AppSettingsAPI) clock() time.Time {
+	if a.now != nil {
+		return a.now()
+	}
+	return time.Now()
 }
 
 func (a *AppSettingsAPI) view() appSettingsView {
@@ -278,6 +370,8 @@ func (a *AppSettingsAPI) view() appSettingsView {
 		ShortcutMode:        mode,
 		Zoom:                st.ZoomLevel(),
 		AutoDownloadUpdates: st.AutoDownloads(),
+		Debug:               st.DebugOn(a.clock()),
+		DebugRun:            a.DebugRun,
 	}
 }
 
@@ -407,6 +501,15 @@ func (a *AppSettingsAPI) serveHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			if a.OnAutoDownload != nil {
 				a.OnAutoDownload(*in.AutoDownloadUpdates)
+			}
+		}
+		if in.Debug != nil {
+			if err := a.Store.SetDebug(*in.Debug, a.clock()); err != nil {
+				writeJSONCode(w, http.StatusInternalServerError, "save_failed", "the settings could not be saved")
+				return
+			}
+			if a.OnDebug != nil {
+				a.OnDebug(*in.Debug)
 			}
 		}
 		if in.Awake != nil && (in.Awake.WhileWorking != nil || in.Awake.OnBattery != nil) {

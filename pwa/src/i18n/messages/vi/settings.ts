@@ -1068,6 +1068,13 @@ export default {
   'settings.desktopApp.autoDownloadUpdates': 'Tự tải bản cập nhật',
   'settings.desktopApp.autoDownloadUpdatesDesc':
     'Ứng dụng tự tải và kiểm tra bản mới ở chế độ nền, rồi chờ bạn khởi động lại. Thoát ứng dụng cũng sẽ cài bản đó. Máy chủ thì chỉ được cập nhật khi bạn đồng ý.',
+  'settings.desktopApp.debug': 'Chế độ gỡ lỗi',
+  'settings.desktopApp.debugDesc':
+    'Ghi thêm vào log của ứng dụng các lần bấm biểu tượng khay, thời gian menu phải chờ để dựng lại, và mỗi lần một cửa sổ hiện, ẩn, được chọn, thu nhỏ hay đóng, chỉ kèm số hiệu của cửa sổ: không bao giờ ghi tiêu đề, đường link hay nội dung. Tự tắt sau 24 giờ.',
+  'settings.desktopApp.debugRunEnv':
+    'Lần chạy này vẫn bật: ứng dụng được mở với TERMOTE_DESKTOP_DEBUG=1, công tắc này không tắt được.',
+  'settings.desktopApp.debugRunFlag':
+    'Lần chạy này vẫn bật: ứng dụng được mở với --debug, công tắc này không tắt được.',
   'settings.desktopApp.noTray':
     'Desktop của bạn không hiện biểu tượng khay hệ thống, nên đóng cửa sổ sẽ thoát Termote.',
   'settings.desktopApp.launchAtLogin': 'Mở Termote khi đăng nhập',

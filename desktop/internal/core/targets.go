@@ -189,6 +189,12 @@ type Settings struct {
 type SettingsStore struct {
 	mu  sync.Mutex
 	dir string
+	// debugRetired is the DebugSince of a debug setting ExpireDebug turned
+	// off but could not save: App reads it as off, so a clock set back
+	// never brings it back. retired: one is kept (a file without
+	// debugSince has 0).
+	debugRetired int64
+	retired      bool
 }
 
 // NewSettingsStore returns the store of the settings in dir.

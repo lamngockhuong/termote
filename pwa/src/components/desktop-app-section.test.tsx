@@ -66,6 +66,8 @@ const settings = (o: Partial<DesktopAppSettings> = {}): DesktopAppSettings => ({
   startupSettings: false,
   linkHandler: 'unavailable',
   autoDownloadUpdates: true,
+  debug: false,
+  debugRun: '',
   ...o,
 })
 
@@ -822,6 +824,42 @@ describe('DesktopAppSection: download updates automatically', () => {
       mock.read.mockResolvedValue(settings())
       await show()
       expect(screen.queryByRole('switch', { name: AUTO })).toBeNull()
+      cleanup()
+    }
+  })
+})
+
+describe('DesktopAppSection: debug mode', () => {
+  const DEBUG = 'Debug mode'
+  const debugSwitch = () =>
+    screen.getByRole('switch', { name: DEBUG }) as HTMLButtonElement
+
+  it('turns it on and off, off by default, and says it turns itself off', async () => {
+    mock.read.mockResolvedValue(settings())
+    await show()
+    expect(debugSwitch().getAttribute('aria-checked')).toBe('false')
+    expect(screen.getByText(/Turns off by itself after 24 hours/)).toBeTruthy()
+    mock.change.mockResolvedValue(settings({ debug: true }))
+    await act(async () => {
+      fireEvent.click(debugSwitch())
+    })
+    expect(mock.change).toHaveBeenLastCalledWith({ debug: true })
+    expect(debugSwitch().getAttribute('aria-checked')).toBe('true')
+    mock.change.mockResolvedValue(settings())
+    await act(async () => {
+      fireEvent.click(debugSwitch())
+    })
+    expect(mock.change).toHaveBeenLastCalledWith({ debug: false })
+  })
+
+  it('says when this run turned it on by itself', async () => {
+    for (const [run, text] of [
+      ['env', /started with TERMOTE_DESKTOP_DEBUG=1/],
+      ['flag', /started with --debug/],
+    ] as const) {
+      mock.read.mockResolvedValue(settings({ debugRun: run }))
+      await show()
+      expect(screen.getByText(text)).toBeTruthy()
       cleanup()
     }
   })

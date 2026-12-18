@@ -621,6 +621,22 @@ export function DesktopAppSection() {
           onChange={(c) => void change(c)}
         />
       )}
+      {state && (
+        <Row
+          title={t('settings.desktopApp.debug')}
+          desc={t('settings.desktopApp.debugDesc')}
+          note={
+            state.debugRun === 'env'
+              ? t('settings.desktopApp.debugRunEnv')
+              : state.debugRun === 'flag'
+                ? t('settings.desktopApp.debugRunFlag')
+                : undefined
+          }
+          checked={state.debug}
+          disabled={busy}
+          onChange={(v) => void change({ debug: v })}
+        />
+      )}
       {error && (
         <p role="alert" className="m-0 text-sm text-danger">
           {t('settings.desktopApp.error')}

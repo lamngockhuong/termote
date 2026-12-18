@@ -180,6 +180,7 @@ Covers the desktop app and its proxy between the webview and the desktop socket.
 - Desktop password
 - Desktop machines, logs and skills
 - Desktop app log
+- Desktop debug mode
 - Desktop install
 - Desktop update
 - Desktop self-update

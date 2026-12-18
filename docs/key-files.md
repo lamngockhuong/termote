@@ -126,6 +126,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `desktop/internal/core/tools_page.go`             | Desktop: `/desktop/machines*`, `/logs*`, `/skills` routes           |
 | `desktop/internal/core/app_log.go`                | Desktop: the app's own log file, rotation, scrub, Wails filter      |
 | `desktop/internal/core/app_log_page.go`           | Desktop: `/desktop/app-log` routes, open the logs folder            |
+| `desktop/internal/core/debug.go`                  | Desktop: debug mode's switch and its trace queue                    |
+| `desktop/debug.go`                                | Desktop: debug mode wiring, tray click trace                        |
 | `pwa/src/components/desktop-app-log.tsx`          | Settings > Desktop app > Desktop app log (desktop app only)         |
 | `pwa/src/components/machines-section.tsx`         | Settings > Machines: the add, step by step (desktop only)           |
 | `pwa/src/components/logs-section.tsx`             | Settings > Termote on this computer > Logs (desktop app only)       |

@@ -75,7 +75,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("no config dir: %s", core.ErrKind(err))
 	}
-	appLog, crashLog := startLog(dir)
+	// Debug mode as this run and the setting turn it on, for the log's
+	// first line; reading DebugEnv removes it from the environment.
+	debugLaunch := core.DebugLaunch(os.Args[1:])
+	settings := core.NewSettingsStore(dir)
+	appLog, crashLog := startLog(dir, core.DebugSource(debugLaunch, settings.App(), time.Now()))
 	// Before any window: this copy's hold on the instance lock, whether it
 	// is the one copy that runs (or shows the running one's window), and
 	// what an update of the app left. The nonce is read first: reading it
@@ -119,7 +123,7 @@ func main() {
 	d := &desktop{
 		dir:       dir,
 		appLog:    core.NewAppLogAPI(core.LogsDir(dir)),
-		settings:  core.NewSettingsStore(dir),
+		settings:  settings,
 		targets:   core.ListTargets(os.Getenv(binEnv)),
 		proxy:     core.NewProxy(core.NewToken(), origin, core.NewPolicies(files, origin)),
 		installer: installer,
@@ -134,7 +138,11 @@ func main() {
 		d.links.put(link)
 	}
 	installer.BeforeSwap = d.serverRuns
+	stopDebug := make(chan struct{})
+	d.startDebug(debugLaunch, stopDebug)
 	d.run(files)
+	close(stopDebug)
+	d.trace.Close()
 	close(stopLogs)
 	// The log first: a copy that takes the lock next rotates it.
 	appLog.Close()
@@ -144,8 +152,9 @@ func main() {
 // startLog makes the log package write the app's log file
 // (<dir>/logs/desktop.log) as well as stderr, and a crash's trace go to
 // crash.txt there (not rotated: the primary does that once it is). Without
-// the file the app runs on with stderr only.
-func startLog(dir string) (*core.AppLog, *core.CrashLog) {
+// the file the app runs on with stderr only. Its first line names the
+// version and how debug mode is on (debugMode).
+func startLog(dir, debugMode string) (*core.AppLog, *core.CrashLog) {
 	log.SetFlags(log.LstdFlags | log.Lmicroseconds)
 	appLog, err := core.OpenAppLog(dir)
 	if err != nil {
@@ -154,7 +163,7 @@ func startLog(dir string) (*core.AppLog, *core.CrashLog) {
 		return nil, nil
 	}
 	log.SetOutput(core.LogOutput(appLog, os.Stderr))
-	log.Printf("start: Termote desktop %s %s/%s packaged=%t", appVersion, runtime.GOOS, runtime.GOARCH, core.Packaged())
+	log.Printf("start: Termote desktop %s %s/%s packaged=%t debug=%s", appVersion, runtime.GOOS, runtime.GOARCH, core.Packaged(), debugMode)
 	crashLog := core.NewCrashLog(appLog.Dir(), func(f *os.File) error { return debug.SetCrashOutput(f, debug.CrashOptions{}) })
 	if err := crashLog.Open(false); err != nil {
 		log.Printf("log: no crash file: %s", core.ErrKind(err))
@@ -195,6 +204,17 @@ type desktop struct {
 	// keeps.
 	appLog     *core.AppLogAPI
 	wailsLevel slog.LevelVar
+	// Debug mode (debug.go): how this run turned it on by itself, its
+	// trace, whether it was applied once and is on, and the wake of its
+	// expiry's timer.
+	debugLaunch  string
+	trace        *core.DebugTrace
+	debugMu      sync.Mutex
+	debugApplied bool
+	debugOn      bool
+	debugWake    chan struct{}
+	// mainSeen: the first window created, the main one, was traced.
+	mainSeen atomic.Bool
 
 	win   *application.WebviewWindow
 	proxy *core.Proxy
@@ -334,6 +354,7 @@ func (d *desktop) run(files fs.FS) {
 				d.self.StopAuto()
 			}
 		},
+		OnDebug: func(bool) { d.applyDebug() }, DebugRun: d.debugLaunch,
 		Autostart: d.autostart, OpenStartup: startupSettingsOpener(runtime.GOOS),
 		Links: core.NewLinkHandler(appVersion)}
 	d.proxy.AutoPair = core.NewAutoPairer(core.RunCommand)
@@ -469,7 +490,7 @@ func (d *desktop) run(files fs.FS) {
 	pick := saved.Target == "" && len(d.targets) > 1
 	d.menuBar = d.menu(d.trayMode)
 	if d.trayMode {
-		d.tray = d.app.SystemTray.New().SetIcon(appIcon).SetMenu(d.menuBar).OnClick(d.showWindow)
+		d.tray = d.app.SystemTray.New().SetIcon(appIcon).SetMenu(d.menuBar).OnClick(d.trayClicked)
 		d.tray.SetTooltip("Termote")
 	} else {
 		d.app.Menu.Set(d.menuBar)
@@ -1250,7 +1271,11 @@ func (d *desktop) refreshWeb(ctx context.Context) {
 // here. The wrap stays for tray.SetMenu, which that change does not cover. A
 // tray icon's menu is set again: on Linux, Menu.Update rebuilds only the GTK
 // menu, never the tray's D-Bus one.
+//
+// With debug mode on, how long the caller waited for it is traced, measured
+// here once InvokeSync returned (never inside the main thread's closure).
 func (d *desktop) updateMenu() {
+	start := time.Now()
 	onMainThread(func() {
 		switch {
 		case d.tray != nil:
@@ -1259,6 +1284,7 @@ func (d *desktop) updateMenu() {
 			d.menuBar.Update()
 		}
 	})
+	d.debugf("menu: rebuilt, waited %s", time.Since(start).Round(time.Millisecond))
 }
 
 // onMainThread runs fn on the main thread and waits for it (at once when
