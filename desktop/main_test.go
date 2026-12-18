@@ -71,6 +71,9 @@ func TestRelabelMenu(t *testing.T) {
 	d := &desktop{proxy: core.NewProxy(token, "wails://localhost", nil), version: "2.40.0", wins: newWindowSet()}
 	m := application.NewMenu()
 	d.webItem = m.AddCheckbox("Web access", false)
+	d.openWebItem = m.Add("Open in Browser")
+	d.copyWebItem = m.Add("Copy Web Address")
+	d.webCopy = "http://192.168.1.5:7680"
 	d.versionItem = m.Add("Server version unknown")
 	d.reloadItem = m.Add("Reload")
 	d.logsItem = m.Add("Open Logs Folder")
@@ -84,7 +87,8 @@ func TestRelabelMenu(t *testing.T) {
 	}
 	for item, want := range map[*application.MenuItem]string{
 		d.webItem: "Truy cập web", d.versionItem: "Phiên bản server 2.40.0", d.reloadItem: "Tải lại",
-		d.logsItem: "Mở thư mục log",
+		d.logsItem: "Mở thư mục log", d.openWebItem: "Mở trong trình duyệt",
+		d.copyWebItem: "Sao chép http://192.168.1.5:7680",
 	} {
 		if item.Label() != want {
 			t.Errorf("%q, want %q", item.Label(), want)
@@ -196,5 +200,17 @@ func TestVersionOf(t *testing.T) {
 	}
 	if appVersion != "dev" {
 		t.Fatalf("a test build is %q", appVersion)
+	}
+}
+
+// The copy item names the address it copies, in the page's language, and
+// its plain name without one.
+func TestCopyWebLabel(t *testing.T) {
+	d := &desktop{proxy: core.NewProxy(core.NewToken(), "wails://localhost", nil)}
+	if got := d.copyWebLabel(""); got != "Copy Web Address" {
+		t.Errorf("no address: %q", got)
+	}
+	if got := d.copyWebLabel("https://box.tail.ts.net"); got != "Copy https://box.tail.ts.net" {
+		t.Errorf("address: %q", got)
 	}
 }

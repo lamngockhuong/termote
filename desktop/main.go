@@ -309,6 +309,13 @@ type desktop struct {
 	tray        *application.SystemTray
 	webItem     *application.MenuItem
 	versionItem *application.MenuItem
+	// openWebItem and copyWebItem open the target's web address in the
+	// browser and copy the one other devices reach (webOpen, webCopy, under
+	// mu); enabled while its web port is on.
+	openWebItem *application.MenuItem
+	copyWebItem *application.MenuItem
+	webOpen     string
+	webCopy     string
 	targetItems map[string]*application.MenuItem
 	// targetMenu, reloadItem, logsItem and quitItem take the page's language again
 	// with the items above (relabelMenu); nil when the menu has none.
@@ -1291,7 +1298,66 @@ func (d *desktop) refreshWeb(ctx context.Context) {
 	s, err := core.NewWebToggle(b.Target).Status(ctx)
 	d.webItem.SetEnabled(err == nil && s.Running)
 	d.webItem.SetChecked(err == nil && s.Web)
+	var open, copyLink string
+	if err == nil {
+		open, copyLink = core.WebLinks(s)
+	}
+	d.mu.Lock()
+	d.webOpen, d.webCopy = open, copyLink
+	d.mu.Unlock()
+	if d.openWebItem != nil {
+		d.openWebItem.SetEnabled(open != "")
+	}
+	if d.copyWebItem != nil {
+		// A label is GTK's on Linux: set on the main thread, as relabelMenu
+		// does.
+		label := d.copyWebLabel(copyLink)
+		onMainThread(func() { d.copyWebItem.SetLabel(label) })
+		d.copyWebItem.SetEnabled(copyLink != "")
+	}
 	d.updateMenu()
+}
+
+// copyWebLabel names the address Copy puts on the clipboard, so the menu
+// shows it; without one, the item's plain name.
+func (d *desktop) copyWebLabel(link string) string {
+	if link == "" {
+		return d.tr("menu.copyWebNone")
+	}
+	return d.tr("menu.copyWeb", link)
+}
+
+// webLinks are the addresses the menu opens and copies now.
+func (d *desktop) webLinks() (open, copyLink string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.webOpen, d.webCopy
+}
+
+// openWeb opens the target's web address in the system's browser, which
+// signs in as any other browser.
+func (d *desktop) openWeb() {
+	open, _ := d.webLinks()
+	if open == "" {
+		return
+	}
+	if err := d.app.Browser.OpenURL(open); err != nil {
+		log.Printf("web access: opening the browser: %s", core.ErrKind(err))
+	}
+}
+
+// copyWeb puts the address other devices reach on the clipboard, on the
+// main thread: GTK's clipboard belongs to its main loop.
+func (d *desktop) copyWeb() {
+	_, link := d.webLinks()
+	if link == "" {
+		return
+	}
+	onMainThread(func() {
+		if !d.app.Clipboard.SetText(link) {
+			log.Printf("web access: copying the address failed")
+		}
+	})
 }
 
 // updateMenu shows the menu's changes, in the menu bar or on the tray icon.
@@ -1655,6 +1721,10 @@ func (d *desktop) menu(tray bool) *application.Menu {
 	}
 	d.webItem = t.AddCheckbox(d.tr("menu.web"), false).OnClick(func(*application.Context) { go d.toggleWeb() })
 	d.webItem.SetEnabled(false)
+	d.openWebItem = t.Add(d.tr("menu.openWeb")).OnClick(func(*application.Context) { go d.openWeb() })
+	d.openWebItem.SetEnabled(false)
+	d.copyWebItem = t.Add(d.tr("menu.copyWebNone")).OnClick(func(*application.Context) { go d.copyWeb() })
+	d.copyWebItem.SetEnabled(false)
 	d.versionItem = t.Add(d.tr("menu.versionUnknown"))
 	d.versionItem.SetEnabled(false)
 	t.AddSeparator()
@@ -1700,7 +1770,7 @@ func (d *desktop) speakPageLanguage() {
 // the page changed it.
 func (d *desktop) relabelMenu() {
 	d.mu.Lock()
-	version := d.version
+	version, webCopy := d.version, d.webCopy
 	d.mu.Unlock()
 	versionLabel := d.tr("menu.versionUnknown")
 	if version != "" {
@@ -1713,6 +1783,8 @@ func (d *desktop) relabelMenu() {
 		{d.showItem, d.tr("menu.show")},
 		{d.targetMenu, d.tr("menu.target")},
 		{d.webItem, d.tr("menu.web")},
+		{d.openWebItem, d.tr("menu.openWeb")},
+		{d.copyWebItem, d.copyWebLabel(webCopy)},
 		{d.awakeItem, d.tr("menu.awake")},
 		{d.awakeBatteryItem, d.tr("menu.awakeBattery")},
 		{d.versionItem, versionLabel},

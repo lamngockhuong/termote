@@ -365,3 +365,42 @@ func TestWSLFailure(t *testing.T) {
 		})
 	}
 }
+
+// The menu opens this computer's address and copies the one another device
+// most likely reaches, only while the web port is on, and never a link that
+// is not plain http or https.
+func TestWebLinks(t *testing.T) {
+	on := ServerStatus{Running: true, Status: "ok", Web: true}
+	local := "http://127.0.0.1:7680"
+	for _, c := range []struct {
+		name       string
+		s          ServerStatus
+		open, copy string
+	}{
+		{"local only", withURLs(on, ServerURLs{Local: local}), local, local},
+		{"lan", withURLs(on, ServerURLs{Local: local, LAN: []string{"http://192.168.1.5:7680", "http://10.0.0.2:7680"}}),
+			local, "http://192.168.1.5:7680"},
+		{"cloudflare over lan", withURLs(on, ServerURLs{Local: local, LAN: []string{"http://192.168.1.5:7680"},
+			Cloudflare: "https://term.example.com"}), local, "https://term.example.com"},
+		{"tailscale first", withURLs(on, ServerURLs{Local: local, Cloudflare: "https://term.example.com",
+			Tailscale: "https://box.tail.ts.net"}), local, "https://box.tail.ts.net"},
+		{"bad tailscale skipped", withURLs(on, ServerURLs{Local: local, Tailscale: "javascript:alert(1)"}), local, local},
+		{"user info refused", withURLs(on, ServerURLs{Local: "http://admin:pw@127.0.0.1:7680"}), "", ""},
+		{"control character refused", withURLs(on, ServerURLs{Local: local, LAN: []string{"http://192.168.1.5:7680\n"}}),
+			local, local},
+		{"web off", ServerStatus{Running: true, Status: "ok", URLs: ServerURLs{Local: local}}, "", ""},
+		{"not running", ServerStatus{Web: true, URLs: ServerURLs{Local: local}}, "", ""},
+		{"unhealthy", ServerStatus{Running: true, Status: "unauthorized", Web: true, URLs: ServerURLs{Local: local}}, "", ""},
+		{"no address", on, "", ""},
+	} {
+		open, copyLink := WebLinks(c.s)
+		if open != c.open || copyLink != c.copy {
+			t.Errorf("%s: %q, %q, want %q, %q", c.name, open, copyLink, c.open, c.copy)
+		}
+	}
+}
+
+func withURLs(s ServerStatus, u ServerURLs) ServerStatus {
+	s.URLs = u
+	return s
+}

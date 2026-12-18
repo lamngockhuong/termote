@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os/exec"
 	"slices"
 	"strings"
@@ -179,6 +180,42 @@ type ServerURLs struct {
 	LAN        []string `json:"lan"`
 	Tailscale  string   `json:"tailscale"`
 	Cloudflare string   `json:"cloudflare"`
+}
+
+// WebLinks are the addresses the menu offers once web access is on, from
+// status: open is this computer's, which the browser opens; copy is the one
+// another device most likely reaches (Tailscale, else Cloudflare, else the
+// first LAN address, else this computer's, as `termote url` picks). Both are
+// "" while the server is not running or its web port is off, and either is
+// "" when it is not a plain http or https link. Neither carries the password
+// or a sign-in token: the browser signs in as any other.
+func WebLinks(s ServerStatus) (open, copy string) {
+	if !s.healthy() || !s.Web {
+		return "", ""
+	}
+	open = webLink(s.URLs.Local)
+	var lan string
+	if len(s.URLs.LAN) > 0 {
+		lan = s.URLs.LAN[0]
+	}
+	for _, u := range []string{s.URLs.Tailscale, s.URLs.Cloudflare, lan, s.URLs.Local} {
+		if l := webLink(u); l != "" {
+			return open, l
+		}
+	}
+	return open, ""
+}
+
+// webLink is raw when it is an http or https link with a host and nothing
+// a menu label or a browser should not get (user info, control characters),
+// else "".
+func webLink(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil ||
+		strings.ContainsFunc(raw, func(r rune) bool { return r < 0x20 || r == 0x7f }) {
+		return ""
+	}
+	return raw
 }
 
 // healthy reports a server that answers its health check.
