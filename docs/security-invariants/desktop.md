@@ -677,7 +677,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   that it holds one). The files stay on the machine and are never sent anywhere: the user saves them through
   Desktop save or opens the folder. Only the primary holds the file and rotates it (the role set after
   `claimPrimary`, dropped before an update's handoff lets go of the running lock), by the file's own size, other
-  copies' lines included; any other copy opens, checks the name still holds the file it opened (else opens it
+  copies' lines included, and renames only the file it holds (a name that holds another file is opened again,
+  `TestAppLogRotateOnlyTheHeldFile`); any other copy opens, checks the name still holds the file it opened (else opens it
   again), appends one line and closes (`TestAppLogRecheck`, `TestNames`). Only the primary keeps a `crash.txt`
   past 1 MB as `crash.txt.1`, once it is (`CrashLog`, `TestCrashLog`), and every 30 s it points the log and the
   crash output at their names again when the user removed a file or the folder. On Windows every handle is opened with `FILE_SHARE_DELETE`, so another handle never
@@ -699,7 +700,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `POST /desktop/app-log/open` take the token, an Origin and `Sec-Fetch-Site` as every `/desktop/*` route,
   answer `no-store` and need no target (`TestAppLogPageReads`). `GET` answers the end of `desktop.log.1` then
   `desktop.log` (at most 512 KB, a cut first line dropped; read again, three times at most, when the log was rotated
-  meanwhile, `TestReadAppLogRotatedWhileRead`), which crash file holds a trace (`crash.txt` or `crash.txt.1`), and the folder's
+  or made meanwhile, `TestReadAppLogRotatedWhileRead`), which crash file holds a trace (`crash.txt` or `crash.txt.1`), and the folder's
   path (its real name: a Store copy's redirected folder, `realFolder`, `TestRealFolder`); neither route logs a read, so following the log does not feed it. `POST` takes an empty JSON object only
   (a field such as a path: 400), opens exactly `<config>/logs` with Explorer from the Windows directory, `open`
   or `gio`/`xdg-open` from `/usr/bin` and `/bin` (argv, no shell), at most once per 2 s (429 `too_fast`); the

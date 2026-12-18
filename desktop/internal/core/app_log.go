@@ -171,7 +171,19 @@ func (l *AppLog) write(p []byte) error {
 		l.size = fi.Size()
 	}
 	if l.size > 0 && l.size+int64(len(p)) > appLogMax {
-		l.rotate()
+		// Rotation renames the file at the name: when that is no longer
+		// the held one (the user removed it, another copy made a new one),
+		// renaming it would put that small file over the kept one. Open
+		// the log again instead, and rotate by its size.
+		if !names(l.f, l.path()) {
+			l.closeFile()
+			if err := l.reopen(); err != nil {
+				return err
+			}
+		}
+		if l.size > 0 && l.size+int64(len(p)) > appLogMax {
+			l.rotate()
+		}
 	}
 	n, err := l.f.Write(p)
 	l.size += int64(n)
@@ -361,7 +373,11 @@ func ReadAppLog(dir string, maxBytes int) (AppLogText, error) {
 		}
 		afterAppLogRead()
 		after, aerr := os.Stat(cur)
-		if try == appLogReadTries || berr != nil || (aerr == nil && os.SameFile(before, after)) {
+		// Done when the log stayed the same file, or stayed absent; one
+		// that appeared meanwhile may have rotated too.
+		same := berr == nil && aerr == nil && os.SameFile(before, after)
+		absent := berr != nil && aerr != nil
+		if try == appLogReadTries || same || absent {
 			return out, nil
 		}
 	}

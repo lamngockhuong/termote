@@ -336,6 +336,35 @@ func TestAppLogRecheck(t *testing.T) {
 	none.Recheck()
 }
 
+// A rotator whose file was removed, then made again small by another copy,
+// opens it again instead of renaming that small file over the kept one.
+func TestAppLogRotateOnlyTheHeldFile(t *testing.T) {
+	l, _ := newTestLog(t)
+	cur := filepath.Join(l.Dir(), AppLogName)
+	old := filepath.Join(l.Dir(), AppLogOld)
+	if err := os.WriteFile(old, []byte("kept\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	l.SetRotator(true)
+	big := bytes.Repeat([]byte("b"), appLogMax-2)
+	big[len(big)-1] = '\n'
+	if _, err := l.Write(big); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(cur); err != nil {
+		t.Fatal(err)
+	}
+	other := &AppLog{dir: l.Dir(), now: time.Now}
+	fmt.Fprintln(other, "small")
+	fmt.Fprintln(l, "next")
+	if got := readFile(t, old); got != "kept\n" {
+		t.Fatalf("the kept log was replaced: %q", got)
+	}
+	if got := readFile(t, cur); got != "small\nnext\n" {
+		t.Fatalf("%q", got)
+	}
+}
+
 // A line of a copy without the role goes to the file the name holds, not to
 // one renamed away from it.
 func TestNames(t *testing.T) {
@@ -381,6 +410,25 @@ func TestReadAppLogRotatedWhileRead(t *testing.T) {
 	}
 	got, err := ReadAppLog(dir, 1<<20)
 	if err != nil || got.Text != "one\ntwo\n" {
+		t.Fatalf("%q %v", got.Text, err)
+	}
+	// A log that appeared while it was read is read again.
+	if err := os.Remove(filepath.Join(dir, AppLogOld)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(cur); err != nil {
+		t.Fatal(err)
+	}
+	appeared := false
+	afterAppLogRead = func() {
+		if appeared {
+			return
+		}
+		appeared = true
+		_ = os.WriteFile(filepath.Join(dir, AppLogOld), []byte("old\n"), 0o600)
+		_ = os.WriteFile(cur, []byte("new\n"), 0o600)
+	}
+	if got, err = ReadAppLog(dir, 1<<20); err != nil || got.Text != "old\nnew\n" {
 		t.Fatalf("%q %v", got.Text, err)
 	}
 	// One that keeps rotating is read a few times at most.
