@@ -456,3 +456,23 @@ func TestMachineLinkRepeatedFailureLog(t *testing.T) {
 		t.Errorf("a retry's failure was not logged:\n%s", out)
 	}
 }
+
+// isCurrent names the stored record of a machine only, and a refused
+// connection of a retired record is no failure of the machine.
+func TestMachineManagerIsCurrent(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "machines.json")
+	rec := testMachine("0123456789abcdef", "Box", "box")
+	saveMachines(path, []machineRecord{rec})
+	mm := newMachineManager(path, &fakeDialer{t: t, v: apiVersion})
+	t.Cleanup(mm.stop)
+	other := testMachine("0123456789abcdef", "Box", "pi")
+	if !mm.isCurrent(rec) || mm.isCurrent(other) || mm.isCurrent(testMachine("fedcba9876543210", "X", "x")) {
+		t.Error("isCurrent")
+	}
+	l := mm.link(rec.ID)
+	before, _ := l.state()
+	l.fail(errMachineRetired, "")
+	if s, _ := l.state(); s != before {
+		t.Errorf("a retired record's refusal changed the status to %q", s)
+	}
+}

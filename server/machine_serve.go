@@ -26,10 +26,14 @@ func newServeMachines(cfg serveConfig, keepUp func() bool) *machineManager {
 		}
 		mm = newFixedMachineManager(recs, d)
 	case cfg.MachinesFile != "":
-		mm = newMachineManager(cfg.MachinesFile, newSSHDialer(sshPaths{
+		d := newSSHDialer(sshPaths{
 			Key:        filepath.Join(cfg.MachineSSHDir, "id_ed25519"),
 			KnownHosts: filepath.Join(cfg.MachineSSHDir, "known_hosts"),
-		}, cfg.MachineCtlDir))
+		}, cfg.MachineCtlDir)
+		mm = newMachineManager(cfg.MachinesFile, d)
+		d.mu.Lock()
+		d.current = mm.isCurrent
+		d.mu.Unlock()
 	default:
 		return nil
 	}

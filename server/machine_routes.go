@@ -276,12 +276,10 @@ func registerMachineRoutes(mux *http.ServeMux, agent *agentAPI, poller *machineP
 		// the retry never writes what other clients see.
 		poller.touch()
 		ctx, cancel := context.WithTimeout(r.Context(), machineRetryWait)
+		// A machine removed or replaced meanwhile keeps no master
+		// (sshDialer.current).
 		err := l.retry(ctx)
 		cancel()
-		if agent.machines.link(in.ID) != l {
-			// Removed or replaced meanwhile: no master stays up for it.
-			agent.machines.dialer.forget(in.ID)
-		}
 		status := "online"
 		if err != nil {
 			status = machineStatus(err)

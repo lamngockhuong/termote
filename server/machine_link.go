@@ -283,7 +283,7 @@ func (l *machineLink) connect(ctx context.Context) (net.Conn, error) {
 // fail records a failed connection: the status, ssh's stderr in the log
 // (never in a client's answer) and the next try.
 func (l *machineLink) fail(err error, stderr string) {
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, errMachineRetired) {
 		return
 	}
 	l.mu.Lock()
@@ -448,6 +448,14 @@ func (mm *machineManager) reload() error {
 	return nil
 }
 
+// isCurrent reports whether rec is the stored record of its machine.
+func (mm *machineManager) isCurrent(rec machineRecord) bool {
+	mm.mu.Lock()
+	defer mm.mu.Unlock()
+	l := mm.links[rec.ID]
+	return l != nil && l.rec == rec
+}
+
 // link is the machine with id, or nil.
 func (mm *machineManager) link(id string) *machineLink {
 	if mm == nil {
@@ -530,6 +538,12 @@ type sshDialer struct {
 	// starting serialises a machine's master start, without holding up
 	// the other machines.
 	starting map[string]*sync.Mutex
+	// current reports whether a record is still the stored one (nil:
+	// always). A master is registered only for a current record, checked
+	// under mu: reload replaces the link before it forgets the old one's
+	// master, so a master started for a record removed or replaced
+	// meanwhile is either forgotten by that reload or never registered.
+	current func(machineRecord) bool
 }
 
 func newSSHDialer(paths sshPaths, ctlDir string) *sshDialer {
@@ -599,6 +613,10 @@ func (d *sshDialer) ensureMaster(ctx context.Context, m machineRecord, ctl strin
 	start.Lock()
 	defer start.Unlock()
 	d.mu.Lock()
+	if d.current != nil && !d.current(m) {
+		d.mu.Unlock()
+		return "", errMachineRetired
+	}
 	p := d.masters[m.ID]
 	d.mu.Unlock()
 	if p != nil {
@@ -637,6 +655,11 @@ func (d *sshDialer) ensureMaster(ctx context.Context, m machineRecord, ctl strin
 		}
 	}
 	d.mu.Lock()
+	if d.current != nil && !d.current(m) {
+		d.mu.Unlock()
+		p.stop()
+		return "", errMachineRetired
+	}
 	d.masters[m.ID] = p
 	d.mu.Unlock()
 	return "", nil

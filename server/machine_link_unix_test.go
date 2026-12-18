@@ -134,6 +134,66 @@ func TestSSHDialerMaster(t *testing.T) {
 	}
 }
 
+// A master is started and registered for a current record only: one
+// removed or replaced before its start is refused without an ssh, and one
+// retired while its master started is stopped, never registered, so the
+// master of the record that replaced it stays.
+func TestSSHDialerRetiredRecord(t *testing.T) {
+	f := &fakeSSH{}
+	f.install(t)
+	d := newSSHDialer(testSSHPaths, filepath.Join(shortDir(t), "ssh"))
+	t.Cleanup(d.stop)
+	old := testMachine("0123456789abcdef", "Box", "box")
+	repl := testMachine("0123456789abcdef", "Box", "pi")
+	var mu sync.Mutex
+	stored := repl
+	checks := 0
+	d.current = func(m machineRecord) bool {
+		mu.Lock()
+		defer mu.Unlock()
+		checks++
+		return m == stored
+	}
+	if _, _, err := d.dial(context.Background(), old); !errors.Is(err, errMachineRetired) || f.count("-M") != 0 {
+		t.Fatalf("a replaced record: %v, %d masters started", err, f.count("-M"))
+	}
+	c, _, err := d.dial(context.Background(), repl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Close()
+	d.mu.Lock()
+	kept := d.masters[repl.ID]
+	d.mu.Unlock()
+	if _, _, err := d.dial(context.Background(), old); !errors.Is(err, errMachineRetired) {
+		t.Errorf("a replaced record beside its replacement's master: %v", err)
+	}
+	if kept.exited(0) {
+		t.Error("the replacement's master was stopped")
+	}
+	// Retired while its master starts: the first check passes, the one
+	// before registering does not.
+	d.forget(repl.ID)
+	mu.Lock()
+	checks = 0
+	mu.Unlock()
+	d.current = func(m machineRecord) bool {
+		mu.Lock()
+		defer mu.Unlock()
+		checks++
+		return checks == 1
+	}
+	if _, _, err := d.dial(context.Background(), repl); !errors.Is(err, errMachineRetired) {
+		t.Errorf("retired during its start: %v", err)
+	}
+	d.mu.Lock()
+	n := len(d.masters)
+	d.mu.Unlock()
+	if n != 0 {
+		t.Error("a master of a retired record was registered")
+	}
+}
+
 // A master that cannot connect names why; one that never opens its socket
 // times out.
 func TestSSHDialerMasterFailures(t *testing.T) {

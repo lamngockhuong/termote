@@ -22,7 +22,10 @@ import (
 // Why a machine cannot be reached, as a status the PWA shows and the CLI
 // prints. ssh's own text stays in the server log.
 var (
-	errMachineOffline      = errors.New("offline")
+	errMachineOffline = errors.New("offline")
+	// errMachineRetired is a connection of a record removed or replaced
+	// since: refused, and not a failure of the machine.
+	errMachineRetired      = errors.New("machine removed")
 	errMachineUnauthorized = errors.New("unauthorized")
 	errMachineHostKey      = errors.New("host key changed")
 	errMachineIncompatible = errors.New("incompatible")

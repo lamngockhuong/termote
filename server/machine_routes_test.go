@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httptrace"
@@ -559,35 +558,6 @@ func TestMachineRetryRoute(t *testing.T) {
 	if rec.Code != http.StatusOK || decodeBody(t, rec)["status"] != "online" || d.dials == n {
 		t.Errorf("retry during a backoff set meanwhile: %d %s, %d dials", rec.Code, rec.Body, d.dials-n)
 	}
-	// Removed while the retry runs: no master stays up for it.
-	hd := &hookDialer{fakeDialer: d}
-	agent.machines.dialer = hd
-	// A label changed: a new link, on hd
-	saveMachines(store, []machineRecord{testMachine("0123456789abcdef", "Box 2", "box")})
-	if err := agent.machines.reload(); err != nil {
-		t.Fatal(err)
-	}
-	hd.before = func() {
-		saveMachines(store, nil)
-		if err := agent.machines.reload(); err != nil {
-			t.Error(err)
-		}
-	}
-	d.mu.Lock()
-	d.forgot = nil
-	d.mu.Unlock()
-	serve(h, apiRequest("POST", "/api/mux/machines/retry", `{"id":"0123456789abcdef"}`))
-	d.mu.Lock()
-	forgot := len(d.forgot)
-	d.mu.Unlock()
-	if forgot < 2 {
-		t.Errorf("a master of a machine removed during its retry stays: forgot %d times", forgot)
-	}
-	saveMachines(store, []machineRecord{testMachine("0123456789abcdef", "Box", "box")})
-	if err := agent.machines.reload(); err != nil {
-		t.Fatal(err)
-	}
-
 	if rec := serve(h, apiRequest("POST", "/api/mux/machines/retry", `{"id":"`+strings.Repeat("a", machineRetryBody)+`"}`)); rec.Code != http.StatusBadRequest {
 		t.Errorf("oversized body: %d", rec.Code)
 	}
@@ -604,18 +574,4 @@ func TestMachineRetryRoute(t *testing.T) {
 	if rec := serve(plain, apiRequest("POST", "/api/mux/machines/retry", `{"id":"0123456789abcdef"}`)); rec.Code != http.StatusNotFound {
 		t.Errorf("retry without machines: %d", rec.Code)
 	}
-}
-
-// hookDialer runs before once, at its next dial.
-type hookDialer struct {
-	*fakeDialer
-	before func()
-}
-
-func (h *hookDialer) dial(ctx context.Context, m machineRecord) (net.Conn, string, error) {
-	if f := h.before; f != nil {
-		h.before = nil
-		f()
-	}
-	return h.fakeDialer.dial(ctx, m)
 }
