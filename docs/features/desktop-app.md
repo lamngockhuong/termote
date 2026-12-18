@@ -160,6 +160,11 @@ running the server's own CLI.
   `TERMOTE_DESKTOP_DEBUG=1` or `--debug` for one run, adds a trace of the tray's click, the menu's rebuilds and
   the windows' state to the app's log: ids, kinds and durations, never a title or text
   (`desktop/internal/core/debug.go`, `desktop/debug.go`).
+- **Goroutine dump and watchdog:** `termote-desktop --dump` (it prints the file's path) or Write a goroutine dump
+  in Settings > Desktop app makes the running copy write every goroutine's stack into its logs folder, answered
+  even while its main thread hangs; when the main thread does not answer for 10 s the app logs it and writes
+  one dump, then logs when it answers again. The 5 newest dumps are kept
+  (`desktop/internal/core/dump.go`, `desktop/internal/core/watchdog.go`, `desktop/dump.go`).
 - **Agent start flags:** Settings > Desktop app keeps extra flags each agent starts with, saved on the
   target's server, which takes the change only over its desktop socket
   (`pwa/src/components/agent-start-flags-section.tsx:22-25`).
