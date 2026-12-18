@@ -486,9 +486,9 @@ func TestMachineManagerIsCurrent(t *testing.T) {
 func TestMachineLinkRetired(t *testing.T) {
 	d := &fakeDialer{t: t, v: apiVersion}
 	l := newMachineLink(testMachine("0123456789abcdef", "Box", "box"), d)
-	rd := &retireDialer{fakeDialer: d, l: l}
+	rd := &retireDialer{fakeDialer: d, l: l, at: 1}
 	l.dialer = rd
-	if _, err := l.connect(context.Background()); !errors.Is(err, errMachineRetired) {
+	if _, err := l.connect(context.Background(), false); !errors.Is(err, errMachineRetired) {
 		t.Errorf("retired during its connection: %v", err)
 	}
 	l.mu.Lock()
@@ -506,19 +506,85 @@ func TestMachineLinkRetired(t *testing.T) {
 	}
 }
 
-// retireDialer retires l at its last dial (the connection after the health
-// check).
+// retireDialer retires l at its dial after at dials (0: the health check's,
+// 1: the connection after it).
 type retireDialer struct {
 	*fakeDialer
-	l *machineLink
+	l  *machineLink
+	at int
 }
 
 func (r *retireDialer) dial(ctx context.Context, m machineRecord) (net.Conn, string, error) {
 	r.fakeDialer.mu.Lock()
-	second := r.fakeDialer.dials == 1
+	now := r.fakeDialer.dials == r.at
 	r.fakeDialer.mu.Unlock()
-	if second {
+	if now {
 		r.l.retire()
 	}
 	return r.fakeDialer.dial(ctx, m)
+}
+
+// The health check's connection is tracked too: a link retired while it is
+// made closes it, keeps nothing, and records no failure.
+func TestMachineLinkRetiredDuringHealth(t *testing.T) {
+	logs := captureLog(t)
+	d := &fakeDialer{t: t, v: apiVersion}
+	l := newMachineLink(testMachine("0123456789abcdef", "Box", "box"), d)
+	l.dialer = &retireDialer{fakeDialer: d, l: l, at: 0}
+	if _, err := l.connect(context.Background(), false); !errors.Is(err, errMachineRetired) || d.dials != 1 {
+		t.Errorf("retired during the health check: %v, %d dials", err, d.dials)
+	}
+	l.mu.Lock()
+	open := len(l.conns)
+	l.mu.Unlock()
+	if open != 0 {
+		t.Error("the health check's connection was kept")
+	}
+	// What a reload stopping its master fails meanwhile is no failure
+	l.fail(errMachineOffline, "ssh: gone")
+	if s, _ := l.state(); s != machineConnecting || logs.Len() != 0 {
+		t.Errorf("a retired link recorded a failure: %q\n%s", s, logs)
+	}
+}
+
+// A retry's own failure is written to the log, even right after another
+// failure was, and the link is in use while it runs (the janitor leaves
+// its master).
+func TestMachineLinkRetryLogsAndBusy(t *testing.T) {
+	logs := captureLog(t)
+	d := &fakeDialer{t: t, v: apiVersion, err: errMachineOffline, stderr: "ssh: no route"}
+	l := newMachineLink(testMachine("0123456789abcdef", "Box", "box"), d)
+	l.dial(context.Background())
+	logs.Reset()
+	busy := -1
+	l.dialer = &busyDialer{fakeDialer: d, l: l, seen: &busy}
+	if err := l.retry(context.Background()); !errors.Is(err, errMachineOffline) {
+		t.Fatalf("retry: %v", err)
+	}
+	if out := logs.String(); !strings.Contains(out, "machine Box: still offline") || !strings.Contains(out, "ssh: no route") {
+		t.Errorf("the retry's failure was not logged:\n%s", out)
+	}
+	if busy != 1 {
+		t.Errorf("active during the retry: %d", busy)
+	}
+	l.mu.Lock()
+	active := l.active
+	l.mu.Unlock()
+	if active != 0 {
+		t.Errorf("active after the retry: %d", active)
+	}
+}
+
+// busyDialer records how many requests the link counted at its dial.
+type busyDialer struct {
+	*fakeDialer
+	l    *machineLink
+	seen *int
+}
+
+func (b *busyDialer) dial(ctx context.Context, m machineRecord) (net.Conn, string, error) {
+	b.l.mu.Lock()
+	*b.seen = b.l.active
+	b.l.mu.Unlock()
+	return b.fakeDialer.dial(ctx, m)
 }

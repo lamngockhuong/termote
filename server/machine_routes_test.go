@@ -561,6 +561,18 @@ func TestMachineRetryRoute(t *testing.T) {
 	if rec := serve(h, apiRequest("POST", "/api/mux/machines/retry", `{"id":"`+strings.Repeat("a", machineRetryBody)+`"}`)); rec.Code != http.StatusBadRequest {
 		t.Errorf("oversized body: %d", rec.Code)
 	}
+	// The whole body counts: nothing but whitespace after the id
+	for _, body := range []string{
+		`{"id":"0123456789abcdef"} {}`,
+		`{"id":"0123456789abcdef"}` + strings.Repeat(" ", machineRetryBody),
+	} {
+		if rec := serve(h, apiRequest("POST", "/api/mux/machines/retry", body)); rec.Code != http.StatusBadRequest {
+			t.Errorf("trailing data (%d bytes): %d", len(body), rec.Code)
+		}
+	}
+	if rec := serve(h, apiRequest("POST", "/api/mux/machines/retry", `{"id":"0123456789abcdef"}`+"\n")); rec.Code != http.StatusOK {
+		t.Errorf("a trailing newline: %d %s", rec.Code, rec.Body)
+	}
 	if rec := serve(h, apiRequest("GET", "/api/mux/machines/retry", "")); rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("GET retry: %d", rec.Code)
 	}

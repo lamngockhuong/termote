@@ -237,6 +237,37 @@ func TestSSHDialerReplacedRecord(t *testing.T) {
 	}
 }
 
+// A wait for another request's master start ends with its own request,
+// and starts no ssh.
+func TestSSHDialerMasterStartWaitCancelled(t *testing.T) {
+	f := &fakeSSH{}
+	f.install(t)
+	d := newSSHDialer(testSSHPaths, filepath.Join(shortDir(t), "ssh"))
+	t.Cleanup(d.stop)
+	m := testMachine("0123456789abcdef", "Box", "box")
+	gate := make(chan struct{}, 1)
+	gate <- struct{}{}
+	d.mu.Lock()
+	d.starting[m.ID] = gate
+	d.mu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	if _, _, err := d.dial(ctx, m); !errors.Is(err, context.DeadlineExceeded) || time.Since(start) > 5*time.Second {
+		t.Errorf("waiting for another start: %v after %v", err, time.Since(start))
+	}
+	if n := f.count("-M"); n != 0 {
+		t.Errorf("%d masters started", n)
+	}
+	// Free again, a request already over starts nothing either
+	<-gate
+	done, stop := context.WithCancel(context.Background())
+	stop()
+	if _, _, err := d.dial(done, m); !errors.Is(err, context.Canceled) || f.count("-M") != 0 {
+		t.Errorf("a cancelled request: %v", err)
+	}
+}
+
 // Without multiplexing (Windows), a retired record starts no ssh either.
 func TestSSHDialerRetiredWithoutMaster(t *testing.T) {
 	f := &fakeSSH{}
@@ -295,7 +326,7 @@ func TestMachineManagerReloadReplacesMaster(t *testing.T) {
 		t.Error("the replaced record's master stayed")
 	}
 	masters := f.count("-M")
-	if _, err := l.connect(context.Background()); !errors.Is(err, errMachineRetired) || f.count("-M") != masters {
+	if _, err := l.connect(context.Background(), false); !errors.Is(err, errMachineRetired) || f.count("-M") != masters {
 		t.Errorf("the retired link connected again: %v", err)
 	}
 	if _, _, err := d.dial(context.Background(), old); !errors.Is(err, errMachineRetired) || f.count("-M") != masters {

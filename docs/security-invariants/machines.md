@@ -293,13 +293,16 @@ Part of the [security invariants](README.md): other Termote servers reached over
   every machine's snapshot polled (`peek=1`, as view) every 5 s (Windows 15 s) for 60 s, or always
   with Web Push; a failed poll only changes the machine's status. `POST /api/mux/machines/reload` is
   the local socket's only (403 `cli_only` otherwise, with or without sign-in). `POST
-  /api/mux/machines/retry` (`writeGuard`'s same-site JSON, `requireWriteRole`, a 1 KiB body `{id}`) only
+  /api/mux/machines/retry` (`writeGuard`'s same-site JSON, `requireWriteRole`, a 1 KiB body `{id}`, the whole body: `decodeJSONMax` refuses anything after the value but
+  whitespace) only
   tries a stored machine once, whatever its backoff: the health check and one bridge connection, closed
   at once, up to 15 s; it reads no snapshot and never writes the one other clients see, and a record
   removed or replaced connects no more: its link is retired before reload closes its connections (one made
   meanwhile is closed), and the ssh dialer starts no ssh for it, registers a master only for the stored
   record (checked under its lock), reuses a master only for the record that started it, and forgets a
-  record's own master only, never its replacement's (`TestSSHDialerRetiredRecord`,
+  record's own master only, never its replacement's; the health check's connection is tracked like any
+  other, a retired link records no failure, and a wait for another request's master start ends with the
+  request (`TestSSHDialerRetiredRecord`,
   `TestSSHDialerReplacedRecord`, `TestSSHDialerRetiredWithoutMaster`, `TestMachineManagerReloadReplacesMaster`,
   `TestMachineLinkRetired`). It names no alias, user or path, adds or changes no machine, and answers `{status}` only (that try's own), an
   unknown id 404 `machine_unknown`; it is this server's own route, never forwarded to a machine

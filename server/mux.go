@@ -807,10 +807,12 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	return decodeJSONMax(w, r, v, maxJSONBody)
 }
 
-// decodeJSONMax is decodeJSON with a body of up to limit bytes.
+// decodeJSONMax is decodeJSON with a body of up to limit bytes: the whole
+// body, one JSON value and nothing after it but whitespace.
 func decodeJSONMax(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
-	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+	dec := json.NewDecoder(r.Body)
+	if err := dec.Decode(v); err != nil || dec.Decode(&struct{}{}) != io.EOF {
 		jsonError(w, "invalid JSON body", http.StatusBadRequest)
 		return false
 	}
