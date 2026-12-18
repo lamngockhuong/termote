@@ -40,7 +40,14 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   Enter (`arrowSelect`), whatever its digits do. Claude Code's status stays idle or done while it shows,
   so its shape makes it answerable while that status says the turn is over (`statusAllows`,
   `claudeAtRest`); a working agent's gets no id. While it shows, the box's faint text is the user's draft,
-  which Claude Code dims while the menu has the keys, never a suggestion. A box that already holds this very message as text (an earlier send
+  which Claude Code dims while the menu has the keys, never a suggestion. The server's own status of
+  such an agent is `blocked` (`agentAPI.menuBlocked`, the activity tracker's `screens`, run outside its
+  lock before each snapshot is observed): only a Claude Code agent whose snapshot status is idle or done
+  and whose session says so too has its screen read, through the capture cache the prompt read shares,
+  at most `overviewParallel` at once, and only a `menu` prompt marks it, never another dialog shape on an
+  idle screen; the snapshot given is copied, never written. That status reaches every reader of the
+  snapshot (sidebar, push alerts, `wait`, job lives). Answering it (`leftDialog`) leaves the pane idle,
+  not working, so no finished turn follows (`TestSnapshotMenuBlocked`). A box that already holds this very message as text (an earlier send
   refused `paste_not_confirmed` whose paste showed later) gets no second paste: it is submitted
   as it is. Any other draft, a long-paste token (it carries a count, not the text) or a message
   with images is refused 409 `input_has_draft` with no key sent, its `draft` the box's text as the

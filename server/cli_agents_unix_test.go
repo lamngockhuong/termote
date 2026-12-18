@@ -814,7 +814,9 @@ func TestAgentsWaitBackgroundShell(t *testing.T) {
 		t.Errorf("background shell: exit %d %s", exitCode(err), tc.stdout)
 	}
 	// The shell ends and the agent takes up its result: the turn's end is
-	// reported.
+	// reported. The grace spans the gap from the shell's end, whenever the
+	// server's cached screen shows it, to the next turn.
+	agentsWaitGrace = time.Second
 	go func() {
 		time.Sleep(300 * time.Millisecond)
 		f.setScreen(boxScreen(""))
@@ -827,6 +829,7 @@ func TestAgentsWaitBackgroundShell(t *testing.T) {
 	if err := tc.dispatch("agents", []string{"wait", "%1", "--timeout", "5s"}); err != nil || !strings.Contains(tc.stdout.String(), "is done") {
 		t.Errorf("next turn: %v %s", err, tc.stdout)
 	}
+	agentsWaitGrace = 200 * time.Millisecond
 	// The shell ends with no new turn: nothing to wait for.
 	f.setScreen(shellScreen())
 	settle()

@@ -75,3 +75,22 @@ func TestAgentsMenuOverBox(t *testing.T) {
 		t.Errorf("pasted %d", pasted)
 	}
 }
+
+// wait --job (and so wait --mine, which reads the same jobs) reports a job
+// whose Claude Code shows a menu over its box as waiting on a dialog: the
+// server's own status says blocked, though Claude Code's says idle.
+func TestAgentsWaitJobMenu(t *testing.T) {
+	tc, f, _ := jobsCLI(t)
+	j := addJob(t, tc, "--title", "Parser", "--pane", "web/api")
+	tc.dispatch("agents", []string{"read", "%1"})
+	f.setScreen(fixtureScreen(t, "2.1.352-menu-above-box-draft"))
+	settle()
+	if got := jobsOf(t, tc)[0].Live.Status; got != "blocked" {
+		t.Errorf("job live status = %q, want blocked", got)
+	}
+	tc.stdout.Reset()
+	err := tc.dispatch("agents", []string{"wait", "--job", j.ID, "--timeout", "2s"})
+	if exitCode(err) != agentsExitDialog || !strings.Contains(tc.stdout.String(), "waits on a dialog; see it: termote agents answer %1") {
+		t.Errorf("wait --job: exit %d %s", exitCode(err), tc.stdout)
+	}
+}

@@ -938,7 +938,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   That same read showing a dialog (a menu over the input box, which leaves Claude Code's status idle or
   done) makes the pane `blocked` in `list`, a turn `wait` saw end a dialog (exit 3, `screenDialogEnds`),
   and the pane one that waits on a dialog in what `wait` prints when nothing is left to wait for
-  (`screenDialog`); the server's own statuses and the activity ring are left as read.
+  (`screenDialog`). The server marks such a pane `blocked` itself (`agentAPI.menuBlocked`, in
+  [agent-chat.md](agent-chat.md)), so this
+  read only matters against a server older than that.
   `list --json` carries `latest` (read after the snapshot listed; absent when the server cannot say)
   and `self`, the pane the CLI runs in only when its environment matches the snapshot for sure,
   never guessed: Herdr's `HERDR_WORKSPACE_ID`, `HERDR_TAB_ID` and `HERDR_PANE_ID` all three the ids
