@@ -996,6 +996,13 @@ describe('ChatComposer', () => {
       true,
     ],
     [
+      'agent_blocked',
+      409,
+      'the agent waits for an answer to a dialog',
+      'Not sent: The agent waits for an answer to a dialog.',
+      true,
+    ],
+    [
       'input_has_draft',
       409,
       'the input box already holds a draft',

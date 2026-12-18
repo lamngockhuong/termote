@@ -171,6 +171,8 @@ function noticeFor(err: unknown, t: Translate<MessageKey>): Notice {
     message: serverErrorText(err, t),
   })
   switch (err.code) {
+    // The agent waits on a dialog: answered in the terminal or on its card
+    case 'agent_blocked':
     case 'input_not_ready':
       return { variant: 'warning', text: notSent, terminal: true }
     case 'input_has_draft':
