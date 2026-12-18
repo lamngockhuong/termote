@@ -489,11 +489,23 @@ describe('ask requests', () => {
       url: '/api/mux/asks/Q%201/files/content?path=docs%2Fa%20b.md',
       method: 'GET',
     })
+    mockFetch({ text: '' })
+    expect(await fetchAskFile('Q1', 'empty.md')).toEqual({
+      kind: 'text',
+      text: '',
+      size: 0,
+    })
     mockFetch({ size: 9, reason: 'binary' })
     expect(await fetchAskFile('Q1', 'a.bin')).toEqual({
       kind: 'unpreviewable',
       reason: 'binary',
       size: 9,
+    })
+    mockFetch({})
+    expect(await fetchAskFile('Q1', 'b.bin')).toEqual({
+      kind: 'unpreviewable',
+      reason: 'binary',
+      size: 0,
     })
     mockFetch({ code: 'review_file_invalid', error: 'x' }, 400)
     await expect(fetchAskFile('Q1', 'x')).rejects.toMatchObject({
