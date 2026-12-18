@@ -295,10 +295,13 @@ Part of the [security invariants](README.md): other Termote servers reached over
   the local socket's only (403 `cli_only` otherwise, with or without sign-in). `POST
   /api/mux/machines/retry` (`writeGuard`'s same-site JSON, `requireWriteRole`, a 1 KiB body `{id}`) only
   tries a stored machine once, whatever its backoff: the health check and one bridge connection, closed
-  at once, up to 15 s; it reads no snapshot and never writes the one other clients see, and the ssh dialer
-  registers a master only for the stored record, checked under its lock, so no master outlives a machine
-  removed or replaced during a retry or a poll, and a replaced record's try never stops its replacement's
-  (`TestSSHDialerRetiredRecord`). It names no alias, user or path, adds or changes no machine, and answers `{status}` only (that try's own), an
+  at once, up to 15 s; it reads no snapshot and never writes the one other clients see, and a record
+  removed or replaced connects no more: its link is retired before reload closes its connections (one made
+  meanwhile is closed), and the ssh dialer starts no ssh for it, registers a master only for the stored
+  record (checked under its lock), reuses a master only for the record that started it, and forgets a
+  record's own master only, never its replacement's (`TestSSHDialerRetiredRecord`,
+  `TestSSHDialerReplacedRecord`, `TestSSHDialerRetiredWithoutMaster`, `TestMachineManagerReloadReplacesMaster`,
+  `TestMachineLinkRetired`). It names no alias, user or path, adds or changes no machine, and answers `{status}` only (that try's own), an
   unknown id 404 `machine_unknown`; it is this server's own route, never forwarded to a machine
   (`machineRouteRe`). ssh's stderr goes to the log only (`logSSHStderr`), on a change of status, at most
   every 10 minutes while it stays, and after a retry (`TestMachineRetryRoute`,

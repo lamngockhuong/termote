@@ -97,9 +97,13 @@ func TestMachineLinkVersion(t *testing.T) {
 		t.Errorf("version after the machine updated: %q", v)
 	}
 }
-func (d *fakeDialer) idle(id string)   { d.mu.Lock(); d.idled = append(d.idled, id); d.mu.Unlock() }
-func (d *fakeDialer) forget(id string) { d.mu.Lock(); d.forgot = append(d.forgot, id); d.mu.Unlock() }
-func (d *fakeDialer) stop()            { d.mu.Lock(); d.stopped = true; d.mu.Unlock() }
+func (d *fakeDialer) idle(id string) { d.mu.Lock(); d.idled = append(d.idled, id); d.mu.Unlock() }
+func (d *fakeDialer) forget(m machineRecord) {
+	d.mu.Lock()
+	d.forgot = append(d.forgot, m.ID)
+	d.mu.Unlock()
+}
+func (d *fakeDialer) stop() { d.mu.Lock(); d.stopped = true; d.mu.Unlock() }
 
 func (d *fakeDialer) set(err error, v int) {
 	d.mu.Lock()
@@ -328,7 +332,7 @@ func TestNewServeMachines(t *testing.T) {
 		t.Errorf("socket dial ok: %v", err)
 	}
 	sd.idle("x")
-	sd.forget("x")
+	sd.forget(machineRecord{ID: "x"})
 	sd.stop()
 
 	file := newServeMachines(serveConfig{MachinesFile: filepath.Join(t.TempDir(), "m.json"), MachineSSHDir: "/s", MachineCtlDir: ""}, nil)
@@ -475,4 +479,46 @@ func TestMachineManagerIsCurrent(t *testing.T) {
 	if s, _ := l.state(); s != before {
 		t.Errorf("a retired record's refusal changed the status to %q", s)
 	}
+}
+
+// A retired link connects no more, and a connection it made while it was
+// retired is closed, never kept: reload's closeAll would miss it.
+func TestMachineLinkRetired(t *testing.T) {
+	d := &fakeDialer{t: t, v: apiVersion}
+	l := newMachineLink(testMachine("0123456789abcdef", "Box", "box"), d)
+	rd := &retireDialer{fakeDialer: d, l: l}
+	l.dialer = rd
+	if _, err := l.connect(context.Background()); !errors.Is(err, errMachineRetired) {
+		t.Errorf("retired during its connection: %v", err)
+	}
+	l.mu.Lock()
+	open := len(l.conns)
+	l.mu.Unlock()
+	if open != 0 {
+		t.Error("a connection of a retired link was kept")
+	}
+	if s, _ := l.state(); s != machineConnecting {
+		t.Errorf("a retired link's refusal changed its status to %q", s)
+	}
+	n := d.dials
+	if _, err := l.dial(context.Background()); !errors.Is(err, errMachineRetired) || d.dials != n {
+		t.Errorf("a retired link dialled: %v, %d", err, d.dials-n)
+	}
+}
+
+// retireDialer retires l at its last dial (the connection after the health
+// check).
+type retireDialer struct {
+	*fakeDialer
+	l *machineLink
+}
+
+func (r *retireDialer) dial(ctx context.Context, m machineRecord) (net.Conn, string, error) {
+	r.fakeDialer.mu.Lock()
+	second := r.fakeDialer.dials == 1
+	r.fakeDialer.mu.Unlock()
+	if second {
+		r.l.retire()
+	}
+	return r.fakeDialer.dial(ctx, m)
 }

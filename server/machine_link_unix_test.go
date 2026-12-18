@@ -110,7 +110,7 @@ func TestSSHDialerMaster(t *testing.T) {
 	}
 	// A socket left at ctl (an earlier server's master) is asked to exit.
 	exits := f.count("-O")
-	d.forget(m.ID)
+	d.forget(m)
 	os.WriteFile(ctl, nil, 0o600)
 	if c, _, err := d.dial(context.Background(), m); err != nil {
 		t.Fatalf("dial over a stale control path: %v", err)
@@ -173,7 +173,7 @@ func TestSSHDialerRetiredRecord(t *testing.T) {
 	}
 	// Retired while its master starts: the first check passes, the one
 	// before registering does not.
-	d.forget(repl.ID)
+	d.forget(repl)
 	mu.Lock()
 	checks = 0
 	mu.Unlock()
@@ -191,6 +191,129 @@ func TestSSHDialerRetiredRecord(t *testing.T) {
 	d.mu.Unlock()
 	if n != 0 {
 		t.Error("a master of a retired record was registered")
+	}
+}
+
+// A replacement record takes the machine's master over: the master of the
+// record it replaced is stopped, never reused, and forgetting that old
+// record leaves the replacement's master up.
+func TestSSHDialerReplacedRecord(t *testing.T) {
+	f := &fakeSSH{}
+	f.install(t)
+	d := newSSHDialer(testSSHPaths, filepath.Join(shortDir(t), "ssh"))
+	t.Cleanup(d.stop)
+	old := testMachine("0123456789abcdef", "Box", "box")
+	repl := testMachine("0123456789abcdef", "Box", "pi")
+	c, _, err := d.dial(context.Background(), old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Close()
+	d.mu.Lock()
+	first := d.masters[old.ID]
+	d.mu.Unlock()
+	// The replacement dials before reload forgot the old record.
+	c, _, err = d.dial(context.Background(), repl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Close()
+	if !first.exited(time.Second) {
+		t.Error("the replaced record's master was kept")
+	}
+	if n := f.count("-M"); n != 2 {
+		t.Errorf("%d masters started, want one per record", n)
+	}
+	d.forget(old)
+	d.mu.Lock()
+	p, rec := d.masters[repl.ID], d.masterRec[repl.ID]
+	d.mu.Unlock()
+	if p == nil || p.exited(0) || rec != repl {
+		t.Errorf("forgetting the old record stopped its replacement's master: %v %+v", p, rec)
+	}
+	d.forget(repl)
+	if !p.exited(time.Second) {
+		t.Error("forget left the record's own master")
+	}
+}
+
+// Without multiplexing (Windows), a retired record starts no ssh either.
+func TestSSHDialerRetiredWithoutMaster(t *testing.T) {
+	f := &fakeSSH{}
+	f.install(t)
+	d := newSSHDialer(testSSHPaths, "")
+	t.Cleanup(d.stop)
+	m := testMachine("0123456789abcdef", "Box", "box")
+	d.current = func(machineRecord) bool { return false }
+	if _, _, err := d.dial(context.Background(), m); !errors.Is(err, errMachineRetired) {
+		t.Errorf("retired record: %v", err)
+	}
+	f.mu.Lock()
+	n := len(f.argvs)
+	f.mu.Unlock()
+	if n != 0 {
+		t.Errorf("%d ssh started for a retired record", n)
+	}
+	d.current = func(machineRecord) bool { return true }
+	c, _, err := d.dial(context.Background(), m)
+	if err != nil {
+		t.Fatalf("current record: %v", err)
+	}
+	c.Close()
+}
+
+// reload with the ssh dialer: a replaced machine's old link connects no
+// more and its master goes; the new link gets a master of its own record.
+func TestMachineManagerReloadReplacesMaster(t *testing.T) {
+	f := &fakeSSH{}
+	f.install(t)
+	d := newSSHDialer(testSSHPaths, filepath.Join(shortDir(t), "ssh"))
+	store := filepath.Join(t.TempDir(), "machines.json")
+	old := testMachine("0123456789abcdef", "Box", "box")
+	saveMachines(store, []machineRecord{old})
+	mm := newMachineManager(store, d)
+	t.Cleanup(mm.stop)
+	d.mu.Lock()
+	d.current = mm.isCurrent
+	d.mu.Unlock()
+	l := mm.link(old.ID)
+	// The fake bridge echoes: the dialer itself, not the link's health check
+	c, _, err := d.dial(context.Background(), old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Close()
+	repl := testMachine("0123456789abcdef", "Box", "pi")
+	saveMachines(store, []machineRecord{repl})
+	if err := mm.reload(); err != nil {
+		t.Fatal(err)
+	}
+	d.mu.Lock()
+	n := len(d.masters)
+	d.mu.Unlock()
+	if n != 0 {
+		t.Error("the replaced record's master stayed")
+	}
+	masters := f.count("-M")
+	if _, err := l.connect(context.Background()); !errors.Is(err, errMachineRetired) || f.count("-M") != masters {
+		t.Errorf("the retired link connected again: %v", err)
+	}
+	if _, _, err := d.dial(context.Background(), old); !errors.Is(err, errMachineRetired) || f.count("-M") != masters {
+		t.Errorf("the replaced record started a master: %v", err)
+	}
+	if mm.link(repl.ID) == l {
+		t.Fatal("reload kept the replaced link")
+	}
+	c, _, err = d.dial(context.Background(), repl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Close()
+	d.mu.Lock()
+	rec := d.masterRec[repl.ID]
+	d.mu.Unlock()
+	if rec != repl {
+		t.Errorf("the new link's master is of %+v", rec)
 	}
 }
 

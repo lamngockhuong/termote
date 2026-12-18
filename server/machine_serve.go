@@ -96,6 +96,6 @@ func (d *socketDialer) dial(_ context.Context, m machineRecord) (net.Conn, strin
 	return c, "", nil
 }
 
-func (d *socketDialer) idle(string)   {}
-func (d *socketDialer) forget(string) {}
-func (d *socketDialer) stop()         {}
+func (d *socketDialer) idle(string)          {}
+func (d *socketDialer) forget(machineRecord) {}
+func (d *socketDialer) stop()                {}

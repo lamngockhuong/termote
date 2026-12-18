@@ -150,7 +150,7 @@ describe('SidebarMachines', () => {
     expect(button).toBeDisabled()
     expect(button).toHaveAttribute('aria-busy', 'true')
     expect(button).toHaveTextContent('Retrying…')
-    // A second click while it runs asks nothing more
+    // A second click while it runs asks nothing more (disabled)
     fireEvent.click(button)
     expect(onRetry).toHaveBeenCalledTimes(1)
     await act(async () => done())

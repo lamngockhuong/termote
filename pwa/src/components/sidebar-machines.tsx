@@ -113,10 +113,9 @@ export function SidebarMachines({
   const { t } = useT()
   const { latest } = useUpdateCheck()
   const [collapsed, setCollapsed] = useState(false)
-  // The machines being tried again
+  // The machines being tried again (their button disabled meanwhile)
   const [retrying, setRetrying] = useState<ReadonlySet<string>>(new Set())
   const retry = async (run: (id: string) => Promise<void>, id: string) => {
-    if (retrying.has(id)) return
     setRetrying((s) => new Set(s).add(id))
     try {
       await run(id)
