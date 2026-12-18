@@ -162,7 +162,9 @@ running the server's own CLI.
 - **Debug mode:** a switch in Settings > Desktop app (off by default, off again by itself after 24 hours), or
   `TERMOTE_DESKTOP_DEBUG=1` or `--debug` for one run, adds a trace of the tray's click, the menu's rebuilds and
   the windows' state to the app's log: ids, kinds and durations, never a title or text
-  (`desktop/internal/core/debug.go`, `desktop/debug.go`).
+  (`desktop/internal/core/debug.go`, `desktop/debug.go`). On Windows the Wails fork logs why the tray menu did
+  not open at Warn, always, and the right click's path at Debug, every message starting with `tray`
+  (`desktop/wails_tray_log_test.go`).
 - **Goroutine dump and watchdog:** `termote-desktop --dump` (it prints the file's path) or Write a goroutine dump
   in Settings > Desktop app makes the running copy write every goroutine's stack into its logs folder, answered
   even while its main thread hangs; when the main thread does not answer for 10 s the app logs it and writes

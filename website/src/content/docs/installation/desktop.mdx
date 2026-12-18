@@ -639,6 +639,39 @@ While the web port is on, two items under it reach the server from a browser:
 
 Neither address carries the password or a sign-in token. With the port off, both are greyed out.
 
+## When something goes wrong
+
+The app keeps a log of its own, `desktop.log`, in the `logs` folder of its settings folder. It stays on this
+computer: nothing is sent anywhere unless you save it and attach it yourself.
+
+| Install              | Logs folder                                                                         |
+| -------------------- | ----------------------------------------------------------------------------------- |
+| Windows (zip, setup) | `%LOCALAPPDATA%\termote-desktop\logs`                                               |
+| Windows (Store)      | `termote-desktop-store\logs`, under the package's own `LocalCache` folder           |
+| macOS                | `~/Library/Application Support/termote-desktop/logs`                                |
+| Linux                | `~/.config/termote-desktop/logs` (or `$XDG_CONFIG_HOME/termote-desktop/logs`)       |
+
+- **Read it**: **Settings > Desktop app > Desktop app log** shows the end of the log; it can follow it, save it as
+  a file, and **Open logs folder**. When no Termote answers, the page the app shows instead has a
+  **Show the app's log** link, and the menu's **Open Logs Folder** opens the folder.
+- **Past 1 MB** the log becomes `desktop.log.1` (one older file is kept). If the app crashes, its trace goes to
+  `crash.txt` in the same folder.
+- **Debug mode** adds what the tray icon, the menu and the windows do. Turn it on with **Settings > Desktop app >
+  Debug mode** (it turns itself off after 24 hours), or for one run with `TERMOTE_DESKTOP_DEBUG=1` or the
+  `--debug` argument. On Windows the log also says why the tray menu did not open, even with debug mode off.
+- **A goroutine dump** shows what every part of the app is doing at that moment. Press **Write a goroutine dump**
+  in Settings > Desktop app, or run `termote-desktop --dump` from a terminal, which works even while the window
+  does not respond (in PowerShell add `| Out-String` so it waits and prints the file's path; on macOS run
+  `/Applications/Termote.app/Contents/MacOS/termote-desktop --dump`; the Store copy has only the button). The
+  dump lands in the logs folder; the 5 newest are kept.
+- **When the window hangs**: if the app's main thread does not answer for 10 seconds, the log says so and one
+  dump is written on its own, then the log says when it answers again.
+
+The log never holds a password, a token, a web address, a path under your home folder, a window title or a
+target's name; still, read it over before you attach it. To report a bug,
+[open an issue](https://github.com/lamngockhuong/termote/issues/new?template=bug_report.md) and attach
+`desktop.log` (with `desktop.log.1` and `crash.txt` when there are) and a dump taken while the problem shows.
+
 ## Not there yet
 
 - Code signing and notarization (the warnings above go away then).

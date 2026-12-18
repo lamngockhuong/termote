@@ -279,6 +279,13 @@ TERMOTE_DESKTOP_DEBUG=1 termote-desktop        # Linux; macOS: open -a Termote -
 
 The log's first line says how it is on (`debug=off`, `setting`, `env` or `flag`).
 
+On Windows, Wails itself (the fork `go.mod` links) writes `wails: ... msg="tray ..."` lines: always when the tray
+menu did not open (another one still showing for a second or more, `TrackPopupMenuEx` failed with its error number,
+no position to show it at),
+and with debug mode on, the right click's path too (the tray event, where the menu was placed,
+`SetForegroundWindow`'s result, how long the menu stayed open and whether a row was chosen). They hold numbers
+and fixed words only, never a coordinate or a menu's text (`wails_tray_log_test.go`).
+
 A **goroutine dump** is every goroutine's stack, what each part of the app is doing at that moment, written
 into the logs folder as `goroutines-<date>-<time>.txt` (on Windows with the process's GDI and USER object
 counts). Ask the running copy for one with **Write a goroutine dump** in Settings > Desktop app, or from a

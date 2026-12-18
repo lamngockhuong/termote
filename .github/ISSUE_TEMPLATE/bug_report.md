@@ -28,6 +28,7 @@ A clear and concise description of what the bug is.
 - OS: [e.g., iOS 17, Windows 11, Android 14]
 - Browser: [e.g., Chrome 120, Safari 17]
 - PWA installed: [Yes/No]
+- Desktop app (if used): [version, and zip, setup, Store, DMG, deb, rpm or AppImage]
 
 **To Reproduce**
 
@@ -51,6 +52,12 @@ If applicable, add screenshots or relevant logs.
 # termote health
 ```
 
+For a desktop app bug, attach `desktop.log` from the app's logs folder (Settings > Desktop app >
+Desktop app log > Open logs folder; `desktop.log.1` and `crash.txt` too when there are), and, if the app
+hangs, a goroutine dump taken while it does (Write a goroutine dump in the same section, or
+`termote-desktop --dump`). The log holds no password, token or URL, but read it over before you attach it.
+See [When something goes wrong](https://termote.ohnice.app/installation/desktop/#when-something-goes-wrong).
+
 **Component affected**
 
 - [ ] PWA/Frontend
@@ -68,6 +75,7 @@ If applicable, add screenshots or relevant logs.
 - [ ] Update checker
 - [ ] Deployment scripts (termote.sh/termote.ps1)
 - [ ] Online installer (get.sh/get.ps1)
+- [ ] Desktop app (window, tray or menu, notifications)
 - [ ] Other: \_\_\_
 
 **Additional context**
