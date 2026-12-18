@@ -820,6 +820,24 @@ describe('useOpenAsks', () => {
     unmount()
   })
 
+  it("leaves out a hidden workspace's answers on their way, reading the jobs for them", async () => {
+    api.fetchAsks.mockResolvedValue(
+      asks([
+        ask('Q1', { job: 'a', state: 'answered', delivery: 'pending' }),
+        ask('Q2', { job: 'b', state: 'answered', delivery: 'undeliverable' }),
+      ]),
+    )
+    api.fetchJobs.mockResolvedValue(
+      list([job('a', { workspace: 'w2' }), job('b', { workspace: 'w1' })]),
+    )
+    const hide = new Set(['w2'])
+    const { result, unmount } = renderHook(() => useOpenAsks(hide))
+    await flush()
+    expect(api.fetchJobs).toHaveBeenCalledTimes(1)
+    expect(result.current.answered.map((a) => a.id)).toEqual(['Q2'])
+    unmount()
+  })
+
   it('reads no jobs while nothing is hidden, or no open ask is about a job', async () => {
     api.fetchAsks.mockResolvedValue(
       asks([ask('Q1'), ask('Q2', { job: 'a', state: 'answered' })]),

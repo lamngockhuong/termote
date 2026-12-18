@@ -98,6 +98,17 @@ describe('ReviewAskFiles', () => {
       expect.stringContaining('/asks/Q1/files/raw?path=b.png'),
     )
     expect(screen.queryByRole('alert')).toBeNull()
+    // Back to the one that failed: tried again
+    open('a.png')
+    expect(screen.getByRole('img')).toHaveAttribute(
+      'src',
+      expect.stringContaining('/asks/Q1/files/raw?path=a.png'),
+    )
+    // Closed and opened again after another failure: tried again too
+    fireEvent.error(screen.getByRole('img'))
+    open('a.png')
+    open('a.png')
+    expect(screen.getByRole('img')).toBeVisible()
   })
 
   it('drops a read that ends after another file was opened', async () => {

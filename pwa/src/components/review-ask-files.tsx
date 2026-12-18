@@ -35,8 +35,7 @@ export function ReviewAskFiles({ ask }: { ask: Ask }) {
   const [open, setOpen] = useState<string | null>(null)
   const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' })
   // The image the server refused (gone, or not an image after all): a
-  // message instead of a broken picture. Keyed by its path, so another file
-  // opened starts clean.
+  // message instead of a broken picture, until a file is opened again.
   const [brokenImage, setBrokenImage] = useState<string | null>(null)
 
   useEffect(() => {
@@ -101,7 +100,12 @@ export function ReviewAskFiles({ ask }: { ask: Ask }) {
               type="button"
               aria-expanded={open === f}
               aria-controls={`${ids}-view`}
-              onClick={() => setOpen(open === f ? null : f)}
+              onClick={() => {
+                // Each opening loads it again: an image that failed may
+                // load now
+                setBrokenImage(null)
+                setOpen(open === f ? null : f)
+              }}
               className={`flex max-w-full items-center gap-1.5 rounded-control text-left font-term text-[12px] text-accent hover:underline ${FOCUS_RING}`}
             >
               <FileText size={13} aria-hidden="true" className="shrink-0" />

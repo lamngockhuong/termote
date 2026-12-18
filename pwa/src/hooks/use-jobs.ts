@@ -295,12 +295,20 @@ let askJobReaders = 0
 const NO_IDS: ReadonlySet<string> = new Set()
 const NO_JOBS: Job[] = []
 
-// An open ask is about a job: only then do the jobs matter to its readers
+// An ask shown is about a job: only then do the jobs matter to its
+// readers. Shown: an open one, or an answer still on its way (or given up
+// on), which the chat lists too.
 function asksNeedJobs() {
   return (
     askJobReaders > 0 &&
     listeners.size === 0 &&
-    state.asks.some((a) => a.state === 'open' && a.job)
+    state.asks.some(
+      (a) =>
+        !!a.job &&
+        (a.state === 'open' ||
+          a.delivery === 'pending' ||
+          a.delivery === 'undeliverable'),
+    )
   )
 }
 
