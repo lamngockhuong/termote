@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/png"
 	"net/http"
@@ -319,5 +320,50 @@ func TestJobOpenAskBlocksStart(t *testing.T) {
 	_, out = jt.do("full", http.MethodGet, "/api/mux/jobs?ready=1", nil)
 	if list, _ := out["jobs"].([]any); len(list) != 1 || list[0].(map[string]any)["blockedBy"] != nil {
 		t.Errorf("ready after %v", out)
+	}
+}
+
+// A rollback to a Termote before reviews, then an upgrade: the ledger that
+// holds a review is a format newer than that Termote writes, so it refuses
+// every write and the file stays as it is; once upgraded the review keeps
+// its kind and files, so a process still cannot answer it.
+func TestAskReviewSurvivesOlderTermote(t *testing.T) {
+	rt := newReviewTest(t)
+	captureLog(t)
+	rt.addReview("README.md")
+	path := filepath.Join(rt.dir, jobsFile)
+	written, _ := os.ReadFile(path)
+	if !bytes.HasPrefix(written, []byte(`{"v":2,`)) {
+		t.Fatalf("file with a review: %.40s", written)
+	}
+	// The older Termote reads a format above its own (1) as this one reads
+	// one above its own: every write refused, nothing rewritten
+	older := bytes.Replace(written, []byte(`{"v":2,`), []byte(fmt.Sprintf(`{"v":%d,`, jobsFormat+1)), 1)
+	os.WriteFile(path, older, 0o600)
+	for _, try := range []func() (int, map[string]any){
+		func() (int, map[string]any) { return rt.answer("Q1", map[string]any{"choice": 1}) },
+		func() (int, map[string]any) {
+			return rt.do("socket", http.MethodPost, "/api/mux/asks", map[string]any{"pane": "w1:pa", "text": "x"})
+		},
+	} {
+		if code, out := try(); code != http.StatusConflict || out["code"] != "newer_format" {
+			t.Errorf("write by the older Termote = %d %v", code, out)
+		}
+	}
+	if now, _ := os.ReadFile(path); !bytes.Equal(now, older) {
+		t.Fatalf("the older Termote rewrote the file:\n%s", now)
+	}
+	// Upgraded again: the same review, still the user's to answer
+	os.WriteFile(path, written, 0o600)
+	q, ok := rt.agent.jobs.askByID("Q1")
+	if !ok || q.Kind != askReview || strings.Join(q.Files, " ") != "README.md" || q.State != askOpen {
+		t.Fatalf("after the upgrade %+v", q)
+	}
+	body := map[string]any{"choice": 1, "updated": q.Updated.Format(time.RFC3339Nano)}
+	if code, out := rt.do("socket", http.MethodPost, "/api/mux/asks/Q1/answer", body); code != http.StatusForbidden || out["code"] != "review_ask_user_only" {
+		t.Errorf("a process answers after the upgrade = %d %v", code, out)
+	}
+	if code, out := rt.answer("Q1", map[string]any{"choice": 1}); code != http.StatusOK {
+		t.Errorf("the browser answers after the upgrade = %d %v", code, out)
 	}
 }
