@@ -19,15 +19,25 @@ export function splitFlags(line: string): string[] {
   return line.split(/\s+/).filter(Boolean)
 }
 
-// Settings → Desktop app: the extra flags each agent starts with, saved on
-// this machine's server. Only the desktop app changes them (the server takes
-// the change only over its desktop socket); a browser does not show them.
-export function AgentStartFlagsSection() {
+// The extra flags each agent starts with, read from this machine's server
+// while enabled (Settings is open in the desktop app). Settings shows their
+// page only where they can be changed, or the read failed and says so.
+export interface AgentStartFlagsRead {
+  view: AgentStartFlagsView | null
+  readError: string | null
+  load: () => Promise<void>
+}
+
+export function agentStartFlagsShown(read: AgentStartFlagsRead): boolean {
+  return read.readError !== null || read.view?.editable === true
+}
+
+export function useAgentStartFlags(enabled: boolean): AgentStartFlagsRead {
   const { t } = useT()
   const [view, setView] = useState<AgentStartFlagsView | null>(null)
   const [readError, setReadError] = useState<string | null>(null)
   // The latest read: an older one answering later is dropped, as is any
-  // once the section is gone
+  // once it is no longer enabled
   const reads = useRef(0)
   const alive = useRef(false)
   const latest = useRef<Promise<void>>(Promise.resolve())
@@ -70,12 +80,26 @@ export function AgentStartFlagsSection() {
     return settled()
   }, [t])
   useEffect(() => {
+    if (!enabled) return
     alive.current = true
     load()
     return () => {
       alive.current = false
     }
-  }, [load])
+  }, [enabled, load])
+  return { view, readError, load }
+}
+
+// Settings → Starting agents: the extra flags each agent starts with, saved
+// on this machine's server. Only the desktop app changes them (the server
+// takes the change only over its desktop socket); a browser does not show them.
+export function AgentStartFlagsSection({
+  read,
+}: {
+  read: AgentStartFlagsRead
+}) {
+  const { t } = useT()
+  const { view, readError, load } = read
 
   const alert = readError && (
     <p role="alert" className="m-0 text-sm text-danger">

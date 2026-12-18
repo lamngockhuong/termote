@@ -164,7 +164,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/chat-agents.ts`                          | Agents with a Chat view (claude, codex, opencode), with input       |
 | `pwa/src/components/start-composer.tsx`           | Idle pane's Chat composer: the first message starts the agent       |
 | `pwa/src/components/agent-mode-chip.tsx`          | The composer's mode chip (modes: `pwa/src/utils/agent-modes.ts`)    |
-| `pwa/src/components/agent-start-flags-*.tsx`      | Settings → Desktop app: the extra flags each agent starts with      |
+| `pwa/src/components/agent-start-flags-*.tsx`      | Settings → Starting agents: the extra flags each agent starts with  |
 | `pwa/src/components/chat-pending-first.tsx`       | The first message's bubble and working row before its session       |
 | `pwa/src/hooks/use-start-agent.ts`                | Sends a start, follows it (`GET agent/start`), toasts               |
 | `pwa/src/utils/agent-start.ts`                    | Whether an agent can be started in the pane on screen               |

@@ -540,7 +540,7 @@ sessions to resume below. Your first message starts that agent in the pane with 
   private file and the command line it types reads it back, so the text is never typed into the
   shell. Only a permission mode and the desktop app's extra flags can be added (below).
 - A second chip picks the permission mode for this start, from the agent's default set in
-  **Settings → Chat**: Claude Code takes **Default**, **Plan**, **Accept edits**, **Auto** or
+  **Settings → Permissions**: Claude Code takes **Default**, **Plan**, **Accept edits**, **Auto** or
   **Bypass permissions** (`--permission-mode`, `--dangerously-skip-permissions`), Codex
   **Default**, **Read only**, **Workspace write** or **Bypass permissions** (`-s`, `-a`,
   `--dangerously-bypass-approvals-and-sandbox`), OpenCode **Default** or **Auto-approve** (`--auto`).
@@ -551,7 +551,7 @@ sessions to resume below. Your first message starts that agent in the pane with 
   root. A server or machine too old for modes shows no mode chip and starts the agent in its default mode,
   whatever mode Settings holds. Where you sign in without a password (`--no-auth`), only Default (no flag:
   the agent's own configured default) and the named modes that ask (Plan, Read only) are offered.
-- In the desktop app, **Settings → Desktop app → Extra flags when an agent starts** adds flags to
+- In the desktop app, **Settings → Starting agents → Extra flags when an agent starts** adds flags to
   every start and resume from a browser or the app (never from the CLI, nor a `/resume` sent to an agent
   already running), such as `--model=opus` (a value always goes
   with its flag after `=`).
@@ -679,7 +679,7 @@ start composer; they are kept in this tab only, and **Log out and clear this dev
 ## Resuming an Old Session
 
 A session resumed from a browser or the desktop app starts in its agent's mode from
-**Settings → Chat**, with the desktop app's extra flags. Opened with `/resume` in an agent already
+**Settings → Permissions**, with the desktop app's extra flags. Opened with `/resume` in an agent already
 running in the pane, it keeps that agent's mode and gets no extra flags, and Termote says so. An older
 server or machine without modes resumes in a new process in the agent's default mode, whatever mode
 Settings holds, and `/resume` in a running agent there keeps that agent's mode without a notice. Where

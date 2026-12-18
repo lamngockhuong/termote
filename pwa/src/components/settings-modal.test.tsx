@@ -87,6 +87,15 @@ vi.mock('./skills-section', () => ({
 vi.mock('./desktop-app-section', () => ({
   DesktopAppSection: () => <div data-testid="desktop-app-section" />,
 }))
+// The read the Starting agents page waits on: what the desktop app's server
+// answered (agent-start-flags-section.test.tsx tests the read itself)
+const startFlags = vi.hoisted(() => ({ shown: true }))
+vi.mock('./agent-start-flags-section', () => ({
+  AgentStartFlagsSection: () => <div data-testid="agent-start-flags-section" />,
+  useAgentStartFlags: (enabled: boolean) => ({ enabled }),
+  agentStartFlagsShown: (read: { enabled: boolean }) =>
+    read.enabled && startFlags.shown,
+}))
 // And Prompt templates' in prompt-templates-section.test.tsx.
 vi.mock('./prompt-templates-section', () => ({
   PromptTemplatesSection: ({ readOnly }: { readOnly?: boolean }) => (
@@ -466,6 +475,11 @@ describe('SettingsModal', () => {
     const claude = screen.getByRole('combobox', {
       name: 'Claude Code starts in',
     })
+    // A page of the Agents run of its own, not a row of Chat
+    expect(claude.closest('[data-group]')).toHaveAttribute(
+      'data-group',
+      'permissions',
+    )
     expect(claude).toHaveValue('default')
     fireEvent.change(claude, { target: { value: 'plan' } })
     expect(onUpdateSetting).toHaveBeenCalledWith('agentStartModeClaude', 'plan')
@@ -2220,6 +2234,7 @@ describe('SettingsModal for a view-only device or with devices', () => {
       renderWith({
         devices: true,
         templates: true,
+        agentStartModes: 'all',
         onShowWelcome: vi.fn(),
         updates: {
           server: null,
@@ -2237,6 +2252,8 @@ describe('SettingsModal for a view-only device or with devices', () => {
         'notifications',
         'files',
         '# Agents',
+        'permissions',
+        'agentStart',
         'usage',
         'claudeQuestions',
         'templates',
@@ -2254,6 +2271,33 @@ describe('SettingsModal for a view-only device or with devices', () => {
       for (const heading of document.querySelectorAll('[data-cluster-heading]'))
         expect(heading).toHaveAttribute('aria-hidden', 'true')
     } finally {
+      desktop.isDesktop.mockReturnValue(false)
+    }
+  })
+
+  it('keeps the extra start flags on a page of the Agents run, in the desktop app only', () => {
+    renderWith({})
+    expect(railItems()).not.toContain('agentStart')
+    expect(screen.queryByTestId('agent-start-flags-section')).toBeNull()
+    cleanup()
+    desktop.isDesktop.mockReturnValue(true)
+    try {
+      renderWith({})
+      expect(
+        screen.getByTestId('agent-start-flags-section').closest('[data-group]'),
+      ).toHaveAttribute('data-group', 'agentStart')
+      expect(
+        screen.getByTestId('desktop-app-section').closest('[data-group]'),
+      ).toHaveAttribute('data-group', 'desktopApp')
+      // A server too old for the flags, or one that does not let this
+      // client change them: no page at all
+      cleanup()
+      startFlags.shown = false
+      renderWith({})
+      expect(railItems()).not.toContain('agentStart')
+      expect(railItems()).toContain('desktopApp')
+    } finally {
+      startFlags.shown = true
       desktop.isDesktop.mockReturnValue(false)
     }
   })

@@ -170,7 +170,7 @@ running the server's own CLI.
   even while its main thread hangs; when the main thread does not answer for 10 s the app logs it and writes
   one dump, then logs when it answers again. The 5 newest dumps are kept
   (`desktop/internal/core/dump.go`, `desktop/internal/core/watchdog.go`, `desktop/dump.go`).
-- **Agent start flags:** Settings > Desktop app keeps extra flags each agent starts with, saved on the
+- **Agent start flags:** Settings > Starting agents keeps extra flags each agent starts with, saved on the
   target's server, which takes the change only over its desktop socket
   (`pwa/src/components/agent-start-flags-section.tsx:22-25`).
 - **Skills:** Settings > Skills installs or removes the orchestrator skill for Claude Code and Codex on the
