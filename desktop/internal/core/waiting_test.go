@@ -430,31 +430,38 @@ func TestWaitingWatcherGathersChanges(t *testing.T) {
 func TestWaitingWatcherRun(t *testing.T) {
 	p := &Prefs{}
 	w, _, _ := fakeWaitingWatcher(t, p, &Backend{})
-	var reads atomic.Int32
-	var afters sync.Map
+	// Each read's after is kept before the read counts, so a wait that sees
+	// the count also sees the value.
+	var mu sync.Mutex
+	var afters []time.Time
+	reads := func() int { mu.Lock(); defer mu.Unlock(); return len(afters) }
 	w.read = func(_ context.Context, _ *Backend, after time.Time) (snapshot, bool) {
-		n := reads.Add(1)
-		afters.Store(n, after)
+		mu.Lock()
+		afters = append(afters, after)
+		mu.Unlock()
 		return snapshot{}, true
 	}
 	w.interval = time.Hour
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { w.Run(ctx); close(done) }()
-	waitUntil(t, "the first read", func() bool { return reads.Load() == 1 })
+	waitUntil(t, "the first read", func() bool { return reads() == 1 })
 	w.OnFeedEvent("settings")
 	time.Sleep(20 * time.Millisecond)
-	if reads.Load() != 1 {
+	if reads() != 1 {
 		t.Fatal("read for an event that changes nobody")
 	}
 	before := time.Now()
 	w.OnFeedEvent("blocked")
-	waitUntil(t, "the read after the event", func() bool { return reads.Load() == 2 })
-	if a, _ := afters.Load(int32(2)); a.(time.Time).Before(before) {
+	waitUntil(t, "the read after the event", func() bool { return reads() == 2 })
+	mu.Lock()
+	second := afters[1]
+	mu.Unlock()
+	if second.Before(before) {
 		t.Fatal("the read after an event may join an older one")
 	}
 	w.OnFeedEvent("done")
-	waitUntil(t, "the read after done", func() bool { return reads.Load() == 3 })
+	waitUntil(t, "the read after done", func() bool { return reads() == 3 })
 	cancel()
 	<-done
 	// The interval reads too.
