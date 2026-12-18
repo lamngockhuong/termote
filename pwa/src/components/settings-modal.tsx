@@ -1154,6 +1154,7 @@ export function SettingsModal({
   const [activeGroup, setActiveGroup] = useState<SettingsGroupId>('appearance')
   // The desktop app's extra start flags, read each time Settings opens
   const startFlags = useAgentStartFlags(isOpen && isDesktop())
+  const startFlagsOn = agentStartFlagsShown(startFlags)
   // A phone shows the list of groups, or one group with a way back to it
   const [phoneList, setPhoneList] = useState(true)
   // Bumped when a browser is signed out, whose paired devices go with it
@@ -1400,7 +1401,7 @@ export function SettingsModal({
   // Whether a search found nothing, read from the rows once drawn: each row
   // decides itself whether it matches
   const [noMatch, setNoMatch] = useState(false)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the results change
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the results change, a page read late too
   useLayoutEffect(() => {
     setNoMatch(
       searching &&
@@ -1408,7 +1409,7 @@ export function SettingsModal({
           '[data-found], [data-setting]:not([hidden])',
         ),
     )
-  }, [searching, words])
+  }, [searching, words, startFlagsOn])
 
   const openFromResults = (
     id: SettingsGroupId,
@@ -2152,7 +2153,7 @@ export function SettingsModal({
 
   // The extra flags each agent starts with: only the desktop app changes
   // them, and a server too old for them has none
-  if (agentStartFlagsShown(startFlags)) {
+  if (startFlagsOn) {
     groups.push({
       id: 'agentStart',
       cluster: 'agents',

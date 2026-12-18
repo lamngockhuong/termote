@@ -85,6 +85,9 @@ export function useAgentStartFlags(enabled: boolean): AgentStartFlagsRead {
     load()
     return () => {
       alive.current = false
+      // The next opening starts from nothing, not from rows read before
+      setView(null)
+      setReadError(null)
     }
   }, [enabled, load])
   return { view, readError, load }

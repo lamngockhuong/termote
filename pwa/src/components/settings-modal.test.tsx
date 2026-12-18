@@ -2302,6 +2302,34 @@ describe('SettingsModal for a view-only device or with devices', () => {
     }
   })
 
+  it('drops "No settings match" when the Starting agents page comes in during a search', () => {
+    desktop.isDesktop.mockReturnValue(true)
+    startFlags.shown = false
+    try {
+      const props = {
+        isOpen: true,
+        onClose: vi.fn(),
+        settings: DEFAULT_SETTINGS,
+        onUpdateSetting: vi.fn(),
+      }
+      const { rerender } = render(<SettingsModal {...props} />, {
+        wrapper: ThemeProvider,
+      })
+      fireEvent.change(
+        screen.getByRole('searchbox', { name: 'Search settings' }),
+        { target: { value: 'start flags' } },
+      )
+      expect(screen.getByText('No settings match')).toBeInTheDocument()
+      // The read answers: the page, and with it a result
+      startFlags.shown = true
+      rerender(<SettingsModal {...props} />)
+      expect(screen.queryByText('No settings match')).toBeNull()
+    } finally {
+      startFlags.shown = true
+      desktop.isDesktop.mockReturnValue(false)
+    }
+  })
+
   it('has only Devices & sign-in under Connections in a browser', () => {
     renderWith({ devices: true })
     const items = railItems()

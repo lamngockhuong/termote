@@ -274,7 +274,7 @@ describe('AgentStartFlagsSection', () => {
     ).toBe(true)
   })
 
-  it('reads nothing until enabled', async () => {
+  it('reads nothing until enabled, and forgets the read once disabled', async () => {
     const calls = stub([view([], 0)])
     const { result, rerender } = renderHook(
       ({ on }) => useAgentStartFlags(on),
@@ -287,6 +287,10 @@ describe('AgentStartFlagsSection', () => {
     await act(async () => {})
     expect(calls).toHaveLength(1)
     expect(agentStartFlagsShown(result.current)).toBe(true)
+    // Closed: the next opening shows nothing until its own read answers
+    rerender({ on: false })
+    expect(result.current.view).toBeNull()
+    expect(agentStartFlagsShown(result.current)).toBe(false)
   })
 
   it('says why the flags cannot be read', async () => {
