@@ -23,7 +23,8 @@ type Loaded =
 
 // The files a review ask names, each opened below the list read only: the
 // server reads it from the job's worktree at each opening, and only the
-// paths the ask holds. Markdown shows rendered (its links lead nowhere),
+// paths the ask holds. Markdown shows rendered (a link to another file
+// leads nowhere),
 // an image as itself, any other text as it is. On a machine's page they are
 // only named: the machine proxy never forwards their reads, so they open in
 // that machine's own Termote.
@@ -33,6 +34,10 @@ export function ReviewAskFiles({ ask }: { ask: Ask }) {
   const files = ask.files ?? []
   const [open, setOpen] = useState<string | null>(null)
   const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' })
+  // The image the server refused (gone, or not an image after all): a
+  // message instead of a broken picture. Keyed by its path, so another file
+  // opened starts clean.
+  const [brokenImage, setBrokenImage] = useState<string | null>(null)
 
   useEffect(() => {
     if (!open || isImagePath(open)) return
@@ -114,10 +119,15 @@ export function ReviewAskFiles({ ask }: { ask: Ask }) {
           data-testid="review-ask-file"
           className="max-h-96 min-w-0 overflow-auto rounded-control border border-border bg-surface p-2 text-[13px]"
         >
-          {isImagePath(open) ? (
+          {isImagePath(open) && brokenImage === open ? (
+            <p role="alert" className="m-0 text-danger">
+              {t('jobs.asks.review.readFailed')}
+            </p>
+          ) : isImagePath(open) ? (
             <img
               src={askFileRawUrl(ask.id, open)}
               alt={visibleUnsafe(open)}
+              onError={() => setBrokenImage(open)}
               className="max-w-full"
             />
           ) : loaded.kind === 'loading' ? (

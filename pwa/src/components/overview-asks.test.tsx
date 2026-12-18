@@ -487,7 +487,7 @@ describe('OverviewAsks', () => {
 
   it('says only a signed-in browser answers a review, its files still readable', async () => {
     api.fetchAskFile.mockResolvedValue({ kind: 'text', text: 'body', size: 4 })
-    await show([ask('Q1', { kind: 'review', files: ['a.txt'] })], {
+    await show([ask('Q1', { kind: 'review', files: ['a.txt'] }), ask('Q2')], {
       canReview: false,
     })
     expect(card('Q1')).toHaveTextContent(
@@ -500,9 +500,12 @@ describe('OverviewAsks', () => {
       fireEvent.click(within(card('Q1')).getByRole('button', { name: 'a.txt' }))
     })
     expect(screen.getByTestId('review-ask-file')).toHaveTextContent('body')
-    // Dismissing stays offered: the server says whether it may
+    // Nor dismisses it; an ordinary question stays dismissible
     expect(
-      within(card('Q1')).getByRole('button', { name: 'Dismiss Q1' }),
+      within(card('Q1')).queryByRole('button', { name: 'Dismiss Q1' }),
+    ).toBeNull()
+    expect(
+      within(card('Q2')).getByRole('button', { name: 'Dismiss Q2' }),
     ).toBeEnabled()
   })
 

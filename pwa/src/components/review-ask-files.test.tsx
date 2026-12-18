@@ -86,6 +86,20 @@ describe('ReviewAskFiles', () => {
     expect(await screen.findByRole('alert')).not.toHaveTextContent('network')
   })
 
+  it('says an image the server refused, and shows another one clean', () => {
+    render(<ReviewAskFiles ask={review(['a.png', 'b.png'])} />)
+    open('a.png')
+    fireEvent.error(screen.getByRole('img'))
+    expect(screen.getByRole('alert')).toBeVisible()
+    expect(screen.queryByRole('img')).toBeNull()
+    open('b.png')
+    expect(screen.getByRole('img')).toHaveAttribute(
+      'src',
+      expect.stringContaining('/asks/Q1/files/raw?path=b.png'),
+    )
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('drops a read that ends after another file was opened', async () => {
     let first: (v: unknown) => void = () => {}
     let fail: (e: unknown) => void = () => {}

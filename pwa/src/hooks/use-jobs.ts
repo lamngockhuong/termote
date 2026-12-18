@@ -360,6 +360,10 @@ function subscribeAsks(fn: () => void) {
 export interface OpenAsks {
   // The asks not answered yet, oldest first as the server keeps them
   open: Ask[]
+  // Those answered or dismissed in the PWA and not typed into the asker's
+  // box yet (the server lists them with the open ones), for the chat of the
+  // pane that asked; never counted with the open ones
+  answered: Ask[]
   // Read view-only: ids only, no text
   readOnly: boolean
   // May answer a review ask
@@ -386,6 +390,11 @@ export function useOpenAsks(hidden: ReadonlySet<string> = NO_IDS): OpenAsks {
     () => ({
       open: visibleAsks(
         asks.filter((a) => a.state === 'open'),
+        jobs,
+        hidden,
+      ),
+      answered: visibleAsks(
+        asks.filter((a) => a.state !== 'open'),
         jobs,
         hidden,
       ),

@@ -702,6 +702,7 @@ describe('useOpenAsks', () => {
     expect(api.fetchAsks).toHaveBeenCalledTimes(1)
     expect(result.current).toEqual({
       open: [ask('Q1')],
+      answered: [ask('Q2', { state: 'answered' })],
       readOnly: false,
       canReview: true,
     })
@@ -714,6 +715,7 @@ describe('useOpenAsks', () => {
     expect(api.fetchAsks).toHaveBeenCalledTimes(2)
     expect(result.current).toEqual({
       open: [ask('Q3')],
+      answered: [],
       readOnly: true,
       canReview: false,
     })

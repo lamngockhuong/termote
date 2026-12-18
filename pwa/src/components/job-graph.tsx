@@ -9,7 +9,7 @@ import {
   type JobGraphNode,
   layoutJobGraph,
 } from '../utils/job-graph'
-import { jobFinished, jobNames, jobReady } from '../utils/jobs'
+import { jobFinished, jobNames, jobReady, jobWaitsOnYou } from '../utils/jobs'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { JOB_STATE_WORDS } from './job-card'
 import { FOCUS_RING } from './ui/button'
@@ -119,15 +119,20 @@ function GraphNode({
   const unlocks = block.edges.filter((e) => e.from === job.id).map((e) => e.to)
   const waits = job.waitsOn?.length ?? 0
   const ready = jobReady(job)
+  // Why a job to do is not ready: the jobs it waits on, or a question for
+  // the user; nothing more for one that has an agent already
+  const why = ready
+    ? t('jobs.graph.ready')
+    : waits > 0
+      ? t('jobs.card.waitsOn', { count: waits })
+      : jobWaitsOnYou(job) > 0
+        ? t('jobs.card.waitsOnYou')
+        : ''
   const state =
     job.state === 'todo'
-      ? `${t(JOB_STATE_WORDS.todo)} · ${
-          ready
-            ? t('jobs.graph.ready')
-            : waits > 0
-              ? t('jobs.card.waitsOn', { count: waits })
-              : t('jobs.card.waitsOnYou')
-        }`
+      ? why
+        ? `${t(JOB_STATE_WORDS.todo)} · ${why}`
+        : t(JOB_STATE_WORDS.todo)
       : t(JOB_STATE_WORDS[job.state])
   const failed = job.state === 'todo' ? (job.waitsOnFailed?.length ?? 0) : 0
   const dialog = !jobFinished(job.state) && job.live.status === 'blocked'

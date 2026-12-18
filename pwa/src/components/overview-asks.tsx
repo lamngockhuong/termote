@@ -425,7 +425,8 @@ function AskCard({
             )}
           </span>
         )}
-        {!confirming && (
+        {/* Only the user's browser settles a review, a dismissal too */}
+        {!confirming && (!review || canReview) && (
           <Button
             ref={dismissRef}
             size="sm"
