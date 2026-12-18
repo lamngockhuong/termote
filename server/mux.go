@@ -460,6 +460,9 @@ type AgentInfo struct {
 	Kind     string `json:"kind,omitempty"`
 	Message  string `json:"message,omitempty"`
 	Progress *int   `json:"progress,omitempty"`
+	// screenMenu: Blocked only because the screen shows a Claude Code menu
+	// its status does not report (agentAPI.menuBlocked); never sent.
+	screenMenu bool
 }
 
 // inputError is a client mistake; its message is safe to return verbatim.

@@ -610,6 +610,7 @@ func newAgentAPI(m Mux) *agentAPI {
 		claudeHook:     newClaudeHookStore(),
 	}
 	a.follower = newActivityFollower(a.activity, m)
+	a.activity.screens = a.menuBlocked
 	return a
 }
 

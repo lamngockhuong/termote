@@ -288,7 +288,14 @@ type AgentPrompt struct {
 	// Claude Code numbers none of its options, and Codex picks some at once
 	// on their digit and only moves to others).
 	arrowSelect bool
-	pointer     int // the option the ❯ is on, 0 when none
+	// menu: a Claude Code select menu that is neither a permission dialog
+	// nor a question (2.1.352's "Teach auto mode about your environment?"):
+	// numbered options under a pointer and a footer of the keys that move,
+	// pick and cancel (isMenuFooter), its own status never saying so
+	// (statusAllows). It is answered as arrowSelect; an option that stops it
+	// from asking again (menuStopsAsking) is the user's alone.
+	menu    bool
+	pointer int // the option the ❯ is on, 0 when none
 	// submitRow: a single multiSelect question (2.1.339), sent from the
 	// Submit row under its options: Right moves the pointer there, Enter
 	// sends the ticks. onSubmitRow: the pointer is on that row.
@@ -520,6 +527,16 @@ func boxAbove(lines []screenLine, b int) (agentScreen, bool) {
 		if sc.suggestion != "" {
 			sc.suggestionCut = suggestionCut(lines[p].text, lines[b].text)
 		}
+		if menu, sig := menuAbove(lines[:p-1]); menu != nil {
+			// The menu has the keys: Claude Code dims the box, so its text
+			// reads faint as a suggestion would, but it is the user's draft.
+			sc.prompt, sc.sig = menu, sig
+			if sc.suggestion != "" {
+				sc.input, sc.draft = inputDraft, sc.suggestion
+				sc.suggestion, sc.suggestionCut = "", false
+			}
+			return sc, true
+		}
 		sc.activity = claudeActivity(lines[:p-1])
 		sc.queued = claudeQueued(lines[:p-1])
 		if sc.activity == nil {
@@ -690,7 +707,7 @@ func findDialog(lines []screenLine) agentScreen {
 	if t := claudeBypassDialog(lines[top+1 : footer]); t != nil {
 		return agentScreen{sig: dialogSig(lines[top:]), prompt: t}
 	}
-	p := parseDialog(lines[top+1:footer], preview)
+	p := parseDialog(lines[top+1:footer], preview, isMenuFooter(strings.Join(hints, " ")))
 	// The edge may be a rule the dialog's text draws at column 0 (a command
 	// or a file that wraps), and the row under it then a row of that text:
 	// only a question's title or a known header is kept for a view-only card.
@@ -701,6 +718,85 @@ func findDialog(lines []screenLine) agentScreen {
 		p.Cut = true
 	}
 	return agentScreen{sig: dialogSig(lines[top:]), prompt: p}
+}
+
+// menuAbove reads a select menu Claude Code draws right above its input box
+// (2.1.352, an onboarding nudge), rows being the screen above the box's top
+// border: its footer (isMenuFooter, a narrow pane may wrap it) the last row
+// with text, its top edge the nearest rule at column 0 above it, every row in
+// between indented, and those rows a menu as parseDialog reads one. A reply,
+// a tool's output or a message of the transcript starts no row at column 0
+// with a rule, so rows the model printed to look like a menu are not one.
+// It returns the menu and its signature, or nil.
+func menuAbove(rows []screenLine) (*AgentPrompt, string) {
+	end := len(rows)
+	for end > 0 && strings.TrimSpace(rows[end-1].text) == "" {
+		end--
+	}
+	if end == 0 {
+		return nil, ""
+	}
+	footer := end - 1
+	if !isMenuFooter(rows[footer].text) {
+		if end < 2 || !wrappedFooter(rows[end-2].text, rows[end-1].text) ||
+			!isMenuFooter(strings.TrimSpace(rows[end-2].text)+" "+strings.TrimSpace(rows[end-1].text)) {
+			return nil, ""
+		}
+		footer = end - 2
+	}
+	for i := footer - 1; i >= 0 && i >= footer-claudeMaxDialogRows; i-- {
+		if isEdgeRule(rows[i]) {
+			p := parseDialog(rows[i+1:footer], false, true)
+			if !p.menu {
+				return nil, ""
+			}
+			return p, dialogSig(rows[i:end])
+		}
+		if atColumnZero(rows[i]) {
+			return nil, ""
+		}
+	}
+	return nil, ""
+}
+
+// menuHints are the hints of a select menu's footer, in lower case: moving
+// the pointer, picking the option under it, cancelling.
+var menuHints = map[string]bool{"↑/↓ to navigate": true, "enter to confirm": true, "enter to select": true, "esc to cancel": true}
+
+// isMenuFooter: the footer of a select menu, "enter to confirm · esc to
+// cancel" (Claude Code 2.1.352) or "Enter to select · ↑/↓ to navigate · Esc to
+// cancel": only menuHints, one of them picking with Enter, "esc to cancel"
+// last. A footer naming any other key (the model picker's "s to use this
+// session only", vim mode's, notes on a preview) is not one.
+func isMenuFooter(t string) bool {
+	hints := strings.Split(strings.ToLower(strings.TrimSpace(t)), " · ")
+	if len(hints) < 2 || hints[len(hints)-1] != "esc to cancel" {
+		return false
+	}
+	pick := false
+	for _, h := range hints {
+		if !menuHints[h] {
+			return false
+		}
+		pick = pick || strings.HasPrefix(h, "enter to ")
+	}
+	return pick
+}
+
+// menuStopsAsking: a menu's option that stops the menu from asking again
+// ("Don't show again", "Never ask again", "Always skip"), as an "always
+// allow" stops a permission dialog asking. Only the user picks one.
+func menuStopsAsking(label string) bool {
+	l := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(label), "’", "'"))
+	if strings.Contains(l, "again") {
+		return true
+	}
+	for _, p := range []string{"don't", "do not", "never", "always"} {
+		if l == p || strings.HasPrefix(l, p+" ") {
+			return true
+		}
+	}
+	return false
 }
 
 // claudeTrustOptions are the options of the dialog Claude Code (2.1.286 to
@@ -843,7 +939,7 @@ func findCutDialog(lines []screenLine, footer int) agentScreen {
 			return agentScreen{} // a dialog taller than the search, or not one
 		}
 	}
-	p := parseDialog(lines[:footer], false)
+	p := parseDialog(lines[:footer], false, false)
 	if p.Kind != "permission" {
 		return agentScreen{}
 	}
@@ -942,7 +1038,7 @@ func findSubmitTab(lines []screenLine) agentScreen {
 				return agentScreen{}
 			}
 		}
-		p := parseDialog(lines[i:], false)
+		p := parseDialog(lines[i:], false, false)
 		if p.Kind != "select" || !submitOpen(p.Steps) {
 			return agentScreen{}
 		}
@@ -1022,7 +1118,7 @@ func questionNext(rows []screenLine) bool {
 	return false
 }
 
-func parseDialog(region []screenLine, preview bool) *AgentPrompt {
+func parseDialog(region []screenLine, preview, menu bool) *AgentPrompt {
 	region, autoBlock := withoutBlockCountdown(region)
 	type opt struct {
 		PromptOption
@@ -1223,6 +1319,11 @@ func parseDialog(region []screenLine, preview bool) *AgentPrompt {
 		// A permission dialog asks "Do you want to …?" right above its
 		// options; a picker (/model) states what it does instead.
 		p.Kind = "permission"
+	case menu && len(head) > 0 && p.pointer > 0:
+		// Any other menu with a footer of the keys that pick (isMenuFooter):
+		// picked with the arrows, the pointer seen on each row, and Enter,
+		// whatever its digits do.
+		p.Kind, p.menu, p.arrowSelect = "select", true, true
 	default:
 		return p
 	}

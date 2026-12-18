@@ -28,7 +28,26 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   (`autoBlock`); the same words inside a command are kept and shown. A Claude Code dialog taller than the pane, its top
   edge off the screen, is answerable only as a `permission` dialog (`findCutDialog`: no rule at
   column 0 above the footer), its body opening with a `…` row so the card never passes a command's
-  visible tail for the whole of it. A box that already holds this very message as text (an earlier send
+  visible tail for the whole of it. A Claude Code menu drawn over its input box (`menuAbove`: 2.1.352's
+  onboarding nudge, `server/testdata/claude/screens/2.1.352-menu-above-box-draft.txt`) is read only from
+  its shape: its footer the last row with text above the box's top border, made of the hints to move, to
+  pick with Enter and `esc to cancel` alone, that last (`isMenuFooter`; a picker's other keys make it no
+  menu), the nearest rule at column 0 above it as its top edge, every row between indented, and options
+  numbered in order with one under `❯`. A reply, a tool's output or a message draws no rule at column 0,
+  so rows the model printed to look like one are no card (`TestReadClaudeScreenMenuLookalike`). The same
+  footer under a dialog with no box reads it the same way, after the permission and question shapes. It
+  is a `select` card (`AgentPrompt.menu`) answered with the arrows, each move seen on the screen, then
+  Enter (`arrowSelect`), whatever its digits do. Claude Code's status stays idle or done while it shows,
+  so its shape makes it answerable while that status says the turn is over (`statusAllows`,
+  `claudeAtRest`); a working agent's gets no id. While it shows, the box's faint text is the user's draft,
+  which Claude Code dims while the menu has the keys, never a suggestion. The server's own status of
+  such an agent is `blocked` (`agentAPI.menuBlocked`, the activity tracker's `screens`, run outside its
+  lock before each snapshot is observed): only a Claude Code agent whose snapshot status is idle or done
+  and whose session says so too has its screen read, through the capture cache the prompt read shares,
+  at most `overviewParallel` at once, and only a `menu` prompt marks it, never another dialog shape on an
+  idle screen; the snapshot given is copied, never written. That status reaches every reader of the
+  snapshot (sidebar, push alerts, `wait`, job lives). Answering it (`leftDialog`) leaves the pane idle,
+  not working, so no finished turn follows (`TestSnapshotMenuBlocked`). A box that already holds this very message as text (an earlier send
   refused `paste_not_confirmed` whose paste showed later) gets no second paste: it is submitted
   as it is. Any other draft, a long-paste token (it carries a count, not the text) or a message
   with images is refused 409 `input_has_draft` with no key sent, its `draft` the box's text as the
@@ -39,8 +58,11 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   holding a draft (on an empty box C-c arms the exit), and the paste waits for the box to show
   empty (else 409 `input_has_draft`). A message also goes while the agent works (status `working`): the
   agent takes it into its own queue (Claude Code: Enter; Codex: Tab, since its Enter steers the
-  running turn), and the route answers 202 instead of 204; an agent waiting on a dialog
-  (`blocked`) or of unknown status still gets nothing, and so does a `/` command to a working
+  running turn), and the route answers 202 instead of 204; an agent waiting on a dialog gets nothing,
+  checked before its box: its status `blocked`, or its screen showing any card (a menu over the box
+  too), is 409 `agent_blocked` carrying the dialog as `viewCard` makes it (kind and title; no body,
+  option or id), so the CLI names it (`errBlockedOn`, `TestMessageRefusedOnMenu`); one of unknown status
+  still gets nothing, and so does a `/` command to a working
   Codex (Tab would take the popup's pick). Claude Code's `/` popup under its box runs the command under
   its pointer on Enter, not the box's text: the box takes the message only while that pointer is on the
   very command typed (`findCommandPopup`, `TestReadClaudeScreenCommandPopup`); a popup that marks its
@@ -53,7 +75,7 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   there, read fresh within `agentConfirmWait`: `agentLeft`), since `/exit` leaves its last frame on
   the screen, else 502 `delivered_not_submitted`; no key goes again either way. Under the pane's lock the screen is read again right
   before each paste (`noDialog`): a dialog that opened since the last read (its status not yet
-  `blocked`) gets no paste, 409 `input_not_ready` (`partial_paste` after an earlier part landed), so
+  `blocked`) gets no paste, 409 `agent_blocked` (`partial_paste` after an earlier part landed), so
   text such as `2` never answers a permission dialog past `cliMayChoose`
   (`TestMessageRechecksDialogBeforePaste`); a dialog opening in the milliseconds between that read
   and the paste is not caught. Clearing a failed paste (C-c) still needs the agent
@@ -285,7 +307,7 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   its number goes (`notificationMayChoose`): of a `permission` card or a `select` with no tab row or only its own
   tab and Submit with the question's tab open (`oneQuestion`: never the Submit tab, which sends answers picked in
   the terminal), no `fields`; and of those only what the CLI may choose (`cliMayChoose`,
-  `grantsChoice`: 403 `answer_always_refused`). Everything else is 403 `answer_not_allowed`: a `trust`, `form`,
+  `grantsChoice`, `menuStopsChoice`: 403 `answer_always_refused`). Everything else is 403 `answer_not_allowed`: a `trust`, `form`,
   `multiselect` or `unsupported` card, a wizard, `cancel`, a tab, typed text, the free-text option, "Chat about
   this", and on a card marked `cut` any option but a refusal (`noLabel`). It is a flag of its own beside
   `cli`, not folded into it: the CLI's `dialog_answer` audit line names the dialog and the option, while an

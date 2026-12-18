@@ -1,0 +1,12 @@
+  - Test của post-review có thêm các ca: head đổi, không đọc được head, approve hợp lệ, và ba ca bị từ chối.
+  - Repo không có lockfile hay git hooks, nên không cần cài dependency trước khi commit.
+
+  [1mCâu hỏi còn mở[22m
+
+
+[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ push và mở PR đi
+[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+  [38;5;246m📁 [39m[33m~/.herdr/worktrees/aiteamkit/fix-review-post-gate[39m  [38;5;246m🌿 [39m[35mfix/review-post-gate[39m
+  [38;5;246m🤖 [39m[36mOpus 5.5[39m  [32m▰▰▰▰▰[2m[38;5;246m▱▱▱▱▱▱▱[39m[0m [32m41%[39m  [38;5;246m⌛ 5h 17% (1h6m)  wk 31% (3d5h)[39m
+  [38;5;246m-- INSERT --[39m [38;5;220m⏵⏵ auto mode on[38;5;246m (shift+tab to cycle)[39m

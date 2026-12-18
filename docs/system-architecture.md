@@ -62,7 +62,7 @@ React SPA with:
 - **Pane Strip**: Second-level switcher shown only when a tab has more than one pane (split panes; on tmux it moves the shared focus, not the stream)
 - **Pane Menu**: Header menu (`pane-layout-menu.tsx`) and palette category `Panes` to split, zoom, swap, resize and close the pane shown, and to pick the previous or next pane (no default key); hidden on a view-only device and without `caps.paneLayout` (the palette keeps the commands, disabled with the reason); with `caps.paneStream` (Herdr, whose stream is one pane) it offers split and close alone in the pane strip, since zoom, swap and resize would change only the desktop, and all of them in the layout view; zoom, swap and resize also need `caps.paneArrange` where the backend sends it (herdr-core: only in its own layout). While the tab is zoomed, Zoom ends the zoom on the zoomed pane
 - **Herdr layout view** (`terminal-stack.tsx`, `utils/layout-view.ts`): on a desktop with full rights, a Herdr tab of 2 to 4 panes (`MAX_LAYOUT_PANES`) shows as the desktop arranges them, from the snapshot's `tab.layout` (`{cols, rows, zoomed, zoomedPaneId?, panes:[{id,x,y,cols,rows}]}`, cells from the top left of the tab's area): a terminal per pane, each its own `observe` stream, placed at its rect, all at the font the area fits at (measured from the terminal font's cell, rows rounded up as xterm.js draws them). Picking a pane (a click, the strip, the palette) changes only the page's pane, never Herdr's focus. No pane drives the size, except on herdr-core in Termote's own layout, where each pane is driven to its box (`drivePanes`) and the page that last had a key, a focus or a click takes the driving back. A zoom on the desktop shows the zoomed pane alone and the page works on it. The pane strip stays in use on a phone, view-only, with more than 4 panes (a toast says so once per tab and page load, also on opening a tab already past it, and again after the tab has been back under the limit, a snapshot without its layout aside; `layoutPanesOverLimit`), without `caps.paneLayout`/`caps.paneStream`, with the setting off (`herdrLayoutView`, on by default), or when the font would fall below `MIN_FONT_SIZE` (it comes back a pixel above it). Strip and layout are one React tree, so picking a pane, a zoom, or switching between them opens no stream for the active pane
-- **Agent Status Badge**: Per-pane coding-agent status (idle/working/blocked/done) shown next to the pane. Herdr and hc report it; tmux and Zellij read it from the agent's session file (`claudeStatus`, Codex) as idle, working or blocked, and the activity tracker shows a turn no one saw as done (see Agent notifications)
+- **Agent Status Badge**: Per-pane coding-agent status (idle/working/blocked/done) shown next to the pane. Herdr and hc report it; tmux and Zellij read it from the agent's session file (`claudeStatus`, Codex) as idle, working or blocked, and the activity tracker shows a turn no one saw as done (see Agent notifications). A Claude Code whose status says idle or done but whose screen shows a select menu (an onboarding nudge over its input box) is shown blocked: before each snapshot is observed the tracker has those agents' screens read (`agentAPI.menuBlocked`, through the prompt read's capture cache, 4 at once, nothing read for a working or blocked agent), and answering the menu leaves it idle, not a finished turn
 - **App icon badge** (`use-app-badge.ts`, setting `appBadge`): the installed app's icon counts the panes whose agent is blocked or done (Windows, macOS, ChromeOS, iOS 16.4+; not Android or Linux Chromium). In the desktop app the page posts the count to `/desktop/badge` instead (see Desktop app)
 - **Keyboard Toolbar**: Virtual keys, Ctrl combos, scroll controls (respects default expanded setting)
 - **More Menu**: Font size (mobile), Settings, Help (Help & gestures on a phone), About, Copy link, Clear cache & reload
@@ -383,7 +383,7 @@ DELETE /api/mux/push/subscribe     body: {endpoint}             → {ok}   (unkn
 GET    /api/mux/panes/{id}/agent/transcript?cursor=&before=     → {agent, sessionId, status, entries, cursor, before, reset}
        ?head=1: → {agent, sessionId, cursor} only, no entry read (a cursor to reply with)
 GET    /api/mux/panes/{id}/agent/image?src=<part.image>          → the image bytes (PNG/JPEG/GIF/WebP) | 404 not_found | 429 busy
-POST   /api/mux/panes/{id}/agent/message  body: {text, cursor, images?, at?, replaceDraft?, via?: "notification"}  → 204 | 202 (queued) | 409 input_has_draft {draft} | 403 shell_refused
+POST   /api/mux/panes/{id}/agent/message  body: {text, cursor, images?, at?, replaceDraft?, via?: "notification"}  → 204 | 202 (queued) | 409 input_has_draft {draft} | agent_blocked {prompt} | 403 shell_refused
 POST   /api/mux/panes/{id}/agent/submit-draft body: {cursor, draft} → 204 | 409 draft_changed | input_not_ready | session_changed | 403 draft_cli_refused | 502 draft_not_submitted
 GET    /api/mux/panes/{id}/agent/prompt                          → {prompt: null | {promptId, kind, title, body, options, steps, freeText, cut}}
 POST   /api/mux/panes/{id}/agent/interrupt body: {cursor} → 204 | 409 agent_not_working | agent_blocked | agent_no_turn | interrupt_pending | session_changed
@@ -885,7 +885,8 @@ else is refused and sends nothing:
 | `session_changed`         | 409    | The pane runs another session now (the client's `cursor` names the old one)            |
 | `target_changed`          | 409    | The agent is no longer in this pane, or its process, session or rollout changed        |
 | `input_has_draft`         | 409    | The input box holds text that is not this message (typed in the terminal)              |
-| `input_not_ready`         | 409    | Not an input box: a dialog, the agent waiting on a dialog, copy mode                   |
+| `agent_blocked`           | 409    | The agent waits on a dialog (its status, or a card on its screen); `prompt` names it   |
+| `input_not_ready`         | 409    | Not an input box: copy mode, a screen it cannot read, an agent not ready               |
 | `paste_not_confirmed`     | 409    | The pasted text did not show in the input box; Enter was not sent                      |
 | `delivered_not_submitted` | 502    | The text is in the input box but was not submitted; check the terminal                 |
 | `prompt_changed`          | 409    | The dialog on screen is not the one the client answered; the reply carries the new one |
@@ -982,11 +983,16 @@ numbered `› N.` row, the options after it numbered on, and a footer of key hin
 select · esc back` or `enter/esc confirm · ^c quit` as the last row or two; herdr draws that row in
 colours, not reverse video. It reads as a read-only dialog, never as a composer draft (a typed
 `1. foo` has the composer's hint rows under it instead), so `/model` is confirmed submitted and a
-message onto an open dialog gets 409 `input_not_ready`.
+message onto an open dialog gets 409 `agent_blocked`.
 
 `prompt` reads the screen and recognises the dialog anchored at its bottom: `permission`, a
 single-choice `select` (at most 9 options), a `multiselect` tab, or `unsupported` for anything
-else, which the PWA shows read-only with a way to the terminal. A question keeps its buttons,
+else, which the PWA shows read-only with a way to the terminal. A Claude Code menu that is neither
+(numbered options under `❯`, a footer of only the keys that move, pick with Enter and cancel, such
+as `enter to confirm · esc to cancel`) is a `select` picked with the arrows and Enter, also when
+Claude Code draws it over its input box (an onboarding nudge), where it leaves its status idle (the
+server reports that agent `blocked` all the same, `agentAPI.menuBlocked`); the
+CLI never picks its option that stops it asking ("Don't show again"). A question keeps its buttons,
 "Chat about this" included; its free-text option is not one of them. That option is the last
 one above "Chat about this": its label is "Type something" (drawn faint under the pointer, so
 text typed to read the same is not taken for it) until text is typed into it, then the text,

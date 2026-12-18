@@ -390,8 +390,9 @@ Keep secrets out of a prompt: it is the
 agent's command-line argument, which other local users can see. A dialog asking to run a command or change a file is the user's decision:
 try `answer <pane> --delegated` first (it answers only what a grant the user gave in the PWA
 covers, checked by Termote), else show the dialog to the user before answering. Termote refuses
-any option that stops a permission dialog asking again (`answer_always_refused`), and only the
-user gives a grant. Stop an agent only when the user asks for it; a stop refused
+any option that stops a permission dialog or a menu asking again ("always allow", "Don't show
+again": `answer_always_refused`), and only the user gives a grant. A `send` to an agent waiting on a
+dialog is refused `agent_blocked`, naming it; nothing is typed. Stop an agent only when the user asks for it; a stop refused
 with `session_changed` is never tried again, one refused with `agent_no_turn` means no turn runs
 that Esc would end (it may only wait for background work): read it instead, and exit 8 means Esc
 went but the agent still works.

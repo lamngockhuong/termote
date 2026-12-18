@@ -177,7 +177,7 @@ func TestCodexMessageRefusals(t *testing.T) {
 	}{
 		{"draft in the composer", func(f *fakeWriter) { f.screen = codexBox("half typed") }, "", 409, "input_has_draft", false},
 		{"status unknown", func(f *fakeWriter) { f.session = unknown }, "", 409, "input_not_ready", false},
-		{"dialog open", func(f *fakeWriter) { f.screen = codexCapture(t, "0.159.3-approval-exec") }, "", 409, "input_not_ready", false},
+		{"dialog open", func(f *fakeWriter) { f.screen = codexCapture(t, "0.159.3-approval-exec") }, "", 409, "agent_blocked", false},
 		{"session changed", nil, cursorFor(testSessionID), 409, "session_changed", false},
 		{"rollout changed before enter", func(f *fakeWriter) { f.sessions = []AgentSession{codexSession, codexSession, otherRollout} }, "", 502, "delivered_not_submitted", true},
 		{"rollout file replaced before enter", func(f *fakeWriter) { f.sessions = []AgentSession{codexSession, codexSession, otherFile} }, "", 502, "delivered_not_submitted", true},
@@ -411,7 +411,7 @@ func TestCodexMessageOpensPicker(t *testing.T) {
 		t.Fatalf("POST = %d %v", code, body)
 	}
 	code, body := postJSON(t, mux, "/api/mux/panes/0/agent/message", map[string]string{"text": "hello", "cursor": codexCursor()})
-	if code != http.StatusConflict || body["code"] != "input_not_ready" || len(f.pasted) != 1 {
+	if code != http.StatusConflict || body["code"] != "agent_blocked" || len(f.pasted) != 1 {
 		t.Fatalf("onto the picker = %d %v, pasted %q", code, body, f.pasted)
 	}
 }

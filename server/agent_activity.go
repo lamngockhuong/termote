@@ -63,6 +63,8 @@ type activityState struct {
 	// while no one looked at the pane, and no one has since. Only kept
 	// where the tracker overlays it (activityTracker.overlay).
 	unseen bool
+	// menu: blocked on a menu only its screen shows (AgentInfo.screenMenu).
+	menu bool
 }
 
 // activityViewers is who looks at one pane, or at one tmux group's current
@@ -110,6 +112,11 @@ type activityTracker struct {
 	viewers  map[string]*activityViewers
 	watches  map[*activityWatch]struct{}
 	lastFold time.Time
+
+	// screens, when set, marks in a snapshot about to be observed the
+	// agents whose screen shows a dialog their status does not report
+	// (agentAPI.menuBlocked). It reads the backend, so it runs outside mu.
+	screens func(Snapshot) Snapshot
 }
 
 func newActivityTracker(now func() time.Time, overlay, byGroup bool) *activityTracker {
@@ -211,6 +218,9 @@ func (t *activityTracker) observe(gen uint64, snap Snapshot) Snapshot {
 	if t == nil {
 		return snap
 	}
+	if t.screens != nil {
+		snap = t.screens(snap)
+	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	now := t.now().UTC()
@@ -245,9 +255,15 @@ func (t *activityTracker) leftDialog(paneID string) {
 			continue
 		}
 		now := t.now().UTC()
-		s.status, s.since, s.firstSeen, s.unseen = "working", now, false, false
+		// A menu only the screen showed left its turn over: answering it
+		// starts none, so the pane is idle again, not a turn to finish.
+		next := "working"
+		if s.menu {
+			next = "idle"
+		}
+		s.status, s.since, s.firstSeen, s.unseen, s.menu = next, now, false, false, false
 		t.states[k] = s
-		t.record(now, s, "blocked", "working")
+		t.record(now, s, "blocked", next)
 		t.applied = t.gen
 		return
 	}
@@ -285,7 +301,7 @@ func (t *activityTracker) fold(snap Snapshot, now time.Time) {
 					continue
 				}
 				s := activityState{status: status, agent: p.Agent.Name, since: prev.since, firstSeen: prev.firstSeen,
-					groupID: g.ID, tabID: tab.ID, paneID: p.ID, key: activityKey(tab, p)}
+					groupID: g.ID, tabID: tab.ID, paneID: p.ID, key: activityKey(tab, p), menu: p.Agent.screenMenu}
 				if t.overlay {
 					s.unseen = nextUnseen(prev, known, status, t.viewed(snap, g, tab, p))
 				}

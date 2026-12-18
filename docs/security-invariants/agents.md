@@ -935,6 +935,12 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   the `next` line with the latest mark, past that start, so the next wait reports the turn's end
   rather than the same state again (a turn started before its mark is followed to its end only); `list`
   shows that state (`background`, read from `agent/prompt` for each Claude Code pane not blocked).
+  That same read showing a dialog (a menu over the input box, which leaves Claude Code's status idle or
+  done) makes the pane `blocked` in `list`, a turn `wait` saw end a dialog (exit 3, `screenDialogEnds`),
+  and the pane one that waits on a dialog in what `wait` prints when nothing is left to wait for
+  (`screenDialog`). The server marks such a pane `blocked` itself (`agentAPI.menuBlocked`, in
+  [agent-chat.md](agent-chat.md)), so this
+  read only matters against a server older than that.
   `list --json` carries `latest` (read after the snapshot listed; absent when the server cannot say)
   and `self`, the pane the CLI runs in only when its environment matches the snapshot for sure,
   never guessed: Herdr's `HERDR_WORKSPACE_ID`, `HERDR_TAB_ID` and `HERDR_PANE_ID` all three the ids
@@ -1001,7 +1007,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   never the text, images, sent, by, peer_pid).
   `answer` sends the `promptId` the server issued with the choice (a number, `cancel`, `next` or
   `{"text"}`), so the server's dialog checks decide; over the socket the server refuses a permission
-  dialog's option that stops it asking (see Dialog delegation), and `answer --delegated` sends the
+  dialog's or a menu's option that stops it asking (see Dialog delegation), and `answer --delegated` sends the
   `promptId` and `delegated: true` only, never an option (exit 9 when no grant covers the dialog).
   `stop` follows the pane after its 204 (snapshot and `agent/prompt` each second, 8 s at most) and
   exits 8 when the agent still works; it never sends a second Escape. Every command that reaches a
@@ -1525,7 +1531,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   Termote forwards its own CLI's answer over the bridge (an origin other than `password`, `device`
   or `none`, `browserOrigin`), except cancel, one whose label
   is `No` or starts with `No` and a comma or a space, and the first option when it reads exactly `Yes`, `Yes, proceed` or
-  `Yes, once` (`cliMayChoose`): what is not known for sure is refused; a browser's answers, here
+  `Yes, once` (`cliMayChoose`): what is not known for sure is refused; and the option of a Claude Code
+  menu (`AgentPrompt.menu`) that stops it asking again, a label holding `again` or starting with
+  `Don't`, `Do not`, `Never` or `Always` (`menuStopsChoice`, `TestMenuStopsAskingRefused`), a menu's other
+  options going through; a grant never answers a menu (`checkDelegation` takes only a `permission`
+  card, `TestMenuNeverDelegated`); a browser's answers, here
   or through another Termote's Machines, are unchanged. A grant revoked in the milliseconds between the grant check
   and the key still lets that one answer through. Every answer to a permission dialog over the socket, Basic auth or the bridge is logged as
   `audit: dialog_answer` (pane, agent, dialog title, option label, delegated, grant, confirmed, by,

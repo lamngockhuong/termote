@@ -142,7 +142,7 @@ gets no key at all:
 
 | Message                                                    | Code                      | Meaning                                                                                      |
 | ---------------------------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------- |
-| Not sent: the agent is waiting for an answer               | `input_not_ready`         | A dialog is open                                                                             |
+| Not sent: the agent waits for an answer to a dialog        | `agent_blocked`           | A dialog is open, or a menu over the input box; answer it first, on its card or in the terminal |
 | Not sent: the terminal's input box already holds text      | `input_has_draft`         | Something else is typed in the terminal's input box; send or clear it there, or press **Clear it and send** (not while the agent works) |
 | Not sent: the pane is in copy mode                         | `input_not_ready`         | The tmux pane is scrolled back in copy mode; leave it (`q`) in the terminal                  |
 | Not sent: the text did not show in the input box           | `paste_not_confirmed`     | Enter was not sent; the text may be in the input box now. Sending the same message again submits it |
