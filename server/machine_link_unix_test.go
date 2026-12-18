@@ -23,6 +23,7 @@ type fakeSSH struct {
 	mu           sync.Mutex
 	argvs        [][]string
 	masterScript string
+	bridgeScript string // "": greet and echo
 }
 
 func (f *fakeSSH) install(t *testing.T) {
@@ -31,7 +32,7 @@ func (f *fakeSSH) install(t *testing.T) {
 	startSSH = func(argv []string) (*sshProc, error) {
 		f.mu.Lock()
 		f.argvs = append(f.argvs, argv)
-		script := f.masterScript
+		script, bridge := f.masterScript, f.bridgeScript
 		f.mu.Unlock()
 		switch {
 		case slices.Contains(argv, "-M") && script == "":
@@ -40,6 +41,9 @@ func (f *fakeSSH) install(t *testing.T) {
 			return old(shArgv(script))
 		case slices.Contains(argv, "-O"):
 			return old(shArgv("exit 0"))
+		}
+		if bridge != "" {
+			return old(shArgv(bridge))
 		}
 		return old(shArgv(`printf 'TERMOTE-BRIDGE 1 x\n'; exec cat`))
 	}
@@ -265,6 +269,28 @@ func TestSSHDialerMasterStartWaitCancelled(t *testing.T) {
 	stop()
 	if _, _, err := d.dial(done, m); !errors.Is(err, context.Canceled) || f.count("-M") != 0 {
 		t.Errorf("a cancelled request: %v", err)
+	}
+}
+
+// Without multiplexing, a link retired while its bridge has not greeted yet
+// ends that dial at once, not at the greeting's timeout, its ssh stopped.
+func TestMachineLinkRetiredStalledGreeting(t *testing.T) {
+	f := &fakeSSH{bridgeScript: "exec sleep 30"}
+	f.install(t)
+	d := newSSHDialer(testSSHPaths, "")
+	t.Cleanup(d.stop)
+	l := newMachineLink(testMachine("0123456789abcdef", "Box", "box"), d)
+	go func() {
+		time.Sleep(100 * time.Millisecond)
+		l.retire()
+	}()
+	start := time.Now()
+	_, err := l.connect(context.Background(), false)
+	if !errors.Is(err, errMachineRetired) || time.Since(start) > bridgeGreetingWait/2 {
+		t.Errorf("a stalled greeting at retirement: %v after %v", err, time.Since(start))
+	}
+	if s, _ := l.state(); s != machineConnecting {
+		t.Errorf("the retirement recorded a failure: %q", s)
 	}
 }
 

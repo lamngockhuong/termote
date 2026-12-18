@@ -158,6 +158,10 @@ type machineLink struct {
 	// retired: its record was removed or replaced; it connects no more,
 	// and a connection made meanwhile is closed (reload's closeAll).
 	retired bool
+	// life ends when the link retires (endLife): a dial in flight,
+	// waiting for the bridge's greeting, ends with it.
+	life    context.Context
+	endLife context.CancelFunc
 	// logged is when the last failure was written to the log; logNext
 	// writes the next one whatever its status (a retry asked for).
 	logged   time.Time
@@ -193,6 +197,14 @@ func (l *machineLink) retire() {
 	l.mu.Lock()
 	l.retired = true
 	l.mu.Unlock()
+	l.endLife()
+}
+
+// isRetired reports whether the link retired.
+func (l *machineLink) isRetired() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.retired
 }
 
 // closeAll closes every connection open to the machine.
@@ -226,6 +238,7 @@ func (l *machineLink) end() {
 
 func newMachineLink(rec machineRecord, d machineDialer) *machineLink {
 	l := &machineLink{rec: rec, dialer: d, status: machineConnecting, conns: map[*linkConn]struct{}{}}
+	l.life, l.endLife = context.WithCancel(context.Background())
 	l.transport = linkTransport{&http.Transport{
 		DialContext:         func(ctx context.Context, _, _ string) (net.Conn, error) { return l.dial(ctx) },
 		MaxConnsPerHost:     machineMaxConns,
@@ -269,6 +282,14 @@ func (l *machineLink) connect(ctx context.Context, logIt bool) (net.Conn, error)
 	if retired {
 		return nil, errMachineRetired
 	}
+	// The dials and the health check end when the request does, or when
+	// the link retires.
+	ctx, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(l.life, cancel)
+	defer func() {
+		stop()
+		cancel()
+	}()
 	if !checked {
 		conn, stderr, err := l.dialer.dial(ctx, l.rec)
 		if err == nil {
@@ -281,8 +302,7 @@ func (l *machineLink) connect(ctx context.Context, logIt bool) (net.Conn, error)
 			}
 		}
 		if err != nil {
-			l.failLogged(err, stderr, logIt)
-			return nil, err
+			return nil, l.connectFailed(err, stderr, logIt)
 		}
 		l.mu.Lock()
 		l.checked = true
@@ -290,8 +310,7 @@ func (l *machineLink) connect(ctx context.Context, logIt bool) (net.Conn, error)
 	}
 	conn, stderr, err := l.dialer.dial(ctx, l.rec)
 	if err != nil {
-		l.failLogged(err, stderr, logIt)
-		return nil, err
+		return nil, l.connectFailed(err, stderr, logIt)
 	}
 	tc, err := l.track(conn)
 	if err != nil {
@@ -299,6 +318,16 @@ func (l *machineLink) connect(ctx context.Context, logIt bool) (net.Conn, error)
 	}
 	l.succeed(connBridgeVersion(conn))
 	return tc, nil
+}
+
+// connectFailed records a failed connection and names it: a link retired
+// meanwhile (its dial cancelled, or its master stopped) failed for that.
+func (l *machineLink) connectFailed(err error, stderr string, logIt bool) error {
+	if l.isRetired() {
+		return errMachineRetired
+	}
+	l.failLogged(err, stderr, logIt)
+	return err
 }
 
 // track adds conn to the link's connections, which reload's closeAll

@@ -301,7 +301,7 @@ Part of the [security invariants](README.md): other Termote servers reached over
   meanwhile is closed), and the ssh dialer starts no ssh for it, registers a master only for the stored
   record (checked under its lock), reuses a master only for the record that started it, and forgets a
   record's own master only, never its replacement's; the health check's connection is tracked like any
-  other, a retired link records no failure, and a wait for another request's master start ends with the
+  other, a dial still waiting for the bridge's greeting ends when its link retires, a retired link records no failure, and a wait for another request's master start ends with the
   request (`TestSSHDialerRetiredRecord`,
   `TestSSHDialerReplacedRecord`, `TestSSHDialerRetiredWithoutMaster`, `TestMachineManagerReloadReplacesMaster`,
   `TestMachineLinkRetired`). It names no alias, user or path, adds or changes no machine, and answers `{status}` only (that try's own), an
