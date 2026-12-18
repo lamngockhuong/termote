@@ -242,14 +242,24 @@ func (a *agentAPI) typeAskDelivery(ctx context.Context, q ask, auto bool, self a
 	if auto && !a.askerAtRest(p, s) {
 		return false, errAskerBusy
 	}
-	// Right before the paste: still pending, still this process's to type.
-	now, ok := a.jobs.askByID(q.ID)
-	if !ok || !now.undelivered() || now.Delivery != deliveryPending || now.Delivering == nil ||
-		now.Delivering.PID != self.PID || now.Delivering.ProcStart != self.ProcStart || !now.Agent.recorded(q.Agent) {
+	// Right before the paste: still pending, still this process's to type,
+	// its claim renewed so it outlasts the paste (well under askClaimTTL)
+	// even after a long wait for the pane's lock.
+	if err := a.jobs.renewDelivery(q.ID, q.Agent, self); err != nil {
+		if !errors.Is(err, errNoChange) {
+			return false, err
+		}
 		return false, errAskDeliveryGone
 	}
 	parts, _ := messageParts(msg, nil, 0)
-	err = a.sendMessage(ctx, wr, paneID, s.ID, parts, nil, draftKeep)
+	drafts := draftKeep
+	if auto {
+		drafts = draftKeepAtRest
+	}
+	err = a.sendMessage(ctx, wr, paneID, s.ID, parts, nil, drafts)
+	if errors.Is(err, errAgentWorking) {
+		return false, errAskerBusy
+	}
 	if err != nil && !errors.Is(err, errQueued) {
 		return false, err
 	}

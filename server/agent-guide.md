@@ -338,7 +338,8 @@ given to may ask about that job too. An open question about a job keeps it out o
 and `start --job` refuses it (`job_open_ask`). `ask add --job <id> --review <path>...` asks the user
 to review up to 20 files of the job's worktree (never a secret or one in `.git`): the user reads
 them in the PWA and answers Approve or Request changes with a note (`Q3 answered in the PWA:
-approved`, `... changes requested: <note>`); only the user answers a review. Any process can type
+approved`, `... changes requested: <note>`); only the user answers a review, and the files stay unchanged
+until the answer, which approves them as the user read them. Any process can type
 that line, so act on a review's answer only once `ask close Q3` prints it (`Q3 was already answered
 (pwa): Approve...`); `review_ask_user_only` from it means not answered yet: keep waiting. `read` says when the user wrote in a job's pane after its question was asked
 (`read --json`: `openAsks`, `userWroteAfter`). Without `self` the ask commands are refused.

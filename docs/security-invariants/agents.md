@@ -1346,14 +1346,21 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   asker's input box as `sendCI` does: a claim `delivering {pid, procStart, at}` written under the
   ledger's lock (another live process's claim, or one younger than 2 minutes, holds it; one of a
   process gone or older is given up, `TestAskDeliveryClaim`), the pane found by the ask's key, its
-  lock, the session and snapshot read again under it and `matches`, the ask read again just before
-  the paste (still pending, still this process's claim), and `sendMessage` with no draft replaced.
+  lock, the session and snapshot read again under it and `matches`, the claim renewed just before
+  the paste (`renewDelivery`, a write: still pending, still this process's claim, its time now, so a
+  long wait for the pane's lock never lets another process take it over while this one types,
+  `TestAskDeliveryRenew`), and `sendMessage` with no draft replaced. No claim is taken before the
+  ask's `deliveryNext`, a route's either (`TestAskDeliveryBackoff`), and no answer, error or list
+  carries the claim (`askViewIn`, `askClosed`, `askConflict`). The ask routes take one JSON value
+  with nothing after it but whitespace.
   The route answers 200 `recorded: true` with `delivered` (and `queued`); a refusal
   (`input_has_draft`, `ask_no_agent`...) leaves the answer recorded and pending. The deliverer
   (`runAskDeliverer`, every 15 s while there is a ledger) takes the same in-memory reservation as the
   routes, so the route and it type one answer once (`TestAskDeliveryRace`), reads a fresh snapshot
-  itself (`peekSnapshot`, then the tracker's `observe`), types only into an agent at rest (not
-  working or blocked; Claude Code with no background work), and backs off 1, 2, 4 and 8 minutes after
+  itself (`peekSnapshot`, then the tracker's `observe`, once per round), types only into an agent at
+  rest (not working or blocked; Claude Code with no background work; `draftKeepAtRest` refuses one
+  found working before the paste, no try spent, while the route still queues; one that starts a turn
+  after the paste takes it into its queue rather than leave it in the box), and backs off 1, 2, 4 and 8 minutes after
   a failed try; the fifth makes it `undeliverable` with the code (`deliveryError`), which the PWA and
   `ask list` show. A busy agent spends no try. Delivery is at least once, so every message names its
   `Qn` and the skill and the agent guide tell the agent to ignore a repeat. The message is built from
@@ -1433,8 +1440,13 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   and `start --job` (CLI) and the start route refuse it with 409 `job_open_ask`, read before the
   start as `waits_on` is. `job set --pane` binding an agent is not held back, nor a start whose ask
   is added between that check and the binding. The asks a job's agent made about the job go with
-  the job once it is finished, as its owner's do (`pruneAsks`, `TestAskPruneJobAgent`); an answer
-  from a route goes once it was typed in or reported. The PWA lists an answer the server gave up
+  the job once it is finished, as its owner's do, and an ask about a job still to finish stays
+  whoever asked it (`pruneAsks`, `TestAskPruneJobAgent`); an answer from a route goes only once
+  `ask close` or `wait --mine` reported it, typed in or not, so the agent can still confirm a
+  review's answer from the ledger. A ledger holding a review ask is written as format 2
+  (`jobsFormatReview`), which a Termote before reviews reads read only, so its write never drops the
+  kind that keeps the answer to the user's browser; without one it stays format 1. The PWA hides a
+  review's Dismiss as well as its answers where `canReview` is false. The PWA lists an answer the server gave up
   typing in for a day, a dismissal it gave up on not at all (`askOnItsWay`, `TestAskOnItsWay`).
 - **Dialog delegation** (`server/job_grants.go`, `server/agent_delegate*.go`, `handleAnswer`):
   a grant is made and revoked (`POST /api/mux/jobs/{id}/grants`, `DELETE .../grants/{gid}`) only by

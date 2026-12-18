@@ -100,11 +100,15 @@ type askError struct {
 	ask ask
 }
 
+// Which process types an answer is the server's own business: an error
+// carries the ask without its claim, as every other answer does.
 func askClosed(q ask) *askError {
+	q.Delivering = nil
 	return &askError{codedError{"ask_closed", "the question was answered or dismissed already", http.StatusConflict}, q}
 }
 
 func askConflict(q ask) *askError {
+	q.Delivering = nil
 	return &askError{codedError{"ask_conflict", "the question was changed elsewhere", http.StatusConflict}, q}
 }
 
@@ -241,11 +245,16 @@ func pruneAsks(f *jobFile, cutoff time.Time) {
 		}
 	}
 	// The agents a finished job was given to, by job: their asks about it
-	// go with it, as its owner's do.
+	// go with it, as its owner's do. An ask about a job still to finish
+	// stays whoever asked it.
 	agentDone := map[string]string{}
+	unfinished := map[string]bool{}
 	for _, j := range f.Jobs {
 		if jobFinished(j.State) && j.Agent != nil {
 			agentDone[j.ID] = j.Agent.Key
+		}
+		if !jobFinished(j.State) {
+			unfinished[j.ID] = true
 		}
 	}
 	f.Asks = slices.DeleteFunc(f.Asks, func(q ask) bool {
@@ -258,10 +267,13 @@ func pruneAsks(f *jobFile, cutoff time.Time) {
 			return false
 		case !done[q.CreatedBy] && (q.Job == "" || agentDone[q.Job] != q.CreatedBy):
 			return false
+		case q.Job != "" && unfinished[q.Job]:
+			return false
 		case q.State == askAnswered || q.State == askDismissed:
-			// One from a route goes once wait --mine reported it or it
-			// was typed in; never while it is still to deliver
-			return q.AnsweredBy != "pwa" || q.Reported || q.Delivery == deliveryDone
+			// One from a route goes once ask close or wait --mine reported
+			// it: typed in is not enough, the agent confirms a review's
+			// answer from the ledger
+			return q.AnsweredBy != "pwa" || q.Reported
 		}
 		return q.Job != ""
 	})
@@ -506,7 +518,8 @@ func (q *ask) pendDelivery() {
 func (s *jobStore) claimDelivery(id string, ag jobAgent, self askClaim) (ask, error) {
 	now := s.now()
 	return s.changeAsk(id, "", func(q *ask) error {
-		if !q.undelivered() || q.Delivery != deliveryPending || !q.Agent.recorded(ag) || !q.Delivering.abandoned(now, self) {
+		if !q.undelivered() || q.Delivery != deliveryPending || !q.Agent.recorded(ag) || !q.Delivering.abandoned(now, self) ||
+			now.Before(q.DeliveryNext) {
 			return errNoChange
 		}
 		c := self
@@ -514,6 +527,23 @@ func (s *jobStore) claimDelivery(id string, ag jobAgent, self askClaim) (ask, er
 		q.Delivering = &c
 		return nil
 	})
+}
+
+// renewDelivery is the check right before the paste, as a write: ask id is
+// still pending, from the agent ag and claimed by self, and the claim starts
+// again now, so no other process takes it over (askClaimTTL) while this one
+// types it. errNoChange otherwise.
+func (s *jobStore) renewDelivery(id string, ag jobAgent, self askClaim) error {
+	now := s.now()
+	_, err := s.changeAsk(id, "", func(q *ask) error {
+		if !q.undelivered() || q.Delivery != deliveryPending || !q.Agent.recorded(ag) || q.Delivering == nil ||
+			q.Delivering.PID != self.PID || q.Delivering.ProcStart != self.ProcStart {
+			return errNoChange
+		}
+		q.Delivering.At = now
+		return nil
+	})
+	return err
 }
 
 // finishDelivery records how the delivery self claimed ended: delivered,

@@ -779,7 +779,16 @@ const (
 	// notification never submits what the box holds, which may be the
 	// user's own typing.
 	draftNever
+	// draftKeepAtRest is draftKeep for a send that waits for the agent's
+	// rest (an answer the asks deliverer types): an agent found working
+	// before the paste is errAgentWorking, nothing pasted. One that starts a
+	// turn after the paste still takes it into its queue: text left in the
+	// box would be worse.
+	draftKeepAtRest
 )
+
+// errAgentWorking: a draftKeepAtRest send found the agent working.
+var errAgentWorking = errors.New("the agent is working")
 
 // sendMessage pastes a message into an empty input box of session and
 // submits it: parts[i] before the image at paths[i], the last part after the
@@ -864,6 +873,9 @@ func (a *agentAPI) sendMessage(ctx context.Context, wr agentWriter, paneID, sess
 		}
 	default:
 		return fail(http.StatusConflict, "input_not_ready", "the screen is not the input box")
+	}
+	if drafts == draftKeepAtRest && agentWorking(s, sc) {
+		return errAgentWorking
 	}
 	// The same agent, still taking a message, before every paste that
 	// follows an image.

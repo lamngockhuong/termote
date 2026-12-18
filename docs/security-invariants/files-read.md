@@ -393,8 +393,11 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   `raw` serves an image as the worktree's images are served (`rawSlots`, `serveWorktreeImage`). A
   missing file is `review_file_invalid`; other errors are logged only. The machine proxy does not
   take these paths (`machineRouteRe`): another Termote's PWA answers a machine's review without its
-  files (`TestAskReviewFileRead`). The PWA shows a Markdown file rendered (a path or anchor link leads nowhere; an http(s) link opens
-  in a new tab with `noopener noreferrer`, as in Files), an
+  files (`TestAskReviewFileRead`). The PWA shows a Markdown file rendered (a link to another file leads nowhere; an anchor scrolls within the file and an http(s) link
+  opens in a new tab with `noopener noreferrer`, as in Files; an image the route refuses shows a
+  message). The limit: an answer approves the paths, not their bytes; each opening reads the file
+  as it is then, so a file changed between the user's reading and the answer is approved as it is
+  now. The skill has the agent leave the files alone until the answer., an
   image as itself, other text as plain text (`visibleUnsafe`).
 - **HTML in a previewed Markdown file** (`filesHtmlPlugins` in `pwa/src/utils/markdown-html.ts`,
   `pwa/src/components/markdown-preview.tsx`, Files/Changes only, web, PWA and desktop app alike): a

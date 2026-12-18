@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"slices"
@@ -587,7 +588,13 @@ func askAgentErr(err error) error {
 // decodeAskBody reads a JSON body of at most askBody bytes into v.
 func decodeAskBody(w http.ResponseWriter, r *http.Request, v any) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, askBody)
-	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+	dec := json.NewDecoder(r.Body)
+	err := dec.Decode(v)
+	if err == nil && dec.Decode(&struct{}{}) != io.EOF {
+		// One JSON value, nothing after it but whitespace
+		err = errors.New("more than one JSON value")
+	}
+	if err != nil {
 		if errors.As(err, new(*http.MaxBytesError)) {
 			writeJobError(w, errJobsTooLarge)
 		} else {

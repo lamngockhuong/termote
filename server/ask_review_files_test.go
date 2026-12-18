@@ -105,6 +105,12 @@ func TestAskReviewAdd(t *testing.T) {
 	if !strings.Contains(logs.String(), `audit: ask_added ask="Q1" pane="w1:pa" peer_pid="0" kind="review" files="4"`) {
 		t.Errorf("audit:\n%s", logs)
 	}
+	// A file holding a review is the newer format, which a Termote before
+	// reviews only reads: its write would drop the review's kind
+	b, _ := os.ReadFile(filepath.Join(rt.dir, jobsFile))
+	if !bytes.HasPrefix(b, []byte(`{"v":2,`)) {
+		t.Errorf("file with a review: %.40s", b)
+	}
 	// A job without a worktree has nothing to review
 	bare, _ := rt.agent.jobs.create(job{Title: "bare", State: "active", CreatedBy: "w1:pa"})
 	if code, out := rt.do("socket", http.MethodPost, "/api/mux/asks", map[string]any{"pane": "w1:pa", "job": bare.ID, "review": []string{"README.md"}}); code != http.StatusConflict || out["code"] != "review_no_worktree" {

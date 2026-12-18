@@ -84,17 +84,24 @@ func TestAskDeliveryBackoff(t *testing.T) {
 	s, _ := newTestJobStore(t)
 	q := answeredAsk(t, s, "q")
 	self := askSelfClaim()
-	base := time.Now()
+	at := time.Now()
+	s.now = func() time.Time { return at }
 	for i, wait := range []time.Duration{time.Minute, 2 * time.Minute, 4 * time.Minute, 8 * time.Minute} {
-		s.now = func() time.Time { return base }
-		s.claimDelivery(q.ID, q.Agent, self)
+		if _, err := s.claimDelivery(q.ID, q.Agent, self); err != nil {
+			t.Fatalf("try %d: claim %v", i+1, err)
+		}
 		got, _ := s.finishDelivery(q.ID, self, false, true, "input_has_draft")
-		if got.DeliveryTries != i+1 || !got.DeliveryNext.Equal(base.Add(wait)) || got.Delivery != deliveryPending {
+		if got.DeliveryTries != i+1 || !got.DeliveryNext.Equal(at.Add(wait)) || got.Delivery != deliveryPending {
 			t.Fatalf("try %d: %+v", i+1, got)
 		}
-		if got.deliverable(base, self) || !got.deliverable(base.Add(wait), self) {
+		if got.deliverable(at, self) || !got.deliverable(at.Add(wait), self) {
 			t.Errorf("try %d: due at the wrong time", i+1)
 		}
+		// Before the backoff ends no one claims it, a route either
+		if _, err := s.claimDelivery(q.ID, q.Agent, self); !errors.Is(err, errNoChange) {
+			t.Errorf("try %d: claimed before its time: %v", i+1, err)
+		}
+		at = at.Add(wait)
 	}
 	s.claimDelivery(q.ID, q.Agent, self)
 	if got, _ := s.finishDelivery(q.ID, self, false, false, ""); got.DeliveryTries != 4 || got.Delivering != nil {
@@ -102,8 +109,37 @@ func TestAskDeliveryBackoff(t *testing.T) {
 	}
 	s.claimDelivery(q.ID, q.Agent, self)
 	got, _ := s.finishDelivery(q.ID, self, false, true, "ask_no_agent")
-	if got.Delivery != deliveryUndeliverable || got.DeliveryTries != askDeliverTries || got.deliverable(base.Add(time.Hour), self) || !got.undelivered() {
+	if got.Delivery != deliveryUndeliverable || got.DeliveryTries != askDeliverTries || got.deliverable(at.Add(time.Hour), self) || !got.undelivered() {
 		t.Errorf("given up %+v", got)
+	}
+}
+
+// The check before the paste renews the claim: a process that waited long
+// for the pane's lock still holds it while it types; another's claim, or an
+// ask no longer pending, is refused.
+func TestAskDeliveryRenew(t *testing.T) {
+	s, _ := newTestJobStore(t)
+	q := answeredAsk(t, s, "q")
+	self := askSelfClaim()
+	at := time.Now()
+	s.now = func() time.Time { return at }
+	if _, err := s.claimDelivery(q.ID, q.Agent, self); err != nil {
+		t.Fatal(err)
+	}
+	at = at.Add(askClaimTTL - time.Second)
+	if err := s.renewDelivery(q.ID, q.Agent, self); err != nil {
+		t.Fatal(err)
+	}
+	at = at.Add(askClaimTTL - time.Second)
+	if _, err := s.claimDelivery(q.ID, q.Agent, askClaim{PID: self.PID + 1}); !errors.Is(err, errNoChange) {
+		t.Errorf("taken over while typing: %v", err)
+	}
+	if err := s.renewDelivery(q.ID, q.Agent, askClaim{PID: self.PID + 1}); !errors.Is(err, errNoChange) {
+		t.Errorf("another's claim renewed: %v", err)
+	}
+	s.finishDelivery(q.ID, self, true, false, "")
+	if err := s.renewDelivery(q.ID, q.Agent, self); !errors.Is(err, errNoChange) {
+		t.Errorf("a delivered ask renewed: %v", err)
 	}
 }
 
@@ -278,10 +314,15 @@ func TestAskDeliveryRace(t *testing.T) {
 	}
 	// A route holding the reservation keeps the deliverer off it
 	jt.addAsk(map[string]any{"text": "q6"})
+	// Under the fake's lock: the follower a delivery started reads it
+	jt.f.mu.Lock()
 	snap := jt.f.snap
 	jt.f.snap = Snapshot{Backend: snap.Backend}
+	jt.f.mu.Unlock()
 	jt.answer("Q6", map[string]any{"text": "no"})
+	jt.f.mu.Lock()
 	jt.f.snap = snap
+	jt.f.mu.Unlock()
 	release, _ := jt.agent.asking.take("Q6")
 	jt.agent.deliverDue(t.Context())
 	if q, _ := jt.agent.jobs.askByID("Q6"); q.Delivery != deliveryPending || len(pasted()) != 5 {
@@ -374,7 +415,10 @@ func TestAskOnItsWay(t *testing.T) {
 }
 
 // The asks a job's agent made about the job go with it once it is finished,
-// open ones too; an answer typed in needs no report from wait --mine.
+// open ones too; an answer from the PWA only once the agent reported it (ask
+// close or wait --mine), typed in or not: the agent confirms a review's answer
+// from the ledger. An ask about a job still to finish stays, though the pane
+// that asked has only finished jobs of its own.
 func TestAskPruneJobAgent(t *testing.T) {
 	s, _ := newTestJobStore(t)
 	ag := jobAgent{Key: "%J", PaneID: "%J", Kind: "claude", PID: 3, Start: "j"}
@@ -385,10 +429,24 @@ func TestAskPruneJobAgent(t *testing.T) {
 	a, _ = s.answerAsk(a.ID, a.Updated.Format(time.RFC3339Nano), "yes", 0, "", "pwa")
 	deliveredNow(t, s, a.ID)
 	free := mustAddAsk(t, s, ask{Text: "no job", CreatedBy: "%J", Agent: ag})
+	// The pane's own job, finished: the asks about the job it was given stay
+	if _, err := s.create(job{Title: "own", State: "done", CreatedBy: "%J"}); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := s.asksList(); len(list) != 3 {
+		t.Fatalf("an ask about a job still to finish pruned: %+v", list)
+	}
 	if _, err := s.update(j.ID, "", func(j *job) error { j.State = "done"; return nil }); err != nil {
 		t.Fatal(err)
 	}
 	list, _ := s.asksList()
+	if len(list) != 2 || list[0].ID != a.ID || list[1].ID != free.ID {
+		t.Fatalf("typed in, not reported: %+v", list)
+	}
+	if err := s.markAskReported(a.ID, "%J"); err != nil {
+		t.Fatal(err)
+	}
+	list, _ = s.asksList()
 	if len(list) != 1 || list[0].ID != free.ID {
 		t.Errorf("left %+v", list)
 	}

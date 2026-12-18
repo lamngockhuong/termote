@@ -299,6 +299,23 @@ func TestAskDeliverWaitsForRest(t *testing.T) {
 	if q, _ := jt.agent.jobs.askByID("Q1"); q.Delivery != deliveryDone || len(jt.f.pasted) != 1 {
 		t.Fatalf("at rest %+v %q", q, jt.f.pasted)
 	}
+	// A turn that started since the deliverer looked: nothing pasted into
+	// its queue, no try spent; the route still queues
+	jt.addAsk(map[string]any{"text": "q2"})
+	jt.f.mu.Lock()
+	jt.f.session.Status = "working"
+	jt.f.mu.Unlock()
+	if code, out := jt.answer("Q2", map[string]any{"text": "no"}); code != http.StatusOK || out["queued"] != true {
+		t.Fatalf("route while working = %d %v", code, out)
+	}
+	q3 := jt.addAsk(map[string]any{"text": "q3"})
+	if _, err := jt.agent.jobs.answerAsk("Q3", q3["updated"].(string), "later", 0, "", "pwa"); err != nil {
+		t.Fatal(err)
+	}
+	jt.deliverLater(2 * time.Hour)
+	if q, _ := jt.agent.jobs.askByID("Q3"); q.Delivery != deliveryPending || q.DeliveryTries != 0 || len(jt.f.pasted) != 2 {
+		t.Fatalf("deliverer while working %+v %q", q, jt.f.pasted)
+	}
 }
 
 // After askDeliverTries failed tries the ask is undeliverable: the PWA
@@ -468,7 +485,7 @@ func TestAskAnswerNotRecorded(t *testing.T) {
 	captureLog(t)
 	q := jt.addAsk(map[string]any{"text": "q"})
 	b, _ := os.ReadFile(filepath.Join(jt.dir, jobsFile))
-	os.WriteFile(filepath.Join(jt.dir, jobsFile), bytes.Replace(b, []byte(`"v":1`), []byte(`"v":2`), 1), 0o600)
+	os.WriteFile(filepath.Join(jt.dir, jobsFile), bytes.Replace(b, []byte(`"v":1`), []byte(`"v":3`), 1), 0o600)
 	code, out := jt.do("full", http.MethodPost, "/api/mux/asks/Q1/answer", map[string]any{"text": "yes", "updated": q["updated"]})
 	if code != http.StatusConflict || out["code"] != "newer_format" {
 		t.Errorf("not recorded = %d %v", code, out)
@@ -739,5 +756,40 @@ func TestAskListOpenOnly(t *testing.T) {
 	}
 	if code, out := jt.do("full", http.MethodGet, "/api/mux/asks?state=answered", nil); code != http.StatusBadRequest || out["code"] != "ask_invalid" {
 		t.Errorf("other state = %d %v", code, out)
+	}
+}
+
+// An ask in an error carries no claim, as every other answer; a body with a
+// second JSON value is refused; a ledger with no review is the base format.
+func TestAskErrorsAndBodies(t *testing.T) {
+	jt := newAsksTest(t)
+	captureLog(t)
+	q := jt.addAsk(map[string]any{"text": "q"})
+	b, _ := os.ReadFile(filepath.Join(jt.dir, jobsFile))
+	if !bytes.HasPrefix(b, []byte(`{"v":1,`)) {
+		t.Errorf("file with no review: %.40s", b)
+	}
+	if _, err := jt.agent.jobs.answerAsk("Q1", q["updated"].(string), "yes", 0, "", "pwa"); err != nil {
+		t.Fatal(err)
+	}
+	held, _ := jt.agent.jobs.askByID("Q1")
+	if _, err := jt.agent.jobs.claimDelivery("Q1", held.Agent, askSelfClaim()); err != nil {
+		t.Fatal(err)
+	}
+	code, out := jt.do("full", http.MethodPost, "/api/mux/asks/Q1/answer", map[string]any{"text": "no", "updated": q["updated"]})
+	if code != http.StatusConflict || out["code"] != "ask_closed" {
+		t.Fatalf("again = %d %v", code, out)
+	}
+	if _, ok := out["ask"].(map[string]any)["delivering"]; ok {
+		t.Errorf("the claim in an error: %v", out)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/mux/asks/Q1/dismiss", strings.NewReader(`{"updated":"x"} {"updated":"y"}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	var body struct {
+		Updated string `json:"updated"`
+	}
+	if decodeAskBody(rec, req, &body) || rec.Code != http.StatusBadRequest {
+		t.Errorf("two JSON values = %d", rec.Code)
 	}
 }
