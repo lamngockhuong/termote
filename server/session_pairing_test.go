@@ -208,7 +208,7 @@ func TestPairRevokedWhenSessionGone(t *testing.T) {
 	}
 	dev := newDeviceAuth(store, newStreamTokenStore(), newStreamHub(4))
 	sessions := newSessionAuth(nil, nil)
-	h := newBasicAuth("admin", "secret", dev, sessions, authOpts{}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	h := newBasicAuth("admin", plainVerifier("secret"), dev, sessions, authOpts{}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	// Made while the session lived; its revoke then missed the code (it was
 	// being used), and only the store, wired as buildServer does, sees it.
 	code, _, err := dev.codes.create(roleView, "", sessionCreator("0123456789abcdef"), 0)
@@ -275,9 +275,9 @@ func TestSigninsCLIDevicesKept(t *testing.T) {
 		t.Skip("needs a dir the user cannot write")
 	}
 	h, _, _, dir := newDeviceServer(t)
-	port := listen(t, h)
+	port := listenLocal(t, h)
 	tc := newTestCLI(t, "linux")
-	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 	b := signIn(t, h, "Safari")
 	redeemCode(t, h, sessionPairCode(t, h, b, `{"role":"view"}`))
 	if err := os.Chmod(dir, 0o500); err != nil {

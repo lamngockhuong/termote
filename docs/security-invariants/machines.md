@@ -72,8 +72,8 @@ Part of the [security invariants](README.md): other Termote servers reached over
   own headers, so the process can claim a full browser signed in with the password; `canGrant` then
   lets it give grants and confirm a finish, and `cliRequest` is false, so a `!` message and an option
   that stops a dialog asking are no longer refused. Accepted: the bridge cannot tell such a process
-  from `termote bridge`, and a process of the same user can read the password and sign in as a
-  browser anyway (`server/job_grants.go`, `canGrant`). Every other route stays open on the bridge, the machine proxy
+  from `termote bridge`, and a process of the same user can pair a device or set a new password and
+  sign in as a browser anyway (`server/job_grants.go`, `canGrant`). Every other route stays open on the bridge, the machine proxy
   (`/api/machines/<id>/mux/*`) included: a Termote that reaches this one over the bridge also reaches
   the machines this one added, with the role it was signed in with here, so a view role stays view
   (`server/machine_proxy.go`). A full role here can already run commands as this user and use this

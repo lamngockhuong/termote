@@ -28,7 +28,7 @@ func TestStatusAndURLWebOff(t *testing.T) {
 	tc, dir := socketCLI(t)
 	var l headerLog
 	l.serve(t, dir, 7700)
-	tc.saveConfig(savedConfig{Port: 7700, NoWeb: true, Password: "p"})
+	tc.saveConfig(savedConfig{Port: 7700, NoWeb: true, PasswordHash: testHash("p")})
 
 	if code := tc.main([]string{"status", "--json"}); code != 0 {
 		t.Fatalf("status --json: %d %s", code, tc.stderr.String())
@@ -60,7 +60,7 @@ func TestStatusAndURLWebOff(t *testing.T) {
 		t.Error("a link was opened or copied with web off")
 	}
 	// Web on: status JSON says so and has the address.
-	tc.saveConfig(savedConfig{Port: 7700, Password: "p"})
+	tc.saveConfig(savedConfig{Port: 7700, PasswordHash: testHash("p")})
 	tc.stdout.Reset()
 	tc.main([]string{"status", "--json"})
 	var on statusReport
@@ -82,9 +82,9 @@ func TestNoTCPFallbackWebOff(t *testing.T) {
 	port := srv.Listener.Addr().(*net.TCPAddr).Port
 	trust := trustAllListeners(t)
 	defer trust()
-	tc.saveConfig(savedConfig{Port: port, NoWeb: true, Password: "p"})
+	tc.saveConfig(savedConfig{Port: port, NoWeb: true, PasswordHash: testHash("p")})
 
-	if _, code, via := tc.fetchHealthVia(port, "admin", "p"); code != 0 || via != transportSocket {
+	if _, code, via := tc.fetchHealthVia(port); code != 0 || via != transportSocket {
 		t.Fatalf("health with web off and no socket: %d %s", code, via)
 	}
 	err := tc.serverCall(tc.deviceTarget(), http.MethodGet, "/api/mux/devices", nil, &struct{}{}, deviceCallErrs)
@@ -100,8 +100,8 @@ func TestNoTCPFallbackWebOff(t *testing.T) {
 	default:
 	}
 	// The same server with web on is reached over TCP.
-	tc.saveConfig(savedConfig{Port: port, Password: "p"})
-	if _, code, via := tc.fetchHealthVia(port, "admin", "p"); code != http.StatusOK || via != transportTCP {
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("p")})
+	if _, code, via := tc.fetchHealthVia(port); code != http.StatusOK || via != transportTCP {
 		t.Fatalf("web on: %d %s", code, via)
 	}
 }
@@ -187,8 +187,8 @@ func TestRunServerWebOff(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("OnListen never ran")
 	}
-	tc.saveConfig(savedConfig{Port: port, NoWeb: true, Password: "secret"})
-	if h, code, via := tc.fetchHealthVia(port, "admin", "secret"); code != http.StatusOK || via != transportSocket || h.Status == "" {
+	tc.saveConfig(savedConfig{Port: port, NoWeb: true, PasswordHash: testHash("secret")})
+	if h, code, via := tc.fetchHealthVia(port); code != http.StatusOK || via != transportSocket || h.Status == "" {
 		t.Fatalf("health over the socket: %d %s %+v", code, via, h)
 	}
 	// Nothing listens on the port.
@@ -207,7 +207,7 @@ func TestRunServerWebOff(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "local socket for the CLI not opened") {
 		t.Fatalf("second server: %v", err)
 	}
-	if _, code, _ := tc.fetchHealthVia(port, "admin", "secret"); code != http.StatusOK {
+	if _, code, _ := tc.fetchHealthVia(port); code != http.StatusOK {
 		t.Fatalf("first server lost its socket to the second: %d", code)
 	}
 	cancel()
@@ -348,7 +348,7 @@ func TestStartWebTransitions(t *testing.T) {
 	tc, dir := socketCLI(t)
 	tc.runner.paths["tmux"] = true
 	port := freePort(t)
-	tc.saveConfig(savedConfig{Port: port, Password: "pw", Mux: "tmux", Tailscale: ""})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("pw"), Mux: "tmux", Tailscale: ""})
 	svc := &modeService{c: tc.cli}
 	tc.testSupervisors = []supervisor{svc}
 	if err := svc.Start(); err != nil {
@@ -423,13 +423,13 @@ func TestRestartAndCheckWebOff(t *testing.T) {
 	t.Cleanup(func() { updateStable = old })
 	tc, _ := socketCLI(t)
 	port := freePort(t)
-	tc.saveConfig(savedConfig{Port: port, NoWeb: true, Password: "pw"})
+	tc.saveConfig(savedConfig{Port: port, NoWeb: true, PasswordHash: testHash("pw")})
 	svc := &modeService{c: tc.cli}
 	if err := svc.Start(); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { svc.Stop() })
-	if err := tc.restartAndCheck(svc, port, true, "admin", "pw", tc.version); err != nil {
+	if err := tc.restartAndCheck(svc, port, true, tc.version); err != nil {
 		t.Fatal(err)
 	}
 	if got := strings.Join(svc.calls, ","); got != "start socket,stop,start socket" {
@@ -451,7 +451,7 @@ func TestPairWebOff(t *testing.T) {
 	})}
 	go srv.Serve(ln)
 	t.Cleanup(func() { srv.Close(); cleanup() })
-	tc.saveConfig(savedConfig{Port: 7700, NoWeb: true, Password: "pw"})
+	tc.saveConfig(savedConfig{Port: 7700, NoWeb: true, PasswordHash: testHash("pw")})
 	if code := tc.main([]string{"pair", "--role", "full", "--expires", "never"}); code != 0 {
 		t.Fatalf("pair: %d %s", code, tc.stderr.String())
 	}
@@ -556,7 +556,7 @@ func (s noInstallService) Install(string, map[string]string) error {
 func TestRestartWebTransitions(t *testing.T) {
 	tc, dir := socketCLI(t)
 	port := freePort(t)
-	tc.saveConfig(savedConfig{Port: port, Password: "pw", Mux: "herdr", AllowHosts: []string{"box.local"}})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("pw"), Mux: "herdr", AllowHosts: []string{"box.local"}})
 	svc := &modeService{c: tc.cli}
 	tc.testSupervisors = []supervisor{noInstallService{svc, t}}
 	if err := svc.Start(); err != nil {
@@ -581,7 +581,7 @@ func TestRestartWebTransitions(t *testing.T) {
 			t.Fatalf("%v: code %d\n%s%s", step.args, code, tc.stdout.String(), tc.stderr.String())
 		}
 		cfg, _ := tc.loadConfig()
-		if cfg.NoWeb != step.noWeb || cfg.Mux != "herdr" || cfg.Password != "pw" || len(cfg.AllowHosts) != 1 {
+		if cfg.NoWeb != step.noWeb || cfg.Mux != "herdr" || !verifyPassword(cfg.PasswordHash, "pw") || len(cfg.AllowHosts) != 1 {
 			t.Fatalf("%v: saved %+v", step.args, cfg)
 		}
 		if !strings.Contains(tc.stdout.String(), step.output) {
@@ -612,7 +612,7 @@ func TestRestartWebPortTaken(t *testing.T) {
 	}
 	t.Cleanup(func() { ln.Close() })
 	port := ln.Addr().(*net.TCPAddr).Port
-	tc.saveConfig(savedConfig{Port: port, PortPinned: true, NoWeb: true, Password: "pw", Mux: "tmux"})
+	tc.saveConfig(savedConfig{Port: port, PortPinned: true, NoWeb: true, PasswordHash: testHash("pw"), Mux: "tmux"})
 	svc := &modeService{c: tc.cli}
 	tc.testSupervisors = []supervisor{svc}
 	if err := svc.Start(); err != nil {
@@ -640,7 +640,7 @@ func TestRestartWebPortTakenMoves(t *testing.T) {
 	}
 	t.Cleanup(func() { ln.Close() })
 	port := ln.Addr().(*net.TCPAddr).Port
-	tc.saveConfig(savedConfig{Port: port, NoWeb: true, Password: "pw", Mux: "tmux"})
+	tc.saveConfig(savedConfig{Port: port, NoWeb: true, PasswordHash: testHash("pw"), Mux: "tmux"})
 	svc := &modeService{c: tc.cli}
 	tc.testSupervisors = []supervisor{svc}
 	if err := svc.Start(); err != nil {
@@ -671,7 +671,7 @@ func TestRestartWebPortTakenMoves(t *testing.T) {
 func TestRestartMovesTheOwnPortTakenAfterStop(t *testing.T) {
 	tc, _ := socketCLI(t)
 	port, free := freePort(t), freePort(t)
-	tc.saveConfig(savedConfig{Port: port, Password: "pw", Mux: "tmux"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("pw"), Mux: "tmux"})
 	svc := &modeService{c: tc.cli}
 	tc.testSupervisors = []supervisor{svc}
 	if err := svc.Start(); err != nil {
@@ -707,7 +707,7 @@ func TestRestartMovesThePortOfAServiceThatDoesNotRun(t *testing.T) {
 	}
 	t.Cleanup(func() { ln.Close() })
 	port := ln.Addr().(*net.TCPAddr).Port
-	tc.saveConfig(savedConfig{Port: port, Password: "pw", Mux: "tmux"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("pw"), Mux: "tmux"})
 	svc := &modeService{c: tc.cli}
 	tc.testSupervisors = []supervisor{svc}
 	t.Cleanup(func() { svc.Stop() })
@@ -732,7 +732,7 @@ func TestRestartMovesThePortOfAServiceThatDoesNotRun(t *testing.T) {
 func TestPlainRestartMovesItsPort(t *testing.T) {
 	tc, _ := socketCLI(t)
 	port, free := freePort(t), freePort(t)
-	tc.saveConfig(savedConfig{Port: port, Password: "pw", Mux: "tmux"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("pw"), Mux: "tmux"})
 	svc := &modeService{c: tc.cli}
 	tc.testSupervisors = []supervisor{svc}
 	if err := svc.Start(); err != nil {
@@ -766,7 +766,7 @@ func TestPlainRestartKeepsAPortThatMayNotMove(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			tc, _ := socketCLI(t)
 			port := freePort(t)
-			saved.Port, saved.Password, saved.Mux = port, "pw", "tmux"
+			saved.Port, saved.PasswordHash, saved.Mux = port, testHash("pw"), "tmux"
 			tc.saveConfig(saved)
 			before := mustRead(t, tc.configFile())
 			svc := &modeService{c: tc.cli}
@@ -800,7 +800,7 @@ func TestPlainRestartMovesThePortOfAServiceThatDoesNotRun(t *testing.T) {
 	}
 	t.Cleanup(func() { ln.Close() })
 	port := ln.Addr().(*net.TCPAddr).Port
-	tc.saveConfig(savedConfig{Port: port, Password: "pw", Mux: "tmux"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("pw"), Mux: "tmux"})
 	svc := &modeService{c: tc.cli}
 	tc.testSupervisors = []supervisor{svc}
 	t.Cleanup(func() { svc.Stop() })
@@ -825,7 +825,7 @@ func TestPlainRestartMovesThePortOfAServiceThatDoesNotRun(t *testing.T) {
 func TestRestartStartsAgainWhenNoPortIsFree(t *testing.T) {
 	tc, _ := socketCLI(t)
 	port := freePort(t)
-	tc.saveConfig(savedConfig{Port: port, Password: "pw", Mux: "tmux"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("pw"), Mux: "tmux"})
 	before := mustRead(t, tc.configFile())
 	svc := &modeService{c: tc.cli}
 	tc.testSupervisors = []supervisor{svc}
@@ -853,7 +853,7 @@ func TestRestartStartsAgainWhenNoPortIsFree(t *testing.T) {
 func TestURLAppLinkWebOff(t *testing.T) {
 	tc, dir := socketCLI(t)
 	paths := serveSocketJSON(t, dir, 7700, 200, herdrHealth)
-	tc.saveConfig(savedConfig{Port: 7700, NoWeb: true, Password: "p"})
+	tc.saveConfig(savedConfig{Port: 7700, NoWeb: true, PasswordHash: testHash("p")})
 	run := func(args ...string) (int, string) {
 		tc.stdout.Reset()
 		tc.stderr.Reset()
@@ -904,7 +904,7 @@ func TestURLAppLinkWebOff(t *testing.T) {
 func TestURLAppLinkWebOffOtherBackend(t *testing.T) {
 	tc, dir := socketCLI(t)
 	serveSocketJSON(t, dir, 7700, 200, `{"status":"ok","version":"1.0.0","backend":"tmux","pid":1}`)
-	tc.saveConfig(savedConfig{Port: 7700, NoWeb: true, Password: "p"})
+	tc.saveConfig(savedConfig{Port: 7700, NoWeb: true, PasswordHash: testHash("p")})
 	tc.env["HERDR_PLUGIN_CONTEXT_JSON"] = `{"workspace_id":"w2","tab_id":"w2:t1"}`
 	if code := tc.main([]string{"url", "--herdr", "--open"}); code == 0 || !strings.Contains(tc.stderr.String(), "web port is off") || tc.stdout.Len() != 0 {
 		t.Fatalf("herdr on tmux: %d %q %s", code, tc.stdout.String(), tc.stderr.String())
@@ -925,7 +925,7 @@ func TestURLAppLinkWebOffOtherBackend(t *testing.T) {
 func TestURLAppLinkWebOffWSL(t *testing.T) {
 	tc, dir := socketCLI(t)
 	serveSocketJSON(t, dir, 7700, 200, herdrHealth)
-	tc.saveConfig(savedConfig{Port: 7700, NoWeb: true, Password: "p"})
+	tc.saveConfig(savedConfig{Port: 7700, NoWeb: true, PasswordHash: testHash("p")})
 	tc.runner.paths["wslpath"], tc.runner.paths["wslview"], tc.runner.paths["xdg-open"] = true, true, true
 	tc.runner.outputs[`wslpath -w /`] = "\\\\wsl.localhost\\Ubuntu-24.04\\\n"
 	link := "termote://open?group=w1&tab=t1&target=wsl%3AUbuntu-24.04"

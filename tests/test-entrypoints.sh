@@ -93,6 +93,13 @@ test_auth_setup() {
     else
         fail "TERMOTE_PASS" "present" "not found"
     fi
+
+    # termote container up passes the hash: no password is generated then
+    if grep -q 'if \[\[ -n "\$TERMOTE_PASS_HASH" \]\]; then' "$PROJECT_DIR/entrypoint.sh"; then
+        pass "TERMOTE_PASS_HASH skips the generated password"
+    else
+        fail "TERMOTE_PASS_HASH" "checked before generating a password" "not found"
+    fi
 }
 
 test_services() {

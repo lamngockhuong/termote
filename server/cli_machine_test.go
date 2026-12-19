@@ -682,7 +682,10 @@ func TestMachineWhereami(t *testing.T) {
 	win := newTestCLI(t, "windows")
 	win.exe = `C:\Users\u\AppData\Local\termote\versions\2.0.0\bin\termote.exe`
 	win.home = `C:\Users\u`
-	win.saveConfig(savedConfig{Port: 7690, Password: "x"})
+	// The config goes to a temp dir: home is not a path of this test host,
+	// and a relative one would be written into the source tree.
+	win.env["APPDATA"] = t.TempDir()
+	win.saveConfig(savedConfig{Port: 7690, PasswordHash: testHash("x")})
 	if err := win.cmdMachine([]string{"whereami"}); err != nil {
 		t.Fatal(err)
 	}

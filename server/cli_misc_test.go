@@ -4,10 +4,8 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"net"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -302,22 +300,15 @@ func TestLinkWindowsWritesCmd(t *testing.T) {
 
 func TestStatus(t *testing.T) {
 	tc := newTestCLI(t, "linux")
-	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if u, p, ok := r.BasicAuth(); !ok || u != adminUser || p != "p" {
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		}
-		fmt.Fprint(w, `{"status":"ok","version":"1.0.0","backend":"herdr","pid":4242}`)
-	}))
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	port, srv := serveHealth(t, "p", `{"status":"ok","version":"1.0.0","backend":"herdr","pid":4242}`)
+	// withoutSocket makes the server's local socket not answer, until the
+	// function it returns runs.
+	withoutSocket := func() func() {
+		prev := dialLocalServer
+		dialLocalServer = func(string, int) (net.Conn, error) { return nil, errors.New("no local socket") }
+		return func() { dialLocalServer = prev }
 	}
-	srv.Listener = ln
-	srv.Start()
-	defer srv.Close()
-	port := ln.Addr().(*net.TCPAddr).Port
-	tc.saveConfig(savedConfig{Port: port, Mux: "herdr", LAN: true, Tailscale: "box.ts.net", Password: "p"})
+	tc.saveConfig(savedConfig{Port: port, Mux: "herdr", LAN: true, Tailscale: "box.ts.net", PasswordHash: testHash("p")})
 
 	if code := tc.main([]string{"status"}); code != 0 {
 		t.Fatalf("code %d\n%s", code, tc.stdout.String())
@@ -328,21 +319,25 @@ func TestStatus(t *testing.T) {
 			t.Errorf("status misses %q:\n%s", want, out)
 		}
 	}
-	// A wrong saved password still shows the server as running.
-	tc.saveConfig(savedConfig{Port: port, Password: "other"})
-	tc.stdout.Reset()
-	if code := tc.main([]string{"health"}); code != 0 || !strings.Contains(tc.stdout.String(), "not accepted") {
-		t.Fatalf("wrong password: code %d\n%s", code, tc.stdout.String())
+	if !strings.Contains(out, "Via: socket (no password sent)") {
+		t.Errorf("status does not say it went over the socket:\n%s", out)
 	}
-	// Another user's process on the port: no password sent, and it says so.
-	tc.saveConfig(savedConfig{Port: port, Password: "p"})
+	// A server whose local socket does not answer still shows as running,
+	// and the CLI sends it no password over TCP.
+	restore := withoutSocket()
+	tc.stdout.Reset()
+	if code := tc.main([]string{"health"}); code != 0 || !strings.Contains(tc.stdout.String(), noSocketMsg) ||
+		!strings.Contains(tc.stdout.String(), "Via: TCP (no password sent)") {
+		t.Fatalf("no socket: code %d\n%s", code, tc.stdout.String())
+	}
+	// Another user's process on the port: nothing sent, and it says so.
 	old := listenerOwnerOf
 	listenerOwnerOf = func(int) listenerOwner { return listenerOtherOwner }
 	tc.stdout.Reset()
 	code := tc.main([]string{"status"})
-	r := tc.statusReport(&savedConfig{Port: port, Password: "p"}, port)
+	r := tc.statusReport(&savedConfig{Port: port, PasswordHash: testHash("p")}, port)
 	listenerOwnerOf = func(int) listenerOwner { return listenerNoneSeen }
-	unseen := tc.statusReport(&savedConfig{Port: port, Password: "p"}, port)
+	unseen := tc.statusReport(&savedConfig{Port: port, PasswordHash: testHash("p")}, port)
 	listenerOwnerOf = old
 	if unseen.Running || unseen.Status != "unverified listener" {
 		t.Errorf("report with an unseen listener = %+v", unseen)
@@ -353,6 +348,7 @@ func TestStatus(t *testing.T) {
 	if r.Running || r.Status != "untrusted listener" {
 		t.Errorf("report with an untrusted listener = %+v", r)
 	}
+	restore()
 	srv.Close()
 	tc.stdout.Reset()
 	if code := tc.main([]string{"status"}); code != 1 || !strings.Contains(tc.stdout.String(), "not running") {
@@ -366,11 +362,15 @@ func TestMenu(t *testing.T) {
 		t.Fatalf("non-interactive menu code %d", code)
 	}
 	tc.interactive = true
-	tc.saveConfig(savedConfig{Password: "From-Menu"})
-	tc.in = bufio.NewReader(strings.NewReader("x\n99\n8\n"))
+	tc.saveConfig(savedConfig{PasswordHash: testHash("From-Menu")})
+	// Bad answers are asked again; the menu offers no password to show:
+	// Termote keeps only its hash.
+	tc.in = bufio.NewReader(strings.NewReader("x\n99\n11\n"))
 	tc.stdout.Reset()
-	if code := tc.main([]string{"menu"}); code != 0 || !strings.Contains(tc.stdout.String(), "Native password: From-Menu") {
-		t.Fatalf("code %d\n%s", code, tc.stdout.String())
+	tc.stderr.Reset()
+	if code := tc.main([]string{"menu"}); code != 0 || strings.Contains(tc.stdout.String(), "Show password") ||
+		!strings.Contains(tc.stdout.String(), "[11] Exit") || tc.stderr.Len() != 0 {
+		t.Fatalf("code %d\n%s%s", code, tc.stdout.String(), tc.stderr.String())
 	}
 }
 
@@ -394,7 +394,7 @@ func TestMenuOwl(t *testing.T) {
 
 	tc := newTestCLI(t, "linux")
 	tc.interactive = true
-	tc.in = bufio.NewReader(strings.NewReader("12\n"))
+	tc.in = bufio.NewReader(strings.NewReader("11\n"))
 	tc.main([]string{"menu"})
 	out := tc.stdout.String()
 	if !strings.Contains(out, "███▄ ▀▓██████████████▓▀ ▄███   TERMOTE - Terminal + Remote\n") ||

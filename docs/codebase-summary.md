@@ -143,8 +143,8 @@ never drifts from behavior.
 
 **Commands:** `start [options]`, `stop`, `restart`, `status`/`health`, `url`, `panel`,
 `container <cmd>` (`up`/`down`/`logs`/`status`), `update [--version X.Y.Z] [--force]`,
-`uninstall [--purge]`, `logs [server|all|follow|clean]`, `link`, `unlink`, `show-password`,
-`pair`, `devices`, `signins`, `machine <cmd>`, `bridge`, `settings <cmd>`, `agents <cmd>` (the
+`uninstall [--purge]`, `logs [server|all|follow|clean]`, `link`, `unlink`,
+`pair`, `devices`, `signins`, `machine <cmd>`, `bridge`, `socket-request` (what the CLI runs in the container), `settings <cmd>`, `agents <cmd>` (the
 orchestrator's commands, jobs and questions), `skills <cmd>`, `debug profile <kind>`, `version`, `help agent`, `serve`,
 `menu` (no arguments). There is no `install` command in 1.0 (it prints the replacement above).
 

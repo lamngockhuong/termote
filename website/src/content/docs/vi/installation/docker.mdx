@@ -27,7 +27,9 @@ này khi các terminal không cần công cụ trên máy (như `claude` hay `gi
    termote container up
    ```
 
-2. Mở http://127.0.0.1:7680 và đăng nhập bằng `admin` (hoặc tên đặt bằng `--user`) với mật khẩu được in ra (chỉ khi chạy trong terminal; nếu không, chạy `termote show-password`).
+2. Mở http://127.0.0.1:7680 và đăng nhập bằng `admin` (hoặc tên đặt bằng `--user`) với mật khẩu được in ra (một lần, và chỉ khi chạy trong terminal; Termote chỉ giữ hash của mật khẩu, nên nếu
+   không thấy, hãy tự chạy `termote container up --fresh` trong terminal của bạn để lấy mật khẩu mới, hoặc
+   `termote url --open` để đăng nhập).
 
 3. (Tùy chọn) Mở cho mạng LAN; tùy chọn này được lưu như mọi tùy chọn khác
 
@@ -46,12 +48,15 @@ này khi các terminal không cần công cụ trên máy (như `claude` hay `gi
 - Container chạy dưới user và group của bạn, với `--restart unless-stopped`, và mount thư mục workspace (mặc định
   `~/termote-workspace`, tự tạo nếu chưa có) vào `/workspace`. Nó cảnh báo khi workspace chứa thư mục nhạy cảm
   như `.ssh` hay `.aws`.
-- Mật khẩu và cài đặt tới container qua biến môi trường của tiến trình `docker`/`podman` (`-e TÊN`, không kèm giá trị), nên
-  chúng không bao giờ xuất hiện trên dòng lệnh hay nằm trong file nào trên đĩa (`docker inspect` vẫn thấy, như với
-  mọi biến môi trường).
+- Container chỉ nhận hash của mật khẩu, không bao giờ nhận chính mật khẩu. Hash và cài đặt tới container qua biến
+  môi trường của tiến trình `docker`/`podman` (`-e TÊN`, không kèm giá trị), nên chúng không bao giờ xuất hiện trên
+  dòng lệnh hay nằm trong file nào trên đĩa (`docker inspect` vẫn thấy, như với mọi biến môi trường).
+- Các lệnh `termote` trên máy host (`status`, `pair`, `devices`, `signins`, `url --open`) tới server trong container
+  qua `docker`/`podman exec` và một socket bên trong container, không cần mật khẩu. Container do bản Termote cũ
+  khởi động thì không trả lời các lệnh này: hãy chạy `termote container up` sau khi cập nhật.
 - Cài đặt của container được lưu riêng với các tùy chọn `termote start` của bản native, kể cả mật khẩu: code chạy
-  trong container đọc được mật khẩu của container, nên mật khẩu đó chỉ mở được container, không bao giờ mở được
-  server native trên máy host. `--fresh` chỉ đặt mật khẩu mới cho container; `termote show-password` hiện cả hai.
+  trong container đọc được hash mật khẩu của container và dùng được socket của nó, nhưng cả hai chỉ mở được
+  container, không bao giờ mở được server native trên máy host. `--fresh` chỉ đặt mật khẩu mới cho container.
   Tên đăng nhập thì dùng chung: tên mới (`--user`) áp dụng cho cả hai, và server native nhận nó ở lần
   `termote restart` tới.
 - Khi cập nhật từ phiên bản mà container dùng chung mật khẩu với bản native, lần `container up` kế tiếp cấp cho

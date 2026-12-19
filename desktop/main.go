@@ -406,7 +406,7 @@ func (d *desktop) run(files fs.FS) {
 	d.startOpts = core.NewStartOptions()
 	d.proxy.StartOptions = &core.StartOptionsAPI{Read: d.readStartOptions, Preview: d.previewStartOptions, Apply: d.applyStartOptions}
 	d.phone = core.NewPhone()
-	d.proxy.Phone = &core.PhoneAPI{Addresses: d.phoneAddresses, Pair: d.phonePair, Password: d.phonePassword}
+	d.proxy.Phone = &core.PhoneAPI{Addresses: d.phoneAddresses, Pair: d.phonePair}
 	d.machines, d.logs, d.skills = core.NewMachines(), core.NewLogs(), core.NewSkills()
 	d.proxy.Tools = d.toolsAPI()
 	d.installs = core.NewInstalls()

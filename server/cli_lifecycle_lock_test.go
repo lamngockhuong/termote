@@ -12,7 +12,7 @@ import (
 // they touch the service or the config; the lock goes with each of them.
 func TestLifecycleRefusesDuringUpdate(t *testing.T) {
 	tc := newTestCLI(t, "linux")
-	tc.saveConfig(savedConfig{Port: freePort(t), Password: "p", Mux: "tmux"})
+	tc.saveConfig(savedConfig{Port: freePort(t), PasswordHash: testHash("p"), Mux: "tmux"})
 	svc := &fakeService{c: tc.cli}
 	tc.testSupervisors = []supervisor{svc}
 	if err := os.MkdirAll(tc.dataDir(), 0o755); err != nil {
@@ -48,6 +48,28 @@ func TestLifecycleRefusesDuringUpdate(t *testing.T) {
 	again()
 }
 
+// container up reads the config, pulls or builds, then saves it: it holds the
+// lock for all of it, so serve's migration or a start in between cannot have
+// its password hash written over.
+func TestContainerUpRefusesDuringUpdate(t *testing.T) {
+	tc := newTestCLI(t, "linux")
+	tc.runner.paths["docker"] = true
+	if err := os.MkdirAll(tc.dataDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	unlock, err := lockStateFile(filepath.Join(tc.dataDir(), updateLockName), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	if code := tc.main([]string{"container", "up"}); code != 1 || !strings.Contains(tc.stderr.String(), "an update is running") {
+		t.Fatalf("code %d stderr %q", code, tc.stderr.String())
+	}
+	if tc.runner.called("docker") || fileExists(tc.configFile()) {
+		t.Fatal("container up ran or saved under the update lock")
+	}
+}
+
 // Without an install root (a checkout, Homebrew) no update can run: the
 // lifecycle commands make nothing there.
 func TestLifecycleLockWithoutInstallRoot(t *testing.T) {
@@ -80,7 +102,7 @@ func TestStatusJSONNoProbe(t *testing.T) {
 	if err := json.Unmarshal(tc.stdout.Bytes(), &r); err != nil || r.Configured {
 		t.Fatalf("no config: %+v %v", r, err)
 	}
-	tc.saveConfig(savedConfig{Port: freePort(t), Cloudflare: "t.example.com", Password: "p"})
+	tc.saveConfig(savedConfig{Port: freePort(t), Cloudflare: "t.example.com", PasswordHash: testHash("p")})
 	tc.stdout.Reset()
 	tc.main([]string{"status", "--json", "--no-probe"})
 	r = statusReport{}

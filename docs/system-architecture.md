@@ -103,6 +103,7 @@ nothing it opens inherits one. Only without a saved config (the container image,
 | `TERMOTE_BIND`                | `0.0.0.0`    | Server bind address                                                                                                                            |
 | `TERMOTE_PWA_DIR`             | `./pwa/dist` | Path to PWA static files                                                                                                                       |
 | `TERMOTE_USER`                | `admin`      | HTTP basic auth username                                                                                                                       |
+| `TERMOTE_PASS_HASH`           | (empty)      | The password's argon2id hash (what `container up` passes); used before `TERMOTE_PASS`                                                          |
 | `TERMOTE_PASS`                | (empty)      | HTTP basic auth password                                                                                                                       |
 | `TERMOTE_NO_AUTH`             | `false`      | Disable basic auth                                                                                                                             |
 | `TERMOTE_MUX`                 | `tmux`       | Backend: `tmux`, `herdr`, `zellij` or `hc` (native only); in the image, also picks what starts                                                 |
@@ -1951,8 +1952,8 @@ Agent status (Herdr event / Claude session file)
 - **Storage** (`server/push_store.go`): `<stateDir>/push/` (0700): `vapid.json` (private key,
   `topicKey`, `bindKey`) and `subscriptions.json` (at most 20, the least recently subscribed
   evicted), both 0600, written through an `O_EXCL` temp file and a rename. Each subscription
-  carries `gen` = HMAC(bindKey, user + password); a server started with another credential
-  drops the others.
+  carries `gen` = HMAC(bindKey, user + the verifier's `genSecret`: the saved hash, or a plain
+  password); a server started with another credential drops the others.
 - **PWA** (`pwa/src/hooks/use-push-subscription.ts`): subscribes in the click that turns the
   setting on (a repair started meanwhile waits for it), and repeats the subscribe POST (an
   upsert) on load, when `caps.push` turns on, every 10 minutes while shown and when shown again
@@ -2188,7 +2189,7 @@ The container runs as the host uid, which cannot create directories in the root-
 `/home/termote`; the image creates `/home/termote/.cache` mode 1777 (sticky, like `/tmp`) so
 `termote serve` can create its upload dir `~/.cache/termote/uploads` (0700, its own). The
 agent runs in the same container, so the path it is given is valid there. `/home/termote/.config`
-is 1777 too, so a password the entrypoint generates (no `TERMOTE_PASS`) goes to
+is 1777 too, so a password the entrypoint generates (neither `TERMOTE_PASS_HASH` nor `TERMOTE_PASS`) goes to
 `~/.config/termote/password` (0600) rather than to the container log; where it cannot be written
 (a read-only root), the entrypoint stops with an error instead of printing it.
 
@@ -2300,8 +2301,9 @@ termote update --force           # Force reinstall current version
 
 1. **Network**: VPN/Tailscale or local network only
 2. **Auth**: Basic auth over HTTPS (use `--no-auth` for local dev only); an empty saved
-   password no longer disables auth — `start` generates a new one and prints it once
-   (`termote show-password` to see it again); a paired device signs in with its own cookie and
+   password no longer disables auth — `start` generates a new one and prints it once; only its
+   argon2id hash is saved (`server/password_hash.go`), so nothing shows it again (`termote restart
+   --fresh` sets a new one); a paired device signs in with its own cookie and
    role instead (see [Paired devices and the view-only role](#paired-devices-and-the-view-only-role))
 3. **Session cookies**: Stored after initial basic auth to prevent double prompts on mobile;
    Log out (`POST /api/mux/logout`, a JSON write under the same guard) removes the session on
@@ -2433,9 +2435,12 @@ termote update --force           # Force reinstall current version
     `termote.local-socket` on that socket only, and audit lines name `ip=local`. The CLI checks
     the dir, then the server end's owner (`SO_PEERCRED`, `LOCAL_PEERCRED`, or on Windows the owner
     of the pipe object, `GetSecurityInfo`, never the serving process) is itself or root/SYSTEM, and sends one request on that very connection. A
-    missing or untrusted socket, or a read that got no answer, falls back to TCP with the password
-    (`authedRequest`), except on Windows, where the native server's password goes over its pipe only
-    (`cli.pipeOnly`, `healthPipeOnly`); a write that was sent but got no answer is never sent again. A stale socket is replaced at start; the
+    missing or untrusted socket, or a read that got no answer, falls back to TCP without a password
+    (`tcpRequest`), which only a server with sign-in off answers: the CLI sends no password anywhere,
+    and with sign-in on `serve` does not run without this socket. The container opens one CLI socket
+    of its own (`server/container_socket.go`), signed in as Basic auth rather than `authLocal`, which the
+    host reaches through `<runtime> exec termote socket-request` (`server/cli_container_request.go`); a
+    write that was sent but got no answer is never sent again. A stale socket is replaced at start; the
     cleanup at exit removes it only while it is the one made there and nothing answers on it
 18. **Password sessions** (`server/sessions.go`, `server/signin_routes.go`, `caps.signins`): each
     session keeps its id (first 16 hex of the token's SHA-256, never the token), creation, last

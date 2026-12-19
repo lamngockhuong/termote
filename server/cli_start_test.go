@@ -298,35 +298,45 @@ func TestAvailableMuxes(t *testing.T) {
 
 func TestSetupAuth(t *testing.T) {
 	tc := newTestCLI(t, "linux")
-	pass, reused, _ := tc.setupAuth(startOptions{}, nativeAuth(&savedConfig{Password: "kept"}))
-	if pass != "kept" || !reused {
-		t.Fatalf("saved password not reused: %q %v", pass, reused)
+	kept := testHash("kept")
+	a, _ := tc.setupAuth(startOptions{}, nativeAuth(&savedConfig{PasswordHash: kept}))
+	if a.newPass() || a.hash != kept || a.legacy != "" {
+		t.Fatalf("saved password not reused: %+v", a)
 	}
-	pass, reused, _ = tc.setupAuth(startOptions{fresh: true}, nativeAuth(&savedConfig{Password: "kept"}))
-	if pass == "kept" || reused || len(pass) != 12 {
-		t.Fatalf("--fresh reused password: %q", pass)
+	a, _ = tc.setupAuth(startOptions{fresh: true}, nativeAuth(&savedConfig{PasswordHash: kept}))
+	if !a.newPass() || len(a.pass) != 12 || a.hash == kept || !verifyPassword(a.hash, a.pass) || verifyPassword(a.hash, "kept") || a.fromStdin {
+		t.Fatalf("--fresh reused password: %+v", a)
+	}
+	// A password saved before hashes is kept, hashed now.
+	a, _ = tc.setupAuth(startOptions{}, nativeAuth(&savedConfig{legacyPassword: "legacy-pass"}))
+	if a.newPass() || a.legacy != "" || !verifyPassword(a.hash, "legacy-pass") {
+		t.Fatalf("legacy password not kept as a hash: %+v", a)
 	}
 	// Auth on and no saved password: a new one is set, never no auth.
-	if pass, _, _ = tc.setupAuth(startOptions{}, nativeAuth(&savedConfig{})); len(pass) != 12 {
-		t.Fatalf("empty saved password: %q", pass)
+	if a, _ = tc.setupAuth(startOptions{}, nativeAuth(&savedConfig{})); len(a.pass) != 12 || !verifyPassword(a.hash, a.pass) {
+		t.Fatalf("empty saved password: %+v", a)
 	}
 	tc.stdout.Reset()
-	tc.setupAuth(startOptions{}, nativeAuth(&savedConfig{PasswordUnreadable: true}))
-	if !strings.Contains(tc.stdout.String(), "cannot be decrypted") {
-		t.Fatalf("unreadable password not reported: %q", tc.stdout.String())
+	if a, _ = tc.setupAuth(startOptions{}, nativeAuth(&savedConfig{PasswordUnreadable: true})); !a.newPass() ||
+		!strings.Contains(tc.stdout.String(), "Saved password cannot be used") {
+		t.Fatalf("unreadable password not reported: %+v %q", a, tc.stdout.String())
 	}
 	tc.stdout.Reset()
 	tc.setupAuth(startOptions{}, containerAuth(&savedConfig{Container: &containerConfig{PasswordUnreadable: true}}))
-	if !strings.Contains(tc.stdout.String(), "container password cannot be decrypted") {
+	if !strings.Contains(tc.stdout.String(), "Saved container password cannot be used") {
 		t.Fatalf("unreadable container password not reported: %q", tc.stdout.String())
 	}
-	if pass, _, _ := tc.setupAuth(startOptions{noAuth: true}, nativeAuth(&savedConfig{Password: "x"})); pass != "" {
-		t.Fatalf("--no-auth returned password %q", pass)
+	// Without sign-in the saved one is kept as it is, hashed or not yet.
+	if a, _ := tc.setupAuth(startOptions{noAuth: true}, nativeAuth(&savedConfig{PasswordHash: kept})); a.newPass() || a.hash != kept {
+		t.Fatalf("--no-auth: %+v", a)
+	}
+	if a, _ := tc.setupAuth(startOptions{noAuth: true}, nativeAuth(&savedConfig{legacyPassword: "legacy-pass"})); a.newPass() || a.hash != "" || a.legacy != "legacy-pass" {
+		t.Fatalf("--no-auth with a legacy password: %+v", a)
 	}
 	tc.interactive = true
 	tc.readPassword = func() (string, error) { return "typed-in", nil }
-	if pass, _, _ := tc.setupAuth(startOptions{}, nativeAuth(nil)); pass != "typed-in" {
-		t.Fatalf("typed password ignored: %q", pass)
+	if a, _ := tc.setupAuth(startOptions{}, nativeAuth(nil)); a.pass != "typed-in" || !verifyPassword(a.hash, "typed-in") || a.fromStdin {
+		t.Fatalf("typed password ignored: %+v", a)
 	}
 }
 
@@ -334,61 +344,41 @@ func TestSetupAuth(t *testing.T) {
 // even when it has none or is asked for a new one.
 func TestSetupAuthKeepsTheSidesApart(t *testing.T) {
 	tc := newTestCLI(t, "linux")
-	saved := &savedConfig{Password: "native-pass", Container: &containerConfig{Port: 7680, Password: "container-pass"}}
-	if pass, reused, _ := tc.setupAuth(startOptions{}, containerAuth(saved)); pass != "container-pass" || !reused {
-		t.Fatalf("container: %q %v", pass, reused)
+	saved := &savedConfig{PasswordHash: testHash("native-pass"), Container: &containerConfig{Port: 7680, PasswordHash: testHash("container-pass")}}
+	if a, _ := tc.setupAuth(startOptions{}, containerAuth(saved)); a.newPass() || a.hash != saved.Container.PasswordHash {
+		t.Fatalf("container: %+v", a)
 	}
-	if pass, reused, _ := tc.setupAuth(startOptions{}, nativeAuth(saved)); pass != "native-pass" || !reused {
-		t.Fatalf("native: %q %v", pass, reused)
+	if a, _ := tc.setupAuth(startOptions{}, nativeAuth(saved)); a.newPass() || a.hash != saved.PasswordHash {
+		t.Fatalf("native: %+v", a)
 	}
 	// A config from before the container had its own password.
-	old := &savedConfig{Password: "native-pass", Container: &containerConfig{Port: 7680}}
-	if pass, reused, _ := tc.setupAuth(startOptions{}, containerAuth(old)); pass == "native-pass" || reused || len(pass) != 12 {
-		t.Fatalf("old config: container got %q %v", pass, reused)
+	old := &savedConfig{PasswordHash: testHash("native-pass"), Container: &containerConfig{Port: 7680}}
+	if a, _ := tc.setupAuth(startOptions{}, containerAuth(old)); !a.newPass() || a.pass == "native-pass" || len(a.pass) != 12 || verifyPassword(a.hash, "native-pass") {
+		t.Fatalf("old config: container got %+v", a)
 	}
-	// A typed password equal to the other side's is refused.
+	// A typed password equal to the other side's is refused, hashed or not
+	// yet.
 	tc.interactive = true
 	tc.readPassword = func() (string, error) { return "native-pass", nil }
-	tc.stdout.Reset()
-	if pass, _, _ := tc.setupAuth(startOptions{fresh: true}, containerAuth(saved)); pass == "native-pass" || len(pass) != 12 {
-		t.Fatalf("container took the native password: %q", pass)
-	}
-	if !strings.Contains(tc.stdout.String(), "other server's password") {
-		t.Errorf("refusal not reported: %q", tc.stdout.String())
+	for _, s := range []*savedConfig{saved, {legacyPassword: "native-pass", Container: &containerConfig{Port: 7680}}} {
+		tc.stdout.Reset()
+		if a, _ := tc.setupAuth(startOptions{fresh: true}, containerAuth(s)); a.pass == "native-pass" || len(a.pass) != 12 {
+			t.Fatalf("container took the native password: %+v", a)
+		}
+		if !strings.Contains(tc.stdout.String(), "other server's password") {
+			t.Errorf("refusal not reported: %q", tc.stdout.String())
+		}
 	}
 	tc.readPassword = func() (string, error) { return "container-pass", nil }
-	if pass, _, _ := tc.setupAuth(startOptions{fresh: true}, nativeAuth(saved)); pass == "container-pass" {
-		t.Fatalf("native took the container password: %q", pass)
+	if a, _ := tc.setupAuth(startOptions{fresh: true}, nativeAuth(saved)); a.pass == "container-pass" {
+		t.Fatalf("native took the container password: %+v", a)
 	}
 	// --no-auth keeps each side's own saved one.
-	if got := keptPassword("", nativeAuth(saved).pass); got != "native-pass" {
-		t.Errorf("native --no-auth keeps %q", got)
+	if a, _ := tc.setupAuth(startOptions{noAuth: true}, nativeAuth(saved)); a.hash != saved.PasswordHash {
+		t.Errorf("native --no-auth keeps %+v", a)
 	}
-	if got := keptPassword("", containerAuth(saved).pass); got != "container-pass" {
-		t.Errorf("container --no-auth keeps %q", got)
-	}
-}
-
-// The CLI sends the container's password to the container's port and the
-// native one elsewhere: never the native one to the container's port.
-func TestPasswordFor(t *testing.T) {
-	saved := &savedConfig{Port: 7680, Password: "native-pass", Container: &containerConfig{Port: 7681, Password: "container-pass"}}
-	if got := saved.passwordFor(7681); got != "container-pass" {
-		t.Errorf("container port: %q", got)
-	}
-	if got := saved.passwordFor(7680); got != "native-pass" {
-		t.Errorf("native port: %q", got)
-	}
-	saved.Container.Port = 7680
-	if got := saved.passwordFor(7680); got != "container-pass" {
-		t.Errorf("a port both are saved on: %q", got)
-	}
-	saved.Container.Password = ""
-	if got := saved.passwordFor(7680); got != "" {
-		t.Errorf("container without a password got %q", got)
-	}
-	if got := (*savedConfig)(nil).passwordFor(7680); got != "" {
-		t.Errorf("no config: %q", got)
+	if a, _ := tc.setupAuth(startOptions{noAuth: true}, containerAuth(saved)); a.hash != saved.Container.PasswordHash {
+		t.Errorf("container --no-auth keeps %+v", a)
 	}
 }
 
@@ -466,7 +456,7 @@ func TestStartRefusesBusyPort(t *testing.T) {
 	defer ln.Close()
 	port := ln.Addr().(*net.TCPAddr).Port
 	// The saved port is another one, so the busy port is not "ours".
-	tc.saveConfig(savedConfig{Port: freePort(t), Password: "p"})
+	tc.saveConfig(savedConfig{Port: freePort(t), PasswordHash: testHash("p")})
 	if code := tc.main([]string{"start", "--port", strconv.Itoa(port)}); code != 1 || !strings.Contains(tc.stderr.String(), "in use") {
 		t.Fatalf("code %d stderr %q", code, tc.stderr.String())
 	}
@@ -506,7 +496,7 @@ func TestServeConfigIgnoresEnvWhenConfigExists(t *testing.T) {
 	t.Setenv("TERMOTE_NO_AUTH", "true")
 	t.Setenv("TERMOTE_PORT", "9999")
 	t.Setenv("TERMOTE_PWA_DIR", "/tmp")
-	tc.saveConfig(savedConfig{Password: "pw", AllowHosts: []string{"box.lan"}, Tailscale: "Box.ts.net:8443", AllowLocalUsers: []string{"caddy"}})
+	tc.saveConfig(savedConfig{PasswordHash: testHash("pw"), AllowHosts: []string{"box.lan"}, Tailscale: "Box.ts.net:8443", AllowLocalUsers: []string{"caddy"}})
 	cfg, err := tc.loadServeConfig()
 	if err != nil {
 		t.Fatal(err)
@@ -515,13 +505,13 @@ func TestServeConfigIgnoresEnvWhenConfigExists(t *testing.T) {
 	if !cfg.CheckLocalUsers || strings.Join(cfg.AllowLocalUsers, ",") != "caddy" {
 		t.Fatalf("local users: %+v", cfg)
 	}
-	if cfg.Bind != "127.0.0.1" || cfg.NoAuth || cfg.Pass != "pw" || cfg.Port != "7680" || cfg.PWADir != "" ||
+	if cfg.Bind != "127.0.0.1" || cfg.NoAuth || cfg.Pass != "" || !verifyPassword(cfg.PassHash, "pw") || cfg.Port != "7680" || cfg.PWADir != "" ||
 		cfg.AllowLocalAddr || cfg.MuxBackend != "tmux" || cfg.AllowedHosts != "box.ts.net,box.lan" || cfg.Tailscale != "Box.ts.net:8443" ||
 		cfg.User != adminUser {
 		t.Fatalf("serve config %+v", cfg)
 	}
 	t.Setenv("TERMOTE_USER", "env-user") // ignored as well
-	tc.saveConfig(savedConfig{Password: "pw", LAN: true, Port: 7700, User: "bob"})
+	tc.saveConfig(savedConfig{PasswordHash: testHash("pw"), LAN: true, Port: 7700, User: "bob"})
 	if cfg, _ = tc.loadServeConfig(); cfg.Bind != "0.0.0.0" || !cfg.AllowLocalAddr || cfg.Port != "7700" || cfg.User != "bob" {
 		t.Fatalf("LAN serve config %+v", cfg)
 	}
@@ -533,13 +523,27 @@ func TestServeConfigIgnoresEnvWhenConfigExists(t *testing.T) {
 	}
 }
 
+// A password saved before hashes that the missing secret no longer
+// decrypts leaves serve nothing to sign in with; a hash needs no secret.
 func TestServeConfigUnusableWithoutSecret(t *testing.T) {
 	tc := newTestCLI(t, "linux")
-	tc.saveConfig(savedConfig{Password: "pw"})
+	writeLegacyConfig(t, tc, savedConfig{Port: 7680}, "pw-legacy", "")
+	if cfg, err := tc.loadServeConfig(); err != nil || cfg.Pass != "pw-legacy" || cfg.PassHash != "" {
+		t.Fatalf("legacy config with its secret: %+v %v", cfg, err)
+	}
 	os.Remove(tc.secretFile())
 	_, err := tc.loadServeConfig()
 	if !errors.Is(err, errConfigUnusable) || !strings.Contains(err.Error(), "start --fresh") {
 		t.Fatalf("err = %v", err)
+	}
+	tc.saveConfig(savedConfig{PasswordHash: testHash("pw")})
+	if cfg, err := tc.loadServeConfig(); err != nil || !verifyPassword(cfg.PassHash, "pw") {
+		t.Fatalf("hashed config without a secret: %+v %v", cfg, err)
+	}
+	// An edited hash is unusable too.
+	os.WriteFile(tc.configFile(), []byte("TERMOTE_PASS_HASH=\"$argon2id$v=19$bad\"\n"), 0o600)
+	if _, err := tc.loadServeConfig(); !errors.Is(err, errConfigUnusable) {
+		t.Fatalf("edited hash: %v", err)
 	}
 }
 
@@ -1015,7 +1019,7 @@ func TestUninstallKeepsConfig(t *testing.T) {
 	tc.runner.paths["tailscale"] = true
 	tc.runner.outputs["tailscale serve --https=443 off"] = ""
 	tc.runner.outputs["tailscale serve status --json"] = `{"Web":{"box.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:7680"}}}}}`
-	tc.saveConfig(savedConfig{Password: "p", Tailscale: "box.ts.net"})
+	tc.saveConfig(savedConfig{PasswordHash: testHash("p"), Tailscale: "box.ts.net"})
 	if code := tc.main([]string{"uninstall"}); code != 0 {
 		t.Fatalf("code %d %s", code, tc.stderr.String())
 	}
@@ -1088,7 +1092,9 @@ func TestStartEndToEnd(t *testing.T) {
 	// A container config is there: it shares the new username.
 	tc.saveConfig(savedConfig{Container: &containerConfig{Port: 7681, Mux: "tmux"}})
 
-	if code := tc.main([]string{"start", "--port", strconv.Itoa(port), "--allow-host", "box.lan", "--user", "bob"}); code != 0 {
+	// A password of the caller's own, so the test can sign in with it.
+	tc.in = bufio.NewReader(strings.NewReader("e2e-pass-123\n"))
+	if code := tc.main([]string{"start", "--port", strconv.Itoa(port), "--allow-host", "box.lan", "--user", "bob", "--password-stdin"}); code != 0 {
 		t.Fatalf("start: code %d\nstdout:\n%s\nstderr:\n%s\nlog:\n%s", code, tc.stdout.String(), tc.stderr.String(), tailFile(tc.serverLog(), 20))
 	}
 	t.Cleanup(func() { tc.main([]string{"stop"}) })
@@ -1098,8 +1104,11 @@ func TestStartEndToEnd(t *testing.T) {
 	if !strings.Contains(tc.stdout.String(), "The container shares this username") {
 		t.Errorf("shared username not reported:\n%s", tc.stdout.String())
 	}
+	if out := tc.stdout.String(); strings.Contains(out, "e2e-pass-123") || !strings.Contains(out, "with the password read from stdin") {
+		t.Errorf("stdin password printed back, or not reported:\n%s", out)
+	}
 	cfg, err := tc.loadConfig()
-	if err != nil || cfg.Port != port || len(cfg.Password) != 12 || cfg.Mux != "tmux" || strings.Join(cfg.AllowHosts, ",") != "box.lan" || cfg.User != "bob" {
+	if err != nil || cfg.Port != port || !verifyPassword(cfg.PasswordHash, "e2e-pass-123") || cfg.hasLegacyPassword() || cfg.Mux != "tmux" || strings.Join(cfg.AllowHosts, ",") != "box.lan" || cfg.User != "bob" {
 		t.Fatalf("config %+v %v", cfg, err)
 	}
 	pid := tc.readPIDFile()
@@ -1119,11 +1128,22 @@ func TestStartEndToEnd(t *testing.T) {
 			t.Errorf("Host %s: %d, want %d", host, resp.StatusCode, want)
 		}
 	}
-	if h, code := fetchHealth(port, "bob", cfg.Password); code != http.StatusOK || h.PID != pid || h.Version != cliVersion {
-		t.Fatalf("health %+v %d", h, code)
+	// The CLI reaches it over its local socket, with no password.
+	if h, code, via := tc.fetchHealthVia(port); code != http.StatusOK || h.PID != pid || h.Version != cliVersion || via != transportSocket {
+		t.Fatalf("health %+v %d %s", h, code, via)
 	}
-	if _, code := fetchHealth(port, adminUser, cfg.Password); code != http.StatusUnauthorized {
-		t.Fatalf("admin still accepted after --user bob: %d", code)
+	// Over TCP the server signs bob in with the password, not admin.
+	for user, want := range map[string]int{"bob": http.StatusOK, adminUser: http.StatusUnauthorized} {
+		req, _ := http.NewRequest("GET", base+"/api/mux/health", nil)
+		req.SetBasicAuth(user, "e2e-pass-123")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != want {
+			t.Fatalf("%s with the password: %d, want %d", user, resp.StatusCode, want)
+		}
 	}
 	if fileExists(tc.startingPIDFile()) {
 		t.Error("the listening server left its starting PID file")
@@ -1185,7 +1205,7 @@ func TestStartChecksBeforeStoppingTheServer(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	tc.runner.paths["tmux"] = true
 	port := freePort(t)
-	tc.saveConfig(savedConfig{Port: port, Password: "p", Mux: "tmux"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("p"), Mux: "tmux"})
 	svc := &fakeService{c: tc.cli, port: port, broken: map[string]string{}}
 	tc.testSupervisors = []supervisor{svc}
 
@@ -1258,17 +1278,17 @@ func TestWaitForServerDegraded(t *testing.T) {
 	defer func() { degradedGrace = old }()
 
 	tc := newTestCLI(t, "linux")
-	if err := tc.waitForServer(port, "", "", "1.0.0", 5*time.Second, nil); err != nil {
+	if err := tc.waitForServer(port, "1.0.0", 5*time.Second, nil); err != nil {
 		t.Fatalf("degraded server of the right version: %v", err)
 	}
 	// update's stability checks wait less than the grace: still running.
-	if err := tc.waitForServer(port, "", "", "1.0.0", 400*time.Millisecond, nil); err != nil {
+	if err := tc.waitForServer(port, "1.0.0", 400*time.Millisecond, nil); err != nil {
 		t.Fatalf("degraded server, short wait: %v", err)
 	}
 	if out := tc.stderr.String() + tc.stdout.String(); strings.Count(out, "herdr does not answer yet; Termote starts it") != 1 {
 		t.Errorf("want one warning about the backend: %q", out)
 	}
-	if err := tc.waitForServer(port, "", "", "2.0.0", time.Second, nil); err == nil {
+	if err := tc.waitForServer(port, "2.0.0", time.Second, nil); err == nil {
 		t.Error("a degraded server of another version was taken for the new one")
 	}
 }

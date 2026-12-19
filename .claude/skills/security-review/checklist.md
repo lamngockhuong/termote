@@ -114,19 +114,27 @@ ttyd, no `/terminal/` iframe).
 
 ## Go CLI
 
-### Config & Secrets (`cli_config.go`, `install_layout.go`)
+### Config & Secrets (`cli_config.go`, `password_hash.go`, `config_migrate.go`, `install_layout.go`)
 
 - [ ] Config dir created 0700, file written via temp + rename with 0600 (Unix) / `restrictToOwner` ACL (Windows)
 - [ ] Unix config parsed as `KEY="value"` lines, never sourced; values containing `"` or newlines refused on write
-- [ ] Password: openssl-compatible `aes-256-cbc -pbkdf2` (10000 iters, random salt) keyed by a
-      random per-install `secret` file (0600) — file permissions protect it, not the
-      derivation — plus a separate HMAC over the ciphertext so a missing/replaced `secret` file
-      is detected instead of "decrypting" to garbage; Windows: DPAPI CurrentUser
-- [ ] Undecryptable password → `start` warns and sets a new one, never auth off; `serve` alone
-      (no `start`) exits 78 instead of looping with a stale key
+- [ ] Password saved only as an argon2id PHC hash (`TERMOTE_PASS_HASH`, `TERMOTE_CONTAINER_PASS_HASH`;
+      Windows `PassHash`); parameters read back are capped (m ≤ 64 MiB, t ≤ 10, p ≤ 4, salt 16,
+      hash 32) so an edited config cannot make each sign-in allocate or spin
+- [ ] A config from before hashes (AES + HMAC with `secret`, or DPAPI `EncryptedPass`) is only read:
+      `saveConfig` hashes it and removes `secret`; `serve` saves after 10 minutes under the lifecycle
+      lock; `update` and its rollback refuse a version below `firstHashVersion` while a hash is saved
+- [ ] Unusable password (edited hash, undecryptable old one) → `start` warns and sets a new one, never
+      auth off; `serve` alone (no `start`) exits 78 instead of looping
+- [ ] argon2 checks bounded (2 at once, 16 waiting, 5 s) → 503 + `Retry-After`, limiter refunded;
+      password checked before the username, no short-circuit; no result cached
+- [ ] No CLI command sends the password: native over the local socket (required with sign-in on),
+      container through `socket-request` (route allowlist, ≤ 4 KB body); its output is untrusted
+      (15 s, ≤ 64 KB, one JSON object, status 100-599, control characters stripped)
 - [ ] Generated password from `crypto/rand` (12 alphanumerics)
-- [ ] Password printed only on first set; `show-password` is explicit; never written to the
-      systemd unit, launchd plist, Scheduled Task or any process command line
+- [ ] Password printed only once, when set, and only to a terminal; `show-password` shows nothing;
+      never written to the systemd unit, launchd plist, Scheduled Task or any process command line;
+      the container gets only the hash
 - [ ] Versioned install layout (`versions/<v>`, `current` pointer): `update` switches `current`
       atomically (temp + rename); a half-written version is never made current
 

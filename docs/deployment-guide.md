@@ -218,8 +218,10 @@ server's: code running in the container can read it, so it opens only the contai
 only; `--no-auth` on either side keeps that side's saved password rather than clearing it. The first
 `container up` after an update from a version that shared the password gives the container a new one
 and says so once: browsers signed in to the container with the password sign in again and devices
-paired with the container pair again; the native server's are unaffected. `termote show-password`
-shows both. The username is shared (`--user` on either side; the other takes it at its next
+paired with the container pair again; the native server's are unaffected. Termote keeps only a hash of
+each password (nothing shows one again), and the container gets only its own hash (`TERMOTE_PASS_HASH`).
+The host's CLI reaches the container without a password, through `<runtime> exec` and the container's own
+CLI socket (`server/cli_container_request.go`). The username is shared (`--user` on either side; the other takes it at its next
 `termote restart` or `container up`).
 
 **Container Runtime:** Auto-detects podman (preferred) or docker.
@@ -279,15 +281,20 @@ PowerShell `-Flag` parameter names in 1.0.
 `start` and `container up` save their settings automatically, separately from each other (a
 `container` config and a native config can coexist, but share the same username; each has its own password):
 
-- **Unix:** `~/.config/termote/config` (`$XDG_CONFIG_HOME`), plus a `secret` file (0600) that
-  keys the passwords' encryption
-- **Windows:** `%APPDATA%\termote\config.json` (passwords DPAPI-encrypted)
+- **Unix:** `~/.config/termote/config` (`$XDG_CONFIG_HOME`), 0600
+- **Windows:** `%APPDATA%\termote\config.json`
+
+Each password is saved only as an argon2id hash (`server/password_hash.go`). A config from before hashes
+(a `secret` file beside it on Unix, DPAPI on Windows) still signs in, and is saved with hashes the next
+time `start`, `restart` or `container up` runs, or after the server has run 10 minutes; that save
+removes the `secret` file and signs every paired device out once. After that, `update` refuses a
+version before 2.50.0 (which cannot read a hash) unless `--force`, followed by `termote start --fresh`.
 
 Saved settings include the port, network flags (`--lan`, `--tailscale`), auth setting
 (`--no-auth`), mux backend, the Host allowlist, the workspace (container only), the login
 username (`--user`, default `admin`), the local users allowed with `--allow-local-user` (native
 only), the folders allowed with `--allow-path` (each of native and container keeps its own list)
-and the encrypted password.
+and the password's hash.
 
 Running `start` from 1.20.0 or older (a rollback) saves the config
 without those names; after updating again, give them back with `termote start --allow-local-user
@@ -352,10 +359,12 @@ deleted permanently.
 
 - On restart, the existing config is loaded automatically; a flag not given on the command
   line keeps its saved value
-- The password is reused unless `--fresh` is given (view it again with `termote show-password`)
-- A new password is printed only when stdout is a terminal (and not in a Herdr plugin action):
+- The password is reused unless `--fresh` is given; Termote keeps only its argon2id hash, so it cannot
+  be shown again (forgot it? `termote restart --fresh` or `--password-stdin`, in your own terminal)
+- A new password is printed once, only when stdout is a terminal (and not in a Herdr plugin action):
   run by a coding agent, a script or into a pipe, `start` and `container up` print the username and
-  `termote show-password` instead
+  the commands to run in your own terminal instead (`termote restart --password-stdin`, or
+  `termote url --open` to sign in without the password)
 - The username is kept unless `--user <name>` is given: 1 to 64 letters, digits, `.`, `_`, `-`
   or `@`, starting with a letter or digit (no `:`, which separates it from the password)
 - `termote restart` takes the same options as `start` (`termote restart --lan --port 7700`) and
@@ -446,6 +455,7 @@ manual `go run`/`termote-dev serve` from a checkout:
 | `TERMOTE_BIND`                | `0.0.0.0`    | Server bind address                                                                                                                                                             |
 | `TERMOTE_PWA_DIR`             | `./pwa/dist` | Path to PWA static files                                                                                                                                                        |
 | `TERMOTE_USER`                | `admin`      | HTTP basic auth username                                                                                                                                                        |
+| `TERMOTE_PASS_HASH`           | (empty)      | The password's argon2id hash (what `container up` passes); used before `TERMOTE_PASS`                                                                                           |
 | `TERMOTE_PASS`                | (empty)      | HTTP basic auth password                                                                                                                                                        |
 | `TERMOTE_NO_AUTH`             | `false`      | Disable basic auth                                                                                                                                                              |
 | `TERMOTE_MUX`                 | `tmux`       | Backend: `tmux`, `herdr` or `zellij`; in the image, also picks what starts                                                                                                      |
@@ -954,10 +964,10 @@ curl -v http://127.0.0.1:7680/
 # 401 = auth enabled, need credentials
 # 200 = auth disabled or credentials correct
 
-# View the saved username and password again
-termote show-password
+# Forgot the password? It cannot be shown again (only its hash is kept); sign in without it
+termote url --open             # this machine's browser, a single-use link
 
-# Reset credentials
+# Or set a new one (signs every paired device out)
 termote start --fresh          # native
 termote container up --fresh   # container
 ```

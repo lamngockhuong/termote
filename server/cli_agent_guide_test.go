@@ -65,14 +65,35 @@ func TestHelpUnknownTopic(t *testing.T) {
 	}
 }
 
-// The guide must keep telling agents to leave the password to the user.
+// The guide must keep telling agents to leave the password to the user: the
+// commands that set one or sign a device in are the user's to run, in a
+// terminal of their own, and nothing shows a password again.
 func TestAgentGuideKeepsPasswordRule(t *testing.T) {
-	if !strings.Contains(agentGuide, "Do not run `termote show-password`") {
-		t.Fatal("the agent guide lost the rule that agents do not run termote show-password")
+	_, handOver, ok := strings.Cut(agentGuide, "## Hand over to the user")
+	if !ok {
+		t.Fatal("the agent guide lost its hand-over section")
 	}
-	// Nor does it, or the page for people, tell the user to show it through
-	// the agent: a `!` command's output goes into the agent's transcript,
-	// which every role reads in the Chat view.
+	handOver, _, _ = strings.Cut(handOver, "\n## ")
+	rule := "Tell the user, without running any of these for them"
+	_, list, ok := strings.Cut(handOver, rule)
+	if !ok {
+		t.Fatal("the agent guide lost the rule that agents leave the password commands to the user")
+	}
+	for _, cmd := range []string{"termote restart --password-stdin", "termote restart --fresh", "termote container up --fresh", "termote pair --role full"} {
+		if !strings.Contains(list, "`"+cmd+"`") {
+			t.Errorf("the commands left to the user lack %s", cmd)
+		}
+	}
+	if !strings.Contains(handOver, "never repeat a password") {
+		t.Error("the agent guide lost the rule never to repeat a password")
+	}
+	// show-password is gone: the guide must not offer it.
+	if strings.Contains(agentGuide, "show-password") {
+		t.Error("the agent guide still names termote show-password")
+	}
+	// Nor does it, or the page for people, tell the user to run one of
+	// these through the agent: a `!` command's output goes into the agent's
+	// transcript, which every role reads in the Chat view.
 	pages := map[string]string{"server/agent-guide.md": agentGuide}
 	for _, p := range []string{"website/src/content/docs/installation/agent.mdx", "website/src/content/docs/vi/installation/agent.mdx"} {
 		b, err := os.ReadFile(filepath.Join("..", filepath.FromSlash(p)))
@@ -81,10 +102,10 @@ func TestAgentGuideKeepsPasswordRule(t *testing.T) {
 		}
 		pages[p] = string(b)
 	}
-	viaAgent := regexp.MustCompile(`!\s*termote show-password`)
+	viaAgent := regexp.MustCompile(`!\s*termote (show-password|restart --password-stdin|restart --fresh|container up --fresh|pair)\b`)
 	for p, text := range pages {
-		if viaAgent.MatchString(text) {
-			t.Errorf("%s tells the user to show the password through the agent", p)
+		if m := viaAgent.FindString(text); m != "" {
+			t.Errorf("%s tells the user to run %q through the agent", p, m)
 		}
 	}
 }

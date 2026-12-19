@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"net"
 	"strings"
 	"testing"
 )
@@ -23,7 +25,7 @@ func panelKeys(tc *testCLI, keys string) {
 func TestPanelRunning(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	port, _ := serveHealth(t, "p", herdrHealth)
-	tc.saveConfig(savedConfig{Port: port, LAN: true, Tailscale: "box.ts.net", Password: "p"})
+	tc.saveConfig(savedConfig{Port: port, LAN: true, Tailscale: "box.ts.net", PasswordHash: testHash("p")})
 	tc.env["HERDR_PLUGIN_CONTEXT_JSON"] = `{"workspace_id":"w1","tab_id":"w1:t1","focused_pane_id":"w1:p2"}`
 
 	// Not a terminal: drawn once.
@@ -83,7 +85,7 @@ func TestPanelStopped(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	port, srv := serveHealth(t, "p", herdrHealth)
 	srv.Close()
-	tc.saveConfig(savedConfig{Port: port, Password: "p"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("p")})
 	// o, c, x and r do nothing while stopped; s starts; Ctrl-C closes.
 	panelKeys(tc, "ocxrs \x03")
 	if code := tc.main([]string{"panel"}); code != 0 {
@@ -106,10 +108,12 @@ func TestPanelStopped(t *testing.T) {
 func TestPanelUntrustedListener(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	port, _ := serveHealth(t, "p", herdrHealth)
-	tc.saveConfig(savedConfig{Port: port, Password: "p"})
-	old := listenerOwnerOf
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("p")})
+	old, oldDial := listenerOwnerOf, dialLocalServer
 	listenerOwnerOf = func(int) listenerOwner { return listenerOtherOwner }
-	t.Cleanup(func() { listenerOwnerOf = old })
+	// Not this user's server: no local socket of it answers.
+	dialLocalServer = func(string, int) (net.Conn, error) { return nil, errors.New("no local socket") }
+	t.Cleanup(func() { listenerOwnerOf, dialLocalServer = old, oldDial })
 	panelKeys(tc, "ocs \x03")
 	if code := tc.main([]string{"panel"}); code != 0 {
 		t.Fatalf("code %d", code)
@@ -126,7 +130,7 @@ func TestPanelUntrustedListener(t *testing.T) {
 func TestPanelOutsideHerdrAndTmux(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	port, _ := serveHealth(t, "p", `{"status":"ok","version":"1.0.0","backend":"tmux","pid":1}`)
-	tc.saveConfig(savedConfig{Port: port, Password: "p"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("p")})
 	tc.main([]string{"panel"})
 	if out := tc.stdout.String(); !strings.Contains(out, "Not opened from Herdr") || !strings.Contains(out, fmt.Sprintf("http://127.0.0.1:%d/\n", port)) {
 		t.Fatalf("outside Herdr:\n%s", out)
@@ -142,7 +146,7 @@ func TestPanelOutsideHerdrAndTmux(t *testing.T) {
 func TestPanelClosesWhenInputEnds(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	port, _ := serveHealth(t, "p", herdrHealth)
-	tc.saveConfig(savedConfig{Port: port, Password: "p"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("p")})
 	panelKeys(tc, "")
 	if code := tc.main([]string{"panel"}); code != 0 || !strings.Contains(tc.stdout.String(), "o open") {
 		t.Fatalf("code %d\n%s", code, tc.stdout.String())

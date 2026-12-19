@@ -256,13 +256,13 @@ func socketCLI(t *testing.T) (*testCLI, string) {
 	return tc, tc.localSocketDir()
 }
 
-// With the local socket, the CLI never sends the password; without one,
-// it falls back to TCP with it.
+// With the local socket or without, the CLI never sends a password; without
+// one it falls back to TCP.
 func TestCLIUsesLocalSocket(t *testing.T) {
 	tc, dir := socketCLI(t)
 	var l headerLog
 	l.serve(t, dir, 7680)
-	h, code, via := tc.fetchHealthVia(7680, "admin", "secret")
+	h, code, via := tc.fetchHealthVia(7680)
 	if code != http.StatusOK || via != transportSocket || h.Version != "9.9.9" {
 		t.Fatalf("health over the socket: %d %s %+v", code, via, h)
 	}
@@ -294,11 +294,11 @@ func TestCLIFallsBackToTCP(t *testing.T) {
 	t.Cleanup(func() { listenerOwnerOf = old })
 
 	// No socket at all (a server from before it, or the container).
-	if _, code, via := tc.fetchHealthVia(port, "admin", "secret"); code != http.StatusOK || via != transportTCP {
+	if _, code, via := tc.fetchHealthVia(port); code != http.StatusOK || via != transportTCP {
 		t.Fatalf("no socket: %d %s", code, via)
 	}
-	if a := <-got; a == "" {
-		t.Error("TCP fallback sent no credentials")
+	if a := <-got; a != "" {
+		t.Errorf("TCP fallback sent credentials: %q", a)
 	}
 	// A socket whose server end is not trusted: nothing sent there.
 	var l headerLog
@@ -306,16 +306,23 @@ func TestCLIFallsBackToTCP(t *testing.T) {
 	oldUID := localPeerUID
 	localPeerUID = func(*net.UnixConn) (int, error) { return os.Getuid() + 1, nil }
 	t.Cleanup(func() { localPeerUID = oldUID })
-	if _, code, via := tc.fetchHealthVia(port, "admin", "secret"); code != http.StatusOK || via != transportTCP {
+	if _, code, via := tc.fetchHealthVia(port); code != http.StatusOK || via != transportTCP {
 		t.Fatalf("untrusted socket: %d %s", code, via)
+	}
+	if a := <-got; a != "" {
+		t.Errorf("TCP fallback sent credentials: %q", a)
 	}
 	if len(l.auth) != 0 {
 		t.Errorf("a request went to an untrusted socket: %v", l.auth)
 	}
-	// Without a password, a device call does not go over TCP.
+	// Without the socket, a device call does not go over TCP: health only
+	// tells a stopped server from one whose socket did not answer.
 	err := tc.serverCall(deviceTarget{port: port, user: "admin"}, http.MethodGet, "/api/mux/signins", nil, &struct{}{}, signinCallErrs)
-	if err == nil || !strings.Contains(err.Error(), "no saved password") {
-		t.Errorf("serverCall without a password or socket: %v", err)
+	if err == nil || err.Error() != noSocketMsg {
+		t.Errorf("serverCall without a socket: %v", err)
+	}
+	if path := <-got; path != "" {
+		t.Errorf("serverCall sent credentials over TCP: %q", path)
 	}
 }
 
@@ -345,15 +352,15 @@ func TestRunServerLocalSocket(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	// The saved password is wrong: only the socket can succeed.
-	if _, code, via := tc.fetchHealthVia(port, "admin", "wrong"); code != http.StatusOK || via != transportSocket {
+	// The CLI sends no password: only the socket can succeed.
+	if _, code, via := tc.fetchHealthVia(port); code != http.StatusOK || via != transportSocket {
 		t.Fatalf("health over the server's socket: %d %s", code, via)
 	}
 	var out struct{ Sessions []signinView }
-	if err := tc.serverCall(deviceTarget{port: port, user: "admin", pass: "wrong"}, http.MethodGet, "/api/mux/signins", nil, &out, signinCallErrs); err != nil {
+	if err := tc.serverCall(deviceTarget{port: port, user: "admin"}, http.MethodGet, "/api/mux/signins", nil, &out, signinCallErrs); err != nil {
 		t.Fatalf("signins over the server's socket: %v", err)
 	}
-	if err := tc.saveConfig(savedConfig{Port: port, Password: "wrong"}); err != nil {
+	if err := tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("wrong")}); err != nil {
 		t.Fatal(err)
 	}
 	tc.stdout.Reset()
@@ -384,7 +391,30 @@ func TestRunServerLocalSocket(t *testing.T) {
 	}
 }
 
-// A server that cannot open its socket runs all the same.
+// A server with sign-in on does not run without its socket for the CLI: the
+// CLI sends no password, so no command of it could reach the server.
+func TestRunServerWithSignInNeedsLocalSocket(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	cfg := testConfig(t)
+	cfg.LocalSocketDir = filepath.Join(shortDir(t), strings.Repeat("d", 120))
+	done := make(chan error, 1)
+	go func() { done <- runServer(context.Background(), cfg, &fakeMux{snap: oneTabSnapshot()}, ln) }()
+	select {
+	case err := <-done:
+		if err == nil || !strings.Contains(err.Error(), "local socket for the CLI not opened") {
+			t.Fatalf("serve without its socket: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("a server with sign-in on runs without its local socket")
+	}
+}
+
+// A server without sign-in that cannot open its socket runs all the same:
+// the CLI reaches it over TCP.
 func TestRunServerWithoutLocalSocket(t *testing.T) {
 	buf := captureLog(t)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -392,6 +422,7 @@ func TestRunServerWithoutLocalSocket(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := testConfig(t)
+	cfg.NoAuth, cfg.User, cfg.Pass = true, "", ""
 	cfg.LocalSocketDir = filepath.Join(shortDir(t), strings.Repeat("d", 120))
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
@@ -430,7 +461,7 @@ func TestCLISocketWithoutAnswerFallsBack(t *testing.T) {
 			c.Close()
 		}
 	}()
-	if _, code, via := tc.fetchHealthVia(7681, "admin", "secret"); via != transportTCP {
+	if _, code, via := tc.fetchHealthVia(7681); via != transportTCP {
 		t.Errorf("socket hung up: %d via %s, want tcp", code, via)
 	}
 }
@@ -467,11 +498,11 @@ func TestCLISocketWriteNotResentOverTCP(t *testing.T) {
 			c.Close()
 		}
 	}()
-	err = tc.serverCall(deviceTarget{port: port, user: "admin", pass: "secret"}, http.MethodDelete, "/api/mux/devices/abc", nil, &struct{}{}, deviceCallErrs)
+	err = tc.serverCall(deviceTarget{port: port, user: "admin"}, http.MethodDelete, "/api/mux/devices/abc", nil, &struct{}{}, deviceCallErrs)
 	if err == nil || !strings.Contains(err.Error(), "did not answer over the local socket") {
 		t.Errorf("unanswered write: %v", err)
 	}
-	if _, code, via := tc.localRequest(port, "admin", "secret", http.MethodPost, "/api/mux/devices/pair", []byte(`{}`)); code != socketNoAnswer || via != transportSocket {
+	if _, code, via := tc.localRequest(port, http.MethodPost, "/api/mux/devices/pair", []byte(`{}`)); code != socketNoAnswer || via != transportSocket {
 		t.Errorf("localRequest unanswered write: %d %s", code, via)
 	}
 	select {
@@ -480,7 +511,7 @@ func TestCLISocketWriteNotResentOverTCP(t *testing.T) {
 	default:
 	}
 	// A read is sent again: it changes nothing.
-	if _, code, via := tc.fetchHealthVia(port, "admin", "secret"); code != http.StatusOK || via != transportTCP {
+	if _, code, via := tc.fetchHealthVia(port); code != http.StatusOK || via != transportTCP {
 		t.Errorf("unanswered read: %d %s, want TCP", code, via)
 	}
 }

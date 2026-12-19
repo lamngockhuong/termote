@@ -26,7 +26,7 @@ import (
 func desktopLinkSession(t *testing.T, dir string, port int) *yamux.Session {
 	t.Helper()
 	tc := newTestCLI(t, "linux")
-	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 	in, inW := net.Pipe()
 	outR, out := net.Pipe()
 	tc.in, tc.out = bufio.NewReader(in), out

@@ -161,7 +161,8 @@ mới cùng tên. Thời điểm ghép và thời điểm dùng lần cuối gi�
 Muốn đăng xuất, mở **Cài đặt > Thiết bị & đăng nhập > Đăng xuất** (menu trên thanh tiêu đề của ứng dụng không có mục Đăng xuất: ứng
 dụng tự ghép cặp lại chỉ bằng một lần bấm, nên đăng xuất chỉ để vào bằng người dùng khác hoặc ghép cặp lại từ đầu).
 
-Sau khi bạn đăng xuất hoặc thu hồi thiết bị, ứng dụng không tự ghép cặp lại: trang đăng nhập báo điều đó và có
+Sau khi bạn đăng xuất hoặc thu hồi thiết bị, hay sau khi nâng cấp Termote lên 2.50.0 trở lên (lần nâng cấp này
+đăng xuất mọi thiết bị đã ghép một lần), ứng dụng không tự ghép cặp lại: trang đăng nhập báo điều đó và có
 nút **Ghép cặp tự động**, còn biểu mẫu thủ công nằm sau liên kết nhỏ **Đăng nhập cách khác**. Khi tự ghép cặp không được, trang nói lý do và hiện biểu mẫu thủ công: gõ mã từ
 `termote pair --role full --expires never` (ứng dụng đặt tên thiết bị theo cùng cách), hoặc đăng nhập bằng mật
 khẩu.
@@ -241,8 +242,8 @@ Cloudflare Tunnel. Bấm **Áp dụng và khởi động lại**:
    `restart` lưu tùy chọn rồi khởi động lại server mà không đăng ký lại service, nên service vẫn giữ `PATH` của
    shell của bạn.
 
-**Đặt mật khẩu mới** tự tạo một mật khẩu ngẫu nhiên (xem bằng `termote show-password`), hoặc dùng mật khẩu bạn
-gõ hai lần ở **Tự nhập**, ít nhất 8 ký tự. Ứng dụng chuyển mật khẩu bạn gõ cho Termote qua đầu vào chuẩn
+**Đặt mật khẩu mới** tự tạo một mật khẩu ngẫu nhiên mà Termote không bao giờ hiện ra (Termote chỉ giữ hash
+của mật khẩu), hoặc dùng mật khẩu bạn gõ hai lần ở **Tự nhập**, ít nhất 8 ký tự. Ứng dụng chuyển mật khẩu bạn gõ cho Termote qua đầu vào chuẩn
 (`--password-stdin`), không bao giờ qua dòng lệnh, và không lưu nó ở đâu cả.
 
 Nếu server không trả lời với tùy chọn mới, ứng dụng khởi động lại nó với tùy chọn cũ và báo cho bạn. Mật khẩu
@@ -264,14 +265,11 @@ khỏi nhà; còn địa chỉ LAN là `http` không mã hóa, ai cùng mạng c
   toàn quyền, hộp thoại cảnh báo rằng ai quét được mã sẽ gõ được vào mọi terminal, và nút mặc định là Hủy.
   Sau đó ứng dụng chạy `termote pair --json` trên đích và hiện mã QR cùng link của mã
   (`<address>/pair?code=<code>`) cho tới khi mã hết hạn sau 5 phút. Tối đa 5 mã trong 10 phút.
-- **Chỉ link**: mã QR chỉ chứa địa chỉ; khi đó điện thoại đăng nhập bằng mật khẩu.
+- **Chỉ link**: mã QR chỉ chứa địa chỉ; khi đó điện thoại đăng nhập bằng mật khẩu bạn đã đặt. Ứng dụng không
+  hiện được mật khẩu này vì Termote chỉ giữ hash của nó. Ghép cặp an toàn hơn: có thể đăng xuất riêng từng
+  thiết bị đã ghép.
 
-**Hiện mật khẩu** hiện tên đăng nhập và mật khẩu (lấy từ `termote show-password --json`) sau một hộp thoại,
-cho tới khi bạn bấm **Ẩn** hoặc đóng bảng này. Ghép cặp an toàn hơn: có thể đăng xuất riêng từng thiết bị đã
-ghép.
-
-Cả hai đều cần ứng dụng đăng nhập với toàn quyền: ứng dụng chỉ xem thì không tạo được mã và không xem được mật
-khẩu. Khi không có địa chỉ nào điện thoại vào được, bảng này báo như vậy và đưa nút **Mở Termote trên máy
+Muốn ghép cặp, ứng dụng phải đăng nhập với toàn quyền: ứng dụng chỉ xem thì không tạo được mã. Khi không có địa chỉ nào điện thoại vào được, bảng này báo như vậy và đưa nút **Mở Termote trên máy
 này**, nơi Tailscale hoặc Cloudflare Tunnel công bố server (công tắc LAN cũng ở đó). Với địa chỉ LAN, điện
 thoại phải ở cùng mạng, và tường lửa của máy tính có thể hỏi quyền hoặc chặn cổng. Với đích WSL ở chế độ NAT (mặc định của WSL),
 điện thoại không vào được distro: hãy đặt `networkingMode=mirrored` trong mục `[wsl2]` của

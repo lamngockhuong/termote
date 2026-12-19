@@ -19,7 +19,7 @@ import (
 func TestRestartWithOptions(t *testing.T) {
 	tc, _ := socketCLI(t)
 	port, next := freePort(t), freePort(t)
-	tc.saveConfig(savedConfig{Port: port, Password: "pw", Mux: "herdr", HerdrAllowNoAuth: true, AllowHosts: []string{"a.lan"}})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("pw"), Mux: "herdr", HerdrAllowNoAuth: true, AllowHosts: []string{"a.lan"}})
 	svc := &modeService{c: tc.cli}
 	tc.testSupervisors = []supervisor{noInstallService{svc, t}}
 	if err := svc.Start(); err != nil {
@@ -32,7 +32,7 @@ func TestRestartWithOptions(t *testing.T) {
 		t.Fatalf("code %d\n%s%s", code, tc.stdout.String(), tc.stderr.String())
 	}
 	cfg, _ := tc.loadConfig()
-	if cfg.Port != next || cfg.Mux != "herdr" || !cfg.HerdrAllowNoAuth || cfg.Password != "pw" || cfg.User != "bob" || !slices.Equal(cfg.AllowHosts, []string{"b.lan"}) {
+	if cfg.Port != next || cfg.Mux != "herdr" || !cfg.HerdrAllowNoAuth || !verifyPassword(cfg.PasswordHash, "pw") || cfg.User != "bob" || !slices.Equal(cfg.AllowHosts, []string{"b.lan"}) {
 		t.Fatalf("saved %+v", cfg)
 	}
 	if !strings.Contains(tc.stdout.String(), "Termote restarted") || !strings.Contains(tc.stdout.String(), "127.0.0.1:"+strconv.Itoa(next)) {
@@ -45,8 +45,9 @@ func TestRestartWithOptions(t *testing.T) {
 		t.Fatalf("--fresh: code %d\n%s%s", code, tc.stdout.String(), tc.stderr.String())
 	}
 	cfg, _ = tc.loadConfig()
-	if cfg.Password == "pw" || cfg.Password == "" || strings.Contains(tc.stdout.String(), cfg.Password) || !strings.Contains(tc.stdout.String(), "show-password") {
-		t.Fatalf("--fresh: password %q, output:\n%s", cfg.Password, tc.stdout.String())
+	if !validPasswordHash(cfg.PasswordHash) || verifyPassword(cfg.PasswordHash, "pw") || strings.Contains(tc.stdout.String(), "TERMOTE CREDENTIALS") ||
+		!strings.Contains(tc.stdout.String(), "not shown since this command does not run in a terminal") || strings.Contains(tc.stdout.String(), "show-password") {
+		t.Fatalf("--fresh: hash %q, output:\n%s", cfg.PasswordHash, tc.stdout.String())
 	}
 	// Each restart left one audit line naming the options it changed, never
 	// a value: not the username, the host or either password.
@@ -59,7 +60,7 @@ func TestRestartWithOptions(t *testing.T) {
 			t.Errorf("server log lacks %s:\n%s", want, logged)
 		}
 	}
-	for _, secret := range []string{"pw", cfg.Password, "bob", "b.lan"} {
+	for _, secret := range []string{"pw", cfg.PasswordHash, "bob", "b.lan"} {
 		if strings.Contains(string(logged), secret) {
 			t.Errorf("server log holds %q", secret)
 		}
@@ -73,7 +74,7 @@ func TestRestartWithOptions(t *testing.T) {
 func TestRestartWithOptionsRefusals(t *testing.T) {
 	tc, _ := socketCLI(t)
 	port := freePort(t)
-	tc.saveConfig(savedConfig{Port: port, Password: "pw", Mux: "tmux"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("pw"), Mux: "tmux"})
 	svc := &modeService{c: tc.cli}
 	tc.testSupervisors = []supervisor{noInstallService{svc, t}}
 	if err := svc.Start(); err != nil {
@@ -108,7 +109,7 @@ func TestRestartWithOptionsRefusals(t *testing.T) {
 func TestRestartWithOptionsNotSetUp(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	tc.runner.paths["tmux"] = true
-	tc.saveConfig(savedConfig{Port: freePort(t), Password: "pw", Mux: "tmux"})
+	tc.saveConfig(savedConfig{Port: freePort(t), PasswordHash: testHash("pw"), Mux: "tmux"})
 	tc.testSupervisors = []supervisor{&stoppedService{}}
 	if code := tc.main([]string{"restart", "--lan"}); code != 1 || !strings.Contains(tc.stderr.String(), "not set up yet") {
 		t.Fatalf("code %d stderr %q", code, tc.stderr.String())
@@ -131,7 +132,7 @@ func TestRestartUnderLaunchdWhileBootingOut(t *testing.T) {
 	tc, _ := socketCLI(t)
 	tc.runner.paths["launchctl"] = true
 	port, next := freePort(t), freePort(t)
-	tc.saveConfig(savedConfig{Port: port, Password: "pw", Mux: "herdr", HerdrAllowNoAuth: true})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("pw"), Mux: "herdr", HerdrAllowNoAuth: true})
 	l := &launchdSupervisor{c: tc.cli}
 	// The registered binary exists: restart refuses one that is gone.
 	if err := os.MkdirAll(filepath.Dir(tc.exe), 0o755); err != nil {
@@ -174,7 +175,7 @@ func TestRestartWarnsSharedContainerPassword(t *testing.T) {
 	for _, args := range [][]string{{"restart"}, {"restart", "--allow-host=b.lan"}} {
 		tc, _ := socketCLI(t)
 		port := freePort(t)
-		tc.saveConfig(savedConfig{Port: port, Password: "native-secret-7f3a", Mux: "herdr", HerdrAllowNoAuth: true, Container: &containerConfig{Port: freePort(t)}})
+		tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("native-secret-7f3a"), Mux: "herdr", HerdrAllowNoAuth: true, Container: &containerConfig{Port: freePort(t)}})
 		svc := &modeService{c: tc.cli}
 		tc.testSupervisors = []supervisor{noInstallService{svc, t}}
 		if err := svc.Start(); err != nil {

@@ -22,7 +22,17 @@ export TERMOTE_USER="${TERMOTE_USER:-admin}"
 
 # Show auth status
 if [[ "$NO_AUTH" != "true" ]]; then
-    if [[ -z "$TERMOTE_PASS" ]]; then
+    if [[ -n "$TERMOTE_PASS_HASH" ]]; then
+        # termote container up: the password's hash only, the password stays
+        # with the user who set it.
+        echo ""
+        echo "============================================"
+        echo "  TERMOTE CREDENTIALS (set with termote container up)"
+        echo "  Username: $TERMOTE_USER"
+        echo "  Password: the one container up set (Termote keeps only its hash)"
+        echo "============================================"
+        echo ""
+    elif [[ -z "$TERMOTE_PASS" ]]; then
         # Auto-generate password if not provided. It goes to a file only this
         # user reads (Termote's config dir, which the Files view never
         # serves), not to the log anyone with access to the logs can read.

@@ -200,7 +200,7 @@ func TestAgentsJobFinishRefusedByServer(t *testing.T) {
 
 func TestAgentsJobFinishNotRunning(t *testing.T) {
 	tc, _ := socketCLI(t)
-	tc.saveConfig(savedConfig{Port: 7997, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: 7997, PasswordHash: testHash("secret")})
 	if err := finishRun(tc, "j1", "--close"); err == nil || !strings.Contains(err.Error(), "did not answer on port 7997") {
 		t.Errorf("err = %v", err)
 	}

@@ -18,7 +18,7 @@ func TestDebugProfileCLI(t *testing.T) {
 	tc, dir := socketCLI(t)
 	cfg := testConfig(t)
 	port, _ := startSettingsServer(t, dir, cfg)
-	tc.saveConfig(savedConfig{Port: port, Password: cfg.Pass})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash(cfg.Pass)})
 	out := filepath.Join(t.TempDir(), "cpu.pprof")
 	if err := tc.dispatch("debug", []string{"profile", "cpu", "--seconds", "1", "--out", out}); err != nil {
 		t.Fatalf("%v (%s)", err, tc.stderr)
@@ -48,7 +48,7 @@ func TestDebugProfileCLIOutlastsReadTimeout(t *testing.T) {
 	tc, dir := socketCLI(t)
 	cfg := testConfig(t)
 	port, _ := startSettingsServer(t, dir, cfg)
-	tc.saveConfig(savedConfig{Port: port, Password: cfg.Pass})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash(cfg.Pass)})
 	out := filepath.Join(t.TempDir(), "cpu.pprof")
 	start := time.Now()
 	if err := tc.dispatch("debug", []string{"profile", "cpu", "--seconds", "2", "--out", out}); err != nil {
@@ -69,7 +69,7 @@ func TestDebugProfileCLIUsage(t *testing.T) {
 			t.Errorf("%v: no error", args)
 		}
 	}
-	tc.saveConfig(savedConfig{Port: 7999, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: 7999, PasswordHash: testHash("secret")})
 	out := filepath.Join(t.TempDir(), "heap.pprof")
 	if err := tc.dispatch("debug", []string{"profile", "heap", "--out", out}); err == nil || !strings.Contains(err.Error(), "not running on port 7999") {
 		t.Errorf("no server: %v", err)
@@ -83,7 +83,7 @@ func TestDebugProfileCLIUsage(t *testing.T) {
 // of minutes is not taken only to be thrown away.
 func TestDebugProfileCLIRefusesTakenNameFirst(t *testing.T) {
 	tc, _ := socketCLI(t)
-	tc.saveConfig(savedConfig{Port: 7999, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: 7999, PasswordHash: testHash("secret")})
 	out := filepath.Join(t.TempDir(), "cpu.pprof")
 	os.WriteFile(out, []byte("mine"), 0o600)
 	err := tc.dispatch("debug", []string{"profile", "cpu", "--seconds", "300", "--out", out})
@@ -113,7 +113,7 @@ func TestDebugProfileCLIRemovesOnlyItsOwnFile(t *testing.T) {
 	})}
 	go srv.Serve(ln)
 	t.Cleanup(func() { srv.Close(); cleanup() })
-	tc.saveConfig(savedConfig{Port: 7998, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: 7998, PasswordHash: testHash("secret")})
 	if err := tc.dispatch("debug", []string{"profile", "heap", "--out", out}); err == nil {
 		t.Fatal("no error for HTTP 500")
 	}

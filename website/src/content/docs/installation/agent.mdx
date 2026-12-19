@@ -14,8 +14,8 @@ prompt into Claude Code, Codex or another agent:
 ```text
 Install and start Termote on this machine. Follow https://termote.ohnice.app/agents.md.
 Ask me how I want to reach it (only this machine, my phone on the same Wi-Fi, Tailscale,
-or a Cloudflare Tunnel I run) before you start it. Do not show me the password; tell me
-to run termote show-password.
+or a Cloudflare Tunnel I run) before you start it. Do not show or set my password; tell
+me what to run in my own terminal to sign in.
 ```
 
 ## What the agent does
@@ -33,13 +33,18 @@ The agent follows [`/agents.md`](/agents.md), a guide written for agents. Once T
 
 ## The password stays with you
 
-An agent's output goes into its transcript, which may be sent to the model provider. So the agent does not
-read the password: when `termote start` or `termote container up` runs outside a terminal, it prints the
-username and no password. See it yourself:
+An agent's output goes into its transcript, which may be sent to the model provider. So the agent never sees
+a password: when `termote start` or `termote container up` runs outside a terminal, it prints the username and
+no password, and Termote keeps only a hash of it, so nothing shows it later. Run these yourself, in a terminal
+of your own, not through the agent: a command you run through it (`!` in Claude Code) goes into its transcript
+too, and a view-only device watching the terminal sees it.
 
-- run `termote show-password` in a terminal of your own, not through the agent: a command you run through it
-  (`!` in Claude Code) goes into its transcript too, and a view-only device watching the terminal sees it;
-- or run `termote panel`, which shows the links and a QR code to open on your phone.
+- `termote url --open` signs this machine's browser in without the password, and `termote panel` shows the
+  links and a QR code to open on your phone;
+- `termote restart --password-stdin` sets a password of your own, or `termote restart --fresh` a generated one,
+  printed once (the container's: `termote container up --fresh`). A new password signs out every paired device.
+
+The agent names these commands but never runs them for you.
 
 <Aside>
 To sign a phone in without typing the password, run `termote pair --role full` yourself and enter the code on

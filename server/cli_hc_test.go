@@ -123,7 +123,7 @@ func TestStartHcNoAuth(t *testing.T) {
 func TestHcConfigRoundTrip(t *testing.T) {
 	in := savedConfig{Port: 7680, Mux: "hc", HcBin: "/home/u/.local/bin/hc", HcAllowNoAuth: true, NoAuth: true,
 		HcEnv: hcEnv{Session: "work", Socket: "/run/hc.sock"}}
-	data, err := formatUnixConfig(in, strings.Repeat("ab", 32))
+	data, err := formatUnixConfig(in)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,12 +132,12 @@ func TestHcConfigRoundTrip(t *testing.T) {
 		t.Fatalf("unix round trip %+v %v", out, err)
 	}
 	// Another backend saves no hc keys.
-	data, _ = formatUnixConfig(savedConfig{Port: 7680, Mux: "tmux"}, strings.Repeat("ab", 32))
+	data, _ = formatUnixConfig(savedConfig{Port: 7680, Mux: "tmux"})
 	if strings.Contains(string(data), "TERMOTE_HC_") {
 		t.Errorf("tmux config holds hc keys:\n%s", data)
 	}
 	// A path that would break the file is refused.
-	if _, err := formatUnixConfig(savedConfig{Mux: "hc", HcBin: "/x\"y"}, strings.Repeat("ab", 32)); err == nil {
+	if _, err := formatUnixConfig(savedConfig{Mux: "hc", HcBin: "/x\"y"}); err == nil {
 		t.Error("a quote in the hc path was saved")
 	}
 

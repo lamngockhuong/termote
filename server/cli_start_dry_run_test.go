@@ -56,7 +56,7 @@ func TestStartDryRunSavedConfig(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	tc.runner.paths["tmux"] = true
 	port := freePort(t)
-	tc.saveConfig(savedConfig{Port: port, Password: "secret-pw-123", Mux: "tmux", AllowHosts: []string{"a.lan"}, Cloudflare: "t.example.com", ProxyClientHeader: "CF-Connecting-IP"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret-pw-123"), Mux: "tmux", AllowHosts: []string{"a.lan"}, Cloudflare: "t.example.com", ProxyClientHeader: "CF-Connecting-IP"})
 	before := mustRead(t, tc.configFile())
 	svc := &fakeService{c: tc.cli, port: port}
 	tc.testSupervisors = []supervisor{svc}
@@ -129,7 +129,7 @@ func TestStartDryRunRefusals(t *testing.T) {
 func TestRestartDryRun(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	port := freePort(t)
-	tc.saveConfig(savedConfig{Port: port, Password: "pw", Mux: "herdr"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("pw"), Mux: "herdr"})
 	tc.testSupervisors = []supervisor{&fakeService{c: tc.cli, port: port}}
 	r := dryRun(t, tc, "restart", "--dry-run", "--json", "--port", "7799")
 	// herdr is not in this caller's PATH: the list says so, the saved
@@ -150,7 +150,7 @@ func TestRestartDryRun(t *testing.T) {
 func TestStartDryRunText(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	tc.runner.paths["tmux"] = true
-	tc.saveConfig(savedConfig{Port: freePort(t), Password: "pw", Mux: "tmux"})
+	tc.saveConfig(savedConfig{Port: freePort(t), PasswordHash: testHash("pw"), Mux: "tmux"})
 	if code := tc.main([]string{"start", "--dry-run", "--user", "bob"}); code != 0 {
 		t.Fatalf("code %d %s", code, tc.stderr.String())
 	}

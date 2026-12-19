@@ -6,7 +6,6 @@ import (
 	"context"
 	"net"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -49,7 +48,7 @@ func startSocketServer(t *testing.T, dir string) int {
 func TestURLOpenSignsIn(t *testing.T) {
 	tc, dir := socketCLI(t)
 	port := startSocketServer(t, dir)
-	if err := tc.saveConfig(savedConfig{Port: port, Password: "secret"}); err != nil {
+	if err := tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")}); err != nil {
 		t.Fatal(err)
 	}
 	tc.runner.paths["xdg-open"] = true
@@ -129,7 +128,7 @@ func TestURLOpenWithoutAuth(t *testing.T) {
 // opens, with the reason.
 func TestURLOpenFallsBackToPlainLink(t *testing.T) {
 	tc, _ := socketCLI(t)
-	if err := tc.saveConfig(savedConfig{Port: 1, Password: "secret"}); err != nil {
+	if err := tc.saveConfig(savedConfig{Port: 1, PasswordHash: testHash("secret")}); err != nil {
 		t.Fatal(err)
 	}
 	tc.runner.paths["xdg-open"] = true
@@ -143,20 +142,9 @@ func TestURLOpenFallsBackToPlainLink(t *testing.T) {
 // An older server without the route: url --open opens the plain link and
 // says it is not signed in.
 func TestURLOpenOlderServer(t *testing.T) {
-	tc, _ := socketCLI(t)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/mux/health" {
-			w.Write([]byte(`{"status":"ok","version":"1.0.0"}`))
-			return
-		}
-		http.NotFound(w, r)
-	}))
-	t.Cleanup(srv.Close)
-	port := srv.Listener.Addr().(*net.TCPAddr).Port
-	old := listenerOwnerOf
-	listenerOwnerOf = func(int) listenerOwner { return listenerTrustedOwner }
-	t.Cleanup(func() { listenerOwnerOf = old })
-	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	tc, dir := socketCLI(t)
+	port, _ := linkServer(t, dir, http.StatusNotFound, "404 page not found")
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 	tc.runner.paths["xdg-open"] = true
 	if err := tc.cmdURL([]string{"--open"}); err != nil {
 		t.Fatal(err)
@@ -173,7 +161,7 @@ func TestURLOpenOlderServer(t *testing.T) {
 func TestURLOpenFailureRemovesFile(t *testing.T) {
 	tc, dir := socketCLI(t)
 	port := startSocketServer(t, dir)
-	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 	// No opener at all.
 	info := linkInfo{report: statusReport{Port: port, Auth: true}, url: "http://127.0.0.1:" + strconv.Itoa(port) + "/"}
 	if _, err := tc.openApp(info); err == nil {

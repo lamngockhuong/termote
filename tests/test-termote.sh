@@ -185,7 +185,8 @@ test_real_binary() {
     out=$("$SHIM" version 2>/dev/null)
     if [[ "$out" =~ ^Termote\ v[0-9] ]]; then pass "version: $out"; else fail "version" "Termote vX.Y.Z" "$out"; fi
     out=$("$SHIM" help 2>/dev/null)
-    if echo "$out" | grep -q "show-password"; then pass "help lists show-password"; else fail "help" "show-password" "missing"; fi
+    if echo "$out" | grep -q "pair \[options\]"; then pass "help lists pair"; else fail "help" "pair [options]" "missing"; fi
+    if echo "$out" | grep -q "show-password"; then fail "help" "no show-password" "listed"; else pass "help no longer lists show-password"; fi
 }
 
 test_syntax

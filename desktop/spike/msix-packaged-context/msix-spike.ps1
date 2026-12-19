@@ -13,8 +13,8 @@
     Invoke-CommandInDesktopPackage shows what a packaged child process sees.
 
     Results: <WorkDir>\results\summary.md (paste this back) and
-    <WorkDir>\results\results.jsonl (details). Passwords are never written:
-    only the first 12 hex digits of their sha256.
+    <WorkDir>\results\results.jsonl (details). The script never reads a
+    password (Termote keeps only a hash of it): the sign-in checks ask you.
 
     Run in Windows PowerShell 5.1 (powershell.exe, not pwsh), as your normal
     user (not "Run as administrator"); the certificate steps ask for UAC.
@@ -132,12 +132,6 @@ function Ask-Text([string]$Question) { return (Read-Answer "$Question (type it, 
 
 function Ensure-Dir([string]$Path) { if (-not (Test-Path -LiteralPath $Path)) { New-Item -ItemType Directory -Path $Path -Force | Out-Null } }
 
-function Hash12([string]$Text) {
-    if (-not $Text) { return '' }
-    $sha = [Security.Cryptography.SHA256]::Create()
-    return (-join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Text)) | ForEach-Object { $_.ToString('x2') })).Substring(0, 12)
-}
-
 function Save-State($State) { $State | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $StateFile -Encoding UTF8 }
 
 function Load-State {
@@ -192,36 +186,6 @@ function Invoke-Termote([string[]]$ArgList, [int]$TimeoutSec = 60) {
     $exe = Get-TermoteExe
     if (-not $exe) { return @{ Code = -3; Out = '(no real install: no %LOCALAPPDATA%\termote\current.txt)' } }
     return Invoke-Exe $exe $ArgList $TimeoutSec
-}
-
-# The saved user and native password, from outside; never written anywhere.
-function Get-Password {
-    $r = Invoke-Termote @('show-password', '--json') 20
-    if ($r.Code -ne 0) { return $null }
-    try { return ($r.Out | ConvertFrom-Json) } catch { return $null }
-}
-
-function Test-Login([int]$Port, [string]$User, [string]$Pass) {
-    $resp = $null
-    try {
-        $req = [Net.HttpWebRequest]::Create("http://127.0.0.1:$Port/login")
-        $req.Method = 'POST'
-        $req.AllowAutoRedirect = $false
-        $req.Timeout = 10000
-        $req.ContentType = 'application/x-www-form-urlencoded'
-        $body = [Text.Encoding]::UTF8.GetBytes('username=' + [Uri]::EscapeDataString($User) + '&password=' + [Uri]::EscapeDataString($Pass) + '&next=%2F')
-        $req.ContentLength = $body.Length
-        $s = $req.GetRequestStream(); $s.Write($body, 0, $body.Length); $s.Close()
-        $resp = $req.GetResponse()
-    } catch {
-        $ex = $_.Exception
-        while ($ex -and -not ($ex -is [Net.WebException])) { $ex = $ex.InnerException }
-        if ($ex -and $ex.Response) { $resp = $ex.Response } else { return "error: $($_.Exception.Message)" }
-    }
-    $code = [int]$resp.StatusCode
-    $cookie = [string]$resp.Headers['Set-Cookie'] -match 'termote_session='
-    $resp.Close()
-    return "HTTP $code, session cookie set: $cookie"
 }
 
 # The package's own data folder, or '' before any package was installed.
@@ -371,7 +335,6 @@ function Get-Snapshot([string]$Label) {
     $pfn = if ($pkg) { $pkg.PackageFamilyName } else { $state.pfn }
     $root = Get-PkgRoot $pfn
     $procs = Get-Procs
-    $pw = Get-Password
     $status = Invoke-Termote @('status', '--json', '--no-probe') 20
     $vbs = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup\Termote.vbs'
     $snap = [ordered]@{
@@ -398,8 +361,6 @@ function Get-Snapshot([string]$Label) {
         processes       = $procs
         listeners       = Get-Listeners $procs
         status          = "exit $($status.Code): " + (($status.Out -replace '\s+', ' ') -replace '(?i)("?[a-z]*(token|password|secret|key)[a-z]*"?\s*[:=]\s*)"?[^",}\s]+"?', '$1[redacted]')
-        user            = if ($pw) { [string]$pw.user } else { '' }
-        passwordSha12   = if ($pw) { Hash12 ([string]$pw.native) } else { '' }
         probeInside     = $null
         probeInsideNote = ''
     }
@@ -745,7 +706,7 @@ function Step-Run {
         Move-Item -LiteralPath $Summary -Destination $keep
     }
     $checks = @(
-        'R0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A10', 'A11',
+        'R0', 'A1', 'A2', 'A3', 'A4', 'A6', 'A10', 'A11',
         'B0', 'B1', 'B2', 'B5', 'B6', 'W1', 'B7', 'B8',
         'C1', 'C2', 'N1', 'END'
     )
@@ -840,13 +801,6 @@ function Run-Check([string]$Id, $State) {
             $dev = Invoke-Termote @('devices') 20
             Add-Record 'A4b' 'Paired devices, seen from outside' ([ordered]@{ 'termote devices' = ($dev.Out -replace '\s+', ' ') })
         }
-        'A5' {
-            if (-not $script:RoundA) { return }
-            # The password is never printed here (an agent may read this output):
-            # the user compares it in a terminal of their own.
-            Check 'A5' "Phone page's password" "In the app, open the page that shows how to open Termote on your phone (it shows the password). In a terminal of your own, run: termote show-password" `
-                @() @('Does the password in the app equal the one termote show-password printed in your terminal?') | Out-Null
-        }
         'A6' { if ($script:RoundA) { Invoke-OptionsChecks 'A' } }
         'A10' {
             if (-not $script:RoundA) { return }
@@ -921,10 +875,11 @@ function Run-Check([string]$Id, $State) {
             Remove-Package
             Start-Sleep 5
             $s = Check 'B8' 'After removing the package' '' @() @()
-            $pw = Get-Password
             $port = Port-Of $s
-            $login = if ($pw -and $port) { Test-Login $port $pw.user $pw.native } else { 'no web port or password' }
-            Add-Record 'B8b' 'Server still serving after removal' ([ordered]@{ 'login with the saved password' = $login; 'where termote (new terminal)' = (Get-FreshShellWhere) })
+            $login = if ($port) {
+                Ask-YesNo "In a browser, open http://127.0.0.1:$port/login and sign in with your password. Did it sign you in?"
+            } else { 'no web port' }
+            Add-Record 'B8b' 'Server still serving after removal' ([ordered]@{ 'login with the password' = $login; 'where termote (new terminal)' = (Get-FreshShellWhere) })
         }
         'C1' { Invoke-DataOrder 'C1' 'zip' }
         'C2' { Invoke-DataOrder 'C2' 'store' }
@@ -946,13 +901,15 @@ function Invoke-OptionsChecks([string]$Round) {
     $s = Check "$p-web" 'Web port on' "In the app, open Termote options, turn the web port ON (LAN off) and apply. Wait until it is back." @() @('Applied without an error?')
     $s = Check "$p-lan" 'LAN on' 'In Termote options, turn LAN ON and apply.' @() @('Applied without an error?')
     $s = Check "$p-lanoff" 'LAN off (restart --lan=false)' 'In Termote options, turn LAN OFF and apply.' @() @('Applied without an error?')
-    $before = Get-Password
-    $s = Check "$p-fresh" 'New password (--fresh)' 'In Termote options, choose a new password and apply.' @() @('Applied without an error?')
-    $after = Get-Password
+    # Termote keeps only a hash of the password: the user types a password of
+    # their own and checks the sign-in in a browser; the script never sees it.
+    $s = Check "$p-fresh" 'New password (--fresh)' 'In Termote options, choose a new password, pick "Type my own", type one and apply.' @() @('Applied without an error?', 'Did the app show the terminals again after it?')
     $port = Port-Of $s
-    $data = [ordered]@{ port = $port; 'password changed (outside view)' = ($before -and $after -and $before.native -ne $after.native) }
-    if ($port -and $before) { $data['login with the OLD password'] = Test-Login $port $before.user $before.native }
-    if ($port -and $after) { $data['login with the NEW password'] = Test-Login $port $after.user $after.native }
+    $data = [ordered]@{ port = $port }
+    if ($port) {
+        $data['login with the OLD password refused'] = Ask-YesNo "In a private browser window, open http://127.0.0.1:$port/login and sign in with the OLD password. Was it refused?"
+        $data['login with the NEW password accepted'] = Ask-YesNo "Now sign in there with the password you just typed. Did it sign you in?"
+    }
     Add-Record "$p-fresh-login" 'Old password refused, new one accepted, by the running server' $data
     Check "$p-weboff" 'Web port off (restart --web=false)' 'In Termote options, turn the web port OFF and apply.' @() @('Applied without an error?') | Out-Null
     if ($Round -eq 'B') {

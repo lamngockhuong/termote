@@ -31,7 +31,7 @@ const (
 )
 
 // isCLI reports whether a signed in as the CLI does: Basic auth (with the
-// saved password) or the local socket.
+// password, or the container's CLI socket) or the local socket.
 func isCLI(a authInfo) bool { return a.Kind == authBasic || a.Kind == authLocal }
 
 // authInfo is who basicAuth let a request through as. Basic auth, the

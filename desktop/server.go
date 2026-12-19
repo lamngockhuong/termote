@@ -329,16 +329,3 @@ func (d *desktop) phonePair(ctx context.Context, r core.PhonePairRequest) (core.
 		return d.askDefault(ctx, d.tr("phone.title"), q.Message, d.tr("phone.yes"), !q.Risky)
 	})
 }
-
-// phonePassword shows the current target's password, once the app's own
-// session is a full device and the user said yes in a native dialog.
-func (d *desktop) phonePassword(ctx context.Context) (core.PhonePassword, error) {
-	b := d.current()
-	if b == nil {
-		return core.PhonePassword{}, errNoTarget
-	}
-	full := func(ctx context.Context) error { return core.SessionFull(ctx, b) }
-	return d.phone.Password(ctx, b.Target, full, func() bool {
-		return d.ask(ctx, d.tr("password.title"), core.PasswordConfirmText(d.lang(), b.Target.Label), d.tr("password.yes"))
-	})
-}

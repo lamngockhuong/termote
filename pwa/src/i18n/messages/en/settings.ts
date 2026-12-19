@@ -132,7 +132,7 @@ export default {
   'settings.options.passwordGenerate': 'Generate one',
   'settings.options.passwordOwn': 'Type my own',
   'settings.options.passwordGeneratedHint':
-    'Termote makes a random one; see it with termote show-password.',
+    'Termote makes a random one and never shows it, since it keeps no copy of the password. To sign in with a password yourself, choose Type my own.',
   'settings.options.password': 'Password',
   'settings.options.passwordConfirm': 'Type it again',
   'settings.options.passwordShort': 'At least {min} characters.',
@@ -164,7 +164,7 @@ export default {
   // Settings > Devices & sign-in > Pair a device in the desktop app
   // (components/phone-section.tsx)
   'settings.phone.intro':
-    'Pick an address the other device reaches, then scan a QR code that pairs it. The app asks before it makes a code or shows the password.',
+    'Pick an address the other device reaches, then scan a QR code that pairs it. The app asks before it makes a code.',
   'settings.phone.notRunning': 'Termote is not running: start it first.',
   'settings.phone.noAddress':
     'No other device can reach this Termote yet: it answers only on this computer. Publish it with Tailscale, or a Cloudflare Tunnel, in Termote on this computer.',
@@ -194,34 +194,24 @@ export default {
     'Sign-in is off: the link opens Termote without a password.',
   'settings.phone.plainQr': 'QR code of the address',
   'settings.phone.plainHint':
-    'The phone then signs in with the password. Pairing is safer: a paired device can be signed out alone.',
+    'The phone then signs in with the password you set: Termote does not store it, so it cannot show it. Pairing is safer: a paired device can be signed out alone.',
   'settings.phone.scan': 'Scan it with the phone, or open the link there.',
   'settings.phone.fullWarn':
     'Whoever scans it can type in every terminal and change your files, as you can. Show it only to your own phone.',
   'settings.phone.namePlaceholder': 'Phone',
   'settings.phone.make': 'Make the QR code',
-  'settings.phone.password': 'Password',
-  'settings.phone.passwordHint':
-    'To sign in without pairing. It stays on screen until you hide it or leave this section.',
-  'settings.phone.user': 'Username:',
-  'settings.phone.passwordLabel': 'Password:',
-  'settings.phone.show': 'Show the password',
-  'settings.phone.hide': 'Hide',
   'settings.phone.error.not_full':
-    'This app is signed in as a view-only device, which may not make codes or see the password. Pair it with full access first.',
+    'This app is signed in as a view-only device, which may not make codes. Pair it with full access first.',
   'settings.phone.error.signed_out':
     'This app is not signed in to Termote. Sign in first.',
   'settings.phone.error.signin_off':
-    'Sign-in is off: there is no code to make nor password to show.',
+    'Sign-in is off: there is no code to make.',
   'settings.phone.error.busy':
     'The app is already asking. Answer its dialog first.',
   'settings.phone.error.limit':
     'Too many codes were made just now. Wait a few minutes and try again.',
   'settings.phone.error.container':
     'Termote runs in a container there: make the code in a terminal with termote pair.',
-  'settings.phone.error.no_password': 'No password is saved for this Termote.',
-  'settings.phone.error.old':
-    'This Termote is too old to show its password to the app. Update it first.',
   'settings.group.data': 'Data',
   // Appearance
   'settings.style': 'Interface style',

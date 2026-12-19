@@ -17,19 +17,18 @@ import (
 //   - POST /desktop/phone/pair {address, role, name, expires}: a code for
 //     the address at that index, after the user said yes in a native
 //     dialog: {made:false} after Cancel, else the code, its link and QR.
-//   - POST /desktop/password {}: the native server's username and password
-//     after a native dialog: {shown:false} after Cancel.
+//
+// There is no route that shows the password: Termote keeps only a hash of
+// it.
 //
 // A body is at most phoneBodyMax, with no other field. Errors are
 // {error, code}: PhoneError's code and status, cli_refused (502) with the
-// CLI's line, else failed (502). Neither the code nor the password is ever
-// logged.
+// CLI's line, else failed (502). The code is never logged.
 
 // PhoneAPI is what the routes run; nil answers them 503.
 type PhoneAPI struct {
 	Addresses func(ctx context.Context) (PhoneAddresses, error)
 	Pair      func(ctx context.Context, r PhonePairRequest) (PhonePairAnswer, error)
-	Password  func(ctx context.Context) (PhonePassword, error)
 }
 
 func (p *Proxy) servePhone(w http.ResponseWriter, r *http.Request) {
@@ -55,25 +54,13 @@ func (p *Proxy) servePhone(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, a)
-	case "/desktop/phone/pair":
+	default: // /desktop/phone/pair
 		var req PhonePairRequest
 		if !readPhoneBody(r, &req) {
 			writeJSONError(w, http.StatusBadRequest, "bad request body")
 			return
 		}
 		ans, err := api.Pair(r.Context(), req)
-		if err != nil {
-			writePhoneError(w, err)
-			return
-		}
-		writeJSON(w, ans)
-	default: // /desktop/password
-		var req struct{}
-		if !readPhoneBody(r, &req) {
-			writeJSONError(w, http.StatusBadRequest, "bad request body")
-			return
-		}
-		ans, err := api.Password(r.Context())
 		if err != nil {
 			writePhoneError(w, err)
 			return

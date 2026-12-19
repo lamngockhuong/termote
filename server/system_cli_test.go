@@ -75,12 +75,12 @@ func TestStatusHostReport(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	port := srv.Listener.Addr().(*net.TCPAddr).Port
-	r := tc.statusReport(&savedConfig{Password: "pw"}, port)
+	r := tc.statusReport(&savedConfig{PasswordHash: testHash("pw")}, port)
 	if r.System == nil || r.System.Scope != scopeWSL || r.System.CPU.Percent != 12 {
 		t.Fatalf("system = %+v", r.System)
 	}
 	withSystem = false
-	if r := tc.statusReport(&savedConfig{Password: "pw"}, port); !r.Running || r.System != nil {
+	if r := tc.statusReport(&savedConfig{PasswordHash: testHash("pw")}, port); !r.Running || r.System != nil {
 		t.Fatalf("without the route: %+v", r)
 	}
 }

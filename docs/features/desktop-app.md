@@ -62,7 +62,8 @@ running the server's own CLI.
   press of "Pair automatically" resets the count once), and attempts start at least 2 seconds apart
   (`auto_wait`); a full device list maps to `auto_too_many_devices` (`desktop/internal/core/autopair.go:26-42`,
   `desktop/internal/core/autopair.go:126-137`, `desktop/internal/core/autopair.go:181`).
-- After Log out, a revoke or a new password, the app does not pair again on its own: its sign-in page
+- After Log out, a revoke, a new password or an upgrade that saved the password as a hash (which signs
+  every paired device out once), the app does not pair again on its own: its sign-in page
   offers "Pair automatically", with the manual form behind it (`desktop/internal/core/autopair.go:22`,
   `desktop/README.md:194`). The one exception: when a start-option change made in the app signed every
   device out, the app pairs again by itself, as a press would, trying up to 5 times while the server comes
@@ -71,16 +72,15 @@ running the server's own CLI.
 - The header menu has no Log out in the desktop app; sign-out is in Settings > Devices & sign-in
   (`pwa/src/App.tsx:3174`, `pwa/src/App.tsx:3176`). Pairing rules are in [device-pairing.md](device-pairing.md).
 
-### Pairing a phone and showing the password
+### Pairing a phone
 
 - Settings > Devices > Pair a device runs `pair --json --role=<r> --name=<n> --expires=<e>` after a native
   dialog naming the access and its duration, at most 5 codes per 10 minutes per target
   (`desktop/internal/core/phone.go:35`, `desktop/internal/core/phone.go:52`).
-- The password is shown by running `show-password --json` after a native dialog; the app reads only the
-  native password from `{user, native, container}` (`desktop/internal/core/phone.go:503`,
-  `desktop/internal/core/phone.go:523`, `server/cli_menu.go:165`).
-- Both need the app's own session to be a full device or the password, and go only to the page that asked,
-  never to a log, an argv or a file (`desktop/internal/core/phone.go:43`).
+- It needs the app's own session to be a full device or the password, and the code goes only to the page
+  that asked, never to a log, an argv or a file (`desktop/internal/core/phone.go`).
+- There is no password to show: Termote keeps only its hash. The server options set a new one with
+  `--fresh --password-stdin` (see Changing the server).
 
 ### Changing the server: `restart`, `start`, `stop`
 

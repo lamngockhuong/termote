@@ -100,7 +100,9 @@ func (c *cli) drawPanel(info linkInfo, fromHerdr bool, msg string) {
 	}
 	r := info.report
 	fmt.Fprintf(c.out, "%s", c.paint(ansiBold, "Termote"))
-	if !r.Running {
+	// A server the CLI cannot reach (no socket, an old container) runs,
+	// but nothing of it can be shown or opened from here.
+	if !r.Running || r.Status == "no socket" || r.Status == "old container" {
 		state, keys := "not running", "s start  q close"
 		// Something else holds the port: start would fail, and no link to
 		// it is offered.
@@ -109,8 +111,10 @@ func (c *cli) drawPanel(info linkInfo, fromHerdr bool, msg string) {
 			state, keys = untrustedListenerMsg, "q close"
 		case "unverified listener":
 			state, keys = unverifiedListenerMsg, "q close"
-		case "pipe only":
-			state, keys = pipeOnlyMsg, "q close"
+		case "no socket":
+			state, keys = noSocketMsg, "q close"
+		case "old container":
+			state, keys = oldContainerMsg, "q close"
 		}
 		fmt.Fprintf(c.out, "  %s\n\n", c.paint(ansiRed, state))
 		fmt.Fprintf(c.out, "%s\n", c.paint(ansiDim, keys))
