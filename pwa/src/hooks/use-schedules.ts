@@ -111,6 +111,11 @@ export function useSchedules(): SchedulesState {
   return useSyncExternalStore(subscribe, get)
 }
 
+// Schedule id as last read (a refused write reads them again first)
+export function scheduleById(id: string): Schedule | undefined {
+  return state.schedules.find((s) => s.id === id)
+}
+
 // Puts the schedule a write answered with in place of the one held
 function put(s: Schedule) {
   readSeq++
@@ -134,6 +139,7 @@ async function write<T>(run: () => Promise<T>): Promise<T> {
       (err.code === 'schedule_changed' ||
         err.code === 'schedule_not_found' ||
         err.code === 'schedule_no_missed' ||
+        err.code === 'schedule_run_pending' ||
         err.code === 'proposal_gone')
     )
       await reloadSchedules()
@@ -197,13 +203,15 @@ export function removeSchedule(schedule: Schedule): Promise<void> {
 }
 
 // Runs schedule's missed run now (its job is made and the jobs read again)
-// or drops it. Throws RequestError.
+// or drops it, the missed run as schedule shows it. Throws RequestError.
 export function settleMissed(
   schedule: Schedule,
   action: 'run' | 'skip',
 ): Promise<Schedule> {
   return write(async () => {
-    const r = await scheduleMissedAction(schedule.id, action)
+    if (!schedule.missed)
+      throw new RequestError(409, 'schedule_no_missed', 'no missed run')
+    const r = await scheduleMissedAction(schedule.id, action, schedule.missed)
     put(r.schedule)
     if (r.job) await reloadJobs()
     return r.schedule

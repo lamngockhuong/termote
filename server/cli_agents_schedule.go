@@ -131,7 +131,17 @@ func (c *cli) agentsSchedulePropose(args []string) error {
 	if workspace == "" {
 		workspace = in.Workspace
 	}
-	g, err := c.worktreeSetupGroup(s, workspace)
+	// Named: by its id or its name (the only one with it), never the
+	// panes outside every workspace; else this pane's, or the folder's.
+	var g Group
+	if workspace != "" {
+		g, err = resolveGroup(s, workspace)
+		if err == nil && g.Other {
+			err = fmt.Errorf("no workspace %s; see: termote agents list", plainText(workspace))
+		}
+	} else {
+		g, err = c.worktreeSetupGroup(s, "")
+	}
 	if err != nil {
 		return err
 	}

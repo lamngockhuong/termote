@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"time"
 )
 
 // readStateFile reads one of a state store's files (push, devices), refusing
@@ -61,6 +62,18 @@ func writeStateFile(store, dir, prefix, path string, data []byte, strict bool) e
 
 // removeStateParts deletes temporary files a crash left between write and
 // rename.
+// removeStatePartsLocked is removeStateParts under the state file's lock
+// (lock, its name in dir): another server on the same dir may be about to
+// rename one of them. When the lock is held past wait, none is removed.
+func removeStatePartsLocked(dir, lock string, wait time.Duration, re *regexp.Regexp) {
+	unlock, err := lockStateFile(filepath.Join(dir, lock), wait)
+	if err != nil {
+		return
+	}
+	defer unlock()
+	removeStateParts(dir, re)
+}
+
 func removeStateParts(dir string, re *regexp.Regexp) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {

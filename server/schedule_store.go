@@ -74,6 +74,8 @@ var (
 	errScheduleOverlap      = &codedError{"schedule_overlap", "a run of this schedule is still to do or under way", http.StatusConflict}
 	errScheduleNoRepo       = &codedError{"schedule_no_repo", "a schedule runs in a workspace of a git repository", http.StatusConflict}
 	errProposalNotFound     = &codedError{"proposal_gone", "the proposal was applied, dismissed or expired", http.StatusConflict}
+	errSchedulesUnreadable  = &codedError{"schedules_unreadable", "the schedules could not be read", http.StatusInternalServerError}
+	errScheduleRunPending   = &codedError{"schedule_run_pending", "the missed run is being made: it cannot be skipped now", http.StatusConflict}
 )
 
 func invalidSchedule(msg string) *codedError {
@@ -197,7 +199,7 @@ func newScheduleStore(dir string) (*scheduleStore, error) {
 	if err := checkPrivateDir(dir); err != nil {
 		return nil, err
 	}
-	removeStateParts(dir, schedulePartRe)
+	removeStatePartsLocked(dir, schedulesLock, schedulesLockWait, schedulePartRe)
 	s := &scheduleStore{dir: dir, now: time.Now}
 	if _, _, err := s.read(); err != nil {
 		return nil, err
@@ -239,20 +241,24 @@ func (s *scheduleStore) readLocked() (scheduleFile, bool, error) {
 	return f, f.V > schedulesFormat, nil
 }
 
-// list is every schedule (oldest first) and the proposals not expired.
-func (s *scheduleStore) list() ([]schedule, []scheduleProposal, bool) {
+// list is every schedule (oldest first) and the proposals not expired;
+// errSchedulesUnreadable (logged) when the file cannot be read, never an
+// empty list. A file not made yet is none.
+func (s *scheduleStore) list() ([]schedule, []scheduleProposal, bool, error) {
 	f, newer, err := s.read()
 	if err != nil {
 		log.Printf("schedules: %v", err)
-		return nil, nil, false
+		return nil, nil, false, errSchedulesUnreadable
 	}
 	now := s.now()
 	props := slices.DeleteFunc(f.Proposals, func(p scheduleProposal) bool { return !now.Before(p.Expires) })
-	return f.Schedules, props, newer
+	return f.Schedules, props, newer, nil
 }
 
+// get is schedule id; none when it is not there or the file cannot be read
+// (the dispatcher's approval lookup then fails closed).
 func (s *scheduleStore) get(id string) (schedule, bool) {
-	list, _, _ := s.list()
+	list, _, _, _ := s.list()
 	i := slices.IndexFunc(list, func(x schedule) bool { return x.ID == id })
 	if i < 0 {
 		return schedule{}, false
@@ -383,7 +389,7 @@ func checkScheduleInput(in scheduleInput) (checkedSchedule, error) {
 		return c, invalidSchedule("the cron expression is never due")
 	}
 	p := in.Prompt
-	if p == "" || len(p) > agentMaxText || cleanText(p) != p || shellEscape([]string{p}) {
+	if strings.TrimSpace(p) == "" || len(p) > agentMaxText || cleanText(p) != p || shellEscape([]string{p}) {
 		return c, errRunPrompt
 	}
 	run, _, err := parseRunInput(in.Run)

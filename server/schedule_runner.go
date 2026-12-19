@@ -76,8 +76,8 @@ func (a *agentAPI) scheduleRound(ctx context.Context, now time.Time) {
 	if a.schedules == nil || a.jobs == nil {
 		return
 	}
-	list, _, newer := a.schedules.list()
-	if newer {
+	list, _, newer, err := a.schedules.list()
+	if err != nil || newer {
 		return
 	}
 	if _, readOnly := a.jobs.jobs(); readOnly {
@@ -144,15 +144,18 @@ func dueRuns(sc schedule, now time.Time) (latest, prev time.Time, count int, ok 
 			continue
 		}
 		// Not counted any more: go on from the shortest span before now
-		// that holds a run, rather than through every run up to now.
+		// that holds two runs (the latest and the one before it), rather
+		// than through every run up to now.
 		for _, back := range []time.Duration{time.Hour, 24 * time.Hour, 32 * 24 * time.Hour, 367 * 24 * time.Hour} {
 			from := now.Add(-back)
 			if !from.After(t) {
 				break
 			}
-			if nx, ok := expr.next(from, loc); ok && !nx.After(now) {
-				t = from
-				break
+			if n1, ok := expr.next(from, loc); ok && !n1.After(now) {
+				if n2, ok := expr.next(n1, loc); ok && !n2.After(now) {
+					t = from
+					break
+				}
 			}
 		}
 		for {
@@ -185,11 +188,14 @@ func openRepoGroup(repos []groupRepo, repo string) string {
 	return first
 }
 
-// scheduleJobs are the jobs of the ledger schedule id made.
+// scheduleJobs are the jobs of the ledger schedule id made: by who made
+// them, which nothing changes, not by their run, which job set --no-run
+// takes away.
 func scheduleJobs(list []job, id string) []job {
 	var out []job
+	by := scheduleSource + ":" + id
 	for _, j := range list {
-		if j.Run != nil && j.Run.ApprovedFrom != nil && j.Run.ApprovedFrom.Source == scheduleSource && j.Run.ApprovedFrom.ID == id {
+		if j.CreatedBy == by {
 			out = append(out, j)
 		}
 	}
@@ -366,7 +372,13 @@ func (a *agentAPI) completeFireLocked(id string, p schedulePending, repos []grou
 		failed error
 		reason = missedFailed
 	)
+	// A job made before a restart, its run not recorded yet, is that run's
+	// whether its repository is open or not.
+	existing, had := a.jobs.job(p.Job)
+	had = had && existing.CreatedBy == scheduleSource+":"+sc.ID
 	switch {
+	case had:
+		j = existing
 	case t.Workspace == "" && wait:
 		return job{}, errScheduleRepoClosed
 	case t.Workspace == "":

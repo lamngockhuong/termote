@@ -6,6 +6,7 @@ import type {
 } from '../hooks/use-mux-api'
 import { AGENT_MODES } from '../utils/agent-modes'
 import { jobFinished } from '../utils/jobs'
+import { nextRun, nextRuns, parseCron, wallClock, zoneFormat } from './cron'
 import type { DemoJob } from './fixtures/jobs'
 import type { DemoSchedule } from './fixtures/schedules'
 import { fail, type Handler, json } from './http'
@@ -13,16 +14,14 @@ import { type DemoState, iso, newId } from './state'
 
 // The schedules' routes (/api/mux/schedules*, /schedule-preview,
 // /schedule-proposals), as server/schedule_routes.go answers a browser
-// signed in to the server: the demo keeps them, reads their next runs from
-// a small cron of its own, and makes a missed run's job without starting
-// any agent (it starts none).
+// signed in to the server: the demo keeps them, reads their next runs with
+// its own cron (cron.ts, the server's rules), and makes a missed run's job
+// as the server derives it, without starting any agent (it starts none).
 
 const MAX_SCHEDULES = 50
 const MAX_KEEP = 50
 const MAX_TITLE = 180
 const PREVIEW_COUNT = 5
-// How far ahead the demo looks for a due time, in minutes
-const HORIZON = 366 * 24 * 60
 const KINDS: readonly StartAgentKind[] = ['claude', 'codex', 'opencode']
 
 const invalid = (msg: string) => fail(400, 'schedule_invalid', msg)
@@ -33,118 +32,6 @@ const changed = () =>
     'schedule_changed',
     'the schedule changed since it was read: read it again',
   )
-
-// One field of a cron expression: the values it allows, or null when it is
-// not one
-function cronField(spec: string, min: number, max: number): Set<number> | null {
-  const out = new Set<number>()
-  for (const part of spec.split(',')) {
-    const m = /^(\*|(\d+)(?:-(\d+))?)(?:\/(\d+))?$/.exec(part)
-    if (!m) return null
-    const lo = m[1] === '*' ? min : Number(m[2])
-    const hi = m[1] === '*' ? max : m[3] ? Number(m[3]) : m[4] ? max : lo
-    const step = m[4] ? Number(m[4]) : 1
-    if (lo < min || hi > max || lo > hi || step < 1) return null
-    for (let v = lo; v <= hi; v += step) out.add(v)
-  }
-  return out
-}
-
-interface Cron {
-  minute: Set<number>
-  hour: Set<number>
-  day: Set<number>
-  month: Set<number>
-  weekday: Set<number>
-  // Both days restricted: either one matches, as cron reads them
-  either: boolean
-}
-
-// The expression read, or why it is not one
-export function parseCron(expr: string): Cron | string {
-  const f = expr.trim().split(/\s+/)
-  if (f.length !== 5)
-    return 'a cron expression has 5 fields: minute hour day month weekday'
-  const minute = cronField(f[0], 0, 59)
-  const hour = cronField(f[1], 0, 23)
-  const day = cronField(f[2], 1, 31)
-  const month = cronField(f[3], 1, 12)
-  const weekday = cronField(f[4], 0, 7)
-  if (!minute || !hour || !day || !month || !weekday)
-    return 'a field of the cron expression is not valid'
-  // 7 is Sunday too
-  if (weekday.has(7)) weekday.add(0)
-  return {
-    minute,
-    hour,
-    day,
-    month,
-    weekday,
-    either: f[2] !== '*' && f[4] !== '*',
-  }
-}
-
-// The zone's clock at instant ms: its minute, hour, day, month and weekday
-function wallClock(fmt: Intl.DateTimeFormat, ms: number) {
-  const parts: Record<string, string> = {}
-  for (const p of fmt.formatToParts(ms)) parts[p.type] = p.value
-  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-  return {
-    minute: Number(parts.minute),
-    hour: Number(parts.hour) % 24,
-    day: Number(parts.day),
-    month: Number(parts.month),
-    weekday: days.indexOf(parts.weekday),
-  }
-}
-
-function zoneFormat(timezone: string): Intl.DateTimeFormat | null {
-  if (!timezone) return null
-  try {
-    return new Intl.DateTimeFormat('en-US', {
-      timeZone: timezone,
-      hourCycle: 'h23',
-      minute: 'numeric',
-      hour: 'numeric',
-      day: 'numeric',
-      month: 'numeric',
-      weekday: 'short',
-    })
-  } catch {
-    return null
-  }
-}
-
-// The next count times cron is due after from (ms), in the zone fmt reads
-export function nextRuns(
-  cron: Cron,
-  fmt: Intl.DateTimeFormat,
-  from: number,
-  count: number,
-): string[] {
-  const out: string[] = []
-  const end = from + HORIZON * 60_000
-  let t = Math.floor(from / 60_000) * 60_000 + 60_000
-  while (t < end && out.length < count) {
-    const c = wallClock(fmt, t)
-    const day = cron.day.has(c.day)
-    const weekday = cron.weekday.has(c.weekday)
-    const dayFits =
-      cron.month.has(c.month) && (cron.either ? day || weekday : day && weekday)
-    // A day that does not fit is left whole, an hour that does not fit to
-    // its end; an hour short of the day's end, so a clock set back an hour
-    // (summer time ending) skips no time
-    const toHour = 60 - c.minute
-    const toDay = (23 - c.hour) * 60 + toHour - 60
-    if (!dayFits) t += Math.max(toHour, toDay) * 60_000
-    else if (!cron.hour.has(c.hour)) t += toHour * 60_000
-    else {
-      if (cron.minute.has(c.minute)) out.push(new Date(t).toISOString())
-      t += 60_000
-    }
-  }
-  return out
-}
 
 // The open workspace of a repository (a group named as its folder): the
 // demo's repositories are acme-api and web
@@ -253,6 +140,10 @@ function check(
   if (typeof cron === 'string') return invalid(cron)
   const timezone = typeof body.timezone === 'string' ? body.timezone : ''
   if (!zoneFormat(timezone)) return invalid('unknown time zone')
+  // As the server: due on some day (not Feb 30), read in UTC
+  const utc = zoneFormat('UTC') as Intl.DateTimeFormat
+  if (nextRun(cron, utc, state.now()) === undefined)
+    return invalid('the cron expression is never due')
   const prompt = typeof body.prompt === 'string' ? body.prompt : ''
   if (!prompt.trim())
     return fail(400, 'run_prompt', 'a schedule needs a prompt')
@@ -306,6 +197,14 @@ const create: Handler = (req) => {
   if (c instanceof Response) return c
   if (req.state.schedules.length >= MAX_SCHEDULES)
     return fail(409, 'too_many_schedules', 'up to 50 schedules')
+  // A proposal makes one schedule, once
+  const proposal = req.body?.proposal
+  if (proposal && !req.state.scheduleProposals.some((p) => p.id === proposal))
+    return fail(
+      409,
+      'proposal_gone',
+      'the proposal was applied, dismissed or expired',
+    )
   const s: DemoSchedule = {
     id: newId(req.state),
     ...c,
@@ -314,7 +213,6 @@ const create: Handler = (req) => {
     updated: stamp(req.state),
   }
   req.state.schedules.push(s)
-  const proposal = req.body?.proposal
   if (proposal)
     req.state.scheduleProposals = req.state.scheduleProposals.filter(
       (p) => p.id !== proposal,
@@ -351,18 +249,27 @@ const remove: Handler = (req) => {
   return json({ ok: true })
 }
 
-// run makes the missed run's job (approved, to do: the demo starts no
-// agent); skip drops it
+const pad = (n: number) => String(n).padStart(2, '0')
+
+// run makes the missed run's job as the server derives it from that run
+// (its title and worktree branch dated in the schedule's zone; approved, to
+// do: the demo starts no agent); skip drops it. at and count name the
+// missed run the user saw; either stamps the schedule.
 const missed: Handler = (req) => {
   const action = req.body?.action
   if (action !== 'run' && action !== 'skip')
     return invalid('action is run or skip')
+  const { at, count } = req.body ?? {}
+  if (typeof at !== 'string' || !at || !Number.isInteger(count) || count < 1)
+    return invalid('at and count name the missed run')
   const s = find(req.state, req.params.id)
   if (!s) return notFound()
   if (!s.missed)
     return fail(409, 'schedule_no_missed', 'the schedule has no missed run')
+  if (s.missed.at !== at || s.missed.count !== count) return changed()
   if (action === 'skip') {
     s.missed = undefined
+    s.updated = stamp(req.state, s.updated)
     return json({ schedule: view(req.state, s) })
   }
   const workspace = workspaceOf(req.state, s.repo)
@@ -378,21 +285,41 @@ const missed: Handler = (req) => {
       'schedule_overlap',
       'a run of this schedule is still to do or under way',
     )
-  const at = iso(req.state)
+  const runAt = Date.parse(s.missed.at)
+  const fmt =
+    zoneFormat(s.timezone) ?? (zoneFormat('UTC') as Intl.DateTimeFormat)
+  const w = wallClock(fmt, runAt)
+  const date = `${w.y}-${pad(w.mo)}-${pad(w.d)}`
+  const time = `${pad(w.h)}:${pad(w.mi)}`
+  const now = iso(req.state)
   const job: DemoJob = {
     id: newId(req.state),
-    title: s.title,
+    title: `${s.title} ${date} ${time}`,
     prompt: s.prompt,
     state: 'todo',
-    createdBy: 'pwa',
+    createdBy: `schedule:${s.id}`,
     workspace,
-    created: at,
-    updated: at,
+    run: {
+      kind: s.run.kind,
+      ...(s.run.mode && { mode: s.run.mode }),
+      ...(s.run.branch && {
+        worktree: {
+          branch: `${s.run.branch}-${date.replaceAll('-', '')}-${time.replace(':', '')}`,
+          ...(s.run.base && { base: s.run.base }),
+        },
+      }),
+      setup: s.run.setup ?? 'full',
+      approvedFrom: { source: 'schedule', id: s.id },
+    },
+    created: now,
+    updated: now,
   }
   req.state.jobs.push(job)
   s.jobs.unshift(job.id)
+  if (!s.lastFire || Date.parse(s.lastFire) < runAt)
+    s.lastFire = new Date(runAt).toISOString()
   s.missed = undefined
-  s.lastFire = at
+  s.updated = stamp(req.state, s.updated)
   return json({ schedule: view(req.state, s), job: job.id })
 }
 

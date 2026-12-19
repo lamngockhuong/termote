@@ -143,8 +143,12 @@ func parseCronField(part string, f cronField, set *[64]bool) (bool, error) {
 				hi = f.max
 				if f.max == 7 {
 					// Day of week runs to Saturday: 7, Sunday again,
-					// would add a day `1/2` never meant.
+					// would add a day `1/2` never meant, and `7/2`
+					// starts from Sunday as `0/2` does.
 					hi = 6
+					if lo == 7 {
+						lo = 0
+					}
 				}
 			} else {
 				hi = v
@@ -230,22 +234,30 @@ func (e *cronExpr) next(after time.Time, loc *time.Location) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// nextN is the next n due times after `after`.
 // cronWallTime is wall time h:m of day d in loc. One the clock skips is
-// the instant the clock jumps: time.Date gives an instant before the jump
-// for it (02:30 as 01:30 standard time), before the time set, so the end
-// of the span of that instant's offset is taken instead.
+// the instant the clock jumps, never before the time set: time.Date gives
+// either an instant before the jump for it (02:30 as 01:30 standard time,
+// New York) or one after (03:30 summer time, Berlin), so the end of the
+// former's offset span, or the start of the latter's, is taken instead.
 func cronWallTime(d time.Time, h, m int, loc *time.Location) time.Time {
 	t := time.Date(d.Year(), d.Month(), d.Day(), h, m, 0, 0, loc)
 	if t.Hour() == h && t.Minute() == m && t.Day() == d.Day() {
 		return t
 	}
-	if _, end := t.ZoneBounds(); end.After(t) {
-		return end
+	got := time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), 0, 0, time.UTC)
+	want := time.Date(d.Year(), d.Month(), d.Day(), h, m, 0, 0, time.UTC)
+	start, end := t.ZoneBounds()
+	if got.Before(want) {
+		if end.After(t) {
+			return end
+		}
+	} else if !start.IsZero() && !start.After(t) {
+		return start
 	}
 	return t
 }
 
+// nextN is the next n due times after `after`.
 func (e *cronExpr) nextN(after time.Time, loc *time.Location, n int) []time.Time {
 	var out []time.Time
 	for len(out) < n {

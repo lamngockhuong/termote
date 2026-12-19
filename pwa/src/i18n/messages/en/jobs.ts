@@ -663,4 +663,9 @@ export default {
   'jobs.schedules.form.approves':
     'Saving approves it: at each time Termote adds a job and starts its agent with this prompt and mode, while Automation is on.',
   'jobs.schedules.form.save': 'Save and approve',
+  'jobs.schedules.form.changed':
+    'This schedule changed while you edited it. Your changes are kept; this is how it is now:',
+  'jobs.schedules.form.changedOn': 'on',
+  'jobs.schedules.form.changedOff': 'off',
+  'jobs.schedules.form.changedReplace': 'Save mine over it next',
 }

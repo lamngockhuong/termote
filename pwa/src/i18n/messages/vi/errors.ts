@@ -433,6 +433,9 @@ export default {
   'errors.too_many_schedules': 'Tối đa 50 lịch. Hãy xoá bớt một lịch trước',
   'errors.schedule_changed': 'Lịch đã đổi kể từ lúc bạn đọc. Hãy xem lại',
   'errors.schedule_no_missed': 'Lịch này không còn lượt lỡ nào',
+  'errors.schedule_run_pending':
+    'Lượt chạy bù vẫn đang được tạo, nên chưa bỏ qua được',
+  'errors.schedules_unreadable': 'Máy chủ không đọc được các lịch',
   'errors.schedule_repo_closed':
     'Chưa mở workspace nào của repository của lịch. Hãy mở một workspace trước',
   'errors.schedule_overlap':

@@ -540,4 +540,9 @@ export default {
   'jobs.schedules.form.approves':
     'Lưu là duyệt: tới mỗi thời điểm, Termote thêm một việc và khởi động agent với prompt và chế độ này, khi Tự động đang bật.',
   'jobs.schedules.form.save': 'Lưu và duyệt',
+  'jobs.schedules.form.changed':
+    'Lịch này đã đổi trong lúc bạn sửa. Những gì bạn sửa vẫn còn; lịch hiện giờ như sau:',
+  'jobs.schedules.form.changedOn': 'đang bật',
+  'jobs.schedules.form.changedOff': 'đang tắt',
+  'jobs.schedules.form.changedReplace': 'Lần lưu tới ghi bản của tôi đè lên',
 } satisfies Translation<typeof en>

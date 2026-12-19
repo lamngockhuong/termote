@@ -205,7 +205,11 @@ export function OverviewJobs({
   const [setupOpen, setSetupOpen] = useState(false)
   const canWrite = !readOnly && !store.readOnly
   const shown = store.loaded && !store.unavailable
-  const selected = canWrite ? jobs.find((j) => j.id === selectedId) : undefined
+  // Any job not hidden, not only the orchestrator's: a schedule's or a
+  // question's link opens one outside its filter too
+  const selected = canWrite
+    ? visibleJobs.find((j) => j.id === selectedId)
+    : undefined
   const editorOpen = editing !== undefined || granting !== null
   // The workspace shown and the grouping, unless the server keeps no
   // workspace a client sets (an older one): every job then, flat

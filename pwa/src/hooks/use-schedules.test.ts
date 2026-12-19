@@ -19,8 +19,8 @@ vi.mock('./use-mux-api', async (orig) => ({
   createSchedule: (i: unknown) => api.createSchedule(i),
   updateSchedule: (id: string, i: unknown) => api.updateSchedule(id, i),
   deleteSchedule: (id: string, u: string) => api.deleteSchedule(id, u),
-  scheduleMissedAction: (id: string, a: string) =>
-    api.scheduleMissedAction(id, a),
+  scheduleMissedAction: (id: string, a: string, seen: unknown) =>
+    api.scheduleMissedAction(id, a, seen),
   dismissScheduleProposal: (id: string) => api.dismissScheduleProposal(id),
 }))
 vi.mock('./use-jobs', () => ({ reloadJobs: () => api.reloadJobs() }))
@@ -40,6 +40,7 @@ import {
   resetSchedules,
   SCHEDULES_POLL,
   saveSchedule,
+  scheduleById,
   scheduleInput,
   settleMissed,
   useSchedules,
@@ -242,7 +243,11 @@ describe('schedule writes', () => {
     }
     api.scheduleMissedAction.mockResolvedValue({ schedule: SCHEDULE })
     await act(() => settleMissed(missed, 'skip'))
-    expect(api.scheduleMissedAction).toHaveBeenCalledWith('s1', 'skip')
+    expect(api.scheduleMissedAction).toHaveBeenCalledWith(
+      's1',
+      'skip',
+      missed.missed,
+    )
     expect(api.reloadJobs).not.toHaveBeenCalled()
     api.scheduleMissedAction.mockResolvedValue({
       schedule: { ...SCHEDULE, busy: true },
@@ -251,12 +256,21 @@ describe('schedule writes', () => {
     await act(() => settleMissed(missed, 'run'))
     expect(api.reloadJobs).toHaveBeenCalled()
     expect(result.current.schedules[0].busy).toBe(true)
+    expect(scheduleById('s1')?.busy).toBe(true)
+    expect(scheduleById('nope')).toBeUndefined()
+    // None shown: nothing is sent
+    api.scheduleMissedAction.mockClear()
+    await expect(settleMissed(SCHEDULE, 'skip')).rejects.toMatchObject({
+      code: 'schedule_no_missed',
+    })
+    expect(api.scheduleMissedAction).not.toHaveBeenCalled()
   })
 
   it.each([
     'schedule_changed',
     'schedule_not_found',
     'schedule_no_missed',
+    'schedule_run_pending',
     'proposal_gone',
   ])('reads again after %s and passes it on', async (code) => {
     await read()

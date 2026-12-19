@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Schedule } from '../hooks/use-mux-api'
 import { route } from './router'
-import { nextRuns, parseCron } from './routes-schedules'
 import { createState, type DemoState } from './state'
 
 const URL_BASE = 'http://127.0.0.1/api/mux'
@@ -127,6 +126,22 @@ describe('demo schedule routes', () => {
       next: '2026-12-18T06:00:00.000Z',
     })
     expect((await list()).proposals).toEqual([])
+    // Saved again from another tab: no second schedule
+    const again = await call('POST', '/schedules', {
+      ...INPUT,
+      proposal: PROPOSAL,
+    })
+    expect(again).toMatchObject({
+      status: 409,
+      body: { code: 'proposal_gone' },
+    })
+    // A day that never comes is refused before it is saved
+    expect(
+      (await call('POST', '/schedules', { ...INPUT, cron: '0 9 30 2 *' })).body,
+    ).toEqual({
+      code: 'schedule_invalid',
+      error: 'the cron expression is never due',
+    })
     // Off, with the defaults
     const off = await call('POST', '/schedules', {
       ...INPUT,
@@ -276,52 +291,132 @@ describe('demo schedule routes', () => {
     ])
   })
 
-  it('runs a missed run as a job to do, once at a time, or skips it', async () => {
+  it('runs a missed run as the job of that run, once at a time, or skips it', async () => {
+    const seen = () => ({
+      at: state.schedules[1].missed?.at ?? 'none',
+      count: state.schedules[1].missed?.count ?? 1,
+    })
     expect(
       (await call('POST', `/schedules/${WEEKLY}/missed`, { action: 'go' })).body
         .code,
     ).toBe('schedule_invalid')
     expect(
-      (await call('POST', '/schedules/nope/missed', { action: 'run' })).status,
+      (await call('POST', `/schedules/${WEEKLY}/missed`, { action: 'run' }))
+        .body.code,
+    ).toBe('schedule_invalid')
+    expect(
+      (
+        await call('POST', '/schedules/nope/missed', {
+          action: 'run',
+          ...seen(),
+        })
+      ).status,
     ).toBe(404)
     expect(
-      (await call('POST', `/schedules/${NIGHTLY}/missed`, { action: 'skip' }))
-        .body.code,
+      (
+        await call('POST', `/schedules/${NIGHTLY}/missed`, {
+          action: 'skip',
+          ...seen(),
+        })
+      ).body.code,
     ).toBe('schedule_no_missed')
+    // Another miss folded in since the user saw it
+    expect(
+      (
+        await call('POST', `/schedules/${WEEKLY}/missed`, {
+          action: 'run',
+          ...seen(),
+          count: seen().count + 1,
+        })
+      ).body.code,
+    ).toBe('schedule_changed')
+    const s = state.schedules[1]
+    s.missed = { at: '2026-12-14T09:00:00Z', count: 1, reason: 'late' }
+    s.timezone = 'Asia/Ho_Chi_Minh'
+    s.run = { kind: 'claude', branch: 'changelog', base: 'main' }
+    s.lastFire = undefined
+    const before = s.updated
     const jobs = state.jobs.length
     const run = await call('POST', `/schedules/${WEEKLY}/missed`, {
       action: 'run',
+      ...seen(),
     })
     expect(run.body.job).toBe(state.jobs[jobs].id)
     expect(state.jobs[jobs]).toMatchObject({
-      title: 'Weekly changelog',
+      title: 'Weekly changelog 2026-12-14 16:00',
       state: 'todo',
       workspace: 'w2',
+      createdBy: `schedule:${WEEKLY}`,
+      created: new Date(NOW).toISOString(),
+      run: {
+        kind: 'claude',
+        worktree: { branch: 'changelog-20261214-1600', base: 'main' },
+        setup: 'full',
+      },
     })
     expect(run.body.schedule).toMatchObject({
       busy: true,
-      lastFire: new Date(NOW).toISOString(),
-      jobs: [{ id: run.body.job, title: 'Weekly changelog', state: 'todo' }],
+      lastFire: '2026-12-14T09:00:00.000Z',
+      jobs: [
+        {
+          id: run.body.job,
+          title: 'Weekly changelog 2026-12-14 16:00',
+          state: 'todo',
+        },
+      ],
     })
     expect(run.body.schedule.missed).toBeUndefined()
-    // Missed again while that one is to do
-    state.schedules[1].missed = { at: 'a', count: 1, reason: 'failed' }
+    expect(run.body.schedule.updated > before).toBe(true)
+    // Missed again while that one is to do; a later last run stays
+    s.missed = { at: '2026-12-01T09:00:00Z', count: 1, reason: 'failed' }
     expect(
-      (await call('POST', `/schedules/${WEEKLY}/missed`, { action: 'run' }))
-        .body.code,
+      (
+        await call('POST', `/schedules/${WEEKLY}/missed`, {
+          action: 'run',
+          ...seen(),
+        })
+      ).body.code,
     ).toBe('schedule_overlap')
+    const stamped = s.updated
     const skip = await call('POST', `/schedules/${WEEKLY}/missed`, {
       action: 'skip',
+      ...seen(),
     })
     expect(skip.body.schedule.missed).toBeUndefined()
+    expect(skip.body.schedule.updated > stamped).toBe(true)
     // Its workspace closed
-    state.schedules[1].missed = { at: 'a', count: 1, reason: 'late' }
+    s.missed = { at: 'a', count: 1, reason: 'late' }
     state.groups = state.groups.filter((g) => g.name !== 'web')
     expect(
-      (await call('POST', `/schedules/${WEEKLY}/missed`, { action: 'run' }))
-        .body.code,
+      (
+        await call('POST', `/schedules/${WEEKLY}/missed`, {
+          action: 'run',
+          ...seen(),
+        })
+      ).body.code,
     ).toBe('schedule_repo_closed')
     expect((await get(WEEKLY)).workspace).toBeUndefined()
+  })
+
+  it('makes a job of a run with no branch or zone it can read, as the server does', async () => {
+    const s = state.schedules[1]
+    s.missed = { at: '2026-12-14T09:00:00Z', count: 1, reason: 'late' }
+    s.timezone = 'Mars/Base'
+    s.run = { kind: 'codex', mode: 'read-only' }
+    s.lastFire = '2026-12-16T09:00:00Z'
+    s.jobs = []
+    const run = await call('POST', `/schedules/${WEEKLY}/missed`, {
+      action: 'run',
+      at: s.missed.at,
+      count: 1,
+    })
+    const job = state.jobs.find((j) => j.id === run.body.job)
+    expect(job).toMatchObject({
+      title: 'Weekly changelog 2026-12-14 09:00',
+      run: { kind: 'codex', mode: 'read-only', setup: 'full' },
+    })
+    expect(job?.run?.worktree).toBeUndefined()
+    expect(s.lastFire).toBe('2026-12-16T09:00:00Z')
   })
 
   it('offers the finished jobs past the keep for cleanup, and drops a removed one', async () => {
@@ -352,54 +447,5 @@ describe('demo schedule routes', () => {
     expect(
       (await call('DELETE', `/schedule-proposals/${PROPOSAL}`)).body.code,
     ).toBe('proposal_gone')
-  })
-})
-
-describe('the demo cron', () => {
-  const utc = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'UTC',
-    hourCycle: 'h23',
-    minute: 'numeric',
-    hour: 'numeric',
-    day: 'numeric',
-    month: 'numeric',
-    weekday: 'short',
-  })
-  const next = (expr: string, count = 2) => {
-    const cron = parseCron(expr)
-    if (typeof cron === 'string') throw new Error(cron)
-    return nextRuns(cron, utc, NOW, count)
-  }
-
-  it('reads lists, ranges, steps and Sunday as 7', () => {
-    expect(next('5,10 8 * * *')).toEqual([
-      '2026-12-17T08:05:00.000Z',
-      '2026-12-17T08:10:00.000Z',
-    ])
-    expect(next('0 0 * * 7', 1)).toEqual(['2026-12-20T00:00:00.000Z'])
-    expect(next('0 12 1/10 * *')).toEqual([
-      '2026-12-21T12:00:00.000Z',
-      '2026-12-31T12:00:00.000Z',
-    ])
-    // Either day fits when both are given
-    expect(next('0 0 1 * 1', 2)).toEqual([
-      '2026-12-21T00:00:00.000Z',
-      '2026-12-28T00:00:00.000Z',
-    ])
-    expect(next('0 0 * 2 *', 1)).toEqual(['2027-02-01T00:00:00.000Z'])
-  })
-
-  it.each([
-    '* * * *',
-    'x * * * *',
-    '60 * * * *',
-    '* 24 * * *',
-    '* * 0 * *',
-    '* * * 13 *',
-    '* * * * 8',
-    '5-1 * * * *',
-    '*/0 * * * *',
-  ])('refuses %s', (expr) => {
-    expect(typeof parseCron(expr)).toBe('string')
   })
 })

@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { agentLabel } from '../chat-agents'
 import {
   previewSchedule,
+  REQUEST_TIMEOUT_MS,
   RequestError,
   type Schedule,
   type ScheduleInput,
@@ -10,7 +11,7 @@ import {
   type ScheduleRun,
   type StartAgentKind,
 } from '../hooks/use-mux-api'
-import { saveSchedule } from '../hooks/use-schedules'
+import { saveSchedule, scheduleById } from '../hooks/use-schedules'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
@@ -86,11 +87,13 @@ export function scheduleErrorText(
   return serverErrorText(err, t)
 }
 
+// A read's result carries the expression and zone it was read for: shown
+// only while they are still the ones typed
 type Preview =
   | { state: 'idle' }
   | { state: 'loading' }
-  | { state: 'ok'; times: string[] }
-  | { state: 'error'; text: string }
+  | { state: 'ok'; times: string[]; key: string }
+  | { state: 'error'; text: string; key: string }
 
 // Adds a schedule, changes one or applies an agent's proposal: its title,
 // workspace, when it runs (a cron expression in a time zone, with its next
@@ -108,9 +111,14 @@ export function ScheduleEditSheet({
   const { t, locale } = useT()
   const ids = useId()
   const titleRef = useRef<HTMLInputElement>(null)
-  const schedule = source && 'schedule' in source ? source.schedule : null
+  const opened = source && 'schedule' in source ? source.schedule : null
   const proposal = source && 'proposal' in source ? source.proposal : null
-  const base = schedule ?? proposal
+  // The schedule as the save changes it: the one opened, or the one read
+  // again after it changed meanwhile, once the user chose to save over it
+  const [schedule, setSchedule] = useState(opened)
+  // It changed since it was read: the draft stays, this is what it is now
+  const [changed, setChanged] = useState<Schedule | null>(null)
+  const base = opened ?? proposal
   const run = base?.run
   const startKind = run && isKind(run.kind) ? run.kind : 'claude'
   const [title, setTitle] = useState(base?.title ?? '')
@@ -128,33 +136,65 @@ export function ScheduleEditSheet({
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const canSave = canGrant && !readOnly
-
-  // The next runs, read once typing pauses; a read begun before is dropped
+  // Still shown: a save that ends after the sheet closed closes nothing
+  // (another editor may be open by then)
+  const shown = useRef(true)
   useEffect(() => {
-    const c = cron.trim()
-    const tz = timezone.trim()
+    shown.current = true
+    return () => {
+      shown.current = false
+    }
+  }, [])
+
+  // The next runs, read once typing pauses; a read begun before is dropped,
+  // and one that takes longer than REQUEST_TIMEOUT_MS says it failed
+  const previewKey = `${cron.trim()}\n${timezone.trim()}`
+  useEffect(() => {
+    const [c, tz] = previewKey.split('\n')
     if (!c || !tz) {
       setPreview({ state: 'idle' })
       return
     }
     const abort = new AbortController()
+    let deadline: ReturnType<typeof setTimeout> | undefined
+    let timedOut = false
     const timer = setTimeout(() => {
       setPreview({ state: 'loading' })
+      deadline = setTimeout(() => {
+        timedOut = true
+        abort.abort()
+      }, REQUEST_TIMEOUT_MS)
       previewSchedule(c, tz, abort.signal).then(
         (times) => {
-          if (!abort.signal.aborted) setPreview({ state: 'ok', times })
+          clearTimeout(deadline)
+          if (!abort.signal.aborted)
+            setPreview({ state: 'ok', times, key: previewKey })
         },
         (err) => {
-          if (!abort.signal.aborted)
-            setPreview({ state: 'error', text: scheduleErrorText(err, t) })
+          clearTimeout(deadline)
+          if (timedOut || !abort.signal.aborted)
+            setPreview({
+              state: 'error',
+              text: timedOut
+                ? t('jobs.schedules.failed')
+                : scheduleErrorText(err, t),
+              key: previewKey,
+            })
         },
       )
     }, PREVIEW_DELAY_MS)
     return () => {
       clearTimeout(timer)
+      clearTimeout(deadline)
       abort.abort()
     }
-  }, [cron, timezone, t])
+  }, [previewKey, t])
+  // A result read for what was typed before is no result yet
+  const shownPreview: Preview =
+    (preview.state === 'ok' || preview.state === 'error') &&
+    preview.key !== previewKey
+      ? { state: 'loading' }
+      : preview
 
   // The workspace held, when it is not one to pick (hidden here): kept,
   // under the name it shows. One not open is no choice at all.
@@ -166,6 +206,12 @@ export function ScheduleEditSheet({
   )
     options.push(workspace)
   const pickedWorkspace = options.includes(workspace) ? workspace : ''
+  // A schedule whose repository is open nowhere now (closed before or
+  // while editing) keeps it with no workspace picked; anything new runs
+  // in the workspace picked
+  const keepsRepo =
+    !!schedule &&
+    !(schedule.workspace && named.some((g) => g.id === schedule.workspace))
 
   const modeInfo = agentModeInfo(kind, mode)
   const lines = prompt.split('\n')
@@ -174,9 +220,7 @@ export function ScheduleEditSheet({
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!canSave || saving) return
-    // A schedule whose repository is not open keeps it with none picked;
-    // anything else runs in the workspace picked
-    if (!pickedWorkspace && !(schedule && !schedule.workspace)) {
+    if (!pickedWorkspace && !keepsRepo) {
       setProblem(t('errors.schedule_no_repo'))
       return
     }
@@ -205,11 +249,20 @@ export function ScheduleEditSheet({
     }
     setSaving(true)
     setProblem(null)
+    setChanged(null)
     try {
       await saveSchedule(input, schedule ?? undefined, proposal?.id)
-      onClose()
+      if (shown.current) onClose()
     } catch (err) {
-      setProblem(scheduleErrorText(err, t))
+      if (!shown.current) return
+      const now =
+        schedule &&
+        err instanceof RequestError &&
+        err.code === 'schedule_changed'
+          ? scheduleById(schedule.id)
+          : undefined
+      if (now && now.updated !== schedule?.updated) setChanged(now)
+      else setProblem(scheduleErrorText(err, t))
       setSaving(false)
     }
   }
@@ -262,7 +315,7 @@ export function ScheduleEditSheet({
           className={LINE}
         >
           <option value="">
-            {schedule && !schedule.workspace
+            {schedule && keepsRepo
               ? t('jobs.schedules.form.workspaceKeep', {
                   repo: visibleUnsafe(schedule.repoLabel),
                 })
@@ -320,17 +373,17 @@ export function ScheduleEditSheet({
           <h4 className="m-0 text-[12px] font-semibold text-fg-muted">
             {t('jobs.schedules.form.preview')}
           </h4>
-          {preview.state === 'loading' && (
+          {shownPreview.state === 'loading' && (
             <p className="m-0 mt-1 text-fg-muted">
               {t('jobs.schedules.form.previewLoading')}
             </p>
           )}
-          {preview.state === 'error' && (
-            <p className="m-0 mt-1 text-danger">{preview.text}</p>
+          {shownPreview.state === 'error' && (
+            <p className="m-0 mt-1 text-danger">{shownPreview.text}</p>
           )}
-          {preview.state === 'ok' && (
+          {shownPreview.state === 'ok' && (
             <ol className="m-0 mt-1 list-none p-0">
-              {preview.times.map((time) => (
+              {shownPreview.times.map((time) => (
                 <li key={time}>
                   {scheduleTime(time, timezone.trim(), locale)}
                 </li>
@@ -487,6 +540,43 @@ export function ScheduleEditSheet({
           <p role="alert" className="m-0 text-sm text-danger">
             {problem}
           </p>
+        )}
+        {changed && (
+          <div
+            role="alert"
+            className="flex flex-col gap-1.5 rounded-control border border-warning/40 bg-warning/5 px-2.5 py-2 text-[12px]"
+          >
+            <p className="m-0">{t('jobs.schedules.form.changed')}</p>
+            <p className="m-0 break-all font-term text-[11px] text-fg-muted">
+              {visibleUnsafe(changed.title)}
+              {' · '}
+              {t('jobs.schedules.when', {
+                repo: visibleUnsafe(changed.repoLabel),
+                cron: visibleUnsafe(changed.cron),
+                timezone: visibleUnsafe(changed.timezone),
+              })}
+              {' · '}
+              {t(
+                changed.enabled
+                  ? 'jobs.schedules.form.changedOn'
+                  : 'jobs.schedules.form.changedOff',
+              )}
+            </p>
+            <p className="m-0 line-clamp-3 whitespace-pre-wrap break-words text-fg-muted">
+              {visibleUnsafe(changed.prompt)}
+            </p>
+            <div className="flex">
+              <Button
+                size="sm"
+                onClick={() => {
+                  setSchedule(changed)
+                  setChanged(null)
+                }}
+              >
+                {t('jobs.schedules.form.changedReplace')}
+              </Button>
+            </div>
+          </div>
         )}
         <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
           <Button onClick={onClose}>{t('common.cancel')}</Button>

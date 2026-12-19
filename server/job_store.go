@@ -271,7 +271,7 @@ func newJobStore(dir string) (*jobStore, error) {
 		return nil, err
 	}
 	s := &jobStore{dir: dir, now: time.Now}
-	removeStateParts(dir, jobPartRe)
+	removeStatePartsLocked(dir, jobsLock, jobsLockWait, jobPartRe)
 	s.deliverySince = loadAskDeliverySince(dir, s.now())
 	s.mu.Lock()
 	if err := s.reloadLocked(); err != nil {

@@ -259,8 +259,8 @@ The rest of this section is about the questions you recorded with `ask add`.
   review it as any other job.
 - Schedules: when the user asks for a recurring job, `schedule propose` one (five-field cron, an IANA
   time zone, the workspace, the prompt, the run). Nothing runs until the user saves it in the PWA;
-  each run adds a job titled `<title> <date time>` on branch `<branch>-<yyyymmdd-hhmm>`, started
-  like any approved job. A run is skipped while the one before is to do or under way.
+  each run adds a job titled `<title> <date time>` (on branch `<branch>-<yyyymmdd-hhmm>` when the
+  schedule names a worktree branch), started like any approved job. A run is skipped while the one before is to do or under way.
 - An open question about a job holds the job back: `jobs --ready` leaves it out and `start --job`
   refuses it (`job_open_ask`) until the user answers or dismisses it.
 - To have the user review files (a plan, a design, a report) in a job's worktree before going on,

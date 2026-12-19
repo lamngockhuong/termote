@@ -1305,4 +1305,20 @@ describe('OverviewJobs orchestrator filter', () => {
     )
     expect(screen.queryAllByRole('article')).toEqual([])
   })
+
+  it("opens a schedule's job outside the orchestrator's", () => {
+    show({ jobs: [...OWNED, job('t')], jobFields: FIELDS }, false, undefined, {
+      groups: GROUPS,
+      ownerFilter: '%1',
+      onClearOwner: vi.fn(),
+    })
+    HTMLDialogElement.prototype.showModal = vi.fn(function (
+      this: HTMLDialogElement,
+    ) {
+      this.setAttribute('open', '')
+    })
+    expect(screen.queryByRole('article', { name: /job t/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'schedules-stub' }))
+    expect(screen.getByRole('dialog', { name: 'job t' })).toBeInTheDocument()
+  })
 })

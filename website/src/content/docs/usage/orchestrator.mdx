@@ -277,13 +277,14 @@ termote agents schedule list
 termote agents schedule propose '{"title":"Nightly deps","cron":"0 3 * * *","timezone":"Asia/Ho_Chi_Minh","workspace":"<id>","prompt":"Update the dependencies","run":{"kind":"claude","mode":"plan","branch":"deps"}}'
 ```
 
-Each run adds a job titled with its date and time, on branch `<branch>-<yyyymmdd-hhmm>`, in a
-workspace open on that repository; with none open the run is missed. A run is skipped while the job
+Each run adds a job titled with its date and time, in a workspace open on that repository; with
+none open the run is missed. A schedule with a worktree branch makes each run's worktree on branch
+`<branch>-<yyyymmdd-hhmm>`; one without works in the workspace's checkout. A run is skipped while the job
 before it is still to do or under way (in review does not count). A run more than 2 minutes late,
 because the computer slept or Termote was off, makes no job: the schedule shows it as missed and
 notifies you, and **Run now** or **Skip** settles it. On the day daylight saving starts, a time the
-clock skips runs once right after the jump, never earlier (02:30 runs at 03:00); a time repeated when
-it ends runs once. The list points out finished jobs beyond the number the schedule keeps, for you to clean up.
+clock skips runs right after the jump, never earlier (02:30 runs at 03:00), and the skipped times of
+that day run once there together; a time repeated when it ends runs once. The list points out finished jobs beyond the number the schedule keeps, for you to clean up.
 
 ## Questions waiting on you
 

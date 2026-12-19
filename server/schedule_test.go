@@ -63,6 +63,17 @@ func (s *scheduleTest) round(at time.Time) {
 	s.agent.scheduleRound(context.Background(), at)
 }
 
+// missedBody is a Run now or Skip of schedule id's missed run as it is now,
+// as the Plan sends it.
+func (s *scheduleTest) missedBody(id, action string) map[string]any {
+	s.t.Helper()
+	body := map[string]any{"action": action, "at": "2000-01-01T00:00:00Z", "count": 1}
+	if m := s.sched(id).Missed; m != nil {
+		body["at"], body["count"] = m.At.Format(time.RFC3339Nano), m.Count
+	}
+	return body
+}
+
 func (s *scheduleTest) sched(id string) schedule {
 	s.t.Helper()
 	sc, ok := s.st.get(id)
@@ -120,7 +131,7 @@ func TestScheduleRoutesPermissions(t *testing.T) {
 	if s.round(utcAt(3, 0, 10)); len(s.scheduleJobs(pid)) != 0 {
 		t.Error("a proposal made a job")
 	}
-	if list, _, _ := s.st.list(); len(list) != 0 {
+	if list, _, _, _ := s.st.list(); len(list) != 0 {
 		t.Error("a proposal made a schedule")
 	}
 	// Applying it in the PWA removes it and approves the schedule
@@ -136,7 +147,7 @@ func TestScheduleRoutesPermissions(t *testing.T) {
 	if v["approved"] != true || v["workspace"] != "w1" || v["repoLabel"] != "app" || v["repo"] != nil {
 		t.Errorf("view %v", v)
 	}
-	if _, props, _ := s.st.list(); len(props) != 0 {
+	if _, props, _, _ := s.st.list(); len(props) != 0 {
 		t.Error("the proposal stayed")
 	}
 	// The repository never comes from a request, and a workspace that is
@@ -291,11 +302,11 @@ func TestScheduleMissedAfterSleep(t *testing.T) {
 	}
 	// Run it: the CLI, a view-only device and another Termote cannot
 	for _, as := range []string{"socket", "view", "bridge", "bridge-full:session"} {
-		if code, _ := s.do(as, http.MethodPost, schedulesRoute+"/"+id+"/missed", map[string]any{"action": "run"}); code != http.StatusForbidden {
+		if code, _ := s.do(as, http.MethodPost, schedulesRoute+"/"+id+"/missed", s.missedBody(id, "run")); code != http.StatusForbidden {
 			t.Errorf("%s ran it: %d", as, code)
 		}
 	}
-	code, out := s.do("full", http.MethodPost, schedulesRoute+"/"+id+"/missed", map[string]any{"action": "run"})
+	code, out := s.do("full", http.MethodPost, schedulesRoute+"/"+id+"/missed", s.missedBody(id, "run"))
 	if code != http.StatusOK {
 		t.Fatalf("run = %d %v", code, out)
 	}
@@ -306,21 +317,21 @@ func TestScheduleMissedAfterSleep(t *testing.T) {
 	if sc := s.sched(id); sc.Missed != nil || sc.PendingFire != nil {
 		t.Errorf("after run %+v", sc)
 	}
-	if code, out := s.do("full", http.MethodPost, schedulesRoute+"/"+id+"/missed", map[string]any{"action": "run"}); code != http.StatusConflict || out["code"] != "schedule_no_missed" {
+	if code, out := s.do("full", http.MethodPost, schedulesRoute+"/"+id+"/missed", s.missedBody(id, "run")); code != http.StatusConflict || out["code"] != "schedule_no_missed" {
 		t.Errorf("run again = %d %v", code, out)
 	}
 	// Skip: the write role is enough
 	s.round(utcAt(15, 30, 0))
-	if code, out := s.do("view", http.MethodPost, schedulesRoute+"/"+id+"/missed", map[string]any{"action": "skip"}); code != http.StatusForbidden {
+	if code, out := s.do("view", http.MethodPost, schedulesRoute+"/"+id+"/missed", s.missedBody(id, "skip")); code != http.StatusForbidden {
 		t.Errorf("view skipped = %d %v", code, out)
 	}
-	if code, out := s.do("socket", http.MethodPost, schedulesRoute+"/"+id+"/missed", map[string]any{"action": "skip"}); code != http.StatusOK {
+	if code, out := s.do("socket", http.MethodPost, schedulesRoute+"/"+id+"/missed", s.missedBody(id, "skip")); code != http.StatusOK {
 		t.Errorf("skip = %d %v", code, out)
 	}
 	if sc := s.sched(id); sc.Missed != nil || len(s.scheduleJobs(id)) != 1 {
 		t.Errorf("after skip %+v", sc)
 	}
-	if code, _ := s.do("full", http.MethodPost, schedulesRoute+"/"+id+"/missed", map[string]any{"action": "later"}); code != http.StatusBadRequest {
+	if code, _ := s.do("full", http.MethodPost, schedulesRoute+"/"+id+"/missed", s.missedBody(id, "later")); code != http.StatusBadRequest {
 		t.Errorf("bad action = %d", code)
 	}
 }
@@ -380,7 +391,7 @@ func TestScheduleRepoClosed(t *testing.T) {
 		t.Errorf("view %v", v)
 	}
 	// Running it needs the repository open
-	if code, out := s.do("full", http.MethodPost, schedulesRoute+"/"+id+"/missed", map[string]any{"action": "run"}); code != http.StatusConflict || out["code"] != "schedule_repo_closed" {
+	if code, out := s.do("full", http.MethodPost, schedulesRoute+"/"+id+"/missed", s.missedBody(id, "run")); code != http.StatusConflict || out["code"] != "schedule_repo_closed" {
 		t.Errorf("run = %d %v", code, out)
 	}
 	// Turned off or given another time while it is closed: no workspace
@@ -580,7 +591,7 @@ func TestScheduleOverlap(t *testing.T) {
 	}
 	// Running a missed run while one is to do is refused
 	s.round(utcAt(9, 30, 0))
-	if code, out := s.do("full", http.MethodPost, schedulesRoute+"/"+id+"/missed", map[string]any{"action": "run"}); code != http.StatusConflict || out["code"] != "schedule_overlap" {
+	if code, out := s.do("full", http.MethodPost, schedulesRoute+"/"+id+"/missed", s.missedBody(id, "run")); code != http.StatusConflict || out["code"] != "schedule_overlap" {
 		t.Errorf("run = %d %v", code, out)
 	}
 }
@@ -661,7 +672,7 @@ func TestScheduleStoreFormat(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, schedulesFile), newer, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	list, _, ro := st.list()
+	list, _, ro, _ := st.list()
 	if !ro || len(list) != 1 || list[0].Title != "B" {
 		t.Errorf("newer %v %v", list, ro)
 	}

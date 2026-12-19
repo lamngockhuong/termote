@@ -4,9 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const api = vi.hoisted(() => ({
   save: vi.fn(),
   preview: vi.fn(),
+  byId: vi.fn(),
 }))
 vi.mock('../hooks/use-schedules', () => ({
   saveSchedule: (...a: unknown[]) => api.save(...a),
+  scheduleById: (...a: unknown[]) => api.byId(...a),
 }))
 vi.mock('../hooks/use-mux-api', async (orig) => ({
   ...(await orig<typeof import('../hooks/use-mux-api')>()),
@@ -14,6 +16,7 @@ vi.mock('../hooks/use-mux-api', async (orig) => ({
 }))
 
 import {
+  REQUEST_TIMEOUT_MS,
   RequestError,
   type Schedule,
   type ScheduleProposal,
@@ -101,6 +104,7 @@ beforeEach(() => {
   })
   HTMLDialogElement.prototype.close = vi.fn()
   api.save.mockReset()
+  api.byId.mockReset()
   api.preview.mockReset()
   api.preview.mockResolvedValue(TIMES)
 })
@@ -328,6 +332,166 @@ describe('ScheduleEditSheet', () => {
       undefined,
     )
     await act(async () => {})
+  })
+
+  it('offers to keep the repository when its workspace closes while editing', async () => {
+    api.save.mockResolvedValue(SCHEDULE)
+    const props = {
+      source: { schedule: { ...SCHEDULE, workspace: 'w1' } },
+      canGrant: true,
+      readOnly: false,
+      onClose: vi.fn(),
+    }
+    const view = render(
+      <ScheduleEditSheet {...props} groups={GROUPS} named={NAMED} />,
+    )
+    expect(field('Workspace')).toHaveValue('w1')
+    expect(
+      screen.queryByRole('option', { name: 'Keep api (not open now)' }),
+    ).toBeNull()
+    const open = GROUPS.filter((g) => g.id !== 'w1')
+    view.rerender(<ScheduleEditSheet {...props} groups={open} named={open} />)
+    expect(field('Workspace')).toHaveValue('')
+    expect(
+      screen.getByRole('option', { name: 'Keep api (not open now)' }),
+    ).toBeInTheDocument()
+    fireEvent.click(save()!)
+    expect(api.save).toHaveBeenCalledWith(
+      expect.objectContaining({ workspace: '' }),
+      expect.objectContaining({ id: 's1' }),
+      undefined,
+    )
+    await act(async () => {})
+  })
+
+  it('keeps the draft when the schedule changed meanwhile, shows it as it is now, and saves over it once asked', async () => {
+    const now = {
+      ...SCHEDULE,
+      title: 'Nightly checks',
+      cron: '0 4 * * *',
+      enabled: true,
+      updated: 'u2',
+    }
+    api.byId.mockReturnValue(now)
+    api.save
+      .mockRejectedValueOnce(new RequestError(409, 'schedule_changed', 'x'))
+      .mockResolvedValueOnce(now)
+    const onClose = show({ source: { schedule: SCHEDULE } })
+    type('Title', 'Mine')
+    fireEvent.click(save()!)
+    await act(async () => {})
+    expect(api.byId).toHaveBeenCalledWith('s1')
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent(t('jobs.schedules.form.changed'))
+    expect(alert).toHaveTextContent('Nightly checks')
+    expect(alert).toHaveTextContent('0 4 * * *')
+    expect(alert).toHaveTextContent(t('jobs.schedules.form.changedOn'))
+    expect(field('Title')).toHaveValue('Mine')
+    expect(onClose).not.toHaveBeenCalled()
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: t('jobs.schedules.form.changedReplace'),
+      }),
+    )
+    expect(screen.queryByRole('alert')).toBeNull()
+    fireEvent.click(save()!)
+    expect(api.save).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: 'Mine', enabled: true }),
+      now,
+      undefined,
+    )
+    await act(async () => {})
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('tells a stale refusal plainly when the schedule read again is the same, or off', async () => {
+    api.byId.mockReturnValue({ ...SCHEDULE, enabled: false })
+    api.save.mockRejectedValue(new RequestError(409, 'schedule_changed', 'x'))
+    show({ source: { schedule: SCHEDULE } })
+    fireEvent.click(save()!)
+    await act(async () => {})
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      t('errors.schedule_changed'),
+    )
+    api.byId.mockReturnValue({ ...SCHEDULE, updated: 'u3' })
+    fireEvent.click(save()!)
+    await act(async () => {})
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      t('jobs.schedules.form.changedOff'),
+    )
+  })
+
+  it('closes nothing when a save ends after the sheet closed', async () => {
+    let done: (v: unknown) => void = () => {}
+    let fail: (e: unknown) => void = () => {}
+    api.save
+      .mockReturnValueOnce(
+        new Promise((r) => {
+          done = r
+        }),
+      )
+      .mockReturnValueOnce(
+        new Promise((_, r) => {
+          fail = r
+        }),
+      )
+    const onClose = vi.fn()
+    for (const end of [() => done(SCHEDULE), () => fail(new Error('x'))]) {
+      const view = render(
+        <ScheduleEditSheet
+          source={{ schedule: SCHEDULE }}
+          groups={GROUPS}
+          named={NAMED}
+          canGrant
+          readOnly={false}
+          onClose={onClose}
+        />,
+      )
+      fireEvent.click(save()!)
+      view.unmount()
+      await act(async () => end())
+    }
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('shows next runs only for the expression and zone they were read for', async () => {
+    show()
+    type('When (cron)', '0 9 * * *')
+    await wait()
+    expect(
+      screen.getByText(scheduleTime(TIMES[0], 'UTC', 'en')),
+    ).toBeInTheDocument()
+    type('Time zone', 'Asia/Tokyo')
+    expect(
+      screen.queryByText(scheduleTime(TIMES[0], 'Asia/Tokyo', 'en')),
+    ).toBeNull()
+    expect(
+      screen.getByText(t('jobs.schedules.form.previewLoading')),
+    ).toBeInTheDocument()
+    await wait()
+    expect(api.preview).toHaveBeenLastCalledWith(
+      '0 9 * * *',
+      'Asia/Tokyo',
+      expect.any(AbortSignal),
+    )
+  })
+
+  it('says the next runs could not be read when the server takes too long', async () => {
+    api.preview.mockImplementation(
+      (_c: string, _tz: string, signal: AbortSignal) =>
+        new Promise((_, reject) =>
+          signal.addEventListener('abort', () =>
+            reject(new DOMException('aborted', 'AbortError')),
+          ),
+        ),
+    )
+    show()
+    type('When (cron)', '0 9 * * *')
+    await wait()
+    await act(async () => {
+      vi.advanceTimersByTime(REQUEST_TIMEOUT_MS)
+    })
+    expect(screen.getByText(t('jobs.schedules.failed'))).toBeInTheDocument()
   })
 
   it('keeps a mode the new agent has, and resets one it lacks', () => {

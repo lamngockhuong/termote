@@ -48,6 +48,8 @@ func TestCronNext(t *testing.T) {
 		{"0 9 1-10 * */2", "2026-12-19 10:00", "2027-01-02 09:00"},
 		// a/n of day of week stops at Saturday, never Sunday as 7
 		{"0 9 * * 1/2", "2026-12-25 10:00", "2026-12-28 09:00"},
+		{"0 9 * * 7/2", "2026-12-25 10:00", "2026-12-26 09:00"},
+		{"0 9 * * 5-7", "2026-12-26 10:00", "2026-12-27 09:00"},
 		{"@daily", "2026-12-19 10:00", "2026-12-20 00:00"},
 		{"@HOURLY", "2026-12-19 10:00", "2026-12-19 11:00"},
 		{"0,30 8,20 * * *", "2026-12-19 08:30", "2026-12-19 20:00"},
@@ -138,6 +140,40 @@ func TestCronNextDST(t *testing.T) {
 	for i := 1; i < len(times); i++ {
 		if !times[i].After(times[i-1]) {
 			t.Errorf("not increasing: %v", times)
+		}
+	}
+}
+
+// time.Date moves a skipped wall time to the new offset in some zones
+// (Berlin: 02:30 as 03:30 summer time) and to the old one in others (New
+// York): either way the run comes at the jump, not months later
+func TestCronNextDSTZones(t *testing.T) {
+	for _, c := range []struct {
+		zone, expr string
+		from, want time.Time
+	}{
+		// 2026-03-29: 02:00 CET jumps to 03:00 CEST
+		{"Europe/Berlin", "30 2 * * *", time.Date(2026, 3, 28, 12, 0, 0, 0, time.UTC), time.Date(2026, 3, 29, 1, 0, 0, 0, time.UTC)},
+		{"Europe/Berlin", "*/15 2 * * *", time.Date(2026, 3, 28, 12, 0, 0, 0, time.UTC), time.Date(2026, 3, 29, 1, 0, 0, 0, time.UTC)},
+		// 2026-10-04: 02:00 jumps to 02:30 (+10:30 to +11)
+		{"Australia/Lord_Howe", "15 2 * * *", time.Date(2026, 10, 3, 12, 0, 0, 0, time.UTC), time.Date(2026, 10, 3, 15, 30, 0, 0, time.UTC)},
+	} {
+		loc, err := loadScheduleZone(c.zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		e, err := parseCron(c.expr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		runs := e.nextN(c.from, loc, 2)
+		if len(runs) != 2 || !runs[0].Equal(c.want) {
+			t.Errorf("%s %q = %v, want %s", c.zone, c.expr, runs, c.want)
+			continue
+		}
+		// Once, and the next day as set
+		if d := runs[1].Sub(runs[0]); d < 20*time.Hour || d > 26*time.Hour {
+			t.Errorf("%s %q: then %s", c.zone, c.expr, runs[1])
 		}
 	}
 }

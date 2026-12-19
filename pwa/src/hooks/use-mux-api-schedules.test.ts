@@ -123,14 +123,19 @@ describe('schedule requests', () => {
 
   it('runs or skips a missed run', async () => {
     const sent = mockFetch({ schedule: SCHEDULE, job: 'j1' })
-    expect(await scheduleMissedAction('s1', 'run')).toEqual({
+    const seen = {
+      at: '2026-12-19T02:00:00Z',
+      count: 2,
+      reason: 'late' as const,
+    }
+    expect(await scheduleMissedAction('s1', 'run', seen)).toEqual({
       schedule: SCHEDULE,
       job: 'j1',
     })
     expect(sent[0]).toMatchObject({
       url: '/api/mux/schedules/s1/missed',
       method: 'POST',
-      body: { action: 'run' },
+      body: { action: 'run', at: seen.at, count: 2 },
     })
   })
 

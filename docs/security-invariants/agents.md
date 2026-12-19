@@ -2100,11 +2100,12 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     `approval.digest` is `templateDigest` of the rule `schedule-v1`, the title and `runDigest` of the job it
     makes (repository, prompt, kind, mode, worktree, setup). The fields are checked as a dispatched job's
     (`checkScheduleInput`: `parseRunInput`, no `approval`/`approvedFrom`, no `postReview`; the prompt not
-    empty, at most `agentMaxText`, unchanged by `cleanText`, not a shell escape, `run_prompt`; the cron
+    blank, at most `agentMaxText`, unchanged by `cleanText`, not a shell escape, `run_prompt`; the cron
     expression parsed and due at least once; an IANA time zone, never `Local`; the branch still valid
     with a run's `-yyyymmdd-hhmm`), and the kind one this server starts unattended (`run_unsupported`).
     `bypass` is allowed, with the PWA's warning that a worktree is no boundary. A `PUT` naming no
-    workspace keeps the schedule's repository; one that turns the schedule off skips the kind check.
+    workspace keeps the schedule's repository; the kind check follows the state it saves (`enabled` left
+    out keeps the schedule's own), so one kept off may name a kind this server does not start.
   - **A repository, never a workspace id.** The request names an open workspace; the server reads its
     repository's main checkout from the nester's cache (`workspaceMainRepo`, `schedule_no_repo`) and keeps
     that path, which never reaches a client (only its folder name, `repoLabel`, and the workspace open on
@@ -2112,11 +2113,14 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     before a linked worktree's), so a workspace tmux numbered again or another repository's never gets the
     run; with none open within the 2 minutes' grace, the run is missed as `repo_closed`.
   - **Runs.** The loop (every 30 s, wall clock) records a run due no more than 2 minutes ago as
-    `pendingFire {at, job, workspace}` under `schedules.lock`, then makes the job with that id
+    `pendingFire {at, job, missed}` under `schedules.lock`, then makes the job with that id
     (`createDerived`: a job with the id, or of the same template and time, is returned instead), then
     records `lastFire` and clears `pendingFire`; a server that stops between them makes that same job at
     its next round, in a workspace open on the repository then (never the id seen before: it waits 2
-    minutes after the start while repositories are looked up, then the run is missed as `repo_closed`).
+    minutes after the start while repositories are looked up, then the run is missed as `repo_closed`),
+    unless the job with that id, made by the schedule, is already in the ledger: then that is the run's.
+    A schedule's jobs are told by `createdBy` `schedule:<id>`, which the CLI cannot give a job it adds,
+    never by their run (`job set --no-run` takes that away).
     Whether a job of the schedule is busy is read under the same in-memory lock the missed route takes
     (`scheduleRun.fire`), so the loop and Run now never make two. `schedules.lock` is never held while the job ledger is called, nor the ledger's while
     this store is. A run found later than the grace (sleep, server off) makes no job: it is recorded as
@@ -2125,17 +2129,21 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     first skip in a row is pushed, every one audited. A run whose job cannot be made (a changed
     template's approval, a full ledger) is missed as `failed`. A disabled schedule makes none, and one
     turned on again, or given another time, owes none from before (`since`).
-  - **A missed run.** `POST .../missed {action}`: `run` takes `canGrant` and not `authMachine` (it starts
-    an approved mode) and refuses with `schedule_repo_closed`, `schedule_overlap`, `schedule_no_missed`
-    or an unapproved schedule (`run_none`); it makes the job through the same `pendingFire` path. `skip`
-    takes the write role. Never run on their own.
+  - **A missed run.** `POST .../missed {action, at, count}`: `at` and `count` are the missed entry the
+    user saw, and one the runner changed since is refused (`schedule_changed`). `run` takes `canGrant`
+    and not `authMachine` (it starts an approved mode) and refuses with `schedule_repo_closed`,
+    `schedule_overlap`, `schedule_no_missed` or an unapproved schedule (`run_none`); it makes the job
+    through the same `pendingFire` path. `skip` takes the write role, and is refused while Run now's job
+    is still to be made (`schedule_run_pending`). Never run on their own.
   - **Proposals.** `POST /api/mux/schedule-proposals` takes the local socket only (403 `cli_only` on TCP and
     the bridge, whoever signed in), checked as a schedule and its workspace a repository's, whose path
     the proposal keeps (never sent to a client): the form offers the workspace open on it now; the push names
     only the kind. A proposal never runs: the PWA shows it in the form for the user to edit and save
-    (`POST /api/mux/schedules` with its id, which removes it). Dismissing one takes the write role.
+    (`POST /api/mux/schedules` with its id, which removes it in the same write, or refuses with
+    `proposal_gone`: two tabs never make two schedules of it). Dismissing one takes the write role.
   - **Reads.** `GET /api/mux/schedules` and `/schedule-preview`: `crossSiteRejection`, `requireWriteRole`
-    (a view-only device never reads a prompt). `DELETE` a schedule: the write role and `updated`; its
+    (a view-only device never reads a prompt); a `schedules.json` that cannot be read is
+    `schedules_unreadable`, never an empty list. `DELETE` a schedule: the write role and `updated`; its
     jobs stay in the ledger. `machineRouteRe` matches none of these routes: a machine's schedules are its
     own browser's, and `termote agents --machine ... schedule` is refused.
   - **Alerts carry no prompt.** Push kinds `schedule_missed`, `schedule_skipped` and `schedule_proposed`
@@ -2145,5 +2153,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     `schedule_missed`, `schedule_skipped`, `schedule_missed_run`, `schedule_missed_skip`,
     `schedule_proposed`, `schedule_proposal_dismissed` (ids, digest, kind, mode; never a prompt).
   - **Time.** Cron fields are wall-clock times of the schedule's zone (`time/tzdata` is embedded, for
-    Windows); a time daylight saving skips runs once right after the jump (`cronWallTime`), never before
-    the time set, and a time it repeats runs once.
+    Windows); a time daylight saving skips runs at the jump (`cronWallTime`, whichever side of it
+    `time.Date` gives), never before the time set, every skipped time of that day and one due at the
+    jump together once; a time it repeats runs once. The staging files of `schedules.json` and
+    `jobs.json` are removed at the start under their lock, so another server's write is never cut short.

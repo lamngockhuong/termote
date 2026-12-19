@@ -67,7 +67,30 @@ export function OverviewSchedules({
   const [problem, setProblem] = useState<{ id: string; text: string } | null>(
     null,
   )
-  if (store.unavailable || !store.loaded) return null
+  if (store.unavailable) return null
+  const heading = (
+    <h4
+      id={titleId}
+      className="m-0 flex items-center gap-1.5 text-[12px] font-semibold text-fg-muted"
+    >
+      <CalendarClock size={14} aria-hidden="true" />
+      {t('jobs.schedules.title')}
+    </h4>
+  )
+  const readFailed = store.error && (
+    <p role="status" className="m-0 text-[12px] text-fg-muted">
+      {t('jobs.schedules.readFailed')}
+    </p>
+  )
+  // Never read yet: the first read's failure is told, with nothing to do
+  // until one succeeds
+  if (!store.loaded)
+    return store.error ? (
+      <section aria-labelledby={titleId} className="flex flex-col gap-2">
+        {heading}
+        {readFailed}
+      </section>
+    ) : null
 
   const visible = (workspace?: string) =>
     !workspace || !hiddenGroupIds.has(workspace)
@@ -299,13 +322,7 @@ export function OverviewSchedules({
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <h4
-          id={titleId}
-          className="m-0 flex items-center gap-1.5 text-[12px] font-semibold text-fg-muted"
-        >
-          <CalendarClock size={14} aria-hidden="true" />
-          {t('jobs.schedules.title')}
-        </h4>
+        {heading}
         <span className="flex-1" />
         {canWrite && (
           <Button size="sm" onClick={() => setEditing(null)}>
@@ -314,11 +331,7 @@ export function OverviewSchedules({
           </Button>
         )}
       </div>
-      {store.error && (
-        <p role="status" className="m-0 text-[12px] text-fg-muted">
-          {t('jobs.schedules.readFailed')}
-        </p>
-      )}
+      {readFailed}
       {store.readOnly && (
         <p className="m-0 text-[12px] text-fg-muted">
           {t('jobs.schedules.readOnly')}

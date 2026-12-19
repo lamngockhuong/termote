@@ -124,9 +124,9 @@ list; months and days by their three-letter names, Sunday as 0 or 7; both days r
 one; `@hourly`, `@daily`, `@weekly`, `@monthly` and `@yearly` (`server/cron_expr.go:15-33`,
 `server/cron_expr.go:71`). Times are wall-clock times of the schedule's zone. On the day daylight saving
 starts, a time the clock skips runs right after the jump, as cron does: 02:30 in New York runs at 03:00
-daylight time, never before the time set, and every skipped time of that day runs once there, with a
-run due at 03:00 itself. On the day it ends, a time the clock passes twice runs once
-(`server/cron_expr.go:189`, `:238`). The form
+daylight time, never before the time set. The skipped times of that day all fall on that one instant,
+so they run once together, with a run due at 03:00 itself: `*/15 2 * * *` runs once at 03:00, not four
+times. On the day it ends, a time the clock passes twice runs once (`server/cron_expr.go`, `cronWallTime`). The form
 previews the next five runs (`GET /api/mux/schedule-preview`, `server/schedule_routes.go:469`).
 
 ### Making and approving
@@ -136,7 +136,8 @@ Saving a schedule in the PWA approves it: only a browser signed in to this serve
 and the job it makes (`server/job_run.go:269`), so a change to its title, prompt, repository or run leaves
 its waiting jobs unapproved (a new time or time zone does not), and the dispatcher derives each job again from the schedule as it is before it starts it
 (`server/job_run.go:277`, `server/job_run.go:308-330`). Each run's job is titled `<title> <yyyy-mm-dd hh:mm>`
-and works on branch `<branch>-<yyyymmdd-hhmm>`, both in the schedule's zone; the prompt is the schedule's.
+in the schedule's zone; the prompt is the schedule's. Only a schedule with a worktree branch makes a
+worktree, on branch `<branch>-<yyyymmdd-hhmm>`; one without works in the workspace's checkout.
 An agent proposes one with `termote agents schedule propose`; the proposal waits 7 days in the Plan, where
 the user edits and saves it, or dismisses it (`server/schedule_proposal.go:19`).
 
@@ -158,13 +159,17 @@ Every 30 seconds the loop compares the wall clock with each schedule's next run 
 - A run found later than 2 minutes (the machine slept, the server was off) makes no job: it is recorded
   as missed (so are the runs before one still on time, which runs), folded with the missed runs before it (their count, the latest time), pushed and sent to the
   alert webhook without the prompt (`server/schedule_runner.go:246`). The Plan shows a banner with Run now
-  and Skip; Run now makes one job for the latest missed run (`server/schedule_routes.go:375`).
+  and Skip; Run now makes one job for the latest missed run (`server/schedule_routes.go:375`). Both name
+  the missed run the banner showed: one folded with a newer miss meanwhile is refused, and the Plan reads
+  it again.
 - A schedule turned off makes nothing; turned on again, or given another time, it owes no run from before.
   It can be turned off or changed while its repository is closed: a form that names no workspace keeps
   its repository.
 
 The Plan lists each schedule's jobs and points out the finished ones past the newest Keep, for the user to
-clean up (`job finish --remove-worktree`); nothing is removed on its own (`server/schedule_routes.go:98`).
+clean up: open the job, then remove its worktree from the workspace's worktrees in the PWA (the
+dispatcher started it, so `job finish --remove-worktree` from an agent's pane refuses it); nothing is
+removed on its own (`server/schedule_routes.go:98`).
 
 ## Permissions
 

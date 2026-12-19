@@ -303,7 +303,8 @@ it. Once approved, Termote starts the job itself when the machine has room: do n
 (refused with `job_dispatching` while Termote starts it); `job show <id>` says when it has an agent, then
 follow it with `wait --job <id>` like any other. A schedule makes such a job on a cron expression
 (`schedule propose`): propose one only when the user asks for a recurring job; it runs only once the user
-saved it in the PWA, each run's job titled with its date and time and its branch suffixed with it. At the start of a session, after each job reaches `review` and after
+saved it in the PWA, each run's job titled with its date and time and, when the schedule names a
+worktree branch, that branch suffixed with it. At the start of a session, after each job reaches `review` and after
 each `job finish`, pick the next job with `jobs --ready` (the user's jobs from the PWA too; `--mine` or
 `--workspace <id>` narrows it), highest priority first: `start --job` refuses a job that still waits on another. A job waiting on a failed or abandoned
 one is the user's call: ask with `ask add --job <id>`, never drop the dependency yourself. `--after` on a

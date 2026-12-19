@@ -257,6 +257,21 @@ describe('OverviewSchedules', () => {
     expect(screen.getByRole('switch')).toBeDisabled()
   })
 
+  it('tells a first read that failed, with nothing to change until one succeeds', () => {
+    const { container, unmount } = show({ loaded: false, error: false })
+    expect(container).toBeEmptyDOMElement()
+    unmount()
+    show({ loaded: false, error: true, schedules: [] })
+    expect(
+      screen.getByRole('heading', { name: t('jobs.schedules.title') }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      t('jobs.schedules.readFailed'),
+    )
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByText(t('jobs.schedules.userOnly'))).toBeNull()
+  })
+
   it('changes nothing of schedules a newer Termote saved', () => {
     show({
       readOnly: true,

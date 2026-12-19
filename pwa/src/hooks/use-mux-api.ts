@@ -5140,15 +5140,20 @@ export async function deleteSchedule(
   await templateRequest(`${schedulePath(id)}?${q}`, 'DELETE')
 }
 
-// Runs schedule id's missed run now, or drops it. Throws RequestError
-// (schedule_no_missed, schedule_repo_closed, schedule_overlap, run_none,
+// Runs schedule id's missed run now, or drops it: seen, the missed entry
+// as the user saw it (one changed since is refused, schedule_changed).
+// Throws RequestError (schedule_no_missed, schedule_repo_closed,
+// schedule_overlap, schedule_run_pending, run_none,
 // run_user_only).
 export async function scheduleMissedAction(
   id: string,
   action: 'run' | 'skip',
+  seen: ScheduleMissed,
 ): Promise<{ schedule: Schedule; job?: string }> {
   const res = await templateRequest(`${schedulePath(id)}/missed`, 'POST', {
     action,
+    at: seen.at,
+    count: seen.count,
   })
   return res.json()
 }

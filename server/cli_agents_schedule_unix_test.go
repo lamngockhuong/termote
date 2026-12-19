@@ -64,11 +64,27 @@ func TestAgentsScheduleCommands(t *testing.T) {
 	if len(l.Schedules) != 0 || len(l.Proposals) != 1 || l.Proposals[0].RepoLabel != "web" || l.Proposals[0].Run.Branch != "deps" {
 		t.Fatalf("listing %+v", l)
 	}
+	// A workspace named by its name, as by its id; an unknown name is refused
+	name := ""
+	for _, g := range snap.Groups {
+		if g.ID == "$1" {
+			name = g.Name
+		}
+	}
+	if name == "" || name == "$1" {
+		t.Fatalf("workspace name %q", name)
+	}
+	if err := tc.dispatch("agents", []string{"schedule", "propose", "--workspace", name, proposal}); err != nil {
+		t.Errorf("propose by name %q: %v", name, err)
+	}
+	if err := tc.dispatch("agents", []string{"schedule", "propose", "--workspace", "no-such-workspace", proposal}); err == nil {
+		t.Error("an unknown name was taken")
+	}
 	tc.stdout.Reset()
 	if err := tc.dispatch("agents", []string{"schedule", "list"}); err != nil {
 		t.Fatal(err)
 	}
-	if out := tc.stdout.String(); !strings.Contains(out, "No schedules") || !strings.Contains(out, "1 proposal(s)") {
+	if out := tc.stdout.String(); !strings.Contains(out, "No schedules") || !strings.Contains(out, "2 proposal(s)") {
 		t.Errorf("list:\n%s", out)
 	}
 	// A schedule the user made shows in the table

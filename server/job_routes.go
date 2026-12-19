@@ -631,7 +631,8 @@ func (a *agentAPI) newJob(r *http.Request, in jobInput) (job, error) {
 	}
 	if socket {
 		j.CreatedBy = "cli"
-		if by := clipJobText(in.CreatedBy, 128); by != "" {
+		// Never a schedule's: its jobs are told by who made them.
+		if by := clipJobText(in.CreatedBy, 128); by != "" && !strings.HasPrefix(by, scheduleSource+":") {
 			j.CreatedBy = by
 		}
 	}

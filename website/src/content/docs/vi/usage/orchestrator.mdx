@@ -278,13 +278,14 @@ termote agents schedule list
 termote agents schedule propose '{"title":"Nightly deps","cron":"0 3 * * *","timezone":"Asia/Ho_Chi_Minh","workspace":"<id>","prompt":"Update the dependencies","run":{"kind":"claude","mode":"plan","branch":"deps"}}'
 ```
 
-Mỗi lần chạy tạo một việc có tiêu đề kèm ngày giờ, trên nhánh `<branch>-<yyyymmdd-hhmm>`, trong một
-workspace đang mở repository đó; không workspace nào mở thì lần chạy bị lỡ. Khi việc của lần trước còn
+Mỗi lần chạy tạo một việc có tiêu đề kèm ngày giờ, trong một workspace đang mở repository đó; không
+workspace nào mở thì lần chạy bị lỡ. Lịch có đặt nhánh worktree thì mỗi lần chạy tạo worktree trên nhánh
+`<branch>-<yyyymmdd-hhmm>`; lịch không đặt nhánh thì làm ngay trong thư mục của workspace. Khi việc của lần trước còn
 chưa làm hoặc đang làm, lần chạy bị bỏ qua (việc đang chờ duyệt thì không tính). Một lần chạy trễ quá 2
 phút, vì máy ngủ hay Termote tắt, không tạo việc: lịch hiện lần đó là bị lỡ và báo cho bạn, bạn bấm
-**Chạy bù** hoặc **Bỏ qua**. Vào ngày bắt đầu giờ mùa hè, giờ mà đồng hồ nhảy qua sẽ chạy một lần ngay
-sau lúc đồng hồ nhảy, không bao giờ sớm hơn (02:30 chạy lúc 03:00); giờ lặp lại khi giờ mùa hè kết thúc
-chỉ chạy một lần. Danh sách chỉ ra
+**Chạy bù** hoặc **Bỏ qua**. Vào ngày bắt đầu giờ mùa hè, giờ mà đồng hồ nhảy qua sẽ chạy ngay
+sau lúc đồng hồ nhảy, không bao giờ sớm hơn (02:30 chạy lúc 03:00), và mọi giờ bị nhảy qua trong ngày đó
+gộp lại chạy một lần; giờ lặp lại khi giờ mùa hè kết thúc chỉ chạy một lần. Danh sách chỉ ra
 các việc đã xong vượt quá số việc lịch giữ lại, để bạn dọn.
 
 ## Câu hỏi chờ bạn

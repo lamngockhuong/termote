@@ -169,7 +169,11 @@ func (a *agentAPI) handleSchedules(w http.ResponseWriter, r *http.Request) {
 			writeJobError(w, errSchedulesUnavailable)
 			return
 		}
-		list, props, newer := a.schedules.list()
+		list, props, newer, err := a.schedules.list()
+		if err != nil {
+			writeJobError(w, err)
+			return
+		}
 		jobs, _ := a.jobs.jobs()
 		snap, _ := a.activity.lastSnapshot()
 		repos := a.groupRepos(snap, true)
@@ -198,7 +202,7 @@ func (a *agentAPI) handleSchedules(w http.ResponseWriter, r *http.Request) {
 			writeJobError(w, errSchedulesUnavailable)
 			return
 		}
-		sc, err := a.checkedSchedule(in.scheduleInput, "")
+		sc, err := a.checkedSchedule(in.scheduleInput, "", in.Enabled == nil || *in.Enabled)
 		if err != nil {
 			writeJobError(w, err)
 			return
@@ -213,10 +217,16 @@ func (a *agentAPI) handleSchedules(w http.ResponseWriter, r *http.Request) {
 			if len(f.Schedules) >= maxSchedules {
 				return errTooManySchedules
 			}
-			f.Schedules = append(f.Schedules, sc)
 			if in.Proposal != "" {
-				f.Proposals = slices.DeleteFunc(f.Proposals, func(p scheduleProposal) bool { return p.ID == in.Proposal })
+				// Once: a second tab saving the same proposal makes no
+				// second schedule. change drops the expired ones after op.
+				i := slices.IndexFunc(f.Proposals, func(p scheduleProposal) bool { return p.ID == in.Proposal })
+				if i < 0 || !now.Before(f.Proposals[i].Expires) {
+					return errProposalNotFound
+				}
+				f.Proposals = slices.Delete(f.Proposals, i, i+1)
 			}
+			f.Schedules = append(f.Schedules, sc)
 			return nil
 		})
 		if err != nil {
@@ -241,8 +251,9 @@ func (a *agentAPI) respondSchedule(w http.ResponseWriter, sc schedule) {
 // checkedSchedule is in as a schedule (no id, times or approval yet): its
 // fields checked, its repository read from the workspace it names (keep,
 // a changed schedule's own, when it names none: its repository may not be
-// open), and its agent, while it is on, one this server starts on its own.
-func (a *agentAPI) checkedSchedule(in scheduleInput, keep string) (schedule, error) {
+// open), and its agent, when it is to be on (enabled, what is saved), one
+// this server starts on its own.
+func (a *agentAPI) checkedSchedule(in scheduleInput, keep string, enabled bool) (schedule, error) {
 	c, err := checkScheduleInput(in)
 	if err != nil {
 		return schedule{}, err
@@ -254,7 +265,7 @@ func (a *agentAPI) checkedSchedule(in scheduleInput, keep string) (schedule, err
 	if repo == "" {
 		return schedule{}, errScheduleNoRepo
 	}
-	if (in.Enabled == nil || *in.Enabled) && !a.unattendedSupport(c.run.Kind).start {
+	if enabled && !a.unattendedSupport(c.run.Kind).start {
 		return schedule{}, errRunUnsupported
 	}
 	return schedule{Title: c.title, Cron: c.cron, Timezone: c.timezone, Repo: repo, RepoLabel: filepath.Base(repo),
@@ -341,7 +352,13 @@ func (a *agentAPI) handleSchedule(w http.ResponseWriter, r *http.Request) {
 		writeJobError(w, errScheduleNotFound)
 		return
 	}
-	next, err := a.checkedSchedule(in.scheduleInput, old.Repo)
+	// On or off as saved unless the request says: a schedule kept off may
+	// name an agent this server does not start.
+	enabled := old.Enabled
+	if in.Enabled != nil {
+		enabled = *in.Enabled
+	}
+	next, err := a.checkedSchedule(in.scheduleInput, old.Repo, enabled)
 	if err != nil {
 		writeJobError(w, err)
 		return
@@ -380,15 +397,18 @@ func (a *agentAPI) handleSchedule(w http.ResponseWriter, r *http.Request) {
 	a.respondSchedule(w, sc)
 }
 
-// handleScheduleMissed: POST {action: run|skip}. run makes the job of the
-// schedule's missed run now (canGrant: it starts an approved mode); skip
-// drops it.
+// handleScheduleMissed: POST {action: run|skip, at, count}. run makes the
+// job of the schedule's missed run now (canGrant: it starts an approved
+// mode); skip drops it. at and count are the missed entry the user saw: one
+// the runner changed since is refused, for the Plan to read again.
 func (a *agentAPI) handleScheduleMissed(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) || !requireWriteRole(w, r) {
 		return
 	}
 	var in struct {
 		Action string `json:"action"`
+		At     string `json:"at"`
+		Count  int    `json:"count"`
 	}
 	if !decodeJobBodyOnly(w, r, &in) {
 		return
@@ -396,6 +416,20 @@ func (a *agentAPI) handleScheduleMissed(w http.ResponseWriter, r *http.Request) 
 	if in.Action != "run" && in.Action != "skip" {
 		writeJobError(w, invalidSchedule("action is run or skip"))
 		return
+	}
+	if in.At == "" || in.Count < 1 {
+		writeJobError(w, invalidSchedule("at and count name the missed run"))
+		return
+	}
+	// seen: the missed entry is still the one the user saw
+	seen := func(m *scheduleMissed) error {
+		if m == nil {
+			return errScheduleNoMissed
+		}
+		if m.At.Format(time.RFC3339Nano) != in.At || m.Count != in.Count {
+			return errScheduleChanged
+		}
+		return nil
 	}
 	if in.Action == "run" && !userOnly(w, r) {
 		return
@@ -408,8 +442,13 @@ func (a *agentAPI) handleScheduleMissed(w http.ResponseWriter, r *http.Request) 
 	by, via := auditWho(r)
 	if in.Action == "skip" {
 		sc, err := a.schedules.update(id, "", func(cur *schedule) error {
-			if cur.Missed == nil {
-				return errScheduleNoMissed
+			if err := seen(cur.Missed); err != nil {
+				return err
+			}
+			if cur.PendingFire != nil && cur.PendingFire.Missed {
+				// Run now's job is still to be made: the next round makes
+				// it, so the run is not skipped.
+				return errScheduleRunPending
 			}
 			cur.Missed = nil
 			return nil
@@ -427,8 +466,8 @@ func (a *agentAPI) handleScheduleMissed(w http.ResponseWriter, r *http.Request) 
 		writeJobError(w, errScheduleNotFound)
 		return
 	}
-	if cur.Missed == nil {
-		writeJobError(w, errScheduleNoMissed)
+	if err := seen(cur.Missed); err != nil {
+		writeJobError(w, err)
 		return
 	}
 	if !cur.approved() {
@@ -451,8 +490,8 @@ func (a *agentAPI) handleScheduleMissed(w http.ResponseWriter, r *http.Request) 
 	}
 	var p schedulePending
 	_, err := a.schedules.update(id, "", func(s *schedule) error {
-		if s.Missed == nil {
-			return errScheduleNoMissed
+		if err := seen(s.Missed); err != nil {
+			return err
 		}
 		if s.PendingFire != nil || !s.approved() {
 			return errScheduleChanged
