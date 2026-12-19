@@ -149,7 +149,9 @@ starting with `tray`; its upstream PR is still to come, opened once the lines ha
 opening on a real machine, and its number is added here then), and the Windows tray menu's owner window fix (a
 menu set before the tray's window existed kept no owner, so no right click opened it for the rest of the run; a
 menu set while the tray started could be lost, and clearing a running tray's menu ended the app;
-wailsapp/wails#6727, `TestWailsTrayMenuWaitsForTheTrayWindow`). When
+wailsapp/wails#6727, `TestWailsTrayMenuWaitsForTheTrayWindow`), and the Windows menu command ID fix (every
+menu build numbered its rows from the same ID, so a command still queued for a rebuilt menu could run another row;
+wailsapp/wails#6728, `TestWailsMenuCommandIDsNeverRestart`). When
 moving to a new Wails version, rebase the commits it does not fix onto it, or drop the ones it fixes, and remove the
 replace once none is left: `TestWailsKeepsNoResponseBodies`, `TestWailsMatchesAppKeys` and
 `TestWailsTrayLinesReachTheLog` read the linked source.

@@ -33,9 +33,11 @@ require (
 // starting with "tray" (its PR on wailsapp/wails is still to come, once the
 // lines have caught a tray menu that stopped opening). One makes no Windows
 // tray popup before the tray's window exists, so a menu set early still opens
-// (wailsapp/wails#6726, its PR #6727). Drop each commit once
-// a Wails release has its fix, and this replace with the last;
-// TestWailsKeepsNoResponseBodies, TestWailsMatchesAppKeys,
-// TestWailsTrayLinesReachTheLog and TestWailsTrayMenuWaitsForTheTrayWindow
-// check the Wails source the build links.
-replace github.com/wailsapp/wails/v3 => github.com/lamngockhuong/wails/v3 v3.1.1-0.20261219050747-13a14f1feeaa
+// (wailsapp/wails#6726, its PR #6727). One gives Windows menu rows command
+// IDs no other build has, so a stale command runs no row
+// (wailsapp/wails#6728). Drop each commit once a Wails release has its fix,
+// and this replace with the last; TestWailsKeepsNoResponseBodies,
+// TestWailsMatchesAppKeys, TestWailsTrayLinesReachTheLog,
+// TestWailsTrayMenuWaitsForTheTrayWindow and
+// TestWailsMenuCommandIDsNeverRestart check the Wails source the build links.
+replace github.com/wailsapp/wails/v3 => github.com/lamngockhuong/wails/v3 v3.1.1-0.20261219063147-ac55af534225
