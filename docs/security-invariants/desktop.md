@@ -210,7 +210,10 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   in there (kept as `signedIn` in `settings.json` after any success, never cleared; a cookie file of the
   target from an earlier version counts too), a page's `{"auto": true}` answers `auto_signed_out` and runs
   nothing, and only `{"auto": true, "user": true}`, the page's "Pair automatically" button, pairs again,
-  so Log out, a revoke or a new password keeps its effect until the user asks. A script of the main frame
+  so Log out, a revoke or a new password keeps its effect until the user asks. Either first waits for an
+  attempt in flight on the target, then reads `/api/mux/devices` with the app's cookie (`SessionFull`): a full
+  session answers OK at once and mints nothing, so a sign-in screen that opened while the app paired itself
+  again after a new password goes on signed in (the server refuses to pair a browser already signed in). A script of the main frame
   holds the token and could send `user: true` too; accepted, since it can already use the proxy, and any
   process of the user can run `termote pair` (see agents.md). Per target and launch: one attempt in
   flight (a second request waits for its answer), a code minted at most once per 30 s and 3 times (the
