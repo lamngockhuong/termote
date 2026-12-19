@@ -422,9 +422,20 @@ func (p *Proxy) serveSignin(w http.ResponseWriter, r *http.Request) {
 // to, or when the user asked (user). Once it signed in there, a page that
 // shows the sign-in screen again gets auto_signed_out: a sign-out or a
 // revoke keeps its effect until the user presses "Pair automatically".
+//
+// The app may be signed in already: the page came to the sign-in screen
+// while the app was pairing itself again (a new password restarts Termote
+// and signs every device out, then the app pairs again). It waits for an
+// attempt in flight, and when the app's cookie is a full session it answers
+// OK without minting a code: the server refuses to pair a browser that is
+// signed in (409, as for a full device list).
 func (p *Proxy) autoSignin(r *http.Request, b *Backend, user bool) signinAnswer {
 	if p.AutoPair == nil {
 		return signinAnswer{Error: "failed"}
+	}
+	p.AutoPair.waitCall(r.Context(), b)
+	if SessionFull(r.Context(), b) == nil {
+		return signinAnswer{OK: true}
 	}
 	if !user && p.Settings != nil && p.Settings.SignedIn(b.Target) {
 		return signinAnswer{Error: "auto_signed_out"}

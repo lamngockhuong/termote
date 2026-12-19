@@ -235,7 +235,22 @@ func TestServeSigninAuto(t *testing.T) {
 	if st, a := post(`{"auto":true}`); st != 200 || !a.OK || signedIn != 1 || !p.Settings.SignedIn(b.Target) {
 		t.Fatalf("first run: %d %+v %d", st, a, signedIn)
 	}
-	// Signed in once: a mount no longer pairs, the user's press does.
+	// Still signed in (the screen opened while the app paired itself
+	// again): OK at once, for a mount and a press, minting nothing.
+	for _, body := range []string{`{"auto":true}`, `{"auto":true,"user":true}`} {
+		if _, a := post(body); !a.OK || f.runs.Load() != 1 {
+			t.Fatalf("still signed in, %s: %+v %d", body, a, f.runs.Load())
+		}
+	}
+	signedIn = 1
+	// Signed out: a mount no longer pairs, the user's press does.
+	signOut := func() {
+		t.Helper()
+		if err := b.Cookies.Update([]*http.Cookie{{Name: "termote_dev", MaxAge: -1}}); err != nil || b.Cookies.Header() != "" {
+			t.Fatalf("sign-out: %v %q", err, b.Cookies.Header())
+		}
+	}
+	signOut()
 	if _, a := post(`{"auto":true}`); a.Error != "auto_signed_out" || a.Target != "This computer" || f.runs.Load() != 1 {
 		t.Fatalf("after a sign-out: %+v", a)
 	}
@@ -280,5 +295,48 @@ func TestSettingsStore(t *testing.T) {
 	}
 	if err := s.MarkSignedIn(local); err != nil || !slices.Equal(s.Load().SignedIn, []string{wsl.ID, local.ID}) {
 		t.Fatalf("kept with a cookie file: %v %+v", err, s.Load())
+	}
+}
+
+// The sign-in screen that opens while the app pairs itself again (after a
+// new password) waits for that attempt, then goes on signed in, without a
+// code of its own.
+func TestServeSigninWaitsForPairAgain(t *testing.T) {
+	b := newFakeBackend(t, "serve")
+	p, h := newTestProxy(t, b)
+	p.Settings = NewSettingsStore(t.TempDir())
+	if err := p.Settings.MarkSignedIn(b.Target); err != nil {
+		t.Fatal(err)
+	}
+	release := make(chan struct{})
+	started := make(chan struct{}, 4)
+	f := &fakeRunner{on: func([]string) ([]byte, error) {
+		started <- struct{}{}
+		<-release
+		return pairAnswer(goodCode, "full", "native"), nil
+	}}
+	p.AutoPair = NewAutoPairer(f.run)
+	again := make(chan bool, 1)
+	go func() {
+		ok, _ := PairAgain(context.Background(), p.AutoPair, b)
+		again <- ok
+	}()
+	<-started
+	answer := make(chan string, 1)
+	go func() {
+		w := do(h, http.MethodPost, "/desktop/signin", strings.NewReader(`{"auto":true}`), withToken())
+		answer <- w.Body.String()
+	}()
+	select {
+	case got := <-answer:
+		t.Fatalf("answered before the attempt ended: %s", got)
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(release)
+	if got := <-answer; !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("mount: %s", got)
+	}
+	if !<-again || f.runs.Load() != 1 {
+		t.Fatalf("pair again: runs %d", f.runs.Load())
 	}
 }

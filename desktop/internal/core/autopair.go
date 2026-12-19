@@ -155,6 +155,23 @@ func (a *AutoPairer) Pair(ctx context.Context, b *Backend, user bool) signinAnsw
 	return ans
 }
 
+// waitCall waits for the attempt in flight on b's target, if any, or ctx.
+func (a *AutoPairer) waitCall(ctx context.Context, b *Backend) {
+	a.mu.Lock()
+	var c *autoCall
+	if st := a.state[b.Target.ID]; st != nil {
+		c = st.call
+	}
+	a.mu.Unlock()
+	if c == nil {
+		return
+	}
+	select {
+	case <-c.done:
+	case <-ctx.Done():
+	}
+}
+
 // autoPair mints a code on b's target and redeems it. minted reports that
 // the target made a code (it then waits there until used or expired).
 func autoPair(ctx context.Context, run Runner, b *Backend) (ans signinAnswer, minted bool) {
