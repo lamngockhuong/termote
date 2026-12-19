@@ -24,9 +24,12 @@ import (
 //   - every path an agent reads as its own config when it starts
 //     (prAgentConfigNames, at any depth: .claude/, .codex/, .opencode/,
 //     .mcp.json, opencode.json), as instructions (prAgentTextNames:
-//     CLAUDE.md, AGENTS.md, .agents/) or as its environment (prEnvName) is
-//     in the index with skip-worktree and never written to the disk, so the
-//     files are not there and git status shows nothing of them;
+//     CLAUDE.md, AGENTS.md, .agents/) or as its environment (prEnvName),
+//     and every file the user's shell hooks read when a shell starts or
+//     changes folder there (prShellHookPath: .envrc, .tool-versions,
+//     mise.toml, .nvmrc...), is in the index with skip-worktree and never
+//     written to the disk (prLeftOutPath), so the files are not there and
+//     git status shows nothing of them;
 //   - under ~/.termote/pr-worktrees/<repo>/pr-<n>-<head12>, a folder of its
 //     own: Claude Code reads a .mcp.json and OpenCode an opencode.json in
 //     the folders above the one they start in, so no folder between the
@@ -60,11 +63,71 @@ func prEnvName(name string) bool {
 	return n == ".env" || strings.HasPrefix(n, ".env.")
 }
 
-// prAgentConfigPath: one element of p (a "/"-separated path of the index)
-// is the name of an agent's config or instructions, or of an environment
-// file: the paths a review's checkout leaves out.
-func prAgentConfigPath(p string) bool {
-	for _, part := range strings.Split(p, "/") {
+// prShellHookNames are the files the user's shell hooks read from the
+// folder a shell starts in or changes to, and from the folders above it:
+// direnv's .envrc, mise's and asdf's config and version files, the version
+// files of nvm, fnm, pyenv, rbenv, jenv, goenv, tfenv and SDKMAN!, the
+// scripts zsh-autoenv sources, and the virtualenvs a shell plugin activates
+// (sourcing the activate script inside). The pane's shell opens in the
+// review's worktree before the agent runs, and the agent's own shell
+// (Claude Code's reads the user's shell config there) does the same: none
+// of the author's files may be there for a hook to load, trust or run.
+var prShellHookNames = []string{
+	".envrc", ".tool-versions", ".rtx.toml", ".miserc.toml", ".mise",
+	".nvmrc", ".node-version", ".python-version", ".ruby-version", ".java-version", ".go-version",
+	".terraform-version", ".sdkmanrc", ".autoenv.zsh", ".autoenv_leave.zsh", ".venv", "venv",
+}
+
+// prShellHookName: name is one of prShellHookNames, or mise's config:
+// mise.toml, .mise.toml, mise.local.toml, mise.<env>.toml and their dotted
+// forms.
+func prShellHookName(name string) bool {
+	n := strings.ToLower(name)
+	for _, h := range prShellHookNames {
+		if n == h {
+			return true
+		}
+	}
+	n = strings.TrimPrefix(n, ".")
+	return strings.HasPrefix(n, "mise.") && strings.HasSuffix(n, ".toml")
+}
+
+// prShellHookPath: parts (a path of the index, split) holds a shell hook's
+// file (prShellHookName) or mise's config in a folder: .config/mise/,
+// .config/mise.toml, mise/config.toml.
+func prShellHookPath(parts []string) bool {
+	for i, part := range parts {
+		if prShellHookName(part) {
+			return true
+		}
+		if i+1 == len(parts) {
+			break
+		}
+		next := strings.ToLower(parts[i+1])
+		switch strings.ToLower(part) {
+		case ".config":
+			if next == "mise" || strings.HasPrefix(next, "mise.") {
+				return true
+			}
+		case "mise":
+			if next == "config.toml" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// prLeftOutPath: p (a "/"-separated path of the index) is one a review's
+// checkout leaves out: an element of it is the name of an agent's config
+// or instructions or of an environment file, or it is a file a shell hook
+// reads (prShellHookPath).
+func prLeftOutPath(p string) bool {
+	parts := strings.Split(p, "/")
+	if prShellHookPath(parts) {
+		return true
+	}
+	for _, part := range parts {
 		if prEnvName(part) {
 			return true
 		}
@@ -123,7 +186,7 @@ func checkPRWorktreeParents(home, path string) error {
 }
 
 // addPRWorktree checks head out at path, a new detached worktree of repo,
-// without the agents' config. Nothing runs: hooks and filters off as for
+// without the agents' config nor the shell hooks' files (prLeftOutPath). Nothing runs: hooks and filters off as for
 // addWorktree, and the files are written by checkout-index from the index,
 // the config paths marked skip-worktree first.
 func addPRWorktree(ctx context.Context, git *gitRunner, repo gitRepoInfo, path, head string) error {
@@ -165,7 +228,7 @@ func checkoutPRWorktree(ctx context.Context, git *gitRunner, repo gitRepoInfo, p
 	}
 	var skip bytes.Buffer
 	for _, p := range strings.Split(string(out), "\x00") {
-		if p != "" && prAgentConfigPath(p) {
+		if p != "" && prLeftOutPath(p) {
 			skip.WriteString(p)
 			skip.WriteByte(0)
 		}

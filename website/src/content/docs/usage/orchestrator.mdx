@@ -300,8 +300,12 @@ only a browser signed in to this server can.
 Automation starts each review like any approved job. Termote fetches the pull request over https with
 your `gh`'s credential, checks the commit is the one the trigger saw, and checks it out detached in a
 worktree of its own under `~/.termote/pr-worktrees`, without the pull request's `.claude/`, `.codex/`,
-`.opencode/`, `.mcp.json`, `opencode.json`, `CLAUDE.md`, `AGENTS.md`, `.agents/` and `.env` files, and without your
-worktree setup (no `.env` is copied). Nothing of the pull request's title, description or comments is put in the
+`.opencode/`, `.mcp.json`, `opencode.json`, `CLAUDE.md`, `AGENTS.md`, `.agents/` and `.env` files, without the
+files your shell hooks read when a shell opens in a folder (`.envrc`, `.tool-versions`, `mise.toml`, `.mise/`,
+`.nvmrc`, `.node-version`, `.python-version` and the other version files, `.venv/`), and without your worktree
+setup (no `.env` is copied). The pane's shell opens in that folder before the agent starts, so direnv, mise,
+asdf, nvm or a virtualenv plugin finds none of the author's files there. The agent can still read them with
+`git show`. Nothing of the pull request's title, description or comments is put in the
 prompt. The agent never runs in bypass, nor in OpenCode's auto mode.
 
 What happens to the review: with **The agent posts it itself**, it posts with your `gh`. With **A draft

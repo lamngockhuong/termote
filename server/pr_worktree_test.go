@@ -9,16 +9,29 @@ import (
 	"testing"
 )
 
-func TestPRAgentConfigPath(t *testing.T) {
+func TestPRLeftOutPath(t *testing.T) {
 	for p, want := range map[string]bool{
 		".claude/settings.json": true, ".mcp.json": true, "a/b/.codex/config.toml": true, ".opencode/x": true,
 		"pkg/opencode.json": true, "opencode.jsonc": true, ".Claude/x": true, "main.go": false,
 		"docs/.mcp.json.md": false, "claude/x": false, "a.codex": false,
 		"CLAUDE.md": true, "pkg/claude.local.md": true, "AGENTS.md": true, "x/AGENTS.override.md": true,
 		".agents/skills/a/SKILL.md": true, "docs/CLAUDE.md.txt": false, "agents.go": false,
-		".env": true, "api/.env.local": true, ".ENV.production": true, ".envrc": false, "env.go": false,
+		".env": true, "api/.env.local": true, ".ENV.production": true, "env.go": false,
+		// The files the user's shell hooks read.
+		".envrc": true, "web/.envrc": true, ".tool-versions": true, ".nvmrc": true, "app/.node-version": true,
+		".python-version": true, ".ruby-version": true, ".java-version": true, ".go-version": true,
+		".terraform-version": true, ".sdkmanrc": true, ".rtx.toml": true, ".miserc.toml": true,
+		"mise.toml": true, ".mise.toml": true, "mise.local.toml": true, ".mise.local.toml": true,
+		"mise.production.toml": true, "Mise.TOML": true, ".mise/config.toml": true, "a/.mise/tasks/x": true,
+		".config/mise/config.toml": true, ".config/mise/conf.d/a.toml": true, ".config/mise.toml": true,
+		"mise/config.toml": true, "x/mise/config.toml": true, "config/mise.toml": true,
+		".autoenv.zsh": true, ".autoenv_leave.zsh": true,
+		".venv/bin/activate": true, "venv/bin/activate": true, "svc/.venv": true,
+		"mise/README.md": false, "mise.go": false, "mise.toml.md": false, "docs/mise.md": false,
+		".config/app.toml": false, ".config": false, "nvmrc": false, "pkg/venv.go": false,
+		".tool-versions.md": false, "venvs/x": false,
 	} {
-		if got := prAgentConfigPath(p); got != want {
+		if got := prLeftOutPath(p); got != want {
 			t.Errorf("%s: %v", p, got)
 		}
 	}
@@ -71,7 +84,10 @@ func TestPRWorktreePath(t *testing.T) {
 
 func TestAddPRWorktree(t *testing.T) {
 	main := newTestRepo(t)
-	for _, f := range []string{".claude/settings.json", ".mcp.json", "sub/.codex/config.toml", "sub/opencode.json", ".opencode/a", "main.go", "docs/.mcp.json.md"} {
+	// The agents' config, and what the user's shell hooks read (direnv,
+	// mise, nvm, a virtualenv's activate script).
+	hooks := []string{"." + "envrc", ".tool-versions", "mise.toml", ".config/mise/config.toml", "web/.nvmrc", ".venv/bin/activate"}
+	for _, f := range append([]string{".claude/settings.json", ".mcp.json", "sub/.codex/config.toml", "sub/opencode.json", ".opencode/a", "main.go", "docs/.mcp.json.md"}, hooks...) {
 		writeFile(t, filepath.Join(main, filepath.FromSlash(f)), "x\n")
 	}
 	gitT(t, main, "add", "-A")
@@ -93,7 +109,7 @@ func TestAddPRWorktree(t *testing.T) {
 			t.Errorf("%s missing: %v", f, err)
 		}
 	}
-	for _, f := range []string{".claude", ".mcp.json", "sub/.codex", "sub/opencode.json", ".opencode", secret} {
+	for _, f := range append([]string{".claude", ".mcp.json", "sub/.codex", "sub/opencode.json", ".opencode", secret}, hooks...) {
 		if _, err := os.Lstat(filepath.Join(path, filepath.FromSlash(f))); err == nil {
 			t.Errorf("%s checked out", f)
 		}
@@ -109,8 +125,14 @@ func TestAddPRWorktree(t *testing.T) {
 	}
 	// Even a hard reset by the agent leaves them out.
 	gitT(t, path, "reset", "-q", "--hard")
-	if _, err := os.Lstat(filepath.Join(path, ".mcp.json")); err == nil {
-		t.Error(".mcp.json after reset --hard")
+	for _, f := range []string{".mcp.json", hooks[0], "mise.toml"} {
+		if _, err := os.Lstat(filepath.Join(path, f)); err == nil {
+			t.Errorf("%s after reset --hard", f)
+		}
+	}
+	// The author's text stays readable as git show reads it.
+	if got := gitT(t, path, "show", "HEAD:mise.toml"); got != "x\n" {
+		t.Errorf("git show: %q", got)
 	}
 	wt := mustRepoInfo(t, newTestRoots(), path)
 	if err := removeWorktree(ctx, rr.git, wt, path); err != nil {

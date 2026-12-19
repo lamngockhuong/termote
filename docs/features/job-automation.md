@@ -208,14 +208,17 @@ for a workspace open on the repository; a server stopped in between makes the sa
 ### The review
 
 The job's prompt is the trigger's, then sentences of the server's own naming the pull request by number,
-repository and commit (`server/pr_trigger_store.go:310`). The dispatcher fetches the pull request over https
+repository and commit (`server/pr_trigger_store.go:331`). The dispatcher fetches the pull request over https
 with gh's credential only, checks the commit is the one the trigger saw (otherwise the job is abandoned and the
 same round is made again at the new head once it is quiet), and checks it out detached in a worktree of its own under
 `~/.termote/pr-worktrees`, without the agents' config files of the pull request (`.claude/`, `.codex/`,
 `.opencode/`, `.mcp.json`, `opencode.json`), its agents' instructions (`CLAUDE.md`, `AGENTS.md`, `.agents/`) and
-environment files (`.env`, `.env.*`), and without the workspace's setup, so no `.env` of the main checkout
-is there (`server/job_dispatch_pr.go:55`, `server/pr_worktree.go:16-35`, `server/pr_fetch.go`). The agent then
-starts as for any job, and a trust dialog waits for the user.
+environment files (`.env`, `.env.*`), without the files the user's shell hooks read (direnv's `.envrc`, mise's
+and asdf's `.tool-versions`, `mise.toml` and `.mise/`, `.nvmrc`, `.python-version` and the other version files,
+`.venv/`), and without the workspace's setup, so no `.env` of the main checkout is there
+(`server/job_dispatch_pr.go:60`, `server/pr_worktree.go:16-38`, `prLeftOutPath`, `server/pr_fetch.go`). The
+pane's shell opens in that folder before the agent runs, so a hook finds none of the author's files there. The
+agent then starts as for any job, and a trust dialog waits for the user.
 
 ### Posting the review
 

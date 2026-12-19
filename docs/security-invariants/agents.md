@@ -2211,8 +2211,22 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     checkout), the agents' config of the pull request (`.claude/`, `.codex/`, `.opencode/`, `.mcp.json`,
     `opencode.json`, `opencode.jsonc`), their instructions (`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`,
     `AGENTS.override.md`, `.agents/`) and its environment files (`.env`, `.env.*`, which Claude Code and OpenCode,
-    built on Bun, may read from the folder they start in), at any depth, kept out with skip-worktree, never
-    written and never shown as a change (the prompt names them, to read with `git show` as the author's text), under `~/.termote/pr-worktrees/<repo>/pr-<n>-<head12>`: Claude Code reads a `.mcp.json` and
+    built on Bun, may read from the folder they start in), and the files the user's shell hooks read when a shell
+    starts in or enters a folder (`prShellHookPath`: direnv's `.envrc`; mise's and asdf's `.tool-versions`,
+    `mise.toml`, `.mise.toml`, `mise.local.toml`, `mise.<env>.toml`, `.rtx.toml`, `.miserc.toml`, `.mise/`,
+    `.config/mise/`, `.config/mise.toml`, `mise/config.toml`; `.nvmrc`, `.node-version`, `.python-version`,
+    `.ruby-version`, `.java-version`, `.go-version`, `.terraform-version`, `.sdkmanrc`; zsh-autoenv's
+    `.autoenv.zsh` and `.autoenv_leave.zsh`; `.venv/` and `venv/`, whose activate script a shell plugin
+    sources), at any depth, kept out with skip-worktree (`prLeftOutPath`), never
+    written and never shown as a change (the prompt names them, to list with `git ls-files -t` and read with
+    `git show` as the author's text). The pane's shell opens in the worktree before the agent runs, and Claude
+    Code's shell reads the user's shell config there too, so a hook (direnv, mise, asdf, nvm, a virtualenv
+    plugin) finds none of the author's files to load, trust or run, on every backend. Starting the agent as the
+    pane's command instead of typing it into a shell was not taken: `NewGroup` opens a shell on every backend,
+    and the agent's own shell would still load the hooks in that folder. Accepted: a hook that reads a file
+    not listed (a `package.json` field, a `pyproject.toml`) or a user's hook trusting the whole home directory
+    is not covered; the agent itself may still run the author's code when it chooses to (a test, a build), under
+    its mode's own prompts. The worktree is under `~/.termote/pr-worktrees/<repo>/pr-<n>-<head12>`: Claude Code reads a `.mcp.json` and
     OpenCode an `opencode.json` in the folders above the one they start in (checked with Claude Code 2.1, Codex
     0.177 and OpenCode 2.3; Codex stops at the repository's root), so no folder between the home directory and
     the worktree may hold one of those names (409 `pr_worktree_parent`). A trust or folder dialog is never

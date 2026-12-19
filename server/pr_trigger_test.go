@@ -175,6 +175,12 @@ func TestPRTriggerMakesReviewJobs(t *testing.T) {
 		!strings.Contains(j.Prompt, "ask add --job "+j.ID+" --review "+prReviewFile) {
 		t.Errorf("prompt %q", j.Prompt)
 	}
+	// The prompt names what the checkout left out, the shell hooks' files too.
+	for _, name := range []string{"AGENTS.md", ".envrc", ".tool-versions", "mise.toml", ".nvmrc", ".venv/", "git show HEAD:<path>"} {
+		if !strings.Contains(j.Prompt, name) {
+			t.Errorf("prompt does not name %s", name)
+		}
+	}
 	if !pt.agent.dispatchApproved(j) || checkPRRun(j.Run) != nil {
 		t.Error("the review job is not approved by its trigger")
 	}
