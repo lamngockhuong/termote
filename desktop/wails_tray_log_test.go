@@ -156,3 +156,32 @@ func TestWailsTrayLinesReachTheLog(t *testing.T) {
 		}
 	}
 }
+
+// The app sets the tray's menu again from refresh's goroutine as soon as it
+// starts, which can come before Wails made the tray's window. Wails v3.1.0
+// then built the popup with 0 as its owner and kept it for the whole run:
+// every right click failed (TrackPopupMenuEx, ERROR_INVALID_WINDOW_HANDLE)
+// while left clicks still worked. The fork go.mod links sets the tray's impl
+// on the main thread in the call that runs it, makes no popup before the
+// window exists, and gives a popup rebuilt in place the current window.
+func TestWailsTrayMenuWaitsForTheTrayWindow(t *testing.T) {
+	requireStillV310(t, "the tray menu's owner window fix")
+	run := regexp.MustCompile(`InvokeSync\(func\(\) \{\s*s\.impl = newSystemTrayImpl\(s\)\s*s\.impl\.run\(\)\s*\}\)`)
+	if !run.MatchString(linkedWails(t, "systemtray.go")) {
+		t.Error("the linked Wails no longer sets the tray's impl on the main thread in the call that runs it")
+	}
+	src := linkedWails(t, "systemtray_windows.go")
+	start := strings.Index(src, "func (s *windowsSystemTray) updateMenu(")
+	if start < 0 {
+		t.Fatal("the linked Wails has no windowsSystemTray.updateMenu: update this test")
+	}
+	body := src[start:]
+	if end := strings.Index(body, "\n}\n"); end >= 0 {
+		body = body[:end]
+	}
+	for _, want := range []string{"if s.hwnd == 0 {", "s.menu.parent = s.hwnd"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the linked Wails' tray updateMenu no longer has %q: a popup can be owned by no window", want)
+		}
+	}
+}
