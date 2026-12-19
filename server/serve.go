@@ -761,7 +761,11 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 			log.Printf("schedules disabled: %v", err)
 		} else {
 			agent.schedules = sched
-			agent.runSources = map[string]runTemplateSource{scheduleSource: sched}
+			agent.runSources = map[string]runTemplateSource{scheduleSource: sched, prTriggerSource: prTriggerTemplates{sched}}
+			if agent.ci != nil {
+				agent.prTriggers = newPRTriggerRunner()
+				agent.prFetch = newPRFetcher(files.git, ghPathOf(agent.ci.gh))
+			}
 		}
 	}
 	tasks := registerTaskRoutes(mux, files, userTasks, agent.input)
@@ -1012,6 +1016,10 @@ func runServer(ctx context.Context, cfg serveConfig, m Mux, ln net.Listener) err
 	// Runs due make jobs for it; a run recorded and not made is made first
 	if agent.schedules != nil {
 		go agent.runSchedules(ctx)
+	}
+	// New pull requests and new heads of the triggers' repositories
+	if agent.prTriggers != nil {
+		go agent.runPRTriggers(ctx)
 	}
 	stopSystem := startSystemSampler(ctx, agent.system)
 	defer stopSystem()

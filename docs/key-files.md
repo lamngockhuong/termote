@@ -647,6 +647,14 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/schedule_routes.go`                       | `/api/mux/schedules*`, `/api/mux/schedule-preview`                  |
 | `server/schedule_proposal.go`                     | `/api/mux/schedule-proposals*`: an agent's proposal (socket only)   |
 | `server/cli_agents_schedule.go`                   | `termote agents schedule list`, `schedule propose`                  |
+| `server/pr_trigger_store.go`                      | Pull request triggers in `schedules.json`: input checks, prompt     |
+| `server/pr_trigger.go`                            | The triggers' loop: new pull requests, new heads, review jobs       |
+| `server/pr_trigger_routes.go`                     | `/api/mux/pr-triggers*`, authors read as GitHub ids                 |
+| `server/pr_trigger_gh.go`                         | The triggers' gh calls: open pull requests, users, the comment      |
+| `server/pr_fetch.go`                              | `prFetcher`: the only network git, https with gh's credential       |
+| `server/pr_worktree.go`                           | A review's detached worktree without the agents' config             |
+| `server/job_dispatch_pr.go`                       | The dispatcher's step for a review: fetch, worktree, undo, finish   |
+| `server/pr_review_post.go`                        | Posting a draft review the user approved, as a comment              |
 | `server/job_grants.go`                            | Grants to answer dialogs: made only from a signed-in browser        |
 | `server/job_pr.go`                                | A job's pull requests: summary, failing set, pins                   |
 | `server/gh_runner.go`                             | The only `gh` call: env, `--repo`, budget, error codes              |

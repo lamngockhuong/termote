@@ -1,10 +1,23 @@
 #!/usr/bin/env bash
-# A stand-in for the GitHub CLI, for pwa/e2e/job-ci.spec.ts and
-# job-issues.spec.ts: CI's E2E server runs with this directory first on its
-# PATH. It answers from the files the specs write in $E2E_GH_DIR and never
+# A stand-in for the GitHub CLI, for pwa/e2e/job-ci.spec.ts,
+# job-issues.spec.ts and pr-triggers.spec.ts: CI's E2E servers run with
+# this directory first on their PATH. It answers from the files the specs write in $E2E_GH_DIR and never
 # reaches GitHub: without that dir, or for a call it does not know, it fails.
 # It applies no --jq filter: the files hold what the filter would print.
+# With E2E_GH_SIGNED_IN set (the server with sign-in, which other specs
+# share), it answers every call as a gh without a login does, the runner's
+# own gh among them, until that file exists: pr-triggers.spec.ts makes it
+# for its own run only.
 set -u
+signed="${E2E_GH_SIGNED_IN:-}"
+if [ -n "$signed" ] && [ ! -e "$signed" ]; then
+  if [ "${1:-} ${2:-}" = "auth status" ]; then
+    echo "You are not logged into any GitHub hosts. To log in, run: gh auth login" >&2
+    exit 1
+  fi
+  echo "To get started with GitHub CLI, please run:  gh auth login" >&2
+  exit 4
+fi
 dir="${E2E_GH_DIR:-}"
 if [ -z "$dir" ] || [ ! -d "$dir" ]; then
   echo "fake gh: no E2E_GH_DIR" >&2
@@ -49,6 +62,22 @@ case "${1:-} ${2:-}" in
     f="$dir/issues.json"
     if [ -f "$f" ]; then cat "$f"; else echo '[]'; fi
     exit 0
+    ;;
+  repos/*/*/pulls\?*)
+    # A pull request trigger's read of the open pull requests
+    f="$dir/pulls.json"
+    if [ -f "$f" ]; then cat "$f"; else echo '[]'; fi
+    exit 0
+    ;;
+  users/*)
+    # A trigger's author, read by login when the trigger is saved
+    f="$dir/user-${4#users/}.json"
+    if [ -f "$f" ]; then
+      cat "$f"
+      exit 0
+    fi
+    echo "gh: Not Found (HTTP 404)" >&2
+    exit 1
     ;;
   repos/*/*/issues/*)
     f="$dir/issue-${4##*/}.json"

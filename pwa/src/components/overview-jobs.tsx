@@ -45,6 +45,7 @@ import {
 } from './job-workspace-filter'
 import { OrchestratorSetupSheet } from './orchestrator-setup-sheet'
 import { OverviewAsks } from './overview-asks'
+import { OverviewPRTriggers } from './overview-pr-triggers'
 import { OverviewSchedules } from './overview-schedules'
 import { ScheduleMissedBanners } from './schedule-missed-banners'
 import { Button, FOCUS_RING, IconButton } from './ui/button'
@@ -756,15 +757,24 @@ export function OverviewJobs({
             )}
           </div>
         )}
-        {/* This server's own schedules: never a machine's, whose Plan this
-          may be, and none on a view-only device, which may not read them */}
+        {/* This server's own schedules and pull request triggers: never a
+          machine's, whose Plan this may be, and none on a view-only device,
+          which may not read them */}
         {!readOnly && currentMachine() === '' && (
-          <OverviewSchedules
-            groups={pickable}
-            named={named}
-            hiddenGroupIds={hiddenGroupIds}
-            onOpenJob={canWrite ? openJob : undefined}
-          />
+          <>
+            <OverviewSchedules
+              groups={pickable}
+              named={named}
+              hiddenGroupIds={hiddenGroupIds}
+              onOpenJob={canWrite ? openJob : undefined}
+            />
+            <OverviewPRTriggers
+              groups={pickable}
+              named={named}
+              hiddenGroupIds={hiddenGroupIds}
+              onOpenJob={canWrite ? openJob : undefined}
+            />
+          </>
         )}
       </div>
       {wide &&

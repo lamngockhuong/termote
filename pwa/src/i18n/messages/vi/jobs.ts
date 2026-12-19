@@ -394,6 +394,10 @@ export default {
   'jobs.asks.review.changed':
     'Các file này đã đổi từ khi agent hỏi: {files}. Hãy đọc lại; agent sẽ hỏi lại về bản mới',
   'jobs.asks.review.approve': 'Duyệt',
+  'jobs.asks.review.posted':
+    'Termote đã đăng bản review thành bình luận trên pull request',
+  'jobs.asks.review.notPosted':
+    'Termote chưa đăng bản review lên pull request: {reason}',
   'jobs.asks.review.changes': 'Cần sửa',
   'jobs.asks.review.onMachine': 'Mở Termote của chính máy này để đọc các file',
   'jobs.asks.review.signIn':
@@ -433,6 +437,9 @@ export default {
   'jobs.run.starting': 'Termote đang khởi động agent của việc này',
   'jobs.run.dialogClosed':
     'Termote đã dừng vì hộp thoại tin cậy của agent bị đóng. Bấm Thử lại để khởi động lại',
+  'jobs.run.pr': 'Review pull request #{number} của {repo} tại',
+  'jobs.run.prMoved':
+    'Đã bỏ: có commit mới trước khi lượt review bắt đầu. Lượt sau sẽ review các commit đó',
   'jobs.run.tabLeft':
     'Termote đã dừng: tab mở cho lần khởi động thất bại có thể vẫn còn, và Termote không phân biệt được nó với tab khác. Xem lại các tab rồi bấm Thử lại',
   'jobs.run.worktreeLeft':
@@ -545,4 +552,86 @@ export default {
   'jobs.schedules.form.changedOn': 'đang bật',
   'jobs.schedules.form.changedOff': 'đang tắt',
   'jobs.schedules.form.changedReplace': 'Lần lưu tới ghi bản của tôi đè lên',
+  'jobs.prTriggers.title': 'Review pull request',
+  'jobs.prTriggers.new': 'Thêm trigger',
+  'jobs.prTriggers.none':
+    'Chưa có trigger nào. Mỗi trigger thêm một việc review cho từng pull request mới của các tác giả bạn chọn',
+  'jobs.prTriggers.readFailed': 'Không đọc lại được các trigger',
+  'jobs.prTriggers.readOnly':
+    'Một bản Termote mới hơn đã lưu các trigger: ở đây chỉ đọc được, không sửa được',
+  'jobs.prTriggers.userOnly':
+    'Chỉ trình duyệt đã đăng nhập vào máy chủ này bằng mật khẩu mới lưu hoặc bật được trigger',
+  'jobs.prTriggers.failed': 'Không kết nối được máy chủ',
+  'jobs.prTriggers.authors': 'Tác giả: {logins}',
+  'jobs.prTriggers.postAgent': 'agent tự đăng',
+  'jobs.prTriggers.postDraft': 'bản nháp Termote đăng sau khi bạn duyệt',
+  'jobs.prTriggers.switch': 'Review các pull request của {title}',
+  'jobs.prTriggers.editLabel': 'Sửa {title}',
+  'jobs.prTriggers.deleteLabel': 'Xoá {title}',
+  'jobs.prTriggers.off': 'Đang tắt: không thêm lượt review nào',
+  'jobs.prTriggers.lastPoll': 'Đã đọc pull request lúc {time}',
+  'jobs.prTriggers.notPolled': 'Chưa đọc pull request nào',
+  'jobs.prTriggers.error': 'Lần đọc gần nhất bị lỗi: {reason}',
+  'jobs.prTriggers.prs': 'Các pull request {title} đã review',
+  'jobs.prTriggers.pr': '#{number}',
+  'jobs.prTriggers.prRound': '#{number}, lượt {round}',
+  'jobs.prTriggers.waiting': 'việc của nó chờ một workspace của repository',
+  'jobs.prTriggers.jobGone': 'việc của nó đã bị xoá',
+  'jobs.prTriggers.repoClosed':
+    'Chưa mở workspace nào của {repo}: các lượt review chờ tới khi có một workspace được mở',
+  'jobs.prTriggers.unapproved':
+    'Bản hiện tại chưa được duyệt: hãy lưu lại để duyệt',
+  'jobs.prTriggers.unsupported':
+    'Máy chủ này không tự khởi động được agent của trigger',
+  'jobs.prTriggers.loosens': 'Chế độ của trigger nới quyền của agent',
+  'jobs.prTriggers.deleteTitle': 'Xoá trigger {title}?',
+  'jobs.prTriggers.deleteBody':
+    'Sẽ không thêm lượt review mới nào. Các việc trigger đã thêm vẫn còn trong Kế hoạch.',
+  'jobs.prTriggers.delete': 'Xoá',
+  'jobs.prTriggers.form.newTitle': 'Trigger pull request mới',
+  'jobs.prTriggers.form.editTitle': 'Sửa {title}',
+  'jobs.prTriggers.form.titleLabel': 'Tiêu đề',
+  'jobs.prTriggers.form.workspaceLabel': 'Workspace',
+  'jobs.prTriggers.form.workspacePick': 'Chọn một workspace đang mở',
+  'jobs.prTriggers.form.workspaceKeep': 'Giữ {repo} (hiện chưa mở)',
+  'jobs.prTriggers.form.workspaceHint':
+    'Một repository git trên GitHub. Termote đọc các pull request mới của nó bằng gh, và mỗi lượt review chạy trong worktree riêng, tại commit đã đọc.',
+  'jobs.prTriggers.form.authorsLabel': 'Tác giả',
+  'jobs.prTriggers.form.authorsHint':
+    'Các login GitHub, cách nhau bằng dấu phẩy hoặc khoảng trắng. Mỗi login được giữ theo id tài khoản: nếu sau này người khác lấy login đó thì cũng không khớp.',
+  'jobs.prTriggers.form.drafts': 'Review cả pull request nháp',
+  'jobs.prTriggers.form.rereview': 'Review lại khi có commit mới',
+  'jobs.prTriggers.form.quietLabel': 'Số phút chờ',
+  'jobs.prTriggers.form.roundsLabel': 'Số lượt tối đa',
+  'jobs.prTriggers.form.roundsHint':
+    'Lượt mới bắt đầu khi không có commit nào trong ngần ấy phút (từ 1 đến 1440) và lượt trước đã xong, tối đa ngần ấy lượt (từ 1 đến 20)',
+  'jobs.prTriggers.form.promptLabel': 'Prompt',
+  'jobs.prTriggers.form.promptHint':
+    'Termote thêm số pull request, commit của nó và cách đăng bản review',
+  'jobs.prTriggers.form.kindLabel': 'Agent',
+  'jobs.prTriggers.form.modeLabel': 'Chế độ quyền',
+  'jobs.prTriggers.form.postLabel': 'Bản review',
+  'jobs.prTriggers.form.postDraft':
+    'Bản nháp bạn duyệt trước: Termote đăng nó thành bình luận',
+  'jobs.prTriggers.form.postAgent': 'Agent tự đăng',
+  'jobs.prTriggers.form.risk':
+    'Agent đọc code của tác giả pull request, và chạy code đó khi chạy test hay build. Bình luận của người ngoài nhóm bạn cũng tới được agent qua gh.',
+  'jobs.prTriggers.form.riskPost':
+    'Agent đăng bản review bằng chính quyền gh của bạn.',
+  'jobs.prTriggers.form.riskDraft':
+    'Agent ghi bản review vào TERMOTE_REVIEW.md; Termote chỉ đăng nó thành bình luận sau khi bạn duyệt.',
+  'jobs.prTriggers.form.approves':
+    'Lưu là duyệt: với mỗi pull request mới của các tác giả này, Termote thêm một việc và khởi động agent với prompt và chế độ này, khi Tự động đang bật.',
+  'jobs.prTriggers.form.invalid': 'Không hợp lệ: {reason}',
+  'jobs.prTriggers.form.noRepo':
+    'Trigger đọc pull request của một repository git: hãy chọn một workspace đang mở',
+  'jobs.prTriggers.form.authorsInvalid': 'Hãy nhập từ 1 đến 50 login GitHub',
+  'jobs.prTriggers.form.roundsInvalid':
+    'Số phút chờ là số nguyên từ 1 đến 1440, số lượt từ 1 đến 20',
+  'jobs.prTriggers.form.changed':
+    'Trigger này đã đổi trong lúc bạn sửa. Những gì bạn sửa vẫn còn; trigger hiện giờ như sau:',
+  'jobs.prTriggers.form.changedOn': 'đang bật',
+  'jobs.prTriggers.form.changedOff': 'đang tắt',
+  'jobs.prTriggers.form.changedReplace': 'Lần lưu tới ghi bản của tôi đè lên',
+  'jobs.prTriggers.form.save': 'Lưu và duyệt',
 } satisfies Translation<typeof en>

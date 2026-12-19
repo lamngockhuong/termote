@@ -70,6 +70,20 @@ func agentModeArgs(kind, mode string) ([]string, string, error) {
 	return append([]string(nil), flags...), mode, nil
 }
 
+// agentModesBypass are the modes that let the agent do anything without
+// asking: bypass by name, and OpenCode's auto, which approves whatever its
+// config does not deny.
+var agentModesBypass = map[string]map[string]bool{
+	"claude":   {"bypass": true},
+	"codex":    {"bypass": true},
+	"opencode": {"auto": true},
+}
+
+// modeBypasses: mode lets kind's agent do anything without asking.
+func modeBypasses(kind, mode string) bool {
+	return agentModesBypass[kind][mode]
+}
+
 // modeLoosens: mode lets kind's agent do more than it would unasked.
 func modeLoosens(kind, mode string) bool {
 	return agentModesLoosen[kind][mode]

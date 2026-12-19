@@ -518,12 +518,16 @@ func (a *worktreeAPI) handleRemove(w http.ResponseWriter, r *http.Request) {
 			// Before the teardown: the remove would be refused after it.
 			err = runsFromTree(*body.Path)
 		}
+		home, _ := os.UserHomeDir()
 		switch {
 		case errors.Is(err, errWorktreeNotGit):
 			// No main checkout to key a setup by: nothing to tear down.
 		case err != nil:
 			worktreeFailure(w, "remove worktree", err)
 			return
+		case inPRWorktrees(home, *body.Path):
+			// A pull request review's worktree holds the author's code: no
+			// command of the user's setup ever runs there.
 		default:
 			if t := a.setup.teardownTimeout(repo); t > 0 {
 				// Fails only on a writer without a connection (tests).

@@ -469,27 +469,54 @@ func (a *agentAPI) handleAskAnswer(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// A pull request trigger's draft, approved: the server posts it first,
+	// and records the answer only once it is posted, so a failure leaves
+	// the question open to approve again.
+	posted := ""
+	if q.Kind == askReview && choice == 1 {
+		if posted = a.postDraftReview(r.Context(), r, q); posted != "" && posted != reviewPosted {
+			writeJobError(w, newReviewNotPosted(posted))
+			return
+		}
+	}
 	saved, err := a.jobs.answerAsk(id, in.Updated, answer, choice, note, askVia(r))
 	if err != nil {
+		if posted != "" {
+			log.Printf("ask %s: the review was posted, its answer not recorded: %v", id, err)
+		}
 		writeJobError(w, err)
 		return
 	}
 	by, via := askWho(r)
 	// Never the answer's text
 	auditf("ask_answered", "ask", id, "by", by, "via", via)
-	a.answerDelivered(w, r, saved)
+	var extra map[string]any
+	if posted != "" {
+		extra = map[string]any{"reviewPost": posted}
+	}
+	a.answerDeliveredWith(w, r, saved, extra)
 }
 
 // answerDelivered tries to deliver the answer or dismissal just recorded
 // and answers the client: recorded, and whether it reached the agent now
 // (queued: into its queue) or waits for the deliverer.
 func (a *agentAPI) answerDelivered(w http.ResponseWriter, r *http.Request, saved ask) {
+	a.answerDeliveredWith(w, r, saved, nil)
+}
+
+// answerDeliveredWith is answerDelivered, extra's fields added to the
+// answer.
+func (a *agentAPI) answerDeliveredWith(w http.ResponseWriter, r *http.Request, saved ask, extra map[string]any) {
 	holdForLock(w)
 	d := a.deliverAsk(r.Context(), saved.ID, false)
 	if d.ask.ID == "" {
 		d.ask = saved
 	}
-	jsonOK(w, map[string]any{"ask": a.viewAsk(d.ask), "recorded": true, "delivered": d.delivered, "queued": d.queued})
+	out := map[string]any{"ask": a.viewAsk(d.ask), "recorded": true, "delivered": d.delivered, "queued": d.queued}
+	for k, v := range extra {
+		out[k] = v
+	}
+	jsonOK(w, out)
 }
 
 // askVia is where an answer or a dismissal came from, for the message the
