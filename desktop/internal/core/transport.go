@@ -45,13 +45,21 @@ var helpLineRe = regexp.MustCompile(`^Termote v([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-
 // command could be run, Old (with its Version) when that Termote predates
 // desktop-link, else Message, the first line the command wrote to stderr
 // (it names what is wrong: no Termote set up there, or no server running),
-// or what went wrong reading its greeting.
+// or what went wrong reading its greeting. NotRunning: a line of stderr
+// said the server is not running there (not always the first: wsl.exe may
+// warn first); Timeout: no greeting came within greetTimeout.
 type LinkError struct {
-	Missing bool
-	Old     bool
-	Version string
-	Message string
+	Missing    bool
+	Old        bool
+	NotRunning bool
+	Timeout    bool
+	Version    string
+	Message    string
 }
+
+// notRunningText is what desktop-link writes when no server holds the
+// socket (server/cli_desktop_link.go).
+const notRunningText = "is not running here"
 
 func (e *LinkError) Error() string {
 	switch {
@@ -118,6 +126,8 @@ type Link struct {
 	closed   bool
 	failedAt time.Time
 	failErr  error
+	// stopSpawn cancels the start waiting for its greeting, nil when none.
+	stopSpawn context.CancelFunc
 }
 
 // NewLink returns the link that runs argv (the target's
@@ -181,12 +191,17 @@ func (l *Link) Restart() {
 	}
 }
 
-// Close ends the session and the process with it; the link starts no more.
+// Close ends the session and the process with it, or the start waiting
+// for its greeting (wsl.exe of a target left behind would wait for up to
+// greetTimeout); the link starts no more.
 func (l *Link) Close() {
 	l.mu.Lock()
 	l.closed = true
-	s := l.sess
+	s, stop := l.sess, l.stopSpawn
 	l.mu.Unlock()
+	if stop != nil {
+		stop()
+	}
 	if s != nil {
 		s.Close()
 	}
@@ -206,9 +221,18 @@ func (l *Link) session(ctx context.Context, force bool) (*yamux.Session, error) 
 	case !force && failErr != nil && time.Since(failedAt) < l.retryAfter:
 		return nil, failErr
 	}
-	s, version, err := l.spawn(ctx)
+	sctx, stop := context.WithCancel(ctx)
+	l.mu.Lock()
+	l.stopSpawn = stop
+	l.mu.Unlock()
+	s, version, err := l.spawn(sctx)
+	stop()
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.stopSpawn = nil
+	if err != nil && l.closed {
+		return nil, ErrLinkClosed
+	}
 	if err != nil {
 		l.failedAt, l.failErr = time.Now(), err
 		return nil, err
@@ -256,14 +280,15 @@ func (l *Link) spawn(ctx context.Context) (*yamux.Session, string, error) {
 		line, err := br.ReadString('\n')
 		got <- greeting{line, err}
 	}()
-	fail := func(reason string) (*yamux.Session, string, error) {
+	fail := func(reason string, timeout bool) (*yamux.Session, string, error) {
 		_ = cmd.Process.Kill()
 		werr := cmd.Wait()
 		msg := stderr.firstLine()
 		if msg != "" {
 			reason = msg
 		}
-		return nil, "", &LinkError{Message: reason, Missing: l.Shell && shellMissing(werr, msg)}
+		return nil, "", &LinkError{Message: reason, Missing: l.Shell && shellMissing(werr, msg),
+			NotRunning: stderr.contains(notRunningText), Timeout: timeout}
 	}
 	timer := time.NewTimer(l.greetTimeout)
 	defer timer.Stop()
@@ -271,22 +296,23 @@ func (l *Link) spawn(ctx context.Context) (*yamux.Session, string, error) {
 	select {
 	case g = <-got:
 	case <-timer.C:
-		return fail("Termote did not answer")
+		return fail("Termote did not answer", true)
 	case <-ctx.Done():
-		return fail(ctx.Err().Error())
+		return fail(ctx.Err().Error(), false)
 	}
 	if g.err != nil || !strings.HasPrefix(g.line, linkGreeting) {
 		if v, ok := oldTermote(g.line); ok {
 			l.letEnd(cmd, stdout, br)
 			return nil, "", &LinkError{Old: true, Version: v}
 		}
-		return fail("termote desktop-link did not start")
+		return fail("termote desktop-link did not start", false)
 	}
-	version := strings.TrimSpace(strings.TrimPrefix(g.line, linkGreeting))
+	// Only a version is kept: it goes into the app's pages and log.
+	version := CleanVersion(strings.TrimSpace(strings.TrimPrefix(g.line, linkGreeting)))
 	conn := &stdioConn{r: br, w: stdin}
 	sess, err := yamux.Client(conn, linkConfig())
 	if err != nil {
-		return fail(err.Error())
+		return fail(err.Error(), false)
 	}
 	stopWait := l.stopWait
 	go func() {
@@ -379,6 +405,13 @@ func (t *tailBuffer) Write(p []byte) (int, error) {
 		t.b = append(t.b, p[:min(room, len(p))]...)
 	}
 	return len(p), nil
+}
+
+// contains reports whether text was written.
+func (t *tailBuffer) contains(text string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return strings.Contains(string(t.b), text)
 }
 
 // firstLine is the first line written that is not blank, without the

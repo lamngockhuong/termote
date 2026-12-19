@@ -300,6 +300,10 @@ type desktop struct {
 	// where no PWA loads; its end sends the window back to Termote.
 	pageUpdate atomic.Bool
 
+	// connect is the state of the current connection to the target, which
+	// the startup page shows.
+	connect *core.ConnectState
+
 	mu      sync.Mutex
 	backend *core.Backend
 	offline core.OfflineInfo
@@ -368,6 +372,7 @@ type desktop struct {
 func (d *desktop) run(files fs.FS) {
 	d.wins = newWindowSet()
 	d.wins.lang = d.lang
+	d.connect = core.NewConnectState()
 	d.renderers = newRendererWatch()
 	liveRenderers.Store(d.renderers)
 	d.proxy.Save = d.askSavePath
@@ -388,7 +393,7 @@ func (d *desktop) run(files fs.FS) {
 	d.proxy.AutoPair = core.NewAutoPairer(core.RunCommand)
 	d.proxy.OnSignedIn = func() {
 		d.feed.Wake()
-		go d.refresh()
+		d.refreshAsync()
 	}
 	d.proxy.Offline = d.offlineInfo
 	// The language the page chose last time speaks until the page says.
@@ -412,8 +417,10 @@ func (d *desktop) run(files fs.FS) {
 	d.installs = core.NewInstalls()
 	d.proxy.StartInstall, d.proxy.InstallStatus = d.startInstallFromPage, d.installStatus
 	d.proxy.Retry = func(*http.Request) error {
-		err := d.check(context.Background())
+		b, seq := d.beginConnect()
+		err := d.check(context.Background(), b, seq)
 		if err == nil {
+			d.connect.Finish(seq, nil)
 			// /desktop/retry sends the window back to "/" itself.
 			d.wins.setOffline(false)
 			d.applyTitle(d.mainID())
@@ -580,7 +587,7 @@ func (d *desktop) run(files fs.FS) {
 		}
 		// A link given before the app ran opens once its page loads.
 		go d.deliverLink(false)
-		go d.refresh()
+		d.refreshAsync()
 	})
 	// Another launch asks this copy to show its window, or to open a link
 	// (primary.go).
@@ -654,7 +661,7 @@ func (d *desktop) setTarget(t core.Target, reload bool) {
 			w.SetURL("/")
 		}
 		d.wins.endSwitch()
-		go d.refresh()
+		d.refreshAsync()
 	}
 }
 
@@ -708,14 +715,67 @@ func (d *desktop) pickTarget(first bool) {
 	dlg.Show()
 }
 
-// check starts the target's link and reports why it cannot; the offline page
-// tells it.
-func (d *desktop) check(ctx context.Context) error {
+// linkCheck starts b's link when it is not running and reports the
+// version it greeted with, or why it cannot; probeWSL tells when a WSL
+// distro answers. Tests replace them.
+var (
+	linkCheck = func(ctx context.Context, b *core.Backend) (string, error) {
+		if err := b.Link.Check(ctx); err != nil {
+			return "", err
+		}
+		return b.Link.Version(), nil
+	}
+	probeWSL = core.ProbeWSL
+)
+
+// beginConnect starts a new connection to the current target: the backend
+// and the connection's number, taken together where the refresh is asked,
+// before anything navigates.
+func (d *desktop) beginConnect() (*core.Backend, uint64) {
 	b := d.current()
 	if b == nil {
-		return errors.New("no target")
+		return nil, d.connect.Begin("", false)
 	}
-	err := b.Link.Check(ctx)
+	return b, d.connect.Begin(b.Target.ID, b.Target.Distro != "")
+}
+
+// refreshAsync refreshes the current target in the background.
+func (d *desktop) refreshAsync() {
+	b, seq := d.beginConnect()
+	go d.refresh(b, seq)
+}
+
+// refreshNow refreshes the current target and reports whether it was
+// reached.
+func (d *desktop) refreshNow() bool {
+	b, seq := d.beginConnect()
+	return d.refresh(b, seq)
+}
+
+// check starts b's link and reports why it cannot; the offline page tells
+// it, when b is still the target. For a WSL target, a probe of the distro
+// runs beside it, so the startup page sees WSL up before the server.
+func (d *desktop) check(ctx context.Context, b *core.Backend, seq uint64) error {
+	if b == nil {
+		err := errors.New("no target")
+		d.connect.Finish(seq, err)
+		return err
+	}
+	if b.Target.Distro != "" {
+		pctx, stop := context.WithCancel(ctx)
+		defer stop()
+		go func() {
+			if probeWSL(pctx, b.Target.Distro) == nil {
+				d.connect.WSLUp(seq)
+			}
+		}()
+	}
+	version, err := linkCheck(ctx, b)
+	if err == nil {
+		d.connect.Linked(seq, version)
+	} else {
+		d.connect.Finish(seq, err)
+	}
 	info := core.OfflineInfo{Target: b.Target.Label, Reached: err == nil}
 	var le *core.LinkError
 	if errors.As(err, &le) {
@@ -724,7 +784,9 @@ func (d *desktop) check(ctx context.Context) error {
 		info.Message = err.Error()
 	}
 	d.mu.Lock()
-	d.offline = info
+	if d.backend == b {
+		d.offline = info
+	}
 	d.mu.Unlock()
 	return err
 }
@@ -735,13 +797,17 @@ func (d *desktop) offlineInfo() core.OfflineInfo {
 	return d.offline
 }
 
-// refresh reaches the target: the offline page when it cannot, else the
-// server's version and its web mode in the menu. It reports whether the
-// target was reached.
-func (d *desktop) refresh() bool {
+// refresh reaches b, the target when seq began: the offline page when it
+// cannot, else the server's version and its web mode in the menu. It
+// reports whether b was reached. Once b is no longer the target, its result
+// changes nothing.
+func (d *desktop) refresh(b *core.Backend, seq uint64) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	if err := d.check(ctx); err != nil {
+	if err := d.check(ctx, b, seq); err != nil {
+		if d.current() != b {
+			return false
+		}
 		// No page counts there: the count shown would be stale.
 		go d.badge.Set(0)
 		// Nor do its agents keep this computer awake, or wait in the menu.
@@ -750,24 +816,30 @@ func (d *desktop) refresh() bool {
 		}
 		d.forgetWaiting()
 		// Nor are its web addresses offered.
-		d.setWebLinks(d.current(), "", "")
+		d.setWebLinks(b, "", "")
 		// The windows Go opened show what cannot be reached now.
 		d.closeWindows()
 		d.wins.setOffline(true)
 		d.applyTitle(d.mainID())
-		if w := d.mainWebview(); w != nil {
-			w.SetURL("/desktop/offline")
-		}
+		setMainURL(d, "/desktop/offline")
 		return false
 	}
-	b := d.current()
+	if d.current() != b {
+		return false
+	}
 	version := b.Link.Version()
 	var health struct {
 		Version string `json:"version"`
+		Backend string `json:"backend"`
+		Status  string `json:"status"`
 	}
-	if code, err := b.GetJSON(ctx, "/api/mux/health", &health); err == nil && code == 200 && health.Version != "" {
-		version = health.Version
+	if code, err := b.GetJSON(ctx, "/api/mux/health", &health); err == nil && code == 200 {
+		d.connect.Healthy(seq, health.Version, health.Backend, health.Status)
+		if v := core.CleanVersion(health.Version); v != "" {
+			version = v
+		}
 	}
+	d.connect.Finish(seq, nil)
 	d.mu.Lock()
 	d.version = version
 	d.mu.Unlock()
@@ -785,10 +857,18 @@ func (d *desktop) refresh() bool {
 	return true
 }
 
+// setMainURL sends the main window to url, when it is open; a test
+// replaces it.
+var setMainURL = func(d *desktop, url string) {
+	if w := d.mainWebview(); w != nil {
+		w.SetURL(url)
+	}
+}
+
 // backOnline sends the main window from the offline page back to Termote
 // once the event feed reached the target again, when the target is reached.
 func (d *desktop) backOnline() {
-	if !d.wins.isOffline() || !d.refresh() {
+	if !d.wins.isOffline() || !d.refreshNow() {
 		return
 	}
 	if w := d.mainWebview(); w != nil {
@@ -867,7 +947,7 @@ func (d *desktop) watchVersion() {
 		b.Link.Restart()
 		d.releases.Forget(b.Target)
 	}
-	d.refresh()
+	d.refreshNow()
 	if b != nil {
 		d.self.Seen(b.Target.ID, v)
 		d.restageBeside(b.Target, v)
@@ -1274,7 +1354,7 @@ func (d *desktop) updateDone(t core.Target, ok bool) {
 	}
 	b.Link.Restart()
 	d.watch.Set("")
-	reached := d.refresh()
+	reached := d.refreshNow()
 	d.mu.Lock()
 	v := d.version
 	d.mu.Unlock()
@@ -1582,7 +1662,7 @@ func (d *desktop) webOffWithAccess(hold *core.OpHold, release func(), t core.Tar
 	d.pageProgress(progressNone)
 	if done.Applied {
 		d.servers.ClearOp(t)
-		go d.refresh()
+		d.refreshAsync()
 	}
 	d.refreshWeb(context.Background())
 	if err != nil {
@@ -1716,7 +1796,7 @@ func (d *desktop) reload() {
 		d.wins.setOffline(false)
 		w.SetURL("/")
 	}
-	go d.refresh()
+	d.refreshAsync()
 }
 
 // showWindow brings the main window forward, hidden or not: a click on the

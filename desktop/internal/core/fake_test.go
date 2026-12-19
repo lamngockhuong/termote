@@ -49,6 +49,11 @@ func runFakeLink(mode string) {
 		fmt.Fprintln(os.Stderr, "")
 		fmt.Fprintln(os.Stderr, "[ERROR] the Termote server is not running here: dial unix: no such file")
 		os.Exit(1)
+	case "warn-fail":
+		// wsl.exe may warn before the link's own line.
+		fmt.Fprintln(os.Stderr, "wsl: a warning about the network")
+		fmt.Fprintln(os.Stderr, "[ERROR] the Termote server is not running here: dial unix: no such file")
+		os.Exit(1)
 	case "nogreet":
 		fmt.Println("hello")
 		os.Exit(0)
@@ -118,8 +123,11 @@ func runFakeLink(mode string) {
 		os.Exit(0)
 	}
 	version := "9.9.9"
-	if mode == "v2.38" {
+	switch mode {
+	case "v2.38":
 		version = "2.38.0"
+	case "bad-version":
+		version = "<b>9.9</b>"
 	}
 	fmt.Print(linkGreeting + version + "\n")
 	cfg := yamux.DefaultConfig()

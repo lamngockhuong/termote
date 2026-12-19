@@ -156,7 +156,7 @@ func (d *desktop) afterServerAction(t core.Target, action string, err error) {
 	if action == core.ActionStop {
 		d.servers.ClearOp(t)
 	}
-	go d.refresh()
+	d.refreshAsync()
 }
 
 // askServer asks the user, in a native dialog, to take action on t; false
@@ -281,7 +281,7 @@ func (d *desktop) applyStartOptions(ctx context.Context, c core.StartChange) (co
 	ans := core.StartOptionsAnswer{StartApplied: done}
 	if done.Applied {
 		d.servers.ClearOp(t)
-		go d.refresh()
+		d.refreshAsync()
 	}
 	if done.DevicesSignedOut {
 		ans.Paired, ans.PairError = d.pairAgain(context.WithoutCancel(ctx), t)

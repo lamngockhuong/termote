@@ -3,6 +3,7 @@
 package core
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"time"
@@ -70,4 +71,13 @@ func registryDistros() []string {
 		}
 	}
 	return ParseWSLList(text)
+}
+
+// ProbeWSL runs `true` in distro and reports whether it ran: once it has,
+// the WSL VM is up, whatever the link still waits for. argv only, its
+// console hidden as the link's.
+func ProbeWSL(ctx context.Context, distro string) error {
+	cmd := exec.CommandContext(ctx, "wsl.exe", "-d", distro, "-e", "true")
+	hideWindow(cmd)
+	return cmd.Run()
 }
