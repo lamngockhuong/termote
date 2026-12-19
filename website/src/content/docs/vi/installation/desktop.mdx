@@ -241,6 +241,10 @@ Cloudflare Tunnel. Bấm **Áp dụng và khởi động lại**:
    `restart` lưu tùy chọn rồi khởi động lại server mà không đăng ký lại service, nên service vẫn giữ `PATH` của
    shell của bạn.
 
+**Đặt mật khẩu mới** tự tạo một mật khẩu ngẫu nhiên (xem bằng `termote show-password`), hoặc dùng mật khẩu bạn
+gõ hai lần ở **Tự nhập**, ít nhất 8 ký tự. Ứng dụng chuyển mật khẩu bạn gõ cho Termote qua đầu vào chuẩn
+(`--password-stdin`), không bao giờ qua dòng lệnh, và không lưu nó ở đâu cả.
+
 Nếu server không trả lời với tùy chọn mới, ứng dụng khởi động lại nó với tùy chọn cũ và báo cho bạn. Mật khẩu
 mới hay tên đăng nhập mới đăng xuất mọi thiết bị đã ghép: ứng dụng tự ghép lại như khi bấm
 **Ghép cặp tự động**, còn các thiết bị khác cần `termote pair` lại. Với Termote quá cũ cho biểu mẫu này, ứng

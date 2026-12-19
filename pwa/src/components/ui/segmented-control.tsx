@@ -21,6 +21,8 @@ interface Props<T extends string> {
   // cards: a grid of framed tiles, a picture above the words, the selected
   // one outlined; segments by default
   variant?: 'segments' | 'chips' | 'swatches' | 'cards'
+  // Neither a click nor a key changes the value
+  disabled?: boolean
 }
 
 // A radio group drawn as a segmented button row. One tab stop for the group
@@ -32,6 +34,7 @@ export function SegmentedControl<T extends string>({
   onChange,
   className = '',
   variant = 'segments',
+  disabled = false,
 }: Props<T>) {
   const chips = variant === 'chips'
   const swatches = variant === 'swatches'
@@ -42,6 +45,7 @@ export function SegmentedControl<T extends string>({
   const hintId = useRowHintId()
 
   const onKeyDown = (e: KeyboardEvent) => {
+    if (disabled) return
     const last = options.length - 1
     const next = {
       ArrowRight: current >= last ? 0 : current + 1,
@@ -67,14 +71,15 @@ export function SegmentedControl<T extends string>({
       role="radiogroup"
       aria-label={label}
       aria-describedby={hintId}
+      aria-disabled={disabled || undefined}
       onKeyDown={onKeyDown}
-      className={
+      className={`${disabled ? 'opacity-60 ' : ''}${
         cards
           ? `grid grid-cols-2 gap-2 sm:grid-cols-4 ${className}`
           : chips || swatches
             ? `flex flex-wrap gap-2 ${className}`
             : `inline-flex gap-0.5 border border-border bg-bg p-0.5 rounded-control ui-native:border-0 ui-native:bg-[rgb(118_118_128/0.12)] dark:ui-native:bg-bg ${className}`
-      }
+      }`}
     >
       {options.map((o, i) => {
         const selected = i === current
@@ -89,6 +94,7 @@ export function SegmentedControl<T extends string>({
             aria-label={o.label}
             // With no match (an unknown value) the first option keeps the tab stop
             tabIndex={selected || (current === -1 && i === 0) ? 0 : -1}
+            disabled={disabled}
             onClick={() => onChange(o.value)}
             className={
               cards

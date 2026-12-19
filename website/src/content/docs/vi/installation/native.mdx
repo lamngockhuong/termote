@@ -128,7 +128,8 @@ nháp chưa lưu vẫn nằm ở `localhost`, và app đã cài phải được 
 
 2. **Tạo mật khẩu admin** ở lần đầu (hoặc khi có `--fresh`): gõ một mật khẩu, hoặc nhấn Enter để tự sinh. Mật
    khẩu chỉ được in ra một lần, và chỉ khi `start` chạy trong terminal: khi agent lập trình, script hay một pipe
-   chạy nó, `start` chỉ in tên đăng nhập. Về sau `termote show-password` sẽ hiện lại.
+   chạy nó, `start` chỉ in tên đăng nhập. Về sau `termote show-password` sẽ hiện lại. Khi không có terminal,
+   `--password-stdin` lấy mật khẩu từ dòng đầu tiên của đầu vào chuẩn (ít nhất 8 ký tự), như ứng dụng desktop vẫn làm.
 
 3. **Kiểm tra cổng và Tailscale trước.** Nếu có bước nào lỗi, server đang chạy vẫn được giữ nguyên, nên một lần gõ
    sai không cắt mất kết nối mà bạn có thể đang dùng.
@@ -180,6 +181,7 @@ sẽ khởi động server y như lần trước. Muốn tắt một tùy chọn
 | `--allow-hc-no-auth`        | Bắt buộc khi dùng `--mux hc --no-auth`                                 |
 | `--user <name>`             | Tên đăng nhập (mặc định `admin`; dùng chung với container)             |
 | `--fresh`                   | Đặt mật khẩu mới                                                       |
+| `--password-stdin`          | Lấy mật khẩu mới từ dòng đầu của stdin (kèm luôn `--fresh`)            |
 
 ```bash
 termote start --lan                  # also reachable from the LAN (saved)

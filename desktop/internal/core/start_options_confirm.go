@@ -71,7 +71,10 @@ func StartConfirmText(lang, target string, p StartPreview) StartConfirm {
 	if next.Web && cur.Web && next.Port != cur.Port {
 		note("port", cur.Port, next.Port)
 	}
-	if p.Fresh {
+	switch {
+	case p.OwnPassword:
+		note("ownPassword")
+	case p.Fresh:
 		note("fresh")
 	}
 	for _, w := range next.Warnings {

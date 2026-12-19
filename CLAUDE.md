@@ -263,7 +263,8 @@ runs; refused with `--no-auth`, and in `container up` with `--lan`),
 `--allow-path <dir>`/`--remove-path <dir>` (repeatable; a Place in Files, refused at or above home,
 `~/.ssh`, `~/.gnupg`, Termote's dirs or a git dir; `container up` keeps its own list and mounts it),
 `--allow-herdr-no-auth`, `--allow-hc-no-auth`, `--user <name>` (default `admin`, shared with the container; the
-password is not: each has its own), `--fresh` (a new password for that side only), `--dry-run [--json]` (every check up to where
+password is not: each has its own), `--fresh` (a new password for that side only), `--password-stdin` (`start`/`restart`:
+the new password is stdin's first line, at least 8 characters, never argv; implies `--fresh`; what the desktop app runs), `--dry-run [--json]` (every check up to where
 the running server would stop, Tailscale's without publishing; prints the options, `hasService`, `devicesWillSignOut` and `availableMuxes`, never a
 password, saves nothing; `restart --dry-run` too). `restart` takes the same options and saves them the same way, but never registers
 the service again (`planStart`/`stopAndSave` in `server/cli_start.go`); the desktop app changes options only through it.

@@ -74,12 +74,21 @@ func RunCommand(ctx context.Context, argv []string) ([]byte, error) {
 // bounds the wait for its output to close after it ended (exec.Cmd's
 // WaitDelay).
 func runCommand(ctx context.Context, argv, env []string, waitDelay time.Duration) ([]byte, error) {
+	return runCommandInput(ctx, argv, env, waitDelay, nil)
+}
+
+// runCommandInput is runCommand with stdin as the command's standard input
+// (nil: none).
+func runCommandInput(ctx context.Context, argv, env []string, waitDelay time.Duration, stdin []byte) ([]byte, error) {
 	if len(argv) == 0 {
 		return nil, errors.New("no command")
 	}
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	hideWindow(cmd)
 	cmd.Env, cmd.WaitDelay = env, waitDelay
+	if stdin != nil {
+		cmd.Stdin = bytes.NewReader(stdin)
+	}
 	stdout, stderr := &cappedBuffer{max: commandOutMax}, &cappedBuffer{max: commandOutMax}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	if err := cmd.Run(); err != nil {

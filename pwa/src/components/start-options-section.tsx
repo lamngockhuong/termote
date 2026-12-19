@@ -14,6 +14,7 @@ import {
 import { describeFields, RowHint } from './row-hint'
 import { SettingsCard } from './settings-card'
 import { Button, FOCUS_RING } from './ui/button'
+import { SegmentedControl } from './ui/segmented-control'
 import { Switch } from './ui/switch'
 
 const FIELD =
@@ -150,6 +151,34 @@ const LISTS = new Set<keyof Draft>([
 
 type Notice = { tone: 'status' | 'alert'; text: string } | null
 
+// The new password the user types instead of a generated one: kept out of
+// the draft, so it is never counted as a change of its own nor kept after
+// Apply. The app passes it to Termote on its CLI's standard input
+// (--password-stdin), never in the command line.
+interface PasswordDraft {
+  own: boolean
+  value: string
+  confirm: string
+}
+
+const NO_PASSWORD: PasswordDraft = { own: false, value: '', confirm: '' }
+
+// The fewest characters of a password typed here (server/cli_start.go
+// stdinPasswordMin, desktop/internal/core/start_options.go startPasswordMin)
+export const PASSWORD_MIN = 8
+
+// passwordProblem says why the typed password cannot be sent yet: fewer than
+// PASSWORD_MIN characters, or the two fields differ; null when it can (or
+// when a generated one is asked for)
+export function passwordProblem(
+  pw: PasswordDraft,
+): 'short' | 'mismatch' | null {
+  if (!pw.own) return null
+  if ([...pw.value].length < PASSWORD_MIN) return 'short'
+  if (pw.value !== pw.confirm) return 'mismatch'
+  return null
+}
+
 function RevertButton({
   label,
   onClick,
@@ -188,8 +217,7 @@ function Row({
   stack = false,
   wide = false,
   changed,
-  onRevert,
-  revertLabel,
+  revert,
   disabled,
   children,
 }: {
@@ -202,15 +230,19 @@ function Row({
   // wide: a text field, the whole width once it wraps under its name
   wide?: boolean
   changed: boolean
-  onRevert: () => void
-  revertLabel: string
+  // Left out for a row that is never a change of its own
+  revert?: { onClick: () => void; label: string }
   disabled: boolean
   children: ReactNode
 }) {
   const title =
     'text-[15px] text-fg ui-terminal:font-label ui-terminal:text-[13px]'
-  const revertButton = changed && (
-    <RevertButton label={revertLabel} onClick={onRevert} disabled={disabled} />
+  const revertButton = changed && revert && (
+    <RevertButton
+      label={revert.label}
+      onClick={revert.onClick}
+      disabled={disabled}
+    />
   )
   const hint = useRowHint({ hasHint: !!desc })
   const id = useId()
@@ -304,6 +336,14 @@ export function StartOptionsSection({
   const [draft, setDraft] = useState<Draft | null>(null)
   const [working, setWorking] = useState(false)
   const [notice, setNotice] = useState<Notice>(null)
+  const [pw, setPw] = useState<PasswordDraft>(NO_PASSWORD)
+  const fresh = draft?.fresh ?? false
+
+  // Turning "Set a new password" off, by its switch, its revert button,
+  // Reset or a reload after Apply, forgets the typed password
+  useEffect(() => {
+    if (!fresh) setPw(NO_PASSWORD)
+  }, [fresh])
 
   const load = useCallback(async () => {
     const r = await fetchStartOptions()
@@ -388,6 +428,8 @@ export function StartOptionsSection({
       case 'cancelled':
         return
       case 'done':
+        // Set now: forgotten even when the options cannot be read again
+        setPw(NO_PASSWORD)
         setNotice({
           tone: res.devicesSignedOut && !res.paired ? 'alert' : 'status',
           text: !res.devicesSignedOut
@@ -411,12 +453,14 @@ export function StartOptionsSection({
 
   const dirty = dirtyFields(o, draft)
   const base = draftOf(o)
-  const revert = (k: keyof Draft) => () => set(k, base[k])
+  const revertField = (k: keyof Draft) => () => set(k, base[k])
   const rowProps = (k: keyof Draft, label: string) => ({
     label,
     changed: dirty.has(k),
-    onRevert: revert(k),
-    revertLabel: t('settings.options.revert', { label }),
+    revert: {
+      onClick: revertField(k),
+      label: t('settings.options.revert', { label }),
+    },
     disabled: busy,
   })
   // What Termote refuses together (server/cli_start.go, cloudflare.go):
@@ -431,6 +475,11 @@ export function StartOptionsSection({
   const noWeb = !draft.web
   const noAuthHeld = !draft.noAuth && draft.cloudflare.trim() !== ''
   const badPort = change === null
+  // Sign-in off has no password to set: the typed one is not offered
+  const ownPassword = draft.fresh && !draft.noAuth && pw.own
+  const pwProblem = ownPassword ? passwordProblem(pw) : null
+  const toSend =
+    change && ownPassword ? { ...change, password: pw.value } : change
 
   return (
     <div className="flex flex-col gap-4 pt-4">
@@ -685,6 +734,91 @@ export function StartOptionsSection({
             disabled={busy}
           />
         </Row>
+        {draft.fresh && !draft.noAuth && (
+          <Row
+            label={t('settings.options.passwordMode')}
+            desc={
+              pw.own ? undefined : t('settings.options.passwordGeneratedHint')
+            }
+            changed={false}
+            disabled={busy}
+          >
+            <SegmentedControl
+              label={t('settings.options.passwordMode')}
+              value={pw.own ? 'own' : 'generate'}
+              disabled={busy}
+              onChange={(v) => {
+                // The mode already chosen keeps what was typed
+                if ((v === 'own') === pw.own) return
+                setPw({ ...NO_PASSWORD, own: v === 'own' })
+                setNotice(null)
+              }}
+              options={[
+                {
+                  value: 'generate',
+                  content: t('settings.options.passwordGenerate'),
+                },
+                { value: 'own', content: t('settings.options.passwordOwn') },
+              ]}
+            />
+          </Row>
+        )}
+        {ownPassword && (
+          <>
+            <Row
+              label={t('settings.options.password')}
+              htmlFor={`${id}-pw`}
+              wide
+              note={t('settings.options.passwordShort', { min: PASSWORD_MIN })}
+              changed={false}
+              disabled={busy}
+            >
+              <input
+                id={`${id}-pw`}
+                type="password"
+                autoComplete="new-password"
+                value={pw.value}
+                disabled={busy}
+                aria-invalid={
+                  (pw.value !== '' && pwProblem === 'short') || undefined
+                }
+                onChange={(e) => {
+                  setPw({ ...pw, value: e.target.value })
+                  setNotice(null)
+                }}
+                className={`${FIELD} w-full sm:w-64`}
+              />
+            </Row>
+            <Row
+              label={t('settings.options.passwordConfirm')}
+              htmlFor={`${id}-pw2`}
+              wide
+              warn={
+                pw.confirm !== '' && pwProblem === 'mismatch'
+                  ? t('settings.options.passwordMismatch')
+                  : undefined
+              }
+              changed={false}
+              disabled={busy}
+            >
+              <input
+                id={`${id}-pw2`}
+                type="password"
+                autoComplete="new-password"
+                value={pw.confirm}
+                disabled={busy}
+                aria-invalid={
+                  (pw.confirm !== '' && pwProblem === 'mismatch') || undefined
+                }
+                onChange={(e) => {
+                  setPw({ ...pw, confirm: e.target.value })
+                  setNotice(null)
+                }}
+                className={`${FIELD} w-full sm:w-64`}
+              />
+            </Row>
+          </>
+        )}
       </SettingsCard>
       {(dirty.size > 0 || working || notice) && (
         // Pinned to the bottom of the scrolled settings while the form shows,
@@ -721,10 +855,11 @@ export function StartOptionsSection({
               <Button
                 size="sm"
                 variant="primary"
-                disabled={busy || badPort}
-                // No change to send while the port is not a number (its row
-                // says so)
-                onClick={change ? () => void apply(change) : undefined}
+                disabled={busy || badPort || pwProblem !== null}
+                // No change to send while the port is not a number or the
+                // typed password is short or differs from its copy (their
+                // rows say so)
+                onClick={toSend ? () => void apply(toSend) : undefined}
               >
                 {working
                   ? t('settings.server.working')

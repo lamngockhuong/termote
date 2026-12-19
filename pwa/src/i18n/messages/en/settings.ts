@@ -128,6 +128,15 @@ export default {
   'settings.options.localUsersHint':
     'Their programs may connect from this computer, such as a reverse proxy. One per line.',
   'settings.options.fresh': 'Set a new password',
+  'settings.options.passwordMode': 'New password',
+  'settings.options.passwordGenerate': 'Generate one',
+  'settings.options.passwordOwn': 'Type my own',
+  'settings.options.passwordGeneratedHint':
+    'Termote makes a random one; see it with termote show-password.',
+  'settings.options.password': 'Password',
+  'settings.options.passwordConfirm': 'Type it again',
+  'settings.options.passwordShort': 'At least {min} characters.',
+  'settings.options.passwordMismatch': 'The two passwords differ.',
   'settings.options.apply': 'Apply and restart',
   'settings.options.pending_one': '{count} change not applied yet',
   'settings.options.pending_other': '{count} changes not applied yet',

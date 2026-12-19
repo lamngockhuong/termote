@@ -64,6 +64,10 @@ func TestProxyStartOptions(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"applied":true`) || !strings.Contains(w.Body.String(), `"paired":true`) || !got[1].Fresh {
 		t.Fatalf("apply: %d %s %+v", w.Code, w.Body, got)
 	}
+	w = do(h, http.MethodPost, "/desktop/start-options", body(`{"port":7700,"password":"my own secret"}`), withToken())
+	if w.Code != 200 || got[2].Password == nil || *got[2].Password != "my own secret" || strings.Contains(w.Body.String(), "my own secret") {
+		t.Fatalf("apply own password: %d %s %+v", w.Code, w.Body, got)
+	}
 	for _, b := range []string{`{"port":7700,"argv":["--lan"]}`, `{"port":"7700"}`, `{"port":7700} {}`, "{" + strings.Repeat(" ", startOptionsBodyMax) + "}", `nope`} {
 		if w := do(h, http.MethodPost, "/desktop/start-options", body(b), withToken()); w.Code != 400 {
 			t.Errorf("body %.40q: %d", b, w.Code)
@@ -149,7 +153,7 @@ func TestCLIContract(t *testing.T) {
 	every := StartChange{
 		Port: ptr(1), Web: ptr(false), LAN: ptr(true), NoAuth: ptr(true), Mux: ptr("hc"), Tailscale: ptr(""), Cloudflare: ptr(""),
 		ProxyClientHeader: ptr(""), AllowHerdrNoAuth: ptr(true), AllowHcNoAuth: ptr(true), User: ptr("u"),
-		AllowHosts: &[]string{"n"}, AllowPaths: &[]string{"/n"}, AllowLocalUsers: &[]string{"n"}, Fresh: true,
+		AllowHosts: &[]string{"n"}, AllowPaths: &[]string{"/n"}, AllowLocalUsers: &[]string{"n"}, Fresh: true, Password: ptr("12345678"),
 	}
 	cur := StartOptionsInfo{Tailscale: "t", Cloudflare: "c", ProxyClientHeader: "h", AllowHosts: []string{"o"}, AllowPaths: []string{"/o"}, AllowLocalUsers: []string{"o"}}
 	set := StartChange{Tailscale: ptr("t2"), Cloudflare: ptr("c2"), ProxyClientHeader: ptr("h2")}
@@ -211,6 +215,10 @@ func TestStartConfirmText(t *testing.T) {
 	}
 	next := cur
 	next.AllowPaths, next.Mux, next.Port, next.Warnings = []string{"/home/u/notes"}, "herdr", 7700, []string{"LAN access is on"}
+	own := StartConfirmText("en", "This computer", StartPreview{Current: cur, Next: cur, Fresh: true, OwnPassword: true, Password: "my own secret"})
+	if !strings.Contains(own.Message, "The password you typed") || strings.Contains(own.Message, "show-password") || strings.Contains(own.Message, "my own secret") {
+		t.Errorf("own password:\n%s", own.Message)
+	}
 	q := StartConfirmText("en", "This computer", StartPreview{Current: cur, Next: next, Fresh: true})
 	for _, want := range []string{"/home/u/notes shows in Files", "belong to tmux", "Links to port 7680", "new password", "Termote says: LAN access is on"} {
 		if !strings.Contains(q.Message, want) {

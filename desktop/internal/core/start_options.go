@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 	"unicode"
+	"unicode/utf8"
 )
 
 // Start options: Settings > Termote on this computer reads the options the
@@ -30,6 +31,10 @@ import (
 //     the command fails after the server stopped, or the server does not
 //     come back, the app runs `restart` again with the options it read
 //     before (never --fresh), and says so.
+//
+// A password the user chose (StartChange.Password) goes to the CLI only on
+// the standard input of Apply's command, with --password-stdin: never in
+// argv, a dry run, an answer to the page or a log.
 //
 // The page sends a StartChange, typed values, never an argv: Go checks each
 // value and builds every flag as one argument, --flag=value, so no value
@@ -70,7 +75,8 @@ type StartOptionsInfo struct {
 // StartChange is what the page asks to change; a field left out keeps its
 // value. The lists are the whole list wanted: the app turns them into
 // --allow-x and --remove-x by comparing with what Read gave. Fresh asks for
-// a new password.
+// a new password, generated; Password for the one the user typed (it
+// implies Fresh).
 type StartChange struct {
 	Port              *int      `json:"port,omitempty"`
 	Web               *bool     `json:"web,omitempty"`
@@ -87,6 +93,7 @@ type StartChange struct {
 	AllowPaths        *[]string `json:"allowPaths,omitempty"`
 	AllowLocalUsers   *[]string `json:"allowLocalUsers,omitempty"`
 	Fresh             bool      `json:"fresh,omitempty"`
+	Password          *string   `json:"password,omitempty"`
 }
 
 // StartPreview is a change checked by the target's CLI: the options it
@@ -98,6 +105,10 @@ type StartPreview struct {
 	// says what they do).
 	Flags []string `json:"-"`
 	Fresh bool     `json:"fresh"`
+	// OwnPassword: the new password is the one the user typed, Password,
+	// which only Apply's standard input carries.
+	OwnPassword bool   `json:"ownPassword"`
+	Password    string `json:"-"`
 }
 
 // StartApplied is how an Apply ended.
@@ -108,11 +119,15 @@ type StartApplied struct {
 	DevicesSignedOut bool `json:"devicesSignedOut,omitempty"`
 }
 
-// The limits of a change's values.
+// The limits of a change's values; a password's are the CLI's
+// --password-stdin (server/cli_start.go): at least startPasswordMin
+// characters, at most startPasswordMax bytes.
 const (
-	startListMax  = 64
-	startValueMax = 255
-	startPathMax  = 4096
+	startListMax     = 64
+	startValueMax    = 255
+	startPathMax     = 4096
+	startPasswordMin = 8
+	startPasswordMax = 256
 )
 
 var (
@@ -243,6 +258,11 @@ func (c StartChange) Validate(goos string) error {
 			return err
 		}
 	}
+	if c.Password != nil {
+		if err := checkPassword(*c.Password); err != nil {
+			return err
+		}
+	}
 	if c.AllowLocalUsers != nil {
 		if err := checkList("local users", *c.AllowLocalUsers, func(u string) error {
 			if len(u) > startValueMax || !startLocalUserRe.MatchString(u) || strings.TrimSpace(u) != u {
@@ -256,12 +276,27 @@ func (c StartChange) Validate(goos string) error {
 	return nil
 }
 
+// checkPassword refuses a password the CLI would refuse; its message never
+// names the password.
+func checkPassword(p string) error {
+	switch {
+	case utf8.RuneCountInString(p) < startPasswordMin:
+		return badChange("password: use at least %d characters", startPasswordMin)
+	case len(p) > startPasswordMax:
+		return badChange("password: use at most %d bytes", startPasswordMax)
+	case !utf8.ValidString(p) || strings.ContainsFunc(p, unicode.IsControl):
+		return badChange("password: no control characters")
+	}
+	return nil
+}
+
 func boolFlag(name string, v bool) string { return "--" + name + "=" + strconv.FormatBool(v) }
 
 func strFlag(name, v string) string { return "--" + name + "=" + v }
 
 // Flags are the options of start or restart that make c out of cur: only
-// what changes, each one argument, and --fresh for a new password.
+// what changes, each one argument, and --fresh for a new password (with
+// --password-stdin for the user's own).
 func (c StartChange) Flags(cur StartOptionsInfo) []string {
 	var f []string
 	if c.Port != nil && *c.Port != cur.Port {
@@ -294,8 +329,11 @@ func (c StartChange) Flags(cur StartOptionsInfo) []string {
 	f = append(f, listFlags(c.AllowHosts, cur.AllowHosts, "host", strings.EqualFold)...)
 	f = append(f, listFlags(c.AllowPaths, cur.AllowPaths, "path", sameString)...)
 	f = append(f, listFlags(c.AllowLocalUsers, cur.AllowLocalUsers, "local-user", sameString)...)
-	if c.Fresh {
+	if c.Fresh || c.Password != nil {
 		f = append(f, "--fresh")
+	}
+	if c.Password != nil {
+		f = append(f, "--password-stdin")
 	}
 	return f
 }
@@ -382,6 +420,8 @@ func namesPort(flags []string) bool {
 type StartOptions struct {
 	Run    Runner
 	RunEnv EnvRunner
+	// RunInput runs Apply's command when it carries a password on stdin.
+	RunInput InputRunner
 	// Path reads the user's PATH (nil: none read); a read is kept
 	// pathKeep.
 	Path func(ctx context.Context, t Target) UserPath
@@ -405,7 +445,7 @@ const pathKeep = 5 * time.Minute
 // NewStartOptions returns the options of the targets, run with their CLI.
 func NewStartOptions() *StartOptions {
 	pr := NewPathReader()
-	return &StartOptions{Run: RunCommand, RunEnv: RunCommandEnv, Path: pr.Read, Wait: 45 * time.Second, Poll: time.Second, GOOS: runtime.GOOS}
+	return &StartOptions{Run: RunCommand, RunEnv: RunCommandEnv, RunInput: RunCommandInput, Path: pr.Read, Wait: 45 * time.Second, Poll: time.Second, GOOS: runtime.GOOS}
 }
 
 // TargetGOOS is the OS t's Termote runs on.
@@ -446,12 +486,18 @@ func (s *StartOptions) run(ctx context.Context, t Target, cmd string, flags ...s
 	return s.RunEnv(ctx, argv, env)
 }
 
+// runInput is run with stdin as the command's standard input.
+func (s *StartOptions) runInput(ctx context.Context, t Target, stdin []byte, cmd string, flags ...string) ([]byte, error) {
+	argv, env := t.StartCommand(s.userPath(ctx, t), append([]string{cmd}, flags...)...)
+	return s.RunInput(ctx, argv, env, stdin)
+}
+
 // dryRun runs `<cmd> --dry-run --json <flags>` and reads its answer.
 func (s *StartOptions) dryRun(ctx context.Context, t Target, cmd string, flags []string) (StartOptionsInfo, error) {
 	var info StartOptionsInfo
 	out, err := s.run(ctx, t, cmd, append([]string{"--dry-run", "--json"}, flags...)...)
 	if err != nil {
-		if optionFlagRefused(err, "dry-run") {
+		if optionFlagRefused(err, "dry-run") || optionFlagRefused(err, "password-stdin") {
 			return info, ErrStartOptionsOld
 		}
 		return info, cliRefusal(err)
@@ -560,7 +606,10 @@ func (s *StartOptions) PreviewFrom(ctx context.Context, t Target, cur StartOptio
 	}
 	cmd := command(cur)
 	flags := c.Flags(cur)
-	p := StartPreview{Current: cur, Next: cur, Flags: flags, Fresh: c.Fresh}
+	p := StartPreview{Current: cur, Next: cur, Flags: flags, Fresh: c.Fresh || c.Password != nil}
+	if c.Password != nil {
+		p.OwnPassword, p.Password = true, *c.Password
+	}
 	if len(flags) == 0 {
 		return p, nil
 	}
@@ -585,7 +634,12 @@ func (s *StartOptions) Apply(ctx context.Context, t Target, p StartPreview, conf
 	ctx = context.WithoutCancel(ctx)
 	done := StartApplied{Applied: true, DevicesSignedOut: p.Next.DevicesWillSignOut}
 	cmd := command(p.Current)
-	_, runErr := s.run(ctx, t, cmd, p.Flags...)
+	var runErr error
+	if p.OwnPassword {
+		_, runErr = s.runInput(ctx, t, []byte(p.Password+"\n"), cmd, p.Flags...)
+	} else {
+		_, runErr = s.run(ctx, t, cmd, p.Flags...)
+	}
 	if runErr == nil {
 		if s.waitFor(ctx, t, p.Next, namesPort(p.Flags)) {
 			return done, nil

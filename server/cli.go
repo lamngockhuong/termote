@@ -612,6 +612,8 @@ Options of start (saved; a flag not given keeps its saved value):
   --allow-hc-no-auth         Allow hc without auth
   --user <name>              Login username (default: admin; shared with the container)
   --fresh                    Set a new password (the native server's only)
+  --password-stdin           Set the new password to the first line of stdin (at least 8
+                             characters; implies --fresh), e.g. for a program without a terminal
   --dry-run [--json]         Only check, as far as the running server would stop, and print
                              what would run (no password); saves and starts nothing (also
                              restart --dry-run)
