@@ -173,6 +173,10 @@ describe('StartOptionsSection', () => {
     )
     expect(screen.queryByLabelText('Password')).toBeNull()
     fireEvent.click(screen.getByRole('radio', { name: 'Type my own' }))
+    fireEvent.change(field('Password'), { target: { value: 'kept' } })
+    // Choosing the mode already chosen keeps what was typed
+    fireEvent.click(screen.getByRole('radio', { name: 'Type my own' }))
+    expect(field('Password').value).toBe('kept')
     expect(field('Password').type).toBe('password')
     expect(field('Password').autocomplete).toBe('new-password')
     // One change pending: the password fields are not counted
@@ -602,6 +606,51 @@ describe('StartOptionsSection', () => {
     render(<StartOptionsSection />)
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Termote is not set up yet',
+    )
+  })
+})
+
+describe('StartOptionsSection while applying a typed password', () => {
+  it('holds the mode during Apply, and forgets the password once applied even when the reload fails', async () => {
+    mock.read.mockResolvedValueOnce(ok())
+    let preview: (v: StartOptionsPreview) => void = () => {}
+    mock.preview.mockReturnValue(
+      new Promise<StartOptionsPreview>((r) => {
+        preview = r
+      }),
+    )
+    mock.apply.mockResolvedValue({
+      kind: 'done',
+      devicesSignedOut: true,
+      paired: true,
+    })
+    render(<StartOptionsSection />)
+    await screen.findByDisplayValue('7680')
+    fireEvent.click(screen.getByRole('switch', { name: 'Set a new password' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Type my own' }))
+    fireEvent.change(field('Password'), { target: { value: 'long enough' } })
+    fireEvent.change(field('Type it again'), {
+      target: { value: 'long enough' },
+    })
+    mock.read.mockResolvedValueOnce({ kind: 'failed' })
+    fireEvent.click(button('Apply and restart'))
+    await waitFor(() =>
+      expect(
+        screen.getByRole('radio', { name: 'Generate one' }),
+      ).toBeDisabled(),
+    )
+    preview({ kind: 'ok', next: options })
+    await screen.findByText(
+      'Termote runs with the new options. Paired devices have to pair again; this app paired itself again.',
+    )
+    // The reload failed, so the switch stays on, but the password is gone
+    expect(
+      screen.getByRole('switch', { name: 'Set a new password' }),
+    ).toHaveAttribute('aria-checked', 'true')
+    expect(screen.queryByLabelText('Password')).toBeNull()
+    expect(screen.getByRole('radio', { name: 'Generate one' })).toHaveAttribute(
+      'aria-checked',
+      'true',
     )
   })
 })

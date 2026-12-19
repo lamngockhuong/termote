@@ -42,6 +42,23 @@ describe('SegmentedControl', () => {
     expect(radio('System')).toBeInTheDocument()
   })
 
+  it('changes nothing while disabled, by click or key', () => {
+    const onChange = vi.fn()
+    render(
+      <SegmentedControl
+        label="Theme"
+        options={OPTIONS}
+        value="dark"
+        onChange={onChange}
+        disabled
+      />,
+    )
+    expect(radio('System')).toBeDisabled()
+    fireEvent.click(radio('System'))
+    fireEvent.keyDown(screen.getByRole('radiogroup'), { key: 'ArrowRight' })
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
   it('selects an option on click', () => {
     const onChange = vi.fn()
     render(<Controlled onChange={onChange} />)

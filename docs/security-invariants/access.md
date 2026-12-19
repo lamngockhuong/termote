@@ -620,8 +620,9 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   either side keeps that side's saved password. A password typed at the prompt that equals the
   other side's is refused (a generated one is used), and a generated one never equals it.
   `start`/`restart --password-stdin` (implies `--fresh`; refused while sign-in stays off) reads the new
-  native password from the first line of stdin, never argv, without echoing or printing it
-  (`readStdinPassword` in `server/cli_start.go`): an empty one, one under 8 characters or over 256 bytes, one
+  native password from the first line of stdin, never argv, without echoing it, and never prints it,
+  not even to a terminal (`readStdinPassword`, `showAccessInfo` in `server/cli_start.go`). It reads at most
+  256 bytes and the line ending, refusing a longer line at once; an empty one, one under 8 characters or over 256 bytes, one
   with a control character or invalid UTF-8, and the container's own are refused before the running server
   stops, and the error never names it; a dry run reads nothing. Neither
   command writes the other side's password. `restart` with options of `start` (`--fresh` included)

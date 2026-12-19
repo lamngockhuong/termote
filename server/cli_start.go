@@ -1167,15 +1167,31 @@ const (
 )
 
 // readStdinPassword reads --password-stdin's password: the first line of
-// stdin, without its line ending. It refuses an empty one, one shorter than
-// stdinPasswordMin or longer than stdinPasswordMax, and one holding a
-// control character. The password itself never goes into the error.
+// stdin, without its line ending. It reads at most stdinPasswordMax bytes
+// and the line ending (CRLF), refusing a longer line as soon as it is seen,
+// so a producer that never ends the line cannot hold the lifecycle lock
+// while its input grows. It refuses an empty one, one shorter than
+// stdinPasswordMin, and one holding a control character. The password itself
+// never goes into the error.
 func (c *cli) readStdinPassword() (string, error) {
-	line, err := c.in.ReadString('\n')
-	if err != nil && !errors.Is(err, io.EOF) {
-		return "", fmt.Errorf("--password-stdin: cannot read stdin: %w", err)
+	var line []byte
+	for {
+		b, err := c.in.ReadByte()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return "", fmt.Errorf("--password-stdin: cannot read stdin: %w", err)
+		}
+		if b == '\n' {
+			break
+		}
+		if len(line) == stdinPasswordMax+1 {
+			return "", fmt.Errorf("--password-stdin: the password is longer than %d bytes", stdinPasswordMax)
+		}
+		line = append(line, b)
 	}
-	p := strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r")
+	p := strings.TrimSuffix(string(line), "\r")
 	return p, checkNewPassword(p)
 }
 
@@ -2019,7 +2035,9 @@ func (c *cli) showAccessInfo(o startOptions, pass string, reused bool) {
 	// A new password is printed only to a terminal: a Herdr plugin action's
 	// output is kept in Herdr's plugin log, and output that is not a terminal
 	// (a coding agent, a pipe, a log file) can end up in a transcript.
-	if c.getenv("HERDR_PLUGIN_ID") != "" || !c.outTTY {
+	// One read from stdin (--password-stdin) is the caller's own: it is
+	// never printed back, even to a terminal.
+	if c.getenv("HERDR_PLUGIN_ID") != "" || !c.outTTY || o.passwordStdin {
 		c.infof("Username: %s, with a new password; show it with: termote show-password", o.user)
 		return
 	}

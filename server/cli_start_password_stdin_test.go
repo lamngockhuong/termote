@@ -2,9 +2,16 @@ package main
 
 import (
 	"bufio"
+	"io"
 	"strings"
 	"testing"
 )
+
+// blockingReader is a pipe whose writer never writes again: reading it
+// fails the test.
+type blockingReader struct{}
+
+func (blockingReader) Read([]byte) (int, error) { panic("read past the limit") }
 
 func TestParsePasswordStdinImpliesFresh(t *testing.T) {
 	tc := newTestCLI(t, "linux")
@@ -52,6 +59,16 @@ func TestSetupAuthPasswordStdin(t *testing.T) {
 			t.Errorf("%q: the error names the password: %v", stdin, err)
 		}
 	}
+	// A line that never ends is refused once it is too long, without
+	// waiting for the rest.
+	tc.in = bufio.NewReader(io.MultiReader(strings.NewReader(strings.Repeat("x", 300)), blockingReader{}))
+	if _, _, err := tc.setupAuth(startOptions{fresh: true, passwordStdin: true}, nativeAuth(saved)); err == nil || !strings.Contains(err.Error(), "longer than 256") {
+		t.Fatalf("endless line: %v", err)
+	}
+	// The longest one, with CRLF.
+	if pass, _, err := read(strings.Repeat("y", 256) + "\r\n"); err != nil || pass != strings.Repeat("y", 256) {
+		t.Fatalf("256 bytes: %d %v", len(pass), err)
+	}
 	// Eight characters, counted as characters, not bytes.
 	if pass, _, err := read(strings.Repeat("é", 8) + "\n"); err != nil || pass != strings.Repeat("é", 8) {
 		t.Fatalf("8 runes: %q %v", pass, err)
@@ -75,5 +92,16 @@ func TestPlanStartRefusesPasswordStdinWithoutSignIn(t *testing.T) {
 	}
 	if _, err := tc.planStart(o, set, false, true); err == nil || !strings.Contains(err.Error(), "sign-in is off") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+// A password read from stdin is the caller's own: never printed back, even
+// to a terminal.
+func TestAccessInfoHidesStdinPassword(t *testing.T) {
+	tc := newTestCLI(t, "linux")
+	tc.outTTY = true
+	tc.showAccessInfo(startOptions{port: 7680, mux: "tmux", user: "bob", passwordStdin: true}, "S3cret-pass", false)
+	if out := tc.stdout.String(); strings.Contains(out, "S3cret-pass") || !strings.Contains(out, "Username: bob, with a new password") {
+		t.Fatalf("output:\n%s", out)
 	}
 }

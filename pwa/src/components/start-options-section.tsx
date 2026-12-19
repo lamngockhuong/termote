@@ -217,8 +217,7 @@ function Row({
   stack = false,
   wide = false,
   changed,
-  onRevert,
-  revertLabel,
+  revert,
   disabled,
   children,
 }: {
@@ -231,15 +230,19 @@ function Row({
   // wide: a text field, the whole width once it wraps under its name
   wide?: boolean
   changed: boolean
-  onRevert: () => void
-  revertLabel: string
+  // Left out for a row that is never a change of its own
+  revert?: { onClick: () => void; label: string }
   disabled: boolean
   children: ReactNode
 }) {
   const title =
     'text-[15px] text-fg ui-terminal:font-label ui-terminal:text-[13px]'
-  const revertButton = changed && (
-    <RevertButton label={revertLabel} onClick={onRevert} disabled={disabled} />
+  const revertButton = changed && revert && (
+    <RevertButton
+      label={revert.label}
+      onClick={revert.onClick}
+      disabled={disabled}
+    />
   )
   const hint = useRowHint({ hasHint: !!desc })
   const id = useId()
@@ -425,6 +428,8 @@ export function StartOptionsSection({
       case 'cancelled':
         return
       case 'done':
+        // Set now: forgotten even when the options cannot be read again
+        setPw(NO_PASSWORD)
         setNotice({
           tone: res.devicesSignedOut && !res.paired ? 'alert' : 'status',
           text: !res.devicesSignedOut
@@ -448,12 +453,14 @@ export function StartOptionsSection({
 
   const dirty = dirtyFields(o, draft)
   const base = draftOf(o)
-  const revert = (k: keyof Draft) => () => set(k, base[k])
+  const revertField = (k: keyof Draft) => () => set(k, base[k])
   const rowProps = (k: keyof Draft, label: string) => ({
     label,
     changed: dirty.has(k),
-    onRevert: revert(k),
-    revertLabel: t('settings.options.revert', { label }),
+    revert: {
+      onClick: revertField(k),
+      label: t('settings.options.revert', { label }),
+    },
     disabled: busy,
   })
   // What Termote refuses together (server/cli_start.go, cloudflare.go):
@@ -734,14 +741,15 @@ export function StartOptionsSection({
               pw.own ? undefined : t('settings.options.passwordGeneratedHint')
             }
             changed={false}
-            onRevert={() => {}}
-            revertLabel=""
             disabled={busy}
           >
             <SegmentedControl
               label={t('settings.options.passwordMode')}
               value={pw.own ? 'own' : 'generate'}
+              disabled={busy}
               onChange={(v) => {
+                // The mode already chosen keeps what was typed
+                if ((v === 'own') === pw.own) return
                 setPw({ ...NO_PASSWORD, own: v === 'own' })
                 setNotice(null)
               }}
@@ -763,8 +771,6 @@ export function StartOptionsSection({
               wide
               note={t('settings.options.passwordShort', { min: PASSWORD_MIN })}
               changed={false}
-              onRevert={() => {}}
-              revertLabel=""
               disabled={busy}
             >
               <input
@@ -793,8 +799,6 @@ export function StartOptionsSection({
                   : undefined
               }
               changed={false}
-              onRevert={() => {}}
-              revertLabel=""
               disabled={busy}
             >
               <input
