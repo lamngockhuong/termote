@@ -374,7 +374,7 @@ func (a *agentAPI) handleJobRun(w http.ResponseWriter, r *http.Request) {
 		Updated string `json:"updated"`
 		Digest  string `json:"digest"`
 	}
-	if !decodeJobBody(w, r, &in) {
+	if !decodeJobBodyOnly(w, r, &in) {
 		return
 	}
 	if a.jobs == nil {

@@ -1819,7 +1819,7 @@ func (c *cli) agentsStart(args []string) error {
 		case j.State != "todo" || j.Agent != nil:
 			return fmt.Errorf("job %s is %s, not a job waiting for an agent (todo); see: termote agents job show %s", plainText(jobID), plainText(j.State), shellArg(jobID))
 		case j.BlockedBy == blockDispatching:
-			return fmt.Errorf("Termote is starting job %s's agent now (job_dispatching); follow it: termote agents wait --job %s",
+			return fmt.Errorf("Termote is starting job %s's agent now (job_dispatching); see when it has one: termote agents job show %s, then follow it with wait --job",
 				plainText(jobID), shellArg(jobID))
 		case len(j.WaitsOn) > 0:
 			return fmt.Errorf("job %s waits on %s; start it when they are done, or drop them: termote agents job set %s --no-after %s",

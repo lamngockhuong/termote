@@ -416,6 +416,13 @@ func TestAgentsAskReview(t *testing.T) {
 	if code, out := runAgents(tc, "ask", "close", "Q8"); code != 0 || out != "Q8 was already answered (pwa): approved: ok\n" {
 		t.Errorf("close an approved review: %d %q", code, out)
 	}
+	// The whole note, however long: ask close is the only way it reaches
+	// the agent.
+	long := strings.Repeat("fix the header ", 100)
+	s.set("POST /api/mux/asks/Q8/close", answer(http.StatusConflict, `{"code":"ask_closed","error":"x","ask":{"id":"Q8","kind":"review","state":"answered","answer":"Request changes","choice":2,"note":"`+long+`","answeredBy":"pwa"}}`))
+	if code, out := runAgents(tc, "ask", "close", "Q8"); code != 0 || out != "Q8 was already answered (pwa): changes requested: "+strings.TrimSpace(long)+"\n" {
+		t.Errorf("close a review with a long note: %d %q", code, out)
+	}
 	s.set("POST /api/mux/asks/Q8/close", answer(http.StatusConflict, `{"code":"ask_closed","error":"x","ask":{"id":"Q8","kind":"review","state":"answered","answer":"Request changes","choice":2,"answeredBy":"pwa"}}`))
 	if code, out := runAgents(tc, "ask", "close", "Q8"); code != 0 || out != "Q8 was already answered (pwa): changes requested\n" {
 		t.Errorf("close a review with changes requested: %d %q", code, out)

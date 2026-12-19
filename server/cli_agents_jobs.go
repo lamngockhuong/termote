@@ -889,6 +889,9 @@ func (c *cli) agentsJobSet(args []string) error {
 		body["run"] = nil
 	case run != nil:
 		body["run"] = run
+		// The run is the read one with the flags' changes: a change made
+		// meanwhile is a job_conflict, never overwritten.
+		body["updated"] = before.Updated.Format(time.RFC3339Nano)
 	}
 	if state != "" {
 		body["state"] = state

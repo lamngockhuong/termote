@@ -9,7 +9,9 @@ import (
 	"time"
 )
 
-func gatePoint(cpu, mem *float64) sysPoint { return sysPoint{CPU: cpu, Mem: mem} }
+var gateNow = time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
+
+func gatePoint(cpu, mem *float64) sysPoint { return sysPoint{T: gateNow, CPU: cpu, Mem: mem} }
 
 func pct(v float64) *float64 { return &v }
 
@@ -20,11 +22,11 @@ func TestGateAverage(t *testing.T) {
 	for range 5 {
 		pts = append(pts, gatePoint(pct(50), nil))
 	}
-	if got := average(pts, cpu); got != nil {
+	if got := average(pts, gateNow, cpu); got != nil {
 		t.Errorf("5 points = %v", *got)
 	}
 	pts = append(pts, gatePoint(pct(80), nil))
-	if got := average(pts, cpu); got == nil || *got != 55 {
+	if got := average(pts, gateNow, cpu); got == nil || *got != 55 {
 		t.Errorf("6 points = %v", got)
 	}
 	// Older points than the last 12 do not count; nulls are left out.
@@ -38,7 +40,7 @@ func TestGateAverage(t *testing.T) {
 	for range 6 {
 		pts = append(pts, gatePoint(pct(10), nil))
 	}
-	if got := average(pts, cpu); got == nil || *got != 10 {
+	if got := average(pts, gateNow, cpu); got == nil || *got != 10 {
 		t.Errorf("last 12 = %v", got)
 	}
 	pts = pts[:0]
@@ -49,8 +51,21 @@ func TestGateAverage(t *testing.T) {
 			pts = append(pts, gatePoint(nil, nil))
 		}
 	}
-	if got := average(pts, cpu); got != nil {
+	if got := average(pts, gateNow, cpu); got != nil {
 		t.Errorf("5 read of the last 12 = %v", *got)
+	}
+	// Samples from before a suspension count no more: none of the last
+	// minute, nothing known.
+	pts = pts[:0]
+	for range 12 {
+		pts = append(pts, sysPoint{T: gateNow.Add(-10 * time.Minute), CPU: pct(5)})
+	}
+	if got := average(pts, gateNow, cpu); got != nil {
+		t.Errorf("old samples = %v", *got)
+	}
+	pts = append(pts[:6], gatePoint(pct(90), nil), gatePoint(pct(90), nil))
+	if got := average(pts, gateNow, cpu); got != nil {
+		t.Errorf("2 recent samples = %v", *got)
 	}
 }
 
@@ -184,6 +199,11 @@ func TestDispatchRoute(t *testing.T) {
 	}
 	if code, out := jt.do("full", http.MethodPut, "/api/mux/dispatch", `{"enabled":true,"x":1}`); code != http.StatusBadRequest {
 		t.Errorf("unknown field = %d %v", code, out)
+	}
+	// One JSON value only: a second after it saves nothing.
+	two := `{"enabled":true,"maxWorking":1,"cpuPercent":70,"memPercent":80,"planPercent":90} {"enabled":false}`
+	if code, out := jt.do("full", http.MethodPut, "/api/mux/dispatch", two); code != http.StatusBadRequest || jt.agent.dispatch.cfg.get().Enabled {
+		t.Errorf("two values = %d %v", code, out)
 	}
 	code, out = jt.do("full", http.MethodPut, "/api/mux/dispatch", on)
 	if code != http.StatusOK || out["settings"].(map[string]any)["maxWorking"] != float64(1) {

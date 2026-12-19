@@ -22,8 +22,10 @@ func collectSystem(scope string, prev cpuTimes) (systemStats, cpuTimes, sysError
 	// (cgroup v2), its share of that limit is what it runs out of.
 	if scope == scopeContainer {
 		cur.cgroup = readCgroupCPU("/sys/fs/cgroup", time.Now())
-		if c := cgroupCPUPercent(prev.cgroup, cur.cgroup); c != nil {
-			s.CPU = c
+		// Under a limit, the host's share says nothing of the container's:
+		// a sample that cannot be compared (the limit changed) is unknown.
+		if cur.cgroup.ok {
+			s.CPU = cgroupCPUPercent(prev.cgroup, cur.cgroup)
 		}
 	}
 	if b, err := os.ReadFile("/proc/loadavg"); err != nil {

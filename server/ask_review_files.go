@@ -92,7 +92,9 @@ func reviewFileHash(dir, rel string) (string, error) {
 		return "", err
 	}
 	defer root.Close()
-	f, err := root.Open(rel)
+	// Non-blocking: a file swapped for a FIFO since its check must not hold
+	// the ask's lock until a writer comes.
+	f, err := root.OpenFile(rel, os.O_RDONLY|openNonblock, 0)
 	if err != nil {
 		return "", err
 	}

@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -1313,8 +1314,28 @@ func dirInTree(tree, dir string) bool {
 
 // decodeJobBody reads a JSON body of at most jobBody bytes into v.
 func decodeJobBody(w http.ResponseWriter, r *http.Request, v any) bool {
+	return decodeJobBodyAs(w, r, v, false)
+}
+
+// decodeJobBodyOnly is decodeJobBody for a body that must be one JSON
+// value with nothing after it but whitespace: the limit covers it whole.
+func decodeJobBodyOnly(w http.ResponseWriter, r *http.Request, v any) bool {
+	return decodeJobBodyAs(w, r, v, true)
+}
+
+func decodeJobBodyAs(w http.ResponseWriter, r *http.Request, v any, only bool) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, jobBody)
-	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+	dec := json.NewDecoder(r.Body)
+	err := dec.Decode(v)
+	if err == nil && only {
+		if rest := dec.Decode(&struct{}{}); rest != io.EOF {
+			err = rest
+			if err == nil {
+				err = errors.New("more than one JSON value")
+			}
+		}
+	}
+	if err != nil {
 		if errors.As(err, new(*http.MaxBytesError)) {
 			writeJobError(w, errJobsTooLarge)
 		} else {

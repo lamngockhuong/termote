@@ -758,8 +758,12 @@ func (p *planLimits) gateUse() planUse {
 				continue
 			}
 			stale := now.Sub(at) >= planFreshFor
-			if !u.Known || w.UsedPercent > u.Highest {
+			switch {
+			case !u.Known || w.UsedPercent > u.Highest:
 				u.Highest, u.Stale = w.UsedPercent, stale
+			case w.UsedPercent == u.Highest && !stale:
+				// A fresh reading at the same height is the one shown.
+				u.Stale = false
 			}
 			u.Known = true
 		}
@@ -767,8 +771,10 @@ func (p *planLimits) gateUse() planUse {
 	for _, r := range p.reports {
 		consider(r.windows, r.at)
 	}
+	// A failed refresh keeps the last limits (planUnavailable with its
+	// windows and time): they still count, as stale, until they reset.
 	for _, acc := range p.accounts {
-		if acc.reading.state == planOK {
+		if acc.reading.state == planOK || acc.reading.state == planUnavailable {
 			consider(acc.reading.windows, acc.reading.at)
 		}
 	}

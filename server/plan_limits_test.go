@@ -823,4 +823,23 @@ func TestPlanGateUse(t *testing.T) {
 	if u := p.gateUse(); !u.Known || u.Highest != 60 || u.Stale {
 		t.Errorf("after a reset %+v", u)
 	}
+	// At the same height, a fresh reading is the one shown, whatever the
+	// order the map gives.
+	p.mu.Lock()
+	p.reports["/a"] = statuslineReading{windows: []usageWindow{{UsedPercent: 60}}, at: clock.Add(-time.Hour)}
+	p.mu.Unlock()
+	for range 20 {
+		if u := p.gateUse(); u.Highest != 60 || u.Stale {
+			t.Fatalf("tie %+v", u)
+		}
+	}
+	// A failed refresh keeps the last limits: they still count, as stale.
+	p.mu.Lock()
+	p.reports = nil
+	p.accounts = map[string]*planAccount{"x": {reading: planReading{state: planUnavailable,
+		windows: []usageWindow{{UsedPercent: 95}}, at: clock.Add(-time.Hour)}}}
+	p.mu.Unlock()
+	if u := p.gateUse(); !u.Known || u.Highest != 95 || !u.Stale {
+		t.Errorf("after a failed refresh %+v", u)
+	}
 }

@@ -400,3 +400,213 @@ func TestRunWithBoundWorktree(t *testing.T) {
 		t.Errorf("checkRunStartable: %v", err)
 	}
 }
+
+// A lease bound after its process is gone binds only the agent it
+// launched: another in its pane (the user's, a pane id come back) is left
+// as it is, never the job's.
+func TestSettleLeasesVouch(t *testing.T) {
+	jt := newJobsTest(t)
+	jt.agent.dispatch = newDispatcher(jt.dir)
+	ctx := context.Background()
+	ag, err := jt.agent.jobAgentFor("w1:pa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The pane shows the lease's folder: only the agent's identity tells.
+	jt.f.mu.Lock()
+	jt.f.snap.Groups[0].Tabs[0].Panes[0].Process = &ProcessInfo{Name: "claude", Cwd: "/src/app"}
+	jt.f.mu.Unlock()
+	jt.snapshot()
+	foreign := jobLease{At: time.Now(), PID: 1 << 30, ProcStart: "gone", Step: leaseDialog, Pane: "w1:pa", Dir: "/src/app"}
+	settle := func() {
+		snap, _ := jt.agent.activity.lastSnapshot()
+		list, _ := jt.agent.jobs.jobs()
+		jt.agent.settleLeases(ctx, snap, list)
+	}
+	for _, c := range []struct {
+		name     string
+		pid      int
+		start    string
+		bound    bool
+		leftOpen bool
+	}{
+		{"none recorded", 0, "", false, true},
+		{"another agent", ag.PID + 1, ag.Start, false, true},
+		{"its own agent", ag.PID, ag.Start, true, false},
+	} {
+		j := approvedJob(t, jt.agent.jobs, c.name, "")
+		l := foreign
+		l.AgentPID, l.AgentStart = c.pid, c.start
+		leaseJob(t, jt.agent.jobs, j.ID, l)
+		settle()
+		got := jt.stored(j.ID)
+		if got.leasing() || (got.Agent != nil) != c.bound {
+			t.Errorf("%s: %+v %+v", c.name, got.Agent, got.Dispatch)
+		}
+		if !c.bound && (got.Dispatch.Error != "abandoned" || got.Dispatch.Fails != 1) {
+			t.Errorf("%s: %+v", c.name, got.Dispatch)
+		}
+	}
+	jt.f.mu.Lock()
+	defer jt.f.mu.Unlock()
+	for _, c := range jt.f.calls {
+		if strings.HasPrefix(c, "close ") {
+			t.Errorf("closed a tab: %v", jt.f.calls)
+		}
+	}
+}
+
+// A lease vouches for the agent it recorded, or for any in its pane while
+// it is this process's own (it typed the start there).
+func TestLeaseVouches(t *testing.T) {
+	self := askSelfClaim()
+	ag := jobAgent{PID: 7, Start: "s"}
+	for _, c := range []struct {
+		l    jobLease
+		want bool
+	}{
+		{jobLease{PID: self.PID, ProcStart: self.ProcStart}, true},
+		{jobLease{PID: 1 << 30}, false},
+		{jobLease{PID: 1 << 30, AgentPID: 7, AgentStart: "s"}, true},
+		{jobLease{PID: self.PID, ProcStart: self.ProcStart, AgentPID: 7, AgentStart: "t"}, false},
+	} {
+		if got := c.l.vouches(ag, self); got != c.want {
+			t.Errorf("%+v = %v", c.l, got)
+		}
+	}
+}
+
+// Automation turned off takes no lease after; a start the route made keeps
+// the dispatcher off its job a while.
+func TestDispatcherHoldAndOff(t *testing.T) {
+	d := newDispatcher(t.TempDir())
+	if err := d.whileOn(func() error { t.Error("a lease taken while off"); return nil }); !errors.Is(err, errNoChange) {
+		t.Errorf("off = %v", err)
+	}
+	on := dispatchSettings{Enabled: true, MaxWorking: 1, CPUPercent: 70, MemPercent: 80, PlanPercent: 90}
+	if err := d.setSettings(on); err != nil {
+		t.Fatal(err)
+	}
+	ran := false
+	if err := d.whileOn(func() error { ran = true; return nil }); err != nil || !ran {
+		t.Errorf("on = %v %v", err, ran)
+	}
+	d.hold("j", time.Minute)
+	if d.take("j") || !d.busy("j") {
+		t.Error("a held job taken")
+	}
+	d.hold("j", -time.Second)
+	if !d.take("j") {
+		t.Error("a hold that ended still holds")
+	}
+	var none *dispatcher
+	none.hold("j", time.Minute)
+}
+
+// A run without a worktree resumes in its repository's checkout.
+func TestResumeRoot(t *testing.T) {
+	if got := resumeRoot(job{Repo: "/src/app"}); got != "/src/app" {
+		t.Errorf("no worktree = %q", got)
+	}
+	if got := resumeRoot(job{Repo: "/src/app", Worktree: &jobTree{Dir: "/src/app-wt"}}); got != "/src/app-wt" {
+		t.Errorf("worktree = %q", got)
+	}
+	if got := resumeRoot(job{}); got != "" {
+		t.Errorf("none = %q", got)
+	}
+}
+
+// A worktree the start made that cannot be removed (its workspace not
+// known) is left for the user, and the job stops, with a push.
+func TestDispatchWorktreeLeft(t *testing.T) {
+	jt := newJobsTest(t)
+	jt.agent.dispatch = newDispatcher(jt.dir)
+	jt.agent.wm = &fakeWorktreeMux{}
+	var told []string
+	jt.agent.dispatchFailed = func(id string) { told = append(told, id) }
+	self := askSelfClaim()
+	j := approvedJob(t, jt.agent.jobs, "a", "")
+	leaseJob(t, jt.agent.jobs, j.ID, jobLease{At: time.Now(), PID: self.PID, ProcStart: self.ProcStart, Step: leaseWorktree,
+		Tree: "/src/app-wt", TreeGroup: "gone", TreeMade: true})
+	jt.agent.failDispatch(context.Background(), j.ID, "worktree")
+	got := jt.stored(j.ID)
+	if got.leasing() || !got.Dispatch.Failed || got.Dispatch.Error != worktreeLeft || got.Dispatch.Fails != 0 || len(told) != 1 {
+		t.Errorf("%+v told %v", got.Dispatch, told)
+	}
+}
+
+// A prompt typed whose record failed is recorded at the next round, never
+// typed twice; one whose agent left before it is dropped.
+func TestDispatchPromptOnce(t *testing.T) {
+	jt := newJobsTest(t)
+	jt.agent.dispatch = newDispatcher(jt.dir)
+	ctx := context.Background()
+	ag, err := jt.agent.jobAgentFor("w1:pa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	j := approvedJob(t, jt.agent.jobs, "a", "")
+	jt.agent.jobs.update(j.ID, "", func(j *job) error {
+		j.Agent, j.State, j.Dispatch = &ag, "active", &jobDispatch{Prompt: true}
+		return nil
+	})
+	jt.agent.dispatch.sent[j.ID] = ag.Key
+	snap, _ := jt.agent.activity.lastSnapshot()
+	jt.agent.sendDispatchPrompts(ctx, snap)
+	got := jt.stored(j.ID)
+	if got.Dispatch.Prompt || len(jt.f.pasted) != 0 || jt.agent.dispatch.sent[j.ID] != "" {
+		t.Errorf("typed again %q %+v", jt.f.pasted, got.Dispatch)
+	}
+	// Its agent gone: nothing typed, the prompt dropped.
+	jt.agent.jobs.update(j.ID, "", func(j *job) error { j.Dispatch.Prompt = true; return nil })
+	jt.f.snap = Snapshot{Backend: jt.f.snap.Backend}
+	jt.snapshot()
+	snap, _ = jt.agent.activity.lastSnapshot()
+	jt.agent.sendDispatchPrompts(ctx, snap)
+	got = jt.stored(j.ID)
+	if got.Dispatch.Prompt || got.Dispatch.Error != "agent_gone" || len(jt.f.pasted) != 0 ||
+		!slices.Contains(jobEventTextsOf(got, "run"), "prompt not sent: its agent left before it") {
+		t.Errorf("gone: %q %+v", jt.f.pasted, got.Dispatch)
+	}
+}
+
+// openFailWM makes the worktree and fails to open its workspace, as git's
+// checkout succeeding and the backend's group failing does.
+type openFailWM struct {
+	fakeWorktreeMux
+	opened int
+}
+
+func (m *openFailWM) CreateWorktree(context.Context, string, string, string, string) (string, error) {
+	return "", errWorktreeOpenFailed
+}
+func (m *openFailWM) OpenWorktree(context.Context, string, string) (string, bool, error) {
+	m.opened++
+	return "", false, errWorktreeOpenFailed
+}
+
+// A checkout made whose workspace did not open is the start's: tried open
+// once more, then recorded in the lease, so a failure finds (and leaves) it.
+func TestDispatchWorktreeOpenFailed(t *testing.T) {
+	jt := newJobsTest(t)
+	jt.agent.dispatch = newDispatcher(jt.dir)
+	jt.f.caps = &Caps{Worktrees: true}
+	main, tree := t.TempDir(), t.TempDir()
+	wm := &openFailWM{fakeWorktreeMux: fakeWorktreeMux{list: WorktreeList{Worktrees: []Worktree{
+		{Path: main, Branch: "main"},
+		{Path: tree, Branch: "fix", Linked: true},
+	}}}}
+	jt.agent.wm = wm
+	jt.agent.worktreeSlot = newWorktreeSlot()
+	self := askSelfClaim()
+	j := approvedJob(t, jt.agent.jobs, "a", "")
+	j.Run.Worktree = &jobRunTree{Branch: "fix"}
+	leaseJob(t, jt.agent.jobs, j.ID, jobLease{At: time.Now(), PID: self.PID, ProcStart: self.ProcStart, Step: leaseTaken})
+	if _, _, err := jt.agent.dispatchWorktree(context.Background(), j, Group{ID: "w1"}, self); !errors.Is(err, errWorktreeOpenFailed) {
+		t.Fatalf("err %v", err)
+	}
+	l := jt.stored(j.ID).Dispatch.Lease
+	if wm.opened != 1 || l == nil || !l.TreeMade || l.Tree != tree || l.Step != leaseWorktree {
+		t.Errorf("opened %d lease %+v", wm.opened, l)
+	}
+}

@@ -402,7 +402,8 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   no longer one a review may name, or a job without its worktree, refuses the answer with
   `409 review_files_changed` and those files (`files`), nothing recorded, and an
   `audit: ask_review_changed` line with their count (`TestAskReviewFilesChanged`). The PWA reads the
-  open file again and names them; the agent closes the ask and asks again about the new version. A
+  open file again and names them. Nothing tells the agent: the user dismisses the card (the agent's
+  `wait --mine` reports the dismissal) and tells it to ask again about the new version. A
   dismissal is not checked, nor an ask added before hashes were kept (it has none). The limit left: a
   file changed and changed back before the answer reads as unchanged, which is what was asked.
 - **HTML in a previewed Markdown file** (`filesHtmlPlugins` in `pwa/src/utils/markdown-html.ts`,

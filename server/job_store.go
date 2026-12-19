@@ -37,10 +37,14 @@ const (
 	// written. It writes jobsFormatBase while it holds no review ask, and
 	// jobsFormatReview with one: a Termote before reviews reads such a file
 	// read only, so its write never drops a review's kind (which keeps an
-	// answer to the user's browser) nor its files.
-	jobsFormat       = 2
+	// answer to the user's browser) nor its files. A review whose files are
+	// locked by their hashes is jobsFormatHashed: a Termote that keeps no
+	// hashes reads it read only, so its write never drops them (an answer
+	// would then be taken without the files checked).
+	jobsFormat       = 3
 	jobsFormatBase   = 1
 	jobsFormatReview = 2
+	jobsFormatHashed = 3
 	maxJobs          = 200
 	// maxJobTitle is in runes, the others in bytes.
 	maxJobTitle  = 200
@@ -495,6 +499,9 @@ func (s *jobStore) changeFile(op func(f *jobFile) error) error {
 	f.V = jobsFormatBase
 	if slices.ContainsFunc(f.Asks, func(q ask) bool { return q.Kind == askReview }) {
 		f.V = jobsFormatReview
+	}
+	if slices.ContainsFunc(f.Asks, func(q ask) bool { return q.Kind == askReview && len(q.Hashes) > 0 }) {
+		f.V = jobsFormatHashed
 	}
 	data, err := json.Marshal(f)
 	if err != nil {

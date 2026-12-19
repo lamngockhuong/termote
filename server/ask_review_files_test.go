@@ -110,9 +110,10 @@ func TestAskReviewAdd(t *testing.T) {
 	// A file holding a review is the newer format, which a Termote before
 	// reviews only reads: its write would drop the review's kind
 	b, _ := os.ReadFile(filepath.Join(rt.dir, jobsFile))
-	if !bytes.HasPrefix(b, []byte(`{"v":2,`)) {
+	if !bytes.HasPrefix(b, []byte(`{"v":3,`)) {
 		t.Errorf("file with a review: %.40s", b)
 	}
+
 	// A job without a worktree has nothing to review
 	bare, _ := rt.agent.jobs.create(job{Title: "bare", State: "active", CreatedBy: "w1:pa"})
 	if code, out := rt.do("socket", http.MethodPost, "/api/mux/asks", map[string]any{"pane": "w1:pa", "job": bare.ID, "review": []string{"README.md"}}); code != http.StatusConflict || out["code"] != "review_no_worktree" {
@@ -334,12 +335,12 @@ func TestAskReviewSurvivesOlderTermote(t *testing.T) {
 	rt.addReview("README.md")
 	path := filepath.Join(rt.dir, jobsFile)
 	written, _ := os.ReadFile(path)
-	if !bytes.HasPrefix(written, []byte(`{"v":2,`)) {
+	if !bytes.HasPrefix(written, []byte(`{"v":3,`)) {
 		t.Fatalf("file with a review: %.40s", written)
 	}
 	// The older Termote reads a format above its own (1) as this one reads
 	// one above its own: every write refused, nothing rewritten
-	older := bytes.Replace(written, []byte(`{"v":2,`), []byte(fmt.Sprintf(`{"v":%d,`, jobsFormat+1)), 1)
+	older := bytes.Replace(written, []byte(`{"v":3,`), []byte(fmt.Sprintf(`{"v":%d,`, jobsFormat+1)), 1)
 	os.WriteFile(path, older, 0o600)
 	for _, try := range []func() (int, map[string]any){
 		func() (int, map[string]any) { return rt.answer("Q1", map[string]any{"choice": 1}) },
@@ -440,5 +441,26 @@ func TestAskReviewHashEdges(t *testing.T) {
 	}
 	if _, err := reviewFileHash(filepath.Join(rt.tree, "nope"), "x"); err == nil {
 		t.Error("no root hashed")
+	}
+}
+
+// A review from before the hashes keeps the format a Termote of then
+// writes; one with them is read only to it.
+func TestAskReviewHashedFormat(t *testing.T) {
+	rt := newReviewTest(t)
+	captureLog(t)
+	rt.addReview("README.md")
+	path := filepath.Join(rt.dir, jobsFile)
+	if b, _ := os.ReadFile(path); !bytes.HasPrefix(b, []byte(`{"v":3,`)) {
+		t.Errorf("file with a hashed review: %.40s", b)
+	}
+	rt.agent.jobs.changeFile(func(f *jobFile) error {
+		for i := range f.Asks {
+			f.Asks[i].Hashes = nil
+		}
+		return nil
+	})
+	if b, _ := os.ReadFile(path); !bytes.HasPrefix(b, []byte(`{"v":2,`)) {
+		t.Errorf("file with a review without hashes: %.40s", b)
 	}
 }

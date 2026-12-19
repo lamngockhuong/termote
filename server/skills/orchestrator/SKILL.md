@@ -253,7 +253,8 @@ The rest of this section is about the questions you recorded with `ask add`.
   its own, with no orchestrator. Only the user approves it in the PWA and turns Automation on; never
   ask them to, and never propose a mode that loosens permissions unless they asked. An approved job
   is started by Termote when the machine has room: never `start --job` it (`job_dispatching` while
-  Termote starts it); follow it with `wait --job <id>` and review it as any other job.
+  Termote starts it); once `job show <id>` names its agent, follow it with `wait --job <id>` and
+  review it as any other job.
 - An open question about a job holds the job back: `jobs --ready` leaves it out and `start --job`
   refuses it (`job_open_ask`) until the user answers or dismisses it.
 - To have the user review files (a plan, a design, a report) in a job's worktree before going on,
@@ -265,7 +266,8 @@ The rest of this section is about the questions you recorded with `ask add`.
   `ask close` says it is not answered yet (`review_ask_user_only`), the line was not the user's: keep
   waiting. Only the user answers a review: never answer or close it for them. Leave those files
   unchanged until the answer: it approves them as they were asked, and the user's answer is refused
-  while one differs (`review_files_changed`); for a new version, close the ask and ask again.
+  while one differs (`review_files_changed`), which only the user's browser sees: you hear nothing
+  until they dismiss it or tell you. For a new version, close the ask and ask again.
 - `read` prints `[the user wrote in this pane after Qn was asked ...]` (`read --json`:
   `userWroteAfter`): read what the user wrote there; if it answers the question, `ask close` it.
 - A question an agent asks in its own tab stays the agent's: read it, and only when the user has

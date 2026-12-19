@@ -290,6 +290,14 @@ func TestJobRunApproveRefusals(t *testing.T) {
 
 func TestJobRunRetry(t *testing.T) {
 	jt, id := runTest(t)
+	// One JSON value only.
+	body := `{"updated":"` + jt.stored(id).Updated.Format(time.RFC3339Nano) + `"} {}`
+	if code, _ := jt.do("full", http.MethodPost, "/api/mux/jobs/"+id+"/run/retry", body); code != http.StatusBadRequest {
+		t.Errorf("two values = %d", code)
+	}
+	if code, _ := jt.do("full", http.MethodPost, "/api/mux/jobs/"+id+"/run/retry", `{"updated":"x"}`+"\n "); code == http.StatusBadRequest {
+		t.Errorf("trailing whitespace refused")
+	}
 	// Nothing failed: nothing changes.
 	before := jt.stored(id).Updated
 	if code, _ := jt.runOp("full", id, "retry", map[string]any{}); code != http.StatusOK || !jt.stored(id).Updated.Equal(before) {

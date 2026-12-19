@@ -37,6 +37,9 @@ const (
 	// gateMinPoints of them must have read.
 	gatePoints    = 12
 	gateMinPoints = 6
+	// gateWindow: how old a sample may be to count (a minute and a sample):
+	// after a suspension, the history from before it says nothing of now.
+	gateWindow = (gatePoints + 1) * systemInterval
 	// codexQuietFor: a Codex on tmux whose rollout grew no longer for this
 	// long is not counted as working: its rollout records no dialog, so one
 	// waiting on the user reads as a turn that never ends (checked on Codex
@@ -161,13 +164,17 @@ const (
 )
 
 // average is the mean of the non-null values among the last gatePoints
-// points, nil with fewer than gateMinPoints of them.
-func average(points []sysPoint, pick func(sysPoint) *float64) *float64 {
+// points taken within gateWindow of now, nil with fewer than gateMinPoints
+// of them.
+func average(points []sysPoint, now time.Time, pick func(sysPoint) *float64) *float64 {
 	if len(points) > gatePoints {
 		points = points[len(points)-gatePoints:]
 	}
 	sum, n := 0.0, 0
 	for _, p := range points {
+		if now.Sub(p.T) > gateWindow {
+			continue
+		}
 		if v := pick(p); v != nil {
 			sum += *v
 			n++
@@ -186,8 +193,9 @@ func (a *agentAPI) gate(s dispatchSettings, snap Snapshot, list []job) gateStatu
 	g := gateStatus{Enabled: s.Enabled}
 	if a.system != nil {
 		h := a.system.report().History
-		g.CPU = average(h, func(p sysPoint) *float64 { return p.CPU })
-		g.Mem = average(h, func(p sysPoint) *float64 { return p.Mem })
+		now := time.Now()
+		g.CPU = average(h, now, func(p sysPoint) *float64 { return p.CPU })
+		g.Mem = average(h, now, func(p sysPoint) *float64 { return p.Mem })
 	}
 	g.Working = a.jobsWorking(snap, list)
 	var u planUse
@@ -286,7 +294,7 @@ func (a *agentAPI) handleDispatch(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var in dispatchSettings
-		if !decodeJobBody(w, r, &in) {
+		if !decodeJobBodyOnly(w, r, &in) {
 			return
 		}
 		if a.jobs == nil || a.dispatch == nil {
@@ -294,7 +302,7 @@ func (a *agentAPI) handleDispatch(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// An error of the disk is logged by writeJobError, never sent.
-		if err := a.dispatch.cfg.set(in); err != nil {
+		if err := a.dispatch.setSettings(in); err != nil {
 			writeJobError(w, err)
 			return
 		}

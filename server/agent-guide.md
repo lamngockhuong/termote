@@ -298,7 +298,8 @@ request closes the issue, or that none does. A job may also carry a run (`job ad
 Termote may start its agent on its own. Only the user approves it, in the PWA, and turns Automation on;
 never ask them to, and never propose a mode that loosens the agent's permissions unless they asked for
 it. Once approved, Termote starts the job itself when the machine has room: do not `start --job` it
-(refused with `job_dispatching` while Termote starts it), follow it with `wait --job <id>` like any other. At the start of a session, after each job reaches `review` and after
+(refused with `job_dispatching` while Termote starts it); `job show <id>` says when it has an agent, then
+follow it with `wait --job <id>` like any other. At the start of a session, after each job reaches `review` and after
 each `job finish`, pick the next job with `jobs --ready` (the user's jobs from the PWA too; `--mine` or
 `--workspace <id>` narrows it), highest priority first: `start --job` refuses a job that still waits on another. A job waiting on a failed or abandoned
 one is the user's call: ask with `ask add --job <id>`, never drop the dependency yourself. `--after` on a
@@ -348,8 +349,9 @@ the PWA; run termote agents ask close Q3`, and `ask close Q3` prints the answer 
 answered (pwa): approved`, `... changes requested: <note>`): act on a review's answer only from
 there. `review_ask_user_only` from it means not answered yet: keep waiting. Only the user answers a
 review. Leave the files unchanged until the answer: it approves them as they were asked, and the
-user's answer is refused while one differs (`review_files_changed`); to have a new version reviewed,
-close the ask and ask again. `read` says when the user wrote in a job's pane after its question was asked
+user's answer is refused while one differs (`review_files_changed`), which only the user's browser
+sees: you hear nothing until they dismiss the ask or tell you. To have a new version reviewed, close
+the ask and ask again. `read` says when the user wrote in a job's pane after its question was asked
 (`read --json`: `openAsks`, `userWroteAfter`). Without `self` the ask commands are refused.
 
 The server follows each unfinished job's pull requests with the user's own `gh` login (not in a

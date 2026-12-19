@@ -1455,7 +1455,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `ask close` or `wait --mine` reported it, typed in or not, so the agent can still confirm a
   review's answer from the ledger. A ledger holding a review ask is written as format 2
   (`jobsFormatReview`), which a Termote before reviews reads read only, so its write never drops the
-  kind that keeps the answer to the user's browser; without one it stays format 1. The PWA hides a
+  kind that keeps the answer to the user's browser; without one it stays format 1. One holding a
+  review whose files are locked by their hashes is format 3 (`jobsFormatHashed`), read only to a
+  Termote that keeps no hashes, so its write never drops them and an answer is never taken without
+  the files checked. The PWA hides a
   review's Dismiss as well as its answers where `canReview` is false. The PWA lists an answer the server gave up
   typing in for a day, a dismissal it gave up on not at all (`askOnItsWay`, `TestAskOnItsWay`).
 - **Dialog delegation** (`server/job_grants.go`, `server/agent_delegate*.go`, `handleAnswer`):
@@ -1998,13 +2001,16 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     for `canGrant` on this server's own jobs (`currentMachine() === ''`).
   - **Settings.** `GET /api/mux/dispatch`: `crossSiteRejection`, `requireWriteRole`; `PUT`: `writeGuard`,
     `requireWriteRole`, `canGrant` and not `authMachine` (`run_user_only`), the job body limit,
-    `maxWorking` 1–8 and each percentage 10–100 (400 `dispatch_invalid`); audit `dispatch_config`.
+    `maxWorking` 1–8 and each percentage 10–100 (400 `dispatch_invalid`; a body holding a second JSON
+    value is refused too, `decodeJobBodyOnly`); audit `dispatch_config`. Saving is ordered with taking
+    a lease (`dispatcher.acquire`): once Automation is off, no start takes a lease after.
   - **The gate** opens only when every reading is under its threshold: the mean of the last 12 host
-    samples (at least 6 not null, else closed as `unmeasured`: an unmeasured machine never admits a
-    start), the job agents working (a Codex whose rollout has not grown for 10 minutes counts as
+    samples of the last 13 sampling periods (`gateWindow`; at least 6 not null, else closed as
+    `unmeasured`: an unmeasured machine, or one whose sampler stalled, never admits a start), the job agents working (a Codex whose rollout has not grown for 10 minutes counts as
     waiting; a start under way and an agent still waiting for its prompt count as working), and the
-    highest plan limit use of the windows not reset since their reading (a stale reading still counts;
-    no reading at all admits, and the PWA says so). At most one start per round and per minute
+    highest plan limit use of the windows not reset since their reading (a stale reading still counts,
+    a fresh one wins a tie; an account whose reading is unavailable now counts with its last one; no
+    reading at all admits, and the PWA says so). At most one start per round and per minute
     (`dispatchSpacing`), one at a time per job (`dispatcher.take`).
   - **A start** reads the panes itself every 15 s (`freshSnapshot`), takes the first ready job in the
     ledger's order (`jobStartBlock` empty, approved now, not failed, `checkRunStartable` again, its
@@ -2014,26 +2020,41 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     and start time), the step and what it made. While it stands, `start --job`, a `DELETE` and any
     `PATCH` of the job (binding a pane among them) are refused with 409 `job_dispatching`
     (`blockDispatching`), except a `PATCH` that only ends the job (a finished state), which drops the
-    lease and leaves its tab and agent to the user; a start whose lease is gone starts no agent. The agent is
+    lease and leaves its tab and agent to the user; a start whose lease is gone starts no agent, checked
+    again under the pane's lock right before the line is typed (`startCall.ready`, for a resume too).
+    A start the route makes for a job (`start --job`) takes the job in `dispatcher.take` for its whole
+    run, refused with `job_dispatching` while the dispatcher holds it, checks the job again right before
+    typing, and keeps the dispatcher off the job for 2 minutes after (`dispatchManualHold`), until its
+    agent is bound. The agent is
     started through the same core as the route (`startAgentIn`: the kind's arguments and the approved
     mode's, no desktop flags, the server's Herdr alias) in a new tab (only of a workspace whose panes
     share one folder, and only once the new pane shows in it), or in the worktree its run names, made
     with the server's own worktree code and slot (held until the setup's copies and links are made), with the workspace's setup unless `setup: none`; it starts
     without a prompt, and a trust or folder dialog is never answered (the job waits, blocked, for the
-    user). A dialog the user closes (its agent leaves the pane while this process waits on it) stops
-    the job at once (`dialog_closed`), no failure counted and no push, until the user retries; a
-    lease another process left is never read as a closed dialog. Audit `agent_start ... by=dispatcher job=<id>` and `job_dispatched`.
+    user). Once the agent's process shows, the lease records it (`agentPid`, `agentStart`): a lease
+    bound later, by another process after a restart, binds only that agent (`jobLease.vouches`); any
+    other agent in its pane (a pane id the backend gave again) is left as it is and the lease fails
+    (`abandoned`). A dialog the user closes (its agent leaves the pane while this process waits on it)
+    stops the job at once (`dialog_closed`), no failure counted and no push, until the user retries; a
+    lease another process left, or one waiting only because the ledger's write failed (`bind`), is
+    never read as a closed dialog. Audit `agent_start ... by=dispatcher job=<id>` and `job_dispatched`.
   - **The prompt** is typed once the agent is at rest (`askerAtRest`, under the pane's lock, the
     session read again), only while the job is `active`, the run still approved and the text passes the
     same checks;
-    otherwise it is never sent (`prompt_not_approved`). Audit `job_prompt_sent` (SHA-256 and length,
-    never the text) or `job_prompt_failed`; at most 5 tries.
+    otherwise it is never sent (`prompt_not_approved`), nor when its agent is gone (`agent_gone`). A
+    prompt typed whose record failed is kept in memory (`dispatcher.sent`) and recorded at the next round,
+    never typed again. Audit `job_prompt_sent` (SHA-256 and length, never the text) or
+    `job_prompt_failed`; at most 5 tries.
   - **Failure.** A failed step undoes what the lease made and counts a failure: its tab only through
     its pane, found in a fresh snapshot in the folder the lease recorded (`leasePane`: tmux numbers
     pane and session ids again from 0 once its server starts again) and closed by the tab's key (a tmux
     tab id is a window index a tab the user opened since may hold; a tab whose pane is gone is left),
     a worktree it made with `RemoveWorktree` without force, through the workspace that still shows its
-    folder (`leaseGroup`). A pane is bound to the job on the same check. When its pane runs an agent (a slow start, a dialog) nothing is
+    folder (`leaseGroup`). A tab that fails to close, or a worktree slot not had, keeps the lease for the
+    next round. A worktree the start made that cannot be removed (git refuses, or its workspace is not
+    known) is left for the user and stops the job (`worktree_left`, no failure counted, with a push). A
+    checkout made whose workspace did not open (`open_failed`) is opened again, or else undone, never
+    made twice. A pane is bound to the job on the same check. When its pane runs an agent (a slow start, a dialog) nothing is
     undone or counted: the lease waits for the agent. When the panes cannot be read, or the server is
     stopping, the lease is left for the next round or server. A lease whose process is gone or older
     than 5 minutes is settled at the next round the same way, or bound when its pane runs an agent. After 3 failures in
@@ -2043,7 +2064,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   - **Resume.** A job whose agent is gone while an answer to one of its asks waits to be typed is
     resumed only when that agent is the one the dispatcher bound (`dispatch.agentKey`, written by the
     server only) and of the run's kind: an agent bound by `start --job` or `job set --pane` never runs
-    with the approved mode. It is resumed in a new tab of its worktree's workspace with the approved mode (`resumeInTab`,
+    with the approved mode. It is resumed in a new tab of its worktree's workspace (of the job's
+    workspace, in its repository's checkout, for a run without a worktree) with the approved mode; the
+    tab is recorded in the lease even when typing fails, so a failure closes it (`resumeInTab`,
     `findHistorySession`, `validTaskDir`; audit `agent-resume ... via=dispatcher` and `job_resumed`).
     Where the kind or backend cannot resume (`unattendedSupport`), the job goes back to `todo` with a
     note (`job_back_to_todo`), never resumed elsewhere; it keeps its worktree, so it is not dispatched

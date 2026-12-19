@@ -287,7 +287,7 @@ func (a *agentAPI) handleResume(w http.ResponseWriter, r *http.Request) {
 	var tab taskTab
 	var inAgent bool
 	if body.Where == "tab" {
-		tab, err = a.resumeInTab(ctx, tm, g.ID, s, body.Fork, dir, extra)
+		tab, err = a.resumeInTab(ctx, tm, g.ID, s, body.Fork, dir, extra, nil)
 	} else {
 		holdForLock(w)
 		tab = taskTab{TabID: t.ID, PaneID: pane.ID, Target: pane.ID}
@@ -356,7 +356,9 @@ func resumeSession(ctx context.Context, s historySession, fork bool) (historySes
 
 // resumeInTab opens a tab in groupID at dir, waits for its shell and types
 // the resume line there. A tab whose shell is not supported is closed again.
-func (a *agentAPI) resumeInTab(ctx context.Context, tm taskMux, groupID string, s historySession, fork bool, dir string, extra []string) (taskTab, error) {
+// ready, nil for none, runs under the tab's lock right before the line is
+// typed: an error closes the tab, typing nothing.
+func (a *agentAPI) resumeInTab(ctx context.Context, tm taskMux, groupID string, s historySession, fork bool, dir string, extra []string, ready func() error) (taskTab, error) {
 	tab, err := tm.NewTaskTab(ctx, groupID, resumeTabName(s), dir)
 	if err != nil {
 		return taskTab{}, err
@@ -375,7 +377,10 @@ func (a *agentAPI) resumeInTab(ctx context.Context, tm taskMux, groupID string, 
 		}
 		return taskTab{}, err
 	}
-	if s, fork, err = resumeSession(ctx, s, fork); err != nil {
+	if s, fork, err = resumeSession(ctx, s, fork); err == nil && ready != nil {
+		err = ready()
+	}
+	if err != nil {
 		if cerr := a.m.CloseTab(ctx, tab.TabID, ""); cerr != nil {
 			log.Printf("resume: close tab %s: %v", tab.TabID, cerr)
 		}

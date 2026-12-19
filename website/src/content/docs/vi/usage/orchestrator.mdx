@@ -257,9 +257,9 @@ việc nào, theo thứ tự trong danh sách, mỗi lần một việc và tố
 số agent của việc đang làm ít hơn giới hạn (2), còn CPU, bộ nhớ và giới hạn gói dưới ngưỡng (70 %,
 80 %, 90 %, tính trung bình trong phút vừa qua). Trang này cho biết vì sao Termote đang chờ, kể cả khi
 không đo được tải của máy; khi đó không việc nào khởi động. Agent khởi động trong một tab mới của
-worktree, rồi nhận prompt khi đã rảnh; hộp thoại tin cậy thư mục lúc khởi động sẽ chờ bạn, và nếu bạn đóng hộp thoại đó thì việc dừng
+workspace của việc, hoặc của worktree mà lần chạy chỉ định, rồi nhận prompt khi đã rảnh; hộp thoại tin cậy thư mục lúc khởi động sẽ chờ bạn, và nếu bạn đóng hộp thoại đó thì việc dừng
 hẳn cho tới khi bạn bấm **Thử lại**. Nếu agent
-dừng trong lúc một câu trả lời cho câu hỏi của nó còn chờ giao, Termote tiếp tục phiên đó; nơi không
+dừng trong lúc một câu trả lời cho câu hỏi của nó còn chờ giao, Termote tiếp tục phiên đó trong một tab mới ở cùng nơi; nơi không
 làm được thì việc trở về Chưa làm. Sau ba lần khởi động thất bại liên tiếp, Termote ngừng thử và báo
 cho bạn; bấm **Thử lại** trong việc để tiếp tục. Tự động chỉ chạy ở máy chủ native, không chạy trong
 container.
@@ -310,7 +310,8 @@ liệt kê các file; bấm file nào thì file đó mở ngay bên dưới, ch�
 sửa** kèm ghi chú, là trả lời xong. Agent chỉ được báo là Q3 đã có câu trả lời, rồi tự đọc câu trả
 lời từ Termote, nên một dòng do chương trình khác gõ vào ô nhập không giả được lời duyệt của bạn. Câu
 trả lời duyệt đúng nội dung file lúc agent hỏi: file nào đã đổi từ lúc đó thì thẻ nêu tên, hiện lại
-file, và agent hỏi lại về bản mới. Chỉ trình duyệt đã đăng nhập Termote
+file, và không nhận câu trả lời của bạn. Agent không được báo: hãy bỏ qua thẻ (agent thấy việc này) rồi
+bảo nó hỏi lại về bản mới. Chỉ trình duyệt đã đăng nhập Termote
 mới trả lời được yêu cầu duyệt: dòng lệnh thì không, server chạy với `--no-auth` cũng không. Qua Máy
 bạn trả lời được yêu cầu duyệt của máy khác, nhưng file của nó chỉ mở được trong Termote của chính máy
 đó.

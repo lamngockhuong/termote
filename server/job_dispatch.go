@@ -53,7 +53,10 @@ const (
 	dispatchMaxFails = 3
 	// dialogClosed: the agent's trust or folder dialog was closed (its pane
 	// has no agent any more) while the start waited on it.
-	dialogClosed       = "dialog_closed"
+	dialogClosed = "dialog_closed"
+	// worktreeLeft: a worktree the start made could not be removed (its
+	// workspace unknown, or git refused): the job stops for the user.
+	worktreeLeft       = "worktree_left"
 	dispatchPromptMost = 5
 )
 
@@ -64,8 +67,15 @@ const (
 	leaseSetup    = "setup"
 	leaseTab      = "tab"
 	leaseAgent    = "agent"
-	leaseDialog   = "dialog"
+	// leaseDialog: the agent shows, its session not (a trust or folder
+	// dialog); leaseBind: its session shows but the ledger's write failed.
+	leaseDialog = "dialog"
+	leaseBind   = "bind"
 )
+
+// dispatchManualHold is how long a start the route made for a job keeps
+// the dispatcher off it: the CLI binds the agent once its session shows.
+const dispatchManualHold = 2 * time.Minute
 
 var errJobDispatching = &codedError{"job_dispatching", "Termote is starting this job's agent now", http.StatusConflict}
 
@@ -105,6 +115,21 @@ type jobLease struct {
 	Tab  string `json:"tab,omitempty"`
 	Pane string `json:"pane,omitempty"`
 	Dir  string `json:"dir,omitempty"`
+	// AgentPID, AgentStart: the process of the agent the start launched,
+	// once seen. A lease bound later (after a restart) binds only that one:
+	// another in its pane never gets the approved prompt nor mode.
+	AgentPID   int    `json:"agentPid,omitempty"`
+	AgentStart string `json:"agentStart,omitempty"`
+}
+
+// vouches: ag is the agent l launched. Without a process recorded, only
+// this process's own lease vouches for the agent in its pane (it typed the
+// start there itself).
+func (l jobLease) vouches(ag jobAgent, self askClaim) bool {
+	if l.AgentPID != 0 {
+		return ag.PID == l.AgentPID && ag.Start == l.AgentStart
+	}
+	return l.mine(self)
 }
 
 // leasePane is lease l's pane in snap, only while it is in the folder the
@@ -182,11 +207,48 @@ type dispatcher struct {
 
 	mu       sync.Mutex
 	inflight map[string]bool
-	last     time.Time
+	// held: jobs a start of the route made, kept off until then
+	held map[string]time.Time
+	// sent: jobs whose prompt was typed while the ledger could not record
+	// it (the agent's key): recorded again, never typed twice
+	sent map[string]string
+	last time.Time
+
+	// acquire orders a lease taken against Automation turned off: once
+	// set returns, no new lease is taken.
+	acquire sync.Mutex
 }
 
 func newDispatcher(dir string) *dispatcher {
-	return &dispatcher{cfg: loadDispatchConfig(dir), wakeCh: make(chan struct{}, 1), inflight: map[string]bool{}}
+	return &dispatcher{cfg: loadDispatchConfig(dir), wakeCh: make(chan struct{}, 1), inflight: map[string]bool{},
+		held: map[string]time.Time{}, sent: map[string]string{}}
+}
+
+// setSettings saves s, ordered with the leases taken (acquire).
+func (d *dispatcher) setSettings(s dispatchSettings) error {
+	d.acquire.Lock()
+	defer d.acquire.Unlock()
+	return d.cfg.set(s)
+}
+
+// whileOn runs take (a lease's write) only while Automation is on.
+func (d *dispatcher) whileOn(take func() error) error {
+	d.acquire.Lock()
+	defer d.acquire.Unlock()
+	if !d.cfg.get().Enabled {
+		return errNoChange
+	}
+	return take()
+}
+
+// hold keeps the dispatcher off job id for d (a start the route made).
+func (d *dispatcher) hold(id string, dur time.Duration) {
+	if d == nil {
+		return
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.held[id] = time.Now().Add(dur)
 }
 
 // wake runs a round soon (the settings changed, a run was approved).
@@ -203,9 +265,10 @@ func (d *dispatcher) wake() {
 func (d *dispatcher) take(id string) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.inflight[id] {
+	if d.inflight[id] || time.Now().Before(d.held[id]) {
 		return false
 	}
+	delete(d.held, id)
 	d.inflight[id] = true
 	return true
 }
@@ -219,7 +282,7 @@ func (d *dispatcher) done(id string) {
 func (d *dispatcher) busy(id string) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return d.inflight[id]
+	return d.inflight[id] || time.Now().Before(d.held[id])
 }
 
 // runDispatcher runs a round every dispatchTick, and when woken, until ctx
@@ -311,7 +374,7 @@ func (a *agentAPI) nextDispatch(snap Snapshot) (job, bool, bool) {
 		}
 	}
 	for _, j := range list {
-		if j.Dispatch != nil && j.Dispatch.Failed || jobStartBlock(f, j) != "" || !a.dispatchApproved(j) {
+		if j.Dispatch != nil && j.Dispatch.Failed || jobStartBlock(f, j) != "" || !a.dispatchApproved(j) || a.dispatch.busy(j.ID) {
 			continue
 		}
 		if a.checkRunStartable(j) != nil {
@@ -328,7 +391,7 @@ func (a *agentAPI) nextDispatch(snap Snapshot) (job, bool, bool) {
 // needsResume: j's agent, gone from its pane, has an answer still to be
 // typed for it, and j can be resumed here.
 func (a *agentAPI) needsResume(f jobFile, snap Snapshot, j job) bool {
-	if j.Agent == nil || jobFinished(j.State) || j.leasing() || j.Agent.Session == "" || j.Worktree == nil {
+	if j.Agent == nil || jobFinished(j.State) || j.leasing() || j.Agent.Session == "" || resumeRoot(j) == "" {
 		return false
 	}
 	if j.Dispatch == nil || j.Dispatch.AgentKey == "" || j.Dispatch.AgentKey != j.Agent.Key || j.Agent.Kind != j.Run.Kind {
@@ -430,9 +493,15 @@ func (s *jobStore) failLease(id, code string) (bool, error) {
 		j := &f.Jobs[i]
 		d := j.Dispatch
 		d.Lease, d.Error = nil, code
-		if code == dialogClosed {
+		switch code {
+		case dialogClosed:
 			d.Failed, failed = true, true
 			s.addEvent(j, "run", "stopped: the agent's dialog was closed")
+			j.Updated = s.stamp(j.Updated)
+			return nil
+		case worktreeLeft:
+			d.Failed, failed = true, true
+			s.addEvent(j, "run", "stopped: the worktree it made is left for you")
 			j.Updated = s.stamp(j.Updated)
 			return nil
 		}
@@ -489,7 +558,7 @@ func (a *agentAPI) dispatchJob(ctx context.Context, j job) {
 	self := askSelfClaim()
 	digest := runDigest(j)
 	l := jobLease{At: a.jobs.now().UTC(), PID: self.PID, ProcStart: self.ProcStart, Step: leaseTaken}
-	if _, err := a.jobs.takeLease(j.ID, digest, l); err != nil {
+	if err := a.dispatch.whileOn(func() error { _, err := a.jobs.takeLease(j.ID, digest, l); return err }); err != nil {
 		if !errors.Is(err, errNoChange) {
 			log.Printf("dispatch %s: lease: %v", j.ID, err)
 		}
@@ -543,8 +612,14 @@ func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (str
 	if err != nil {
 		return "mode", err
 	}
+	// Checked again under the pane's lock, right before the line is typed:
+	// a job ended meanwhile starts no agent.
+	ready := func() error { return a.jobs.stepLease(j.ID, self, func(*jobLease) {}) }
 	_, err = a.startAgentIn(ctx, startCall{paneID: p.pane.ID, kind: j.Run.Kind, args: append(argsOf(), modeArgs...),
-		viaShell: len(modeArgs) > 0, newTab: true})
+		viaShell: len(modeArgs) > 0, newTab: true, ready: ready})
+	if errors.Is(err, errNoChange) {
+		return "ended", errors.New("the job's start was ended")
+	}
 	started := err == nil || errors.Is(err, errStartUnknown)
 	auditf("agent_start", "pane", p.pane.ID, "kind", j.Run.Kind, "mode", mode, "started", started, "by", startedByDispatcher, "job", j.ID)
 	if !started {
@@ -556,8 +631,8 @@ func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (str
 		// Bound now when its session shows; otherwise (a trust or folder
 		// dialog, the user's to answer, never answered here) the lease
 		// waits for it (settleLeases).
-		if !a.bindLeasePane(j.ID, p.pane.ID, tree, false) {
-			a.jobs.stepLease(j.ID, self, func(l *jobLease) { l.Step = leaseDialog })
+		if bound, err := a.bindLeasePane(j.ID, p.pane.ID, tree, false); !bound {
+			a.recordLeaseAgent(j.ID, self, p.pane.ID, err != nil)
 		}
 		return "", nil
 	default:
@@ -590,8 +665,9 @@ func (a *agentAPI) awaitStart(ctx context.Context, paneID string) string {
 }
 
 // bindLeasePane gives job id the agent in paneID, waiting a little for its
-// session; false when it has none (yet).
-func (a *agentAPI) bindLeasePane(id, paneID string, tree *jobTree, resume bool) bool {
+// session; false when it has none (yet), with the ledger's error when its
+// write failed.
+func (a *agentAPI) bindLeasePane(id, paneID string, tree *jobTree, resume bool) (bool, error) {
 	until := time.Now().Add(dispatchPaneWait)
 	for {
 		a.sessions.forgetIf(paneID, func(agentLookup) bool { return true })
@@ -599,16 +675,32 @@ func (a *agentAPI) bindLeasePane(id, paneID string, tree *jobTree, resume bool) 
 			moved, err := a.jobs.bindDispatched(id, ag, tree, resume)
 			if err != nil {
 				log.Printf("dispatch %s: bind: %v", id, err)
-				return false
+				return false, err
 			}
 			auditf("job_bound", "job", id, "pane", paneID, "by", startedByDispatcher, "resume", resume, "asks", moved)
-			return true
+			return true, nil
 		}
 		if time.Now().After(until) {
-			return false
+			return false, nil
 		}
 		time.Sleep(dispatchPoll)
 	}
+}
+
+// recordLeaseAgent records the agent the lease's start launched in paneID,
+// when its process shows, and what the lease waits on: its session written
+// (bindFailed, the ledger's write failed) or a dialog.
+func (a *agentAPI) recordLeaseAgent(id string, self askClaim, paneID string, bindFailed bool) {
+	s, err := a.session(paneID)
+	a.jobs.stepLease(id, self, func(l *jobLease) {
+		l.Step = leaseDialog
+		if bindFailed {
+			l.Step = leaseBind
+		}
+		if err == nil && s.PID != 0 && l.AgentPID == 0 {
+			l.AgentPID, l.AgentStart = s.PID, s.ProcStart
+		}
+	})
 }
 
 // dispatchTab opens a tab of g for j and returns its pane, in g's folder.
@@ -682,15 +774,24 @@ func (a *agentAPI) dispatchWorktree(ctx context.Context, j job, g Group, self as
 	}
 	wctx, cancel := context.WithTimeout(ctx, worktreeTimeout)
 	id, err := a.wm.CreateWorktree(wctx, g.ID, branch, base, "")
-	made := err == nil
+	// A checkout made whose workspace did not open is this start's all the
+	// same: opened again here, or left for the user (never made twice).
+	made := err == nil || errors.Is(err, errWorktreeOpenFailed)
+	if errors.Is(err, errWorktreeOpenFailed) {
+		id, _, err = a.wm.OpenWorktree(wctx, g.ID, branch)
+	}
 	var wt Worktree
 	var repo setupRepo
-	if err == nil {
-		if repo, err = repoFor(wctx, a.wm, g.ID); err == nil {
+	if made {
+		var rerr error
+		if repo, rerr = repoFor(wctx, a.wm, g.ID); rerr == nil {
 			var found bool
 			if wt, found = linkedWorktree(repo.List, branch); !found {
-				err = errors.New("the new worktree is not listed")
+				rerr = errors.New("the new worktree is not listed")
 			}
+		}
+		if err == nil {
+			err = rerr
 		}
 	}
 	cancel()
@@ -762,6 +863,8 @@ func (a *agentAPI) failDispatch(ctx context.Context, id, code string) {
 		return
 	case undoUnknown:
 		return
+	case undoLeft:
+		code = worktreeLeft
 	}
 	failed, err := a.jobs.failLease(id, code)
 	if err != nil && !errors.Is(err, errNoChange) {
@@ -794,7 +897,8 @@ func (a *agentAPI) holdLease(id string) {
 const (
 	undoDone    = iota // what the lease made is removed (or there was none)
 	undoAgent          // an agent runs in its pane: left as it is
-	undoUnknown        // the panes could not be read: nothing touched
+	undoUnknown        // the panes could not be read, or a tab not closed: kept for the next round
+	undoLeft           // a worktree it made could not be removed: left for the user
 )
 
 // undoLease closes the tab a lease opened and removes the worktree it made,
@@ -820,22 +924,33 @@ func (a *agentAPI) undoLease(ctx context.Context, l jobLease) int {
 	defer cancel()
 	if tab.ID != "" {
 		if err := a.m.CloseTab(uctx, tab.ID, tab.Key); err != nil {
+			// Kept: the lease still names the tab for the next round.
 			log.Printf("dispatch: close tab %s: %v", tab.ID, err)
+			return undoUnknown
 		}
 	} else if l.Tab != "" {
 		log.Printf("dispatch: tab %s left open: its pane is not known", l.Tab)
 	}
-	if l.TreeMade && l.TreeGroup != "" && a.wm != nil {
-		// Only the workspace that still shows the worktree's folder: its id
-		// may be another one's once the backend started again.
-		if g, ok := leaseGroup(snap, l); !ok {
-			log.Printf("dispatch: worktree %s left: its workspace is not known", l.Tree)
-		} else if release, ok := a.worktreeSlot.take(uctx); ok {
-			if err := a.wm.RemoveWorktree(uctx, g.ID, false); err != nil {
-				log.Printf("dispatch: remove worktree %s: %v", g.ID, err)
-			}
-			release()
-		}
+	if !l.TreeMade || a.wm == nil {
+		return undoDone
+	}
+	// Only the workspace that still shows the worktree's folder: its id may
+	// be another one's once the backend started again.
+	g, ok := leaseGroup(snap, l)
+	if !ok || l.TreeGroup == "" {
+		log.Printf("dispatch: worktree %s left: its workspace is not known", l.Tree)
+		return undoLeft
+	}
+	release, ok := a.worktreeSlot.take(uctx)
+	if !ok {
+		return undoUnknown
+	}
+	defer release()
+	// Never forced: a worktree git refuses to remove (changes in it) is
+	// left for the user, and the job stops.
+	if err := a.wm.RemoveWorktree(uctx, g.ID, false); err != nil {
+		log.Printf("dispatch: remove worktree %s: %v", g.ID, err)
+		return undoLeft
 	}
 	return undoDone
 }
@@ -852,19 +967,25 @@ func (a *agentAPI) settleLeases(ctx context.Context, snap Snapshot, list []job) 
 			continue
 		}
 		l := *j.Dispatch.Lease
-		waiting := l.mine(self) && l.Step == leaseDialog
+		waiting := l.mine(self) && (l.Step == leaseDialog || l.Step == leaseBind)
 		if !waiting && !l.abandoned(now, self) {
 			continue
 		}
-		if l.Pane != "" {
-			if a.bindLeasePaneNow(j.ID, l, snap) {
-				continue
-			}
-			if p, ok := leasePane(snap, l, self); ok && p.pane.Agent != nil {
-				// Still starting (a dialog): this process waits for it.
+		if p, ok := leasePane(snap, l, self); ok && p.pane.Agent != nil {
+			ag, err := a.jobAgentFor(l.Pane)
+			switch {
+			case err == nil && l.vouches(ag, self):
+				a.bindLeaseAgent(j.ID, l, ag)
+			case err != nil && (l.mine(self) || l.AgentPID != 0):
+				// Still starting (a dialog): this process waits for it, and
+				// binds it only once it is the agent recorded.
 				a.holdLease(j.ID)
-				continue
+			default:
+				// An agent the lease cannot vouch for (the user's, in a pane
+				// whose id came back): left as it is, never the job's.
+				a.leaveLease(j.ID, "abandoned")
 			}
+			continue
 		}
 		if !a.dispatch.take(j.ID) {
 			continue
@@ -872,7 +993,7 @@ func (a *agentAPI) settleLeases(ctx context.Context, snap Snapshot, list []job) 
 		// Only this process saw the dialog's agent leave its pane; a lease
 		// another server left (a restart, a reboot) failed on its own.
 		code := "abandoned"
-		if waiting {
+		if waiting && l.Step == leaseDialog {
 			code = dialogClosed
 		}
 		a.failDispatch(ctx, j.ID, code)
@@ -880,16 +1001,21 @@ func (a *agentAPI) settleLeases(ctx context.Context, snap Snapshot, list []job) 
 	}
 }
 
-// bindLeasePaneNow binds the agent with a session in lease l's pane to job
-// id, without waiting.
-func (a *agentAPI) bindLeasePaneNow(id string, l jobLease, snap Snapshot) bool {
-	if _, ok := leasePane(snap, l, askSelfClaim()); !ok {
-		return false
-	}
-	ag, err := a.jobAgentFor(l.Pane)
+// leaveLease ends job id's lease without touching its pane (an agent the
+// lease cannot vouch for runs there): a failed start.
+func (a *agentAPI) leaveLease(id, code string) {
+	failed, err := a.jobs.failLease(id, code)
 	if err != nil {
-		return false
+		return
 	}
+	auditf("job_dispatch_failed", "job", id, "code", code, "final", failed, "left", true)
+	if failed && a.dispatchFailed != nil {
+		a.dispatchFailed(id)
+	}
+}
+
+// bindLeaseAgent binds ag, the agent lease l launched, to job id.
+func (a *agentAPI) bindLeaseAgent(id string, l jobLease, ag jobAgent) bool {
 	var tree *jobTree
 	if l.Tree != "" {
 		if j, ok := a.jobs.job(id); ok {
@@ -914,6 +1040,17 @@ func (a *agentAPI) sendDispatchPrompts(ctx context.Context, snap Snapshot) {
 	list, _ := a.jobs.jobs()
 	for _, j := range list {
 		if j.Dispatch == nil || !j.Dispatch.Prompt || j.Agent == nil || j.State != "active" || ctx.Err() != nil {
+			continue
+		}
+		if a.promptSent(j) {
+			// Typed already, its record failed: recorded, never typed again.
+			a.promptDone(j.ID, true, "")
+			continue
+		}
+		if a.jobLiveIn(snap, j).Status == "gone" {
+			// Its agent left before the prompt: nothing to type it into,
+			// and it no longer counts as working.
+			a.promptDone(j.ID, false, "agent_gone")
 			continue
 		}
 		a.sendDispatchPrompt(ctx, snap, j)
@@ -963,14 +1100,27 @@ func (a *agentAPI) sendDispatchPrompt(ctx context.Context, snap Snapshot, j job)
 		return
 	}
 	a.follower.follow(p.pane.ID)
+	a.dispatch.mu.Lock()
+	a.dispatch.sent[j.ID] = j.Agent.Key
+	a.dispatch.mu.Unlock()
 	auditf("job_prompt_sent", "job", j.ID, "pane", p.pane.ID, "prompt_sha256", hex.EncodeToString(sum[:]), "chars", len(text), "by", startedByDispatcher)
 	a.promptDone(j.ID, true, "")
 }
 
+// promptSent: j's prompt was typed into its agent by this process, its
+// record not written yet.
+func (a *agentAPI) promptSent(j job) bool {
+	a.dispatch.mu.Lock()
+	defer a.dispatch.mu.Unlock()
+	key, ok := a.dispatch.sent[j.ID]
+	return ok && key == j.Agent.Key
+}
+
 // promptDone records a send of job id's prompt: sent, refused for good
-// (code, with sent false and no try left), or a failed try.
+// (code, with sent false and no try left), or a failed try. A sent one
+// whose record fails stays in sent, recorded at the next round.
 func (a *agentAPI) promptDone(id string, sent bool, code string) {
-	a.jobs.changeFile(func(f *jobFile) error {
+	err := a.jobs.changeFile(func(f *jobFile) error {
 		i := slices.IndexFunc(f.Jobs, func(j job) bool { return j.ID == id })
 		if i < 0 || f.Jobs[i].Dispatch == nil || !f.Jobs[i].Dispatch.Prompt {
 			return errNoChange
@@ -979,11 +1129,14 @@ func (a *agentAPI) promptDone(id string, sent bool, code string) {
 		d := j.Dispatch
 		switch {
 		case sent:
-			d.Prompt, d.PromptTries = false, 0
+			d.Prompt, d.PromptTries, d.Error = false, 0, ""
 			a.jobs.addEvent(j, "sent", "prompt sent by Termote")
 		case code == "prompt_not_approved":
 			d.Prompt, d.Error = false, code
 			a.jobs.addEvent(j, "run", "prompt not sent: the run changed since its approval")
+		case code == "agent_gone":
+			d.Prompt, d.Error = false, code
+			a.jobs.addEvent(j, "run", "prompt not sent: its agent left before it")
 		default:
 			d.PromptTries++
 			d.Error = code
@@ -995,6 +1148,11 @@ func (a *agentAPI) promptDone(id string, sent bool, code string) {
 		j.Updated = a.jobs.stamp(j.Updated)
 		return nil
 	})
+	if sent && (err == nil || errors.Is(err, errNoChange)) {
+		a.dispatch.mu.Lock()
+		delete(a.dispatch.sent, id)
+		a.dispatch.mu.Unlock()
+	}
 }
 
 // resumeJob resumes the session of j's agent, gone while an answer waits
@@ -1012,7 +1170,7 @@ func (a *agentAPI) resumeJob(ctx context.Context, j job) {
 	}
 	self := askSelfClaim()
 	l := jobLease{At: a.jobs.now().UTC(), PID: self.PID, ProcStart: self.ProcStart, Step: leaseTaken, Resume: true}
-	if _, err := a.jobs.takeLease(j.ID, runDigest(j), l); err != nil {
+	if err := a.dispatch.whileOn(func() error { _, err := a.jobs.takeLease(j.ID, runDigest(j), l); return err }); err != nil {
 		return
 	}
 	code, err := a.resumeSteps(ctx, tm, j, self)
@@ -1025,7 +1183,8 @@ func (a *agentAPI) resumeJob(ctx context.Context, j job) {
 }
 
 func (a *agentAPI) resumeSteps(ctx context.Context, tm taskMux, j job, self askClaim) (string, error) {
-	hs, ok := a.findHistorySession(j.Worktree.Dir, j.Agent.Kind, j.Agent.Session)
+	root := resumeRoot(j)
+	hs, ok := a.findHistorySession(root, j.Agent.Kind, j.Agent.Session)
 	if !ok {
 		return "session_not_found", errSessionNotFound
 	}
@@ -1033,7 +1192,10 @@ func (a *agentAPI) resumeSteps(ctx context.Context, tm taskMux, j job, self askC
 	if err != nil {
 		return "snapshot", err
 	}
-	gid := j.Worktree.GroupID
+	gid := ""
+	if j.Worktree != nil {
+		gid = j.Worktree.GroupID
+	}
 	if groupIndex(snap.Groups, gid) < 0 {
 		g, ok := a.dispatchGroup(snap, j)
 		if !ok {
@@ -1045,22 +1207,30 @@ func (a *agentAPI) resumeSteps(ctx context.Context, tm taskMux, j job, self askC
 	if err != nil {
 		return "mode", err
 	}
-	dir := resumeDir(j.Worktree.Dir, hs)
+	dir := resumeDir(root, hs)
 	if !validTaskDir(dir) {
 		return "dir", errTaskInvalidRoot
 	}
 	rctx, cancel := context.WithTimeout(ctx, taskNewShellWait+3*agentStartIdleWait+3*muxTimeout)
-	tab, err := a.resumeInTab(rctx, tm, gid, hs, false, dir, modeArgs)
+	ready := func() error { return a.jobs.stepLease(j.ID, self, func(*jobLease) {}) }
+	tab, err := a.resumeInTab(rctx, tm, gid, hs, false, dir, modeArgs, ready)
 	cancel()
+	if tab.TabID != "" {
+		// Recorded even when typing failed: the line may have gone in part,
+		// and only the lease lets the failure find (and close) its tab.
+		a.jobs.stepLease(j.ID, self, func(l *jobLease) { l.Step, l.Tab, l.Pane, l.Dir = leaseAgent, tab.TabID, tab.PaneID, dir })
+	}
+	if errors.Is(err, errNoChange) {
+		return "ended", errors.New("the job's resume was ended")
+	}
 	if err != nil {
 		return "resume", err
 	}
-	a.jobs.stepLease(j.ID, self, func(l *jobLease) { l.Step, l.Tab, l.Pane, l.Dir = leaseAgent, tab.TabID, tab.PaneID, dir })
 	auditf("agent-resume", "agent", hs.Agent, "session", shortSessionID(hs.ID), "where", "tab", "fork", false,
 		"mode", runModeName(j.Run.Mode), "extra_flags", 0, "by", startedByDispatcher, "via", "dispatcher")
 	until := time.Now().Add(agentStartTimeout + agentStartGrace)
 	for time.Now().Before(until) && ctx.Err() == nil {
-		if a.bindLeasePane(j.ID, tab.PaneID, nil, true) {
+		if bound, _ := a.bindLeasePane(j.ID, tab.PaneID, nil, true); bound {
 			return "", nil
 		}
 		// A refused bind returns at once: never a busy loop.
@@ -1087,6 +1257,15 @@ func (a *agentAPI) jobBackToTodo(id, code string) {
 	if err == nil {
 		auditf("job_back_to_todo", "job", id, "code", code)
 	}
+}
+
+// resumeRoot is the folder j's agent ran in: its worktree, else its
+// repository's main checkout (a run without a worktree starts there).
+func resumeRoot(j job) string {
+	if j.Worktree != nil {
+		return j.Worktree.Dir
+	}
+	return j.Repo
 }
 
 func sleepCtx(ctx context.Context, d time.Duration) {

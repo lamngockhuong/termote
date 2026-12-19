@@ -152,7 +152,7 @@ use it (`termote skills`). The job ledger it writes is in
 - `--job <id>` takes up a job that is `todo`, has no agent and waits on no other job; a job made
   from an issue must start in its own workspace (`server/cli_agents.go:1759-1791`).
 - Every start records a job; its title is `--title`, never the prompt (`server/cli_agents.go:1821-1825`,
-  `server/cli_agents_jobs.go:1537-1542`).
+  `server/cli_agents_jobs.go:1540-1545`).
 
 ### --machine
 

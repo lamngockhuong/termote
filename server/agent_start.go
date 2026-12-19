@@ -327,8 +327,26 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	paneID := r.PathValue("id")
+	var ready func() error
+	if body.Job != "" && a.dispatch != nil {
+		// One start owns a job: the dispatcher's lease, or this start, kept
+		// until its agent is bound (the CLI binds it once its session
+		// shows), checked again right before the line is typed.
+		if !a.dispatch.take(body.Job) {
+			a.startError(w, errJobDispatching)
+			return
+		}
+		defer a.dispatch.done(body.Job)
+		ready = func() error {
+			_, err := a.startIssueLine(body.Job)
+			return err
+		}
+	}
 	res, err := a.startAgentIn(r.Context(), startCall{paneID: paneID, kind: body.Kind, args: args, prompt: prompt,
-		line: line, viaShell: viaShell, newTab: body.NewTab, hold: func() { holdForLock(w) }})
+		line: line, viaShell: viaShell, newTab: body.NewTab, hold: func() { holdForLock(w) }, ready: ready})
+	if body.Job != "" && (err == nil || errors.Is(err, errStartUnknown)) {
+		a.dispatch.hold(body.Job, dispatchManualHold)
+	}
 	delivered := res.delivered
 	started := err == nil || errors.Is(err, errStartUnknown)
 	if cli {
@@ -380,6 +398,10 @@ type startCall struct {
 	// hold runs before the wait for the pane's lock (the route keeps its
 	// client's connection alive); nil for none.
 	hold func()
+	// ready runs under the pane's lock right before the line is typed: an
+	// error starts nothing and is returned (the job the start is for was
+	// ended or taken meanwhile); nil for none.
+	ready func() error
 }
 
 // startResult: the alias the backend started the agent under, and whether
@@ -439,6 +461,11 @@ func (a *agentAPI) startAgentIn(parent context.Context, c startCall) (startResul
 	if p, ok := a.starts.get(paneID, time.Now()); ok && p.ended.IsZero() {
 		if !startFinal(a.followStart(ctx, paneID, p)) {
 			return startResult{}, errStarting
+		}
+	}
+	if c.ready != nil {
+		if err := c.ready(); err != nil {
+			return startResult{}, err
 		}
 	}
 	// The pane's last start, ended: a refused start puts it back, so a

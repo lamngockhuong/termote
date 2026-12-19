@@ -49,7 +49,7 @@ func TestJobStoreFiles(t *testing.T) {
 		t.Error("a corrupt file at start")
 	}
 	// A newer version's file is read, never written.
-	os.WriteFile(path, []byte(`{"v":3,"jobs":[{"id":"x","title":"new","state":"todo"}]}`), 0o600)
+	os.WriteFile(path, []byte(`{"v":4,"jobs":[{"id":"x","title":"new","state":"todo"}]}`), 0o600)
 	if list, ro := s.jobs(); !ro || len(list) != 1 {
 		t.Errorf("newer: %+v %v", list, ro)
 	}

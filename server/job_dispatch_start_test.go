@@ -85,6 +85,8 @@ func dispatchStartTest(t *testing.T) (*agentAPI, *dispatchFake, job) {
 	}
 	a.jobs = store
 	a.dispatch = newDispatcher("")
+	// Automation on: a lease is taken only then.
+	a.dispatch.cfg.cur = dispatchSettings{Enabled: true, MaxWorking: 2, CPUPercent: 70, MemPercent: 80, PlanPercent: 90}
 	ctx := context.Background()
 	// The nester learns the group's repository.
 	deadline := time.Now().Add(5 * time.Second)

@@ -26,13 +26,13 @@ approved jobs on its own in [job-automation.md](job-automation.md).
 | ------------------------------------------------------------------ | -------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `termote agents jobs [--workspace] [--mine] [--ready] [--all]`     | Orchestrator agent, user                           | Lists the ledger (`server/cli_agents_jobs.go:346-400`)                                    |
 | `termote agents job add \| show \| set \| remove`                  | Same                                               | Usage at `server/cli_agents.go:39-43`                                                     |
-| `termote agents jobs prune [--older-than] [--dry-run]`             | Same                                               | Removes finished jobs (`server/cli_agents_jobs.go:1032-1075`)                             |
+| `termote agents jobs prune [--older-than] [--dry-run]`             | Same                                               | Removes finished jobs (`server/cli_agents_jobs.go:1035-1078`)                             |
 | `termote agents job ci <id> [--refresh] [--send \| --send-review]` | Same                                               | The job's pull requests (`server/cli_agents_ci.go:13-16`)                                 |
-| `termote agents job finish <id> [--close] [--remove-worktree]`     | The orchestrator pane that made or last started it | After the user's yes (`server/cli_agents_finish.go:15-23`, `server/job_store.go:622-626`) |
+| `termote agents job finish <id> [--close] [--remove-worktree]`     | The orchestrator pane that made or last started it | After the user's yes (`server/cli_agents_finish.go:15-23`, `server/job_store.go:629-633`) |
 | `termote agents job export \| import`                              | Same                                               | Jobs to do moved between machines in a file (`server/cli_agents_jobs_transfer.go:19-25`)  |
 | `termote agents start --job <id>`                                  | Orchestrator                                       | Takes up a job to do, see the CLI spec                                                    |
 | Overview > Plan tab                                                | Every PWA client                                   | Columns of open jobs, a Finished table (`pwa/src/components/overview-jobs.tsx:131-135`)   |
-| `/api/mux/jobs*` routes                                            | PWA and CLI                                        | Registered at `server/job_routes.go:185-194`                                              |
+| `/api/mux/jobs*` routes                                            | PWA and CLI                                        | Registered at `server/job_routes.go:186-195`                                              |
 | Pull request poller (background)                                   | Nobody                                             | Follows every unfinished job's pull requests (`server/job_ci.go:18-27`)                   |
 
 ## Behaviour
@@ -41,22 +41,22 @@ approved jobs on its own in [job-automation.md](job-automation.md).
 
 - A job has an id, a title, an optional prompt and note, a state, who made it, a priority, the jobs
   it waits on, a workspace, an optional issue, its agent and its worktree
-  (`server/job_store.go:97-140`).
+  (`server/job_store.go:101-144`).
 - The title is never taken from the prompt, because a view-only device sees titles
-  (`server/job_store.go:97-99`). A start without `--title` is titled "`<kind>` in `<branch or
-  workspace>`" (`server/cli_agents_jobs.go:1537-1542`).
+  (`server/job_store.go:101-103`). A start without `--title` is titled "`<kind>` in `<branch or
+  workspace>`" (`server/cli_agents_jobs.go:1540-1545`).
 - Limits: 200 jobs, title 200 characters, prompt 16 KB, note 4 KB, 50 events per job, request body
-  32 KB (`server/job_store.go:33-53`).
+  32 KB (`server/job_store.go:33-57`).
 - A job made in the PWA starts as `todo`; one made over the local socket is marked as made by the CLI
   (with the pane's key when the CLI can tell it); one given an agent at creation becomes `active`
-  unless the request names a state (`server/job_routes.go:576-636`, `server/job_routes.go:632-634`).
+  unless the request names a state (`server/job_routes.go:577-637`, `server/job_routes.go:633-635`).
 
 ### Listing
 
 - `jobs` lists unfinished jobs; `--all` adds finished ones; `--ready` only jobs to do that wait on
   nothing; `--auto` only jobs with a run Termote may start on its own ([job-automation.md](job-automation.md)); `--workspace` narrows to one workspace; `--mine` to jobs made or started from this pane,
   refused when the pane is not known for sure (`server/cli_agents_jobs.go:346-388`,
-  `server/job_routes.go:1016-1021`).
+  `server/job_routes.go:1017-1022`).
 - Order: by priority (high, normal, low); within one, jobs to do first, oldest first, then the
   others newest first (`server/job_deps.go:130-150`).
 
@@ -68,8 +68,8 @@ approved jobs on its own in [job-automation.md](job-automation.md).
   least one is needed (`server/cli_agents_jobs.go:834-836`). `--state todo` is refused: the CLI sets
   `active`, `review`, `done`, `failed` or `abandoned` (`server/cli_agents_jobs.go:848-849`).
 - A browser must send the `updated` time it read; a stale one is refused with `job_conflict` and the
-  job as it is now. The CLI may change a job without it (`server/job_routes.go:296-302`,
-  `server/job_store.go:579-581`).
+  job as it is now. The CLI may change a job without it (`server/job_routes.go:297-303`,
+  `server/job_store.go:586-588`).
 
 ### Priority, order and workspace
 
@@ -83,8 +83,8 @@ approved jobs on its own in [job-automation.md](job-automation.md).
 - A removed job is dropped from every other job's `after`, with an event on each
   (`server/job_deps.go:152-179`).
 - The workspace can be changed only while the job has no agent and no worktree; after that,
-  `job_workspace_bound` (`server/job_deps.go:27`, checked at `server/job_routes.go:777-779`,
-  `server/job_routes.go:797-799`).
+  `job_workspace_bound` (`server/job_deps.go:27`, checked at `server/job_routes.go:778-780`,
+  `server/job_routes.go:798-800`).
 
 ### Made from a GitHub issue
 
@@ -94,7 +94,7 @@ approved jobs on its own in [job-automation.md](job-automation.md).
   Termote writes nothing to GitHub (`server/job_issue.go:18-27`, `server/job_issue.go:53-62`).
 - A number that is a pull request is `issue_is_pr`; one not found is `issue_not_found`
   (`server/job_issue.go:45-46`). The issue changes only while the job has no agent and no worktree
-  (`job_issue_bound`, `server/job_issue.go:48`, checked at `server/job_routes.go:314-316`).
+  (`job_issue_bound`, `server/job_issue.go:48`, checked at `server/job_routes.go:315-317`).
 - A job made from an issue without `--title` takes the issue's title only when its author has a say in
   the repository; otherwise it is titled "Issue owner/repo#n", so a stranger's words never reach an
   orchestrator through the title (`server/job_issue.go:75-86`).
@@ -123,7 +123,7 @@ approved jobs on its own in [job-automation.md](job-automation.md).
   403 `socket_only` (`server/job_finish.go:127-132`).
 - Refused when the command's pane is unknown, the job was neither made nor last started from this
   pane (`finish_not_mine`), or it is not in `review` or finished (`server/job_finish.go:202-215`,
-  `server/job_store.go:622-626`).
+  `server/job_store.go:629-633`).
 - Before anything closes, and again under the locks: the agent at rest, its last turn read, no open
   question about the job, nothing else in its tab or worktree, the worktree made by this job, clean,
   and pushed or merged (`server/job_finish.go:16-27`, `server/job_finish.go:48-61`).
@@ -138,7 +138,7 @@ approved jobs on its own in [job-automation.md](job-automation.md).
   give a grant (signed-in browser or full paired device, `canGrant`) confirms it at
   `POST /api/mux/jobs/{id}/finish/env`, and the server then runs the finish the CLI asked for with those
   files and tabs allowed; never the local socket (`server/job_finish_env.go:19-33`,
-  `server/job_finish_env.go:358-366`, `server/job_routes.go:191`).
+  `server/job_finish_env.go:358-366`, `server/job_routes.go:192`).
 - The branch is deleted only when a merged pull request has its head
   (`server/job_finish.go:221`, `server/job_finish.go:699-702`). A job in `review` becomes `done`
   (`server/job_finish.go:775-776`).
@@ -174,18 +174,18 @@ approved jobs on its own in [job-automation.md](job-automation.md).
 ### Removing and pruning
 
 - `job remove` removes a finished job only; an unfinished one is refused with a hint to set it
-  `abandoned` first (`server/cli_agents_jobs.go:970-1000`). The server enforces the same for the CLI;
-  a browser may remove any job it read (`server/job_routes.go:266-277`, `server/job_store.go:613-615`).
+  `abandoned` first (`server/cli_agents_jobs.go:973-1003`). The server enforces the same for the CLI;
+  a browser may remove any job it read (`server/job_routes.go:267-278`, `server/job_store.go:620-622`).
 - `jobs prune` removes every finished job, or with `--older-than 12h|7d|2w` only those not changed for
-  that long; `--dry-run` lists them (`server/cli_agents_jobs.go:1017-1075`).
+  that long; `--dry-run` lists them (`server/cli_agents_jobs.go:1020-1078`).
 - Termote itself drops a finished job not changed for 30 days at the next write, and when the ledger
   holds 200 jobs and one is added, the oldest finished one makes room; with none finished, the add is
-  refused `too_many_jobs` (`server/job_store.go:472-473`, `server/job_store.go:512-533`).
+  refused `too_many_jobs` (`server/job_store.go:476-477`, `server/job_store.go:519-540`).
 
 ## States
 
 Any client may set any of the six states on any job: the server checks only that the state is one
-of them (`server/job_routes.go:846-851`, `server/job_store.go:722-727`). The diagram shows the usual
+of them (`server/job_routes.go:847-852`, `server/job_store.go:729-734`). The diagram shows the usual
 flows only, not rules.
 
 ```mermaid
@@ -201,7 +201,7 @@ stateDiagram-v2
     todo --> abandoned
 ```
 
-States and which are finished: `server/job_store.go:66-73`. The CLI sets any state but `todo`
+States and which are finished: `server/job_store.go:65-77`. The CLI sets any state but `todo`
 (`server/cli_agents_jobs.go:848-849`); over the API a browser may set `todo` too. Finish moves
 `review` to `done` (`server/job_finish.go:775`).
 
@@ -209,21 +209,21 @@ States and which are finished: `server/job_store.go:66-73`. The CLI sets any sta
 
 | Role                                           | May                                                                                                            | May not                                                                                                                                                          |
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Full PWA client                                | Add, change, remove any job it read (`server/job_routes.go:211`, `server/job_routes.go:266-277`)               | Start a finish (`server/job_finish.go:127-132`); it may confirm one waiting over `.env` files or tabs, if it may give a grant (`server/job_finish_env.go:19-33`) |
-| View-only device                               | See each job's title, state, priority, order, workspace, branch, CI summary (`server/job_routes.go:1028-1047`) | See prompts and notes; open a job's details; write (`server/job_routes.go:211`, `server/job_routes.go:250`, `pwa/src/components/overview-jobs.tsx:203`)          |
-| CLI over the local socket                      | Every command; change a job without `updated` (`server/job_routes.go:296-302`)                                 | Remove an unfinished job (`server/job_store.go:614`)                                                                                                             |
-| Orchestrator pane that made or last started it | `job finish` (`server/job_finish.go:211-212`, `server/job_store.go:622-626`)                                   | Finish another pane's job (`finish_not_mine`)                                                                                                                    |
+| Full PWA client                                | Add, change, remove any job it read (`server/job_routes.go:212`, `server/job_routes.go:267-278`)               | Start a finish (`server/job_finish.go:127-132`); it may confirm one waiting over `.env` files or tabs, if it may give a grant (`server/job_finish_env.go:19-33`) |
+| View-only device                               | See each job's title, state, priority, order, workspace, branch, CI summary (`server/job_routes.go:1029-1048`) | See prompts and notes; open a job's details; write (`server/job_routes.go:212`, `server/job_routes.go:251`, `pwa/src/components/overview-jobs.tsx:203`)          |
+| CLI over the local socket                      | Every command; change a job without `updated` (`server/job_routes.go:297-303`)                                 | Remove an unfinished job (`server/job_store.go:621`)                                                                                                             |
+| Orchestrator pane that made or last started it | `job finish` (`server/job_finish.go:211-212`, `server/job_store.go:629-633`)                                   | Finish another pane's job (`finish_not_mine`)                                                                                                                    |
 
 ## Validation and messages
 
 | Rule                              | Code                                                                                                                                                    |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ledger full / file full           | `too_many_jobs`, `jobs_full` (`server/job_store.go:80-83`)                                                                                              |
-| Changed elsewhere                 | `job_conflict` (`server/job_store.go:579-580`)                                                                                                          |
-| Unfinished job removed by the CLI | `job_unfinished` (`server/job_store.go:82`)                                                                                                             |
+| Ledger full / file full           | `too_many_jobs`, `jobs_full` (`server/job_store.go:80-87`)                                                                                              |
+| Changed elsewhere                 | `job_conflict` (`server/job_store.go:586-587`)                                                                                                          |
+| Unfinished job removed by the CLI | `job_unfinished` (`server/job_store.go:86`)                                                                                                             |
 | Dependency loop / missing         | `job_cycle`, `job_after_missing` (`server/job_deps.go:24-25`)                                                                                           |
-| Workspace or issue fixed          | `job_workspace_bound`, `job_issue_bound` (`server/job_deps.go:27`, `server/job_issue.go:48`; checked at `server/job_routes.go:779`, `:799`, `:314-316`) |
-| Saved by a newer Termote          | `newer_format` (`server/job_store.go:77`)                                                                                                               |
+| Workspace or issue fixed          | `job_workspace_bound`, `job_issue_bound` (`server/job_deps.go:27`, `server/job_issue.go:48`; checked at `server/job_routes.go:780`, `:799`, `:314-316`) |
+| Saved by a newer Termote          | `newer_format` (`server/job_store.go:81`)                                                                                                               |
 | Finish refusals                   | `finish_*`, `worktree_not_pushed` (`server/job_finish.go:45-67`)                                                                                        |
 | Nothing to send / agent gone      | `ci_nothing_failed`, `review_nothing_new` (`--send-review`), `job_no_agent` (`server/job_ci_send.go:39-41`, `server/cli_agents_ci.go:114`)              |
 
@@ -239,7 +239,7 @@ States and which are finished: `server/job_store.go:66-73`. The CLI sets any sta
 
 - Jobs exist only on a native server: the CLI refuses in container mode
   (`server/cli_agents.go:152-155`), and a server that does not follow pull requests (a container)
-  shows none (`server/job_routes.go:997-999`).
+  shows none (`server/job_routes.go:998-1000`).
 - `--mine` and `job finish` need the pane to be known for sure; not on psmux
   (`server/cli_agents_jobs.go:377-380`, `server/job_finish.go:45`).
 - The ledger is the user's history: the skill removes finished jobs only when the user asks
@@ -249,5 +249,5 @@ States and which are finished: `server/job_store.go:66-73`. The CLI sets any sta
 
 - `agent-guide.md` says to "leave `done` to the user", but neither the server nor the CLI stops an
   orchestrator setting `--state done`, and the server accepts any state change (for example `done`
-  back to `active`) (`server/cli_agents_jobs.go:848-849`, `server/job_routes.go:846-851`). Is the
+  back to `active`) (`server/cli_agents_jobs.go:848-849`, `server/job_routes.go:847-852`). Is the
   guidance alone the intended guard? Who answers: Lam Ngoc Khuong.
