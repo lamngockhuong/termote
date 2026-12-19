@@ -1,10 +1,13 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -429,5 +432,47 @@ func TestNewAwakeWatcher(t *testing.T) {
 	w := NewAwakeWatcher(func() AwakeSettings { return AwakeSettings{} }, func() *Backend { return nil })
 	if w.State().Supported != (newSleepBlocker() != nil) {
 		t.Fatalf("%+v", w.State())
+	}
+}
+
+// Each hold and each release logs one line, with the count or the reason
+// and nothing else; a check that changes nothing logs nothing.
+func TestAwakeWatcherLogsHoldAndRelease(t *testing.T) {
+	var logs bytes.Buffer
+	prev := log.Writer()
+	log.SetOutput(&logs)
+	t.Cleanup(func() { log.SetOutput(prev) })
+	r := newAwakeRig(t)
+	r.check(t, AwakeNoAgents, 0, 0)
+	r.working = 2
+	r.check(t, AwakeHolding, 1, 0)
+	r.working = 3
+	r.check(t, AwakeHolding, 1, 0)
+	r.power.on.Store(true)
+	r.power.known.Store(true)
+	r.check(t, AwakeBattery, 1, 1)
+	r.check(t, AwakeBattery, 1, 1)
+	r.settings.OnBattery = boolp(true)
+	r.check(t, AwakeHolding, 2, 1)
+	r.w.Reset()
+	r.w.Reset()
+	r.check(t, AwakeHolding, 3, 2)
+	r.w.Stop()
+	r.w.Stop()
+	var got []string
+	for _, line := range strings.Split(strings.TrimSpace(logs.String()), "\n") {
+		_, msg, _ := strings.Cut(line, "awake: ")
+		got = append(got, msg)
+	}
+	want := []string{
+		"holding (2 working, on battery false)",
+		"let go (battery)",
+		"holding (3 working, on battery true)",
+		"let go (unreachable)",
+		"holding (3 working, on battery true)",
+		"let go (quit)",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("logged:\n%s\nwant:\n%s", logs.String(), strings.Join(want, "\n"))
 	}
 }
