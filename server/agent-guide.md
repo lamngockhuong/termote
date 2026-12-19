@@ -244,6 +244,8 @@ termote agents job add --issue 42 --workspace <id>   # a job made from issue 42 
 termote agents job set <id> --issue 43         # or --no-issue; only before the job starts
 termote agents job set <id> --kind claude --mode plan --worktree fix-docs --base main   # propose how Termote may start it on its own (--setup none, --no-run)
 termote agents jobs --auto                     # the jobs with a run: Termote starts them once the user approved each one in the PWA
+termote agents schedule list --json            # the schedules: a job on a cron expression, its next and last run, a missed one
+termote agents schedule propose '{"title":"Nightly deps","cron":"0 3 * * *","timezone":"Asia/Ho_Chi_Minh","workspace":"<id>","prompt":"Update the dependencies","run":{"kind":"claude","mode":"plan","branch":"deps"}}'   # the user saves it in the PWA
 termote agents wait --job <id>...              # 0: a turn not read yet, 3: a dialog not reported yet, 4: timeout, 5: gone, 6: all idle and read
 termote agents wait --mine                     # the same over every unfinished job made or started from your pane (needs self)
 termote agents job set <id> --state review --note 'What was done'
@@ -299,7 +301,9 @@ Termote may start its agent on its own. Only the user approves it, in the PWA, a
 never ask them to, and never propose a mode that loosens the agent's permissions unless they asked for
 it. Once approved, Termote starts the job itself when the machine has room: do not `start --job` it
 (refused with `job_dispatching` while Termote starts it); `job show <id>` says when it has an agent, then
-follow it with `wait --job <id>` like any other. At the start of a session, after each job reaches `review` and after
+follow it with `wait --job <id>` like any other. A schedule makes such a job on a cron expression
+(`schedule propose`): propose one only when the user asks for a recurring job; it runs only once the user
+saved it in the PWA, each run's job titled with its date and time and its branch suffixed with it. At the start of a session, after each job reaches `review` and after
 each `job finish`, pick the next job with `jobs --ready` (the user's jobs from the PWA too; `--mine` or
 `--workspace <id>` narrows it), highest priority first: `start --job` refuses a job that still waits on another. A job waiting on a failed or abandoned
 one is the user's call: ask with `ask add --job <id>`, never drop the dependency yourself. `--after` on a

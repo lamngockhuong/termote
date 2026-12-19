@@ -98,10 +98,12 @@ Part of the [security invariants](README.md): notifications, settings proposals 
 - **Alert webhook** (`/api/mux/alerts/webhook`, `caps.alertWebhook`, `server/alert_webhook*.go`,
   Settings → Notifications → Also send to, `pwa/src/components/alert-webhook-section.tsx`): the
   server sends the push watcher's `blocked`, `done` (`doneAllowed` on its own mode) and job alerts
-  (`job_review`, `job_ci_failed`, `job_merged`, `job_pr_review`, `job_dispatch_failed`) to one outside destination too:
-  ntfy, Slack, Discord, Telegram or JSON to any URL. Never `settings` or `worktree-setup`. Unlike
+  (`job_review`, `job_ci_failed`, `job_merged`, `job_pr_review`, `job_dispatch_failed`) and a schedule's
+  missed run (`schedule_missed`) to one outside destination too:
+  ntfy, Slack, Discord, Telegram or JSON to any URL. Never `settings`, `worktree-setup`,
+  `schedule_skipped` or `schedule_proposed`. Unlike
   Web Push, a message carries names in plain text: the machine (this host's name, a machine's
-  label), workspace, tab, pane, agent and a job's title, each stripped of control and invisible
+  label), workspace, tab, pane, agent, a job's title and a schedule's title (never its prompt), each stripped of control and invisible
   runes and capped (64 bytes, a title 120 runes); hidden workspaces are not filtered (hiding only
   tidies the page), never what an agent asked or answered. Choosing a destination always shows a
   warning saying so. The names go only to the webhook (`transitionsNamed`, `webhook.offer`), never

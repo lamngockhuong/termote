@@ -33,7 +33,10 @@ type webhookMessage struct {
 	BlockKind string
 	JobID     string
 	JobTitle  string
-	Worked    *int64
+	// ScheduleID, ScheduleTitle: the schedule of a schedule_missed.
+	ScheduleID    string
+	ScheduleTitle string
+	Worked        *int64
 	// extra counts the alerts folded into this one while the destination
 	// was busy.
 	extra int
@@ -81,6 +84,7 @@ type webhookWords struct {
 	needsYou, permission, question, finished, job, more, test string
 	jobReview, jobCIFailed, jobMerged, jobPRReview            string
 	jobDispatchFailed                                         string
+	schedule, scheduleMissed                                  string
 	seconds, minutes                                          string
 }
 
@@ -92,6 +96,7 @@ var webhookText = map[string]webhookWords{
 		jobReview: "ready for review", jobCIFailed: "checks failed", jobMerged: "pull requests merged",
 		jobPRReview: "new review on a pull request", seconds: "%d s", minutes: "%d min",
 		jobDispatchFailed: "Termote stopped starting it after failed starts",
+		schedule:          "Schedule", scheduleMissed: "a run did not start: run it or skip it in Termote",
 	},
 	"vi": {
 		needsYou: "cần bạn", permission: "xin quyền", question: "có câu hỏi",
@@ -100,6 +105,7 @@ var webhookText = map[string]webhookWords{
 		jobReview: "chờ bạn xem lại", jobCIFailed: "có check không đạt", jobMerged: "đã merge mọi pull request",
 		jobPRReview: "pull request có review mới", seconds: "%d giây", minutes: "%d phút",
 		jobDispatchFailed: "Termote đã dừng khởi động sau nhiều lần thất bại",
+		schedule:          "Lịch", scheduleMissed: "một lượt chưa chạy: chạy bù hoặc bỏ qua trong Termote",
 	},
 }
 
@@ -118,7 +124,13 @@ func messageText(m *webhookMessage, lang string, esc func(string) string) string
 		return w.test
 	}
 	var subject, what string
-	if m.JobID != "" {
+	if m.ScheduleID != "" {
+		subject = w.schedule
+		if m.ScheduleTitle != "" {
+			subject += ` "` + esc(m.ScheduleTitle) + `"`
+		}
+		what = w.scheduleMissed
+	} else if m.JobID != "" {
 		subject = w.job
 		if m.JobTitle != "" {
 			subject += ` "` + esc(m.JobTitle) + `"`
@@ -191,7 +203,7 @@ func messageLink(base string, m *webhookMessage) string {
 	if base == "" || m == nil {
 		return ""
 	}
-	if m.JobID != "" {
+	if m.JobID != "" || m.ScheduleID != "" {
 		return base + "/#/overview?plan=1"
 	}
 	if m.GroupID == "" || m.TabID == "" {

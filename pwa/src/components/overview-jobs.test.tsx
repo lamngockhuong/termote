@@ -1,7 +1,15 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { JobsState } from '../hooks/use-jobs'
 import type { Job } from '../hooks/use-mux-api'
+import { setCurrentMachineForTest } from '../utils/api-base'
 import { OverviewJobs } from './overview-jobs'
 
 const store = vi.hoisted(() => ({ state: {} as JobsState }))
@@ -14,6 +22,23 @@ vi.mock('../hooks/use-jobs', () => ({
   grantJob: vi.fn(),
   revokeJobGrant: vi.fn(),
   answerQuestion: vi.fn(),
+}))
+
+// The schedules' section: what it is given, and a button that opens a job
+// as its links do
+const schedules = vi.hoisted(() => ({ props: [] as unknown[] }))
+vi.mock('./schedule-missed-banners', () => ({
+  ScheduleMissedBanners: () => <p>missed-stub</p>,
+}))
+vi.mock('./overview-schedules', () => ({
+  OverviewSchedules: (p: { onOpenJob?: (id: string) => void }) => {
+    schedules.props.push(p)
+    return (
+      <button type="button" onClick={() => p.onOpenJob?.('t')}>
+        schedules-stub
+      </button>
+    )
+  },
 }))
 
 const agent = { key: 'k', paneId: '%1', kind: 'claude' }
@@ -418,6 +443,35 @@ describe('OverviewJobs', () => {
     ).toEqual(['Q1'])
     fireEvent.click(within(waiting).getByRole('button', { name: 'job w' }))
     expect(screen.getByRole('dialog', { name: 'job w' })).toBeVisible()
+  })
+
+  it("shows this server's schedules, never a machine's nor to a view-only device", () => {
+    const { unmount } = show()
+    expect(schedules.props.at(-1)).toMatchObject({
+      onOpenJob: expect.any(Function),
+    })
+    // A schedule's job opens as its card would
+    fireEvent.click(screen.getByRole('button', { name: 'schedules-stub' }))
+    expect(screen.getByRole('dialog', { name: 'job t' })).toBeInTheDocument()
+    // Missed runs come before the jobs, after what else waits on the user
+    expect(screen.getByText('missed-stub')).toBeInTheDocument()
+    unmount()
+    show({}, true)
+    expect(screen.queryByText('schedules-stub')).toBeNull()
+    expect(screen.queryByText('missed-stub')).toBeNull()
+    cleanup()
+    // A ledger saved by a newer Termote: shown, nothing opens from it
+    show({ readOnly: true })
+    expect(schedules.props.at(-1)).toMatchObject({ onOpenJob: undefined })
+    cleanup()
+    setCurrentMachineForTest('0123456789abcdef')
+    try {
+      show()
+      expect(screen.queryByText('schedules-stub')).toBeNull()
+      expect(screen.queryByText('missed-stub')).toBeNull()
+    } finally {
+      setCurrentMachineForTest('')
+    }
   })
 
   it("opens a question's job beside the columns on a wide screen, closing the Activity", () => {

@@ -11,8 +11,9 @@ export type NotifySupport = NotificationPermission | 'unsupported'
 // push, 5: a hidden workspace's name left out of a push, 6: the worktree
 // setup push, 7: the finished-turn choice kept when the browser renews the
 // subscription, 8: a hidden workspace's job title left out of a push, 9: the
-// push saying Termote could not start a job's agent).
-export const NOTIFY_WORKER_VERSION = 9
+// push saying Termote could not start a job's agent, 10: the schedules'
+// pushes).
+export const NOTIFY_WORKER_VERSION = 10
 const PING_TIMEOUT_MS = 500
 
 // The demo registers no service worker and never asks for the permission;

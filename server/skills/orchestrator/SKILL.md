@@ -55,6 +55,8 @@ termote agents job add --issue <n> --workspace <id> [--title '<title>']   # a jo
 termote agents job set <id> --issue <n> | --no-issue   # only before the job starts
 termote agents job set <id> --kind <kind> [--mode <m>] [--worktree <branch> [--base <ref>]] [--setup none] | --no-run   # propose a run
 termote agents jobs --auto                    # the jobs Termote may start on its own once the user approved their run
+termote agents schedule list [--json]         # schedules: a job made on a cron expression, next and last run, missed runs
+termote agents schedule propose '<json>'      # {title, cron, timezone, workspace, prompt, run, keep}; the user saves it in the PWA
 termote agents job remove <id>                # a done, failed or abandoned job only
 termote agents job finish <id> --close [--remove-worktree]   # after the user's yes: close its tab, remove its worktree
 termote agents job finish <id> --close --remove-worktree --close-tabs <key>,...   # also the idle shell tabs the user agreed to close
@@ -255,6 +257,10 @@ The rest of this section is about the questions you recorded with `ask add`.
   is started by Termote when the machine has room: never `start --job` it (`job_dispatching` while
   Termote starts it); once `job show <id>` names its agent, follow it with `wait --job <id>` and
   review it as any other job.
+- Schedules: when the user asks for a recurring job, `schedule propose` one (five-field cron, an IANA
+  time zone, the workspace, the prompt, the run). Nothing runs until the user saves it in the PWA;
+  each run adds a job titled `<title> <date time>` on branch `<branch>-<yyyymmdd-hhmm>`, started
+  like any approved job. A run is skipped while the one before is to do or under way.
 - An open question about a job holds the job back: `jobs --ready` leaves it out and `start --job`
   refuses it (`job_open_ask`) until the user answers or dismisses it.
 - To have the user review files (a plan, a design, a report) in a job's worktree before going on,

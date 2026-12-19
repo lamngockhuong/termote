@@ -104,6 +104,7 @@ Covers agent status, overview, subagents, starting and resuming agents, usage, p
 - Job issues
 - Finishing a job
 - Job dispatcher
+- Schedules
 
 ## [Files: reading and previews](files-read.md)
 

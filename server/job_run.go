@@ -263,10 +263,12 @@ func runDigest(j job) string {
 }
 
 // templateDigest is the digest a template's approval names: its rule and
-// the fields of every job it makes.
+// the fields of every job it makes. Not the workspace: a template is kept
+// by its repository's main checkout (in runDigest), and each run takes the
+// workspace open on that repository then (tmux numbers its ids again).
 func templateDigest(t runTemplate) string {
 	j := deriveJob(t, runParams{})
-	sum := sha256.Sum256([]byte(t.Rule + "\x00" + t.Title + "\x00" + t.Workspace + "\x00" + runDigest(j)))
+	sum := sha256.Sum256([]byte(t.Rule + "\x00" + t.Title + "\x00" + runDigest(j)))
 	return hex.EncodeToString(sum[:])
 }
 
@@ -281,7 +283,13 @@ func deriveJob(t runTemplate, p runParams) job {
 	if run.Worktree != nil && p.Suffix != "" {
 		run.Worktree.Branch += "-" + p.Suffix
 	}
-	j := job{Title: t.Title, Prompt: t.Prompt, State: "todo", Workspace: t.Workspace, Repo: t.Repo, Run: run}
+	title := t.Title
+	if t.Rule == scheduleRule && !p.At.IsZero() {
+		// The run's time as the schedule's zone reads it (p.At keeps its
+		// offset through the ledger's JSON).
+		title += " " + p.At.Format(scheduleTitleTime)
+	}
+	j := job{Title: title, Prompt: t.Prompt, State: "todo", Workspace: t.Workspace, Repo: t.Repo, Run: run}
 	if t.Issue != nil {
 		i := *t.Issue
 		j.Issue = &i
@@ -316,19 +324,33 @@ func derivedApproved(sources map[string]runTemplateSource, j job) bool {
 	}
 	want := deriveJob(t, from.Params)
 	want.Run.ApprovedFrom = from
-	return want.Title == j.Title && want.Workspace == j.Workspace && runDigest(want) == runDigest(j)
+	// The workspace is not compared: runDigest holds the repository, and
+	// the dispatcher starts the job only in a workspace showing it.
+	return want.Title == j.Title && runDigest(want) == runDigest(j)
 }
 
 // createDerived adds the job template t of source makes for run p, with its
-// approvedFrom: only the server's own loops call it.
-func (s *jobStore) createDerived(t runTemplate, source, id string, p runParams) (job, error) {
+// approvedFrom: only the server's own loops call it. With jobID, the job
+// gets that id, and a job of the ledger with it, or one made already for
+// the same run of the same template, is returned instead (made is false):
+// a loop that recorded the id before the call makes it again safely after
+// a restart.
+func (s *jobStore) createDerived(t runTemplate, source, id string, p runParams, jobID string) (j job, made bool, err error) {
 	if t.Run.Approval == nil || t.Run.Approval.Digest != templateDigest(t) {
-		return job{}, errRunNone
+		return job{}, false, errRunNone
 	}
-	j := deriveJob(t, p)
+	j = deriveJob(t, p)
+	j.ID = jobID
 	j.CreatedBy = source + ":" + id
 	j.Run.ApprovedFrom = &jobRunSource{Source: source, ID: id, Digest: t.Run.Approval.Digest, Params: p}
-	return s.create(j)
+	return s.addOnce(j, func(o job) bool {
+		if jobID != "" && o.ID == jobID {
+			return true
+		}
+		f := o.Run
+		return f != nil && f.ApprovedFrom != nil && f.ApprovedFrom.Source == source && f.ApprovedFrom.ID == id &&
+			f.ApprovedFrom.Params.At.Equal(p.At) && f.ApprovedFrom.Params.Suffix == p.Suffix
+	})
 }
 
 // checkRunStartable is what an approval checks of j as it is, beyond the

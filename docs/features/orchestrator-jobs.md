@@ -18,7 +18,8 @@ in the overview's Plan tab. The commands that drive agents are in
 [orchestrator-agents-cli.md](orchestrator-agents-cli.md), questions about a job in
 [orchestrator-asks.md](orchestrator-asks.md), the overview page in
 [agent-overview.md](agent-overview.md), worktrees in [worktrees.md](worktrees.md), and Termote starting
-approved jobs on its own in [job-automation.md](job-automation.md).
+approved jobs on its own in [job-automation.md](job-automation.md), where schedules add jobs too (made by
+`schedule:<id>`, titled with their run's date and time).
 
 ## Where it is reached
 

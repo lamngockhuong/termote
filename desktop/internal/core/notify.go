@@ -234,32 +234,38 @@ func eventMachine(ev feedEvent) string {
 // texts are the words of notify-sw.js, in each language of the app.
 var texts = map[string]map[string]string{
 	"en": {
-		"blocked":       "Agent needs you",
-		"done":          "Agent finished",
-		"agent":         "Agent",
-		"settings":      "An agent proposes settings changes",
-		"worktreeSetup": "An agent proposes a worktree setup",
-		"jobReview":     "Ready for review",
-		"jobFallback":   "A job is ready for you to review",
-		"jobCIFailed":   "Checks failed",
-		"jobMerged":     "Pull requests merged",
-		"jobPRReview":   "New review on a pull request",
-		"jobDispatch":   "Termote could not start a job's agent",
-		"jobOther":      "A job of the plan needs a look",
+		"blocked":          "Agent needs you",
+		"done":             "Agent finished",
+		"agent":            "Agent",
+		"settings":         "An agent proposes settings changes",
+		"worktreeSetup":    "An agent proposes a worktree setup",
+		"jobReview":        "Ready for review",
+		"jobFallback":      "A job is ready for you to review",
+		"jobCIFailed":      "Checks failed",
+		"jobMerged":        "Pull requests merged",
+		"jobPRReview":      "New review on a pull request",
+		"jobDispatch":      "Termote could not start a job's agent",
+		"jobOther":         "A job of the plan needs a look",
+		"scheduleMissed":   "A scheduled run did not start",
+		"scheduleSkipped":  "A scheduled run was skipped: the one before is not done",
+		"scheduleProposed": "An agent proposes a schedule",
 	},
 	"vi": {
-		"blocked":       "Agent cần bạn",
-		"done":          "Agent đã xong",
-		"agent":         "Agent",
-		"settings":      "Agent đề xuất thay đổi cài đặt",
-		"worktreeSetup": "Agent đề xuất thiết lập worktree",
-		"jobReview":     "Có việc chờ bạn xem lại",
-		"jobFallback":   "Có một việc đang chờ bạn xem lại",
-		"jobCIFailed":   "Có check không đạt",
-		"jobMerged":     "Đã merge mọi pull request",
-		"jobPRReview":   "Pull request có review mới",
-		"jobDispatch":   "Termote không khởi động được agent của việc",
-		"jobOther":      "Một việc trong kế hoạch cần bạn xem",
+		"blocked":          "Agent cần bạn",
+		"done":             "Agent đã xong",
+		"agent":            "Agent",
+		"settings":         "Agent đề xuất thay đổi cài đặt",
+		"worktreeSetup":    "Agent đề xuất thiết lập worktree",
+		"jobReview":        "Có việc chờ bạn xem lại",
+		"jobFallback":      "Có một việc đang chờ bạn xem lại",
+		"jobCIFailed":      "Có check không đạt",
+		"jobMerged":        "Đã merge mọi pull request",
+		"jobPRReview":      "Pull request có review mới",
+		"jobDispatch":      "Termote không khởi động được agent của việc",
+		"jobOther":         "Một việc trong kế hoạch cần bạn xem",
+		"scheduleMissed":   "Một lượt theo lịch chưa chạy",
+		"scheduleSkipped":  "Đã bỏ một lượt theo lịch: lượt trước chưa xong",
+		"scheduleProposed": "Agent đề xuất một lịch",
 	},
 }
 
@@ -271,6 +277,11 @@ var (
 		"job_merged":          "jobMerged",
 		"job_pr_review":       "jobPRReview",
 		"job_dispatch_failed": "jobDispatch",
+	}
+	scheduleHeads = map[string]string{
+		"schedule_missed":   "scheduleMissed",
+		"schedule_skipped":  "scheduleSkipped",
+		"schedule_proposed": "scheduleProposed",
 	}
 )
 
@@ -290,6 +301,10 @@ func (f *Feed) compose(ctx context.Context, b *Backend, ev feedEvent) (Notificat
 		return Notification{ID: "termote-settings", Title: text["settings"], Link: "/"}, true
 	case "worktree-setup":
 		return Notification{ID: "termote-worktree-setup", Title: text["worktreeSetup"], Link: "/"}, true
+	}
+	// A schedule's event names no schedule: the Plan shows them.
+	if head, ok := scheduleHeads[ev.Kind]; ok {
+		return Notification{ID: "termote-" + strings.ReplaceAll(ev.Kind, "_", "-"), Title: text[head], Link: planLink}, true
 	}
 	if head, ok := jobHeads[ev.Kind]; ok {
 		if !machineIDRe.MatchString(ev.JobID) {

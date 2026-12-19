@@ -264,6 +264,29 @@ làm được thì việc trở về Chưa làm. Sau ba lần khởi động th�
 cho bạn; bấm **Thử lại** trong việc để tiếp tục. Tự động chỉ chạy ở máy chủ native, không chạy trong
 container.
 
+### Lịch
+
+Lịch tạo một việc theo biểu thức cron, để Tự động khởi động như mọi việc đã duyệt: cập nhật thư viện
+mỗi đêm, viết báo cáo mỗi tuần. Thêm lịch trong thẻ Plan, ở mục **Lịch**: tiêu đề, workspace có
+repository mà lịch làm việc trên đó, năm trường cron (phút, giờ, ngày trong tháng, tháng, thứ; hoặc
+`@daily`, `@weekly`...) kèm múi giờ, prompt và cấu hình chạy. Biểu mẫu hiện năm lần chạy kế tiếp. Lưu
+lịch là duyệt lịch, nên chỉ trình duyệt đã đăng nhập vào máy chủ này mới lưu được; agent chỉ đề xuất,
+và đề xuất nằm trong danh sách chờ bạn sửa rồi lưu:
+
+```bash
+termote agents schedule list
+termote agents schedule propose '{"title":"Nightly deps","cron":"0 3 * * *","timezone":"Asia/Ho_Chi_Minh","workspace":"<id>","prompt":"Update the dependencies","run":{"kind":"claude","mode":"plan","branch":"deps"}}'
+```
+
+Mỗi lần chạy tạo một việc có tiêu đề kèm ngày giờ, trên nhánh `<branch>-<yyyymmdd-hhmm>`, trong một
+workspace đang mở repository đó; không workspace nào mở thì lần chạy bị lỡ. Khi việc của lần trước còn
+chưa làm hoặc đang làm, lần chạy bị bỏ qua (việc đang chờ duyệt thì không tính). Một lần chạy trễ quá 2
+phút, vì máy ngủ hay Termote tắt, không tạo việc: lịch hiện lần đó là bị lỡ và báo cho bạn, bạn bấm
+**Chạy bù** hoặc **Bỏ qua**. Vào ngày bắt đầu giờ mùa hè, giờ mà đồng hồ nhảy qua sẽ chạy một lần ngay
+sau lúc đồng hồ nhảy, không bao giờ sớm hơn (02:30 chạy lúc 03:00); giờ lặp lại khi giờ mùa hè kết thúc
+chỉ chạy một lần. Danh sách chỉ ra
+các việc đã xong vượt quá số việc lịch giữ lại, để bạn dọn.
+
 ## Câu hỏi chờ bạn
 
 Mỗi câu hỏi, orchestrator chỉ hỏi theo một cách. Nếu agent của nó có hộp thoại hỏi riêng (như

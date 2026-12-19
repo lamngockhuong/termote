@@ -211,6 +211,9 @@ func (c *cli) agentsOnMachine(key string, args []string) error {
 	if args[0] == "ask" {
 		return usageError("the questions for the user are this server's: termote agents ask runs without --machine (ask add --job <machine>::<id> names a machine's job)")
 	}
+	if args[0] == "schedule" {
+		return usageError("a machine's schedules are its own: run termote agents schedule on that machine")
+	}
 	// A scope choice, not a guard: machineHintWriter rewrites the command
 	// lines a prompt holds, and the file moves as a file.
 	if args[0] == "job" && len(args) > 1 && (args[1] == "export" || args[1] == "import") {

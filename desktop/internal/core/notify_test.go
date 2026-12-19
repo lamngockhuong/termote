@@ -84,6 +84,13 @@ func TestCompose(t *testing.T) {
 	if n, ok := compose(feedEvent{Kind: "worktree-setup"}); !ok || n.Title != "An agent proposes a worktree setup" {
 		t.Fatalf("worktree: %+v", n)
 	}
+	for kind, title := range map[string]string{"schedule_missed": "A scheduled run did not start",
+		"schedule_skipped": "A scheduled run was skipped: the one before is not done", "schedule_proposed": "An agent proposes a schedule"} {
+		if n, ok := compose(feedEvent{Kind: kind}); !ok || n.Title != title || n.Link != planLink || !ValidLink(n.Link) ||
+			n.ID != "termote-"+strings.ReplaceAll(kind, "_", "-") {
+			t.Fatalf("%s: %+v", kind, n)
+		}
+	}
 	if n, ok := compose(feedEvent{Kind: "job_review", JobID: "aaaaaaaaaaaaaaaa"}); !ok || n.Body != "Fix the login" ||
 		n.Link != planLink || n.ID != "termote-job-aaaaaaaaaaaaaaaa" || !ValidLink(n.Link) {
 		t.Fatalf("job: %+v", n)

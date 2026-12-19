@@ -132,6 +132,11 @@ func TestWebhookPostJobLink(t *testing.T) {
 	if v["url"] != "https://h/#/overview?plan=1" || v["text"] != `box · Job "Fix login": checks failed` {
 		t.Fatalf("body = %v", v)
 	}
+	m = &webhookMessage{Kind: scheduleMissedKind, ScheduleID: "s1", ScheduleTitle: "Nightly"}
+	v = decodePost(t, buildWebhookPost(cfg, m))
+	if v["url"] != "https://h/#/overview?plan=1" || v["scheduleTitle"] != "Nightly" || v["kind"] != scheduleMissedKind {
+		t.Fatalf("schedule body = %v", v)
+	}
 }
 
 func TestWebhookSendsAndRefusesRedirects(t *testing.T) {

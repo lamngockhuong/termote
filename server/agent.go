@@ -541,8 +541,12 @@ type agentAPI struct {
 	// push); nil for none.
 	dispatchFailed func(id string)
 	// runSources: the templates a derived job's approval comes from, by
-	// source name; none yet.
+	// source name: the schedules.
 	runSources map[string]runTemplateSource
+	// schedules: the cron schedules (schedule_store.go), nil without the
+	// ledger; scheduleRun, their loop's state (schedule_runner.go).
+	schedules   *scheduleStore
+	scheduleRun scheduleRunner
 	// finishEnv: the finishes refused over ignored .env files, waiting for
 	// the user's confirm in the PWA (job_finish_env.go).
 	finishEnv finishEnvAsks

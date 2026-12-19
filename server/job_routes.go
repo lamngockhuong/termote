@@ -209,6 +209,7 @@ func (a *agentAPI) registerJobRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/mux/dispatch", a.handleDispatch)
 	mux.HandleFunc(remoteJobsRoute, a.handleRemoteJobs)
 	a.registerAskRoutes(mux)
+	a.registerScheduleRoutes(mux)
 }
 
 func (a *agentAPI) handleJobs(w http.ResponseWriter, r *http.Request) {

@@ -549,7 +549,28 @@ func (s *jobStore) create(j job) (job, error) { return s.add(j, false) }
 func (s *jobStore) createKeepingFinished(j job) (job, error) { return s.add(j, true) }
 
 func (s *jobStore) add(j job, keepFinished bool) (job, error) {
+	j.ID = ""
+	j, _, err := s.addIf(j, keepFinished, nil)
+	return j, err
+}
+
+// addOnce is create for a job the server makes (j.ID set, or "" for a new
+// one), unless a job of the ledger is the same (same): then that job is
+// returned, and made is false.
+func (s *jobStore) addOnce(j job, same func(job) bool) (job, bool, error) {
+	return s.addIf(j, false, same)
+}
+
+func (s *jobStore) addIf(j job, keepFinished bool, same func(job) bool) (job, bool, error) {
+	made := true
 	err := s.change(func(list []job) ([]job, error) {
+		if same != nil {
+			if i := slices.IndexFunc(list, same); i >= 0 {
+				made = false
+				j = list[i].clone()
+				return nil, errNoChange
+			}
+		}
 		if err := checkAfter(list, "", j.After); err != nil {
 			return nil, err
 		}
@@ -561,7 +582,9 @@ func (s *jobStore) add(j job, keepFinished bool) (job, error) {
 				return nil, errTooManyJobs
 			}
 		}
-		j.ID = newTemplateID()
+		if j.ID == "" {
+			j.ID = newTemplateID()
+		}
 		j.Created = s.stamp(time.Time{})
 		j.Updated = j.Created
 		s.addEvent(&j, "created", "")
@@ -572,12 +595,15 @@ func (s *jobStore) add(j job, keepFinished bool) (job, error) {
 		j = list[len(list)-1].clone()
 		return list, nil
 	})
+	if !made {
+		return j, false, nil
+	}
 	if err == nil && j.State == "review" {
 		if f := s.onReview.Load(); f != nil {
 			(*f)(j.ID)
 		}
 	}
-	return j, err
+	return j, err == nil, err
 }
 
 func oldestFinished(list []job) int {

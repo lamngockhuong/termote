@@ -1351,3 +1351,71 @@ describe('notify-sw.js job reviews', () => {
     )
   })
 })
+
+describe('notify-sw.js schedules', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  const KINDS = [
+    ['schedule_missed', 'dialogs.notify.scheduleMissed'],
+    ['schedule_skipped', 'dialogs.notify.scheduleSkipped'],
+    ['schedule_proposed', 'dialogs.notify.scheduleProposed'],
+  ] as const
+
+  it.each(LOCALES)(
+    'shows each schedule push in %s, its kind only and no read',
+    async (locale) => {
+      vi.stubGlobal('caches', {
+        match: vi.fn(async () => new Response(locale)),
+      })
+      const calls = stubFetch({})
+      for (const [kind, key] of KINDS) {
+        const { registration, dispatch } = loadWorker()
+        // Anything else the payload holds is never shown
+        await dispatch(
+          'push',
+          pushData({ kind, scheduleId: 'x', title: 'Secret' }),
+        )
+        expect(registration.showNotification).toHaveBeenCalledWith(
+          tFor(locale)(key),
+          {
+            tag: `termote-${kind.replace('_', '-')}`,
+            renotify: true,
+            icon: '/pwa-192x192.png',
+            badge: '/badge-96x96.png',
+            data: { schedule: true },
+          },
+        )
+      }
+      expect(calls).toEqual([])
+    },
+  )
+
+  it('tells a kind named like an object key as before', async () => {
+    vi.stubGlobal('caches', { match: vi.fn(async () => undefined) })
+    stubFetch({})
+    const { registration, dispatch } = loadWorker()
+    await dispatch('push', pushData({ kind: 'constructor' }))
+    expect(registration.showNotification.mock.calls[0][0]).toBe('Termote')
+  })
+
+  it("opens this server's Plan on a click", async () => {
+    const win = windowClient()
+    const open = loadWorker([win])
+    await open.dispatch('notificationclick', click({ schedule: true }))
+    // machine '': the page goes back to this server's own Plan
+    expect(win.postMessage).toHaveBeenCalledWith({
+      type: 'termote-open',
+      hash: OVERVIEW_PLAN_HASH,
+      machine: '',
+    })
+
+    const none = loadWorker()
+    await none.dispatch('notificationclick', click({ schedule: true }))
+    expect(none.clients.openWindow).toHaveBeenCalledWith(
+      `/${OVERVIEW_PLAN_HASH}`,
+    )
+  })
+})

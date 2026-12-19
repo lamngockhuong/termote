@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Lam Ngoc Khuong
 approver: Lam Ngoc Khuong
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 # Job automation
@@ -18,13 +18,16 @@ ledger itself is in [orchestrator-jobs.md](orchestrator-jobs.md), questions abou
 
 ## Where it is reached
 
-| Entry point                                                                      | Who                         | Note                                                                            |
-| -------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------- |
-| `termote agents job add\|set --kind --mode --worktree --base --setup [--no-run]` | Orchestrator agent, user    | Proposes a run (`server/cli_agents_job_run.go:10-35`)                           |
-| `termote agents jobs --auto`                                                     | Same                        | Only the jobs with a run (`server/cli_agents_jobs.go:43`)                       |
-| The job's detail in the Plan tab, section "Run on its own"                       | User, full client           | Approve, try again (`pwa/src/components/job-detail.tsx:325`)                    |
-| Settings → Automation                                                            | User, this server's browser | On/off and the gate's thresholds (`pwa/src/components/settings-modal.tsx:2215`) |
-| `POST /api/mux/jobs/{id}/run/approve\|retry`, `GET`/`PUT /api/mux/dispatch`      | The PWA                     | `server/job_routes.go:208-209`                                                  |
+| Entry point                                                                        | Who                         | Note                                                                            |
+| ---------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------- |
+| `termote agents job add\|set --kind --mode --worktree --base --setup [--no-run]`   | Orchestrator agent, user    | Proposes a run (`server/cli_agents_job_run.go:10-35`)                           |
+| `termote agents jobs --auto`                                                       | Same                        | Only the jobs with a run (`server/cli_agents_jobs.go:43`)                       |
+| The job's detail in the Plan tab, section "Run on its own"                         | User, full client           | Approve, try again (`pwa/src/components/job-detail.tsx:325`)                    |
+| Settings → Automation                                                              | User, this server's browser | On/off and the gate's thresholds (`pwa/src/components/settings-modal.tsx:2215`) |
+| `POST /api/mux/jobs/{id}/run/approve\|retry`, `GET`/`PUT /api/mux/dispatch`        | The PWA                     | `server/job_routes.go:208-209`                                                  |
+| `termote agents schedule list [--json]`, `schedule propose <json\|->`              | Orchestrator agent, user    | Reads schedules, proposes one (`server/cli_agents_schedule.go:40`, `:94`)       |
+| The overview's Plan, section Schedules                                             | User, full client           | Create, change, turn on/off, run or skip a missed run, apply a proposal         |
+| `/api/mux/schedules*`, `/api/mux/schedule-preview`, `/api/mux/schedule-proposals*` | The PWA, the CLI            | `server/schedule_routes.go:26-33`                                               |
 
 ## Behaviour
 
@@ -44,8 +47,8 @@ sentence first) with every line starting with `!` marked, and, for a mode that l
 permissions, a warning that a worktree is no boundary (`pwa/src/components/job-run-section.tsx`).
 Approve sends the digest the server gave (`server/job_run.go:238-265`), which covers the repository,
 issue, prompt, kind, mode, worktree, setup and `postReview`; a change made meanwhile is refused with
-`run_changed`, and any later change leaves the job unapproved (`server/job_run.go:365-467`). An
-approval is refused while the job could not run on its own here (`server/job_run.go:337-364`): no
+`run_changed`, and any later change leaves the job unapproved (`server/job_run.go:387-469`). An
+approval is refused while the job could not run on its own here (`server/job_run.go:359-386`): no
 repository, a worktree bound to the job outside its run, a job of another Termote's orchestrator, an empty, too long or shell prompt, or a backend
 that cannot start the kind unattended (`server/job_dispatch_gate.go:120-139`).
 
@@ -106,6 +109,63 @@ for the agent it bound itself, of the run's kind (`server/job_dispatch.go:423-43
 to To do with a note and keeps its worktree, so it is not started again until the user decides
 (`server/job_dispatch.go:1303-1320`).
 
+## Schedules
+
+A schedule adds a job to the ledger on a cron expression, and the dispatcher starts it like any approved
+job (`server/schedule_runner.go:1-21`). It keeps a title, a five-field cron expression, an IANA time zone,
+its repository (the main checkout, read by the server from the workspace the user picked, never shown to a
+client), the prompt, the run (kind, mode, worktree branch and base, setup), how many of its jobs to keep
+(5) and whether it is on (`server/schedule_store.go:85-111`).
+
+### Cron expressions
+
+Five fields, minute, hour, day of month, month and day of week, each `*`, a number, a range, a step or a
+list; months and days by their three-letter names, Sunday as 0 or 7; both days restricted means either
+one; `@hourly`, `@daily`, `@weekly`, `@monthly` and `@yearly` (`server/cron_expr.go:15-33`,
+`server/cron_expr.go:71`). Times are wall-clock times of the schedule's zone. On the day daylight saving
+starts, a time the clock skips runs right after the jump, as cron does: 02:30 in New York runs at 03:00
+daylight time, never before the time set, and every skipped time of that day runs once there, with a
+run due at 03:00 itself. On the day it ends, a time the clock passes twice runs once
+(`server/cron_expr.go:189`, `:238`). The form
+previews the next five runs (`GET /api/mux/schedule-preview`, `server/schedule_routes.go:469`).
+
+### Making and approving
+
+Saving a schedule in the PWA approves it: only a browser signed in to this server does
+(`server/schedule_routes.go:156`, `:275`). The approval names a digest of the rule `schedule-v1`, the title
+and the job it makes (`server/job_run.go:269`), so a change to its title, prompt, repository or run leaves
+its waiting jobs unapproved (a new time or time zone does not), and the dispatcher derives each job again from the schedule as it is before it starts it
+(`server/job_run.go:277`, `server/job_run.go:308-330`). Each run's job is titled `<title> <yyyy-mm-dd hh:mm>`
+and works on branch `<branch>-<yyyymmdd-hhmm>`, both in the schedule's zone; the prompt is the schedule's.
+An agent proposes one with `termote agents schedule propose`; the proposal waits 7 days in the Plan, where
+the user edits and saves it, or dismisses it (`server/schedule_proposal.go:19`).
+
+### Runs
+
+Every 30 seconds the loop compares the wall clock with each schedule's next run after its last one
+(`server/schedule_runner.go:73`):
+
+- A run due no more than 2 minutes ago is recorded first (`pendingFire`, with the job's id), then its job is
+  made, then the run is recorded as the last one; a server that stopped in between makes that same job
+  when it starts again, never a second one (`server/schedule_runner.go:200`, `:309`,
+  `server/job_run.go:338`).
+- It runs in a workspace open on the schedule's repository, the main checkout's first
+  (`server/schedule_runner.go:154`). With none open it waits within the 2 minutes, then the run is missed
+  as `repo_closed`; it never runs in another repository. A run recorded before a restart waits the same
+  2 minutes after the server starts, while the workspaces' repositories are looked up.
+- A run due while a job of the schedule is still to do or under way is skipped; one in review does not
+  count. The first skip in a row is pushed, every one is audited (`server/schedule_runner.go:278`).
+- A run found later than 2 minutes (the machine slept, the server was off) makes no job: it is recorded
+  as missed (so are the runs before one still on time, which runs), folded with the missed runs before it (their count, the latest time), pushed and sent to the
+  alert webhook without the prompt (`server/schedule_runner.go:246`). The Plan shows a banner with Run now
+  and Skip; Run now makes one job for the latest missed run (`server/schedule_routes.go:375`).
+- A schedule turned off makes nothing; turned on again, or given another time, it owes no run from before.
+  It can be turned off or changed while its repository is closed: a form that names no workspace keeps
+  its repository.
+
+The Plan lists each schedule's jobs and points out the finished ones past the newest Keep, for the user to
+clean up (`job finish --remove-worktree`); nothing is removed on its own (`server/schedule_routes.go:98`).
+
 ## Permissions
 
 | Action                     | Who                                                                                      |
@@ -114,6 +174,10 @@ to To do with a note and keeps its worktree, so it is not started again until th
 | Approve, try again         | A browser signed in to this server or a full paired device (`canGrant`); never a machine |
 | Read Automation's settings | A full client of this server                                                             |
 | Change them                | Same as approving                                                                        |
+| Create, change a schedule  | Same as approving; an agent only proposes                                                |
+| Run a missed run           | Same as approving                                                                        |
+| Skip a missed run, remove  | Any client with the write role                                                           |
+| Read schedules             | A full client of this server, the CLI                                                    |
 
 ## Data touched
 
@@ -121,7 +185,10 @@ to To do with a note and keeps its worktree, so it is not started again until th
 to send) (`server/job_store.go`). `dispatch.json` in the jobs dir: Automation's settings
 (`server/job_dispatch_gate.go:91-113`). Audit lines: `job_run_approve`, `job_run_retry`,
 `dispatch_config`, `job_dispatched`, `agent_start ... by=dispatcher`, `job_prompt_sent`,
-`job_resumed`, `job_dispatch_failed`, `job_back_to_todo`.
+`job_resumed`, `job_dispatch_failed`, `job_back_to_todo`. `schedules.json` in the jobs dir: the
+schedules and the agents' proposals (`server/schedule_store.go:270`); audit lines `schedule_created`,
+`schedule_updated`, `schedule_removed`, `schedule_fired`, `schedule_missed`, `schedule_skipped`,
+`schedule_missed_run`, `schedule_missed_skip`, `schedule_proposed`, `schedule_proposal_dismissed`.
 
 ## Known limits
 
@@ -129,3 +196,6 @@ to send) (`server/job_store.go`). `dispatch.json` in the jobs dir: Automation's 
   (`server/serve.go:751`).
 - An approved agent runs with the user's rights: the approved mode is what limits it, not a sandbox.
 - Codex counts as waiting after 10 quiet minutes, so a long silent step lets another job start.
+- Schedules run only on a native server with the dispatcher; a machine's schedules are its own (the
+  machine proxy forwards none of their routes).
+- A schedule's prompt is the same for every run; nothing of the run (its date) is added to it.

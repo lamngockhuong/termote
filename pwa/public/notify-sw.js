@@ -10,9 +10,10 @@
   // from before 5 leaves a hidden workspace's name in a push, one from
   // before 6 the worktree setup proposal push, one from before 7 loses
   // the finished-turn choice when the browser renews the subscription, and
-  // one from before 8 shows the title of a hidden workspace's job.
+  // one from before 8 shows the title of a hidden workspace's job, and one
+  // from before 10 the schedules' pushes.
   // Equal to NOTIFY_WORKER_VERSION in src/utils/notify-permission.ts.
-  const NOTIFY_VERSION = 9
+  const NOTIFY_VERSION = 10
 
   self.addEventListener('message', (event) => {
     if (event.data?.type !== 'termote-notify-ping') return
@@ -112,8 +113,9 @@
       event.waitUntil(openProposal())
       return
     }
-    // A job of this server's plan waits for a review
-    if (typeof data?.job === 'string') {
+    // A job of this server's plan waits for a review, or one of its
+    // schedules needs a look
+    if (typeof data?.job === 'string' || data?.schedule === true) {
       event.waitUntil(openPane(PLAN_HASH, ''))
       return
     }
@@ -141,6 +143,9 @@
       jobPRReview: 'New review on a pull request',
       jobDispatchFailed: "Termote could not start a job's agent",
       jobOther: 'A job of the plan needs a look',
+      scheduleMissed: 'A scheduled run did not start',
+      scheduleSkipped: 'A scheduled run was skipped: the one before is not done',
+      scheduleProposed: 'An agent proposes a schedule',
     },
     vi: {
       blocked: 'Agent cần bạn',
@@ -156,6 +161,9 @@
       jobPRReview: 'Pull request có review mới',
       jobDispatchFailed: 'Termote không khởi động được agent của việc',
       jobOther: 'Một việc trong kế hoạch cần bạn xem',
+      scheduleMissed: 'Một lượt theo lịch chưa chạy',
+      scheduleSkipped: 'Đã bỏ một lượt theo lịch: lượt trước chưa xong',
+      scheduleProposed: 'Agent đề xuất một lịch',
     },
   }
   // Where the page keeps the app's language, so a push read with no page
@@ -445,6 +453,22 @@
     }
   }
 
+  // The schedules' pushes: their words and tag, by kind
+  const SCHEDULE_PUSHES = {
+    schedule_missed: {
+      text: 'scheduleMissed',
+      tag: 'termote-schedule-missed',
+    },
+    schedule_skipped: {
+      text: 'scheduleSkipped',
+      tag: 'termote-schedule-skipped',
+    },
+    schedule_proposed: {
+      text: 'scheduleProposed',
+      tag: 'termote-schedule-proposed',
+    },
+  }
+
   // The job's title, cleaned as a name, and its workspace (the group id it
   // is in now, as jobWorkspace in src/utils/jobs.ts), read with this
   // device's credentials (a view-only device reads titles too); '' for what
@@ -529,6 +553,22 @@
         icon: ICON,
         badge: BADGE,
         data: { settings: true },
+      })
+      return
+    }
+    // {"kind":"schedule_missed"|"schedule_skipped"|"schedule_proposed"}: a
+    // schedule's run did not start, one was skipped as the run before it is
+    // not done, or an agent proposed a schedule. The kind alone: never a
+    // schedule's id, title or prompt (the Plan shows them)
+    const kind = pushKind(data)
+    if (Object.hasOwn(SCHEDULE_PUSHES, kind)) {
+      const schedule = SCHEDULE_PUSHES[kind]
+      await self.registration.showNotification(text[schedule.text], {
+        tag: schedule.tag,
+        renotify: true,
+        icon: ICON,
+        badge: BADGE,
+        data: { schedule: true },
       })
       return
     }

@@ -127,20 +127,37 @@ func TestDerivedApproval(t *testing.T) {
 	}
 	tpl := runTemplate{Rule: "schedule-branch-v1", Title: "Nightly", Prompt: "update deps", Workspace: "w1", Repo: "/src/app",
 		Run: jobRun{Kind: "claude", Setup: runSetupFull, Worktree: &jobRunTree{Branch: "deps", Base: "main"}}}
-	if _, err := store.createDerived(tpl, "schedule", "s1", runParams{Suffix: "1"}); err != errRunNone {
+	if _, _, err := store.createDerived(tpl, "schedule", "s1", runParams{Suffix: "1"}, ""); err != errRunNone {
 		t.Fatalf("unapproved template: %v", err)
 	}
 	tpl.Run.Approval = &jobRunApproval{By: "password", Digest: templateDigest(tpl)}
 	src := fakeRunSource{"s1": tpl}
 	sources := map[string]runTemplateSource{"schedule": src}
-	j, err := store.createDerived(tpl, "schedule", "s1", runParams{At: time.Unix(1, 0), Suffix: "20261218"})
-	if err != nil {
+	j, made, err := store.createDerived(tpl, "schedule", "s1", runParams{At: time.Unix(1, 0), Suffix: "20261218"}, "")
+	if err != nil || !made {
 		t.Fatal(err)
 	}
+	// The same run again, by id or by its template and time: no second job
+	again, made, err := store.createDerived(tpl, "schedule", "s1", runParams{At: time.Unix(1, 0), Suffix: "20261218"}, "")
+	if err != nil || made || again.ID != j.ID {
+		t.Fatalf("again = %v %v %v", again.ID, made, err)
+	}
+	byID, made, err := store.createDerived(tpl, "schedule", "s1", runParams{At: time.Unix(2, 0), Suffix: "x"}, j.ID)
+	if err != nil || made || byID.ID != j.ID {
+		t.Fatalf("by id = %v %v %v", byID.ID, made, err)
+	}
+	fixed, made, err := store.createDerived(tpl, "schedule", "s1", runParams{At: time.Unix(3, 0), Suffix: "y"}, "00000000000000ab")
+	if err != nil || !made || fixed.ID != "00000000000000ab" {
+		t.Fatalf("fixed id = %v %v %v", fixed.ID, made, err)
+	}
+	// The workspace is not part of the approval: a run moved to another
+	// workspace of the same repository stays approved
+	moved := j.clone()
+	moved.Workspace = "w9"
 	if j.Run.Worktree.Branch != "deps-20261218" || j.Run.Approval != nil || j.Run.ApprovedFrom == nil || j.CreatedBy != "schedule:s1" {
 		t.Fatalf("derived %+v %+v", j, j.Run)
 	}
-	if !derivedApproved(sources, j) || runApproved(j) {
+	if !derivedApproved(sources, j) || runApproved(j) || !derivedApproved(sources, moved) {
 		t.Fatal("not approved by its template")
 	}
 	changed := j.clone()

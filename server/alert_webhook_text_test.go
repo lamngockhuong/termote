@@ -39,6 +39,12 @@ func TestAlertWebhookTextLines(t *testing.T) {
 		{webhookMessage{Kind: "job_dispatch_failed", Machine: "box", JobID: "j", JobTitle: "X"},
 			`box · Job "X": Termote stopped starting it after failed starts`,
 			`box · Job "X": Termote đã dừng khởi động sau nhiều lần thất bại`},
+		{webhookMessage{Kind: "schedule_missed", Machine: "box", ScheduleID: "s", ScheduleTitle: "Nightly"},
+			`box · Schedule "Nightly": a run did not start: run it or skip it in Termote`,
+			`box · Lịch "Nightly": một lượt chưa chạy: chạy bù hoặc bỏ qua trong Termote`},
+		{webhookMessage{Kind: "schedule_missed", ScheduleID: "s"},
+			`Schedule: a run did not start: run it or skip it in Termote`,
+			`Lịch: một lượt chưa chạy: chạy bù hoặc bỏ qua trong Termote`},
 	}
 	for _, c := range cases {
 		if got := messageText(&c.m, "en", plain); got != c.en {
@@ -153,6 +159,19 @@ func TestPushWatcherWebhookOnly(t *testing.T) {
 	w.notifyJobDispatchFailed("j2")
 	if m, _, _ := a.take(); m == nil || m.Kind != "job_dispatch_failed" || m.JobID != "j2" {
 		t.Fatalf("dispatch message = %+v", m)
+	}
+	// A missed run names its schedule by its title; a skipped one and a
+	// proposal stay on the server
+	a.scheduleTitle = func(id string) string { return "Nightly " + id }
+	w.notifySchedule(scheduleMissedKind, "s1")
+	if m, _, _ := a.take(); m == nil || m.Kind != scheduleMissedKind || m.ScheduleID != "s1" || m.ScheduleTitle != "Nightly s1" ||
+		messageLink("https://h", m) != "https://h/#/overview?plan=1" {
+		t.Fatalf("schedule message = %+v", m)
+	}
+	w.notifySchedule(scheduleSkippedKind, "s1")
+	w.notifySchedule(scheduleProposedKind, "")
+	if m, _, _ := a.take(); m != nil {
+		t.Fatalf("sent %+v", m)
 	}
 	// Every alert off: the watcher reads nothing.
 	off := webhookEvents{Done: "off"}
