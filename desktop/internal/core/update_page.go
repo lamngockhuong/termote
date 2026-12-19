@@ -435,53 +435,35 @@ func (p *Proxy) serveAppOld(w http.ResponseWriter, r *http.Request) {
 	writePage(w, appOldPage(p.lang(), target, older, info.Store, key))
 }
 
-// pageHead starts one of the app's pages in lang, refresh naming the page
-// it reloads to after a second ("" for none).
-func pageHead(lang, refresh string) string { return pageHeadAfter(lang, refresh, "1") }
-
-// pageHeadAfter is pageHead reloading after seconds.
-func pageHeadAfter(lang, refresh, seconds string) string {
-	var b strings.Builder
-	b.WriteString(`<!DOCTYPE html><html lang="` + html.EscapeString(lang) + `"><head><meta charset="utf-8"><title>Termote</title>`)
-	if refresh != "" {
-		b.WriteString(`<meta http-equiv="refresh" content="` + seconds + `;url=` + html.EscapeString(refresh) + `">`)
-	}
-	b.WriteString(`<style>body{font:15px/1.5 system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;background:#111;color:#ddd}` +
-		`main{max-width:40rem;padding:2rem}code{background:#222;padding:.15rem .4rem;border-radius:4px;color:#fff}` +
-		`pre{background:#222;padding:.75rem 1rem;border-radius:6px;white-space:pre-wrap;max-height:50vh;overflow:auto}a{color:#7cc4ff}` +
-		`a.button{display:inline-block;padding:.4rem .9rem;border-radius:6px;background:#2563eb;color:#fff;text-decoration:none}` +
-		`@media (prefers-color-scheme:light){body{background:#fafafa;color:#222}code,pre{background:#eee;color:#111}a{color:#0a58ca}a.button{color:#fff}}</style>`)
-	b.WriteString(`</head><body><main>`)
-	return b.String()
-}
-
 // updatePage shows the app's update of the target in lang; old: the target
 // is still too old for the app, so a new try starts from here. Everything
 // put in it is escaped.
 func updatePage(lang string, st UpdateStatus, old bool) string {
 	tr := func(key string, a ...any) string { return NativeText(lang, key, a...) }
+	refresh := ""
+	if st.State == UpdateConfirming || st.State == UpdateRunning {
+		refresh = "/desktop/update"
+	}
+	var title string
 	var b strings.Builder
 	switch st.State {
-	case UpdateConfirming, UpdateRunning:
-		b.WriteString(pageHead(lang, "/desktop/update"))
-	default:
-		b.WriteString(pageHead(lang, ""))
-	}
-	target := html.EscapeString(st.Target)
-	switch st.State {
 	case UpdateIdle:
-		b.WriteString(`<h1>` + tr("update.page.idle") + `</h1><p><a href="/">` + tr("page.backToTermote") + `</a></p>`)
+		title = tr("update.page.idle")
+		b.WriteString(`<p><a href="/">` + tr("page.backToTermote") + `</a></p>`)
 	case UpdateConfirming:
-		b.WriteString(`<h1>` + tr("update.page.confirming", target) + `</h1><p>` + tr("page.answerDialog") + `</p>`)
+		title = tr("update.page.confirming", st.Target)
+		b.WriteString(`<p>` + tr("page.answerDialog") + `</p>`)
 	case UpdateRunning:
-		b.WriteString(`<h1>` + tr("update.page.running", target) + `</h1>`)
+		title = tr("update.page.running", st.Target)
 		if st.Slow {
 			b.WriteString(`<p>` + tr("update.page.slow") + `</p>`)
 		}
 	case UpdateDone:
-		b.WriteString(`<h1>` + html.EscapeString(st.Message) + `</h1><p><a class="button" href="/">` + tr("page.open") + `</a></p>`)
+		title = st.Message
+		b.WriteString(`<p><a class="button" href="/">` + tr("page.open") + `</a></p>`)
 	case UpdateFailed:
-		b.WriteString(`<h1>` + tr("update.page.failed", target) + `</h1><p>` + html.EscapeString(st.Message) + `</p>`)
+		title = tr("update.page.failed", st.Target)
+		b.WriteString(`<p>` + html.EscapeString(st.Message) + `</p>`)
 	}
 	if len(st.Lines) > 0 && st.State != UpdateConfirming {
 		b.WriteString(`<pre>` + html.EscapeString(strings.Join(st.Lines, "\n")) + `</pre>`)
@@ -492,8 +474,7 @@ func updatePage(lang string, st UpdateStatus, old bool) string {
 		}
 		b.WriteString(`<p><a href="/">` + tr("page.backToTermote") + `</a></p>`)
 	}
-	b.WriteString(`</main></body></html>`)
-	return b.String()
+	return pageShell(lang, refresh, "", title, nil, b.String())
 }
 
 // takeAppOldKey reports whether key is the app-old page's current one, and
@@ -506,22 +487,24 @@ func (p *Proxy) takeAppOldKey(key string) bool { return takeKey(&p.appOldKey, ke
 // carrying it; a packaged copy (store) is told the Store updates it.
 func appOldPage(lang, target string, termoteOlder, store bool, key string) string {
 	tr := func(key string, a ...any) string { return NativeText(lang, key, a...) }
+	var title string
 	var b strings.Builder
-	b.WriteString(pageHead(lang, ""))
-	t := html.EscapeString(target)
 	if termoteOlder {
-		b.WriteString(`<h1>` + tr("appold.termoteOlder", t) + `</h1><p>` + tr("appold.termoteOlderBody") + `</p>`)
+		title = tr("appold.termoteOlder", target)
+		b.WriteString(`<p>` + tr("appold.termoteOlderBody") + `</p>`)
 	} else if store {
-		b.WriteString(`<h1>` + tr("appold.appOlder", t) + `</h1><p>` + tr("appold.appOlderStoreBody") + `</p>`)
+		title = tr("appold.appOlder", target)
+		b.WriteString(`<p>` + tr("appold.appOlderStoreBody") + `</p>`)
 	} else {
-		b.WriteString(`<h1>` + tr("appold.appOlder", t) + `</h1><p>` + tr("appold.appOlderBody", html.EscapeString(releasesURL)) + `</p>`)
+		title = tr("appold.appOlder", target)
+		b.WriteString(`<p>` + tr("appold.appOlderBody", html.EscapeString(releasesURL)) + `</p>`)
 		if key != "" {
 			b.WriteString(`<p><a class="button" href="/desktop/app-old?start=app&amp;key=` + html.EscapeString(key) + `">` +
 				tr("appold.updateButton") + `</a> ` + tr("page.asksFirst") + `</p>`)
 		}
 	}
-	b.WriteString(`<p><a href="/">` + tr("page.retry") + `</a></p></main></body></html>`)
-	return b.String()
+	b.WriteString(`<p><a href="/">` + tr("page.retry") + `</a></p>`)
+	return pageShell(lang, "", "", title, nil, b.String())
 }
 
 // UpdateConfirmText is the question the app asks, in lang, before it
@@ -559,22 +542,22 @@ func BrewConfirmText(lang, target string) string {
 // in it is escaped.
 func selfUpdatePage(lang string, st SelfStatus, server UpdateStatus, key string) string {
 	tr := func(key string, a ...any) string { return NativeText(lang, key, a...) }
-	var b strings.Builder
+	refresh := ""
 	switch st.State {
 	case SelfConfirming, SelfServer, SelfApp, SelfCancelling, SelfRestarting:
-		b.WriteString(pageHeadAfter(lang, "/desktop/update", "2"))
-	default:
-		b.WriteString(pageHead(lang, ""))
+		refresh = "/desktop/update"
 	}
-	target := html.EscapeString(st.Target)
-	app := html.EscapeString(st.App)
+	var title string
+	var b strings.Builder
 	switch st.State {
 	case SelfConfirming:
-		b.WriteString(`<h1>` + tr("self.page.confirming") + `</h1><p>` + tr("page.answerDialog") + `</p>`)
+		title = tr("self.page.confirming")
+		b.WriteString(`<p>` + tr("page.answerDialog") + `</p>`)
 	case SelfServer:
-		b.WriteString(`<h1>` + tr("self.page.server", target) + `</h1><p>` + tr("self.page.serverNote", app) + `</p>`)
+		title = tr("self.page.server", st.Target)
+		b.WriteString(`<p>` + tr("self.page.serverNote", html.EscapeString(st.App)) + `</p>`)
 	case SelfApp:
-		b.WriteString(`<h1>` + tr("self.page.app", app, html.EscapeString(st.To)) + `</h1>`)
+		title = tr("self.page.app", st.App, st.To)
 		if st.Doing != "" {
 			pct := ""
 			if st.Total > 0 {
@@ -583,9 +566,9 @@ func selfUpdatePage(lang string, st SelfStatus, server UpdateStatus, key string)
 			b.WriteString(`<p>` + html.EscapeString(st.Doing) + `…` + pct + `</p>`)
 		}
 	case SelfCancelling:
-		b.WriteString(`<h1>` + tr("self.page.cancelling") + `</h1>`)
+		title = tr("self.page.cancelling")
 	case SelfReady:
-		b.WriteString(`<h1>` + tr("self.page.ready", html.EscapeString(st.To)) + `</h1>`)
+		title = tr("self.page.ready", st.To)
 		if st.Message != "" {
 			b.WriteString(`<p>` + html.EscapeString(st.Message) + `</p>`)
 		}
@@ -594,11 +577,14 @@ func selfUpdatePage(lang string, st SelfStatus, server UpdateStatus, key string)
 		}
 		b.WriteString(`<p>` + tr("self.page.onQuit") + `</p>`)
 	case SelfRestarting:
-		b.WriteString(`<h1>` + tr("self.page.restarting", html.EscapeString(st.To)) + `</h1><p>` + tr("self.page.restartNote") + `</p>`)
+		title = tr("self.page.restarting", st.To)
+		b.WriteString(`<p>` + tr("self.page.restartNote") + `</p>`)
 	case SelfDone:
-		b.WriteString(`<h1>` + html.EscapeString(st.Message) + `</h1><p><a class="button" href="/">` + tr("page.open") + `</a></p>`)
+		title = st.Message
+		b.WriteString(`<p><a class="button" href="/">` + tr("page.open") + `</a></p>`)
 	case SelfFailed:
-		b.WriteString(`<h1>` + tr("self.page.failed") + `</h1><p>` + html.EscapeString(st.Message) + `</p>`)
+		title = tr("self.page.failed")
+		b.WriteString(`<p>` + html.EscapeString(st.Message) + `</p>`)
 		if st.Recheck {
 			b.WriteString(`<p><a class="button" href="/desktop/update?check=1">` + tr("self.page.recheck") + `</a></p>`)
 		}
@@ -609,8 +595,7 @@ func selfUpdatePage(lang string, st SelfStatus, server UpdateStatus, key string)
 	if st.State == SelfFailed {
 		b.WriteString(`<p><a href="/">` + tr("page.backToTermote") + `</a></p>`)
 	}
-	b.WriteString(`</main></body></html>`)
-	return b.String()
+	return pageShell(lang, refresh, "2", title, nil, b.String())
 }
 
 // SelfConfirmText is the question the app asks, in lang, before it updates

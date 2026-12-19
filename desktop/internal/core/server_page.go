@@ -159,27 +159,34 @@ func takeKey(cur *atomic.Pointer[string], key string) bool {
 func serverPage(lang string, op ServerOpStatus) string {
 	tr := func(key string, a ...any) string { return NativeText(lang, key, a...) }
 	var b strings.Builder
-	target := html.EscapeString(op.Target)
 	open := `<p><a class="button" href="/desktop/retry">` + tr("page.open") + `</a></p>`
 	back := `<p><a href="/desktop/offline">` + tr("page.back") + `</a></p>`
+	refresh := ""
+	var title string
+	var row pageRow
 	switch {
 	case op.State == OpRunning:
-		b.WriteString(pageHead(lang, "/desktop/server"))
-		b.WriteString(`<h1>` + tr("server.page."+op.Action, target) + `</h1><p>` + tr("server.page.wait") + `</p>`)
+		refresh = "/desktop/server"
+		title = tr("server.page."+op.Action, op.Target)
+		row = serverRow(lang, op.Target, rowRunning, tr("row.action."+op.Action))
+		b.WriteString(`<p>` + tr("server.page.wait") + `</p>`)
 	case op.State == OpDone && op.Action == ActionStop:
-		b.WriteString(pageHead(lang, ""))
-		b.WriteString(`<h1>` + tr("server.page.stopped", target) + `</h1>` + back)
+		title = tr("server.page.stopped", op.Target)
+		row = serverRow(lang, op.Target, rowWaiting, tr("row.stopped"))
+		b.WriteString(back)
 	case op.State == OpDone && op.Warning != "":
-		b.WriteString(pageHead(lang, ""))
-		b.WriteString(`<h1>` + tr("server.page.running", target) + `</h1><p>` + html.EscapeString(op.Warning) + `</p>` + open)
+		title = tr("server.page.running", op.Target)
+		row = serverRow(lang, op.Target, rowDone, tr("row.running"))
+		b.WriteString(`<p>` + html.EscapeString(op.Warning) + `</p>` + open)
 	case op.State == OpDone:
-		b.WriteString(pageHead(lang, "/desktop/retry"))
-		b.WriteString(`<h1>` + tr("server.page.running", target) + `</h1>` + open)
+		refresh = "/desktop/retry"
+		title = tr("server.page.running", op.Target)
+		row = serverRow(lang, op.Target, rowDone, tr("row.running"))
+		b.WriteString(open)
 	default:
-		b.WriteString(pageHead(lang, ""))
-		b.WriteString(`<h1>` + tr("server.page.failed."+op.Action, target) + `</h1><p>` + tr("page.termoteSaid") + `</p><pre>` +
-			html.EscapeString(op.Message) + `</pre>` + back)
+		title = tr("server.page.failed."+op.Action, op.Target)
+		row = serverRow(lang, op.Target, rowFailed, tr("row.failed"))
+		b.WriteString(`<p>` + tr("page.termoteSaid") + `</p><pre>` + html.EscapeString(op.Message) + `</pre>` + back)
 	}
-	b.WriteString(`</main></body></html>`)
-	return b.String()
+	return pageShell(lang, refresh, "", title, []pageRow{row}, b.String())
 }

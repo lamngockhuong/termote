@@ -236,5 +236,5 @@ func (p *Proxy) serveHTMLFrame(w http.ResponseWriter, r *http.Request) {
 
 // htmlFramePage is the frame's short page saying key's text, in lang.
 func htmlFramePage(lang, key string) string {
-	return pageHead(lang, "") + `<p>` + NativeText(lang, key) + `</p></main></body></html>`
+	return pageMinimal(lang, "", "", `<p>`+NativeText(lang, key)+`</p>`)
 }

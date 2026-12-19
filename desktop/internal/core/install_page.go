@@ -72,33 +72,46 @@ func (p *Proxy) offlineButton(info OfflineInfo) string {
 func installPage(lang string, st InstallStatus) string {
 	tr := func(key string, a ...any) string { return NativeText(lang, key, a...) }
 	var b strings.Builder
-	target := html.EscapeString(st.Target)
 	open := `<p><a class="button" href="/desktop/retry">` + tr("page.open") + `</a></p>`
+	install := pageRow{Name: tr("row.install")}
+	server := serverRow(lang, st.Target, rowWaiting, tr("row.waiting"))
+	refresh := ""
+	var title string
 	switch st.State {
 	case InstallConfirming:
-		b.WriteString(pageHead(lang, "/desktop/install"))
-		b.WriteString(`<h1>` + tr("install.page.confirming", target) + `</h1><p>` + tr("page.answerDialog") + `</p>`)
+		refresh = "/desktop/install"
+		title = tr("install.page.confirming", st.Target)
+		install.State, install.Status = rowWaiting, tr("row.answer")
+		b.WriteString(`<p>` + tr("page.answerDialog") + `</p>`)
 	case InstallRunning:
-		b.WriteString(pageHead(lang, "/desktop/install"))
-		b.WriteString(`<h1>` + tr("install.page.running", target) + `</h1><p>` + tr("install.page.runningNote") + `</p>`)
+		refresh = "/desktop/install"
+		title = tr("install.page.running", st.Target)
+		install.State, install.Status = rowRunning, tr("row.installing")
+		b.WriteString(`<p>` + tr("install.page.runningNote") + `</p>`)
 	case InstallStarting:
-		b.WriteString(pageHead(lang, "/desktop/install"))
-		b.WriteString(`<h1>` + tr("install.page.starting", target) + `</h1>`)
+		refresh = "/desktop/install"
+		title = tr("install.page.starting", st.Target)
+		install.State, install.Status = rowDone, tr("row.installed")
+		server.State, server.Status = rowRunning, tr("row.action.start")
 	case InstallDone:
+		title = tr("install.page.done", st.Target)
+		install.State, install.Status = rowDone, tr("row.installed")
+		server.State, server.Status = rowDone, tr("row.running")
 		if st.Warning != "" {
-			b.WriteString(pageHead(lang, ""))
-			b.WriteString(`<h1>` + tr("install.page.done", target) + `</h1><p>` + html.EscapeString(st.Warning) + `</p>` + open)
+			b.WriteString(`<p>` + html.EscapeString(st.Warning) + `</p>` + open)
 		} else {
-			b.WriteString(pageHead(lang, "/desktop/retry"))
-			b.WriteString(`<h1>` + tr("install.page.done", target) + `</h1>` + open)
+			refresh = "/desktop/retry"
+			b.WriteString(open)
 		}
 	default:
-		b.WriteString(pageHead(lang, ""))
-		what := tr("install.page.failed", target)
+		title = tr("install.page.failed", st.Target)
+		install.State, install.Status = rowFailed, tr("row.failed")
 		if st.Installed {
-			what = tr("install.page.notStarted", target)
+			title = tr("install.page.notStarted", st.Target)
+			install.State, install.Status = rowDone, tr("row.installed")
+			server.State, server.Status = rowFailed, tr("row.failed")
 		}
-		b.WriteString(`<h1>` + what + `</h1><p>` + html.EscapeString(st.Message) + `</p>`)
+		b.WriteString(`<p>` + html.EscapeString(st.Message) + `</p>`)
 	}
 	if len(st.Lines) > 0 && st.State != InstallConfirming {
 		b.WriteString(`<pre>` + html.EscapeString(strings.Join(st.Lines, "\n")) + `</pre>`)
@@ -106,6 +119,5 @@ func installPage(lang string, st InstallStatus) string {
 	if st.State == InstallFailed {
 		b.WriteString(`<p><a href="/desktop/retry">` + tr("page.back") + `</a></p>`)
 	}
-	b.WriteString(`</main></body></html>`)
-	return b.String()
+	return pageShell(lang, refresh, "", title, []pageRow{install, server}, b.String())
 }

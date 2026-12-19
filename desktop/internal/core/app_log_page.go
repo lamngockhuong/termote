@@ -183,8 +183,7 @@ func (p *Proxy) serveAppLogView(w http.ResponseWriter, r *http.Request) {
 func appLogPage(lang string, text AppLogText, failed bool) string {
 	tr := func(key string) string { return NativeText(lang, key) }
 	var b strings.Builder
-	b.WriteString(pageHead(lang, ""))
-	b.WriteString(`<h1>` + tr("appLog.title") + `</h1><p>` + tr("appLog.intro") + `</p>`)
+	b.WriteString(`<p>` + tr("appLog.intro") + `</p>`)
 	if text.Dir != "" {
 		b.WriteString(`<p>` + tr("appLog.folder") + ` <code>` + html.EscapeString(text.Dir) + `</code></p>`)
 	}
@@ -206,6 +205,6 @@ func appLogPage(lang string, text AppLogText, failed bool) string {
 		b.WriteString(`<pre role="log">` + html.EscapeString(text.Text) + `</pre>`)
 	}
 	b.WriteString(`<p><a class="button" href="` + AppLogViewPath + `">` + tr("appLog.reload") + `</a> <a href="/desktop/offline">` +
-		tr("page.back") + `</a></p></main></body></html>`)
-	return b.String()
+		tr("page.back") + `</a></p>`)
+	return pageShell(lang, "", "", tr("appLog.title"), nil, b.String())
 }
