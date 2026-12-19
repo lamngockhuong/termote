@@ -282,6 +282,19 @@ func TestProxyOfflinePages(t *testing.T) {
 		!strings.Contains(w.Body.String(), `content="0;url=/"`) {
 		t.Fatalf("retry ok: %d %v %s", w.Code, w.Header(), w.Body)
 	}
+	// A deep link held for the startup page goes with it; anything but a
+	// link of the app's never does.
+	for held, want := range map[string]string{
+		"/?machine=0123456789abcdef#/s/a/b/c": `url=/?machine=0123456789abcdef#/s/a/b/c"`,
+		"https://example.com/":                `content="0;url=/"`,
+	} {
+		p.RetryTo = func() string { return held }
+		p.lastRetry.Store(0)
+		if w := do(h, http.MethodGet, "/desktop/retry", nil, nil); !strings.Contains(w.Body.String(), want) {
+			t.Fatalf("held %q: %s", held, w.Body)
+		}
+	}
+	p.RetryTo = nil
 	p.Offline = nil
 	if w := do(h, http.MethodGet, "/desktop/offline", nil, nil); !strings.Contains(w.Body.String(), "not running") {
 		t.Fatalf("no info: %s", w.Body)

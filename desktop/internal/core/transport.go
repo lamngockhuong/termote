@@ -167,6 +167,17 @@ func (l *Link) Check(ctx context.Context) error {
 	return err
 }
 
+// Running reports a session that runs now: a Check then starts nothing.
+// A nil link runs none.
+func (l *Link) Running() bool {
+	if l == nil {
+		return false
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.sess != nil && !l.sess.IsClosed()
+}
+
 // Version is the version of the Termote the link runs, from its greeting;
 // "" before it started.
 func (l *Link) Version() string {
@@ -223,6 +234,12 @@ func (l *Link) session(ctx context.Context, force bool) (*yamux.Session, error) 
 	}
 	sctx, stop := context.WithCancel(ctx)
 	l.mu.Lock()
+	if l.closed {
+		// Closed since the read above: no start at all.
+		l.mu.Unlock()
+		stop()
+		return nil, ErrLinkClosed
+	}
 	l.stopSpawn = stop
 	l.mu.Unlock()
 	s, version, err := l.spawn(sctx)

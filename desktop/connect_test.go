@@ -33,6 +33,9 @@ func newConnectHarness(t *testing.T, check func(context.Context, *core.Backend) 
 		defer h.mu.Unlock()
 		h.urls = append(h.urls, url)
 	}
+	// Before the package's functions are put back: what the test started
+	// has ended.
+	t.Cleanup(h.bg.Wait)
 	return h
 }
 
@@ -170,6 +173,7 @@ func newStartingHarness(t *testing.T, check func(context.Context, *core.Backend)
 	startingDelay = 40 * time.Millisecond
 	readWebMode = func(*desktop, context.Context) {}
 	h.watch = core.NewVersionWatch(func(context.Context) (string, error) { return "", errors.New("no server") })
+	t.Cleanup(h.bg.Wait)
 	return h
 }
 
@@ -287,6 +291,7 @@ func TestDeepLinkAndTheStartupPage(t *testing.T) {
 		t.Fatalf("sent %q", urls)
 	}
 
+	h.bg.Wait()
 	h2 := newStartingHarness(t, func(context.Context, *core.Backend) (string, error) {
 		time.Sleep(4 * startingDelay)
 		return "2.50.0", nil
@@ -348,5 +353,29 @@ func TestTakeStartingOnce(t *testing.T) {
 	s.setStarting(true)
 	if !s.isStarting() || !s.takeStarting() || s.takeStarting() || s.isStarting() {
 		t.Fatal("taken more than once")
+	}
+}
+
+// A deep link held by the startup page survives a failed connection: the
+// offline page's retry that reaches the target goes there, once.
+func TestHeldLinkGoesWithTheRetry(t *testing.T) {
+	release := make(chan struct{})
+	h := newStartingHarness(t, func(context.Context, *core.Backend) (string, error) {
+		<-release
+		return "", &core.LinkError{NotRunning: true}
+	})
+	h.badge = core.NewBadge(func(int) error { return nil })
+	h.backend = newReachableBackend(t, core.NativeTarget(""))
+	h.refreshShowing()
+	h.waitSent(t, 1)
+	link := "/?machine=0123456789abcdef#/s/a/b/c"
+	h.holdLink(link)
+	close(release)
+	h.waitSent(t, 2)
+	if got := h.takeHeldLink(); got != link {
+		t.Fatalf("held %q", got)
+	}
+	if got := h.takeHeldLink(); got != "" {
+		t.Fatalf("taken twice: %q", got)
 	}
 }

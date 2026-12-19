@@ -304,12 +304,15 @@ type desktop struct {
 	// the startup page shows.
 	connect *core.ConnectState
 	// navMu orders what sends the main window to the startup page and on
-	// from it: startArm is the connection whose delay runs (0: none), and
+	// from it, never taken on the main thread (SetURL waits for it): startArm is the connection whose delay runs (0: none), and
 	// startLink the deep link that came while the startup page showed,
 	// loaded once the target is reached.
 	navMu     sync.Mutex
 	startArm  uint64
 	startLink string
+	// bg counts the startup page's delays and the refreshes and probes it
+	// runs, for tests to wait on.
+	bg sync.WaitGroup
 
 	mu      sync.Mutex
 	backend *core.Backend
@@ -404,6 +407,7 @@ func (d *desktop) run(files fs.FS) {
 	}
 	d.proxy.Offline = d.offlineInfo
 	d.proxy.Connect = d.connectInfo
+	d.proxy.RetryTo = d.takeHeldLink
 	// The language the page chose last time speaks until the page says.
 	d.proxy.Prefs.Restore(core.SavedLocale(d.dir))
 	d.proxy.Prefs.OnLocale = func() {
@@ -425,11 +429,12 @@ func (d *desktop) run(files fs.FS) {
 	d.installs = core.NewInstalls()
 	d.proxy.StartInstall, d.proxy.InstallStatus = d.startInstallFromPage, d.installStatus
 	d.proxy.Retry = func(*http.Request) error {
-		b, seq := d.beginConnect()
-		err := d.check(context.Background(), b, seq)
+		// No connection of its own (0): a refresh running keeps its say
+		// over the window and the offline state.
+		err := d.check(context.Background(), d.current(), 0)
 		if err == nil {
-			d.connect.Finish(seq, nil)
-			// /desktop/retry sends the window back to "/" itself.
+			// /desktop/retry sends the window back to "/" itself, or to
+			// the deep link held (RetryTo).
 			d.wins.setOffline(false)
 			d.applyTitle(d.mainID())
 		}
@@ -755,7 +760,11 @@ func (d *desktop) beginConnect() (*core.Backend, uint64) {
 // refreshAsync refreshes the current target in the background.
 func (d *desktop) refreshAsync() {
 	b, seq := d.beginConnect()
-	go d.refresh(b, seq)
+	d.bg.Add(1)
+	go func() {
+		defer d.bg.Done()
+		d.refresh(b, seq)
+	}()
 }
 
 // startingDelay is how long a connection may take before the main window
@@ -770,8 +779,15 @@ func (d *desktop) refreshShowing() {
 	d.navMu.Lock()
 	d.startArm = seq
 	d.navMu.Unlock()
-	time.AfterFunc(startingDelay, func() { d.showStarting(seq) })
-	go d.refresh(b, seq)
+	d.bg.Add(2)
+	time.AfterFunc(startingDelay, func() {
+		defer d.bg.Done()
+		d.showStarting(seq)
+	})
+	go func() {
+		defer d.bg.Done()
+		d.refresh(b, seq)
+	}()
 }
 
 // showStarting sends the main window to the startup page when connection
@@ -785,7 +801,9 @@ func (d *desktop) showStarting(seq uint64) {
 		return
 	}
 	d.startArm = 0
-	if !d.connect.Current(seq) || d.connect.Snapshot().Over() || d.wins.isOffline() {
+	// The link greeted already: only the health's read is left, quicker
+	// than a page load.
+	if c := d.connect.Snapshot(); !d.connect.Current(seq) || c.Over() || !c.LinkAt.IsZero() || d.wins.isOffline() {
 		return
 	}
 	d.wins.setStarting(true)
@@ -815,6 +833,16 @@ func (d *desktop) leaveStarting(seq uint64, to string) {
 	}
 	setMainURL(d, to)
 	d.applyTitle(d.mainID())
+}
+
+// takeHeldLink is the deep link held by the startup page, now taken: the
+// window goes there once the offline page's retry reached the target.
+func (d *desktop) takeHeldLink() string {
+	d.navMu.Lock()
+	defer d.navMu.Unlock()
+	l := d.startLink
+	d.startLink = ""
+	return l
 }
 
 // sendMain sends the main window to to, the startup page's delay cancelled
@@ -855,7 +883,8 @@ func (d *desktop) refreshNow() bool {
 }
 
 // check starts b's link and reports why it cannot; the offline page tells
-// it, when b is still the target. For a WSL target, a probe of the distro
+// it, when b is still the target. seq 0 records no step (a retry, the check
+// after an install). For a WSL target, a probe of the distro
 // runs beside it, so the startup page sees WSL up before the server.
 func (d *desktop) check(ctx context.Context, b *core.Backend, seq uint64) error {
 	if b == nil {
@@ -863,11 +892,16 @@ func (d *desktop) check(ctx context.Context, b *core.Backend, seq uint64) error 
 		d.connect.Finish(seq, err)
 		return err
 	}
-	if b.Target.Distro != "" {
+	// Only for a connection the startup page may show, and only when the
+	// link has to start: a running one answers at once.
+	if b.Target.Distro != "" && seq != 0 && !b.Link.Running() {
 		pctx, stop := context.WithCancel(ctx)
 		defer stop()
+		probe := probeWSL
+		d.bg.Add(1)
 		go func() {
-			if probeWSL(pctx, b.Target.Distro) == nil {
+			defer d.bg.Done()
+			if probe(pctx, b.Target.Distro) == nil {
 				d.connect.WSLUp(seq)
 			}
 		}()

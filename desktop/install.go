@@ -56,8 +56,7 @@ func (d *desktop) install(t core.Target) {
 	// installed", so a start that fails leaves the offline page's Start.
 	if d.isCurrent(t) {
 		ctx, cancel := context.WithTimeout(context.Background(), installCheckWait)
-		b, seq := d.beginConnect()
-		_ = d.check(ctx, b, seq)
+		_ = d.check(ctx, d.current(), 0)
 		cancel()
 	}
 	// The user said yes to the install, start included: they are asked
