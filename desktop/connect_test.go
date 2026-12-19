@@ -151,3 +151,202 @@ func TestCheckLogsNoLabelOrStderr(t *testing.T) {
 		t.Fatalf("label or stderr in the log: %q", out)
 	}
 }
+
+// newReachableBackend is a backend of t whose HTTP requests fail at once
+// (its link runs nothing): refresh reads no health from it.
+func newReachableBackend(t *testing.T, tg core.Target) *core.Backend {
+	t.Helper()
+	link := core.NewLinkFunc(func() []string { return nil }, nil)
+	return core.NewBackend(tg, link, core.OpenCookieStore(t.TempDir()+"/cookies"))
+}
+
+// startingHarness is a connectHarness whose refresh can run its reached
+// branch: the version watch, the web mode's read and the menu stay out.
+func newStartingHarness(t *testing.T, check func(context.Context, *core.Backend) (string, error)) *connectHarness {
+	t.Helper()
+	h := newConnectHarness(t, check)
+	origDelay, origWeb := startingDelay, readWebMode
+	t.Cleanup(func() { startingDelay, readWebMode = origDelay, origWeb })
+	startingDelay = 40 * time.Millisecond
+	readWebMode = func(*desktop, context.Context) {}
+	h.watch = core.NewVersionWatch(func(context.Context) (string, error) { return "", errors.New("no server") })
+	return h
+}
+
+// waitSent waits until the main window was sent to n URLs.
+func (h *connectHarness) waitSent(t *testing.T, n int) []string {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		urls := h.sent()
+		if len(urls) >= n {
+			return urls
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("sent %q, waiting for %d", urls, n)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// A connection quicker than the delay leaves the window on the PWA.
+func TestFastConnectionNeverShowsTheStartupPage(t *testing.T) {
+	h := newStartingHarness(t, func(context.Context, *core.Backend) (string, error) { return "2.50.0", nil })
+	h.backend = newReachableBackend(t, core.NativeTarget(""))
+	h.refreshShowing()
+	deadline := time.Now().Add(5 * time.Second)
+	for !h.connect.Snapshot().Over() {
+		if time.Now().After(deadline) {
+			t.Fatal("not over")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	time.Sleep(3 * startingDelay)
+	if urls := h.sent(); len(urls) != 0 || h.wins.isStarting() {
+		t.Fatalf("sent %q", urls)
+	}
+}
+
+// A slow connection shows the startup page once, then the PWA once, with
+// no wait for the web mode's read.
+func TestSlowConnectionShowsTheStartupPageThenThePWA(t *testing.T) {
+	release := make(chan struct{})
+	h := newStartingHarness(t, func(context.Context, *core.Backend) (string, error) {
+		<-release
+		return "2.50.0", nil
+	})
+	webRead := make(chan struct{})
+	readWebMode = func(*desktop, context.Context) { <-webRead }
+	defer close(webRead)
+	h.backend = newReachableBackend(t, core.WSLTarget("Ubuntu"))
+	h.refreshShowing()
+	if urls := h.waitSent(t, 1); urls[0] != startingPath || !h.wins.isStarting() {
+		t.Fatalf("sent %q", urls)
+	}
+	// Its title is the app's own, as on the offline page.
+	if _, err := h.wins.setPageTitle(h.mainID(), "Late PWA title"); err != nil || h.wins.title(h.mainID()) != "Termote" {
+		t.Fatalf("title %q", h.wins.title(h.mainID()))
+	}
+	close(release)
+	if urls := h.waitSent(t, 2); len(urls) != 2 || urls[1] != "/" || h.wins.isStarting() {
+		t.Fatalf("sent %q", urls)
+	}
+	if c := h.connect.Snapshot(); c.Step() != core.ConnectDone {
+		t.Fatalf("%+v", c)
+	}
+}
+
+// A refresh not started with the startup page's delay (after signing in,
+// a version change) never sends the window anywhere once reached.
+func TestRefreshWithoutTheStartupPageDoesNotNavigate(t *testing.T) {
+	h := newStartingHarness(t, func(context.Context, *core.Backend) (string, error) { return "2.50.0", nil })
+	h.backend = newReachableBackend(t, core.NativeTarget(""))
+	if !h.refreshNow() {
+		t.Fatal("not reached")
+	}
+	if urls := h.sent(); len(urls) != 0 {
+		t.Fatalf("sent %q", urls)
+	}
+}
+
+// A slow connection that fails goes from the startup page to the offline
+// page.
+func TestSlowConnectionThatFailsShowsTheOfflinePage(t *testing.T) {
+	release := make(chan struct{})
+	h := newStartingHarness(t, func(context.Context, *core.Backend) (string, error) {
+		<-release
+		return "", &core.LinkError{NotRunning: true, Message: "the Termote server is not running here"}
+	})
+	h.badge = core.NewBadge(func(int) error { return nil })
+	h.backend = newReachableBackend(t, core.NativeTarget(""))
+	h.refreshShowing()
+	h.waitSent(t, 1)
+	close(release)
+	if urls := h.waitSent(t, 2); urls[1] != "/desktop/offline" || h.wins.isStarting() || !h.wins.isOffline() {
+		t.Fatalf("sent %q", urls)
+	}
+}
+
+// A deep link that comes while the startup page shows is where the window
+// ends; one sent before the delay ran cancels the startup page.
+func TestDeepLinkAndTheStartupPage(t *testing.T) {
+	release := make(chan struct{})
+	h := newStartingHarness(t, func(context.Context, *core.Backend) (string, error) {
+		<-release
+		return "2.50.0", nil
+	})
+	h.backend = newReachableBackend(t, core.NativeTarget(""))
+	h.refreshShowing()
+	h.waitSent(t, 1)
+	link := "/?machine=0123456789abcdef#/s/a/b/c"
+	if !h.holdLink(link) {
+		t.Fatal("not held while the startup page shows")
+	}
+	close(release)
+	if urls := h.waitSent(t, 2); urls[1] != link {
+		t.Fatalf("sent %q", urls)
+	}
+
+	h2 := newStartingHarness(t, func(context.Context, *core.Backend) (string, error) {
+		time.Sleep(4 * startingDelay)
+		return "2.50.0", nil
+	})
+	h2.backend = newReachableBackend(t, core.NativeTarget(""))
+	h2.refreshShowing()
+	if h2.holdLink(link) {
+		t.Fatal("held before the startup page showed")
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for !h2.connect.Snapshot().Over() {
+		if time.Now().After(deadline) {
+			t.Fatal("not over")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if urls := h2.sent(); len(urls) != 0 {
+		t.Fatalf("the startup page showed after the link: %q", urls)
+	}
+}
+
+// The target changed while the startup page showed: the old target's
+// result does not send the window on, and the new connection's delay runs.
+func TestTargetChangeWhileTheStartupPageShows(t *testing.T) {
+	release := make(chan struct{})
+	old := newReachableBackend(t, core.WSLTarget("Ubuntu"))
+	h := newStartingHarness(t, func(_ context.Context, b *core.Backend) (string, error) {
+		if b == old {
+			<-release
+		}
+		return "2.50.0", nil
+	})
+	h.backend = old
+	h.refreshShowing()
+	h.waitSent(t, 1)
+	cur := newReachableBackend(t, core.NativeTarget(""))
+	h.mu.Lock()
+	h.desktop.mu.Lock()
+	h.desktop.backend = cur
+	h.desktop.mu.Unlock()
+	h.mu.Unlock()
+	h.sendMain("/", false)
+	seq := h.connect.Begin(cur.Target.ID, false)
+	close(release)
+	time.Sleep(3 * startingDelay)
+	if urls := h.sent(); len(urls) != 2 || urls[1] != "/" {
+		t.Fatalf("sent %q", urls)
+	}
+	if !h.connect.Current(seq) || h.wins.isStarting() {
+		t.Fatal("the old target's result counted")
+	}
+}
+
+func TestTakeStartingOnce(t *testing.T) {
+	s := newWindowSet()
+	if s.takeStarting() {
+		t.Fatal("taken while not set")
+	}
+	s.setStarting(true)
+	if !s.isStarting() || !s.takeStarting() || s.takeStarting() || s.isStarting() {
+		t.Fatal("taken more than once")
+	}
+}

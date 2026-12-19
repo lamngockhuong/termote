@@ -164,7 +164,7 @@ func linkScript(origin, link string) string {
 // replace it.
 var openLinkInPage = func(d *desktop, link string) {
 	w := d.mainWebview()
-	if w == nil || !core.ValidLink(link) {
+	if w == nil || !core.ValidLink(link) || d.holdLink(link) {
 		return
 	}
 	w.ExecJS(linkScript(core.AppOrigin(), link))
@@ -172,12 +172,16 @@ var openLinkInPage = func(d *desktop, link string) {
 
 // navigateMain loads link in the main window, and brings it forward. Tests
 // replace it.
+// While the startup page shows, Go sends the window on to link once the
+// target is reached (holdLink).
 var navigateMain = func(d *desktop, link string) {
 	w := d.mainWebview()
 	if w == nil || !core.ValidLink(link) {
 		return
 	}
-	w.SetURL(link)
+	if !d.holdLink(link) {
+		w.SetURL(link)
+	}
 	d.showWindow()
 }
 

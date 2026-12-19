@@ -41,7 +41,9 @@ import (
 //     (remote_image.go), with the token
 //     too; /desktop/offline and /desktop/retry are pages the window is sent
 //     to when the target cannot be reached (the offline page goes on to "/"
-//     once the last check reached it), /desktop/crashed the one when the
+//     once the last check reached it), /desktop/starting the startup page
+//     Go sends the window to while a connection takes long, and on from
+//     (connect_page.go), /desktop/crashed the one when the
 //     window's page kept stopping (renderer_gone.go), /desktop/app-old the one when
 //     the server's API is newer than the app's page, and GET /desktop/update
 //     the update's progress: GET only, and they take nothing but the
@@ -114,6 +116,9 @@ type Proxy struct {
 	// Offline describes the target that cannot be reached, for the offline
 	// page.
 	Offline func() OfflineInfo
+	// Connect is the current connection's state and the target, for the
+	// startup page (connect_page.go).
+	Connect func() (ConnectInfo, Target)
 	// Retry tries to reach the target again; nil when it is reached.
 	Retry func(r *http.Request) error
 	// lastRetry is when Retry, RecheckUpdate or StartAppUpdate last ran
@@ -318,6 +323,8 @@ func (p *Proxy) Middleware(next http.Handler) http.Handler {
 			p.serveAPI(w, r)
 		case pth == "/desktop/offline" || pth == "/desktop/retry":
 			p.servePage(w, r)
+		case pth == ConnectPath:
+			p.serveStarting(w, r)
 		case pth == AppLogViewPath:
 			p.serveAppLogView(w, r)
 		case pth == "/desktop/crashed":
@@ -487,8 +494,7 @@ func (p *Proxy) servePage(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/desktop/offline" && info.Reached {
 		// As a page of another state, it uses up the keys of the
 		// offline page's buttons.
-		p.installKey.Store(nil)
-		p.serverKey.Store(nil)
+		p.ForgetPageKeys()
 		p.writeGoTo(w, "/")
 		return
 	}
