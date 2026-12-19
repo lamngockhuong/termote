@@ -225,7 +225,11 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   time does not tell a right username. At most 2 argon2 checks run at once per server, at most 16 wait;
   a request that would wait beyond them or longer than 5 s gets 503 with `Retry-After` (the form: "The
   server is busy") and its rate-limiter reservation is refunded, since the password was not checked.
-  Nothing caches a result: every Basic auth request runs the check again (the CLI never sends one)
+  Nothing caches a result: every Basic auth request runs the check again (the CLI never sends one).
+  Accepted risk: the gate is shared by every address, so whoever reaches the server from enough
+  addresses to stay under the per-address limits below can keep it full, and a new password sign-in
+  then gets 503 for as long as they keep at it. Signed-in sessions, paired devices and the CLI never
+  run the check and keep working; no server-wide limit is added for it (decided 2026-12-19)
 - **Brute-force protection**: built-in rate limiter (5 failed attempts/min per IP → 429, and
   20/min per IPv6 /64 so a host cannot take a new address for each try); the check and the
   count are one step, so a concurrent burst gets no more than 5 tries. With `--tailscale`, a
@@ -337,7 +341,8 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   desktop pipes too.
   A connection there gets a context mark from its type only and is `authLocal` (full, no
   password); `hostGuard` takes `termote.local-socket` only there; audit `ip=local`. The CLI checks
-  the server end's owner (`SO_PEERCRED`/`LOCAL_PEERCRED`; on Windows the owner of the pipe object
+  the server end's owner (`SO_PEERCRED` on Linux and OpenBSD, `LOCAL_PEERCRED` on macOS and FreeBSD,
+  `LOCAL_PEEREID` on NetBSD; on Windows the owner of the pipe object
   itself, `GetSecurityInfo`, never the user of the serving PID) is itself or root/SYSTEM before
   writing, uses that one connection, falls back to TCP without a password when the
   socket is missing or untrusted or a read got no answer (see CLI sends no password below), and

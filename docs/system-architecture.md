@@ -1429,7 +1429,8 @@ never replacing a file, and never losing one a step fails on.
   name on either side needs `reveal: true`.
 - The move never replaces anything: `RENAME_NOREPLACE` (Linux), `RENAME_EXCL` (macOS),
   `MoveFileEx` without the replace flag (Windows); a name already there is 409 `exists` with its
-  path. Where the file system lacks the flag, a hard link is made and the old name removed only
+  path. Where the file system lacks the flag (always on the BSDs, so a folder cannot be renamed there),
+  a hard link is made and the old name removed only
   while it is still the file checked. A new name differing only in case from the file itself
   goes through a temporary `.termote-rename-<16 hex>` name, both moves never replacing. What
   landed must be the file checked, or it goes back (409 `changed`, with `path` when it cannot).
@@ -2433,7 +2434,7 @@ termote update --force           # Force reinstall current version
     context mark set from the connection type only (`localSocketConnContext`), and `basicAuth`
     signs them in as `authLocal`, full, with no password; `hostGuard` accepts the Host
     `termote.local-socket` on that socket only, and audit lines name `ip=local`. The CLI checks
-    the dir, then the server end's owner (`SO_PEERCRED`, `LOCAL_PEERCRED`, or on Windows the owner
+    the dir, then the server end's owner (`SO_PEERCRED`, `LOCAL_PEERCRED`, `LOCAL_PEEREID` on NetBSD, or on Windows the owner
     of the pipe object, `GetSecurityInfo`, never the serving process) is itself or root/SYSTEM, and sends one request on that very connection. A
     missing or untrusted socket, or a read that got no answer, falls back to TCP without a password
     (`tcpRequest`), which only a server with sign-in off answers: the CLI sends no password anywhere,
