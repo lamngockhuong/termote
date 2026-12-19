@@ -126,7 +126,7 @@ export default {
   'settings.options.passwordGenerate': 'Tạo ngẫu nhiên',
   'settings.options.passwordOwn': 'Tự nhập',
   'settings.options.passwordGeneratedHint':
-    'Termote tạo một mật khẩu ngẫu nhiên; xem bằng termote show-password.',
+    'Termote tạo một mật khẩu ngẫu nhiên và không hiện lại, vì Termote không lưu mật khẩu. Muốn dùng mật khẩu để đăng nhập thì hãy chọn Tự nhập.',
   'settings.options.password': 'Mật khẩu',
   'settings.options.passwordConfirm': 'Nhập lại mật khẩu',
   'settings.options.passwordShort': 'Ít nhất {min} ký tự.',
@@ -158,7 +158,7 @@ export default {
   // Settings > Devices & sign-in > Pair a device in the desktop app
   // (components/phone-section.tsx)
   'settings.phone.intro':
-    'Chọn một địa chỉ mà thiết bị kia vào được, rồi quét mã QR để ghép. Ứng dụng sẽ hỏi trước khi tạo mã hoặc hiện mật khẩu.',
+    'Chọn một địa chỉ mà thiết bị kia vào được, rồi quét mã QR để ghép. Ứng dụng sẽ hỏi trước khi tạo mã.',
   'settings.phone.notRunning': 'Termote chưa chạy: hãy khởi động nó trước.',
   'settings.phone.noAddress':
     'Chưa thiết bị nào khác vào được Termote này vì nó chỉ nhận kết nối từ chính máy tính này. Hãy mở nó qua Tailscale hoặc Cloudflare Tunnel trong mục Termote trên máy này.',
@@ -188,34 +188,24 @@ export default {
     'Đăng nhập đang tắt: link mở Termote mà không cần mật khẩu.',
   'settings.phone.plainQr': 'Mã QR của địa chỉ',
   'settings.phone.plainHint':
-    'Khi đó điện thoại đăng nhập bằng mật khẩu. Ghép thiết bị an toàn hơn: có thể đăng xuất riêng từng thiết bị đã ghép.',
+    'Khi đó điện thoại đăng nhập bằng mật khẩu bạn đã đặt. Termote không lưu mật khẩu nên không hiện được. Ghép thiết bị an toàn hơn: có thể đăng xuất riêng từng thiết bị đã ghép.',
   'settings.phone.scan': 'Quét bằng điện thoại, hoặc mở link trên điện thoại.',
   'settings.phone.fullWarn':
     'Ai quét được mã này sẽ gõ được vào mọi terminal và sửa được file của bạn như chính bạn. Chỉ cho điện thoại của chính bạn quét.',
   'settings.phone.namePlaceholder': 'Điện thoại',
   'settings.phone.make': 'Tạo mã QR',
-  'settings.phone.password': 'Mật khẩu',
-  'settings.phone.passwordHint':
-    'Dùng để đăng nhập mà không cần ghép. Mật khẩu hiện trên màn hình cho tới khi bạn ẩn nó hoặc rời mục này.',
-  'settings.phone.user': 'Tên đăng nhập:',
-  'settings.phone.passwordLabel': 'Mật khẩu:',
-  'settings.phone.show': 'Hiện mật khẩu',
-  'settings.phone.hide': 'Ẩn',
   'settings.phone.error.not_full':
-    'Ứng dụng này đang đăng nhập dưới dạng thiết bị chỉ xem, nên không được tạo mã hay xem mật khẩu. Hãy ghép lại ứng dụng với toàn quyền trước.',
+    'Ứng dụng này đang đăng nhập dưới dạng thiết bị chỉ xem, nên không được tạo mã. Hãy ghép lại ứng dụng với toàn quyền trước.',
   'settings.phone.error.signed_out':
     'Ứng dụng này chưa đăng nhập vào Termote. Hãy đăng nhập trước.',
   'settings.phone.error.signin_off':
-    'Đăng nhập đang tắt: không có mã nào để tạo, cũng không có mật khẩu để hiện.',
+    'Đăng nhập đang tắt: không có mã nào để tạo.',
   'settings.phone.error.busy':
     'Ứng dụng đang chờ bạn trả lời một hộp thoại. Hãy trả lời hộp thoại đó trước.',
   'settings.phone.error.limit':
     'Vừa tạo quá nhiều mã. Đợi vài phút rồi thử lại.',
   'settings.phone.error.container':
     'Ở máy đó Termote chạy trong container: hãy tạo mã trong terminal bằng termote pair.',
-  'settings.phone.error.no_password': 'Termote này chưa lưu mật khẩu nào.',
-  'settings.phone.error.old':
-    'Termote này quá cũ nên không gửi mật khẩu cho ứng dụng được. Hãy cập nhật trước.',
   'settings.group.data': 'Dữ liệu',
 
   'settings.style': 'Kiểu giao diện',

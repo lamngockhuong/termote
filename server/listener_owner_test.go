@@ -76,12 +76,12 @@ func TestListenerOwnedLocallySelf(t *testing.T) {
 	}
 }
 
-// Something of another user listening on the port gets no password: the
+// Something of another user listening on the port is never asked: the
 // request never reaches it, and the code says why.
-func TestFetchHealthWithholdsPasswordFromUntrustedListener(t *testing.T) {
-	var gotAuth bool
+func TestFetchHealthRefusesUntrustedListener(t *testing.T) {
+	var hits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _, gotAuth = r.BasicAuth()
+		hits.Add(1)
 		w.Write([]byte(`{"status":"ok"}`))
 	}))
 	defer srv.Close()
@@ -90,21 +90,22 @@ func TestFetchHealthWithholdsPasswordFromUntrustedListener(t *testing.T) {
 	listenerOwnerOf = func(int) listenerOwner { return listenerOtherOwner }
 	t.Cleanup(func() { listenerOwnerOf = old })
 
-	if _, code := fetchHealth(port, "admin", "secret"); code != healthUntrusted || gotAuth {
-		t.Errorf("code = %d, password sent = %v", code, gotAuth)
+	if _, code := fetchHealthTCP(port); code != healthUntrusted || hits.Load() != 0 {
+		t.Errorf("code = %d, requests = %d", code, hits.Load())
 	}
 	// Nothing seen listening, yet the port answers (a runtime forwarding it
-	// without a proxy process): no password either, and a different reason.
+	// without a proxy process): not asked either, and a different reason.
 	listenerOwnerOf = func(int) listenerOwner { return listenerNoneSeen }
-	if _, code := fetchHealth(port, "admin", "secret"); code != healthUnverified || gotAuth {
-		t.Errorf("unseen listener: code = %d, password sent = %v", code, gotAuth)
+	if _, code := fetchHealthTCP(port); code != healthUnverified || hits.Load() != 0 {
+		t.Errorf("unseen listener: code = %d, requests = %d", code, hits.Load())
 	}
-	// Without a password there is nothing to withhold.
-	if h, code := fetchHealth(port, "admin", ""); code != http.StatusOK || h.Status != "ok" {
-		t.Errorf("no password: %d %+v", code, h)
+	// A listener of this user answers.
+	listenerOwnerOf = func(int) listenerOwner { return listenerTrustedOwner }
+	if h, code := fetchHealthTCP(port); code != http.StatusOK || h.Status != "ok" {
+		t.Errorf("own listener: %d %+v", code, h)
 	}
 	// Nothing answering is still "not running".
-	if _, code := fetchHealth(closedPort(t), "admin", "secret"); code != 0 {
+	if _, code := fetchHealthTCP(closedPort(t)); code != 0 {
 		t.Errorf("closed port = %d", code)
 	}
 }
@@ -135,17 +136,16 @@ func closedPort(t *testing.T) int {
 }
 
 // The listener checked is gone right after the check, and another takes its
-// port: the password goes over the connection made before the check, to the
+// port: the request goes over the connection made before the check, to the
 // listener that was checked, never to the one that came after.
 func TestFetchHealthChecksTheConnectionUsed(t *testing.T) {
-	var lateAuth atomic.Bool
+	var lateHit atomic.Bool
 	first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"status":"ok"}`))
 	}))
 	port := first.Listener.Addr().(*net.TCPAddr).Port
 	late := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _, ok := r.BasicAuth()
-		lateAuth.Store(ok)
+		lateHit.Store(true)
 		w.Write([]byte(`{"status":"ok"}`))
 	}))
 	defer late.Close()
@@ -164,9 +164,9 @@ func TestFetchHealthChecksTheConnectionUsed(t *testing.T) {
 		late.Start()
 		return listenerTrustedOwner
 	}
-	fetchHealth(port, "admin", "secret")
-	if lateAuth.Load() {
-		t.Error("password sent to the listener that came after the check")
+	fetchHealthTCP(port)
+	if lateHit.Load() {
+		t.Error("request sent to the listener that came after the check")
 	}
 }
 

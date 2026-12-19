@@ -181,7 +181,10 @@ func TestDispatchVersionHelpUnknown(t *testing.T) {
 		t.Fatalf("version: code %d, out %q", code, tc.stdout.String())
 	}
 	tc.stdout.Reset()
-	if code := tc.main([]string{"help"}); code != 0 || !strings.Contains(tc.stdout.String(), "show-password") {
+	// show-password is gone from help (it only says what replaced it);
+	// socket-request is listed as never run by hand.
+	if code := tc.main([]string{"help"}); code != 0 || strings.Contains(tc.stdout.String(), "show-password") ||
+		!strings.Contains(tc.stdout.String(), "socket-request") || !strings.Contains(tc.stdout.String(), "pair [options]") {
 		t.Fatalf("help: code %d, out %q", code, tc.stdout.String())
 	}
 	if code := tc.main([]string{"bogus"}); code != 2 || !strings.Contains(tc.stderr.String(), "unknown command: bogus") {

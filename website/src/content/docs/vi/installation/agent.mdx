@@ -14,8 +14,8 @@ vào Claude Code, Codex hoặc agent khác:
 ```text
 Install and start Termote on this machine. Follow https://termote.ohnice.app/agents.md.
 Ask me how I want to reach it (only this machine, my phone on the same Wi-Fi, Tailscale,
-or a Cloudflare Tunnel I run) before you start it. Do not show me the password; tell me
-to run termote show-password.
+or a Cloudflare Tunnel I run) before you start it. Do not show or set my password; tell
+me what to run in my own terminal to sign in.
 ```
 
 Prompt để nguyên tiếng Anh vì agent đọc nó; bạn vẫn có thể trò chuyện với agent bằng tiếng Việt.
@@ -36,12 +36,18 @@ Agent làm theo [`/agents.md`](/agents.md), bản hướng dẫn viết riêng c
 ## Mật khẩu chỉ bạn biết
 
 Mọi thứ agent in ra đều nằm trong transcript, và transcript có thể được gửi tới nhà cung cấp model. Vì thế agent
-không đọc mật khẩu: khi `termote start` hay `termote container up` chạy ngoài terminal, lệnh chỉ in tên đăng nhập,
-không in mật khẩu. Bạn tự xem bằng một trong hai cách:
+không bao giờ thấy mật khẩu: khi `termote start` hay `termote container up` chạy ngoài terminal, lệnh chỉ in tên
+đăng nhập, không in mật khẩu, và Termote chỉ giữ hash của mật khẩu nên về sau cũng không lệnh nào hiện lại được.
+Hãy tự chạy các lệnh dưới đây trong một terminal của riêng bạn, không chạy qua agent: lệnh chạy qua agent (`!`
+trong Claude Code) cũng nằm trong transcript của nó, và một thiết bị chỉ xem đang theo dõi terminal cũng thấy.
 
-- chạy `termote show-password` trong một terminal của riêng bạn, không chạy qua agent: lệnh chạy qua agent (`!`
-  trong Claude Code) cũng nằm trong transcript của nó, và một thiết bị chỉ xem đang theo dõi terminal cũng thấy mật khẩu;
-- hoặc chạy `termote panel` để xem các link và một mã QR mở trên điện thoại.
+- `termote url --open` đăng nhập trình duyệt của máy này mà không cần mật khẩu, còn `termote panel` hiện các
+  link và một mã QR để mở trên điện thoại;
+- `termote restart --password-stdin` đặt mật khẩu bạn tự chọn, hoặc `termote restart --fresh` tạo một mật khẩu
+  ngẫu nhiên và in ra một lần (với container: `termote container up --fresh`). Mật khẩu mới đăng xuất mọi thiết
+  bị đã ghép.
+
+Agent chỉ nêu các lệnh này, không bao giờ chạy thay bạn.
 
 <Aside>
 Muốn đăng nhập trên điện thoại mà không gõ mật khẩu, hãy tự chạy `termote pair --role full` rồi nhập mã trên

@@ -288,9 +288,13 @@ CI runs `go test ./...` on Ubuntu, macOS and Windows (see `.github/workflows/ci.
 
 ```bash
 pnpm test                         # Run all Vitest unit tests
-pnpm test:e2e                     # Run Playwright e2e tests
+pnpm test:e2e                     # Run Playwright e2e tests (TERMOTE_PASS or TERMOTE_NO_AUTH=true)
 pnpm test:e2e:ui                  # Run e2e tests with UI debugger
 ```
+
+The E2E specs run against a throwaway server with no saved config, started with `TERMOTE_PASS` (or
+`TERMOTE_NO_AUTH=true`) in its environment; `pwa/playwright.config.ts` stops without either, since Termote
+keeps only a hash of a saved password.
 
 ### Error Handling
 

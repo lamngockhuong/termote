@@ -137,7 +137,7 @@ func TestDesktopSocketAuthKinds(t *testing.T) {
 			t.Errorf("canGrant %v for %+v", canGrant(r), got)
 		}
 	})
-	h := newBasicAuth("admin", "secret", nil, nil, authOpts{}, capture)
+	h := newBasicAuth("admin", hashVerifier(testHash("secret")), nil, nil, authOpts{}, capture)
 	req := onDesktop(apiRequest("GET", "/api/mux/snapshot", ""))
 	if rec := serve(h, req); rec.Code != http.StatusUnauthorized {
 		t.Errorf("no credentials on the desktop socket: %d", rec.Code)

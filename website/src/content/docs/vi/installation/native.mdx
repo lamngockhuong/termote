@@ -128,7 +128,8 @@ nháp chưa lưu vẫn nằm ở `localhost`, và app đã cài phải được 
 
 2. **Tạo mật khẩu admin** ở lần đầu (hoặc khi có `--fresh`): gõ một mật khẩu, hoặc nhấn Enter để tự sinh. Mật
    khẩu chỉ được in ra một lần, và chỉ khi `start` chạy trong terminal: khi agent lập trình, script hay một pipe
-   chạy nó, `start` chỉ in tên đăng nhập. Về sau `termote show-password` sẽ hiện lại. Khi không có terminal,
+   chạy nó, `start` chỉ in tên đăng nhập. Termote chỉ lưu hash argon2id của mật khẩu nên về sau không lệnh nào
+   hiện lại được: xem [Quên mật khẩu](/vi/usage/security/#quên-mật-khẩu). Khi không có terminal,
    `--password-stdin` lấy mật khẩu từ dòng đầu tiên của đầu vào chuẩn (ít nhất 8 ký tự), như ứng dụng desktop vẫn làm.
 
 3. **Kiểm tra cổng và Tailscale trước.** Nếu có bước nào lỗi, server đang chạy vẫn được giữ nguyên, nên một lần gõ
@@ -361,7 +362,7 @@ termote logs            # recent lines of every log
 termote logs server     # server log only
 termote logs follow     # tail live (Ctrl+C to stop)
 termote logs clean      # delete the log files
-termote show-password   # print the saved username and password
+termote restart --fresh # forgot the password: set a new one, printed once
 ```
 
 `termote restart` nhận cùng tùy chọn với `start` và lưu chúng giống hệt, nhưng không bao giờ đăng ký lại
@@ -371,9 +372,10 @@ giờ có mật khẩu), kèm `hasService`, `devicesWillSignOut` (mật khẩu h
 thiết bị đã ghép) và `availableMuxes` (các backend mà `--mux` chấp nhận trên máy này).
 
 CLI nói chuyện với server qua một socket chỉ user của bạn mở được (`~/.local/state/termote/run/<port>.sock`,
-trên Windows là named pipe) và không gửi mật khẩu; `termote status` ghi `Via: socket`. Với container hoặc server
-bản cũ, CLI dùng `127.0.0.1` cùng mật khẩu đã lưu (`Via: TCP`), trừ server native trên Windows: mật khẩu chỉ đi qua
-pipe của nó (khi đó `termote status` báo pipe không trả lời).
+trên Windows là named pipe) và không gửi mật khẩu; `termote status` ghi `Via: socket`. Không lệnh nào gửi mật
+khẩu đi đâu cả: khi bật đăng nhập, server không khởi động nếu thiếu socket đó, và nếu socket không trả lời thì
+`termote status` báo như vậy. Khi đường dẫn socket dài quá mức hệ điều hành cho phép, `start` từ chối và gợi ý đặt
+`XDG_STATE_HOME` ngắn hơn. CLI tới container qua `docker`/`podman exec` (`status --json` ghi `"via": "exec"`).
 
 Dịch vụ chạy `termote serve`, lệnh này đọc cấu hình đã lưu. Khi đã có file cấu hình, các biến môi trường
 `TERMOTE_*` bị bỏ qua, và `serve` xóa chúng khỏi môi trường của mình để không terminal nào thừa hưởng chúng.
@@ -466,7 +468,7 @@ termote logs server     # last server log lines
 | Cổng đang bị dùng                        | Cổng không chọn bằng `--port` tự chuyển sang cổng trống (`start` in cổng mới); cổng đã chọn thì bị từ chối: dừng chương trình kia hoặc chọn `termote start --port <port>` |
 | Host bị từ chối (403)                    | Chạy lệnh `termote start --allow-host <name>` mà thông báo lỗi ghi                           |
 | Proxy không nhận được phản hồi           | Log có dòng `local-user-refused`: chạy lệnh `termote start --allow-local-user <name>` mà log ghi |
-| Không giải mã được mật khẩu đã lưu       | File `secret` đã bị xóa hoặc thay: `termote start --fresh`                                   |
+| Không dùng được mật khẩu đã lưu          | Hash bị sửa, hoặc mật khẩu mã hóa kiểu cũ mất file `secret`: `termote start --fresh`         |
 | Dừng khi bạn đăng xuất (Linux)           | `loginctl enable-linger $USER`                                                               |
 | Không chạy sau khi khởi động lại (WSL2)  | Ở đó không có user systemd: chạy lại `termote start`, hoặc bật systemd trong WSL             |
 | Không có phiên nào, `mux command failed` (Windows) | `psmux list-windows -t main` không in gì dù `psmux ls` vẫn liệt kê phiên: có phần mềm đang lọc lưu lượng localhost. Với AdGuard, tắt "Filter localhost" |
@@ -495,7 +497,7 @@ termote logs server     # last server log lines
 
 ### Kiểm tra API
 
-API nằm sau phần đăng nhập (`termote show-password` in ra mật khẩu):
+API nằm sau phần đăng nhập (dùng mật khẩu mà `termote start` đã in):
 
 ```bash
 curl -u admin:<password> http://127.0.0.1:7680/api/mux/health   # or the name set with --user

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -18,7 +17,7 @@ func (c *cli) cmdMenu() error {
 	c.printMenuHeader()
 	switch c.choose("Select action:", []string{
 		"Start (set options)", "Stop", "Restart", "Status", "Update", "View logs", "Clean logs",
-		"Show password", "Container up", "Container down", "Uninstall", "Exit",
+		"Container up", "Container down", "Uninstall", "Exit",
 	}) {
 	case "Start (set options)":
 		return c.menuStart()
@@ -34,8 +33,6 @@ func (c *cli) cmdMenu() error {
 		return c.cmdLogs([]string{"follow"})
 	case "Clean logs":
 		return c.cmdLogs([]string{"clean"})
-	case "Show password":
-		return c.cmdShowPassword(nil)
 	case "Container up":
 		return c.cmdContainer([]string{"up"})
 	case "Container down":
@@ -162,83 +159,10 @@ func (c *cli) menuStart() error {
 	return c.cmdStart(args)
 }
 
-// showPasswordJSON is what `show-password --json` prints: the username and
-// each side's password, "" for a side without one (never set up, --no-auth,
-// unreadable). The desktop app reads it, after the user's yes in its own
-// dialog, to show the native password in its window.
-type showPasswordJSON struct {
-	User      string `json:"user"`
-	Native    string `json:"native"`
-	Container string `json:"container"`
-}
+// errShowPasswordGone is all show-password says now: Termote keeps only a
+// hash of each password (password_hash.go), so none can be shown again.
+var errShowPasswordGone = errors.New("Termote no longer keeps the password, so it cannot be shown again. Set a new one in your own terminal: termote restart --fresh (a generated one, shown once) or termote restart --password-stdin (one of your own); the container's: termote container up --fresh")
 
-// cmdShowPassword prints the username and the saved passwords, the native
-// server's and the container's, each labelled; a side without one (never
-// set up, --no-auth, unreadable) is named instead. --json prints them as
-// one object instead.
-func (c *cli) cmdShowPassword(args []string) error {
-	var asJSON bool
-	fs := c.newFlagSet("show-password")
-	fs.BoolVar(&asJSON, "json", false, "")
-	if pos, err := parseArgs(fs, args); err != nil {
-		return flagErr(err)
-	} else if len(pos) > 0 {
-		return usageError("show-password takes no arguments")
-	}
-	cfg, err := c.loadConfig()
-	if err != nil {
-		return err
-	}
-	if cfg == nil {
-		return fmt.Errorf("no saved config at %s; run 'termote start' first", c.configFile())
-	}
-	type side struct {
-		label, pass, fresh string
-		noAuth, unreadable bool
-	}
-	if asJSON {
-		out := showPasswordJSON{User: cfg.authUser()}
-		if !cfg.NoAuth && !cfg.PasswordUnreadable {
-			out.Native = cfg.Password
-		}
-		if cc := cfg.Container; cc != nil && !cc.NoAuth && !cc.PasswordUnreadable {
-			out.Container = cc.Password
-		}
-		return json.NewEncoder(c.out).Encode(out)
-	}
-	var sides []side
-	// A config only container up saved has no native server to name.
-	if cfg.Container == nil || cfg.Port != 0 || cfg.Password != "" || cfg.PasswordUnreadable {
-		sides = append(sides, side{label: "Native password", pass: cfg.Password, fresh: freshCommand(false), noAuth: cfg.NoAuth, unreadable: cfg.PasswordUnreadable})
-	}
-	if cc := cfg.Container; cc != nil {
-		sides = append(sides, side{label: "Container password", pass: cc.Password, fresh: freshCommand(true), noAuth: cc.NoAuth, unreadable: cc.PasswordUnreadable})
-	}
-	var lines, notes []string
-	allNoAuth := true
-	for _, s := range sides {
-		allNoAuth = allNoAuth && s.noAuth
-		switch {
-		case s.noAuth:
-			notes = append(notes, fmt.Sprintf("%s: none, authentication is disabled (--no-auth)", s.label))
-		case s.unreadable:
-			notes = append(notes, fmt.Sprintf("%s: cannot be decrypted by this user on this machine; reset it with: %s", s.label, s.fresh))
-		case s.pass == "":
-			notes = append(notes, fmt.Sprintf("%s: none saved; set one with: %s", s.label, s.fresh))
-		default:
-			lines = append(lines, fmt.Sprintf("%s: %s", s.label, s.pass))
-		}
-	}
-	if len(lines) == 0 {
-		if allNoAuth {
-			c.infof("Authentication is disabled (started with --no-auth)")
-			return nil
-		}
-		return errors.New(strings.Join(notes, "; "))
-	}
-	fmt.Fprintf(c.out, "Username: %s\n%s\n", cfg.authUser(), strings.Join(lines, "\n"))
-	for _, n := range notes {
-		c.infof("%s", n)
-	}
-	return nil
-}
+// cmdShowPassword is kept, out of help and the menu, so a user or script of
+// an older version learns what replaced it. It fails with --json too.
+func (c *cli) cmdShowPassword([]string) error { return errShowPasswordGone }

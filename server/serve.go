@@ -35,9 +35,13 @@ type serveConfig struct {
 	Port string
 	// PWADir serves the PWA from disk instead of the embedded build (PWA
 	// development); empty uses the embedded build.
-	PWADir       string
-	User         string
+	PWADir string
+	User   string
+	// Pass is a password known in plain: TERMOTE_PASS, or a config saved
+	// before hashes. PassHash is its argon2id hash: the saved config's, or
+	// TERMOTE_PASS_HASH (the container). verifier picks one.
 	Pass         string
+	PassHash     string
 	NoAuth       bool
 	Bind         string
 	AllowedHosts string
@@ -147,6 +151,11 @@ type serveConfig struct {
 	MachinesFile  string
 	MachineSSHDir string
 	MachineCtlDir string
+	// ContainerCLISocketDir is where the container's server opens its socket
+	// for the host's CLI (container_socket.go); from
+	// TERMOTE_CONTAINER_CLI_SOCKET_DIR, in a container only. LocalSocketDir
+	// stays empty there.
+	ContainerCLISocketDir string
 	// MachineBridges (TERMOTE_E2E_MACHINE_BRIDGE, read only without a saved
 	// config) joins bridge sockets of servers on this machine instead.
 	MachineBridges string
@@ -171,8 +180,10 @@ func newServeConfigFromEnv() serveConfig {
 		PWADir: os.Getenv("TERMOTE_PWA_DIR"),
 		User:   envOr("TERMOTE_USER", "admin"),
 		Pass:   os.Getenv("TERMOTE_PASS"),
-		NoAuth: os.Getenv("TERMOTE_NO_AUTH") == "true",
-		Bind:   envOr("TERMOTE_BIND", "0.0.0.0"),
+		// What container up passes: the container never gets the password.
+		PassHash: os.Getenv("TERMOTE_PASS_HASH"),
+		NoAuth:   os.Getenv("TERMOTE_NO_AUTH") == "true",
+		Bind:     envOr("TERMOTE_BIND", "0.0.0.0"),
 		// Comma-separated extra hostnames; loopback is always allowed.
 		AllowedHosts: os.Getenv("TERMOTE_ALLOWED_HOSTS"),
 		MuxBackend:   envOr("TERMOTE_MUX", "tmux"),
@@ -191,6 +202,10 @@ func newServeConfigFromEnv() serveConfig {
 		ProxyClientAnySource: envInContainer(),
 		MachineBridges:       os.Getenv("TERMOTE_E2E_MACHINE_BRIDGE"),
 	}
+	// The container's socket for the host's CLI; read in a container only.
+	if envInContainer() {
+		cfg.ContainerCLISocketDir = os.Getenv("TERMOTE_CONTAINER_CLI_SOCKET_DIR")
+	}
 	// Where the host user's home dir sits in the container's workspace, when
 	// the workspace holds it ("." for the workspace itself).
 	if rel := os.Getenv("TERMOTE_WORKSPACE_HOME"); rel != "" && filepath.IsLocal(rel) {
@@ -204,10 +219,10 @@ func newServeConfigFromEnv() serveConfig {
 // `env` in a pane would print the password (TERMOTE_PASS) or settings that
 // would then configure a server started from that pane.
 var termoteEnvKeys = []string{
-	"TERMOTE_PASS", "TERMOTE_USER", "TERMOTE_PORT", "TERMOTE_BIND", "TERMOTE_NO_AUTH",
+	"TERMOTE_PASS", "TERMOTE_PASS_HASH", "TERMOTE_USER", "TERMOTE_PORT", "TERMOTE_BIND", "TERMOTE_NO_AUTH",
 	"TERMOTE_PWA_DIR", "TERMOTE_ALLOWED_HOSTS", "TERMOTE_MUX", "TERMOTE_HERDR_ALLOW_NO_AUTH",
 	"TERMOTE_PROJECT_DIR", "TERMOTE_WORKSPACE_HOME", "TERMOTE_PLACES", "TERMOTE_PROXY_CLIENT_HEADER",
-	"TERMOTE_E2E_MACHINE_BRIDGE",
+	"TERMOTE_E2E_MACHINE_BRIDGE", "TERMOTE_CONTAINER_CLI_SOCKET_DIR",
 }
 
 // scrubTermoteEnv removes every TERMOTE_* variable from the process
@@ -572,7 +587,7 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	var push *pushStore
 	if cfg.PushDir != "" {
 		var err error
-		if push, err = newPushStore(cfg.PushDir, cfg.User, cfg.Pass, cfg.NoAuth); err != nil {
+		if push, err = newPushStore(cfg.PushDir, cfg.User, cfg.verifier().genSecret(), cfg.NoAuth); err != nil {
 			log.Printf("push notifications disabled: %v", err)
 		}
 	}
@@ -587,7 +602,7 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	}
 	var devices *deviceAuth
 	if cfg.DevicesDir != "" && !cfg.NoAuth {
-		if store, err := newDeviceStore(cfg.DevicesDir, cfg.User, cfg.Pass); err != nil {
+		if store, err := newDeviceStore(cfg.DevicesDir, cfg.User, cfg.verifier().genSecret()); err != nil {
 			log.Printf("device pairing disabled: %v", err)
 		} else {
 			devices = newDeviceAuth(store, tokenStore, hub)
@@ -831,7 +846,7 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 
 	var handler http.Handler = mux
 	if !cfg.NoAuth {
-		handler = newBasicAuth(cfg.User, cfg.Pass, devices, sessions, authOpts{
+		handler = newBasicAuth(cfg.User, cfg.verifier(), devices, sessions, authOpts{
 			Tailnet:        cfg.Tailscale != "",
 			ProxyHeader:    cfg.ProxyClientHeader,
 			ProxyAnySource: cfg.ProxyClientAnySource,
@@ -1125,20 +1140,35 @@ type openedSocket struct {
 }
 
 // serveSockets serves srv on the local socket, the machine bridge and the
-// desktop socket of port when cfg names a socket dir. With the port on, a
-// socket that does not open is logged and the server runs all the same:
-// without the CLI's, the CLI uses TCP and the password; without the bridge,
-// no other Termote reaches this one; without the desktop socket, the desktop
+// desktop socket of port when cfg names a socket dir. The CLI's is required
+// with sign-in on: the CLI sends no password anywhere, so without it no
+// command reaches the server. The others, with the port on, are logged when
+// they do not open and the server runs all the same: without the bridge, no
+// other Termote reaches this one; without the desktop socket, the desktop
 // app cannot connect. With web off (cfg.NoWeb) the CLI's and the desktop
-// app's are the only way in, so either failing is an error, the sockets
-// already opened closed again: a second server on the port finds the CLI
-// socket live and stops there. onOpen (may be nil) runs once every socket is
-// open and before any is served, so what it records exists before a client
-// gets an answer (a connection made meanwhile waits in the backlog).
+// app's are the only way in, so either failing is an error. A required one
+// failing closes the sockets already opened again: a second server on the
+// port finds the CLI socket live and stops there. The container (cfg.
+// ContainerCLISocketDir) opens its CLI socket alone (container_socket.go).
+// onOpen (may be nil) runs once every socket is open and before any is
+// served, so what it records exists before a client gets an answer (a
+// connection made meanwhile waits in the backlog).
 func serveSockets(srv *http.Server, cfg serveConfig, port string, onOpen func()) (serverSockets, error) {
 	none := make(chan struct{})
 	close(none)
-	if cfg.LocalSocketDir == "" {
+	dir := cfg.LocalSocketDir
+	specs := []localSocketSpec{
+		{port, "local socket for the CLI", "no command of the CLI reaches the server", cfg.NoWeb || !cfg.NoAuth,
+			func(l net.Listener) net.Listener { return localSocketListener{l} }},
+		{bridgeSocketName(port), "machine bridge", "no other Termote can reach this one", false,
+			func(l net.Listener) net.Listener { return bridgeListener{l} }},
+		{desktopSocketName(port), "desktop socket", "the desktop app cannot connect", cfg.NoWeb,
+			func(l net.Listener) net.Listener { return desktopListener{l} }},
+	}
+	switch {
+	case dir == "" && cfg.ContainerCLISocketDir != "":
+		dir, specs = cfg.ContainerCLISocketDir, []localSocketSpec{containerCLISocketSpec(cfg)}
+	case dir == "":
 		if cfg.NoWeb {
 			return serverSockets{cleanup: func() {}, done: none}, errors.New("web is off and no local socket dir is set: nothing could reach the server")
 		}
@@ -1146,14 +1176,6 @@ func serveSockets(srv *http.Server, cfg serveConfig, port string, onOpen func())
 			onOpen()
 		}
 		return serverSockets{cleanup: func() {}, done: none}, nil
-	}
-	specs := []localSocketSpec{
-		{port, "local socket for the CLI", "the CLI uses TCP and the password", true,
-			func(l net.Listener) net.Listener { return localSocketListener{l} }},
-		{bridgeSocketName(port), "machine bridge", "no other Termote can reach this one", false,
-			func(l net.Listener) net.Listener { return bridgeListener{l} }},
-		{desktopSocketName(port), "desktop socket", "the desktop app cannot connect", true,
-			func(l net.Listener) net.Listener { return desktopListener{l} }},
 	}
 	var opened []openedSocket
 	// Closed here too: srv.Close may run before Serve has taken the
@@ -1165,11 +1187,11 @@ func serveSockets(srv *http.Server, cfg serveConfig, port string, onOpen func())
 		}
 	}
 	for _, sp := range specs {
-		ln, cleanup, err := openLocalSocket(cfg.LocalSocketDir, sp.name)
+		ln, cleanup, err := openLocalSocket(dir, sp.name)
 		if err != nil {
-			if cfg.NoWeb && sp.required {
+			if sp.required {
 				cleanupAll()
-				return serverSockets{cleanup: func() {}, done: none}, fmt.Errorf("%s not opened, and with web off nothing else reaches the server: %w", sp.what, err)
+				return serverSockets{cleanup: func() {}, done: none}, fmt.Errorf("%s not opened, and %s: %w%s", sp.what, sp.without, err, socketPathHint(err))
 			}
 			log.Printf("%s not opened (%s): %v", sp.what, sp.without, err)
 			continue
@@ -1266,6 +1288,8 @@ type authOpts struct {
 	// and whose port the CLI then publishes on loopback only); otherwise
 	// only over loopback.
 	ProxyAnySource bool
+	// onVerify, when set (tests), runs while a password hash is verified.
+	onVerify func()
 }
 
 // envInContainer is runningInContainer, for newServeConfigFromEnv (a test
@@ -1563,15 +1587,16 @@ const (
 // Note: uses r.RemoteAddr for rate limiting. Behind a reverse proxy, all clients
 // may share one IP — consider the proxy's own rate limiting in that setup.
 func basicAuth(user, pass string, next http.Handler) http.Handler {
-	return newBasicAuth(user, pass, nil, nil, authOpts{}, next)
+	return newBasicAuth(user, plainVerifier(pass), nil, nil, authOpts{}, next)
 }
 
 // newBasicAuth is basicAuth that also signs paired devices in (dev, nil
 // without a usable device store): their cookie, the /pair form, and Log out
 // revoking the device. sessions holds the password sessions (nil: a store of
 // its own, which ends no stream). opts names the proxy headers rateKey reads.
-func newBasicAuth(user, pass string, dev *deviceAuth, sessions *sessionAuth, opts authOpts, next http.Handler) http.Handler {
+func newBasicAuth(user string, pass passwordVerifier, dev *deviceAuth, sessions *sessionAuth, opts authOpts, next http.Handler) http.Handler {
 	limiter := newAuthRateLimiter()
+	gate := newVerifyGate(opts.onVerify)
 	// Pairing codes count per client too, but never per tailnet login.
 	pairOpts := opts
 	pairOpts.Tailnet = false
@@ -1585,11 +1610,22 @@ func newBasicAuth(user, pass string, dev *deviceAuth, sessions *sessionAuth, opt
 	failedPairs := &rateLimitedLog{every: rejectLogEvery}
 	blockedPairs := &rateLimitedLog{every: rejectLogEvery}
 
-	// credsMatch compares in constant time, so the time taken does not tell
-	// how much of a guess was right.
-	credsMatch := func(u, p string) bool {
-		return subtle.ConstantTimeCompare([]byte(u), []byte(user)) == 1 &&
-			subtle.ConstantTimeCompare([]byte(p), []byte(pass)) == 1
+	// credsMatch checks the password first and the username after, both
+	// whatever the other gave, in time that does not tell how much of a
+	// guess was right, nor whether the username was. A hash is verified in
+	// one of gate's slots; busy (the slots and their queue are full) says it
+	// was not checked at all.
+	credsMatch := func(u, p string) (ok, busy bool) {
+		var passOK bool
+		if pass.slow() {
+			if passOK, busy = gate.verify(pass, p); busy {
+				return false, true
+			}
+		} else {
+			passOK = pass.verify(p)
+		}
+		userOK := subtle.ConstantTimeCompare([]byte(u), []byte(user)) == 1
+		return passOK && userOK, false
 	}
 	// Set session cookie to avoid re-prompting on mobile reloads
 	startSession := func(w http.ResponseWriter, r *http.Request, via string) {
@@ -1690,7 +1726,15 @@ func newBasicAuth(user, pass string, dev *deviceAuth, sessions *sessionAuth, opt
 			writeLoginPage(w, http.StatusTooManyRequests, loginForm{next, "Too many failed attempts. Wait a minute and try again.", username, dev != nil})
 			return
 		}
-		if !credsMatch(username, r.PostForm.Get("password")) {
+		match, busy := credsMatch(username, r.PostForm.Get("password"))
+		if busy {
+			// Not an attempt: the password was not checked.
+			limiter.refund(key)
+			w.Header().Set("Retry-After", "5")
+			writeLoginPage(w, http.StatusServiceUnavailable, loginForm{next, "The server is busy. Try again in a moment.", username, dev != nil})
+			return
+		}
+		if !match {
 			failedLogins.printf("auth: failed login from %s", rateKeyLog(ip, key))
 			writeLoginPage(w, http.StatusUnauthorized, loginForm{next, "Wrong username or password.", username, dev != nil})
 			return
@@ -1916,6 +1960,12 @@ func newBasicAuth(user, pass string, dev *deviceAuth, sessions *sessionAuth, opt
 			serveSignedIn(w, r, authInfo{Kind: authLocal, Role: roleFull})
 			return
 		}
+		// The host's CLI in the container (container_socket.go): signed in
+		// as the password over TCP signed it in before, never as authLocal.
+		if isContainerCLI(r.Context()) {
+			serveSignedIn(w, r, authInfo{Kind: authBasic, Role: roleFull})
+			return
+		}
 
 		// Check session cookie first (mobile browsers drop basic auth)
 		if id, ok := session(r); ok {
@@ -1947,7 +1997,15 @@ func newBasicAuth(user, pass string, dev *deviceAuth, sessions *sessionAuth, opt
 			challenge(w, r)
 			return
 		}
-		if !credsMatch(u, p) {
+		match, busy := credsMatch(u, p)
+		if busy {
+			// Not an attempt: the password was not checked.
+			limiter.refund(key)
+			w.Header().Set("Retry-After", "5")
+			http.Error(w, "Service Unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		if !match {
 			// Wrong credentials — the reservation stays as a failed attempt
 			failedLogins.printf("auth: failed login from %s", rateKeyLog(ip, key))
 			challenge(w, r)

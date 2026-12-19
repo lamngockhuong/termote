@@ -50,7 +50,8 @@ instead. No sudo or administrator rights are needed: everything goes into your h
    [what `termote start` does](/installation/native/#what-termote-start-does).
 
 3. Open the URL it prints, by default http://127.0.0.1:7680 (Windows: http://127.0.0.1:7690), and log in as
-   `admin` (or the name set with `--user`) with that password. Forgot it? `termote show-password`.
+   `admin` (or the name set with `--user`) with that password. Termote keeps only its hash, so it cannot be shown again; forgot it? See
+   [Forgot the password](/usage/security/#forgot-the-password).
 
 </Steps>
 
@@ -149,7 +150,6 @@ Flags use the same syntax on every OS, PowerShell included (`termote start --lan
 | `termote restart`         | Stop and start with the saved options                                         |
 | `termote status`          | Show what the running server reports (alias: `health`)                        |
 | `termote logs [service]`  | View logs: `server`, `all` (default), `follow`, `clean`                       |
-| `termote show-password`   | Show the saved username and passwords (native, container)                     |
 | `termote pair [options]`  | Make a one-time code that signs a new device in (`--role view\|full`, `--name`) |
 | `termote devices`         | List the paired devices; `devices revoke <id>` signs one out                  |
 | `termote update`          | Update to the latest release, rolling back if the new one does not come up    |
@@ -171,7 +171,7 @@ points you to `termote start` and `termote container up`.
 | Versions        | `versions/<v>/bin/termote`                                     | `versions\<v>\bin\termote.exe`                             |
 | Current version | `current` symlink to `versions/<v>`                            | `current.txt` plus the `bin\termote.cmd` launcher          |
 | Command         | `~/.local/bin/termote`                                         | `%LOCALAPPDATA%\termote\bin`, added to your user PATH      |
-| Config          | `~/.config/termote/config` and `secret` (`$XDG_CONFIG_HOME`)   | `%APPDATA%\termote\config.json` (password DPAPI-encrypted) |
+| Config          | `~/.config/termote/config` (`$XDG_CONFIG_HOME`)                | `%APPDATA%\termote\config.json`                            |
 | Logs, PID file  | `~/.local/state/termote/` (`$XDG_STATE_HOME`)                  | `%LOCALAPPDATA%\termote\state`                             |
 
 ## Next Steps

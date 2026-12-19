@@ -93,8 +93,7 @@ func (c *cli) loginLinkFile(info linkInfo) (string, error) {
 		return "", errNoSignIn
 	}
 	saved, _ := c.loadConfig()
-	t := deviceTarget{port: info.report.Port, user: saved.authUser(), pipeOnly: c.pipeOnly(info.report.Port)}
-	t.pass = saved.passwordFor(info.report.Port)
+	t := deviceTarget{port: info.report.Port, user: saved.authUser(), container: c.isContainerPort(saved, info.report.Port)}
 	u, err := url.Parse(info.url)
 	if err != nil || u.Scheme == "" || u.Host == "" {
 		return "", fmt.Errorf("cannot read the link %q", info.url)

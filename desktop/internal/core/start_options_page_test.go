@@ -136,7 +136,6 @@ func TestCLIContract(t *testing.T) {
 	check(pairArgs("Desktop"))
 	check(pairTextArgs("Desktop"))
 	check(phonePairArgs(PhonePairRequest{Role: "view", Name: "Phone", Expires: "30d"}))
-	check([]string{"show-password", "--json"})
 	check([]string{"update", "--check", "--json"})
 	check([]string{"machine", "status", "--json"})
 	check([]string{"machine", "add", "box", "--scan-host-key", "--json"})
@@ -220,10 +219,14 @@ func TestStartConfirmText(t *testing.T) {
 		t.Errorf("own password:\n%s", own.Message)
 	}
 	q := StartConfirmText("en", "This computer", StartPreview{Current: cur, Next: next, Fresh: true})
-	for _, want := range []string{"/home/u/notes shows in Files", "belong to tmux", "Links to port 7680", "new password", "Termote says: LAN access is on"} {
+	for _, want := range []string{"/home/u/notes shows in Files", "belong to tmux", "Links to port 7680", "new password", "never shown", "Termote says: LAN access is on"} {
 		if !strings.Contains(q.Message, want) {
 			t.Errorf("plain change lacks %q:\n%s", want, q.Message)
 		}
+	}
+	// Termote keeps only a hash: no command shows the new password.
+	if strings.Contains(q.Message, "show-password") {
+		t.Errorf("fresh points to show-password:\n%s", q.Message)
 	}
 	if q.Risky || strings.Contains(q.Message, "⚠") {
 		t.Errorf("plain change marked risky:\n%s", q.Message)

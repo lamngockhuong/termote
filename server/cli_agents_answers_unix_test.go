@@ -62,7 +62,7 @@ func scriptedCLI(t *testing.T) (*testCLI, *scripted) {
 	tc, dir := socketCLI(t)
 	scriptedPort++
 	port := scriptedPort
-	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 	s := &scripted{routes: map[string]http.HandlerFunc{}}
 	ln, cleanup, err := openLocalSocket(dir, strconv.Itoa(port))
 	if err != nil {

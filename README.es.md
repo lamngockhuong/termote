@@ -178,7 +178,7 @@ termote start
 
 **Con un agente de programación:** pega el prompt de [Install with an agent](https://termote.ohnice.app/installation/agent/) en Claude Code, Codex u otro agente. Sigue [`agents.md`](https://termote.ohnice.app/agents.md), comprueba que el servidor responde y te deja a ti la contraseña.
 
-El instalador solo necesita `curl`, `tar` y `sha256sum`/`shasum` (PowerShell en Windows), sin sudo ni permisos de administrador. Verifica el checksum del archivo, instala el comando `termote` y no inicia nada. `termote start` guarda las opciones, crea una contraseña la primera vez (se muestra una sola vez, y solo en una terminal; `termote show-password` la vuelve a mostrar), registra el servicio y lo inicia. Abre `http://127.0.0.1:7680` (Windows: `http://127.0.0.1:7690`).
+El instalador solo necesita `curl`, `tar` y `sha256sum`/`shasum` (PowerShell en Windows), sin sudo ni permisos de administrador. Verifica el checksum del archivo, instala el comando `termote` y no inicia nada. `termote start` guarda las opciones, crea una contraseña la primera vez (se muestra una sola vez, y solo en una terminal; Termote guarda solo su hash, así que si la olvidas, `termote restart --fresh` crea una nueva), registra el servicio y lo inicia. Abre `http://127.0.0.1:7680` (Windows: `http://127.0.0.1:7690`).
 
 Antes hay que instalar un backend de terminal: tmux (`sudo apt install tmux`, `brew install tmux`), psmux en Windows (`winget install psmux`) o [Herdr](https://termote.ohnice.app/installation/native/). El primer `start` detecta cuál usar. [Zellij](https://zellij.dev/documentation/installation) 0.45.0 o posterior (Linux, macOS) nunca se detecta: elígelo con `--mux zellij`. [herdr-core](https://herdr.dev/core/) (`hc` 0.1.16 o posterior, cualquier SO, solo nativo) tampoco se detecta: elígelo con `--mux hc`.
 
@@ -202,7 +202,7 @@ termote status                       # What the running server reports
 termote stop                         # Stop (it starts again at the next login)
 termote restart                      # Restart with the saved options
 termote logs follow                  # Tail the logs
-termote show-password                # Print the saved username and password
+termote restart --fresh              # Forgot the password: set a new one, shown once
 termote url --qr                     # The link to open, as a QR code for a phone
 termote pair                         # A one-time code that signs a new device in
 termote devices                      # List the paired devices (devices revoke <id>)
@@ -436,10 +436,11 @@ make clean          # Stop containers
 make build-desktop  # The desktop app (needs the system libraries in desktop/README.md)
 make test-desktop   # Its tests (not part of make test, same libraries)
 
-# E2E tests (requires running server)
-./scripts/termote.sh start           # Start server first
-pnpm --filter termote test:e2e       # Run Playwright tests
-pnpm --filter termote test:e2e:ui    # Run with UI debugger
+# E2E tests: a throwaway server with no saved config (its own HOME and XDG dirs), never your own;
+# the specs need TERMOTE_PASS (or TERMOTE_NO_AUTH=true): Termote keeps only a hash of a saved password
+TERMOTE_PASS=<pw> ./server/termote-dev serve &          # or TERMOTE_NO_AUTH=true
+TERMOTE_PASS=<pw> pnpm --filter termote test:e2e       # Run Playwright tests
+TERMOTE_PASS=<pw> pnpm --filter termote test:e2e:ui    # Run with UI debugger
 ```
 
 **Pruebas Manuales:** Ver [Lista de Verificación](docs/self-test-checklist.md)

@@ -21,7 +21,6 @@ import {
   type PhoneExpires,
   type PhoneRole,
   pairPhone,
-  showPassword,
 } from '../utils/desktop-phone'
 import {
   formatLeft,
@@ -58,8 +57,6 @@ const PROBLEM: Record<string, MessageKey> = {
   busy: 'settings.phone.error.busy',
   limit: 'settings.phone.error.limit',
   container: 'settings.phone.error.container',
-  no_password: 'settings.phone.error.no_password',
-  old: 'settings.phone.error.old',
   too_many_codes: 'settings.pair.tooManyCodes',
 }
 
@@ -200,9 +197,9 @@ function CodeView({ code, onNew }: { code: PhoneCode; onNew: () => void }) {
 // Settings > Devices > Pair a device, in the desktop app (whose own address
 // no other device opens): the addresses another device reaches this Termote
 // at, Tailscale first, a QR code that pairs it (the app asks in a native
-// dialog first) or opens the address alone, and the password behind a button
-// of its own (asked too). With no address, it points to the start options,
-// where Tailscale or a Cloudflare Tunnel publishes Termote.
+// dialog first) or opens the address alone. There is no password to show:
+// Termote keeps only a hash of it. With no address, it points to the start
+// options, where Tailscale or a Cloudflare Tunnel publishes Termote.
 export function PhoneSection({
   onOpenOptions,
 }: {
@@ -220,10 +217,6 @@ export function PhoneSection({
   const [code, setCode] = useState<PhoneCode | null>(null)
   const [working, setWorking] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
-  const [password, setPassword] = useState<{
-    user: string
-    password: string
-  } | null>(null)
   // A reply after the section closed shows nothing
   const closed = useRef(false)
   useEffect(
@@ -272,16 +265,6 @@ export function PhoneSection({
     if (closed.current) return
     setWorking(false)
     if (r.kind === 'ok') setCode(r.code)
-    else if (r.kind !== 'cancelled') setProblem(phoneProblem(r, t))
-  }
-
-  const reveal = async () => {
-    setWorking(true)
-    setProblem(null)
-    const r = await showPassword()
-    if (closed.current) return
-    setWorking(false)
-    if (r.kind === 'ok') setPassword({ user: r.user, password: r.password })
     else if (r.kind !== 'cancelled') setProblem(phoneProblem(r, t))
   }
 
@@ -495,40 +478,6 @@ export function PhoneSection({
               {t('settings.phone.make')}
             </Button>
           </div>
-        </div>
-      )}
-
-      {list.auth && (
-        <div className="flex flex-col gap-1.5 border-t border-border pt-3">
-          <span className="text-sm text-fg">
-            {t('settings.phone.password')}
-          </span>
-          <p className="m-0 text-[12px] text-fg-muted">
-            {t('settings.phone.passwordHint')}
-          </p>
-          {password ? (
-            <div className="flex flex-col gap-1">
-              <p className="m-0 text-sm text-fg">
-                {t('settings.phone.user')}{' '}
-                <code className="select-all">{password.user}</code>
-              </p>
-              <p className="m-0 text-sm text-fg">
-                {t('settings.phone.passwordLabel')}{' '}
-                <code className="select-all">{password.password}</code>
-              </p>
-              <div>
-                <Button size="sm" onClick={() => setPassword(null)}>
-                  {t('settings.phone.hide')}
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div>
-              <Button size="sm" disabled={working} onClick={reveal}>
-                {t('settings.phone.show')}
-              </Button>
-            </div>
-          )}
         </div>
       )}
     </>,

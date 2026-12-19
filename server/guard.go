@@ -68,7 +68,7 @@ func (a hostAllowlist) allows(r *http.Request, hostport string) bool {
 	// bridge only: a TCP request naming it is refused even when
 	// --allow-host lists it.
 	if h == localSocketHost {
-		return isLocalSocket(r.Context()) || isBridge(r.Context())
+		return isLocalSocket(r.Context()) || isBridge(r.Context()) || isContainerCLI(r.Context())
 	}
 	// The desktop app's fixed name, on the desktop socket only.
 	if h == desktopSocketHost {
@@ -247,8 +247,11 @@ func apiNotFound(w http.ResponseWriter, r *http.Request) {
 // validateConfig refuses a config that would silently run without auth, or
 // with a username no client could log in as.
 func validateConfig(cfg serveConfig) error {
-	if !cfg.NoAuth && cfg.Pass == "" {
-		return errors.New("TERMOTE_PASS is empty: set a password, or set TERMOTE_NO_AUTH=true to disable auth explicitly")
+	if !cfg.NoAuth && cfg.Pass == "" && cfg.PassHash == "" {
+		return errors.New("TERMOTE_PASS and TERMOTE_PASS_HASH are empty: set a password, or set TERMOTE_NO_AUTH=true to disable auth explicitly")
+	}
+	if !cfg.NoAuth && cfg.PassHash != "" && !validPasswordHash(cfg.PassHash) {
+		return errors.New("TERMOTE_PASS_HASH is not an argon2id hash Termote accepts: set it again with termote container up --fresh")
 	}
 	// Basic auth splits the user from the password at the first ":", so a
 	// name holding one could never log in.

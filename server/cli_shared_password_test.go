@@ -13,11 +13,11 @@ func TestSharesNativePassword(t *testing.T) {
 		want  bool
 	}{
 		"no config":            {nil, false},
-		"no container":         {&savedConfig{Password: "pw"}, false},
-		"container shares":     {&savedConfig{Password: "pw", Container: &containerConfig{Port: 7681}}, true},
-		"container has own":    {&savedConfig{Password: "pw", Container: &containerConfig{Port: 7681, Password: "cpw"}}, false},
-		"container no-auth":    {&savedConfig{Password: "pw", Container: &containerConfig{Port: 7681, NoAuth: true}}, false},
-		"container unreadable": {&savedConfig{Password: "pw", Container: &containerConfig{Port: 7681, PasswordUnreadable: true}}, false},
+		"no container":         {&savedConfig{PasswordHash: testHash("pw")}, false},
+		"container shares":     {&savedConfig{PasswordHash: testHash("pw"), Container: &containerConfig{Port: 7681}}, true},
+		"container has own":    {&savedConfig{PasswordHash: testHash("pw"), Container: &containerConfig{Port: 7681, PasswordHash: testHash("cpw")}}, false},
+		"container no-auth":    {&savedConfig{PasswordHash: testHash("pw"), Container: &containerConfig{Port: 7681, NoAuth: true}}, false},
+		"container unreadable": {&savedConfig{PasswordHash: testHash("pw"), Container: &containerConfig{Port: 7681, PasswordUnreadable: true}}, false},
 		"no native password":   {&savedConfig{Container: &containerConfig{Port: 7681}}, false},
 	} {
 		if got := sharesNativePassword(tt.saved); got != tt.want {
@@ -31,8 +31,9 @@ func TestSharesNativePassword(t *testing.T) {
 func TestUpdateWarnsSharedContainerPassword(t *testing.T) {
 	for _, own := range []string{"", "container-secret-91c2"} {
 		tc, _, svc := setupUpdate(t)
-		tc.saveConfig(savedConfig{Port: svc.port, Mux: "tmux", Password: "native-secret-7f3a", Container: &containerConfig{Port: 7681, Password: own}})
-		if code := tc.main([]string{"update"}); code != 0 || tc.currentVersion() != "1.0.1" {
+		tc.saveConfig(savedConfig{Port: svc.port, Mux: "tmux", PasswordHash: testHash("native-secret-7f3a"), Container: &containerConfig{Port: 7681, PasswordHash: testHash(own)}})
+		// --force: v1.0.1 keeps no hash, so a hashed config needs it.
+		if code := tc.main([]string{"update", "--force"}); code != 0 || tc.currentVersion() != "1.0.1" {
 			t.Fatalf("own %q: code %d\n%s%s", own, code, tc.stdout.String(), tc.stderr.String())
 		}
 		out := tc.stdout.String() + tc.stderr.String()

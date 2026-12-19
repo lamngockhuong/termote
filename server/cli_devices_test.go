@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -29,6 +30,48 @@ func listen(t *testing.T, h http.Handler) int {
 	return ln.Addr().(*net.TCPAddr).Port
 }
 
+// listenLocal is listen with the local socket for the port reaching h too,
+// as it reaches a real server with sign-in on.
+func listenLocal(t *testing.T, h http.Handler) int {
+	t.Helper()
+	port := listen(t, h)
+	fakeLocalSocket(t, port, h, nil)
+	return port
+}
+
+// containerThrough makes the container's runtime reach h: containerExec runs
+// socket-request's allowed requests on h over a connection marked as the
+// container's CLI socket's, as the container's server marks it, and prints
+// its line.
+func containerThrough(t *testing.T, h http.Handler) {
+	t.Helper()
+	srv := httptest.NewUnstartedServer(h)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.Listener = containerCLIListener{ln}
+	srv.Config.ConnContext = localSocketConnContext
+	srv.Start()
+	t.Cleanup(srv.Close)
+	fakeContainerExec(t, func(stdin []byte, _ string, args ...string) ([]byte, []byte, error) {
+		n := len(args)
+		if n < 3 || args[n-3] != "socket-request" || !socketRequestAllowed(args[n-2], args[n-1]) {
+			return nil, []byte("socket-request does not send it"), errors.New("exit status 1")
+		}
+		conn, err := net.Dial("tcp", ln.Addr().String())
+		if err != nil {
+			return nil, nil, err
+		}
+		out, err := sendOnConn(conn, args[n-2], args[n-1], stdin)
+		if err != nil {
+			return nil, []byte(err.Error()), errors.New("exit status 1")
+		}
+		b, err := json.Marshal(out)
+		return append(b, '\n'), nil, err
+	})
+}
+
 var pairCodeRe = regexp.MustCompile(`Code: ([0-9A-Z]{5}-[0-9A-Z]{5})`)
 
 // runDevCLI runs args and returns the exit code with stdout and stderr.
@@ -43,9 +86,9 @@ func runDevCLI(tc *testCLI, args ...string) (int, string, string) {
 // device on /pair, the list shows it and a revoke ends it.
 func TestPairAndDevices(t *testing.T) {
 	h, _, _, _ := newDeviceServer(t)
-	port := listen(t, h)
+	port := listenLocal(t, h)
 	tc := newTestCLI(t, "linux")
-	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 
 	code, out, errOut := runDevCLI(tc, "devices")
 	if code != 0 || !strings.Contains(out, "None. Pair one") {
@@ -97,9 +140,9 @@ func TestPairAndDevices(t *testing.T) {
 // server made it; nothing goes to stderr, and the code pairs.
 func TestPairJSON(t *testing.T) {
 	h, _, _, _ := newDeviceServer(t)
-	port := listen(t, h)
+	port := listenLocal(t, h)
 	tc := newTestCLI(t, "linux")
-	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 	code, out, errOut := runDevCLI(tc, "pair", "--json", "--role", "full", "--name", "Desktop", "--expires", "never")
 	if code != 0 || errOut != "" {
 		t.Fatalf("pair --json: %d\n%s", code, errOut)
@@ -125,7 +168,9 @@ func TestPairJSON(t *testing.T) {
 	}
 
 	// The container's code says so: it works only on the container.
-	tc.saveConfig(savedConfig{Port: 1, Password: "native-pass", Container: &containerConfig{Port: port, Password: "secret"}})
+	containerThrough(t, h)
+	tc.runner.paths["docker"] = true
+	tc.saveConfig(savedConfig{Port: 1, PasswordHash: testHash("native-pass"), Container: &containerConfig{Port: port, PasswordHash: testHash("secret")}})
 	if code, out, errOut = runDevCLI(tc, "pair", "--json"); code != 0 || json.Unmarshal([]byte(out), &got) != nil || got.Target != "container" {
 		t.Fatalf("pair --json on the container: %d %s %s", code, out, errOut)
 	}
@@ -142,14 +187,16 @@ func TestPairJSON(t *testing.T) {
 func TestDevicesTargetContainer(t *testing.T) {
 	h, _, _, _ := newDeviceServer(t)
 	port := listen(t, h)
+	containerThrough(t, h)
 	tc := newTestCLI(t, "linux")
-	tc.saveConfig(savedConfig{Port: 1, Password: "native-pass", Container: &containerConfig{Port: port, LAN: true, Password: "secret"}})
+	tc.runner.paths["docker"] = true
+	tc.saveConfig(savedConfig{Port: 1, PasswordHash: testHash("native-pass"), Container: &containerConfig{Port: port, LAN: true, PasswordHash: testHash("secret")}})
 	code, out, errOut := runDevCLI(tc, "pair")
 	if code != 0 || !strings.Contains(out, fmt.Sprintf("http://192.168.1.20:%d/pair?code=", port)) {
 		t.Fatalf("pair on the container: %d\n%s%s", code, out, errOut)
 	}
 	// A container without auth cannot pair: nothing is asked.
-	tc.saveConfig(savedConfig{Port: 1, Password: "native-pass", Container: &containerConfig{Port: port, NoAuth: true, Password: "secret"}})
+	tc.saveConfig(savedConfig{Port: 1, PasswordHash: testHash("native-pass"), Container: &containerConfig{Port: port, NoAuth: true, PasswordHash: testHash("secret")}})
 	if code, _, errOut = runDevCLI(tc, "devices"); code != 1 || !strings.Contains(errOut, "runs with --no-auth") {
 		t.Errorf("container without auth: %d %s", code, errOut)
 	}
@@ -159,7 +206,7 @@ func TestDevicesTargetContainer(t *testing.T) {
 // password is never sent to a listener that cannot be trusted.
 func TestDevicesErrors(t *testing.T) {
 	answer := func(status int, body string) int {
-		return listen(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		return listenLocal(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(status)
 			fmt.Fprint(w, body)
@@ -180,7 +227,6 @@ func TestDevicesErrors(t *testing.T) {
 		pass string
 		want string
 	}{
-		{"wrong password", answer(401, ""), "secret", "did not accept the saved password"},
 		{"no auth", answer(501, `{"error":"x","code":"unsupported"}`), "secret", "needs sign-in and a usable state dir"},
 		{"older server", answer(404, "404 page not found"), "secret", "cannot pair devices; update it"},
 		{"redirect", answer(301, ""), "secret", "the server answered HTTP 301"},
@@ -200,7 +246,7 @@ func TestDevicesErrors(t *testing.T) {
 	}{"not running", free(), "secret", "Termote is not running on port"})
 	for _, c := range cases {
 		tc := newTestCLI(t, "linux")
-		tc.saveConfig(savedConfig{Port: c.port, Password: c.pass})
+		tc.saveConfig(savedConfig{Port: c.port, PasswordHash: testHash(c.pass)})
 		if code, _, errOut := runDevCLI(tc, "pair"); code != 1 || !strings.Contains(errOut, c.want) {
 			t.Errorf("%s: %d %q", c.name, code, errOut)
 		}
@@ -212,7 +258,7 @@ func TestDevicesErrors(t *testing.T) {
 		fmt.Fprint(w, `{"devices":[]}`)
 	}))
 	tc := newTestCLI(t, "linux")
-	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 	old := listenerOwnerOf
 	t.Cleanup(func() { listenerOwnerOf = old })
 	listenerOwnerOf = func(int) listenerOwner { return listenerOtherOwner }
@@ -283,25 +329,23 @@ func TestPruneDevices(t *testing.T) {
 	}
 }
 
-// Without a password nothing is asked, so a listener whose owner was not
-// checked never answers; what a server prints is cleaned first.
+// Without sign-in nothing is asked; with it, no saved password is needed
+// over the local socket, and what a server prints is cleaned first.
 func TestDevicesWithoutPasswordAndCleanOutput(t *testing.T) {
 	var asked bool
 	body := `{"error":"bad\u001b[2J","devices":[{"id":"0123456789abcdef","name":"a\u001b[2Jb","role":"view"}]}`
 	status := http.StatusOK
-	port := listen(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	port := listenLocal(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		asked = true
 		w.WriteHeader(status)
 		fmt.Fprint(w, body)
 	}))
 	tc := newTestCLI(t, "linux")
-	for _, cfg := range []savedConfig{{Port: port}, {Port: port, Password: "secret", NoAuth: true}} {
-		tc.saveConfig(cfg)
-		if code, _, errOut := runDevCLI(tc, "devices"); code != 1 || errOut == "" || asked {
-			t.Errorf("%+v: %d %q, asked %v", cfg, code, errOut, asked)
-		}
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret"), NoAuth: true})
+	if code, _, errOut := runDevCLI(tc, "devices"); code != 1 || !strings.Contains(errOut, "--no-auth") || asked {
+		t.Errorf("no auth: %d %q, asked %v", code, errOut, asked)
 	}
-	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: port})
 	if code, out, _ := runDevCLI(tc, "devices"); code != 0 || strings.Contains(out, "\x1b") || !strings.Contains(out, "a[2Jb") {
 		t.Errorf("name not cleaned: %d %q", code, out)
 	}
@@ -357,9 +401,9 @@ func TestParseValidity(t *testing.T) {
 // device, says to change the password.
 func TestPairExpiresAndCascade(t *testing.T) {
 	h, _, _, _ := newDeviceServer(t)
-	port := listen(t, h)
+	port := listenLocal(t, h)
 	tc := newTestCLI(t, "linux")
-	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 
 	code, out, errOut := runDevCLI(tc, "pair")
 	if code != 0 || !strings.Contains(out, "valid for 30 days once used") {

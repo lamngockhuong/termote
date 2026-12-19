@@ -20,12 +20,14 @@ import (
 )
 
 // linkServer answers health as a running server and the sign-in link route
-// with linkStatus and linkBody, counting the link requests. Listener checks
-// are passed (the server is this process).
-func linkServer(t *testing.T, linkStatus int, linkBody string) (int, *atomic.Int32) {
+// with linkStatus and linkBody, counting the link requests, on 127.0.0.1 and,
+// when dir is set, on the local socket for its port there, the way the CLI
+// reaches a server with sign-in on. Listener checks are passed (the server
+// is this process).
+func linkServer(t *testing.T, dir string, linkStatus int, linkBody string) (int, *atomic.Int32) {
 	t.Helper()
 	hits := new(atomic.Int32)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/mux/health":
 			w.Write([]byte(`{"status":"ok","version":"1.0.0","backend":"tmux","pid":1}`))
@@ -36,12 +38,23 @@ func linkServer(t *testing.T, linkStatus int, linkBody string) (int, *atomic.Int
 		default:
 			http.NotFound(w, r)
 		}
-	}))
+	})
+	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
+	port := srv.Listener.Addr().(*net.TCPAddr).Port
+	if dir != "" {
+		ln, cleanup, err := openLocalSocket(dir, strconv.Itoa(port))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sock := &http.Server{Handler: h}
+		go sock.Serve(ln)
+		t.Cleanup(func() { sock.Close(); cleanup() })
+	}
 	old := listenerOwnerOf
 	listenerOwnerOf = func(int) listenerOwner { return listenerTrustedOwner }
 	t.Cleanup(func() { listenerOwnerOf = old })
-	return srv.Listener.Addr().(*net.TCPAddr).Port, hits
+	return port, hits
 }
 
 func tokenBody(token string) string {
@@ -59,8 +72,8 @@ func loginFiles(dir string) []string {
 // url --open falls back to the plain link with the reason.
 func TestLoginLinkFileBadLinkURL(t *testing.T) {
 	tc, dir := socketCLI(t)
-	port, hits := linkServer(t, http.StatusOK, tokenBody(strings.Repeat("a", 32)))
-	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	port, hits := linkServer(t, dir, http.StatusOK, tokenBody(strings.Repeat("a", 32)))
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 	for _, bad := range []string{"/#/s/main/0", "http://", "http://[::1", "http://a b\x7f/"} {
 		info := linkInfo{report: statusReport{Port: port, Auth: true}, url: bad}
 		if _, err := tc.loginLinkFile(info); err == nil || !strings.Contains(err.Error(), "cannot read the link") {
@@ -82,8 +95,8 @@ func TestLoginLinkFileBadLinkURL(t *testing.T) {
 func TestLoginLinkFileRefusesMalformedToken(t *testing.T) {
 	for _, tok := range []string{"", "zz", strings.Repeat("a", 31), strings.Repeat("a", 129), strings.ToUpper(strings.Repeat("ab", 16)), "0123456789abcdef/../x" + strings.Repeat("0", 16)} {
 		tc, dir := socketCLI(t)
-		port, _ := linkServer(t, http.StatusOK, tokenBody(tok))
-		tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+		port, _ := linkServer(t, dir, http.StatusOK, tokenBody(tok))
+		tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 		info := linkInfo{report: statusReport{Port: port, Auth: true}, url: "http://127.0.0.1:" + strconv.Itoa(port) + "/"}
 		if _, err := tc.loginLinkFile(info); err == nil || !strings.Contains(err.Error(), "unexpected sign-in link token") {
 			t.Errorf("token %q: %v", tok, err)
@@ -105,12 +118,11 @@ func TestLoginLinkFileServerRefusals(t *testing.T) {
 	}{
 		{"older server", http.StatusNotFound, "404 page not found", "cannot make sign-in links"},
 		{"no auth", http.StatusNotImplemented, `{"error":"x","code":"unsupported"}`, "--no-auth"},
-		{"wrong password", http.StatusUnauthorized, "", "did not accept the saved password"},
 		{"session refused", http.StatusForbidden, `{"error":"Only the CLI can make a sign-in link","code":"full_needs_password"}`, "the server refused: Only the CLI can make a sign-in link"},
 	} {
 		tc, dir := socketCLI(t)
-		port, hits := linkServer(t, tc0.status, tc0.body)
-		tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+		port, hits := linkServer(t, dir, tc0.status, tc0.body)
+		tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 		tc.runner.paths["xdg-open"] = true
 		info := linkInfo{report: statusReport{Port: port, Auth: true}, url: "http://127.0.0.1:" + strconv.Itoa(port) + "/#/s/main/0"}
 		unsigned, err := tc.openApp(info)
@@ -132,8 +144,8 @@ func TestLoginLinkFileSocketDirFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	tc.env["XDG_STATE_HOME"] = blocker
-	port, hits := linkServer(t, http.StatusOK, tokenBody(strings.Repeat("a", 32)))
-	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	port, hits := linkServer(t, "", http.StatusOK, tokenBody(strings.Repeat("a", 32)))
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 	tc.runner.paths["xdg-open"] = true
 	info := linkInfo{report: statusReport{Port: port, Auth: true}, url: "http://127.0.0.1:" + strconv.Itoa(port) + "/"}
 	if _, err := tc.loginLinkFile(info); err == nil {
@@ -152,8 +164,8 @@ var actionInput = regexp.MustCompile(`action="([^"]*)"`)
 // unchanged, and the form posts them to the server's loopback address.
 func TestLoginLinkFileKeepsDeepLinkEscapes(t *testing.T) {
 	tc, dir := socketCLI(t)
-	port, _ := linkServer(t, http.StatusOK, tokenBody(strings.Repeat("c", 32)))
-	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	port, _ := linkServer(t, dir, http.StatusOK, tokenBody(strings.Repeat("c", 32)))
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 	link := "http://localhost:" + strconv.Itoa(port) + "/#/s/w1/w1%3At1/w1%3Ap2?view=chat"
 	path, err := tc.loginLinkFile(linkInfo{report: statusReport{Port: port, Auth: true}, url: link})
 	if err != nil {
@@ -182,7 +194,7 @@ func TestLoginLinkFileKeepsDeepLinkEscapes(t *testing.T) {
 func TestSignInFileHashToRefresh(t *testing.T) {
 	tc, dir := socketCLI(t)
 	port := startSocketServer(t, dir)
-	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 	tc.runner.paths["xdg-open"] = true
 	args := []string{"--open", "--group", "w1", "--tab", "w1:t1", "--pane", "w1:p2", "--view", "chat"}
 	if err := tc.cmdURL(args); err != nil {
@@ -240,7 +252,7 @@ func postLinkHTTP(t *testing.T, port int, token, hash string) httpAnswer {
 func TestURLOpenStdoutIsLinkOnly(t *testing.T) {
 	tc, dir := socketCLI(t)
 	port := startSocketServer(t, dir)
-	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 	tc.runner.paths["xdg-open"] = true
 	if err := tc.cmdURL([]string{"--open", "--group", "main", "--tab", "0"}); err != nil {
 		t.Fatal(err)
@@ -256,9 +268,9 @@ func TestURLOpenStdoutIsLinkOnly(t *testing.T) {
 
 // --copy and --qr keep the plain link: no token is asked for.
 func TestURLCopyAndQRNeverMintToken(t *testing.T) {
-	tc, _ := socketCLI(t)
-	port, hits := linkServer(t, http.StatusOK, tokenBody(strings.Repeat("d", 32)))
-	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	tc, dir := socketCLI(t)
+	port, hits := linkServer(t, dir, http.StatusOK, tokenBody(strings.Repeat("d", 32)))
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 	tc.runner.paths["xclip"] = true
 	if err := tc.cmdURL([]string{"--group", "main", "--tab", "0", "--copy", "--qr"}); err != nil {
 		t.Fatal(err)
@@ -277,9 +289,9 @@ func TestURLCopyAndQRNeverMintToken(t *testing.T) {
 
 // The panel's open key without sign-in says so, and opens the plain link.
 func TestPanelOpenWithoutSignIn(t *testing.T) {
-	tc, _ := socketCLI(t)
-	port, hits := linkServer(t, http.StatusNotFound, "404 page not found")
-	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	tc, dir := socketCLI(t)
+	port, hits := linkServer(t, dir, http.StatusNotFound, "404 page not found")
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 	tc.runner.paths["xdg-open"] = true
 	panelKeys(tc, "o")
 	if code := tc.main([]string{"panel"}); code != 0 {
@@ -302,7 +314,7 @@ func TestPanelOpenWithoutSignIn(t *testing.T) {
 func TestPanelOpenSignedIn(t *testing.T) {
 	tc, dir := socketCLI(t)
 	port := startSocketServer(t, dir)
-	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 	tc.runner.paths["xdg-open"] = true
 	panelKeys(tc, "o")
 	if code := tc.main([]string{"panel"}); code != 0 {

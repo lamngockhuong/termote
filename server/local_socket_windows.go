@@ -231,3 +231,6 @@ func connPeerPID(c net.Conn) int {
 	}
 	return int(pid)
 }
+
+// checkSocketPath: a named pipe's name has no such limit.
+func checkSocketPath(dir, name string) error { return nil }

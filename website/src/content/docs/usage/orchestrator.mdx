@@ -651,7 +651,8 @@ The skill keeps your decisions yours:
   asking, and never offers to give itself a grant.
 - It never opens, merges or closes a pull request, sends the failed checks or the new reviews to an
   agent only after asking you, and never sets a job `done` because its pull requests merged.
-- It never runs `termote show-password` or `termote pair`, and needs no password: the commands
+- It never runs `termote restart --password-stdin`, `termote restart --fresh` or `termote pair`,
+  and needs no password: the commands
   reach the server over its local socket, which only your own user can open.
 - It never types into a pane with tmux, Herdr or Zellij commands: Termote checks that each
   message lands in the agent's input box and each answer matches the dialog on screen.

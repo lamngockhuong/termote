@@ -80,13 +80,10 @@ func plural(n int, unit string) string {
 type deviceTarget struct {
 	port int
 	user string
-	pass string // empty with --no-auth or no saved password
 	// noAuth: the target runs without sign-in, so it cannot pair devices.
 	noAuth bool
-	// pipeOnly: the native server on Windows, which gets the password over
-	// its local socket only (cli.pipeOnly).
-	pipeOnly bool
-	// container: the target is the container, whose password is its own.
+	// container: the target is the container, reached through exec
+	// (containerRequest); its password is its own.
 	container bool
 	// webOff: the native server runs with web off; nothing of it answers
 	// on TCP, so only its local socket is used.
@@ -102,21 +99,13 @@ func (c *cli) deviceTarget() deviceTarget {
 	if saved != nil && saved.Container != nil && c.installedSupervisor() == nil {
 		ct := saved.Container
 		t := deviceTarget{port: ct.Port, user: saved.authUser(), noAuth: ct.NoAuth, container: true}
-		if !ct.NoAuth {
-			t.pass = ct.Password
-		}
 		t.urls = c.accessURLs(&savedConfig{LAN: ct.LAN, Tailscale: ct.Tailscale, Cloudflare: ct.Cloudflare}, ct.Port)
 		return t
 	}
-	t := deviceTarget{port: c.savedPort(saved), user: saved.authUser(), pipeOnly: c.goos == "windows", urls: c.accessURLs(saved, c.savedPort(saved))}
+	t := deviceTarget{port: c.savedPort(saved), user: saved.authUser(), urls: c.accessURLs(saved, c.savedPort(saved))}
 	t.webOff = saved.webOffOn(t.port, c.defaultPort())
 	if saved != nil {
 		t.noAuth = saved.NoAuth
-		if !saved.NoAuth {
-			// Never the native password on a port the container is saved
-			// on too: the container may be the one listening there.
-			t.pass = saved.passwordFor(t.port)
-		}
 	}
 	return t
 }
@@ -146,13 +135,11 @@ func (c *cli) deviceCall(t deviceTarget, method, path string, body, out any) err
 
 // serverCall sends method path (body as JSON when not nil) to the running
 // server and decodes a 200 answer into out. Every other outcome is an error
-// saying why. It goes over the local socket when the server has one
-// (localRequest), else over TCP with the password, which never goes to a
-// listener it cannot trust, nor at all to the native server on Windows
-// (pipeOnly). A server without sign-in has none of these
-// routes, so nothing is asked of it; without a password only the local
-// socket is tried: a listener whose owner was not checked could print
-// anything.
+// saying why. It sends no password: the container is reached through exec
+// (containerRequest), the native server over its local socket, which it
+// cannot run without while sign-in is on; TCP only tells a stopped server
+// from one whose socket did not answer. A server without sign-in has none of
+// these routes, so nothing is asked of it.
 func (c *cli) serverCall(t deviceTarget, method, path string, body, out any, errs callErrs) error {
 	if t.noAuth {
 		return errors.New(errs.noAuth)
@@ -163,24 +150,25 @@ func (c *cli) serverCall(t deviceTarget, method, path string, body, out any, err
 	}
 	var resp *http.Response
 	var code int
-	switch r, out := c.socketRequest(t.port, method, path, data); {
-	case out == socketAnswered:
-		resp, code = r, r.StatusCode
-	case out == socketMaybeSent:
-		return errors.New(socketNoAnswerMsg)
-	case t.webOff:
-		// Whatever answers on TCP is not this server.
-		code = 0
-	case t.pass == "":
-		return fmt.Errorf("no saved password to sign in with; set one: %s", t.freshCommand())
-	case t.pipeOnly:
-		// Nothing TCP answers is used: it only tells a stopped server from
-		// one whose local socket did not answer.
-		if _, code = fetchHealth(t.port, t.user, ""); code != 0 {
-			code = healthPipeOnly
+	if t.container {
+		resp, code = c.containerRequest(method, path, data)
+	} else {
+		switch r, out := c.socketRequest(t.port, method, path, data); {
+		case out == socketAnswered:
+			resp, code = r, r.StatusCode
+		case out == socketMaybeSent:
+			return errors.New(socketNoAnswerMsg)
+		case t.webOff:
+			// Whatever answers on TCP is not this server.
+			code = 0
+		default:
+			// Nothing TCP answers is used: it only tells a stopped server
+			// from one whose local socket did not answer.
+			// A listener not this user's keeps its own message.
+			if _, code = fetchHealthTCP(t.port); code != 0 && code != healthUntrusted && code != healthUnverified {
+				code = healthNoSocket
+			}
 		}
-	default:
-		resp, code = authedRequest(t.port, t.user, t.pass, method, path, data)
 	}
 	if resp != nil {
 		defer resp.Body.Close()
@@ -200,16 +188,18 @@ func (c *cli) serverCall(t deviceTarget, method, path string, body, out any, err
 		return nil
 	case code == 0 && t.webOff:
 		return fmt.Errorf("Termote did not answer on its local socket for port %d (the web port is off, so nothing else reaches it); start it: termote start", t.port)
+	case code == 0 && t.container:
+		return errors.New("the container does not answer; start it: termote container up")
 	case code == 0:
 		return fmt.Errorf("Termote is not running on port %d; start it: termote start", t.port)
+	case code == healthOldContainer:
+		return errors.New(oldContainerMsg)
 	case code == healthUntrusted:
 		return errors.New(untrustedListenerMsg)
 	case code == healthUnverified:
 		return errors.New(unverifiedListenerMsg)
-	case code == healthPipeOnly:
-		return errors.New(pipeOnlyMsg)
-	case code == http.StatusUnauthorized:
-		return errors.New("the server did not accept the saved password; restart it with it: termote restart")
+	case code == healthNoSocket:
+		return errors.New(noSocketMsg)
 	case code == http.StatusNotImplemented:
 		return errors.New(errs.unsupported)
 	case e.Code != "" && e.Code == errs.unknownCode:
@@ -433,14 +423,15 @@ func (c *cli) revokeDevice(id string) error {
 }
 
 // pruneDevices removes from the disk the paired devices of the previous
-// password, once start has saved a new one (they no longer sign in). The
-// server is stopped then, so nothing else writes the store.
-func (c *cli) pruneDevices(user, pass string) {
+// password, once start has saved a new one (they no longer sign in); secret
+// is the new password's genSecret. The server is stopped then, so nothing
+// else writes the store.
+func (c *cli) pruneDevices(user, secret string) {
 	dir := filepath.Join(c.stateDir(), "devices")
 	if _, err := os.Stat(dir); err != nil {
 		return
 	}
-	s, err := newDeviceStore(dir, user, pass)
+	s, err := newDeviceStore(dir, user, secret)
 	if err == nil {
 		var n int
 		if n, err = s.pruneStale(); err == nil && n > 0 {

@@ -88,7 +88,7 @@ func (c *bufConn) Read(p []byte) (int, error) { return c.r.Read(p) }
 func runBridge(t *testing.T, dir string, port int) net.Conn {
 	t.Helper()
 	tc := newTestCLI(t, "linux")
-	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 	mine, theirs := net.Pipe()
 	tc.in = bufio.NewReader(theirs)
 	tc.out = theirs
@@ -202,7 +202,7 @@ func TestBridgeSocketBesideLocalSocket(t *testing.T) {
 func TestBridgeAnswersAfterStdinCloses(t *testing.T) {
 	dir, port := bridgeTestServer(t)
 	tc := newTestCLI(t, "linux")
-	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 	req := "GET /api/mux/health HTTP/1.1\r\nHost: " + localSocketHost + "\r\n\r\n"
 	tc.in = bufio.NewReader(strings.NewReader(req))
 	var out strings.Builder

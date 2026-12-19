@@ -7,7 +7,7 @@ export default {
     'Chạy lệnh này trên máy đang chạy Termote, rồi nhập mã mà lệnh in ra:',
   'desktop.signIn.code': 'Mã ghép cặp',
   'desktop.signIn.passwordHint':
-    'Hoặc đăng nhập bằng mật khẩu (chạy termote show-password trên máy đó để xem).',
+    'Hoặc đăng nhập bằng mật khẩu bạn đã đặt. Termote không lưu mật khẩu nên không xem lại được; nếu quên, hãy đặt mật khẩu mới trong terminal trên máy đó bằng termote restart --password-stdin.',
   'desktop.signIn.username': 'Tên đăng nhập',
   'desktop.signIn.password': 'Mật khẩu',
   'desktop.signIn.usePassword': 'Dùng mật khẩu',

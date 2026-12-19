@@ -26,14 +26,18 @@ func TestParsePasswordStdinImpliesFresh(t *testing.T) {
 
 func TestSetupAuthPasswordStdin(t *testing.T) {
 	tc := newTestCLI(t, "linux")
-	saved := &savedConfig{Password: "old-password", Container: &containerConfig{Port: 7680, Password: "container-pass"}}
+	saved := &savedConfig{PasswordHash: testHash("old-password"), Container: &containerConfig{Port: 7680, PasswordHash: testHash("container-pass")}}
 	read := func(stdin string) (string, bool, error) {
 		tc.in = bufio.NewReader(strings.NewReader(stdin))
-		return tc.setupAuth(startOptions{fresh: true, passwordStdin: true}, nativeAuth(saved))
+		a, err := tc.setupAuth(startOptions{fresh: true, passwordStdin: true}, nativeAuth(saved))
+		if err == nil && !verifyPassword(a.hash, a.pass) {
+			t.Fatalf("%q: hash %q is not the password's", stdin, a.hash)
+		}
+		return a.pass, a.fromStdin, err
 	}
 	for _, stdin := range []string{"chosen pass\n", "chosen pass\r\n", "chosen pass"} {
-		if pass, reused, err := read(stdin); err != nil || pass != "chosen pass" || reused {
-			t.Fatalf("%q: %q %v %v", stdin, pass, reused, err)
+		if pass, fromStdin, err := read(stdin); err != nil || pass != "chosen pass" || !fromStdin {
+			t.Fatalf("%q: %q %v %v", stdin, pass, fromStdin, err)
 		}
 	}
 	// Only the first line is the password.
@@ -62,7 +66,7 @@ func TestSetupAuthPasswordStdin(t *testing.T) {
 	// A line that never ends is refused once it is too long, without
 	// waiting for the rest.
 	tc.in = bufio.NewReader(io.MultiReader(strings.NewReader(strings.Repeat("x", 300)), blockingReader{}))
-	if _, _, err := tc.setupAuth(startOptions{fresh: true, passwordStdin: true}, nativeAuth(saved)); err == nil || !strings.Contains(err.Error(), "longer than 256") {
+	if _, err := tc.setupAuth(startOptions{fresh: true, passwordStdin: true}, nativeAuth(saved)); err == nil || !strings.Contains(err.Error(), "longer than 256") {
 		t.Fatalf("endless line: %v", err)
 	}
 	// The longest one, with CRLF.
@@ -75,9 +79,9 @@ func TestSetupAuthPasswordStdin(t *testing.T) {
 	}
 	// A dry run never reads stdin: it says a new password would be set.
 	tc.in = bufio.NewReader(strings.NewReader(""))
-	pass, reused, err := tc.setupAuth(startOptions{fresh: true, passwordStdin: true, dryRun: true}, nativeAuth(saved))
-	if err != nil || pass == "" || pass == "old-password" || reused {
-		t.Fatalf("dry run: %q %v %v", pass, reused, err)
+	a, err := tc.setupAuth(startOptions{fresh: true, passwordStdin: true, dryRun: true}, nativeAuth(saved))
+	if err != nil || !a.newPass() || a.pass == "old-password" || a.fromStdin || verifyPassword(a.hash, "old-password") {
+		t.Fatalf("dry run: %+v %v", a, err)
 	}
 }
 
@@ -100,8 +104,8 @@ func TestPlanStartRefusesPasswordStdinWithoutSignIn(t *testing.T) {
 func TestAccessInfoHidesStdinPassword(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	tc.outTTY = true
-	tc.showAccessInfo(startOptions{port: 7680, mux: "tmux", user: "bob", passwordStdin: true}, "S3cret-pass", false)
-	if out := tc.stdout.String(); strings.Contains(out, "S3cret-pass") || !strings.Contains(out, "Username: bob, with a new password") {
+	tc.showAccessInfo(startOptions{port: 7680, mux: "tmux", user: "bob", passwordStdin: true}, authResult{pass: "S3cret-pass", hash: testHash("S3cret-pass"), fromStdin: true})
+	if out := tc.stdout.String(); strings.Contains(out, "S3cret-pass") || !strings.Contains(out, "Username: bob, with the password read from stdin") {
 		t.Fatalf("output:\n%s", out)
 	}
 }

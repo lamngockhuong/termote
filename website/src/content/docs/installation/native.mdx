@@ -129,7 +129,8 @@ unsaved drafts stay with `localhost`, and an installed app has to be installed a
 2. **Creates the admin password** the first time (or with `--fresh`): type one, or press Enter to generate
    one. Without a terminal, `--password-stdin` takes it from the first line of standard input instead (at least
    8 characters), as the desktop app does. It is printed once, and only when `start` runs in a terminal: run by a coding agent, a script or into a
-   pipe, `start` prints the username alone. `termote show-password` shows it again later.
+   pipe, `start` prints the username alone. Termote saves only an argon2id hash of it, so nothing shows it
+   again: see [Forgot the password](/usage/security/#forgot-the-password).
 
 3. **Checks the port and Tailscale first.** If anything fails, a server that is already running is left
    running, so a mistake does not cut the connection you may be using.
@@ -358,7 +359,7 @@ termote logs            # recent lines of every log
 termote logs server     # server log only
 termote logs follow     # tail live (Ctrl+C to stop)
 termote logs clean      # delete the log files
-termote show-password   # print the saved username and password
+termote restart --fresh # forgot the password: set a new one, printed once
 ```
 
 `termote restart` takes the same options as `start` and saves them the same way, but never registers the
@@ -368,9 +369,10 @@ run before stopping the server and changes nothing; with `--json` it prints the 
 device out) and `availableMuxes` (the backends `--mux` would take on this machine).
 
 The CLI talks to the server over a socket only your user can open (`~/.local/state/termote/run/<port>.sock`,
-a named pipe on Windows), without sending the password; `termote status` shows `Via: socket`. Against the
-container or an older server it uses `127.0.0.1` and the saved password (`Via: TCP`), except the native server
-on Windows, which gets the password over its pipe only (`termote status` then says the pipe did not answer).
+a named pipe on Windows), without sending the password; `termote status` shows `Via: socket`. No command sends
+the password anywhere: with sign-in on, the server does not start without that socket, and when the socket does
+not answer `termote status` says so. When the socket's path is too long for the OS, `start` refuses and names a
+shorter `XDG_STATE_HOME`. The container is reached through `docker`/`podman exec` (`status --json`: `"via": "exec"`).
 
 The service runs `termote serve`, which reads the saved config. Once a config file exists, `TERMOTE_*`
 environment variables are ignored, and `serve` removes them from its environment so no terminal inherits one.
@@ -462,7 +464,7 @@ termote logs server     # last server log lines
 | Port in use                              | A port not chosen with `--port` moves to a free one (`start` prints the new one); a chosen one is refused: stop the other program or choose `termote start --port <port>` |
 | Host rejected (403)                      | Run the `termote start --allow-host <name>` the error names                                  |
 | Reverse proxy gets no answer             | The log shows `local-user-refused`: run the `termote start --allow-local-user <name>` it names |
-| Saved password cannot be decrypted       | The `secret` file was removed or replaced: `termote start --fresh`                           |
+| Saved password cannot be used            | An edited hash, or an old encrypted one whose `secret` file is gone: `termote start --fresh` |
 | Stops when you log out (Linux)           | `loginctl enable-linger $USER`                                                               |
 | Not running after a reboot (WSL2)        | No user systemd there: `termote start` again, or enable systemd in WSL                       |
 | No sessions, `mux command failed` (Windows) | `psmux list-windows -t main` prints nothing while `psmux ls` lists it: a filter is intercepting localhost traffic. In AdGuard, turn off "Filter localhost" |
@@ -491,7 +493,7 @@ termote logs server     # last server log lines
 
 ### API Test
 
-The API is behind the login (`termote show-password` prints the password):
+The API is behind the login (the password `termote start` printed):
 
 ```bash
 curl -u admin:<password> http://127.0.0.1:7680/api/mux/health   # or the name set with --user

@@ -6,7 +6,7 @@ behind each point is in [`system-architecture.md`](system-architecture.md).
 ## Termote is a remote shell, by design
 
 Whoever signs in with full access has the rights of the OS user that runs the server: they run commands,
-read and change files, read the saved password (`termote show-password`), change the configuration
+read and change files, set a new password (`termote restart --fresh`), change the configuration
 (`termote start --no-auth`) and pair more devices, from the interface or by typing `termote pair` in a
 terminal. A device paired from a terminal shows as "Paired with the password, kept when a browser signs
 out", like one paired with the password.
@@ -34,13 +34,15 @@ what Termote can reach, run it as another user with less access.
 - The CLI reaches the native server over a socket only its own OS user can open (a `0600` Unix socket in
   a `0700` dir, or a named pipe whose ACL names that user and SYSTEM), after checking the server end
   runs as that user or root/SYSTEM (on Windows, that the pipe is owned by that user or SYSTEM). It sends no password there; `termote status` says `Via: socket`.
-  Without the socket (the container, an older server) it falls back to TCP and the password, except to
-  the native server on Windows, which gets the password over its pipe only: without the pipe the CLI
-  reports that it did not send it.
+  The CLI sends no password anywhere: Termote keeps only an argon2id hash of it. With sign-in on the
+  server does not run without that socket; without an answer there the CLI tries TCP without a password,
+  which only a server with sign-in off answers, and otherwise says the socket did not answer.
 - The container (`termote container up`) has a password of its own, apart from the native server's
-  (only the username is shared). Code running in the container can read its password, which opens the
-  container only, never the native server on the host; the CLI sends each server its own password and
-  never the native one to the container's port. `termote show-password` shows both, each labelled.
+  (only the username is shared). The container gets only its hash, and code running in the container
+  can read that hash or use the container's own CLI socket, which opens the container only, never the
+  native server on the host. The host's CLI reaches the container through `<runtime> exec` and that
+  socket, sending no password, and treats what comes back as untrusted (bounded, one JSON object,
+  control characters removed).
 - Settings > Devices & sign-in and `termote signins` list the browsers signed in with the password (the
   sign-in form, Basic auth, a CLI link); each can be signed out, or every one but the current. A
   sign-out closes that browser's open terminals, one still opening included. A full device sees the list
@@ -74,7 +76,7 @@ what Termote can reach, run it as another user with less access.
 
 ## What it cannot prevent
 
-- **A full device used on purpose.** It has a shell: it can read the password, pair devices from a
+- **A full device used on purpose.** It has a shell: it can set a new password, pair devices from a
   terminal, edit the devices file or turn sign-in off. The limits above stop mistakes and clicks in the
   interface, not someone who means it.
 - **Secrets printed in a terminal.** A view-only device reads whatever an agent or a command printed
@@ -120,12 +122,12 @@ what Termote can reach, run it as another user with less access.
   and WebClient (WebDAV), are among them: any local user can send a request through them. `tailscale serve`
   is not: a standard user cannot open the `tailscaled` process, so its connections are refused.
 - **Which process a Windows socket belongs to.** On Windows, who owns a loopback connection, and who
-  listens on the container's port before the CLI sends it the password, is read from the PID the
+  listens on a port before the CLI believes its answer, is read from the PID the
   system's TCP table names, checked against that process's start time. Microsoft does not document
   which process that PID is for a socket made in one process and bound in another after its handle was
   passed on, so a socket handed on that way, kept after its first process exited and bound once that
-  PID went to another user's process, is not proven to be caught. The native server's CLI never sends
-  the password over TCP (only over its pipe), but the single-use token of a sign-in link, which it gets
+  PID went to another user's process, is not proven to be caught. The CLI never sends the password,
+  but the single-use token of a sign-in link, which it gets
   over the pipe, still reaches the server over TCP: the browser posts it to the link's address, to
   whichever process listens there by then, and the CLI checks that listener by the same PID before it
   asks for the token. While the server listens, Windows does not let another account bind its port on
@@ -153,8 +155,9 @@ what Termote can reach, run it as another user with less access.
   another user does not multiply that work. It can still slow the server through other means (using
   up ports, CPU); Termote does not promise to stop a local denial of service.
 - **The container and `termote serve` configured from the environment.** Neither checks the local user
-  of a connection, and the container has no CLI socket. The container's password is in its environment,
-  so anything you run in the container can read it and sign in to the container.
+  of a connection. The container's password hash is in its environment and its CLI socket signs in as
+  the password does, so anything you run in the container can use that socket, or try to guess the
+  password from the hash, and so reach the container.
 - **Sessions live in memory.** Restarting the server signs every browser out (devices stay paired).
 - **A sign-out ends the cookie, not the password.** A client that sends the password with every request
   (Basic auth) is signed in again at once; change the password for that.

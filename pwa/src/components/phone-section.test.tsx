@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { en } from '../i18n/messages/en'
 import { createT } from '../i18n/translate'
 import type {
-  PasswordResult,
   PhoneAddress,
   PhoneAddresses,
   PhoneAddressesRead,
@@ -20,14 +19,12 @@ import {
 const mock = vi.hoisted(() => ({
   read: vi.fn<() => Promise<PhoneAddressesRead>>(),
   pair: vi.fn<(r: PhonePairRequest) => Promise<PhonePairResult>>(),
-  password: vi.fn<() => Promise<PasswordResult>>(),
   copy: vi.fn<(s: string) => Promise<void>>(),
 }))
 vi.mock('../utils/desktop-phone', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../utils/desktop-phone')>()),
   fetchPhoneAddresses: () => mock.read(),
   pairPhone: (r: PhonePairRequest) => mock.pair(r),
-  showPassword: () => mock.password(),
 }))
 vi.mock('../utils/copy-text', () => ({
   writeClipboard: (s: string) => mock.copy(s),
@@ -112,8 +109,6 @@ describe('phoneProblem', () => {
       'busy',
       'limit',
       'container',
-      'no_password',
-      'old',
     ]) {
       expect(phoneProblem({ kind: 'refused', code: c, message: 'x' }, t)).toBe(
         en[`settings.phone.error.${c}` as keyof typeof en],
@@ -131,6 +126,13 @@ describe('phoneProblem', () => {
     expect(
       phoneProblem({ kind: 'refused', code: 'toString', message: '' }, t),
     ).toBe('It did not work.')
+    // A refusal no route sends any more reads as its message
+    expect(
+      phoneProblem(
+        { kind: 'refused', code: 'no_password', message: 'gone' },
+        t,
+      ),
+    ).toBe('gone')
     expect(phoneProblem({ kind: 'failed', message: 'down' }, t)).toBe(
       'It did not work: down',
     )
@@ -354,7 +356,7 @@ describe('PhoneSection', () => {
     expect(button('Make the QR code')).toBeVisible()
   })
 
-  it('with sign-in off: the link alone, no code, no password', async () => {
+  it('with sign-in off: the link alone, no code', async () => {
     mock.read.mockResolvedValue(list({ auth: false }))
     render(<PhoneSection />)
     expect(
@@ -362,42 +364,17 @@ describe('PhoneSection', () => {
     ).toBeInTheDocument()
     expect(screen.getByText(ts.url)).toBeInTheDocument()
     expect(screen.queryByText(en['settings.phone.plainHint'])).toBeNull()
-    expect(
-      screen.queryByRole('button', { name: 'Show the password' }),
-    ).toBeNull()
     expect(screen.queryByRole('radio')).toBeNull()
   })
 
-  it('shows the password after the app asked, and hides it', async () => {
+  it('offers no way to show the password', async () => {
     mock.read.mockResolvedValue(list())
     render(<PhoneSection />)
-    mock.password.mockResolvedValueOnce({ kind: 'cancelled' })
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Show the password' }),
-    )
-    await waitFor(() => expect(mock.password).toHaveBeenCalledTimes(1))
-    expect(button('Show the password')).toBeVisible()
-
-    mock.password.mockResolvedValueOnce({
-      kind: 'refused',
-      code: 'no_password',
-      message: '',
-    })
-    fireEvent.click(button('Show the password'))
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      en['settings.phone.error.no_password'],
-    )
-
-    mock.password.mockResolvedValueOnce({
-      kind: 'ok',
-      user: 'admin',
-      password: 'pw-test-1',
-    })
-    fireEvent.click(button('Show the password'))
-    expect(await screen.findByText('pw-test-1')).toBeInTheDocument()
-    expect(screen.getByText('admin')).toBeInTheDocument()
-    fireEvent.click(button('Hide'))
-    expect(screen.queryByText('pw-test-1')).toBeNull()
+    expect(
+      await screen.findByRole('button', { name: 'Make the QR code' }),
+    ).toBeVisible()
+    expect(screen.queryByRole('button', { name: /password/i })).toBeNull()
+    expect(screen.getByText(en['settings.phone.intro'])).toBeInTheDocument()
   })
 
   it('a reply after the section closed changes nothing', async () => {
@@ -412,30 +389,16 @@ describe('PhoneSection', () => {
       const p = new Promise<T>((r) => (done = r))
       return { p, done }
     }
-    // A pairing and a password whose answers come late.
-    for (const step of ['pair', 'password'] as const) {
-      mock.read.mockResolvedValueOnce(list())
-      const view = render(<PhoneSection />)
-      if (step === 'pair') {
-        const d = pending<PhonePairResult>()
-        mock.pair.mockReturnValueOnce(d.p)
-        fireEvent.click(
-          await screen.findByRole('button', { name: 'Make the QR code' }),
-        )
-        view.unmount()
-        await act(async () => d.done(code()))
-      } else {
-        const d = pending<PasswordResult>()
-        mock.password.mockReturnValueOnce(d.p)
-        fireEvent.click(
-          await screen.findByRole('button', { name: 'Show the password' }),
-        )
-        view.unmount()
-        await act(async () =>
-          d.done({ kind: 'ok', user: 'admin', password: 'late' }),
-        )
-      }
-    }
-    expect(mock.read).toHaveBeenCalledTimes(3)
+    // A pairing whose answer comes late.
+    mock.read.mockResolvedValueOnce(list())
+    const view = render(<PhoneSection />)
+    const d = pending<PhonePairResult>()
+    mock.pair.mockReturnValueOnce(d.p)
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Make the QR code' }),
+    )
+    view.unmount()
+    await act(async () => d.done(code()))
+    expect(mock.read).toHaveBeenCalledTimes(2)
   })
 })

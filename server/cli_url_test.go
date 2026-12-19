@@ -8,15 +8,49 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
-// serveHealth answers /api/mux/health with body (status 200) for the admin
-// password pass, 401 otherwise, and returns the port.
+// fakeLocalSocket makes the local socket for port reach a server running h,
+// while alive (nil: always) reports the server running, as dialLocalServer
+// reaches a real server's socket of this user.
+func fakeLocalSocket(t *testing.T, port int, h http.Handler, alive func() bool) {
+	t.Helper()
+	// Its connections are marked as the local socket's, as the server's
+	// own socket listener does.
+	sock := httptest.NewUnstartedServer(h)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sock.Listener = localSocketListener{ln}
+	sock.Config.ConnContext = localSocketConnContext
+	sock.Start()
+	t.Cleanup(sock.Close)
+	prev := dialLocalServer
+	t.Cleanup(func() { dialLocalServer = prev })
+	dialLocalServer = func(dir string, p int) (net.Conn, error) {
+		if p != port {
+			return prev(dir, p)
+		}
+		if alive != nil && !alive() {
+			return nil, errors.New("no local socket")
+		}
+		return net.Dial("tcp", ln.Addr().String())
+	}
+}
+
+// serveHealth runs a fake server with sign-in on (pass set) or off and
+// returns its port: over TCP /api/mux/health answers body only for the admin
+// password pass (the CLI sends none), and over the local socket, which
+// dialLocalServer reaches while the TCP side runs, it answers body to any
+// request, as the real server does to its own user. Closing the returned
+// server stops both.
 func serveHealth(t *testing.T, pass, body string) (int, *httptest.Server) {
 	t.Helper()
 	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if u, p, ok := r.BasicAuth(); !ok || u != adminUser || p != pass {
+		if u, p, ok := r.BasicAuth(); pass != "" && (!ok || u != adminUser || p != pass) {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -29,7 +63,17 @@ func serveHealth(t *testing.T, pass, body string) (int, *httptest.Server) {
 	srv.Listener = ln
 	srv.Start()
 	t.Cleanup(srv.Close)
-	return ln.Addr().(*net.TCPAddr).Port, srv
+	port := ln.Addr().(*net.TCPAddr).Port
+	fakeLocalSocket(t, port, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, body) }), func() bool {
+		// The socket goes with the server.
+		probe, err := net.Dial("tcp", ln.Addr().String())
+		if err != nil {
+			return false
+		}
+		probe.Close()
+		return true
+	})
+	return port, srv
 }
 
 const herdrHealth = `{"status":"ok","version":"1.0.0","backend":"herdr","pid":4242}`
@@ -58,7 +102,7 @@ func TestAccessURLs(t *testing.T) {
 func TestStatusJSON(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	port, srv := serveHealth(t, "p", herdrHealth)
-	tc.saveConfig(savedConfig{Port: port, LAN: true, Tailscale: "box.ts.net", Password: "p"})
+	tc.saveConfig(savedConfig{Port: port, LAN: true, Tailscale: "box.ts.net", PasswordHash: testHash("p")})
 
 	if code := tc.main([]string{"status", "--json"}); code != 0 {
 		t.Fatalf("code %d\n%s%s", code, tc.stdout.String(), tc.stderr.String())
@@ -84,17 +128,21 @@ func TestStatusJSON(t *testing.T) {
 	}
 	tc.testSupervisors = nil
 
-	// A wrong password: running, unauthorized, no details.
-	tc.saveConfig(savedConfig{Port: port, NoAuth: true, Password: "x"})
+	// No local socket answers, and TCP asks for a password: running, without
+	// details, and no password sent.
+	sockDial := dialLocalServer
+	dialLocalServer = func(string, int) (net.Conn, error) { return nil, errors.New("no local socket") }
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("x")})
 	tc.stdout.Reset()
 	if code := tc.main([]string{"status", "--json"}); code != 0 {
-		t.Fatalf("unauthorized code %d", code)
+		t.Fatalf("no socket code %d", code)
 	}
 	r = statusReport{}
 	json.Unmarshal(tc.stdout.Bytes(), &r)
-	if !r.Running || r.Status != "unauthorized" || r.Auth || r.Backend != "" {
-		t.Fatalf("unauthorized report %+v", r)
+	if !r.Running || r.Status != "no socket" || !r.Auth || r.Backend != "" || r.Via != transportTCP {
+		t.Fatalf("no socket report %+v", r)
 	}
+	dialLocalServer = sockDial
 
 	srv.Close()
 	tc.stdout.Reset()
@@ -172,7 +220,7 @@ func TestHerdrContext(t *testing.T) {
 func TestURLCommand(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	port, srv := serveHealth(t, "p", herdrHealth)
-	tc.saveConfig(savedConfig{Port: port, Tailscale: "box.ts.net", Password: "p"})
+	tc.saveConfig(savedConfig{Port: port, Tailscale: "box.ts.net", PasswordHash: testHash("p")})
 	run := func(args ...string) (int, string) {
 		tc.stdout.Reset()
 		tc.stderr.Reset()
@@ -217,7 +265,7 @@ func TestURLCommand(t *testing.T) {
 func TestURLOnTmuxBackend(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	port, _ := serveHealth(t, "p", `{"status":"ok","version":"1.0.0","backend":"tmux","pid":1}`)
-	tc.saveConfig(savedConfig{Port: port, Password: "p"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("p")})
 	tc.env["HERDR_PLUGIN_CONTEXT_JSON"] = `{"workspace_id":"w2","tab_id":"w2:t1"}`
 	if code := tc.main([]string{"url", "--herdr"}); code != 0 || tc.stdout.String() != fmt.Sprintf("http://127.0.0.1:%d/\n", port) ||
 		!strings.Contains(tc.stderr.String(), "tmux backend") {
@@ -233,7 +281,7 @@ func TestURLOnTmuxBackend(t *testing.T) {
 func TestURLOpenAndCopy(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	port, _ := serveHealth(t, "p", herdrHealth)
-	tc.saveConfig(savedConfig{Port: port, Password: "p"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("p")})
 	base := fmt.Sprintf("http://127.0.0.1:%d/", port)
 
 	tc.runner.paths["xdg-open"], tc.runner.paths["xclip"] = true, true
@@ -357,7 +405,7 @@ func TestOpenURLFallsBackToNextOpener(t *testing.T) {
 
 func TestStatusJSONFixedFields(t *testing.T) {
 	tc := newTestCLI(t, "linux")
-	tc.saveConfig(savedConfig{Port: freePort(t), Tailscale: "box.ts.net:8443", Password: "p"})
+	tc.saveConfig(savedConfig{Port: freePort(t), Tailscale: "box.ts.net:8443", PasswordHash: testHash("p")})
 	tc.main([]string{"status", "--json"})
 	var m map[string]any
 	if err := json.Unmarshal(tc.stdout.Bytes(), &m); err != nil {
@@ -375,21 +423,24 @@ func TestStatusJSONFixedFields(t *testing.T) {
 
 func TestAccessInfoHidesPasswordInHerdrPlugin(t *testing.T) {
 	tc := newTestCLI(t, "linux")
+	tc.outTTY = true
 	tc.env["HERDR_PLUGIN_ID"] = "lamngockhuong.termote"
-	tc.showAccessInfo(startOptions{port: 7680, mux: "herdr"}, "S3cret-pass", false)
-	if out := tc.stdout.String(); strings.Contains(out, "S3cret-pass") || !strings.Contains(out, "termote show-password") {
+	newPass := authResult{pass: "S3cret-pass", hash: testHash("S3cret-pass")}
+	tc.showAccessInfo(startOptions{port: 7680, mux: "herdr"}, newPass)
+	if out := tc.stdout.String(); strings.Contains(out, "S3cret-pass") || strings.Contains(out, "TERMOTE CREDENTIALS") ||
+		!strings.Contains(out, "termote restart --password-stdin") || !strings.Contains(out, "termote url --open") ||
+		strings.Contains(out, "show-password") || strings.Contains(out, "pair") {
 		t.Fatalf("plugin output:\n%s", out)
 	}
 	// The username is no secret: shown with a reused password as well.
 	tc.stdout.Reset()
-	tc.showAccessInfo(startOptions{port: 7680, mux: "herdr", user: "bob"}, "S3cret-pass", true)
-	if out := tc.stdout.String(); strings.Contains(out, "S3cret-pass") || !strings.Contains(out, "Username: bob, with the saved password") {
+	tc.showAccessInfo(startOptions{port: 7680, mux: "herdr", user: "bob"}, authResult{hash: testHash("S3cret-pass")})
+	if out := tc.stdout.String(); !strings.Contains(out, "Username: bob, with the saved password (forgot it? set a new one in your own terminal: termote restart --fresh)") {
 		t.Fatalf("reused password output:\n%s", out)
 	}
 	delete(tc.env, "HERDR_PLUGIN_ID")
-	tc.outTTY = true
 	tc.stdout.Reset()
-	tc.showAccessInfo(startOptions{port: 7680, mux: "herdr", user: "bob"}, "S3cret-pass", false)
+	tc.showAccessInfo(startOptions{port: 7680, mux: "herdr", user: "bob"}, newPass)
 	if out := tc.stdout.String(); !strings.Contains(out, "S3cret-pass") || !strings.Contains(out, "Username: bob") {
 		t.Fatalf("terminal output lost the new credentials:\n%s", out)
 	}
@@ -399,37 +450,55 @@ func TestAccessInfoHidesPasswordInHerdrPlugin(t *testing.T) {
 func TestAccessInfoHidesPasswordOffTerminal(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	tc.outTTY = false
-	tc.showAccessInfo(startOptions{port: 7680, mux: "tmux", user: "bob"}, "S3cret-pass", false)
+	newPass := authResult{pass: "S3cret-pass", hash: testHash("S3cret-pass")}
+	tc.showAccessInfo(startOptions{port: 7680, mux: "tmux", user: "bob"}, newPass)
 	out := tc.stdout.String()
 	if strings.Contains(out, "S3cret-pass") || strings.Contains(out, "TERMOTE CREDENTIALS") ||
-		!strings.Contains(out, "Username: bob, with a new password; show it with: termote show-password") {
+		!strings.Contains(out, "Username: bob, with a new password, not shown since this command does not run in a terminal") ||
+		!strings.Contains(out, "termote restart --password-stdin") || !strings.Contains(out, "termote url --open") ||
+		strings.Contains(out, "show-password") || strings.Contains(out, "pair") {
 		t.Fatalf("output off a terminal:\n%s", out)
+	}
+	// The container's: a new one is shown by container up in a terminal.
+	tc.stdout.Reset()
+	tc.showAccessInfo(startOptions{container: true, port: 7681, mux: "tmux", user: "bob"}, newPass)
+	if out := tc.stdout.String(); strings.Contains(out, "S3cret-pass") || !strings.Contains(out, "termote container up --fresh") ||
+		strings.Contains(out, "--password-stdin") || !strings.Contains(out, "url --open") {
+		t.Fatalf("container output off a terminal:\n%s", out)
 	}
 	tc.outTTY = true
 	tc.stdout.Reset()
-	tc.showAccessInfo(startOptions{port: 7680, mux: "tmux", user: "bob"}, "S3cret-pass", false)
+	tc.showAccessInfo(startOptions{port: 7680, mux: "tmux", user: "bob"}, newPass)
 	if out := tc.stdout.String(); !strings.Contains(out, "S3cret-pass") || !strings.Contains(out, "TERMOTE CREDENTIALS") {
 		t.Fatalf("terminal output lost the new credentials:\n%s", out)
 	}
+	// One read with --password-stdin is the caller's own: never printed
+	// back, even to a terminal.
+	tc.stdout.Reset()
+	tc.showAccessInfo(startOptions{port: 7680, mux: "tmux", user: "bob"}, authResult{pass: "S3cret-pass", hash: newPass.hash, fromStdin: true})
+	if out := tc.stdout.String(); strings.Contains(out, "S3cret-pass") || !strings.Contains(out, "Username: bob, with the password read from stdin") {
+		t.Fatalf("stdin password output:\n%s", out)
+	}
 }
 
-// Health checks log in with the saved username, not admin.
-func TestStatusReportUsesSavedUser(t *testing.T) {
+// Health checks send no credentials, not even the saved username: a server
+// that asks for them reads as running without an answering local socket.
+func TestStatusReportSendsNoCredentials(t *testing.T) {
 	tc := newTestCLI(t, "linux")
+	var sent atomic.Bool
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if u, p, ok := r.BasicAuth(); !ok || u != "bob" || p != "pw" {
-			w.WriteHeader(http.StatusUnauthorized)
-			return
+		if r.Header.Get("Authorization") != "" {
+			sent.Store(true)
 		}
-		fmt.Fprint(w, herdrHealth)
+		w.WriteHeader(http.StatusUnauthorized)
 	}))
 	t.Cleanup(srv.Close)
 	port := srv.Listener.Addr().(*net.TCPAddr).Port
-	if r := tc.statusReport(&savedConfig{User: "bob", Password: "pw"}, port); !r.Running || r.Status != "ok" {
+	if r := tc.statusReport(&savedConfig{User: "bob", PasswordHash: testHash("pw")}, port); !r.Running || r.Status != "no socket" {
 		t.Fatalf("saved user: %+v", r)
 	}
-	if r := tc.statusReport(&savedConfig{Password: "pw"}, port); r.Status != "unauthorized" {
-		t.Fatalf("admin accepted: %+v", r)
+	if sent.Load() {
+		t.Fatal("credentials sent over TCP")
 	}
 }
 

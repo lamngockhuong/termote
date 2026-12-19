@@ -3,12 +3,11 @@ import { isDesktop } from './desktop'
 // Open on your phone (desktop/internal/core/phone_page.go): GET lists where a
 // phone reaches the Termote the app reaches, POST .../pair makes a pairing
 // code for one of those addresses after the user agreed in the app's native
-// dialog, POST /desktop/password shows the saved password after one. The page
-// sends an address's index and typed values only, never a URL; the app builds
-// the link itself. desktop-net.ts adds the app's token.
+// dialog. The page sends an address's index and typed values only, never a
+// URL; the app builds the link itself. There is no password to show: Termote
+// keeps only a hash of it. desktop-net.ts adds the app's token.
 export const PHONE_ADDRESSES_PATH = '/desktop/phone/addresses'
 export const PHONE_PAIR_PATH = '/desktop/phone/pair'
-export const PASSWORD_PATH = '/desktop/password'
 
 export type AddressKind = 'lan' | 'tailnet' | 'tailscale' | 'cloudflare'
 
@@ -25,7 +24,7 @@ export interface PhoneAddresses {
   running: boolean
   web: boolean
   lan: boolean
-  // Sign-in is on: a code pairs a device, there is a password
+  // Sign-in is on: a code pairs a device, a password signs one in
   auth: boolean
   // A WSL distro in NAT mode: no phone reaches it until WSL is mirrored
   wslNat: boolean
@@ -71,11 +70,6 @@ export type PhoneAddressesRead =
 export type PhonePairResult =
   | { kind: 'cancelled' }
   | { kind: 'ok'; code: PhoneCode }
-  | PhoneError
-
-export type PasswordResult =
-  | { kind: 'cancelled' }
-  | { kind: 'ok'; user: string; password: string }
   | PhoneError
 
 function str(v: unknown): string {
@@ -180,12 +174,4 @@ export async function pairPhone(
       validFor: num(r.d.validFor),
     },
   }
-}
-
-// Shows the saved password, once the user agreed
-export async function showPassword(): Promise<PasswordResult> {
-  const r = await desktopRequest(PASSWORD_PATH, {})
-  if (!r.ok) return r.e
-  if (r.d.shown !== true) return { kind: 'cancelled' }
-  return { kind: 'ok', user: str(r.d.user), password: str(r.d.password) }
 }

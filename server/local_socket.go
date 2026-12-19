@@ -15,9 +15,10 @@ import (
 // signed in without the saved password (authLocal, full): the boundary
 // Termote relies on is the OS user, and the socket's permissions enforce it.
 // Before sending anything the CLI checks the server end belongs to itself or
-// root/SYSTEM, so a socket another user made cannot take its requests. The
-// container (configured from the environment) opens no socket, and the CLI
-// falls back to TCP with the password (authedRequest) when there is none.
+// root/SYSTEM, so a socket another user made cannot take its requests. With
+// sign-in on, the server does not run without it: the CLI sends the password
+// nowhere. The container opens a CLI socket of its own instead
+// (container_socket.go).
 
 // localSocketHost is the Host of every request over the local socket;
 // hostGuard accepts it on that socket only.
@@ -75,8 +76,23 @@ func localSocketConnContext(ctx context.Context, c net.Conn) context.Context {
 		return context.WithValue(ctx, bridgeKey{}, true)
 	case *desktopConn:
 		return context.WithValue(ctx, desktopKey{}, true)
+	case *containerCLIConn:
+		return context.WithValue(ctx, containerCLIKey{}, true)
 	}
 	return ctx
+}
+
+// errSocketPathTooLong means a Unix socket's path exceeds what the OS takes
+// (maxSocketPath).
+var errSocketPathTooLong = errors.New("the socket path is too long")
+
+// socketPathHint says, for a socket that did not open since its path is too
+// long, how to make it shorter.
+func socketPathHint(err error) string {
+	if !errors.Is(err, errSocketPathTooLong) {
+		return ""
+	}
+	return "; set XDG_STATE_HOME to a shorter dir (the socket is <XDG_STATE_HOME>/termote/run/<port>.sock), then start again"
 }
 
 // errLocalServerUntrusted means the process at the server end of the local

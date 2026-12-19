@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,13 +19,33 @@ func TestDPAPIRoundTripMatchesConfigFormat(t *testing.T) {
 	if err != nil || string(plain) != "Win-Pass-04" {
 		t.Fatalf("unprotect = %q, %v", plain, err)
 	}
+	// A config saved before hashes, its password DPAPI encrypted for this
+	// user, reads it; saved again it keeps only the hash.
 	tc := newTestCLI(t, "windows")
-	if err := tc.saveConfig(savedConfig{Port: 7690, Password: "Real-DPAPI"}); err != nil {
+	enc, err := protectCurrentUser([]byte("Real-DPAPI"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(tc.configDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	old := `{"Port":7690,"EncryptedPass":"` + base64.StdEncoding.EncodeToString(enc) + `"}`
+	if err := os.WriteFile(tc.configFile(), []byte(old), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := tc.loadConfig()
-	if err != nil || cfg.Password != "Real-DPAPI" {
+	if err != nil || cfg.legacyPassword != "Real-DPAPI" || cfg.PasswordUnreadable {
 		t.Fatalf("load = %+v, %v", cfg, err)
+	}
+	if err := tc.saveConfig(*cfg); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(tc.configFile())
+	if strings.Contains(string(data), "EncryptedPass") {
+		t.Fatalf("legacy password kept after a save:\n%s", data)
+	}
+	if cfg, err = tc.loadConfig(); err != nil || cfg.hasLegacyPassword() || !verifyPassword(cfg.PasswordHash, "Real-DPAPI") {
+		t.Fatalf("after the save = %+v, %v", cfg, err)
 	}
 }
 

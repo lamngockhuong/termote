@@ -22,7 +22,7 @@ import (
 // held by another user, a request too large, an answer that is not a
 // PermissionRequest decision), it prints nothing and exits 0: Claude Code
 // then asks in its own dialog, as without the hook. It never loads the
-// config (that decrypts the password) and never falls back to TCP. Killed
+// config and never falls back to TCP. Killed
 // (Esc in the terminal, the hook's timeout), or orphaned when Claude Code
 // exits, it ends without output, and its connection closing lets the server
 // release the question.

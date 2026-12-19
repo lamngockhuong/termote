@@ -78,7 +78,7 @@ func ensureSocketDir(dir string) error {
 func openLocalSocket(dir, port string) (net.Listener, func(), error) {
 	path := localSocketPath(dir, port)
 	if len(path) > maxSocketPath {
-		return nil, nil, fmt.Errorf("the path %s is longer than %d bytes", path, maxSocketPath)
+		return nil, nil, fmt.Errorf("%w: %s is longer than %d bytes", errSocketPathTooLong, path, maxSocketPath)
 	}
 	if err := ensureSocketDir(dir); err != nil {
 		return nil, nil, err
@@ -189,4 +189,13 @@ func dialSocketOS(dir, name string) (net.Conn, error) {
 		return nil, errLocalServerUntrusted
 	}
 	return c, nil
+}
+
+// checkSocketPath refuses a socket path the OS would not take, before the
+// server is asked to open it (start --dry-run, start, restart).
+func checkSocketPath(dir, name string) error {
+	if path := localSocketPath(dir, name); len(path) > maxSocketPath {
+		return fmt.Errorf("%w: %s is longer than %d bytes", errSocketPathTooLong, path, maxSocketPath)
+	}
+	return nil
 }

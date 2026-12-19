@@ -14,7 +14,7 @@ What Termote protects, what it does not, and what to do when a device is lost. P
 ## Termote is a remote shell, by design
 
 Whoever signs in with full access has the rights of the OS user that runs the server: they run commands,
-read and change files, read the saved password (`termote show-password`), change the configuration
+read and change files, set a new password (`termote restart --fresh`), change the configuration
 (`termote start --no-auth`) and pair more devices, from the interface or by typing `termote pair` in a
 terminal. A device paired from a terminal shows as "Paired with the password, kept when a browser signs
 out", like one paired with the password from the CLI. One paired from a browser signed in with the password shows as "Paired from a
@@ -43,8 +43,9 @@ what Termote can reach, run it as another user with less access.
 - The CLI reaches the native server over a socket only its own OS user can open (a `0600` Unix socket in
   a `0700` dir, or a named pipe whose ACL names that user and SYSTEM), after checking the server end
   runs as that user or root/SYSTEM (on Windows, that the pipe is owned by that user or SYSTEM). It sends no password there; `termote status` says `Via: socket`.
-  Without the socket (the container, an older server) it falls back to TCP and the password, except to
-  the native server on Windows, which gets the password over its pipe only.
+  The CLI sends no password anywhere: Termote keeps only a hash of it. With sign-in on, the server does
+  not run without that socket. The host reaches the container through `docker`/`podman exec` and a socket
+  inside the container, and treats what comes back as untrusted.
 - Settings > Devices & sign-in and `termote signins` list the browsers signed in with the password (the
   sign-in form, Basic auth, a CLI link); each can be signed out, or every one but the current. A
   sign-out closes that browser's open terminals, one still opening included, drops the pairing codes it
@@ -104,7 +105,7 @@ what Termote can reach, run it as another user with less access.
 
 ## What it cannot prevent
 
-- **A full device used on purpose.** It has a shell: it can read the password, pair devices from a
+- **A full device used on purpose.** It has a shell: it can set a new password, pair devices from a
   terminal, edit the devices file or turn sign-in off. The limits above stop mistakes and clicks in the
   interface, not someone who means it.
 - **Secrets printed in a terminal.** A view-only device reads whatever an agent or a command printed
@@ -144,11 +145,10 @@ what Termote can reach, run it as another user with less access.
   and WebClient (WebDAV), are among them: any local user can send a request through them. `tailscale serve`
   is not: a standard user cannot open the `tailscaled` process, so its connections are refused.
 - **Which process a Windows socket belongs to.** On Windows, who owns a loopback connection, and who
-  listens on the container's port before the CLI sends it the password, is read from the PID the
+  listens on a port before the CLI believes its answer, is read from the PID the
   system's TCP table names, checked against that process's start time. Microsoft does not document
   which process that PID is for a socket handed from one process to another before its bind, so such
-  a socket is not proven to be caught. The native server's CLI never sends the password over TCP
-  (only over its pipe), but a sign-in link's single-use token, which it gets over the pipe, reaches the
+  a socket is not proven to be caught. The CLI never sends the password, but a sign-in link's single-use token, which it gets over the pipe, reaches the
   server over TCP from the browser: the CLI checks the port's listener by that PID before asking for
   it. While the server listens, Windows does not let another account bind its port on the
   same address, nor on any address with `--lan`; what is left is
@@ -168,7 +168,8 @@ what Termote can reach, run it as another user with less access.
   another user does not multiply that work. It can still slow the server through other means (using
   up ports, CPU); Termote does not promise to stop a local denial of service.
 - **The container and `termote serve` configured from the environment.** Neither checks the local user
-  of a connection, and the container has no CLI socket.
+  of a connection. Anything you run in the container can use the container's own CLI socket, which signs
+  in to the container as the password does, or read the password's hash there.
 - **Sessions live in memory.** Restarting the server signs every browser out (devices stay paired).
 - **A sign-out ends the cookie, not the password.** A client that sends the password with every request
   (Basic auth) is signed in again at once; change the password for that.
@@ -245,6 +246,20 @@ commands run at a time, each limited to 10 seconds (30 seconds for one that writ
 - Keep the default 30-day limit; choose Never only for your own computers.
 - Look at `termote devices` from time to time, and revoke what you no longer use.
 - Read the `audit:` lines with `termote logs` (native) or `termote container logs` (container).
+
+## Forgot the password
+
+Termote keeps only a hash of the password, so nothing can show it again. Run these in a terminal of your
+own, not through a coding agent, whose transcript would keep what they print:
+
+- **Sign in without it:** `termote url --open` opens this machine's browser already signed in (a
+  single-use link), and `termote pair` makes a code that signs another device in
+  ([Pair a Device](/usage/devices/)).
+- **Set a new one:** `termote restart --fresh` generates one and prints it once; `termote restart
+  --password-stdin` reads one of your own (at least 8 characters) from the first line of stdin and never
+  prints it. The container's: `termote container up --fresh`.
+
+A new password signs out every device paired with that server and every browser signed in to it.
 
 ## If a device is lost
 

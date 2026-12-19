@@ -1065,7 +1065,9 @@ func TestBasicAuthTailscaleUsers(t *testing.T) {
 		return rec.Code
 	}
 
-	tailnet := func() http.Handler { return newBasicAuth("admin", "secret", nil, nil, authOpts{Tailnet: true}, inner) }
+	tailnet := func() http.Handler {
+		return newBasicAuth("admin", plainVerifier("secret"), nil, nil, authOpts{Tailnet: true}, inner)
+	}
 	h := tailnet()
 	for range authMaxFailures {
 		try(h, "127.0.0.1:1", "alice@example.com", "wrong")
@@ -1188,7 +1190,7 @@ func TestBasicAuthProxyClients(t *testing.T) {
 	}
 	logs := captureLog(t)
 
-	h := newBasicAuth("admin", "secret", nil, nil, opts, inner)
+	h := newBasicAuth("admin", plainVerifier("secret"), nil, nil, opts, inner)
 	for range authMaxFailures {
 		try(h, "203.0.113.5", "wrong")
 	}
@@ -1203,7 +1205,7 @@ func TestBasicAuthProxyClients(t *testing.T) {
 	}
 
 	// A header changed each time does not pass the shared cap.
-	h = newBasicAuth("admin", "secret", nil, nil, opts, inner)
+	h = newBasicAuth("admin", plainVerifier("secret"), nil, nil, opts, inner)
 	for i := range authMaxProxiedFailures {
 		if code := try(h, fmt.Sprintf("203.0.113.%d", i+1), "wrong"); code != http.StatusUnauthorized {
 			t.Fatalf("attempt %d = %d, want 401", i, code)
@@ -1227,7 +1229,7 @@ func TestBasicAuthProxyClients(t *testing.T) {
 	}
 	// Every loopback address counts toward that cap, so a new source
 	// address for each try guesses no faster.
-	h = newBasicAuth("admin", "secret", nil, nil, opts, inner)
+	h = newBasicAuth("admin", plainVerifier("secret"), nil, nil, opts, inner)
 	for i := range authMaxProxiedFailures {
 		if code := local(fmt.Sprintf("127.0.%d.%d:1", i/4, i%4+1), "wrong"); code != http.StatusUnauthorized {
 			t.Fatalf("loopback attempt %d = %d, want 401", i, code)
@@ -1241,7 +1243,7 @@ func TestBasicAuthProxyClients(t *testing.T) {
 	}
 
 	// Addresses of one IPv6 /64 count together.
-	h = newBasicAuth("admin", "secret", nil, nil, opts, inner)
+	h = newBasicAuth("admin", plainVerifier("secret"), nil, nil, opts, inner)
 	for i := range authMaxPrefixFailures {
 		try(h, fmt.Sprintf("2001:db8::%x", i+1), "wrong")
 	}
@@ -1260,7 +1262,7 @@ func TestPairProxyClients(t *testing.T) {
 		t.Fatal(err)
 	}
 	dev := newDeviceAuth(store, newStreamTokenStore(), newStreamHub(4))
-	h := newBasicAuth("admin", "secret", dev, nil, authOpts{ProxyHeader: cloudflareClientHeader, Tailnet: true}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	h := newBasicAuth("admin", plainVerifier("secret"), dev, nil, authOpts{ProxyHeader: cloudflareClientHeader, Tailnet: true}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	code, _, err := dev.codes.create(roleView, "", "", 0)
 	if err != nil {
 		t.Fatal(err)

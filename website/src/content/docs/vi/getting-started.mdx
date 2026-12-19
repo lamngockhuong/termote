@@ -49,7 +49,8 @@ Podman hoặc Docker. Không cần sudo hay quyền quản trị: mọi thứ đ
    [`termote start` làm những gì](/vi/installation/native/#termote-start-làm-những-gì).
 
 3. Mở URL được in ra, mặc định là http://127.0.0.1:7680 (Windows: http://127.0.0.1:7690), rồi đăng nhập bằng
-   `admin` (hoặc tên đặt bằng `--user`) với mật khẩu đó. Quên mật khẩu thì chạy `termote show-password`.
+   `admin` (hoặc tên đặt bằng `--user`) với mật khẩu đó. Termote chỉ giữ hash của mật khẩu nên không hiện lại được; nếu quên, xem
+   [Quên mật khẩu](/vi/usage/security/#quên-mật-khẩu).
 
 </Steps>
 
@@ -149,7 +150,6 @@ Cờ có cùng cú pháp trên mọi hệ điều hành, kể cả PowerShell (`
 | `termote restart`         | Dừng rồi khởi động lại với các tùy chọn đã lưu                                |
 | `termote status`          | Hiện thông tin server đang chạy báo về (tên khác: `health`)                   |
 | `termote logs [service]`  | Xem log: `server`, `all` (mặc định), `follow`, `clean`                        |
-| `termote show-password`   | Hiện tên đăng nhập và các mật khẩu đã lưu (native, container)                 |
 | `termote pair [options]`  | Tạo mã dùng một lần để đăng nhập thiết bị mới (`--role view\|full`, `--name`) |
 | `termote devices`         | Liệt kê thiết bị đã ghép cặp; `devices revoke <id>` đăng xuất một thiết bị    |
 | `termote update`          | Cập nhật lên bản mới nhất, quay về bản cũ nếu bản mới không chạy được         |
@@ -171,7 +171,7 @@ lời nhắc dùng `termote start` và `termote container up`.
 | Các phiên bản   | `versions/<v>/bin/termote`                                     | `versions\<v>\bin\termote.exe`                             |
 | Bản đang dùng   | liên kết `current` trỏ tới `versions/<v>`                      | `current.txt` cùng trình khởi chạy `bin\termote.cmd`       |
 | Lệnh            | `~/.local/bin/termote`                                         | `%LOCALAPPDATA%\termote\bin`, được thêm vào PATH người dùng |
-| Cấu hình        | `~/.config/termote/config` và `secret` (`$XDG_CONFIG_HOME`)    | `%APPDATA%\termote\config.json` (mật khẩu mã hóa bằng DPAPI) |
+| Cấu hình        | `~/.config/termote/config` (`$XDG_CONFIG_HOME`)                | `%APPDATA%\termote\config.json`                              |
 | Log, file PID   | `~/.local/state/termote/` (`$XDG_STATE_HOME`)                  | `%LOCALAPPDATA%\termote\state`                             |
 
 ## Bước tiếp theo

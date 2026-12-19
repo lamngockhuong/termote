@@ -17,15 +17,26 @@ import (
 )
 
 // containerCLI is an installed release (not a checkout) with a fake docker.
-// Its `docker run` records the arguments and environment and starts a
-// health endpoint on the published port, like the real container would.
+// Its `docker run` records the arguments and environment and listens on the
+// published port, like the real container would; its `docker exec ...
+// socket-request` (containerExec) answers health while that runs.
 type containerCLI struct {
 	*testCLI
 	runArgs []string
 	runEnv  map[string]string
 	srv     *http.Server
-	// needPass, when set, is the password the health endpoint asks for.
-	needPass string
+	// execCalls are the containerExec commands run.
+	execCalls [][]string
+	// oldImage: the container runs an image from before socket-request.
+	oldImage bool
+}
+
+// fakeContainerExec replaces containerExec for the test with exec.
+func fakeContainerExec(t *testing.T, exec func(stdin []byte, name string, args ...string) ([]byte, []byte, error)) {
+	t.Helper()
+	old := containerExec
+	containerExec = exec
+	t.Cleanup(func() { containerExec = old })
 }
 
 func newContainerCLI(t *testing.T) *containerCLI {
@@ -49,15 +60,22 @@ func newContainerCLI(t *testing.T) *containerCLI {
 			return "", false
 		}
 		cc.srv = &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if _, p, _ := r.BasicAuth(); cc.needPass != "" && p != cc.needPass {
-				w.WriteHeader(http.StatusUnauthorized)
-				return
-			}
-			fmt.Fprintf(w, `{"status":"ok","version":%q}`, cc.version)
+			// The CLI reaches the container through exec only.
+			w.WriteHeader(http.StatusUnauthorized)
 		})}
 		go cc.srv.Serve(ln)
 		return "abc123\n", true
 	}
+	fakeContainerExec(t, func(_ []byte, name string, args ...string) ([]byte, []byte, error) {
+		cc.execCalls = append(cc.execCalls, append([]string{name}, args...))
+		switch {
+		case cc.srv == nil:
+			return nil, []byte("Error: No such container: termote"), errors.New("exit status 1")
+		case cc.oldImage:
+			return nil, []byte("Error: unknown command: socket-request"), errors.New("exit status 1")
+		}
+		return []byte(fmt.Sprintf(`{"status":200,"body":{"status":"ok","version":%q}}`, cc.version)), nil, nil
+	})
 	t.Cleanup(func() {
 		if cc.srv != nil {
 			cc.srv.Close()
@@ -68,7 +86,7 @@ func newContainerCLI(t *testing.T) *containerCLI {
 
 func TestContainerUpRunsTheReleaseImage(t *testing.T) {
 	cc := newContainerCLI(t)
-	cc.saveConfig(savedConfig{Port: 7690, Mux: "herdr", Password: "native-pass", AllowHosts: []string{"native.lan"}})
+	cc.saveConfig(savedConfig{Port: 7690, Mux: "herdr", PasswordHash: testHash("native-pass"), AllowHosts: []string{"native.lan"}})
 	port := freePort(t)
 	ws := filepath.Join(t.TempDir(), "ws")
 	if code := cc.main([]string{"container", "up", "--port", strconv.Itoa(port), "--lan", "--allow-host", "c.lan", "--workspace", ws}); code != 0 {
@@ -79,7 +97,7 @@ func TestContainerUpRunsTheReleaseImage(t *testing.T) {
 	}
 	args := strings.Join(cc.runArgs, " ")
 	wants := []string{"--name termote", "--restart unless-stopped", fmt.Sprintf("-p 0.0.0.0:%d:7680", port),
-		"--mount type=bind,src=" + ws + ",dst=/workspace", "-e TERMOTE_PASS", "-e TERMOTE_WORKSPACE_HOME", "ghcr.io/lamngockhuong/termote:1.0.0",
+		"--mount type=bind,src=" + ws + ",dst=/workspace", "-e TERMOTE_PASS_HASH", "-e TERMOTE_WORKSPACE_HOME", "-e TERMOTE_CONTAINER_CLI_SOCKET_DIR", "ghcr.io/lamngockhuong/termote:1.0.0",
 		"--mount type=volume,src=" + containerStateVolume() + ",dst=/home/termote/.local/state"}
 	if os.Getuid() >= 0 { // no uid on Windows, so no --user
 		wants = append(wants, "--user "+strconv.Itoa(os.Getuid())+":")
@@ -90,22 +108,33 @@ func TestContainerUpRunsTheReleaseImage(t *testing.T) {
 		}
 	}
 	cfg, _ := cc.loadConfig()
-	containerPass := cfg.Container.Password
-	if strings.Contains(args, containerPass) || strings.Contains(args, "native-pass") || strings.Contains(args, "TERMOTE_PASS=") {
-		t.Fatalf("password on the command line: %s", args)
+	containerHash := cfg.Container.PasswordHash
+	if strings.Contains(args, containerHash) || strings.Contains(args, "native-pass") || strings.Contains(args, "TERMOTE_PASS_HASH=") {
+		t.Fatalf("password or its hash on the command line: %s", args)
 	}
-	// The container gets a password of its own, never the native one.
-	if len(containerPass) != 12 || containerPass == "native-pass" {
-		t.Fatalf("container password %q", containerPass)
+	// The container gets a password of its own, never the native one, and
+	// only its hash.
+	if !validPasswordHash(containerHash) || verifyPassword(containerHash, "native-pass") || containerHash == cfg.PasswordHash {
+		t.Fatalf("container password hash %q", containerHash)
 	}
 	for k, v := range cc.runEnv {
-		if strings.Contains(v, "native-pass") {
+		if strings.Contains(v, "native-pass") || strings.Contains(v, cfg.PasswordHash) {
 			t.Fatalf("native password passed to the container in %s", k)
 		}
 	}
-	if cc.runEnv["TERMOTE_PASS"] != containerPass || cc.runEnv["NO_AUTH"] != "false" || cc.runEnv["TERMOTE_USER"] != adminUser ||
+	// The runtime forwards only the variables named with -e: no password.
+	if slices.Contains(cc.runArgs, "TERMOTE_PASS") {
+		t.Fatalf("a password passed to the container: %s", args)
+	}
+	if cc.runEnv["TERMOTE_PASS_HASH"] != containerHash || cc.runEnv["NO_AUTH"] != "false" || cc.runEnv["TERMOTE_USER"] != adminUser ||
+		cc.runEnv["TERMOTE_CONTAINER_CLI_SOCKET_DIR"] != containerCLISocketDir ||
 		!strings.Contains(cc.runEnv["TERMOTE_ALLOWED_HOSTS"], "c.lan") || !strings.Contains(cc.runEnv["TERMOTE_ALLOWED_HOSTS"], "192.168.1.20") {
 		t.Fatalf("run env %v", cc.runEnv)
+	}
+	// Its health is read through exec, never with a password over TCP.
+	health := "docker exec -i termote /usr/local/bin/termote socket-request GET /api/mux/health"
+	if len(cc.execCalls) == 0 || strings.Join(cc.execCalls[len(cc.execCalls)-1], " ") != health {
+		t.Fatalf("health not read through exec: %v", cc.execCalls)
 	}
 	if !isDir(ws) {
 		t.Fatal("workspace not created")
@@ -115,7 +144,7 @@ func TestContainerUpRunsTheReleaseImage(t *testing.T) {
 	}
 	// The container settings are saved apart; the native ones and the
 	// native password stay.
-	if cfg.Port != 7690 || cfg.Mux != "herdr" || strings.Join(cfg.AllowHosts, ",") != "native.lan" || cfg.Password != "native-pass" {
+	if cfg.Port != 7690 || cfg.Mux != "herdr" || strings.Join(cfg.AllowHosts, ",") != "native.lan" || !verifyPassword(cfg.PasswordHash, "native-pass") {
 		t.Fatalf("native config changed: %+v", cfg)
 	}
 	if k := cfg.Container; k == nil || k.Port != port || !k.LAN || k.Workspace != ws || strings.Join(k.AllowHosts, ",") != "c.lan" {
@@ -132,8 +161,8 @@ func TestContainerUpRunsTheReleaseImage(t *testing.T) {
 	if args := strings.Join(cc.runArgs, " "); !strings.Contains(args, fmt.Sprintf("-p 127.0.0.1:%d:7680", port)) || !strings.Contains(args, ws) {
 		t.Fatalf("saved settings not reused: %s", args)
 	}
-	if cc.runEnv["TERMOTE_PASS"] != containerPass {
-		t.Fatalf("saved container password not reused: %q", cc.runEnv["TERMOTE_PASS"])
+	if cc.runEnv["TERMOTE_PASS_HASH"] != containerHash {
+		t.Fatalf("saved container password not reused: %q", cc.runEnv["TERMOTE_PASS_HASH"])
 	}
 }
 
@@ -143,23 +172,25 @@ func TestContainerUpRunsTheReleaseImage(t *testing.T) {
 func TestContainerUpGivesTheContainerItsOwnPassword(t *testing.T) {
 	cc := newContainerCLI(t)
 	port := freePort(t)
-	cc.saveConfig(savedConfig{Port: 7690, Password: "native-pass", Container: &containerConfig{Port: port, Mux: "tmux", Workspace: filepath.Join(t.TempDir(), "ws")}})
+	cc.saveConfig(savedConfig{Port: 7690, PasswordHash: testHash("native-pass"), Container: &containerConfig{Port: port, Mux: "tmux", Workspace: filepath.Join(t.TempDir(), "ws")}})
 	if code := cc.main([]string{"container", "up"}); code != 0 {
 		t.Fatalf("up: %s%s", cc.stdout.String(), cc.stderr.String())
 	}
 	cfg, _ := cc.loadConfig()
-	got := cfg.Container.Password
-	if cfg.Password != "native-pass" || len(got) != 12 || got == "native-pass" {
-		t.Fatalf("native %q, container %q", cfg.Password, got)
+	got := cfg.Container.PasswordHash
+	if !verifyPassword(cfg.PasswordHash, "native-pass") || !validPasswordHash(got) || verifyPassword(got, "native-pass") {
+		t.Fatalf("native %q, container %q", cfg.PasswordHash, got)
 	}
-	if cc.runEnv["TERMOTE_PASS"] != got {
-		t.Fatalf("container ran with %q, saved %q", cc.runEnv["TERMOTE_PASS"], got)
+	if cc.runEnv["TERMOTE_PASS_HASH"] != got {
+		t.Fatalf("container ran with %q, saved %q", cc.runEnv["TERMOTE_PASS_HASH"], got)
 	}
 	out := cc.stdout.String()
-	if !strings.Contains(out, "container now has its own password") || !strings.Contains(out, "termote show-password") {
-		t.Errorf("change not reported:\n%s", out)
+	if !strings.Contains(out, "container now has its own password") || strings.Contains(out, "show-password") {
+		t.Errorf("change not reported, or a command that is gone named:\n%s", out)
 	}
-	if strings.Contains(out, "native server shares") || strings.Contains(out, got) {
+	// Off a terminal the new password is not printed: no credentials box,
+	// the command that shows a new one in a terminal instead.
+	if strings.Contains(out, "native server shares") || strings.Contains(out, "TERMOTE CREDENTIALS") || !strings.Contains(out, "termote container up --fresh") {
 		t.Errorf("shared password reported, or the password printed off a terminal:\n%s", out)
 	}
 
@@ -170,8 +201,8 @@ func TestContainerUpGivesTheContainerItsOwnPassword(t *testing.T) {
 	if code := cc.main([]string{"container", "up"}); code != 0 {
 		t.Fatalf("second up: %s", cc.stderr.String())
 	}
-	if cc.runEnv["TERMOTE_PASS"] != got || strings.Contains(cc.stdout.String(), "now has its own password") {
-		t.Fatalf("second up: env %q\n%s", cc.runEnv["TERMOTE_PASS"], cc.stdout.String())
+	if cc.runEnv["TERMOTE_PASS_HASH"] != got || strings.Contains(cc.stdout.String(), "now has its own password") {
+		t.Fatalf("second up: env %q\n%s", cc.runEnv["TERMOTE_PASS_HASH"], cc.stdout.String())
 	}
 
 	// --fresh changes the container's only.
@@ -181,8 +212,9 @@ func TestContainerUpGivesTheContainerItsOwnPassword(t *testing.T) {
 		t.Fatalf("up --fresh: %s", cc.stderr.String())
 	}
 	cfg, _ = cc.loadConfig()
-	if cfg.Password != "native-pass" || cfg.Container.Password == got || cfg.Container.Password == "native-pass" || cc.runEnv["TERMOTE_PASS"] != cfg.Container.Password {
-		t.Fatalf("--fresh: native %q, container %q, env %q", cfg.Password, cfg.Container.Password, cc.runEnv["TERMOTE_PASS"])
+	if !verifyPassword(cfg.PasswordHash, "native-pass") || cfg.Container.PasswordHash == got || verifyPassword(cfg.Container.PasswordHash, "native-pass") ||
+		cc.runEnv["TERMOTE_PASS_HASH"] != cfg.Container.PasswordHash {
+		t.Fatalf("--fresh: native %q, container %q, env %q", cfg.PasswordHash, cfg.Container.PasswordHash, cc.runEnv["TERMOTE_PASS_HASH"])
 	}
 }
 
@@ -220,8 +252,8 @@ func TestContainerUpBuildsFromCheckout(t *testing.T) {
 	if cc.runner.called("docker pull") || cc.runArgs[len(cc.runArgs)-1] != "termote:local" {
 		t.Fatalf("checkout ran %v", cc.runArgs)
 	}
-	if cc.runEnv["NO_AUTH"] != "true" || cc.runEnv["TERMOTE_PASS"] != "" {
-		t.Fatalf("no-auth env %v", cc.runEnv)
+	if cc.runEnv["NO_AUTH"] != "true" || cc.runEnv["TERMOTE_PASS_HASH"] != "" {
+		t.Fatalf("no-auth env: TERMOTE_PASS_HASH %q, NO_AUTH %q", cc.runEnv["TERMOTE_PASS_HASH"], cc.runEnv["NO_AUTH"])
 	}
 
 	release := newContainerCLI(t)
@@ -235,7 +267,7 @@ func TestContainerDownLogsStatus(t *testing.T) {
 	cc.runner.paths["tailscale"] = true
 	cc.runner.outputs["tailscale serve --https=8443 off"] = ""
 	cc.runner.outputs["tailscale serve status --json"] = `{"Web":{"box.ts.net:8443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:7681"}}}}}`
-	cc.saveConfig(savedConfig{Password: "p", Tailscale: "native.ts.net", Container: &containerConfig{Port: 7681, Tailscale: "box.ts.net:8443"}})
+	cc.saveConfig(savedConfig{PasswordHash: testHash("p"), Tailscale: "native.ts.net", Container: &containerConfig{Port: 7681, Tailscale: "box.ts.net:8443"}})
 	if code := cc.main([]string{"container", "down"}); code != 0 || !cc.runner.called("docker rm -f termote") {
 		t.Fatalf("down: %d %v", code, cc.runner.calls)
 	}
@@ -259,7 +291,7 @@ func TestContainerDownLogsStatus(t *testing.T) {
 // --user) to the container through the environment, never the command line.
 func TestContainerUpUser(t *testing.T) {
 	cc := newContainerCLI(t)
-	cc.saveConfig(savedConfig{Port: 7690, User: "bob", Password: "native-pass"})
+	cc.saveConfig(savedConfig{Port: 7690, User: "bob", PasswordHash: testHash("native-pass")})
 	port := strconv.Itoa(freePort(t))
 	if code := cc.main([]string{"container", "up", "--port", port}); code != 0 {
 		t.Fatalf("up: %s", cc.stderr.String())
@@ -299,15 +331,15 @@ func TestContainerUpUser(t *testing.T) {
 func TestContainerNoAuthKeepsThePasswords(t *testing.T) {
 	cc := newContainerCLI(t)
 	port := freePort(t)
-	cc.saveConfig(savedConfig{Port: 7690, Password: "native-pass", Container: &containerConfig{Port: port, Mux: "tmux", Workspace: filepath.Join(t.TempDir(), "ws"), Password: "container-pass"}})
+	cc.saveConfig(savedConfig{Port: 7690, PasswordHash: testHash("native-pass"), Container: &containerConfig{Port: port, Mux: "tmux", Workspace: filepath.Join(t.TempDir(), "ws"), PasswordHash: testHash("container-pass")}})
 	if code := cc.main([]string{"container", "up", "--no-auth"}); code != 0 {
 		t.Fatalf("up: %s", cc.stderr.String())
 	}
-	if cfg, _ := cc.loadConfig(); cfg.Password != "native-pass" || cfg.Container.Password != "container-pass" || !cfg.Container.NoAuth {
+	if cfg, _ := cc.loadConfig(); !verifyPassword(cfg.PasswordHash, "native-pass") || !verifyPassword(cfg.Container.PasswordHash, "container-pass") || !cfg.Container.NoAuth {
 		t.Fatalf("container --no-auth changed a password: %+v %+v", cfg, cfg.Container)
 	}
-	if cc.runEnv["TERMOTE_PASS"] != "" || cc.runEnv["NO_AUTH"] != "true" {
-		t.Fatalf("--no-auth env %v", cc.runEnv)
+	if cc.runEnv["TERMOTE_PASS_HASH"] != "" || cc.runEnv["NO_AUTH"] != "true" {
+		t.Fatalf("--no-auth env: TERMOTE_PASS_HASH %q, NO_AUTH %q", cc.runEnv["TERMOTE_PASS_HASH"], cc.runEnv["NO_AUTH"])
 	}
 }
 
@@ -340,7 +372,7 @@ func TestContainerUpChecksBeforeReplacing(t *testing.T) {
 	}
 	defer ln.Close()
 	busy := ln.Addr().(*net.TCPAddr).Port
-	cc.saveConfig(savedConfig{Password: "p", Container: &containerConfig{Port: freePort(t)}})
+	cc.saveConfig(savedConfig{PasswordHash: testHash("p"), Container: &containerConfig{Port: freePort(t)}})
 	cc.main([]string{"container", "up", "--port", strconv.Itoa(busy)})
 	cc.runner.paths["tailscale"] = true
 	cc.runner.outputs["tailscale serve status --json"] = `{"Web":{"box.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:7690"}}}}}`
@@ -357,7 +389,7 @@ func TestContainerUpChecksBeforeReplacing(t *testing.T) {
 func TestContainerUpMux(t *testing.T) {
 	cc := newContainerCLI(t)
 	// The native server's herdr does not decide the container's backend.
-	cc.saveConfig(savedConfig{Port: 7690, Mux: "herdr", Password: "p"})
+	cc.saveConfig(savedConfig{Port: 7690, Mux: "herdr", PasswordHash: testHash("p")})
 	port := strconv.Itoa(freePort(t))
 	up := func(args ...string) int {
 		t.Helper()
@@ -448,11 +480,17 @@ func TestContainerUpAsksForMux(t *testing.T) {
 		if cc.runEnv["TERMOTE_MUX"] != tt.want || cfg.Container.Mux != tt.want {
 			t.Fatalf("answer %q: env %v saved %q", tt.answer, cc.runEnv, cfg.Container.Mux)
 		}
+		// The typed password is saved as its hash, and only that reaches
+		// the container.
+		if !verifyPassword(cfg.Container.PasswordHash, "typed-in") || cc.runEnv["TERMOTE_PASS_HASH"] != cfg.Container.PasswordHash ||
+			strings.Contains(strings.Join(cc.runArgs, " "), "typed-in") || strings.Contains(fmt.Sprint(cc.runEnv), "typed-in") {
+			t.Fatalf("answer %q: typed password not hashed, or passed on: hash %q env %v", tt.answer, cfg.Container.PasswordHash, cc.runEnv)
+		}
 	}
 	// Once saved, it is not asked again.
 	cc := newContainerCLI(t)
 	cc.interactive = true
-	cc.saveConfig(savedConfig{Password: "p", Container: &containerConfig{Port: freePort(t), Mux: "herdr"}})
+	cc.saveConfig(savedConfig{PasswordHash: testHash("p"), Container: &containerConfig{Port: freePort(t), Mux: "herdr"}})
 	if code := cc.main([]string{"container", "up"}); code != 0 || strings.Contains(cc.stdout.String(), "Select") || cc.runEnv["TERMOTE_MUX"] != "herdr" {
 		t.Fatalf("saved backend asked again: %d %v\n%s", code, cc.runEnv, cc.stdout.String())
 	}

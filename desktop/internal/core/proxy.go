@@ -397,7 +397,7 @@ func (p *Proxy) serveOwn(w http.ResponseWriter, r *http.Request) {
 		p.serveServerAction(w, r)
 	case "/desktop/start-options", "/desktop/start-options/preview":
 		p.serveStartOptions(w, r)
-	case "/desktop/phone/addresses", "/desktop/phone/pair", "/desktop/password":
+	case "/desktop/phone/addresses", "/desktop/phone/pair":
 		p.servePhone(w, r)
 	case "/desktop/machines", "/desktop/machines/scan", "/desktop/machines/check", "/desktop/machines/add",
 		"/desktop/machines/remove", "/desktop/machines/user-key", "/desktop/machines/hosts", "/desktop/logs", "/desktop/logs/clean", "/desktop/skills":

@@ -551,6 +551,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/listener_owner*.go`                       | Saved password sent only to the current user's listener             |
 | `server/peer_user_listener.go`                    | Refuses connections from other local OS users (`peer_user_*`)       |
 | `server/local_socket*.go`                         | CLI ↔ native server over a Unix socket / named pipe                 |
+| `server/peer_cred_decode.go`                      | The OpenBSD and NetBSD peer credential structs (uid, pid)           |
 | `server/bridge_socket.go`                         | Machine bridge socket, `bridgeAuth` (`authMachine`)                 |
 | `server/cli_bridge.go`                            | `bridge`: the forced command another Termote's key runs             |
 | `server/cli_machine.go`                           | `machine add/list/remove/status/import/whereami`                    |

@@ -17,7 +17,7 @@ import (
 func TestURLOpenRefusesForeignListener(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	tc.env["XDG_STATE_HOME"] = t.TempDir()
-	tc.saveConfig(savedConfig{Port: 7680, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: 7680, PasswordHash: testHash("secret")})
 	tc.runner.paths["xdg-open"] = true
 	old := listenerOwnerOf
 	listenerOwnerOf = func(int) listenerOwner { return listenerOtherOwner }

@@ -56,7 +56,7 @@ func TestSettingsProposeOverLocalSocket(t *testing.T) {
 			cfg.NoAuth, cfg.Pass = true, ""
 		}
 		port, agent := startSettingsServer(t, dir, cfg)
-		tc.saveConfig(savedConfig{Port: port, Password: cfg.Pass, NoAuth: noAuth})
+		tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash(cfg.Pass), NoAuth: noAuth})
 		if err := tc.dispatch("settings", []string{"propose", `{"editorVim":true,"theme":"dark"}`}); err != nil {
 			t.Fatalf("noAuth=%v: %v (%s)", noAuth, err, tc.stderr)
 		}
@@ -73,7 +73,7 @@ func TestSettingsProposeOverLocalSocket(t *testing.T) {
 
 func TestSettingsProposeServerNotRunning(t *testing.T) {
 	tc, _ := socketCLI(t)
-	tc.saveConfig(savedConfig{Port: 7999, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: 7999, PasswordHash: testHash("secret")})
 	if err := tc.dispatch("settings", []string{"propose", `{"editorVim":true}`}); err == nil || !strings.Contains(err.Error(), "not running on port 7999") {
 		t.Errorf("err = %v", err)
 	}
@@ -119,7 +119,7 @@ func TestSettingsProposeAnswers(t *testing.T) {
 	} {
 		tc, dir := socketCLI(t)
 		port := 7600 + i
-		tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+		tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 		serveSettingsAnswer(t, dir, port, c.status, c.body)
 		err := tc.dispatch("settings", []string{"propose", `{"editorVim":true}`})
 		var ee *exitError
@@ -134,7 +134,7 @@ func TestSettingsProposeAnswers(t *testing.T) {
 	}
 	// An expiry the CLI cannot read is printed as it came.
 	tc, dir := socketCLI(t)
-	tc.saveConfig(savedConfig{Port: 7650, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: 7650, PasswordHash: testHash("secret")})
 	serveSettingsAnswer(t, dir, 7650, 200, `{"id":"0123456789abcdef","count":1,"expiresAt":"soon"}`)
 	if err := tc.dispatch("settings", []string{"propose", `{"editorVim":true}`}); err != nil || !strings.Contains(tc.stdout.String(), "Proposed 1 change (id 0123456789abcdef), waiting until soon") {
 		t.Errorf("%v %s", err, tc.stdout)
