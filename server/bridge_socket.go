@@ -102,7 +102,9 @@ func originCLI(r *http.Request) bool {
 // any role and origin. Of the job ledger: a finish only from the other
 // Termote's CLI (originCLIAuth), its env confirm and the grants only from a
 // browser signed in there with a full role (signedInBrowserOrigin): the
-// user's own decisions, made in a browser, there as here. Plan limits and
+// user's own decisions, made in a browser, there as here. A job's run
+// approval and retry, and the dispatcher's settings, never: they are for
+// this machine's own browsers. Plan limits and
 // the worktree setup are reached: a full client could type the same in a
 // terminal here, and their changes take a signed-in browser there
 // (canGrant, planMayChange).
@@ -114,7 +116,7 @@ func machineForbidden(p string, a authInfo) bool {
 	// An agent's proposal, of PWA settings or of a worktree setup, is for
 	// this machine's own browsers (the snapshot names neither to another
 	// Termote); so is where this machine's alerts go.
-	for _, prefix := range []string{"/api/mux/devices", "/api/mux/signins", "/api/mux/push", "/api/mux/alerts", "/api/mux/settings", worktreeSetupProposalRoute} {
+	for _, prefix := range []string{"/api/mux/devices", "/api/mux/signins", "/api/mux/push", "/api/mux/alerts", "/api/mux/settings", "/api/mux/dispatch", worktreeSetupProposalRoute} {
 		if p == prefix || strings.HasPrefix(p, prefix+"/") {
 			return true
 		}
@@ -133,7 +135,7 @@ func machineForbidden(p string, a authInfo) bool {
 		return !originCLIAuth(a)
 	case tail == "finish/env", tail == "grants", strings.HasPrefix(tail, "grants/"):
 		return !browser
-	case strings.HasPrefix(tail, "finish/"):
+	case strings.HasPrefix(tail, "finish/"), tail == "run" || strings.HasPrefix(tail, "run/"):
 		return true
 	}
 	return false

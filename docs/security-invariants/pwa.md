@@ -98,7 +98,7 @@ Part of the [security invariants](README.md): notifications, settings proposals 
 - **Alert webhook** (`/api/mux/alerts/webhook`, `caps.alertWebhook`, `server/alert_webhook*.go`,
   Settings → Notifications → Also send to, `pwa/src/components/alert-webhook-section.tsx`): the
   server sends the push watcher's `blocked`, `done` (`doneAllowed` on its own mode) and job alerts
-  (`job_review`, `job_ci_failed`, `job_merged`, `job_pr_review`) to one outside destination too:
+  (`job_review`, `job_ci_failed`, `job_merged`, `job_pr_review`, `job_dispatch_failed`) to one outside destination too:
   ntfy, Slack, Discord, Telegram or JSON to any URL. Never `settings` or `worktree-setup`. Unlike
   Web Push, a message carries names in plain text: the machine (this host's name, a machine's
   label), workspace, tab, pane, agent and a job's title, each stripped of control and invisible

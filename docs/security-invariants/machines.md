@@ -24,13 +24,14 @@ Part of the [security invariants](README.md): other Termote servers reached over
   so the header gives it nothing it lacks; the origin keeps those decisions with a person in a
   browser, not an agent there. `isCLI` is false for `authMachine`. On the bridge, sign-in and sign-out
   (`/login`, `/pair`, `/login/link`, `/api/mux/logout`), `login-links`, `devices*`, `signins*`, `push*`,
-  `settings*` and `worktree-setup/proposal*` (an agent's proposal is for the machine's own browsers; the
+  `settings*`, `dispatch*` (the dispatcher's settings are the machine's own user's, Job dispatcher in agents.md)
+  and `worktree-setup/proposal*` (an agent's proposal is for the machine's own browsers; the
   setup itself and its logs are a full client's) answer 403 `machine_forbidden` before any handler,
   whatever the role and origin (cleaned path, `machineForbidden(p, a)`, run after the role and origin are
   read). Of a job (`/api/mux/jobs/{id}/...`, see Dialog delegation): `finish` only from the other
   Termote's CLI (`originCLIAuth`: full role, origin `socket`), `finish/env` and `grants*` only from a
   full browser signed in there (`signedInBrowserOrigin`: `password` or `device`), any other
-  `finish/*` never, else 403 `machine_forbidden` (`TestMachineForbiddenJobRoutesByOrigin`,
+  `finish/*` and `run`/`run/*` (approving a job's run, Job dispatcher) never, else 403 `machine_forbidden` (`TestMachineForbiddenJobRoutesByOrigin`,
   `TestBridgeAuthForbidsByOrigin`); their handlers check the same (`canGrant`, which is false for the
   CLI's socket and every origin but a signed-in browser, `TestJobGrantsOverTheBridgeByHandler`), and
   the job list's `canGrant` says it. A machine run with `--web=false` has no browser of its own, so its

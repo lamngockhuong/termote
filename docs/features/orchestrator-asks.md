@@ -28,7 +28,7 @@ is [orchestrator-jobs](orchestrator-jobs.md), and the rest of the CLI is
 | `termote agents ask add --job <id> --review <path>...`                 | The orchestrator or the job's agent           | `server/cli_agents_ask.go`, `server/ask_review_files.go` (`checkReviewFiles`)       |
 | `GET /api/mux/asks/{id}/files/content\|raw?path=`                      | A full device of this server                  | A review's files, read only, `server/ask_review_files.go` (`askFileRead`)           |
 | The deliverer, every 15 s                                              | The server                                    | Types the answers still on their way, `server/ask_deliver.go` (`runAskDeliverer`)   |
-| `termote agents wait --mine`                                           | The orchestrator                              | Reports answers and dismissals from the PWA, `server/cli_agents_jobs.go:1262-1278`  |
+| `termote agents wait --mine`                                           | The orchestrator                              | Reports answers and dismissals from the PWA, `server/cli_agents_jobs.go:1265-1281`  |
 | Overview, Plan tab, "Waiting on you" section                           | A full or view-only device                    | `pwa/src/components/overview-jobs.tsx:477`; see [agent-overview](agent-overview.md) |
 | The orchestrator's chat, above the message box                         | A full device                                 | `pwa/src/components/chat-asks.tsx:25-32`; see [chat-view](chat-view.md)             |
 | Count on the overview button (sidebar; a dot on the phone's view menu) | Any device                                    | `pwa/src/components/overview-button.tsx:47`                                         |
@@ -95,9 +95,17 @@ is [orchestrator-jobs](orchestrator-jobs.md), and the rest of the CLI is
 - Termote records the answer first (`delivery: pending`), then types it into the asker's input box after
   checking under the pane's lock that the same agent still runs there (`server/ask_deliver.go`,
   `typeAskDelivery`). The line names the question and where the answer came from: `Qn answered in the PWA:
-  <text>`, `Qn answered in the PWA (choice k): <label>`, for a review `Qn answered in the PWA: approved` or
-  `... changes requested: <note>`; `over the CLI` instead of `in the PWA` when a command answered
-  (`server/ask_deliver.go`, `askDeliveryMessage`).
+  <text>`, `Qn answered in the PWA (choice k): <label>`; `over the CLI` instead of `in the PWA` when a
+  command answered (`server/ask_deliver.go`, `askDeliveryMessage`). A review's line never holds the answer:
+  `Qn was answered in the PWA; run termote agents ask close Qn`, and `ask close` prints it from the ledger
+  (`Qn was already answered (pwa): approved` or `... changes requested: <note>`), so a line another process
+  types into the box cannot pass for an approval (`reviewVerdict`).
+- A review approves the files as they were asked: `ask add --review` keeps the SHA-256 of each, and an answer
+  is refused with `409 review_files_changed` and the changed files when one changed, went or cannot be read
+  since (`server/ask_review_files.go`, `changedReviewFiles`). The card names them and reads the open file
+  again (`pwa/src/components/overview-asks.tsx`). The refusal reaches only the browser: the user
+  dismisses the card, which `wait --mine` reports to the agent, and tells it to ask again about the new
+  version.
 - When the box holds a draft, the agent shows a dialog or is gone, the answer stays recorded and the card
   says it is kept (`pwa/src/components/overview-asks.tsx`); the deliverer types it once the agent is at
   rest, backing off 1, 2, 4 and 8 minutes after a failure and giving up after 5
@@ -136,9 +144,9 @@ is [orchestrator-jobs](orchestrator-jobs.md), and the rest of the CLI is
 - While an answer from the PWA is being typed, a close is refused as busy; the command retries 10 times,
   500 ms apart (`server/cli_agents_ask.go:28-33`, `server/cli_agents_ask.go:248-259`).
 - `wait --mine` ends on an answer or a dismissal from the PWA, prints `Qn answered in the PWA: <answer>`,
-  and marks it reported so the next wait does not print it again (`server/cli_agents_ask.go:278-317`).
+  and marks it reported so the next wait does not print it again (`server/cli_agents_ask.go:278-319`).
   A wait that ends without one names the questions still open as `open: Q1 Q2`
-  (`server/cli_agents_ask.go:321-325`).
+  (`server/cli_agents_ask.go:384-390`).
 
 ### Two people at once
 
@@ -202,7 +210,7 @@ repin to a new agent makes it `pending` again (`server/ask_store.go`, `finishDel
 ## Data touched
 
 - The job ledger file `jobs.json`, fields `asks` and `askSeq`, under the same lock as the jobs
-  (`server/job_store.go:203-210`); an ask's `kind`, `files`, `note`, `answeredVia`, `delivery`,
+  (`server/job_store.go:207-214`); an ask's `kind`, `files`, `note`, `answeredVia`, `delivery`,
   `delivering`, `deliveryTries`, `deliveryNext` and `deliveryError`. The file `ask-delivery` beside it
   records when this ledger first recorded deliveries, so an answer an older Termote's rewrite stripped
   of `delivery` is typed in again (`server/ask_store.go`, `recoverDeliveries`).
@@ -210,7 +218,7 @@ repin to a new agent makes it `pending` again (`server/ask_store.go`, `finishDel
 - Pruning on every write: questions unchanged for 30 days go; once every job of an orchestrator is
   finished, its answered and dismissed questions go (except an unreported answer from the PWA) and its open
   questions about a job; an open question about no job, or about a machine's job, stays
-  (`server/ask_store.go:125-164`, `server/job_store.go:49`, `server/job_store.go:472-475`).
+  (`server/ask_store.go:125-164`, `server/job_store.go:53`, `server/job_store.go:476-479`).
 - Audit lines `ask_added` (with `kind` and the number of `files` for a review), `ask_closed`,
   `ask_answered`, `ask_dismissed`, `ask_delivered`, `ask_undeliverable`, `job_agent_rebound`, never the
   text
@@ -228,12 +236,12 @@ repin to a new agent makes it `pending` again (`server/ask_store.go`, `finishDel
 - Questions are not refused by caller process: any program of the user can name the orchestrator's pane,
   which is why the card shows the pane that asked (`server/ask_routes.go:201-202`).
 - The CLI's `ask list` reads only this server's questions; a machine's part of `wait --mine` reports none
-  (`server/cli_agents_jobs.go:1263-1270`).
+  (`server/cli_agents_jobs.go:1266-1273`).
 
 ## Open questions
 
 - An older Termote that writes `jobs.json` drops `asks` and `askSeq`, so ids restart at Q1 after a
-  downgrade (`server/job_store.go:203-205`); the user doc says ids "stay the same after ... the server
+  downgrade (`server/job_store.go:207-209`); the user doc says ids "stay the same after ... the server
   restarts" (`website/src/content/docs/usage/orchestrator.mdx:241-242`) without that limit. Should it say
   so? Who answers: Lam Ngoc Khuong.
 - A question dismissed because its machine was removed records `answeredBy: server`

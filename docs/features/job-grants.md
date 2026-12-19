@@ -28,10 +28,10 @@ reason `option`, so such a dialog is never answered (`server/agent_delegate_rule
 | ----------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Job details > Grants sheet ("Give a grant")     | A browser signed in with the password or device | `pwa/src/components/job-grant-sheet.tsx:97`, kinds at `pwa/src/components/job-grant-sheet.tsx:286-298` (ci and review only when `ciAvailable`) |
 | Revoke button on a grant (sheet or job details) | Same                                            | `pwa/src/components/job-grant-sheet.tsx:248-255`, `pwa/src/components/job-detail.tsx:491`                                                      |
-| `POST /api/mux/jobs/{id}/grants`                | Same, through the API                           | `server/job_routes.go:192`                                                                                                                     |
-| `DELETE /api/mux/jobs/{id}/grants/{gid}`        | Same, through the API                           | `server/job_routes.go:193`                                                                                                                     |
+| `POST /api/mux/jobs/{id}/grants`                | Same, through the API                           | `server/job_routes.go:206`                                                                                                                     |
+| `DELETE /api/mux/jobs/{id}/grants/{gid}`        | Same, through the API                           | `server/job_routes.go:207`                                                                                                                     |
 | `termote agents answer <pane> --delegated`      | The orchestrator agent (local socket)           | `server/cli_agents.go:1507-1508`                                                                                                               |
-| Server start                                    | Nobody                                          | Revokes bash grants the rules no longer accept (`server/job_store.go:262`)                                                                     |
+| Server start                                    | Nobody                                          | Revokes bash grants the rules no longer accept (`server/job_store.go:282`)                                                                     |
 
 ## Behaviour
 
@@ -74,14 +74,14 @@ reason `option`, so such a dialog is never answered (`server/agent_delegate_rule
   revoking an already revoked grant changes no grant, but the audit line is still written and the
   answer is 200 (`server/job_grants.go:126-145`).
 - Every grant of a job ends when the job gets another agent or is finished, logged with reason
-  `agent_changed` or `job_finished` (`server/job_routes.go:374-389`, `server/job_routes.go:398-402`,
-  `server/job_routes.go:438-465`, `server/job_finish.go:767-787` for `job finish`), and when an unfinished job is removed (`job_removed`,
-  `server/job_routes.go:291`).
+  `agent_changed` or `job_finished` (`server/job_routes.go:375-390`, `server/job_routes.go:399-403`,
+  `server/job_routes.go:439-466`, `server/job_finish.go:767-787` for `job finish`), and when an unfinished job is removed (`job_removed`,
+  `server/job_routes.go:292`).
 - A grant is in force only while not revoked, the job unfinished, the job's agent the one it was
   pinned to, a bash prefix still accepted by the rules, and before it expires
   (`server/agent_delegate.go:197-206`). Expiry changes nothing stored; it is checked at each use.
 - When the job ledger opens, every unexpired bash grant the rules refuse is revoked with reason
-  `rules_changed`, `by=server` (`server/job_store.go:266-310`).
+  `rules_changed`, `by=server` (`server/job_store.go:270-314`).
 
 ### Answering a dialog under a grant (`answer --delegated`)
 
@@ -145,7 +145,7 @@ for the machine to decide (`docs/security-invariants/agents.md:1373-1377`).
 | CLI (local socket, or `originCLI` from another Termote) | Answer `--delegated`   | Give or revoke a grant: 403 `grant_pwa_only` (`server/job_grants.go:52-53`, `server/job_grants.go:106-109`)                    |
 | Basic auth, no sign-in                                  | Nothing here           | Answer `--delegated` (400 `invalid_request`, `server/agent_input.go:1474-1479`); give or revoke a grant (403 `grant_pwa_only`) |
 
-The job list tells the PWA `canGrant` for the request (`server/job_routes.go:1065`), and the sheet
+The job list tells the PWA `canGrant` for the request (`server/job_routes.go:1066`), and the sheet
 gives only when it is true, the job is unfinished and has an agent
 (`pwa/src/components/job-grant-sheet.tsx:97`).
 

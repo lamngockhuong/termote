@@ -53,6 +53,8 @@ export default {
   'settings.cluster.connections': 'Connections',
   'settings.keywords.claudeQuestions':
     'hook, AskUserQuestion, settings.json, answer',
+  'settings.keywords.automation':
+    'automation dispatcher run approve start jobs queue gate cpu memory plan limits',
   'settings.group.appearance': 'Appearance',
   'settings.group.keyboard': 'Keyboard',
   'settings.group.shortcuts': 'Shortcuts',
@@ -451,6 +453,35 @@ export default {
     'This changes the files on {machine}, the machine open now.',
   'settings.planLimitsStatuslineConfirm.confirm': 'Change settings.json',
   'settings.group.claudeQuestions': 'Claude Code questions',
+  'settings.group.automation': 'Automation',
+  'settings.dispatch': 'Start approved jobs on their own',
+  'settings.dispatchDesc':
+    'Termote starts the agent of each job whose run you approved, one at a time, while the machine has room. Off by default.',
+  'settings.dispatch.browserOnly':
+    'Only a browser signed in to this server changes these',
+  'settings.dispatch.maxWorking': 'Job agents working at once',
+  'settings.dispatch.cpu': 'Below CPU %',
+  'settings.dispatch.memory': 'Below memory %',
+  'settings.dispatch.plan': 'Below plan limit %',
+  'settings.dispatch.save': 'Save',
+  'settings.dispatch.saved': 'Saved',
+  'settings.dispatch.failed': 'Could not save',
+  'settings.dispatch.nativeOnly':
+    'Automation runs on a native server only, not in a container',
+  'settings.dispatch.gate.open':
+    'The machine has room: the next approved job may start',
+  'settings.dispatch.gate.closed': 'No job starts now',
+  'settings.dispatch.gate.off': 'Off: no job starts on its own',
+  'settings.dispatch.gate.unmeasured':
+    "The gate cannot measure the machine's load: no job starts",
+  'settings.dispatch.gate.cpu': 'Waiting: CPU is at {cpu}%',
+  'settings.dispatch.gate.memory': 'Waiting: memory is at {mem}%',
+  'settings.dispatch.gate.working': 'Waiting: {working} job agents are working',
+  'settings.dispatch.gate.plan': 'Waiting: a plan limit is at {plan}%',
+  'settings.dispatch.planUnknown':
+    'No plan limits reading: they are not checked before a start',
+  'settings.dispatch.planStale':
+    'The plan limits reading is old; Termote reads them again before a start when it can',
   'settings.claudeHook': 'Answer questions in Termote',
   'settings.claudeHookDesc':
     'Claude Code hands each question to Termote as data, so its card shows it whole however the terminal draws it. Permission dialogs are still read from the screen.',
@@ -1260,6 +1291,7 @@ export default {
   'settings.alertWebhook.jobCiFailed': 'Checks failed',
   'settings.alertWebhook.jobMerged': 'Pull requests merged',
   'settings.alertWebhook.jobPrReview': 'New review on a pull request',
+  'settings.alertWebhook.jobDispatchFailed': 'Termote could not start a job',
   'settings.alertWebhook.link': 'Link to the pane',
   'settings.alertWebhook.offTitle': 'Stop sending alerts?',
   'settings.alertWebhook.offBody':

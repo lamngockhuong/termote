@@ -27,8 +27,15 @@ type Loaded =
 // leads nowhere),
 // an image as itself, any other text as it is. On a machine's page they are
 // only named: the machine proxy never forwards their reads, so they open in
-// that machine's own Termote.
-export function ReviewAskFiles({ ask }: { ask: Ask }) {
+// that machine's own Termote. reload: a new value reads the open file
+// again (the server said it changed since the ask).
+export function ReviewAskFiles({
+  ask,
+  reload = 0,
+}: {
+  ask: Ask
+  reload?: number
+}) {
   const { t } = useT()
   const ids = useId()
   const files = ask.files ?? []
@@ -38,6 +45,12 @@ export function ReviewAskFiles({ ask }: { ask: Ask }) {
   // message instead of a broken picture, until a file is opened again.
   const [brokenImage, setBrokenImage] = useState<string | null>(null)
 
+  // A file the server said changed is tried again, a refused image too.
+  useEffect(() => {
+    if (reload) setBrokenImage(null)
+  }, [reload])
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload re-reads the open file the server said changed
   useEffect(() => {
     if (!open || isImagePath(open)) return
     let live = true
@@ -65,7 +78,7 @@ export function ReviewAskFiles({ ask }: { ask: Ask }) {
     return () => {
       live = false
     }
-  }, [ask.id, open, t])
+  }, [ask.id, open, t, reload])
 
   if (files.length === 0) return null
   if (currentMachine())
@@ -129,6 +142,7 @@ export function ReviewAskFiles({ ask }: { ask: Ask }) {
             </p>
           ) : isImagePath(open) ? (
             <img
+              key={reload}
               src={askFileRawUrl(ask.id, open)}
               alt={visibleUnsafe(open)}
               onError={() => setBrokenImage(open)}

@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -90,6 +91,10 @@ type jobView struct {
 	// IssueLine: the sentence an agent started for the job gets first
 	// (issueLine), derived from Issue, never kept.
 	IssueLine string `json:"issueLine,omitempty"`
+	// RunView: whether the job's run is approved now, the digest an
+	// approval names and what keeps Termote from starting it (job_run.go);
+	// the prompt it sends is IssueLine, a blank line and Prompt.
+	RunView *runView `json:"runView,omitempty"`
 	// Owners: the panes here that started and made the job (job_owner.go),
 	// resolved from the snapshot; a view-only client never reads them.
 	Owners []jobOwner `json:"owners,omitempty"`
@@ -161,7 +166,10 @@ type jobInput struct {
 	RemovePRs []int `json:"removePrs"`
 	// Issue: absent keeps it, null clears it, a number makes the job that
 	// issue of its workspace's repository (job_issue.go).
-	Issue   json.RawMessage `json:"issue"`
+	Issue json.RawMessage `json:"issue"`
+	// Run: absent keeps the job's run configuration, null clears it, an
+	// object proposes it (job_run.go); never its approval.
+	Run     json.RawMessage `json:"run"`
 	Updated string          `json:"updated"`
 	// NoEvict, on a create: refuse it (too_many_jobs) rather than drop the
 	// oldest finished job when the ledger is full; job import sends it.
@@ -197,6 +205,8 @@ func (a *agentAPI) registerJobRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/mux/jobs/{id}/finish/env", a.handleFinishEnv)
 	mux.HandleFunc("/api/mux/jobs/{id}/grants", a.handleGrants)
 	mux.HandleFunc("/api/mux/jobs/{id}/grants/{gid}", a.handleGrants)
+	mux.HandleFunc("/api/mux/jobs/{id}/run/{op}", a.handleJobRun)
+	mux.HandleFunc("/api/mux/dispatch", a.handleDispatch)
 	mux.HandleFunc(remoteJobsRoute, a.handleRemoteJobs)
 	a.registerAskRoutes(mux)
 }
@@ -347,6 +357,15 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 		writeJobError(w, err)
 		return
 	}
+	run, clearRun, err := parseRunInput(in.Run)
+	if err != nil {
+		writeJobError(w, err)
+		return
+	}
+	if (run != nil || clearRun) && (in.Pane != nil || in.Worktree != nil) {
+		writeJobError(w, errRunBound)
+		return
+	}
 	base := a.readMark(agent)
 	snap, repos := a.jobAnchors()
 	// The grants this change ends, by reason, logged once it is written.
@@ -356,7 +375,20 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 		before := j.Workspace
 		orig := j.clone()
 		defer func() { a.anchorJob(j, before, snap, repos) }()
+		// Termote starting its agent gives it one: no other is bound, and
+		// nothing it starts from changes under it.
+		if j.leasing() {
+			// Ending the job is the user's way out of a start waiting on a
+			// dialog: the lease goes, its tab and agent are left to them.
+			if in.State == nil || !jobFinished(*in.State) || in.Pane != nil || run != nil || clearRun {
+				return errJobDispatching
+			}
+			j.Dispatch.Lease = nil
+		}
 		if err := applyJobInput(j, in); err != nil {
+			return err
+		}
+		if err := applyRunInput(j, run, clearRun); err != nil {
 			return err
 		}
 		if err := a.applyJobOrder(list, j, order); err != nil {
@@ -607,6 +639,10 @@ func (a *agentAPI) newJob(r *http.Request, in jobInput) (job, error) {
 	if err := applyJobInput(&j, in); err != nil {
 		return job{}, err
 	}
+	run, _, err := parseRunInput(in.Run)
+	if err != nil {
+		return job{}, err
+	}
 	order, err := validJobOrder("", in)
 	if err != nil {
 		return job{}, err
@@ -654,6 +690,11 @@ func (a *agentAPI) newJob(r *http.Request, in jobInput) (job, error) {
 		j.Issue = &issue
 		if in.Title == nil {
 			j.Title = issueJobTitle(issue)
+		}
+	}
+	if run != nil {
+		if err := applyRunInput(&j, run, false); err != nil {
+			return job{}, err
 		}
 	}
 	snap, repos := a.jobAnchors()
@@ -1160,6 +1201,7 @@ func (a *agentAPI) jobViewOf(f jobFile, j job, live jobLive) jobView {
 	if j.Issue != nil {
 		v.IssueLine = issueLine(*j.Issue)
 	}
+	v.RunView = a.runViewOf(j)
 	return v
 }
 
@@ -1272,8 +1314,28 @@ func dirInTree(tree, dir string) bool {
 
 // decodeJobBody reads a JSON body of at most jobBody bytes into v.
 func decodeJobBody(w http.ResponseWriter, r *http.Request, v any) bool {
+	return decodeJobBodyAs(w, r, v, false)
+}
+
+// decodeJobBodyOnly is decodeJobBody for a body that must be one JSON
+// value with nothing after it but whitespace: the limit covers it whole.
+func decodeJobBodyOnly(w http.ResponseWriter, r *http.Request, v any) bool {
+	return decodeJobBodyAs(w, r, v, true)
+}
+
+func decodeJobBodyAs(w http.ResponseWriter, r *http.Request, v any, only bool) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, jobBody)
-	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+	dec := json.NewDecoder(r.Body)
+	err := dec.Decode(v)
+	if err == nil && only {
+		if rest := dec.Decode(&struct{}{}); rest != io.EOF {
+			err = rest
+			if err == nil {
+				err = errors.New("more than one JSON value")
+			}
+		}
+	}
+	if err != nil {
 		if errors.As(err, new(*http.MaxBytesError)) {
 			writeJobError(w, errJobsTooLarge)
 		} else {
@@ -1290,6 +1352,7 @@ func writeJobError(w http.ResponseWriter, err error) {
 	var (
 		conflict *jobConflict
 		askErr   *askError
+		changed  *reviewFilesChanged
 		ce       *codedError
 	)
 	body := map[string]any{}
@@ -1301,6 +1364,9 @@ func writeJobError(w http.ResponseWriter, err error) {
 	case errors.As(err, &askErr):
 		body["code"], body["error"], status = askErr.code, askErr.msg, askErr.status
 		body["ask"] = askErr.ask
+	case errors.As(err, &changed):
+		body["code"], body["error"], status = changed.code, changed.msg, changed.status
+		body["files"] = changed.files
 	case errors.As(err, &ce):
 		body["code"], body["error"], status = ce.code, ce.msg, ce.status
 	default:

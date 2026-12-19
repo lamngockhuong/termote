@@ -293,11 +293,13 @@ func (c *cli) agentsAskClose(args []string) error {
 			if q.State == askDismissed {
 				fmt.Fprintf(c.out, "%s was dismissed %s: the user chose not to answer it\n", id, askDismissedWhere(q.ask))
 			} else {
-				answer := q.Answer
-				if q.Note != "" {
-					answer += ": " + q.Note
+				// A review's verdict and note are read here only (its typed
+				// line carries neither): the whole note, on one line.
+				answer := clipLine(q.Answer, 300)
+				if q.Kind == askReview {
+					answer = strings.Join(strings.Fields(cleanOut(reviewVerdict(q.ask))), " ")
 				}
-				fmt.Fprintf(c.out, "%s was already answered (%s): %s\n", id, askAnsweredFrom(q.ask), dash(clipLine(answer, 300)))
+				fmt.Fprintf(c.out, "%s was already answered (%s): %s\n", id, askAnsweredFrom(q.ask), dash(answer))
 			}
 			return nil
 		}

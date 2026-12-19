@@ -54,8 +54,9 @@ type askDelivery struct {
 }
 
 // askDeliveryMessage is what the agent that asked gets: fixed English the
-// skill knows, from the ask as recorded (its choice's label, the note), and
-// where it came from: an answer from a command is never "in the PWA".
+// skill knows, from the ask as recorded (its choice's label), and where it
+// came from: an answer from a command is never "in the PWA". A review's
+// answer says only that there is one: ask close prints it.
 func askDeliveryMessage(q ask) string {
 	where := "in the PWA"
 	if q.AnsweredVia == "cli" {
@@ -65,19 +66,27 @@ func askDeliveryMessage(q ask) string {
 		return q.ID + " dismissed " + where + ": the user chose not to answer it; do not ask it again"
 	}
 	if q.Kind == askReview {
-		verdict := "approved"
-		if q.Choice == 2 {
-			verdict = "changes requested"
-		}
-		if q.Note != "" {
-			return q.ID + " answered " + where + ": " + verdict + ": " + q.Note
-		}
-		return q.ID + " answered " + where + ": " + verdict
+		// Never the verdict: any local process can type a line into the
+		// box, so the agent reads the answer from the ledger.
+		return q.ID + " was answered " + where + "; run termote agents ask close " + q.ID
 	}
 	if q.Choice > 0 {
 		return q.ID + " answered " + where + " (choice " + strconv.Itoa(q.Choice) + "): " + q.Answer
 	}
 	return q.ID + " answered " + where + ": " + q.Answer
+}
+
+// reviewVerdict is a review's answer as ask close prints it: approved or
+// changes requested, with the user's note.
+func reviewVerdict(q ask) string {
+	verdict := "approved"
+	if q.Choice == 2 {
+		verdict = "changes requested"
+	}
+	if q.Note != "" {
+		return verdict + ": " + q.Note
+	}
+	return verdict
 }
 
 // deliveryErrorCode is the code recorded for a failed try: never an OS or

@@ -553,6 +553,47 @@ describe('OverviewAsks', () => {
     })
   })
 
+  it('names the review files that changed since the ask and reads the open one again', async () => {
+    api.fetchAskFile.mockResolvedValue({ kind: 'text', text: 'v1', size: 2 })
+    await show([ask('Q1', { kind: 'review', files: ['a.txt', 'b.txt'] })])
+    await act(async () => {
+      fireEvent.click(within(card('Q1')).getByRole('button', { name: 'a.txt' }))
+    })
+    expect(screen.getByTestId('review-ask-file')).toHaveTextContent('v1')
+    api.fetchAskFile.mockResolvedValue({ kind: 'text', text: 'v2', size: 2 })
+    api.answerAsk.mockRejectedValue(
+      new RequestError(409, 'review_files_changed', 'x', {
+        files: ['a.txt', 'b.txt'],
+      }),
+    )
+    await act(async () => {
+      fireEvent.click(
+        within(card('Q1')).getByRole('button', { name: 'Approve' }),
+      )
+    })
+    expect(card('Q1')).toHaveTextContent(
+      'These files changed since the agent asked: a.txt, b.txt',
+    )
+    expect(api.fetchAskFile).toHaveBeenCalledTimes(2)
+    expect(screen.getByTestId('review-ask-file')).toHaveTextContent('v2')
+    // Still open, and answerable again
+    expect(
+      within(card('Q1')).getByRole('button', { name: 'Approve' }),
+    ).toBeEnabled()
+    // A refusal without the list still says so
+    api.answerAsk.mockRejectedValue(
+      new RequestError(409, 'review_files_changed', 'x'),
+    )
+    await act(async () => {
+      fireEvent.click(
+        within(card('Q1')).getByRole('button', { name: 'Approve' }),
+      )
+    })
+    expect(card('Q1')).toHaveTextContent(
+      'Files of this review changed since the agent asked: read them again',
+    )
+  })
+
   it('dismisses an ask after a confirmation on its card', async () => {
     await show([ask('Q1'), ask('Q2')])
     let done = (_v: unknown) => {}

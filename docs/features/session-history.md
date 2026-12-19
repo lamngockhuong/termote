@@ -123,17 +123,17 @@ Sources: `server/agent_resume.go:171-180`, `server/agent_history_opencode.go:307
 
 - **The folder.** The command runs in the folder the session ran in, while that folder still exists
   inside the root, otherwise in the root (`server/agent_resume.go:197-209`). A new tab opens in that folder itself, with no
-  `cd` typed (`server/agent_resume.go:356-360`, `server/agent_resume.go:384`). "Here" puts a `cd` in front, in
+  `cd` typed (`server/agent_resume.go:361-363`, `server/agent_resume.go:389`). "Here" puts a `cd` in front, in
   the shell's own syntax (fish, PowerShell, others), only when the pane is in another folder
-  (`server/agent_resume.go:190-194`, `server/agent_resume.go:482-485`).
+  (`server/agent_resume.go:190-194`, `server/agent_resume.go:487-490`).
 - **In a new tab.** A tab opens in the pane's group at that folder, named after the title cut to 32
   characters (else `agent:<first 8 of id>`). Once its shell is ready, the line is typed. An unsupported
-  shell closes the tab again (`server/agent_resume.go:329-336`, `server/agent_resume.go:359-384`).
+  shell closes the tab again (`server/agent_resume.go:329-336`, `server/agent_resume.go:361-390`).
 - **Here, in a shell at its prompt.** The shell must be idle. Termote sends Ctrl+C, waits 200 ms, checks
-  again, then types the line; a busy pane answers `pane_busy` (`server/agent_resume.go:460-490`).
+  again, then types the line; a busy pane answers `pane_busy` (`server/agent_resume.go:465-495`).
 - **Here, in a running agent.** Only Claude Code and Codex, idle, of the same kind and in the same folder,
   take `/resume <id>` as a chat message. Another kind, or a fork, answers `resume_agent_kind`; another
-  folder answers `resume_agent_dir` (`server/agent_resume.go:294-297`, `server/agent_resume.go:409-448`).
+  folder answers `resume_agent_dir` (`server/agent_resume.go:294-297`, `server/agent_resume.go:414-453`).
 - **A session that already runs** is never opened a second time. The server answers `session_live` with
   that tab and pane, and the PWA marks the row as running. A fork is still allowed
   (`server/agent_resume.go:268-270`, `pwa/src/hooks/use-resume-session.ts:73-79`).
@@ -195,7 +195,7 @@ The list and the transcript refuse a cross-site page (`server/agent_history.go:2
 | Session folder not usable                                  | `invalid_root`                                         | `server/agent_resume.go:278-282`                                                                  |
 | OpenCode service does not answer a fork                    | `agent_unavailable`                                    | `server/agent_opencode_input.go:54`                                                               |
 | View-only device where Files hides the root                | `view_only`                                            | `server/agent_history.go:244-245`                                                                 |
-| "Here" in a running agent that is not idle, or has a draft | `input_not_ready`, `input_has_draft`, other send codes | `server/agent_resume.go:415-425`                                                                  |
+| "Here" in a running agent that is not idle, or has a draft | `input_not_ready`, `input_has_draft`, other send codes | `server/agent_resume.go:420-430`                                                                  |
 
 The PWA shows `errors.<code>` for each (`pwa/src/i18n/messages/en/errors.ts`, for example `:251`, `:286-291`, `:343`). The sheet's own states
 are `chat.history.loading`, `empty`, `noMatch`, `failed`, `viewOnly` and `truncated`

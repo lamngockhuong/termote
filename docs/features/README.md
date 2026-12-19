@@ -68,6 +68,7 @@ lives in the code, [key-files.md](../key-files.md); for the security rules, the
 | [Orchestrator agents CLI](orchestrator-agents-cli.md) | `termote agents`: one agent lists, reads, sends to, waits for and starts the agents in other panes.             |
 | [Orchestrator jobs](orchestrator-jobs.md)             | The job ledger the server keeps for an orchestrator: priority, order, issues, pull requests, finish.            |
 | [Orchestrator asks](orchestrator-asks.md)             | An orchestrator's questions for the user, kept with stable ids and answered or dismissed in the PWA.            |
+| [Job automation](job-automation.md)                   | Termote starting approved jobs' agents on its own, one at a time, while the machine has room.                   |
 | [Job grants](job-grants.md)                           | The user's leave, given in the PWA, for the orchestrator to answer one kind of a job agent's permission dialog. |
 
 ## Input

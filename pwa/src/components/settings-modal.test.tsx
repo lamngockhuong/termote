@@ -84,6 +84,10 @@ vi.mock('./logs-section', () => ({
 vi.mock('./skills-section', () => ({
   SkillsSection: () => <div data-testid="skills-section" />,
 }))
+// The Automation group's own tests: dispatch-settings-section.test.tsx
+vi.mock('./dispatch-settings-section', () => ({
+  DispatchSettingsSection: () => <div data-testid="dispatch-section" />,
+}))
 vi.mock('./desktop-app-section', () => ({
   DesktopAppSection: () => <div data-testid="desktop-app-section" />,
 }))
@@ -2256,6 +2260,7 @@ describe('SettingsModal for a view-only device or with devices', () => {
         'agentStart',
         'usage',
         'claudeQuestions',
+        'automation',
         'templates',
         'skills',
         '# Connections',
@@ -2327,6 +2332,18 @@ describe('SettingsModal for a view-only device or with devices', () => {
     } finally {
       startFlags.shown = true
       desktop.isDesktop.mockReturnValue(false)
+    }
+  })
+
+  it("has Automation for this server's own settings only", () => {
+    const { unmount } = renderWith({})
+    fireEvent.click(screen.getByRole('button', { name: 'Automation' }))
+    expect(screen.getByTestId('dispatch-section')).toBeInTheDocument()
+    unmount()
+    for (const props of [{ machine: 'pi' }, { readOnly: true }]) {
+      const { unmount: done } = renderWith(props)
+      expect(screen.queryByRole('button', { name: 'Automation' })).toBeNull()
+      done()
     }
   })
 

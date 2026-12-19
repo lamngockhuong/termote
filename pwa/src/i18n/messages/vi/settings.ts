@@ -48,6 +48,8 @@ export default {
   'settings.cluster.connections': 'Kết nối',
   'settings.keywords.claudeQuestions':
     'hook, AskUserQuestion, settings.json, trả lời',
+  'settings.keywords.automation':
+    'tự động điều phối tự chạy duyệt khởi động việc hàng đợi cổng cpu ram bộ nhớ giới hạn gói automation dispatcher',
   'settings.group.appearance': 'Giao diện',
   'settings.group.keyboard': 'Bàn phím',
   'settings.group.shortcuts': 'Phím tắt',
@@ -444,6 +446,36 @@ export default {
     'Các file này nằm trên {machine}, máy đang mở.',
   'settings.planLimitsStatuslineConfirm.confirm': 'Sửa settings.json',
   'settings.group.claudeQuestions': 'Câu hỏi của Claude Code',
+  'settings.group.automation': 'Tự động',
+  'settings.dispatch': 'Tự khởi động các việc đã duyệt',
+  'settings.dispatchDesc':
+    'Termote khởi động agent cho từng việc có cấu hình chạy bạn đã duyệt, mỗi lần một việc, khi máy còn sức. Mặc định tắt.',
+  'settings.dispatch.browserOnly':
+    'Chỉ trình duyệt đã đăng nhập vào máy chủ này mới đổi được các mục này',
+  'settings.dispatch.maxWorking': 'Số agent của việc chạy cùng lúc',
+  'settings.dispatch.cpu': 'CPU dưới %',
+  'settings.dispatch.memory': 'Bộ nhớ dưới %',
+  'settings.dispatch.plan': 'Giới hạn gói dưới %',
+  'settings.dispatch.save': 'Lưu',
+  'settings.dispatch.saved': 'Đã lưu',
+  'settings.dispatch.failed': 'Không lưu được',
+  'settings.dispatch.nativeOnly':
+    'Chỉ server chạy native mới tự khởi động việc, server trong container thì không',
+  'settings.dispatch.gate.open':
+    'Máy còn sức: việc đã duyệt tiếp theo có thể khởi động',
+  'settings.dispatch.gate.closed': 'Lúc này không việc nào khởi động',
+  'settings.dispatch.gate.off': 'Đang tắt: không việc nào tự khởi động',
+  'settings.dispatch.gate.unmeasured':
+    'Cổng nhận không đo được tải của máy: không việc nào khởi động',
+  'settings.dispatch.gate.cpu': 'Đang chờ: CPU đang ở {cpu}%',
+  'settings.dispatch.gate.memory': 'Đang chờ: bộ nhớ đang ở {mem}%',
+  'settings.dispatch.gate.working':
+    'Đang chờ: {working} agent của việc đang làm',
+  'settings.dispatch.gate.plan': 'Đang chờ: một giới hạn gói đang ở {plan}%',
+  'settings.dispatch.planUnknown':
+    'Chưa có số đọc giới hạn gói: không kiểm tra trước khi khởi động',
+  'settings.dispatch.planStale':
+    'Số đọc giới hạn gói đã cũ; Termote sẽ đọc lại trước khi khởi động nếu được',
   'settings.claudeHook': 'Trả lời câu hỏi ngay trong Termote',
   'settings.claudeHookDesc':
     'Claude Code gửi thẳng từng câu hỏi cho Termote dưới dạng dữ liệu, nên thẻ luôn hiện đủ câu hỏi, dù terminal hiển thị thế nào. Hộp thoại xin quyền vẫn được đọc từ màn hình.',
@@ -1235,6 +1267,8 @@ export default {
   'settings.alertWebhook.jobCiFailed': 'Check không đạt',
   'settings.alertWebhook.jobMerged': 'Đã merge pull request',
   'settings.alertWebhook.jobPrReview': 'Pull request có review mới',
+  'settings.alertWebhook.jobDispatchFailed':
+    'Termote không khởi động được việc',
   'settings.alertWebhook.link': 'Link tới pane',
   'settings.alertWebhook.offTitle': 'Ngừng gửi cảnh báo?',
   'settings.alertWebhook.offBody':

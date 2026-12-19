@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"os"
 	"slices"
@@ -176,5 +178,41 @@ func TestAgentStartIssueOnHerdr(t *testing.T) {
 				t.Errorf("GET %v", st)
 			}
 		})
+	}
+}
+
+// One start owns a job: a start the dispatcher holds refuses the route's,
+// and the route's keeps the dispatcher off it until its agent is bound.
+func TestShellAgentStartHoldsJob(t *testing.T) {
+	h, a, f := shellStartAPI(t)
+	f.shell = "bash"
+	a.dispatch = newDispatcher("")
+	id := withStartJob(t, a, nil, "todo")
+	a.dispatch.take(id)
+	if status, code, _ := postShellStartBody(t, h, `{"kind":"claude","job":"`+id+`"}`); status != http.StatusConflict || code != "job_dispatching" {
+		t.Errorf("while dispatching: %d %q", status, code)
+	}
+	if len(f.typedLines()) != 0 {
+		t.Errorf("typed %q", f.typedLines())
+	}
+	a.dispatch.done(id)
+	if status, code, _ := postShellStartBody(t, h, `{"kind":"claude","job":"`+id+`"}`); status != http.StatusOK {
+		t.Fatalf("start: %d %q", status, code)
+	}
+	if !a.dispatch.busy(id) || a.dispatch.take(id) {
+		t.Error("the dispatcher may take a job the route just started")
+	}
+}
+
+// A start whose job was ended meanwhile types nothing: checked again under
+// the pane's lock, right before the line.
+func TestStartAgentInReadyRefuses(t *testing.T) {
+	_, a, f := shellStartAPI(t)
+	f.shell = "bash"
+	ended := errJobNotTodo
+	_, err := a.startAgentIn(context.Background(), startCall{paneID: shellStartPane, kind: "claude", viaShell: true,
+		ready: func() error { return ended }})
+	if !errors.Is(err, ended) || len(f.typedLines()) != 0 {
+		t.Errorf("err %v typed %q", err, f.typedLines())
 	}
 }

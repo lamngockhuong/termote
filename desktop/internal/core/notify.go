@@ -244,6 +244,7 @@ var texts = map[string]map[string]string{
 		"jobCIFailed":   "Checks failed",
 		"jobMerged":     "Pull requests merged",
 		"jobPRReview":   "New review on a pull request",
+		"jobDispatch":   "Termote could not start a job's agent",
 		"jobOther":      "A job of the plan needs a look",
 	},
 	"vi": {
@@ -257,6 +258,7 @@ var texts = map[string]map[string]string{
 		"jobCIFailed":   "Có check không đạt",
 		"jobMerged":     "Đã merge mọi pull request",
 		"jobPRReview":   "Pull request có review mới",
+		"jobDispatch":   "Termote không khởi động được agent của việc",
 		"jobOther":      "Một việc trong kế hoạch cần bạn xem",
 	},
 }
@@ -264,10 +266,11 @@ var texts = map[string]map[string]string{
 var (
 	machineIDRe = regexp.MustCompile(`^[0-9a-f]{16}$`)
 	jobHeads    = map[string]string{
-		"job_review":    "jobReview",
-		"job_ci_failed": "jobCIFailed",
-		"job_merged":    "jobMerged",
-		"job_pr_review": "jobPRReview",
+		"job_review":          "jobReview",
+		"job_ci_failed":       "jobCIFailed",
+		"job_merged":          "jobMerged",
+		"job_pr_review":       "jobPRReview",
+		"job_dispatch_failed": "jobDispatch",
 	}
 )
 

@@ -537,8 +537,9 @@ orchestrator.
 - [ ] **Dismiss** types `Q1 dismissed in the PWA: ...` the same way; `agents wait --mine` reports it
       once
 - [ ] `ask add --job <id> --review <file>` for a job with a worktree: the card lists the file, opens it
-      read only, and **Request changes** with a note types `Q1 answered in the PWA: changes requested:
-      <note>`; a job to do with an open question shows **Waits on you** and `start --job` refuses it
+      read only, and **Request changes** with a note types `Q1 was answered in the PWA; run termote
+      agents ask close Q1`, whose output is `changes requested: <note>`; editing the file before
+      answering makes the card name it as changed and show it again; a job to do with an open question shows **Waits on you** and `start --job` refuses it
 - [ ] A view-only device sees how many questions wait and their ids, never their text
 - [ ] A machine open through Machines shows its Plan tab; its questions are answered and dismissed
       from there

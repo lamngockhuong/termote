@@ -10,11 +10,14 @@ import {
   dismissFinishEnv,
   fetchAskFile,
   fetchAsks,
+  fetchDispatch,
   fetchJobs,
   jobCI,
+  jobRunAction,
   listJobIssues,
   RequestError,
   revokeGrant,
+  saveDispatch,
   updateJob,
 } from './use-mux-api'
 
@@ -393,6 +396,53 @@ describe('job requests', () => {
       url: '/api/mux/jobs/a1/grants/g%2F1',
       method: 'DELETE',
     })
+  })
+
+  it("approves a job's run or starts it again, on this server", async () => {
+    let sent = mockFetch({ job: JOB })
+    expect(await jobRunAction('a/1', 'approve', 'u1', 'd1')).toEqual(JOB)
+    expect(sent[0]).toEqual({
+      url: '/api/mux/jobs/a%2F1/run/approve',
+      method: 'POST',
+      body: { updated: 'u1', digest: 'd1' },
+    })
+    sent = mockFetch({ job: JOB })
+    await jobRunAction('a1', 'retry', 'u2')
+    expect(sent[0]).toEqual({
+      url: '/api/mux/jobs/a1/run/retry',
+      method: 'POST',
+      body: { updated: 'u2' },
+    })
+  })
+
+  it("reads and saves the dispatcher's settings", async () => {
+    const state = {
+      settings: {
+        enabled: true,
+        maxWorking: 2,
+        cpuPercent: 70,
+        memPercent: 80,
+        planPercent: 90,
+      },
+      gate: { enabled: true, open: true, working: 0 },
+      canGrant: true,
+    }
+    let sent = mockFetch(state)
+    expect(await fetchDispatch()).toEqual(state)
+    expect(sent[0]).toEqual({ url: '/api/mux/dispatch', method: 'GET' })
+    sent = mockFetch(state)
+    expect(await saveDispatch(state.settings)).toEqual(state)
+    expect(sent[0]).toEqual({
+      url: '/api/mux/dispatch',
+      method: 'PUT',
+      body: state.settings,
+    })
+    mockFetch({ code: 'dispatch_invalid', error: 'x' }, 400)
+    await expect(saveDispatch(state.settings)).rejects.toMatchObject({
+      code: 'dispatch_invalid',
+    })
+    mockFetch({ code: 'jobs_unavailable', error: 'x' }, 503)
+    await expect(fetchDispatch()).rejects.toBeInstanceOf(RequestError)
   })
 
   it('attaches pull requests, reads them again and sends their failures', async () => {

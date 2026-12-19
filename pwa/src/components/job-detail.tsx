@@ -12,6 +12,7 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
 import type { SessionGroup } from '../types/session'
+import { currentMachine } from '../utils/api-base'
 import { copyText } from '../utils/copy-text'
 import { formatAgo } from '../utils/format-ago'
 import { ciSetNumbers } from '../utils/job-ci'
@@ -42,6 +43,7 @@ import {
 } from './job-card'
 import { JobCISection } from './job-ci-section'
 import { JobEnvConfirmNotice } from './job-env-confirm'
+import { JobRunSection } from './job-run-section'
 import { Button, FOCUS_RING, IconButton } from './ui/button'
 import { ConfirmDialog } from './ui/confirm-dialog'
 import { WorktreeSetupLogSheet } from './worktree-setup-log-sheet'
@@ -83,6 +85,7 @@ const EVENT_WORDS: Record<string, MessageKey> = {
   workspace: 'jobs.event.workspace',
   issue: 'jobs.event.issue',
   deps: 'jobs.event.deps',
+  run: 'jobs.event.run',
 }
 
 interface Props {
@@ -317,6 +320,13 @@ export function JobDetail({
             </Button>
           )}
         </div>
+      )}
+      {job.run && (
+        <JobRunSection
+          key={job.id}
+          job={job}
+          canApprove={!!canEndGrants && currentMachine() === ''}
+        />
       )}
       {/* Two groups of fields, the job's own then where its agent works,
           with one rule between them */}

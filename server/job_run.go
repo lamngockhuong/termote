@@ -1,0 +1,485 @@
+package main
+
+import (
+	"bytes"
+	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// A job's run configuration (job.Run): how the dispatcher (job_dispatch.go)
+// starts it on its own, with no orchestrator and no client open. The CLI and
+// an agent propose it (job add|set --kind --mode --worktree --base --setup);
+// only the user approves it, from a signed-in browser of this server
+// (canGrant, never a machine's), and the approval names a digest of every
+// field a start reads: the repository's main checkout (never a workspace id,
+// which tmux numbers again), the issue, the prompt with the issue's sentence,
+// the kind, the mode, the worktree and the setup. A change to any of them
+// leaves the job unapproved. A job made by the server from an approved
+// template (schedules, pull request triggers) carries approvedFrom instead:
+// at each dispatch the job is derived again from the template as it is now
+// (deriveJob) and must match, and the template's own approval must still
+// hold. Neither approvedFrom nor an approval ever comes from a request.
+
+// jobRun is a job's run configuration.
+type jobRun struct {
+	Kind string `json:"kind"`
+	// Mode: a permission mode of the kind's (agent_start_mode.go); "" is
+	// its default.
+	Mode     string      `json:"mode,omitempty"`
+	Worktree *jobRunTree `json:"worktree,omitempty"`
+	// Setup: full runs the workspace's worktree setup in a worktree made
+	// for the job, none skips it.
+	Setup string `json:"setup,omitempty"`
+	// PostReview: for a review job made by a pull request trigger, draft
+	// (the user posts it) or post.
+	PostReview   string          `json:"postReview,omitempty"`
+	Approval     *jobRunApproval `json:"approval,omitempty"`
+	ApprovedFrom *jobRunSource   `json:"approvedFrom,omitempty"`
+}
+
+// jobRunTree is the worktree a run makes: a new branch from base, or the
+// branch's own when it exists and no base is given.
+type jobRunTree struct {
+	Branch string `json:"branch"`
+	Base   string `json:"base,omitempty"`
+}
+
+// jobRunApproval: who approved the run (as an audit line names a client),
+// when, and the digest approved.
+type jobRunApproval struct {
+	By     string    `json:"by"`
+	At     time.Time `json:"at"`
+	Digest string    `json:"digest"`
+}
+
+// jobRunSource is the approved template a server-made job came from: the
+// loop that made it (source), the template's id, the template's digest when
+// the job was made, and the parameters of that one run.
+type jobRunSource struct {
+	Source string    `json:"source"`
+	ID     string    `json:"id"`
+	Digest string    `json:"digest"`
+	Params runParams `json:"params"`
+}
+
+// runParams are what tells one run of a template from another: when it is
+// due, and a suffix for its branch (a date, a pull request's head).
+type runParams struct {
+	At     time.Time `json:"at"`
+	Suffix string    `json:"suffix,omitempty"`
+}
+
+// runTemplate is a job a schedule or a trigger makes, approved once: the
+// rule that turns it into a job (its name and version, so a server that
+// derives jobs differently never takes an old approval), and the job's
+// fields.
+type runTemplate struct {
+	Rule      string
+	Title     string
+	Prompt    string
+	Workspace string
+	Repo      string
+	Issue     *jobIssue
+	Run       jobRun
+}
+
+// runTemplateSource is a loop that keeps approved templates (phase by
+// phase: schedules, pull request triggers).
+type runTemplateSource interface {
+	runTemplate(id string) (runTemplate, bool)
+}
+
+const (
+	runSetupFull = "full"
+	runSetupNone = "none"
+)
+
+var (
+	errRunInvalid     = &codedError{"run_invalid", "invalid run configuration", http.StatusBadRequest}
+	errRunUnsupported = &codedError{"run_unsupported", "this server cannot start that agent on its own", http.StatusConflict}
+	errRunChanged     = &codedError{"run_changed", "the job's run changed since it was read: read it again", http.StatusConflict}
+	errRunNone        = &codedError{"run_none", "the job has no run configuration", http.StatusConflict}
+	errRunNoRepo      = &codedError{"run_no_repo", "a job runs on its own only in a workspace of a git repository", http.StatusConflict}
+	errRunBound       = &codedError{"run_bound", "the run of a job is set only while it waits for its first agent", http.StatusConflict}
+	errRunUserOnly    = &codedError{"run_user_only", "only you approve a run, from a browser signed in to this server", http.StatusForbidden}
+	errRunRemote      = &codedError{"run_remote", "another Termote's orchestrator made or started this job: it starts it", http.StatusConflict}
+	errRunPrompt      = &codedError{"run_prompt", "a job that runs on its own needs a prompt the CLI could send: not empty, not too long, never a shell command", http.StatusBadRequest}
+)
+
+func runInvalid(msg string) *codedError {
+	return &codedError{"run_invalid", msg, http.StatusBadRequest}
+}
+
+func (r *jobRun) clone() *jobRun {
+	if r == nil {
+		return nil
+	}
+	c := *r
+	if r.Worktree != nil {
+		w := *r.Worktree
+		c.Worktree = &w
+	}
+	if r.Approval != nil {
+		a := *r.Approval
+		c.Approval = &a
+	}
+	if r.ApprovedFrom != nil {
+		s := *r.ApprovedFrom
+		c.ApprovedFrom = &s
+	}
+	return &c
+}
+
+// jobRunInput is a proposal: kind, mode, worktree and setup. approval and
+// approvedFrom are named only to be refused.
+type jobRunInput struct {
+	Kind         string          `json:"kind"`
+	Mode         string          `json:"mode"`
+	Branch       string          `json:"branch"`
+	Base         string          `json:"base"`
+	Setup        string          `json:"setup"`
+	PostReview   string          `json:"postReview"`
+	Approval     json.RawMessage `json:"approval"`
+	ApprovedFrom json.RawMessage `json:"approvedFrom"`
+}
+
+// parseRunInput reads a request's run: null clears it (clear), absent
+// leaves it (nil, false), anything else is checked and returned without an
+// approval.
+func parseRunInput(raw json.RawMessage) (run *jobRun, clear bool, err error) {
+	if len(raw) == 0 {
+		return nil, false, nil
+	}
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return nil, true, nil
+	}
+	var in jobRunInput
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&in) != nil {
+		return nil, false, runInvalid("run is an object: kind, mode, branch, base, setup")
+	}
+	if len(in.Approval) > 0 || len(in.ApprovedFrom) > 0 {
+		return nil, false, runInvalid("only the user approves a run, in the PWA")
+	}
+	if _, ok := agentStartArgs[in.Kind]; !ok {
+		return nil, false, runInvalid("run.kind is claude, codex or opencode")
+	}
+	_, mode, err := agentModeArgs(in.Kind, in.Mode)
+	if err != nil {
+		return nil, false, runInvalid("run.mode is not a mode of that kind")
+	}
+	if mode == "default" {
+		mode = ""
+	}
+	r := &jobRun{Kind: in.Kind, Mode: mode, Setup: runSetupFull}
+	switch in.Setup {
+	case "", runSetupFull:
+	case runSetupNone:
+		r.Setup = runSetupNone
+	default:
+		return nil, false, runInvalid("run.setup is full or none")
+	}
+	switch in.PostReview {
+	case "", "draft", "post":
+		r.PostReview = in.PostReview
+	default:
+		return nil, false, runInvalid("run.postReview is draft or post")
+	}
+	switch {
+	case in.Branch == "" && in.Base != "":
+		return nil, false, runInvalid("run.base needs run.branch")
+	case in.Branch != "" && (!validBranchName(in.Branch) || !validBase(in.Base)):
+		return nil, false, runInvalid("run.branch or run.base is not a valid branch name")
+	case in.Branch != "":
+		r.Worktree = &jobRunTree{Branch: in.Branch, Base: in.Base}
+	}
+	return r, false, nil
+}
+
+// applyRunInput sets or clears j's run, as a proposal: only while it waits
+// for its first agent. A run set again drops any approval.
+func applyRunInput(j *job, run *jobRun, clear bool) error {
+	if run == nil && !clear {
+		return nil
+	}
+	if j.State != "todo" || j.Agent != nil || j.Worktree != nil {
+		return errRunBound
+	}
+	if clear {
+		j.Run = nil
+		return nil
+	}
+	if j.Run != nil && j.Run.ApprovedFrom != nil {
+		// A server-made job's run is its template's.
+		return errRunBound
+	}
+	j.Run = run
+	return nil
+}
+
+// runPrompt is the prompt the dispatcher sends: the issue's sentence first.
+func runPrompt(j job) string {
+	if j.Issue == nil {
+		return j.Prompt
+	}
+	return withIssueLine(issueLine(*j.Issue), j.Prompt)
+}
+
+// runDigest is the digest of every field of j a dispatched start reads; ""
+// without a run.
+func runDigest(j job) string {
+	if j.Run == nil {
+		return ""
+	}
+	issue := ""
+	if j.Issue != nil {
+		issue = j.Issue.Repo + "#" + strconv.Itoa(j.Issue.Number)
+	}
+	tree := jobRunTree{}
+	if j.Run.Worktree != nil {
+		tree = *j.Run.Worktree
+	}
+	b, _ := json.Marshal(struct {
+		V          int        `json:"v"`
+		Repo       string     `json:"repo"`
+		Issue      string     `json:"issue"`
+		Prompt     string     `json:"prompt"`
+		Kind       string     `json:"kind"`
+		Mode       string     `json:"mode"`
+		Tree       jobRunTree `json:"tree"`
+		Setup      string     `json:"setup"`
+		PostReview string     `json:"postReview"`
+	}{1, j.Repo, issue, runPrompt(j), j.Run.Kind, j.Run.Mode, tree, j.Run.Setup, j.Run.PostReview})
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
+
+// templateDigest is the digest a template's approval names: its rule and
+// the fields of every job it makes.
+func templateDigest(t runTemplate) string {
+	j := deriveJob(t, runParams{})
+	sum := sha256.Sum256([]byte(t.Rule + "\x00" + t.Title + "\x00" + t.Workspace + "\x00" + runDigest(j)))
+	return hex.EncodeToString(sum[:])
+}
+
+// deriveJob is the job template t makes for one run (p): a pure function,
+// computed again at each dispatch of that job and compared with it.
+func deriveJob(t runTemplate, p runParams) job {
+	run := t.Run.clone()
+	if run == nil {
+		run = &jobRun{}
+	}
+	run.Approval, run.ApprovedFrom = nil, nil
+	if run.Worktree != nil && p.Suffix != "" {
+		run.Worktree.Branch += "-" + p.Suffix
+	}
+	j := job{Title: t.Title, Prompt: t.Prompt, State: "todo", Workspace: t.Workspace, Repo: t.Repo, Run: run}
+	if t.Issue != nil {
+		i := *t.Issue
+		j.Issue = &i
+	}
+	return j
+}
+
+// runApproved: j's run is approved as it is now. A server-made job is
+// checked against its template (derivedApproved) by the dispatcher.
+func runApproved(j job) bool {
+	return j.Run != nil && j.Run.ApprovedFrom == nil && j.Run.Approval != nil && j.Run.Approval.Digest == runDigest(j)
+}
+
+// derivedApproved: server-made job j matches the job its template, as
+// approved now, makes for its run.
+func derivedApproved(sources map[string]runTemplateSource, j job) bool {
+	if j.Run == nil || j.Run.ApprovedFrom == nil {
+		return false
+	}
+	from := j.Run.ApprovedFrom
+	src := sources[from.Source]
+	if src == nil {
+		return false
+	}
+	t, ok := src.runTemplate(from.ID)
+	if !ok || t.Run.Approval == nil {
+		return false
+	}
+	digest := templateDigest(t)
+	if t.Run.Approval.Digest != digest || from.Digest != digest {
+		return false
+	}
+	want := deriveJob(t, from.Params)
+	want.Run.ApprovedFrom = from
+	return want.Title == j.Title && want.Workspace == j.Workspace && runDigest(want) == runDigest(j)
+}
+
+// createDerived adds the job template t of source makes for run p, with its
+// approvedFrom: only the server's own loops call it.
+func (s *jobStore) createDerived(t runTemplate, source, id string, p runParams) (job, error) {
+	if t.Run.Approval == nil || t.Run.Approval.Digest != templateDigest(t) {
+		return job{}, errRunNone
+	}
+	j := deriveJob(t, p)
+	j.CreatedBy = source + ":" + id
+	j.Run.ApprovedFrom = &jobRunSource{Source: source, ID: id, Digest: t.Run.Approval.Digest, Params: p}
+	return s.create(j)
+}
+
+// checkRunStartable is what an approval checks of j as it is, beyond the
+// digest: a repository, a prompt the CLI could send, and a backend that can
+// start the kind.
+func (a *agentAPI) checkRunStartable(j job) error {
+	if j.Run == nil {
+		return errRunNone
+	}
+	if j.Repo == "" || j.Workspace == "" {
+		return errRunNoRepo
+	}
+	if j.State == "todo" && j.Agent == nil && j.Worktree != nil {
+		// A worktree bound to the job after its approval (or kept when its
+		// agent was gone): the approval covers the run's own worktree only.
+		return errRunBound
+	}
+	if strings.HasPrefix(j.CreatedBy, originKeyPrefix) || strings.HasPrefix(j.StartedBy, originKeyPrefix) {
+		return errRunRemote
+	}
+	p := runPrompt(j)
+	if strings.TrimSpace(p) == "" || len(p) > agentMaxText || cleanText(p) != p || shellEscape([]string{p}) {
+		return errRunPrompt
+	}
+	if !a.unattendedSupport(j.Run.Kind).start {
+		return errRunUnsupported
+	}
+	return nil
+}
+
+// handleJobRun serves POST /api/mux/jobs/{id}/run/approve {updated,
+// digest} and /run/retry {updated}: the user's own say, from a signed-in
+// browser of this server only. The machine proxy does not forward them.
+func (a *agentAPI) handleJobRun(w http.ResponseWriter, r *http.Request) {
+	if !requireMethod(w, r, http.MethodPost) || !requireWriteRole(w, r) {
+		return
+	}
+	if auth, _ := authFrom(r.Context()); !canGrant(r) || auth.Kind == authMachine {
+		writeJobError(w, errRunUserOnly)
+		return
+	}
+	var in struct {
+		Updated string `json:"updated"`
+		Digest  string `json:"digest"`
+	}
+	if !decodeJobBodyOnly(w, r, &in) {
+		return
+	}
+	if a.jobs == nil {
+		writeJobError(w, errJobsUnavailable)
+		return
+	}
+	id := r.PathValue("id")
+	if !validTemplateID(id) {
+		writeJobError(w, errJobNotFound)
+		return
+	}
+	if in.Updated == "" {
+		writeJobError(w, invalidJob("updated is required"))
+		return
+	}
+	op := r.PathValue("op")
+	if op != "approve" && op != "retry" {
+		writeJobError(w, errJobNotFound)
+		return
+	}
+	by, via := auditWho(r)
+	var cur job
+	if op == "approve" {
+		var ok bool
+		if cur, ok = a.jobs.job(id); !ok {
+			writeJobError(w, errJobNotFound)
+			return
+		}
+		if err := a.checkRunStartable(cur); err != nil {
+			writeJobError(w, err)
+			return
+		}
+	}
+	j, err := a.jobs.update(id, in.Updated, func(j *job) error {
+		if j.Run == nil {
+			return errRunNone
+		}
+		switch op {
+		case "approve":
+			if j.State != "todo" || j.Agent != nil || j.Run.ApprovedFrom != nil {
+				return errRunBound
+			}
+			digest := runDigest(*j)
+			if in.Digest != digest || digest != runDigest(cur) {
+				return errRunChanged
+			}
+			j.Run.Approval = &jobRunApproval{By: by, At: a.jobs.now().UTC(), Digest: digest}
+			a.jobs.addEvent(j, "run", "approved")
+		case "retry":
+			if j.Dispatch == nil || !j.Dispatch.Failed {
+				return errNoChange
+			}
+			j.Dispatch.Failed, j.Dispatch.Fails, j.Dispatch.Error = false, 0, ""
+			a.jobs.addEvent(j, "run", "retry")
+		}
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, errNoChange) {
+			j, _ = a.jobs.job(id)
+			jsonOK(w, map[string]any{"job": a.viewJob(j)})
+			return
+		}
+		writeJobError(w, err)
+		return
+	}
+	auditf("job_run_"+op, "job", id, "digest", runDigest(j), "mode", cmp.Or(j.Run.Mode, "default"), "kind", j.Run.Kind, "by", by, "via", via)
+	a.dispatch.wake()
+	jsonOK(w, map[string]any{"job": a.viewJob(j)})
+}
+
+// runView is a job's run as a client reads it: whether its approval holds
+// now, the digest an approval would name, and what keeps the dispatcher
+// from it.
+type runView struct {
+	Approved bool   `json:"approved"`
+	Digest   string `json:"digest,omitempty"`
+	// Unsupported: this server cannot start the kind on its own.
+	Unsupported bool `json:"unsupported,omitempty"`
+	// Blocked: the code of what keeps the run from an approval or a start
+	// as the job is now (checkRunStartable), "" when nothing does.
+	Blocked string `json:"blocked,omitempty"`
+	// NoResume: an answer to an agent of this kind that is gone moves the
+	// job back to todo instead of resuming it.
+	NoResume bool `json:"noResume,omitempty"`
+	// Loosens: the mode loosens the agent's permissions (bypass among
+	// them): the approval card warns that a worktree is no boundary.
+	Loosens bool `json:"loosens,omitempty"`
+}
+
+func (a *agentAPI) runViewOf(j job) *runView {
+	if j.Run == nil {
+		return nil
+	}
+	sup := a.unattendedSupport(j.Run.Kind)
+	v := &runView{Digest: runDigest(j), Unsupported: !sup.start, NoResume: !sup.resume,
+		Loosens: j.Run.Mode != "" && modeLoosens(j.Run.Kind, j.Run.Mode)}
+	var ce *codedError
+	if err := a.checkRunStartable(j); errors.As(err, &ce) {
+		v.Blocked = ce.code
+	}
+	if j.Run.ApprovedFrom != nil {
+		v.Approved = derivedApproved(a.runSources, j)
+	} else {
+		v.Approved = runApproved(j)
+	}
+	return v
+}

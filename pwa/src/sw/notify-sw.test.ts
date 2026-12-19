@@ -1194,6 +1194,7 @@ describe('notify-sw.js job reviews', () => {
         ['job_ci_failed', t('dialogs.notify.jobCIFailed')],
         ['job_merged', t('dialogs.notify.jobMerged')],
         ['job_pr_review', t('dialogs.notify.jobPRReview')],
+        ['job_dispatch_failed', t('dialogs.notify.jobDispatchFailed')],
       ]) {
         stubFetch({
           [JOBS_URL]: { body: { jobs: [{ id: ID, title: 'Fix' }] } },
@@ -1272,7 +1273,12 @@ describe('notify-sw.js job reviews', () => {
         )
         expect(ids.has(String(job.workspaceNow ?? job.workspace))).toBe(true)
       }
-      for (const kind of ['job_ci_failed', 'job_merged', 'job_pr_review']) {
+      for (const kind of [
+        'job_ci_failed',
+        'job_merged',
+        'job_pr_review',
+        'job_dispatch_failed',
+      ]) {
         expect(
           (await body({ workspace: '$1' }, listed, WORKSPACES, kind)).body,
         ).toBe(t('dialogs.notify.jobOther'))

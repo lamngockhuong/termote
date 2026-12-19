@@ -1385,6 +1385,17 @@ describe('agent API client', () => {
     ).rejects.toMatchObject({ code: 'invalid_request', images: ['b2'] })
   })
 
+  it('a changed review names its files, strings only', async () => {
+    mockFetch({
+      body: { error: 'x', code: 'review_files_changed', files: ['a.md', 3] },
+      status: 409,
+    })
+    await expect(sendAgentMessage('1', 'hi', 'cur')).rejects.toMatchObject({
+      code: 'review_files_changed',
+      files: ['a.md'],
+    })
+  })
+
   it('a draft refusal carries the text the box holds', async () => {
     mockFetch({
       body: { error: 'x', code: 'input_has_draft', draft: 'half typed' },

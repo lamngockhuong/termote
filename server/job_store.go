@@ -37,10 +37,14 @@ const (
 	// written. It writes jobsFormatBase while it holds no review ask, and
 	// jobsFormatReview with one: a Termote before reviews reads such a file
 	// read only, so its write never drops a review's kind (which keeps an
-	// answer to the user's browser) nor its files.
-	jobsFormat       = 2
+	// answer to the user's browser) nor its files. A review whose files are
+	// locked by their hashes is jobsFormatHashed: a Termote that keeps no
+	// hashes reads it read only, so its write never drops them (an answer
+	// would then be taken without the files checked).
+	jobsFormat       = 3
 	jobsFormatBase   = 1
 	jobsFormatReview = 2
+	jobsFormatHashed = 3
 	maxJobs          = 200
 	// maxJobTitle is in runes, the others in bytes.
 	maxJobTitle  = 200
@@ -147,11 +151,17 @@ type job struct {
 	Reported string   `json:"reported,omitempty"`
 	Diff     *jobDiff `json:"diff,omitempty"`
 	// CI: the job's pull requests and their checks (job_pr.go).
-	CI      *jobCI     `json:"ci,omitempty"`
-	Grants  []grant    `json:"grants,omitempty"`
-	Events  []jobEvent `json:"events,omitempty"`
-	Created time.Time  `json:"created"`
-	Updated time.Time  `json:"updated"`
+	CI *jobCI `json:"ci,omitempty"`
+	// Run: how the dispatcher starts the job on its own once the user
+	// approved it (job_run.go); Dispatch: its starts so far, and the lease
+	// of the one under way (job_dispatch.go). The server writes Dispatch
+	// only, and Run's approval only from a full client.
+	Run      *jobRun      `json:"run,omitempty"`
+	Dispatch *jobDispatch `json:"dispatch,omitempty"`
+	Grants   []grant      `json:"grants,omitempty"`
+	Events   []jobEvent   `json:"events,omitempty"`
+	Created  time.Time    `json:"created"`
+	Updated  time.Time    `json:"updated"`
 }
 
 // jobAgent is the agent a job was given to, and what tells it from another
@@ -426,6 +436,8 @@ func (j job) clone() job {
 		j.Issue = &i
 	}
 	j.CI = j.CI.clone()
+	j.Run = j.Run.clone()
+	j.Dispatch = j.Dispatch.clone()
 	j.After = slices.Clone(j.After)
 	j.Events = slices.Clone(j.Events)
 	j.Grants = slices.Clone(j.Grants)
@@ -487,6 +499,9 @@ func (s *jobStore) changeFile(op func(f *jobFile) error) error {
 	f.V = jobsFormatBase
 	if slices.ContainsFunc(f.Asks, func(q ask) bool { return q.Kind == askReview }) {
 		f.V = jobsFormatReview
+	}
+	if slices.ContainsFunc(f.Asks, func(q ask) bool { return q.Kind == askReview && len(q.Hashes) > 0 }) {
+		f.V = jobsFormatHashed
 	}
 	data, err := json.Marshal(f)
 	if err != nil {
@@ -627,6 +642,11 @@ func (s *jobStore) remove(id, updated string, finishedOnly bool) (job, error) {
 		}
 		if finishedOnly && !jobFinished(list[i].State) {
 			return nil, errJobUnfinished
+		}
+		if list[i].leasing() {
+			// Termote is starting its agent: what it makes is the lease's
+			// to undo, never left behind unrecorded.
+			return nil, errJobDispatching
 		}
 		gone = list[i].clone()
 		return slices.Delete(list, i, i+1), nil

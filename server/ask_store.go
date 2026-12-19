@@ -139,6 +139,9 @@ type ask struct {
 	// in the job's worktree, "/"-separated).
 	Kind  string   `json:"kind,omitempty"`
 	Files []string `json:"files,omitempty"`
+	// Hashes: the SHA-256 (hex) of each of Files, in order, as read when
+	// the ask was added: an answer approves that content only.
+	Hashes []string `json:"hashes,omitempty"`
 	// Note: what the user wrote with a review's choice.
 	Note string `json:"note,omitempty"`
 	// AnsweredVia: where an answer or a dismissal from the server's routes
@@ -182,6 +185,7 @@ func (c *askClaim) abandoned(now time.Time, self askClaim) bool {
 func (q ask) clone() ask {
 	q.Choices = slices.Clone(q.Choices)
 	q.Files = slices.Clone(q.Files)
+	q.Hashes = slices.Clone(q.Hashes)
 	if q.Delivering != nil {
 		c := *q.Delivering
 		q.Delivering = &c
@@ -638,6 +642,13 @@ func (s *jobStore) repinAsks(key string, ag jobAgent) error {
 // the same write: their answers go to the agent that works on the job. A
 // grant of the previous agent ends. It returns how many asks moved.
 func (s *jobStore) rebindJobAgent(id string, ag jobAgent) (int, error) {
+	return s.rebindJobAgentWith(id, ag, nil)
+}
+
+// rebindJobAgentWith is rebindJobAgent with more changes to the job in
+// the same write (op, refusing it with an error); an agent already the
+// job's is written again when op is set.
+func (s *jobStore) rebindJobAgentWith(id string, ag jobAgent, op func(j *job) error) (int, error) {
 	moved := 0
 	var ended []string
 	err := s.changeFile(func(f *jobFile) error {
@@ -651,7 +662,11 @@ func (s *jobStore) rebindJobAgent(id string, ag jobAgent) (int, error) {
 			return errJobNotFound
 		}
 		prev := j.Agent
-		if prev != nil && prev.same(ag) && *prev == ag {
+		if op != nil {
+			if err := op(j); err != nil {
+				return err
+			}
+		} else if prev != nil && prev.same(ag) && *prev == ag {
 			return errNoChange
 		}
 		for k := range f.Asks {

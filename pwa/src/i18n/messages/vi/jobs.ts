@@ -391,6 +391,8 @@ export default {
   'jobs.asks.review.readFailed': 'Không đọc được file',
   'jobs.asks.review.note': 'Ghi chú cho agent (cần có khi yêu cầu sửa)',
   'jobs.asks.review.noteLabel': 'Ghi chú của bạn cho {id}',
+  'jobs.asks.review.changed':
+    'Các file này đã đổi từ khi agent hỏi: {files}. Hãy đọc lại; agent sẽ hỏi lại về bản mới',
   'jobs.asks.review.approve': 'Duyệt',
   'jobs.asks.review.changes': 'Cần sửa',
   'jobs.asks.review.onMachine': 'Mở Termote của chính máy này để đọc các file',
@@ -424,4 +426,36 @@ export default {
     'Orchestrator cần Termote chạy native (termote start). Trong container, termote agents sẽ báo là không được hỗ trợ.',
   'jobs.setup.docs': 'Hướng dẫn orchestrator',
   'jobs.setup.copy': 'Sao chép {command}',
+  'jobs.run.title': 'Tự chạy',
+  'jobs.run.summary': '{kind}, chế độ {mode}',
+  'jobs.run.from': 'từ {base}',
+  'jobs.run.noSetup': 'không chạy thiết lập worktree',
+  'jobs.run.starting': 'Termote đang khởi động agent của việc này',
+  'jobs.run.dialogClosed':
+    'Termote đã dừng vì hộp thoại tin cậy của agent bị đóng. Bấm Thử lại để khởi động lại',
+  'jobs.run.worktreeLeft':
+    'Termote đã dừng: lần khởi động thất bại để lại worktree mà Termote không xoá được, nên giữ nguyên cho bạn. Xem qua rồi bấm Thử lại',
+  'jobs.run.gaveUp_other':
+    'Termote đã dừng sau {count} lần khởi động thất bại. Sửa nguyên nhân rồi thử lại',
+  'jobs.run.promptPending':
+    'Agent đã khởi động; Termote sẽ gửi prompt khi agent rảnh',
+  'jobs.run.started': 'Việc này đã có agent',
+  'jobs.run.unsupported':
+    'Máy chủ này không tự khởi động được agent này (do backend terminal hoặc hệ điều hành)',
+  'jobs.run.approved':
+    'Đã duyệt. Termote sẽ khởi động việc này khi Tự động đang bật và máy còn sức',
+  'jobs.run.changed': 'Đã thay đổi sau khi bạn duyệt. Hãy duyệt lại',
+  'jobs.run.waiting': 'Đang chờ bạn duyệt',
+  'jobs.run.lastError': 'Lỗi gần nhất: {code}',
+  'jobs.run.loosens':
+    'Chế độ này nới quyền của agent. Worktree không phải ranh giới: agent vẫn ghi được ra ngoài worktree, đọc được ~/.ssh, sửa được danh sách việc của Termote hay gõ vào pane khác.',
+  'jobs.run.noResume':
+    'Nếu agent thoát khi còn câu trả lời chờ giao, việc sẽ trở về Chưa làm: máy chủ này không tiếp tục phiên đó được',
+  'jobs.run.promptStart': 'Prompt Termote gửi bắt đầu bằng:',
+  'jobs.run.bangLines_other':
+    'Có {count} dòng bắt đầu bằng "!": agent có thể chạy dòng như vậy thành lệnh shell',
+  'jobs.run.approve': 'Duyệt',
+  'jobs.run.retry': 'Thử lại',
+  'jobs.run.failed': 'Không liên lạc được với máy chủ',
+  'jobs.event.run': 'Tự chạy',
 } satisfies Translation<typeof en>

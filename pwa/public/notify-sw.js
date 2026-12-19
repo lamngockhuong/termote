@@ -12,7 +12,7 @@
   // the finished-turn choice when the browser renews the subscription, and
   // one from before 8 shows the title of a hidden workspace's job.
   // Equal to NOTIFY_WORKER_VERSION in src/utils/notify-permission.ts.
-  const NOTIFY_VERSION = 8
+  const NOTIFY_VERSION = 9
 
   self.addEventListener('message', (event) => {
     if (event.data?.type !== 'termote-notify-ping') return
@@ -139,6 +139,7 @@
       jobCIFailed: 'Checks failed',
       jobMerged: 'Pull requests merged',
       jobPRReview: 'New review on a pull request',
+      jobDispatchFailed: "Termote could not start a job's agent",
       jobOther: 'A job of the plan needs a look',
     },
     vi: {
@@ -153,6 +154,7 @@
       jobCIFailed: 'Có check không đạt',
       jobMerged: 'Đã merge mọi pull request',
       jobPRReview: 'Pull request có review mới',
+      jobDispatchFailed: 'Termote không khởi động được agent của việc',
       jobOther: 'Một việc trong kế hoạch cần bạn xem',
     },
   }
@@ -417,12 +419,19 @@
     }
   }
 
-  // {"kind":"job_review"|"job_ci_failed"|"job_merged"|"job_pr_review",
-  // "jobId":...}: a job of the plan moved to review, its pull requests'
-  // checks failed anew, every one of them merged, or one got a new review.
+  // {"kind":"job_review"|"job_ci_failed"|"job_merged"|"job_pr_review"|
+  // "job_dispatch_failed", "jobId":...}: a job of the plan moved to review,
+  // its pull requests' checks failed anew, every one of them merged, one got
+  // a new review, or Termote gave up starting its agent.
   // The kind and the job's id (16 hex digits, as the server makes them), or
   // null.
-  const JOB_KINDS = ['job_review', 'job_ci_failed', 'job_merged', 'job_pr_review']
+  const JOB_KINDS = [
+    'job_review',
+    'job_ci_failed',
+    'job_merged',
+    'job_pr_review',
+    'job_dispatch_failed',
+  ]
   function jobPush(data) {
     try {
       const ev = data?.json()
@@ -498,7 +507,9 @@
             ? text.jobMerged
             : job.kind === 'job_pr_review'
               ? text.jobPRReview
-              : text.jobReview
+              : job.kind === 'job_dispatch_failed'
+                ? text.jobDispatchFailed
+                : text.jobReview
       await self.registration.showNotification(head, {
         body:
           title || (job.kind === 'job_review' ? text.jobFallback : text.jobOther),

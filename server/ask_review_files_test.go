@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"fmt"
 	"image"
 	"image/png"
@@ -109,9 +110,10 @@ func TestAskReviewAdd(t *testing.T) {
 	// A file holding a review is the newer format, which a Termote before
 	// reviews only reads: its write would drop the review's kind
 	b, _ := os.ReadFile(filepath.Join(rt.dir, jobsFile))
-	if !bytes.HasPrefix(b, []byte(`{"v":2,`)) {
+	if !bytes.HasPrefix(b, []byte(`{"v":3,`)) {
 		t.Errorf("file with a review: %.40s", b)
 	}
+
 	// A job without a worktree has nothing to review
 	bare, _ := rt.agent.jobs.create(job{Title: "bare", State: "active", CreatedBy: "w1:pa"})
 	if code, out := rt.do("socket", http.MethodPost, "/api/mux/asks", map[string]any{"pane": "w1:pa", "job": bare.ID, "review": []string{"README.md"}}); code != http.StatusConflict || out["code"] != "review_no_worktree" {
@@ -221,7 +223,7 @@ func TestAskReviewAnswer(t *testing.T) {
 	if code, out := rt.do("socket", http.MethodPost, "/api/mux/asks/Q1/close", map[string]any{"pane": "w1:pa"}); code == http.StatusForbidden {
 		t.Errorf("close after the answer = %d %v", code, out)
 	}
-	want := "Q1 answered in the PWA: changes requested: rename the section|Q2 answered in the PWA: approved"
+	want := "Q1 was answered in the PWA; run termote agents ask close Q1|Q2 was answered in the PWA; run termote agents ask close Q2"
 	if got := strings.Join(rt.f.pasted, "|"); got != want {
 		t.Errorf("pasted %q", got)
 	}
@@ -333,12 +335,12 @@ func TestAskReviewSurvivesOlderTermote(t *testing.T) {
 	rt.addReview("README.md")
 	path := filepath.Join(rt.dir, jobsFile)
 	written, _ := os.ReadFile(path)
-	if !bytes.HasPrefix(written, []byte(`{"v":2,`)) {
+	if !bytes.HasPrefix(written, []byte(`{"v":3,`)) {
 		t.Fatalf("file with a review: %.40s", written)
 	}
 	// The older Termote reads a format above its own (1) as this one reads
 	// one above its own: every write refused, nothing rewritten
-	older := bytes.Replace(written, []byte(`{"v":2,`), []byte(fmt.Sprintf(`{"v":%d,`, jobsFormat+1)), 1)
+	older := bytes.Replace(written, []byte(`{"v":3,`), []byte(fmt.Sprintf(`{"v":%d,`, jobsFormat+1)), 1)
 	os.WriteFile(path, older, 0o600)
 	for _, try := range []func() (int, map[string]any){
 		func() (int, map[string]any) { return rt.answer("Q1", map[string]any{"choice": 1}) },
@@ -365,5 +367,100 @@ func TestAskReviewSurvivesOlderTermote(t *testing.T) {
 	}
 	if code, out := rt.answer("Q1", map[string]any{"choice": 1}); code != http.StatusOK {
 		t.Errorf("the browser answers after the upgrade = %d %v", code, out)
+	}
+}
+
+// The answer approves the files as they were asked: one changed, gone or
+// swapped for a link to a secret since is refused (review_files_changed,
+// naming those files), nothing recorded and nothing typed; asked again, the
+// new content is what an answer approves.
+func TestAskReviewFilesChanged(t *testing.T) {
+	rt := newReviewTest(t)
+	logs := captureLog(t)
+	if code, out := rt.addReview("docs/plan.md", "README.md", "sub/inner.txt"); code != http.StatusCreated {
+		t.Fatalf("add = %d %v", code, out)
+	}
+	q, _ := rt.agent.jobs.askByID("Q1")
+	if len(q.Hashes) != 3 || q.Hashes[0] != fmt.Sprintf("%x", sha256.Sum256([]byte("# Plan\n"))) {
+		t.Fatalf("hashes %q", q.Hashes)
+	}
+	os.WriteFile(filepath.Join(rt.tree, "docs", "plan.md"), []byte("# Plan, changed\n"), 0o644)
+	os.Remove(filepath.Join(rt.tree, "sub", "inner.txt"))
+	code, out := rt.answer("Q1", map[string]any{"choice": 1})
+	if code != http.StatusConflict || out["code"] != "review_files_changed" || strings.Join(toStrings(out["files"]), " ") != "docs/plan.md sub/inner.txt" {
+		t.Fatalf("changed = %d %v", code, out)
+	}
+	if q, _ := rt.agent.jobs.askByID("Q1"); q.State != askOpen || len(rt.f.pasted) != 0 {
+		t.Fatalf("a refused answer changed it %+v %q", q, rt.f.pasted)
+	}
+	if !strings.Contains(logs.String(), `audit: ask_review_changed ask="Q1" files="2"`) {
+		t.Errorf("audit:\n%s", logs)
+	}
+	// Put back as asked, it answers
+	os.WriteFile(filepath.Join(rt.tree, "docs", "plan.md"), []byte("# Plan\n"), 0o644)
+	os.WriteFile(filepath.Join(rt.tree, "sub", "inner.txt"), []byte("inner\n"), 0o644)
+	if code, out := rt.answer("Q1", map[string]any{"choice": 1}); code != http.StatusOK {
+		t.Fatalf("unchanged = %d %v", code, out)
+	}
+	// A file turned into a link to a secret counts as changed
+	rt.addReview("README.md")
+	os.Remove(filepath.Join(rt.tree, "README.md"))
+	symlinkOrSkip(t, ".env", filepath.Join(rt.tree, "README.md"))
+	if code, out := rt.answer("Q2", map[string]any{"choice": 2}); code != http.StatusConflict || out["code"] != "review_files_changed" {
+		t.Errorf("link = %d %v", code, out)
+	}
+	// The job lost its worktree: every file changed
+	os.Remove(filepath.Join(rt.tree, "README.md"))
+	os.WriteFile(filepath.Join(rt.tree, "README.md"), []byte("read me\n"), 0o644)
+	rt.agent.jobs.update(rt.job.ID, "", func(j *job) error { j.Worktree = nil; return nil })
+	if code, out := rt.answer("Q2", map[string]any{"choice": 1}); code != http.StatusConflict || strings.Join(toStrings(out["files"]), " ") != "README.md" {
+		t.Errorf("no worktree = %d %v", code, out)
+	}
+	// A dismissal is never refused for it
+	q2, _ := rt.agent.jobs.askByID("Q2")
+	if code, out := rt.do("full", http.MethodPost, "/api/mux/asks/Q2/dismiss", map[string]any{"updated": q2.Updated.Format(time.RFC3339Nano)}); code != http.StatusOK {
+		t.Errorf("dismiss = %d %v", code, out)
+	}
+}
+
+// A review ask added before hashes were kept is never refused for them; a
+// file too large to hash is not one a review names.
+func TestAskReviewHashEdges(t *testing.T) {
+	rt := newReviewTest(t)
+	if got := rt.agent.changedReviewFiles(ask{Job: rt.job.ID, Files: []string{"README.md"}}); got != nil {
+		t.Errorf("no hashes = %v", got)
+	}
+	old := maxReviewHashBytes
+	maxReviewHashBytes = 4
+	t.Cleanup(func() { maxReviewHashBytes = old })
+	if code, out := rt.addReview("README.md"); code != http.StatusBadRequest || out["code"] != "review_file_invalid" {
+		t.Errorf("too large = %d %v", code, out)
+	}
+	if _, err := reviewFileHash(rt.tree, "sub"); err == nil {
+		t.Error("a folder hashed")
+	}
+	if _, err := reviewFileHash(filepath.Join(rt.tree, "nope"), "x"); err == nil {
+		t.Error("no root hashed")
+	}
+}
+
+// A review from before the hashes keeps the format a Termote of then
+// writes; one with them is read only to it.
+func TestAskReviewHashedFormat(t *testing.T) {
+	rt := newReviewTest(t)
+	captureLog(t)
+	rt.addReview("README.md")
+	path := filepath.Join(rt.dir, jobsFile)
+	if b, _ := os.ReadFile(path); !bytes.HasPrefix(b, []byte(`{"v":3,`)) {
+		t.Errorf("file with a hashed review: %.40s", b)
+	}
+	rt.agent.jobs.changeFile(func(f *jobFile) error {
+		for i := range f.Asks {
+			f.Asks[i].Hashes = nil
+		}
+		return nil
+	})
+	if b, _ := os.ReadFile(path); !bytes.HasPrefix(b, []byte(`{"v":2,`)) {
+		t.Errorf("file with a review without hashes: %.40s", b)
 	}
 }

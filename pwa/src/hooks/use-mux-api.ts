@@ -969,6 +969,8 @@ export interface AlertWebhookEvents {
   jobCiFailed: boolean
   jobMerged: boolean
   jobPrReview: boolean
+  // Termote stopped starting an approved job after failed starts
+  jobDispatchFailed: boolean
 }
 
 export interface AlertWebhookView {
@@ -1991,6 +1993,9 @@ export interface RequestErrorDetails {
   problems?: SetupProblem[]
   // agent/message 409 input_has_draft: the text the terminal's box holds
   draft?: string
+  // asks/{id}/answer 409 review_files_changed: the files of the review
+  // that changed since it was asked
+  files?: string[]
 }
 
 // A refused request: the HTTP status and the server's stable code.
@@ -2016,6 +2021,7 @@ export class RequestError extends Error implements RequestErrorDetails {
   readonly current?: WorktreeSetupView | null
   readonly problems?: SetupProblem[]
   readonly draft?: string
+  readonly files?: string[]
 
   constructor(
     readonly status: number,
@@ -2071,6 +2077,9 @@ export async function requestError(
           : undefined,
       problems: setupProblems(body.problems),
       draft: typeof body.draft === 'string' ? body.draft : undefined,
+      files: Array.isArray(body.files)
+        ? body.files.filter((f: unknown) => typeof f === 'string')
+        : undefined,
     },
   )
 }
@@ -4428,6 +4437,8 @@ export interface Job {
   workspaceNow?: string
   // The GitHub issue it was made from (full clients)
   issue?: JobIssue
+  // The sentence about the issue its agent gets first (full clients)
+  issueLine?: string
   priority?: JobPriority
   // The jobs it waits on (ids), as set
   after?: string[]
@@ -4437,7 +4448,8 @@ export interface Job {
   waitsOn?: string[]
   waitsOnFailed?: string[]
   // Why a job to do cannot start now (a server since review asks):
-  // waits_on, open_ask, not_todo, has_agent; absent when it can. openAsks:
+  // waits_on, open_ask, not_todo, has_agent, dispatching (Termote is
+  // starting its agent); absent when it can. openAsks:
   // the ids of the open asks about it
   blockedBy?: string
   openAsks?: string[]
@@ -4467,6 +4479,79 @@ export interface Job {
   teardown?: SetupRunRef
   // The worktree's setup run (view-only clients, which get no worktree)
   setup?: SetupRunRef
+  // How Termote starts it on its own, how that stands now, and what it did
+  // so far (full clients of a server since the dispatcher)
+  run?: JobRun
+  runView?: JobRunView
+  dispatch?: JobDispatch
+}
+
+// How Termote starts a job's agent on its own once the user approved it
+// (full clients of a server since the dispatcher): the agent's kind, its
+// permission mode ('' or absent: its default), the worktree it makes and
+// whether that runs the workspace's setup. approval: who approved it and
+// the digest approved
+export interface JobRun {
+  kind: string
+  mode?: string
+  worktree?: { branch: string; base?: string }
+  setup?: 'full' | 'none'
+  postReview?: 'draft' | 'post'
+  approval?: { by: string; at: string; digest: string }
+  approvedFrom?: { source: string; id: string }
+}
+
+// The run as the server judges it now: approved (the approval holds for the
+// job as it is), the digest an approval names, a kind it cannot start or
+// resume, a mode that loosens the agent's permissions, and the code of what
+// keeps it from an approval or a start (run_prompt, run_no_repo...)
+export interface JobRunView {
+  approved: boolean
+  digest?: string
+  unsupported?: boolean
+  noResume?: boolean
+  loosens?: boolean
+  blocked?: string
+}
+
+// What Termote did starting the job's agent: a start under way (lease, its
+// step), the failures in a row, failed for good (until the user retries),
+// the last failure's code, and the prompt still to send
+export interface JobDispatch {
+  lease?: { at: string; step: string }
+  fails?: number
+  failed?: boolean
+  error?: string
+  prompt?: boolean
+}
+
+// The dispatcher's settings (off by default) and its gate now: open, or why
+// it is closed (off, unmeasured, cpu, memory, working, plan), with what was
+// read
+export interface DispatchSettings {
+  enabled: boolean
+  maxWorking: number
+  cpuPercent: number
+  memPercent: number
+  planPercent: number
+}
+
+export interface DispatchGate {
+  enabled: boolean
+  open: boolean
+  reason?: string
+  cpu?: number
+  mem?: number
+  working: number
+  plan?: number
+  planStale?: boolean
+  planUnknown?: boolean
+}
+
+export interface DispatchState {
+  settings: DispatchSettings
+  gate: DispatchGate
+  canGrant: boolean
 }
 
 // A pane that started or made a job: running while that pane runs an
@@ -4851,6 +4936,51 @@ export async function confirmFinishEnv(
 
 // Above the server's worst case for a cleanup
 export const FINISH_REQUEST_TIMEOUT_MS = 120_000
+
+// The user's approval of job id's run as read (digest), or a start again
+// after Termote gave up (retry). Always this server's own: no machine takes
+// another's approval. Throws RequestError (run_changed, run_user_only,
+// run_unsupported, run_prompt, run_no_repo, run_remote, run_bound,
+// run_none, job_conflict).
+export async function jobRunAction(
+  id: string,
+  op: 'approve' | 'retry',
+  updated: string,
+  digest = '',
+): Promise<Job> {
+  return (
+    await jobRequest(
+      `${LOCAL_API}/jobs/${encodeURIComponent(id)}/run/${op}`,
+      'POST',
+      op === 'approve' ? { updated, digest } : { updated },
+    )
+  ).job
+}
+
+// The dispatcher's settings and gate (this server's own). Throws
+// RequestError (jobs_unavailable).
+export async function fetchDispatch(): Promise<DispatchState> {
+  const res = await fetch(`${LOCAL_API}/dispatch`, {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res)
+  return (await res.json()) as DispatchState
+}
+
+// Saves the dispatcher's settings: a browser signed in to this server only.
+// Throws RequestError (dispatch_invalid, run_user_only).
+export async function saveDispatch(
+  settings: DispatchSettings,
+): Promise<DispatchState> {
+  const res = await fetch(`${LOCAL_API}/dispatch`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(settings),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res)
+  return (await res.json()) as DispatchState
+}
 
 // Drops the cleanup waiting for the user's yes. Throws RequestError
 // (finish_env_pwa_only).

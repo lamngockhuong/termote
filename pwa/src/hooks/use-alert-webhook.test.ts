@@ -13,6 +13,7 @@ const empty: AlertWebhookView = {
     jobCiFailed: true,
     jobMerged: true,
     jobPrReview: true,
+    jobDispatchFailed: true,
   },
   link: true,
   reachableLink: false,

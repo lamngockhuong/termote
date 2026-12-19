@@ -233,6 +233,36 @@ the jobs it made are taken back. It refuses to push finished jobs out of a full 
 remove some first with `jobs prune`. Neither command runs with `--machine`: copy the file to that
 machine and run it there.
 
+### Start jobs on their own
+
+Termote can start a job's agent itself, with no orchestrator and no browser open. A job carries a
+run: the agent, its permission mode, the worktree it makes and whether the repository's worktree setup
+runs in it. The orchestrator proposes one, or you do:
+
+```bash
+termote agents job set <id> --kind claude --mode plan --worktree fix-docs --base main
+termote agents jobs --auto        # the jobs with a run
+```
+
+Nothing starts from a proposal. Open the job in the Plan tab: **Run on its own** shows the agent and
+mode, the worktree, the start of the prompt (a line starting with `!` is marked, since an agent may
+run it as a shell command) and, for a mode that loosens the agent's permissions, a warning that a
+worktree is no boundary: the agent can still write outside it, read `~/.ssh`, change the job list or
+type into other panes. **Approve** covers exactly that; any later change to the prompt, issue, agent,
+mode or worktree asks for your approval again. Only a browser signed in to this server approves, never
+an agent, the CLI or another machine.
+
+Then turn on **Settings → Automation** (off by default). Termote starts approved jobs that wait on
+nothing, in the ledger's order, one at a time and at most one a minute, while the machine has room:
+fewer job agents working than the limit (2), and CPU, memory and plan limits under their thresholds
+(70 %, 80 %, 90 %, averaged over the last minute). The page says why it waits, including when it
+cannot measure the machine, in which case nothing starts. The agent starts in a new tab of the job's
+workspace, or of the worktree its run names, then gets the prompt once it is at rest; a trust dialog at the start waits for you, and closing it stops the job until you press **Try
+again**. If the
+agent stops while an answer to one of its questions waits, Termote resumes its session in a new tab of the same place; where it
+cannot, the job goes back to To do. After three failed starts in a row it stops trying and notifies
+you; **Try again** in the job resumes. Automation runs on a native server only, not in a container.
+
 ## Questions waiting on you
 
 The orchestrator asks each question one way only. When its agent has a dialog of its own for
@@ -277,8 +307,11 @@ line cannot.
 The agent a job was given to can ask about that job too, and either it or the orchestrator can ask
 you to review files of the job's worktree, a plan or a design for example, before going on. The card
 lists the files; each opens below it, read only. **Approve**, or **Request changes** with a note,
-answers it, and the agent gets `Q3 answered in the PWA: approved` or
-`Q3 answered in the PWA: changes requested: <your note>`. Only a browser signed in to Termote
+answers it. The agent is told only that Q3 was answered, and reads your answer from Termote itself,
+so a line another program types into its box cannot pass for your approval. Your answer approves the
+files as the agent asked about them: when one changed since, the card names it, shows it again, and
+refuses your answer. The agent is not told: dismiss the card, which the agent sees, and tell it to
+ask again about the new version. Only a browser signed in to Termote
 answers a review: never a command, nor a server started with `--no-auth`. Through Machines you
 answer another machine's review, but its files open only in that machine's own Termote.
 

@@ -40,10 +40,10 @@ var (
 // The usage of each job command, as agentsUsage lists it (a test checks),
 // printed with a refusal of that command instead of every agents command.
 const (
-	jobsUsage      = "usage: termote agents jobs [--workspace <id | name>] [--mine] [--ready] [--all] [--json]"
-	jobAddUsage    = "usage: termote agents job add [--title <title>] [--issue <number>] [--pane <pane>] [--note <text | ->] [--priority high|normal|low] [--after <job>]... [--workspace <id | name>] [--json]"
+	jobsUsage      = "usage: termote agents jobs [--workspace <id | name>] [--mine] [--ready] [--auto] [--all] [--json]"
+	jobAddUsage    = "usage: termote agents job add [--title <title>] [--issue <number>] [--pane <pane>] [--note <text | ->] [--priority high|normal|low] [--after <job>]... [--workspace <id | name>] [--kind claude|codex|opencode [--mode <mode>] [--worktree <branch> [--base <ref>]] [--setup full|none]] [--json]"
 	jobShowUsage   = "usage: termote agents job show <id> [--json]"
-	jobSetUsage    = "usage: termote agents job set <id> [--state active|review|done|failed|abandoned] [--title <title>] [--note <text | ->] [--pane <pane>] [--pr <number>]... [--no-pr <number>]... [--priority high|normal|low] [--after <job>]... [--no-after <job>]... [--workspace <id | name> | --no-workspace] [--issue <number> | --no-issue]"
+	jobSetUsage    = "usage: termote agents job set <id> [--state active|review|done|failed|abandoned] [--title <title>] [--note <text | ->] [--pane <pane>] [--pr <number>]... [--no-pr <number>]... [--priority high|normal|low] [--after <job>]... [--no-after <job>]... [--workspace <id | name> | --no-workspace] [--issue <number> | --no-issue] [--kind claude|codex|opencode [--mode <mode>] [--worktree <branch> [--base <ref>]] [--setup full|none]] [--no-run]"
 	jobCIUsage     = "usage: termote agents job ci <id> [--refresh] [--send | --send-review] [--json]"
 	jobRemoveUsage = "usage: termote agents job remove <id>"
 	jobsPruneUsage = "usage: termote agents jobs prune [--older-than <duration>] [--dry-run] [--json]"
@@ -348,11 +348,12 @@ func (c *cli) agentsJobs(args []string) error {
 		return c.agentsJobsPrune(args[1:])
 	}
 	var ws string
-	mine, all, ready, asJSON := false, false, false, false
+	mine, all, ready, auto, asJSON := false, false, false, false, false
 	fs := c.newFlagSet("agents jobs")
 	fs.StringVar(&ws, "workspace", "", "")
 	fs.BoolVar(&mine, "mine", false, "")
 	fs.BoolVar(&ready, "ready", false, "")
+	fs.BoolVar(&auto, "auto", false, "")
 	fs.BoolVar(&all, "all", false, "")
 	fs.BoolVar(&asJSON, "json", false, "")
 	pos, err := parseArgs(fs, args)
@@ -390,7 +391,7 @@ func (c *cli) agentsJobs(args []string) error {
 		return err
 	}
 	list := slices.DeleteFunc(l.Jobs, func(j jobView) bool {
-		return (mine && !c.mineJob(j, self)) || (ws != "" && j.Workspace != group.ID && j.WorkspaceNow != group.ID)
+		return (mine && !c.mineJob(j, self)) || (auto && !autoJob(j)) || (ws != "" && j.Workspace != group.ID && j.WorkspaceNow != group.ID)
 	})
 	if asJSON {
 		if list == nil {
@@ -407,6 +408,9 @@ func (c *cli) agentsJobs(args []string) error {
 	}
 	if ready {
 		filter = "jobs ready to start"
+	}
+	if auto {
+		filter += ", that Termote starts on its own"
 	}
 	if mine {
 		filter += ", made or started from this pane"
@@ -540,11 +544,19 @@ func (c *cli) agentsJobAdd(args []string) error {
 	fs.Func("after", "", jobIDFlag(&after))
 	fs.StringVar(&ws, "workspace", "", "")
 	fs.BoolVar(&asJSON, "json", false, "")
+	var rf runFlags
+	rf.register(fs, false)
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return flagErr(err)
 	}
+	run, _, err := rf.body(nil)
+	if err != nil {
+		return err
+	}
 	switch {
+	case run != nil && pane != "":
+		return usageError("--kind is for a job Termote starts; leave --pane out\n%s", jobAddUsage)
 	case len(pos) != 0:
 		return usageError("job add takes no arguments; the title goes in --title\n%s", jobAddUsage)
 	case strings.TrimSpace(title) == "" && issue == 0:
@@ -574,6 +586,9 @@ func (c *cli) agentsJobAdd(args []string) error {
 	}
 	if len(after) > 0 {
 		body["after"] = after
+	}
+	if run != nil {
+		body["run"] = run
 	}
 	var group Group
 	if ws != "" {
@@ -759,6 +774,7 @@ func (c *cli) agentsJobShow(args []string) error {
 			fmt.Fprintf(c.out, "  Its agent gets first: %s\n", plainText(j.IssueLine))
 		}
 	}
+	printRun(c.out, j)
 	if j.Agent != nil {
 		unread := ""
 		if j.Live.Unread {
@@ -824,6 +840,8 @@ func (c *cli) agentsJobSet(args []string) error {
 	fs.BoolVar(&noWS, "no-workspace", false, "")
 	fs.Func("issue", "", issueNumberFlag(&issue))
 	fs.BoolVar(&noIssue, "no-issue", false, "")
+	var rf runFlags
+	rf.register(fs, true)
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return flagErr(err)
@@ -832,8 +850,11 @@ func (c *cli) agentsJobSet(args []string) error {
 	case len(pos) != 1:
 		return usageError("job set takes one job id\n%s", jobSetUsage)
 	case state == "" && pane == "" && title == "" && !hasNote && len(addPRs) == 0 && len(removePRs) == 0 &&
-		priority == "" && len(addAfter) == 0 && len(removeAfter) == 0 && ws == "" && !noWS && issue == 0 && !noIssue:
-		return usageError("job set needs --state, --title, --note, --pane, --pr, --no-pr, --priority, --after, --no-after, --workspace, --no-workspace, --issue or --no-issue\n%s", jobSetUsage)
+		priority == "" && len(addAfter) == 0 && len(removeAfter) == 0 && ws == "" && !noWS && issue == 0 && !noIssue &&
+		!rf.given() && !rf.noRun:
+		return usageError("job set needs --state, --title, --note, --pane, --pr, --no-pr, --priority, --after, --no-after, --workspace, --no-workspace, --issue, --no-issue, --kind, --mode, --worktree, --base, --setup or --no-run\n%s", jobSetUsage)
+	case (rf.given() || rf.noRun) && pane != "":
+		return usageError("the run of a job changes only before it has an agent; leave --pane out\n%s", jobSetUsage)
 	case ws != "" && noWS:
 		return usageError("--workspace and --no-workspace go one at a time\n%s", jobSetUsage)
 	case noWS && pane != "":
@@ -861,6 +882,17 @@ func (c *cli) agentsJobSet(args []string) error {
 		return fmt.Errorf("no job %s; see: termote agents jobs --all", plainText(pos[0]))
 	}
 	body := map[string]any{}
+	switch run, clear, err := rf.body(before.Run); {
+	case err != nil:
+		return err
+	case clear:
+		body["run"] = nil
+	case run != nil:
+		body["run"] = run
+		// The run is the read one with the flags' changes: a change made
+		// meanwhile is a job_conflict, never overwritten.
+		body["updated"] = before.Updated.Format(time.RFC3339Nano)
+	}
 	if state != "" {
 		body["state"] = state
 	}

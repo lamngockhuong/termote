@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/http"
 	"os"
@@ -24,38 +27,116 @@ import (
 
 var errReviewFile = &codedError{"review_file_invalid", "a review names regular files in the job's worktree, never a sensitive or denied one", http.StatusBadRequest}
 
+// maxReviewHashBytes bounds a file of a review: its whole content is
+// hashed when the ask is added and again at the answer. A variable so
+// tests can shorten it.
+var maxReviewHashBytes int64 = 64 << 20
+
+// reviewFilesChanged refuses an answer to a review whose files are not
+// the ones the ask was added with: changed, gone or unreadable since. It
+// names those files ("/"-separated, as the ask holds them).
+type reviewFilesChanged struct {
+	codedError
+	files []string
+}
+
+func newReviewFilesChanged(files []string) *reviewFilesChanged {
+	return &reviewFilesChanged{codedError{"review_files_changed", "files of this review changed since it was asked: read them again; the agent asks again about the new version", http.StatusConflict}, files}
+}
+
 // checkReviewFiles checks paths for a review of job id and returns them
-// cleaned ("/"-separated, each once) with the worktree's dir they were
+// cleaned ("/"-separated, each once), the SHA-256 of each as read now (the
+// answer approves that content only) and the worktree's dir they were
 // checked in, which addAsk checks again under the ledger's lock.
-func (a *agentAPI) checkReviewFiles(id string, paths []string) ([]string, string, error) {
+func (a *agentAPI) checkReviewFiles(id string, paths []string) (files, hashes []string, dir string, err error) {
 	if len(paths) == 0 {
-		return nil, "", invalidAsk("a review names at least one file")
+		return nil, nil, "", invalidAsk("a review names at least one file")
 	}
 	if len(paths) > maxReviewFiles {
-		return nil, "", invalidAsk(fmt.Sprintf("a review names up to %d files", maxReviewFiles))
+		return nil, nil, "", invalidAsk(fmt.Sprintf("a review names up to %d files", maxReviewFiles))
 	}
 	j, ok := a.jobs.job(id)
 	if !ok || jobFinished(j.State) {
-		return nil, "", invalidAsk("no unfinished job of this pane has that id")
+		return nil, nil, "", invalidAsk("no unfinished job of this pane has that id")
 	}
 	if j.Worktree == nil || j.Worktree.Dir == "" {
-		return nil, "", errReviewNoWorktree
+		return nil, nil, "", errReviewNoWorktree
 	}
 	if a.files == nil {
-		return nil, "", errJobsUnavailable
+		return nil, nil, "", errJobsUnavailable
 	}
-	dir := j.Worktree.Dir
-	var out []string
+	dir = j.Worktree.Dir
 	for _, p := range paths {
 		rel, err := a.reviewFileOK(dir, p)
 		if err != nil {
-			return nil, "", err
+			return nil, nil, "", err
 		}
-		if slash := filepath.ToSlash(rel); !slices.Contains(out, slash) {
-			out = append(out, slash)
+		slash := filepath.ToSlash(rel)
+		if slices.Contains(files, slash) {
+			continue
+		}
+		sum, err := reviewFileHash(dir, rel)
+		if err != nil {
+			return nil, nil, "", errReviewFile
+		}
+		files, hashes = append(files, slash), append(hashes, sum)
+	}
+	return files, hashes, dir, nil
+}
+
+// reviewFileHash is the SHA-256 (hex) of the regular file rel under dir,
+// read through os.Root; a file larger than maxReviewHashBytes is an error.
+func reviewFileHash(dir, rel string) (string, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
+	// Non-blocking: a file swapped for a FIFO since its check must not hold
+	// the ask's lock until a writer comes.
+	f, err := root.OpenFile(rel, os.O_RDONLY|openNonblock, 0)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
+		return "", errReviewFile
+	}
+	h := sha256.New()
+	n, err := io.Copy(h, io.LimitReader(f, maxReviewHashBytes+1))
+	if err != nil {
+		return "", err
+	}
+	if n > maxReviewHashBytes {
+		return "", errReviewFile
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// changedReviewFiles are the files of review q whose content is not the
+// one hashed when it was asked: changed, gone, unreadable, no longer a file
+// the review may name, or the job without its worktree now (every file
+// then). An ask without hashes (added by a version before them) has none.
+func (a *agentAPI) changedReviewFiles(q ask) []string {
+	if len(q.Hashes) != len(q.Files) {
+		return nil
+	}
+	j, ok := a.jobs.job(q.Job)
+	if !ok || j.Worktree == nil || j.Worktree.Dir == "" || a.files == nil {
+		return slices.Clone(q.Files)
+	}
+	var changed []string
+	for i, p := range q.Files {
+		rel, err := a.reviewFileOK(j.Worktree.Dir, p)
+		if err != nil {
+			changed = append(changed, p)
+			continue
+		}
+		if sum, err := reviewFileHash(j.Worktree.Dir, rel); err != nil || sum != q.Hashes[i] {
+			changed = append(changed, p)
 		}
 	}
-	return out, dir, nil
+	return changed
 }
 
 // reviewFileOK checks one path of a review in the worktree at dir and

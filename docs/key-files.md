@@ -193,6 +193,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/components/job-workspace-filter.tsx`     | Plan tab: workspace filter, grouping, layout; per browser           |
 | `pwa/src/components/job-card.tsx`                 | One job's compact card; a full client's opens its details           |
 | `pwa/src/components/job-detail.tsx`               | A job's details: pane, Grants, Edit, every field it has             |
+| `pwa/src/components/job-run-section.tsx`          | A job's run: Approve, Try again; Automation: `dispatch-settings-*`  |
 | `pwa/src/components/job-edit-sheet.tsx`           | Add or change a job: title, prompt, priority, after, workspace      |
 | `pwa/src/components/job-issue-picker.tsx`         | Pick an open issue of the workspace's repository for a job          |
 | `pwa/src/components/job-grant-sheet.tsx`          | A job's grants: those in force, end one, give one more              |
@@ -636,6 +637,10 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/job_finish.go`                            | `/api/mux/jobs/{id}/finish`: checks, locks, close, remove           |
 | `server/job_finish_git.go`                        | A job's worktree: clean, pushed or merged; branch delete            |
 | `server/job_finish_tabs.go`                       | Idle shell tabs a confirmed finish closes with the worktree         |
+| `server/job_run.go`                               | A job's run: proposal, digest, `run/approve` and `run/retry`        |
+| `server/job_dispatch.go`                          | The dispatcher: leases, start, prompt at rest, resume, failures     |
+| `server/job_dispatch_gate.go`                     | Automation's settings, the gate, `/api/mux/dispatch`                |
+| `server/cli_agents_job_run.go`                    | `job add`/`set --kind --mode --worktree --base --setup`             |
 | `server/job_grants.go`                            | Grants to answer dialogs: made only from a signed-in browser        |
 | `server/job_pr.go`                                | A job's pull requests: summary, failing set, pins                   |
 | `server/gh_runner.go`                             | The only `gh` call: env, `--repo`, budget, error codes              |
