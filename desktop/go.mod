@@ -33,9 +33,9 @@ require (
 // starting with "tray" (its PR on wailsapp/wails is still to come, once the
 // lines have caught a tray menu that stopped opening). One makes no Windows
 // tray popup before the tray's window exists, so a menu set early still opens
-// (its issue and PR on wailsapp/wails are being opened). Drop each commit once
+// (wailsapp/wails#6726, its PR #6727). Drop each commit once
 // a Wails release has its fix, and this replace with the last;
 // TestWailsKeepsNoResponseBodies, TestWailsMatchesAppKeys,
 // TestWailsTrayLinesReachTheLog and TestWailsTrayMenuWaitsForTheTrayWindow
 // check the Wails source the build links.
-replace github.com/wailsapp/wails/v3 => github.com/lamngockhuong/wails/v3 v3.1.1-0.20261219033958-c67abd4a433b
+replace github.com/wailsapp/wails/v3 => github.com/lamngockhuong/wails/v3 v3.1.1-0.20261219050747-13a14f1feeaa

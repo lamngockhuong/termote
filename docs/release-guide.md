@@ -147,8 +147,9 @@ wailsapp/wails#6547), the Linux key binding fix (digits and punctuation match, a
 Windows tray menu's log lines (why a menu did not open at Warn, the right click's path at Debug, every message
 starting with `tray`; its upstream PR is still to come, opened once the lines have caught a tray menu that stopped
 opening on a real machine, and its number is added here then), and the Windows tray menu's owner window fix (a
-menu set before the tray's window existed kept no owner, so no right click opened it for the rest of the run;
-`TestWailsTrayMenuWaitsForTheTrayWindow`). When
+menu set before the tray's window existed kept no owner, so no right click opened it for the rest of the run; a
+menu set while the tray started could be lost, and clearing a running tray's menu ended the app;
+wailsapp/wails#6727, `TestWailsTrayMenuWaitsForTheTrayWindow`). When
 moving to a new Wails version, rebase the commits it does not fix onto it, or drop the ones it fixes, and remove the
 replace once none is left: `TestWailsKeepsNoResponseBodies`, `TestWailsMatchesAppKeys` and
 `TestWailsTrayLinesReachTheLog` read the linked source.

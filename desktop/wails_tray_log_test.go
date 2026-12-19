@@ -162,13 +162,21 @@ func TestWailsTrayLinesReachTheLog(t *testing.T) {
 // then built the popup with 0 as its owner and kept it for the whole run:
 // every right click failed (TrackPopupMenuEx, ERROR_INVALID_WINDOW_HANDLE)
 // while left clicks still worked. The fork go.mod links sets the tray's impl
-// on the main thread in the call that runs it, makes no popup before the
-// window exists, and gives a popup rebuilt in place the current window.
+// on the main thread in the call that runs it, under the lock SetMenu stores
+// an early menu under, makes no popup before the window exists, gives a
+// popup rebuilt in place the current window, and clears a live tray's menu
+// without building a popup from nil (wailsapp/wails#6727).
 func TestWailsTrayMenuWaitsForTheTrayWindow(t *testing.T) {
 	requireStillV310(t, "the tray menu's owner window fix")
-	run := regexp.MustCompile(`InvokeSync\(func\(\) \{\s*s\.impl = newSystemTrayImpl\(s\)\s*s\.impl\.run\(\)\s*\}\)`)
-	if !run.MatchString(linkedWails(t, "systemtray.go")) {
+	tray := linkedWails(t, "systemtray.go")
+	run := regexp.MustCompile(`InvokeSync\(func\(\) \{\s*s\.attach\(newSystemTrayImpl\(s\)\)\s*s\.impl\.run\(\)\s*\}\)`)
+	if !run.MatchString(tray) {
 		t.Error("the linked Wails no longer sets the tray's impl on the main thread in the call that runs it")
+	}
+	setMenu := regexp.MustCompile(`func \(s \*SystemTray\) SetMenu\(menu \*Menu\) \*SystemTray \{\s*s\.implLock\.Lock\(\)\s*if s\.impl == nil \{\s*s\.menu = menu`)
+	attach := regexp.MustCompile(`func \(s \*SystemTray\) attach\(impl systemTrayImpl\) \{\s*s\.implLock\.Lock\(\)\s*s\.impl = impl`)
+	if !setMenu.MatchString(tray) || !attach.MatchString(tray) {
+		t.Error("the linked Wails no longer stores an early tray menu and sets impl under one lock: a menu set while the tray starts can be lost")
 	}
 	src := linkedWails(t, "systemtray_windows.go")
 	start := strings.Index(src, "func (s *windowsSystemTray) updateMenu(")
@@ -179,9 +187,9 @@ func TestWailsTrayMenuWaitsForTheTrayWindow(t *testing.T) {
 	if end := strings.Index(body, "\n}\n"); end >= 0 {
 		body = body[:end]
 	}
-	for _, want := range []string{"if s.hwnd == 0 {", "s.menu.parent = s.hwnd"} {
+	for _, want := range []string{"if s.hwnd == 0 {", "s.menu.parent = s.hwnd", "if menu == nil {"} {
 		if !strings.Contains(body, want) {
-			t.Errorf("the linked Wails' tray updateMenu no longer has %q: a popup can be owned by no window", want)
+			t.Errorf("the linked Wails' tray updateMenu no longer has %q: a popup can be owned by no window, or built from no menu", want)
 		}
 	}
 }
