@@ -1,5 +1,6 @@
 import type {
   Ask,
+  DispatchSettings,
   Job,
   JobCI,
   JobCISummary,
@@ -806,7 +807,61 @@ const askFile: Handler = (req) =>
     ? fail(400, 'review_no_worktree', 'the job has no worktree')
     : fail(404, 'ask_not_found', 'no such question')
 
+// A run is approved only where a server can start its agent: the demo's
+// jobs carry none, and it starts no agent
+const runAction: Handler = (req) => {
+  const j = find(req)
+  if (!j) return notFound()
+  if (req.body?.updated !== j.updated) return conflict(j)
+  if (req.params.op !== 'approve' && req.params.op !== 'retry')
+    return fail(404, 'not_found', 'no such route')
+  return fail(409, 'run_none', 'the job has no run configuration')
+}
+
+// The dispatcher's settings, kept as the server checks them; its gate
+// stays shut, as the demo measures no machine
+const dispatchState = (state: DemoState) =>
+  json({
+    settings: state.dispatch,
+    gate: {
+      enabled: state.dispatch.enabled,
+      open: false,
+      reason: state.dispatch.enabled ? 'unmeasured' : 'off',
+      working: 0,
+    },
+    canGrant: true,
+  })
+
+const percent = (n: unknown) =>
+  Number.isInteger(n) && (n as number) >= 10 && (n as number) <= 100
+
+const saveDispatch: Handler = (req) => {
+  const b = req.body as Partial<DispatchSettings> | undefined
+  if (
+    !b ||
+    typeof b.enabled !== 'boolean' ||
+    !Number.isInteger(b.maxWorking) ||
+    (b.maxWorking as number) < 1 ||
+    (b.maxWorking as number) > 8 ||
+    !percent(b.cpuPercent) ||
+    !percent(b.memPercent) ||
+    !percent(b.planPercent)
+  )
+    return fail(400, 'dispatch_invalid', 'invalid automation settings')
+  req.state.dispatch = {
+    enabled: b.enabled,
+    maxWorking: b.maxWorking as number,
+    cpuPercent: b.cpuPercent as number,
+    memPercent: b.memPercent as number,
+    planPercent: b.planPercent as number,
+  }
+  return dispatchState(req.state)
+}
+
 export const JOB_ROUTES: Record<string, Handler> = {
+  'GET /dispatch': (req) => dispatchState(req.state),
+  'PUT /dispatch': saveDispatch,
+  'POST /jobs/{id}/run/{op}': runAction,
   'GET /asks': listAsks,
   'GET /asks/{id}/files/content': askFile,
   'GET /asks/{id}/files/raw': askFile,

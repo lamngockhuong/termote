@@ -1,6 +1,7 @@
 import type {
   ActivityEvent,
   Ask,
+  DispatchSettings,
   MuxGroup,
   MuxPane,
   MuxTab,
@@ -70,6 +71,9 @@ export interface DemoState {
   // The orchestrators' questions (routes-jobs.ts); none in the demo, where
   // no orchestrator runs to ask one
   asks: Ask[]
+  // The dispatcher's settings (routes-jobs.ts): saved, never acted on, as
+  // the demo starts no agent
+  dispatch: DispatchSettings
   runs: Map<string, DemoRun>
   recentGroups: RecentGroup[]
   activity: ActivityEvent[]
@@ -121,6 +125,13 @@ export function createState(now: () => number = Date.now): DemoState {
     ],
     jobs: demoJobs(t),
     asks: demoAsks(t),
+    dispatch: {
+      enabled: false,
+      maxWorking: 2,
+      cpuPercent: 70,
+      memPercent: 80,
+      planPercent: 90,
+    },
     runs: new Map(),
     recentGroups: [],
     activity: [],

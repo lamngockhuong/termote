@@ -381,3 +381,71 @@ describe('demo plan routes: the orchestrator', () => {
     expect((await call('/asks?state=open')).asks[0].live.status).toBe('gone')
   })
 })
+
+describe('demo automation routes', () => {
+  let state: DemoState
+  const call = async (method: string, path: string, body?: unknown) => {
+    const res = await route(
+      state,
+      method,
+      new URL(URL_BASE + path),
+      body === undefined ? undefined : JSON.stringify(body),
+    )
+    return { status: res.status, body: await res.json() }
+  }
+
+  beforeEach(() => {
+    state = createState(() => Date.parse('2026-11-24T08:00:00Z'))
+  })
+
+  it('keeps the settings, its gate shut as nothing is measured', async () => {
+    const read = await call('GET', '/dispatch')
+    expect(read.body.settings.enabled).toBe(false)
+    expect(read.body.gate).toEqual({
+      enabled: false,
+      open: false,
+      reason: 'off',
+      working: 0,
+    })
+    const next = { ...read.body.settings, enabled: true, maxWorking: 3 }
+    const saved = await call('PUT', '/dispatch', next)
+    expect(saved.body.settings).toEqual(next)
+    expect(saved.body.gate.reason).toBe('unmeasured')
+    for (const bad of [
+      undefined,
+      { ...next, enabled: 'yes' },
+      { ...next, maxWorking: 9 },
+      { ...next, maxWorking: 0 },
+      { ...next, maxWorking: 1.5 },
+      { ...next, cpuPercent: 5 },
+      { ...next, memPercent: 101 },
+      { ...next, planPercent: 'x' },
+    ]) {
+      const res = await call('PUT', '/dispatch', bad)
+      expect(res.status).toBe(400)
+      expect(res.body.code).toBe('dispatch_invalid')
+    }
+  })
+
+  it('approves no run: the demo jobs carry none', async () => {
+    const jobs = (await call('GET', '/jobs?all=1')).body.jobs as Job[]
+    const j = jobs.find((x) => x.id === DARK) as Job
+    expect((await call('POST', '/jobs/nope/run/approve', {})).status).toBe(404)
+    const stale = await call('POST', `/jobs/${DARK}/run/approve`, {
+      updated: 'x',
+    })
+    expect(stale.body.code).toBe('job_conflict')
+    const other = await call('POST', `/jobs/${DARK}/run/start`, {
+      updated: j.updated,
+    })
+    expect(other.status).toBe(404)
+    for (const op of ['approve', 'retry']) {
+      const res = await call('POST', `/jobs/${DARK}/run/${op}`, {
+        updated: j.updated,
+        digest: '',
+      })
+      expect(res.status).toBe(409)
+      expect(res.body.code).toBe('run_none')
+    }
+  })
+})
