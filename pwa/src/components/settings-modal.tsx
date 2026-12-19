@@ -2623,8 +2623,10 @@ export function SettingsModal({
       }
       // Full screen on a phone, a two-column dialog on desktop. Full screen
       // reaches under the status bar of a notched phone, so the header is
-      // pushed below it.
-      className="max-md:h-(--app-height) max-md:max-h-(--app-height) max-md:pt-[env(safe-area-inset-top)] md:h-[34rem] md:max-w-3xl"
+      // pushed below it. A wide screen gets a larger dialog, so a page's rows
+      // and theme cards fit without scrolling; the sheet's max-h (85vh)
+      // still caps it on a short window.
+      className="max-md:h-(--app-height) max-md:max-h-(--app-height) max-md:pt-[env(safe-area-inset-top)] md:h-[34rem] md:max-w-3xl lg:h-[48rem] lg:max-w-5xl xl:max-w-6xl"
     >
       {/* Desktop: the list and the open group scroll on their own, so a long
           list never moves with the group beside it */}
@@ -2634,7 +2636,7 @@ export function SettingsModal({
             className={
               isMobile
                 ? ''
-                : 'flex w-48 shrink-0 flex-col border-r border-border'
+                : 'flex w-48 shrink-0 flex-col border-r border-border lg:w-60'
             }
           >
             {/* Desktop: the same gutter as the rail under it (a classic
