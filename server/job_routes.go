@@ -368,7 +368,7 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 	}
 	base := a.readMark(agent)
 	snap, repos := a.jobAnchors()
-	if in.State != nil && jobFinished(*in.State) && validTemplateID(id) {
+	if in.State != nil && jobFinished(*in.State) && a.jobExists(id) {
 		// Ending the job waits for a start's line being typed (its last
 		// check passed), so it never lands between the check and the line.
 		defer a.dispatch.typingLock(id)()
@@ -1382,4 +1382,10 @@ func writeJobError(w http.ResponseWriter, err error) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(body)
+}
+
+// jobExists: the ledger holds job id.
+func (a *agentAPI) jobExists(id string) bool {
+	_, ok := a.jobs.job(id)
+	return ok
 }
