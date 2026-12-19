@@ -457,6 +457,13 @@ func TestAwakeWatcherLogsHoldAndRelease(t *testing.T) {
 	r.w.Reset()
 	r.w.Reset()
 	r.check(t, AwakeHolding, 3, 2)
+	// A release the OS refuses logs the failure, not a release.
+	r.blocker.relErr = errors.New("refused")
+	r.working = 0
+	r.check(t, AwakeNoAgents, 3, 3)
+	r.blocker.relErr = nil
+	r.working = 1
+	r.check(t, AwakeHolding, 4, 3)
 	r.w.Stop()
 	r.w.Stop()
 	var got []string
@@ -470,6 +477,8 @@ func TestAwakeWatcherLogsHoldAndRelease(t *testing.T) {
 		"holding (3 working, on battery true)",
 		"let go (unreachable)",
 		"holding (3 working, on battery true)",
+		"release (noAgents): " + ErrKind(errors.New("refused")),
+		"holding (1 working, on battery true)",
 		"let go (quit)",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {

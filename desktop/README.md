@@ -71,8 +71,9 @@ gnome-settings-daemon with only logind's `idle` inhibitor: a known limit. Settin
 Termote menu (Keep Computer Awake While Agents Work, Also on Battery, and a line with the count while it holds)
 turn it on and off; the tray icon's tooltip shows the same line (`internal/core/awake*.go`, `awake.go`).
 `desktop.log` gets one line each time it starts holding (`awake: holding (2 working, on battery false)`) and
-each time it lets go, with why (`awake: let go (noAgents)`; `battery`, `off`, `unreachable`, `quit`, ...), so
-whether the app kept the computer awake at a given time can be read afterwards.
+each time it lets go, with why (`awake: let go (noAgents)`; `battery`, `off`, `unreachable`, `quit`, ...), or
+`awake: release (<why>): <error>` when the OS refused the release, so whether the app kept the computer awake at
+a given time can be read afterwards.
 
 Two global shortcuts work while another app is in front or the window is hidden: Show or hide Termote, and
 Next waiting agent (the main window comes forward and the page opens the next pane whose agent is blocked or

@@ -258,17 +258,18 @@ func (w *AwakeWatcher) Stop() {
 // the Awake* reasons.
 const awakeQuit = "quit"
 
-// letGo releases a hold, under w.op, and logs why; it reports whether one
-// was released.
+// letGo releases a hold, under w.op, and logs why (a release the OS
+// refused logs only the failure); it reports whether one was released.
 func (w *AwakeWatcher) letGo(reason string) bool {
 	if !w.held {
 		return false
 	}
 	if err := w.blocker.Release(); err != nil {
-		log.Printf("awake: release: %v", ErrKind(err))
+		log.Printf("awake: release (%s): %v", reason, ErrKind(err))
+	} else {
+		log.Printf("awake: let go (%s)", reason)
 	}
 	w.held = false
-	log.Printf("awake: let go (%s)", reason)
 	return true
 }
 
