@@ -74,8 +74,8 @@ reason `option`, so such a dialog is never answered (`server/agent_delegate_rule
   revoking an already revoked grant changes no grant, but the audit line is still written and the
   answer is 200 (`server/job_grants.go:126-145`).
 - Every grant of a job ends when the job gets another agent or is finished, logged with reason
-  `agent_changed` or `job_finished` (`server/job_routes.go:375-390`, `server/job_routes.go:399-403`,
-  `server/job_routes.go:439-466`, `server/job_finish.go:767-787` for `job finish`), and when an unfinished job is removed (`job_removed`,
+  `agent_changed` or `job_finished` (`server/job_routes.go:380-395`, `server/job_routes.go:404-408`,
+  `server/job_routes.go:444-471`, `server/job_finish.go:767-787` for `job finish`), and when an unfinished job is removed (`job_removed`,
   `server/job_routes.go:292`).
 - A grant is in force only while not revoked, the job unfinished, the job's agent the one it was
   pinned to, a bash prefix still accepted by the rules, and before it expires
@@ -145,7 +145,7 @@ for the machine to decide (`docs/security-invariants/agents.md:1373-1377`).
 | CLI (local socket, or `originCLI` from another Termote) | Answer `--delegated`   | Give or revoke a grant: 403 `grant_pwa_only` (`server/job_grants.go:52-53`, `server/job_grants.go:106-109`)                    |
 | Basic auth, no sign-in                                  | Nothing here           | Answer `--delegated` (400 `invalid_request`, `server/agent_input.go:1474-1479`); give or revoke a grant (403 `grant_pwa_only`) |
 
-The job list tells the PWA `canGrant` for the request (`server/job_routes.go:1066`), and the sheet
+The job list tells the PWA `canGrant` for the request (`server/job_routes.go:1123`), and the sheet
 gives only when it is true, the job is unfinished and has an agent
 (`pwa/src/components/job-grant-sheet.tsx:97`).
 

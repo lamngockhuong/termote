@@ -843,3 +843,25 @@ func TestPlanGateUse(t *testing.T) {
 		t.Errorf("after a failed refresh %+v", u)
 	}
 }
+
+// Failed refreshes in a row keep the last limits, marked unavailable: the
+// dispatch gate keeps counting them until their windows reset.
+func TestPlanLimitsKeepsLimitsAcrossFailures(t *testing.T) {
+	f := newPlanFixture(t)
+	f.p.setConsent(true, nil)
+	first, ok := accountOf(f.read(false), "codex")
+	if !ok || first.State != "ok" || len(first.Windows) == 0 {
+		t.Fatalf("first = %+v", first)
+	}
+	f.api.mu.Lock()
+	f.api.status["chatgpt.com"] = http.StatusInternalServerError
+	f.api.mu.Unlock()
+	for i := 1; i <= 2; i++ {
+		clock := time.Now().Add(time.Duration(i) * (planRefreshEvery + time.Minute))
+		f.p.now = func() time.Time { return clock }
+		x, _ := accountOf(f.read(false), "codex")
+		if x.State != "unavailable" || len(x.Windows) != len(first.Windows) || x.Windows[0].UsedPercent != first.Windows[0].UsedPercent {
+			t.Fatalf("failure %d: %+v", i, x)
+		}
+	}
+}

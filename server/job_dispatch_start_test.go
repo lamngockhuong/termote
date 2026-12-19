@@ -191,27 +191,38 @@ func TestDispatchFailKeeps(t *testing.T) {
 	f.NewTab(ctx, "g", "")
 	// Another server's lease whose pane id now names a pane in another
 	// folder (tmux numbers panes again once its server starts again): that
-	// pane is not the lease's, never closed nor taken.
+	// pane is not the lease's, never closed nor taken, and its own tab may
+	// still be open: the job stops for the user, no failure counted.
 	leaseJob(t, a.jobs, j.ID, jobLease{At: time.Now(), PID: 1 << 30, ProcStart: "gone", Step: leaseDialog, Tab: "t7",
 		Pane: shellStartPane, Dir: t.TempDir()})
 	snap, _ := a.freshSnapshot(ctx)
 	list, _ := a.jobs.jobs()
 	a.settleLeases(ctx, snap, list)
-	if got, _ := a.jobs.job(j.ID); got.leasing() || got.Agent != nil || got.Dispatch.Fails != 2 || len(f.closed) != 0 {
+	if got, _ := a.jobs.job(j.ID); got.leasing() || got.Agent != nil || got.Dispatch.Fails != 1 || !got.Dispatch.Failed ||
+		got.Dispatch.Error != tabLeft || len(f.closed) != 0 {
 		t.Fatalf("reused pane id: %+v %+v closed %q", got.Agent, got.Dispatch, f.closed)
 	}
+	a.jobs.update(j.ID, "", func(j *job) error { j.Dispatch.Failed = false; return nil })
 	lease(jobLease{Step: leaseAgent, Tab: "t7", Pane: shellStartPane, Dir: f.dir})
 	a.failDispatch(ctx, j.ID, "start_timeout")
 	got, _ := a.jobs.job(j.ID)
-	if !got.leasing() || got.Dispatch.Lease.Step != leaseDialog || got.Dispatch.Fails != 2 || len(f.closed) != 0 {
+	if !got.leasing() || got.Dispatch.Lease.Step != leaseSession || got.Dispatch.Fails != 1 || len(f.closed) != 0 {
 		t.Fatalf("agent there: %+v closed %q", got.Dispatch, f.closed)
+	}
+	// Its agent shows a dialog now: the lease waits on that dialog.
+	setPaneAgentStatus(f, shellStartPane, "blocked")
+	snap, _ = a.freshSnapshot(ctx)
+	list, _ = a.jobs.jobs()
+	a.settleLeases(ctx, snap, list)
+	if got, _ := a.jobs.job(j.ID); !got.leasing() || got.Dispatch.Lease.Step != leaseDialog {
+		t.Fatalf("dialog seen: %+v", got.Dispatch)
 	}
 	// The server stops: the lease stays for the next one.
 	cctx, cancel := context.WithCancel(ctx)
 	cancel()
 	f.shellOnly = true
 	a.failDispatch(cctx, j.ID, "start")
-	if got, _ := a.jobs.job(j.ID); !got.leasing() || got.Dispatch.Fails != 2 {
+	if got, _ := a.jobs.job(j.ID); !got.leasing() || got.Dispatch.Fails != 1 {
 		t.Fatalf("stopped: %+v", got.Dispatch)
 	}
 	// The user closed the dialog (its agent left the pane): the job stops
@@ -232,7 +243,7 @@ func TestDispatchFailKeeps(t *testing.T) {
 	list, _ = a.jobs.jobs()
 	a.settleLeases(ctx, snap, list)
 	got, _ = a.jobs.job(j.ID)
-	if got.leasing() || !got.Dispatch.Failed || got.Dispatch.Fails != 2 || got.Dispatch.Error != dialogClosed || len(told) != 0 {
+	if got.leasing() || !got.Dispatch.Failed || got.Dispatch.Fails != 1 || got.Dispatch.Error != dialogClosed || len(told) != 0 {
 		t.Fatalf("dialog closed: %+v told %q", got.Dispatch, told)
 	}
 	if _, ok, _ := a.nextDispatch(snap); ok {
@@ -270,5 +281,77 @@ func TestDispatchTabNeedsOneFolder(t *testing.T) {
 	}
 	if _, err := a.dispatchTab(ctx, j, g2, askSelfClaim()); err == nil || len(f.newTabs) != 0 {
 		t.Errorf("err %v tabs %q", err, f.newTabs)
+	}
+}
+
+// setPaneAgentStatus sets the status of the agent in pane id.
+func setPaneAgentStatus(f *dispatchFake, id, status string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for ti, tb := range f.snap.Groups[0].Tabs {
+		for pi, p := range tb.Panes {
+			if p.ID == id && p.Agent != nil {
+				ag := *p.Agent
+				ag.Status = status
+				f.snap.Groups[0].Tabs[ti].Panes[pi].Agent = &ag
+			}
+		}
+	}
+}
+
+// A lease waiting only on its agent's session (no dialog seen) whose agent
+// leaves is a failed start, never a closed dialog.
+func TestDispatchSessionWaitNotDialog(t *testing.T) {
+	ctx := context.Background()
+	a, f, j := dispatchStartTest(t)
+	self := askSelfClaim()
+	f.NewTab(ctx, "g", "")
+	leaseJob(t, a.jobs, j.ID, jobLease{At: time.Now(), PID: self.PID, ProcStart: self.ProcStart, Step: leaseBind,
+		Tab: "t7", Pane: shellStartPane, Dir: f.dir})
+	// A failed bind recorded stays one while its agent waits.
+	a.holdLease(j.ID, false)
+	if got, _ := a.jobs.job(j.ID); got.Dispatch.Lease.Step != leaseBind {
+		t.Fatalf("bind kept: %+v", got.Dispatch.Lease)
+	}
+	leaseJob(t, a.jobs, j.ID, jobLease{At: time.Now(), PID: self.PID, ProcStart: self.ProcStart, Step: leaseSession,
+		Tab: "t7", Pane: shellStartPane, Dir: f.dir})
+	f.mu.Lock()
+	for ti, tb := range f.snap.Groups[0].Tabs {
+		for pi, p := range tb.Panes {
+			if p.ID == shellStartPane {
+				f.snap.Groups[0].Tabs[ti].Panes[pi].Agent = nil
+				f.snap.Groups[0].Tabs[ti].Panes[pi].Process = &ProcessInfo{Name: "zsh", Cwd: f.dir}
+			}
+		}
+	}
+	f.mu.Unlock()
+	snap, _ := a.freshSnapshot(ctx)
+	list, _ := a.jobs.jobs()
+	a.settleLeases(ctx, snap, list)
+	got, _ := a.jobs.job(j.ID)
+	if got.leasing() || got.Dispatch.Error != "abandoned" || got.Dispatch.Fails != 1 || got.Dispatch.Failed {
+		t.Fatalf("%+v", got.Dispatch)
+	}
+}
+
+// Ending a job waits for a start whose last check passed to type its line.
+func TestEndingJobWaitsForTyping(t *testing.T) {
+	jt := newJobsTest(t)
+	jt.agent.dispatch = newDispatcher(jt.dir)
+	j := approvedJob(t, jt.agent.jobs, "a", "")
+	unlock := jt.agent.dispatch.typingLock(j.ID)
+	done := make(chan int, 1)
+	go func() {
+		code, _ := jt.patch("socket", j.ID, map[string]any{"state": "abandoned"})
+		done <- code
+	}()
+	select {
+	case <-done:
+		t.Fatal("ended while a line was being typed")
+	case <-time.After(100 * time.Millisecond):
+	}
+	unlock()
+	if code := <-done; code != http.StatusOK {
+		t.Errorf("PATCH = %d", code)
 	}
 }

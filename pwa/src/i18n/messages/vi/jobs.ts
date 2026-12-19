@@ -433,6 +433,8 @@ export default {
   'jobs.run.starting': 'Termote đang khởi động agent của việc này',
   'jobs.run.dialogClosed':
     'Termote đã dừng vì hộp thoại tin cậy của agent bị đóng. Bấm Thử lại để khởi động lại',
+  'jobs.run.tabLeft':
+    'Termote đã dừng: tab mở cho lần khởi động thất bại có thể vẫn còn, và Termote không phân biệt được nó với tab khác. Xem lại các tab rồi bấm Thử lại',
   'jobs.run.worktreeLeft':
     'Termote đã dừng: lần khởi động thất bại để lại worktree mà Termote không xoá được, nên giữ nguyên cho bạn. Xem qua rồi bấm Thử lại',
   'jobs.run.gaveUp_other':

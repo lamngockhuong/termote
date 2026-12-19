@@ -534,6 +534,8 @@ export default {
   'jobs.run.starting': 'Termote is starting its agent',
   'jobs.run.dialogClosed':
     "Termote stopped: its agent's trust dialog was closed. Try again to start it once more",
+  'jobs.run.tabLeft':
+    'Termote stopped: the tab it opened for a failed start may still be open, and it could not tell it from another. Try again once you have looked at your tabs',
   'jobs.run.worktreeLeft':
     'Termote stopped: the worktree it made could not be removed after a failed start, so it is left for you. Try again once you have looked at it',
   'jobs.run.gaveUp_one':

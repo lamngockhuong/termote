@@ -56,7 +56,11 @@ const (
 	dialogClosed = "dialog_closed"
 	// worktreeLeft: a worktree the start made could not be removed (its
 	// workspace unknown, or git refused): the job stops for the user.
-	worktreeLeft       = "worktree_left"
+	worktreeLeft = "worktree_left"
+	// tabLeft: the tab the start opened cannot be told from another one
+	// now (its pane id shows another folder, or was never recorded): left
+	// open, and the job stops for the user rather than start again.
+	tabLeft            = "tab_left"
 	dispatchPromptMost = 5
 )
 
@@ -71,6 +75,8 @@ const (
 	// dialog); leaseBind: its session shows but the ledger's write failed.
 	leaseDialog = "dialog"
 	leaseBind   = "bind"
+	// leaseSession: the agent shows, its session not yet, no dialog seen
+	leaseSession = "session"
 )
 
 // dispatchManualHold is how long a start the route made for a job keeps
@@ -217,6 +223,30 @@ type dispatcher struct {
 	// acquire orders a lease taken against Automation turned off: once
 	// set returns, no new lease is taken.
 	acquire sync.Mutex
+	// typing: per job, held from a start's last check of the job until its
+	// line is typed, and by a change that ends the job, so a job ended
+	// after that check waits for the line rather than slip between them.
+	typingMu sync.Mutex
+	typing   map[string]*sync.Mutex
+}
+
+// typingLock takes job id's typing lock; nil-safe.
+func (d *dispatcher) typingLock(id string) func() {
+	if d == nil {
+		return func() {}
+	}
+	d.typingMu.Lock()
+	if d.typing == nil {
+		d.typing = map[string]*sync.Mutex{}
+	}
+	m := d.typing[id]
+	if m == nil {
+		m = &sync.Mutex{}
+		d.typing[id] = m
+	}
+	d.typingMu.Unlock()
+	m.Lock()
+	return m.Unlock
 }
 
 func newDispatcher(dir string) *dispatcher {
@@ -504,6 +534,11 @@ func (s *jobStore) failLease(id, code string) (bool, error) {
 			s.addEvent(j, "run", "stopped: the worktree it made is left for you")
 			j.Updated = s.stamp(j.Updated)
 			return nil
+		case tabLeft:
+			d.Failed, failed = true, true
+			s.addEvent(j, "run", "stopped: the tab it opened may still be open")
+			j.Updated = s.stamp(j.Updated)
+			return nil
 		}
 		d.Fails++
 		if d.Fails >= dispatchMaxFails {
@@ -616,7 +651,7 @@ func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (str
 	// a job ended meanwhile starts no agent.
 	ready := func() error { return a.jobs.stepLease(j.ID, self, func(*jobLease) {}) }
 	_, err = a.startAgentIn(ctx, startCall{paneID: p.pane.ID, kind: j.Run.Kind, args: append(argsOf(), modeArgs...),
-		viaShell: len(modeArgs) > 0, newTab: true, ready: ready})
+		viaShell: len(modeArgs) > 0, newTab: true, ready: ready, job: j.ID})
 	if errors.Is(err, errNoChange) {
 		return "ended", errors.New("the job's start was ended")
 	}
@@ -632,7 +667,14 @@ func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (str
 		// dialog, the user's to answer, never answered here) the lease
 		// waits for it (settleLeases).
 		if bound, err := a.bindLeasePane(j.ID, p.pane.ID, tree, false); !bound {
-			a.recordLeaseAgent(j.ID, self, p.pane.ID, err != nil)
+			step := leaseSession
+			switch {
+			case err != nil:
+				step = leaseBind
+			case state == startBlocked:
+				step = leaseDialog
+			}
+			a.recordLeaseAgent(j.ID, self, p.pane.ID, step)
 		}
 		return "", nil
 	default:
@@ -690,13 +732,10 @@ func (a *agentAPI) bindLeasePane(id, paneID string, tree *jobTree, resume bool) 
 // recordLeaseAgent records the agent the lease's start launched in paneID,
 // when its process shows, and what the lease waits on: its session written
 // (bindFailed, the ledger's write failed) or a dialog.
-func (a *agentAPI) recordLeaseAgent(id string, self askClaim, paneID string, bindFailed bool) {
+func (a *agentAPI) recordLeaseAgent(id string, self askClaim, paneID, step string) {
 	s, err := a.session(paneID)
 	a.jobs.stepLease(id, self, func(l *jobLease) {
-		l.Step = leaseDialog
-		if bindFailed {
-			l.Step = leaseBind
-		}
+		l.Step = step
 		if err == nil && s.PID != 0 && l.AgentPID == 0 {
 			l.AgentPID, l.AgentStart = s.PID, s.ProcStart
 		}
@@ -859,12 +898,14 @@ func (a *agentAPI) failDispatch(ctx context.Context, id, code string) {
 	}
 	switch a.undoLease(ctx, *j.Dispatch.Lease) {
 	case undoAgent:
-		a.holdLease(id)
+		a.holdLease(id, false)
 		return
 	case undoUnknown:
 		return
 	case undoLeft:
 		code = worktreeLeft
+	case undoTabLeft:
+		code = tabLeft
 	}
 	failed, err := a.jobs.failLease(id, code)
 	if err != nil && !errors.Is(err, errNoChange) {
@@ -880,7 +921,10 @@ func (a *agentAPI) failDispatch(ctx context.Context, id, code string) {
 
 // holdLease makes job id's lease this process's, waiting on the agent in
 // its pane (leaseDialog).
-func (a *agentAPI) holdLease(id string) {
+// dialog: the pane's agent shows a dialog now (blocked); otherwise a
+// dialog or a failed bind recorded is kept, and anything else waits on
+// its session (leaseSession), never read as a closed dialog.
+func (a *agentAPI) holdLease(id string, dialog bool) {
 	self := askSelfClaim()
 	a.jobs.changeFile(func(f *jobFile) error {
 		i := slices.IndexFunc(f.Jobs, func(o job) bool { return o.ID == id })
@@ -888,7 +932,13 @@ func (a *agentAPI) holdLease(id string) {
 			return errNoChange
 		}
 		l := f.Jobs[i].Dispatch.Lease
-		l.PID, l.ProcStart, l.Step, l.At = self.PID, self.ProcStart, leaseDialog, a.jobs.now().UTC()
+		switch {
+		case dialog:
+			l.Step = leaseDialog
+		case l.Step != leaseDialog && l.Step != leaseBind:
+			l.Step = leaseSession
+		}
+		l.PID, l.ProcStart, l.At = self.PID, self.ProcStart, a.jobs.now().UTC()
 		return nil
 	})
 }
@@ -899,6 +949,7 @@ const (
 	undoAgent          // an agent runs in its pane: left as it is
 	undoUnknown        // the panes could not be read, or a tab not closed: kept for the next round
 	undoLeft           // a worktree it made could not be removed: left for the user
+	undoTabLeft        // its tab cannot be told from another now: left open for the user
 )
 
 // undoLease closes the tab a lease opened and removes the worktree it made,
@@ -919,6 +970,14 @@ func (a *agentAPI) undoLease(ctx context.Context, l jobLease) int {
 		if l.Tab != "" {
 			tab = p.tab
 		}
+	} else if l.Tab != "" {
+		// Its pane gone, its tab went with it; a pane id that shows another
+		// folder, or none recorded, leaves the tab possibly open: the job
+		// stops rather than start again beside it.
+		if _, found := findAgentPane(snap, l.Pane); found || l.Pane == "" {
+			log.Printf("dispatch: tab %s left: its pane cannot be told", l.Tab)
+			return undoTabLeft
+		}
 	}
 	uctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), worktreeTimeout)
 	defer cancel()
@@ -928,8 +987,6 @@ func (a *agentAPI) undoLease(ctx context.Context, l jobLease) int {
 			log.Printf("dispatch: close tab %s: %v", tab.ID, err)
 			return undoUnknown
 		}
-	} else if l.Tab != "" {
-		log.Printf("dispatch: tab %s left open: its pane is not known", l.Tab)
 	}
 	if !l.TreeMade || a.wm == nil {
 		return undoDone
@@ -967,7 +1024,7 @@ func (a *agentAPI) settleLeases(ctx context.Context, snap Snapshot, list []job) 
 			continue
 		}
 		l := *j.Dispatch.Lease
-		waiting := l.mine(self) && (l.Step == leaseDialog || l.Step == leaseBind)
+		waiting := l.mine(self) && (l.Step == leaseDialog || l.Step == leaseBind || l.Step == leaseSession)
 		if !waiting && !l.abandoned(now, self) {
 			continue
 		}
@@ -979,7 +1036,7 @@ func (a *agentAPI) settleLeases(ctx context.Context, snap Snapshot, list []job) 
 			case err != nil && (l.mine(self) || l.AgentPID != 0):
 				// Still starting (a dialog): this process waits for it, and
 				// binds it only once it is the agent recorded.
-				a.holdLease(j.ID)
+				a.holdLease(j.ID, p.pane.Agent.Status == "blocked")
 			default:
 				// An agent the lease cannot vouch for (the user's, in a pane
 				// whose id came back): left as it is, never the job's.
@@ -1213,7 +1270,9 @@ func (a *agentAPI) resumeSteps(ctx context.Context, tm taskMux, j job, self askC
 	}
 	rctx, cancel := context.WithTimeout(ctx, taskNewShellWait+3*agentStartIdleWait+3*muxTimeout)
 	ready := func() error { return a.jobs.stepLease(j.ID, self, func(*jobLease) {}) }
+	unlockTyping := a.dispatch.typingLock(j.ID)
 	tab, err := a.resumeInTab(rctx, tm, gid, hs, false, dir, modeArgs, ready)
+	unlockTyping()
 	cancel()
 	if tab.TabID != "" {
 		// Recorded even when typing failed: the line may have gone in part,

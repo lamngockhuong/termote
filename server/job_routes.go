@@ -368,6 +368,11 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 	}
 	base := a.readMark(agent)
 	snap, repos := a.jobAnchors()
+	if in.State != nil && jobFinished(*in.State) && validTemplateID(id) {
+		// Ending the job waits for a start's line being typed (its last
+		// check passed), so it never lands between the check and the line.
+		defer a.dispatch.typingLock(id)()
+	}
 	// The grants this change ends, by reason, logged once it is written.
 	var ended map[string][]string
 	j, err := a.jobs.updateWith(id, in.Updated, func(list []job, j *job) error {

@@ -36,6 +36,7 @@ interface Props {
 const STOPPED: Record<string, MessageKey> = {
   dialog_closed: 'jobs.run.dialogClosed',
   worktree_left: 'jobs.run.worktreeLeft',
+  tab_left: 'jobs.run.tabLeft',
 }
 
 export function JobRunSection({ job, canApprove }: Props) {
