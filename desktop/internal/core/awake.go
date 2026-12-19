@@ -16,7 +16,9 @@ import (
 // awakeInterval and at once when the feed tells an agent stopped, through
 // readTargetSnapshot, which the waiting agents menu shares, so a page
 // the webview slows down while hidden plays no part. Only the agents'
-// statuses are read; no name is read or logged.
+// statuses are read; no name is read or logged. Each hold and each release
+// logs one line (awake: holding, with the count; awake: let go, with the
+// reason), so the log tells when the app kept the computer awake.
 
 // AwakeReason is what the OS's tools show for the hold (pmset -g
 // assertions, powercfg /requests, systemd-inhibit --list): fixed, never
@@ -229,7 +231,7 @@ func (w *AwakeWatcher) OnFeedEvent(kind string) {
 // last read no longer tells), then reads again.
 func (w *AwakeWatcher) Reset() {
 	w.op.Lock()
-	changed := w.letGo()
+	changed := w.letGo(AwakeUnreachable)
 	var st AwakeState
 	if changed {
 		w.mu.Lock()
@@ -248,17 +250,24 @@ func (w *AwakeWatcher) Reset() {
 func (w *AwakeWatcher) Stop() {
 	w.op.Lock()
 	w.stopped = true
-	w.letGo()
+	w.letGo(awakeQuit)
 	w.op.Unlock()
 }
 
-// letGo releases a hold, under w.op; it reports whether one was released.
-func (w *AwakeWatcher) letGo() bool {
+// awakeQuit is the reason logged when the app quits (Stop); the others are
+// the Awake* reasons.
+const awakeQuit = "quit"
+
+// letGo releases a hold, under w.op, and logs why (a release the OS
+// refused logs only the failure); it reports whether one was released.
+func (w *AwakeWatcher) letGo(reason string) bool {
 	if !w.held {
 		return false
 	}
 	if err := w.blocker.Release(); err != nil {
-		log.Printf("awake: release: %v", ErrKind(err))
+		log.Printf("awake: release (%s): %v", reason, ErrKind(err))
+	} else {
+		log.Printf("awake: let go (%s)", reason)
 	}
 	w.held = false
 	return true
@@ -331,6 +340,7 @@ func (w *AwakeWatcher) check(ctx context.Context) time.Duration {
 		switch {
 		case err == nil:
 			w.held, w.failed = true, false
+			log.Printf("awake: holding (%d working, on battery %v)", in.working, in.onBattery)
 		case errors.Is(err, errAwakeUnsupported):
 			hold, reason, supported = false, AwakeUnsupported, false
 		default:
@@ -341,7 +351,7 @@ func (w *AwakeWatcher) check(ctx context.Context) time.Duration {
 			hold, reason = false, AwakeFailed
 		}
 	case !hold:
-		w.letGo()
+		w.letGo(reason)
 	}
 	if !in.read {
 		in.working = 0

@@ -1086,7 +1086,10 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `Termote: coding agents are working`. It lets go at once when no agent works, the choice is off, the
   computer runs on battery without "also on battery", the snapshot cannot be read, the target changes, the
   server is unreachable, or the app quits (`quit` and Wails' `ShouldQuit` stop the watcher first). A hold
-  that fails is logged once and shown as `failed`; nothing else is retried faster than the read.
+  that fails is logged once and shown as `failed`; nothing else is retried faster than the read. Each hold
+  and each release logs one line in `desktop.log`, carrying only the count of working agents and whether the
+  computer runs on battery (`awake: holding`) or the fixed reason (`awake: let go`, an `Awake*` reason or
+  `quit`): never a pane, workspace or target's name.
 - **Desktop waiting agents menu** (`desktop/internal/core/waiting.go`, `desktop/internal/core/notify.go`
   `readTargetSnapshot`, `desktop/internal/core/prefs.go` `HiddenKnown`, `desktop/waiting.go`, `desktop/main.go`):
   the Termote menu (the tray icon's, or a submenu of the menu bar) lists the agents of the current target's own
