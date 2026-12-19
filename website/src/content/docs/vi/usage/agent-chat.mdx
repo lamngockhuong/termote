@@ -510,7 +510,7 @@ khởi động agent đó trong pane, kèm luôn tin nhắn ấy.
   được giao cho agent làm prompt: Termote ghi nó vào một file riêng và dòng lệnh Termote gõ sẽ đọc lại từ
   file, nên nội dung tin không bao giờ được gõ vào shell. Chỉ thêm được chế độ quyền và các tham số bổ sung đặt
   trong ứng dụng desktop (xem bên dưới).
-- Chip thứ hai chọn chế độ quyền cho lần khởi động này, mặc định lấy theo agent trong **Cài đặt → Chat**:
+- Chip thứ hai chọn chế độ quyền cho lần khởi động này, mặc định lấy theo agent trong **Cài đặt → Quyền**:
   Claude Code có **Mặc định**, **Lập kế hoạch**, **Tự nhận thay đổi file**, **Tự động** hoặc **Bỏ qua mọi
   quyền** (`--permission-mode`, `--dangerously-skip-permissions`), Codex có **Mặc định**, **Chỉ đọc**,
   **Ghi trong workspace** hoặc **Bỏ qua mọi quyền** (`-s`, `-a`, `--dangerously-bypass-approvals-and-sandbox`),
@@ -522,7 +522,7 @@ khởi động agent đó trong pane, kèm luôn tin nhắn ấy.
   chưa hiểu chế độ, không hiện chip chế độ và luôn khởi động agent ở chế độ mặc định, dù Cài đặt đang chọn
   chế độ nào. Khi đăng nhập không cần mật khẩu (`--no-auth`), chỉ có Mặc định (không thêm tham số
   nào, tức chế độ mặc định agent tự cấu hình) và các chế độ vẫn hỏi bạn (Lập kế hoạch, Chỉ đọc).
-- Trong ứng dụng desktop, **Cài đặt → Ứng dụng desktop → Tham số bổ sung khi khởi động agent** thêm tham số vào mọi
+- Trong ứng dụng desktop, **Cài đặt → Khởi động → Tham số bổ sung khi khởi động agent** thêm tham số vào mọi
   lần khởi động và tiếp tục phiên từ trình duyệt hay ứng dụng (không bao giờ từ CLI, cũng không khi gửi `/resume`
   cho agent đang chạy sẵn), chẳng hạn `--model=opus` (giá trị luôn
   viết liền với tham số của nó, sau dấu `=`).
@@ -642,7 +642,7 @@ trong tab này, và **Đăng xuất và xóa dữ liệu trên thiết bị này
 
 ## Tiếp tục phiên cũ
 
-Phiên được tiếp tục từ trình duyệt hay ứng dụng desktop chạy ở chế độ của agent trong **Cài đặt → Chat**, kèm
+Phiên được tiếp tục từ trình duyệt hay ứng dụng desktop chạy ở chế độ của agent trong **Cài đặt → Quyền**, kèm
 các tham số bổ sung của ứng dụng desktop. Nếu phiên được mở bằng `/resume` trong một agent đang chạy sẵn ở pane,
 agent đó giữ chế độ của nó và không nhận tham số bổ sung nào, Termote sẽ báo cho bạn. Server hoặc máy cũ chưa hiểu
 chế độ sẽ tiếp tục phiên trong một tiến trình mới ở chế độ mặc định của agent, dù Cài đặt đang chọn chế độ nào;

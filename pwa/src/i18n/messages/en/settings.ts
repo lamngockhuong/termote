@@ -59,6 +59,11 @@ export default {
   'settings.group.layout': 'Sidebar & tabs',
   'settings.group.chat': 'Chat',
   'settings.group.notifications': 'Notifications',
+  'settings.group.permissions': 'Permissions',
+  'settings.keywords.permissions':
+    'start mode, permission mode, plan, accept edits, auto, bypass permissions, read only, workspace write, auto-approve, sandbox',
+  'settings.group.agentStart': 'Starting agents',
+  'settings.keywords.agentStart': 'extra flags, flags, start flags, model',
   'settings.group.usage': 'Usage',
   'settings.group.devices': 'Devices & sign-in',
   'settings.group.about': 'About',
@@ -1085,7 +1090,7 @@ export default {
   'settings.signOut.logoutClearButton': 'Log out and clear',
   'settings.group.desktopApp': 'Desktop app',
   'settings.keywords.desktopApp':
-    'tray, background, close the window, quit, dock, keep awake, sleep, battery, global shortcut, hotkey, extra flags, flags, start flags, model, zoom, interface size, text size, scale, log in, login, startup, autostart, start at login, update, auto update, download updates',
+    'tray, background, close the window, quit, dock, keep awake, sleep, battery, global shortcut, hotkey, zoom, interface size, text size, scale, log in, login, startup, autostart, start at login, update, auto update, download updates',
   'settings.desktopApp.closeToBackground':
     'Keep running in the background when the window closes',
   'settings.desktopApp.closeToBackgroundDesc.tray':

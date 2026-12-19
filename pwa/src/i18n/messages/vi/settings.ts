@@ -54,6 +54,12 @@ export default {
   'settings.group.layout': 'Thanh bên & tab',
   'settings.group.chat': 'Chat',
   'settings.group.notifications': 'Thông báo',
+  'settings.group.permissions': 'Quyền',
+  'settings.keywords.permissions':
+    'chế độ khởi động, chế độ quyền, lập kế hoạch, tự nhận thay đổi file, tự động, bỏ qua mọi quyền, chỉ đọc, ghi trong workspace, tự duyệt, sandbox',
+  'settings.group.agentStart': 'Khởi động',
+  'settings.keywords.agentStart':
+    'tham số bổ sung, tham số khởi động, flags, model',
   'settings.group.usage': 'Mức sử dụng',
   'settings.group.devices': 'Thiết bị & đăng nhập',
   'settings.group.about': 'Giới thiệu',
@@ -1062,7 +1068,7 @@ export default {
   'settings.signOut.logoutClearButton': 'Đăng xuất và xóa',
   'settings.group.desktopApp': 'Ứng dụng desktop',
   'settings.keywords.desktopApp':
-    'khay hệ thống, chạy nền, đóng cửa sổ, thoát, dock, không cho máy ngủ, ngủ, pin, phím tắt toàn cục, tham số bổ sung, tham số khởi động, flags, model, zoom, phóng to, thu nhỏ, cỡ giao diện, cỡ chữ, đăng nhập, khởi động, tự khởi động, login, startup, cập nhật, tự cập nhật, tải bản mới',
+    'khay hệ thống, chạy nền, đóng cửa sổ, thoát, dock, không cho máy ngủ, ngủ, pin, phím tắt toàn cục, zoom, phóng to, thu nhỏ, cỡ giao diện, cỡ chữ, đăng nhập, khởi động, tự khởi động, login, startup, cập nhật, tự cập nhật, tải bản mới',
   'settings.desktopApp.closeToBackground': 'Vẫn chạy nền khi đóng cửa sổ',
   'settings.desktopApp.closeToBackgroundDesc.tray':
     'Bạn vẫn nhận thông báo và thấy số agent đang chờ. Muốn thoát hẳn, chọn Thoát Termote trong menu của biểu tượng ở khay hệ thống.',

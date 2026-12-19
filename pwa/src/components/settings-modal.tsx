@@ -17,7 +17,9 @@ import {
   MessageSquareText,
   Palette,
   PanelLeft,
+  Rocket,
   Server,
+  ShieldCheck,
   Smartphone,
   Sparkles,
   SquareTerminal,
@@ -113,7 +115,11 @@ import {
   type ToolbarPosition,
 } from '../utils/toolbar-position'
 import { visibleUnsafe } from '../utils/unsafe-chars'
-import { AgentStartFlagsSection } from './agent-start-flags-section'
+import {
+  AgentStartFlagsSection,
+  agentStartFlagsShown,
+  useAgentStartFlags,
+} from './agent-start-flags-section'
 import { AlertWebhookSection } from './alert-webhook-section'
 import { ClaudeHookSection } from './claude-hook-section'
 import { DesktopAppSection } from './desktop-app-section'
@@ -1061,6 +1067,8 @@ export type SettingsGroupId =
   | 'shortcuts'
   | 'notifications'
   | 'files'
+  | 'permissions'
+  | 'agentStart'
   | 'usage'
   | 'claudeQuestions'
   | 'templates'
@@ -1144,6 +1152,9 @@ export function SettingsModal({
   const isMobile = useIsMobile()
   const coarse = useMediaQuery('(pointer: coarse)')
   const [activeGroup, setActiveGroup] = useState<SettingsGroupId>('appearance')
+  // The desktop app's extra start flags, read each time Settings opens
+  const startFlags = useAgentStartFlags(isOpen && isDesktop())
+  const startFlagsOn = agentStartFlagsShown(startFlags)
   // A phone shows the list of groups, or one group with a way back to it
   const [phoneList, setPhoneList] = useState(true)
   // Bumped when a browser is signed out, whose paired devices go with it
@@ -1390,7 +1401,7 @@ export function SettingsModal({
   // Whether a search found nothing, read from the rows once drawn: each row
   // decides itself whether it matches
   const [noMatch, setNoMatch] = useState(false)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the results change
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the results change, a page read late too
   useLayoutEffect(() => {
     setNoMatch(
       searching &&
@@ -1398,7 +1409,7 @@ export function SettingsModal({
           '[data-found], [data-setting]:not([hidden])',
         ),
     )
-  }, [searching, words])
+  }, [searching, words, startFlagsOn])
 
   const openFromResults = (
     id: SettingsGroupId,
@@ -1790,32 +1801,6 @@ export function SettingsModal({
             />
           </SettingsRow>
         )}
-        {agentStartModes &&
-          AGENT_MODE_ROWS.map(({ kind, title }) => {
-            const key = AGENT_MODE_SETTING[kind]
-            return (
-              <SettingsRow
-                key={kind}
-                title={title}
-                desc={t('settings.agentModeDesc')}
-              >
-                <select
-                  aria-label={t(title)}
-                  value={startModeOf(kind, settings[key], agentStartModes)}
-                  onChange={(e) =>
-                    onUpdateSetting(key, e.target.value as never)
-                  }
-                  className={`px-2 ${CONTROL} ${FOCUS_RING}`}
-                >
-                  {offeredModes(kind, agentStartModes).map((m) => (
-                    <option key={m.mode} value={m.mode}>
-                      {m.loosens ? `⚠ ${t(m.label)}` : t(m.label)}
-                    </option>
-                  ))}
-                </select>
-              </SettingsRow>
-            )
-          })}
       </>
     ),
   })
@@ -2131,6 +2116,58 @@ export function SettingsModal({
     ),
   })
 
+  // The mode each agent starts in, where the server takes one
+  if (agentStartModes) {
+    const modes = agentStartModes
+    groups.push({
+      id: 'permissions',
+      cluster: 'agents',
+      titleKey: 'settings.group.permissions',
+      keywords: 'settings.keywords.permissions',
+      icon: ShieldCheck,
+      rows: AGENT_MODE_ROWS.map(({ kind, title }) => {
+        const key = AGENT_MODE_SETTING[kind]
+        return (
+          <SettingsRow
+            key={kind}
+            title={title}
+            desc={t('settings.agentModeDesc')}
+          >
+            <select
+              aria-label={t(title)}
+              value={startModeOf(kind, settings[key], modes)}
+              onChange={(e) => onUpdateSetting(key, e.target.value as never)}
+              className={`px-2 ${CONTROL} ${FOCUS_RING}`}
+            >
+              {offeredModes(kind, modes).map((m) => (
+                <option key={m.mode} value={m.mode}>
+                  {m.loosens ? `⚠ ${t(m.label)}` : t(m.label)}
+                </option>
+              ))}
+            </select>
+          </SettingsRow>
+        )
+      }),
+    })
+  }
+
+  // The extra flags each agent starts with: only the desktop app changes
+  // them, and a server too old for them has none
+  if (startFlagsOn) {
+    groups.push({
+      id: 'agentStart',
+      cluster: 'agents',
+      titleKey: 'settings.group.agentStart',
+      keywords: 'settings.keywords.agentStart',
+      icon: Rocket,
+      rows: (
+        <SearchGate>
+          <AgentStartFlagsSection read={startFlags} />
+        </SearchGate>
+      ),
+    })
+  }
+
   groups.push({
     id: 'usage',
     cluster: 'agents',
@@ -2394,7 +2431,6 @@ export function SettingsModal({
       rows: (
         <SearchGate>
           <DesktopAppSection />
-          <AgentStartFlagsSection />
         </SearchGate>
       ),
     })

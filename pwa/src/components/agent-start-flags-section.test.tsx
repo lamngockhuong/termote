@@ -1,6 +1,17 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AgentStartFlagsSection, splitFlags } from './agent-start-flags-section'
+import {
+  AgentStartFlagsSection,
+  agentStartFlagsShown,
+  splitFlags,
+  useAgentStartFlags,
+} from './agent-start-flags-section'
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
@@ -43,6 +54,11 @@ const claudeBox = () =>
   screen.getByRole('textbox', { name: 'Claude Code' }) as HTMLInputElement
 const saveButtons = () => screen.getAllByRole('button', { name: 'Save' })
 
+// Settings reads the flags and hands the read to the section
+function Section({ enabled = true }: { enabled?: boolean }) {
+  return <AgentStartFlagsSection read={useAgentStartFlags(enabled)} />
+}
+
 afterEach(() => vi.unstubAllGlobals())
 
 describe('AgentStartFlagsSection', () => {
@@ -57,7 +73,7 @@ describe('AgentStartFlagsSection', () => {
 
   it('shows nothing where the flags cannot be changed', async () => {
     stub([view(['--verbose'], 1, false)])
-    const { container } = render(<AgentStartFlagsSection />)
+    const { container } = render(<Section />)
     await act(async () => {})
     expect(container.textContent).toBe('')
   })
@@ -67,7 +83,7 @@ describe('AgentStartFlagsSection', () => {
       [view(['--verbose'], 1), view(['--model', 'opus'], 2)],
       [{ status: 200, body: { ok: true, kind: 'claude', version: 2 } }],
     )
-    render(<AgentStartFlagsSection />)
+    render(<Section />)
     await act(async () => {})
     expect(claudeBox().value).toBe('--verbose')
     expect((saveButtons()[0] as HTMLButtonElement).disabled).toBe(true)
@@ -97,7 +113,7 @@ describe('AgentStartFlagsSection', () => {
         },
       ],
     )
-    render(<AgentStartFlagsSection />)
+    render(<Section />)
     await act(async () => {})
     fireEvent.change(claudeBox(), {
       target: { value: '--verbose --settings' },
@@ -115,7 +131,7 @@ describe('AgentStartFlagsSection', () => {
       [view([], 0), view(['--verbose'], 1)],
       [{ status: 409, body: { code: 'flags_conflict', error: 'x' } }],
     )
-    render(<AgentStartFlagsSection />)
+    render(<Section />)
     await act(async () => {})
     fireEvent.change(claudeBox(), { target: { value: '--debug' } })
     await act(async () => {
@@ -144,7 +160,7 @@ describe('AgentStartFlagsSection', () => {
         })
       }),
     )
-    render(<AgentStartFlagsSection />)
+    render(<Section />)
     await act(async () => {})
     fireEvent.change(claudeBox(), { target: { value: '--verbose' } })
     await act(async () => {
@@ -169,7 +185,7 @@ describe('AgentStartFlagsSection', () => {
         return json(200, view([], 1).body)
       }),
     )
-    render(<AgentStartFlagsSection />)
+    render(<Section />)
     await act(async () => {})
     fireEvent.change(claudeBox(), { target: { value: '--verbose' } })
     // Enter with nothing changed saves nothing
@@ -199,7 +215,7 @@ describe('AgentStartFlagsSection', () => {
       ],
       [{ status: 500, body: { code: 'flags_save_failed', error: 'x' } }],
     )
-    render(<AgentStartFlagsSection />)
+    render(<Section />)
     await act(async () => {})
     // A kind the server did not list starts empty
     expect(
@@ -222,7 +238,7 @@ describe('AgentStartFlagsSection', () => {
           }),
       ),
     )
-    const gone = render(<AgentStartFlagsSection />)
+    const gone = render(<Section />)
     gone.unmount()
     await act(async () => {
       late(json(200, view(['--verbose'], 1).body))
@@ -231,14 +247,55 @@ describe('AgentStartFlagsSection', () => {
 
   it('shows nothing where the server has no such route', async () => {
     stub([{ status: 404, body: { code: 'not_found', error: 'x' } }])
-    const { container } = render(<AgentStartFlagsSection />)
+    const { container } = render(<Section />)
     await act(async () => {})
     expect(container.textContent).toBe('')
   })
 
+  it('shows the page only where the flags can be changed, or a read failed', async () => {
+    const shown = async (reply: Reply) => {
+      stub([reply])
+      const { result, unmount } = renderHook(() => useAgentStartFlags(true))
+      await act(async () => {})
+      const on = agentStartFlagsShown(result.current)
+      unmount()
+      return on
+    }
+    expect(
+      await shown({ status: 404, body: { code: 'not_found', error: 'x' } }),
+    ).toBe(false)
+    expect(await shown(view([], 0, false))).toBe(false)
+    expect(await shown(view([], 0))).toBe(true)
+    expect(
+      await shown({
+        status: 409,
+        body: { code: 'flags_unreadable', error: 'x' },
+      }),
+    ).toBe(true)
+  })
+
+  it('reads nothing until enabled, and forgets the read once disabled', async () => {
+    const calls = stub([view([], 0)])
+    const { result, rerender } = renderHook(
+      ({ on }) => useAgentStartFlags(on),
+      { initialProps: { on: false } },
+    )
+    await act(async () => {})
+    expect(calls).toHaveLength(0)
+    expect(agentStartFlagsShown(result.current)).toBe(false)
+    rerender({ on: true })
+    await act(async () => {})
+    expect(calls).toHaveLength(1)
+    expect(agentStartFlagsShown(result.current)).toBe(true)
+    // Closed: the next opening shows nothing until its own read answers
+    rerender({ on: false })
+    expect(result.current.view).toBeNull()
+    expect(agentStartFlagsShown(result.current)).toBe(false)
+  })
+
   it('says why the flags cannot be read', async () => {
     stub([{ status: 409, body: { code: 'flags_unreadable', error: 'x' } }])
-    render(<AgentStartFlagsSection />)
+    render(<Section />)
     await act(async () => {})
     expect(screen.getByRole('alert').textContent).toBe(
       'The saved flags cannot be read. Fix or remove the file on the host Read again',
@@ -252,7 +309,7 @@ describe('AgentStartFlagsSection', () => {
         throw new TypeError('network')
       }),
     )
-    render(<AgentStartFlagsSection />)
+    render(<Section />)
     await act(async () => {})
     expect(screen.getByRole('alert').textContent).toBeTruthy()
     let fail!: (e: Error) => void
@@ -265,7 +322,7 @@ describe('AgentStartFlagsSection', () => {
           }),
       ),
     )
-    const gone = render(<AgentStartFlagsSection />)
+    const gone = render(<Section />)
     gone.unmount()
     await act(async () => {
       fail(new TypeError('network'))
@@ -285,7 +342,7 @@ describe('AgentStartFlagsSection', () => {
         return json(200, view(gets === 1 ? [] : ['--verbose'], gets).body)
       }),
     )
-    render(<AgentStartFlagsSection />)
+    render(<Section />)
     await act(async () => {})
     const codex = () =>
       screen.getByRole('textbox', { name: 'Codex' }) as HTMLInputElement
@@ -319,7 +376,7 @@ describe('AgentStartFlagsSection', () => {
         return json(200, view([], 1).body)
       }),
     )
-    render(<AgentStartFlagsSection />)
+    render(<Section />)
     await act(async () => {})
     fireEvent.change(claudeBox(), { target: { value: '--verbose' } })
     await act(async () => {
@@ -344,7 +401,7 @@ describe('AgentStartFlagsSection', () => {
         return new Promise<Response>((r) => pending.push(r))
       }),
     )
-    render(<AgentStartFlagsSection />)
+    render(<Section />)
     await act(async () => {})
     const codex = () =>
       screen.getByRole('textbox', { name: 'Codex' }) as HTMLInputElement
@@ -383,7 +440,7 @@ describe('AgentStartFlagsSection', () => {
         return json(200, view([], gets === 1 ? 1 : 3).body)
       }),
     )
-    render(<AgentStartFlagsSection />)
+    render(<Section />)
     await act(async () => {})
     fireEvent.change(claudeBox(), { target: { value: '--verbose' } })
     await act(async () => {
