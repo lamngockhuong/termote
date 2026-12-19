@@ -618,7 +618,12 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   container up`, then `termote start --fresh`, and never a password. `container up --fresh`
   replaces only the container's password, `start --fresh` only the native one; `--no-auth` on
   either side keeps that side's saved password. A password typed at the prompt that equals the
-  other side's is refused (a generated one is used), and a generated one never equals it. Neither
+  other side's is refused (a generated one is used), and a generated one never equals it.
+  `start`/`restart --password-stdin` (implies `--fresh`; refused while sign-in stays off) reads the new
+  native password from the first line of stdin, never argv, without echoing or printing it
+  (`readStdinPassword` in `server/cli_start.go`): an empty one, one under 8 characters or over 256 bytes, one
+  with a control character or invalid UTF-8, and the container's own are refused before the running server
+  stops, and the error never names it; a dry run reads nothing. Neither
   command writes the other side's password. `restart` with options of `start` (`--fresh` included)
   runs the same checks and saves the same way (`planStart`, `stopAndSave` in `server/cli_start.go`),
   but starts the registered service again without registering it, so its environment stays the one

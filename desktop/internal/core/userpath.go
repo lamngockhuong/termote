@@ -75,6 +75,15 @@ exec "$p" "$@"`
 // wrote to stdout; a failure's error carries what it wrote to stderr.
 type EnvRunner func(ctx context.Context, argv, env []string) ([]byte, error)
 
+// InputRunner is an EnvRunner that writes stdin to the command's standard
+// input: what must never be in argv, such as a password.
+type InputRunner func(ctx context.Context, argv, env []string, stdin []byte) ([]byte, error)
+
+// RunCommandInput runs argv with env and stdin without a console window.
+func RunCommandInput(ctx context.Context, argv, env []string, stdin []byte) ([]byte, error) {
+	return runCommandInput(ctx, argv, env, 0, stdin)
+}
+
 // RunCommandEnv runs argv with env without a console window.
 func RunCommandEnv(ctx context.Context, argv, env []string) ([]byte, error) {
 	return runCommand(ctx, argv, env, 0)

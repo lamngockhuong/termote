@@ -236,6 +236,10 @@ Tunnel. Press **Apply and restart**:
    `restart` saves the options and starts the server again without registering its service again, so it keeps
    the `PATH` of your own shell.
 
+**Set a new password** generates one (see it with `termote show-password`), or takes one you type twice under
+**Type my own**, at least 8 characters. The app hands a typed password to Termote on its standard input
+(`--password-stdin`), never on the command line, and keeps it nowhere.
+
 When the server does not answer with the new options, the app starts it again with the previous ones and says
 so. A new password or a new username signs every paired device out: the app pairs itself again, as
 **Pair automatically** would, and the other devices need `termote pair` again. A Termote too old for this form

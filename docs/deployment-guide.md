@@ -267,6 +267,7 @@ setup wizard, tips or release notes) and starts the session `main`.
 | `--allow-hc-no-auth`              | Required together with `--mux hc --no-auth`                                                 | ✓       | -              |
 | `--user <name>`                   | Login username (default `admin`; shared by both)                                            | ✓       | ✓              |
 | `--fresh`                         | Set a new password (ignore the saved one)                                                   | ✓       | ✓              |
+| `--password-stdin`                | The new password is the first line of stdin, at least 8 characters (implies `--fresh`)      | ✓       | -              |
 | `--workspace <dir>`               | Mounted directory (default `~/termote-workspace`)                                           | -       | ✓              |
 | `--build`                         | Build `termote:local` from a checkout instead of pulling                                    | -       | ✓              |
 
@@ -624,7 +625,8 @@ termote start --web=false                                  # optional: no TCP po
   While LAN, Tailscale, Cloudflare or a proxy header is saved, turning it off lists them with their addresses and,
   after **Turn all off**, turns them off with it (`termote restart --web=false --lan=false ...`).
 - Settings > Termote on this computer also changes the start options (port, web, LAN, Tailscale, Cloudflare,
-  proxy header, sign-in, backend, folders, hosts, username, local users, a new password). Apply has the
+  proxy header, sign-in, backend, folders, hosts, username, local users, a new password, generated or typed
+  twice, which the app passes on the CLI's standard input with `--password-stdin`). Apply has the
   target's CLI check the change (`--dry-run --json`), asks in a native dialog what it lets in (Cancel is the
   default for sign-in off and every change that opens Termote to more people, or signs the devices out), then
   runs `termote restart <options>` (`start <options>` with the user's `PATH` when no service is registered).

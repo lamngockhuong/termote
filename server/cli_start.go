@@ -21,6 +21,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // startOptions are the flags of start after merging the saved config.
@@ -31,10 +33,13 @@ type startOptions struct {
 	noAuth    bool
 	// noWeb: --web=false, no TCP port; the server serves its local
 	// sockets only.
-	noWeb       bool
-	fresh       bool
-	herdrNoAuth bool
-	hcNoAuth    bool
+	noWeb bool
+	fresh bool
+	// passwordStdin: --password-stdin, the new password is the first line
+	// of stdin (never argv); it implies fresh.
+	passwordStdin bool
+	herdrNoAuth   bool
+	hcNoAuth      bool
 	// hcBin is hc's absolute path (--mux hc), found by findHc; hcEnv the
 	// core's session, from the shell, else as saved.
 	hcBin string
@@ -89,6 +94,7 @@ func (c *cli) parseOptionArgs(cmd string, args []string) (startOptions, map[stri
 	fs.BoolVar(&web, "web", true, "")
 	fs.BoolVar(&o.noAuth, "no-auth", false, "")
 	fs.BoolVar(&o.fresh, "fresh", false, "")
+	fs.BoolVar(&o.passwordStdin, "password-stdin", false, "")
 	fs.BoolVar(&o.dryRun, "dry-run", false, "")
 	fs.BoolVar(&o.jsonOut, "json", false, "")
 	fs.BoolVar(&o.herdrNoAuth, "allow-herdr-no-auth", false, "")
@@ -118,6 +124,9 @@ func (c *cli) parseOptionArgs(cmd string, args []string) (startOptions, map[stri
 		return o, nil, usageError("--json goes with --dry-run")
 	}
 	o.noWeb = !web
+	if o.passwordStdin {
+		o.fresh = true
+	}
 	if set["tailscale"] && o.noTailscale {
 		return o, nil, usageError("--tailscale and --no-tailscale cannot be combined")
 	}
@@ -532,6 +541,9 @@ func (c *cli) planStart(o startOptions, set map[string]bool, restart, dryRun boo
 		}
 	}
 	mergeSaved(&o, set, saved)
+	if o.passwordStdin && o.noAuth {
+		return nil, errors.New("--password-stdin sets a password, but sign-in is off (--no-auth); turn it on with --no-auth=false")
+	}
 	if err := c.validateStart(&o); err != nil {
 		return nil, err
 	}
@@ -1113,6 +1125,16 @@ func (c *cli) setupAuth(o startOptions, side authSide) (pass string, reused bool
 			c.warnf("Saved %spassword cannot be decrypted (%s missing or changed); setting a new one", whose, c.secretFile())
 		}
 	}
+	if o.passwordStdin && !o.dryRun {
+		p, err := c.readStdinPassword()
+		if err != nil {
+			return "", false, err
+		}
+		if side.other != "" && p == side.other {
+			return "", false, errors.New("that is the other server's password (native and container each have their own): choose another")
+		}
+		return p, false, nil
+	}
 	if c.interactive {
 		fmt.Fprintf(c.out, "Enter the %spassword for admin (Enter = auto-generate): ", whose)
 		p, err := c.readPassword()
@@ -1135,6 +1157,42 @@ func (c *cli) setupAuth(o startOptions, side authSide) (pass string, reused bool
 			return p, false, nil
 		}
 	}
+}
+
+// The length a password read with --password-stdin may have: at least
+// stdinPasswordMin characters, at most stdinPasswordMax bytes.
+const (
+	stdinPasswordMin = 8
+	stdinPasswordMax = 256
+)
+
+// readStdinPassword reads --password-stdin's password: the first line of
+// stdin, without its line ending. It refuses an empty one, one shorter than
+// stdinPasswordMin or longer than stdinPasswordMax, and one holding a
+// control character. The password itself never goes into the error.
+func (c *cli) readStdinPassword() (string, error) {
+	line, err := c.in.ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return "", fmt.Errorf("--password-stdin: cannot read stdin: %w", err)
+	}
+	p := strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r")
+	return p, checkNewPassword(p)
+}
+
+// checkNewPassword is the rule of a password the user chose without a
+// terminal (--password-stdin).
+func checkNewPassword(p string) error {
+	switch {
+	case p == "":
+		return errors.New("--password-stdin: no password on stdin")
+	case utf8.RuneCountInString(p) < stdinPasswordMin:
+		return fmt.Errorf("--password-stdin: the password is shorter than %d characters", stdinPasswordMin)
+	case len(p) > stdinPasswordMax:
+		return fmt.Errorf("--password-stdin: the password is longer than %d bytes", stdinPasswordMax)
+	case !utf8.ValidString(p) || strings.ContainsFunc(p, unicode.IsControl):
+		return errors.New("--password-stdin: the password holds a control character")
+	}
+	return nil
 }
 
 // serverHealth is /api/mux/health.

@@ -213,6 +213,10 @@ func TestRunCommandEnvAndProbe(t *testing.T) {
 	if err != nil || strings.TrimSpace(string(out)) != "this" {
 		t.Fatalf("env: %q %v", out, err)
 	}
+	out, err = RunCommandInput(context.Background(), []string{"/bin/sh", "-c", "read -r line; printf '%s|%s' \"$line\" \"$ONLY\""}, []string{"ONLY=this"}, []byte("from stdin\n"))
+	if err != nil || string(out) != "from stdin|this" {
+		t.Fatalf("stdin: %q %v", out, err)
+	}
 	out, err = runProbe(context.Background(), []string{"/bin/sh", "-c", "echo " + pathMark + "; echo /bin; echo " + pathMark + "; sleep 5 &"}, nil)
 	if p, ok := parsePathProbe(string(out), pathMark); err != nil || !ok || p != "/bin" {
 		t.Fatalf("probe with a child: %q %v", out, err)

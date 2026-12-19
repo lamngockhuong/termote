@@ -31,6 +31,11 @@ type fakeOptionsCLI struct {
 	restoreFails string
 	calls        []string
 	envs         [][]string
+	// noStdin: a Termote without --password-stdin.
+	noStdin bool
+	// stdins are what each command run through runInput read (nil for
+	// the others).
+	stdins [][]byte
 }
 
 func newFakeOptions() *fakeOptionsCLI {
@@ -120,6 +125,8 @@ func (f *fakeOptionsCLI) runEnv(_ context.Context, argv, env []string) ([]byte, 
 	switch {
 	case f.old && dry:
 		return nil, fail("flag provided but not defined: -dry-run")
+	case f.noStdin && slices.Contains(flags, "--password-stdin"):
+		return nil, fail("flag provided but not defined: -password-stdin")
 	case cmd == "restart" && !f.saved.HasService:
 		return nil, fail("Termote is not set up yet; run: termote start")
 	case f.refuse != "" && len(flags) > 0:
@@ -147,9 +154,16 @@ func (f *fakeOptionsCLI) runEnv(_ context.Context, argv, env []string) ([]byte, 
 	return nil, nil
 }
 
+func (f *fakeOptionsCLI) runInput(ctx context.Context, argv, env []string, stdin []byte) ([]byte, error) {
+	f.mu.Lock()
+	f.stdins = append(f.stdins, stdin)
+	f.mu.Unlock()
+	return f.runEnv(ctx, argv, env)
+}
+
 func newTestOptions(f *fakeOptionsCLI) *StartOptions {
 	return &StartOptions{
-		Run: f.run, RunEnv: f.runEnv,
+		Run: f.run, RunEnv: f.runEnv, RunInput: f.runInput,
 		Path: func(context.Context, Target) UserPath { return UserPath{Path: "/home/u/.nvm/bin:/usr/bin", Full: true} },
 		Wait: 30 * time.Millisecond, Poll: 5 * time.Millisecond, GOOS: "linux",
 	}
@@ -191,6 +205,13 @@ func TestStartChangeValidate(t *testing.T) {
 		{"path long", StartChange{AllowPaths: &[]string{"/" + strings.Repeat("a", startPathMax)}}, "linux"},
 		{"local user flag", StartChange{AllowLocalUsers: &[]string{"-x"}}, "linux"},
 		{"local user newline", StartChange{AllowLocalUsers: &[]string{"a\nb"}}, "linux"},
+		{"password empty", StartChange{Password: ptr("")}, "linux"},
+		{"password short", StartChange{Password: ptr("abc1234")}, "linux"},
+		{"password short runes", StartChange{Password: ptr(strings.Repeat("é", 7))}, "linux"},
+		{"password long", StartChange{Password: ptr(strings.Repeat("a", startPasswordMax+1))}, "linux"},
+		{"password newline", StartChange{Password: ptr("secret-pass\n--lan")}, "linux"},
+		{"password tab", StartChange{Password: ptr("secret\tpass")}, "linux"},
+		{"password bad utf-8", StartChange{Password: ptr("secret-\xffpass")}, "linux"},
 	} {
 		if err := c.c.Validate(c.goos); !IsBadChange(err) {
 			t.Errorf("%s: %v", c.name, err)
@@ -203,6 +224,15 @@ func TestStartChangeValidate(t *testing.T) {
 	}
 	if err := good.Validate("linux"); err != nil {
 		t.Fatal(err)
+	}
+	for _, pw := range []string{"12345678", strings.Repeat("é", 8), "pass with spaces and -- dashes", strings.Repeat("a", startPasswordMax)} {
+		if err := (StartChange{Password: ptr(pw)}).Validate("linux"); err != nil {
+			t.Errorf("password %q: %v", pw, err)
+		}
+	}
+	// The refusal never names the password.
+	if err := (StartChange{Password: ptr("hunter2")}).Validate("linux"); err == nil || strings.Contains(err.Error(), "hunter2") {
+		t.Errorf("short password: %v", err)
 	}
 	if err := (StartChange{AllowPaths: &[]string{`C:\notes`}, Mux: ptr("tmux"), Tailscale: ptr(""), Cloudflare: ptr("")}).Validate("windows"); err != nil {
 		t.Fatal(err)
@@ -230,6 +260,12 @@ func TestStartChangeFlags(t *testing.T) {
 	}
 	if f := (StartChange{}).Flags(cur); len(f) != 0 {
 		t.Fatalf("nothing: %q", f)
+	}
+	// The user's own password: never a flag's value, only --password-stdin.
+	for _, c := range []StartChange{{Password: ptr("secret-pass")}, {Password: ptr("secret-pass"), Fresh: true}} {
+		if f := c.Flags(cur); !slices.Equal(f, []string{"--fresh", "--password-stdin"}) {
+			t.Fatalf("own password: %q", f)
+		}
 	}
 }
 
@@ -493,5 +529,63 @@ func TestStartOptionsUserPathKept(t *testing.T) {
 	}
 	if NewStartOptions().TargetGOOS(WSLTarget("Ubuntu")) != "linux" {
 		t.Fatal("WSL is Linux")
+	}
+}
+
+// The user's own password reaches the CLI only on Apply's standard input,
+// never in argv, the dry run, the preview's JSON or the rollback.
+func TestStartOptionsApplyOwnPassword(t *testing.T) {
+	const pw = "my own secret"
+	f := newFakeOptions()
+	s := newTestOptions(f)
+	p, err := s.Preview(context.Background(), optTarget, StartChange{Password: ptr(pw)})
+	if err != nil || !p.Fresh || !p.OwnPassword || p.Password != pw || !p.Next.DevicesWillSignOut {
+		t.Fatalf("preview: %+v %v", p, err)
+	}
+	if b, _ := json.Marshal(p); strings.Contains(string(b), pw) {
+		t.Fatalf("preview JSON holds the password: %s", b)
+	}
+	done, err := s.Apply(context.Background(), optTarget, p, func(StartPreview) bool { return true })
+	if err != nil || !done.Applied || !done.DevicesSignedOut {
+		t.Fatalf("apply: %+v %v", done, err)
+	}
+	if got := f.calls[len(f.calls)-1]; got != "restart --fresh --password-stdin" {
+		t.Fatalf("ran %q", got)
+	}
+	if len(f.stdins) != 1 || string(f.stdins[0]) != pw+"\n" {
+		t.Fatalf("stdin: %q", f.stdins)
+	}
+	for _, c := range f.calls {
+		if strings.Contains(c, pw) {
+			t.Fatalf("argv holds the password: %q", c)
+		}
+	}
+	// A generated password needs no stdin.
+	f.stdins = nil
+	if _, err, _ := applyChange(t, s, StartChange{Fresh: true}, true); err != nil || len(f.stdins) != 0 {
+		t.Fatalf("fresh: %v %q", err, f.stdins)
+	}
+	// The command fails after the server stopped: the rollback runs
+	// without the password, and without stdin.
+	f.stdins, f.calls = nil, nil
+	f.failAfter = "the server did not start"
+	p, _ = s.Preview(context.Background(), optTarget, StartChange{Password: ptr(pw)})
+	if _, err := s.Apply(context.Background(), optTarget, p, func(StartPreview) bool { return true }); err == nil {
+		t.Fatal("no error after the failure")
+	}
+	if len(f.stdins) != 1 || slices.ContainsFunc(f.calls, func(c string) bool {
+		return strings.Contains(c, pw) || strings.HasPrefix(c, "restart --port") && strings.Contains(c, "fresh")
+	}) {
+		t.Fatalf("rollback: %q %q", f.calls, f.stdins)
+	}
+}
+
+// A Termote without --password-stdin asks to be updated.
+func TestStartOptionsOwnPasswordOld(t *testing.T) {
+	f := newFakeOptions()
+	f.noStdin = true
+	s := newTestOptions(f)
+	if _, err := s.Preview(context.Background(), optTarget, StartChange{Password: ptr("my own secret")}); !errors.Is(err, ErrStartOptionsOld) {
+		t.Fatalf("got %v", err)
 	}
 }

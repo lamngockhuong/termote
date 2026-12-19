@@ -41,7 +41,8 @@ export interface StartOptionsState {
 }
 
 // A change: a field left out keeps its value; the lists are the whole list
-// wanted; fresh sets a new password
+// wanted; fresh sets a new password, generated, or password, as typed (the
+// app hands it to Termote's CLI on its standard input, never its argv)
 export type StartChange = Partial<
   Pick<
     StartOptions,
@@ -60,7 +61,7 @@ export type StartChange = Partial<
     | 'allowPaths'
     | 'allowLocalUsers'
   >
-> & { fresh?: boolean }
+> & { fresh?: boolean; password?: string }
 
 // Why a request did not go through: a Termote too old for the app (update
 // it), another change holds it, its CLI refused (its own line), a value the

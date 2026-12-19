@@ -120,6 +120,15 @@ export default {
   'settings.options.localUsersHint':
     'Chương trình của các tài khoản này được phép kết nối từ máy này, ví dụ một reverse proxy. Mỗi dòng một mục.',
   'settings.options.fresh': 'Đặt mật khẩu mới',
+  'settings.options.passwordMode': 'Mật khẩu mới',
+  'settings.options.passwordGenerate': 'Tạo ngẫu nhiên',
+  'settings.options.passwordOwn': 'Tự nhập',
+  'settings.options.passwordGeneratedHint':
+    'Termote tạo một mật khẩu ngẫu nhiên; xem bằng termote show-password.',
+  'settings.options.password': 'Mật khẩu',
+  'settings.options.passwordConfirm': 'Nhập lại mật khẩu',
+  'settings.options.passwordShort': 'Ít nhất {min} ký tự.',
+  'settings.options.passwordMismatch': 'Hai mật khẩu không khớp.',
   'settings.options.apply': 'Áp dụng và khởi động lại',
   'settings.options.pending_one': '{count} thay đổi chưa áp dụng',
   'settings.options.pending_other': '{count} thay đổi chưa áp dụng',

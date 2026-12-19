@@ -570,7 +570,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   never an argv: Go checks each one (port 1-65535; the backend among those the target's OS runs, no zellij on
   Windows; host names by a strict pattern with an optional port, at most 253 bytes; a header name; the
   username and the local user names by the CLI's own patterns; folders absolute on the target's OS, at most
-  4 KB, without a control character; at most 64 entries a list) and builds each flag as one argument
+  4 KB, without a control character; at most 64 entries a list; a typed password of at least 8 characters, at
+  most 256 bytes, valid UTF-8 without a control character, the refusal never naming it) and builds each flag as one argument
   `--flag=value`, or `--no-x` to clear, so no value becomes another flag; the lists become `--allow-x` and
   `--remove-x` against what was read. Read runs `restart --dry-run --json` (without a service `start
   --dry-run --json`), Preview the same dry run with the flags; both and Apply run with the user's PATH read
@@ -586,11 +587,15 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   (the options read again equal the ones before and the server answers) is the CLI's last `[ERROR]` line
   (else its last stderr line), without control characters, at most 200 runes, `cli_refused` (502); a
   failure after that, or a server that does not come back, runs `restart` with every option read before and
-  the reverse of the lists' changes, never `--fresh`, and the error says so (with the rollback's own line
+  the reverse of the lists' changes, never `--fresh` nor the typed password, and the error says so (with the rollback's own line
   when it failed too, and `termote logs server`). Nothing it runs is killed, and the page leaving does not
   cancel it. When the dry run said `devicesWillSignOut`, the app pairs itself again once it ended, as a
   press of "Pair automatically" (the per-launch limits of Desktop device cookie hold; `auto_limit` is shown),
-  only while the same target is still chosen. A Termote without `--dry-run` answers 426 `old`: the page
+  only while the same target is still chosen. A password the user typed (`password`, which implies a new one)
+  becomes `--fresh --password-stdin`: only Apply's command gets it, as the first line of its standard input
+  (`RunCommandInput`); it is never in an argv, a dry run, the preview's JSON (`StartPreview.Password` is
+  `json:"-"`), the dialog's text or a log, and the page keeps it out of its draft and forgets it once the switch
+  goes off or the options are read again. A Termote without `--password-stdin` answers 426 `old`. A Termote without `--dry-run` answers 426 `old`: the page
   offers Settings > About. `desktop/internal/core/cli_contract.txt` lists every command and flag the app
   runs; `server/cli_desktop_contract_test.go` checks each against `termote help` and the command's parser,
   `TestCLIContract` in the app that it builds no other. The backend list of Settings is the dry run's
