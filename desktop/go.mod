@@ -35,4 +35,4 @@ require (
 // a Wails release has its fix, and this replace with the last;
 // TestWailsKeepsNoResponseBodies, TestWailsMatchesAppKeys and
 // TestWailsTrayLinesReachTheLog check the Wails source the build links.
-replace github.com/wailsapp/wails/v3 => github.com/khuongln-1346/wails/v3 v3.1.1-0.20261218112142-4551f3845b2d
+replace github.com/wailsapp/wails/v3 => github.com/khuongln-1346/wails/v3 v3.1.1-0.20261219033958-c67abd4a433b

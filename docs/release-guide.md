@@ -146,7 +146,9 @@ Network buffer fix (wailsapp/wails#6688), the Windows punctuation key fix (the k
 wailsapp/wails#6547), the Linux key binding fix (digits and punctuation match, a matched key is consumed) and the
 Windows tray menu's log lines (why a menu did not open at Warn, the right click's path at Debug, every message
 starting with `tray`; its upstream PR is still to come, opened once the lines have caught a tray menu that stopped
-opening on a real machine, and its number is added here then). When
+opening on a real machine, and its number is added here then), and the Windows tray menu's owner window fix (a
+menu set before the tray's window existed kept no owner, so no right click opened it for the rest of the run;
+`TestWailsTrayMenuWaitsForTheTrayWindow`). When
 moving to a new Wails version, rebase the commits it does not fix onto it, or drop the ones it fixes, and remove the
 replace once none is left: `TestWailsKeepsNoResponseBodies`, `TestWailsMatchesAppKeys` and
 `TestWailsTrayLinesReachTheLog` read the linked source.
