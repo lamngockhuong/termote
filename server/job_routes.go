@@ -210,6 +210,7 @@ func (a *agentAPI) registerJobRoutes(mux *http.ServeMux) {
 	mux.HandleFunc(remoteJobsRoute, a.handleRemoteJobs)
 	a.registerAskRoutes(mux)
 	a.registerScheduleRoutes(mux)
+	a.registerPRTriggerRoutes(mux)
 }
 
 func (a *agentAPI) handleJobs(w http.ResponseWriter, r *http.Request) {
@@ -1357,10 +1358,11 @@ func decodeJobBodyAs(w http.ResponseWriter, r *http.Request, v any, only bool) b
 // job (or ask) as it is now, and anything else with a generic 500, logged.
 func writeJobError(w http.ResponseWriter, err error) {
 	var (
-		conflict *jobConflict
-		askErr   *askError
-		changed  *reviewFilesChanged
-		ce       *codedError
+		conflict  *jobConflict
+		askErr    *askError
+		changed   *reviewFilesChanged
+		notPosted *reviewNotPosted
+		ce        *codedError
 	)
 	body := map[string]any{}
 	var status int
@@ -1374,6 +1376,9 @@ func writeJobError(w http.ResponseWriter, err error) {
 	case errors.As(err, &changed):
 		body["code"], body["error"], status = changed.code, changed.msg, changed.status
 		body["files"] = changed.files
+	case errors.As(err, &notPosted):
+		body["code"], body["error"], status = notPosted.code, notPosted.msg, notPosted.status
+		body["reason"] = notPosted.reason
 	case errors.As(err, &ce):
 		body["code"], body["error"], status = ce.code, ce.msg, ce.status
 	default:

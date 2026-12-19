@@ -37,6 +37,9 @@ const STOPPED: Record<string, MessageKey> = {
   dialog_closed: 'jobs.run.dialogClosed',
   worktree_left: 'jobs.run.worktreeLeft',
   tab_left: 'jobs.run.tabLeft',
+  // A pull request trigger's review whose pull request moved on before it
+  // started: the next round reviews the new commits
+  pr_moved: 'jobs.run.prMoved',
 }
 
 export function JobRunSection({ job, canApprove }: Props) {
@@ -129,6 +132,21 @@ export function JobRunSection({ job, canApprove }: Props) {
           </>
         )}
       </p>
+      {run.pr && (
+        <p className="m-0 break-words">
+          {t('jobs.run.pr', {
+            number: run.pr.number,
+            repo: visibleUnsafe(run.pr.repo),
+          })}{' '}
+          <span className="font-term text-[11px]">
+            {visibleUnsafe(run.pr.head.slice(0, 12))}
+          </span>
+          {' · '}
+          {run.postReview === 'post'
+            ? t('jobs.prTriggers.postAgent')
+            : t('jobs.prTriggers.postDraft')}
+        </p>
+      )}
       <p role="status" className={`m-0 ${tone}`}>
         {state}
       </p>

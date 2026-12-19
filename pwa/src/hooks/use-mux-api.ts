@@ -4500,6 +4500,9 @@ export interface JobRun {
   worktree?: { branch: string; base?: string }
   setup?: 'full' | 'none'
   postReview?: 'draft' | 'post'
+  // The pull request a trigger's review runs on: the repository
+  // (host/owner/name), its number and the commit reviewed (40 hex)
+  pr?: { repo: string; number: number; head: string }
   approval?: { by: string; at: string; digest: string }
   approvedFrom?: { source: string; id: string }
 }
@@ -5185,6 +5188,148 @@ export async function dismissScheduleProposal(id: string): Promise<void> {
   )
 }
 
+// A pull request trigger's run: the agent, its permission mode (none: its
+// default; never bypass) and whether the review is posted by the agent
+// (post) or kept as a draft Termote posts once the user approves it
+export interface PRTriggerRun {
+  kind: string
+  mode?: string
+  setup?: 'full' | 'none'
+  postReview?: 'draft' | 'post'
+}
+
+// An author a trigger takes: GitHub's numeric id, which is matched, and the
+// login it had when added, which is shown
+export interface PRTriggerAuthor {
+  id: number
+  login: string
+  bot?: boolean
+}
+
+// A pull request a trigger made a job for: its latest round, the head that
+// round reviews (12 hex), its job (waiting: recorded, not made yet, no
+// workspace of the repository open) as the ledger holds it
+export interface PRTriggerPR {
+  number: number
+  round: number
+  head: string
+  job: string
+  waiting?: boolean
+  jobTitle?: string
+  jobState?: JobState
+}
+
+// A pull request trigger as a full client reads it
+// (server/pr_trigger_routes.go): never its repository's path, only its
+// folder's name and the workspace open on it
+export interface PRTrigger {
+  id: string
+  title: string
+  repoLabel: string
+  workspace?: string
+  // The GitHub repository (host/owner/name) the last read was of
+  ghRepo?: string
+  authors: PRTriggerAuthor[]
+  drafts: boolean
+  rereview: boolean
+  quietMinutes: number
+  maxRounds: number
+  prompt: string
+  run: PRTriggerRun
+  enabled: boolean
+  // The approval holds for the trigger as it is
+  approved: boolean
+  loosens?: boolean
+  unsupported?: boolean
+  // When its pull requests were last read (RFC 3339), and the code of why
+  // the last read failed
+  lastPoll?: string
+  error?: string
+  prs: PRTriggerPR[]
+  // Its jobs in the ledger, newest first
+  jobs: ScheduleJobRef[]
+  updated: string
+}
+
+export interface PRTriggerList {
+  triggers: PRTrigger[]
+  // A newer Termote saved them: nothing can be changed
+  readOnly: boolean
+  // This browser may save a trigger (signed in to this server)
+  canGrant: boolean
+}
+
+// What a client gives for a trigger: authors as logins (an '@' allowed),
+// read as GitHub ids by the server when saved
+export interface PRTriggerInput {
+  title: string
+  workspace: string
+  authors: string[]
+  drafts: boolean
+  rereview: boolean
+  quietMinutes: number
+  maxRounds: number
+  prompt: string
+  run: { kind: string; mode?: string; postReview: 'draft' | 'post' }
+  enabled?: boolean
+}
+
+// The triggers are always this server's own (LOCAL_API), as the schedules
+const PR_TRIGGERS = `${LOCAL_API}/pr-triggers`
+const prTriggerPath = (id: string) => `${PR_TRIGGERS}/${encodeURIComponent(id)}`
+
+// The pull request triggers. Throws RequestError (schedules_unavailable; a
+// 404 from an older Termote; view_only).
+export async function fetchPRTriggers(): Promise<PRTriggerList> {
+  const res = await fetch(PR_TRIGGERS, {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res, true)
+  const body = await res.json()
+  return {
+    triggers: Array.isArray(body?.triggers)
+      ? (body.triggers.filter(isRecord) as unknown as PRTrigger[]).map((t) => ({
+          ...t,
+          authors: Array.isArray(t.authors) ? t.authors.filter(isRecord) : [],
+          prs: Array.isArray(t.prs) ? t.prs.filter(isRecord) : [],
+          jobs: Array.isArray(t.jobs) ? t.jobs.filter(isRecord) : [],
+        }))
+      : [],
+    readOnly: body?.readOnly === true,
+    canGrant: body?.canGrant === true,
+  }
+}
+
+// Saves a new trigger, which approves it. Throws RequestError
+// (run_user_only, pr_trigger_invalid, pr_author_unknown,
+// too_many_pr_triggers...).
+export async function createPRTrigger(
+  input: PRTriggerInput,
+): Promise<PRTrigger> {
+  const res = await templateRequest(PR_TRIGGERS, 'POST', input)
+  return (await res.json()).trigger
+}
+
+// Changes trigger id as read at updated, approving it again. Throws
+// RequestError (pr_trigger_changed, pr_trigger_not_found...).
+export async function updatePRTrigger(
+  id: string,
+  input: PRTriggerInput & { updated: string },
+): Promise<PRTrigger> {
+  const res = await templateRequest(prTriggerPath(id), 'PUT', input)
+  return (await res.json()).trigger
+}
+
+// Removes trigger id as read at updated; its jobs stay. Throws
+// RequestError (pr_trigger_changed, pr_trigger_not_found).
+export async function deletePRTrigger(
+  id: string,
+  updated: string,
+): Promise<void> {
+  const q = new URLSearchParams({ updated })
+  await templateRequest(`${prTriggerPath(id)}?${q}`, 'DELETE')
+}
+
 // Drops the cleanup waiting for the user's yes. Throws RequestError
 // (finish_env_pwa_only).
 export async function dismissFinishEnv(id: string): Promise<Job> {
@@ -5288,6 +5433,9 @@ export async function answerAsk(
   queued: boolean
   recorded: boolean
   delivered: boolean
+  // An approved draft review of a pull request trigger's job: posted, or
+  // the code of why Termote did not post it
+  reviewPost?: string
 }> {
   const res = await fetch(
     `${apiBase()}/asks/${encodeURIComponent(id)}/answer`,
@@ -5307,6 +5455,8 @@ export async function answerAsk(
     recorded: body.recorded === true,
     // An older server answers only once it typed the answer
     delivered: body.delivered !== false,
+    ...(typeof body.reviewPost === 'string' &&
+      body.reviewPost && { reviewPost: body.reviewPost }),
   }
 }
 

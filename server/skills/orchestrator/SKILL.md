@@ -261,6 +261,10 @@ The rest of this section is about the questions you recorded with `ask add`.
   time zone, the workspace, the prompt, the run). Nothing runs until the user saves it in the PWA;
   each run adds a job titled `<title> <date time>` (on branch `<branch>-<yyyymmdd-hhmm>` when the
   schedule names a worktree branch), started like any approved job. A run is skipped while the one before is to do or under way.
+- Pull request triggers are set up by the user in the PWA only (no command): each new pull request of the
+  authors a trigger names gets a job `Review #<n>` (`Review #<n> (round k)` after a new push), started by
+  Termote in a detached worktree of that commit. Leave those jobs to it: never `start --job` one, never
+  send its agent other work, and never post, approve or merge the pull request for it.
 - An open question about a job holds the job back: `jobs --ready` leaves it out and `start --job`
   refuses it (`job_open_ask`) until the user answers or dismisses it.
 - To have the user review files (a plan, a design, a report) in a job's worktree before going on,

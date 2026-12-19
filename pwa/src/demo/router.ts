@@ -1,4 +1,4 @@
-import { type Handler, unsupported } from './http'
+import { fail, type Handler, unsupported } from './http'
 import { AGENT_ROUTES, advanceTurns } from './routes-agent'
 import { FILES_ROUTES } from './routes-files'
 import { JOB_ROUTES } from './routes-jobs'
@@ -47,6 +47,17 @@ const REFUSED: Record<string, Handler> = {
   'DELETE /worktree-setup/proposal': unsupported,
 }
 
+// No pull request trigger: the demo reads no GitHub. The server's answer
+// when it keeps none, which hides the Plan's section
+const noTriggers: Handler = () =>
+  fail(503, 'schedules_unavailable', 'no pull request triggers in the demo')
+const NO_PR_TRIGGERS: Record<string, Handler> = {
+  'GET /pr-triggers': noTriggers,
+  'POST /pr-triggers': noTriggers,
+  'PUT /pr-triggers/{id}': noTriggers,
+  'DELETE /pr-triggers/{id}': noTriggers,
+}
+
 export const ROUTES: Record<string, Handler> = {
   ...MUX_ROUTES,
   ...AGENT_ROUTES,
@@ -54,6 +65,7 @@ export const ROUTES: Record<string, Handler> = {
   ...STORE_ROUTES,
   ...JOB_ROUTES,
   ...SCHEDULE_ROUTES,
+  ...NO_PR_TRIGGERS,
   ...REFUSED,
 }
 

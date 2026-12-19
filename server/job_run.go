@@ -39,9 +39,22 @@ type jobRun struct {
 	Setup string `json:"setup,omitempty"`
 	// PostReview: for a review job made by a pull request trigger, draft
 	// (the user posts it) or post.
-	PostReview   string          `json:"postReview,omitempty"`
+	PostReview string `json:"postReview,omitempty"`
+	// PR: the pull request a trigger's review runs on (only the server
+	// sets it, deriveJob): the dispatcher fetches it and checks it out
+	// detached at Head in a worktree of its own (pr_worktree.go) instead
+	// of Worktree.
+	PR           *jobRunPR       `json:"pr,omitempty"`
 	Approval     *jobRunApproval `json:"approval,omitempty"`
 	ApprovedFrom *jobRunSource   `json:"approvedFrom,omitempty"`
+}
+
+// jobRunPR is a pull request a review job runs on: its repository
+// (host/owner/name), number and head commit (40 hex digits).
+type jobRunPR struct {
+	Repo   string `json:"repo"`
+	Number int    `json:"number"`
+	Head   string `json:"head"`
 }
 
 // jobRunTree is the worktree a run makes: a new branch from base, or the
@@ -74,6 +87,18 @@ type jobRunSource struct {
 type runParams struct {
 	At     time.Time `json:"at"`
 	Suffix string    `json:"suffix,omitempty"`
+	// A pull request trigger's run: the repository (host/owner/name), the
+	// number, its head, its author's id, the round (1 for its first
+	// review) and the head reviewed the round before.
+	GHRepo   string `json:"ghRepo,omitempty"`
+	PR       int    `json:"pr,omitempty"`
+	Head     string `json:"head,omitempty"`
+	Author   int64  `json:"author,omitempty"`
+	Round    int    `json:"round,omitempty"`
+	PrevHead string `json:"prevHead,omitempty"`
+	// Job: the id the round's job is made with, which its prompt names
+	// (the agent asks the review of its draft about it).
+	Job string `json:"job,omitempty"`
 }
 
 // runTemplate is a job a schedule or a trigger makes, approved once: the
@@ -94,6 +119,13 @@ type runTemplate struct {
 // phase: schedules, pull request triggers).
 type runTemplateSource interface {
 	runTemplate(id string) (runTemplate, bool)
+}
+
+// runParamsChecker is a source that also checks a run's parameters
+// against its template as it is now (a pull request's author still in
+// the trigger's allowlist).
+type runParamsChecker interface {
+	runParamsOK(id string, p runParams) bool
 }
 
 const (
@@ -133,6 +165,10 @@ func (r *jobRun) clone() *jobRun {
 	if r.ApprovedFrom != nil {
 		s := *r.ApprovedFrom
 		c.ApprovedFrom = &s
+	}
+	if r.PR != nil {
+		p := *r.PR
+		c.PR = &p
 	}
 	return &c
 }
@@ -257,7 +293,8 @@ func runDigest(j job) string {
 		Tree       jobRunTree `json:"tree"`
 		Setup      string     `json:"setup"`
 		PostReview string     `json:"postReview"`
-	}{1, j.Repo, issue, runPrompt(j), j.Run.Kind, j.Run.Mode, tree, j.Run.Setup, j.Run.PostReview})
+		PR         *jobRunPR  `json:"pr,omitempty"`
+	}{1, j.Repo, issue, runPrompt(j), j.Run.Kind, j.Run.Mode, tree, j.Run.Setup, j.Run.PostReview, j.Run.PR})
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
 }
@@ -283,13 +320,20 @@ func deriveJob(t runTemplate, p runParams) job {
 	if run.Worktree != nil && p.Suffix != "" {
 		run.Worktree.Branch += "-" + p.Suffix
 	}
-	title := t.Title
-	if t.Rule == scheduleRule && !p.At.IsZero() {
-		// The run's time as the schedule's zone reads it (p.At keeps its
-		// offset through the ledger's JSON).
-		title += " " + p.At.Format(scheduleTitleTime)
+	title, prompt := t.Title, t.Prompt
+	switch t.Rule {
+	case scheduleRule:
+		if !p.At.IsZero() {
+			// The run's time as the schedule's zone reads it (p.At keeps
+			// its offset through the ledger's JSON).
+			title += " " + p.At.Format(scheduleTitleTime)
+		}
+	case prReviewRule:
+		title, prompt = prReviewTitle(p), prReviewPrompt(t.Prompt, run.PostReview, p)
+		run.Worktree, run.Setup = nil, runSetupNone
+		run.PR = &jobRunPR{Repo: p.GHRepo, Number: p.PR, Head: p.Head}
 	}
-	j := job{Title: title, Prompt: t.Prompt, State: "todo", Workspace: t.Workspace, Repo: t.Repo, Run: run}
+	j := job{Title: title, Prompt: prompt, State: "todo", Workspace: t.Workspace, Repo: t.Repo, Run: run}
 	if t.Issue != nil {
 		i := *t.Issue
 		j.Issue = &i
@@ -316,6 +360,9 @@ func derivedApproved(sources map[string]runTemplateSource, j job) bool {
 	}
 	t, ok := src.runTemplate(from.ID)
 	if !ok || t.Run.Approval == nil {
+		return false
+	}
+	if c, ok := src.(runParamsChecker); ok && !c.runParamsOK(from.ID, from.Params) {
 		return false
 	}
 	digest := templateDigest(t)
@@ -349,7 +396,8 @@ func (s *jobStore) createDerived(t runTemplate, source, id string, p runParams, 
 		}
 		f := o.Run
 		return f != nil && f.ApprovedFrom != nil && f.ApprovedFrom.Source == source && f.ApprovedFrom.ID == id &&
-			f.ApprovedFrom.Params.At.Equal(p.At) && f.ApprovedFrom.Params.Suffix == p.Suffix
+			f.ApprovedFrom.Params.At.Equal(p.At) && f.ApprovedFrom.Params.Suffix == p.Suffix &&
+			f.ApprovedFrom.Params.PR == p.PR && f.ApprovedFrom.Params.Head == p.Head
 	})
 }
 
@@ -370,6 +418,9 @@ func (a *agentAPI) checkRunStartable(j job) error {
 	}
 	if strings.HasPrefix(j.CreatedBy, originKeyPrefix) || strings.HasPrefix(j.StartedBy, originKeyPrefix) {
 		return errRunRemote
+	}
+	if err := checkPRRun(j.Run); err != nil {
+		return err
 	}
 	p := runPrompt(j)
 	if strings.TrimSpace(p) == "" || len(p) > agentMaxText || cleanText(p) != p || shellEscape([]string{p}) {

@@ -6,7 +6,7 @@ head:
     content: "Privacy Policy | Termote"
 ---
 
-**Effective date:** 2026-12-10
+**Effective date:** 2026-12-19
 
 Termote is self-hosted: the server, the PWA and the desktop app run on your own machines, and the maintainer
 receives nothing from your Termote. There is no account with the maintainer, no telemetry and no crash reporting.
@@ -49,7 +49,9 @@ The server and the command connect out only for the following:
   runs the backend's own updater (`brew upgrade`, `herdr update`, `hc update`, or, for an install from crates.io,
   `cargo install`), which connects to the same places.
 - **Jobs:** a job's GitHub issue, pull requests and CI status are read with your own `gh` command, as your GitHub
-  account.
+  account. A pull request trigger reads its repository's open pull requests the same way, and the GitHub accounts of
+  the authors you name; a review it starts fetches the pull request from GitHub over https with your `gh`'s
+  credential, and a draft review you approve is posted as a comment with your `gh`.
 - **Machines:** another computer in **Machines** is reached over your own `ssh`, with keys on your machine. Adding
   one can install Termote there with the online installer, which downloads from GitHub.
 - **Tailscale and Cloudflare:** only when you start Termote with `--tailscale` or `--cloudflare`. With Cloudflare,

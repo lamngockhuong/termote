@@ -709,18 +709,25 @@ jobs:
       # second server with a password, on its own port, tmux socket, session
       # and state dir (the paired devices), for devices.spec.ts,
       # signins.spec.ts, login-link.spec.ts, prompt-templates.spec.ts,
-      # tasks.spec.ts, review.spec.ts and the view-only part of
-      # files-upload.spec.ts alone. The password is made here and
-      # never printed.
+      # tasks.spec.ts, review.spec.ts, pr-triggers.spec.ts (saving a trigger
+      # approves it, which takes a signed-in browser) and the view-only part
+      # of files-upload.spec.ts alone. The password is made here and never
+      # printed. pwa/e2e/bin first on PATH: its stand-in gh answers as a gh
+      # without a login (the runner's own has none) until pr-triggers.spec.ts
+      # writes E2E_GH_SIGNED_IN for its run, then from the files that spec
+      # writes in E2E_GH_DIR; it never reaches GitHub.
       - name: Start server with sign-in
         if: ${{ matrix.extra }}
         run: |
           pass="$(openssl rand -hex 16)"
           echo "::add-mask::$pass"
           echo "E2E_AUTH_PASS=$pass" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/gh-auth"
           TERMOTE_NO_AUTH= TERMOTE_PASS="$pass" TERMOTE_PORT=7681 TMUX_SESSION=e2e-auth \
             TMUX_SOCKET="$RUNNER_TEMP/tmux-auth.sock" XDG_CONFIG_HOME="$RUNNER_TEMP/xdg-auth" \
             XDG_CACHE_HOME="$RUNNER_TEMP/cache-auth" XDG_STATE_HOME="$RUNNER_TEMP/state-auth" \
+            E2E_GH_DIR="$RUNNER_TEMP/gh-auth" E2E_GH_SIGNED_IN="$RUNNER_TEMP/gh-auth/signed-in" \
+            PATH="$GITHUB_WORKSPACE/pwa/e2e/bin:$PATH" \
             nohup ./server/termote-dev serve > "$RUNNER_TEMP/serve-auth.log" 2>&1 &
           for _ in $(seq 1 30); do
             curl -fsS -u "admin:$pass" http://localhost:7681/api/mux/snapshot > /dev/null && exit 0
@@ -741,7 +748,9 @@ jobs:
           TERMOTE_PORT: "7681"
           TERMOTE_PASS: ${{ env.E2E_AUTH_PASS }}
           TMUX_SESSION: e2e-auth
-        run: TMUX_SOCKET="$RUNNER_TEMP/tmux-auth.sock" pnpm exec playwright test devices signins login-link prompt-templates tasks e2e/review files-upload terminal-reconnect --workers=1
+          TERMOTE_E2E_GH: "1"
+          TERMOTE_E2E_GH_DIR: ${{ runner.temp }}/gh-auth
+        run: TMUX_SOCKET="$RUNNER_TEMP/tmux-auth.sock" pnpm exec playwright test devices signins login-link prompt-templates tasks e2e/review files-upload terminal-reconnect e2e/pr-triggers --workers=1
 
       # Places (--allow-path): a third server, configured from the
       # environment like the others, offers one folder (TERMOTE_PLACES) on
