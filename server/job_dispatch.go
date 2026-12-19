@@ -227,7 +227,14 @@ type dispatcher struct {
 	// line is typed, and by a change that ends the job, so a job ended
 	// after that check waits for the line rather than slip between them.
 	typingMu sync.Mutex
-	typing   map[string]*sync.Mutex
+	typing   map[string]*typingEntry
+}
+
+// typingEntry is one job's typing lock and how many hold or wait for it:
+// the entry goes once none does, so the map holds only jobs in use.
+type typingEntry struct {
+	mu   sync.Mutex
+	refs int
 }
 
 // typingLock takes job id's typing lock; nil-safe.
@@ -237,16 +244,31 @@ func (d *dispatcher) typingLock(id string) func() {
 	}
 	d.typingMu.Lock()
 	if d.typing == nil {
-		d.typing = map[string]*sync.Mutex{}
+		d.typing = map[string]*typingEntry{}
 	}
-	m := d.typing[id]
-	if m == nil {
-		m = &sync.Mutex{}
-		d.typing[id] = m
+	e := d.typing[id]
+	if e == nil {
+		e = &typingEntry{}
+		d.typing[id] = e
 	}
+	e.refs++
 	d.typingMu.Unlock()
-	m.Lock()
-	return m.Unlock
+	e.mu.Lock()
+	return func() {
+		e.mu.Unlock()
+		d.typingMu.Lock()
+		if e.refs--; e.refs == 0 {
+			delete(d.typing, id)
+		}
+		d.typingMu.Unlock()
+	}
+}
+
+// typingHeld is how many jobs have a typing entry (tests).
+func (d *dispatcher) typingHeld() int {
+	d.typingMu.Lock()
+	defer d.typingMu.Unlock()
+	return len(d.typing)
 }
 
 func newDispatcher(dir string) *dispatcher {

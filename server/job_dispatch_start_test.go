@@ -354,4 +354,11 @@ func TestEndingJobWaitsForTyping(t *testing.T) {
 	if code := <-done; code != http.StatusOK {
 		t.Errorf("PATCH = %d", code)
 	}
+	// Nothing kept once nobody holds it, nor for a job that is not there.
+	if code, _ := jt.patch("socket", "0000000000000000", map[string]any{"state": "abandoned"}); code != http.StatusNotFound {
+		t.Errorf("PATCH unknown = %d", code)
+	}
+	if n := jt.agent.dispatch.typingHeld(); n != 0 {
+		t.Errorf("typing entries left: %d", n)
+	}
 }

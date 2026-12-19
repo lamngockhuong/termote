@@ -2024,7 +2024,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     lease and leaves its tab and agent to the user; a start whose lease is gone starts no agent, checked
     again under the pane's lock right before the line is typed (`startCall.ready`, for a resume too),
     holding the job's typing lock until the line is typed; a change that ends the job takes the same
-    lock (`dispatcher.typingLock`), so it never lands between that check and the line.
+    lock (`dispatcher.typingLock`), so it never lands between that check and the line. The lock is
+    taken only for a job the ledger holds, and its entry goes once nobody holds or waits for it, so a
+    request naming jobs that are not there keeps nothing.
     A start the route makes for a job (`start --job`) takes the job in `dispatcher.take` for its whole
     run, refused with `job_dispatching` while the dispatcher holds it, checks the job again right before
     typing, and keeps the dispatcher off the job for 2 minutes after (`dispatchManualHold`), until its

@@ -267,8 +267,9 @@ The rest of this section is about the questions you recorded with `ask add`.
   waiting. Only the user answers a review: never answer or close it for them. Leave those files
   unchanged until the answer: it approves them as they were asked, and the user's answer is refused
   while one differs (`review_files_changed`), which only the user's browser sees: you hear nothing
-  until they dismiss it. Ask again about the new version only once it is dismissed (`ask close`
-  refuses an open review); if the user only tells you, ask them to dismiss it first.
+  until they dismiss it, and that dismissal reads like any other ("do not ask it again"). Ask again
+  about the new version only when the user says the files changed, and only once the ask is
+  dismissed (`ask close` refuses an open review); if they only tell you, ask them to dismiss it first.
 - `read` prints `[the user wrote in this pane after Qn was asked ...]` (`read --json`:
   `userWroteAfter`): read what the user wrote there; if it answers the question, `ask close` it.
 - A question an agent asks in its own tab stays the agent's: read it, and only when the user has
