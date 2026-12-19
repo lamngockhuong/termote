@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-19
 ---
 
 # Notifications and alerts
@@ -73,7 +73,8 @@ and the server applies the mode saved with each subscription (`server/push_watch
    (`server/push_store.go:70-73`, `:346-351`).
 4. Each event is sent to every live subscription that wants it, 4 at a time, 5 s each
    (`server/push_watch.go:22-27`, `:445-497`). The payload is the event's ids and kind only
-   (`server/push_watch.go:35-57`); the `Topic` is an HMAC of pane and kind, `Urgency` is `high` and the
+   (`server/push_watch.go:35-57`); a schedule's event (`schedule_missed`, `schedule_skipped`,
+   `schedule_proposed`) carries its kind alone, and the notification opens the Plan; the `Topic` is an HMAC of pane and kind, `Urgency` is `high` and the
    push service keeps an undelivered message 1 hour (`server/webpush.go:38-40`, `:232-236`,
    `server/push_watch.go:455`).
 5. The service worker reads the names from `snapshot?peek=1` within 3 s
@@ -132,10 +133,12 @@ before it when one is open.
    (`server/alert_webhook.go:431-435`).
 3. **Secret never returned.** A client sees `configured`, the kind, `host/…` (Telegram `…`), the chat
    id, the switches and the last result (`server/alert_webhook.go:134-149`, `:214-225`, `:340-361`).
-4. **Alerts.** A new destination sends Needs you, Long turns and all five job alerts
-   (`server/alert_webhook.go:73`); each switch saves at once
-   (`pwa/src/components/alert-webhook-section.tsx:117-125`). `settings` and `worktree-setup` events
-   never go out (`server/alert_webhook.go:81-99`). A machine that sends to its own destination is not
+4. **Alerts.** A new destination sends Needs you, Long turns, all five job alerts and a schedule's
+   missed run (`server/alert_webhook.go:73`); each switch saves at once
+   (`pwa/src/components/alert-webhook-section.tsx:117-125`). `settings`, `worktree-setup`,
+   `schedule_skipped` and `schedule_proposed` events never go out (`server/alert_webhook.go:81-99`). A
+   missed run names the schedule by its title, never its prompt, and links to the Plan
+   ([job-automation.md](job-automation.md)). A machine that sends to its own destination is not
    sent again from here (`server/push_watch.go:367-394`).
 5. **Message.** `machine · workspace › tab › pane: what`, the pane slot falling back to the agent's
    name, plus "(+N more alerts)" (`server/alert_webhook_text.go:115-175`). Names lose control and

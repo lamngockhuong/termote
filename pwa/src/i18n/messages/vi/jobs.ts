@@ -460,4 +460,89 @@ export default {
   'jobs.run.retry': 'Thử lại',
   'jobs.run.failed': 'Không liên lạc được với máy chủ',
   'jobs.event.run': 'Tự chạy',
+  'jobs.schedules.title': 'Lịch',
+  'jobs.schedules.new': 'Lịch mới',
+  'jobs.schedules.none':
+    'Chưa có lịch nào. Lịch thêm một việc vào những giờ bạn đặt, và Termote khởi động agent của việc đó khi Tự động đang bật.',
+  'jobs.schedules.readFailed': 'Không đọc lại được các lịch',
+  'jobs.schedules.readOnly':
+    'Các lịch được một bản Termote mới hơn lưu: hãy cập nhật để sửa chúng',
+  'jobs.schedules.userOnly':
+    'Chỉ trình duyệt đã đăng nhập vào máy chủ này mới lưu được lịch hay chạy bù một lượt lỡ',
+  'jobs.schedules.when': '{repo} · {cron} · {timezone}',
+  'jobs.schedules.next': 'Lượt kế tiếp: {time}',
+  'jobs.schedules.off': 'Đang tắt: không thêm lượt nào',
+  'jobs.schedules.last': 'Lượt gần nhất: {time}',
+  'jobs.schedules.latest': 'Việc gần nhất:',
+  'jobs.schedules.switch': 'Chạy {title} theo lịch',
+  'jobs.schedules.editLabel': 'Sửa {title}',
+  'jobs.schedules.deleteLabel': 'Xoá {title}',
+  'jobs.schedules.busy':
+    'Một lượt vẫn đang chờ hoặc đang chạy: lượt kế tiếp sẽ bị bỏ',
+  'jobs.schedules.unapproved':
+    'Chưa được duyệt theo nội dung hiện tại: hãy mở và lưu lại để duyệt lần nữa',
+  'jobs.schedules.unsupported': 'Máy chủ này không tự khởi động được agent này',
+  'jobs.schedules.repoClosed':
+    'Chưa mở workspace nào của {repo}: các lượt sẽ bị lỡ cho tới khi mở một workspace',
+  'jobs.schedules.loosens': 'Chế độ của lịch nới quyền của agent',
+  'jobs.schedules.stale_other':
+    'Có {count} việc đã kết thúc của lịch này vượt quá {keep} việc được giữ. Mở từng việc để xoá:',
+  'jobs.schedules.missed.late_other':
+    'Có {count} lượt chưa chạy, lượt cuối lúc {time}: máy đã ngủ hoặc Termote đang tắt',
+  'jobs.schedules.missed.repoClosed_other':
+    'Có {count} lượt chưa chạy, lượt cuối lúc {time}: không có workspace nào của repository đang mở',
+  'jobs.schedules.missed.failed_other':
+    'Có {count} lượt chưa chạy, lượt cuối lúc {time}: không tạo được việc',
+  'jobs.schedules.missed.title_other': '{count} lịch có lượt bị lỡ',
+  'jobs.schedules.missed.run': 'Chạy bù',
+  'jobs.schedules.missed.skip': 'Bỏ qua',
+  'jobs.schedules.deleteTitle': 'Xoá lịch {title}?',
+  'jobs.schedules.deleteBody':
+    'Sẽ không thêm lượt nào nữa. Các việc lịch đã tạo vẫn nằm trong kế hoạch.',
+  'jobs.schedules.delete': 'Xoá',
+  'jobs.schedules.failed': 'Không liên lạc được với máy chủ',
+  'jobs.schedules.proposals': 'Agent đề xuất',
+  'jobs.schedules.proposal.expires': 'Hết hạn lúc {time}',
+  'jobs.schedules.proposal.open': 'Xem',
+  'jobs.schedules.proposal.dismiss': 'Bỏ qua',
+  'jobs.schedules.proposal.openLabel': 'Xem lịch được đề xuất {title}',
+  'jobs.schedules.proposal.dismissLabel': 'Bỏ qua lịch được đề xuất {title}',
+  'jobs.schedules.form.newTitle': 'Lịch mới',
+  'jobs.schedules.form.editTitle': 'Sửa {title}',
+  'jobs.schedules.form.proposalTitle': 'Lịch được đề xuất',
+  'jobs.schedules.form.proposalHint':
+    'Một agent đề xuất lịch này. Không có gì chạy cho tới khi bạn lưu.',
+  'jobs.schedules.form.titleLabel': 'Tiêu đề',
+  'jobs.schedules.form.workspaceLabel': 'Workspace',
+  'jobs.schedules.form.workspacePick': 'Chọn một workspace đang mở',
+  'jobs.schedules.form.workspaceKeep': 'Giữ {repo} (hiện chưa mở)',
+  'jobs.schedules.form.workspaceHint':
+    'Một repository git. Lịch giữ repository đó, và mỗi lượt chạy trong một workspace của nó đang mở lúc ấy.',
+  'jobs.schedules.form.cronLabel': 'Thời điểm (cron)',
+  'jobs.schedules.form.cronHint':
+    'Năm trường: phút, giờ, ngày trong tháng, tháng, thứ trong tuần. 0 9 * * 1-5 là 9:00 các ngày thường.',
+  'jobs.schedules.form.timezoneLabel': 'Múi giờ',
+  'jobs.schedules.form.preview': 'Các lượt kế tiếp',
+  'jobs.schedules.form.previewLoading': 'Đang đọc các lượt kế tiếp…',
+  'jobs.schedules.form.invalid': 'Không hợp lệ: {reason}',
+  'jobs.schedules.form.promptLabel': 'Prompt',
+  'jobs.schedules.form.kindLabel': 'Agent',
+  'jobs.schedules.form.modeLabel': 'Chế độ quyền',
+  'jobs.schedules.form.branchLabel': 'Nhánh worktree (không bắt buộc)',
+  'jobs.schedules.form.branchHint':
+    'Mỗi lượt tạo một worktree mang tên này kèm thời điểm của lượt. Để trống: chạy trong bản checkout của repository.',
+  'jobs.schedules.form.baseLabel': 'Từ (không bắt buộc)',
+  'jobs.schedules.form.setupLabel': 'Chạy thiết lập worktree',
+  'jobs.schedules.form.keepLabel': 'Số việc giữ lại',
+  'jobs.schedules.form.keepHint':
+    'Các việc đã kết thúc vượt quá số này sẽ được gợi ý dọn (từ 1 đến 50)',
+  'jobs.schedules.form.keepInvalid': 'Số việc giữ lại là số nguyên từ 1 đến 50',
+  'jobs.schedules.form.approves':
+    'Lưu là duyệt: tới mỗi thời điểm, Termote thêm một việc và khởi động agent với prompt và chế độ này, khi Tự động đang bật.',
+  'jobs.schedules.form.save': 'Lưu và duyệt',
+  'jobs.schedules.form.changed':
+    'Lịch này đã đổi trong lúc bạn sửa. Những gì bạn sửa vẫn còn; lịch hiện giờ như sau:',
+  'jobs.schedules.form.changedOn': 'đang bật',
+  'jobs.schedules.form.changedOff': 'đang tắt',
+  'jobs.schedules.form.changedReplace': 'Lần lưu tới ghi bản của tôi đè lên',
 } satisfies Translation<typeof en>

@@ -428,4 +428,19 @@ export default {
   'errors.job_dispatching': 'Termote đang khởi động agent của việc này',
   'errors.dispatch_invalid':
     'Số agent chạy cùng lúc từ 1 đến 8; các tỉ lệ phần trăm từ 10 đến 100',
+  'errors.schedules_unavailable': 'Máy chủ này không có lịch chạy',
+  'errors.schedule_not_found': 'Lịch này không còn nữa',
+  'errors.too_many_schedules': 'Tối đa 50 lịch. Hãy xoá bớt một lịch trước',
+  'errors.schedule_changed': 'Lịch đã đổi kể từ lúc bạn đọc. Hãy xem lại',
+  'errors.schedule_no_missed': 'Lịch này không còn lượt lỡ nào',
+  'errors.schedule_run_pending':
+    'Lượt chạy bù vẫn đang được tạo, nên chưa bỏ qua được',
+  'errors.schedules_unreadable': 'Máy chủ không đọc được các lịch',
+  'errors.schedule_repo_closed':
+    'Chưa mở workspace nào của repository của lịch. Hãy mở một workspace trước',
+  'errors.schedule_overlap':
+    'Một lượt của lịch này vẫn đang chờ hoặc đang chạy',
+  'errors.schedule_no_repo':
+    'Lịch chỉ chạy trong workspace của một repository git: hãy chọn một workspace đang mở',
+  'errors.schedule_invalid': 'Lịch này không hợp lệ',
 } satisfies Translation<typeof en>

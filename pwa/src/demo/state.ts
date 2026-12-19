@@ -15,6 +15,12 @@ import { ACME_TRANSCRIPT, WEB_TRANSCRIPT } from './fixtures/agent'
 import { HEAD_FILES } from './fixtures/changes'
 import { FILES } from './fixtures/files'
 import { type DemoJob, demoAsks, demoJobs } from './fixtures/jobs'
+import {
+  type DemoSchedule,
+  type DemoScheduleProposal,
+  demoScheduleProposals,
+  demoSchedules,
+} from './fixtures/schedules'
 import { ACME_ROOT, DEMO_HOME, demoGroups } from './fixtures/workspace'
 
 // Everything the demo's server holds, in memory: a reload starts again from
@@ -74,6 +80,10 @@ export interface DemoState {
   // The dispatcher's settings (routes-jobs.ts): saved, never acted on, as
   // the demo starts no agent
   dispatch: DispatchSettings
+  // The schedules and an agent's proposal (routes-schedules.ts): a missed
+  // run's job is made, never started
+  schedules: DemoSchedule[]
+  scheduleProposals: DemoScheduleProposal[]
   runs: Map<string, DemoRun>
   recentGroups: RecentGroup[]
   activity: ActivityEvent[]
@@ -132,6 +142,8 @@ export function createState(now: () => number = Date.now): DemoState {
       memPercent: 80,
       planPercent: 90,
     },
+    schedules: demoSchedules(t),
+    scheduleProposals: demoScheduleProposals(t),
     runs: new Map(),
     recentGroups: [],
     activity: [],

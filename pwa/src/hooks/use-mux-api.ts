@@ -971,6 +971,9 @@ export interface AlertWebhookEvents {
   jobPrReview: boolean
   // Termote stopped starting an approved job after failed starts
   jobDispatchFailed: boolean
+  // A schedule's run did not start (missed while asleep or off, its
+  // repository not open, or its job could not be made)
+  scheduleMissed: boolean
 }
 
 export interface AlertWebhookView {
@@ -4980,6 +4983,206 @@ export async function saveDispatch(
   })
   if (!res.ok) throw await requestError(res)
   return (await res.json()) as DispatchState
+}
+
+// A schedule's run, as a client edits it: the agent, its permission mode
+// (none: its default), the worktree a run makes (a branch name the server
+// adds the run's time to, and the ref it starts from) and whether the
+// worktree setup runs
+export interface ScheduleRun {
+  kind: string
+  mode?: string
+  branch?: string
+  base?: string
+  setup?: 'full' | 'none'
+}
+
+// Why a run did not start: the machine slept or the server was off (late),
+// no workspace of its repository was open, or its job could not be made
+export type ScheduleMissedReason = 'late' | 'repo_closed' | 'failed'
+
+export interface ScheduleMissed {
+  at: string
+  count: number
+  reason: ScheduleMissedReason
+}
+
+export interface ScheduleJobRef {
+  id: string
+  title: string
+  state: JobState
+}
+
+// A schedule as a full client reads it (server/schedule_routes.go): never
+// its repository's path, only its folder's name (repoLabel) and the
+// workspace open on it (none while no workspace of it is open)
+export interface Schedule {
+  id: string
+  title: string
+  cron: string
+  timezone: string
+  repoLabel: string
+  workspace?: string
+  prompt: string
+  run: ScheduleRun
+  keep: number
+  enabled: boolean
+  // The approval holds for the schedule as it is
+  approved: boolean
+  // Its mode loosens the agent's permissions
+  loosens?: boolean
+  // This server cannot start its agent on its own
+  unsupported?: boolean
+  // When it is due next (RFC 3339); none while it is off
+  next?: string
+  lastFire?: string
+  missed?: ScheduleMissed
+  // A run is to do or under way: the next one is skipped
+  busy?: boolean
+  // Its jobs in the ledger, newest first
+  jobs: ScheduleJobRef[]
+  // The finished ones past the newest keep, to clean up
+  stale?: string[]
+  updated: string
+}
+
+// A schedule an agent proposed, for the user to edit and save
+export interface ScheduleProposal {
+  id: string
+  title: string
+  cron: string
+  timezone: string
+  workspace: string
+  repoLabel?: string
+  prompt: string
+  run: ScheduleRun
+  keep?: number
+  created: string
+  expires: string
+}
+
+export interface ScheduleList {
+  schedules: Schedule[]
+  proposals: ScheduleProposal[]
+  // A newer Termote saved them: nothing can be changed
+  readOnly: boolean
+  // This browser may save a schedule and run a missed one (signed in to
+  // this server)
+  canGrant: boolean
+}
+
+export interface ScheduleInput {
+  title: string
+  cron: string
+  timezone: string
+  workspace: string
+  prompt: string
+  run: ScheduleRun
+  keep?: number
+  enabled?: boolean
+}
+
+// The schedules are always this server's own (LOCAL_API): the machine
+// proxy forwards none of their routes
+const SCHEDULES = `${LOCAL_API}/schedules`
+const schedulePath = (id: string) => `${SCHEDULES}/${encodeURIComponent(id)}`
+
+// The schedules and the proposals waiting. Throws RequestError
+// (schedules_unavailable; a 404 from an older Termote; view_only).
+export async function fetchSchedules(): Promise<ScheduleList> {
+  const res = await fetch(SCHEDULES, {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res, true)
+  const body = await res.json()
+  return {
+    schedules: Array.isArray(body?.schedules)
+      ? (body.schedules.filter(isRecord) as unknown as Schedule[]).map((s) => ({
+          ...s,
+          jobs: Array.isArray(s.jobs) ? s.jobs : [],
+        }))
+      : [],
+    proposals: Array.isArray(body?.proposals)
+      ? (body.proposals.filter(isRecord) as unknown as ScheduleProposal[])
+      : [],
+    readOnly: body?.readOnly === true,
+    canGrant: body?.canGrant === true,
+  }
+}
+
+// Saves a new schedule, which approves it; proposal: the proposal it
+// applies, which the server drops. Throws RequestError (run_user_only,
+// schedule_invalid, schedule_no_repo, too_many_schedules...).
+export async function createSchedule(
+  input: ScheduleInput & { proposal?: string },
+): Promise<Schedule> {
+  const res = await templateRequest(SCHEDULES, 'POST', input)
+  return (await res.json()).schedule
+}
+
+// Changes schedule id as read at updated, approving it again. Throws
+// RequestError (schedule_changed, schedule_not_found...).
+export async function updateSchedule(
+  id: string,
+  input: ScheduleInput & { updated: string },
+): Promise<Schedule> {
+  const res = await templateRequest(schedulePath(id), 'PUT', input)
+  return (await res.json()).schedule
+}
+
+// Removes schedule id as read at updated; its jobs stay. Throws
+// RequestError (schedule_changed, schedule_not_found).
+export async function deleteSchedule(
+  id: string,
+  updated: string,
+): Promise<void> {
+  const q = new URLSearchParams({ updated })
+  await templateRequest(`${schedulePath(id)}?${q}`, 'DELETE')
+}
+
+// Runs schedule id's missed run now, or drops it: seen, the missed entry
+// as the user saw it (one changed since is refused, schedule_changed).
+// Throws RequestError (schedule_no_missed, schedule_repo_closed,
+// schedule_overlap, schedule_run_pending, run_none,
+// run_user_only).
+export async function scheduleMissedAction(
+  id: string,
+  action: 'run' | 'skip',
+  seen: ScheduleMissed,
+): Promise<{ schedule: Schedule; job?: string }> {
+  const res = await templateRequest(`${schedulePath(id)}/missed`, 'POST', {
+    action,
+    at: seen.at,
+    count: seen.count,
+  })
+  return res.json()
+}
+
+// The next times cron is due in timezone (RFC 3339 with the zone's
+// offset). Throws RequestError: schedule_invalid carries the server's own
+// sentence on what is wrong (a safe text, meant to be shown).
+export async function previewSchedule(
+  cron: string,
+  timezone: string,
+  signal?: AbortSignal,
+): Promise<string[]> {
+  const q = new URLSearchParams({ cron, timezone })
+  const res = await fetch(`${LOCAL_API}/schedule-preview?${q}`, {
+    signal: signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res, true)
+  const body = await res.json()
+  return Array.isArray(body?.next)
+    ? body.next.filter((t: unknown) => typeof t === 'string')
+    : []
+}
+
+// Dismisses an agent's proposal. Throws RequestError (proposal_gone).
+export async function dismissScheduleProposal(id: string): Promise<void> {
+  await templateRequest(
+    `${LOCAL_API}/schedule-proposals/${encodeURIComponent(id)}`,
+    'DELETE',
+  )
 }
 
 // Drops the cleanup waiting for the user's yes. Throws RequestError

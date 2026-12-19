@@ -162,6 +162,7 @@ func buildWebhookPost(cfg webhookConfig, m *webhookMessage) webhookPost {
 			Agent     string `json:"agent,omitempty"`
 			JobID     string `json:"jobId,omitempty"`
 			JobTitle  string `json:"jobTitle,omitempty"`
+			Schedule  string `json:"scheduleTitle,omitempty"`
 			URL       string `json:"url,omitempty"`
 			More      int    `json:"more,omitempty"`
 		}
@@ -170,6 +171,7 @@ func buildWebhookPost(cfg webhookConfig, m *webhookMessage) webhookPost {
 			a.Type, a.Kind = "alert", m.Kind
 			a.Machine, a.Workspace, a.Tab, a.Pane, a.Agent = m.Machine, m.Workspace, m.Tab, m.Pane, m.Agent
 			a.JobID, a.JobTitle, a.More = m.JobID, m.JobTitle, m.extra
+			a.Schedule = m.ScheduleTitle
 		}
 		h.Set("Content-Type", "application/json")
 		p.body, _ = json.Marshal(a)

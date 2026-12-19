@@ -1278,6 +1278,7 @@ export default {
   'settings.alertWebhook.jobPrReview': 'Pull request có review mới',
   'settings.alertWebhook.jobDispatchFailed':
     'Termote không khởi động được việc',
+  'settings.alertWebhook.scheduleMissed': 'Một lượt theo lịch chưa chạy',
   'settings.alertWebhook.link': 'Link tới pane',
   'settings.alertWebhook.offTitle': 'Ngừng gửi cảnh báo?',
   'settings.alertWebhook.offBody':

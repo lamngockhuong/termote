@@ -22,6 +22,7 @@ const empty: AlertWebhookView = {
     jobMerged: true,
     jobPrReview: true,
     jobDispatchFailed: true,
+    scheduleMissed: true,
   },
   link: true,
   reachableLink: false,
@@ -163,6 +164,14 @@ describe('AlertWebhookSection', () => {
     expect(hook.state.save).toHaveBeenLastCalledWith(
       expect.objectContaining({
         events: { ...saved.events, jobDispatchFailed: false },
+      }),
+    )
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'A scheduled run did not start' }),
+    )
+    expect(hook.state.save).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        events: { ...saved.events, scheduleMissed: false },
       }),
     )
     fireEvent.click(screen.getByRole('switch', { name: 'Link to the pane' }))

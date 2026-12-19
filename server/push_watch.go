@@ -51,6 +51,14 @@ type pushEvent struct {
 	// "job_dispatch_failed" (Termote gave up starting its agent); the
 	// service worker reads its title itself.
 	JobID string `json:"jobId,omitempty"`
+	// ScheduleID: the schedule of kind "schedule_missed" (a run did not
+	// start: the machine slept, the server was off, no workspace of its
+	// repository was open, or its job could not be made) or
+	// "schedule_skipped" (one before it was still to do or under way); for
+	// the alert webhook's title only, never in a push's payload, which
+	// names no schedule (the page shows them). "schedule_proposed" (an
+	// agent proposed one) names none.
+	ScheduleID string `json:"-"`
 	// Worked: for kind "done", how long the agent worked (ms) before the
 	// turn ended, nil when unknown (workedMs). It picks the subscriptions
 	// that hear of it and never goes into the payload.
@@ -219,6 +227,16 @@ func (w *pushWatcher) notifyJobDispatchFailed(id string) {
 		return
 	}
 	w.enqueue(pushEvent{Kind: "job_dispatch_failed", JobID: id})
+}
+
+// notifySchedule queues the push of a schedule's kind (scheduleRunner):
+// the kind only reaches a device, never the schedule's id, title or
+// prompt; the alert webhook names its title.
+func (w *pushWatcher) notifySchedule(kind, id string) {
+	if !w.active() {
+		return
+	}
+	w.enqueue(pushEvent{Kind: kind, ScheduleID: id})
 }
 
 // notifyJobPRReview queues the push saying a pull request of job id has a

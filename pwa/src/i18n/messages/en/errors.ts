@@ -429,4 +429,21 @@ export default {
   'errors.job_dispatching': "Termote is starting this job's agent now",
   'errors.dispatch_invalid':
     'Running agents is 1 to 8; the percentages are 10 to 100',
+  'errors.schedules_unavailable': 'Schedules are not available on this server',
+  'errors.schedule_not_found': 'This schedule no longer exists',
+  'errors.too_many_schedules': 'Up to 50 schedules. Delete one first',
+  'errors.schedule_changed':
+    'The schedule changed since you read it. Look at it again',
+  'errors.schedule_no_missed': 'This schedule has no missed run any more',
+  'errors.schedule_run_pending':
+    'Run now is still making this run; it cannot be skipped now',
+  'errors.schedules_unreadable':
+    'The schedules could not be read on the server',
+  'errors.schedule_repo_closed':
+    "No workspace of the schedule's repository is open. Open one first",
+  'errors.schedule_overlap':
+    'A run of this schedule is still to do or under way',
+  'errors.schedule_no_repo':
+    'A schedule runs in a workspace of a git repository: pick an open one',
+  'errors.schedule_invalid': 'This schedule is not valid',
 } as const

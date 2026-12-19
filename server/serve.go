@@ -668,6 +668,13 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 			j, _ := agent.jobs.job(id)
 			return j.Title
 		}
+		webhook.scheduleTitle = func(id string) string {
+			if agent.schedules == nil {
+				return ""
+			}
+			sc, _ := agent.schedules.get(id)
+			return sc.Title
+		}
 	}
 	var templates *templateStore
 	if cfg.TemplatesDir != "" {
@@ -749,6 +756,13 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	// container, whose agents the user starts.
 	if agent.jobs != nil && !runningInContainer() {
 		agent.dispatch = newDispatcher(cfg.JobsDir)
+		// Schedules make jobs for the dispatcher only.
+		if sched, err := newScheduleStore(cfg.JobsDir); err != nil {
+			log.Printf("schedules disabled: %v", err)
+		} else {
+			agent.schedules = sched
+			agent.runSources = map[string]runTemplateSource{scheduleSource: sched}
+		}
 	}
 	tasks := registerTaskRoutes(mux, files, userTasks, agent.input)
 	agent.tasks = runsTasks(m)
@@ -978,6 +992,7 @@ func runServer(ctx context.Context, cfg serveConfig, m Mux, ln net.Listener) err
 			agent.jobs.setOnReview(w.notifyJobReview)
 		}
 		agent.dispatchFailed = w.notifyJobDispatchFailed
+		agent.scheduleRun.notify = w.notifySchedule
 		if agent.ci != nil {
 			agent.ci.onFailed, agent.ci.onMerged, agent.ci.onReviewed = w.notifyJobCIFailed, w.notifyJobMerged, w.notifyJobPRReview
 		}
@@ -993,6 +1008,10 @@ func runServer(ctx context.Context, cfg serveConfig, m Mux, ln net.Listener) err
 	// The jobs whose run the user approved, while the user turned it on
 	if agent.dispatch != nil {
 		go agent.runDispatcher(ctx)
+	}
+	// Runs due make jobs for it; a run recorded and not made is made first
+	if agent.schedules != nil {
+		go agent.runSchedules(ctx)
 	}
 	stopSystem := startSystemSampler(ctx, agent.system)
 	defer stopSystem()

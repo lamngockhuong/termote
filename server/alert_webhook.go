@@ -67,14 +67,16 @@ type webhookEvents struct {
 	// JobDispatchFailed: Termote stopped starting an approved job after
 	// failed starts in a row (not when the user closed its dialog).
 	JobDispatchFailed bool `json:"jobDispatchFailed"`
+	// ScheduleMissed: a schedule's run did not start (schedule_missed).
+	ScheduleMissed bool `json:"scheduleMissed"`
 }
 
 // defaultWebhookEvents are a new destination's alerts.
-var defaultWebhookEvents = webhookEvents{Blocked: true, Done: "long", JobReview: true, JobCIFailed: true, JobMerged: true, JobPRReview: true, JobDispatchFailed: true}
+var defaultWebhookEvents = webhookEvents{Blocked: true, Done: "long", JobReview: true, JobCIFailed: true, JobMerged: true, JobPRReview: true, JobDispatchFailed: true, ScheduleMissed: true}
 
 // any reports whether at least one alert is on.
 func (e webhookEvents) any() bool {
-	return e.Blocked || (e.Done != "" && e.Done != "off") || e.JobReview || e.JobCIFailed || e.JobMerged || e.JobPRReview || e.JobDispatchFailed
+	return e.Blocked || (e.Done != "" && e.Done != "off") || e.JobReview || e.JobCIFailed || e.JobMerged || e.JobPRReview || e.JobDispatchFailed || e.ScheduleMissed
 }
 
 // wants reports whether e goes to the destination.
@@ -94,8 +96,11 @@ func (e webhookEvents) wants(ev pushEvent) bool {
 		return e.JobPRReview
 	case "job_dispatch_failed":
 		return e.JobDispatchFailed
+	case scheduleMissedKind:
+		return e.ScheduleMissed
 	}
-	// settings and worktree-setup never leave the server.
+	// settings, worktree-setup, a skipped run and a proposed schedule
+	// never leave the server.
 	return false
 }
 
@@ -276,10 +281,11 @@ type alertWebhook struct {
 	// destination is still alive (nil: no devices, always true).
 	ownerAlive func(id string) bool
 	// hostname names this server's own panes in a message; label a
-	// machine's, jobTitle a job (may be nil).
-	hostname string
-	label    func(machineID string) string
-	jobTitle func(id string) string
+	// machine's, jobTitle a job, scheduleTitle a schedule (may be nil).
+	hostname      string
+	label         func(machineID string) string
+	jobTitle      func(id string) string
+	scheduleTitle func(id string) string
 
 	mu         sync.Mutex
 	cfg        *webhookConfig

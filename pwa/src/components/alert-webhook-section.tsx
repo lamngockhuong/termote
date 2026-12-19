@@ -50,6 +50,7 @@ const JOB_SWITCHES: readonly {
     key: 'jobDispatchFailed',
     title: 'settings.alertWebhook.jobDispatchFailed',
   },
+  { key: 'scheduleMissed', title: 'settings.alertWebhook.scheduleMissed' },
 ]
 
 // "Also send to": the outside destination the server sends its agent and

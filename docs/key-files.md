@@ -641,6 +641,12 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/job_dispatch.go`                          | The dispatcher: leases, start, prompt at rest, resume, failures     |
 | `server/job_dispatch_gate.go`                     | Automation's settings, the gate, `/api/mux/dispatch`                |
 | `server/cli_agents_job_run.go`                    | `job add`/`set --kind --mode --worktree --base --setup`             |
+| `server/cron_expr.go`                             | A schedule's cron expression: fields, next run, time zones          |
+| `server/schedule_store.go`                        | `schedules.json`: schedules, proposals, lock order, input checks    |
+| `server/schedule_runner.go`                       | The schedules' loop: `pendingFire`, missed and skipped runs         |
+| `server/schedule_routes.go`                       | `/api/mux/schedules*`, `/api/mux/schedule-preview`                  |
+| `server/schedule_proposal.go`                     | `/api/mux/schedule-proposals*`: an agent's proposal (socket only)   |
+| `server/cli_agents_schedule.go`                   | `termote agents schedule list`, `schedule propose`                  |
 | `server/job_grants.go`                            | Grants to answer dialogs: made only from a signed-in browser        |
 | `server/job_pr.go`                                | A job's pull requests: summary, failing set, pins                   |
 | `server/gh_runner.go`                             | The only `gh` call: env, `--repo`, budget, error codes              |

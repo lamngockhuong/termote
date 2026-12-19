@@ -18,6 +18,7 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { Trans } from '../i18n/trans'
 import type { SessionGroup } from '../types/session'
+import { currentMachine } from '../utils/api-base'
 import {
   groupJobs,
   jobExpiry,
@@ -44,6 +45,8 @@ import {
 } from './job-workspace-filter'
 import { OrchestratorSetupSheet } from './orchestrator-setup-sheet'
 import { OverviewAsks } from './overview-asks'
+import { OverviewSchedules } from './overview-schedules'
+import { ScheduleMissedBanners } from './schedule-missed-banners'
 import { Button, FOCUS_RING, IconButton } from './ui/button'
 import { Sheet } from './ui/sheet'
 
@@ -202,7 +205,11 @@ export function OverviewJobs({
   const [setupOpen, setSetupOpen] = useState(false)
   const canWrite = !readOnly && !store.readOnly
   const shown = store.loaded && !store.unavailable
-  const selected = canWrite ? jobs.find((j) => j.id === selectedId) : undefined
+  // Any job not hidden, not only the orchestrator's: a schedule's or a
+  // question's link opens one outside its filter too
+  const selected = canWrite
+    ? visibleJobs.find((j) => j.id === selectedId)
+    : undefined
   const editorOpen = editing !== undefined || granting !== null
   // The workspace shown and the grouping, unless the server keeps no
   // workspace a client sets (an older one): every job then, flat
@@ -485,6 +492,11 @@ export function OverviewJobs({
           onOpenPane={canWrite ? onOpenPane : undefined}
           openablePanes={new Set(agents.map((a) => a.paneId))}
         />
+        {/* This server's schedules' missed runs, beside what else waits on
+          the user: never a machine's, none on a view-only device */}
+        {!readOnly && currentMachine() === '' && (
+          <ScheduleMissedBanners hiddenGroupIds={hiddenGroupIds} />
+        )}
         {jobs.length > 0 && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <JobSearchField value={query} onChange={setQuery} />
@@ -743,6 +755,16 @@ export function OverviewJobs({
               </div>
             )}
           </div>
+        )}
+        {/* This server's own schedules: never a machine's, whose Plan this
+          may be, and none on a view-only device, which may not read them */}
+        {!readOnly && currentMachine() === '' && (
+          <OverviewSchedules
+            groups={pickable}
+            named={named}
+            hiddenGroupIds={hiddenGroupIds}
+            onOpenJob={canWrite ? openJob : undefined}
+          />
         )}
       </div>
       {wide &&

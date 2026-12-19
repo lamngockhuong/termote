@@ -121,4 +121,8 @@ export default {
   'dialogs.notify.jobPRReview': 'New review on a pull request',
   'dialogs.notify.jobDispatchFailed': "Termote could not start a job's agent",
   'dialogs.notify.jobOther': 'A job of the plan needs a look',
+  'dialogs.notify.scheduleMissed': 'A scheduled run did not start',
+  'dialogs.notify.scheduleSkipped':
+    'A scheduled run was skipped: the one before is not done',
+  'dialogs.notify.scheduleProposed': 'An agent proposes a schedule',
 } as const

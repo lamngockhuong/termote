@@ -668,4 +668,10 @@ func TestPushJobCI(t *testing.T) {
 		!strings.HasSuffix(f.sent[2], `{"kind":"job_pr_review","jobId":"j3"}`) {
 		t.Errorf("sent %v", f.sent)
 	}
+	// A schedule's push names its kind only, never the schedule
+	w.notifySchedule(scheduleMissedKind, "s1")
+	w.deliverEvent(context.Background(), <-w.queue)
+	if f.count() != 5 || !strings.HasSuffix(f.sent[4], `{"kind":"schedule_missed"}`) {
+		t.Errorf("sent %v", f.sent)
+	}
 }

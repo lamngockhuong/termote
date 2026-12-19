@@ -109,4 +109,8 @@ export default {
   'dialogs.notify.jobDispatchFailed':
     'Termote không khởi động được agent của việc',
   'dialogs.notify.jobOther': 'Một việc trong kế hoạch cần bạn xem',
+  'dialogs.notify.scheduleMissed': 'Một lượt theo lịch chưa chạy',
+  'dialogs.notify.scheduleSkipped':
+    'Đã bỏ một lượt theo lịch: lượt trước chưa xong',
+  'dialogs.notify.scheduleProposed': 'Agent đề xuất một lịch',
 } satisfies Translation<typeof en>

@@ -274,6 +274,9 @@ func TestWebhookEventsWants(t *testing.T) {
 		{pushEvent{Kind: "settings"}, false},
 		{pushEvent{Kind: "worktree-setup"}, false},
 		{pushEvent{Kind: "job_dispatch_failed", JobID: "j"}, false},
+		{pushEvent{Kind: scheduleMissedKind, ScheduleID: "s"}, false},
+		{pushEvent{Kind: scheduleSkippedKind, ScheduleID: "s"}, false},
+		{pushEvent{Kind: scheduleProposedKind}, false},
 	} {
 		if got := e.wants(c.ev); got != c.want {
 			t.Errorf("wants(%+v) = %v", c.ev, got)
@@ -283,5 +286,10 @@ func TestWebhookEventsWants(t *testing.T) {
 	if !(webhookEvents{JobDispatchFailed: true}).wants(pushEvent{Kind: "job_dispatch_failed", JobID: "j"}) ||
 		!(webhookEvents{JobDispatchFailed: true}).any() || !defaultWebhookEvents.JobDispatchFailed {
 		t.Error("job_dispatch_failed is not sent with its switch on")
+	}
+	on := webhookEvents{ScheduleMissed: true}
+	if !on.wants(pushEvent{Kind: scheduleMissedKind, ScheduleID: "s"}) || !on.any() || !defaultWebhookEvents.ScheduleMissed ||
+		on.wants(pushEvent{Kind: scheduleSkippedKind, ScheduleID: "s"}) || on.wants(pushEvent{Kind: scheduleProposedKind}) {
+		t.Error("only a missed run goes out, with its switch on")
 	}
 }

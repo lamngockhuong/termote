@@ -50,7 +50,9 @@ const agentsUsage = `usage: termote agents list [--json]
        termote agents ask add --text <question | -> [--choice <choice>]... [--job <id>] [--json]
        termote agents ask list [--all] [--json]
        termote agents ask close <Qn> [--answer <answer>]
-       termote agents --machine <label | id> <command> (any but ask: on one of your machines)`
+       termote agents schedule list [--json]
+       termote agents schedule propose [--workspace <id | name>] <json | -> (the user applies it in the PWA)
+       termote agents --machine <label | id> <command> (any but ask and schedule: on one of your machines)`
 
 // The exit statuses of agents wait besides 0 (a turn ended), 1 (an error)
 // and 2 (usage). With several panes ending at once, the gravest wins. stop
@@ -141,6 +143,8 @@ func (c *cli) agentsDispatch(args []string) error {
 		return c.agentsJob(args[1:])
 	case "ask":
 		return c.agentsAsk(args[1:])
+	case "schedule":
+		return c.agentsSchedule(args[1:])
 	}
 	return usageError("unknown agents command: %s\n%s", args[0], agentsUsage)
 }

@@ -209,6 +209,7 @@ func (a *agentAPI) registerJobRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/mux/dispatch", a.handleDispatch)
 	mux.HandleFunc(remoteJobsRoute, a.handleRemoteJobs)
 	a.registerAskRoutes(mux)
+	a.registerScheduleRoutes(mux)
 }
 
 func (a *agentAPI) handleJobs(w http.ResponseWriter, r *http.Request) {
@@ -630,7 +631,8 @@ func (a *agentAPI) newJob(r *http.Request, in jobInput) (job, error) {
 	}
 	if socket {
 		j.CreatedBy = "cli"
-		if by := clipJobText(in.CreatedBy, 128); by != "" {
+		// Never a schedule's: its jobs are told by who made them.
+		if by := clipJobText(in.CreatedBy, 128); by != "" && !strings.HasPrefix(by, scheduleSource+":") {
 			j.CreatedBy = by
 		}
 	}

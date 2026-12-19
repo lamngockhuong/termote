@@ -566,4 +566,106 @@ export default {
   'jobs.run.retry': 'Try again',
   'jobs.run.failed': 'Could not reach the server',
   'jobs.event.run': 'Run',
+  // The schedules: a job added at the times a cron expression names
+  'jobs.schedules.title': 'Schedules',
+  'jobs.schedules.new': 'New schedule',
+  'jobs.schedules.none':
+    'No schedule yet. A schedule adds a job at the times you set, and Termote starts its agent while Automation is on.',
+  'jobs.schedules.readFailed': 'Could not read the schedules again',
+  'jobs.schedules.readOnly':
+    'A newer Termote saved the schedules: update it to change them',
+  'jobs.schedules.userOnly':
+    'Only a browser signed in to this server saves a schedule or runs a missed one',
+  // {repo}: the repository's folder; {cron}: its expression; {timezone}: its zone
+  'jobs.schedules.when': '{repo} · {cron} · {timezone}',
+  'jobs.schedules.next': 'Next run: {time}',
+  'jobs.schedules.off': 'Off: no run is added',
+  'jobs.schedules.last': 'Last run: {time}',
+  'jobs.schedules.latest': 'Latest job:',
+  // {title}: the schedule's title
+  'jobs.schedules.switch': 'Run {title} on schedule',
+  'jobs.schedules.editLabel': 'Edit {title}',
+  'jobs.schedules.deleteLabel': 'Delete {title}',
+  'jobs.schedules.busy':
+    'A run is still to do or under way: the next one is skipped',
+  'jobs.schedules.unapproved':
+    'Not approved as it is now: open it and save it to approve it again',
+  'jobs.schedules.unsupported':
+    'This server cannot start this agent on its own',
+  'jobs.schedules.repoClosed':
+    'No workspace of {repo} is open: its runs are missed until one is',
+  'jobs.schedules.loosens': "Its mode loosens the agent's permissions",
+  'jobs.schedules.stale_one':
+    '{count} finished job of this schedule is past the {keep} it keeps. Open it to remove it:',
+  'jobs.schedules.stale_other':
+    '{count} finished jobs of this schedule are past the {keep} it keeps. Open them to remove them:',
+  'jobs.schedules.missed.late_one':
+    '{count} run did not start ({time}): the machine slept or Termote was off',
+  'jobs.schedules.missed.late_other':
+    '{count} runs did not start, the last at {time}: the machine slept or Termote was off',
+  'jobs.schedules.missed.repoClosed_one':
+    '{count} run did not start ({time}): no workspace of its repository was open',
+  'jobs.schedules.missed.repoClosed_other':
+    '{count} runs did not start, the last at {time}: no workspace of its repository was open',
+  'jobs.schedules.missed.failed_one':
+    '{count} run did not start ({time}): its job could not be made',
+  'jobs.schedules.missed.failed_other':
+    '{count} runs did not start, the last at {time}: their job could not be made',
+  'jobs.schedules.missed.title_one': 'A scheduled run was missed',
+  'jobs.schedules.missed.title_other': '{count} schedules missed runs',
+  'jobs.schedules.missed.run': 'Run now',
+  'jobs.schedules.missed.skip': 'Skip',
+  'jobs.schedules.deleteTitle': 'Delete the schedule {title}?',
+  'jobs.schedules.deleteBody':
+    'No more runs are added. The jobs it made stay in the plan.',
+  'jobs.schedules.delete': 'Delete',
+  'jobs.schedules.failed': 'Could not reach the server',
+  'jobs.schedules.proposals': 'Proposed by an agent',
+  'jobs.schedules.proposal.expires': 'Expires {time}',
+  'jobs.schedules.proposal.open': 'Review',
+  'jobs.schedules.proposal.dismiss': 'Dismiss',
+  'jobs.schedules.proposal.openLabel': 'Review the proposed schedule {title}',
+  'jobs.schedules.proposal.dismissLabel':
+    'Dismiss the proposed schedule {title}',
+  'jobs.schedules.form.newTitle': 'New schedule',
+  'jobs.schedules.form.editTitle': 'Edit {title}',
+  'jobs.schedules.form.proposalTitle': 'Proposed schedule',
+  'jobs.schedules.form.proposalHint':
+    'An agent proposed this schedule. Nothing runs until you save it.',
+  'jobs.schedules.form.titleLabel': 'Title',
+  'jobs.schedules.form.workspaceLabel': 'Workspace',
+  'jobs.schedules.form.workspacePick': 'Pick an open workspace',
+  // {repo}: the folder of the schedule's repository, open nowhere now
+  'jobs.schedules.form.workspaceKeep': 'Keep {repo} (not open now)',
+  'jobs.schedules.form.workspaceHint':
+    'A git repository. The schedule keeps the repository, and runs in a workspace of it open then.',
+  'jobs.schedules.form.cronLabel': 'When (cron)',
+  'jobs.schedules.form.cronHint':
+    'Five fields: minute, hour, day of month, month, day of week. 0 9 * * 1-5 is 9:00 on weekdays.',
+  'jobs.schedules.form.timezoneLabel': 'Time zone',
+  'jobs.schedules.form.preview': 'Next runs',
+  'jobs.schedules.form.previewLoading': 'Reading the next runs…',
+  // {reason}: the server's sentence on what is wrong with the expression
+  'jobs.schedules.form.invalid': 'Not valid: {reason}',
+  'jobs.schedules.form.promptLabel': 'Prompt',
+  'jobs.schedules.form.kindLabel': 'Agent',
+  'jobs.schedules.form.modeLabel': 'Permission mode',
+  'jobs.schedules.form.branchLabel': 'Worktree branch (optional)',
+  'jobs.schedules.form.branchHint':
+    "Each run makes a worktree on this name with the run's time added. Empty: runs in the repository's checkout.",
+  'jobs.schedules.form.baseLabel': 'From (optional)',
+  'jobs.schedules.form.setupLabel': 'Run the worktree setup',
+  'jobs.schedules.form.keepLabel': 'Jobs to keep',
+  'jobs.schedules.form.keepHint':
+    'Finished jobs beyond this many are offered for cleanup (1 to 50)',
+  'jobs.schedules.form.keepInvalid':
+    'Jobs to keep is a whole number from 1 to 50',
+  'jobs.schedules.form.approves':
+    'Saving approves it: at each time Termote adds a job and starts its agent with this prompt and mode, while Automation is on.',
+  'jobs.schedules.form.save': 'Save and approve',
+  'jobs.schedules.form.changed':
+    'This schedule changed while you edited it. Your changes are kept; this is how it is now:',
+  'jobs.schedules.form.changedOn': 'on',
+  'jobs.schedules.form.changedOff': 'off',
+  'jobs.schedules.form.changedReplace': 'Save mine over it next',
 }

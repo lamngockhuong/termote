@@ -24,7 +24,8 @@ Part of the [security invariants](README.md): other Termote servers reached over
   so the header gives it nothing it lacks; the origin keeps those decisions with a person in a
   browser, not an agent there. `isCLI` is false for `authMachine`. On the bridge, sign-in and sign-out
   (`/login`, `/pair`, `/login/link`, `/api/mux/logout`), `login-links`, `devices*`, `signins*`, `push*`,
-  `settings*`, `dispatch*` (the dispatcher's settings are the machine's own user's, Job dispatcher in agents.md)
+  `settings*`, `dispatch*` (the dispatcher's settings are the machine's own user's, Job dispatcher in agents.md),
+  `schedules*`, `schedule-preview` and `schedule-proposals*` (the machine's schedules, Schedules in agents.md)
   and `worktree-setup/proposal*` (an agent's proposal is for the machine's own browsers; the
   setup itself and its logs are a full client's) answer 403 `machine_forbidden` before any handler,
   whatever the role and origin (cleaned path, `machineForbidden(p, a)`, run after the role and origin are

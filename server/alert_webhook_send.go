@@ -75,6 +75,12 @@ func (a *alertWebhook) offer(e pushEvent, names eventNames) {
 	if e.JobID != "" && a.jobTitle != nil {
 		m.JobTitle = webhookTitle(a.jobTitle(e.JobID))
 	}
+	if e.ScheduleID != "" {
+		m.ScheduleID = e.ScheduleID
+		if a.scheduleTitle != nil {
+			m.ScheduleTitle = webhookTitle(a.scheduleTitle(e.ScheduleID))
+		}
+	}
 	a.send(m)
 }
 
