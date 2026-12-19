@@ -964,7 +964,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     keeps the worktree; its state is the remove's `teardown` and the job's `teardown`. Holding the
     slot, both stop again a setup a rerun started since (`stopSetup`), so none runs on in a removed
     folder. A remove refused
-    after it (`dirty`) runs it again next time.
+    after it (`dirty`) runs it again next time. Never in a pull request review's worktree (under
+    `~/.termote/pr-worktrees`, `inPRWorktrees`; PR triggers in agents.md): it holds the author's code.
   - _Herdr plugin_ (`worktree_setup_herdr.go`, Herdr only): `herdr plugin list --json --plugin
     lamngockhuong.worktree-setup` through `herdrResolveBin`, argv only, the server's socket
     (`herdrServerEnv`), `muxTimeout`, 64 KiB, remembered 60 s; an answer it cannot read counts as off,
@@ -973,6 +974,24 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   - _Accepted_: the commands run the branch's code with the user's rights (no sandbox); an agent of the
     same OS user can edit `worktree-setup.json` directly (the routes and the CLI add no way to); a
     secret file copied in is readable by every agent working in that worktree.
+- **PR fetch** (`server/pr_fetch.go`, `prFetcher`; only the dispatcher's start of a pull request trigger's
+  review, PR triggers): the one place Termote's git reaches the network. `gitRunner` stays closed to it; the
+  fetcher is a runner of its own on top of it (hooks, filters and fsmonitor off, `GIT_*` stripped,
+  `GIT_CONFIG_NOSYSTEM`), with a 3-minute timeout and one fetch at a time.
+  - **https and gh's credential only.** `GIT_ALLOW_PROTOCOL=https` and `protocol.https.allow=always`; the URL is
+    built from the repository gh read (`https://<host>/<owner>/<name>.git`), never a remote of the checkout.
+    `credential.helper` is reset and set to `!'<gh>' auth git-credential` (gh's path refused when it holds a
+    quote or a newline), `credential.interactive=false`, `core.askPass` empty, `SSH_ASKPASS` and gh's own
+    variables dropped, `GH_PROMPT_DISABLED=1`, `GCM_INTERACTIVE=never`, `http.followRedirects=false`,
+    `http.<url>.sslVerify=true`, `gc.auto=0`, `maintenance.auto=false`, no submodule.
+  - **The checkout's own config cannot steer it.** A repository whose own config (local and worktree scopes, with
+    their includes; the user's global and system config are theirs) sets any `http.*` key, or a key of a remote
+    named by a URL (`remote.<url>.proxy`), is refused (409 `pr_fetch_config`, `prRepoConfigRefused`), and so is one whose `url.*.insteadOf` rewrites the URL
+    (`ls-remote --get-url` must give it back unchanged).
+  - **Only the pull request's ref.** `fetch --no-tags --no-recurse-submodules --no-write-fetch-head -- <url>
+    +refs/pull/<n>/head:refs/termote/pr/<n>` (a force-pushed head fetches too); the commit fetched must be the
+    head the trigger saw, else 409 `pr_head_moved` and nothing is checked out. gh's text and git's never reach a
+    client (`pr_fetch_failed`).
 - **tmux sessions**: every session on the tmux server is a group, the user's own ones made
   outside Termote included, so anyone signed in sees, switches to and types into them (as Herdr
   exposes every workspace; accepted). `TMUX_SESSION` (default `main`; no `:`, `.`, leading `=`

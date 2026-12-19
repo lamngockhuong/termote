@@ -438,6 +438,12 @@ func worktreeDirty(ctx context.Context, git *gitRunner, repo gitRepoInfo) (bool,
 // loses nothing with it. Only an untracked entry that is exactly one of
 // them is left out; a cut list is dirty still.
 func worktreeDirtyExcept(ctx context.Context, git *gitRunner, repo gitRepoInfo, links []string) (bool, error) {
+	return worktreeDirtyBut(ctx, git, repo, func(p string) bool { return slices.Contains(links, p) })
+}
+
+// worktreeDirtyBut is worktreeDirty with the untracked paths keep takes
+// left out.
+func worktreeDirtyBut(ctx context.Context, git *gitRunner, repo gitRepoInfo, keep func(string) bool) (bool, error) {
 	if fileExists(filepath.Join(repo.GitDir, "modules")) {
 		return true, nil
 	}
@@ -457,12 +463,17 @@ func worktreeDirtyExcept(ctx context.Context, git *gitRunner, repo gitRepoInfo, 
 	if err != nil {
 		return false, err
 	}
-	return truncated || !onlyUntracked(out, links), nil
+	return truncated || !onlyUntrackedFunc(out, keep), nil
 }
 
 // onlyUntracked reports whether every entry of `status --porcelain -z`
 // output is an untracked path ("?? <path>") in paths; true for none.
 func onlyUntracked(out []byte, paths []string) bool {
+	return onlyUntrackedFunc(out, func(p string) bool { return slices.Contains(paths, p) })
+}
+
+// onlyUntrackedFunc is onlyUntracked with the paths keep takes.
+func onlyUntrackedFunc(out []byte, keep func(string) bool) bool {
 	// Any other entry ends the check, so a rename's second path is never
 	// read as one.
 	for rec := range bytes.SplitSeq(out, []byte{0}) {
@@ -470,7 +481,7 @@ func onlyUntracked(out []byte, paths []string) bool {
 			continue
 		}
 		path, ok := bytes.CutPrefix(rec, []byte("?? "))
-		if !ok || !slices.Contains(paths, string(path)) {
+		if !ok || !keep(string(path)) {
 			return false
 		}
 	}

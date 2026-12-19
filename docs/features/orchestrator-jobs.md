@@ -232,7 +232,9 @@ States and which are finished: `server/job_store.go:65-77`. The CLI sets any sta
 
 - `<stateDir>/jobs/jobs.json`, written under `jobs.lock`, format 1; a file from a newer Termote is read
   but never written (`server/job_store.go:21-37`).
-- GitHub, read only, through the user's `gh` (`server/job_issue.go:21-27`, `server/job_ci.go:18-21`).
+- GitHub, read through the user's `gh` (`server/job_issue.go:21-27`, `server/job_ci.go:18-21`); a pull request
+  trigger's review also fetches its pull request and may post the review the user approved as a comment
+  ([job-automation.md](job-automation.md) "Pull request triggers").
 - The job's worktree, tabs and branch on finish, through the same backend calls as the PWA
   (`server/job_finish.go:16-27`).
 

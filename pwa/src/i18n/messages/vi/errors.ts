@@ -25,6 +25,8 @@ export default {
   'errors.ask_not_found': 'Câu hỏi này không còn tồn tại',
   'errors.review_ask_user_only':
     'Chỉ bạn mới trả lời được yêu cầu duyệt, khi đăng nhập từ trình duyệt',
+  'errors.review_not_posted':
+    'Termote chưa đăng được bản review lên pull request và vẫn giữ câu hỏi mở: hãy duyệt lại',
   'errors.review_files_changed':
     'File của yêu cầu duyệt đã đổi từ khi agent hỏi: hãy đọc lại',
   'errors.review_file_invalid':
@@ -443,4 +445,21 @@ export default {
   'errors.schedule_no_repo':
     'Lịch chỉ chạy trong workspace của một repository git: hãy chọn một workspace đang mở',
   'errors.schedule_invalid': 'Lịch này không hợp lệ',
+  'errors.pr_trigger_not_found': 'Trigger này không còn nữa',
+  'errors.too_many_pr_triggers':
+    'Tối đa 20 trigger. Hãy xoá bớt một trigger trước',
+  'errors.pr_trigger_bypass':
+    'Agent của trigger không bao giờ chạy ở chế độ bypass hay chế độ auto của OpenCode: nó chạy code của tác giả pull request',
+  'errors.pr_trigger_changed': 'Trigger đã đổi kể từ lúc bạn đọc. Hãy xem lại',
+  'errors.pr_author_unknown': 'Có một login không thuộc tài khoản GitHub nào',
+  'errors.pr_trigger_invalid': 'Trigger này không hợp lệ',
+  'errors.pr_fetch_failed': 'Không lấy được pull request',
+  'errors.pr_fetch_config':
+    'Cấu hình git riêng của repository đặt tuỳ chọn http hoặc viết lại URL: Termote không lấy pull request ở đó',
+  'errors.pr_head_moved': 'Pull request đã có commit mới kể từ lúc được đọc',
+  'errors.pr_worktree_parent':
+    'Một thư mục bên trên worktree review chứa cấu hình của agent: Termote không tạo worktree ở đó',
+  'errors.pr_review_too_long': 'Bản review quá dài, hoặc không phải văn bản',
+  'errors.run_pr_invalid':
+    'Lượt review pull request chạy trên chính commit của nó, không chạy thiết lập worktree và không dùng bypass',
 } satisfies Translation<typeof en>

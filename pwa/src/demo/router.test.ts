@@ -193,6 +193,21 @@ describe('router', () => {
   })
   afterEach(() => vi.restoreAllMocks())
 
+  it('keeps no pull request trigger: the section is hidden', async () => {
+    for (const [method, path] of [
+      ['GET', '/pr-triggers'],
+      ['POST', '/pr-triggers'],
+      ['PUT', '/pr-triggers/r1'],
+      ['DELETE', '/pr-triggers/r1?updated=u1'],
+    ]) {
+      const res = await call(method, path, method === 'GET' ? undefined : {})
+      expect(res).toMatchObject({
+        status: 503,
+        body: { code: 'schedules_unavailable' },
+      })
+    }
+  })
+
   it('lists no question, and answers one as the server does', async () => {
     // Without the orchestrator's question the demo starts with
     state.asks = []

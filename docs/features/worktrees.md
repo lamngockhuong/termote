@@ -186,6 +186,9 @@ Worktree codes: `unsupported`, `invalid_name`, `invalid_request`, `not_found`, `
 - `<stateDir>/worktree-setup` (setups) and the setup runs' logs (`docs/key-files.md`,
   `server/worktree_setup_log.go`).
 - Groups of the backend: opened on create and open, closed on remove.
+- A pull request trigger's review worktrees, detached, under `~/.termote/pr-worktrees`: made by the dispatcher
+  without any setup and never torn down by one ([job-automation.md](job-automation.md) "Pull request triggers",
+  `server/pr_worktree.go`, `server/job_dispatch_pr.go`).
 
 ## Known limits
 

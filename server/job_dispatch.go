@@ -115,6 +115,9 @@ type jobLease struct {
 	Tree      string `json:"tree,omitempty"`
 	TreeGroup string `json:"treeGroup,omitempty"`
 	TreeMade  bool   `json:"treeMade,omitempty"`
+	// PRTree: the worktree is a pull request review's (job_dispatch_pr.go),
+	// removed with the server's own git.
+	PRTree bool `json:"prTree,omitempty"`
 	// Tab, Pane: the tab it opened and its pane; Dir: the folder that pane
 	// opened in. A pane or workspace id alone names nothing for sure later:
 	// tmux numbers them again from 0 once its server starts again.
@@ -628,6 +631,9 @@ func (a *agentAPI) dispatchJob(ctx context.Context, j job) {
 	}
 	log.Printf("dispatch %s: %v", j.ID, err)
 	a.failDispatch(ctx, j.ID, code)
+	if code == prMovedCode && ctx.Err() == nil {
+		a.abandonPRRound(j, "the pull request moved before its review started", prMovedCode)
+	}
 }
 
 func runModeName(m string) string {
@@ -649,7 +655,14 @@ func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (str
 	}
 	var tree *jobTree
 	var p snapPane
-	if j.Run.Worktree != nil {
+	if j.Run.PR != nil {
+		if tree, p, err = a.dispatchPRWorktree(ctx, j, self); err != nil {
+			if errors.Is(err, errPRHeadMoved) {
+				return prMovedCode, err
+			}
+			return prFetchErrorCode(err), err
+		}
+	} else if j.Run.Worktree != nil {
 		tree, p, err = a.dispatchWorktree(ctx, j, g, self)
 		if err != nil {
 			return "worktree", err
@@ -1009,6 +1022,9 @@ func (a *agentAPI) undoLease(ctx context.Context, l jobLease) int {
 			log.Printf("dispatch: close tab %s: %v", tab.ID, err)
 			return undoUnknown
 		}
+	}
+	if l.TreeMade && l.PRTree {
+		return a.undoPRTree(uctx, snap, l)
 	}
 	if !l.TreeMade || a.wm == nil {
 		return undoDone
