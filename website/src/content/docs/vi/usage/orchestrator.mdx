@@ -302,8 +302,12 @@ lưu được.
 Tự động khởi động mỗi lượt review như mọi việc đã duyệt. Termote tải pull request qua https bằng
 credential của `gh`, kiểm tra commit đúng là commit trigger đã thấy, rồi checkout tách rời (detached)
 vào một worktree riêng trong `~/.termote/pr-worktrees`, không có `.claude/`, `.codex/`, `.opencode/`,
-`.mcp.json`, `opencode.json`, `CLAUDE.md`, `AGENTS.md`, `.agents/` và các file `.env` của pull request, và
-không chạy setup worktree của bạn (không chép `.env` nào). Tiêu đề, mô tả hay comment của pull request không
+`.mcp.json`, `opencode.json`, `CLAUDE.md`, `AGENTS.md`, `.agents/` và các file `.env` của pull request, không
+có các file mà hook shell của bạn đọc khi shell mở trong một thư mục (`.envrc`, `.tool-versions`, `mise.toml`,
+`.mise/`, `.nvmrc`, `.node-version`, `.python-version` và các file phiên bản khác, `.venv/`), và không chạy setup
+worktree của bạn (không chép `.env` nào). Shell của pane mở trong thư mục đó trước khi agent khởi động, nên
+direnv, mise, asdf, nvm hay plugin virtualenv không tìm thấy file nào của tác giả ở đó. Agent vẫn đọc được các
+file này bằng `git show`. Tiêu đề, mô tả hay comment của pull request không
 bao giờ được đưa vào prompt. Agent không bao giờ chạy ở chế độ bypass, hay ở chế độ auto của OpenCode.
 
 Bản review đi đâu: với **Agent tự đăng**, agent đăng bằng `gh` của bạn. Với **Bản nháp bạn duyệt trước**, agent ghi

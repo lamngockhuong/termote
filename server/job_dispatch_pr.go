@@ -242,7 +242,7 @@ func readPRFinishTree(ctx context.Context, files *filesAPI, home string, j job) 
 	// out (Claude Code's .claude/settings.local.json, say), untracked: the
 	// worktree is the review's own, nothing of them is the author's.
 	if f.dirty, err = worktreeDirtyBut(ctx, files.git, f.repo, func(p string) bool {
-		return p == prReviewFile || prAgentConfigPath(strings.TrimSuffix(p, "/"))
+		return p == prReviewFile || prLeftOutPath(strings.TrimSuffix(p, "/"))
 	}); err != nil {
 		return finishTree{}, err
 	}
