@@ -431,6 +431,8 @@ export default {
   'jobs.run.from': 'từ {base}',
   'jobs.run.noSetup': 'không chạy thiết lập worktree',
   'jobs.run.starting': 'Termote đang khởi động agent của việc này',
+  'jobs.run.dialogClosed':
+    'Termote đã dừng vì hộp thoại tin cậy của agent bị đóng. Bấm Thử lại để khởi động lại',
   'jobs.run.gaveUp_other':
     'Termote đã dừng sau {count} lần khởi động thất bại. Sửa nguyên nhân rồi thử lại',
   'jobs.run.promptPending':

@@ -21,6 +21,7 @@ const empty: AlertWebhookView = {
     jobCiFailed: true,
     jobMerged: true,
     jobPrReview: true,
+    jobDispatchFailed: true,
   },
   link: true,
   reachableLink: false,
@@ -156,6 +157,14 @@ describe('AlertWebhookSection', () => {
       link: true,
       lang: 'en',
     })
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'Termote could not start a job' }),
+    )
+    expect(hook.state.save).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        events: { ...saved.events, jobDispatchFailed: false },
+      }),
+    )
     fireEvent.click(screen.getByRole('switch', { name: 'Link to the pane' }))
     expect(hook.state.save).toHaveBeenLastCalledWith(
       expect.objectContaining({ link: false }),

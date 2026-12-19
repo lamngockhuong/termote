@@ -46,6 +46,10 @@ const JOB_SWITCHES: readonly {
   { key: 'jobCiFailed', title: 'settings.alertWebhook.jobCiFailed' },
   { key: 'jobMerged', title: 'settings.alertWebhook.jobMerged' },
   { key: 'jobPrReview', title: 'settings.alertWebhook.jobPrReview' },
+  {
+    key: 'jobDispatchFailed',
+    title: 'settings.alertWebhook.jobDispatchFailed',
+  },
 ]
 
 // "Also send to": the outside destination the server sends its agent and

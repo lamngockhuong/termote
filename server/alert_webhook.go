@@ -64,14 +64,17 @@ type webhookEvents struct {
 	JobCIFailed bool   `json:"jobCiFailed"`
 	JobMerged   bool   `json:"jobMerged"`
 	JobPRReview bool   `json:"jobPrReview"`
+	// JobDispatchFailed: Termote stopped starting an approved job after
+	// failed starts in a row (not when the user closed its dialog).
+	JobDispatchFailed bool `json:"jobDispatchFailed"`
 }
 
 // defaultWebhookEvents are a new destination's alerts.
-var defaultWebhookEvents = webhookEvents{Blocked: true, Done: "long", JobReview: true, JobCIFailed: true, JobMerged: true, JobPRReview: true}
+var defaultWebhookEvents = webhookEvents{Blocked: true, Done: "long", JobReview: true, JobCIFailed: true, JobMerged: true, JobPRReview: true, JobDispatchFailed: true}
 
 // any reports whether at least one alert is on.
 func (e webhookEvents) any() bool {
-	return e.Blocked || (e.Done != "" && e.Done != "off") || e.JobReview || e.JobCIFailed || e.JobMerged || e.JobPRReview
+	return e.Blocked || (e.Done != "" && e.Done != "off") || e.JobReview || e.JobCIFailed || e.JobMerged || e.JobPRReview || e.JobDispatchFailed
 }
 
 // wants reports whether e goes to the destination.
@@ -89,9 +92,10 @@ func (e webhookEvents) wants(ev pushEvent) bool {
 		return e.JobMerged
 	case "job_pr_review":
 		return e.JobPRReview
+	case "job_dispatch_failed":
+		return e.JobDispatchFailed
 	}
-	// settings, worktree-setup and job_dispatch_failed (seen in the PWA,
-	// which starts the job again) never leave the server.
+	// settings and worktree-setup never leave the server.
 	return false
 }
 

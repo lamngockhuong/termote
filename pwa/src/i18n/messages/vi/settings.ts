@@ -1265,6 +1265,8 @@ export default {
   'settings.alertWebhook.jobCiFailed': 'Check không đạt',
   'settings.alertWebhook.jobMerged': 'Đã merge pull request',
   'settings.alertWebhook.jobPrReview': 'Pull request có review mới',
+  'settings.alertWebhook.jobDispatchFailed':
+    'Termote không khởi động được việc',
   'settings.alertWebhook.link': 'Link tới pane',
   'settings.alertWebhook.offTitle': 'Ngừng gửi cảnh báo?',
   'settings.alertWebhook.offBody':

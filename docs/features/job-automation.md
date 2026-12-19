@@ -64,22 +64,24 @@ It stays closed when the machine cannot be measured, and says why it waits
 
 Every 15 seconds the dispatcher reads the panes, settles unfinished starts, sends prompts still due,
 and, with the gate open and a minute since its last start, takes the first ready approved job in the
-ledger's order (`server/job_dispatch.go:200-287`). The start runs beside the rounds. A start is a lease written before its first step
-(`server/job_dispatch.go:333-362`): it makes the job's worktree (and runs its setup), opens a tab,
-starts the agent without a prompt (`server/job_dispatch.go:465-518`, `server/agent_start.go:395`),
-then gives the job its agent (`server/job_dispatch.go:407-433`). A trust or folder dialog is left to
-the user. The prompt is typed once the agent is at rest, and only while the run is still approved
-(`server/job_dispatch.go:860-908`). While a start is under way, `start --job` and changes to the job
+ledger's order (`server/job_dispatch.go:242-284`). The start runs beside the rounds. A start is a lease written before its first step
+(`server/job_dispatch.go:375-404`): it makes the job's worktree (and runs its setup), opens a tab,
+starts the agent without a prompt (`server/job_dispatch.go:515-568`, `server/agent_start.go:395`),
+then gives the job its agent (`server/job_dispatch.go:457-483`). A trust or folder dialog is left to
+the user; closing it stops the job until the user's Try again, with no failure counted and no push
+(`server/job_dispatch.go:423-450`). The prompt is typed once the agent is at rest, and only while the run is still approved
+(`server/job_dispatch.go:923-971`). While a start is under way, `start --job` and changes to the job
 are refused with `job_dispatching` (`server/job_deps.go:130-146`).
 
 ### Failures and retry
 
-A failed start removes the tab and the worktree it made (`server/job_dispatch.go:694-786`). The tab
+A failed start removes the tab and the worktree it made (`server/job_dispatch.go:751-847`). The tab
 is closed only through its pane, by the tab's key, so a tab the user opened since is never closed.
 When an agent runs in the pane (a slow start, a dialog), nothing is removed: the start waits for it.
 A start the server's stop cut short, or whose process died or is older than 5 minutes, is settled at
-the next round (`server/job_dispatch.go:787-821`). After 3 failures in a row the job waits for the
-user's Try again, and a push says so (`server/job_dispatch.go:53`, `server/push_watch.go:217`).
+the next round (`server/job_dispatch.go:848-884`). After 3 failures in a row the job waits for the
+user's Try again, and a push and the alert webhook say so (`server/job_dispatch.go:53`,
+`server/push_watch.go:217`, `server/alert_webhook.go:95-96`).
 Marking the job done, failed or abandoned ends a start waiting on a dialog; its tab and agent are left
 to the user (`server/job_routes.go:379`).
 
@@ -87,10 +89,10 @@ to the user (`server/job_routes.go:379`).
 
 When a job's agent is gone while an answer to one of its questions waits to be typed, the dispatcher
 resumes the agent's session in a new tab of its worktree's workspace with the approved mode, only
-for the agent it bound itself, of the run's kind (`server/job_dispatch.go:288-302`,
-`server/job_dispatch.go:940-1010`). Where the kind or the backend cannot resume, the job goes back
+for the agent it bound itself, of the run's kind (`server/job_dispatch.go:330-346`,
+`server/job_dispatch.go:1003-1073`). Where the kind or the backend cannot resume, the job goes back
 to To do with a note and keeps its worktree, so it is not started again until the user decides
-(`server/job_dispatch.go:1011-1028`).
+(`server/job_dispatch.go:1074-1091`).
 
 ## Permissions
 
@@ -113,11 +115,5 @@ to send) (`server/job_store.go`). `dispatch.json` in the jobs dir: Automation's 
 
 - Only a native server runs the dispatcher; in a container the Automation page is absent
   (`server/serve.go:751`).
-- The alert webhook does not send the "could not start a job's agent" event; Web Push and the
-  desktop app do.
 - An approved agent runs with the user's rights: the approved mode is what limits it, not a sandbox.
 - Codex counts as waiting after 10 quiet minutes, so a long silent step lets another job start.
-
-## Open questions
-
-- Should the alert webhook get its own switch for failed starts?

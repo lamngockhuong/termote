@@ -279,4 +279,9 @@ func TestWebhookEventsWants(t *testing.T) {
 			t.Errorf("wants(%+v) = %v", c.ev, got)
 		}
 	}
+	// Its own switch, on for a new destination.
+	if !(webhookEvents{JobDispatchFailed: true}).wants(pushEvent{Kind: "job_dispatch_failed", JobID: "j"}) ||
+		!(webhookEvents{JobDispatchFailed: true}).any() || !defaultWebhookEvents.JobDispatchFailed {
+		t.Error("job_dispatch_failed is not sent with its switch on")
+	}
 }

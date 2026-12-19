@@ -1289,6 +1289,7 @@ export default {
   'settings.alertWebhook.jobCiFailed': 'Checks failed',
   'settings.alertWebhook.jobMerged': 'Pull requests merged',
   'settings.alertWebhook.jobPrReview': 'New review on a pull request',
+  'settings.alertWebhook.jobDispatchFailed': 'Termote could not start a job',
   'settings.alertWebhook.link': 'Link to the pane',
   'settings.alertWebhook.offTitle': 'Stop sending alerts?',
   'settings.alertWebhook.offBody':

@@ -2020,7 +2020,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     share one folder, and only once the new pane shows in it), or in the worktree its run names, made
     with the server's own worktree code and slot (held until the setup's copies and links are made), with the workspace's setup unless `setup: none`; it starts
     without a prompt, and a trust or folder dialog is never answered (the job waits, blocked, for the
-    user). Audit `agent_start ... by=dispatcher job=<id>` and `job_dispatched`.
+    user). A dialog the user closes (its agent leaves the pane while this process waits on it) stops
+    the job at once (`dialog_closed`), no failure counted and no push, until the user retries; a
+    lease another process left is never read as a closed dialog. Audit `agent_start ... by=dispatcher job=<id>` and `job_dispatched`.
   - **The prompt** is typed once the agent is at rest (`askerAtRest`, under the pane's lock, the
     session read again), only while the job is `active`, the run still approved and the text passes the
     same checks;
@@ -2036,7 +2038,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     stopping, the lease is left for the next round or server. A lease whose process is gone or older
     than 5 minutes is settled at the next round the same way, or bound when its pane runs an agent. After 3 failures in
     a row the job is failed for the dispatcher until the user retries (`run/retry`), with a push
-    (`job_dispatch_failed`; the alert webhook does not send it) and audit `job_dispatch_failed`.
+    (`job_dispatch_failed`, sent to the alert webhook too under its own switch, the job id and title
+    only) and audit `job_dispatch_failed`.
   - **Resume.** A job whose agent is gone while an answer to one of its asks waits to be typed is
     resumed only when that agent is the one the dispatcher bound (`dispatch.agentKey`, written by the
     server only) and of the run's kind: an agent bound by `start --job` or `job set --pane` never runs

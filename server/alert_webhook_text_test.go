@@ -36,6 +36,9 @@ func TestAlertWebhookTextLines(t *testing.T) {
 			`Job "X": pull requests merged`, `Job "X": đã merge mọi pull request`},
 		{webhookMessage{Kind: "job_pr_review", JobID: "j", JobTitle: "X"},
 			`Job "X": new review on a pull request`, `Job "X": pull request có review mới`},
+		{webhookMessage{Kind: "job_dispatch_failed", Machine: "box", JobID: "j", JobTitle: "X"},
+			`box · Job "X": Termote stopped starting it after failed starts`,
+			`box · Job "X": Termote đã dừng khởi động sau nhiều lần thất bại`},
 	}
 	for _, c := range cases {
 		if got := messageText(&c.m, "en", plain); got != c.en {
@@ -146,6 +149,10 @@ func TestPushWatcherWebhookOnly(t *testing.T) {
 	w.notifyJobPRReview("j1")
 	if m, _, _ := a.take(); m == nil || m.Kind != "job_pr_review" {
 		t.Fatalf("job message = %+v", m)
+	}
+	w.notifyJobDispatchFailed("j2")
+	if m, _, _ := a.take(); m == nil || m.Kind != "job_dispatch_failed" || m.JobID != "j2" {
+		t.Fatalf("dispatch message = %+v", m)
 	}
 	// Every alert off: the watcher reads nothing.
 	off := webhookEvents{Done: "off"}

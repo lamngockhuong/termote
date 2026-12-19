@@ -212,6 +212,30 @@ func TestDispatchFailKeeps(t *testing.T) {
 	if got, _ := a.jobs.job(j.ID); !got.leasing() || got.Dispatch.Fails != 2 {
 		t.Fatalf("stopped: %+v", got.Dispatch)
 	}
+	// The user closed the dialog (its agent left the pane): the job stops
+	// at once for the user's retry, with no failure counted and no push.
+	var told []string
+	a.dispatchFailed = func(id string) { told = append(told, id) }
+	f.mu.Lock()
+	for ti, tb := range f.snap.Groups[0].Tabs {
+		for pi, p := range tb.Panes {
+			if p.ID == shellStartPane {
+				f.snap.Groups[0].Tabs[ti].Panes[pi].Agent = nil
+				f.snap.Groups[0].Tabs[ti].Panes[pi].Process = &ProcessInfo{Name: "zsh", Cwd: f.dir}
+			}
+		}
+	}
+	f.mu.Unlock()
+	snap, _ = a.freshSnapshot(ctx)
+	list, _ = a.jobs.jobs()
+	a.settleLeases(ctx, snap, list)
+	got, _ = a.jobs.job(j.ID)
+	if got.leasing() || !got.Dispatch.Failed || got.Dispatch.Fails != 2 || got.Dispatch.Error != dialogClosed || len(told) != 0 {
+		t.Fatalf("dialog closed: %+v told %q", got.Dispatch, told)
+	}
+	if _, ok, _ := a.nextDispatch(snap); ok {
+		t.Error("a job whose dialog was closed is started again")
+	}
 }
 
 // The user ending the job while its start waits on a dialog drops the

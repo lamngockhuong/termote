@@ -257,7 +257,8 @@ nothing, in the ledger's order, one at a time and at most one a minute, while th
 fewer job agents working than the limit (2), and CPU, memory and plan limits under their thresholds
 (70 %, 80 %, 90 %, averaged over the last minute). The page says why it waits, including when it
 cannot measure the machine, in which case nothing starts. The agent starts in a new tab of the job's
-worktree, then gets the prompt once it is at rest; a trust dialog at the start waits for you. If the
+worktree, then gets the prompt once it is at rest; a trust dialog at the start waits for you, and closing it stops the job until you press **Try
+again**. If the
 agent stops while an answer to one of its questions waits, Termote resumes its session; where it
 cannot, the job goes back to To do. After three failed starts in a row it stops trying and notifies
 you; **Try again** in the job resumes. Automation runs on a native server only, not in a container.

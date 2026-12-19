@@ -969,6 +969,8 @@ export interface AlertWebhookEvents {
   jobCiFailed: boolean
   jobMerged: boolean
   jobPrReview: boolean
+  // Termote stopped starting an approved job after failed starts
+  jobDispatchFailed: boolean
 }
 
 export interface AlertWebhookView {

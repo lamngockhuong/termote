@@ -50,7 +50,10 @@ var (
 )
 
 const (
-	dispatchMaxFails   = 3
+	dispatchMaxFails = 3
+	// dialogClosed: the agent's trust or folder dialog was closed (its pane
+	// has no agent any more) while the start waited on it.
+	dialogClosed       = "dialog_closed"
 	dispatchPromptMost = 5
 )
 
@@ -413,8 +416,10 @@ func (s *jobStore) stepLease(id string, self askClaim, op func(l *jobLease)) err
 }
 
 // failLease ends job id's lease as failed with code: the failure counted,
-// the job failed for the dispatcher at dispatchMaxFails. It returns whether
-// it failed for good.
+// the job failed for the dispatcher at dispatchMaxFails. A dialog the user
+// closed (dialogClosed) is no failure: the user said no, so the job stops
+// at once, its count kept, until the user tries again. It returns whether
+// the job stopped for good.
 func (s *jobStore) failLease(id, code string) (bool, error) {
 	failed := false
 	err := s.changeFile(func(f *jobFile) error {
@@ -425,6 +430,12 @@ func (s *jobStore) failLease(id, code string) (bool, error) {
 		j := &f.Jobs[i]
 		d := j.Dispatch
 		d.Lease, d.Error = nil, code
+		if code == dialogClosed {
+			d.Failed, failed = true, true
+			s.addEvent(j, "run", "stopped: the agent's dialog was closed")
+			j.Updated = s.stamp(j.Updated)
+			return nil
+		}
 		d.Fails++
 		if d.Fails >= dispatchMaxFails {
 			d.Failed, failed = true, true
@@ -758,7 +769,8 @@ func (a *agentAPI) failDispatch(ctx context.Context, id, code string) {
 		return
 	}
 	auditf("job_dispatch_failed", "job", id, "code", code, "final", failed)
-	if failed && a.dispatchFailed != nil {
+	// The user closed the dialog themselves: nothing to tell them.
+	if failed && code != dialogClosed && a.dispatchFailed != nil {
 		a.dispatchFailed(id)
 	}
 }
@@ -857,9 +869,11 @@ func (a *agentAPI) settleLeases(ctx context.Context, snap Snapshot, list []job) 
 		if !a.dispatch.take(j.ID) {
 			continue
 		}
+		// Only this process saw the dialog's agent leave its pane; a lease
+		// another server left (a restart, a reboot) failed on its own.
 		code := "abandoned"
-		if l.Step == leaseDialog {
-			code = "dialog_closed"
+		if waiting {
+			code = dialogClosed
 		}
 		a.failDispatch(ctx, j.ID, code)
 		a.dispatch.done(j.ID)

@@ -66,7 +66,10 @@ export function JobRunSection({ job, canApprove }: Props) {
   let tone = 'text-fg-muted'
   if (dispatch?.lease) state = t('jobs.run.starting')
   else if (dispatch?.failed) {
-    state = t('jobs.run.gaveUp', { count: dispatch.fails ?? 0 })
+    state =
+      dispatch.error === 'dialog_closed'
+        ? t('jobs.run.dialogClosed')
+        : t('jobs.run.gaveUp', { count: dispatch.fails ?? 0 })
     tone = 'text-danger'
   } else if (dispatch?.prompt) state = t('jobs.run.promptPending')
   else if (!open) state = t('jobs.run.started')

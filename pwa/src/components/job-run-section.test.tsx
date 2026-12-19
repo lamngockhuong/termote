@@ -163,6 +163,22 @@ describe('JobRunSection', () => {
     expect(screen.queryByText(/Last failure/)).toBeNull()
   })
 
+  it('says the run stopped because its dialog was closed', () => {
+    render(
+      <JobRunSection
+        job={job({
+          dispatch: { failed: true, fails: 1, error: 'dialog_closed' },
+        })}
+        canApprove
+      />,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'trust dialog was closed',
+    )
+    expect(screen.queryByText(/failed start/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+  })
+
   it('says why it cannot resume here', () => {
     render(
       <JobRunSection

@@ -80,6 +80,7 @@ func webhookPriority(kind string) int {
 type webhookWords struct {
 	needsYou, permission, question, finished, job, more, test string
 	jobReview, jobCIFailed, jobMerged, jobPRReview            string
+	jobDispatchFailed                                         string
 	seconds, minutes                                          string
 }
 
@@ -90,6 +91,7 @@ var webhookText = map[string]webhookWords{
 		test:      "Termote: alerts reach this destination",
 		jobReview: "ready for review", jobCIFailed: "checks failed", jobMerged: "pull requests merged",
 		jobPRReview: "new review on a pull request", seconds: "%d s", minutes: "%d min",
+		jobDispatchFailed: "Termote stopped starting it after failed starts",
 	},
 	"vi": {
 		needsYou: "cần bạn", permission: "xin quyền", question: "có câu hỏi",
@@ -97,6 +99,7 @@ var webhookText = map[string]webhookWords{
 		test:      "Termote: cảnh báo đã tới được đích này",
 		jobReview: "chờ bạn xem lại", jobCIFailed: "có check không đạt", jobMerged: "đã merge mọi pull request",
 		jobPRReview: "pull request có review mới", seconds: "%d giây", minutes: "%d phút",
+		jobDispatchFailed: "Termote đã dừng khởi động sau nhiều lần thất bại",
 	},
 }
 
@@ -127,6 +130,8 @@ func messageText(m *webhookMessage, lang string, esc func(string) string) string
 			what = w.jobMerged
 		case "job_pr_review":
 			what = w.jobPRReview
+		case "job_dispatch_failed":
+			what = w.jobDispatchFailed
 		default:
 			what = w.jobReview
 		}

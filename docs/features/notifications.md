@@ -121,24 +121,24 @@ before it when one is open.
 ### Alert webhook
 
 1. **Choosing.** The PWA offers Off, ntfy, Slack, Discord, Telegram and JSON; choosing one always shows
-   the plain-text warning (`pwa/src/components/alert-webhook-section.tsx:20-27`, `:146-158`). Telegram
+   the plain-text warning (`pwa/src/components/alert-webhook-section.tsx:20-27`, `:150-162`). Telegram
    asks for a bot token and a chat id, the others for a URL
-   (`pwa/src/components/alert-webhook-section.tsx:159-191`). Off with a saved destination asks first,
-   then removes it (`pwa/src/components/alert-webhook-section.tsx:79-84`, `:270-284`).
+   (`pwa/src/components/alert-webhook-section.tsx:163-195`). Off with a saved destination asks first,
+   then removes it (`pwa/src/components/alert-webhook-section.tsx:83-88`, `:274-288`).
 2. **Saving.** An empty URL or token keeps the saved one while the kind stays
-   (`server/alert_webhook.go:380-382`). The owner and the password binding change only when the
-   destination itself changes (`server/alert_webhook.go:432-437`). The links in messages start with
+   (`server/alert_webhook.go:384-386`). The owner and the password binding change only when the
+   destination itself changes (`server/alert_webhook.go:436-441`). The links in messages start with
    the saving page's origin; a loopback origin never replaces another
-   (`server/alert_webhook.go:427-431`).
+   (`server/alert_webhook.go:431-435`).
 3. **Secret never returned.** A client sees `configured`, the kind, `host/…` (Telegram `…`), the chat
-   id, the switches and the last result (`server/alert_webhook.go:130-145`, `:210-221`, `:336-357`).
-4. **Alerts.** A new destination sends Needs you, Long turns and all four job alerts
-   (`server/alert_webhook.go:70`); each switch saves at once
-   (`pwa/src/components/alert-webhook-section.tsx:113-121`). `settings` and `worktree-setup` events
-   never go out (`server/alert_webhook.go:78-95`). A machine that sends to its own destination is not
+   id, the switches and the last result (`server/alert_webhook.go:134-149`, `:214-225`, `:340-361`).
+4. **Alerts.** A new destination sends Needs you, Long turns and all five job alerts
+   (`server/alert_webhook.go:73`); each switch saves at once
+   (`pwa/src/components/alert-webhook-section.tsx:117-125`). `settings` and `worktree-setup` events
+   never go out (`server/alert_webhook.go:81-99`). A machine that sends to its own destination is not
    sent again from here (`server/push_watch.go:367-394`).
 5. **Message.** `machine · workspace › tab › pane: what`, the pane slot falling back to the agent's
-   name, plus "(+N more alerts)" (`server/alert_webhook_text.go:112-170`). Names lose control and
+   name, plus "(+N more alerts)" (`server/alert_webhook_text.go:115-175`). Names lose control and
    invisible runes and are capped at 64 bytes, a job title at 120 runes
    (`server/alert_webhook_text.go:13-14`, `:54-66`). Slack and Discord names are escaped, Discord's
    mentions are off, and Telegram has no parse mode (`server/alert_webhook_post.go:49-87`, `:123-152`).
@@ -148,18 +148,18 @@ before it when one is open.
    2 min (`Retry-After` capped at 2 min) unless a newer alert waits; a changed or removed destination
    stops the retries, and so does the end of the device that set the destination
    (`server/alert_webhook_send.go:11-14`, `:141-170`). Events saved with an empty `done` are stored as
-   `off` (`server/alert_webhook.go:407-410`).
+   `off` (`server/alert_webhook.go:411-414`).
 7. **Test.** **Send a test** posts the test line now, outside the queue; two tests at once share one
    send (`server/alert_webhook_send.go:242-270`).
 
 | Destination | Accepted input                                                                                       | Dials                           | Source                                                                     |
 | ----------- | ---------------------------------------------------------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------- |
-| Slack       | `https://hooks.slack.com/services/…`, port 443                                                       | Public addresses only           | `server/alert_webhook.go:161-164`                                          |
-| Discord     | `https://` `discord.com`, `discordapp.com`, `ptb.`/`canary.discord.com`, `/api/webhooks/…`, port 443 | Public addresses only           | `server/alert_webhook.go:49`, `:165-168`                                   |
+| Slack       | `https://hooks.slack.com/services/…`, port 443                                                       | Public addresses only           | `server/alert_webhook.go:165-168`                                          |
+| Discord     | `https://` `discord.com`, `discordapp.com`, `ptb.`/`canary.discord.com`, `/api/webhooks/…`, port 443 | Public addresses only           | `server/alert_webhook.go:49`, `:169-172`                                   |
 | Telegram    | Token `\d{3,20}:[A-Za-z0-9_-]{20,100}`, chat id numeric or `@name`                                   | `https://api.telegram.org` only | `server/alert_webhook.go:47-48`, `server/alert_webhook_post.go:28`, `:146` |
-| ntfy, JSON  | Any absolute `http`/`https` URL                                                                      | Any address, LAN included       | `server/alert_webhook.go:169-172`, `server/alert_webhook_post.go:204-212`  |
+| ntfy, JSON  | Any absolute `http`/`https` URL                                                                      | Any address, LAN included       | `server/alert_webhook.go:173-176`, `server/alert_webhook_post.go:204-212`  |
 
-Every URL is at most 2048 bytes, without user info, its fragment dropped (`server/alert_webhook.go:150-158`).
+Every URL is at most 2048 bytes, without user info, its fragment dropped (`server/alert_webhook.go:154-162`).
 Every request: no proxy, no redirect followed, TLS 1.2 or later, 10 s, at most 4 KiB of the answer
 read and dropped (`server/alert_webhook_post.go:17-22`, `:184-199`, `:241`).
 
@@ -203,13 +203,13 @@ The last error shown is built from fixed words: `HTTP <n>`, `no response`, `time
 - `<stateDir>/push/vapid.json` (VAPID key, Topic and binding keys) and `subscriptions.json`, at most
   20 entries, the least recently subscribed evicted (`server/push_store.go:28-39`, `:318-325`).
 - `<stateDir>/push/alert-webhook.json` (0600, secret, events, owner, binding)
-  (`server/alert_webhook.go:97-116`, `:253-259`).
+  (`server/alert_webhook.go:101-120`, `:257-263`).
 - Browser settings `notifyAgents` (off), `notifyDone` (`always`), `inAppAlerts`, `appBadge`, `pageTitle`
   (on), the first four device-only (`pwa/src/hooks/use-settings.ts:391-395`, `:419-426`).
 
 A new password drops every subscription and the webhook at start (`server/push_store.go:141-146`,
-`:229`, `server/alert_webhook.go:242-249`). Revoking or expiring the device that set the webhook removes it
-(`server/alert_webhook.go:483-504`, `server/device_routes.go:137`).
+`:229`, `server/alert_webhook.go:246-253`). Revoking or expiring the device that set the webhook removes it
+(`server/alert_webhook.go:487-508`, `server/device_routes.go:137`).
 
 ## Known limits
 
@@ -232,7 +232,7 @@ A new password drops every subscription and the webhook at start (`server/push_s
    Always (`pwa/src/hooks/use-settings.ts:392`); the guide names neither. Is the difference intended?
    (Lam Ngoc Khuong)
 4. The guide's example `laptop · api › main › claude: needs you` reads as the agent's name, but the
-   agent's name is used only when the pane has none (`server/alert_webhook_text.go:134-137`), and the
+   agent's name is used only when the pane has none (`server/alert_webhook_text.go:139-142`), and the
    invariant says a message carries the agent. Should a named pane's message name the agent too?
    (Lam Ngoc Khuong)
 5. Only LAN is documented as intended for ntfy and JSON (`server/alert_webhook_post.go:201-212`,
