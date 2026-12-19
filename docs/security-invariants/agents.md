@@ -2009,7 +2009,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     `unmeasured`: an unmeasured machine, or one whose sampler stalled, never admits a start), the job agents working (a Codex whose rollout has not grown for 10 minutes counts as
     waiting; a start under way and an agent still waiting for its prompt count as working), and the
     highest plan limit use of the windows not reset since their reading (a stale reading still counts,
-    a fresh one wins a tie; an account whose reading is unavailable now counts with its last one; no
+    a fresh one wins a tie; an account whose reading is unavailable now counts with its last one, however
+    many refreshes fail in a row; no
     reading at all admits, and the PWA says so). At most one start per round and per minute
     (`dispatchSpacing`), one at a time per job (`dispatcher.take`).
   - **A start** reads the panes itself every 15 s (`freshSnapshot`), takes the first ready job in the
@@ -2021,7 +2022,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     `PATCH` of the job (binding a pane among them) are refused with 409 `job_dispatching`
     (`blockDispatching`), except a `PATCH` that only ends the job (a finished state), which drops the
     lease and leaves its tab and agent to the user; a start whose lease is gone starts no agent, checked
-    again under the pane's lock right before the line is typed (`startCall.ready`, for a resume too).
+    again under the pane's lock right before the line is typed (`startCall.ready`, for a resume too),
+    holding the job's typing lock until the line is typed; a change that ends the job takes the same
+    lock (`dispatcher.typingLock`), so it never lands between that check and the line.
     A start the route makes for a job (`start --job`) takes the job in `dispatcher.take` for its whole
     run, refused with `job_dispatching` while the dispatcher holds it, checks the job again right before
     typing, and keeps the dispatcher off the job for 2 minutes after (`dispatchManualHold`), until its
@@ -2036,8 +2039,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     other agent in its pane (a pane id the backend gave again) is left as it is and the lease fails
     (`abandoned`). A dialog the user closes (its agent leaves the pane while this process waits on it)
     stops the job at once (`dialog_closed`), no failure counted and no push, until the user retries; a
-    lease another process left, or one waiting only because the ledger's write failed (`bind`), is
-    never read as a closed dialog. Audit `agent_start ... by=dispatcher job=<id>` and `job_dispatched`.
+    lease another process left, or one waiting only because the ledger's write failed (`bind`) or on
+    its agent's session with no dialog seen (`session`; a lease becomes `dialog` only when the start
+    or a later round sees the agent blocked), is never read as a closed dialog. Audit `agent_start ... by=dispatcher job=<id>` and `job_dispatched`.
   - **The prompt** is typed once the agent is at rest (`askerAtRest`, under the pane's lock, the
     session read again), only while the job is `active`, the run still approved and the text passes the
     same checks;
@@ -2051,7 +2055,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     tab id is a window index a tab the user opened since may hold; a tab whose pane is gone is left),
     a worktree it made with `RemoveWorktree` without force, through the workspace that still shows its
     folder (`leaseGroup`). A tab that fails to close, or a worktree slot not had, keeps the lease for the
-    next round. A worktree the start made that cannot be removed (git refuses, or its workspace is not
+    next round. A tab whose pane cannot be told any more (its pane id shows another folder, or none was
+    recorded) is left open and stops the job (`tab_left`, no failure counted, with a push), rather than a
+    start again beside it. A worktree the start made that cannot be removed (git refuses, or its workspace is not
     known) is left for the user and stops the job (`worktree_left`, no failure counted, with a push). A
     checkout made whose workspace did not open (`open_failed`) is opened again, or else undone, never
     made twice. A pane is bound to the job on the same check. When its pane runs an agent (a slow start, a dialog) nothing is

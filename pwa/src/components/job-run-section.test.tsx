@@ -179,6 +179,16 @@ describe('JobRunSection', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
   })
 
+  it('says the run stopped with its tab left', () => {
+    render(
+      <JobRunSection
+        job={job({ dispatch: { failed: true, fails: 1, error: 'tab_left' } })}
+        canApprove
+      />,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('may still be open')
+  })
+
   it('says the run stopped with its worktree left', () => {
     render(
       <JobRunSection

@@ -492,8 +492,9 @@ func (p *planLimits) fetch(acc *planAccount, manual bool) {
 			acc.backoff = now.Add(max(r.retry, planBackoffMin))
 		}
 	}
-	if r.state != planOK && acc.reading.state == planOK && r.state == planUnavailable {
-		// A failed read keeps the last limits, marked unavailable.
+	if r.state == planUnavailable && (acc.reading.state == planOK || acc.reading.state == planUnavailable) {
+		// A failed read keeps the last limits, marked unavailable, however
+		// many fail in a row: the gate counts them until they reset.
 		r.windows, r.email = acc.reading.windows, acc.reading.email
 		if r.plan == "" {
 			r.plan = acc.reading.plan

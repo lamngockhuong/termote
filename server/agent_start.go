@@ -343,7 +343,7 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	res, err := a.startAgentIn(r.Context(), startCall{paneID: paneID, kind: body.Kind, args: args, prompt: prompt,
-		line: line, viaShell: viaShell, newTab: body.NewTab, hold: func() { holdForLock(w) }, ready: ready})
+		line: line, viaShell: viaShell, newTab: body.NewTab, hold: func() { holdForLock(w) }, ready: ready, job: body.Job})
 	if body.Job != "" && (err == nil || errors.Is(err, errStartUnknown)) {
 		a.dispatch.hold(body.Job, dispatchManualHold)
 	}
@@ -400,8 +400,10 @@ type startCall struct {
 	hold func()
 	// ready runs under the pane's lock right before the line is typed: an
 	// error starts nothing and is returned (the job the start is for was
-	// ended or taken meanwhile); nil for none.
+	// ended or taken meanwhile); nil for none. job: the job it is for, whose
+	// typing lock is held from ready until the line is typed.
 	ready func() error
+	job   string
 }
 
 // startResult: the alias the backend started the agent under, and whether
@@ -464,6 +466,8 @@ func (a *agentAPI) startAgentIn(parent context.Context, c startCall) (startResul
 		}
 	}
 	if c.ready != nil {
+		unlockTyping := a.dispatch.typingLock(c.job)
+		defer unlockTyping()
 		if err := c.ready(); err != nil {
 			return startResult{}, err
 		}
