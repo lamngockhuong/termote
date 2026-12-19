@@ -169,14 +169,14 @@ func TestWailsTrayLinesReachTheLog(t *testing.T) {
 func TestWailsTrayMenuWaitsForTheTrayWindow(t *testing.T) {
 	requireStillV310(t, "the tray menu's owner window fix")
 	tray := linkedWails(t, "systemtray.go")
-	run := regexp.MustCompile(`InvokeSync\(func\(\) \{\s*s\.attach\(newSystemTrayImpl\(s\)\)\s*s\.impl\.run\(\)\s*\}\)`)
+	run := regexp.MustCompile(`InvokeSync\(func\(\) \{\s*s\.attach\(makeSystemTrayImpl\)\s*s\.impl\.run\(\)\s*\}\)`)
 	if !run.MatchString(tray) {
 		t.Error("the linked Wails no longer sets the tray's impl on the main thread in the call that runs it")
 	}
 	setMenu := regexp.MustCompile(`func \(s \*SystemTray\) SetMenu\(menu \*Menu\) \*SystemTray \{\s*s\.implLock\.Lock\(\)\s*if s\.impl == nil \{\s*s\.menu = menu`)
-	attach := regexp.MustCompile(`func \(s \*SystemTray\) attach\(impl systemTrayImpl\) \{\s*s\.implLock\.Lock\(\)\s*s\.impl = impl`)
+	attach := regexp.MustCompile(`func \(s \*SystemTray\) attach\(newImpl func\(\*SystemTray\) systemTrayImpl\) \{\s*s\.implLock\.Lock\(\)\s*s\.applySmartDefaults\(\)\s*s\.impl = newImpl\(s\)`)
 	if !setMenu.MatchString(tray) || !attach.MatchString(tray) {
-		t.Error("the linked Wails no longer stores an early tray menu and sets impl under one lock: a menu set while the tray starts can be lost")
+		t.Error("the linked Wails no longer stores an early tray menu, and picks the default handlers and makes impl, under one lock: a menu set while the tray starts can be lost")
 	}
 	src := linkedWails(t, "systemtray_windows.go")
 	start := strings.Index(src, "func (s *windowsSystemTray) updateMenu(")
@@ -191,5 +191,21 @@ func TestWailsTrayMenuWaitsForTheTrayWindow(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("the linked Wails' tray updateMenu no longer has %q: a popup can be owned by no window, or built from no menu", want)
 		}
+	}
+}
+
+// A Windows menu row's command ID comes from one counter that never restarts
+// per build or per popup, so a WM_COMMAND still queued for a tray menu the app
+// rebuilt meanwhile (it rebuilds the menu on every refresh) runs no other row
+// (wailsapp/wails#6728). Wails v3.1.0 numbered every build from
+// MenuItemMsgID+1 again.
+func TestWailsMenuCommandIDsNeverRestart(t *testing.T) {
+	requireStillV310(t, "the menu command ID fix")
+	src := linkedWails(t, "popupmenu_windows.go")
+	if !strings.Contains(src, "itemID := nextMenuCommandID()") {
+		t.Error("the linked Wails no longer takes a menu row's command ID from one counter")
+	}
+	if strings.Contains(src, "currentMenuID = MenuItemMsgID") {
+		t.Error("the linked Wails numbers each menu build from MenuItemMsgID again: a stale command can run another row")
 	}
 }
