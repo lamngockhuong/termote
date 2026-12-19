@@ -459,6 +459,8 @@ export default {
   'settings.dispatch.save': 'Lưu',
   'settings.dispatch.saved': 'Đã lưu',
   'settings.dispatch.failed': 'Không lưu được',
+  'settings.dispatch.nativeOnly':
+    'Chỉ server chạy native mới tự khởi động việc, server trong container thì không',
   'settings.dispatch.gate.open':
     'Máy còn sức: việc đã duyệt tiếp theo có thể khởi động',
   'settings.dispatch.gate.closed': 'Lúc này không việc nào khởi động',

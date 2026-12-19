@@ -45,6 +45,11 @@ export function ReviewAskFiles({
   // message instead of a broken picture, until a file is opened again.
   const [brokenImage, setBrokenImage] = useState<string | null>(null)
 
+  // A file the server said changed is tried again, a refused image too.
+  useEffect(() => {
+    if (reload) setBrokenImage(null)
+  }, [reload])
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: reload re-reads the open file the server said changed
   useEffect(() => {
     if (!open || isImagePath(open)) return

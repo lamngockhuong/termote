@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useState } from 'react'
 import {
+  type DispatchGate,
   type DispatchSettings,
   type DispatchState,
   fetchDispatch,
@@ -29,6 +30,9 @@ const FIELDS: readonly {
   { key: 'planPercent', label: 'settings.dispatch.plan', min: 10, max: 100 },
 ]
 
+// How often the gate line is read again while the section is open
+const GATE_REFRESH_MS = 15_000
+
 const GATE_WORDS: Record<string, MessageKey> = {
   off: 'settings.dispatch.gate.off',
   unmeasured: 'settings.dispatch.gate.unmeasured',
@@ -46,6 +50,10 @@ export function DispatchSettingsSection() {
   const { t } = useT()
   const id = useId()
   const [state, setState] = useState<DispatchState | null>(null)
+  // The gate read again since (GATE_REFRESH_MS), over the state's own
+  const [fresh, setFresh] = useState<DispatchGate | null>(null)
+  // A server without a dispatcher (a container): said, never offered
+  const [unavailable, setUnavailable] = useState(false)
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -60,22 +68,52 @@ export function DispatchSettingsSection() {
   useEffect(() => {
     fetchDispatch()
       .then(take)
-      .catch(() => setState(null))
+      .catch((err) => {
+        setState(null)
+        setUnavailable(
+          err instanceof RequestError && err.code === 'jobs_unavailable',
+        )
+      })
   }, [take])
+  // The gate moves with the machine's load: read again while open, its
+  // settings and the drafts as they are.
+  const loaded = state !== null
+  useEffect(() => {
+    if (!loaded) return
+    const timer = setInterval(() => {
+      fetchDispatch()
+        .then((s) => setFresh(s.gate))
+        .catch(() => {})
+    }, GATE_REFRESH_MS)
+    return () => clearInterval(timer)
+  }, [loaded])
 
-  if (!state) return null
+  if (!state) {
+    return unavailable ? (
+      <p className="m-0 px-4 py-2.5 text-[12px] text-fg-muted">
+        {t('settings.dispatch.nativeOnly')}
+      </p>
+    ) : null
+  }
   const can = state.canGrant
-  const save = async (enabled: boolean) => {
+  // fromDraft: the thresholds as typed (Save); the switch keeps the saved
+  // ones, so a draft not valid yet never holds Automation on.
+  const save = async (enabled: boolean, fromDraft: boolean) => {
     const next: DispatchSettings = { ...state.settings, enabled }
-    for (const f of FIELDS) {
-      const n = Number(draft[f.key])
-      next[f.key] = Number.isInteger(n) ? n : Number.NaN
+    if (fromDraft) {
+      for (const f of FIELDS) {
+        const n = Number(draft[f.key])
+        next[f.key] = Number.isInteger(n) ? n : Number.NaN
+      }
     }
     setBusy(true)
     setError(null)
     setSaved(false)
     try {
-      take(await saveDispatch(next))
+      const s = await saveDispatch(next)
+      if (fromDraft) take(s)
+      else setState(s)
+      setFresh(null)
       setSaved(true)
     } catch (err) {
       setError(
@@ -87,7 +125,7 @@ export function DispatchSettingsSection() {
       setBusy(false)
     }
   }
-  const g = state.gate
+  const g = fresh ?? state.gate
   const gate = g.open
     ? t('settings.dispatch.gate.open')
     : t(GATE_WORDS[g.reason ?? ''] ?? 'settings.dispatch.gate.closed', {
@@ -117,7 +155,7 @@ export function DispatchSettingsSection() {
           label={t('settings.dispatch')}
           checked={state.settings.enabled}
           disabled={!can || busy}
-          onChange={(on) => void save(on)}
+          onChange={(on) => void save(on, false)}
         />
       </HintRow>
       <div className="grid grid-cols-2 gap-3">
@@ -152,7 +190,7 @@ export function DispatchSettingsSection() {
             size="sm"
             variant="primary"
             disabled={busy}
-            onClick={() => void save(state.settings.enabled)}
+            onClick={() => void save(state.settings.enabled, true)}
           >
             {t('settings.dispatch.save')}
           </Button>

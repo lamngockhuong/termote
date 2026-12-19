@@ -323,6 +323,7 @@ export function JobDetail({
       )}
       {job.run && (
         <JobRunSection
+          key={job.id}
           job={job}
           canApprove={!!canEndGrants && currentMachine() === ''}
         />

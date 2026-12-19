@@ -113,6 +113,79 @@ describe('DispatchSettingsSection', () => {
       expect(screen.getByText(/reading is old/)).toBeInTheDocument()
   })
 
+  it('says a server without a dispatcher runs none', async () => {
+    mockFetch.mockRejectedValue(new RequestError(503, 'jobs_unavailable', 'x'))
+    render(<DispatchSettingsSection />)
+    expect(
+      await screen.findByText(/runs on a native server only/),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('switch')).toBeNull()
+  })
+
+  it('switches off with the saved thresholds, a draft kept', async () => {
+    const on = state(
+      { settings: { ...SETTINGS, enabled: true } },
+      { enabled: true, open: true, reason: undefined },
+    )
+    mockFetch.mockResolvedValue(on)
+    mockSave.mockResolvedValue(state())
+    render(<DispatchSettingsSection />)
+    const cpu = await screen.findByLabelText('Below CPU %')
+    fireEvent.change(cpu, { target: { value: '5' } })
+    await act(async () =>
+      fireEvent.click(screen.getByRole('switch', { name: NAME })),
+    )
+    expect(mockSave).toHaveBeenCalledWith({ ...SETTINGS, enabled: false })
+    expect(cpu).toHaveValue(5)
+    expect(screen.getByRole('switch', { name: NAME })).not.toBeChecked()
+    // Save sends the draft and shows what the server kept.
+    fireEvent.change(cpu, { target: { value: '60' } })
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Save' })),
+    )
+    expect(mockSave).toHaveBeenLastCalledWith({ ...SETTINGS, cpuPercent: 60 })
+    expect(cpu).toHaveValue(70)
+  })
+
+  it('reads the gate again while open, drafts kept', async () => {
+    vi.useFakeTimers()
+    try {
+      mockFetch.mockResolvedValueOnce(
+        state(
+          { settings: { ...SETTINGS, enabled: true } },
+          { enabled: true, reason: 'cpu', cpu: 90 },
+        ),
+      )
+      mockFetch.mockResolvedValueOnce(
+        state(
+          { settings: { ...SETTINGS, enabled: true, cpuPercent: 50 } },
+          { enabled: true, open: true, reason: undefined },
+        ),
+      )
+      mockFetch.mockRejectedValueOnce(new Error('offline'))
+      render(<DispatchSettingsSection />)
+      await act(async () => {})
+      expect(screen.getByRole('status')).toHaveTextContent('CPU is at 90%')
+      const cpu = screen.getByLabelText('Below CPU %')
+      fireEvent.change(cpu, { target: { value: '60' } })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000)
+      })
+      expect(screen.getByRole('status')).toHaveTextContent(
+        /The machine has room/,
+      )
+      expect(cpu).toHaveValue(60)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000)
+      })
+      expect(screen.getByRole('status')).toHaveTextContent(
+        /The machine has room/,
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('leaves the settings to a signed-in browser', async () => {
     mockFetch.mockResolvedValue(state({ canGrant: false }))
     render(<DispatchSettingsSection />)

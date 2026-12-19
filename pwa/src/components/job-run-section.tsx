@@ -4,6 +4,7 @@ import { agentLabel } from '../chat-agents'
 import { runJob } from '../hooks/use-jobs'
 import { type Job, RequestError } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
+import type { MessageKey } from '../i18n/messages/en'
 import { errorKey, serverErrorText } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { Button } from './ui/button'
@@ -31,6 +32,12 @@ interface Props {
 // run as a shell command, and a warning for a mode that loosens the agent's
 // permissions. Approve sends the digest the server gave for that, so a
 // change made meanwhile is refused (run_changed), never approved unseen.
+// A run stopped at once, no failure counted: why, in the user's words
+const STOPPED: Record<string, MessageKey> = {
+  dialog_closed: 'jobs.run.dialogClosed',
+  worktree_left: 'jobs.run.worktreeLeft',
+}
+
 export function JobRunSection({ job, canApprove }: Props) {
   const { t } = useT()
   const [busy, setBusy] = useState(false)
@@ -66,10 +73,10 @@ export function JobRunSection({ job, canApprove }: Props) {
   let tone = 'text-fg-muted'
   if (dispatch?.lease) state = t('jobs.run.starting')
   else if (dispatch?.failed) {
-    state =
-      dispatch.error === 'dialog_closed'
-        ? t('jobs.run.dialogClosed')
-        : t('jobs.run.gaveUp', { count: dispatch.fails ?? 0 })
+    const stop = STOPPED[dispatch.error ?? '']
+    state = stop
+      ? t(stop)
+      : t('jobs.run.gaveUp', { count: dispatch.fails ?? 0 })
     tone = 'text-danger'
   } else if (dispatch?.prompt) state = t('jobs.run.promptPending')
   else if (!open) state = t('jobs.run.started')

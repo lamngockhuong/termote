@@ -466,6 +466,8 @@ export default {
   'settings.dispatch.save': 'Save',
   'settings.dispatch.saved': 'Saved',
   'settings.dispatch.failed': 'Could not save',
+  'settings.dispatch.nativeOnly':
+    'Automation runs on a native server only, not in a container',
   'settings.dispatch.gate.open':
     'The machine has room: the next approved job may start',
   'settings.dispatch.gate.closed': 'No job starts now',

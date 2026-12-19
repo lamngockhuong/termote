@@ -111,6 +111,17 @@ describe('ReviewAskFiles', () => {
     expect(screen.getByRole('img')).toBeVisible()
   })
 
+  it('tries a refused image again once the server says it changed', () => {
+    const ask = review(['a.png'])
+    const { rerender } = render(<ReviewAskFiles ask={ask} />)
+    open('a.png')
+    fireEvent.error(screen.getByRole('img'))
+    expect(screen.queryByRole('img')).toBeNull()
+    rerender(<ReviewAskFiles ask={ask} reload={1} />)
+    expect(screen.getByRole('img')).toBeVisible()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('drops a read that ends after another file was opened', async () => {
     let first: (v: unknown) => void = () => {}
     let fail: (e: unknown) => void = () => {}

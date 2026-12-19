@@ -179,6 +179,18 @@ describe('JobRunSection', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
   })
 
+  it('says the run stopped with its worktree left', () => {
+    render(
+      <JobRunSection
+        job={job({
+          dispatch: { failed: true, fails: 0, error: 'worktree_left' },
+        })}
+        canApprove
+      />,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('could not be removed')
+  })
+
   it('says why it cannot resume here', () => {
     render(
       <JobRunSection
