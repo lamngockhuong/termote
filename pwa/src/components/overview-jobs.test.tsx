@@ -35,7 +35,7 @@ vi.mock('./overview-pr-triggers', () => ({
   OverviewPRTriggers: (p: { onOpenJob?: (id: string) => void }) => {
     triggers.props.push(p)
     return (
-      <button type="button" onClick={() => p.onOpenJob?.('t')}>
+      <button type="button" onClick={() => p.onOpenJob?.('u')}>
         triggers-stub
       </button>
     )
@@ -470,8 +470,9 @@ describe('OverviewJobs', () => {
     expect(triggers.props.at(-1)).toMatchObject({
       onOpenJob: expect.any(Function),
     })
+    // Another job than the schedule's: the trigger's own callback opens it
     fireEvent.click(screen.getByRole('button', { name: 'triggers-stub' }))
-    expect(screen.getAllByRole('dialog', { name: 'job t' }).length).toBe(1)
+    expect(screen.getByRole('dialog', { name: 'job u' })).toBeInTheDocument()
     unmount()
     show({}, true)
     expect(screen.queryByText('schedules-stub')).toBeNull()

@@ -38,8 +38,8 @@ type fakeGhCall struct {
 	Args []string `json:"args"`
 	Dir  string   `json:"dir"`
 	Env  []string `json:"env"`
-	// Body: the content of the file a --body-file= names, read before gh
-	// returns.
+	// Body: the content of the file a --body-file= or --input= names, read
+	// before gh returns.
 	Body string `json:"body,omitempty"`
 }
 
@@ -54,6 +54,10 @@ func TestGhFake(t *testing.T) {
 	call := fakeGhCall{Args: args, Dir: wd, Env: os.Environ()}
 	for _, a := range args {
 		if name, ok := strings.CutPrefix(a, "--body-file="); ok {
+			b, _ := os.ReadFile(name)
+			call.Body = string(b)
+		}
+		if name, ok := strings.CutPrefix(a, "--input="); ok {
 			b, _ := os.ReadFile(name)
 			call.Body = string(b)
 		}

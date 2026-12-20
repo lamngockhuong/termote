@@ -659,6 +659,11 @@ func runModeName(m string) string {
 
 // dispatchSteps runs the start's steps; code names a failure.
 func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (string, error) {
+	// The job was picked before its lease was taken: an approval that ended
+	// in between fetches, opens and starts nothing.
+	if err := a.stillApproved(j.ID); err != nil {
+		return unapprovedCode, err
+	}
 	snap, err := a.freshSnapshot(ctx)
 	if err != nil {
 		return "snapshot", err

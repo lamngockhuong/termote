@@ -629,3 +629,65 @@ func TestPRTriggerDraftHoldsRound(t *testing.T) {
 		t.Errorf("round %d", tr.PRs[7].Round)
 	}
 }
+
+// The agent that posts its own review posts it on the commit it reviewed.
+func TestPRReviewPromptPost(t *testing.T) {
+	p := runParams{PR: 7, GHRepo: "github.com/o/r", Head: hexOf("a"), Job: "j"}
+	got := prReviewPrompt("Review it.", "post", p)
+	want := "gh api --method POST --hostname github.com repos/o/r/pulls/7/reviews -f commit_id=" + hexOf("a") +
+		" -f event=COMMENT -F body=@<file>"
+	if !strings.Contains(got, want) || strings.Contains(got, "ask add") {
+		t.Errorf("prompt %q", got)
+	}
+}
+
+// A round whose job ends before the trigger marked it made is made again,
+// and a job whose round is to be made again is no longer approved (a stop
+// between the mark and the job's end).
+func TestPRTriggerRedoMarks(t *testing.T) {
+	pt := newPRTriggerTest(t)
+	at := pt.clock
+	id := pt.addTrigger(map[string]any{"quietMinutes": 5, "rereview": false})["id"].(string)
+	pt.prs(ghRepoPR{Number: 7, Created: at.Add(time.Minute), HeadSHA: hexOf("a"), UserID: 101})
+	pt.pollAt(at.Add(2 * time.Minute))
+	j := pt.triggerJobs(id)[0]
+	pt.st.updateTrigger(id, "", false, func(t *prTrigger) error { t.PRs[7].Made = false; return nil })
+	pt.agent.abandonPRRound(j, "moved", prMovedCode)
+	tr, _ := pt.st.trigger(id)
+	if st := tr.PRs[7]; !st.Made || !st.Redo {
+		t.Fatalf("round %+v", st)
+	}
+	// Redo recorded, the job not ended yet (a stop in between): unapproved
+	src := prTriggerTemplates{pt.st}
+	pt.st.updateTrigger(id, "", false, func(t *prTrigger) error { t.PRs[7].Redo = false; return nil })
+	if !src.runParamsOK(id, j.Run.ApprovedFrom.Params) {
+		t.Fatal("the round's job unapproved before the mark")
+	}
+	pt.st.updateTrigger(id, "", false, func(t *prTrigger) error { t.PRs[7].Redo = true; return nil })
+	if src.runParamsOK(id, j.Run.ApprovedFrom.Params) {
+		t.Error("a round to make again approved")
+	}
+	pt.prs(ghRepoPR{Number: 7, Created: at.Add(time.Minute), HeadSHA: hexOf("a"), UserID: 101})
+	pt.pollAt(at.Add(9 * time.Minute))
+	if tr, _ := pt.st.trigger(id); tr.PRs[7].Redo || tr.PRs[7].Job == j.ID || tr.PRs[7].Round != 1 {
+		t.Errorf("not made again: %+v", tr.PRs[7])
+	}
+}
+
+// A save whose author reads end after its time is up saves nothing.
+func TestPRTriggerAuthorsPastDeadline(t *testing.T) {
+	pt := newPRTriggerTest(t)
+	most := prAuthorResolveMost
+	prAuthorResolveMost = 50 * time.Millisecond
+	t.Cleanup(func() { prAuthorResolveMost = most })
+	pt.gh.reply("api --method=GET --hostname=github.com users/slow --jq="+ghUserJq,
+		fakeGhReply{Out: `{"id":303,"login":"slow","type":"User"}`, SleepMS: 300})
+	in := map[string]any{"title": "Reviews", "workspace": "w1", "authors": []string{"slow"}, "prompt": "review it",
+		"run": map[string]any{"kind": "claude", "postReview": "draft"}}
+	if code, out := pt.do("full", http.MethodPost, prTriggersRoute, in); code == http.StatusOK {
+		t.Fatalf("saved past its time: %v", out)
+	}
+	if list, _, _ := pt.st.triggers(); len(list) != 0 {
+		t.Errorf("triggers %d", len(list))
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
 )
@@ -85,24 +86,76 @@ const maxReviewPostBytes = 60000
 
 var errReviewPostTooLong = &codedError{"pr_review_too_long", fmt.Sprintf("the review is longer than %d bytes or not text", maxReviewPostBytes), http.StatusRequestEntityTooLarge}
 
-// postPRComment posts body as a review of pull request n of repo that
-// only comments: never an approval nor a request for changes.
-func (g *ghRunner) postPRComment(ctx context.Context, repo ghRepo, n int, body []byte) error {
+// ghReviewsQuery reads the last reviews of a pull request with, for each,
+// whether the signed-in account wrote it, its commit and its body.
+const ghReviewsQuery = `query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){` +
+	`reviews(last:20){nodes{viewerDidAuthor body commit{oid}}}}}}`
+
+const ghReviewsJq = `[.data.repository.pullRequest.reviews.nodes[] | select(.viewerDidAuthor) | {oid: .commit.oid, body: .body}]`
+
+// postPRComment posts body as a review of pull request n of repo on commit
+// head that only comments: never an approval nor a request for changes.
+// The review names the commit, so it stays on the one reviewed whatever
+// was pushed since. One the signed-in account already posted there with
+// the same text (a post whose answer was lost, then approved again) is
+// not posted twice.
+func (g *ghRunner) postPRComment(ctx context.Context, repo ghRepo, n int, head string, body []byte) error {
 	if len(body) == 0 || len(body) > maxReviewPostBytes || !utf8.Valid(body) {
 		return errReviewPostTooLong
 	}
-	f, err := os.CreateTemp(g.dir, ".review-*.md")
+	if !ghHeadRe.MatchString(head) {
+		return errGhFailed
+	}
+	if posted, err := g.reviewPosted(ctx, repo, n, head, body); err != nil || posted {
+		return err
+	}
+	in, err := json.Marshal(map[string]string{"commit_id": head, "event": "COMMENT", "body": string(body)})
+	if err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(g.dir, ".review-*.json")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(f.Name())
-	_, werr := f.Write(body)
+	_, werr := f.Write(in)
 	if cerr := f.Close(); werr == nil {
 		werr = cerr
 	}
 	if werr != nil {
 		return werr
 	}
-	_, err = g.run(ctx, "pr", "review", strconv.Itoa(n), "--repo="+repo.String(), "--comment", "--body-file="+f.Name())
+	_, err = g.run(ctx, "api", "--method=POST", "--hostname="+repo.Host,
+		fmt.Sprintf("repos/%s/%s/pulls/%d/reviews", repo.Owner, repo.Name, n), "--input="+f.Name(), "--jq=.id")
 	return err
+}
+
+// reviewPosted: among the last reviews of pull request n, one the
+// signed-in account wrote on commit head holds body (line endings and
+// the spaces around it aside).
+func (g *ghRunner) reviewPosted(ctx context.Context, repo ghRepo, n int, head string, body []byte) (bool, error) {
+	out, err := g.run(ctx, "api", "graphql", "--hostname="+repo.Host, "-f", "owner="+repo.Owner, "-f", "name="+repo.Name,
+		"-F", "n="+strconv.Itoa(n), "-f", "query="+ghReviewsQuery, "--jq="+ghReviewsJq)
+	if err != nil {
+		return false, err
+	}
+	var list []struct {
+		OID  string `json:"oid"`
+		Body string `json:"body"`
+	}
+	if err := json.Unmarshal(out, &list); err != nil {
+		log.Printf("pr review: reviews of #%d of %s: %v", n, repo, err)
+		return false, errGhFailed
+	}
+	want := postedReviewText(string(body))
+	for _, r := range list {
+		if r.OID == head && postedReviewText(r.Body) == want {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func postedReviewText(s string) string {
+	return strings.TrimSpace(strings.ReplaceAll(s, "\r\n", "\n"))
 }

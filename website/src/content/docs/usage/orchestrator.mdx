@@ -293,8 +293,9 @@ repository, and another round when they push again. Add one in the Plan tab unde
 reviews**: a title, the workspace whose repository it watches (on GitHub, read with your `gh`), the
 authors' GitHub logins, the prompt and the agent. Termote reads each login's account when you save and
 matches pull requests by that account only; a bot counts only when you name it. Drafts are left out
-unless you turn them on. A new head gets another round once it has stayed quiet for 10 minutes and the
-round before is over, at most 5 rounds (all three can be changed). Saving approves the trigger, so
+unless you turn them on; a review waiting on a pull request turned back to a draft waits until it is ready
+again. A new head gets another round once it has stayed quiet for 10 minutes and the round before is over, at
+most 5 rounds (you can turn these further rounds off, and change both numbers). Saving approves the trigger, so
 only a browser signed in to this server can.
 
 Automation starts each review like any approved job. Termote fetches the pull request over https with

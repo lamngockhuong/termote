@@ -227,7 +227,10 @@ func TestPostDraftReview(t *testing.T) {
 	fg, g := newFakeGh(t)
 	pt.a.ci = &ciPoller{a: pt.a, gh: g, now: time.Now, state: map[string]*ciJobState{}, defaults: map[string]ciDefault{},
 		targets: map[string]ciTargetAt{}}
-	fg.reply("pr review 7 --repo=github.com/o/r --comment --body-file=*", fakeGhReply{})
+	reviews := "api graphql --hostname=github.com -f owner=o -f name=r -F n=7 -f query=" + ghReviewsQuery + " --jq=" + ghReviewsJq
+	fg.reply(reviews, fakeGhReply{Out: `[{"oid":"` + strings.Repeat("f", 40) + `","body":"Looks good, one nit."}]`})
+	post := "api --method=POST --hostname=github.com repos/o/r/pulls/7/reviews --input="
+	fg.reply(post+"*", fakeGhReply{Out: "1"})
 	body := "Looks good, one nit.\n"
 	writeFile(t, filepath.Join(tree.Dir, prReviewFile), body)
 	sum, err := reviewFileHash(tree.Dir, prReviewFile)
@@ -253,12 +256,32 @@ func TestPostDraftReview(t *testing.T) {
 	if got := pt.a.postDraftReview(ctx, full, q); got != reviewPosted {
 		t.Fatalf("post: %q", got)
 	}
+	// A comment on the commit reviewed (the same text on another commit is
+	// not this one): never an approval
 	calls := fg.calls()
-	if len(calls) != 1 || calls[0].Body != body || !strings.HasPrefix(strings.Join(calls[0].Args, " "), "pr review 7 --repo=github.com/o/r --comment --body-file=") {
+	if len(calls) != 2 || !strings.HasPrefix(strings.Join(calls[1].Args, " "), post) {
 		t.Fatalf("calls %+v", calls)
+	}
+	var sent map[string]string
+	if err := json.Unmarshal([]byte(calls[1].Body), &sent); err != nil || len(sent) != 3 || sent["commit_id"] != pt.head ||
+		sent["event"] != "COMMENT" || sent["body"] != body {
+		t.Fatalf("sent %s: %v", calls[1].Body, err)
 	}
 	if got := pt.a.jobs.mustJob(t, pt.j.ID); !slices.Contains(jobEventTextsOf(got, "pr"), "review posted as a comment on #7") {
 		t.Errorf("events %+v", got.Events)
+	}
+	// Approved again once posted (its answer lost): found there, not posted twice
+	fg.reply(reviews, fakeGhReply{Out: `[{"oid":"` + pt.head + `","body":"Looks good, one nit.\r\n"}]`})
+	if got := pt.a.postDraftReview(ctx, full, q); got != reviewPosted {
+		t.Fatalf("again: %q", got)
+	}
+	if n := fg.callsOf(post); n != 1 {
+		t.Errorf("posted %d times", n)
+	}
+	// The reviews not read: not posted, the reason kept
+	fg.reply(reviews, fakeGhReply{Err: "HTTP 401: Bad credentials", Code: 1})
+	if got := pt.a.postDraftReview(ctx, full, q); got != errGhAuth.code || fg.callsOf(post) != 1 {
+		t.Errorf("reviews unread: %q", got)
 	}
 	// Not a trigger's draft: nothing
 	for name, edit := range map[string]func(j *job){

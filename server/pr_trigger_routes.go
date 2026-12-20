@@ -254,6 +254,11 @@ func (a *agentAPI) resolveAuthors(ctx context.Context, repo string, logins []str
 			out = append(out, prAuthor{ID: u.ID, Login: u.Login, Bot: u.Type == "Bot", Host: host})
 		}
 	}
+	// A gh call once started runs to its own end: a read that ended after
+	// the save's time is up saves nothing.
+	if ctx.Err() != nil {
+		return nil, errCIBusy
+	}
 	return out, nil
 }
 

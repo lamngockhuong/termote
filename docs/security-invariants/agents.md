@@ -2171,7 +2171,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     `canGrant` and not `authMachine` (403 `run_user_only`), the job body limit with one JSON value, `updated`
     for a `PUT` (409 `pr_trigger_changed`). A `PUT` that turns the trigger off with its repository and authors as
     saved keeps their ids without asking GitHub (`knownAuthors`), so it can be turned off with gh signed out or
-    GitHub out of reach; any other change reads them. Saving approves its template (`templateDigest` of the rule
+    GitHub out of reach; any other change reads them, and a save whose reads end after its 60 s
+    (`prAuthorResolveMost`) saves nothing (429 `ci_busy`). Saving approves its template (`templateDigest` of the rule
     `pr-review-v1`). The run is checked as a dispatched job's (`parseRunInput`), and refused with mode `bypass`, or
     OpenCode's `auto`, which approves whatever its config does not deny (`modeBypasses`; 400 `pr_trigger_bypass`), with a branch, or without `postReview` (`pr_trigger_invalid`); its setup is
     always `none`. `DELETE`: the write role and `updated`. `GET`: `crossSiteRejection`, `requireWriteRole`.
@@ -2183,7 +2184,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     `user.id` is one of them, read on the same host (a login reused by another account, or the same number on
     another host, never matches). A bot is taken only when named. A job still to do stays approved only while
     the trigger is on, its pull request open with that job its latest round, not a draft as last read unless
-    the trigger takes drafts, and its author taken (`runParamsOK`); each round of the triggers ends such a job that is no longer approved before it starts
+    the trigger takes drafts, not marked to be made again (`redo`, set before its job is ended), and its author
+    taken (`runParamsOK`); each round of the triggers ends such a job that is no longer approved before it starts
     (`endStalePRRounds`, abandoned, audit `job_dispatch_failed` code `pr_stale`).
   - **Nothing of the pull request's text.** The list is read through `ghRunner` (its budget, shared with the
     jobs' pull requests) with a `--jq` that keeps the number, draft flag, creation time, head commit, head
@@ -2197,7 +2199,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     finished, removed, or its agent at rest or gone) and fewer than `maxRounds` (1 to 20, default 5) rounds; the
     count stays with the pull request while it is open, whether its jobs are removed or not. A round whose job
     the server ended before it started (`pr_moved`, `pr_stale`; recorded on the trigger first as `redo`) is made
-    again, the same round at the head then once it is quiet, whatever `rereview` and `maxRounds` say; a job the
+    again, the same round at the head then once it is quiet, whatever `rereview` and `maxRounds` say (a round
+    ended before the trigger marked it made is marked made then too, so the redo is never lost); a job the
     user abandons is not; a pull request turned back to a draft (with drafts left out) ends its waiting job the
     same way and has the round made again once it is ready. A read whose trigger was moved to another checkout
     since records nothing. A list shorter than 100 forgets the pull requests no longer open; a full one only those
@@ -2236,8 +2239,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     OpenCode an `opencode.json` in the folders above the one they start in (checked with Claude Code 2.1, Codex
     0.177 and OpenCode 2.3; Codex stops at the repository's root), so no folder between the home directory and
     the worktree may hold one of those names (409 `pr_worktree_parent`). A trust or folder dialog is never
-    answered, as for any dispatched job. The approval is read again once the worktree and its tab are there and
-    under the pane's lock right before the agent's line is typed (`stillApproved`): a trigger turned off, changed
+    answered, as for any dispatched job. The approval is read again when the start begins (the lease checks the
+    run only, not a trigger's approval), once the worktree and its tab are there, and under the pane's lock right
+    before the agent's line is typed (`stillApproved`): a trigger turned off, changed
     or removed during the fetch starts no agent, and the start is undone (code `unapproved`, the user not
     notified; the trigger's round then ends the job, `pr_stale`). The lease records the worktree (`prTree`); a
     failed start closes its workspace and removes the worktree with the server's own git (`undoPRTree`), never
@@ -2253,15 +2257,20 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     when the user removes it from Worktrees (`inPRWorktrees`), and a setup is never run again in it (a
     rerun names a branch, which a detached worktree has none of).
   - **Posting a review.** With `postReview: post`, the agent posts with the user's own `gh` (it keeps the
-    user's GitHub rights, as any agent). With `draft`, the agent writes `TERMOTE_REVIEW.md` and asks a review of
+    user's GitHub rights, as any agent); the prompt gives it the reviews API call with `commit_id` the head it
+    reviewed and `event=COMMENT`. With `draft`, the agent writes `TERMOTE_REVIEW.md` and asks a review of
     it (Orchestrator asks); approving that ask in a browser signed in to this server (`canGrant`, never
     `authMachine` nor the socket) makes the server read the file again through `os.Root` with a review file's
-    checks, compare its SHA-256 with the one the ask was added with, and post it with `gh pr review <n> --repo
-    <repo> --comment --body-file <file>` (at most 60000 bytes of UTF-8, `pr_review_too_long`): a comment only,
-    never `--approve`, `--request-changes` or a merge. It posts before the answer is recorded: one it could not
-    post refuses the answer (502 `review_not_posted`, `reason` the code of why) and leaves the question open to
-    approve again; once posted, the answer says `reviewPost: posted`. A stop between the post and the record
-    leaves the question open with the comment posted. Audit `pr_review_posted` (job, ask, number, repository, result, who), never the text.
+    checks, compare its SHA-256 with the one the ask was added with, and post it with `gh api --method=POST
+    repos/<o>/<r>/pulls/<n>/reviews --input <file>` holding `commit_id` (the head the job reviewed, so the
+    review stays on that commit whatever was pushed since), `event: COMMENT` and the body (at most 60000 bytes
+    of UTF-8, `pr_review_too_long`): a comment only, never an approval, a request for changes or a merge.
+    Before posting it reads the last 20 reviews (`gh api graphql`): one the signed-in account wrote on that
+    commit with the same text (a post whose answer was lost, then approved again) counts as posted, so a
+    retry never posts twice; reviews it cannot read post nothing. It posts before the answer is recorded: one
+    it could not post refuses the answer (502 `review_not_posted`, `reason` the code of why) and leaves the
+    question open to approve again; once posted, the answer says `reviewPost: posted`. A stop between the post
+    and the record leaves the question open with the comment posted, found there at the next approval. Audit `pr_review_posted` (job, ask, number, repository, result, who), never the text.
   - **Accepted gaps.** A test or a build the agent runs is the author's code with the user's rights; comments
     from people outside the team reach the agent when it reads the pull request with `gh`. The PWA says both in
     the trigger's form whatever the mode, and neither `bypass` nor OpenCode's `auto` is offered.

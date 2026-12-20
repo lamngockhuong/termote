@@ -179,10 +179,12 @@ func (a *agentAPI) abandonPRRound(j job, why, code string) {
 	if f := j.Run.ApprovedFrom; f != nil && f.Source == prTriggerSource && a.schedules != nil {
 		_, err := a.schedules.updateTrigger(f.ID, "", false, func(t *prTrigger) error {
 			st := t.PRs[f.Params.PR]
-			if st == nil || st.Job != j.ID || !st.Made {
+			if st == nil || st.Job != j.ID {
 				return errNoChange
 			}
-			st.Redo = true
+			// Its job may be ended before the trigger marked it made: made
+			// now, so that mark never lands on an ended job without a redo.
+			st.Made, st.Redo = true, true
 			return nil
 		})
 		if err != nil && !errors.Is(err, errNoChange) && !errors.Is(err, errPRTriggerNotFound) {

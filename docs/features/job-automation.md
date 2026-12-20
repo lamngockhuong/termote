@@ -272,7 +272,7 @@ schedules and the agents' proposals (`server/schedule_store.go:270`); audit line
 `schedule_missed_run`, `schedule_missed_skip`, `schedule_proposed`, `schedule_proposal_dismissed`.
 The pull request triggers are in `schedules.json` too (format 2 once there is one); audit lines
 `pr_trigger_created`, `pr_trigger_updated`, `pr_trigger_removed`, `pr_trigger_job`, `pr_worktree_made`,
-`pr_review_posted`. A review's worktree is under `~/.termote/pr-worktrees/<repo>/pr-<n>-<commit>`; the ref
+`pr_review_posted`. A review's worktree is under `~/.termote/pr-worktrees/<repo>/pr-<n>-<head12>-<job>`; the ref
 the pull request is fetched into, `refs/termote/pr/<n>`, is removed once the worktree is made.
 
 ## Known limits
@@ -292,3 +292,6 @@ the pull request is fetched into, `refs/termote/pr/<n>`, is removed once the wor
 - A review job still waiting ends when its trigger is changed, turned off or its pull request closes; the
   trigger makes the round again under the new approval (not for a closed pull request).
 - A review never runs in bypass, nor in OpenCode's auto mode, which approves whatever its config does not deny.
+- Going back to a Termote from before pull request triggers: once a trigger is saved, `schedules.json` is
+  format 2, which an older server reads as newer: it changes nothing and runs none of the schedules either.
+  Remove every trigger first, on this version (the file goes back to format 1), then go back.

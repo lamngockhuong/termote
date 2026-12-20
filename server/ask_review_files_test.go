@@ -482,7 +482,9 @@ func TestAskReviewDraftPostedFirst(t *testing.T) {
 	fg, g := newFakeGh(t)
 	rt.agent.ci = &ciPoller{a: rt.agent, gh: g, now: time.Now, state: map[string]*ciJobState{}, defaults: map[string]ciDefault{},
 		targets: map[string]ciTargetAt{}}
-	fg.reply("pr review 7 --repo=github.com/o/r --comment --body-file=*", fakeGhReply{Err: "To get started with GitHub CLI, please run:  gh auth login", Code: 4})
+	fg.reply("api graphql --hostname=github.com *", fakeGhReply{Out: "[]"})
+	post := "api --method=POST --hostname=github.com repos/o/r/pulls/7/reviews --input=*"
+	fg.reply(post, fakeGhReply{Err: "To get started with GitHub CLI, please run:  gh auth login", Code: 4})
 	code, out := rt.answer("Q1", map[string]any{"choice": 1})
 	if code != http.StatusBadGateway || out["code"] != "review_not_posted" || out["reason"] != errGhAuth.code {
 		t.Fatalf("not posted = %d %v", code, out)
@@ -490,7 +492,7 @@ func TestAskReviewDraftPostedFirst(t *testing.T) {
 	if q, _ := rt.agent.jobs.askByID("Q1"); q.State != askOpen {
 		t.Fatalf("recorded although not posted: %+v", q)
 	}
-	fg.reply("pr review 7 --repo=github.com/o/r --comment --body-file=*", fakeGhReply{})
+	fg.reply(post, fakeGhReply{Out: "1"})
 	code, out = rt.answer("Q1", map[string]any{"choice": 1})
 	if code != http.StatusOK || out["reviewPost"] != reviewPosted {
 		t.Fatalf("posted = %d %v", code, out)

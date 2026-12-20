@@ -205,6 +205,40 @@ func TestDispatchJobApprovalEndsMidStart(t *testing.T) {
 	}
 }
 
+// checkedRunSource keeps one template; ok is what its runParamsOK says.
+type checkedRunSource struct {
+	t  runTemplate
+	ok bool
+}
+
+func (s *checkedRunSource) runTemplate(string) (runTemplate, bool) { return s.t, true }
+func (s *checkedRunSource) runParamsOK(string, runParams) bool     { return s.ok }
+
+// A derived job picked whose approval ended before its lease was taken
+// (the lease checks only its run) opens nothing: for a review, fetches
+// nothing.
+func TestDispatchJobApprovalEndedBeforeLease(t *testing.T) {
+	a, f, j := dispatchStartTest(t)
+	tpl := runTemplate{Rule: scheduleRule, Title: "derived", Prompt: "fix it", Workspace: "g", Repo: j.Repo,
+		Run: jobRun{Kind: "claude", Mode: "plan", Setup: runSetupFull}}
+	tpl.Run.Approval = &jobRunApproval{By: "password", Digest: templateDigest(tpl)}
+	src := &checkedRunSource{t: tpl, ok: true}
+	a.runSources = map[string]runTemplateSource{"fake": src}
+	d := deriveJob(tpl, runParams{})
+	d.Run.ApprovedFrom = &jobRunSource{Source: "fake", ID: "s1", Digest: templateDigest(tpl)}
+	a.jobs.update(j.ID, "", func(j *job) error { j.State = "done"; return nil })
+	d, _ = a.jobs.create(d)
+	if !a.dispatchApproved(d) {
+		t.Fatal("not approved")
+	}
+	src.ok = false
+	a.dispatchJob(context.Background(), d)
+	got, _ := a.jobs.job(d.ID)
+	if got.leasing() || len(f.newTabs) != 0 || got.Dispatch == nil || got.Dispatch.Error != unapprovedCode {
+		t.Fatalf("tabs %q dispatch %+v", f.newTabs, got.Dispatch)
+	}
+}
+
 // What a failed start leaves: never a tab whose pane is gone (its index may
 // be a tab the user opened since), never an agent that runs in its pane
 // (the lease waits for it), and nothing at all when the server stops.

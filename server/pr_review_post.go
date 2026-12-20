@@ -17,8 +17,10 @@ import (
 // browser signed in to this server (canGrant, never over the machine
 // bridge), the server reads the file again through os.Root, checks its
 // SHA-256 is the one the ask was added with (the content the user read and
-// approved), and posts it with gh pr review --comment --body-file: a
-// comment only, never an approval, a request for changes or a merge. The
+// approved), and posts it as a review that only comments on the commit the
+// job reviewed (postPRComment, GitHub's reviews API with commit_id and
+// event COMMENT): never an approval, a request for changes or a merge, and
+// never twice when the same text is already there on that commit. The
 // outcome is audited (pr_review_posted) and recorded on the job; the file
 // itself never reaches the ledger or a log.
 
@@ -71,7 +73,7 @@ func (a *agentAPI) postDraftReview(ctx context.Context, r *http.Request, q ask) 
 		code = codeOr(err, errReviewFile.code)
 	} else if gr, ok := parseRepoString(pr.Repo); !ok || !a.ci.available() {
 		code = errCIUnavailable.code
-	} else if err := a.ci.gh.postPRComment(ctx, gr, pr.Number, body); err != nil {
+	} else if err := a.ci.gh.postPRComment(ctx, gr, pr.Number, pr.Head, body); err != nil {
 		code = codeOr(err, errGhFailed.code)
 	}
 	by, via := auditWho(r)
