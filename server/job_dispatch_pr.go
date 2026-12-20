@@ -46,11 +46,13 @@ func checkPRRun(r *jobRun) error {
 
 // prGroupName is the name of a review's workspace: none on herdr-core
 // (it names a space after its folder).
-func prGroupName(m Mux, n int, head string) string {
+func prGroupName(m Mux, n int, head, job string) string {
 	if _, ok := m.(*hcMux); ok {
 		return ""
 	}
-	return "pr-" + strconv.Itoa(n) + "-" + head[:7]
+	// The job's id too: two triggers may review the same head, and tmux and
+	// Zellij refuse a second workspace of the same name.
+	return "pr-" + strconv.Itoa(n) + "-" + head[:7] + "-" + job
 }
 
 // dispatchPRWorktree fetches j's pull request, makes its worktree and opens
@@ -115,7 +117,7 @@ func (a *agentAPI) makePRTree(ctx context.Context, j job, repo gitRepoInfo, self
 	}
 	cwd, err := resolveGroupCwd(ctx, path, a.files.deny)
 	if err == nil {
-		gid, err = a.m.NewGroup(ctx, prGroupName(a.m, pr.Number, pr.Head), cwd)
+		gid, err = a.m.NewGroup(ctx, prGroupName(a.m, pr.Number, pr.Head, j.ID), cwd)
 	}
 	if err != nil {
 		log.Printf("dispatch %s: open a workspace in %s: %v", j.ID, path, err)

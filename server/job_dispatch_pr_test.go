@@ -68,8 +68,16 @@ func TestDispatchPRWorktree(t *testing.T) {
 	if _, err := prFetchedHead(ctx, pt.a.files.git, mustRepoInfo(t, pt.a.files.roots, pt.main), 7); err == nil {
 		t.Error("the fetched ref stayed")
 	}
-	if got := pt.f.took(); len(got) != 1 || got[0] != "new pr-7-"+pt.head[:7]+" in "+tree.Dir {
+	// Named after the job too: another trigger's review of the same head
+	// gets a workspace of its own
+	if got := pt.f.took(); len(got) != 1 || got[0] != "new pr-7-"+pt.head[:7]+"-"+pt.j.ID+" in "+tree.Dir {
 		t.Errorf("calls %v", got)
+	}
+	if a, b := prGroupName(pt.a.m, 7, pt.head, "j1"), prGroupName(pt.a.m, 7, pt.head, "j2"); a == b {
+		t.Errorf("one name %q for two jobs", a)
+	}
+	if got := prGroupName(&hcMux{}, 7, pt.head, "j1"); got != "" {
+		t.Errorf("hc %q", got)
 	}
 	// Detached at the head, the pull request's file there, its agents'
 	// config not

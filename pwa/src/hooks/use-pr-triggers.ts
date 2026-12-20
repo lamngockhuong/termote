@@ -113,11 +113,21 @@ export function prTriggerById(id: string): PRTrigger | undefined {
   return state.triggers.find((t) => t.id === id)
 }
 
-// Puts the trigger a write answered with in place of the one held
+// A trigger's revision as a string that sorts in time order: the server
+// stamps it in UTC, later on each change, with up to 9 fraction digits.
+function revision(updated: string): string {
+  const m = /^([^.Z]+)(?:\.(\d{1,9}))?Z$/.exec(updated)
+  return m ? m[1] + (m[2] ?? '').padEnd(9, '0') : ''
+}
+
+// Puts the trigger a write answered with in place of the one held, unless
+// that one is newer (a read that came first already holds a later change).
 function put(t: PRTrigger) {
   if (removed.has(t.id)) return
-  readSeq++
   const at = state.triggers.findIndex((x) => x.id === t.id)
+  if (at !== -1 && revision(state.triggers[at].updated) > revision(t.updated))
+    return
+  readSeq++
   set({
     triggers:
       at === -1

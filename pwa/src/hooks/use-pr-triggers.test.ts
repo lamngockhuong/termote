@@ -242,6 +242,46 @@ describe('pull request trigger writes', () => {
     expect(again.result.current.triggers.map((t) => t.id)).toEqual(['r1', 'r2'])
   })
 
+  it('never puts an answer older than the trigger held in its place', async () => {
+    const { result } = await read()
+    const made = {
+      ...TRIGGER,
+      id: 'r2',
+      updated: '2026-12-20T16:15:01.1234567Z',
+    }
+    let answer: (t: PRTrigger) => void = () => {}
+    api.createPRTrigger.mockReturnValue(
+      new Promise((r) => {
+        answer = r
+      }),
+    )
+    const saving = savePRTrigger(prTriggerInput(TRIGGER))
+    // A read shows it, then a change turns it off, before the create is
+    // answered: the answer, older, is not put
+    const off = {
+      ...made,
+      enabled: false,
+      updated: '2026-12-20T16:15:01.12345671Z',
+    }
+    api.fetchPRTriggers.mockResolvedValue({
+      ...LIST,
+      triggers: [TRIGGER, made],
+    })
+    await act(() => reloadPRTriggers())
+    api.updatePRTrigger.mockResolvedValue(off)
+    await act(() => enablePRTrigger(made, false))
+    await act(async () => {
+      answer(made)
+      await saving
+    })
+    expect(prTriggerById('r2')).toEqual(off)
+    // A newer answer is put (a stamp without a fraction compares too)
+    const on = { ...off, enabled: true, updated: '2026-12-20T16:15:02Z' }
+    api.updatePRTrigger.mockResolvedValue(on)
+    await act(() => enablePRTrigger(off, true))
+    expect(result.current.triggers.find((t) => t.id === 'r2')).toEqual(on)
+  })
+
   it.each(['pr_trigger_changed', 'pr_trigger_not_found'])(
     'reads again after %s and passes it on',
     async (code) => {

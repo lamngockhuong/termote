@@ -2235,15 +2235,19 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     and the agent's own shell would still load the hooks in that folder. Accepted: a hook that reads a file
     not listed (a `package.json` field, a `pyproject.toml`) or a user's hook trusting the whole home directory
     is not covered; the agent itself may still run the author's code when it chooses to (a test, a build), under
-    its mode's own prompts. The worktree is under `~/.termote/pr-worktrees/<repo>/pr-<n>-<head12>-<job>` (the job id keeps two reviews of one head apart): Claude Code reads a `.mcp.json` and
+    its mode's own prompts. The worktree is under `~/.termote/pr-worktrees/<repo>/pr-<n>-<head12>-<job>`, its workspace named `pr-<n>-<head7>-<job>` (none on
+    herdr-core; the job id keeps two reviews of one head apart, and tmux and Zellij refuse a second name): Claude Code reads a `.mcp.json` and
     OpenCode an `opencode.json` in the folders above the one they start in (checked with Claude Code 2.1, Codex
     0.177 and OpenCode 2.3; Codex stops at the repository's root), so no folder between the home directory and
     the worktree may hold one of those names (409 `pr_worktree_parent`). A trust or folder dialog is never
     answered, as for any dispatched job. The approval is read again when the start begins (the lease checks the
     run only, not a trigger's approval), once the worktree and its tab are there, and under the pane's lock right
-    before the agent's line is typed (`stillApproved`): a trigger turned off, changed
-    or removed during the fetch starts no agent, and the start is undone (code `unapproved`, the user not
-    notified; the trigger's round then ends the job, `pr_stale`). The lease records the worktree (`prTree`); a
+    before the agent's line is typed (`stillApproved`): a trigger turned off or removed, one whose title, prompt,
+    repository or run changed (its template digest), or one that no longer takes the round (its authors, or the
+    pull request turned a draft with drafts left out, `runParamsOK`), during the fetch starts no agent (a change to
+    `rereview`, the quiet time or the round limit, outside the approval, applies to later rounds only), and the
+    start is undone (code `unapproved`, the user not notified; the trigger's round then ends the job, `pr_stale`).
+    The lease records the worktree (`prTree`); a
     failed start closes its workspace and removes the worktree with the server's own git (`undoPRTree`), never
     through the backend's worktree list, once no file of it is open on Windows (`removeFreedWorktree`); one
     already gone counts as removed.
