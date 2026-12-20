@@ -126,7 +126,7 @@ type testCLI struct {
 
 func newTestCLI(t *testing.T, goos string) *testCLI {
 	t.Helper()
-	root := t.TempDir()
+	root := cliTempRoot(t)
 	tc := &testCLI{stdout: &bytes.Buffer{}, stderr: &bytes.Buffer{}, runner: newFakeRunner()}
 	tc.runner.outputs["hostname"] = "termote-box\n"
 	tc.runner.outputs["whoami"] = "tester\n"
@@ -163,6 +163,24 @@ func newTestCLI(t *testing.T, goos string) *testCLI {
 		}
 	}
 	return tc
+}
+
+// cliTempRoot is a temporary dir under /tmp, short enough that the CLI
+// socket <dir>/home/.local/state/termote/run/<port>.sock fits a Unix socket
+// path: start refuses one that does not, and t.TempDir under macOS's
+// /var/folders/... TMPDIR, named after the test, is too long. Windows uses
+// pipes and keeps t.TempDir, which retries its removal.
+func cliTempRoot(t *testing.T) string {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		return t.TempDir()
+	}
+	dir, err := os.MkdirTemp("/tmp", "c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	return dir
 }
 
 func writeFile(t *testing.T, path, content string) {
