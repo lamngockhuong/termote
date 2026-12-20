@@ -17,6 +17,8 @@ type dispatchFake struct {
 	keys    []string
 	// shellOnly: the new tab's pane shows no agent
 	shellOnly bool
+	// onNewTab runs once the new tab is there
+	onNewTab func()
 }
 
 func (f *dispatchFake) CloseTab(_ context.Context, id, key string) error {
@@ -36,6 +38,11 @@ func (f *dispatchFake) NewTab(_ context.Context, group, name string) (string, er
 		p.Process.Name, p.Agent = "zsh", nil
 	}
 	g.Tabs = append(g.Tabs, Tab{ID: "t7", Key: "g:t7", Panes: []Pane{p}})
+	if f.onNewTab != nil {
+		f.mu.Unlock()
+		f.onNewTab()
+		f.mu.Lock()
+	}
 	return "t7", nil
 }
 
@@ -166,6 +173,35 @@ func TestDispatchJobStartFails(t *testing.T) {
 	a.dispatch.done(j.ID)
 	if len(f.newTabs) != 1 {
 		t.Errorf("tabs %q", f.newTabs)
+	}
+}
+
+// A job whose approval ends while its start is under way (a trigger turned
+// off during the fetch, the run changed) starts no agent: what the start
+// made is undone, and the user is not told of a failure.
+func TestDispatchJobApprovalEndsMidStart(t *testing.T) {
+	ctx := context.Background()
+	a, f, j := dispatchStartTest(t)
+	f.shellOnly = true
+	f.onNewTab = func() {
+		a.jobs.update(j.ID, "", func(j *job) error { j.Run.Approval = nil; return nil })
+	}
+	told := 0
+	a.dispatchFailed = func(string) { told++ }
+	logs := captureLog(t)
+	a.dispatchJob(ctx, j)
+	got, _ := a.jobs.job(j.ID)
+	if got.leasing() || got.Agent != nil || got.State != "todo" || got.Dispatch == nil || got.Dispatch.Error != unapprovedCode {
+		t.Fatalf("job %+v dispatch %+v\n%s", got, got.Dispatch, logs)
+	}
+	if len(f.typedLines()) != 0 || len(f.closed) != 1 || f.closed[0] != "t7" {
+		t.Errorf("typed %q closed %q", f.typedLines(), f.closed)
+	}
+	if told != 0 {
+		t.Error("the user was told of a failure")
+	}
+	if !strings.Contains(logs.String(), `audit: job_dispatch_failed job="`+j.ID+`" code="unapproved"`) {
+		t.Errorf("audit:\n%s", logs)
 	}
 }
 

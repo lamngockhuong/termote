@@ -608,6 +608,20 @@ func (s *jobStore) bindDispatched(id string, ag jobAgent, tree *jobTree, resume 
 // startedByDispatcher is job.StartedBy for a job the dispatcher started.
 const startedByDispatcher = "dispatcher"
 
+// unapprovedCode: a start ended because the job's approval ended meanwhile.
+const unapprovedCode = "unapproved"
+
+var errDispatchUnapproved = errors.New("the job's run is no longer approved")
+
+// stillApproved: job id is in the ledger and its run still approved, as
+// the dispatcher read it when it took the job.
+func (a *agentAPI) stillApproved(id string) error {
+	if cur, ok := a.jobs.job(id); !ok || !a.dispatchApproved(cur) {
+		return errDispatchUnapproved
+	}
+	return nil
+}
+
 // dispatchJob starts j's agent as its run says: lease, worktree (and its
 // setup), tab, agent, then binds it. Any failure undoes what it made.
 func (a *agentAPI) dispatchJob(ctx context.Context, j job) {
@@ -677,18 +691,32 @@ func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (str
 	if err := a.jobs.stepLease(j.ID, self, func(*jobLease) {}); err != nil {
 		return "ended", errors.New("the job's start was ended")
 	}
+	// Its approval may have ended meanwhile (a trigger or schedule turned
+	// off, changed or removed while the pull request was fetched): no agent
+	// starts, and what the lease made is undone.
+	if err := a.stillApproved(j.ID); err != nil {
+		return unapprovedCode, err
+	}
 	argsOf := agentStartArgs[j.Run.Kind]
 	modeArgs, mode, err := agentModeArgs(j.Run.Kind, j.Run.Mode)
 	if err != nil {
 		return "mode", err
 	}
 	// Checked again under the pane's lock, right before the line is typed:
-	// a job ended meanwhile starts no agent.
-	ready := func() error { return a.jobs.stepLease(j.ID, self, func(*jobLease) {}) }
+	// a job ended or no longer approved meanwhile starts no agent.
+	ready := func() error {
+		if err := a.jobs.stepLease(j.ID, self, func(*jobLease) {}); err != nil {
+			return err
+		}
+		return a.stillApproved(j.ID)
+	}
 	_, err = a.startAgentIn(ctx, startCall{paneID: p.pane.ID, kind: j.Run.Kind, args: append(argsOf(), modeArgs...),
 		viaShell: len(modeArgs) > 0, newTab: true, ready: ready, job: j.ID})
 	if errors.Is(err, errNoChange) {
 		return "ended", errors.New("the job's start was ended")
+	}
+	if errors.Is(err, errDispatchUnapproved) {
+		return unapprovedCode, err
 	}
 	started := err == nil || errors.Is(err, errStartUnknown)
 	auditf("agent_start", "pane", p.pane.ID, "kind", j.Run.Kind, "mode", mode, "started", started, "by", startedByDispatcher, "job", j.ID)
@@ -948,8 +976,9 @@ func (a *agentAPI) failDispatch(ctx context.Context, id, code string) {
 		return
 	}
 	auditf("job_dispatch_failed", "job", id, "code", code, "final", failed)
-	// The user closed the dialog themselves: nothing to tell them.
-	if failed && code != dialogClosed && a.dispatchFailed != nil {
+	// The user closed the dialog themselves, or ended the job's approval:
+	// nothing to tell them.
+	if failed && code != dialogClosed && code != unapprovedCode && a.dispatchFailed != nil {
 		a.dispatchFailed(id)
 	}
 }

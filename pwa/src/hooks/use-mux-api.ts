@@ -3804,12 +3804,13 @@ async function templateRequest(
   url: string,
   method: string,
   body?: unknown,
+  timeoutMs = REQUEST_TIMEOUT_MS,
 ): Promise<Response> {
   const res = await fetch(url, {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   })
   if (!res.ok) throw await requestError(res)
   return res
@@ -5300,13 +5301,24 @@ export async function fetchPRTriggers(): Promise<PRTriggerList> {
   }
 }
 
+// A trigger's save reads its authors' GitHub accounts, one at a time, for
+// up to 60 s on the server (prAuthorResolveMost): the browser waits that
+// long and a little more, so a save that ends after 10 s is not called
+// failed while the server keeps it.
+const PR_TRIGGER_SAVE_TIMEOUT_MS = 75_000
+
 // Saves a new trigger, which approves it. Throws RequestError
 // (run_user_only, pr_trigger_invalid, pr_author_unknown,
 // too_many_pr_triggers...).
 export async function createPRTrigger(
   input: PRTriggerInput,
 ): Promise<PRTrigger> {
-  const res = await templateRequest(PR_TRIGGERS, 'POST', input)
+  const res = await templateRequest(
+    PR_TRIGGERS,
+    'POST',
+    input,
+    PR_TRIGGER_SAVE_TIMEOUT_MS,
+  )
   return (await res.json()).trigger
 }
 
@@ -5316,7 +5328,12 @@ export async function updatePRTrigger(
   id: string,
   input: PRTriggerInput & { updated: string },
 ): Promise<PRTrigger> {
-  const res = await templateRequest(prTriggerPath(id), 'PUT', input)
+  const res = await templateRequest(
+    prTriggerPath(id),
+    'PUT',
+    input,
+    PR_TRIGGER_SAVE_TIMEOUT_MS,
+  )
   return (await res.json()).trigger
 }
 

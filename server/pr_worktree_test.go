@@ -40,22 +40,32 @@ func TestPRLeftOutPath(t *testing.T) {
 func TestPRWorktreePath(t *testing.T) {
 	home := tempDirReal(t)
 	head := strings.Repeat("ab", 20)
-	p, err := prWorktreePath(home, "repo", 12, head, nil)
-	if want := filepath.Join(home, ".termote", "pr-worktrees", "repo", "pr-12-"+head[:12]); err != nil || p != want {
+	job, other := strings.Repeat("1", 16), strings.Repeat("2", 16)
+	p, err := prWorktreePath(home, "repo", 12, head, job, nil)
+	if want := filepath.Join(home, ".termote", "pr-worktrees", "repo", "pr-12-"+head[:12]+"-"+job); err != nil || p != want {
 		t.Fatalf("path %s %v, want %s", p, err, want)
+	}
+	// Another job's review of the same head has a folder of its own.
+	if q, err := prWorktreePath(home, "repo", 12, head, other, nil); err != nil || q == p {
+		t.Errorf("another job: %s %v", q, err)
+	}
+	for _, bad := range []string{"", "../x", strings.Repeat("g", 16), job + "0"} {
+		if _, err := prWorktreePath(home, "repo", 12, head, bad, nil); err == nil {
+			t.Errorf("job %q taken", bad)
+		}
 	}
 	for _, bad := range []struct {
 		n    int
 		head string
 	}{{0, head}, {1, "abc"}, {1, strings.Repeat("G", 40)}} {
-		if _, err := prWorktreePath(home, "repo", bad.n, bad.head, nil); err == nil {
+		if _, err := prWorktreePath(home, "repo", bad.n, bad.head, job, nil); err == nil {
 			t.Errorf("%+v taken", bad)
 		}
 	}
-	if _, err := prWorktreePath("", "repo", 1, head, nil); err == nil {
+	if _, err := prWorktreePath("", "repo", 1, head, job, nil); err == nil {
 		t.Error("no home taken")
 	}
-	if _, err := prWorktreePath(home, "repo", 1, head, []string{filepath.Join(home, ".termote")}); err == nil {
+	if _, err := prWorktreePath(home, "repo", 1, head, job, []string{filepath.Join(home, ".termote")}); err == nil {
 		t.Error("a denied folder taken")
 	}
 	// An agent's config in a folder above the worktree, below home.
@@ -66,7 +76,7 @@ func TestPRWorktreePath(t *testing.T) {
 			}
 			cfg := filepath.Join(dir, name)
 			writeFile(t, cfg, "{}")
-			if _, err := prWorktreePath(home, "repo", 1, head, nil); !errors.Is(err, errPRWorktreeParent) {
+			if _, err := prWorktreePath(home, "repo", 1, head, job, nil); !errors.Is(err, errPRWorktreeParent) {
 				t.Errorf("%s: %v", cfg, err)
 			}
 			os.Remove(cfg)
@@ -74,7 +84,7 @@ func TestPRWorktreePath(t *testing.T) {
 	}
 	// The home directory's own config is the user's: allowed.
 	writeFile(t, filepath.Join(home, ".mcp.json"), "{}")
-	if _, err := prWorktreePath(home, "repo", 1, head, nil); err != nil {
+	if _, err := prWorktreePath(home, "repo", 1, head, job, nil); err != nil {
 		t.Errorf("home's own config: %v", err)
 	}
 	if err := checkPRWorktreeParents(home, filepath.Join(filepath.Dir(home), "x")); err == nil {
@@ -99,7 +109,7 @@ func TestAddPRWorktree(t *testing.T) {
 	writeFile(t, filepath.Join(main, secret), "SECRET=1\n")
 	rr := newTestRoots()
 	repo := mustRepoInfo(t, rr, main)
-	path := filepath.Join(tempDirReal(t), "pr", "repo", prWorktreeName(3, head))
+	path := filepath.Join(tempDirReal(t), "pr", "repo", prWorktreeName(3, head, strings.Repeat("3", 16)))
 	ctx := context.Background()
 	if err := addPRWorktree(ctx, rr.git, repo, path, head); err != nil {
 		t.Fatal(err)

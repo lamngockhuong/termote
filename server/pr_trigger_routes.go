@@ -198,12 +198,33 @@ func (a *agentAPI) checkedPRTrigger(ctx context.Context, in prTriggerInput, keep
 	if c.enabled && !a.unattendedSupport(c.run.Kind).start {
 		return prTrigger{}, errRunUnsupported
 	}
-	authors, err := a.resolveAuthors(ctx, repo, c.logins, known)
-	if err != nil {
-		return prTrigger{}, err
+	// Turned off with its repository and authors as saved, a trigger keeps
+	// their ids without asking GitHub: it can be turned off with gh signed
+	// out or GitHub out of reach.
+	authors, ok := knownAuthors(c.logins, known)
+	if c.enabled || repo != keep || !ok {
+		if authors, err = a.resolveAuthors(ctx, repo, c.logins, known); err != nil {
+			return prTrigger{}, err
+		}
 	}
 	return prTrigger{Title: c.title, Repo: repo, RepoLabel: filepath.Base(repo), Authors: authors, Drafts: c.drafts,
 		Rereview: c.rereview, QuietMinutes: c.quiet, MaxRounds: c.rounds, Prompt: c.prompt, Run: *c.run, Enabled: c.enabled}, nil
+}
+
+// knownAuthors are the authors of known named by logins, in their order:
+// false when one of the logins is not among them.
+func knownAuthors(logins []string, known []prAuthor) ([]prAuthor, bool) {
+	out := make([]prAuthor, 0, len(logins))
+	for _, l := range logins {
+		i := slices.IndexFunc(known, func(k prAuthor) bool { return strings.EqualFold(k.Login, l) })
+		if i < 0 {
+			return nil, false
+		}
+		if !slices.ContainsFunc(out, func(o prAuthor) bool { return o.ID == known[i].ID }) {
+			out = append(out, known[i])
+		}
+	}
+	return out, true
 }
 
 // resolveAuthors reads each login's account on the GitHub host of repo's

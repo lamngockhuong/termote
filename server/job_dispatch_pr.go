@@ -101,7 +101,7 @@ func (a *agentAPI) makePRTree(ctx context.Context, j job, repo gitRepoInfo, self
 	pr := j.Run.PR
 	// The ref could have moved since the fetch (another round's): the
 	// worktree is made at the head checked, which the fetch brought in.
-	if path, err = prWorktreePath(a.home, repo.Name, pr.Number, pr.Head, a.files.deny); err != nil {
+	if path, err = prWorktreePath(a.home, repo.Name, pr.Number, pr.Head, j.ID, a.files.deny); err != nil {
 		return "", "", err
 	}
 	defer a.files.roots.repoChecks.forgetFunc(func(string) bool { return true })
@@ -147,26 +147,24 @@ func (a *agentAPI) undoPRTree(ctx context.Context, snap Snapshot, l jobLease) in
 }
 
 // removePRTree removes the review worktree at dir, a linked worktree under
-// the pull request worktrees' folder; one already gone is done.
+// the pull request worktrees' folder, once nothing holds a file of it open
+// (removeFreedWorktree: on Windows git would delete part of it and stop);
+// one already gone is done.
 func removePRTree(ctx context.Context, files *filesAPI, home, dir string) error {
 	if !inPRWorktrees(home, dir) {
 		return errWorktreeNotLinked
 	}
+	if _, err := os.Lstat(dir); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
 	repo, ok, err := repoInfo(ctx, files.roots, dir)
 	switch {
-	case err != nil && !dirExists(dir):
-		return nil
 	case err != nil:
 		return err
 	case !ok || !repo.Linked || !sameAllowPath(repo.Top, dir):
 		return errWorktreeNotLinked
 	}
-	return removeWorktree(ctx, files.git, repo, dir)
-}
-
-func dirExists(dir string) bool {
-	fi, err := os.Stat(dir)
-	return err == nil && fi.IsDir()
+	return removeFreedWorktree(ctx, files.git, repo, dir)
 }
 
 // abandonPRRound ends review job j before it started (its pull request's
@@ -207,8 +205,9 @@ func (a *agentAPI) abandonPRRound(j job, why, code string) {
 		return
 	}
 	auditf("job_dispatch_failed", "job", j.ID, "code", code, "final", true)
-	if a.prTriggers != nil {
-		a.prTriggers.wake("")
+	// Only its own trigger reads again sooner: the others keep their turn.
+	if f := j.Run.ApprovedFrom; f != nil && f.Source == prTriggerSource && a.prTriggers != nil {
+		a.prTriggers.wake(f.ID)
 	}
 }
 

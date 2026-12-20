@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -311,6 +313,44 @@ func TestPRTriggerGhError(t *testing.T) {
 	}
 }
 
+// Turning a trigger off never waits on GitHub: with its repository and
+// authors as saved, it keeps their ids, gh signed out or not. Turning it
+// back on reads them again.
+func TestPRTriggerOffWithoutGitHub(t *testing.T) {
+	pt := newPRTriggerTest(t)
+	v := pt.addTrigger(nil)
+	id := v["id"].(string)
+	// The repository's cache gone and its GitHub repository unreadable, gh
+	// answering nothing
+	pt.agent.ci.mu.Lock()
+	delete(pt.agent.ci.targets, "issue\x00"+pt.repo)
+	pt.agent.ci.resolve = func(context.Context, string) (filesRoot, error) { return filesRoot{}, errNoRepo }
+	pt.agent.ci.mu.Unlock()
+	pt.gh.save(map[string]fakeGhReply{})
+	before := len(pt.gh.calls())
+	in := map[string]any{"title": "Reviews", "authors": []string{"alice"}, "prompt": "review it", "enabled": false,
+		"run": map[string]any{"kind": "claude", "postReview": "draft"}, "updated": v["updated"]}
+	code, out := pt.do("full", http.MethodPut, prTriggersRoute+"/"+id, in)
+	if code != http.StatusOK {
+		t.Fatalf("off = %d %v", code, out)
+	}
+	if tr, _ := pt.st.trigger(id); tr.Enabled || len(tr.Authors) != 1 || tr.Authors[0].ID != 101 {
+		t.Errorf("trigger %+v", tr)
+	}
+	if n := len(pt.gh.calls()) - before; n != 0 {
+		t.Errorf("gh called %d times", n)
+	}
+	// Another author, or on again: read, so refused without gh
+	for _, change := range []map[string]any{{"authors": []string{"alice", "bob"}}, {"enabled": true}} {
+		next := maps.Clone(in)
+		maps.Copy(next, change)
+		next["updated"] = out["trigger"].(map[string]any)["updated"]
+		if code, _ := pt.do("full", http.MethodPut, prTriggersRoute+"/"+id, next); code == http.StatusOK {
+			t.Errorf("%v saved without GitHub", change)
+		}
+	}
+}
+
 func TestPRTriggerRedoesRounds(t *testing.T) {
 	pt := newPRTriggerTest(t)
 	at := pt.clock
@@ -466,5 +506,126 @@ func TestPRPollInterval(t *testing.T) {
 	}
 	if got := prPollInterval(maxPRTriggers); got < prPollEvery || time.Duration(maxPRTriggers)*time.Hour/got > prPollShare {
 		t.Errorf("%d triggers every %s", maxPRTriggers, got)
+	}
+}
+
+func TestPRAgentAtRest(t *testing.T) {
+	for _, c := range []struct {
+		live jobLive
+		want bool
+	}{
+		{jobLive{Status: "idle"}, true},
+		{jobLive{Status: "gone"}, true},
+		{jobLive{Status: "idle", Background: "1 shell"}, false},
+		{jobLive{Status: "background", Background: "1 shell"}, false},
+		{jobLive{Status: "working"}, false},
+		{jobLive{Status: "blocked"}, false},
+		{jobLive{Status: "unknown"}, false},
+	} {
+		if got := prAgentAtRest(c.live); got != c.want {
+			t.Errorf("%+v: %v", c.live, got)
+		}
+	}
+}
+
+// A round is marked made only once its job follows the pull request: a pin
+// not saved is tried again on the same job, never a second one.
+func TestPRTriggerPinsBeforeMade(t *testing.T) {
+	pt := newPRTriggerTest(t)
+	id := pt.addTrigger(nil)["id"].(string)
+	pt.prs(ghRepoPR{Number: 5, Created: pt.clock.Add(time.Minute), HeadSHA: hexOf("a"), UserID: 101})
+	pt.pollAt(pt.clock.Add(2 * time.Minute))
+	jobs := pt.triggerJobs(id)
+	if len(jobs) != 1 {
+		t.Fatalf("jobs %v", jobs)
+	}
+	// As a pin that failed to save leaves it
+	pt.agent.jobs.setJobCI(jobs[0].ID, func(j *job) bool { j.CI.Pins = nil; return true })
+	pt.st.updateTrigger(id, "", false, func(t *prTrigger) error { t.PRs[5].Made = false; return nil })
+	pt.pollAt(pt.clock.Add(3 * time.Minute))
+	again := pt.triggerJobs(id)
+	if len(again) != 1 || again[0].ID != jobs[0].ID || again[0].CI == nil || !slices.Contains(again[0].CI.Pins, 5) {
+		t.Fatalf("jobs %+v", again)
+	}
+	if tr, _ := pt.st.trigger(id); !tr.PRs[5].Made {
+		t.Error("not marked made")
+	}
+}
+
+func TestPRForgetClosed(t *testing.T) {
+	track := func(nums ...int) map[int]*prTriggerPR {
+		m := map[int]*prTriggerPR{}
+		for _, n := range nums {
+			m[n] = &prTriggerPR{}
+		}
+		return m
+	}
+	list := func(from, to int) []ghRepoPR {
+		var out []ghRepoPR
+		for n := to; n >= from; n-- {
+			out = append(out, ghRepoPR{Number: n})
+		}
+		return out
+	}
+	keys := func(m map[int]*prTriggerPR) []int {
+		out := slices.Collect(maps.Keys(m))
+		slices.Sort(out)
+		return out
+	}
+	// Not cut: every one missing is closed
+	m := track(1, 5, 9)
+	prForgetClosed(m, list(5, 6))
+	if got := keys(m); !slices.Equal(got, []int{5}) {
+		t.Errorf("short list: %v", got)
+	}
+	// Cut at prListMax (101..200 open): 250 is newer than the oldest
+	// listed, so closed; 50 may be open beyond the page
+	m = track(50, 150, 250)
+	prForgetClosed(m, list(101, 100+prListMax))
+	if got := keys(m); !slices.Equal(got, []int{50, 150}) {
+		t.Errorf("full list: %v", got)
+	}
+	// Beyond prTrackedMost, the oldest not listed go first
+	m = track()
+	for n := 1; n <= prTrackedMost+5; n++ {
+		m[n] = &prTriggerPR{}
+	}
+	page := list(prTrackedMost+5-prListMax+1, prTrackedMost+5)
+	prForgetClosed(m, page)
+	if got := keys(m); len(got) != prTrackedMost || got[0] != 6 {
+		t.Errorf("bounded: %d kept from %d", len(got), got[0])
+	}
+}
+
+// A pull request turned back to a draft while its review waits: the job is
+// ended before it starts, and the same round made again once it is ready.
+func TestPRTriggerDraftHoldsRound(t *testing.T) {
+	pt := newPRTriggerTest(t)
+	at := pt.clock
+	id := pt.addTrigger(map[string]any{"quietMinutes": 5, "maxRounds": 1})["id"].(string)
+	pt.prs(ghRepoPR{Number: 7, Created: at.Add(time.Minute), HeadSHA: hexOf("a"), UserID: 101})
+	pt.pollAt(at.Add(2 * time.Minute))
+	j1 := pt.triggerJobs(id)[0]
+	if !pt.agent.dispatchApproved(j1) {
+		t.Fatal("not approved")
+	}
+	pt.prs(ghRepoPR{Number: 7, Created: at.Add(time.Minute), HeadSHA: hexOf("a"), UserID: 101, Draft: true})
+	pt.pollAt(at.Add(3 * time.Minute))
+	if pt.agent.dispatchApproved(pt.stored(j1.ID)) {
+		t.Error("approved while a draft")
+	}
+	pt.pollAt(at.Add(4 * time.Minute))
+	if got := pt.stored(j1.ID).State; got != "abandoned" || len(pt.triggerJobs(id)) != 1 {
+		t.Fatalf("state %s, jobs %d", got, len(pt.triggerJobs(id)))
+	}
+	// Ready again: the same round, not another one
+	pt.prs(ghRepoPR{Number: 7, Created: at.Add(time.Minute), HeadSHA: hexOf("a"), UserID: 101})
+	pt.pollAt(at.Add(10 * time.Minute))
+	jobs := pt.triggerJobs(id)
+	if len(jobs) != 2 || !pt.agent.dispatchApproved(jobs[0]) {
+		t.Fatalf("jobs %d", len(jobs))
+	}
+	if tr, _ := pt.st.trigger(id); tr.PRs[7].Round != 1 {
+		t.Errorf("round %d", tr.PRs[7].Round)
 	}
 }

@@ -306,8 +306,10 @@ vào một worktree riêng trong `~/.termote/pr-worktrees`, không có `.claude/
 có các file mà hook shell của bạn đọc khi shell mở trong một thư mục (`.envrc`, `.tool-versions`, `mise.toml`,
 `.mise/`, `.nvmrc`, `.node-version`, `.python-version` và các file phiên bản khác, `.venv/`), và không chạy setup
 worktree của bạn (không chép `.env` nào). Shell của pane mở trong thư mục đó trước khi agent khởi động, nên
-direnv, mise, asdf, nvm hay plugin virtualenv không tìm thấy file nào của tác giả ở đó. Agent vẫn đọc được các
-file này bằng `git show`. Tiêu đề, mô tả hay comment của pull request không
+direnv, mise, asdf, nvm hay plugin virtualenv không tìm thấy các file đó ở đây. Agent vẫn đọc được các
+file này bằng `git show`. Chỉ những đường dẫn kể trên bị loại: nếu bạn có hook riêng đọc hay chạy một file khác
+của kho khi shell mở trong một thư mục (chẳng hạn một script mà hook source), hook đó sẽ chạy bản của tác giả,
+trước cả agent và trước mọi test hay build mà agent chạy. Tiêu đề, mô tả hay comment của pull request không
 bao giờ được đưa vào prompt. Agent không bao giờ chạy ở chế độ bypass, hay ở chế độ auto của OpenCode.
 
 Bản review đi đâu: với **Agent tự đăng**, agent đăng bằng `gh` của bạn. Với **Bản nháp bạn duyệt trước**, agent ghi

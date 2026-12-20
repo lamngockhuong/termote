@@ -304,8 +304,10 @@ worktree of its own under `~/.termote/pr-worktrees`, without the pull request's 
 files your shell hooks read when a shell opens in a folder (`.envrc`, `.tool-versions`, `mise.toml`, `.mise/`,
 `.nvmrc`, `.node-version`, `.python-version` and the other version files, `.venv/`), and without your worktree
 setup (no `.env` is copied). The pane's shell opens in that folder before the agent starts, so direnv, mise,
-asdf, nvm or a virtualenv plugin finds none of the author's files there. The agent can still read them with
-`git show`. Nothing of the pull request's title, description or comments is put in the
+asdf, nvm or a virtualenv plugin finds none of those files there. The agent can still read them with
+`git show`. Only the paths listed are left out: a hook of your own that reads or runs another file of the
+repository when a shell opens in a folder (a script it sources, say) runs the author's version of it, before
+the agent and before any test or build it runs. Nothing of the pull request's title, description or comments is put in the
 prompt. The agent never runs in bypass, nor in OpenCode's auto mode.
 
 What happens to the review: with **The agent posts it itself**, it posts with your `gh`. With **A draft

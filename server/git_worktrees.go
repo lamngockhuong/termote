@@ -463,7 +463,38 @@ func worktreeDirtyBut(ctx context.Context, git *gitRunner, repo gitRepoInfo, kee
 	if err != nil {
 		return false, err
 	}
-	return truncated || !onlyUntrackedFunc(out, keep), nil
+	if truncated {
+		return true, nil
+	}
+	// status shows a folder holding only untracked files as that folder
+	// (".config/"): one keep does not take is read file by file, so a file
+	// keep takes in it (.config/mise/config.toml) is left out as well.
+	var dirs []string
+	clean := onlyUntrackedFunc(out, func(p string) bool {
+		if keep(p) {
+			return true
+		}
+		if strings.HasSuffix(p, "/") && len(dirs) < 8 {
+			dirs = append(dirs, p)
+			return true
+		}
+		return false
+	})
+	if !clean {
+		return true, nil
+	}
+	for _, d := range dirs {
+		all := append(windowsCheckoutEOL(ctx, git, c),
+			"status", "--porcelain", "-z", "--untracked-files=all", "--ignore-submodules=all", "--", ":(literal)"+d)
+		out, truncated, err := git.output(ctx, c, all...)
+		if err != nil {
+			return false, err
+		}
+		if truncated || !onlyUntrackedFunc(out, keep) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // onlyUntracked reports whether every entry of `status --porcelain -z`

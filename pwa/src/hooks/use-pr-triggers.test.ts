@@ -209,6 +209,39 @@ describe('pull request trigger writes', () => {
     expect(result.current.triggers).toEqual([])
   })
 
+  it('never puts back a trigger removed while its create was answered', async () => {
+    const { result } = await read()
+    const made = { ...TRIGGER, id: 'r2' }
+    let answer: (t: PRTrigger) => void = () => {}
+    api.createPRTrigger.mockReturnValue(
+      new Promise((r) => {
+        answer = r
+      }),
+    )
+    const saving = savePRTrigger(prTriggerInput(TRIGGER))
+    // A read shows the new trigger before its create is answered; it is
+    // removed from there
+    api.fetchPRTriggers.mockResolvedValue({
+      ...LIST,
+      triggers: [TRIGGER, made],
+    })
+    await act(() => reloadPRTriggers())
+    api.deletePRTrigger.mockResolvedValue(undefined)
+    await act(() => removePRTrigger(made))
+    await act(async () => {
+      answer(made)
+      await saving
+    })
+    expect(result.current.triggers.map((t) => t.id)).toEqual(['r1'])
+    // Forgotten on reset: the same id put again lands
+    resetPRTriggers()
+    api.fetchPRTriggers.mockResolvedValue(LIST)
+    const again = await read()
+    api.createPRTrigger.mockResolvedValue(made)
+    await act(() => savePRTrigger(prTriggerInput(TRIGGER)))
+    expect(again.result.current.triggers.map((t) => t.id)).toEqual(['r1', 'r2'])
+  })
+
   it.each(['pr_trigger_changed', 'pr_trigger_not_found'])(
     'reads again after %s and passes it on',
     async (code) => {

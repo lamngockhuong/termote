@@ -30,7 +30,7 @@ import (
 //     mise.toml, .nvmrc...), is in the index with skip-worktree and never
 //     written to the disk (prLeftOutPath), so the files are not there and
 //     git status shows nothing of them;
-//   - under ~/.termote/pr-worktrees/<repo>/pr-<n>-<head12>, a folder of its
+//   - under ~/.termote/pr-worktrees/<repo>/pr-<n>-<head12>-<job>, a folder of its
 //     own: Claude Code reads a .mcp.json and OpenCode an opencode.json in
 //     the folders above the one they start in, so no folder between the
 //     home directory and the worktree may hold one of those names.
@@ -140,21 +140,23 @@ func prLeftOutPath(p string) bool {
 	return false
 }
 
-// prWorktreeName is the folder of pull request n's worktree at head.
-func prWorktreeName(n int, head string) string {
-	return "pr-" + strconv.Itoa(n) + "-" + head[:12]
+// prWorktreeName is the folder of pull request n's worktree at head for
+// job: the job's id keeps two reviews of the same head (two triggers, or a
+// head that came back) in folders of their own.
+func prWorktreeName(n int, head, job string) string {
+	return "pr-" + strconv.Itoa(n) + "-" + head[:12] + "-" + job
 }
 
-// prWorktreePath is where pull request n of repoName at head is checked
-// out: base/<repoName>/pr-<n>-<head12>. It refuses what newWorktreePath
-// refuses, and a folder above it, below home, that holds an agent's
-// config.
-func prWorktreePath(home, repoName string, n int, head string, deny []string) (string, error) {
-	if n < 1 || !ghHeadRe.MatchString(head) {
+// prWorktreePath is where job's review of pull request n of repoName at
+// head is checked out: base/<repoName>/pr-<n>-<head12>-<job>. It refuses
+// what newWorktreePath refuses, and a folder above it, below home, that
+// holds an agent's config.
+func prWorktreePath(home, repoName string, n int, head, job string, deny []string) (string, error) {
+	if n < 1 || !ghHeadRe.MatchString(head) || !validTemplateID(job) {
 		return "", errWorktreeCreateFailed
 	}
 	base := prWorktreeBase(home)
-	path, err := newWorktreePath(base, repoName, prWorktreeName(n, head), deny)
+	path, err := newWorktreePath(base, repoName, prWorktreeName(n, head, job), deny)
 	if err != nil {
 		return "", err
 	}

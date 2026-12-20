@@ -322,6 +322,27 @@ describe('PRTriggerEditSheet', () => {
     await act(async () => done(TRIGGER))
   })
 
+  it('saves with rereview off whatever its disabled counts hold: an invalid one takes its default', async () => {
+    api.save.mockResolvedValue(TRIGGER)
+    show()
+    fireEvent.change(field('Workspace'), { target: { value: 'w1' } })
+    type('Authors', 'alice')
+    type('Quiet minutes', '')
+    type('Rounds at most', '0')
+    fireEvent.click(field(t('jobs.prTriggers.form.rereview')))
+    expect(field('Quiet minutes')).toBeDisabled()
+    await act(async () => {
+      fireEvent.click(save()!)
+    })
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(api.save).toHaveBeenCalledTimes(1)
+    expect(api.save.mock.calls[0][0]).toMatchObject({
+      rereview: false,
+      quietMinutes: 10,
+      maxRounds: 5,
+    })
+  })
+
   it('keeps the draft when the trigger changed meanwhile, shows it as it is now, and saves over it once asked', async () => {
     const now = {
       ...TRIGGER,

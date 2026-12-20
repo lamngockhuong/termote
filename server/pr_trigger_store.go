@@ -118,6 +118,10 @@ type prTriggerPR struct {
 	// moved, or the trigger changed): the round is made again, at the head
 	// then, without counting as another one.
 	Redo bool `json:"redo,omitempty"`
+	// Draft: the latest read showed the pull request as a draft. A trigger
+	// that leaves drafts out starts none of its rounds then; one ended so
+	// is made again once it is ready (Redo).
+	Draft bool `json:"draft,omitempty"`
 }
 
 func (t prTrigger) clone() prTrigger {
@@ -173,14 +177,15 @@ func (p prTriggerTemplates) runTemplate(id string) (runTemplate, bool) {
 }
 
 // runParamsOK: the trigger is on, the pull request still open with this
-// job its latest round, and its author still one the trigger takes.
+// job its latest round, not a draft as last read unless the trigger takes
+// drafts, and its author still one the trigger takes.
 func (p prTriggerTemplates) runParamsOK(id string, rp runParams) bool {
 	t, ok := p.s.trigger(id)
 	if !ok || !t.Enabled {
 		return false
 	}
 	st := t.PRs[rp.PR]
-	return st != nil && st.Job == rp.Job && t.takes(ghHostOf(rp.GHRepo), rp.Author)
+	return st != nil && st.Job == rp.Job && (t.Drafts || !st.Draft) && t.takes(ghHostOf(rp.GHRepo), rp.Author)
 }
 
 // triggers is every trigger, oldest first; errSchedulesUnreadable when the

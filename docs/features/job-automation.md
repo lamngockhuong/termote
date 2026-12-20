@@ -196,29 +196,36 @@ the team reach the agent when it reads the pull request with `gh`.
 ### Rounds
 
 Every 30 seconds the loop reads, for each trigger whose turn came, the repository's open pull requests through
-`gh api` (every 2 minutes, longer with many triggers, so all of them use at most half of gh's hourly budget,
-`server/pr_trigger.go:93`). It keeps only numbers, commits, the draft flag and the author's id: never a title,
+`gh api` (every 2 minutes, longer with many triggers, so their regular reads aim at half of gh's hourly
+budget, `server/pr_trigger.go:97`; a save, or a round the server ended before it started, has only that trigger
+read once sooner, and gh's own budget still bounds every read). It keeps only numbers, commits, the draft flag and the author's id: never a title,
 a description or a comment (`server/pr_trigger_gh.go:22-27`). A pull request opened after the trigger was saved
-by one of its authors gets a job titled `Review #<n>` (`server/pr_trigger.go:207`). Its head moved since its
+by one of its authors gets a job titled `Review #<n>` (`server/pr_trigger.go:298`); the round is marked made
+only once its job follows the pull request (`server/pr_trigger.go:350`). Its head moved since its
 last round gets `Review #<n> (round k)` once the head was quiet for the trigger's minutes, the round before is
-over (its job in review or finished, or its agent at rest), and fewer than the maximum rounds ran. A job waits
+over (its job in review or finished, or its agent at rest: gone, or idle with nothing left in the background),
+and fewer than the maximum rounds ran. A pull request turned back to a draft, with drafts left out, starts none
+of its waiting rounds: that job is ended before it starts and the same round made again once it is ready. A job waits
 for a workspace open on the repository; a server stopped in between makes the same job when it starts again
-(`server/pr_trigger.go:255`). A pull request no longer open is forgotten.
+(`server/pr_trigger.go:350`). A pull request no longer open is forgotten; when the list is cut at 100, only
+those newer than its oldest are known closed, and at most 200 are kept (`server/pr_trigger.go:268`).
 
 ### The review
 
 The job's prompt is the trigger's, then sentences of the server's own naming the pull request by number,
-repository and commit (`server/pr_trigger_store.go:331`). The dispatcher fetches the pull request over https
+repository and commit (`server/pr_trigger_store.go:336`). The dispatcher fetches the pull request over https
 with gh's credential only, checks the commit is the one the trigger saw (otherwise the job is abandoned and the
 same round is made again at the new head once it is quiet), and checks it out detached in a worktree of its own under
-`~/.termote/pr-worktrees`, without the agents' config files of the pull request (`.claude/`, `.codex/`,
+`~/.termote/pr-worktrees/<repo>/pr-<n>-<head12>-<job>`, without the agents' config files of the pull request (`.claude/`, `.codex/`,
 `.opencode/`, `.mcp.json`, `opencode.json`), its agents' instructions (`CLAUDE.md`, `AGENTS.md`, `.agents/`) and
 environment files (`.env`, `.env.*`), without the files the user's shell hooks read (direnv's `.envrc`, mise's
 and asdf's `.tool-versions`, `mise.toml` and `.mise/`, `.nvmrc`, `.python-version` and the other version files,
 `.venv/`), and without the workspace's setup, so no `.env` of the main checkout is there
 (`server/job_dispatch_pr.go:60`, `server/pr_worktree.go:16-38`, `prLeftOutPath`, `server/pr_fetch.go`). The
-pane's shell opens in that folder before the agent runs, so a hook finds none of the author's files there. The
-agent then starts as for any job, and a trust dialog waits for the user.
+pane's shell opens in that folder before the agent runs, so a hook finds none of those files there; a hook that
+reads or runs another file of the repository is not covered. The approval is checked again right before the
+agent starts: a trigger turned off or changed during the fetch starts no agent, and what the start made is
+undone. The agent then starts as for any job, and a trust dialog waits for the user.
 
 ### Posting the review
 
@@ -233,8 +240,8 @@ to approve again.
 
 Finishing the job with its worktree removed removes the review's worktree when it still holds the pull
 request's commit with no change but `TERMOTE_REVIEW.md` and the agent's own files among those the checkout left
-out; no teardown command runs there
-(`server/job_dispatch_pr.go:197`).
+out (a folder git shows whole, `.config/`, is read file by file); on Windows the removal waits until no file of
+it is open. No teardown command runs there (`server/job_dispatch_pr.go:235`, `:254`).
 
 ## Permissions
 

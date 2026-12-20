@@ -2169,7 +2169,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     ledger, the dispatcher and the pull requests' poller keeps them.
   - **Only the user creates, changes or approves one.** `POST` and `PUT`: `writeGuard`, `requireWriteRole`,
     `canGrant` and not `authMachine` (403 `run_user_only`), the job body limit with one JSON value, `updated`
-    for a `PUT` (409 `pr_trigger_changed`). Saving approves its template (`templateDigest` of the rule
+    for a `PUT` (409 `pr_trigger_changed`). A `PUT` that turns the trigger off with its repository and authors as
+    saved keeps their ids without asking GitHub (`knownAuthors`), so it can be turned off with gh signed out or
+    GitHub out of reach; any other change reads them. Saving approves its template (`templateDigest` of the rule
     `pr-review-v1`). The run is checked as a dispatched job's (`parseRunInput`), and refused with mode `bypass`, or
     OpenCode's `auto`, which approves whatever its config does not deny (`modeBypasses`; 400 `pr_trigger_bypass`), with a branch, or without `postReview` (`pr_trigger_invalid`); its setup is
     always `none`. `DELETE`: the write role and `updated`. `GET`: `crossSiteRejection`, `requireWriteRole`.
@@ -2180,8 +2182,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     a login kept keeps its id at the next save while the host is the same. A pull request counts only when its
     `user.id` is one of them, read on the same host (a login reused by another account, or the same number on
     another host, never matches). A bot is taken only when named. A job still to do stays approved only while
-    the trigger is on, its pull request open with that job its latest round, and its author taken
-    (`runParamsOK`); each round of the triggers ends such a job that is no longer approved before it starts
+    the trigger is on, its pull request open with that job its latest round, not a draft as last read unless
+    the trigger takes drafts, and its author taken (`runParamsOK`); each round of the triggers ends such a job that is no longer approved before it starts
     (`endStalePRRounds`, abandoned, audit `job_dispatch_failed` code `pr_stale`).
   - **Nothing of the pull request's text.** The list is read through `ghRunner` (its budget, shared with the
     jobs' pull requests) with a `--jq` that keeps the number, draft flag, creation time, head commit, head
@@ -2196,11 +2198,15 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     count stays with the pull request while it is open, whether its jobs are removed or not. A round whose job
     the server ended before it started (`pr_moved`, `pr_stale`; recorded on the trigger first as `redo`) is made
     again, the same round at the head then once it is quiet, whatever `rereview` and `maxRounds` say; a job the
-    user abandons is not. A read whose trigger was moved to another checkout since records nothing. A list shorter than
-    100 forgets the pull requests no longer open. Each round is a new job, recorded first by id under
-    `schedules.lock`, then made (`createDerived`), then marked made, as a schedule's run; it waits for a workspace
-    open on the repository (`openRepoGroup`). The reads are spaced by `max(2 min, n × 6 s)` for `n` triggers, so
-    all of them stay within half of gh's hourly budget. Audit `pr_trigger_job`, `pr_trigger_created`,
+    user abandons is not; a pull request turned back to a draft (with drafts left out) ends its waiting job the
+    same way and has the round made again once it is ready. A read whose trigger was moved to another checkout
+    since records nothing. A list shorter than 100 forgets the pull requests no longer open; a full one only those
+    newer than its oldest, and keeps at most 200 (`prForgetClosed`). Each round is a new job, recorded first by id
+    under `schedules.lock`, then made (`createDerived`), its pull request pinned to it, then marked made, as a
+    schedule's run (a pin not saved leaves the round to make again, on the same job); it waits for a workspace
+    open on the repository (`openRepoGroup`). The regular reads are spaced by `max(2 min, n × 6 s)` for `n`
+    triggers, aiming at half of gh's hourly budget; a save or a round the server ended reads only that trigger
+    sooner, and `ghRunner`'s budget bounds every read. Audit `pr_trigger_job`, `pr_trigger_created`,
     `pr_trigger_updated`, `pr_trigger_removed` (ids, digest, kind, mode, counts; never a prompt).
   - **The review's start.** `checkRunStartable` refuses a run with a pull request unless it came from a trigger's
     approval, names its number, repository and a 40-hex head, and has no branch, setup `none` and no `bypass`
@@ -2226,17 +2232,22 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     and the agent's own shell would still load the hooks in that folder. Accepted: a hook that reads a file
     not listed (a `package.json` field, a `pyproject.toml`) or a user's hook trusting the whole home directory
     is not covered; the agent itself may still run the author's code when it chooses to (a test, a build), under
-    its mode's own prompts. The worktree is under `~/.termote/pr-worktrees/<repo>/pr-<n>-<head12>`: Claude Code reads a `.mcp.json` and
+    its mode's own prompts. The worktree is under `~/.termote/pr-worktrees/<repo>/pr-<n>-<head12>-<job>` (the job id keeps two reviews of one head apart): Claude Code reads a `.mcp.json` and
     OpenCode an `opencode.json` in the folders above the one they start in (checked with Claude Code 2.1, Codex
     0.177 and OpenCode 2.3; Codex stops at the repository's root), so no folder between the home directory and
     the worktree may hold one of those names (409 `pr_worktree_parent`). A trust or folder dialog is never
-    answered, as for any dispatched job. The lease records the worktree (`prTree`); a failed start closes its
-    workspace and removes the worktree with the server's own git (`undoPRTree`), never through the backend's
-    worktree list.
+    answered, as for any dispatched job. The approval is read again once the worktree and its tab are there and
+    under the pane's lock right before the agent's line is typed (`stillApproved`): a trigger turned off, changed
+    or removed during the fetch starts no agent, and the start is undone (code `unapproved`, the user not
+    notified; the trigger's round then ends the job, `pr_stale`). The lease records the worktree (`prTree`); a
+    failed start closes its workspace and removes the worktree with the server's own git (`undoPRTree`), never
+    through the backend's worktree list, once no file of it is open on Windows (`removeFreedWorktree`); one
+    already gone counts as removed.
   - **Finishing a review.** A finish that removes its worktree removes it the same way, only under
     `~/.termote/pr-worktrees` and only when it still holds the pull request's head with no change but the
     review's own `TERMOTE_REVIEW.md` and, untracked, what the agent wrote among the paths the checkout left out
-    (`.claude/settings.local.json`, say) (`readPRFinishTree`); on a backend with worktrees of its own (Herdr) the
+    (`.claude/settings.local.json`, say; a folder status shows whole, `.config/`, is read file by file,
+    `worktreeDirtyBut`) (`readPRFinishTree`); on a backend with worktrees of its own (Herdr) the
     review's worktree is never looked for in its list; a commit of the agent's or another change is refused
     as for any worktree. No teardown of the workspace's worktree setup runs there, neither at a finish nor
     when the user removes it from Worktrees (`inPRWorktrees`), and a setup is never run again in it (a

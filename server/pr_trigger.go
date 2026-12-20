@@ -27,8 +27,10 @@ import (
 //     (its job in review or finished, or its agent at rest or gone) and
 //     fewer than maxRounds ran; each round is a new job, in a new worktree
 //     at the new head;
-//   - one no longer open is forgotten (only when the list was not cut at
-//     prListMax).
+//   - one no longer open is forgotten: missing from a list cut at
+//     prListMax, only when it is newer than the oldest listed (numbers
+//     grow with creation, so it would be there if open), and the oldest
+//     beyond prTrackedMost (prForgetClosed).
 //
 // A round's job id is recorded first, the job made after, then the round
 // marked made: a server that stops between them makes that same job at
@@ -191,7 +193,7 @@ func (a *agentAPI) endStalePRRounds(list []prTrigger) {
 
 // prRoundsOver tells, for each job of trigger id in the ledger, whether
 // its round is over: the job in review or finished, or its agent at rest
-// or gone. A job not in the ledger (removed) is over too.
+// (idle, nothing left in the background) or gone. A job not in the ledger (removed) is over too.
 func (a *agentAPI) prRoundsOver(snap Snapshot, jobs []job, id string) func(string) bool {
 	by := prTriggerSource + ":" + id
 	over := map[string]bool{}
@@ -203,8 +205,7 @@ func (a *agentAPI) prRoundsOver(snap Snapshot, jobs []job, id string) func(strin
 		case j.State == "review" || jobFinished(j.State):
 			over[j.ID] = true
 		case j.State == "active":
-			st := a.jobLiveIn(snap, j).Status
-			over[j.ID] = (st == "idle" || st == "gone") && !j.leasing()
+			over[j.ID] = !j.leasing() && prAgentAtRest(a.jobLiveIn(snap, j))
 		default:
 			over[j.ID] = false
 		}
@@ -213,6 +214,13 @@ func (a *agentAPI) prRoundsOver(snap Snapshot, jobs []job, id string) func(strin
 		o, ok := over[jobID]
 		return !ok || o
 	}
+}
+
+// prAgentAtRest: a round's agent is gone, or idle with nothing left in the
+// background (Claude Code's shell still running once its turn ended starts
+// its next turn).
+func prAgentAtRest(live jobLive) bool {
+	return live.Status == "gone" || live.Status == "idle" && live.Background == ""
 }
 
 // pollPRTrigger reads t's pull requests and records what they decide.
@@ -250,6 +258,41 @@ func (a *agentAPI) pollPRTrigger(ctx context.Context, t prTrigger, now time.Time
 	}
 }
 
+// prTrackedMost pull requests at most are kept per trigger.
+const prTrackedMost = 2 * prListMax
+
+// prForgetClosed drops from tracked the pull requests prs, the open ones
+// read now (the newest prListMax), shows closed. A full list leaves out
+// open ones older than its oldest: only one newer than that is known
+// closed; the rest is kept, its oldest dropped beyond prTrackedMost.
+func prForgetClosed(tracked map[int]*prTriggerPR, prs []ghRepoPR) {
+	listed := make(map[int]bool, len(prs))
+	oldest := 0
+	for _, p := range prs {
+		listed[p.Number] = true
+		if p.Number >= 1 && (oldest == 0 || p.Number < oldest) {
+			oldest = p.Number
+		}
+	}
+	full := len(prs) >= prListMax
+	var beyond []int
+	for n := range tracked {
+		switch {
+		case listed[n]:
+		case !full || oldest > 0 && n > oldest:
+			delete(tracked, n)
+		default:
+			beyond = append(beyond, n)
+		}
+	}
+	if extra := len(tracked) - prTrackedMost; extra > 0 {
+		slices.Sort(beyond)
+		for _, n := range beyond[:min(extra, len(beyond))] {
+			delete(tracked, n)
+		}
+	}
+}
+
 // decidePRRounds updates t's pull requests from prs, the open ones read
 // now, recording the rounds due (not made yet).
 func decidePRRounds(t *prTrigger, prs []ghRepoPR, over func(string) bool, now time.Time) {
@@ -257,13 +300,7 @@ func decidePRRounds(t *prTrigger, prs []ghRepoPR, over func(string) bool, now ti
 	if t.PRs == nil {
 		t.PRs = map[int]*prTriggerPR{}
 	}
-	if len(prs) < prListMax {
-		for n := range t.PRs {
-			if !slices.ContainsFunc(prs, func(p ghRepoPR) bool { return p.Number == n }) {
-				delete(t.PRs, n)
-			}
-		}
-	}
+	prForgetClosed(t.PRs, prs)
 	quiet := time.Duration(t.QuietMinutes) * time.Minute
 	added := 0
 	for _, pr := range prs {
@@ -278,9 +315,10 @@ func decidePRRounds(t *prTrigger, prs []ghRepoPR, over func(string) bool, now ti
 			}
 			added++
 			t.PRs[pr.Number] = &prTriggerPR{Job: newTemplateID(), Head: pr.HeadSHA, Round: 1, Author: pr.UserID, At: now,
-				SeenHead: pr.HeadSHA, SeenAt: now}
+				SeenHead: pr.HeadSHA, SeenAt: now, Draft: pr.Draft}
 			continue
 		}
+		st.Draft = pr.Draft
 		if st.SeenHead != pr.HeadSHA {
 			st.SeenHead, st.SeenAt = pr.HeadSHA, now
 		}
@@ -296,7 +334,7 @@ func decidePRRounds(t *prTrigger, prs []ghRepoPR, over func(string) bool, now ti
 			continue
 		}
 		*st = prTriggerPR{Job: newTemplateID(), Head: pr.HeadSHA, PrevHead: st.Head, Round: st.Round + 1, Author: pr.UserID,
-			At: now, SeenHead: pr.HeadSHA, SeenAt: st.SeenAt}
+			At: now, SeenHead: pr.HeadSHA, SeenAt: st.SeenAt, Draft: pr.Draft}
 	}
 }
 
@@ -333,7 +371,15 @@ func (a *agentAPI) makePRJobs(t prTrigger, repos []groupRepo) {
 			}
 			return
 		}
-		a.jobs.setJobCI(j.ID, func(j *job) bool { return applyPRPins(a.jobs, j, []int{n}, nil) == nil })
+		// The round is made only once its job follows the pull request: a
+		// pin not saved is tried again at the next pass, on the same job
+		// (its id is the round's).
+		if j.CI == nil || !slices.Contains(j.CI.Pins, n) {
+			if _, _, err := a.jobs.setJobCI(j.ID, func(j *job) bool { return applyPRPins(a.jobs, j, []int{n}, nil) == nil }); err != nil {
+				log.Printf("pr triggers: pin #%d to the job of %s: %v", n, t.ID, err)
+				return
+			}
+		}
 		_, err = a.schedules.updateTrigger(t.ID, "", false, func(cur *prTrigger) error {
 			e := cur.PRs[n]
 			if e == nil || e.Job != st.Job || e.Made {

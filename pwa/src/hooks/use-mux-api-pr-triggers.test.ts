@@ -110,6 +110,18 @@ describe('pull request trigger requests', () => {
     },
   )
 
+  it('waits on a save as long as the server reads its authors, on a remove as usual', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout')
+    mockFetch({ trigger: TRIGGER })
+    await createPRTrigger(INPUT)
+    await updatePRTrigger('r1', { ...INPUT, updated: 'u1' })
+    mockFetch({ ok: true })
+    await deletePRTrigger('r1', 'u1')
+    expect(timeout.mock.calls.map((c) => c[0])).toEqual([
+      75_000, 75_000, 10_000,
+    ])
+  })
+
   it('makes, changes and removes a trigger as JSON', async () => {
     let sent = mockFetch({ trigger: TRIGGER })
     expect(await createPRTrigger(INPUT)).toEqual(TRIGGER)

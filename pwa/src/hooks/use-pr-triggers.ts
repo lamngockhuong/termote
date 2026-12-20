@@ -48,6 +48,9 @@ let stopFollowing: (() => void) | undefined
 // Only the latest read lands: one begun before a write would undo it
 let readSeq = 0
 let readAt = 0
+// The triggers removed here: a write's answer that comes after (a create
+// that a read showed first, then removed) never puts one back
+const removed = new Set<string>()
 
 function set(next: Partial<PRTriggersState>) {
   state = { ...state, ...next }
@@ -112,6 +115,7 @@ export function prTriggerById(id: string): PRTrigger | undefined {
 
 // Puts the trigger a write answered with in place of the one held
 function put(t: PRTrigger) {
+  if (removed.has(t.id)) return
   readSeq++
   const at = state.triggers.findIndex((x) => x.id === t.id)
   set({
@@ -192,6 +196,7 @@ export function enablePRTrigger(
 export function removePRTrigger(trigger: PRTrigger): Promise<void> {
   return write(async () => {
     await deletePRTrigger(trigger.id, trigger.updated)
+    removed.add(trigger.id)
     readSeq++
     set({ triggers: state.triggers.filter((t) => t.id !== trigger.id) })
   })
@@ -205,4 +210,5 @@ export function resetPRTriggers() {
   state = INITIAL
   readSeq = 0
   readAt = 0
+  removed.clear()
 }

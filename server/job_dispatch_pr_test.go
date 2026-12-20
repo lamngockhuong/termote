@@ -116,9 +116,17 @@ func TestDispatchPRHeadMoved(t *testing.T) {
 	}
 	// Ended: the trigger makes a new round once the head is quiet
 	pt.a.jobs.update(pt.j.ID, "", func(j *job) error { j.Dispatch = nil; return nil })
+	pt.a.prTriggers = newPRTriggerRunner()
+	now := time.Now()
+	pt.a.prTriggers.due("t", now, time.Hour)
+	pt.a.prTriggers.due("other", now, time.Hour)
 	pt.a.abandonPRRound(pt.j, "moved", prMovedCode)
 	if got := pt.a.jobs.mustJob(t, pt.j.ID); got.State != "abandoned" {
 		t.Errorf("state %s", got.State)
+	}
+	// Its own trigger reads again at the next round; another keeps its turn
+	if !pt.a.prTriggers.due("t", now, time.Hour) || pt.a.prTriggers.due("other", now, time.Hour) {
+		t.Error("wake reset another trigger's turn")
 	}
 }
 
@@ -157,6 +165,18 @@ func TestPRFinishTree(t *testing.T) {
 	if f, err := readPRFinishTree(ctx, pt.a.files, pt.a.home, j); err != nil || !f.safe(nil) {
 		t.Fatalf("the agent's own files: %+v %v", f, err)
 	}
+	// A left-out file in a folder status shows whole (".config/")
+	writeFile(t, filepath.Join(tree.Dir, ".config", "mise", "config.toml"), "[tools]\n")
+	if f, err := readPRFinishTree(ctx, pt.a.files, pt.a.home, j); err != nil || !f.safe(nil) {
+		t.Fatalf(".config/mise/config.toml: %+v %v", f, err)
+	}
+	writeFile(t, filepath.Join(tree.Dir, ".config", "notes.txt"), "mine\n")
+	if f, _ := readPRFinishTree(ctx, pt.a.files, pt.a.home, j); f.safe(nil) {
+		t.Error("an untracked file beside it is safe")
+	}
+	if err := os.RemoveAll(filepath.Join(tree.Dir, ".config")); err != nil {
+		t.Fatal(err)
+	}
 	writeFile(t, filepath.Join(tree.Dir, "pr.txt"), "changed\n")
 	if f, _ := readPRFinishTree(ctx, pt.a.files, pt.a.home, j); f.safe(nil) {
 		t.Error("a changed file is safe")
@@ -171,6 +191,11 @@ func TestPRFinishTree(t *testing.T) {
 	}
 	if _, err := os.Stat(tree.Dir); !errors.Is(err, os.ErrNotExist) {
 		t.Error("worktree left")
+	}
+	// Already gone (a failed checkout removed it): done, so an undo does
+	// not leave the job stopped for a worktree that is not there
+	if err := removePRTree(ctx, pt.a.files, pt.a.home, tree.Dir); err != nil {
+		t.Errorf("gone: %v", err)
 	}
 	// Outside the review worktrees' folder: never removed
 	if err := removePRTree(ctx, pt.a.files, pt.a.home, pt.main); !errors.Is(err, errWorktreeNotLinked) {
@@ -264,7 +289,7 @@ func TestPRTreeRunsNoTeardown(t *testing.T) {
 	if err := testPRFetcher(remote).fetch(ctx, repo, testRepo, 7, head); err != nil {
 		t.Fatal(err)
 	}
-	path, err := prWorktreePath(home, repo.Name, 7, head, nil)
+	path, err := prWorktreePath(home, repo.Name, 7, head, strings.Repeat("7", 16), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

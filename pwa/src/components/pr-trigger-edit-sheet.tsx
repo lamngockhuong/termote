@@ -198,8 +198,12 @@ export function PRTriggerEditSheet({
       setProblem(t('jobs.prTriggers.form.authorsInvalid'))
       return
     }
-    const quietN = count(quiet, MAX_QUIET)
-    const roundsN = count(rounds, MAX_ROUNDS)
+    // With rereview off both fields are disabled: one left invalid there
+    // takes its default rather than blocking the save.
+    const quietN =
+      count(quiet, MAX_QUIET) ?? (rereview ? undefined : DEFAULT_QUIET)
+    const roundsN =
+      count(rounds, MAX_ROUNDS) ?? (rereview ? undefined : DEFAULT_ROUNDS)
     if (quietN === undefined || roundsN === undefined) {
       setProblem(t('jobs.prTriggers.form.roundsInvalid'))
       return
