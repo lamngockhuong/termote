@@ -100,7 +100,8 @@ func capRunes(s string, n int) string {
 // to cfg's destination.
 func buildWebhookPost(cfg webhookConfig, m *webhookMessage) webhookPost {
 	link := ""
-	if !cfg.NoLink {
+	// A base saved from the desktop app before it was refused links nowhere.
+	if !cfg.NoLink && !linkBaseDesktop(cfg.LinkBase) {
 		link = messageLink(cfg.LinkBase, m)
 	}
 	kind := "test"

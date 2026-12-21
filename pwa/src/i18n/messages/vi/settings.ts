@@ -1260,6 +1260,8 @@ export default {
   'settings.alertWebhook.lastError': 'Lần gửi gần nhất lỗi: {error} ({ago})',
   'settings.alertWebhook.unreachable':
     'Link trong tin nhắn chỉ mở được trên máy này. Hãy mở Termote bằng địa chỉ LAN hoặc Tailscale rồi lưu lại.',
+  'settings.alertWebhook.noLink':
+    'Tin nhắn sẽ không có link vì Termote chưa lưu địa chỉ nào để thiết bị khác mở được. Hãy mở Termote bằng địa chỉ LAN hoặc Tailscale rồi lưu lại.',
   'settings.alertWebhook.blocked': 'Cần bạn',
   'settings.alertWebhook.done': 'Khi xong lượt',
   'settings.alertWebhook.jobReview': 'Job chờ xem lại',

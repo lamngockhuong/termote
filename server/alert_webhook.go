@@ -147,7 +147,10 @@ type webhookView struct {
 	Link       bool          `json:"link"`
 	// ReachableLink: the links start with an address other devices can
 	// open (not loopback).
-	ReachableLink bool   `json:"reachableLink"`
+	ReachableLink bool `json:"reachableLink"`
+	// HasLink: the messages carry a link at all: none with the link switch
+	// off, or with no usable base (saved only from the desktop app).
+	HasLink       bool   `json:"hasLink"`
 	Lang          string `json:"lang,omitempty"`
 	LastSuccessAt string `json:"lastSuccessAt,omitempty"`
 	LastFailureAt string `json:"lastFailureAt,omitempty"`
@@ -212,9 +215,19 @@ func originBase(origin string) string {
 	return u.Scheme + "://" + u.Host
 }
 
+// linkBaseLoopback reports whether a link starting with base opens on no
+// other device: a loopback one, or the desktop app's own origin.
 func linkBaseLoopback(base string) bool {
 	u, err := url.Parse(base)
-	return err != nil || isLoopbackHost(u.Hostname())
+	return err != nil || isLoopbackHost(u.Hostname()) || linkBaseDesktop(base)
+}
+
+// linkBaseDesktop reports whether base is the desktop app's origin
+// (desktopSocketHost), a name only the app resolves: a link there opens
+// nowhere, this machine included.
+func linkBaseDesktop(base string) bool {
+	u, err := url.Parse(base)
+	return err == nil && strings.EqualFold(u.Hostname(), desktopSocketHost)
 }
 
 // webhookTarget is what a client is shown of a secret: the host only, and
@@ -357,6 +370,7 @@ func (a *alertWebhook) view() webhookView {
 		v.ChatID = c.ChatID
 	}
 	v.ReachableLink = c.LinkBase != "" && !linkBaseLoopback(c.LinkBase)
+	v.HasLink = !c.NoLink && c.LinkBase != "" && !linkBaseDesktop(c.LinkBase)
 	if !a.lastOK.IsZero() {
 		v.LastSuccessAt = a.lastOK.UTC().Format(time.RFC3339)
 	}
@@ -435,9 +449,13 @@ func (a *alertWebhook) save(in webhookInput, owner, origin string) (webhookView,
 	default:
 		next.Lang = "en"
 	}
+	if linkBaseDesktop(next.LinkBase) {
+		next.LinkBase = ""
+	}
 	// A link to 127.0.0.1 opens on this machine alone: it never replaces
-	// one other devices can open.
-	if base := originBase(origin); base != "" && (!linkBaseLoopback(base) || next.LinkBase == "" || linkBaseLoopback(next.LinkBase)) {
+	// one other devices can open. One to the desktop app's origin opens
+	// nowhere, so it is never kept.
+	if base := originBase(origin); base != "" && !linkBaseDesktop(base) && (!linkBaseLoopback(base) || next.LinkBase == "" || linkBaseLoopback(next.LinkBase)) {
 		next.LinkBase = base
 	}
 	changed := old == nil || old.Preset != next.Preset || old.Secret != next.Secret || old.ChatID != next.ChatID

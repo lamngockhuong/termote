@@ -139,7 +139,9 @@ Part of the [security invariants](README.md): notifications, settings proposals 
   (`Owner`; the password leaves it empty): revoking or expiring that device removes it
   (`deviceAuth.end`, and at start), and no message goes out once `deviceStore.alive` says no. The
   owner changes only with the destination, not when a switch is flipped. The links start with the
-  `Origin` of the `PUT` (a loopback origin never replaces another, `reachableLink` says so) and
+  `Origin` of the `PUT` (a loopback origin never replaces another, `reachableLink` says so; the
+  desktop app's `termote.desktop` origin is never kept, and a base saved from it before links nowhere;
+  `hasLink` says when the messages carry no link) and
   open a pane as `termote url` builds it (`?machine=<id>` for a machine's) or the Plan for a job.
   The watcher reads the panes and keeps the machines polled while a destination has an alert on
   (`alertWebhook.active`). A server that has one says so in its snapshot as the boolean

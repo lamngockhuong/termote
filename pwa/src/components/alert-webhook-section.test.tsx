@@ -287,6 +287,22 @@ describe('AlertWebhookSection', () => {
     expect(screen.getByText(/open on this computer only/)).toBeInTheDocument()
   })
 
+  it('says when the messages carry no link', () => {
+    hook.state = state({
+      view: { ...saved, reachableLink: false, hasLink: false },
+    })
+    render(<AlertWebhookSection />)
+    expect(
+      screen.getByText(/The messages carry no link: no address/),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/LAN or Tailscale address and save again/),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(/open on this computer only/),
+    ).not.toBeInTheDocument()
+  })
+
   it('asks before removing the saved destination', async () => {
     hook.state = state({ view: saved })
     render(<AlertWebhookSection />)
