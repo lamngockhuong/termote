@@ -100,11 +100,11 @@ var webhookText = map[string]webhookWords{
 	},
 	"vi": {
 		needsYou: "cần bạn", permission: "xin quyền", question: "có câu hỏi",
-		finished: "đã xong lượt", job: "Job", more: "(+%d cảnh báo khác)",
-		test:      "Termote: cảnh báo đã tới được đích này",
+		finished: "đã xong lượt", job: "Việc", more: "(+%d cảnh báo khác)",
+		test:      "Termote: gửi cảnh báo tới đây thành công",
 		jobReview: "chờ bạn xem lại", jobCIFailed: "có check không đạt", jobMerged: "đã merge mọi pull request",
 		jobPRReview: "pull request có review mới", seconds: "%d giây", minutes: "%d phút",
-		jobDispatchFailed: "Termote đã dừng khởi động sau nhiều lần thất bại",
+		jobDispatchFailed: "Termote thôi khởi động agent sau nhiều lần không thành công",
 		schedule:          "Lịch", scheduleMissed: "một lượt chưa chạy: chạy bù hoặc bỏ qua trong Termote",
 	},
 }

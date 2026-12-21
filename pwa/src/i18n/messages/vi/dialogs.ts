@@ -84,12 +84,12 @@ export default {
   'dialogs.startAgent.notStartedElsewhere':
     '{agent} không khởi động được ở một pane khác.',
   'dialogs.startAgent.modeNotApplied':
-    '{agent} đã khởi động ở chế độ mặc định: server hoặc máy này chưa áp dụng được chế độ. Hãy cập nhật nó.',
+    '{agent} đã khởi động ở chế độ mặc định vì server hoặc máy này chưa áp dụng được chế độ. Hãy cập nhật Termote ở đó.',
   'dialogs.startAgent.notStartedFlags':
-    '{agent} không khởi động được với chế độ hoặc tham số bổ sung này. Có thể bản agent quá cũ nên chưa hiểu tham số, Claude Code đang chạy bằng root (nó từ chối chế độ bỏ qua mọi quyền), hoặc một tham số bổ sung bị sai.',
+    '{agent} không khởi động được với chế độ hoặc tham số bổ sung này. Có thể agent quá cũ nên chưa hiểu một tham số, Claude Code đang chạy bằng root (Claude Code từ chối chế độ Bỏ qua mọi quyền), hoặc một tham số bổ sung bị sai.',
   'dialogs.startAgent.retryWithoutFlags': 'Thử lại không kèm tham số bổ sung',
   'dialogs.resume.modeNotApplied':
-    'Phiên được mở bằng /resume trong agent đang chạy, nên agent vẫn giữ chế độ hiện tại của nó.',
+    'Phiên được mở bằng /resume trong agent đang chạy, nên agent giữ nguyên chế độ hiện tại.',
   'dialogs.devices.readFailed': 'Không đọc được danh sách thiết bị đã ghép',
   'dialogs.signins.readFailed':
     'Không đọc được danh sách trình duyệt đã đăng nhập',

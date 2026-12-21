@@ -307,9 +307,9 @@ export default {
   'shell.machines.busy_other': '{count} agent đang chờ bạn hoặc đang chạy',
   'shell.machines.hint': 'Kiểm tra bằng: termote machine status',
   'shell.machines.retry': 'Thử lại',
-  'shell.machines.retrying': 'Đang thử…',
+  'shell.machines.retrying': 'Đang thử lại…',
   'shell.machines.retryNamed': 'Thử kết nối lại {label} ngay',
-  'shell.machines.retryFailed': 'Không yêu cầu Termote thử lại máy được',
+  'shell.machines.retryFailed': 'Không gửi được yêu cầu thử lại tới Termote',
   'shell.machines.update':
     '{label} đang chạy v{version}, đã có bản v{latest}. Mở Cài đặt > Giới thiệu của máy đó',
   'shell.machines.switch': 'Đổi máy',
@@ -405,7 +405,7 @@ export default {
   'shell.link.noSession': 'Không tìm thấy phiên trong liên kết',
   'shell.link.noPane': 'Không tìm thấy pane trong liên kết',
   'shell.link.otherWindow':
-    'Mở pane này sẽ chuyển focus của tmux cho mọi client đang gắn vào nó',
+    'Mở pane này sẽ chuyển focus của tmux cho mọi client đang gắn vào tmux',
   'shell.link.openPane': 'Mở',
   'shell.link.copied': 'Đã sao chép liên kết',
   'shell.link.copyFailed': 'Không sao chép được liên kết',

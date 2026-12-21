@@ -58,8 +58,8 @@ export default {
   'settings.group.notifications': 'Thông báo',
   'settings.group.permissions': 'Quyền',
   'settings.keywords.permissions':
-    'chế độ khởi động, chế độ quyền, lập kế hoạch, tự nhận thay đổi file, tự động, bỏ qua mọi quyền, chỉ đọc, ghi trong workspace, tự duyệt, sandbox',
-  'settings.group.agentStart': 'Khởi động',
+    'chế độ khởi động, chế độ quyền, lập kế hoạch, tự chấp nhận sửa file, tự động, bỏ qua mọi quyền, chỉ đọc, ghi trong workspace, tự duyệt, sandbox',
+  'settings.group.agentStart': 'Khởi động agent',
   'settings.keywords.agentStart':
     'tham số bổ sung, tham số khởi động, flags, model',
   'settings.group.usage': 'Mức sử dụng',
@@ -246,9 +246,9 @@ export default {
   'settings.chatRunningChip': 'Những gì đang chạy, hiện ở ô soạn tin',
   'settings.chatRunningChipDesc':
     'Trong Chat, một chip cạnh các nút của ô soạn tin cho biết những gì còn đang chạy: các lệnh vẫn chạy nền sau khi lượt trả lời đã xong và các subagent đang làm việc. Chạm vào chip để mở một thẻ ghi tên từng mục và thời gian đã chạy. Khi tắt, một dòng ở cuối cuộc trò chuyện báo còn bao nhiêu lệnh chạy nền, và một dải phía trên ô soạn tin liệt kê các subagent.',
-  'settings.shellChat': 'Chạy command từ Chat',
+  'settings.shellChat': 'Chạy lệnh từ Chat',
   'settings.shellChatDesc':
-    'Trong một pane chỉ có shell, ô bắt đầu của Chat có thêm Terminal: những gì bạn gửi chạy như một command trong pane đó, và Chat hiện output đọc từ màn hình của pane. Không có gì được gửi tới agent. Cần tmux, terminal backend mặc định: với backend khác Chat không có Terminal',
+    'Trong pane chỉ có shell, ô bắt đầu của Chat có thêm Terminal: những gì bạn gửi sẽ chạy như một lệnh trong pane đó, và Chat hiện output đọc từ màn hình của pane. Chat không gửi gì tới agent. Cần tmux, terminal backend mặc định: với backend khác, Chat không có Terminal',
 
   'settings.ime': 'Cách gửi chữ từ ô nhập',
   'settings.ime.sendOnly': 'Chỉ gửi chữ',
@@ -257,7 +257,7 @@ export default {
   'settings.ime.sendEnterDesc': 'Gửi chữ rồi tự nhấn Enter',
   'settings.chatLayout': 'Bố cục Chat',
   'settings.chatLayoutDesc':
-    'Cổ điển hiện mọi thứ trên một đường chấm. Thẻ đặt mỗi câu trả lời trên một thẻ. Bong bóng hiện mỗi bước của agent như một tin nhắn riêng, có tiêu đề là số bước và việc nó đã làm',
+    'Cổ điển hiện mọi thứ trên một đường chấm. Thẻ đặt mỗi câu trả lời trên một thẻ. Bong bóng hiện mỗi bước của agent thành một tin nhắn riêng, tiêu đề ghi số bước và những gì agent đã làm',
   'settings.chatLayout.bubbles': 'Bong bóng',
   'settings.chatLayout.cards': 'Thẻ',
   'settings.chatLayout.classic': 'Cổ điển',
@@ -266,10 +266,10 @@ export default {
   'settings.agentModeCodex': 'Codex khởi động ở',
   'settings.agentModeOpencode': 'OpenCode khởi động ở',
   'settings.agentModeDesc':
-    'Chế độ dùng khi khởi động từ Chat, trên thiết bị này. Chip trong ô soạn tin đổi chế độ cho riêng một lần. Chế độ cho agent tự làm mà không hỏi được đánh dấu riêng.',
+    'Chế độ Chat dùng khi khởi động agent, trên thiết bị này. Chip trong ô soạn tin đổi chế độ cho riêng một lần khởi động. Những chế độ cho agent tự làm mà không hỏi bạn có đánh dấu riêng.',
   'settings.startFlags': 'Tham số bổ sung khi khởi động agent',
   'settings.startFlagsDesc':
-    'Được thêm khi bạn khởi động hoặc tiếp tục một agent từ trình duyệt hay ứng dụng này trên máy này, không bao giờ từ CLI. Các tham số cách nhau bằng dấu cách, giá trị viết liền với tham số của nó, như --model=opus. Tham số không đổi được quyền hay sandbox (hãy dùng chế độ), và đừng đặt bí mật ở đây.',
+    'Termote thêm các tham số này khi bạn khởi động hoặc tiếp tục một agent từ trình duyệt hay từ ứng dụng này trên máy này, không bao giờ khi chạy từ CLI. Các tham số cách nhau bằng dấu cách; giá trị viết liền với tham số, như --model=opus. Tham số không đổi được quyền hay sandbox (hãy dùng chế độ), và đừng đặt bí mật ở đây.',
   'settings.startFlagsSave': 'Lưu',
   'settings.startFlagsSaved': 'Đã lưu',
   'settings.startFlagsBad': 'Tham số thứ {n} không được phép: {flag}',
@@ -448,10 +448,10 @@ export default {
   'settings.group.automation': 'Tự động',
   'settings.dispatch': 'Tự khởi động các việc đã duyệt',
   'settings.dispatchDesc':
-    'Termote khởi động agent cho từng việc có cấu hình chạy bạn đã duyệt, mỗi lần một việc, khi máy còn sức. Mặc định tắt.',
+    'Termote khởi động agent cho từng việc có cấu hình chạy bạn đã duyệt, mỗi lần một việc, khi máy chưa quá tải. Mặc định tắt.',
   'settings.dispatch.browserOnly':
-    'Chỉ trình duyệt đã đăng nhập vào máy chủ này mới đổi được các mục này',
-  'settings.dispatch.maxWorking': 'Số agent của việc chạy cùng lúc',
+    'Chỉ trình duyệt đã đăng nhập vào server này mới đổi được các mục này',
+  'settings.dispatch.maxWorking': 'Số agent chạy việc cùng lúc',
   'settings.dispatch.cpu': 'CPU dưới %',
   'settings.dispatch.memory': 'Bộ nhớ dưới %',
   'settings.dispatch.plan': 'Giới hạn gói dưới %',
@@ -461,20 +461,19 @@ export default {
   'settings.dispatch.nativeOnly':
     'Chỉ server chạy native mới tự khởi động việc, server trong container thì không',
   'settings.dispatch.gate.open':
-    'Máy còn sức: việc đã duyệt tiếp theo có thể khởi động',
+    'Máy chưa quá tải: việc đã duyệt tiếp theo có thể khởi động',
   'settings.dispatch.gate.closed': 'Lúc này không việc nào khởi động',
   'settings.dispatch.gate.off': 'Đang tắt: không việc nào tự khởi động',
   'settings.dispatch.gate.unmeasured':
-    'Cổng nhận không đo được tải của máy: không việc nào khởi động',
+    'Không đo được tải của máy: không việc nào khởi động',
   'settings.dispatch.gate.cpu': 'Đang chờ: CPU đang ở {cpu}%',
   'settings.dispatch.gate.memory': 'Đang chờ: bộ nhớ đang ở {mem}%',
-  'settings.dispatch.gate.working':
-    'Đang chờ: {working} agent của việc đang làm',
+  'settings.dispatch.gate.working': 'Đang chờ: {working} agent đang chạy việc',
   'settings.dispatch.gate.plan': 'Đang chờ: một giới hạn gói đang ở {plan}%',
   'settings.dispatch.planUnknown':
-    'Chưa có số đọc giới hạn gói: không kiểm tra trước khi khởi động',
+    'Chưa đọc được giới hạn gói: không kiểm tra trước khi khởi động',
   'settings.dispatch.planStale':
-    'Số đọc giới hạn gói đã cũ; Termote sẽ đọc lại trước khi khởi động nếu được',
+    'Số liệu giới hạn gói đã cũ; Termote sẽ đọc lại trước khi khởi động nếu được',
   'settings.claudeHook': 'Trả lời câu hỏi ngay trong Termote',
   'settings.claudeHookDesc':
     'Claude Code gửi thẳng từng câu hỏi cho Termote dưới dạng dữ liệu, nên thẻ luôn hiện đủ câu hỏi, dù terminal hiển thị thế nào. Hộp thoại xin quyền vẫn được đọc từ màn hình.',
@@ -1107,41 +1106,41 @@ export default {
     'Bạn vẫn nhận thông báo và thấy số đếm trên biểu tượng Dock. Muốn thoát hẳn, bấm Cmd+Q hoặc chọn Thoát trong menu của biểu tượng Dock.',
   'settings.desktopApp.autoDownloadUpdates': 'Tự tải bản cập nhật',
   'settings.desktopApp.autoDownloadUpdatesDesc':
-    'Ứng dụng tự tải và kiểm tra bản mới ở chế độ nền, rồi chờ bạn khởi động lại. Thoát ứng dụng cũng sẽ cài bản đó. Máy chủ thì chỉ được cập nhật khi bạn đồng ý.',
+    'Ứng dụng tự tải và kiểm tra bản mới ở chế độ nền, rồi chờ bạn khởi động lại. Thoát ứng dụng cũng sẽ cài bản đó. Server chỉ cập nhật khi bạn đồng ý.',
   'settings.desktopApp.debug': 'Chế độ gỡ lỗi',
   'settings.desktopApp.debugDesc':
     'Ghi thêm vào log của ứng dụng các lần bấm biểu tượng khay, thời gian menu phải chờ để dựng lại, và mỗi lần một cửa sổ hiện, ẩn, được chọn, thu nhỏ hay đóng, chỉ kèm số hiệu của cửa sổ: không bao giờ ghi tiêu đề, đường link hay nội dung. Tự tắt sau 24 giờ.',
   'settings.desktopApp.debugRunEnv':
-    'Lần chạy này vẫn bật: ứng dụng được mở với TERMOTE_DESKTOP_DEBUG=1, công tắc này không tắt được.',
+    'Lần chạy này vẫn bật vì ứng dụng được mở với TERMOTE_DESKTOP_DEBUG=1; công tắc này không tắt được.',
   'settings.desktopApp.debugRunFlag':
-    'Lần chạy này vẫn bật: ứng dụng được mở với --debug, công tắc này không tắt được.',
+    'Lần chạy này vẫn bật vì ứng dụng được mở với --debug; công tắc này không tắt được.',
   'settings.desktopApp.noTray':
     'Desktop của bạn không hiện biểu tượng khay hệ thống, nên đóng cửa sổ sẽ thoát Termote.',
   'settings.desktopApp.launchAtLogin': 'Mở Termote khi đăng nhập',
   'settings.desktopApp.launchAtLoginDesc.tray':
-    'Termote mở ẩn trong khay hệ thống: thông báo và số agent đang chờ có ngay.',
+    'Termote mở ẩn trong khay hệ thống: thông báo và số agent đang chờ hoạt động ngay.',
   'settings.desktopApp.launchAtLoginDesc.dock':
-    'Termote mở ẩn trong Dock: thông báo và số đếm trên biểu tượng có ngay.',
+    'Termote mở ẩn trong Dock: thông báo và số đếm trên biểu tượng hoạt động ngay.',
   'settings.desktopApp.launchAtLoginDesc.minimised':
     'Termote mở thu nhỏ, vì desktop của bạn không hiện biểu tượng khay hệ thống.',
   'settings.desktopApp.launchAtLogin.disabled.windows':
-    'Đã bị tắt trong danh sách ứng dụng khởi động của Windows. Hãy bật lại ở đó.',
+    'Mục này đang tắt trong danh sách ứng dụng khởi động của Windows. Hãy bật lại ở đó.',
   'settings.desktopApp.launchAtLogin.disabled.linux':
-    'Đã bị tắt trong cài đặt tự khởi động của desktop. Hãy bật lại ở đó.',
+    'Mục này đang tắt trong cài đặt tự khởi động của desktop. Hãy bật lại ở đó.',
   'settings.desktopApp.launchAtLogin.unverified':
-    'macOS có thể tắt nó trong Cài đặt hệ thống > Cài đặt chung > Mục đăng nhập.',
+    'macOS có thể tắt mục này trong Cài đặt hệ thống > Cài đặt chung > Mục đăng nhập.',
   'settings.desktopApp.launchAtLogin.managedByPolicy':
     'Tổ chức của bạn quản lý cài đặt này.',
   'settings.desktopApp.launchAtLogin.openSettings': 'Mở cài đặt khởi động',
   'settings.desktopApp.linkHandler': 'Link termote://',
   'settings.desktopApp.linkHandlerDesc':
-    'Link termote:// mở tab hay pane của nó trong app này, chỉ trên thiết bị này.',
+    'Link termote:// mở tab hay pane tương ứng trong ứng dụng này, chỉ trên thiết bị này.',
   'settings.desktopApp.linkHandlerUse': 'Dùng bản này để mở link termote://',
   'settings.desktopApp.linkHandlerRemove': 'Thôi mở bằng bản này',
   'settings.desktopApp.linkHandlerThis': 'Bản này đang mở các link này.',
   'settings.desktopApp.linkHandlerOther':
-    'Hiện có app khác đang mở các link này.',
-  'settings.desktopApp.linkHandlerInstalled': 'Bộ cài đã đăng ký.',
+    'Hiện có ứng dụng khác đang mở các link này.',
+  'settings.desktopApp.linkHandlerInstalled': 'Do bộ cài đặt thiết lập.',
   'settings.desktopApp.launchAtLogin.reason.dev':
     'Không dùng được ở bản phát triển.',
   'settings.desktopApp.launchAtLogin.reason.dmg':
@@ -1160,7 +1159,7 @@ export default {
     'Những gì ứng dụng desktop tự ghi lại. Log nằm trên máy này, trừ khi bạn lưu ra file; hãy xem qua trước khi đính kèm vào báo lỗi.',
   'settings.desktopApp.log.folder': 'Thư mục:',
   'settings.desktopApp.log.crash':
-    'Ứng dụng đã từng bị sập: file {file} trong thư mục log chứa những gì nó ghi lại lúc đó.',
+    'Ứng dụng đã bị sập một lần: file {file} trong thư mục log chứa những gì ứng dụng ghi lại lúc đó.',
   'settings.desktopApp.log.readFailed': 'Không đọc được log.',
   'settings.desktopApp.log.openFolder': 'Mở thư mục log',
   'settings.desktopApp.log.openFailed': 'Không mở được thư mục log.',
@@ -1236,7 +1235,7 @@ export default {
     'Termote này quá cũ để cài skill từ ứng dụng. Hãy cập nhật nó trước.',
   'settings.alertWebhook': 'Gửi thêm tới',
   'settings.alertWebhook.desc':
-    'Server này gửi thêm cảnh báo của agent và job tới một dịch vụ khác',
+    'Server này gửi thêm cảnh báo về agent và việc tới một dịch vụ khác',
   'settings.alertWebhook.keywords':
     'webhook, ntfy, slack, discord, telegram, json, chat, điện thoại',
   'settings.alertWebhook.preset.off': 'Tắt',
@@ -1246,7 +1245,7 @@ export default {
   'settings.alertWebhook.preset.telegram': 'Telegram',
   'settings.alertWebhook.preset.json': 'JSON tới URL bất kỳ',
   'settings.alertWebhook.warning':
-    'Tin nhắn mang tên máy, workspace, tab, pane và tiêu đề job tới dịch vụ này dưới dạng văn bản thường. Chỉ nên gửi vào kênh hoặc cuộc trò chuyện riêng tư của bạn.',
+    'Tin nhắn mang tên máy, workspace, tab, pane và tiêu đề việc tới dịch vụ này dưới dạng văn bản thường. Chỉ nên gửi vào kênh hoặc cuộc trò chuyện riêng tư của bạn.',
   'settings.alertWebhook.url': 'URL webhook',
   'settings.alertWebhook.token': 'Bot token',
   'settings.alertWebhook.chatId': 'Chat ID',
@@ -1263,8 +1262,8 @@ export default {
   'settings.alertWebhook.noLink':
     'Tin nhắn sẽ không có link vì Termote chưa lưu địa chỉ nào để thiết bị khác mở được. Hãy mở Termote bằng địa chỉ LAN hoặc Tailscale rồi lưu lại.',
   'settings.alertWebhook.blocked': 'Cần bạn',
-  'settings.alertWebhook.done': 'Khi xong lượt',
-  'settings.alertWebhook.jobReview': 'Job chờ xem lại',
+  'settings.alertWebhook.done': 'Lượt đã xong',
+  'settings.alertWebhook.jobReview': 'Việc chờ xem lại',
   'settings.alertWebhook.jobCiFailed': 'Check không đạt',
   'settings.alertWebhook.jobMerged': 'Đã merge pull request',
   'settings.alertWebhook.jobPrReview': 'Pull request có review mới',
@@ -1274,6 +1273,6 @@ export default {
   'settings.alertWebhook.link': 'Link tới pane',
   'settings.alertWebhook.offTitle': 'Ngừng gửi cảnh báo?',
   'settings.alertWebhook.offBody':
-    'Đích {preset} đã lưu sẽ bị xóa khỏi server này.',
+    'Termote sẽ xóa nơi nhận {preset} đã lưu khỏi server này.',
   'settings.alertWebhook.offConfirm': 'Ngừng gửi',
 } satisfies Translation<typeof en>

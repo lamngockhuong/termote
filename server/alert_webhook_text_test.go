@@ -29,16 +29,16 @@ func TestAlertWebhookTextLines(t *testing.T) {
 		{webhookMessage{Kind: "done", Machine: "box"},
 			"box: finished its turn", "box: đã xong lượt"},
 		{webhookMessage{Kind: "job_review", Machine: "box", JobID: "j", JobTitle: "Fix login"},
-			`box · Job "Fix login": ready for review`, `box · Job "Fix login": chờ bạn xem lại`},
+			`box · Job "Fix login": ready for review`, `box · Việc "Fix login": chờ bạn xem lại`},
 		{webhookMessage{Kind: "job_ci_failed", Machine: "box", JobID: "j"},
-			"box · Job: checks failed", "box · Job: có check không đạt"},
+			"box · Job: checks failed", "box · Việc: có check không đạt"},
 		{webhookMessage{Kind: "job_merged", JobID: "j", JobTitle: "X"},
-			`Job "X": pull requests merged`, `Job "X": đã merge mọi pull request`},
+			`Job "X": pull requests merged`, `Việc "X": đã merge mọi pull request`},
 		{webhookMessage{Kind: "job_pr_review", JobID: "j", JobTitle: "X"},
-			`Job "X": new review on a pull request`, `Job "X": pull request có review mới`},
+			`Job "X": new review on a pull request`, `Việc "X": pull request có review mới`},
 		{webhookMessage{Kind: "job_dispatch_failed", Machine: "box", JobID: "j", JobTitle: "X"},
 			`box · Job "X": Termote stopped starting it after failed starts`,
-			`box · Job "X": Termote đã dừng khởi động sau nhiều lần thất bại`},
+			`box · Việc "X": Termote thôi khởi động agent sau nhiều lần không thành công`},
 		{webhookMessage{Kind: "schedule_missed", Machine: "box", ScheduleID: "s", ScheduleTitle: "Nightly"},
 			`box · Schedule "Nightly": a run did not start: run it or skip it in Termote`,
 			`box · Lịch "Nightly": một lượt chưa chạy: chạy bù hoặc bỏ qua trong Termote`},
@@ -54,7 +54,7 @@ func TestAlertWebhookTextLines(t *testing.T) {
 			t.Errorf("vi %+v = %q", c.m, got)
 		}
 	}
-	if got := messageText(nil, "vi", plain); got != "Termote: cảnh báo đã tới được đích này" {
+	if got := messageText(nil, "vi", plain); got != "Termote: gửi cảnh báo tới đây thành công" {
 		t.Errorf("vi test = %q", got)
 	}
 	if got := messageText(nil, "fr", plain); got != "Termote: alerts reach this destination" {

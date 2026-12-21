@@ -372,7 +372,7 @@ export default {
   'jobs.asks.sent': 'Đã gửi',
   'jobs.asks.queued': 'Đã gửi; agent sẽ đọc khi rảnh',
   'jobs.asks.recorded':
-    'Đã lưu câu trả lời; nó sẽ được gõ vào cho agent khi agent rảnh',
+    'Đã lưu câu trả lời; Termote sẽ gõ vào cho agent khi agent rảnh',
   'jobs.asks.failed': 'Không gửi được câu trả lời',
   'jobs.asks.dismiss': 'Bỏ qua',
   'jobs.asks.dismissFor': 'Bỏ qua {id}',
@@ -394,16 +394,16 @@ export default {
   'jobs.asks.review.changed':
     'Các file này đã đổi từ khi agent hỏi: {files}. Hãy đọc lại; agent sẽ hỏi lại về bản mới',
   'jobs.asks.review.approve': 'Duyệt',
-  'jobs.asks.review.changes': 'Cần sửa',
-  'jobs.asks.review.onMachine': 'Mở Termote của chính máy này để đọc các file',
+  'jobs.asks.review.changes': 'Yêu cầu sửa',
+  'jobs.asks.review.onMachine': 'Mở Termote trên chính máy này để đọc các file',
   'jobs.asks.review.signIn':
     'Chỉ trình duyệt đã đăng nhập Termote mới trả lời được yêu cầu duyệt; hãy đăng nhập để duyệt hoặc yêu cầu sửa',
   'jobs.asks.delivery.title': 'Đang chờ gõ vào cho agent',
-  'jobs.asks.delivery.pending': 'đã trả lời; sẽ được gõ vào khi agent rảnh',
+  'jobs.asks.delivery.pending': 'đã trả lời; Termote sẽ gõ vào khi agent rảnh',
   'jobs.asks.delivery.dismissedPending':
-    'đã bỏ qua; agent sẽ được báo khi rảnh',
+    'đã bỏ qua; Termote sẽ báo agent khi agent rảnh',
   'jobs.asks.delivery.failed':
-    'đã trả lời nhưng không gõ vào được cho agent; hãy báo nó trong terminal',
+    'đã trả lời nhưng Termote không gõ vào được cho agent; hãy tự báo trong terminal của agent',
   'jobs.asks.viewOnly_other':
     '{count} câu hỏi đang chờ trên một thiết bị có toàn quyền',
   'jobs.asks.more_other': 'Xem thêm {count} câu khác',
@@ -434,35 +434,36 @@ export default {
   'jobs.run.dialogClosed':
     'Termote đã dừng vì hộp thoại tin cậy của agent bị đóng. Bấm Thử lại để khởi động lại',
   'jobs.run.tabLeft':
-    'Termote đã dừng: tab mở cho lần khởi động thất bại có thể vẫn còn, và Termote không phân biệt được nó với tab khác. Xem lại các tab rồi bấm Thử lại',
+    'Termote đã dừng: tab mở cho lần khởi động thất bại có thể vẫn còn, và Termote không phân biệt được tab đó với tab khác. Xem lại các tab rồi bấm Thử lại',
   'jobs.run.worktreeLeft':
-    'Termote đã dừng: lần khởi động thất bại để lại worktree mà Termote không xoá được, nên giữ nguyên cho bạn. Xem qua rồi bấm Thử lại',
+    'Termote đã dừng: sau lần khởi động thất bại, Termote không xóa được worktree đã tạo nên để lại cho bạn. Xem qua worktree rồi bấm Thử lại',
   'jobs.run.gaveUp_other':
     'Termote đã dừng sau {count} lần khởi động thất bại. Sửa nguyên nhân rồi thử lại',
   'jobs.run.promptPending':
     'Agent đã khởi động; Termote sẽ gửi prompt khi agent rảnh',
   'jobs.run.started': 'Việc này đã có agent',
   'jobs.run.unsupported':
-    'Máy chủ này không tự khởi động được agent này (do backend terminal hoặc hệ điều hành)',
+    'Server này không tự khởi động được agent này (do terminal backend hoặc hệ điều hành)',
   'jobs.run.approved':
-    'Đã duyệt. Termote sẽ khởi động việc này khi Tự động đang bật và máy còn sức',
+    'Đã duyệt. Termote sẽ khởi động việc này khi Tự động đang bật và máy chưa quá tải',
   'jobs.run.changed': 'Đã thay đổi sau khi bạn duyệt. Hãy duyệt lại',
   'jobs.run.waiting': 'Đang chờ bạn duyệt',
   'jobs.run.lastError': 'Lỗi gần nhất: {code}',
   'jobs.run.loosens':
     'Chế độ này nới quyền của agent. Worktree không phải ranh giới: agent vẫn ghi được ra ngoài worktree, đọc được ~/.ssh, sửa được danh sách việc của Termote hay gõ vào pane khác.',
   'jobs.run.noResume':
-    'Nếu agent thoát khi còn câu trả lời chờ giao, việc sẽ trở về Chưa làm: máy chủ này không tiếp tục phiên đó được',
+    'Nếu agent thoát khi còn câu trả lời chờ giao, việc sẽ trở về Chưa làm vì server này không tiếp tục phiên đó được',
   'jobs.run.promptStart': 'Prompt Termote gửi bắt đầu bằng:',
   'jobs.run.bangLines_other':
-    'Có {count} dòng bắt đầu bằng "!": agent có thể chạy dòng như vậy thành lệnh shell',
+    'Có {count} dòng bắt đầu bằng "!": agent có thể chạy những dòng này như lệnh shell',
   'jobs.run.approve': 'Duyệt',
   'jobs.run.retry': 'Thử lại',
-  'jobs.run.failed': 'Không liên lạc được với máy chủ',
+  'jobs.run.failed': 'Không kết nối được server',
   'jobs.preamble.title': 'Ghi chú của Termote cho agent (phiên bản {v})',
   'jobs.preamble.why':
-    'Termote thêm ghi chú này vào mọi việc nó tự khởi động: không có ai trước màn hình, nên agent hỏi bằng termote agents ask add. Ghi chú không thuộc phần bạn duyệt.',
-  'jobs.preamble.system': 'Agent nhận ghi chú như chỉ dẫn riêng, đi kèm prompt',
+    'Termote thêm ghi chú này vào mọi việc tự khởi động: vì không có ai trước màn hình, agent phải hỏi bằng termote agents ask add. Ghi chú này không nằm trong phần bạn duyệt.',
+  'jobs.preamble.system':
+    'Agent nhận ghi chú dưới dạng chỉ dẫn riêng, đi kèm prompt',
   'jobs.preamble.prefix': 'Ghi chú đứng trước prompt',
   'jobs.preamble.skippedSlash':
     'Không gửi: prompt bắt đầu bằng lệnh "/", lệnh đó phải đứng đầu',
@@ -473,9 +474,9 @@ export default {
     'Chưa có lịch nào. Lịch thêm một việc vào những giờ bạn đặt, và Termote khởi động agent của việc đó khi Tự động đang bật.',
   'jobs.schedules.readFailed': 'Không đọc lại được các lịch',
   'jobs.schedules.readOnly':
-    'Các lịch được một bản Termote mới hơn lưu: hãy cập nhật để sửa chúng',
+    'Một bản Termote mới hơn đã lưu các lịch này: hãy cập nhật Termote để sửa',
   'jobs.schedules.userOnly':
-    'Chỉ trình duyệt đã đăng nhập vào máy chủ này mới lưu được lịch hay chạy bù một lượt lỡ',
+    'Chỉ trình duyệt đã đăng nhập vào server này mới lưu được lịch hay chạy bù một lượt lỡ',
   'jobs.schedules.when': '{repo} · {cron} · {timezone}',
   'jobs.schedules.next': 'Lượt kế tiếp: {time}',
   'jobs.schedules.off': 'Đang tắt: không thêm lượt nào',
@@ -483,17 +484,17 @@ export default {
   'jobs.schedules.latest': 'Việc gần nhất:',
   'jobs.schedules.switch': 'Chạy {title} theo lịch',
   'jobs.schedules.editLabel': 'Sửa {title}',
-  'jobs.schedules.deleteLabel': 'Xoá {title}',
+  'jobs.schedules.deleteLabel': 'Xóa {title}',
   'jobs.schedules.busy':
     'Một lượt vẫn đang chờ hoặc đang chạy: lượt kế tiếp sẽ bị bỏ',
   'jobs.schedules.unapproved':
-    'Chưa được duyệt theo nội dung hiện tại: hãy mở và lưu lại để duyệt lần nữa',
-  'jobs.schedules.unsupported': 'Máy chủ này không tự khởi động được agent này',
+    'Nội dung hiện tại chưa được duyệt: hãy mở lịch và lưu lại để duyệt',
+  'jobs.schedules.unsupported': 'Server này không tự khởi động được agent này',
   'jobs.schedules.repoClosed':
     'Chưa mở workspace nào của {repo}: các lượt sẽ bị lỡ cho tới khi mở một workspace',
-  'jobs.schedules.loosens': 'Chế độ của lịch nới quyền của agent',
+  'jobs.schedules.loosens': 'Lịch chạy agent ở chế độ nới quyền',
   'jobs.schedules.stale_other':
-    'Có {count} việc đã kết thúc của lịch này vượt quá {keep} việc được giữ. Mở từng việc để xoá:',
+    'Có {count} việc đã kết thúc của lịch này, vượt quá {keep} việc được giữ lại. Mở từng việc để xóa:',
   'jobs.schedules.missed.late_other':
     'Có {count} lượt chưa chạy, lượt cuối lúc {time}: máy đã ngủ hoặc Termote đang tắt',
   'jobs.schedules.missed.repoClosed_other':
@@ -503,11 +504,11 @@ export default {
   'jobs.schedules.missed.title_other': '{count} lịch có lượt bị lỡ',
   'jobs.schedules.missed.run': 'Chạy bù',
   'jobs.schedules.missed.skip': 'Bỏ qua',
-  'jobs.schedules.deleteTitle': 'Xoá lịch {title}?',
+  'jobs.schedules.deleteTitle': 'Xóa lịch {title}?',
   'jobs.schedules.deleteBody':
     'Sẽ không thêm lượt nào nữa. Các việc lịch đã tạo vẫn nằm trong kế hoạch.',
-  'jobs.schedules.delete': 'Xoá',
-  'jobs.schedules.failed': 'Không liên lạc được với máy chủ',
+  'jobs.schedules.delete': 'Xóa',
+  'jobs.schedules.failed': 'Không kết nối được server',
   'jobs.schedules.proposals': 'Agent đề xuất',
   'jobs.schedules.proposal.expires': 'Hết hạn lúc {time}',
   'jobs.schedules.proposal.open': 'Xem',
@@ -524,13 +525,13 @@ export default {
   'jobs.schedules.form.workspacePick': 'Chọn một workspace đang mở',
   'jobs.schedules.form.workspaceKeep': 'Giữ {repo} (hiện chưa mở)',
   'jobs.schedules.form.workspaceHint':
-    'Một repository git. Lịch giữ repository đó, và mỗi lượt chạy trong một workspace của nó đang mở lúc ấy.',
+    'Một repository git. Lịch ghi nhớ repository, và mỗi lượt chạy trong một workspace của repository đang mở lúc đó.',
   'jobs.schedules.form.cronLabel': 'Thời điểm (cron)',
   'jobs.schedules.form.cronHint':
     'Năm trường: phút, giờ, ngày trong tháng, tháng, thứ trong tuần. 0 9 * * 1-5 là 9:00 các ngày thường.',
   'jobs.schedules.form.timezoneLabel': 'Múi giờ',
   'jobs.schedules.form.preview': 'Các lượt kế tiếp',
-  'jobs.schedules.form.previewLoading': 'Đang đọc các lượt kế tiếp…',
+  'jobs.schedules.form.previewLoading': 'Đang tính các lượt kế tiếp…',
   'jobs.schedules.form.invalid': 'Không hợp lệ: {reason}',
   'jobs.schedules.form.promptLabel': 'Prompt',
   'jobs.schedules.form.kindLabel': 'Agent',
@@ -548,10 +549,10 @@ export default {
     'Lưu là duyệt: tới mỗi thời điểm, Termote thêm một việc và khởi động agent với prompt và chế độ này, khi Tự động đang bật.',
   'jobs.schedules.form.save': 'Lưu và duyệt',
   'jobs.schedules.form.changed':
-    'Lịch này đã đổi trong lúc bạn sửa. Những gì bạn sửa vẫn còn; lịch hiện giờ như sau:',
+    'Lịch này đã đổi trong lúc bạn sửa. Phần bạn sửa vẫn còn; lịch hiện giờ như sau:',
   'jobs.schedules.form.changedOn': 'đang bật',
   'jobs.schedules.form.changedOff': 'đang tắt',
-  'jobs.schedules.form.changedReplace': 'Lần lưu tới ghi bản của tôi đè lên',
+  'jobs.schedules.form.changedReplace': 'Giữ bản của tôi để lưu đè',
   'jobs.prTriggers.title': 'Trigger pull request',
   'jobs.prTriggers.new': 'Thêm trigger',
   'jobs.prTriggers.none':
@@ -560,35 +561,35 @@ export default {
   'jobs.prTriggers.readOnly':
     'Một bản Termote mới hơn đã lưu các trigger: ở đây chỉ đọc được, không sửa được',
   'jobs.prTriggers.userOnly':
-    'Chỉ trình duyệt đã đăng nhập vào máy chủ này bằng mật khẩu mới lưu hoặc bật được trigger',
-  'jobs.prTriggers.failed': 'Không kết nối được máy chủ',
+    'Chỉ trình duyệt đã đăng nhập vào server này bằng mật khẩu mới lưu hoặc bật được trigger',
+  'jobs.prTriggers.failed': 'Không kết nối được server',
   'jobs.prTriggers.authors': 'Tác giả: {logins}',
   'jobs.prTriggers.base': 'Vào {base}',
   'jobs.prTriggers.switch': 'Thêm việc cho các pull request của {title}',
   'jobs.prTriggers.editLabel': 'Sửa {title}',
-  'jobs.prTriggers.deleteLabel': 'Xoá {title}',
+  'jobs.prTriggers.deleteLabel': 'Xóa {title}',
   'jobs.prTriggers.off': 'Đang tắt: không thêm việc nào',
   'jobs.prTriggers.lastPoll': 'Đã đọc pull request lúc {time}',
   'jobs.prTriggers.notPolled': 'Chưa đọc pull request nào',
   'jobs.prTriggers.error': 'Lần đọc gần nhất bị lỗi: {reason}',
-  'jobs.prTriggers.prs': 'Các pull request {title} đã thêm việc',
+  'jobs.prTriggers.prs': 'Các pull request đã có việc từ {title}',
   'jobs.prTriggers.pr': '#{number}',
   'jobs.prTriggers.prRound': '#{number}, lượt {round}',
-  'jobs.prTriggers.waiting': 'việc của nó chờ một workspace của repository',
-  'jobs.prTriggers.jobGone': 'việc của nó đã bị xoá',
+  'jobs.prTriggers.waiting': 'việc đang chờ một workspace của repository',
+  'jobs.prTriggers.jobGone': 'việc đã bị xóa',
   'jobs.prTriggers.repoClosed':
-    'Chưa mở workspace nào của {repo}: các việc của nó chờ tới khi có một workspace được mở',
+    'Chưa mở workspace nào của {repo}: các việc sẽ chờ tới khi bạn mở một workspace',
   'jobs.prTriggers.unapproved':
     'Bản hiện tại chưa được duyệt: hãy lưu lại để duyệt',
   'jobs.prTriggers.unsupported':
-    'Máy chủ này không tự khởi động được agent của trigger',
-  'jobs.prTriggers.loosens': 'Chế độ của trigger nới quyền của agent',
-  'jobs.prTriggers.deleteTitle': 'Xoá trigger {title}?',
+    'Server này không tự khởi động được agent của trigger',
+  'jobs.prTriggers.loosens': 'Trigger chạy agent ở chế độ nới quyền',
+  'jobs.prTriggers.deleteTitle': 'Xóa trigger {title}?',
   'jobs.prTriggers.deleteBody':
     'Sẽ không thêm việc mới nào. Các việc trigger đã thêm vẫn còn trong Kế hoạch.',
-  'jobs.prTriggers.delete': 'Xoá',
+  'jobs.prTriggers.delete': 'Xóa',
   'jobs.prTriggers.legacyDropped':
-    'Bản Termote này đã bỏ các trigger kiểu review cũ: hãy tạo lại chúng ở đây, với prompt của bạn',
+    'Bản Termote này đã bỏ các trigger kiểu review cũ: hãy tạo lại ở đây, với prompt của riêng bạn',
   'jobs.prTriggers.legacyDismiss': 'Đóng',
   'jobs.prTriggers.form.newTitle': 'Trigger pull request mới',
   'jobs.prTriggers.form.editTitle': 'Sửa {title}',
@@ -600,8 +601,8 @@ export default {
     'Một repository git trên GitHub. Termote đọc các pull request mới của nó bằng gh.',
   'jobs.prTriggers.form.authorsLabel': 'Tác giả',
   'jobs.prTriggers.form.authorsHint':
-    'Các login GitHub, cách nhau bằng dấu phẩy hoặc khoảng trắng. Mỗi login được giữ theo id tài khoản: nếu sau này người khác lấy login đó thì cũng không khớp.',
-  'jobs.prTriggers.form.baseLabel': 'Nhánh base',
+    'Các login GitHub, cách nhau bằng dấu phẩy hoặc khoảng trắng. Termote lưu mỗi login theo id tài khoản, nên login mà người khác lấy sau này sẽ không khớp.',
+  'jobs.prTriggers.form.baseLabel': 'Nhánh gốc',
   'jobs.prTriggers.form.baseHint':
     'Chỉ pull request vào nhánh này mới thêm việc. Việc có worktree sẽ tạo worktree từ nhánh này, lấy về từ GitHub.',
   'jobs.prTriggers.form.baseMissing':
@@ -611,33 +612,33 @@ export default {
   'jobs.prTriggers.form.quietLabel': 'Số phút chờ',
   'jobs.prTriggers.form.roundsLabel': 'Số lượt tối đa',
   'jobs.prTriggers.form.roundsHint':
-    'Lượt mới bắt đầu khi không có commit nào trong ngần ấy phút (từ 1 đến 1440) và lượt trước đã xong, tối đa ngần ấy lượt (từ 1 đến 20)',
+    'Lượt mới bắt đầu khi đã qua số phút chờ mà không có commit nào (từ 1 đến 1440) và lượt trước đã xong, tối đa số lượt này (từ 1 đến 20)',
   'jobs.prTriggers.form.promptLabel': 'Prompt',
   'jobs.prTriggers.form.promptHint':
     'Termote thay mỗi biến dưới đây bằng thông tin của pull request. Muốn viết dấu ngoặc nhọn thì gõ {{ hoặc }}.',
   'jobs.prTriggers.form.vars': 'Biến',
   'jobs.prTriggers.form.insertVar': 'Chèn {name}',
   'jobs.prTriggers.form.var.pr': 'số của pull request',
-  'jobs.prTriggers.form.var.head': 'commit mới nhất của nó (40 ký tự)',
-  'jobs.prTriggers.form.var.head7': 'commit mới nhất của nó, dạng ngắn',
-  'jobs.prTriggers.form.var.repo': 'repository của nó, dạng owner/name',
-  'jobs.prTriggers.form.var.base': 'nhánh mà nó nhắm vào',
+  'jobs.prTriggers.form.var.head': 'commit mới nhất (40 ký tự)',
+  'jobs.prTriggers.form.var.head7': 'commit mới nhất, dạng ngắn',
+  'jobs.prTriggers.form.var.repo': 'repository, dạng owner/name',
+  'jobs.prTriggers.form.var.base': 'nhánh mà pull request nhắm vào',
   'jobs.prTriggers.form.var.author': 'login của tác giả',
   'jobs.prTriggers.form.var.round': 'số lượt: 1, rồi 2 sau khi có commit mới',
-  'jobs.prTriggers.form.var.url': 'đường dẫn của nó trên GitHub',
+  'jobs.prTriggers.form.var.url': 'đường dẫn trên GitHub',
   'jobs.prTriggers.form.preview': 'Xem trước, với pull request #42',
   'jobs.prTriggers.form.branchHint':
     'Mỗi việc tạo một worktree từ {base}, đặt tên bằng tên này thêm số pull request, số lượt và mã việc: {example}',
   'jobs.prTriggers.form.branchNone':
     'Để trống: mỗi việc chạy ngay trong checkout của repository',
   'jobs.prTriggers.form.setupRisk':
-    'Thiết lập có thể chép bí mật, như file .env, vào worktree, nơi agent đọc văn bản của người khác',
+    'Thiết lập có thể chép bí mật, như file .env, vào worktree, nơi agent đọc nội dung do người khác viết',
   'jobs.prTriggers.form.riskReads':
-    'Agent đọc pull request, cả các bình luận, mà người ngoài nhóm bạn cũng viết được',
+    'Agent đọc pull request và các bình luận, những nội dung người ngoài nhóm bạn cũng viết được',
   'jobs.prTriggers.form.riskRuns':
-    'Nếu thứ nó chạy checkout pull request, hay chạy test hoặc build, thì nó chạy code của tác giả',
+    'Nếu agent checkout pull request, chạy test hay build của pull request, thì agent đang chạy code của tác giả',
   'jobs.prTriggers.form.riskSecrets':
-    'Thiết lập worktree có thể chép bí mật, như file .env, tới nơi agent đọc văn bản đó',
+    'Thiết lập worktree có thể chép bí mật, như file .env, vào nơi agent đọc những nội dung đó',
   'jobs.prTriggers.form.riskAuthors': 'Chỉ ghi tên những tác giả bạn tin',
   'jobs.prTriggers.form.approves':
     'Lưu là duyệt: với mỗi pull request mới của các tác giả này vào nhánh này, Termote thêm một việc và khởi động agent với prompt và chế độ này, khi Tự động đang bật.',
@@ -648,9 +649,9 @@ export default {
   'jobs.prTriggers.form.roundsInvalid':
     'Số phút chờ là số nguyên từ 1 đến 1440, số lượt từ 1 đến 20',
   'jobs.prTriggers.form.changed':
-    'Trigger này đã đổi trong lúc bạn sửa. Những gì bạn sửa vẫn còn; trigger hiện giờ như sau:',
+    'Trigger này đã đổi trong lúc bạn sửa. Phần bạn sửa vẫn còn; trigger hiện giờ như sau:',
   'jobs.prTriggers.form.changedOn': 'đang bật',
   'jobs.prTriggers.form.changedOff': 'đang tắt',
-  'jobs.prTriggers.form.changedReplace': 'Lần lưu tới ghi bản của tôi đè lên',
+  'jobs.prTriggers.form.changedReplace': 'Giữ bản của tôi để lưu đè',
   'jobs.prTriggers.form.save': 'Lưu và duyệt',
 } satisfies Translation<typeof en>

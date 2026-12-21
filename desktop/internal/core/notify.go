@@ -261,10 +261,10 @@ var texts = map[string]map[string]string{
 		"jobCIFailed":      "Có check không đạt",
 		"jobMerged":        "Đã merge mọi pull request",
 		"jobPRReview":      "Pull request có review mới",
-		"jobDispatch":      "Termote không khởi động được agent của việc",
+		"jobDispatch":      "Termote không khởi động được agent của một việc",
 		"jobOther":         "Một việc trong kế hoạch cần bạn xem",
 		"scheduleMissed":   "Một lượt theo lịch chưa chạy",
-		"scheduleSkipped":  "Đã bỏ một lượt theo lịch: lượt trước chưa xong",
+		"scheduleSkipped":  "Đã bỏ qua một lượt theo lịch vì lượt trước chưa xong",
 		"scheduleProposed": "Agent đề xuất một lịch",
 	},
 }
