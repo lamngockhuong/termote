@@ -357,6 +357,7 @@ termote restart --lan --port 7700  # change saved options, without registering t
 termote start --dry-run --json      # only check; print the options it would run with
 termote logs            # recent lines of every log
 termote logs server     # server log only
+termote logs client     # the UI debug log of your devices (see Troubleshooting)
 termote logs follow     # tail live (Ctrl+C to stop)
 termote logs clean      # delete the log files
 termote restart --fresh # forgot the password: set a new one, printed once
@@ -469,6 +470,31 @@ termote logs server     # last server log lines
 | Not running after a reboot (WSL2)        | No user systemd there: `termote start` again, or enable systemd in WSL                       |
 | No sessions, `mux command failed` (Windows) | `psmux list-windows -t main` prints nothing while `psmux ls` lists it: a filter is intercepting localhost traffic. In AdGuard, turn off "Filter localhost" |
 | Stale PWA cache                          | More (⋯) menu → "Clear cache & reload" to refresh (it also signs out and drops unsaved file text)                                                |
+
+### Layout Bugs on a Phone: UI Debug Mode
+
+A layout bug that shows only on a real phone (a bare band under the composer, a toolbar behind the
+keyboard) depends on numbers the phone's browser reports. The UI debug mode sends them to your
+Termote server, so you read them on the computer instead of guessing:
+
+1. Open About and tap the version 7 times, or open the page with `?debug-ui` added to its address.
+   It needs a device that may write (not a view-only one) and a native server: a server in a container
+   does not take them.
+2. A small `DBG` mark shows the time left. The mode stays on for 2 hours from the last time it was
+   turned on, through reloads; the mark's menu keeps it on for 2 more hours, shows the numbers on the
+   page, or turns it off.
+3. Reproduce the bug, then read the log on the computer:
+
+```bash
+termote logs client     # one line per event, with its measurements
+```
+
+Each line has the server's time, version and process id, an id for the page load, the event
+(the visible part resized or scrolled, the keyboard shown or hidden, focus moving into a text field,
+a JavaScript error, a Content-Security-Policy violation) and the page's sizes: the window, the
+visible part, what `100dvh`, `100svh`, `100lvh` and `100vh` resolve to, and the app's frame.
+Nothing the page shows is sent. The log keeps up to 2 MB and one older file, drops lines older than
+7 days, and `termote logs clean` empties it.
 
 ### tmux / psmux Session
 

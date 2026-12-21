@@ -360,6 +360,7 @@ termote restart --lan --port 7700  # change saved options, without registering t
 termote start --dry-run --json      # only check; print the options it would run with
 termote logs            # recent lines of every log
 termote logs server     # server log only
+termote logs client     # log debug giao diện của các thiết bị (xem Khắc phục sự cố)
 termote logs follow     # tail live (Ctrl+C to stop)
 termote logs clean      # delete the log files
 termote restart --fresh # forgot the password: set a new one, printed once
@@ -473,6 +474,30 @@ termote logs server     # last server log lines
 | Không chạy sau khi khởi động lại (WSL2)  | Ở đó không có user systemd: chạy lại `termote start`, hoặc bật systemd trong WSL             |
 | Không có phiên nào, `mux command failed` (Windows) | `psmux list-windows -t main` không in gì dù `psmux ls` vẫn liệt kê phiên: có phần mềm đang lọc lưu lượng localhost. Với AdGuard, tắt "Filter localhost" |
 | PWA cache cũ                             | menu **Tùy chọn khác** (⋯) → **Xóa cache và tải lại** để làm mới (thao tác này cũng đăng xuất và bỏ chữ chưa lưu của file)                                                |
+
+### Lỗi bố cục trên điện thoại: chế độ debug giao diện
+
+Lỗi bố cục chỉ xuất hiện trên điện thoại thật (một dải trống dưới ô soạn tin, thanh công cụ nằm sau
+bàn phím) phụ thuộc vào các con số mà trình duyệt của điện thoại báo. Chế độ debug giao diện gửi các
+con số đó về server Termote của bạn, để bạn đọc chúng trên máy tính thay vì phải đoán:
+
+1. Mở About và chạm vào số phiên bản 7 lần, hoặc mở trang với `?debug-ui` thêm vào địa chỉ. Thiết
+   bị phải có quyền ghi (không phải thiết bị chỉ xem) và server phải chạy native: server trong
+   container không nhận các số đo này.
+2. Một dấu `DBG` nhỏ hiện thời gian còn lại. Chế độ giữ bật 2 giờ kể từ lần bật gần nhất, kể cả khi
+   tải lại trang; menu của dấu này cho bật thêm 2 giờ, hiện các con số trên trang, hoặc tắt.
+3. Làm lại lỗi, rồi đọc log trên máy tính:
+
+```bash
+termote logs client     # mỗi sự kiện một dòng, kèm số đo
+```
+
+Mỗi dòng có giờ, phiên bản và id tiến trình của server, một id cho lượt tải trang, sự kiện (phần
+nhìn thấy đổi cỡ hoặc cuộn, bàn phím hiện hoặc ẩn, focus vào ô nhập chữ, lỗi JavaScript, vi phạm
+Content-Security-Policy) và kích thước của trang: cửa sổ, phần nhìn thấy, giá trị mà `100dvh`,
+`100svh`, `100lvh` và `100vh` quy ra, và khung của ứng dụng. Không có gì trang hiển thị được gửi đi.
+Log giữ tối đa 2 MB và một file cũ hơn, bỏ các dòng cũ hơn 7 ngày, và `termote logs clean` làm rỗng
+nó.
 
 ### Phiên tmux / psmux
 

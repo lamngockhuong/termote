@@ -216,6 +216,7 @@ Manual testing checklist for Termote features before release.
 
 - [ ] `termote status` (alias `health`) reports what the running server answers
 - [ ] `termote logs` shows service logs
+- [ ] `termote logs client` shows the UI debug log (older `.1` file first); `termote logs clean` empties both
 - [ ] `termote version` shows the installed version
 
 ---
@@ -306,6 +307,14 @@ Manual testing checklist for Termote features before release.
 - [ ] Version, author, license displayed
 - [ ] GitHub, changelog, issues links work
 - [ ] Sponsor links (MoMo, GitHub Sponsors, Buy Me a Coffee)
+
+### UI Debug Mode
+
+- [ ] Seven quick taps on the version in About turn it on (a native server, a device that may write); `?debug-ui` too, and leaves the address
+- [ ] The `DBG` mark shows the time left; its menu extends it to 2 hours from now, shows the numbers over the page, turns it off
+- [ ] A reload and a closed tab opened again keep it on; it turns off by itself after 2 hours
+- [ ] `termote logs client` shows a line per event (visible part resized/scrolled, keyboard shown/hidden, focus into a field), with the server's version, pid and the page id
+- [ ] A view-only device, and a server in a container, do not offer it; `?debug-ui` there turns it off with the reason
 
 ---
 
