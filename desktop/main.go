@@ -1549,11 +1549,16 @@ type webOffPlan struct {
 
 // planWebOff reads t's start options and, when something opens Termote
 // beyond this computer, has the CLI check turning it off with web access.
-// A Termote that cannot say (before --dry-run) gives no plan.
+// A Termote that cannot say (before --dry-run) gives no plan; any other
+// failure to read them is the plan's err: plain --web=false would be refused
+// with a message that names the options to clear, not why they were not read.
 func (d *desktop) planWebOff(ctx context.Context, t core.Target) webOffPlan {
 	info, err := d.startOpts.Read(ctx, t)
-	if err != nil {
+	if errors.Is(err, core.ErrStartOptionsOld) {
 		return webOffPlan{}
+	}
+	if err != nil {
+		return webOffPlan{err: err}
 	}
 	c, ok := core.WebOffChange(info)
 	if !ok {
