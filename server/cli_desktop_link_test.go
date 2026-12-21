@@ -5,7 +5,11 @@ import (
 	"errors"
 	"io"
 	"net"
+	"os"
+	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -88,6 +92,12 @@ func linkApp(t *testing.T, dial func(string, int) (net.Conn, error)) (*yamux.Ses
 	t.Helper()
 	tc := newTestCLI(t, "linux")
 	tc.saveConfig(savedConfig{Port: 7680, PasswordHash: testHash("secret")})
+	return linkAppCLI(t, tc, dial)
+}
+
+// linkAppCLI is linkApp on a CLI whose config the caller saved.
+func linkAppCLI(t *testing.T, tc *testCLI, dial func(string, int) (net.Conn, error)) (*yamux.Session, chan error, io.Closer) {
+	t.Helper()
 	old := dialDesktopServer
 	t.Cleanup(func() { dialDesktopServer = old })
 	dialDesktopServer = dial
@@ -251,6 +261,104 @@ func TestCmdDesktopLinkStreamDialFails(t *testing.T) {
 	}
 	if b, _ := io.ReadAll(st2); string(b) != "ok" {
 		t.Errorf("the next stream got %q", b)
+	}
+	sess.Close()
+	<-done
+}
+
+// The server came back on another port while the link ran (a restart with
+// --port, or a port that moved): a stream whose dial fails on the port the
+// link started with reads the saved config again and dials the new port's
+// socket, and the streams after it go there at once.
+func TestCmdDesktopLinkFollowsPortChange(t *testing.T) {
+	tc := newTestCLI(t, "linux")
+	tc.saveConfig(savedConfig{Port: 7682, PasswordHash: testHash("secret")})
+	var mu sync.Mutex
+	live := 7682
+	var dialled []int
+	dial := func(_ string, port int) (net.Conn, error) {
+		mu.Lock()
+		dialled = append(dialled, port)
+		up := port == live
+		mu.Unlock()
+		if !up {
+			return nil, errors.New("no such socket")
+		}
+		mine, theirs := net.Pipe()
+		go func() {
+			theirs.Write([]byte(strconv.Itoa(port)))
+			theirs.Close()
+		}()
+		return mine, nil
+	}
+	sess, done, _ := linkAppCLI(t, tc, dial)
+	read := func() string {
+		st, err := sess.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer st.Close()
+		b, _ := io.ReadAll(st)
+		return string(b)
+	}
+	if got := read(); got != "7682" {
+		t.Fatalf("before the change: %q", got)
+	}
+	tc.saveConfig(savedConfig{Port: 7680, PasswordHash: testHash("secret")})
+	mu.Lock()
+	live = 7680
+	dialled = nil
+	mu.Unlock()
+	if got := read(); got != "7680" {
+		t.Errorf("after the port changed: %q, want the new port's server", got)
+	}
+	if got := read(); got != "7680" {
+		t.Errorf("the next stream: %q", got)
+	}
+	mu.Lock()
+	if want := []int{7682, 7680, 7680}; !slices.Equal(dialled, want) {
+		t.Errorf("dialled %v, want %v", dialled, want)
+	}
+	mu.Unlock()
+	sess.Close()
+	<-done
+}
+
+// A failed dial with the port unchanged, or a config that cannot be read
+// any more, is not retried: the stream closes unanswered, as before.
+func TestCmdDesktopLinkDialFailsSamePort(t *testing.T) {
+	tc := newTestCLI(t, "linux")
+	tc.saveConfig(savedConfig{Port: 7682, PasswordHash: testHash("secret")})
+	var n atomic.Int32
+	dial := func(string, int) (net.Conn, error) {
+		if n.Add(1) == 1 {
+			a, _ := net.Pipe()
+			return a, nil
+		}
+		return nil, errors.New("server gone")
+	}
+	sess, done, _ := linkAppCLI(t, tc, dial)
+	for _, broken := range []bool{false, true} {
+		if broken {
+			// A directory in its place: reading it fails.
+			if err := os.Remove(tc.configFile()); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Mkdir(tc.configFile(), 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		before := n.Load()
+		st, err := sess.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if b, _ := io.ReadAll(st); len(b) != 0 {
+			t.Errorf("a failed dial answered %q", b)
+		}
+		if d := n.Load() - before; d != 1 {
+			t.Errorf("broken config %v: %d dials, want 1", broken, d)
+		}
 	}
 	sess.Close()
 	<-done
