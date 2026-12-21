@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"io"
+	"net"
+	"sync/atomic"
 
 	"github.com/hashicorp/yamux"
 )
@@ -17,7 +19,8 @@ import (
 //
 // It dials the way the CLI does (dialSocketOS: the socket dir must be the
 // user's own, and the server end must belong to the user or root/SYSTEM),
-// for every stream. The socket signs nobody in, so the link gives a caller
+// for every stream. A dial that fails reads the saved port again, so the
+// link follows a server that came back on another port. The socket signs nobody in, so the link gives a caller
 // nothing it could not get from TCP on loopback.
 func (c *cli) cmdDesktopLink(args []string) error {
 	var socketDir string
@@ -50,6 +53,29 @@ func (c *cli) cmdDesktopLink(args []string) error {
 		return fmt.Errorf("the Termote server is not running here: %v", err)
 	}
 	probe.Close()
+	var current atomic.Int64
+	current.Store(int64(port))
+	dial := func() (net.Conn, error) {
+		p := int(current.Load())
+		conn, err := dialDesktopServer(dir, p)
+		if err == nil {
+			return conn, nil
+		}
+		// The server may have come back on another port (restart --port,
+		// or a port that moved): it names its sockets after its port, and
+		// the port it runs on is the one restart saved. Read it again and
+		// follow it, or the link keeps dialling a socket that is gone.
+		saved, lerr := c.loadConfig()
+		if lerr != nil || saved == nil {
+			return nil, err
+		}
+		next := c.savedPort(saved)
+		if next == p {
+			return nil, err
+		}
+		current.CompareAndSwap(int64(p), int64(next))
+		return dialDesktopServer(dir, next)
+	}
 	if _, err := fmt.Fprintf(c.out, "%s%s\n", desktopGreeting, c.version); err != nil {
 		return err
 	}
@@ -66,7 +92,7 @@ func (c *cli) cmdDesktopLink(args []string) error {
 		}
 		go func() {
 			defer st.Close()
-			conn, err := dialDesktopServer(dir, port)
+			conn, err := dial()
 			if err != nil {
 				// The stream closing unanswered tells the app.
 				return

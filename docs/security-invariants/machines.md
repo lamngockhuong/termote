@@ -88,7 +88,9 @@ Part of the [security invariants](README.md): other Termote servers reached over
   not a greeting. It then runs a yamux session (`github.com/hashicorp/yamux`, pinned in `go.mod`, its
   log silenced) on stdin/stdout: the app opens streams, and each is joined (`joinConn`, the bridge's
   copy loop, half-close included) to a new connection to the desktop socket, dialled with the same
-  owner check; a failed dial closes that stream only. The link ends when the app's session ends. It
+  owner check; a failed dial reads the saved config again and, when its port changed (a restart on
+  another port), dials that port's desktop socket with the same check and keeps that port for the
+  next streams; otherwise, or when that dial fails too, it closes that stream only. The link ends when the app's session ends. It
   runs nothing else and reads no command from the app. The socket signs nobody in, so the link gives
   a caller nothing it could not get from TCP on loopback; through `wsl.exe` it runs as the WSL user,
   who owns that server
