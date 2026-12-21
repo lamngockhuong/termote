@@ -513,6 +513,52 @@ describe('PromptForm', () => {
   })
 
   describe('as tabs (a Claude Code question held for its hook)', () => {
+    it('holds a question under the tabs only while it leaves its answers room', () => {
+      // The question's height, and the box its answers scroll in
+      let questionHeight = 60
+      const observers: (() => void)[] = []
+      class FakeResizeObserver {
+        constructor(private cb: () => void) {
+          observers.push(() => this.cb())
+        }
+        observe() {}
+        disconnect() {}
+      }
+      vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+      const heights = vi
+        .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return this.id.endsWith('-question') ? questionHeight : 0
+        })
+      const boxHeight = vi
+        .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return this.dataset.box === '' ? 400 : 0
+        })
+      try {
+        render(
+          <div data-box="" style={{ overflowY: 'auto' }}>
+            <PromptForm fields={[question]} busy={false} tabs onSend={onSend} />
+          </div>,
+        )
+        const heading = () =>
+          screen.getByRole('group', { name: /Which color/ }).firstElementChild
+        // Short: held over the answers scrolled under it
+        expect(heading()).toHaveClass('sticky')
+        // As tall as most of the box (a long question on a phone): it
+        // scrolls with its answers rather than covering them
+        questionHeight = 300
+        act(() => {
+          for (const o of observers) o()
+        })
+        expect(heading()).not.toHaveClass('sticky')
+      } finally {
+        heights.mockRestore()
+        boxHeight.mockRestore()
+        vi.unstubAllGlobals()
+      }
+    })
+
     const fields: PromptField[] = [
       {
         key: 'q0',
