@@ -143,6 +143,23 @@ try {
     $out = Invoke-Shim $Launchers[0] $cshim @("version")
     Write-TestResult "Rebuilds when a source is newer" (($out -join " ") -match "Building")
 
+    # Several commands at once on a stale binary (the desktop app runs a few
+    # together): one builds, the others wait for it, and all of them run.
+    # Times in the past: a build must leave the binary newer than its source.
+    (Get-Item (Join-Path $server "main.go")).LastWriteTime = (Get-Date).AddMinutes(-5)
+    (Get-Item (Join-Path $server "termote-dev.exe")).LastWriteTime = (Get-Date).AddMinutes(-10)
+    $procs = 1..4 | ForEach-Object {
+        Start-Process -FilePath $Launchers[0] -NoNewWindow -PassThru `
+            -ArgumentList @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$cshim`"", "version") `
+            -RedirectStandardOutput (Join-Path $Tmp "par$_.out") -RedirectStandardError (Join-Path $Tmp "par$_.err")
+    }
+    $procs | Wait-Process
+    $outs = 1..4 | ForEach-Object { , @(Get-Content (Join-Path $Tmp "par$_.out")) }
+    $ran = @($outs | Where-Object { (Get-PassedArgs $_) -eq "version" }).Count
+    Test-Equal "Concurrent runs on a stale binary all run" "4" "$ran"
+    $builds = @($outs | ForEach-Object { $_ } | Where-Object { $_ -match "Building Termote" }).Count
+    Test-Equal "Concurrent runs build once" "1" "$builds"
+
     # A newer PWA build is copied into webui\dist; stale files go, .gitkeep stays.
     New-Item -ItemType File -Path (Join-Path $embed "old-asset.js") -Force | Out-Null
     $pwaBuild = Join-Path $checkout "pwa/dist"

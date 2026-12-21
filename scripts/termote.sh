@@ -34,8 +34,19 @@ if [[ -f "$pwa/package.json" && ! -f "$pwa/dist/index.html" ]]; then
 fi
 
 # Rebuild when a Go source or the PWA build is newer than the binary.
-if [[ ! -x "$bin" || -n "$(find "$api" "$api/webui" -maxdepth 1 \( -name '*.go' -o -name 'go.mod' -o -name 'go.sum' \) -newer "$bin" | head -n 1)" ||
-    ( -f "$pwa/dist/index.html" && "$pwa/dist/index.html" -nt "$bin" ) ]]; then
+stale() {
+    [[ ! -x "$bin" || -n "$(find "$api" "$api/webui" -maxdepth 1 \( -name '*.go' -o -name 'go.mod' -o -name 'go.sum' \) -newer "$bin" | head -n 1)" ||
+        ( -f "$pwa/dist/index.html" && "$pwa/dist/index.html" -nt "$bin" ) ]]
+}
+# One build at a time (the desktop app runs several commands at once, and
+# builds racing over webui/dist and the binary all fail); the others wait,
+# then run what it built. A lock left by a killed build is taken after 5 min.
+lock="$api/.termote-dev.lock" locked=
+if stale; then
+    for _ in $(seq 1500); do mkdir "$lock" 2>/dev/null && break; sleep 0.2; done
+    locked=1 && trap 'rmdir "$lock" 2>/dev/null' EXIT
+fi
+if [[ -n "$locked" ]] && stale; then
     if command -v go >/dev/null 2>&1; then
         info "Building Termote..."
         if [[ -f "$pwa/dist/index.html" ]]; then
@@ -50,4 +61,5 @@ if [[ ! -x "$bin" || -n "$(find "$api" "$api/webui" -maxdepth 1 \( -name '*.go' 
     fi
 fi
 
+[[ -z "$locked" ]] || { rmdir "$lock" 2>/dev/null || true; trap - EXIT; }
 exec "$bin" "$@"

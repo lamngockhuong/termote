@@ -70,7 +70,7 @@ test_syntax() {
     if bash -n "$SHIM"; then pass "termote.sh syntax valid"; else fail "syntax" "valid" "error"; fi
     local lines
     lines=$(wc -l <"$SHIM" | tr -d ' ')
-    if [[ "$lines" -le 60 ]]; then pass "termote.sh is $lines lines (<= 60)"; else fail "shim size" "<= 60 lines" "$lines"; fi
+    if [[ "$lines" -le 70 ]]; then pass "termote.sh is $lines lines (<= 70)"; else fail "shim size" "<= 70 lines" "$lines"; fi
     if grep -qiE 'ttyd|docker|podman|tailscale|openssl' "$SHIM"; then
         fail "no install logic" "none" "$(grep -iE 'ttyd|docker|podman|tailscale|openssl' "$SHIM" | head -1)"
     else
@@ -156,6 +156,20 @@ test_checkout() {
     touch "$dir/server/main.go"
     "$dir/scripts/termote.sh" version >/dev/null 2>"$TMP/build.err"
     if grep -q "Building" "$TMP/build.err"; then pass "rebuilds when a source is newer"; else fail "stale binary" "rebuild" "no rebuild"; fi
+
+    # Several commands at once on a stale binary (the desktop app runs a few
+    # together): one builds, the others wait for it, and all of them run.
+    sleep 1
+    touch "$dir/server/main.go"
+    local i failed=0
+    for i in 1 2 3 4; do
+        "$dir/scripts/termote.sh" version >"$TMP/par$i.out" 2>"$TMP/par$i.err" &
+    done
+    wait
+    for i in 1 2 3 4; do [[ "$(args_of "$(cat "$TMP/par$i.out")")" == version ]] || failed=$((failed + 1)); done
+    check "concurrent runs on a stale binary all run" "0" "$failed"
+    check "concurrent runs build once" "1" "$(cat "$TMP"/par*.err | grep -c "Building Termote")"
+    check "build lock released" "absent" "$([[ -e "$dir/server/.termote-dev.lock" ]] && echo present || echo absent)"
 
     # A newer PWA build is copied into server/webui/dist and embedded; the
     # previous copy (stale hashed assets) is removed, .gitkeep kept.

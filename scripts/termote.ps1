@@ -46,12 +46,21 @@ if ((Test-Path (Join-Path $pwa 'package.json')) -and -not (Test-Path $pwaIndex))
 $newest = Get-ChildItem $api, (Join-Path $api 'webui') -File |
     Where-Object { $_.Extension -eq '.go' -or $_.Name -in @('go.mod', 'go.sum') } |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
-$stale = -not (Test-Path $bin)
-if (-not $stale) {
+function Test-Stale {
+    if (-not (Test-Path $bin)) { return $true }
     $built = (Get-Item $bin).LastWriteTime
-    $stale = ($newest.LastWriteTime -gt $built) -or ((Test-Path $pwaIndex) -and (Get-Item $pwaIndex).LastWriteTime -gt $built)
+    ($newest.LastWriteTime -gt $built) -or ((Test-Path $pwaIndex) -and (Get-Item $pwaIndex).LastWriteTime -gt $built)
 }
-if ($stale) {
+# One build at a time (the desktop app runs several commands at once, and
+# builds racing over webui\dist and the binary all fail); the others wait,
+# then run what it built. Windows releases the mutex of a killed build.
+$mutex = $null
+if (Test-Stale) {
+    $key = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($api.ToLowerInvariant()))) -replace '-'
+    $mutex = [Threading.Mutex]::new($false, "Local\termote-dev-build-$key")
+    try { [void]$mutex.WaitOne() } catch [Threading.AbandonedMutexException] { }
+}
+if ($mutex -and (Test-Stale)) {
     if (Get-Command go -ErrorAction SilentlyContinue) {
         Write-Host "[INFO] Building Termote..." -ForegroundColor Green
         if (Test-Path $pwaIndex) {
@@ -70,6 +79,8 @@ if ($stale) {
         Stop-WithError "Go is required to build Termote in a checkout: https://go.dev/dl/"
     }
 }
+
+if ($mutex) { $mutex.ReleaseMutex(); $mutex.Dispose() }
 
 $goArgs = @($args)
 # A blocked binary (Defender, AppLocker) raises no exit code; never report success.
