@@ -201,8 +201,8 @@ The trigger keeps a title, its repository (read from the workspace the user pick
 authors, the base branch, whether drafts count (off), whether a new head makes another round (on), how long the
 head must stay quiet before that (10 minutes), how many rounds at most (5), and the template: the prompt and the
 run, as a schedule's (the agent's kind and mode, a worktree branch and whether it runs the workspace's setup)
-(`server/pr_trigger_store.go:70`, `:286`). The mode is never `bypass`, nor OpenCode's `auto`, which approves
-whatever its config does not deny: the agent reads other people's text (`server/pr_trigger_store.go:304`,
+(`server/pr_trigger_store.go:70`, `:290`). The mode is never `bypass`, nor OpenCode's `auto`, which approves
+whatever its config does not deny: the agent reads other people's text (`server/pr_trigger_store.go:308`,
 checked again at each start, `server/job_run.go:397`). The setup is off unless the form asks for it, since it may
 copy secrets such as a `.env` file where the agent reads that text. The base is required; the form offers the
 GitHub repository's default branch, read with gh (`GET /api/mux/pr-triggers/default-base`,
@@ -210,7 +210,7 @@ GitHub repository's default branch, read with gh (`GET /api/mux/pr-triggers/defa
 GitHub logins; the server reads each one's numeric id when the trigger is saved and matches pull requests by that
 id only, so a login someone else takes later never matches (`server/pr_trigger_routes.go:248`). A bot counts only
 when named. Saving approves the trigger, as a schedule (`server/pr_trigger_routes.go:152`); removing an author
-leaves that author's jobs still to do unapproved (`server/pr_trigger_store.go:213`). Changing the base forgets
+leaves that author's jobs still to do unapproved (`server/pr_trigger_store.go:217`). Changing the base forgets
 the pull requests read so far, and only those opened after the change count. The form warns, whatever the mode,
 that the agent reads the pull request and its comments, which people outside the team can write; that it runs
 the author's code when what it runs checks out the pull request or runs a test or a build; that the setup may
@@ -251,8 +251,8 @@ Every 30 seconds the loop reads, for each trigger whose turn came, the repositor
 every read). It keeps only numbers, commits, the base branch, the draft flag and the author's id and login
 (`server/pr_trigger_gh.go:23`). A pull request opened after the trigger was saved by one of its authors into its
 base makes a job, the `opened` event; one into another base is left out, logged once
-(`server/pr_trigger.go:415`). The round is marked made only once its job follows the pull request
-(`server/pr_trigger.go:480`). Its head moved since its last round makes the `head` event, round k, once the head
+(`server/pr_trigger.go:432`). The round is marked made only once its job follows the pull request
+(`server/pr_trigger.go:510`). Its head moved since its last round makes the `head` event, round k, once the head
 was quiet for the trigger's minutes, the round before is over (its job in review or finished, or its agent at
 rest: gone, or idle with nothing left in the background), and fewer than the maximum rounds ran. A job waits for
 a workspace open on the repository; a server stopped in between makes the same job when it starts again.
@@ -261,9 +261,11 @@ A job still waiting to start that the trigger no longer approves (the trigger ch
 request closed) is ended, `abandoned`, and its round is over: the next head makes the next round
 (`server/pr_trigger.go:215`). A pull request turned back to a draft, with drafts left out, holds its waiting job
 instead, while the rest of its approval holds: unapproved while it is a draft, it starts once the pull request
-is ready (`server/pr_trigger.go:234`). A pull request moved to another base ends its waiting job the same way.
+is ready (`server/pr_trigger.go:234`). A pull request moved to another base ends its waiting job the same way. One ready again at another head
+than its waiting job's (pushed while a draft) ends that job instead, and the new head makes the next round once
+quiet, even with further rounds turned off.
 A pull request no longer open is forgotten; when the list is cut at 100, only those newer than its oldest are
-known closed, and at most 200 are kept (`server/pr_trigger.go:383`).
+known closed, and at most 200 are kept (`server/pr_trigger.go:400`).
 
 ### Where it runs
 

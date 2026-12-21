@@ -131,6 +131,10 @@ type prTriggerPR struct {
 	Made     bool      `json:"made,omitempty"`
 	SeenHead string    `json:"seenHead,omitempty"`
 	SeenAt   time.Time `json:"seenAt,omitempty"`
+	// Stale: the pull request was ready again at another head than its
+	// waiting job's: the job no longer starts, and the head the pull
+	// request is ready at makes the next round once it has ended.
+	Stale bool `json:"stale,omitempty"`
 	// SeenBase: the base the latest read showed (empty: the round's own,
 	// Base). A pull request moved to another base leaves its waiting job
 	// unapproved.
@@ -207,8 +211,8 @@ func (p prTriggerTemplates) runTemplate(id string) (runTemplate, bool) {
 }
 
 // runParamsOK: the trigger is on, the pull request still open with this
-// job its latest round, not a draft as last read unless the trigger takes
-// drafts, into the trigger's base when made and as last read, its values
+// job its latest round and not ready again at another head (Stale), not a
+// draft as last read unless the trigger takes drafts, into the trigger's base when made and as last read, its values
 // ones the variables take, and its author still one the trigger takes.
 func (p prTriggerTemplates) runParamsOK(id string, rp runParams) bool {
 	t, ok := p.s.trigger(id)
@@ -216,7 +220,7 @@ func (p prTriggerTemplates) runParamsOK(id string, rp runParams) bool {
 		return false
 	}
 	st := t.PRs[rp.PR]
-	return st != nil && st.Job == rp.Job && (t.Drafts || !st.Draft || p.draftOK) && rp.Base == t.Base &&
+	return st != nil && st.Job == rp.Job && !st.Stale && (t.Drafts || !st.Draft || p.draftOK) && rp.Base == t.Base &&
 		st.seenBase() == t.Base && prRunValuesOK(rp) &&
 		t.takes(ghHostOf(rp.GHRepo), rp.Author)
 }

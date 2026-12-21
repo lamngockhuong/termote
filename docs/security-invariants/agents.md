@@ -2246,7 +2246,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     before over (its job in review, finished, removed, or its agent at rest or gone) and fewer than `maxRounds`
     (1 to 20, default 5) rounds; the count stays with the pull request while it is open, whether its jobs are
     removed or not. A round whose job the server ended before it started is over: the next head makes the next
-    round, never the same one again. A read whose trigger was moved to another checkout since records nothing.
+    round, never the same one again. A pull request ready again at another head than its waiting job's (pushed
+    while a draft the trigger leaves out) marks the round `stale`: `runParamsOK` no longer approves its job,
+    which the next round ends, and once it has ended that head makes the next round whatever `rereview` and
+    `maxRounds` say, at most 20 (`prRoundsMost`), after the quiet time. A read whose trigger was moved to another checkout since records nothing.
     A list shorter than 100 forgets the pull requests no longer open; a full one only those newer than its
     oldest, and keeps at most 200 (`prForgetClosed`). Each round is a new job, recorded first by id under
     `schedules.lock`, then made (`createDerived`), its pull request pinned to it, then marked made, as a

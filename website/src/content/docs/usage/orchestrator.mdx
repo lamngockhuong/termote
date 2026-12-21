@@ -304,7 +304,7 @@ read with your `gh`), the base branch (the repository's default one is offered),
 the prompt and the run. A pull request into another branch is left out. Termote reads each login's account
 when you save and matches pull requests by that account only; a bot counts only when you name it. Drafts are
 left out unless you turn them on; a job waiting on a pull request turned back to a draft waits until it is
-ready again. A new head gets another round once it has stayed quiet for 10 minutes and the round before is
+ready again, and if new commits were pushed meanwhile, that job ends and the new head gets a round of its own. A new head gets another round once it has stayed quiet for 10 minutes and the round before is
 over, at most 5 rounds (you can turn these further rounds off, and change both numbers). Saving approves the
 trigger, so only a browser signed in to this server can.
 

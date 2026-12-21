@@ -306,28 +306,45 @@ func prRoundUnstarted(j job) bool {
 	return j.State == "todo" && j.Agent == nil && !j.leasing() && j.Worktree == nil
 }
 
-// prRoundsOver tells, for each job of trigger id in the ledger, whether
-// its round is over: the job in review or finished, or its agent at rest
-// (idle, nothing left in the background) or gone. A job not in the ledger (removed) is over too.
-func (a *agentAPI) prRoundsOver(snap Snapshot, jobs []job, id string) func(string) bool {
+// prRoundState is where a round's job is.
+type prRoundState int
+
+const (
+	// prRoundOver: the job in review or finished, or its agent at rest
+	// (idle, nothing left in the background) or gone; a job not in the
+	// ledger (removed) too.
+	prRoundOver prRoundState = iota
+	// prRoundWaiting: the job waits to start (prRoundUnstarted).
+	prRoundWaiting
+	// prRoundRunning: anything else, its agent working.
+	prRoundRunning
+)
+
+// prRoundsOver tells, for each job of trigger id in the ledger, where its
+// round is (prRoundState).
+func (a *agentAPI) prRoundsOver(snap Snapshot, jobs []job, id string) func(string) prRoundState {
 	by := prTriggerSource + ":" + id
-	over := map[string]bool{}
+	state := map[string]prRoundState{}
 	for _, j := range jobs {
 		if j.CreatedBy != by {
 			continue
 		}
 		switch {
 		case j.State == "review" || jobFinished(j.State):
-			over[j.ID] = true
-		case j.State == "active":
-			over[j.ID] = !j.leasing() && prAgentAtRest(a.jobLiveIn(snap, j))
+			state[j.ID] = prRoundOver
+		case prRoundUnstarted(j):
+			state[j.ID] = prRoundWaiting
+		case j.State == "active" && !j.leasing() && prAgentAtRest(a.jobLiveIn(snap, j)):
+			state[j.ID] = prRoundOver
 		default:
-			over[j.ID] = false
+			state[j.ID] = prRoundRunning
 		}
 	}
-	return func(jobID string) bool {
-		o, ok := over[jobID]
-		return !ok || o
+	return func(jobID string) prRoundState {
+		if s, ok := state[jobID]; ok {
+			return s
+		}
+		return prRoundOver
 	}
 }
 
@@ -339,7 +356,7 @@ func prAgentAtRest(live jobLive) bool {
 }
 
 // pollPRTrigger reads t's pull requests and records what they decide.
-func (a *agentAPI) pollPRTrigger(ctx context.Context, t prTrigger, now time.Time, over func(string) bool) {
+func (a *agentAPI) pollPRTrigger(ctx context.Context, t prTrigger, now time.Time, round func(string) prRoundState) {
 	gr, err := a.ci.issueRepo(ctx, t.Repo)
 	var prs []ghRepoPR
 	if err == nil {
@@ -365,7 +382,7 @@ func (a *agentAPI) pollPRTrigger(ctx context.Context, t prTrigger, now time.Time
 			cur.PRs, cur.Since = nil, now
 		}
 		cur.Error, cur.GHRepo = "", gr.String()
-		decidePRRounds(cur, prs, over, now, a.prTriggers.prSkipped)
+		decidePRRounds(cur, prs, round, now, a.prTriggers.prSkipped)
 		return nil
 	})
 	if uerr != nil && !errors.Is(uerr, errNoChange) {
@@ -412,7 +429,7 @@ func prForgetClosed(tracked map[int]*prTriggerPR, prs []ghRepoPR) {
 // now, recording the rounds due (not made yet). skipped hears of each pull
 // request that would make a round but does not: another base, or values the
 // variables do not take.
-func decidePRRounds(t *prTrigger, prs []ghRepoPR, over func(string) bool, now time.Time,
+func decidePRRounds(t *prTrigger, prs []ghRepoPR, round func(string) prRoundState, now time.Time,
 	skipped func(id string, n int, why, key string)) {
 	host := ghHostOf(t.GHRepo)
 	if t.PRs == nil {
@@ -428,6 +445,12 @@ func decidePRRounds(t *prTrigger, prs []ghRepoPR, over func(string) bool, now ti
 		takes := t.takes(host, pr.UserID) && (t.Drafts || !pr.Draft)
 		st := t.PRs[pr.Number]
 		if st != nil {
+			if st.Draft && !pr.Draft && !t.Drafts && st.Made && pr.HeadSHA != st.Head && round(st.Job) == prRoundWaiting {
+				// Ready again at another head than its waiting job's: that
+				// job no longer starts (runParamsOK), and once it has
+				// ended the head makes the next round.
+				st.Stale = true
+			}
 			st.Draft, st.SeenBase = pr.Draft, pr.Base
 			if st.SeenHead != pr.HeadSHA {
 				st.SeenHead, st.SeenAt = pr.HeadSHA, now
@@ -442,8 +465,15 @@ func decidePRRounds(t *prTrigger, prs []ghRepoPR, over func(string) bool, now ti
 				continue
 			}
 			next = prTriggerPR{Event: prEventOpened, Round: 1, SeenHead: pr.HeadSHA, SeenAt: now}
+		case st.Stale:
+			// Its round never ran: the next one is made whatever rereview
+			// and maxRounds say, once that job ended and the head is quiet.
+			if st.Round >= prRoundsMost || now.Sub(st.SeenAt) < quiet || round(st.Job) != prRoundOver {
+				continue
+			}
+			next = prTriggerPR{Event: prEventHead, Round: st.Round + 1, SeenHead: pr.HeadSHA, SeenAt: st.SeenAt}
 		case !st.Made || !t.Rereview || pr.HeadSHA == st.Head || st.Round >= t.MaxRounds || now.Sub(st.SeenAt) < quiet ||
-			!over(st.Job):
+			round(st.Job) != prRoundOver:
 			continue
 		default:
 			next = prTriggerPR{Event: prEventHead, Round: st.Round + 1, SeenHead: pr.HeadSHA, SeenAt: st.SeenAt}

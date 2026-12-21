@@ -495,6 +495,50 @@ func TestPRTriggerDraftHoldsRound(t *testing.T) {
 	}
 }
 
+// A pull request ready again at another head than its waiting job's ends
+// that job; the new head makes the next round, even with rereview off.
+func TestPRTriggerDraftNewHeadMakesRound(t *testing.T) {
+	pt := newPRTriggerTest(t)
+	at := pt.clock
+	id := pt.addTrigger(map[string]any{"quietMinutes": 5, "maxRounds": 1, "rereview": false})["id"].(string)
+	pt.prs(openPR(7, at.Add(time.Minute), hexOf("a")))
+	pt.pollAt(at.Add(2 * time.Minute))
+	j1 := pt.triggerJobs(id)[0]
+	draft := openPR(7, at.Add(time.Minute), hexOf("b"))
+	draft.Draft = true
+	pt.prs(draft)
+	pt.pollAt(at.Add(3 * time.Minute))
+	pt.pollAt(at.Add(4 * time.Minute))
+	if got := pt.stored(j1.ID); got.State != "todo" {
+		t.Fatalf("while a draft: %s", got.State)
+	}
+	// Ready at the head pushed while a draft
+	pt.prs(openPR(7, at.Add(time.Minute), hexOf("b")))
+	pt.pollAt(at.Add(5 * time.Minute))
+	if got := pt.stored(j1.ID); pt.agent.dispatchApproved(got) {
+		t.Fatal("the job of the old head still approved")
+	}
+	pt.pollAt(at.Add(6 * time.Minute))
+	if got := pt.stored(j1.ID); got.State != "abandoned" {
+		t.Fatalf("old head's job: %s", got.State)
+	}
+	// Quiet since the push (3 min), then the new round
+	pt.pollAt(at.Add(9 * time.Minute))
+	jobs := pt.triggerJobs(id)
+	if len(jobs) != 2 {
+		t.Fatalf("jobs %d", len(jobs))
+	}
+	j2 := jobs[0]
+	if j2.ID == j1.ID {
+		j2 = jobs[1]
+	}
+	if !strings.Contains(j2.Title, "(round 2)") || j2.Run.ApprovedFrom.Params.Head != hexOf("b") ||
+		!pt.agent.dispatchApproved(pt.stored(j2.ID)) {
+		t.Errorf("new round %q %+v", j2.Title, j2.Run.ApprovedFrom.Params)
+	}
+	// Ready at the same head as its job: that job stays (TestPRTriggerDraftHoldsRound)
+}
+
 // A waiting job held by its draft still ends when its trigger is turned
 // off: the hold covers the draft only.
 func TestPRTriggerDraftHoldEndsWhenOff(t *testing.T) {
@@ -554,7 +598,7 @@ func TestDecidePRRounds(t *testing.T) {
 		Since: now.Add(-time.Hour), Rereview: true, QuietMinutes: 1, MaxRounds: 3}
 	var skips []string
 	skipped := func(id string, n int, why, key string) { skips = append(skips, fmt.Sprintf("%d %s", n, why)) }
-	all := func(string) bool { return true }
+	all := func(string) prRoundState { return prRoundOver }
 	pr := func(n int, head string) ghRepoPR {
 		return ghRepoPR{Number: n, Created: now, HeadSHA: head, Base: "main", UserID: 1, Login: "alice"}
 	}
