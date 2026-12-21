@@ -219,6 +219,14 @@ jobs:
           path: server/termote-linux-amd64
           retention-days: 7
 
+  # macos-latest is an arm64 runner, and GitHub's arm64 macOS pool sometimes
+  # has no room: the job then waits in the queue and ends "cancelled" after
+  # 15-30 minutes with no step run and no log. Its annotation says "The job
+  # was not acquired by Runner of type hosted even after multiple attempts"
+  # and the jobs API gives runner_id 0. That is GitHub's capacity, not a test
+  # that hung (a hang fails the Test step with go test's goroutine dump), and
+  # timeout-minutes would not change it: it counts from when a runner takes
+  # the job. Rerun the job; test-install-macos ends the same way.
   go-test:
     name: Go Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -1543,7 +1551,8 @@ jobs:
       - name: Run website install check tests
         run: ./tests/test-check-site-installs.sh
 
-  # install.sh is POSIX sh; macOS has BSD tools and shasum.
+  # install.sh is POSIX sh; macOS has BSD tools and shasum. Cancelled with no
+  # step run: no arm64 macOS runner took the job (see go-test).
   test-install-macos:
     name: Test installer (macOS)
     runs-on: macos-latest
