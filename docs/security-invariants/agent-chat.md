@@ -354,12 +354,14 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   the route never answers 204 for it. With no activity read at all (Claude Code 2.1.353 draws no
   line under a reply it streams, and an idle screen after a short turn draws none either), it sends
   the key only while the status says `working` and the reply right over the input box
-  (`claudeWritingLineless`) grows between that capture and a second one `agentStreamWait` (800 ms)
-  later, or the second shows the working line (`claudeReplyGrowing`). Growing is text added at its
-  end (`replyGrew`: the last 64 characters of the first, without whitespace, box drawing or the `…`
-  of a cut head, are no longer the end of the second, and the two do not hold the same characters
-  in another order), never a change of rows: a reply rewrapped by a resized pane, scrolled, cut
-  shorter under a taller input box, or a table redrawn with its cells wrapped otherwise sends nothing.
+  (`claudeReplyLineless`, the same block without the Chat view's byte cap) grows between that capture
+  and a second one `agentStreamWait` (800 ms) later, or the second shows the working line
+  (`claudeReplyGrowing`). Growing is text added (`replyGrew`, on the text without whitespace, box
+  drawing or the `…` of a cut head): the second starts with all of the first and is longer, or the
+  last 64 characters of the first are no longer the end of the second, unless both end in a table
+  holding the same characters after the same text. Never a change of rows: a reply rewrapped by a
+  resized pane, scrolled, cut shorter under a taller input box, or a table redrawn with its cells
+  wrapped otherwise sends nothing.
   A reply standing still or only moved, a dialog on the second capture (`agent_blocked`) or anything else sends nothing, so a status that
   has not caught up with a turn's end never makes it answer 204; the session is read once more right before
   the key (`sameAgent`: same process, start time and session, else `session_changed`). A pane takes

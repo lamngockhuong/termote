@@ -124,6 +124,18 @@ func claudeWritingLineless(above []screenLine) string {
 // messages queued under it passed over, the block up to the row at column 0
 // that heads it, or its tail with the head scrolled off.
 func writingOver(above []screenLine, end int) string {
+	return clipWritingStart(writingTextOver(above, end), claudeWritingMaxBytes)
+}
+
+// claudeReplyLineless is claudeWritingLineless without its byte cap: the
+// interrupt route compares two captures of a reply, and a cap that slides
+// with every byte streamed would hide where the reply ends.
+func claudeReplyLineless(above []screenLine) string {
+	return writingTextOver(above, len(above))
+}
+
+// writingTextOver is writingOver's text before the byte cap.
+func writingTextOver(above []screenLine, end int) string {
 	// The messages queued under the block: read over
 	if h := queueHintOver(above, end); h >= 0 {
 		if out, top := claudeQueueOver(above, h); len(out) > 0 {
@@ -177,7 +189,7 @@ func writingOver(above []screenLine, end int) string {
 	if cut {
 		text = "…" + text
 	}
-	return clipWritingStart(text, claudeWritingMaxBytes)
+	return text
 }
 
 // toolHead: a block's head (its marker cut) that is a tool call's, a folded

@@ -195,7 +195,7 @@ func claudeReplyGrowing(ctx context.Context, wr agentWriter, s AgentSession, sc 
 	if s.Status != "working" || len(sc.lineless) == 0 {
 		return errAgentNoTurn
 	}
-	first := claudeWritingLineless(aboveRecap(sc.lineless))
+	first := claudeReplyLineless(aboveRecap(sc.lineless))
 	if first == "" {
 		return errAgentNoTurn
 	}
@@ -219,7 +219,7 @@ func claudeReplyGrowing(ctx context.Context, wr agentWriter, s AgentSession, sc 
 	case again.activity != nil || len(again.lineless) == 0:
 		return errAgentNoTurn
 	}
-	if next := claudeWritingLineless(aboveRecap(again.lineless)); next == "" || !replyGrew(first, next) {
+	if next := claudeReplyLineless(aboveRecap(again.lineless)); next == "" || !replyGrew(first, next) {
 		return errAgentNoTurn
 	}
 	return nil
@@ -228,23 +228,46 @@ func claudeReplyGrowing(ctx context.Context, wr agentWriter, s AgentSession, sc 
 // replyEndRunes is how much of a reply's end replyGrew compares.
 const replyEndRunes = 64
 
-// replyGrew says whether the reply next (the second capture) ends past where
-// first ended: streaming adds text at the end, so the end of first is no
-// longer the end of next. A reply that only moved keeps its end: rewrapped
-// at another width (a resized pane), scrolled, or cut to a shorter tail
-// under a taller input box, or a table redrawn with its cells wrapped
-// otherwise. Only the text counts, never its rows: spaces, line breaks,
-// table borders and the "…" of a cut head are left out.
+// replyGrew says whether the reply next (the second capture) grew past
+// first: streaming adds text at the end. Only the text counts, never its
+// rows (replyText): a reply that only moved, rewrapped at another width (a
+// resized pane), scrolled, or cut to a shorter tail under a taller input
+// box, keeps its end, and a table redrawn with its cells wrapped otherwise
+// keeps its characters.
 func replyGrew(first, next string) bool {
 	a, b := replyText(first), replyText(next)
-	// The shorter end of the two: a tail cut shorter still ends the same.
-	n := min(len(a), len(b), replyEndRunes)
-	if slices.Equal(a[len(a)-n:], b[len(b)-n:]) {
+	if len(b) > len(a) && slices.Equal(b[:len(a)], a) {
+		return true // text added after all of first, whatever it repeats
+	}
+	if sameEnd(a, b) {
 		return false
 	}
-	// The same characters in another order: a table whose cells wrap
-	// differently at another width. Streaming adds characters.
-	return !sameRunes(a, b)
+	// A table at the end of both, redrawn with other cell wraps: the same
+	// characters in another order, after the same text.
+	headA, tableA := splitTrailingTable(first)
+	headB, tableB := splitTrailingTable(next)
+	if len(tableA) == 0 || len(tableB) == 0 {
+		return true
+	}
+	return !sameRunes(replyText(tableA), replyText(tableB)) || !sameEnd(replyText(headA), replyText(headB))
+}
+
+// sameEnd: a and b end with the same replyEndRunes runes, or the shorter
+// of them: a tail cut shorter still ends the same.
+func sameEnd(a, b []rune) bool {
+	n := min(len(a), len(b), replyEndRunes)
+	return slices.Equal(a[len(a)-n:], b[len(b)-n:])
+}
+
+// splitTrailingTable cuts s's last table off it: the rows at its end, blank
+// ones past over, that draw a table's cells or borders.
+func splitTrailingTable(s string) (head, table string) {
+	rows := strings.Split(strings.TrimRight(s, " \n"), "\n")
+	i := len(rows)
+	for i > 0 && strings.ContainsAny(rows[i-1], "│┃┌┐└┘├┤┬┴┼─━") {
+		i--
+	}
+	return strings.Join(rows[:i], "\n"), strings.Join(rows[i:], "\n")
 }
 
 // sameRunes says whether a and b hold the same runes, each as many times.
