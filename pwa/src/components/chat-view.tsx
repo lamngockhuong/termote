@@ -1126,8 +1126,11 @@ function Centered({
       </div>
     )
   }
+  // One column as wide as the view: an auto one grows to the widest line
+  // that never wraps (a recent session's title cut short with an ellipsis
+  // still asks its whole width), pushing the composer off a phone's screen
   return (
-    <div className="grid h-full grid-rows-[1fr_auto_1fr] overflow-y-auto p-6 text-center text-fg-muted">
+    <div className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto_1fr] overflow-y-auto p-6 text-center text-fg-muted">
       <div aria-hidden="true" />
       <div className="flex flex-col items-center gap-3">{children}</div>
       <div className="flex flex-col items-center pt-3">{below}</div>
