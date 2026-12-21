@@ -122,6 +122,14 @@ var (
 // permission or a form (it is then still running), working while it runs a
 // turn, else idle; unknown when the service cannot tell.
 func opencodeStatus(c *opencodeClient, id string) string {
+	status, _ := opencodeStatusOf(c, id)
+	return status
+}
+
+// opencodeStatusOf is opencodeStatus, and whether the service told it all:
+// a running session whose pending requests could not be read reads as
+// working, but not surely.
+func opencodeStatusOf(c *opencodeClient, id string) (string, bool) {
 	active, err := opencodeActive.do("", func() (map[string]bool, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), opencodeTimeout)
 		defer cancel()
@@ -129,10 +137,10 @@ func opencodeStatus(c *opencodeClient, id string) string {
 	})
 	if err != nil {
 		log.Printf("opencode status: %v", err)
-		return "unknown"
+		return "unknown", false
 	}
 	if !active[id] {
-		return "idle"
+		return "idle", true
 	}
 	blocked, err := opencodeBlocked.do(id, func() (bool, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), opencodeTimeout)
@@ -142,12 +150,33 @@ func opencodeStatus(c *opencodeClient, id string) string {
 	})
 	if err != nil {
 		log.Printf("opencode status: %v", err)
-		return "working"
+		return "working", false
 	}
 	if blocked {
-		return "blocked"
+		return "blocked", true
 	}
-	return "working"
+	return "working", true
+}
+
+// herdrOpencodeStatus is the status of an OpenCode pane Herdr reports as
+// status, showing session id: Herdr's blocked only while the service says
+// the session waits on a permission or a form. Herdr 0.9.5 keeps blocked
+// after a turn that failed, with nothing to answer, which would leave the
+// pane waiting on the user (and job finish refusing) while answer finds no
+// dialog. Herdr's status stays when no session is known, the service cannot
+// be reached or cannot tell; its other statuses are kept as they are.
+func herdrOpencodeStatus(status, id string) string {
+	if status != "blocked" || id == "" {
+		return status
+	}
+	c, err := opencodeConnect()
+	if err != nil {
+		return status
+	}
+	if s, sure := opencodeStatusOf(c, id); sure {
+		return s
+	}
+	return status
 }
 
 const (
