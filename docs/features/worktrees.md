@@ -189,8 +189,10 @@ Worktree codes: `unsupported`, `invalid_name`, `invalid_request`, `not_found`, `
 - A pull request trigger's job with a worktree: made from the trigger's base, fetched first into
   `<remote>/<base>` ([job-automation.md](job-automation.md) "Pull request triggers", `server/base_fetch.go`).
   Older builds made review worktrees, detached, under `~/.termote/pr-worktrees`; Termote no longer makes,
-  tears down, sets up or removes them there (`inLegacyPRTrees`): remove that folder by hand, with `git worktree
-  remove` from the main checkout, then `git worktree prune`.
+  tears down, sets up or removes them there (`inLegacyPRTrees`). Remove them by hand: the folder is not a worktree
+  itself, so from each repository list them (`git worktree list`), run `git worktree remove <path>` for each one
+  under it (`--force` when it still holds `TERMOTE_REVIEW.md` or another untracked file), then delete the empty
+  folders left.
 
 ## Known limits
 

@@ -335,8 +335,10 @@ bạn tin, giữ chế độ của agent hẹp nhất mà việc cần, và đ�
 
 Các trigger do bản build trước tạo, loại review trong worktree riêng rồi đăng bản review, bị bỏ khi bạn cập
 nhật: thẻ Plan báo điều đó tới khi bạn đóng thông báo, và các việc của chúng chưa bắt đầu sẽ kết thúc. Hãy tạo
-trigger mới thay chúng. Thư mục `~/.termote/pr-worktrees` chúng để lại thì bạn tự xoá, bằng `git worktree remove`
-trong repository, rồi `git worktree prune`.
+trigger mới thay chúng. Các worktree chúng để lại trong `~/.termote/pr-worktrees` thì bạn tự xoá: trong từng
+repository, `git worktree list` cho thấy những worktree nằm trong thư mục đó; xoá từng cái bằng
+`git worktree remove <đường dẫn>` (thêm `--force` khi trong đó còn file bạn không cần nữa, như
+`TERMOTE_REVIEW.md`), rồi xoá các thư mục rỗng còn lại.
 
 ## Câu hỏi chờ bạn
 

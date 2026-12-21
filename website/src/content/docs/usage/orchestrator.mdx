@@ -334,8 +334,10 @@ unless the job needs it.
 
 Triggers made by an earlier build, which reviewed in a worktree of their own and posted the review, are
 dropped when you update: the Plan says so until you dismiss the note, and their jobs that never started end.
-Make a new trigger in their place. A folder `~/.termote/pr-worktrees` they left is yours to remove, with
-`git worktree remove` from the repository, then `git worktree prune`.
+Make a new trigger in their place. The worktrees they left under `~/.termote/pr-worktrees` are yours to remove:
+in each repository, `git worktree list` shows the ones under that folder; remove each with
+`git worktree remove <path>` (add `--force` when it still holds a file you no longer need, such as
+`TERMOTE_REVIEW.md`), then delete the empty folders left.
 
 ## Questions waiting on you
 
