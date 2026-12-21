@@ -292,7 +292,9 @@ describe('AlertWebhookSection', () => {
       view: { ...saved, reachableLink: false, hasLink: false },
     })
     render(<AlertWebhookSection />)
-    expect(screen.getByText(/The messages carry no link/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/The messages carry no link: no address/),
+    ).toBeInTheDocument()
     expect(
       screen.getByText(/LAN or Tailscale address and save again/),
     ).toBeInTheDocument()

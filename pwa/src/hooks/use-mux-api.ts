@@ -986,8 +986,8 @@ export interface AlertWebhookView {
   link: boolean
   // The links start with an address other devices can open
   reachableLink: boolean
-  // The messages carry a link at all (none when saved only from the
-  // desktop app); an older server leaves it out
+  // The messages carry a link at all (none with link off, or when saved
+  // only from the desktop app); an older server leaves it out
   hasLink?: boolean
   lang?: string
   lastSuccessAt?: string

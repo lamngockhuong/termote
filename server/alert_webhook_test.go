@@ -245,6 +245,10 @@ func TestAlertWebhookLinkBase(t *testing.T) {
 	if a.cfg.LinkBase != "http://192.168.1.4:7680" {
 		t.Fatalf("LAN origin: %q", a.cfg.LinkBase)
 	}
+	off := false
+	if v := mustSave(t, a, webhookInput{Preset: presetNtfy, Link: &off}, "", "http://192.168.1.4:7680"); v.HasLink {
+		t.Fatalf("link off reported a link: %+v", v)
+	}
 }
 
 func TestIsLoopbackHost(t *testing.T) {

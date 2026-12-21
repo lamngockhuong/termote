@@ -1261,7 +1261,7 @@ export default {
   'settings.alertWebhook.unreachable':
     'Link trong tin nhắn chỉ mở được trên máy này. Hãy mở Termote bằng địa chỉ LAN hoặc Tailscale rồi lưu lại.',
   'settings.alertWebhook.noLink':
-    'Tin nhắn sẽ không có link: đích gửi được lưu từ ứng dụng desktop, và địa chỉ của ứng dụng không mở được ở nơi khác. Hãy mở Termote bằng địa chỉ LAN hoặc Tailscale rồi lưu lại.',
+    'Tin nhắn sẽ không có link vì Termote chưa lưu địa chỉ nào để thiết bị khác mở được. Hãy mở Termote bằng địa chỉ LAN hoặc Tailscale rồi lưu lại.',
   'settings.alertWebhook.blocked': 'Cần bạn',
   'settings.alertWebhook.done': 'Khi xong lượt',
   'settings.alertWebhook.jobReview': 'Job chờ xem lại',
