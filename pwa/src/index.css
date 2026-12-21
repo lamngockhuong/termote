@@ -485,6 +485,19 @@ html, body, #root {
   overflow: hidden;
 }
 
+/* Chrome on iOS gives a page no taller than the view only the height the
+   view has with its toolbars shown, even after it folded them away: at
+   height: 100% the page stayed that short, and a bare band was left where
+   the bottom toolbar had been. As tall as the largest view, the page gets
+   the whole view while they are folded and the shown part while they are
+   not; body stays fixed, so nothing scrolls into sight. Only iOS takes
+   -webkit-touch-callout. */
+@supports (-webkit-touch-callout: none) {
+  html {
+    height: 100lvh;
+  }
+}
+
 /* Prevent iOS bounce/overscroll */
 body {
   background-color: var(--tm-bg);

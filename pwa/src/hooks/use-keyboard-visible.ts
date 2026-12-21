@@ -13,9 +13,27 @@ export function useKeyboardVisible() {
     const viewport = window.visualViewport
     if (!viewport) return
 
+    // The tallest the page has been at this width: its height without a
+    // keyboard. Safari keeps innerHeight there with the keyboard up, but
+    // Chrome on iOS shrinks it with the visible part (to the same height
+    // once the page is as tall as 100lvh), so innerHeight alone never told
+    // it open there. Another width (the phone turned) starts again.
+    let tallest = { width: window.innerWidth, height: window.innerHeight }
+    const fullHeight = () => {
+      if (window.innerWidth !== tallest.width) {
+        tallest = { width: window.innerWidth, height: 0 }
+      }
+      tallest.height = Math.max(
+        tallest.height,
+        window.innerHeight,
+        viewport.height,
+      )
+      return tallest.height
+    }
+
     const handleResize = () => {
-      // Keyboard is open when visual viewport height is less than window height
-      const heightDiff = window.innerHeight - viewport.height
+      // Open while the visible part is well short of the page's full height
+      const heightDiff = fullHeight() - viewport.height
       const isKeyboardOpen = heightDiff > 150 // threshold to avoid false positives
       setIsVisible(isKeyboardOpen)
       setKeyboardHeight(isKeyboardOpen ? heightDiff : 0)

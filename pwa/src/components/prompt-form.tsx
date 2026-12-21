@@ -49,6 +49,41 @@ type Draft = Record<string, string | boolean | string[]>
 // 44px for a finger) over the answers scrolled beneath it
 const STUCK_QUESTION =
   'sticky top-9 z-20 bg-surface-raised pt-1 pb-2 ui-terminal:bg-bg pointer-coarse:top-11'
+// A question too tall to hold there scrolls with its answers
+const QUESTION = 'pt-1 pb-2'
+
+// At most this share of the box its answers scroll in may be a question held
+// over them: a long one on a phone would leave its answers a sliver to show
+// through
+const MAX_STUCK_SHARE = 0.4
+
+function scrollBox(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    if (/^(auto|scroll)$/.test(getComputedStyle(p).overflowY)) return p
+  }
+  return null
+}
+
+// Whether the question in ref is short enough to hold under the tabs, as
+// both it and the box around it change size (a tab shown, the screen turned)
+function useStickable() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [fits, setFits] = useState(true)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const box = scrollBox(el)
+    if (!box) return
+    const measure = () =>
+      setFits(el.offsetHeight <= box.clientHeight * MAX_STUCK_SHARE)
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    ro.observe(box)
+    return () => ro.disconnect()
+  }, [])
+  return { ref, fits }
+}
 
 const INPUT =
   'min-h-touch w-full rounded-control border border-border bg-bg px-3 py-2 text-[15px] text-fg focus-visible:border-accent focus-visible:outline-none aria-invalid:border-danger'
@@ -660,6 +695,7 @@ interface FieldProps {
 function FieldBox(props: FieldProps) {
   const { field: f, id, children } = props
   const { t } = useT()
+  const stuck = useStickable()
   const title = visibleUnsafe(f.title || f.key)
   const required = f.required && (
     <span className="text-fg-muted"> ({t('chat.form.requiredMark')})</span>
@@ -713,7 +749,11 @@ function FieldBox(props: FieldProps) {
         aria-describedby={props.describedBy}
       >
         {props.tabs ? (
-          <div id={headingId} className={STUCK_QUESTION}>
+          <div
+            ref={stuck.ref}
+            id={headingId}
+            className={stuck.fits ? STUCK_QUESTION : QUESTION}
+          >
             {heading}
           </div>
         ) : (

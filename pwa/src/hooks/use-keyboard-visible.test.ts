@@ -70,6 +70,54 @@ describe('useKeyboardVisible', () => {
     expect(result.current.viewportHeight).toBe(400)
   })
 
+  it('detects the keyboard where innerHeight shrinks with it (Chrome on iOS)', () => {
+    const { result } = renderHook(() => useKeyboardVisible())
+    const resize = (inner: number, visible: number, top = 0) =>
+      act(() => {
+        Object.defineProperty(window, 'innerHeight', {
+          configurable: true,
+          value: inner,
+        })
+        mockViewport.height = visible
+        mockViewport.offsetTop = top
+        for (const cb of visualViewportListeners.resize) cb()
+      })
+    // The keyboard up: both are the visible part
+    resize(478, 478, 128)
+    expect(result.current.isVisible).toBe(true)
+    expect(result.current.keyboardHeight).toBe(322)
+    expect(result.current.viewportHeight).toBe(478)
+    expect(result.current.viewportOffsetTop).toBe(128)
+    // Down again, with the toolbars shown (a little shorter than before):
+    // no keyboard
+    resize(710, 710)
+    expect(result.current.isVisible).toBe(false)
+    expect(result.current.keyboardHeight).toBe(0)
+  })
+
+  it('measures the page again once its width changes (the phone turned)', () => {
+    const width = window.innerWidth
+    const { result } = renderHook(() => useKeyboardVisible())
+    act(() => {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        value: width + 300,
+      })
+      Object.defineProperty(window, 'innerHeight', {
+        configurable: true,
+        value: 390,
+      })
+      mockViewport.height = 390
+      for (const cb of visualViewportListeners.resize) cb()
+    })
+    // Landscape is not a keyboard: shorter than portrait was
+    expect(result.current.isVisible).toBe(false)
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      value: width,
+    })
+  })
+
   it('detects keyboard closed when height diff <= 150', () => {
     const { result } = renderHook(() => useKeyboardVisible())
 
