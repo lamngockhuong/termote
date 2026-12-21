@@ -198,12 +198,13 @@ func TestWailsTrayMenuWaitsForTheTrayWindow(t *testing.T) {
 // per build or per popup, so a WM_COMMAND still queued for a tray menu the app
 // rebuilt meanwhile (it rebuilds the menu on every refresh) runs no other row
 // (wailsapp/wails#6728). Wails v3.1.0 numbered every build from
-// MenuItemMsgID+1 again.
+// MenuItemMsgID+1 again. Each build takes its IDs in one block, so a radio
+// group's IDs stay consecutive even when the counter goes round.
 func TestWailsMenuCommandIDsNeverRestart(t *testing.T) {
 	requireStillV310(t, "the menu command ID fix")
 	src := linkedWails(t, "popupmenu_windows.go")
-	if !strings.Contains(src, "itemID := nextMenuCommandID()") {
-		t.Error("the linked Wails no longer takes a menu row's command ID from one counter")
+	if !strings.Contains(src, "itemID := p.nextID") || !strings.Contains(src, "reserveMenuCommandIDs(rows)") {
+		t.Error("the linked Wails no longer takes a menu build's command IDs in one block from one counter")
 	}
 	if strings.Contains(src, "currentMenuID = MenuItemMsgID") {
 		t.Error("the linked Wails numbers each menu build from MenuItemMsgID again: a stale command can run another row")
