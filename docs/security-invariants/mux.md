@@ -90,7 +90,10 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   stops early kills it, an exit without `pane_closed` is code -1), never a
   client, and a view-only client's snapshot only peeks (`main` is made only for a full one).
   `SelectTab` and `MoveGroup` are `errUnsupported`, `Caps.Scroll` false (the viewport is shared
-  by every client). New tabs need an attached client (409 `no_client`, upstream #5594); sessions
+  by every client). New tabs need an attached client (409 `no_client`, upstream #5594), and open with
+  `--cwd=<dir>`, one argv element, `dir` the folder `list-panes` reports for the first terminal pane of the
+  session's first tab (`zellijSessionFolder`, absolute only; never a client value), so a new tab opens
+  where the session works, not in Termote's own folder (Zellij's default without `--cwd`); sessions
   of another `contract_version_*` running → 503 `zellij_version_mismatch` before creating.
   Closing a session runs `delete-session --force` (no resurrection entry). Children lose
   `ZELLIJ`, `ZELLIJ_SESSION_NAME`, `ZELLIJ_PANE_ID` (`terminalEnv`); `ZELLIJ_SOCKET_DIR` stays,

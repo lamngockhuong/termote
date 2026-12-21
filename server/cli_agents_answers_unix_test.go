@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -404,6 +405,7 @@ func TestAgentsStartScripted(t *testing.T) {
 	every := agentsStartEvery
 	agentsStartEvery = 5 * time.Millisecond
 	t.Cleanup(func() { agentsStartEvery = every })
+	shortTabWait(t)
 	tc, s := scriptedCLI(t)
 	start := func(args ...string) error {
 		tc.stdout.Reset()
@@ -575,10 +577,72 @@ func startScript(t *testing.T, s *scripted, dir string) *[]string {
 	return &closed
 }
 
+// shortTabWait makes start's wait for a new tab's pane short.
+func shortTabWait(t *testing.T) {
+	t.Helper()
+	wait, every := agentsTabPaneWait, agentsTabPaneEvery
+	agentsTabPaneWait, agentsTabPaneEvery = 200*time.Millisecond, 5*time.Millisecond
+	t.Cleanup(func() { agentsTabPaneWait, agentsTabPaneEvery = wait, every })
+}
+
+// A new tmux window shows the tmux server's folder for a moment before its
+// shell's: start waits for the workspace's folder instead of refusing at the
+// first look.
+func TestAgentsStartWaitsForNewTabFolder(t *testing.T) {
+	every := agentsStartEvery
+	agentsStartEvery = time.Millisecond
+	t.Cleanup(func() { agentsStartEvery = every })
+	shortTabWait(t)
+	tc, s := scriptedCLI(t)
+	closed := startScript(t, s, "/src/w")
+	before := oneAgent("idle")
+	before.Groups[0].Tabs = before.Groups[0].Tabs[:1]
+	before.Groups[0].Tabs[0].Panes[0].Process = &ProcessInfo{Name: "claude", Cwd: "/src/w"}
+	early := oneAgent("idle")
+	early.Groups[0].Tabs[0].Panes[0].Process = &ProcessInfo{Name: "claude", Cwd: "/src/w"}
+	early.Groups[0].Tabs[1].Key = "@7"
+	early.Groups[0].Tabs[1].Panes[0].Process = &ProcessInfo{Name: "bash", Cwd: "/srv/tmux-server"}
+	late := oneAgent("idle")
+	late.Groups[0].Tabs[0].Panes[0].Process = &ProcessInfo{Name: "claude", Cwd: "/src/w"}
+	late.Groups[0].Tabs[1].Key = "@7"
+	late.Groups[0].Tabs[1].Panes[0].Process = &ProcessInfo{Name: "bash", Cwd: "/src/w"}
+	var mu sync.Mutex
+	opened, reads := false, 0
+	s.set("GET /api/mux/snapshot", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch {
+		case !opened:
+			jsonAnswer(before)(w, r)
+		case reads < 3:
+			reads++
+			jsonAnswer(early)(w, r)
+		default:
+			jsonAnswer(late)(w, r)
+		}
+	})
+	s.set("POST /api/mux/tabs", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		opened = true
+		mu.Unlock()
+		answer(http.StatusOK, `{"ok":true,"id":"w:1"}`)(w, r)
+	})
+	s.set("POST /api/mux/panes/%2/agent/start", answer(http.StatusOK, `{"ok":true}`))
+	s.set("GET /api/mux/panes/%2/agent/start", jsonAnswer(map[string]string{"state": startBlocked}))
+	err := tc.dispatch("agents", []string{"start", "--workspace", "w", "--kind", "claude"})
+	if exitCode(err) != agentsExitDialog || strings.Contains(fmt.Sprint(err), "opens in") || len(*closed) != 0 {
+		t.Fatalf("start: %v %s, closed %v", err, tc.stdout, *closed)
+	}
+	if !slices.ContainsFunc(s.posts, func(p string) bool { return strings.Contains(p, "/agent/start") }) {
+		t.Errorf("not started: %v", s.posts)
+	}
+}
+
 func TestAgentsStartChecks(t *testing.T) {
 	every := agentsStartEvery
 	agentsStartEvery = time.Millisecond
 	t.Cleanup(func() { agentsStartEvery = every })
+	shortTabWait(t)
 	tc, s := scriptedCLI(t)
 	start := func(args ...string) error {
 		tc.stdout.Reset()

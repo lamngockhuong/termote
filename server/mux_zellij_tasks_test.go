@@ -134,3 +134,35 @@ func TestZellijRealTaskTab(t *testing.T) {
 	}
 	zellijWaitFor(t, "idle after C-c", func() bool { _, _, idle, _ := m.IdleShell(ctx, tab.Target); return idle })
 }
+
+// A real Zellij: a plain new tab opens where the session's first pane works,
+// not in this process's folder.
+func TestZellijRealNewTabFolder(t *testing.T) {
+	useDefaultShell(t)
+	m := realZellij(t)
+	ctx := t.Context()
+	dir, _ := filepath.EvalSymlinks(t.TempDir())
+	if wd, _ := os.Getwd(); sameDirPath(wd, dir) {
+		t.Fatal("the test runs in the session's folder")
+	}
+	gid, err := m.NewGroup(ctx, "work", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, _ := parseZellijGroupID(gid)
+	userClient(t, session)
+	tabID, err := m.NewTab(ctx, gid, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, id, _ := parseZellijTabID(tabID)
+	zellijWaitFor(t, "the new tab's folder", func() bool {
+		panes, _ := zellijPanes(ctx, session)
+		for _, p := range panes {
+			if !p.IsPlugin && p.TabID == id {
+				return p.Cwd == dir
+			}
+		}
+		return false
+	})
+}

@@ -653,3 +653,45 @@ func TestZellijAutoNamedTabs(t *testing.T) {
 		}
 	}
 }
+
+// A new tab's shell starts where the session's first pane works, not in the
+// folder of this server, which Zellij would take without --cwd.
+func TestZellijNewTabOpensInSessionFolder(t *testing.T) {
+	log := useFakeZellij(t, map[string]string{
+		"list-tabs":    "0\n" + `[{"tab_id":2,"position":1},{"tab_id":0,"position":0}]`,
+		"list-tabs.3":  "0\n" + `[{"tab_id":2,"position":1},{"tab_id":0,"position":0},{"tab_id":5,"position":2}]`,
+		"list-clients": fakeZellijClient,
+		"new-tab":      "0\n5\n",
+		"list-panes": "0\n" + `[{"id":1,"is_plugin":false,"tab_id":2,"pane_cwd":"/other"},` +
+			`{"id":9,"is_plugin":true,"tab_id":0,"pane_cwd":"/plugin"},{"id":4,"is_plugin":false,"tab_id":0,"pane_cwd":"/src/w"},` +
+			`{"id":2,"is_plugin":false,"tab_id":0,"exited":true,"pane_cwd":"/gone"},{"id":3,"is_plugin":false,"tab_id":5}]`,
+	})
+	m := newTestZellijMux()
+	id, err := m.NewTab(t.Context(), zellijGroupID("main"), "two")
+	if err != nil || id != zellijTabID("main", 5) {
+		t.Fatalf("NewTab = %q %v", id, err)
+	}
+	if !strings.Contains(log(), "new-tab --no-focus --name=two --cwd=/src/w") {
+		t.Errorf("argv:\n%s", log())
+	}
+}
+
+func TestZellijSessionFolder(t *testing.T) {
+	tabs := []zellijTabInfo{{TabID: 3, Position: 1}, {TabID: 1, Position: 0}}
+	for _, c := range []struct {
+		panes []zellijPaneInfo
+		want  string
+	}{
+		{nil, ""},
+		// The first tab has no pane reporting a folder: the next tab's.
+		{[]zellijPaneInfo{{ID: 0, TabID: 1}, {ID: 5, TabID: 3, Cwd: "/b"}}, "/b"},
+		// The lowest pane id of the first tab, plugins, exited panes and
+		// relative folders left out.
+		{[]zellijPaneInfo{{ID: 7, TabID: 1, Cwd: "/c"}, {ID: 2, TabID: 1, Cwd: "/a"}, {ID: 1, TabID: 1, Cwd: "/p", IsPlugin: true},
+			{ID: 0, TabID: 1, Cwd: "/x", Exited: true}, {ID: 0, TabID: 1, Cwd: "rel"}, {ID: 0, TabID: 3, Cwd: "/b"}}, "/a"},
+	} {
+		if got := zellijSessionFolder(tabs, c.panes); got != c.want {
+			t.Errorf("zellijSessionFolder(%+v) = %q, want %q", c.panes, got, c.want)
+		}
+	}
+}
