@@ -53,11 +53,15 @@ function Harness({
   onOpenJob,
   onOpenPane,
   hideable,
+  collapsible,
+  outdated,
 }: {
   readOnly?: boolean
   onOpenJob?: (id: string) => void
   onOpenPane?: (id: string) => void
   hideable?: boolean
+  collapsible?: boolean
+  outdated?: boolean
 }) {
   const s = useJobs()
   return (
@@ -71,6 +75,8 @@ function Harness({
       onOpenPane={onOpenPane}
       openablePanes={new Set(['%1'])}
       hideable={hideable}
+      collapsible={collapsible}
+      outdated={outdated}
     />
   )
 }
@@ -82,6 +88,8 @@ async function show(
     listReadOnly?: boolean
     onOpenPane?: (id: string) => void
     hideable?: boolean
+    collapsible?: boolean
+    outdated?: boolean
     canReview?: boolean
   } = {},
   onOpenJob?: (id: string) => void,
@@ -97,6 +105,8 @@ async function show(
       onOpenJob={onOpenJob}
       onOpenPane={opts.onOpenPane}
       hideable={opts.hideable}
+      collapsible={opts.collapsible}
+      outdated={opts.outdated}
     />,
   )
   await act(() => reloadJobs())
@@ -248,6 +258,62 @@ describe('OverviewAsks', () => {
     expect(within(region()).queryByRole('article')).toBeNull()
     expect(
       within(region()).getByRole('button', { name: 'Show 1 question' }),
+    ).toBeVisible()
+  })
+
+  it('folds all but the first ask, and folds again once one is left', async () => {
+    await show([ask('Q1'), ask('Q2'), ask('Q3')], {
+      collapsible: true,
+      hideable: true,
+    })
+    expect(within(region()).getAllByRole('article')).toHaveLength(1)
+    expect(within(region()).getByText('· 3')).toBeVisible()
+    const more = within(region()).getByRole('button', {
+      name: 'Show 2 more questions',
+    })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(more)
+    expect(within(region()).getAllByRole('article')).toHaveLength(3)
+    const less = within(region()).getByRole('button', {
+      name: 'Show only the first',
+    })
+    expect(less).toHaveAttribute('aria-expanded', 'true')
+    // Hidden: no fold toggle; shown again, still unfolded
+    fireEvent.click(
+      within(region()).getByRole('button', { name: 'Hide for now' }),
+    )
+    expect(
+      within(region()).queryByRole('button', { name: 'Show only the first' }),
+    ).toBeNull()
+    fireEvent.click(
+      within(region()).getByRole('button', { name: 'Show 3 questions' }),
+    )
+    expect(within(region()).getAllByRole('article')).toHaveLength(3)
+    // One left: nothing to fold, and the next batch starts folded
+    api.fetchAsks.mockResolvedValue({
+      asks: [
+        ask('Q1'),
+        ask('Q2', { state: 'answered' }),
+        ask('Q3', { state: 'answered' }),
+      ],
+      readOnly: false,
+    })
+    await act(() => reloadJobs())
+    expect(
+      within(region()).queryByRole('button', { name: /^Show / }),
+    ).toBeNull()
+    api.fetchAsks.mockResolvedValue({
+      asks: [ask('Q1'), ask('Q4'), ask('Q5')],
+      readOnly: false,
+    })
+    await act(() => reloadJobs())
+    expect(within(region()).getAllByRole('article')).toHaveLength(1)
+  })
+
+  it('says the asks are out of date, with none to show', async () => {
+    await show([], { outdated: true })
+    expect(
+      within(region()).getByText(/^Termote on this machine is too old/),
     ).toBeVisible()
   })
 
