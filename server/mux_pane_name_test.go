@@ -99,6 +99,12 @@ func TestWithoutMetaDropsCwd(t *testing.T) {
 	if tab.Panes[0].Process == nil || tab.Panes[0].Process.Name != "zsh" || tab.Panes[0].Process.Cwd != "" {
 		t.Errorf("pane process = %+v, want the name without the cwd", tab.Panes[0].Process)
 	}
+	// A pane known only by its cwd (no name read yet) carries nothing.
+	cwdOnly := withoutMeta(Snapshot{Groups: []Group{{ID: "g", Tabs: []Tab{{ID: "t",
+		Panes: []Pane{{ID: "p", Process: &ProcessInfo{Cwd: "/home/u/clients/acme"}}}}}}}})
+	if p := cwdOnly.Groups[0].Tabs[0].Panes[0].Process; p != nil {
+		t.Errorf("cwd-only pane process = %+v, want none", p)
+	}
 	if tab.Processes[0].Name != "vim" || tab.Processes[0].Cwd != "" {
 		t.Errorf("tab processes = %+v, want the names without the cwd", tab.Processes)
 	}

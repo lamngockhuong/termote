@@ -443,7 +443,9 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   once within 1.5 s, never under `fetchMu` and never into the cached view; a snapshot never waits
   for it and serves the names already read (none on the first one), and a read for a pane that left
   the view is dropped; a name whose reads failed for 15 s, or any while an
-  `invalid_request` turned the calls off for 5 minutes, is not served. macOS names are the kernel's short name. The
+  `invalid_request` turned the calls off for 5 minutes, is not served. The cwd comes from the
+  view (`foreground_cwd`, else `cwd`), never from that read: a pane whose name is not known carries
+  `{name: "", cwd}`, and a view-only client, whose copy drops the cwd, gets no process for it. macOS names are the kernel's short name. The
   snapshot is a same-site read (`crossSiteRejection`, `Sec-Fetch-Site: none` included). The PWA
   shows names in the sessions list and pane strip and adds "Running: …" to the close
   confirmations, each with its hidden characters as `⟨U+XXXX⟩` (`visibleUnsafe`), since a process

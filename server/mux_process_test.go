@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"reflect"
 	"slices"
@@ -345,7 +346,7 @@ func TestHerdrSnapshotProcesses(t *testing.T) {
 	for _, g := range first.Groups {
 		for _, tab := range g.Tabs {
 			for _, p := range tab.Panes {
-				if p.Process != nil {
+				if p.Process != nil && p.Process.Name != "" {
 					t.Errorf("first snapshot: pane %s process = %+v before any read ended", p.ID, p.Process)
 				}
 				agents[p.ID] = p.Agent
@@ -392,7 +393,7 @@ func TestHerdrSnapshotProcesses(t *testing.T) {
 	if p := procs["w13:p1"]; p == nil || p.Name != "npm" || p.Cwd != "/home/user/project-b" {
 		t.Errorf("w13:p1 process = %+v", p)
 	}
-	if p := procs["w13:pC"]; p != nil {
+	if p := procs["w13:pC"]; p != nil && p.Name != "" {
 		t.Errorf("pane without a foreground process = %+v", p)
 	}
 	if p := procs["wR:p22"]; p == nil || p.Name != "bash" {
@@ -457,8 +458,8 @@ func TestHerdrSnapshotWithoutProcessInfo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p := snap.Groups[0].Tabs[0].Panes[0].Process; p != nil {
-		t.Errorf("process = %+v from a Herdr without pane.process_info", p)
+	if p := snap.Groups[0].Tabs[0].Panes[0].Process; p == nil || p.Name != "" || p.Cwd == "" {
+		t.Errorf("process = %+v from a Herdr without pane.process_info, want its cwd only", p)
 	}
 	calls := f.count("pane.process_info")
 	m.procs.mu.Lock()
@@ -498,6 +499,70 @@ func TestHerdrSnapshotDoesNotWaitForProcesses(t *testing.T) {
 	})
 }
 
+// A pane's directory comes from Herdr's snapshot, not from a process read:
+// the first snapshot, and one with a pane just opened, carry it before any
+// name is read (finishing a job looks for panes in its worktree by it).
+func TestHerdrSnapshotCwdBeforeProcessName(t *testing.T) {
+	f := newFakeHerdr(t)
+	f.procDelay = map[string]time.Duration{}
+	var p3 map[string]any
+	for _, p := range f.snapshot["panes"].([]any) {
+		pm := p.(map[string]any)
+		f.procDelay[pm["pane_id"].(string)] = 300 * time.Millisecond
+		if pm["pane_id"] == "wR:p3" {
+			p3 = pm
+		}
+	}
+	m := newTestHerdrMux(t, f)
+	ctx := context.Background()
+	pane := func(snap Snapshot, id string) *Pane {
+		for gi := range snap.Groups {
+			for ti := range snap.Groups[gi].Tabs {
+				for pi := range snap.Groups[gi].Tabs[ti].Panes {
+					if p := &snap.Groups[gi].Tabs[ti].Panes[pi]; p.ID == id {
+						return p
+					}
+				}
+			}
+		}
+		t.Fatalf("pane %s not in the snapshot", id)
+		return nil
+	}
+	snap, err := m.Snapshot(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := pane(snap, "wR:p3").Process; p == nil || p.Name != "" || p.Cwd != "/home/user/project-a" {
+		t.Errorf("first snapshot: wR:p3 process = %+v, want the cwd and no name yet", p)
+	}
+	m.procs.settle()
+	if p := pane(snapOf(t, m), "wR:p3").Process; p == nil || p.Name != "bash" || p.Cwd != "/home/user/project-a" {
+		t.Errorf("after the read: wR:p3 process = %+v", p)
+	}
+
+	// A pane just opened in the same tab: its cwd before its name.
+	np := maps.Clone(p3)
+	np["pane_id"] = "wR:pN"
+	f.mu.Lock()
+	f.snapshot["panes"] = append(f.snapshot["panes"].([]any), np)
+	f.procDelay["wR:pN"] = 300 * time.Millisecond
+	f.mu.Unlock()
+	m.invalidate()
+	if p := pane(snapOf(t, m), "wR:pN").Process; p == nil || p.Name != "" || p.Cwd != "/home/user/project-a" {
+		t.Errorf("new pane process = %+v, want the cwd and no name yet", p)
+	}
+}
+
+// snapOf is m's snapshot, failing the test on an error.
+func snapOf(t *testing.T, m *herdrMux) Snapshot {
+	t.Helper()
+	s, err := m.Snapshot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
 // A pane slower than the budget leaves the others filled.
 func TestHerdrSnapshotSlowPane(t *testing.T) {
 	f := newFakeHerdr(t)
@@ -516,8 +581,8 @@ func TestHerdrSnapshotSlowPane(t *testing.T) {
 		t.Fatal(err)
 	}
 	g := snap.Groups[0]
-	if g.Tabs[0].Panes[0].Process != nil {
-		t.Errorf("slow pane process = %+v", g.Tabs[0].Panes[0].Process)
+	if p := g.Tabs[0].Panes[0].Process; p == nil || p.Name != "" || p.Cwd == "" {
+		t.Errorf("slow pane process = %+v, want its cwd only", p)
 	}
 	if p := g.Tabs[1].Panes[0].Process; p == nil || p.Name != "bash" {
 		t.Errorf("other pane process = %+v", p)

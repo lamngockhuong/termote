@@ -120,8 +120,12 @@ func withoutMeta(s Snapshot) Snapshot {
 			for pi := range t.Panes {
 				p := &t.Panes[pi]
 				p.Meta = nil
-				if p.Process != nil {
+				// Without its cwd, a process whose name is not known yet
+				// tells nothing.
+				if p.Process != nil && p.Process.Name != "" {
 					p.Process = &ProcessInfo{Name: p.Process.Name}
+				} else {
+					p.Process = nil
 				}
 				if p.Agent != nil && p.Agent.Message != "" {
 					a := *p.Agent

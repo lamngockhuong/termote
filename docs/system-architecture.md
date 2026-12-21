@@ -288,7 +288,9 @@ waits for a read: it serves the names already read (none on the first one after 
 stale ones are read in the background, one refresh at a time, 4 calls at once within 1.5 s; a
 name whose reads have failed for 15 s is dropped, and an `invalid_request` (a Herdr without the
 method; a closed pane answers `pane_not_found`) stops the calls, and serving names, for 5
-minutes. The cwd comes from the pane's `foreground_cwd` in `session.snapshot`. Zellij fills it
+minutes. The cwd comes from the pane's `foreground_cwd` (else `cwd`) in `session.snapshot`, so a
+pane carries it with an empty name until its name is read (finishing a job finds the panes in its
+worktree by it). Zellij fills it
 from its pane list (the command's first word and the pane's cwd).
 The snapshot route refuses cross-site reads (`crossSiteRejection`), as the other pane reads do.
 The PWA shows the names in the sessions list and the pane strip, and the close confirmations
