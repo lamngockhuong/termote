@@ -76,8 +76,10 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   waiting. While the connection runs it reloads itself every second with `<meta http-equiv="refresh">` to
   `/desktop/starting` only, never to `/` or another page: only Go sends the main window on. Once the connection is
   over it stops reloading and offers a link to `/desktop/retry`. Serving it uses up the offline page's one-time keys
-  (`ForgetPageKeys`), as any page of another state. A retry that reached the target goes on to the deep link the
-  startup page held (`RetryTo`), only when `ValidLink` takes it, else to `/`.
+  (`ForgetPageKeys`), as any page of another state. A retry is a connection of its own (`beginConnect`); once it reached
+  the target, still the current connection, a `GET` from the main window (`SenderID`, from Wails' window header), whose
+  answer loads the page, takes the deep link the startup page held for that target (`Retry` returns it), only when
+  `ValidLink` takes it, else `/`. A `HEAD`, another window's request or a retry a newer connection replaced takes none.
 - **Desktop windows and device permissions** (`desktop/windows.go`, `desktop/main.go`,
   `desktop/internal/core/windows.go`, `desktop/webview_gone*.go`, `pwa/src/utils/desktop-net.ts`,
   `pwa/src/utils/desktop-windows.ts`):
@@ -134,10 +136,17 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   At the app's start and on a target change, the main window shows the PWA first; when the connection is not over and
   the link has not greeted after 400 ms, Go sends it to `/desktop/starting` (never while it shows the offline page),
   and Go alone sends it on: to `/` once the target was reached, to `/desktop/offline` when it was not. The navigations
-  go through one lock (`navMu`, never taken on the main thread), and each carries the connection's number (`seq`): a
-  connection that is no longer the current one (another target, a retry) moves no window. A deep link that comes while
-  the startup page shows is held (one, the newest) and loaded instead of `/` when the target was reached, also after
-  the offline page's retry; a target change drops it. `endSwitch` runs only after the main window was sent to the new
+  go through one lock (`navMu`, never taken on the main thread), and each carries the connection's number (`seq`),
+  taken with the target under the lock where the target changes (`beginConnect`). Every effect of a connection's end
+  (the offline page and state, closing the windows Go opened, the menu's version and web addresses, the startup
+  page's end) runs under `navMu` only while its number is still the current connection to that target
+  (`unreached`, `connectionEnded`), and its check writes the offline page's word only then: a connection that is no
+  longer the current one (another target, a retry, the event feed's) changes nothing. A deep link that comes while the
+  startup page shows is held (one, the newest) with the target it was resolved for, and loaded instead of `/` only by a
+  connection that reached that target, also through the offline page's retry; a link resolved for a target that is no
+  longer the current one is dropped, and a target change drops the one held. A page that replaces the startup page (a
+  notification's pane, the crashed page, a link a window Go opened hands to the main window) drops its state first
+  (`replaceMain`, off the main thread), so reaching the target does not send the window on to `/` over it. `endSwitch` runs only after the main window was sent to the new
   target, so no window opens on a link of the old one while the startup page shows.
 - **Desktop window titles** (`desktop/windows.go`, `desktop/internal/core/windows.go`,
   `pwa/src/utils/desktop-net.ts`): each window's title follows its page's `document.title`, which the page
@@ -1296,8 +1305,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   Removing deletes the key or the file only when it runs this copy, and from `mimeapps.list` only the
   `[Default Applications]` line naming that file; another copy's or app's registration stays.
   While the main window shows the startup page, an opened link is held rather than loaded (Desktop windows and device
-  permissions): it is loaded once the target was reached, also through the offline page's retry, and dropped on a
-  target change.
+  permissions), with the target it was resolved for: it is loaded once that target was reached, also through the
+  offline page's retry from the main window, and dropped on a target change; a link whose delivery resumes after the
+  target changed is dropped rather than opened on the new one.
 - **Desktop installers** (`scripts/package-desktop-installer.sh`, `desktop/build/windows/installer.nsi`,
   `desktop/build/linux/nfpm.yaml`, `desktop/internal/core/uninstall_entry*.go`, `self_swap_darwin.go`,
   `self_swap_linux.go`): every installer is built from the release's own self-update package, checked
