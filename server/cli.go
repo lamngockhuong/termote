@@ -530,7 +530,7 @@ Commands:
                        take back the plan limits consent and put Claude's status line back
                        (config, logs, recent group directories and deleted files stay;
                        --purge removes them too)
-  logs [service]       View logs (server, all, follow, clean); --lines <n> (default 50),
+  logs [service]       View logs (server, client, all, follow, clean); --lines <n> (default 50),
                        --max-bytes <n> (only the end of each log); clean empties them,
                        clean --json says how each went
   link / unlink        Create or remove the 'termote' command in ~/.local/bin

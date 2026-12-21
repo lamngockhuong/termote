@@ -238,6 +238,8 @@ func TestMachineForbidden(t *testing.T) {
 		"/api/mux/devices":      true,
 		"/api/mux/devicesx":     false,
 		"/api/mux/push":         true,
+		"/api/mux/debug/ui":     true,
+		"/api/mux/debugx":       false,
 		"/api/mux/pushed":       false,
 		"/api/mux/signins/x":    true,
 		"/api/mux/snapshot":     false,

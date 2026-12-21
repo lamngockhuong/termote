@@ -45,6 +45,16 @@ func (c *cli) cmdLogs(args []string) error {
 	switch service {
 	case "server", "api":
 		return c.printLogs("termote*.log", lines, maxBytes, "No server logs")
+	case "client":
+		// The UI debug log of the devices, its older file first
+		// (client_debug.go)
+		var files []string
+		for _, f := range []string{clientDebugLogName + ".1", clientDebugLogName} {
+			if p := filepath.Join(c.logDir(), f); fileExists(p) {
+				files = append(files, p)
+			}
+		}
+		return c.printLogFiles(files, lines, maxBytes, "No UI debug log: turn the UI debug mode on in the app (About: tap the version 7 times)")
 	case "all", "":
 		return c.printLogs("*.log", lines, maxBytes, "")
 	case "follow", "tail", "-f":
@@ -54,7 +64,7 @@ func (c *cli) cmdLogs(args []string) error {
 	case "clean":
 		return c.cleanLogs(asJSON)
 	}
-	return usageError("unknown log service: %s (use: server, all, follow, clean)", service)
+	return usageError("unknown log service: %s (use: server, client, all, follow, clean)", service)
 }
 
 func (c *cli) logFiles(pattern string) []string {
@@ -66,7 +76,11 @@ func (c *cli) logFiles(pattern string) []string {
 // printLogs prints the last lines of each log matching pattern, at most
 // maxBytes of each (0: no limit), read from its end.
 func (c *cli) printLogs(pattern string, lines int, maxBytes int64, emptyWarn string) error {
-	files := c.logFiles(pattern)
+	return c.printLogFiles(c.logFiles(pattern), lines, maxBytes, emptyWarn)
+}
+
+// printLogFiles is printLogs for the files given, in that order.
+func (c *cli) printLogFiles(files []string, lines int, maxBytes int64, emptyWarn string) error {
 	if len(files) == 0 {
 		if emptyWarn != "" {
 			c.warnf("%s (log dir: %s)", emptyWarn, c.logDir())
@@ -161,7 +175,8 @@ type cleanedLog struct {
 // writing to a removed file nobody can read. Any log it could not empty
 // fails the command.
 func (c *cli) cleanLogs(asJSON bool) error {
-	files := c.logFiles("*.log")
+	// *.log.1: the older file of a log kept in two (client-debug.log)
+	files := append(c.logFiles("*.log"), c.logFiles("*.log.1")...)
 	res := struct {
 		Files []cleanedLog `json:"files"`
 		Bytes int64        `json:"bytes"`

@@ -668,6 +668,9 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	registerLoginLinkRoutes(mux, sessions)
 	registerPushRoutes(mux, push)
 	registerAlertWebhookRoutes(mux, webhook, allowed)
+	clientDebug := newClientDebugLog(cfg.InstanceDir, runningInContainer())
+	registerClientDebugRoute(mux, clientDebug)
+	agent.clientDebug = clientDebug != nil
 	if webhook != nil {
 		// A message names a machine's pane by its label, a job by its title.
 		webhook.label = func(id string) string {
