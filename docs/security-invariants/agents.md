@@ -2265,7 +2265,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     server reads the GitHub repository from, and only while it still names the repository the job was approved
     for; the worktree is then made from `refs/remotes/<remote>/<base>` (the whole ref, never a local branch or
     tag of that name), its new branch left with no upstream (`untrackTriggerBranch`: a plain `git push` or
-    `git pull` never goes to the base; a start whose branch cannot be untracked fails), with the workspace's
+    `git pull` never goes to the base; also when the worktree's workspace did not open and the checkout is left
+    for the user; a start whose branch cannot be untracked fails), with the workspace's
     worktree setup only when the
     template asks for it (`setup` `full`, off by default; the form warns it may copy secrets, a `.env`, where
     the agent reads other people's text). The preamble a trigger's job gets says that the pull request's text

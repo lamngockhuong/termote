@@ -960,8 +960,12 @@ func (a *agentAPI) dispatchWorktree(ctx context.Context, j job, g Group, base st
 	if err == nil && jobDirTooWide(wt.Path, a.home) {
 		err = errors.New("the worktree is at or above the home directory")
 	}
-	if err == nil && triggerJob(j) {
-		err = a.untrackTriggerBranch(ctx, j, branch)
+	if made && triggerJob(j) {
+		// Also when its workspace did not open: the checkout is left for
+		// the user then, and a plain push from it must not reach the base.
+		if uerr := a.untrackTriggerBranch(ctx, j, branch); err == nil {
+			err = uerr
+		}
 	}
 	var setupRuns bool
 	if err == nil && j.Run.Setup != runSetupNone && a.setup != nil {

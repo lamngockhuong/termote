@@ -76,14 +76,14 @@ any tab is waited for until its pane shows that folder, and refused when it stil
 then gives the job its agent (`server/job_dispatch.go:561-587`). A trust or folder dialog is left to
 the user; closing it stops the job until the user's Try again, with no failure counted and no push
 (`server/job_dispatch.go:513-554`). The prompt is typed once the agent is at rest, and only while the run is still approved
-(`server/job_dispatch.go:1108-1165`); a prompt typed whose record failed is recorded later and never
-typed twice, and one whose agent left first is dropped (`server/job_dispatch.go:1160`). While a start
+(`server/job_dispatch.go:1112-1169`); a prompt typed whose record failed is recorded later and never
+typed twice, and one whose agent left first is dropped (`server/job_dispatch.go:1164`). While a start
 is under way, `start --job` and changes to the job are refused with `job_dispatching`
 (`server/job_deps.go:130-146`); a `start --job` of the user's in turn keeps the dispatcher off the job
 until its agent is bound (`server/agent_start.go:331`, `server/job_dispatch.go:272`). Both check the
 job again right before the line is typed, so a job ended meanwhile starts nothing. The lease records
 the process of the agent it launched, and a lease settled after a restart binds only that agent
-(`server/job_dispatch.go:131`, `server/job_dispatch.go:1069`).
+(`server/job_dispatch.go:131`, `server/job_dispatch.go:1073`).
 
 Termote also gives the agent a short fixed note of its own, the preamble (`server/job_preamble.go:87`): no
 one is at the screen, so it asks its questions with `termote agents ask add --job <id>`, and when that
@@ -100,16 +100,16 @@ is not sent (`prompt_too_long`): approvals and schedules keep the prompt short e
 
 ### Failures and retry
 
-A failed start removes the tab and the worktree it made (`server/job_dispatch.go:881-1019`). The tab
+A failed start removes the tab and the worktree it made (`server/job_dispatch.go:881-1023`). The tab
 is closed only through its pane, by the tab's key, so a tab the user opened since is never closed.
 When an agent runs in the pane (a slow start, a dialog), nothing is removed: the start waits for it.
 A tab that fails to close keeps the lease for the next round; a worktree git refuses to remove is left
 for the user and stops the job, with a push, and so does a tab whose pane can no longer be told from
-another (`tab_left`, `server/job_dispatch.go:954`). A lease waits on a dialog only once the agent was
+another (`tab_left`, `server/job_dispatch.go:1006`). A lease waits on a dialog only once the agent was
 seen blocked; one waiting on its session, or on a failed write, is never read as a closed dialog.
 Ending a job waits for a start already past its last check to type its line (`server/job_routes.go:374`).
 A start the server's stop cut short, or whose process died or is older than 5 minutes, is settled at
-the next round (`server/job_dispatch.go:1014-1059`). After 3 failures in a row the job waits for the
+the next round (`server/job_dispatch.go:1018-1063`). After 3 failures in a row the job waits for the
 user's Try again, and a push and the alert webhook say so (`server/job_dispatch.go:53`,
 `server/push_watch.go:217`, `server/alert_webhook.go:95-96`).
 Marking the job done, failed or abandoned ends a start waiting on a dialog; its tab and agent are left
@@ -121,9 +121,9 @@ When a job's agent is gone while an answer to one of its questions waits to be t
 resumes the agent's session in a new tab of its worktree's workspace (the job's workspace, in its
 repository's checkout, for a run without a worktree) with the approved mode, only
 for the agent it bound itself, of the run's kind (`server/job_dispatch.go:420-439`,
-`server/job_dispatch.go:1209-1302`). Where the kind or the backend cannot resume, the job goes back
+`server/job_dispatch.go:1213-1306`). Where the kind or the backend cannot resume, the job goes back
 to To do with a note and keeps its worktree, so it is not started again until the user decides
-(`server/job_dispatch.go:1294-1320`).
+(`server/job_dispatch.go:1298-1324`).
 
 ## Schedules
 
@@ -274,8 +274,9 @@ That worktree is made from the trigger's base, fetched first: the dispatcher fet
 `+refs/heads/<base>:refs/remotes/<remote>/<base>` from `https://<host>/<owner>/<name>.git` with gh's credential
 only (no tags, no submodules, no `FETCH_HEAD`), into the remote the server reads the repository's GitHub
 repository from (`upstream`, then `origin`, then the only one), and makes the worktree from `refs/remotes/<remote>/<base>`, its
-branch left with no upstream, so a plain `git push` or `git pull` never goes to the base
-(`server/base_fetch.go:76`, `:221`, `server/job_dispatch.go:703`). It refuses a repository whose own git config
+branch left with no upstream, even when its workspace did not open and the checkout is left for you, so a plain
+`git push` or `git pull` never goes to the base
+(`server/base_fetch.go:76`, `:221`, `server/job_dispatch.go:703`, `:937`). It refuses a repository whose own git config
 sets `http.*` options or rewrites the URL (`base_fetch_config`), and one whose GitHub repository is no longer the
 one the job was approved for. The pull request's own code is never fetched or checked out by Termote: what the
 agent runs does that, if anything.
