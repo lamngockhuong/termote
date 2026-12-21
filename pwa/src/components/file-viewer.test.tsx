@@ -673,6 +673,33 @@ describe('FileViewer: Find in file', () => {
     expect(preview.querySelector('[data-find-current]')).toBeNull()
   })
 
+  it('boxes the current match in the same render that shows the count', async () => {
+    mockContent.mockResolvedValue(
+      file('docs/a.md', '# Beta\n\nOne **beta** and beta.'),
+    )
+    show({ path: 'docs/a.md' })
+    const preview = await ready()
+    ctrlF(screen.getByRole('heading', { name: 'Beta' }))
+    // What the page held as the count first showed: a mutation observer's
+    // callback runs right after that render, before any later task
+    const seen: (string | null)[] = []
+    const mo = new MutationObserver(() => {
+      if (!within(bar() as HTMLElement).queryByText('1 of 3')) return
+      seen.push(
+        preview.querySelector('[data-find-current]')?.textContent ?? null,
+      )
+    })
+    mo.observe(bar() as HTMLElement, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    })
+    fireEvent.change(findBox(), { target: { value: 'beta' } })
+    await within(bar() as HTMLElement).findByText('1 of 3')
+    mo.disconnect()
+    expect(seen[0]).toBe('Beta')
+  })
+
   it('the header button opens and closes it; F3 opens it too', async () => {
     mockContent.mockResolvedValue(file('docs/a.md', 'Body'))
     show({ path: 'docs/a.md' })

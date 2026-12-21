@@ -3,6 +3,7 @@ import {
   type RefObject,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -252,11 +253,13 @@ export function PreviewFind({
     }
   }, [scope, anchor])
 
-  // The matches painted, around the current one; scrolled to when it moved
+  // The matches painted, around the current one; scrolled to when it moved.
+  // In the commit that shows the count, not a task after it: the bar never
+  // says "1 of 3" while the page still shows the old matches or none
   const scrolled = useRef(0)
   const { ranges } = core.found
   const { current, moved } = core
-  useEffect(() => {
+  useLayoutEffect(() => {
     const n = ranges.length >> 1
     if (!index || !n) {
       paint([], null)
