@@ -1644,7 +1644,7 @@ termote logs server     # last server log lines
 A layout bug that shows only on a real phone (a bare band under the composer, a toolbar behind the keyboard) depends on numbers the phone’s browser reports. The UI debug mode sends them to your Termote server, so you read them on the computer instead of guessing:
 
 1. Open About and tap the version 7 times, or open the page with `?debug-ui` added to its address. It needs a device that may write (not a view-only one) and a native server: a server in a container does not take them.
-2. A small `DBG` mark shows the time left. The mode stays on for 2 hours from the last time it was turned on, through reloads; the mark’s menu keeps it on for 2 more hours, shows the numbers on the page, or turns it off.
+2. A small `DBG` mark at the left edge of the terminal, halfway down, shows the time left. The mode stays on for 2 hours from the last time it was turned on, through reloads; the mark’s menu keeps it on for 2 more hours, shows the numbers on the page, or turns it off.
 3. Reproduce the bug, then read the log on the computer:
 
 ```bash

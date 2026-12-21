@@ -311,7 +311,8 @@ Manual testing checklist for Termote features before release.
 ### UI Debug Mode
 
 - [ ] Seven quick taps on the version in About turn it on (a native server, a device that may write); `?debug-ui` too, and leaves the address
-- [ ] The `DBG` mark shows the time left; its menu extends it to 2 hours from now, shows the numbers over the page, turns it off
+- [ ] The `DBG` mark sits at the terminal's left edge, halfway down, over no button (phone portrait and landscape, desktop)
+- [ ] The `DBG` mark shows the time left (2:00 right after extending); its menu extends it to 2 hours from now, shows the numbers over the page, turns it off
 - [ ] A reload and a closed tab opened again keep it on; it turns off by itself after 2 hours
 - [ ] `termote logs client` shows a line per event (visible part resized/scrolled, keyboard shown/hidden, focus into a field), with the server's version, pid and the page id
 - [ ] A view-only device, and a server in a container, do not offer it; `?debug-ui` there turns it off with the reason
