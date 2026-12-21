@@ -214,6 +214,9 @@ type jobEvent struct {
 	At   string `json:"at"`
 	Kind string `json:"kind"`
 	Text string `json:"text,omitempty"`
+	// By: the pane (its activity key) or the other Termote (its origin
+	// key) that changed the job's state, when one said so.
+	By string `json:"by,omitempty"`
 }
 
 // jobFile is the ledger as saved. Asks (ask_store.go) share the file and
@@ -533,7 +536,13 @@ func (s *jobStore) stamp(prev time.Time) time.Time {
 
 // addEvent appends an event to j, keeping the newest maxJobEvents.
 func (s *jobStore) addEvent(j *job, kind, text string) {
-	j.Events = append(j.Events, jobEvent{At: s.now().UTC().Format(activityTimeFormat), Kind: kind, Text: clipJobText(text, maxJobEventText)})
+	s.addEventBy(j, kind, text, "")
+}
+
+// addEventBy is addEvent naming who made the change (jobEvent.By).
+func (s *jobStore) addEventBy(j *job, kind, text, by string) {
+	j.Events = append(j.Events, jobEvent{At: s.now().UTC().Format(activityTimeFormat), Kind: kind, Text: clipJobText(text, maxJobEventText),
+		By: clipJobText(by, 128)})
 	if n := len(j.Events) - maxJobEvents; n > 0 {
 		j.Events = slices.Delete(j.Events, 0, n)
 	}
@@ -684,6 +693,19 @@ func (s *jobStore) remove(id, updated string, finishedOnly bool) (job, error) {
 // last, so it may finish it, wait on it with --mine and ask about it.
 func (j job) ownedBy(key string) bool {
 	return key != "" && (j.CreatedBy == key || j.StartedBy == key)
+}
+
+// serverMade: one of the server's own loops (a schedule, a pull request
+// trigger) made j for an approved template, and no pane started it since:
+// no pane owns it. Its run names the template it came from, which no client
+// can set (applyRunInput), and its creator is that template.
+func (j job) serverMade() bool {
+	if j.Run == nil || j.Run.ApprovedFrom == nil {
+		return false
+	}
+	from := j.Run.ApprovedFrom
+	return (from.Source == scheduleSource || from.Source == prTriggerSource) && j.CreatedBy == from.Source+":"+from.ID &&
+		(j.StartedBy == "" || j.StartedBy == startedByDispatcher)
 }
 
 // renameGroup follows a Zellij group renamed from from to to, as the

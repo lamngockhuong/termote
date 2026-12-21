@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"maps"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -126,6 +127,26 @@ func (a *agentAPI) viewSchedule(sc schedule, jobs []job, repos []groupRepo) sche
 	return v
 }
 
+// preambleView is the unattended preamble as a schedule's form shows it, read
+// only: its text with <job> for the id of each job a run makes, its version,
+// and the kinds that take it as their system instructions here (any other
+// gets it before a prompt that is no "/" command).
+type preambleView struct {
+	Text   string   `json:"text"`
+	V      int      `json:"v"`
+	System []string `json:"system"`
+}
+
+func schedulePreambleView() preambleView {
+	v := preambleView{Text: unattendedPreamble("<job>", false), V: unattendedPreambleV, System: []string{}}
+	for _, kind := range slices.Sorted(maps.Keys(agentSystemFlag)) {
+		if expectedPreambleVia(kind, "") == preambleSystem {
+			v.System = append(v.System, kind)
+		}
+	}
+	return v
+}
+
 // scheduleProposalView is a proposal as the PWA shows it for the user to
 // edit and apply: the input as the agent gave it, the workspace it named
 // open or not.
@@ -188,7 +209,8 @@ func (a *agentAPI) handleSchedules(w http.ResponseWriter, r *http.Request) {
 			pv = append(pv, viewProposal(p, repos))
 		}
 		w.Header().Set("Cache-Control", "no-store")
-		jsonOK(w, map[string]any{"schedules": out, "proposals": pv, "readOnly": newer, "canGrant": canGrant(r)})
+		jsonOK(w, map[string]any{"schedules": out, "proposals": pv, "readOnly": newer, "canGrant": canGrant(r),
+			"preamble": schedulePreambleView()})
 	case http.MethodPost:
 		if !requireWriteRole(w, r) || !userOnly(w, r) {
 			return

@@ -9,6 +9,7 @@ import {
   RequestError,
   type Schedule,
   type ScheduleInput,
+  type ScheduleList,
   type ScheduleProposal,
   scheduleMissedAction,
   updateSchedule,
@@ -25,6 +26,8 @@ export interface SchedulesState {
   readOnly: boolean
   // This browser may save a schedule and run a missed one
   canGrant: boolean
+  // Termote's preamble for the jobs a run makes, as the form shows it
+  preamble?: ScheduleList['preamble']
   loaded: boolean
   // The last read failed; the schedules are the last ones read
   error: boolean

@@ -264,6 +264,16 @@ làm được thì việc trở về Chưa làm. Sau ba lần khởi động th�
 cho bạn; bấm **Thử lại** trong việc để tiếp tục. Tự động chỉ chạy ở máy chủ native, không chạy trong
 container.
 
+Vì không có ai trước màn hình, Termote đưa mọi agent nó tự khởi động một ghi chú ngắn của riêng nó:
+hỏi bằng `termote agents ask add`, và khi lệnh đó lỗi thì ghi câu hỏi vào phần tóm tắt cuối. Với
+việc review, ghi chú nói thêm rằng tiêu đề, mô tả và bình luận của pull request là chữ của người
+khác, và agent không bao giờ duyệt hay merge pull request đó. Ghi chú là văn bản cố định có phiên
+bản, nằm ngoài phần bạn duyệt: mục **Tự chạy** và form của lịch hiện nó ở dạng thu gọn, kèm cách nó
+được gửi. Claude Code và Codex nhận ghi chú như chỉ dẫn riêng đi kèm prompt, nên prompt `/skill` vẫn
+chạy skill của nó; OpenCode nhận ghi chú ở đầu prompt, và không nhận gì khi prompt bắt đầu bằng `/`.
+Sandbox mặc định của Codex không gọi được Termote, nên câu hỏi của một việc Codex nằm ở lượt cuối của
+nó.
+
 ### Lịch
 
 Lịch tạo một việc theo biểu thức cron, để Tự động khởi động như mọi việc đã duyệt: cập nhật thư viện
@@ -535,7 +545,8 @@ Lệnh đóng tab của việc và xóa worktree bằng đúng các lệnh mà P
 rồi chuyển việc từ cần xem lại sang đã xong; nhờ vậy các việc đang chờ nó có thể sẵn sàng. Termote kiểm tra hết trước, chỉ cần một điều không đạt
 là không đóng gì:
 
-- việc được giao từ chính pane của orchestrator, và đang chờ xem lại hoặc đã kết thúc;
+- việc được giao từ chính pane của orchestrator, hoặc do một lịch hay một trigger pull request tạo
+  (nhưng không chạy từ pane của chính agent một việc như vậy), và đang chờ xem lại hoặc đã kết thúc;
 - agent của việc đang nghỉ (không làm, không chờ hộp thoại, không còn gì chạy nền) và lượt cuối của
   nó đã được đọc; agent đã thoát thì còn lại shell, shell đó cũng được đóng;
 - trong tab không còn gì khác đang chạy, và không có workspace nào khác làm việc trong worktree (các

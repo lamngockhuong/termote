@@ -7,6 +7,7 @@ import {
   RequestError,
   type Schedule,
   type ScheduleInput,
+  type ScheduleList,
   type ScheduleProposal,
   type ScheduleRun,
   type StartAgentKind,
@@ -21,6 +22,7 @@ import { workspaceName } from '../utils/jobs'
 import { scheduleTime } from '../utils/schedules'
 import { serverErrorText } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
+import { PreambleNote, schedulePreambleVia } from './preamble-note'
 import { Button } from './ui/button'
 import { Sheet } from './ui/sheet'
 
@@ -42,6 +44,8 @@ interface Props {
   // change the schedules (not saved by a newer Termote)
   canGrant: boolean
   readOnly: boolean
+  // Termote's preamble for the jobs a run makes (shown read only)
+  preamble?: ScheduleList['preamble']
   onClose: () => void
 }
 
@@ -106,6 +110,7 @@ export function ScheduleEditSheet({
   named,
   canGrant,
   readOnly,
+  preamble,
   onClose,
 }: Props) {
   const { t, locale } = useT()
@@ -465,6 +470,15 @@ export function ScheduleEditSheet({
             />
             <span>{t('jobs.run.loosens')}</span>
           </p>
+        )}
+        {preamble && (
+          <div className="text-[12px]">
+            <PreambleNote
+              text={preamble.text}
+              v={preamble.v}
+              via={schedulePreambleVia(preamble.system, kind, prompt)}
+            />
+          </div>
         )}
         <div className="grid grid-cols-2 gap-2">
           <div className="flex flex-col gap-1">

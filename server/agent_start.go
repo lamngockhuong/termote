@@ -390,8 +390,10 @@ type startCall struct {
 	// extra flags, in that order.
 	args []string
 	// prompt: the first message, cleaned and bounded; line: the sentence
-	// about the job's issue, put first when the shell can take a prompt.
-	prompt, line string
+	// about the job's issue, put first when the shell can take a prompt;
+	// system: text the agent takes as its system instructions (the
+	// dispatcher's preamble), where the kind and the shell can take it.
+	prompt, line, system string
 	// viaShell: type the line through Termote's own quoting (a prompt, a
 	// mode or extra flags).
 	viaShell, newTab bool
@@ -406,11 +408,13 @@ type startCall struct {
 	job   string
 }
 
-// startResult: the alias the backend started the agent under, and whether
-// the line typed handed it the issue's sentence first.
+// startResult: the alias the backend started the agent under, whether the
+// line typed handed it the issue's sentence first, and whether it handed it
+// the system instructions.
 type startResult struct {
 	name      string
 	delivered bool
+	system    bool
 }
 
 // startAgentIn starts c.kind in c.paneID under the pane's lock and records
@@ -425,8 +429,10 @@ func (a *agentAPI) startAgentIn(parent context.Context, c startCall) (startResul
 	// server can hand over, and never on Windows (startShellOK): tried there
 	// first, and a shell that refuses a prompt gets the start it would have
 	// had without the sentence.
+	// The system instructions likewise: tried first, and a shell or a kind
+	// that cannot take them gets the start without them.
 	withLine, tryLine := shellStarter{}, false
-	if c.line != "" && startPromptGOOS != "windows" {
+	if (c.line != "" || c.system != "") && startPromptGOOS != "windows" {
 		withLine, tryLine = shellStarterOf(a.m)
 	}
 	paneID := c.paneID
@@ -478,14 +484,15 @@ func (a *agentAPI) startAgentIn(parent context.Context, c startCall) (startResul
 	// Recorded before Herdr is asked, so a GET while the POST runs (which
 	// can take seconds) reports it starting rather than no_start.
 	a.starts.put(paneID, pendingStart{kind: c.kind, started: time.Now(), state: startStarting, shell: c.viaShell || tryLine, issueLine: c.line})
-	shell, delivered := c.viaShell, false
+	shell, delivered, system := c.viaShell, false, false
 	var name string
 	if tryLine {
-		name, err = withLine.StartAgent(ctx, paneID, c.kind, c.args, withIssueLine(c.line, c.prompt), c.newTab)
+		name, err = withLine.startWith(ctx, paneID, c.kind, c.args, withIssueLine(c.line, c.prompt), c.system, c.newTab)
 		// A shell that cannot take a prompt refuses before anything is typed
 		// but the C-c that clears the line.
 		if refused := errors.Is(err, errStartPromptShell) || errors.Is(err, errTaskShell); !refused {
-			shell, delivered = true, err == nil || errors.Is(err, errStartUnknown)
+			typed := err == nil || errors.Is(err, errStartUnknown)
+			shell, delivered, system = true, typed && c.line != "", typed && c.system != ""
 		} else {
 			tryLine = false
 		}
@@ -505,7 +512,7 @@ func (a *agentAPI) startAgentIn(parent context.Context, c startCall) (startResul
 	if err == nil {
 		a.follower.follow(paneID)
 	}
-	return startResult{name: name, delivered: delivered}, err
+	return startResult{name: name, delivered: delivered, system: system}, err
 }
 
 // startIssueLine checks the job a start names: it exists, waits for its

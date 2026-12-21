@@ -575,6 +575,16 @@ export default {
   'jobs.run.approve': 'Approve',
   'jobs.run.retry': 'Try again',
   'jobs.run.failed': 'Could not reach the server',
+  // Termote's own fixed note to an agent it starts on its own, read only;
+  // {v}: its version
+  'jobs.preamble.title': "Termote's note to the agent (version {v})",
+  'jobs.preamble.why':
+    'Termote adds this to every job it starts on its own: no one is at the screen, so the agent asks its questions with termote agents ask add. It is not part of what you approve.',
+  'jobs.preamble.system':
+    'It goes to the agent as instructions of its own, beside the prompt',
+  'jobs.preamble.prefix': 'It goes before the prompt',
+  'jobs.preamble.skippedSlash':
+    'Not sent: the prompt starts with a "/" command, which must come first',
   'jobs.event.run': 'Run',
   // The schedules: a job added at the times a cron expression names
   'jobs.schedules.title': 'Schedules',

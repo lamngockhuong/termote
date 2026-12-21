@@ -84,6 +84,16 @@ func TestIssueLineAndTitle(t *testing.T) {
 	if withIssueLine(line, line+"\n\ndo it") != line+"\n\ndo it" || withIssueLine(line, "") != line || withIssueLine("", "p") != "p" {
 		t.Error("withIssueLine")
 	}
+	// A command comes first: the sentence goes after it, once.
+	if got := withIssueLine(line, "/review 5"); got != "/review 5\n\n"+line {
+		t.Errorf("after a command %q", got)
+	}
+	if got := withIssueLine(line, "/review 5\n\n"+line); got != "/review 5\n\n"+line {
+		t.Errorf("after a command, twice %q", got)
+	}
+	if got := withIssueLine(line, " /review"); got != line+"\n\n /review" {
+		t.Errorf("a space first is no command %q", got)
+	}
 }
 
 func TestIssueQueryAndRequest(t *testing.T) {

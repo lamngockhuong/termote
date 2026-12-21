@@ -466,6 +466,13 @@ export default {
   'jobs.run.approve': 'Duyệt',
   'jobs.run.retry': 'Thử lại',
   'jobs.run.failed': 'Không liên lạc được với máy chủ',
+  'jobs.preamble.title': 'Ghi chú của Termote cho agent (phiên bản {v})',
+  'jobs.preamble.why':
+    'Termote thêm ghi chú này vào mọi việc nó tự khởi động: không có ai trước màn hình, nên agent hỏi bằng termote agents ask add. Ghi chú không thuộc phần bạn duyệt.',
+  'jobs.preamble.system': 'Agent nhận ghi chú như chỉ dẫn riêng, đi kèm prompt',
+  'jobs.preamble.prefix': 'Ghi chú đứng trước prompt',
+  'jobs.preamble.skippedSlash':
+    'Không gửi: prompt bắt đầu bằng lệnh "/", lệnh đó phải đứng đầu',
   'jobs.event.run': 'Tự chạy',
   'jobs.schedules.title': 'Lịch',
   'jobs.schedules.new': 'Lịch mới',

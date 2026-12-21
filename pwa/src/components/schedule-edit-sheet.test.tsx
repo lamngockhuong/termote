@@ -86,6 +86,36 @@ function show(props: Partial<Parameters<typeof ScheduleEditSheet>[0]> = {}) {
 }
 
 const field = (name: string) => screen.getByLabelText(name)
+
+describe("the form's note to the agent", () => {
+  it('shows none without one from the server', () => {
+    show()
+    expect(screen.queryByText(/note to the agent/)).not.toBeInTheDocument()
+  })
+
+  it('says how a run hands it to the agent chosen', () => {
+    show({
+      preamble: {
+        text: 'Job <job>: no one is here.',
+        v: 1,
+        system: ['claude'],
+      },
+    })
+    expect(
+      screen.getByText("Termote's note to the agent (version 1)"),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Job <job>: no one is here.')).toBeInTheDocument()
+    expect(screen.getByText(/instructions of its own/)).toBeInTheDocument()
+    fireEvent.change(field(t('jobs.schedules.form.kindLabel')), {
+      target: { value: 'opencode' },
+    })
+    expect(screen.getByText('It goes before the prompt')).toBeInTheDocument()
+    fireEvent.change(field(t('jobs.schedules.form.promptLabel')), {
+      target: { value: '/review' },
+    })
+    expect(screen.getByText(/Not sent: the prompt starts/)).toBeInTheDocument()
+  })
+})
 const type = (name: string, value: string) =>
   fireEvent.change(field(name), { target: { value } })
 const wait = () =>

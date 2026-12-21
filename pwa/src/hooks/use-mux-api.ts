@@ -4519,6 +4519,12 @@ export interface JobRunView {
   noResume?: boolean
   loosens?: boolean
   blocked?: string
+  // Termote's own text it gives the agent besides the prompt, outside the
+  // approval: the text, its version, and how it goes (system, prefix or
+  // skipped_slash)
+  preamble?: string
+  preambleV?: number
+  preambleVia?: string
 }
 
 // What Termote did starting the job's agent: a start under way (lease, its
@@ -4530,6 +4536,9 @@ export interface JobDispatch {
   failed?: boolean
   error?: string
   prompt?: boolean
+  // How the preamble went: system (as the agent's instructions), prefix or
+  // skipped_slash
+  preamble?: string
 }
 
 // The dispatcher's settings (off by default) and its gate now: open, or why
@@ -5073,6 +5082,9 @@ export interface ScheduleList {
   // This browser may save a schedule and run a missed one (signed in to
   // this server)
   canGrant: boolean
+  // Termote's preamble for the jobs a run makes (<job> for each job's id),
+  // its version and the agents that take it as their instructions
+  preamble?: { text: string; v: number; system: string[] }
 }
 
 export interface ScheduleInput {
@@ -5111,7 +5123,18 @@ export async function fetchSchedules(): Promise<ScheduleList> {
       : [],
     readOnly: body?.readOnly === true,
     canGrant: body?.canGrant === true,
+    preamble: schedulePreamble(body?.preamble),
   }
+}
+
+// The preamble of a schedule list, when the server sent a well-formed one
+function schedulePreamble(v: unknown): ScheduleList['preamble'] {
+  if (!isRecord(v) || typeof v.text !== 'string' || typeof v.v !== 'number')
+    return undefined
+  const system = Array.isArray(v.system)
+    ? v.system.filter((k): k is string => typeof k === 'string')
+    : []
+  return { text: v.text, v: v.v, system }
 }
 
 // Saves a new schedule, which approves it; proposal: the proposal it

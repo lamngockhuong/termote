@@ -133,18 +133,43 @@ func TestDispatchJobStartsAgent(t *testing.T) {
 	}
 	typed := f.typedLines()
 	if len(typed) != 1 || !strings.HasPrefix(typed[0], shellStartPane+" claude") || !strings.Contains(typed[0], "plan") ||
-		strings.Contains(typed[0], "fix it") {
+		strings.Contains(typed[0], "fix it") || !strings.Contains(typed[0], "'--append-system-prompt' \"$(command cat -- ") {
 		t.Errorf("typed %q", typed)
+	}
+	// The preamble went as the agent's system instructions: the prompt will
+	// be typed alone.
+	if got.Dispatch.Preamble != preambleSystem {
+		t.Errorf("preamble %q", got.Dispatch.Preamble)
 	}
 	if len(f.newTabs) != 1 || f.newTabs[0] != "g" {
 		t.Errorf("tabs %q", f.newTabs)
 	}
 	for _, want := range []string{`audit: job_dispatched job="` + j.ID + `" kind="claude" mode="plan"`,
-		`audit: agent_start pane="%0" kind="claude" mode="plan" started="true" by="dispatcher" job="` + j.ID + `"`,
+		`audit: agent_start pane="%0" kind="claude" mode="plan" started="true" by="dispatcher" job="` + j.ID + `" preamble_system="true"`,
 		`audit: job_bound job="` + j.ID + `" pane="%0" by="dispatcher"`} {
 		if !strings.Contains(logs.String(), want) {
 			t.Errorf("no %s in\n%s", want, logs)
 		}
+	}
+}
+
+// A shell that cannot read a file into one argument (pwsh) starts the agent
+// without the preamble: it goes before the prompt then.
+func TestDispatchJobPreambleFallsBack(t *testing.T) {
+	ctx := context.Background()
+	a, f, j := dispatchStartTest(t)
+	f.shell = "pwsh"
+	f.setAgent(AgentSession{ID: testSessionID, Agent: "claude", Target: shellStartPane, PID: 4242}, true)
+	snap, _ := a.freshSnapshot(ctx)
+	next, _, ok := a.nextDispatch(snap)
+	if !ok {
+		t.Fatal("nothing to dispatch")
+	}
+	a.dispatchJob(ctx, next)
+	got, _ := a.jobs.job(j.ID)
+	typed := f.typedLines()
+	if got.Agent == nil || len(typed) != 1 || strings.Contains(typed[0], "--append-system-prompt") || got.Dispatch.Preamble != "" {
+		t.Errorf("typed %q dispatch %+v", typed, got.Dispatch)
 	}
 }
 

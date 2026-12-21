@@ -101,14 +101,18 @@ func issueLine(i jobIssue) string {
 		"Put \"Closes %s\" in the body of the pull request you open.", short, link, i.Number, r.String(), short)
 }
 
-// withIssueLine is prompt with line put first, once: a prompt that already
-// starts with it is kept as it is.
+// withIssueLine is prompt with line put first, once, or last for a prompt
+// that starts with "/": an agent runs a command only when it comes first,
+// so the sentence goes after it (in its arguments). A prompt that already
+// starts or ends with line is kept as it is.
 func withIssueLine(line, prompt string) string {
 	switch {
-	case line == "" || strings.HasPrefix(prompt, line):
+	case line == "" || strings.HasPrefix(prompt, line) || strings.HasSuffix(prompt, line):
 		return prompt
 	case prompt == "":
 		return line
+	case slashPrompt(prompt):
+		return prompt + "\n\n" + line
 	}
 	return line + "\n\n" + prompt
 }
