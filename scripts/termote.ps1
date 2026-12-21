@@ -43,12 +43,13 @@ if ((Test-Path (Join-Path $pwa 'package.json')) -and -not (Test-Path $pwaIndex))
 }
 
 # Rebuild when a Go source or the PWA build is newer than the binary.
-$newest = Get-ChildItem $api, (Join-Path $api 'webui') -File |
-    Where-Object { $_.Extension -eq '.go' -or $_.Name -in @('go.mod', 'go.sum') } |
-    Sort-Object LastWriteTime -Descending | Select-Object -First 1
 function Test-Stale {
     if (-not (Test-Path $bin)) { return $true }
     $built = (Get-Item $bin).LastWriteTime
+    # Read again on each call: a source may change while another build runs.
+    $newest = Get-ChildItem $api, (Join-Path $api 'webui') -File |
+        Where-Object { $_.Extension -eq '.go' -or $_.Name -in @('go.mod', 'go.sum') } |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
     ($newest.LastWriteTime -gt $built) -or ((Test-Path $pwaIndex) -and (Get-Item $pwaIndex).LastWriteTime -gt $built)
 }
 # One build at a time (the desktop app runs several commands at once, and

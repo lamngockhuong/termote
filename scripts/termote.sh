@@ -40,26 +40,15 @@ stale() {
 }
 # One build at a time (the desktop app runs several commands at once, and
 # builds racing over webui/dist and the binary all fail); the others wait,
-# then run what it built. A killed build's lock (its pid gone, or none
-# written within a minute) is taken over without waiting for it.
-lock="$api/.termote-dev.lock" locked= dead=
+# then run what it built. The lock is the open file itself (flock, else perl
+# on macOS): the OS lets it go once the shim and its go build are gone.
+lock="$api/.termote-dev-build.lock" locked=
 if stale; then
-    for _ in $(seq 1500); do
-        mkdir "$lock" 2>/dev/null && { echo $$ >"$lock/pid"; locked=1; break; }
-        [[ -d "$lock" ]] || die "cannot create $lock"
-        pid=$(cat "$lock/pid" 2>/dev/null) || pid=
-        # Dead on two reads in a row: not a build that just ended, whose
-        # lock another run may have taken since.
-        if [[ -n "$pid" ]] && ! ps -p "$pid" >/dev/null 2>&1; then
-            [[ "$pid" == "$dead" ]] && rm -rf "$lock" && continue
-            dead=$pid
-        elif [[ -z "$pid" && -n "$(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null)" ]]; then
-            rm -rf "$lock" && continue
-        fi
-        sleep 0.2
-    done
-    [[ -n "$locked" ]] || die "another build of Termote has held $lock for 5 minutes; try again once it ends"
-    trap 'rm -rf "$lock"' EXIT
+    exec 9>>"$lock" || die "cannot open $lock"
+    if command -v flock >/dev/null 2>&1; then flock -w 300 9; else
+        perl -MFcntl=:flock -e 'alarm 300; open(my $f, ">&=", 9) or exit 1; flock($f, LOCK_EX) or exit 1'
+    fi || die "another build of Termote has run for 5 minutes; try again once it ends"
+    locked=1
 fi
 if [[ -n "$locked" ]] && stale; then
     if command -v go >/dev/null 2>&1; then
@@ -76,5 +65,6 @@ if [[ -n "$locked" ]] && stale; then
     fi
 fi
 
-[[ -z "$locked" ]] || { rm -rf "$lock"; trap - EXIT; }
+# The server must not keep the build lock.
+[[ -z "$locked" ]] || exec 9>&-
 exec "$bin" "$@"

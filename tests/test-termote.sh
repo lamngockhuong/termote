@@ -159,35 +159,43 @@ test_checkout() {
 
     # Several commands at once on a stale binary (the desktop app runs a few
     # together): one builds, the others wait for it, and all of them run.
-    sleep 1
-    touch "$dir/server/main.go"
-    local i failed=0
-    for i in 1 2 3 4; do
-        "$dir/scripts/termote.sh" version >"$TMP/par$i.out" 2>"$TMP/par$i.err" &
-    done
-    wait
-    for i in 1 2 3 4; do [[ "$(args_of "$(cat "$TMP/par$i.out")")" == version ]] || failed=$((failed + 1)); done
-    check "concurrent runs on a stale binary all run" "0" "$failed"
-    check "concurrent runs build once" "1" "$(cat "$TMP"/par*.err | grep -c "Building Termote")"
-    check "build lock released" "absent" "$([[ -e "$dir/server/.termote-dev.lock" ]] && echo present || echo absent)"
-
-    # A lock left by a killed build is taken over at once: its pid is gone,
-    # or it has none and is over a minute old.
-    local lock="$dir/server/.termote-dev.lock" dead start
-    true &
-    dead=$!
-    wait "$dead"
-    for kind in pid nopid; do
-        mkdir "$lock"
-        if [[ "$kind" == pid ]]; then echo "$dead" >"$lock/pid"; else touch -t 202001010000 "$lock"; fi
+    # With flock, and with perl where there is none (macOS).
+    sed 's/command -v flock >\/dev\/null 2>&1/false/' "$dir/scripts/termote.sh" >"$dir/scripts/termote-perl.sh"
+    chmod +x "$dir/scripts/termote-perl.sh"
+    local shim i failed
+    for shim in termote termote-perl; do
         sleep 1
         touch "$dir/server/main.go"
-        start=$SECONDS
-        out=$("$dir/scripts/termote.sh" version 2>"$TMP/orphan.err")
-        check "takes over a killed build's lock ($kind)" "version" "$(args_of "$out")"
-        if ((SECONDS - start < 30)); then pass "without waiting for it ($kind)"; else fail "orphan lock wait ($kind)" "< 30s" "$((SECONDS - start))s"; fi
-        check "orphan lock released ($kind)" "absent" "$([[ -e "$lock" ]] && echo present || echo absent)"
+        rm -f "$TMP"/par*
+        for i in 1 2 3 4 5 6; do
+            "$dir/scripts/$shim.sh" version >"$TMP/par$i.out" 2>"$TMP/par$i.err" &
+        done
+        wait
+        failed=0
+        for i in 1 2 3 4 5 6; do [[ "$(args_of "$(cat "$TMP/par$i.out")")" == version ]] || failed=$((failed + 1)); done
+        check "concurrent runs on a stale binary all run ($shim.sh)" "0" "$failed"
+        check "concurrent runs build once ($shim.sh)" "1" "$(cat "$TMP"/par*.err | grep -c "Building Termote")"
     done
+
+    # A run waits while another holds the lock, and goes on once that one
+    # is gone, killed included: the OS lets the lock go.
+    if command -v flock >/dev/null 2>&1; then
+        local holder pid
+        sleep 1
+        touch "$dir/server/main.go"
+        bash -c 'exec 9>>"$1"; flock 9; echo held; exec sleep 60' _ "$dir/server/.termote-dev-build.lock" >"$TMP/holder.out" &
+        holder=$!
+        until [[ -s "$TMP/holder.out" ]]; do sleep 0.1; done
+        "$dir/scripts/termote.sh" version >"$TMP/wait.out" 2>/dev/null &
+        pid=$!
+        sleep 2
+        if kill -0 "$pid" 2>/dev/null; then pass "waits while another build holds the lock"; else fail "lock wait" "still waiting" "ended"; fi
+        { kill -9 "$holder" && wait "$holder"; } 2>/dev/null
+        wait "$pid"
+        check "runs once the holder was killed" "version" "$(args_of "$(cat "$TMP/wait.out")")"
+    else
+        skip "flock not installed; lock holder test"
+    fi
 
     # A newer PWA build is copied into server/webui/dist and embedded; the
     # previous copy (stale hashed assets) is removed, .gitkeep kept.
