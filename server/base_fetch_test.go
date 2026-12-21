@@ -288,6 +288,13 @@ func TestFetchTriggerBase(t *testing.T) {
 	if _, err := ct.agent.fetchTriggerBase(ctx, gone); err == nil {
 		t.Error("fetched outside a repository")
 	}
+	// A base whose whole ref would pass a branch name's limit
+	long := j
+	long.Run = j.Run.clone()
+	long.Run.Worktree.Base = strings.Repeat("b", maxBranchName-len("refs/remotes/upstream/")+1)
+	if _, err := ct.agent.fetchTriggerBase(ctx, long); !errors.Is(err, errBaseFetchFailed) {
+		t.Errorf("too long a ref: %v", err)
+	}
 }
 
 // A trigger's branch made from <remote>/<base> is left with no upstream, so

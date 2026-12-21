@@ -238,13 +238,22 @@ func (a *agentAPI) fetchTriggerBase(ctx context.Context, j job) (string, error) 
 		return "", errBaseFetchFailed
 	}
 	base := j.Run.Worktree.Base
+	if !validBase(prBaseRef(remote, base)) {
+		// A remote name long enough to push the whole ref past a branch
+		// name's limit (a trigger keeps room for "upstream").
+		log.Printf("dispatch %s: refs/remotes/%s is too long", j.ID, remoteBase(remote, base))
+		return "", errBaseFetchFailed
+	}
 	if err := a.baseFetch.fetch(ctx, repo, gr, remote, base); err != nil {
 		return "", err
 	}
 	// The whole ref: a local branch or tag named <remote>/<base> would
 	// otherwise be taken before it.
-	return "refs/remotes/" + remoteBase(remote, base), nil
+	return prBaseRef(remote, base), nil
 }
+
+// prBaseRef is the ref a trigger job's worktree starts from.
+func prBaseRef(remote, base string) string { return "refs/remotes/" + remoteBase(remote, base) }
 
 // untrackTriggerBranch leaves the branch of a trigger's job, made from
 // <remote>/<base>, with no upstream: git sets one by default when a branch

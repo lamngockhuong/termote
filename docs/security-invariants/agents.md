@@ -2229,7 +2229,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   - **Variables, checked before the round is recorded.** The prompt may name `{pr}`, `{head}`, `{head7}`,
     `{repo}`, `{base}`, `{author}`, `{round}` and `{url}` (`{{`/`}}` for a brace); any other name or a lone
     brace is refused at save (400 `pr_trigger_placeholder`), and the prompt filled with each variable's longest
-    value must still fit `runPromptMax` (`prompt_too_long`). The values come only from the list's number,
+    value must still fit `runPromptMax` (`prompt_too_long`), and filled with the trigger's base must not start
+    with `!` (`run_prompt`: a base such as `!release` at the start would make it a shell command). The base's
+    whole ref, `refs/remotes/upstream/<base>`, must be a valid branch name too (`pr_trigger_invalid`). The values come only from the list's number,
     head commit (40 hex), repository (`owner/name` parts of `[A-Za-z0-9._-]`), base (a valid branch name,
     equal to the trigger's) and author login (GitHub's login form), and `decidePRRounds` checks them
     (`prRunValuesOK`) before it records a round: a pull request with a value that does not check makes no job
@@ -2249,7 +2251,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     round, never the same one again. A pull request ready again at another head than its waiting job's (pushed
     while a draft the trigger leaves out) marks the round `stale`: `runParamsOK` no longer approves its job,
     which the next round ends, and once it has ended that head makes the next round whatever `rereview` and
-    `maxRounds` say, at most 20 (`prRoundsMost`), after the quiet time. A read whose trigger was moved to another checkout since records nothing.
+    `maxRounds` say, at most 20 (`prRoundsMost`), after the quiet time. A round whose job was not made yet (no
+    workspace open, or its made mark not saved) when the head moves is marked `stale` too: `makePRJobs` never
+    makes it, a job made for it is no longer approved, and once quiet the new head makes the same round again
+    with a new job. A read whose trigger was moved to another checkout since records nothing.
     A list shorter than 100 forgets the pull requests no longer open; a full one only those newer than its
     oldest, and keeps at most 200 (`prForgetClosed`). Each round is a new job, recorded first by id under
     `schedules.lock`, then made (`createDerived`), its pull request pinned to it, then marked made, as a
@@ -2265,8 +2270,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     server reads the GitHub repository from, and only while it still names the repository the job was approved
     for; the worktree is then made from `refs/remotes/<remote>/<base>` (the whole ref, never a local branch or
     tag of that name), its new branch left with no upstream (`untrackTriggerBranch`: a plain `git push` or
-    `git pull` never goes to the base; also when the worktree's workspace did not open and the checkout is left
-    for the user; a start whose branch cannot be untracked fails), with the workspace's
+    `git pull` never goes to the base; done whenever the start was a trigger's, made or not: also when git made
+    the branch and failed its checkout, when the worktree's workspace did not open and the checkout is left for
+    the user, and again in `failDispatch` for a start cut short, settled by the next server; a start whose
+    branch cannot be untracked fails), with the workspace's
     worktree setup only when the
     template asks for it (`setup` `full`, off by default; the form warns it may copy secrets, a `.env`, where
     the agent reads other people's text). The preamble a trigger's job gets says that the pull request's text
@@ -2274,7 +2281,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   - **Triggers of the older kind.** A trigger whose run held `postReview` is dropped when `schedules.json` is
     read (`dropLegacyTriggers`, logged once, `legacyTriggersDropped` kept until a user with the write role
     dismisses it, `DELETE legacy`, audit `pr_triggers_legacy_dismissed`); its jobs never started are ended
-    (`endLegacyPRJobs`, abandoned) and one started stays as it is. A job's `run.postReview` and `run.pr` of
+    (`endLegacyPRJobs`, abandoned) and one started stays as it is. An open review ask of a job whose approval
+    posted its draft (`run.postReview` `draft`, `TERMOTE_REVIEW.md` among its files) is closed as dismissed by
+    Termote (`retireLegacyReviewAsks`, `retireAsk`: `answeredBy` `termote`, nothing typed to its agent, audit
+    `ask_dismissed by="termote"`, an event on the job), so approving it can never be taken as posting it; the
+    file stays in the worktree for the user to post. A job's `run.postReview` and `run.pr` of
     that kind are read only to recognize such a job: a request naming them is refused (`parseRunInput`,
     `run_invalid`) and a template never carries them into a job (`deriveJob`). A
     worktree under `~/.termote/pr-worktrees` an older build made is never removed, torn down or set up again by

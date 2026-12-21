@@ -999,7 +999,9 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     branch name) and `<remote>` the remote the server reads the repository's GitHub repository from
     (`upstream`, then `origin`, then the only one; a valid remote name), in the main checkout only (never a
     linked worktree) and only while that remote still names the GitHub repository the job was approved for;
-    nothing is checked out by the fetch. The worktree is then made from `refs/remotes/<remote>/<base>`, its
+    nothing is checked out by the fetch; a remote name long enough to make `refs/remotes/<remote>/<base>` an
+    invalid branch name is refused before any fetch (a trigger's base keeps room for `upstream`). The worktree
+    is then made from `refs/remotes/<remote>/<base>`, its
     branch left with no upstream (PR triggers in agents.md). gh's
     text and git's never reach a client (`base_fetch_failed`).
 - **tmux sessions**: every session on the tmux server is a group, the user's own ones made

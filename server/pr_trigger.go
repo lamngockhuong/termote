@@ -270,7 +270,51 @@ func (a *agentAPI) endLegacyPRJobs() {
 			done = false
 		}
 	}
+	if !a.retireLegacyReviewAsks(jobs) {
+		done = false
+	}
 	a.prTriggers.legacyDone = done
+}
+
+// legacyReviewFile is the draft a review job of the older kind wrote; the
+// server posted it once the user approved its review ask.
+const legacyReviewFile = "TERMOTE_REVIEW.md"
+
+// retireLegacyReviewAsks closes, as dismissed by Termote, every open review
+// ask of a job of the review kind whose approval posted its draft: this
+// Termote no longer posts, so approving it would post nothing. The file
+// stays in the worktree, for the user to post. False when one could not be
+// written.
+func (a *agentAPI) retireLegacyReviewAsks(jobs []job) bool {
+	asks, readOnly := a.jobs.asksList()
+	if readOnly {
+		return false
+	}
+	ok := true
+	for _, q := range asks {
+		i := slices.IndexFunc(jobs, func(j job) bool { return j.ID == q.Job })
+		if q.State != askOpen || q.Kind != askReview || q.Machine != "" || !slices.Contains(q.Files, legacyReviewFile) || i < 0 ||
+			jobs[i].Run == nil || jobs[i].Run.LegacyPostReview != "draft" {
+			continue
+		}
+		if _, err := a.jobs.retireAsk(q.ID); err != nil {
+			if !errors.Is(err, errNoChange) {
+				log.Printf("pr triggers: retire ask %s: %v", q.ID, err)
+				ok = false
+			}
+			continue
+		}
+		auditf("ask_dismissed", "ask", q.ID, "by", "termote", "via", "server")
+		_, err := a.jobs.update(q.Job, "", func(j *job) error {
+			a.jobs.addEvent(j, "run", "review "+q.ID+" closed: this Termote no longer posts reviews, so its approval would post nothing; "+
+				legacyReviewFile+" is left in the worktree")
+			return nil
+		})
+		if err != nil && !errors.Is(err, errJobNotFound) {
+			log.Printf("pr triggers: record ask %s closed on its job: %v", q.ID, err)
+		}
+	}
+	return ok
 }
 
 // The codes a job ended before it started is audited with.
@@ -445,7 +489,14 @@ func decidePRRounds(t *prTrigger, prs []ghRepoPR, round func(string) prRoundStat
 		takes := t.takes(host, pr.UserID) && (t.Drafts || !pr.Draft)
 		st := t.PRs[pr.Number]
 		if st != nil {
-			if st.Draft && !pr.Draft && !t.Drafts && st.Made && pr.HeadSHA != st.Head && round(st.Job) == prRoundWaiting {
+			switch {
+			case st.Stale:
+			case !st.Made && pr.HeadSHA != st.Head:
+				// Its job not made yet (no workspace open, or its record
+				// not saved) and the head moved: never made at the old
+				// head; the new one makes this round once quiet.
+				st.Stale = true
+			case st.Draft && !pr.Draft && !t.Drafts && pr.HeadSHA != st.Head && round(st.Job) == prRoundWaiting:
 				// Ready again at another head than its waiting job's: that
 				// job no longer starts (runParamsOK), and once it has
 				// ended the head makes the next round.
@@ -467,8 +518,16 @@ func decidePRRounds(t *prTrigger, prs []ghRepoPR, round func(string) prRoundStat
 			next = prTriggerPR{Event: prEventOpened, Round: 1, SeenHead: pr.HeadSHA, SeenAt: now}
 		case st.Stale:
 			// Its round never ran: the next one is made whatever rereview
-			// and maxRounds say, once that job ended and the head is quiet.
-			if st.Round >= prRoundsMost || now.Sub(st.SeenAt) < quiet || round(st.Job) != prRoundOver {
+			// and maxRounds say, once that job ended and the head is quiet;
+			// one whose job was never made is this round again.
+			if now.Sub(st.SeenAt) < quiet || round(st.Job) != prRoundOver {
+				continue
+			}
+			if !st.Made {
+				next = prTriggerPR{Event: st.Event, Round: st.Round, SeenHead: pr.HeadSHA, SeenAt: st.SeenAt}
+				break
+			}
+			if st.Round >= prRoundsMost {
 				continue
 			}
 			next = prTriggerPR{Event: prEventHead, Round: st.Round + 1, SeenHead: pr.HeadSHA, SeenAt: st.SeenAt}
@@ -514,7 +573,7 @@ func (a *agentAPI) makePRJobs(t prTrigger, repos []groupRepo) {
 	}
 	nums := make([]int, 0, len(t.PRs))
 	for n, st := range t.PRs {
-		if !st.Made {
+		if !st.Made && !st.Stale {
 			nums = append(nums, n)
 		}
 	}

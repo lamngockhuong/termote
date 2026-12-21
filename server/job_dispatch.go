@@ -960,9 +960,10 @@ func (a *agentAPI) dispatchWorktree(ctx context.Context, j job, g Group, base st
 	if err == nil && jobDirTooWide(wt.Path, a.home) {
 		err = errors.New("the worktree is at or above the home directory")
 	}
-	if made && triggerJob(j) {
-		// Also when its workspace did not open: the checkout is left for
-		// the user then, and a plain push from it must not reach the base.
+	if triggerJob(j) {
+		// Also when its workspace did not open, or git made the branch and
+		// failed its checkout: what is left goes to the user then, and a
+		// plain push from it must not reach the base.
 		if uerr := a.untrackTriggerBranch(ctx, j, branch); err == nil {
 			err = uerr
 		}
@@ -1020,6 +1021,12 @@ func (a *agentAPI) failDispatch(ctx context.Context, id, code string) {
 	j, ok := a.jobs.job(id)
 	if !ok || !j.leasing() {
 		return
+	}
+	if triggerJob(j) && j.Run != nil && j.Run.Worktree != nil {
+		// A start cut short between making the branch and untracking it
+		// (the server stopped): whatever is left never tracks the base.
+		// A failure is logged; the branch is the job's own.
+		_ = a.untrackTriggerBranch(ctx, j, j.Run.Worktree.Branch)
 	}
 	switch a.undoLease(ctx, *j.Dispatch.Lease) {
 	case undoAgent:

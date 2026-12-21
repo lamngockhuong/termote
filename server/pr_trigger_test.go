@@ -155,6 +155,8 @@ func TestPRTriggerRoutesPermissions(t *testing.T) {
 		"shell":        {map[string]any{"prompt": " !rm -rf ."}, "run_prompt"},
 		"no base":      {map[string]any{"base": ""}, "pr_trigger_invalid"},
 		"bad base":     {map[string]any{"base": "a..b"}, "pr_trigger_invalid"},
+		"long base":    {map[string]any{"base": strings.Repeat("b", maxBranchName-len("refs/remotes/upstream/")+1)}, "pr_trigger_invalid"},
+		"shell base":   {map[string]any{"base": "!release", "prompt": " {base} now"}, "run_prompt"},
 		"other base":   {map[string]any{"run": map[string]any{"kind": "claude", "branch": "r", "base": "dev"}}, "pr_trigger_invalid"},
 		"long branch":  {map[string]any{"run": map[string]any{"kind": "claude", "branch": strings.Repeat("b", maxBranchName-10)}}, "pr_trigger_invalid"},
 		"no run":       {map[string]any{"run": nil}, "pr_trigger_invalid"},
@@ -171,6 +173,10 @@ func TestPRTriggerRoutesPermissions(t *testing.T) {
 		if code == http.StatusOK || c.code != "" && out["code"] != c.code {
 			t.Errorf("%s = %d %v", name, code, out)
 		}
+	}
+	// The same base in the middle of the prompt is no shell command
+	if v := pt.addTrigger(map[string]any{"base": "!release", "prompt": "Review {base}"}); v["base"] != "!release" {
+		t.Errorf("base in the prompt: %v", v)
 	}
 	// Saved: the logins as ids, approved, of the event kind, its setup none
 	v := pt.addTrigger(map[string]any{"authors": []string{"@alice", "Alice", "dependabot"}})
@@ -368,6 +374,40 @@ func TestPRTriggerWaitsForWorkspace(t *testing.T) {
 	}
 	if tr, _ := pt.st.trigger(id); !tr.PRs[4].Made {
 		t.Error("not marked made")
+	}
+}
+
+// A round whose job was not made yet (no workspace open) when its pull
+// request moved to another head is made at the new head, once quiet, as
+// the same round, even with further rounds off.
+func TestPRTriggerUnmadeRoundMovesHead(t *testing.T) {
+	pt := newPRTriggerTest(t)
+	at := pt.clock
+	id := pt.addTrigger(map[string]any{"quietMinutes": 5, "maxRounds": 1, "rereview": false})["id"].(string)
+	pt.prs(openPR(4, at.Add(time.Minute), hexOf("a")))
+	pt.setGroups()
+	pt.snapshot()
+	pt.pollAt(at.Add(2 * time.Minute))
+	tr, _ := pt.st.trigger(id)
+	old := tr.PRs[4].Job
+	pt.prs(openPR(4, at.Add(time.Minute), hexOf("b")))
+	pt.pollAt(at.Add(3 * time.Minute))
+	if tr, _ := pt.st.trigger(id); !tr.PRs[4].Stale || tr.PRs[4].Made {
+		t.Fatalf("not retired %+v", tr.PRs[4])
+	}
+	// The workspace opens before the head is quiet: no job at the old head
+	pt.setGroups(repoGroup("w1", pt.repo))
+	warmRepos(t, pt.jobsTest, 1)
+	pt.pollAt(at.Add(5 * time.Minute))
+	if jobs := pt.triggerJobs(id); len(jobs) != 0 {
+		t.Fatalf("a job at the old head %v", jobs)
+	}
+	pt.pollAt(at.Add(9 * time.Minute))
+	pt.pollAt(at.Add(10 * time.Minute))
+	jobs := pt.triggerJobs(id)
+	if len(jobs) != 1 || jobs[0].ID == old || jobs[0].Run.ApprovedFrom.Params.Head != hexOf("b") ||
+		jobs[0].Run.ApprovedFrom.Params.Round != 1 || !pt.agent.dispatchApproved(pt.stored(jobs[0].ID)) {
+		t.Fatalf("jobs %+v", jobs)
 	}
 }
 
@@ -619,15 +659,23 @@ func TestDecidePRRounds(t *testing.T) {
 	if st := tr.PRs[1]; st.Event != prEventOpened || st.Base != "main" || st.Login != "alice" || len(st.Job) != jobIDLen {
 		t.Errorf("round %+v", st)
 	}
-	// Not made yet: no second round, whatever the head
+	// Not made yet: no second round, whatever the head; the round moves to
+	// the new head once quiet, with a job of its own
+	first := tr.PRs[1].Job
 	prs[0].HeadSHA = hexOf("b")
 	decidePRRounds(tr, prs, all, now.Add(time.Hour), skipped)
-	if st := tr.PRs[1]; st.Round != 1 || st.Head != hexOf("a") {
+	if st := tr.PRs[1]; st.Round != 1 || st.Head != hexOf("a") || !st.Stale {
 		t.Errorf("round before made %+v", st)
+	}
+	decidePRRounds(tr, prs, all, now.Add(2*time.Hour), skipped)
+	if st := tr.PRs[1]; st.Round != 1 || st.Head != hexOf("b") || st.Stale || st.Made || st.Job == first {
+		t.Errorf("round moved %+v", st)
 	}
 	// Rereview off: none
 	tr.PRs[1].Made, tr.Rereview = true, false
-	decidePRRounds(tr, prs, all, now.Add(2*time.Hour), skipped)
+	prs[0].HeadSHA = hexOf("c")
+	decidePRRounds(tr, prs, all, now.Add(3*time.Hour), skipped)
+	decidePRRounds(tr, prs, all, now.Add(4*time.Hour), skipped)
 	if tr.PRs[1].Round != 1 {
 		t.Error("a round with rereview off")
 	}
@@ -983,7 +1031,31 @@ func TestPRTriggerLegacyDropped(t *testing.T) {
 	waiting, _ := pt.agent.jobs.create(job{Title: "Review #3", State: "todo", Run: &jobRun{Kind: "claude", LegacyPR: json.RawMessage(`{"number":3}`)}})
 	started, _ := pt.agent.jobs.create(job{Title: "Review #4", State: "active", Agent: &jobAgent{Key: "k"},
 		Run: &jobRun{Kind: "claude", LegacyPR: json.RawMessage(`{"number":4}`)}})
+	// A started one whose approval posted its draft: its open review of the
+	// draft closes, another of its asks stays
+	drafting, _ := pt.agent.jobs.create(job{Title: "Review #5", State: "active", Agent: &jobAgent{Key: "k2"},
+		Run: &jobRun{Kind: "claude", LegacyPostReview: "draft", LegacyPR: json.RawMessage(`{"number":5}`)}})
+	at := pt.clock
+	err = pt.agent.jobs.changeFile(func(f *jobFile) error {
+		f.Asks = append(f.Asks,
+			ask{ID: "Q1", State: askOpen, Kind: askReview, Job: drafting.ID, Files: []string{legacyReviewFile}, Created: at, Updated: at},
+			ask{ID: "Q2", State: askOpen, Kind: askReview, Job: drafting.ID, Files: []string{"notes.md"}, Created: at, Updated: at},
+			ask{ID: "Q3", State: askOpen, Kind: askReview, Job: started.ID, Files: []string{legacyReviewFile}, Created: at, Updated: at})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	pt.pollAt(pt.clock.Add(time.Minute))
+	q1, _ := pt.agent.jobs.askByID("Q1")
+	q2, _ := pt.agent.jobs.askByID("Q2")
+	q3, _ := pt.agent.jobs.askByID("Q3")
+	if q1.State != askDismissed || q1.AnsweredBy != "termote" || !q1.Reported || q1.Delivery != "" || q2.State != askOpen || q3.State != askOpen {
+		t.Errorf("asks %+v / %s / %s", q1, q2.State, q3.State)
+	}
+	if got := pt.stored(drafting.ID); got.State != "active" || !strings.Contains(got.Events[len(got.Events)-1].Text, "no longer posts reviews") {
+		t.Errorf("drafting %s %+v", got.State, got.Events)
+	}
 	if got := pt.stored(waiting.ID); got.State != "abandoned" || !strings.Contains(got.Events[len(got.Events)-1].Text, "create the trigger again") {
 		t.Errorf("waiting %s %+v", got.State, got.Events)
 	}

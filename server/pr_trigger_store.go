@@ -324,8 +324,14 @@ func checkPRTriggerInput(in prTriggerInput) (checkedPRTrigger, error) {
 		// preamble in front of it must fit in one message.
 		return c, errPromptTooLong
 	}
-	if !validBranchName(in.Base) {
+	if !validBranchName(in.Base) || !validBase(prBaseRef("upstream", in.Base)) {
 		return c, invalidPRTrigger("base is the branch a pull request goes into")
+	}
+	sample := runParams{GHRepo: "github.com/o/r", PR: 1, Head: strings.Repeat("0", 40), Base: in.Base, Login: "a", Round: 1}
+	if shellEscape([]string{fillPRPrompt(p, sample)}) {
+		// The base is the one value a prompt may start with that can
+		// begin with "!": filled in, the line would run as a shell command.
+		return c, errRunPrompt
 	}
 	run, _, err := parseRunInput(in.Run)
 	if err != nil {
