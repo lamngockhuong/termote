@@ -1419,3 +1419,64 @@ func TestClaudeBypassDialogGrants(t *testing.T) {
 		t.Errorf("read %+v", p)
 	}
 }
+
+// Claude Code 2.1.353: a file to create taller than the pane, its footer a
+// hint of two modified keys pressed twice, and "↑ 97 more lines" between the
+// options and the footer.
+func TestReadClaudeScreenScrolledCreateDialog(t *testing.T) {
+	sc := readScreen(t, "2.1.353-permission-create-scrolled")
+	p := sc.prompt
+	if p == nil {
+		t.Fatal("no dialog")
+	}
+	var opts []string
+	for _, o := range p.Options {
+		opts = append(opts, strconv.Itoa(o.Index)+". "+o.Label+o.Detail)
+	}
+	if p.Kind != "permission" || p.Title != "Do you want to create review-notes.md?" || strings.Join(opts, " | ") != "1. Yes | 2. No" {
+		t.Errorf("prompt = %s %q %v", p.Kind, p.Title, opts)
+	}
+	if !p.Cut || !strings.Contains(p.Body, "Should the default change?") {
+		t.Errorf("cut = %v, body = %q", p.Cut, p.Body)
+	}
+}
+
+// The "↑ N more lines" row under a dialog read from its top edge is not
+// part of the last option, and says the card does not hold the text whole.
+func TestReadClaudeScreenMoreLinesRow(t *testing.T) {
+	b, err := os.ReadFile("testdata/claude/screens/2.1.286-permission-bash.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := strings.Split(strings.TrimRight(string(b), "\r\n"), "\n")
+	last := len(rows) - 1
+	for last > 0 && strings.TrimSpace(rows[last]) == "" {
+		last--
+	}
+	with := append(append(append([]string{}, rows[:last]...), " ↑ 3 more lines"), rows[last:]...)
+	p := readClaudeScreen(strings.Join(with, "\n")).prompt
+	if p == nil || p.Kind != "permission" || p.Title != "Bash command" {
+		t.Fatalf("prompt = %+v", p)
+	}
+	if n := p.Options[len(p.Options)-1]; n.Label != "No" || n.Detail != "" {
+		t.Errorf("last option = %+v", n)
+	}
+	if !p.Cut {
+		t.Error("a scrolled dialog read as whole")
+	}
+}
+
+func TestIsLowerFooterHints(t *testing.T) {
+	for footer, want := range map[string]bool{
+		"tab to amend · ctrl+x ctrl+k twice to stop background agents · esc to cancel": true,
+		"tab to amend · ctrl+x r to report unwanted prompt · esc to cancel":            true,
+		"enter to confirm · esc to cancel":                                             true,
+		"ctrl+x ctrl+k thrice to stop background agents · esc to cancel":               false,
+		"see the docs for more to read · esc to cancel":                                false,
+		"tab to amend · ctrl+x ctrl+k twice to stop background agents":                 false,
+	} {
+		if got := isLowerFooter(footer); got != want {
+			t.Errorf("isLowerFooter(%q) = %v, want %v", footer, got, want)
+		}
+	}
+}

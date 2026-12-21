@@ -655,6 +655,10 @@ var (
 	imageTokenRe = regexp.MustCompile(`\[Image #\d+\]`)
 )
 
+// moreLinesRe: the row Claude Code (2.1.353) draws under a dialog's options
+// when it scrolled the dialog's text: "↑ 97 more lines".
+var moreLinesRe = regexp.MustCompile(`^[↑↓] \d+ more lines?$`)
+
 // findDialog recognises a dialog whose footer is the last row. A footer
 // without "Esc to cancel" (in lower case from 2.1.341) is not a dialog this
 // code knows, except the one vim mode draws on the free-text option
@@ -692,8 +696,19 @@ func findDialog(lines []screenLine) agentScreen {
 			break
 		}
 	}
+	// Claude Code 2.1.353 draws "↑ 97 more lines" right above the footer of
+	// a dialog whose text it scrolled: not an option's text, and the card
+	// does not hold that text whole.
+	end, scrolled := footer, false
+	if end > 0 && moreLinesRe.MatchString(strings.TrimSpace(lines[end-1].text)) {
+		end, scrolled = end-1, true
+	}
 	if top < 0 {
-		return findCutDialog(lines, footer)
+		sc := findCutDialog(lines, end)
+		if sc.prompt != nil && scrolled {
+			sc.prompt.Cut = true
+		}
+		return sc
 	}
 	var hints []string
 	for _, l := range lines[footer:] {
@@ -701,13 +716,16 @@ func findDialog(lines []screenLine) agentScreen {
 	}
 	// Only a question whose options have previews offers notes.
 	preview := strings.Contains(strings.ToLower(strings.Join(hints, " ")), "n to add notes")
-	if t := claudeTrustDialog(lines[top+1 : footer]); t != nil {
+	if t := claudeTrustDialog(lines[top+1 : end]); t != nil {
 		return agentScreen{sig: dialogSig(lines[top:]), prompt: t}
 	}
-	if t := claudeBypassDialog(lines[top+1 : footer]); t != nil {
+	if t := claudeBypassDialog(lines[top+1 : end]); t != nil {
 		return agentScreen{sig: dialogSig(lines[top:]), prompt: t}
 	}
-	p := parseDialog(lines[top+1:footer], preview, isMenuFooter(strings.Join(hints, " ")))
+	p := parseDialog(lines[top+1:end], preview, isMenuFooter(strings.Join(hints, " ")))
+	if scrolled {
+		p.Cut = true
+	}
 	// The edge may be a rule the dialog's text draws at column 0 (a command
 	// or a file that wraps), and the row under it then a row of that text:
 	// only a question's title or a known header is kept for a view-only card.
@@ -962,8 +980,10 @@ var vimFooterRe = regexp.MustCompile(`^-- [A-Z]+ -- · (?:Enter to select|↑/�
 
 // lowerHintRe is one hint of a footer Claude Code 2.1.341 draws in lower
 // case ("↑/↓ to navigate", "enter to select", "esc to cancel"); from 2.1.345 a
-// key may be a chord ("ctrl+x r to report unwanted prompt").
-var lowerHintRe = regexp.MustCompile(`^[^\sA-Z]+(?: [^\sA-Z])? to [a-z]+(?: [a-z]+)*$`)
+// key may be a chord ("ctrl+x r to report unwanted prompt"), from 2.1.353 of
+// two modified keys pressed twice ("ctrl+x ctrl+k twice to stop background
+// agents").
+var lowerHintRe = regexp.MustCompile(`^[^\sA-Z]+(?: (?:[^\sA-Z]|[a-z]+\+[^\sA-Z]+))*(?: twice)? to [a-z]+(?: [a-z]+)*$`)
 
 // isLowerFooter: a footer from Claude Code 2.1.341, in lower case: hints
 // alone, joined by " · ", the last "esc to cancel" ("↑/↓ to navigate · ←/→

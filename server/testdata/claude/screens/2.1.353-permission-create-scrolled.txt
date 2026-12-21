@@ -1,0 +1,26 @@
+  60
+  61
+  62
+  63
+  64
+  65
+  66
+  67
+  68
+  69
+  70 ## Notes
+  71
+  72 - The setting is read once at start.
+  73 - A restart picks up a new value.
+  74
+  75
+  76 ## Open questions
+  77
+  78 - Should the default change?
+[38;2;80;80;80m╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌[0m
+
+ Do you want to create [0m[1mreview-notes.md[0m?
+ [0m[38;2;177;185;249m❯ [0m[38;2;168;168;168m1. [0m[38;2;177;185;249mYes[0m
+   [0m[38;2;168;168;168m2. [0mNo
+[0m[38;2;255;193;7m ↑ 97 more lines[0m
+ [0m[38;2;168;168;168mtab to amend · ctrl+x ctrl+k twice to stop background agents · esc to cancel[0m
