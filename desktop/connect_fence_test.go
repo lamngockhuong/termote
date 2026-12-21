@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/lamngockhuong/termote/desktop/internal/core"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // onBeginLog runs fn on the first "startup:" line logged, which
@@ -82,7 +83,7 @@ func TestStaleRetryLeavesTheNewTargetsLink(t *testing.T) {
 	h.beginConnect()
 	h.wins.setStarting(true)
 	link := "/?machine=0123456789abcdef#/s/a/b/c"
-	if !h.holdLink(link, other.Target.ID) {
+	if !h.sendLink(link, other.Target.ID, nil) {
 		t.Fatal("not held")
 	}
 	close(release)
@@ -102,7 +103,7 @@ func TestDeepLinkOfAnotherTargetIsDropped(t *testing.T) {
 	h.backend = newReachableBackend(t, core.WSLTarget("Ubuntu"))
 	h.wins.setStarting(true)
 	link := "/?machine=0123456789abcdef#/s/a/b/c"
-	if !h.holdLink(link, core.NativeTarget("").ID) {
+	if !h.sendLink(link, core.NativeTarget("").ID, nil) {
 		t.Fatal("the window may go to another target's link")
 	}
 	if got := h.takeHeld(); got != "" {
@@ -186,7 +187,7 @@ func TestRetryTakesTheHeldLinkOnlyForTheMainWindowsGet(t *testing.T) {
 	h.backend = newReachableBackend(t, core.NativeTarget(""))
 	link := "/?machine=0123456789abcdef#/s/a/b/c"
 	h.wins.setStarting(true)
-	h.holdLink(link, h.backend.Target.ID)
+	h.sendLink(link, h.backend.Target.ID, nil)
 	// The connection failed: the offline page shows, the link waits.
 	h.wins.setStarting(false)
 	for _, r := range []*http.Request{
@@ -248,7 +249,7 @@ func TestFailureDoesNotOutliveANewerSuccess(t *testing.T) {
 	h.badge = core.NewBadge(func(int) error { return nil })
 	h.backend = newReachableBackend(t, core.NativeTarget(""))
 	newer := make(chan struct{}, 1)
-	readWebMode = func(*desktop, context.Context) { newer <- struct{}{} }
+	readWebMode = func(*desktop, context.Context, *core.Backend, uint64) { newer <- struct{}{} }
 	var once sync.Once
 	// setWebLinks, among the failure's effects, is where the newer
 	// connection begins and, unless the failure holds it off, ends.
@@ -310,12 +311,150 @@ func TestBackOnlineGoesToTheHeldLink(t *testing.T) {
 	h.backend = newReachableBackend(t, core.NativeTarget(""))
 	link := "/?machine=0123456789abcdef#/s/a/b/c"
 	h.wins.setStarting(true)
-	h.holdLink(link, h.backend.Target.ID)
+	h.sendLink(link, h.backend.Target.ID, nil)
 	h.wins.setStarting(false)
 	h.wins.setOffline(true)
 	h.backOnline()
 	h.backOnline()
 	if urls := h.sent(); len(urls) != 1 || urls[0] != link || h.wins.isOffline() {
 		t.Fatalf("sent %q", urls)
+	}
+}
+
+// A deep link and a target change do not cross: the link goes in the same
+// hold that checked its target, so the new target's start, sent under that
+// hold too, comes after it and the link never shows on the new target.
+func TestDeepLinkAndATargetChangeDoNotCross(t *testing.T) {
+	h := newConnectHarness(t, func(context.Context, *core.Backend) (string, error) { return "", nil })
+	a := newReachableBackend(t, core.NativeTarget(""))
+	h.backend = a
+	link := "/?machine=0123456789abcdef#/s/a/b/c"
+	switched := make(chan struct{})
+	sent := h.sendLink(link, a.Target.ID, func() {
+		// The user picks another target right as the link goes.
+		go func() {
+			h.desktop.mu.Lock()
+			h.backend = newReachableBackend(t, core.WSLTarget("Ubuntu"))
+			h.desktop.mu.Unlock()
+			h.sendMain("/", false)
+			close(switched)
+		}()
+		select {
+		case <-switched:
+		case <-time.After(300 * time.Millisecond):
+		}
+		setMainURL(h.desktop, link)
+	})
+	<-switched
+	if urls := h.sent(); sent || len(urls) != 2 || urls[len(urls)-1] != "/" {
+		t.Fatalf("held %v, sent %q", sent, urls)
+	}
+}
+
+// A retry that is not the main window's GET (a HEAD, another window's)
+// while the startup page still shows: the connection, as any that reached
+// the target, sends the main window on itself, to the deep link held, and
+// the retry's answer carries none. The link is delivered once, by Go.
+func TestRetryNotFromTheMainWindowWhileTheStartupPageShows(t *testing.T) {
+	for _, r := range []*http.Request{retryRequest(http.MethodHead, mainWindow), retryRequest(http.MethodGet, "7")} {
+		h := newStartingHarness(t, func(context.Context, *core.Backend) (string, error) { return "2.50.0", nil })
+		h.backend = newReachableBackend(t, core.NativeTarget(""))
+		link := "/?machine=0123456789abcdef#/s/a/b/c"
+		h.wins.setStarting(true)
+		h.sendLink(link, h.backend.Target.ID, nil)
+		got, err := h.retry(r)
+		if err != nil || got != "" {
+			t.Fatalf("%s from %q: %q %v", r.Method, r.Header.Get(core.WindowIDHeader), got, err)
+		}
+		if urls := h.sent(); len(urls) != 1 || urls[0] != link || h.wins.isStarting() || h.takeHeld() != "" {
+			t.Fatalf("%s: sent %q", r.Method, urls)
+		}
+		// The retry's web mode read ends before the next harness replaces
+		// the package's functions.
+		h.bg.Wait()
+	}
+}
+
+// Two connections that both reached the target: the older one's version
+// never replaces the newer one's in the menu.
+func TestOlderVersionDoesNotReplaceANewerOneInTheMenu(t *testing.T) {
+	h := newStartingHarness(t, func(context.Context, *core.Backend) (string, error) { return "", nil })
+	h.backend = newReachableBackend(t, core.NativeTarget(""))
+	var reads atomic.Int32
+	readHealth = func(context.Context, *core.Backend) (serverHealth, bool) {
+		if reads.Add(1) == 1 {
+			return serverHealth{Version: "2.50.0"}, true
+		}
+		return serverHealth{Version: "2.60.0"}, true
+	}
+	var mu sync.Mutex
+	var labels []string
+	newer := make(chan struct{}, 1)
+	var first atomic.Bool
+	orig := setVersionLabel
+	t.Cleanup(func() { setVersionLabel = orig })
+	setVersionLabel = func(_ *desktop, v string) {
+		if first.CompareAndSwap(false, true) {
+			// The newer connection begins and, unless this one holds it
+			// off, ends before this label shows.
+			h.refreshAsync()
+			select {
+			case <-newer:
+			case <-time.After(300 * time.Millisecond):
+			}
+		} else {
+			defer func() { newer <- struct{}{} }()
+		}
+		mu.Lock()
+		labels = append(labels, v)
+		mu.Unlock()
+	}
+	h.refreshNow()
+	h.bg.Wait()
+	mu.Lock()
+	defer mu.Unlock()
+	if len(labels) != 2 || labels[1] != "2.60.0" || h.version != "2.60.0" {
+		t.Fatalf("labels %q, version %q", labels, h.version)
+	}
+}
+
+// A connection's web mode read that ends after a newer connection failed
+// does not put the target's web addresses back in the menu.
+func TestOlderWebReadDoesNotOutliveANewerFailure(t *testing.T) {
+	var calls atomic.Int32
+	h := newStartingHarness(t, func(context.Context, *core.Backend) (string, error) {
+		if calls.Add(1) == 1 {
+			return "2.50.0", nil
+		}
+		return "", &core.LinkError{NotRunning: true}
+	})
+	h.badge = core.NewBadge(func(int) error { return nil })
+	h.backend = newReachableBackend(t, core.NativeTarget(""))
+	h.webItem = application.NewMenuItem("")
+	origMain := onMainThread
+	t.Cleanup(func() { onMainThread = origMain })
+	onMainThread = func(func()) {}
+	readWebMode = func(d *desktop, ctx context.Context, b *core.Backend, seq uint64) { d.refreshWebFor(ctx, b, seq) }
+	release := make(chan struct{})
+	entered := make(chan struct{}, 1)
+	var webReads atomic.Int32
+	origStatus := readWebStatus
+	t.Cleanup(func() { readWebStatus = origStatus })
+	readWebStatus = func(context.Context, *core.Backend) (core.ServerStatus, error) {
+		if webReads.Add(1) == 1 {
+			entered <- struct{}{}
+			<-release
+		}
+		return core.ServerStatus{Running: true, Status: "ok", Web: true, URLs: core.ServerURLs{Local: "http://127.0.0.1:7680"}}, nil
+	}
+	h.refreshAsync()
+	<-entered
+	if h.refreshNow() || !h.wins.isOffline() {
+		t.Fatal("newer: not offline")
+	}
+	close(release)
+	h.bg.Wait()
+	if open, copyLink := h.webLinks(); open != "" || copyLink != "" || h.webItem.Checked() {
+		t.Fatalf("web links %q %q checked %v", open, copyLink, h.webItem.Checked())
 	}
 }
