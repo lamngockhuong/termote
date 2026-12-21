@@ -92,7 +92,8 @@ itself works is in [authentication.md](authentication.md).
   is never issued again; the device ends by revoke or by its time limit (`server/device_store.go:35`,
   `server/device_routes.go:267`).
 - Only a hash of the device token is stored (`server/device_store.go:97`). Records are bound to the
-  current username and password: after a password change they stop signing in, and `start --fresh`
+  current username and the saved password hash (`genSecret`, `server/password_verifier.go`): after a
+  password change, or the first save of a config from before hashes, they stop signing in, and `start --fresh`
   removes them (`server/device_store.go:199`, `server/device_store.go:583`).
 
 ### Listing

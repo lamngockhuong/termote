@@ -198,7 +198,7 @@ func startAgentsServerWith(t *testing.T, tc *testCLI, dir string, m Mux, edit fu
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	tc.saveConfig(savedConfig{Port: port, Password: cfg.Pass})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash(cfg.Pass)})
 	return agent
 }
 
@@ -264,7 +264,7 @@ func TestAgentsListOverLocalSocket(t *testing.T) {
 
 func TestAgentsServerNotRunning(t *testing.T) {
 	tc, _ := socketCLI(t)
-	tc.saveConfig(savedConfig{Port: 7998, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: 7998, PasswordHash: testHash("secret")})
 	for _, args := range [][]string{{"list"}, {"read", "%1"}, {"send", "%1", "hi"}, {"wait", "%1"}, {"answer", "%1"}, {"start", "--workspace", "w", "--kind", "claude"}} {
 		if err := tc.dispatch("agents", args); err == nil || !strings.Contains(err.Error(), "did not answer on port 7998") {
 			t.Errorf("%v: err = %v", args, err)

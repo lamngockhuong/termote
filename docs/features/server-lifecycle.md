@@ -73,9 +73,10 @@ run's (`cli_start.go:1990-2028`, `cli_service_systemd.go:201-231`).
 - **Backend refusals.** `--mux zellij` is refused on native Windows, and Herdr or herdr-core with
   `--no-auth` needs `--allow-herdr-no-auth`/`--allow-hc-no-auth` (`cli_start.go:206-208`, `:262-269`);
   see [mux-backends](mux-backends.md).
-- **New password.** A first start, or `--fresh`, makes one. It is printed only when stdout is a
-  terminal and not in a Herdr plugin action; otherwise only the username and `termote show-password`
-  are printed (`cli_start.go:1922-1937`). A new password, or a new `--user`, signs out every paired
+- **New password.** A first start, or `--fresh`, makes one; only its argon2id hash is saved. It is
+  printed once, only when stdout is a terminal and not in a Herdr plugin action; otherwise the username
+  and the commands to run in the user's own terminal (`termote restart --password-stdin`, `termote url
+  --open`) are printed (`showAccessInfo` in `cli_start.go`). A new password, or a new `--user`, signs out every paired
   device (`cli_start.go:472-475`, `:556`, `:740-742`); `--fresh` also takes back the plan limits consent
   (`cli_start.go:735-739`). See [authentication](authentication.md) and
   [device-pairing](device-pairing.md).
@@ -116,7 +117,8 @@ is never "available" and is chosen only when creating the Scheduled Task fails
 - The service runs with the PATH and a few XDG, locale and backend variables of the shell that ran
   `start`, never a `TERMOTE_*` variable (`cli_service.go:88-112`). The server reads only the saved
   config when one exists and ignores `TERMOTE_*` (`server/serve_config.go:66-77`).
-- When the saved password cannot be decrypted, `serve` stops with status 78, which the systemd unit does
+- When the saved password cannot be used (an edited hash, or one saved before hashes that no longer
+  decrypts), `serve` stops with status 78, which the systemd unit does
   not restart (`RestartPreventExitStatus`); under launchd it exits 0 so `KeepAlive` leaves it down. Only
   `termote start --fresh` fixes it (`server/main.go:66-76`, `server/cli_service_systemd.go:50`,
   `cli_service.go:37-40`). The Windows task's restart on failure has no exit-code exception
@@ -169,7 +171,8 @@ port (`cli_start.go:754-756`).
 
 Asks the running server for its health, then prints version, backend, PID, host summary, bind or web
 mode, auth, Tailscale, Cloudflare (with a live check of Cloudflare Access unless `--no-probe`) and the
-supervisor (`cli_start.go:1636-1728`). It distinguishes a server that refused the saved password, a
+supervisor (`cli_start.go`). It distinguishes a server with sign-in on whose local socket did not answer
+(the CLI sends no password), a container running an image too old for `socket-request`, a
 listener that is not Termote's, and one it could not verify (`cli_start.go:1667-1679`). It exits 1
 when the server is not running. `--json` prints the same report as JSON (`server/cli_url.go:252-270`).
 

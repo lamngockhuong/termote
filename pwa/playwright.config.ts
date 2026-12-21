@@ -1,29 +1,22 @@
-import { execFileSync } from 'node:child_process'
 import { defineConfig } from '@playwright/test'
 
 // Credentials of the server under test: TERMOTE_NO_AUTH=true for a server
-// started without auth (CI), TERMOTE_PASS, else what `termote show-password`
-// prints for the saved config.
+// started without auth (CI), else TERMOTE_PASS. Termote keeps only a hash of
+// the password, so no saved config gives it back: the specs run against a
+// throwaway server started with the password in its environment.
 function getCredentials(): { username: string; password: string } | null {
   if (process.env.TERMOTE_NO_AUTH === 'true') return null
   const user = process.env.TERMOTE_USER || 'admin'
   if (process.env.TERMOTE_PASS) {
     return { username: user, password: process.env.TERMOTE_PASS }
   }
-  try {
-    const out = execFileSync('termote', ['show-password'], {
-      encoding: 'utf-8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-      timeout: 5000,
-    })
-    const username = out.match(/^Username: (.*)$/m)?.[1]
-    const password = out.match(/^Password: (.*)$/m)?.[1]
-    if (username && password) return { username, password }
-  } catch {
-    // No installed command or no saved config
-  }
-  // Auth disabled in the saved config, or nothing to read it from
-  return null
+  throw new Error(
+    'E2E needs TERMOTE_PASS, or TERMOTE_NO_AUTH=true for a server without ' +
+      'sign-in. Termote does not store the password, so it cannot be read ' +
+      'back: start a throwaway server with no saved config (its own HOME and ' +
+      'XDG dirs) as TERMOTE_PASS=<password> termote serve, then run the ' +
+      'specs with the same TERMOTE_PASS (and TERMOTE_USER if not admin).',
+  )
 }
 
 const credentials = getCredentials()

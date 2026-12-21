@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -24,8 +23,8 @@ import (
 
 // Pairing a phone: Settings > Devices & sign-in > Pair a device lists the
 // addresses a phone can reach the target's Termote at, makes a pairing code
-// for one of them (a QR code of <address>/pair?code=<code>) and shows the
-// saved password, each by running the target's own CLI as the user would:
+// for one of them (a QR code of <address>/pair?code=<code>), each by running
+// the target's own CLI as the user would:
 //
 //   - Addresses: `status --json --no-probe`'s urls, without the loopback,
 //     each labelled (LAN by the interface that holds it here, Tailscale,
@@ -36,15 +35,14 @@ import (
 //     user said yes in a native dialog that names the access and how long
 //     it lasts; at most phoneMintMax codes per phoneMintWindow, counted
 //     apart from automatic pairing's.
-//   - Password: `show-password --json`, after a native dialog.
 //
 // The page sends an address's index in the list and typed values, never a
 // URL nor an argv: the link in the QR code is built only from an address the
-// target's Termote reported. Both the code and the password go only to the
-// page that asked (no-store), never to a log, an argv or a file. Both are
-// refused unless the app's own session is a full device (or the password):
-// a view-only session cannot get a full code or the password through the
-// app.
+// target's Termote reported. The code goes only to the page that asked
+// (no-store), never to a log, an argv or a file. It is refused unless the
+// app's own session is a full device (or the password): a view-only session
+// cannot get a full code through the app. Termote keeps only a hash of the
+// password, so the app has no password to show.
 
 const (
 	// phoneMintWindow and phoneMintMax bound the codes the page makes for
@@ -122,13 +120,6 @@ type PhonePairAnswer struct {
 	ValidFor  int64  `json:"validFor"`
 }
 
-// PhonePassword is the native server's sign-in, once the user said yes.
-type PhonePassword struct {
-	Shown    bool   `json:"shown"`
-	User     string `json:"user,omitempty"`
-	Password string `json:"password,omitempty"`
-}
-
 // PhoneConfirm is the native dialog's question before a code is made.
 type PhoneConfirm struct {
 	Message string
@@ -152,12 +143,10 @@ func phoneErr(status int, code, format string, a ...any) error {
 var (
 	errPhoneNotFull   = phoneErr(http.StatusForbidden, "not_full", "the app is signed in as a view-only device: pair it with full access first")
 	errPhoneSignedOut = phoneErr(http.StatusForbidden, "signed_out", "the app is not signed in to Termote")
-	errPhoneSigninOff = phoneErr(http.StatusConflict, "signin_off", "sign-in is off: there is no code to make nor password to show")
+	errPhoneSigninOff = phoneErr(http.StatusConflict, "signin_off", "sign-in is off: there is no code to make")
 	errPhoneBusy      = phoneErr(http.StatusConflict, "busy", "the app is already asking")
 	errPhoneLimit     = phoneErr(http.StatusTooManyRequests, "limit", "too many codes made just now; wait a few minutes")
 	errPhoneContainer = phoneErr(http.StatusConflict, "container", "Termote runs in a container there: make the code in a terminal with termote pair")
-	errPhoneNoPass    = phoneErr(http.StatusNotFound, "no_password", "no password is saved for this Termote")
-	errPhoneOld       = phoneErr(http.StatusUpgradeRequired, "old", "this Termote is too old to show its password to the app; update it, then try again")
 )
 
 // Phone serves the routes above for the targets.
@@ -394,29 +383,27 @@ func PhoneConfirmText(lang, target, addr string, r PhonePairRequest) PhoneConfir
 	return PhoneConfirm{Message: msg, Risky: r.Role == "full"}
 }
 
-// begin marks t's dialog open, after checking the codes' limit when mint;
-// end closes it.
-func (p *Phone) begin(t Target, mint bool) error {
+// begin marks t's dialog open, after checking the codes' limit; end closes
+// it.
+func (p *Phone) begin(t Target) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.asking[t.ID] {
 		return errPhoneBusy
 	}
-	if mint {
-		now := p.clock()
-		kept := p.mints[t.ID][:0]
-		for _, at := range p.mints[t.ID] {
-			if now.Sub(at) < phoneMintWindow {
-				kept = append(kept, at)
-			}
+	now := p.clock()
+	kept := p.mints[t.ID][:0]
+	for _, at := range p.mints[t.ID] {
+		if now.Sub(at) < phoneMintWindow {
+			kept = append(kept, at)
 		}
-		if p.mints == nil {
-			p.mints = map[string][]time.Time{}
-		}
-		p.mints[t.ID] = kept
-		if len(kept) >= phoneMintMax {
-			return errPhoneLimit
-		}
+	}
+	if p.mints == nil {
+		p.mints = map[string][]time.Time{}
+	}
+	p.mints[t.ID] = kept
+	if len(kept) >= phoneMintMax {
+		return errPhoneLimit
 	}
 	if p.asking == nil {
 		p.asking = map[string]bool{}
@@ -458,7 +445,7 @@ func (p *Phone) Pair(ctx context.Context, t Target, full func(context.Context) e
 		return PhonePairAnswer{}, err
 	}
 	addr := addrs.Addresses[r.Address].URL
-	if err := p.begin(t, true); err != nil {
+	if err := p.begin(t); err != nil {
 		return PhonePairAnswer{}, err
 	}
 	defer p.end(t)
@@ -500,43 +487,6 @@ func (p *Phone) Pair(ctx context.Context, t Target, full func(context.Context) e
 	}, nil
 }
 
-// showPasswordJSON is what `show-password --json` prints.
-type showPasswordJSON struct {
-	User      string `json:"user"`
-	Native    string `json:"native"`
-	Container string `json:"container"`
-}
-
-// Password shows the native server's password, once full passes and
-// confirm (the native dialog) says yes.
-func (p *Phone) Password(ctx context.Context, t Target, full func(context.Context) error, confirm func() bool) (PhonePassword, error) {
-	if err := full(ctx); err != nil {
-		return PhonePassword{}, err
-	}
-	if err := p.begin(t, false); err != nil {
-		return PhonePassword{}, err
-	}
-	defer p.end(t)
-	if !confirm() {
-		return PhonePassword{}, nil
-	}
-	out, err := runPair(context.WithoutCancel(ctx), p.Run, t.Command("show-password", "--json"))
-	if err != nil {
-		if optionFlagRefused(err, "json") {
-			return PhonePassword{}, errPhoneOld
-		}
-		return PhonePassword{}, cliRefusal(err)
-	}
-	var sp showPasswordJSON
-	if len(out) > autoPairMaxOut || json.Unmarshal(out, &sp) != nil {
-		return PhonePassword{}, errors.New("termote gave no answer to read")
-	}
-	if sp.Native == "" {
-		return PhonePassword{}, errPhoneNoPass
-	}
-	return PhonePassword{Shown: true, User: sp.User, Password: sp.Native}, nil
-}
-
 // SessionFull reports whether b's session is a full device or the
 // password: the server lists its devices only to one (requireWriteRole).
 func SessionFull(ctx context.Context, b *Backend) error {
@@ -555,10 +505,4 @@ func SessionFull(ctx context.Context, b *Backend) error {
 		return errPhoneSigninOff
 	}
 	return fmt.Errorf("the server answered HTTP %d", code)
-}
-
-// PasswordConfirmText is the dialog's question, in lang, before the password of
-// target shows.
-func PasswordConfirmText(lang, target string) string {
-	return NativeText(lang, "password.confirm", target)
 }

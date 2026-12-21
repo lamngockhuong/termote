@@ -1187,11 +1187,13 @@ jobs:
       # The orchestrator's questions, reviews too, are added over the local
       # socket, which only a native server (a saved config) opens: the
       # machine above, on 7681 without sign-in, its tmux under its own
-      # TMUX_TMPDIR.
+      # TMUX_TMPDIR. Playwright is told so: with no password and no
+      # TERMOTE_NO_AUTH it refuses to start, as no saved config gives one back.
       - name: Run Playwright (orchestrator questions)
         working-directory: pwa
         env:
           TERMOTE_PORT: "7681"
+          TERMOTE_NO_AUTH: "true"
           TERMOTE_E2E_ASKS: "1"
           TERMOTE_E2E_STATE: ${{ runner.temp }}/machine/state
         run: TMUX_SOCKET="$RUNNER_TEMP/machine/tmux/tmux-$(id -u)/default" pnpm exec playwright test orchestrator-asks orchestrator-review-asks --workers=1

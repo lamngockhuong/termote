@@ -51,11 +51,12 @@ termote start
 The installer only downloads the release for your OS/arch, verifies its checksum, and lays it
 out — it never starts anything itself. `termote start` creates a password the first time and
 prints it once (only in a terminal: a coding agent or a pipe sees the username alone), registers the server with your OS (systemd/launchd/Scheduled Task) so it
-survives logins, and prints the URL once the server answers — open it in your browser. Print
-the password again any time with:
+survives logins, and prints the URL once the server answers — open it in your browser. Termote
+keeps only a hash of the password, so note it down: nothing can show it again. Without it, sign this
+machine's browser in with:
 
 ```bash
-termote show-password
+termote url --open
 ```
 
 Setting Termote up with a coding agent (Claude Code, Codex, ...)? Point it at
@@ -216,7 +217,14 @@ where you answer them from the phone. See [Orchestrator](https://termote.ohnice.
 
 ### Forgot the Password
 
-- Run `termote show-password` to print the saved username and password
+Termote keeps only a hash of the password, so it cannot be shown again. In a terminal of your own (not
+through a coding agent, whose transcript would keep it):
+
+- `termote url --open` signs this machine's browser in without the password; `termote pair` makes a code
+  that signs another device in
+- `termote restart --fresh` sets a new password and prints it once; `termote restart --password-stdin`
+  reads one of your own from stdin. The container's: `termote container up --fresh`
+- A new password signs out every paired device and browser of that server
 
 ### Give Another Device Access
 

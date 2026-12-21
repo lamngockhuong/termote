@@ -74,7 +74,7 @@ func (iotestErrReader) Read([]byte) (int, error) { return 0, errors.New("broken 
 // The container has no local socket, so it cannot take a proposal.
 func TestSettingsProposeContainer(t *testing.T) {
 	tc := newTestCLI(t, "linux")
-	tc.saveConfig(savedConfig{Password: "secret", Container: &containerConfig{Port: 7681}})
+	tc.saveConfig(savedConfig{PasswordHash: testHash("secret"), Container: &containerConfig{Port: 7681}})
 	err := tc.dispatch("settings", []string{"propose", `{"editorVim":true}`})
 	if err == nil || !strings.Contains(err.Error(), "not supported in container mode") || !strings.Contains(err.Error(), "Export and Import") {
 		t.Errorf("err = %v", err)

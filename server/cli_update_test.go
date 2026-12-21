@@ -17,6 +17,8 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -199,8 +201,13 @@ type fakeService struct {
 	port   int
 	broken map[string]string // version -> "dead" (never answers) | "wrong" (reports another version)
 	users  map[string]string // version -> the only user it lets in with "pw" (none: no auth)
-	srv    *http.Server
-	calls  []string
+	// socket holds the client addresses of connections made through the
+	// faked local socket, which need no password.
+	socket *sync.Map
+	// gotAuth: a request carried credentials.
+	gotAuth atomic.Bool
+	srv     *http.Server
+	calls   []string
 	// held is port, kept open from setup to the first Start: closed in
 	// between, a listener the test opens itself can be given the same port.
 	held net.Listener
@@ -242,6 +249,15 @@ func (f *fakeService) Start() error {
 	}
 	user := f.users[v]
 	f.srv = &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" {
+			f.gotAuth.Store(true)
+		}
+		if f.socket != nil {
+			if _, ok := f.socket.Load(r.RemoteAddr); ok {
+				fmt.Fprintf(w, `{"status":"ok","version":%q}`, reported)
+				return
+			}
+		}
 		if u, p, _ := r.BasicAuth(); user != "" && (u != user || p != "pw") {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
@@ -359,7 +375,7 @@ func TestUpdateRollsBack(t *testing.T) {
 			if tc.currentVersion() != "1.0.0" {
 				t.Fatalf("current %s after rollback", tc.currentVersion())
 			}
-			if h, code := fetchHealth(svc.port, "", ""); code != 200 || h.Version != "1.0.0" {
+			if h, code := fetchHealthTCP(svc.port); code != 200 || h.Version != "1.0.0" {
 				t.Fatalf("old version not answering: %d %+v", code, h)
 			}
 			if !fileExists(tc.versionBinary("1.0.1")) {
@@ -369,32 +385,48 @@ func TestUpdateRollsBack(t *testing.T) {
 	}
 }
 
-// The health checks log in with the saved username; a version from before it
-// still serves admin, which counts too, with a warning, instead of rolling
-// back.
-func TestUpdateUsesSavedUser(t *testing.T) {
+// The health checks send no password, nor the saved username: a server with
+// sign-in on answers over its local socket, and one whose socket does not
+// answer fails the update instead of getting the password over TCP.
+func TestUpdateSendsNoPassword(t *testing.T) {
 	if updateGOOS() == "windows" {
-		t.Skip("on Windows the native server's health goes over its pipe only, which takes no username or password")
+		t.Skip("the local socket is a named pipe on Windows")
 	}
-	for _, tt := range []struct{ serves, warn string }{{"bob", ""}, {adminUser, "ignores the saved username"}} {
-		t.Run(tt.serves, func(t *testing.T) {
-			tc, _, svc := setupUpdate(t)
-			tc.saveConfig(savedConfig{Port: svc.port, Mux: "tmux", User: "bob", Password: "pw"})
-			svc.users = map[string]string{"1.0.0": "bob", "1.0.1": tt.serves}
-			if code := tc.main([]string{"update"}); code != 0 || tc.currentVersion() != "1.0.1" {
-				t.Fatalf("code %d current %s\nstderr %s", code, tc.currentVersion(), tc.stderr.String())
+	signIn := func(t *testing.T, socket bool) (*testCLI, *fakeService) {
+		t.Helper()
+		tc, _, svc := setupUpdate(t)
+		tc.saveConfig(savedConfig{Port: svc.port, Mux: "tmux", User: "bob"})
+		svc.users = map[string]string{"1.0.0": "bob", "1.0.1": "bob"}
+		svc.socket = &sync.Map{}
+		prev := dialLocalServer
+		t.Cleanup(func() { dialLocalServer = prev })
+		dialLocalServer = func(_ string, p int) (net.Conn, error) {
+			if !socket || p != svc.port || svc.srv == nil {
+				return nil, errors.New("no local socket")
 			}
-			if got := strings.Contains(tc.stderr.String()+tc.stdout.String(), "ignores the saved username"); got != (tt.warn != "") {
-				t.Fatalf("warning shown = %v\nstdout %s\nstderr %s", got, tc.stdout.String(), tc.stderr.String())
+			conn, err := net.Dial("tcp", "127.0.0.1:"+strconv.Itoa(p))
+			if err == nil {
+				svc.socket.Store(conn.LocalAddr().String(), true)
 			}
-		})
+			return conn, err
+		}
+		return tc, svc
 	}
-	// Letting in neither the saved user nor admin is a failed update.
-	tc, _, svc := setupUpdate(t)
-	tc.saveConfig(savedConfig{Port: svc.port, Mux: "tmux", User: "bob", Password: "pw"})
-	svc.users = map[string]string{"1.0.0": "bob", "1.0.1": "carol"}
-	if code := tc.main([]string{"update"}); code != 1 || tc.currentVersion() != "1.0.0" || !strings.Contains(tc.stderr.String(), "rolled back to v1.0.0") {
+
+	tc, svc := signIn(t, true)
+	if code := tc.main([]string{"update"}); code != 0 || tc.currentVersion() != "1.0.1" {
 		t.Fatalf("code %d current %s\nstderr %s", code, tc.currentVersion(), tc.stderr.String())
+	}
+	if svc.gotAuth.Load() {
+		t.Fatal("credentials sent")
+	}
+
+	tc, svc = signIn(t, false)
+	if code := tc.main([]string{"update"}); code != 1 || tc.currentVersion() == "1.0.1" || !strings.Contains(tc.stderr.String(), noSocketMsg) {
+		t.Fatalf("code %d current %s\nstderr %s", code, tc.currentVersion(), tc.stderr.String())
+	}
+	if svc.gotAuth.Load() {
+		t.Fatal("credentials sent over TCP")
 	}
 }
 

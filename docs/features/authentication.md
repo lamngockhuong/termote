@@ -4,31 +4,33 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-19
 ---
 
 # Authentication
 
-Termote protects the terminal with one saved username and password per server. A browser signs in on
+Termote protects the terminal with one saved username and password per server, and keeps only an
+argon2id hash of the password, so nothing can show it again. A browser signs in on
 the `/login` form (or with HTTP Basic auth), gets a session cookie for 24 hours, and from then on every
-request carries that cookie. The CLI on the same machine signs in by itself. Wrong passwords are rate
+request carries that cookie. The CLI on the same machine signs in by itself and never sends the password. Wrong passwords are rate
 limited per client, and two request guards (the Host allowlist and the cross-site check) refuse requests
 before any password is compared. Paired devices, which sign in without the password, are in
 [device-pairing.md](device-pairing.md).
 
 ## Where it is reached
 
-| Entry point                                     | Who                                     | Note                                                              |
-| ----------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------- |
-| `termote start [--user <name>] [--fresh]`       | The machine's owner                     | Sets the username and the password, saved in the config           |
-| `termote start --no-auth`                       | The machine's owner                     | Turns sign-in off                                                 |
-| `termote show-password`                         | The machine's owner                     | Prints the saved username and password (`server/cli_menu.go:179`) |
-| `/login` (GET form, POST check)                 | A browser                               | Shown in place of any page load that is not signed in             |
-| HTTP Basic auth on any request                  | The CLI over TCP, `curl`                | The CLI sends it up front                                         |
-| `POST /api/mux/logout`                          | A signed-in browser                     | Settings menu's Log out                                           |
-| `termote url --open` sign-in link               | The machine's owner                     | A single-use token valid 30 seconds (`server/login_link.go:25`)   |
-| Settings > Devices & sign-in, `termote signins` | A full client                           | Lists browsers signed in with the password, signs them out        |
-| Local socket                                    | The CLI run by the server's own OS user | Signed in as full with no password (`server/serve.go:1882`)       |
+| Entry point                                     | Who                                      | Note                                                            |
+| ----------------------------------------------- | ---------------------------------------- | --------------------------------------------------------------- |
+| `termote start [--user <name>] [--fresh]`       | The machine's owner                      | Sets the username and the password, saved in the config         |
+| `termote start --no-auth`                       | The machine's owner                      | Turns sign-in off                                               |
+| `termote restart --fresh` / `--password-stdin`  | The machine's owner, in their terminal   | Sets a new password (see Forgot the password)                   |
+| `/login` (GET form, POST check)                 | A browser                                | Shown in place of any page load that is not signed in           |
+| HTTP Basic auth on any request                  | `curl`, a script                         | The CLI never sends it                                          |
+| `POST /api/mux/logout`                          | A signed-in browser                      | Settings menu's Log out                                         |
+| `termote url --open` sign-in link               | The machine's owner                      | A single-use token valid 30 seconds (`server/login_link.go:25`) |
+| Settings > Devices & sign-in, `termote signins` | A full client                            | Lists browsers signed in with the password, signs them out      |
+| Local socket                                    | The CLI run by the server's own OS user  | Signed in as full with no password (`server/local_socket.go`)   |
+| The container's CLI socket                      | The host's CLI, through `socket-request` | Signed in as Basic auth, full (`server/container_socket.go`)    |
 
 ## Behaviour
 
@@ -36,19 +38,43 @@ before any password is compared. Paired devices, which sign in without the passw
 
 - When `--user` is not given, the saved username is kept, and with none saved it is `admin`
   (`server/cli_start.go:169`, `server/cli_config.go:119`, `server/cli.go:22`).
-- When a password is saved and `--fresh` is not given, `start` reuses it (`server/cli_start.go:1081`).
-  With `--fresh`, or when the saved one cannot be decrypted, a new one is set: typed at an interactive
-  prompt, or generated as 12 random letters and digits (`server/cli_start.go:1089`,
-  `server/cli_config.go:752`). The native server and the container each keep their own password: a
+- The password is saved only as an argon2id hash (`hashPassword` in `server/password_hash.go`); a
+  config saved before hashes is read once more, its password hashed when it is saved again (by
+  `start`, `restart` or `container up` at once, by `serve` after 10 minutes:
+  `server/config_migrate.go`).
+- When a password is saved and `--fresh` is not given, `start` reuses it (`setupAuth` in
+  `server/cli_start.go`). With `--fresh`, or when the saved one cannot be used (an edited hash, an old
+  encrypted one whose key is gone), a new one is set: read from stdin with `--password-stdin`, typed at
+  an interactive prompt, or generated as 12 random letters and digits (`newPassword` in
+  `server/cli_start.go`, `generatePassword` in `server/cli_config.go`). The native server and the container each keep their own password: a
   typed password equal to the other side's is replaced by a generated one, with a warning, and a
-  generated one never equals it (`server/cli_start.go:1094-1110`).
-- A new password is printed only when stdout is a terminal and not inside a Herdr plugin action;
-  otherwise only the username and the hint `termote show-password` are printed (`server/cli_start.go:1933`).
-- A new password removes the paired devices of the old one (`server/cli_start.go:740-742`,
-  `server/cli_devices.go:438`). Only `--fresh` also takes back the plan limits consent; a new password
-  set because the saved one could not be decrypted does not (`server/cli_start.go:735-739`).
+  generated one never equals it (`newPassword` in `server/cli_start.go`).
+- A new password is printed once, only when stdout is a terminal and not inside a Herdr plugin action;
+  otherwise the username and the commands to run in the user's own terminal, not through an agent:
+  `termote restart --password-stdin` (the container: `termote container up --fresh`) or `termote url
+  --open` (`showAccessInfo` in `server/cli_start.go`). `termote show-password` no longer shows
+  anything: it names those commands and exits 1 (`cmdShowPassword` in `server/cli_menu.go`).
+- A new password removes the paired devices of the old one (`pruneDevices` in `server/cli_start.go`,
+  `server/cli_devices.go`). Only `--fresh` also takes back the plan limits consent; a new password
+  set because the saved one could not be used does not.
+- Paired devices and push subscriptions are bound to the saved hash (`genSecret` in
+  `server/password_verifier.go`): the first save of a config from before hashes signs them all out
+  once, silently, and each pairs again.
 - The server refuses to start with sign-in on and an empty password, or with a username containing `:`
   (`server/guard.go:249`).
+
+### Forgot the password
+
+Nothing can show the saved password again. In a terminal of your own (not through a coding agent,
+whose transcript would keep it):
+
+- `termote restart --fresh` sets a generated password and prints it once; `termote restart
+  --password-stdin` reads one of your own from stdin (at least 8 characters) and never prints it. The
+  container's: `termote container up --fresh`.
+- To sign in without the password: `termote url --open` opens this machine's browser signed in (a
+  single-use link), and `termote pair` makes a code that signs another device in.
+- A new password signs out every paired device and every browser of that server; on the native server
+  it also takes back the plan limits consent.
 
 ### Signing in
 
@@ -56,7 +82,10 @@ before any password is compared. Paired devices, which sign in without the passw
   requests get 401, with a `WWW-Authenticate` challenge only when the client sent no `Sec-Fetch-Mode`
   (`server/serve.go:1602`).
 - **Form POST:** the username is trimmed of spaces (a phone keyboard suggestion adds one), then both
-  values are compared in constant time (`server/serve.go:1653`, `server/serve.go:1557`). A match starts a
+  values are checked, the password first, then the username in constant time, with no short-circuit
+  (`credsMatch` in `server/serve.go`). A hash is checked with argon2id, at most 2 at once; past 16
+  waiting or 5 seconds the answer is 503 "The server is busy. Try again in a moment." with
+  `Retry-After`, and the attempt is not counted (`verifyGate` in `server/password_verifier.go`). A match starts a
   session, writes an `audit:` line `login via form` and redirects to the `next` page
   (`server/serve.go:1669`). A wrong pair answers 401 with "Wrong username or password."
   (`server/serve.go:1662`).
@@ -175,6 +204,7 @@ A role left empty or unknown on a record reads as view, never full (`server/auth
 | Rule                           | Field                       | Message / code                                             |
 | ------------------------------ | --------------------------- | ---------------------------------------------------------- |
 | Wrong username or password     | form `username`, `password` | Form error text, HTTP 401 (`server/serve.go:1662`)         |
+| Too many checks at once        | any                         | Form error text or 503, `Retry-After` (`server/serve.go`)  |
 | Too many failures              | any                         | Form error text, HTTP 429 (`server/serve.go:1657`)         |
 | Form body not form-encoded     | Content-Type                | 415 (`server/serve.go:1642`)                               |
 | Cross-site form POST           | Origin                      | 403 "cross-site request rejected" (`server/serve.go:1638`) |
@@ -184,7 +214,9 @@ A role left empty or unknown on a record reads as view, never full (`server/auth
 
 ## Data touched
 
-- The username and the encrypted password in the saved config (`server/cli_start.go:728`).
+- The username and the password's argon2id hash in the saved config (`saveConfig` in
+  `server/cli_config.go`); a config from before hashes loses its encrypted password and the `secret`
+  file when it is saved again.
 - Sessions and sign-in link tokens: memory only (`server/sessions.go:67`, `server/login_link.go:34`).
 - `audit:` lines in the server log: `login` for form and link sign-ins, `revoke-session` for a signins
   revoke, `session-ended` for a session that expired or was pushed out (`server/serve.go:1669`,

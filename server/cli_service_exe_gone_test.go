@@ -16,7 +16,7 @@ import (
 func TestRestartRefusesAServiceWhoseBinaryIsGone(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	tc.runner.paths["tmux"] = true
-	tc.saveConfig(savedConfig{Port: freePort(t), Password: "pw", Mux: "tmux"})
+	tc.saveConfig(savedConfig{Port: freePort(t), PasswordHash: testHash("pw"), Mux: "tmux"})
 	gone := filepath.Join(t.TempDir(), "worktree", "server", "termote-dev")
 	svc := &fakeService{c: tc.cli}
 	tc.testSupervisors = []supervisor{&registeredService{fakeService: svc, exe: gone}}

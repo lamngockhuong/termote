@@ -15,7 +15,7 @@ same change: [`website/src/content/docs/privacy.mdx`](../../website/src/content/
 
 ## [Access](access.md)
 
-Covers who gets in and as what: config, sign-in, cookies, guards, devices, roles, local connections. Code: `server/serve.go`, `server/guard.go`, `server/login.go`, `server/auth_role.go`, `server/device_*.go`, `server/pair_page.go`, `server/stream.go`, `server/signin*.go`, `server/local_*.go`, `server/desktop_*.go`, `server/peer*.go`, `server/listener*.go`, `server/security_headers.go`, `server/tailscale*.go`, the Cloudflare options.
+Covers who gets in and as what: config, sign-in, cookies, guards, devices, roles, local connections. Code: `server/serve.go`, `server/guard.go`, `server/login.go`, `server/auth_role.go`, `server/device_*.go`, `server/pair_page.go`, `server/stream.go`, `server/signin*.go`, `server/local_*.go`, `server/desktop_*.go`, `server/peer*.go`, `server/listener*.go`, `server/security_headers.go`, `server/tailscale*.go`, `server/password_*.go`, `server/config_migrate.go`, `server/container_socket.go`, `server/cli_socket_request.go`, `server/cli_container_request.go`, the Cloudflare options.
 
 - Service reads the saved config, ignoring the environment
 - Logout
@@ -25,6 +25,7 @@ Covers who gets in and as what: config, sign-in, cookies, guards, devices, roles
 - Terminal stream
 - Paired devices
 - View-only role
+- Password verification
 - Brute-force protection
 - Server hardening
 - Connections from other local users
@@ -34,7 +35,8 @@ Covers who gets in and as what: config, sign-in, cookies, guards, devices, roles
 - Web off
 - Signed-in browsers
 - Sign-in link
-- CLI and the saved password
+- CLI sends no password
+- Container CLI socket
 - Error sanitization
 - Content-Security-Policy
 - Cloudflare hostname
@@ -180,7 +182,6 @@ Covers the desktop app and its proxy between the webview and the desktop socket.
 - Desktop server control
 - Desktop start options
 - Desktop phone access
-- Desktop password
 - Desktop machines, logs and skills
 - Desktop app log
 - Desktop debug mode

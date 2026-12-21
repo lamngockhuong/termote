@@ -42,7 +42,7 @@ func TestLocalPipe(t *testing.T) {
 	}
 	c.Close()
 	tc := newTestCLI(t, "windows")
-	if h, code, via := tc.fetchHealthVia(port, "admin", "secret"); code != http.StatusOK || via != transportSocket || h.Version != "9.9.9" {
+	if h, code, via := tc.fetchHealthVia(port); code != http.StatusOK || via != transportSocket || h.Version != "9.9.9" {
 		t.Fatalf("health over the pipe: %d %s %+v", code, via, h)
 	}
 

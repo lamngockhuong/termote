@@ -87,9 +87,12 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   The token is 32 random bytes, `tmd_` + base64url, shown once; only its SHA-256 is stored, in
   `<stateDir>/devices/` (0700; `key.json`, `devices.json` 0600, owner-only ACL on Windows), at most
   50 devices (409 `too_many_devices`), name 1–64 bytes. Each record carries `gen` = HMAC(store key,
-  user + password): another password makes a record ignored in memory, never deleted (a manual
-  `serve` with another password must not end every device); only `start --fresh` removes them from
-  disk. Every write rereads the file and applies one operation, holding an exclusive lock on
+  user + `genSecret`), where `genSecret` (`server/password_verifier.go`) is the saved argon2id hash, or
+  the plain password of `TERMOTE_PASS` or of a config saved before hashes: another password makes a
+  record ignored in memory, never deleted (a manual `serve` with another password must not end every
+  device); only `start --fresh` removes them from disk. Saving a config from before hashes again,
+  its password hashed, changes `genSecret` once, so every device and push subscription paired
+  before stops signing in, silently (accepted: one pairing again per device after the upgrade). Every write rereads the file and applies one operation, holding an exclusive lock on
   `devices.lock` (0600, not a symlink; `flock`, `LockFileEx` on Windows) from the read to the rename,
   waiting at most 2 s (then the write fails and is logged), so another process (the CLI, a second
   `serve`) never writes back a revoked device. The process's own writes queue on `writeMu` before
@@ -105,8 +108,8 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   Codes (`POST /api/mux/devices/pair` `{role, name?}`, full only, `writeGuard`) are 10 Crockford
   base32 characters shown `XXXXX-XXXXX` (typed `O`/`I`/`L` read as `0`/`1`), 5 minutes, once, in
   memory only, at most 5 waiting (409 `too_many_codes`); a revoked device's waiting codes go with
-  it. `termote pair` calls the same route over the local socket (else with the saved password through
-  the listener-owner check)
+  it. `termote pair` calls the same route over the local socket, or for the container through
+  `socket-request` (see CLI sends no password)
   and builds the link and QR as `url` does; `--role` defaults to `view`. `pair --json` prints one JSON
   object on stdout only (`code`, `role`, `name`, `expiresAt`, `validFor`, `target`: `native` or
   `container`, the server that made the code), no link, QR or ANSI; errors go to stderr as before and
@@ -214,7 +217,19 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   tool's input (`viewCard`, above; see Agent chat in [`agent-chat.md`](agent-chat.md))
 - Exclude sensitive dirs (.ssh, .gnupg, .aws, .config/gcloud) from container volume mounts
   (warned at `container up`)
-- Serve mode uses constant-time comparison for password verification
+- **Password verification** (`passwordVerifier`, `verifyGate` in `server/password_verifier.go`;
+  `credsMatch` in `server/serve.go`): serve checks a password in one of two forms, a hash (the saved
+  config's, or `TERMOTE_PASS_HASH` in the container) or plain (`TERMOTE_PASS`, or a config saved before
+  hashes until it is saved again); the plain one is compared in constant time. The form POST and Basic
+  auth check the password first, then the username in constant time, with no short-circuit, so the
+  time does not tell a right username. At most 2 argon2 checks run at once per server, at most 16 wait;
+  a request that would wait beyond them or longer than 5 s gets 503 with `Retry-After` (the form: "The
+  server is busy") and its rate-limiter reservation is refunded, since the password was not checked.
+  Nothing caches a result: every Basic auth request runs the check again (the CLI never sends one).
+  Accepted risk: the gate is shared by every address, so whoever reaches the server from enough
+  addresses to stay under the per-address limits below can keep it full, and a new password sign-in
+  then gets 503 for as long as they keep at it. Signed-in sessions, paired devices and the CLI never
+  run the check and keep working; no server-wide limit is added for it (decided 2026-12-19)
 - **Brute-force protection**: built-in rate limiter (5 failed attempts/min per IP → 429, and
   20/min per IPv6 /64 so a host cannot take a new address for each try); the check and the
   count are one step, so a concurrent burst gets no more than 5 tries. With `--tailscale`, a
@@ -326,11 +341,15 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   desktop pipes too.
   A connection there gets a context mark from its type only and is `authLocal` (full, no
   password); `hostGuard` takes `termote.local-socket` only there; audit `ip=local`. The CLI checks
-  the server end's owner (`SO_PEERCRED`/`LOCAL_PEERCRED`; on Windows the owner of the pipe object
+  the server end's owner (`SO_PEERCRED` on Linux and OpenBSD, `LOCAL_PEERCRED` on macOS and FreeBSD,
+  `LOCAL_PEEREID` on NetBSD; on Windows the owner of the pipe object
   itself, `GetSecurityInfo`, never the user of the serving PID) is itself or root/SYSTEM before
-  writing, uses that one connection, falls back to TCP + password when the
-  socket is missing or untrusted or a read got no answer (on Windows without the password: see the
-  CLI entry below), and never resends a write that was sent. `status` prints `Via: socket`
+  writing, uses that one connection, falls back to TCP without a password when the
+  socket is missing or untrusted or a read got no answer (see CLI sends no password below), and
+  never resends a write that was sent. With sign-in on the socket is required: `serve` stops when the
+  CLI socket does not open, and a path longer than the OS takes is refused by `start` and `start
+  --dry-run` too (`checkSocketPath`), the error naming a shorter `XDG_STATE_HOME`
+  (`socketPathHint`, `server/local_socket.go`). `status` prints `Via: socket`
   or `Via: TCP` (`--json`: `via`). The exit cleanup removes the socket only while it is its own and
   nothing keeps answering on it for half a second (an update's new server keeps its socket; a copy of the
   closed listener a child process holds until it execs answers only briefly, `keepsAnswering`)
@@ -437,7 +456,7 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   `sessionAlive` under the hub lock. `audit: revoke-session ... via=cli|settings devices=<ids>`. A
   revoke ends the cookie only: a client sending Basic every request is back at once (accepted;
   `--fresh`). A code a session makes carries `session:<id>` as its creator (`pair-code by=`, the
-  device's `pairedBy`); the CLI's (Basic, local socket) stays `password`, as did a session's before
+  device's `pairedBy`); the CLI's (local socket, or the container's CLI socket, signed in as Basic) stays `password`, as did a session's before
   2.0.1 (no migration: such a device is not revoked with its session, and Devices and
   `termote devices` list every `password` device as kept when a browser signs out). A session that
   leaves the store without a revoke ends like one (stream tokens, streams, codes; no devices): `start`
@@ -457,8 +476,8 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   failed) still revokes its devices on `DELETE /api/mux/signins/{id}` (`signedOut: false`, audit
   `signedOut="false"`), 404 `unknown_session` when it paired none
 - **Sign-in link** (`server/login_link.go`, `server/cli_login_link.go`): `url --open` and the
-  panel's open key. `POST /api/mux/login-links` → `{token, expiresIn}` for the CLI only (Basic or
-  local socket, else 403 `full_needs_password`), single use, 30 s, 5 waiting. When another user's listener
+  panel's open key. `POST /api/mux/login-links` → `{token, expiresIn}` for the CLI only (Basic, which the container's CLI socket
+  signs in as, or local socket, else 403 `full_needs_password`), single use, 30 s, 5 waiting. When another user's listener
   holds the port the CLI makes no token and opens the plain link with a warning (on Windows this
   rests on the table's PID even for the native server, whose token comes over its pipe but is posted
   by the browser over TCP; while the server listens, another account cannot bind its port on the same
@@ -472,41 +491,48 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   never returns `/login/link`; `hash` only `#` + URI-safe bytes, 512. Files older than 2 min are
   swept by the CLI and by `serve` at start. With `--no-auth` the plain link opens; with an old
   server or no password it opens with a warning saying why
-- **CLI and the saved password**: each command sends the password of the server it talks to
-  (`savedConfig.passwordFor`, `server/cli_config.go`): the container's own on the container's saved
-  port, a port the native server is saved on too included, the native one on any other port; the
-  native password never goes to the container's port. `start`'s own health wait sends the new native
-  password to the port it has just found free. On Windows the native server (any port but the saved
-  container's; a port both are saved on is the container's only while no native server is registered
-  or running, `installedSupervisor`, and the runtime reports the container running,
-  `containerRunning`, so a failed `schtasks`, `podman` or `docker` lookup keeps the password home)
-  gets the saved password over its pipe only (`cli.pipeOnly`, `server/cli_start.go`;
-  `cli.tcpRequest` for `container status`): without the
-  pipe, `status`, `url`, `panel` and the health wait of `start`/`restart`/`update`/`container up` ask over TCP
-  without it, still only on a connection whose listeners pass the owner check below (else
-  "untrusted listener" or "unverified listener", never running), and a server that answers 401
-  there reads as "pipe only" (`healthPipeOnly`); `pair`, `devices`, `signins` and the sign-in link
-  send nothing but a health probe without it, whose answer only tells a stopped server from a pipe
-  that did not answer; `container status` on such a port tries no pipe, asks over TCP without the
-  password and, on a 401, says the native server is saved there too. A server older than the pipe (2.0.0) is reached that way, and an `update` back
-  to one fails its health wait and rolls back (`container up` refuses, exit 2, the native server's saved
-  port while its service is registered, where its own health wait could not send the password). Otherwise, without the local socket (the container,
-  on every OS; an older native server on Linux and macOS), `status`, `url`, `panel`,
-  `container status`, the health wait of `start`/`restart`/`update`/`container up` and the device
-  commands against the container send the saved password to `127.0.0.1:<port>` only when
-  every socket listening on it runs as the current user or root/SYSTEM (`server/listener_owner*.go`:
+- **CLI sends no password** (`localRequest`, `tcpRequest`, `checkedRequest` in `server/cli_start.go`;
+  `serverRequest`, `containerRequest` in `server/cli_container_request.go`): Termote keeps only the
+  hash of each password, so no command has one to send, and none sends Basic auth anywhere. The native
+  server is reached over its local socket (CLI local socket above), required with sign-in on; when the
+  socket is missing or untrusted, or a read got no answer (a write whose request was sent is never
+  sent again), the CLI asks `127.0.0.1:<port>` over TCP without a
+  password, which only a server with sign-in off answers, and a 401 there reads as "the server runs
+  with sign-in on, but did not answer over its local socket" (`healthNoSocket`), never as a stopped
+  server. With web off there is no TCP fallback. A TCP answer is believed only when every socket
+  listening on the port runs as the current user or root/SYSTEM (`server/listener_owner*.go`:
   `/proc/net/tcp*` on Linux, `lsof` on macOS, on Windows the listener table
   `TCP_TABLE_OWNER_MODULE_LISTENER` and the token SID of the process at each owner PID, a process
   that cannot be opened, not created strictly before its socket was bound (the PID may have gone to
   another process; a clock stepped back between the server's start and its bind does it too, until a
   restart), with no bind time, or with an unreadable token, a service's included, counting as
-  another user's; for the container on Windows this rests on the same reading of the table's PID as
-  the local-peer check above, an accepted residual risk), checked
-  once the connection is made and before the request is written on it; on Linux the server end
-  of that connection (its uid in `/proc/net/tcp*`) must be trusted too; otherwise
-  the status reads "untrusted listener" (another user's socket seen) or "unverified listener"
-  (the port answers but no listener is seen: a runtime forwarding it without a proxy process,
-  macOS without `lsof`)
+  another user's), checked once the connection is made and before the request is written on it; on
+  Linux the server end of that connection (its uid in `/proc/net/tcp*`) must be trusted too;
+  otherwise the status reads "untrusted listener" (another user's socket seen) or "unverified
+  listener" (the port answers but no listener is seen: a runtime forwarding it without a proxy
+  process, macOS without `lsof`). The saved container's port (`isContainerPort`; a port the
+  registered native server is saved on too stays the native server's) is reached through the
+  container's CLI socket instead (Container CLI socket below), never over TCP with a password
+- **Container CLI socket** (`server/container_socket.go`, `server/cli_socket_request.go`,
+  `server/cli_container_request.go`): `container up` passes `TERMOTE_CONTAINER_CLI_SOCKET_DIR=/tmp/termote-cli`
+  (the container's own `/tmp`, never the state volume, which outlives it), and the container's server
+  opens one socket there, `cli.sock`, required with sign-in on. It is the CLI socket only: no machine
+  bridge, no desktop socket, and none of what a native socket dir turns on (claude-hook, plan limits,
+  sign-in link files). A connection there is signed in as Basic auth with the password was (`authBasic`,
+  full role), never as `authLocal`, so every route only the native CLI may use refuses it as it refused
+  the password; code running in the container can open it, as it could read the password the
+  container's environment held before. The host reaches it only with `<runtime> exec -i termote
+  /usr/local/bin/termote socket-request <METHOD> <path>`, which refuses to run outside a container
+  or without `TERMOTE_CONTAINER_CLI_SOCKET_DIR` (on the host it could only reach the caller's own
+  sockets) and sends only a fixed list (`socketRequestRoutes`): `GET` health and system; devices `GET`, `POST
+  pair` and `DELETE <id>`; signins `GET`, `DELETE` all and `DELETE <id>`; `POST` login-links; ids
+  `[A-Za-z0-9_-]{1,128}`. The body comes on stdin, at most 4 KB. Its one-line JSON answer is untrusted
+  (the container's code, root on rootless docker and on Windows, can print anything): the exec is
+  stopped after 15 s, at most 64 KB is read, it must be exactly one JSON object with no unknown field
+  and a status from 100 to 599, and every string in its body loses its control characters
+  (`parseContainerAnswer`, `stripControlJSON`) before anything prints it. A container running an
+  image from before `socket-request` gets a message naming `termote container up`, and `update`
+  says the same while one runs
 - **Error sanitization**: internal errors logged server-side only, generic messages returned to clients
 - **Content-Security-Policy** (`server/security_headers.go`): on every response, `script-src 'self'`
   plus the `sha256` of the inline theme script in the served `index.html` (hashed at startup,
@@ -572,11 +598,11 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   be released by the runtime's proxy before it moves. When the port cannot move after the running
   server stopped (pinned, a tunnel or proxy, another user's listener, no port free, or Tailscale
   refusing the new one), nothing is saved and the server starts again as it ran, on the old port
-  (`startAgain`, which waits for it there with the old saved password), and the error says so.
+  (`startAgain`, with the saved config, which waits for it there), and the error says so.
   The candidates are the default, then the default + 10000 to + 40000, then one the OS assigns
   (`pickPort`), each checked on the bind the server will use (`127.0.0.1`, `0.0.0.0` with `--lan`;
   the container on Windows always `127.0.0.1`). The native server skips the container's saved port
-  (`passwordFor` would send the container's password there) and the container the native server's, on
+  (the CLI reaches that port through the container, `isContainerPort`) and the container the native server's, on
   every OS; on Windows the container also refuses the registered native server's saved port (exit 2) when the port may not move: given
   with `--port` now or before, or with `--cloudflare`/`--proxy-client-header` set. A port that
   moves after the running server or container stopped is published on Tailscale again
@@ -592,22 +618,37 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   `TestPlainRestartMovesThePortOfAServiceThatDoesNotRun`, `TestRestartStartsAgainWhenNoPortIsFree`,
   `TestContainerUpMovesItsOwnPortAfterRemove`, `TestContainerUpSkipsTheNativeSavedPort`)
 - **Config persistence**: the native server and the container each have their own saved password
-  (only the username is shared). Each is AES-256-CBC with an HMAC, keyed by a random per-install
-  `secret` file (0600) on Unix (`TERMOTE_SAVED_PASS` and `TERMOTE_CONTAINER_SAVED_PASS`, each with
-  its `_MAC`, labelled apart so one's value and MAC do not verify as the other's), DPAPI on Windows
-  (`EncryptedPass`, and the container's own `EncryptedPass` in `Container`); the config file is also
-  chmod 600. One that does not decrypt is unreadable and replaced by a new one at that side's next
-  `start` or `container up`. The password is never written to the systemd unit, launchd plist,
-  Scheduled Task or any process command line; print it again with `termote show-password` (the
-  username, then each saved password labelled native or container; `--json` prints `{user, native,
-  container}`, `""` for a side with `--no-auth` or an unreadable password, which the desktop app reads only
-  after its own native dialog and a full-session check, see Desktop password in `desktop.md`). `start` and `container up`
-  print a new password (`showAccessInfo`) only when stdout is a terminal and no Herdr plugin runs
-  them (`HERDR_PLUGIN_ID`); otherwise only the username and `termote show-password`, since a coding
-  agent's output, a pipe or a log can end up in a transcript or a file. The container never gets
-  the native password (`server/cli_container.go`, `containerAuth`/`setupAuth` in
-  `server/cli_start.go`): the container's password is in its PID 1's
-  environment, where code running in the container reads it, so it opens the container only.
+  (only the username is shared), kept only as an argon2id hash in the PHC format
+  (`server/password_hash.go`: m=19 MiB, t=2, p=1, a 16-byte random salt, a 32-byte hash): Unix
+  `TERMOTE_PASS_HASH` and `TERMOTE_CONTAINER_PASS_HASH`, Windows `PassHash` (and the container's own
+  `PassHash` in `Container`); the config file is chmod 600. A saved hash is read back with its own
+  parameters, refused beyond m 64 MiB, t 10 or p 4, or with a salt or hash of another length, so an
+  edited config cannot make each sign-in allocate gigabytes or spin. Nothing can show a password
+  again: `termote show-password` (`--json` too) only names the commands that set a new one, with
+  exit status 1. A config saved before hashes (Unix: AES-256-CBC with an HMAC keyed by the `secret` file, keys
+  `TERMOTE_SAVED_PASS`/`TERMOTE_CONTAINER_SAVED_PASS` with their `_MAC`; Windows: DPAPI `EncryptedPass`)
+  is only read: its password, decrypted into memory (`legacyPassword`), signs in until the config is
+  saved again, and `saveConfig` (`server/cli_config.go`) then writes the hash and removes the
+  `secret` file, which protects nothing more. `start`, `restart` and `container up` save at once;
+  `serve` saves after running 10 minutes (`configMigrateDelay` in `server/config_migrate.go`, longer
+  than `update`'s health wait, so a rollback to an older version still finds the config it reads),
+  under the lifecycle lock (busy: tried again after the same delay), reading the config again first,
+  and leaves it as it is when a side's password cannot be read. A decryption that fails is retried
+  once by `loadConfig` (a save may have replaced the config and `secret` between two reads); one that
+  still fails is unreadable and replaced by a new one at that side's next `start` or `container up`.
+  `update` (and its rollback) refuses a version older than `firstHashVersion` (2.50.0,
+  `hashDowngrade` in `server/cli_update.go`) while the config holds a hash, which that version could
+  not read; `--force` goes anyway, and the error names `termote start --fresh` to set a password it
+  reads. The password is never written to the systemd unit, launchd plist, Scheduled Task or any
+  process command line. `start` and `container up` print a new password (`showAccessInfo`) once,
+  only when stdout is a terminal and no Herdr plugin runs them (`HERDR_PLUGIN_ID`); otherwise only the
+  username and, to run in the user's own terminal and not through an agent, `termote restart
+  --password-stdin` (the container: `termote container up --fresh`) or `termote url --open`, since a
+  coding agent's output, a pipe or a log can end up in a transcript or a file. The container never
+  gets the native password, nor its own (`server/cli_container.go`, `containerAuth`/`setupAuth` in
+  `server/cli_start.go`): `container up` passes the container's hash as `TERMOTE_PASS_HASH` (never
+  `TERMOTE_PASS`), in its PID 1's environment, where code running in the container reads it, so it
+  opens the container only; `entrypoint.sh` generates no password when it is set.
   `container up` runs with the container's saved password; with none saved (the first up, or a
   config an older version saved, when the container shared the native password) it sets a new one
   and never copies the native one; for an older config it then says once that the container has its

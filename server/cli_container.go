@@ -287,6 +287,14 @@ func (c *cli) containerUp(args []string) error {
 	if err != nil {
 		return err
 	}
+	// The config is read here and saved after the image is pulled or built:
+	// no start, restart, update or serve's migration may save it meanwhile,
+	// or one of the two would put the other's password hash back.
+	unlock, err := c.holdLifecycleLock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	saved, err := c.loadConfig()
 	if err != nil {
 		return fmt.Errorf("cannot read %s (%v); fix or delete it, then run again", c.configFile(), err)
@@ -306,8 +314,8 @@ func (c *cli) containerUp(args []string) error {
 		return usageError("%v", err)
 	}
 	// On Windows a port the registered native server is saved on is the
-	// native server's (pipeOnly): the container's server there would never
-	// get the password. A port that may move skips it instead.
+	// native server's: the CLI would take the container's server there for
+	// the native one. A port that may move skips it instead.
 	nativeOwns := func(int) bool { return false }
 	if c.goos == "windows" && c.installedSupervisor() != nil {
 		nativePort := c.savedPort(saved)
@@ -330,7 +338,7 @@ func (c *cli) containerUp(args []string) error {
 	// saved before it had one (by an older version, which shared it) is
 	// replaced by a new one.
 	side := containerAuth(saved)
-	pass, reused, err := c.setupAuth(startOptions{noAuth: o.noAuth, fresh: o.fresh}, side)
+	auth, err := c.setupAuth(startOptions{noAuth: o.noAuth, fresh: o.fresh}, side)
 	if err != nil {
 		return err
 	}
@@ -358,8 +366,8 @@ func (c *cli) containerUp(args []string) error {
 			}
 		}
 		// Nor does it move to the native server's saved port, on any OS: the
-		// native server would not start there, and passwordFor would send it
-		// the container's password.
+		// native server would not start there, and the CLI would ask the
+		// container through exec for what the native server answers.
 		skip := func(p int) bool { return nativeOwns(p) || saved != nil && saved.Port != 0 && p == saved.Port }
 		port, err := pickPort(bind, o.port, containerPort, skip)
 		if err != nil {
@@ -468,7 +476,13 @@ func (c *cli) containerUp(args []string) error {
 		c.removeTailscale(prev.Tailscale, prev.Port)
 	}
 	hosts := computeAllowedHosts(o.lan, o.tailscale, o.proxy.cloudflare, o.allowHosts, c.localIPv4s())
-	if err := c.runContainer(rt, image, bind, o, pass, hosts); err != nil {
+	// --no-auth gives the container no hash either: code in it could guess
+	// the password from one offline.
+	passHash := auth.hash
+	if o.noAuth {
+		passHash = ""
+	}
+	if err := c.runContainer(rt, image, bind, o, passHash, hosts); err != nil {
 		return err
 	}
 
@@ -481,7 +495,7 @@ func (c *cli) containerUp(args []string) error {
 	// one; the native server's is never touched here.
 	cfg.Container = &containerConfig{LAN: o.lan, NoAuth: o.noAuth, Port: o.port, PortPinned: o.portPinned, Tailscale: o.tailscale,
 		Cloudflare: o.proxy.cloudflare, ProxyClientHeader: o.proxy.proxyHeader, AllowHosts: o.allowHosts, AllowPaths: o.allowPaths,
-		Workspace: o.workspace, Mux: o.mux, HerdrAllowNoAuth: o.herdrNoAuth, Password: keptPassword(pass, side.pass)}
+		Workspace: o.workspace, Mux: o.mux, HerdrAllowNoAuth: o.herdrNoAuth, PasswordHash: auth.hash, legacyPassword: auth.legacy}
 	if err := c.saveConfig(cfg); err != nil {
 		c.warnf("Could not save the container settings: %v", err)
 	}
@@ -492,21 +506,21 @@ func (c *cli) containerUp(args []string) error {
 	if build {
 		version = cliVersion
 	}
-	if err := c.waitForServer(o.port, o.user, pass, version, containerStartWait, nil); err != nil {
+	if err := c.waitForContainer(version, containerStartWait); err != nil {
 		return fmt.Errorf("the container started but the server does not answer (%v); see: termote container logs", err)
 	}
 	if rt == "podman" && c.goos == "linux" {
 		c.infof("Podman has no daemon to restart the container after a reboot; to keep it, run it as a Quadlet unit (see: https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html)")
 	}
 	c.infof("Container running (%s, image %s)", rt, image)
-	c.showAccessInfo(startOptions{container: true, lan: o.lan, noAuth: o.noAuth, port: o.port, tailscale: o.tailscale, proxy: o.proxy, mux: o.mux, user: o.user, allowHosts: o.allowHosts, allowPaths: o.mounted}, pass, reused)
+	c.showAccessInfo(startOptions{container: true, lan: o.lan, noAuth: o.noAuth, port: o.port, tailscale: o.tailscale, proxy: o.proxy, mux: o.mux, user: o.user, allowHosts: o.allowHosts, allowPaths: o.mounted}, auth)
 	if o.proxy.cloudflare != "" {
 		c.reportCloudflareAccess(o.proxy.cloudflare)
 	}
 	// A container an older version ran had the native server's password.
-	if pass != "" && !reused && prev != nil && side.pass == "" && !side.unreadable {
-		c.infof("The container now has its own password, apart from the native server's, which is unchanged: browsers signed in to the container with the password must sign in again, and devices paired with the container must be paired again (the native server's browsers and devices are unaffected). Show both passwords with: termote show-password")
-		if saved.Password != "" {
+	if auth.newPass() && prev != nil && side.hash == "" && side.legacy == "" && !side.unreadable {
+		c.infof("The container now has its own password, apart from the native server's, which is unchanged: browsers signed in to the container with the password must sign in again, and devices paired with the container must be paired again (the native server's browsers and devices are unaffected)")
+		if saved.hasPassword() {
 			c.infof("Code that ran in the container could read the password it shared with the native server; to change that one: termote start --fresh")
 		}
 	}
@@ -518,19 +532,22 @@ func (c *cli) containerUp(args []string) error {
 	return nil
 }
 
-// runContainer starts the container. The password and settings are named
-// with -e but their values come from the environment of the docker/podman
-// process: never on a command line (ps shows those to every user) and never
-// in a file.
-func (c *cli) runContainer(rt, image, bind string, o containerOptions, pass string, hosts []string) error {
+// runContainer starts the container. The password's hash (the container
+// never gets the password itself: code running there could read it) and the
+// settings are named with -e but their values come from the environment of
+// the docker/podman process: never on a command line (ps shows those to
+// every user) and never in a file.
+func (c *cli) runContainer(rt, image, bind string, o containerOptions, passHash string, hosts []string) error {
 	env := environ(map[string]string{
 		"NO_AUTH":                     strconv.FormatBool(o.noAuth),
 		"TERMOTE_USER":                o.user,
-		"TERMOTE_PASS":                pass,
+		"TERMOTE_PASS_HASH":           passHash,
 		"TERMOTE_ALLOWED_HOSTS":       strings.Join(hosts, ","),
 		"TERMOTE_MUX":                 o.mux,
 		"TERMOTE_HERDR_ALLOW_NO_AUTH": strconv.FormatBool(o.herdrNoAuth),
 		"TERMOTE_WORKSPACE_HOME":      c.workspaceHome(o.workspace),
+		// The CLI reaches the server through it (container_socket.go).
+		"TERMOTE_CONTAINER_CLI_SOCKET_DIR": containerCLISocketDir,
 	})
 	// Set only without --lan (see mergeContainer): the port is then
 	// published on loopback, and the server trusts the header from any
@@ -551,8 +568,8 @@ func (c *cli) runContainer(rt, image, bind string, o containerOptions, pass stri
 		"--mount", "type=bind,src=" + o.workspace + ",dst=" + containerWorkspace, "-w", containerWorkspace,
 		// Paired devices and push subscriptions outlive the container.
 		"--mount", "type=volume,src=" + containerStateVolume() + ",dst=/home/termote/.local/state",
-		"-e", "NO_AUTH", "-e", "TERMOTE_USER", "-e", "TERMOTE_PASS", "-e", "TERMOTE_ALLOWED_HOSTS",
-		"-e", "TERMOTE_MUX", "-e", "TERMOTE_HERDR_ALLOW_NO_AUTH", "-e", "TERMOTE_WORKSPACE_HOME"}
+		"-e", "NO_AUTH", "-e", "TERMOTE_USER", "-e", "TERMOTE_PASS_HASH", "-e", "TERMOTE_ALLOWED_HOSTS",
+		"-e", "TERMOTE_MUX", "-e", "TERMOTE_HERDR_ALLOW_NO_AUTH", "-e", "TERMOTE_WORKSPACE_HOME", "-e", "TERMOTE_CONTAINER_CLI_SOCKET_DIR"}
 	args = append(args, mounts...)
 	if len(places) > 0 {
 		args = append(args, "-e", "TERMOTE_PLACES")
@@ -788,14 +805,8 @@ func (c *cli) containerStatus(args []string) error {
 		return nil
 	}
 	port := saved.Container.Port
-	pass := ""
-	if !saved.Container.NoAuth {
-		pass = saved.Container.Password
-	}
-	// Over TCP: the container's server has no local socket of this user.
-	// The password still stays home on a port pipeOnly gives the native
-	// server.
-	resp, code := c.tcpRequest(port, saved.authUser(), pass, http.MethodGet, "/api/mux/health", nil)
+	// Through exec (containerRequest): no password goes anywhere.
+	resp, code := c.containerRequest(http.MethodGet, "/api/mux/health", nil)
 	h := decodeHealth(resp, code)
 	if code == 200 {
 		fmt.Fprintf(c.out, "  %s server :%d - %s (v%s)\n", c.paint(ansiGreen, "[OK]"), port, h.Status, h.Version)
@@ -805,18 +816,9 @@ func (c *cli) containerStatus(args []string) error {
 		fmt.Fprintln(c.out)
 		return nil
 	}
-	msg := describeCode(code)
-	if code == healthPipeOnly {
-		msg = sharedPortMsg
-	}
-	fmt.Fprintf(c.out, "  %s server :%d - %s\n\n", c.paint(ansiRed, "[--]"), port, msg)
+	fmt.Fprintf(c.out, "  %s server :%d - %s\n\n", c.paint(ansiRed, "[--]"), port, describeCode(code))
 	return &exitError{code: 1}
 }
-
-// sharedPortMsg is container status on a port the registered native server
-// is saved on too, where a server that asks for the password over TCP may
-// be the native one.
-const sharedPortMsg = "the registered native server is saved on this port too, and on Windows it gets the saved password over its pipe only; the saved password was not sent"
 
 // describeCode names an HTTP status from fetchHealth.
 func describeCode(code int) string {
@@ -824,7 +826,11 @@ func describeCode(code int) string {
 	case 0:
 		return "not answering"
 	case 401:
-		return "running (the saved password was not accepted)"
+		return "running (it asked for a password, which the CLI does not send)"
+	case healthNoSocket:
+		return noSocketMsg
+	case healthOldContainer:
+		return oldContainerMsg
 	case healthUntrusted:
 		return untrustedListenerMsg
 	case healthUnverified:
@@ -1027,4 +1033,28 @@ func (c *cli) setupPortProxy(port int) {
 		c.warnf("  netsh interface portproxy add v4tov4 listenport=%d listenaddress=0.0.0.0 connectport=%d connectaddress=127.0.0.1", port, port)
 		c.warnf("  netsh advfirewall firewall add rule name=\"Termote LAN\" dir=in action=allow protocol=tcp localport=%d", port)
 	}
+}
+
+// waitForContainer waits until the container's server reports ok for version
+// (any when empty), through containerRequest, or timeout passes. An old image
+// is reported at once: it never answers socket-request.
+func (c *cli) waitForContainer(version string, timeout time.Duration) error {
+	deadline := time.Now().Add(timeout)
+	last := "no answer"
+	for time.Now().Before(deadline) {
+		resp, code := c.containerRequest(http.MethodGet, "/api/mux/health", nil)
+		h := decodeHealth(resp, code)
+		switch {
+		case code == healthOldContainer:
+			return errors.New(oldContainerMsg)
+		case code == http.StatusOK && (h.Status == "ok" || h.Status == "degraded") && (version == "" || h.Version == version):
+			return nil
+		case code == http.StatusOK:
+			last = fmt.Sprintf("version %s, status %q", h.Version, h.Status)
+		case code != 0:
+			last = describeCode(code)
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	return fmt.Errorf("no healthy answer within %s (%s)", timeout, last)
 }

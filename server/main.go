@@ -112,6 +112,11 @@ func runServe(args []string) int {
 		c.removePIDFile()
 	}
 	defer c.removePIDFile()
+	if cfg.LocalSocketDir != "" {
+		// Native, from the saved config: one saved before hashes has its
+		// passwords hashed once this server has run a while.
+		go c.migrateConfigLater(configMigrateDelay)
+	}
 	startServeMode(cfg)
 	return 0
 }

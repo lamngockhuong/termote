@@ -45,7 +45,7 @@ func serveSocketJSON(t *testing.T, dir string, port, status int, body string) *[
 // to reload after an add or remove.
 func TestMachineStatusFromServer(t *testing.T) {
 	tc, dir := socketCLI(t)
-	tc.saveConfig(savedConfig{Port: 7680, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: 7680, PasswordHash: testHash("secret")})
 	paths := serveSocketJSON(t, dir, 7680, 200, `{"machines":[{"id":"0123456789abcdef","label":"Box","status":"online"}]}`)
 	views, err := tc.machineStatuses()
 	if err != nil || len(views) != 1 || views[0].Status != "online" {
@@ -57,7 +57,7 @@ func TestMachineStatusFromServer(t *testing.T) {
 	}
 
 	tc2, dir2 := socketCLI(t)
-	tc2.saveConfig(savedConfig{Port: 7681, Password: "secret"})
+	tc2.saveConfig(savedConfig{Port: 7681, PasswordHash: testHash("secret")})
 	serveSocketJSON(t, dir2, 7681, 200, `{}`)
 	if views, err := tc2.machineStatuses(); err != nil || views == nil || len(views) != 0 {
 		t.Errorf("empty answer: %+v %v", views, err)

@@ -57,8 +57,9 @@ Part of the [security invariants](README.md): notifications, settings proposals 
   shows a notification (Safari revokes silent ones). State: `<stateDir>/push` (0700; `vapid.json` and
   `subscriptions.json` 0600, owner-only ACL on Windows, `%LOCALAPPDATA%` so it does not roam, no
   DPAPI), already on the Files deny list; at most 20 subscriptions, the least recently subscribed
-  evicted; each bound to `gen` = HMAC(bindKey, user + password), so `start --fresh` or a new
-  password drops every device until it signs in again (its page re-subscribes). One made by a
+  evicted; each bound to `gen` = HMAC(bindKey, user + `genSecret`, the saved hash or the plain
+  password, as for paired devices in [`access.md`](access.md)), so `start --fresh`, a new password or
+  the first save of a config from before hashes drops every device until it signs in again (its page re-subscribes). One made by a
   paired device carries its id and goes when the device ends (revoke, expiry, a cascade, a reload
   that no longer finds it), and at start for a device no longer live. One made by a browser signed
   in with the password carries its session id and goes when the session ends (revoked, signed out,

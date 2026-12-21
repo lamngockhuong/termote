@@ -30,7 +30,7 @@ func TestCmdDesktopLinkErrors(t *testing.T) {
 	if err := tc.cmdDesktopLink(nil); err == nil || !strings.Contains(err.Error(), "no native Termote here") {
 		t.Errorf("without a saved config: %v", err)
 	}
-	tc.saveConfig(savedConfig{Port: 7680, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: 7680, PasswordHash: testHash("secret")})
 	old := dialDesktopServer
 	t.Cleanup(func() { dialDesktopServer = old })
 	var gotDir string
@@ -66,7 +66,7 @@ func TestCmdDesktopLinkUnreadableConfig(t *testing.T) {
 // A greeting that cannot be written (the app already gone) ends the link.
 func TestCmdDesktopLinkGreetingWriteFails(t *testing.T) {
 	tc := newTestCLI(t, "linux")
-	tc.saveConfig(savedConfig{Port: 7680, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: 7680, PasswordHash: testHash("secret")})
 	old := dialDesktopServer
 	t.Cleanup(func() { dialDesktopServer = old })
 	dialDesktopServer = func(string, int) (net.Conn, error) {
@@ -87,7 +87,7 @@ func TestCmdDesktopLinkGreetingWriteFails(t *testing.T) {
 func linkApp(t *testing.T, dial func(string, int) (net.Conn, error)) (*yamux.Session, chan error, io.Closer) {
 	t.Helper()
 	tc := newTestCLI(t, "linux")
-	tc.saveConfig(savedConfig{Port: 7680, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: 7680, PasswordHash: testHash("secret")})
 	old := dialDesktopServer
 	t.Cleanup(func() { dialDesktopServer = old })
 	dialDesktopServer = dial

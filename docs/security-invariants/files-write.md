@@ -273,7 +273,8 @@ Part of the [security invariants](README.md): creating, saving pasted images, up
   0600 `O_EXCL` then rename) is written, then the file is renamed into
   `os.UserCacheDir()/termote/trash/<32 hex>` (0700, refused when a symlink or another user's →
   503 `trash_unavailable`, `Caps.trash` false) by directory descriptors (`renameat2`
-  `RENAME_NOREPLACE`, `renameatx_np` `RENAME_EXCL`, else `linkat` + `unlinkat`; Windows
+  `RENAME_NOREPLACE`, `renameatx_np` `RENAME_EXCL`, else `linkat` + `unlinkat`, which the BSDs
+  always take, having no such flag, so a folder cannot be moved there (`files_trash_bsd.go`); Windows
   `MoveFileEx` without `MOVEFILE_REPLACE_EXISTING` on paths checked first, an accepted gap: a
   writer of the root who is the server's own user has a shell anyway, and a root another Windows
   account can write is not supported, since that account can swap a junction in between the check
@@ -430,7 +431,7 @@ Part of the [security invariants](README.md): creating, saving pasted images, up
   only the directories' case differing on a file system that ignores it → 200 with the source
   path. Never replaces: `renameat2 RENAME_NOREPLACE` / `renameatx_np RENAME_EXCL` /
   `MoveFileEx` without `MOVEFILE_REPLACE_EXISTING`; anything at the new path, a dangling symlink
-  included, → 409 `exists` with `path`. A file system without the flag takes
+  included, → 409 `exists` with `path`. A file system without the flag, and every one on the BSDs, takes
   `linkCheckUnlink`: `linkat`, then the old name is unlinked only while it is still the file
   checked (an agent's write-then-rename over it in between is kept: the new link is removed, 409
   `changed`; accepted gap: a replacement between that check and the unlink). A new name differing

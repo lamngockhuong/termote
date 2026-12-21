@@ -62,7 +62,7 @@ func TestServeConfigLocalSocketDirFromSavedConfig(t *testing.T) {
 	state := t.TempDir()
 	tc.env["XDG_STATE_HOME"] = state
 	t.Setenv("TERMOTE_LOCAL_SOCKET_DIR", "/tmp/elsewhere")
-	tc.saveConfig(savedConfig{Password: "pw"})
+	tc.saveConfig(savedConfig{PasswordHash: testHash("pw")})
 	cfg, err := tc.loadServeConfig()
 	if err != nil {
 		t.Fatal(err)

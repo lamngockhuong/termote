@@ -68,12 +68,17 @@ type savedConfig struct {
 	// User is the Basic auth username, shared by native and container; ""
 	// (a config saved before it existed) means admin.
 	User string
-	// Password is the native server's, decrypted. The container never gets
-	// it: code running there could sign in to the host with it.
-	Password string
-	// PasswordUnreadable is set when a saved password exists but cannot be
-	// decrypted (the secret file is gone, or another user); start then sets
-	// a new one.
+	// PasswordHash is the native server's password as an argon2id hash
+	// (password_hash.go); the password itself is never saved. The container
+	// has its own: code running there must not sign in to the host.
+	PasswordHash string
+	// legacyPassword is the native password a config saved before hashes
+	// holds, decrypted; set only while PasswordHash is not. Only serve (to
+	// sign in with it) and saveConfig (to hash it) use it.
+	legacyPassword string
+	// PasswordUnreadable is set when a saved password exists but can be
+	// used neither as a hash nor decrypted (the secret file is gone, another
+	// user, an edited hash); start then sets a new one.
 	PasswordUnreadable bool
 	// Container holds `termote container up`'s settings; nil until used.
 	Container *containerConfig
@@ -99,11 +104,62 @@ type containerConfig struct {
 	// "" until the first up picks one.
 	Mux              string
 	HerdrAllowNoAuth bool
-	// Password is the container's own, decrypted, never the native
-	// server's; "" in a config saved before it had one (container up then
-	// sets a new one). PasswordUnreadable is as for the native one.
-	Password           string
+	// PasswordHash is the container's own password's hash, never the
+	// native server's; "" in a config saved before it had one (container up
+	// then sets a new one). legacyPassword and PasswordUnreadable are as for
+	// the native one.
+	PasswordHash       string
+	legacyPassword     string
 	PasswordUnreadable bool
+}
+
+// hasPassword reports whether the native side has a usable saved password,
+// hashed or not yet.
+func (s *savedConfig) hasPassword() bool {
+	return s != nil && (s.PasswordHash != "" || s.legacyPassword != "")
+}
+
+// hasPassword is savedConfig.hasPassword for the container.
+func (cc *containerConfig) hasPassword() bool {
+	return cc != nil && (cc.PasswordHash != "" || cc.legacyPassword != "")
+}
+
+// hashLegacy hashes a password a config saved before hashes held, so it is
+// saved as a hash only. A side with a hash keeps it.
+func hashLegacy(hash, legacy *string) error {
+	if *hash != "" || *legacy == "" {
+		*legacy = ""
+		return nil
+	}
+	h, err := hashPassword(*legacy)
+	if err != nil {
+		return err
+	}
+	*hash, *legacy = h, ""
+	return nil
+}
+
+// hashLegacyPasswords hashes every legacy password of cfg (see hashLegacy).
+func (cfg *savedConfig) hashLegacyPasswords() error {
+	if err := hashLegacy(&cfg.PasswordHash, &cfg.legacyPassword); err != nil {
+		return err
+	}
+	if cc := cfg.Container; cc != nil {
+		return hashLegacy(&cc.PasswordHash, &cc.legacyPassword)
+	}
+	return nil
+}
+
+// hasLegacyPassword reports whether cfg still holds a password saved before
+// hashes.
+func (cfg *savedConfig) hasLegacyPassword() bool {
+	return cfg != nil && (cfg.legacyPassword != "" || cfg.Container != nil && cfg.Container.legacyPassword != "")
+}
+
+// passwordUnreadable reports whether either side's saved password cannot be
+// used.
+func (cfg *savedConfig) passwordUnreadable() bool {
+	return cfg != nil && (cfg.PasswordUnreadable || cfg.Container != nil && cfg.Container.PasswordUnreadable)
 }
 
 // savedContainer keeps the container's settings when the native ones are
@@ -123,33 +179,28 @@ func (s *savedConfig) authUser() string {
 	return s.User
 }
 
-// keptPassword is the password one side (native or container) saves: the
-// new one, or with auth off (an empty one) its own saved one, kept for when
-// auth is turned on again.
-func keptPassword(pass, saved string) string {
-	if pass == "" {
-		return saved
-	}
-	return pass
-}
-
-// passwordFor is the saved password the CLI sends to the server on port: the
-// container's on the container's saved port, else the native server's. The
-// native password never goes to the container's port, not even when both are
-// saved on one port: the container may be the one listening there.
-func (s *savedConfig) passwordFor(port int) string {
-	switch {
-	case s == nil:
-		return ""
-	case s.Container != nil && s.Container.Port == port:
-		return s.Container.Password
-	}
-	return s.Password
-}
-
-// loadConfig returns nil when no config was saved yet.
+// loadConfig returns nil when no config was saved yet. A password saved
+// before hashes that does not decrypt is read once more: the config may have
+// been read just before another process saved it with hashes and removed
+// the secret (saveConfig), which then only the new config does without.
 func (c *cli) loadConfig() (*savedConfig, error) {
+	cfg, err := c.readConfig()
+	if err == nil && c.goos != "windows" && cfg.passwordUnreadable() {
+		return c.readConfig()
+	}
+	return cfg, err
+}
+
+// configReadHook, when set (tests), runs once the config file was read and
+// before its password is decrypted.
+var configReadHook func()
+
+// readConfig reads the config file once (see loadConfig).
+func (c *cli) readConfig() (*savedConfig, error) {
 	data, err := os.ReadFile(c.configFile())
+	if configReadHook != nil {
+		configReadHook()
+	}
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
@@ -176,8 +227,21 @@ func (c *cli) loadConfig() (*savedConfig, error) {
 	return cfg, nil
 }
 
+// saveConfig writes cfg with its passwords as hashes only: one a config
+// saved before hashes held (legacyPassword) is hashed now. Once written,
+// the secret that encrypted such passwords goes (Unix): nothing reads it
+// again. Only start, restart and container up save, and serve's migration
+// (config_migrate.go), all under the lifecycle lock.
 func (c *cli) saveConfig(cfg savedConfig) error {
 	if err := os.MkdirAll(c.configDir(), 0o700); err != nil {
+		return err
+	}
+	if cc := cfg.Container; cc != nil {
+		// Not the caller's: its legacy password stays until this is saved.
+		copied := *cc
+		cfg.Container = &copied
+	}
+	if err := cfg.hashLegacyPasswords(); err != nil {
 		return err
 	}
 	var data []byte
@@ -185,11 +249,7 @@ func (c *cli) saveConfig(cfg savedConfig) error {
 	if c.goos == "windows" {
 		data, err = formatWindowsConfig(cfg, time.Now())
 	} else {
-		var key string
-		if key, err = c.ensureSecret(); err != nil {
-			return err
-		}
-		data, err = formatUnixConfig(cfg, key)
+		data, err = formatUnixConfig(cfg)
 	}
 	if err != nil {
 		return err
@@ -211,13 +271,17 @@ func (c *cli) saveConfig(cfg savedConfig) error {
 		os.Remove(tmp)
 		return err
 	}
+	if c.goos != "windows" {
+		if err := removeFile(c.secretFile()); err != nil {
+			c.warnf("Could not remove %s, which no longer protects anything: %v", c.secretFile(), err)
+		}
+	}
 	return nil
 }
 
-// secretFile holds the key the saved password is encrypted with on Unix: 32
-// random bytes, hex, readable by the owner only. The password is therefore
-// protected by file permissions; the secret only keeps it out of plain text
-// in the config (and out of backups that copy the config alone).
+// secretFile held the key a password saved before hashes was encrypted with
+// on Unix: 32 random bytes, hex, readable by the owner only. It is read only
+// to hash such a password, and removed once the config is saved with hashes.
 func (c *cli) secretFile() string { return filepath.Join(c.configDir(), "secret") }
 
 // readSecret returns the key, or "" when there is none (decryption then
@@ -230,43 +294,23 @@ func (c *cli) readSecret() string {
 	return strings.TrimSpace(string(b))
 }
 
-// ensureSecret returns the key, creating it on first use.
-func (c *cli) ensureSecret() (string, error) {
-	if k := c.readSecret(); len(k) == 64 {
-		return k, nil
-	}
-	b := make([]byte, 32)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	k := hex.EncodeToString(b)
-	if err := os.MkdirAll(c.configDir(), 0o700); err != nil {
-		return "", err
-	}
-	tmp := c.secretFile() + ".tmp"
-	os.Remove(tmp)
-	if err := os.WriteFile(tmp, []byte(k+"\n"), 0o600); err != nil {
-		return "", err
-	}
-	if err := os.Rename(tmp, c.secretFile()); err != nil {
-		os.Remove(tmp)
-		return "", err
-	}
-	return k, nil
-}
-
 // Unix format: KEY="value" lines, parsed without sourcing.
 const (
-	keyLAN          = "TERMOTE_LAN"
-	keyNoAuth       = "TERMOTE_NO_AUTH"
-	keyNoWeb        = "TERMOTE_NO_WEB" // written only when true
-	keyPort         = "TERMOTE_PORT"
-	keyPortPinned   = "TERMOTE_PORT_PINNED"
-	keyTailscale    = "TERMOTE_TAILSCALE"
-	keySavedPass    = "TERMOTE_SAVED_PASS"
-	keySavedPassMAC = "TERMOTE_SAVED_PASS_MAC"
-	// The container's own password, encrypted like the native one, with a
-	// MAC of its own; present once container up saved one.
+	keyLAN        = "TERMOTE_LAN"
+	keyNoAuth     = "TERMOTE_NO_AUTH"
+	keyNoWeb      = "TERMOTE_NO_WEB" // written only when true
+	keyPort       = "TERMOTE_PORT"
+	keyPortPinned = "TERMOTE_PORT_PINNED"
+	keyTailscale  = "TERMOTE_TAILSCALE"
+	// The native password's argon2id hash.
+	keyPassHash = "TERMOTE_PASS_HASH"
+	// The container's own password's hash; present once container up saved
+	// one.
+	keyContainerPassHash = "TERMOTE_CONTAINER_PASS_HASH"
+	// Before hashes, the passwords were saved encrypted with the secret,
+	// each with its MAC; read only to hash them (config_migrate.go).
+	keySavedPass             = "TERMOTE_SAVED_PASS"
+	keySavedPassMAC          = "TERMOTE_SAVED_PASS_MAC"
 	keyContainerSavedPass    = "TERMOTE_CONTAINER_SAVED_PASS"
 	keyContainerSavedPassMAC = "TERMOTE_CONTAINER_SAVED_PASS_MAC"
 	keyMux                   = "TERMOTE_MUX"
@@ -355,46 +399,46 @@ func parseUnixConfig(data []byte, key func() string) (*savedConfig, error) {
 		cc.Port, _ = strconv.Atoi(kv[keyContainerPort])
 		_, cc.portPinnedSaved = kv[keyContainerPortPinned]
 		cc.PortPinned = kv[keyContainerPortPinned] == "true"
-		if enc := kv[keyContainerSavedPass]; enc != "" {
-			pass, err := decryptPassword(enc, kv[keyContainerSavedPassMAC], key(), containerPasswordMAC)
-			cc.Password, cc.PasswordUnreadable = pass, err != nil
-		}
+		cc.PasswordHash, cc.legacyPassword, cc.PasswordUnreadable = readSavedPassword(kv[keyContainerPassHash], kv[keyContainerSavedPass] != "", func() (string, error) {
+			return decryptPassword(kv[keyContainerSavedPass], kv[keyContainerSavedPassMAC], key(), containerPasswordMAC)
+		})
 		cfg.Container = cc
 	}
-	if enc := kv[keySavedPass]; enc != "" {
-		pass, err := decryptSavedPassword(enc, kv[keySavedPassMAC], key())
-		cfg.Password, cfg.PasswordUnreadable = pass, err != nil
-	}
+	cfg.PasswordHash, cfg.legacyPassword, cfg.PasswordUnreadable = readSavedPassword(kv[keyPassHash], kv[keySavedPass] != "", func() (string, error) {
+		return decryptSavedPassword(kv[keySavedPass], kv[keySavedPassMAC], key())
+	})
 	return cfg, nil
 }
 
-// encryptPassword is pass in the openssl format with its MAC (macOf), or two
-// empty strings for no password.
-func encryptPassword(pass, key string, macOf func(enc, key string) string) (enc, mac string, err error) {
-	if pass == "" {
-		return "", "", nil
+// readSavedPassword reads one side's saved password: its hash when the
+// config has one (a password saved before hashes is not even decrypted
+// then), else, when hasLegacy, the password saved before hashes, which
+// decrypt returns. A hash verifyPassword would refuse counts as unreadable,
+// like a password that does not decrypt.
+func readSavedPassword(hash string, hasLegacy bool, decrypt func() (string, error)) (h, legacy string, unreadable bool) {
+	switch {
+	case hash != "":
+		if !validPasswordHash(hash) {
+			return "", "", true
+		}
+		return hash, "", false
+	case !hasLegacy:
+		return "", "", false
 	}
-	if enc, err = encryptOpenSSL(pass, key); err != nil {
-		return "", "", err
+	pass, err := decrypt()
+	if err != nil || pass == "" {
+		return "", "", true
 	}
-	return enc, macOf(enc, key), nil
+	return "", pass, false
 }
 
-func formatUnixConfig(cfg savedConfig, key string) ([]byte, error) {
-	enc, mac, err := encryptPassword(cfg.Password, key, passwordMAC)
-	if err != nil {
-		return nil, err
-	}
-	ccEnc, ccMAC := "", ""
-	if cc := cfg.Container; cc != nil {
-		if ccEnc, ccMAC, err = encryptPassword(cc.Password, key, containerPasswordMAC); err != nil {
-			return nil, err
-		}
-	}
-	values := []string{cfg.Tailscale, cfg.Cloudflare, cfg.ProxyClientHeader, cfg.Mux, strings.Join(cfg.AllowHosts, ","), strings.Join(cfg.AllowLocalUsers, ","), cfg.User, cfg.HcBin, cfg.HcEnv.Session, cfg.HcEnv.Socket, cfg.ClaudeConfigDir, cfg.CodexHome}
+// formatUnixConfig writes cfg's passwords as their hashes only; a legacy
+// password (saveConfig hashes it first) is never written.
+func formatUnixConfig(cfg savedConfig) ([]byte, error) {
+	values := []string{cfg.Tailscale, cfg.Cloudflare, cfg.ProxyClientHeader, cfg.Mux, strings.Join(cfg.AllowHosts, ","), strings.Join(cfg.AllowLocalUsers, ","), cfg.User, cfg.HcBin, cfg.HcEnv.Session, cfg.HcEnv.Socket, cfg.ClaudeConfigDir, cfg.CodexHome, cfg.PasswordHash}
 	paths := slices.Clone(cfg.AllowPaths)
 	if cc := cfg.Container; cc != nil {
-		values = append(values, cc.Tailscale, cc.Cloudflare, cc.ProxyClientHeader, strings.Join(cc.AllowHosts, ","), cc.Workspace, cc.Mux)
+		values = append(values, cc.Tailscale, cc.Cloudflare, cc.ProxyClientHeader, strings.Join(cc.AllowHosts, ","), cc.Workspace, cc.Mux, cc.PasswordHash)
 		paths = append(paths, cc.AllowPaths...)
 	}
 	// The path lists are ':'-separated.
@@ -419,8 +463,7 @@ func formatUnixConfig(cfg savedConfig, key string) ([]byte, error) {
 	w(keyPort, strconv.Itoa(cfg.Port))
 	w(keyPortPinned, strconv.FormatBool(cfg.PortPinned))
 	w(keyTailscale, cfg.Tailscale)
-	w(keySavedPass, enc)
-	w(keySavedPassMAC, mac)
+	w(keyPassHash, cfg.PasswordHash)
 	w(keyMux, cfg.Mux)
 	w(keyAllowedHosts, strings.Join(cfg.AllowHosts, ","))
 	w(keyHerdrAllowNoAuth, strconv.FormatBool(cfg.HerdrAllowNoAuth))
@@ -468,17 +511,18 @@ func formatUnixConfig(cfg savedConfig, key string) ([]byte, error) {
 		if cc.ProxyClientHeader != "" {
 			w(keyContainerProxyHeader, cc.ProxyClientHeader)
 		}
-		if ccEnc != "" {
-			w(keyContainerSavedPass, ccEnc)
-			w(keyContainerSavedPassMAC, ccMAC)
+		if cc.PasswordHash != "" {
+			w(keyContainerPassHash, cc.PasswordHash)
 		}
 	}
 	return []byte(b.String()), nil
 }
 
 // windowsConfigFile is the JSON config on Windows; the passwords (the native
-// server's here, the container's in Container) are DPAPI encrypted for the
-// current user.
+// server's here, the container's in Container) are saved as their hashes,
+// PassHash. EncryptedPass is how a config saved before hashes kept them,
+// DPAPI encrypted for the current user: read only to hash them, never
+// written.
 type windowsConfigFile struct {
 	Lan              bool                 `json:"Lan"`
 	NoAuth           bool                 `json:"NoAuth"`
@@ -488,7 +532,8 @@ type windowsConfigFile struct {
 	Tailscale        string               `json:"Tailscale"`
 	Cloudflare       string               `json:"Cloudflare,omitempty"`
 	ProxyHeader      string               `json:"ProxyClientHeader,omitempty"`
-	EncryptedPass    string               `json:"EncryptedPass"`
+	PassHash         string               `json:"PassHash,omitempty"`
+	EncryptedPass    string               `json:"EncryptedPass,omitempty"`
 	Mux              string               `json:"Mux,omitempty"`
 	AllowHost        []string             `json:"AllowHost,omitempty"`
 	AllowLocalUser   []string             `json:"AllowLocalUser,omitempty"`
@@ -518,11 +563,13 @@ type windowsContainerCfg struct {
 	Workspace        string   `json:"Workspace,omitempty"`
 	Mux              string   `json:"Mux,omitempty"`
 	HerdrAllowNoAuth bool     `json:"HerdrAllowNoAuth,omitempty"`
+	PassHash         string   `json:"PassHash,omitempty"`
 	EncryptedPass    string   `json:"EncryptedPass,omitempty"`
 }
 
-// dpapiProtect and dpapiUnprotect encrypt for the current Windows user; they
-// are variables so tests on any OS can exercise the Windows format.
+// dpapiProtect and dpapiUnprotect encrypt for the current Windows user, as a
+// config saved before hashes did; they are variables so tests on any OS can
+// exercise the Windows format.
 var (
 	dpapiProtect   = protectCurrentUser
 	dpapiUnprotect = unprotectCurrentUser
@@ -565,39 +612,26 @@ func parseWindowsConfig(data []byte) (*savedConfig, error) {
 		if cc.PortPinned != nil {
 			cfg.Container.PortPinned, cfg.Container.portPinnedSaved = *cc.PortPinned, true
 		}
-		cfg.Container.Password, cfg.Container.PasswordUnreadable = dpapiDecryptPassword(cc.EncryptedPass)
+		ct := cfg.Container
+		ct.PasswordHash, ct.legacyPassword, ct.PasswordUnreadable = readSavedPassword(cc.PassHash, cc.EncryptedPass != "", func() (string, error) {
+			return dpapiDecryptPassword(cc.EncryptedPass)
+		})
 	}
-	cfg.Password, cfg.PasswordUnreadable = dpapiDecryptPassword(f.EncryptedPass)
+	cfg.PasswordHash, cfg.legacyPassword, cfg.PasswordUnreadable = readSavedPassword(f.PassHash, f.EncryptedPass != "", func() (string, error) {
+		return dpapiDecryptPassword(f.EncryptedPass)
+	})
 	return cfg, nil
 }
 
-// dpapiDecryptPassword reads an EncryptedPass field: "" is no password; one
-// that does not decrypt is unreadable.
-func dpapiDecryptPassword(enc string) (pass string, unreadable bool) {
-	if enc == "" {
-		return "", false
-	}
+// dpapiDecryptPassword reads an EncryptedPass field of a config saved
+// before hashes.
+func dpapiDecryptPassword(enc string) (string, error) {
 	blob, err := base64.StdEncoding.DecodeString(enc)
-	var plain []byte
-	if err == nil {
-		plain, err = dpapiUnprotect(blob)
-	}
 	if err != nil {
-		return "", true
+		return "", err
 	}
-	return string(plain), false
-}
-
-// dpapiEncryptPassword is the EncryptedPass field of pass ("" for none).
-func dpapiEncryptPassword(pass string) (string, error) {
-	if pass == "" {
-		return "", nil
-	}
-	blob, err := dpapiProtect([]byte(pass))
-	if err != nil {
-		return "", fmt.Errorf("encrypt password: %w", err)
-	}
-	return base64.StdEncoding.EncodeToString(blob), nil
+	plain, err := dpapiUnprotect(blob)
+	return string(plain), err
 }
 
 func formatWindowsConfig(cfg savedConfig, now time.Time) ([]byte, error) {
@@ -627,16 +661,9 @@ func formatWindowsConfig(cfg savedConfig, now time.Time) ([]byte, error) {
 	if cc := cfg.Container; cc != nil {
 		f.Container = &windowsContainerCfg{Lan: cc.LAN, NoAuth: cc.NoAuth, Port: cc.Port, PortPinned: &cc.PortPinned, Tailscale: cc.Tailscale, Cloudflare: cc.Cloudflare, ProxyHeader: cc.ProxyClientHeader,
 			AllowHost: cc.AllowHosts, AllowPath: cc.AllowPaths,
-			Workspace: cc.Workspace, Mux: cc.Mux, HerdrAllowNoAuth: cc.HerdrAllowNoAuth}
-		var err error
-		if f.Container.EncryptedPass, err = dpapiEncryptPassword(cc.Password); err != nil {
-			return nil, err
-		}
+			Workspace: cc.Workspace, Mux: cc.Mux, HerdrAllowNoAuth: cc.HerdrAllowNoAuth, PassHash: cc.PasswordHash}
 	}
-	var err error
-	if f.EncryptedPass, err = dpapiEncryptPassword(cfg.Password); err != nil {
-		return nil, err
-	}
+	f.PassHash = cfg.PasswordHash
 	return json.MarshalIndent(f, "", "    ")
 }
 
@@ -664,26 +691,6 @@ func opensslKeyIV(pass string, salt []byte) (key, iv []byte, err error) {
 		return nil, nil, err
 	}
 	return dk[:32], dk[32:], nil
-}
-
-func encryptOpenSSL(plain, pass string) (string, error) {
-	salt := make([]byte, 8)
-	if _, err := rand.Read(salt); err != nil {
-		return "", err
-	}
-	key, iv, err := opensslKeyIV(pass, salt)
-	if err != nil {
-		return "", err
-	}
-	block, err := aes.NewCipher(key)
-	if err != nil {
-		return "", err
-	}
-	pad := aes.BlockSize - len(plain)%aes.BlockSize
-	buf := append([]byte(plain), bytes.Repeat([]byte{byte(pad)}, pad)...)
-	cipher.NewCBCEncrypter(block, iv).CryptBlocks(buf, buf)
-	out := append(append([]byte(opensslMagic), salt...), buf...)
-	return base64.StdEncoding.EncodeToString(out), nil
 }
 
 var errBadCiphertext = errors.New("cannot decrypt saved password")

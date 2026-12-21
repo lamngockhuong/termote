@@ -19,3 +19,5 @@ require github.com/BurntSushi/toml v1.6.0
 require golang.org/x/text v0.44.0
 
 require github.com/hashicorp/yamux v0.1.2
+
+require golang.org/x/crypto v0.60.0

@@ -175,13 +175,13 @@ var nativeTexts = map[string]map[string]string{
 		"options.path":         "%s shows in Files for every paired device.",
 		"options.mux":          "The open tabs belong to %s: they keep running, but show again only once you switch back to it.",
 		"options.port":         "Links to port %d stop working; Termote answers on port %d.",
-		"options.fresh":        "A new password is set; see it with termote show-password.",
+		"options.fresh":        "A new password is set, a random one. Termote does not store it, so it is never shown.",
 		"options.ownPassword":  "The password you typed becomes the new password.",
 		"options.warning":      "Termote says: %s",
 		"options.restarts":     "Termote on %s restarts: other devices lose their connection for a few seconds.",
 		"options.starts":       "Termote on %s starts with these options.",
 
-		// Pairing a device, and the password.
+		// Pairing a device.
 		"phone.title":       "Pair a device",
 		"phone.yes":         "Make the code",
 		"phone.accessView":  "view only: it sees your terminals but cannot type in them",
@@ -194,11 +194,6 @@ var nativeTexts = map[string]map[string]string{
 		"phone.expires.90d": "90 days",
 		"phone.confirm":     "Make a pairing code for a device named %q, with %s, signed in %s?\n\nThe QR code opens %s on Termote on %s. It works once, within 5 minutes.",
 		"phone.fullWarn":    "⚠ Whoever scans it can type in every terminal and change your files, as you can. Show it only to your own phone.",
-		"password.title":    "Show the password",
-		"password.yes":      "Show",
-		"password.confirm": "Show the password of Termote on %s?\n\n" +
-			"It shows in the app's window until you leave the section. Whoever has it controls your terminals from any browser that reaches Termote. " +
-			"Pairing your phone with a QR code is safer: a paired device can be signed out alone.",
 
 		// Logs.
 		"logs.cleanTitle":   "Empty the logs",
@@ -410,7 +405,7 @@ var nativeTexts = map[string]map[string]string{
 		"options.path":         "%s sẽ hiện trong Files cho mọi thiết bị đã ghép.",
 		"options.mux":          "Các tab đang mở thuộc về %s: chúng vẫn chạy, nhưng chỉ hiện lại khi bạn chuyển về backend đó.",
 		"options.port":         "Các link tới cổng %d sẽ không dùng được nữa; Termote nhận kết nối ở cổng %d.",
-		"options.fresh":        "Mật khẩu mới sẽ được đặt; xem bằng termote show-password.",
+		"options.fresh":        "Termote sẽ đặt một mật khẩu mới ngẫu nhiên. Termote không lưu mật khẩu nên không hiện lại được.",
 		"options.ownPassword":  "Mật khẩu bạn vừa nhập sẽ thành mật khẩu mới.",
 		"options.warning":      "Termote báo: %s",
 		"options.restarts":     "Termote trên %s sẽ khởi động lại: các thiết bị khác mất kết nối vài giây.",
@@ -428,11 +423,6 @@ var nativeTexts = map[string]map[string]string{
 		"phone.expires.90d": "90 ngày",
 		"phone.confirm":     "Tạo mã ghép cặp cho thiết bị tên %q, %s, giữ đăng nhập %s?\n\nMã QR mở địa chỉ %s của Termote trên %s. Mã chỉ dùng được một lần, trong vòng 5 phút.",
 		"phone.fullWarn":    "⚠ Ai quét được mã này sẽ gõ được vào mọi terminal và sửa được file của bạn như chính bạn. Chỉ cho điện thoại của chính bạn quét.",
-		"password.title":    "Hiện mật khẩu",
-		"password.yes":      "Hiện",
-		"password.confirm": "Hiện mật khẩu của Termote trên %s?\n\n" +
-			"Mật khẩu hiện trong cửa sổ ứng dụng cho tới khi bạn rời mục này. Ai có mật khẩu sẽ điều khiển được terminal của bạn từ bất kỳ trình duyệt nào vào được Termote. " +
-			"Ghép cặp điện thoại bằng mã QR an toàn hơn: có thể đăng xuất riêng một thiết bị đã ghép.",
 
 		"logs.cleanTitle":   "Làm trống log",
 		"logs.cleanYes":     "Làm trống",

@@ -28,7 +28,8 @@ it when the terminals do not need your host tools (like `claude` or `git` as ins
    termote container up
    ```
 
-2. Open http://127.0.0.1:7680 and log in as `admin` (or the name set with `--user`) with the password it prints (only in a terminal; otherwise run `termote show-password`).
+2. Open http://127.0.0.1:7680 and log in as `admin` (or the name set with `--user`) with the password it prints (once, and only in a terminal; Termote keeps only its hash, so otherwise run
+   `termote container up --fresh` in a terminal of your own for a new one, or `termote url --open` to sign in).
 
 3. (Optional) Expose it to the LAN; the option is saved like any other
 
@@ -47,12 +48,15 @@ it when the terminals do not need your host tools (like `claude` or `git` as ins
 - It runs as your user and group, with `--restart unless-stopped`, and mounts the workspace directory
   (default `~/termote-workspace`, created if missing) at `/workspace`. It warns when the workspace contains
   sensitive directories such as `.ssh` or `.aws`.
-- The password and settings reach the container through the environment of the `docker`/`podman` process
-  (`-e NAME`, no value), so they never appear on a command line or in a file on disk (`docker inspect` still shows
-  them, as with any environment variable).
+- The password's hash (never the password) and the settings reach the container through the environment of the
+  `docker`/`podman` process (`-e NAME`, no value), so they never appear on a command line or in a file on disk
+  (`docker inspect` still shows them, as with any environment variable).
+- The host's `termote` commands (`status`, `pair`, `devices`, `signins`, `url --open`) reach the container's server
+  through `docker`/`podman exec` and a socket inside the container, with no password. A container started by an
+  older Termote does not answer them: run `termote container up` after updating.
 - The container settings are saved apart from the native `termote start` options, its password included: code
-  running in the container can read the container's password, so it opens only the container, never the native
-  server on the host. `--fresh` sets a new password for the container only; `termote show-password` shows both.
+  running in the container can read the container's password hash and use its socket, which open only the
+  container, never the native server on the host. `--fresh` sets a new password for the container only.
   The username is shared: a new one (`--user`) applies to both, and the native server takes it at its next
   `termote restart`.
 - Updating from a version where the container shared the native password, the next `container up` gives the

@@ -127,8 +127,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   through another Termote its CLI, Basic auth, a server without sign-in there or an older Termote naming
   no origin. Turning either off is any full client's, those included (`requireWriteRole`; a view-only
   one never): it only narrows what is read and puts settings.json back. This is the user's say given in
-  the PWA, not a wall against a process of the same OS user, which can read the password
-  (`show-password`) or pair a device and sign in as a browser, as with job grants; such a process can
+  the PWA, not a wall against a process of the same OS user, which can pair a device
+  (`termote pair`) or set a new password and sign in as a browser, as with job grants; such a process can
   read the sign-in files directly anyway. The CLI never needs these routes: `start --fresh` and `uninstall` remove the consent file
   (`revokePlanLimitsConsent`) and `uninstall` puts the status lines back (`restoreStatuslines`) on
   disk, and `termote statusline` only posts the report. The report may carry a session's context
@@ -216,7 +216,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     `/bin/sh` guard that kills that group at end of file on a pipe only the hook writes; Windows: a
     kill-on-close Job Object, the command started suspended until it is in the job), and sends only the
     normalized windows and the session's context share over the local socket within 150 ms, never
-    loading the config (no password decrypted) and never over TCP. `POST /api/mux/plan-limits/report`
+    loading the config (no password read) and never over TCP. `POST /api/mux/plan-limits/report`
     answers 404 off the local socket, and keeps the windows only for a directory the manifest lists: no
     account comes from it alone. The context part is not held to the manifest: any process of the user
     can send one for any session, which only changes the context share the overview shows.
@@ -1609,8 +1609,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `delegated` event on the job (the command or path), and logged as `audit: dialog_delegated` with
   the grant, job, pane, path, the command's SHA-256, never the command, `confirmed`, `by` (`socket`)
   and `peer_pid`, the pid of the process at the socket's other end as the kernel gave it when the
-  connection was accepted (`connPeerPID`: `SO_PEERCRED`, `LOCAL_PEERPID`, the named pipe's client;
-  0 when unknown, and the process may have exited since): once the key
+  connection was accepted (`connPeerPID`: `SO_PEERCRED`, `LOCAL_PEERPID`, `LOCAL_PEEREID`, the named
+  pipe's client; 0 when unknown, as on FreeBSD, and the process may have exited since): once the key
   that answers is sent the use is recorded even when the dialog is not seen to close
   (`answer_not_confirmed`, `keySent`), with `confirmed="false"`, since the answer may still take
   effect; a refusal before the key records nothing. Over the local socket, with Basic auth (the

@@ -17,9 +17,9 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   the pipe object, `checkPipeOwner`: this user, or the default owner this process's token gives
   what it creates, never only the user of the serving PID, which another process may hold by the
   time it is looked up; that user must be one of them too, since every instance of a pipe shares its
-  owner), or on Linux
-  and macOS a Unix socket whose peer (`SO_PEERCRED`, `LOCAL_PEERCRED`) is neither this user nor
-  root (`dialHerdr`, as `HERDR_SOCKET_PATH` in a shared directory could let another user make it
+  owner), or on Linux,
+  macOS and the BSDs a Unix socket whose peer (`SO_PEERCRED`, `LOCAL_PEERCRED`, `LOCAL_PEEREID`) is
+  neither this user nor root (`dialHerdr`, as `HERDR_SOCKET_PATH` in a shared directory could let another user make it
   first), is never treated as missing: it writes an `audit: herdr pipe refused` line (once per reason) and never
   starts Herdr. Not
   within `herdrStartGrace` (15 s) after serve starts; a failed start (not started, no ping within
@@ -295,8 +295,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     `\\.\pipe\herdr-core-<USERNAME's ASCII letters and digits>-<session>.sock` (`hcDefaultEndpoint`),
     accepting a connection, and a probe starts nothing. The endpoint counts only when this user
     serves it (`dialHerdr`, as for Herdr): a Windows pipe owned by another user, or on
-    Linux and macOS a Unix socket whose peer (`SO_PEERCRED`, `LOCAL_PEERCRED`) is neither this user
-    nor root (`HC_SOCKET` or `socket` in `config.toml` in a shared directory, or the pipe name every
+    Linux, macOS and the BSDs a Unix socket whose peer (`SO_PEERCRED`, `LOCAL_PEERCRED`,
+    `LOCAL_PEEREID`) is neither this user nor root (`HC_SOCKET` or `socket` in `config.toml` in a shared directory, or the pipe name every
     user shares, made first by another user), is never treated as missing: `hcCoreRunning` returns
     the refusal, and `hc connect` is neither spawned nor started for it; the client gets 503
     `unavailable` (`errHcRefused`, no OS text) and serve writes an `audit: hc socket refused` line

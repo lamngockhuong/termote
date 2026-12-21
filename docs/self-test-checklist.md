@@ -131,13 +131,15 @@ Manual testing checklist for Termote features before release.
 - [ ] `container up --build` (from a checkout) builds `termote:local` instead of pulling
 - [ ] A native server already on the port makes `container up` refuse with a hint
 - [ ] `container down` / `container logs [-f]` / `container status` work
-- [ ] `container up` never passes the native password: the container's `TERMOTE_PASS` differs from it, and
-      the container's password does not sign in to the native server
+- [ ] `container up` passes only the container's own hash (`TERMOTE_PASS_HASH`, no `TERMOTE_PASS`), and the
+      container's password does not sign in to the native server
+- [ ] `termote status`, `devices`, `pair`, `signins` and `url --open` reach the container through
+      `socket-request` (no password); against a container of an older image they say to run `termote container up`
 - [ ] On a config an older version saved (container without its own password), `container up` sets a new
       container password, says so once, and leaves the native one unchanged
 - [ ] `container up --fresh` changes only the container's password, `start --fresh` only the native one
 - [ ] `--no-auth` on either side keeps that side's saved password (does not clear it)
-- [ ] `termote show-password` shows the username and each saved password, labelled native and container
+- [ ] `termote show-password` shows no password: it names `termote restart --fresh`/`--password-stdin` and exits 1
 
 ### Options (`start` and `container up`)
 
@@ -170,11 +172,13 @@ Manual testing checklist for Termote features before release.
 
 ### Config Persistence
 
-- [ ] Password: AES-256-CBC with an HMAC keyed by the random per-install `secret` file, 0600 (Unix)
-- [ ] Password encrypted with DPAPI (Windows)
+- [ ] Only the password's argon2id hash is saved (`TERMOTE_PASS_HASH`; Windows `PassHash`)
+- [ ] A config saved before hashes still signs in; `start` hashes it at once (removing `secret`), a running
+      `serve` after 10 minutes; paired devices pair again once
+- [ ] `update --version` below 2.50.0 is refused while the config holds a hash (unless `--force`)
 - [ ] Config file chmod 600 (Unix)
 - [ ] Saved config reused on restart (port, LAN, auth, mux, allowlist, Tailscale, workspace)
-- [ ] `show-password` prints the saved password
+- [ ] A new password is printed once, in a terminal only; through a pipe only the username and the commands to run
 
 ### Uninstall
 
@@ -1622,8 +1626,11 @@ pnpm --filter termote test
 
 ## E2E Tests
 
+Against a throwaway server with no saved config, started with the same `TERMOTE_PASS` (or
+`TERMOTE_NO_AUTH=true`): Termote keeps only a hash of a saved password, so nothing reads it back.
+
 ```bash
-pnpm --filter termote test:e2e
+TERMOTE_PASS=<pw> pnpm --filter termote test:e2e
 ```
 
 - [ ] All Playwright tests pass

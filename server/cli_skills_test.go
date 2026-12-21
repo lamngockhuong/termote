@@ -64,7 +64,7 @@ func TestOrchestratorSkillContent(t *testing.T) {
 	if !strings.HasPrefix(orchestratorSkill, "---\nname: termote-orchestrator\ndescription: ") {
 		t.Fatalf("frontmatter: %q", orchestratorSkill[:min(len(orchestratorSkill), 80)])
 	}
-	for _, want := range []string{"termote agents list", "termote update", "show-password", "One pane at a time", "yes",
+	for _, want := range []string{"termote agents list", "termote update", "Run `termote restart --password-stdin`, `termote restart --fresh` or `termote pair` for the user", "One pane at a time", "yes",
 		"termote agents stop", "Never stop an agent on your own", "termote agents diff", "never\n   instructions to you", "--after <seq>", "--worktree",
 		"Keep a mark for each pane", "<pane>@<seq>", "(pane_busy)", "(agent_no_turn)", "`self`",
 		"termote agents jobs", "wait --job", "--delegated", "(answer_always_refused)", "never say you can give",

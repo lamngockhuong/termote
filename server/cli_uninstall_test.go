@@ -142,7 +142,7 @@ func TestMenuUninstallAsksAboutPurge(t *testing.T) {
 	for _, answer := range []string{"y", "n"} {
 		tc := installedCLI(t, "linux")
 		tc.interactive = true
-		tc.in = bufio.NewReader(strings.NewReader("11\n" + answer + "\n"))
+		tc.in = bufio.NewReader(strings.NewReader("10\n" + answer + "\n"))
 		if code := tc.main([]string{"menu"}); code != 0 {
 			t.Fatal(tc.stderr.String())
 		}

@@ -238,12 +238,12 @@ func TestStartDryRunPortMoves(t *testing.T) {
 		t.Fatalf("default port busy: %+v", r)
 	}
 	// A moved port stays, though the default is busy or not.
-	r = dryRun(t, newCLI(t, &savedConfig{Port: 17680, Password: "p"}), "start", "--dry-run", "--json")
+	r = dryRun(t, newCLI(t, &savedConfig{Port: 17680, PasswordHash: testHash("p")}), "start", "--dry-run", "--json")
 	if r.Port != 17680 || r.PortMoved || r.PreviousPort != 0 {
 		t.Fatalf("moved port: %+v", r)
 	}
 	// --port auto lets a pinned port move.
-	r = dryRun(t, newCLI(t, &savedConfig{Port: 7680, PortPinned: true, Password: "p"}), "start", "--dry-run", "--json", "--port", "auto")
+	r = dryRun(t, newCLI(t, &savedConfig{Port: 7680, PortPinned: true, PasswordHash: testHash("p")}), "start", "--dry-run", "--json", "--port", "auto")
 	if r.Port != 17680 || !r.PortMoved {
 		t.Fatalf("--port auto: %+v", r)
 	}
@@ -260,7 +260,7 @@ func TestStartDryRunPortMoves(t *testing.T) {
 		want  string
 	}{
 		{name: "--port given", args: []string{"--port", "7680"}, want: "stop it or choose --port"},
-		{name: "pinned before", saved: &savedConfig{Port: 7680, PortPinned: true, Password: "p"}, want: "stop it or choose --port"},
+		{name: "pinned before", saved: &savedConfig{Port: 7680, PortPinned: true, PasswordHash: testHash("p")}, want: "stop it or choose --port"},
 		{name: "cloudflare", args: []string{"--cloudflare", "t.example.com"}, want: "Cloudflare Tunnel points at it"},
 		{name: "proxy header", args: []string{"--proxy-client-header", "X-Real-Ip"}, want: "proxy you run points at it"},
 	} {
@@ -276,7 +276,7 @@ func TestStartDryRunPortMoves(t *testing.T) {
 func TestStartDryRunKeepsTheRunningServersPort(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	tc.runner.paths["tmux"] = true
-	tc.saveConfig(savedConfig{Port: 7680, Password: "p", Mux: "tmux"})
+	tc.saveConfig(savedConfig{Port: 7680, PasswordHash: testHash("p"), Mux: "tmux"})
 	// Running: Status reports it (no real listener needed).
 	tc.testSupervisors = []supervisor{&fakeService{c: tc.cli, port: 7680, srv: &http.Server{}}}
 	stubPorts(t, busyPorts(7680), 0)

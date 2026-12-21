@@ -210,7 +210,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   in there (kept as `signedIn` in `settings.json` after any success, never cleared; a cookie file of the
   target from an earlier version counts too), a page's `{"auto": true}` answers `auto_signed_out` and runs
   nothing, and only `{"auto": true, "user": true}`, the page's "Pair automatically" button, pairs again,
-  so Log out, a revoke or a new password keeps its effect until the user asks. Either first waits for an
+  so Log out, a revoke or a new password keeps its effect until the user asks (an upgrade that saves the
+  password as a hash signs the app's device out the same way, once: the button pairs it again). Either first waits for an
   attempt in flight on the target, then reads `/api/mux/devices` with the app's cookie (`SessionFull`): a full
   session answers OK at once and mints nothing, so a sign-in screen that opened while the app paired itself
   again after a new password goes on signed in (the server refuses to pair a browser already signed in). A script of the main frame
@@ -425,7 +426,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   user's choice (2026-12-13) the dialog's text stays in the OS's notification store after the answer:
   Action Center (whose toast also copies the whole notification, body and data, into each button's
   arguments), Notification Center, the daemon's history. Scope: a process running as the same user can
-  already read the app's cookie file or run `termote show-password` and call `agent/answer` itself (as
+  already read the app's cookie file or run `termote pair` and call `agent/answer` itself (as
   `agents.md` says), so these checks remove an easy path, not a barrier: such a process can still call
   Windows' toast activator with arguments read from Action Center's database, or take the daemon's name
   on Linux, and pick at most a safe option of the latest notification within 10 minutes.
@@ -489,7 +490,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `status --json`, `restart --web`/`--web=false`, `pair --json --role=full --name=<name>
   --expires=never` (on 2.38.x the same without `--json`; once more with plain `Desktop` when the CLI refuses the
   computer's name; see Desktop device cookie), `pair --json --role=<view|full> --name=<name>
-  --expires=<1d|7d|30d|90d|never>` (Desktop phone access), `show-password --json` (Desktop password), `update --check --json`,
+  --expires=<1d|7d|30d|90d|never>` (Desktop phone access), `update --check --json`,
   `update`, and for a Homebrew install `brew upgrade termote` then `termote restart` (Desktop update),
   `status --json --no-probe` (again without `--no-probe` when a CLI before it refuses the flag while
   parsing), `stop`, `restart`, and `start` or `start --web=false` (Desktop server control) only, without a
@@ -636,16 +637,6 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   written. The bare address's QR code carries no secret. The page's "Turn on access from your network"
   goes through Desktop start options (`lan` and `web` true) with its own dialog. The Settings group exists
   only in the desktop build (`isDesktop()`); the pair sheet links to it in place of the link it hides there.
-- **Desktop password** (`desktop/internal/core/phone.go` `Password`, `phone_page.go`, `server/cli_menu.go`
-  `cmdShowPassword`): `POST /desktop/password` (token, Origin, body `{}` only, at most 1 KB, `no-store`) shows
-  the native server's username and password. The page's token never stands in for the password or the
-  user's consent: the app's session must pass the same full-session check as Desktop phone access, then a
-  native dialog (Cancel the default) must say yes, one dialog per target at a time, before Go runs the
-  target's `show-password --json` (`{user, native, container}`; a side with `--no-auth` or an unreadable
-  password is `""`). Only `native` and the username are answered (`no_password`, 404, when it is empty; a CLI
-  without `--json` answers 426 `old`); the container's is dropped. The password is never logged, never kept
-  after the answer, never in an argv or a file; the page asks only when the user presses "Show the password",
-  and forgets it on Hide or when the section closes, and recommends pairing instead.
 - **Desktop machines, logs and skills** (`desktop/internal/core/machines.go`, `logs.go`, `skills.go`,
   `tools_page.go`, `desktop/tools.go`, `pwa/src/utils/desktop-tools.ts`, `pwa/src/components/machines-section.tsx`,
   `logs-section.tsx`, `skills-section.tsx`): Settings > Machines, Skills and the logs in Termote on this computer run the target's own CLI, argv

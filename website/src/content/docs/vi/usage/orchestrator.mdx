@@ -654,8 +654,8 @@ Skill để các quyết định cho bạn:
   thôi hỏi, và không bao giờ đề nghị tự cấp ủy quyền cho mình.
 - Không bao giờ mở, merge hay đóng pull request, chỉ gửi check không đạt hay review mới cho agent sau khi hỏi bạn, và
   không bao giờ đặt việc là `done` chỉ vì pull request của nó đã merge.
-- Không bao giờ chạy `termote show-password` hay `termote pair`, và không cần mật khẩu: các lệnh
-  tới server qua socket cục bộ, thứ chỉ chính user của bạn mở được.
+- Không bao giờ chạy `termote restart --password-stdin`, `termote restart --fresh` hay `termote pair`,
+  và không cần mật khẩu: các lệnh tới server qua socket cục bộ, mà chỉ chính user của bạn mở được.
 - Không bao giờ gõ vào pane bằng lệnh tmux, Herdr hay Zellij: Termote kiểm tra rằng mỗi tin nằm
   đúng trong ô nhập của agent và mỗi câu trả lời khớp với hộp thoại trên màn hình.
 

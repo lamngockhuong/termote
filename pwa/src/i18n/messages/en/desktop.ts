@@ -6,7 +6,7 @@ export default {
     'Run this where Termote runs, then type the code it shows:',
   'desktop.signIn.code': 'Pairing code',
   'desktop.signIn.passwordHint':
-    'Or sign in with the password: termote show-password prints it there.',
+    'Or sign in with the password you set. Forgot it? Termote does not store it, so set a new one in a terminal on that computer: termote restart --password-stdin.',
   'desktop.signIn.username': 'Username',
   'desktop.signIn.password': 'Password',
   'desktop.signIn.usePassword': 'Use the password instead',

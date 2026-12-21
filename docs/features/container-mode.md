@@ -78,8 +78,10 @@ saved value, as with `start` (`cli_container.go:148-183`, `:475-487`). Options: 
    published (`cli_container.go:426-428`).
 3. **Replace.** The old container is removed, the port is checked again (waiting up to 2 seconds for
    the runtime to release it), and the new one is started (`cli_container.go:431-473`).
-4. **Secrets.** The password and settings are passed as environment variables of the runtime process,
-   named with `-e` but never written on a command line or into a file (`cli_container.go:521-568`).
+4. **Secrets.** The password's argon2id hash (`TERMOTE_PASS_HASH`, never the password) and the settings
+   are passed as environment variables of the runtime process, named with `-e` but never written on a
+   command line or into a file, with `TERMOTE_CONTAINER_CLI_SOCKET_DIR` naming where the server opens its
+   CLI socket (`runContainer` in `cli_container.go`).
 5. **State.** Paired devices and push subscriptions live in a volume named `termote-state-<uid>`, so a
    new container keeps them (`cli_container.go:552-553`, `:644-652`).
 6. **File ownership.** A rootful runtime runs the container as the user's uid:gid; rootless podman
@@ -95,7 +97,9 @@ On Linux with podman it says that nothing restarts the container after a reboot 
 
 ### Password and username
 
-The container has its own password, never the native server's. One saved by an older version, which
+The container has its own password, never the native server's, and gets only its hash: the password
+is printed once by `container up` in a terminal, and `termote container up --fresh` sets a new one. One
+saved by an older version, which
 shared the native password, is replaced, and the CLI explains which browsers and devices must sign in
 again (`cli_container.go:329-336`, `:506-512`). `--no-auth` runs without a password but keeps the saved
 one (`cli_container.go:480-484`). The username is shared: a new `--user` reaches the native server at
@@ -129,8 +133,10 @@ Shows the last 50 lines of the container's log, and follows it with `-f` or `--f
 
 ### container status
 
-Prints the runtime, image and state of the container, then asks its server for health over TCP, since
-the container's server has no local socket of this user (`cli_container.go:776-801`). It reports when
+Prints the runtime, image and state of the container, then asks its server for health through
+`<runtime> exec termote /usr/local/bin/termote socket-request` and the container's own CLI socket, with no password
+(`containerRequest` in `server/cli_container_request.go`); a container of an image from before that
+command gets a message to run `termote container up`. It reports when
 device pairing is off because the state volume is not usable (`cli_container.go:802-804`). It exits 1
 when there is no container or its server does not answer (`cli_container.go:779-782`, `:808-813`).
 With a container but no saved container config, it prints the runtime state, skips the health check and

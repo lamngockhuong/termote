@@ -36,7 +36,8 @@ func serveConfigFromSaved(s savedConfig, defaultPort int) serveConfig {
 	return serveConfig{
 		Port:             strconv.Itoa(port),
 		User:             s.authUser(),
-		Pass:             s.Password,
+		Pass:             s.legacyPassword,
+		PassHash:         s.PasswordHash,
 		NoAuth:           s.NoAuth,
 		NoWeb:            s.NoWeb,
 		Bind:             bind,
@@ -75,10 +76,10 @@ func (c *cli) loadServeConfig() (serveConfig, error) {
 	if saved == nil {
 		return newServeConfigFromEnv(), nil
 	}
-	if !saved.NoAuth && saved.Password == "" {
+	if !saved.NoAuth && !saved.hasPassword() {
 		why := "has no password"
 		if saved.PasswordUnreadable {
-			why = "has a password that cannot be decrypted (was " + c.secretFile() + " removed or replaced?)"
+			why = "has a password that cannot be used (an edited hash, or " + c.secretFile() + " removed before its password was hashed?)"
 		}
 		return serveConfig{}, fmt.Errorf("%w: %s %s; set a new one with: termote start --fresh", errConfigUnusable, c.configFile(), why)
 	}

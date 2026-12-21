@@ -104,6 +104,12 @@ func (c *cli) cmdUpdate(args []string) error {
 	if err := noWebDowngrade(saved, port, target); err != nil {
 		return err
 	}
+	if err := hashDowngrade(saved, target); err != nil {
+		if !force {
+			return err
+		}
+		c.warnf("v%s cannot read the saved password: once it runs, set a new one with: termote start --fresh", target)
+	}
 	c.infof("Updating v%s -> v%s", current, target)
 
 	// Download and verify before anything changes: a typo in --version or a
@@ -139,16 +145,16 @@ func (c *cli) cmdUpdate(args []string) error {
 		c.infof("Updated to v%s. Start it with: termote start", target)
 		c.skillUpdateHint(target)
 		c.warnSharedPassword(saved)
+		c.oldContainerHint()
 		return nil
 	}
-	pass := saved.passwordFor(port)
-	user := saved.authUser()
 	socketOnly := saved.webOff()
-	if err := c.restartAndCheck(sup, port, socketOnly, user, pass, target); err == nil {
+	if err := c.restartAndCheck(sup, port, socketOnly, target); err == nil {
 		c.pruneVersions()
 		c.infof("Updated to v%s (%s); config unchanged", target, sup.Name())
 		c.skillUpdateHint(target)
 		c.warnSharedPassword(saved)
+		c.oldContainerHint()
 		return nil
 	} else {
 		c.errorf("v%s did not come up: %v", target, err)
@@ -165,7 +171,13 @@ func (c *cli) cmdUpdate(args []string) error {
 	}
 	// A rollback is a downgrade too: one below firstNoWebVersion would open
 	// the port the saved web off keeps closed.
-	if err := noWebDowngrade(saved, port, back); err != nil {
+	err = noWebDowngrade(saved, port, back)
+	if err == nil {
+		// Read again: the new version may have hashed the passwords.
+		now, _ := c.loadConfig()
+		err = hashDowngrade(now, back)
+	}
+	if err != nil {
 		return fmt.Errorf("update to v%s failed and it was not rolled back: %w. Both versions are kept in %s.\n"+
 			"Last log lines:\n%s\nRecover by hand: reinstall v%s with:\n"+
 			"  curl -fsSL https://termote.ohnice.app/install.sh | TERMOTE_VERSION=%s sh",
@@ -181,7 +193,7 @@ func (c *cli) cmdUpdate(args []string) error {
 		os.Remove(c.pointerPath("previous"))
 	}
 	current = back
-	if err := c.restartAndCheck(sup, port, socketOnly, user, pass, current); err != nil {
+	if err := c.restartAndCheck(sup, port, socketOnly, current); err != nil {
 		return fmt.Errorf("the rollback to v%s did not come up either (%v). Both versions are kept in %s.\n"+
 			"Last log lines:\n%s\nRecover by hand: termote start, or reinstall one version with:\n"+
 			"  curl -fsSL https://termote.ohnice.app/install.sh | TERMOTE_VERSION=%s sh",
@@ -194,7 +206,7 @@ func (c *cli) cmdUpdate(args []string) error {
 // healthy, then keeps answering: two more checks, updateStable apart, so a
 // server that crashes right after its first reply is not kept. socketOnly:
 // the server runs with web off, so stopping it waits for its socket.
-func (c *cli) restartAndCheck(sup supervisor, port int, socketOnly bool, user, pass, version string) error {
+func (c *cli) restartAndCheck(sup supervisor, port int, socketOnly bool, version string) error {
 	if err := sup.Stop(); err != nil {
 		return err
 	}
@@ -204,21 +216,12 @@ func (c *cli) restartAndCheck(sup supervisor, port int, socketOnly bool, user, p
 	if err := sup.Start(); err != nil {
 		return err
 	}
-	if err := c.waitForServer(port, user, pass, version, serverStartWait, c.detachedExited); err != nil {
-		// A version from before the saved username ignores it and still
-		// serves admin, so a downgrade to one is not taken for a failure.
-		if user == adminUser {
-			return err
-		}
-		if h, code := c.fetchHealth(port, adminUser, pass); code != http.StatusOK || (h.Status != "ok" && h.Status != "degraded") || h.Version != version {
-			return err
-		}
-		c.warnf("v%s ignores the saved username %q: log in as %s until you update again", version, user, adminUser)
-		user = adminUser
+	if err := c.waitForServer(port, version, serverStartWait, c.detachedExited); err != nil {
+		return err
 	}
 	for range 2 {
 		time.Sleep(updateStable)
-		if err := c.waitForServer(port, user, pass, version, time.Second, c.detachedExited); err != nil {
+		if err := c.waitForServer(port, version, time.Second, c.detachedExited); err != nil {
 			return fmt.Errorf("stopped answering after it started: %w", err)
 		}
 	}
@@ -553,4 +556,33 @@ func sameFile(a, b string) bool {
 	fa, errA := os.Stat(a)
 	fb, errB := os.Stat(b)
 	return errA == nil && errB == nil && os.SameFile(fa, fb)
+}
+
+// firstHashVersion is the first release that keeps only the hash of the
+// password (password_hash.go). An older one finds no password it can read in
+// a config saved since, and does not start.
+const firstHashVersion = "2.50.0"
+
+// hashDowngrade refuses an update to target, older than firstHashVersion,
+// once the saved config holds a password hash: that version could not read
+// it. With --force the update goes on, and start --fresh sets a password
+// that version reads.
+func hashDowngrade(saved *savedConfig, target string) error {
+	hashed := saved != nil && (saved.PasswordHash != "" || saved.Container != nil && saved.Container.PasswordHash != "")
+	if !hashed || compareVersions(target, firstHashVersion) >= 0 {
+		return nil
+	}
+	return fmt.Errorf("v%s cannot read the saved password: Termote keeps only its hash since v%s; to go back anyway, run termote update --version %s --force, then set a new password with: termote start --fresh", target, firstHashVersion, target)
+}
+
+// oldContainerHint says, when the container runs an image from before
+// socket-request, that container up updates it: until then no command of
+// the CLI reaches it.
+func (c *cli) oldContainerHint() {
+	if !c.containerRunning() {
+		return
+	}
+	if _, code := c.containerRequest(http.MethodGet, "/api/mux/health", nil); code == healthOldContainer {
+		c.infof("The container still runs an older Termote; update it with 'termote container up', so it keeps only the hash of its password and the CLI reaches it")
+	}
 }

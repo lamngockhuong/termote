@@ -50,6 +50,9 @@ In this order (`server/cli_update.go:56`):
 | Web port off and the target is below 2.38.0                                     | Refused: that version would open the port again (`server/cli_web.go:51`, `server/cli_web.go:23`)                                                                                                                                                                                     |
 
 A named older version is installed with the warning "Downgrading from v… to v…" (`server/cli_update.go:100`).
+One below 2.50.0 (`firstHashVersion`) is refused while the saved config holds a password hash, which that
+version cannot read; with `--force` it is installed with a warning to run `termote start --fresh` once it
+runs (`hashDowngrade` in `server/cli_update.go`).
 
 ### Which release is the newest
 
@@ -89,11 +92,15 @@ release is still a draft waiting for approval (`server/release_tags.go:47`, `ser
    (`server/cli_update.go:159`, `server/cli_update.go:174`, `server/cli_update.go:190`). With no previous
    version the error prints only the last 15 log lines (`server/cli_update.go:163-164`). A rollback below
    2.38.0 while the web port is off is refused, both versions are kept, and the error names the
-   `install.sh` command (`server/cli_update.go:166-173`). A rollback that does not come up either prints
+   `install.sh` command (`server/cli_update.go:166-173`); so is one below 2.50.0 once the config holds a
+   password hash, read again since the new version may have saved it (`hashDowngrade`). A rollback that does not come up either prints
    the log lines and the `install.sh` command that reinstalls one version by hand
    (`server/cli_update.go:184-188`).
 5. A downgrade to a version that ignores a saved non-`admin` username is accepted with a warning to sign
    in as `admin` (`server/cli_update.go:216`).
+6. When a container started with `termote container up` still runs an image from before `socket-request`,
+   the CLI says to update it with `termote container up`, since no command reaches it until then
+   (`oldContainerHint` in `server/cli_update.go`).
 
 ### `update --check`
 

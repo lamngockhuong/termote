@@ -25,7 +25,7 @@ func TestCmdBridgeErrors(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "no native Termote here") {
 		t.Errorf("without a saved config: %v", err)
 	}
-	tc.saveConfig(savedConfig{Port: 7680, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: 7680, PasswordHash: testHash("secret")})
 	old := dialBridgeServer
 	t.Cleanup(func() { dialBridgeServer = old })
 	var gotDir string
@@ -53,7 +53,7 @@ func TestCmdBridgeErrors(t *testing.T) {
 // the server side closes.
 func TestCmdBridgeJoinsBothWays(t *testing.T) {
 	tc := newTestCLI(t, "linux")
-	tc.saveConfig(savedConfig{Port: 7680, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: 7680, PasswordHash: testHash("secret")})
 	server, serverEnd := net.Pipe()
 	old := dialBridgeServer
 	t.Cleanup(func() { dialBridgeServer = old })
@@ -90,7 +90,7 @@ func TestCmdBridgeJoinsBothWays(t *testing.T) {
 // bridge with the error.
 func TestCmdBridgeGreetingWriteFails(t *testing.T) {
 	tc := newTestCLI(t, "linux")
-	tc.saveConfig(savedConfig{Port: 7680, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: 7680, PasswordHash: testHash("secret")})
 	_, serverEnd := net.Pipe()
 	old := dialBridgeServer
 	t.Cleanup(func() { dialBridgeServer = old })

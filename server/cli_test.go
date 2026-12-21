@@ -126,7 +126,7 @@ type testCLI struct {
 
 func newTestCLI(t *testing.T, goos string) *testCLI {
 	t.Helper()
-	root := t.TempDir()
+	root := cliTempRoot(t)
 	tc := &testCLI{stdout: &bytes.Buffer{}, stderr: &bytes.Buffer{}, runner: newFakeRunner()}
 	tc.runner.outputs["hostname"] = "termote-box\n"
 	tc.runner.outputs["whoami"] = "tester\n"
@@ -165,6 +165,24 @@ func newTestCLI(t *testing.T, goos string) *testCLI {
 	return tc
 }
 
+// cliTempRoot is a temporary dir under /tmp, short enough that the CLI
+// socket <dir>/home/.local/state/termote/run/<port>.sock fits a Unix socket
+// path: start refuses one that does not, and t.TempDir under macOS's
+// /var/folders/... TMPDIR, named after the test, is too long. Windows uses
+// pipes and keeps t.TempDir, which retries its removal.
+func cliTempRoot(t *testing.T) string {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		return t.TempDir()
+	}
+	dir, err := os.MkdirTemp("/tmp", "c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	return dir
+}
+
 func writeFile(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -181,7 +199,10 @@ func TestDispatchVersionHelpUnknown(t *testing.T) {
 		t.Fatalf("version: code %d, out %q", code, tc.stdout.String())
 	}
 	tc.stdout.Reset()
-	if code := tc.main([]string{"help"}); code != 0 || !strings.Contains(tc.stdout.String(), "show-password") {
+	// show-password is gone from help (it only says what replaced it);
+	// socket-request is listed as never run by hand.
+	if code := tc.main([]string{"help"}); code != 0 || strings.Contains(tc.stdout.String(), "show-password") ||
+		!strings.Contains(tc.stdout.String(), "socket-request") || !strings.Contains(tc.stdout.String(), "pair [options]") {
 		t.Fatalf("help: code %d, out %q", code, tc.stdout.String())
 	}
 	if code := tc.main([]string{"bogus"}); code != 2 || !strings.Contains(tc.stderr.String(), "unknown command: bogus") {

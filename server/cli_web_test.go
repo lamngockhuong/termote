@@ -15,7 +15,7 @@ func TestNoWebSavedAndRead(t *testing.T) {
 		if goos == "windows" {
 			stubDPAPI(t)
 		}
-		if err := tc.saveConfig(savedConfig{Port: 7700, Password: "p"}); err != nil {
+		if err := tc.saveConfig(savedConfig{Port: 7700, PasswordHash: testHash("p")}); err != nil {
 			t.Fatal(err)
 		}
 		data := string(mustRead(t, tc.configFile()))
@@ -25,7 +25,7 @@ func TestNoWebSavedAndRead(t *testing.T) {
 		if cfg, err := tc.loadConfig(); err != nil || cfg.NoWeb || cfg.webOff() {
 			t.Fatalf("%s: no key: %+v %v", goos, cfg, err)
 		}
-		if err := tc.saveConfig(savedConfig{Port: 7700, Password: "p", NoWeb: true}); err != nil {
+		if err := tc.saveConfig(savedConfig{Port: 7700, PasswordHash: testHash("p"), NoWeb: true}); err != nil {
 			t.Fatal(err)
 		}
 		if cfg, err := tc.loadConfig(); err != nil || !cfg.NoWeb || !cfg.webOff() {
@@ -122,7 +122,7 @@ func TestValidateStartWebOffConflicts(t *testing.T) {
 func TestStartWebOffRefusesSavedLAN(t *testing.T) {
 	tc := newTestCLI(t, "linux")
 	tc.runner.paths["tmux"] = true
-	tc.saveConfig(savedConfig{Port: 7700, LAN: true, Password: "p", Mux: "tmux"})
+	tc.saveConfig(savedConfig{Port: 7700, LAN: true, PasswordHash: testHash("p"), Mux: "tmux"})
 	tc.procs = func() ([]procInfo, error) { t.Fatal("services touched"); return nil, nil }
 	if code := tc.main([]string{"start", "--web=false"}); code != 2 || !strings.Contains(tc.stderr.String(), "--lan=false") {
 		t.Fatalf("code %d stderr %q", code, tc.stderr.String())
@@ -252,7 +252,7 @@ func TestValidateConfigWebOff(t *testing.T) {
 
 func TestShowAccessInfoWebOff(t *testing.T) {
 	tc := newTestCLI(t, "linux")
-	tc.showAccessInfo(startOptions{port: 7680, mux: "tmux", noWeb: true}, "", false)
+	tc.showAccessInfo(startOptions{port: 7680, mux: "tmux", noWeb: true}, authResult{})
 	out := tc.stdout.String()
 	if !strings.Contains(out, "Web: off") || strings.Contains(out, "Local: http") || !strings.Contains(out, "termote start --web") {
 		t.Fatalf("access info with web off:\n%s", out)
@@ -297,9 +297,9 @@ func TestRestartWebOffRefusals(t *testing.T) {
 		cfg  savedConfig
 		want string
 	}{
-		{savedConfig{Port: 7700, LAN: true, Password: "p", Mux: "tmux"}, "--lan=false"},
-		{savedConfig{Port: 7700, Tailscale: "box.ts.net", Password: "p", Mux: "tmux"}, "--no-tailscale"},
-		{savedConfig{Port: 7700, Cloudflare: "t.example.com", ProxyClientHeader: "CF-Connecting-IP", Password: "p", Mux: "tmux"}, "--no-cloudflare --no-proxy-client-header"},
+		{savedConfig{Port: 7700, LAN: true, PasswordHash: testHash("p"), Mux: "tmux"}, "--lan=false"},
+		{savedConfig{Port: 7700, Tailscale: "box.ts.net", PasswordHash: testHash("p"), Mux: "tmux"}, "--no-tailscale"},
+		{savedConfig{Port: 7700, Cloudflare: "t.example.com", ProxyClientHeader: "CF-Connecting-IP", PasswordHash: testHash("p"), Mux: "tmux"}, "--no-cloudflare --no-proxy-client-header"},
 	} {
 		tc := newTestCLI(t, "linux")
 		tc.saveConfig(c.cfg)

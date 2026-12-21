@@ -257,12 +257,12 @@ func TestStartRefusesAllowPathBeforeTouchingServices(t *testing.T) {
 
 func TestShowAccessInfoPaths(t *testing.T) {
 	tc := newTestCLI(t, "linux")
-	tc.showAccessInfo(startOptions{port: 7680, mux: "tmux"}, "", false)
+	tc.showAccessInfo(startOptions{port: 7680, mux: "tmux"}, authResult{})
 	if !strings.Contains(tc.stdout.String(), "Allowed paths: none\n") || !strings.Contains(tc.stdout.String(), "termote start --allow-path <dir>") {
 		t.Errorf("no paths:\n%s", tc.stdout.String())
 	}
 	tc.stdout.Reset()
-	tc.showAccessInfo(startOptions{port: 7680, mux: "tmux", allowPaths: []string{"/n", "/m"}}, "", false)
+	tc.showAccessInfo(startOptions{port: 7680, mux: "tmux", allowPaths: []string{"/n", "/m"}}, authResult{})
 	if !strings.Contains(tc.stdout.String(), "Allowed paths: /n, /m\n") {
 		t.Errorf("paths:\n%s", tc.stdout.String())
 	}

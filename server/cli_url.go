@@ -114,30 +114,31 @@ type statusReport struct {
 }
 
 func (c *cli) statusReport(saved *savedConfig, port int) statusReport {
-	pass := ""
 	r := statusReport{Port: port, Auth: true, Web: !saved.webOffOn(port, c.defaultPort()), URLs: c.accessURLs(saved, port)}
 	r.AppLink = !r.Web
 	if saved != nil {
-		pass = saved.passwordFor(port)
 		r.Configured = true
 		r.LAN, r.Auth, r.Tailscale, r.Cloudflare = saved.LAN, !saved.NoAuth, saved.Tailscale, saved.Cloudflare
 	}
-	h, code, via := c.fetchHealthVia(port, saved.authUser(), pass)
+	resp, code, via := c.serverRequest(saved, port, http.MethodGet, "/api/mux/health", nil)
+	h := decodeHealth(resp, code)
 	if code != 0 {
 		r.Via = via
 	}
 	switch {
 	case code == http.StatusOK:
 		r.Running, r.Status, r.Version, r.Backend, r.PID = true, h.Status, h.Version, h.Backend, h.PID
-		r.System = c.fetchSystem(port, saved.authUser(), pass)
+		r.System = c.fetchSystem(saved, port)
 	case code == http.StatusUnauthorized:
 		r.Running, r.Status = true, "unauthorized"
+	case code == healthOldContainer:
+		r.Running, r.Status = true, "old container"
 	case code == healthUntrusted:
 		r.Status = "untrusted listener"
 	case code == healthUnverified:
 		r.Status = "unverified listener"
-	case code == healthPipeOnly:
-		r.Status = "pipe only"
+	case code == healthNoSocket:
+		r.Running, r.Status = true, "no socket"
 	case code != 0:
 		r.Status = "http " + strconv.Itoa(code)
 	default:
@@ -151,8 +152,8 @@ func (c *cli) statusReport(saved *savedConfig, port int) statusReport {
 
 // fetchSystem asks the server on port for its host stats, the way health
 // was asked; nil when it does not give them (an older server, an error).
-func (c *cli) fetchSystem(port int, user, pass string) *systemStats {
-	resp, code, _ := c.localRequest(port, user, pass, http.MethodGet, "/api/mux/system", nil)
+func (c *cli) fetchSystem(saved *savedConfig, port int) *systemStats {
+	resp, code, _ := c.serverRequest(saved, port, http.MethodGet, "/api/mux/system", nil)
 	if resp == nil {
 		return nil
 	}

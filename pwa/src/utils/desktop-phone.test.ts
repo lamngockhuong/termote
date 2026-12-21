@@ -1,12 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   fetchPhoneAddresses,
-  PASSWORD_PATH,
   PHONE_ADDRESSES_PATH,
   PHONE_PAIR_PATH,
   pairPhone,
   readAddresses,
-  showPassword,
 } from './desktop-phone'
 
 const json = (body: unknown, status = 200) =>
@@ -170,31 +168,6 @@ describe('pairPhone', () => {
       kind: 'refused',
       code: 'limit',
       message: 'wait',
-    })
-  })
-})
-
-describe('showPassword', () => {
-  it('posts an empty object and reads the password', async () => {
-    fetchMock().mockResolvedValueOnce(
-      json({ shown: true, user: 'admin', password: 'secret-1' }),
-    )
-    expect(await showPassword()).toEqual({
-      kind: 'ok',
-      user: 'admin',
-      password: 'secret-1',
-    })
-    const [path, init] = fetchMock().mock.calls[0]
-    expect(path).toBe(PASSWORD_PATH)
-    expect(init?.body).toBe('{}')
-    fetchMock().mockResolvedValueOnce(json({ shown: false }))
-    expect(await showPassword()).toEqual({ kind: 'cancelled' })
-    fetchMock().mockResolvedValueOnce(
-      json({ code: 'no_password', error: 'none' }, 404),
-    )
-    expect(await showPassword()).toMatchObject({
-      kind: 'refused',
-      code: 'no_password',
     })
   })
 })

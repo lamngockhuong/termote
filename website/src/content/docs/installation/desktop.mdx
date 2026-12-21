@@ -158,7 +158,8 @@ revoke the other.
 To log out, open **Settings > Devices & sign-in > Sign out** (the header's menu has no Log out in the app: the app pairs itself
 again in one press, so logging out is for signing in as another user or pairing anew).
 
-After you log out or revoke the device, the app does not pair again on its own: its sign-in page says so and
+After you log out or revoke the device, or after an upgrade of Termote to 2.50.0 or later, which signs every
+paired device out once, the app does not pair again on its own: its sign-in page says so and
 offers **Pair automatically**, the manual form behind a small **Sign in another way** link. When pairing by itself fails, the page says why and shows the manual form: type a
 code from `termote pair --role full --expires never` (the app names the device the same way), or sign in with
 the password.
@@ -236,8 +237,8 @@ Tunnel. Press **Apply and restart**:
    `restart` saves the options and starts the server again without registering its service again, so it keeps
    the `PATH` of your own shell.
 
-**Set a new password** generates one (see it with `termote show-password`), or takes one you type twice under
-**Type my own**, at least 8 characters. The app hands a typed password to Termote on its standard input
+**Set a new password** generates a random one, which Termote never shows (it keeps only a hash of the
+password), or takes one you type twice under **Type my own**, at least 8 characters. The app hands a typed password to Termote on its standard input
 (`--password-stdin`), never on the command line, and keeps it nowhere.
 
 When the server does not answer with the new options, the app starts it again with the previous ones and says
@@ -259,12 +260,10 @@ Addresses of virtual networks (Docker, a VM, a VPN) are left out. Pick one, then
   full access the dialog warns that whoever scans the code can type in every terminal, and Cancel is the
   default. It then runs `termote pair --json` on the target and shows the code's QR code and link
   (`<address>/pair?code=<code>`) until it expires, 5 minutes later. At most 5 codes per 10 minutes.
-- **Link only**: the QR code of the address alone; the phone then signs in with the password.
+- **Link only**: the QR code of the address alone; the phone then signs in with the password you set. The app
+  cannot show it: Termote keeps only a hash of it. Pairing is safer: a paired device can be signed out alone.
 
-**Show the password** shows the username and password (from `termote show-password --json`) after a dialog, until
-you press **Hide** or close the sheet. Pairing is safer: a paired device can be signed out alone.
-
-Both need the app to be signed in with full access: a view-only app cannot make a code or see the password.
+Pairing needs the app to be signed in with full access: a view-only app cannot make a code.
 When no address is reachable, the sheet says so and offers **Open Termote on this computer**, where Tailscale or
 a Cloudflare Tunnel publishes the server (the LAN switch is there too). With a LAN address, the phone has to be
 on the same network, and the computer's firewall may ask for or block the port. For a WSL target in NAT mode (WSL's default) no phone

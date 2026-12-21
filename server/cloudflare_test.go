@@ -111,7 +111,7 @@ func TestCloudflareConfigRoundTrip(t *testing.T) {
 				fakeDPAPI(t)
 			}
 			tc := newTestCLI(t, goos)
-			want := savedConfig{Port: 7680, Password: "p", Cloudflare: "term.example.com", ProxyClientHeader: "X-Real-Ip",
+			want := savedConfig{Port: 7680, PasswordHash: testHash("p"), Cloudflare: "term.example.com", ProxyClientHeader: "X-Real-Ip",
 				Container: &containerConfig{Port: 7681, Cloudflare: "c.example.com", ProxyClientHeader: "X-Forwarded-For"}}
 			if err := tc.saveConfig(want); err != nil {
 				t.Fatal(err)
@@ -122,7 +122,7 @@ func TestCloudflareConfigRoundTrip(t *testing.T) {
 				t.Fatalf("loaded %+v %+v %v", got, got.Container, err)
 			}
 			// Unset, nothing is written.
-			if err := tc.saveConfig(savedConfig{Port: 7680, Password: "p"}); err != nil {
+			if err := tc.saveConfig(savedConfig{Port: 7680, PasswordHash: testHash("p")}); err != nil {
 				t.Fatal(err)
 			}
 			if raw, _ := os.ReadFile(tc.configFile()); strings.Contains(string(raw), "CLOUDFLARE") || strings.Contains(string(raw), "Cloudflare") || strings.Contains(string(raw), "PROXY_CLIENT") {
@@ -130,7 +130,7 @@ func TestCloudflareConfigRoundTrip(t *testing.T) {
 			}
 		})
 	}
-	if _, err := formatUnixConfig(savedConfig{Cloudflare: "a\"b"}, "k"); err == nil {
+	if _, err := formatUnixConfig(savedConfig{Cloudflare: "a\"b"}); err == nil {
 		t.Error("a quote in the hostname was saved")
 	}
 }
@@ -138,16 +138,16 @@ func TestCloudflareConfigRoundTrip(t *testing.T) {
 // The native server allows the hostname as a Host and reads the client
 // header over loopback only.
 func TestServeConfigCloudflare(t *testing.T) {
-	cfg := serveConfigFromSaved(savedConfig{Password: "p", Cloudflare: "Term.Example.com", AllowHosts: []string{"box.lan"}}, 7680)
+	cfg := serveConfigFromSaved(savedConfig{PasswordHash: testHash("p"), Cloudflare: "Term.Example.com", AllowHosts: []string{"box.lan"}}, 7680)
 	if cfg.AllowedHosts != "term.example.com,box.lan" || cfg.Cloudflare != "Term.Example.com" ||
 		cfg.ProxyClientHeader != cloudflareClientHeader || cfg.ProxyClientAnySource {
 		t.Fatalf("%+v", cfg)
 	}
-	cfg = serveConfigFromSaved(savedConfig{Password: "p", Cloudflare: "term.example.com", ProxyClientHeader: "x-forwarded-for"}, 7680)
+	cfg = serveConfigFromSaved(savedConfig{PasswordHash: testHash("p"), Cloudflare: "term.example.com", ProxyClientHeader: "x-forwarded-for"}, 7680)
 	if cfg.ProxyClientHeader != "X-Forwarded-For" {
 		t.Fatalf("explicit header: %q", cfg.ProxyClientHeader)
 	}
-	if cfg := serveConfigFromSaved(savedConfig{Password: "p"}, 7680); cfg.ProxyClientHeader != "" || cfg.AllowedHosts != "" {
+	if cfg := serveConfigFromSaved(savedConfig{PasswordHash: testHash("p")}, 7680); cfg.ProxyClientHeader != "" || cfg.AllowedHosts != "" {
 		t.Fatalf("without: %+v", cfg)
 	}
 }
@@ -155,7 +155,7 @@ func TestServeConfigCloudflare(t *testing.T) {
 func TestContainerUpCloudflare(t *testing.T) {
 	probes := stubCloudflareProbe(t, accessResult{State: accessOff})
 	cc := newContainerCLI(t)
-	cc.saveConfig(savedConfig{Port: 7690, Password: "shared-pass"})
+	cc.saveConfig(savedConfig{Port: 7690, PasswordHash: testHash("shared-pass")})
 	port := freePort(t)
 	if code := cc.main([]string{"container", "up", "--port", strconv.Itoa(port), "--cloudflare", "term.example.com"}); code != 0 {
 		t.Fatalf("up: code %d\n%s%s", code, cc.stdout.String(), cc.stderr.String())
@@ -220,7 +220,7 @@ func TestStatusCloudflare(t *testing.T) {
 	probes := stubCloudflareProbe(t, accessResult{State: accessOn})
 	tc := newTestCLI(t, "linux")
 	port, _ := serveHealth(t, "p", herdrHealth)
-	tc.saveConfig(savedConfig{Port: port, Password: "p", Cloudflare: "term.example.com"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("p"), Cloudflare: "term.example.com"})
 
 	if code := tc.main([]string{"status", "--json"}); code != 0 {
 		t.Fatalf("code %d %s", code, tc.stderr.String())
@@ -246,7 +246,7 @@ func TestStatusCloudflare(t *testing.T) {
 	}
 
 	// No hostname: no probe, an empty field.
-	tc.saveConfig(savedConfig{Port: port, Password: "p"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("p")})
 	tc.stdout.Reset()
 	before := probes.Load()
 	tc.main([]string{"status", "--json"})
@@ -262,7 +262,7 @@ func TestPanelCloudflare(t *testing.T) {
 	probes := stubCloudflareProbe(t, accessResult{State: accessOff})
 	tc := newTestCLI(t, "linux")
 	port, _ := serveHealth(t, "p", herdrHealth)
-	tc.saveConfig(savedConfig{Port: port, Password: "p", Cloudflare: "term.example.com"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("p"), Cloudflare: "term.example.com"})
 	panelKeys(tc, "zzq")
 	if code := tc.main([]string{"panel"}); code != 0 {
 		t.Fatalf("code %d", code)
@@ -395,7 +395,7 @@ func TestMenuStartCloudflare(t *testing.T) {
 		t.Fatalf("declined: %v", err)
 	}
 	// Auth off: not asked, the hostname is dropped (start refuses the pair).
-	tc.saveConfig(savedConfig{Port: 7680, Mux: "tmux", Cloudflare: "term.example.com", Password: "p"})
+	tc.saveConfig(savedConfig{Port: 7680, Mux: "tmux", Cloudflare: "term.example.com", PasswordHash: testHash("p")})
 	tc.in = bufio.NewReader(strings.NewReader("2\nn\ny\nn\n"))
 	if err := tc.menuStart(); err == nil || !strings.Contains(err.Error(), "tmux not found") {
 		t.Fatalf("auth off: %v", err)
@@ -435,7 +435,7 @@ func TestWindowsContainerUpRemovesLANForward(t *testing.T) {
 			cc := newContainerCLI(t)
 			cc.goos = "windows"
 			port := freePort(t)
-			cc.saveConfig(savedConfig{Password: "p", Container: &containerConfig{LAN: true, Port: port}})
+			cc.saveConfig(savedConfig{PasswordHash: testHash("p"), Container: &containerConfig{LAN: true, Port: port}})
 			remove := "powershell -NoProfile -Command Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-EncodedCommand','" +
 				encodePowerShell(portProxyScript(port, false)) + "'"
 			cc.runner.fail[remove] = tt.fail

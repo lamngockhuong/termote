@@ -249,9 +249,6 @@ func TestPhoneConfirmText(t *testing.T) {
 	if !strings.Contains(spoof.Message, `device named "Phone) with view only (", with full access`) {
 		t.Fatalf("spoof: %q", spoof.Message)
 	}
-	if !strings.Contains(PasswordConfirmText("en", "this computer"), "Show the password of Termote on this computer?") {
-		t.Fatal("password text")
-	}
 }
 
 func fullOK(context.Context) error { return nil }
@@ -394,55 +391,14 @@ func TestPhoneOneDialogAtATime(t *testing.T) {
 	}()
 	<-open
 	var pe *PhoneError
-	if _, err := p.Password(ctx, tgt, fullOK, func() bool { t.Fatal("second dialog"); return true }); !errors.As(err, &pe) || pe.Code != "busy" {
+	second := func(PhoneConfirm) bool { t.Error("second dialog"); return true }
+	if _, err := p.Pair(ctx, tgt, fullOK, PhonePairRequest{Role: "view", Expires: "1d"}, second); !errors.As(err, &pe) || pe.Code != "busy" {
 		t.Fatalf("while asking: %v", err)
 	}
 	close(release)
 	<-done
-	if _, err := p.Password(ctx, tgt, fullOK, func() bool { return false }); err != nil {
+	if _, err := p.Pair(ctx, tgt, fullOK, PhonePairRequest{Role: "view", Expires: "1d"}, func(PhoneConfirm) bool { return false }); err != nil {
 		t.Fatalf("after: %v", err)
-	}
-}
-
-func TestPhonePassword(t *testing.T) {
-	ctx := context.Background()
-	tgt := NativeTarget("termote")
-	pass := "Pw-" + "Test-01"
-	p, f := newTestPhone(phoneStatus, func(argv []string) ([]byte, error) {
-		return []byte(`{"user":"admin","native":"` + pass + `","container":"other"}`), nil
-	})
-	if _, err := p.Password(ctx, tgt, func(context.Context) error { return errPhoneNotFull }, func() bool { t.Fatal("asked"); return true }); err != errPhoneNotFull {
-		t.Fatalf("not full: %v", err)
-	}
-	if ans, err := p.Password(ctx, tgt, fullOK, func() bool { return false }); err != nil || ans.Shown || ans.Password != "" {
-		t.Fatalf("cancel: %+v %v", ans, err)
-	}
-	if len(commands(f)) != 0 {
-		t.Fatalf("ran without yes: %q", commands(f))
-	}
-	ans, err := p.Password(ctx, tgt, fullOK, func() bool { return true })
-	if err != nil || !ans.Shown || ans.User != "admin" || ans.Password != pass {
-		t.Fatalf("shown: %+v %v", ans, err)
-	}
-	if got := commands(f); len(got) != 1 || strings.Join(got[0], " ") != strings.Join(tgt.Command("show-password", "--json"), " ") {
-		t.Fatalf("ran %q", got)
-	}
-	for name, tc := range map[string]struct {
-		out  string
-		err  error
-		code string
-	}{
-		"none":    {`{"user":"admin","native":"","container":"x"}`, nil, "no_password"},
-		"old":     {"", refused("flag provided but not defined: -json"), "old"},
-		"garbage": {"x", nil, ""},
-		"refused": {"", &CommandError{Message: "no saved config", Stderr: "[ERROR] no saved config"}, ""},
-	} {
-		p, _ := newTestPhone(phoneStatus, func([]string) ([]byte, error) { return []byte(tc.out), tc.err })
-		ans, err := p.Password(ctx, tgt, fullOK, func() bool { return true })
-		var pe *PhoneError
-		if err == nil || ans.Password != "" || (tc.code != "" && (!errors.As(err, &pe) || pe.Code != tc.code)) {
-			t.Errorf("%s: %+v %v", name, ans, err)
-		}
 	}
 }
 
@@ -485,13 +441,11 @@ func TestProxyPhone(t *testing.T) {
 		t.Fatalf("no backend: %d %s", w.Code, w.Body)
 	}
 	p.SetBackend(newFakeBackend(t, "serve"))
-	if w := do(h, http.MethodPost, "/desktop/password", body(`{}`), withToken()); w.Code != 503 {
+	if w := do(h, http.MethodPost, "/desktop/phone/pair", body(`{}`), withToken()); w.Code != 503 {
 		t.Fatalf("no hooks: %d", w.Code)
 	}
-	secret := "Pw-" + "Route-02"
 	var fail error
 	var got []PhonePairRequest
-	var passwords int
 	p.Phone = &PhoneAPI{
 		Addresses: func(context.Context) (PhoneAddresses, error) {
 			return PhoneAddresses{Running: true, Addresses: []PhoneAddress{{URL: "http://192.168.1.20:7680", Kind: AddrLAN}}}, fail
@@ -499,10 +453,6 @@ func TestProxyPhone(t *testing.T) {
 		Pair: func(_ context.Context, r PhonePairRequest) (PhonePairAnswer, error) {
 			got = append(got, r)
 			return PhonePairAnswer{Made: true, Code: goodCode}, fail
-		},
-		Password: func(context.Context) (PhonePassword, error) {
-			passwords++
-			return PhonePassword{Shown: true, User: "admin", Password: secret}, fail
 		},
 	}
 	var logs bytes.Buffer
@@ -514,18 +464,15 @@ func TestProxyPhone(t *testing.T) {
 		if w := do(h, http.MethodPost, "/desktop/phone/pair", body(`{"address":0,"role":"view","expires":"1d"}`), hdr); w.Code != 403 {
 			t.Fatalf("pair %v: %d", hdr, w.Code)
 		}
-		if w := do(h, http.MethodPost, "/desktop/password", body(`{}`), hdr); w.Code != 403 {
-			t.Fatalf("password %v: %d", hdr, w.Code)
-		}
 	}
-	if len(got) != 0 || passwords != 0 {
-		t.Fatalf("ran without the token: %v %d", got, passwords)
+	if len(got) != 0 {
+		t.Fatalf("ran without the token: %v", got)
 	}
 	w := do(h, http.MethodGet, "/desktop/phone/addresses", nil, withToken())
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"url":"http://192.168.1.20:7680"`) || w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("addresses: %d %s", w.Code, w.Body)
 	}
-	for path, method := range map[string]string{"/desktop/phone/addresses": http.MethodPost, "/desktop/phone/pair": http.MethodGet, "/desktop/password": http.MethodGet} {
+	for path, method := range map[string]string{"/desktop/phone/addresses": http.MethodPost, "/desktop/phone/pair": http.MethodGet} {
 		if w := do(h, method, path, nil, withToken()); w.Code != 405 || w.Header().Get("Allow") == method {
 			t.Fatalf("%s %s: %d", method, path, w.Code)
 		}
@@ -535,16 +482,13 @@ func TestProxyPhone(t *testing.T) {
 			t.Fatalf("pair body %.40q: %d", b, w.Code)
 		}
 	}
-	if w := do(h, http.MethodPost, "/desktop/password", body(`{"x":1}`), withToken()); w.Code != 400 {
-		t.Fatalf("password body: %d", w.Code)
-	}
 	w = do(h, http.MethodPost, "/desktop/phone/pair", body(`{"address":0,"role":"view","name":"Phone","expires":"1d"}`), withToken())
 	if w.Code != 200 || !strings.Contains(w.Body.String(), goodCode) || w.Header().Get("Cache-Control") != "no-store" || len(got) != 1 || got[0].Role != "view" {
 		t.Fatalf("pair: %d %s %v", w.Code, w.Body, got)
 	}
-	w = do(h, http.MethodPost, "/desktop/password", body(`{}`), withToken())
-	if w.Code != 200 || !strings.Contains(w.Body.String(), secret) || w.Header().Get("Cache-Control") != "no-store" {
-		t.Fatalf("password: %d %s", w.Code, w.Body)
+	// No route shows the password: Termote keeps only a hash of it.
+	if w := do(h, http.MethodPost, "/desktop/password", body(`{}`), withToken()); w.Code != 404 {
+		t.Fatalf("password route: %d %s", w.Code, w.Body)
 	}
 	for _, tc := range []struct {
 		err    error
@@ -560,7 +504,6 @@ func TestProxyPhone(t *testing.T) {
 		for _, req := range []struct{ method, path, body string }{
 			{http.MethodGet, "/desktop/phone/addresses", ""},
 			{http.MethodPost, "/desktop/phone/pair", `{"address":0,"role":"view","expires":"1d"}`},
-			{http.MethodPost, "/desktop/password", `{}`},
 		} {
 			w := do(h, req.method, req.path, body(req.body), withToken())
 			if w.Code != tc.status || code(t, w) != tc.code || strings.Contains(w.Body.String(), "second line") {
@@ -568,7 +511,7 @@ func TestProxyPhone(t *testing.T) {
 			}
 		}
 	}
-	if strings.Contains(logs.String(), secret) || strings.Contains(logs.String(), goodCode) {
+	if strings.Contains(logs.String(), goodCode) {
 		t.Fatalf("logged: %s", logs.String())
 	}
 }

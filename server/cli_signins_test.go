@@ -12,9 +12,9 @@ import (
 // browsers, and a revoke signs them out.
 func TestSigninsCLI(t *testing.T) {
 	h, _ := newSigninServer(t, false)
-	port := listen(t, h)
+	port := listenLocal(t, h)
 	tc := newTestCLI(t, "linux")
-	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 
 	code, out, errOut := runDevCLI(tc, "signins")
 	if code != 0 || !strings.Contains(out, "None.") {
@@ -61,18 +61,18 @@ func TestSigninsCLI(t *testing.T) {
 func TestSigninsCLIErrors(t *testing.T) {
 	body, status := "", http.StatusOK
 	var asked bool
-	port := listen(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	port := listenLocal(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		asked = true
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
 		fmt.Fprint(w, body)
 	}))
 	tc := newTestCLI(t, "linux")
-	tc.saveConfig(savedConfig{Port: port, Password: "secret", NoAuth: true})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret"), NoAuth: true})
 	if code, _, errOut := runDevCLI(tc, "signins"); code != 1 || !strings.Contains(errOut, "--no-auth") || asked {
 		t.Errorf("no auth: %d %q, asked %v", code, errOut, asked)
 	}
-	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 	for _, c := range []struct {
 		status int
 		body   string
@@ -112,9 +112,9 @@ func TestSigninsUsage(t *testing.T) {
 // signins revoke says how many devices the browser paired went with it.
 func TestSigninsCLIRevokesPairedDevices(t *testing.T) {
 	h, _ := newSigninServer(t, true)
-	port := listen(t, h)
+	port := listenLocal(t, h)
 	tc := newTestCLI(t, "linux")
-	tc.saveConfig(savedConfig{Port: port, Password: "secret"})
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
 	b := signIn(t, h, "Safari")
 	redeemCode(t, h, sessionPairCode(t, h, b, `{"role":"view"}`))
 	code, out, errOut := runDevCLI(tc, "signins", "revoke", sessionIDOf(t, h, b))

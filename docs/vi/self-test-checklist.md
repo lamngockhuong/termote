@@ -130,13 +130,15 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] `container up --build` (từ một checkout) build `termote:local` thay vì kéo image về
 - [ ] Khi một server native đã chiếm cổng, `container up` từ chối và đưa gợi ý
 - [ ] `container down` / `container logs [-f]` / `container status` chạy được
-- [ ] `container up` không bao giờ truyền mật khẩu native: `TERMOTE_PASS` của container khác mật khẩu đó, và
+- [ ] `container up` chỉ truyền hash của chính container (`TERMOTE_PASS_HASH`, không có `TERMOTE_PASS`), và
       mật khẩu của container không đăng nhập được vào server native
+- [ ] `termote status`, `devices`, `pair`, `signins` và `url --open` tới được container qua
+      `socket-request` (không cần mật khẩu); với container chạy image cũ, chúng nhắc chạy `termote container up`
 - [ ] Với cấu hình do phiên bản cũ lưu (container chưa có mật khẩu riêng), `container up` đặt mật khẩu
       container mới, báo một lần, và giữ nguyên mật khẩu native
 - [ ] `container up --fresh` chỉ đổi mật khẩu của container, `start --fresh` chỉ đổi mật khẩu native
 - [ ] `--no-auth` ở phía nào thì vẫn giữ mật khẩu đã lưu của phía đó (không xóa)
-- [ ] `termote show-password` hiện tên đăng nhập và từng mật khẩu đã lưu, ghi rõ native và container
+- [ ] `termote show-password` không hiện mật khẩu nào: nó chỉ nêu `termote restart --fresh`/`--password-stdin` rồi thoát với mã 1
 
 ### Tùy chọn (`start` và `container up`)
 
@@ -169,11 +171,13 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 
 ### Lưu cấu hình
 
-- [ ] Mật khẩu: AES-256-CBC kèm HMAC, khóa lấy từ file `secret` ngẫu nhiên của từng bản cài, quyền 0600 (Unix)
-- [ ] Mật khẩu được mã hóa bằng DPAPI (Windows)
+- [ ] Chỉ lưu hash argon2id của mật khẩu (`TERMOTE_PASS_HASH`; Windows là `PassHash`)
+- [ ] Cấu hình lưu từ trước khi có hash vẫn đăng nhập được; `start` chuyển sang hash ngay (và xóa `secret`), còn
+      `serve` đang chạy thì sau 10 phút; các thiết bị đã ghép phải ghép lại một lần
+- [ ] `update --version` xuống dưới 2.50.0 bị từ chối khi cấu hình đã có hash (trừ khi có `--force`)
 - [ ] File cấu hình có quyền 600 (Unix)
 - [ ] Cấu hình đã lưu được dùng lại khi khởi động lại (cổng, LAN, auth, mux, danh sách Host cho phép, Tailscale, workspace)
-- [ ] `show-password` in mật khẩu đã lưu
+- [ ] Mật khẩu mới chỉ in một lần, và chỉ trong terminal; qua pipe chỉ in tên đăng nhập và các lệnh cần chạy
 
 ### Gỡ cài đặt
 
@@ -1618,8 +1622,11 @@ pnpm --filter termote test
 
 ## E2E test
 
+Chạy trên một server dùng một lần, không có cấu hình đã lưu, khởi động với cùng `TERMOTE_PASS` (hoặc
+`TERMOTE_NO_AUTH=true`): Termote chỉ giữ hash của mật khẩu đã lưu nên không gì đọc lại được mật khẩu đó.
+
 ```bash
-pnpm --filter termote test:e2e
+TERMOTE_PASS=<pw> pnpm --filter termote test:e2e
 ```
 
 - [ ] Mọi test Playwright đều qua
