@@ -24,6 +24,9 @@ type dispatchFake struct {
 	// newTabCwd: the folder the new tab's pane first shows, the one asked
 	// for when empty
 	newTabCwd string
+	// newTabLooks: how many snapshots show the new tab's pane in newTabCwd
+	// before it moves to the folder asked for; 0 keeps it there
+	newTabLooks int
 	// tabDirs: the folders NewTaskTab was asked to open a tab in
 	tabDirs []string
 }
@@ -83,7 +86,38 @@ func (f *dispatchFake) Snapshot(context.Context) (Snapshot, error) {
 	defer f.mu.Unlock()
 	s := f.snap
 	s.Groups = append([]Group(nil), s.Groups...)
+	for gi := range s.Groups {
+		g := &s.Groups[gi]
+		g.Tabs = append([]Tab(nil), g.Tabs...)
+		for ti := range g.Tabs {
+			t := &g.Tabs[ti]
+			t.Panes = append([]Pane(nil), t.Panes...)
+			for pi := range t.Panes {
+				if pr := t.Panes[pi].Process; pr != nil {
+					c := *pr
+					t.Panes[pi].Process = &c
+				}
+			}
+		}
+	}
+	if f.newTabLooks > 0 && f.tabPane() != nil {
+		if f.newTabLooks--; f.newTabLooks == 0 {
+			f.tabPane().Process.Cwd = f.dir
+		}
+	}
 	return s, nil
+}
+
+// tabPane is the new tab's pane in f.snap, nil before it opens.
+func (f *dispatchFake) tabPane() *Pane {
+	for ti, tb := range f.snap.Groups[0].Tabs {
+		for pi, p := range tb.Panes {
+			if tb.ID == "t7" && p.ID == shellStartPane {
+				return &f.snap.Groups[0].Tabs[ti].Panes[pi]
+			}
+		}
+	}
+	return nil
 }
 
 func shortDispatch(t *testing.T) {
@@ -420,32 +454,14 @@ func TestDispatchTabNeedsOneFolder(t *testing.T) {
 	}
 }
 
-// setNewTabCwd moves the new tab's pane to dir.
-func setNewTabCwd(f *dispatchFake, dir string) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for ti, tb := range f.snap.Groups[0].Tabs {
-		for pi, p := range tb.Panes {
-			if tb.ID == "t7" && p.ID == shellStartPane {
-				f.snap.Groups[0].Tabs[ti].Panes[pi].Process.Cwd = dir
-			}
-		}
-	}
-}
-
 // tmux shows a new pane in its own server's folder for a moment before the
 // shell's: the tab is waited for in the group's folder, not refused at the
 // first look.
 func TestDispatchTabWaitsForItsFolder(t *testing.T) {
 	ctx := context.Background()
 	a, f, j := dispatchStartTest(t)
-	f.newTabCwd = t.TempDir()
-	f.onNewTab = func() {
-		go func() {
-			time.Sleep(50 * time.Millisecond)
-			setNewTabCwd(f, f.dir)
-		}()
-	}
+	// The first two looks after the tab opens see the other folder.
+	f.newTabCwd, f.newTabLooks = t.TempDir(), 2
 	snap, _ := a.freshSnapshot(ctx)
 	g, ok := a.dispatchGroup(snap, j)
 	if !ok {
