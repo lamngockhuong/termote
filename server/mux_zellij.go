@@ -9,7 +9,7 @@ import (
 	"io"
 	"log"
 	"os"
-	"path/filepath"
+	"path"
 	"regexp"
 	"slices"
 	"sort"
@@ -752,14 +752,16 @@ func (m *zellijMux) newTab(ctx context.Context, session, name, dir string) (int,
 }
 
 // zellijSessionFolder is the folder the first terminal pane of the session's
-// first tab (by position) works in, "" when none reports one.
+// first tab (by position) works in, "" when none reports one. Zellij runs on
+// Linux and macOS only, so an absolute folder starts with "/" (path.IsAbs,
+// the same on every OS this compiles for).
 func zellijSessionFolder(tabs []zellijTabInfo, panes []zellijPaneInfo) string {
 	byPos := slices.Clone(tabs)
 	slices.SortFunc(byPos, func(a, b zellijTabInfo) int { return a.Position - b.Position })
 	for _, t := range byPos {
 		first := -1
 		for i, p := range panes {
-			if p.IsPlugin || p.Exited || p.TabID != t.TabID || p.Cwd == "" || !filepath.IsAbs(p.Cwd) {
+			if p.IsPlugin || p.Exited || p.TabID != t.TabID || !path.IsAbs(p.Cwd) {
 				continue
 			}
 			if first < 0 || p.ID < panes[first].ID {
