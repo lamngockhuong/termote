@@ -99,12 +99,13 @@ func (a *agentAPI) submitDraft(ctx context.Context, wr agentWriter, paneID, sess
 		return err
 	}
 	sc := readAgentScreen(s.Agent, screen)
+	input, shown := shownDraft(sc)
 	switch {
 	case sc.prompt != nil:
 		return errDialogOpen
 	case sc.working:
 		return fail(http.StatusConflict, "input_not_ready", "the agent is working")
-	case sc.input != inputDraft || draftPreview(sc.draft) != draft:
+	case input != inputDraft || draftPreview(shown) != draft:
 		return errDraftChanged
 	}
 	// The same agent still, right before the key: the capture took time.

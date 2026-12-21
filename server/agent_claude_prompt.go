@@ -238,6 +238,13 @@ type agentScreen struct {
 	// ("…" at the right edge): too narrow a pane shows only its start, and
 	// the rest is on no screen nor in the transcript
 	suggestionCut bool
+	// boxTail: the text of a Claude Code input box taller than the screen,
+	// its top border (and with it maybe its first rows) above the top row,
+	// which no other field reads (input stays ""): the rows from the top
+	// row down to the bottom border, joined by a space. boxWhole: its "❯"
+	// row is the top row, so the whole text shows.
+	boxTail  string
+	boxWhole bool
 	// queued: the messages waiting in the agent's queue, oldest first
 	queued []string
 	// workingAbove: the rows over the input box while a Claude Code turn
@@ -377,7 +384,83 @@ func readClaudeScreen(capture string) agentScreen {
 	if sc, ok := findInputBox(lines); ok {
 		return sc
 	}
-	return findDialog(lines)
+	sc := findDialog(lines)
+	if sc.prompt == nil && sc.input == "" {
+		sc.boxTail, sc.boxWhole = overflowBox(lines)
+	}
+	return sc
+}
+
+// overflowBox reads an input box drawn taller than the screen: a long draft
+// wraps into more rows than the pane has, and the terminal scrolls the box's
+// top border off, maybe its first rows too. Its bottom border is where
+// findInputBox looks for it, and every row above it, up to the top row, is
+// one of its continuation rows (indented, or blank), or its "❯" row as the
+// top row. It returns that text and whether the "❯" row shows, or "".
+func overflowBox(lines []screenLine) (string, bool) {
+	n := agentsPanelTop(lines)
+	for b := n - 1; b >= 1 && b >= n-1-claudeMaxStatusRows; b-- {
+		if !isBareRule(lines[b].text) {
+			continue
+		}
+		whole := strings.HasPrefix(strings.TrimSpace(lines[0].text), "❯")
+		rows := lines[:b]
+		if whole {
+			rows = rows[1:]
+		}
+		inBox := true
+		for _, l := range rows {
+			if t := strings.TrimSpace(l.text); t != "" && (!strings.HasPrefix(l.text, " ") || isTopBorder(t)) {
+				inBox = false
+				break
+			}
+		}
+		if !inBox {
+			continue
+		}
+		if whole {
+			sc := readInputBox(lines[:b])
+			if sc.input != inputDraft {
+				return "", false
+			}
+			return sc.draft, true
+		}
+		var text []string
+		for _, l := range rows {
+			if t := strings.TrimSpace(l.text); t != "" {
+				text = append(text, t)
+			}
+		}
+		return strings.Join(text, " "), false
+	}
+	return "", false
+}
+
+// shownDraft is the box's state with a box taller than the screen
+// (overflowBox) counted as a draft, and the draft as far as it shows: "…"
+// before it when its start is above the screen.
+func shownDraft(sc agentScreen) (input, draft string) {
+	if sc.input != "" || sc.boxTail == "" {
+		return sc.input, sc.draft
+	}
+	if sc.boxWhole {
+		return inputDraft, sc.boxTail
+	}
+	return inputDraft, "…" + sc.boxTail
+}
+
+// overflowShows reports whether a box taller than the screen (overflowBox)
+// shows text pasted into an empty box: all of it when its "❯" row shows,
+// otherwise as much of its end as the screen holds, whitespace aside.
+func overflowShows(sc agentScreen, text string) bool {
+	if sc.boxTail == "" {
+		return false
+	}
+	if sc.boxWhole {
+		return draftIsText(sc.boxTail, text)
+	}
+	strip := func(s string) string { return strings.Join(strings.Fields(s), "") }
+	return strings.HasSuffix(strip(text), strip(sc.boxTail))
 }
 
 // isBareRule: a row of box-drawing '─' only (the input box's borders and a
