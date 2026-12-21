@@ -438,6 +438,12 @@ func worktreeDirty(ctx context.Context, git *gitRunner, repo gitRepoInfo) (bool,
 // loses nothing with it. Only an untracked entry that is exactly one of
 // them is left out; a cut list is dirty still.
 func worktreeDirtyExcept(ctx context.Context, git *gitRunner, repo gitRepoInfo, links []string) (bool, error) {
+	return worktreeDirtyBut(ctx, git, repo, func(p string) bool { return slices.Contains(links, p) })
+}
+
+// worktreeDirtyBut is worktreeDirty with the untracked paths keep takes
+// left out.
+func worktreeDirtyBut(ctx context.Context, git *gitRunner, repo gitRepoInfo, keep func(string) bool) (bool, error) {
 	if fileExists(filepath.Join(repo.GitDir, "modules")) {
 		return true, nil
 	}
@@ -457,12 +463,48 @@ func worktreeDirtyExcept(ctx context.Context, git *gitRunner, repo gitRepoInfo, 
 	if err != nil {
 		return false, err
 	}
-	return truncated || !onlyUntracked(out, links), nil
+	if truncated {
+		return true, nil
+	}
+	// status shows a folder holding only untracked files as that folder
+	// (".config/"): one keep does not take is read file by file, so a file
+	// keep takes in it (.config/mise/config.toml) is left out as well.
+	var dirs []string
+	clean := onlyUntrackedFunc(out, func(p string) bool {
+		if keep(p) {
+			return true
+		}
+		if strings.HasSuffix(p, "/") && len(dirs) < 8 {
+			dirs = append(dirs, p)
+			return true
+		}
+		return false
+	})
+	if !clean {
+		return true, nil
+	}
+	for _, d := range dirs {
+		all := append(windowsCheckoutEOL(ctx, git, c),
+			"status", "--porcelain", "-z", "--untracked-files=all", "--ignore-submodules=all", "--", ":(literal)"+d)
+		out, truncated, err := git.output(ctx, c, all...)
+		if err != nil {
+			return false, err
+		}
+		if truncated || !onlyUntrackedFunc(out, keep) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // onlyUntracked reports whether every entry of `status --porcelain -z`
 // output is an untracked path ("?? <path>") in paths; true for none.
 func onlyUntracked(out []byte, paths []string) bool {
+	return onlyUntrackedFunc(out, func(p string) bool { return slices.Contains(paths, p) })
+}
+
+// onlyUntrackedFunc is onlyUntracked with the paths keep takes.
+func onlyUntrackedFunc(out []byte, keep func(string) bool) bool {
 	// Any other entry ends the check, so a rename's second path is never
 	// read as one.
 	for rec := range bytes.SplitSeq(out, []byte{0}) {
@@ -470,7 +512,7 @@ func onlyUntracked(out []byte, paths []string) bool {
 			continue
 		}
 		path, ok := bytes.CutPrefix(rec, []byte("?? "))
-		if !ok || !slices.Contains(paths, string(path)) {
+		if !ok || !keep(string(path)) {
 			return false
 		}
 	}

@@ -38,8 +38,9 @@ const (
 	schedulesFile = "schedules.json"
 	schedulesLock = "schedules.lock"
 	// schedulesFormat is the highest v this Termote reads and writes; a
-	// file with a higher one is read only.
-	schedulesFormat = 1
+	// file with a higher one is read only. A file without a pull request
+	// trigger is written as 1, so a Termote before them still changes it.
+	schedulesFormat = schedulesTriggersFormat
 	maxSchedules    = 50
 	// maxScheduleProposals agents' proposals wait, the oldest dropped.
 	maxScheduleProposals = 10
@@ -151,6 +152,8 @@ type scheduleFile struct {
 	V         int                `json:"v"`
 	Schedules []schedule         `json:"schedules"`
 	Proposals []scheduleProposal `json:"proposals,omitempty"`
+	// Triggers: the pull request triggers (pr_trigger_store.go).
+	Triggers []prTrigger `json:"triggers,omitempty"`
 }
 
 func (s schedule) clone() schedule {
@@ -303,7 +306,10 @@ func (s *scheduleStore) change(op func(f *scheduleFile) error) error {
 	}
 	now := s.now()
 	f.Proposals = slices.DeleteFunc(f.Proposals, func(p scheduleProposal) bool { return !now.Before(p.Expires) })
-	f.V = schedulesFormat
+	f.V = 1
+	if len(f.Triggers) > 0 {
+		f.V = schedulesTriggersFormat
+	}
 	data, err := json.Marshal(f)
 	if err != nil {
 		return err

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -17,6 +18,8 @@ type dispatchFake struct {
 	keys    []string
 	// shellOnly: the new tab's pane shows no agent
 	shellOnly bool
+	// onNewTab runs once the new tab is there
+	onNewTab func()
 }
 
 func (f *dispatchFake) CloseTab(_ context.Context, id, key string) error {
@@ -36,6 +39,11 @@ func (f *dispatchFake) NewTab(_ context.Context, group, name string) (string, er
 		p.Process.Name, p.Agent = "zsh", nil
 	}
 	g.Tabs = append(g.Tabs, Tab{ID: "t7", Key: "g:t7", Panes: []Pane{p}})
+	if f.onNewTab != nil {
+		f.mu.Unlock()
+		f.onNewTab()
+		f.mu.Lock()
+	}
 	return "t7", nil
 }
 
@@ -166,6 +174,107 @@ func TestDispatchJobStartFails(t *testing.T) {
 	a.dispatch.done(j.ID)
 	if len(f.newTabs) != 1 {
 		t.Errorf("tabs %q", f.newTabs)
+	}
+}
+
+// A job whose approval ends while its start is under way (a trigger turned
+// off during the fetch, the run changed) starts no agent: what the start
+// made is undone, and the user is not told of a failure.
+func TestDispatchJobApprovalEndsMidStart(t *testing.T) {
+	ctx := context.Background()
+	a, f, j := dispatchStartTest(t)
+	f.shellOnly = true
+	f.onNewTab = func() {
+		a.jobs.update(j.ID, "", func(j *job) error { j.Run.Approval = nil; return nil })
+	}
+	told := 0
+	a.dispatchFailed = func(string) { told++ }
+	logs := captureLog(t)
+	a.dispatchJob(ctx, j)
+	got, _ := a.jobs.job(j.ID)
+	if got.leasing() || got.Agent != nil || got.State != "todo" || got.Dispatch == nil || got.Dispatch.Error != unapprovedCode {
+		t.Fatalf("job %+v dispatch %+v\n%s", got, got.Dispatch, logs)
+	}
+	if len(f.typedLines()) != 0 || len(f.closed) != 1 || f.closed[0] != "t7" {
+		t.Errorf("typed %q closed %q", f.typedLines(), f.closed)
+	}
+	if told != 0 {
+		t.Error("the user was told of a failure")
+	}
+	if !strings.Contains(logs.String(), `audit: job_dispatch_failed job="`+j.ID+`" code="unapproved"`) {
+		t.Errorf("audit:\n%s", logs)
+	}
+}
+
+// checkedRunSource keeps one template; ok is what its runParamsOK says.
+type checkedRunSource struct {
+	t  runTemplate
+	ok bool
+}
+
+func (s *checkedRunSource) runTemplate(string) (runTemplate, bool) { return s.t, true }
+func (s *checkedRunSource) runParamsOK(string, runParams) bool     { return s.ok }
+
+// A derived job picked whose approval ended before its lease was taken
+// (the lease checks only its run) opens nothing: for a review, fetches
+// nothing.
+func TestDispatchJobApprovalEndedBeforeLease(t *testing.T) {
+	a, f, j := dispatchStartTest(t)
+	tpl := runTemplate{Rule: scheduleRule, Title: "derived", Prompt: "fix it", Workspace: "g", Repo: j.Repo,
+		Run: jobRun{Kind: "claude", Mode: "plan", Setup: runSetupFull}}
+	tpl.Run.Approval = &jobRunApproval{By: "password", Digest: templateDigest(tpl)}
+	src := &checkedRunSource{t: tpl, ok: true}
+	a.runSources = map[string]runTemplateSource{"fake": src}
+	d := deriveJob(tpl, runParams{})
+	d.Run.ApprovedFrom = &jobRunSource{Source: "fake", ID: "s1", Digest: templateDigest(tpl)}
+	a.jobs.update(j.ID, "", func(j *job) error { j.State = "done"; return nil })
+	d, _ = a.jobs.create(d)
+	if !a.dispatchApproved(d) {
+		t.Fatal("not approved")
+	}
+	src.ok = false
+	a.dispatchJob(context.Background(), d)
+	got, _ := a.jobs.job(d.ID)
+	if got.leasing() || len(f.newTabs) != 0 || got.Dispatch == nil || got.Dispatch.Error != unapprovedCode {
+		t.Fatalf("tabs %q dispatch %+v", f.newTabs, got.Dispatch)
+	}
+}
+
+// A resume checks the approval too: before anything, and under the pane's
+// lock right before the line is typed (leaseReady, shared with a start).
+func TestResumeApprovalEnded(t *testing.T) {
+	a, f, j := dispatchStartTest(t)
+	tpl := runTemplate{Rule: scheduleRule, Title: "derived", Prompt: "fix it", Workspace: "g", Repo: j.Repo,
+		Run: jobRun{Kind: "claude", Mode: "plan", Setup: runSetupFull}}
+	tpl.Run.Approval = &jobRunApproval{By: "password", Digest: templateDigest(tpl)}
+	src := &checkedRunSource{t: tpl, ok: true}
+	a.runSources = map[string]runTemplateSource{"fake": src}
+	d := deriveJob(tpl, runParams{})
+	d.Run.ApprovedFrom = &jobRunSource{Source: "fake", ID: "s1", Digest: templateDigest(tpl)}
+	d.State, d.Agent = "active", &jobAgent{Kind: "claude", Session: "s"}
+	d, _ = a.jobs.create(d)
+	self := askSelfClaim()
+	if _, err := a.jobs.takeLease(d.ID, runDigest(d), jobLease{At: time.Now().UTC(), PID: self.PID, ProcStart: self.ProcStart,
+		Step: leaseTaken, Resume: true}); err != nil {
+		t.Fatal(err)
+	}
+	ready := a.leaseReady(d.ID, self)
+	if err := ready(); err != nil {
+		t.Fatalf("approved: %v", err)
+	}
+	src.ok = false
+	if err := ready(); !errors.Is(err, errDispatchUnapproved) {
+		t.Errorf("ready: %v", err)
+	}
+	if code, err := a.resumeSteps(context.Background(), f, d, self); code != unapprovedCode || !errors.Is(err, errDispatchUnapproved) {
+		t.Errorf("resume: %q %v", code, err)
+	}
+	if len(f.newTabs) != 0 {
+		t.Errorf("tabs %q", f.newTabs)
+	}
+	// Another process's lease: ended, whatever the approval
+	if err := a.leaseReady(d.ID, askClaim{PID: self.PID + 1})(); !errors.Is(err, errNoChange) {
+		t.Errorf("not self's: %v", err)
 	}
 }
 

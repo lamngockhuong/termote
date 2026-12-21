@@ -28,6 +28,8 @@ ledger itself is in [orchestrator-jobs.md](orchestrator-jobs.md), questions abou
 | `termote agents schedule list [--json]`, `schedule propose <json\|->`              | Orchestrator agent, user    | Reads schedules, proposes one (`server/cli_agents_schedule.go:40`, `:94`)       |
 | The overview's Plan, section Schedules                                             | User, full client           | Create, change, turn on/off, run or skip a missed run, apply a proposal         |
 | `/api/mux/schedules*`, `/api/mux/schedule-preview`, `/api/mux/schedule-proposals*` | The PWA, the CLI            | `server/schedule_routes.go:26-33`                                               |
+| The overview's Plan, section Pull request reviews                                  | User, full client           | Create, change, turn on/off, remove; the pull requests that got a job           |
+| `/api/mux/pr-triggers*`                                                            | The PWA                     | `server/pr_trigger_routes.go:28`                                                |
 
 ## Behaviour
 
@@ -171,6 +173,77 @@ clean up: open the job, then remove its worktree from the workspace's worktrees 
 dispatcher started it, so `job finish --remove-worktree` from an agent's pane refuses it); nothing is
 removed on its own (`server/schedule_routes.go:98`).
 
+## Pull request triggers
+
+A trigger watches the open pull requests of one repository and adds a review job for each new one opened by
+an author it names; when the author pushes again, it adds another round (`server/pr_trigger.go:14-37`). The
+dispatcher starts the review like any approved job; the trigger never starts an agent itself.
+
+### Making one
+
+The trigger keeps a title, its repository (read from the workspace the user picked, as a schedule's), the
+authors, whether drafts count (off), whether a new head is reviewed again (on), how long the head must stay
+quiet before that (10 minutes), how many rounds at most (5), the prompt and the run: the agent's kind and
+mode, never `bypass`, and what becomes of the review, `draft` or `post` (`server/pr_trigger_store.go:62`,
+`:243`). It makes no branch and runs no worktree setup. Authors are typed as GitHub logins; the server reads
+each one's numeric id when the trigger is saved and matches pull requests by that id only, so a login someone
+else takes later never matches (`server/pr_trigger_routes.go:211`). A bot counts only when named. Saving
+approves the trigger, as a schedule (`server/pr_trigger_routes.go:112`); removing an author leaves that
+author's jobs still to do unapproved (`server/pr_trigger_store.go:160`). The form warns, whatever the mode,
+that the agent runs the author's code when it runs a test or a build, and that comments from people outside
+the team reach the agent when it reads the pull request with `gh`.
+
+### Rounds
+
+Every 30 seconds the loop reads, for each trigger whose turn came, the repository's open pull requests through
+`gh api` (every 2 minutes, longer with many triggers, so their regular reads aim at half of gh's hourly
+budget, `server/pr_trigger.go:97`; a save, or a round the server ended before it started, has only that trigger
+read once sooner, and gh's own budget still bounds every read). It keeps only numbers, commits, the draft flag and the author's id: never a title,
+a description or a comment (`server/pr_trigger_gh.go:22-27`). A pull request opened after the trigger was saved
+by one of its authors gets a job titled `Review #<n>` (`server/pr_trigger.go:298`); the round is marked made
+only once its job follows the pull request (`server/pr_trigger.go:350`). Its head moved since its
+last round gets `Review #<n> (round k)` once the head was quiet for the trigger's minutes, the round before is
+over (its job in review or finished, or its agent at rest: gone, or idle with nothing left in the background),
+and fewer than the maximum rounds ran. A pull request turned back to a draft, with drafts left out, starts none
+of its waiting rounds as the trigger last read it (one turned a draft since starts): that job is ended before it
+starts and the same round made again once it is ready. A job waits
+for a workspace open on the repository; a server stopped in between makes the same job when it starts again
+(`server/pr_trigger.go:350`). A pull request no longer open is forgotten; when the list is cut at 100, only
+those newer than its oldest are known closed, and at most 200 are kept (`server/pr_trigger.go:268`).
+
+### The review
+
+The job's prompt is the trigger's, then sentences of the server's own naming the pull request by number,
+repository and commit (`server/pr_trigger_store.go:336`). The dispatcher fetches the pull request over https
+with gh's credential only, checks the commit is the one the trigger saw (otherwise the job is abandoned and the
+same round is made again at the new head once it is quiet), and checks it out detached in a worktree of its own under
+`~/.termote/pr-worktrees/<repo>/pr-<n>-<head12>-<job>`, without the agents' config files of the pull request (`.claude/`, `.codex/`,
+`.opencode/`, `.mcp.json`, `opencode.json`), its agents' instructions (`CLAUDE.md`, `AGENTS.md`, `.agents/`) and
+environment files (`.env`, `.env.*`), without the files the user's shell hooks read (direnv's `.envrc`, mise's
+and asdf's `.tool-versions`, `mise.toml` and `.mise/`, `.nvmrc`, `.python-version` and the other version files,
+`.venv/`), and without the workspace's setup, so no `.env` of the main checkout is there
+(`server/job_dispatch_pr.go:60`, `server/pr_worktree.go:16-38`, `prLeftOutPath`, `server/pr_fetch.go`). The
+pane's shell opens in that folder before the agent runs, so a hook finds none of those files there; a hook that
+reads or runs another file of the repository is not covered. The approval is checked again right before the
+agent starts: a trigger turned off or changed during the fetch starts no agent, and what the start made is
+undone. The agent then starts as for any job, and a trust dialog waits for the user.
+
+### Posting the review
+
+With `post`, the agent posts the review itself with the user's `gh`. With `draft`, it writes
+`TERMOTE_REVIEW.md` in its worktree and asks the user to review that file; approving it in a browser signed in
+to this server posts the file, as it was when asked, as a comment on the pull request: never an approval, a
+request for changes or a merge (`server/pr_review_post.go:50`). The answer is recorded only once the review is
+posted: when it could not be (gh not signed in, its budget used up), the question stays open with the reason,
+to approve again.
+
+### Cleaning up
+
+Finishing the job with its worktree removed removes the review's worktree when it still holds the pull
+request's commit with no change but `TERMOTE_REVIEW.md` and the agent's own files among those the checkout left
+out (a folder git shows whole, `.config/`, is read file by file); on Windows the removal waits until no file of
+it is open. No teardown command runs there (`server/job_dispatch_pr.go:235`, `:254`).
+
 ## Permissions
 
 | Action                     | Who                                                                                      |
@@ -183,6 +256,10 @@ removed on its own (`server/schedule_routes.go:98`).
 | Run a missed run           | Same as approving                                                                        |
 | Skip a missed run, remove  | Any client with the write role                                                           |
 | Read schedules             | A full client of this server, the CLI                                                    |
+| Create, change a trigger   | Same as approving                                                                        |
+| Remove a trigger           | Any client with the write role                                                           |
+| Read triggers              | A full client of this server                                                             |
+| Post a draft review        | Same as approving: the Approve of its review ask                                         |
 
 ## Data touched
 
@@ -194,6 +271,10 @@ to send) (`server/job_store.go`). `dispatch.json` in the jobs dir: Automation's 
 schedules and the agents' proposals (`server/schedule_store.go:270`); audit lines `schedule_created`,
 `schedule_updated`, `schedule_removed`, `schedule_fired`, `schedule_missed`, `schedule_skipped`,
 `schedule_missed_run`, `schedule_missed_skip`, `schedule_proposed`, `schedule_proposal_dismissed`.
+The pull request triggers are in `schedules.json` too (format 2 once there is one); audit lines
+`pr_trigger_created`, `pr_trigger_updated`, `pr_trigger_removed`, `pr_trigger_job`, `pr_worktree_made`,
+`pr_review_posted`. A review's worktree is under `~/.termote/pr-worktrees/<repo>/pr-<n>-<head12>-<job>`; the ref
+the pull request is fetched into, `refs/termote/pr/<n>`, is removed once the worktree is made.
 
 ## Known limits
 
@@ -204,3 +285,14 @@ schedules and the agents' proposals (`server/schedule_store.go:270`); audit line
 - Schedules run only on a native server with the dispatcher; a machine's schedules are its own (the
   machine proxy forwards none of their routes).
 - A schedule's prompt is the same for every run; nothing of the run (its date) is added to it.
+- A pull request trigger reads the newest 100 open pull requests, and at most 5 new ones get a job per
+  read. A repository whose own git config (or its worktree's) sets `http.*`, a proxy for GitHub's URL or
+  rewrites that URL is not fetched
+  (`pr_fetch_config`).
+- A review runs the author's code as soon as the agent runs a test or a build, with the user's rights.
+- A review job still waiting ends when its trigger is changed, turned off or its pull request closes; the
+  trigger makes the round again under the new approval (not for a closed pull request).
+- A review never runs in bypass, nor in OpenCode's auto mode, which approves whatever its config does not deny.
+- Going back to a Termote from before pull request triggers: once a trigger is saved, `schedules.json` is
+  format 2, which an older server reads as newer: it changes nothing and runs none of the schedules either.
+  Remove every trigger first, on this version (the file goes back to format 1), then go back.

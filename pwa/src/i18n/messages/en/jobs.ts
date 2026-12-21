@@ -481,6 +481,11 @@ export default {
   'jobs.asks.review.changed':
     'These files changed since the agent asked: {files}. Read them again; the agent asks again about the new version',
   'jobs.asks.review.approve': 'Approve',
+  // An approved draft review of a pull request trigger's job
+  'jobs.asks.review.posted':
+    'Termote posted the review as a comment on the pull request',
+  'jobs.asks.review.notPosted':
+    'Termote did not post the review on the pull request: {reason}',
   'jobs.asks.review.changes': 'Request changes',
   'jobs.asks.review.onMachine':
     'Open this machine’s own Termote to read these files',
@@ -534,6 +539,11 @@ export default {
   'jobs.run.starting': 'Termote is starting its agent',
   'jobs.run.dialogClosed':
     "Termote stopped: its agent's trust dialog was closed. Try again to start it once more",
+  // A pull request trigger's review: the pull request and the commit it
+  // reviews (the commit follows, in a code font)
+  'jobs.run.pr': 'Reviews pull request #{number} of {repo} at',
+  'jobs.run.prMoved':
+    'Dropped: new commits came before the review started. The next round reviews them',
   'jobs.run.tabLeft':
     'Termote stopped: the tab it opened for a failed start may still be open, and it could not tell it from another. Try again once you have looked at your tabs',
   'jobs.run.worktreeLeft':
@@ -668,4 +678,88 @@ export default {
   'jobs.schedules.form.changedOn': 'on',
   'jobs.schedules.form.changedOff': 'off',
   'jobs.schedules.form.changedReplace': 'Save mine over it next',
+  // The Plan's pull request triggers (components/overview-pr-triggers.tsx,
+  // pr-trigger-edit-sheet.tsx)
+  'jobs.prTriggers.title': 'Pull request reviews',
+  'jobs.prTriggers.new': 'New trigger',
+  'jobs.prTriggers.none':
+    'No trigger yet. A trigger adds a review job for each new pull request of the authors you name',
+  'jobs.prTriggers.readFailed': 'Could not read the triggers again',
+  'jobs.prTriggers.readOnly':
+    'A newer Termote saved the triggers: they can be read here, not changed',
+  'jobs.prTriggers.userOnly':
+    'Only a browser signed in to this server with the password saves or turns on a trigger',
+  'jobs.prTriggers.failed': 'Could not reach the server',
+  'jobs.prTriggers.authors': 'Authors: {logins}',
+  'jobs.prTriggers.postAgent': 'the agent posts it',
+  'jobs.prTriggers.postDraft': 'a draft Termote posts once you approve it',
+  'jobs.prTriggers.switch': 'Review the pull requests of {title}',
+  'jobs.prTriggers.editLabel': 'Edit {title}',
+  'jobs.prTriggers.deleteLabel': 'Delete {title}',
+  'jobs.prTriggers.off': 'Off: no review is added',
+  'jobs.prTriggers.lastPoll': 'Pull requests read: {time}',
+  'jobs.prTriggers.notPolled': 'Pull requests not read yet',
+  'jobs.prTriggers.error': 'The last read failed: {reason}',
+  'jobs.prTriggers.prs': 'Pull requests reviewed by {title}',
+  'jobs.prTriggers.pr': '#{number}',
+  'jobs.prTriggers.prRound': '#{number}, round {round}',
+  'jobs.prTriggers.waiting': 'its job waits for a workspace of the repository',
+  'jobs.prTriggers.jobGone': 'its job was removed',
+  'jobs.prTriggers.repoClosed':
+    'No workspace of {repo} is open: its reviews wait until one is',
+  'jobs.prTriggers.unapproved':
+    'Not approved as it is: save it again to approve it',
+  'jobs.prTriggers.unsupported':
+    'This server cannot start its agent on its own',
+  'jobs.prTriggers.loosens': "Its mode loosens the agent's permissions",
+  'jobs.prTriggers.deleteTitle': 'Delete the trigger {title}?',
+  'jobs.prTriggers.deleteBody':
+    'No new review is added. The jobs it added stay in the Plan.',
+  'jobs.prTriggers.delete': 'Delete',
+  'jobs.prTriggers.form.newTitle': 'New pull request trigger',
+  'jobs.prTriggers.form.editTitle': 'Edit {title}',
+  'jobs.prTriggers.form.titleLabel': 'Title',
+  'jobs.prTriggers.form.workspaceLabel': 'Workspace',
+  'jobs.prTriggers.form.workspacePick': 'Pick an open workspace',
+  'jobs.prTriggers.form.workspaceKeep': 'Keep {repo} (not open now)',
+  'jobs.prTriggers.form.workspaceHint':
+    'A git repository on GitHub. Its new pull requests are read with gh, and each review runs in a worktree of its own at the commit read.',
+  'jobs.prTriggers.form.authorsLabel': 'Authors',
+  'jobs.prTriggers.form.authorsHint':
+    'GitHub logins, separated by commas or spaces. Each is kept by its account id: a login someone takes later is not matched.',
+  'jobs.prTriggers.form.drafts': 'Review draft pull requests too',
+  'jobs.prTriggers.form.rereview': 'Review again when new commits are pushed',
+  'jobs.prTriggers.form.quietLabel': 'Quiet minutes',
+  'jobs.prTriggers.form.roundsLabel': 'Rounds at most',
+  'jobs.prTriggers.form.roundsHint':
+    'A new round starts once no commit came for this many minutes (1 to 1440) and the round before is over, up to this many rounds (1 to 20)',
+  'jobs.prTriggers.form.promptLabel': 'Prompt',
+  'jobs.prTriggers.form.promptHint':
+    'Termote adds the pull request, its commit and how the review is posted',
+  'jobs.prTriggers.form.kindLabel': 'Agent',
+  'jobs.prTriggers.form.modeLabel': 'Permission mode',
+  'jobs.prTriggers.form.postLabel': 'The review',
+  'jobs.prTriggers.form.postDraft':
+    'A draft you approve first: Termote posts it as a comment',
+  'jobs.prTriggers.form.postAgent': 'The agent posts it itself',
+  'jobs.prTriggers.form.risk':
+    "The agent reads the pull request author's code, and runs it when it runs the tests or a build. Comments of people outside your team reach the agent through gh.",
+  'jobs.prTriggers.form.riskPost':
+    'The agent posts its review with your own gh rights.',
+  'jobs.prTriggers.form.riskDraft':
+    'The agent writes its review to TERMOTE_REVIEW.md; Termote posts it as a comment only after you approve it.',
+  'jobs.prTriggers.form.approves':
+    'Saving approves it: for each new pull request of these authors, Termote adds a job and starts its agent with this prompt and mode, while Automation is on.',
+  'jobs.prTriggers.form.invalid': 'Not valid: {reason}',
+  'jobs.prTriggers.form.noRepo':
+    'A trigger reads the pull requests of a git repository: pick an open workspace',
+  'jobs.prTriggers.form.authorsInvalid': 'Name 1 to 50 GitHub logins',
+  'jobs.prTriggers.form.roundsInvalid':
+    'Quiet minutes is a whole number from 1 to 1440, rounds from 1 to 20',
+  'jobs.prTriggers.form.changed':
+    'This trigger changed while you edited it. Your changes are kept; this is how it is now:',
+  'jobs.prTriggers.form.changedOn': 'on',
+  'jobs.prTriggers.form.changedOff': 'off',
+  'jobs.prTriggers.form.changedReplace': 'Save mine over it next',
+  'jobs.prTriggers.form.save': 'Save and approve',
 }

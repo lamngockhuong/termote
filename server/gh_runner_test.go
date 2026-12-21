@@ -38,6 +38,9 @@ type fakeGhCall struct {
 	Args []string `json:"args"`
 	Dir  string   `json:"dir"`
 	Env  []string `json:"env"`
+	// Body: the content of the file a --body-file= or --input= names, read
+	// before gh returns.
+	Body string `json:"body,omitempty"`
 }
 
 // TestGhFake is the fake gh, run as a child process by ghRunner.
@@ -48,14 +51,32 @@ func TestGhFake(t *testing.T) {
 	}
 	args := os.Args[slices.Index(os.Args, "--")+1:]
 	wd, _ := os.Getwd()
-	line, _ := json.Marshal(fakeGhCall{Args: args, Dir: wd, Env: os.Environ()})
+	call := fakeGhCall{Args: args, Dir: wd, Env: os.Environ()}
+	for _, a := range args {
+		if name, ok := strings.CutPrefix(a, "--body-file="); ok {
+			b, _ := os.ReadFile(name)
+			call.Body = string(b)
+		}
+		if name, ok := strings.CutPrefix(a, "--input="); ok {
+			b, _ := os.ReadFile(name)
+			call.Body = string(b)
+		}
+	}
+	line, _ := json.Marshal(call)
 	f, _ := os.OpenFile(filepath.Join(dir, "calls"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	f.Write(append(line, '\n'))
 	f.Close()
 	replies := map[string]fakeGhReply{}
 	b, _ := os.ReadFile(filepath.Join(dir, "replies.json"))
 	json.Unmarshal(b, &replies)
-	r, ok := replies[strings.Join(args, " ")]
+	joined := strings.Join(args, " ")
+	r, ok := replies[joined]
+	// A reply whose key ends in * answers every call it starts.
+	for k, v := range replies {
+		if p, star := strings.CutSuffix(k, "*"); !ok && star && strings.HasPrefix(joined, p) {
+			r, ok = v, true
+		}
+	}
 	if !ok {
 		r = fakeGhReply{Err: "unknown call", Code: 1}
 	}

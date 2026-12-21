@@ -49,10 +49,12 @@ type scheduleRunView struct {
 	Branch string `json:"branch,omitempty"`
 	Base   string `json:"base,omitempty"`
 	Setup  string `json:"setup,omitempty"`
+	// PostReview: a pull request trigger's draft or post.
+	PostReview string `json:"postReview,omitempty"`
 }
 
 func runViewInput(r jobRun) scheduleRunView {
-	v := scheduleRunView{Kind: r.Kind, Mode: r.Mode, Setup: r.Setup}
+	v := scheduleRunView{Kind: r.Kind, Mode: r.Mode, Setup: r.Setup, PostReview: r.PostReview}
 	if r.Worktree != nil {
 		v.Branch, v.Base = r.Worktree.Branch, r.Worktree.Base
 	}

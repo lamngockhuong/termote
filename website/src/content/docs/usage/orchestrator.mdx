@@ -286,6 +286,41 @@ notifies you, and **Run now** or **Skip** settles it. On the day daylight saving
 clock skips runs right after the jump, never earlier (02:30 runs at 03:00), and the skipped times of
 that day run once there together; a time repeated when it ends runs once. The list points out finished jobs beyond the number the schedule keeps, for you to clean up.
 
+### Pull request triggers
+
+A pull request trigger adds a review job when someone on your team opens a pull request in a
+repository, and another round when they push again. Add one in the Plan tab under **Pull request
+reviews**: a title, the workspace whose repository it watches (on GitHub, read with your `gh`), the
+authors' GitHub logins, the prompt and the agent. Termote reads each login's account when you save and
+matches pull requests by that account only; a bot counts only when you name it. Drafts are left out
+unless you turn them on; a review waiting on a pull request turned back to a draft waits until it is ready
+again, once Termote has read the pull request list since (it reads it every few minutes, so a review can still
+start right after the change). A new head gets another round once it has stayed quiet for 10 minutes and the round before is over, at
+most 5 rounds (you can turn these further rounds off, and change both numbers). Saving approves the trigger, so
+only a browser signed in to this server can.
+
+Automation starts each review like any approved job. Termote fetches the pull request over https with
+your `gh`'s credential, checks the commit is the one the trigger saw, and checks it out detached in a
+worktree of its own under `~/.termote/pr-worktrees`, without the pull request's `.claude/`, `.codex/`,
+`.opencode/`, `.mcp.json`, `opencode.json`, `CLAUDE.md`, `AGENTS.md`, `.agents/` and `.env` files, without the
+files your shell hooks read when a shell opens in a folder (`.envrc`, `.tool-versions`, `mise.toml`, `.mise/`,
+`.nvmrc`, `.node-version`, `.python-version` and the other version files, `.venv/`), and without your worktree
+setup (no `.env` is copied). The pane's shell opens in that folder before the agent starts, so direnv, mise,
+asdf, nvm or a virtualenv plugin finds none of those files there. The agent can still read them with
+`git show`. Only the paths listed are left out: a hook of your own that reads or runs another file of the
+repository when a shell opens in a folder (a script it sources, say) runs the author's version of it, before
+the agent and before any test or build it runs. Nothing of the pull request's title, description or comments is put in the
+prompt. The agent never runs in bypass, nor in OpenCode's auto mode.
+
+What happens to the review: with **The agent posts it itself**, it posts with your `gh`. With **A draft
+you approve first**,
+the agent writes `TERMOTE_REVIEW.md` and asks you to review it; when you approve it, Termote posts that
+file as a comment on the pull request (never an approval or a merge).
+
+The agent runs the author's code as soon as it runs a test or a build, with your rights, and comments
+from people outside your team reach it when it reads the pull request with `gh`: name only authors you
+trust, and keep the agent's mode as narrow as the review needs.
+
 ## Questions waiting on you
 
 The orchestrator asks each question one way only. When its agent has a dialog of its own for

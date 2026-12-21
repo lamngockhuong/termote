@@ -336,7 +336,7 @@ func (a *agentAPI) finishCheck(ctx context.Context, j job, in jobFinishInput) (f
 		if !j.Worktree.Made {
 			return finishPlan{}, errFinishWorktreeNotMade
 		}
-		if a.wm == nil || a.files == nil || !a.m.Caps().Worktrees {
+		if a.files == nil || !a.prTreeJob(j) && (a.wm == nil || !a.m.Caps().Worktrees) {
 			return finishPlan{}, errWorktreeUnsupported
 		}
 		if groups, named, err = a.worktreeGroups(ctx, snap, j); err != nil {
@@ -361,6 +361,7 @@ func (a *agentAPI) finishCheck(ctx context.Context, j job, in jobFinishInput) (f
 			// shows: Herdr's own list, else the folder of the group's first
 			// pane (gitWorktreeMux). Another one than the job's is refused.
 			_, own := a.m.(worktreeMux)
+			own = own && !a.prTreeJob(j)
 			shows := slices.Contains(named, p.group.ID)
 			if !own {
 				// The repository of that folder, as RemoveWorktree reads it:
@@ -402,7 +403,12 @@ func (a *agentAPI) finishCheck(ctx context.Context, j job, in jobFinishInput) (f
 		}
 	}
 	if in.RemoveWorktree {
-		if plan.tree, err = readFinishTree(ctx, a.files.git, a.files.roots, a.home, *j.Worktree, a.setup.symlinks); err != nil {
+		if a.prTreeJob(j) {
+			plan.tree, err = readPRFinishTree(ctx, a.files, a.home, j)
+		} else {
+			plan.tree, err = readFinishTree(ctx, a.files.git, a.files.roots, a.home, *j.Worktree, a.setup.symlinks)
+		}
+		if err != nil {
 			return finishPlan{}, err
 		}
 	}
@@ -469,7 +475,7 @@ func (a *agentAPI) worktreeGroups(ctx context.Context, snap Snapshot, j job) (gr
 	// A workspace closed and opened again: the group of the job's
 	// repository now; the worktree's folder must still be in its list.
 	for _, id := range []string{j.Worktree.GroupID, j.Workspace, workspaceNow(snap, a.groupRepos(snap, false), j)} {
-		if id != "" && exists(id) && a.wm.ValidGroupID(id) && !slices.Contains(sources, id) {
+		if id != "" && exists(id) && a.wm != nil && !a.prTreeJob(j) && a.wm.ValidGroupID(id) && !slices.Contains(sources, id) {
 			sources = append(sources, id)
 		}
 	}
@@ -495,7 +501,10 @@ func (a *agentAPI) worktreeGroups(ctx context.Context, snap Snapshot, j job) (gr
 		}
 		break
 	}
-	if _, own := a.m.(worktreeMux); own && !listed {
+	// A review's detached worktree is the server's own, never in the
+	// backend's list.
+	if _, own := a.m.(worktreeMux); own && a.prTreeJob(j) {
+	} else if own && !listed {
 		return nil, nil, errWorktreeBusy
 	} else if own && !found {
 		return nil, nil, errWorktreeChanged
@@ -678,7 +687,9 @@ func (a *agentAPI) finishAct(ctx context.Context, j job, in jobFinishInput, plan
 		// backend's remove would refuse it as dirty.
 		unlinkSetupLinks(plan.tree.repo.Main, plan.tree.repo.Top, plan.tree.links)
 		var err error
-		if plan.removeGroup != "" {
+		if a.prTreeJob(j) {
+			err = a.removePRTreeOf(ctx, plan.removeGroup, j.Worktree.Dir)
+		} else if plan.removeGroup != "" {
 			err = a.wm.RemoveWorktree(ctx, plan.removeGroup, false)
 		} else {
 			err = removeUnopenedWorktree(ctx, a.files.git, plan.tree.repo, j.Worktree.Dir)
@@ -698,7 +709,7 @@ func (a *agentAPI) finishAct(ctx context.Context, j job, in jobFinishInput, plan
 		}
 		auditf("job_worktree_removed", "job", j.ID, "group", plan.removeGroup, "branch", j.Worktree.Branch, "by", in.By, "peer_pid", peer)
 		branch, branchReason = "kept", reason
-		if _, ok := mergedPRAt(j.CI, plan.tree.head); ok {
+		if _, ok := mergedPRAt(j.CI, plan.tree.head); ok && j.Worktree.Branch != "" {
 			branchReason = deleteMergedBranch(ctx, a.files.git, plan.tree.repo, j.Worktree.Branch, plan.tree.head)
 			if branchReason == "" {
 				branch = "deleted"

@@ -300,6 +300,10 @@ Running `start` from 1.20.0 or older (a rollback) saves the config
 without those names; after updating again, give them back with `termote start --allow-local-user
 <name>` (`start` prints the list it keeps).
 
+Going back to a release from before pull request triggers while one is saved: the older server reads
+`schedules.json` as newer, changes nothing in it and runs none of its schedules. Remove every trigger
+first, before going back ([job automation](features/job-automation.md#known-limits)).
+
 ### Port in use
 
 When the port `start`, `restart` (with or without options, and `restart --web`, the desktop app's Web access)

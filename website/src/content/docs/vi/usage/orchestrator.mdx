@@ -288,6 +288,40 @@ sau lúc đồng hồ nhảy, không bao giờ sớm hơn (02:30 chạy lúc 03:
 gộp lại chạy một lần; giờ lặp lại khi giờ mùa hè kết thúc chỉ chạy một lần. Danh sách chỉ ra
 các việc đã xong vượt quá số việc lịch giữ lại, để bạn dọn.
 
+### Trigger pull request
+
+Trigger pull request tạo một việc review khi một người trong nhóm mở pull request ở một repository, và
+thêm một lượt khi họ đẩy commit mới. Thêm trigger trong thẻ Plan, ở mục **Review pull request**: tiêu
+đề, workspace có repository cần theo dõi (trên GitHub, đọc bằng `gh` của bạn), login GitHub của các tác
+giả, prompt và agent. Lúc bạn lưu, Termote đọc tài khoản của từng login và chỉ nhận pull request của
+đúng các tài khoản đó; bot chỉ được tính khi bạn ghi tên. Pull request nháp bị bỏ qua trừ khi bạn bật;
+lượt review đang chờ mà pull request bị chuyển lại thành nháp thì chờ tới khi nó sẵn sàng trở lại, sau khi Termote
+đã đọc lại danh sách pull request (vài phút một lần, nên ngay sau lúc chuyển, lượt review vẫn có thể bắt đầu). Một head
+mới được review thêm lượt khi đã yên 10 phút và lượt trước đã xong, tối đa 5 lượt (bạn có thể tắt việc review
+thêm lượt, và đổi thời gian chờ cùng giới hạn số lượt). Lưu trigger là duyệt trigger, nên chỉ trình duyệt đã đăng nhập vào máy chủ này mới
+lưu được.
+
+Tự động khởi động mỗi lượt review như mọi việc đã duyệt. Termote tải pull request qua https bằng
+credential của `gh`, kiểm tra commit đúng là commit trigger đã thấy, rồi checkout tách rời (detached)
+vào một worktree riêng trong `~/.termote/pr-worktrees`, không có `.claude/`, `.codex/`, `.opencode/`,
+`.mcp.json`, `opencode.json`, `CLAUDE.md`, `AGENTS.md`, `.agents/` và các file `.env` của pull request, không
+có các file mà hook shell của bạn đọc khi shell mở trong một thư mục (`.envrc`, `.tool-versions`, `mise.toml`,
+`.mise/`, `.nvmrc`, `.node-version`, `.python-version` và các file phiên bản khác, `.venv/`), và không chạy setup
+worktree của bạn (không chép `.env` nào). Shell của pane mở trong thư mục đó trước khi agent khởi động, nên
+direnv, mise, asdf, nvm hay plugin virtualenv không tìm thấy các file đó ở đây. Agent vẫn đọc được các
+file này bằng `git show`. Chỉ những đường dẫn kể trên bị loại: nếu bạn có hook riêng đọc hay chạy một file khác
+của kho khi shell mở trong một thư mục (chẳng hạn một script mà hook source), hook đó sẽ chạy bản của tác giả,
+trước cả agent và trước mọi test hay build mà agent chạy. Tiêu đề, mô tả hay comment của pull request không
+bao giờ được đưa vào prompt. Agent không bao giờ chạy ở chế độ bypass, hay ở chế độ auto của OpenCode.
+
+Bản review đi đâu: với **Agent tự đăng**, agent đăng bằng `gh` của bạn. Với **Bản nháp bạn duyệt trước**, agent ghi
+`TERMOTE_REVIEW.md` rồi nhờ bạn duyệt file đó; khi bạn duyệt, Termote đăng file đó thành comment trên
+pull request (không bao giờ approve hay merge).
+
+Ngay khi chạy test hay build, agent chạy mã của tác giả với quyền của bạn, và comment của người ngoài
+nhóm tới được agent khi nó đọc pull request bằng `gh`: chỉ ghi tên những tác giả bạn tin, và giữ chế độ
+của agent hẹp nhất mà việc review cần.
+
 ## Câu hỏi chờ bạn
 
 Mỗi câu hỏi, orchestrator chỉ hỏi theo một cách. Nếu agent của nó có hộp thoại hỏi riêng (như

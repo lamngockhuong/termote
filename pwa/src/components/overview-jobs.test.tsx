@@ -27,8 +27,19 @@ vi.mock('../hooks/use-jobs', () => ({
 // The schedules' section: what it is given, and a button that opens a job
 // as its links do
 const schedules = vi.hoisted(() => ({ props: [] as unknown[] }))
+const triggers = vi.hoisted(() => ({ props: [] as unknown[] }))
 vi.mock('./schedule-missed-banners', () => ({
   ScheduleMissedBanners: () => <p>missed-stub</p>,
+}))
+vi.mock('./overview-pr-triggers', () => ({
+  OverviewPRTriggers: (p: { onOpenJob?: (id: string) => void }) => {
+    triggers.props.push(p)
+    return (
+      <button type="button" onClick={() => p.onOpenJob?.('u')}>
+        triggers-stub
+      </button>
+    )
+  },
 }))
 vi.mock('./overview-schedules', () => ({
   OverviewSchedules: (p: { onOpenJob?: (id: string) => void }) => {
@@ -455,19 +466,29 @@ describe('OverviewJobs', () => {
     expect(screen.getByRole('dialog', { name: 'job t' })).toBeInTheDocument()
     // Missed runs come before the jobs, after what else waits on the user
     expect(screen.getByText('missed-stub')).toBeInTheDocument()
+    // The pull request triggers come after the schedules, given the same
+    expect(triggers.props.at(-1)).toMatchObject({
+      onOpenJob: expect.any(Function),
+    })
+    // Another job than the schedule's: the trigger's own callback opens it
+    fireEvent.click(screen.getByRole('button', { name: 'triggers-stub' }))
+    expect(screen.getByRole('dialog', { name: 'job u' })).toBeInTheDocument()
     unmount()
     show({}, true)
     expect(screen.queryByText('schedules-stub')).toBeNull()
+    expect(screen.queryByText('triggers-stub')).toBeNull()
     expect(screen.queryByText('missed-stub')).toBeNull()
     cleanup()
     // A ledger saved by a newer Termote: shown, nothing opens from it
     show({ readOnly: true })
     expect(schedules.props.at(-1)).toMatchObject({ onOpenJob: undefined })
+    expect(triggers.props.at(-1)).toMatchObject({ onOpenJob: undefined })
     cleanup()
     setCurrentMachineForTest('0123456789abcdef')
     try {
       show()
       expect(screen.queryByText('schedules-stub')).toBeNull()
+      expect(screen.queryByText('triggers-stub')).toBeNull()
       expect(screen.queryByText('missed-stub')).toBeNull()
     } finally {
       setCurrentMachineForTest('')

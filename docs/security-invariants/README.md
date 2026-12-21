@@ -64,6 +64,7 @@ Covers tmux, psmux, Herdr, Zellij and herdr-core, panes, groups and worktrees. C
 - Reordering
 - Worktrees
 - Worktree setup
+- PR fetch
 - tmux sessions
 - tmux panes
 - Recent groups
@@ -107,6 +108,7 @@ Covers agent status, overview, subagents, starting and resuming agents, usage, p
 - Finishing a job
 - Job dispatcher
 - Schedules
+- PR triggers
 
 ## [Files: reading and previews](files-read.md)
 
