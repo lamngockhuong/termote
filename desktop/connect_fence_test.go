@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"strings"
@@ -54,13 +55,13 @@ func TestBeginConnectNumbersTheTargetItRead(t *testing.T) {
 // A retry left behind by a target change does not take the new target's
 // deep link: once the new target is reached, the window goes there.
 func TestStaleRetryLeavesTheNewTargetsLink(t *testing.T) {
-	release := make(chan struct{})
+	wait, release := releaser()
 	entered := make(chan struct{}, 1)
 	a := newReachableBackend(t, core.NativeTarget(""))
 	h := newStartingHarness(t, func(_ context.Context, b *core.Backend) (string, error) {
 		if b == a {
 			entered <- struct{}{}
-			<-release
+			<-wait
 		}
 		return "2.50.0", nil
 	})
@@ -70,10 +71,19 @@ func TestStaleRetryLeavesTheNewTargetsLink(t *testing.T) {
 		err error
 	}
 	done := make(chan result, 1)
+	var retried sync.WaitGroup
+	retried.Add(1)
 	go func() {
+		defer retried.Done()
 		to, err := h.retry(retryRequest(http.MethodGet, mainWindow))
 		done <- result{to, err}
 	}()
+	// Before the package's functions are put back, when a check fails
+	// first: the retry ends.
+	t.Cleanup(func() {
+		release()
+		retried.Wait()
+	})
 	<-entered
 	// The user switches to another target, whose startup page holds a link.
 	other := newReachableBackend(t, core.WSLTarget("Ubuntu"))
@@ -86,7 +96,7 @@ func TestStaleRetryLeavesTheNewTargetsLink(t *testing.T) {
 	if !h.sendLink(link, other.Target.ID, nil) {
 		t.Fatal("not held")
 	}
-	close(release)
+	release()
 	if r := <-done; r.err == nil || r.to != "" {
 		t.Fatalf("stale retry: %q %v", r.to, r.err)
 	}
@@ -210,25 +220,27 @@ func TestRetryTakesTheHeldLinkOnlyForTheMainWindowsGet(t *testing.T) {
 // A check left behind by a newer connection does not overwrite what the
 // newer one found for the offline page.
 func TestOlderCheckKeepsTheNewerOfflineWord(t *testing.T) {
-	release := make(chan struct{})
+	wait, release := releaser()
 	entered := make(chan struct{}, 1)
 	var calls atomic.Int32
 	h := newStartingHarness(t, func(context.Context, *core.Backend) (string, error) {
 		if calls.Add(1) == 1 {
 			entered <- struct{}{}
-			<-release
+			<-wait
 			return "", &core.LinkError{NotRunning: true}
 		}
 		return "2.50.0", nil
 	})
 	h.badge = core.NewBadge(func(int) error { return nil })
 	h.backend = newReachableBackend(t, core.NativeTarget(""))
+	// Before the harness waits for the blocked refresh, when a check fails first.
+	t.Cleanup(release)
 	h.refreshAsync()
 	<-entered
 	if !h.refreshNow() || !h.offlineInfo().Reached {
 		t.Fatalf("newer: %+v", h.offlineInfo())
 	}
-	close(release)
+	release()
 	h.bg.Wait()
 	if o := h.offlineInfo(); !o.Reached || o.Message != "" || h.wins.isOffline() || len(h.sent()) != 0 {
 		t.Fatalf("%+v offline %v sent %q", o, h.wins.isOffline(), h.sent())
@@ -273,7 +285,7 @@ func TestFailureDoesNotOutliveANewerSuccess(t *testing.T) {
 // A connection that reached the target but that a newer one replaced while
 // it read the health does not clear the newer one's offline page.
 func TestOlderSuccessKeepsTheNewerOfflinePage(t *testing.T) {
-	release := make(chan struct{})
+	wait, release := releaser()
 	entered := make(chan struct{}, 1)
 	var calls atomic.Int32
 	h := newStartingHarness(t, func(context.Context, *core.Backend) (string, error) {
@@ -287,17 +299,19 @@ func TestOlderSuccessKeepsTheNewerOfflinePage(t *testing.T) {
 	readHealth = func(context.Context, *core.Backend) (serverHealth, bool) {
 		if reads.Add(1) == 1 {
 			entered <- struct{}{}
-			<-release
+			<-wait
 		}
 		return serverHealth{}, false
 	}
 	h.backend = newReachableBackend(t, core.NativeTarget(""))
+	// Before the harness waits for the blocked refresh, when a check fails first.
+	t.Cleanup(release)
 	h.refreshAsync()
 	<-entered
 	if h.refreshNow() || !h.wins.isOffline() {
 		t.Fatal("newer: not offline")
 	}
-	close(release)
+	release()
 	h.bg.Wait()
 	if !h.wins.isOffline() || h.offlineInfo().Reached {
 		t.Fatalf("offline %v %+v", h.wins.isOffline(), h.offlineInfo())
@@ -435,7 +449,9 @@ func TestOlderWebReadDoesNotOutliveANewerFailure(t *testing.T) {
 	t.Cleanup(func() { onMainThread = origMain })
 	onMainThread = func(func()) {}
 	readWebMode = func(d *desktop, ctx context.Context, b *core.Backend, seq uint64) { d.refreshWebFor(ctx, b, seq) }
-	release := make(chan struct{})
+	wait, release := releaser()
+	// Before the harness waits for the blocked refresh, when a check fails first.
+	t.Cleanup(release)
 	entered := make(chan struct{}, 1)
 	var webReads atomic.Int32
 	origStatus := readWebStatus
@@ -443,7 +459,7 @@ func TestOlderWebReadDoesNotOutliveANewerFailure(t *testing.T) {
 	readWebStatus = func(context.Context, *core.Backend) (core.ServerStatus, error) {
 		if webReads.Add(1) == 1 {
 			entered <- struct{}{}
-			<-release
+			<-wait
 		}
 		return core.ServerStatus{Running: true, Status: "ok", Web: true, URLs: core.ServerURLs{Local: "http://127.0.0.1:7680"}}, nil
 	}
@@ -452,9 +468,41 @@ func TestOlderWebReadDoesNotOutliveANewerFailure(t *testing.T) {
 	if h.refreshNow() || !h.wins.isOffline() {
 		t.Fatal("newer: not offline")
 	}
-	close(release)
+	release()
 	h.bg.Wait()
 	if open, copyLink := h.webLinks(); open != "" || copyLink != "" || h.webItem.Checked() {
 		t.Fatalf("web links %q %q checked %v", open, copyLink, h.webItem.Checked())
+	}
+}
+
+// releaser is a channel a test's stand-in blocks on and the function that
+// closes it, which may run more than once: the test's own release and its
+// cleanup.
+func releaser() (chan struct{}, func()) {
+	ch := make(chan struct{})
+	var once sync.Once
+	return ch, func() { once.Do(func() { close(ch) }) }
+}
+
+// A target change while a connection that reached the old target waits for
+// the menu to show its version: the version watch stays the new target's,
+// so the old target's version is never compared with the new one's.
+func TestVersionWatchStaysTheNewTargets(t *testing.T) {
+	h := newStartingHarness(t, func(context.Context, *core.Backend) (string, error) { return "", nil })
+	h.watch = core.NewVersionWatch(func(context.Context) (string, error) { return "", errors.New("no server") })
+	h.backend = newReachableBackend(t, core.NativeTarget(""))
+	readHealth = func(context.Context, *core.Backend) (serverHealth, bool) {
+		return serverHealth{Version: "2.50.0"}, true
+	}
+	orig := setVersionLabel
+	t.Cleanup(func() { setVersionLabel = orig })
+	setVersionLabel = func(*desktop, string) {
+		// The menu waits for the main thread; the user picks another
+		// target meanwhile.
+		h.useBackend(newReachableBackend(t, core.WSLTarget("Ubuntu")), false)
+	}
+	h.refreshNow()
+	if v := h.watch.Known(); v != "" {
+		t.Fatalf("the new target's watch knows %q", v)
 	}
 }

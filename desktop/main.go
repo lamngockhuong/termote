@@ -686,13 +686,15 @@ func (d *desktop) useBackend(b *core.Backend, reload bool) *core.Backend {
 			log.Printf("windows: some had not closed before the target changed")
 		}
 	}
+	// The version watch is the target's: reset with it, under d.mu, where a
+	// connection's end sets it only while its backend is still the target.
 	d.mu.Lock()
 	old := d.backend
 	d.backend, d.version = b, ""
+	d.watch.Set("")
 	d.mu.Unlock()
 	// The previous target's addresses are never offered for this one.
 	d.setWebLinks(b, "", "")
-	d.watch.Set("")
 	d.proxy.SetBackend(b)
 	// An update of the app waits on one target's server only.
 	d.self.TargetChanged(b.Target.ID)
@@ -1068,8 +1070,15 @@ func (d *desktop) connectionEnded(ctx context.Context, b *core.Backend, seq uint
 		setMainURL(d, to)
 	}
 	d.wins.setOffline(false)
+	// The version and its watch are b's: set under d.mu only while b is
+	// still the target, before the menu's wait for the main thread, so a
+	// target change meanwhile (useBackend resets them under d.mu) keeps
+	// its own.
 	d.mu.Lock()
-	d.version = version
+	if d.backend == b {
+		d.version = version
+		d.watch.Set(version)
+	}
 	d.mu.Unlock()
 	d.applyTitle(d.mainID())
 	// Still under navMu: a newer connection's version is never replaced by
@@ -1078,7 +1087,6 @@ func (d *desktop) connectionEnded(ctx context.Context, b *core.Backend, seq uint
 	if version != "" {
 		setVersionLabel(d, version)
 	}
-	d.watch.Set(version)
 	d.self.SeenOnce(b.Target.ID, version, d.serverVersion)
 	d.navMu.Unlock()
 	return held, true

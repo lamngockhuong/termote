@@ -143,7 +143,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   (the offline page and state, closing the windows Go opened, the menu's version, the version watch, the web mode
   read after it, the startup page's end) runs under `navMu` only while its number is still the current connection to
   that target
-  (`unreached`, `connectionEnded`), and its check writes the offline page's word only then: a connection that is no
+  (`unreached`, `connectionEnded`), and its check writes the offline page's word only then. The version watch is the
+  target's: a target change resets it under `d.mu`, and a connection's end sets it under `d.mu` only while its backend
+  is still the target, before the menu waits for the main thread: a connection that is no
   longer the current one (another target, a retry, the event feed's) changes nothing. A deep link that comes while the
   startup page shows is held (one, the newest) with the target it was resolved for, and loaded instead of `/` only by a
   connection that reached that target, also through the offline page's retry; a link resolved for a target that is no
