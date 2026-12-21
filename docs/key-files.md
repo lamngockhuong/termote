@@ -7,6 +7,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | ------------------------------------------------- | ------------------------------------------------------------------- |
 | `pwa/src/App.tsx`                                 | Main app with gestures, toolbar, settings, sessions                 |
 | `pwa/src/components/keyboard-toolbar.tsx`         | Virtual keyboard for mobile                                         |
+| `pwa/src/hooks/use-ui-debug.ts`                   | UI debug mode: measures, queues and sends to `/debug/ui`            |
+| `pwa/src/components/ui-debug-mark.tsx`            | UI debug mode's mark, menu and on-page numbers                      |
 | `pwa/src/components/settings-modal.tsx`           | Settings dialog: groups in four runs, two of them headed            |
 | `pwa/src/components/settings-card.tsx`            | A titled card of rows, for a group of several parts                 |
 | `pwa/src/components/settings-search.tsx`          | Settings search: the box, rows that match themselves, gates         |
@@ -592,6 +594,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/cli_skills.go`                            | `skills install/uninstall/status`: the embedded skill               |
 | `server/cli_debug.go`                             | `debug profile`: the server's Go profile over the local socket      |
 | `server/debug_profile.go`                         | `/api/mux/debug/profile`: pprof, local socket only                  |
+| `server/client_debug.go`                          | `/api/mux/debug/ui`: a device's UI debug entries, client-debug.log  |
 | `server/skills/orchestrator/SKILL.md`             | Orchestrator skill, copied to the termote-plugins marketplace       |
 | `scripts/termote-plugins.sh`                      | Writes the termote-plugins marketplace at each stable release       |
 | `server/settings_proposal_routes.go`              | `/api/mux/settings/proposal`: CLI posts, every device reads         |

@@ -24,6 +24,8 @@ const REFUSED: Record<string, Handler> = {
   'PUT /alerts/webhook': unsupported,
   'DELETE /alerts/webhook': unsupported,
   'POST /alerts/webhook/test': unsupported,
+  // No UI debug log: the snapshot never offers it (caps.clientDebug)
+  'POST /debug/ui': unsupported,
   'GET /devices': unsupported,
   'POST /devices/pair': unsupported,
   'DELETE /devices/{id}': unsupported,

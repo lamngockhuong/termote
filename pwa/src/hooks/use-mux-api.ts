@@ -147,6 +147,9 @@ export interface MuxSnapshot {
     // The server sends the alerts to an outside destination too
     // (/alerts/webhook); a client that may change it only.
     alertWebhook?: boolean
+    // The server writes this device's UI debug measurements to its log
+    // (/debug/ui): a native server, a client that may write.
+    clientDebug?: boolean
     // Claude Code can be started in a pane that shows only its shell
     // (/agent/start): Herdr 0.8.2 or later.
     agentStart?: boolean

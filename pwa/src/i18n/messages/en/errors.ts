@@ -464,4 +464,9 @@ export default {
     'The base branch could not be fetched from GitHub',
   'errors.base_fetch_config':
     "The repository's own git config sets http options or rewrites the URL: Termote fetches nothing there",
+  'errors.client_debug_unavailable':
+    'This server does not take UI debug measurements (a container, or no log directory)',
+  'errors.rate_limited': 'Too many requests. Try again shortly',
+  'errors.bad_ui_debug': 'The server refused a UI debug measurement',
+  'errors.ui_debug_write_failed': 'The server could not write its UI debug log',
 } as const
