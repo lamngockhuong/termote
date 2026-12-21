@@ -752,15 +752,21 @@ func setMuxUpdateVersionWait(t *testing.T, d time.Duration) {
 
 // A command still running at muxUpdateVersionWait is ended with what it
 // printed and an error; on Windows that error is "exit status 1"
-// (TerminateProcess), the failure a slow sh exit gave the test above.
+// (TerminateProcess), the failure a slow sh exit gave the test above. The
+// wait holds even when a child of the command keeps stdout open: Git for
+// Windows' bin/sh.exe is a launcher whose bash outlives it, and sh may run
+// sleep as its child.
 func TestMuxOutputDeadline(t *testing.T) {
 	sh, err := muxLookPath("sh")
 	if err != nil {
 		t.Skip("no sh")
 	}
 	setMuxUpdateVersionWait(t, 300*time.Millisecond)
-	// A builtin loop, so no child of sh keeps stdout open after it is ended.
-	out, err := muxOutput(context.Background(), sh, "-c", "echo tmux 3.6a; while :; do :; done")
+	start := time.Now()
+	out, err := muxOutput(context.Background(), sh, "-c", "echo tmux 3.6a; sleep 10")
+	if took := time.Since(start); took > 5*time.Second {
+		t.Errorf("muxOutput took %v past a 300ms wait", took)
+	}
 	if err == nil {
 		t.Fatal("a command past the wait was not ended")
 	}

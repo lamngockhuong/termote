@@ -44,6 +44,11 @@ const (
 // lower it to check the bound.
 var muxUpdateVersionWait = 5 * time.Second
 
+// muxOutputWaitDelay is how long muxOutput still reads stdout after the wait
+// ended the command: a child that outlives it (a launcher's or a shim's)
+// would otherwise keep the pipe open, and the read, past the wait.
+const muxOutputWaitDelay = time.Second
+
 // muxUpdater finds, checks and builds the update of the server's backend.
 type muxUpdater struct {
 	backend string
@@ -123,6 +128,7 @@ func muxOutput(ctx context.Context, bin string, args ...string) ([]byte, error) 
 	ctx, cancel := context.WithTimeout(ctx, muxUpdateVersionWait)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.WaitDelay = muxOutputWaitDelay
 	var out strings.Builder
 	cmd.Stdout = &cappedWriter{w: &out, n: 4 << 10}
 	err := cmd.Run()

@@ -1123,8 +1123,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   `/sbin/apk info --who-owns`: fixed absolute paths, argv only, 5 s each); a prefix or an install dir
   is compared as written and with its symlinks resolved (Fedora Atomic's `/home` is `/var/home`);
   a container is `container`
-  with nothing to run. Its version comes from `<bin> -V`/`--version` (5 s, 4 KiB, a strict pattern,
-  else none); the running tmux server's from `display-message -p '#{version}'`, Herdr's from its
+  with nothing to run. Its version comes from `<bin> -V`/`--version` (5 s, then at most 1 s more for a
+  child that keeps its output open, 4 KiB, a strict pattern, else none); the running tmux server's from `display-message -p '#{version}'`, Herdr's from its
   last ping; a binary newer than its server says to restart it, which Termote never does. The newer
   version is read only when the route is asked, never at start, from fixed sources with no cookie
   or credential, 10 s and 1 MiB each, not cut short by the page leaving (a cancelled read would be
