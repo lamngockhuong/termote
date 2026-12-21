@@ -3,10 +3,12 @@ import { followOverview } from './use-agent-overview'
 import {
   createPRTrigger,
   deletePRTrigger,
+  dismissLegacyPRTriggers,
   fetchPRTriggers,
   type PRTrigger,
   type PRTriggerInput,
   RequestError,
+  type ScheduleList,
   updatePRTrigger,
 } from './use-mux-api'
 
@@ -20,6 +22,10 @@ export interface PRTriggersState {
   readOnly: boolean
   // This browser may save a trigger (signed in to this server)
   canGrant: boolean
+  // Triggers of the older review kind were dropped, not yet dismissed
+  legacyDropped: boolean
+  // Termote's preamble for a trigger's jobs (shown read only)
+  preamble?: ScheduleList['preamble']
   loaded: boolean
   // The last read failed; the triggers are the last ones read
   error: boolean
@@ -33,6 +39,7 @@ const INITIAL: PRTriggersState = {
   triggers: [],
   readOnly: false,
   canGrant: false,
+  legacyDropped: false,
   loaded: false,
   error: false,
   unavailable: false,
@@ -179,6 +186,7 @@ export function prTriggerInput(
     title: t.title,
     workspace: '',
     authors: t.authors.map((a) => a.login),
+    base: t.base,
     drafts: t.drafts,
     rereview: t.rereview,
     quietMinutes: t.quietMinutes,
@@ -187,7 +195,8 @@ export function prTriggerInput(
     run: {
       kind: t.run.kind,
       ...(t.run.mode && { mode: t.run.mode }),
-      postReview: t.run.postReview === 'post' ? 'post' : 'draft',
+      ...(t.run.branch && { branch: t.run.branch, base: t.base }),
+      setup: t.run.setup === 'full' ? 'full' : 'none',
     },
     enabled,
   }
@@ -210,6 +219,14 @@ export function removePRTrigger(trigger: PRTrigger): Promise<void> {
     readSeq++
     set({ triggers: state.triggers.filter((t) => t.id !== trigger.id) })
   })
+}
+
+// Dismisses the note that triggers of the older kind were dropped: gone on
+// every device, since the server keeps it. Throws RequestError.
+export async function dismissLegacyTriggers(): Promise<void> {
+  await dismissLegacyPRTriggers()
+  readSeq++
+  set({ legacyDropped: false })
 }
 
 // Forgets what was read (tests).

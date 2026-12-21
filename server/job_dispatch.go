@@ -122,9 +122,6 @@ type jobLease struct {
 	Tree      string `json:"tree,omitempty"`
 	TreeGroup string `json:"treeGroup,omitempty"`
 	TreeMade  bool   `json:"treeMade,omitempty"`
-	// PRTree: the worktree is a pull request review's (job_dispatch_pr.go),
-	// removed with the server's own git.
-	PRTree bool `json:"prTree,omitempty"`
 	// Tab, Pane: the tab it opened and its pane; Dir: the folder that pane
 	// opened in. A pane or workspace id alone names nothing for sure later:
 	// tmux numbers them again from 0 once its server starts again.
@@ -671,15 +668,7 @@ func (a *agentAPI) dispatchJob(ctx context.Context, j job) {
 		return
 	}
 	log.Printf("dispatch %s: %v", j.ID, err)
-	if code == prMovedCode && ctx.Err() == nil {
-		// Recorded on the trigger before the failure: a stop between the
-		// two still has the round made again (redoPRRound).
-		a.redoPRRound(j)
-	}
 	a.failDispatch(ctx, j.ID, code)
-	if code == prMovedCode && ctx.Err() == nil {
-		a.abandonPRRound(j, "the pull request moved before its review started", prMovedCode)
-	}
 }
 
 func runModeName(m string) string {
@@ -706,15 +695,16 @@ func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (str
 	}
 	var tree *jobTree
 	var p snapPane
-	if j.Run.PR != nil {
-		if tree, p, err = a.dispatchPRWorktree(ctx, j, self); err != nil {
-			if errors.Is(err, errPRHeadMoved) {
-				return prMovedCode, err
+	if j.Run.Worktree != nil {
+		base := j.Run.Worktree.Base
+		if triggerJob(j) {
+			// From the base as the repository's GitHub remote has it now:
+			// a failed fetch is a failed start, as a failed worktree is.
+			if base, err = a.fetchTriggerBase(ctx, j); err != nil {
+				return codeOr(err, errBaseFetchFailed.code), err
 			}
-			return prFetchErrorCode(err), err
 		}
-	} else if j.Run.Worktree != nil {
-		tree, p, err = a.dispatchWorktree(ctx, j, g, self)
+		tree, p, err = a.dispatchWorktree(ctx, j, g, base, self)
 		if err != nil {
 			return "worktree", err
 		}
@@ -729,7 +719,7 @@ func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (str
 		return "ended", errors.New("the job's start was ended")
 	}
 	// Its approval may have ended meanwhile (a trigger or schedule turned
-	// off, changed or removed while the pull request was fetched): no agent
+	// off, changed or removed while the base was fetched): no agent
 	// starts, and what the lease made is undone.
 	if err := a.stillApproved(j.ID); err != nil {
 		return unapprovedCode, err
@@ -922,15 +912,16 @@ func (a *agentAPI) awaitPane(ctx context.Context, match func(snapPane) bool, dir
 	}
 }
 
-// dispatchWorktree makes the worktree j's run names, runs its setup when
-// the run says full, and returns it with its first pane. A job with a
-// worktree already is never dispatched (checkRunStartable): an approval
-// covers the run's worktree, not one bound to the job later.
-func (a *agentAPI) dispatchWorktree(ctx context.Context, j job, g Group, self askClaim) (*jobTree, snapPane, error) {
+// dispatchWorktree makes the worktree j's run names, from base (the run's,
+// or a trigger's fetched base), runs its setup when the run says full, and
+// returns it with its first pane. A job with a worktree already is never
+// dispatched (checkRunStartable): an approval covers the run's worktree,
+// not one bound to the job later.
+func (a *agentAPI) dispatchWorktree(ctx context.Context, j job, g Group, base string, self askClaim) (*jobTree, snapPane, error) {
 	if a.wm == nil || !a.m.Caps().Worktrees {
 		return nil, snapPane{}, errWorktreeUnsupported
 	}
-	branch, base := j.Run.Worktree.Branch, j.Run.Worktree.Base
+	branch := j.Run.Worktree.Branch
 	if !validBranchName(branch) || !validBase(base) {
 		return nil, snapPane{}, errWorktreeName
 	}
@@ -968,6 +959,9 @@ func (a *agentAPI) dispatchWorktree(ctx context.Context, j job, g Group, self as
 	}
 	if err == nil && jobDirTooWide(wt.Path, a.home) {
 		err = errors.New("the worktree is at or above the home directory")
+	}
+	if err == nil && triggerJob(j) {
+		err = a.untrackTriggerBranch(ctx, j, branch)
 	}
 	var setupRuns bool
 	if err == nil && j.Run.Setup != runSetupNone && a.setup != nil {
@@ -1115,9 +1109,6 @@ func (a *agentAPI) undoLease(ctx context.Context, l jobLease) int {
 			log.Printf("dispatch: close tab %s: %v", tab.ID, err)
 			return undoUnknown
 		}
-	}
-	if l.TreeMade && l.PRTree {
-		return a.undoPRTree(uctx, snap, l)
 	}
 	if !l.TreeMade || a.wm == nil {
 		return undoDone

@@ -543,7 +543,9 @@ var (
 // target works out where j's pull requests are asked: from its worktree
 // while the folder is there, else from what was kept; for a job without a
 // worktree, from its agent's folder the first time, then from what was
-// kept. errCIWait: nothing known yet (the agent's folder is not read yet).
+// kept; for a job with neither, only its pinned pull requests, from its
+// repository's main checkout. errCIWait: nothing known yet (the agent's
+// folder is not read yet).
 func (p *ciPoller) target(ctx context.Context, j job) (ciTarget, error) {
 	var dir, branch string
 	switch {
@@ -565,10 +567,19 @@ func (p *ciPoller) target(ctx context.Context, j job) (ciTarget, error) {
 		}
 		dir = live.Dir
 	default:
-		if j.CI != nil && len(j.CI.Pins) > 0 {
+		if j.CI == nil || len(j.CI.Pins) == 0 {
+			return ciTarget{}, errCIWait
+		}
+		if j.Repo == "" {
 			return ciTarget{}, errNoRepo
 		}
-		return ciTarget{}, errCIWait
+		// Pull requests pinned to a job not started yet (a trigger's): read
+		// by number from its repository's, no branch of its own to list.
+		repo, err := p.issueRepo(ctx, j.Repo)
+		if err != nil {
+			return ciTarget{}, err
+		}
+		return ciTarget{repo: repo, push: repo}, nil
 	}
 	t := ciTarget{branch: branch}
 	if dir != "" {

@@ -310,9 +310,9 @@ default sandbox cannot reach Termote) put the question in the final summary, so 
 (`schedule propose`): propose one only when the user asks for a recurring job; it runs only once the user
 saved it in the PWA, each run's job titled with its date and time and, when the schedule names a
 worktree branch, that branch suffixed with it. A pull request trigger, which the user sets up in the PWA only
-(there is no command for one), makes a review job `Review #<n>` for each new pull request of the authors it
-names, and `Review #<n> (round k)` when they push again; Termote starts it in a detached worktree of that
-commit, never yours to start, finish early or reuse for other work. A job a schedule or a trigger made is
+(there is no command for one), makes a job `<title> · PR #<n>` from its template for each new pull request
+of the authors it names into its base branch, and `<title> · PR #<n> (round k)` when they push again; Termote
+starts it like any approved job, never yours to start, finish early or reuse for other work. A job a schedule or a trigger made is
 yours to set to `review` once you read its last turn, and to `job finish` after the user's yes, as one you
 made; from the pane of the agent of such a job not finished, `job finish` refuses them all
 (`finish_from_job_agent`): the orchestrator or the user finishes it. At the start of a session, after each job reaches `review` and after

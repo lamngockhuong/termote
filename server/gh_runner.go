@@ -112,8 +112,6 @@ type ghRunner struct {
 	now  func() time.Time
 	sem  chan struct{}
 	same *ttlCache[[]byte]
-	// posting: one review posted at a time, its duplicate check with it.
-	posting sync.Mutex
 
 	mu       sync.Mutex
 	bin      string
@@ -232,12 +230,6 @@ func (g *ghRunner) run(ctx context.Context, args ...string) ([]byte, error) {
 func (g *ghRunner) runAs(ctx context.Context, search bool, args ...string) ([]byte, error) {
 	key := strings.Join(args, "\x00")
 	return g.same.do(key, func() ([]byte, error) { return g.exec(ctx, search, args) })
-}
-
-// runFresh is run without sharing another call's answer: what must see
-// GitHub as it is now (a write just made).
-func (g *ghRunner) runFresh(ctx context.Context, args ...string) ([]byte, error) {
-	return g.exec(ctx, false, args)
 }
 
 // exec runs gh once with args, under the runner's budget and limits.

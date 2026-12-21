@@ -20,8 +20,8 @@ func TestParseRunInput(t *testing.T) {
 		run.Worktree.Branch != "feat/x" || run.Worktree.Base != "main" || run.Approval != nil {
 		t.Fatalf("full = %+v %v", run, err)
 	}
-	run, _, err = parseRunInput(json.RawMessage(`{"kind":"codex","mode":"bypass","setup":"none","postReview":"draft"}`))
-	if err != nil || run.Mode != "bypass" || run.Setup != runSetupNone || run.PostReview != "draft" || run.Worktree != nil {
+	run, _, err = parseRunInput(json.RawMessage(`{"kind":"codex","mode":"bypass","setup":"none"}`))
+	if err != nil || run.Mode != "bypass" || run.Setup != runSetupNone || run.Worktree != nil {
 		t.Fatalf("codex = %+v %v", run, err)
 	}
 	for _, bad := range []string{
@@ -30,7 +30,7 @@ func TestParseRunInput(t *testing.T) {
 		`{"kind":"claude","mode":"--yolo"}`,
 		`{"kind":"opencode","mode":"bypass"}`,
 		`{"kind":"claude","setup":"some"}`,
-		`{"kind":"claude","postReview":"maybe"}`,
+		`{"kind":"claude","postReview":"draft"}`,
 		`{"kind":"claude","base":"main"}`,
 		`{"kind":"claude","branch":"-x"}`,
 		`{"kind":"claude","branch":"ok","base":"bad..ref"}`,
@@ -82,17 +82,21 @@ func TestRunDigest(t *testing.T) {
 	if d == "" || d != runDigest(base()) {
 		t.Fatal("not stable")
 	}
+	// The same digest as before the review kind of trigger went: approvals
+	// made then still hold.
+	if d != "78e5b8981d41364d00387a12162ee9501281ec574fd0b22fc8d1511fec63be9a" {
+		t.Errorf("digest %s changed", d)
+	}
 	for name, change := range map[string]func(*job){
-		"repo":       func(j *job) { j.Repo = "/src/web" },
-		"prompt":     func(j *job) { j.Prompt = "fix that" },
-		"issue":      func(j *job) { j.Issue = &jobIssue{Repo: "github.com/o/r", Number: 1} },
-		"kind":       func(j *job) { j.Run.Kind = "codex" },
-		"mode":       func(j *job) { j.Run.Mode = "bypass" },
-		"branch":     func(j *job) { j.Run.Worktree.Branch = "c" },
-		"base":       func(j *job) { j.Run.Worktree.Base = "dev" },
-		"no tree":    func(j *job) { j.Run.Worktree = nil },
-		"setup":      func(j *job) { j.Run.Setup = runSetupNone },
-		"postReview": func(j *job) { j.Run.PostReview = "post" },
+		"repo":    func(j *job) { j.Repo = "/src/web" },
+		"prompt":  func(j *job) { j.Prompt = "fix that" },
+		"issue":   func(j *job) { j.Issue = &jobIssue{Repo: "github.com/o/r", Number: 1} },
+		"kind":    func(j *job) { j.Run.Kind = "codex" },
+		"mode":    func(j *job) { j.Run.Mode = "bypass" },
+		"branch":  func(j *job) { j.Run.Worktree.Branch = "c" },
+		"base":    func(j *job) { j.Run.Worktree.Base = "dev" },
+		"no tree": func(j *job) { j.Run.Worktree = nil },
+		"setup":   func(j *job) { j.Run.Setup = runSetupNone },
 	} {
 		j := base()
 		change(&j)

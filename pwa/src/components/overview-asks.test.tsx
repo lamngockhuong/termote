@@ -485,59 +485,6 @@ describe('OverviewAsks', () => {
     })
   })
 
-  it('says whether Termote posted an approved draft review on its pull request', async () => {
-    await show([
-      ask('Q1', { kind: 'review', files: ['TERMOTE_REVIEW.md'] }),
-      ask('Q2', { kind: 'review', files: ['TERMOTE_REVIEW.md'] }),
-    ])
-    api.answerAsk.mockResolvedValueOnce({
-      ask: ask('Q1', { state: 'answered', choice: 1 }),
-      queued: false,
-      recorded: true,
-      delivered: true,
-      reviewPost: 'posted',
-    })
-    await act(async () => {
-      fireEvent.click(
-        within(card('Q1')).getByRole('button', { name: 'Approve' }),
-      )
-    })
-    expect(
-      within(region()).getByText(
-        'Termote posted the review as a comment on the pull request',
-      ),
-    ).toHaveAttribute('role', 'status')
-    // Not posted: nothing recorded, the question open to approve again
-    api.answerAsk.mockRejectedValueOnce(
-      new RequestError(502, 'review_not_posted', 'x', {
-        reason: 'ci_gh_missing',
-      }),
-    )
-    await act(async () => {
-      fireEvent.click(
-        within(card('Q2')).getByRole('button', { name: 'Approve' }),
-      )
-    })
-    expect(card('Q2')).toHaveTextContent(
-      'Termote did not post the review on the pull request: gh, the GitHub CLI, is not installed on the server',
-    )
-    expect(
-      within(card('Q2')).getByRole('button', { name: 'Approve' }),
-    ).toBeEnabled()
-    // Without a reason it still says so
-    api.answerAsk.mockRejectedValueOnce(
-      new RequestError(502, 'review_not_posted', 'x'),
-    )
-    await act(async () => {
-      fireEvent.click(
-        within(card('Q2')).getByRole('button', { name: 'Approve' }),
-      )
-    })
-    expect(card('Q2')).toHaveTextContent(
-      'Termote did not post the review on the pull request',
-    )
-  })
-
   it('says only a signed-in browser answers a review, its files still readable', async () => {
     api.fetchAskFile.mockResolvedValue({ kind: 'text', text: 'body', size: 4 })
     await show([ask('Q1', { kind: 'review', files: ['a.txt'] }), ask('Q2')], {

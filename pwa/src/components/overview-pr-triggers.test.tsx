@@ -13,12 +13,14 @@ const store = vi.hoisted(() => ({
   state: {} as PRTriggersState,
   enable: vi.fn(),
   remove: vi.fn(),
+  dismiss: vi.fn(),
   sheet: [] as unknown[],
 }))
 vi.mock('../hooks/use-pr-triggers', () => ({
   usePRTriggers: () => store.state,
   enablePRTrigger: (...a: unknown[]) => store.enable(...a),
   removePRTrigger: (...a: unknown[]) => store.remove(...a),
+  dismissLegacyTriggers: () => store.dismiss(),
 }))
 vi.mock('./pr-trigger-edit-sheet', async (orig) => ({
   ...(await orig<typeof import('./pr-trigger-edit-sheet')>()),
@@ -54,12 +56,13 @@ const trigger = (over: Partial<PRTrigger> = {}): PRTrigger => ({
     { id: 101, login: 'alice' },
     { id: 102, login: 'dependabot', bot: true },
   ],
+  base: 'main',
   drafts: false,
   rereview: true,
   quietMinutes: 10,
   maxRounds: 5,
   prompt: 'Review it',
-  run: { kind: 'claude', setup: 'none', postReview: 'draft' },
+  run: { kind: 'claude', setup: 'none' },
   enabled: true,
   approved: true,
   lastPoll: '2026-12-19T02:00:00Z',
@@ -74,6 +77,7 @@ function loaded(over: Partial<PRTriggersState> = {}): PRTriggersState {
     triggers: [trigger()],
     readOnly: false,
     canGrant: true,
+    legacyDropped: false,
     loaded: true,
     error: false,
     unavailable: false,
@@ -106,6 +110,7 @@ beforeEach(() => {
   store.sheet = []
   store.enable.mockReset()
   store.remove.mockReset()
+  store.dismiss.mockReset()
   HTMLDialogElement.prototype.showModal = vi.fn(function (
     this: HTMLDialogElement,
   ) {
@@ -138,7 +143,14 @@ describe('OverviewPRTriggers', () => {
     show({
       triggers: [
         trigger({
-          run: { kind: 'codex', mode: 'read-only', postReview: 'post' },
+          base: 'release/2',
+          run: {
+            kind: 'codex',
+            mode: 'read-only',
+            branch: 'review',
+            base: 'release/2',
+            setup: 'none',
+          },
         }),
       ],
     })
@@ -146,7 +158,7 @@ describe('OverviewPRTriggers', () => {
     expect(row).toHaveTextContent('acme-api · github.com/acme/api')
     expect(row).toHaveTextContent('Authors: @alice, @dependabot')
     expect(row).toHaveTextContent(
-      `Codex, mode read-only · ${t('jobs.prTriggers.postAgent')}`,
+      'Into release/2 · Codex, mode read-only · review',
     )
     expect(row).toHaveTextContent(
       t('jobs.prTriggers.lastPoll', {
@@ -155,7 +167,7 @@ describe('OverviewPRTriggers', () => {
     )
     expect(
       within(row).getByRole('switch', {
-        name: 'Review the pull requests of Team reviews',
+        name: 'Add jobs for the pull requests of Team reviews',
       }),
     ).toBeChecked()
   })
@@ -184,8 +196,9 @@ describe('OverviewPRTriggers', () => {
     const row = item('Team reviews')
     expect(row).toHaveTextContent(t('jobs.prTriggers.off'))
     expect(row).not.toHaveTextContent('github.com')
-    // No postReview read: a draft, the server's default
-    expect(row).toHaveTextContent(t('jobs.prTriggers.postDraft'))
+    // In a tab: no branch named
+    expect(row).toHaveTextContent('Into main · Claude Code, mode auto')
+    expect(row).not.toHaveTextContent('mode auto ·')
     expect(row).toHaveTextContent(
       t('jobs.prTriggers.repoClosed', { repo: 'acme-api' }),
     )
@@ -247,7 +260,7 @@ describe('OverviewPRTriggers', () => {
       ],
     })
     const list = screen.getByRole('list', {
-      name: 'Pull requests reviewed by Team reviews',
+      name: 'Pull requests Team reviews added jobs for',
     })
     const prs = within(list).getAllByRole('listitem')
     expect(prs[0]).toHaveTextContent(
@@ -321,7 +334,7 @@ describe('OverviewPRTriggers', () => {
   })
 
   it('opens the editor on a new trigger and on one listed', () => {
-    show()
+    show({ preamble: { text: 'No one is at the screen.', v: 1, system: [] } })
     fireEvent.click(
       screen.getByRole('button', { name: t('jobs.prTriggers.new') }),
     )
@@ -329,6 +342,7 @@ describe('OverviewPRTriggers', () => {
       trigger: null,
       canGrant: true,
       readOnly: false,
+      preamble: { text: 'No one is at the screen.', v: 1, system: [] },
     })
     fireEvent.click(screen.getByRole('button', { name: 'sheet-stub' }))
     expect(screen.queryByRole('button', { name: 'sheet-stub' })).toBeNull()
@@ -381,5 +395,37 @@ describe('OverviewPRTriggers', () => {
     expect(
       screen.getByRole('button', { name: 'Edit Team reviews' }),
     ).toBeEnabled()
+  })
+
+  it('says triggers of the older kind were dropped until dismissed, and why a dismissal failed', async () => {
+    store.dismiss
+      .mockRejectedValueOnce(new RequestError(403, 'view_only', 'x'))
+      .mockResolvedValueOnce(undefined)
+    show({ legacyDropped: true })
+    expect(
+      screen.getByText(t('jobs.prTriggers.legacyDropped')),
+    ).toBeInTheDocument()
+    const dismiss = screen.getByRole('button', {
+      name: t('jobs.prTriggers.legacyDismiss'),
+    })
+    fireEvent.click(dismiss)
+    await act(async () => {})
+    expect(store.dismiss).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('alert')).toHaveTextContent(t('errors.view_only'))
+    fireEvent.click(dismiss)
+    await act(async () => {})
+    expect(store.dismiss).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('alert')).toBeNull()
+    // Read only: the note stays, without the button
+    cleanup()
+    show({ legacyDropped: true, readOnly: true })
+    expect(
+      screen.getByText(t('jobs.prTriggers.legacyDropped')),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', {
+        name: t('jobs.prTriggers.legacyDismiss'),
+      }),
+    ).toBeNull()
   })
 })

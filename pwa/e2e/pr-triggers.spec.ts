@@ -11,9 +11,9 @@ import { deviceId, makeCode, pairStranger } from './pairing'
 // whose origin is on github.com, opened as a tmux session of its own.
 // Saving a trigger approves it, which only a browser signed in to the server
 // may do: this runs against CI's server with sign-in (TERMOTE_E2E_AUTH=1),
-// from a paired full device. Automation is off there, so a review job is
-// made and waits; nothing is fetched and no agent starts. It never reaches
-// GitHub.
+// from a paired full device. Automation is off there, so the job is made
+// from the trigger's template and waits; no base is fetched and no agent
+// starts. It never reaches GitHub.
 const socket = process.env.TMUX_SOCKET
 const ghDir = process.env.TERMOTE_E2E_GH_DIR ?? ''
 const tag = `${Date.now()}`
@@ -21,25 +21,27 @@ const SESSION = `e2e-prs-${tag}`
 const TITLE = `e2e reviews ${tag}`
 const DEVICE = `e2e-prs-${tag}`
 const GH_REPO = 'github.com/e2e/prs'
+const PROMPT = 'Review {url} at {head7} into {base} by {author}, round {round}'
 
 const tmux = (...args: string[]) =>
   execFileSync('tmux', ['-S', socket as string, ...args], {
     encoding: 'utf-8',
   })
 
-const git = (cwd: string, ...args: string[]) =>
-  execFileSync('git', args, { cwd, encoding: 'utf-8' })
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf-8' })
 
 // What the server's --jq filters print (the stand-in applies none): an
-// account, and an open pull request
+// account, and an open pull request into base
 const ALICE = { id: 101, login: 'alice', type: 'User' }
-const pull = (number: number, userId: number, created: string) => ({
+const pull = (number: number, userId: number, login: string, created: string, base = 'main') => ({
   number,
   draft: false,
   created_at: created,
   head_sha: String(number).repeat(40).slice(0, 40),
   head_repo: 'e2e/prs',
+  base,
   user_id: userId,
+  user_login: login,
   user_type: 'User',
 })
 
@@ -83,7 +85,7 @@ test.describe('a pull request trigger', () => {
     const headers = { 'Content-Type': 'application/json' }
     const list = await (await api.get('/api/mux/jobs?all=1')).json()
     for (const j of list.jobs ?? []) {
-      if (j.run?.pr?.repo !== GH_REPO) continue
+      if (!j.title?.startsWith(TITLE)) continue
       await api.delete(`/api/mux/jobs/${j.id}?updated=${encodeURIComponent(j.updated)}`, { headers })
     }
     const triggers = await (await api.get('/api/mux/pr-triggers')).json()
@@ -100,7 +102,7 @@ test.describe('a pull request trigger', () => {
     for (const f of ['signed-in', 'user-alice.json', 'pulls.json']) rmSync(path.join(ghDir, f), { force: true })
   })
 
-  test("adds a review job for an allowlisted author's new pull request, none for another's", async ({
+  test("adds a job from its template for an allowlisted author's new pull request into its base, none for others", async ({
     browser,
     baseURL,
     request,
@@ -126,7 +128,7 @@ test.describe('a pull request trigger', () => {
       await expect(page.getByRole('region', { name: 'Agents' })).toBeVisible({ timeout: 15_000 })
       await page.getByRole('tab', { name: /^Plan/ }).click()
       const plan = page.getByRole('region', { name: 'Plan' })
-      const section = page.getByRole('region', { name: 'Pull request reviews' })
+      const section = page.getByRole('region', { name: 'Pull request triggers' })
       await expect(section).toBeVisible({ timeout: 15_000 })
 
       await section.getByRole('button', { name: 'New trigger' }).click()
@@ -134,24 +136,45 @@ test.describe('a pull request trigger', () => {
       await form.getByLabel('Title').fill(TITLE)
       await form.getByRole('combobox', { name: 'Workspace' }).selectOption({ label: SESSION })
       await form.getByLabel('Authors').fill('@alice')
-      // Whatever the mode, the sheet says the author's code runs
-      await expect(form.getByTestId('pr-trigger-risk')).toContainText('runs it when it runs the tests or a build')
+      // The base: the default branch of the workspace's GitHub repository
+      await expect(form.getByLabel('Base branch')).toHaveValue('main', { timeout: 30_000 })
+      // A variable it does not have blocks the save
+      const prompt = form.getByRole('textbox', { name: 'Prompt' })
+      await prompt.fill('Review {title}')
+      await expect(form.getByRole('alert')).toContainText('names a variable a trigger does not have')
+      await expect(form.getByRole('button', { name: 'Save and approve' })).toBeDisabled()
+      await prompt.fill(PROMPT)
+      await expect(form.getByRole('region', { name: 'Preview, for pull request #42' })).toContainText(
+        'Review https://github.com/octo-org/app/pull/42 at 3f9c2a1 into main by octocat, round 1',
+      )
+      await form.getByLabel('Worktree branch (optional)').fill('review')
+      await expect(form.getByText(/review-pr42-r1-a1b2c3/)).toBeVisible()
+      // The setup is off unless asked for
+      await expect(form.getByLabel('Run the worktree setup')).not.toBeChecked()
+      // Whatever the mode, the sheet says what the agent reads and may run
+      await expect(form.getByTestId('pr-trigger-risk')).toContainText("it runs the author's code")
       await expect(form.getByRole('option', { name: 'Bypass permissions' })).toHaveCount(0)
       await form.getByRole('button', { name: 'Save and approve' }).click()
       await expect(form).toHaveCount(0, { timeout: 60_000 })
 
       const row = section.getByRole('listitem').filter({ hasText: TITLE })
       await expect(row).toContainText('Authors: @alice')
+      await expect(row).toContainText('Into main')
       // Its first read finds no pull request; the repository is read from
       // the workspace's origin
       await expect(row).toContainText(GH_REPO, { timeout: 60_000 })
 
-      // Opened after the trigger was saved: new to it. #7 by alice, #8 by
-      // someone the trigger does not take
+      // Opened after the trigger was saved: new to it. #7 by alice into
+      // main, #8 by someone the trigger does not take, #9 by alice into
+      // another branch
       const created = new Date(Date.now() + 60_000).toISOString().replace(/\.\d+Z$/, 'Z')
       writeFileSync(
         path.join(ghDir, 'pulls.json'),
-        JSON.stringify([pull(8, 202, created), pull(7, ALICE.id, created)]),
+        JSON.stringify([
+          pull(9, ALICE.id, 'alice', created, 'dev'),
+          pull(8, 202, 'mallory', created),
+          pull(7, ALICE.id, 'alice', created),
+        ]),
       )
       // Saving it again has the server read its pull requests at once
       await row.getByRole('button', { name: `Edit ${TITLE}` }).click()
@@ -159,20 +182,26 @@ test.describe('a pull request trigger', () => {
       await edit.getByRole('button', { name: 'Save and approve' }).click()
       await expect(edit).toHaveCount(0, { timeout: 60_000 })
 
-      const reviewed = row.getByRole('list', { name: `Pull requests reviewed by ${TITLE}` })
-      await expect(reviewed.getByRole('button', { name: 'Review #7' })).toBeVisible({ timeout: 60_000 })
-      await expect(reviewed).not.toContainText('#8')
+      const job = `${TITLE} · PR #7`
+      const made = row.getByRole('list', { name: `Pull requests ${TITLE} added jobs for` })
+      await expect(made.getByRole('button', { name: job })).toBeVisible({ timeout: 60_000 })
+      await expect(made).not.toContainText('#8')
+      await expect(made).not.toContainText('#9')
 
-      const card = plan.getByRole('article', { name: 'Review #7' })
+      const card = plan.getByRole('article', { name: job })
       await expect(card).toBeVisible({ timeout: 30_000 })
-      await expect(plan.getByRole('article', { name: 'Review #8' })).toHaveCount(0)
-      await card.getByRole('button', { name: 'Review #7' }).click()
-      const panel = page
-        .getByRole('complementary', { name: 'Review #7' })
-        .or(page.getByRole('dialog', { name: 'Review #7' }))
+      await expect(plan.getByRole('article', { name: `${TITLE} · PR #8` })).toHaveCount(0)
+      await expect(plan.getByRole('article', { name: `${TITLE} · PR #9` })).toHaveCount(0)
+      await card.getByRole('button', { name: job }).click()
+      const panel = page.getByRole('complementary', { name: job }).or(page.getByRole('dialog', { name: job }))
       const run = panel.getByRole('region', { name: 'Run on its own' })
-      await expect(run).toContainText(`Reviews pull request #7 of ${GH_REPO} at`)
-      await expect(run).toContainText('a draft Termote posts once you approve it')
+      // The prompt filled in, the branch named for the pull request, the
+      // round and the job, made from the trigger's base
+      await expect(run).toContainText(`Review https://${GH_REPO}/pull/7 at 7777777 into main by alice, round 1`)
+      await expect(run).toContainText(/review-pr7-r1-[0-9a-f]{6}/)
+      await expect(run).toContainText('from main')
+      await expect(run).toContainText('without the worktree setup')
+      await expect(run).not.toContainText('Reviews pull request')
       // Approved by the trigger; Automation is off, so it waits
       await expect(run.getByRole('status')).toContainText('Approved')
       expect(violations.flat(), 'Content-Security-Policy violations').toEqual([])

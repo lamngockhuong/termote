@@ -7,6 +7,7 @@ const api = vi.hoisted(() => ({
   createPRTrigger: vi.fn(),
   updatePRTrigger: vi.fn(),
   deletePRTrigger: vi.fn(),
+  dismissLegacyPRTriggers: vi.fn(),
   follow: vi.fn(),
   stop: vi.fn(),
 }))
@@ -16,6 +17,7 @@ vi.mock('./use-mux-api', async (orig) => ({
   createPRTrigger: (i: unknown) => api.createPRTrigger(i),
   updatePRTrigger: (id: string, i: unknown) => api.updatePRTrigger(id, i),
   deletePRTrigger: (id: string, u: string) => api.deletePRTrigger(id, u),
+  dismissLegacyPRTriggers: () => api.dismissLegacyPRTriggers(),
 }))
 vi.mock('./use-agent-overview', () => ({
   followOverview: (read: () => Promise<void>) => {
@@ -26,6 +28,7 @@ vi.mock('./use-agent-overview', () => ({
 
 import { RequestError } from './use-mux-api'
 import {
+  dismissLegacyTriggers,
   enablePRTrigger,
   PR_TRIGGERS_POLL,
   prTriggerById,
@@ -43,12 +46,13 @@ const TRIGGER: PRTrigger = {
   repoLabel: 'api',
   workspace: '$1',
   authors: [{ id: 101, login: 'alice' }],
+  base: 'main',
   drafts: true,
   rereview: false,
   quietMinutes: 15,
   maxRounds: 3,
   prompt: 'Review it',
-  run: { kind: 'claude', mode: 'plan', setup: 'none', postReview: 'post' },
+  run: { kind: 'claude', mode: 'plan', branch: 'review', setup: 'full' },
   enabled: true,
   approved: true,
   prs: [],
@@ -60,6 +64,7 @@ const LIST: PRTriggerList = {
   triggers: [TRIGGER],
   readOnly: false,
   canGrant: true,
+  legacyDropped: true,
 }
 
 const coded = (code: string, status = 409) =>
@@ -182,23 +187,41 @@ describe('pull request trigger writes', () => {
       title: 'Team reviews',
       workspace: '',
       authors: ['alice'],
+      base: 'main',
       drafts: true,
       rereview: false,
       quietMinutes: 15,
       maxRounds: 3,
       prompt: 'Review it',
-      run: { kind: 'claude', mode: 'plan', postReview: 'post' },
+      run: {
+        kind: 'claude',
+        mode: 'plan',
+        branch: 'review',
+        base: 'main',
+        setup: 'full',
+      },
       enabled: false,
       updated: 'u1',
     })
     expect(result.current.triggers[0].enabled).toBe(false)
   })
 
-  it('saves a run without a mode or a postReview read as a draft in its default mode', () => {
+  it('saves a run without a mode, a branch or a setup in its default mode, in a tab, without the setup', () => {
     expect(prTriggerInput({ ...TRIGGER, run: { kind: 'codex' } }).run).toEqual({
       kind: 'codex',
-      postReview: 'draft',
+      setup: 'none',
     })
+  })
+
+  it('dismisses the note that triggers of the older kind were dropped', async () => {
+    const { result } = await read()
+    expect(result.current.legacyDropped).toBe(true)
+    api.dismissLegacyPRTriggers.mockResolvedValue(undefined)
+    await act(() => dismissLegacyTriggers())
+    expect(api.dismissLegacyPRTriggers).toHaveBeenCalledTimes(1)
+    expect(result.current.legacyDropped).toBe(false)
+    api.dismissLegacyPRTriggers.mockRejectedValue(coded('view_only', 403))
+    await expect(dismissLegacyTriggers()).rejects.toBeInstanceOf(RequestError)
   })
 
   it('removes a trigger', async () => {

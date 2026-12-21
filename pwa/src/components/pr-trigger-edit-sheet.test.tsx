@@ -4,10 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const api = vi.hoisted(() => ({
   save: vi.fn(),
   byId: vi.fn(),
+  base: vi.fn(),
 }))
 vi.mock('../hooks/use-pr-triggers', () => ({
   savePRTrigger: (...a: unknown[]) => api.save(...a),
   prTriggerById: (...a: unknown[]) => api.byId(...a),
+}))
+vi.mock('../hooks/use-mux-api', async (orig) => ({
+  ...(await orig<typeof import('../hooks/use-mux-api')>()),
+  fetchPRTriggerDefaultBase: (w: string) => api.base(w),
 }))
 
 import { type PRTrigger, RequestError } from '../hooks/use-mux-api'
@@ -37,12 +42,13 @@ const TRIGGER: PRTrigger = {
     { id: 101, login: 'alice' },
     { id: 102, login: 'bob' },
   ],
+  base: 'main',
   drafts: true,
   rereview: true,
   quietMinutes: 30,
   maxRounds: 3,
   prompt: 'Review it',
-  run: { kind: 'codex', mode: 'read-only', setup: 'none', postReview: 'post' },
+  run: { kind: 'codex', mode: 'read-only', branch: 'review', setup: 'none' },
   enabled: false,
   approved: true,
   prs: [],
@@ -82,6 +88,8 @@ beforeEach(() => {
   HTMLDialogElement.prototype.close = vi.fn()
   api.save.mockReset()
   api.byId.mockReset()
+  api.base.mockReset()
+  api.base.mockResolvedValue('trunk')
 })
 
 afterEach(() => {
@@ -89,28 +97,41 @@ afterEach(() => {
 })
 
 describe('PRTriggerEditSheet', () => {
-  it('adds a trigger: authors as logins, the run without bypass, a draft by default', async () => {
+  it('adds a trigger: authors as logins, its base read, the run without bypass nor setup by default', async () => {
     api.save.mockResolvedValue(TRIGGER)
     const onClose = show()
     expect(
       screen.getByRole('dialog', { name: t('jobs.prTriggers.form.newTitle') }),
     ).toBeInTheDocument()
     expect(field('Prompt')).toHaveValue(DEFAULT_PR_PROMPT)
-    expect(field('Review again when new commits are pushed')).toBeChecked()
+    expect(field('Add a job again when new commits are pushed')).toBeChecked()
     expect(field('Quiet minutes')).toHaveValue(10)
     expect(field('Rounds at most')).toHaveValue(5)
-    // Whatever the mode: the author's code runs, outsiders' comments come in
-    expect(risk()).toHaveTextContent(t('jobs.prTriggers.form.risk'))
-    expect(risk()).toHaveTextContent(t('jobs.prTriggers.form.riskDraft'))
-    expect(risk()).not.toHaveTextContent(t('jobs.prTriggers.form.riskPost'))
+    // Whatever the mode: what the agent reads, runs and may find
+    for (const key of [
+      'jobs.prTriggers.form.riskReads',
+      'jobs.prTriggers.form.riskRuns',
+      'jobs.prTriggers.form.riskSecrets',
+      'jobs.prTriggers.form.riskAuthors',
+    ] as const)
+      expect(risk()).toHaveTextContent(t(key))
+    // No base before a workspace is picked; no setup without a worktree
+    expect(field('Base branch')).toHaveValue('')
+    expect(api.base).not.toHaveBeenCalled()
+    expect(
+      screen.queryByLabelText(t('jobs.schedules.form.setupLabel')),
+    ).toBeNull()
     // Never bypass
     expect(
       screen.queryByRole('option', { name: t('chat.mode.bypass') }),
     ).toBeNull()
     type('Title', '  Team reviews ')
     fireEvent.change(field('Workspace'), { target: { value: 'w2' } })
+    await act(async () => {})
+    expect(api.base).toHaveBeenCalledWith('w2')
+    expect(field('Base branch')).toHaveValue('trunk')
     type('Authors', '@alice, bob  ALICE,,')
-    fireEvent.click(field('Review draft pull requests too'))
+    fireEvent.click(field('Take draft pull requests too'))
     type('Quiet minutes', '20')
     type('Rounds at most', '2')
     type('Prompt', 'Look at the tests')
@@ -125,21 +146,35 @@ describe('PRTriggerEditSheet', () => {
       target: { value: 'workspace-write' },
     })
     expect(screen.getByText(t('jobs.run.loosens'))).toBeInTheDocument()
-    fireEvent.click(field(t('jobs.prTriggers.form.postAgent')))
-    expect(risk()).toHaveTextContent(t('jobs.prTriggers.form.riskPost'))
-    expect(risk()).toHaveTextContent(t('jobs.prTriggers.form.risk'))
+    type(t('jobs.schedules.form.branchLabel'), ' review ')
+    expect(
+      screen.getByText(
+        t('jobs.prTriggers.form.branchHint', {
+          example: 'review-pr42-r1-a1b2c3',
+          base: 'trunk',
+        }),
+      ),
+    ).toBeInTheDocument()
+    expect(field(t('jobs.schedules.form.setupLabel'))).not.toBeChecked()
     fireEvent.click(save()!)
     expect(api.save).toHaveBeenCalledWith(
       {
         title: 'Team reviews',
         workspace: 'w2',
         authors: ['alice', 'bob'],
+        base: 'trunk',
         drafts: true,
         rereview: true,
         quietMinutes: 20,
         maxRounds: 2,
         prompt: 'Look at the tests',
-        run: { kind: 'codex', mode: 'workspace-write', postReview: 'post' },
+        run: {
+          kind: 'codex',
+          mode: 'workspace-write',
+          branch: 'review',
+          base: 'trunk',
+          setup: 'none',
+        },
       },
       undefined,
     )
@@ -147,14 +182,16 @@ describe('PRTriggerEditSheet', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
-  it('sends the default mode as none, and a draft once chosen again', async () => {
+  it('sends the default mode as none, a tab without the setup', async () => {
     api.save.mockResolvedValue(TRIGGER)
     show()
     fireEvent.change(field('Workspace'), { target: { value: 'w1' } })
+    await act(async () => {})
     type('Authors', 'alice')
-    fireEvent.click(field(t('jobs.prTriggers.form.postAgent')))
-    fireEvent.click(field(t('jobs.prTriggers.form.postDraft')))
-    fireEvent.click(field('Review again when new commits are pushed'))
+    expect(
+      screen.getByText(t('jobs.prTriggers.form.branchNone')),
+    ).toBeInTheDocument()
+    fireEvent.click(field('Add a job again when new commits are pushed'))
     // The rounds count only for a review again
     expect(field('Quiet minutes')).toBeDisabled()
     expect(field('Rounds at most')).toBeDisabled()
@@ -163,7 +200,7 @@ describe('PRTriggerEditSheet', () => {
       rereview: false,
       quietMinutes: 10,
       maxRounds: 5,
-      run: { kind: 'claude', postReview: 'draft' },
+      run: { kind: 'claude', setup: 'none' },
     })
     expect(api.save.mock.calls[0][0].run).not.toHaveProperty('mode')
     await act(async () => {})
@@ -183,21 +220,32 @@ describe('PRTriggerEditSheet', () => {
     ).toBeInTheDocument()
     expect(field('Workspace')).toHaveValue('w3')
     expect(field('Authors')).toHaveValue('alice, bob')
-    expect(field('Review draft pull requests too')).toBeChecked()
+    expect(field('Take draft pull requests too')).toBeChecked()
     expect(field('Quiet minutes')).toHaveValue(30)
     expect(field('Rounds at most')).toHaveValue(3)
     expect(field('Agent')).toHaveValue('codex')
     expect(field('Permission mode')).toHaveValue('read-only')
-    expect(field(t('jobs.prTriggers.form.postAgent'))).toBeChecked()
+    expect(field('Base branch')).toHaveValue('main')
+    expect(field(t('jobs.schedules.form.branchLabel'))).toHaveValue('review')
+    expect(field(t('jobs.schedules.form.setupLabel'))).not.toBeChecked()
     fireEvent.click(save()!)
     expect(api.save).toHaveBeenCalledWith(
       expect.objectContaining({
         workspace: 'w3',
+        base: 'main',
         enabled: false,
-        run: { kind: 'codex', mode: 'read-only', postReview: 'post' },
+        run: {
+          kind: 'codex',
+          mode: 'read-only',
+          branch: 'review',
+          base: 'main',
+          setup: 'none',
+        },
       }),
       TRIGGER,
     )
+    // Its base as saved: never read again
+    expect(api.base).not.toHaveBeenCalled()
     await act(async () => {})
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Not valid: an author is a GitHub login',
@@ -225,7 +273,6 @@ describe('PRTriggerEditSheet', () => {
     })
     expect(field('Agent')).toHaveValue('claude')
     expect(field('Permission mode')).toHaveValue('default')
-    expect(field(t('jobs.prTriggers.form.postDraft'))).toBeChecked()
     expect(field('Quiet minutes')).toHaveValue(10)
     expect(field('Rounds at most')).toHaveValue(5)
     // Not read again: the refusal is told as it is
@@ -274,19 +321,23 @@ describe('PRTriggerEditSheet', () => {
     ).toBeInTheDocument()
   })
 
-  it('refuses before sending: no workspace, no or too many authors, rounds out of bounds', async () => {
+  it('refuses before sending: no workspace, no or too many authors, rounds out of bounds, no base', async () => {
     let done: (v: PRTrigger) => void = () => {}
     api.save.mockReturnValue(
       new Promise((r) => {
         done = r
       }),
     )
+    // The default branch could not be read: the base stays to type
+    api.base.mockRejectedValue(new RequestError(503, 'gh_missing', 'x'))
     show()
     fireEvent.click(save()!)
     expect(screen.getByRole('alert')).toHaveTextContent(
       t('jobs.prTriggers.form.noRepo'),
     )
     fireEvent.change(field('Workspace'), { target: { value: 'w1' } })
+    await act(async () => {})
+    expect(field('Base branch')).toHaveValue('')
     for (const authors of [
       ' , ',
       Array.from({ length: 51 }, (_, i) => `u${i}`).join(' '),
@@ -312,9 +363,15 @@ describe('PRTriggerEditSheet', () => {
         t('jobs.prTriggers.form.roundsInvalid'),
       )
     }
-    expect(api.save).not.toHaveBeenCalled()
     type('Quiet minutes', '1440')
     type('Rounds at most', '20')
+    type('Base branch', '  ')
+    fireEvent.click(save()!)
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      t('jobs.prTriggers.form.baseMissing'),
+    )
+    expect(api.save).not.toHaveBeenCalled()
+    type('Base branch', 'main')
     fireEvent.click(save()!)
     expect(save()).toBeDisabled()
     fireEvent.submit(save()!.closest('form')!)
@@ -326,6 +383,7 @@ describe('PRTriggerEditSheet', () => {
     api.save.mockResolvedValue(TRIGGER)
     show()
     fireEvent.change(field('Workspace'), { target: { value: 'w1' } })
+    await act(async () => {})
     type('Authors', 'alice')
     type('Quiet minutes', '')
     type('Rounds at most', '0')
@@ -429,12 +487,12 @@ describe('PRTriggerEditSheet', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  it('resets a mode the new agent lacks for a review', () => {
+  it('resets a mode the new agent lacks for a trigger', () => {
     show()
     fireEvent.change(field('Permission mode'), { target: { value: 'plan' } })
     fireEvent.change(field('Agent'), { target: { value: 'codex' } })
     expect(field('Permission mode')).toHaveValue('default')
-    // Claude Code's auto is not OpenCode's, which a review never runs in
+    // Claude Code's auto is not OpenCode's, which a trigger never runs in
     fireEvent.change(field('Agent'), { target: { value: 'claude' } })
     fireEvent.change(field('Permission mode'), { target: { value: 'auto' } })
     expect(field('Permission mode')).toHaveValue('auto')
@@ -442,15 +500,124 @@ describe('PRTriggerEditSheet', () => {
     expect(field('Permission mode')).toHaveValue('default')
   })
 
+  it('inserts a variable where the cursor is and previews the prompt filled in', () => {
+    show()
+    const area = field('Prompt') as HTMLTextAreaElement
+    type('Prompt', 'Review  now')
+    area.setSelectionRange(7, 7)
+    const raf = vi
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((cb) => {
+        cb(0)
+        return 0
+      })
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: t('jobs.prTriggers.form.insertVar', { name: '{pr}' }),
+      }),
+    )
+    expect(area).toHaveValue('Review {pr} now')
+    expect(raf).toHaveBeenCalled()
+    const vars = screen.getByRole('list', {
+      name: t('jobs.prTriggers.form.vars'),
+    })
+    expect(vars).toHaveTextContent(t('jobs.prTriggers.form.var.url'))
+    type('Prompt', '{{x}} {author} {base} {round} {head7} {repo} {url}')
+    const preview = screen.getByRole('region', {
+      name: t('jobs.prTriggers.form.preview'),
+    })
+    expect(preview).toHaveTextContent(
+      '{x} octocat main 1 3f9c2a1 octo-org/app https://github.com/octo-org/app/pull/42',
+    )
+    // No base typed yet: the example names main
+    type(t('jobs.schedules.form.branchLabel'), 'b')
+    expect(
+      screen.getByText(
+        t('jobs.prTriggers.form.branchHint', {
+          example: 'b-pr42-r1-a1b2c3',
+          base: 'main',
+        }),
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('refuses a variable it does not have, or a lone brace, before saving', () => {
+    show()
+    for (const prompt of ['Review {title}', 'Review } it', 'Review {pr']) {
+      type('Prompt', prompt)
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        t('errors.pr_trigger_placeholder'),
+      )
+      expect(field('Prompt')).toHaveAttribute('aria-invalid', 'true')
+      expect(save()).toBeDisabled()
+      fireEvent.submit(save()!.closest('form')!)
+      expect(api.save).not.toHaveBeenCalled()
+      expect(
+        screen.queryByRole('region', {
+          name: t('jobs.prTriggers.form.preview'),
+        }),
+      ).toBeNull()
+    }
+  })
+
+  it('warns once the setup is on, and saves it', async () => {
+    api.save.mockResolvedValue(TRIGGER)
+    show({ trigger: { ...TRIGGER, run: { ...TRIGGER.run, setup: 'full' } } })
+    expect(field(t('jobs.schedules.form.setupLabel'))).toBeChecked()
+    expect(
+      screen.getByText(t('jobs.prTriggers.form.setupRisk')),
+    ).toBeInTheDocument()
+    fireEvent.click(save()!)
+    expect(api.save.mock.calls[0][0].run).toMatchObject({ setup: 'full' })
+    await act(async () => {})
+    fireEvent.click(field(t('jobs.schedules.form.setupLabel')))
+    expect(screen.queryByText(t('jobs.prTriggers.form.setupRisk'))).toBeNull()
+  })
+
+  it('keeps a base the user typed, and drops a default read for a workspace left', async () => {
+    let answer: (b: string) => void = () => {}
+    api.base.mockReturnValueOnce(
+      new Promise((r) => {
+        answer = r
+      }),
+    )
+    show()
+    fireEvent.change(field('Workspace'), { target: { value: 'w1' } })
+    fireEvent.change(field('Workspace'), { target: { value: 'w2' } })
+    await act(async () => {})
+    expect(field('Base branch')).toHaveValue('trunk')
+    await act(async () => answer('stale'))
+    expect(field('Base branch')).toHaveValue('trunk')
+    type('Base branch', 'release')
+    fireEvent.change(field('Workspace'), { target: { value: 'w1' } })
+    await act(async () => {})
+    expect(field('Base branch')).toHaveValue('release')
+    expect(api.base).toHaveBeenCalledTimes(2)
+  })
+
+  it("shows Termote's preamble of the trigger's jobs, read only", () => {
+    show({
+      preamble: {
+        text: 'No one is at the screen.\nNever post.',
+        v: 2,
+        system: ['claude'],
+      },
+    })
+    expect(
+      screen.getByText(t('jobs.preamble.title', { v: 2 })),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Never post\./, { selector: 'pre' })).toBeTruthy()
+  })
+
   it('marks the lines an agent may run as a shell command', () => {
     show()
     type('Prompt', 'Review\n  !rm -rf build\n!make')
+    const bang = screen.getByText(t('jobs.run.bangLines', { count: 2 }))
+    expect(bang.nextElementSibling).toHaveTextContent('!rm -rf build !make')
+    // The preview shows the prompt too, the lines as they are
     expect(
-      screen.getByText(t('jobs.run.bangLines', { count: 2 })),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText(/!rm -rf build/, { selector: 'pre' }),
-    ).toHaveTextContent('!make')
+      screen.getByRole('region', { name: t('jobs.prTriggers.form.preview') }),
+    ).toHaveTextContent('!rm -rf build')
   })
 
   it.each([

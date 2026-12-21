@@ -776,10 +776,10 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 			log.Printf("schedules disabled: %v", err)
 		} else {
 			agent.schedules = sched
-			agent.runSources = map[string]runTemplateSource{scheduleSource: sched, prTriggerSource: prTriggerTemplates{sched}}
+			agent.runSources = map[string]runTemplateSource{scheduleSource: sched, prTriggerSource: prTriggerTemplates{s: sched}}
 			if agent.ci != nil {
 				agent.prTriggers = newPRTriggerRunner()
-				agent.prFetch = newPRFetcher(files.git, ghPathOf(agent.ci.gh))
+				agent.baseFetch = newBaseFetcher(files.git, ghPathOf(agent.ci.gh))
 			}
 		}
 	}

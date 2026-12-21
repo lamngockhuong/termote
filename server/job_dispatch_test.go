@@ -659,7 +659,7 @@ func TestDispatchWorktreeOpenFailed(t *testing.T) {
 	j := approvedJob(t, jt.agent.jobs, "a", "")
 	j.Run.Worktree = &jobRunTree{Branch: "fix"}
 	leaseJob(t, jt.agent.jobs, j.ID, jobLease{At: time.Now(), PID: self.PID, ProcStart: self.ProcStart, Step: leaseTaken})
-	if _, _, err := jt.agent.dispatchWorktree(context.Background(), j, Group{ID: "w1"}, self); !errors.Is(err, errWorktreeOpenFailed) {
+	if _, _, err := jt.agent.dispatchWorktree(context.Background(), j, Group{ID: "w1"}, "", self); !errors.Is(err, errWorktreeOpenFailed) {
 		t.Fatalf("err %v", err)
 	}
 	l := jt.stored(j.ID).Dispatch.Lease

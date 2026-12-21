@@ -214,9 +214,9 @@ func newServeWorktreeSetup(dir string, m Mux) *worktreeSetup {
 // finishTeardown runs the teardown of job j's worktree before job finish
 // removes it; plan.tree.repo names its main checkout.
 func (a *agentAPI) finishTeardown(ctx context.Context, w http.ResponseWriter, j job, plan finishPlan) {
-	// A pull request review's worktree holds the author's code: no command
-	// of the user's setup ever runs there.
-	if a.setup == nil || j.Worktree == nil || j.Worktree.Dir == "" || a.prTreeJob(j) {
+	// A review worktree of the old trigger kind holds a pull request's
+	// author's code: no command of the user's setup ever runs there.
+	if a.setup == nil || j.Worktree == nil || j.Worktree.Dir == "" || inLegacyPRTrees(a.home, j.Worktree.Dir) {
 		return
 	}
 	main := plan.tree.repo.Main

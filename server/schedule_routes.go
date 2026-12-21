@@ -50,12 +50,10 @@ type scheduleRunView struct {
 	Branch string `json:"branch,omitempty"`
 	Base   string `json:"base,omitempty"`
 	Setup  string `json:"setup,omitempty"`
-	// PostReview: a pull request trigger's draft or post.
-	PostReview string `json:"postReview,omitempty"`
 }
 
 func runViewInput(r jobRun) scheduleRunView {
-	v := scheduleRunView{Kind: r.Kind, Mode: r.Mode, Setup: r.Setup, PostReview: r.PostReview}
+	v := scheduleRunView{Kind: r.Kind, Mode: r.Mode, Setup: r.Setup}
 	if r.Worktree != nil {
 		v.Branch, v.Base = r.Worktree.Branch, r.Worktree.Base
 	}
@@ -137,8 +135,12 @@ type preambleView struct {
 	System []string `json:"system"`
 }
 
-func schedulePreambleView() preambleView {
-	v := preambleView{Text: unattendedPreamble("<job>", false), V: unattendedPreambleV, System: []string{}}
+func schedulePreambleView() preambleView { return preambleViewOf(false) }
+
+// preambleViewOf is the preamble of a schedule's jobs, or with trigger of
+// a pull request trigger's (its safety sentence added).
+func preambleViewOf(trigger bool) preambleView {
+	v := preambleView{Text: unattendedPreamble("<job>", trigger), V: unattendedPreambleV, System: []string{}}
 	for _, kind := range slices.Sorted(maps.Keys(agentSystemFlag)) {
 		if expectedPreambleVia(kind, "") == preambleSystem {
 			v.System = append(v.System, kind)

@@ -525,9 +525,10 @@ func (a *worktreeAPI) handleRemove(w http.ResponseWriter, r *http.Request) {
 		case err != nil:
 			worktreeFailure(w, "remove worktree", err)
 			return
-		case inPRWorktrees(home, *body.Path):
-			// A pull request review's worktree holds the author's code: no
-			// command of the user's setup ever runs there.
+		case inLegacyPRTrees(home, *body.Path):
+			// A review worktree of the old trigger kind holds a pull
+			// request's author's code: no command of the user's setup ever
+			// runs there.
 		default:
 			if t := a.setup.teardownTimeout(repo); t > 0 {
 				// Fails only on a writer without a connection (tests).

@@ -199,6 +199,8 @@ describe('router', () => {
       ['POST', '/pr-triggers'],
       ['PUT', '/pr-triggers/r1'],
       ['DELETE', '/pr-triggers/r1?updated=u1'],
+      ['GET', '/pr-triggers/default-base?workspace=w1'],
+      ['DELETE', '/pr-triggers/legacy'],
     ]) {
       const res = await call(method, path, method === 'GET' ? undefined : {})
       expect(res).toMatchObject({

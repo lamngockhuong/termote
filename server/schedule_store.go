@@ -39,7 +39,8 @@ const (
 	schedulesLock = "schedules.lock"
 	// schedulesFormat is the highest v this Termote reads and writes; a
 	// file with a higher one is read only. A file without a pull request
-	// trigger is written as 1, so a Termote before them still changes it.
+	// trigger nor the mark of the review kind's dropped is written as 1, so
+	// a Termote before them still changes it.
 	schedulesFormat = schedulesTriggersFormat
 	maxSchedules    = 50
 	// maxScheduleProposals agents' proposals wait, the oldest dropped.
@@ -154,6 +155,10 @@ type scheduleFile struct {
 	Proposals []scheduleProposal `json:"proposals,omitempty"`
 	// Triggers: the pull request triggers (pr_trigger_store.go).
 	Triggers []prTrigger `json:"triggers,omitempty"`
+	// LegacyTriggersDropped: triggers of the review kind were dropped when
+	// read (dropLegacyTriggers); kept until the user dismisses the PWA's
+	// banner, whatever else writes the file meanwhile.
+	LegacyTriggersDropped bool `json:"legacyTriggersDropped,omitempty"`
 }
 
 func (s schedule) clone() schedule {
@@ -190,6 +195,8 @@ type scheduleStore struct {
 	now     func() time.Time
 	writeMu sync.Mutex
 	mu      sync.Mutex
+	// legacyLogged: dropLegacyTriggers logged its line (under mu).
+	legacyLogged bool
 }
 
 func newScheduleStore(dir string) (*scheduleStore, error) {
@@ -241,7 +248,28 @@ func (s *scheduleStore) readLocked() (scheduleFile, bool, error) {
 	if f.V < 1 {
 		return scheduleFile{}, false, fmt.Errorf("%s is corrupt: no format version", schedulesFile)
 	}
-	return f, f.V > schedulesFormat, nil
+	if f.V > schedulesFormat {
+		return f, true, nil
+	}
+	s.dropLegacyTriggers(&f)
+	return f, false, nil
+}
+
+// dropLegacyTriggers takes out of f the triggers of the review kind (made
+// before triggers became sources of events; never released), marking f so
+// the PWA asks the user to make them again. Read on every read, written
+// with the next write: the file itself is never rewritten only for it.
+func (s *scheduleStore) dropLegacyTriggers(f *scheduleFile) {
+	n := len(f.Triggers)
+	f.Triggers = slices.DeleteFunc(f.Triggers, legacyTrigger)
+	if len(f.Triggers) == n {
+		return
+	}
+	f.LegacyTriggersDropped = true
+	if !s.legacyLogged {
+		s.legacyLogged = true
+		log.Printf("pr triggers: %d trigger(s) of the review kind dropped: make them again in the PWA (Plan, Review pull request)", n-len(f.Triggers))
+	}
 }
 
 // list is every schedule (oldest first) and the proposals not expired;
@@ -307,7 +335,7 @@ func (s *scheduleStore) change(op func(f *scheduleFile) error) error {
 	now := s.now()
 	f.Proposals = slices.DeleteFunc(f.Proposals, func(p scheduleProposal) bool { return !now.Before(p.Expires) })
 	f.V = 1
-	if len(f.Triggers) > 0 {
+	if len(f.Triggers) > 0 || f.LegacyTriggersDropped {
 		f.V = schedulesTriggersFormat
 	}
 	data, err := json.Marshal(f)
@@ -404,9 +432,6 @@ func checkScheduleInput(in scheduleInput) (checkedSchedule, error) {
 	}
 	if run == nil {
 		return c, invalidSchedule("a schedule needs a run: the agent it starts")
-	}
-	if run.PostReview != "" {
-		return c, invalidSchedule("a schedule's run posts no review")
 	}
 	if run.Worktree != nil && !validBranchName(run.Worktree.Branch+"-"+scheduleBranchTime) {
 		return c, invalidSchedule("the branch is too long once a run's time is added")

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -35,7 +36,7 @@ func newPRTriggerTest(t *testing.T) *prTriggerTest {
 	s.agent.ci = &ciPoller{a: s.agent, gh: g, now: time.Now, state: map[string]*ciJobState{}, defaults: map[string]ciDefault{},
 		targets: map[string]ciTargetAt{"issue\x00" + repo: {t: ciTarget{repo: gr, push: gr}, at: time.Now()}}}
 	s.agent.prTriggers = newPRTriggerRunner()
-	s.agent.runSources[prTriggerSource] = prTriggerTemplates{s.st}
+	s.agent.runSources[prTriggerSource] = prTriggerTemplates{s: s.st}
 	pt := &prTriggerTest{scheduleTest: s, gh: f, repo: repo}
 	pt.user("alice", 101, "User")
 	pt.user("dependabot", 49699333, "Bot")
@@ -54,18 +55,36 @@ func (pt *prTriggerTest) prs(list ...ghRepoPR) {
 		fakeGhReply{Out: string(b)})
 }
 
-func (pt *prTriggerTest) addTrigger(body map[string]any) map[string]any {
+// openPR is pull request n by alice into main, opened at created, at head.
+func openPR(n int, created time.Time, head string) ghRepoPR {
+	return ghRepoPR{Number: n, Created: created, HeadSHA: head, Base: "main", UserID: 101, Login: "alice"}
+}
+
+// triggerBody is a trigger's input: base main, its prompt with variables,
+// claude in a tab.
+func triggerBody(patch map[string]any) map[string]any {
+	in := map[string]any{"title": "Reviews", "workspace": "w1", "authors": []string{"alice"}, "base": "main",
+		"prompt": "/atk:review {pr} --comment", "run": map[string]any{"kind": "claude"}}
+	maps.Copy(in, patch)
+	return in
+}
+
+func (pt *prTriggerTest) addTrigger(patch map[string]any) map[string]any {
 	pt.t.Helper()
-	in := map[string]any{"title": "Reviews", "workspace": "w1", "authors": []string{"alice"}, "prompt": "review it",
-		"run": map[string]any{"kind": "claude", "postReview": "draft"}}
-	for k, v := range body {
-		in[k] = v
-	}
-	code, out := pt.do("full", http.MethodPost, prTriggersRoute, in)
+	code, out := pt.do("full", http.MethodPost, prTriggersRoute, triggerBody(patch))
 	if code != http.StatusOK {
 		pt.t.Fatalf("add = %d %v", code, out)
 	}
 	return out["trigger"].(map[string]any)
+}
+
+// change saves trigger id with patch over triggerBody, as read now.
+func (pt *prTriggerTest) change(id string, patch map[string]any) (int, map[string]any) {
+	pt.t.Helper()
+	in := triggerBody(patch)
+	delete(in, "workspace")
+	in["updated"] = pt.viewTrigger(id)["updated"]
+	return pt.do("full", http.MethodPut, prTriggersRoute+"/"+id, in)
 }
 
 // pollAt runs a round at now, every trigger's turn come.
@@ -85,12 +104,26 @@ func (pt *prTriggerTest) triggerJobs(id string) []job {
 	return out
 }
 
+func (pt *prTriggerTest) viewTrigger(id string) map[string]any {
+	pt.t.Helper()
+	code, out := pt.do("full", http.MethodGet, prTriggersRoute, nil)
+	if code != http.StatusOK {
+		pt.t.Fatalf("list = %d %v", code, out)
+	}
+	for _, v := range out["triggers"].([]any) {
+		if m := v.(map[string]any); m["id"] == id {
+			return m
+		}
+	}
+	pt.t.Fatalf("no trigger %s", id)
+	return nil
+}
+
 func hexOf(c string) string { return strings.Repeat(c, 40) }
 
 func TestPRTriggerRoutesPermissions(t *testing.T) {
 	pt := newPRTriggerTest(t)
-	body := map[string]any{"title": "Reviews", "workspace": "w1", "authors": []string{"alice"}, "prompt": "review it",
-		"run": map[string]any{"kind": "claude", "postReview": "draft"}}
+	body := triggerBody(nil)
 	for _, as := range []string{"socket", "bridge", "bridge-full:session", "view"} {
 		if code, out := pt.do(as, http.MethodPost, prTriggersRoute, body); code != http.StatusForbidden {
 			t.Errorf("create as %s = %d %v", as, code, out)
@@ -99,7 +132,7 @@ func TestPRTriggerRoutesPermissions(t *testing.T) {
 	if code, _ := pt.do("view", http.MethodGet, prTriggersRoute, nil); code != http.StatusForbidden {
 		t.Errorf("a view-only device read the triggers: %d", code)
 	}
-	for _, p := range []string{prTriggersRoute, prTriggersRoute + "/x"} {
+	for _, p := range []string{prTriggersRoute, prTriggersRoute + "/x", prTriggersLegacyRoute, prTriggersDefaultRoute} {
 		if !machineForbidden(p, authInfo{Kind: authMachine, Role: roleFull, OriginAuth: "session"}) {
 			t.Errorf("%s reached over the bridge", p)
 		}
@@ -107,96 +140,117 @@ func TestPRTriggerRoutesPermissions(t *testing.T) {
 			t.Errorf("%s forwarded to a machine", p)
 		}
 	}
-	// Never bypass, never a branch of its own, a post choice and authors
+	long := strings.Repeat("x", runPromptMax-prVarMaxLen("url")+1) + "{url}"
 	for name, c := range map[string]struct {
 		patch map[string]any
 		code  string
 	}{
-		"bypass":   {map[string]any{"run": map[string]any{"kind": "claude", "mode": "bypass", "postReview": "draft"}}, "pr_trigger_bypass"},
-		"oc auto":  {map[string]any{"run": map[string]any{"kind": "opencode", "mode": "auto", "postReview": "draft"}}, "pr_trigger_bypass"},
-		"branch":   {map[string]any{"run": map[string]any{"kind": "claude", "branch": "x", "postReview": "draft"}}, "pr_trigger_invalid"},
-		"no post":  {map[string]any{"run": map[string]any{"kind": "claude"}}, "pr_trigger_invalid"},
-		"no run":   {map[string]any{"run": nil}, "pr_trigger_invalid"},
-		"authors":  {map[string]any{"authors": []string{}}, "pr_trigger_invalid"},
-		"login":    {map[string]any{"authors": []string{"a b"}}, "pr_trigger_invalid"},
-		"unknown":  {map[string]any{"authors": []string{"nobody"}}, ""},
-		"no repo":  {map[string]any{"workspace": "nope"}, "schedule_no_repo"},
-		"rounds":   {map[string]any{"maxRounds": 99}, "pr_trigger_invalid"},
-		"no title": {map[string]any{"title": " "}, "pr_trigger_invalid"},
+		"bypass":       {map[string]any{"run": map[string]any{"kind": "claude", "mode": "bypass"}}, "pr_trigger_bypass"},
+		"oc auto":      {map[string]any{"run": map[string]any{"kind": "opencode", "mode": "auto"}}, "pr_trigger_bypass"},
+		"post":         {map[string]any{"run": map[string]any{"kind": "claude", "postReview": "draft"}}, "run_invalid"},
+		"unknown var":  {map[string]any{"prompt": "review {title}"}, "pr_trigger_placeholder"},
+		"lone brace":   {map[string]any{"prompt": "review } it"}, "pr_trigger_placeholder"},
+		"open brace":   {map[string]any{"prompt": "review {pr"}, "pr_trigger_placeholder"},
+		"too long":     {map[string]any{"prompt": long}, "prompt_too_long"},
+		"shell":        {map[string]any{"prompt": " !rm -rf ."}, "run_prompt"},
+		"no base":      {map[string]any{"base": ""}, "pr_trigger_invalid"},
+		"bad base":     {map[string]any{"base": "a..b"}, "pr_trigger_invalid"},
+		"other base":   {map[string]any{"run": map[string]any{"kind": "claude", "branch": "r", "base": "dev"}}, "pr_trigger_invalid"},
+		"long branch":  {map[string]any{"run": map[string]any{"kind": "claude", "branch": strings.Repeat("b", maxBranchName-10)}}, "pr_trigger_invalid"},
+		"no run":       {map[string]any{"run": nil}, "pr_trigger_invalid"},
+		"authors":      {map[string]any{"authors": []string{}}, "pr_trigger_invalid"},
+		"login":        {map[string]any{"authors": []string{"a b"}}, "pr_trigger_invalid"},
+		"unknown":      {map[string]any{"authors": []string{"nobody"}}, ""},
+		"no repo":      {map[string]any{"workspace": "nope"}, "schedule_no_repo"},
+		"rounds":       {map[string]any{"maxRounds": 99}, "pr_trigger_invalid"},
+		"no title":     {map[string]any{"title": " "}, "pr_trigger_invalid"},
+		"long title":   {map[string]any{"title": strings.Repeat("t", prTitleMost+1)}, "pr_trigger_invalid"},
+		"empty prompt": {map[string]any{"prompt": " "}, "run_prompt"},
 	} {
-		in := map[string]any{}
-		for k, v := range body {
-			in[k] = v
-		}
-		for k, v := range c.patch {
-			in[k] = v
-		}
-		code, out := pt.do("full", http.MethodPost, prTriggersRoute, in)
+		code, out := pt.do("full", http.MethodPost, prTriggersRoute, triggerBody(c.patch))
 		if code == http.StatusOK || c.code != "" && out["code"] != c.code {
 			t.Errorf("%s = %d %v", name, code, out)
 		}
 	}
-	// Saved: the logins as ids, approved, its setup none
+	// Saved: the logins as ids, approved, of the event kind, its setup none
 	v := pt.addTrigger(map[string]any{"authors": []string{"@alice", "Alice", "dependabot"}})
 	tr, _ := pt.st.trigger(v["id"].(string))
 	if len(tr.Authors) != 2 || tr.Authors[0].ID != 101 || !tr.Authors[1].Bot || tr.Run.Setup != runSetupNone || !tr.approved() ||
-		tr.Repo != pt.repo || v["repo"] != nil || v["workspace"] != "w1" {
+		tr.Rule != prEventRule || tr.Base != "main" || tr.Repo != pt.repo || v["repo"] != nil || v["workspace"] != "w1" || v["base"] != "main" {
 		t.Errorf("trigger %+v view %v", tr, v)
 	}
+	// A worktree: setup none unless asked for, the base the trigger's
+	wt := pt.addTrigger(map[string]any{"run": map[string]any{"kind": "claude", "branch": "review"}})
+	tr, _ = pt.st.trigger(wt["id"].(string))
+	if tr.Run.Setup != runSetupNone || tr.Run.Worktree == nil || tr.Run.Worktree.Base != "main" {
+		t.Errorf("worktree run %+v", tr.Run)
+	}
+	full := pt.addTrigger(map[string]any{"run": map[string]any{"kind": "claude", "branch": "review", "base": "main", "setup": "full"}})
+	if tr, _ = pt.st.trigger(full["id"].(string)); tr.Run.Setup != runSetupFull {
+		t.Errorf("setup asked for: %+v", tr.Run)
+	}
+	// A tab never runs a setup
+	tab := pt.addTrigger(map[string]any{"run": map[string]any{"kind": "claude", "setup": "full"}})
+	if tr, _ = pt.st.trigger(tab["id"].(string)); tr.Run.Setup != runSetupNone {
+		t.Errorf("tab with a setup: %+v", tr.Run)
+	}
 	// Removed by the write role, with the version read
-	if code, out := pt.do("full", http.MethodDelete, prTriggersRoute+"/"+tr.ID+"?updated=x", nil); code != http.StatusConflict || out["code"] != "pr_trigger_changed" {
+	id := v["id"].(string)
+	if code, out := pt.do("full", http.MethodDelete, prTriggersRoute+"/"+id+"?updated=x", nil); code != http.StatusConflict || out["code"] != "pr_trigger_changed" {
 		t.Errorf("stale remove = %d %v", code, out)
 	}
-	if code, out := pt.do("full", http.MethodDelete, prTriggersRoute+"/"+tr.ID+"?updated="+v["updated"].(string), nil); code != http.StatusOK {
+	if code, out := pt.do("full", http.MethodDelete, prTriggersRoute+"/"+id+"?updated="+v["updated"].(string), nil); code != http.StatusOK {
 		t.Errorf("remove = %d %v", code, out)
 	}
 }
 
-func TestPRTriggerMakesReviewJobs(t *testing.T) {
+func TestPRTriggerMakesJobs(t *testing.T) {
 	pt := newPRTriggerTest(t)
 	at := pt.clock
-	id := pt.addTrigger(map[string]any{"quietMinutes": 5, "maxRounds": 2})["id"].(string)
+	prompt := "/atk:review {pr} --comment ({head7} {repo} {base} {author} r{round} {url}) {{ok}}"
+	id := pt.addTrigger(map[string]any{"quietMinutes": 5, "maxRounds": 2, "prompt": prompt,
+		"run": map[string]any{"kind": "claude", "branch": "review"}})["id"].(string)
 	after := at.Add(time.Minute)
-	pt.prs(
-		ghRepoPR{Number: 7, Created: after, HeadSHA: hexOf("a"), UserID: 101},
-		ghRepoPR{Number: 8, Created: after, HeadSHA: hexOf("b"), UserID: 999},              // another author
-		ghRepoPR{Number: 9, Created: after, HeadSHA: hexOf("c"), UserID: 101, Draft: true}, // a draft
-		ghRepoPR{Number: 5, Created: at.Add(-time.Hour), HeadSHA: hexOf("d"), UserID: 101}, // opened before
-	)
+	other := openPR(8, after, hexOf("b"))
+	other.UserID = 999
+	draft := openPR(9, after, hexOf("c"))
+	draft.Draft = true
+	dev := openPR(10, after, hexOf("d"))
+	dev.Base = "dev"
+	pt.prs(openPR(7, after, hexOf("a")), other, draft, dev, openPR(5, at.Add(-time.Hour), hexOf("d")))
 	pt.pollAt(at.Add(2 * time.Minute))
 	jobs := pt.triggerJobs(id)
 	if len(jobs) != 1 {
 		t.Fatalf("jobs %d", len(jobs))
 	}
 	j := jobs[0]
-	if j.Title != "Review #7" || j.State != "todo" || j.Workspace != "w1" || j.Run.PR == nil || *j.Run.PR != (jobRunPR{Repo: "github.com/o/r", Number: 7, Head: hexOf("a")}) ||
-		j.Run.Worktree != nil || j.Run.Setup != runSetupNone || j.Run.Mode == "bypass" {
-		t.Fatalf("job %+v run %+v", j, j.Run)
+	want := "/atk:review 7 --comment (aaaaaaa o/r main alice r1 https://github.com/o/r/pull/7) {ok}"
+	if j.Title != "Reviews · PR #7" || j.Prompt != want || j.State != "todo" || j.Workspace != "w1" ||
+		j.Run.Worktree == nil || j.Run.Worktree.Branch != "review-pr7-r1-"+j.ID[:6] || j.Run.Worktree.Base != "main" ||
+		j.Run.Setup != runSetupNone || len(j.Run.LegacyPR) != 0 {
+		t.Fatalf("job %+v prompt %q run %+v", j, j.Prompt, j.Run)
 	}
-	if !strings.Contains(j.Prompt, "review it") || !strings.Contains(j.Prompt, "#7") || !strings.Contains(j.Prompt, hexOf("a")) ||
-		!strings.Contains(j.Prompt, "ask add --job "+j.ID+" --review "+prReviewFile) {
-		t.Errorf("prompt %q", j.Prompt)
+	if p := j.Run.ApprovedFrom.Params; p.Event != prEventOpened || p.Base != "main" || p.Login != "alice" || p.Round != 1 {
+		t.Errorf("params %+v", p)
 	}
-	// The prompt names what the checkout left out, the shell hooks' files too.
-	for _, name := range []string{"AGENTS.md", ".envrc", ".tool-versions", "mise.toml", ".nvmrc", ".venv/", "git show HEAD:<path>"} {
-		if !strings.Contains(j.Prompt, name) {
-			t.Errorf("prompt does not name %s", name)
-		}
-	}
-	if !pt.agent.dispatchApproved(j) || checkPRRun(j.Run) != nil {
-		t.Error("the review job is not approved by its trigger")
+	if !pt.agent.dispatchApproved(j) {
+		t.Error("the job is not approved by its trigger")
 	}
 	if j.CI == nil || len(j.CI.Pins) != 1 || j.CI.Pins[0] != 7 {
 		t.Errorf("pins %+v", j.CI)
 	}
-	// The same head is never reviewed twice
+	// Nothing of the review kind: no file, no worktree of the pull request
+	if strings.Contains(j.Prompt, "TERMOTE_REVIEW") || strings.Contains(j.Prompt, "checked out") {
+		t.Errorf("prompt %q", j.Prompt)
+	}
+	// The same head never makes a job twice
 	pt.pollAt(at.Add(3 * time.Minute))
 	if len(pt.triggerJobs(id)) != 1 {
-		t.Fatal("reviewed twice")
+		t.Fatal("made twice")
 	}
 	// A new head: another round once the head is quiet and the round
 	// before is over
-	pt.prs(ghRepoPR{Number: 7, Created: after, HeadSHA: hexOf("e"), UserID: 101})
+	pt.prs(openPR(7, after, hexOf("e")))
 	pt.pollAt(at.Add(4 * time.Minute))
 	if len(pt.triggerJobs(id)) != 1 {
 		t.Fatal("a round while the first is to do")
@@ -214,12 +268,13 @@ func TestPRTriggerMakesReviewJobs(t *testing.T) {
 		t.Fatalf("round 2: jobs %d", len(jobs))
 	}
 	r2 := jobs[0]
-	if r2.Title != "Review #7 (round 2)" || r2.Run.PR.Head != hexOf("e") || !strings.Contains(r2.Prompt, hexOf("a")) {
-		t.Errorf("round 2 %+v", r2)
+	if r2.Title != "Reviews · PR #7 (round 2)" || !strings.Contains(r2.Prompt, "eeeeeee") || !strings.Contains(r2.Prompt, " r2 ") ||
+		r2.Run.Worktree.Branch != "review-pr7-r2-"+r2.ID[:6] || r2.Run.ApprovedFrom.Params.Event != prEventHead {
+		t.Errorf("round 2 %+v %q", r2.Run.Worktree, r2.Prompt)
 	}
 	// maxRounds: no third
 	pt.agent.jobs.update(r2.ID, "", func(j *job) error { j.State = "done"; return nil })
-	pt.prs(ghRepoPR{Number: 7, Created: after, HeadSHA: hexOf("f"), UserID: 101})
+	pt.prs(openPR(7, after, hexOf("f")))
 	pt.pollAt(at.Add(11 * time.Minute))
 	pt.pollAt(at.Add(30 * time.Minute))
 	if len(pt.triggerJobs(id)) != 2 {
@@ -233,20 +288,45 @@ func TestPRTriggerMakesReviewJobs(t *testing.T) {
 	}
 }
 
+// A pull request opened again at the same head, or two triggers of the same
+// branch, never make the same branch name.
+func TestPRTriggerBranchNamesDiffer(t *testing.T) {
+	pt := newPRTriggerTest(t)
+	at := pt.clock
+	run := map[string]any{"kind": "claude", "branch": "review"}
+	a := pt.addTrigger(map[string]any{"run": run})["id"].(string)
+	b := pt.addTrigger(map[string]any{"run": run, "title": "Other"})["id"].(string)
+	pt.prs(openPR(7, at.Add(time.Minute), hexOf("a")))
+	pt.pollAt(at.Add(2 * time.Minute))
+	pt.prs()
+	pt.pollAt(at.Add(3 * time.Minute))
+	pt.prs(openPR(7, at.Add(time.Minute), hexOf("a")))
+	// Opened again at the same head: a new round 1, a new job
+	pt.pollAt(at.Add(4 * time.Minute))
+	names := map[string]bool{}
+	n := 0
+	for _, id := range []string{a, b} {
+		for _, j := range pt.triggerJobs(id) {
+			names[j.Run.Worktree.Branch] = true
+			n++
+		}
+	}
+	if n != 4 || len(names) != 4 {
+		t.Errorf("%d jobs, branches %v", n, names)
+	}
+}
+
 func TestPRTriggerAuthorRemovedUnapproves(t *testing.T) {
 	pt := newPRTriggerTest(t)
 	pt.user("bob", 202, "User")
-	v := pt.addTrigger(map[string]any{"authors": []string{"alice", "bob"}})
-	id := v["id"].(string)
-	pt.prs(ghRepoPR{Number: 3, Created: pt.clock.Add(time.Minute), HeadSHA: hexOf("a"), UserID: 101})
+	id := pt.addTrigger(map[string]any{"authors": []string{"alice", "bob"}})["id"].(string)
+	pt.prs(openPR(3, pt.clock.Add(time.Minute), hexOf("a")))
 	pt.pollAt(pt.clock.Add(2 * time.Minute))
 	jobs := pt.triggerJobs(id)
 	if len(jobs) != 1 || !pt.agent.dispatchApproved(jobs[0]) {
 		t.Fatalf("jobs %v", jobs)
 	}
-	in := map[string]any{"title": "Reviews", "authors": []string{"bob"}, "prompt": "review it",
-		"run": map[string]any{"kind": "claude", "postReview": "draft"}, "updated": v["updated"]}
-	if code, out := pt.do("full", http.MethodPut, prTriggersRoute+"/"+id, in); code != http.StatusOK {
+	if code, out := pt.change(id, map[string]any{"authors": []string{"bob"}}); code != http.StatusOK {
 		t.Fatalf("change = %d %v", code, out)
 	}
 	if pt.agent.dispatchApproved(pt.stored(jobs[0].ID)) {
@@ -267,7 +347,7 @@ func TestPRTriggerAuthorRemovedUnapproves(t *testing.T) {
 func TestPRTriggerWaitsForWorkspace(t *testing.T) {
 	pt := newPRTriggerTest(t)
 	id := pt.addTrigger(nil)["id"].(string)
-	pt.prs(ghRepoPR{Number: 4, Created: pt.clock.Add(time.Minute), HeadSHA: hexOf("a"), UserID: 101})
+	pt.prs(openPR(4, pt.clock.Add(time.Minute), hexOf("a")))
 	pt.setGroups()
 	pt.snapshot()
 	pt.pollAt(pt.clock.Add(2 * time.Minute))
@@ -276,7 +356,7 @@ func TestPRTriggerWaitsForWorkspace(t *testing.T) {
 	}
 	tr, _ := pt.st.trigger(id)
 	st := tr.PRs[4]
-	if st == nil || st.Made || st.Job == "" {
+	if st == nil || st.Made || st.Job == "" || st.Event != prEventOpened {
 		t.Fatalf("recorded %+v", st)
 	}
 	pt.setGroups(repoGroup("w1", pt.repo))
@@ -301,10 +381,7 @@ func TestPRTriggerGhError(t *testing.T) {
 	}
 	// Off: never read
 	before := len(pt.gh.calls())
-	v := pt.viewTrigger(id)
-	in := map[string]any{"title": "Reviews", "authors": []string{"alice"}, "prompt": "review it", "enabled": false,
-		"run": map[string]any{"kind": "claude", "postReview": "draft"}, "updated": v["updated"]}
-	if code, out := pt.do("full", http.MethodPut, prTriggersRoute+"/"+id, in); code != http.StatusOK {
+	if code, out := pt.change(id, map[string]any{"enabled": false}); code != http.StatusOK {
 		t.Fatalf("off = %d %v", code, out)
 	}
 	pt.pollAt(pt.clock.Add(time.Hour))
@@ -318,8 +395,7 @@ func TestPRTriggerGhError(t *testing.T) {
 // back on reads them again.
 func TestPRTriggerOffWithoutGitHub(t *testing.T) {
 	pt := newPRTriggerTest(t)
-	v := pt.addTrigger(nil)
-	id := v["id"].(string)
+	id := pt.addTrigger(nil)["id"].(string)
 	// The repository's cache gone and its GitHub repository unreadable, gh
 	// answering nothing
 	pt.agent.ci.mu.Lock()
@@ -328,9 +404,7 @@ func TestPRTriggerOffWithoutGitHub(t *testing.T) {
 	pt.agent.ci.mu.Unlock()
 	pt.gh.save(map[string]fakeGhReply{})
 	before := len(pt.gh.calls())
-	in := map[string]any{"title": "Reviews", "authors": []string{"alice"}, "prompt": "review it", "enabled": false,
-		"run": map[string]any{"kind": "claude", "postReview": "draft"}, "updated": v["updated"]}
-	code, out := pt.do("full", http.MethodPut, prTriggersRoute+"/"+id, in)
+	code, out := pt.change(id, map[string]any{"enabled": false})
 	if code != http.StatusOK {
 		t.Fatalf("off = %d %v", code, out)
 	}
@@ -341,162 +415,288 @@ func TestPRTriggerOffWithoutGitHub(t *testing.T) {
 		t.Errorf("gh called %d times", n)
 	}
 	// Another author, or on again: read, so refused without gh
-	for _, change := range []map[string]any{{"authors": []string{"alice", "bob"}}, {"enabled": true}} {
-		next := maps.Clone(in)
-		maps.Copy(next, change)
-		next["updated"] = out["trigger"].(map[string]any)["updated"]
-		if code, _ := pt.do("full", http.MethodPut, prTriggersRoute+"/"+id, next); code == http.StatusOK {
-			t.Errorf("%v saved without GitHub", change)
+	for _, patch := range []map[string]any{{"authors": []string{"alice", "bob"}, "enabled": false}, {"enabled": true}} {
+		if code, _ := pt.change(id, patch); code == http.StatusOK {
+			t.Errorf("%v saved without GitHub", patch)
 		}
 	}
 }
 
-func TestPRTriggerRedoesRounds(t *testing.T) {
+// A job waiting to start that is no longer approved ends (abandoned): its
+// round is over, and only a new head makes another. One that started is
+// never ended by the trigger.
+func TestPRTriggerStaleJobsEnd(t *testing.T) {
 	pt := newPRTriggerTest(t)
 	at := pt.clock
-	v := pt.addTrigger(map[string]any{"quietMinutes": 5, "maxRounds": 1, "rereview": false})
-	id := v["id"].(string)
-	pt.prs(ghRepoPR{Number: 7, Created: at.Add(time.Minute), HeadSHA: hexOf("a"), UserID: 101})
+	id := pt.addTrigger(map[string]any{"quietMinutes": 5})["id"].(string)
+	pt.prs(openPR(7, at.Add(time.Minute), hexOf("a")))
 	pt.pollAt(at.Add(2 * time.Minute))
 	j1 := pt.triggerJobs(id)[0]
-	// The head moved before the review started: the same round again, at
-	// the new head once it is quiet, whatever rereview and maxRounds say
-	pt.agent.abandonPRRound(j1, "moved", prMovedCode)
-	if pt.stored(j1.ID).State != "abandoned" {
-		t.Fatal("not ended")
-	}
-	pt.prs(ghRepoPR{Number: 7, Created: at.Add(time.Minute), HeadSHA: hexOf("b"), UserID: 101})
-	pt.pollAt(at.Add(3 * time.Minute))
-	if len(pt.triggerJobs(id)) != 1 {
-		t.Fatal("made again before the head was quiet")
-	}
-	pt.pollAt(at.Add(9 * time.Minute))
-	jobs := pt.triggerJobs(id)
-	if len(jobs) != 2 {
-		t.Fatalf("jobs %d", len(jobs))
-	}
-	j2 := jobs[0]
-	if j2.Title != "Review #7" || j2.Run.PR.Head != hexOf("b") || strings.Contains(j2.Prompt, "Round") || !pt.agent.dispatchApproved(j2) {
-		t.Fatalf("again %+v", j2)
-	}
-	if pt.agent.dispatchApproved(pt.stored(j1.ID)) {
-		t.Error("the ended job approved")
-	}
-	// The trigger changed while the job waited: ended, and made again
-	// under the new approval
-	in := map[string]any{"title": "Reviews", "authors": []string{"alice"}, "prompt": "review it closely", "quietMinutes": 5,
-		"maxRounds": 1, "rereview": false, "run": map[string]any{"kind": "claude", "postReview": "draft"}, "updated": pt.viewTrigger(id)["updated"]}
-	if code, out := pt.do("full", http.MethodPut, prTriggersRoute+"/"+id, in); code != http.StatusOK {
+	// The trigger changed while the job waited: ended, not made again at
+	// the same head
+	if code, out := pt.change(id, map[string]any{"prompt": "/atk:review {pr}", "quietMinutes": 5}); code != http.StatusOK {
 		t.Fatalf("change = %d %v", code, out)
 	}
+	pt.pollAt(at.Add(3 * time.Minute))
+	if got := pt.stored(j1.ID); got.State != "abandoned" || len(pt.triggerJobs(id)) != 1 {
+		t.Fatalf("state %s jobs %d", got.State, len(pt.triggerJobs(id)))
+	}
+	if ev := pt.stored(j1.ID).Events; len(ev) == 0 || !strings.Contains(ev[len(ev)-1].Text, "before the job started") {
+		t.Errorf("events %+v", ev)
+	}
+	// A new head makes the next round under the new template
+	pt.prs(openPR(7, at.Add(time.Minute), hexOf("b")))
+	pt.pollAt(at.Add(4 * time.Minute))
 	pt.pollAt(at.Add(10 * time.Minute))
-	jobs = pt.triggerJobs(id)
-	if len(jobs) != 3 || pt.stored(j2.ID).State != "abandoned" {
-		t.Fatalf("jobs %d, the stale one %s", len(jobs), pt.stored(j2.ID).State)
+	jobs := pt.triggerJobs(id)
+	if len(jobs) != 2 || jobs[0].Prompt != "/atk:review 7" || !pt.agent.dispatchApproved(jobs[0]) {
+		t.Fatalf("jobs %d %q", len(jobs), jobs[0].Prompt)
 	}
-	j3 := jobs[0]
-	if !strings.Contains(j3.Prompt, "review it closely") || j3.Run.PR.Head != hexOf("b") || !pt.agent.dispatchApproved(j3) {
-		t.Fatalf("after the change %+v", j3)
-	}
-	// Closed: the waiting job ends, and nothing is made again
+	// Closed: the waiting job ends
 	pt.prs()
 	pt.pollAt(at.Add(11 * time.Minute))
-	if pt.agent.dispatchApproved(pt.stored(j3.ID)) {
-		t.Error("approved after the pull request closed")
-	}
 	pt.pollAt(at.Add(12 * time.Minute))
-	if len(pt.triggerJobs(id)) != 3 || pt.stored(j3.ID).State != "abandoned" {
-		t.Errorf("after closing: jobs %d, state %s", len(pt.triggerJobs(id)), pt.stored(j3.ID).State)
+	if got := pt.stored(jobs[0].ID).State; got != "abandoned" {
+		t.Errorf("after closing: %s", got)
 	}
-	// A job that started is never ended by the trigger
-	pt.prs(ghRepoPR{Number: 8, Created: at.Add(13 * time.Minute), HeadSHA: hexOf("c"), UserID: 101})
+	// A job that started is never ended
+	pt.prs(openPR(8, at.Add(13*time.Minute), hexOf("c")))
 	pt.pollAt(at.Add(14 * time.Minute))
 	j4 := pt.triggerJobs(id)[0]
 	pt.agent.jobs.update(j4.ID, "", func(j *job) error { j.Agent = &jobAgent{Key: "k"}; return nil })
-	pt.agent.abandonPRRound(j4, "moved", prMovedCode)
+	pt.prs()
+	pt.pollAt(at.Add(15 * time.Minute))
 	if pt.stored(j4.ID).State != "todo" {
-		t.Error("a started review ended")
+		t.Error("a started job ended")
 	}
 }
 
-func (pt *prTriggerTest) viewTrigger(id string) map[string]any {
-	pt.t.Helper()
-	code, out := pt.do("full", http.MethodGet, prTriggersRoute, nil)
-	if code != http.StatusOK {
-		pt.t.Fatalf("list = %d %v", code, out)
+// A pull request turned back to a draft while its job waits: the job waits
+// with it, unapproved, and starts once the pull request is ready again.
+func TestPRTriggerDraftHoldsRound(t *testing.T) {
+	pt := newPRTriggerTest(t)
+	at := pt.clock
+	id := pt.addTrigger(map[string]any{"quietMinutes": 5, "maxRounds": 1})["id"].(string)
+	pt.prs(openPR(7, at.Add(time.Minute), hexOf("a")))
+	pt.pollAt(at.Add(2 * time.Minute))
+	j1 := pt.triggerJobs(id)[0]
+	draft := openPR(7, at.Add(time.Minute), hexOf("a"))
+	draft.Draft = true
+	pt.prs(draft)
+	pt.pollAt(at.Add(3 * time.Minute))
+	pt.pollAt(at.Add(4 * time.Minute))
+	if got := pt.stored(j1.ID); got.State != "todo" || pt.agent.dispatchApproved(got) {
+		t.Fatalf("while a draft: %s", got.State)
 	}
-	for _, v := range out["triggers"].([]any) {
-		if m := v.(map[string]any); m["id"] == id {
-			return m
-		}
+	pt.prs(openPR(7, at.Add(time.Minute), hexOf("a")))
+	pt.pollAt(at.Add(10 * time.Minute))
+	if got := pt.stored(j1.ID); got.State != "todo" || !pt.agent.dispatchApproved(got) || len(pt.triggerJobs(id)) != 1 {
+		t.Fatalf("ready again: %s, jobs %d", got.State, len(pt.triggerJobs(id)))
 	}
-	pt.t.Fatalf("no trigger %s", id)
-	return nil
 }
 
-func TestDecidePRRoundsBounds(t *testing.T) {
+// A waiting job held by its draft still ends when its trigger is turned
+// off: the hold covers the draft only.
+func TestPRTriggerDraftHoldEndsWhenOff(t *testing.T) {
+	pt := newPRTriggerTest(t)
+	at := pt.clock
+	id := pt.addTrigger(nil)["id"].(string)
+	pt.prs(openPR(7, at.Add(time.Minute), hexOf("a")))
+	pt.pollAt(at.Add(2 * time.Minute))
+	j1 := pt.triggerJobs(id)[0]
+	draft := openPR(7, at.Add(time.Minute), hexOf("a"))
+	draft.Draft = true
+	pt.prs(draft)
+	pt.pollAt(at.Add(3 * time.Minute))
+	if got := pt.stored(j1.ID); got.State != "todo" {
+		t.Fatalf("while a draft: %s", got.State)
+	}
+	if code, out := pt.change(id, map[string]any{"enabled": false}); code != http.StatusOK {
+		t.Fatalf("off: %d %v", code, out)
+	}
+	pt.pollAt(at.Add(4 * time.Minute))
+	if got := pt.stored(j1.ID); got.State != "abandoned" {
+		t.Errorf("held past the trigger turned off: %s", got.State)
+	}
+}
+
+// A pull request moved to another base while its job waits leaves that job
+// unapproved, and the round ends.
+func TestPRTriggerBaseMovedEndsJob(t *testing.T) {
+	pt := newPRTriggerTest(t)
+	at := pt.clock
+	id := pt.addTrigger(nil)["id"].(string)
+	pt.prs(openPR(7, at.Add(time.Minute), hexOf("a")))
+	pt.pollAt(at.Add(2 * time.Minute))
+	j1 := pt.triggerJobs(id)[0]
+	if !pt.agent.dispatchApproved(pt.stored(j1.ID)) {
+		t.Fatal("not approved")
+	}
+	moved := openPR(7, at.Add(time.Minute), hexOf("a"))
+	moved.Base = "dev"
+	pt.prs(moved)
+	// The read records the move; the next round ends the job
+	pt.pollAt(at.Add(3 * time.Minute))
+	pt.pollAt(at.Add(4 * time.Minute))
+	if got := pt.stored(j1.ID); got.State != "abandoned" {
+		t.Errorf("job of a pull request into another base: %s", got.State)
+	}
+	pt.prs(openPR(7, at.Add(time.Minute), hexOf("a")))
+	pt.pollAt(at.Add(5 * time.Minute))
+	if n := len(pt.triggerJobs(id)); n != 1 {
+		t.Errorf("back on the base at the same head made %d jobs", n)
+	}
+}
+
+func TestDecidePRRounds(t *testing.T) {
 	now := time.Date(2026, 12, 19, 3, 0, 0, 0, time.UTC)
-	tr := &prTrigger{Authors: []prAuthor{{ID: 1, Host: "github.com"}}, GHRepo: "github.com/o/r", Since: now.Add(-time.Hour),
-		Rereview: true, QuietMinutes: 1, MaxRounds: 3}
+	tr := &prTrigger{ID: "t", Authors: []prAuthor{{ID: 1, Host: "github.com"}}, GHRepo: "github.com/o/r", Base: "main",
+		Since: now.Add(-time.Hour), Rereview: true, QuietMinutes: 1, MaxRounds: 3}
+	var skips []string
+	skipped := func(id string, n int, why, key string) { skips = append(skips, fmt.Sprintf("%d %s", n, why)) }
+	all := func(string) bool { return true }
+	pr := func(n int, head string) ghRepoPR {
+		return ghRepoPR{Number: n, Created: now, HeadSHA: head, Base: "main", UserID: 1, Login: "alice"}
+	}
 	// An id read on another host is someone else there
-	other := &prTrigger{Authors: []prAuthor{{ID: 1, Host: "ghe.example.com"}}, GHRepo: "github.com/o/r", Since: now.Add(-time.Hour)}
-	decidePRRounds(other, []ghRepoPR{{Number: 1, Created: now, HeadSHA: hexOf("a"), UserID: 1}}, func(string) bool { return true }, now)
+	other := &prTrigger{Authors: []prAuthor{{ID: 1, Host: "ghe.example.com"}}, GHRepo: "github.com/o/r", Base: "main", Since: now.Add(-time.Hour)}
+	decidePRRounds(other, []ghRepoPR{pr(1, hexOf("a"))}, all, now, skipped)
 	if len(other.PRs) != 0 {
 		t.Error("an author of another host taken")
 	}
 	var prs []ghRepoPR
 	for n := 1; n <= prNewMost+3; n++ {
-		prs = append(prs, ghRepoPR{Number: n, Created: now, HeadSHA: hexOf("a"), UserID: 1})
+		prs = append(prs, pr(n, hexOf("a")))
 	}
-	prs = append(prs, ghRepoPR{Number: 50, Created: now, HeadSHA: "nothex", UserID: 1})
-	decidePRRounds(tr, prs, func(string) bool { return true }, now)
+	decidePRRounds(tr, prs, all, now, skipped)
 	if len(tr.PRs) != prNewMost {
 		t.Fatalf("new %d", len(tr.PRs))
 	}
+	if st := tr.PRs[1]; st.Event != prEventOpened || st.Base != "main" || st.Login != "alice" || len(st.Job) != jobIDLen {
+		t.Errorf("round %+v", st)
+	}
 	// Not made yet: no second round, whatever the head
 	prs[0].HeadSHA = hexOf("b")
-	decidePRRounds(tr, prs, func(string) bool { return true }, now.Add(time.Hour))
+	decidePRRounds(tr, prs, all, now.Add(time.Hour), skipped)
 	if st := tr.PRs[1]; st.Round != 1 || st.Head != hexOf("a") {
 		t.Errorf("round before made %+v", st)
 	}
 	// Rereview off: none
 	tr.PRs[1].Made, tr.Rereview = true, false
-	decidePRRounds(tr, prs, func(string) bool { return true }, now.Add(2*time.Hour))
+	decidePRRounds(tr, prs, all, now.Add(2*time.Hour), skipped)
 	if tr.PRs[1].Round != 1 {
 		t.Error("a round with rereview off")
 	}
-	// A list cut at prListMax forgets nothing
+	// Another base, or values the variables do not take: no round, a skip
+	// each; read again, a new head that checks makes it
 	tr.Rereview = true
+	if len(skips) != 0 {
+		t.Fatalf("skips %v", skips)
+	}
+	tr2 := &prTrigger{ID: "t2", Authors: tr.Authors, GHRepo: "github.com/o/r", Base: "main", Since: now.Add(-time.Hour), Rereview: true,
+		QuietMinutes: 1, MaxRounds: 3}
+	dev := pr(20, hexOf("a"))
+	dev.Base = "dev"
+	badLogin := pr(21, hexOf("a"))
+	badLogin.Login = "not a login"
+	badHead := pr(22, "nothex")
+	decidePRRounds(tr2, []ghRepoPR{dev, badLogin, badHead}, all, now, skipped)
+	if len(tr2.PRs) != 0 || len(skips) != 3 {
+		t.Fatalf("recorded %v skips %v", tr2.PRs, skips)
+	}
+	badLogin.Login, badLogin.HeadSHA = "alice", hexOf("c")
+	decidePRRounds(tr2, []ghRepoPR{badLogin}, all, now.Add(time.Minute), skipped)
+	if st := tr2.PRs[21]; st == nil || st.Head != hexOf("c") {
+		t.Errorf("not made once it checked: %+v", st)
+	}
+	// A list cut at prListMax forgets nothing
 	full := make([]ghRepoPR, prListMax)
-	decidePRRounds(tr, full, func(string) bool { return true }, now.Add(3*time.Hour))
+	decidePRRounds(tr, full, all, now.Add(3*time.Hour), skipped)
 	if len(tr.PRs) == 0 {
 		t.Error("forgot pull requests past the list's end")
 	}
 }
 
-func TestCheckPRRun(t *testing.T) {
-	ok := jobRun{Kind: "claude", Setup: runSetupNone, PostReview: "draft", PR: &jobRunPR{Repo: "github.com/o/r", Number: 1, Head: hexOf("a")},
-		ApprovedFrom: &jobRunSource{Source: prTriggerSource, ID: "t"}}
-	if err := checkPRRun(&ok); err != nil {
-		t.Fatal(err)
+// Each skip is logged once.
+func TestPRSkippedOnce(t *testing.T) {
+	r := newPRTriggerRunner()
+	r.prSkipped("t", 1, "why", "k")
+	r.prSkipped("t", 1, "why", "k")
+	r.prSkipped("t", 1, "why", "k2")
+	if len(r.skipped) != 2 {
+		t.Errorf("remembered %d", len(r.skipped))
 	}
-	for name, edit := range map[string]func(r *jobRun){
-		"bypass":   func(r *jobRun) { r.Mode = "bypass" },
-		"oc auto":  func(r *jobRun) { r.Kind, r.Mode = "opencode", "auto" },
-		"setup":    func(r *jobRun) { r.Setup = runSetupFull },
-		"worktree": func(r *jobRun) { r.Worktree = &jobRunTree{Branch: "x"} },
-		"head":     func(r *jobRun) { r.PR = &jobRunPR{Repo: "github.com/o/r", Number: 1, Head: "HEAD"} },
-		"number":   func(r *jobRun) { r.PR = &jobRunPR{Repo: "github.com/o/r", Head: hexOf("a")} },
-		"repo":     func(r *jobRun) { r.PR = &jobRunPR{Repo: "o", Number: 1, Head: hexOf("a")} },
-		"source":   func(r *jobRun) { r.ApprovedFrom = &jobRunSource{Source: scheduleSource} },
-		"approval": func(r *jobRun) { r.ApprovedFrom = nil },
+	for i := range prSkippedMost {
+		r.prSkipped("t", i+2, "why", "")
+	}
+	if len(r.skipped) > prSkippedMost {
+		t.Errorf("remembered %d", len(r.skipped))
+	}
+	var none *prTriggerRunner
+	none.prSkipped("t", 1, "why", "k")
+}
+
+func TestPRPromptVariables(t *testing.T) {
+	p := runParams{Event: prEventHead, GHRepo: "ghe.example.com/team/app", PR: 42, Head: hexOf("a"), Base: "release/2",
+		Author: 7, Login: "dependabot[bot]", Round: 3, Job: "0123456789abcdef"}
+	if !prRunValuesOK(p) {
+		t.Fatal("values refused")
+	}
+	got := fillPRPrompt("{pr} {head} {head7} {repo} {base} {author} {round} {url} {{x}} }}", p)
+	want := "42 " + hexOf("a") + " aaaaaaa team/app release/2 dependabot[bot] 3 https://ghe.example.com/team/app/pull/42 {x} }"
+	if got != want {
+		t.Errorf("filled %q", got)
+	}
+	if got := fillPRPrompt("a {nope}", p); got != "a {nope}" {
+		t.Errorf("unknown kept %q", got)
+	}
+	if prJobTitle("T", p) != "T · PR #42 (round 3)" || prJobTitle("T", runParams{PR: 1, Round: 1}) != "T · PR #1" {
+		t.Error("title")
+	}
+	if s := prBranchSuffix(p); s != "-pr42-r3-012345" || !validBranchName("x"+prBranchLongest) {
+		t.Errorf("suffix %s longest %s", s, prBranchLongest)
+	}
+	for name, edit := range map[string]func(*runParams){
+		"pr":     func(p *runParams) { p.PR = 0 },
+		"big pr": func(p *runParams) { p.PR = prNumberMost + 1 },
+		"head":   func(p *runParams) { p.Head = "HEAD" },
+		"base":   func(p *runParams) { p.Base = "a b" },
+		"login":  func(p *runParams) { p.Login = "x;y" },
+		"round":  func(p *runParams) { p.Round = 0 },
+		"rounds": func(p *runParams) { p.Round = prRoundsMost + 1 },
+		"repo":   func(p *runParams) { p.GHRepo = "o" },
+		"owner":  func(p *runParams) { p.GHRepo = "github.com/" + strings.Repeat("o", prOwnerMaxLen+1) + "/r" },
+		"name":   func(p *runParams) { p.GHRepo = "github.com/o/" + strings.Repeat("r", prNameMaxLen+1) },
+		"host":   func(p *runParams) { p.GHRepo = strings.Repeat("h", prHostMaxLen+1) + "/o/r" },
 	} {
-		r := ok
-		r.PR = &jobRunPR{Repo: ok.PR.Repo, Number: ok.PR.Number, Head: ok.PR.Head}
-		edit(&r)
-		if err := checkPRRun(&r); err == nil {
-			t.Errorf("%s: started", name)
+		q := p
+		edit(&q)
+		if prRunValuesOK(q) {
+			t.Errorf("%s: accepted", name)
 		}
+	}
+	// The longest a prompt fills in to bounds every value that checks
+	for _, name := range prVarNames {
+		if n, err := checkPRPrompt("{" + name + "}"); err != nil || n != prVarMaxLen(name) || n < len(prVarValue(name, p)) {
+			t.Errorf("%s: %d %v", name, n, err)
+		}
+	}
+	if n, err := checkPRPrompt("ab {{c}} {pr}"); err != nil || n != len("ab {c} ")+prNumberMaxLen {
+		t.Errorf("longest %d %v", n, err)
+	}
+	for _, bad := range []string{"{", "}", "{title}", "{ pr }", "{pr", "a}b"} {
+		if _, err := checkPRPrompt(bad); err != errPRTriggerPlaceholder {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+	// The template's own digest does not depend on any event's values
+	tpl := runTemplate{Rule: prEventRule, Title: "T", Prompt: "/x {pr}", Repo: "/src/app",
+		Run: jobRun{Kind: "claude", Worktree: &jobRunTree{Branch: "b", Base: "main"}}}
+	if j := deriveJob(tpl, runParams{}); j.Prompt != "/x {pr}" || j.Title != "T" || j.Run.Worktree.Branch != "b" {
+		t.Errorf("template job %+v", j)
+	}
+	if j := deriveJob(tpl, p); j.Prompt != "/x 42" || j.Run.Worktree.Branch != "b-pr42-r3-012345" {
+		t.Errorf("run job %+v", j)
 	}
 }
 
@@ -533,7 +733,7 @@ func TestPRAgentAtRest(t *testing.T) {
 func TestPRTriggerPinsBeforeMade(t *testing.T) {
 	pt := newPRTriggerTest(t)
 	id := pt.addTrigger(nil)["id"].(string)
-	pt.prs(ghRepoPR{Number: 5, Created: pt.clock.Add(time.Minute), HeadSHA: hexOf("a"), UserID: 101})
+	pt.prs(openPR(5, pt.clock.Add(time.Minute), hexOf("a")))
 	pt.pollAt(pt.clock.Add(2 * time.Minute))
 	jobs := pt.triggerJobs(id)
 	if len(jobs) != 1 {
@@ -549,6 +749,26 @@ func TestPRTriggerPinsBeforeMade(t *testing.T) {
 	}
 	if tr, _ := pt.st.trigger(id); !tr.PRs[5].Made {
 		t.Error("not marked made")
+	}
+}
+
+// A job a trigger made reads its pinned pull request before it starts:
+// never ci_no_repo for want of a branch.
+func TestPRTriggerJobReadsItsPR(t *testing.T) {
+	pt := newPRTriggerTest(t)
+	id := pt.addTrigger(nil)["id"].(string)
+	pt.prs(openPR(5, pt.clock.Add(time.Minute), hexOf("a")))
+	pt.pollAt(pt.clock.Add(2 * time.Minute))
+	j := pt.triggerJobs(id)[0]
+	j.Repo = pt.repo
+	pt.gh.reply("pr view 5 --repo=github.com/o/r --json="+ghPRFields+" --jq="+ghPRViewJq, fakeGhReply{Out: ghPRJSON(5, "OPEN", "a", "o", time.Now().UTC().Format(time.RFC3339))})
+	got, err := pt.agent.ci.read(context.Background(), j.ID)
+	if err != nil || got.CI == nil || got.CI.Error != "" || len(got.CI.PRs) != 1 || got.CI.PRs[0].Number != 5 {
+		t.Fatalf("read %v %+v", err, got.CI)
+	}
+	// Without a repository it is ci_no_repo, as before
+	if _, err := pt.agent.ci.target(context.Background(), job{CI: &jobCI{Pins: []int{5}}}); err != errNoRepo {
+		t.Errorf("no repo: %v", err)
 	}
 }
 
@@ -597,83 +817,6 @@ func TestPRForgetClosed(t *testing.T) {
 	}
 }
 
-// A pull request turned back to a draft while its review waits: the job is
-// ended before it starts, and the same round made again once it is ready.
-func TestPRTriggerDraftHoldsRound(t *testing.T) {
-	pt := newPRTriggerTest(t)
-	at := pt.clock
-	id := pt.addTrigger(map[string]any{"quietMinutes": 5, "maxRounds": 1})["id"].(string)
-	pt.prs(ghRepoPR{Number: 7, Created: at.Add(time.Minute), HeadSHA: hexOf("a"), UserID: 101})
-	pt.pollAt(at.Add(2 * time.Minute))
-	j1 := pt.triggerJobs(id)[0]
-	if !pt.agent.dispatchApproved(j1) {
-		t.Fatal("not approved")
-	}
-	pt.prs(ghRepoPR{Number: 7, Created: at.Add(time.Minute), HeadSHA: hexOf("a"), UserID: 101, Draft: true})
-	pt.pollAt(at.Add(3 * time.Minute))
-	if pt.agent.dispatchApproved(pt.stored(j1.ID)) {
-		t.Error("approved while a draft")
-	}
-	pt.pollAt(at.Add(4 * time.Minute))
-	if got := pt.stored(j1.ID).State; got != "abandoned" || len(pt.triggerJobs(id)) != 1 {
-		t.Fatalf("state %s, jobs %d", got, len(pt.triggerJobs(id)))
-	}
-	// Ready again: the same round, not another one
-	pt.prs(ghRepoPR{Number: 7, Created: at.Add(time.Minute), HeadSHA: hexOf("a"), UserID: 101})
-	pt.pollAt(at.Add(10 * time.Minute))
-	jobs := pt.triggerJobs(id)
-	if len(jobs) != 2 || !pt.agent.dispatchApproved(jobs[0]) {
-		t.Fatalf("jobs %d", len(jobs))
-	}
-	if tr, _ := pt.st.trigger(id); tr.PRs[7].Round != 1 {
-		t.Errorf("round %d", tr.PRs[7].Round)
-	}
-}
-
-// The agent that posts its own review posts it on the commit it reviewed.
-func TestPRReviewPromptPost(t *testing.T) {
-	p := runParams{PR: 7, GHRepo: "github.com/o/r", Head: hexOf("a"), Job: "j"}
-	got := prReviewPrompt("Review it.", "post", p)
-	want := "gh api --method POST --hostname github.com repos/o/r/pulls/7/reviews -f commit_id=" + hexOf("a") +
-		" -f event=COMMENT -F body=@<file>"
-	if !strings.Contains(got, want) || strings.Contains(got, "ask add") {
-		t.Errorf("prompt %q", got)
-	}
-}
-
-// A round whose job ends before the trigger marked it made is made again,
-// and a job whose round is to be made again is no longer approved (a stop
-// between the mark and the job's end).
-func TestPRTriggerRedoMarks(t *testing.T) {
-	pt := newPRTriggerTest(t)
-	at := pt.clock
-	id := pt.addTrigger(map[string]any{"quietMinutes": 5, "rereview": false})["id"].(string)
-	pt.prs(ghRepoPR{Number: 7, Created: at.Add(time.Minute), HeadSHA: hexOf("a"), UserID: 101})
-	pt.pollAt(at.Add(2 * time.Minute))
-	j := pt.triggerJobs(id)[0]
-	pt.st.updateTrigger(id, "", false, func(t *prTrigger) error { t.PRs[7].Made = false; return nil })
-	pt.agent.abandonPRRound(j, "moved", prMovedCode)
-	tr, _ := pt.st.trigger(id)
-	if st := tr.PRs[7]; !st.Made || !st.Redo {
-		t.Fatalf("round %+v", st)
-	}
-	// Redo recorded, the job not ended yet (a stop in between): unapproved
-	src := prTriggerTemplates{pt.st}
-	pt.st.updateTrigger(id, "", false, func(t *prTrigger) error { t.PRs[7].Redo = false; return nil })
-	if !src.runParamsOK(id, j.Run.ApprovedFrom.Params) {
-		t.Fatal("the round's job unapproved before the mark")
-	}
-	pt.st.updateTrigger(id, "", false, func(t *prTrigger) error { t.PRs[7].Redo = true; return nil })
-	if src.runParamsOK(id, j.Run.ApprovedFrom.Params) {
-		t.Error("a round to make again approved")
-	}
-	pt.prs(ghRepoPR{Number: 7, Created: at.Add(time.Minute), HeadSHA: hexOf("a"), UserID: 101})
-	pt.pollAt(at.Add(9 * time.Minute))
-	if tr, _ := pt.st.trigger(id); tr.PRs[7].Redo || tr.PRs[7].Job == j.ID || tr.PRs[7].Round != 1 {
-		t.Errorf("not made again: %+v", tr.PRs[7])
-	}
-}
-
 // A save whose author reads end after its time is up saves nothing.
 func TestPRTriggerAuthorsPastDeadline(t *testing.T) {
 	pt := newPRTriggerTest(t)
@@ -682,9 +825,7 @@ func TestPRTriggerAuthorsPastDeadline(t *testing.T) {
 	t.Cleanup(func() { prAuthorResolveMost = most })
 	pt.gh.reply("api --method=GET --hostname=github.com users/slow --jq="+ghUserJq,
 		fakeGhReply{Out: `{"id":303,"login":"slow","type":"User"}`, SleepMS: 300})
-	in := map[string]any{"title": "Reviews", "workspace": "w1", "authors": []string{"slow"}, "prompt": "review it",
-		"run": map[string]any{"kind": "claude", "postReview": "draft"}}
-	if code, out := pt.do("full", http.MethodPost, prTriggersRoute, in); code == http.StatusOK {
+	if code, out := pt.do("full", http.MethodPost, prTriggersRoute, triggerBody(map[string]any{"authors": []string{"slow"}})); code == http.StatusOK {
 		t.Fatalf("saved past its time: %v", out)
 	}
 	if list, _, _ := pt.st.triggers(); len(list) != 0 {
@@ -692,37 +833,174 @@ func TestPRTriggerAuthorsPastDeadline(t *testing.T) {
 	}
 }
 
-// A moved head's round is marked to redo while its job still holds the
-// lease, before the failure is recorded: a stop between the two leaves the
-// job unapproved, so a round of the trigger ends it and makes the round
-// again, rereview off.
-func TestPRTriggerRedoBeforeFailure(t *testing.T) {
+// Changing a trigger's base makes the pull requests into the new one new to
+// it.
+func TestPRTriggerBaseChange(t *testing.T) {
 	pt := newPRTriggerTest(t)
 	at := pt.clock
-	id := pt.addTrigger(map[string]any{"quietMinutes": 5, "rereview": false})["id"].(string)
-	pt.prs(ghRepoPR{Number: 7, Created: at.Add(time.Minute), HeadSHA: hexOf("a"), UserID: 101})
+	id := pt.addTrigger(nil)["id"].(string)
+	pt.prs(openPR(7, at.Add(time.Minute), hexOf("a")))
 	pt.pollAt(at.Add(2 * time.Minute))
-	j := pt.triggerJobs(id)[0]
-	self := askSelfClaim()
-	if _, err := pt.agent.jobs.takeLease(j.ID, runDigest(j), jobLease{At: at, PID: self.PID, ProcStart: self.ProcStart, Step: leaseTaken}); err != nil {
+	if code, out := pt.change(id, map[string]any{"base": "dev"}); code != http.StatusOK {
+		t.Fatalf("change = %d %v", code, out)
+	}
+	tr, _ := pt.st.trigger(id)
+	if len(tr.PRs) != 0 || tr.Base != "dev" || !tr.Since.Equal(at) {
+		t.Errorf("trigger %+v", tr)
+	}
+}
+
+// The default base a new trigger's form offers: the repository's default
+// branch, read with gh.
+func TestPRTriggerDefaultBase(t *testing.T) {
+	pt := newPRTriggerTest(t)
+	pt.gh.reply("repo view github.com/o/r --json=defaultBranchRef", fakeGhReply{Out: `{"defaultBranchRef":{"name":"trunk"}}`})
+	code, out := pt.do("full", http.MethodGet, prTriggersDefaultRoute+"?workspace=w1", nil)
+	if code != http.StatusOK || out["base"] != "trunk" {
+		t.Fatalf("default = %d %v", code, out)
+	}
+	if code, out := pt.do("full", http.MethodGet, prTriggersDefaultRoute+"?workspace=nope", nil); code == http.StatusOK || out["code"] != "schedule_no_repo" {
+		t.Errorf("no repo = %d %v", code, out)
+	}
+	if code, _ := pt.do("view", http.MethodGet, prTriggersDefaultRoute+"?workspace=w1", nil); code != http.StatusForbidden {
+		t.Errorf("view-only = %d", code)
+	}
+	if code, _ := pt.do("full", http.MethodPost, prTriggersDefaultRoute, map[string]any{}); code != http.StatusMethodNotAllowed {
+		t.Errorf("post = %d", code)
+	}
+	pt.gh.reply("repo view github.com/o/r --json=defaultBranchRef", fakeGhReply{Out: `{"defaultBranchRef":{"name":"a..b"}}`})
+	pt.agent.ci.defaults = map[string]ciDefault{}
+	if code, out := pt.do("full", http.MethodGet, prTriggersDefaultRoute+"?workspace=w1", nil); code == http.StatusOK {
+		t.Errorf("bad name = %d %v", code, out)
+	}
+}
+
+// Triggers of the review kind are dropped when read, the mark kept through
+// every write until the user dismisses it; the jobs they made that never
+// started end.
+func TestPRTriggerLegacyDropped(t *testing.T) {
+	pt := newPRTriggerTest(t)
+	sched := pt.add(nil)
+	keep := pt.addTrigger(nil)["id"].(string)
+	// A trigger of the review kind, written as an older build wrote it
+	err := pt.st.change(func(f *scheduleFile) error {
+		f.Triggers = append(f.Triggers, prTrigger{ID: "00000000000000aa", Title: "Old", Repo: pt.repo,
+			Run: jobRun{Kind: "claude", LegacyPostReview: "draft"}})
+		return nil
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if !pt.agent.redoPRRound(j) {
-		t.Fatal("not recorded")
+	raw, _ := os.ReadFile(pt.st.path())
+	if !strings.Contains(string(raw), `"postReview":"draft"`) {
+		t.Fatal("the review kind not written")
 	}
-	if tr, _ := pt.st.trigger(id); !tr.PRs[7].Redo || pt.agent.dispatchApproved(pt.agent.jobs.mustJob(t, j.ID)) {
-		t.Fatalf("round %+v", tr.PRs[7])
+	list, _, _ := pt.st.triggers()
+	if len(list) != 1 || list[0].ID != keep {
+		t.Fatalf("triggers %v", list)
 	}
-	// The stop: the lease is undone on the next start, the failure never
-	// recorded
-	pt.agent.jobs.update(j.ID, "", func(j *job) error { j.Dispatch = nil; return nil })
-	pt.prs(ghRepoPR{Number: 7, Created: at.Add(time.Minute), HeadSHA: hexOf("b"), UserID: 101})
-	pt.pollAt(at.Add(3 * time.Minute))
-	pt.pollAt(at.Add(9 * time.Minute))
-	if got := pt.agent.jobs.mustJob(t, j.ID); got.State != "abandoned" {
-		t.Errorf("old job %s", got.State)
+	if v := pt.listTriggers(); v["legacyDropped"] != true ||
+		!strings.Contains(v["preamble"].(map[string]any)["text"].(string), unattendedTriggerText) {
+		t.Errorf("view %v", v["legacyDropped"])
 	}
-	if tr, _ := pt.st.trigger(id); tr.PRs[7].Job == j.ID || tr.PRs[7].Head != hexOf("b") || tr.PRs[7].Round != 1 {
-		t.Errorf("not made again: %+v", tr.PRs[7])
+	// The schedules' own writes keep the mark
+	if code, out := pt.do("full", http.MethodPut, schedulesRoute+"/"+sched["id"].(string), map[string]any{"title": "Renamed",
+		"cron": "0 3 * * *", "timezone": "UTC", "prompt": "update the dependencies", "updated": sched["updated"],
+		"run": map[string]any{"kind": "claude", "mode": "bypass", "branch": "deps", "base": "main"}}); code != http.StatusOK {
+		t.Fatalf("schedule change = %d %v", code, out)
+	}
+	if f, _, _ := pt.st.read(); !f.LegacyTriggersDropped || f.V != schedulesTriggersFormat {
+		t.Errorf("mark lost: %+v", f.LegacyTriggersDropped)
+	}
+	// Dismissed by the write role; a view-only device cannot
+	if code, _ := pt.do("view", http.MethodDelete, prTriggersLegacyRoute, nil); code != http.StatusForbidden {
+		t.Errorf("view-only dismiss = %d", code)
+	}
+	for range 2 {
+		if code, out := pt.do("full", http.MethodDelete, prTriggersLegacyRoute, nil); code != http.StatusOK {
+			t.Fatalf("dismiss = %d %v", code, out)
+		}
+	}
+	if code, _ := pt.do("full", http.MethodPost, prTriggersLegacyRoute, map[string]any{}); code != http.StatusMethodNotAllowed {
+		t.Errorf("post = %d", code)
+	}
+	if v := pt.listTriggers(); v["legacyDropped"] != false {
+		t.Errorf("after dismiss %v", v["legacyDropped"])
+	}
+	// No trigger and no mark: format 1 again
+	tr, _ := pt.st.trigger(keep)
+	if code, out := pt.do("full", http.MethodDelete, prTriggersRoute+"/"+keep+"?updated="+tr.Updated.Format(time.RFC3339Nano), nil); code != http.StatusOK {
+		t.Fatalf("remove = %d %v", code, out)
+	}
+	if f, _, _ := pt.st.read(); f.V != 1 {
+		t.Errorf("format %d", f.V)
+	}
+	// The review kind's jobs: the one waiting ends, the one started stays
+	waiting, _ := pt.agent.jobs.create(job{Title: "Review #3", State: "todo", Run: &jobRun{Kind: "claude", LegacyPR: json.RawMessage(`{"number":3}`)}})
+	started, _ := pt.agent.jobs.create(job{Title: "Review #4", State: "active", Agent: &jobAgent{Key: "k"},
+		Run: &jobRun{Kind: "claude", LegacyPR: json.RawMessage(`{"number":4}`)}})
+	pt.pollAt(pt.clock.Add(time.Minute))
+	if got := pt.stored(waiting.ID); got.State != "abandoned" || !strings.Contains(got.Events[len(got.Events)-1].Text, "create the trigger again") {
+		t.Errorf("waiting %s %+v", got.State, got.Events)
+	}
+	if got := pt.stored(started.ID); got.State != "active" {
+		t.Errorf("started %s", got.State)
+	}
+	if !pt.agent.prTriggers.legacyDone {
+		t.Error("not done")
+	}
+	// Its clone keeps the read-only field apart
+	r := pt.stored(started.ID).Run.clone()
+	r.LegacyPR[0] = 'x'
+	if pt.stored(started.ID).Run.LegacyPR[0] != '{' {
+		t.Error("clone shares the field")
+	}
+}
+
+func (pt *prTriggerTest) listTriggers() map[string]any {
+	pt.t.Helper()
+	code, out := pt.do("full", http.MethodGet, prTriggersRoute, nil)
+	if code != http.StatusOK {
+		pt.t.Fatalf("list = %d %v", code, out)
+	}
+	return out
+}
+
+// Every job a trigger makes is checked at its start for bypass, whatever
+// the template says.
+func TestPRTriggerJobNeverBypass(t *testing.T) {
+	pt := newPRTriggerTest(t)
+	j := job{Repo: pt.repo, Workspace: "w1", Prompt: "/x 1", State: "todo", CreatedBy: prTriggerSource + ":t",
+		Run: &jobRun{Kind: "claude", Mode: "bypass"}}
+	if err := pt.agent.checkRunStartable(j); err != errPRTriggerBypass {
+		t.Errorf("bypass: %v", err)
+	}
+	j.Run.Mode = ""
+	if err := pt.agent.checkRunStartable(j); err != nil {
+		t.Errorf("default: %v", err)
+	}
+}
+
+// A base that cannot be fetched fails the start, as a worktree that cannot
+// be made does.
+func TestPRTriggerStartFailsWithoutBase(t *testing.T) {
+	pt := newPRTriggerTest(t)
+	id := pt.addTrigger(map[string]any{"run": map[string]any{"kind": "claude", "branch": "review"}})["id"].(string)
+	pt.prs(openPR(7, pt.clock.Add(time.Minute), hexOf("a")))
+	pt.pollAt(pt.clock.Add(2 * time.Minute))
+	j := pt.triggerJobs(id)[0]
+	code, err := pt.agent.dispatchSteps(context.Background(), j, askSelfClaim())
+	if code != errBaseFetchFailed.code || err == nil {
+		t.Errorf("code %q %v", code, err)
+	}
+}
+
+// The longest title a trigger takes still makes a job title within
+// maxJobTitle, at the largest number and round.
+func TestPRTitleMostFits(t *testing.T) {
+	title := strings.Repeat("t", prTitleMost)
+	got := prJobTitle(title, runParams{PR: prNumberMost, Round: prRoundsMost})
+	if _, err := validJobTitle(got); err != nil {
+		t.Errorf("%d runes: %v", len([]rune(got)), err)
 	}
 }

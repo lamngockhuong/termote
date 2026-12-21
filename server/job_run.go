@@ -36,25 +36,16 @@ type jobRun struct {
 	Worktree *jobRunTree `json:"worktree,omitempty"`
 	// Setup: full runs the workspace's worktree setup in a worktree made
 	// for the job, none skips it.
-	Setup string `json:"setup,omitempty"`
-	// PostReview: for a review job made by a pull request trigger, draft
-	// (the user posts it) or post.
-	PostReview string `json:"postReview,omitempty"`
-	// PR: the pull request a trigger's review runs on (only the server
-	// sets it, deriveJob): the dispatcher fetches it and checks it out
-	// detached at Head in a worktree of its own (pr_worktree.go) instead
-	// of Worktree.
-	PR           *jobRunPR       `json:"pr,omitempty"`
+	Setup        string          `json:"setup,omitempty"`
 	Approval     *jobRunApproval `json:"approval,omitempty"`
 	ApprovedFrom *jobRunSource   `json:"approvedFrom,omitempty"`
-}
-
-// jobRunPR is a pull request a review job runs on: its repository
-// (host/owner/name), number and head commit (40 hex digits).
-type jobRunPR struct {
-	Repo   string `json:"repo"`
-	Number int    `json:"number"`
-	Head   string `json:"head"`
+	// LegacyPostReview and LegacyPR are only read: a pull request trigger
+	// of the review kind (its run's postReview) and a review job it made
+	// (the pull request checked out detached), which this Termote no longer
+	// has. Such a trigger is dropped (dropLegacyTriggers), such a job not
+	// started ended (endLegacyPRJobs).
+	LegacyPostReview string          `json:"postReview,omitempty"`
+	LegacyPR         json.RawMessage `json:"pr,omitempty"`
 }
 
 // jobRunTree is the worktree a run makes: a new branch from base, or the
@@ -83,21 +74,25 @@ type jobRunSource struct {
 }
 
 // runParams are what tells one run of a template from another: when it is
-// due, and a suffix for its branch (a date, a pull request's head).
+// due, and a suffix for its branch (a schedule's date).
 type runParams struct {
 	At     time.Time `json:"at"`
 	Suffix string    `json:"suffix,omitempty"`
-	// A pull request trigger's run: the repository (host/owner/name), the
-	// number, its head, its author's id, the round (1 for its first
-	// review) and the head reviewed the round before.
-	GHRepo   string `json:"ghRepo,omitempty"`
-	PR       int    `json:"pr,omitempty"`
-	Head     string `json:"head,omitempty"`
-	Author   int64  `json:"author,omitempty"`
-	Round    int    `json:"round,omitempty"`
-	PrevHead string `json:"prevHead,omitempty"`
-	// Job: the id the round's job is made with, which its prompt names
-	// (the agent asks the review of its draft about it).
+	// A pull request trigger's run (pr_trigger_vars.go): the event that
+	// made it (opened, head), the repository (host/owner/name), the number,
+	// its head, its base branch, its author's id and login, and the round
+	// (1 for the first). Each value is checked before the round is
+	// recorded (prRunValuesOK).
+	Event  string `json:"event,omitempty"`
+	GHRepo string `json:"ghRepo,omitempty"`
+	PR     int    `json:"pr,omitempty"`
+	Head   string `json:"head,omitempty"`
+	Base   string `json:"base,omitempty"`
+	Author int64  `json:"author,omitempty"`
+	Login  string `json:"login,omitempty"`
+	Round  int    `json:"round,omitempty"`
+	// Job: the id the round's job is made with, whose first characters its
+	// branch ends with.
 	Job string `json:"job,omitempty"`
 }
 
@@ -166,10 +161,7 @@ func (r *jobRun) clone() *jobRun {
 		s := *r.ApprovedFrom
 		c.ApprovedFrom = &s
 	}
-	if r.PR != nil {
-		p := *r.PR
-		c.PR = &p
-	}
+	c.LegacyPR = bytes.Clone(r.LegacyPR)
 	return &c
 }
 
@@ -181,7 +173,6 @@ type jobRunInput struct {
 	Branch       string          `json:"branch"`
 	Base         string          `json:"base"`
 	Setup        string          `json:"setup"`
-	PostReview   string          `json:"postReview"`
 	Approval     json.RawMessage `json:"approval"`
 	ApprovedFrom json.RawMessage `json:"approvedFrom"`
 }
@@ -222,12 +213,6 @@ func parseRunInput(raw json.RawMessage) (run *jobRun, clear bool, err error) {
 		r.Setup = runSetupNone
 	default:
 		return nil, false, runInvalid("run.setup is full or none")
-	}
-	switch in.PostReview {
-	case "", "draft", "post":
-		r.PostReview = in.PostReview
-	default:
-		return nil, false, runInvalid("run.postReview is draft or post")
 	}
 	switch {
 	case in.Branch == "" && in.Base != "":
@@ -283,6 +268,8 @@ func runDigest(j job) string {
 	if j.Run.Worktree != nil {
 		tree = *j.Run.Worktree
 	}
+	// postReview is always empty now: kept so the digests approved before
+	// it went stay the same.
 	b, _ := json.Marshal(struct {
 		V          int        `json:"v"`
 		Repo       string     `json:"repo"`
@@ -293,8 +280,7 @@ func runDigest(j job) string {
 		Tree       jobRunTree `json:"tree"`
 		Setup      string     `json:"setup"`
 		PostReview string     `json:"postReview"`
-		PR         *jobRunPR  `json:"pr,omitempty"`
-	}{1, j.Repo, issue, runPrompt(j), j.Run.Kind, j.Run.Mode, tree, j.Run.Setup, j.Run.PostReview, j.Run.PR})
+	}{1, j.Repo, issue, runPrompt(j), j.Run.Kind, j.Run.Mode, tree, j.Run.Setup, ""})
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
 }
@@ -316,7 +302,7 @@ func deriveJob(t runTemplate, p runParams) job {
 	if run == nil {
 		run = &jobRun{}
 	}
-	run.Approval, run.ApprovedFrom = nil, nil
+	run.Approval, run.ApprovedFrom, run.LegacyPostReview, run.LegacyPR = nil, nil, "", nil
 	if run.Worktree != nil && p.Suffix != "" {
 		run.Worktree.Branch += "-" + p.Suffix
 	}
@@ -328,10 +314,14 @@ func deriveJob(t runTemplate, p runParams) job {
 			// its offset through the ledger's JSON).
 			title += " " + p.At.Format(scheduleTitleTime)
 		}
-	case prReviewRule:
-		title, prompt = prReviewTitle(p), prReviewPrompt(t.Prompt, run.PostReview, p)
-		run.Worktree, run.Setup = nil, runSetupNone
-		run.PR = &jobRunPR{Repo: p.GHRepo, Number: p.PR, Head: p.Head}
+	case prEventRule:
+		// No event (templateDigest's call): the template as saved.
+		if p.PR > 0 {
+			title, prompt = prJobTitle(t.Title, p), fillPRPrompt(t.Prompt, p)
+			if run.Worktree != nil {
+				run.Worktree.Branch += prBranchSuffix(p)
+			}
+		}
 	}
 	j := job{Title: title, Prompt: prompt, State: "todo", Workspace: t.Workspace, Repo: t.Repo, Run: run}
 	if t.Issue != nil {
@@ -397,7 +387,7 @@ func (s *jobStore) createDerived(t runTemplate, source, id string, p runParams, 
 		f := o.Run
 		return f != nil && f.ApprovedFrom != nil && f.ApprovedFrom.Source == source && f.ApprovedFrom.ID == id &&
 			f.ApprovedFrom.Params.At.Equal(p.At) && f.ApprovedFrom.Params.Suffix == p.Suffix &&
-			f.ApprovedFrom.Params.PR == p.PR && f.ApprovedFrom.Params.Head == p.Head
+			f.ApprovedFrom.Params.PR == p.PR && f.ApprovedFrom.Params.Head == p.Head && f.ApprovedFrom.Params.Round == p.Round
 	})
 }
 
@@ -419,8 +409,10 @@ func (a *agentAPI) checkRunStartable(j job) error {
 	if strings.HasPrefix(j.CreatedBy, originKeyPrefix) || strings.HasPrefix(j.StartedBy, originKeyPrefix) {
 		return errRunRemote
 	}
-	if err := checkPRRun(j.Run); err != nil {
-		return err
+	if triggerJob(j) && modeBypasses(j.Run.Kind, j.Run.Mode) {
+		// Never from a trigger's save (checkPRTriggerInput): checked again
+		// at every start.
+		return errPRTriggerBypass
 	}
 	p := runPrompt(j)
 	if strings.TrimSpace(p) == "" || len(p) > runPromptMax || cleanText(p) != p || shellEscape([]string{p}) {

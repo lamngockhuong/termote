@@ -634,15 +634,13 @@ export function useCurrentJob(job: Job): Job {
 // Answers ask as it was read, with a choice (1-based) or text (a review:
 // its choice and an optional note as text); the ask is shown answered at
 // once. queued: the agent was working and reads it when it is ready;
-// delivered false: the server keeps it and types it in later; reviewPost:
-// 'posted' for an approved draft review of a pull request trigger's job
-// (one not posted is refused with review_not_posted, its reason the code of
-// why). Throws RequestError: after ask_conflict, ask_closed or
-// ask_not_found the asks are read again first.
+// delivered false: the server keeps it and types it in later. Throws
+// RequestError: after ask_conflict, ask_closed or ask_not_found the asks are
+// read again first.
 export async function answerQuestion(
   ask: Ask,
   answer: { choice: number; text?: string } | { text: string },
-): Promise<{ queued: boolean; delivered: boolean; reviewPost?: string }> {
+): Promise<{ queued: boolean; delivered: boolean }> {
   try {
     const r = await answerAsk(ask.id, { ...answer, updated: ask.updated ?? '' })
     askSeq++
@@ -656,11 +654,7 @@ export async function answerQuestion(
     set({
       asks: state.asks.map((a) => (a.id === ask.id ? answered : a)),
     })
-    return {
-      queued: r.queued,
-      delivered: r.delivered !== false,
-      ...(r.reviewPost && { reviewPost: r.reviewPost }),
-    }
+    return { queued: r.queued, delivered: r.delivered !== false }
   } catch (err) {
     await reloadAsksAfter(err)
     throw err

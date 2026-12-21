@@ -1,10 +1,12 @@
 import { ShieldAlert } from 'lucide-react'
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
-import { agentLabel } from '../chat-agents'
 import {
+  fetchPRTriggerDefaultBase,
   type PRTrigger,
   type PRTriggerInput,
+  type PRTriggerRun,
   RequestError,
+  type ScheduleList,
   type StartAgentKind,
 } from '../hooks/use-mux-api'
 import { prTriggerById, savePRTrigger } from '../hooks/use-pr-triggers'
@@ -12,10 +14,19 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
 import type { SessionGroup } from '../types/session'
-import { AGENT_MODES, agentModeInfo, agentModeOf } from '../utils/agent-modes'
+import { AGENT_MODES, agentModeOf } from '../utils/agent-modes'
 import { workspaceName } from '../utils/jobs'
+import {
+  fillPRPrompt,
+  PR_VARS,
+  type PRVar,
+  prJobBranch,
+  prPromptValid,
+  samplePRValues,
+} from '../utils/pr-trigger-prompt'
 import { serverErrorText } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
+import { isRunKind, RunConfigFields } from './run-config-fields'
 import { Button } from './ui/button'
 import { Sheet } from './ui/sheet'
 
@@ -31,19 +42,31 @@ interface Props {
   // change the triggers (not saved by a newer Termote)
   canGrant: boolean
   readOnly: boolean
+  // Termote's preamble for the trigger's jobs (shown read only)
+  preamble?: ScheduleList['preamble']
   onClose: () => void
 }
 
-const KINDS: readonly StartAgentKind[] = ['claude', 'codex', 'opencode']
+// What each variable of the prompt is, in the form's help
+const VAR_HELP: Record<PRVar, MessageKey> = {
+  pr: 'jobs.prTriggers.form.var.pr',
+  head: 'jobs.prTriggers.form.var.head',
+  head7: 'jobs.prTriggers.form.var.head7',
+  repo: 'jobs.prTriggers.form.var.repo',
+  base: 'jobs.prTriggers.form.var.base',
+  author: 'jobs.prTriggers.form.var.author',
+  round: 'jobs.prTriggers.form.var.round',
+  url: 'jobs.prTriggers.form.var.url',
+}
 
-// A review's modes: never bypass, nor OpenCode's auto, which approves
-// whatever its config does not deny: the agent runs the author's code
+// A trigger's modes: never bypass, nor OpenCode's auto, which approves
+// whatever its config does not deny: the agent reads other people's text
 const reviewModes = (kind: StartAgentKind) =>
   AGENT_MODES[kind].filter(
     (m) => m.mode !== 'bypass' && !(kind === 'opencode' && m.mode === 'auto'),
   )
 
-// mode when kind has it as a review's mode, else default
+// mode when kind has it as a trigger's mode, else default
 const reviewModeOf = (kind: StartAgentKind, mode: string | undefined) => {
   const m = agentModeOf(kind, mode)
   return reviewModes(kind).some((r) => r.mode === m) ? m : 'default'
@@ -57,10 +80,10 @@ const DEFAULT_ROUNDS = 5
 const MAX_ROUNDS = 20
 const MAX_AUTHORS = 50
 
-// A new trigger's prompt; the server adds the pull request, its commit and
-// how the review is posted after it
+// A new trigger's prompt: the server fills in its variables for each job
 export const DEFAULT_PR_PROMPT =
-  'Review the changes of this pull request: correctness, tests, security and readability. Name the file and line of each finding.'
+  // i18n-ignore: what the agent is told, which the user edits
+  'Review pull request {url} at commit {head7}, into {base}: correctness, tests, security and readability. Name the file and line of each finding.'
 
 // GitHub logins as an example, the same in every language
 const LOGINS_EXAMPLE = 'octocat, hubot'
@@ -71,9 +94,8 @@ const LINE = `${FIELD} h-9 pointer-coarse:h-touch`
 const AREA = `${FIELD} min-h-24 py-2 font-term text-[13px]`
 const LABEL = 'text-sm text-fg-muted'
 const HINT = 'm-0 text-[12px] text-fg-muted'
-
-const isKind = (k: string): k is StartAgentKind =>
-  (KINDS as readonly string[]).includes(k)
+const RISK =
+  'flex items-start gap-1.5 rounded-control border border-warning/40 bg-warning/5 px-2.5 py-2 text-[12px] text-fg'
 
 // The logins typed: split on commas and spaces, an '@' before one dropped
 // (the server drops it too), each once whatever its case
@@ -109,30 +131,32 @@ function count(text: string, most: number): number | undefined {
 
 // Adds a pull request trigger or changes one: its title, the workspace of
 // the repository whose pull requests it reads, the authors it takes (GitHub
-// logins, kept by their numeric ids), drafts, further rounds when new
-// commits come, the prompt and the agent of each review, and whether the
-// agent posts its review or Termote posts the draft the user approved.
-// Saving approves it, so only a browser signed in to this server saves;
-// any other reads it. The agent never runs in bypass: it runs the author's
-// code.
+// logins, kept by their numeric ids), the base branch they go into, drafts,
+// further rounds when new commits come, and the job each one makes, as a
+// schedule's: the prompt with its variables, the agent, its mode, the
+// worktree and its setup. Saving approves it, so only a browser signed in to
+// this server saves; any other reads it. The agent never runs in bypass:
+// it reads other people's text.
 export function PRTriggerEditSheet({
   trigger: opened,
   groups,
   named,
   canGrant,
   readOnly,
+  preamble,
   onClose,
 }: Props) {
   const { t } = useT()
   const ids = useId()
   const titleRef = useRef<HTMLInputElement>(null)
+  const promptRef = useRef<HTMLTextAreaElement>(null)
   // The trigger as the save changes it: the one opened, or the one read
   // again after it changed meanwhile, once the user chose to save over it
   const [trigger, setTrigger] = useState(opened)
   // It changed since it was read: the draft stays, this is what it is now
   const [changed, setChanged] = useState<PRTrigger | null>(null)
   const run = opened?.run
-  const startKind = run && isKind(run.kind) ? run.kind : 'claude'
+  const startKind = run && isRunKind(run.kind) ? run.kind : 'claude'
   const [title, setTitle] = useState(opened?.title ?? '')
   const [workspace, setWorkspace] = useState(opened?.workspace ?? '')
   const [authors, setAuthors] = useState(
@@ -149,9 +173,13 @@ export function PRTriggerEditSheet({
   const [prompt, setPrompt] = useState(opened?.prompt ?? DEFAULT_PR_PROMPT)
   const [kind, setKind] = useState<StartAgentKind>(startKind)
   const [mode, setMode] = useState(reviewModeOf(startKind, run?.mode))
-  const [post, setPost] = useState<'draft' | 'post'>(
-    run?.postReview === 'post' ? 'post' : 'draft',
-  )
+  const [base, setBase] = useState(opened?.base ?? '')
+  // The user typed a base: the default branch read never replaces it
+  const [baseTyped, setBaseTyped] = useState(!!opened)
+  const [branch, setBranch] = useState(run?.branch ?? '')
+  // Off unless asked for: the setup may copy secrets where the agent reads
+  // other people's text
+  const [setup, setSetup] = useState(run?.setup === 'full')
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const canSave = canGrant && !readOnly
@@ -181,14 +209,43 @@ export function PRTriggerEditSheet({
     !!trigger &&
     !(trigger.workspace && named.some((g) => g.id === trigger.workspace))
 
-  const modes = reviewModes(kind)
-  const modeInfo = agentModeInfo(kind, mode)
+  // A new trigger's base: the default branch of the workspace's GitHub
+  // repository, read once one is picked, unless the user typed one
+  useEffect(() => {
+    if (baseTyped || !pickedWorkspace) return
+    let live = true
+    fetchPRTriggerDefaultBase(pickedWorkspace).then(
+      (b) => {
+        if (live && b) setBase(b)
+      },
+      () => {},
+    )
+    return () => {
+      live = false
+    }
+  }, [pickedWorkspace, baseTyped])
+
   const lines = prompt.split('\n')
   const bang = lines.filter((l) => l.trimStart().startsWith('!')).length
+  const promptOK = prPromptValid(prompt)
+  const b = branch.trim()
+
+  // Puts {name} where the cursor is in the prompt
+  const insertVar = (name: PRVar) => {
+    // Rendered with the form: the button is in it too
+    const area = promptRef.current as HTMLTextAreaElement
+    const token = `{${name}}`
+    const at = area.selectionStart
+    setPrompt(prompt.slice(0, at) + token + prompt.slice(area.selectionEnd))
+    requestAnimationFrame(() => {
+      area.focus()
+      area.setSelectionRange(at + token.length, at + token.length)
+    })
+  }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!canSave || saving) return
+    if (!canSave || saving || !promptOK) return
     if (!pickedWorkspace && !keepsRepo) {
       setProblem(t('jobs.prTriggers.form.noRepo'))
       return
@@ -208,20 +265,27 @@ export function PRTriggerEditSheet({
       setProblem(t('jobs.prTriggers.form.roundsInvalid'))
       return
     }
+    if (!base.trim()) {
+      setProblem(t('jobs.prTriggers.form.baseMissing'))
+      return
+    }
+    const r: PRTriggerRun = {
+      kind,
+      ...(mode !== 'default' && { mode }),
+      ...(b && { branch: b, base: base.trim() }),
+      setup: b && setup ? 'full' : 'none',
+    }
     const input: PRTriggerInput = {
       title: title.trim(),
       workspace: pickedWorkspace,
       authors: logins,
+      base: base.trim(),
       drafts,
       rereview,
       quietMinutes: quietN,
       maxRounds: roundsN,
       prompt,
-      run: {
-        kind,
-        ...(modeInfo.mode !== 'default' && { mode: modeInfo.mode }),
-        postReview: post,
-      },
+      run: r,
       ...(trigger && { enabled: trigger.enabled }),
     }
     setSaving(true)
@@ -317,6 +381,25 @@ export function PRTriggerEditSheet({
         <p id={`${ids}-authors-hint`} className={HINT}>
           {t('jobs.prTriggers.form.authorsHint')}
         </p>
+        <label htmlFor={`${ids}-base`} className={LABEL}>
+          {t('jobs.prTriggers.form.baseLabel')}
+        </label>
+        <input
+          id={`${ids}-base`}
+          type="text"
+          value={base}
+          autoComplete="off"
+          spellCheck={false}
+          aria-describedby={`${ids}-base-hint`}
+          onChange={(e) => {
+            setBase(e.target.value)
+            setBaseTyped(true)
+          }}
+          className={`${LINE} font-term`}
+        />
+        <p id={`${ids}-base-hint`} className={HINT}>
+          {t('jobs.prTriggers.form.baseHint')}
+        </p>
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
@@ -378,15 +461,56 @@ export function PRTriggerEditSheet({
           {t('jobs.prTriggers.form.promptLabel')}
         </label>
         <textarea
+          ref={promptRef}
           id={`${ids}-prompt`}
           value={prompt}
           aria-describedby={`${ids}-prompt-hint`}
+          aria-invalid={!promptOK}
           onChange={(e) => setPrompt(e.target.value)}
           className={AREA}
         />
         <p id={`${ids}-prompt-hint`} className={HINT}>
           {t('jobs.prTriggers.form.promptHint')}
         </p>
+        <ul
+          aria-label={t('jobs.prTriggers.form.vars')}
+          className="m-0 flex list-none flex-col gap-1 p-0 text-[12px] text-fg-muted"
+        >
+          {PR_VARS.map((name) => (
+            <li key={name} className="flex items-center gap-2">
+              <Button
+                size="sm"
+                onClick={() => insertVar(name)}
+                aria-label={t('jobs.prTriggers.form.insertVar', {
+                  name: `{${name}}`,
+                })}
+              >
+                <span className="font-term">{`{${name}}`}</span>
+              </Button>
+              <span>{t(VAR_HELP[name])}</span>
+            </li>
+          ))}
+        </ul>
+        {promptOK ? (
+          <section
+            aria-label={t('jobs.prTriggers.form.preview')}
+            className="flex flex-col gap-1 rounded-control border border-border px-3 py-2 text-[12px]"
+          >
+            <h4 className="m-0 text-[12px] font-semibold text-fg-muted">
+              {t('jobs.prTriggers.form.preview')}
+            </h4>
+            <pre className="m-0 max-h-32 overflow-y-auto whitespace-pre-wrap break-words font-term text-[11px]">
+              {fillPRPrompt(prompt, samplePRValues(base.trim()))
+                .split('\n')
+                .map((l) => `${visibleUnsafe(l)}\n`)
+                .join('')}
+            </pre>
+          </section>
+        ) : (
+          <p role="alert" className="m-0 text-[12px] text-danger">
+            {t('errors.pr_trigger_placeholder')}
+          </p>
+        )}
         {bang > 0 && (
           <div className="flex flex-col gap-1 text-[12px]">
             <span className="text-danger">
@@ -400,103 +524,58 @@ export function PRTriggerEditSheet({
             </pre>
           </div>
         )}
-        <div className="grid grid-cols-2 gap-2">
-          <div className="flex flex-col gap-1">
-            <label htmlFor={`${ids}-kind`} className={LABEL}>
-              {t('jobs.prTriggers.form.kindLabel')}
-            </label>
-            <select
-              id={`${ids}-kind`}
-              value={kind}
-              onChange={(e) => {
-                const k = e.target.value as StartAgentKind
-                setKind(k)
-                setMode(reviewModeOf(k, mode))
-              }}
-              className={LINE}
-            >
-              {KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {agentLabel(k)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor={`${ids}-mode`} className={LABEL}>
-              {t('jobs.prTriggers.form.modeLabel')}
-            </label>
-            <select
-              id={`${ids}-mode`}
-              value={modeInfo.mode}
-              onChange={(e) => setMode(e.target.value)}
-              className={LINE}
-            >
-              {modes.map((m) => (
-                <option key={m.mode} value={m.mode}>
-                  {t(m.label)}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-        {modeInfo.loosens && (
-          <p
-            role="status"
-            className="m-0 flex items-start gap-1.5 text-[12px] text-warning"
-          >
-            <ShieldAlert
-              size={14}
-              aria-hidden="true"
-              className="mt-px shrink-0"
-            />
-            <span>{t('jobs.run.loosens')}</span>
-          </p>
-        )}
-        <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-          <legend className={`${LABEL} mb-1 p-0`}>
-            {t('jobs.prTriggers.form.postLabel')}
-          </legend>
-          <label className="flex items-start gap-2 text-sm">
-            <input
-              type="radio"
-              name={`${ids}-post`}
-              value="draft"
-              checked={post === 'draft'}
-              onChange={() => setPost('draft')}
-              className="mt-1"
-            />
-            {t('jobs.prTriggers.form.postDraft')}
-          </label>
-          <label className="flex items-start gap-2 text-sm">
-            <input
-              type="radio"
-              name={`${ids}-post`}
-              value="post"
-              checked={post === 'post'}
-              onChange={() => setPost('post')}
-              className="mt-1"
-            />
-            {t('jobs.prTriggers.form.postAgent')}
-          </label>
-        </fieldset>
-        <div
-          data-testid="pr-trigger-risk"
-          className="flex items-start gap-1.5 rounded-control border border-warning/40 bg-warning/5 px-2.5 py-2 text-[12px] text-fg"
-        >
+        <RunConfigFields
+          ids={ids}
+          kind={kind}
+          onKind={(k) => {
+            setKind(k)
+            setMode(reviewModeOf(k, mode))
+          }}
+          mode={mode}
+          onMode={setMode}
+          modes={reviewModes}
+          branch={branch}
+          onBranch={setBranch}
+          branchHint={
+            b
+              ? t('jobs.prTriggers.form.branchHint', {
+                  example: visibleUnsafe(prJobBranch(b, 42, 1)),
+                  base: visibleUnsafe(base.trim() || 'main'),
+                })
+              : t('jobs.prTriggers.form.branchNone')
+          }
+          setup={setup}
+          onSetup={setSetup}
+          setupNote={
+            setup && (
+              <p
+                role="status"
+                className="m-0 flex items-start gap-1.5 text-[12px] text-warning"
+              >
+                <ShieldAlert
+                  size={14}
+                  aria-hidden="true"
+                  className="mt-px shrink-0"
+                />
+                <span>{t('jobs.prTriggers.form.setupRisk')}</span>
+              </p>
+            )
+          }
+          preamble={preamble}
+          prompt={prompt}
+        />
+        <div data-testid="pr-trigger-risk" className={RISK}>
           <ShieldAlert
             size={14}
             aria-hidden="true"
             className="mt-px shrink-0 text-warning"
           />
-          <div className="flex flex-col gap-1">
-            <p className="m-0">{t('jobs.prTriggers.form.risk')}</p>
-            <p className="m-0">
-              {post === 'post'
-                ? t('jobs.prTriggers.form.riskPost')
-                : t('jobs.prTriggers.form.riskDraft')}
-            </p>
-          </div>
+          <ul className="m-0 flex list-disc flex-col gap-1 pl-4">
+            <li>{t('jobs.prTriggers.form.riskReads')}</li>
+            <li>{t('jobs.prTriggers.form.riskRuns')}</li>
+            <li>{t('jobs.prTriggers.form.riskSecrets')}</li>
+            <li>{t('jobs.prTriggers.form.riskAuthors')}</li>
+          </ul>
         </div>
         <p className={HINT}>
           {canSave
@@ -548,7 +627,11 @@ export function PRTriggerEditSheet({
         <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
           <Button onClick={onClose}>{t('common.cancel')}</Button>
           {canSave && (
-            <Button type="submit" variant="primary" disabled={saving}>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={saving || !promptOK}
+            >
               {t('jobs.prTriggers.form.save')}
             </Button>
           )}
