@@ -70,7 +70,7 @@ test_syntax() {
     if bash -n "$SHIM"; then pass "termote.sh syntax valid"; else fail "syntax" "valid" "error"; fi
     local lines
     lines=$(wc -l <"$SHIM" | tr -d ' ')
-    if [[ "$lines" -le 70 ]]; then pass "termote.sh is $lines lines (<= 70)"; else fail "shim size" "<= 70 lines" "$lines"; fi
+    if [[ "$lines" -le 80 ]]; then pass "termote.sh is $lines lines (<= 80)"; else fail "shim size" "<= 80 lines" "$lines"; fi
     if grep -qiE 'ttyd|docker|podman|tailscale|openssl' "$SHIM"; then
         fail "no install logic" "none" "$(grep -iE 'ttyd|docker|podman|tailscale|openssl' "$SHIM" | head -1)"
     else
@@ -170,6 +170,24 @@ test_checkout() {
     check "concurrent runs on a stale binary all run" "0" "$failed"
     check "concurrent runs build once" "1" "$(cat "$TMP"/par*.err | grep -c "Building Termote")"
     check "build lock released" "absent" "$([[ -e "$dir/server/.termote-dev.lock" ]] && echo present || echo absent)"
+
+    # A lock left by a killed build is taken over at once: its pid is gone,
+    # or it has none and is over a minute old.
+    local lock="$dir/server/.termote-dev.lock" dead start
+    true &
+    dead=$!
+    wait "$dead"
+    for kind in pid nopid; do
+        mkdir "$lock"
+        if [[ "$kind" == pid ]]; then echo "$dead" >"$lock/pid"; else touch -t 202001010000 "$lock"; fi
+        sleep 1
+        touch "$dir/server/main.go"
+        start=$SECONDS
+        out=$("$dir/scripts/termote.sh" version 2>"$TMP/orphan.err")
+        check "takes over a killed build's lock ($kind)" "version" "$(args_of "$out")"
+        if ((SECONDS - start < 30)); then pass "without waiting for it ($kind)"; else fail "orphan lock wait ($kind)" "< 30s" "$((SECONDS - start))s"; fi
+        check "orphan lock released ($kind)" "absent" "$([[ -e "$lock" ]] && echo present || echo absent)"
+    done
 
     # A newer PWA build is copied into server/webui/dist and embedded; the
     # previous copy (stale hashed assets) is removed, .gitkeep kept.

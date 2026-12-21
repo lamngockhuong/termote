@@ -58,29 +58,38 @@ $mutex = $null
 if (Test-Stale) {
     $key = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($api.ToLowerInvariant()))) -replace '-'
     $mutex = [Threading.Mutex]::new($false, "Local\termote-dev-build-$key")
-    try { [void]$mutex.WaitOne() } catch [Threading.AbandonedMutexException] { }
-}
-if ($mutex -and (Test-Stale)) {
-    if (Get-Command go -ErrorAction SilentlyContinue) {
-        Write-Host "[INFO] Building Termote..." -ForegroundColor Green
-        if (Test-Path $pwaIndex) {
-            $embed = Join-Path $api 'webui\dist'
-            New-Item -ItemType Directory -Path $embed -Force | Out-Null
-            Get-ChildItem $embed -Force | Where-Object { $_.Name -ne '.gitkeep' } | Remove-Item -Recurse -Force
-            Copy-Item (Join-Path $pwa 'dist\*') $embed -Recurse -Force
-        }
-        Push-Location $api
-        $env:CGO_ENABLED = '0'
-        try { & go build -ldflags="-s -w" -o termote-dev.exe . } finally { Pop-Location }
-        if ($LASTEXITCODE -ne 0) { Stop-WithError "Build failed" }
-    } elseif (Test-Path $bin) {
-        Write-Host "[WARN] Go not found; running the existing (older) Termote build" -ForegroundColor Yellow
-    } else {
-        Stop-WithError "Go is required to build Termote in a checkout: https://go.dev/dl/"
+    $owned = $true
+    try { $owned = $mutex.WaitOne([TimeSpan]::FromMinutes(5)) } catch [Threading.AbandonedMutexException] { }
+    if (-not $owned) {
+        $mutex.Dispose()
+        Stop-WithError "another build of Termote has run for 5 minutes; try again once it ends"
     }
 }
-
-if ($mutex) { $mutex.ReleaseMutex(); $mutex.Dispose() }
+try {
+    if ($mutex -and (Test-Stale)) {
+        if (Get-Command go -ErrorAction SilentlyContinue) {
+            Write-Host "[INFO] Building Termote..." -ForegroundColor Green
+            if (Test-Path $pwaIndex) {
+                $embed = Join-Path $api 'webui\dist'
+                New-Item -ItemType Directory -Path $embed -Force | Out-Null
+                Get-ChildItem $embed -Force | Where-Object { $_.Name -ne '.gitkeep' } | Remove-Item -Recurse -Force
+                Copy-Item (Join-Path $pwa 'dist\*') $embed -Recurse -Force
+            }
+            Push-Location $api
+            $env:CGO_ENABLED = '0'
+            try { & go build -ldflags="-s -w" -o termote-dev.exe . } finally { Pop-Location }
+            if ($LASTEXITCODE -ne 0) { Stop-WithError "Build failed" }
+        } elseif (Test-Path $bin) {
+            Write-Host "[WARN] Go not found; running the existing (older) Termote build" -ForegroundColor Yellow
+        } else {
+            Stop-WithError "Go is required to build Termote in a checkout: https://go.dev/dl/"
+        }
+    }
+} finally {
+    # Also on Stop-WithError's exit: a session that stays open keeps the
+    # thread that owns the mutex, so the mutex would never be abandoned.
+    if ($mutex) { $mutex.ReleaseMutex(); $mutex.Dispose() }
+}
 
 $goArgs = @($args)
 # A blocked binary (Defender, AppLocker) raises no exit code; never report success.

@@ -40,11 +40,22 @@ stale() {
 }
 # One build at a time (the desktop app runs several commands at once, and
 # builds racing over webui/dist and the binary all fail); the others wait,
-# then run what it built. A lock left by a killed build is taken after 5 min.
+# then run what it built. A killed build's lock (its pid gone, or none
+# written within a minute) is taken over at once.
 lock="$api/.termote-dev.lock" locked=
 if stale; then
-    for _ in $(seq 1500); do mkdir "$lock" 2>/dev/null && break; sleep 0.2; done
-    locked=1 && trap 'rmdir "$lock" 2>/dev/null' EXIT
+    for _ in $(seq 1500); do
+        mkdir "$lock" 2>/dev/null && { echo $$ >"$lock/pid"; locked=1; break; }
+        [[ -d "$lock" ]] || die "cannot create $lock"
+        pid=$(cat "$lock/pid" 2>/dev/null) || pid=
+        if [[ -n "$pid" ]] && ! ps -p "$pid" >/dev/null 2>&1 ||
+            [[ -z "$pid" && -n "$(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null)" ]]; then
+            rm -rf "$lock" && continue
+        fi
+        sleep 0.2
+    done
+    [[ -n "$locked" ]] || die "another build of Termote has held $lock for 5 minutes; try again once it ends"
+    trap 'rm -rf "$lock"' EXIT
 fi
 if [[ -n "$locked" ]] && stale; then
     if command -v go >/dev/null 2>&1; then
@@ -61,5 +72,5 @@ if [[ -n "$locked" ]] && stale; then
     fi
 fi
 
-[[ -z "$locked" ]] || { rmdir "$lock" 2>/dev/null || true; trap - EXIT; }
+[[ -z "$locked" ]] || { rm -rf "$lock"; trap - EXIT; }
 exec "$bin" "$@"

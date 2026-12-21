@@ -160,6 +160,17 @@ try {
     $builds = @($outs | ForEach-Object { $_ } | Where-Object { $_ -match "Building Termote" }).Count
     Test-Equal "Concurrent runs build once" "1" "$builds"
 
+    # A build that fails in a session that stays open lets the lock go: the
+    # next run, another process, builds at once instead of waiting.
+    $mainGo = Join-Path $server "main.go"
+    Set-Content -Path $mainGo -Value "package main`n`nfunc main() {"
+    try { $null = & $cshim version 2>&1 } catch { }
+    Set-Content -Path $mainGo -Value $EchoSrc
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $out = Invoke-Shim $Launchers[0] $cshim @("version")
+    Test-Equal "A failed build in an open session lets the lock go" "version" (Get-PassedArgs $out)
+    Write-TestResult "Without waiting for it" ($timer.Elapsed.TotalSeconds -lt 60) "$($timer.Elapsed.TotalSeconds)s"
+
     # A newer PWA build is copied into webui\dist; stale files go, .gitkeep stays.
     New-Item -ItemType File -Path (Join-Path $embed "old-asset.js") -Force | Out-Null
     $pwaBuild = Join-Path $checkout "pwa/dist"
