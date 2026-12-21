@@ -297,6 +297,8 @@ func finishRefusal(r agentsReply, j jobView) error {
 		hint = "; run it with both: termote agents job finish " + id + " --close --remove-worktree"
 	case "finish_worktree_not_made", "finish_not_mine", "finish_self_unknown", "tab_confirm_required":
 		hint = "; the user finishes it in the PWA"
+	case "finish_from_job_agent":
+		hint = "; this pane runs the agent of a job a schedule or a trigger made: the orchestrator or the user finishes it"
 	case "finish_git_timeout":
 		hint = "; git was slow (often a machine short of memory): wait half a minute, then run the same command once more; " +
 			"if it times out again, tell the user"

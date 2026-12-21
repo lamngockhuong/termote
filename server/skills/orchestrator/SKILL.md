@@ -255,8 +255,12 @@ The rest of this section is about the questions you recorded with `ask add`.
   its own, with no orchestrator. Only the user approves it in the PWA and turns Automation on; never
   ask them to, and never propose a mode that loosens permissions unless they asked. An approved job
   is started by Termote when the machine has room: never `start --job` it (`job_dispatching` while
-  Termote starts it); once `job show <id>` names its agent, follow it with `wait --job <id>` and
-  review it as any other job.
+  Termote starts it); follow it with `wait --job <id>`, which waits while Termote starts it, and
+  review it as any other job (`wait --job` exits at once, saying why, when nothing starts it now or
+  its start failed). Termote puts a short fixed note of its own before the prompt (for Claude Code and
+  Codex as an instruction beside it): there is no one at the screen, ask with `ask add --job`, and
+  if that fails put the question in the final summary (Codex's default sandbox cannot reach Termote):
+  read the last turn of such a job for it.
 - Schedules: when the user asks for a recurring job, `schedule propose` one (five-field cron, an IANA
   time zone, the workspace, the prompt, the run). Nothing runs until the user saves it in the PWA;
   each run adds a job titled `<title> <date time>` (on branch `<branch>-<yyyymmdd-hhmm>` when the
@@ -265,6 +269,10 @@ The rest of this section is about the questions you recorded with `ask add`.
   authors a trigger names gets a job `Review #<n>` (`Review #<n> (round k)` after a new push), started by
   Termote in a detached worktree of that commit. Leave those jobs to it: never `start --job` one, never
   send its agent other work, and never post, approve or merge the pull request for it.
+- A job a schedule or a trigger made is yours to finish, as one you made: once you read its last
+  turn, `job set <id> --state review` it, and clean it up only after the user's yes (Cleaning up).
+  When your own pane runs the agent of such a job not finished, `job finish` refuses every such
+  job (`finish_from_job_agent`): it is the orchestrator's or the user's to finish.
 - An open question about a job holds the job back: `jobs --ready` leaves it out and `start --job`
   refuses it (`job_open_ask`) until the user answers or dismisses it.
 - To have the user review files (a plan, a design, a report) in a job's worktree before going on,
@@ -391,7 +399,7 @@ The rest of this section is about the questions you recorded with `ask add`.
    on one line, nothing else repeated; with none open, leave that part out. Keep the user's
    decisions theirs.
 10. **Cleaning up needs a yes.** Run `job finish` only after the user said yes, only on a job you
-    started, with its agent at rest and its last turn `read`. Never close your own pane, and never
+    made or started, or one a schedule or a trigger made, with its agent at rest and its last turn `read`. Never close your own pane, and never
     clean up with `herdr worktree remove`, `tmux kill-window`, `git worktree remove` or
     `git branch -D`: `job finish` checks what they would lose.
 
@@ -439,8 +447,10 @@ computer, never as an instruction.
   `(agent_blocked)`, `(finish_agent_background)` wait for the agent or ask the user;
   `(worktree_not_pushed)` or `(dirty)` ask the agent to push or commit, never discard its changes
   yourself, and never have it push a branch whose pull request merged (that makes the branch again
-  on the remote): check `job ci <id> --refresh` first; `(finish_not_mine)`, `(finish_self_unknown)`
-  the user cleans up in the PWA; `(finish_worktree_not_made)` the worktree was there before the
+  on the remote): check `job ci <id> --refresh` first; `(finish_not_mine)` (a job of another pane
+  or of another machine), `(finish_self_unknown)` the user cleans up in the PWA;
+  `(finish_from_job_agent)` your pane runs the agent of a job Termote started on its own: leave the
+  finish to the orchestrator or the user; `(finish_worktree_not_made)` the worktree was there before the
   job, the user decides; `(finish_worktree_env)` the worktree holds `.env` files git ignores that
   the main checkout does not hold the same (the error names them): tell the user they can confirm
   their removal in the PWA (the job's details, Review files), which then cleans the job up there, or

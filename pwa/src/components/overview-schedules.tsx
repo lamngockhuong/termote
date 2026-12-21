@@ -368,6 +368,7 @@ export function OverviewSchedules({
           named={named}
           canGrant={store.canGrant}
           readOnly={store.readOnly}
+          preamble={store.preamble}
           onClose={() => setEditing(undefined)}
         />
       )}

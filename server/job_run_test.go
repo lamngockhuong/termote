@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 )
@@ -275,6 +276,20 @@ func TestJobRunApproveRefusals(t *testing.T) {
 	jt.patch("socket", id, map[string]any{"prompt": ""})
 	if code, c := approve(); c != "run_prompt" {
 		t.Errorf("no prompt = %d %s", code, c)
+	}
+	// Room is kept for the preamble that may go in front of it.
+	jt.patch("socket", id, map[string]any{"prompt": strings.Repeat("x", runPromptMax+1)})
+	if code, c := approve(); c != "run_prompt" {
+		t.Errorf("too long with the preamble = %d %s", code, c)
+	}
+	jt.patch("socket", id, map[string]any{"prompt": strings.Repeat("x", runPromptMax)})
+	if v := jt.list()[0]["runView"].(map[string]any); v["blocked"] != nil {
+		t.Errorf("at the bound: %v", v)
+	}
+	// The preamble shows with the run, read only, as it would go here.
+	if v := jt.list()[0]["runView"].(map[string]any); v["preamble"] != unattendedPreamble(id, false) ||
+		v["preambleV"] != float64(unattendedPreambleV) || v["preambleVia"] != expectedPreambleVia("claude", "x") {
+		t.Errorf("preamble view: %v %v", v["preamble"], v["preambleVia"])
 	}
 	jt.patch("socket", id, map[string]any{"prompt": "ok"})
 	// A kind this server cannot start.

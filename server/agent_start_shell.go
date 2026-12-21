@@ -56,6 +56,21 @@ func (s shellStarter) requirePane(ctx context.Context, id string) (Size, error) 
 // newTab pane gets no C-c (its shell may still run its rc files): the line
 // is typed once its prompt shows and its text stopped changing.
 func (s shellStarter) StartAgent(ctx context.Context, paneID, kind string, args []string, prompt string, newTab bool) (name string, err error) {
+	return s.startWith(ctx, paneID, kind, args, prompt, "", newTab)
+}
+
+// startWith is StartAgent with system, text the agent takes as its system
+// instructions (agentSystemFlag), "" for none. It goes to a file as a prompt
+// does and is refused (errStartPromptShell) where a prompt is: the caller
+// starts the agent without it then.
+func (s shellStarter) startWith(ctx context.Context, paneID, kind string, args []string, prompt, system string, newTab bool) (name string, err error) {
+	var systemText string
+	if system != "" {
+		var ok bool
+		if systemText, ok = systemFileText(kind, system); !ok {
+			return "", errStartPromptShell
+		}
+	}
 	// A shell whose quoting is not known gets nothing, not even the C-c.
 	var shell string
 	if newTab {
@@ -66,23 +81,31 @@ func (s shellStarter) StartAgent(ctx context.Context, paneID, kind string, args 
 	if err != nil {
 		return "", err
 	}
-	if err := startShellOK(shell, prompt); err != nil {
+	if err := startShellOK(shell, prompt+systemText); err != nil {
 		return "", err
 	}
-	promptFile, typing := "", false
+	typing := false
+	// Once typing began, part of the line may wait in the shell's input even
+	// when the call failed: a file is kept for it.
+	keep := func(path string) {
+		if typing {
+			time.AfterFunc(startPromptKeep, func() { removeStartPrompt(path) })
+		} else {
+			removeStartPrompt(path) // nothing of the line was typed
+		}
+	}
+	files := startFiles{}
 	if prompt != "" {
-		if promptFile, err = writeStartPrompt(prompt); err != nil {
+		if files.prompt, err = writeStartPrompt(prompt); err != nil {
 			return "", err
 		}
-		// Once typing began, part of the line may wait in the shell's input
-		// even when the call failed: the file is kept for it.
-		defer func() {
-			if typing {
-				time.AfterFunc(startPromptKeep, func() { removeStartPrompt(promptFile) })
-			} else {
-				removeStartPrompt(promptFile) // nothing of the line was typed
-			}
-		}()
+		defer func() { keep(files.prompt) }()
+	}
+	if systemText != "" {
+		if files.system, err = writeStartPrompt(systemText); err != nil {
+			return "", err
+		}
+		defer func() { keep(files.system) }()
 	}
 	if !newTab {
 		if err := callStep(ctx, func(ctx context.Context) error { return s.tm.Interrupt(ctx, paneID) }); err != nil {
@@ -94,11 +117,11 @@ func (s shellStarter) StartAgent(ctx context.Context, paneID, kind string, args 
 		if shell, err = s.waitIdle(ctx, paneID); err != nil {
 			return "", err
 		}
-		if err := startShellOK(shell, prompt); err != nil {
+		if err := startShellOK(shell, prompt+systemText); err != nil {
 			return "", err
 		}
 	}
-	line := agentStartLine(resumeShellKind(shell), kind, args, promptFile)
+	line := agentStartLine(resumeShellKind(shell), kind, args, files)
 	name = agentStartName(kind)
 	typing = true
 	err = callStep(ctx, func(ctx context.Context) error { return s.tm.TypeLine(ctx, paneID, line) })
@@ -123,16 +146,26 @@ func startShellOK(shell, prompt string) error {
 	return nil
 }
 
+// startFiles are the files a start's line reads back, "" for none: the
+// prompt, and the system instructions' argument (systemFileText).
+type startFiles struct {
+	prompt, system string
+}
+
 // agentStartLine is the command line that starts kind: its program, then
 // each argument quoted for the shell (the server's own, never a client's),
-// then, for a prompt, the words that read it from promptFile.
-func agentStartLine(shell, kind string, args []string, promptFile string) string {
+// then, for system instructions, the flag and the word that reads its
+// argument from its file, then, for a prompt, the words that read it.
+func agentStartLine(shell, kind string, args []string, files startFiles) string {
 	words := []string{kind}
 	for _, a := range args {
 		words = append(words, shellQuote(shell, a))
 	}
-	if promptFile != "" {
-		words = append(words, agentPromptWords(shell, kind, promptFile)...)
+	if flag, ok := agentSystemFlag[kind]; ok && files.system != "" {
+		words = append(words, shellQuote(shell, flag), promptSubstitution(shell, files.system))
+	}
+	if files.prompt != "" {
+		words = append(words, agentPromptWords(shell, kind, files.prompt)...)
 	}
 	return strings.Join(words, " ")
 }

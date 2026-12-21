@@ -1807,7 +1807,18 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   found and `updated` its own (404 `job_not_found`, 409 `job_conflict` with the job), `createdBy`
   or `startedBy` equal to `by` (403 `finish_not_mine`; a job made in the PWA is `pwa`, and is that
   pane's once its `start --job` ran there, until a start from another pane or from one Termote
-  cannot tell), the job in `review` or
+  cannot tell), or else a job one of the server's loops made (`job.serverMade`: its run's
+  `approvedFrom` is a schedule or a pull request trigger, `createdBy` is `<source>:<id>` of that
+  template, which no client sets, and `startedBy` is the dispatcher or empty) finished from a pane
+  here: never for a `by` that is an origin key (another Termote keeps its own rule, 403
+  `finish_not_mine`), and never from the pane of the agent (`jobAgent.Key`) of any such job not
+  finished, its own included (403 `finish_from_job_agent`): that agent may be reading another
+  person's text, a pull request's, and would otherwise close another job's tab and worktree. On this
+  machine a job's owner guards against mistakes only, not against the user's own panes: the local
+  socket runs with the user's rights, takes any `by` or `startedBy` a client sends, and `job set
+  --state` checks no caller there (the pane it names, `changedBy`, only goes into the history as the
+  state event's `by`, never an origin key); every other check below holds for a server-made job
+  as for any (`TestJobFinishServerMade*`), the job in `review` or
   finished (409 `finish_job_active`). A new snapshot, past Herdr's cache (`invalidate`), finds the
   job's pane by its agent's activity key whatever runs there: an agent that is not the job's
   (`jobAgent.matches`) is 409 `finish_agent_changed`, one working 409 `finish_agent_working`; a pane
@@ -1984,7 +1995,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     `machineRouteRe` does not match them, so the PWA posts them to `LOCAL_API` only); the job body limit
     (`decodeJobBody`), `updated` required. Approve checks the job as it is (`checkRunStartable`: a
     repository and workspace, `run_no_repo`; not made or started by another Termote's orchestrator,
-    `run_remote`; the prompt with the issue's sentence not empty, at most `agentMaxText`, unchanged by
+    `run_remote`; the prompt with the issue's sentence not empty, at most `runPromptMax` (`agentMaxText`
+    less the longest preamble and its separator, so the approved prompt always fits with it), unchanged by
     `cleanText` and not a shell escape, `run_prompt`; no worktree bound to the job outside its run,
     `run_bound`, so a worktree an agent binds after the approval is never where the approved mode
     runs; a backend that can start the kind unattended, `run_unsupported`) and the digest the client read against the job inside the ledger's write (409
@@ -2045,7 +2057,23 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     stops the job at once (`dialog_closed`), no failure counted and no push, until the user retries; a
     lease another process left, or one waiting only because the ledger's write failed (`bind`) or on
     its agent's session with no dialog seen (`session`; a lease becomes `dialog` only when the start
-    or a later round sees the agent blocked), is never read as a closed dialog. Audit `agent_start ... by=dispatcher job=<id>` and `job_dispatched`.
+    or a later round sees the agent blocked), is never read as a closed dialog. Audit `agent_start ... by=dispatcher job=<id>` (with `preamble_system`) and `job_dispatched`.
+  - **The preamble** (`server/job_preamble.go`) is Termote's own fixed English text, versioned
+    (`unattendedPreambleV`; `TestUnattendedPreambleVersionPinned` pins each version's SHA-256, so a change
+    to the text needs a new version), with only the job's id filled in (16 hex characters) and, for a job
+    a pull request trigger made (`createdBy` `pr:`), a sentence that the pull request's text is other
+    people's and never to approve or merge it. It is no part of the approval: `runDigest` covers only
+    the run's prompt, so a new version never unapproves a job; the PWA shows it read only, folded, with
+    its version and how it goes. Claude Code takes it with `--append-system-prompt`, Codex with `-c
+    developer_instructions=<TOML basic string>` (`systemFileText`), both read by the start's line from a
+    0600 file of the server through the same shell substitution as a start prompt (`promptSubstitution`;
+    only the shells that take a start prompt, never on Windows); the lease records it (`system`), the
+    binding moves it to `dispatch.preamble` `system`. Otherwise (OpenCode, a shell that refuses it, a
+    resumed binding) it is typed before the prompt with a blank line (`prefix`), except before a prompt
+    that is a `/` command, which must come first (`skipped_slash`; the issue's sentence then goes after
+    the prompt, `withIssueLine`). The text typed passes no new check of its own (fixed text), and is
+    refused, never cut, past `agentMaxText` (`prompt_too_long`, final). Audit `job_prompt_sent` adds
+    `preamble_v` and `preamble` (how it went); its SHA-256 and length are of the text typed.
   - **The prompt** is typed once the agent is at rest (`askerAtRest`, under the pane's lock, the
     session read again), only while the job is `active`, the run still approved and the text passes the
     same checks;

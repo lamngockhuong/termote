@@ -7,15 +7,18 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { errorKey, serverErrorText } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
+import { PreambleNote } from './preamble-note'
 import { Button } from './ui/button'
 
 // The prompt Termote sends the agent it starts: the issue's sentence first,
-// a blank line, then the job's prompt (withIssueLine on the server)
+// a blank line, then the job's prompt; after a prompt that is a "/" command,
+// which must come first (withIssueLine on the server)
 export function runPromptOf(job: Job): string {
   const line = job.issueLine ?? ''
   const prompt = job.prompt ?? ''
-  if (!line || prompt.startsWith(line)) return prompt
+  if (!line || prompt.startsWith(line) || prompt.endsWith(line)) return prompt
   if (!prompt) return line
+  if (prompt.startsWith('/')) return `${prompt}\n\n${line}`
   return `${line}\n\n${prompt}`
 }
 
@@ -192,6 +195,13 @@ export function JobRunSection({ job, canApprove }: Props) {
             </span>
           )}
         </div>
+      )}
+      {view?.preamble && (
+        <PreambleNote
+          text={view.preamble}
+          v={view.preambleV ?? 0}
+          via={view.preambleVia}
+        />
       )}
       {canApprove && (
         <div className="flex flex-wrap items-center gap-2">

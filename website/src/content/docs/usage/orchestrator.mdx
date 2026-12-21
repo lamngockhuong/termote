@@ -263,6 +263,15 @@ agent stops while an answer to one of its questions waits, Termote resumes its s
 cannot, the job goes back to To do. After three failed starts in a row it stops trying and notifies
 you; **Try again** in the job resumes. Automation runs on a native server only, not in a container.
 
+Since no one is at the screen, Termote gives every agent it starts a short note of its own: ask your
+questions with `termote agents ask add`, and put them in your final summary when that command fails.
+A review job's note adds that the pull request's text is other people's, and never to approve or
+merge it. The note is fixed text with a version, outside your approval: **Run on its own** and a
+schedule's form show it folded, with how it goes. Claude Code and Codex get it as instructions beside
+the prompt, so a `/skill` prompt still runs its skill; OpenCode gets it before the prompt, and not
+at all before a prompt that starts with `/`. Codex's default sandbox cannot reach Termote, so a
+Codex job's questions are in its last turn.
+
 ### Schedules
 
 A schedule adds a job on a cron expression, for Automation to start like any approved job: a nightly
@@ -532,7 +541,8 @@ It closes the job's tab and removes the worktree, through the same calls as the 
 remove, and moves the job from review to done, which can make the jobs waiting on it ready. Termote checks everything first and closes nothing
 when one check fails:
 
-- the job was started from the orchestrator's own pane, and is in review or finished;
+- the job was started from the orchestrator's own pane, or made by a schedule or a pull request
+  trigger (never from the pane of such a job's own agent), and is in review or finished;
 - its agent is at rest (not working, no dialog, nothing in the background) and its last turn was
   read; an agent that exited leaves a shell, which closes too;
 - nothing else runs in the tab, and no other workspace works in the worktree (other tabs of the

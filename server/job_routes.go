@@ -174,6 +174,9 @@ type jobInput struct {
 	// NoEvict, on a create: refuse it (too_many_jobs) rather than drop the
 	// oldest finished job when the ledger is full; job import sends it.
 	NoEvict bool `json:"noEvict"`
+	// ChangedBy: on the local socket, the pane (activity key) of the
+	// termote agents job set that changes the state, kept in the history.
+	ChangedBy *string `json:"changedBy"`
 }
 
 // jobEventInput is one history line the CLI adds. read carries the
@@ -414,7 +417,7 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 			a.jobs.addEvent(j, "note", "")
 		}
 		if in.State != nil {
-			a.jobs.addEvent(j, "state", *in.State)
+			a.jobs.addEventBy(j, "state", *in.State, changedBy(r, in))
 		}
 		if agent != nil {
 			ended["agent_changed"] = a.giveJob(j, *agent, base)
@@ -720,6 +723,20 @@ func (a *agentAPI) newJob(r *http.Request, in jobInput) (job, error) {
 // key (job set --pane, job add) keeps it. The orchestrator of the Termote
 // that reaches this machine sends its origin key (originKeyRe), and
 // nothing else of it is taken.
+// changedBy is who a state change names for the history: the pane a CLI on
+// the local socket says it runs in, never an origin key, checked as it is
+// stored (clipJobText), so a hidden character cannot hide the prefix; ""
+// otherwise.
+func changedBy(r *http.Request, in jobInput) string {
+	if !isLocalSocket(r.Context()) || in.ChangedBy == nil {
+		return ""
+	}
+	if by := clipJobText(*in.ChangedBy, 128); !strings.HasPrefix(by, originKeyPrefix) {
+		return by
+	}
+	return ""
+}
+
 func startedBy(r *http.Request, in jobInput) (string, bool) {
 	switch {
 	case in.StartedBy == nil:

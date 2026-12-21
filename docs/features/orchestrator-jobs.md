@@ -123,8 +123,17 @@ approved jobs on its own in [job-automation.md](job-automation.md), where schedu
 - Only `termote agents` on this machine (or the machine bridge) starts a finish; any other caller gets
   403 `socket_only` (`server/job_finish.go:127-132`).
 - Refused when the command's pane is unknown, the job was neither made nor last started from this
-  pane (`finish_not_mine`), or it is not in `review` or finished (`server/job_finish.go:202-215`,
+  pane (`finish_not_mine`), or it is not in `review` or finished (`server/job_finish.go:202-218`,
   `server/job_store.go:629-633`).
+- A job a schedule or a pull request trigger made, which no pane owns, is finished from any pane of this
+  machine after the user's yes, as one it made (`server/job_store.go:702`). Never from the pane of the
+  agent of such a job still unfinished (`finish_from_job_agent`): that agent may be reading other
+  people's text. Another Termote's orchestrator keeps its own rule (`server/job_finish.go:298`). On this
+  machine the owner only guards against mistakes: `job set --state` checks no caller, and records the
+  pane that changed the state in the job's history.
+- `wait --job` waits for a job while Termote starts its agent (a lease), and exits at once, saying
+  why, for a job without an agent that nothing starts now or whose start failed
+  (`server/cli_agents_jobs.go:1460`).
 - Before anything closes, and again under the locks: the agent at rest, its last turn read, no open
   question about the job, nothing else in its tab or worktree, the worktree made by this job, clean,
   and pushed or merged (`server/job_finish.go:16-27`, `server/job_finish.go:48-61`).

@@ -42,8 +42,10 @@ var (
 var jobFinishRefresh = (*ciPoller).refresh
 
 var (
-	errFinishSelfUnknown     = &codedError{"finish_self_unknown", "Termote cannot tell which pane the command runs in: finish the job in the PWA", http.StatusConflict}
-	errFinishNotMine         = &codedError{"finish_not_mine", "only a job started from this pane is finished here", http.StatusForbidden}
+	errFinishSelfUnknown  = &codedError{"finish_self_unknown", "Termote cannot tell which pane the command runs in: finish the job in the PWA", http.StatusConflict}
+	errFinishNotMine      = &codedError{"finish_not_mine", "only a job started from this pane is finished here", http.StatusForbidden}
+	errFinishFromJobAgent = &codedError{"finish_from_job_agent",
+		"the agent of a job Termote started on its own finishes no job a schedule or a trigger made", http.StatusForbidden}
 	errFinishJobActive       = &codedError{"finish_job_active", "only a job in review, or finished, is finished", http.StatusConflict}
 	errFinishAgentChanged    = &codedError{"finish_agent_changed", "the job's pane runs another agent now", http.StatusConflict}
 	errFinishSelf            = &codedError{"finish_self", "the job's tab or worktree holds the pane this command runs in", http.StatusConflict}
@@ -209,7 +211,11 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	case j.Updated.Format(time.RFC3339Nano) != in.Updated:
 		return nil, false, &jobConflict{codedError{"job_conflict", "the job was changed elsewhere", http.StatusConflict}, j}
 	case !j.ownedBy(in.By):
-		return nil, false, errFinishNotMine
+		if err := a.finishServerMade(j, in.By); err != nil {
+			return nil, false, err
+		}
+	}
+	switch {
 	case j.State != "review" && !jobFinished(j.State):
 		return nil, false, errFinishJobActive
 	}
@@ -279,6 +285,27 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 		}
 	}
 	return a.finishAct(actx, j, in, plan, reason)
+}
+
+// finishServerMade is whether the pane with key by may finish job j, which
+// it neither made nor started: only a job a schedule or a trigger made
+// (serverMade), from a pane of this machine (another Termote's origin key
+// keeps its own rule), and never from the agent of such a job still running:
+// it may be reading another person's text (a pull request's), and could
+// otherwise close another job's tab and worktree, or its own. On this
+// machine a job's owner guards against mistakes only: the user's own panes
+// reach the local socket with the user's rights.
+func (a *agentAPI) finishServerMade(j job, by string) error {
+	if !j.serverMade() || strings.HasPrefix(by, originKeyPrefix) {
+		return errFinishNotMine
+	}
+	list, _ := a.jobs.jobs()
+	for _, o := range list {
+		if o.serverMade() && !jobFinished(o.State) && o.Agent != nil && o.Agent.Key == by {
+			return errFinishFromJobAgent
+		}
+	}
+	return nil
 }
 
 // sameFinishJob: b is a as far as a finish goes: its state, who made it and

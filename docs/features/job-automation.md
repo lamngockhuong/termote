@@ -84,6 +84,19 @@ job again right before the line is typed, so a job ended meanwhile starts nothin
 the process of the agent it launched, and a lease settled after a restart binds only that agent
 (`server/job_dispatch.go:134`, `server/job_dispatch.go:1075`).
 
+Termote also gives the agent a short fixed note of its own, the preamble (`server/job_preamble.go:87`): no
+one is at the screen, so it asks its questions with `termote agents ask add --job <id>`, and when that
+command fails it puts them in its final summary; a pull request trigger's job adds that the pull
+request's text is other people's, and that the agent never approves or merges it. The preamble is
+English, versioned, and outside the approval: a new version never makes the user approve again. The
+PWA shows it folded and read only, on the job's run and in a schedule's form, with how it goes.
+Claude Code gets it with `--append-system-prompt` and Codex with `-c developer_instructions`, both read
+from a file of the server as a start prompt is; a `/skill` prompt still runs its skill. OpenCode has no
+such option, so the preamble is typed before the prompt with a blank line, and left out before a
+prompt that starts with `/`, which must come first (`server/job_preamble.go:147`); the issue's sentence
+then follows such a prompt instead of preceding it. A prompt too long with the preamble in front of it
+is not sent (`prompt_too_long`): approvals and schedules keep the prompt short enough for it.
+
 ### Failures and retry
 
 A failed start removes the tab and the worktree it made (`server/job_dispatch.go:891-1019`). The tab
@@ -281,6 +294,12 @@ the pull request is fetched into, `refs/termote/pr/<n>`, is removed once the wor
 - Only a native server runs the dispatcher; in a container the Automation page is absent
   (`server/serve.go:751`).
 - An approved agent runs with the user's rights: the approved mode is what limits it, not a sandbox.
+- Codex's default sandbox (`workspace-write`, `read-only`) cannot reach Termote's local socket, so its
+  `termote agents ask add` fails: its questions are in its final summary. Termote loosens no sandbox
+  for it.
+- An agent Termote resumes (an answer waiting for an agent that left) gets no preamble again.
+- A job approved before this version, with an issue and a prompt starting with `/`, needs a new
+  approval: its issue's sentence now follows the prompt.
 - Codex counts as waiting after 10 quiet minutes, so a long silent step lets another job start.
 - Schedules run only on a native server with the dispatcher; a machine's schedules are its own (the
   machine proxy forwards none of their routes).

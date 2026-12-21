@@ -71,6 +71,27 @@ describe('schedule requests', () => {
     expect(sent[0]).toMatchObject({ url: '/api/mux/schedules', method: 'GET' })
   })
 
+  it("reads Termote's note to the agent, only a well-formed one", async () => {
+    mockFetch({
+      preamble: { text: 'Job <job>.', v: 1, system: ['claude', 3, 'codex'] },
+    })
+    expect((await fetchSchedules()).preamble).toEqual({
+      text: 'Job <job>.',
+      v: 1,
+      system: ['claude', 'codex'],
+    })
+    mockFetch({ preamble: { text: 'Job <job>.', v: 1 } })
+    expect((await fetchSchedules()).preamble).toEqual({
+      text: 'Job <job>.',
+      v: 1,
+      system: [],
+    })
+    for (const preamble of ['x', { text: 1, v: 1 }, { text: 'x', v: '1' }]) {
+      mockFetch({ preamble })
+      expect((await fetchSchedules()).preamble).toBeUndefined()
+    }
+  })
+
   it.each([{}, null])(
     'reads an empty answer (%o) as no schedules',
     async (body) => {

@@ -97,6 +97,10 @@ type jobDispatch struct {
 	// PromptTries: sends that failed.
 	Prompt      bool `json:"prompt,omitempty"`
 	PromptTries int  `json:"promptTries,omitempty"`
+	// Preamble: how the unattended preamble (job_preamble.go) reached the
+	// agent: system once its start handed it over, then as the prompt was
+	// typed (system, prefix or skipped_slash); "" before either.
+	Preamble string `json:"preamble,omitempty"`
 	// AgentKey: the activity key of the agent the dispatcher bound to the
 	// job last. Only that agent is ever resumed: one bound by anyone else
 	// (start --job, job set --pane) never runs with the approved mode.
@@ -111,6 +115,9 @@ type jobLease struct {
 	Step      string    `json:"step"`
 	// Resume: the start resumes the job's agent's session.
 	Resume bool `json:"resume,omitempty"`
+	// System: the start handed the agent the preamble as its system
+	// instructions.
+	System bool `json:"system,omitempty"`
 	// Tree, TreeGroup: the worktree the start made (TreeMade) or opened.
 	Tree      string `json:"tree,omitempty"`
 	TreeGroup string `json:"treeGroup,omitempty"`
@@ -593,8 +600,15 @@ func (s *jobStore) bindDispatched(id string, ag jobAgent, tree *jobTree, resume 
 			j.Worktree = tree
 		}
 		d := j.Dispatch
+		system := d.Lease != nil && d.Lease.System
 		d.Lease, d.Fails, d.Error = nil, 0, ""
 		d.Prompt, d.PromptTries = !resume, 0
+		if !resume {
+			d.Preamble = ""
+			if system {
+				d.Preamble = preambleSystem
+			}
+		}
 		d.AgentKey = ag.Key
 		kind := "started"
 		if resume {
@@ -725,10 +739,16 @@ func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (str
 	if err != nil {
 		return "mode", err
 	}
+	// The preamble goes as the agent's system instructions where its kind
+	// takes them; otherwise, or where the shell cannot, before its prompt.
+	system := ""
+	if _, ok := agentSystemFlag[j.Run.Kind]; ok {
+		system = jobPreamble(j)
+	}
 	// Checked again under the pane's lock, right before the line is typed.
 	ready := a.leaseReady(j.ID, self)
-	_, err = a.startAgentIn(ctx, startCall{paneID: p.pane.ID, kind: j.Run.Kind, args: append(argsOf(), modeArgs...),
-		viaShell: len(modeArgs) > 0, newTab: true, ready: ready, job: j.ID})
+	res, err := a.startAgentIn(ctx, startCall{paneID: p.pane.ID, kind: j.Run.Kind, args: append(argsOf(), modeArgs...),
+		system: system, viaShell: len(modeArgs) > 0, newTab: true, ready: ready, job: j.ID})
 	if errors.Is(err, errNoChange) {
 		return "ended", errors.New("the job's start was ended")
 	}
@@ -736,11 +756,12 @@ func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (str
 		return unapprovedCode, err
 	}
 	started := err == nil || errors.Is(err, errStartUnknown)
-	auditf("agent_start", "pane", p.pane.ID, "kind", j.Run.Kind, "mode", mode, "started", started, "by", startedByDispatcher, "job", j.ID)
+	auditf("agent_start", "pane", p.pane.ID, "kind", j.Run.Kind, "mode", mode, "started", started, "by", startedByDispatcher, "job", j.ID,
+		"preamble_system", res.system)
 	if !started {
 		return "start", err
 	}
-	a.jobs.stepLease(j.ID, self, func(l *jobLease) { l.Step = leaseAgent })
+	a.jobs.stepLease(j.ID, self, func(l *jobLease) { l.Step, l.System = leaseAgent, res.system })
 	switch state := a.awaitStart(ctx, p.pane.ID); state {
 	case startReady, startBlocked:
 		// Bound now when its session shows; otherwise (a trust or folder
@@ -1185,13 +1206,13 @@ func (a *agentAPI) sendDispatchPrompts(ctx context.Context, snap Snapshot) {
 		}
 		if a.promptSent(j) {
 			// Typed already, its record failed: recorded, never typed again.
-			a.promptDone(j.ID, true, "")
+			a.promptDone(j.ID, true, "", "")
 			continue
 		}
 		if a.jobLiveIn(snap, j).Status == "gone" {
 			// Its agent left before the prompt: nothing to type it into,
 			// and it no longer counts as working.
-			a.promptDone(j.ID, false, "agent_gone")
+			a.promptDone(j.ID, false, "agent_gone", "")
 			continue
 		}
 		a.sendDispatchPrompt(ctx, snap, j)
@@ -1207,10 +1228,19 @@ func (a *agentAPI) sendDispatchPrompt(ctx context.Context, snap Snapshot, j job)
 	if err != nil || !j.Agent.matches(p, s) || !a.askerAtRest(p, s) {
 		return
 	}
-	text := runPrompt(j)
-	if !a.dispatchApproved(j) || cleanText(text) != text || len(text) > agentMaxText || shellEscape([]string{text}) {
+	// The checks of an approval are the user's part's (runPrompt): the
+	// preamble is the server's own text, put in front of it only when the
+	// agent did not get it at its start and the prompt is no command.
+	user := runPrompt(j)
+	if !a.dispatchApproved(j) || cleanText(user) != user || shellEscape([]string{user}) {
 		// Changed since its approval: never sent.
-		a.promptDone(j.ID, false, "prompt_not_approved")
+		a.promptDone(j.ID, false, "prompt_not_approved", "")
+		return
+	}
+	text, via := preambleTyped(jobPreamble(j), user, j.Dispatch.Preamble == preambleSystem)
+	if len(text) > agentMaxText {
+		// Approved before the room for the preamble was kept (runPromptMax).
+		a.promptDone(j.ID, false, errPromptTooLong.code, "")
 		return
 	}
 	wr, ok := a.m.(agentWriter)
@@ -1237,15 +1267,16 @@ func (a *agentAPI) sendDispatchPrompt(ctx context.Context, snap Snapshot, j job)
 	sum := sha256.Sum256([]byte(text))
 	if err != nil && !errors.Is(err, errQueued) {
 		auditf("job_prompt_failed", "job", j.ID, "pane", p.pane.ID, "code", deliveryErrorCode(err))
-		a.promptDone(j.ID, false, deliveryErrorCode(err))
+		a.promptDone(j.ID, false, deliveryErrorCode(err), "")
 		return
 	}
 	a.follower.follow(p.pane.ID)
 	a.dispatch.mu.Lock()
 	a.dispatch.sent[j.ID] = j.Agent.Key
 	a.dispatch.mu.Unlock()
-	auditf("job_prompt_sent", "job", j.ID, "pane", p.pane.ID, "prompt_sha256", hex.EncodeToString(sum[:]), "chars", len(text), "by", startedByDispatcher)
-	a.promptDone(j.ID, true, "")
+	auditf("job_prompt_sent", "job", j.ID, "pane", p.pane.ID, "prompt_sha256", hex.EncodeToString(sum[:]), "chars", len(text),
+		"preamble_v", unattendedPreambleV, "preamble", via, "by", startedByDispatcher)
+	a.promptDone(j.ID, true, "", via)
 }
 
 // promptSent: j's prompt was typed into its agent by this process, its
@@ -1257,10 +1288,11 @@ func (a *agentAPI) promptSent(j job) bool {
 	return ok && key == j.Agent.Key
 }
 
-// promptDone records a send of job id's prompt: sent, refused for good
-// (code, with sent false and no try left), or a failed try. A sent one
-// whose record fails stays in sent, recorded at the next round.
-func (a *agentAPI) promptDone(id string, sent bool, code string) {
+// promptDone records a send of job id's prompt: sent (via: how the
+// preamble went, "" when not known), refused for good (code, with sent
+// false and no try left), or a failed try. A sent one whose record fails
+// stays in sent, recorded at the next round.
+func (a *agentAPI) promptDone(id string, sent bool, code, via string) {
 	err := a.jobs.changeFile(func(f *jobFile) error {
 		i := slices.IndexFunc(f.Jobs, func(j job) bool { return j.ID == id })
 		if i < 0 || f.Jobs[i].Dispatch == nil || !f.Jobs[i].Dispatch.Prompt {
@@ -1271,10 +1303,16 @@ func (a *agentAPI) promptDone(id string, sent bool, code string) {
 		switch {
 		case sent:
 			d.Prompt, d.PromptTries, d.Error = false, 0, ""
+			if via != "" {
+				d.Preamble = via
+			}
 			a.jobs.addEvent(j, "sent", "prompt sent by Termote")
 		case code == "prompt_not_approved":
 			d.Prompt, d.Error = false, code
 			a.jobs.addEvent(j, "run", "prompt not sent: the run changed since its approval")
+		case code == errPromptTooLong.code:
+			d.Prompt, d.Error = false, code
+			a.jobs.addEvent(j, "run", "prompt not sent: too long with Termote's preamble in front of it")
 		case code == "agent_gone":
 			d.Prompt, d.Error = false, code
 			a.jobs.addEvent(j, "run", "prompt not sent: its agent left before it")

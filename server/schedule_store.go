@@ -395,7 +395,7 @@ func checkScheduleInput(in scheduleInput) (checkedSchedule, error) {
 		return c, invalidSchedule("the cron expression is never due")
 	}
 	p := in.Prompt
-	if strings.TrimSpace(p) == "" || len(p) > agentMaxText || cleanText(p) != p || shellEscape([]string{p}) {
+	if strings.TrimSpace(p) == "" || len(p) > runPromptMax || cleanText(p) != p || shellEscape([]string{p}) {
 		return c, errRunPrompt
 	}
 	run, _, err := parseRunInput(in.Run)

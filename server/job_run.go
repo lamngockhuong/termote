@@ -423,7 +423,7 @@ func (a *agentAPI) checkRunStartable(j job) error {
 		return err
 	}
 	p := runPrompt(j)
-	if strings.TrimSpace(p) == "" || len(p) > agentMaxText || cleanText(p) != p || shellEscape([]string{p}) {
+	if strings.TrimSpace(p) == "" || len(p) > runPromptMax || cleanText(p) != p || shellEscape([]string{p}) {
 		return errRunPrompt
 	}
 	if !a.unattendedSupport(j.Run.Kind).start {
@@ -536,6 +536,13 @@ type runView struct {
 	// Loosens: the mode loosens the agent's permissions (bypass among
 	// them): the approval card warns that a worktree is no boundary.
 	Loosens bool `json:"loosens,omitempty"`
+	// Preamble: the text of Termote's own the dispatcher gives the agent
+	// besides the prompt, outside the approval (job_preamble.go), its
+	// version, and how it goes: as the start handed it or the prompt was
+	// typed once known, else as it would go here.
+	Preamble    string `json:"preamble"`
+	PreambleV   int    `json:"preambleV"`
+	PreambleVia string `json:"preambleVia"`
 }
 
 func (a *agentAPI) runViewOf(j job) *runView {
@@ -544,7 +551,11 @@ func (a *agentAPI) runViewOf(j job) *runView {
 	}
 	sup := a.unattendedSupport(j.Run.Kind)
 	v := &runView{Digest: runDigest(j), Unsupported: !sup.start, NoResume: !sup.resume,
-		Loosens: j.Run.Mode != "" && modeLoosens(j.Run.Kind, j.Run.Mode)}
+		Loosens:  j.Run.Mode != "" && modeLoosens(j.Run.Kind, j.Run.Mode),
+		Preamble: jobPreamble(j), PreambleV: unattendedPreambleV, PreambleVia: expectedPreambleVia(j.Run.Kind, runPrompt(j))}
+	if j.Dispatch != nil && j.Dispatch.Preamble != "" {
+		v.PreambleVia = j.Dispatch.Preamble
+	}
 	var ce *codedError
 	if err := a.checkRunStartable(j); errors.As(err, &ce) {
 		v.Blocked = ce.code

@@ -37,10 +37,56 @@ describe('runPromptOf', () => {
       runPromptOf(job({ issueLine: 'Issue #1.', prompt: 'Issue #1. go' })),
     ).toBe('Issue #1. go')
   })
+
+  it('puts it after a prompt that is a "/" command, once', () => {
+    expect(
+      runPromptOf(job({ issueLine: 'Issue #1.', prompt: '/review it' })),
+    ).toBe('/review it\n\nIssue #1.')
+    expect(
+      runPromptOf(
+        job({ issueLine: 'Issue #1.', prompt: '/review it\n\nIssue #1.' }),
+      ),
+    ).toBe('/review it\n\nIssue #1.')
+  })
 })
 
 describe('JobRunSection', () => {
   beforeEach(() => mockRun.mockReset())
+
+  it("shows Termote's note to the agent, folded, when the server gives one", () => {
+    const { rerender } = render(<JobRunSection job={job()} canApprove />)
+    expect(screen.queryByText(/note to the agent/)).not.toBeInTheDocument()
+    rerender(
+      <JobRunSection
+        job={job({
+          runView: {
+            approved: false,
+            digest: 'd1',
+            preamble: 'No one is at the screen.',
+            preambleV: 1,
+            preambleVia: 'system',
+          },
+        })}
+        canApprove
+      />,
+    )
+    expect(
+      screen.getByText("Termote's note to the agent (version 1)"),
+    ).toBeInTheDocument()
+    expect(screen.getByText('No one is at the screen.')).toBeInTheDocument()
+    expect(screen.getByText(/instructions of its own/)).toBeInTheDocument()
+    rerender(
+      <JobRunSection
+        job={job({
+          runView: { approved: false, digest: 'd1', preamble: 'x' },
+        })}
+        canApprove
+      />,
+    )
+    expect(
+      screen.getByText("Termote's note to the agent (version 0)"),
+    ).toBeInTheDocument()
+  })
 
   it('shows nothing without a run', () => {
     const { container } = render(

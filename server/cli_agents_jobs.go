@@ -814,7 +814,11 @@ func (c *cli) agentsJobShow(args []string) error {
 	if len(j.Events) > 0 {
 		fmt.Fprintln(c.out, "\nHistory:")
 		for _, e := range j.Events {
-			fmt.Fprintf(c.out, "  %s  %s %s\n", plainText(e.At), plainText(e.Kind), plainText(e.Text))
+			by := ""
+			if e.By != "" {
+				by = " (" + plainText(e.By) + ")"
+			}
+			fmt.Fprintf(c.out, "  %s  %s %s%s\n", plainText(e.At), plainText(e.Kind), plainText(e.Text), by)
 		}
 	}
 	return nil
@@ -895,6 +899,15 @@ func (c *cli) agentsJobSet(args []string) error {
 	}
 	if state != "" {
 		body["state"] = state
+		// The pane changing it goes in the job's history, when its
+		// environment says which one it is.
+		if c.machine.id == "" {
+			if s, err := c.agentsSnapshot(port); err == nil {
+				if key := c.selfKey(s); key != "" {
+					body["changedBy"] = key
+				}
+			}
+		}
 	}
 	if title != "" {
 		body["title"] = title
@@ -1410,6 +1423,10 @@ func (c *cli) jobsStill(list []jobView, ids []string, timeout time.Duration, w j
 			fmt.Fprintf(c.out, "Job %s: the ledger could not be read\n", plainText(id))
 			continue
 		}
+		if j.Agent == nil {
+			fmt.Fprintf(c.out, "Job %s (%s): Termote is still starting its agent\n", plainText(j.ID), plainText(j.Title))
+			continue
+		}
 		l := j.Live
 		what := "is " + c.liveText(l)
 		switch l.Status {
@@ -1438,6 +1455,23 @@ func (c *cli) jobsStill(list []jobView, ids []string, timeout time.Duration, w j
 	fmt.Fprintf(c.out, "wait again: %s\n", w.again(ids))
 }
 
+// noAgentToWait is the refusal to wait for job j without an agent, with why
+// it has none: Termote's start of it failed, or nothing starts it now.
+func noAgentToWait(j jobView) error {
+	id := plainText(j.ID)
+	switch {
+	case j.Dispatch != nil && j.Dispatch.Failed:
+		return fmt.Errorf("job %s has no agent to wait for: Termote could not start it (%s); the user retries it in the PWA", id, plainText(j.Dispatch.Error))
+	case j.Run != nil && j.State == "todo":
+		why := "Automation is off, its workspace is not open, or it waits on another job"
+		if j.BlockedBy != "" {
+			why = "it is blocked (" + plainText(j.BlockedBy) + ")"
+		}
+		return fmt.Errorf("job %s has no agent to wait for: Termote has not started it yet (%s); wait again once it has one", id, why)
+	}
+	return fmt.Errorf("job %s has no agent to wait for; give it one: termote agents start --job %s ...", id, shellArg(j.ID))
+}
+
 // goneSig is what a job's Reported holds once wait --mine reported that its
 // agent no longer runs in paneID; a new agent given to the job clears it.
 func goneSig(paneID string) string { return "gone:" + paneID }
@@ -1459,8 +1493,12 @@ func (c *cli) jobEnds(port int, list []jobView, ids []string, mine bool) (ends m
 		case j.Agent == nil && mine:
 			skipped = append(skipped, id)
 			continue
+		case j.Agent == nil && j.Dispatch != nil && j.Dispatch.Lease != nil:
+			// Termote is starting its agent: waited for until it has one.
+			rest = append(rest, id)
+			continue
 		case j.Agent == nil:
-			return nil, nil, nil, fmt.Errorf("job %s has no agent to wait for; give it one: termote agents start --job %s ...", plainText(id), shellArg(id))
+			return nil, nil, nil, noAgentToWait(j)
 		case l.Status == "gone" && mine && j.Reported == goneSig(l.PaneID):
 			skipped = append(skipped, id)
 			continue

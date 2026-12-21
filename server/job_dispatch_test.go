@@ -131,6 +131,18 @@ func TestBindDispatched(t *testing.T) {
 	if !runApproved(got) {
 		t.Error("binding dropped the approval")
 	}
+	if got.Dispatch.Preamble != "" {
+		t.Errorf("preamble without a system start: %q", got.Dispatch.Preamble)
+	}
+	// A start that handed the agent the preamble says so once bound.
+	k := approvedJob(t, s, "k", "")
+	s.takeLease(k.ID, runDigest(k), jobLease{At: s.now(), PID: self.PID, ProcStart: self.ProcStart, Step: leaseAgent, System: true})
+	if _, err := s.bindDispatched(k.ID, ag, nil, false); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.job(k.ID); got.Dispatch.Preamble != preambleSystem {
+		t.Errorf("system start: %+v", got.Dispatch)
+	}
 }
 
 func leaseJob(t *testing.T, s *jobStore, id string, l jobLease) {
@@ -270,8 +282,9 @@ func TestSendDispatchPrompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	j := approvedJob(t, jt.agent.jobs, "a", "")
+	// Its start handed the agent the preamble: the prompt goes alone.
 	jt.agent.jobs.update(j.ID, "", func(j *job) error {
-		j.Agent, j.State, j.Dispatch = &ag, "active", &jobDispatch{Prompt: true}
+		j.Agent, j.State, j.Dispatch = &ag, "active", &jobDispatch{Prompt: true, Preamble: preambleSystem}
 		return nil
 	})
 	snap, _ := jt.agent.activity.lastSnapshot()
@@ -291,6 +304,9 @@ func TestSendDispatchPrompt(t *testing.T) {
 	if got.Dispatch.Prompt || !slices.Contains(jt.f.pasted, "do a") || !slices.Contains(jobEventTextsOf(got, "sent"), "prompt sent by Termote") {
 		t.Errorf("sent %q %+v", jt.f.pasted, got.Dispatch)
 	}
+	if got.Dispatch.Preamble != preambleSystem {
+		t.Errorf("preamble %q", got.Dispatch.Preamble)
+	}
 	// Changed since its approval: never sent.
 	jt.f.pasted = nil
 	jt.agent.jobs.update(j.ID, "", func(j *job) error {
@@ -301,6 +317,47 @@ func TestSendDispatchPrompt(t *testing.T) {
 	got = jt.stored(j.ID)
 	if got.Dispatch.Prompt || got.Dispatch.Error != "prompt_not_approved" || len(jt.f.pasted) != 0 {
 		t.Errorf("not approved: %q %+v", jt.f.pasted, got.Dispatch)
+	}
+}
+
+// Without the preamble at its start, the agent gets it before its prompt,
+// never before a command; a prompt too long with it is not sent.
+func TestSendDispatchPromptPreamble(t *testing.T) {
+	jt := newJobsTest(t)
+	jt.agent.dispatch = newDispatcher(jt.dir)
+	ctx := context.Background()
+	ag, err := jt.agent.jobAgentFor("w1:pa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	send := func(prompt string) job {
+		t.Helper()
+		j := approvedJob(t, jt.agent.jobs, "a", "")
+		jt.agent.jobs.update(j.ID, "", func(j *job) error {
+			j.Prompt = prompt
+			j.Run.Approval.Digest = runDigest(*j)
+			j.Agent, j.State, j.Dispatch = &ag, "active", &jobDispatch{Prompt: true}
+			return nil
+		})
+		jt.f.pasted = nil
+		snap, _ := jt.agent.activity.lastSnapshot()
+		jt.agent.sendDispatchPrompts(ctx, snap)
+		got := jt.stored(j.ID)
+		jt.agent.jobs.update(j.ID, "", func(j *job) error { j.State, j.Agent = "done", nil; return nil })
+		return got
+	}
+	got := send("do it")
+	if want := jobPreamble(got) + "\n\ndo it"; strings.Join(jt.f.pasted, "") != want || got.Dispatch.Preamble != preamblePrefix {
+		t.Errorf("prefix: %q %+v", jt.f.pasted, got.Dispatch)
+	}
+	got = send("/review 5")
+	if strings.Join(jt.f.pasted, "") != "/review 5" || got.Dispatch.Preamble != preambleSkippedSlash {
+		t.Errorf("command: %q %+v", jt.f.pasted, got.Dispatch)
+	}
+	got = send(strings.Repeat("x", agentMaxText-10))
+	if len(jt.f.pasted) != 0 || got.Dispatch.Prompt || got.Dispatch.Error != errPromptTooLong.code ||
+		!slices.Contains(jobEventTextsOf(got, "run"), "prompt not sent: too long with Termote's preamble in front of it") {
+		t.Errorf("too long: %d %+v", len(jt.f.pasted), got.Dispatch)
 	}
 }
 

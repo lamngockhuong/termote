@@ -125,12 +125,33 @@ func TestPromptSubstitution(t *testing.T) {
 		if c.kind == "opencode" {
 			args = []string{"--session", "ses_1"}
 		}
-		if got := agentStartLine(c.shell, c.kind, args, path); got != c.want {
+		if got := agentStartLine(c.shell, c.kind, args, startFiles{prompt: path}); got != c.want {
 			t.Errorf("%s %s:\n got %s\nwant %s", c.shell, c.kind, got, c.want)
 		}
 	}
-	if got := agentStartLine(shellPOSIX, "claude", nil, ""); got != "claude" {
+	if got := agentStartLine(shellPOSIX, "claude", nil, startFiles{}); got != "claude" {
 		t.Errorf("no prompt: %q", got)
+	}
+	// System instructions: the kind's flag, then the word that reads its
+	// argument, before the prompt's words; none for a kind without a flag.
+	sys := "/c/sys-2.txt"
+	for _, c := range []struct{ shell, kind, want string }{
+		{shellPOSIX, "claude", `claude '--append-system-prompt' "$(command cat -- '/c/sys-2.txt')" -- "$(command cat -- '/c/it'\''s here/prompt-1.txt')"`},
+		{shellPOSIX, "codex", `codex '--no-daemon' '-c' "$(command cat -- '/c/sys-2.txt')"`},
+		{shellFish, "claude", `claude '--append-system-prompt' (command cat -- '/c/sys-2.txt' | string collect)`},
+		{shellPOSIX, "opencode", `opencode '--session' 'ses_1'`},
+	} {
+		args := agentStartArgs[c.kind]()
+		if c.kind == "opencode" {
+			args = []string{"--session", "ses_1"}
+		}
+		files := startFiles{system: sys}
+		if c.kind == "claude" && c.shell == shellPOSIX {
+			files.prompt = path
+		}
+		if got := agentStartLine(c.shell, c.kind, args, files); got != c.want {
+			t.Errorf("system %s %s:\n got %s\nwant %s", c.shell, c.kind, got, c.want)
+		}
 	}
 }
 
@@ -201,7 +222,7 @@ func TestAgentStartLineRealShells(t *testing.T) {
 					args := agentStartArgs[kind]()
 					out := filepath.Join(tmp, "argv")
 					os.Remove(out)
-					cmd := exec.Command(path, append(slices.Clone(flags), agentStartLine(sh, kind, args, file))...)
+					cmd := exec.Command(path, append(slices.Clone(flags), agentStartLine(sh, kind, args, startFiles{prompt: file}))...)
 					cmd.Dir = tmp
 					cmd.Env = []string{"PATH=" + bin + string(os.PathListSeparator) + os.Getenv("PATH"),
 						"HOME=" + tmp, "XDG_CONFIG_HOME=" + tmp, "XDG_DATA_HOME=" + tmp, "ARGV_OUT=" + out}

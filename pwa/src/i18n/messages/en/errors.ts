@@ -100,6 +100,8 @@ export default {
   'errors.finish_no_worktree': 'The job has no worktree',
   'errors.finish_not_mine':
     'Only the agent that started this job can clean it up here',
+  'errors.finish_from_job_agent':
+    'The agent of a job Termote started on its own cannot clean up a job a schedule or a trigger made',
   'errors.finish_open_ask':
     'A question about this job still waits for an answer',
   'errors.finish_self':
@@ -275,6 +277,8 @@ export default {
   'errors.place_moved': 'The place no longer leads to the folder allowed',
   'errors.place_not_supported': 'Not available in a place',
   'errors.prompt_changed': 'The screen changed. Check the dialog again',
+  'errors.prompt_too_long':
+    "The prompt is too long with Termote's note to the agent in front of it",
   'errors.prompt_expired': 'This dialog was already answered or has expired',
   'errors.prompt_answered_elsewhere':
     'This question was already answered in the terminal',

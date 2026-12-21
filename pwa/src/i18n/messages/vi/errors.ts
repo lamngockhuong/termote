@@ -98,6 +98,8 @@ export default {
     'Đây là tab cuối của workspace chứa worktree. Hãy xóa cả worktree',
   'errors.finish_no_worktree': 'Việc này không có worktree',
   'errors.finish_not_mine': 'Chỉ agent đã giao việc này mới dọn được nó ở đây',
+  'errors.finish_from_job_agent':
+    'Agent của một việc Termote tự khởi động không được dọn việc do lịch hay trigger tạo',
   'errors.finish_open_ask': 'Vẫn còn một câu hỏi về việc này đang chờ trả lời',
   'errors.finish_self':
     'Tab hoặc worktree của việc này chứa chính agent đang dọn nó',
@@ -272,6 +274,8 @@ export default {
   'errors.place_moved': 'Place không còn dẫn tới thư mục được phép',
   'errors.place_not_supported': 'Không dùng được trong Place',
   'errors.prompt_changed': 'Màn hình đã đổi. Hãy xem lại hộp thoại',
+  'errors.prompt_too_long':
+    'Prompt quá dài khi thêm ghi chú của Termote cho agent ở đầu',
   'errors.prompt_expired': 'Hộp thoại này đã được trả lời hoặc đã hết hạn',
   'errors.prompt_answered_elsewhere':
     'Câu hỏi này đã được trả lời trong terminal',
