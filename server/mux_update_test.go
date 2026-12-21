@@ -717,6 +717,10 @@ func TestMuxLookPathAndOutput(t *testing.T) {
 	if err != nil {
 		t.Skip("no sh")
 	}
+	// This checks that the output is read and parsed, not the route's 5 second
+	// bound: Git for Windows' sh can take longer than that to exit on a loaded
+	// runner, and the deadline then ends it after it printed everything.
+	setMuxUpdateVersionWait(t, time.Minute)
 	out, err := muxOutput(context.Background(), sh, "-c", "echo tmux 3.6a")
 	if err != nil || parseMuxVersion("tmux", string(out)) != "3.6a" {
 		t.Errorf("muxOutput = %q %v", out, err)
@@ -736,6 +740,35 @@ func TestMuxLookPathAndOutput(t *testing.T) {
 		if _, err := muxLookPath("./tmux"); err == nil {
 			t.Error("a relative path was taken")
 		}
+	}
+}
+
+func setMuxUpdateVersionWait(t *testing.T, d time.Duration) {
+	t.Helper()
+	saved := muxUpdateVersionWait
+	muxUpdateVersionWait = d
+	t.Cleanup(func() { muxUpdateVersionWait = saved })
+}
+
+// A command still running at muxUpdateVersionWait is ended with what it
+// printed and an error; on Windows that error is "exit status 1"
+// (TerminateProcess), the failure a slow sh exit gave the test above.
+func TestMuxOutputDeadline(t *testing.T) {
+	sh, err := muxLookPath("sh")
+	if err != nil {
+		t.Skip("no sh")
+	}
+	setMuxUpdateVersionWait(t, 300*time.Millisecond)
+	// A builtin loop, so no child of sh keeps stdout open after it is ended.
+	out, err := muxOutput(context.Background(), sh, "-c", "echo tmux 3.6a; while :; do :; done")
+	if err == nil {
+		t.Fatal("a command past the wait was not ended")
+	}
+	if string(out) != "tmux 3.6a\n" {
+		t.Errorf("output = %q", out)
+	}
+	if runtime.GOOS == "windows" && err.Error() != "exit status 1" {
+		t.Errorf("err = %v", err)
 	}
 }
 

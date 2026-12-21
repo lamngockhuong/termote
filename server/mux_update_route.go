@@ -40,8 +40,9 @@ const (
 )
 
 // muxUpdateVersionWait bounds `<backend> --version` and the running server's
-// version read.
-const muxUpdateVersionWait = 5 * time.Second
+// version read. A variable only so tests can raise it on a loaded runner, or
+// lower it to check the bound.
+var muxUpdateVersionWait = 5 * time.Second
 
 // muxUpdater finds, checks and builds the update of the server's backend.
 type muxUpdater struct {
