@@ -261,6 +261,7 @@ func (m *herdrMux) AgentSession(ctx context.Context, paneID string) (AgentSessio
 			// pane's process is not read for nothing.
 			if _, err := opencodeConnect(); err == nil {
 				s.ID = m.paneOpencodeSession(ctx, paneID)
+				s.Status = herdrOpencodeStatus(status, s.ID)
 			}
 		}
 		return s, ok, err
@@ -316,7 +317,8 @@ type herdrSessionRef = struct {
 
 // herdrOpencodeSession is the OpenCode session Herdr's OpenCode integration
 // reported for the pane (it reports every session the TUI switches to),
-// while the user's OpenCode service runs; Herdr's own status is kept.
+// while the user's OpenCode service runs; Herdr's own status is kept, except
+// a blocked the service does not confirm (herdrOpencodeStatus).
 // Without them the pane is still OpenCode's, with no session.
 func herdrOpencodeSession(agent string, ref *herdrSessionRef, status, paneID string) (AgentSession, bool, error) {
 	s := AgentSession{Agent: "opencode", Status: status, Target: paneID}
@@ -327,6 +329,7 @@ func herdrOpencodeSession(agent string, ref *herdrSessionRef, status, paneID str
 		return s, true, nil
 	}
 	s.ID = ref.Value
+	s.Status = herdrOpencodeStatus(status, s.ID)
 	return s, true, nil
 }
 
@@ -626,13 +629,15 @@ type herdrSnapshot struct {
 		Label       string `json:"label"`
 	} `json:"tabs"`
 	Panes []struct {
-		ID            string  `json:"pane_id"`
-		TabID         string  `json:"tab_id"`
-		Title         string  `json:"terminal_title_stripped"`
-		Agent         *string `json:"agent"`
-		AgentStatus   string  `json:"agent_status"`
-		Cwd           string  `json:"cwd"`
-		ForegroundCwd string  `json:"foreground_cwd"`
+		ID          string  `json:"pane_id"`
+		TabID       string  `json:"tab_id"`
+		Title       string  `json:"terminal_title_stripped"`
+		Agent       *string `json:"agent"`
+		AgentStatus string  `json:"agent_status"`
+		// AgentSession: the session Herdr's integration reported.
+		AgentSession  *herdrSessionRef `json:"agent_session"`
+		Cwd           string           `json:"cwd"`
+		ForegroundCwd string           `json:"foreground_cwd"`
 		// Label is the name pane.rename gave the pane, null without one.
 		Label  *string           `json:"label"`
 		Tokens map[string]string `json:"tokens"`
@@ -751,6 +756,14 @@ func mapHerdrSnapshot(s herdrSnapshot) herdrView {
 			status := p.AgentStatus
 			if !herdrAgentStatuses[status] {
 				status = "unknown"
+			}
+			if *p.Agent == "opencode" {
+				// Herdr's blocked, checked with the service for the session
+				// its integration reported (AgentSession also reads the
+				// pane's own process when it reports none).
+				if ref := p.AgentSession; ref != nil && ref.Agent == "opencode" && ref.Kind == "id" && isOpencodeSessionID(ref.Value) {
+					status = herdrOpencodeStatus(status, ref.Value)
+				}
 			}
 			pane.Agent = &AgentInfo{Name: cleanPaneName(*p.Agent), Status: status}
 		}

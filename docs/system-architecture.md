@@ -1103,7 +1103,9 @@ names (`--session <id>`) on tmux, psmux, Zellij and hc, and the one Herdr's Open
 reports on Herdr: the service tells no client which session it shows, so a plain `opencode` has
 none. Its messages come from the service's list with its own cursor (only settled ones: an open
 answer is held until it completes), its status from `session.active` and the session's pending
-permissions and forms (blocked while one waits). A message is `session.prompt` with
+permissions and forms (blocked while one waits); on Herdr, Herdr's own status is kept, except a
+`blocked` the service does not confirm for the pane's session (Herdr 0.9.5 keeps it after a failed
+turn with nothing to answer, #1288), which becomes the service's `idle` or `working`. A message is `session.prompt` with
 `delivery: "queue"` (202 while a turn runs or waits on a dialog), a listed `/name` `session.command`, a permission
 answer `.../permission/{id}/reply` (`once`, `always` or `reject`), a form answer
 `.../form/{id}/reply` or its cancel `DELETE .../form/{id}`. History, resume and fork, the
