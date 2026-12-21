@@ -125,7 +125,12 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   its indented rows under it. With no row at column 0 (a reply longer than the pane, its head scrolled
   off) the rows are read from the top, the text starting with `…`, only when the top one is two columns in
   and no row is on a background, the reader's message, or under a `⎿`, a tool's result drawn from column 5),
-  control characters stripped, at most 80 rows and its last 4000 bytes. It is text the screen already shows
+  control characters stripped, at most 80 rows and its last 4000 bytes. Claude Code 2.1.353 draws no working
+  line under a reply it streams: with no `activity` read at all (no working line, no end line naming background
+  work, no such mode row) and the pane's session status `working`, the block right over the input box's top
+  border is read by the same rules (`claudeWritingLineless`: the nearest row at column 0 must be its `●`/`⏺`
+  head, so the line that ended the turn, a tool call or the reader's `❯` row reads nothing), and `activity` is
+  then that text alone, with an empty `label`; any other status reads nothing of it. It is text the screen already shows
   and the transcript gets once the block is complete, from the same capture: no extra capture, no write,
   and the only thing from the client is that flag, so both roles get it.
   The PWA shows it as plain text in a box of its own until the transcript holds the block, or until a text

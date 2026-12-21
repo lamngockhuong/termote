@@ -312,3 +312,78 @@ func TestPromptRouteWriting(t *testing.T) {
 		t.Errorf("writing after asking = %v", a["writing"])
 	}
 }
+
+// Claude Code 2.1.353 draws no working line under a reply it streams: the
+// block right over the input box is read instead, refused as claudeWriting
+// refuses it.
+func TestClaudeWritingLineless(t *testing.T) {
+	cases := map[string]struct{ screen, want string }{
+		"a reply being written": {
+			"❯ Fix the test\n\n● I'll read the failing test first, then the\n  helper it calls.\n\n",
+			"I'll read the failing test first, then the\nhelper it calls.",
+		},
+		"the head scrolled off":        {"  tail of a long reply\n\n  last row\n\n", "…tail of a long reply\n\nlast row"},
+		"the line that ended the turn": {"● The answer\n\n✻ Sautéed for 4s · done 4:34 AM", ""},
+		"the reader's message":         {"● Done before\n\n❯ Now do this\n", ""},
+		"a tool call":                  {"● Bash(go test ./...)\n  ⎿  Running…\n", ""},
+		"a tool call, no result":       {"● Read(server/main.go)\n", ""},
+		"a tool's result, scrolled":    {"  text\n  ⎿  done\n", ""},
+		"only blank rows":              {"\n\n\n", ""},
+		"nothing":                      {"", ""},
+	}
+	for name, tc := range cases {
+		if got := claudeWritingLineless(screenRows(tc.screen)); got != tc.want {
+			t.Errorf("%s: got %q, want %q", name, got, tc.want)
+		}
+	}
+}
+
+// The recorded 2.1.353 screens of a reply streaming with no working line
+// under it, its head on the screen and scrolled off; once the turn is over,
+// the line that ends it is no reply.
+func TestClaudeWritingLinelessRecorded(t *testing.T) {
+	cases := []struct{ name, start, end string }{
+		{"2.1.353-streaming-reply", "Lịch sử của trình soạn thảo văn bản\n\nTrình soạn thảo văn bản gắn bó", "\ncả chồng thẻ."},
+		{"2.1.353-streaming-reply-scrolled", "…Đầu thập niên 1960, tại MIT, Dan Murphy", "TextEdit trên Mac cũng theo tinh thần tương tự. Sự phân tách này làm"},
+		{"2.1.353-done-reply", "", ""},
+	}
+	for _, tc := range cases {
+		sc := readScreen(t, tc.name)
+		if sc.activity != nil || len(sc.workingAbove) != 0 {
+			t.Errorf("%s: activity %+v", tc.name, sc.activity)
+		}
+		got := claudeWritingLineless(aboveRecap(sc.lineless))
+		if tc.start == "" && got != "" || !strings.HasPrefix(got, tc.start) || !strings.Contains(got, tc.end) {
+			t.Errorf("%s: writing = %q", tc.name, got)
+		}
+	}
+}
+
+// The prompt route reads a reply with no working line under it only while
+// the pane's status says its turn works, the activity then without a label.
+func TestPromptRouteWritingLineless(t *testing.T) {
+	read := func(status, q string) map[string]any {
+		t.Helper()
+		f := newFakeWriter()
+		f.session.Status = status
+		f.screen = fixtureScreen(t, "2.1.353-streaming-reply")
+		rec := httptest.NewRecorder()
+		agentMux(f).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/mux/panes/0/agent/prompt"+q, nil))
+		var body map[string]any
+		if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &body) != nil {
+			t.Fatalf("GET prompt = %d %s", rec.Code, rec.Body)
+		}
+		a, _ := body["activity"].(map[string]any)
+		return a
+	}
+	if a := read("idle", "?writing=1"); a != nil {
+		t.Errorf("idle: activity = %v", a)
+	}
+	if a := read("working", ""); a != nil {
+		t.Errorf("working, without asking: activity = %v", a)
+	}
+	a := read("working", "?writing=1")
+	if w, _ := a["writing"].(string); !strings.HasPrefix(w, "Lịch sử của trình soạn thảo văn bản\n") || a["label"] != "" {
+		t.Errorf("working: activity = %v", a)
+	}
+}
