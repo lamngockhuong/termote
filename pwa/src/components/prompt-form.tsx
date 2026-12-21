@@ -59,8 +59,7 @@ const MAX_STUCK_SHARE = 0.4
 
 function scrollBox(el: HTMLElement): HTMLElement | null {
   for (let p = el.parentElement; p; p = p.parentElement) {
-    const y = getComputedStyle(p).overflowY
-    if (y === 'auto' || y === 'scroll') return p
+    if (/^(auto|scroll)$/.test(getComputedStyle(p).overflowY)) return p
   }
   return null
 }

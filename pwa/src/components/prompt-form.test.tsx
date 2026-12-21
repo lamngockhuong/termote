@@ -513,6 +513,26 @@ describe('PromptForm', () => {
   })
 
   describe('as tabs (a Claude Code question held for its hook)', () => {
+    it('keeps a question held under the tabs when nothing around it scrolls', () => {
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          observe() {}
+          disconnect() {}
+        },
+      )
+      try {
+        render(
+          <PromptForm fields={[question]} busy={false} tabs onSend={onSend} />,
+        )
+        expect(
+          screen.getByRole('group', { name: /Which color/ }).firstElementChild,
+        ).toHaveClass('sticky')
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
     it('holds a question under the tabs only while it leaves its answers room', () => {
       // The question's height, and the box its answers scroll in
       let questionHeight = 60
