@@ -119,11 +119,10 @@ type Proxy struct {
 	// Connect is the current connection's state and the target, for the
 	// startup page (connect_page.go).
 	Connect func() (ConnectInfo, Target)
-	// Retry tries to reach the target again; nil when it is reached.
-	Retry func(r *http.Request) error
-	// RetryTo is where a retry that reached the target goes on to: a deep
-	// link that waited for the startup page, "" for "/" (nil: always "/").
-	RetryTo func() string
+	// Retry tries to reach the target again; nil when it is reached, with
+	// where r's window goes on to: a deep link that waited for the startup
+	// page, "" for "/".
+	Retry func(r *http.Request) (string, error)
 	// lastRetry is when Retry, RecheckUpdate or StartAppUpdate last ran
 	// (unix nanoseconds), each from a link any page of the window can load.
 	lastRetry atomic.Int64
@@ -488,12 +487,9 @@ func (p *Proxy) servePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == "/desktop/retry" && p.Retry != nil && p.retryDue() {
-		if err := p.Retry(r); err == nil {
-			to := "/"
-			if p.RetryTo != nil {
-				if l := p.RetryTo(); l != "" && ValidLink(l) {
-					to = l
-				}
+		if to, err := p.Retry(r); err == nil {
+			if to == "" || !ValidLink(to) {
+				to = "/"
 			}
 			p.writeGoTo(w, to)
 			return

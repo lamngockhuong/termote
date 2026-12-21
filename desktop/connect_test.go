@@ -5,8 +5,11 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -285,7 +288,7 @@ func TestDeepLinkAndTheStartupPage(t *testing.T) {
 	h.refreshShowing()
 	h.waitSent(t, 1)
 	link := "/?machine=0123456789abcdef#/s/a/b/c"
-	if !h.holdLink(link) {
+	if !h.holdLink(link, h.backend.Target.ID) {
 		t.Fatal("not held while the startup page shows")
 	}
 	close(release)
@@ -300,7 +303,7 @@ func TestDeepLinkAndTheStartupPage(t *testing.T) {
 	})
 	h2.backend = newReachableBackend(t, core.NativeTarget(""))
 	h2.refreshShowing()
-	if h2.holdLink(link) {
+	if h2.holdLink(link, h2.backend.Target.ID) {
 		t.Fatal("held before the startup page showed")
 	}
 	deadline := time.Now().Add(5 * time.Second)
@@ -362,7 +365,11 @@ func TestTakeStartingOnce(t *testing.T) {
 // offline page's retry that reaches the target goes there, once.
 func TestHeldLinkGoesWithTheRetry(t *testing.T) {
 	release := make(chan struct{})
+	var up atomic.Bool
 	h := newStartingHarness(t, func(context.Context, *core.Backend) (string, error) {
+		if up.Load() {
+			return "2.50.0", nil
+		}
 		<-release
 		return "", &core.LinkError{NotRunning: true}
 	})
@@ -371,15 +378,39 @@ func TestHeldLinkGoesWithTheRetry(t *testing.T) {
 	h.refreshShowing()
 	h.waitSent(t, 1)
 	link := "/?machine=0123456789abcdef#/s/a/b/c"
-	h.holdLink(link)
+	h.holdLink(link, h.backend.Target.ID)
 	close(release)
 	h.waitSent(t, 2)
-	if got := h.takeHeldLink(); got != link {
-		t.Fatalf("held %q", got)
+	h.bg.Wait()
+	up.Store(true)
+	if got, err := h.retry(retryRequest(http.MethodGet, mainWindow)); err != nil || got != link || h.wins.isOffline() {
+		t.Fatalf("retry %q %v", got, err)
 	}
-	if got := h.takeHeldLink(); got != "" {
-		t.Fatalf("taken twice: %q", got)
+	if got, err := h.retry(retryRequest(http.MethodGet, mainWindow)); err != nil || got != "" {
+		t.Fatalf("taken twice: %q %v", got, err)
 	}
+}
+
+// mainWindow is the test desktop's main window, as WindowIDHeader names it.
+const mainWindow = "1"
+
+// retryRequest is a request for /desktop/retry from window ("": none).
+func retryRequest(method, window string) *http.Request {
+	r := httptest.NewRequest(method, "/desktop/retry", nil)
+	if window != "" {
+		r.Header.Set(core.WindowIDHeader, window)
+	}
+	return r
+}
+
+// takeHeld takes the deep link held for the current target.
+func (h *connectHarness) takeHeld() string {
+	h.navMu.Lock()
+	defer h.navMu.Unlock()
+	if b := h.current(); b != nil {
+		return h.takeHeldLocked(b.Target.ID)
+	}
+	return ""
 }
 
 // waitOver waits until the current connection ended.
@@ -492,12 +523,15 @@ func TestStartupPageSkippedOnTheOfflinePage(t *testing.T) {
 
 // A connection that is no longer the current one moves no window from the
 // startup page.
-func TestLeaveStartingOfAnOldConnection(t *testing.T) {
+func TestOldConnectionsEndMovesNoWindow(t *testing.T) {
 	h := newConnectHarness(t, func(context.Context, *core.Backend) (string, error) { return "", nil })
-	_, old := h.beginConnect()
+	h.backend = newReachableBackend(t, core.NativeTarget(""))
+	b, old := h.beginConnect()
 	h.wins.setStarting(true)
 	h.beginConnect()
-	h.leaveStarting(old, "/")
+	if _, ok := h.connectionEnded(context.Background(), b, old, leaveStartingPage); ok {
+		t.Fatal("an old connection's end counted")
+	}
 	if urls := h.sent(); len(urls) != 0 || !h.wins.isStarting() {
 		t.Fatalf("sent %q", urls)
 	}
@@ -508,15 +542,16 @@ func TestLeaveStartingOfAnOldConnection(t *testing.T) {
 func TestSendMainWithAHeldLink(t *testing.T) {
 	h := newConnectHarness(t, func(context.Context, *core.Backend) (string, error) { return "", nil })
 	link := "/?machine=0123456789abcdef#/s/a/b/c"
+	h.backend = newReachableBackend(t, core.NativeTarget(""))
 	h.wins.setStarting(true)
-	if !h.holdLink(link) {
+	if !h.holdLink(link, h.backend.Target.ID) {
 		t.Fatal("not held")
 	}
 	h.sendMain("/", true)
 	h.wins.setStarting(true)
-	h.holdLink(link)
+	h.holdLink(link, h.backend.Target.ID)
 	h.sendMain("/", false)
-	if urls := h.sent(); len(urls) != 2 || urls[0] != link || urls[1] != "/" || h.wins.isStarting() || h.takeHeldLink() != "" {
+	if urls := h.sent(); len(urls) != 2 || urls[0] != link || urls[1] != "/" || h.wins.isStarting() || h.takeHeld() != "" {
 		t.Fatalf("sent %q", urls)
 	}
 }

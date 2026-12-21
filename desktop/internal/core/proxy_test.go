@@ -266,17 +266,17 @@ func TestProxyOfflinePages(t *testing.T) {
 	if w := do(h, http.MethodPost, "/desktop/offline", nil, nil); w.Code != 405 {
 		t.Fatalf("POST: %d", w.Code)
 	}
-	p.Retry = func(*http.Request) error { return errors.New("still down") }
+	p.Retry = func(*http.Request) (string, error) { return "", errors.New("still down") }
 	if w := do(h, http.MethodGet, "/desktop/retry", nil, nil); w.Code != 200 || !strings.Contains(w.Body.String(), "Try again") {
 		t.Fatalf("retry failed: %d", w.Code)
 	}
 	// Right after a start, the page is answered without starting again.
-	p.Retry = func(*http.Request) error { t.Fatal("retried too soon"); return nil }
+	p.Retry = func(*http.Request) (string, error) { t.Fatal("retried too soon"); return "", nil }
 	if w := do(h, http.MethodGet, "/desktop/retry", nil, nil); w.Code != 200 {
 		t.Fatalf("retry too soon: %d", w.Code)
 	}
 	p.lastRetry.Store(0)
-	p.Retry = func(*http.Request) error { return nil }
+	p.Retry = func(*http.Request) (string, error) { return "", nil }
 	// Reached: on to Termote with a page that reloads there, not a 3xx.
 	if w := do(h, http.MethodGet, "/desktop/retry", nil, nil); w.Code != 200 || w.Header().Get("Location") != "" ||
 		!strings.Contains(w.Body.String(), `content="0;url=/"`) {
@@ -288,13 +288,12 @@ func TestProxyOfflinePages(t *testing.T) {
 		"/?machine=0123456789abcdef#/s/a/b/c": `url=/?machine=0123456789abcdef#/s/a/b/c"`,
 		"https://example.com/":                `content="0;url=/"`,
 	} {
-		p.RetryTo = func() string { return held }
+		p.Retry = func(*http.Request) (string, error) { return held, nil }
 		p.lastRetry.Store(0)
 		if w := do(h, http.MethodGet, "/desktop/retry", nil, nil); !strings.Contains(w.Body.String(), want) {
 			t.Fatalf("held %q: %s", held, w.Body)
 		}
 	}
-	p.RetryTo = nil
 	p.Offline = nil
 	if w := do(h, http.MethodGet, "/desktop/offline", nil, nil); !strings.Contains(w.Body.String(), "not running") {
 		t.Fatalf("no info: %s", w.Body)

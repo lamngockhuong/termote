@@ -663,12 +663,18 @@ func (d *desktop) openInMain(sender uint, link string) error {
 	if d.wins.mainWindow() == nil || w == nil || !core.ValidWindowLink(link) {
 		return core.ErrNotAWindow
 	}
+	// An HTTP handler's goroutine: navMu may be taken. The link replaces
+	// the startup page; the target, once reached, does not send the window
+	// on to "/".
+	d.navMu.Lock()
+	d.dropStartingLocked()
 	if mw := d.mainWebview(); mw != nil {
 		d.wins.setOffline(false)
 		d.wins.shown()
 		mw.ExecJS(mainLinkScript(core.AppOrigin(), link))
 		bringForward(mw)
 	}
+	d.navMu.Unlock()
 	w.Close()
 	return nil
 }
