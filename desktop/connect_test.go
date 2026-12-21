@@ -176,7 +176,7 @@ func newStartingHarness(t *testing.T, check func(context.Context, *core.Backend)
 	origDelay, origWeb := startingDelay, readWebMode
 	t.Cleanup(func() { startingDelay, readWebMode = origDelay, origWeb })
 	startingDelay = 40 * time.Millisecond
-	readWebMode = func(*desktop, context.Context) {}
+	readWebMode = func(*desktop, context.Context, *core.Backend, uint64) {}
 	h.watch = core.NewVersionWatch(func(context.Context) (string, error) { return "", errors.New("no server") })
 	t.Cleanup(h.bg.Wait)
 	return h
@@ -225,7 +225,7 @@ func TestSlowConnectionShowsTheStartupPageThenThePWA(t *testing.T) {
 		return "2.50.0", nil
 	})
 	webRead := make(chan struct{})
-	readWebMode = func(*desktop, context.Context) { <-webRead }
+	readWebMode = func(*desktop, context.Context, *core.Backend, uint64) { <-webRead }
 	defer close(webRead)
 	h.backend = newReachableBackend(t, core.WSLTarget("Ubuntu"))
 	h.refreshShowing()
@@ -288,7 +288,7 @@ func TestDeepLinkAndTheStartupPage(t *testing.T) {
 	h.refreshShowing()
 	h.waitSent(t, 1)
 	link := "/?machine=0123456789abcdef#/s/a/b/c"
-	if !h.holdLink(link, h.backend.Target.ID) {
+	if !h.sendLink(link, h.backend.Target.ID, nil) {
 		t.Fatal("not held while the startup page shows")
 	}
 	close(release)
@@ -303,7 +303,7 @@ func TestDeepLinkAndTheStartupPage(t *testing.T) {
 	})
 	h2.backend = newReachableBackend(t, core.NativeTarget(""))
 	h2.refreshShowing()
-	if h2.holdLink(link, h2.backend.Target.ID) {
+	if h2.sendLink(link, h2.backend.Target.ID, nil) {
 		t.Fatal("held before the startup page showed")
 	}
 	deadline := time.Now().Add(5 * time.Second)
@@ -378,7 +378,7 @@ func TestHeldLinkGoesWithTheRetry(t *testing.T) {
 	h.refreshShowing()
 	h.waitSent(t, 1)
 	link := "/?machine=0123456789abcdef#/s/a/b/c"
-	h.holdLink(link, h.backend.Target.ID)
+	h.sendLink(link, h.backend.Target.ID, nil)
 	close(release)
 	h.waitSent(t, 2)
 	h.bg.Wait()
@@ -544,12 +544,12 @@ func TestSendMainWithAHeldLink(t *testing.T) {
 	link := "/?machine=0123456789abcdef#/s/a/b/c"
 	h.backend = newReachableBackend(t, core.NativeTarget(""))
 	h.wins.setStarting(true)
-	if !h.holdLink(link, h.backend.Target.ID) {
+	if !h.sendLink(link, h.backend.Target.ID, nil) {
 		t.Fatal("not held")
 	}
 	h.sendMain("/", true)
 	h.wins.setStarting(true)
-	h.holdLink(link, h.backend.Target.ID)
+	h.sendLink(link, h.backend.Target.ID, nil)
 	h.sendMain("/", false)
 	if urls := h.sent(); len(urls) != 2 || urls[0] != link || urls[1] != "/" || h.wins.isStarting() || h.takeHeld() != "" {
 		t.Fatalf("sent %q", urls)

@@ -37,6 +37,13 @@ func (w *VersionWatch) Set(v string) {
 	w.mu.Unlock()
 }
 
+// Known is the version Changed compares with ("" before one is set).
+func (w *VersionWatch) Known() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.known
+}
+
 // Changed reads the version, and when it differs from the known one, reads
 // it again after the hold: only the same new version both times is a change,
 // which it keeps and reports. One read at a time; none before a version is

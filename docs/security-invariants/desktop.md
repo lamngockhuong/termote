@@ -79,7 +79,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   (`ForgetPageKeys`), as any page of another state. A retry is a connection of its own (`beginConnect`); once it reached
   the target, still the current connection, a `GET` from the main window (`SenderID`, from Wails' window header), whose
   answer loads the page, takes the deep link the startup page held for that target (`Retry` returns it), only when
-  `ValidLink` takes it, else `/`. A `HEAD`, another window's request or a retry a newer connection replaced takes none.
+  `ValidLink` takes it, else `/`. A `HEAD`, another window's request or a retry a newer connection replaced takes none
+  for its answer; while the startup page still shows, such a retry's connection sends the main window on to that link
+  itself, as any connection that reached the target does, so the link is delivered once, by Go.
 - **Desktop windows and device permissions** (`desktop/windows.go`, `desktop/main.go`,
   `desktop/internal/core/windows.go`, `desktop/webview_gone*.go`, `pwa/src/utils/desktop-net.ts`,
   `pwa/src/utils/desktop-windows.ts`):
@@ -138,13 +140,18 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   and Go alone sends it on: to `/` once the target was reached, to `/desktop/offline` when it was not. The navigations
   go through one lock (`navMu`, never taken on the main thread), and each carries the connection's number (`seq`),
   taken with the target under the lock where the target changes (`beginConnect`). Every effect of a connection's end
-  (the offline page and state, closing the windows Go opened, the menu's version and web addresses, the startup
-  page's end) runs under `navMu` only while its number is still the current connection to that target
-  (`unreached`, `connectionEnded`), and its check writes the offline page's word only then: a connection that is no
+  (the offline page and state, closing the windows Go opened, the menu's version, the version watch, the web mode
+  read after it, the startup page's end) runs under `navMu` only while its number is still the current connection to
+  that target
+  (`unreached`, `connectionEnded`), and its check writes the offline page's word only then. The version watch is the
+  target's: a target change resets it under `d.mu`, and a connection's end sets it under `d.mu` only while its backend
+  is still the target, before the menu waits for the main thread: a connection that is no
   longer the current one (another target, a retry, the event feed's) changes nothing. A deep link that comes while the
   startup page shows is held (one, the newest) with the target it was resolved for, and loaded instead of `/` only by a
   connection that reached that target, also through the offline page's retry; a link resolved for a target that is no
-  longer the current one is dropped, and a target change drops the one held. A page that replaces the startup page (a
+  longer the current one is dropped, and a target change drops the one held. A link sent at once goes in the same
+  `navMu` hold that checked its target (`sendLink`, only ever on a goroutine), and a target change sends the window to
+  the new target's start under `navMu` too, so a link of the old target never shows on the new one. A page that replaces the startup page (a
   notification's pane, the crashed page, a link a window Go opened hands to the main window) drops its state first
   (`replaceMain`, off the main thread), so reaching the target does not send the window on to `/` over it. `endSwitch` runs only after the main window was sent to the new
   target, so no window opens on a link of the old one while the startup page shows.

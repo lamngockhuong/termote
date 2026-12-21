@@ -686,13 +686,15 @@ func (d *desktop) useBackend(b *core.Backend, reload bool) *core.Backend {
 			log.Printf("windows: some had not closed before the target changed")
 		}
 	}
+	// The version watch is the target's: reset with it, under d.mu, where a
+	// connection's end sets it only while its backend is still the target.
 	d.mu.Lock()
 	old := d.backend
 	d.backend, d.version = b, ""
+	d.watch.Set("")
 	d.mu.Unlock()
 	// The previous target's addresses are never offered for this one.
 	d.setWebLinks(b, "", "")
-	d.watch.Set("")
 	d.proxy.SetBackend(b)
 	// An update of the app waits on one target's server only.
 	d.self.TargetChanged(b.Target.ID)
@@ -862,12 +864,15 @@ func (d *desktop) sendMain(to string, held bool) {
 	setMainURL(d, to)
 }
 
-// holdLink reports whether the main window must not go to link (an AppLink
-// resolved for target targetID) now: held for the end of the startup page
-// while it shows, or dropped because targetID is no longer the target.
-// Otherwise it cancels the startup page's delay, as the window now goes to
-// link.
-func (d *desktop) holdLink(link, targetID string) bool {
+// sendLink sends the main window to link (an AppLink resolved for target
+// targetID) with nav, under navMu, in the same hold that checked targetID
+// is still the target: a target change, which sends the window to the new
+// target's start under navMu too, comes either before (the link is dropped)
+// or after (its start replaces the link). While the startup page shows, the
+// link is held for its end instead. It reports whether nav did not run:
+// held or dropped. Otherwise the startup page's delay is cancelled. Never on
+// the main thread (deliverLink runs on a goroutine of its own).
+func (d *desktop) sendLink(link, targetID string, nav func()) bool {
 	d.navMu.Lock()
 	defer d.navMu.Unlock()
 	if b := d.current(); b == nil || b.Target.ID != targetID {
@@ -878,6 +883,9 @@ func (d *desktop) holdLink(link, targetID string) bool {
 	if d.wins.isStarting() {
 		d.startLink, d.startLinkTarget = link, targetID
 		return true
+	}
+	if nav != nil {
+		nav()
 	}
 	return false
 }
@@ -987,7 +995,7 @@ func (d *desktop) refreshLeaving(b *core.Backend, seq uint64, mode leaveMode) bo
 	if _, ok := d.connectionEnded(ctx, b, seq, mode); !ok {
 		return false
 	}
-	readWebMode(d, ctx)
+	readWebMode(d, ctx, b, seq)
 	return true
 }
 
@@ -1062,20 +1070,33 @@ func (d *desktop) connectionEnded(ctx context.Context, b *core.Backend, seq uint
 		setMainURL(d, to)
 	}
 	d.wins.setOffline(false)
+	// The version and its watch are b's: set under d.mu only while b is
+	// still the target, before the menu's wait for the main thread, so a
+	// target change meanwhile (useBackend resets them under d.mu) keeps
+	// its own.
 	d.mu.Lock()
-	d.version = version
+	if d.backend == b {
+		d.version = version
+		d.watch.Set(version)
+	}
 	d.mu.Unlock()
 	d.applyTitle(d.mainID())
-	d.navMu.Unlock()
-	d.watch.Set(version)
-	d.self.SeenOnce(b.Target.ID, version, d.serverVersion)
-	// The title is the page's (windows.go); the server's version is in the
-	// menu only.
+	// Still under navMu: a newer connection's version is never replaced by
+	// this one's. The title is the page's (windows.go); the server's
+	// version is in the menu only.
 	if version != "" {
-		d.versionItem.SetLabel(d.tr("menu.version", version))
-		d.updateMenu()
+		setVersionLabel(d, version)
 	}
+	d.self.SeenOnce(b.Target.ID, version, d.serverVersion)
+	d.navMu.Unlock()
 	return held, true
+}
+
+// setVersionLabel shows the server's version in the menu; a test replaces
+// it.
+var setVersionLabel = func(d *desktop, version string) {
+	d.versionItem.SetLabel(d.tr("menu.version", version))
+	d.updateMenu()
 }
 
 // retry is /desktop/retry's: a new connection to the current target. Once
@@ -1102,7 +1123,7 @@ func (d *desktop) retry(r *http.Request) (string, error) {
 		defer d.bg.Done()
 		wctx, stop := context.WithTimeout(context.Background(), time.Minute)
 		defer stop()
-		readWebMode(d, wctx)
+		readWebMode(d, wctx, b, seq)
 	}()
 	return held, nil
 }
@@ -1111,9 +1132,9 @@ func (d *desktop) retry(r *http.Request) (string, error) {
 // has the last word: the offline page tells what that one found.
 var errSuperseded = errors.New("a newer connection to the target runs")
 
-// readWebMode reads the target's web mode into the menu (refreshWeb); a
-// test replaces it.
-var readWebMode = func(d *desktop, ctx context.Context) { d.refreshWeb(ctx) }
+// readWebMode reads b's web mode into the menu for connection seq
+// (refreshWebFor); a test replaces it.
+var readWebMode = func(d *desktop, ctx context.Context, b *core.Backend, seq uint64) { d.refreshWebFor(ctx, b, seq) }
 
 // serverHealth is what the startup page shows of /api/mux/health.
 type serverHealth struct {
@@ -1650,11 +1671,31 @@ func (d *desktop) updateDone(t core.Target, ok bool) {
 
 // refreshWeb shows the target's web mode on the menu item.
 func (d *desktop) refreshWeb(ctx context.Context) {
-	b := d.current()
+	d.refreshWebFor(ctx, d.current(), 0)
+}
+
+// readWebStatus reads b's server status (its web mode and addresses); a
+// test replaces it.
+var readWebStatus = func(ctx context.Context, b *core.Backend) (core.ServerStatus, error) {
+	return core.NewWebToggle(b.Target).Status(ctx)
+}
+
+// refreshWebFor reads b's web mode into the menu. For a connection's end
+// (seq not 0) it shows it under navMu, only while seq is still the current
+// connection to b: an older read never replaces what a newer connection,
+// or its failure, showed.
+func (d *desktop) refreshWebFor(ctx context.Context, b *core.Backend, seq uint64) {
 	if b == nil {
 		return
 	}
-	s, err := core.NewWebToggle(b.Target).Status(ctx)
+	s, err := readWebStatus(ctx, b)
+	if seq != 0 {
+		d.navMu.Lock()
+		defer d.navMu.Unlock()
+		if !d.currentConnection(b, seq) {
+			return
+		}
+	}
 	if d.current() != b {
 		// Read for a target replaced meanwhile: the new one's own read shows it.
 		return
