@@ -133,6 +133,107 @@ func TestInterruptRefusals(t *testing.T) {
 	}
 }
 
+// shortStreamWait makes the second capture of a screen with no working
+// line come at once.
+func shortStreamWait(t *testing.T) {
+	t.Helper()
+	wait := agentStreamWait
+	agentStreamWait = time.Millisecond
+	t.Cleanup(func() { agentStreamWait = wait })
+}
+
+// earlierReply is screen as captured a moment before: the last row of the
+// reply over the input box not written yet.
+func earlierReply(t *testing.T, screen string) string {
+	t.Helper()
+	lines := strings.Split(screen, "\n")
+	box := -1
+	for i, l := range lines {
+		if strings.Contains(l, "────") {
+			box = i
+			break
+		}
+	}
+	for i := box - 1; i >= 0; i-- {
+		if strings.TrimSpace(lines[i]) != "" {
+			return strings.Join(append(lines[:i:i], lines[i+1:]...), "\n")
+		}
+	}
+	t.Fatal("no reply over the input box")
+	return ""
+}
+
+// Claude Code 2.1.353 draws no working line under a reply it streams: the
+// reply growing between two captures is the turn running.
+func TestInterruptStreamingReply(t *testing.T) {
+	for _, name := range []string{"2.1.353-streaming-reply", "2.1.353-streaming-reply-scrolled"} {
+		t.Run(name, func(t *testing.T) {
+			resetInterrupts(t)
+			shortStreamWait(t)
+			f := workingClaude(t)
+			now := fixtureScreen(t, name)
+			f.screens = []string{earlierReply(t, now), now}
+			if code, body := postInterrupt(t, agentMux(f), cursorFor(testSessionID)); code != http.StatusNoContent {
+				t.Fatalf("interrupt = %d %v", code, body)
+			}
+			if len(f.keys) != 1 || len(f.keys[0]) != 1 || f.keys[0][0] != "Escape" {
+				t.Errorf("keys = %v", f.keys)
+			}
+		})
+	}
+	// The working line back on the second capture is enough.
+	resetInterrupts(t)
+	shortStreamWait(t)
+	f := workingClaude(t)
+	f.screens = []string{fixtureScreen(t, "2.1.353-streaming-reply"), fixtureScreen(t, "2.1.310-working")}
+	if code, body := postInterrupt(t, agentMux(f), cursorFor(testSessionID)); code != http.StatusNoContent || len(f.keys) != 1 {
+		t.Errorf("working line back = %d %v, keys %v", code, body, f.keys)
+	}
+}
+
+// With no working line, a reply that does not grow, or a status that does not
+// say working, sends nothing: the turn may have ended already.
+func TestInterruptStreamingRefusals(t *testing.T) {
+	streaming := func(t *testing.T) string { return fixtureScreen(t, "2.1.353-streaming-reply") }
+	for name, tc := range map[string]struct {
+		screens func(t *testing.T) []string
+		status  string
+		code    string
+	}{
+		"reply standing still": {func(t *testing.T) []string { return []string{streaming(t), streaming(t)} }, "working", "agent_no_turn"},
+		"idle after a turn": {func(t *testing.T) []string {
+			return []string{fixtureScreen(t, "2.1.286-idle-after-turn"), fixtureScreen(t, "2.1.286-idle-after-turn")}
+		}, "working", "agent_no_turn"},
+		"turn ended since": {func(t *testing.T) []string { return []string{streaming(t), fixtureScreen(t, "2.1.353-done-reply")} }, "working", "agent_no_turn"},
+		"background since": {func(t *testing.T) []string {
+			return []string{streaming(t), fixtureScreen(t, "2.1.330-wait-background-agent")}
+		}, "working", "agent_no_turn"},
+		"box gone since": {func(t *testing.T) []string { return []string{streaming(t), "some other screen\n"} }, "working", "agent_no_turn"},
+		"dialog since": {func(t *testing.T) []string {
+			return []string{streaming(t), fixtureScreen(t, "2.1.286-permission-bash")}
+		}, "working", "agent_blocked"},
+		"working on screen only": {func(t *testing.T) []string {
+			now := streaming(t)
+			return []string{earlierReply(t, now), now}
+		}, "idle", "agent_not_working"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			resetInterrupts(t)
+			shortStreamWait(t)
+			f := workingClaude(t)
+			f.session.Status = tc.status
+			f.screens = tc.screens(t)
+			code, body := postInterrupt(t, agentMux(f), cursorFor(testSessionID))
+			if code != http.StatusConflict || body["code"] != tc.code {
+				t.Errorf("= %d %v, want 409 %s", code, body, tc.code)
+			}
+			if len(f.keys) != 0 {
+				t.Errorf("keys sent: %v", f.keys)
+			}
+		})
+	}
+}
+
 func TestInterruptRequest(t *testing.T) {
 	resetInterrupts(t)
 	f := workingClaude(t)

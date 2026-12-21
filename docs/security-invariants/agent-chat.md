@@ -351,7 +351,13 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   shows the working line (`claudeActivity` without `Background`), else 409 `agent_no_turn`: with its
   answer written and only background agents left ("Waiting for 1 background agent to finish",
   Claude Code 2.1.330) its session file stays busy and Escape stops nothing, so nothing is sent and
-  the route never answers 204 for it; the session is read once more right before
+  the route never answers 204 for it. With no activity read at all (Claude Code 2.1.353 draws no
+  line under a reply it streams, and an idle screen after a short turn draws none either), it sends
+  the key only while the status says `working` and the reply right over the input box
+  (`claudeWritingLineless`) changes between that capture and a second one `agentStreamWait` (800 ms)
+  later, or the second shows the working line (`claudeReplyGrowing`); a reply standing still, a
+  dialog on the second capture (`agent_blocked`) or anything else sends nothing, so a status that
+  has not caught up with a turn's end never makes it answer 204; the session is read once more right before
   the key (`sameAgent`: same process, start time and session, else `session_changed`). A pane takes
   no second interrupt for 3 s (409 `interrupt_pending`, nothing sent: a second Escape opens Claude
   Code's rewind or Codex's backtrack); a key that failed does not count. OpenCode gets no key: the
