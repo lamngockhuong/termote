@@ -198,7 +198,7 @@ repin to a new agent makes it `pending` again (`server/ask_store.go`, `finishDel
 | Up to 6 choices, each one line of 1 to 80 characters, no two the same (`server/ask_store.go:392-412`)                      | `ask_invalid`                              |
 | Answer at most 2 KB, not empty (`server/ask_store.go:414-422`, `server/ask_routes.go:407-410`)                             | `ask_invalid`                              |
 | 20 open questions per orchestrator, 200 in the file; answered ones make room, oldest first (`server/ask_store.go:190-225`) | `too_many_asks`                            |
-| Body at most 8 KB (`server/ask_store.go:43-44`, `server/ask_routes.go:554-566`)                                            | `too_large`                                |
+| Body at most 8 KB (`server/ask_store.go:43-44`, `server/ask_routes.go:537-549`)                                            | `too_large`                                |
 | Id must match `Q<n>` (`server/ask_store.go:47`)                                                                            | `ask_not_found`                            |
 | Asking agent no longer in its pane (`server/ask_routes.go:29-33`)                                                          | `ask_no_agent`                             |
 | Answered or dismissed already / changed since read / send in flight                                                        | `ask_closed` / `ask_conflict` / `ask_busy` |
@@ -222,8 +222,8 @@ repin to a new agent makes it `pending` again (`server/ask_store.go`, `finishDel
 - Audit lines `ask_added` (with `kind` and the number of `files` for a review), `ask_closed`,
   `ask_answered`, `ask_dismissed`, `ask_delivered`, `ask_undeliverable`, `job_agent_rebound`, never the
   text
-  (`server/ask_routes.go:203`, `server/ask_routes.go:312`, `server/ask_routes.go:420`,
-  `server/ask_routes.go:486`).
+  (`server/ask_routes.go:234`, `server/ask_routes.go:357`, `server/ask_routes.go:479`,
+  `server/ask_routes.go:577`).
 
 ## Known limits
 

@@ -50,8 +50,9 @@ The server and the command connect out only for the following:
   `cargo install`), which connects to the same places.
 - **Jobs:** a job's GitHub issue, pull requests and CI status are read with your own `gh` command, as your GitHub
   account. A pull request trigger reads its repository's open pull requests the same way, and the GitHub accounts of
-  the authors you name; a review it starts fetches the pull request from GitHub over https with your `gh`'s
-  credential, and a draft review you approve is posted as a comment with your `gh`.
+  the authors you name; a job it starts in a worktree first fetches the trigger's base branch from GitHub over
+  https with your `gh`'s credential. Termote posts nothing on GitHub for it: what the agent posts, with your `gh`,
+  is up to your prompt.
 - **Machines:** another computer in **Machines** is reached over your own `ssh`, with keys on your machine. Adding
   one can install Termote there with the online installer, which downloads from GitHub.
 - **Tailscale and Cloudflare:** only when you start Termote with `--tailscale` or `--cloudflare`. With Cloudflare,

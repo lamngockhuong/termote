@@ -150,8 +150,8 @@ approved jobs on its own in [job-automation.md](job-automation.md), where schedu
   files and tabs allowed; never the local socket (`server/job_finish_env.go:19-33`,
   `server/job_finish_env.go:358-366`, `server/job_routes.go:192`).
 - The branch is deleted only when a merged pull request has its head
-  (`server/job_finish.go:221`, `server/job_finish.go:699-702`). A job in `review` becomes `done`
-  (`server/job_finish.go:775-776`).
+  (`server/job_finish.go:221`, `server/job_finish.go:692-695`). A job in `review` becomes `done`
+  (`server/job_finish.go:766-767`).
 
 ### Moving jobs between machines
 
@@ -213,7 +213,7 @@ stateDiagram-v2
 
 States and which are finished: `server/job_store.go:65-77`. The CLI sets any state but `todo`
 (`server/cli_agents_jobs.go:848-849`); over the API a browser may set `todo` too. Finish moves
-`review` to `done` (`server/job_finish.go:775`).
+`review` to `done` (`server/job_finish.go:766`).
 
 ## Permissions
 
@@ -242,8 +242,8 @@ States and which are finished: `server/job_store.go:65-77`. The CLI sets any sta
 - `<stateDir>/jobs/jobs.json`, written under `jobs.lock`, format 1; a file from a newer Termote is read
   but never written (`server/job_store.go:21-37`).
 - GitHub, read through the user's `gh` (`server/job_issue.go:21-27`, `server/job_ci.go:18-21`); a pull request
-  trigger's review also fetches its pull request and may post the review the user approved as a comment
-  ([job-automation.md](job-automation.md) "Pull request triggers").
+  trigger's job with a worktree also fetches the trigger's base branch over https with gh's credential
+  ([job-automation.md](job-automation.md) "Pull request triggers"); Termote posts nothing on GitHub.
 - The job's worktree, tabs and branch on finish, through the same backend calls as the PWA
   (`server/job_finish.go:16-27`).
 

@@ -23,7 +23,7 @@ Chat.
 | ---------------------------------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Header view switcher, **Chat**                                               | Any signed-in device | Offered per pane, see "When Chat is offered"                                                                                                                          |
 | A new tab, with Settings → Sidebar & tabs → **New tabs open on** set to Chat | Any device           | See "New tabs opening on Chat"                                                                                                                                        |
-| `GET /api/mux/panes/{id}/agent/transcript`                                   | Any role             | The conversation, read page by page (`server/agent.go:619`)                                                                                                           |
+| `GET /api/mux/panes/{id}/agent/transcript`                                   | Any role             | The conversation, read page by page (`server/agent.go:620`)                                                                                                           |
 | `POST /api/mux/panes/{id}/agent/message`                                     | Full role, CLI       | Sends a message (`server/agent_input.go:427`)                                                                                                                         |
 | `POST /api/mux/panes/{id}/agent/interrupt`                                   | Full role            | **Stop** (`server/agent_input.go:428`, `server/agent_interrupt.go:70`)                                                                                                |
 | `GET /api/mux/panes/{id}/agent/prompt`                                       | Any role             | Dialog, suggestion, working line, queue, reply being written (`server/agent_input.go:430`)                                                                            |
@@ -77,25 +77,25 @@ session list catches up with an agent that is starting or exiting (`pwa/src/app-
 - **OpenCode.** The session comes from the TUI's `--session` argument, or on Herdr from what Herdr's
   OpenCode integration reports. Its messages are read from OpenCode's background service. A TUI started
   without `--session`, or one whose service is not running, shows only the agent's logo
-  (`server/agent_opencode.go:12-18`, `server/agent.go:770-771`).
+  (`server/agent_opencode.go:12-18`, `server/agent.go:771-772`).
 - **Herdr.** The agent and session come from Herdr's `pane.get` (`server/mux_herdr.go:222-240`).
-- A pane with no agent session answers 404 (`server/agent.go:756-765`).
+- A pane with no agent session answers 404 (`server/agent.go:757-766`).
 
 ### Reading the conversation
 
 - The first read takes the end of the transcript, later reads take what follows the server-issued cursor,
-  and the user can page back to older entries with `before` (`server/agent.go:678-697`, `server/agent.go:767-770`).
+  and the user can page back to older entries with `before` (`server/agent.go:679-698`, `server/agent.go:768-771`).
   A read with `head=1` returns only the session and a cursor naming it, and reads no entry; that is what a
-  reply needs (`server/agent.go:670-677`).
+  reply needs (`server/agent.go:671-678`).
 - The PWA reads it again every 1.5 seconds while Chat is visible, and backs off after failures
   (`pwa/src/hooks/use-agent-transcript.ts:14`, `pwa/src/hooks/use-agent-transcript.ts:210`).
 - A session with no transcript yet reads as an empty conversation whose cursor already names the session,
-  so the first message can be sent (`server/agent.go:778-787`).
+  so the first message can be sent (`server/agent.go:779-788`).
 - Clients asking for the same read within a short time share one read, and at most 4 reads run at once
-  across the server (`server/agent.go:704-716`).
+  across the server (`server/agent.go:705-717`).
 - A view-only device gets the user's and the agent's words and pasted images only. It gets no tool calls
   or their output, no notes such as `!` command output or hook output, and a compaction summary reads
-  "Context compacted" (`server/agent.go:718-745`).
+  "Context compacted" (`server/agent.go:719-746`).
 
 ### Sending a message
 
@@ -257,11 +257,11 @@ OpenCode is not in this table: its messages go to its service before this check
 | Role             | May                                                                | May not                                                                                                                          |
 | ---------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
 | Full device      | Read, send, stop, answer dialogs, start agents, run shell commands | –                                                                                                                                |
-| View-only device | Read words and pasted images; see dialogs without buttons          | Send, stop, start, run commands; see tool calls or notes (`server/agent.go:718-745`, `pwa/src/components/chat-view.tsx:779-790`) |
+| View-only device | Read words and pasted images; see dialogs without buttons          | Send, stop, start, run commands; see tool calls or notes (`server/agent.go:719-746`, `pwa/src/components/chat-view.tsx:779-790`) |
 | Local CLI        | Read and send through `termote agents`                             | Send a `!` shell escape (`server/agent_input.go:592-595`)                                                                        |
 
 Every state-changing route also passes the server-wide same-site write guard (`server/serve.go:824`). The
-transcript read refuses a cross-site page (`server/agent.go:654-657`). The full rule list is in
+transcript read refuses a cross-site page (`server/agent.go:655-658`). The full rule list is in
 `docs/security-invariants/agent-chat.md`.
 
 ## Validation and messages
