@@ -17,9 +17,14 @@ export function useKeyboardVisible() {
     // keyboard. Safari keeps innerHeight there with the keyboard up, but
     // Chrome on iOS shrinks it with the visible part (to the same height
     // once the page is as tall as 100lvh), so innerHeight alone never told
-    // it open there. Another width (the phone turned) starts again.
+    // it open there. Another width (the phone turned) starts again. Only a
+    // touch screen has an on-screen keyboard: with a mouse, a window made
+    // shorter is no keyboard, so innerHeight alone says it there.
     let tallest = { width: window.innerWidth, height: window.innerHeight }
     const fullHeight = () => {
+      if (!window.matchMedia('(pointer: coarse)').matches) {
+        return window.innerHeight
+      }
       if (window.innerWidth !== tallest.width) {
         tallest = { width: window.innerWidth, height: 0 }
       }

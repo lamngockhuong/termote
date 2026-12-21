@@ -2,6 +2,17 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useKeyboardVisible } from './use-keyboard-visible'
 
+// A phone or tablet: (pointer: coarse) matches
+function touchScreen() {
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query: string) =>
+      ({
+        matches: query === '(pointer: coarse)',
+        media: query,
+      }) as MediaQueryList,
+  )
+}
+
 describe('useKeyboardVisible', () => {
   let visualViewportListeners: Record<string, Array<() => void>>
   let mockViewport: {
@@ -37,6 +48,7 @@ describe('useKeyboardVisible', () => {
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     Object.defineProperty(window, 'innerHeight', {
       configurable: true,
       value: originalInnerHeight,
@@ -70,7 +82,22 @@ describe('useKeyboardVisible', () => {
     expect(result.current.viewportHeight).toBe(400)
   })
 
+  it('takes a window made shorter with a mouse for no keyboard', () => {
+    const { result } = renderHook(() => useKeyboardVisible())
+    act(() => {
+      Object.defineProperty(window, 'innerHeight', {
+        configurable: true,
+        value: 600,
+      })
+      mockViewport.height = 600
+      for (const cb of visualViewportListeners.resize) cb()
+    })
+    expect(result.current.isVisible).toBe(false)
+    expect(result.current.keyboardHeight).toBe(0)
+  })
+
   it('detects the keyboard where innerHeight shrinks with it (Chrome on iOS)', () => {
+    touchScreen()
     const { result } = renderHook(() => useKeyboardVisible())
     const resize = (inner: number, visible: number, top = 0) =>
       act(() => {
@@ -96,6 +123,7 @@ describe('useKeyboardVisible', () => {
   })
 
   it('measures the page again once its width changes (the phone turned)', () => {
+    touchScreen()
     const width = window.innerWidth
     const { result } = renderHook(() => useKeyboardVisible())
     act(() => {
