@@ -58,6 +58,13 @@ export function UiDebugMark({ until, onExtend, onTurnOff }: Props) {
   const { t } = useT()
   const menuId = useId()
   const [now, setNow] = useState(() => Date.now())
+  // A new end (extended) is measured from now, not from the last update up
+  // to 15 s old: from that one two hours would round up to 2:01.
+  const [shownUntil, setShownUntil] = useState(until)
+  if (shownUntil !== until) {
+    setShownUntil(until)
+    setNow(Date.now())
+  }
   const [menuOpen, setMenuOpen] = useState(false)
   const [panel, setPanel] = useState(false)
   useEffect(() => {
@@ -70,7 +77,9 @@ export function UiDebugMark({ until, onExtend, onTurnOff }: Props) {
     action()
   }
   return (
-    <div className="pointer-events-none fixed left-1/2 top-[max(0.25rem,env(safe-area-inset-top))] z-[60] flex -translate-x-1/2 flex-col items-center gap-1">
+    // Placed by its parent (the views' area): at its left edge, halfway
+    // down, where it covers the terminal's first columns and no control
+    <div className="pointer-events-none absolute left-[max(0.25rem,env(safe-area-inset-left))] top-1/2 z-[60] flex flex-col items-start gap-1">
       <button
         type="button"
         aria-expanded={menuOpen}

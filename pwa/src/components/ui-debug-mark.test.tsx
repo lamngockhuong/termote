@@ -31,6 +31,25 @@ describe('UiDebugMark', () => {
     ).toBeInTheDocument()
   })
 
+  it('shows 2:00 right after it is extended between two updates', () => {
+    vi.useFakeTimers({ now: 0 })
+    const { rerender } = render(
+      <UiDebugMark until={7200_000} onExtend={vi.fn()} onTurnOff={vi.fn()} />,
+    )
+    // Extended 10 s later, before the next 15 s update
+    act(() => vi.advanceTimersByTime(10_000))
+    rerender(
+      <UiDebugMark
+        until={Date.now() + 7200_000}
+        onExtend={vi.fn()}
+        onTurnOff={vi.fn()}
+      />,
+    )
+    expect(
+      screen.getByRole('button', { name: /UI debug mode on/ }),
+    ).toHaveTextContent('DBG 2:00')
+  })
+
   it('extends, shows the numbers and turns off from its menu', () => {
     const vvListeners: Record<string, () => void> = {}
     Object.defineProperty(window, 'visualViewport', {

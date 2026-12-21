@@ -3361,6 +3361,15 @@ export default function App({
           <div className="flex min-h-0 flex-1">
             {/* isolate: the maximized side panel stays under the header's menus */}
             <div className="relative isolate flex min-h-0 min-w-0 flex-1">
+              {/* On the views' left edge, halfway down: over the terminal's
+                  text, never over the header, the pane strip or the right bar */}
+              {uiDebug.until > 0 && (
+                <UiDebugMark
+                  until={uiDebug.until}
+                  onExtend={uiDebug.turnOn}
+                  onTurnOff={uiDebug.turnOff}
+                />
+              )}
               {/* The view's column: the input area sits under the view only, so
                 the sidebar and the side panel run the full height. */}
               <div className="flex min-w-0 flex-1 flex-col">
@@ -4015,13 +4024,6 @@ export default function App({
         />
       )}
       <AgentBanner onOpen={openBannerNotice} />
-      {uiDebug.until > 0 && (
-        <UiDebugMark
-          until={uiDebug.until}
-          onExtend={uiDebug.turnOn}
-          onTurnOff={uiDebug.turnOff}
-        />
-      )}
       {toast && (
         <Toast
           key={toast.id}
