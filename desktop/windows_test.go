@@ -59,7 +59,7 @@ func newTestDesktop(t *testing.T) *testDesktop {
 	td := &testDesktop{windows: map[uint]*fakeWindow{}, titles: map[uint][]string{}}
 	td.nextID.Store(1)
 	d := &desktop{wins: newWindowSet(), proxy: core.NewProxy("tok", core.AppOrigin(), core.NewPolicies(fstest.MapFS{}, core.AppOrigin())),
-		self: core.NewSelfUpdater(core.DevVersion)}
+		self: core.NewSelfUpdater(core.DevVersion), connect: core.NewConnectState()}
 	td.desktop = d
 	// Each reserve is a second after the last: the 250 ms pace never
 	// refuses unless a test says so.

@@ -159,6 +159,17 @@ macOS app: Linux skips a file gone (`TryExec`) and Windows a Run value whose exe
 error at each login (`internal/core/autostart*.go`, `instance.go`, `main.go`). Some desktops (Hyprland, Sway
 without `dex`) do not read `~/.config/autostart`.
 
+When reaching the target takes longer than a moment (a WSL distro starting after `wsl --shutdown` or at login),
+the main window shows a startup page instead of an empty PWA: one row per step, each waiting, turning or done. The
+WSL row (a WSL target only) turns until the distro runs commands, the Termote server row until `termote
+desktop-link` greeted (with its version), the Terminals row until the server's health answered (with its backend).
+The page shows only after 400 ms without the link's greeting, so a target that answers at once goes straight to the
+PWA. The app alone moves the window on: to Termote once it was reached, to a `termote://` link opened meanwhile,
+or to the offline page. With systemd on, WSL itself waits up to 10 s for the distro's boot to finish before it runs
+any command (its log says `WaitForBootProcess ... failed to start within 10000ms`), so a slow unit there delays
+every step. Each step is one `startup:` line in the app's log, with no target name or error text
+(`internal/core/connect_state.go`, `connect_page.go`, `main.go`).
+
 When the process of a window's page ends (a crash, running out of memory, the OS ending it, often after a
 long time hidden or asleep), the window does not stay blank. On Linux the app reloads that window's own view,
 on the same page and pane, at once and then at most once every 30 s, even while the main window is hidden in
@@ -460,6 +471,9 @@ with `logs clean --json` after a dialog (`internal/core/logs.go`); Skills runs `
 | `windows.go`                        | The windows Go opens for the page, their shared options, token, titles, closing                                 |
 | `internal/core/transport.go`        | The `desktop-link` process and its yamux session                                                                |
 | `internal/core/proxy.go`            | The asset middleware: token, Origin checks, forwarding, offline page                                            |
+| `internal/core/connect_state.go`    | Each connection's steps (WSL, link, health, done or failed), its `startup:` log lines                           |
+| `internal/core/connect_page.go`     | `/desktop/starting`: the startup page, refreshed each second, never leaving by itself                           |
+| `internal/core/page_shell.go`       | The look shared by the app's own pages: logo, title, status rows, both themes                                   |
 | `internal/core/windows.go`          | `/desktop/window`, `/desktop/window/main`, `/desktop/title`: the link grammar, the title filter                 |
 | `internal/core/runtime_filter.go`   | The Wails runtime calls the page may make (clipboard, browser), split calls joined first                        |
 | `internal/core/pairing.go`          | Sign-in through the server's `/pair` and `/login`, the app's own cookie store                                   |

@@ -300,6 +300,23 @@ type desktop struct {
 	// where no PWA loads; its end sends the window back to Termote.
 	pageUpdate atomic.Bool
 
+	// connect is the state of the current connection to the target, which
+	// the startup page shows.
+	connect *core.ConnectState
+	// navMu orders what sends the main window to the startup page and on
+	// from it, and every effect of a connection's end (connectionEnded,
+	// unreached), never taken on the main thread (SetURL waits for it):
+	// startArm is the connection whose delay runs (0: none), and startLink
+	// the deep link that came while the startup page showed, resolved for
+	// the target startLinkTarget, loaded once that target is reached.
+	navMu           sync.Mutex
+	startArm        uint64
+	startLink       string
+	startLinkTarget string
+	// bg counts the startup page's delays and the refreshes and probes it
+	// runs, for tests to wait on.
+	bg sync.WaitGroup
+
 	mu      sync.Mutex
 	backend *core.Backend
 	offline core.OfflineInfo
@@ -368,6 +385,7 @@ type desktop struct {
 func (d *desktop) run(files fs.FS) {
 	d.wins = newWindowSet()
 	d.wins.lang = d.lang
+	d.connect = core.NewConnectState()
 	d.renderers = newRendererWatch()
 	liveRenderers.Store(d.renderers)
 	d.proxy.Save = d.askSavePath
@@ -388,9 +406,10 @@ func (d *desktop) run(files fs.FS) {
 	d.proxy.AutoPair = core.NewAutoPairer(core.RunCommand)
 	d.proxy.OnSignedIn = func() {
 		d.feed.Wake()
-		go d.refresh()
+		d.refreshAsync()
 	}
 	d.proxy.Offline = d.offlineInfo
+	d.proxy.Connect = d.connectInfo
 	// The language the page chose last time speaks until the page says.
 	d.proxy.Prefs.Restore(core.SavedLocale(d.dir))
 	d.proxy.Prefs.OnLocale = func() {
@@ -411,15 +430,7 @@ func (d *desktop) run(files fs.FS) {
 	d.proxy.Tools = d.toolsAPI()
 	d.installs = core.NewInstalls()
 	d.proxy.StartInstall, d.proxy.InstallStatus = d.startInstallFromPage, d.installStatus
-	d.proxy.Retry = func(*http.Request) error {
-		err := d.check(context.Background())
-		if err == nil {
-			// /desktop/retry sends the window back to "/" itself.
-			d.wins.setOffline(false)
-			d.applyTitle(d.mainID())
-		}
-		return err
-	}
+	d.proxy.Retry = d.retry
 	d.releases = core.NewReleaseChecker(core.RunCommand)
 	d.updater = core.NewUpdater(core.SpawnCommand, core.RunCommand)
 	d.updater.Confirm = d.confirmBrew
@@ -578,9 +589,11 @@ func (d *desktop) run(files fs.FS) {
 		if d.showPending.Swap(false) {
 			go mainStep(d, stepShow)
 		}
+		// The startup page's delay runs before the link is delivered: a
+		// link sent to the page then cancels it.
+		d.refreshShowing()
 		// A link given before the app ran opens once its page loads.
 		go d.deliverLink(false)
-		go d.refresh()
 	})
 	// Another launch asks this copy to show its window, or to open a link
 	// (primary.go).
@@ -648,13 +661,16 @@ func (d *desktop) setTarget(t core.Target, reload bool) {
 	}
 	d.feed.Wake()
 	if reload {
+		// Nothing the offline page knew or offered was the new target's.
+		d.mu.Lock()
+		d.offline = core.OfflineInfo{Target: t.Label}
+		d.mu.Unlock()
+		d.proxy.ForgetPageKeys()
 		d.wins.setOffline(false)
+		d.sendMain("/", false)
 		d.applyTitle(d.mainID())
-		if w := d.mainWebview(); w != nil {
-			w.SetURL("/")
-		}
 		d.wins.endSwitch()
-		go d.refresh()
+		d.refreshShowing()
 	}
 }
 
@@ -708,14 +724,202 @@ func (d *desktop) pickTarget(first bool) {
 	dlg.Show()
 }
 
-// check starts the target's link and reports why it cannot; the offline page
-// tells it.
-func (d *desktop) check(ctx context.Context) error {
-	b := d.current()
-	if b == nil {
-		return errors.New("no target")
+// linkCheck starts b's link when it is not running and reports the
+// version it greeted with, or why it cannot; probeWSL tells when a WSL
+// distro answers. Tests replace them.
+var (
+	linkCheck = func(ctx context.Context, b *core.Backend) (string, error) {
+		if err := b.Link.Check(ctx); err != nil {
+			return "", err
+		}
+		return b.Link.Version(), nil
 	}
-	err := b.Link.Check(ctx)
+	probeWSL = core.ProbeWSL
+)
+
+// beginConnect starts a new connection to the current target: the backend
+// and the connection's number, taken together where the refresh is asked,
+// before anything navigates.
+// Both under d.mu, where the target changes: a connection never takes a
+// newer number than one begun for the target that replaced its own.
+func (d *desktop) beginConnect() (*core.Backend, uint64) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	b := d.backend
+	if b == nil {
+		return nil, d.connect.Begin("", false)
+	}
+	return b, d.connect.Begin(b.Target.ID, b.Target.Distro != "")
+}
+
+// refreshAsync refreshes the current target in the background.
+func (d *desktop) refreshAsync() {
+	b, seq := d.beginConnect()
+	d.bg.Add(1)
+	go func() {
+		defer d.bg.Done()
+		d.refresh(b, seq)
+	}()
+}
+
+// startingDelay is how long a connection may take before the main window
+// shows the startup page; a test shortens it.
+var startingDelay = 400 * time.Millisecond
+
+// refreshShowing refreshes the current target in the background, the main
+// window sent to the startup page when it takes more than startingDelay:
+// at the app's start and when the target changed.
+func (d *desktop) refreshShowing() {
+	b, seq := d.beginConnect()
+	d.navMu.Lock()
+	d.startArm = seq
+	d.navMu.Unlock()
+	d.bg.Add(2)
+	time.AfterFunc(startingDelay, func() {
+		defer d.bg.Done()
+		d.showStarting(seq)
+	})
+	go func() {
+		defer d.bg.Done()
+		d.refresh(b, seq)
+	}()
+}
+
+// showStarting sends the main window to the startup page when connection
+// seq is still the current one and not over, its delay was not cancelled
+// (a deep link sent to the window, another navigation), and the window is
+// not on the offline page.
+func (d *desktop) showStarting(seq uint64) {
+	d.navMu.Lock()
+	defer d.navMu.Unlock()
+	if d.startArm != seq {
+		return
+	}
+	d.startArm = 0
+	// The link greeted already: only the health's read is left, quicker
+	// than a page load.
+	if c := d.connect.Snapshot(); !d.connect.Current(seq) || c.Over() || !c.LinkAt.IsZero() || d.wins.isOffline() {
+		return
+	}
+	d.wins.setStarting(true)
+	setMainURL(d, startingPath)
+	d.applyTitle(d.mainID())
+}
+
+// startingPath is the startup page (core's connect page).
+const startingPath = "/desktop/starting"
+
+// takeHeldLocked is the deep link held by the startup page when it was
+// resolved for target targetID, now taken; "" otherwise, a link held for
+// another target left as it is. The caller holds navMu.
+func (d *desktop) takeHeldLocked(targetID string) string {
+	if d.startLink == "" || d.startLinkTarget != targetID {
+		return ""
+	}
+	l := d.startLink
+	d.startLink, d.startLinkTarget = "", ""
+	return l
+}
+
+// dropStartingLocked ends the startup page's state: its delay, its flag and
+// the deep link held, as the main window goes to another page. The caller
+// holds navMu.
+func (d *desktop) dropStartingLocked() {
+	d.startArm = 0
+	d.wins.setStarting(false)
+	d.startLink, d.startLinkTarget = "", ""
+}
+
+// replaceMain runs nav, which sends the main window to a page of its own (a
+// notification's pane, the crashed page), once the startup page's state is
+// dropped: the target, once reached, does not send the window on to "/"
+// over it. On a goroutine: the caller may run on the main thread, where
+// navMu is never taken.
+func (d *desktop) replaceMain(nav func()) {
+	d.bg.Add(1)
+	go func() {
+		defer d.bg.Done()
+		d.navMu.Lock()
+		defer d.navMu.Unlock()
+		d.dropStartingLocked()
+		nav()
+	}()
+}
+
+// sendMain sends the main window to to, the startup page's delay cancelled
+// and its state cleared. held: a deep link that waited for the startup
+// page to end, resolved for the current target, is loaded instead of "/";
+// otherwise it is dropped (another target).
+func (d *desktop) sendMain(to string, held bool) {
+	d.navMu.Lock()
+	defer d.navMu.Unlock()
+	if b := d.current(); held && to == "/" && b != nil {
+		if l := d.takeHeldLocked(b.Target.ID); l != "" {
+			to = l
+		}
+	}
+	d.dropStartingLocked()
+	setMainURL(d, to)
+}
+
+// holdLink reports whether the main window must not go to link (an AppLink
+// resolved for target targetID) now: held for the end of the startup page
+// while it shows, or dropped because targetID is no longer the target.
+// Otherwise it cancels the startup page's delay, as the window now goes to
+// link.
+func (d *desktop) holdLink(link, targetID string) bool {
+	d.navMu.Lock()
+	defer d.navMu.Unlock()
+	if b := d.current(); b == nil || b.Target.ID != targetID {
+		log.Printf("deep link: resolved for a target that is no longer the one open: dropped")
+		return true
+	}
+	d.startArm = 0
+	if d.wins.isStarting() {
+		d.startLink, d.startLinkTarget = link, targetID
+		return true
+	}
+	return false
+}
+
+// refreshNow refreshes the current target and reports whether it was
+// reached.
+func (d *desktop) refreshNow() bool {
+	b, seq := d.beginConnect()
+	return d.refresh(b, seq)
+}
+
+// check starts b's link for connection seq and reports why it cannot; the
+// offline page tells it, while seq is still the current connection to b, so
+// an older check never overwrites a newer one's word. For a WSL target, a
+// probe of the distro runs beside it, so the startup page sees WSL up
+// before the server.
+func (d *desktop) check(ctx context.Context, b *core.Backend, seq uint64) error {
+	if b == nil {
+		err := errors.New("no target")
+		d.connect.Finish(seq, err)
+		return err
+	}
+	// Only for a connection the startup page may show, and only when the
+	// link has to start: a running one answers at once.
+	if b.Target.Distro != "" && seq != 0 && !b.Link.Running() {
+		pctx, stop := context.WithCancel(ctx)
+		defer stop()
+		probe := probeWSL
+		d.bg.Add(1)
+		go func() {
+			defer d.bg.Done()
+			if probe(pctx, b.Target.Distro) == nil {
+				d.connect.WSLUp(seq)
+			}
+		}()
+	}
+	version, err := linkCheck(ctx, b)
+	if err == nil {
+		d.connect.Linked(seq, version)
+	} else {
+		d.connect.Finish(seq, err)
+	}
 	info := core.OfflineInfo{Target: b.Target.Label, Reached: err == nil}
 	var le *core.LinkError
 	if errors.As(err, &le) {
@@ -723,10 +927,23 @@ func (d *desktop) check(ctx context.Context) error {
 	} else if err != nil {
 		info.Message = err.Error()
 	}
+	// Under d.mu, where beginConnect begins a newer connection.
 	d.mu.Lock()
-	d.offline = info
+	if d.backend == b && d.connect.Current(seq) {
+		d.offline = info
+	}
 	d.mu.Unlock()
 	return err
+}
+
+// connectInfo is the current connection's state and the target, for the
+// startup page.
+func (d *desktop) connectInfo() (core.ConnectInfo, core.Target) {
+	var t core.Target
+	if b := d.current(); b != nil {
+		t = b.Target
+	}
+	return d.connect.Snapshot(), t
 }
 
 func (d *desktop) offlineInfo() core.OfflineInfo {
@@ -735,42 +952,121 @@ func (d *desktop) offlineInfo() core.OfflineInfo {
 	return d.offline
 }
 
-// refresh reaches the target: the offline page when it cannot, else the
-// server's version and its web mode in the menu. It reports whether the
-// target was reached.
-func (d *desktop) refresh() bool {
+// refresh reaches b, the target when seq began: the offline page when it
+// cannot, else the server's version and its web mode in the menu. It
+// reports whether b was reached. Once seq is no longer the current
+// connection to the target, its result changes nothing.
+func (d *desktop) refresh(b *core.Backend, seq uint64) bool {
+	return d.refreshLeaving(b, seq, leaveStartingPage)
+}
+
+// leaveMode is where a connection that reached its target sends the main
+// window.
+type leaveMode int
+
+const (
+	// leaveStartingPage: on from the startup page Go sent it to, to the
+	// deep link held or "/".
+	leaveStartingPage leaveMode = iota
+	// leaveOfflinePage: on from the offline page as well (the event feed
+	// reached the target again).
+	leaveOfflinePage
+	// retryPage: nowhere, the retry's own answer loads the page; the deep
+	// link held is returned for it.
+	retryPage
+)
+
+// refreshLeaving is refresh, the main window sent on as mode says.
+func (d *desktop) refreshLeaving(b *core.Backend, seq uint64, mode leaveMode) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	if err := d.check(ctx); err != nil {
-		// No page counts there: the count shown would be stale.
-		go d.badge.Set(0)
-		// Nor do its agents keep this computer awake, or wait in the menu.
-		if d.awake != nil {
-			d.awake.Reset()
-		}
-		d.forgetWaiting()
-		// Nor are its web addresses offered.
-		d.setWebLinks(d.current(), "", "")
-		// The windows Go opened show what cannot be reached now.
-		d.closeWindows()
-		d.wins.setOffline(true)
-		d.applyTitle(d.mainID())
-		if w := d.mainWebview(); w != nil {
-			w.SetURL("/desktop/offline")
-		}
+	if err := d.check(ctx, b, seq); err != nil {
+		d.unreached(b, seq)
 		return false
 	}
-	b := d.current()
+	if _, ok := d.connectionEnded(ctx, b, seq, mode); !ok {
+		return false
+	}
+	readWebMode(d, ctx)
+	return true
+}
+
+// currentConnection reports, under navMu, whether seq is still the current
+// connection to b: only then may its end touch the window, the offline
+// state or the menu.
+func (d *desktop) currentConnection(b *core.Backend, seq uint64) bool {
+	return d.current() == b && d.connect.Current(seq)
+}
+
+// unreached is the end of connection seq that did not reach b: the offline
+// page, with nothing of b's left in the windows or the menu.
+func (d *desktop) unreached(b *core.Backend, seq uint64) {
+	d.navMu.Lock()
+	defer d.navMu.Unlock()
+	// A newer connection, or another target, has the last word.
+	if !d.currentConnection(b, seq) {
+		return
+	}
+	// No page counts there: the count shown would be stale.
+	go d.badge.Set(0)
+	// Nor do its agents keep this computer awake, or wait in the menu.
+	if d.awake != nil {
+		d.awake.Reset()
+	}
+	d.forgetWaiting()
+	// Nor are its web addresses offered.
+	d.setWebLinks(b, "", "")
+	// The windows Go opened show what cannot be reached now.
+	d.closeWindows()
+	d.wins.setOffline(true)
+	// A deep link held by the startup page waits for the target to come
+	// back (backOnline).
+	d.startArm = 0
+	d.wins.setStarting(false)
+	setMainURL(d, "/desktop/offline")
+	d.applyTitle(d.mainID())
+}
+
+// connectionEnded is the end of connection seq that reached b: the
+// server's health for the startup page, then, while seq is still the
+// current connection, the window sent on as mode says, the offline state
+// left and the version in the menu. It returns the deep link held for the
+// retry's page (retryPage), and false when a newer connection or another
+// target has the last word.
+func (d *desktop) connectionEnded(ctx context.Context, b *core.Backend, seq uint64, mode leaveMode) (string, bool) {
 	version := b.Link.Version()
-	var health struct {
-		Version string `json:"version"`
+	if h, ok := readHealth(ctx, b); ok {
+		d.connect.Healthy(seq, h.Version, h.Backend, h.Status)
+		if v := core.CleanVersion(h.Version); v != "" {
+			version = v
+		}
 	}
-	if code, err := b.GetJSON(ctx, "/api/mux/health", &health); err == nil && code == 200 && health.Version != "" {
-		version = health.Version
+	d.connect.Finish(seq, nil)
+	d.navMu.Lock()
+	if !d.currentConnection(b, seq) {
+		d.navMu.Unlock()
+		return "", false
 	}
+	d.startArm = 0
+	held := ""
+	if mode == retryPage {
+		held = d.takeHeldLocked(b.Target.ID)
+		d.wins.setStarting(false)
+	} else if d.wins.takeStarting() || (mode == leaveOfflinePage && d.wins.isOffline()) {
+		// The window leaves the startup page now: the web mode's read
+		// does not hold it.
+		to := "/"
+		if l := d.takeHeldLocked(b.Target.ID); l != "" {
+			to = l
+		}
+		setMainURL(d, to)
+	}
+	d.wins.setOffline(false)
 	d.mu.Lock()
 	d.version = version
 	d.mu.Unlock()
+	d.applyTitle(d.mainID())
+	d.navMu.Unlock()
 	d.watch.Set(version)
 	d.self.SeenOnce(b.Target.ID, version, d.serverVersion)
 	// The title is the page's (windows.go); the server's version is in the
@@ -779,21 +1075,76 @@ func (d *desktop) refresh() bool {
 		d.versionItem.SetLabel(d.tr("menu.version", version))
 		d.updateMenu()
 	}
-	d.wins.setOffline(false)
-	d.applyTitle(d.mainID())
-	d.refreshWeb(ctx)
-	return true
+	return held, true
+}
+
+// retry is /desktop/retry's: a new connection to the current target. Once
+// it reached the target, a GET from the main window, whose answer sends it
+// on, takes the deep link held for that target; nothing else does.
+func (d *desktop) retry(r *http.Request) (string, error) {
+	b, seq := d.beginConnect()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	if err := d.check(ctx, b, seq); err != nil {
+		return "", err
+	}
+	mode := leaveStartingPage
+	if id, ok := core.SenderID(r); ok && r.Method == http.MethodGet && id == d.mainID() {
+		mode = retryPage
+	}
+	held, ok := d.connectionEnded(ctx, b, seq, mode)
+	if !ok {
+		return "", errSuperseded
+	}
+	// Not waited for: the answer loads the page.
+	d.bg.Add(1)
+	go func() {
+		defer d.bg.Done()
+		wctx, stop := context.WithTimeout(context.Background(), time.Minute)
+		defer stop()
+		readWebMode(d, wctx)
+	}()
+	return held, nil
+}
+
+// errSuperseded is a retry's when a newer connection, or another target,
+// has the last word: the offline page tells what that one found.
+var errSuperseded = errors.New("a newer connection to the target runs")
+
+// readWebMode reads the target's web mode into the menu (refreshWeb); a
+// test replaces it.
+var readWebMode = func(d *desktop, ctx context.Context) { d.refreshWeb(ctx) }
+
+// serverHealth is what the startup page shows of /api/mux/health.
+type serverHealth struct {
+	Version string `json:"version"`
+	Backend string `json:"backend"`
+	Status  string `json:"status"`
+}
+
+// readHealth reads b's health, ok when it answered 200; a test replaces it.
+var readHealth = func(ctx context.Context, b *core.Backend) (serverHealth, bool) {
+	var h serverHealth
+	code, err := b.GetJSON(ctx, "/api/mux/health", &h)
+	return h, err == nil && code == http.StatusOK
+}
+
+// setMainURL sends the main window to url, when it is open; a test
+// replaces it.
+var setMainURL = func(d *desktop, url string) {
+	if w := d.mainWebview(); w != nil {
+		w.SetURL(url)
+	}
 }
 
 // backOnline sends the main window from the offline page back to Termote
 // once the event feed reached the target again, when the target is reached.
 func (d *desktop) backOnline() {
-	if !d.wins.isOffline() || !d.refresh() {
+	if !d.wins.isOffline() {
 		return
 	}
-	if w := d.mainWebview(); w != nil {
-		w.SetURL("/")
-	}
+	b, seq := d.beginConnect()
+	d.refreshLeaving(b, seq, leaveOfflinePage)
 }
 
 // repairAutostart points the registration of opening at login at this copy
@@ -867,7 +1218,7 @@ func (d *desktop) watchVersion() {
 		b.Link.Restart()
 		d.releases.Forget(b.Target)
 	}
-	d.refresh()
+	d.refreshNow()
 	if b != nil {
 		d.self.Seen(b.Target.ID, v)
 		d.restageBeside(b.Target, v)
@@ -1274,7 +1625,7 @@ func (d *desktop) updateDone(t core.Target, ok bool) {
 	}
 	b.Link.Restart()
 	d.watch.Set("")
-	reached := d.refresh()
+	reached := d.refreshNow()
 	d.mu.Lock()
 	v := d.version
 	d.mu.Unlock()
@@ -1587,7 +1938,7 @@ func (d *desktop) webOffWithAccess(hold *core.OpHold, release func(), t core.Tar
 	d.pageProgress(progressNone)
 	if done.Applied {
 		d.servers.ClearOp(t)
-		go d.refresh()
+		d.refreshAsync()
 	}
 	d.refreshWeb(context.Background())
 	if err != nil {
@@ -1719,9 +2070,9 @@ func (d *desktop) reload() {
 		// refresh shows the offline page again when the target is still
 		// unreachable.
 		d.wins.setOffline(false)
-		w.SetURL("/")
+		d.sendMain("/", true)
 	}
-	go d.refresh()
+	d.refreshAsync()
 }
 
 // showWindow brings the main window forward, hidden or not: a click on the
@@ -2076,18 +2427,22 @@ func (d *desktop) open(link string) {
 	}
 	chat := strings.HasSuffix(link, core.ChatLinkSuffix)
 	w := d.mainWebview()
-	if w == nil {
-		return
-	}
-	d.wins.shown()
-	application.InvokeAsync(func() {
-		w.Show()
-		w.UnMinimise()
-		w.Focus()
-		w.ExecJS("location.assign(" + jsString(link) + ")")
-		if chat {
-			w.ExecJS(heldReplyScript(core.AppOrigin()))
+	// The pane replaces the startup page: the target, once reached, does
+	// not send the window on to "/".
+	d.replaceMain(func() {
+		if w == nil {
+			return
 		}
+		d.wins.shown()
+		application.InvokeAsync(func() {
+			w.Show()
+			w.UnMinimise()
+			w.Focus()
+			w.ExecJS("location.assign(" + jsString(link) + ")")
+			if chat {
+				w.ExecJS(heldReplyScript(core.AppOrigin()))
+			}
+		})
 	})
 }
 

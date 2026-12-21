@@ -37,8 +37,8 @@ func newLinkHarness(t *testing.T) *linkHarness {
 	t.Cleanup(func() {
 		openLinkInPage, navigateMain, showQuestion, switchTarget, mainStep = origOpen, origNav, origQ, origSwitch, origStep
 	})
-	openLinkInPage = func(_ *desktop, link string) { h.opened <- "assign " + link }
-	navigateMain = func(_ *desktop, link string) { h.opened <- "load " + link }
+	openLinkInPage = func(_ *desktop, _, link string) { h.opened <- "assign " + link }
+	navigateMain = func(_ *desktop, _, link string) { h.opened <- "load " + link }
 	showQuestion = func(_ *desktop, _ context.Context, q question) int {
 		h.asked <- q
 		return <-h.answer

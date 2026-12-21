@@ -162,9 +162,9 @@ func readJSONBodyCode(w http.ResponseWriter, r *http.Request, limit int64, v any
 	return true
 }
 
-// senderID is the window that sent r, from the header Wails sets; false when
+// SenderID is the window that sent r, from the header Wails sets; false when
 // there is none.
-func senderID(r *http.Request) (uint, bool) {
+func SenderID(r *http.Request) (uint, bool) {
 	n, err := strconv.ParseUint(r.Header.Get(WindowIDHeader), 10, 32)
 	return uint(n), err == nil && n != 0
 }
@@ -225,7 +225,7 @@ func (p *Proxy) serveWindowMain(w http.ResponseWriter, r *http.Request) {
 		writeJSONCode(w, http.StatusBadRequest, "bad_link", "not a link of the app")
 		return
 	}
-	sender, ok := senderID(r)
+	sender, ok := SenderID(r)
 	if !ok {
 		writeWindowError(w, "window/main", ErrNotAWindow)
 		return
@@ -248,7 +248,7 @@ func (p *Proxy) serveTitle(w http.ResponseWriter, r *http.Request) {
 	if !readJSONBody(w, r, maxTitleBody, &body) {
 		return
 	}
-	sender, ok := senderID(r)
+	sender, ok := SenderID(r)
 	if !ok {
 		writeWindowError(w, "title", ErrNotAWindow)
 		return

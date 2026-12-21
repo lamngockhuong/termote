@@ -115,6 +115,9 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `desktop/internal/core/windows.go`                | Desktop: window and title routes, link grammar, title filter        |
 | `desktop/internal/core/runtime_filter.go`         | Desktop: the Wails runtime calls the page may make                  |
 | `desktop/internal/core/proxy.go`                  | Desktop: token and Origin checks, `/api/*` to the server            |
+| `desktop/internal/core/connect_page.go`           | Desktop: `/desktop/starting`, the startup page, no token            |
+| `desktop/internal/core/connect_state.go`          | Desktop: a connection's steps and its `startup:` log lines          |
+| `desktop/internal/core/page_shell.go`             | Desktop: the shared frame of the app's own pages                    |
 | `desktop/internal/core/html_frame.go`             | Desktop: an HTML preview's frame by one-time key, no token          |
 | `desktop/internal/core/opgate.go`                 | Desktop: one change per target (web, update, server)                |
 | `desktop/internal/core/update_page.go`            | Desktop: update routes, its page, the status the PWA reads          |

@@ -77,6 +77,9 @@ type windowSet struct {
 	switching bool
 	// mainOffline: the main window shows the offline page (its title only).
 	mainOffline bool
+	// mainStarting: Go sent the main window to the startup page, and is
+	// the one to send it on (its title only, as offline).
+	mainStarting bool
 	// pageTitles are the titles the pages told, the main window's too.
 	pageTitles map[uint]string
 	// label names the target when there are several, "" otherwise; lang,
@@ -304,10 +307,11 @@ func (s *windowSet) setPageTitle(id uint, title string) (changed bool, err error
 	if _, ok := s.secondaries[id]; !ok && !isMain {
 		return false, core.ErrNotAWindow
 	}
-	if isMain && s.mainOffline {
-		// The offline page sends none: this is a late title of the page
-		// before it. Go clears mainOffline when it sends the main window
-		// back to the PWA, which then tells its title again.
+	if isMain && (s.mainOffline || s.mainStarting) {
+		// The offline and startup pages send none: this is a late title of
+		// the page before them. Go clears mainOffline and mainStarting when
+		// it sends the main window back to the PWA, which then tells its
+		// title again.
 		return false, nil
 	}
 	if old, ok := s.pageTitles[id]; ok && old == title {
@@ -331,6 +335,30 @@ func (s *windowSet) isOffline() bool {
 	return s.mainOffline
 }
 
+// setStarting tells whether the main window shows the startup page.
+func (s *windowSet) setStarting(on bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.mainStarting = on
+}
+
+// isStarting reports whether the main window shows the startup page.
+func (s *windowSet) isStarting() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.mainStarting
+}
+
+// takeStarting reports whether the main window shows the startup page,
+// and clears it: true once, for the one that sends it on.
+func (s *windowSet) takeStarting() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	was := s.mainStarting
+	s.mainStarting = false
+	return was
+}
+
 // setLabel names the target in the titles ("" with a single target).
 func (s *windowSet) setLabel(label string) {
 	s.mu.Lock()
@@ -343,7 +371,7 @@ func (s *windowSet) title(id uint) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	page := s.pageTitles[id]
-	if s.main != nil && s.main.ID() == id && s.mainOffline {
+	if s.main != nil && s.main.ID() == id && (s.mainOffline || s.mainStarting) {
 		page = ""
 	}
 	label := s.label
@@ -635,12 +663,18 @@ func (d *desktop) openInMain(sender uint, link string) error {
 	if d.wins.mainWindow() == nil || w == nil || !core.ValidWindowLink(link) {
 		return core.ErrNotAWindow
 	}
+	// An HTTP handler's goroutine: navMu may be taken. The link replaces
+	// the startup page; the target, once reached, does not send the window
+	// on to "/".
+	d.navMu.Lock()
+	d.dropStartingLocked()
 	if mw := d.mainWebview(); mw != nil {
 		d.wins.setOffline(false)
 		d.wins.shown()
 		mw.ExecJS(mainLinkScript(core.AppOrigin(), link))
 		bringForward(mw)
 	}
+	d.navMu.Unlock()
 	w.Close()
 	return nil
 }

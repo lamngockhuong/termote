@@ -124,9 +124,9 @@ func (d *desktop) deliverLink(reloaded bool) {
 	}
 	if t.ID == cur.Target.ID {
 		if reloaded {
-			navigateMain(d, l.AppLink())
+			navigateMain(d, t.ID, l.AppLink())
 		} else {
-			openLinkInPage(d, l.AppLink())
+			openLinkInPage(d, t.ID, l.AppLink())
 		}
 		return
 	}
@@ -144,7 +144,7 @@ func (d *desktop) deliverLink(reloaded bool) {
 		if b := d.current(); b == nil || b.Target.ID != t.ID {
 			switchTarget(d, t)
 		}
-		navigateMain(d, l.AppLink())
+		navigateMain(d, t.ID, l.AppLink())
 	}()
 }
 
@@ -160,11 +160,11 @@ func linkScript(origin, link string) string {
 }
 
 // openLinkInPage sends the main window's page to link (an AppLink, checked
-// again by ValidLink); a page still loading takes it once loaded. Tests
-// replace it.
-var openLinkInPage = func(d *desktop, link string) {
+// again by ValidLink, resolved for target targetID); a page still loading
+// takes it once loaded. Tests replace it.
+var openLinkInPage = func(d *desktop, targetID, link string) {
 	w := d.mainWebview()
-	if w == nil || !core.ValidLink(link) {
+	if w == nil || !core.ValidLink(link) || d.holdLink(link, targetID) {
 		return
 	}
 	w.ExecJS(linkScript(core.AppOrigin(), link))
@@ -172,12 +172,16 @@ var openLinkInPage = func(d *desktop, link string) {
 
 // navigateMain loads link in the main window, and brings it forward. Tests
 // replace it.
-var navigateMain = func(d *desktop, link string) {
+// While the startup page shows, Go sends the window on to link once the
+// target is reached (holdLink).
+var navigateMain = func(d *desktop, targetID, link string) {
 	w := d.mainWebview()
 	if w == nil || !core.ValidLink(link) {
 		return
 	}
-	w.SetURL(link)
+	if !d.holdLink(link, targetID) {
+		w.SetURL(link)
+	}
 	d.showWindow()
 }
 

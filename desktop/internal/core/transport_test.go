@@ -326,3 +326,83 @@ func TestLinkArgvPerStartAndRestart(t *testing.T) {
 		t.Fatalf("closed: %v", err)
 	}
 }
+
+func TestLinkErrorKinds(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		mode             string
+		notRunning, time bool
+	}{
+		{mode: "fail", notRunning: true},
+		// The link's line after a warning of wsl.exe still counts.
+		{mode: "warn-fail", notRunning: true},
+		{mode: "quiet-fail"},
+	} {
+		link := NewLink(fakeLinkArgv(t), fakeLinkEnvFor(tc.mode))
+		err := link.Check(ctx)
+		link.Close()
+		var le *LinkError
+		if !errors.As(err, &le) || le.NotRunning != tc.notRunning || le.Timeout != tc.time {
+			t.Fatalf("%s: %+v", tc.mode, err)
+		}
+		if tc.mode == "warn-fail" && !strings.Contains(le.Message, "warning") {
+			t.Fatalf("message is the first line: %q", le.Message)
+		}
+	}
+	link := NewLink(fakeLinkArgv(t), fakeLinkEnvFor("silent"))
+	defer link.Close()
+	link.greetTimeout = 200 * time.Millisecond
+	var le *LinkError
+	if err := link.Check(ctx); !errors.As(err, &le) || !le.Timeout || le.NotRunning {
+		t.Fatalf("timeout: %+v", err)
+	}
+}
+
+func TestLinkCloseStopsAStartWaitingForItsGreeting(t *testing.T) {
+	link := NewLink(fakeLinkArgv(t), fakeLinkEnvFor("silent"))
+	go func() {
+		time.Sleep(150 * time.Millisecond)
+		link.Close()
+	}()
+	start := time.Now()
+	if err := link.Check(context.Background()); !errors.Is(err, ErrLinkClosed) {
+		t.Fatalf("closed while waiting: %v", err)
+	}
+	if d := time.Since(start); d > 10*time.Second {
+		t.Fatalf("the start went on for %v", d)
+	}
+}
+
+func TestLinkKeepsOnlyAVersion(t *testing.T) {
+	link := NewLink(fakeLinkArgv(t), fakeLinkEnvFor("bad-version"))
+	defer link.Close()
+	if err := link.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if v := link.Version(); v != "" {
+		t.Fatalf("version %q", v)
+	}
+}
+
+// Running is true only while a session runs: never for a nil link, nor
+// before the start or after Close.
+func TestLinkRunning(t *testing.T) {
+	var none *Link
+	if none.Running() {
+		t.Fatal("a nil link runs")
+	}
+	b := newFakeBackend(t, "serve")
+	if b.Link.Running() {
+		t.Fatal("running before the start")
+	}
+	if err := b.Link.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !b.Link.Running() {
+		t.Fatal("not running after Check")
+	}
+	b.Link.Close()
+	if b.Link.Running() {
+		t.Fatal("running after Close")
+	}
+}

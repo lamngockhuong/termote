@@ -150,9 +150,12 @@ func (d *desktop) rendererDied(id uint) {
 // crashedPage is the app's page that says the window's page kept stopping.
 const crashedPage = "/desktop/crashed"
 
-// crashMain sends the main window to the crashed page; a test replaces it.
+// crashMain sends the main window to the crashed page, which replaces the
+// startup page (replaceMain); a test replaces it.
 var crashMain = func(d *desktop) {
-	if w := d.mainWebview(); w != nil {
-		w.SetURL(crashedPage)
-	}
+	d.replaceMain(func() {
+		if w := d.mainWebview(); w != nil {
+			w.SetURL(crashedPage)
+		}
+	})
 }

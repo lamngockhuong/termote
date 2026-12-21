@@ -52,7 +52,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   The object and method numbers are Wails' constants: a test fails when Wails or `@wailsio/runtime` is not
   3.1.0. A failure to reach
   the server answers 502 `desktop_unreachable` and logs only the path and Go's error. `/desktop/offline`,
-  `/desktop/retry`, `/desktop/app-old`, `/desktop/crashed` and `GET`/`HEAD /desktop/update` take no token and show only the
+  `/desktop/starting`, `/desktop/retry`, `/desktop/app-old`, `/desktop/crashed` and `GET`/`HEAD /desktop/update` take no token and show only the
   target's label, the CLI's first line, or the app's own update's output (`GET`/`HEAD /desktop/app-log/view`: the
   app's own log, Desktop app log), HTML-escaped, under `pagePolicy`
   (no script, no frame), in the page's language: their words are constants of `nativeTexts`
@@ -70,6 +70,16 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `/pair`) gets `index.html`, where the PWA shows its own sign-in screen. No Wails service is bound (the
   notification and dock services are started by hand): the page reaches Go only through these routes, Streams, and the clipboard and browser-open calls, which the
   runtime filter above now holds it to.
+  `GET`/`HEAD /desktop/starting` (`connect_page.go`) is the startup page: it only reads the current connection's state
+  (`ConnectState`, `connect_state.go`) and the current target, starts nothing, and shows only constant words, the
+  distro name, a version that matched `X.Y.Z[-pre]` (at most 64 bytes) and the health's backend and status only when each is one word of `[0-9A-Za-z_-]`, at most 32 bytes, all escaped by `pageShell` under `pagePolicy`. A state of another target than the current one shows as
+  waiting. While the connection runs it reloads itself every second with `<meta http-equiv="refresh">` to
+  `/desktop/starting` only, never to `/` or another page: only Go sends the main window on. Once the connection is
+  over it stops reloading and offers a link to `/desktop/retry`. Serving it uses up the offline page's one-time keys
+  (`ForgetPageKeys`), as any page of another state. A retry is a connection of its own (`beginConnect`); once it reached
+  the target, still the current connection, a `GET` from the main window (`SenderID`, from Wails' window header), whose
+  answer loads the page, takes the deep link the startup page held for that target (`Retry` returns it), only when
+  `ValidLink` takes it, else `/`. A `HEAD`, another window's request or a retry a newer connection replaced takes none.
 - **Desktop windows and device permissions** (`desktop/windows.go`, `desktop/main.go`,
   `desktop/internal/core/windows.go`, `desktop/webview_gone*.go`, `pwa/src/utils/desktop-net.ts`,
   `pwa/src/utils/desktop-windows.ts`):
@@ -123,6 +133,21 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   never ends the app, `windowClosing` quits it). The hidden main window keeps its document and its token as
   before; nothing else is loaded into it, and showing it again (the tray icon, its Open Termote, the Dock
   icon, a notification) only shows it. A link, like a title, is never logged.
+  At the app's start and on a target change, the main window shows the PWA first; when the connection is not over and
+  the link has not greeted after 400 ms, Go sends it to `/desktop/starting` (never while it shows the offline page),
+  and Go alone sends it on: to `/` once the target was reached, to `/desktop/offline` when it was not. The navigations
+  go through one lock (`navMu`, never taken on the main thread), and each carries the connection's number (`seq`),
+  taken with the target under the lock where the target changes (`beginConnect`). Every effect of a connection's end
+  (the offline page and state, closing the windows Go opened, the menu's version and web addresses, the startup
+  page's end) runs under `navMu` only while its number is still the current connection to that target
+  (`unreached`, `connectionEnded`), and its check writes the offline page's word only then: a connection that is no
+  longer the current one (another target, a retry, the event feed's) changes nothing. A deep link that comes while the
+  startup page shows is held (one, the newest) with the target it was resolved for, and loaded instead of `/` only by a
+  connection that reached that target, also through the offline page's retry; a link resolved for a target that is no
+  longer the current one is dropped, and a target change drops the one held. A page that replaces the startup page (a
+  notification's pane, the crashed page, a link a window Go opened hands to the main window) drops its state first
+  (`replaceMain`, off the main thread), so reaching the target does not send the window on to `/` over it. `endSwitch` runs only after the main window was sent to the new
+  target, so no window opens on a link of the old one while the startup page shows.
 - **Desktop window titles** (`desktop/windows.go`, `desktop/internal/core/windows.go`,
   `pwa/src/utils/desktop-net.ts`): each window's title follows its page's `document.title`, which the page
   sends with `POST /desktop/title` (token, Origin and `Sec-Fetch-Site` as every `/desktop/*` route, POST
@@ -133,7 +158,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   control, format, private-use, surrogate and unassigned character, variation selectors and blank fillers
   (`U+034F`, `U+115F`, `U+1160`, `U+3164`, `U+FFA0`, `U+2800`), turns every kind of space into one plain
   space, trims, and keeps 128 characters. Go then cuts the page's part to 80 characters and always adds its
-  own `" — Termote"` after it (and the target's label from its own list when there are several; this computer's label is Go's own word for it in the page's language, never the page's text), so no text can remove the app's name from the title string (a wide page title can still push it past what the OS shows of a narrow window); the offline page, and a page that told nothing yet, show `Termote` (with the target's label); while the main window shows the offline page a title it sends (a late request of the page before) is dropped, until Go sends that window back to the PWA. The title goes only to the native title API, on the main thread,
+  own `" — Termote"` after it (and the target's label from its own list when there are several; this computer's label is Go's own word for it in the page's language, never the page's text), so no text can remove the app's name from the title string (a wide page title can still push it past what the OS shows of a narrow window); the offline page, the startup page, and a page that told nothing yet, show `Termote` (with the target's label); while the main window shows the offline or the startup page a title it sends (a late request of the page before) is dropped, until Go sends that window back to the PWA. The title goes only to the native title API, on the main thread,
   for a window Go finds by ID then, never into JS or HTML, and is never logged. This is the only way a page
   changes a window's title: the runtime filter refuses `Window.SetTitle` (Desktop proxy), and Wails'
   native message channel has no title command.
@@ -164,6 +189,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   token reaches a reloaded page only through `giveToken` at its runtime's readiness, under the same
   main-frame and origin check. The log names the window's ID and the reason (`crashed`, `memory`), never a
   URL or a title.
+  That URL may also be `/desktop/starting`: while the connection runs it reloads only itself, and once the connection
+  is over it shows the steps and a link to `/desktop/retry`, never going anywhere by itself.
 - **Desktop file drop** (`desktop/windows.go`, `pwa/src/utils/file-drop.ts`, `pwa/src/hooks/use-file-drop.ts`,
   `server/files_wsl.go`): every window takes a file drop (`EnableFileDrop`), acted on only over an element marked
   `data-file-drop-target` (the terminal, the Chat composer). Go hands the dropped paths and that mark to the page
@@ -564,6 +591,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   output HTML-escaped. Each target runs one status read at a time, its answer kept 2 s. The action is bound
   to the target it started on: once the user picked another target, the refresh and navigation after it
   are skipped. The Settings section exists only in the desktop build (`isDesktop()`).
+  A target change uses up the offline page's Start and Install keys (`ForgetPageKeys`) and sets the offline page's
+  state back to the new target, not reached, so no button or text of the old target's offline page acts on or shows
+  for the new one.
 - **Desktop start options** (`desktop/internal/core/start_options.go`, `start_options_confirm.go`,
   `start_options_page.go`, `cli_contract.txt`, `autopair.go` `PairAgain`, `desktop/server.go`,
   `pwa/src/utils/desktop-start-options.ts`, `pwa/src/components/start-options-section.tsx`): Settings reads
@@ -724,6 +754,10 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `no-store`, every value HTML-escaped; it takes nothing and changes nothing, and opening the folder stays the
   menu's (`TestAppLogViewPage`). `POST /desktop/app-log/dump` writes a goroutine dump into the same folder
   (Desktop goroutine dump and watchdog).
+  Each connection logs one `startup:` line per step (`waiting`, `wsl`, `link`, `health`, `done`, `failed`): the step's
+  name, the milliseconds since it began, the clock time, whether the target is WSL, a failure's kind (`missing`,
+  `old`, `not_running`, `timeout`, `other`), and the checked version and backend. It never holds the target's label,
+  the distro, a link's stderr or message, or an argv (`TestCheckLogsNoLabelOrStderr`).
 - **Desktop debug mode** (`desktop/internal/core/debug.go`, `desktop/debug.go`, the Desktop app settings'
   `debug`): debug mode lowers Wails' level to Debug (still only messages starting with `tray`, through the
   Desktop app log's filter and its dropped attributes: the fork's tray lines) and writes the app's own trace of the tray's left click, a menu rebuild's wait, and a window shown,
@@ -805,6 +839,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   target's label and the installer's output HTML-escaped, the output kept as the update's (200 lines of
   500 runes, escapes and control characters removed). A failure shows what the installer or the start
   said; the app never retries on its own.
+  As in Desktop server control, a target change uses up the Install key, and the startup page uses up both keys when
+  it is served.
 - **Desktop update** (`desktop/internal/core/release.go`, `updater.go`, `update_page.go`,
   `version_watch.go`, `opgate.go`, `desktop/main.go`, `pwa/src/hooks/use-update-check.ts`,
   `pwa/src/utils/desktop-update.ts`): which release is newest the app never asks GitHub (its own update
@@ -1268,6 +1304,10 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   temporary folder or an extracted AppImage cannot register, and an installer's copy has nothing to change.
   Removing deletes the key or the file only when it runs this copy, and from `mimeapps.list` only the
   `[Default Applications]` line naming that file; another copy's or app's registration stays.
+  While the main window shows the startup page, an opened link is held rather than loaded (Desktop windows and device
+  permissions), with the target it was resolved for: it is loaded once that target was reached, also through the
+  offline page's retry from the main window, and dropped on a target change; a link whose delivery resumes after the
+  target changed is dropped rather than opened on the new one.
 - **Desktop installers** (`scripts/package-desktop-installer.sh`, `desktop/build/windows/installer.nsi`,
   `desktop/build/linux/nfpm.yaml`, `desktop/internal/core/uninstall_entry*.go`, `self_swap_darwin.go`,
   `self_swap_linux.go`): every installer is built from the release's own self-update package, checked

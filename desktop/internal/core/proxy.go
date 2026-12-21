@@ -41,7 +41,9 @@ import (
 //     (remote_image.go), with the token
 //     too; /desktop/offline and /desktop/retry are pages the window is sent
 //     to when the target cannot be reached (the offline page goes on to "/"
-//     once the last check reached it), /desktop/crashed the one when the
+//     once the last check reached it), /desktop/starting the startup page
+//     Go sends the window to while a connection takes long, and on from
+//     (connect_page.go), /desktop/crashed the one when the
 //     window's page kept stopping (renderer_gone.go), /desktop/app-old the one when
 //     the server's API is newer than the app's page, and GET /desktop/update
 //     the update's progress: GET only, and they take nothing but the
@@ -114,8 +116,13 @@ type Proxy struct {
 	// Offline describes the target that cannot be reached, for the offline
 	// page.
 	Offline func() OfflineInfo
-	// Retry tries to reach the target again; nil when it is reached.
-	Retry func(r *http.Request) error
+	// Connect is the current connection's state and the target, for the
+	// startup page (connect_page.go).
+	Connect func() (ConnectInfo, Target)
+	// Retry tries to reach the target again; nil when it is reached, with
+	// where r's window goes on to: a deep link that waited for the startup
+	// page, "" for "/".
+	Retry func(r *http.Request) (string, error)
 	// lastRetry is when Retry, RecheckUpdate or StartAppUpdate last ran
 	// (unix nanoseconds), each from a link any page of the window can load.
 	lastRetry atomic.Int64
@@ -318,6 +325,8 @@ func (p *Proxy) Middleware(next http.Handler) http.Handler {
 			p.serveAPI(w, r)
 		case pth == "/desktop/offline" || pth == "/desktop/retry":
 			p.servePage(w, r)
+		case pth == ConnectPath:
+			p.serveStarting(w, r)
 		case pth == AppLogViewPath:
 			p.serveAppLogView(w, r)
 		case pth == "/desktop/crashed":
@@ -478,8 +487,11 @@ func (p *Proxy) servePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == "/desktop/retry" && p.Retry != nil && p.retryDue() {
-		if err := p.Retry(r); err == nil {
-			p.writeGoTo(w, "/")
+		if to, err := p.Retry(r); err == nil {
+			if to == "" || !ValidLink(to) {
+				to = "/"
+			}
+			p.writeGoTo(w, to)
 			return
 		}
 	}
@@ -487,8 +499,7 @@ func (p *Proxy) servePage(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/desktop/offline" && info.Reached {
 		// As a page of another state, it uses up the keys of the
 		// offline page's buttons.
-		p.installKey.Store(nil)
-		p.serverKey.Store(nil)
+		p.ForgetPageKeys()
 		p.writeGoTo(w, "/")
 		return
 	}
@@ -519,8 +530,8 @@ func (p *Proxy) serveCrashed(w http.ResponseWriter, r *http.Request) {
 // page, with a link that loads the app's start again.
 func crashedPage(lang string) string {
 	tr := func(key string) string { return NativeText(lang, key) }
-	return pageHead(lang, "") + `<h1>` + tr("crash.title") + `</h1><p>` + tr("crash.body") +
-		`</p><p><a class="button" href="/">` + tr("crash.reload") + `</a></p></main></body></html>`
+	return pageShell(lang, "", "", tr("crash.title"), nil,
+		`<p>`+tr("crash.body")+`</p><p><a class="button" href="/">`+tr("crash.reload")+`</a></p>`)
 }
 
 // lang is the language the page chose, for the app's own pages.
@@ -560,7 +571,7 @@ func writePageStatus(w http.ResponseWriter, status int, page string) {
 // answered by the app's scheme handler (WebKitGTK shows its body, "See
 // Other.", as the page), and a page with a meta refresh goes on in every one.
 func (p *Proxy) writeGoTo(w http.ResponseWriter, to string) {
-	writePage(w, pageHeadAfter(p.lang(), to, "0")+`<p><a href="`+html.EscapeString(to)+`">`+NativeText(p.lang(), "page.continue")+`</a></p></main></body></html>`)
+	writePage(w, pageMinimal(p.lang(), to, "0", `<p><a href="`+html.EscapeString(to)+`">`+NativeText(p.lang(), "page.continue")+`</a></p>`))
 }
 
 // retryDue reports whether Retry may run now, and marks it run.
@@ -586,15 +597,16 @@ func offlinePage(lang string, info OfflineInfo, canUpdate bool) string {
 func offlinePageWith(lang string, info OfflineInfo, canUpdate bool, button string) string {
 	tr := func(key string, a ...any) string { return NativeText(lang, key, a...) }
 	what := tr("offline.notRunning", info.Target)
+	row := serverRow(lang, info.Target, rowWaiting, tr("row.notRunning"))
 	switch {
 	case info.Missing:
 		what = tr("offline.missing", info.Target)
+		row.State, row.Status = rowFailed, tr("row.notInstalled")
 	case info.Old:
 		what = tr("offline.old", info.Target, info.Version, linkFirstVersion)
+		row.State, row.Status = rowFailed, tr("row.tooOld", info.Version)
 	}
 	var b strings.Builder
-	b.WriteString(pageHead(lang, ""))
-	b.WriteString(`<h1>` + html.EscapeString(what) + `</h1>`)
 	switch {
 	case info.Missing:
 		if button != "" {
@@ -625,8 +637,8 @@ func offlinePageWith(lang string, info OfflineInfo, canUpdate bool, button strin
 		b.WriteString(`<p>` + tr("page.termoteSaid") + ` <code>` + html.EscapeString(info.Message) + `</code></p>`)
 	}
 	b.WriteString(`<p><a href="/desktop/retry">` + tr("page.retry") + `</a> · <a href="` + AppLogViewPath + `">` +
-		tr("offline.showLog") + `</a></p></main></body></html>`)
-	return b.String()
+		tr("offline.showLog") + `</a></p>`)
+	return pageShell(lang, "", "", what, []pageRow{row}, b.String())
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
