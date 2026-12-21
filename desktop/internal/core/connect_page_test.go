@@ -20,8 +20,6 @@ func TestConnectPageSteps(t *testing.T) {
 			want: []string{`class="running"`, "WSL", "Ubuntu", "Starting…", "Termote server", "Waiting"}},
 		{name: "WSL up", info: ConnectInfo{TargetID: wsl.ID, WSL: true, WSLAt: at},
 			want: []string{"Ready", "Connecting…"}},
-		{name: "waiting for the server", info: ConnectInfo{TargetID: wsl.ID, WSL: true, WSLAt: at, Waiting: true},
-			want: []string{"Waiting for the server to start…"}},
 		{name: "linked", info: ConnectInfo{TargetID: wsl.ID, WSL: true, WSLAt: at, LinkAt: at, Version: "2.50.0"},
 			want: []string{"v2.50.0", "Running"}},
 		{name: "health", info: ConnectInfo{TargetID: wsl.ID, WSL: true, WSLAt: at, LinkAt: at, HealthAt: at, Backend: "tmux", Health: "ok"},

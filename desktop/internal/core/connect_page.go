@@ -72,8 +72,6 @@ func connectPage(lang string, info ConnectInfo, t Target) string {
 		srv.State, srv.Status = rowDone, tr("row.running")
 	case failed:
 		srv.State, srv.Status = rowFailed, tr("row.failed")
-	case info.Waiting:
-		srv.Status = tr("row.waitServer")
 	case info.WSL && info.WSLAt.IsZero():
 		srv.State, srv.Status = rowWaiting, tr("row.waiting")
 	}

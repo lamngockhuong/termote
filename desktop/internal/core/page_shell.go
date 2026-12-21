@@ -62,9 +62,9 @@ type pageRow struct {
 // PWA's --tm-bg (pwa/index.html) in each theme, so going between one of
 // these pages and the PWA keeps its colour.
 const pageShellStyle = `:root{color-scheme:dark;--bg:#1a1a1d;--fg:#e4e4e7;--muted:#a1a1aa;--card:#232326;--line:#34343a;` +
-	`--code:#2a2a2e;--link:#7cc4ff;--ok:#22c55e;--bad:#ef4444;--idle:#71717a}` +
+	`--code:#2a2a2e;--link:#7cc4ff;--ok:#22c55e;--bad:#ef4444;--idle:#71717a;--track:#52525b}` +
 	`@media (prefers-color-scheme:light){:root{color-scheme:light;--bg:#f7f7f8;--fg:#1f1f23;--muted:#62626b;--card:#fff;` +
-	`--line:#e4e4e7;--code:#ececef;--link:#0a58ca;--ok:#16a34a;--bad:#dc2626;--idle:#a1a1aa}}` +
+	`--line:#e4e4e7;--code:#ececef;--link:#0a58ca;--ok:#16a34a;--bad:#dc2626;--idle:#a1a1aa;--track:#d4d4d8}}` +
 	`body{font:15px/1.5 system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;background:var(--bg);color:var(--fg)}` +
 	`main{box-sizing:border-box;width:100%;max-width:40rem;padding:2rem}` +
 	`.logo{display:block;height:2.75rem;width:auto;margin:0 auto 1.5rem;color:var(--fg)}.logo .eye{fill:var(--bg)}` +
@@ -73,7 +73,7 @@ const pageShellStyle = `:root{color-scheme:dark;--bg:#1a1a1d;--fg:#e4e4e7;--mute
 	`.rows li{display:flex;align-items:center;gap:.6rem;padding:.7rem 1rem}.rows li+li{border-top:1px solid var(--line)}` +
 	`.dot{flex:none;box-sizing:border-box;width:.75rem;height:.75rem;border-radius:50%}` +
 	`.waiting .dot{border:2px solid var(--idle)}.done .dot{background:var(--ok)}.failed .dot{background:var(--bad)}` +
-	`.running .dot{border:2px solid var(--line);border-top-color:var(--link);animation:spin .8s linear infinite}` +
+	`.running .dot{border:2px solid var(--track);border-top-color:var(--link);border-right-color:var(--link);animation:spin .8s linear infinite}` +
 	`.name{flex:none;font-weight:500}.detail{flex:1;min-width:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}` +
 	`.status{flex:none;margin-left:auto;color:var(--muted);white-space:nowrap}.failed .status{color:var(--bad)}` +
 	`@keyframes spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.running .dot{animation:none}}` +

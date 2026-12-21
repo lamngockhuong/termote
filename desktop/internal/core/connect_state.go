@@ -52,9 +52,6 @@ type ConnectInfo struct {
 	Version, Backend, Health string
 	// Fail is one of the Fail* kinds once it failed.
 	Fail string
-	// Waiting: the server is not running yet and the app tries again
-	// for a while.
-	Waiting bool
 }
 
 // Step is the step the connection reached last.
@@ -146,7 +143,7 @@ func (s *ConnectState) Linked(seq uint64, version string) {
 		if c.WSL && c.WSLAt.IsZero() {
 			c.WSLAt = now
 		}
-		c.LinkAt, c.Waiting = now, false
+		c.LinkAt = now
 		c.Version = CleanVersion(version)
 		return ConnectLink, true
 	})
@@ -165,20 +162,10 @@ func (s *ConnectState) Healthy(seq uint64, version, backend, status string) {
 	})
 }
 
-// SetWaiting tells that the server is not running yet and the app tries
-// again (true), or stopped trying (false).
-func (s *ConnectState) SetWaiting(seq uint64, on bool) {
-	s.update(seq, func(c *ConnectInfo, _ time.Time) (ConnectStep, bool) {
-		c.Waiting = on
-		return "", false
-	})
-}
-
 // Finish ends connection seq: done when err is nil, else failed with err's
 // kind.
 func (s *ConnectState) Finish(seq uint64, err error) {
 	s.update(seq, func(c *ConnectInfo, now time.Time) (ConnectStep, bool) {
-		c.Waiting = false
 		if err == nil {
 			c.DoneAt = now
 			return ConnectDone, true

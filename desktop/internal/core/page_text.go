@@ -54,7 +54,6 @@ var pageTexts = map[string]map[string]string{
 		"row.wsl":            "WSL",
 		"row.wslStarting":    "Starting…",
 		"row.connecting":     "Connecting…",
-		"row.waitServer":     "Waiting for the server to start…",
 		"starting.title":     "Starting Termote…",
 		"starting.open":      "Open Termote",
 
@@ -195,7 +194,6 @@ var pageTexts = map[string]map[string]string{
 		"row.wsl":            "WSL",
 		"row.wslStarting":    "Đang khởi động…",
 		"row.connecting":     "Đang kết nối…",
-		"row.waitServer":     "Đang chờ server chạy…",
 		"starting.title":     "Đang khởi động Termote…",
 		"starting.open":      "Mở Termote",
 

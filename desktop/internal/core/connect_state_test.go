@@ -44,14 +44,10 @@ func TestConnectStateSteps(t *testing.T) {
 	if c := s.Snapshot(); c.Step() != ConnectWSL {
 		t.Fatalf("%+v", c)
 	}
-	s.SetWaiting(seq, true)
-	if !s.Snapshot().Waiting {
-		t.Fatal("not waiting")
-	}
 	s.Linked(seq, "2.50.0")
 	s.Healthy(seq, "2.50.1", "tmux", "ok")
 	c := s.Snapshot()
-	if c.Step() != ConnectHealth || c.Waiting || c.Version != "2.50.1" || c.Backend != "tmux" || c.Health != "ok" {
+	if c.Step() != ConnectHealth || c.Version != "2.50.1" || c.Backend != "tmux" || c.Health != "ok" {
 		t.Fatalf("%+v", c)
 	}
 	s.Finish(seq, nil)
@@ -72,7 +68,7 @@ func TestConnectStateSteps(t *testing.T) {
 			t.Fatalf("line %d %q", i, l)
 		}
 	}
-	if !strings.Contains((*lines)[4], "ms=500 ") || !strings.Contains((*lines)[4], "version=2.50.1 backend=tmux") {
+	if !strings.Contains((*lines)[4], "ms=400 ") || !strings.Contains((*lines)[4], "version=2.50.1 backend=tmux") {
 		t.Fatalf("done line %q", (*lines)[4])
 	}
 }
