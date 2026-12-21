@@ -778,6 +778,21 @@ func TestMuxOutputDeadline(t *testing.T) {
 	}
 }
 
+// A command that exits at once while its child writes the version later,
+// within the wait, still gives that version: the wait bounds the read, not
+// the command's own exit.
+func TestMuxOutputChildWritesWithinWait(t *testing.T) {
+	sh, err := muxLookPath("sh")
+	if err != nil {
+		t.Skip("no sh")
+	}
+	setMuxUpdateVersionWait(t, 10*time.Second)
+	out, err := muxOutput(context.Background(), sh, "-c", "(sleep 2; echo tmux 3.6a) & exit 0")
+	if err != nil || parseMuxVersion("tmux", string(out)) != "3.6a" {
+		t.Errorf("muxOutput = %q %v", out, err)
+	}
+}
+
 func TestMuxPackageOwner(t *testing.T) {
 	if k := muxPackageOwner(context.Background(), "/termote/no/such/file"); k != "" {
 		t.Errorf("a missing file is owned by %q", k)

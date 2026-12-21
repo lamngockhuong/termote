@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -44,10 +45,10 @@ const (
 // lower it to check the bound.
 var muxUpdateVersionWait = 5 * time.Second
 
-// muxOutputWaitDelay is how long muxOutput still reads stdout after the wait
-// ended the command: a child that outlives it (a launcher's or a shim's)
-// would otherwise keep the pipe open, and the read, past the wait.
-const muxOutputWaitDelay = time.Second
+// muxOutputDrain is how long muxOutput still reads stdout once the wait is
+// over: a child that outlives the command (a launcher's or a shim's) would
+// otherwise keep the pipe open, and the read, past the wait.
+const muxOutputDrain = time.Second
 
 // muxUpdater finds, checks and builds the update of the server's backend.
 type muxUpdater struct {
@@ -124,14 +125,48 @@ func muxLookPath(name string) (string, error) {
 	return p, nil
 }
 
+// muxOutput runs bin and returns its stdout. The read, not only the command,
+// is bounded by muxUpdateVersionWait: stdout is a pipe muxOutput reads itself,
+// so a command that exits at once while its child writes later still gives
+// that output within the wait, and a child that keeps the pipe open past it is
+// left behind after muxOutputDrain.
 func muxOutput(ctx context.Context, bin string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, muxUpdateVersionWait)
 	defer cancel()
+	pr, pw, err := os.Pipe()
+	if err != nil {
+		return nil, err
+	}
 	cmd := exec.CommandContext(ctx, bin, args...)
-	cmd.WaitDelay = muxOutputWaitDelay
+	cmd.Stdout = pw
+	err = cmd.Start()
+	pw.Close()
+	if err != nil {
+		pr.Close()
+		return nil, err
+	}
 	var out strings.Builder
-	cmd.Stdout = &cappedWriter{w: &out, n: 4 << 10}
-	err := cmd.Run()
+	read := make(chan struct{})
+	go func() {
+		io.Copy(&cappedWriter{w: &out, n: 4 << 10}, pr)
+		close(read)
+	}()
+	err = cmd.Wait()
+	complete := true
+	select {
+	case <-read:
+	case <-ctx.Done():
+		select {
+		case <-read:
+		case <-time.After(muxOutputDrain):
+			complete = false
+		}
+	}
+	pr.Close()
+	<-read
+	if err == nil && !complete {
+		err = ctx.Err()
+	}
 	return []byte(out.String()), err
 }
 
