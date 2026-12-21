@@ -1,0 +1,16 @@
+❯ Hãy kiểm tra lại commit `5a4ee83b` trong `server/agent_input.go`, sửa lỗi
+  dán văn bản dài vào ô nhập của Claude Code, rồi chạy `go test ./...` và báo
+  cáo kết quả chi tiết cho người dùng. Hãy kiểm tra lại commit `5a4ee83b`
+  trong `server/agent_input.go`, sửa lỗi dán văn bản dài vào ô nhập của Claude
+  Code, rồi chạy `go test ./...` và báo cáo kết quả chi tiết cho người dùng.
+  Hãy kiểm tra lại commit `5a4ee83b` trong `server/agent_input.go`, sửa lỗi
+  dán văn bản dài vào ô nhập của Claude Code, rồi chạy `go test ./...` và báo
+  cáo kết quả chi tiết cho người dùng. Hãy kiểm tra lại commit `5a4ee83b`
+  trong `server/agent_input.go`, sửa lỗi dán văn bản dài vào ô nhập của Claude
+  Code, rồi chạy `go test ./.
+[38;5;244m────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;248m📁[39m [33m~/project[39m
+  [38;5;248m🌿[39m [35mmain[39m
+  [38;5;248m🤖[39m [36mOpus[39m [36m5.5[38;5;248m [39m [2m[38;5;248m▱▱▱▱▱▱▱▱▱▱▱▱[0m[38;5;248m [32m4%[38;5;248m [39m [38;5;248m⌛[39m [32m5h[39m [32m34%[39m [32m(1h17m)[39m  [32mwk[39m [32m54%[39m [32m(2d2h)[39m
+  [38;5;248m--[39m [38;5;248mINSERT[39m [38;5;248m--[39m [38;5;220m⏵⏵[39m [38;5;220mauto[39m [38;5;220mmode[39m [38;5;220mon[38;5;248m (shift+tab[39m [38;5;248mto[39m [38;5;248mcycle)[39m
+

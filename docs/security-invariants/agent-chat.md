@@ -66,7 +66,15 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   Codex (Tab would take the popup's pick). Claude Code's `/` popup under its box runs the command under
   its pointer on Enter, not the box's text: the box takes the message only while that pointer is on the
   very command typed (`findCommandPopup`, `TestReadClaudeScreenCommandPopup`); a popup that marks its
-  pick by colour alone is no box. The list of background agents Claude Code draws under its statusline
+  pick by colour alone is no box. A Claude Code box taller than the pane (a long line wrapped into more
+  rows than the screen has) scrolls its top border, maybe its first rows, off the screen: only its bottom
+  border and the rows above it up to the top row, each indented or blank (or its `❯` row as the top
+  row), make one (`overflowBox`), which no other reader takes as a box (`input` stays unknown). The
+  message route counts it as a draft (`shownDraft`): its paste is confirmed when it shows the whole text,
+  or the text's end when its start is off the screen (`overflowShows`, only for a text pasted into an
+  empty box), Enter is seen taken only once it is gone, it is resent as it is only when its `❯` row
+  shows, and otherwise refused `input_has_draft` with what shows, `…` before it (#1437,
+  `TestMessageConfirmsOverflowingBox`). The list of background agents Claude Code draws under its statusline
   (one row per agent, past the statusline's 9-row allowance) is set aside only when it is exactly a blank
   row, a `● main` row and `◯` agent rows, each indented two columns, down to the last row (`agentsPanelTop`,
   `TestAgentsPanelTop`); the box must still have both borders right above the statusline, so a
@@ -361,7 +369,8 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   only to Claude Code or Codex (OpenCode has no box: `input_not_ready`), idle and not in copy mode
   (`agentReady` without the queue), its screen showing no dialog (Enter is a dialog's confirm:
   `input_not_ready`) and no working line, and its box still holding the very draft the refusal showed
-  (`draftPreview` of it equal to the body's `draft`, else 409 `draft_changed`, nothing sent). The
+  (`draftPreview` of it equal to the body's `draft`, else 409 `draft_changed`, nothing sent; a box
+  taller than the screen as `shownDraft` reads it, as the refusal showed it). The
   session is read once more right before the key (`sameAgent`, `agentReady`). It answers 204 once the
   box shows empty or the agent works, else 502 `draft_not_submitted`. The composer keeps the user's
   own message in its box. Under `panes*`, it goes through the Machines proxy as every pane route.
