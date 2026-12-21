@@ -205,7 +205,8 @@ only once its job follows the pull request (`server/pr_trigger.go:350`). Its hea
 last round gets `Review #<n> (round k)` once the head was quiet for the trigger's minutes, the round before is
 over (its job in review or finished, or its agent at rest: gone, or idle with nothing left in the background),
 and fewer than the maximum rounds ran. A pull request turned back to a draft, with drafts left out, starts none
-of its waiting rounds: that job is ended before it starts and the same round made again once it is ready. A job waits
+of its waiting rounds as the trigger last read it (one turned a draft since starts): that job is ended before it
+starts and the same round made again once it is ready. A job waits
 for a workspace open on the repository; a server stopped in between makes the same job when it starts again
 (`server/pr_trigger.go:350`). A pull request no longer open is forgotten; when the list is cut at 100, only
 those newer than its oldest are known closed, and at most 200 are kept (`server/pr_trigger.go:268`).

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -236,6 +237,44 @@ func TestDispatchJobApprovalEndedBeforeLease(t *testing.T) {
 	got, _ := a.jobs.job(d.ID)
 	if got.leasing() || len(f.newTabs) != 0 || got.Dispatch == nil || got.Dispatch.Error != unapprovedCode {
 		t.Fatalf("tabs %q dispatch %+v", f.newTabs, got.Dispatch)
+	}
+}
+
+// A resume checks the approval too: before anything, and under the pane's
+// lock right before the line is typed (leaseReady, shared with a start).
+func TestResumeApprovalEnded(t *testing.T) {
+	a, f, j := dispatchStartTest(t)
+	tpl := runTemplate{Rule: scheduleRule, Title: "derived", Prompt: "fix it", Workspace: "g", Repo: j.Repo,
+		Run: jobRun{Kind: "claude", Mode: "plan", Setup: runSetupFull}}
+	tpl.Run.Approval = &jobRunApproval{By: "password", Digest: templateDigest(tpl)}
+	src := &checkedRunSource{t: tpl, ok: true}
+	a.runSources = map[string]runTemplateSource{"fake": src}
+	d := deriveJob(tpl, runParams{})
+	d.Run.ApprovedFrom = &jobRunSource{Source: "fake", ID: "s1", Digest: templateDigest(tpl)}
+	d.State, d.Agent = "active", &jobAgent{Kind: "claude", Session: "s"}
+	d, _ = a.jobs.create(d)
+	self := askSelfClaim()
+	if _, err := a.jobs.takeLease(d.ID, runDigest(d), jobLease{At: time.Now().UTC(), PID: self.PID, ProcStart: self.ProcStart,
+		Step: leaseTaken, Resume: true}); err != nil {
+		t.Fatal(err)
+	}
+	ready := a.leaseReady(d.ID, self)
+	if err := ready(); err != nil {
+		t.Fatalf("approved: %v", err)
+	}
+	src.ok = false
+	if err := ready(); !errors.Is(err, errDispatchUnapproved) {
+		t.Errorf("ready: %v", err)
+	}
+	if code, err := a.resumeSteps(context.Background(), f, d, self); code != unapprovedCode || !errors.Is(err, errDispatchUnapproved) {
+		t.Errorf("resume: %q %v", code, err)
+	}
+	if len(f.newTabs) != 0 {
+		t.Errorf("tabs %q", f.newTabs)
+	}
+	// Another process's lease: ended, whatever the approval
+	if err := a.leaseReady(d.ID, askClaim{PID: self.PID + 1})(); !errors.Is(err, errNoChange) {
+		t.Errorf("not self's: %v", err)
 	}
 }
 

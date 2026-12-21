@@ -178,21 +178,8 @@ func (a *agentAPI) abandonPRRound(j job, why, code string) {
 	if now, ok := a.jobs.job(j.ID); !ok || !prRoundUnstarted(now) {
 		return
 	}
-	if f := j.Run.ApprovedFrom; f != nil && f.Source == prTriggerSource && a.schedules != nil {
-		_, err := a.schedules.updateTrigger(f.ID, "", false, func(t *prTrigger) error {
-			st := t.PRs[f.Params.PR]
-			if st == nil || st.Job != j.ID {
-				return errNoChange
-			}
-			// Its job may be ended before the trigger marked it made: made
-			// now, so that mark never lands on an ended job without a redo.
-			st.Made, st.Redo = true, true
-			return nil
-		})
-		if err != nil && !errors.Is(err, errNoChange) && !errors.Is(err, errPRTriggerNotFound) {
-			log.Printf("pr triggers: redo the round of %s: %v", j.ID, err)
-			return
-		}
+	if !a.redoPRRound(j) {
+		return
 	}
 	_, err := a.jobs.update(j.ID, "", func(j *job) error {
 		if !prRoundUnstarted(*j) {
@@ -216,6 +203,32 @@ func (a *agentAPI) abandonPRRound(j job, why, code string) {
 }
 
 // prRoundUnstarted: review job j has not started and is not starting.
+// redoPRRound marks review job j's round on its trigger to be made again,
+// before j is ended: a stop in between leaves j no longer approved
+// (runParamsOK), so a round of the trigger ends it, and the round is made
+// again whatever rereview says. False when it could not be recorded.
+func (a *agentAPI) redoPRRound(j job) bool {
+	f := j.Run.ApprovedFrom
+	if f == nil || f.Source != prTriggerSource || a.schedules == nil {
+		return true
+	}
+	_, err := a.schedules.updateTrigger(f.ID, "", false, func(t *prTrigger) error {
+		st := t.PRs[f.Params.PR]
+		if st == nil || st.Job != j.ID {
+			return errNoChange
+		}
+		// Its job may be ended before the trigger marked it made: made
+		// now, so that mark never lands on an ended job without a redo.
+		st.Made, st.Redo = true, true
+		return nil
+	})
+	if err != nil && !errors.Is(err, errNoChange) && !errors.Is(err, errPRTriggerNotFound) {
+		log.Printf("pr triggers: redo the round of %s: %v", j.ID, err)
+		return false
+	}
+	return true
+}
+
 func prRoundUnstarted(j job) bool {
 	return j.State == "todo" && j.Agent == nil && !j.leasing() && j.Worktree == nil
 }

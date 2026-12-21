@@ -86,12 +86,24 @@ const maxReviewPostBytes = 60000
 
 var errReviewPostTooLong = &codedError{"pr_review_too_long", fmt.Sprintf("the review is longer than %d bytes or not text", maxReviewPostBytes), http.StatusRequestEntityTooLarge}
 
-// ghReviewsQuery reads the last reviews of a pull request with, for each,
-// whether the signed-in account wrote it, its commit and its body.
-const ghReviewsQuery = `query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){` +
-	`reviews(last:20){nodes{viewerDidAuthor body commit{oid}}}}}}`
+// ghReviewsQuery reads a page of a pull request's reviews, going back from
+// before (null: the newest), with, for each, whether the signed-in account
+// wrote it, its commit and its body.
+const ghReviewsQuery = `query($owner:String!,$name:String!,$n:Int!,$before:String){repository(owner:$owner,name:$name){` +
+	`pullRequest(number:$n){reviews(last:5,before:$before){pageInfo{hasPreviousPage startCursor}` +
+	`nodes{viewerDidAuthor body commit{oid}}}}}}`
 
-const ghReviewsJq = `[.data.repository.pullRequest.reviews.nodes[] | select(.viewerDidAuthor) | {oid: .commit.oid, body: .body}]`
+// ghReviewsJq keeps of a page the bodies of the signed-in account's
+// reviews on commit head (a checked hex name), so the page's output stays
+// under ghOutputMax: 5 bodies of at most maxReviewPostBytes each.
+func ghReviewsJq(head string) string {
+	return `.data.repository.pullRequest.reviews | {more: .pageInfo.hasPreviousPage, cursor: .pageInfo.startCursor, ` +
+		`bodies: [.nodes[] | select(.viewerDidAuthor and .commit.oid == "` + head + `") | .body]}`
+}
+
+// prReviewPagesMost bounds the pages read back for a duplicate (200
+// reviews): past them the review is posted.
+const prReviewPagesMost = 40
 
 // postPRComment posts body as a review of pull request n of repo on commit
 // head that only comments: never an approval nor a request for changes.
@@ -106,6 +118,10 @@ func (g *ghRunner) postPRComment(ctx context.Context, repo ghRepo, n int, head s
 	if !ghHeadRe.MatchString(head) {
 		return errGhFailed
 	}
+	// One post at a time with its check: two approvals of the same text
+	// never both find nothing.
+	g.posting.Lock()
+	defer g.posting.Unlock()
 	if posted, err := g.reviewPosted(ctx, repo, n, head, body); err != nil || posted {
 		return err
 	}
@@ -130,28 +146,38 @@ func (g *ghRunner) postPRComment(ctx context.Context, repo ghRepo, n int, head s
 	return err
 }
 
-// reviewPosted: among the last reviews of pull request n, one the
-// signed-in account wrote on commit head holds body (line endings and
-// the spaces around it aside).
+// reviewPosted: one of the signed-in account's reviews of pull request n
+// on commit head holds body (line endings and the spaces around it aside).
+// Read page by page from the newest, never from another call's answer (a
+// post may have just landed).
 func (g *ghRunner) reviewPosted(ctx context.Context, repo ghRepo, n int, head string, body []byte) (bool, error) {
-	out, err := g.run(ctx, "api", "graphql", "--hostname="+repo.Host, "-f", "owner="+repo.Owner, "-f", "name="+repo.Name,
-		"-F", "n="+strconv.Itoa(n), "-f", "query="+ghReviewsQuery, "--jq="+ghReviewsJq)
-	if err != nil {
-		return false, err
-	}
-	var list []struct {
-		OID  string `json:"oid"`
-		Body string `json:"body"`
-	}
-	if err := json.Unmarshal(out, &list); err != nil {
-		log.Printf("pr review: reviews of #%d of %s: %v", n, repo, err)
-		return false, errGhFailed
-	}
 	want := postedReviewText(string(body))
-	for _, r := range list {
-		if r.OID == head && postedReviewText(r.Body) == want {
-			return true, nil
+	before := "-F"
+	cursor := "before=null"
+	for range prReviewPagesMost {
+		out, err := g.runFresh(ctx, "api", "graphql", "--hostname="+repo.Host, "-f", "owner="+repo.Owner, "-f", "name="+repo.Name,
+			"-F", "n="+strconv.Itoa(n), before, cursor, "-f", "query="+ghReviewsQuery, "--jq="+ghReviewsJq(head))
+		if err != nil {
+			return false, err
 		}
+		var page struct {
+			More   bool     `json:"more"`
+			Cursor string   `json:"cursor"`
+			Bodies []string `json:"bodies"`
+		}
+		if err := json.Unmarshal(out, &page); err != nil {
+			log.Printf("pr review: reviews of #%d of %s: %v", n, repo, err)
+			return false, errGhFailed
+		}
+		for _, b := range page.Bodies {
+			if postedReviewText(b) == want {
+				return true, nil
+			}
+		}
+		if !page.More || page.Cursor == "" {
+			return false, nil
+		}
+		before, cursor = "-f", "before="+page.Cursor
 	}
 	return false, nil
 }

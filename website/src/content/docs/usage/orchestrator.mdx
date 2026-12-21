@@ -294,7 +294,8 @@ reviews**: a title, the workspace whose repository it watches (on GitHub, read w
 authors' GitHub logins, the prompt and the agent. Termote reads each login's account when you save and
 matches pull requests by that account only; a bot counts only when you name it. Drafts are left out
 unless you turn them on; a review waiting on a pull request turned back to a draft waits until it is ready
-again. A new head gets another round once it has stayed quiet for 10 minutes and the round before is over, at
+again, once Termote has read the pull request list since (it reads it every few minutes, so a review can still
+start right after the change). A new head gets another round once it has stayed quiet for 10 minutes and the round before is over, at
 most 5 rounds (you can turn these further rounds off, and change both numbers). Saving approves the trigger, so
 only a browser signed in to this server can.
 

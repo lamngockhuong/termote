@@ -235,8 +235,19 @@ func TestPostDraftReview(t *testing.T) {
 	fg, g := newFakeGh(t)
 	pt.a.ci = &ciPoller{a: pt.a, gh: g, now: time.Now, state: map[string]*ciJobState{}, defaults: map[string]ciDefault{},
 		targets: map[string]ciTargetAt{}}
-	reviews := "api graphql --hostname=github.com -f owner=o -f name=r -F n=7 -f query=" + ghReviewsQuery + " --jq=" + ghReviewsJq
-	fg.reply(reviews, fakeGhReply{Out: `[{"oid":"` + strings.Repeat("f", 40) + `","body":"Looks good, one nit."}]`})
+	// Answers shared for ghSameCall as in production: the check must not
+	// take one
+	g.same = newTTLCache[[]byte](ghSameCall)
+	// A page of the reviews, going back from before ("": the newest)
+	page := func(before string) string {
+		b := "-F before=null"
+		if before != "" {
+			b = "-f before=" + before
+		}
+		return "api graphql --hostname=github.com -f owner=o -f name=r -F n=7 " + b + " -f query=" + ghReviewsQuery +
+			" --jq=" + ghReviewsJq(pt.head)
+	}
+	fg.reply(page(""), fakeGhReply{Out: `{"more":false,"cursor":"C0","bodies":[]}`})
 	post := "api --method=POST --hostname=github.com repos/o/r/pulls/7/reviews --input="
 	fg.reply(post+"*", fakeGhReply{Out: "1"})
 	body := "Looks good, one nit.\n"
@@ -264,8 +275,7 @@ func TestPostDraftReview(t *testing.T) {
 	if got := pt.a.postDraftReview(ctx, full, q); got != reviewPosted {
 		t.Fatalf("post: %q", got)
 	}
-	// A comment on the commit reviewed (the same text on another commit is
-	// not this one): never an approval
+	// A comment on the commit reviewed: never an approval
 	calls := fg.calls()
 	if len(calls) != 2 || !strings.HasPrefix(strings.Join(calls[1].Args, " "), post) {
 		t.Fatalf("calls %+v", calls)
@@ -278,17 +288,29 @@ func TestPostDraftReview(t *testing.T) {
 	if got := pt.a.jobs.mustJob(t, pt.j.ID); !slices.Contains(jobEventTextsOf(got, "pr"), "review posted as a comment on #7") {
 		t.Errorf("events %+v", got.Events)
 	}
-	// Approved again once posted (its answer lost): found there, not posted twice
-	fg.reply(reviews, fakeGhReply{Out: `[{"oid":"` + pt.head + `","body":"Looks good, one nit.\r\n"}]`})
+	// Approved again at once (its answer lost), the review on a page further
+	// back: read fresh, found there, not posted twice
+	fg.reply(page(""), fakeGhReply{Out: `{"more":true,"cursor":"C1","bodies":["Another one."]}`})
+	fg.reply(page("C1"), fakeGhReply{Out: `{"more":false,"cursor":"C2","bodies":["Looks good, one nit.\r\n"]}`})
 	if got := pt.a.postDraftReview(ctx, full, q); got != reviewPosted {
 		t.Fatalf("again: %q", got)
 	}
 	if n := fg.callsOf(post); n != 1 {
 		t.Errorf("posted %d times", n)
 	}
+	// Only the account's own reviews on the commit reviewed are read
+	if jq := ghReviewsJq(pt.head); !strings.Contains(jq, "viewerDidAuthor") || !strings.Contains(jq, `.commit.oid == "`+pt.head+`"`) {
+		t.Errorf("jq %s", jq)
+	}
+	// A history past the pages read: posted
+	fg.reply(page("C1"), fakeGhReply{Out: `{"more":true,"cursor":"C1","bodies":[]}`})
+	if got := pt.a.postDraftReview(ctx, full, q); got != reviewPosted || fg.callsOf(post) != 2 ||
+		fg.callsOf(page("C1")) != 1+prReviewPagesMost-1 {
+		t.Errorf("long history: %q, %d posts, %d pages", got, fg.callsOf(post), fg.callsOf(page("C1")))
+	}
 	// The reviews not read: not posted, the reason kept
-	fg.reply(reviews, fakeGhReply{Err: "HTTP 401: Bad credentials", Code: 1})
-	if got := pt.a.postDraftReview(ctx, full, q); got != errGhAuth.code || fg.callsOf(post) != 1 {
+	fg.reply(page(""), fakeGhReply{Err: "HTTP 401: Bad credentials", Code: 1})
+	if got := pt.a.postDraftReview(ctx, full, q); got != errGhAuth.code || fg.callsOf(post) != 2 {
 		t.Errorf("reviews unread: %q", got)
 	}
 	// Not a trigger's draft: nothing

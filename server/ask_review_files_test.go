@@ -482,7 +482,7 @@ func TestAskReviewDraftPostedFirst(t *testing.T) {
 	fg, g := newFakeGh(t)
 	rt.agent.ci = &ciPoller{a: rt.agent, gh: g, now: time.Now, state: map[string]*ciJobState{}, defaults: map[string]ciDefault{},
 		targets: map[string]ciTargetAt{}}
-	fg.reply("api graphql --hostname=github.com *", fakeGhReply{Out: "[]"})
+	fg.reply("api graphql --hostname=github.com *", fakeGhReply{Out: `{"more":false,"bodies":[]}`})
 	post := "api --method=POST --hostname=github.com repos/o/r/pulls/7/reviews --input=*"
 	fg.reply(post, fakeGhReply{Err: "To get started with GitHub CLI, please run:  gh auth login", Code: 4})
 	code, out := rt.answer("Q1", map[string]any{"choice": 1})

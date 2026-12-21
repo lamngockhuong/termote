@@ -691,3 +691,38 @@ func TestPRTriggerAuthorsPastDeadline(t *testing.T) {
 		t.Errorf("triggers %d", len(list))
 	}
 }
+
+// A moved head's round is marked to redo while its job still holds the
+// lease, before the failure is recorded: a stop between the two leaves the
+// job unapproved, so a round of the trigger ends it and makes the round
+// again, rereview off.
+func TestPRTriggerRedoBeforeFailure(t *testing.T) {
+	pt := newPRTriggerTest(t)
+	at := pt.clock
+	id := pt.addTrigger(map[string]any{"quietMinutes": 5, "rereview": false})["id"].(string)
+	pt.prs(ghRepoPR{Number: 7, Created: at.Add(time.Minute), HeadSHA: hexOf("a"), UserID: 101})
+	pt.pollAt(at.Add(2 * time.Minute))
+	j := pt.triggerJobs(id)[0]
+	self := askSelfClaim()
+	if _, err := pt.agent.jobs.takeLease(j.ID, runDigest(j), jobLease{At: at, PID: self.PID, ProcStart: self.ProcStart, Step: leaseTaken}); err != nil {
+		t.Fatal(err)
+	}
+	if !pt.agent.redoPRRound(j) {
+		t.Fatal("not recorded")
+	}
+	if tr, _ := pt.st.trigger(id); !tr.PRs[7].Redo || pt.agent.dispatchApproved(pt.agent.jobs.mustJob(t, j.ID)) {
+		t.Fatalf("round %+v", tr.PRs[7])
+	}
+	// The stop: the lease is undone on the next start, the failure never
+	// recorded
+	pt.agent.jobs.update(j.ID, "", func(j *job) error { j.Dispatch = nil; return nil })
+	pt.prs(ghRepoPR{Number: 7, Created: at.Add(time.Minute), HeadSHA: hexOf("b"), UserID: 101})
+	pt.pollAt(at.Add(3 * time.Minute))
+	pt.pollAt(at.Add(9 * time.Minute))
+	if got := pt.agent.jobs.mustJob(t, j.ID); got.State != "abandoned" {
+		t.Errorf("old job %s", got.State)
+	}
+	if tr, _ := pt.st.trigger(id); tr.PRs[7].Job == j.ID || tr.PRs[7].Head != hexOf("b") || tr.PRs[7].Round != 1 {
+		t.Errorf("not made again: %+v", tr.PRs[7])
+	}
+}

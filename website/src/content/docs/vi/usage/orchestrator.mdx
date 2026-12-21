@@ -295,7 +295,8 @@ thêm một lượt khi họ đẩy commit mới. Thêm trigger trong thẻ Plan
 đề, workspace có repository cần theo dõi (trên GitHub, đọc bằng `gh` của bạn), login GitHub của các tác
 giả, prompt và agent. Lúc bạn lưu, Termote đọc tài khoản của từng login và chỉ nhận pull request của
 đúng các tài khoản đó; bot chỉ được tính khi bạn ghi tên. Pull request nháp bị bỏ qua trừ khi bạn bật;
-lượt review đang chờ mà pull request bị chuyển lại thành nháp thì chờ tới khi nó sẵn sàng trở lại. Một head
+lượt review đang chờ mà pull request bị chuyển lại thành nháp thì chờ tới khi nó sẵn sàng trở lại, sau khi Termote
+đã đọc lại danh sách pull request (vài phút một lần, nên ngay sau lúc chuyển, lượt review vẫn có thể bắt đầu). Một head
 mới được review thêm lượt khi đã yên 10 phút và lượt trước đã xong, tối đa 5 lượt (bạn có thể tắt việc review
 thêm lượt, và đổi thời gian chờ cùng giới hạn số lượt). Lưu trigger là duyệt trigger, nên chỉ trình duyệt đã đăng nhập vào máy chủ này mới
 lưu được.

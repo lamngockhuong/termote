@@ -622,6 +622,19 @@ func (a *agentAPI) stillApproved(id string) error {
 	return nil
 }
 
+// leaseReady is what a start or a resume checks under the pane's lock,
+// right before the agent's line is typed: job id ended (its lease no longer
+// self's, errNoChange) or no longer approved (errDispatchUnapproved) starts
+// no agent.
+func (a *agentAPI) leaseReady(id string, self askClaim) func() error {
+	return func() error {
+		if err := a.jobs.stepLease(id, self, func(*jobLease) {}); err != nil {
+			return err
+		}
+		return a.stillApproved(id)
+	}
+}
+
 // dispatchJob starts j's agent as its run says: lease, worktree (and its
 // setup), tab, agent, then binds it. Any failure undoes what it made.
 func (a *agentAPI) dispatchJob(ctx context.Context, j job) {
@@ -644,6 +657,11 @@ func (a *agentAPI) dispatchJob(ctx context.Context, j job) {
 		return
 	}
 	log.Printf("dispatch %s: %v", j.ID, err)
+	if code == prMovedCode && ctx.Err() == nil {
+		// Recorded on the trigger before the failure: a stop between the
+		// two still has the round made again (redoPRRound).
+		a.redoPRRound(j)
+	}
 	a.failDispatch(ctx, j.ID, code)
 	if code == prMovedCode && ctx.Err() == nil {
 		a.abandonPRRound(j, "the pull request moved before its review started", prMovedCode)
@@ -707,14 +725,8 @@ func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (str
 	if err != nil {
 		return "mode", err
 	}
-	// Checked again under the pane's lock, right before the line is typed:
-	// a job ended or no longer approved meanwhile starts no agent.
-	ready := func() error {
-		if err := a.jobs.stepLease(j.ID, self, func(*jobLease) {}); err != nil {
-			return err
-		}
-		return a.stillApproved(j.ID)
-	}
+	// Checked again under the pane's lock, right before the line is typed.
+	ready := a.leaseReady(j.ID, self)
 	_, err = a.startAgentIn(ctx, startCall{paneID: p.pane.ID, kind: j.Run.Kind, args: append(argsOf(), modeArgs...),
 		viaShell: len(modeArgs) > 0, newTab: true, ready: ready, job: j.ID})
 	if errors.Is(err, errNoChange) {
@@ -1312,6 +1324,11 @@ func (a *agentAPI) resumeJob(ctx context.Context, j job) {
 }
 
 func (a *agentAPI) resumeSteps(ctx context.Context, tm taskMux, j job, self askClaim) (string, error) {
+	// Picked before its lease was taken, which checks only the run: an
+	// approval ended meanwhile resumes nothing.
+	if err := a.stillApproved(j.ID); err != nil {
+		return unapprovedCode, err
+	}
 	root := resumeRoot(j)
 	hs, ok := a.findHistorySession(root, j.Agent.Kind, j.Agent.Session)
 	if !ok {
@@ -1341,7 +1358,8 @@ func (a *agentAPI) resumeSteps(ctx context.Context, tm taskMux, j job, self askC
 		return "dir", errTaskInvalidRoot
 	}
 	rctx, cancel := context.WithTimeout(ctx, taskNewShellWait+3*agentStartIdleWait+3*muxTimeout)
-	ready := func() error { return a.jobs.stepLease(j.ID, self, func(*jobLease) {}) }
+	// Checked again under the pane's lock, right before the line is typed.
+	ready := a.leaseReady(j.ID, self)
 	unlockTyping := a.dispatch.typingLock(j.ID)
 	tab, err := a.resumeInTab(rctx, tm, gid, hs, false, dir, modeArgs, ready)
 	unlockTyping()
@@ -1353,6 +1371,9 @@ func (a *agentAPI) resumeSteps(ctx context.Context, tm taskMux, j job, self askC
 	}
 	if errors.Is(err, errNoChange) {
 		return "ended", errors.New("the job's resume was ended")
+	}
+	if errors.Is(err, errDispatchUnapproved) {
+		return unapprovedCode, err
 	}
 	if err != nil {
 		return "resume", err

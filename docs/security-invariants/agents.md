@@ -2198,11 +2198,13 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     round's, `quietMinutes` (1 to 1440, default 10) without a new head, the round before over (its job in review,
     finished, removed, or its agent at rest or gone) and fewer than `maxRounds` (1 to 20, default 5) rounds; the
     count stays with the pull request while it is open, whether its jobs are removed or not. A round whose job
-    the server ended before it started (`pr_moved`, `pr_stale`; recorded on the trigger first as `redo`) is made
+    the server ended before it started (`pr_moved`, `pr_stale`; recorded on the trigger first as `redo`, for
+    `pr_moved` before the failed start itself, so a stop in between leaves the job unapproved) is made
     again, the same round at the head then once it is quiet, whatever `rereview` and `maxRounds` say (a round
     ended before the trigger marked it made is marked made then too, so the redo is never lost); a job the
     user abandons is not; a pull request turned back to a draft (with drafts left out) ends its waiting job the
-    same way and has the round made again once it is ready. A read whose trigger was moved to another checkout
+    same way and has the round made again once it is ready; the draft state is the one the trigger's last read
+    saw, so a pull request turned a draft since then still starts its review. A read whose trigger was moved to another checkout
     since records nothing. A list shorter than 100 forgets the pull requests no longer open; a full one only those
     newer than its oldest, and keeps at most 200 (`prForgetClosed`). Each round is a new job, recorded first by id
     under `schedules.lock`, then made (`createDerived`), its pull request pinned to it, then marked made, as a
@@ -2269,9 +2271,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     repos/<o>/<r>/pulls/<n>/reviews --input <file>` holding `commit_id` (the head the job reviewed, so the
     review stays on that commit whatever was pushed since), `event: COMMENT` and the body (at most 60000 bytes
     of UTF-8, `pr_review_too_long`): a comment only, never an approval, a request for changes or a merge.
-    Before posting it reads the last 20 reviews (`gh api graphql`): one the signed-in account wrote on that
-    commit with the same text (a post whose answer was lost, then approved again) counts as posted, so a
-    retry never posts twice; reviews it cannot read post nothing. It posts before the answer is recorded: one
+    Before posting it reads the pull request's reviews back from the newest, 5 a page (`gh api graphql`, its jq
+    keeping only the signed-in account's on that commit, so a page stays under `ghOutputMax`), up to 40 pages
+    (`prReviewPagesMost`), never from another call's answer (`runFresh`), and one post at a time with its check
+    (`ghRunner.posting`): one with the same text (a post whose answer was lost, then approved again) counts as
+    posted, so a retry never posts twice; reviews it cannot read post nothing. It posts before the answer is recorded: one
     it could not post refuses the answer (502 `review_not_posted`, `reason` the code of why) and leaves the
     question open to approve again; once posted, the answer says `reviewPost: posted`. A stop between the post
     and the record leaves the question open with the comment posted, found there at the next approval. Audit `pr_review_posted` (job, ask, number, repository, result, who), never the text.
