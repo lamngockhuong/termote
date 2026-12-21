@@ -550,6 +550,9 @@ func newTestHerdrMux(t *testing.T, f *fakeHerdr) *herdrMux {
 		defer m.mu.Unlock()
 		return m.connected
 	})
+	// A snapshot leaves its process names reading in the background: let
+	// them end before the fake Herdr closes.
+	t.Cleanup(m.procs.settle)
 	return m
 }
 

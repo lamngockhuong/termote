@@ -410,8 +410,9 @@ func (m *herdrMux) Health(ctx context.Context) error {
 	return nil
 }
 
-// Snapshot is the cached view with each pane's foreground process and each
-// worktree workspace's branch. The view is shared (streams, requirePane read
+// Snapshot is the cached view with each pane's foreground process (the
+// names already read: stale ones are read again in the background, never
+// waited for) and each worktree workspace's branch. The view is shared (streams, requirePane read
 // it too), so these go into a copy of it, read outside fetchMu.
 func (m *herdrMux) Snapshot(ctx context.Context) (Snapshot, error) {
 	return m.snapshot(ctx, true)
@@ -437,7 +438,7 @@ func (m *herdrMux) snapshot(ctx context.Context, withBranches bool) (Snapshot, e
 			}
 		}
 	}
-	names := m.procs.names(ctx, panes, m.paneProcessName)
+	names := m.procs.names(panes, m.paneProcessName)
 	for gi := range snap.Groups {
 		for ti := range snap.Groups[gi].Tabs {
 			tab := &snap.Groups[gi].Tabs[ti]

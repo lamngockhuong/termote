@@ -89,8 +89,8 @@ const (
 	// herdrProcFresh is how long a pane's process stays fresh: Herdr sends
 	// no event when a pane's foreground process changes.
 	herdrProcFresh = 5 * time.Second
-	// herdrProcBudget bounds one refresh of every stale pane, so a snapshot
-	// stays well inside muxTimeout however many panes there are.
+	// herdrProcBudget bounds one background refresh of every stale pane,
+	// however many panes there are.
 	herdrProcBudget = 1500 * time.Millisecond
 	// herdrProcParallel is how many pane.process_info calls run at once.
 	herdrProcParallel = 4
@@ -115,8 +115,9 @@ type herdrProcEntry struct {
 type herdrProcCache struct {
 	mu       sync.Mutex
 	entries  map[string]herdrProcEntry
-	running  chan struct{} // closed when the refresh in progress ends; nil when none runs
-	disabled time.Time     // no calls before this (Herdr lacks pane.process_info)
+	view     map[string]bool // the panes of the last names call
+	running  chan struct{}   // closed when the refresh in progress ends; nil when none runs
+	disabled time.Time       // no calls before this (Herdr lacks pane.process_info)
 	now      func() time.Time
 }
 
@@ -124,12 +125,14 @@ func newHerdrProcCache() *herdrProcCache {
 	return &herdrProcCache{entries: map[string]herdrProcEntry{}, now: time.Now}
 }
 
-// names returns the process name of each of panes that has one, refreshing
-// stale ones first through fetch. Only one refresh runs at a time: a caller
-// arriving during one waits for it (or for ctx), then reads what it left.
+// names returns the process name of each of panes that the cache holds,
+// without waiting for any read: a snapshot is never held up by Herdr
+// answering slowly. Stale panes are read again in the background, by one
+// refresh at a time, and what it reads is served from the next call on.
 // Entries of panes not in panes are dropped.
-func (c *herdrProcCache) names(ctx context.Context, panes []string, fetch func(context.Context, string) (string, error)) map[string]string {
+func (c *herdrProcCache) names(panes []string, fetch func(context.Context, string) (string, error)) map[string]string {
 	c.mu.Lock()
+	defer c.mu.Unlock()
 	keep := make(map[string]bool, len(panes))
 	for _, p := range panes {
 		keep[p] = true
@@ -139,58 +142,44 @@ func (c *herdrProcCache) names(ctx context.Context, panes []string, fetch func(c
 			delete(c.entries, p)
 		}
 	}
-	var stale []string
-	if now := c.now(); !now.Before(c.disabled) {
-		for _, p := range panes {
-			if e, ok := c.entries[p]; !ok || now.Sub(e.fetched) >= herdrProcFresh {
-				stale = append(stale, p)
-			}
-		}
-	}
-	switch {
-	case len(stale) == 0:
-	case c.running != nil:
-		wait := c.running
-		c.mu.Unlock()
-		wctx, cancel := context.WithTimeout(ctx, herdrProcBudget)
-		select {
-		case <-wait:
-		case <-wctx.Done():
-		}
-		cancel()
-		c.mu.Lock()
-	default:
-		done := make(chan struct{})
-		c.running = done
-		c.mu.Unlock()
-		c.refresh(ctx, stale, fetch)
-		c.mu.Lock()
-		c.running = nil
-		close(done)
-	}
+	c.view = keep
 	out := make(map[string]string, len(panes))
+	now := c.now()
 	// While lookups are off nothing is read again, so no name is served.
-	if c.now().Before(c.disabled) {
-		c.mu.Unlock()
+	if now.Before(c.disabled) {
 		return out
 	}
-	now := c.now()
+	var stale []string
 	for _, p := range panes {
-		if e := c.entries[p]; e.name != "" && now.Sub(e.ok) < herdrProcKeep {
+		e, ok := c.entries[p]
+		if !ok || now.Sub(e.fetched) >= herdrProcFresh {
+			stale = append(stale, p)
+		}
+		if ok && e.name != "" && now.Sub(e.ok) < herdrProcKeep {
 			out[p] = e.name
 		}
 	}
-	c.mu.Unlock()
+	if len(stale) > 0 && c.running == nil {
+		done := make(chan struct{})
+		c.running = done
+		go func() {
+			c.refresh(stale, fetch)
+			c.mu.Lock()
+			c.running = nil
+			c.mu.Unlock()
+			close(done)
+		}()
+	}
 	return out
 }
 
 // refresh reads stale panes, herdrProcParallel at a time, within
-// herdrProcBudget. A pane whose read failed keeps its previous name until
-// it is stale again; one never reached keeps its entry as it was.
-func (c *herdrProcCache) refresh(ctx context.Context, stale []string, fetch func(context.Context, string) (string, error)) {
-	// The reads serve every waiting snapshot, so the request that started
-	// them leaving does not cut them short; the budget still bounds them.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), herdrProcBudget)
+// herdrProcBudget. It belongs to no request: the names serve every later
+// snapshot. A pane whose read failed keeps its previous name until it is
+// stale again; one never reached keeps its entry as it was, and one that
+// left the view meanwhile gets none.
+func (c *herdrProcCache) refresh(stale []string, fetch func(context.Context, string) (string, error)) {
+	ctx, cancel := context.WithTimeout(context.Background(), herdrProcBudget)
 	defer cancel()
 	jobs := make(chan string)
 	var wg sync.WaitGroup
@@ -201,12 +190,14 @@ func (c *herdrProcCache) refresh(ctx context.Context, stale []string, fetch func
 			for p := range jobs {
 				name, err := fetch(ctx, p)
 				c.mu.Lock()
-				e := c.entries[p]
-				e.fetched = c.now()
-				if err == nil {
-					e.name, e.ok = name, e.fetched
+				if c.view[p] {
+					e := c.entries[p]
+					e.fetched = c.now()
+					if err == nil {
+						e.name, e.ok = name, e.fetched
+					}
+					c.entries[p] = e
 				}
-				c.entries[p] = e
 				c.pauseOnLocked(err)
 				c.mu.Unlock()
 			}

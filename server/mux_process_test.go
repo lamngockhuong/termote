@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -148,6 +149,24 @@ func testProcCache() (*herdrProcCache, *time.Time) {
 	return c, &now
 }
 
+// settle waits for the background refresh in progress, if any.
+func (c *herdrProcCache) settle() {
+	c.mu.Lock()
+	done := c.running
+	c.mu.Unlock()
+	if done != nil {
+		<-done
+	}
+}
+
+// readProcs is a names call that starts a refresh, then the call after it
+// ends: what a snapshot serves on its next round.
+func readProcs(c *herdrProcCache, panes []string, fetch func(context.Context, string) (string, error)) map[string]string {
+	c.names(panes, fetch)
+	c.settle()
+	return c.names(panes, fetch)
+}
+
 func TestHerdrProcCacheFreshness(t *testing.T) {
 	c, now := testProcCache()
 	var calls atomic.Int32
@@ -157,28 +176,32 @@ func TestHerdrProcCacheFreshness(t *testing.T) {
 		calls.Add(1)
 		return name, fail
 	}
-	ctx := context.Background()
-	got := c.names(ctx, []string{"a", "b"}, fetch)
+	got := readProcs(c, []string{"a", "b"}, fetch)
 	if got["a"] != "vim" || got["b"] != "vim" || calls.Load() != 2 {
 		t.Fatalf("names = %v after %d calls", got, calls.Load())
 	}
-	c.names(ctx, []string{"a", "b"}, fetch)
+	readProcs(c, []string{"a", "b"}, fetch)
 	if calls.Load() != 2 {
 		t.Errorf("fresh names fetched again: %d calls", calls.Load())
 	}
-	// Stale: fetched again; a failure keeps the previous name.
+	// Stale: served as it is while it is read again; a failure keeps the
+	// previous name.
 	*now = now.Add(herdrProcFresh)
 	fail = errors.New("boom")
-	if got := c.names(ctx, []string{"a"}, fetch); got["a"] != "vim" || calls.Load() != 3 {
+	if got := c.names([]string{"a"}, fetch); got["a"] != "vim" {
+		t.Errorf("stale name not served while read again: %v", got)
+	}
+	c.settle()
+	if got := c.names([]string{"a"}, fetch); got["a"] != "vim" || calls.Load() != 3 {
 		t.Errorf("after a failed refresh names = %v, %d calls", got, calls.Load())
 	}
 	// Reads that keep failing: the name goes once herdrProcKeep has passed
 	// since the last good one, so a process that exited is not named.
 	for now.Sub(time.Unix(1000, 0)) < herdrProcKeep {
 		*now = now.Add(herdrProcFresh)
-		c.names(ctx, []string{"a"}, fetch)
+		readProcs(c, []string{"a"}, fetch)
 	}
-	if got := c.names(ctx, []string{"a"}, fetch); len(got) != 0 {
+	if got := c.names([]string{"a"}, fetch); len(got) != 0 {
 		t.Errorf("names = %v after failing reads past %v", got, herdrProcKeep)
 	}
 	// "b" left the view: its entry goes.
@@ -188,7 +211,7 @@ func TestHerdrProcCacheFreshness(t *testing.T) {
 	// An empty name (no foreground process) means no process.
 	*now = now.Add(herdrProcFresh)
 	fail, name = nil, ""
-	if got := c.names(ctx, []string{"a"}, fetch); len(got) != 0 {
+	if got := readProcs(c, []string{"a"}, fetch); len(got) != 0 {
 		t.Errorf("names = %v, want none", got)
 	}
 }
@@ -200,31 +223,70 @@ func TestHerdrProcCacheStopsOnInvalidRequest(t *testing.T) {
 		calls.Add(1)
 		return "", &herdrError{Code: "invalid_request", Message: "unknown variant"}
 	}
-	ctx := context.Background()
 	panes := []string{"a"}
-	c.names(ctx, panes, fetch)
+	readProcs(c, panes, fetch)
 	*now = now.Add(herdrProcFresh)
 	// A name read before is not served while lookups are off either.
 	c.entries["a"] = herdrProcEntry{name: "vim", fetched: *now, ok: *now}
-	if got := c.names(ctx, panes, fetch); len(got) != 0 || calls.Load() != 1 {
+	if got := readProcs(c, panes, fetch); len(got) != 0 || calls.Load() != 1 {
 		t.Errorf("names = %v, calls = %d; want none and no second call", got, calls.Load())
 	}
 	*now = now.Add(herdrProcRetry)
-	c.names(ctx, panes, fetch)
+	readProcs(c, panes, fetch)
 	if calls.Load() != 2 {
 		t.Errorf("not asked again after %v: %d calls", herdrProcRetry, calls.Load())
 	}
 }
 
-// The request that started a refresh leaving does not cut its reads short:
-// they serve every snapshot waiting on them.
-func TestHerdrProcCacheOutlivesItsRequest(t *testing.T) {
+// A slow read never holds names up: it answers at once with what the cache
+// holds, starts no second refresh while one runs, and the name read shows
+// on the call after the refresh ended.
+func TestHerdrProcCacheNeverWaits(t *testing.T) {
 	c := newHerdrProcCache()
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	fetch := func(ctx context.Context, _ string) (string, error) { return "vim", ctx.Err() }
-	if got := c.names(ctx, []string{"a"}, fetch); got["a"] != "vim" {
-		t.Errorf("names = %v with the request gone", got)
+	release := make(chan struct{})
+	var calls atomic.Int32
+	fetch := func(ctx context.Context, _ string) (string, error) {
+		calls.Add(1)
+		select {
+		case <-release:
+			return "vim", nil
+		case <-ctx.Done():
+			return "", ctx.Err()
+		}
+	}
+	for range 3 {
+		start := time.Now()
+		if got := c.names([]string{"a"}, fetch); len(got) != 0 {
+			t.Errorf("names = %v before any read ended", got)
+		}
+		if d := time.Since(start); d > 100*time.Millisecond {
+			t.Errorf("names waited %v for a read", d)
+		}
+	}
+	waitUntil(t, "the read to start", func() bool { return calls.Load() == 1 })
+	close(release)
+	c.settle()
+	if got := c.names([]string{"a"}, fetch); got["a"] != "vim" || calls.Load() != 1 {
+		t.Errorf("names = %v after %d calls, want vim from one refresh", got, calls.Load())
+	}
+}
+
+// A pane that leaves the view while its read runs gets no entry from it.
+func TestHerdrProcCacheDropsPaneLeftDuringRefresh(t *testing.T) {
+	c := newHerdrProcCache()
+	release := make(chan struct{})
+	fetch := func(context.Context, string) (string, error) {
+		<-release
+		return "vim", nil
+	}
+	c.names([]string{"a"}, fetch)
+	c.names(nil, fetch)
+	close(release)
+	c.settle()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, ok := c.entries["a"]; ok {
+		t.Error("a pane gone from the view got an entry")
 	}
 }
 
@@ -249,9 +311,9 @@ func TestHerdrProcCacheBudget(t *testing.T) {
 		}
 	}
 	start := time.Now()
-	got := c.names(context.Background(), panes, fetch)
+	got := readProcs(c, panes, fetch)
 	if d := time.Since(start); d > 2*time.Second {
-		t.Errorf("names took %v", d)
+		t.Errorf("refresh took %v", d)
 	}
 	if len(got) == 0 || len(got) == len(panes) {
 		t.Errorf("%d of %d names, want some but not all within the budget", len(got), len(panes))
@@ -269,12 +331,45 @@ func TestHerdrSnapshotProcesses(t *testing.T) {
 		"w13:p1": fakeProcessInfo("w13:p1", 100, 200, fakeProc(201, "node", "node", "server.js"), fakeProc(200, "npm", "npm", "run", "dev")),
 		"w13:pC": fakeProcessInfo("w13:pC", 100, 0),
 	}
+	f.agent = "claude"
 	m := newTestHerdrMux(t, f)
 	ctx, cancel := context.WithTimeout(context.Background(), muxTimeout)
 	defer cancel()
+	// The first snapshot serves the names already read: none yet. Its
+	// agents are Herdr's, as they are once the names are in.
+	first, err := m.Snapshot(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	agents := map[string]*AgentInfo{}
+	for _, g := range first.Groups {
+		for _, tab := range g.Tabs {
+			for _, p := range tab.Panes {
+				if p.Process != nil {
+					t.Errorf("first snapshot: pane %s process = %+v before any read ended", p.ID, p.Process)
+				}
+				agents[p.ID] = p.Agent
+			}
+		}
+	}
+	m.procs.settle()
 	snap, err := m.Snapshot(ctx)
 	if err != nil {
 		t.Fatal(err)
+	}
+	agentSeen := false
+	for _, g := range snap.Groups {
+		for _, tab := range g.Tabs {
+			for _, p := range tab.Panes {
+				if !reflect.DeepEqual(p.Agent, agents[p.ID]) {
+					t.Errorf("pane %s agent = %+v, was %+v", p.ID, p.Agent, agents[p.ID])
+				}
+				agentSeen = agentSeen || p.Agent != nil
+			}
+		}
+	}
+	if !agentSeen {
+		t.Error("no pane carries an agent: the check above compared nothing")
 	}
 	b, _ := json.Marshal(snap)
 	if strings.Contains(string(b), "SECRET") || strings.Contains(string(b), "server.js") {
@@ -319,6 +414,7 @@ func TestHerdrSnapshotProcesses(t *testing.T) {
 	// Fresh names are not read again.
 	calls := f.count("pane.process_info")
 	m.Snapshot(ctx)
+	m.procs.settle()
 	if n := f.count("pane.process_info"); n != calls {
 		t.Errorf("fresh names read again: %d calls, then %d", calls, n)
 	}
@@ -355,6 +451,8 @@ func TestHerdrSnapshotWithoutProcessInfo(t *testing.T) {
 	f.procFail = "invalid_request"
 	m := newTestHerdrMux(t, f)
 	ctx := context.Background()
+	m.Snapshot(ctx)
+	m.procs.settle()
 	snap, err := m.Snapshot(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -370,12 +468,37 @@ func TestHerdrSnapshotWithoutProcessInfo(t *testing.T) {
 	}
 	m.procs.mu.Unlock()
 	m.Snapshot(ctx)
+	m.procs.settle()
 	if n := f.count("pane.process_info"); n != calls {
 		t.Errorf("asked again: %d calls, then %d", calls, n)
 	}
 }
 
-// A pane slower than the budget leaves the others filled, inside muxTimeout.
+// A snapshot never waits for pane.process_info: with every pane slower than
+// the budget it answers at once, and the names come on a later round.
+func TestHerdrSnapshotDoesNotWaitForProcesses(t *testing.T) {
+	f := newFakeHerdr(t)
+	f.procDelay = map[string]time.Duration{}
+	for _, p := range f.snapshot["panes"].([]any) {
+		f.procDelay[p.(map[string]any)["pane_id"].(string)] = 800 * time.Millisecond
+	}
+	m := newTestHerdrMux(t, f)
+	ctx := context.Background()
+	m.view(ctx)
+	start := time.Now()
+	if _, err := m.Snapshot(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if d := time.Since(start); d > 400*time.Millisecond {
+		t.Errorf("snapshot took %v: it waited for the process reads", d)
+	}
+	waitUntil(t, "a name read in the background", func() bool {
+		snap, err := m.Snapshot(ctx)
+		return err == nil && snap.Groups[0].Tabs[1].Panes[0].Process != nil
+	})
+}
+
+// A pane slower than the budget leaves the others filled.
 func TestHerdrSnapshotSlowPane(t *testing.T) {
 	f := newFakeHerdr(t)
 	f.procDelay = map[string]time.Duration{"wR:p3": 3 * time.Second}
@@ -383,12 +506,14 @@ func TestHerdrSnapshotSlowPane(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), muxTimeout)
 	defer cancel()
 	start := time.Now()
+	m.Snapshot(ctx)
+	m.procs.settle()
+	if d := time.Since(start); d > 2*time.Second {
+		t.Errorf("refresh took %v", d)
+	}
 	snap, err := m.Snapshot(ctx)
 	if err != nil {
 		t.Fatal(err)
-	}
-	if d := time.Since(start); d > 2*time.Second {
-		t.Errorf("snapshot took %v", d)
 	}
 	g := snap.Groups[0]
 	if g.Tabs[0].Panes[0].Process != nil {
@@ -434,6 +559,7 @@ func TestHerdrSnapshotConcurrent(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+	m.procs.settle()
 	if n := f.count("pane.process_info"); n != panes {
 		t.Errorf("%d pane.process_info calls, want one round of %d", n, panes)
 	}
