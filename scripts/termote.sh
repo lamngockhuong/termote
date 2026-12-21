@@ -34,8 +34,23 @@ if [[ -f "$pwa/package.json" && ! -f "$pwa/dist/index.html" ]]; then
 fi
 
 # Rebuild when a Go source or the PWA build is newer than the binary.
-if [[ ! -x "$bin" || -n "$(find "$api" "$api/webui" -maxdepth 1 \( -name '*.go' -o -name 'go.mod' -o -name 'go.sum' \) -newer "$bin" | head -n 1)" ||
-    ( -f "$pwa/dist/index.html" && "$pwa/dist/index.html" -nt "$bin" ) ]]; then
+stale() {
+    [[ ! -x "$bin" || -n "$(find "$api" "$api/webui" -maxdepth 1 \( -name '*.go' -o -name 'go.mod' -o -name 'go.sum' \) -newer "$bin" | head -n 1)" ||
+        ( -f "$pwa/dist/index.html" && "$pwa/dist/index.html" -nt "$bin" ) ]]
+}
+# One build at a time (the desktop app runs several commands at once, and
+# builds racing over webui/dist and the binary all fail); the others wait,
+# then run what it built. The lock is the open file itself (flock, else perl
+# on macOS): the OS lets it go once the shim and its go build are gone.
+lock="$api/.termote-dev-build.lock" locked=
+if stale; then
+    exec 9>>"$lock" || die "cannot open $lock"
+    if command -v flock >/dev/null 2>&1; then flock -w 300 9; else
+        perl -MFcntl=:flock -e 'alarm 300; open(my $f, ">&=", 9) or exit 1; flock($f, LOCK_EX) or exit 1'
+    fi || die "another build of Termote has run for 5 minutes; try again once it ends"
+    locked=1
+fi
+if [[ -n "$locked" ]] && stale; then
     if command -v go >/dev/null 2>&1; then
         info "Building Termote..."
         if [[ -f "$pwa/dist/index.html" ]]; then
@@ -50,4 +65,6 @@ if [[ ! -x "$bin" || -n "$(find "$api" "$api/webui" -maxdepth 1 \( -name '*.go' 
     fi
 fi
 
+# The server must not keep the build lock.
+[[ -z "$locked" ]] || exec 9>&-
 exec "$bin" "$@"

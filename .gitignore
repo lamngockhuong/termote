@@ -33,6 +33,7 @@ server/termote.exe
 server/termote-server
 server/termote-server.exe
 server/termote-dev
+server/.termote-dev-build.lock
 server/termote-dev.exe
 server/termote-dev.exe~
 server/termote-linux-*
