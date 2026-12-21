@@ -845,15 +845,14 @@ func (a *agentAPI) recordLeaseAgent(id string, self askClaim, paneID, step strin
 
 // dispatchTab opens a tab of g for j and returns its pane, in g's folder.
 func (a *agentAPI) dispatchTab(ctx context.Context, j job, g Group, self askClaim) (snapPane, error) {
-	// The new tab opens where the backend likes (tmux: the session's start
-	// folder): only a workspace whose panes share its repository's folder
-	// tells that it opened there.
+	// Only a workspace whose panes share its repository's folder tells
+	// where the agent is to work.
 	dir := groupCwd(g)
 	if dir == "" {
 		return snapPane{}, errors.New("the workspace's panes are in different folders")
 	}
 	tctx, cancel := context.WithTimeout(ctx, muxTimeout)
-	tabID, err := a.m.NewTab(tctx, g.ID, "")
+	tabID, err := a.newTabIn(tctx, g.ID, dir)
 	cancel()
 	if err != nil {
 		return snapPane{}, err
@@ -867,11 +866,31 @@ func (a *agentAPI) dispatchTab(ctx context.Context, j job, g Group, self askClai
 	return p, nil
 }
 
+// newTabIn opens a tab of group groupID whose shell starts in dir, without
+// focusing it, on a backend that opens one at a folder (taskMux): a plain
+// new tab opens where the backend likes, on Zellij the folder of this server
+// (the client asking), on tmux the session's start folder, not always the
+// one its panes share now. psmux gets the plain new tab; awaitPane then
+// tells whether it opened in dir.
+func (a *agentAPI) newTabIn(ctx context.Context, groupID, dir string) (string, error) {
+	if tm, ok := a.m.(taskMux); ok && runsTasks(a.m) {
+		tab, err := tm.NewTaskTab(ctx, groupID, "", dir)
+		return tab.TabID, err
+	}
+	return a.m.NewTab(ctx, groupID, "")
+}
+
 // awaitPane waits for the first pane match finds, in dir when dir is set.
+// A pane seen in another folder is waited for too: tmux shows a new pane in
+// its server's folder until the shell's own shows, so only a pane still
+// elsewhere at the last look when the wait ends opened in another folder.
+// The first look elsewhere is logged, for a wait that then runs out.
 func (a *agentAPI) awaitPane(ctx context.Context, match func(snapPane) bool, dir string) (snapPane, error) {
 	until := time.Now().Add(dispatchPaneWait)
+	elsewhere, logged := false, false
 	for {
 		if snap, err := a.freshSnapshot(ctx); err == nil {
+			elsewhere = false
 			for _, sp := range snapshotPanes(snap) {
 				if !match(sp) {
 					continue
@@ -884,12 +903,19 @@ func (a *agentAPI) awaitPane(ctx context.Context, match func(snapPane) bool, dir
 				case sameDirPath(cwd, dir):
 					return sp, nil
 				default:
-					return snapPane{}, errors.New("the new pane opened in another folder")
+					elsewhere = true
+					if !logged {
+						logged = true
+						log.Printf("dispatch: new pane %s shows another folder, waiting for its own", sp.pane.ID)
+					}
 				}
 				break
 			}
 		}
 		if time.Now().After(until) || ctx.Err() != nil {
+			if elsewhere {
+				return snapPane{}, errors.New("the new pane opened in another folder")
+			}
 			return snapPane{}, errors.New("the new pane did not show in time")
 		}
 		sleepCtx(ctx, dispatchPoll)

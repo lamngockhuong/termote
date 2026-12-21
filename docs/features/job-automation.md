@@ -70,8 +70,9 @@ It stays closed when the machine cannot be measured, and says why it waits
 Every 15 seconds the dispatcher reads the panes, settles unfinished starts, sends prompts still due,
 and, with the gate open and a minute since its last start, takes the first ready approved job in the
 ledger's order (`server/job_dispatch.go:335-377`). The start runs beside the rounds. A start is a lease written before its first step
-(`server/job_dispatch.go:468-497`): it makes the job's worktree (and runs its setup), opens a tab,
-starts the agent without a prompt (`server/job_dispatch.go:619-685`, `server/agent_start.go:419`),
+(`server/job_dispatch.go:468-497`): it makes the job's worktree (and runs its setup), opens a tab in
+the workspace's folder without focusing it (`newTabIn`: a backend's `NewTaskTab`; psmux a plain new tab;
+any tab is waited for until its pane shows that folder, and refused when it still shows another at the end), starts the agent without a prompt (`server/job_dispatch.go:619-685`, `server/agent_start.go:419`),
 then gives the job its agent (`server/job_dispatch.go:561-587`). A trust or folder dialog is left to
 the user; closing it stops the job until the user's Try again, with no failure counted and no push
 (`server/job_dispatch.go:516-554`). The prompt is typed once the agent is at rest, and only while the run is still approved

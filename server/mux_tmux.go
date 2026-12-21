@@ -1159,8 +1159,15 @@ func (tmuxMux) NewTab(ctx context.Context, groupID, name string) (string, error)
 	isDefault := session == defaultSessionTarget()
 	// The ':' makes the target a session: without it tmux first looks for a
 	// window of that name in the current session.
-	args := []string{"new-window", "-t", session + ":", "-P", "-F",
-		"#{session_id}:#{window_index}:#{session_name}"}
+	args := []string{"new-window", "-t", session + ":"}
+	// Without -c, tmux starts a window asked for by a client that is not
+	// attached (Termote) in that client's own folder; an attached client's
+	// opens in the session's start folder, which tmux expands here. psmux is
+	// left as it was: nothing tells how its new-window takes the folder.
+	if !tmuxIsPsmux {
+		args = append(args, "-c", "#{session_path}")
+	}
+	args = append(args, "-P", "-F", "#{session_id}:#{window_index}:#{session_name}")
 	if name != "" {
 		if !validTmuxName(name) {
 			return "", inputError("invalid tab name")
