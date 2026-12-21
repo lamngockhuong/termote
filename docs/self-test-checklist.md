@@ -1137,6 +1137,8 @@ Test on real mobile device:
 - [ ] Scroll up/down acts as Page Up/Down when copy mode enabled
 - [ ] Terminal shrinks to fit above the toolbar when the mobile keyboard is open (bottom rows stay visible)
 - [ ] Terminal fits above the toolbar in Vietnamese IME input mode
+- [ ] Chrome on iOS: with its toolbars folded (the keyboard was up), the app reaches the bottom of the screen with no bare band under the composer; with them shown, the composer sits right above the bottom toolbar
+- [ ] Chrome on iOS: with the keyboard up, the header stays in sight and the composer sits right above the keyboard
 - [ ] Scrolling still works (not blocked by swipe gestures)
 
 ### Copy Text (Select text sheet)
