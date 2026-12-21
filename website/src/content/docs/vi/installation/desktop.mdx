@@ -337,13 +337,13 @@ tự của sidebar (tối đa 10 dòng có tên, sau đó một dòng cho biết
 danh sách nằm ngay dưới **Mở Termote**; trên macOS, và trên Linux không có biểu tượng khay, danh sách nằm trong menu
 con **Agent đang chờ**. Bấm một dòng thì pane đó mở trong cửa sổ chính, kể cả khi cửa sổ đang ẩn. Mỗi dòng ghi như
 một thông báo, `reviewer · my-project / main — cần bạn`, và không bao giờ hiện câu hỏi của agent. Agent trong
-workspace bạn đã ẩn trên thiết bị này không có dòng riêng, chỉ được đếm; ngay sau khi app khởi động hay tải lại,
-menu chỉ có số đếm cho tới khi trang báo workspace nào đang ẩn. Agent trên [Machines](/vi/usage/machines/) không
-được liệt kê.
+workspace bạn đã ẩn trên thiết bị này không có dòng riêng, chỉ được đếm; ngay sau khi ứng dụng khởi động hay tải
+lại, menu chỉ hiện số đếm cho tới khi trang báo workspace nào đang ẩn. Agent trên các [máy khác](/vi/usage/machines/)
+không có trong danh sách.
 
-Danh sách bắt kịp các agent trong vòng 15 giây, và ngay lập tức khi một agent dừng. Dòng chú thích hiện khi rê chuột
-lên biểu tượng khay cũng có số này. Số này có thể khác con số trên biểu tượng của app, vốn đếm Termote mà trang đang
-xem (cả của một machine) và theo cài đặt riêng của nó.
+Danh sách cập nhật theo các agent trong vòng 15 giây, và cập nhật ngay khi một agent dừng. Dòng chú thích hiện khi
+rê chuột lên biểu tượng khay cũng có số này. Số này có thể khác con số trên biểu tượng của ứng dụng: con số đó đếm
+theo Termote mà trang đang xem (kể cả Termote của một máy khác) và theo cài đặt riêng của nó.
 
 ## Cỡ giao diện và toàn màn hình
 
@@ -353,9 +353,9 @@ Mọi cửa sổ dùng chung một cỡ: đổi ở cửa sổ nào thì tất c
 
 `F11` bật hoặc tắt toàn màn hình (trên macOS là `Ctrl+Cmd+F`). Ứng dụng không nhớ trạng thái toàn màn hình.
 
-Ứng dụng nhận các phím này trước trang, nên chúng không còn tới terminal nữa: trước đây `Ctrl+-` gửi `Ctrl+_` (lệnh
-hoàn tác của readline). Trên trình duyệt các phím này cũng là phím zoom. **Cài đặt > Phím tắt** không cho gán chúng,
-cũng như Tải lại và Thoát, cho lệnh nào của ứng dụng.
+Giống trên trình duyệt, nơi các phím này cũng dùng để zoom, ứng dụng nhận chúng trước trang, nên chúng không còn
+tới terminal nữa: trước đây `Ctrl+-` gửi `Ctrl+_` (lệnh hoàn tác của readline). **Cài đặt > Phím tắt** không cho gán
+các phím này, cũng như phím Tải lại và Thoát, cho bất kỳ lệnh nào của ứng dụng.
 
 ## Trả lời ngay từ thông báo
 
@@ -372,9 +372,9 @@ hay pane thuộc workspace bạn đã ẩn trên thiết bị này thì không c
 thoại xin quyền của OpenCode chỉ có nút Từ chối; Codex có nút khi Termote trả lời được hộp thoại của nó (không có
 khi dùng tmux).
 
-Trước khi gửi câu trả lời, ứng dụng đọc lại hộp thoại. Hộp thoại đã đổi, đã được trả lời ở nơi khác, agent đã sang
-phiên khác, thông báo đã quá 10 phút, hay màn hình đang khoá thì không có gì được gửi, và một thông báo mới cho bạn
-biết lý do. Trên macOS, bấm nút nào cũng phải mở khoá máy trước, còn màn hình khoá chỉ hiện "Agent cần bạn" thay cho
+Trước khi gửi câu trả lời, ứng dụng đọc lại hộp thoại. Nếu hộp thoại đã đổi hay đã được trả lời ở nơi khác, agent
+đã sang phiên khác, thông báo đã quá 10 phút, hoặc màn hình đang khóa, ứng dụng không gửi gì và một thông báo mới cho
+bạn biết lý do. Trên macOS, bấm nút nào cũng phải mở khóa máy trước, còn màn hình khóa chỉ hiện "Agent cần bạn" thay cho
 lệnh. Trên Linux, nút chỉ có khi trình hiện thông báo hỗ trợ nút bấm (GNOME, KDE, dunst và phần lớn các trình khác).
 Trên Windows, thông báo đã trả lời vẫn nằm trong Action Center nhưng các nút của nó không còn tác dụng. Nội dung hộp
 thoại vẫn còn trong lịch sử thông báo của hệ điều hành sau khi bạn đã trả lời.
@@ -386,8 +386,8 @@ và Windows, thông báo có ô trả lời: tin bạn gõ đi tới đúng phi�
 làm việc tiếp. Thông báo trên Linux không có ô trả lời, nên có nút **Trả lời** mở Chat của pane với con trỏ đặt sẵn
 trong ô soạn tin.
 
-Tin không được gửi khi ô nhập của agent đang có bản nháp (Termote không bao giờ xoá bản nháp đó), khi agent đã sang
-phiên khác, khi tin bắt đầu bằng `!`, khi màn hình đang khoá, hay khi thông báo đã quá 30 phút. Một thông báo mới cho
+Tin không được gửi khi ô nhập của agent đang có bản nháp (Termote không bao giờ xóa bản nháp đó), khi agent đã sang
+phiên khác, khi tin bắt đầu bằng `!`, khi màn hình đang khóa, hay khi thông báo đã quá 30 phút. Một thông báo mới cho
 bạn biết lý do, và tin được giữ lại: mở Chat của pane, từ thông báo đó hay theo cách nào khác, tin sẽ nằm sau bản
 nháp trong ô soạn tin, chưa gửi. Tin giữ lại chỉ nằm trong bộ nhớ của ứng dụng trong 30 phút; thoát hay cập nhật ứng
 dụng thì tin mất.
@@ -414,12 +414,12 @@ từng bản, và hai bản có thể chạy song song.
 **Cài đặt > Ứng dụng desktop > Mở Termote khi đăng nhập** tắt cho tới khi bạn bật. Bật rồi thì lần đăng nhập sau,
 ứng dụng mở ẩn trong khay hệ thống (trên macOS là Dock; trên Linux không có biểu tượng khay thì mở thu nhỏ), nên
 thông báo, số agent đang chờ và chế độ không cho máy ngủ chạy ngay mà không cần mở cửa sổ. Nếu có nhiều đích để
-chọn mà bạn chưa chọn đích nào, cửa sổ vẫn hiện để hỏi. Server Termote lên sau ứng dụng (đích WSL khởi động distro
-lúc đăng nhập) thì ứng dụng tự chuyển sang Termote ngay khi kết nối được.
+chọn mà bạn chưa chọn đích nào, cửa sổ vẫn hiện để hỏi. Nếu server Termote chạy lên sau ứng dụng (đích WSL khởi động
+distro lúc đăng nhập), ứng dụng chuyển sang Termote ngay khi kết nối được.
 Trong lúc chờ (distro WSL có thể mất mười giây trở lên để khởi động), cửa sổ hiện màn khởi động, mỗi bước một
 dòng: WSL, server Termote và các terminal của nó.
 
-Mỗi hệ điều hành giữ một mục đăng ký cho nó, trong hồ sơ của chính bạn:
+Mỗi hệ điều hành giữ một mục khởi động cho ứng dụng, trong hồ sơ người dùng của chính bạn:
 
 - **Windows** (bộ cài và file zip): giá trị `Termote` trong
   `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. Nếu bị tắt trong Task Manager hoặc
@@ -548,7 +548,7 @@ Khi một trong hai chưa lên bản phát hành mới nhất, nút cập nhật
 
 Phần lớn thời gian bạn không cần đến hộp thoại này cho ứng dụng: ở nơi tự cập nhật được, hễ biết có bản phát hành
 mới hơn (khi Cài đặt hay thanh bên kiểm tra cập nhật; chỉ bản ổn định, trừ khi ứng dụng đang chạy một bản
-pre-release: muốn lên pre-release thì dùng nút cập nhật), ứng dụng tự tải bản đó về, rồi thanh báo bản mới đã sẵn sàng
+thử nghiệm (pre-release); muốn lên bản thử nghiệm thì dùng nút cập nhật), ứng dụng tự tải bản đó về, rồi thanh báo bản mới đã sẵn sàng
 kèm nút **Khởi động lại**. Ứng dụng không bao giờ tự cập nhật server và không tự khởi động lại khi bạn chưa bấm. Muốn
 tắt, vào Cài đặt → Ứng dụng desktop → **Tự tải bản cập nhật** (mặc định bật; bản từ Store hay bản không tự cập nhật
 được thì không có mục này). Bấm ✕ khi ứng dụng đang tự tải thì lần tải bị hủy, và phiên bản đó sẽ không được tự tải

@@ -22,7 +22,7 @@ rồi đọc kết quả trong terminal. Termote có sẵn hai chế độ xem c
 Trong chế độ xem File, bạn tìm được file theo tên (xem [Tìm file](#tìm-file)). Ở cả hai chế độ xem, bạn sửa và
 lưu được file văn bản (xem [Sửa file](/vi/usage/file-editing/#sửa-file)). Riêng chế độ xem File còn tạo
 được file mới (xem [Tạo file mới](/vi/usage/file-editing/#tạo-file-mới)), xóa được file hoặc thư
-mục rỗng (xem [Xoá file](/vi/usage/file-editing/#xoá-file)), và đổi tên hay chuyển được file (xem
+mục rỗng (xem [Xóa file](/vi/usage/file-editing/#xóa-file)), và đổi tên hay chuyển được file (xem
 [Đổi tên hoặc chuyển file](/vi/usage/file-editing/#đổi-tên-hoặc-chuyển-file)). Chế độ xem Thay đổi còn
 stage và bỏ được thay đổi (xem
 [Stage, bỏ stage và bỏ thay đổi](/vi/usage/changes/#stage-bỏ-stage-và-bỏ-thay-đổi)). Ngoài ra hai
@@ -188,25 +188,25 @@ trước **Chạy file này như một chương trình?**, với **Chạy** và 
 shortcut hay file `desktop.ini` mà Windows có thể lần theo sang máy khác thì không bao giờ được mở;
 một toast cho biết lý do.
 
-### Trong app desktop
+### Trong ứng dụng desktop
 
-Trong [app desktop](/vi/installation/desktop/), khi server chạy trên cùng máy với app (không trong
+Trong [ứng dụng desktop](/vi/installation/desktop/), khi server chạy trên cùng máy với ứng dụng (không trong
 WSL, không phải một [máy](/vi/usage/machines/) kết nối qua SSH), dòng của một file hay thư mục và tab
 của nó có thêm:
 
-- **Mở bằng app mặc định**: hệ thống mở nó bằng app dành cho loại file đó, như khi bấm đúp trong
+- **Mở bằng ứng dụng mặc định**: hệ thống mở nó bằng ứng dụng dành cho loại file đó, như khi bấm đúp trong
   trình quản lý file.
 - **Hiện trong Finder** (macOS), **Hiện trong Explorer** (Windows) hay **Hiện trong thư mục**
   (Linux): trình quản lý file mở thư mục chứa nó và chọn sẵn nó.
 
-File mà hệ thống có thể chạy như một chương trình thì Termote hỏi trước **Chạy file này như một
-chương trình?**, với **Chạy** và **Hủy**. Trên Windows là các loại file kể ở trên. Trên macOS và
+Với file mà hệ thống có thể chạy như một chương trình, Termote hỏi trước **Chạy file này như một
+chương trình?**, kèm hai nút **Chạy** và **Hủy**. Trên Windows là các loại file kể ở trên. Trên macOS và
 Linux là tên không có đuôi, file có quyền thực thi và loại file không thuộc nhóm chỉ mở để xem; thêm
-nữa, trên macOS là file hay thư mục mang cờ gói ứng dụng, có app được chọn riêng cho nó hoặc được tải
+nữa, trên macOS là file hay thư mục mang cờ gói ứng dụng, có ứng dụng được chọn riêng cho nó hoặc được tải
 từ mạng về, còn trên Linux là file mà nội dung cho thấy nó là chương trình, script hay launcher
-`.desktop`, dù tên là gì. File nhạy cảm đang bị ẩn và đường dẫn đi qua một link không bao giờ được
-mở; mục đã bị thay bằng mục khác từ lúc Termote kiểm tra cũng không được mở. Cả hai mục cần thiết bị
-có toàn quyền.
+`.desktop`, dù tên là gì. Termote không bao giờ mở file nhạy cảm đang bị ẩn hay đường dẫn đi qua một
+link, và cũng không mở mục đã bị thay bằng mục khác từ lúc Termote kiểm tra. Cả hai mục đều cần thiết
+bị có toàn quyền.
 
 ## Mở nhiều file theo tab
 
@@ -272,8 +272,8 @@ dạng mã nguồn lẫn khi đang sửa. Trong lúc giữ phím, tên nằm dư
 - Không có khai báo nào thì Termote báo `Không tìm thấy định nghĩa của <tên>`. Khi server đang bận
   với các lượt tìm khác, thông báo là `Server đang bận, hãy thử lại sau giây lát`.
 - **Quay lại và Đi tới**: Alt+← và Alt+→ (trên Mac là Ctrl+- và Ctrl+Shift+-) đưa bạn về chỗ vừa
-  xem rồi đi tới lại, trong cùng một file hay giữa các file. Nút Back trên thanh của file cũng quay
-  lại được. File còn thay đổi chưa lưu không bao giờ bị che mất: rời khỏi nó thì file kia mở trong
+  xem rồi đi tới lại, trong cùng một file hay giữa các file. Nút **Quay lại** trên thanh của file
+  cũng đưa bạn về chỗ trước. File còn thay đổi chưa lưu không bao giờ bị che mất: rời khỏi nó thì file kia mở trong
   một tab riêng.
 - Đây là tìm kiếm, không phải language server. Termote không biết kiểu dữ liệu, nên với `obj.name`
   danh sách gồm mọi thành viên tên `name`, các thành viên trong file hiện tại đứng trước. Tên khai

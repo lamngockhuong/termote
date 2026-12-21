@@ -49,10 +49,10 @@ Server và lệnh `termote` chỉ kết nối ra ngoài trong những trường 
   trình cập nhật của chính backend đó (`brew upgrade`, `herdr update`, `hc update`, hoặc với bản cài từ crates.io là
   `cargo install`), và trình này kết nối tới đúng những nơi trên.
 - **Việc (job):** issue GitHub, pull request và trạng thái CI của một job được đọc bằng lệnh `gh` của bạn, dưới
-  tài khoản GitHub của bạn. Trigger pull request cũng đọc theo cách đó các pull request đang mở của repo, cùng tài
-  khoản GitHub của những tác giả bạn nêu tên; việc nó tạo trong worktree sẽ fetch nhánh base của trigger từ GitHub
-  qua https bằng credential của `gh` trước. Termote không đăng gì lên GitHub cho trigger: agent đăng gì, bằng `gh`
-  của bạn, là do prompt của bạn.
+  tài khoản GitHub của bạn. Trigger pull request cũng dùng cách đó để đọc các pull request đang mở của repo và
+  tài khoản GitHub của những tác giả bạn nêu tên. Một việc do trigger tạo trong worktree trước tiên tải nhánh base
+  của trigger từ GitHub qua https, bằng credential của `gh`. Termote không đăng gì lên GitHub thay cho trigger;
+  agent đăng gì bằng `gh` của bạn là tùy prompt bạn viết.
 - **Máy (Machines):** máy khác trong **Máy** được nối tới qua `ssh` của bạn, bằng khóa trên máy bạn. Khi thêm một máy,
   bạn có thể cài Termote lên đó bằng trình cài đặt trực tuyến, trình này tải bản phát hành từ GitHub.
 - **Tailscale và Cloudflare:** chỉ khi bạn chạy Termote với `--tailscale` hoặc `--cloudflare`. Với Cloudflare,

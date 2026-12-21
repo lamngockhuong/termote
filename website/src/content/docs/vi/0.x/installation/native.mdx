@@ -359,8 +359,8 @@ hình, log và lệnh `termote` vẫn còn nguyên. Để gỡ 0.x hoàn toàn, 
 <Tabs>
   <TabItem label="Unix (macOS/Linux)">
     ```bash
-    ~/.termote/scripts/termote.sh uninstall all   # dừng native + container, reset Tailscale serve, xoá cấu hình
-    ~/.termote/scripts/termote.sh unlink          # xoá symlink 'termote' (/usr/local/bin hoặc ~/.local/bin)
+    ~/.termote/scripts/termote.sh uninstall all   # dừng native + container, reset Tailscale serve, xóa cấu hình
+    ~/.termote/scripts/termote.sh unlink          # xóa symlink 'termote' (/usr/local/bin hoặc ~/.local/bin)
     rm -rf ~/.termote                             # script, binary, PWA, log
     hash -r                                       # zsh: rehash
     ```
@@ -369,18 +369,18 @@ hình, log và lệnh `termote` vẫn còn nguyên. Để gỡ 0.x hoàn toàn, 
   <TabItem label="Windows (PowerShell)">
     ```powershell
     & "$HOME\.termote\scripts\termote.ps1" uninstall all   # dừng native + container, reset Tailscale serve
-    & "$HOME\.termote\scripts\termote.ps1" unlink          # xoá termote.cmd/termote.ps1 trong ~\.local\bin
+    & "$HOME\.termote\scripts\termote.ps1" unlink          # xóa termote.cmd/termote.ps1 trong ~\.local\bin
     Remove-Item -Recurse -Force "$HOME\.termote"           # script, binary, PWA, log, config.json
     ```
   </TabItem>
 </Tabs>
 
 <Aside type="caution">
-  `uninstall all` chạy `tailscale serve reset`, lệnh này xoá **mọi** mapping `tailscale serve` trên máy chứ
+  `uninstall all` chạy `tailscale serve reset`, lệnh này xóa **mọi** mapping `tailscale serve` trên máy chứ
   không riêng của Termote (trên Unix chỉ khi cấu hình đã lưu có dùng Tailscale, qua `sudo`). Nếu bạn còn serve
   thứ khác, hãy xem `tailscale serve status` trước.
 </Aside>
 
-Nếu đã dùng chế độ container, hãy xoá cả image đã build cho nó: tìm bằng `docker images | grep termote`
+Nếu đã dùng chế độ container, hãy xóa cả image đã build cho nó: tìm bằng `docker images | grep termote`
 (hoặc `podman images`), rồi `docker rmi <image>`. Bản 1.0 không đọc bất cứ thứ gì 0.x để lại, nên không cần
 giữ lại gì.

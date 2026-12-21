@@ -480,8 +480,8 @@ OpenCode. Termote biết pane đang hiện phiên nào:
 
 - **Herdr**: qua tích hợp OpenCode của Herdr (`herdr integration install opencode`), kể cả phiên bạn chuyển
   sang ngay trong OpenCode. Sau `/new`, pane giữ phiên trước cho tới khi bạn gửi tin đầu tiên của phiên mới.
-  Không có tích hợp thì giống tmux: lấy từ `--session <id>`, thứ mà OpenCode do Termote khởi động hay mở lại
-  luôn có.
+  Không có tích hợp thì giống tmux: lấy từ `--session <id>`; OpenCode do Termote khởi động hay mở lại luôn
+  có tham số này.
 - **tmux, psmux, Zellij, herdr-core**: chỉ khi OpenCode được khởi động với `--session <id>` (hoặc
   `-s <id>`). Chạy `opencode` không kèm gì thì chỉ có logo, và phiên bạn chuyển sang từ bên trong OpenCode
   không được theo: chế độ xem giữ phiên ghi trên dòng lệnh.
@@ -511,27 +511,27 @@ khởi động agent đó trong pane, kèm luôn tin nhắn ấy.
   file, nên nội dung tin không bao giờ được gõ vào shell. Chỉ thêm được chế độ quyền và các tham số bổ sung đặt
   trong ứng dụng desktop (xem bên dưới).
 - Chip thứ hai chọn chế độ quyền cho lần khởi động này, mặc định lấy theo agent trong **Cài đặt → Quyền**:
-  Claude Code có **Mặc định**, **Lập kế hoạch**, **Tự nhận thay đổi file**, **Tự động** hoặc **Bỏ qua mọi
+  Claude Code có **Mặc định**, **Lập kế hoạch**, **Tự chấp nhận sửa file**, **Tự động** hoặc **Bỏ qua mọi
   quyền** (`--permission-mode`, `--dangerously-skip-permissions`), Codex có **Mặc định**, **Chỉ đọc**,
   **Ghi trong workspace** hoặc **Bỏ qua mọi quyền** (`-s`, `-a`, `--dangerously-bypass-approvals-and-sandbox`),
   OpenCode có **Mặc định** hoặc **Tự duyệt** (`--auto`). Các chế độ cho agent tự làm mà không hỏi bạn được
   đánh dấu bằng hình chiếc khiên; chỉ bạn chọn được chúng, trong trình duyệt đã đăng nhập hoặc ứng dụng
   desktop, không bao giờ qua `termote agents start` (lệnh này chỉ nhận `default`, `plan` và `read-only`).
-  Ở chế độ **Bỏ qua mọi quyền**, Claude Code hiện cảnh báo của chính nó trước, bạn trả lời trong chế độ xem
-  Chat như một câu hỏi tin cậy; Claude Code từ chối chế độ này khi chạy bằng root. Server hoặc máy quá cũ,
-  chưa hiểu chế độ, không hiện chip chế độ và luôn khởi động agent ở chế độ mặc định, dù Cài đặt đang chọn
-  chế độ nào. Khi đăng nhập không cần mật khẩu (`--no-auth`), chỉ có Mặc định (không thêm tham số
+  Khởi động ở chế độ **Bỏ qua mọi quyền** thì Claude Code hiện cảnh báo của chính nó trước, và bạn trả lời
+  trong chế độ xem Chat như một câu hỏi tin cậy; Claude Code từ chối chế độ này khi chạy bằng root. Server hoặc
+  máy quá cũ, chưa hiểu chế độ, không hiện chip chế độ và luôn khởi động agent ở chế độ mặc định, dù Cài đặt
+  đang chọn chế độ nào. Khi đăng nhập không cần mật khẩu (`--no-auth`), chỉ có Mặc định (không thêm tham số
   nào, tức chế độ mặc định agent tự cấu hình) và các chế độ vẫn hỏi bạn (Lập kế hoạch, Chỉ đọc).
-- Trong ứng dụng desktop, **Cài đặt → Khởi động → Tham số bổ sung khi khởi động agent** thêm tham số vào mọi
-  lần khởi động và tiếp tục phiên từ trình duyệt hay ứng dụng (không bao giờ từ CLI, cũng không khi gửi `/resume`
-  cho agent đang chạy sẵn), chẳng hạn `--model=opus` (giá trị luôn
-  viết liền với tham số của nó, sau dấu `=`).
+- Trong ứng dụng desktop, **Cài đặt → Khởi động agent → Tham số bổ sung khi khởi động agent** thêm tham số, chẳng hạn
+  `--model=opus` (giá trị luôn viết liền với tham số của nó, sau dấu `=`). Các tham số này dùng cho mọi lần khởi
+  động và tiếp tục phiên từ trình duyệt hay ứng dụng, nhưng không bao giờ dùng khi chạy từ CLI hay khi gửi
+  `/resume` cho agent đang chạy sẵn.
   Các tham số này không đổi được quyền, sandbox, file cài đặt, server MCP hay phiên (hãy dùng chế độ), và chúng
   hiện trong `ps`, nên đừng đặt bí mật vào đó. Khi một lần khởi động có tham số bổ sung thoát ngay mà bạn vẫn
-  đang ở pane đó, Termote đề nghị **Thử lại không kèm tham số bổ sung**: một lần bấm là khởi động lại, kèm luôn
+  đang ở pane đó, Termote hiện nút **Thử lại không kèm tham số bổ sung**: một lần bấm là khởi động lại, kèm luôn
   tin nhắn đầu tiên của bạn. Với Codex và OpenCode trên shell không truyền được prompt (PowerShell), tin nhắn đó
-  được hiện kèm nút sao chép để bạn gửi trong terminal, nên lần thử lại khởi động agent không kèm nó: hãy sao chép
-  nó trước.
+  hiện kèm nút sao chép để bạn tự gửi trong terminal, nên lần thử lại khởi động agent mà không có tin nhắn: hãy
+  sao chép nó trước.
 - Trước khi gõ lệnh, Termote nhấn Ctrl+C trong pane, để dòng đang gõ dở, dấu nhắc tiếp dòng hay heredoc
   không nuốt mất lệnh. Pane đang chạy thứ khác thì bị từ chối và không có gì được gõ.
 - Tin nhắn của bạn hiện ngay, kèm một dòng đang làm việc bên dưới; khi agent đã ghi tin đó vào phiên, hội
@@ -552,99 +552,99 @@ chế độ chỉ xem ẩn nó.
 
 Trên Windows, pane chỉ được coi là rảnh khi shell của nó không có tiến trình con, nên pane đang chạy `ping`,
 `nvim` hay một `cmd` lồng nhau bị từ chối và không có gì được gõ. Shell giữ một tiến trình con sống lâu
-(`Start-Job`, một chương trình giao diện mở từ nó, thứ mà profile của nó đã chạy) cũng bị từ chối như vậy,
+(`Start-Job`, một chương trình giao diện mở từ shell, một chương trình do profile chạy) cũng bị từ chối như vậy,
 pane `wsl.exe` cũng thế. Việc chạy ngay trong PowerShell thì không có tiến trình con, nên pane trông như
 đang rảnh: Ctrl+C của lần khởi động xóa được lệnh đang chờ (`Start-Sleep`, `Read-Host`), nhưng cũng dừng giữa
 chừng một script `.ps1` hay một lệnh như `Copy-Item -Recurse`, giống như khi bạn tự nhấn Ctrl+C ở đó. Chỉ
 khởi động agent ở pane mà bạn biết chắc đang ở dấu nhắc.
 
-## Chạy command từ Chat
+## Chạy lệnh từ Chat
 
-Tính năng này tắt theo mặc định: bật nó ở Cài đặt → Chat → **Chạy command từ Chat**. Khi tắt, Chat hiện y như
-trước. Khi bật, trong một pane chỉ có shell, chip của ô bắt đầu có thêm **Terminal** sau các agent. Khi chọn Terminal, những gì
-bạn gửi chạy như một command trong shell đó: Termote gõ nó vào pane đó như bạn gõ, qua server (đúng pane đó,
-kể cả khi một terminal hoặc một client tmux khác đã chuyển focus đi), rồi hiện nó trong Chat cùng output bên dưới, đọc lại từ text của pane (màn hình và lịch sử, như Select text đọc). Không có gì được
-gửi tới agent. Khi một command đang chạy, ô ở dưới gõ vào chính command đó (trả lời câu nó hỏi) và **Ctrl+C**
-dừng nó; khi shell về lại prompt, ô bắt đầu hiện lại, vẫn chọn Terminal trong pane đó, và chip vẫn start được
-Claude Code, Codex hoặc OpenCode trong cùng pane. Terminal không bao giờ được nhớ làm lựa chọn cho các pane khác:
-ô bắt đầu của chúng mở với agent bạn chọn lần trước. Tin nhắn cho agent và command cho Terminal được giữ thành hai
-draft riêng: pane có tin nhắn đang viết cho agent sẽ mở với agent đó, chọn lựa chọn khác trong chip sẽ mang text bạn
-đã viết theo, và tin nhắn viết cho agent không bao giờ quay lại thành command. **Xoá** bỏ các command đang hiện,
-**Mở terminal** hiện pane như nó đang có.
+Tính năng này tắt theo mặc định; bật nó ở Cài đặt → Chat → **Chạy lệnh từ Chat**. Khi tắt, Chat giữ nguyên như
+trước. Khi bật, trong một pane chỉ có shell, chip của ô bắt đầu có thêm **Terminal** sau các agent. Chọn Terminal thì
+những gì bạn gửi sẽ chạy như một lệnh trong shell đó: Termote gõ lệnh vào đúng pane đó qua server, như bạn tự gõ (kể
+cả khi một terminal hay client tmux khác đã chuyển focus đi), rồi hiện lệnh trong Chat cùng output bên dưới, đọc lại
+từ chữ của pane (màn hình và lịch sử, như cách **Chọn chữ** đọc). Không có gì được gửi tới agent. Trong lúc lệnh
+chạy, ô ở dưới gõ vào chính lệnh đó (để trả lời câu nó hỏi) và **Ctrl+C** dừng nó; khi shell về lại dấu nhắc, ô bắt
+đầu hiện lại, pane đó vẫn đang chọn Terminal, và chip vẫn khởi động được Claude Code, Codex hay OpenCode trong cùng
+pane. Terminal không bao giờ được nhớ làm lựa chọn cho pane khác: ô bắt đầu của các pane đó mở với agent bạn chọn
+lần trước. Tin nhắn cho agent và lệnh cho Terminal là hai bản nháp riêng: pane có tin nhắn đang viết dở cho agent sẽ
+mở với agent đó, chọn mục khác trong chip thì chữ bạn đã viết đi theo, còn tin nhắn viết cho agent không bao giờ
+quay lại thành lệnh. **Xóa** bỏ các lệnh đang hiện, **Mở terminal** hiện pane đúng như lúc đó.
 
-Trước khi gõ một command, Chat đọc pane và vị trí cursor của nó, và chỉ gõ khi pane không ở copy mode của tmux
-(ở đó phím sẽ di chuyển cursor của copy mode thay vì tới shell; hãy thoát nó trong terminal trước), cursor nằm ở
-cuối dòng cuối của pane và dòng đó khớp chính xác một dòng bạn đã xác nhận là trống. Lần đầu (và mỗi khi dòng đó là dòng Chat chưa
-thấy, ví dụ sau một `cd` làm prompt đổi), Chat hiện dòng đó và hỏi **Dòng lệnh này có trống không?**: chỉ chọn
-**Dòng này trống** khi sau prompt không có gì đã gõ, vì command gõ ở đó sẽ nối vào text đang có trên dòng. Chỉ nhìn
-text thì không phân biệt được một prompt với một prompt có text gõ phía sau (với `PS1='ready: '`, `ready: echo >`
-cũng trông như một prompt). Nếu không, Chat không gõ gì và báo lại: hãy gõ tiếp hoặc xoá dòng lệnh trong terminal
-trước, rồi gửi lại. Sau **Dòng này trống**, Chat đọc pane lại và chỉ gõ khi pane vẫn hiện đúng dòng đó; nếu bạn
-chuyển sang pane khác, hoặc **Đăng xuất và xóa dữ liệu trên thiết bị này** ở bất kỳ tab nào, trong lúc Chat đang
-hỏi, câu hỏi kết thúc và không có gì được gõ. Chat nhớ 20 dòng gần nhất bạn đã xác nhận trống cho mỗi pane, trong
-tab này. Text gõ trong
-terminal đúng lúc giữa lần Chat đọc và lần Chat gõ vẫn sẽ dính vào command; hãy xem terminal trước khi gửi nếu có
-người khác đang dùng nó. Một command hay câu trả lời dài tối đa 4095 byte (4096 tính cả Enter), và ít hơn khi nó có nhiều ký tự
-`\` hoặc `"`, vì mỗi ký tự đó chiếm hai byte trong request (body của nó tối đa 8192 byte). tmux từ chối phím bắt đầu bằng
-`-`, nên với một command hay câu trả lời như `-1`, Chat báo lại và không gửi gì: hãy gõ nó trong terminal. Chat
-chỉ có Terminal cho pane mà tmux gọi bằng id riêng của nó. Khi server
-không trả lời gì về một command hay câu trả lời trong 15 giây (mất mạng, backend bị timeout, hoặc một phần của
-input dài đã tới pane trước khi pane đóng), nó vẫn có thể đã được gõ: Chat báo lại, giữ text, và
-nhắc bạn xem terminal trước khi gửi lại. Mỗi lần chỉ gửi một câu trả lời.
+Trước khi gõ một lệnh, Chat đọc pane và vị trí con trỏ trong pane. Chat chỉ gõ khi pane không ở copy mode của tmux
+(ở chế độ này phím di chuyển con trỏ của copy mode chứ không tới shell; hãy thoát copy mode trong terminal trước),
+con trỏ nằm ở cuối dòng cuối của pane, và dòng đó giống hệt một dòng bạn đã xác nhận là trống. Lần đầu tiên, và mỗi
+khi gặp một dòng Chat chưa thấy (chẳng hạn sau một lệnh `cd` làm dấu nhắc đổi), Chat hiện dòng đó và hỏi **Dòng lệnh
+này có trống không?**. Chỉ chọn **Dòng này trống** khi sau dấu nhắc chưa có gì được gõ, vì lệnh gõ vào sẽ nối tiếp
+chữ đang có trên dòng. Chỉ nhìn chữ thì không phân biệt được dấu nhắc trơn với dấu nhắc có chữ gõ phía sau (với
+`PS1='ready: '`, `ready: echo >` cũng trông như dấu nhắc). Không đủ các điều kiện trên thì Chat không gõ gì và báo
+lại: hãy gõ nốt hoặc xóa dòng lệnh trong terminal, rồi gửi lại. Sau khi bạn chọn **Dòng này trống**, Chat đọc pane
+lần nữa và chỉ gõ khi pane vẫn hiện đúng dòng đó. Nếu trong lúc Chat đang hỏi, bạn chuyển sang pane khác hoặc chọn
+**Đăng xuất và xóa dữ liệu trên thiết bị này** ở bất kỳ tab nào, câu hỏi kết thúc và không có gì được gõ. Với mỗi
+pane, Chat nhớ 20 dòng gần nhất bạn đã xác nhận trống, trong tab này. Chữ gõ vào terminal đúng khoảnh khắc giữa lần
+Chat đọc và lần Chat gõ vẫn sẽ dính vào lệnh; nếu có người khác đang dùng terminal, hãy nhìn terminal trước khi gửi.
+Một lệnh hay câu trả lời dài tối đa 4095 byte (4096 tính cả Enter), và ngắn hơn nếu có nhiều ký tự `\` hoặc `"`, vì
+mỗi ký tự này chiếm hai byte trong request (body của request tối đa 8192 byte). tmux từ chối phím bắt đầu bằng `-`,
+nên với lệnh hay câu trả lời như `-1`, Chat báo lại và không gửi gì: hãy gõ nó trong terminal. Chat chỉ có Terminal
+cho pane mà tmux gọi bằng id riêng của pane. Khi server không trả lời gì về một lệnh hay câu trả lời trong 15 giây
+(mất mạng, backend hết thời gian chờ, hoặc một phần của input dài đã tới pane trước khi pane đóng), có thể nó vẫn đã
+được gõ: Chat báo lại, giữ nguyên chữ, và nhắc bạn xem terminal trước khi gửi lại. Mỗi lần chỉ gửi một câu trả lời.
 
-Một command chỉ kết thúc khi dòng cuối của pane lại đúng là prompt nơi nó được gõ, cursor ở cuối dòng, và pane
-hiện shell của nó (lấy từ danh sách session, được làm mới vài giây một lần). Sau một `cd` làm prompt đổi, một
-dòng cũng làm nó kết thúc khi dòng đó bắt đầu giống prompt tới trước khoảng trắng, `:`, `~` hoặc `/` đầu tiên của
-prompt (ít nhất hai ký tự: `me@box` trong `me@box:~/p$`, `projects` trong `projects/a $`) và kết thúc bằng cùng ký
-tự prompt (`$`, `#`, `%`, ...): `me@box:~/q$` sau `me@box:~/p$`, hoặc `projects/b $` sau `projects/a $`. Chat sẽ
-hỏi về dòng mới đó trước command tiếp theo của bạn. Một script, một `read` đang chờ câu trả lời hoặc một
-dòng tiếp nối `>` vẫn được coi là đang chạy dù dòng của nó kết thúc bằng ký tự prompt, nên ô nhập và **Ctrl+C**
-vẫn còn. Prompt có ít hơn hai ký tự trước khoảng trắng, `:`, `~` hoặc `/` đầu tiên (`~/p $`, `$`) chỉ làm command
-kết thúc khi nó quay lại y như cũ, nên sau một `cd` ở đó, hãy **Mở terminal** để xem. Việc này chỉ là best effort,
-dựa vào màn hình: một chương trình in ra đúng prompt trong lúc shell chờ nó sẽ làm command kết thúc sớm. Với
-`PS1='$ '`, `read -p '$ ' v` trông như prompt đã quay lại, nên ô nhập và **Ctrl+C** biến mất trong khi `read` vẫn
-đang chờ: hãy trả lời nó trong terminal (**Mở terminal**). Khi Chat không thấy được lúc một command kết thúc (nó
-đổi phần đầu của prompt, hoặc mở một shell khác hay `ssh`), **Ngừng theo dõi**, cạnh **Xoá**, sẽ thôi theo dõi nó,
-không gõ gì và không nói là nó đã kết thúc (nó có thể vẫn đang chạy); ô bắt đầu hiện lại và hỏi lại về dòng lệnh
-trước command tiếp theo. Chat chỉ tìm dòng echo của
-command ở đúng chỗ nó được gõ (đúng số dòng đó khi lịch sử của pane vừa trong 1000 dòng được đọc, nếu không thì
-dưới các dòng nằm trên prompt lúc đó), nên một lần chạy trước của cùng command không bao giờ bị nhầm với nó; khi
-không phân biệt được, Chat coi như phần đầu đã mất.
-Một command xoá màn hình, hoặc in nhiều hơn 1000 dòng được đọc, có thể mất phần đầu trong Chat, khi đó Chat hiện
-phần cuối của màn hình khi prompt đã quay lại; Chat cũng chỉ giữ 65.536 ký tự cuối của output mỗi command, nên vài dòng rất dài cũng có thể mất phần đầu.
-Mở terminal để xem toàn bộ. Ô nhập và **Ctrl+C** chờ tới khi Chat đã đọc pane và thấy command vẫn đang chạy, và
-Chat đọc lại mỗi giây; một lần đọc bị lỗi hoặc không còn thấy command sẽ tắt chúng cho tới khi một lần đọc thấy lại
-(command in nhiều hơn 1000 dòng được đọc sẽ đẩy chính dòng của nó ra ngoài: khi đó hãy **Mở terminal** hoặc
-**Ngừng theo dõi**); một câu trả lời gửi sau khi command đã kết thúc nhưng trước lần đọc đó sẽ tới shell, kèm
-Enter. Phím nào không gõ được sẽ được báo dưới ô nhập. Các command chỉ được giữ trong tab này của trình
-duyệt, riêng cho từng machine, và **Đăng xuất và xóa dữ liệu trên thiết bị này** sẽ xoá chúng cùng các dòng bạn đã
-xác nhận trống, kể cả trong tab mà trình duyệt đã cho ngủ. Cần một thiết bị full (không phải view-only). Toàn bộ
-phần trên là cách nó chạy trên tmux, nơi server đọc được cursor của pane; Herdr và herdr-core chạy command theo
-cách đơn giản hơn ở mục dưới. Zellij và psmux không có Terminal: Zellij gõ qua một client của session mà trình
-duyệt khác có thể chuyển sang pane khác, còn psmux không đọc được text của pane.
+Lệnh chỉ được coi là đã kết thúc khi dòng cuối của pane lại đúng là dấu nhắc lúc gõ lệnh, con trỏ ở cuối dòng, và
+pane đang hiện shell của nó (theo danh sách session, làm mới vài giây một lần). Sau một lệnh `cd` làm dấu nhắc đổi,
+một dòng cũng kết thúc lệnh nếu phần đầu của nó giống dấu nhắc tới trước khoảng trắng, `:`, `~` hoặc `/` đầu tiên
+của dấu nhắc (ít nhất hai ký tự: `me@box` trong `me@box:~/p$`, `projects` trong `projects/a $`) và kết thúc bằng
+cùng ký tự (`$`, `#`, `%`, ...): `me@box:~/q$` sau `me@box:~/p$`, hay `projects/b $` sau `projects/a $`. Trước lệnh
+tiếp theo của bạn, Chat sẽ hỏi về dòng mới đó. Một script, một `read` đang chờ câu trả lời hay một dòng tiếp nối `>`
+vẫn được coi là đang chạy dù dòng của nó kết thúc bằng ký tự của dấu nhắc, nên ô nhập và **Ctrl+C** vẫn còn. Dấu
+nhắc có ít hơn hai ký tự trước khoảng trắng, `:`, `~` hoặc `/` đầu tiên (`~/p $`, `$`) chỉ kết thúc lệnh khi quay lại
+y như cũ, nên sau một `cd` ở đó, hãy bấm **Mở terminal** để xem. Cách nhận biết này chỉ dựa vào màn hình nên không
+chắc đúng mọi lúc: chương trình nào in ra đúng dấu nhắc trong lúc shell chờ nó sẽ làm lệnh kết thúc sớm. Với
+`PS1='$ '`, `read -p '$ ' v` trông như dấu nhắc đã quay lại, nên ô nhập và **Ctrl+C** biến mất trong khi `read` vẫn
+đang chờ: hãy trả lời nó trong terminal (**Mở terminal**). Khi Chat không thấy được lúc lệnh kết thúc (lệnh đổi phần
+đầu của dấu nhắc, hoặc mở một shell khác hay `ssh`), nút **Ngừng theo dõi** cạnh **Xóa** cho Chat thôi theo dõi lệnh
+đó: Chat không gõ gì và không báo là lệnh đã kết thúc (lệnh có thể vẫn đang chạy); ô bắt đầu hiện lại và hỏi lại về
+dòng lệnh trước lệnh tiếp theo. Chat chỉ tìm dòng shell in lại lệnh ở đúng chỗ lệnh được gõ: đúng dòng đó khi lịch
+sử của pane còn nằm gọn trong 1000 dòng được đọc, nếu không thì bên dưới các dòng nằm trên dấu nhắc lúc gõ. Nhờ vậy
+Chat không bao giờ nhầm một lần chạy trước của cùng lệnh với lần này; khi không phân biệt được, Chat coi như phần
+đầu đã mất.
+Lệnh xóa màn hình, hay in nhiều hơn 1000 dòng được đọc, có thể mất phần đầu trong Chat; khi đó, lúc dấu nhắc quay
+lại, Chat hiện phần cuối của màn hình. Chat cũng chỉ giữ 65.536 ký tự cuối của output mỗi lệnh, nên vài dòng rất dài
+cũng có thể mất phần đầu. Muốn xem đầy đủ, hãy mở terminal. Ô nhập và **Ctrl+C** chỉ hiện khi Chat đã đọc pane và
+thấy lệnh vẫn đang chạy; Chat đọc lại mỗi giây. Một lần đọc bị lỗi, hoặc không còn thấy lệnh, sẽ ẩn hai thứ đó cho
+tới khi một lần đọc sau thấy lại (lệnh in nhiều hơn 1000 dòng được đọc sẽ đẩy chính dòng của nó ra ngoài: lúc đó
+hãy bấm **Mở terminal** hoặc **Ngừng theo dõi**). Câu trả lời gửi sau khi lệnh đã kết thúc mà trước lần đọc đó sẽ
+tới shell, kèm Enter. Phím nào không gõ được thì Chat báo dưới ô nhập. Các lệnh chỉ được giữ trong tab này của trình
+duyệt, riêng cho từng máy, và **Đăng xuất và xóa dữ liệu trên thiết bị này** xóa chúng cùng các dòng bạn đã xác
+nhận trống, kể cả trong tab mà trình duyệt đã cho ngủ. Tính năng này cần thiết bị toàn quyền (không phải thiết bị
+chỉ xem). Mọi điều ở trên là cách tính năng chạy trên tmux, nơi server đọc được con trỏ của pane; Herdr và
+herdr-core chạy lệnh theo cách đơn giản hơn, ở mục dưới. Zellij và psmux không có Terminal: Zellij gõ qua một client
+của session, mà trình duyệt khác có thể chuyển client đó sang pane khác, còn psmux không đọc được chữ của pane.
 
 ### Trên Herdr và herdr-core
 
-Herdr và herdr-core không cho biết cursor của pane đang ở đâu, nên Chat không thể biết dòng lệnh có trống hay
-không. Ở đó, với cùng cài đặt đã bật, Terminal chạy như khi bạn gõ phím: những gì bạn gửi được gõ vào pane, kèm
-Enter, bất kể trong pane đang chạy gì. Nếu có chương trình đang chạy (một script, `read`, một trình soạn thảo),
-nó sẽ nhận phần text đó, giống như khi bạn gõ trong terminal; composer ghi rõ điều này dưới ô nhập khi đang chọn
-Terminal. Sau command đầu tiên, Chat hiện 200 dòng cuối của pane trong khung **Terminal**, có nút **Copy**, đọc
-lại mỗi giây khi Chat đang mở và trang đang ở phía trước; composer vẫn nằm bên dưới, kể cả khi một command đang
-chạy. Chat không tách từng command với output riêng, và không có **Ctrl+C**: hãy mở terminal khi cần.
+Herdr và herdr-core không cho biết con trỏ của pane đang ở đâu, nên Chat không biết được dòng lệnh có trống hay
+không. Trên hai backend này, khi cùng cài đặt đó đang bật, Terminal hoạt động như bàn phím: những gì bạn gửi được gõ
+vào pane rồi nhấn Enter, bất kể trong pane đang chạy gì. Nếu có chương trình đang chạy trong pane (một script,
+`read`, một trình soạn thảo), chương trình đó nhận phần chữ này, như khi bạn gõ trong terminal; khi đang chọn
+Terminal, ô soạn tin ghi rõ điều này bên dưới ô nhập. Sau lệnh đầu tiên, Chat hiện 200 dòng cuối của pane trong khung
+**Terminal của pane này**, có nút sao chép, và đọc lại mỗi giây khi Chat đang mở và trang đang ở phía trước; ô soạn
+tin vẫn nằm bên dưới, kể cả khi một lệnh đang chạy. Chat không tách từng lệnh với output riêng, và không có
+**Ctrl+C**: khi cần, hãy mở terminal.
 
 Chat không gõ gì, và nói rõ lý do, khi dòng cuối của pane đang hỏi mật khẩu (`[sudo] password for me:`,
-`me@box's password:`, `Enter passphrase for key ...:`, `Password:`, `Enter PIN ...:` và các dạng tương tự), khi
-command có nhiều dòng, hoặc khi nó dài hơn mức route keys nhận (4095 byte). Chat chỉ đọc pane để tìm dòng hỏi mật
-khẩu ngay trước khi gõ, nên dòng hỏi nào hiện ra đúng khoảnh khắc giữa hai bước vẫn nhận text; dòng hỏi mật khẩu
-viết theo kiểu khác cũng không được nhận ra. **Xoá** quên các command đã gửi từ Chat và quay về ô bắt đầu; chúng chỉ được giữ
-trong tab này, và **Đăng xuất và xóa dữ liệu trên thiết bị này** sẽ xoá chúng.
+`me@box's password:`, `Enter passphrase for key ...:`, `Password:`, `Enter PIN ...:` và các dạng tương tự), khi lệnh
+có nhiều dòng, hoặc khi lệnh dài hơn mức route keys nhận (4095 byte). Chat chỉ đọc pane để tìm dòng hỏi mật khẩu ngay
+trước khi gõ, nên dòng hỏi nào hiện ra đúng khoảnh khắc giữa hai bước vẫn nhận chữ; dòng hỏi mật khẩu có dạng khác
+cũng không được nhận ra. **Xóa** bỏ các lệnh đã gửi từ Chat và quay về ô bắt đầu; các lệnh này chỉ được giữ trong
+tab này, và **Đăng xuất và xóa dữ liệu trên thiết bị này** sẽ xóa chúng.
 
 ## Tiếp tục phiên cũ
 
-Phiên được tiếp tục từ trình duyệt hay ứng dụng desktop chạy ở chế độ của agent trong **Cài đặt → Quyền**, kèm
-các tham số bổ sung của ứng dụng desktop. Nếu phiên được mở bằng `/resume` trong một agent đang chạy sẵn ở pane,
-agent đó giữ chế độ của nó và không nhận tham số bổ sung nào, Termote sẽ báo cho bạn. Server hoặc máy cũ chưa hiểu
+Phiên tiếp tục từ trình duyệt hay ứng dụng desktop chạy ở chế độ của agent trong **Cài đặt → Quyền**, kèm
+các tham số bổ sung của ứng dụng desktop. Nếu bạn mở phiên bằng `/resume` trong một agent đang chạy sẵn ở pane,
+agent đó giữ chế độ của nó và không nhận tham số bổ sung nào, và Termote báo cho bạn điều này. Server hoặc máy cũ chưa hiểu
 chế độ sẽ tiếp tục phiên trong một tiến trình mới ở chế độ mặc định của agent, dù Cài đặt đang chọn chế độ nào;
 còn `/resume` trong agent đang chạy ở đó giữ chế độ của agent ấy mà không báo gì. Khi đăng nhập không cần mật
 khẩu (`--no-auth`), chế độ nới quyền trong Cài đặt không được dùng: phiên tiếp tục ở chế độ Mặc định, và cạnh

@@ -133,7 +133,8 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] `container up` chỉ truyền hash của chính container (`TERMOTE_PASS_HASH`, không có `TERMOTE_PASS`), và
       mật khẩu của container không đăng nhập được vào server native
 - [ ] `termote status`, `devices`, `pair`, `signins` và `url --open` tới được container qua
-      `socket-request` (không cần mật khẩu); với container chạy image cũ, chúng nhắc chạy `termote container up`
+      `socket-request` (không cần mật khẩu); nếu container chạy image cũ, các lệnh này nhắc chạy
+      `termote container up`
 - [ ] Với cấu hình do phiên bản cũ lưu (container chưa có mật khẩu riêng), `container up` đặt mật khẩu
       container mới, báo một lần, và giữ nguyên mật khẩu native
 - [ ] `container up --fresh` chỉ đổi mật khẩu của container, `start --fresh` chỉ đổi mật khẩu native
@@ -172,8 +173,8 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 ### Lưu cấu hình
 
 - [ ] Chỉ lưu hash argon2id của mật khẩu (`TERMOTE_PASS_HASH`; Windows là `PassHash`)
-- [ ] Cấu hình lưu từ trước khi có hash vẫn đăng nhập được; `start` chuyển sang hash ngay (và xóa `secret`), còn
-      `serve` đang chạy thì sau 10 phút; các thiết bị đã ghép phải ghép lại một lần
+- [ ] Cấu hình lưu từ trước khi có hash vẫn đăng nhập được; `start` đổi sang hash ngay (và xóa `secret`), còn
+      `serve` đang chạy thì đổi sau 10 phút; các thiết bị đã ghép phải ghép lại một lần
 - [ ] `update --version` xuống dưới 2.50.0 bị từ chối khi cấu hình đã có hash (trừ khi có `--force`)
 - [ ] File cấu hình có quyền 600 (Unix)
 - [ ] Cấu hình đã lưu được dùng lại khi khởi động lại (cổng, LAN, auth, mux, danh sách Host cho phép, Tailscale, workspace)
@@ -534,14 +535,16 @@ orchestrator.
 - [ ] `ask add --text 'Merge now?' --choice Yes --choice Later --job <id>` in ra `Q1`: nút tổng quan
       hiện số câu hỏi (một chấm trên menu chế độ xem của điện thoại), mục "Chờ bạn" của Kế hoạch và danh sách
       chat của orchestrator liệt kê câu hỏi đó
-- [ ] Trả lời bằng một lựa chọn thì gõ `Q1 answered in the PWA (choice 1): ...` vào ô nhập của
-      orchestrator; nếu ô đó đang có bản nháp thì câu trả lời được lưu lại, hiện là đang chờ gõ vào, và
-      được gõ vào khi bản nháp không còn và agent rảnh
-- [ ] **Bỏ qua** gõ `Q1 dismissed in the PWA: ...` theo cùng cách; `agents wait --mine` báo điều đó
+- [ ] Chọn một lựa chọn để trả lời thì `Q1 answered in the PWA (choice 1): ...` được gõ vào ô nhập của
+      orchestrator; nếu ô đó đang có bản nháp, câu trả lời được giữ lại và hiện là đang chờ gõ, rồi mới
+      được gõ vào khi bản nháp không còn và agent đã rảnh
+- [ ] **Bỏ qua** gõ `Q1 dismissed in the PWA: ...` theo cùng cách; `agents wait --mine` báo điều này
       một lần
 - [ ] `ask add --job <id> --review <file>` cho một việc có worktree: thẻ liệt kê file, mở file ở chế độ
-      chỉ đọc, và **Cần sửa** kèm ghi chú gõ `Q1 answered in the PWA: changes requested: <ghi chú>`;
-      một việc chưa bắt đầu còn câu hỏi mở hiện **Chờ bạn** và `start --job` từ chối nó
+      chỉ đọc; **Yêu cầu sửa** kèm ghi chú gõ `Q1 was answered in the PWA; run termote agents ask close Q1`,
+      và lệnh đó in ra `changes requested: <ghi chú>`; nếu file bị sửa trước khi trả lời, thẻ ghi rõ file
+      đã đổi và hiện lại file đó; một việc chưa bắt đầu còn câu hỏi mở thì hiện **Chờ bạn** và
+      `start --job` từ chối nó
 - [ ] Thiết bị chỉ xem thấy có bao nhiêu câu hỏi đang chờ và id của chúng, không bao giờ thấy nội dung
 - [ ] Một máy mở qua mục Máy hiện tab Kế hoạch của máy đó; các câu hỏi của máy đó được trả lời và bỏ qua
       ngay tại đó
@@ -1134,6 +1137,8 @@ Test trên thiết bị di động thật:
 - [ ] Cuộn lên/xuống hoạt động như Page Up/Down khi bật copy mode
 - [ ] Terminal co lại vừa phía trên thanh công cụ khi bàn phím điện thoại mở (các hàng dưới cùng vẫn thấy được)
 - [ ] Terminal vừa phía trên thanh công cụ ở chế độ nhập IME tiếng Việt
+- [ ] Chrome trên iOS: khi các thanh công cụ của Chrome đã thu lại (bàn phím vừa mở), ứng dụng phủ tới đáy màn hình, không còn dải trống dưới ô soạn tin; khi các thanh đó hiện ra, ô soạn tin nằm ngay trên thanh công cụ dưới cùng
+- [ ] Chrome trên iOS: khi bàn phím đang mở, thanh tiêu đề vẫn nằm trong tầm nhìn và ô soạn tin nằm ngay trên bàn phím
 - [ ] Vẫn cuộn được (không bị cử chỉ vuốt chặn)
 
 ### Sao chép chữ (bảng Chọn chữ)
@@ -1623,7 +1628,7 @@ pnpm --filter termote test
 ## E2E test
 
 Chạy trên một server dùng một lần, không có cấu hình đã lưu, khởi động với cùng `TERMOTE_PASS` (hoặc
-`TERMOTE_NO_AUTH=true`): Termote chỉ giữ hash của mật khẩu đã lưu nên không gì đọc lại được mật khẩu đó.
+`TERMOTE_NO_AUTH=true`). Termote chỉ giữ hash của mật khẩu đã lưu nên không có cách nào đọc lại mật khẩu đó.
 
 ```bash
 TERMOTE_PASS=<pw> pnpm --filter termote test:e2e
