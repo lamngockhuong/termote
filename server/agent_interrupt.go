@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 	"unicode"
+	"unicode/utf8"
 )
 
 // POST /api/mux/panes/{id}/agent/interrupt ends the turn an agent is
@@ -242,14 +243,17 @@ func replyGrew(first, next string) bool {
 	if sameEnd(a, b) {
 		return false
 	}
-	// A table at the end of both, redrawn with other cell wraps: the same
-	// characters in another order, after the same text.
+	// A table at the end of both, redrawn at another width (a resized pane
+	// is the only thing that lays a table out again): no character added,
+	// its top rows maybe scrolled off, after text that ends the same. At
+	// the same width the table did not move, so a changed end is a row
+	// streamed.
 	headA, tableA := splitTrailingTable(first)
 	headB, tableB := splitTrailingTable(next)
-	if len(tableA) == 0 || len(tableB) == 0 {
+	if tableA == "" || tableB == "" || tableWidth(tableA) == tableWidth(tableB) {
 		return true
 	}
-	return !sameRunes(replyText(tableA), replyText(tableB)) || !sameEnd(replyText(headA), replyText(headB))
+	return !runesWithin(replyText(tableB), replyText(tableA)) || !sameEnd(replyText(headA), replyText(headB))
 }
 
 // sameEnd: a and b end with the same replyEndRunes runes, or the shorter
@@ -270,11 +274,17 @@ func splitTrailingTable(s string) (head, table string) {
 	return strings.Join(rows[:i], "\n"), strings.Join(rows[i:], "\n")
 }
 
-// sameRunes says whether a and b hold the same runes, each as many times.
-func sameRunes(a, b []rune) bool {
-	if len(a) != len(b) {
-		return false
+// tableWidth is the width of a table's widest row.
+func tableWidth(table string) int {
+	w := 0
+	for row := range strings.SplitSeq(table, "\n") {
+		w = max(w, utf8.RuneCountInString(strings.TrimRight(row, " ")))
 	}
+	return w
+}
+
+// runesWithin says whether b holds no rune more times than a does.
+func runesWithin(b, a []rune) bool {
 	count := make(map[rune]int, len(a))
 	for _, r := range a {
 		count[r]++

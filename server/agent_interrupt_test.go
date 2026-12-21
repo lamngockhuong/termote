@@ -414,20 +414,23 @@ func TestReplyGrew(t *testing.T) {
 		first, next string
 		want        bool
 	}{
-		"text added":                         {"Hello", "Hello world", true},
-		"last word longer":                   {"streaming the pro", "streaming the process", true},
-		"same text":                          {"Hello world", "Hello world", false},
-		"rewrapped":                          {"one two three four", "one two\nthree four", false},
-		"long word hard broken":              {"see https://example.com/a/very/long/path", "see https://example.com/a/ve\nry/long/path", false},
-		"table redrawn":                      {"│ a │ b │\n└───┴───┘", "│ a   │ b   │\n└─────┴─────┘", false},
-		"head cut since":                     {long, "…" + long[len(long)-30:], false},
-		"only a blank row":                   {"Hello world", "Hello world\n\n", false},
-		"table cells rewrapped":              {"Summary\n│ alpha beta │ gamma delta │\n└────────────┴─────────────┘", "Summary\n│ alpha │ gamma │\n│ beta  │ delta │\n└───────┴───────┘", false},
-		"table row added":                    {"│ a │ b │", "│ a │ b │\n│ c │ d │", true},
-		"text repeated":                      {"ha", "haha", true},
-		"table rewrapped, head scrolled":     {"Intro line\nSummary\n│ alpha beta │ gamma delta │\n└────────────┴─────────────┘", "…Summary\n│ alpha │ gamma │\n│ beta  │ delta │\n└───────┴───────┘", false},
-		"table rewrapped, text added before": {"Summary\n│ a b │", "Summary more\n│ a │\n│ b │", true},
-		"anagram, no table":                  {"stop", "pots", true},
+		"text added":                           {"Hello", "Hello world", true},
+		"last word longer":                     {"streaming the pro", "streaming the process", true},
+		"same text":                            {"Hello world", "Hello world", false},
+		"rewrapped":                            {"one two three four", "one two\nthree four", false},
+		"long word hard broken":                {"see https://example.com/a/very/long/path", "see https://example.com/a/ve\nry/long/path", false},
+		"table redrawn":                        {"│ a │ b │\n└───┴───┘", "│ a   │ b   │\n└─────┴─────┘", false},
+		"head cut since":                       {long, "…" + long[len(long)-30:], false},
+		"only a blank row":                     {"Hello world", "Hello world\n\n", false},
+		"table cells rewrapped":                {"Summary\n│ alpha beta │ gamma delta │\n└────────────┴─────────────┘", "Summary\n│ alpha │ gamma │\n│ beta  │ delta │\n└───────┴───────┘", false},
+		"table row added":                      {"│ a │ b │", "│ a │ b │\n│ c │ d │", true},
+		"text repeated":                        {"ha", "haha", true},
+		"table rewrapped, head scrolled":       {"Intro line\nSummary\n│ alpha beta │ gamma delta │\n└────────────┴─────────────┘", "…Summary\n│ alpha │ gamma │\n│ beta  │ delta │\n└───────┴───────┘", false},
+		"table rewrapped, text added before":   {"Summary\n│ a b │", "Summary more\n│ a │\n│ b │", true},
+		"table row streamed, top row scrolled": {"│ a │ x │\n│ b │ x │", "│ b │ x │\n│ a │ x │", true},
+		"table rewrapped, top row scrolled":    {"Summary\n│ alpha beta │ gamma delta │\n│ one        │ two         │\n└────────────┴─────────────┘", "…│ beta  │ delta │\n│ one   │ two   │\n└───────┴───────┘", false},
+		"table rewrapped, row streamed":        {"│ alpha beta │ gamma │\n└────────────┴───────┘", "│ alpha │ gamma │\n│ beta  │       │\n│ new   │ row   │\n└───────┴───────┘", true},
+		"anagram, no table":                    {"stop", "pots", true},
 	} {
 		if got := replyGrew(tc.first, tc.next); got != tc.want {
 			t.Errorf("%s: replyGrew = %v, want %v", name, got, tc.want)

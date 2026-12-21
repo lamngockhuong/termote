@@ -359,9 +359,10 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   (`claudeReplyGrowing`). Growing is text added (`replyGrew`, on the text without whitespace, box
   drawing or the `…` of a cut head): the second starts with all of the first and is longer, or the
   last 64 characters of the first are no longer the end of the second, unless both end in a table
-  holding the same characters after the same text. Never a change of rows: a reply rewrapped by a
-  resized pane, scrolled, cut shorter under a taller input box, or a table redrawn with its cells
-  wrapped otherwise sends nothing.
+  redrawn at another width (only a resized pane lays one out again) with no character added and
+  after text that ends the same. Never a change of rows: a reply rewrapped by a resized pane,
+  scrolled, cut shorter under a taller input box, or a table redrawn with its cells wrapped otherwise,
+  its top rows scrolled off or not, sends nothing; a table streamed at the same width is growth.
   A reply standing still or only moved, a dialog on the second capture (`agent_blocked`) or anything else sends nothing, so a status that
   has not caught up with a turn's end never makes it answer 204; the session is read once more right before
   the key (`sameAgent`: same process, start time and session, else `session_changed`). A pane takes
