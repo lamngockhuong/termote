@@ -41,15 +41,19 @@ stale() {
 # One build at a time (the desktop app runs several commands at once, and
 # builds racing over webui/dist and the binary all fail); the others wait,
 # then run what it built. A killed build's lock (its pid gone, or none
-# written within a minute) is taken over at once.
-lock="$api/.termote-dev.lock" locked=
+# written within a minute) is taken over without waiting for it.
+lock="$api/.termote-dev.lock" locked= dead=
 if stale; then
     for _ in $(seq 1500); do
         mkdir "$lock" 2>/dev/null && { echo $$ >"$lock/pid"; locked=1; break; }
         [[ -d "$lock" ]] || die "cannot create $lock"
         pid=$(cat "$lock/pid" 2>/dev/null) || pid=
-        if [[ -n "$pid" ]] && ! ps -p "$pid" >/dev/null 2>&1 ||
-            [[ -z "$pid" && -n "$(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null)" ]]; then
+        # Dead on two reads in a row: not a build that just ended, whose
+        # lock another run may have taken since.
+        if [[ -n "$pid" ]] && ! ps -p "$pid" >/dev/null 2>&1; then
+            [[ "$pid" == "$dead" ]] && rm -rf "$lock" && continue
+            dead=$pid
+        elif [[ -z "$pid" && -n "$(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null)" ]]; then
             rm -rf "$lock" && continue
         fi
         sleep 0.2
