@@ -595,6 +595,17 @@ describe('PRTriggerEditSheet', () => {
     expect(api.base).toHaveBeenCalledTimes(2)
   })
 
+  it("drops the last workspace's default base when the next one's cannot be read", async () => {
+    show()
+    fireEvent.change(field('Workspace'), { target: { value: 'w1' } })
+    await act(async () => {})
+    expect(field('Base branch')).toHaveValue('trunk')
+    api.base.mockRejectedValueOnce(new RequestError(503, 'gh_missing', 'x'))
+    fireEvent.change(field('Workspace'), { target: { value: 'w2' } })
+    await act(async () => {})
+    expect(field('Base branch')).toHaveValue('')
+  })
+
   it("shows Termote's preamble of the trigger's jobs, read only", () => {
     show({
       preamble: {

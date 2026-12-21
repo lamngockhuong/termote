@@ -213,6 +213,9 @@ export function PRTriggerEditSheet({
   // repository, read once one is picked, unless the user typed one
   useEffect(() => {
     if (baseTyped || !pickedWorkspace) return
+    // The last workspace's default never stays for this one: a failed
+    // read leaves the base empty to type
+    setBase('')
     let live = true
     fetchPRTriggerDefaultBase(pickedWorkspace).then(
       (b) => {

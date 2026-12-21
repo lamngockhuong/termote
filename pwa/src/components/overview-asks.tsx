@@ -92,7 +92,8 @@ export function OverviewAsks({
   const titleId = useId()
   // What the last answer sent or dismissal says, kept a moment after its
   // ask is gone
-  const [notice, setNotice] = useState<string | null>(null)
+  // (an object: a second answer's same text still restarts its timer)
+  const [notice, setNotice] = useState<{ text: string } | null>(null)
   const [expanded, setExpanded] = useState(false)
   // The open asks' ids when the user hid them
   const [hiddenIds, setHiddenIds] = useState<ReadonlySet<string> | null>(null)
@@ -236,7 +237,7 @@ export function OverviewAsks({
                         ? onOpenPane
                         : undefined
                     }
-                    onDone={setNotice}
+                    onDone={(text) => setNotice({ text })}
                   />
                 </li>
               ))}
@@ -263,7 +264,7 @@ export function OverviewAsks({
       )}
       {notice && (
         <p role="status" className="m-0 text-[12px] text-fg-muted">
-          {notice}
+          {notice.text}
         </p>
       )}
     </section>

@@ -810,4 +810,30 @@ describe('OverviewAsks', () => {
       vi.useRealTimers()
     }
   })
+
+  it('keeps the note of a second answer for its whole while', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      await show([ask('Q1'), ask('Q2')])
+      for (const id of ['Q1', 'Q2']) {
+        api.answerAsk.mockResolvedValueOnce({
+          ask: ask(id, { state: 'answered' }),
+          queued: false,
+          recorded: true,
+        })
+        await act(async () => {
+          fireEvent.click(within(card(id)).getByRole('button', { name: 'Yes' }))
+        })
+        act(() => vi.advanceTimersByTime(7000))
+      }
+      // The second "Sent" started its own 8 s
+      expect(within(region()).getByRole('status')).toHaveTextContent('Sent')
+      act(() => vi.advanceTimersByTime(1000))
+      expect(
+        screen.queryByRole('region', { name: 'Waiting on you' }),
+      ).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
