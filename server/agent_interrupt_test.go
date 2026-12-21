@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -163,6 +164,62 @@ func earlierReply(t *testing.T, screen string) string {
 	return ""
 }
 
+// rewrappedReply is screen with the last reply row over the input box
+// wrapped into two, as a narrower pane draws it: the same words, other rows.
+func rewrappedReply(t *testing.T, screen string) string {
+	t.Helper()
+	lines := strings.Split(screen, "\n")
+	for i := boxTop(t, lines) - 1; i >= 0; i-- {
+		row := strings.TrimRight(lines[i], " ")
+		words := strings.Fields(row)
+		if len(words) < 2 {
+			continue
+		}
+		half := len(words) / 2
+		wrapped := []string{"  " + strings.Join(words[:half], " "), "  " + strings.Join(words[half:], " ")}
+		// The rows above scroll up by one: the top row leaves the screen.
+		out := append(append(append([]string{}, lines[1:i]...), wrapped...), lines[i+1:]...)
+		return strings.Join(out, "\n")
+	}
+	t.Fatal("no reply row to wrap")
+	return ""
+}
+
+// tallerBox is screen with a draft of many lines in the input box: the
+// reply over it moves up, its head and first row leaving the screen.
+func tallerBox(t *testing.T, screen string) string {
+	t.Helper()
+	lines := strings.Split(screen, "\n")
+	head := -1
+	for i, l := range lines {
+		if strings.Contains(l, "●") {
+			head = i
+			break
+		}
+	}
+	if head < 0 {
+		t.Fatal("no reply head")
+	}
+	gone := head + 2
+	top := boxTop(t, lines)
+	out := append([]string{}, lines[gone:top+2]...)
+	for i := range gone {
+		out = append(out, fmt.Sprintf("  draft line %d", i))
+	}
+	return strings.Join(append(out, lines[top+2:]...), "\n")
+}
+
+func boxTop(t *testing.T, lines []string) int {
+	t.Helper()
+	for i, l := range lines {
+		if strings.Contains(l, "────") {
+			return i
+		}
+	}
+	t.Fatal("no input box")
+	return -1
+}
+
 // Claude Code 2.1.353 draws no working line under a reply it streams: the
 // reply growing between two captures is the turn running.
 func TestInterruptStreamingReply(t *testing.T) {
@@ -212,6 +269,14 @@ func TestInterruptStreamingRefusals(t *testing.T) {
 		"dialog since": {func(t *testing.T) []string {
 			return []string{streaming(t), fixtureScreen(t, "2.1.286-permission-bash")}
 		}, "working", "agent_blocked"},
+		"reply rewrapped since": {func(t *testing.T) []string {
+			now := streaming(t)
+			return []string{now, rewrappedReply(t, now)}
+		}, "working", "agent_no_turn"},
+		"box taller since": {func(t *testing.T) []string {
+			now := streaming(t)
+			return []string{now, tallerBox(t, now)}
+		}, "working", "agent_no_turn"},
 		"working on screen only": {func(t *testing.T) []string {
 			now := streaming(t)
 			return []string{earlierReply(t, now), now}
@@ -338,4 +403,30 @@ func TestInterruptOpencode(t *testing.T) {
 // viewOnlyRequest is req from a device paired view-only.
 func viewOnlyRequest(req *http.Request) *http.Request {
 	return req.WithContext(withAuth(req.Context(), authInfo{Kind: authDevice, Role: roleView, DeviceID: "d1"}))
+}
+
+// Only text added at the reply's end counts as growing: the same text drawn
+// on other rows, a table redrawn at another width or a tail cut shorter does
+// not.
+func TestReplyGrew(t *testing.T) {
+	long := strings.Repeat("word ", 40) + "end of the reply"
+	for name, tc := range map[string]struct {
+		first, next string
+		want        bool
+	}{
+		"text added":            {"Hello", "Hello world", true},
+		"last word longer":      {"streaming the pro", "streaming the process", true},
+		"same text":             {"Hello world", "Hello world", false},
+		"rewrapped":             {"one two three four", "one two\nthree four", false},
+		"long word hard broken": {"see https://example.com/a/very/long/path", "see https://example.com/a/ve\nry/long/path", false},
+		"table redrawn":         {"│ a │ b │\n└───┴───┘", "│ a   │ b   │\n└─────┴─────┘", false},
+		"head cut since":        {long, "…" + long[len(long)-30:], false},
+		"only a blank row":      {"Hello world", "Hello world\n\n", false},
+		"table cells rewrapped": {"Summary\n│ alpha beta │ gamma delta │\n└────────────┴─────────────┘", "Summary\n│ alpha │ gamma │\n│ beta  │ delta │\n└───────┴───────┘", false},
+		"table row added":       {"│ a │ b │", "│ a │ b │\n│ c │ d │", true},
+	} {
+		if got := replyGrew(tc.first, tc.next); got != tc.want {
+			t.Errorf("%s: replyGrew = %v, want %v", name, got, tc.want)
+		}
+	}
 }

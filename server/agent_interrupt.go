@@ -6,8 +6,11 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"slices"
+	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 // POST /api/mux/panes/{id}/agent/interrupt ends the turn an agent is
@@ -216,10 +219,63 @@ func claudeReplyGrowing(ctx context.Context, wr agentWriter, s AgentSession, sc 
 	case again.activity != nil || len(again.lineless) == 0:
 		return errAgentNoTurn
 	}
-	if next := claudeWritingLineless(aboveRecap(again.lineless)); next == "" || next == first {
+	if next := claudeWritingLineless(aboveRecap(again.lineless)); next == "" || !replyGrew(first, next) {
 		return errAgentNoTurn
 	}
 	return nil
+}
+
+// replyEndRunes is how much of a reply's end replyGrew compares.
+const replyEndRunes = 64
+
+// replyGrew says whether the reply next (the second capture) ends past where
+// first ended: streaming adds text at the end, so the end of first is no
+// longer the end of next. A reply that only moved keeps its end: rewrapped
+// at another width (a resized pane), scrolled, or cut to a shorter tail
+// under a taller input box, or a table redrawn with its cells wrapped
+// otherwise. Only the text counts, never its rows: spaces, line breaks,
+// table borders and the "…" of a cut head are left out.
+func replyGrew(first, next string) bool {
+	a, b := replyText(first), replyText(next)
+	// The shorter end of the two: a tail cut shorter still ends the same.
+	n := min(len(a), len(b), replyEndRunes)
+	if slices.Equal(a[len(a)-n:], b[len(b)-n:]) {
+		return false
+	}
+	// The same characters in another order: a table whose cells wrap
+	// differently at another width. Streaming adds characters.
+	return !sameRunes(a, b)
+}
+
+// sameRunes says whether a and b hold the same runes, each as many times.
+func sameRunes(a, b []rune) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	count := make(map[rune]int, len(a))
+	for _, r := range a {
+		count[r]++
+	}
+	for _, r := range b {
+		if count[r]--; count[r] < 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// replyText is s's runes without whitespace, box drawing (a table redrawn
+// at another width) or the "…" that marks a cut head.
+func replyText(s string) []rune {
+	s = strings.TrimPrefix(s, "…")
+	out := make([]rune, 0, len(s))
+	for _, r := range s {
+		if unicode.IsSpace(r) || (r >= 0x2500 && r <= 0x257F) {
+			continue
+		}
+		out = append(out, r)
+	}
+	return out
 }
 
 // interruptOpencode interrupts s through OpenCode's own service, which says
