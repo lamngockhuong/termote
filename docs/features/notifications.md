@@ -128,9 +128,10 @@ before it when one is open.
    then removes it (`pwa/src/components/alert-webhook-section.tsx:83-88`, `:274-288`).
 2. **Saving.** An empty URL or token keeps the saved one while the kind stays
    (`server/alert_webhook.go:384-386`). The owner and the password binding change only when the
-   destination itself changes (`server/alert_webhook.go:436-441`). The links in messages start with
-   the saving page's origin; a loopback origin never replaces another
-   (`server/alert_webhook.go:431-435`).
+   destination itself changes (`server/alert_webhook.go:457-462`). The links in messages start with
+   the saving page's origin; a loopback origin never replaces another, and the desktop app's
+   (`termote.desktop`, which opens on no device) is never kept: saved from the app with no other
+   base, messages carry no link (`linkBaseDesktop` in `server/alert_webhook.go`).
 3. **Secret never returned.** A client sees `configured`, the kind, `host/…` (Telegram `…`), the chat
    id, the switches and the last result (`server/alert_webhook.go:134-149`, `:214-225`, `:340-361`).
 4. **Alerts.** A new destination sends Needs you, Long turns, all five job alerts and a schedule's
@@ -151,7 +152,7 @@ before it when one is open.
    2 min (`Retry-After` capped at 2 min) unless a newer alert waits; a changed or removed destination
    stops the retries, and so does the end of the device that set the destination
    (`server/alert_webhook_send.go:11-14`, `:141-170`). Events saved with an empty `done` are stored as
-   `off` (`server/alert_webhook.go:411-414`).
+   `off` (`server/alert_webhook.go:428-431`).
 7. **Test.** **Send a test** posts the test line now, outside the queue; two tests at once share one
    send (`server/alert_webhook_send.go:242-270`).
 
@@ -211,8 +212,8 @@ The last error shown is built from fixed words: `HTTP <n>`, `no response`, `time
   (on), the first four device-only (`pwa/src/hooks/use-settings.ts:391-395`, `:419-426`).
 
 A new password drops every subscription and the webhook at start (`server/push_store.go:141-146`,
-`:229`, `server/alert_webhook.go:246-253`). Revoking or expiring the device that set the webhook removes it
-(`server/alert_webhook.go:487-508`, `server/device_routes.go:137`).
+`:229`, `server/alert_webhook.go:256-263`). Revoking or expiring the device that set the webhook removes it
+(`server/alert_webhook.go:505-529`, `server/device_routes.go:137`).
 
 ## Known limits
 
