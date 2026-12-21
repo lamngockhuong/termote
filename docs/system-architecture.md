@@ -283,11 +283,14 @@ any `|`. A path with a control character is dropped (the pane keeps its process)
 the nonce, without 6 fields, or with a control character before the path stops the parse like a
 bad length. Herdr fills it from
 `pane.process_info` (the foreground group leader's `name`; `argv`/`cmdline` are not decoded)
-through a cache apart from the snapshot cache: a name is fresh for 5 s, one refresh runs at a
-time, 4 calls at once within 1.5 s (not cut short when the request that started it leaves), a
+through a cache apart from the snapshot cache: a name is fresh for 5 s, and a snapshot never
+waits for a read: it serves the names already read (none on the first one after a start) while
+stale ones are read in the background, one refresh at a time, 4 calls at once within 1.5 s; a
 name whose reads have failed for 15 s is dropped, and an `invalid_request` (a Herdr without the
 method; a closed pane answers `pane_not_found`) stops the calls, and serving names, for 5
-minutes. The cwd comes from the pane's `foreground_cwd` in `session.snapshot`. Zellij fills it
+minutes. The cwd comes from the pane's `foreground_cwd` (else `cwd`) in `session.snapshot`, so a
+pane carries it with an empty name until its name is read (finishing a job finds the panes in its
+worktree by it). Zellij fills it
 from its pane list (the command's first word and the pane's cwd).
 The snapshot route refuses cross-site reads (`crossSiteRejection`), as the other pane reads do.
 The PWA shows the names in the sessions list and the pane strip, and the close confirmations
@@ -676,7 +679,7 @@ leaves Claude Code's dialog as it was. Permission dialogs stay on the screen rea
 
 The snapshot lags an agent's start and exit: on tmux a pane's process walk is cached for 3 s
 (`agentTreeTTL`), so a Claude Code that just started runs before its agent is reported; on Herdr
-the foreground process name is cached for 5 s (`herdrProcFresh`), so one that just quit still
+the foreground process name is cached for 5 s (`herdrProcFresh`) and read again in the background, so one that just quit still
 names the pane's process while its agent is gone. Neither moment offers the Chat (the pane runs
 no agent and no shell to start one in), so a pane that offered it keeps offering it for
 `CHAT_HOLD_MS` (6 s, `pwa/src/hooks/use-chat-hold.ts`), reading the snapshot every second

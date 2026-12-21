@@ -439,9 +439,13 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   control character is dropped (the pane keeps its process name); a line not led by the nonce, of
   fewer than 6 fields or with a control character before the path stops the read, as a bad length
   does on tmux. Herdr: `pane.process_info`, decoding only pids and names (never `argv`, `argv0`,
-  `cmdline`), through a 5 s cache with one refresher, 4 calls at once within 1.5 s, never under
-  `fetchMu` and never into the cached view; a name whose reads failed for 15 s, or any while an
-  `invalid_request` turned the calls off for 5 minutes, is not served. macOS names are the kernel's short name. The
+  `cmdline`), through a 5 s cache read in the background by one refresher at a time, 4 calls at
+  once within 1.5 s, never under `fetchMu` and never into the cached view; a snapshot never waits
+  for it and serves the names already read (none on the first one), and a read for a pane that left
+  the view is dropped; a name whose reads failed for 15 s, or any while an
+  `invalid_request` turned the calls off for 5 minutes, is not served. The cwd comes from the
+  view (`foreground_cwd`, else `cwd`), never from that read: a pane whose name is not known carries
+  `{name: "", cwd}`, and a view-only client, whose copy drops the cwd, gets no process for it. macOS names are the kernel's short name. The
   snapshot is a same-site read (`crossSiteRejection`, `Sec-Fetch-Site: none` included). The PWA
   shows names in the sessions list and pane strip and adds "Running: …" to the close
   confirmations, each with its hidden characters as `⟨U+XXXX⟩` (`visibleUnsafe`), since a process
