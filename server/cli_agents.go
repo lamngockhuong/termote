@@ -98,6 +98,10 @@ var (
 	// most agentsStopWait.
 	agentsStopEvery = time.Second
 	agentsStopWait  = 8 * time.Second
+	// agentsTabPaneWait: how long start gives a new tab's pane to show, and
+	// to show its workspace's folder, read every agentsTabPaneEvery.
+	agentsTabPaneWait  = 5 * time.Second
+	agentsTabPaneEvery = 200 * time.Millisecond
 )
 
 // agentsReadMax bounds an answer the CLI reads: a transcript tail is up to
@@ -1928,8 +1932,9 @@ func (t startTarget) note(err error) error {
 }
 
 // tabTarget opens a new tab of g, which opens where the backend opens a tab
-// of it (tmux: the session's own directory), not necessarily where its
-// panes are now.
+// of it (tmux: the session's own directory; Zellij: where its first pane
+// works), not necessarily where its panes are now, and waits for its pane to
+// show that folder (awaitNewTab).
 func (c *cli) tabTarget(port int, g Group, name string) (startTarget, error) {
 	r, err := c.agentsCall(port, http.MethodPost, "/api/mux/tabs", map[string]string{"groupId": g.ID, "name": name}, agentsReadTimeout)
 	if err != nil {
@@ -1944,33 +1949,62 @@ func (c *cli) tabTarget(port int, g Group, name string) (startTarget, error) {
 	if json.Unmarshal(r.body, &tab) != nil || tab.ID == "" {
 		return startTarget{}, errors.New("unexpected answer from the server to the new tab")
 	}
-	s, err := c.agentsSnapshot(port)
-	if err != nil {
+	// The folder list showed, and the user agreed to, is where the agent
+	// starts, or nothing starts.
+	want := groupCwd(g)
+	p, err := c.awaitNewTab(port, g.ID, tab.ID, want)
+	if err != nil && !errors.Is(err, errTabElsewhere) {
 		return startTarget{}, err
-	}
-	var p snapPane
-	found := false
-	for _, sp := range snapshotPanes(s) {
-		if sp.group.ID == g.ID && sp.tab.ID == tab.ID {
-			p, found = sp, true
-			break
-		}
-	}
-	if !found {
-		return startTarget{}, fmt.Errorf("the new tab %s is not in the snapshot", plainText(tab.ID))
 	}
 	// undo removes the new tab when the start was refused for sure, so a
 	// refused start leaves no shell tab behind.
 	t := startTarget{paneID: p.pane.ID, dir: p.cwd(), where: plainText(g.Name), undo: func() {
 		c.agentsCall(port, http.MethodDelete, "/api/mux/tabs/"+url.PathEscape(tab.ID)+"?key="+url.QueryEscape(p.tab.Key), nil, agentsReadTimeout)
 	}}
-	// The folder list showed, and the user agreed to, is where the agent
-	// starts, or nothing starts.
-	if want, got := groupCwd(g), p.cwd(); want != "" && got != "" && want != got {
+	if errors.Is(err, errTabElsewhere) {
 		return startTarget{}, t.fail(fmt.Errorf("a new tab of %s opens in %s, not in %s where its panes are; nothing was started (ask the user which workspace to use)",
-			plainText(g.Name), plainText(got), plainText(want)))
+			plainText(g.Name), plainText(p.cwd()), plainText(want)))
 	}
 	return t, nil
+}
+
+// errTabElsewhere: the new tab's pane still showed another folder than its
+// workspace's when the wait ran out.
+var errTabElsewhere = errors.New("the new tab opened in another folder")
+
+// awaitNewTab waits for tab tabID of group groupID to show its first pane,
+// in want when want is set. tmux shows a new window's pane in the tmux
+// server's own folder for a moment before its shell's shows, so a pane in
+// another folder is waited for too, up to agentsTabPaneWait: only one still
+// elsewhere then opened elsewhere (the pane, with errTabElsewhere). A pane
+// that reports no folder is taken as it is.
+func (c *cli) awaitNewTab(port int, groupID, tabID, want string) (snapPane, error) {
+	until := time.Now().Add(agentsTabPaneWait)
+	for {
+		s, err := c.agentsSnapshot(port)
+		if err != nil {
+			return snapPane{}, err
+		}
+		var p snapPane
+		found := false
+		for _, sp := range snapshotPanes(s) {
+			if sp.group.ID == groupID && sp.tab.ID == tabID {
+				p, found = sp, true
+				break
+			}
+		}
+		cwd := p.cwd()
+		if found && (want == "" || cwd == "" || sameDirPath(cwd, want)) {
+			return p, nil
+		}
+		if time.Now().After(until) {
+			if !found {
+				return snapPane{}, fmt.Errorf("the new tab %s is not in the snapshot", plainText(tabID))
+			}
+			return p, errTabElsewhere
+		}
+		time.Sleep(agentsTabPaneEvery)
+	}
 }
 
 // startInPane starts kind in t's pane, a shell opened just now, and follows

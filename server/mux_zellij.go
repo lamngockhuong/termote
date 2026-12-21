@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"path"
 	"regexp"
 	"slices"
 	"sort"
@@ -657,7 +658,10 @@ var errZellijNoClient = &codedError{code: "no_client",
 	msg: "open this Zellij session in a terminal (or in Termote) before adding a tab", status: 409}
 
 // NewTab opens a tab without focusing it, so no client moves. Zellij needs a
-// client attached to lay a new tab out.
+// client attached to lay a new tab out. Its shell starts where the session's
+// first pane works (zellijSessionFolder), as tmux starts a new window in its
+// session's folder: without --cwd, Zellij would start it in the folder of
+// the process asking, this server.
 func (m *zellijMux) NewTab(ctx context.Context, groupID, name string) (string, error) {
 	session, ok := parseZellijGroupID(groupID)
 	if !ok {
@@ -697,6 +701,13 @@ func (m *zellijMux) newTab(ctx context.Context, session, name, dir string) (int,
 	before, err := zellijTabs(ctx, session)
 	if err != nil {
 		return 0, 0, err
+	}
+	if dir == "" {
+		panes, err := zellijPanes(ctx, session)
+		if err != nil {
+			return 0, 0, err
+		}
+		dir = zellijSessionFolder(before, panes)
 	}
 	args := []string{"new-tab", "--no-focus"}
 	if name != "" {
@@ -738,6 +749,30 @@ func (m *zellijMux) newTab(ctx context.Context, session, name, dir string) (int,
 		return 0, 0, errors.New("new tab: no terminal pane")
 	}
 	return id, panes[i].ID, nil
+}
+
+// zellijSessionFolder is the folder the first terminal pane of the session's
+// first tab (by position) works in, "" when none reports one. Zellij runs on
+// Linux and macOS only, so an absolute folder starts with "/" (path.IsAbs,
+// the same on every OS this compiles for).
+func zellijSessionFolder(tabs []zellijTabInfo, panes []zellijPaneInfo) string {
+	byPos := slices.Clone(tabs)
+	slices.SortFunc(byPos, func(a, b zellijTabInfo) int { return a.Position - b.Position })
+	for _, t := range byPos {
+		first := -1
+		for i, p := range panes {
+			if p.IsPlugin || p.Exited || p.TabID != t.TabID || !path.IsAbs(p.Cwd) {
+				continue
+			}
+			if first < 0 || p.ID < panes[first].ID {
+				first = i
+			}
+		}
+		if first >= 0 {
+			return panes[first].Cwd
+		}
+	}
+	return ""
 }
 
 func (m *zellijMux) CloseTab(ctx context.Context, tabID, key string) error {
