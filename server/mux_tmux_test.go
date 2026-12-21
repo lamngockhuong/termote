@@ -308,6 +308,47 @@ func TestNewTabCreatesMissingSession(t *testing.T) {
 	}
 }
 
+// A new tab opens in its session's start folder, as tmux does for a client
+// attached to it, not in the folder of the server that asked for it.
+func TestNewTabOpensInSessionFolder(t *testing.T) {
+	if _, err := exec.LookPath("tmux"); err != nil || runtime.GOOS == "windows" {
+		t.Skip("needs tmux with a private socket")
+	}
+	origSocket, origSession := tmuxSocket, tmuxSession
+	tmuxSocket = filepath.Join(shortTempDir(t), "tmux.sock")
+	tmuxSession = fmt.Sprintf("termote-newtab-dir-%d", os.Getpid())
+	t.Cleanup(func() {
+		tmuxCmd(context.Background(), "kill-server").Run()
+		tmuxSocket, tmuxSession = origSocket, origSession
+	})
+	ctx := context.Background()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wd, _ := os.Getwd(); sameDirPath(wd, dir) {
+		t.Fatal("the test runs in the session's folder")
+	}
+	gid, err := tmuxMux{}.NewGroup(ctx, "work", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := tmuxMux{}.NewTab(ctx, gid, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Not the default session: id is $N:index, a target as it is.
+	target := id
+	var got string
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		out, _ := tmuxCmd(ctx, "display-message", "-p", "-t", target, "#{pane_current_path}").Output()
+		if got = strings.TrimSpace(string(out)); sameDirPath(got, dir) {
+			return
+		}
+	}
+	t.Errorf("new tab %s opened in %q, want %q", id, got, dir)
+}
+
 func TestScrubTmuxSecretsClearsAServerStartedWithThePassword(t *testing.T) {
 	if _, err := exec.LookPath("tmux"); err != nil || runtime.GOOS == "windows" {
 		t.Skip("needs tmux with a private socket")
@@ -510,7 +551,7 @@ func TestTmuxTargetsAreExact(t *testing.T) {
 		"kill-window -t $3:=2",
 		"rename-window -t =main:=0 x",
 		"send-keys -t $3:=0 ls",
-		"new-window -t $3: -P -F #{session_id}:#{window_index}:#{session_name}",
+		"new-window -t $3: -c #{session_path} -P -F #{session_id}:#{window_index}:#{session_name}",
 	}
 	if got := strings.Split(strings.TrimSpace(args()), "\n"); strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("argv = %q", got)
@@ -527,9 +568,16 @@ func TestTmuxNewTabIDs(t *testing.T) {
 	if id, err := (tmuxMux{}).NewTab(ctx, "main", "x"); err != nil || id != "5" {
 		t.Errorf("NewTab(main) = %q, %v", id, err)
 	}
-	if got := strings.TrimSpace(args()); got != "new-window -t =main: -P -F #{session_id}:#{window_index}:#{session_name} -n x" {
+	if got := strings.TrimSpace(args()); got != "new-window -t =main: -c #{session_path} -P -F #{session_id}:#{window_index}:#{session_name} -n x" {
 		t.Errorf("argv = %q", got)
 	}
+	// psmux keeps new-window as it was, without -c.
+	usePsmux(t, true)
+	args = useFakeTmuxScript(t, map[string]fakeTmuxReply{"new-window": {out: "$0:7:main\n"}})
+	if _, err := (tmuxMux{}).NewTab(ctx, "main", ""); err != nil || strings.Contains(args(), "-c") {
+		t.Errorf("psmux NewTab: %v, argv = %q", err, args())
+	}
+	usePsmux(t, false)
 	// The default session named by its session id still gets a bare id.
 	useFakeTmuxScript(t, map[string]fakeTmuxReply{"new-window": {out: "$0:6:main\n"}})
 	if id, err := (tmuxMux{}).NewTab(ctx, "$0", ""); err != nil || id != "6" {

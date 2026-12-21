@@ -1010,7 +1010,9 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   Every command
   targets exactly: `$N:=i`, or `=<TMUX_SESSION>:=i` (each `=` turns off tmux's prefix and
   pattern matching, so `ma` never reaches `main` nor a missing index 9 a window named `9x`), and
-  `new-window -t <session>:`; psmux (Windows, `tmuxIsPsmux`) has no `=` before an index and
+  `new-window -t <session>:`, with `-c #{session_path}` (a fixed format tmux expands once, no client value in it,
+  so a new tab opens in the session's start folder as an attached client's would, not in Termote's own; not on
+  psmux); psmux (Windows, `tmuxIsPsmux`) has no `=` before an index and
   never matches a window name, so it gets `$N:i`/`=<TMUX_SESSION>:i`, `SelectTab` checks the
   window with `display-message` first (psmux's `select-window` exits 0 on a missing one), and
   the agent routes read and type into that window (`$N:i` from psmux's reply, so one window has

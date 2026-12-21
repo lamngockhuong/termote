@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -20,6 +21,18 @@ type dispatchFake struct {
 	shellOnly bool
 	// onNewTab runs once the new tab is there
 	onNewTab func()
+	// newTabCwd: the folder the new tab's pane first shows, the one asked
+	// for when empty
+	newTabCwd string
+	// tabDirs: the folders NewTaskTab was asked to open a tab in
+	tabDirs []string
+}
+
+// noTaskTabs is a dispatchFake whose backend opens no tab at a folder (as
+// psmux): the field hides NewTaskTab, so it is no taskMux.
+type noTaskTabs struct {
+	*dispatchFake
+	NewTaskTab struct{}
 }
 
 func (f *dispatchFake) CloseTab(_ context.Context, id, key string) error {
@@ -30,11 +43,25 @@ func (f *dispatchFake) CloseTab(_ context.Context, id, key string) error {
 }
 
 func (f *dispatchFake) NewTab(_ context.Context, group, name string) (string, error) {
+	return f.openTab(group, f.dir)
+}
+
+// NewTaskTab opens the same tab, its shell in dir, and records dir.
+func (f *dispatchFake) NewTaskTab(_ context.Context, group, name, dir string) (taskTab, error) {
+	f.mu.Lock()
+	f.tabDirs = append(f.tabDirs, dir)
+	f.mu.Unlock()
+	id, err := f.openTab(group, dir)
+	return taskTab{TabID: id, PaneID: shellStartPane, Target: shellStartPane}, err
+}
+
+// openTab opens tab t7 in group g, its pane in dir (newTabCwd when set).
+func (f *dispatchFake) openTab(group, dir string) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.newTabs = append(f.newTabs, group)
 	g := &f.snap.Groups[0]
-	p := Pane{ID: shellStartPane, Process: &ProcessInfo{Name: "claude", Cwd: f.dir}, Agent: &AgentInfo{Name: "claude", Status: "idle"}}
+	p := Pane{ID: shellStartPane, Process: &ProcessInfo{Name: "claude", Cwd: cmp.Or(f.newTabCwd, dir)}, Agent: &AgentInfo{Name: "claude", Status: "idle"}}
 	if f.shellOnly {
 		p.Process.Name, p.Agent = "zsh", nil
 	}
@@ -390,6 +417,101 @@ func TestDispatchTabNeedsOneFolder(t *testing.T) {
 	}
 	if _, err := a.dispatchTab(ctx, j, g2, askSelfClaim()); err == nil || len(f.newTabs) != 0 {
 		t.Errorf("err %v tabs %q", err, f.newTabs)
+	}
+}
+
+// setNewTabCwd moves the new tab's pane to dir.
+func setNewTabCwd(f *dispatchFake, dir string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for ti, tb := range f.snap.Groups[0].Tabs {
+		for pi, p := range tb.Panes {
+			if tb.ID == "t7" && p.ID == shellStartPane {
+				f.snap.Groups[0].Tabs[ti].Panes[pi].Process.Cwd = dir
+			}
+		}
+	}
+}
+
+// tmux shows a new pane in its own server's folder for a moment before the
+// shell's: the tab is waited for in the group's folder, not refused at the
+// first look.
+func TestDispatchTabWaitsForItsFolder(t *testing.T) {
+	ctx := context.Background()
+	a, f, j := dispatchStartTest(t)
+	f.newTabCwd = t.TempDir()
+	f.onNewTab = func() {
+		go func() {
+			time.Sleep(50 * time.Millisecond)
+			setNewTabCwd(f, f.dir)
+		}()
+	}
+	snap, _ := a.freshSnapshot(ctx)
+	g, ok := a.dispatchGroup(snap, j)
+	if !ok {
+		t.Fatal("no group for the job")
+	}
+	p, err := a.dispatchTab(ctx, j, g, askSelfClaim())
+	if err != nil || p.pane.ID != shellStartPane {
+		t.Fatalf("pane %q err %v", p.pane.ID, err)
+	}
+}
+
+// The tab is opened in the workspace's folder, not where the backend would
+// open it (tmux and Zellij: this server's own folder).
+func TestDispatchTabOpensInWorkspaceFolder(t *testing.T) {
+	ctx := context.Background()
+	a, f, j := dispatchStartTest(t)
+	snap, _ := a.freshSnapshot(ctx)
+	g, ok := a.dispatchGroup(snap, j)
+	if !ok {
+		t.Fatal("no group for the job")
+	}
+	if _, err := a.dispatchTab(ctx, j, g, askSelfClaim()); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.tabDirs) != 1 || f.tabDirs[0] != f.dir {
+		t.Errorf("tab dirs %q, want %q", f.tabDirs, f.dir)
+	}
+}
+
+// A backend that opens no tab at a folder gets a plain new tab, still
+// checked for the workspace's folder.
+func TestDispatchTabWithoutTaskTabs(t *testing.T) {
+	ctx := context.Background()
+	a, f, j := dispatchStartTest(t)
+	a.m = noTaskTabs{dispatchFake: f}
+	if _, ok := a.m.(taskMux); ok {
+		t.Fatal("noTaskTabs is a taskMux")
+	}
+	snap, _ := a.freshSnapshot(ctx)
+	g, ok := a.dispatchGroup(snap, j)
+	if !ok {
+		t.Fatal("no group for the job")
+	}
+	p, err := a.dispatchTab(ctx, j, g, askSelfClaim())
+	if err != nil || p.pane.ID != shellStartPane || len(f.newTabs) != 1 || len(f.tabDirs) != 0 {
+		t.Errorf("pane %q err %v tabs %q dirs %q", p.pane.ID, err, f.newTabs, f.tabDirs)
+	}
+}
+
+// A new tab that stays in another folder is refused once the wait ends.
+func TestDispatchTabInAnotherFolder(t *testing.T) {
+	ctx := context.Background()
+	a, f, j := dispatchStartTest(t)
+	f.newTabCwd = t.TempDir()
+	snap, _ := a.freshSnapshot(ctx)
+	g, ok := a.dispatchGroup(snap, j)
+	if !ok {
+		t.Fatal("no group for the job")
+	}
+	start := time.Now()
+	_, err := a.dispatchTab(ctx, j, g, askSelfClaim())
+	if err == nil || !strings.Contains(err.Error(), "another folder") {
+		t.Fatalf("err %v", err)
+	}
+	if time.Since(start) < dispatchPaneWait {
+		t.Errorf("refused after %v, before the wait (%v) ended", time.Since(start), dispatchPaneWait)
 	}
 }
 
