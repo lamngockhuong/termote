@@ -6,8 +6,12 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"slices"
+	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // POST /api/mux/panes/{id}/agent/interrupt ends the turn an agent is
@@ -192,7 +196,7 @@ func claudeReplyGrowing(ctx context.Context, wr agentWriter, s AgentSession, sc 
 	if s.Status != "working" || len(sc.lineless) == 0 {
 		return errAgentNoTurn
 	}
-	first := claudeWritingLineless(aboveRecap(sc.lineless))
+	first := claudeReplyLineless(aboveRecap(sc.lineless))
 	if first == "" {
 		return errAgentNoTurn
 	}
@@ -216,10 +220,95 @@ func claudeReplyGrowing(ctx context.Context, wr agentWriter, s AgentSession, sc 
 	case again.activity != nil || len(again.lineless) == 0:
 		return errAgentNoTurn
 	}
-	if next := claudeWritingLineless(aboveRecap(again.lineless)); next == "" || next == first {
+	if next := claudeReplyLineless(aboveRecap(again.lineless)); next == "" || !replyGrew(first, next) {
 		return errAgentNoTurn
 	}
 	return nil
+}
+
+// replyEndRunes is how much of a reply's end replyGrew compares.
+const replyEndRunes = 64
+
+// replyGrew says whether the reply next (the second capture) grew past
+// first: streaming adds text at the end. Only the text counts, never its
+// rows (replyText): a reply that only moved, rewrapped at another width (a
+// resized pane), scrolled, or cut to a shorter tail under a taller input
+// box, keeps its end, and a table redrawn with its cells wrapped otherwise
+// keeps its characters.
+func replyGrew(first, next string) bool {
+	a, b := replyText(first), replyText(next)
+	if len(b) > len(a) && slices.Equal(b[:len(a)], a) {
+		return true // text added after all of first, whatever it repeats
+	}
+	if sameEnd(a, b) {
+		return false
+	}
+	// A table at the end of both, redrawn at another width (a resized pane
+	// is the only thing that lays a table out again): no character added,
+	// its top rows maybe scrolled off, after text that ends the same. At
+	// the same width the table did not move, so a changed end is a row
+	// streamed.
+	headA, tableA := splitTrailingTable(first)
+	headB, tableB := splitTrailingTable(next)
+	if tableA == "" || tableB == "" || tableWidth(tableA) == tableWidth(tableB) {
+		return true
+	}
+	return !runesWithin(replyText(tableB), replyText(tableA)) || !sameEnd(replyText(headA), replyText(headB))
+}
+
+// sameEnd: a and b end with the same replyEndRunes runes, or the shorter
+// of them: a tail cut shorter still ends the same.
+func sameEnd(a, b []rune) bool {
+	n := min(len(a), len(b), replyEndRunes)
+	return slices.Equal(a[len(a)-n:], b[len(b)-n:])
+}
+
+// splitTrailingTable cuts s's last table off it: the rows at its end, blank
+// ones past over, that draw a table's cells or borders.
+func splitTrailingTable(s string) (head, table string) {
+	rows := strings.Split(strings.TrimRight(s, " \n"), "\n")
+	i := len(rows)
+	for i > 0 && strings.ContainsAny(rows[i-1], "│┃┌┐└┘├┤┬┴┼─━") {
+		i--
+	}
+	return strings.Join(rows[:i], "\n"), strings.Join(rows[i:], "\n")
+}
+
+// tableWidth is the width of a table's widest row.
+func tableWidth(table string) int {
+	w := 0
+	for row := range strings.SplitSeq(table, "\n") {
+		w = max(w, utf8.RuneCountInString(strings.TrimRight(row, " ")))
+	}
+	return w
+}
+
+// runesWithin says whether b holds no rune more times than a does.
+func runesWithin(b, a []rune) bool {
+	count := make(map[rune]int, len(a))
+	for _, r := range a {
+		count[r]++
+	}
+	for _, r := range b {
+		if count[r]--; count[r] < 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// replyText is s's runes without whitespace, box drawing (a table redrawn
+// at another width) or the "…" that marks a cut head.
+func replyText(s string) []rune {
+	s = strings.TrimPrefix(s, "…")
+	out := make([]rune, 0, len(s))
+	for _, r := range s {
+		if unicode.IsSpace(r) || (r >= 0x2500 && r <= 0x257F) {
+			continue
+		}
+		out = append(out, r)
+	}
+	return out
 }
 
 // interruptOpencode interrupts s through OpenCode's own service, which says
