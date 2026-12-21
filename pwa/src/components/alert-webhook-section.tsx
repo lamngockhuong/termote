@@ -225,7 +225,11 @@ export function AlertWebhookSection() {
           {isSaved && <LastFailure view={view} now={now} />}
           {isSaved && view.link && !view.reachableLink && (
             <p className="m-0 text-[12px] text-fg-muted">
-              {t('settings.alertWebhook.unreachable')}
+              {t(
+                view.hasLink === false
+                  ? 'settings.alertWebhook.noLink'
+                  : 'settings.alertWebhook.unreachable',
+              )}
             </p>
           )}
         </div>

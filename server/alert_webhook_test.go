@@ -228,7 +228,7 @@ func TestAlertWebhookOwnerChangesWithDestinationOnly(t *testing.T) {
 func TestAlertWebhookLinkBase(t *testing.T) {
 	a := newTestWebhook(t)
 	v := mustSave(t, a, webhookInput{Preset: presetNtfy, URL: "https://ntfy.sh/t"}, "", "http://127.0.0.1:7680")
-	if v.ReachableLink || a.cfg.LinkBase != "http://127.0.0.1:7680" {
+	if v.ReachableLink || !v.HasLink || a.cfg.LinkBase != "http://127.0.0.1:7680" {
 		t.Fatalf("loopback first: %+v %q", v, a.cfg.LinkBase)
 	}
 	v = mustSave(t, a, webhookInput{Preset: presetNtfy}, "", "https://box.tail1234.ts.net")
@@ -300,19 +300,19 @@ func TestAlertWebhookLinkBaseDesktopOrigin(t *testing.T) {
 	desktop := "http://" + desktopSocketHost
 	a := newTestWebhook(t)
 	v := mustSave(t, a, webhookInput{Preset: presetJSON, URL: "http://127.0.0.1:7799/alert"}, "", desktop)
-	if v.ReachableLink || a.cfg.LinkBase != "" {
+	if v.ReachableLink || v.HasLink || a.cfg.LinkBase != "" {
 		t.Fatalf("desktop origin first: %+v %q", v, a.cfg.LinkBase)
 	}
 	mustSave(t, a, webhookInput{Preset: presetJSON}, "", "https://box.tail1234.ts.net")
 	v = mustSave(t, a, webhookInput{Preset: presetJSON}, "", desktop)
-	if !v.ReachableLink || a.cfg.LinkBase != "https://box.tail1234.ts.net" {
+	if !v.ReachableLink || !v.HasLink || a.cfg.LinkBase != "https://box.tail1234.ts.net" {
 		t.Fatalf("desktop origin replaced a reachable link base: %+v %q", v, a.cfg.LinkBase)
 	}
 
 	// A base saved from the desktop app before: no link, not reachable, and
 	// a loopback origin replaces it.
 	a.cfg.LinkBase = desktop
-	if v := a.view(); v.ReachableLink {
+	if v := a.view(); v.ReachableLink || v.HasLink {
 		t.Fatalf("a saved desktop base reported reachable: %+v", v)
 	}
 	m := &webhookMessage{Kind: "blocked", GroupID: "g", TabID: "t", PaneID: "p"}

@@ -1284,6 +1284,8 @@ export default {
   'settings.alertWebhook.lastError': 'Last send failed: {error} ({ago})',
   'settings.alertWebhook.unreachable':
     'The links in the messages open on this computer only. Open Termote at its LAN or Tailscale address and save again.',
+  'settings.alertWebhook.noLink':
+    'The messages carry no link: it was saved from the desktop app, whose address opens nowhere else. Open Termote at its LAN or Tailscale address and save again.',
   'settings.alertWebhook.blocked': 'Needs you',
   'settings.alertWebhook.done': 'Finished turns',
   'settings.alertWebhook.jobReview': 'Job ready for review',

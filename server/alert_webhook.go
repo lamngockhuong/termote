@@ -147,7 +147,10 @@ type webhookView struct {
 	Link       bool          `json:"link"`
 	// ReachableLink: the links start with an address other devices can
 	// open (not loopback).
-	ReachableLink bool   `json:"reachableLink"`
+	ReachableLink bool `json:"reachableLink"`
+	// HasLink: the messages carry a link at all. A destination saved only
+	// from the desktop app has none.
+	HasLink       bool   `json:"hasLink"`
 	Lang          string `json:"lang,omitempty"`
 	LastSuccessAt string `json:"lastSuccessAt,omitempty"`
 	LastFailureAt string `json:"lastFailureAt,omitempty"`
@@ -367,6 +370,7 @@ func (a *alertWebhook) view() webhookView {
 		v.ChatID = c.ChatID
 	}
 	v.ReachableLink = c.LinkBase != "" && !linkBaseLoopback(c.LinkBase)
+	v.HasLink = c.LinkBase != "" && !linkBaseDesktop(c.LinkBase)
 	if !a.lastOK.IsZero() {
 		v.LastSuccessAt = a.lastOK.UTC().Format(time.RFC3339)
 	}
