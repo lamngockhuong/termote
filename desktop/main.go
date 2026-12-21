@@ -1825,6 +1825,14 @@ var onMainThread = application.InvokeSync
 // (before the app runs, once it does); a test replaces it.
 var onMainThreadAsync = application.InvokeAsync
 
+// onMainThreadErr runs fn on the main thread and returns its error; a test
+// replaces it.
+var onMainThreadErr = application.InvokeSyncWithError
+
+// newDBusNotifier connects to the session bus's notification daemon; a test
+// replaces it.
+var newDBusNotifier = core.NewDBusNotifier
+
 // toggleWeb turns the target's web port on or off, after the user agreed to
 // what changes. The page shows that it is checking until the question
 // appears, and that the server restarts until the change ended: each CLI
@@ -2296,7 +2304,7 @@ func (d *desktop) askSavePath(sender uint, name string) (string, error) {
 // message loop delivers a click on a toast.
 func (d *desktop) startNotifications() {
 	defer close(d.notifyStarted)
-	err := application.InvokeSyncWithError(func() error {
+	err := onMainThreadErr(func() error {
 		return d.notifier.ServiceStartup(context.Background(), application.ServiceOptions{})
 	})
 	if err != nil {
@@ -2325,7 +2333,7 @@ func (d *desktop) startNotifications() {
 	})
 	d.notifyOK.Store(true)
 	if runtime.GOOS == "linux" {
-		if n, err := core.NewDBusNotifier("Termote"); err == nil {
+		if n, err := newDBusNotifier("Termote"); err == nil {
 			n.OnAction = func(link, token, action string) {
 				switch action {
 				case "default":
@@ -2344,7 +2352,9 @@ func (d *desktop) startNotifications() {
 			log.Printf("notifications: no buttons (%v)", core.ErrKind(err))
 		}
 	}
-	d.registerCategories()
+	// Not registerCategories: it waits for notifyStarted, closed only
+	// once this returns.
+	d.registerCategoriesNow()
 	if runtime.GOOS == "darwin" {
 		if ok, err := d.notifier.RequestNotificationAuthorization(); err != nil || !ok {
 			log.Printf("notifications: not allowed (%v)", core.ErrKind(err))
@@ -2356,12 +2366,19 @@ func (d *desktop) startNotifications() {
 // page's language: macOS with its own code (buttons that need the computer
 // unlocked, a placeholder for the body on the lock screen), Windows
 // through Wails (the registry holds only these fixed words). Linux needs
-// none: DBusNotifier sends each notification's buttons.
+// none: DBusNotifier sends each notification's buttons. It waits until the
+// notifications started, and does nothing when they did not.
 func (d *desktop) registerCategories() {
 	<-d.notifyStarted
 	if !d.notifyOK.Load() {
 		return
 	}
+	d.registerCategoriesNow()
+}
+
+// registerCategoriesNow registers them without waiting: startNotifications
+// calls it once the service started.
+func (d *desktop) registerCategoriesNow() {
 	switch runtime.GOOS {
 	case "darwin":
 		d.categoriesOK.Store(core.RegisterNativeCategories(d.lang()))
@@ -2434,7 +2451,7 @@ func (d *desktop) notify(n core.Notification) error {
 	if d.toasts != nil {
 		err = d.toasts.run(send)
 	} else {
-		err = application.InvokeSyncWithError(send)
+		err = onMainThreadErr(send)
 	}
 	if err != nil {
 		d.warnNotify(err)
