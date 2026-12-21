@@ -141,3 +141,19 @@ func TestCleanVersion(t *testing.T) {
 		}
 	}
 }
+
+// A failed connection's step is failed; a second greeting changes nothing.
+func TestConnectStateFailedAndLinkedOnce(t *testing.T) {
+	s, _ := newTestConnectState()
+	seq := s.Begin("local", false)
+	s.Linked(seq, "2.50.0")
+	first := s.Snapshot().LinkAt
+	s.Linked(seq, "2.60.0")
+	if c := s.Snapshot(); c.LinkAt != first || c.Version != "2.50.0" {
+		t.Fatalf("%+v", c)
+	}
+	s.Finish(seq, errors.New("x"))
+	if c := s.Snapshot(); c.Step() != ConnectFailed || !c.Over() || c.Fail != FailOther {
+		t.Fatalf("%+v", c)
+	}
+}

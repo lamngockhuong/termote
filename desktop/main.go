@@ -981,14 +981,9 @@ func (d *desktop) refresh(b *core.Backend, seq uint64) bool {
 		return false
 	}
 	version := b.Link.Version()
-	var health struct {
-		Version string `json:"version"`
-		Backend string `json:"backend"`
-		Status  string `json:"status"`
-	}
-	if code, err := b.GetJSON(ctx, "/api/mux/health", &health); err == nil && code == 200 {
-		d.connect.Healthy(seq, health.Version, health.Backend, health.Status)
-		if v := core.CleanVersion(health.Version); v != "" {
+	if h, ok := readHealth(ctx, b); ok {
+		d.connect.Healthy(seq, h.Version, h.Backend, h.Status)
+		if v := core.CleanVersion(h.Version); v != "" {
 			version = v
 		}
 	}
@@ -1016,6 +1011,20 @@ func (d *desktop) refresh(b *core.Backend, seq uint64) bool {
 // readWebMode reads the target's web mode into the menu (refreshWeb); a
 // test replaces it.
 var readWebMode = func(d *desktop, ctx context.Context) { d.refreshWeb(ctx) }
+
+// serverHealth is what the startup page shows of /api/mux/health.
+type serverHealth struct {
+	Version string `json:"version"`
+	Backend string `json:"backend"`
+	Status  string `json:"status"`
+}
+
+// readHealth reads b's health, ok when it answered 200; a test replaces it.
+var readHealth = func(ctx context.Context, b *core.Backend) (serverHealth, bool) {
+	var h serverHealth
+	code, err := b.GetJSON(ctx, "/api/mux/health", &h)
+	return h, err == nil && code == http.StatusOK
+}
 
 // setMainURL sends the main window to url, when it is open; a test
 // replaces it.

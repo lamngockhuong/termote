@@ -24,6 +24,8 @@ func TestConnectPageSteps(t *testing.T) {
 			want: []string{"v2.50.0", "Running"}},
 		{name: "health", info: ConnectInfo{TargetID: wsl.ID, WSL: true, WSLAt: at, LinkAt: at, HealthAt: at, Backend: "tmux", Health: "ok"},
 			want: []string{"tmux", "Ready"}},
+		{name: "done without health", info: ConnectInfo{TargetID: wsl.ID, WSL: true, WSLAt: at, LinkAt: at, DoneAt: at},
+			want: []string{"Terminals", "Ready", "Open Termote"}, over: true},
 		{name: "done", info: ConnectInfo{TargetID: wsl.ID, WSL: true, WSLAt: at, LinkAt: at, HealthAt: at, DoneAt: at, Backend: "herdr"},
 			want: []string{"herdr", `href="/desktop/retry"`, "Open Termote"}, over: true},
 		{name: "failed", info: ConnectInfo{TargetID: wsl.ID, WSL: true, FailedAt: at, Fail: FailTimeout},

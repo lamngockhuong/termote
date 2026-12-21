@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/lamngockhuong/termote/desktop/internal/core"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // connectHarness replaces the link's check, the WSL probe and the main
@@ -24,9 +25,10 @@ type connectHarness struct {
 func newConnectHarness(t *testing.T, check func(context.Context, *core.Backend) (string, error)) *connectHarness {
 	t.Helper()
 	h := &connectHarness{testDesktop: newTestDesktop(t)}
-	origCheck, origProbe, origURL := linkCheck, probeWSL, setMainURL
-	t.Cleanup(func() { linkCheck, probeWSL, setMainURL = origCheck, origProbe, origURL })
+	origCheck, origProbe, origURL, origHealth := linkCheck, probeWSL, setMainURL, readHealth
+	t.Cleanup(func() { linkCheck, probeWSL, setMainURL, readHealth = origCheck, origProbe, origURL, origHealth })
 	linkCheck = check
+	readHealth = func(context.Context, *core.Backend) (serverHealth, bool) { return serverHealth{}, false }
 	probeWSL = func(context.Context, string) error { return errors.New("no WSL in tests") }
 	setMainURL = func(_ *desktop, url string) {
 		h.mu.Lock()
@@ -377,5 +379,163 @@ func TestHeldLinkGoesWithTheRetry(t *testing.T) {
 	}
 	if got := h.takeHeldLink(); got != "" {
 		t.Fatalf("taken twice: %q", got)
+	}
+}
+
+// waitOver waits until the current connection ended.
+func (h *connectHarness) waitOver(t *testing.T) core.ConnectInfo {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if c := h.connect.Snapshot(); c.Over() {
+			return c
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("not over: %+v", h.connect.Snapshot())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// The health's backend and status reach the startup page; a version that
+// is no version is dropped, the link's own kept.
+func TestRefreshRecordsTheHealth(t *testing.T) {
+	h := newStartingHarness(t, func(context.Context, *core.Backend) (string, error) { return "", nil })
+	readHealth = func(context.Context, *core.Backend) (serverHealth, bool) {
+		return serverHealth{Version: "<b>9</b>", Backend: "herdr", Status: "ok"}, true
+	}
+	h.backend = newReachableBackend(t, core.NativeTarget(""))
+	h.refreshAsync()
+	c := h.waitOver(t)
+	h.bg.Wait()
+	if c.Step() != core.ConnectDone || c.Backend != "herdr" || c.Health != "ok" || c.Version != "" || c.HealthAt.IsZero() {
+		t.Fatalf("%+v", c)
+	}
+	if info, tg := h.connectInfo(); info.Seq != c.Seq || tg.ID != h.backend.Target.ID {
+		t.Fatalf("connectInfo %+v %+v", info, tg)
+	}
+}
+
+// No target: the connection fails at once, and the startup page reads no
+// target.
+func TestCheckWithoutATarget(t *testing.T) {
+	h := newConnectHarness(t, func(context.Context, *core.Backend) (string, error) { return "", nil })
+	h.backend = nil
+	b, seq := h.beginConnect()
+	if b != nil || seq == 0 {
+		t.Fatalf("%v %d", b, seq)
+	}
+	if err := h.check(context.Background(), b, seq); err == nil {
+		t.Fatal("no error")
+	}
+	if c := h.connect.Snapshot(); c.Step() != core.ConnectFailed || c.Fail != core.FailOther {
+		t.Fatalf("%+v", c)
+	}
+	if _, tg := h.connectInfo(); tg.ID != "" {
+		t.Fatalf("target %+v", tg)
+	}
+}
+
+// An error that is no LinkError still tells the offline page why.
+func TestCheckKeepsAPlainErrorForTheOfflinePage(t *testing.T) {
+	h := newConnectHarness(t, func(context.Context, *core.Backend) (string, error) { return "", errors.New("pipe broke") })
+	h.backend = newReachableBackend(t, core.NativeTarget(""))
+	b, seq := h.beginConnect()
+	if err := h.check(context.Background(), b, seq); err == nil {
+		t.Fatal("no error")
+	}
+	if o := h.offlineInfo(); o.Message != "pipe broke" || o.Reached || o.Missing {
+		t.Fatalf("%+v", o)
+	}
+}
+
+// Once the link greeted, only the health's read is left: the startup page
+// does not show for it.
+func TestStartupPageSkippedOnceTheLinkGreeted(t *testing.T) {
+	h := newStartingHarness(t, func(context.Context, *core.Backend) (string, error) { return "2.50.0", nil })
+	release := make(chan struct{})
+	readHealth = func(context.Context, *core.Backend) (serverHealth, bool) {
+		<-release
+		return serverHealth{}, false
+	}
+	h.backend = newReachableBackend(t, core.NativeTarget(""))
+	h.refreshShowing()
+	time.Sleep(3 * startingDelay)
+	close(release)
+	h.waitOver(t)
+	h.bg.Wait()
+	if urls := h.sent(); len(urls) != 0 || h.wins.isStarting() {
+		t.Fatalf("sent %q", urls)
+	}
+}
+
+// The offline page stays: the startup page never replaces it.
+func TestStartupPageSkippedOnTheOfflinePage(t *testing.T) {
+	release := make(chan struct{})
+	h := newStartingHarness(t, func(context.Context, *core.Backend) (string, error) {
+		<-release
+		return "2.50.0", nil
+	})
+	h.backend = newReachableBackend(t, core.NativeTarget(""))
+	h.wins.setOffline(true)
+	h.refreshShowing()
+	time.Sleep(3 * startingDelay)
+	close(release)
+	h.waitOver(t)
+	h.bg.Wait()
+	for _, u := range h.sent() {
+		if u == startingPath {
+			t.Fatalf("sent %q", h.sent())
+		}
+	}
+}
+
+// A connection that is no longer the current one moves no window from the
+// startup page.
+func TestLeaveStartingOfAnOldConnection(t *testing.T) {
+	h := newConnectHarness(t, func(context.Context, *core.Backend) (string, error) { return "", nil })
+	_, old := h.beginConnect()
+	h.wins.setStarting(true)
+	h.beginConnect()
+	h.leaveStarting(old, "/")
+	if urls := h.sent(); len(urls) != 0 || !h.wins.isStarting() {
+		t.Fatalf("sent %q", urls)
+	}
+}
+
+// sendMain loads a held deep link instead of "/" when asked, and drops it
+// otherwise.
+func TestSendMainWithAHeldLink(t *testing.T) {
+	h := newConnectHarness(t, func(context.Context, *core.Backend) (string, error) { return "", nil })
+	link := "/?machine=0123456789abcdef#/s/a/b/c"
+	h.wins.setStarting(true)
+	if !h.holdLink(link) {
+		t.Fatal("not held")
+	}
+	h.sendMain("/", true)
+	h.wins.setStarting(true)
+	h.holdLink(link)
+	h.sendMain("/", false)
+	if urls := h.sent(); len(urls) != 2 || urls[0] != link || urls[1] != "/" || h.wins.isStarting() || h.takeHeldLink() != "" {
+		t.Fatalf("sent %q", urls)
+	}
+}
+
+// A health version that is a version replaces the link's, in the menu too.
+func TestRefreshTakesTheHealthsVersion(t *testing.T) {
+	h := newStartingHarness(t, func(context.Context, *core.Backend) (string, error) { return "", nil })
+	readHealth = func(context.Context, *core.Backend) (serverHealth, bool) {
+		return serverHealth{Version: "2.51.0", Backend: "tmux", Status: "ok"}, true
+	}
+	origMain := onMainThread
+	t.Cleanup(func() { onMainThread = origMain })
+	onMainThread = func(func()) {}
+	h.versionItem = application.NewMenuItem("")
+	h.backend = newReachableBackend(t, core.NativeTarget(""))
+	if !h.refreshNow() {
+		t.Fatal("not reached")
+	}
+	if c := h.connect.Snapshot(); c.Version != "2.51.0" || h.version != "2.51.0" || !strings.Contains(h.versionItem.Label(), "2.51.0") {
+		t.Fatalf("%+v %q %q", c, h.version, h.versionItem.Label())
 	}
 }

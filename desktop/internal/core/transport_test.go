@@ -383,3 +383,26 @@ func TestLinkKeepsOnlyAVersion(t *testing.T) {
 		t.Fatalf("version %q", v)
 	}
 }
+
+// Running is true only while a session runs: never for a nil link, nor
+// before the start or after Close.
+func TestLinkRunning(t *testing.T) {
+	var none *Link
+	if none.Running() {
+		t.Fatal("a nil link runs")
+	}
+	b := newFakeBackend(t, "serve")
+	if b.Link.Running() {
+		t.Fatal("running before the start")
+	}
+	if err := b.Link.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !b.Link.Running() {
+		t.Fatal("not running after Check")
+	}
+	b.Link.Close()
+	if b.Link.Running() {
+		t.Fatal("running after Close")
+	}
+}
