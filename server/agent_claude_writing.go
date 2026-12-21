@@ -32,6 +32,12 @@ import (
 // row is a paragraph's, two columns in, and no row is on a background (the
 // reader's message) or under a "⎿" (a tool's result, drawn from column 5:
 // "      1 abc", "     --flag20" in testdata/claude/screens).
+//
+// Claude Code 2.1.353 draws its working line only until the reply starts
+// streaming, then none until the line that ends the turn
+// (testdata/claude/screens/2.1.353-streaming-reply*): with no line on the
+// screen and the pane's status working, the block right over the input box
+// is read by the same rules.
 
 // claudeWritingMax bounds the text kept, its end: what is being written.
 const (
@@ -64,13 +70,26 @@ var (
 // that asked for it (agent/prompt?writing=1: the PWA's Chat view with
 // Settings → Chat → Show the reply being written on). Any other read
 // leaves it out, and nothing of it is read.
-func withWriting(r *http.Request, sc agentScreen) agentScreen {
-	if r.URL.Query().Get("writing") != "1" || sc.activity == nil || sc.activity.Background != "" || len(sc.workingAbove) == 0 {
+//
+// working: the pane's agent status says its turn works. Claude Code 2.1.353
+// draws no working line under a reply it streams (only the line that ends
+// the turn once it is over), so with no line on the screen the block right
+// over the input box is read the same way while the status says so; the
+// activity then carries only the text, no label of its own.
+func withWriting(r *http.Request, sc agentScreen, working bool) agentScreen {
+	if r.URL.Query().Get("writing") != "1" {
 		return sc
 	}
-	a := *sc.activity
-	a.Writing = claudeWriting(aboveRecap(sc.workingAbove))
-	sc.activity = &a
+	switch {
+	case sc.activity != nil && sc.activity.Background == "" && len(sc.workingAbove) > 0:
+		a := *sc.activity
+		a.Writing = claudeWriting(aboveRecap(sc.workingAbove))
+		sc.activity = &a
+	case sc.activity == nil && working && len(sc.lineless) > 0:
+		if w := claudeWritingLineless(aboveRecap(sc.lineless)); w != "" {
+			sc.activity = &AgentActivity{Writing: w}
+		}
+	}
 	return sc
 }
 
@@ -89,7 +108,22 @@ func claudeWriting(above []screenLine) string {
 	if i < 0 || !claudeActivityRe.MatchString(strings.TrimRight(above[i].text, " ")) {
 		return ""
 	}
-	end := i
+	return writingOver(above, i)
+}
+
+// claudeWritingLineless reads the reply block right over the input box, for
+// a screen with no working line (a turn streaming its reply, Claude Code
+// 2.1.353). Empty when the nearest block is not a reply: the line that ended
+// the turn, a tool call, the reader's own message, or nothing.
+func claudeWritingLineless(above []screenLine) string {
+	return writingOver(above, len(above))
+}
+
+// writingOver reads the reply block over row end of the rows above the
+// input box (the working line's, or their end when there is none): the
+// messages queued under it passed over, the block up to the row at column 0
+// that heads it, or its tail with the head scrolled off.
+func writingOver(above []screenLine, end int) string {
 	// The messages queued under the block: read over
 	if h := queueHintOver(above, end); h >= 0 {
 		if out, top := claudeQueueOver(above, h); len(out) > 0 {
@@ -100,7 +134,8 @@ func claudeWriting(above []screenLine) string {
 		}
 	}
 	// The block over it: indented rows up to the row at column 0 that heads it
-	for i = end - 1; i >= 0; i-- {
+	i := end - 1
+	for ; i >= 0; i-- {
 		if atColumnZero(above[i]) {
 			break
 		}

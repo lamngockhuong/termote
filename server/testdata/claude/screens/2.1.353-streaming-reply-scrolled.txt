@@ -1,0 +1,40 @@
+  Đầu thập niên 1960, tại MIT, Dan Murphy đã viết TECO (Text Editor and Corrector). TECO không có
+  giao diện đẹp mắt nhưng rất linh hoạt: lệnh là chuỗi ký tự ngắn, có thể ghép lại thành các chương
+  trình nhỏ. Cú pháp của nó khó đọc đến mức trở thành đề tài cười cợt, nhưng nhiều ý tưởng về soạn
+  thảo lập trình được thử nghiệm ngay trên TECO, và chính nó sẽ ảnh hưởng đến các công cụ sau này.
+
+  Năm 1971, Ken Thompson viết ed cho hệ điều hành Unix. Đây là một line editor tối giản, chạy trên
+  terminal không có màn hình đầy đủ. Lệnh g/re/p của ed, tìm các dòng khớp một biểu thức chính quy
+  rồi in ra, đã trở thành nền tảng cho grep, còn trình biên tập luồng sed cũng kế thừa tư duy này.
+  Ed cho thấy một công cụ nhỏ, có khả năng kết hợp, có thể đứng sau nhiều công cụ khác.
+
+  Bước ngoặt tiếp theo là màn hình hiển thị. Năm 1976, Bill Joy phát triển vi từ ex, một trình biên
+  tập dòng khác trên Unix, để người dùng thấy trực tiếp nội dung trên màn hình. vi dùng chế độ
+  (mode): chế độ lệnh để di chuyển và thao tác, chế độ chèn để gõ văn bản. Thiết kế này giúp người
+  dùng không phải rời tay khỏi hàng phím chính. Bram Moolenaar sau đó phát triển Vim từ vi, năm
+  1991, và Vim vẫn được dùng rộng rãi cho đến nay.
+
+  Cùng thời điểm đó, Richard Stallman viết Emacs tại phòng thí nghiệm AI của MIT, năm 1976, dựa trên
+  tập macro chạy trên TECO. Điểm đặc biệt của Emacs là khả năng mở rộng: phần lõi nhỏ, còn hầu hết
+  tính năng được viết bằng ngôn ngữ Lisp và có thể nạp, sửa khi đang chạy. Phiên bản GNU Emacs ra
+  đời năm 1985. Triết lý "trình soạn thảo là một môi trường lập trình" của Emacs đã ảnh hưởng đến
+  mọi công cụ sau này.
+
+  Song song với thế giới Unix và lập trình, một hướng khác phát triển cho văn bản thông thường. Tại
+  Xerox PARC, máy Alto (1973) đưa ra ý tưởng giao diện đồ họa và WYSIWYG, tức là hiển thị gần đúng
+  bản in. Phần mềm Bravo, với sự tham gia của Butler Lampson và Charles Simonyi, là một ví dụ. Trên
+  máy vi tính, Electric Pencil (1976) được xem là một trong những chương trình xử lý văn bản đầu
+  tiên, còn WordStar (1978) trên CP/M phổ biến rộng rãi. Microsoft Word ra mắt năm 1983 và trở thành
+  chuẩn mực của thể loại này.
+
+  Trên các hệ điều hành cá nhân, trình soạn thảo đơn giản vẫn có chỗ đứng riêng. Notepad xuất hiện
+  cùng Windows 1.0 năm 1985, không định dạng, không công cụ phức tạp, chỉ để sửa văn bản thuần.
+  TextEdit trên Mac cũng theo tinh thần tương tự. Sự phân tách này làm rõ hai nhu cầu: soạn văn bản
+
+[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────
+[38;5;248m❯ [39m
+[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;248m📁[39m [33m/home/user/proj[39m
+  [38;5;248m🤖[39m [36mHaiku 5.5[38;5;248m  [32m▰▰[2m[38;5;248m▱▱▱▱▱▱▱▱▱▱[0m[38;5;248m [32m19%[38;5;248m  ⌛ [32m5h 27% (1h46m)  wk 53% (2d3h)[39m
+  [38;5;248m--[39m [38;5;248mINSERT[39m [38;5;248m--[39m [38;5;220m⏵⏵[39m [38;5;220mauto[39m [38;5;220mmode[39m [38;5;220mon[38;5;248m (shift+tab[39m [38;5;248mto[39m [38;5;248mcycle)[39m
+

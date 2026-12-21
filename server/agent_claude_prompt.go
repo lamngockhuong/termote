@@ -244,6 +244,11 @@ type agentScreen struct {
 	// works, kept for the reply being written, which only a client that
 	// asks for it reads (withWriting, agent_claude_writing.go)
 	workingAbove []screenLine
+	// lineless: the rows over the input box when no activity is read from
+	// them nor from the mode row: Claude Code 2.1.353 draws no working line
+	// under a reply it streams, so a pane its status says works may be
+	// writing there (withWriting, agent_claude_writing.go)
+	lineless []screenLine
 }
 
 // AgentPrompt is a dialog the PWA shows as a card.
@@ -544,6 +549,8 @@ func boxAbove(lines []screenLine, b int) (agentScreen, bool) {
 			// mode row still names what the ended turn left running.
 			if bg := claudeFooterWork(lines[b+1:]); bg != "" {
 				sc.activity = &AgentActivity{Background: bg}
+			} else {
+				sc.lineless = lines[:p-1]
 			}
 		}
 		if sc.activity != nil && sc.activity.Background == "" {
