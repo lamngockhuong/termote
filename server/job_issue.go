@@ -364,9 +364,35 @@ func (p *ciPoller) issueRepo(ctx context.Context, dir string) (ghRepo, error) {
 }
 
 func (p *ciPoller) readIssueRepo(ctx context.Context, dir string) (ghRepo, error) {
+	_, repo, err := p.readIssueRemote(ctx, dir)
+	return repo, err
+}
+
+// issueRemote is the remote issueRepo reads dir's repository from, with
+// that repository, read now (never cached): where a trigger's base is
+// fetched into.
+func (p *ciPoller) issueRemote(ctx context.Context, dir string) (string, ghRepo, error) {
+	if jobDirTooWide(dir, p.a.home) {
+		return "", ghRepo{}, errNoRepo
+	}
+	name, repo, err := p.readIssueRemote(ctx, dir)
+	if err != nil {
+		if ctx.Err() != nil {
+			return "", ghRepo{}, ctx.Err()
+		}
+		return "", ghRepo{}, err
+	}
+	t := ciTarget{repo: repo, push: repo}
+	if err := p.checkHost(ctx, &t); err != nil {
+		return "", ghRepo{}, err
+	}
+	return name, t.repo, nil
+}
+
+func (p *ciPoller) readIssueRemote(ctx context.Context, dir string) (string, ghRepo, error) {
 	root, err := p.resolve(ctx, dir)
 	if err != nil || !root.IsRepo || jobDirTooWide(root.Root, p.a.home) {
-		return ghRepo{}, errNoRepo
+		return "", ghRepo{}, errNoRepo
 	}
 	git := func(args ...string) string {
 		out, _, err := p.git.output(ctx, gitCall{root: root.Root, safeDir: root.SafeDir, limit: 64 << 10}, args...)
@@ -381,13 +407,13 @@ func (p *ciPoller) readIssueRepo(ctx context.Context, dir string) (ghRepo, error
 		name = pickRemote(remotes, remotes[0])
 	}
 	if name == "" {
-		return ghRepo{}, errNoRepo
+		return "", ghRepo{}, errNoRepo
 	}
 	repo, ok := p.remoteRepo(ctx, git("remote", "get-url", name))
 	if !ok {
-		return ghRepo{}, errNoRepo
+		return "", ghRepo{}, errNoRepo
 	}
-	return repo, nil
+	return name, repo, nil
 }
 
 // workspaceRepo is the repository of workspace ws's folder (groupFolder),

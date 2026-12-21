@@ -17,7 +17,7 @@ import { answerQuestion, dismissQuestion } from '../hooks/use-jobs'
 import { type Ask, RequestError } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import { OVERVIEW_PLAN_HASH } from '../utils/deep-link'
-import { errorKey, serverErrorText } from '../utils/server-error'
+import { serverErrorText } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { statusAge } from './agent-card'
 import { ReviewAskFiles } from './review-ask-files'
@@ -58,14 +58,6 @@ interface Props {
   className?: string
 }
 
-// The note an answer or a dismissal leaves; reviewPost: an approved draft
-// review of a pull request trigger's job, which Termote posted on the pull
-// request ('posted'; one it could not post is a refusal, review_not_posted)
-interface Notice {
-  text: string
-  reviewPost?: string
-}
-
 // How long the note that an answer went out, or that a question was
 // dismissed, stays (ms)
 const NOTICE_MS = 8000
@@ -100,7 +92,8 @@ export function OverviewAsks({
   const titleId = useId()
   // What the last answer sent or dismissal says, kept a moment after its
   // ask is gone
-  const [notice, setNotice] = useState<Notice | null>(null)
+  // (an object: a second answer's same text still restarts its timer)
+  const [notice, setNotice] = useState<{ text: string } | null>(null)
   const [expanded, setExpanded] = useState(false)
   // The open asks' ids when the user hid them
   const [hiddenIds, setHiddenIds] = useState<ReadonlySet<string> | null>(null)
@@ -244,9 +237,7 @@ export function OverviewAsks({
                         ? onOpenPane
                         : undefined
                     }
-                    onDone={(text, reviewPost) =>
-                      setNotice({ text, reviewPost })
-                    }
+                    onDone={(text) => setNotice({ text })}
                   />
                 </li>
               ))}
@@ -276,11 +267,6 @@ export function OverviewAsks({
           {notice.text}
         </p>
       )}
-      {notice?.reviewPost === 'posted' && (
-        <p role="status" className="m-0 text-[12px] text-success">
-          {t('jobs.asks.review.posted')}
-        </p>
-      )}
     </section>
   )
 }
@@ -292,8 +278,7 @@ interface CardProps {
   onOpenJob?: (jobId: string) => void
   onOpenPane?: (paneId: string) => void
   // What the answer or the dismissal done says
-  // (reviewPost: an approved draft review, posted)
-  onDone: (notice: string, reviewPost?: string) => void
+  onDone: (notice: string) => void
 }
 
 function AskCard({
@@ -355,19 +340,8 @@ function AskCard({
           : r.queued
             ? t('jobs.asks.queued')
             : t('jobs.asks.sent'),
-        r.reviewPost,
       )
     } catch (err) {
-      if (err instanceof RequestError && err.code === 'review_not_posted') {
-        // An approved draft the server could not post: the question stays
-        // open to approve again
-        setProblem(
-          t('jobs.asks.review.notPosted', {
-            reason: t(errorKey(err.reason ?? '')),
-          }),
-        )
-        return
-      }
       if (err instanceof RequestError && err.code === 'review_files_changed') {
         // Not what was read: read the open file again, and name the
         // changed ones

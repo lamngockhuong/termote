@@ -1,6 +1,4 @@
-import { ShieldAlert } from 'lucide-react'
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
-import { agentLabel } from '../chat-agents'
 import {
   previewSchedule,
   REQUEST_TIMEOUT_MS,
@@ -17,12 +15,12 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
 import type { SessionGroup } from '../types/session'
-import { AGENT_MODES, agentModeInfo, agentModeOf } from '../utils/agent-modes'
+import { agentModeOf } from '../utils/agent-modes'
 import { workspaceName } from '../utils/jobs'
 import { scheduleTime } from '../utils/schedules'
 import { serverErrorText } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
-import { PreambleNote, schedulePreambleVia } from './preamble-note'
+import { isRunKind, RunConfigFields } from './run-config-fields'
 import { Button } from './ui/button'
 import { Sheet } from './ui/sheet'
 
@@ -49,8 +47,6 @@ interface Props {
   onClose: () => void
 }
 
-const KINDS: readonly StartAgentKind[] = ['claude', 'codex', 'opencode']
-
 // The server's own bounds (scheduleKeep, maxScheduleKeep)
 const DEFAULT_KEEP = 5
 const MAX_KEEP = 50
@@ -64,9 +60,6 @@ const LINE = `${FIELD} h-9 pointer-coarse:h-touch`
 const AREA = `${FIELD} min-h-24 py-2 font-term text-[13px]`
 const LABEL = 'text-sm text-fg-muted'
 const HINT = 'm-0 text-[12px] text-fg-muted'
-
-const isKind = (k: string): k is StartAgentKind =>
-  (KINDS as readonly string[]).includes(k)
 
 // This device's time zone, the default of a new schedule
 export function localTimezone(): string {
@@ -125,7 +118,7 @@ export function ScheduleEditSheet({
   const [changed, setChanged] = useState<Schedule | null>(null)
   const base = opened ?? proposal
   const run = base?.run
-  const startKind = run && isKind(run.kind) ? run.kind : 'claude'
+  const startKind = run && isRunKind(run.kind) ? run.kind : 'claude'
   const [title, setTitle] = useState(base?.title ?? '')
   const [workspace, setWorkspace] = useState(base?.workspace ?? '')
   const [cron, setCron] = useState(base?.cron ?? '')
@@ -218,7 +211,6 @@ export function ScheduleEditSheet({
     !!schedule &&
     !(schedule.workspace && named.some((g) => g.id === schedule.workspace))
 
-  const modeInfo = agentModeInfo(kind, mode)
   const lines = prompt.split('\n')
   const bang = lines.filter((l) => l.trimStart().startsWith('!')).length
 
@@ -418,113 +410,24 @@ export function ScheduleEditSheet({
             </pre>
           </div>
         )}
-        <div className="grid grid-cols-2 gap-2">
-          <div className="flex flex-col gap-1">
-            <label htmlFor={`${ids}-kind`} className={LABEL}>
-              {t('jobs.schedules.form.kindLabel')}
-            </label>
-            <select
-              id={`${ids}-kind`}
-              value={kind}
-              onChange={(e) => {
-                const k = e.target.value as StartAgentKind
-                setKind(k)
-                setMode(agentModeOf(k, mode))
-              }}
-              className={LINE}
-            >
-              {KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {agentLabel(k)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor={`${ids}-mode`} className={LABEL}>
-              {t('jobs.schedules.form.modeLabel')}
-            </label>
-            <select
-              id={`${ids}-mode`}
-              value={modeInfo.mode}
-              onChange={(e) => setMode(e.target.value)}
-              className={LINE}
-            >
-              {AGENT_MODES[kind].map((m) => (
-                <option key={m.mode} value={m.mode}>
-                  {t(m.label)}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-        {modeInfo.loosens && (
-          <p
-            role="status"
-            className="m-0 flex items-start gap-1.5 text-[12px] text-warning"
-          >
-            <ShieldAlert
-              size={14}
-              aria-hidden="true"
-              className="mt-px shrink-0"
-            />
-            <span>{t('jobs.run.loosens')}</span>
-          </p>
-        )}
-        {preamble && (
-          <div className="text-[12px]">
-            <PreambleNote
-              text={preamble.text}
-              v={preamble.v}
-              via={schedulePreambleVia(preamble.system, kind, prompt)}
-            />
-          </div>
-        )}
-        <div className="grid grid-cols-2 gap-2">
-          <div className="flex flex-col gap-1">
-            <label htmlFor={`${ids}-branch`} className={LABEL}>
-              {t('jobs.schedules.form.branchLabel')}
-            </label>
-            <input
-              id={`${ids}-branch`}
-              type="text"
-              value={branch}
-              autoComplete="off"
-              spellCheck={false}
-              aria-describedby={`${ids}-branch-hint`}
-              onChange={(e) => setBranch(e.target.value)}
-              className={`${LINE} font-term`}
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor={`${ids}-base`} className={LABEL}>
-              {t('jobs.schedules.form.baseLabel')}
-            </label>
-            <input
-              id={`${ids}-base`}
-              type="text"
-              value={baseRef}
-              autoComplete="off"
-              spellCheck={false}
-              disabled={!branch.trim()}
-              onChange={(e) => setBaseRef(e.target.value)}
-              className={`${LINE} font-term`}
-            />
-          </div>
-        </div>
-        <p id={`${ids}-branch-hint`} className={HINT}>
-          {t('jobs.schedules.form.branchHint')}
-        </p>
-        {branch.trim() && (
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={setup}
-              onChange={(e) => setSetup(e.target.checked)}
-            />
-            {t('jobs.schedules.form.setupLabel')}
-          </label>
-        )}
+        <RunConfigFields
+          ids={ids}
+          kind={kind}
+          onKind={(k) => {
+            setKind(k)
+            setMode(agentModeOf(k, mode))
+          }}
+          mode={mode}
+          onMode={setMode}
+          branch={branch}
+          onBranch={setBranch}
+          base={{ value: baseRef, onChange: setBaseRef }}
+          branchHint={t('jobs.schedules.form.branchHint')}
+          setup={setup}
+          onSetup={setSetup}
+          preamble={preamble}
+          prompt={prompt}
+        />
         <label htmlFor={`${ids}-keep`} className={LABEL}>
           {t('jobs.schedules.form.keepLabel')}
         </label>

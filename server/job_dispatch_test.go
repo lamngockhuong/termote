@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"os/exec"
 	"slices"
 	"strings"
 	"testing"
@@ -659,11 +660,46 @@ func TestDispatchWorktreeOpenFailed(t *testing.T) {
 	j := approvedJob(t, jt.agent.jobs, "a", "")
 	j.Run.Worktree = &jobRunTree{Branch: "fix"}
 	leaseJob(t, jt.agent.jobs, j.ID, jobLease{At: time.Now(), PID: self.PID, ProcStart: self.ProcStart, Step: leaseTaken})
-	if _, _, err := jt.agent.dispatchWorktree(context.Background(), j, Group{ID: "w1"}, self); !errors.Is(err, errWorktreeOpenFailed) {
+	if _, _, err := jt.agent.dispatchWorktree(context.Background(), j, Group{ID: "w1"}, "", self); !errors.Is(err, errWorktreeOpenFailed) {
 		t.Fatalf("err %v", err)
 	}
 	l := jt.stored(j.ID).Dispatch.Lease
 	if wm.opened != 1 || l == nil || !l.TreeMade || l.Tree != tree || l.Step != leaseWorktree {
 		t.Errorf("opened %d lease %+v", wm.opened, l)
+	}
+}
+
+// A trigger job's checkout left because its workspace did not open still
+// loses its upstream: the user may push from it later.
+func TestDispatchWorktreeOpenFailedUntracks(t *testing.T) {
+	jt := newJobsTest(t)
+	jt.agent.dispatch = newDispatcher(jt.dir)
+	jt.f.caps = &Caps{Worktrees: true}
+	ct := newCITest(t, "main", "origin", "https://github.com/o/r.git")
+	rr := newTestRoots()
+	jt.agent.files = &filesAPI{git: rr.git, roots: rr}
+	branch := "review-pr1-r1-abcdef"
+	for _, kv := range [][2]string{{"remote", "origin"}, {"merge", "refs/heads/main"}} {
+		if err := exec.Command("git", "-C", ct.repo, "config", "branch."+branch+"."+kv[0], kv[1]).Run(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	jt.agent.wm = &openFailWM{fakeWorktreeMux: fakeWorktreeMux{list: WorktreeList{Worktrees: []Worktree{
+		{Path: ct.repo, Branch: "main"},
+		{Path: t.TempDir(), Branch: branch, Linked: true},
+	}}}}
+	jt.agent.worktreeSlot = newWorktreeSlot()
+	self := askSelfClaim()
+	j := approvedJob(t, jt.agent.jobs, "a", "")
+	j.CreatedBy, j.Repo = prTriggerSource+":t1", ct.repo
+	j.Run.Worktree = &jobRunTree{Branch: branch}
+	leaseJob(t, jt.agent.jobs, j.ID, jobLease{At: time.Now(), PID: self.PID, ProcStart: self.ProcStart, Step: leaseTaken})
+	if _, _, err := jt.agent.dispatchWorktree(context.Background(), j, Group{ID: "w1"}, "origin/main", self); !errors.Is(err, errWorktreeOpenFailed) {
+		t.Fatalf("err %v", err)
+	}
+	for _, key := range []string{"remote", "merge"} {
+		if out, err := exec.Command("git", "-C", ct.repo, "config", "--get", "branch."+branch+"."+key).Output(); err == nil {
+			t.Errorf("%s still %q", key, out)
+		}
 	}
 }

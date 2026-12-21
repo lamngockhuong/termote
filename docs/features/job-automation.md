@@ -28,8 +28,8 @@ ledger itself is in [orchestrator-jobs.md](orchestrator-jobs.md), questions abou
 | `termote agents schedule list [--json]`, `schedule propose <json\|->`              | Orchestrator agent, user    | Reads schedules, proposes one (`server/cli_agents_schedule.go:40`, `:94`)       |
 | The overview's Plan, section Schedules                                             | User, full client           | Create, change, turn on/off, run or skip a missed run, apply a proposal         |
 | `/api/mux/schedules*`, `/api/mux/schedule-preview`, `/api/mux/schedule-proposals*` | The PWA, the CLI            | `server/schedule_routes.go:26-33`                                               |
-| The overview's Plan, section Pull request reviews                                  | User, full client           | Create, change, turn on/off, remove; the pull requests that got a job           |
-| `/api/mux/pr-triggers*`                                                            | The PWA                     | `server/pr_trigger_routes.go:28`                                                |
+| The overview's Plan, section Pull request triggers                                 | User, full client           | Create, change, turn on/off, remove; the pull requests that got a job           |
+| `/api/mux/pr-triggers*`                                                            | The PWA                     | `server/pr_trigger_routes.go:36-39`                                             |
 
 ## Behaviour
 
@@ -37,9 +37,9 @@ ledger itself is in [orchestrator-jobs.md](orchestrator-jobs.md), questions abou
 
 A run names the agent's kind, its permission mode (empty is the kind's default), the worktree to make
 (a branch and its base) and whether the workspace's worktree setup runs in it
-(`server/job_run.go:30-51`). Anyone with the write role proposes or clears one, only while the job
-waits for its first agent (`server/job_run.go:209-227`); a request never carries an approval
-(`server/job_run.go:156-207`). The CLI merges the flags with the job's current run, and changing the
+(`server/job_run.go:31-49`). Anyone with the write role proposes or clears one, only while the job
+waits for its first agent (`server/job_run.go:183-226`); a request never carries an approval
+(`server/job_run.go:151-198`). The CLI merges the flags with the job's current run, and changing the
 kind drops the mode (`server/cli_agents_job_run.go:35`).
 
 ### Approving
@@ -47,10 +47,10 @@ kind drops the mode (`server/cli_agents_job_run.go:35`).
 The PWA shows what an approval covers: agent and mode, worktree, the start of the prompt (the issue's
 sentence first) with every line starting with `!` marked, and, for a mode that loosens the agent's
 permissions, a warning that a worktree is no boundary (`pwa/src/components/job-run-section.tsx`).
-Approve sends the digest the server gave (`server/job_run.go:238-265`), which covers the repository,
-issue, prompt, kind, mode, worktree, setup and `postReview`; a change made meanwhile is refused with
-`run_changed`, and any later change leaves the job unapproved (`server/job_run.go:387-469`). An
-approval is refused while the job could not run on its own here (`server/job_run.go:359-386`): no
+Approve sends the digest the server gave (`server/job_run.go:223-250`), which covers the repository,
+issue, prompt, kind, mode, worktree and setup; a change made meanwhile is refused with
+`run_changed`, and any later change leaves the job unapproved (`server/job_run.go:377-461`). An
+approval is refused while the job could not run on its own here (`server/job_run.go:349-376`): no
 repository, a worktree bound to the job outside its run, a job of another Termote's orchestrator, an empty, too long or shell prompt, or a backend
 that cannot start the kind unattended (`server/job_dispatch_gate.go:120-139`).
 
@@ -69,21 +69,21 @@ It stays closed when the machine cannot be measured, and says why it waits
 
 Every 15 seconds the dispatcher reads the panes, settles unfinished starts, sends prompts still due,
 and, with the gate open and a minute since its last start, takes the first ready approved job in the
-ledger's order (`server/job_dispatch.go:335-377`). The start runs beside the rounds. A start is a lease written before its first step
-(`server/job_dispatch.go:468-497`): it makes the job's worktree (and runs its setup), opens a tab in
+ledger's order (`server/job_dispatch.go:332-374`). The start runs beside the rounds. A start is a lease written before its first step
+(`server/job_dispatch.go:465-494`): it makes the job's worktree (and runs its setup), opens a tab in
 the workspace's folder without focusing it (`newTabIn`: a backend's `NewTaskTab`; psmux a plain new tab;
-any tab is waited for until its pane shows that folder, and refused when it still shows another at the end), starts the agent without a prompt (`server/job_dispatch.go:619-685`, `server/agent_start.go:419`),
-then gives the job its agent (`server/job_dispatch.go:561-587`). A trust or folder dialog is left to
+any tab is waited for until its pane shows that folder, and refused when it still shows another at the end), starts the agent without a prompt (`server/job_dispatch.go:616-674`, `server/agent_start.go:419`),
+then gives the job its agent (`server/job_dispatch.go:558-584`). A trust or folder dialog is left to
 the user; closing it stops the job until the user's Try again, with no failure counted and no push
-(`server/job_dispatch.go:516-554`). The prompt is typed once the agent is at rest, and only while the run is still approved
-(`server/job_dispatch.go:1117-1165`); a prompt typed whose record failed is recorded later and never
-typed twice, and one whose agent left first is dropped (`server/job_dispatch.go:1169`). While a start
+(`server/job_dispatch.go:513-554`). The prompt is typed once the agent is at rest, and only while the run is still approved
+(`server/job_dispatch.go:1145-1202`); a prompt typed whose record failed is recorded later and never
+typed twice, and one whose agent left first is dropped (`server/job_dispatch.go:1197`). While a start
 is under way, `start --job` and changes to the job are refused with `job_dispatching`
 (`server/job_deps.go:130-146`); a `start --job` of the user's in turn keeps the dispatcher off the job
-until its agent is bound (`server/agent_start.go:331`, `server/job_dispatch.go:275`). Both check the
+until its agent is bound (`server/agent_start.go:331`, `server/job_dispatch.go:272`). Both check the
 job again right before the line is typed, so a job ended meanwhile starts nothing. The lease records
 the process of the agent it launched, and a lease settled after a restart binds only that agent
-(`server/job_dispatch.go:134`, `server/job_dispatch.go:1075`).
+(`server/job_dispatch.go:131`, `server/job_dispatch.go:1106`).
 
 Termote also gives the agent a short fixed note of its own, the preamble (`server/job_preamble.go:87`): no
 one is at the screen, so it asks its questions with `termote agents ask add --job <id>`, and when that
@@ -100,16 +100,16 @@ is not sent (`prompt_too_long`): approvals and schedules keep the prompt short e
 
 ### Failures and retry
 
-A failed start removes the tab and the worktree it made (`server/job_dispatch.go:891-1019`). The tab
+A failed start removes the tab and the worktree it made (`server/job_dispatch.go:904-1056`). The tab
 is closed only through its pane, by the tab's key, so a tab the user opened since is never closed.
 When an agent runs in the pane (a slow start, a dialog), nothing is removed: the start waits for it.
 A tab that fails to close keeps the lease for the next round; a worktree git refuses to remove is left
 for the user and stops the job, with a push, and so does a tab whose pane can no longer be told from
-another (`tab_left`, `server/job_dispatch.go:960`). A lease waits on a dialog only once the agent was
+another (`tab_left`, `server/job_dispatch.go:1039`). A lease waits on a dialog only once the agent was
 seen blocked; one waiting on its session, or on a failed write, is never read as a closed dialog.
 Ending a job waits for a start already past its last check to type its line (`server/job_routes.go:374`).
 A start the server's stop cut short, or whose process died or is older than 5 minutes, is settled at
-the next round (`server/job_dispatch.go:1020-1059`). After 3 failures in a row the job waits for the
+the next round (`server/job_dispatch.go:1051-1096`). After 3 failures in a row the job waits for the
 user's Try again, and a push and the alert webhook say so (`server/job_dispatch.go:53`,
 `server/push_watch.go:217`, `server/alert_webhook.go:95-96`).
 Marking the job done, failed or abandoned ends a start waiting on a dialog; its tab and agent are left
@@ -120,10 +120,10 @@ to the user (`server/job_routes.go:385`).
 When a job's agent is gone while an answer to one of its questions waits to be typed, the dispatcher
 resumes the agent's session in a new tab of its worktree's workspace (the job's workspace, in its
 repository's checkout, for a run without a worktree) with the approved mode, only
-for the agent it bound itself, of the run's kind (`server/job_dispatch.go:423-439`,
-`server/job_dispatch.go:1218-1302`). Where the kind or the backend cannot resume, the job goes back
+for the agent it bound itself, of the run's kind (`server/job_dispatch.go:420-439`,
+`server/job_dispatch.go:1246-1339`). Where the kind or the backend cannot resume, the job goes back
 to To do with a note and keeps its worktree, so it is not started again until the user decides
-(`server/job_dispatch.go:1303-1320`).
+(`server/job_dispatch.go:1331-1357`).
 
 ## Schedules
 
@@ -131,7 +131,7 @@ A schedule adds a job to the ledger on a cron expression, and the dispatcher sta
 job (`server/schedule_runner.go:1-21`). It keeps a title, a five-field cron expression, an IANA time zone,
 its repository (the main checkout, read by the server from the workspace the user picked, never shown to a
 client), the prompt, the run (kind, mode, worktree branch and base, setup), how many of its jobs to keep
-(5) and whether it is on (`server/schedule_store.go:85-111`).
+(5) and whether it is on (`server/schedule_store.go:86-112`).
 
 ### Cron expressions
 
@@ -143,15 +143,15 @@ starts, a time the clock skips runs right after the jump, as cron does: 02:30 in
 daylight time, never before the time set. The skipped times of that day all fall on that one instant,
 so they run once together, with a run due at 03:00 itself: `*/15 2 * * *` runs once at 03:00, not four
 times. On the day it ends, a time the clock passes twice runs once (`server/cron_expr.go`, `cronWallTime`). The form
-previews the next five runs (`GET /api/mux/schedule-preview`, `server/schedule_routes.go:469`).
+previews the next five runs (`GET /api/mux/schedule-preview`, `server/schedule_routes.go:471`).
 
 ### Making and approving
 
 Saving a schedule in the PWA approves it: only a browser signed in to this server does
-(`server/schedule_routes.go:156`, `:275`). The approval names a digest of the rule `schedule-v1`, the title
-and the job it makes (`server/job_run.go:269`), so a change to its title, prompt, repository or run leaves
+(`server/schedule_routes.go:158`, `:277`). The approval names a digest of the rule `schedule-v1`, the title
+and the job it makes (`server/job_run.go:254`), so a change to its title, prompt, repository or run leaves
 its waiting jobs unapproved (a new time or time zone does not), and the dispatcher derives each job again from the schedule as it is before it starts it
-(`server/job_run.go:277`, `server/job_run.go:308-330`). Each run's job is titled `<title> <yyyy-mm-dd hh:mm>`
+(`server/job_run.go:262`, `server/job_run.go:294-316`). Each run's job is titled `<title> <yyyy-mm-dd hh:mm>`
 in the schedule's zone; the prompt is the schedule's. Only a schedule with a worktree branch makes a
 worktree, on branch `<branch>-<yyyymmdd-hhmm>`; one without works in the workspace's checkout.
 An agent proposes one with `termote agents schedule propose`; the proposal waits 7 days in the Plan, where
@@ -165,7 +165,7 @@ Every 30 seconds the loop compares the wall clock with each schedule's next run 
 - A run due no more than 2 minutes ago is recorded first (`pendingFire`, with the job's id), then its job is
   made, then the run is recorded as the last one; a server that stopped in between makes that same job
   when it starts again, never a second one (`server/schedule_runner.go:200`, `:309`,
-  `server/job_run.go:338`).
+  `server/job_run.go:328`).
 - It runs in a workspace open on the schedule's repository, the main checkout's first
   (`server/schedule_runner.go:154`). With none open it waits within the 2 minutes, then the run is missed
   as `repo_closed`; it never runs in another repository. A run recorded before a restart waits the same
@@ -175,7 +175,7 @@ Every 30 seconds the loop compares the wall clock with each schedule's next run 
 - A run found later than 2 minutes (the machine slept, the server was off) makes no job: it is recorded
   as missed (so are the runs before one still on time, which runs), folded with the missed runs before it (their count, the latest time), pushed and sent to the
   alert webhook without the prompt (`server/schedule_runner.go:246`). The Plan shows a banner with Run now
-  and Skip; Run now makes one job for the latest missed run (`server/schedule_routes.go:375`). Both name
+  and Skip; Run now makes one job for the latest missed run (`server/schedule_routes.go:377`). Both name
   the missed run the banner showed: one folded with a newer miss meanwhile is refused, and the Plan reads
   it again.
 - A schedule turned off makes nothing; turned on again, or given another time, it owes no run from before.
@@ -185,95 +185,137 @@ Every 30 seconds the loop compares the wall clock with each schedule's next run 
 The Plan lists each schedule's jobs and points out the finished ones past the newest Keep, for the user to
 clean up: open the job, then remove its worktree from the workspace's worktrees in the PWA (the
 dispatcher started it, so `job finish --remove-worktree` from an agent's pane refuses it); nothing is
-removed on its own (`server/schedule_routes.go:98`).
+removed on its own (`server/schedule_routes.go:96`).
 
 ## Pull request triggers
 
-A trigger watches the open pull requests of one repository and adds a review job for each new one opened by
-an author it names; when the author pushes again, it adds another round (`server/pr_trigger.go:14-37`). The
-dispatcher starts the review like any approved job; the trigger never starts an agent itself.
+A trigger is an event source that makes jobs from a template, as a schedule makes them from a cron
+expression: it watches the open pull requests of one repository, and for each new one opened by an author it
+names into its base branch it adds a job from its template; when the author pushes again, it adds another round
+(`server/pr_trigger.go:14-37`). The dispatcher starts the job like any approved job; the trigger never starts
+an agent itself, and Termote posts nothing on the pull request.
 
 ### Making one
 
 The trigger keeps a title, its repository (read from the workspace the user picked, as a schedule's), the
-authors, whether drafts count (off), whether a new head is reviewed again (on), how long the head must stay
-quiet before that (10 minutes), how many rounds at most (5), the prompt and the run: the agent's kind and
-mode, never `bypass`, and what becomes of the review, `draft` or `post` (`server/pr_trigger_store.go:62`,
-`:243`). It makes no branch and runs no worktree setup. Authors are typed as GitHub logins; the server reads
-each one's numeric id when the trigger is saved and matches pull requests by that id only, so a login someone
-else takes later never matches (`server/pr_trigger_routes.go:211`). A bot counts only when named. Saving
-approves the trigger, as a schedule (`server/pr_trigger_routes.go:112`); removing an author leaves that
-author's jobs still to do unapproved (`server/pr_trigger_store.go:160`). The form warns, whatever the mode,
-that the agent runs the author's code when it runs a test or a build, and that comments from people outside
-the team reach the agent when it reads the pull request with `gh`.
+authors, the base branch, whether drafts count (off), whether a new head makes another round (on), how long the
+head must stay quiet before that (10 minutes), how many rounds at most (5), and the template: the prompt and the
+run, as a schedule's (the agent's kind and mode, a worktree branch and whether it runs the workspace's setup)
+(`server/pr_trigger_store.go:70`, `:290`). The mode is never `bypass`, nor OpenCode's `auto`, which approves
+whatever its config does not deny: the agent reads other people's text (`server/pr_trigger_store.go:308`,
+checked again at each start, `server/job_run.go:397`). The setup is off unless the form asks for it, since it may
+copy secrets such as a `.env` file where the agent reads that text. The base is required; the form offers the
+GitHub repository's default branch, read with gh (`GET /api/mux/pr-triggers/default-base`,
+`server/pr_trigger_routes.go:419`); a worktree's base, when given, must be the trigger's. Authors are typed as
+GitHub logins; the server reads each one's numeric id when the trigger is saved and matches pull requests by that
+id only, so a login someone else takes later never matches (`server/pr_trigger_routes.go:248`). A bot counts only
+when named. Saving approves the trigger, as a schedule (`server/pr_trigger_routes.go:152`); removing an author
+leaves that author's jobs still to do unapproved (`server/pr_trigger_store.go:217`). Changing the base forgets
+the pull requests read so far, and only those opened after the change count. The form warns, whatever the mode,
+that the agent reads the pull request and its comments, which people outside the team can write; that it runs
+the author's code when what it runs checks out the pull request or runs a test or a build; that the setup may
+copy secrets; and to name only authors the user trusts.
+
+### Prompt variables
+
+The prompt may name the pull request's values, filled in by the server for each job
+(`server/pr_trigger_vars.go:109`):
+
+| Variable   | Value                                         |
+| ---------- | --------------------------------------------- |
+| `{pr}`     | its number                                    |
+| `{head}`   | its head commit, 40 hex                       |
+| `{head7}`  | the same, its first 7                         |
+| `{repo}`   | its repository, `owner/name`                  |
+| `{base}`   | the branch it goes into (the trigger's base)  |
+| `{author}` | its author's login                            |
+| `{round}`  | the round: 1, then 2 and on after new commits |
+| `{url}`    | `https://<host>/<owner>/<name>/pull/<n>`      |
+
+`{{` and `}}` write a brace. A name the list does not have, or a lone brace, is refused when the trigger is
+saved (`pr_trigger_placeholder`, `server/pr_trigger_vars.go:98`), and the form says so as it is typed. The
+prompt filled with the longest value of each variable must still fit with the preamble (`prompt_too_long`).
+Every value comes from the pull request's numbers, commit, base and author only, never its title, description or
+a comment, and is checked before its round is recorded (`prRunValuesOK`, `server/pr_trigger_vars.go:143`): a
+pull request with a value that does not check (a login, a branch name or a commit of an unexpected form) makes
+no job and is logged once. Each job is titled `<title> · PR #<n>`, `<title> · PR #<n> (round k)` after the
+first, and its worktree branch, when the template names one, ends in `-pr<n>-r<round>-<job6>` (the first 6
+characters of the job's id), so a pull request opened again or two triggers of one branch never make the same
+name (`server/pr_trigger_vars.go:153`, `:172`).
 
 ### Rounds
 
 Every 30 seconds the loop reads, for each trigger whose turn came, the repository's open pull requests through
-`gh api` (every 2 minutes, longer with many triggers, so their regular reads aim at half of gh's hourly
-budget, `server/pr_trigger.go:97`; a save, or a round the server ended before it started, has only that trigger
-read once sooner, and gh's own budget still bounds every read). It keeps only numbers, commits, the draft flag and the author's id: never a title,
-a description or a comment (`server/pr_trigger_gh.go:22-27`). A pull request opened after the trigger was saved
-by one of its authors gets a job titled `Review #<n>` (`server/pr_trigger.go:298`); the round is marked made
-only once its job follows the pull request (`server/pr_trigger.go:350`). Its head moved since its
-last round gets `Review #<n> (round k)` once the head was quiet for the trigger's minutes, the round before is
-over (its job in review or finished, or its agent at rest: gone, or idle with nothing left in the background),
-and fewer than the maximum rounds ran. A pull request turned back to a draft, with drafts left out, starts none
-of its waiting rounds as the trigger last read it (one turned a draft since starts): that job is ended before it
-starts and the same round made again once it is ready. A job waits
-for a workspace open on the repository; a server stopped in between makes the same job when it starts again
-(`server/pr_trigger.go:350`). A pull request no longer open is forgotten; when the list is cut at 100, only
-those newer than its oldest are known closed, and at most 200 are kept (`server/pr_trigger.go:268`).
+`gh api` (every 2 minutes, longer with many triggers, so their regular reads aim at half of gh's hourly budget,
+`server/pr_trigger.go:128`; a save has only that trigger read once sooner, and gh's own budget still bounds
+every read). It keeps only numbers, commits, the base branch, the draft flag and the author's id and login
+(`server/pr_trigger_gh.go:23`). A pull request opened after the trigger was saved by one of its authors into its
+base makes a job, the `opened` event; one into another base is left out, logged once
+(`server/pr_trigger.go:476`). The round is marked made only once its job follows the pull request
+(`server/pr_trigger.go:569`). Its head moved since its last round makes the `head` event, round k, once the head
+was quiet for the trigger's minutes, the round before is over (its job in review or finished, or its agent at
+rest: gone, or idle with nothing left in the background), and fewer than the maximum rounds ran. A job waits for
+a workspace open on the repository; a server stopped in between makes the same job when it starts again.
 
-### The review
+A job still waiting to start that the trigger no longer approves (the trigger changed or turned off, its pull
+request closed) is ended, `abandoned`, and its round is over: the next head makes the next round
+(`server/pr_trigger.go:215`). A pull request turned back to a draft, with drafts left out, holds its waiting job
+instead, while the rest of its approval holds: unapproved while it is a draft, it starts once the pull request
+is ready (`server/pr_trigger.go:234`). A pull request moved to another base ends its waiting job the same way. One ready again at another head
+than its waiting job's (pushed while a draft) ends that job instead, and the new head makes the next round once
+quiet, even with further rounds turned off. A round whose job was not made yet (no workspace open) when the
+head moves is never made at the old head: once quiet, the new head makes that same round with a new job.
+A pull request no longer open is forgotten; when the list is cut at 100, only those newer than its oldest are
+known closed, and at most 200 are kept (`server/pr_trigger.go:444`).
 
-The job's prompt is the trigger's, then sentences of the server's own naming the pull request by number,
-repository and commit (`server/pr_trigger_store.go:336`). The dispatcher fetches the pull request over https
-with gh's credential only, checks the commit is the one the trigger saw (otherwise the job is abandoned and the
-same round is made again at the new head once it is quiet), and checks it out detached in a worktree of its own under
-`~/.termote/pr-worktrees/<repo>/pr-<n>-<head12>-<job>`, without the agents' config files of the pull request (`.claude/`, `.codex/`,
-`.opencode/`, `.mcp.json`, `opencode.json`), its agents' instructions (`CLAUDE.md`, `AGENTS.md`, `.agents/`) and
-environment files (`.env`, `.env.*`), without the files the user's shell hooks read (direnv's `.envrc`, mise's
-and asdf's `.tool-versions`, `mise.toml` and `.mise/`, `.nvmrc`, `.python-version` and the other version files,
-`.venv/`), and without the workspace's setup, so no `.env` of the main checkout is there
-(`server/job_dispatch_pr.go:60`, `server/pr_worktree.go:16-38`, `prLeftOutPath`, `server/pr_fetch.go`). The
-pane's shell opens in that folder before the agent runs, so a hook finds none of those files there; a hook that
-reads or runs another file of the repository is not covered. The approval is checked again right before the
-agent starts: a trigger turned off or changed during the fetch starts no agent, and what the start made is
-undone. The agent then starts as for any job, and a trust dialog waits for the user.
+### Where it runs
 
-### Posting the review
+As a schedule's job: in a tab of the workspace, or in a worktree of its own when the template names a branch.
+That worktree is made from the trigger's base, fetched first: the dispatcher fetches
+`+refs/heads/<base>:refs/remotes/<remote>/<base>` from `https://<host>/<owner>/<name>.git` with gh's credential
+only (no tags, no submodules, no `FETCH_HEAD`), into the remote the server reads the repository's GitHub
+repository from (`upstream`, then `origin`, then the only one), and makes the worktree from `refs/remotes/<remote>/<base>`, its
+branch left with no upstream, whatever happened to the start (git made the branch and failed its checkout,
+the workspace did not open, the server stopped midway), so a plain `git push` or `git pull` never goes to the
+base
+(`server/base_fetch.go:76`, `:221`, `server/job_dispatch.go:703`, `:963`). It refuses a repository whose own git config
+sets `http.*` options or rewrites the URL (`base_fetch_config`), and one whose GitHub repository is no longer the
+one the job was approved for. The pull request's own code is never fetched or checked out by Termote: what the
+agent runs does that, if anything.
 
-With `post`, the agent posts the review itself with the user's `gh`. With `draft`, it writes
-`TERMOTE_REVIEW.md` in its worktree and asks the user to review that file; approving it in a browser signed in
-to this server posts the file, as it was when asked, as a comment on the pull request: never an approval, a
-request for changes or a merge (`server/pr_review_post.go:50`). The answer is recorded only once the review is
-posted: when it could not be (gh not signed in, its budget used up), the question stays open with the reason,
-to approve again.
+### Older triggers
+
+A trigger of the review kind an earlier build made (its run with `postReview`) is dropped when `schedules.json`
+is read, logged once, and the Plan shows a note until the user dismisses it (`DELETE
+/api/mux/pr-triggers/legacy`, kept as `legacyTriggersDropped` in the file, so it is gone on every device,
+`server/schedule_store.go:262`). Its jobs that never started are ended, `abandoned`; one that started stays as
+it is (`server/pr_trigger.go:256`). An open review of one whose approval posted its draft
+(`TERMOTE_REVIEW.md`) is closed as dismissed by Termote, with an event on the job: approving it would post
+nothing now, and the file stays in the worktree. A worktree under `~/.termote/pr-worktrees` it left is never
+removed or torn down by Termote: remove it by hand ([worktrees.md](worktrees.md)).
 
 ### Cleaning up
 
-Finishing the job with its worktree removed removes the review's worktree when it still holds the pull
-request's commit with no change but `TERMOTE_REVIEW.md` and the agent's own files among those the checkout left
-out (a folder git shows whole, `.config/`, is read file by file); on Windows the removal waits until no file of
-it is open. No teardown command runs there (`server/job_dispatch_pr.go:235`, `:254`).
+As a schedule's jobs: the Plan lists the trigger's jobs; finishing one removes its worktree only after the
+user's yes, as any job's.
 
 ## Permissions
 
-| Action                     | Who                                                                                      |
-| -------------------------- | ---------------------------------------------------------------------------------------- |
-| Propose or clear a run     | Any client with the write role, the CLI, an orchestrator agent                           |
-| Approve, try again         | A browser signed in to this server or a full paired device (`canGrant`); never a machine |
-| Read Automation's settings | A full client of this server                                                             |
-| Change them                | Same as approving                                                                        |
-| Create, change a schedule  | Same as approving; an agent only proposes                                                |
-| Run a missed run           | Same as approving                                                                        |
-| Skip a missed run, remove  | Any client with the write role                                                           |
-| Read schedules             | A full client of this server, the CLI                                                    |
-| Create, change a trigger   | Same as approving                                                                        |
-| Remove a trigger           | Any client with the write role                                                           |
-| Read triggers              | A full client of this server                                                             |
-| Post a draft review        | Same as approving: the Approve of its review ask                                         |
+| Action                        | Who                                                                                      |
+| ----------------------------- | ---------------------------------------------------------------------------------------- |
+| Propose or clear a run        | Any client with the write role, the CLI, an orchestrator agent                           |
+| Approve, try again            | A browser signed in to this server or a full paired device (`canGrant`); never a machine |
+| Read Automation's settings    | A full client of this server                                                             |
+| Change them                   | Same as approving                                                                        |
+| Create, change a schedule     | Same as approving; an agent only proposes                                                |
+| Run a missed run              | Same as approving                                                                        |
+| Skip a missed run, remove     | Any client with the write role                                                           |
+| Read schedules                | A full client of this server, the CLI                                                    |
+| Create, change a trigger      | Same as approving                                                                        |
+| Remove a trigger              | Any client with the write role                                                           |
+| Read triggers                 | A full client of this server                                                             |
+| Read a trigger's default base | A full client of this server                                                             |
+| Dismiss the dropped note      | Any client with the write role                                                           |
 
 ## Data touched
 
@@ -282,13 +324,13 @@ to send) (`server/job_store.go`). `dispatch.json` in the jobs dir: Automation's 
 (`server/job_dispatch_gate.go:91-113`). Audit lines: `job_run_approve`, `job_run_retry`,
 `dispatch_config`, `job_dispatched`, `agent_start ... by=dispatcher`, `job_prompt_sent`,
 `job_resumed`, `job_dispatch_failed`, `job_back_to_todo`. `schedules.json` in the jobs dir: the
-schedules and the agents' proposals (`server/schedule_store.go:270`); audit lines `schedule_created`,
+schedules and the agents' proposals (`server/schedule_store.go:298`); audit lines `schedule_created`,
 `schedule_updated`, `schedule_removed`, `schedule_fired`, `schedule_missed`, `schedule_skipped`,
 `schedule_missed_run`, `schedule_missed_skip`, `schedule_proposed`, `schedule_proposal_dismissed`.
 The pull request triggers are in `schedules.json` too (format 2 once there is one); audit lines
-`pr_trigger_created`, `pr_trigger_updated`, `pr_trigger_removed`, `pr_trigger_job`, `pr_worktree_made`,
-`pr_review_posted`. A review's worktree is under `~/.termote/pr-worktrees/<repo>/pr-<n>-<head12>-<job>`; the ref
-the pull request is fetched into, `refs/termote/pr/<n>`, is removed once the worktree is made.
+`pr_trigger_created`, `pr_trigger_updated`, `pr_trigger_removed`, `pr_trigger_job`,
+`pr_triggers_legacy_dismissed`, and `legacyTriggersDropped` once triggers of the older review kind were dropped.
+A trigger's job with a worktree fetches its base into `refs/remotes/<remote>/<base>` of the main checkout.
 
 ## Known limits
 
@@ -307,12 +349,17 @@ the pull request is fetched into, `refs/termote/pr/<n>`, is removed once the wor
 - A schedule's prompt is the same for every run; nothing of the run (its date) is added to it.
 - A pull request trigger reads the newest 100 open pull requests, and at most 5 new ones get a job per
   read. A repository whose own git config (or its worktree's) sets `http.*`, a proxy for GitHub's URL or
-  rewrites that URL is not fetched
-  (`pr_fetch_config`).
-- A review runs the author's code as soon as the agent runs a test or a build, with the user's rights.
-- A review job still waiting ends when its trigger is changed, turned off or its pull request closes; the
-  trigger makes the round again under the new approval (not for a closed pull request).
-- A review never runs in bypass, nor in OpenCode's auto mode, which approves whatever its config does not deny.
-- Going back to a Termote from before pull request triggers: once a trigger is saved, `schedules.json` is
-  format 2, which an older server reads as newer: it changes nothing and runs none of the schedules either.
-  Remove every trigger first, on this version (the file goes back to format 1), then go back.
+  rewrites that URL gets no base fetched (`base_fetch_config`): its trigger's jobs with a worktree fail to
+  start.
+- The pull request is other people's text: what it says can steer the agent. A prompt whose skill checks out
+  the pull request, or runs its tests or a build, runs the author's code with the user's rights; the
+  worktree setup, when turned on, may put secrets where that code runs.
+- A trigger's job still waiting ends when its trigger is changed, turned off or its pull request closes; its
+  round is over, and only a new head makes the next one.
+- A trigger's job never runs in bypass, nor in OpenCode's auto mode, which approves whatever its config does
+  not deny. Codex's default sandbox cannot reach Termote, so a Codex job asks nothing: read its last turn.
+- Going back to a Termote from before pull request triggers: once a trigger is saved, or while the note
+  about dropped triggers of the older kind is shown, `schedules.json` is format 2, which an older server
+  reads as newer: it changes nothing and runs none of the schedules either. Remove every trigger and
+  dismiss that note first, on this version (the file goes back to format 1), then go back. Going back to a
+  build with the older review triggers drops this version's triggers there in turn.

@@ -75,7 +75,7 @@ reason `option`, so such a dialog is never answered (`server/agent_delegate_rule
   answer is 200 (`server/job_grants.go:126-145`).
 - Every grant of a job ends when the job gets another agent or is finished, logged with reason
   `agent_changed` or `job_finished` (`server/job_routes.go:380-395`, `server/job_routes.go:404-408`,
-  `server/job_routes.go:444-471`, `server/job_finish.go:767-787` for `job finish`), and when an unfinished job is removed (`job_removed`,
+  `server/job_routes.go:444-471`, `server/job_finish.go:758-778` for `job finish`), and when an unfinished job is removed (`job_removed`,
   `server/job_routes.go:292`).
 - A grant is in force only while not revoked, the job unfinished, the job's agent the one it was
   pinned to, a bash prefix still accepted by the rules, and before it expires

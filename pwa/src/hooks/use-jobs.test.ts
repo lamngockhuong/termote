@@ -693,19 +693,6 @@ describe('useJobs', () => {
     })
     await act(() => answerQuestion(bare, { choice: 2 }).then(() => {}))
     expect(result.current.asks).toEqual([{ ...bare, state: 'answered' }])
-    // An approved draft review says whether Termote posted it
-    api.answerAsk.mockResolvedValueOnce({
-      queued: false,
-      recorded: true,
-      reviewPost: 'ci_failed',
-    })
-    await act(async () => {
-      expect(await answerQuestion(bare, { choice: 1 })).toEqual({
-        queued: false,
-        delivered: true,
-        reviewPost: 'ci_failed',
-      })
-    })
   })
 })
 

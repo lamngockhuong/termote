@@ -3,6 +3,8 @@ import { setCurrentMachineForTest } from '../utils/api-base'
 import {
   createPRTrigger,
   deletePRTrigger,
+  dismissLegacyPRTriggers,
+  fetchPRTriggerDefaultBase,
   fetchPRTriggers,
   type PRTriggerInput,
   RequestError,
@@ -51,12 +53,13 @@ const INPUT: PRTriggerInput = {
   title: 'Team reviews',
   workspace: '$1',
   authors: ['alice', '@bob'],
+  base: 'main',
   drafts: false,
   rereview: true,
   quietMinutes: 10,
   maxRounds: 5,
   prompt: 'Review it',
-  run: { kind: 'claude', postReview: 'draft' },
+  run: { kind: 'claude', branch: 'review', base: 'main', setup: 'none' },
 }
 
 describe('pull request trigger requests', () => {
@@ -77,6 +80,12 @@ describe('pull request trigger requests', () => {
       ],
       readOnly: true,
       canGrant: true,
+      legacyDropped: true,
+      preamble: {
+        text: 'No one is at the screen.',
+        v: 1,
+        system: ['claude', 3],
+      },
     })
     expect(await fetchPRTriggers()).toEqual({
       triggers: [
@@ -86,6 +95,8 @@ describe('pull request trigger requests', () => {
       ],
       readOnly: true,
       canGrant: true,
+      legacyDropped: true,
+      preamble: { text: 'No one is at the screen.', v: 1, system: ['claude'] },
     })
     expect(sent[0]).toMatchObject({
       url: '/api/mux/pr-triggers',
@@ -101,6 +112,8 @@ describe('pull request trigger requests', () => {
         triggers: [],
         readOnly: false,
         canGrant: false,
+        legacyDropped: false,
+        preamble: undefined,
       })
       mockFetch({ code: 'schedules_unavailable', error: 'x' }, 503)
       await expect(fetchPRTriggers()).rejects.toMatchObject({
@@ -152,5 +165,28 @@ describe('pull request trigger requests', () => {
     await expect(deletePRTrigger('r1', 'u0')).rejects.toBeInstanceOf(
       RequestError,
     )
+  })
+
+  it("reads a workspace's default base, and dismisses the dropped triggers' note", async () => {
+    let sent = mockFetch({ base: 'trunk' })
+    expect(await fetchPRTriggerDefaultBase('$1')).toBe('trunk')
+    expect(sent[0]).toMatchObject({
+      url: '/api/mux/pr-triggers/default-base?workspace=%241',
+      method: 'GET',
+    })
+    mockFetch({ base: 3 })
+    expect(await fetchPRTriggerDefaultBase('$1')).toBe('')
+    mockFetch({ code: 'gh_missing', error: 'x' }, 503)
+    await expect(fetchPRTriggerDefaultBase('$1')).rejects.toMatchObject({
+      code: 'gh_missing',
+    })
+    sent = mockFetch({ ok: true })
+    await dismissLegacyPRTriggers()
+    expect(sent[0]).toEqual({
+      url: '/api/mux/pr-triggers/legacy',
+      method: 'DELETE',
+      type: 'application/json',
+      body: undefined,
+    })
   })
 })

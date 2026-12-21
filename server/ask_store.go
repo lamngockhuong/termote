@@ -129,8 +129,9 @@ type ask struct {
 	// Choice: the 1-based choice an answer from the PWA picked.
 	Choice int `json:"choice,omitempty"`
 	// AnsweredBy: pwa (the user, through the server: an answer or a
-	// dismissal) or agent (the orchestrator closed it: the user answered
-	// somewhere else).
+	// dismissal), agent (the orchestrator closed it: the user answered
+	// somewhere else) or termote (retired by the server: what it asked no
+	// longer exists, retireAsk).
 	AnsweredBy string `json:"answeredBy,omitempty"`
 	// Reported: wait --mine told the orchestrator of an answer or a
 	// dismissal from the PWA.
@@ -505,6 +506,20 @@ func (s *jobStore) dismissAsk(id, updated, via string) (ask, error) {
 		q.State, q.Answer, q.Choice, q.AnsweredBy, q.Reported = askDismissed, "", 0, "pwa", false
 		q.Note, q.AnsweredVia = "", via
 		q.pendDelivery()
+		return nil
+	})
+}
+
+// retireAsk closes open ask id as dismissed by Termote itself, nothing
+// typed to its agent and nothing to report: what it asked for no longer
+// exists. errNoChange when it is not open.
+func (s *jobStore) retireAsk(id string) (ask, error) {
+	return s.changeAsk(id, "", func(q *ask) error {
+		if q.State != askOpen {
+			return errNoChange
+		}
+		q.State, q.Answer, q.Choice, q.AnsweredBy, q.Reported = askDismissed, "", 0, "termote", true
+		q.Note, q.AnsweredVia = "", ""
 		return nil
 	})
 }

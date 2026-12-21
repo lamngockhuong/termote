@@ -5,11 +5,13 @@ import {
   Plus,
   ShieldAlert,
   Trash2,
+  X,
 } from 'lucide-react'
 import { useId, useState } from 'react'
 import { agentLabel } from '../chat-agents'
 import type { PRTrigger, PRTriggerPR } from '../hooks/use-mux-api'
 import {
+  dismissLegacyTriggers,
   enablePRTrigger,
   removePRTrigger,
   usePRTriggers,
@@ -40,9 +42,10 @@ interface Props {
 const NOTE = 'm-0 flex items-start gap-1.5 text-[12px]'
 
 // The Plan's pull request triggers: this server's own, each reading the
-// open pull requests of a repository's GitHub repository and adding a
-// review job for each new one opened by an author it takes, and another
-// round when new commits come, which the dispatcher then starts. Only a
+// open pull requests of a repository's GitHub repository and adding a job
+// from its template for each new one into its base opened by an author it
+// takes, and another round when new commits come, which the dispatcher then
+// starts. Only a
 // browser signed in to this server saves one (saving approves it).
 export function OverviewPRTriggers({
   groups,
@@ -173,14 +176,20 @@ export function OverviewPRTriggers({
               })}
             </span>
             <span className="text-[12px] text-fg-muted">
+              {t('jobs.prTriggers.base', { base: visibleUnsafe(tr.base) })}
+              {' · '}
               {t('jobs.run.summary', {
                 kind: agentLabel(tr.run.kind),
                 mode: visibleUnsafe(mode),
               })}
-              {' · '}
-              {tr.run.postReview === 'post'
-                ? t('jobs.prTriggers.postAgent')
-                : t('jobs.prTriggers.postDraft')}
+              {tr.run.branch && (
+                <>
+                  {' · '}
+                  <span className="break-all font-term text-[11px]">
+                    {visibleUnsafe(tr.run.branch)}
+                  </span>
+                </>
+              )}
             </span>
           </div>
           <Switch
@@ -292,6 +301,35 @@ export function OverviewPRTriggers({
         )}
       </div>
       {readFailed}
+      {store.legacyDropped && (
+        <div
+          role="status"
+          className="flex items-start gap-1.5 rounded-control border border-warning/40 bg-warning/5 px-2.5 py-2 text-[12px] text-fg"
+        >
+          <CircleAlert
+            size={14}
+            aria-hidden="true"
+            className="mt-px shrink-0 text-warning"
+          />
+          <span className="flex-1">{t('jobs.prTriggers.legacyDropped')}</span>
+          {canWrite && (
+            <IconButton
+              size="sm"
+              disabled={busy !== null}
+              onClick={() => void act('legacy', dismissLegacyTriggers)}
+              aria-label={t('jobs.prTriggers.legacyDismiss')}
+              title={t('jobs.prTriggers.legacyDismiss')}
+            >
+              <X size={14} aria-hidden="true" />
+            </IconButton>
+          )}
+        </div>
+      )}
+      {problem?.id === 'legacy' && (
+        <p role="alert" className="m-0 text-[12px] text-danger">
+          {problem.text}
+        </p>
+      )}
       {store.readOnly && (
         <p className="m-0 text-[12px] text-fg-muted">
           {t('jobs.prTriggers.readOnly')}
@@ -318,6 +356,7 @@ export function OverviewPRTriggers({
           named={named}
           canGrant={store.canGrant}
           readOnly={store.readOnly}
+          preamble={store.preamble}
           onClose={() => setEditing(undefined)}
         />
       )}

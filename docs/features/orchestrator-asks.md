@@ -46,15 +46,15 @@ is [orchestrator-jobs](orchestrator-jobs.md), and the rest of the CLI is
   pane's activity key and agent as the asker, never a value from the request
   (`server/ask_routes.go:161-170`, `server/ask_routes.go:191-196`).
 - `--text` is required (`-` reads it from stdin); up to 6 `--choice` values may be given
-  (`server/cli_agents_ask.go:75-96`, `server/ask_store.go:394-412`).
+  (`server/cli_agents_ask.go:75-96`, `server/ask_store.go:395-413`).
 - `--job <id>` ties the question to a job: it must be an unfinished job this same pane made or started,
   or one whose recorded agent is the agent running in this pane (`jobAgent.same`), checked under the
   ledger lock (`server/ask_store.go`, `addAsk`). `--job <machine>::<id>` names a job of
   one of this server's machines: the CLI checks that this pane made or started it there and that it is
   still unfinished on the machine (`server/cli_agents_ask.go:130-155`), and the server checks its own
-  index again (`server/ask_store.go:202-208`).
+  index again (`server/ask_store.go:203-209`).
 - The new question gets the next id `Q<n>`, past every id the file already holds, so an id is never given
-  twice (`server/ask_store.go:226-232`). `ask add` prints only the id, or the whole question with
+  twice (`server/ask_store.go:227-233`). `ask add` prints only the id, or the whole question with
   `--json` (`server/cli_agents_ask.go:120-124`). Each add is audited with the question id, pane and
   caller pid, never the text (`server/ask_routes.go:201-203`).
 - After a `/clear` or a resume in the same pane, every add, close and list that names the pane hands
@@ -154,7 +154,7 @@ is [orchestrator-jobs](orchestrator-jobs.md), and the rest of the CLI is
   (`server/ask_routes.go:35-58`, `server/ask_routes.go:376-381`).
 - An answer or a dismissal carries the question's `updated` time; a question changed since is
   `ask_conflict`, one already closed is `ask_closed`, both with the question as it is now
-  (`server/ask_store.go:300-329`).
+  (`server/ask_store.go:301-330`).
 
 ### Effect on jobs
 
@@ -183,7 +183,7 @@ repin to a new agent makes it `pending` again (`server/ask_store.go`, `finishDel
 
 | Role                                          | May                                                                                    | May not                                                                                                                                                                                                                |
 | --------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Orchestrator (CLI, local socket)              | Add, list, close, mark reported                                                        | Act on another pane's question (`server/ask_store.go:257-263`). No CLI command answers or dismisses, but the routes do not refuse the local socket for a question that is not a review; its answer says `over the CLI` |
+| Orchestrator (CLI, local socket)              | Add, list, close, mark reported                                                        | Act on another pane's question (`server/ask_store.go:258-264`). No CLI command answers or dismisses, but the routes do not refuse the local socket for a question that is not a review; its answer says `over the CLI` |
 | The agent a job was given to (local socket)   | Add questions and reviews about that job                                               | Ask about another job; answer, dismiss or close an open review (`review_ask_user_only`)                                                                                                                                |
 | Any process of the user over the local socket | The same as the orchestrator, naming its pane                                          | Not refused by process id (`server/ask_routes.go:201-202`)                                                                                                                                                             |
 | Full device in the PWA                        | Read every question, answer, dismiss; read a review's files                            | Add or close (`server/ask_routes.go:140-150`, 403 `socket_only`); answer a review without being signed in (`review_ask_user_only`)                                                                                     |
@@ -194,11 +194,11 @@ repin to a new agent makes it `pending` again (`server/ask_store.go`, `finishDel
 
 | Rule                                                                                                                       | Code                                       |
 | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| Text 1 to 500 characters, line breaks kept; control and bidi characters removed (`server/ask_store.go:375-385`)            | `ask_invalid`                              |
-| Up to 6 choices, each one line of 1 to 80 characters, no two the same (`server/ask_store.go:392-412`)                      | `ask_invalid`                              |
-| Answer at most 2 KB, not empty (`server/ask_store.go:414-422`, `server/ask_routes.go:407-410`)                             | `ask_invalid`                              |
-| 20 open questions per orchestrator, 200 in the file; answered ones make room, oldest first (`server/ask_store.go:190-225`) | `too_many_asks`                            |
-| Body at most 8 KB (`server/ask_store.go:43-44`, `server/ask_routes.go:554-566`)                                            | `too_large`                                |
+| Text 1 to 500 characters, line breaks kept; control and bidi characters removed (`server/ask_store.go:376-386`)            | `ask_invalid`                              |
+| Up to 6 choices, each one line of 1 to 80 characters, no two the same (`server/ask_store.go:393-413`)                      | `ask_invalid`                              |
+| Answer at most 2 KB, not empty (`server/ask_store.go:415-423`, `server/ask_routes.go:407-410`)                             | `ask_invalid`                              |
+| 20 open questions per orchestrator, 200 in the file; answered ones make room, oldest first (`server/ask_store.go:191-226`) | `too_many_asks`                            |
+| Body at most 8 KB (`server/ask_store.go:43-44`, `server/ask_routes.go:537-549`)                                            | `too_large`                                |
 | Id must match `Q<n>` (`server/ask_store.go:47`)                                                                            | `ask_not_found`                            |
 | Asking agent no longer in its pane (`server/ask_routes.go:29-33`)                                                          | `ask_no_agent`                             |
 | Answered or dismissed already / changed since read / send in flight                                                        | `ask_closed` / `ask_conflict` / `ask_busy` |
@@ -218,17 +218,17 @@ repin to a new agent makes it `pending` again (`server/ask_store.go`, `finishDel
 - Pruning on every write: questions unchanged for 30 days go; once every job of an orchestrator is
   finished, its answered and dismissed questions go (except an unreported answer from the PWA) and its open
   questions about a job; an open question about no job, or about a machine's job, stays
-  (`server/ask_store.go:125-164`, `server/job_store.go:53`, `server/job_store.go:476-479`).
+  (`server/ask_store.go:125-165`, `server/job_store.go:53`, `server/job_store.go:476-479`).
 - Audit lines `ask_added` (with `kind` and the number of `files` for a review), `ask_closed`,
   `ask_answered`, `ask_dismissed`, `ask_delivered`, `ask_undeliverable`, `job_agent_rebound`, never the
   text
-  (`server/ask_routes.go:203`, `server/ask_routes.go:312`, `server/ask_routes.go:420`,
-  `server/ask_routes.go:486`).
+  (`server/ask_routes.go:234`, `server/ask_routes.go:357`, `server/ask_routes.go:479`,
+  `server/ask_routes.go:577`).
 
 ## Known limits
 
 - An agent of the same kind that later runs at a reused pane address takes over the open questions
-  (`server/ask_store.go:350-353`).
+  (`server/ask_store.go:351-354`).
 - Delivery is at least once: a server that stops between the paste and its record types the answer
   again; the agent is told to ignore a repeat of the same `Qn`.
 - A machine's review is answered from another Termote without its files: the file route is not
@@ -246,8 +246,8 @@ repin to a new agent makes it `pending` again (`server/ask_store.go`, `finishDel
   so? Who answers: Lam Ngoc Khuong.
 - A question dismissed because its machine was removed records `answeredBy: server`
   (`server/remote_jobs.go:140`), which `wait --mine` never reports (it reports only `pwa`,
-  `server/cli_agents_ask.go:291`; `markAskReported` refuses any other, `server/ask_store.go:333-336`).
+  `server/cli_agents_ask.go:291`; `markAskReported` refuses any other, `server/ask_store.go:334-337`).
   Yet `ask list --all` labels it "dismissed in the PWA" (`server/cli_agents_ask.go:225-226`), `ask close`
   prints "was dismissed in the PWA: the user chose not to answer it" (`server/cli_agents_ask.go:265-268`),
-  and once its orchestrator's jobs are all finished it is pruned (`server/ask_store.go:157-160`). Is the
+  and once its orchestrator's jobs are all finished it is pruned (`server/ask_store.go:158-161`). Is the
   orchestrator meant to learn of it, and should those messages name the server? Who answers: Lam Ngoc Khuong.

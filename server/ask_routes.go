@@ -469,32 +469,15 @@ func (a *agentAPI) handleAskAnswer(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// A pull request trigger's draft, approved: the server posts it first,
-	// and records the answer only once it is posted, so a failure leaves
-	// the question open to approve again.
-	posted := ""
-	if q.Kind == askReview && choice == 1 {
-		if posted = a.postDraftReview(r.Context(), r, q); posted != "" && posted != reviewPosted {
-			writeJobError(w, newReviewNotPosted(posted))
-			return
-		}
-	}
 	saved, err := a.jobs.answerAsk(id, in.Updated, answer, choice, note, askVia(r))
 	if err != nil {
-		if posted != "" {
-			log.Printf("ask %s: the review was posted, its answer not recorded: %v", id, err)
-		}
 		writeJobError(w, err)
 		return
 	}
 	by, via := askWho(r)
 	// Never the answer's text
 	auditf("ask_answered", "ask", id, "by", by, "via", via)
-	var extra map[string]any
-	if posted != "" {
-		extra = map[string]any{"reviewPost": posted}
-	}
-	a.answerDeliveredWith(w, r, saved, extra)
+	a.answerDeliveredWith(w, r, saved, nil)
 }
 
 // answerDelivered tries to deliver the answer or dismissal just recorded

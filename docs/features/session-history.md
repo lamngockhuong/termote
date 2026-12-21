@@ -102,7 +102,7 @@ line), [files-and-changes](files-and-changes.md) (the pane root, files a session
   the conversation, and **Show earlier** loads older entries (`server/agent_resume.go:90-96`). The PWA reads
   it once and does not poll (`pwa/src/hooks/use-history-transcript.ts:10-12`).
 - The size limits are those of the Chat view: 200 entries per read, at most 8 MB read from a file's end,
-  and 4 reads at once across the server (`server/agent.go:28-39`, `server/agent.go:704`).
+  and 4 reads at once across the server (`server/agent.go:28-39`, `server/agent.go:705`).
 - A view-only device gets the words only, without tool calls or notes, as in Chat
   (`server/agent_resume.go:116-117`).
 

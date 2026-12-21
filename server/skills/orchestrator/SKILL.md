@@ -266,9 +266,10 @@ The rest of this section is about the questions you recorded with `ask add`.
   each run adds a job titled `<title> <date time>` (on branch `<branch>-<yyyymmdd-hhmm>` when the
   schedule names a worktree branch), started like any approved job. A run is skipped while the one before is to do or under way.
 - Pull request triggers are set up by the user in the PWA only (no command): each new pull request of the
-  authors a trigger names gets a job `Review #<n>` (`Review #<n> (round k)` after a new push), started by
-  Termote in a detached worktree of that commit. Leave those jobs to it: never `start --job` one, never
-  send its agent other work, and never post, approve or merge the pull request for it.
+  authors a trigger names, into its base branch, gets a job `<title> · PR #<n>` from the trigger's prompt
+  (`<title> · PR #<n> (round k)` after a new push), started by Termote like any approved job. Leave those
+  jobs to it: never `start --job` one, never send its agent other work, and never approve or merge the
+  pull request for it.
 - A job a schedule or a trigger made is yours to finish, as one you made: once you read its last
   turn, `job set <id> --state review` it, and clean it up only after the user's yes (Cleaning up).
   When your own pane runs the agent of such a job not finished, `job finish` refuses every such

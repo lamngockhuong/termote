@@ -30,8 +30,6 @@ export default {
   'errors.ask_not_found': 'This question no longer exists',
   'errors.review_ask_user_only':
     'Only you answer a review, signed in from a browser',
-  'errors.review_not_posted':
-    'Termote did not post the review on the pull request, and kept the question open: approve it again',
   'errors.review_files_changed':
     'Files of this review changed since the agent asked: read them again',
   'errors.review_file_invalid':
@@ -455,18 +453,15 @@ export default {
   'errors.pr_trigger_not_found': 'This trigger no longer exists',
   'errors.too_many_pr_triggers': 'Up to 20 triggers. Delete one first',
   'errors.pr_trigger_bypass':
-    "A trigger's agent never runs in bypass, nor in OpenCode's auto: it runs the pull request author's code",
+    "A trigger's agent never runs in bypass, nor in OpenCode's auto: it reads other people's text",
   'errors.pr_trigger_changed':
     'The trigger changed since you read it. Look at it again',
   'errors.pr_author_unknown': 'No GitHub account has one of these logins',
   'errors.pr_trigger_invalid': 'This trigger is not valid',
-  'errors.pr_fetch_failed': 'The pull request could not be fetched',
-  'errors.pr_fetch_config':
-    "The repository's own git config sets http options or rewrites the URL: Termote fetches no pull request there",
-  'errors.pr_head_moved': 'The pull request has new commits since it was read',
-  'errors.pr_worktree_parent':
-    "A folder above the review's worktree holds an agent's config: Termote makes no worktree there",
-  'errors.pr_review_too_long': 'The review is too long, or not text',
-  'errors.run_pr_invalid':
-    'A pull request review runs on its own commit, without the worktree setup or bypass',
+  'errors.pr_trigger_placeholder':
+    'The prompt names a variable a trigger does not have, or has a brace alone: write {{ or }} for one',
+  'errors.base_fetch_failed':
+    'The base branch could not be fetched from GitHub',
+  'errors.base_fetch_config':
+    "The repository's own git config sets http options or rewrites the URL: Termote fetches nothing there",
 } as const

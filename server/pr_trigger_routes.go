@@ -18,9 +18,16 @@ import (
 // role. The machine proxy forwards none of them, and a bridge request
 // reaches none (machineForbidden): a machine's triggers are its own
 // browser's. An author is given as a login and kept as GitHub's numeric
-// id, read with gh when saved; a login already kept keeps its id.
+// id, read with gh when saved; a login already kept keeps its id. The
+// default base a new trigger's form offers is read with gh too (GET
+// default-base, a full client); dismissing the banner of the review kind's
+// triggers dropped takes the write role (DELETE legacy).
 
-const prTriggersRoute = "/api/mux/pr-triggers"
+const (
+	prTriggersRoute        = "/api/mux/pr-triggers"
+	prTriggersLegacyRoute  = prTriggersRoute + "/legacy"
+	prTriggersDefaultRoute = prTriggersRoute + "/default-base"
+)
 
 // prAuthorResolveMost bounds the time the logins of one save are read in.
 var prAuthorResolveMost = 60 * time.Second
@@ -28,11 +35,14 @@ var prAuthorResolveMost = 60 * time.Second
 func (a *agentAPI) registerPRTriggerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc(prTriggersRoute, a.handlePRTriggers)
 	mux.HandleFunc(prTriggersRoute+"/{id}", a.handlePRTrigger)
+	mux.HandleFunc(prTriggersLegacyRoute, a.handlePRTriggersLegacy)
+	mux.HandleFunc(prTriggersDefaultRoute, a.handlePRTriggersDefaultBase)
 }
 
 // prTriggerPRView is a pull request the trigger made a job for.
 type prTriggerPRView struct {
 	Number int    `json:"number"`
+	Event  string `json:"event"`
 	Round  int    `json:"round"`
 	Head   string `json:"head"`
 	Job    string `json:"job"`
@@ -53,6 +63,7 @@ type prTriggerView struct {
 	Workspace    string            `json:"workspace,omitempty"`
 	GHRepo       string            `json:"ghRepo,omitempty"`
 	Authors      []prAuthor        `json:"authors"`
+	Base         string            `json:"base"`
 	Drafts       bool              `json:"drafts"`
 	Rereview     bool              `json:"rereview"`
 	QuietMinutes int               `json:"quietMinutes"`
@@ -73,7 +84,7 @@ type prTriggerView struct {
 
 func (a *agentAPI) viewPRTrigger(t prTrigger, jobs []job, repos []groupRepo) prTriggerView {
 	v := prTriggerView{ID: t.ID, Title: t.Title, RepoLabel: t.RepoLabel, Workspace: openRepoGroup(repos, t.Repo), GHRepo: t.GHRepo,
-		Authors: slices.Clone(t.Authors), Drafts: t.Drafts, Rereview: t.Rereview, QuietMinutes: t.QuietMinutes,
+		Authors: slices.Clone(t.Authors), Base: t.Base, Drafts: t.Drafts, Rereview: t.Rereview, QuietMinutes: t.QuietMinutes,
 		MaxRounds: t.MaxRounds, Prompt: t.Prompt, Run: runViewInput(t.Run), Enabled: t.Enabled, Approved: t.approved(),
 		Loosens: t.Run.Mode != "" && modeLoosens(t.Run.Kind, t.Run.Mode), Unsupported: !a.unattendedSupport(t.Run.Kind).start,
 		Error: t.Error, PRs: []prTriggerPRView{}, Jobs: []scheduleJobRef{}, Updated: t.Updated.Format(time.RFC3339Nano)}
@@ -90,7 +101,7 @@ func (a *agentAPI) viewPRTrigger(t prTrigger, jobs []job, repos []groupRepo) prT
 		}
 	}
 	for n, st := range t.PRs {
-		pv := prTriggerPRView{Number: n, Round: st.Round, Head: st.Head[:min(12, len(st.Head))], Job: st.Job, Waiting: !st.Made}
+		pv := prTriggerPRView{Number: n, Event: st.Event, Round: st.Round, Head: st.Head[:min(12, len(st.Head))], Job: st.Job, Waiting: !st.Made}
 		if j, ok := byID[st.Job]; ok {
 			pv.JobTitle, pv.JobState = j.Title, j.State
 		}
@@ -132,7 +143,12 @@ func (a *agentAPI) handlePRTriggers(w http.ResponseWriter, r *http.Request) {
 			out = append(out, a.viewPRTrigger(t, jobs, repos))
 		}
 		w.Header().Set("Cache-Control", "no-store")
-		jsonOK(w, map[string]any{"triggers": out, "readOnly": newer, "canGrant": canGrant(r)})
+		dropped := false
+		if f, _, err := a.schedules.read(); err == nil {
+			dropped = f.LegacyTriggersDropped
+		}
+		jsonOK(w, map[string]any{"triggers": out, "readOnly": newer, "canGrant": canGrant(r), "legacyDropped": dropped,
+			"preamble": preambleViewOf(true)})
 	case http.MethodPost:
 		if !requireWriteRole(w, r) || !userOnly(w, r) {
 			return
@@ -148,7 +164,7 @@ func (a *agentAPI) handlePRTriggers(w http.ResponseWriter, r *http.Request) {
 		}
 		by, via := auditWho(r)
 		now := a.schedules.now().UTC().Round(0)
-		t.ID = newTemplateID()
+		t.ID, t.Rule = newTemplateID(), prEventRule
 		t.Since, t.Created, t.Updated = now, now, now
 		t.Run.Approval = &jobRunApproval{By: by, At: now, Digest: templateDigest(t.template())}
 		err = a.schedules.change(func(f *scheduleFile) error {
@@ -163,7 +179,7 @@ func (a *agentAPI) handlePRTriggers(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		auditf("pr_trigger_created", "trigger", t.ID, "digest", t.Run.Approval.Digest, "kind", t.Run.Kind,
-			"mode", cmp.Or(t.Run.Mode, "default"), "post", t.Run.PostReview, "authors", len(t.Authors), "by", by, "via", via)
+			"mode", cmp.Or(t.Run.Mode, "default"), "base", t.Base, "setup", t.Run.Setup, "authors", len(t.Authors), "by", by, "via", via)
 		a.prTriggers.wake(t.ID)
 		a.respondPRTrigger(w, t)
 	default:
@@ -207,7 +223,7 @@ func (a *agentAPI) checkedPRTrigger(ctx context.Context, in prTriggerInput, keep
 			return prTrigger{}, err
 		}
 	}
-	return prTrigger{Title: c.title, Repo: repo, RepoLabel: filepath.Base(repo), Authors: authors, Drafts: c.drafts,
+	return prTrigger{Title: c.title, Repo: repo, RepoLabel: filepath.Base(repo), Authors: authors, Base: c.base, Drafts: c.drafts,
 		Rereview: c.rereview, QuietMinutes: c.quiet, MaxRounds: c.rounds, Prompt: c.prompt, Run: *c.run, Enabled: c.enabled}, nil
 }
 
@@ -340,12 +356,16 @@ func (a *agentAPI) handlePRTrigger(w http.ResponseWriter, r *http.Request) {
 		if next.Repo != cur.Repo {
 			// Another repository: its pull requests are all new to it.
 			cur.PRs, cur.GHRepo, cur.Since = nil, "", now
+		} else if next.Base != cur.Base {
+			// Another base: the pull requests into it are new to it.
+			cur.PRs, cur.Since = nil, now
 		}
 		if next.Enabled && !cur.Enabled {
 			// Pull requests opened while it was off are not new to it.
 			cur.Since = now
 		}
-		cur.Title, cur.Repo, cur.RepoLabel, cur.Authors, cur.Drafts = next.Title, next.Repo, next.RepoLabel, next.Authors, next.Drafts
+		cur.Rule, cur.Title, cur.Repo, cur.RepoLabel, cur.Authors, cur.Base, cur.Drafts = prEventRule, next.Title, next.Repo, next.RepoLabel,
+			next.Authors, next.Base, next.Drafts
 		cur.Rereview, cur.QuietMinutes, cur.MaxRounds, cur.Prompt = next.Rereview, next.QuietMinutes, next.MaxRounds, next.Prompt
 		cur.Run, cur.Enabled = next.Run, next.Enabled
 		cur.Run.Approval = &jobRunApproval{By: by, At: now, Digest: templateDigest(cur.template())}
@@ -356,9 +376,84 @@ func (a *agentAPI) handlePRTrigger(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	auditf("pr_trigger_updated", "trigger", id, "digest", t.Run.Approval.Digest, "kind", t.Run.Kind,
-		"mode", cmp.Or(t.Run.Mode, "default"), "post", t.Run.PostReview, "authors", len(t.Authors), "enabled", t.Enabled,
+		"mode", cmp.Or(t.Run.Mode, "default"), "base", t.Base, "setup", t.Run.Setup, "authors", len(t.Authors), "enabled", t.Enabled,
 		"by", by, "via", via)
 	a.dispatch.wake()
 	a.prTriggers.wake(id)
 	a.respondPRTrigger(w, t)
+}
+
+// handlePRTriggersLegacy: DELETE dismisses the banner of the review kind's
+// triggers dropped (schedules.json's legacyTriggersDropped), for every
+// browser: the mark is the server's.
+func (a *agentAPI) handlePRTriggersLegacy(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodDelete {
+		w.Header().Set("Allow", "DELETE")
+		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if !requireWriteRole(w, r) || !a.prTriggersReady(w) {
+		return
+	}
+	err := a.schedules.change(func(f *scheduleFile) error {
+		if !f.LegacyTriggersDropped {
+			return errNoChange
+		}
+		f.LegacyTriggersDropped = false
+		return nil
+	})
+	if err != nil && !errors.Is(err, errNoChange) {
+		writeJobError(w, err)
+		return
+	}
+	if err == nil {
+		by, via := auditWho(r)
+		auditf("pr_triggers_legacy_dismissed", "by", by, "via", via)
+	}
+	jsonOK(w, map[string]any{"ok": true})
+}
+
+// handlePRTriggersDefaultBase: GET ?workspace=<id> is the default branch of
+// the GitHub repository of that workspace's main checkout, the base a new
+// trigger's form offers.
+func (a *agentAPI) handlePRTriggersDefaultBase(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", "GET")
+		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if msg := crossSiteRejection(a.allowed, r); msg != "" {
+		jsonError(w, msg, http.StatusForbidden)
+		return
+	}
+	if !requireWriteRole(w, r) || !a.prTriggersReady(w) {
+		return
+	}
+	if !a.ci.available() {
+		writeJobError(w, errGhMissing)
+		return
+	}
+	repo := a.workspaceMainRepo(r.URL.Query().Get("workspace"))
+	if repo == "" {
+		writeJobError(w, errScheduleNoRepo)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), prAuthorResolveMost)
+	defer cancel()
+	gr, err := a.ci.issueRepo(ctx, repo)
+	if err != nil {
+		writeJobError(w, err)
+		return
+	}
+	base, err := a.ci.defaultBranch(ctx, gr)
+	if err != nil {
+		writeJobError(w, err)
+		return
+	}
+	if !validBranchName(base) {
+		writeJobError(w, errGhFailed)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	jsonOK(w, map[string]any{"base": base})
 }

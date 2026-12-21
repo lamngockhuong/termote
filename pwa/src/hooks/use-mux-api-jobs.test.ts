@@ -526,17 +526,6 @@ describe('ask requests', () => {
       recorded: true,
       delivered: false,
     })
-    // An approved draft review: whether Termote posted it, a string only
-    mockFetch({ ask: ASK, recorded: true, reviewPost: 'posted' })
-    expect(await answerAsk('Q1', { choice: 1, updated: 'u1' })).toMatchObject({
-      reviewPost: 'posted',
-    })
-    for (const reviewPost of ['', 3, null]) {
-      mockFetch({ ask: ASK, recorded: true, reviewPost })
-      expect(
-        await answerAsk('Q1', { choice: 1, updated: 'u1' }),
-      ).not.toHaveProperty('reviewPost')
-    }
   })
 
   it("reads a review's file, as text or as one it cannot show", async () => {

@@ -176,7 +176,7 @@ signed-in role through (`server/agent_usage_routes.go:212-222`, `server/auth_rol
 
 - A bad `agent`/`session` pair answers `invalid_request` (400). An unknown session answers `session_not_found`
   (`server/agent_session_files.go:227`, `server/agent_session_files.go:236`).
-- No agent session answers 404 (`server/agent.go:756-765`). A transcript not written yet answers zeros
+- No agent session answers 404 (`server/agent.go:757-766`). A transcript not written yet answers zeros
   (`server/agent_usage_routes.go:253-254`).
 - The two summary routes always answer 200 and ignore read errors (`server/agent_usage_routes.go:301`,
   `server/agent_usage_routes.go:337`). A backend without Files answers `unsupported` (501) for the folder

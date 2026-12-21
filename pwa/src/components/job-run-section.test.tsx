@@ -247,50 +247,6 @@ describe('JobRunSection', () => {
     expect(screen.getByRole('status')).toHaveTextContent('could not be removed')
   })
 
-  it("says the review was dropped when its pull request's head moved", () => {
-    render(
-      <JobRunSection
-        job={job({
-          dispatch: { failed: true, fails: 0, error: 'pr_moved' },
-        })}
-        canApprove
-      />,
-    )
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'new commits came before the review started',
-    )
-  })
-
-  it('names the pull request a review runs on, and who posts it', () => {
-    const pr = {
-      repo: 'github.com/o/r',
-      number: 7,
-      head: '0123456789abcdef0123456789abcdef01234567',
-    }
-    const { unmount } = render(
-      <JobRunSection
-        job={job({ run: { kind: 'claude', pr, postReview: 'draft' } })}
-        canApprove
-      />,
-    )
-    expect(
-      screen.getByText(/Reviews pull request #7 of github\.com\/o\/r at/),
-    ).toHaveTextContent(
-      '0123456789ab · a draft Termote posts once you approve it',
-    )
-    expect(screen.queryByText(/0123456789abc/)).toBeNull()
-    unmount()
-    render(
-      <JobRunSection
-        job={job({ run: { kind: 'claude', pr, postReview: 'post' } })}
-        canApprove
-      />,
-    )
-    expect(screen.getByText(/Reviews pull request #7/)).toHaveTextContent(
-      'the agent posts it',
-    )
-  })
-
   it('says why it cannot resume here', () => {
     render(
       <JobRunSection

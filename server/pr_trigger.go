@@ -14,31 +14,34 @@ import (
 
 // The pull request triggers' loop: every prTriggerTick it reads, for each
 // trigger enabled and approved whose turn came (prPollInterval), the open
-// pull requests of its repository through ghRunner (one call, the
-// budget shared with the jobs' pull requests). It decides under the
-// schedules' lock, then adds the jobs to the ledger after it (the lock
-// order of schedule_store.go):
+// pull requests of its repository through ghRunner (one call, the budget
+// shared with the jobs' pull requests). It decides under the schedules'
+// lock, then adds the jobs to the ledger after it (the lock order of
+// schedule_store.go). Only a pull request into the trigger's base, by an
+// author it takes (GitHub's numeric id), not a draft unless it takes drafts,
+// whose values the prompt's variables take (prRunValuesOK), is an event:
 //
-//   - a pull request opened after the trigger was made, by an author it
-//     takes (GitHub's numeric id), not a draft unless it takes drafts, gets
-//     a review job (round 1);
-//   - one whose head moved since its last round gets another round once
-//     the head has not moved for quietMinutes, the round before is over
-//     (its job in review or finished, or its agent at rest or gone) and
-//     fewer than maxRounds ran; each round is a new job, in a new worktree
-//     at the new head;
+//   - one opened after the trigger was made makes round 1 (event opened);
+//   - one whose head moved since its last round makes another round (event
+//     head) once the head has not moved for quietMinutes, the round before
+//     is over (its job in review or finished, or its agent at rest or gone)
+//     and fewer than maxRounds ran; each round is a new job;
 //   - one no longer open is forgotten: missing from a list cut at
 //     prListMax, only when it is newer than the oldest listed (numbers
 //     grow with creation, so it would be there if open), and the oldest
 //     beyond prTrackedMost (prForgetClosed).
 //
-// A round's job id is recorded first, the job made after, then the round
-// marked made: a server that stops between them makes that same job at
-// its next round (createDerived finds it). A job waits for a workspace
-// open on the trigger's repository, never another's. Each job made is
-// audited (pr_trigger_job); the dispatcher starts it like any approved
-// job (job_dispatch.go), and never one whose author the trigger no longer
-// takes.
+// Anything else records no round; it is logged once (prSkipped), and read
+// again at the next poll (a new head with values that check makes the
+// round then). A round's job id is recorded first, the job made after, then
+// the round marked made: a server that stops between them makes that same
+// job at its next round (createDerived finds it). A job waits for a
+// workspace open on the trigger's repository, never another's. Each job
+// made is audited (pr_trigger_job); the dispatcher starts it like any
+// approved job (job_dispatch.go), and never one whose author the trigger no
+// longer takes. A job waiting to start that is no longer approved (the
+// trigger changed or turned off, the pull request closed) is ended
+// (abandoned): its round is over, and the next head makes the next one.
 
 var (
 	prTriggerTick = 30 * time.Second
@@ -58,10 +61,14 @@ type prTriggerRunner struct {
 	mu     sync.Mutex
 	polled map[string]time.Time
 	wakeCh chan struct{}
+	// legacyDone: the jobs of the review kind were ended once.
+	legacyDone bool
+	// skipped: what was logged already, so each skip is logged once.
+	skipped map[string]bool
 }
 
 func newPRTriggerRunner() *prTriggerRunner {
-	return &prTriggerRunner{polled: map[string]time.Time{}, wakeCh: make(chan struct{}, 1)}
+	return &prTriggerRunner{polled: map[string]time.Time{}, wakeCh: make(chan struct{}, 1), skipped: map[string]bool{}}
 }
 
 // wake has the loop read trigger id at its next round (all when "").
@@ -93,6 +100,30 @@ func (r *prTriggerRunner) due(id string, now time.Time, every time.Duration) boo
 	return true
 }
 
+// prSkippedMost skips at most are remembered; past them the log starts over.
+const prSkippedMost = 1000
+
+// prSkipped logs once that trigger id records no round for pull request n
+// (why names the reason, key what tells one skip from the next).
+func (r *prTriggerRunner) prSkipped(id string, n int, why, key string) {
+	if r == nil {
+		return
+	}
+	k := id + "\x00" + strconv.Itoa(n) + "\x00" + why + "\x00" + key
+	r.mu.Lock()
+	seen := r.skipped[k]
+	if !seen {
+		if len(r.skipped) >= prSkippedMost {
+			clear(r.skipped)
+		}
+		r.skipped[k] = true
+	}
+	r.mu.Unlock()
+	if !seen {
+		log.Printf("pr triggers: %s: no job for #%d: %s", id, n, why)
+	}
+}
+
 // prPollInterval is how often each of n triggers reads its pull requests.
 func prPollInterval(n int) time.Duration {
 	return max(prPollEvery, time.Duration(n)*time.Hour/prPollShare)
@@ -114,7 +145,11 @@ func (a *agentAPI) runPRTriggers(ctx context.Context) {
 
 // prTriggerRound is one round at now.
 func (a *agentAPI) prTriggerRound(ctx context.Context, now time.Time) {
-	if a.schedules == nil || a.jobs == nil || !a.ci.available() {
+	if a.schedules == nil || a.jobs == nil {
+		return
+	}
+	a.endLegacyPRJobs()
+	if !a.ci.available() {
 		return
 	}
 	list, newer, err := a.schedules.triggers()
@@ -171,11 +206,12 @@ func (a *agentAPI) prTriggerRound(ctx context.Context, now time.Time) {
 	}
 }
 
-// endStalePRRounds ends the review jobs of list's triggers that wait to
-// start and are no longer approved: the trigger changed (its next poll
-// makes the round again), the pull request closed, its author was taken
-// off, or the trigger was turned off. A trigger removed keeps its jobs in
-// the ledger, unapproved.
+// endStalePRRounds ends the jobs of list's triggers that wait to start and
+// are no longer approved: the trigger changed or was turned off, the pull
+// request closed or left the base, or its author was taken off. Their round
+// is over; the next head makes the next one. One held by its pull request
+// turned back to a draft waits instead (prRoundHeld). A trigger removed
+// keeps its jobs in the ledger, unapproved.
 func (a *agentAPI) endStalePRRounds(list []prTrigger) {
 	jobs, readOnly := a.jobs.jobs()
 	if readOnly {
@@ -184,35 +220,175 @@ func (a *agentAPI) endStalePRRounds(list []prTrigger) {
 	for _, j := range jobs {
 		id, ok := strings.CutPrefix(j.CreatedBy, prTriggerSource+":")
 		if !ok || !prRoundUnstarted(j) || !slices.ContainsFunc(list, func(t prTrigger) bool { return t.ID == id }) ||
-			derivedApproved(a.runSources, j) {
+			derivedApproved(a.runSources, j) || a.prRoundHeld(list, id, j) {
 			continue
 		}
-		a.abandonPRRound(j, "the trigger changed, or the pull request closed, before its review started", prStaleCode)
+		a.endUnstartedJob(j.ID, "the trigger changed, or the pull request closed, before the job started", prStaleCode)
 	}
 }
 
-// prRoundsOver tells, for each job of trigger id in the ledger, whether
-// its round is over: the job in review or finished, or its agent at rest
-// (idle, nothing left in the background) or gone. A job not in the ledger (removed) is over too.
-func (a *agentAPI) prRoundsOver(snap Snapshot, jobs []job, id string) func(string) bool {
+// prRoundHeld: job j waits on a pull request turned back to a draft, which
+// its trigger leaves out, and would be approved were the pull request
+// ready (the trigger on and unchanged, the base, the author): kept, it is
+// approved again and starts once the pull request is ready.
+func (a *agentAPI) prRoundHeld(list []prTrigger, id string, j job) bool {
+	i := slices.IndexFunc(list, func(t prTrigger) bool { return t.ID == id })
+	if i < 0 || j.Run == nil || j.Run.ApprovedFrom == nil {
+		return false
+	}
+	t := list[i]
+	st := t.PRs[j.Run.ApprovedFrom.Params.PR]
+	if st == nil || st.Job != j.ID || !st.Draft || t.Drafts {
+		return false
+	}
+	src, ok := a.runSources[prTriggerSource].(prTriggerTemplates)
+	if !ok {
+		return false
+	}
+	held := maps.Clone(a.runSources)
+	held[prTriggerSource] = prTriggerTemplates{s: src.s, draftOK: true}
+	return derivedApproved(held, j)
+}
+
+// endLegacyPRJobs ends, once, the jobs the review kind of trigger made that
+// never started: this Termote no longer starts them (their run checked the
+// pull request out). Those that started stay as they are.
+func (a *agentAPI) endLegacyPRJobs() {
+	if a.prTriggers == nil || a.prTriggers.legacyDone {
+		return
+	}
+	jobs, readOnly := a.jobs.jobs()
+	if readOnly {
+		return
+	}
+	done := true
+	for _, j := range jobs {
+		if j.Run == nil || len(j.Run.LegacyPR) == 0 || !prRoundUnstarted(j) {
+			continue
+		}
+		if !a.endUnstartedJob(j.ID, "made by a pull request trigger of the review kind, which this Termote no longer has: create the trigger again", prLegacyCode) {
+			done = false
+		}
+	}
+	if !a.retireLegacyReviewAsks(jobs) {
+		done = false
+	}
+	a.prTriggers.legacyDone = done
+}
+
+// legacyReviewFile is the draft a review job of the older kind wrote; the
+// server posted it once the user approved its review ask.
+const legacyReviewFile = "TERMOTE_REVIEW.md"
+
+// retireLegacyReviewAsks closes, as dismissed by Termote, every open review
+// ask of a job of the review kind whose approval posted its draft: this
+// Termote no longer posts, so approving it would post nothing. The file
+// stays in the worktree, for the user to post. False when one could not be
+// written.
+func (a *agentAPI) retireLegacyReviewAsks(jobs []job) bool {
+	asks, readOnly := a.jobs.asksList()
+	if readOnly {
+		return false
+	}
+	ok := true
+	for _, q := range asks {
+		i := slices.IndexFunc(jobs, func(j job) bool { return j.ID == q.Job })
+		if q.State != askOpen || q.Kind != askReview || q.Machine != "" || !slices.Contains(q.Files, legacyReviewFile) || i < 0 ||
+			jobs[i].Run == nil || jobs[i].Run.LegacyPostReview != "draft" {
+			continue
+		}
+		if _, err := a.jobs.retireAsk(q.ID); err != nil {
+			if !errors.Is(err, errNoChange) {
+				log.Printf("pr triggers: retire ask %s: %v", q.ID, err)
+				ok = false
+			}
+			continue
+		}
+		auditf("ask_dismissed", "ask", q.ID, "by", "termote", "via", "server")
+		_, err := a.jobs.update(q.Job, "", func(j *job) error {
+			a.jobs.addEvent(j, "run", "review "+q.ID+" closed: this Termote no longer posts reviews, so its approval would post nothing; "+
+				legacyReviewFile+" is left in the worktree")
+			return nil
+		})
+		if err != nil && !errors.Is(err, errJobNotFound) {
+			log.Printf("pr triggers: record ask %s closed on its job: %v", q.ID, err)
+		}
+	}
+	return ok
+}
+
+// The codes a job ended before it started is audited with.
+const (
+	prStaleCode  = "pr_stale"
+	prLegacyCode = "pr_legacy"
+)
+
+// endUnstartedJob marks job id abandoned, with why as its event, when it
+// still has not started; false when the ledger could not be written.
+func (a *agentAPI) endUnstartedJob(id, why, code string) bool {
+	_, err := a.jobs.update(id, "", func(j *job) error {
+		if !prRoundUnstarted(*j) {
+			return errNoChange
+		}
+		j.State = "abandoned"
+		a.jobs.addEvent(j, "run", why)
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, errNoChange) || errors.Is(err, errJobNotFound) {
+			return true
+		}
+		log.Printf("pr triggers: end the job %s: %v", id, err)
+		return false
+	}
+	auditf("job_dispatch_failed", "job", id, "code", code, "final", true)
+	return true
+}
+
+// prRoundUnstarted: job j has not started and is not starting.
+func prRoundUnstarted(j job) bool {
+	return j.State == "todo" && j.Agent == nil && !j.leasing() && j.Worktree == nil
+}
+
+// prRoundState is where a round's job is.
+type prRoundState int
+
+const (
+	// prRoundOver: the job in review or finished, or its agent at rest
+	// (idle, nothing left in the background) or gone; a job not in the
+	// ledger (removed) too.
+	prRoundOver prRoundState = iota
+	// prRoundWaiting: the job waits to start (prRoundUnstarted).
+	prRoundWaiting
+	// prRoundRunning: anything else, its agent working.
+	prRoundRunning
+)
+
+// prRoundsOver tells, for each job of trigger id in the ledger, where its
+// round is (prRoundState).
+func (a *agentAPI) prRoundsOver(snap Snapshot, jobs []job, id string) func(string) prRoundState {
 	by := prTriggerSource + ":" + id
-	over := map[string]bool{}
+	state := map[string]prRoundState{}
 	for _, j := range jobs {
 		if j.CreatedBy != by {
 			continue
 		}
 		switch {
 		case j.State == "review" || jobFinished(j.State):
-			over[j.ID] = true
-		case j.State == "active":
-			over[j.ID] = !j.leasing() && prAgentAtRest(a.jobLiveIn(snap, j))
+			state[j.ID] = prRoundOver
+		case prRoundUnstarted(j):
+			state[j.ID] = prRoundWaiting
+		case j.State == "active" && !j.leasing() && prAgentAtRest(a.jobLiveIn(snap, j)):
+			state[j.ID] = prRoundOver
 		default:
-			over[j.ID] = false
+			state[j.ID] = prRoundRunning
 		}
 	}
-	return func(jobID string) bool {
-		o, ok := over[jobID]
-		return !ok || o
+	return func(jobID string) prRoundState {
+		if s, ok := state[jobID]; ok {
+			return s
+		}
+		return prRoundOver
 	}
 }
 
@@ -224,7 +400,7 @@ func prAgentAtRest(live jobLive) bool {
 }
 
 // pollPRTrigger reads t's pull requests and records what they decide.
-func (a *agentAPI) pollPRTrigger(ctx context.Context, t prTrigger, now time.Time, over func(string) bool) {
+func (a *agentAPI) pollPRTrigger(ctx context.Context, t prTrigger, now time.Time, round func(string) prRoundState) {
 	gr, err := a.ci.issueRepo(ctx, t.Repo)
 	var prs []ghRepoPR
 	if err == nil {
@@ -250,7 +426,7 @@ func (a *agentAPI) pollPRTrigger(ctx context.Context, t prTrigger, now time.Time
 			cur.PRs, cur.Since = nil, now
 		}
 		cur.Error, cur.GHRepo = "", gr.String()
-		decidePRRounds(cur, prs, over, now)
+		decidePRRounds(cur, prs, round, now, a.prTriggers.prSkipped)
 		return nil
 	})
 	if uerr != nil && !errors.Is(uerr, errNoChange) {
@@ -294,8 +470,11 @@ func prForgetClosed(tracked map[int]*prTriggerPR, prs []ghRepoPR) {
 }
 
 // decidePRRounds updates t's pull requests from prs, the open ones read
-// now, recording the rounds due (not made yet).
-func decidePRRounds(t *prTrigger, prs []ghRepoPR, over func(string) bool, now time.Time) {
+// now, recording the rounds due (not made yet). skipped hears of each pull
+// request that would make a round but does not: another base, or values the
+// variables do not take.
+func decidePRRounds(t *prTrigger, prs []ghRepoPR, round func(string) prRoundState, now time.Time,
+	skipped func(id string, n int, why, key string)) {
 	host := ghHostOf(t.GHRepo)
 	if t.PRs == nil {
 		t.PRs = map[int]*prTriggerPR{}
@@ -304,44 +483,84 @@ func decidePRRounds(t *prTrigger, prs []ghRepoPR, over func(string) bool, now ti
 	quiet := time.Duration(t.QuietMinutes) * time.Minute
 	added := 0
 	for _, pr := range prs {
-		if pr.Number < 1 || !ghHeadRe.MatchString(pr.HeadSHA) {
+		if pr.Number < 1 {
 			continue
 		}
 		takes := t.takes(host, pr.UserID) && (t.Drafts || !pr.Draft)
 		st := t.PRs[pr.Number]
-		if st == nil {
-			if !takes || pr.Created.Before(t.Since) || added >= prNewMost {
+		if st != nil {
+			switch {
+			case st.Stale:
+			case !st.Made && pr.HeadSHA != st.Head:
+				// Its job not made yet (no workspace open, or its record
+				// not saved) and the head moved: never made at the old
+				// head; the new one makes this round once quiet.
+				st.Stale = true
+			case st.Draft && !pr.Draft && !t.Drafts && pr.HeadSHA != st.Head && round(st.Job) == prRoundWaiting:
+				// Ready again at another head than its waiting job's: that
+				// job no longer starts (runParamsOK), and once it has
+				// ended the head makes the next round.
+				st.Stale = true
+			}
+			st.Draft, st.SeenBase = pr.Draft, pr.Base
+			if st.SeenHead != pr.HeadSHA {
+				st.SeenHead, st.SeenAt = pr.HeadSHA, now
+			}
+		}
+		var next prTriggerPR
+		switch {
+		case !takes:
+			continue
+		case st == nil:
+			if pr.Created.Before(t.Since) || added >= prNewMost {
 				continue
 			}
-			added++
-			t.PRs[pr.Number] = &prTriggerPR{Job: newTemplateID(), Head: pr.HeadSHA, Round: 1, Author: pr.UserID, At: now,
-				SeenHead: pr.HeadSHA, SeenAt: now, Draft: pr.Draft}
-			continue
-		}
-		st.Draft = pr.Draft
-		if st.SeenHead != pr.HeadSHA {
-			st.SeenHead, st.SeenAt = pr.HeadSHA, now
-		}
-		if st.Made && st.Redo {
-			// The same round again, at the head now once it is quiet
-			if takes && now.Sub(st.SeenAt) >= quiet {
-				st.Job, st.Head, st.Author, st.At, st.Made, st.Redo = newTemplateID(), pr.HeadSHA, pr.UserID, now, false, false
+			next = prTriggerPR{Event: prEventOpened, Round: 1, SeenHead: pr.HeadSHA, SeenAt: now}
+		case st.Stale:
+			// Its round never ran: the next one is made whatever rereview
+			// and maxRounds say, once that job ended and the head is quiet;
+			// one whose job was never made is this round again.
+			if now.Sub(st.SeenAt) < quiet || round(st.Job) != prRoundOver {
+				continue
 			}
+			if !st.Made {
+				next = prTriggerPR{Event: st.Event, Round: st.Round, SeenHead: pr.HeadSHA, SeenAt: st.SeenAt}
+				break
+			}
+			if st.Round >= prRoundsMost {
+				continue
+			}
+			next = prTriggerPR{Event: prEventHead, Round: st.Round + 1, SeenHead: pr.HeadSHA, SeenAt: st.SeenAt}
+		case !st.Made || !t.Rereview || pr.HeadSHA == st.Head || st.Round >= t.MaxRounds || now.Sub(st.SeenAt) < quiet ||
+			round(st.Job) != prRoundOver:
+			continue
+		default:
+			next = prTriggerPR{Event: prEventHead, Round: st.Round + 1, SeenHead: pr.HeadSHA, SeenAt: st.SeenAt}
+		}
+		next.Head, next.Base, next.Author, next.Login, next.At, next.Draft = pr.HeadSHA, pr.Base, pr.UserID, pr.Login, now, pr.Draft
+		next.SeenBase = pr.Base
+		next.Job = newTemplateID()
+		switch {
+		case pr.Base != t.Base:
+			// Only the base's own events: a branch the template did not
+			// name never makes a job.
+			skipped(t.ID, pr.Number, "it goes into another base", pr.Base)
+			continue
+		case !prRunValuesOK(prRunParams(*t, pr.Number, next)):
+			skipped(t.ID, pr.Number, "a value the prompt's variables do not take", pr.HeadSHA)
 			continue
 		}
-		if !st.Made || !t.Rereview || !takes || pr.HeadSHA == st.Head || st.Round >= t.MaxRounds ||
-			now.Sub(st.SeenAt) < quiet || !over(st.Job) {
-			continue
+		if st == nil {
+			added++
 		}
-		*st = prTriggerPR{Job: newTemplateID(), Head: pr.HeadSHA, PrevHead: st.Head, Round: st.Round + 1, Author: pr.UserID,
-			At: now, SeenHead: pr.HeadSHA, SeenAt: st.SeenAt, Draft: pr.Draft}
+		t.PRs[pr.Number] = &next
 	}
 }
 
 // prRunParams are the parameters of pull request n's latest round of t.
 func prRunParams(t prTrigger, n int, st prTriggerPR) runParams {
-	return runParams{At: st.At, GHRepo: t.GHRepo, PR: n, Head: st.Head, Author: st.Author, Round: st.Round, PrevHead: st.PrevHead,
-		Job: st.Job}
+	return runParams{At: st.At, Event: st.Event, GHRepo: t.GHRepo, PR: n, Head: st.Head, Base: st.Base, Author: st.Author,
+		Login: st.Login, Round: st.Round, Job: st.Job}
 }
 
 // makePRJobs adds to the ledger the job of each round of t recorded and
@@ -354,7 +573,7 @@ func (a *agentAPI) makePRJobs(t prTrigger, repos []groupRepo) {
 	}
 	nums := make([]int, 0, len(t.PRs))
 	for n, st := range t.PRs {
-		if !st.Made {
+		if !st.Made && !st.Stale {
 			nums = append(nums, n)
 		}
 	}
@@ -392,7 +611,7 @@ func (a *agentAPI) makePRJobs(t prTrigger, repos []groupRepo) {
 			log.Printf("pr triggers: record the job of #%d of %s: %v", n, t.ID, err)
 			return
 		}
-		auditf("pr_trigger_job", "trigger", t.ID, "job", j.ID, "pr", strconv.Itoa(n), "head", st.Head[:12],
+		auditf("pr_trigger_job", "trigger", t.ID, "job", j.ID, "pr", strconv.Itoa(n), "event", st.Event, "head", st.Head[:12],
 			"round", st.Round, "made", isNew)
 		made = true
 	}

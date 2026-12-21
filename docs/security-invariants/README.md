@@ -64,7 +64,7 @@ Covers tmux, psmux, Herdr, Zellij and herdr-core, panes, groups and worktrees. C
 - Reordering
 - Worktrees
 - Worktree setup
-- PR fetch
+- Base fetch
 - tmux sessions
 - tmux panes
 - Recent groups

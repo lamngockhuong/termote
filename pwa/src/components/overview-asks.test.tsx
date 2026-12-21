@@ -53,11 +53,15 @@ function Harness({
   onOpenJob,
   onOpenPane,
   hideable,
+  collapsible,
+  outdated,
 }: {
   readOnly?: boolean
   onOpenJob?: (id: string) => void
   onOpenPane?: (id: string) => void
   hideable?: boolean
+  collapsible?: boolean
+  outdated?: boolean
 }) {
   const s = useJobs()
   return (
@@ -71,6 +75,8 @@ function Harness({
       onOpenPane={onOpenPane}
       openablePanes={new Set(['%1'])}
       hideable={hideable}
+      collapsible={collapsible}
+      outdated={outdated}
     />
   )
 }
@@ -82,6 +88,8 @@ async function show(
     listReadOnly?: boolean
     onOpenPane?: (id: string) => void
     hideable?: boolean
+    collapsible?: boolean
+    outdated?: boolean
     canReview?: boolean
   } = {},
   onOpenJob?: (id: string) => void,
@@ -97,6 +105,8 @@ async function show(
       onOpenJob={onOpenJob}
       onOpenPane={opts.onOpenPane}
       hideable={opts.hideable}
+      collapsible={opts.collapsible}
+      outdated={opts.outdated}
     />,
   )
   await act(() => reloadJobs())
@@ -248,6 +258,62 @@ describe('OverviewAsks', () => {
     expect(within(region()).queryByRole('article')).toBeNull()
     expect(
       within(region()).getByRole('button', { name: 'Show 1 question' }),
+    ).toBeVisible()
+  })
+
+  it('folds all but the first ask, and folds again once one is left', async () => {
+    await show([ask('Q1'), ask('Q2'), ask('Q3')], {
+      collapsible: true,
+      hideable: true,
+    })
+    expect(within(region()).getAllByRole('article')).toHaveLength(1)
+    expect(within(region()).getByText('· 3')).toBeVisible()
+    const more = within(region()).getByRole('button', {
+      name: 'Show 2 more questions',
+    })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(more)
+    expect(within(region()).getAllByRole('article')).toHaveLength(3)
+    const less = within(region()).getByRole('button', {
+      name: 'Show only the first',
+    })
+    expect(less).toHaveAttribute('aria-expanded', 'true')
+    // Hidden: no fold toggle; shown again, still unfolded
+    fireEvent.click(
+      within(region()).getByRole('button', { name: 'Hide for now' }),
+    )
+    expect(
+      within(region()).queryByRole('button', { name: 'Show only the first' }),
+    ).toBeNull()
+    fireEvent.click(
+      within(region()).getByRole('button', { name: 'Show 3 questions' }),
+    )
+    expect(within(region()).getAllByRole('article')).toHaveLength(3)
+    // One left: nothing to fold, and the next batch starts folded
+    api.fetchAsks.mockResolvedValue({
+      asks: [
+        ask('Q1'),
+        ask('Q2', { state: 'answered' }),
+        ask('Q3', { state: 'answered' }),
+      ],
+      readOnly: false,
+    })
+    await act(() => reloadJobs())
+    expect(
+      within(region()).queryByRole('button', { name: /^Show / }),
+    ).toBeNull()
+    api.fetchAsks.mockResolvedValue({
+      asks: [ask('Q1'), ask('Q4'), ask('Q5')],
+      readOnly: false,
+    })
+    await act(() => reloadJobs())
+    expect(within(region()).getAllByRole('article')).toHaveLength(1)
+  })
+
+  it('says the asks are out of date, with none to show', async () => {
+    await show([], { outdated: true })
+    expect(
+      within(region()).getByText(/^Termote on this machine is too old/),
     ).toBeVisible()
   })
 
@@ -483,59 +549,6 @@ describe('OverviewAsks', () => {
       text: 'split it',
       updated: 'Q1-1',
     })
-  })
-
-  it('says whether Termote posted an approved draft review on its pull request', async () => {
-    await show([
-      ask('Q1', { kind: 'review', files: ['TERMOTE_REVIEW.md'] }),
-      ask('Q2', { kind: 'review', files: ['TERMOTE_REVIEW.md'] }),
-    ])
-    api.answerAsk.mockResolvedValueOnce({
-      ask: ask('Q1', { state: 'answered', choice: 1 }),
-      queued: false,
-      recorded: true,
-      delivered: true,
-      reviewPost: 'posted',
-    })
-    await act(async () => {
-      fireEvent.click(
-        within(card('Q1')).getByRole('button', { name: 'Approve' }),
-      )
-    })
-    expect(
-      within(region()).getByText(
-        'Termote posted the review as a comment on the pull request',
-      ),
-    ).toHaveAttribute('role', 'status')
-    // Not posted: nothing recorded, the question open to approve again
-    api.answerAsk.mockRejectedValueOnce(
-      new RequestError(502, 'review_not_posted', 'x', {
-        reason: 'ci_gh_missing',
-      }),
-    )
-    await act(async () => {
-      fireEvent.click(
-        within(card('Q2')).getByRole('button', { name: 'Approve' }),
-      )
-    })
-    expect(card('Q2')).toHaveTextContent(
-      'Termote did not post the review on the pull request: gh, the GitHub CLI, is not installed on the server',
-    )
-    expect(
-      within(card('Q2')).getByRole('button', { name: 'Approve' }),
-    ).toBeEnabled()
-    // Without a reason it still says so
-    api.answerAsk.mockRejectedValueOnce(
-      new RequestError(502, 'review_not_posted', 'x'),
-    )
-    await act(async () => {
-      fireEvent.click(
-        within(card('Q2')).getByRole('button', { name: 'Approve' }),
-      )
-    })
-    expect(card('Q2')).toHaveTextContent(
-      'Termote did not post the review on the pull request',
-    )
   })
 
   it('says only a signed-in browser answers a review, its files still readable', async () => {
@@ -856,6 +869,32 @@ describe('OverviewAsks', () => {
       })
       expect(within(region()).getByRole('status')).toHaveTextContent('Sent')
       act(() => vi.advanceTimersByTime(8000))
+      expect(
+        screen.queryByRole('region', { name: 'Waiting on you' }),
+      ).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the note of a second answer for its whole while', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      await show([ask('Q1'), ask('Q2')])
+      for (const id of ['Q1', 'Q2']) {
+        api.answerAsk.mockResolvedValueOnce({
+          ask: ask(id, { state: 'answered' }),
+          queued: false,
+          recorded: true,
+        })
+        await act(async () => {
+          fireEvent.click(within(card(id)).getByRole('button', { name: 'Yes' }))
+        })
+        act(() => vi.advanceTimersByTime(7000))
+      }
+      // The second "Sent" started its own 8 s
+      expect(within(region()).getByRole('status')).toHaveTextContent('Sent')
+      act(() => vi.advanceTimersByTime(1000))
       expect(
         screen.queryByRole('region', { name: 'Waiting on you' }),
       ).toBeNull()

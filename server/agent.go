@@ -548,9 +548,10 @@ type agentAPI struct {
 	schedules   *scheduleStore
 	scheduleRun scheduleRunner
 	// prTriggers: the pull request triggers' loop (pr_trigger.go), nil
-	// without the schedules; prFetch fetches a review's pull request.
+	// without the schedules; baseFetch fetches a trigger's base branch
+	// before a job's worktree is made from it (base_fetch.go).
 	prTriggers *prTriggerRunner
-	prFetch    *prFetcher
+	baseFetch  *baseFetcher
 	// finishEnv: the finishes refused over ignored .env files, waiting for
 	// the user's confirm in the PWA (job_finish_env.go).
 	finishEnv finishEnvAsks

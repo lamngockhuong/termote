@@ -56,6 +56,8 @@ const NO_PR_TRIGGERS: Record<string, Handler> = {
   'POST /pr-triggers': noTriggers,
   'PUT /pr-triggers/{id}': noTriggers,
   'DELETE /pr-triggers/{id}': noTriggers,
+  'GET /pr-triggers/default-base': noTriggers,
+  'DELETE /pr-triggers/legacy': noTriggers,
 }
 
 export const ROUTES: Record<string, Handler> = {

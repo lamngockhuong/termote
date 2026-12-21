@@ -83,22 +83,22 @@ the user applies it, in the PWA.
 
 Every create, open and remove, from the routes or from a job finish, takes one server-wide slot,
 waiting a short while; otherwise `busy` (`server/mux_worktrees.go:153-159`,
-`server/mux_worktrees.go:585-597`). A change keeps running when the client leaves, up to 60
+`server/mux_worktrees.go:586-598`). A change keeps running when the client leaves, up to 60
 seconds for a create or remove and the mux timeout for an open (`server/mux_worktrees.go:95-97`,
 `server/mux_worktrees.go:311`, `server/mux_worktrees.go:441`, `server/mux_worktrees.go:503`,
-`server/mux_worktrees.go:589-596`).
+`server/mux_worktrees.go:590-597`).
 
 ### Remove worktree
 
 - The client must send the folder and branch it confirmed; nothing is removed unless the group
   still shows that linked checkout, else `changed` or `not_linked` (`server/mux_worktrees.go:454-479`,
-  `server/mux_worktrees.go:558-581`).
+  `server/mux_worktrees.go:559-582`).
 - A worktree that holds the binary this server runs (a dev shim there ran `termote start`) is refused
   with `worktree_runs_termote`, before the teardown: removed, the service could not start again
-  (`server/mux_worktrees.go:125-151`, `server/mux_worktrees.go:516-520`, `server/mux_worktrees.go:547-549`).
+  (`server/mux_worktrees.go:125-151`, `server/mux_worktrees.go:516-520`, `server/mux_worktrees.go:548-550`).
 - Without `force`, a worktree with uncommitted or untracked changes is refused with `dirty`; links
   the setup made do not count as changes and are removed first, never their targets
-  (`server/mux_worktrees.go:517-520`, `server/mux_worktrees.go:533-556`).
+  (`server/mux_worktrees.go:517-520`, `server/mux_worktrees.go:534-557`).
 - On tmux, Zellij and herdr-core every group working there closes first, then the folder is deleted,
   ignored files included; the branch stays. On Windows the delete waits for the closed group's
   programs to let go of the folder, else `in_use` and nothing is deleted
@@ -186,9 +186,13 @@ Worktree codes: `unsupported`, `invalid_name`, `invalid_request`, `not_found`, `
 - `<stateDir>/worktree-setup` (setups) and the setup runs' logs (`docs/key-files.md`,
   `server/worktree_setup_log.go`).
 - Groups of the backend: opened on create and open, closed on remove.
-- A pull request trigger's review worktrees, detached, under `~/.termote/pr-worktrees`: made by the dispatcher
-  without any setup and never torn down by one ([job-automation.md](job-automation.md) "Pull request triggers",
-  `server/pr_worktree.go`, `server/job_dispatch_pr.go`).
+- A pull request trigger's job with a worktree: made from the trigger's base, fetched first into
+  `<remote>/<base>` ([job-automation.md](job-automation.md) "Pull request triggers", `server/base_fetch.go`).
+  Older builds made review worktrees, detached, under `~/.termote/pr-worktrees`; Termote no longer makes,
+  tears down, sets up or removes them there (`inLegacyPRTrees`). Remove them by hand: the folder is not a worktree
+  itself, so from each repository list them (`git worktree list`), run `git worktree remove <path>` for each one
+  under it (`--force` when it still holds `TERMOTE_REVIEW.md` or another untracked file), then delete the empty
+  folders left.
 
 ## Known limits
 

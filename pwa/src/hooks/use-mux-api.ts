@@ -4500,10 +4500,6 @@ export interface JobRun {
   mode?: string
   worktree?: { branch: string; base?: string }
   setup?: 'full' | 'none'
-  postReview?: 'draft' | 'post'
-  // The pull request a trigger's review runs on: the repository
-  // (host/owner/name), its number and the commit reviewed (40 hex)
-  pr?: { repo: string; number: number; head: string }
   approval?: { by: string; at: string; digest: string }
   approvedFrom?: { source: string; id: string }
 }
@@ -5212,15 +5208,11 @@ export async function dismissScheduleProposal(id: string): Promise<void> {
   )
 }
 
-// A pull request trigger's run: the agent, its permission mode (none: its
-// default; never bypass) and whether the review is posted by the agent
-// (post) or kept as a draft Termote posts once the user approves it
-export interface PRTriggerRun {
-  kind: string
-  mode?: string
-  setup?: 'full' | 'none'
-  postReview?: 'draft' | 'post'
-}
+// A pull request trigger's run, as a schedule's: the agent, its permission
+// mode (none: its default; never bypass, nor OpenCode's auto), the worktree
+// branch each job's name starts with (its base always the trigger's) and
+// whether that runs the workspace's setup
+export type PRTriggerRun = ScheduleRun
 
 // An author a trigger takes: GitHub's numeric id, which is matched, and the
 // login it had when added, which is shown
@@ -5230,11 +5222,13 @@ export interface PRTriggerAuthor {
   bot?: boolean
 }
 
-// A pull request a trigger made a job for: its latest round, the head that
-// round reviews (12 hex), its job (waiting: recorded, not made yet, no
-// workspace of the repository open) as the ledger holds it
+// A pull request a trigger made a job for: its latest round, what made it
+// (opened, or head: new commits), the head that round is about (12 hex), its
+// job (waiting: recorded, not made yet, no workspace of the repository open)
+// as the ledger holds it
 export interface PRTriggerPR {
   number: number
+  event?: 'opened' | 'head'
   round: number
   head: string
   job: string
@@ -5254,6 +5248,9 @@ export interface PRTrigger {
   // The GitHub repository (host/owner/name) the last read was of
   ghRepo?: string
   authors: PRTriggerAuthor[]
+  // The branch the pull requests it takes go into; each job's worktree is
+  // made from it
+  base: string
   drafts: boolean
   rereview: boolean
   quietMinutes: number
@@ -5281,6 +5278,11 @@ export interface PRTriggerList {
   readOnly: boolean
   // This browser may save a trigger (signed in to this server)
   canGrant: boolean
+  // Triggers of the older review kind were dropped: the user is told until
+  // they dismiss it
+  legacyDropped: boolean
+  // Termote's preamble for a trigger's jobs, its safety sentence included
+  preamble?: ScheduleList['preamble']
 }
 
 // What a client gives for a trigger: authors as logins (an '@' allowed),
@@ -5289,12 +5291,13 @@ export interface PRTriggerInput {
   title: string
   workspace: string
   authors: string[]
+  base: string
   drafts: boolean
   rereview: boolean
   quietMinutes: number
   maxRounds: number
   prompt: string
-  run: { kind: string; mode?: string; postReview: 'draft' | 'post' }
+  run: PRTriggerRun
   enabled?: boolean
 }
 
@@ -5321,7 +5324,29 @@ export async function fetchPRTriggers(): Promise<PRTriggerList> {
       : [],
     readOnly: body?.readOnly === true,
     canGrant: body?.canGrant === true,
+    legacyDropped: body?.legacyDropped === true,
+    preamble: schedulePreamble(body?.preamble),
   }
+}
+
+// The default branch of the GitHub repository of workspace's repository, a
+// new trigger's base. Throws RequestError (gh_missing, schedule_no_repo...).
+export async function fetchPRTriggerDefaultBase(
+  workspace: string,
+): Promise<string> {
+  const q = new URLSearchParams({ workspace })
+  const res = await fetch(`${PR_TRIGGERS}/default-base?${q}`, {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res, true)
+  const body = await res.json()
+  return typeof body?.base === 'string' ? body.base : ''
+}
+
+// Dismisses the note that triggers of the older kind were dropped, for
+// every device. Throws RequestError.
+export async function dismissLegacyPRTriggers(): Promise<void> {
+  await templateRequest(`${PR_TRIGGERS}/legacy`, 'DELETE')
 }
 
 // A trigger's save reads its authors' GitHub accounts, one at a time, for
@@ -5473,9 +5498,6 @@ export async function answerAsk(
   queued: boolean
   recorded: boolean
   delivered: boolean
-  // An approved draft review of a pull request trigger's job: posted, or
-  // the code of why Termote did not post it
-  reviewPost?: string
 }> {
   const res = await fetch(
     `${apiBase()}/asks/${encodeURIComponent(id)}/answer`,
@@ -5495,8 +5517,6 @@ export async function answerAsk(
     recorded: body.recorded === true,
     // An older server answers only once it typed the answer
     delivered: body.delivered !== false,
-    ...(typeof body.reviewPost === 'string' &&
-      body.reviewPost && { reviewPost: body.reviewPost }),
   }
 }
 
