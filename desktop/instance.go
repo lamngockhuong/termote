@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"log"
 	"os"
 
@@ -35,7 +36,7 @@ func claimPrimary(lock *core.InstanceLock, nonce, dir string, atLogin bool, link
 		log.Printf("instance: Termote already runs here: its window was shown")
 		// A developer's build shares the config dir of the installed one:
 		// said where they look.
-		fmt.Fprintln(os.Stderr, "Termote is already running: its window was brought forward. Quit it first to run this copy.")
+		fmt.Fprintln(instanceNotice, "Termote is already running: its window was brought forward. Quit it first to run this copy.")
 	case core.ClaimLate:
 		log.Printf("instance: the old copy never let go of the lock")
 	case core.ClaimNoAnswer:
@@ -44,6 +45,11 @@ func claimPrimary(lock *core.InstanceLock, nonce, dir string, atLogin bool, link
 	}
 	return false
 }
+
+// instanceNotice is where claimPrimary tells a developer the running copy
+// was shown: stderr; a test keeps its own copy's notice off the run's
+// output, where it would read as the user's running app having been shown.
+var instanceNotice io.Writer = os.Stderr
 
 // showNoAnswer tells the user another copy runs but does not answer, in an
 // app with no window, which ends with the dialog.

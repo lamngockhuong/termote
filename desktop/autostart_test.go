@@ -135,6 +135,8 @@ func TestBackOnlineNotOffline(t *testing.T) {
 // A launch at login finding a copy running ends quietly: no window shown,
 // no dialog.
 func TestClaimPrimaryAtLogin(t *testing.T) {
+	runningApp(t)
+	captureNotice(t)
 	dir := t.TempDir()
 	a, err := core.OpenInstanceLock(dir)
 	if err != nil {
