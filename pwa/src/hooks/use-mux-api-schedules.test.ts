@@ -54,8 +54,7 @@ const INPUT: ScheduleInput = {
 }
 
 describe('schedule requests', () => {
-  it("reads this server's schedules even while a machine is open", async () => {
-    setCurrentMachineForTest('0123456789abcdef')
+  it("reads this server's schedules", async () => {
     const sent = mockFetch({
       schedules: [SCHEDULE, { id: 's2', title: 'No jobs' }, 'junk', null],
       proposals: [{ id: 'p1' }, 3],
@@ -112,12 +111,14 @@ describe('schedule requests', () => {
 
   it('makes, changes and removes a schedule as JSON', async () => {
     let sent = mockFetch({ schedule: SCHEDULE })
-    expect(await createSchedule({ ...INPUT, proposal: 'p1' })).toEqual(SCHEDULE)
+    expect(
+      await createSchedule({ ...INPUT, id: 'a1', proposal: 'p1' }),
+    ).toEqual(SCHEDULE)
     expect(sent[0]).toEqual({
       url: '/api/mux/schedules',
       method: 'POST',
       type: 'application/json',
-      body: { ...INPUT, proposal: 'p1' },
+      body: { ...INPUT, id: 'a1', proposal: 'p1' },
     })
     sent = mockFetch({ schedule: SCHEDULE })
     expect(await updateSchedule('s/1', { ...INPUT, updated: 'u1' })).toEqual(
@@ -178,6 +179,41 @@ describe('schedule requests', () => {
       code: 'schedule_invalid',
       message: 'minute is 0 to 59',
     })
+  })
+
+  it("asks only the open machine for its schedules, with time for a save's connection", async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout')
+    const save = async () => {
+      const sent = mockFetch({ schedule: SCHEDULE })
+      timeout.mockClear()
+      await createSchedule({ ...INPUT, id: 'a1' })
+      await updateSchedule('s1', { ...INPUT, updated: 'u1' })
+      return { sent, waits: timeout.mock.calls.map((c) => c[0]) }
+    }
+    expect((await save()).waits).toEqual([10_000, 10_000])
+    setCurrentMachineForTest('0123456789abcdef')
+    const { sent, waits } = await save()
+    expect(waits).toEqual([30_000, 30_000])
+    await fetchSchedules()
+    await deleteSchedule('s1', 'u1')
+    await scheduleMissedAction('s1', 'skip', {
+      at: 'a',
+      count: 1,
+      reason: 'late',
+    })
+    await previewSchedule('x', 'UTC')
+    await dismissScheduleProposal('p1')
+    const base = '/api/machines/0123456789abcdef/mux'
+    expect(sent.map((s) => `${s.method} ${s.url}`)).toEqual([
+      `POST ${base}/schedules`,
+      `PUT ${base}/schedules/s1`,
+      `GET ${base}/schedules`,
+      `DELETE ${base}/schedules/s1?updated=u1`,
+      `POST ${base}/schedules/s1/missed`,
+      `GET ${base}/schedule-preview?cron=x&timezone=UTC`,
+      `DELETE ${base}/schedule-proposals/p1`,
+    ])
+    timeout.mockRestore()
   })
 
   it('dismisses a proposal', async () => {

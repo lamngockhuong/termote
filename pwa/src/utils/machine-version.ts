@@ -7,7 +7,7 @@ import { currentMachine } from './api-base'
 
 // The caps a machine reports for what its browsers may do through this
 // server
-export type MachineCap = 'bridgeRuns'
+export type MachineCap = 'bridgeRuns' | 'bridgeSchedules'
 
 // ready: this server's own page, or a machine with the feature; old: a
 // machine without it, to be updated; unknown: its caps are not read yet, so

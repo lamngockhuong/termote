@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
+import { useOpenMachine } from '../contexts/open-machine-context'
 import {
   previewSchedule,
   REQUEST_TIMEOUT_MS,
@@ -19,6 +20,7 @@ import { agentModeOf } from '../utils/agent-modes'
 import { workspaceName } from '../utils/jobs'
 import { scheduleTime } from '../utils/schedules'
 import { serverErrorText } from '../utils/server-error'
+import { newEntryId, UnansweredSave } from '../utils/settled-save'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { isRunKind, RunConfigFields } from './run-config-fields'
 import { Button } from './ui/button'
@@ -38,7 +40,7 @@ interface Props {
   // Every workspace, hidden ones under a common name: the one a schedule
   // or a proposal holds is named from these
   named: readonly SessionGroup[]
-  // This browser may save (signed in to this server) and the server may
+  // This browser may save (signed in to the server the page came from) and the server may
   // change the schedules (not saved by a newer Termote)
   canGrant: boolean
   readOnly: boolean
@@ -76,6 +78,8 @@ export function scheduleErrorText(
   err: unknown,
   t: Translate<MessageKey>,
 ): string {
+  if (err instanceof UnansweredSave)
+    return t(err.listRead ? 'jobs.save.missing' : 'jobs.save.unknown')
   if (!(err instanceof RequestError)) return t('jobs.schedules.failed')
   if (err.code === 'schedule_invalid' && err.message)
     return t('jobs.schedules.form.invalid', {
@@ -95,8 +99,8 @@ type Preview =
 // Adds a schedule, changes one or applies an agent's proposal: its title,
 // workspace, when it runs (a cron expression in a time zone, with its next
 // runs read from the server as it is typed), the prompt and the run it
-// starts. Saving approves it, so only a browser signed in to this server
-// saves; any other reads it.
+// starts. Saving approves it, so only a browser signed in to the server the
+// page came from saves, on a machine too; any other reads it.
 export function ScheduleEditSheet({
   source,
   groups,
@@ -131,6 +135,11 @@ export function ScheduleEditSheet({
   const [setup, setSetup] = useState(run?.setup !== 'none')
   const [keep, setKeep] = useState(String(base?.keep || DEFAULT_KEEP))
   const [preview, setPreview] = useState<Preview>({ state: 'idle' })
+  const machine = useOpenMachine()
+  // A new one's id, the same for every try, and whether one of them got no
+  // answer: it may be saved already
+  const [newId] = useState(newEntryId)
+  const again = useRef(false)
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const canSave = canGrant && !readOnly
@@ -248,17 +257,27 @@ export function ScheduleEditSheet({
     setProblem(null)
     setChanged(null)
     try {
-      await saveSchedule(input, schedule ?? undefined, proposal?.id)
+      await saveSchedule(
+        input,
+        schedule ?? {
+          id: newId,
+          again: again.current,
+          ...(proposal && { proposal: proposal.id }),
+        },
+      )
       if (shown.current) onClose()
     } catch (err) {
       if (!shown.current) return
+      if (err instanceof UnansweredSave) again.current = true
       const now =
-        schedule &&
-        err instanceof RequestError &&
-        err.code === 'schedule_changed'
-          ? scheduleById(schedule.id)
+        err instanceof RequestError && err.code === 'schedule_changed'
+          ? scheduleById(schedule?.id ?? newId)
           : undefined
-      if (now && now.updated !== schedule?.updated) setChanged(now)
+      if (now && !schedule) {
+        // An earlier try was saved, with another draft: this one changes it
+        setSchedule(now)
+        setProblem(t('jobs.save.savedBefore'))
+      } else if (now && now.updated !== schedule?.updated) setChanged(now)
       else setProblem(scheduleErrorText(err, t))
       setSaving(false)
     }
@@ -284,9 +303,17 @@ export function ScheduleEditSheet({
         className="flex flex-col gap-2 overflow-y-auto p-4"
         noValidate
       >
-        {proposal && (
+        {proposal && !schedule && (
           <p role="status" className={HINT}>
             {t('jobs.schedules.form.proposalHint')}
+            {proposal.from && ` ${t('jobs.schedules.proposal.from')}`}
+          </p>
+        )}
+        {machine.label && (
+          <p className={HINT}>
+            {t('jobs.schedules.form.onMachine', {
+              machine: visibleUnsafe(machine.label),
+            })}
           </p>
         )}
         <label htmlFor={`${ids}-title`} className={LABEL}>

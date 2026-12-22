@@ -5,13 +5,14 @@ import {
   useMachineSupport,
   useOpenMachine,
 } from '../contexts/open-machine-context'
-import { runJob, unanswered } from '../hooks/use-jobs'
+import { runJob } from '../hooks/use-jobs'
 import { type Job, RequestError } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { currentMachine } from '../utils/api-base'
 import { refusedByOlderMachine } from '../utils/machine-version'
 import { errorKey, serverErrorText } from '../utils/server-error'
+import { unanswered } from '../utils/settled-save'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { MachineTooOld } from './machine-too-old'
 import { PreambleNote } from './preamble-note'

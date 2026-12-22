@@ -15,8 +15,11 @@ vi.mock('../hooks/use-mux-api', async (orig) => ({
   fetchPRTriggerDefaultBase: (w: string) => api.base(w),
 }))
 
+import { OpenMachineContext } from '../contexts/open-machine-context'
 import { type PRTrigger, RequestError } from '../hooks/use-mux-api'
 import { tFor } from '../i18n/i18n-context'
+import { UnansweredSave } from '../utils/settled-save'
+import { visibleUnsafe } from '../utils/unsafe-chars'
 import {
   DEFAULT_PR_PROMPT,
   PRTriggerEditSheet,
@@ -176,7 +179,7 @@ describe('PRTriggerEditSheet', () => {
           setup: 'none',
         },
       },
-      undefined,
+      { id: expect.stringMatching(/^[0-9a-f]{16}$/), again: false },
     )
     await act(async () => {})
     expect(onClose).toHaveBeenCalled()
@@ -452,6 +455,75 @@ describe('PRTriggerEditSheet', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       t('jobs.prTriggers.form.changedOff'),
     )
+  })
+
+  it('keeps one id for every try, and changes what an earlier one saved', async () => {
+    api.save
+      .mockRejectedValueOnce(new UnansweredSave(false))
+      .mockRejectedValueOnce(new UnansweredSave(true))
+      .mockRejectedValueOnce(new RequestError(409, 'pr_trigger_changed', 'x'))
+      .mockResolvedValueOnce(TRIGGER)
+    const onClose = show()
+    fireEvent.change(field('Workspace'), { target: { value: 'w1' } })
+    await act(async () => {})
+    type('Authors', 'alice')
+    const submit = async () => {
+      fireEvent.click(save()!)
+      await act(async () => {})
+    }
+    await submit()
+    expect(screen.getByRole('alert')).toHaveTextContent(t('jobs.save.unknown'))
+    await submit()
+    expect(screen.getByRole('alert')).toHaveTextContent(t('jobs.save.missing'))
+    const now = { ...TRIGGER, title: 'First draft' }
+    api.byId.mockReturnValue(now)
+    type('Title', 'Second draft')
+    await submit()
+    const tries = api.save.mock.calls.map((c) => c[1])
+    expect(tries.map((e) => e.again)).toEqual([false, true, true])
+    expect(new Set(tries.map((e) => e.id)).size).toBe(1)
+    expect(api.byId).toHaveBeenCalledWith(tries[0].id)
+    // The draft stays, now an edit of what is there
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      t('jobs.save.savedBefore'),
+    )
+    expect(
+      screen.getByRole('dialog', { name: 'Edit First draft' }),
+    ).toBeInTheDocument()
+    await submit()
+    expect(api.save).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: 'Second draft' }),
+      now,
+    )
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('names the machine it is kept on, its label made safe', () => {
+    render(
+      <OpenMachineContext
+        value={{
+          caps: { clientSideSelect: false, copyMode: true },
+          capsLoaded: true,
+          label: 'Bo\u202ex',
+        }}
+      >
+        <PRTriggerEditSheet
+          trigger={null}
+          groups={GROUPS}
+          named={NAMED}
+          canGrant
+          readOnly={false}
+          onClose={() => {}}
+        />
+      </OpenMachineContext>,
+    )
+    expect(
+      screen.getByText(
+        t('jobs.prTriggers.form.onMachine', {
+          machine: visibleUnsafe('Bo\u202ex'),
+        }),
+      ),
+    ).toBeInTheDocument()
   })
 
   it('closes nothing when a save ends after the sheet closed', async () => {

@@ -36,6 +36,7 @@ import {
 } from '../hooks/use-mux-api'
 import { tFor } from '../i18n/i18n-context'
 import { scheduleTime } from '../utils/schedules'
+import { visibleUnsafe } from '../utils/unsafe-chars'
 import { OverviewSchedules } from './overview-schedules'
 
 const t = tFor('en')
@@ -86,6 +87,7 @@ function loaded(over: Partial<SchedulesState> = {}): SchedulesState {
     loaded: true,
     error: false,
     unavailable: false,
+    outdated: false,
     ...over,
   }
 }
@@ -131,6 +133,29 @@ describe('OverviewSchedules', () => {
       expect(container).toBeEmptyDOMElement()
     },
   )
+
+  it('asks to update a machine that refuses them', () => {
+    show({ outdated: true, error: true, loaded: false })
+    expect(
+      screen.getByRole('region', { name: t('jobs.schedules.withTriggers') }),
+    ).toHaveTextContent(/is too old for this/)
+    expect(screen.queryByText(t('jobs.schedules.readFailed'))).toBeNull()
+  })
+
+  it('says a proposal came from another Termote, its text made safe', () => {
+    show({
+      proposals: [
+        proposal({
+          from: 'origin:0123456789abcdef',
+          title: 'We\u202eek\u200bly',
+        }),
+        proposal({ id: 'p2', title: 'Ours' }),
+      ],
+    })
+    const from = t('jobs.schedules.proposal.from')
+    expect(item(visibleUnsafe('We\u202eek\u200bly'))).toHaveTextContent(from)
+    expect(item('Ours')).not.toHaveTextContent(from)
+  })
 
   it('lists a schedule: when, its agent, its next and last runs', () => {
     show({

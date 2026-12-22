@@ -26,6 +26,7 @@ import {
   ScheduleEditSheet,
   scheduleErrorText,
 } from './schedule-edit-sheet'
+import { SchedulesTooOld } from './schedules-too-old'
 import { Button, FOCUS_RING, IconButton } from './ui/button'
 import { ConfirmDialog } from './ui/confirm-dialog'
 import { Switch } from './ui/switch'
@@ -44,11 +45,12 @@ interface Props {
 
 const NOTE = 'm-0 flex items-start gap-1.5 text-[12px]'
 
-// The Plan's schedules: this server's own, each adding a job at the times
+// The Plan's schedules: the open machine's, else this server's, each adding a job at the times
 // its cron expression names, which the dispatcher then starts (a missed
 // run is told near the top of the Plan, ScheduleMissedBanners), and the
 // schedules an agent proposed wait here for the user to edit and save.
-// Only a browser signed in to this server saves one (saving approves it).
+// Only a browser signed in to the server the page came from saves one
+// (saving approves it).
 export function OverviewSchedules({
   groups,
   named,
@@ -67,6 +69,8 @@ export function OverviewSchedules({
   const [problem, setProblem] = useState<{ id: string; text: string } | null>(
     null,
   )
+  // For the triggers too, which came in the same release
+  if (store.outdated) return <SchedulesTooOld />
   if (store.unavailable) return null
   const heading = (
     <h4
@@ -293,6 +297,7 @@ export function OverviewSchedules({
           {t('jobs.schedules.proposal.expires', {
             time: scheduleTime(p.expires, p.timezone, locale),
           })}
+          {p.from && ` · ${t('jobs.schedules.proposal.from')}`}
         </span>
         {canWrite && (
           <div className="flex flex-wrap gap-2">

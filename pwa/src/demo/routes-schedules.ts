@@ -195,6 +195,7 @@ const stamp = (state: DemoState, before = '') =>
 const create: Handler = (req) => {
   const c = check(req.state, req.body)
   if (c instanceof Response) return c
+  const id = typeof req.body?.id === 'string' ? req.body.id : ''
   if (req.state.schedules.length >= MAX_SCHEDULES)
     return fail(409, 'too_many_schedules', 'up to 50 schedules')
   // A proposal makes one schedule, once
@@ -206,7 +207,7 @@ const create: Handler = (req) => {
       'the proposal was applied, dismissed or expired',
     )
   const s: DemoSchedule = {
-    id: newId(req.state),
+    id: id || newId(req.state),
     ...c,
     enabled: req.body?.enabled !== false,
     jobs: [],

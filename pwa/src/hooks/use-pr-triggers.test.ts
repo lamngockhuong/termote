@@ -20,12 +20,15 @@ vi.mock('./use-mux-api', async (orig) => ({
   dismissLegacyPRTriggers: () => api.dismissLegacyPRTriggers(),
 }))
 vi.mock('./use-agent-overview', () => ({
-  followOverview: (read: () => Promise<void>) => {
+  trailOverview: (read: () => Promise<void>) => {
     api.follow(read)
+    void read()
     return api.stop
   },
 }))
 
+import { setCurrentMachineForTest } from '../utils/api-base'
+import { UnansweredSave } from '../utils/settled-save'
 import { RequestError } from './use-mux-api'
 import {
   dismissLegacyTriggers,
@@ -67,6 +70,8 @@ const LIST: PRTriggerList = {
   legacyDropped: true,
 }
 
+const NEW = { id: 'a1', again: false }
+
 const coded = (code: string, status = 409) =>
   new RequestError(status, code, 'x')
 
@@ -77,6 +82,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  setCurrentMachineForTest('')
   vi.useRealTimers()
 })
 
@@ -121,6 +127,20 @@ describe('usePRTriggers', () => {
     expect(result.current.unavailable).toBe(unavailable)
   })
 
+  it.each([coded('machine_forbidden', 403), new RequestError(404, '', 'x')])(
+    'knows a machine too old for them by its refusal (%s)',
+    async (err) => {
+      setCurrentMachineForTest('0123456789abcdef')
+      api.fetchPRTriggers.mockRejectedValueOnce(err)
+      const { result } = renderHook(() => usePRTriggers())
+      await waitFor(() => expect(result.current.outdated).toBe(true))
+      expect(result.current.unavailable).toBe(false)
+      // Updated since
+      await act(() => reloadPRTriggers())
+      expect(result.current.outdated).toBe(false)
+    },
+  )
+
   it('lets only the latest read land', async () => {
     let first: (l: PRTriggerList) => void = () => {}
     api.fetchPRTriggers.mockReturnValueOnce(
@@ -162,8 +182,8 @@ describe('pull request trigger writes', () => {
     const input = prTriggerInput(TRIGGER)
     const made = { ...TRIGGER, id: 'r2' }
     api.createPRTrigger.mockResolvedValue(made)
-    await act(() => savePRTrigger(input))
-    expect(api.createPRTrigger).toHaveBeenCalledWith(input)
+    await act(() => savePRTrigger(input, NEW))
+    expect(api.createPRTrigger).toHaveBeenCalledWith({ ...input, id: 'a1' })
     expect(result.current.triggers.map((t) => t.id)).toEqual(['r1', 'r2'])
 
     const changed = { ...TRIGGER, title: 'Reviews', updated: 'u2' }
@@ -241,7 +261,7 @@ describe('pull request trigger writes', () => {
         answer = r
       }),
     )
-    const saving = savePRTrigger(prTriggerInput(TRIGGER))
+    const saving = savePRTrigger(prTriggerInput(TRIGGER), NEW)
     // A read shows the new trigger before its create is answered; it is
     // removed from there
     api.fetchPRTriggers.mockResolvedValue({
@@ -261,7 +281,7 @@ describe('pull request trigger writes', () => {
     api.fetchPRTriggers.mockResolvedValue(LIST)
     const again = await read()
     api.createPRTrigger.mockResolvedValue(made)
-    await act(() => savePRTrigger(prTriggerInput(TRIGGER)))
+    await act(() => savePRTrigger(prTriggerInput(TRIGGER), NEW))
     expect(again.result.current.triggers.map((t) => t.id)).toEqual(['r1', 'r2'])
   })
 
@@ -278,7 +298,7 @@ describe('pull request trigger writes', () => {
         answer = r
       }),
     )
-    const saving = savePRTrigger(prTriggerInput(TRIGGER))
+    const saving = savePRTrigger(prTriggerInput(TRIGGER), NEW)
     // A read shows it, then a change turns it off, before the create is
     // answered: the answer, older, is not put
     const off = {
@@ -318,13 +338,154 @@ describe('pull request trigger writes', () => {
   it('passes any other refusal on without reading again', async () => {
     await read()
     api.createPRTrigger.mockRejectedValue(coded('run_user_only', 403))
-    await expect(savePRTrigger(prTriggerInput(TRIGGER))).rejects.toMatchObject({
+    await expect(
+      savePRTrigger(prTriggerInput(TRIGGER), NEW),
+    ).rejects.toMatchObject({
       code: 'run_user_only',
     })
-    api.createPRTrigger.mockRejectedValue(new Error('offline'))
-    await expect(savePRTrigger(prTriggerInput(TRIGGER))).rejects.toThrow(
-      'offline',
-    )
+    api.deletePRTrigger.mockRejectedValue(coded('view_only', 403))
+    await expect(removePRTrigger(TRIGGER)).rejects.toMatchObject({
+      code: 'view_only',
+    })
     expect(api.fetchPRTriggers).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads again after a removal without an answer', async () => {
+    const { result } = await read()
+    api.deletePRTrigger.mockRejectedValue(new Error('offline'))
+    api.fetchPRTriggers.mockResolvedValue({ ...LIST, triggers: [] })
+    await act(async () => {
+      await expect(removePRTrigger(TRIGGER)).rejects.toThrow('offline')
+    })
+    expect(result.current.triggers).toEqual([])
+  })
+
+  it('refreshes what it holds when the one to change is gone', async () => {
+    await read()
+    api.updatePRTrigger.mockRejectedValue(coded('pr_trigger_not_found', 404))
+    await expect(
+      savePRTrigger(prTriggerInput(TRIGGER), TRIGGER),
+    ).rejects.toMatchObject({
+      code: 'pr_trigger_not_found',
+    })
+    expect(api.fetchPRTriggers).toHaveBeenCalledTimes(2)
+  })
+
+  describe('without an answer', () => {
+    const made = { ...TRIGGER, id: 'a1', updated: 'u5' }
+    const holding = (...triggers: unknown[]) =>
+      api.fetchPRTriggers.mockResolvedValue({ ...LIST, triggers })
+
+    it.each([
+      new DOMException('timed out', 'TimeoutError'),
+      new TypeError('Failed to fetch'),
+      coded('machine_maybe_sent', 502),
+    ])('takes a create as saved once the list has its id (%s)', async (err) => {
+      const { result } = await read()
+      api.createPRTrigger.mockRejectedValue(err)
+      // Whatever the server made of the draft: only this try can have made it
+      holding(TRIGGER, { ...made, title: 'As kept' })
+      let got: unknown
+      await act(async () => {
+        got = await savePRTrigger(prTriggerInput(TRIGGER), NEW)
+      })
+      expect(got).toMatchObject({ id: 'a1' })
+      expect(result.current.triggers).toHaveLength(2)
+      expect(api.createPRTrigger).toHaveBeenCalledTimes(1)
+    })
+
+    it('says whether the list could be read when the create is not known', async () => {
+      await read()
+      api.createPRTrigger.mockRejectedValue(new Error('offline'))
+      const save = () => savePRTrigger(prTriggerInput(TRIGGER), NEW)
+      await expect(save()).rejects.toEqual(new UnansweredSave(true))
+      await expect(save()).rejects.toMatchObject({ listRead: true })
+      api.fetchPRTriggers.mockRejectedValue(new Error('offline'))
+      await expect(save()).rejects.toMatchObject({ listRead: false })
+    })
+
+    it('sends the same id again, and takes what an earlier try saved', async () => {
+      await read()
+      const twice = { id: 'a1', again: true }
+      // Refused for another reason since, but there already
+      api.createPRTrigger.mockRejectedValue(coded('schedule_no_repo', 400))
+      holding(made)
+      await act(() => savePRTrigger(prTriggerInput(TRIGGER), twice))
+      expect(api.createPRTrigger.mock.lastCall?.[0]).toMatchObject({ id: 'a1' })
+      // With another draft: told as changed, never made twice
+      const other = { ...prTriggerInput(TRIGGER), title: 'Else' }
+      await expect(savePRTrigger(other, twice)).rejects.toMatchObject({
+        code: 'pr_trigger_changed',
+      })
+      // Not there: the refusal as it is
+      holding()
+      await expect(savePRTrigger(other, twice)).rejects.toMatchObject({
+        code: 'schedule_no_repo',
+      })
+    })
+
+    it('compares a change with what is there', async () => {
+      await read()
+      const input = { ...prTriggerInput(TRIGGER), title: 'Else' }
+      const now = { ...TRIGGER, title: 'Else', updated: 'u2' }
+      api.updatePRTrigger.mockRejectedValue(new Error('offline'))
+      holding(now)
+      expect(await savePRTrigger(input, TRIGGER)).toEqual(now)
+      // Sent again as it was read: refused, and there already
+      api.updatePRTrigger.mockRejectedValue(coded('pr_trigger_changed'))
+      expect(await savePRTrigger(input, TRIGGER)).toEqual(now)
+      // Another workspace's repository, or another change
+      const elsewhere = { ...input, workspace: '$9' }
+      await expect(savePRTrigger(elsewhere, TRIGGER)).rejects.toMatchObject({
+        code: 'pr_trigger_changed',
+      })
+      api.updatePRTrigger.mockRejectedValue(new Error('offline'))
+      holding({ ...now, prompt: 'Not mine' })
+      await expect(savePRTrigger(input, TRIGGER)).rejects.toMatchObject({
+        code: 'pr_trigger_changed',
+      })
+      // Still as it was read
+      holding(TRIGGER)
+      await expect(savePRTrigger(input, TRIGGER)).rejects.toBeInstanceOf(
+        UnansweredSave,
+      )
+    })
+
+    it('takes a save from another workspace of the repository, its title in one line', async () => {
+      await read()
+      const input = {
+        ...prTriggerInput(TRIGGER),
+        title: 'Two  words',
+        workspace: '$2',
+      }
+      const now = {
+        ...TRIGGER,
+        title: 'Two words',
+        workspace: '$1',
+        workspaces: ['$1', '$2'],
+        updated: 'u2',
+      }
+      api.updatePRTrigger.mockRejectedValue(new Error('offline'))
+      holding(now)
+      expect(await savePRTrigger(input, TRIGGER)).toEqual(now)
+    })
+
+    it('takes a field left out as its default', async () => {
+      await read()
+      const { enabled: _, ...input } = prTriggerInput(TRIGGER)
+      input.run = { kind: 'claude' }
+      api.updatePRTrigger.mockRejectedValue(new Error('offline'))
+      const now = {
+        ...TRIGGER,
+        run: { kind: 'claude', mode: 'default' },
+        updated: 'u2',
+      }
+      holding(now)
+      expect(await savePRTrigger(input, TRIGGER)).toEqual(now)
+      holding({ ...now, enabled: false })
+      await expect(savePRTrigger(input, TRIGGER)).rejects.toBeInstanceOf(
+        RequestError,
+      )
+    })
   })
 })

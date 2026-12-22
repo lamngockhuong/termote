@@ -1,5 +1,14 @@
 import { useSyncExternalStore } from 'react'
-import { followOverview } from './use-agent-overview'
+import { refusedByOlderMachine } from '../utils/machine-version'
+import {
+  type NewEntry,
+  oneLine,
+  onWorkspace,
+  revision,
+  settleSave,
+  unanswered,
+} from '../utils/settled-save'
+import { trailOverview } from './use-agent-overview'
 import { reloadJobs } from './use-jobs'
 import {
   createSchedule,
@@ -15,7 +24,8 @@ import {
   updateSchedule,
 } from './use-mux-api'
 
-// This server's schedules and the proposals waiting (/api/mux/schedules),
+// The schedules of the open machine, else this server's, and the proposals
+// waiting (/schedules),
 // read while the agent overview polls, every SCHEDULES_POLL at most, and
 // at once after each change made here. One copy, shared by every reader.
 
@@ -35,6 +45,9 @@ export interface SchedulesState {
   // ledger) or this device may not read them (view-only): the section is
   // not shown
   unavailable: boolean
+  // The open machine runs a Termote that keeps them to its own browsers, or
+  // does not know them: to be updated
+  outdated: boolean
 }
 
 const INITIAL: SchedulesState = {
@@ -45,6 +58,7 @@ const INITIAL: SchedulesState = {
   loaded: false,
   error: false,
   unavailable: false,
+  outdated: false,
 }
 
 // How often the overview's poll reads the schedules again: they change
@@ -57,36 +71,47 @@ let stopFollowing: (() => void) | undefined
 // Only the latest read lands: one begun before a write would undo it
 let readSeq = 0
 let readAt = 0
+// The schedules removed here: a write's answer that comes after (a create
+// that a read showed first, then removed) never puts one back
+const removed = new Set<string>()
 
 function set(next: Partial<SchedulesState>) {
   state = { ...state, ...next }
   for (const fn of listeners) fn()
 }
 
-// Reads the schedules again. Never rejects.
-export async function reloadSchedules(): Promise<void> {
+// Reads the schedules again. Never rejects: the list read, or
+// none when it could not be.
+export async function reloadSchedules(): Promise<ScheduleList | undefined> {
   const id = ++readSeq
   readAt = Date.now()
   try {
     const list = await fetchSchedules()
-    if (id !== readSeq) return
-    set({ ...list, loaded: true, error: false, unavailable: false })
+    if (id === readSeq)
+      set({
+        ...list,
+        loaded: true,
+        error: false,
+        unavailable: false,
+        outdated: false,
+      })
+    return list
   } catch (err) {
     if (id !== readSeq) return
+    const outdated = refusedByOlderMachine(err)
     const unavailable =
+      !outdated &&
       err instanceof RequestError &&
       (err.status === 404 ||
         err.status === 403 ||
         err.code === 'schedules_unavailable')
-    set({ error: true, unavailable })
+    set({ error: true, unavailable, outdated })
   }
 }
 
 // The overview's poll: a read once SCHEDULES_POLL has gone by
-function follow(): Promise<void> {
-  return Date.now() - readAt >= SCHEDULES_POLL - 250
-    ? reloadSchedules()
-    : Promise.resolve()
+async function follow(): Promise<void> {
+  if (Date.now() - readAt >= SCHEDULES_POLL - 250) await reloadSchedules()
 }
 
 function subscribe(fn: () => void) {
@@ -94,8 +119,8 @@ function subscribe(fn: () => void) {
   if (listeners.size === 1) {
     // A reader shown reads at once, whatever the last read; the overview's
     // poll then reads every SCHEDULES_POLL
-    void reloadSchedules()
-    stopFollowing = followOverview(follow)
+    readAt = 0
+    stopFollowing = trailOverview(follow)
   }
   return () => {
     listeners.delete(fn)
@@ -119,10 +144,14 @@ export function scheduleById(id: string): Schedule | undefined {
   return state.schedules.find((s) => s.id === id)
 }
 
-// Puts the schedule a write answered with in place of the one held
+// Puts the schedule a write answered with in place of the one held, unless
+// that one is newer (a read that came first already holds a later change).
 function put(s: Schedule) {
-  readSeq++
+  if (removed.has(s.id)) return
   const at = state.schedules.findIndex((x) => x.id === s.id)
+  if (at !== -1 && revision(state.schedules[at].updated) > revision(s.updated))
+    return
+  readSeq++
   set({
     schedules:
       at === -1
@@ -131,45 +160,86 @@ function put(s: Schedule) {
   })
 }
 
+// The refusals that say what was read is stale
+const STALE = new Set([
+  'schedule_changed',
+  'schedule_not_found',
+  'schedule_no_missed',
+  'schedule_run_pending',
+  'proposal_gone',
+])
+
 // A refusal for its caller to explain; one that says what was read is
-// stale reads the schedules again first.
+// stale, or no answer at all, reads the schedules again first.
 async function write<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run()
   } catch (err) {
-    if (
-      err instanceof RequestError &&
-      (err.code === 'schedule_changed' ||
-        err.code === 'schedule_not_found' ||
-        err.code === 'schedule_no_missed' ||
-        err.code === 'schedule_run_pending' ||
-        err.code === 'proposal_gone')
-    )
+    if (unanswered(err) || STALE.has((err as RequestError).code))
       await reloadSchedules()
     throw err
   }
 }
 
-// Saves a new schedule (proposal: the agent's proposal it applies), or
-// changes schedule as it was read. Saving approves it. Throws
-// RequestError.
-export function saveSchedule(
+// Whether s holds what input asks for
+function holds(s: Schedule, input: ScheduleInput): boolean {
+  const key = (x: ScheduleInput | Schedule) =>
+    JSON.stringify([
+      oneLine(x.title),
+      x.cron.split(/\s+/),
+      x.timezone,
+      x.prompt,
+      x.keep,
+      x.enabled ?? true,
+      x.run.kind,
+      x.run.mode || 'default',
+      x.run.branch || '',
+      x.run.base || '',
+      x.run.setup === 'none',
+    ])
+  return key(s) === key(input) && onWorkspace(s, input.workspace)
+}
+
+// Saves entry, a new schedule (proposal: the agent's proposal it applies),
+// or changes schedule as it was read. Saving approves it. Throws
+// RequestError (schedule_changed: read again, it holds something else, an
+// earlier try of entry too) or UnansweredSave.
+export async function saveSchedule(
   input: ScheduleInput,
-  schedule?: Schedule,
-  proposal?: string,
+  to: Schedule | (NewEntry & { proposal?: string }),
 ): Promise<Schedule> {
-  return write(async () => {
-    const s = schedule
-      ? await updateSchedule(schedule.id, {
-          ...input,
-          updated: schedule.updated,
-        })
-      : await createSchedule(proposal ? { ...input, proposal } : input)
+  const change = 'updated' in to
+  const proposal = change ? undefined : to.proposal
+  try {
+    const s = await settleSave<Schedule>({
+      send: () =>
+        change
+          ? updateSchedule(to.id, { ...input, updated: to.updated })
+          : createSchedule({
+              ...input,
+              id: to.id,
+              ...(proposal && { proposal }),
+            }),
+      reread: async () => (await reloadSchedules())?.schedules,
+      id: to.id,
+      ...(change ? { was: to.updated } : { again: to.again }),
+      changedCode: 'schedule_changed',
+      holds: (x) => holds(x, input),
+    })
     put(s)
     if (proposal)
       set({ proposals: state.proposals.filter((p) => p.id !== proposal) })
     return s
-  })
+  } catch (err) {
+    // schedule_changed has been read again already
+    if (
+      err instanceof RequestError &&
+      err.code !== 'schedule_changed' &&
+      STALE.has(err.code)
+    )
+      await reloadSchedules()
+    throw err
+  }
 }
 
 // The input that saves schedule as it is, enabled or not
@@ -200,6 +270,7 @@ export function enableSchedule(
 export function removeSchedule(schedule: Schedule): Promise<void> {
   return write(async () => {
     await deleteSchedule(schedule.id, schedule.updated)
+    removed.add(schedule.id)
     readSeq++
     set({ schedules: state.schedules.filter((s) => s.id !== schedule.id) })
   })
@@ -238,4 +309,5 @@ export function resetSchedules() {
   state = INITIAL
   readSeq = 0
   readAt = 0
+  removed.clear()
 }

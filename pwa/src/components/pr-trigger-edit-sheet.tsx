@@ -1,5 +1,6 @@
 import { ShieldAlert } from 'lucide-react'
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
+import { useOpenMachine } from '../contexts/open-machine-context'
 import {
   fetchPRTriggerDefaultBase,
   type PRTrigger,
@@ -25,6 +26,7 @@ import {
   samplePRValues,
 } from '../utils/pr-trigger-prompt'
 import { serverErrorText } from '../utils/server-error'
+import { newEntryId, UnansweredSave } from '../utils/settled-save'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { isRunKind, RunConfigFields } from './run-config-fields'
 import { Button } from './ui/button'
@@ -38,7 +40,7 @@ interface Props {
   // Every workspace, hidden ones under a common name: the one a trigger
   // holds is named from these
   named: readonly SessionGroup[]
-  // This browser may save (signed in to this server) and the server may
+  // This browser may save (signed in to the server the page came from) and the server may
   // change the triggers (not saved by a newer Termote)
   canGrant: boolean
   readOnly: boolean
@@ -115,6 +117,8 @@ export function prTriggerErrorText(
   err: unknown,
   t: Translate<MessageKey>,
 ): string {
+  if (err instanceof UnansweredSave)
+    return t(err.listRead ? 'jobs.save.missing' : 'jobs.save.unknown')
   if (!(err instanceof RequestError)) return t('jobs.prTriggers.failed')
   if (err.code === 'pr_trigger_invalid' && err.message)
     return t('jobs.prTriggers.form.invalid', {
@@ -135,7 +139,7 @@ function count(text: string, most: number): number | undefined {
 // further rounds when new commits come, and the job each one makes, as a
 // schedule's: the prompt with its variables, the agent, its mode, the
 // worktree and its setup. Saving approves it, so only a browser signed in to
-// this server saves; any other reads it. The agent never runs in bypass:
+// the server the page came from saves, on a machine too; any other reads it. The agent never runs in bypass:
 // it reads other people's text.
 export function PRTriggerEditSheet({
   trigger: opened,
@@ -180,6 +184,11 @@ export function PRTriggerEditSheet({
   // Off unless asked for: the setup may copy secrets where the agent reads
   // other people's text
   const [setup, setSetup] = useState(run?.setup === 'full')
+  const machine = useOpenMachine()
+  // A new one's id, the same for every try, and whether one of them got no
+  // answer: it may be saved already
+  const [newId] = useState(newEntryId)
+  const again = useRef(false)
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const canSave = canGrant && !readOnly
@@ -295,17 +304,20 @@ export function PRTriggerEditSheet({
     setProblem(null)
     setChanged(null)
     try {
-      await savePRTrigger(input, trigger ?? undefined)
+      await savePRTrigger(input, trigger ?? { id: newId, again: again.current })
       if (shown.current) onClose()
     } catch (err) {
       if (!shown.current) return
+      if (err instanceof UnansweredSave) again.current = true
       const now =
-        trigger &&
-        err instanceof RequestError &&
-        err.code === 'pr_trigger_changed'
-          ? prTriggerById(trigger.id)
+        err instanceof RequestError && err.code === 'pr_trigger_changed'
+          ? prTriggerById(trigger?.id ?? newId)
           : undefined
-      if (now && now.updated !== trigger?.updated) setChanged(now)
+      if (now && !trigger) {
+        // An earlier try was saved, with another draft: this one changes it
+        setTrigger(now)
+        setProblem(t('jobs.save.savedBefore'))
+      } else if (now && now.updated !== trigger?.updated) setChanged(now)
       else setProblem(prTriggerErrorText(err, t))
       setSaving(false)
     }
@@ -329,6 +341,13 @@ export function PRTriggerEditSheet({
         className="flex flex-col gap-2 overflow-y-auto p-4"
         noValidate
       >
+        {machine.label && (
+          <p className={HINT}>
+            {t('jobs.prTriggers.form.onMachine', {
+              machine: visibleUnsafe(machine.label),
+            })}
+          </p>
+        )}
         <label htmlFor={`${ids}-title`} className={LABEL}>
           {t('jobs.prTriggers.form.titleLabel')}
         </label>

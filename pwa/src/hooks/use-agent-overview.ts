@@ -84,6 +84,7 @@ async function read() {
   await Promise.all([...followers].map((fn) => fn()))
   reading = false
   emit()
+  for (const fn of trailers) trail(fn)
   if (again) {
     again = false
     void read()
@@ -110,6 +111,33 @@ export function followOverview(read: () => Promise<void>): () => void {
   if (listeners.size > 0 && !reading) void read()
   return () => {
     followers.delete(read)
+  }
+}
+
+// Reads that nothing on the overview waits for, run once a read is drawn and
+// one at a time: over a machine each read under way may be an SSH process of
+// its own. A follower's rules otherwise.
+const trailers = new Set<() => Promise<void>>()
+// Those waiting for their turn: one slower than the poll is queued once
+const waiting = new Set<() => Promise<void>>()
+let turn: Promise<void> = Promise.resolve()
+
+function trail(read: () => Promise<void>) {
+  if (waiting.has(read)) return
+  waiting.add(read)
+  turn = turn.then(() => {
+    waiting.delete(read)
+    return trailers.has(read) ? read() : undefined
+  })
+}
+
+// Runs read in its turn, now and after every overview read until the
+// returned function is called.
+export function trailOverview(read: () => Promise<void>): () => void {
+  trailers.add(read)
+  trail(read)
+  return () => {
+    trailers.delete(read)
   }
 }
 
@@ -158,4 +186,7 @@ export function resetAgentOverview() {
   asked = false
   again = false
   followers.clear()
+  trailers.clear()
+  waiting.clear()
+  turn = Promise.resolve()
 }

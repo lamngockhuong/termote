@@ -41,12 +41,13 @@ interface Props {
 
 const NOTE = 'm-0 flex items-start gap-1.5 text-[12px]'
 
-// The Plan's pull request triggers: this server's own, each reading the
+// The Plan's pull request triggers: the open machine's, else this
+// server's, each reading the
 // open pull requests of a repository's GitHub repository and adding a job
 // from its template for each new one into its base opened by an author it
 // takes, and another round when new commits come, which the dispatcher then
 // starts. Only a
-// browser signed in to this server saves one (saving approves it).
+// browser signed in to the server the page came from saves one (saving approves it).
 export function OverviewPRTriggers({
   groups,
   named,
@@ -65,7 +66,8 @@ export function OverviewPRTriggers({
   const [problem, setProblem] = useState<{ id: string; text: string } | null>(
     null,
   )
-  if (store.unavailable) return null
+  // A machine too old is told once, by the schedules' section
+  if (store.unavailable || store.outdated) return null
   const heading = (
     <h4
       id={titleId}

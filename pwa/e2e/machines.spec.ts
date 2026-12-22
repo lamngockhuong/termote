@@ -348,6 +348,96 @@ test.describe('machines', () => {
       }
     })
 
+    // The machine's schedules, from the browser signed in here. The one made
+    // is off, so it never runs; the triggers are only read (gh is not signed
+    // in there).
+    test("a signed-in browser here keeps the machine's schedules", async ({ page, request }) => {
+      const repo = path.join(machineHome, `schedule-repo-${tag}`)
+      mkdirSync(repo, { recursive: true })
+      const git = (...args: string[]) =>
+        execFileSync('git', ['-C', repo, '-c', 'user.name=e2e', '-c', 'user.email=e2e@example.com', ...args])
+      git('init', '-q', '-b', 'main')
+      git('commit', '-q', '--allow-empty', '-m', 'first')
+      const group = await request.post(`${machineURL}/api/mux/groups`, {
+        headers: JSON_HEADERS,
+        data: { name: `schedule-${tag}`, cwd: repo },
+      })
+      expect(group.ok(), await group.text()).toBe(true)
+      const { id: workspace } = (await group.json()) as { id: string }
+      const title = `machine-schedule-${tag}`
+      type Kept = { id: string; title: string; cron: string; enabled: boolean; updated: string }
+      const kept = async (base: string) => {
+        const res = await request.get(`${base}/api/mux/schedules`, { headers: SAME })
+        // This server keeps none (no saved config): it runs no Automation
+        if (base === '' && !res.ok()) return []
+        expect(res.ok(), await res.text()).toBe(true)
+        return ((await res.json()) as { schedules: Kept[] }).schedules
+      }
+      const mine = async () => (await kept(machineURL)).filter((s) => s.title.startsWith(title))
+      try {
+        await openMachine(page)
+        // Sent twice under one id: one schedule. The machine looks the
+        // workspace's repository up in the background, so the first may wait
+        const create = () =>
+          page.evaluate(
+            async (body) => {
+              const base = `/api/machines/${new URLSearchParams(window.location.search).get('machine')}/mux`
+              const res = await fetch(`${base}/schedules`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+              })
+              return { status: res.status, text: await res.text() }
+            },
+            {
+              id: tag.padStart(16, '0').slice(-16),
+              title,
+              cron: '0 3 * * *',
+              timezone: 'UTC',
+              workspace,
+              prompt: 'say hello',
+              run: { kind: 'claude', mode: 'plan' },
+              keep: 5,
+              enabled: false,
+            },
+          )
+        await expect(async () => {
+          await request.get(`${machineURL}/api/mux/snapshot`, { headers: SAME })
+          const made = await create()
+          expect(made.status, made.text).toBe(200)
+        }).toPass({ timeout: 20000 })
+        expect((await create()).status).toBe(200)
+        expect(await mine()).toMatchObject([{ title, enabled: false }])
+        expect((await kept('')).some((s) => s.title === title)).toBe(false)
+
+        await openPlan(page)
+        const schedules = page.getByRole('region', { name: 'Schedules', exact: true })
+        await expect(page.getByRole('region', { name: 'Pull request triggers' })).toBeVisible()
+        await schedules.getByRole('button', { name: `Edit ${title}` }).click()
+        const sheet = page.getByRole('dialog', { name: `Edit ${title}` })
+        await expect(sheet.getByText(LABEL)).toBeVisible()
+        await sheet.getByRole('textbox', { name: 'When (cron)' }).fill('30 4 * * *')
+        await sheet.getByRole('button', { name: 'Save and approve' }).click()
+        await expect(sheet).toBeHidden()
+        expect(await mine()).toMatchObject([{ cron: '30 4 * * *', enabled: false }])
+
+        await schedules.getByRole('button', { name: `Delete ${title}` }).click()
+        await page
+          .getByRole('dialog', { name: `Delete the schedule ${title}?` })
+          .getByRole('button', { name: 'Delete' })
+          .click()
+        await expect(schedules.getByText(title)).toHaveCount(0)
+        expect(await mine()).toEqual([])
+      } finally {
+        for (const s of await mine())
+          await request.delete(`${machineURL}/api/mux/schedules/${s.id}?updated=${encodeURIComponent(s.updated)}`, {
+            headers: JSON_HEADERS,
+          })
+        await request.delete(`${machineURL}/api/mux/groups/${encodeURIComponent(workspace)}`, { headers: JSON_HEADERS })
+        rmSync(repo, { recursive: true, force: true })
+      }
+    })
+
     test('a view-only device here reads the brief of the machine\'s jobs', async ({
       browser,
       baseURL,
