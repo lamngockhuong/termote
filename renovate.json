@@ -41,6 +41,11 @@
       "matchDatasources": ["npm"],
       "minimumReleaseAge": "3 days",
       "internalChecksFilter": "strict"
+    },
+    {
+      "description": "The cross-spawn override in pnpm-workspace.yaml lifts 7.0 to a patched 7, not 8: execa 5, which Remotion runs ffmpeg with, reads cross-spawn's _parse, which 8 no longer exports, so video renders fail with it",
+      "matchPackageNames": ["cross-spawn"],
+      "allowedVersions": "<8.0.0"
     }
   ]
 }
