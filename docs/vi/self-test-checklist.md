@@ -8,7 +8,7 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] Đã cài psmux (Windows)
 - [ ] Đã cài herdr (chỉ khi test backend Herdr ở chế độ native; image container có sẵn herdr)
 - [ ] Đã cài zellij 0.45.0+ (chỉ khi test backend Zellij ở chế độ native Linux/macOS; image container có sẵn zellij)
-- [ ] Go 1.27.4+ (để build native; Go cũ hơn tự tải bản này khi `GOTOOLCHAIN` là `auto`)
+- [ ] Go 1.27.5+ (để build native; Go cũ hơn tự tải bản này khi `GOTOOLCHAIN` là `auto`)
 - [ ] Node.js 22.22+ hoặc 24.15+ & pnpm (để build PWA)
 - [ ] Docker hoặc Podman (cho chế độ container)
 - [ ] Thiết bị di động hoặc trình giả lập (để test cử chỉ)
