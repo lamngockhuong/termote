@@ -21,7 +21,7 @@
 #                        leaves one, so the desktop app's `termote desktop-link`
 #                        reaches it: no TCP port (--web=false), only the CLI and
 #                        desktop sockets in a dir of this user's own, so that no
-#                        sign-in (a saved password is encrypted with a key only
+#                        sign-in (a saved password is an argon2id hash only
 #                        `start` writes) opens nothing to another local user;
 #                        and no second machine (serve reads its bridge from the
 #                        environment only without a saved config)
