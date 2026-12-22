@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -211,6 +212,14 @@ func (g *ghRunner) spend(search bool) bool {
 	return true
 }
 
+type ghCountKey struct{}
+
+// countGhCalls returns ctx with a count of the calls spent under it.
+func countGhCalls(ctx context.Context) (context.Context, *atomic.Int64) {
+	n := new(atomic.Int64)
+	return context.WithValue(ctx, ghCountKey{}, n), n
+}
+
 var ghRateLimitRe = regexp.MustCompile(`(?i)rate limit|abuse detection`)
 var ghAuthRe = regexp.MustCompile(`(?i)gh auth login|not logged in|authentication|HTTP 401|bad credentials`)
 var ghNoPRRe = regexp.MustCompile(`(?i)could not resolve to a pullrequest|no pull requests? found`)
@@ -240,6 +249,9 @@ func (g *ghRunner) exec(ctx context.Context, search bool, args []string) ([]byte
 	}
 	if !g.spend(search) {
 		return nil, errCIBusy
+	}
+	if n, ok := ctx.Value(ghCountKey{}).(*atomic.Int64); ok {
+		n.Add(1)
 	}
 	select {
 	case g.sem <- struct{}{}:

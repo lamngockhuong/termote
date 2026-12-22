@@ -37,9 +37,15 @@ const (
 	// ciRefreshGap: a refresh of one job within this long of its last read
 	// gets that read.
 	ciRefreshGap = 10 * time.Second
-	// ciRefreshPerMinute refreshes a server takes in a minute.
+	// ciRefreshPerMinute gh calls a server's refreshes make in a minute, a
+	// refresh that needs none counted as one.
 	ciRefreshPerMinute = 30
-	ciDefaultTTL       = time.Hour
+	// ciRefreshShare: the refreshes of an hour together stay within this
+	// many gh calls, a third of ghHourBudget: with the triggers' half
+	// (prPollShare) also spent, a sixth is left to follow the jobs. One job
+	// with one pull request refreshed every ciRefreshGap stays within it.
+	ciRefreshShare = ghHourBudget / 3
+	ciDefaultTTL   = time.Hour
 	// ciRefreshMost bounds a refresh's read.
 	ciRefreshMost = 90 * time.Second
 	// ciTargetTTL: where a folder's pull requests are asked is read again
@@ -73,7 +79,7 @@ type ciPoller struct {
 	state     map[string]*ciJobState
 	defaults  map[string]ciDefault
 	targets   map[string]ciTargetAt
-	refreshes []time.Time
+	refreshes []*ciRefresh
 	off       bool
 	// issueLists: the open issues of each repository (job_issue.go);
 	// searchBy, searches: the issue searches each client and the server
@@ -100,6 +106,13 @@ type ciJobState struct {
 	reviewNext    time.Time
 	// sending: an automatic send of the job runs
 	sending bool
+}
+
+// ciRefresh is a refresh made lately and the gh calls it takes: those it is
+// expected to need (ciRefreshCalls) while it runs, then those it made.
+type ciRefresh struct {
+	at    time.Time
+	calls int
 }
 
 type ciDefault struct {
@@ -251,12 +264,42 @@ func ciNextRead(j job, now time.Time) time.Duration {
 	return ciEvery
 }
 
+// ciRefreshCalls is how many gh calls a refresh of j may need: its branch's
+// list and one per pull request attached by number. The calls now and then
+// (the login, the default branch) are counted once made.
+func ciRefreshCalls(j job) int {
+	if j.CI == nil {
+		return 1
+	}
+	return 1 + len(j.CI.Pins)
+}
+
+// takeRefresh counts a refresh of up to calls gh calls, nil when the
+// refreshes of the last minute or hour leave no room for it. Under p.mu.
+func (p *ciPoller) takeRefresh(now time.Time, calls int) *ciRefresh {
+	p.refreshes = slices.DeleteFunc(p.refreshes, func(r *ciRefresh) bool { return r.at.Before(now.Add(-time.Hour)) })
+	minute, hour := calls, calls
+	for _, r := range p.refreshes {
+		hour += r.calls
+		if !r.at.Before(now.Add(-time.Minute)) {
+			minute += max(r.calls, 1)
+		}
+	}
+	if minute > ciRefreshPerMinute || hour > ciRefreshShare {
+		return nil
+	}
+	r := &ciRefresh{at: now, calls: calls}
+	p.refreshes = append(p.refreshes, r)
+	return r
+}
+
 // refresh reads job id now (or waits for the read in flight) and returns
 // it as that read left it, a ci_* error included.
 func (p *ciPoller) refresh(ctx context.Context, id string) (job, error) {
 	if !p.available() {
 		return job{}, errCIUnavailable
 	}
+	known, _ := p.a.jobs.job(id)
 	p.mu.Lock()
 	s := p.state[id]
 	if s == nil {
@@ -279,20 +322,22 @@ func (p *ciPoller) refresh(ctx context.Context, id string) (job, error) {
 		j, _ := p.a.jobs.job(id)
 		return j, nil
 	}
-	cut := now.Add(-time.Minute)
-	p.refreshes = slices.DeleteFunc(p.refreshes, func(t time.Time) bool { return t.Before(cut) })
-	if len(p.refreshes) >= ciRefreshPerMinute {
+	taken := p.takeRefresh(now, ciRefreshCalls(known))
+	if taken == nil {
 		p.mu.Unlock()
 		return job{}, errCIBusy
 	}
-	p.refreshes = append(p.refreshes, now)
 	s.running = make(chan struct{})
 	p.mu.Unlock()
 	// The read ends even when the client leaves: a cut one would read as a
 	// failure of the job's.
 	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), ciRefreshMost)
 	defer cancel()
+	rctx, made := countGhCalls(rctx)
 	p.readClaimed(rctx, id)
+	p.mu.Lock()
+	taken.calls = int(made.Load())
+	p.mu.Unlock()
 	j, ok := p.a.jobs.job(id)
 	if !ok {
 		return job{}, errJobNotFound

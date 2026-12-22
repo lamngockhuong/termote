@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -601,5 +603,105 @@ func TestCIPollerReviewPush(t *testing.T) {
 	ct.read(id)
 	if reviewed.Load() != 1 {
 		t.Errorf("after restart = %d", reviewed.Load())
+	}
+}
+
+// pinnedJob adds a job on branch with n pull requests attached that gh does
+// not know, each still one gh call per read.
+func (ct *ciTest) pinnedJob(branch string, n int) string {
+	ct.t.Helper()
+	id := ct.worktreeJob(branch)
+	ct.list(branch)
+	pins := make([]int, n)
+	for i := range pins {
+		pins[i] = 100 + i
+		ct.gh.reply("pr view "+strconv.Itoa(pins[i])+" --repo=github.com/o/r --json="+ghPRFields+" --jq="+ghPRViewJq,
+			fakeGhReply{Err: "no pull requests found", Code: 1})
+	}
+	if _, _, err := ct.agent.jobs.setJobCI(id, func(j *job) bool { return applyPRPins(ct.agent.jobs, j, pins, nil) == nil }); err != nil {
+		ct.t.Fatal(err)
+	}
+	return id
+}
+
+// Refreshes are limited by the gh calls they make, not by their number: jobs
+// with many pull requests attached cannot spend the server's hour.
+func TestCIRefreshCountsGhCalls(t *testing.T) {
+	ct := newCITest(t, "feat", "origin", "https://github.com/o/r.git")
+	// Every read asks gh, none gets another's answer.
+	ct.p.gh.same = newTTLCache[[]byte](0)
+	var ids []string
+	for i := range 4 {
+		ids = append(ids, ct.pinnedJob("feat"+strconv.Itoa(i), maxJobPins))
+	}
+	busy := 0
+	for _, id := range ids {
+		if code, out := ct.do("full", "POST", "/api/mux/jobs/"+id+"/ci", map[string]any{"action": "refresh"}); code == http.StatusTooManyRequests && out["code"] == "ci_busy" {
+			busy++
+		} else if code != http.StatusOK {
+			t.Fatalf("refresh = %d %v", code, out)
+		}
+	}
+	// The login and the default branch are read once, by the first.
+	if n := len(ct.gh.calls()); busy != 2 || n != 2*(1+maxJobPins)+2 {
+		t.Errorf("%d refused, %d gh calls", busy, n)
+	}
+	// Each is counted by the calls it made, those two included.
+	counted := 0
+	for _, r := range ct.p.refreshes {
+		counted += r.calls
+	}
+	if n := len(ct.gh.calls()); counted != n {
+		t.Errorf("counted %d gh calls of %d", counted, n)
+	}
+	// The background still reads the refused ones, and another minute lets
+	// refreshes in again.
+	ct.p.tick(context.Background())
+	if ct.p.checkedAt(ids[3]).IsZero() {
+		t.Error("a refused refresh kept the job from being followed")
+	}
+	ct.p.now = func() time.Time { return time.Now().Add(61 * time.Second) }
+	if _, err := ct.p.refresh(context.Background(), ids[3]); err != nil {
+		t.Errorf("a minute later = %v", err)
+	}
+}
+
+// One job with one pull request, refreshed as often as a refresh reads, is
+// never refused; the refreshes' share of the hour spent, only refreshes are.
+func TestCIRefreshHourShare(t *testing.T) {
+	ct := newCITest(t, "feat", "origin", "https://github.com/o/r.git")
+	ct.p.gh.same = newTTLCache[[]byte](0)
+	id := ct.worktreeJob("feat")
+	ct.list("feat", ghPRJSON(12, "OPEN", "a", "o", ct.now(), passCheck))
+	start := time.Now()
+	at := start
+	ct.p.now = func() time.Time { return at }
+	for i := range int(time.Hour / ciRefreshGap) {
+		if ct.p.takeRefresh(start.Add(time.Duration(i)*ciRefreshGap), 1) == nil {
+			t.Fatalf("refresh %d of one pull request refused", i)
+		}
+	}
+	at = start.Add(time.Hour - time.Second)
+	ct.p.refreshes = append(ct.p.refreshes, &ciRefresh{at: start.Add(time.Minute), calls: ciRefreshShare - int(time.Hour/ciRefreshGap)})
+	if _, err := ct.p.refresh(context.Background(), id); !errors.Is(err, errCIBusy) {
+		t.Errorf("refresh past the share = %v", err)
+	}
+	if n := len(ct.gh.calls()); n != 0 {
+		t.Errorf("a refused refresh made %d gh calls", n)
+	}
+	ct.p.tick(context.Background())
+	if j, _ := ct.agent.jobs.job(id); j.CI == nil || len(j.CI.PRs) != 1 {
+		t.Errorf("not followed in the background: %+v", j.CI)
+	}
+	// An hour on, refreshes read again, counted by the calls made.
+	at = start.Add(3 * time.Hour)
+	if _, err := ct.p.refresh(context.Background(), id); err != nil {
+		t.Errorf("an hour later = %v", err)
+	}
+	if len(ct.p.refreshes) != 1 || ct.p.refreshes[0].calls < 1 {
+		t.Errorf("kept %d refreshes", len(ct.p.refreshes))
+	}
+	if left := ghHourBudget - prPollShare - ciRefreshShare; left < ghHourBudget/6 {
+		t.Errorf("%d calls an hour left to follow the jobs", left)
 	}
 }
