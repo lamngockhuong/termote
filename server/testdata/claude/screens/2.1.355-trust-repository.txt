@@ -1,0 +1,29 @@
+[38;5;220m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m [1m[38;5;220mTrust[0m [1m[38;5;220mthis[0m [1m[38;5;220mrepository?[0m
+
+ [1m/home/user/demo[0m
+
+ Files here can run code without asking. [38;5;248m]8;id=tq3bj3;https://code.claude.com/docs/en/permissions#project-allow-rules-and-workspace-trust\Learn more[39m]8;;\
+
+ [38;5;153m❯[39m [38;5;153mNo,[39m [38;5;153mexit[39m
+   Yes, I trust this repository
+
+ [38;5;248menter[39m [38;5;248mto[39m [38;5;248mconfirm[39m [38;5;248m·[39m [38;5;248mesc[39m [38;5;248mto[39m [38;5;248mcancel[39m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

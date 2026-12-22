@@ -1,0 +1,30 @@
+
+
+[38;5;240m✻[39m [38;5;240mBaked for 5s · done 9:33 AM[39m
+
+[38;5;240m[48;5;255m❯ [38;5;16mExplain in one sentence what hello.sh does.[39m
+
+[38;5;16m[49m●[39m [38;5;63mhello.sh[39m là một script Bash in chữ [38;5;63mhello[39m ra màn hình.
+
+[38;5;240m✻[39m [38;5;240mWorked for 1s · done 9:34 AM[39m
+
+[38;5;240m[48;5;255m❯ [38;5;16mWhat files are in this folder?[39m
+[49m
+  [38;5;240mListed [1m1[0m[38;5;240m directory[39m
+
+[38;5;16m●[39m Thư mục [38;5;63m/home/user/demo[39m có hai file, cả hai đều do tôi tạo trong
+  phiên này:
+
+  - [38;5;63mhello.sh[39m (33 byte): script Bash in ra [38;5;63mhello[39m. File chưa có quyền thực thi.
+  - [38;5;63mnotes.md[39m (12 byte): có hai dòng [38;5;63mhello[39m và [38;5;63mworld[39m.
+
+  Trong thư mục không có file ẩn hay thư mục con nào.
+
+[38;5;240m✻[39m [38;5;240mCooked for 5s · done 9:35 AM[39m
+
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ hello draft
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;240m📁 [33m/home/user/demo[39m
+  [38;5;240m🤖 [36mOpus 5.5[38;5;240m  [32m▰▰[2m[38;5;240m▱▱▱▱▱▱▱▱▱▱[0m[38;5;240m [32m20%[38;5;240m  ⌛ [32m5h 3% (4h54m)  wk 68% (1d6h)[38;5;240m  📝 [32m+4[38;5;240m [31m-0[39m
+  [38;5;240m-- INSERT --[39m [38;5;130m⏵⏵ auto mode on[38;5;240m (shift+tab to cycle)[39m

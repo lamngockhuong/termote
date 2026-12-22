@@ -16,6 +16,9 @@ func TestAnswerTrustDialog(t *testing.T) {
 	next := map[string]map[string]string{
 		"claude:2.1.332-trust-folder":           {"Down": "claude:2.1.332-trust-folder-pointer-2", "Enter": "box"},
 		"claude:2.1.332-trust-folder-pointer-2": {"Up": "claude:2.1.332-trust-folder", "Enter": "box"},
+		"claude:2.1.355-trust-folder":           {"Down": "claude:2.1.355-trust-folder-pointer-2", "Enter": "box"},
+		"claude:2.1.355-trust-folder-pointer-2": {"Up": "claude:2.1.355-trust-folder", "Enter": "box"},
+		"claude:2.1.355-trust-repository":       {"Enter": "box"},
 		"codex:0.172.0-hooks-review":            {"Down": "codex:0.172.0-hooks-review-pointer-2", "Enter": "codex:0.159.3-input-empty"},
 		"codex:0.172.0-hooks-review-pointer-2":  {"Up": "codex:0.172.0-hooks-review", "Enter": "codex:0.159.3-input-empty"},
 	}
@@ -76,6 +79,10 @@ func TestAnswerTrustDialog(t *testing.T) {
 		{"claude:2.1.332-trust-folder", 2, "Down Enter", "box"},
 		{"claude:2.1.332-trust-folder", 1, "Enter", "box"},
 		{"claude:2.1.332-trust-folder-pointer-2", 1, "Up Enter", "box"},
+		// 2.1.355's "Trust this folder?" and "Trust this repository?".
+		{"claude:2.1.355-trust-folder", 2, "Down Enter", "box"},
+		{"claude:2.1.355-trust-folder-pointer-2", 1, "Up Enter", "box"},
+		{"claude:2.1.355-trust-repository", 1, "Enter", "box"},
 		{"codex:0.172.0-hooks-review", 2, "Down Enter", "codex:0.159.3-input-empty"},
 		{"codex:0.172.0-hooks-review-pointer-2", 1, "Up Enter", "codex:0.159.3-input-empty"},
 	} {

@@ -1,0 +1,30 @@
+
+[91m ▐[40m▛███▛█[39m[49m   [1mClaude Code[0m [90mv2.1.355[39m
+[91m▝▜[40m█████[49m█▀[39m  [90mOpus 5.5 with medium effort · Claude Team[39m
+[91m ▝▝   ▝▝ [39m  [90m/home/user/demo[39m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  [90mtmux focus-events off · add 'set -g focus-events on' to ~/.tmux.conf and reattach for focus tra…[39m
+[37m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [90mTry "how do I log an error?"[39m
+[37m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [90m📁 [33m/home/user/demo[39m
+  [90m🤖 [36mOpus 5.5[90m  [2m▱▱▱▱▱▱▱▱▱▱▱▱[0m[90m [32m4%[90m  ⌛ [32m5h 22%  wk 67% (1d6h)[39m
+  [90m-- INSERT --[39m [33m⏵⏵ auto mode on[90m (shift+tab to cycle) · ← for agents[39m

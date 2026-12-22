@@ -592,6 +592,8 @@ func TestShellAgentStartStateTrustDialog(t *testing.T) {
 		name, agent, screen, state string
 	}{
 		{"trust dialog", "claude", trust, "blocked"},
+		{"trust dialog 2.1.355", "claude", fixtureScreen(t, "2.1.355-trust-folder"), "blocked"},
+		{"repository trust dialog 2.1.355", "claude", fixtureScreen(t, "2.1.355-trust-repository"), "blocked"},
 		{"loading", "claude", "", "ready"},
 		{"another agent starting", "codex", trust, "exited"},
 	} {
