@@ -64,6 +64,9 @@ var (
 	// "Agent "…" is waiting on its own background work", "5 background
 	// agents launched (↓ to manage)"); a reply naming an agent stays
 	claudeAgentNoticeRe = regexp.MustCompile(`^Agent "[^"]*" (?:finished|is waiting on its own background work)(?: · |$)|^\d+ background agents? launched\b`)
+	// claudeUpdateLabelRe: the label drawn after a progress update, a
+	// no-break space in it, which its transcript text does not have
+	claudeUpdateLabelRe = regexp.MustCompile(`\s*·\x{00a0}summary$`)
 )
 
 // withWriting sets the reply being written on a screen read, for a client
@@ -124,7 +127,8 @@ func claudeWritingLineless(above []screenLine) string {
 // messages queued under it passed over, the block up to the row at column 0
 // that heads it, or its tail with the head scrolled off.
 func writingOver(above []screenLine, end int) string {
-	return clipWritingStart(writingTextOver(above, end), claudeWritingMaxBytes)
+	text := claudeUpdateLabelRe.ReplaceAllString(writingTextOver(above, end), "")
+	return clipWritingStart(text, claudeWritingMaxBytes)
 }
 
 // claudeReplyLineless is claudeWritingLineless without its byte cap: the

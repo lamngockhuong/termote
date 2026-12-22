@@ -45,12 +45,14 @@ Cài từ đầu? Hãy làm theo bài [Điều khiển Claude Code từ điện 
   thì hiện thẻ đầy đủ của bước đó. Skill mà Claude Code chạy không bao giờ bị gập vào nhóm: nó hiện giữa
   các nhóm thành một chip ghi tên skill và `Đã gọi skill`, để bạn thấy skill nào đã nhận lượt này và kịp
   dừng nếu đó là skill sai; chạm vào chip để xem skill được giao làm gì.
+- Những câu Claude Code báo tiến độ giữa các bước (terminal ghi nhãn `summary`) hiện thành tin nhắn nằm
+  giữa các nhóm, không bị gập vào nhóm.
 - Lượt mới hiện ra trong khoảng hai giây. Sau `/clear` hoặc sau khi resume, chế độ xem chuyển sang phiên mới mà
   không trộn hai phiên với nhau.
 - Trong lúc một lượt đang chạy, một dòng dưới cuộc trò chuyện hiện đúng những gì dòng trạng thái của terminal
   đang báo: chữ agent tự đặt (`Incubating…`, `Working…`), agent đang suy nghĩ hay đang chạy hook, lượt đã
   chạy bao lâu và đã nhận bao nhiêu token. Agent chỉ ghi câu trả lời vào transcript khi đã viết xong và
-  không bao giờ ghi phần suy nghĩ, nên trước lúc đó chỉ có dòng này thay đổi. Khi không đọc được dòng
+  thường không ghi phần suy nghĩ, nên trước lúc đó chỉ có dòng này thay đổi. Khi không đọc được dòng
   trạng thái, dòng này vẫn báo agent đang làm việc và đã bao lâu.
 - Những gì còn chạy bên cạnh cuộc trò chuyện hiện thành một chip giữa các nút của ô soạn tin
   (`● 1 shell · 2 subagent`): các lệnh Claude Code vẫn chạy nền sau khi xong một lượt (`shell`, `monitor`,

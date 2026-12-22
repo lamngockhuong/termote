@@ -212,6 +212,10 @@ type claudeRow struct {
 	IsSidechain      bool   `json:"isSidechain"`
 	IsMeta           bool   `json:"isMeta"`
 	IsCompactSummary bool   `json:"isCompactSummary"`
+	// ThinkingDisplay: what a thinking block's text on this row is.
+	// "updates": the progress update Claude Code draws between tool calls as
+	// a reply (labelled "· summary"), thinking itself being withheld (empty)
+	ThinkingDisplay string `json:"thinkingDisplay"`
 	// ToolUseResult: Claude Code's structured record of the row's tool
 	// result; read for an Artifact publish (claudeArtifactRef), the
 	// answers to AskUserQuestion (claudeAskAnswers) and a call the user
@@ -470,7 +474,11 @@ func parseClaudeRowAs(line []byte, off int64, sidechain bool) (TranscriptEntry, 
 				}
 			case "thinking":
 				if t := jsonStr(b["thinking"]); strings.TrimSpace(t) != "" {
-					e.Parts = append(e.Parts, textPart("thinking", t, claudeMaxText))
+					kind := "thinking"
+					if row.ThinkingDisplay == "updates" {
+						kind, t = "text", strings.TrimSpace(t)
+					}
+					e.Parts = append(e.Parts, textPart(kind, t, claudeMaxText))
 				}
 			case "tool_use":
 				name := jsonStr(b["name"])

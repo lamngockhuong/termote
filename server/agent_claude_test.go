@@ -564,6 +564,34 @@ func TestParseClaudeRowAssistantStringKept(t *testing.T) {
 	}
 }
 
+// A progress update is written as a thinking block with text on a row of
+// thinkingDisplay "updates"; the terminal draws it as a reply, so it is text.
+// Thinking itself stays thinking, and is dropped when its text is withheld.
+func TestParseClaudeRowProgressUpdate(t *testing.T) {
+	for name, tc := range map[string]struct {
+		display, text, kind string
+	}{
+		"update":              {`"updates"`, "Checking the docs.\n\n", "text"},
+		"withheld thinking":   {`"updates"`, "", ""},
+		"summarized thinking": {`"summarized"`, "I'm wondering", "thinking"},
+		"older release":       {`null`, "Let me look.", "thinking"},
+	} {
+		text, _ := json.Marshal(tc.text)
+		line := []byte(`{"type":"assistant","uuid":"a1","thinkingDisplay":` + tc.display +
+			`,"message":{"role":"assistant","content":[{"type":"thinking","thinking":` + string(text) + `,"signature":"x"}]}}`)
+		e, ok := parseClaudeRow(line, 0)
+		if tc.kind == "" {
+			if ok {
+				t.Errorf("%s: kept as %+v", name, e)
+			}
+			continue
+		}
+		if !ok || len(e.Parts) != 1 || e.Parts[0].Kind != tc.kind || strings.TrimSpace(e.Parts[0].Text) != strings.TrimSpace(tc.text) {
+			t.Errorf("%s: entry = %+v %v, want kind %q", name, e, ok, tc.kind)
+		}
+	}
+}
+
 // An interruption is written as a block list holding one text block.
 func TestParseClaudeRowInterruptBlock(t *testing.T) {
 	line := []byte(`{"type":"user","uuid":"u1","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user for tool use]"}]}}`)

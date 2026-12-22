@@ -92,6 +92,24 @@ func TestClaudeWriting(t *testing.T) {
 	}
 }
 
+// The label Claude Code draws after a progress update is not in its
+// transcript text; the same words in a reply (a plain space) stay.
+func TestClaudeWritingDropsTheUpdateLabel(t *testing.T) {
+	for screen, want := range map[string]string{
+		"● Checking the docs. ·\u00a0summary\n\n✶ Brewing… (9s)":       "Checking the docs.",
+		"● Checking the\n  docs.\n  ·\u00a0summary\n\n✶ Brewing… (9s)": "Checking the\ndocs.",
+		"● Two parts: detail · summary\n\n✶ Brewing… (9s)":             "Two parts: detail · summary",
+	} {
+		var above []screenLine
+		for _, row := range strings.Split(screen, "\n") {
+			above = append(above, screenLine{text: row})
+		}
+		if got := claudeWriting(above); got != want {
+			t.Errorf("%q: writing = %q, want %q", screen, got, want)
+		}
+	}
+}
+
 func TestClaudeWritingKeepsTheEnd(t *testing.T) {
 	long := "● " + strings.Repeat("é", claudeWritingMaxBytes) + "\n  the end.\n\n✻ Working… (1s)"
 	got := claudeWriting(screenRows(long))
