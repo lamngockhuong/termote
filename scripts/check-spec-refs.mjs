@@ -13,7 +13,8 @@
 // - Markdown: a heading, as its GitHub anchor.
 // - YAML, JSON, TOML: a key by its whole path, `jobs.build.steps`. A list is
 //   cited by its own key: the keys of its items are no names, since they
-//   repeat. Nor are those of an inline map (`{a: 1}`) in YAML or TOML.
+//   repeat. Nor are those of an inline map (`{a: 1}`) in YAML or TOML, nor a
+//   key with a dot in it, which would read as two.
 //
 // It reads declarations line by line, without a parser (but for JSON), and
 // proves only that the name is still there: not that the sentence citing it
@@ -154,6 +155,7 @@ function jsonNames(text) {
     if (value === null || typeof value !== 'object' || Array.isArray(value))
       return
     for (const [key, v] of Object.entries(value)) {
+      if (key.includes('.')) continue
       names.add(prefix + key)
       walk(v, `${prefix}${key}.`)
     }
@@ -169,41 +171,91 @@ function jsonNames(text) {
   return names
 }
 
-const unquote = (key) => key.replace(/^(['"])(.*)\1$/, '$2')
+// A key as YAML and TOML read it. An escape that stands for a control
+// character stays as written: no reference can hold one.
+function unquote(key) {
+  if (key[0] === "'") return key.slice(1, -1).replaceAll("''", "'")
+  if (key[0] !== '"') return key
+  return key
+    .slice(1, -1)
+    .replace(
+      /\\(?:x([\da-f]{2})|u([\da-f]{4})|U([\da-f]{8})|(["\\/]))/gi,
+      (_, x, u, U, c) => c ?? String.fromCodePoint(parseInt(x ?? u ?? U, 16)),
+    )
+}
 
 // YAML and TOML are read here, not by a package: CI runs this script without
 // installing anything.
+const YAML_KEY =
+  /^("(?:\\.|[^"\\])*"|'(?:[^']|'')*'|[^\s'"[\]{}].*?)\s*:(?:\s+(.*))?$/
+// What opens or closes a YAML value: a quote inside a word is a letter.
+const YAML_TOKEN =
+  /(?<=^|[\s,:[{])(?:"(?:\\[\s\S]|[^"\\])*"|'(?:[^']|'')*'(?!')|["'])|(?<=\s)#.*|[[\]{}]/g
+
+// Whether a quoted text or an inline list or map goes on after this text.
+function yamlOpen(value) {
+  if (!/^["'[{]/.test(value)) return false
+  let depth = 0
+  for (const [token] of value.matchAll(YAML_TOKEN)) {
+    if (token === '"' || token === "'") return true
+    if (token === '[' || token === '{') depth++
+    else if (token === ']' || token === '}') depth--
+    if (depth === 0) return false
+  }
+  return true
+}
+
 function yamlNames(text) {
   const names = new Set()
-  const open = [] // the keys the line is under: their indent and path
+  // The keys the line is under: their indent and path, null for no name.
+  let open = []
   // Lines indented more than this belong to a value or a list item.
   let inside = Infinity
+  let value = '' // one that goes on over several lines, so far
   for (const line of text.split('\n')) {
+    const start = /^(?:---|\.\.\.)(?:\s+(.*))?$/.exec(line)
+    if (start) {
+      open = []
+      value = ''
+      // Text after the dashes is the whole document, unless a map follows.
+      inside = /^(?:[&!]\S*(?:\s+|$))*(?:#.*)?$/.test(start[1] ?? '')
+        ? Infinity
+        : -1
+      continue
+    }
+    if (value) {
+      value += `\n${line}`
+      if (!yamlOpen(value)) value = ''
+      continue
+    }
     if (/^\s*(?:#|$)/.test(line)) continue
     const indent = line.search(/\S/)
     if (indent > inside) continue
     inside = Infinity
+    const body = line.trim().replace(/^(?:-(?:\s+|$))+/, '')
+    const m = YAML_KEY.exec(body)
+    // An anchor, a tag or a comment is not the value: a map may follow.
+    const held = (m ? (m[2] ?? '') : body)
+      .replace(/^(?:[&!]\S*(?:\s+|$))*/, '')
+      .replace(/^#.*/, '')
+    if (yamlOpen(held)) value = held
     if (/^\s*-(?:\s|$)/.test(line)) {
       inside = indent
       continue
     }
-    const m =
-      /^\s*("(?:\\.|[^"\\])*"|'[^']*'|[^\s'"[\]{}].*?)\s*:(?:\s+(.*))?$/.exec(
-        line,
-      )
     if (!m) continue
     while (open.length > 0 && open.at(-1).indent >= indent) open.pop()
-    const path = (open.at(-1)?.path ?? '') + unquote(m[1])
-    names.add(path)
-    // An anchor, a tag or a comment is not the value: a map may follow.
-    const value = (m[2] ?? '').replace(/^(?:[&!]\S*\s*)*(?:#.*)?$/, '')
-    if (value) inside = indent
-    else open.push({ indent, path: `${path}.` })
+    const key = unquote(m[1])
+    const above = open.length > 0 ? open.at(-1).path : ''
+    const path = above === null || key.includes('.') ? null : above + key
+    if (path !== null) names.add(path)
+    if (held) inside = indent
+    else open.push({ indent, path: path === null ? null : `${path}.` })
   }
   return names
 }
 
-const TOML_KEY = `(?:[\\w-]+|"[^"]*"|'[^']*')`
+const TOML_KEY = `(?:[\\w-]+|"(?:\\\\.|[^"\\\\])*"|'[^']*')`
 const TOML_PATH = `${TOML_KEY}(?:\\s*\\.\\s*${TOML_KEY})*`
 const TOML_TABLE = new RegExp(`^\\s*(\\[\\[?)\\s*(${TOML_PATH})\\s*\\]`)
 const TOML_PAIR = new RegExp(`^\\s*(${TOML_PATH})\\s*=`)
@@ -212,9 +264,10 @@ function tomlNames(text) {
   const names = new Set()
   const lists = new Set()
   const keys = (path) => path.match(new RegExp(TOML_KEY, 'g')).map(unquote)
-  // Adds a path and what holds it, down to the first list.
+  // Adds a path and what holds it, down to the first list or dotted key.
   const add = (path) => {
     for (let i = 1; i <= path.length; i++) {
+      if (path[i - 1].includes('.')) return
       const name = path.slice(0, i).join('.')
       names.add(name)
       if (lists.has(name)) return
@@ -222,7 +275,7 @@ function tomlNames(text) {
   }
   // Long strings and comments go first: what they hold is no key.
   const code = text.replace(
-    /("{3}|'{3})[\s\S]*?\1|#.*|"(?:\\.|[^"\\\n])*"|'[^'\n]*'/g,
+    /("{3}(?:\\[\s\S]|[^\\])*?"{3,5}|'{3}[\s\S]*?'{3,5})|#.*|"(?:\\.|[^"\\\n])*"|'[^'\n]*'/g,
     (s, long) => (long ? '0' : s[0] === '#' ? '' : s),
   )
   let table = []
