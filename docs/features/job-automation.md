@@ -340,7 +340,7 @@ A trigger's job with a worktree fetches its base into `refs/remotes/<remote>/<ba
   (`server/serve.go:751`).
 - With a machine open, the Automation page and Approve are that machine's. A machine whose Termote is too old for
   it shows a notice to update it instead (`pwa/src/components/machine-too-old.tsx`).
-- Turning Automation off starts nothing new; the agents already running go on, and schedules and triggers may
+- Turning Automation off takes no more jobs to start; a start already under way and the agents already running go on, and schedules and triggers may
   still add jobs to the plan.
 - An approved agent runs with the user's rights: the approved mode is what limits it, not a sandbox.
 - Codex's default sandbox (`workspace-write`, `read-only`) cannot reach Termote's local socket, so its

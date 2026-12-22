@@ -2023,12 +2023,14 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     `maxWorking` 1–8 and each percentage 10–100 (400 `dispatch_invalid`; a body holding a second JSON
     value is refused too, `decodeJobBodyOnly`); audit `dispatch_config`. A `was` in the body holds the settings
     the user saw: when they are others now, nothing is written and the answer is 409 `dispatch_changed` with
-    the current `settings` (`TestDispatchRouteWas`), so a page left open never turns Automation back on. The PWA
+    the current `settings` (`TestDispatchRouteWas`), so a page left open never turns Automation back on. A
+    `PUT` without `was` (a tab of an older Termote) that would turn it on is refused the same way. The PWA
     always sends it, tells beside a field being changed that its saved value changed elsewhere, and asks before turning a machine's on. `POST /api/mux/dispatch/off` turns Automation off, the
     thresholds as they are, for the local socket only (403 `socket_only`; the proxy and the bridge refuse it):
     `termote agents automation off`, the way to stop a machine from where it runs. No route or command turns it on
     for a CLI (`TestDispatchOffRoute`, `TestAgentsAutomationOff`). Saving is ordered with taking
-    a lease (`dispatcher.acquire`): once Automation is off, no start takes a lease after.
+    a lease (`dispatcher.acquire`): once Automation is off, no start takes a lease after. A start
+    that holds its lease already goes on, and the CLI's answer says so.
   - **The gate** opens only when every reading is under its threshold: the mean of the last 12 host
     samples of the last 13 sampling periods (`gateWindow`; at least 6 not null, else closed as
     `unmeasured`: an unmeasured machine, or one whose sampler stalled, never admits a start), the job agents working (a Codex whose rollout has not grown for 10 minutes counts as

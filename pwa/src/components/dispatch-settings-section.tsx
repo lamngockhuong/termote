@@ -127,11 +127,16 @@ export function DispatchSettingsSection({ machine, onOpenUpdates }: Props) {
       ),
     )
   }, [])
+  // Two first reads may overlap (the language changed): only the last counts
+  const loadSeq = useRef(0)
   const load = useCallback(async () => {
+    const at = ++loadSeq.current
     setFailed(null)
     try {
-      take(await fetchDispatch())
+      const s = await fetchDispatch()
+      if (at === loadSeq.current) take(s)
     } catch (err) {
+      if (at !== loadSeq.current) return
       if (refusedByOlderMachine(err)) setFailed({ kind: 'old' })
       else if (err instanceof RequestError && err.code === 'jobs_unavailable')
         setFailed({ kind: 'unavailable' })

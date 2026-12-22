@@ -542,7 +542,8 @@ func TestDispatcherHoldAndOff(t *testing.T) {
 		t.Errorf("off = %v", err)
 	}
 	on := dispatchSettings{Enabled: true, MaxWorking: 1, CPUPercent: 70, MemPercent: 80, PlanPercent: 90}
-	if err := d.setSettings(on, nil); err != nil {
+	off := d.cfg.get()
+	if err := d.setSettings(on, &off); err != nil {
 		t.Fatal(err)
 	}
 	ran := false

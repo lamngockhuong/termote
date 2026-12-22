@@ -89,9 +89,11 @@ Used by the desktop app and by scripts that want to see every question first (`s
 - Over the bridge, signing in or out, pairing, sign-in links, the devices and sign-ins lists, Web Push,
   alert destinations (`/api/mux/alerts`), settings proposals and worktree-setup proposals are never
   reached. A job's finish is allowed only from the other Termote's CLI, and a finish's `.env` confirm,
-  a job's grants, approving or retrying its run and changing Automation only from a browser signed in there
-  with a full role. A refused request gets 403
-  `machine_forbidden` (`server/bridge_socket.go:80`, `server/bridge_socket.go:109-142`).
+  a job's grants and approving or retrying its run only from a browser signed in there with a full role. A
+  request refused here gets 403 `machine_forbidden` (`server/bridge_socket.go:80`,
+  `server/bridge_socket.go:109-142`). Automation's settings do pass the bridge: a full client there reads
+  them, and a change from anything but such a browser gets 403 `run_user_only` from the handler itself
+  (`handleDispatch` in `server/job_dispatch_gate.go`).
 - The main Termote's proxy runs the cross-site checks itself and strips this server's credentials and
   headers before forwarding (`server/machine_proxy.go:21-29`, `server/machine_proxy.go:310`).
 - The server's own ssh runs with `BatchMode=yes`, `StrictHostKeyChecking=yes`, Termote's key only, and
@@ -135,7 +137,8 @@ record never stops its replacement's (`server/machine_link.go:425`,
   Reload also drops the jobs of removed machines (`server/machine_routes.go:246`). It reminds that the
   machine goes on: its agents run, and its Automation starts approved jobs until it is turned off.
 - To stop a machine's Automation: turn it off in Settings > Automation with the machine open, before removing
-  it, or run `termote agents automation off` on that computer.
+  it, or run `termote agents automation off` on that computer. A start already under way goes on: look at its
+  Plan tab before removing it.
 - Who approved a run there is in that computer's log as
   `by="machine:<instance id>/<password|device:<id>>"`: `termote status` on the main Termote prints its instance id,
   `termote devices` its devices' ids. The instance id is new at every start where the state directory cannot be

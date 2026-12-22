@@ -35,9 +35,9 @@ func (c *cli) agentsAutomation(args []string) error {
 		return fmt.Errorf("unexpected answer from the server: %v", err)
 	}
 	if !ans.Changed {
-		fmt.Fprintln(c.out, "Automation was off already: Termote starts no job on its own.")
+		c.infof("Automation was off already: Termote takes no job to start on its own. A start already under way goes on.")
 		return nil
 	}
-	fmt.Fprintln(c.out, "Automation is off: Termote starts no more jobs on its own. Agents already running go on, and schedules and pull request triggers may still add jobs, which wait. Turn it on again in the PWA: Settings > Automation.")
+	c.infof("Automation is off: Termote takes no more jobs to start on its own. A start already under way and agents already running go on, and schedules and pull request triggers may still add jobs, which wait. Turn it on again in the PWA: Settings > Automation.")
 	return nil
 }

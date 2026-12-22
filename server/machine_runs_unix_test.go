@@ -102,10 +102,9 @@ func TestMachineRunsFromSignedInBrowser(t *testing.T) {
 	devID := deviceIDOf(t, m.h, "Test full")
 	logs := captureLogs(t)
 
-	settings := func(enabled bool) string {
-		return `{"enabled":` + strconv.FormatBool(enabled) + `,"maxWorking":1,"cpuPercent":50,"memPercent":60,"planPercent":70}`
-	}
-	if rec := serve(m.h, device("PUT", m.base+"dispatch", settings(true))); rec.Code != http.StatusOK || !m.machine.dispatch.cfg.get().Enabled {
+	was, _ := json.Marshal(m.machine.dispatch.cfg.get())
+	on := `{"enabled":true,"maxWorking":1,"cpuPercent":50,"memPercent":60,"planPercent":70,"was":` + string(was) + `}`
+	if rec := serve(m.h, device("PUT", m.base+"dispatch", on)); rec.Code != http.StatusOK || !m.machine.dispatch.cfg.get().Enabled {
 		t.Fatalf("Automation on: %d %s", rec.Code, rec.Body)
 	}
 	if m.main.dispatch.cfg.get().Enabled {
@@ -225,7 +224,7 @@ func TestSnapshotBridgeRuns(t *testing.T) {
 func TestAgentsAutomationOff(t *testing.T) {
 	m := newRepoMachine(t, "")
 	on := dispatchSettings{Enabled: true, MaxWorking: 1, CPUPercent: 50, MemPercent: 60, PlanPercent: 70}
-	m.machine.dispatch.setSettings(on, nil)
+	m.machine.dispatch.cfg.set(on)
 	for _, args := range [][]string{{"automation"}, {"automation", "on"}, {"automation", "off", "x"}, {"--machine", "Box", "automation", "off"}} {
 		if err := m.cli.dispatch("agents", args); exitCode(err) != 2 || !m.machine.dispatch.cfg.get().Enabled {
 			t.Errorf("%q = %v", args, err)

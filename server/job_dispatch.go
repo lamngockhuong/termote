@@ -284,11 +284,13 @@ func newDispatcher(dir string) *dispatcher {
 }
 
 // setSettings saves s, ordered with the leases taken (acquire). With was,
-// only while the settings are still those: else errDispatchChanged.
+// only while the settings are still those: else errDispatchChanged. Without
+// was, nobody knows what the page showed, so it never turns Automation on.
 func (d *dispatcher) setSettings(s dispatchSettings, was *dispatchSettings) error {
 	d.acquire.Lock()
 	defer d.acquire.Unlock()
-	if was != nil && *was != d.cfg.get() {
+	cur := d.cfg.get()
+	if was != nil && *was != cur || was == nil && s.valid() && s.Enabled && !cur.Enabled {
 		return errDispatchChanged
 	}
 	return d.cfg.set(s)

@@ -2370,6 +2370,14 @@ describe('SettingsModal for a view-only device or with devices', () => {
     expect(
       document.querySelector('[data-group-button="about"]'),
     ).toHaveAttribute('aria-current')
+    // From the search results too: the search ends, so About shows
+    const box = screen.getByRole('searchbox', { name: 'Search settings' })
+    fireEvent.change(box, { target: { value: 'automation' } })
+    fireEvent.click(screen.getByTestId('dispatch-section'))
+    expect(box).toHaveValue('')
+    expect(
+      document.querySelector('[data-group-button="about"]'),
+    ).toHaveAttribute('aria-current')
     done()
     renderWith({ readOnly: true })
     expect(screen.queryByRole('button', { name: 'Automation' })).toBeNull()

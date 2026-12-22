@@ -17,6 +17,7 @@ import {
   OpenMachineContext,
 } from '../contexts/open-machine-context'
 import { RequestError } from '../hooks/use-mux-api'
+import { I18nContext } from '../i18n/i18n-context'
 import { setCurrentMachineForTest } from '../utils/api-base'
 import { DispatchSettingsSection } from './dispatch-settings-section'
 
@@ -68,6 +69,32 @@ describe('DispatchSettingsSection', () => {
     await retry()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.getByRole('switch', { name: NAME })).toBeInTheDocument()
+  })
+
+  it('takes only the last of two first reads that overlap', async () => {
+    const answers: { ok: (s: DispatchState) => void; no: () => void }[] = []
+    mockFetch.mockImplementation(
+      () =>
+        new Promise((ok, no) =>
+          answers.push({ ok, no: () => no(new Error('x')) }),
+        ),
+    )
+    const ui = (locale: 'en' | 'vi') => (
+      <I18nContext value={{ appLocale: locale, tourLocale: locale }}>
+        <DispatchSettingsSection />
+      </I18nContext>
+    )
+    const { rerender } = render(ui('en'))
+    rerender(ui('vi'))
+    rerender(ui('en'))
+    expect(answers).toHaveLength(3)
+    await act(async () =>
+      answers[2].ok(state({ settings: { ...SETTINGS, maxWorking: 5 } })),
+    )
+    await act(async () => answers[0].ok(state()))
+    await act(async () => answers[1].no())
+    expect(screen.getByLabelText('Job agents working at once')).toHaveValue(5)
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('turns it on with the thresholds as typed', async () => {

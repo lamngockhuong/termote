@@ -264,7 +264,7 @@ again**. If the
 agent stops while an answer to one of its questions waits, Termote resumes its session in a new tab of the same place; where it
 cannot, the job goes back to To do. After three failed starts in a row it stops trying and notifies
 you; **Try again** in the job resumes. To stop it, turn Automation off, or run
-`termote agents automation off` on that computer: nothing new starts, and the agents already running go on.
+`termote agents automation off` on that computer: Termote takes no more jobs to start; a start already under way and the agents already running go on.
 Automation runs on a native server only, not in a container.
 
 Since no one is at the screen, Termote gives every agent it starts a short note of its own: ask your
@@ -687,8 +687,9 @@ Every command a machine's command prints names the machine, and each line of a w
 machine starts with `[pi]`. A machine's job belongs there, in its ledger; this computer records which of
 its panes started it, so `--mine` never takes a job just because a machine says so. When a machine stops
 answering for a minute, the wait reports it, never hiding what another machine reported, and exits `12`
-when nothing else ended. You give the grants of a machine's jobs, and approve their runs, in this computer's Plan, signed in; the
-orchestrator never does. A question it asks about a machine's job (`ask add --job pi::<id>`) waits here,
+when nothing else ended. You give the grants of a machine's jobs in this computer's Plan, signed in; the orchestrator never does. You
+approve runs there too, but not of a job this computer's orchestrator made or started: the orchestrator starts
+that one itself. A question it asks about a machine's job (`ask add --job pi::<id>`) waits here,
 and that job's finish waits for your answer.
 
 All Termotes involved run the same release: after an update, update the machines too

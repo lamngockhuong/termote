@@ -287,7 +287,8 @@ func (a *agentAPI) codexQuiet(paneID string) bool {
 // now, for a full client) and PUT (new settings, the user's own say). A PUT
 // with was, the settings the page showed, saves only while they still hold:
 // else 409 dispatch_changed with the settings as they are, so a page left
-// open never turns Automation back on unseen.
+// open never turns Automation back on unseen. A PUT without was (a page of an
+// older Termote) is refused the same way when it would turn Automation on.
 func (a *agentAPI) handleDispatch(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:

@@ -52,11 +52,11 @@ const STOPPED: Record<string, MessageKey> = {
 export function JobRunSection({ job, canApprove }: Props) {
   const { t } = useT()
   const [busy, setBusy] = useState(false)
-  // job: the job a call without an answer was made on; once it changed, what
-  // the card shows tells more than the lost answer
+  // op: what a call without an answer asked for; once the card no longer
+  // offers it, that tells more than the lost answer
   const [problem, setProblem] = useState<{
     text: string
-    job?: string
+    op?: 'approve' | 'retry'
   } | null>(null)
   const machine = useOpenMachine()
   // The machine open here answered as an older Termote does
@@ -87,7 +87,7 @@ export function JobRunSection({ job, canApprove }: Props) {
             err instanceof RequestError
               ? serverErrorText(err, t)
               : t('jobs.run.failed'),
-          job: unanswered(err) ? job.updated : undefined,
+          op: unanswered(err) ? op : undefined,
         })
     } finally {
       setBusy(false)
@@ -124,6 +124,11 @@ export function JobRunSection({ job, canApprove }: Props) {
     !view?.unsupported &&
     !view?.blocked &&
     !dispatch?.lease
+  if (
+    problem?.op &&
+    !(problem.op === 'approve' ? canApproveNow : dispatch?.failed)
+  )
+    setProblem(null)
   // What the buttons below would do now
   const offers = canApproveNow || !!dispatch?.failed
   const onMachine = currentMachine() !== ''
@@ -241,7 +246,7 @@ export function JobRunSection({ job, canApprove }: Props) {
           )}
         </div>
       )}
-      {problem && (!problem.job || problem.job === job.updated) && (
+      {problem && (
         <p role="alert" className="m-0 text-danger">
           {problem.text}
         </p>

@@ -1427,6 +1427,10 @@ export function SettingsModal({
     openGroup(id)
   }
 
+  // A link to another group from inside one, which the results may show too
+  const openLinked = (id: SettingsGroupId) =>
+    searching ? openFromResults(id, null, false) : openGroup(id)
+
   const imeOption = IME_SEND_OPTIONS.find(
     (o) => o.value === settings.imeSendBehavior,
   )
@@ -2257,7 +2261,7 @@ export function SettingsModal({
         <SearchGate>
           <DispatchSettingsSection
             machine={machine}
-            onOpenUpdates={() => openGroup('about')}
+            onOpenUpdates={() => openLinked('about')}
           />
         </SearchGate>
       ),
@@ -2357,7 +2361,7 @@ export function SettingsModal({
             <ServerSection />
           </div>
           <StartOptionsSection
-            onOpenUpdates={updates ? () => openGroup('about') : undefined}
+            onOpenUpdates={updates ? () => openLinked('about') : undefined}
           />
           <div className="pt-4">
             <SettingsCard title={t('settings.logs.title')}>
@@ -2399,7 +2403,7 @@ export function SettingsModal({
               <SettingsCard title={t('settings.devices.title')}>
                 <DevicesSection
                   onOpenOptions={
-                    isDesktop() ? () => openGroup('server') : undefined
+                    isDesktop() ? () => openLinked('server') : undefined
                   }
                   reload={devicesReload}
                 />

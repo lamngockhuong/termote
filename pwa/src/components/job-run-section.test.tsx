@@ -290,15 +290,43 @@ describe('JobRunSection', () => {
     const { rerender } = render(<JobRunSection job={job()} canApprove />)
     await act(async () => fireEvent.click(approve() as HTMLElement))
     expect(screen.getByRole('alert')).toBeInTheDocument()
+    // A note changed elsewhere: the run still waits, so the error stays
+    rerender(
+      <JobRunSection job={job({ updated: 'u2', note: 'x' })} canApprove />,
+    )
+    expect(screen.getByRole('alert')).toBeInTheDocument()
     rerender(
       <JobRunSection
         job={job({
-          updated: 'u2',
+          updated: 'u3',
           runView: { approved: true, digest: 'd1' },
         })}
         canApprove
       />,
     )
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('JobRunSection, a lost answer to Try again', () => {
+  it('stays until the job is no longer stopped', async () => {
+    mockRun.mockReset()
+    mockRun.mockRejectedValueOnce(new Error('timeout'))
+    const failed = { failed: true, fails: 3, error: 'start' }
+    const { rerender } = render(
+      <JobRunSection job={job({ dispatch: failed })} canApprove />,
+    )
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' })),
+    )
+    rerender(
+      <JobRunSection
+        job={job({ updated: 'u2', dispatch: failed })}
+        canApprove
+      />,
+    )
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    rerender(<JobRunSection job={job({ updated: 'u3' })} canApprove />)
     expect(screen.queryByRole('alert')).toBeNull()
   })
 })
