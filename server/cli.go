@@ -565,8 +565,8 @@ Commands:
                        ask close <Qn> [--answer] (your questions for the user),
                        automation off (Termote takes no more jobs to start on its own; run
                        it on that machine itself, or use the PWA);
-                       --machine <label|id>: the same on one of your machines, but for ask,
-                       schedule and automation
+                       --machine <label|id>: the same on one of your machines, but for ask
+                       and automation
   skills <cmd>         The orchestrator skill for Claude Code and Codex, embedded here:
                        install, uninstall [--agent claude|codex|all], status [--json]
   debug profile <kind> The running server's Go profile (cpu, heap, goroutine, allocs) into a file

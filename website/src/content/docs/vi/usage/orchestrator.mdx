@@ -282,7 +282,8 @@ Lịch tạo một việc theo biểu thức cron, để Tự động khởi đ�
 mỗi đêm, viết báo cáo mỗi tuần. Thêm lịch trong tab Kế hoạch, ở mục **Lịch**: tiêu đề, workspace có
 repository mà lịch làm việc trên đó, năm trường cron (phút, giờ, ngày trong tháng, tháng, thứ; hoặc
 `@daily`, `@weekly`...) kèm múi giờ, prompt và cấu hình chạy. Biểu mẫu hiện năm lần chạy kế tiếp. Lưu
-lịch là duyệt lịch, nên chỉ trình duyệt đã đăng nhập vào máy chủ này mới lưu được; agent chỉ đề xuất,
+lịch là duyệt lịch, nên chỉ trình duyệt đã đăng nhập vào máy chủ này mới lưu được, còn lịch của một
+[máy](/vi/usage/machines/) thì cần trình duyệt đã đăng nhập vào Termote đang mở máy đó; agent chỉ đề xuất,
 và đề xuất nằm trong danh sách chờ bạn sửa rồi lưu:
 
 ```bash
@@ -310,8 +311,8 @@ cấu hình chạy. Pull request vào nhánh khác bị bỏ qua. Lúc bạn lư
 chỉ nhận pull request của đúng các tài khoản đó; bot chỉ được tính khi bạn ghi tên. Pull request nháp bị bỏ
 qua trừ khi bạn bật; việc đang chờ mà pull request bị chuyển lại thành nháp thì chờ tới khi nó sẵn sàng trở
 lại, còn nếu trong lúc đó tác giả đẩy commit mới thì việc ấy kết thúc và head mới được một lượt riêng. Mỗi head mới có thêm một lượt khi đã 10 phút không có commit mới và lượt trước đã xong, tối đa 5 lượt (bạn có thể tắt các
-lượt thêm này, và đổi cả hai con số). Lưu trigger là duyệt trigger, nên chỉ trình duyệt đã đăng nhập vào máy
-chủ này mới lưu được.
+lượt thêm này, và đổi cả hai con số). Lưu trigger là duyệt trigger, nên chỉ những trình duyệt
+lưu được lịch mới lưu được trigger.
 
 Prompt có thể nêu pull request bằng biến, Termote điền cho từng việc: `{pr}` (số của nó), `{head}` và
 `{head7}` (commit head, đủ cả chuỗi hoặc 7 ký tự đầu), `{repo}` (`owner/name`), `{base}`, `{author}`
@@ -677,7 +678,7 @@ bằng `termote start --web=false` để không mở cổng nào), orchestrator 
 của chúng, qua server này; một máy không bao giờ điều khiển ngược máy tính này:
 
 ```bash
-termote agents --machine pi list                      # mọi lệnh trừ ask, trên máy pi
+termote agents --machine pi list                      # mọi lệnh trừ ask và automation, trên máy pi
 termote agents --machine pi start --workspace <id> --kind claude --worktree fix 'Fix the tests'
 termote agents wait %2@40 pi::%1@57                   # pane của máy này và của pi trong một lần chờ
 termote agents wait --mine                            # mọi việc bạn đã mở, ở đây và trên mọi máy
@@ -690,7 +691,9 @@ Mọi lệnh mà lệnh trên một máy in ra đều ghi tên máy, và mỗi d
 phút, lần chờ báo điều đó, không bao giờ che kết quả của máy khác, và thoát với mã `12` khi không có gì
 khác kết thúc. Bạn cấp ủy quyền cho việc của một máy trong tab Kế hoạch của máy tính này, khi đã đăng nhập;
 orchestrator không bao giờ tự cấp. Bạn cũng duyệt cấu hình chạy ở đó, trừ việc do orchestrator của máy tính này tạo
-hoặc khởi động: việc đó do chính orchestrator khởi động. Câu hỏi nó đặt về việc của một máy (`ask add --job pi::<id>`) chờ ở
+hoặc khởi động: việc đó do chính orchestrator khởi động. Orchestrator đề xuất được lịch cho một máy
+(`termote agents --machine pi schedule propose --workspace <id> '<json>'`, với workspace của máy đó); bạn mở
+máy đó ở đây để lưu. Câu hỏi nó đặt về việc của một máy (`ask add --job pi::<id>`) chờ ở
 đây, và việc dọn việc đó chờ câu trả lời của bạn.
 
 Mọi Termote liên quan chạy cùng một bản: sau khi cập nhật, hãy cập nhật cả các máy

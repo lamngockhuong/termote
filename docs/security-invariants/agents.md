@@ -2135,9 +2135,14 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   2 once it holds a pull request trigger (PR triggers), a newer one read only, a corrupt one an error and never overwritten, at most 50 schedules and 10
   proposals of 7 days, 4 MB).
   - **Only the user creates, changes or approves one.** `POST` and `PUT`: `writeGuard`,
-    `requireWriteRole`, then `canGrant` and not `authMachine` (403 `run_user_only`: never the CLI's socket,
-    an agent, a view-only device or another Termote); the job body limit with one JSON value
-    (`decodeJobBodyOnly`); `PUT` needs `updated` (409 `schedule_changed`). Saving approves the template:
+    `requireWriteRole`, then `canGrant` (403 `run_user_only`: never the CLI's socket, another Termote's CLI,
+    an agent or a view-only device; over the bridge, a browser signed in there: Over the bridge, below); the
+    job body limit with one JSON value
+    (`decodeJobBodyOnly`); `PUT` needs `updated` (409 `schedule_changed`). A `POST` may name the schedule's
+    `id` (16 hex, `validTemplateID`), made by the form: one there already with the same content
+    (`sameSchedule`, under the lock) is answered as it is, with other content 409 `schedule_changed`, so a
+    save sent again after a lost answer never makes a second one (`TestScheduleCreateAgain`), its workspace closed or
+    its agent gone since or not (`savedRepo`, `TestCreateAgainWorkspaceClosed`). Saving approves the template:
     `approval.digest` is `templateDigest` of the rule `schedule-v1`, the title and `runDigest` of the job it
     makes (repository, prompt, kind, mode, worktree, setup). The fields are checked as a dispatched job's
     (`checkScheduleInput`: `parseRunInput`, no `approval`/`approvedFrom`; the prompt not
@@ -2172,21 +2177,42 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     turned on again, or given another time, owes none from before (`since`).
   - **A missed run.** `POST .../missed {action, at, count}`: `at` and `count` are the missed entry the
     user saw, and one the runner changed since is refused (`schedule_changed`). `run` takes `canGrant`
-    and not `authMachine` (it starts an approved mode) and refuses with `schedule_repo_closed`,
+    (it starts an approved mode) and refuses with `schedule_repo_closed`,
     `schedule_overlap`, `schedule_no_missed` or an unapproved schedule (`run_none`); it makes the job
     through the same `pendingFire` path. `skip` takes the write role, and is refused while Run now's job
     is still to be made (`schedule_run_pending`). Never run on their own.
-  - **Proposals.** `POST /api/mux/schedule-proposals` takes the local socket only (403 `cli_only` on TCP and
-    the bridge, whoever signed in), checked as a schedule and its workspace a repository's, whose path
+  - **Proposals.** `POST /api/mux/schedule-proposals` takes the local socket, or another Termote's CLI over the
+    bridge (`originCLI`), never a browser, whoever signed in (403 `cli_only`), checked as a schedule and its
+    workspace a repository's, whose path
     the proposal keeps (never sent to a client): the form offers the workspace open on it now; the push names
-    only the kind. A proposal never runs: the PWA shows it in the form for the user to edit and save
+    only the kind. One from another Termote keeps `from`, `origin:<instance id>` as that Termote says (`origin`
+    when it does not): a claim shown to the user and in the audit, which no check reads, set from the connection and never
+    from the body. One with the content and repository of a proposal still waiting answers that one's id and
+    adds none, so a request sent again pushes no other out of the 10 (`TestScheduleProposalFromAndAgain`).
+    A proposal never runs: the PWA shows it in the form for the user to edit and save
     (`POST /api/mux/schedules` with its id, which removes it in the same write, or refuses with
     `proposal_gone`: two tabs never make two schedules of it). Dismissing one takes the write role.
   - **Reads.** `GET /api/mux/schedules` and `/schedule-preview`: `crossSiteRejection`, `requireWriteRole`
     (a view-only device never reads a prompt); a `schedules.json` that cannot be read is
     `schedules_unreadable`, never an empty list. `DELETE` a schedule: the write role and `updated`; its
-    jobs stay in the ledger. `machineRouteRe` matches none of these routes: a machine's schedules are its
-    own browser's, and `termote agents --machine ... schedule` is refused.
+    jobs stay in the ledger.
+  - **Over the bridge** (Machine bridge in machines.md) the handlers decide by role and origin, as here, for the
+    schedules and the pull request triggers (`TestScheduleRoutesOverTheBridge`,
+    `TestPRTriggerRoutesOverTheBridge`):
+
+    | Request                                                                     | Who, over the bridge                                        |
+    | --------------------------------------------------------------------------- | ----------------------------------------------------------- |
+    | Read schedules, triggers, a default base, preview                           | a full role, any origin                                     |
+    | Create, change, run a missed run                                            | a full role with origin `password` or `device` (`canGrant`) |
+    | Remove, skip a missed run, dismiss a proposal or the dropped triggers' note | a full role, any origin                                     |
+    | Propose a schedule                                                          | a full role with origin `socket` (`originCLI`)              |
+
+    The third row only makes less run on its own, and a full role types into every terminal here already.
+    A job a schedule makes is `schedule:<id>`'s whoever saved it, never an origin key's, so it needs no
+    orchestrator there to start. A schedule outlives the other Termote's key: removing the machine there stops
+    nothing (`termote agents automation off` here does). `termote agents --machine <m> schedule propose` needs
+    the machine's workspace named, never this pane's or folder's; `schedule list` writes what the machine sent
+    unchanged (`unhinted`), so a prompt never has a command reworded.
   - **Alerts carry no prompt.** Push kinds `schedule_missed`, `schedule_skipped` and `schedule_proposed`
     carry the kind only (`pushEvent.ScheduleID` is never in a payload nor the desktop feed); the alert
     webhook sends `schedule_missed` only, under its own switch (on for a new destination), with the
@@ -2212,8 +2238,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     of 1 to 50 authors. Only a native server with the ledger, the dispatcher and the pull requests' poller keeps
     them.
   - **Only the user creates, changes or approves one.** `POST` and `PUT`: `writeGuard`, `requireWriteRole`,
-    `canGrant` and not `authMachine` (403 `run_user_only`), the job body limit with one JSON value, `updated`
-    for a `PUT` (409 `pr_trigger_changed`). A `PUT` that turns the trigger off with its repository and authors as
+    `canGrant` (403 `run_user_only`), the job body limit with one JSON value, `updated`
+    for a `PUT` (409 `pr_trigger_changed`). A `POST` may name its `id` as a schedule's: one there already is
+    compared before GitHub is asked anything (`knownAuthors`, `samePRTrigger`), and again under the lock when it
+    is written, then answered as it is or refused with `pr_trigger_changed` (`TestPRTriggerCreateAgain`,
+    `TestPRTriggerCreateAtOnce`). A `PUT` that turns the trigger off with its repository and authors as
     saved keeps their ids without asking GitHub (`knownAuthors`), so it can be turned off with gh signed out or
     GitHub out of reach; any other change reads them, and a save whose reads end after its 60 s
     (`prAuthorResolveMost`) saves nothing (429 `ci_busy`). Saving approves its template (`templateDigest` of the
@@ -2225,9 +2254,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     the write role and `updated`. `GET`: `crossSiteRejection`, `requireWriteRole`; it also returns the
     preamble a trigger's job gets (read only) and whether triggers of the older kind were dropped. `GET
     default-base`: `crossSiteRejection`, `requireWriteRole`, the workspace's main checkout and gh's
-    `defaultBranchRef` through `ghRunner` (its budget and timeouts; errors as codes). `machineRouteRe` matches
-    none of these routes and `machineForbidden` refuses them over the bridge: a machine's triggers are its own
-    browser's.
+    `defaultBranchRef` through `ghRunner` (its budget and timeouts; errors as codes). Over the bridge, the table of
+    Schedules: what a trigger reads and fetches is with that machine's own `gh`.
   - **Authors by GitHub's numeric id.** A login the user types is read once, when saved, as an account on the
     repository's host (`gh api users/<login>`, `pr_author_unknown` when none) and kept as its id with that host;
     a login kept keeps its id at the next save while the host is the same. A pull request counts only when its

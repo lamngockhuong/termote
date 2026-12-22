@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useMachineSupport } from '../contexts/open-machine-context'
 import { useJobs } from '../hooks/use-jobs'
 import type { Job } from '../hooks/use-mux-api'
 import { useNow } from '../hooks/use-now'
@@ -18,7 +19,6 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { Trans } from '../i18n/trans'
 import type { SessionGroup } from '../types/session'
-import { currentMachine } from '../utils/api-base'
 import {
   groupJobs,
   jobExpiry,
@@ -48,6 +48,7 @@ import { OverviewAsks } from './overview-asks'
 import { OverviewPRTriggers } from './overview-pr-triggers'
 import { OverviewSchedules } from './overview-schedules'
 import { ScheduleMissedBanners } from './schedule-missed-banners'
+import { SchedulesTooOld } from './schedules-too-old'
 import { Button, FOCUS_RING, IconButton } from './ui/button'
 import { Sheet } from './ui/sheet'
 
@@ -228,6 +229,7 @@ export function OverviewJobs({
   const [query, setQuery] = useState('')
   const searching = jobNeedle(query) !== ''
   const graphView = view.layout === 'graph'
+  const schedules = useMachineSupport('bridgeSchedules')
 
   useEffect(() => {
     if (!focus || !shown) return
@@ -493,9 +495,9 @@ export function OverviewJobs({
           onOpenPane={canWrite ? onOpenPane : undefined}
           openablePanes={new Set(agents.map((a) => a.paneId))}
         />
-        {/* This server's schedules' missed runs, beside what else waits on
-          the user: never a machine's, none on a view-only device */}
-        {!readOnly && currentMachine() === '' && (
+        {/* The schedules' missed runs, beside what else waits on the user:
+          none on a view-only device */}
+        {!readOnly && schedules === 'ready' && (
           <ScheduleMissedBanners hiddenGroupIds={hiddenGroupIds} />
         )}
         {jobs.length > 0 && (
@@ -757,10 +759,10 @@ export function OverviewJobs({
             )}
           </div>
         )}
-        {/* This server's own schedules and pull request triggers: never a
-          machine's, whose Plan this may be, and none on a view-only device,
-          which may not read them */}
-        {!readOnly && currentMachine() === '' && (
+        {/* None on a view-only device, which may not read them; a machine
+          without them for this page is told so once */}
+        {!readOnly && schedules === 'old' && <SchedulesTooOld />}
+        {!readOnly && schedules === 'ready' && (
           <>
             <OverviewSchedules
               groups={pickable}

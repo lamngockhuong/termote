@@ -188,6 +188,22 @@ func openRepoGroup(repos []groupRepo, repo string) string {
 	return first
 }
 
+// openRepoGroups are all the open workspaces of repo, when more than one is:
+// a client that saved an entry from another of them than openRepoGroup's
+// tells by it that the entry is on that same repository.
+func openRepoGroups(repos []groupRepo, repo string) []string {
+	var ids []string
+	for _, r := range repos {
+		if repo != "" && r.repo == repo {
+			ids = append(ids, r.id)
+		}
+	}
+	if len(ids) < 2 {
+		return nil
+	}
+	return ids
+}
+
 // scheduleJobs are the jobs of the ledger schedule id made: by who made
 // them, which nothing changes, not by their run, which job set --no-run
 // takes away.

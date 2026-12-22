@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,13 +13,16 @@ import (
 
 // termote agents schedule list|propose: the schedules that add jobs to the
 // ledger on a cron expression (schedule_store.go). An agent reads them and
-// proposes one; only the user creates, changes or approves one, in the PWA.
+// proposes one, here or on a machine (--machine); only the user creates,
+// changes or approves one, in the PWA.
 
 const scheduleUsage = `usage: termote agents schedule list [--json]
        termote agents schedule propose [--workspace <id | name>] <json | ->
          json: {"title", "cron", "timezone", "prompt", "run": {"kind", "mode", "branch", "base", "setup"}, "keep"}`
 
 type schedulesListing struct {
+	// Machine: the machine listed (--machine); absent for this server.
+	Machine   *machineName           `json:"machine,omitempty"`
 	Schedules []scheduleView         `json:"schedules"`
 	Proposals []scheduleProposalView `json:"proposals"`
 	ReadOnly  bool                   `json:"readOnly"`
@@ -37,6 +41,24 @@ func (c *cli) agentsSchedule(args []string) error {
 	return usageError("unknown agents schedule command: %s\n%s", args[0], scheduleUsage)
 }
 
+// scheduleCall is agentsCall for the schedules' routes. A machine that
+// refuses them all, or does not know them, runs an older Termote.
+func (c *cli) scheduleCall(port int, method, path string, body any) (agentsReply, error) {
+	r, err := c.agentsCall(port, method, path, body, agentsReadTimeout)
+	if err != nil {
+		return r, err
+	}
+	if code := r.failure().Code; c.machine.id != "" &&
+		(r.status == http.StatusForbidden && code == errMachineForbidden.code || r.status == http.StatusNotFound && code == "") {
+		return r, fmt.Errorf("machine %s runs an older Termote, whose schedules are its own; update it: termote machine update %s",
+			plainText(c.machine.label), c.machine.ref)
+	}
+	if r.status != http.StatusOK {
+		return r, agentsRefusal(r)
+	}
+	return r, nil
+}
+
 func (c *cli) agentsScheduleList(args []string) error {
 	asJSON := false
 	fs := c.newFlagSet("agents schedule list")
@@ -51,18 +73,29 @@ func (c *cli) agentsScheduleList(args []string) error {
 		return err
 	}
 	var ans schedulesListing
-	if err := c.agentsGet(port, schedulesRoute, &ans); err != nil {
+	r, err := c.scheduleCall(port, http.MethodGet, schedulesRoute, nil)
+	if err != nil {
 		return err
 	}
+	if err := json.Unmarshal(r.body, &ans); err != nil {
+		return fmt.Errorf("unexpected answer from the server: %v", err)
+	}
+	// Titles and prompts are written as the server sent them, never with a
+	// command they hold reworded for the machine.
+	raw := unhinted(c.out)
 	if asJSON {
+		ans.Machine = nil
+		if c.machine.id != "" {
+			ans.Machine = &machineName{ID: c.machine.id, Label: c.machine.label}
+		}
 		out, _ := json.MarshalIndent(ans, "", "  ")
-		fmt.Fprintf(c.out, "%s\n", out)
+		fmt.Fprintf(raw, "%s\n", out)
 		return nil
 	}
 	if len(ans.Schedules) == 0 {
 		fmt.Fprintln(c.out, "No schedules. Propose one with: termote agents schedule propose '<json>' (the user applies it in the PWA)")
 	} else {
-		tw := tabwriter.NewWriter(c.out, 0, 2, 2, ' ', 0)
+		tw := tabwriter.NewWriter(raw, 0, 2, 2, ' ', 0)
 		fmt.Fprintln(tw, "ID\tTITLE\tCRON\tZONE\tREPO\tON\tNEXT\tLAST\tMISSED")
 		for _, s := range ans.Schedules {
 			on := "no"
@@ -79,9 +112,38 @@ func (c *cli) agentsScheduleList(args []string) error {
 		tw.Flush()
 	}
 	if n := len(ans.Proposals); n > 0 {
-		fmt.Fprintf(c.out, "%d proposal(s) wait for the user in the PWA.\n", n)
+		fmt.Fprintf(c.out, "%d proposal(s) wait for the user in the PWA:\n", n)
+		for _, p := range ans.Proposals {
+			fmt.Fprintf(raw, "  %s  %s\n", plainText(p.ID), plainText(p.Title))
+		}
 	}
+	c.printTriggersOn(port)
 	return nil
+}
+
+// printTriggersOn says how many pull request triggers are on: they add jobs
+// as the schedules do, and the CLI lists them nowhere else.
+func (c *cli) printTriggersOn(port int) {
+	var ans struct {
+		Triggers []struct {
+			Enabled bool `json:"enabled"`
+		} `json:"triggers"`
+	}
+	r, err := c.scheduleCall(port, http.MethodGet, prTriggersRoute, nil)
+	if err == nil {
+		err = json.Unmarshal(r.body, &ans)
+	}
+	if err != nil {
+		fmt.Fprintf(c.errOut, "%s the pull request triggers were not read: %v\n", c.paint(ansiYellow, "[WARN]"), err)
+		return
+	}
+	on := 0
+	for _, t := range ans.Triggers {
+		if t.Enabled {
+			on++
+		}
+	}
+	fmt.Fprintf(c.out, "%d pull request trigger(s) on (see them in the PWA).\n", on)
 }
 
 func scheduleTime(t *time.Time) string {
@@ -120,6 +182,13 @@ func (c *cli) agentsSchedulePropose(args []string) error {
 	if in.Enabled != nil {
 		return usageError("a proposal is never on: the user turns it on in the PWA")
 	}
+	if workspace == "" {
+		workspace = in.Workspace
+	}
+	if workspace == "" && c.machine.id != "" {
+		// This pane and this folder are this server's, never the machine's.
+		return usageError("name the machine's workspace: --workspace <id | name> (see: termote agents list)")
+	}
 	port, err := c.agentsPort()
 	if err != nil {
 		return err
@@ -127,9 +196,6 @@ func (c *cli) agentsSchedulePropose(args []string) error {
 	s, err := c.agentsSnapshot(port)
 	if err != nil {
 		return err
-	}
-	if workspace == "" {
-		workspace = in.Workspace
 	}
 	// Named: by its id or its name (the only one with it), never the
 	// panes outside every workspace; else this pane's, or the folder's.
@@ -146,18 +212,22 @@ func (c *cli) agentsSchedulePropose(args []string) error {
 		return err
 	}
 	in.Workspace = g.ID
-	r, err := c.agentsCall(port, http.MethodPost, scheduleProposalRoute, in, agentsReadTimeout)
+	r, err := c.scheduleCall(port, http.MethodPost, scheduleProposalRoute, in)
+	if errors.Is(err, errAgentsMaybeSent) || errors.Is(err, errAgentsAnswerLost) {
+		return fmt.Errorf("%w; see whether it is there before proposing it again: termote agents schedule list", err)
+	}
 	if err != nil {
 		return err
-	}
-	if r.status != http.StatusOK {
-		return agentsRefusal(r)
 	}
 	var ans struct {
 		ID string `json:"id"`
 	}
 	json.Unmarshal(r.body, &ans)
 	c.infof("Proposed a schedule (id %s) for workspace %s", plainText(ans.ID), plainText(g.Name))
+	if c.machine.id != "" {
+		fmt.Fprintf(c.out, "Ask the user to open machine %s in Termote and apply it under Plan > Schedules; nothing runs until they do.\n", plainText(c.machine.label))
+		return nil
+	}
 	fmt.Fprintln(c.out, "Ask the user to open Termote and apply it under Plan > Schedules; nothing runs until they do.")
 	return nil
 }

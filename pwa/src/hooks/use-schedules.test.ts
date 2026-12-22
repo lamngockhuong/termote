@@ -25,12 +25,15 @@ vi.mock('./use-mux-api', async (orig) => ({
 }))
 vi.mock('./use-jobs', () => ({ reloadJobs: () => api.reloadJobs() }))
 vi.mock('./use-agent-overview', () => ({
-  followOverview: (read: () => Promise<void>) => {
+  trailOverview: (read: () => Promise<void>) => {
     api.follow(read)
+    void read()
     return api.stop
   },
 }))
 
+import { setCurrentMachineForTest } from '../utils/api-base'
+import { UnansweredSave } from '../utils/settled-save'
 import { RequestError } from './use-mux-api'
 import {
   dismissProposal,
@@ -81,6 +84,8 @@ const LIST: ScheduleList = {
   canGrant: true,
 }
 
+const NEW = { id: 'a1', again: false }
+
 const coded = (code: string, status = 409) =>
   new RequestError(status, code, 'x')
 
@@ -92,6 +97,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  setCurrentMachineForTest('')
   vi.useRealTimers()
 })
 
@@ -137,6 +143,20 @@ describe('useSchedules', () => {
     expect(result.current.unavailable).toBe(unavailable)
   })
 
+  it.each([coded('machine_forbidden', 403), new RequestError(404, '', 'x')])(
+    'knows a machine too old for them by its refusal (%s)',
+    async (err) => {
+      setCurrentMachineForTest('0123456789abcdef')
+      api.fetchSchedules.mockRejectedValueOnce(err)
+      const { result } = renderHook(() => useSchedules())
+      await waitFor(() => expect(result.current.outdated).toBe(true))
+      expect(result.current.unavailable).toBe(false)
+      // Updated since
+      await act(() => reloadSchedules())
+      expect(result.current.outdated).toBe(false)
+    },
+  )
+
   it('lets only the latest read land', async () => {
     let first: (l: ScheduleList) => void = () => {}
     api.fetchSchedules.mockReturnValueOnce(
@@ -178,15 +198,16 @@ describe('schedule writes', () => {
     const input = scheduleInput(SCHEDULE)
     const made = { ...SCHEDULE, id: 's2' }
     api.createSchedule.mockResolvedValue(made)
-    await act(() => saveSchedule(input))
-    expect(api.createSchedule).toHaveBeenCalledWith(input)
+    await act(() => saveSchedule(input, NEW))
+    expect(api.createSchedule).toHaveBeenCalledWith({ ...input, id: 'a1' })
     expect(result.current.schedules.map((s) => s.id)).toEqual(['s1', 's2'])
     expect(result.current.proposals).toEqual([PROPOSAL])
 
     api.createSchedule.mockResolvedValue({ ...made, id: 's3' })
-    await act(() => saveSchedule(input, undefined, 'p1'))
+    await act(() => saveSchedule(input, { ...NEW, proposal: 'p1' }))
     expect(api.createSchedule).toHaveBeenLastCalledWith({
       ...input,
+      id: 'a1',
       proposal: 'p1',
     })
     expect(result.current.proposals).toEqual([])
@@ -233,6 +254,42 @@ describe('schedule writes', () => {
     await act(() => dismissProposal(PROPOSAL))
     expect(api.dismissScheduleProposal).toHaveBeenCalledWith('p1')
     expect(result.current.proposals).toEqual([])
+  })
+
+  it('never puts a late answer over a schedule removed or changed since', async () => {
+    const { result } = await read()
+    const at = (id: string, updated: string) => ({ ...SCHEDULE, id, updated })
+    const gone = at('s8', '2026-12-20T16:15:01.1Z')
+    const kept = at('s9', '2026-12-20T16:15:01.1Z')
+    const answers: ((s: Schedule) => void)[] = []
+    api.createSchedule.mockImplementation(
+      () =>
+        new Promise((r) => {
+          answers.push(r)
+        }),
+    )
+    const saving = [gone, kept].map((s) =>
+      saveSchedule(scheduleInput(SCHEDULE), { id: s.id, again: false }),
+    )
+    // A read shows both before their creates are answered
+    api.fetchSchedules.mockResolvedValue({
+      ...LIST,
+      schedules: [SCHEDULE, gone, kept],
+    })
+    await act(async () => {
+      await reloadSchedules()
+    })
+    api.deleteSchedule.mockResolvedValue(undefined)
+    await act(() => removeSchedule(gone))
+    const off = { ...at('s9', '2026-12-20T16:15:02Z'), enabled: false }
+    api.updateSchedule.mockResolvedValue(off)
+    await act(() => enableSchedule(kept, false))
+    await act(async () => {
+      answers[0](gone)
+      answers[1](kept)
+      await Promise.all(saving)
+    })
+    expect(result.current.schedules).toEqual([SCHEDULE, off])
   })
 
   it('runs or skips a missed run, reading the jobs after a run', async () => {
@@ -282,13 +339,154 @@ describe('schedule writes', () => {
   it('passes any other refusal on without reading again', async () => {
     await read()
     api.createSchedule.mockRejectedValue(coded('run_user_only', 403))
-    await expect(saveSchedule(scheduleInput(SCHEDULE))).rejects.toMatchObject({
+    await expect(
+      saveSchedule(scheduleInput(SCHEDULE), NEW),
+    ).rejects.toMatchObject({
       code: 'run_user_only',
     })
-    api.createSchedule.mockRejectedValue(new Error('offline'))
-    await expect(saveSchedule(scheduleInput(SCHEDULE))).rejects.toThrow(
-      'offline',
-    )
+    api.deleteSchedule.mockRejectedValue(coded('view_only', 403))
+    await expect(removeSchedule(SCHEDULE)).rejects.toMatchObject({
+      code: 'view_only',
+    })
     expect(api.fetchSchedules).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads again after a removal without an answer', async () => {
+    const { result } = await read()
+    api.deleteSchedule.mockRejectedValue(new Error('offline'))
+    api.fetchSchedules.mockResolvedValue({ ...LIST, schedules: [] })
+    await act(async () => {
+      await expect(removeSchedule(SCHEDULE)).rejects.toThrow('offline')
+    })
+    expect(result.current.schedules).toEqual([])
+  })
+
+  it('refreshes what it holds when the one to change is gone', async () => {
+    await read()
+    api.updateSchedule.mockRejectedValue(coded('schedule_not_found', 404))
+    await expect(
+      saveSchedule(scheduleInput(SCHEDULE), SCHEDULE),
+    ).rejects.toMatchObject({
+      code: 'schedule_not_found',
+    })
+    expect(api.fetchSchedules).toHaveBeenCalledTimes(2)
+  })
+
+  describe('without an answer', () => {
+    const made = { ...SCHEDULE, id: 'a1', updated: 'u5' }
+    const holding = (...schedules: unknown[]) =>
+      api.fetchSchedules.mockResolvedValue({ ...LIST, schedules })
+
+    it.each([
+      new DOMException('timed out', 'TimeoutError'),
+      new TypeError('Failed to fetch'),
+      coded('machine_maybe_sent', 502),
+    ])('takes a create as saved once the list has its id (%s)', async (err) => {
+      const { result } = await read()
+      api.createSchedule.mockRejectedValue(err)
+      // Whatever the server made of the draft: only this try can have made it
+      holding(SCHEDULE, { ...made, title: 'As kept' })
+      let got: unknown
+      await act(async () => {
+        got = await saveSchedule(scheduleInput(SCHEDULE), NEW)
+      })
+      expect(got).toMatchObject({ id: 'a1' })
+      expect(result.current.schedules).toHaveLength(2)
+      expect(api.createSchedule).toHaveBeenCalledTimes(1)
+    })
+
+    it('says whether the list could be read when the create is not known', async () => {
+      await read()
+      api.createSchedule.mockRejectedValue(new Error('offline'))
+      const save = () => saveSchedule(scheduleInput(SCHEDULE), NEW)
+      await expect(save()).rejects.toEqual(new UnansweredSave(true))
+      await expect(save()).rejects.toMatchObject({ listRead: true })
+      api.fetchSchedules.mockRejectedValue(new Error('offline'))
+      await expect(save()).rejects.toMatchObject({ listRead: false })
+    })
+
+    it('sends the same id again, and takes what an earlier try saved', async () => {
+      await read()
+      const twice = { id: 'a1', again: true }
+      // Refused for another reason since, but there already
+      api.createSchedule.mockRejectedValue(coded('schedule_no_repo', 400))
+      holding(made)
+      await act(() => saveSchedule(scheduleInput(SCHEDULE), twice))
+      expect(api.createSchedule.mock.lastCall?.[0]).toMatchObject({ id: 'a1' })
+      // With another draft: told as changed, never made twice
+      const other = { ...scheduleInput(SCHEDULE), title: 'Else' }
+      await expect(saveSchedule(other, twice)).rejects.toMatchObject({
+        code: 'schedule_changed',
+      })
+      // Not there: the refusal as it is
+      holding()
+      await expect(saveSchedule(other, twice)).rejects.toMatchObject({
+        code: 'schedule_no_repo',
+      })
+    })
+
+    it('compares a change with what is there', async () => {
+      await read()
+      const input = { ...scheduleInput(SCHEDULE), title: 'Else' }
+      const now = { ...SCHEDULE, title: 'Else', updated: 'u2' }
+      api.updateSchedule.mockRejectedValue(new Error('offline'))
+      holding(now)
+      expect(await saveSchedule(input, SCHEDULE)).toEqual(now)
+      // Sent again as it was read: refused, and there already
+      api.updateSchedule.mockRejectedValue(coded('schedule_changed'))
+      expect(await saveSchedule(input, SCHEDULE)).toEqual(now)
+      // Another workspace's repository, or another change
+      const elsewhere = { ...input, workspace: '$9' }
+      await expect(saveSchedule(elsewhere, SCHEDULE)).rejects.toMatchObject({
+        code: 'schedule_changed',
+      })
+      api.updateSchedule.mockRejectedValue(new Error('offline'))
+      holding({ ...now, prompt: 'Not mine' })
+      await expect(saveSchedule(input, SCHEDULE)).rejects.toMatchObject({
+        code: 'schedule_changed',
+      })
+      // Still as it was read
+      holding(SCHEDULE)
+      await expect(saveSchedule(input, SCHEDULE)).rejects.toBeInstanceOf(
+        UnansweredSave,
+      )
+    })
+
+    it('takes a save from another workspace of the repository, its title in one line', async () => {
+      await read()
+      const input = {
+        ...scheduleInput(SCHEDULE),
+        title: 'Two  words',
+        workspace: '$2',
+      }
+      const now = {
+        ...SCHEDULE,
+        title: 'Two words',
+        workspace: '$1',
+        workspaces: ['$1', '$2'],
+        updated: 'u2',
+      }
+      api.updateSchedule.mockRejectedValue(new Error('offline'))
+      holding(now)
+      expect(await saveSchedule(input, SCHEDULE)).toEqual(now)
+    })
+
+    it('takes a field left out as its default', async () => {
+      await read()
+      const { enabled: _, ...input } = scheduleInput(SCHEDULE)
+      input.run = { kind: 'claude' }
+      api.updateSchedule.mockRejectedValue(new Error('offline'))
+      const now = {
+        ...SCHEDULE,
+        run: { kind: 'claude', mode: 'default' },
+        updated: 'u2',
+      }
+      holding(now)
+      expect(await saveSchedule(input, SCHEDULE)).toEqual(now)
+      holding({ ...now, enabled: false })
+      await expect(saveSchedule(input, SCHEDULE)).rejects.toBeInstanceOf(
+        RequestError,
+      )
+    })
   })
 })

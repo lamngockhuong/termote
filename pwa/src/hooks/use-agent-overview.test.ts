@@ -12,6 +12,7 @@ import {
   OVERVIEW_LOADING_POLL,
   OVERVIEW_POLL,
   resetAgentOverview,
+  trailOverview,
   useAgentOverview,
 } from './use-agent-overview'
 
@@ -287,6 +288,39 @@ describe('useAgentOverview', () => {
     })
     expect(follower).toHaveBeenCalledTimes(2)
     unmount()
+  })
+
+  it('draws a read before the trailing ones, which run one at a time', async () => {
+    mockFetchOverview.mockResolvedValue(page('x'))
+    const order: string[] = []
+    const ends: (() => void)[] = []
+    const slow = (name: string) => () => {
+      order.push(name)
+      return new Promise<void>((ok) => ends.push(ok))
+    }
+    const stopA = trailOverview(slow('a'))
+    const stopB = trailOverview(slow('b'))
+    await act(async () => {})
+    // At once, the second waiting for the first
+    expect(order).toEqual(['a'])
+    const { result, unmount } = renderHook(() => useAgentOverview())
+    await act(async () => {})
+    // The overview is drawn while they still read
+    expect(result.current.loaded).toBe(true)
+    await act(async () => ends.shift()?.())
+    expect(order).toEqual(['a', 'b'])
+    // Slower than the poll: each is queued once, not once a poll
+    for (let i = 0; i < 3; i++)
+      await act(async () => {
+        vi.advanceTimersByTime(OVERVIEW_POLL)
+      })
+    expect(order).toEqual(['a', 'b'])
+    stopB()
+    unmount()
+    for (let i = 0; i < 4; i++) await act(async () => ends.shift()?.())
+    // One stopped while it waited is not run
+    expect(order).toEqual(['a', 'b', 'a'])
+    stopA()
   })
 
   it('runs a follower at once when the overview polls between reads', async () => {

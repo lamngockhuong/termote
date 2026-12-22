@@ -260,6 +260,9 @@ type Caps struct {
 	// the snapshot route for the machine bridge only: a machine without it
 	// runs an older Termote, whose bridge refuses them.
 	BridgeRuns bool `json:"bridgeRuns,omitempty"`
+	// BridgeSchedules: the same for its schedules, their proposals and its
+	// pull request triggers.
+	BridgeSchedules bool `json:"bridgeSchedules,omitempty"`
 }
 
 // snapshotPeeker is a backend whose Snapshot has side effects (tmux makes
@@ -630,6 +633,7 @@ func registerMuxRoutes(mux *http.ServeMux, m Mux, tokens *tokenStore, uploads *u
 			snap.WorktreeSetupProposal = agent.setupProposals.ref()
 		}
 		snap.Caps.BridgeRuns = isBridge(r.Context())
+		snap.Caps.BridgeSchedules = isBridge(r.Context())
 		if se, ok := m.(selfEndpointer); ok && isLocalSocket(r.Context()) {
 			snap.HcEndpoint = se.selfEndpoint()
 		}

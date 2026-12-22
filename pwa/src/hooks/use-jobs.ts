@@ -3,6 +3,7 @@ import { apiBase } from '../utils/api-base'
 import { visibleAsks } from '../utils/jobs'
 import { olderMachine } from '../utils/machine-version'
 import { type Orchestration, orchestratorsByPane } from '../utils/orchestrators'
+import { unanswered } from '../utils/settled-save'
 import { followOverview } from './use-agent-overview'
 import {
   type Ask,
@@ -585,10 +586,6 @@ export async function runJob(job: Job, op: 'approve' | 'retry'): Promise<Job> {
     throw err
   }
 }
-
-// Whether err leaves open that the write went through
-export const unanswered = (err: unknown) =>
-  !(err instanceof RequestError) || err.code === 'machine_maybe_sent'
 
 // Runs the cleanup of job the orchestrator asked for, its ignored .env
 // files deleted and its other idle tabs closed with the worktree. A refusal

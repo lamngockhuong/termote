@@ -124,21 +124,13 @@ func hexOf(c string) string { return strings.Repeat(c, 40) }
 func TestPRTriggerRoutesPermissions(t *testing.T) {
 	pt := newPRTriggerTest(t)
 	body := triggerBody(nil)
-	for _, as := range []string{"socket", "bridge", "bridge-full:session", "view"} {
-		if code, out := pt.do(as, http.MethodPost, prTriggersRoute, body); code != http.StatusForbidden {
+	for _, as := range []string{"socket", "bridge", "bridge-full:none", "bridge-full:basic", "bridge-full:socket", "view"} {
+		if code, out := pt.do(as, http.MethodPost, prTriggersRoute, body); code != http.StatusForbidden || as != "view" && out["code"] != "run_user_only" {
 			t.Errorf("create as %s = %d %v", as, code, out)
 		}
 	}
 	if code, _ := pt.do("view", http.MethodGet, prTriggersRoute, nil); code != http.StatusForbidden {
 		t.Errorf("a view-only device read the triggers: %d", code)
-	}
-	for _, p := range []string{prTriggersRoute, prTriggersRoute + "/x", prTriggersLegacyRoute, prTriggersDefaultRoute} {
-		if !machineForbidden(p, authInfo{Kind: authMachine, Role: roleFull, OriginAuth: "session"}) {
-			t.Errorf("%s reached over the bridge", p)
-		}
-		if machineRouteRe.MatchString(strings.TrimPrefix(p, "/api/mux/")) {
-			t.Errorf("%s forwarded to a machine", p)
-		}
 	}
 	long := strings.Repeat("x", runPromptMax-prVarMaxLen("url")+1) + "{url}"
 	for name, c := range map[string]struct {

@@ -63,8 +63,7 @@ const INPUT: PRTriggerInput = {
 }
 
 describe('pull request trigger requests', () => {
-  it("reads this server's triggers even while a machine is open, lists checked", async () => {
-    setCurrentMachineForTest('0123456789abcdef')
+  it("reads this server's triggers, lists checked", async () => {
     const sent = mockFetch({
       triggers: [
         TRIGGER,
@@ -126,7 +125,7 @@ describe('pull request trigger requests', () => {
   it('waits on a save as long as the server reads its authors, on a remove as usual', async () => {
     const timeout = vi.spyOn(AbortSignal, 'timeout')
     mockFetch({ trigger: TRIGGER })
-    await createPRTrigger(INPUT)
+    await createPRTrigger({ ...INPUT, id: 'a1' })
     await updatePRTrigger('r1', { ...INPUT, updated: 'u1' })
     mockFetch({ ok: true })
     await deletePRTrigger('r1', 'u1')
@@ -137,12 +136,12 @@ describe('pull request trigger requests', () => {
 
   it('makes, changes and removes a trigger as JSON', async () => {
     let sent = mockFetch({ trigger: TRIGGER })
-    expect(await createPRTrigger(INPUT)).toEqual(TRIGGER)
+    expect(await createPRTrigger({ ...INPUT, id: 'a1' })).toEqual(TRIGGER)
     expect(sent[0]).toEqual({
       url: '/api/mux/pr-triggers',
       method: 'POST',
       type: 'application/json',
-      body: INPUT,
+      body: { ...INPUT, id: 'a1' },
     })
     sent = mockFetch({ trigger: TRIGGER })
     expect(await updatePRTrigger('r/1', { ...INPUT, updated: 'u1' })).toEqual(
@@ -165,6 +164,26 @@ describe('pull request trigger requests', () => {
     await expect(deletePRTrigger('r1', 'u0')).rejects.toBeInstanceOf(
       RequestError,
     )
+  })
+
+  it('asks only the open machine for its triggers', async () => {
+    setCurrentMachineForTest('0123456789abcdef')
+    const sent = mockFetch({ trigger: TRIGGER })
+    await fetchPRTriggers()
+    await createPRTrigger({ ...INPUT, id: 'a1' })
+    await updatePRTrigger('r1', { ...INPUT, updated: 'u1' })
+    await deletePRTrigger('r1', 'u1')
+    await fetchPRTriggerDefaultBase('w')
+    await dismissLegacyPRTriggers()
+    const base = '/api/machines/0123456789abcdef/mux/pr-triggers'
+    expect(sent.map((s) => `${s.method} ${s.url}`)).toEqual([
+      `GET ${base}`,
+      `POST ${base}`,
+      `PUT ${base}/r1`,
+      `DELETE ${base}/r1?updated=u1`,
+      `GET ${base}/default-base?workspace=w`,
+      `DELETE ${base}/legacy`,
+    ])
   })
 
   it("reads a workspace's default base, and dismisses the dropped triggers' note", async () => {

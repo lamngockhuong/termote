@@ -173,8 +173,6 @@ func TestMachineRunsRefusals(t *testing.T) {
 		{"run", apiRequest("POST", m.base+"jobs/"+j.ID+"/run", "{}"), http.StatusNotFound, "machine_route_forbidden"},
 		{"run/x", apiRequest("POST", m.base+"jobs/"+j.ID+"/run/x", "{}"), http.StatusNotFound, "machine_route_forbidden"},
 		{"run/approve/x", apiRequest("POST", approve+"/x", "{}"), http.StatusNotFound, "machine_route_forbidden"},
-		{"schedules", apiRequest("GET", m.base+"schedules", ""), http.StatusNotFound, "machine_route_forbidden"},
-		{"pr-triggers", apiRequest("GET", m.base+"pr-triggers", ""), http.StatusNotFound, "machine_route_forbidden"},
 	} {
 		if rec := serve(m.h, c.req); rec.Code != c.code || !strings.Contains(rec.Body.String(), c.want) {
 			t.Errorf("%s: %d %s", c.name, rec.Code, rec.Body)
@@ -203,19 +201,22 @@ func TestMachineRunsThroughTwoBridges(t *testing.T) {
 	}
 }
 
-// The snapshot read over the bridge says the machine takes runs from here;
-// this server's own does not carry it.
+// The snapshot read over the bridge says the machine takes runs and schedules
+// from here; this server's own does not carry it.
 func TestSnapshotBridgeRuns(t *testing.T) {
 	m := newRepoMachine(t, "")
 	read := func(path string) (caps map[string]any) {
 		snap := decodeBody(t, serve(m.h, apiRequest("GET", path, "")))
 		return snap["caps"].(map[string]any)
 	}
-	if caps := read(m.base + "snapshot"); caps["bridgeRuns"] != true {
-		t.Errorf("the machine's caps %v", caps)
-	}
-	if v, there := read("/api/mux/snapshot")["bridgeRuns"]; there {
-		t.Errorf("this server's bridgeRuns = %v", v)
+	machine, own := read(m.base+"snapshot"), read("/api/mux/snapshot")
+	for _, k := range []string{"bridgeRuns", "bridgeSchedules"} {
+		if machine[k] != true {
+			t.Errorf("the machine's caps lack %s: %v", k, machine)
+		}
+		if v, there := own[k]; there {
+			t.Errorf("this server's %s = %v", k, v)
+		}
 	}
 }
 

@@ -655,8 +655,10 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/schedule_store.go`                        | `schedules.json`: schedules, proposals, lock order, input checks    |
 | `server/schedule_runner.go`                       | The schedules' loop: `pendingFire`, missed and skipped runs         |
 | `server/schedule_routes.go`                       | `/api/mux/schedules*`, `/api/mux/schedule-preview`                  |
-| `server/schedule_proposal.go`                     | `/api/mux/schedule-proposals*`: an agent's proposal (socket only)   |
+| `server/schedule_proposal.go`                     | `/api/mux/schedule-proposals*`: an agent's proposal (CLI only)      |
 | `server/cli_agents_schedule.go`                   | `termote agents schedule list`, `schedule propose`                  |
+| `pwa/src/components/overview-schedules.tsx`       | The Plan's schedules; `schedules-too-old.tsx` for an older machine  |
+| `pwa/src/utils/settled-save.ts`                   | A save whose answer was lost: one id per form, read again           |
 | `server/pr_trigger_store.go`                      | Pull request triggers in `schedules.json`, the older kind dropped   |
 | `server/pr_trigger.go`                            | The triggers' loop: rounds, stale and held jobs, a job per event    |
 | `server/pr_trigger_vars.go`                       | The prompt's variables: checked, filled, title and branch suffix    |

@@ -580,8 +580,16 @@ export default {
   'jobs.preamble.skippedSlash':
     'Not sent: the prompt starts with a "/" command, which must come first',
   'jobs.event.run': 'Run',
+  // A save without an answer, once the list was read again
+  'jobs.save.missing':
+    'No answer, and the change is not there. Try again: nothing is saved twice',
+  'jobs.save.unknown':
+    'No answer: it is not known whether this was saved. Try again: nothing is saved twice',
+  'jobs.save.savedBefore':
+    'An earlier try was saved. Saving now changes it to what is here',
   // The schedules: a job added at the times a cron expression names
   'jobs.schedules.title': 'Schedules',
+  'jobs.schedules.withTriggers': 'Schedules and pull request triggers',
   'jobs.schedules.new': 'New schedule',
   'jobs.schedules.none':
     'No schedule yet. A schedule adds a job at the times you set, and Termote starts its agent while Automation is on.',
@@ -589,7 +597,7 @@ export default {
   'jobs.schedules.readOnly':
     'A newer Termote saved the schedules: update it to change them',
   'jobs.schedules.userOnly':
-    'Only a browser signed in to this server saves a schedule or runs a missed one',
+    'Only a browser signed in to the Termote that opened this page saves a schedule or runs a missed one',
   // {repo}: the repository's folder; {cron}: its expression; {timezone}: its zone
   'jobs.schedules.when': '{repo} · {cron} · {timezone}',
   'jobs.schedules.next': 'Next run: {time}',
@@ -636,6 +644,7 @@ export default {
   'jobs.schedules.failed': 'Could not reach the server',
   'jobs.schedules.proposals': 'Proposed by an agent',
   'jobs.schedules.proposal.expires': 'Expires {time}',
+  'jobs.schedules.proposal.from': 'Proposed from another Termote',
   'jobs.schedules.proposal.open': 'Review',
   'jobs.schedules.proposal.dismiss': 'Dismiss',
   'jobs.schedules.proposal.openLabel': 'Review the proposed schedule {title}',
@@ -646,6 +655,9 @@ export default {
   'jobs.schedules.form.proposalTitle': 'Proposed schedule',
   'jobs.schedules.form.proposalHint':
     'An agent proposed this schedule. Nothing runs until you save it.',
+  // {machine}: the label of the machine open
+  'jobs.schedules.form.onMachine':
+    '{machine} keeps this schedule and runs its agent',
   'jobs.schedules.form.titleLabel': 'Title',
   'jobs.schedules.form.workspaceLabel': 'Workspace',
   'jobs.schedules.form.workspacePick': 'Pick an open workspace',
@@ -692,7 +704,7 @@ export default {
   'jobs.prTriggers.readOnly':
     'A newer Termote saved the triggers: they can be read here, not changed',
   'jobs.prTriggers.userOnly':
-    'Only a browser signed in to this server with the password saves or turns on a trigger',
+    'Only a browser signed in to the Termote that opened this page saves or turns on a trigger',
   'jobs.prTriggers.failed': 'Could not reach the server',
   'jobs.prTriggers.authors': 'Authors: {logins}',
   'jobs.prTriggers.base': 'Into {base}',
@@ -724,6 +736,8 @@ export default {
   'jobs.prTriggers.legacyDismiss': 'Dismiss',
   'jobs.prTriggers.form.newTitle': 'New pull request trigger',
   'jobs.prTriggers.form.editTitle': 'Edit {title}',
+  'jobs.prTriggers.form.onMachine':
+    '{machine} keeps this trigger, reads GitHub with its own gh and runs the agent',
   'jobs.prTriggers.form.titleLabel': 'Title',
   'jobs.prTriggers.form.workspaceLabel': 'Workspace',
   'jobs.prTriggers.form.workspacePick': 'Pick an open workspace',

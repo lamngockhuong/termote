@@ -102,8 +102,8 @@ func TestScheduleRoutesPermissions(t *testing.T) {
 	s := newScheduleTest(t)
 	body := map[string]any{"title": "Nightly", "cron": "0 3 * * *", "timezone": "UTC", "workspace": "w1", "prompt": "go",
 		"run": map[string]any{"kind": "claude"}}
-	for _, as := range []string{"socket", "bridge", "bridge-full:session", "view"} {
-		if code, out := s.do(as, http.MethodPost, schedulesRoute, body); code != http.StatusForbidden {
+	for _, as := range []string{"socket", "bridge", "bridge-full:none", "bridge-full:basic", "bridge-full:socket", "view"} {
+		if code, out := s.do(as, http.MethodPost, schedulesRoute, body); code != http.StatusForbidden || as != "view" && out["code"] != "run_user_only" {
 			t.Errorf("create as %s = %d %v", as, code, out)
 		}
 	}
@@ -301,8 +301,8 @@ func TestScheduleMissedAfterSleep(t *testing.T) {
 	if sc.Missed.Count != 10 || !sc.Missed.At.Equal(utcAt(12, 0, 0)) {
 		t.Errorf("folded %+v", sc.Missed)
 	}
-	// Run it: the CLI, a view-only device and another Termote cannot
-	for _, as := range []string{"socket", "view", "bridge", "bridge-full:session"} {
+	// Run it: the CLI, a view-only device and another Termote's CLI cannot
+	for _, as := range []string{"socket", "view", "bridge", "bridge-full:socket"} {
 		if code, _ := s.do(as, http.MethodPost, schedulesRoute+"/"+id+"/missed", s.missedBody(id, "run")); code != http.StatusForbidden {
 			t.Errorf("%s ran it: %d", as, code)
 		}

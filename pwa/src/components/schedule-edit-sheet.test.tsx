@@ -15,6 +15,7 @@ vi.mock('../hooks/use-mux-api', async (orig) => ({
   previewSchedule: (...a: unknown[]) => api.preview(...a),
 }))
 
+import { OpenMachineContext } from '../contexts/open-machine-context'
 import {
   REQUEST_TIMEOUT_MS,
   RequestError,
@@ -23,6 +24,8 @@ import {
 } from '../hooks/use-mux-api'
 import { tFor } from '../i18n/i18n-context'
 import { scheduleTime } from '../utils/schedules'
+import { UnansweredSave } from '../utils/settled-save'
+import { visibleUnsafe } from '../utils/unsafe-chars'
 import {
   localTimezone,
   PREVIEW_DELAY_MS,
@@ -200,8 +203,7 @@ describe('ScheduleEditSheet', () => {
         },
         keep: 3,
       },
-      undefined,
-      undefined,
+      { id: expect.stringMatching(/^[0-9a-f]{16}$/), again: false },
     )
     await act(async () => {})
     expect(onClose).toHaveBeenCalled()
@@ -291,7 +293,6 @@ describe('ScheduleEditSheet', () => {
         run: { kind: 'claude', mode: 'plan', branch: 'nightly', setup: 'none' },
       }),
       SCHEDULE,
-      undefined,
     )
     await act(async () => {})
     expect(screen.getByRole('alert')).toHaveTextContent(
@@ -327,10 +328,16 @@ describe('ScheduleEditSheet', () => {
     fireEvent.click(save()!)
     expect(api.save).toHaveBeenCalledWith(
       expect.objectContaining({ workspace: 'w1', title: 'Weekly' }),
-      undefined,
-      'p1',
+      { id: expect.any(String), again: false, proposal: 'p1' },
     )
     await act(async () => {})
+  })
+
+  it('says a proposal came from another Termote', () => {
+    show({ source: { proposal: { ...PROPOSAL, from: 'origin' } } })
+    expect(screen.getByRole('status')).toHaveTextContent(
+      `${t('jobs.schedules.form.proposalHint')} ${t('jobs.schedules.proposal.from')}`,
+    )
   })
 
   it('asks for a workspace before saving a new schedule or a proposal', () => {
@@ -359,7 +366,6 @@ describe('ScheduleEditSheet', () => {
     expect(api.save).toHaveBeenCalledWith(
       expect.objectContaining({ workspace: '' }),
       expect.objectContaining({ id: 's1' }),
-      undefined,
     )
     await act(async () => {})
   })
@@ -389,7 +395,6 @@ describe('ScheduleEditSheet', () => {
     expect(api.save).toHaveBeenCalledWith(
       expect.objectContaining({ workspace: '' }),
       expect.objectContaining({ id: 's1' }),
-      undefined,
     )
     await act(async () => {})
   })
@@ -428,7 +433,6 @@ describe('ScheduleEditSheet', () => {
     expect(api.save).toHaveBeenLastCalledWith(
       expect.objectContaining({ title: 'Mine', enabled: true }),
       now,
-      undefined,
     )
     await act(async () => {})
     expect(onClose).toHaveBeenCalled()
@@ -449,6 +453,73 @@ describe('ScheduleEditSheet', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       t('jobs.schedules.form.changedOff'),
     )
+  })
+
+  it('keeps one id for every try, and changes what an earlier one saved', async () => {
+    api.save
+      .mockRejectedValueOnce(new UnansweredSave(false))
+      .mockRejectedValueOnce(new UnansweredSave(true))
+      .mockRejectedValueOnce(new RequestError(409, 'schedule_changed', 'x'))
+      .mockResolvedValueOnce(SCHEDULE)
+    const onClose = show()
+    fireEvent.change(field('Workspace'), { target: { value: 'w1' } })
+    const submit = async () => {
+      fireEvent.click(save()!)
+      await act(async () => {})
+    }
+    await submit()
+    expect(screen.getByRole('alert')).toHaveTextContent(t('jobs.save.unknown'))
+    await submit()
+    expect(screen.getByRole('alert')).toHaveTextContent(t('jobs.save.missing'))
+    const now = { ...SCHEDULE, title: 'First draft' }
+    api.byId.mockReturnValue(now)
+    type('Title', 'Second draft')
+    await submit()
+    const tries = api.save.mock.calls.map((c) => c[1])
+    expect(tries.map((e) => e.again)).toEqual([false, true, true])
+    expect(new Set(tries.map((e) => e.id)).size).toBe(1)
+    expect(api.byId).toHaveBeenCalledWith(tries[0].id)
+    // The draft stays, now an edit of what is there
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      t('jobs.save.savedBefore'),
+    )
+    expect(
+      screen.getByRole('dialog', { name: 'Edit First draft' }),
+    ).toBeInTheDocument()
+    await submit()
+    expect(api.save).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: 'Second draft' }),
+      now,
+    )
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('names the machine it is kept on, its label made safe', () => {
+    render(
+      <OpenMachineContext
+        value={{
+          caps: { clientSideSelect: false, copyMode: true },
+          capsLoaded: true,
+          label: 'Bo\u202ex',
+        }}
+      >
+        <ScheduleEditSheet
+          source={null}
+          groups={GROUPS}
+          named={NAMED}
+          canGrant
+          readOnly={false}
+          onClose={() => {}}
+        />
+      </OpenMachineContext>,
+    )
+    expect(
+      screen.getByText(
+        t('jobs.schedules.form.onMachine', {
+          machine: visibleUnsafe('Bo\u202ex'),
+        }),
+      ),
+    ).toBeInTheDocument()
   })
 
   it('closes nothing when a save ends after the sheet closed', async () => {

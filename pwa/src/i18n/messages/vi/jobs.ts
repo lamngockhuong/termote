@@ -471,7 +471,14 @@ export default {
   'jobs.preamble.skippedSlash':
     'Không gửi: prompt bắt đầu bằng lệnh "/", lệnh đó phải đứng đầu',
   'jobs.event.run': 'Tự chạy',
+  'jobs.save.missing':
+    'Không có phản hồi và chưa thấy thay đổi. Hãy thử lại: không có gì bị lưu hai lần',
+  'jobs.save.unknown':
+    'Không có phản hồi: chưa rõ đã lưu hay chưa. Hãy thử lại: không có gì bị lưu hai lần',
+  'jobs.save.savedBefore':
+    'Lần lưu trước đã thành công. Lưu lần này sẽ sửa bản đó theo nội dung ở đây',
   'jobs.schedules.title': 'Lịch',
+  'jobs.schedules.withTriggers': 'Lịch và trigger pull request',
   'jobs.schedules.new': 'Lịch mới',
   'jobs.schedules.none':
     'Chưa có lịch nào. Lịch thêm một việc vào những giờ bạn đặt, và Termote khởi động agent của việc đó khi Tự động đang bật.',
@@ -479,7 +486,7 @@ export default {
   'jobs.schedules.readOnly':
     'Một bản Termote mới hơn đã lưu các lịch này: hãy cập nhật Termote để sửa',
   'jobs.schedules.userOnly':
-    'Chỉ trình duyệt đã đăng nhập vào server này mới lưu được lịch hay chạy bù một lượt lỡ',
+    'Chỉ trình duyệt đã đăng nhập vào Termote mở trang này mới lưu được lịch hay chạy bù một lượt lỡ',
   'jobs.schedules.when': '{repo} · {cron} · {timezone}',
   'jobs.schedules.next': 'Lượt kế tiếp: {time}',
   'jobs.schedules.off': 'Đang tắt: không thêm lượt nào',
@@ -514,6 +521,7 @@ export default {
   'jobs.schedules.failed': 'Không kết nối được server',
   'jobs.schedules.proposals': 'Agent đề xuất',
   'jobs.schedules.proposal.expires': 'Hết hạn lúc {time}',
+  'jobs.schedules.proposal.from': 'Đề xuất từ một Termote khác',
   'jobs.schedules.proposal.open': 'Xem',
   'jobs.schedules.proposal.dismiss': 'Bỏ qua',
   'jobs.schedules.proposal.openLabel': 'Xem lịch được đề xuất {title}',
@@ -523,6 +531,8 @@ export default {
   'jobs.schedules.form.proposalTitle': 'Lịch được đề xuất',
   'jobs.schedules.form.proposalHint':
     'Một agent đề xuất lịch này. Không có gì chạy cho tới khi bạn lưu.',
+  'jobs.schedules.form.onMachine':
+    '{machine} giữ lịch này và chạy agent của lịch',
   'jobs.schedules.form.titleLabel': 'Tiêu đề',
   'jobs.schedules.form.workspaceLabel': 'Workspace',
   'jobs.schedules.form.workspacePick': 'Chọn một workspace đang mở',
@@ -564,7 +574,7 @@ export default {
   'jobs.prTriggers.readOnly':
     'Một bản Termote mới hơn đã lưu các trigger: ở đây chỉ đọc được, không sửa được',
   'jobs.prTriggers.userOnly':
-    'Chỉ trình duyệt đã đăng nhập vào server này bằng mật khẩu mới lưu hoặc bật được trigger',
+    'Chỉ trình duyệt đã đăng nhập vào Termote mở trang này mới lưu hoặc bật được trigger',
   'jobs.prTriggers.failed': 'Không kết nối được server',
   'jobs.prTriggers.authors': 'Tác giả: {logins}',
   'jobs.prTriggers.base': 'Vào {base}',
@@ -596,6 +606,8 @@ export default {
   'jobs.prTriggers.legacyDismiss': 'Đóng',
   'jobs.prTriggers.form.newTitle': 'Trigger pull request mới',
   'jobs.prTriggers.form.editTitle': 'Sửa {title}',
+  'jobs.prTriggers.form.onMachine':
+    '{machine} giữ trigger này, đọc GitHub bằng gh của máy đó và chạy agent',
   'jobs.prTriggers.form.titleLabel': 'Tiêu đề',
   'jobs.prTriggers.form.workspaceLabel': 'Workspace',
   'jobs.prTriggers.form.workspacePick': 'Chọn một workspace đang mở',

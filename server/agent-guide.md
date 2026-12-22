@@ -266,7 +266,8 @@ termote agents ask add --text 'Merge PR #12 now?' --choice Yes --choice Later --
 termote agents ask add --job <id> --review docs/plan.md   # files of the job's worktree for the user to approve in the PWA
 termote agents ask list                        # your questions still open, by id (--all: answered ones too)
 termote agents ask close Q3 --answer 'Yes'     # the user answered in the conversation or in a tab
-termote agents --machine pi list               # any command but ask, schedule and automation, on one of your machines (termote machine list)
+termote agents --machine pi list               # any command but ask and automation, on one of your machines (termote machine list)
+termote agents --machine pi schedule propose --workspace <id> '<json>'   # --workspace is the machine's; the user saves it in the PWA with machine pi open
 termote agents wait %2@40 pi::%1@57             # panes of this server and of machine pi in one wait; 12: machines offline
 termote agents wait --job <id> pi::<id>         # jobs of this server and of machine pi
 termote agents ask add --text 'Merge it?' --job pi::<id>   # a question about a job you started on machine pi

@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { OpenMachineContext } from '../contexts/open-machine-context'
 import type { JobsState } from '../hooks/use-jobs'
 import type { Job } from '../hooks/use-mux-api'
 import { setCurrentMachineForTest } from '../utils/api-base'
@@ -456,7 +457,7 @@ describe('OverviewJobs', () => {
     expect(screen.getByRole('dialog', { name: 'job w' })).toBeVisible()
   })
 
-  it("shows this server's schedules, never a machine's nor to a view-only device", () => {
+  it('shows the schedules, but not to a view-only device', () => {
     const { unmount } = show()
     expect(schedules.props.at(-1)).toMatchObject({
       onOpenJob: expect.any(Function),
@@ -483,13 +484,40 @@ describe('OverviewJobs', () => {
     show({ readOnly: true })
     expect(schedules.props.at(-1)).toMatchObject({ onOpenJob: undefined })
     expect(triggers.props.at(-1)).toMatchObject({ onOpenJob: undefined })
-    cleanup()
+  })
+
+  it.each([
+    ['new enough', { bridgeSchedules: true }, true, 1, 0],
+    ['too old, told once', { bridgeRuns: true }, true, 0, 1],
+    ['not read yet', {}, false, 0, 0],
+  ])("shows a machine's schedules: %s", (_, caps, capsLoaded, shown, old) => {
     setCurrentMachineForTest('0123456789abcdef')
+    store.state = loaded()
+    const at = (readOnly: boolean) => (
+      <OpenMachineContext
+        value={{
+          caps: { clientSideSelect: false, copyMode: true, ...caps },
+          capsLoaded,
+          label: 'Box',
+        }}
+      >
+        <OverviewJobs
+          readOnly={readOnly}
+          agents={AGENTS}
+          onOpenPane={() => {}}
+        />
+      </OpenMachineContext>
+    )
+    const tooOld = 'Termote on Box is too old for this. Update it first'
+    const stubs = ['schedules-stub', 'triggers-stub', 'missed-stub']
     try {
-      show()
-      expect(screen.queryByText('schedules-stub')).toBeNull()
-      expect(screen.queryByText('triggers-stub')).toBeNull()
-      expect(screen.queryByText('missed-stub')).toBeNull()
+      const { rerender } = render(at(false))
+      for (const stub of stubs)
+        expect(screen.queryAllByText(stub)).toHaveLength(shown)
+      expect(screen.queryAllByText(tooOld)).toHaveLength(old)
+      rerender(at(true))
+      for (const text of [...stubs, tooOld])
+        expect(screen.queryByText(text)).toBeNull()
     } finally {
       setCurrentMachineForTest('')
     }
@@ -805,6 +833,13 @@ describe('OverviewJobs', () => {
     top.mockRestore()
     focusSpy.mockRestore()
     app.remove()
+  })
+
+  it('only focuses its title where nothing around it scrolls', () => {
+    const onFocused = vi.fn()
+    show({}, false, {}, { onFocused })
+    expect(screen.getByRole('heading', { name: 'Plan' })).toHaveFocus()
+    expect(onFocused).toHaveBeenCalledTimes(1)
   })
 
   describe('priority, dependencies and workspaces', () => {

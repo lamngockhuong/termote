@@ -1,6 +1,6 @@
 import type { TabLayout } from '../types/session'
 import type { NotifyDoneMode } from '../utils/agent-notify'
-import { apiBase, LOCAL_API } from '../utils/api-base'
+import { apiBase, currentMachine, LOCAL_API } from '../utils/api-base'
 import { clearBadge } from '../utils/app-badge'
 
 // /api/mux/* version this bundle speaks; must match apiVersion in
@@ -226,6 +226,9 @@ export interface MuxSnapshot {
     // the dispatcher's settings from a browser signed in here. Absent from
     // an older machine, and always from this server's own caps.
     bridgeRuns?: boolean
+    // The same for its schedules, their proposals and its pull request
+    // triggers, a later release than bridgeRuns.
+    bridgeSchedules?: boolean
   }
   groups: MuxGroup[]
   // The server's time when it answered (RFC 3339), for the client's clock
@@ -5048,6 +5051,8 @@ export interface Schedule {
   timezone: string
   repoLabel: string
   workspace?: string
+  // Every workspace open on its repository, when there are several
+  workspaces?: string[]
   prompt: string
   run: ScheduleRun
   keep: number
@@ -5084,6 +5089,9 @@ export interface ScheduleProposal {
   keep?: number
   created: string
   expires: string
+  // Another Termote's agent proposed it, over the bridge: origin:<its
+  // instance>, or origin when it did not name itself
+  from?: string
 }
 
 export interface ScheduleList {
@@ -5092,7 +5100,7 @@ export interface ScheduleList {
   // A newer Termote saved them: nothing can be changed
   readOnly: boolean
   // This browser may save a schedule and run a missed one (signed in to
-  // this server)
+  // the server the page came from)
   canGrant: boolean
   // Termote's preamble for the jobs a run makes (<job> for each job's id),
   // its version and the agents that take it as their instructions
@@ -5110,15 +5118,21 @@ export interface ScheduleInput {
   enabled?: boolean
 }
 
-// The schedules are always this server's own (LOCAL_API): the machine
-// proxy forwards none of their routes
-const SCHEDULES = `${LOCAL_API}/schedules`
-const schedulePath = (id: string) => `${SCHEDULES}/${encodeURIComponent(id)}`
+// The schedules are the open machine's, else this server's
+const schedulesPath = () => `${apiBase()}/schedules`
+const schedulePath = (id: string) =>
+  `${schedulesPath()}/${encodeURIComponent(id)}`
+
+// How long a schedule's save waits: over a machine, this server may first
+// have to open the SSH connection, for up to 10 s
+const MACHINE_SAVE_TIMEOUT_MS = 30_000
+const scheduleSaveTimeout = () =>
+  currentMachine() ? MACHINE_SAVE_TIMEOUT_MS : REQUEST_TIMEOUT_MS
 
 // The schedules and the proposals waiting. Throws RequestError
 // (schedules_unavailable; a 404 from an older Termote; view_only).
 export async function fetchSchedules(): Promise<ScheduleList> {
-  const res = await fetch(SCHEDULES, {
+  const res = await fetch(schedulesPath(), {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
   if (!res.ok) throw await requestError(res, true)
@@ -5150,12 +5164,18 @@ function schedulePreamble(v: unknown): ScheduleList['preamble'] {
 }
 
 // Saves a new schedule, which approves it; proposal: the proposal it
-// applies, which the server drops. Throws RequestError (run_user_only,
+// applies, which the server drops; id: the same create sent again under it
+// answers the schedule the first one made. Throws RequestError (run_user_only,
 // schedule_invalid, schedule_no_repo, too_many_schedules...).
 export async function createSchedule(
-  input: ScheduleInput & { proposal?: string },
+  input: ScheduleInput & { id: string; proposal?: string },
 ): Promise<Schedule> {
-  const res = await templateRequest(SCHEDULES, 'POST', input)
+  const res = await templateRequest(
+    schedulesPath(),
+    'POST',
+    input,
+    scheduleSaveTimeout(),
+  )
   return (await res.json()).schedule
 }
 
@@ -5165,7 +5185,12 @@ export async function updateSchedule(
   id: string,
   input: ScheduleInput & { updated: string },
 ): Promise<Schedule> {
-  const res = await templateRequest(schedulePath(id), 'PUT', input)
+  const res = await templateRequest(
+    schedulePath(id),
+    'PUT',
+    input,
+    scheduleSaveTimeout(),
+  )
   return (await res.json()).schedule
 }
 
@@ -5206,7 +5231,7 @@ export async function previewSchedule(
   signal?: AbortSignal,
 ): Promise<string[]> {
   const q = new URLSearchParams({ cron, timezone })
-  const res = await fetch(`${LOCAL_API}/schedule-preview?${q}`, {
+  const res = await fetch(`${apiBase()}/schedule-preview?${q}`, {
     signal: signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
   if (!res.ok) throw await requestError(res, true)
@@ -5219,7 +5244,7 @@ export async function previewSchedule(
 // Dismisses an agent's proposal. Throws RequestError (proposal_gone).
 export async function dismissScheduleProposal(id: string): Promise<void> {
   await templateRequest(
-    `${LOCAL_API}/schedule-proposals/${encodeURIComponent(id)}`,
+    `${apiBase()}/schedule-proposals/${encodeURIComponent(id)}`,
     'DELETE',
   )
 }
@@ -5261,6 +5286,8 @@ export interface PRTrigger {
   title: string
   repoLabel: string
   workspace?: string
+  // Every workspace open on its repository, when there are several
+  workspaces?: string[]
   // The GitHub repository (host/owner/name) the last read was of
   ghRepo?: string
   authors: PRTriggerAuthor[]
@@ -5292,7 +5319,8 @@ export interface PRTriggerList {
   triggers: PRTrigger[]
   // A newer Termote saved them: nothing can be changed
   readOnly: boolean
-  // This browser may save a trigger (signed in to this server)
+  // This browser may save a trigger (signed in to the server the page came
+  // from)
   canGrant: boolean
   // Triggers of the older review kind were dropped: the user is told until
   // they dismiss it
@@ -5317,14 +5345,15 @@ export interface PRTriggerInput {
   enabled?: boolean
 }
 
-// The triggers are always this server's own (LOCAL_API), as the schedules
-const PR_TRIGGERS = `${LOCAL_API}/pr-triggers`
-const prTriggerPath = (id: string) => `${PR_TRIGGERS}/${encodeURIComponent(id)}`
+// The triggers are the open machine's, else this server's, as the schedules
+const prTriggersPath = () => `${apiBase()}/pr-triggers`
+const prTriggerPath = (id: string) =>
+  `${prTriggersPath()}/${encodeURIComponent(id)}`
 
 // The pull request triggers. Throws RequestError (schedules_unavailable; a
 // 404 from an older Termote; view_only).
 export async function fetchPRTriggers(): Promise<PRTriggerList> {
-  const res = await fetch(PR_TRIGGERS, {
+  const res = await fetch(prTriggersPath(), {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
   if (!res.ok) throw await requestError(res, true)
@@ -5351,7 +5380,7 @@ export async function fetchPRTriggerDefaultBase(
   workspace: string,
 ): Promise<string> {
   const q = new URLSearchParams({ workspace })
-  const res = await fetch(`${PR_TRIGGERS}/default-base?${q}`, {
+  const res = await fetch(`${prTriggersPath()}/default-base?${q}`, {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
   if (!res.ok) throw await requestError(res, true)
@@ -5362,7 +5391,7 @@ export async function fetchPRTriggerDefaultBase(
 // Dismisses the note that triggers of the older kind were dropped, for
 // every device. Throws RequestError.
 export async function dismissLegacyPRTriggers(): Promise<void> {
-  await templateRequest(`${PR_TRIGGERS}/legacy`, 'DELETE')
+  await templateRequest(`${prTriggersPath()}/legacy`, 'DELETE')
 }
 
 // A trigger's save reads its authors' GitHub accounts, one at a time, for
@@ -5371,14 +5400,15 @@ export async function dismissLegacyPRTriggers(): Promise<void> {
 // failed while the server keeps it.
 const PR_TRIGGER_SAVE_TIMEOUT_MS = 75_000
 
-// Saves a new trigger, which approves it. Throws RequestError
+// Saves a new trigger, which approves it; id: as createSchedule's. Throws
+// RequestError
 // (run_user_only, pr_trigger_invalid, pr_author_unknown,
 // too_many_pr_triggers...).
 export async function createPRTrigger(
-  input: PRTriggerInput,
+  input: PRTriggerInput & { id: string },
 ): Promise<PRTrigger> {
   const res = await templateRequest(
-    PR_TRIGGERS,
+    prTriggersPath(),
     'POST',
     input,
     PR_TRIGGER_SAVE_TIMEOUT_MS,

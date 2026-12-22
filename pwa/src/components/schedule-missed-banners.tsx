@@ -22,8 +22,8 @@ interface Props {
 }
 
 // The schedules' missed runs, near the top of the Plan where what waits on
-// the user is: each told with Run now (a browser signed in to this server
-// only) and Skip.
+// the user is: each told with Run now (a browser signed in to the
+// server the page came from only) and Skip.
 export function ScheduleMissedBanners({ hiddenGroupIds }: Props) {
   const { t, locale } = useT()
   const titleId = useId()

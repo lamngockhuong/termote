@@ -21,8 +21,7 @@ import (
 // (runTemplate, rule schedule-v1). The dispatcher (job_dispatch.go) starts
 // them like any approved job, checking each one against its schedule as it
 // is then (derivedApproved): a schedule changed since leaves its waiting
-// jobs unapproved. Only a signed-in browser of this server (canGrant)
-// creates, changes, approves a schedule or runs a missed one; an agent
+// jobs unapproved. Only a signed-in browser (canGrant) creates, changes, approves a schedule or runs a missed one; an agent
 // only proposes one (schedule_proposal.go). A schedule keeps its
 // repository's main checkout, never a workspace id (tmux numbers them
 // again), and each run takes a workspace open on that repository then.
@@ -145,8 +144,12 @@ type scheduleProposal struct {
 	Input     scheduleInput `json:"input"`
 	Repo      string        `json:"repo,omitempty"`
 	RepoLabel string        `json:"repoLabel,omitempty"`
-	Created   time.Time     `json:"created"`
-	Expires   time.Time     `json:"expires"`
+	// From: the Termote whose CLI proposed it over the bridge, its origin
+	// key (originKey), or "origin" when that one did not name itself; ""
+	// when this machine's own CLI did.
+	From    string    `json:"from,omitempty"`
+	Created time.Time `json:"created"`
+	Expires time.Time `json:"expires"`
 }
 
 type scheduleFile struct {
@@ -180,6 +183,13 @@ func (s schedule) clone() schedule {
 // run.
 func (s schedule) template() runTemplate {
 	return runTemplate{Rule: scheduleRule, Title: s.Title, Prompt: s.Prompt, Repo: s.Repo, Run: *s.Run.clone()}
+}
+
+// sameSchedule: a and b hold the same content, whatever their id, times and
+// state.
+func sameSchedule(a, b schedule) bool {
+	return templateDigest(a.template()) == templateDigest(b.template()) && a.Cron == b.Cron && a.Timezone == b.Timezone &&
+		a.Keep == b.Keep && a.Enabled == b.Enabled
 }
 
 // approved: s's approval holds for it as it is.

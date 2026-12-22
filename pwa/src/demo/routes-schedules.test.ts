@@ -104,6 +104,12 @@ describe('demo schedule routes', () => {
     }
   })
 
+  it('makes a schedule under the id the form gave it', async () => {
+    const id = '0123456789abcdef'
+    const made = await call('POST', '/schedules', { ...INPUT, id })
+    expect(made.body.schedule).toMatchObject({ id })
+  })
+
   it('makes a schedule, from a proposal too', async () => {
     const made = await call('POST', '/schedules', {
       ...INPUT,

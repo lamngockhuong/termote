@@ -47,7 +47,10 @@ func machineRest(p string) string {
 // its grants, a finish's confirm and its run's approval and retry, a
 // signed-in browser's. Never this server's index of those jobs (remote-jobs).
 // The dispatcher's settings, never turning it off without a browser
-// (dispatch/off, the machine's local socket's). Of the orchestrator's
+// (dispatch/off, the machine's local socket's). The schedules, their
+// proposals and the pull request triggers: the machine takes a change from a
+// browser signed in here only (canGrant), a proposal from this server's CLI.
+// Of the orchestrator's
 // questions the list, an answer and a dismissal: adding, closing and reporting one are
 // the machine's local socket's (and asks takes a GET only, machineAsksAdd).
 // The usage of every session, plan limits (never the status line's report,
@@ -57,7 +60,8 @@ func machineRest(p string) string {
 // restore_screen and its layout source: the machine takes a change of any
 // from a browser signed in here only (canGrant, planMayChange).
 var machineRouteRe = regexp.MustCompile(`^(?:snapshot|overview|activity|system|stream-token|stream|health|uploads|files/places|usage|` +
-	`jobs(?:/[^/]+(?:/(?:ci|event|finish(?:/env)?|grants(?:/[^/]+)?|run/(?:approve|retry)))?)?|dispatch|asks(?:/[^/]+/(?:answer|dismiss))?|` +
+	`jobs(?:/[^/]+(?:/(?:ci|event|finish(?:/env)?|grants(?:/[^/]+)?|run/(?:approve|retry)))?)?|dispatch|` +
+	`schedules(?:/[^/]+(?:/missed)?)?|schedule-preview|schedule-proposals(?:/[^/]+)?|pr-triggers(?:/[^/]+)?|asks(?:/[^/]+/(?:answer|dismiss))?|` +
 	`plan-limits(?:/(?:refresh|consent|statusline))?|claude-hook/(?:state|settings)|hc/(?:restore-screen|layout-source)|worktree-setup(?:/(?:suggest|rerun|runs/[^/]+(?:/log)?))?|` +
 	`(?:tabs|panes|groups|worktrees|tasks|templates|recent-groups)(?:/.*)?)$`)
 
@@ -102,8 +106,12 @@ var (
 	machineFinishJobRe = regexp.MustCompile(`^jobs/([^/]+)/finish$`)
 )
 
-// machineRunRe is a job's run approval or retry among the routes.
-var machineRunRe = regexp.MustCompile(`^jobs/[^/]+/run/(approve|retry)$`)
+// machineRunRe is a job's run approval or retry among the routes;
+// machineScheduleRe a schedule, a proposal or a trigger, by its id.
+var (
+	machineRunRe      = regexp.MustCompile(`^jobs/[^/]+/run/(approve|retry)$`)
+	machineScheduleRe = regexp.MustCompile(`^(schedules|schedule-proposals|pr-triggers)/[^/]+(/missed)?$`)
+)
 
 var (
 	// errMachineMaybeSent: a write reached the machine, then its answer did
@@ -585,11 +593,18 @@ func machineAsksAdd(method, rest string) bool {
 	return rest == "asks" && method != http.MethodGet && method != http.MethodHead
 }
 
-// machineAuditPath is rest for the audit log: a run's approval or retry with
-// the job's id left out, else machinePathClass.
+// machineAuditPath is rest for the audit log: a run's approval or retry, a
+// schedule, its proposal or a pull request trigger with the id left out, else
+// machinePathClass.
 func machineAuditPath(rest string) string {
 	if m := machineRunRe.FindStringSubmatch(rest); m != nil {
 		return "jobs/*/run/" + m[1]
+	}
+	if rest == "pr-triggers/legacy" {
+		return rest
+	}
+	if m := machineScheduleRe.FindStringSubmatch(rest); m != nil {
+		return m[1] + "/*" + m[2]
 	}
 	return machinePathClass(rest)
 }

@@ -125,6 +125,8 @@ test.describe('schedules, answered here', () => {
     await form.getByRole('button', { name: 'Save and approve' }).click()
     await expect(form).toHaveCount(0)
     expect(fake.sent.find((s) => s.method === 'POST')?.body).toEqual({
+      // Made by the form, so the same save sent twice makes one schedule
+      id: expect.stringMatching(/^[0-9a-f]{16}$/),
       title: TITLE,
       cron: '0 9 * * 1-5',
       timezone: 'UTC',

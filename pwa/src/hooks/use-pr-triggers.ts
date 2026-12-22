@@ -1,5 +1,14 @@
 import { useSyncExternalStore } from 'react'
-import { followOverview } from './use-agent-overview'
+import { refusedByOlderMachine } from '../utils/machine-version'
+import {
+  type NewEntry,
+  oneLine,
+  onWorkspace,
+  revision,
+  settleSave,
+  unanswered,
+} from '../utils/settled-save'
+import { trailOverview } from './use-agent-overview'
 import {
   createPRTrigger,
   deletePRTrigger,
@@ -7,12 +16,14 @@ import {
   fetchPRTriggers,
   type PRTrigger,
   type PRTriggerInput,
+  type PRTriggerList,
   RequestError,
   type ScheduleList,
   updatePRTrigger,
 } from './use-mux-api'
 
-// This server's pull request triggers (/api/mux/pr-triggers), read while
+// The pull request triggers of the open machine, else this server's
+// (/pr-triggers), read while
 // the agent overview polls, every PR_TRIGGERS_POLL at most, and at once
 // after each change made here. One copy, shared by every reader.
 
@@ -20,7 +31,7 @@ export interface PRTriggersState {
   triggers: PRTrigger[]
   // A newer Termote saved them: nothing can be changed
   readOnly: boolean
-  // This browser may save a trigger (signed in to this server)
+  // This browser may save a trigger
   canGrant: boolean
   // Triggers of the older review kind were dropped, not yet dismissed
   legacyDropped: boolean
@@ -33,6 +44,9 @@ export interface PRTriggersState {
   // ledger) or this device may not read them (view-only): the section is
   // not shown
   unavailable: boolean
+  // The open machine runs a Termote that keeps them to its own browsers, or
+  // does not know them: to be updated
+  outdated: boolean
 }
 
 const INITIAL: PRTriggersState = {
@@ -43,6 +57,7 @@ const INITIAL: PRTriggersState = {
   loaded: false,
   error: false,
   unavailable: false,
+  outdated: false,
 }
 
 // How often the overview's poll reads the triggers again: the server reads
@@ -64,30 +79,38 @@ function set(next: Partial<PRTriggersState>) {
   for (const fn of listeners) fn()
 }
 
-// Reads the triggers again. Never rejects.
-export async function reloadPRTriggers(): Promise<void> {
+// Reads the triggers again. Never rejects: the list read, or
+// none when it could not be.
+export async function reloadPRTriggers(): Promise<PRTriggerList | undefined> {
   const id = ++readSeq
   readAt = Date.now()
   try {
     const list = await fetchPRTriggers()
-    if (id !== readSeq) return
-    set({ ...list, loaded: true, error: false, unavailable: false })
+    if (id === readSeq)
+      set({
+        ...list,
+        loaded: true,
+        error: false,
+        unavailable: false,
+        outdated: false,
+      })
+    return list
   } catch (err) {
     if (id !== readSeq) return
+    const outdated = refusedByOlderMachine(err)
     const unavailable =
+      !outdated &&
       err instanceof RequestError &&
       (err.status === 404 ||
         err.status === 403 ||
         err.code === 'schedules_unavailable')
-    set({ error: true, unavailable })
+    set({ error: true, unavailable, outdated })
   }
 }
 
 // The overview's poll: a read once PR_TRIGGERS_POLL has gone by
-function follow(): Promise<void> {
-  return Date.now() - readAt >= PR_TRIGGERS_POLL - 250
-    ? reloadPRTriggers()
-    : Promise.resolve()
+async function follow(): Promise<void> {
+  if (Date.now() - readAt >= PR_TRIGGERS_POLL - 250) await reloadPRTriggers()
 }
 
 function subscribe(fn: () => void) {
@@ -95,8 +118,8 @@ function subscribe(fn: () => void) {
   if (listeners.size === 1) {
     // A reader shown reads at once, whatever the last read; the overview's
     // poll then reads every PR_TRIGGERS_POLL
-    void reloadPRTriggers()
-    stopFollowing = followOverview(follow)
+    readAt = 0
+    stopFollowing = trailOverview(follow)
   }
   return () => {
     listeners.delete(fn)
@@ -120,13 +143,6 @@ export function prTriggerById(id: string): PRTrigger | undefined {
   return state.triggers.find((t) => t.id === id)
 }
 
-// A trigger's revision as a string that sorts in time order: the server
-// stamps it in UTC, later on each change, with up to 9 fraction digits.
-function revision(updated: string): string {
-  const m = /^([^.Z]+)(?:\.(\d{1,9}))?Z$/.exec(updated)
-  return m ? m[1] + (m[2] ?? '').padEnd(9, '0') : ''
-}
-
 // Puts the trigger a write answered with in place of the one held, unless
 // that one is newer (a read that came first already holds a later change).
 function put(t: PRTrigger) {
@@ -143,37 +159,74 @@ function put(t: PRTrigger) {
   })
 }
 
+// The refusals that say what was read is stale
+const STALE = new Set(['pr_trigger_changed', 'pr_trigger_not_found'])
+
 // A refusal for its caller to explain; one that says what was read is
-// stale reads the triggers again first.
+// stale, or no answer at all, reads the triggers again first.
 async function write<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run()
   } catch (err) {
-    if (
-      err instanceof RequestError &&
-      (err.code === 'pr_trigger_changed' || err.code === 'pr_trigger_not_found')
-    )
+    if (unanswered(err) || STALE.has((err as RequestError).code))
       await reloadPRTriggers()
     throw err
   }
 }
 
-// Saves a new trigger, or changes trigger as it was read. Saving approves
-// it. Throws RequestError.
-export function savePRTrigger(
+// Whether t holds what input asks for
+function holds(t: PRTrigger, input: PRTriggerInput): boolean {
+  const key = (x: PRTriggerInput | PRTrigger, logins: string[]) =>
+    JSON.stringify([
+      oneLine(x.title),
+      logins.map((l) => l.toLowerCase()).sort(),
+      x.base,
+      x.drafts,
+      x.rereview,
+      x.quietMinutes,
+      x.maxRounds,
+      x.prompt,
+      x.enabled ?? true,
+      x.run.kind,
+      x.run.mode || 'default',
+      x.run.branch || '',
+      x.run.setup === 'full',
+    ])
+  return (
+    key(
+      t,
+      t.authors.map((a) => a.login),
+    ) === key(input, input.authors) && onWorkspace(t, input.workspace)
+  )
+}
+
+// Saves entry, a new trigger, or changes trigger as it was read. Saving
+// approves it. Throws RequestError (pr_trigger_changed: read again, it holds
+// something else, an earlier try of entry too) or UnansweredSave.
+export async function savePRTrigger(
   input: PRTriggerInput,
-  trigger?: PRTrigger,
+  to: PRTrigger | NewEntry,
 ): Promise<PRTrigger> {
-  return write(async () => {
-    const t = trigger
-      ? await updatePRTrigger(trigger.id, {
-          ...input,
-          updated: trigger.updated,
-        })
-      : await createPRTrigger(input)
+  const change = 'updated' in to
+  try {
+    const t = await settleSave<PRTrigger>({
+      send: () =>
+        change
+          ? updatePRTrigger(to.id, { ...input, updated: to.updated })
+          : createPRTrigger({ ...input, id: to.id }),
+      reread: async () => (await reloadPRTriggers())?.triggers,
+      id: to.id,
+      ...(change ? { was: to.updated } : { again: to.again }),
+      changedCode: 'pr_trigger_changed',
+      holds: (x) => holds(x, input),
+    })
     put(t)
     return t
-  })
+  } catch (err) {
+    if (err instanceof RequestError && err.code === 'pr_trigger_not_found')
+      await reloadPRTriggers()
+    throw err
+  }
 }
 
 // The input that saves trigger as it is, enabled or not. No workspace: the

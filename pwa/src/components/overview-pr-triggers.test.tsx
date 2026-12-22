@@ -81,6 +81,7 @@ function loaded(over: Partial<PRTriggersState> = {}): PRTriggersState {
     loaded: true,
     error: false,
     unavailable: false,
+    outdated: false,
     ...over,
   }
 }
