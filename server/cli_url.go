@@ -84,7 +84,10 @@ type statusReport struct {
 	Version string `json:"version"`
 	Backend string `json:"backend"`
 	PID     int    `json:"pid"`
-	Port    int    `json:"port"`
+	// InstanceID is the server's instance id, which the audit log of a
+	// machine it reaches names it by; absent from an older server.
+	InstanceID string `json:"instanceId,omitempty"`
+	Port       int    `json:"port"`
 	// Web is false when the port is off (start --web=false): the server
 	// serves its local sockets only, and URLs holds no address.
 	Web bool `json:"web"`
@@ -128,6 +131,9 @@ func (c *cli) statusReport(saved *savedConfig, port int) statusReport {
 	switch {
 	case code == http.StatusOK:
 		r.Running, r.Status, r.Version, r.Backend, r.PID = true, h.Status, h.Version, h.Backend, h.PID
+		if instanceIDRe.MatchString(h.InstanceID) {
+			r.InstanceID = h.InstanceID
+		}
 		r.System = c.fetchSystem(saved, port)
 	case code == http.StatusUnauthorized:
 		r.Running, r.Status = true, "unauthorized"

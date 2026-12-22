@@ -12,7 +12,8 @@ import (
 	"time"
 )
 
-// termote agents --machine <label | id>: every agents command but ask runs
+// termote agents --machine <label | id>: every agents command but ask,
+// schedule and automation runs
 // on one of this server's machines (termote machine add), through this
 // server's proxy to it (/api/machines/<id>/mux/..., machine_proxy.go) on the
 // local socket: nothing new reaches this server from the machine. The pane
@@ -213,6 +214,9 @@ func (c *cli) agentsOnMachine(key string, args []string) error {
 	}
 	if args[0] == "schedule" {
 		return usageError("a machine's schedules are its own: run termote agents schedule on that machine")
+	}
+	if args[0] == "automation" {
+		return usageError("Automation is turned off where it runs: termote agents automation off on that machine, or in the PWA's Settings > Automation with the machine open")
 	}
 	// A scope choice, not a guard: machineHintWriter rewrites the command
 	// lines a prompt holds, and the file moves as a file.

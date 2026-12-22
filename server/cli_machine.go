@@ -661,6 +661,7 @@ func (c *cli) machineRemove(args []string) error {
 		}
 	}
 	c.forgetMachineHost(paths.KnownHosts, m.ID)
+	c.infof("If Automation is on there, it stays on and keeps starting the jobs you approved. To stop that, run on %s: termote agents automation off (its schedules and pull request triggers may still add jobs, which wait; an older Termote there needs termote update first)", m.Label)
 	return nil
 }
 

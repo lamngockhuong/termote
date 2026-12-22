@@ -15,7 +15,8 @@ import (
 // snapshot's instanceId, which the PWA keys what it keeps on the device by
 // (open Files and Changes tabs, unsaved drafts), so a reload never shows one
 // server's tabs or drafts for another server on the same origin. It is not a
-// secret; it is never logged.
+// secret: a machine writes it to its audit log to name the Termote a request
+// came from (bridgeOriginByHeader), and `termote status` prints it.
 const instanceFile = "instance-id"
 
 var (

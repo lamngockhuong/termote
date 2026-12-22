@@ -283,11 +283,28 @@ func newDispatcher(dir string) *dispatcher {
 		held: map[string]time.Time{}, sent: map[string]string{}}
 }
 
-// setSettings saves s, ordered with the leases taken (acquire).
-func (d *dispatcher) setSettings(s dispatchSettings) error {
+// setSettings saves s, ordered with the leases taken (acquire). With was,
+// only while the settings are still those: else errDispatchChanged.
+func (d *dispatcher) setSettings(s dispatchSettings, was *dispatchSettings) error {
 	d.acquire.Lock()
 	defer d.acquire.Unlock()
+	if was != nil && *was != d.cfg.get() {
+		return errDispatchChanged
+	}
 	return d.cfg.set(s)
+}
+
+// turnOff turns Automation off and keeps the thresholds, ordered as
+// setSettings; changed is false when it was off already.
+func (d *dispatcher) turnOff() (s dispatchSettings, changed bool, err error) {
+	d.acquire.Lock()
+	defer d.acquire.Unlock()
+	s = d.cfg.get()
+	if !s.Enabled {
+		return s, false, nil
+	}
+	s.Enabled = false
+	return s, true, d.cfg.set(s)
 }
 
 // whileOn runs take (a lease's write) only while Automation is on.

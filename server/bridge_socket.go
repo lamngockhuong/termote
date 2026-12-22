@@ -29,10 +29,59 @@ const bridgeGreeting = "TERMOTE-BRIDGE 1 "
 // forwards; bridgeOriginAuthHeader how that request signed in there (the
 // audit log, and browserOrigin). The other Termote is trusted with its role
 // already: one it calls a browser gains nothing it could not type itself.
+//
+// bridgeOriginByHeader names who asked there: "<instance id>/<who>", who
+// being device:<id>, password or cli. It is what the other Termote says, and
+// any process of this OS user can open the bridge and say the same: it is
+// written down (auditBy), never decided on.
 const (
 	bridgeRoleHeader       = "X-Termote-Role"
 	bridgeOriginAuthHeader = "X-Termote-Origin-Auth"
+	bridgeOriginByHeader   = "X-Termote-Origin-By"
 )
+
+// bridgeOriginBy is the bridgeOriginByHeader of a request that signed in on
+// server instance as a, forwarded with origin (originAuth); "" when there is
+// nobody to name.
+func bridgeOriginBy(instance string, a authInfo, origin string) string {
+	if !instanceIDRe.MatchString(instance) {
+		return ""
+	}
+	switch origin {
+	case "password":
+		return instance + "/password"
+	case "device":
+		return instance + "/device:" + a.DeviceID
+	case "socket":
+		return instance + "/cli"
+	}
+	return ""
+}
+
+// parseOriginBy is v, a bridgeOriginByHeader, when it is well formed and
+// agrees with how a signed in there, else "": the audit log never names a
+// person for a request that came from a CLI, nor for a view role.
+func parseOriginBy(v string, a authInfo) string {
+	instance, who, ok := strings.Cut(v, "/")
+	if !ok || a.Role != roleFull || !instanceIDRe.MatchString(instance) {
+		return ""
+	}
+	switch a.OriginAuth {
+	case "password":
+		ok = who == "password"
+	case "device":
+		id, dev := strings.CutPrefix(who, "device:")
+		ok = dev && deviceIDRe.MatchString(id)
+	case "socket":
+		ok = who == "cli"
+	default:
+		ok = false
+	}
+	if !ok {
+		return ""
+	}
+	return v
+}
 
 // bridgeSocketName is the name openLocalSocket and dialSocketOS take for the
 // bridge of the server on port: <port>.bridge.sock in the socket dir, or the
@@ -100,14 +149,13 @@ func originCLI(r *http.Request) bool {
 // sign-in links, the devices and sign-ins lists with their revokes, Web
 // Push and settings proposals (a machine's are for its own browsers), for
 // any role and origin. Of the job ledger: a finish only from the other
-// Termote's CLI (originCLIAuth), its env confirm and the grants only from a
-// browser signed in there with a full role (signedInBrowserOrigin): the
-// user's own decisions, made in a browser, there as here. A job's run
-// approval and retry, and the dispatcher's settings, never: they are for
-// this machine's own browsers. Plan limits and
-// the worktree setup are reached: a full client could type the same in a
-// terminal here, and their changes take a signed-in browser there
-// (canGrant, planMayChange).
+// Termote's CLI (originCLIAuth), its env confirm, the grants and a run's
+// approval and retry only from a browser signed in there with a full role
+// (signedInBrowserOrigin): the user's own decisions, made in a browser, there
+// as here. The dispatcher's settings, plan limits and the worktree setup are
+// reached: a full client could type the same in a terminal here, and their
+// changes take a signed-in browser there (canGrant, planMayChange); turning
+// the dispatcher off without one is the local socket's (dispatch/off).
 func machineForbidden(p string, a authInfo) bool {
 	switch p {
 	case loginPath, pairPath, loginLinkPath, logoutPath, loginLinksRoute:
@@ -118,11 +166,14 @@ func machineForbidden(p string, a authInfo) bool {
 	// Termote); so is where this machine's alerts go, and so are its
 	// schedules, their proposals and its pull request triggers, and the UI
 	// debug log of its devices.
-	for _, prefix := range []string{"/api/mux/devices", "/api/mux/signins", "/api/mux/push", "/api/mux/alerts", "/api/mux/settings", "/api/mux/dispatch", "/api/mux/debug",
+	for _, prefix := range []string{"/api/mux/devices", "/api/mux/signins", "/api/mux/push", "/api/mux/alerts", "/api/mux/settings", "/api/mux/debug",
 		worktreeSetupProposalRoute, schedulesRoute, schedulePreviewRoute, scheduleProposalRoute, prTriggersRoute} {
 		if p == prefix || strings.HasPrefix(p, prefix+"/") {
 			return true
 		}
+	}
+	if strings.HasPrefix(p, "/api/mux/dispatch/") {
+		return true
 	}
 	rest, ok := strings.CutPrefix(p, "/api/mux/jobs/")
 	if !ok {
@@ -136,7 +187,7 @@ func machineForbidden(p string, a authInfo) bool {
 	switch {
 	case tail == "finish":
 		return !originCLIAuth(a)
-	case tail == "finish/env", tail == "grants", strings.HasPrefix(tail, "grants/"):
+	case tail == "finish/env", tail == "grants", strings.HasPrefix(tail, "grants/"), tail == "run/approve", tail == "run/retry":
 		return !browser
 	case strings.HasPrefix(tail, "finish/"), tail == "run" || strings.HasPrefix(tail, "run/"):
 		return true
@@ -168,6 +219,7 @@ func bridgeAuth(inner, next http.Handler) http.Handler {
 		case "password", "device", "none", "basic", "socket":
 			a.OriginAuth = v
 		}
+		a.OriginBy = parseOriginBy(r.Header.Get(bridgeOriginByHeader), a)
 		if machineForbidden(path.Clean("/"+r.URL.Path), a) {
 			jsonErrorCode(w, errMachineForbidden.code, errMachineForbidden.msg, errMachineForbidden.status)
 			return

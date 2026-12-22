@@ -48,6 +48,11 @@ type authInfo struct {
 	// there) passes canGrant, and an origin that is not a browser is held to
 	// cliMayChoose when it answers a permission dialog.
 	OriginAuth string
+	// OriginBy: who asked on the other Termote, as it says (authMachine with
+	// a full role only: <instance id>/device:<id>, /password or /cli, see
+	// bridgeOriginByHeader). For the audit log and an approval's by; it is a
+	// claim, so nothing may decide on it.
+	OriginBy string
 }
 
 // authCtxKey holds the authInfo of a request basicAuth let through.
