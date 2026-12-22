@@ -101,6 +101,14 @@
 </p>
 
 <p align="center">
+  <img src="docs/images/screenshots/desktop-app.png" alt="Windows의 데스크톱 앱: 자체 창에서 연 Chat" width="720" />
+</p>
+
+<p align="center">
+  <img src="docs/images/screenshots/plan.png" alt="Plan: 나를 기다리는 질문, 놓친 일정, 상태별 작업" width="720" />
+</p>
+
+<p align="center">
   <img src="docs/images/screenshots/ui-styles.png" alt="Neutral, Terminal, Native 인터페이스 스타일(라이트와 다크)" width="720" />
 </p>
 

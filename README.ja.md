@@ -101,6 +101,14 @@
 </p>
 
 <p align="center">
+  <img src="docs/images/screenshots/desktop-app.png" alt="Windowsのデスクトップアプリ: 専用ウィンドウで開いたChat" width="720" />
+</p>
+
+<p align="center">
+  <img src="docs/images/screenshots/plan.png" alt="Plan: あなたを待つ質問、実行されなかったスケジュール、状態ごとのジョブ" width="720" />
+</p>
+
+<p align="center">
   <img src="docs/images/screenshots/ui-styles.png" alt="インターフェーススタイル Neutral・Terminal・Native（ライトとダーク）" width="720" />
 </p>
 

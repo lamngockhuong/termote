@@ -7,6 +7,8 @@ head:
 ---
 
 import { Aside } from "@astrojs/starlight/components";
+import { Image } from "astro:assets";
+import planShot from "../../../../assets/screenshots/desktop-plan.vi.webp";
 
 Tổng quan agent gom mọi pane đang chạy agent lập trình (Claude Code, Codex, hay bất kỳ agent nào mà
 backend của bạn báo) ở mọi phiên lên một màn hình. Màn hình này dùng để theo dõi nhiều agent cùng lúc:
@@ -81,6 +83,8 @@ cho các agent khác. Agent có pane bị đóng cũng được bỏ chọn. B�
 [Thiết bị chỉ xem](/vi/usage/devices/#chỉ-xem) không có nút này.
 
 ## Kế hoạch
+
+<Image src={planShot} alt="Tab Kế hoạch trên desktop: một câu hỏi đang chờ bạn, một lượt chạy theo lịch bị lỡ và các việc xếp thành cột theo trạng thái" width={800} densities={[1, 2]} class="desktop-shot" />
 
 Khi một [orchestrator](/vi/usage/orchestrator/) giao việc, tab **Kế hoạch** hiện sổ việc của nó thành các
 cột, xếp theo mức cần bạn: **Đang chờ bạn** (agent đang ở một hộp thoại) luôn hiện, rồi tới **Xong, chưa

@@ -1,4 +1,4 @@
-// The phone screenshots of the docs (src/assets/screenshots/*.webp), taken
+// The screenshots of the docs (src/assets/screenshots/*.webp), taken
 // from the interactive demo, whose sessions and files are made up: no real
 // workspace, path or host ever shows. To take them again after the app's
 // look changed:
@@ -65,5 +65,38 @@ for (const lang of ["en", "vi"]) {
     console.log(file);
   }
   await context.close();
+}
+// The Plan of the agent overview on a desktop, for the orchestrator's page; the
+// English one also goes to the video's captures (video/public/ui/desktop-plan.png),
+// which the README's Plan screenshot frames (video/src/readme-shots.tsx)
+const video = fileURLToPath(new URL("../../video/public/ui/", import.meta.url));
+for (const lang of ["en", "vi"]) {
+  const context = await browser.newContext({
+    viewport: { width: 1600, height: 900 },
+    deviceScaleFactor: 2,
+    locale: lang === "en" ? "en-US" : "vi-VN",
+  });
+  const page = await context.newPage();
+  await page.goto(`${base}/demo/`, { waitUntil: "networkidle" });
+  await page.locator("button", { hasText: new RegExp(`^${lang.toUpperCase()}$`) }).click();
+  await page.getByRole("button", { name: /Open the terminal|Mở terminal/ }).click();
+  await page.goto(`${base}/demo/#/overview?plan=1`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /Hide the demo notice|Ẩn thông báo demo/ }).click();
+  await page.getByRole("region", { name: /^(Plan|Kế hoạch)$/ }).waitFor();
+  await page.waitForTimeout(800);
+  // ?plan=1 scrolls the Plan into view: back to the top, where its count shows
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll("*")) if (el.scrollTop) el.scrollTop = 0;
+  });
+  await page.waitForTimeout(300);
+  const png = await page.screenshot();
+  await context.close();
+  const file = `${out}desktop-plan${lang === "en" ? "" : ".vi"}.webp`;
+  await sharp(png).resize({ width: 1600 }).webp({ quality: 80 }).toFile(file);
+  console.log(file);
+  if (lang === "en") {
+    await sharp(png).png().toFile(`${video}desktop-plan.png`);
+    console.log(`${video}desktop-plan.png`);
+  }
 }
 await browser.close();

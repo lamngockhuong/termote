@@ -13,6 +13,8 @@ compositions share the same scenes (`src/scenes/`):
 | `ReadmeAgents`         | 1800×1260 | still  | README screenshot: history, OpenCode, more |
 | `ReadmeDesktop`        | 1800×1120 | still  | README screenshot: desktop                 |
 | `ReadmeStyles`         | 1800×2200 | still  | README screenshot: interface styles        |
+| `ReadmePlan`           | 1800×1120 | still  | README screenshot: the Plan                |
+| `ReadmeDesktopApp`     | 1800×1200 | still  | README screenshot: the desktop app         |
 
 `render` writes the intro, its poster and the hero's first frame (`.jpg`) into
 `website/public/video/`, which is committed, then `website/scripts/hero-images.mjs`
@@ -100,6 +102,24 @@ DEMO_MUX=tmux TMUX_SOCKET=/tmp/termote-demo-$(id -u)-7685.sock TERMOTE_PORT=7685
   TERMOTE_PASS="$(cat /tmp/dev/pass)" pnpm exec playwright test capture-video --workers=1
 ../video/capture/demo-env.sh stop /tmp/dev
 ```
+
+Two README screenshots come from elsewhere. The Plan (`desktop-plan.png`) is
+taken from the interactive demo, whose jobs, questions and schedules are made
+up, by `website/scripts/docs-screenshots.mjs` along with the docs' own
+screenshots (see its header). The desktop app (`desktop-app-chat.png`) is its
+Windows window, title bar included, on the performance measurement's demo
+server (`scripts/perf/demo-server.sh`): from WSL on Windows with mirrored
+networking, as for [`make perf`](../docs/performance-measurement.md),
+
+```sh
+make build build-desktop-windows
+node video/capture/desktop-app.mjs
+```
+
+launches a copy of the app with its own data folders in your Windows temporary
+folder (its window shows while it runs), drives it over its DevTools port, and
+captures the window with `video/capture/window-shot.ps1`; it also writes the
+docs' `desktop-app(.vi).webp`, and stops the copy and the demo at the end.
 
 The spec is `pwa/e2e/capture-video.spec.ts`; CI leaves it out with the other
 "Capture screenshots" specs. The demo runs its own Herdr server (socket,

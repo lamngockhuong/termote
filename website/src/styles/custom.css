@@ -111,6 +111,15 @@ site-search button[data-open-modal] {
   border-radius: 1rem;
 }
 
+/* A desktop screenshot in the docs: the content's width, framed. */
+.sl-markdown-content .desktop-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.5rem;
+}
+
 /* A first-launch picture on the download page (src/pages/download.astro):
    a drawing for now, a screenshot later. */
 .sl-markdown-content .dl-shot {

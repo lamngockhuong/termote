@@ -103,6 +103,14 @@ Contrôlez à distance des outils CLI (Claude Code, Codex, OpenCode, n'importe q
 </p>
 
 <p align="center">
+  <img src="docs/images/screenshots/desktop-app.png" alt="L'application de bureau sous Windows : le Chat dans sa propre fenêtre" width="720" />
+</p>
+
+<p align="center">
+  <img src="docs/images/screenshots/plan.png" alt="Le Plan : les questions qui vous attendent, un planning manqué et les jobs par état" width="720" />
+</p>
+
+<p align="center">
   <img src="docs/images/screenshots/ui-styles.png" alt="Les styles d'interface Neutral, Terminal et Native, en clair et en sombre" width="720" />
 </p>
 
