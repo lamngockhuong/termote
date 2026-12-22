@@ -12,7 +12,7 @@
 # For the desktop app (app, as start leaves it) the server runs from a saved
 # config, as `termote start` leaves one, which `termote desktop-link` needs:
 # with no TCP port (--web=false), only the CLI and desktop sockets in a dir of
-# this user's own, so no sign-in (a saved password is encrypted with a key only
+# this user's own, so no sign-in (a saved password is an argon2id hash only
 # `start` writes) opens nothing to another local user. For a browser (web) it
 # runs from the environment instead, on 127.0.0.1 with the password in
 # <work-dir>/pass: through WSL 2's loopback every Windows user of the machine
