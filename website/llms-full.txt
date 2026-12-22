@@ -2403,7 +2403,7 @@ A view-only device can watch the terminal, the Chat view and Files/Changes, and 
 * **Terminal:** it cannot type, resize or scroll the shared view. With tmux it follows each session’s active window; with Herdr it picks tabs on its own device but cannot scroll the history.
 * **Needs tmux 3.2 or later:** with an older tmux, or psmux, the terminal is not available to a view-only device and the banner says so. Chat and Files still work.
 * **Files:** only for a pane inside a git repository that is not your home dir (or above it), only the files git tracks (never one nobody has `git add`ed yet, nor one git ignores, such as a `.env.local` or a log; a file just added shows up to 30 seconds late), and never a file marked as sensitive (`.env`, keys, and so on). Changes lists only the changes of tracked files.
-* **Chat:** it reads what you and the agent wrote and any open dialog, but cannot answer it. Tool calls and command output are left out altogether: no command, file, input or result of any tool, and no output of a `!` command. An open dialog’s card still shows what the terminal shows.
+* **Chat:** it reads what you and the agent wrote and any open dialog, but cannot answer it. Tool calls and command output are left out altogether: no command, file, input or result of any tool, and no output of a `!` command. A command running in the background shows only its kind and how long it has run. An open dialog’s card still shows what the terminal shows.
 * **Everything the agent printed is readable.** Pair a view-only device only with someone you would let look over your shoulder.
 * No push notifications, and at most 2 open terminals per view-only device.
 
