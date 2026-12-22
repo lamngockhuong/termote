@@ -206,7 +206,7 @@ export function StartComposer({
           if (!live || n !== reads) return
           const counts: Partial<Record<StartAgentKind, number>> = {}
           for (const [k, v] of Object.entries(r.kinds)) {
-            counts[k as StartAgentKind] = v?.count ?? 0
+            counts[k as StartAgentKind] = v.count
           }
           setExtra(counts)
         },
