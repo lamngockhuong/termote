@@ -7,10 +7,14 @@ head:
 ---
 
 import { Aside, Steps, Tabs, TabItem } from "@astrojs/starlight/components";
+import { Image } from "astro:assets";
+import appShot from "../../../../assets/screenshots/desktop-app.vi.webp";
 
 Ứng dụng desktop mở Termote trong một cửa sổ của riêng nó. Nó không đi qua mạng để tới server: nó chạy
 `termote desktop-link` ngay trên máy đó và nói chuyện với socket desktop của server, socket mà chỉ user của
 bạn mở được. Vì thế ứng dụng vẫn chạy khi cổng web đã tắt, và lúc đó không gì trên mạng chạm được tới Termote.
+
+<Image src={appShot} alt="Ứng dụng desktop trên Windows: chế độ xem Chat của một pane Claude Code, trong cửa sổ riêng của ứng dụng" width={800} densities={[1, 2]} class="desktop-shot" />
 
 Ứng dụng cần [server native](/vi/installation/native/) trên cùng máy (trên Windows thì có thể là server chạy
 trong một bản WSL); ứng dụng tự cài được server này cho bạn (xem [Cài Termote từ ứng dụng](#cài-termote-từ-ứng-dụng)).

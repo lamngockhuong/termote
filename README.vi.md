@@ -105,6 +105,14 @@
 </p>
 
 <p align="center">
+  <img src="docs/images/screenshots/desktop-app.png" alt="Ứng dụng desktop trên Windows: chế độ xem Chat trong cửa sổ riêng của ứng dụng" width="720" />
+</p>
+
+<p align="center">
+  <img src="docs/images/screenshots/plan.png" alt="Tab Kế hoạch: một câu hỏi đang chờ bạn trả lời, một lượt chạy theo lịch bị lỡ và các việc xếp thành cột theo trạng thái" width="720" />
+</p>
+
+<p align="center">
   <img src="docs/images/screenshots/ui-styles.png" alt="Ba kiểu giao diện Trung tính, Terminal và Theo hệ thống, ở chế độ sáng và tối" width="720" />
 </p>
 

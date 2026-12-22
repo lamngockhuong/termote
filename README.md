@@ -105,6 +105,14 @@ Remote control CLI tools (Claude Code, Codex, OpenCode, any terminal) from mobil
 </p>
 
 <p align="center">
+  <img src="docs/images/screenshots/desktop-app.png" alt="The desktop app on Windows: Chat in a window of its own" width="720" />
+</p>
+
+<p align="center">
+  <img src="docs/images/screenshots/plan.png" alt="The Plan: questions waiting on you, a missed schedule and the jobs by state" width="720" />
+</p>
+
+<p align="center">
   <img src="docs/images/screenshots/ui-styles.png" alt="The Neutral, Terminal and Native interface styles, light and dark" width="720" />
 </p>
 

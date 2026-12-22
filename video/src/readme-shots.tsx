@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { AbsoluteFill } from "remotion";
+import { AbsoluteFill, Img, staticFile } from "remotion";
 import { DesktopFrame } from "./components/desktop-frame";
 import { PhoneFrame } from "./components/phone-frame";
 import { color, sans } from "./theme";
@@ -118,5 +118,29 @@ export const ReadmeStyles: React.FC = () => (
 export const ReadmeDesktop: React.FC = () => (
   <Backdrop>
     <DesktopFrame width={1640} src="desktop-chat-changes" />
+  </Backdrop>
+);
+
+// The orchestrator's Plan: what waits on you, a missed schedule and the jobs
+// by state (a capture of the interactive demo, website/scripts/docs-screenshots.mjs)
+export const ReadmePlan: React.FC = () => (
+  <Backdrop>
+    <DesktopFrame width={1640} src="desktop-plan" />
+  </Backdrop>
+);
+
+// The desktop app on Windows, its own window and title bar included
+// (video/capture/desktop-app.mjs): no browser frame around it
+export const DESKTOP_APP_SIZE = { width: 1800, height: 1200 };
+export const ReadmeDesktopApp: React.FC = () => (
+  <Backdrop>
+    <Img
+      src={staticFile("ui/desktop-app-chat.png")}
+      style={{
+        width: 1600,
+        borderRadius: 8,
+        boxShadow: `0 0 0 1px ${color.border}, 0 40px 90px rgba(0,0,0,.55)`,
+      }}
+    />
   </Backdrop>
 );

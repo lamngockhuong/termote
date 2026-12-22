@@ -7,6 +7,8 @@ head:
 ---
 
 import { Aside } from "@astrojs/starlight/components";
+import { Image } from "astro:assets";
+import planShot from "../../../assets/screenshots/desktop-plan.webp";
 
 The agent overview shows every pane running a coding agent (Claude Code, Codex, any agent your
 backend reports), in every session, on one screen. It is for checking on several agents at once:
@@ -80,6 +82,8 @@ only it, never twice the others. An agent whose pane closes is unpicked. Press t
 again to stop picking. A [view-only device](/usage/devices/#view-only) has no checklist button.
 
 ## Plan
+
+<Image src={planShot} alt="The Plan tab on a desktop: a question waiting on you, a missed schedule run, and the jobs in columns by state" width={800} densities={[1, 2]} class="desktop-shot" />
 
 When an [orchestrator](/usage/orchestrator/) hands out work, the **Plan** tab shows its job ledger
 in columns by what needs you: **Waiting for you** (the agent is on a dialog), which always shows, then

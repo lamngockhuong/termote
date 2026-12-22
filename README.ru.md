@@ -105,6 +105,14 @@
 </p>
 
 <p align="center">
+  <img src="docs/images/screenshots/desktop-app.png" alt="Десктопное приложение в Windows: Chat в отдельном окне" width="720" />
+</p>
+
+<p align="center">
+  <img src="docs/images/screenshots/plan.png" alt="Plan: вопросы, которые ждут вас, пропущенный запуск по расписанию и задания по статусам" width="720" />
+</p>
+
+<p align="center">
   <img src="docs/images/screenshots/ui-styles.png" alt="Стили интерфейса Neutral, Terminal и Native в светлой и тёмной теме" width="720" />
 </p>
 

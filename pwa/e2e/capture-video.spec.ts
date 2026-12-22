@@ -7,6 +7,7 @@ import { type Browser, expect, type Page, type TestInfo, test } from './fixtures
 import { demoHostStats } from '../src/demo/fixtures/system'
 import { WELCOME_VERSION } from '../src/utils/welcome'
 import { FakeOpencode, type Json } from './fake-opencode'
+import { pressHeaderAction } from './header-actions'
 
 // Screens of the intro video (video/), taken against the demo server that
 // video/capture/demo-env.sh starts; see video/README.md for the commands.
@@ -427,7 +428,7 @@ test.describe('Capture screenshots for the intro video', () => {
       await panel.getByRole('treeitem', { name: 'auth' }).click({ timeout: 15000 })
       await panel.getByRole('treeitem', { name: 'login.go' }).click()
       await expect(panel.getByTestId('code-block')).toContainText('invalid JSON body', { timeout: 15000 })
-      await panel.getByRole('button', { name: 'Blame' }).click()
+      await pressHeaderAction(page, panel, 'Blame')
       await expect(panel.getByText('Alex Kim').first()).toBeVisible({ timeout: 15000 })
       await shot(page, 'desktop-blame')
       // The blame cell of the line Alex Kim changed
@@ -577,8 +578,7 @@ test.describe('Capture screenshots for the intro video', () => {
       await page.getByLabel('Branch (new, or one to check out)').fill('feat/oauth-login')
       await shot(page, 'desktop-worktree-new')
       await page.getByRole('button', { name: 'Create' }).click()
-      await expect(page.locator('aside section').filter({ has: page.getByTitle('feat/oauth-login', { exact: true }) }))
-        .toBeVisible({ timeout: 30000 })
+      await expect(page.getByRole('button', { name: /^feat\/oauth-login, / })).toBeVisible({ timeout: 25000 })
       await waitTerminal(page)
       await shot(page, 'desktop-worktree')
       await page.context().close()

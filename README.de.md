@@ -105,6 +105,14 @@ CLI-Tools (Claude Code, Codex, OpenCode, jedes Terminal) per PWA von Mobilgerät
 </p>
 
 <p align="center">
+  <img src="docs/images/screenshots/desktop-app.png" alt="Die Desktop-App unter Windows: Chat in einem eigenen Fenster" width="720" />
+</p>
+
+<p align="center">
+  <img src="docs/images/screenshots/plan.png" alt="Der Plan: Fragen, die auf Sie warten, ein verpasster Zeitplan und die Jobs nach Status" width="720" />
+</p>
+
+<p align="center">
   <img src="docs/images/screenshots/ui-styles.png" alt="Die Oberflächenstile Neutral, Terminal und Native, hell und dunkel" width="720" />
 </p>
 

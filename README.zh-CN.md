@@ -103,6 +103,14 @@
 </p>
 
 <p align="center">
+  <img src="docs/images/screenshots/desktop-app.png" alt="Windows 上的桌面应用：在独立窗口中打开的 Chat" width="720" />
+</p>
+
+<p align="center">
+  <img src="docs/images/screenshots/plan.png" alt="Plan：等你回答的问题、错过的计划运行和按状态分列的任务" width="720" />
+</p>
+
+<p align="center">
   <img src="docs/images/screenshots/ui-styles.png" alt="Neutral、Terminal 和 Native 三种界面风格（浅色与深色）" width="720" />
 </p>
 

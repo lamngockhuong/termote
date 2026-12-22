@@ -105,6 +105,14 @@ Controle remotamente ferramentas CLI (Claude Code, Codex, OpenCode, qualquer ter
 </p>
 
 <p align="center">
+  <img src="docs/images/screenshots/desktop-app.png" alt="O app de desktop no Windows: o Chat em uma janela própria" width="720" />
+</p>
+
+<p align="center">
+  <img src="docs/images/screenshots/plan.png" alt="O Plan: perguntas esperando por você, um agendamento perdido e os jobs por estado" width="720" />
+</p>
+
+<p align="center">
   <img src="docs/images/screenshots/ui-styles.png" alt="Os estilos de interface Neutral, Terminal e Native, no claro e no escuro" width="720" />
 </p>
 

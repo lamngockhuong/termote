@@ -2,12 +2,15 @@ import { Composition, Still } from "remotion";
 import { HERO_FRAMES, Hero } from "./hero";
 import { Poster } from "./poster";
 import {
+  DESKTOP_APP_SIZE,
   DESKTOP_SIZE,
   PHONES_SIZE,
   STYLES_SIZE,
   ReadmeAgents,
   ReadmeDesktop,
+  ReadmeDesktopApp,
   ReadmePhones,
+  ReadmePlan,
   ReadmeStyles,
 } from "./readme-shots";
 import { BlameScene } from "./scenes/blame";
@@ -115,5 +118,7 @@ export const RemotionRoot: React.FC = () => (
     <Still id="ReadmeAgents" component={ReadmeAgents} {...PHONES_SIZE} />
     <Still id="ReadmeDesktop" component={ReadmeDesktop} {...DESKTOP_SIZE} />
     <Still id="ReadmeStyles" component={ReadmeStyles} {...STYLES_SIZE} />
+    <Still id="ReadmePlan" component={ReadmePlan} {...DESKTOP_SIZE} />
+    <Still id="ReadmeDesktopApp" component={ReadmeDesktopApp} {...DESKTOP_APP_SIZE} />
   </>
 );

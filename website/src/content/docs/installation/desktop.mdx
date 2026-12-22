@@ -7,10 +7,14 @@ head:
 ---
 
 import { Aside, Steps, Tabs, TabItem } from "@astrojs/starlight/components";
+import { Image } from "astro:assets";
+import appShot from "../../../assets/screenshots/desktop-app.webp";
 
 The desktop app shows Termote in a window of its own. It does not reach the server over the network: it runs
 `termote desktop-link` on the same computer and talks to the server's desktop socket, which only your user can
 open. So it works with the web port turned off, and nothing on the network can reach Termote at all.
+
+<Image src={appShot} alt="The desktop app on Windows: the Chat view of a Claude Code pane in the app's own window" width={800} densities={[1, 2]} class="desktop-shot" />
 
 It needs the [native server](/installation/native/) on the same computer (or, on Windows, inside a WSL distro),
 which the app can install for you (see [Installing Termote from the app](#installing-termote-from-the-app)). It

@@ -105,6 +105,14 @@ Kendalikan alat CLI (Claude Code, Codex, OpenCode, terminal apa pun) dari jarak 
 </p>
 
 <p align="center">
+  <img src="docs/images/screenshots/desktop-app.png" alt="Aplikasi desktop di Windows: Chat di jendelanya sendiri" width="720" />
+</p>
+
+<p align="center">
+  <img src="docs/images/screenshots/plan.png" alt="Plan: pertanyaan yang menunggu Anda, jadwal yang terlewat, dan job menurut statusnya" width="720" />
+</p>
+
+<p align="center">
   <img src="docs/images/screenshots/ui-styles.png" alt="Gaya antarmuka Neutral, Terminal, dan Native, terang dan gelap" width="720" />
 </p>
 
