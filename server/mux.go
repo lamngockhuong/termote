@@ -173,6 +173,10 @@ type Caps struct {
 	// destination (/api/mux/alerts/webhook). Set by the snapshot route for
 	// a client that may change it.
 	AlertWebhook bool `json:"alertWebhook,omitempty"`
+	// ClientDebug: this server takes a device's UI debug entries
+	// (/api/mux/debug/ui, native servers only). Set by the snapshot route
+	// for a client that may send them.
+	ClientDebug bool `json:"clientDebug,omitempty"`
 	// Worktrees: git worktree workspaces can be listed, created, opened and
 	// removed (/api/mux/worktrees): Herdr 0.9.2 or later.
 	Worktrees bool `json:"worktrees"`
@@ -589,6 +593,9 @@ func registerMuxRoutes(mux *http.ServeMux, m Mux, tokens *tokenStore, uploads *u
 		}
 		snap.Caps.Push = push != nil
 		snap.Caps.AlertWebhook = agent.webhook != nil && !isViewOnly(r)
+		// The bridge refuses the route (machineForbidden): another Termote
+		// is not offered it
+		snap.Caps.ClientDebug = agent.clientDebug && !isViewOnly(r) && !isBridge(r.Context())
 		// The machine poll reads as a view client over the bridge.
 		snap.AlertWebhookOn = agent.webhook.active() && (!isViewOnly(r) || isBridge(r.Context()))
 		snap.Caps.Devices = agent.devices

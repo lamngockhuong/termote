@@ -534,4 +534,13 @@ export default {
   'shell.planLimits.confirmDir.body':
     "An agent in a pane runs with this directory, and any program in a pane can name one. Confirm only a directory you know: Termote then reads the sign-in in it as it reads your default one's.",
   'shell.planLimits.confirmDir.confirm': 'Read this directory',
+  'shell.uiDebug.badge': 'DBG {time}',
+  'shell.uiDebug.mark': 'UI debug mode on, {time} left',
+  'shell.uiDebug.extend': 'Keep on for 2 hours from now',
+  'shell.uiDebug.showNumbers': 'Show the numbers',
+  'shell.uiDebug.hideNumbers': 'Hide the numbers',
+  'shell.uiDebug.off': 'Turn UI debug mode off',
+  'shell.uiDebug.on':
+    'UI debug mode is on for 2 hours: this device sends its layout measurements to the server. Read them with termote logs client',
+  'shell.uiDebug.stopped': 'UI debug mode is off: {reason}',
 } as const

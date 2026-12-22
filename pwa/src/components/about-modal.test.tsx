@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { APP_INFO } from '../utils/app-info'
-import { AboutModal } from './about-modal'
+import { AboutModal, VERSION_TAPS, VERSION_TAPS_MS } from './about-modal'
 
 describe('AboutModal', () => {
   beforeEach(() => {
@@ -169,5 +169,45 @@ describe('AboutModal', () => {
   it('shows app description', () => {
     render(<AboutModal isOpen={true} onClose={vi.fn()} />)
     expect(screen.getByText(APP_INFO.description)).toBeInTheDocument()
+  })
+
+  describe('version taps', () => {
+    const version = () => screen.getByText(new RegExp(`v${APP_INFO.version}`))
+
+    it('turns the hidden mode on after seven quick taps', () => {
+      const onVersionTaps = vi.fn()
+      render(
+        <AboutModal isOpen onClose={vi.fn()} onVersionTaps={onVersionTaps} />,
+      )
+      for (let i = 0; i < VERSION_TAPS - 1; i++) fireEvent.click(version())
+      expect(onVersionTaps).not.toHaveBeenCalled()
+      fireEvent.click(version())
+      expect(onVersionTaps).toHaveBeenCalledTimes(1)
+      // The count starts over
+      for (let i = 0; i < VERSION_TAPS - 1; i++) fireEvent.click(version())
+      expect(onVersionTaps).toHaveBeenCalledTimes(1)
+    })
+
+    it('counts only the taps of the last 3 seconds', () => {
+      vi.useFakeTimers()
+      try {
+        const onVersionTaps = vi.fn()
+        render(
+          <AboutModal isOpen onClose={vi.fn()} onVersionTaps={onVersionTaps} />,
+        )
+        for (let i = 0; i < VERSION_TAPS - 1; i++) fireEvent.click(version())
+        vi.advanceTimersByTime(VERSION_TAPS_MS)
+        fireEvent.click(version())
+        expect(onVersionTaps).not.toHaveBeenCalled()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('does nothing without a handler', () => {
+      render(<AboutModal isOpen onClose={vi.fn()} />)
+      for (let i = 0; i < VERSION_TAPS; i++) fireEvent.click(version())
+      expect(screen.getByText('About Termote')).toBeInTheDocument()
+    })
   })
 })

@@ -182,7 +182,8 @@ container <cmd>      Run the server in a container: up, down, logs [-f], status
 update               Update to the latest release (--check [--json]: only say whether one exists)
 uninstall [--purge]  Remove the service, the command, the install, caches and the skill, take back the plan limits consent and
                      put Claude's status line back and remove its question hook (--purge: config, logs and the trash too; ~/.termote/worktrees is only named)
-logs [service]       View logs (server, all, follow, clean [--json]: empties them); --lines, --max-bytes read each log's end
+logs [service]       View logs (server, client: the devices' UI debug log, server/client_debug.go, all, follow,
+                     clean [--json]: empties them); --lines, --max-bytes read each log's end
 link / unlink        Create or remove the 'termote' command in ~/.local/bin
 machine <cmd>        Machines reached over SSH: add <alias> [--label --print-key --remote-exe --no-check --yes], list, remove [--yes |
                      --keep-remote-key], status [--json], update <id|label> [--version --yes] (its own termote update over your

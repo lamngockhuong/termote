@@ -153,11 +153,12 @@ Covers creating, saving pasted images, uploading, finding, searching, deleting, 
 
 ## [PWA](pwa.md)
 
-Covers notifications, settings proposals and the interactive demo. Code: `server/push*.go`, `server/webpush*.go`, `server/alert_webhook*.go`, `server/settings*.go`, the service worker and demo in `pwa/src`.
+Covers notifications, settings proposals, the UI debug mode and the interactive demo. Code: `server/push*.go`, `server/webpush*.go`, `server/alert_webhook*.go`, `server/settings*.go`, `server/client_debug*.go`, the service worker, the UI debug mode and demo in `pwa/src`.
 
 - Notifications / Web Push
 - Alert webhook
 - Settings proposals
+- UI debug mode
 - Interactive demo
 
 ## [Desktop app](desktop.md)

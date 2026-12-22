@@ -1007,17 +1007,35 @@ vi.mock('./components/about-modal', () => ({
     isOpen,
     onClose,
     onCheckUpdates,
+    onVersionTaps,
   }: {
     isOpen: boolean
     onClose: () => void
     onCheckUpdates?: () => void
+    onVersionTaps?: () => void
   }) =>
     isOpen ? (
       <div data-testid="about-modal">
         <button onClick={onClose}>CloseAbout</button>
         <button onClick={onCheckUpdates}>CheckUpdates</button>
+        {onVersionTaps && <button onClick={onVersionTaps}>VersionTaps</button>}
       </div>
     ) : null,
+}))
+
+// The UI debug hook, driven by each test: its own tests are in
+// hooks/use-ui-debug.test.ts
+const mockUiDebug = {
+  until: 0,
+  turnOn: vi.fn(),
+  turnOff: vi.fn(),
+  options: null as null | { onRefused: (err: RequestError) => void },
+}
+vi.mock('./hooks/use-ui-debug', () => ({
+  useUiDebug: (options: { onRefused: (err: RequestError) => void }) => {
+    mockUiDebug.options = options
+    return mockUiDebug
+  },
 }))
 
 vi.mock('./components/help-modal', () => ({
@@ -1993,6 +2011,79 @@ describe('App', () => {
         'Could not log out. Try again',
       )
       expect(assign).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('UI debug mode', () => {
+    afterEach(() => {
+      mockUiDebug.until = 0
+      mockUiDebug.turnOn.mockClear()
+      setCurrentMachineForTest('')
+      window.history.replaceState(null, '', '/')
+    })
+    const withCaps = (caps: Record<string, unknown>) => {
+      const base = mockUseLocalSessions()
+      mockUseLocalSessions.mockReturnValue({
+        ...base,
+        mux: { backend: 'tmux', caps: { ...base.mux.caps, ...caps } },
+      } as typeof base)
+    }
+    const openAbout = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'About' }))
+    }
+
+    it('is turned on from About where the server takes it', async () => {
+      withCaps({ clientDebug: true })
+      render(<App />)
+      await openAbout()
+      fireEvent.click(screen.getByRole('button', { name: 'VersionTaps' }))
+      expect(mockUiDebug.turnOn).toHaveBeenCalled()
+      expect(await screen.findByTestId('toast')).toHaveTextContent(
+        /UI debug mode is on for 2 hours/,
+      )
+    })
+
+    it('is not offered where the server does not take it', async () => {
+      render(<App />)
+      await openAbout()
+      expect(screen.queryByRole('button', { name: 'VersionTaps' })).toBeNull()
+    })
+
+    it('is offered with a machine open unless view-only', async () => {
+      setCurrentMachineForTest('0123456789abcdef')
+      const { unmount } = render(<App />)
+      await openAbout()
+      expect(
+        screen.getByRole('button', { name: 'VersionTaps' }),
+      ).toBeInTheDocument()
+      unmount()
+      withCaps({ role: 'view' })
+      render(<App />)
+      await openAbout()
+      expect(screen.queryByRole('button', { name: 'VersionTaps' })).toBeNull()
+    })
+
+    it('is turned on by ?debug-ui', async () => {
+      window.history.replaceState(null, '', '/?debug-ui')
+      render(<App />)
+      await waitFor(() => expect(mockUiDebug.turnOn).toHaveBeenCalledTimes(1))
+      expect(window.location.search).toBe('')
+    })
+
+    it('shows its mark while on, and says why the server stopped it', async () => {
+      mockUiDebug.until = Date.now() + 3600_000
+      render(<App />)
+      expect(
+        await screen.findByRole('button', { name: /UI debug mode on/ }),
+      ).toBeInTheDocument()
+      act(() =>
+        mockUiDebug.options?.onRefused(
+          new RequestError(503, 'client_debug_unavailable', 'x'),
+        ),
+      )
+      expect(await screen.findByTestId('toast')).toHaveTextContent(
+        /UI debug mode is off: This server does not take/,
+      )
     })
   })
 

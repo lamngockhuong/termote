@@ -458,6 +458,8 @@ type agentAPI struct {
 	// desktopFeed hands the push watcher's events to the desktop app
 	// (desktop_events.go).
 	desktopFeed *desktopFeed
+	// clientDebug: the UI debug log is on (client_debug.go)
+	clientDebug bool
 	// webhook sends the alerts to an outside destination (nil when the
 	// server has no push dir).
 	webhook  *alertWebhook

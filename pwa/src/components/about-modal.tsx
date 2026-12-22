@@ -1,5 +1,5 @@
 import { ArrowUpRight, ChevronRight } from 'lucide-react'
-import { type ReactNode, useId } from 'react'
+import { type ReactNode, useId, useRef } from 'react'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { APP_INFO } from '../utils/app-info'
@@ -15,7 +15,14 @@ interface Props {
   onCheckUpdates?: () => void
   // A newer release than the server runs, named on that row
   updateVersion?: string | null
+  // Seven taps on the version within 3 s: the hidden UI debug mode. Left
+  // out where the device may not send its measurements.
+  onVersionTaps?: () => void
 }
+
+// How many taps, and within how long, turn the hidden mode on
+export const VERSION_TAPS = 7
+export const VERSION_TAPS_MS = 3000
 
 // The frame of a Settings group, so About reads as the same family of lists:
 // full width in Terminal, a card in Neutral and Native. overflow-hidden keeps
@@ -72,9 +79,22 @@ export function AboutModal({
   onClose,
   onCheckUpdates,
   updateVersion,
+  onVersionTaps,
 }: Props) {
   const { t } = useT()
   const supportId = useId()
+  const taps = useRef<number[]>([])
+  const tapVersion = () => {
+    const now = Date.now()
+    taps.current = [
+      ...taps.current.filter((at) => now - at < VERSION_TAPS_MS),
+      now,
+    ]
+    if (taps.current.length >= VERSION_TAPS) {
+      taps.current = []
+      onVersionTaps?.()
+    }
+  }
   return (
     <Sheet
       isOpen={isOpen}
@@ -87,7 +107,11 @@ export function AboutModal({
           <p className="m-0 text-xl font-semibold text-fg ui-terminal:font-label">
             {APP_INFO.displayName}
           </p>
-          <p className="m-0 font-label text-xs text-fg-subtle">
+          <p
+            className="m-0 font-label text-xs text-fg-subtle"
+            // A hidden way in: no role, no focus, nothing that shows it
+            onClick={onVersionTaps ? tapVersion : undefined}
+          >
             v{APP_INFO.version} · {APP_INFO.license}
           </p>
           <p className="m-0 mt-2 max-w-xs text-sm text-fg-muted">

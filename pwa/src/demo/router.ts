@@ -24,6 +24,10 @@ const REFUSED: Record<string, Handler> = {
   'PUT /alerts/webhook': unsupported,
   'DELETE /alerts/webhook': unsupported,
   'POST /alerts/webhook/test': unsupported,
+  // No UI debug log: the snapshot never offers it (caps.clientDebug), and
+  // ?debug-ui gets what a server without it answers, which turns it off
+  'POST /debug/ui': () =>
+    fail(503, 'client_debug_unavailable', 'UI debug log not available'),
   'GET /devices': unsupported,
   'POST /devices/pair': unsupported,
   'DELETE /devices/{id}': unsupported,

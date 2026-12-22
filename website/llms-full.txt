@@ -887,7 +887,7 @@ Only one copy of the app runs. Opening Termote again (from the Start menu, the D
 
 [Section titled “Opening Termote when you log in”](#opening-termote-when-you-log-in)
 
-**Settings > Desktop app > Open Termote when you log in** is off until you turn it on. Then, at your next login, the app opens hidden in the tray (on macOS in the Dock; minimised on Linux without a tray icon), so notifications, the count of waiting agents and keeping the computer awake work without opening the window. If several targets are offered and none is chosen yet, the window shows to ask. When the Termote server comes up after the app (a WSL target starts its distro at login), the app goes on to Termote as soon as it reaches it.
+**Settings > Desktop app > Open Termote when you log in** is off until you turn it on. Then, at your next login, the app opens hidden in the tray (on macOS in the Dock; minimised on Linux without a tray icon), so notifications, the count of waiting agents and keeping the computer awake work without opening the window. If several targets are offered and none is chosen yet, the window shows to ask. When the Termote server comes up after the app (a WSL target starts its distro at login), the app goes on to Termote as soon as it reaches it. While it waits (a WSL distro can take ten seconds or more to start), the window shows a startup page with one row per step: WSL, the Termote server and its terminals.
 
 Each system keeps one entry for it, in your own profile:
 
@@ -1534,6 +1534,7 @@ termote restart --lan --port 7700  # change saved options, without registering t
 termote start --dry-run --json      # only check; print the options it would run with
 termote logs            # recent lines of every log
 termote logs server     # server log only
+termote logs client     # the UI debug log of your devices (see Troubleshooting)
 termote logs follow     # tail live (Ctrl+C to stop)
 termote logs clean      # delete the log files
 termote restart --fresh # forgot the password: set a new one, printed once
@@ -1635,6 +1636,22 @@ termote logs server     # last server log lines
 | Not running after a reboot (WSL2)           | No user systemd there: `termote start` again, or enable systemd in WSL                                                                                                    |
 | No sessions, `mux command failed` (Windows) | `psmux list-windows -t main` prints nothing while `psmux ls` lists it: a filter is intercepting localhost traffic. In AdGuard, turn off “Filter localhost”                |
 | Stale PWA cache                             | More (⋯) menu → “Clear cache & reload” to refresh (it also signs out and drops unsaved file text)                                                                         |
+
+### Layout Bugs on a Phone: UI Debug Mode
+
+[Section titled “Layout Bugs on a Phone: UI Debug Mode”](#layout-bugs-on-a-phone-ui-debug-mode)
+
+A layout bug that shows only on a real phone (a bare band under the composer, a toolbar behind the keyboard) depends on numbers the phone’s browser reports. The UI debug mode sends them to your Termote server, so you read them on the computer instead of guessing:
+
+1. Open About and tap the version 7 times within 3 seconds (slower taps do nothing), or open the page with `?debug-ui` added to its address. It needs a device that may write (not a view-only one) and a native server: a server in a container does not take them.
+2. A small `DBG` mark at the left edge of the terminal, halfway down, shows the time left. The mode stays on for 2 hours from the last time it was turned on, through reloads (where the browser refuses to store it, as some private windows do, a reload turns it off); the mark’s menu keeps it on for 2 more hours, shows the numbers on the page, or turns it off.
+3. Reproduce the bug, then read the log on the computer:
+
+```bash
+termote logs client     # one line per event, with its measurements
+```
+
+Each line has the server’s time, version and process id, an id for the page load, the event (the visible part resized or scrolled, the keyboard shown or hidden, focus moving into a text field, a JavaScript error, a Content-Security-Policy violation) and the page’s sizes: the window, the visible part, what `100dvh`, `100svh`, `100lvh` and `100vh` resolve to, and the app’s frame. No field value or page text is collected, but a JavaScript error’s message can quote the app’s data: read the log before you share it. The log keeps up to 2 MB and one older file, drops lines older than 7 days (when a device writes to it, and when `termote logs client` reads it), and `termote logs clean` empties it.
 
 ### tmux / psmux Session
 
@@ -1788,7 +1805,7 @@ With an MTU below 1280, Linux removes the IPv6 address from `tailscale0`: this m
 
 > What the Termote website, server, PWA and desktop app collect, what leaves your machine and to whom, what stays on it, and how to reach the maintainer.
 
-**Effective date:** 2026-12-10
+**Effective date:** 2026-12-21
 
 Termote is self-hosted: the server, the PWA and the desktop app run on your own machines, and the maintainer receives nothing from your Termote. There is no account with the maintainer, no telemetry and no crash reporting. Your password, sessions, paired devices, files, settings and logs stay on the machine that runs the server.
 
@@ -1815,7 +1832,7 @@ The server and the command connect out only for the following:
 * **Update checks and downloads:** `termote update`, the installer and the PWA’s update check ask GitHub (`api.github.com`) for the newest release, and download it from `github.com`. The PWA’s check runs in your browser when the app opens, at most once an hour, or when you press **Check for updates**; it is the only outside host the PWA’s Content Security Policy allows. In the desktop app, the app answers it instead.
 * **Container mode:** `termote container up` has podman or docker pull Termote’s image from the GitHub Container Registry (`ghcr.io`).
 * **Terminal backend updates:** while the update settings are open, the server checks the newest version of your backend, at most once an hour, with `User-Agent: termote/<version>`: GitHub for Zellij and psmux, `herdr.dev` for Herdr, `releases.herdr.dev` for herdr-core, and Homebrew for a Homebrew install. Its **Update … in a new tab** button runs the backend’s own updater (`brew upgrade`, `herdr update`, `hc update`, or, for an install from crates.io, `cargo install`), which connects to the same places.
-* **Jobs:** a job’s GitHub issue, pull requests and CI status are read with your own `gh` command, as your GitHub account.
+* **Jobs:** a job’s GitHub issue, pull requests and CI status are read with your own `gh` command, as your GitHub account. A pull request trigger reads its repository’s open pull requests the same way, and the GitHub accounts of the authors you name; a job it starts in a worktree first fetches the trigger’s base branch from GitHub over https with your `gh`’s credential. Termote posts nothing on GitHub for it: what the agent posts, with your `gh`, is up to your prompt.
 * **Machines:** another computer in **Machines** is reached over your own `ssh`, with keys on your machine. Adding one can install Termote there with the online installer, which downloads from GitHub.
 * **Tailscale and Cloudflare:** only when you start Termote with `--tailscale` or `--cloudflare`. With Cloudflare, `termote start`, `status`, `url` and `panel` request your tunnel’s hostname from outside, without a password or cookie, to see whether Cloudflare Access stands in front of it.
 
@@ -3980,6 +3997,39 @@ Nothing starts from a proposal. Open the job in the Plan tab: **Run on its own**
 
 Then turn on **Settings → Automation** (off by default). Termote starts approved jobs that wait on nothing, in the ledger’s order, one at a time and at most one a minute, while the machine has room: fewer job agents working than the limit (2), and CPU, memory and plan limits under their thresholds (70 %, 80 %, 90 %, averaged over the last minute). The page says why it waits, including when it cannot measure the machine, in which case nothing starts. The agent starts in a new tab of the job’s workspace, or of the worktree its run names, then gets the prompt once it is at rest; a trust dialog at the start waits for you, and closing it stops the job until you press **Try again**. If the agent stops while an answer to one of its questions waits, Termote resumes its session in a new tab of the same place; where it cannot, the job goes back to To do. After three failed starts in a row it stops trying and notifies you; **Try again** in the job resumes. Automation runs on a native server only, not in a container.
 
+Since no one is at the screen, Termote gives every agent it starts a short note of its own: ask your questions with `termote agents ask add`, and put them in your final summary when that command fails. A pull request trigger’s job is also told that the pull request’s text is other people’s, and never to approve or merge it. The note is fixed text with a version, outside your approval: **Run on its own** and a schedule’s or trigger’s form show it folded, with how it goes. Claude Code and Codex get it as instructions beside the prompt, so a `/skill` prompt still runs its skill; OpenCode gets it before the prompt, and not at all before a prompt that starts with `/`. Codex’s default sandbox cannot reach Termote, so a Codex job’s questions are in its last turn.
+
+### Schedules
+
+[Section titled “Schedules”](#schedules)
+
+A schedule adds a job on a cron expression, for Automation to start like any approved job: a nightly dependency update, a weekly report. Add one in the Plan tab under **Schedules**: a title, the workspace whose repository it works on, five cron fields (minute, hour, day of month, month, day of week; or `@daily`, `@weekly`…) with a time zone, the prompt and the run. The form shows the next five runs. Saving approves it, so only a browser signed in to this server can; an agent only proposes one, which waits in the list for you to edit and save:
+
+```bash
+termote agents schedule list
+termote agents schedule propose '{"title":"Nightly deps","cron":"0 3 * * *","timezone":"Asia/Ho_Chi_Minh","workspace":"<id>","prompt":"Update the dependencies","run":{"kind":"claude","mode":"plan","branch":"deps"}}'
+```
+
+Each run adds a job titled with its date and time, in a workspace open on that repository; with none open the run is missed. A schedule with a worktree branch makes each run’s worktree on branch `<branch>-<yyyymmdd-hhmm>`; one without works in the workspace’s checkout. A run is skipped while the job before it is still to do or under way (in review does not count). A run more than 2 minutes late, because the computer slept or Termote was off, makes no job: the schedule shows it as missed and notifies you, and **Run now** or **Skip** settles it. On the day daylight saving starts, a time the clock skips runs right after the jump, never earlier (02:30 runs at 03:00), and the skipped times of that day run once there together; a time repeated when it ends runs once. The list points out finished jobs beyond the number the schedule keeps, for you to clean up.
+
+### Pull request triggers
+
+[Section titled “Pull request triggers”](#pull-request-triggers)
+
+A pull request trigger adds a job from its template when someone on your team opens a pull request into a branch you choose, and another round when they push again, the way a schedule adds one on a time. Add one in the Plan tab under **Pull request triggers**: a title, the workspace whose repository it watches (on GitHub, read with your `gh`), the base branch (the repository’s default one is offered), the authors’ GitHub logins, the prompt and the run. A pull request into another branch is left out. Termote reads each login’s account when you save and matches pull requests by that account only; a bot counts only when you name it. Drafts are left out unless you turn them on; a job waiting on a pull request turned back to a draft waits until it is ready again, and if new commits were pushed meanwhile, that job ends and the new head gets a round of its own. A new head gets another round once it has stayed quiet for 10 minutes and the round before is over, at most 5 rounds (you can turn these further rounds off, and change both numbers). Saving approves the trigger, so only a browser signed in to this server can.
+
+The prompt can name the pull request with variables, filled in for each job: `{pr}` (its number), `{head}` and `{head7}` (its head commit, whole or its first 7 characters), `{repo}` (`owner/name`), `{base}`, `{author}` (the login), `{round}` and `{url}`. Write `{{` and `}}` for a brace. The form inserts them, shows the prompt filled in for a sample pull request, and refuses a name it does not know. Nothing of the pull request’s title, description or comments is put in the prompt. For example, with a review skill that comments on the pull request and a mode that asks before each change:
+
+```text
+/atk:review {pr} --comment
+```
+
+Automation starts each job like any approved job, titled `<title> · PR #<n>`. The run is a schedule’s: the agent, its mode, and either the workspace’s checkout or a worktree on branch `<branch>-pr<n>-r<round>-<id>`, made from the base branch, which Termote fetches first over https with your `gh`’s credential. The worktree setup is off unless you turn it on: it may copy secrets, such as a `.env` file, where the agent reads other people’s text. The agent never runs in bypass, nor in OpenCode’s auto mode. Termote itself fetches nothing of the pull request and posts nothing on it: what the agent does with it is up to your prompt.
+
+The pull request’s text, its comments included, is other people’s: it can steer the agent. When the agent checks out the pull request, or runs a test or a build, it runs the author’s code with your rights. Name only authors you trust, keep the agent’s mode as narrow as the job needs, and leave the setup off unless the job needs it.
+
+Triggers made by an earlier build, which reviewed in a worktree of their own and posted the review, are dropped when you update: the Plan says so until you dismiss the note, and their jobs that never started end. Make a new trigger in their place. The worktrees they left under `~/.termote/pr-worktrees` are yours to remove: in each repository, `git worktree list` shows the ones under that folder; remove each with `git worktree remove <path>` (add `--force` when it still holds a file you no longer need, such as `TERMOTE_REVIEW.md`), then delete the empty folders left.
+
 ## Questions waiting on you
 
 [Section titled “Questions waiting on you”](#questions-waiting-on-you)
@@ -4076,7 +4126,7 @@ termote agents job finish <id> --close --remove-worktree   # --close alone for a
 
 It closes the job’s tab and removes the worktree, through the same calls as the PWA’s close and remove, and moves the job from review to done, which can make the jobs waiting on it ready. Termote checks everything first and closes nothing when one check fails:
 
-* the job was started from the orchestrator’s own pane, and is in review or finished;
+* the job was started from the orchestrator’s own pane, or made by a schedule or a pull request trigger (never from the pane of such a job’s own agent), and is in review or finished;
 * its agent is at rest (not working, no dialog, nothing in the background) and its last turn was read; an agent that exited leaves a shell, which closes too;
 * nothing else runs in the tab, and no other workspace works in the worktree (other tabs of the worktree’s own workspace are below);
 * the job’s start made the worktree (one you had before is left to you);
@@ -5451,7 +5501,7 @@ Choosing a destination always shows a warning: **a message carries the names of 
 
 Press **Save**, then **Send a test**. The URL or token is never shown again: the row shows only its host (**Saved: hooks.slack.com/…**), and a field left empty when you save keeps it. An ntfy server with a password takes `?auth=…` in the URL (a user name in the URL is refused); prefer `https://`.
 
-Each kind of alert has its own switch: **Needs you** (a dialog waits), **Finished turns** (Off, Long turns or Always, as in [When a turn finishes](#when-a-turn-finishes)), and the job alerts of the Plan: ready for review, checks failed, pull requests merged, new review on a pull request, Termote could not start a job. **Link to the pane** adds a link that opens the pane (or the Plan, for a job). The link uses the address you saved from: save it from the LAN or Tailscale address, as one saved from `127.0.0.1` opens on this computer only (the row says so).
+Each kind of alert has its own switch: **Needs you** (a dialog waits), **Finished turns** (Off, Long turns or Always, as in [When a turn finishes](#when-a-turn-finishes)), and the job alerts of the Plan: ready for review, checks failed, pull requests merged, new review on a pull request, Termote could not start a job. **Link to the pane** adds a link that opens the pane (or the Plan, for a job). The link uses the address you saved from: save it from the LAN or Tailscale address, as one saved from `127.0.0.1` opens on this computer only. The desktop app’s address is never kept: saved from the app with no address saved earlier, the messages carry no link (the row says so).
 
 A message reads like `laptop · api › main › claude: needs you`. While the service does not answer, one alert waits and later ones fold into it (a dialog waiting wins, with “+N more alerts”); a network error, a 429 or a 5xx is tried again after 5 seconds, 30 seconds and 2 minutes. The row shows the last failure, such as **Last send failed: HTTP 404**.
 

@@ -86,6 +86,7 @@ import type { TouchedTarget } from './components/touched-files-list'
 import { Banner } from './components/ui/banner'
 import { Button } from './components/ui/button'
 import { ConfirmDialog } from './components/ui/confirm-dialog'
+import { UiDebugMark } from './components/ui-debug-mark'
 import { UpdateProgressBar } from './components/update-progress-bar'
 import { HeaderUsageChip } from './components/usage-chip'
 import { WelcomeHost } from './components/welcome-host'
@@ -154,6 +155,7 @@ import { useSettingsProposal } from './hooks/use-settings-proposal'
 import { useKeymap, useShortcutDispatcher } from './hooks/use-shortcuts'
 import { useSidebarCollapsed } from './hooks/use-sidebar-collapsed'
 import { useStartAgent } from './hooks/use-start-agent'
+import { useUiDebug } from './hooks/use-ui-debug'
 import { availableUpdate, useUpdateCheck } from './hooks/use-update-check'
 import { useSetupRunFollower } from './hooks/use-worktree-setup'
 import {
@@ -258,6 +260,7 @@ import {
   toggleTmuxCopyMode,
 } from './utils/terminal-bridge'
 import { desktopSteps, MOBILE_STEPS, type TourStep } from './utils/tour-steps'
+import { takeUiDebugParam } from './utils/ui-debug'
 import { visibleUnsafe } from './utils/unsafe-chars'
 import {
   pickImageFile,
@@ -478,6 +481,24 @@ export default function App({
     viewportHeight,
     viewportOffsetTop,
   } = useKeyboardVisible()
+  // The hidden UI debug mode: layout measurements sent to this server
+  const uiDebug = useUiDebug({
+    keyboardVisible,
+    keyboardHeight,
+    onRefused: (err) =>
+      showToast(
+        t('shell.uiDebug.stopped', { reason: serverErrorText(err, t) }),
+        'warning',
+      ),
+  })
+  const turnUiDebugOnWithNote = useCallback(() => {
+    uiDebug.turnOn()
+    showToast(t('shell.uiDebug.on'), 'info')
+  }, [uiDebug.turnOn, showToast, t])
+  // ?debug-ui turns it on; the server refuses a device that may not send
+  useEffect(() => {
+    if (takeUiDebugParam()) turnUiDebugOnWithNote()
+  }, [turnUiDebugOnWithNote])
   const {
     activeSession,
     sessions,
@@ -2966,6 +2987,8 @@ export default function App({
       // A size container: the history list caps its height at a share of
       // the app's (cqh), which follows the keyboard, unlike vh
       className="flex flex-col overflow-hidden bg-bg font-ui text-fg [container-type:size]"
+      // The app frame the UI debug mode measures
+      data-app-frame=""
       // With the keyboard open the app takes the visible height itself:
       // iOS can shrink 100dvh before innerHeight, and subtracting the
       // keyboard from an already shrunk 100dvh left the app near 0px tall.
@@ -3338,6 +3361,15 @@ export default function App({
           <div className="flex min-h-0 flex-1">
             {/* isolate: the maximized side panel stays under the header's menus */}
             <div className="relative isolate flex min-h-0 min-w-0 flex-1">
+              {/* On the views' left edge, halfway down: over the terminal's
+                  text, never over the header, the pane strip or the right bar */}
+              {uiDebug.until > 0 && (
+                <UiDebugMark
+                  until={uiDebug.until}
+                  onExtend={uiDebug.turnOn}
+                  onTurnOff={uiDebug.turnOff}
+                />
+              )}
               {/* The view's column: the input area sits under the view only, so
                 the sidebar and the side panel run the full height. */}
               <div className="flex min-w-0 flex-1 flex-col">
@@ -3813,6 +3845,12 @@ export default function App({
         onClose={() => setAboutOpen(false)}
         onCheckUpdates={openUpdates}
         updateVersion={updateVersion}
+        // A machine's caps are its own: this server decides when it is sent
+        onVersionTaps={
+          (currentMachine() ? !readOnly : mux.caps.clientDebug)
+            ? turnUiDebugOnWithNote
+            : undefined
+        }
       />
       <HelpModal
         isOpen={helpOpen}

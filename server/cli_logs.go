@@ -45,6 +45,8 @@ func (c *cli) cmdLogs(args []string) error {
 	switch service {
 	case "server", "api":
 		return c.printLogs("termote*.log", lines, maxBytes, "No server logs")
+	case "client":
+		return c.printClientDebugLog(lines, maxBytes)
 	case "all", "":
 		return c.printLogs("*.log", lines, maxBytes, "")
 	case "follow", "tail", "-f":
@@ -54,7 +56,7 @@ func (c *cli) cmdLogs(args []string) error {
 	case "clean":
 		return c.cleanLogs(asJSON)
 	}
-	return usageError("unknown log service: %s (use: server, all, follow, clean)", service)
+	return usageError("unknown log service: %s (use: server, client, all, follow, clean)", service)
 }
 
 func (c *cli) logFiles(pattern string) []string {
@@ -66,7 +68,11 @@ func (c *cli) logFiles(pattern string) []string {
 // printLogs prints the last lines of each log matching pattern, at most
 // maxBytes of each (0: no limit), read from its end.
 func (c *cli) printLogs(pattern string, lines int, maxBytes int64, emptyWarn string) error {
-	files := c.logFiles(pattern)
+	return c.printLogFiles(c.logFiles(pattern), lines, maxBytes, emptyWarn)
+}
+
+// printLogFiles is printLogs for the files given, in that order.
+func (c *cli) printLogFiles(files []string, lines int, maxBytes int64, emptyWarn string) error {
 	if len(files) == 0 {
 		if emptyWarn != "" {
 			c.warnf("%s (log dir: %s)", emptyWarn, c.logDir())
@@ -76,13 +82,65 @@ func (c *cli) printLogs(pattern string, lines int, maxBytes int64, emptyWarn str
 		return nil
 	}
 	for _, f := range files {
-		fmt.Fprintln(c.out, c.paint(ansiBold, "=== "+strings.TrimSuffix(filepath.Base(f), ".log")+" ==="))
-		if t := tailFileMax(f, lines, maxBytes); t != "" {
-			fmt.Fprintln(c.out, t)
-		} else {
-			fmt.Fprintln(c.out, "(empty)")
+		c.printLogText(f, tailFileMax(f, lines, maxBytes))
+	}
+	return nil
+}
+
+// printLogText prints the text read from the log f under its name.
+func (c *cli) printLogText(f, text string) {
+	fmt.Fprintln(c.out, c.paint(ansiBold, "=== "+strings.TrimSuffix(filepath.Base(f), ".log")+" ==="))
+	if text != "" {
+		fmt.Fprintln(c.out, text)
+	} else {
+		fmt.Fprintln(c.out, "(empty)")
+	}
+	fmt.Fprintln(c.out)
+}
+
+// printClientDebugLog prints the UI debug log of the devices, its older
+// file first (client_debug.go), without the lines older than 7 days: they
+// are dropped here too, so a log no device writes to any more does not
+// keep them, and left out of what is printed when that fails. The files
+// are pruned and read under the server's lock, and printed after it is
+// released: a stalled reader of the output never holds up a write.
+func (c *cli) printClientDebugLog(lines int, maxBytes int64) error {
+	type read struct{ path, text string }
+	var (
+		got      []read
+		pruneErr error
+	)
+	err := withClientDebugLock(c.logDir(), func() error {
+		now := time.Now()
+		pruneErr = pruneClientDebugLogs(filepath.Join(c.logDir(), clientDebugLogName), now)
+		cutoff := now.Add(-clientDebugKeep)
+		for _, f := range []string{clientDebugLogName + ".1", clientDebugLogName} {
+			p := filepath.Join(c.logDir(), f)
+			if !fileExists(p) {
+				continue
+			}
+			var kept []string
+			for _, l := range strings.Split(tailFileMax(p, lines, maxBytes), "\n") {
+				if clientDebugLineKept([]byte(l), cutoff) {
+					kept = append(kept, l)
+				}
+			}
+			got = append(got, read{p, strings.Join(kept, "\n")})
 		}
-		fmt.Fprintln(c.out)
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if pruneErr != nil {
+		c.warnf("Could not drop the lines older than 7 days from the UI debug log (left out below): %v", pruneErr)
+	}
+	if len(got) == 0 {
+		c.warnf("No UI debug log: turn the UI debug mode on in the app (About: tap the version 7 times within 3 seconds) (log dir: %s)", c.logDir())
+		return nil
+	}
+	for _, r := range got {
+		c.printLogText(r.path, r.text)
 	}
 	return nil
 }
@@ -161,33 +219,48 @@ type cleanedLog struct {
 // writing to a removed file nobody can read. Any log it could not empty
 // fails the command.
 func (c *cli) cleanLogs(asJSON bool) error {
-	files := c.logFiles("*.log")
-	res := struct {
+	type result struct {
 		Files []cleanedLog `json:"files"`
 		Bytes int64        `json:"bytes"`
-	}{Files: []cleanedLog{}}
+	}
+	res := result{Files: []cleanedLog{}}
 	failed := false
-	for _, f := range files {
-		l := cleanedLog{Name: filepath.Base(f)}
-		if st, err := os.Stat(f); err == nil {
-			l.Bytes = st.Size()
-		}
-		if err := os.Truncate(f, 0); err != nil && !errors.Is(err, os.ErrNotExist) {
-			l.Error, failed = err.Error(), true
-			if !asJSON {
-				c.warnf("Could not empty %s: %v", f, err)
+	// Under the UI debug log's lock: the server neither moves it to .1 nor
+	// writes back a pruned copy between the listing and the emptying. What
+	// it did is told once the lock is released: a stalled reader of the
+	// output never holds up a write.
+	err := withClientDebugLock(c.logDir(), func() error {
+		// *.log.1: the older file of a log kept in two (client-debug.log)
+		for _, f := range append(c.logFiles("*.log"), c.logFiles("*.log.1")...) {
+			l := cleanedLog{Name: filepath.Base(f)}
+			if st, err := os.Stat(f); err == nil {
+				l.Bytes = st.Size()
 			}
-		} else {
-			res.Bytes += l.Bytes
+			if err := os.Truncate(f, 0); err != nil && !errors.Is(err, os.ErrNotExist) {
+				l.Error, failed = err.Error(), true
+			} else {
+				res.Bytes += l.Bytes
+			}
+			res.Files = append(res.Files, l)
 		}
-		res.Files = append(res.Files, l)
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if !asJSON {
+		for _, l := range res.Files {
+			if l.Error != "" {
+				c.warnf("Could not empty %s: %s", filepath.Join(c.logDir(), l.Name), l.Error)
+			}
+		}
 	}
 	switch {
 	case asJSON:
 		if err := writeJSON(c.out, res); err != nil {
 			return err
 		}
-	case len(files) == 0:
+	case len(res.Files) == 0:
 		c.infof("No logs to clean")
 	default:
 		c.infof("Logs cleaned (was: %.1f KB)", float64(res.Bytes)/1024)

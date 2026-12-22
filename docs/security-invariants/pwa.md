@@ -1,6 +1,6 @@
 # Security invariants: PWA
 
-Part of the [security invariants](README.md): notifications, settings proposals and the interactive demo.
+Part of the [security invariants](README.md): notifications, settings proposals, the UI debug mode and the interactive demo.
 
 - **Notifications / Web Push** (`/api/mux/push/*`, `caps.push`): the setting "Notify when an
   agent needs me" notifies when an agent becomes `blocked` or ends a turn (`working` →
@@ -189,6 +189,42 @@ Part of the [security invariants](README.md): notifications, settings proposals 
   skipped, never replaced by a default. Limits: the container has no local socket, so `settings
   propose` refuses there; a proposal is lost when the server restarts; every browser open on the
   server sees it, and one Dismiss there is enough
+- **UI debug mode** (`POST /api/mux/debug/ui`, `caps.clientDebug`, `server/client_debug.go`, `termote logs client`,
+  `pwa/src/hooks/use-ui-debug.ts`, `pwa/src/utils/ui-debug*.ts`, `pwa/src/components/ui-debug-mark.tsx`): a device
+  sends its layout measurements, written to `client-debug.log` in the log dir, never to the server's own log. The
+  route goes through `writeGuard` (same-site JSON) and `requireWriteRole` (a view-only device gets 403 `view_only`;
+  the snapshot offers `clientDebug` only to a client that may write, never over the bridge), takes POST only, and answers 503
+  `client_debug_unavailable` in a container (whose log dir the host's `termote logs` does not read) or without a log
+  dir, 400 `invalid_request` for a body that is not one JSON value, 429 `rate_limited` past a bucket of 20 requests refilled at 5 a second (one for the whole server, taken before
+  the body is read), and reads at most 64 KB with unknown fields refused. Every entry is checked before any is
+  written (400 `bad_ui_debug`, nothing written): the page id 8 to 32 lowercase hex digits, at most 50 entries, an
+  event from a fixed list, numbers only under fixed keys, finite and at most 1e10 in size, strings only under fixed
+  keys and at most their own length in characters (`mode`, `field`, `msg`, `src`, `dir`, `blocked`, `ua`). Each
+  string loses its control, line and paragraph separator and bidi formatting characters and is then written
+  quoted (`strconv.Quote`), so no value ends its line or forges another (`TestFormatClientDebugCannotForgeALine`).
+  The server writes the time, version and pid itself. The PWA records a focused field's kind (`input:<type>`,
+  `textarea`, `terminal`, `editable`), never its value, and no page text on purpose; the one free text is an error's
+  or a rejection's message (at most 300 characters, from the engine or the code that threw), with the query and
+  fragment of every URL in it, with a scheme or protocol-relative (`//host`), taken out (`messageOf`, which reads only the message's first 2000 characters, so a long one cannot keep the page busy). A script's URL loses its query and fragment too, and a CSP
+  report gives its directive and the blocked URL's origin only. The
+  file is opened for each write with mode 0600 and closed again (`termote logs clean` can empty it at any time); at
+  2 MB it moves to `client-debug.log.1`, replacing the older one (a move that fails, as while a reader holds the
+  file on Windows, copies it there and empties it instead; when that fails too, the write fails and nothing goes in,
+  so the file never passes the cap), and lines older than 7 days (or without a time) are dropped at the first write
+  after a start and then at most once an hour, and by `termote logs client` before it prints (when that fails it warns and leaves them out of what it
+  prints). Each write, `termote logs client` and `termote logs clean` hold `client-debug.log.lock`
+  (`lockStateFile`), so none moves, prunes or empties a file between another's read and its write; the two
+  commands release it before they print, so output that stalls never holds up a write; a file larger than twice the cap is
+  removed; a temporary file whose move fails is removed. A write that fails part way is cut back to the size before it (so the PWA's resend neither repeats a line nor
+  joins a cut one; a cut that fails is logged), logged and answered 500 `ui_debug_write_failed`, with no OS text. Another Termote
+  never reaches the route: it is not in the machine proxy's allowlist, and the bridge refuses `/api/mux/debug`
+  (`machineForbidden`), so this log holds only this server's own devices. The PWA sends to this server
+  (`LOCAL_API`) whatever machine is open, keeps the mode in `localStorage` for 2 hours from the last turn-on (a time
+  further ahead reads as off; storage refused, reading or writing, keeps it for that page only; at its end it reads
+  the stored end again, so another tab's extension holds), sends one batch at a time of at most 50 entries and 64 KB,
+  counts a batch refused as it is (400) as lost, sends one not written (500), rate limited (429) or lost on the
+  network again within its 200-entry queue, and turns the mode off on 401, 403 or 503, or after 5 server errors in a
+  row (a 403 `view_only` also shows the view-only notice). The demo answers 503 `client_debug_unavailable`.
 - **Interactive demo** (`pwa/src/demo/`, `pnpm --filter termote build:demo`, published at `/demo/`
   of the website by `deploy-website.yml`): the PWA built with `--mode demo` answers its own
   requests in the browser from fixtures. It talks to no Termote server and holds no credential.

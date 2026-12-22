@@ -460,4 +460,9 @@ export default {
   'errors.base_fetch_failed': 'Không lấy được nhánh gốc từ GitHub',
   'errors.base_fetch_config':
     'Cấu hình git riêng của repository đặt tùy chọn http hoặc viết lại URL, nên Termote không lấy gì từ đó',
+  'errors.client_debug_unavailable':
+    'Server này không nhận số đo debug giao diện (chạy trong container, hoặc không có thư mục log)',
+  'errors.rate_limited': 'Quá nhiều yêu cầu. Hãy thử lại sau ít phút',
+  'errors.bad_ui_debug': 'Server từ chối một số đo debug giao diện',
+  'errors.ui_debug_write_failed': 'Server không ghi được log debug giao diện',
 } satisfies Translation<typeof en>

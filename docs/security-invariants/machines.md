@@ -27,7 +27,8 @@ Part of the [security invariants](README.md): other Termote servers reached over
   `settings*`, `dispatch*` (the dispatcher's settings are the machine's own user's, Job dispatcher in agents.md),
   `schedules*`, `schedule-preview` and `schedule-proposals*` (the machine's schedules, Schedules in agents.md)
   and `worktree-setup/proposal*` (an agent's proposal is for the machine's own browsers; the
-  setup itself and its logs are a full client's) answer 403 `machine_forbidden` before any handler,
+  setup itself and its logs are a full client's), `debug*` (the UI debug log of the machine's own devices, UI debug
+  mode in pwa.md) answer 403 `machine_forbidden` before any handler,
   whatever the role and origin (cleaned path, `machineForbidden(p, a)`, run after the role and origin are
   read). Of a job (`/api/mux/jobs/{id}/...`, see Dialog delegation): `finish` only from the other
   Termote's CLI (`originCLIAuth`: full role, origin `socket`), `finish/env` and `grants*` only from a

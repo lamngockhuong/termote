@@ -474,4 +474,13 @@ export default {
   'shell.planLimits.confirmDir.body':
     'Agent trong một pane đang chạy với thư mục này, và bất kỳ chương trình nào trong pane cũng tự khai báo được thư mục. Chỉ đồng ý với thư mục bạn biết: sau đó Termote đọc thông tin đăng nhập trong đó như với thư mục mặc định.',
   'shell.planLimits.confirmDir.confirm': 'Đọc thư mục này',
+  'shell.uiDebug.badge': 'DBG {time}',
+  'shell.uiDebug.mark': 'Chế độ debug giao diện đang bật, còn {time}',
+  'shell.uiDebug.extend': 'Giữ bật thêm 2 giờ kể từ bây giờ',
+  'shell.uiDebug.showNumbers': 'Hiện các số đo',
+  'shell.uiDebug.hideNumbers': 'Ẩn các số đo',
+  'shell.uiDebug.off': 'Tắt chế độ debug giao diện',
+  'shell.uiDebug.on':
+    'Chế độ debug giao diện bật trong 2 giờ: thiết bị này gửi số đo bố cục về server. Xem bằng termote logs client',
+  'shell.uiDebug.stopped': 'Đã tắt chế độ debug giao diện: {reason}',
 } satisfies Translation<typeof en>
