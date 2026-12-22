@@ -218,6 +218,9 @@ changes on each connection attempt (`server/machine_link.go#machineLink.failLogg
 
 ## Known limits
 
+- A machine whose Termote or socket path holds a control character or one that changes the text's
+  direction cannot be added, and one stored so before is left out of the list; `machine list` names it
+  so it can be removed (`server/machine_store.go#splitMachines`).
 - A Termote in container mode cannot be reached as a machine; the add warns when the remote Termote
   has no saved config (`server/cli_machine.go#cli.addMachine`).
 - At most 16 ssh connections per machine (`server/machine_link.go#machineMaxConns`).

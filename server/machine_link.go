@@ -501,9 +501,14 @@ func newMachineManager(storePath string, d machineDialer) *machineManager {
 func (mm *machineManager) reload() error {
 	list := mm.fixed
 	if mm.storePath != "" {
-		var err error
-		if list, err = loadMachines(mm.storePath); err != nil {
+		stored, err := storedMachines(mm.storePath)
+		if err != nil {
 			return err
+		}
+		var leftOut []machineRecord
+		list, leftOut = splitMachines(stored)
+		for _, m := range leftOut {
+			log.Printf("machine %s left out: its stored path %v (remove it and add it again)", m.Label, errPathHidden)
 		}
 	}
 	mm.mu.Lock()

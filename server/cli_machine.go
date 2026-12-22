@@ -134,7 +134,7 @@ func (c *cli) machineAddCheck(alias string, o *machineAddOpts) ([]machineRecord,
 	if strings.Contains(o.label, machineSep) {
 		return nil, usageError("invalid label %q: %q separates a machine from a pane in termote agents; choose another (--label)", o.label, machineSep)
 	}
-	list, err := loadMachines(c.machinesFile())
+	list, err := storedMachines(c.machinesFile())
 	if err != nil {
 		return nil, err
 	}
@@ -600,15 +600,19 @@ func (c *cli) machineList(args []string) error {
 	} else if len(pos) > 0 {
 		return usageError("usage: termote machine list [--json]")
 	}
-	list, err := loadMachines(c.machinesFile())
+	list, err := storedMachines(c.machinesFile())
 	if err != nil {
 		return err
 	}
+	list, leftOut := splitMachines(list)
 	if asJSON {
 		if list == nil {
 			list = []machineRecord{}
 		}
 		return json.NewEncoder(c.out).Encode(map[string]any{"machines": list})
+	}
+	for _, m := range leftOut {
+		c.warnf("%s is left out: its stored path %v (termote machine remove %s, then add it again)", m.Label, errPathHidden, m.ID)
 	}
 	c.heading("Machines")
 	if len(list) == 0 {
@@ -638,7 +642,7 @@ func (c *cli) machineRemove(args []string) error {
 	if len(pos) != 1 {
 		return usageError("usage: termote machine remove <id|label>")
 	}
-	list, err := loadMachines(c.machinesFile())
+	list, err := storedMachines(c.machinesFile())
 	if err != nil {
 		return err
 	}

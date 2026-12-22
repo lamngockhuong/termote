@@ -257,6 +257,21 @@ func TestMachineManagerReload(t *testing.T) {
 	nilMM.stop()
 }
 
+// The server reaches the machines it can and logs the ones left out.
+func TestMachineManagerLeavesOutHiddenPaths(t *testing.T) {
+	logs := captureLog(t)
+	path := filepath.Join(t.TempDir(), "machines.json")
+	box, _, _ := hiddenPathStore(t, path)
+	mm := newMachineManager(path, &fakeDialer{t: t, v: apiVersion})
+	t.Cleanup(mm.stop)
+	if all := mm.all(); len(all) != 1 || all[0].rec != box {
+		t.Errorf("links: %+v", all)
+	}
+	if out := logs.String(); !strings.Contains(out, "machine Exe left out") || !strings.Contains(out, "machine Dir left out") || strings.ContainsAny(out, "\u009b\u202e") {
+		t.Errorf("log: %q", out)
+	}
+}
+
 // A machine nobody used for machineIdleStop has its master stopped, unless
 // Web Push keeps them all up.
 func TestMachineManagerStopIdle(t *testing.T) {

@@ -42,7 +42,7 @@ func (c *cli) machineSSHHosts(args []string) error {
 	} else if len(pos) > 0 {
 		return usageError("usage: termote machine ssh-hosts [--json]")
 	}
-	added, err := loadMachines(c.machinesFile())
+	added, err := storedMachines(c.machinesFile())
 	if err != nil {
 		return err
 	}

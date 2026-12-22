@@ -78,10 +78,34 @@ func newMachineID() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
-// loadMachines reads the store at path: none when it does not exist. A
-// record that fails the checks fails the whole read, so a hand-edited alias
-// never reaches ssh's argv.
+// loadMachines is the machines of the store at path that can be reached:
+// storedMachines without those whose path errPathHidden refuses.
 func loadMachines(path string) ([]machineRecord, error) {
+	list, err := storedMachines(path)
+	usable, _ := splitMachines(list)
+	return usable, err
+}
+
+// splitMachines parts the machines that can be reached from those a stored
+// path keeps from it.
+func splitMachines(list []machineRecord) (usable, leftOut []machineRecord) {
+	for _, m := range list {
+		if checkMachineRecord(m) == nil {
+			usable = append(usable, m)
+		} else {
+			leftOut = append(leftOut, m)
+		}
+	}
+	return usable, leftOut
+}
+
+// storedMachines reads the store at path: none when it does not exist. A
+// record that fails the checks fails the whole read, so a hand-edited alias
+// never reaches ssh's argv; only one whose path errPathHidden refuses, which
+// an older Termote stored, is read, so the others still load. What writes
+// the store (add, remove) starts from this list: such a record stays until
+// the user removes it. Its paths are used nowhere.
+func storedMachines(path string) ([]machineRecord, error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
@@ -98,7 +122,7 @@ func loadMachines(path string) ([]machineRecord, error) {
 	}
 	seen := map[string]bool{}
 	for _, m := range f.Machines {
-		if err := checkMachineRecord(m); err != nil {
+		if err := checkMachineRecord(m); err != nil && !errors.Is(err, errPathHidden) {
 			return nil, fmt.Errorf("%s: %w", path, err)
 		}
 		for _, k := range []string{"id:" + m.ID, "alias:" + m.Alias, "label:" + m.Label} {

@@ -540,6 +540,40 @@ func TestMachineAddSeedsKnownHostKeys(t *testing.T) {
 	}
 }
 
+// A machine whose stored path is no longer taken is named by list, kept in
+// the store by a change of another one, not added twice, and removable.
+func TestMachineHiddenPathCLI(t *testing.T) {
+	tc := machineCLI(t, "", nil)
+	_, exe, dir := hiddenPathStore(t, tc.machinesFile())
+	if err := tc.cmdMachine([]string{"list"}); err != nil {
+		t.Fatal(err)
+	}
+	out := tc.stdout.String() + tc.stderr.String()
+	if !strings.Contains(out, "0123456789abcdef") || strings.Contains(out, "  1123456789abcdef") || strings.ContainsAny(out, "\u009b\u202e") ||
+		!strings.Contains(out, "Exe is left out") || !strings.Contains(out, "termote machine remove 2123456789abcdef") {
+		t.Errorf("list: %q", out)
+	}
+	tc.stdout.Reset()
+	if err := tc.cmdMachine([]string{"list", "--json"}); err != nil || strings.Contains(tc.stdout.String(), `"label":"Exe"`) || !strings.HasPrefix(tc.stdout.String(), `{"machines":[{"id":"0123456789abcdef"`) {
+		t.Errorf("list --json: %v %q", err, tc.stdout)
+	}
+	if err := tc.cmdMachine([]string{"add", "exe"}); err == nil || !strings.Contains(err.Error(), "already added") {
+		t.Errorf("add again: %v", err)
+	}
+	if err := tc.cmdMachine([]string{"remove", "Box", "--keep-remote-key"}); err != nil {
+		t.Fatal(err)
+	}
+	if list, err := storedMachines(tc.machinesFile()); err != nil || !slices.Equal(list, []machineRecord{exe, dir}) {
+		t.Errorf("after removing Box: %+v %v", list, err)
+	}
+	if err := tc.cmdMachine([]string{"remove", "Exe", "--keep-remote-key"}); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := storedMachines(tc.machinesFile()); !slices.Equal(list, []machineRecord{dir}) {
+		t.Errorf("after removing Exe: %+v", list)
+	}
+}
+
 func TestMachineListRemoveStatus(t *testing.T) {
 	tc := machineCLI(t, "y\n", nil)
 	if err := tc.cmdMachine(nil); err != nil || !strings.Contains(tc.stdout.String(), "None") {

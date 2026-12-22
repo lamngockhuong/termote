@@ -117,7 +117,12 @@ Part of the [security invariants](README.md): other Termote servers reached over
   only `termote machine add|remove|import --herdr` change `machines.json` (config dir, 0600, temp file
   renamed, at most 32, id 16 random hex); a record failing a check (alias
   `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`, printable label ≤ 64, remote paths absolute with no quote,
-  backslash, dollar, backtick or control character) fails the whole read. Every ssh/ssh-keygen argv is built in
+  backslash, dollar or backtick) fails the whole read. A remote path also holds no control character (C1
+  included) and no bidi control (`errPathHidden`), since the key's line is printed for the user to copy: a
+  machine's answer or a `--remote-exe` with one is refused, and a machine stored with one is left out
+  alone (`splitMachines`: the server logs it, `machine list` warns, never printing the path) while the
+  others load; `add` and `remove` start from the whole store (`storedMachines`), so it stays there, is not added
+  twice and can be removed (`TestMachineHiddenPathCLI`, `TestMachineManagerLeavesOutHiddenPaths`). Every ssh/ssh-keygen argv is built in
   `machine_ssh_args.go`: the alias always follows `--`, no `-o` takes data, and each ssh overrides the
   alias's config block (`ClearAllForwardings`, `ForwardAgent=no`, `ForwardX11=no`,
   `PermitLocalCommand=no`, `RemoteCommand=none`, `RequestTTY=no`, `Tunnel=no`, `ControlMaster=no`,

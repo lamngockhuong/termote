@@ -95,6 +95,30 @@ func TestForcedCommandAndKeyLine(t *testing.T) {
 	}
 }
 
+// A path is printed in the key line and at the terminal: no control
+// character, C1 ones included, and none that turns the text around. Letters
+// of any script stay.
+func TestValidRemotePathHidden(t *testing.T) {
+	for _, r := range "\x00\t\n\x1b\x7f\u0080\u009b\u009f\u061c\u200e\u200f\u202a\u202e\u2066\u2069" {
+		for goos, p := range map[string]string{"linux": "/opt/a" + string(r) + "b", "windows": "C:/a" + string(r) + "b"} {
+			if err := validRemotePath(p, goos); !errors.Is(err, errPathHidden) {
+				t.Errorf("validRemotePath(%q, %s) = %v", p, goos, err)
+			}
+		}
+		b, _ := json.Marshal("/opt/a" + string(r) + "b")
+		for _, out := range []string{`{"exe":` + string(b) + `,"os":"linux"}`, `{"exe":"/t","socketDir":` + string(b) + `,"os":"linux"}`} {
+			if _, err := parseWhereami([]byte(out)); !errors.Is(err, errPathHidden) {
+				t.Errorf("parseWhereami(%q) = %v", out, err)
+			}
+		}
+	}
+	for _, p := range []string{"/home/máy/termote", "/home/ユーザー/termote", "/home/مستخدم/termote"} {
+		if err := validRemotePath(p, "linux"); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
 func TestValidRemotePath(t *testing.T) {
 	for p, ok := range map[string]bool{"/usr/bin/termote": true, "/a b/termote": true, "rel": false, `/a"b`: false, "/a'b": false, `/a\b`: false, "/a$b": false, "/a`b": false, "/a\nb": false, "/a\x7fb": false} {
 		if (validRemotePath(p, "linux") == nil) != ok {

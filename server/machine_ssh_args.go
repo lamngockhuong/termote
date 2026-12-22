@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 // Every ssh Termote runs for a machine is OpenSSH's own client with argv
@@ -172,10 +173,15 @@ type whereami struct {
 
 var winAbsRe = regexp.MustCompile(`^[A-Za-z]:/`)
 
+// errPathHidden is validRemotePath's refusal of a control character or one
+// that turns the text around.
+var errPathHidden = errors.New("holds a control character or one that changes the text's direction")
+
 // validRemotePath checks a path of the machine (goos: its OS) goes into the
 // forced command unchanged: absolute, and nothing a shell or the
-// authorized_keys format reads (quotes, backslash, $, `, newline, control
-// characters). A Windows path is written with '/'.
+// authorized_keys format reads (quotes, backslash, $, `, newline). Nor does it
+// hold a control character, C1 ones included, or a bidi one, since the key's
+// line is printed for the user to copy. A Windows path is written with '/'.
 func validRemotePath(p, goos string) error {
 	if goos == "windows" {
 		if !winAbsRe.MatchString(p) {
@@ -185,7 +191,10 @@ func validRemotePath(p, goos string) error {
 		return fmt.Errorf("%q is not an absolute path", p)
 	}
 	for _, r := range p {
-		if r < 0x20 || r == 0x7f || strings.ContainsRune("\"'\\$`", r) {
+		if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) {
+			return fmt.Errorf("%q %w", p, errPathHidden)
+		}
+		if strings.ContainsRune("\"'\\$`", r) {
 			return fmt.Errorf("%q holds a character the forced command cannot take", p)
 		}
 	}
