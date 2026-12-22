@@ -62,6 +62,58 @@ export const messages = {
 TSX
 printf 'NAME=x\nfetch_it() {\n  :\n}\n' > "$WORK/scripts/get.sh"
 printf '# Top\n\n## Known limits (`x`)\n' > "$WORK/docs/guide.md"
+cat > "$WORK/server/ci.yml" <<'YAML'
+# commented: out
+name: CI
+"on":
+  push: { branches: [main] }
+jobs:
+  build-it: &base   # an anchor is no value
+    runs-on: linux
+    steps:
+    - name: One
+      run: |
+        script: text
+    - uses: two
+    env:
+      GO: "1"
+    note: a text
+      over: lines
+  last:
+    if: x
+YAML
+cat > "$WORK/server/x.json" <<'JSON'
+{
+  // a comment
+  "$schema": "https://x.test/a",
+  "scripts": { "dev": "vite", },
+  "items": [{ "id": 1 }]
+}
+JSON
+cat > "$WORK/server/p.toml" <<'TOML'
+id = "a" # hidden = 1
+list = [
+  "x = [",
+  ["y"]
+]
+text = """
+[ghost]
+fake = 1
+"""
+a."b c".d = 1
+
+[tool.lint]
+max = 3
+
+[[panes]]
+title = "one"
+[panes.size]
+w = 1
+
+[after]
+z = 1
+TOML
+echo 'a { color: red }' > "$WORK/server/x.css"
 
 # check <name> <pass|fail> <text expected in the output> <spec>
 check() {
@@ -99,7 +151,20 @@ check "a Go method without its type" fail "declares no remove" '`server/a.go#rem
 check "a name only in a comment" fail "declares no removedName" '`pwa/src/app.tsx#removedName`'
 check "the same file, renamed" fail "declares no gone" '`server/a.go#plain`, `#gone`'
 check "a name of a kind it cannot read" fail "declares no x" \
-    "$(printf '{}' > "$WORK/server/x.json"; echo '`server/x.json#x`')"
+    '`server/x.css#x`'
+
+check "YAML keys" pass "11 references" \
+    '(`server/ci.yml#name`, `#on.push`, `#jobs`, `#jobs.build-it`, `#jobs.build-it.runs-on`, `#jobs.build-it.steps`,
+`#jobs.build-it.env.GO`, `#jobs.build-it.note`, `#jobs.last`, `#jobs.last.if`, `#on`)'
+check "JSON keys" pass "4 references" '(`server/x.json#$schema`, `#scripts`, `#scripts.dev`, `#items`)'
+check "TOML keys" pass "9 references" \
+    '(`server/p.toml#id`, `#list`, `#text`, `#a`, `#tool`, `#tool.lint.max`, `#panes`, `#after`, `#after.z`)'
+for ref in ci.yml#build-it ci.yml#jobs.gone ci.yml#commented ci.yml#jobs.build-it.steps.name \
+    ci.yml#jobs.build-it.steps.run.script ci.yml#jobs.build-it.note.over ci.yml#jobs.build-it.last \
+    x.json#dev x.json#items.id x.json#scripts.gone \
+    p.toml#hidden p.toml#x p.toml#y p.toml#ghost p.toml#fake p.toml#max p.toml#panes.title p.toml#panes.size; do
+    check "no key: $ref" fail "declares no ${ref#*#}:" "\`server/$ref\`"
+done
 
 check "other code is no reference" pass "0 references" \
     '`127.0.0.1:7680`, `::1`, `host:8443`, `#/s/main`, `120:5`, `~/notes/a.md`, `notes/a.md`, `a.go`'

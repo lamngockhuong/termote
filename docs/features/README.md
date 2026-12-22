@@ -20,6 +20,8 @@ A reference names a file and what it declares, never a line number: a line moves
 
 - `path#name`, the path from the repository's root: `server/stream.go#handleStream`. A Go method or field is
   `Type.name` (`server/job_store.go#jobStore.remove`), a heading of a document its anchor.
+- A key of a YAML, JSON or TOML file is its whole path: `lefthook.yml#pre-commit.commands.biome`. A list is
+  cited by its own key (`herdr-plugin/herdr-plugin.toml#actions`), never by a key of its items.
 - `#name` right after another reference, with a comma between them, is a name of the same file.
 - The path alone is for a file's header comment, or code inside no declaration.
 - A run of declarations is cited by its first one, code in a large function by the function. For one part of a

@@ -11,9 +11,13 @@
 //   or a component the file renders (`<Name`); a member may be `Type.name`.
 // - Shell, PowerShell: a function or a variable set at the start of a line.
 // - Markdown: a heading, as its GitHub anchor.
+// - YAML, JSON, TOML: a key by its whole path, `jobs.build.steps`. A list is
+//   cited by its own key: the keys of its items are no names, since they
+//   repeat. Nor are those of an inline map (`{a: 1}`) in YAML or TOML.
 //
-// It reads declarations line by line, without a parser, and proves only that
-// the name is still there: not that the sentence citing it is still true.
+// It reads declarations line by line, without a parser (but for JSON), and
+// proves only that the name is still there: not that the sentence citing it
+// is still true.
 //
 // Usage: node scripts/check-spec-refs.mjs [root]
 
@@ -142,6 +146,103 @@ function headingAnchors(text) {
   return names
 }
 
+// The keys of a JSON file. tsconfig.json and the like allow comments and a
+// comma at the end.
+function jsonNames(text) {
+  const names = new Set()
+  const walk = (value, prefix) => {
+    if (value === null || typeof value !== 'object' || Array.isArray(value))
+      return
+    for (const [key, v] of Object.entries(value)) {
+      names.add(prefix + key)
+      walk(v, `${prefix}${key}.`)
+    }
+  }
+  const plain = text
+    .replace(/("(?:\\.|[^"\\])*")|\/\/.*|\/\*[\s\S]*?\*\//g, '$1')
+    .replace(/("(?:\\.|[^"\\])*")|,(?=\s*[}\]])/g, '$1')
+  try {
+    walk(JSON.parse(plain), '')
+  } catch {
+    // Not JSON: it declares nothing.
+  }
+  return names
+}
+
+const unquote = (key) => key.replace(/^(['"])(.*)\1$/, '$2')
+
+// YAML and TOML are read here, not by a package: CI runs this script without
+// installing anything.
+function yamlNames(text) {
+  const names = new Set()
+  const open = [] // the keys the line is under: their indent and path
+  // Lines indented more than this belong to a value or a list item.
+  let inside = Infinity
+  for (const line of text.split('\n')) {
+    if (/^\s*(?:#|$)/.test(line)) continue
+    const indent = line.search(/\S/)
+    if (indent > inside) continue
+    inside = Infinity
+    if (/^\s*-(?:\s|$)/.test(line)) {
+      inside = indent
+      continue
+    }
+    const m =
+      /^\s*("(?:\\.|[^"\\])*"|'[^']*'|[^\s'"[\]{}].*?)\s*:(?:\s+(.*))?$/.exec(
+        line,
+      )
+    if (!m) continue
+    while (open.length > 0 && open.at(-1).indent >= indent) open.pop()
+    const path = (open.at(-1)?.path ?? '') + unquote(m[1])
+    names.add(path)
+    // An anchor, a tag or a comment is not the value: a map may follow.
+    const value = (m[2] ?? '').replace(/^(?:[&!]\S*\s*)*(?:#.*)?$/, '')
+    if (value) inside = indent
+    else open.push({ indent, path: `${path}.` })
+  }
+  return names
+}
+
+const TOML_KEY = `(?:[\\w-]+|"[^"]*"|'[^']*')`
+const TOML_PATH = `${TOML_KEY}(?:\\s*\\.\\s*${TOML_KEY})*`
+const TOML_TABLE = new RegExp(`^\\s*(\\[\\[?)\\s*(${TOML_PATH})\\s*\\]`)
+const TOML_PAIR = new RegExp(`^\\s*(${TOML_PATH})\\s*=`)
+
+function tomlNames(text) {
+  const names = new Set()
+  const lists = new Set()
+  const keys = (path) => path.match(new RegExp(TOML_KEY, 'g')).map(unquote)
+  // Adds a path and what holds it, down to the first list.
+  const add = (path) => {
+    for (let i = 1; i <= path.length; i++) {
+      const name = path.slice(0, i).join('.')
+      names.add(name)
+      if (lists.has(name)) return
+    }
+  }
+  // Long strings and comments go first: what they hold is no key.
+  const code = text.replace(
+    /("{3}|'{3})[\s\S]*?\1|#.*|"(?:\\.|[^"\\\n])*"|'[^'\n]*'/g,
+    (s, long) => (long ? '0' : s[0] === '#' ? '' : s),
+  )
+  let table = []
+  let depth = 0 // of the brackets of a value over several lines
+  for (const line of code.split('\n')) {
+    let m
+    if (depth === 0 && (m = TOML_TABLE.exec(line))) {
+      table = keys(m[2])
+      if (m[1] === '[[') lists.add(table.join('.'))
+      add(table)
+      continue
+    }
+    if (depth === 0 && (m = TOML_PAIR.exec(line)))
+      add([...table, ...keys(m[1])])
+    for (const [c] of line.matchAll(/"(?:\\.|[^"\\])*"|'[^']*'|[[\]{}]/g))
+      depth += c === '[' || c === '{' ? 1 : c === ']' || c === '}' ? -1 : 0
+  }
+  return names
+}
+
 const cache = new Map()
 function declared(path, name) {
   if (!cache.has(path)) {
@@ -154,7 +255,13 @@ function declared(path, name) {
           ? shellNames
           : /\.mdx?$/.test(path)
             ? headingAnchors
-            : () => new Set()
+            : /\.json$/.test(path)
+              ? jsonNames
+              : /\.ya?ml$/.test(path)
+                ? yamlNames
+                : /\.toml$/.test(path)
+                  ? tomlNames
+                  : () => new Set()
     cache.set(path, read(text))
   }
   const names = cache.get(path)
