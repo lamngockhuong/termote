@@ -67,6 +67,8 @@ CLI-Tools (Claude Code, Codex, OpenCode, jedes Terminal) per PWA von Mobilgerät
 - **Orchestrator**: Eine Claude-Code- oder Codex-Sitzung koordiniert die Agents in den anderen Panes: ihren Status, eine Aufgabe für einen von ihnen, seine Antwort, seine Dialoge, einen neuen Agent in einem eigenen Worktree (`termote agents`) — siehe [Orchestrator](https://termote.ohnice.app/usage/orchestrator/). Der Skill liegt Termote bei (`termote skills install`) oder kommt als Plugin aus [termote-plugins](https://github.com/lamngockhuong/termote-plugins) (`/plugin marketplace add lamngockhuong/termote-plugins` in Claude Code, `codex plugin marketplace add lamngockhuong/termote-plugins` in Codex); nur einen der beiden Wege installieren
 - **Plan und Jobs**: Die Arbeit, die der Orchestrator verteilt, als Jobs mit Priorität, den Jobs, auf die sie warten, und einem Workspace, dazu ihre Pull Requests und CI-Checks (fehlgeschlagene gehen an den Agent zurück) und ein Abschluss, der nach Ihrem Ja den Tab schließt und den Worktree entfernt (`termote agents job ...`) — siehe [Orchestrator](https://termote.ohnice.app/usage/orchestrator/)
 - **Fragen an Sie**: Der Orchestrator hält fest, was er Sie fragt (`termote agents ask add`); jede Frage im Tab **Plan** oder im Chat des fragenden Orchestrators beantworten oder verwerfen, auf diesem Termote oder dem einer Machine; Jobs, deren Agent an einem Dialog wartet, stehen unter **Waiting for you** — siehe [Orchestrator](https://termote.ohnice.app/usage/orchestrator/#questions-waiting-on-you)
+- **Automatisierung**: Termote startet von Ihnen freigegebene Jobs selbst, einen nach dem anderen, solange der Rechner Luft hat, und legt Jobs aus Cron-Zeitplänen und aus Pull Requests in Ihre Repositories an (Settings → Automation, standardmäßig aus) — siehe [Start jobs on their own](https://termote.ohnice.app/usage/orchestrator/#start-jobs-on-their-own)
+- **Benachrichtigungen anderswo**: Der Server schickt seine Benachrichtigungen auch an ntfy, Slack, Discord, Telegram oder als JSON an eine beliebige URL, auch bei geschlossener App — siehe [Also send to](https://termote.ohnice.app/usage/settings/#also-send-to)
 - **Herdr-Plugin**: Das fokussierte Herdr-Pane in Termote öffnen, seinen Link als QR-Code fürs Handy anzeigen, den Server starten oder stoppen, ohne Herdr zu verlassen — siehe [Herdr Plugin](https://termote.ohnice.app/usage/herdr-plugin/)
 - **Mobilfreundlich**: Virtuelle Tastatur-Toolbar (Tab/Ctrl/Shift/Pfeiltasten, erweiterbar)
 - **Gestenunterstützung**: Wischen für Ctrl+C, Tab, Scrollen
@@ -84,7 +86,7 @@ CLI-Tools (Claude Code, Codex, OpenCode, jedes Terminal) per PWA von Mobilgerät
 - **Desktop-App** (Windows, macOS, Linux; noch nicht codesigniert): Termote in einem eigenen Fenster, das keinen Web-Port braucht (`termote start --web=false`), mit nativen Benachrichtigungen und unter Windows einem Termote in WSL als Ziel — siehe [Desktop-App](https://termote.ohnice.app/installation/desktop/)
 - **Vollbildmodus**: Immersives Terminal-Erlebnis
 - **Läuft als Dienst**: `termote start` registriert einen Benutzerdienst (systemd, launchd, geplante Aufgabe), der bei der Anmeldung startet
-- **Konfigurationsspeicherung**: `termote start` speichert seine Optionen, das Passwort wird verschlüsselt abgelegt
+- **Konfigurationsspeicherung**: `termote start` speichert seine Optionen, vom Passwort wird nur ein argon2id-Hash gespeichert
 
 ## Screenshots
 
@@ -474,7 +476,7 @@ termote start --fresh      # If the saved password can no longer be read
 ## Sicherheitshinweise
 
 - **Standard: nur localhost** - nicht im LAN erreichbar, es sei denn das Flag `--lan` wird verwendet
-- **Basic Auth standardmäßig aktiviert** - `--no-auth` verwenden, um für lokale Entwicklung zu deaktivieren; das Passwort erzeugt der erste `termote start` und speichert es verschlüsselt
+- **Basic Auth standardmäßig aktiviert** - `--no-auth` verwenden, um für lokale Entwicklung zu deaktivieren; das Passwort erzeugt der erste `termote start` und speichert nur seinen argon2id-Hash
 - **Host-Allowlist** - Anfragen mit unbekanntem `Host`-Header werden abgelehnt (Schutz vor DNS-Rebinding); vertrauenswürdige Namen mit `--allow-host` hinzufügen, eine Wildcard zum Abschalten der Prüfung gibt es nicht
 - **Origin/CSRF-Schutz** - zustandsändernde `/api/mux/*`-Anfragen und der WebSocket `/api/mux/stream` lehnen Cross-Site-Werte in `Sec-Fetch-Site`/`Origin` ab und verlangen ein einmal verwendbares Stream-Token vom selben Ursprung
 - **Integrierter Brute-Force-Schutz** - Rate-Limiting (5 Fehlversuche/Min. pro IP, 20/Min. pro IPv6-/64)

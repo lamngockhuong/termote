@@ -38,8 +38,8 @@ What it starts, and removes at the end (also on Ctrl+C):
 
 - the demo server in a `/tmp/termote-perf-*` dir: its own HOME, XDG dirs, Herdr socket and port 7688, never
   yours. It starts again before each scenario. For the app it runs from a saved config (which `desktop-link`
-  needs) with no TCP port, only its sockets in a dir of your own, and no sign-in (a saved password is encrypted
-  with a key only `termote start` writes). For Chrome it runs on 127.0.0.1 with a password, which
+  needs) with no TCP port, only its sockets in a dir of your own, and no sign-in (a saved password is an
+  argon2id hash only `termote start` writes). For Chrome it runs on 127.0.0.1 with a password, which
   `measure.mjs` types into the sign-in page: through WSL 2's loopback every Windows user of the machine reaches
   a port in WSL ([security model](security-model.md));
 - `termote-perf-*` in your Windows temporary folder (`%TEMP%`, which other users cannot read): a copy of the app

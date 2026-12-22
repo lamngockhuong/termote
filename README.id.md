@@ -67,6 +67,8 @@ Kendalikan alat CLI (Claude Code, Codex, OpenCode, terminal apa pun) dari jarak 
 - **Orkestrator**: satu sesi Claude Code atau Codex yang mengoordinasikan agent di pane Anda yang lain: statusnya, tugas untuk salah satunya, jawabannya, dialognya, agent baru di worktree sendiri (`termote agents`) — lihat [Orchestrator](https://termote.ohnice.app/usage/orchestrator/). Skill-nya ikut bersama Termote (`termote skills install`) atau sebagai plugin dari [termote-plugins](https://github.com/lamngockhuong/termote-plugins) (`/plugin marketplace add lamngockhuong/termote-plugins` di Claude Code, `codex plugin marketplace add lamngockhuong/termote-plugins` di Codex); pasang salah satu saja
 - **Plan dan job**: pekerjaan yang dibagikan orkestrator, sebagai job dengan prioritas, job yang ditunggunya, dan workspace, beserta pull request dan cek CI-nya (yang gagal dikirim balik ke agent), serta penyelesaian yang menutup tab dan menghapus worktree setelah Anda setuju (`termote agents job ...`) — lihat [Orchestrator](https://termote.ohnice.app/usage/orchestrator/)
 - **Pertanyaan untuk Anda**: orkestrator mencatat apa yang ditanyakannya kepada Anda (`termote agents ask add`); jawab atau abaikan tiap pertanyaan dari tab **Plan** atau chat orkestrator yang bertanya, di Termote ini atau di Termote sebuah mesin; job yang agent-nya menunggu di dialog muncul di **Waiting for you** — lihat [Orchestrator](https://termote.ohnice.app/usage/orchestrator/#questions-waiting-on-you)
+- **Otomatisasi**: Termote menjalankan sendiri job yang sudah Anda setujui, satu per satu selama mesin masih longgar, dan membuat job dari jadwal cron serta dari pull request yang dibuka ke repositori Anda (Settings → Automation, nonaktif secara default) — lihat [Start jobs on their own](https://termote.ohnice.app/usage/orchestrator/#start-jobs-on-their-own)
+- **Peringatan ke layanan lain**: server juga mengirim peringatannya ke ntfy, Slack, Discord, Telegram, atau JSON ke URL mana pun, walau aplikasi ditutup — lihat [Also send to](https://termote.ohnice.app/usage/settings/#also-send-to)
 - **Plugin Herdr**: buka pane Herdr yang sedang aktif di Termote, tampilkan link-nya sebagai kode QR untuk ponsel, mulai atau hentikan server, tanpa meninggalkan Herdr — lihat [Herdr Plugin](https://termote.ohnice.app/usage/herdr-plugin/)
 - **Ramah mobile**: Toolbar keyboard virtual (Tab/Ctrl/Shift/panah, dapat diperluas)
 - **Dukungan gestur**: Geser untuk Ctrl+C, Tab, menggulir
@@ -84,7 +86,7 @@ Kendalikan alat CLI (Claude Code, Codex, OpenCode, terminal apa pun) dari jarak 
 - **Aplikasi desktop** (Windows, macOS, Linux; belum ditandatangani): Termote di jendelanya sendiri tanpa port web (`termote start --web=false`), dengan notifikasi native, dan di Windows Termote di dalam WSL sebagai target — lihat [Aplikasi desktop](https://termote.ohnice.app/installation/desktop/)
 - **Mode layar penuh**: Pengalaman terminal secara layar penuh
 - **Berjalan sebagai service**: `termote start` mendaftarkan service pengguna (systemd, launchd, Scheduled Task) yang berjalan saat login
-- **Penyimpanan konfigurasi**: `termote start` menyimpan opsinya, dengan password tersimpan terenkripsi
+- **Penyimpanan konfigurasi**: `termote start` menyimpan opsinya, dan dari password hanya menyimpan hash argon2id-nya
 
 ## Tangkapan Layar
 
@@ -474,7 +476,7 @@ termote start --fresh      # If the saved password can no longer be read
 ## Catatan Keamanan
 
 - **Default: hanya localhost** - tidak diekspos ke LAN kecuali flag `--lan` digunakan
-- **Basic auth aktif secara default** - gunakan `--no-auth` untuk menonaktifkannya saat pengembangan lokal; password dibuat oleh `termote start` yang pertama dan disimpan terenkripsi
+- **Basic auth aktif secara default** - gunakan `--no-auth` untuk menonaktifkannya saat pengembangan lokal; password dibuat oleh `termote start` yang pertama dan hanya hash argon2id-nya yang disimpan
 - **Allowlist Host**: request dengan header `Host` yang tidak dikenal ditolak (perlindungan DNS rebinding); tambahkan nama tepercaya dengan `--allow-host`, tidak ada wildcard untuk mematikan pemeriksaan ini
 - **Guard Origin/CSRF**: request `/api/mux/*` yang mengubah state dan WebSocket `/api/mux/stream` menolak `Sec-Fetch-Site`/`Origin` lintas situs dan mewajibkan stream token sekali pakai dari origin yang sama
 - **Perlindungan brute-force bawaan** - pembatasan laju (5 percobaan gagal/menit per IP, 20/menit per IPv6 /64)

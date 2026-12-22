@@ -65,6 +65,8 @@
 - **编排器（Orchestrator）**：由一个 Claude Code 或 Codex 会话协调其他窗格中的代理：查看状态、给某个代理派任务、读取回答、处理对话框，并在独立 worktree 中启动新代理（`termote agents`）——参见[Orchestrator](https://termote.ohnice.app/usage/orchestrator/)。其技能随 Termote 提供（`termote skills install`），也可作为插件从 [termote-plugins](https://github.com/lamngockhuong/termote-plugins) 安装（Claude Code 中运行 `/plugin marketplace add lamngockhuong/termote-plugins`，Codex 中运行 `codex plugin marketplace add lamngockhuong/termote-plugins`）；两种方式只选其一
 - **Plan 与任务**：编排器分派的工作以任务形式呈现，带优先级、所依赖的任务和工作区，以及它们的拉取请求和 CI 检查（失败项可发回给代理），并在你同意后关闭标签页、删除 worktree 来结束任务（`termote agents job ...`）——参见[Orchestrator](https://termote.ohnice.app/usage/orchestrator/)
 - **给你的问题**：编排器会记录它向你提出的问题（`termote agents ask add`）；在 **Plan** 标签页或提问的编排器聊天中逐一回答或忽略，本机的 Termote 和 Machines 中的都可以；代理停在对话框上的任务显示在 **Waiting for you** 中——参见[Orchestrator](https://termote.ohnice.app/usage/orchestrator/#questions-waiting-on-you)
+- **自动化**：Termote 会自行启动你已批准的任务，在机器有余量时一次一个，并根据 cron 计划和向你的仓库发起的拉取请求创建任务（Settings → Automation，默认关闭）— 参见 [Start jobs on their own](https://termote.ohnice.app/usage/orchestrator/#start-jobs-on-their-own)
+- **把提醒发到别处**：服务器还会把提醒发送到 ntfy、Slack、Discord、Telegram，或以 JSON 发到任意 URL，应用关闭时也能收到 — 参见 [Also send to](https://termote.ohnice.app/usage/settings/#also-send-to)
 - **Herdr 插件**：无需离开 Herdr，即可在 Termote 中打开当前聚焦的 Herdr 窗格、将其链接显示为二维码供手机扫描、启动或停止服务器——参见[Herdr Plugin](https://termote.ohnice.app/usage/herdr-plugin/)
 - **移动端友好**：虚拟键盘工具栏（Tab/Ctrl/Shift/方向键，可展开）
 - **手势支持**：滑动执行 Ctrl+C、Tab、滚动
@@ -82,7 +84,7 @@
 - **桌面应用**（Windows、macOS、Linux；尚未代码签名）：在独立窗口中打开 Termote，无需 Web 端口（`termote start --web=false`），支持系统原生通知，在 Windows 上还能连接 WSL 中的 Termote——参见[桌面应用](https://termote.ohnice.app/installation/desktop/)
 - **全屏模式**：沉浸式终端体验
 - **作为服务运行**：`termote start` 会注册一个在登录时启动的用户服务（systemd、launchd、计划任务）
-- **配置持久化**：`termote start` 会保存其选项，密码加密存储
+- **配置持久化**：`termote start` 会保存其选项，密码只保存其 argon2id 哈希
 
 ## 截图
 
@@ -472,7 +474,7 @@ termote start --fresh      # If the saved password can no longer be read
 ## 安全说明
 
 - **默认：仅 localhost** -- 除非使用 `--lan` 参数，否则不暴露到局域网
-- **默认启用基本认证** -- 使用 `--no-auth` 可为本地开发禁用；密码由首次 `termote start` 创建并加密保存
+- **默认启用基本认证** -- 使用 `--no-auth` 可为本地开发禁用；密码由首次 `termote start` 创建，只保存其 argon2id 哈希
 - **Host 白名单** -- 拒绝 `Host` 头无法识别的请求（防御 DNS 重绑定）；可用 `--allow-host` 添加受信任的名称，没有能关闭此检查的通配符
 - **Origin/CSRF 防护** -- 会改变状态的 `/api/mux/*` 请求和 `/api/mux/stream` WebSocket 会拒绝跨站的 `Sec-Fetch-Site`/`Origin`，并要求同源的一次性流令牌
 - **内置暴力破解防护** -- 速率限制（每 IP 每分钟 5 次失败尝试，每个 IPv6 /64 每分钟 20 次）

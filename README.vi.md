@@ -67,6 +67,8 @@
 - **Orchestrator**: một phiên Claude Code hoặc Codex điều phối các agent ở những pane khác của bạn: xem trạng thái của chúng, giao cho một agent một nhiệm vụ, đọc câu trả lời và trả lời hộp thoại của agent đó, mở một agent mới trong worktree riêng (`termote agents`) — xem [Orchestrator](https://termote.ohnice.app/vi/usage/orchestrator/). Skill của nó đi kèm Termote (`termote skills install`) hoặc có dạng plugin từ [termote-plugins](https://github.com/lamngockhuong/termote-plugins) (`/plugin marketplace add lamngockhuong/termote-plugins` trong Claude Code, `codex plugin marketplace add lamngockhuong/termote-plugins` trong Codex); chỉ cài một trong hai, đừng cài cả hai
 - **Kế hoạch và việc**: phần việc orchestrator giao đi, chia thành các việc có mức ưu tiên, có các việc phải chờ và một workspace, kèm pull request và check CI của chúng (check lỗi được gửi lại cho agent), cùng bước hoàn tất đóng tab và xóa worktree sau khi bạn đồng ý (`termote agents job ...`) — xem [Orchestrator](https://termote.ohnice.app/vi/usage/orchestrator/)
 - **Câu hỏi cho bạn**: orchestrator ghi lại những gì nó hỏi bạn (`termote agents ask add`); bạn trả lời hoặc bỏ qua từng câu ở tab Kế hoạch hay trong chat của orchestrator đã hỏi, trên Termote này hoặc trên Termote của một máy; việc nào có agent đang chờ ở một hộp thoại thì hiện trong mục **Đang chờ bạn** — xem [Câu hỏi chờ bạn](https://termote.ohnice.app/vi/usage/orchestrator/#câu-hỏi-chờ-bạn)
+- **Tự động hoá**: Termote tự khởi động những việc bạn đã duyệt, mỗi lần một việc khi máy còn dư sức, và tạo việc theo lịch cron hoặc khi có pull request mở vào repo của bạn (Settings → Automation, mặc định tắt) — xem [Tự khởi động việc](https://termote.ohnice.app/vi/usage/orchestrator/#tự-khởi-động-việc)
+- **Gửi cảnh báo ra ngoài**: server gửi thêm cảnh báo tới ntfy, Slack, Discord, Telegram hoặc JSON tới một URL bất kỳ, kể cả khi đã đóng app — xem [Gửi thêm tới](https://termote.ohnice.app/vi/usage/settings/#gửi-thêm-tới)
 - **Plugin Herdr**: mở pane Herdr đang được chọn trong Termote, hiện liên kết thành mã QR để mở trên điện thoại, bật hoặc tắt server mà không rời Herdr — xem [Plugin Herdr](https://termote.ohnice.app/vi/usage/herdr-plugin/)
 - **Hợp với điện thoại**: thanh phím ảo (Tab/Ctrl/Shift/mũi tên, mở rộng được)
 - **Cử chỉ**: vuốt để gửi Ctrl+C, Tab hoặc để cuộn
@@ -84,7 +86,7 @@
 - **Ứng dụng desktop** (Windows, macOS, Linux; chưa ký mã): Termote trong một cửa sổ riêng, không cần cổng web (`termote start --web=false`), có thông báo của hệ điều hành, và trên Windows còn chọn được Termote trong WSL làm đích — xem [Ứng dụng desktop](https://termote.ohnice.app/vi/installation/desktop/)
 - **Chế độ toàn màn hình**: terminal chiếm trọn màn hình
 - **Chạy như một service**: `termote start` đăng ký một service cấp người dùng (systemd, launchd, Scheduled Task), tự chạy khi bạn đăng nhập
-- **Lưu cấu hình**: `termote start` lưu các tùy chọn, còn mật khẩu được lưu ở dạng mã hóa
+- **Lưu cấu hình**: `termote start` lưu các tùy chọn, còn mật khẩu chỉ được lưu dưới dạng hash argon2id
 
 ## Ảnh chụp màn hình
 
@@ -474,7 +476,7 @@ termote start --fresh      # If the saved password can no longer be read
 ## Ghi chú bảo mật
 
 - **Mặc định chỉ localhost** - không mở ra LAN trừ khi dùng `--lan`
-- **Basic auth bật sẵn** - dùng `--no-auth` để tắt khi phát triển trên máy mình; mật khẩu được tạo ở lần `termote start` đầu tiên và lưu ở dạng mã hóa
+- **Basic auth bật sẵn** - dùng `--no-auth` để tắt khi phát triển trên máy mình; mật khẩu được tạo ở lần `termote start` đầu tiên và chỉ lưu hash argon2id của nó
 - **Danh sách Host được phép**: request có header `Host` lạ bị từ chối (chống tấn công DNS rebinding); thêm các tên tin cậy bằng `--allow-host`, không có ký tự đại diện nào để tắt lớp kiểm tra này
 - **Chặn Origin/CSRF**: các request thay đổi trạng thái tới `/api/mux/*` và WebSocket `/api/mux/stream` từ chối request có `Sec-Fetch-Site`/`Origin` đến từ site khác, đồng thời yêu cầu stream token cùng origin và chỉ dùng một lần
 - **Có sẵn chống dò mật khẩu** - giới hạn số lần thử (5 lần sai/phút mỗi IP, 20/phút mỗi dải IPv6 /64)

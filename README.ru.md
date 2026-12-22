@@ -67,6 +67,8 @@
 - **Оркестратор**: одна сессия Claude Code или Codex координирует агентов в других панелях: их состояние, задача для одного из них, его ответ, его диалоги, новый агент в собственном worktree (`termote agents`) — см. [Orchestrator](https://termote.ohnice.app/usage/orchestrator/). Его skill входит в Termote (`termote skills install`) или ставится как плагин из [termote-plugins](https://github.com/lamngockhuong/termote-plugins) (`/plugin marketplace add lamngockhuong/termote-plugins` в Claude Code, `codex plugin marketplace add lamngockhuong/termote-plugins` в Codex); устанавливайте только одним способом
 - **Plan и задачи**: работа, которую раздаёт оркестратор, в виде задач с приоритетом, задачами, которых они ждут, и workspace, их pull request и проверки CI (упавшие отправляются обратно агенту), а также завершение, которое после вашего согласия закрывает вкладку и удаляет worktree (`termote agents job ...`) — см. [Orchestrator](https://termote.ohnice.app/usage/orchestrator/)
 - **Вопросы к вам**: оркестратор записывает, о чём вас спрашивает (`termote agents ask add`); отвечайте на каждый вопрос или отклоняйте его на вкладке **Plan** или в чате спросившего оркестратора, в этом Termote или в Termote другой машины; задачи, чей агент стоит на диалоге, показаны в **Waiting for you** — см. [Orchestrator](https://termote.ohnice.app/usage/orchestrator/#questions-waiting-on-you)
+- **Автоматизация**: Termote сам запускает одобренные вами задания, по одному, пока у машины есть запас ресурсов, и создаёт задания по расписаниям cron и из pull request'ов в ваши репозитории (Settings → Automation, по умолчанию выключено) — см. [Start jobs on their own](https://termote.ohnice.app/usage/orchestrator/#start-jobs-on-their-own)
+- **Оповещения в другие сервисы**: сервер также отправляет оповещения в ntfy, Slack, Discord, Telegram или как JSON на любой URL, даже при закрытом приложении — см. [Also send to](https://termote.ohnice.app/usage/settings/#also-send-to)
 - **Плагин Herdr**: открыть активную панель Herdr в Termote, показать её ссылку QR-кодом для телефона, запустить или остановить сервер, не выходя из Herdr — см. [Herdr Plugin](https://termote.ohnice.app/usage/herdr-plugin/)
 - **Мобильная адаптация**: Виртуальная клавиатура (Tab/Ctrl/Shift/стрелки, расширяемая)
 - **Поддержка жестов**: Свайп для Ctrl+C, Tab, прокрутки
@@ -84,7 +86,7 @@
 - **Десктопное приложение** (Windows, macOS, Linux; пока без подписи кода): Termote в отдельном окне без веб-порта (`termote start --web=false`), с системными уведомлениями, а в Windows ещё и Termote внутри WSL как цель — см. [Десктопное приложение](https://termote.ohnice.app/installation/desktop/)
 - **Полноэкранный режим**: Погружение в терминал на весь экран
 - **Работа как служба**: `termote start` регистрирует пользовательскую службу (systemd, launchd, Scheduled Task), которая запускается при входе в систему
-- **Сохранение конфигурации**: `termote start` сохраняет свои параметры, пароль хранится в зашифрованном виде
+- **Сохранение конфигурации**: `termote start` сохраняет свои параметры, от пароля хранится только хеш argon2id
 
 ## Скриншоты
 
@@ -474,7 +476,7 @@ termote start --fresh      # If the saved password can no longer be read
 ## Примечания по безопасности
 
 - **По умолчанию: только localhost** - не доступен из LAN, если не указан флаг `--lan`
-- **Базовая аутентификация включена по умолчанию** - используйте `--no-auth`, чтобы отключить её для локальной разработки; пароль создаётся при первом `termote start` и хранится в зашифрованном виде
+- **Базовая аутентификация включена по умолчанию** - используйте `--no-auth`, чтобы отключить её для локальной разработки; пароль создаётся при первом `termote start` и сохраняется только его хеш argon2id
 - **Список разрешённых Host**: запросы с неизвестным заголовком `Host` отклоняются (защита от DNS rebinding); добавляйте доверенные имена через `--allow-host`, подстановочного знака для отключения проверки нет
 - **Защита Origin/CSRF**: изменяющие состояние запросы `/api/mux/*` и WebSocket `/api/mux/stream` отклоняют межсайтовые `Sec-Fetch-Site`/`Origin` и требуют одноразовый токен потока с того же источника
 - **Встроенная защита от перебора** - ограничение частоты (5 неудачных попыток/мин с одного IP, 20/мин на подсеть IPv6 /64)
