@@ -4804,7 +4804,7 @@ describe('FileViewer: HTML', () => {
     await waitFor(() => expect(document.querySelector('iframe')).not.toBeNull())
     expect(screen.queryByTestId('code-block')).toBeNull()
     expect(document.querySelector('iframe')?.getAttribute('src')).toBe(
-      '/api/mux/panes/%251/files/html?path=site%2Findex.html&root=%2Fr&v=h1',
+      '/api/mux/panes/%251/files/html?path=site%2Findex.html&v=h1',
     )
     // No setting changes: another tab, or a reload, starts with the source
     expect(localStorage.getItem('termote-settings') ?? '').not.toContain('html')

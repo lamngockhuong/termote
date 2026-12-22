@@ -89,9 +89,11 @@ type filesAPI struct {
 	mentioned *mentionedFiles
 	git       *gitRunner
 	roots     *rootResolver
-	statuses  *ttlCache[gitStatus]  // root → git status
-	commits   *ttlCache[commitList] // root and commit hash → its files
-	finds     *ttlCache[findList]   // root + list kind → file list (files/find)
+	// rootIDs names a root to an HTML preview's frame without its path
+	rootIDs  rootIDs
+	statuses *ttlCache[gitStatus]  // root → git status
+	commits  *ttlCache[commitList] // root and commit hash → its files
+	finds    *ttlCache[findList]   // root + list kind → file list (files/find)
 	// worktrees: root → its repository's work trees (worktreeRoots)
 	worktrees *ttlCache[[]string]
 	rawSlots  chan struct{} // raw requests running, server-wide
@@ -155,6 +157,7 @@ func registerFilesRoutes(mux *http.ServeMux, m Mux, allowed hostAllowlist, denyD
 	git := newGitRunner()
 	f := &filesAPI{
 		m: m, dirs: dirs, allowed: allowed, git: git, roots: newRootResolver(git),
+		rootIDs:        newRootIDs(),
 		statuses:       newTTLCache[gitStatus](filesRootTTL),
 		commits:        newTTLCache[commitList](commitFilesTTL),
 		finds:          newTTLCache[findList](findListTTL),

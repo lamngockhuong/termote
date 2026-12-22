@@ -2,6 +2,10 @@ package main
 
 import (
 	"bytes"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
 	"io"
 	"net/http"
 	"net/url"
@@ -117,12 +121,38 @@ func htmlKind(path string) bool {
 	return false
 }
 
+// rootIDs names a root to a page that must not learn its path: a keyed hash,
+// the key drawn when the server starts and never sent, so an id tells
+// nothing of the path, not even whether a guess is right.
+type rootIDs struct{ key []byte }
+
+func newRootIDs() rootIDs {
+	key := make([]byte, 32)
+	rand.Read(key)
+	return rootIDs{key}
+}
+
+func (r rootIDs) of(root string) string {
+	m := hmac.New(sha256.New, r.key)
+	m.Write([]byte(root))
+	return base64.RawURLEncoding.EncodeToString(m.Sum(nil)[:16])
+}
+
+// htmlCheck is the answer of files/html's check=1. RootID stands for Root in
+// the frame's URL, which the page shown can read.
+type htmlCheck struct {
+	downloadCheck
+	RootID string `json:"rootId"`
+}
+
 // handleHTML serves GET files/html?root=&path=&reveal=[&scripts=1][&check=1]:
 // the bytes of an .html or .htm file under the root, for the PWA to show in
 // a sandboxed frame. securityHeaders gave the response its policy, by
 // scripts=1 (htmlPreviewPolicy). check=1 runs the same checks and answers
-// {root, path, size} instead, so the PWA can tell why a preview would fail
-// (a frame never tells the page). A view-only client reads it too, as it
+// {root, path, size, rootId} instead, so the PWA can tell why a preview would
+// fail (a frame never tells the page). The frame's own URL names the root by
+// rootId, never root: a page whose scripts run reads its address. Either one
+// is 409 once the root is another. A view-only client reads it too, as it
 // reads files/raw; each send is audited.
 func (f *filesAPI) handleHTML(w http.ResponseWriter, r *http.Request) {
 	// The router matches the escaped path and securityHeaders the decoded
@@ -139,6 +169,10 @@ func (f *filesAPI) handleHTML(w http.ResponseWriter, r *http.Request) {
 	}
 	defer cancel()
 	q := r.URL.Query()
+	if id := q.Get("rootId"); id != "" && !hmac.Equal([]byte(id), []byte(f.rootIDs.of(req.root.Root))) {
+		f.error(w, "files root", &rootChangedError{req.root.Root})
+		return
+	}
 	check := q.Get("check") == "1"
 	if check {
 		// What the read would find: no slot free for it.
@@ -161,7 +195,7 @@ func (f *filesAPI) handleHTML(w http.ResponseWriter, r *http.Request) {
 	}
 	if check {
 		w.Header().Set("Cache-Control", "no-store")
-		jsonOK(w, downloadCheck{Root: req.root.Root, Path: filepath.ToSlash(rel), Size: size})
+		jsonOK(w, htmlCheck{downloadCheck{Root: req.root.Root, Path: filepath.ToSlash(rel), Size: size}, f.rootIDs.of(req.root.Root)})
 		return
 	}
 	by, via := auditWho(r)

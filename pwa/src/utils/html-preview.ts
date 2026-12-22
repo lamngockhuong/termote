@@ -14,7 +14,6 @@ export function isHtmlPath(path: string): boolean {
 
 // Which file files/html sends, and how
 export interface HtmlPreviewQuery {
-  root?: string
   reveal?: boolean
   // The page's own inline scripts run (still sandboxed, no network)
   scripts?: boolean
@@ -22,7 +21,9 @@ export interface HtmlPreviewQuery {
   v?: string
 }
 
-// The URL of the frame: /api/mux, or a machine's, as every files route
+// The URL of the frame: /api/mux, or a machine's, as every files route. A
+// page whose scripts run reads it, so it never holds the root's path: the
+// check's id of the root is added to it (withRootId).
 export function htmlPreviewUrl(
   target: FilesTarget,
   path: string,
@@ -30,27 +31,45 @@ export function htmlPreviewUrl(
 ): string {
   return filesUrl(target, 'html', {
     path,
-    root: opts.root,
     reveal: opts.reveal ? '1' : undefined,
     scripts: opts.scripts ? '1' : undefined,
     v: opts.v,
   })
 }
 
+// The frame's url, naming the root by the id its check gave, when it did
+export function withRootId(url: string, rootId?: string): string {
+  return rootId ? `${url}&rootId=${encodeURIComponent(rootId)}` : url
+}
+
+// What the check answers. rootId: what the frame's URL names the root by, so
+// a root that moved before the frame loads is still refused; undefined from
+// a server without one (an older machine), whose check compared the root.
+export interface HtmlCheck extends DownloadCheck {
+  rootId?: string
+}
+
 // The preview's checks without its bytes, so a refusal can be told: a frame
 // never tells the page why it failed. A refusal is a RequestError with the
 // server's code (sensitive, too_large with size, busy, not_html,
-// lfs_pointer, view_only), a 404, or a 409 with root.
+// lfs_pointer, view_only), a 404, or a 409 with root (opts.root, the root the
+// client saw, is not the pane's now). The app reads this one, not the page.
 export async function checkHtmlPreview(
   target: FilesTarget,
   path: string,
-  opts: HtmlPreviewQuery = {},
+  opts: { root?: string; reveal?: boolean },
   signal?: AbortSignal,
-): Promise<DownloadCheck> {
-  const url = htmlPreviewUrl(target, path, { ...opts, scripts: false })
-  const res = await fetch(`${url}&check=1`, { signal, cache: 'no-store' })
+): Promise<HtmlCheck> {
+  const url = filesUrl(target, 'html', {
+    path,
+    root: opts.root,
+    reveal: opts.reveal ? '1' : undefined,
+    check: '1',
+  })
+  const res = await fetch(url, { signal, cache: 'no-store' })
   if (!res.ok) throw await requestError(res, true)
-  return res.json()
+  const { rootId, ...check } = (await res.json()) as HtmlCheck
+  return typeof rootId === 'string' && rootId ? { ...check, rootId } : check
 }
 
 // The desktop app's frame route (desktop/internal/core/html_frame.go)

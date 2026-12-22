@@ -12,6 +12,7 @@ import {
   htmlPreviewState,
   htmlPreviewUrl,
   setHtmlPreviewState,
+  withRootId,
 } from '../utils/html-preview'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { ViewMessage } from './pane-dir-header'
@@ -73,7 +74,14 @@ interface Props {
 type Phase =
   | { kind: 'checking' }
   | { kind: 'error'; error: unknown }
-  | { kind: 'ready'; src: string }
+  // rootId: the id the check gave, which src carries
+  | { kind: 'ready'; src: string; rootId?: string }
+
+// The pane's root now, when error says it is not the one sent; else ''
+const movedRoot = (error: unknown): string =>
+  error instanceof RequestError && error.status === 409
+    ? (error.root ?? '')
+    : ''
 
 // An .html file shown as a page in a sandboxed frame (an opaque origin, the
 // server's own policy: no network, inline scripts only when run here).
@@ -100,44 +108,63 @@ export function HtmlPreview({
   // frame that loads a second time no longer shows the file
   const [navigated, setNavigated] = useState(false)
   const loads = useRef(0)
+  // The root was compared again once the frame loaded: hidden until then
+  const [verified, setVerified] = useState(false)
+  // Aborted once the file, its root or the frame is another
+  const current = useRef<AbortSignal>(undefined)
   const { paneId, place } = target
   const at: FilesTarget = { paneId, place }
-  const url = htmlPreviewUrl(at, path, {
-    root,
-    reveal,
-    scripts,
-    v: version,
-  })
+  const url = htmlPreviewUrl(at, path, { reveal, scripts, v: version })
+
+  const check = (signal?: AbortSignal) =>
+    checkHtmlPreview(at, path, { root, reveal }, signal)
+  const refused = (error: unknown) => {
+    if (movedRoot(error) && onRootChanged) onRootChanged(movedRoot(error))
+    else setPhase({ kind: 'error', error })
+  }
+
+  // The root is compared again once the frame loaded: a server that knows no
+  // rootId (an older one, maybe since the check) sent the page without
+  // comparing it, and one started again since refused an id it no longer
+  // knows. A check that fails takes the frame away, so no page is shown whose
+  // root nobody compared.
+  const checkLoaded = (rootId?: string) => {
+    const signal = current.current
+    check(signal).then(
+      (now) => {
+        if (signal?.aborted) return
+        if (now.rootId === rootId) setVerified(true)
+        else setReload((n) => n + 1)
+      },
+      (error) => {
+        if (!signal?.aborted) refused(error)
+      },
+    )
+  }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reload checks again
   useEffect(() => {
     const ctl = new AbortController()
+    current.current = ctl.signal
     setPhase({ kind: 'checking' })
     setNavigated(false)
+    setVerified(false)
     loads.current = 0
-    const from = { paneId, place }
-    checkHtmlPreview(from, path, { root, reveal }, ctl.signal)
-      .then(() => htmlFrameSrc(url))
+    check(ctl.signal)
+      .then(async ({ rootId }) => ({
+        src: await htmlFrameSrc(withRootId(url, rootId)),
+        rootId,
+      }))
       .then(
-        (src) => {
-          if (!ctl.signal.aborted) setPhase({ kind: 'ready', src })
+        (ready) => {
+          if (!ctl.signal.aborted) setPhase({ kind: 'ready', ...ready })
         },
         (error) => {
-          if (ctl.signal.aborted) return
-          if (
-            error instanceof RequestError &&
-            error.status === 409 &&
-            error.root &&
-            onRootChanged
-          ) {
-            onRootChanged(error.root)
-            return
-          }
-          setPhase({ kind: 'error', error })
+          if (!ctl.signal.aborted) refused(error)
         },
       )
     return () => ctl.abort()
-  }, [url, reload, onRootChanged])
+  }, [url, root, reload, onRootChanged])
 
   const toggle = () => {
     setHtmlPreviewState(tab, file, { preview: true, scripts: !scripts })
@@ -169,9 +196,10 @@ export function HtmlPreview({
         <span className="text-fg-muted">{t('files.html.scriptsNote')}</span>
       </div>
       <div
-        className={`flex min-h-0 flex-1 flex-col border-2 ${scripts ? 'border-warning' : 'border-border'}`}
+        className={`relative flex min-h-0 flex-1 flex-col border-2 ${scripts ? 'border-warning' : 'border-border'}`}
       >
-        {phase.kind === 'checking' && (
+        {(phase.kind === 'checking' ||
+          (phase.kind === 'ready' && !navigated && !verified)) && (
           <SkeletonLines label={t('files.html.loading')} className="flex-1" />
         )}
         {phase.kind === 'error' && (
@@ -205,10 +233,11 @@ export function HtmlPreview({
             allow=""
             loading="lazy"
             title={t('files.html.frameTitle', { name })}
-            className="min-h-0 w-full flex-1 bg-white"
+            className={`min-h-0 w-full flex-1 bg-white ${verified ? '' : 'invisible absolute inset-0 h-full'}`}
             onLoad={() => {
               loads.current += 1
               if (loads.current > 1) setNavigated(true)
+              else checkLoaded(phase.rootId)
             }}
           />
         )}

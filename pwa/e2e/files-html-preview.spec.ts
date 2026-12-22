@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expect, type Page, test } from './fixtures'
@@ -21,7 +21,7 @@ const PROBE = `<!doctype html><html><head><meta charset="utf-8"><title>probe</ti
 <p id="ran">not run</p>
 <p><a id="away" href="about:blank">away</a></p>
 <script>
-const r = {}
+const r = { href: location.href }
 try { r.cookie = document.cookie } catch (e) { r.cookie = 'threw' }
 try { r.parent = parent.document ? 'read' : 'none' } catch (e) { r.parent = 'threw' }
 try { r.open = window.open('about:blank') === null ? 'null' : 'window' } catch (e) { r.open = 'threw' }
@@ -119,6 +119,13 @@ test.describe('HTML file preview', () => {
     const src = (await frameEl.getAttribute('src')) as string
     expect(src).toMatch(/\/files\/html\?/)
     expect(src).not.toContain('scripts=1')
+    // The root is named by an id, never by its path; another one is refused
+    const query = new URL(src, page.url()).searchParams
+    expect(query.get('rootId')).toMatch(/^[\w-]{22}$/)
+    expect(query.has('root')).toBe(false)
+    const moved = await page.request.get(src.replace(/rootId=[\w-]+/, 'rootId=another'))
+    expect(moved.status()).toBe(409)
+    expect(((await moved.json()) as { root: string }).root).toBe(realpathSync(repo))
     const res = await page.request.get(src)
     expect(res.status()).toBe(200)
     const csp = res.headersArray().filter((h) => h.name.toLowerCase() === 'content-security-policy')
@@ -162,6 +169,9 @@ test.describe('HTML file preview', () => {
     expect(r.parent).toBe('threw')
     expect(r.fetch).toBe('refused')
     expect(r.open).toBe('null')
+    // Its own address tells the file's path in the folder, not the folder's
+    expect(r.href).toContain('path=probe.html')
+    expect(decodeURIComponent(r.href)).not.toContain(path.basename(repo))
     // A Storage of the frame's own, where the sandbox refuses the browser's
     expect(r.storage).toBe('vw1')
     expect(page.url()).toBe(before)

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -366,5 +367,46 @@ func TestFilesHTMLPlaceEscapedSegment(t *testing.T) {
 		if want == 200 && rec.Header().Get("Content-Security-Policy") != htmlPreviewPolicy(false) {
 			t.Errorf("%s policy %v", id, rec.Header().Values("Content-Security-Policy"))
 		}
+	}
+}
+
+// The PWA's frame names the root by the opaque id the check gave, never by
+// its path, which the page shown could read from its own address.
+func TestFilesHTMLRootID(t *testing.T) {
+	fx := newFilesFixture(t)
+	writeFile(t, filepath.Join(fx.root, "a.html"), testHTML)
+	check := func(h http.Handler) string {
+		t.Helper()
+		rec := htmlGet(h, url.Values{"path": {"a.html"}, "root": {fx.root}, "check": {"1"}})
+		id, _ := decodeBody(t, rec)["rootId"].(string)
+		if rec.Code != 200 || id == "" {
+			t.Fatalf("check = %d %s", rec.Code, rec.Body)
+		}
+		return id
+	}
+	id := check(fx.h)
+	if !regexp.MustCompile(`^[A-Za-z0-9_-]{22}$`).MatchString(id) || check(fx.h) != id {
+		t.Errorf("root id = %q, then %q", id, check(fx.h))
+	}
+	if rec := htmlGet(fx.h, url.Values{"path": {"a.html"}, "rootId": {id}}); rec.Code != 200 || rec.Body.String() != testHTML {
+		t.Errorf("the check's id = %d %q", rec.Code, rec.Body)
+	}
+	// Another root, or an id of another server: 409 as for another path,
+	// before the file is read, in a check too.
+	other := rootIDs{key: []byte("another server")}
+	for _, bad := range []string{newRootIDs().of(fx.root), other.of(fx.root), "x", fx.root} {
+		for _, q := range []url.Values{{}, {"check": {"1"}}} {
+			q.Set("path", "a.html")
+			q.Set("rootId", bad)
+			rec := htmlGet(fx.h, q)
+			if body := decodeBody(t, rec); rec.Code != 409 || body["root"] != fx.root {
+				t.Errorf("rootId=%q %v = %d %v", bad, q, rec.Code, body)
+			}
+		}
+	}
+	// Two roots of one server never share an id, nor does one tell its path
+	ids := newRootIDs()
+	if ids.of("/a") == ids.of("/b") || ids.of("/a") != ids.of("/a") {
+		t.Error("ids do not tell the roots apart")
 	}
 }

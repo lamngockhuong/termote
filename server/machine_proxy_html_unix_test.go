@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"path/filepath"
 	"strconv"
@@ -46,6 +47,17 @@ func TestMachineProxyHTMLPreview(t *testing.T) {
 			hd.Get("X-Frame-Options") != "" || hd.Get("Content-Type") != "text/html; charset=utf-8" || hd.Get("X-Content-Type-Options") != "nosniff" {
 			t.Errorf("scripts=%v: %d %v %q", scripts, rec.Code, hd, rec.Body)
 		}
+	}
+	// The machine's own id for the root, checked there: the frame's URL holds
+	// no path here either, and a root that is another is still 409.
+	var check htmlCheck
+	json.Unmarshal(serve(h, apiRequest("GET", base+"page.html&check=1", "")).Body.Bytes(), &check)
+	id := check.RootID
+	if rec := serve(h, apiRequest("GET", base+"page.html&rootId="+id, "")); id == "" || rec.Code != http.StatusOK || rec.Body.String() != testHTML {
+		t.Errorf("rootId %q = %d %q", id, rec.Code, rec.Body)
+	}
+	if rec := serve(h, apiRequest("GET", base+"page.html&rootId=another", "")); rec.Code != http.StatusConflict || decodeBody(t, rec)["root"] == nil {
+		t.Errorf("another root = %d %s", rec.Code, rec.Body)
 	}
 	rec := serve(h, apiRequest("GET", base+"nope.txt&scripts=1", ""))
 	if code, key := rawCode(t, rec); code != 415 || key != "not_html" || rec.Header().Get("Content-Type") != "application/json" {

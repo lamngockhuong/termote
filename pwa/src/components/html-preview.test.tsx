@@ -26,8 +26,12 @@ const FORBIDDEN = [
   'allow-modals',
 ]
 
-// files/html?check=1 answers ok, or with the refusal given
-function stubCheck(refusal?: { status: number; code: string; size?: number }) {
+// files/html?check=1 answers ok (with the root's id, as a server that has
+// one), or with the refusal given
+function stubCheck(
+  refusal?: { status: number; code: string; size?: number },
+  rootId?: unknown,
+) {
   const fetch = vi.fn(async (url: string) =>
     refusal
       ? new Response(
@@ -41,9 +45,12 @@ function stubCheck(refusal?: { status: number; code: string; size?: number }) {
             headers: { 'Content-Type': 'application/json' },
           },
         )
-      : new Response(JSON.stringify({ root: '/r', path: url, size: 10 }), {
-          headers: { 'Content-Type': 'application/json' },
-        }),
+      : new Response(
+          JSON.stringify({ root: '/r', path: url, size: 10, rootId }),
+          {
+            headers: { 'Content-Type': 'application/json' },
+          },
+        ),
   )
   vi.stubGlobal('fetch', fetch)
   return fetch
@@ -86,10 +93,9 @@ describe('html preview utils', () => {
   it('builds the route of this server or a machine, scripts=1 only when asked', () => {
     expect(
       htmlPreviewUrl({ paneId: '%1' }, 'a b.html', {
-        root: '/r',
         v: 'h',
       }),
-    ).toBe('/api/mux/panes/%251/files/html?path=a+b.html&root=%2Fr&v=h')
+    ).toBe('/api/mux/panes/%251/files/html?path=a+b.html&v=h')
     expect(
       htmlPreviewUrl({ paneId: '%1', place: 'p1' }, 'a.html', {
         reveal: true,
@@ -202,7 +208,7 @@ describe('HtmlPreview', () => {
   })
 
   it('checks first, then frames the page without scripts', async () => {
-    const fetch = stubCheck()
+    const fetch = stubCheck(undefined, 'id-1_')
     preview()
     await waitFor(() => expect(frame()).not.toBeNull())
     const f = frame() as HTMLIFrameElement
@@ -211,7 +217,7 @@ describe('HtmlPreview', () => {
       expect.objectContaining({ cache: 'no-store' }),
     )
     expect(f.getAttribute('src')).toBe(
-      '/api/mux/panes/%251/files/html?path=site%2Findex.html&root=%2Fr&v=h1',
+      '/api/mux/panes/%251/files/html?path=site%2Findex.html&v=h1&rootId=id-1_',
     )
     expect(f.getAttribute('sandbox')).toBe('')
     expect(f.getAttribute('referrerpolicy')).toBe('no-referrer')
@@ -225,6 +231,84 @@ describe('HtmlPreview', () => {
     expect(
       screen.getByText(/they can send this file's content elsewhere/),
     ).toBeInTheDocument()
+  })
+
+  it.each([
+    ['none', undefined],
+    ['one that is no text', 7],
+    ['an empty one', ''],
+  ])(
+    'frames a server that gives no root id (%s) without the root',
+    async (_, id) => {
+      // A machine of an older version: its check still compares the root
+      const fetch = stubCheck(undefined, id)
+      preview()
+      await waitFor(() => expect(frame()).not.toBeNull())
+      expect(fetch.mock.calls[0][0]).toContain('root=%2Fr')
+      expect(frame()?.getAttribute('src')).toBe(
+        '/api/mux/panes/%251/files/html?path=site%2Findex.html&v=h1',
+      )
+    },
+  )
+
+  it("never puts the root's path in the frame's address, the desktop app's included", async () => {
+    vi.stubEnv('MODE', 'desktop')
+    const asked: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/desktop/html-frame') asked.push(String(init?.body))
+        return new Response(
+          JSON.stringify(
+            url === '/desktop/html-frame'
+              ? { key: 'k1' }
+              : { root: '/r', path: 'a', size: 1, rootId: 'id-1_' },
+          ),
+        )
+      }),
+    )
+    preview()
+    await waitFor(() => expect(frame()).not.toBeNull())
+    expect(frame()?.getAttribute('src')).toBe('/desktop/html-frame?key=k1')
+    expect(JSON.parse(asked[0]).url).toBe(
+      '/api/mux/panes/%251/files/html?path=site%2Findex.html&v=h1&rootId=id-1_',
+    )
+  })
+
+  it('asks for a file shown after the warning as revealed, in the check and the frame', async () => {
+    const fetch = stubCheck()
+    render(
+      <HtmlPreview
+        target={{ paneId: '%1' }}
+        path="secrets.html"
+        reveal
+        tab="%1\u0000t1"
+      />,
+    )
+    await waitFor(() => expect(frame()).not.toBeNull())
+    expect(fetch.mock.calls[0][0]).toBe(
+      '/api/mux/panes/%251/files/html?path=secrets.html&reveal=1&check=1',
+    )
+    expect(frame()?.getAttribute('src')).toContain('&reveal=1')
+  })
+
+  it('checks and frames again once the root shown is another', async () => {
+    const fetch = stubCheck(undefined, 'id-1_')
+    const at = (root: string) => (
+      <HtmlPreview
+        target={{ paneId: '%1' }}
+        root={root}
+        path="a.html"
+        reveal={false}
+        tab="%1\u0000t1"
+      />
+    )
+    const { rerender } = render(at('/r'))
+    await waitFor(() => expect(frame()).not.toBeNull())
+    rerender(at('/other'))
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+    expect(fetch.mock.calls[1][0]).toContain('root=%2Fother')
+    await waitFor(() => expect(frame()).not.toBeNull())
   })
 
   it('runs scripts in this tab only, in a new frame', async () => {
@@ -399,5 +483,125 @@ describe('HtmlPreview', () => {
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Reload' }))
     await waitFor(() => expect(frame()).not.toBeNull())
+  })
+})
+
+describe('the check after the frame loaded', () => {
+  type Answer = { rootId?: string } | { status: number; root?: string }
+  // One answer per check, in order; the last one stays
+  const answers = (...list: Answer[]) => {
+    const fetch = vi.fn(async (_url: string) => {
+      const a = list.length > 1 ? (list.shift() as Answer) : list[0]
+      const status = 'status' in a ? a.status : 200
+      return new Response(JSON.stringify({ error: 'x', ...a }), {
+        status,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    })
+    vi.stubGlobal('fetch', fetch)
+    return fetch
+  }
+  const show = (onRootChanged?: (root: string) => void) =>
+    render(
+      <HtmlPreview
+        target={{ paneId: '%1' }}
+        root="/r"
+        path="a.html"
+        reveal={false}
+        tab={'%1\u0000t1'}
+        onRootChanged={onRootChanged}
+      />,
+    )
+  const load = async () => {
+    await waitFor(() => expect(frame()).not.toBeNull())
+    await act(async () => {
+      fireEvent.load(frame() as HTMLIFrameElement)
+    })
+  }
+
+  it('tells of a folder that changed before the frame loaded', async () => {
+    const changed = vi.fn()
+    const fetch = answers({}, { status: 409, root: '/other' })
+    show(changed)
+    await load()
+    await waitFor(() => expect(changed).toHaveBeenCalledWith('/other'))
+    expect(fetch.mock.calls[1][0]).toBe(fetch.mock.calls[0][0])
+    expect(fetch.mock.calls[1][0]).toContain('root=%2Fr')
+  })
+
+  it('takes the page away when nobody hears of the change', async () => {
+    answers({ rootId: 'a' }, { status: 409, root: '/other' })
+    show()
+    await load()
+    await waitFor(() => expect(frame()).toBeNull())
+  })
+
+  it.each([
+    ['another id (started again)', 'b'],
+    ['none (an older version now)', undefined],
+  ])('frames the page again when the server gives %s', async (_, next) => {
+    const fetch = answers({ rootId: 'a' }, { rootId: next })
+    show()
+    await waitFor(() => expect(frame()?.src).toContain('rootId=a'))
+    await load()
+    await waitFor(() => expect(frame()?.src).not.toContain('rootId=a'))
+    if (next) expect(frame()?.src).toContain(`rootId=${next}`)
+    await load()
+    // Two for each frame: nothing more once the id holds
+    expect(fetch).toHaveBeenCalledTimes(4)
+  })
+
+  it('hides the page until that check answers', async () => {
+    let answer = (_: Response) => {}
+    const ok = () =>
+      new Response(JSON.stringify({ rootId: 'a' }), {
+        headers: { 'Content-Type': 'application/json' },
+      })
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(ok())
+      .mockReturnValueOnce(
+        new Promise<Response>((r) => {
+          answer = r
+        }),
+      )
+    vi.stubGlobal('fetch', fetch)
+    show()
+    await waitFor(() => expect(frame()).not.toBeNull())
+    const shown = frame()
+    expect(shown).toHaveClass('invisible')
+    await load()
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(frame()).toHaveClass('invisible')
+    expect(screen.getByText('Loading the preview')).toBeInTheDocument()
+    await act(async () => answer(ok()))
+    // The same frame, not loaded again
+    expect(frame()).toBe(shown)
+    expect(frame()).not.toHaveClass('invisible')
+    expect(screen.queryByText('Loading the preview')).toBeNull()
+  })
+
+  it.each([429, 409, 500])(
+    'never shows the page when that check fails (%i, no folder named)',
+    async (refusal) => {
+      const changed = vi.fn()
+      answers({ rootId: 'a' }, { status: refusal })
+      show(changed)
+      await load()
+      await waitFor(() => expect(frame()).toBeNull())
+      expect(screen.getAllByRole('status')).toHaveLength(2)
+      expect(changed).not.toHaveBeenCalled()
+    },
+  )
+
+  it('hears nothing once the preview is gone', async () => {
+    const changed = vi.fn()
+    answers({ rootId: 'a' }, { status: 409, root: '/other' })
+    const { unmount } = show(changed)
+    await waitFor(() => expect(frame()).not.toBeNull())
+    fireEvent.load(frame() as HTMLIFrameElement)
+    unmount()
+    await act(async () => {})
+    expect(changed).not.toHaveBeenCalled()
   })
 })
