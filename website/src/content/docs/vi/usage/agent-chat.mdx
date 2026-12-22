@@ -513,17 +513,22 @@ khởi động agent đó trong pane, kèm luôn tin nhắn ấy.
   file, nên nội dung tin không bao giờ được gõ vào shell. Chỉ thêm được chế độ quyền và các tham số bổ sung đặt
   trong ứng dụng desktop (xem bên dưới).
 - Chip thứ hai chọn chế độ quyền cho lần khởi động này, mặc định lấy theo agent trong **Cài đặt → Quyền**:
-  Claude Code có **Mặc định**, **Lập kế hoạch**, **Tự chấp nhận sửa file**, **Tự động** hoặc **Bỏ qua mọi
+  Claude Code có **Hỏi trước**, **Lập kế hoạch**, **Tự chấp nhận sửa file**, **Tự động** hoặc **Bỏ qua mọi
   quyền** (`--permission-mode`, `--dangerously-skip-permissions`), Codex có **Mặc định**, **Chỉ đọc**,
   **Ghi trong workspace** hoặc **Bỏ qua mọi quyền** (`-s`, `-a`, `--dangerously-bypass-approvals-and-sandbox`),
-  OpenCode có **Mặc định** hoặc **Tự duyệt** (`--auto`). Các chế độ cho agent tự làm mà không hỏi bạn được
+  OpenCode có **Mặc định** hoặc **Tự duyệt** (`--auto`). **Hỏi trước** khởi động Claude Code ở chế độ thủ công
+  (`--permission-mode manual`, cần Claude Code 2.1.200 trở lên): Claude Code hỏi bạn trước mỗi lần sửa file
+  hay chạy lệnh, kể cả khi tài khoản của bạn đặt chế độ tự động làm mặc định. **Mặc định** của Codex và
+  OpenCode không thêm tham số nào: hai agent này khởi động theo mặc định trong cấu hình riêng của chúng, và
+  cấu hình đó có thể cho chúng tự làm mà không hỏi. Các chế độ cho agent tự làm mà không hỏi bạn được
   đánh dấu bằng hình chiếc khiên; chỉ bạn chọn được chúng, trong trình duyệt đã đăng nhập hoặc ứng dụng
   desktop, không bao giờ qua `termote agents start` (lệnh này chỉ nhận `default`, `plan` và `read-only`).
   Khởi động ở chế độ **Bỏ qua mọi quyền** thì Claude Code hiện cảnh báo của chính nó trước, và bạn trả lời
   trong chế độ xem Chat như một câu hỏi tin cậy; Claude Code từ chối chế độ này khi chạy bằng root. Server hoặc
   máy quá cũ, chưa hiểu chế độ, không hiện chip chế độ và luôn khởi động agent ở chế độ mặc định, dù Cài đặt
-  đang chọn chế độ nào. Khi đăng nhập không cần mật khẩu (`--no-auth`), chỉ có Mặc định (không thêm tham số
-  nào, tức chế độ mặc định agent tự cấu hình) và các chế độ vẫn hỏi bạn (Lập kế hoạch, Chỉ đọc).
+  đang chọn chế độ nào; máy chạy Termote cũ hơn 2.50.0 khởi động **Hỏi trước** của Claude Code mà không thêm
+  tham số, tức theo mặc định tài khoản của bạn đặt. Khi đăng nhập không cần mật khẩu (`--no-auth`), chỉ có Hỏi
+  trước, Mặc định và các chế độ vẫn hỏi bạn (Lập kế hoạch, Chỉ đọc).
 - Trong ứng dụng desktop, **Cài đặt → Khởi động agent → Tham số bổ sung khi khởi động agent** thêm tham số, chẳng hạn
   `--model=opus` (giá trị luôn viết liền với tham số của nó, sau dấu `=`). Các tham số này dùng cho mọi lần khởi
   động và tiếp tục phiên từ trình duyệt hay ứng dụng, nhưng không bao giờ dùng khi chạy từ CLI hay khi gửi
