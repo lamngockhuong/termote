@@ -737,6 +737,9 @@ Run on tmux (Linux/macOS), psmux (Windows) and Herdr (`herdr integration install
 ### Mobile (iPhone Safari PWA, Android Chrome)
 
 - [ ] The on-screen keyboard does not cover the composer
+- [ ] iPhone Safari in landscape: typing in the composer and in the terminal, the field stays in sight
+      above the keyboard and the app never collapses or jumps, though the keyboard is taller than the page;
+      both right after turning the phone (toolbars folded) and once Safari's toolbars are back
 - [ ] The conversation scrolls smoothly; buttons are easy to hit
 
 ### Codex
