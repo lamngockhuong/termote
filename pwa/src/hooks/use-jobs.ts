@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
-import { apiBase, currentMachine } from '../utils/api-base'
+import { apiBase } from '../utils/api-base'
 import { visibleAsks } from '../utils/jobs'
+import { olderMachine } from '../utils/machine-version'
 import { type Orchestration, orchestratorsByPane } from '../utils/orchestrators'
 import { followOverview } from './use-agent-overview'
 import {
@@ -225,21 +226,6 @@ async function readJobs(): Promise<void> {
       (err.status === 404 || err.code === 'jobs_unavailable')
     set({ error: true, unavailable, outdated })
   }
-}
-
-// A 404 without a code from the machine open in this page: a Termote from
-// before the route, whose catch-all answers so. Every ledger route answers
-// a coded error, and this server refuses a route it does not forward with
-// machine_route_forbidden, so only an older machine gives this one. On
-// this server the same answer is an older Termote too, but the page then
-// comes from it and has no Plan to explain.
-function olderMachine(err: unknown): boolean {
-  return (
-    currentMachine() !== '' &&
-    err instanceof RequestError &&
-    err.status === 404 &&
-    !err.code
-  )
 }
 
 // Reads the asks again. A server without them (404, an older Termote) or
@@ -588,11 +574,21 @@ export function revokeJobGrant(job: Job, grantId: string): Promise<Job> {
 
 // Approves job's run as the user read it, or has Termote try its start
 // again after it gave up. Throws RequestError.
-export function runJob(job: Job, op: 'approve' | 'retry'): Promise<Job> {
-  return write(() =>
-    saved(jobRunAction(job.id, op, job.updated, job.runView?.digest ?? '')),
-  )
+// A call without an answer may have gone through: the jobs are read again.
+export async function runJob(job: Job, op: 'approve' | 'retry'): Promise<Job> {
+  try {
+    return await write(() =>
+      saved(jobRunAction(job.id, op, job.updated, job.runView?.digest ?? '')),
+    )
+  } catch (err) {
+    if (unanswered(err)) await reloadJobs()
+    throw err
+  }
 }
+
+// Whether err leaves open that the write went through
+export const unanswered = (err: unknown) =>
+  !(err instanceof RequestError) || err.code === 'machine_maybe_sent'
 
 // Runs the cleanup of job the orchestrator asked for, its ignored .env
 // files deleted and its other idle tabs closed with the worktree. A refusal

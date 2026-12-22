@@ -91,11 +91,22 @@ orchestrator asked you: add, change and remove jobs there, and answer a question
 [grant](/usage/orchestrator/#grants-for-permission-dialogs) for a permission dialog of a machine's job, and
 the confirm of its `.env` files when the job is cleaned up, are given here too, from a browser signed in
 here with the password or a paired device with full access: a machine run with `--web=false` has no page of
-its own. A view-only device, an agent and Basic auth never give one. When the machine runs a Termote too
+its own. From such a browser you also approve the
+[run](/usage/orchestrator/#start-jobs-on-their-own) of a machine's job and set that machine's
+**Settings → Automation**; turning it on asks first, by the machine's name. A view-only device, an agent and
+Basic auth never do any of these, nor does a browser of a Termote that runs without sign-in. A machine
+whose Termote is too old for it shows a notice to update it. When the machine runs a Termote too
 old to keep jobs or questions, the Plan tab says to run `termote update` there.
 
 An [orchestrator](/usage/orchestrator/#agents-on-your-machines) on this computer can drive the agents of
 your machines too, with `termote agents --machine <machine>`; a machine never drives this computer.
+
+Removing a machine does not stop it: its agents go on, and with Automation on it keeps starting the jobs
+you approved. Turn Automation off first, with the machine open, or run `termote agents automation off` on that
+computer. A start already under way goes on, as do running agents until you stop them, so look at that
+machine's Plan tab before you remove it. That computer's log says who approved a run or changed Automation, as
+this Termote told it (that computer cannot check who it was), as `machine:<instance id>/password` or `machine:<instance id>/device:<id>`: run
+`termote status` here for this Termote's instance id and `termote devices` for the device.
 
 [Plan limits](/usage/overview/#plan-limits) (in Settings and the chip), the token totals of the
 Overview and a repository's [worktree setup](/usage/sessions/#setup-and-teardown) are the open

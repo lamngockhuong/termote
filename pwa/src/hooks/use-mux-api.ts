@@ -222,6 +222,10 @@ export interface MuxSnapshot {
     // and changed from a browser that may give a grant: a full client on a
     // backend with worktrees.
     worktreeSetup?: boolean
+    // A machine's, read through this server: it takes a run's approval and
+    // the dispatcher's settings from a browser signed in here. Absent from
+    // an older machine, and always from this server's own caps.
+    bridgeRuns?: boolean
   }
   groups: MuxGroup[]
   // The server's time when it answered (RFC 3339), for the client's clock
@@ -2002,6 +2006,8 @@ export interface RequestErrorDetails {
   problems?: SetupProblem[]
   // agent/message 409 input_has_draft: the text the terminal's box holds
   draft?: string
+  // dispatch 409 dispatch_changed: the settings as they are now
+  settings?: DispatchSettings
   // asks/{id}/answer 409 review_files_changed: the files of the review
   // that changed since it was asked
   files?: string[]
@@ -2030,6 +2036,7 @@ export class RequestError extends Error implements RequestErrorDetails {
   readonly current?: WorktreeSetupView | null
   readonly problems?: SetupProblem[]
   readonly draft?: string
+  readonly settings?: DispatchSettings
   readonly files?: string[]
 
   constructor(
@@ -2086,6 +2093,7 @@ export async function requestError(
           : undefined,
       problems: setupProblems(body.problems),
       draft: typeof body.draft === 'string' ? body.draft : undefined,
+      settings: body.code === 'dispatch_changed' ? body.settings : undefined,
       files: Array.isArray(body.files)
         ? body.files.filter((f: unknown) => typeof f === 'string')
         : undefined,
@@ -4956,8 +4964,8 @@ export async function confirmFinishEnv(
 export const FINISH_REQUEST_TIMEOUT_MS = 120_000
 
 // The user's approval of job id's run as read (digest), or a start again
-// after Termote gave up (retry). Always this server's own: no machine takes
-// another's approval. Throws RequestError (run_changed, run_user_only,
+// after Termote gave up (retry), on the server the page works on. Throws
+// RequestError (run_changed, run_user_only,
 // run_unsupported, run_prompt, run_no_repo, run_remote, run_bound,
 // run_none, job_conflict).
 export async function jobRunAction(
@@ -4968,32 +4976,34 @@ export async function jobRunAction(
 ): Promise<Job> {
   return (
     await jobRequest(
-      `${LOCAL_API}/jobs/${encodeURIComponent(id)}/run/${op}`,
+      `${apiBase()}/jobs/${encodeURIComponent(id)}/run/${op}`,
       'POST',
       op === 'approve' ? { updated, digest } : { updated },
     )
   ).job
 }
 
-// The dispatcher's settings and gate (this server's own). Throws
-// RequestError (jobs_unavailable).
+// The dispatcher's settings and gate, of the server the page works on.
+// Throws RequestError (jobs_unavailable).
 export async function fetchDispatch(): Promise<DispatchState> {
-  const res = await fetch(`${LOCAL_API}/dispatch`, {
+  const res = await fetch(`${apiBase()}/dispatch`, {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
   if (!res.ok) throw await requestError(res)
   return (await res.json()) as DispatchState
 }
 
-// Saves the dispatcher's settings: a browser signed in to this server only.
-// Throws RequestError (dispatch_invalid, run_user_only).
+// Saves the dispatcher's settings: a signed-in browser only. was: the
+// settings the user saw; others since are kept and told (dispatch_changed).
+// Throws RequestError (dispatch_invalid, dispatch_changed, run_user_only).
 export async function saveDispatch(
   settings: DispatchSettings,
+  was: DispatchSettings,
 ): Promise<DispatchState> {
-  const res = await fetch(`${LOCAL_API}/dispatch`, {
+  const res = await fetch(`${apiBase()}/dispatch`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(settings),
+    body: JSON.stringify({ ...settings, was }),
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
   if (!res.ok) throw await requestError(res)

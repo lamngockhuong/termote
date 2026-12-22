@@ -193,6 +193,76 @@ func TestBridgeOriginAuthHeader(t *testing.T) {
 	}
 }
 
+// Who asked on the other Termote is kept only when well formed, from a full
+// role, and in agreement with how it signed in there; anything else is
+// "machine" in the audit log, never an error.
+func TestBridgeOriginByHeader(t *testing.T) {
+	const inst, dev = "0123456789abcdef", "fedcba9876543210"
+	var got authInfo
+	h := bridgeAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got, _ = authFrom(r.Context())
+	}), http.NotFoundHandler())
+	for _, c := range []struct{ role, origin, by, want string }{
+		{"full", "password", inst + "/password", "machine:" + inst + "/password"},
+		{"full", "device", inst + "/device:" + dev, "machine:" + inst + "/device:" + dev},
+		{"full", "socket", inst + "/cli", "machine:" + inst + "/cli"},
+		// An older Termote names nobody
+		{"full", "password", "", "machine"},
+		// Not what the origin says
+		{"full", "socket", inst + "/password", "machine"},
+		{"full", "socket", inst + "/device:" + dev, "machine"},
+		{"full", "password", inst + "/device:" + dev, "machine"},
+		{"full", "device", inst + "/password", "machine"},
+		{"full", "none", inst + "/password", "machine"},
+		{"full", "basic", inst + "/password", "machine"},
+		{"full", "", inst + "/password", "machine"},
+		// A view role
+		{"view", "device", inst + "/device:" + dev, "machine"},
+		// Malformed
+		{"full", "password", "password", "machine"},
+		{"full", "password", "x/password", "machine"},
+		{"full", "password", inst + "/password/x", "machine"},
+		{"full", "password", inst + "/password\n", "machine"},
+		{"full", "device", inst + "/device:", "machine"},
+		{"full", "device", inst + "/" + dev, "machine"},
+		{"full", "device", inst + "/device:" + dev + "0", "machine"},
+	} {
+		req := onBridge(apiRequest("GET", "/api/mux/snapshot", ""))
+		req.Header.Set(bridgeRoleHeader, c.role)
+		req.Header.Set(bridgeOriginAuthHeader, c.origin)
+		req.Header.Set(bridgeOriginByHeader, c.by)
+		if rec := serve(h, req); rec.Code != http.StatusOK || auditBy(got) != c.want {
+			t.Errorf("%+v: %d, by %q", c, rec.Code, auditBy(got))
+		}
+	}
+	// Named on the bridge only
+	req := apiRequest("GET", "/api/mux/snapshot", "")
+	req.Header.Set(bridgeOriginByHeader, inst+"/password")
+	got = authInfo{}
+	serve(bridgeAuth(http.NotFoundHandler(), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got, _ = authFrom(r.Context()) })), req)
+	if got.OriginBy != "" {
+		t.Errorf("read off the bridge: %+v", got)
+	}
+}
+
+func TestBridgeOriginBy(t *testing.T) {
+	const inst = "0123456789abcdef"
+	a := authInfo{Kind: authDevice, DeviceID: "fedcba9876543210"}
+	for _, c := range []struct{ inst, origin, want string }{
+		{inst, "password", inst + "/password"},
+		{inst, "device", inst + "/device:fedcba9876543210"},
+		{inst, "socket", inst + "/cli"},
+		{inst, "none", ""},
+		{inst, "basic", ""},
+		{inst, "", ""},
+		{"", "password", ""},
+	} {
+		if got := bridgeOriginBy(c.inst, a, c.origin); got != c.want {
+			t.Errorf("%+v = %q", c, got)
+		}
+	}
+}
+
 // Only a connection the bridge's listener accepted is marked as the bridge,
 // and never as the CLI's local socket.
 func TestBridgeConnContext(t *testing.T) {
@@ -263,13 +333,17 @@ func TestMachineForbidden(t *testing.T) {
 		"/api/mux/jobs/abc/finishx":    false,
 		"/api/mux/jobs/abc/ci":         false,
 		"/api/mux/jobs/abc/event":      false,
-		// A run's approval and retry and the dispatcher's settings are this
-		// machine's browsers' only.
+		// A run's approval and retry are a signed-in browser's; the
+		// dispatcher's settings decide by method (canGrant for a change),
+		// and turning it off here is the local socket's.
 		"/api/mux/jobs/abc/run/approve": true,
 		"/api/mux/jobs/abc/run/retry":   true,
 		"/api/mux/jobs/abc/run":         true,
 		"/api/mux/jobs/abc/runner":      false,
-		"/api/mux/dispatch":             true,
+		"/api/mux/jobs/abc/run/x":       true,
+		"/api/mux/dispatch":             false,
+		"/api/mux/dispatch/off":         true,
+		"/api/mux/dispatch/x":           true,
 		"/api/mux/dispatched":           false,
 		// So are the schedules
 		"/api/mux/schedules":              true,
@@ -292,7 +366,9 @@ func TestMachineForbidden(t *testing.T) {
 }
 
 // A finish passes only from the other Termote's CLI with a full role; the
-// grants and a finish's confirm only from a full browser signed in there.
+// grants, a finish's confirm and a run's approval and retry only from a full
+// browser signed in there. The dispatcher's settings are reached by all: its
+// handler decides.
 func TestMachineForbiddenJobRoutesByOrigin(t *testing.T) {
 	for _, c := range []struct {
 		role, origin        string
@@ -310,12 +386,17 @@ func TestMachineForbiddenJobRoutesByOrigin(t *testing.T) {
 	} {
 		a := authInfo{Kind: authMachine, Role: role(c.role), OriginAuth: c.origin}
 		for p, want := range map[string]bool{
-			"/api/mux/jobs/abc/finish":     c.finish,
-			"/api/mux/jobs/abc/grants":     c.grants,
-			"/api/mux/jobs/abc/grants/g1":  c.grants,
-			"/api/mux/jobs/abc/finish/env": c.env,
-			"/api/mux/devices":             false,
-			loginPath:                      false,
+			"/api/mux/jobs/abc/finish":      c.finish,
+			"/api/mux/jobs/abc/grants":      c.grants,
+			"/api/mux/jobs/abc/grants/g1":   c.grants,
+			"/api/mux/jobs/abc/finish/env":  c.env,
+			"/api/mux/jobs/abc/run/approve": c.grants,
+			"/api/mux/jobs/abc/run/retry":   c.grants,
+			"/api/mux/jobs/abc/run/x":       false,
+			"/api/mux/dispatch":             true,
+			"/api/mux/dispatch/off":         false,
+			"/api/mux/devices":              false,
+			loginPath:                       false,
 		} {
 			if got := !machineForbidden(p, a); got != want {
 				t.Errorf("%s %q: %s reached = %v", c.role, c.origin, p, got)
@@ -329,21 +410,28 @@ func TestBridgeAuthForbidsByOrigin(t *testing.T) {
 	reached := false
 	h := bridgeAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { reached = true }), http.NotFoundHandler())
 	for _, c := range []struct {
-		role, origin string
-		want         int
+		role, origin    string
+		finish, approve int
 	}{
-		{"full", "socket", http.StatusOK},
-		{"view", "socket", http.StatusForbidden},
-		{"full", "password", http.StatusForbidden},
-		{"", "socket", http.StatusForbidden},
+		{"full", "socket", http.StatusOK, http.StatusForbidden},
+		{"view", "socket", http.StatusForbidden, http.StatusForbidden},
+		{"full", "password", http.StatusForbidden, http.StatusOK},
+		{"full", "device", http.StatusForbidden, http.StatusOK},
+		{"view", "device", http.StatusForbidden, http.StatusForbidden},
+		{"full", "none", http.StatusForbidden, http.StatusForbidden},
+		{"full", "basic", http.StatusForbidden, http.StatusForbidden},
+		{"full", "", http.StatusForbidden, http.StatusForbidden},
+		{"", "socket", http.StatusForbidden, http.StatusForbidden},
 	} {
-		reached = false
-		req := onBridge(apiRequest(http.MethodPost, "/api/mux/jobs/abc/finish", "{}"))
-		req.Header.Set(bridgeRoleHeader, c.role)
-		req.Header.Set(bridgeOriginAuthHeader, c.origin)
-		rec := serve(h, req)
-		if got := map[bool]int{true: http.StatusOK, false: rec.Code}[reached]; got != c.want {
-			t.Errorf("%q %q: %d %s", c.role, c.origin, rec.Code, rec.Body)
+		for path, want := range map[string]int{"finish": c.finish, "run/approve": c.approve, "run/retry": c.approve} {
+			reached = false
+			req := onBridge(apiRequest(http.MethodPost, "/api/mux/jobs/abc/"+path, "{}"))
+			req.Header.Set(bridgeRoleHeader, c.role)
+			req.Header.Set(bridgeOriginAuthHeader, c.origin)
+			rec := serve(h, req)
+			if got := map[bool]int{true: http.StatusOK, false: rec.Code}[reached]; got != want {
+				t.Errorf("%q %q %s: %d %s", c.role, c.origin, path, rec.Code, rec.Body)
+			}
 		}
 	}
 }

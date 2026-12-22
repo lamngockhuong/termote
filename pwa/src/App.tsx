@@ -99,6 +99,10 @@ import {
 import { WorktreeSetupDiffDialog } from './components/worktree-setup-diff-dialog'
 import { WorktreeSetupProposalBar } from './components/worktree-setup-proposal-bar'
 import { setupRunText, setupRunTone } from './components/worktree-setup-status'
+import {
+  type OpenMachine,
+  OpenMachineContext,
+} from './contexts/open-machine-context'
 import { useTheme } from './contexts/theme-context'
 import {
   openBannerNotice,
@@ -2900,6 +2904,13 @@ export default function App({
   // there (the machine builds the line from its install). A full client
   // where the machine's backend runs tasks; never the desktop app's updater.
   const machineLabel = openMachine?.label || currentMachine()
+  // Read far below, by the overview's jobs and Settings
+  const openMachineInfo: OpenMachine = {
+    caps: mux.caps,
+    capsLoaded,
+    label: machineLabel,
+    openUpdates: () => openSettings('about'),
+  }
   const runMachineUpdate =
     !readOnly && currentMachine() && canTask
       ? async (): Promise<string | undefined> => {
@@ -3614,29 +3625,31 @@ export default function App({
                 the terminal */}
               {overviewOpen && (
                 <div className="absolute inset-0 z-20">
-                  <OverviewScreen
-                    sessions={sessions}
-                    groups={groups}
-                    hiddenGroupIds={shownIds}
-                    groupNoun={groupNoun}
-                    ready={sessionsLoaded}
-                    pollInterval={settings.pollInterval * 1000}
-                    clockOffset={clockOffset}
-                    // psmux reports itself as tmux
-                    activePaneOnly={mux.backend === 'tmux'}
-                    opensChat={overviewOpensChat}
-                    canAnswer={overviewCanAnswer}
-                    readOnly={readOnly}
-                    stuckMinutes={settings.stuckMinutes}
-                    onOpen={openFromOverview}
-                    onClose={closeOverview}
-                    onStartAgent={
-                      !readOnly && chatOffered ? startFromOverview : undefined
-                    }
-                    focusPane={overviewFocus}
-                    planOwner={overviewPlanOwner}
-                    notify={notify}
-                  />
+                  <OpenMachineContext value={openMachineInfo}>
+                    <OverviewScreen
+                      sessions={sessions}
+                      groups={groups}
+                      hiddenGroupIds={shownIds}
+                      groupNoun={groupNoun}
+                      ready={sessionsLoaded}
+                      pollInterval={settings.pollInterval * 1000}
+                      clockOffset={clockOffset}
+                      // psmux reports itself as tmux
+                      activePaneOnly={mux.backend === 'tmux'}
+                      opensChat={overviewOpensChat}
+                      canAnswer={overviewCanAnswer}
+                      readOnly={readOnly}
+                      stuckMinutes={settings.stuckMinutes}
+                      onOpen={openFromOverview}
+                      onClose={closeOverview}
+                      onStartAgent={
+                        !readOnly && chatOffered ? startFromOverview : undefined
+                      }
+                      focusPane={overviewFocus}
+                      planOwner={overviewPlanOwner}
+                      notify={notify}
+                    />
+                  </OpenMachineContext>
                 </div>
               )}
             </div>
@@ -3864,62 +3877,64 @@ export default function App({
         onOpenShortcutSettings={desktop ? openShortcutSettings : undefined}
         initialTab={helpTab}
       />
-      <SettingsModal
-        isOpen={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        initialGroup={settingsGroup}
-        settings={settings}
-        onUpdateSetting={updateSetting}
-        machine={currentMachine() && (openMachine?.label || currentMachine())}
-        tmuxBufferSupported={copyModeSupported}
-        pasteBufferLabel={
-          mux.backend === 'tmux'
-            ? t('shell.buffer.tmux')
-            : t('shell.buffer.session')
-        }
-        driveSizeSupported={!!mux.caps.driveSize && !readOnly}
-        layoutViewSupported={panesOneByOne && !readOnly && !isMobile}
-        hcRestoreScreen={mux.backend === 'hc' && !readOnly}
-        hcLayoutSource={mux.backend === 'hc' && !readOnly}
-        onHcLayoutSourceChange={() => void refreshSessions()}
-        pushAvailable={!!mux.caps.push}
-        // This server's own destination: on a machine its caps are the
-        // machine's, so the rows read this server's route and hide when
-        // it has none.
-        alertWebhook={currentMachine() ? true : !!mux.caps.alertWebhook}
-        readOnly={readOnly}
-        devices={!!mux.caps.devices && !readOnly}
-        signins={!!mux.caps.signins && !readOnly}
-        templates={!!mux.caps.templates}
-        tasks={!!mux.caps.tasks}
-        userTasks={!!mux.caps.userTasks}
-        agentStartModes={agentModesOf(mux.caps)}
-        shortcuts={desktop ? commands : undefined}
-        onLogout={handleLogout}
-        onLogoutClear={mux.caps.auth ? handleLogoutClear : undefined}
-        onEnableNotify={push.enable}
-        onDisableNotify={push.disable}
-        onShowWelcome={focus ? undefined : showWelcome}
-        onStartTour={focus ? undefined : startTour}
-        updates={{
-          server: appUpdate.server,
-          stale: appUpdate.stale,
-          reloading: appUpdate.reloading,
-          onReload: () => reloadToNewVersion(),
-          onRunUpdate: runUpdate,
-          runInApp: updateInApp,
-          onUpdateApp:
-            !readOnly && !currentMachine() && desktopApp?.canUpdate
-              ? askDesktopUpdate
+      <OpenMachineContext value={openMachineInfo}>
+        <SettingsModal
+          isOpen={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          initialGroup={settingsGroup}
+          settings={settings}
+          onUpdateSetting={updateSetting}
+          machine={machineLabel}
+          tmuxBufferSupported={copyModeSupported}
+          pasteBufferLabel={
+            mux.backend === 'tmux'
+              ? t('shell.buffer.tmux')
+              : t('shell.buffer.session')
+          }
+          driveSizeSupported={!!mux.caps.driveSize && !readOnly}
+          layoutViewSupported={panesOneByOne && !readOnly && !isMobile}
+          hcRestoreScreen={mux.backend === 'hc' && !readOnly}
+          hcLayoutSource={mux.backend === 'hc' && !readOnly}
+          onHcLayoutSourceChange={() => void refreshSessions()}
+          pushAvailable={!!mux.caps.push}
+          // This server's own destination: on a machine its caps are the
+          // machine's, so the rows read this server's route and hide when
+          // it has none.
+          alertWebhook={currentMachine() ? true : !!mux.caps.alertWebhook}
+          readOnly={readOnly}
+          devices={!!mux.caps.devices && !readOnly}
+          signins={!!mux.caps.signins && !readOnly}
+          templates={!!mux.caps.templates}
+          tasks={!!mux.caps.tasks}
+          userTasks={!!mux.caps.userTasks}
+          agentStartModes={agentModesOf(mux.caps)}
+          shortcuts={desktop ? commands : undefined}
+          onLogout={handleLogout}
+          onLogoutClear={mux.caps.auth ? handleLogoutClear : undefined}
+          onEnableNotify={push.enable}
+          onDisableNotify={push.disable}
+          onShowWelcome={focus ? undefined : showWelcome}
+          onStartTour={focus ? undefined : startTour}
+          updates={{
+            server: appUpdate.server,
+            stale: appUpdate.stale,
+            reloading: appUpdate.reloading,
+            onReload: () => reloadToNewVersion(),
+            onRunUpdate: runUpdate,
+            runInApp: updateInApp,
+            onUpdateApp:
+              !readOnly && !currentMachine() && desktopApp?.canUpdate
+                ? askDesktopUpdate
+                : undefined,
+            backend: backendUpdate,
+            machine: currentMachine()
+              ? { label: machineLabel, onRun: runMachineUpdate }
               : undefined,
-          backend: backendUpdate,
-          machine: currentMachine()
-            ? { label: machineLabel, onRun: runMachineUpdate }
-            : undefined,
-        }}
-        onClearHistory={clearHistory}
-        historyCount={history.length}
-      />
+          }}
+          onClearHistory={clearHistory}
+          historyCount={history.length}
+        />
+      </OpenMachineContext>
       {desktop && paletteMode && (
         <LazyBoundary
           onRetry={CommandPalette.retry}

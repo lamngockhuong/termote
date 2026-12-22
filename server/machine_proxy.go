@@ -44,8 +44,10 @@ func machineRest(p string) string {
 // job ledger the list, one job, its ci route, and what the machine takes
 // from this server's orchestrator (termote agents --machine) or browser
 // only (machineForbidden there): a job's history and its finish, the CLI's;
-// its grants and a finish's confirm, a signed-in browser's. Never this
-// server's index of those jobs (remote-jobs). Of the orchestrator's
+// its grants, a finish's confirm and its run's approval and retry, a
+// signed-in browser's. Never this server's index of those jobs (remote-jobs).
+// The dispatcher's settings, never turning it off without a browser
+// (dispatch/off, the machine's local socket's). Of the orchestrator's
 // questions the list, an answer and a dismissal: adding, closing and reporting one are
 // the machine's local socket's (and asks takes a GET only, machineAsksAdd).
 // The usage of every session, plan limits (never the status line's report,
@@ -55,7 +57,7 @@ func machineRest(p string) string {
 // restore_screen and its layout source: the machine takes a change of any
 // from a browser signed in here only (canGrant, planMayChange).
 var machineRouteRe = regexp.MustCompile(`^(?:snapshot|overview|activity|system|stream-token|stream|health|uploads|files/places|usage|` +
-	`jobs(?:/[^/]+(?:/(?:ci|event|finish(?:/env)?|grants(?:/[^/]+)?))?)?|asks(?:/[^/]+/(?:answer|dismiss))?|` +
+	`jobs(?:/[^/]+(?:/(?:ci|event|finish(?:/env)?|grants(?:/[^/]+)?|run/(?:approve|retry)))?)?|dispatch|asks(?:/[^/]+/(?:answer|dismiss))?|` +
 	`plan-limits(?:/(?:refresh|consent|statusline))?|claude-hook/(?:state|settings)|hc/(?:restore-screen|layout-source)|worktree-setup(?:/(?:suggest|rerun|runs/[^/]+(?:/log)?))?|` +
 	`(?:tabs|panes|groups|worktrees|tasks|templates|recent-groups)(?:/.*)?)$`)
 
@@ -99,6 +101,9 @@ var (
 	machineFinishRe    = regexp.MustCompile(`^jobs/[^/]+/finish(?:/env)?$`)
 	machineFinishJobRe = regexp.MustCompile(`^jobs/([^/]+)/finish$`)
 )
+
+// machineRunRe is a job's run approval or retry among the routes.
+var machineRunRe = regexp.MustCompile(`^jobs/[^/]+/run/(approve|retry)$`)
 
 var (
 	// errMachineMaybeSent: a write reached the machine, then its answer did
@@ -271,7 +276,7 @@ func registerMachineProxy(mux *http.ServeMux, agent *agentAPI, fwd *streamHub, a
 		ctx, cancel := context.WithCancel(r.Context())
 		defer cancel()
 		if isWriteMethod(r.Method) {
-			auditf("machine-request", "id", id, "method", r.Method, "path", machinePathClass(rest), "by", auditBy(a))
+			auditf("machine-request", "id", id, "method", r.Method, "path", machineAuditPath(rest), "by", auditBy(a))
 			limit := machineBodyLimit("/api/mux/" + rest)
 			r.Body = http.MaxBytesReader(w, r.Body, limit)
 			wait := uploadReadTimeout
@@ -311,6 +316,9 @@ func registerMachineProxy(mux *http.ServeMux, agent *agentAPI, fwd *streamHub, a
 				pr.Out.Header.Set(bridgeRoleHeader, string(requestRole(r.Context())))
 				if origin := originAuth(a, signedIn, isLocalSocket(r.Context())); origin != "" {
 					pr.Out.Header.Set(bridgeOriginAuthHeader, origin)
+					if by := bridgeOriginBy(agent.instanceID, a, origin); by != "" {
+						pr.Out.Header.Set(bridgeOriginByHeader, by)
+					}
 				}
 			},
 			ModifyResponse: func(resp *http.Response) error {
@@ -575,6 +583,15 @@ func originAuth(a authInfo, signedIn, socket bool) string {
 // list; only the machine's orchestrator adds one, over its local socket.
 func machineAsksAdd(method, rest string) bool {
 	return rest == "asks" && method != http.MethodGet && method != http.MethodHead
+}
+
+// machineAuditPath is rest for the audit log: a run's approval or retry with
+// the job's id left out, else machinePathClass.
+func machineAuditPath(rest string) string {
+	if m := machineRunRe.FindStringSubmatch(rest); m != nil {
+		return "jobs/*/run/" + m[1]
+	}
+	return machinePathClass(rest)
 }
 
 // machinePathClass is the first segment of rest, for logs: never an id or

@@ -217,6 +217,8 @@ agents <cmd>         The agents in the panes, for an orchestrator agent (native 
                      jobs --auto, job add|set [--kind] [--mode] [--worktree] [--base] [--setup] [--no-run]
                      (a run Termote starts on its own once the user approved it in the PWA and turned
                      Automation on, server/job_run.go, server/job_dispatch*.go),
+                     automation off (stops those starts on this computer; only the PWA turns them on, not under --machine,
+                     server/cli_agents_automation.go),
                      job ci <id> [--refresh] [--send] (its pull requests via the user's gh, server/job_ci.go),
                      job finish <id> [--close] [--remove-worktree] (after the user's yes, server/job_finish.go)
                      job export <id>... [--out <file>], job import <file|-> [--workspace] [--dry-run] (jobs to do
@@ -227,7 +229,7 @@ agents <cmd>         The agents in the panes, for an orchestrator agent (native 
                      job's worktree the user approves in the PWA, server/ask_review_files.go), ask list [--all],
                      ask close <Qn> [--answer] (its questions for the user, answered or dismissed in the PWA,
                      server/ask_store.go; recorded first, then typed in, server/ask_deliver.go);
-                     --machine <label|id> <cmd>: any but ask and schedule on one of the machines, through this server
+                     --machine <label|id> <cmd>: any but ask, schedule and automation on one of the machines, through this server
                      (server/cli_agents_machine.go; its jobs' owners here: server/remote_jobs.go)
 skills <cmd>         The embedded orchestrator skill for Claude Code and Codex: install, uninstall [--agent], status [--json]
                      (the same skill ships as the termote-plugins marketplace, scripts/termote-plugins.sh)

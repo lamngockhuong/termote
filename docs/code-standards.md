@@ -258,7 +258,8 @@ real filesystem, network or OS processes:
 - Flags use the standard library `flag` package only (no third-party CLI/TUI library); a
   repeatable flag like `--allow-host` implements `flag.Value` (see `stringList`)
 - User-facing output goes through `c.infof`/`c.warnf`/`c.errorf` (`[INFO]`/`[WARN]`/`[ERROR]`
-  lines), with ANSI color only when stdout is a terminal
+  lines), with ANSI color only when stdout is a terminal. The fields of a report (`termote status`'s
+  `Version: ...`) and a command's data (lists, JSON, a link) go to `c.out` without a prefix
 - A change to the install layout (`server/install_layout.go`) or the saved config format
   (`server/cli_config.go`) needs a test that a real saved install and config still `update`
   and `start` correctly — see the installer's own test suite (`tests/test-install.sh`/`.ps1`)

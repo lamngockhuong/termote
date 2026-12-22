@@ -1989,9 +1989,14 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     waits for its first agent (`todo`, no agent, no worktree; else 409 `run_bound`), and a run set again
     drops its approval. `PATCH` refuses binding a pane or a worktree in the same request (`run_bound`).
   - **Only the user approves.** `run/approve` and `run/retry`: `writeGuard`, `requireWriteRole`, then
-    `canGrant` and not `authMachine` (403 `run_user_only`: never the CLI's socket, an agent, a view-only
-    device, or another Termote's bridge, which `machineForbidden` also refuses with `machine_forbidden`;
-    `machineRouteRe` does not match them, so the PWA posts them to `LOCAL_API` only); the job body limit
+    `canGrant` (403 `run_user_only`: a browser signed in with the password or as a full paired device, here
+    or on a Termote this one is a machine of; never the CLI's socket, an agent, a view-only device, Basic
+    auth, or a client of a server without sign-in). Three layers hold it for a machine: the machine proxy
+    forwards exactly `run/approve`, `run/retry` and `dispatch` (`machineRouteRe`) and refuses a view role's
+    write, `machineForbidden` refuses the first two over the bridge unless a full browser is signed in there
+    (`machine_forbidden`), and the handler checks `canGrant` again (`TestMachineRunsFromSignedInBrowser`,
+    `TestMachineRunsRefusals`). `approval.by` is `auditBy`: over the bridge, which Termote and device it was, as
+    that Termote says (Machine bridge in machines.md); the job body limit
     (`decodeJobBody`), `updated` required. Approve checks the job as it is (`checkRunStartable`: a
     repository and workspace, `run_no_repo`; not made or started by another Termote's orchestrator,
     `run_remote`; the prompt with the issue's sentence not empty, at most `runPromptMax` (`agentMaxText`
@@ -2011,12 +2016,21 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     the start of the prompt with every line starting with `!` marked, and for a mode that loosens the
     agent's permissions (`modeLoosens`) the warning that a worktree is no boundary: the agent can write
     outside it, read `~/.ssh`, change the job ledger and type into other panes. Approve appears only
-    for `canGrant` on this server's own jobs (`currentMachine() === ''`).
+    for `canGrant`, and with a machine open only when its snapshot has `caps.bridgeRuns`: the card then names the
+    machine, and asks to update one without the cap (`pwa/src/utils/machine-version.ts`).
   - **Settings.** `GET /api/mux/dispatch`: `crossSiteRejection`, `requireWriteRole`; `PUT`: `writeGuard`,
-    `requireWriteRole`, `canGrant` and not `authMachine` (`run_user_only`), the job body limit,
+    `requireWriteRole`, `canGrant` as for an approval (`run_user_only`), the job body limit,
     `maxWorking` 1–8 and each percentage 10–100 (400 `dispatch_invalid`; a body holding a second JSON
-    value is refused too, `decodeJobBodyOnly`); audit `dispatch_config`. Saving is ordered with taking
-    a lease (`dispatcher.acquire`): once Automation is off, no start takes a lease after.
+    value is refused too, `decodeJobBodyOnly`); audit `dispatch_config`. A `was` in the body holds the settings
+    the user saw: when they are others now, nothing is written and the answer is 409 `dispatch_changed` with
+    the current `settings` (`TestDispatchRouteWas`), so a page left open never turns Automation back on. A
+    `PUT` without `was` (a tab of an older Termote) that would turn it on is refused the same way. The PWA
+    always sends it, tells beside a field being changed that its saved value changed elsewhere, and asks before turning a machine's on. `POST /api/mux/dispatch/off` turns Automation off, the
+    thresholds as they are, for the local socket only (403 `socket_only`; the proxy and the bridge refuse it):
+    `termote agents automation off`, the way to stop a machine from where it runs. No route or command turns it on
+    for a CLI (`TestDispatchOffRoute`, `TestAgentsAutomationOff`). Saving is ordered with taking
+    a lease (`dispatcher.acquire`): once Automation is off, no start takes a lease after. A start
+    that holds its lease already goes on, and the CLI's answer says so.
   - **The gate** opens only when every reading is under its threshold: the mean of the last 12 host
     samples of the last 13 sampling periods (`gateWindow`; at least 6 not null, else closed as
     `unmeasured`: an unmeasured machine, or one whose sampler stalled, never admits a start), the job agents working (a Codex whose rollout has not grown for 10 minutes counts as

@@ -200,7 +200,7 @@ If `termote` is not found right after the install, open a new terminal. On Linux
 
 [Section titled “Open Termote on Your Phone”](#open-termote-on-your-phone)
 
-![Termote on a phone: the Sessions sheet lists each workspace and its agents, with how many wait on you](/_astro/phone-sessions.Dr4TPNtd_m5l6F.webp)
+![Termote on a phone: the Sessions sheet lists each workspace and its agents, with how many wait on you](/_astro/phone-sessions.SKgcdgKx_Z626Fa.webp)
 
 1. Make it reachable from the phone: `termote start --lan` on your home network, or `termote start --tailscale <host>` for HTTPS through [Tailscale](/installation/tailscale/), away from home too. The option is saved for the next start.
 
@@ -376,7 +376,7 @@ Run Claude Code inside [tmux](https://github.com/tmux/tmux) on the computer, the
 
 7. **Turn on notifications.** Settings → Notifications → **Notify when an agent needs me**: the phone gets a push when an agent finishes or waits on a dialog, even with the app closed.
 
-![Termote's Chat view on a phone: Claude Code's edit of login.go as a diff, its answer, and the message box](/_astro/phone-chat.CIbSQ2eN_1b0R4Q.webp)
+![Termote's Chat view on a phone: Claude Code's edit of login.go as a diff, its answer, and the message box](/_astro/phone-chat.BvG54YFB_Z2klebt.webp)
 
 ## Questions
 
@@ -636,6 +636,8 @@ On Linux and Windows the server refuses connections from other local users. `clo
 > Termote in a window of its own on Windows, macOS and Linux: it needs no web port, shows native notifications, and on Windows also reaches a Termote inside WSL.
 
 The desktop app shows Termote in a window of its own. It does not reach the server over the network: it runs `termote desktop-link` on the same computer and talks to the server’s desktop socket, which only your user can open. So it works with the web port turned off, and nothing on the network can reach Termote at all.
+
+![The desktop app on Windows: the Chat view of a Claude Code pane in the app's own window](/_astro/desktop-app.DeTFP0Gi_Z1x9wPG.webp)
 
 It needs the [native server](/installation/native/) on the same computer (or, on Windows, inside a WSL distro), which the app can install for you (see [Installing Termote from the app](#installing-termote-from-the-app)). It is not a replacement for it, and it does not work with the container.
 
@@ -1908,7 +1910,7 @@ A change to what Termote sends, or to whom, updates this page in the same change
 
 Long replies are hard to read in a terminal on a phone, and so is typing a prompt into one. When a pane runs **Claude Code**, **Codex** or **OpenCode**, the header shows a **Terminal / Chat** switcher (on a phone, one view button that opens a menu of views). The Chat view is a second way to look at the same session: what you send there is typed into the pane, and what the agent writes shows up in both views. Nothing runs in the background on its own. Codex works the same way, with its own requirements and one difference for dialogs (see [Codex](#codex)). OpenCode is read and answered through its background service instead, with nothing typed into the pane (see [OpenCode](#opencode)).
 
-![The Chat view on a phone: Claude Code's edit of login.go as a diff, its answer, and the message box](/_astro/phone-chat.CIbSQ2eN_1b0R4Q.webp)
+![The Chat view on a phone: Claude Code's edit of login.go as a diff, its answer, and the message box](/_astro/phone-chat.BvG54YFB_Z2klebt.webp)
 
 ## Requirements
 
@@ -2225,7 +2227,7 @@ Note
 
 When a pane’s directory is in a git repository, **Changes** lists the files git reports as changed and shows the diff of each one; for an image, the version before and after. The pane’s files themselves are in [Files](/usage/files/).
 
-![The Changes view on a phone: two changed files and an untracked one, each with stage and discard buttons](/_astro/phone-changes.RT3zkAro_bLm1I.webp)
+![The Changes view on a phone: two changed files and an untracked one, each with stage and discard buttons](/_astro/phone-changes.DtX1JOY8_ZCmIYe.webp)
 
 ## Changes
 
@@ -2862,7 +2864,7 @@ To see what an agent changed, you would otherwise type `ls`, `cat` and `git diff
 
 A file can be found by name in Files (see [Finding a File](#finding-a-file)). A text file can be edited and saved from either view (see [Editing a File](/usage/file-editing/#editing-a-file)), a new one created in Files (see [Creating a File](/usage/file-editing/#creating-a-file)), a file or an empty folder deleted there (see [Deleting a File](/usage/file-editing/#deleting-a-file)), and a file renamed or moved there (see [Renaming or Moving a File](/usage/file-editing/#renaming-or-moving-a-file)). Changes can also stage and discard ([Staging, Unstaging and Discarding](/usage/changes/#staging-unstaging-and-discarding)). Nothing else changes from them: no folder is renamed, and nothing is committed.
 
-![The Files view on a phone: the folders and files of the pane's directory, with find a file and search](/_astro/phone-files.Bw7tTDfr_Z1CFtog.webp)
+![The Files view on a phone: the folders and files of the pane's directory, with find a file and search](/_astro/phone-files.CyPRm6sB_1a4Nlg.webp)
 
 ## Where to Find Them
 
@@ -3308,7 +3310,7 @@ On a desktop keyboard, the app’s own keys and the command palette are in [Keyb
 
 A desktop can hide the toolbar: turn off **Show key toolbar** in [Settings](/usage/settings/) → Keyboard. Its actions that a physical keyboard has no key for stay in the command palette: select text, command history, attach image, IME input and tmux copy mode. The IME input still shows under the terminal while it is open. A phone always shows the toolbar.
 
-![The keyboard toolbar on a phone with its extra rows open: actions, text and scroll, and navigation keys](/_astro/phone-keyboard.DJHqD9d6_Z2hoNFs.webp)
+![The keyboard toolbar on a phone with its extra rows open: actions, text and scroll, and navigation keys](/_astro/phone-keyboard.BWL3AmhG_Z23q0Oz.webp)
 
 ## Bottom Row
 
@@ -3759,9 +3761,11 @@ In the sidebar, **Machines** lists **This machine** first, then each machine wit
 
 On a desktop, a machine also opens in a new window, so the one open stays on screen: right click it (or focus it and press Shift+F10) and choose **Open in new window**, or Ctrl+Click (Cmd+Click on macOS) or middle click it. Hold Shift for a popup window instead of a tab.
 
-The Plan tab of the [Overview](/usage/overview/#plan) shows the open machine’s jobs and the questions its orchestrator asked you: add, change and remove jobs there, and answer a question, as on that machine. A [grant](/usage/orchestrator/#grants-for-permission-dialogs) for a permission dialog of a machine’s job, and the confirm of its `.env` files when the job is cleaned up, are given here too, from a browser signed in here with the password or a paired device with full access: a machine run with `--web=false` has no page of its own. A view-only device, an agent and Basic auth never give one. When the machine runs a Termote too old to keep jobs or questions, the Plan tab says to run `termote update` there.
+The Plan tab of the [Overview](/usage/overview/#plan) shows the open machine’s jobs and the questions its orchestrator asked you: add, change and remove jobs there, and answer a question, as on that machine. A [grant](/usage/orchestrator/#grants-for-permission-dialogs) for a permission dialog of a machine’s job, and the confirm of its `.env` files when the job is cleaned up, are given here too, from a browser signed in here with the password or a paired device with full access: a machine run with `--web=false` has no page of its own. From such a browser you also approve the [run](/usage/orchestrator/#start-jobs-on-their-own) of a machine’s job and set that machine’s **Settings → Automation**; turning it on asks first, by the machine’s name. A view-only device, an agent and Basic auth never do any of these, nor does a browser of a Termote that runs without sign-in. A machine whose Termote is too old for it shows a notice to update it. When the machine runs a Termote too old to keep jobs or questions, the Plan tab says to run `termote update` there.
 
 An [orchestrator](/usage/orchestrator/#agents-on-your-machines) on this computer can drive the agents of your machines too, with `termote agents --machine <machine>`; a machine never drives this computer.
+
+Removing a machine does not stop it: its agents go on, and with Automation on it keeps starting the jobs you approved. Turn Automation off first, with the machine open, or run `termote agents automation off` on that computer. A start already under way goes on, as do running agents until you stop them, so look at that machine’s Plan tab before you remove it. That computer’s log says who approved a run or changed Automation, as this Termote told it (that computer cannot check who it was), as `machine:<instance id>/password` or `machine:<instance id>/device:<id>`: run `termote status` here for this Termote’s instance id and `termote devices` for the device.
 
 [Plan limits](/usage/overview/#plan-limits) (in Settings and the chip), the token totals of the Overview and a repository’s [worktree setup](/usage/sessions/#setup-and-teardown) are the open machine’s too. Turning plan limits on there, making Termote its status line, or changing a worktree setup takes a browser signed in here with the password or a paired device with full access, as on that machine itself, and only such a browser or device sees the account emails; a view-only device only reads them. A settings or worktree setup proposal an agent makes there shows on that machine’s own Termote only.
 
@@ -3993,9 +3997,9 @@ termote agents job set <id> --kind claude --mode plan --worktree fix-docs --base
 termote agents jobs --auto        # the jobs with a run
 ```
 
-Nothing starts from a proposal. Open the job in the Plan tab: **Run on its own** shows the agent and mode, the worktree, the start of the prompt (a line starting with `!` is marked, since an agent may run it as a shell command) and, for a mode that loosens the agent’s permissions, a warning that a worktree is no boundary: the agent can still write outside it, read `~/.ssh`, change the job list or type into other panes. **Approve** covers exactly that; any later change to the prompt, issue, agent, mode or worktree asks for your approval again. Only a browser signed in to this server approves, never an agent, the CLI or another machine.
+Nothing starts from a proposal. Open the job in the Plan tab: **Run on its own** shows the agent and mode, the worktree, the start of the prompt (a line starting with `!` is marked, since an agent may run it as a shell command) and, for a mode that loosens the agent’s permissions, a warning that a worktree is no boundary: the agent can still write outside it, read `~/.ssh`, change the job list or type into other panes. **Approve** covers exactly that; any later change to the prompt, issue, agent, mode or worktree asks for your approval again. Only a signed-in browser approves, never an agent or the CLI: one signed in to this server, or to the Termote that reaches it as one of its [machines](/usage/machines/). A job another Termote’s orchestrator made is started by that orchestrator, so it cannot be approved.
 
-Then turn on **Settings → Automation** (off by default). Termote starts approved jobs that wait on nothing, in the ledger’s order, one at a time and at most one a minute, while the machine has room: fewer job agents working than the limit (2), and CPU, memory and plan limits under their thresholds (70 %, 80 %, 90 %, averaged over the last minute). The page says why it waits, including when it cannot measure the machine, in which case nothing starts. The agent starts in a new tab of the job’s workspace, or of the worktree its run names, then gets the prompt once it is at rest; a trust dialog at the start waits for you, and closing it stops the job until you press **Try again**. If the agent stops while an answer to one of its questions waits, Termote resumes its session in a new tab of the same place; where it cannot, the job goes back to To do. After three failed starts in a row it stops trying and notifies you; **Try again** in the job resumes. Automation runs on a native server only, not in a container.
+Then turn on **Settings → Automation** (off by default). Termote starts approved jobs that wait on nothing, in the ledger’s order, one at a time and at most one a minute, while the machine has room: fewer job agents working than the limit (2), and CPU, memory and plan limits under their thresholds (70 %, 80 %, 90 %, averaged over the last minute). The page says why it waits, including when it cannot measure the machine, in which case nothing starts. The agent starts in a new tab of the job’s workspace, or of the worktree its run names, then gets the prompt once it is at rest; a trust dialog at the start waits for you, and closing it stops the job until you press **Try again**. If the agent stops while an answer to one of its questions waits, Termote resumes its session in a new tab of the same place; where it cannot, the job goes back to To do. After three failed starts in a row it stops trying and notifies you; **Try again** in the job resumes. To stop it, turn Automation off, or run `termote agents automation off` on that computer: Termote takes no more jobs to start; a start already under way and the agents already running go on. Automation runs on a native server only, not in a container.
 
 Since no one is at the screen, Termote gives every agent it starts a short note of its own: ask your questions with `termote agents ask add`, and put them in your final summary when that command fails. A pull request trigger’s job is also told that the pull request’s text is other people’s, and never to approve or merge it. The note is fixed text with a version, outside your approval: **Run on its own** and a schedule’s or trigger’s form show it folded, with how it goes. Claude Code and Codex get it as instructions beside the prompt, so a `/skill` prompt still runs its skill; OpenCode gets it before the prompt, and not at all before a prompt that starts with `/`. Codex’s default sandbox cannot reach Termote, so a Codex job’s questions are in its last turn.
 
@@ -4191,7 +4195,7 @@ termote agents wait --mine                            # every job you started, h
 termote agents --machine pi job finish <id> --close --remove-worktree
 ```
 
-Every command a machine’s command prints names the machine, and each line of a wait that comes from a machine starts with `[pi]`. A machine’s job belongs there, in its ledger; this computer records which of its panes started it, so `--mine` never takes a job just because a machine says so. When a machine stops answering for a minute, the wait reports it, never hiding what another machine reported, and exits `12` when nothing else ended. You give the grants of a machine’s jobs in this computer’s Plan, signed in; the orchestrator never does. A question it asks about a machine’s job (`ask add --job pi::<id>`) waits here, and that job’s finish waits for your answer.
+Every command a machine’s command prints names the machine, and each line of a wait that comes from a machine starts with `[pi]`. A machine’s job belongs there, in its ledger; this computer records which of its panes started it, so `--mine` never takes a job just because a machine says so. When a machine stops answering for a minute, the wait reports it, never hiding what another machine reported, and exits `12` when nothing else ended. You give the grants of a machine’s jobs in this computer’s Plan, signed in; the orchestrator never does. You approve runs there too, but not of a job this computer’s orchestrator made or started: the orchestrator starts that one itself. A question it asks about a machine’s job (`ask add --job pi::<id>`) waits here, and that job’s finish waits for your answer.
 
 All Termotes involved run the same release: after an update, update the machines too (`termote machine status` says when one runs another release).
 
@@ -4285,6 +4289,8 @@ Beside each agent the bar then says **Sent**, **Queued** (the agent was working 
 ## Plan
 
 [Section titled “Plan”](#plan)
+
+![The Plan tab on a desktop: a question waiting on you, a missed schedule run, and the jobs in columns by state](/_astro/desktop-plan.-Pr01oJr_1kcY8O.webp)
 
 When an [orchestrator](/usage/orchestrator/) hands out work, the **Plan** tab shows its job ledger in columns by what needs you: **Waiting for you** (the agent is on a dialog), which always shows, then done and not read yet, running, to review and to do. The line above the columns counts the open jobs and names the groups with no job. On a phone the columns stack. Each column is sorted by priority; in **To do** the jobs that wait on nothing come first. A job’s card shows its title and state, what its agent does, its pane and branch, and its last diff and grants in force. It also shows a mark for a high or low priority, **Waits on** with the number of jobs it still waits on (red when one of them failed or was abandoned, muted once the job is under way, where it only notes the order), **Unlocks** with the number of unfinished jobs waiting on it, and its workspace. Hover either chip for the names of those jobs. A card also names the orchestrator’s pane that assigned the job in a chip beside its workspace. That chip, like the mark beside an orchestrator in the sidebar or the pane strip, opens the Plan with only its jobs and questions, until you clear the chip above them ([Which pane orchestrates](/usage/orchestrator/#which-pane-orchestrates)). Above the columns, a filter shows the jobs of one workspace (or of none), and **Group by workspace** splits each column by workspace; this browser remembers both. Beside it, **Find a job** keeps the jobs of that workspace whose title or id holds the text typed (Esc clears it); while it has text, the finished jobs it matches show too, and nothing of it is remembered. **Finished** unfolds the finished jobs as a table: job, state, worktree, changes and when it last changed.
 
@@ -4646,7 +4652,7 @@ Termote models terminals as three levels — **group → tab → pane** — rega
 
 With tmux, every session on the tmux server appears as a group, including sessions you started yourself outside Termote (`tmux new -s work`): anyone signed in to Termote can switch to them and type into them. Termote’s own session (`main` unless `TMUX_SESSION` says otherwise) is always listed first. Each device remembers which session it shows; within a session, every device attached to it shares the current window.
 
-![The Sessions sheet on a phone: workspaces with their sessions, each agent's status, and New session](/_astro/phone-sessions.Dr4TPNtd_m5l6F.webp)
+![The Sessions sheet on a phone: workspaces with their sessions, each agent's status, and New session](/_astro/phone-sessions.SKgcdgKx_Z626Fa.webp)
 
 ## Default Session
 

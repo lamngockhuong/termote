@@ -12,7 +12,6 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
 import type { SessionGroup } from '../types/session'
-import { currentMachine } from '../utils/api-base'
 import { copyText } from '../utils/copy-text'
 import { formatAgo } from '../utils/format-ago'
 import { ciSetNumbers } from '../utils/job-ci'
@@ -322,11 +321,7 @@ export function JobDetail({
         </div>
       )}
       {job.run && (
-        <JobRunSection
-          key={job.id}
-          job={job}
-          canApprove={!!canEndGrants && currentMachine() === ''}
-        />
+        <JobRunSection key={job.id} job={job} canApprove={!!canEndGrants} />
       )}
       {/* Two groups of fields, the job's own then where its agent works,
           with one rule between them */}

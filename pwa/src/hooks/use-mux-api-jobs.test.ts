@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { setCurrentMachineForTest } from '../utils/api-base'
 import {
   answerAsk,
   askFileRawUrl,
@@ -398,7 +399,7 @@ describe('job requests', () => {
     })
   })
 
-  it("approves a job's run or starts it again, on this server", async () => {
+  it("approves a job's run or starts it again", async () => {
     let sent = mockFetch({ job: JOB })
     expect(await jobRunAction('a/1', 'approve', 'u1', 'd1')).toEqual(JOB)
     expect(sent[0]).toEqual({
@@ -427,22 +428,63 @@ describe('job requests', () => {
       gate: { enabled: true, open: true, working: 0 },
       canGrant: true,
     }
+    const was = { ...state.settings, enabled: false }
     let sent = mockFetch(state)
     expect(await fetchDispatch()).toEqual(state)
     expect(sent[0]).toEqual({ url: '/api/mux/dispatch', method: 'GET' })
     sent = mockFetch(state)
-    expect(await saveDispatch(state.settings)).toEqual(state)
+    expect(await saveDispatch(state.settings, was)).toEqual(state)
     expect(sent[0]).toEqual({
       url: '/api/mux/dispatch',
       method: 'PUT',
-      body: state.settings,
+      body: { ...state.settings, was },
     })
-    mockFetch({ code: 'dispatch_invalid', error: 'x' }, 400)
-    await expect(saveDispatch(state.settings)).rejects.toMatchObject({
+    mockFetch(
+      { code: 'dispatch_invalid', error: 'x', settings: state.settings },
+      400,
+    )
+    await expect(saveDispatch(state.settings, was)).rejects.toMatchObject({
       code: 'dispatch_invalid',
+      settings: undefined,
+    })
+    // Changed since: the settings as they are now
+    mockFetch(
+      { code: 'dispatch_changed', error: 'x', settings: state.settings },
+      409,
+    )
+    await expect(saveDispatch(was, was)).rejects.toMatchObject({
+      code: 'dispatch_changed',
+      settings: state.settings,
     })
     mockFetch({ code: 'jobs_unavailable', error: 'x' }, 503)
     await expect(fetchDispatch()).rejects.toBeInstanceOf(RequestError)
+  })
+
+  it('sends runs and the dispatcher to the open machine', async () => {
+    const base = '/api/machines/0123456789abcdef/mux'
+    const settings = {
+      enabled: false,
+      maxWorking: 1,
+      cpuPercent: 70,
+      memPercent: 80,
+      planPercent: 90,
+    }
+    setCurrentMachineForTest('0123456789abcdef')
+    try {
+      const sent = mockFetch({ job: JOB })
+      await jobRunAction('a1', 'approve', 'u1', 'd1')
+      await jobRunAction('a1', 'retry', 'u1')
+      await fetchDispatch()
+      await saveDispatch(settings, settings)
+      expect(sent.map((s) => s.url)).toEqual([
+        `${base}/jobs/a1/run/approve`,
+        `${base}/jobs/a1/run/retry`,
+        `${base}/dispatch`,
+        `${base}/dispatch`,
+      ])
+    } finally {
+      setCurrentMachineForTest('')
+    }
   })
 
   it('attaches pull requests, reads them again and sends their failures', async () => {

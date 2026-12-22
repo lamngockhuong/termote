@@ -255,6 +255,11 @@ type Caps struct {
 	// a grant, changes each repository's worktree setup
 	// (/api/mux/worktree-setup*). Set by the snapshot route.
 	WorktreeSetup bool `json:"worktreeSetup,omitempty"`
+	// BridgeRuns: this machine takes Automation's settings and a run's
+	// approval from another Termote's signed-in browser (canGrant). Set by
+	// the snapshot route for the machine bridge only: a machine without it
+	// runs an older Termote, whose bridge refuses them.
+	BridgeRuns bool `json:"bridgeRuns,omitempty"`
 }
 
 // snapshotPeeker is a backend whose Snapshot has side effects (tmux makes
@@ -516,6 +521,11 @@ func registerMuxRoutes(mux *http.ServeMux, m Mux, tokens *tokenStore, uploads *u
 		// version with its own build and names the update for install.
 		h := map[string]any{"status": status, "apiVersion": apiVersion, "backend": m.Name(),
 			"version": cliVersion, "pid": os.Getpid(), "install": serverInstall}
+		// The id a machine's audit log names this server by (termote status);
+		// the snapshot gives it to the same clients.
+		if agent.instanceID != "" {
+			h["instanceId"] = agent.instanceID
+		}
 		// With sign-in on, whether pairing works: `container status` says
 		// so when the state volume is not usable.
 		if authenticated(r.Context()) {
@@ -619,6 +629,7 @@ func registerMuxRoutes(mux *http.ServeMux, m Mux, tokens *tokenStore, uploads *u
 		if snap.Caps.WorktreeSetup && !isBridge(r.Context()) {
 			snap.WorktreeSetupProposal = agent.setupProposals.ref()
 		}
+		snap.Caps.BridgeRuns = isBridge(r.Context())
 		if se, ok := m.(selfEndpointer); ok && isLocalSocket(r.Context()) {
 			snap.HcEndpoint = se.selfEndpoint()
 		}

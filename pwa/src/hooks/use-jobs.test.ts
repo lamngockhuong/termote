@@ -206,6 +206,21 @@ describe('useJobs', () => {
     expect(result.current.jobs[0].updated).toBe('a-4')
   })
 
+  it('reads the jobs again when a run action got no answer, not when refused', async () => {
+    const { RequestError } = await import('./use-mux-api')
+    for (const [err, reads] of [
+      [new Error('timeout'), 1],
+      [new RequestError(502, 'machine_maybe_sent', 'x'), 1],
+      [new RequestError(403, 'run_user_only', 'x'), 0],
+    ] as const) {
+      api.fetchJobs.mockClear()
+      api.fetchJobs.mockResolvedValue(list([job('a')]))
+      api.jobRunAction.mockRejectedValueOnce(err)
+      await act(() => expect(runJob(job('a'), 'approve')).rejects.toBe(err))
+      expect(api.fetchJobs).toHaveBeenCalledTimes(reads)
+    }
+  })
+
   it('follows the overview while read, and reads with it', async () => {
     api.fetchJobs.mockResolvedValue(list([job('a')]))
     const a = renderHook(() => useJobs())

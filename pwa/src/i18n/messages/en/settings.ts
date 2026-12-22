@@ -458,13 +458,38 @@ export default {
     'Termote starts the agent of each job whose run you approved, one at a time, while the machine has room. Off by default.',
   'settings.dispatch.browserOnly':
     'Only a browser signed in to this server changes these',
+  // A machine is open and the Termote the page came from has no sign-in
+  'settings.dispatch.browserOnlyMachine':
+    'Only a browser signed in to the Termote that opened this page changes these',
+  // {machine}: the label of the machine open
+  'settings.dispatch.machine':
+    "These are {machine}'s settings, the machine open now",
+  'settings.dispatch.confirm.title': 'Turn on Automation on {machine}?',
+  'settings.dispatch.confirm.body':
+    'Termote on {machine} will start the agent of each job there whose run you approved, on that machine.',
+  'settings.dispatch.confirm.ok': 'Turn on',
+  'settings.dispatch.readFailed': 'Could not read the Automation settings',
+  'settings.dispatch.retry': 'Try again',
+  // A save got no plain answer, and the settings were read again
+  'settings.dispatch.reread':
+    'The save was not confirmed. These are the settings now',
+  'settings.dispatch.unknown':
+    'No answer: it is not known whether this was saved',
+  // {machine}: the label of the machine open, whose Termote lacks a feature
+  'settings.machineTooOld':
+    'Termote on {machine} is too old for this. Update it first',
+  'settings.machineTooOld.open': 'Open its updates',
   'settings.dispatch.maxWorking': 'Job agents working at once',
   'settings.dispatch.cpu': 'Below CPU %',
   'settings.dispatch.memory': 'Below memory %',
   'settings.dispatch.plan': 'Below plan limit %',
   'settings.dispatch.save': 'Save',
   'settings.dispatch.saved': 'Saved',
-  'settings.dispatch.failed': 'Could not save',
+  // The refresh while the section is open failed
+  'settings.dispatch.stale':
+    'Could not read this again: it may have changed since',
+  // {value}: the saved value, changed elsewhere while the user typed another
+  'settings.dispatch.moved': 'Changed elsewhere: now {value}',
   'settings.dispatch.nativeOnly':
     'Automation runs on a native server only, not in a container',
   'settings.dispatch.gate.open':

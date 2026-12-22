@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -12,9 +13,12 @@ import (
 
 // The dispatcher's settings and its admission gate. The settings live in
 // <jobs dir>/dispatch.json, off until the user turns them on: only a
-// signed-in browser of this server (canGrant) changes them (PUT
-// /api/mux/dispatch, writeGuard, a body limit, audit dispatch_config); the
-// machine proxy does not forward the route. The gate admits a job only
+// signed-in browser, here or on another Termote that forwards it (canGrant),
+// changes them (PUT /api/mux/dispatch, writeGuard, a body limit, audit
+// dispatch_config), and the local socket may only turn it off (POST
+// /api/mux/dispatch/off, termote agents automation off), so a machine
+// without a browser of its own can always be stopped where it runs. The gate
+// admits a job only
 // while the machine has room: CPU and memory below their thresholds on
 // average over the last minute (at least half of its samples read), fewer
 // job agents working than maxWorking (the user's own agents weigh through
@@ -46,6 +50,12 @@ const (
 	// 0.177.4: the rollout stays the same size while an approval waits).
 	codexQuietFor = 10 * time.Minute
 )
+
+// dispatchOffRoute turns Automation off (handleDispatchOff).
+const dispatchOffRoute = "/api/mux/dispatch/off"
+
+// errDispatchChanged: the settings are not the ones the page read (was).
+var errDispatchChanged = &codedError{"dispatch_changed", "Automation's settings changed since they were read", http.StatusConflict}
 
 var errDispatchSettings = &codedError{"dispatch_invalid", "maxWorking is 1 to 8; the percentages are 10 to 100", http.StatusBadRequest}
 
@@ -274,7 +284,11 @@ func (a *agentAPI) codexQuiet(paneID string) bool {
 }
 
 // handleDispatch serves GET /api/mux/dispatch (the settings and the gate
-// now, for a full client) and PUT (new settings, the user's own say).
+// now, for a full client) and PUT (new settings, the user's own say). A PUT
+// with was, the settings the page showed, saves only while they still hold:
+// else 409 dispatch_changed with the settings as they are, so a page left
+// open never turns Automation back on unseen. A PUT without was (a page of an
+// older Termote) is refused the same way when it would turn Automation on.
 func (a *agentAPI) handleDispatch(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
@@ -289,11 +303,14 @@ func (a *agentAPI) handleDispatch(w http.ResponseWriter, r *http.Request) {
 		if !requireWriteRole(w, r) {
 			return
 		}
-		if auth, _ := authFrom(r.Context()); !canGrant(r) || auth.Kind == authMachine {
+		if !canGrant(r) {
 			writeJobError(w, errRunUserOnly)
 			return
 		}
-		var in dispatchSettings
+		var in struct {
+			dispatchSettings
+			Was *dispatchSettings `json:"was"`
+		}
 		if !decodeJobBodyOnly(w, r, &in) {
 			return
 		}
@@ -302,13 +319,14 @@ func (a *agentAPI) handleDispatch(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// An error of the disk is logged by writeJobError, never sent.
-		if err := a.dispatch.setSettings(in); err != nil {
+		if err := a.dispatch.setSettings(in.dispatchSettings, in.Was); errors.Is(err, errDispatchChanged) {
+			writeDispatchChanged(w, a.dispatch.cfg.get())
+			return
+		} else if err != nil {
 			writeJobError(w, err)
 			return
 		}
-		by, via := auditWho(r)
-		auditf("dispatch_config", "enabled", in.Enabled, "max_working", in.MaxWorking, "cpu", in.CPUPercent,
-			"mem", in.MemPercent, "plan", in.PlanPercent, "by", by, "via", via)
+		auditDispatchConfig(r, in.dispatchSettings)
 		a.dispatch.wake()
 	default:
 		w.Header().Set("Allow", "GET, PUT")
@@ -323,4 +341,45 @@ func (a *agentAPI) handleDispatch(w http.ResponseWriter, r *http.Request) {
 	snap, _ := a.activity.lastSnapshot()
 	list, _ := a.jobs.jobs()
 	jsonOK(w, map[string]any{"settings": s, "gate": a.gate(s, snap, list), "canGrant": canGrant(r)})
+}
+
+func auditDispatchConfig(r *http.Request, s dispatchSettings) {
+	by, via := auditWho(r)
+	auditf("dispatch_config", "enabled", s.Enabled, "max_working", s.MaxWorking, "cpu", s.CPUPercent,
+		"mem", s.MemPercent, "plan", s.PlanPercent, "by", by, "via", via)
+}
+
+func writeDispatchChanged(w http.ResponseWriter, s dispatchSettings) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(errDispatchChanged.status)
+	json.NewEncoder(w).Encode(map[string]any{"code": errDispatchChanged.code, "error": errDispatchChanged.msg, "settings": s})
+}
+
+// handleDispatchOff serves POST /api/mux/dispatch/off: it only turns
+// Automation off, so it takes no browser, but only from this machine's local
+// socket (termote agents automation off). An agent here can call it too: it
+// can only make less run on its own. Nothing over the local socket turns it
+// on.
+func (a *agentAPI) handleDispatchOff(w http.ResponseWriter, r *http.Request) {
+	if !requireMethod(w, r, http.MethodPost) || !requireWriteRole(w, r) {
+		return
+	}
+	if !isLocalSocket(r.Context()) {
+		jsonErrorCode(w, "socket_only", "only termote agents on this machine turns Automation off this way", http.StatusForbidden)
+		return
+	}
+	if a.jobs == nil || a.dispatch == nil {
+		writeJobError(w, errJobsUnavailable)
+		return
+	}
+	s, changed, err := a.dispatch.turnOff()
+	if err != nil {
+		writeJobError(w, err)
+		return
+	}
+	if changed {
+		auditDispatchConfig(r, s)
+		a.dispatch.wake()
+	}
+	jsonOK(w, map[string]any{"settings": s, "changed": changed})
 }

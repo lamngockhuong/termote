@@ -573,6 +573,9 @@ func TestMachineListRemoveStatus(t *testing.T) {
 	if err := tc.cmdMachine([]string{"remove", "Box"}); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
+	if out := tc.stdout.String() + tc.stderr.String(); !strings.Contains(out, "keeps starting the jobs") || !strings.Contains(out, "termote agents automation off") {
+		t.Errorf("remove does not say what goes on there: %s", out)
+	}
 	if list, _ := loadMachines(tc.machinesFile()); len(list) != 0 {
 		t.Errorf("still stored: %+v", list)
 	}

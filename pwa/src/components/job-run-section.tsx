@@ -1,12 +1,19 @@
 import { ShieldAlert } from 'lucide-react'
 import { useState } from 'react'
 import { agentLabel } from '../chat-agents'
-import { runJob } from '../hooks/use-jobs'
+import {
+  useMachineSupport,
+  useOpenMachine,
+} from '../contexts/open-machine-context'
+import { runJob, unanswered } from '../hooks/use-jobs'
 import { type Job, RequestError } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
+import { currentMachine } from '../utils/api-base'
+import { refusedByOlderMachine } from '../utils/machine-version'
 import { errorKey, serverErrorText } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
+import { MachineTooOld } from './machine-too-old'
 import { PreambleNote } from './preamble-note'
 import { Button } from './ui/button'
 
@@ -24,8 +31,8 @@ export function runPromptOf(job: Job): string {
 
 interface Props {
   job: Job
-  // This browser may approve: signed in to this server (canGrant) and
-  // looking at its own jobs, not a machine's
+  // This browser may approve: signed in to the server the page came from
+  // (canGrant), whose word a machine takes
   canApprove: boolean
 }
 
@@ -45,7 +52,17 @@ const STOPPED: Record<string, MessageKey> = {
 export function JobRunSection({ job, canApprove }: Props) {
   const { t } = useT()
   const [busy, setBusy] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
+  // op: what a call without an answer asked for; once the card no longer
+  // offers it, that tells more than the lost answer
+  const [problem, setProblem] = useState<{
+    text: string
+    op?: 'approve' | 'retry'
+  } | null>(null)
+  const machine = useOpenMachine()
+  // The machine open here answered as an older Termote does
+  const [refused, setRefused] = useState(false)
+  const reported = useMachineSupport('bridgeRuns')
+  const support = refused ? 'old' : reported
   const run = job.run
   if (!run) return null
   const view = job.runView
@@ -63,11 +80,15 @@ export function JobRunSection({ job, canApprove }: Props) {
     try {
       await runJob(job, op)
     } catch (err) {
-      setProblem(
-        err instanceof RequestError
-          ? serverErrorText(err, t)
-          : t('jobs.run.failed'),
-      )
+      if (refusedByOlderMachine(err)) setRefused(true)
+      else
+        setProblem({
+          text:
+            err instanceof RequestError
+              ? serverErrorText(err, t)
+              : t('jobs.run.failed'),
+          op: unanswered(err) ? op : undefined,
+        })
     } finally {
       setBusy(false)
     }
@@ -97,7 +118,20 @@ export function JobRunSection({ job, canApprove }: Props) {
     state = t('jobs.run.changed')
     tone = 'text-warning'
   } else state = t('jobs.run.waiting')
-  const canAct = canApprove && !busy
+  const canApproveNow =
+    open &&
+    !view?.approved &&
+    !view?.unsupported &&
+    !view?.blocked &&
+    !dispatch?.lease
+  if (
+    problem?.op &&
+    !(problem.op === 'approve' ? canApproveNow : dispatch?.failed)
+  )
+    setProblem(null)
+  // What the buttons below would do now
+  const offers = canApproveNow || !!dispatch?.failed
+  const onMachine = currentMachine() !== ''
   return (
     <section
       aria-label={t('jobs.run.title')}
@@ -185,28 +219,28 @@ export function JobRunSection({ job, canApprove }: Props) {
           via={view.preambleVia}
         />
       )}
-      {canApprove && (
+      {onMachine && offers && support === 'ready' && (
+        <p className="m-0 text-fg-muted">
+          {t(canApprove ? 'jobs.run.onMachine' : 'jobs.run.signIn', {
+            machine: visibleUnsafe(machine.label),
+          })}
+        </p>
+      )}
+      {offers && support === 'old' && <MachineTooOld />}
+      {canApprove && support === 'ready' && (
         <div className="flex flex-wrap items-center gap-2">
-          {open &&
-            !view?.approved &&
-            !view?.unsupported &&
-            !view?.blocked &&
-            !dispatch?.lease && (
-              <Button
-                size="sm"
-                variant="primary"
-                disabled={!canAct}
-                onClick={() => void act('approve')}
-              >
-                {t('jobs.run.approve')}
-              </Button>
-            )}
-          {dispatch?.failed && (
+          {canApproveNow && (
             <Button
               size="sm"
-              disabled={!canAct}
-              onClick={() => void act('retry')}
+              variant="primary"
+              disabled={busy}
+              onClick={() => void act('approve')}
             >
+              {t('jobs.run.approve')}
+            </Button>
+          )}
+          {dispatch?.failed && (
+            <Button size="sm" disabled={busy} onClick={() => void act('retry')}>
               {t('jobs.run.retry')}
             </Button>
           )}
@@ -214,7 +248,7 @@ export function JobRunSection({ job, canApprove }: Props) {
       )}
       {problem && (
         <p role="alert" className="m-0 text-danger">
-          {problem}
+          {problem.text}
         </p>
       )}
     </section>

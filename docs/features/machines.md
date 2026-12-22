@@ -88,9 +88,12 @@ Used by the desktop app and by scripts that want to see every question first (`s
   view-only device here is view-only there (`server/machine_proxy.go:311`).
 - Over the bridge, signing in or out, pairing, sign-in links, the devices and sign-ins lists, Web Push,
   alert destinations (`/api/mux/alerts`), settings proposals and worktree-setup proposals are never
-  reached. A job's finish is allowed only from the other Termote's CLI, and a finish's `.env` confirm and
-  a job's grants only from a browser signed in there with a full role. A refused request gets 403
-  `machine_forbidden` (`server/bridge_socket.go:80`, `server/bridge_socket.go:109-142`).
+  reached. A job's finish is allowed only from the other Termote's CLI, and a finish's `.env` confirm,
+  a job's grants and approving or retrying its run only from a browser signed in there with a full role. A
+  request refused here gets 403 `machine_forbidden` (`server/bridge_socket.go:80`,
+  `server/bridge_socket.go:109-142`). Automation's settings do pass the bridge: a full client there reads
+  them, and a change from anything but such a browser gets 403 `run_user_only` from the handler itself
+  (`handleDispatch` in `server/job_dispatch_gate.go`).
 - The main Termote's proxy runs the cross-site checks itself and strips this server's credentials and
   headers before forwarding (`server/machine_proxy.go:21-29`, `server/machine_proxy.go:310`).
 - The server's own ssh runs with `BatchMode=yes`, `StrictHostKeyChecking=yes`, Termote's key only, and
@@ -131,7 +134,15 @@ record never stops its replacement's (`server/machine_link.go:425`,
   line from that computer over the user's ssh, never for a Windows machine (`--yes` removes,
   `--keep-remote-key` keeps), then forgets
   its host key (`server/cli_machine.go:629`, `server/cli_machine.go:656`, `server/cli_machine.go:663`).
-  Reload also drops the jobs of removed machines (`server/machine_routes.go:246`).
+  Reload also drops the jobs of removed machines (`server/machine_routes.go:246`). It reminds that the
+  machine goes on: its agents run, and its Automation starts approved jobs until it is turned off.
+- To stop a machine's Automation: turn it off in Settings > Automation with the machine open, before removing
+  it, or run `termote agents automation off` on that computer. A start already under way goes on: look at its
+  Plan tab before removing it.
+- Who approved a run there is in that computer's log as
+  `by="machine:<instance id>/<password|device:<id>>"`: `termote status` on the main Termote prints its instance id,
+  `termote devices` its devices' ids. The instance id is new at every start where the state directory cannot be
+  written.
 - `machine import --herdr` reads `herdr machine list --json`, asks about each alias, and runs the add for
   each one agreed (`server/cli_machine.go:783`).
 
@@ -153,12 +164,12 @@ changes on each connection attempt (`server/machine_link.go:362`, `server/machin
 
 ## Permissions
 
-| Role                       | May                                                    | May not                                                                                                          |
-| -------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| The CLI (server's OS user) | Add, remove, update, reload machines                   | N/A                                                                                                              |
-| Full client in the PWA     | List machines, open one and act there with a full role | Add or remove a machine (`server/machine_routes.go:232`)                                                         |
-| View-only device           | List machines, open one with a view role there         | Any write on the machine (`server/machine_proxy.go:311`)                                                         |
-| Another Termote (bridge)   | What its forwarded role allows here                    | Sign-in, pairing, sign-ins, push, alerts, proposals: 403 `machine_forbidden` (`server/bridge_socket.go:109-142`) |
+| Role                       | May                                                                                                                                                                | May not                                                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| The CLI (server's OS user) | Add, remove, update, reload machines                                                                                                                               | N/A                                                                                                              |
+| Full client in the PWA     | List machines, open one and act there with a full role; signed in with the password or as a paired device, also approve runs, set Automation and give grants there | Add or remove a machine (`server/machine_routes.go:232`)                                                         |
+| View-only device           | List machines, open one with a view role there                                                                                                                     | Any write on the machine (`server/machine_proxy.go:311`)                                                         |
+| Another Termote (bridge)   | What its forwarded role allows here                                                                                                                                | Sign-in, pairing, sign-ins, push, alerts, proposals: 403 `machine_forbidden` (`server/bridge_socket.go:109-142`) |
 
 ## Validation and messages
 
@@ -186,6 +197,13 @@ changes on each connection attempt (`server/machine_link.go:362`, `server/machin
 
 - A Termote in container mode cannot be reached as a machine; the add warns when the remote Termote has no saved config (`server/cli_machine.go:218`).
 - At most 16 ssh connections per machine (`server/machine_link.go:56`).
+- A job made or started by another Termote's orchestrator cannot be approved to run on its own (`run_remote`):
+  that orchestrator starts it. A job another Termote's CLI made without naming a pane there is stored as
+  `createdBy: "machine"` and can be approved (`server/job_run.go`).
+- A machine's push notifications (a job whose start failed, for one) go to the devices subscribed on that
+  machine, never to the main Termote's; with `--web=false` it has none, so its Plan tab is where to look.
+- Only a Termote that sends `caps.bridgeRuns` over the bridge takes an approval or an Automation change from
+  the main Termote; the PWA asks to update an older one.
 - A Windows machine's key line names one version's `termote.exe`, so after an update there it is added
   again (`website/src/content/docs/usage/machines.mdx:176`).
 

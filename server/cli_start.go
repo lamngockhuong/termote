@@ -1273,6 +1273,8 @@ type serverHealth struct {
 	PID     int    `json:"pid"`
 	// Devices: pairing works (nil without sign-in, or an older server).
 	Devices *bool `json:"devices"`
+	// InstanceID: the server's instance id ("" from an older server).
+	InstanceID string `json:"instanceId"`
 }
 
 // How the CLI reached the server.
@@ -1785,6 +1787,9 @@ func (c *cli) cmdStatus(args []string) error {
 	case running:
 		fmt.Fprintf(c.out, "  %s server :%d - %s\n", c.paint(ansiGreen, "[OK]"), port, h.Status)
 		fmt.Fprintf(c.out, "  Version: v%s\n  Backend: %s\n  PID: %d\n", h.Version, h.Backend, h.PID)
+		if instanceIDRe.MatchString(h.InstanceID) {
+			fmt.Fprintf(c.out, "  Instance: %s\n", h.InstanceID)
+		}
 		if line := hostSummary(c.fetchSystem(saved, port)); line != "" {
 			fmt.Fprintf(c.out, "  Host: %s\n", line)
 		}

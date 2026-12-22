@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockRun } = vi.hoisted(() => ({ mockRun: vi.fn() }))
 vi.mock('../hooks/use-jobs', async (orig) => ({
@@ -7,7 +7,12 @@ vi.mock('../hooks/use-jobs', async (orig) => ({
   runJob: (...a: unknown[]) => mockRun(...a),
 }))
 
+import {
+  type OpenMachine,
+  OpenMachineContext,
+} from '../contexts/open-machine-context'
 import { type Job, RequestError } from '../hooks/use-mux-api'
+import { setCurrentMachineForTest } from '../utils/api-base'
 import { JobRunSection, runPromptOf } from './job-run-section'
 
 const job = (over: Partial<Job> = {}): Job => ({
@@ -273,12 +278,152 @@ describe('JobRunSection', () => {
     const retry = screen.getByRole('button', { name: 'Try again' })
     await act(async () => fireEvent.click(retry))
     expect(mockRun).toHaveBeenCalledWith(expect.anything(), 'retry')
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Only you approve a run',
-    )
+    expect(screen.getByRole('alert')).toHaveTextContent('Only you do this')
     await act(async () => fireEvent.click(retry))
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Could not reach the server',
     )
+  })
+
+  it('drops a lost answer once the job shows it went through', async () => {
+    mockRun.mockRejectedValueOnce(new Error('timeout'))
+    const { rerender } = render(<JobRunSection job={job()} canApprove />)
+    await act(async () => fireEvent.click(approve() as HTMLElement))
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    // A note changed elsewhere: the run still waits, so the error stays
+    rerender(
+      <JobRunSection job={job({ updated: 'u2', note: 'x' })} canApprove />,
+    )
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    rerender(
+      <JobRunSection
+        job={job({
+          updated: 'u3',
+          runView: { approved: true, digest: 'd1' },
+        })}
+        canApprove
+      />,
+    )
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('JobRunSection, a lost answer to Try again', () => {
+  it('stays until the job is no longer stopped', async () => {
+    mockRun.mockReset()
+    mockRun.mockRejectedValueOnce(new Error('timeout'))
+    const failed = { failed: true, fails: 3, error: 'start' }
+    const { rerender } = render(
+      <JobRunSection job={job({ dispatch: failed })} canApprove />,
+    )
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' })),
+    )
+    rerender(
+      <JobRunSection
+        job={job({ updated: 'u2', dispatch: failed })}
+        canApprove
+      />,
+    )
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    rerender(<JobRunSection job={job({ updated: 'u3' })} canApprove />)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('JobRunSection on a machine', () => {
+  beforeEach(() => {
+    mockRun.mockReset()
+    setCurrentMachineForTest('0123456789abcdef')
+  })
+  afterEach(() => setCurrentMachineForTest(''))
+
+  const openUpdates = vi.fn()
+  const show = (
+    over: Partial<Job> = {},
+    machine: Partial<OpenMachine> & { bridgeRuns?: boolean } = {},
+    canApprove = true,
+  ) => {
+    const { bridgeRuns = true, ...rest } = machine
+    return render(
+      <OpenMachineContext
+        value={{
+          caps: { clientSideSelect: false, copyMode: true, bridgeRuns },
+          capsLoaded: true,
+          label: 'Box',
+          openUpdates,
+          ...rest,
+        }}
+      >
+        <JobRunSection job={job(over)} canApprove={canApprove} />
+      </OpenMachineContext>,
+    )
+  }
+  const tooOld = () =>
+    screen.queryByText('Termote on Box is too old for this. Update it first')
+
+  it('approves there, naming the machine', async () => {
+    mockRun.mockResolvedValue(job())
+    show()
+    expect(screen.getByText('Its agent starts on Box')).toBeInTheDocument()
+    await act(async () => fireEvent.click(approve() as HTMLElement))
+    expect(mockRun).toHaveBeenCalledWith(expect.anything(), 'approve')
+    expect(tooOld()).toBeNull()
+  })
+
+  it('asks to update a machine too old for it, without a button', () => {
+    show({}, { bridgeRuns: false })
+    expect(tooOld()).toBeInTheDocument()
+    expect(approve()).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Open its updates' }))
+    expect(openUpdates).toHaveBeenCalled()
+  })
+
+  it('offers neither before the caps are read', () => {
+    show({}, { bridgeRuns: false, capsLoaded: false })
+    expect(tooOld()).toBeNull()
+    expect(approve()).toBeNull()
+  })
+
+  it.each([
+    ['its refusal', new RequestError(403, 'machine_forbidden', 'x')],
+    ['a route it does not have', new RequestError(404, '', 'not found')],
+  ])('knows an old machine by %s', async (_, err) => {
+    mockRun.mockRejectedValue(err)
+    show()
+    await act(async () => fireEvent.click(approve() as HTMLElement))
+    expect(tooOld()).toBeInTheDocument()
+    expect(approve()).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('tells a route this server does not forward from an old machine', async () => {
+    mockRun.mockRejectedValue(
+      new RequestError(404, 'machine_route_forbidden', 'x'),
+    )
+    show()
+    await act(async () => fireEvent.click(approve() as HTMLElement))
+    expect(tooOld()).toBeNull()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Not available on another machine',
+    )
+  })
+
+  it("leaves another Termote's job to its orchestrator, and says so", () => {
+    show({ runView: { approved: false, digest: 'd', blocked: 'run_remote' } })
+    expect(screen.getByRole('status')).toHaveTextContent(
+      "Another Termote's orchestrator made or started this job: it starts it",
+    )
+    expect(approve()).toBeNull()
+  })
+
+  it('says to sign in where the page came from', () => {
+    show({}, {}, false)
+    expect(
+      screen.getByText(
+        'To approve a run on Box, sign in on the Termote that opened this page',
+      ),
+    ).toBeInTheDocument()
+    expect(approve()).toBeNull()
   })
 })

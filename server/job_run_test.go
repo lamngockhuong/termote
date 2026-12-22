@@ -213,7 +213,7 @@ func TestJobRunApprove(t *testing.T) {
 	if view["approved"] != false || view["digest"] != digest || view["loosens"] != true || view["unsupported"] != nil {
 		t.Errorf("view %v", view)
 	}
-	for _, as := range []string{"socket", "bridge", "bridge-full:session", "view"} {
+	for _, as := range []string{"socket", "bridge", "bridge-full:socket", "bridge-full:basic", "bridge-full:none", "bridge-view:password", "view"} {
 		if code, out := jt.runOp(as, id, "approve", map[string]any{"digest": digest}); code != http.StatusForbidden {
 			t.Errorf("%s = %d %v", as, code, out)
 		}
@@ -310,6 +310,9 @@ func TestJobRunApproveRefusals(t *testing.T) {
 	if _, c := approve(); c != "run_remote" {
 		t.Errorf("remote = %s", c)
 	}
+	if code, out := jt.runOp("bridge-full:password", id, "approve", map[string]any{"digest": runDigest(jt.stored(id))}); code != http.StatusConflict && code != http.StatusForbidden || out["code"] != "run_remote" {
+		t.Errorf("remote over the bridge = %d %v", code, out)
+	}
 	jt.agent.jobs.update(id, "", func(j *job) error { j.CreatedBy = ""; return nil })
 	// Outside a repository.
 	jt.patch("socket", id, map[string]any{"workspace": ""})
@@ -321,6 +324,35 @@ func TestJobRunApproveRefusals(t *testing.T) {
 	jt.patch("socket", id, map[string]any{"pane": "w1:pa"})
 	if code, c := approve(); code != http.StatusConflict || c != "run_bound" {
 		t.Errorf("bound = %d %s", code, c)
+	}
+}
+
+// A browser signed in to another Termote approves and retries a run here as
+// one of this server's does; the approval names it. A job that Termote's CLI
+// made without a pane of its own (createdBy "machine") is no orchestrator's,
+// so it can be approved.
+func TestJobRunApproveOverTheBridge(t *testing.T) {
+	jt, id := runTest(t)
+	jt.agent.jobs.update(id, "", func(j *job) error { j.CreatedBy = "machine"; return nil })
+	logs := captureLogs(t)
+	for _, as := range []string{"bridge-full:password", "bridge-full:device"} {
+		jt.agent.jobs.update(id, "", func(j *job) error { j.Run.Approval = nil; return nil })
+		if code, out := jt.runOp(as, id, "approve", map[string]any{"digest": runDigest(jt.stored(id))}); code != http.StatusOK {
+			t.Fatalf("%s approve = %d %v", as, code, out)
+		}
+		if a := jt.stored(id).Run.Approval; a == nil || a.By != "machine" {
+			t.Errorf("%s: approval %+v", as, a)
+		}
+	}
+	if !strings.Contains(logs.String(), `by="machine" via="machine:password"`) {
+		t.Errorf("audit: %s", logs)
+	}
+	jt.agent.jobs.update(id, "", func(j *job) error { j.Dispatch = &jobDispatch{Failed: true, Fails: 3}; return nil })
+	if code, out := jt.runOp("bridge-full:socket", id, "retry", map[string]any{}); code != http.StatusForbidden || out["code"] != "run_user_only" {
+		t.Errorf("retry from a CLI = %d %v", code, out)
+	}
+	if code, out := jt.runOp("bridge-full:device", id, "retry", map[string]any{}); code != http.StatusOK || jt.stored(id).Dispatch.Failed {
+		t.Errorf("retry = %d %v", code, out)
 	}
 }
 

@@ -569,6 +569,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/machine_routes.go`                        | `/api/mux/machines`, `machines/reload`, snapshot poll               |
 | `server/machine_proxy.go`                         | `/api/machines/{id}/mux/*` proxy, forwarded streams                 |
 | `pwa/src/utils/api-base.ts`                       | Open machine (`?machine=`), `apiBase()`, `LOCAL_API`                |
+| `pwa/src/utils/machine-version.ts`                | Whether the open machine's Termote is new enough for a feature      |
+| `pwa/src/contexts/open-machine-context.ts`        | The open machine's caps and label, for the parts far below App      |
 | `pwa/src/hooks/use-machines.ts`                   | Machines list poll                                                  |
 | `pwa/src/components/sidebar-machines.tsx`         | Sidebar Machines: status, busy agents, switch                       |
 | `server/sessions.go`                              | Password sessions: metadata, list, revoke, `sessionAlive`           |
@@ -647,6 +649,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/job_run.go`                               | A job's run: proposal, digest, `run/approve` and `run/retry`        |
 | `server/job_dispatch.go`                          | The dispatcher: leases, start, prompt at rest, resume, failures     |
 | `server/job_dispatch_gate.go`                     | Automation's settings, the gate, `/api/mux/dispatch`                |
+| `server/cli_agents_automation.go`                 | `termote agents automation off`                                     |
 | `server/cli_agents_job_run.go`                    | `job add`/`set --kind --mode --worktree --base --setup`             |
 | `server/cron_expr.go`                             | A schedule's cron expression: fields, next run, time zones          |
 | `server/schedule_store.go`                        | `schedules.json`: schedules, proposals, lock order, input checks    |

@@ -16,8 +16,8 @@ import (
 // A job's run configuration (job.Run): how the dispatcher (job_dispatch.go)
 // starts it on its own, with no orchestrator and no client open. The CLI and
 // an agent propose it (job add|set --kind --mode --worktree --base --setup);
-// only the user approves it, from a signed-in browser of this server
-// (canGrant, never a machine's), and the approval names a digest of every
+// only the user approves it, from a browser signed in here or on a Termote
+// this one is a machine of (canGrant), and the approval names a digest of every
 // field a start reads: the repository's main checkout (never a workspace id,
 // which tmux numbers again), the issue, the prompt with the issue's sentence,
 // the kind, the mode, the worktree and the setup. A change to any of them
@@ -135,7 +135,7 @@ var (
 	errRunNone        = &codedError{"run_none", "the job has no run configuration", http.StatusConflict}
 	errRunNoRepo      = &codedError{"run_no_repo", "a job runs on its own only in a workspace of a git repository", http.StatusConflict}
 	errRunBound       = &codedError{"run_bound", "the run of a job is set only while it waits for its first agent", http.StatusConflict}
-	errRunUserOnly    = &codedError{"run_user_only", "only you approve a run, from a browser signed in to this server", http.StatusForbidden}
+	errRunUserOnly    = &codedError{"run_user_only", "only you approve a run, from a browser signed in with the password or as a paired device", http.StatusForbidden}
 	errRunRemote      = &codedError{"run_remote", "another Termote's orchestrator made or started this job: it starts it", http.StatusConflict}
 	errRunPrompt      = &codedError{"run_prompt", "a job that runs on its own needs a prompt the CLI could send: not empty, not too long, never a shell command", http.StatusBadRequest}
 )
@@ -426,12 +426,12 @@ func (a *agentAPI) checkRunStartable(j job) error {
 
 // handleJobRun serves POST /api/mux/jobs/{id}/run/approve {updated,
 // digest} and /run/retry {updated}: the user's own say, from a signed-in
-// browser of this server only. The machine proxy does not forward them.
+// browser, here or on another Termote that forwards it (canGrant).
 func (a *agentAPI) handleJobRun(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) || !requireWriteRole(w, r) {
 		return
 	}
-	if auth, _ := authFrom(r.Context()); !canGrant(r) || auth.Kind == authMachine {
+	if !canGrant(r) {
 		writeJobError(w, errRunUserOnly)
 		return
 	}

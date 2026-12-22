@@ -58,6 +58,17 @@ func TestMachineProxyHelpers(t *testing.T) {
 	if machinePathClass("panes/%1/files") != "panes" || machinePathClass("snapshot") != "snapshot" {
 		t.Error("machinePathClass")
 	}
+	for rest, want := range map[string]string{
+		"jobs/0123456789abcdef/run/approve": "jobs/*/run/approve",
+		"jobs/a b/run/retry":                "jobs/*/run/retry",
+		"jobs/x/run/other":                  "jobs",
+		"jobs/x/grants/g1":                  "jobs",
+		"dispatch":                          "dispatch",
+	} {
+		if got := machineAuditPath(rest); got != want {
+			t.Errorf("machineAuditPath(%q) = %q", rest, got)
+		}
+	}
 	if machineRest("/api/machines/0123456789abcdef/mux/uploads") != "/api/mux/uploads" || machineRest("/api/mux/uploads") != "/api/mux/uploads" {
 		t.Error("machineRest")
 	}

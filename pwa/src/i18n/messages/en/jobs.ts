@@ -562,6 +562,10 @@ export default {
     '{count} line starts with "!": an agent may run such a line as a shell command',
   'jobs.run.bangLines_other':
     '{count} lines start with "!": an agent may run such a line as a shell command',
+  // {machine}: the label of the machine open, whose job this is
+  'jobs.run.onMachine': 'Its agent starts on {machine}',
+  'jobs.run.signIn':
+    'To approve a run on {machine}, sign in on the Termote that opened this page',
   'jobs.run.approve': 'Approve',
   'jobs.run.retry': 'Try again',
   'jobs.run.failed': 'Could not reach the server',

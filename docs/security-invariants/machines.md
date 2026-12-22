@@ -19,25 +19,38 @@ Part of the [security invariants](README.md): other Termote servers reached over
   worktree setup, see Worktree setup), changes plan limits' consent and status line and gets the
   accounts' emails in the overview (see Plan limits), starts or resumes an agent in a mode that loosens
   and reads the extra flags' tokens (see Starting an agent in agents.md; changing them stays on the desktop
-  socket), never `none`, `basic`, `socket` or no origin. The forwarding Termote already holds the
+  socket), approves or retries a job's run and changes the dispatcher's settings (Job dispatcher in
+  agents.md), never `none`, `basic`, `socket` or no origin. The forwarding Termote already holds the
   role and can type any key into the pane, and so run whatever a worktree setup or plan limits would,
   so the header gives it nothing it lacks; the origin keeps those decisions with a person in a
-  browser, not an agent there. `isCLI` is false for `authMachine`. On the bridge, sign-in and sign-out
+  browser, not an agent there. This machine takes the other Termote's word that a browser is signed in
+  there, and with which password or device: it has nothing to check either against.
+  `X-Termote-Origin-By` says who that was, as `<instance id>/<password|device:<id>|cli>` (`bridgeOriginBy`:
+  the forwarding Termote's snapshot `instanceId`, a paired device's id). It is kept only from a full role,
+  well formed, and in agreement with `X-Termote-Origin-Auth` (`parseOriginBy`); anything else is dropped,
+  never an error. It is a claim, never a condition: it names the user in the audit `by`
+  (`machine:<instance id>/<who>`, plain `machine` without it, as from an older Termote) and in a run's
+  `approval.by` (`auditBy`), and no check reads it (`TestBridgeOriginByHeader`, `TestMachineRunsFromSignedInBrowser`).
+  The lines an audit writes for a CLI (`cliAuditBy`) keep `machine`. `termote status` prints this Termote's
+  instance id and `termote devices` its devices' ids; the id is new at every start where the state dir cannot
+  be written. `isCLI` is false for `authMachine`. On the bridge, sign-in and sign-out
   (`/login`, `/pair`, `/login/link`, `/api/mux/logout`), `login-links`, `devices*`, `signins*`, `push*`,
-  `settings*`, `dispatch*` (the dispatcher's settings are the machine's own user's, Job dispatcher in agents.md),
+  `settings*`, anything under `dispatch/` (turning Automation off by the machine's own CLI; `dispatch` itself is
+  reached, and its handler takes a change only for `canGrant`, Job dispatcher in agents.md),
   `schedules*`, `schedule-preview` and `schedule-proposals*` (the machine's schedules, Schedules in agents.md)
   and `worktree-setup/proposal*` (an agent's proposal is for the machine's own browsers; the
   setup itself and its logs are a full client's), `debug*` (the UI debug log of the machine's own devices, UI debug
   mode in pwa.md) answer 403 `machine_forbidden` before any handler,
   whatever the role and origin (cleaned path, `machineForbidden(p, a)`, run after the role and origin are
   read). Of a job (`/api/mux/jobs/{id}/...`, see Dialog delegation): `finish` only from the other
-  Termote's CLI (`originCLIAuth`: full role, origin `socket`), `finish/env` and `grants*` only from a
-  full browser signed in there (`signedInBrowserOrigin`: `password` or `device`), any other
-  `finish/*` and `run`/`run/*` (approving a job's run, Job dispatcher) never, else 403 `machine_forbidden` (`TestMachineForbiddenJobRoutesByOrigin`,
+  Termote's CLI (`originCLIAuth`: full role, origin `socket`), `finish/env`, `grants*`, `run/approve` and
+  `run/retry` only from a full browser signed in there (`signedInBrowserOrigin`: `password` or `device`), any other
+  `finish/*`, and `run` with any other `run/*`, never, else 403 `machine_forbidden` (`TestMachineForbiddenJobRoutesByOrigin`,
   `TestBridgeAuthForbidsByOrigin`); their handlers check the same (`canGrant`, which is false for the
   CLI's socket and every origin but a signed-in browser, `TestJobGrantsOverTheBridgeByHandler`), and
   the job list's `canGrant` says it. A machine run with `--web=false` has no browser of its own, so its
-  user grants and confirms from the browser of the Termote that reaches it; an agent there never does.
+  user grants, confirms, approves runs and sets Automation from the browser of the Termote that reaches it; an
+  agent there never does.
   `plan-limits*` are reached (the report answers 404 off the local socket). The rest of the job ledger
   is held as a browser's, except for that CLI (`originCLI`): a view role gets the brief, `PATCH` and
   `DELETE` need `updated` (not from that CLI, which removes a finished job only, as the local CLI does,
@@ -57,7 +70,9 @@ Part of the [security invariants](README.md): other Termote servers reached over
   it keeps their orchestrators' jobs apart; adding, closing or reporting an orchestrator's question
   is 403 `socket_only`, and an answer to one, or its dismissal, is taken from a browser origin only (403
   `ask_browser_only` otherwise, see Orchestrator asks); a snapshot read over the
-  bridge carries no `settingsProposal` and `caps.settingsProposals` false, so a machine's settings
+  bridge carries `caps.bridgeRuns` true (on no other connection: the PWA offers Approve and Automation on a machine
+  only then, and asks to update it otherwise, `TestSnapshotBridgeRuns`), no `settingsProposal` and
+  `caps.settingsProposals` false, so a machine's settings
   proposal never reaches a browser open on it through another Termote. `hostGuard` takes
   `termote.local-socket` on the bridge as on the CLI's socket; audit `ip=machine by=machine`. A
   permission dialog answered over the bridge by another Termote's CLI never takes an option that stops
@@ -71,7 +86,7 @@ Part of the [security invariants](README.md): other Termote servers reached over
   runs anything else. A process of the same user can open the bridge too, and it gets more there
   than on the CLI's socket: `bridgeAuth` takes the role and the origin's sign-in from the request's
   own headers, so the process can claim a full browser signed in with the password; `canGrant` then
-  lets it give grants and confirm a finish, and `cliRequest` is false, so a `!` message and an option
+  lets it give grants, confirm a finish, approve a run and turn Automation on, and `cliRequest` is false, so a `!` message and an option
   that stops a dialog asking are no longer refused. Accepted: the bridge cannot tell such a process
   from `termote bridge`, and a process of the same user can pair a device or set a new password and
   sign in as a browser anyway (`server/job_grants.go`, `canGrant`). Every other route stays open on the bridge, the machine proxy
@@ -235,7 +250,8 @@ Part of the [security invariants](README.md): other Termote servers reached over
   to `machineFinishWait`: the repository's teardown runs there first). It removes `Cookie`, `Authorization`, `Origin`,
   `Referer`, `Forwarded`, every `Sec-Fetch-*`, `X-Termote-*`, `X-Forwarded-*`, `CF-Connecting-IP`,
   `X-Real-IP` and the configured proxy client header, sets `X-Termote-Role` from `requestRole` and
-  `X-Termote-Origin-Auth`, sends the escaped path to `termote.local-socket`, and passes on only the
+  `X-Termote-Origin-Auth`, with `X-Termote-Origin-By` (the Machine bridge entry; neither for a request that
+  itself came over a bridge, so nobody approves through two Termotes, `TestMachineRunsThroughTwoBridges`), sends the escaped path to `termote.local-socket`, and passes on only the
   answer headers in `machineResponseKeep` (content type, length, disposition, encoding and range,
   caching and validators, `Vary`, `Allow`, `Retry-After`, `Date` and `nosniff`; never the machine's
   own CSP, whose `report-uri`/`report-to` would send this origin's violation reports to a host it names,
@@ -265,7 +281,8 @@ Part of the [security invariants](README.md): other Termote servers reached over
   machine_incompatible` (a changed host key is `machine_unauthorized`); a write the machine took whole
   whose answer never came is 502 `machine_maybe_sent` instead (it may have taken effect: the CLI says
   so and checks before sending again, `TestMachineProxyHeaderWaitAndMaybeSent`); transport errors are
-  logged only. Writes are logged `audit: machine-request id method path=<first segment> by`. An
+  logged only. Writes are logged `audit: machine-request id method path=<first segment> by`
+  (`jobs/*/run/approve` and `jobs/*/run/retry` whole but the job's id, `machineAuditPath`). An
   answer's body is passed on as the machine wrote it: the agents CLI checks the pane and job ids in it
   before it prints a command holding one (Agents CLI in [`agents.md`](agents.md))
 - **Remote jobs index** (`server/remote_jobs.go`, `GET|POST|PATCH|DELETE /api/mux/remote-jobs`): which pane of

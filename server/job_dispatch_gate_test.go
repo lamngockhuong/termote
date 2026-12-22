@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
@@ -186,7 +187,7 @@ func TestDispatchRoute(t *testing.T) {
 		t.Fatalf("GET = %d %v", code, out)
 	}
 	on := map[string]any{"enabled": true, "maxWorking": 1, "cpuPercent": 50, "memPercent": 60, "planPercent": 70}
-	for _, as := range []string{"socket", "bridge", "view"} {
+	for _, as := range []string{"socket", "bridge", "bridge-full:socket", "bridge-full:basic", "bridge-full:none", "bridge-view:password", "view"} {
 		if code, out := jt.do(as, http.MethodPut, "/api/mux/dispatch", on); code != http.StatusForbidden {
 			t.Errorf("%s PUT = %d %v", as, code, out)
 		}
@@ -205,6 +206,7 @@ func TestDispatchRoute(t *testing.T) {
 	if code, out := jt.do("full", http.MethodPut, "/api/mux/dispatch", two); code != http.StatusBadRequest || jt.agent.dispatch.cfg.get().Enabled {
 		t.Errorf("two values = %d %v", code, out)
 	}
+	on["was"] = defaultDispatchSettings
 	code, out = jt.do("full", http.MethodPut, "/api/mux/dispatch", on)
 	if code != http.StatusOK || out["settings"].(map[string]any)["maxWorking"] != float64(1) {
 		t.Fatalf("PUT = %d %v", code, out)
@@ -222,6 +224,119 @@ func TestDispatchRoute(t *testing.T) {
 	}
 	jt.agent.dispatch = nil
 	if code, out := jt.do("full", http.MethodGet, "/api/mux/dispatch", nil); code != http.StatusServiceUnavailable && out["code"] != "jobs_unavailable" {
+		t.Errorf("no dispatcher = %d %v", code, out)
+	}
+}
+
+// A browser signed in to another Termote reads and changes the settings here
+// as one of this server's does; any other client there only reads them.
+func TestDispatchRouteOverTheBridge(t *testing.T) {
+	jt := newJobsTest(t)
+	jt.agent.dispatch = newDispatcher(jt.dir)
+	on := map[string]any{"enabled": true, "maxWorking": 1, "cpuPercent": 50, "memPercent": 60, "planPercent": 70, "was": defaultDispatchSettings}
+	for as, can := range map[string]bool{"bridge-full:password": true, "bridge-full:device": true, "bridge-full:socket": false,
+		"bridge-full:basic": false, "bridge-full:none": false, "bridge-full:": false} {
+		if code, out := jt.do(as, http.MethodGet, "/api/mux/dispatch", nil); code != http.StatusOK || out["canGrant"] != can {
+			t.Errorf("%s GET = %d %v", as, code, out)
+		}
+		jt.agent.dispatch.setSettings(defaultDispatchSettings, nil)
+		code, out := jt.do(as, http.MethodPut, "/api/mux/dispatch", on)
+		if can != (code == http.StatusOK) || can != jt.agent.dispatch.cfg.get().Enabled || !can && out["code"] != "run_user_only" {
+			t.Errorf("%s PUT = %d %v", as, code, out)
+		}
+	}
+	if code, _ := jt.do("bridge-view:password", http.MethodGet, "/api/mux/dispatch", nil); code != http.StatusForbidden {
+		t.Errorf("view GET = %d", code)
+	}
+}
+
+// A page that read other settings (was) changes nothing and learns the
+// settings as they are; without was a PUT saves, but never turns Automation on.
+func TestDispatchRouteWas(t *testing.T) {
+	jt := newJobsTest(t)
+	jt.agent.dispatch = newDispatcher(jt.dir)
+	body := func(enabled bool, was any) map[string]any {
+		return map[string]any{"enabled": enabled, "maxWorking": 1, "cpuPercent": 50, "memPercent": 60, "planPercent": 70, "was": was}
+	}
+	read := func() any {
+		_, out := jt.do("full", http.MethodGet, "/api/mux/dispatch", nil)
+		return out["settings"]
+	}
+	first := read()
+	if code, out := jt.do("full", http.MethodPut, "/api/mux/dispatch", body(true, first)); code != http.StatusOK {
+		t.Fatalf("PUT = %d %v", code, out)
+	}
+	// Turned off elsewhere: the page that still shows it on
+	shown := read()
+	if code, _ := jt.do("full", http.MethodPut, "/api/mux/dispatch", body(false, nil)); code != http.StatusOK {
+		t.Fatalf("PUT without was = %d", code)
+	}
+	code, out := jt.do("full", http.MethodPut, "/api/mux/dispatch", body(true, shown))
+	if code != http.StatusConflict || out["code"] != "dispatch_changed" || out["settings"].(map[string]any)["enabled"] != false {
+		t.Errorf("stale was = %d %v", code, out)
+	}
+	if jt.agent.dispatch.cfg.get().Enabled {
+		t.Error("a stale page turned Automation on")
+	}
+	// A page of an older Termote sends no was: it saves thresholds and turns
+	// Automation off, but a stop made since it was read stays
+	if code, out := jt.do("full", http.MethodPut, "/api/mux/dispatch", body(true, nil)); code != http.StatusConflict || out["code"] != "dispatch_changed" || jt.agent.dispatch.cfg.get().Enabled {
+		t.Errorf("on without was = %d %v", code, out)
+	}
+	if code, _ := jt.do("full", http.MethodPut, "/api/mux/dispatch", body(true, read())); code != http.StatusOK {
+		t.Errorf("on with was = %d", code)
+	}
+	if code, _ := jt.do("full", http.MethodPut, "/api/mux/dispatch", body(true, nil)); code != http.StatusOK {
+		t.Errorf("kept on without was = %d", code)
+	}
+	// Settings no page could save are refused before was is looked at
+	if code, out := jt.do("full", http.MethodPut, "/api/mux/dispatch", map[string]any{"enabled": true, "was": read()}); code != http.StatusBadRequest || out["code"] != "dispatch_invalid" {
+		t.Errorf("invalid = %d %v", code, out)
+	}
+}
+
+// Automation is turned off over the local socket only, and only off: its
+// thresholds stay.
+func TestDispatchOffRoute(t *testing.T) {
+	jt := newJobsTest(t)
+	jt.agent.dispatch = newDispatcher(jt.dir)
+	on := dispatchSettings{Enabled: true, MaxWorking: 3, CPUPercent: 50, MemPercent: 60, PlanPercent: 70}
+	jt.agent.dispatch.cfg.set(on)
+	for _, as := range []string{"full", "view", "bridge", "bridge-full:password", "bridge-full:socket"} {
+		if code, out := jt.do(as, http.MethodPost, dispatchOffRoute, map[string]any{}); code != http.StatusForbidden || !jt.agent.dispatch.cfg.get().Enabled {
+			t.Errorf("%s = %d %v", as, code, out)
+		}
+	}
+	if code, _ := jt.do("socket", http.MethodGet, dispatchOffRoute, nil); code != http.StatusMethodNotAllowed {
+		t.Errorf("GET = %d", code)
+	}
+	logs := captureLogs(t)
+	code, out := jt.do("socket", http.MethodPost, dispatchOffRoute, map[string]any{})
+	want := on
+	want.Enabled = false
+	if code != http.StatusOK || out["changed"] != true || jt.agent.dispatch.cfg.get() != want || loadDispatchConfig(jt.dir).get() != want {
+		t.Fatalf("off = %d %v, %+v", code, out, jt.agent.dispatch.cfg.get())
+	}
+	if !strings.Contains(logs.String(), `audit: dispatch_config enabled="false"`) || strings.Count(logs.String(), "dispatch_config") != 1 {
+		t.Errorf("audit: %s", logs)
+	}
+	select {
+	case <-jt.agent.dispatch.wakeCh:
+	default:
+		t.Error("the dispatcher was not woken")
+	}
+	// Off already: nothing written, nothing to audit
+	if code, out := jt.do("socket", http.MethodPost, dispatchOffRoute, map[string]any{}); code != http.StatusOK || out["changed"] != false || strings.Count(logs.String(), "dispatch_config") != 1 {
+		t.Errorf("off again = %d %v", code, out)
+	}
+	// A write that fails leaves it on and says so
+	jt.agent.dispatch.cfg.set(on)
+	jt.agent.dispatch.cfg.dir = ""
+	if code, _ := jt.do("socket", http.MethodPost, dispatchOffRoute, map[string]any{}); code == http.StatusOK || !jt.agent.dispatch.cfg.get().Enabled {
+		t.Errorf("failed write = %d", code)
+	}
+	jt.agent.dispatch = nil
+	if code, out := jt.do("socket", http.MethodPost, dispatchOffRoute, map[string]any{}); code != http.StatusServiceUnavailable || out["code"] != "jobs_unavailable" {
 		t.Errorf("no dispatcher = %d %v", code, out)
 	}
 }
