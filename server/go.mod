@@ -2,7 +2,7 @@ module github.com/lamngockhuong/termote/server
 
 go 1.26.11
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	github.com/Microsoft/go-winio v0.6.4
