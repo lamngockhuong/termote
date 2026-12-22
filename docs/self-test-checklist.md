@@ -169,6 +169,13 @@ Manual testing checklist for Termote features before release.
 - [ ] `container up --allow-path ~/notes`: the container lists the Place and an edit reaches the host
       folder
 - [ ] There is no `--ttyd` flag and no PowerShell `-Flag` parameter names in 1.0
+- [ ] The default port held by another program: `termote start` prints
+      `Port 7680 is in use; using 17680. Pin one with --port <port>` (Windows: 7690, then 17690), and later
+      starts keep the new port
+- [ ] `--port <n>` on a busy port is refused and nothing moves; `--port auto` lets the port move again; with
+      `--cloudflare` or `--proxy-client-header` the port never moves
+- [ ] `termote start --dry-run --json` while the port is busy: `portMoved` and `previousPort` are set, and nothing
+      is saved
 
 ### Config Persistence
 
@@ -218,6 +225,10 @@ Manual testing checklist for Termote features before release.
 - [ ] `termote logs` shows service logs
 - [ ] `termote logs client` shows the UI debug log (older `.1` file first), without lines older than 7 days; `termote logs clean` empties both
 - [ ] `termote version` shows the installed version
+- [ ] The binary the service runs is removed (such as a checkout that was deleted): `termote restart`, also with
+      `--dry-run`, is refused naming `termote start`, and changes nothing
+- [ ] A start that does not become healthy says why (what systemd reports) and shows only the log lines written
+      since that start
 
 ---
 
@@ -278,6 +289,11 @@ Manual testing checklist for Termote features before release.
 - [ ] A device saved with `language: 'vi'` from before shows the Vietnamese banner; Got it or Switch to English hides it for good; Auto in a Vietnamese browser shows none
 - [ ] Clear history button works
 - [ ] Preferences persist after page reload
+- [ ] A row's hint is out of sight: resting the mouse on the row shows it in a card over the name, and the next
+      row's card opens at once; Tab into the row shows it too; Escape closes the card, not Settings
+- [ ] Phone: a tap on a row's name shows its hint under the name, a second tap hides it, and the keyboard stays
+      down; searching for a word only the hint has shows that hint
+- [ ] Desktop window 1280 px wide or more: the dialog is up to 1152×768; on a phone it still fills the screen
 
 ### Theme
 
@@ -297,10 +313,14 @@ Manual testing checklist for Termote features before release.
 
 ### Help & Documentation
 
-- [ ] Help modal opens with 3 tabs: Gestures, Toolbar, tmux
+- [ ] Help modal opens with its tabs: Shortcuts, Toolbar and tmux on a desktop; Gestures too on a touch screen
 - [ ] Gestures tab shows swipe/pinch/long-press actions
 - [ ] Toolbar tab shows all keyboard buttons and combos
 - [ ] tmux tab shows window/pane/copy-mode commands
+- [ ] Shortcuts is the first tab on a desktop and comes after Gestures on a touch screen; its filter finds a
+      shortcut by name or key, and "Change keys in Settings" opens Settings → Shortcuts
+- [ ] A command given another key in Settings is marked "changed" there, with its default key
+- [ ] `?` opens the help outside the terminal and text boxes; in the terminal it types `?`
 
 ### About
 
@@ -461,6 +481,22 @@ Use a production build (the service worker is off in `pnpm dev`) and a pane runn
 - [ ] With a subscription and no page open, `tmux kill-session -t main`: `main` is not recreated
 - [ ] `ls -l ~/.local/state/termote/push`: 0600 files in a 0700 dir
 
+### Alerts to Another Service
+
+Use a private channel or topic: the messages carry the names of the machine, workspaces, tabs and panes.
+
+- [ ] Settings → Notifications → **Also send to**: pick ntfy, Slack, Discord, Telegram or JSON; the warning about
+      the names shows, and once saved **Send a test** arrives
+- [ ] With every Termote page closed, a permission dialog sends `<machine> · <workspace> › <tab> › claude: asks
+      for permission`, without what it asks for
+- [ ] "Finished turns" (Off / Long turns / Always) and the job alerts each stop when switched off
+- [ ] **Link to the pane** on, saved from the LAN or Tailscale address: the link in the message opens that pane
+      on another device; saved from `127.0.0.1` or the desktop app, Settings says the links do not work elsewhere
+- [ ] After saving, the URL or token never shows again, only its host (`…` for Telegram)
+- [ ] A wrong URL: **Send a test** fails, and Settings shows the last failure without the URL
+- [ ] Choosing Off asks "Stop sending alerts?" and removes the destination; so does revoking the device that
+      saved it, or a new password
+
 ### Agent Overview
 
 Open it from the sidebar's grid button (desktop) or the view menu's "Agent overview" (phone).
@@ -572,6 +608,63 @@ orchestrator.
 - [ ] `jobs prune --dry-run` lists finished jobs only, and removes nothing
 - [ ] herdr-core (`--mux hc`, Linux or macOS): an agent's `agents list --json` names its own pane as
       `self`, and `job finish` from that pane is not refused for an unknown pane
+- [ ] `job export <id> --out jobs.json` writes jobs to do only, in a 0600 file, and refuses to overwrite one;
+      `job import jobs.json --workspace <id> --dry-run` on another computer shows the prompts and adds nothing;
+      without `--dry-run` the jobs are in its Plan, and a second import skips them
+
+### Automation, Schedules and Pull Request Triggers
+
+Native server, a git repository open as a workspace, a browser signed in with the password or a full device.
+
+- [ ] Settings → Automation is off at first: an approved job stays in To do
+- [ ] `job add` with `--kind claude --worktree <branch>`: the job's details show **Run on its own** with the agent,
+      the mode, the worktree and the start of the prompt, and wait for **Approve**; `jobs --auto` lists the job
+- [ ] Approve, then turn Automation on: within a minute the worktree is made, a tab opens without taking the
+      focus, the agent starts and gets the prompt; a second approved job starts at least a minute later
+- [ ] Changing the prompt of an approved job: "Changed since you approved it. Approve it again", and it does not
+      start
+- [ ] A mode that loosens the permissions shows the warning that a worktree is no boundary
+- [ ] "Below CPU %" set under the CPU use now: Settings says `Waiting: CPU is at …%` and no job starts
+- [ ] The agent asks to trust the folder: the start waits; closing that dialog stops the job until **Try again**
+- [ ] A start that fails 3 times in a row stops the job with **Try again**, and a push says so
+- [ ] The run shows "Termote's note to the agent", folded and read only; the agent asks its questions with
+      `termote agents ask add`, not on its screen
+- [ ] `termote agents automation off` turns it off; agents already running go on, and no command turns it on
+- [ ] Container mode: Settings → Automation says it runs on a native server only
+- [ ] Plan → **Schedules** → New schedule: `*/5 * * * *` previews the next five runs in the time zone picked, a
+      bad expression says why; **Save and approve**, and the next run adds a job titled with its date and time
+- [ ] The job of the last run still to do or under way: the next run is skipped, with a push for the first one
+- [ ] Stop the server over a run's time by more than 2 minutes: no job is made, the Plan says a run was missed,
+      **Run now** makes one job and **Skip** none
+- [ ] `termote agents schedule propose <json>`: the proposal waits in the Plan and nothing runs until it is saved
+- [ ] **Pull request triggers** → New trigger (needs `gh` signed in): name the authors and the base branch; the
+      preview fills `{pr}`, `{head7}` and the other variables; an unknown `{name}` is refused; Bypass is not offered
+- [ ] A new pull request by a named author into that base adds the job `<title> · PR #<n>`, whose worktree branch
+      ends in `-pr<n>-r1-…`; one by another author, one into another base, and a draft add none
+- [ ] A new commit on it, left alone for the quiet minutes once the first round is over: a job for round 2;
+      Termote itself posts nothing on the pull request
+
+### Machines
+
+Another Termote added with `termote machine add <alias>`.
+
+- [ ] Opening a machine in the sidebar, then this one again: the page cross-fades with no blank page, and the list
+      of machines is there from the first frame; with reduced motion on there is no fade
+- [ ] Stop the machine's Termote: the sidebar shows **Retry** under it; start it, Retry: "Retrying…", then online
+      at once. A view-only device sees no Retry
+- [ ] A machine left offline: `termote logs` gets `machine <label>: still …` with ssh's reason, at most every 10
+      minutes
+- [ ] `termote machine ssh-hosts` lists the `Host` names of `~/.ssh/config` not added yet, without patterns such as
+      `*.lan`
+- [ ] With a machine open, Settings → Automation names it and asks before turning it on; approving a job there
+      starts the agent on that machine
+- [ ] The machine's schedules, proposals, missed runs and triggers show in its Plan; the forms name the machine, and
+      a saved schedule is in `termote agents schedule list` there
+- [ ] `termote agents --machine <m> schedule propose --workspace <id> <json>` shows in that machine's Plan as
+      proposed from another Termote
+- [ ] A review's files on a machine open in the card, and the bar of a proposed worktree setup names the machine
+- [ ] Settings → About with a machine open shows its terminal backend, and updates it in a tab there
+- [ ] A machine on an older Termote: a notice to update it, without **Approve**
 
 ### Host Stats
 
@@ -690,6 +783,13 @@ Run on tmux (Linux/macOS), psmux (Windows) and Herdr (`herdr integration install
       the strip goes once the last one ends
 - [ ] Stop those subagents with ctrl+x ctrl+k (twice) in Claude Code: within 3 s the strip goes,
       History marks each `stopped` and the card is no longer kept busy by them
+- [ ] Claude Code's progress updates between tool calls (marked `· summary` in the terminal) show as messages, not
+      folded under the steps
+- [ ] Settings → Chat → **Show the reply being written** (off at first): while Claude Code writes, a dashed
+      `✦ Claude Code is writing…` box shows the text of the terminal, also for a reply taller than the pane and with
+      messages queued; it goes once the reply is in the conversation
+- [ ] Settings → Chat → **Chat layout**: Cards and Bubbles change the look at once and keep the chat width; Bubbles
+      titles each step; Classic looks as before
 
 ### Sending
 
@@ -743,6 +843,21 @@ Run on tmux (Linux/macOS), psmux (Windows) and Herdr (`herdr integration install
 - [ ] On a phone, a tall dialog card stays steady (the pane does not shrink under the Chat view)
 - [ ] Two devices answer the same dialog: only one answer reaches the pane
 - [ ] "Open terminal" switches to the terminal; the stream is still connected (no reconnect)
+- [ ] A Claude Code menu over an idle input box ("Teach auto mode about your environment?") shows as a card and the
+      agent as waiting; `termote agents send` is refused naming the menu; "Don't show again" is not taken from the CLI
+
+### Commands From Chat
+
+Settings → Chat → **Run commands from Chat** on (off at first), in a pane that shows only its shell.
+
+- [ ] Off: the start composer's agent chip has no **Terminal**
+- [ ] tmux: pick Terminal and send `ls`: "Is this command line empty?" asks first when the prompt is new to it, then
+      the command shows with its output
+- [ ] tmux: `read -p 'name? ' n` takes its answer from the box under the command; **Ctrl+C** stops a `sleep 600`
+- [ ] Herdr and hc: after a command, the pane's last 200 lines show and follow it, in the chat width; Copy and Clear
+      work
+- [ ] Herdr and hc: at a `sudo` password prompt nothing is typed, and a command with a line break is refused
+- [ ] Zellij and psmux: Terminal is not offered
 
 ### Mobile (iPhone Safari PWA, Android Chrome)
 
@@ -855,6 +970,20 @@ Linux/macOS with tmux and with Zellij (`termote start --mux tmux|zellij`); Windo
 - [ ] Two devices start at once: one gets 200, the other 409 `starting`
 - [ ] tmux: a pane in copy mode → 409 `pane_busy`; psmux: `caps.agentStart` is false
 
+### Permission Modes and Extra Flags
+
+- [ ] The start composer's mode chip lists, for Claude Code, Ask first, Plan, Accept edits, Auto and Bypass
+      permissions; for Codex, Default, Read only, Workspace write and Bypass permissions; for OpenCode, Default and
+      Auto-approve
+- [ ] Claude Code in Ask first is typed with `--permission-mode manual` and asks before its first edit, also on an
+      account whose own default is auto
+- [ ] Settings → Chat, "Claude Code starts in": the next start and Resume use that mode, on this device only
+- [ ] Bypass permissions: Claude Code's own warning shows as a card, and only accepting it there goes on
+- [ ] `termote agents start --mode` takes `default`, `plan` and `read-only`, and refuses `bypass`
+- [ ] Desktop app, Settings → Starting agents: `--model=<name>` is saved and the mode chip shows `+1`; a flag such as
+      `--permission-mode=plan`, or a word without `-`, is refused
+- [ ] A saved flag the agent does not know: the start fails and offers "Retry without extra flags", which works
+
 ---
 
 ## Files and Changes
@@ -903,6 +1032,16 @@ Run on tmux (Linux/macOS), psmux (Windows) and Herdr.
       B's file is still in the trash (and B's Undo still works); only the entries A showed went
 - [ ] Trash: a file deleted before `cd` into a subfolder does not show there, only when the pane is
       back in the first folder
+
+### Go to Definition (Desktop)
+
+- [ ] Hold Ctrl (Cmd on a Mac) over a name in a Go, JavaScript, TypeScript or Python file: it is underlined; a click
+      goes to its declaration, in the same file or another, also while editing
+- [ ] A name declared in several places opens a list to pick from; one declared nowhere says `No definition of
+      <name> found`
+- [ ] Alt+Left and Alt+Right (Mac: Ctrl+- and Ctrl+Shift+-) go back and forward through the places visited
+- [ ] Ctrl/Cmd+Shift+click or a middle click opens the declaration in a new tab; on Linux the middle click pastes
+      nothing into the editor
 
 ### Open Files as Tabs
 
@@ -1536,6 +1675,86 @@ curl http://127.0.0.1:7680/api/mux/stream-token
 
 ---
 
+## Desktop App
+
+Run on Windows (native and with a WSL target), Linux (with a tray and without) and macOS (not yet checked: issue
+#1143).
+
+### Menu and Web Access
+
+- [ ] An agent on a permission dialog: within about 15 seconds the tray menu has it under `Waiting Agents (1)` as
+      `<agent> · <workspace> / <tab> — needs you`; a click opens its pane, also with the window hidden. Without a
+      tray, and on macOS, the menu bar has the list
+- [ ] No agent waiting: "No agent is waiting"; an agent of a hidden workspace is only counted (`1 in hidden
+      workspaces`); a tab named `a & b_c` reads the same in the menu
+- [ ] Web access on: **Open in Browser** opens the local address, and **Copy …** names and copies the Tailscale,
+      Cloudflare or LAN address, else the local one; both are greyed out with web access off or the server stopped
+- [ ] Web access off, another program takes the port, then turn it on: the question names the old and the new
+      port, and the notice after it the address
+
+### Notifications
+
+- [ ] A permission dialog with the app behind: the notification has **Allow once** and **Deny**, and each answers
+      the dialog; a question with up to three options has one button per option
+- [ ] More than three options, a multi-step or multi-select question, a trust dialog, or an agent of a hidden
+      workspace: no buttons, and a click opens the pane
+- [ ] Answer in the terminal first, then press the button: a notice says the question changed, and nothing is typed
+- [ ] A finished turn, Windows and macOS: a reply typed in the notification reaches the agent; Linux: **Reply** opens
+      the Chat view with the cursor in the composer
+- [ ] A reply while the agent's input box has a draft, or one that starts with `!`: it is not sent, a notice says it
+      was kept, and it is in the composer once that Chat is open
+- [ ] With the screen locked, neither a button nor a reply sends anything
+
+### Links and Files
+
+- [ ] `termote start --web=false`, then `termote url --group <g> --tab <t>` prints a `termote://open?…` link;
+      `--open` opens that tab in the app, `--copy` and `--qr` work, and without a session it is refused
+- [ ] In WSL the link has `target=wsl:<distro>`; `termote status --json` has `"appLink": true`
+- [ ] A `termote://` link opens its pane with the app closed, open and hidden in the tray; a link to another target
+      asks before it switches; `termote://other` opens no pane
+- [ ] tmux: a link to a pane of another window shows a toast with **Open**, and moves nothing before that
+- [ ] The zip or AppImage copy: Settings > Desktop app > **termote:// links** makes this copy open them, and "Stop
+      opening them" undoes it; an installed copy opens them on its own
+- [ ] Files, server on this computer: a file's menu, in the tree and on its tab, has **Open with Default App** and
+      **Show in Finder** / **Explorer** / **Folder**, which selects the file; a browser and a machine do not have them
+- [ ] A script or a file that may run asks "Run this file as a program?" with Cancel focused
+- [ ] A server in WSL: **Show in Explorer** selects the file, also with a space in its name
+
+### Start and Recovery
+
+- [ ] `wsl --shutdown`, then open the app on a WSL target: "Starting Termote…" checks off WSL, Termote server and
+      Terminals, then the app opens; a `termote://` link opened meanwhile opens its pane after that
+- [ ] The server stopped: the startup page goes on to the offline page, whose **Show the app's log** shows the log
+- [ ] Kill the page's process (Windows: the app's `msedgewebview2.exe` renderer): the window loads the same page
+      again by itself; on macOS, after several times in a few minutes, "Termote stopped responding" with **Reload**
+- [ ] Settings > Desktop app > **Open Termote when you log in** (off at first): after the next login Termote runs
+      hidden in the tray, and its window opens at once; turned off in Task Manager, Settings says so and **Open
+      startup settings** opens that list
+- [ ] The app opened at login before the server is up: it goes on to Termote by itself once the server runs
+- [ ] `termote restart --port <n>` while the app is open: the terminals come back without reopening the app
+
+### Size, Password and Machines
+
+- [ ] `Ctrl +`, `Ctrl -` and `Ctrl 0` (Cmd on macOS) change the size of every window, from 50% to 200%; the size is
+      kept after a restart, and Settings > Desktop app > **Interface size** shows it, with Reset
+- [ ] `F11` (macOS `Ctrl+Cmd+F`) turns full screen on and off for that window
+- [ ] Settings > Shortcuts refuses these keys for another command
+- [ ] Settings > Termote on this computer > **Set a new password**: **Generate one** never shows it; **Type my own**
+      wants 8 characters, twice the same; the app is still signed in after the restart, a browser has to sign in again
+- [ ] Settings > Machines > Add a machine offers the `Host` names of `~/.ssh/config`; picking one only fills the
+      field, and nothing connects before **Connect**. A machine that is offline has **Retry**
+
+### Log and Debug Mode
+
+- [ ] Settings > Desktop app > **Desktop app log** shows `desktop.log`, follows it and saves it; **Open logs folder**
+      and the menu's **Open Logs Folder** open its folder; it holds no URL, home path or pane name
+- [ ] **Debug mode** (off at first, off again after 24 hours) logs the tray's clicks; `--debug` or
+      `TERMOTE_DESKTOP_DEBUG=1` turns it on for one run, and Settings says so
+- [ ] **Write a goroutine dump**, or `termote-desktop --dump` in a terminal, writes `goroutines-….txt` into the logs
+      folder; with no copy running the command says so and exits 1
+- [ ] Keep awake on and an agent working: the log has an `awake: holding` line; unplugged without "Also on
+      battery", `awake: let go`
+
 ## Desktop App Windows
 
 Run on Windows, Linux (GNOME without a tray, and a desktop with one) and macOS (macOS not yet checked: issue #1143).
@@ -1612,6 +1831,11 @@ these need a person and the real systems.
 - [ ] Windows: ready, then sign out of Windows: the next launch runs the old version, with no marker left
 - [ ] A failed server update: the bar says the update did not finish, Details opens `/desktop/update` with the
       output
+- [ ] An app older than the newest release: it downloads the new version by itself, with no dialog, and the bar offers
+      Restart; the server keeps its version
+- [ ] ✕ during that download skips the version, also at the next launch; ✕ once it is ready hides the bar until the
+      next launch, and quitting then installs nothing
+- [ ] Settings > Desktop app > **Download updates automatically** off: nothing is downloaded before Update Termote
 
 ---
 
