@@ -433,6 +433,8 @@ var delegateDeniedNames = []string{
 	// task runners and Ruby's tools run (as the Makefile).
 	".gitlab-ci.yml", "jenkinsfile", "rust-toolchain", "rust-toolchain.toml", "mise.local.toml", ".mise.local.toml",
 	".vimrc", ".nvimrc", "_exrc", "justfile", ".justfile", "taskfile.yml", "taskfile.yaml", "gemfile", "rakefile",
+	// A dev container's config beside its folder form (.devcontainer).
+	".devcontainer.json",
 }
 
 // delegateDeniedConfigPrefixes start the base names of the configs a tool a
@@ -541,6 +543,8 @@ var delegateDeniedDirs = []string{".git", ".claude", ".codex", ".opencode", ".ag
 	// Agent and editor settings that run or instruct: Gemini CLI, Cursor,
 	// a dev container's commands.
 	".gemini", ".cursor", ".devcontainer",
+	// The files .gitlab-ci.yml includes, whatever their names.
+	".gitlab",
 	// CircleCI's pipeline, and mise's other config folders.
 	".circleci", ".mise", ".config/mise", ".config/mise.toml",
 	// Yarn Berry runs the release its config names (.yarn/releases) for
@@ -576,6 +580,10 @@ func checkDelegatePath(rel string) string {
 	}
 	base := parts[len(parts)-1]
 	if slices.Contains(delegateDeniedNames, base) || strings.HasPrefix(base, ".env") || isSensitive("/"+strings.Join(parts, "/")) {
+		return "denied_path"
+	}
+	// A VS Code workspace file holds tasks and settings, as .vscode does.
+	if strings.HasSuffix(base, ".code-workspace") {
 		return "denied_path"
 	}
 	for _, p := range delegateDeniedConfigPrefixes {

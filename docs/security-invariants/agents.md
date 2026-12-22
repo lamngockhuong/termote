@@ -1587,10 +1587,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   component printable ASCII without `~`, `:` or `\` and not ending in a dot or a space (no Windows
   short name or stream, nothing case folding or Windows maps onto another name), not a
   denied name or directory whatever the user wrote (`.git` anywhere, `.claude`, `.codex`,
-  `.opencode`, `.agents`, `.gemini`, `.cursor`, `.devcontainer`, `.husky`, `.githooks`, `.lefthook`,
+  `.opencode`, `.agents`, `.gemini`, `.cursor`, `.devcontainer`, `.devcontainer.json`, `.husky`, `.githooks`, `.lefthook`,
   `.vscode`, `.idea`, `.cargo`, `.circleci`, `.mise`, `.config/mise`, `.config/mise.toml`, `.yarn` (Yarn Berry runs
   the release in `.yarn/releases` its config names for every yarn command, and the plugins in `.yarn/plugins`),
-  `.gitlab-ci.yml`, `Jenkinsfile`, `rust-toolchain`, `rust-toolchain.toml`, `mise.local.toml`,
+  `.gitlab-ci.yml`, `.gitlab` (whole, its templates too: the pipeline includes files from it by any name),
+  `*.code-workspace` (VS Code's tasks and settings, as `.vscode`), `Jenkinsfile`, `rust-toolchain`, `rust-toolchain.toml`, `mise.local.toml`,
   `.mise.local.toml`, `.vimrc`, `.nvimrc`, `_exrc`, `justfile`, `.justfile`, `Taskfile.yml`,
   `Taskfile.yaml`, `Gemfile`, `Rakefile`,
   `node_modules`, `.github/workflows`, `.github/actions`, `.mcp.json`, `CLAUDE.md`,
