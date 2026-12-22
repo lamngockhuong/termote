@@ -683,6 +683,27 @@ describe('StartComposer: the mode chip', () => {
     vi.unstubAllGlobals()
   })
 
+  it('lets the chips give way on a narrow row, never the send button', async () => {
+    stubFlags({ claude: { count: 0 } })
+    for (const isMobile of [true, false]) {
+      const { unmount } = show({ modes: 'all', isMobile })
+      await act(async () => {})
+      // The row holding the chips and the send button
+      const row = sendButton().parentElement as HTMLElement
+      expect(row.contains(chip())).toBe(true)
+      // Each chip sits in an item of the row that shrinks below its label
+      // (cut short with an ellipsis); the send button is an item of its own,
+      // which keeps its size
+      for (const c of [chip(), modeChip()]) {
+        const item = [...row.children].find((e) => e.contains(c))
+        expect(item?.classList.contains('min-w-0')).toBe(true)
+      }
+      expect(sendButton().classList.contains('shrink-0')).toBe(true)
+      unmount()
+    }
+    vi.unstubAllGlobals()
+  })
+
   it('is not shown when the server takes no mode', () => {
     show()
     expect(screen.queryByRole('button', { name: /^Mode: / })).toBeNull()

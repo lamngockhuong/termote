@@ -431,55 +431,62 @@ export function StartComposer({
           }
           className="block w-full min-w-0 resize-none border-0 bg-transparent px-3 pt-2.5 pb-1 text-[15px] text-fg placeholder:text-fg-subtle focus:outline-hidden"
         />
+        {/* The chips give way on a narrow row (a phone, a long label), cut
+            short with an ellipsis: their menus' boxes would otherwise keep
+            their labels' width and push the send button out of the card */}
         <div className="flex items-center gap-1 px-1 pb-1">
-          <Menu
-            label={t('chat.start.agentChoice', { agent })}
-            menuLabel={t('chat.start.agent')}
-            align="start"
-            // Opens over the chip: the recent sessions under the composer
-            // stay in sight
-            side="above"
-            disabled={sending}
-            textTrigger="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium text-fg-muted hover:bg-surface hover:text-fg aria-expanded:bg-surface aria-expanded:text-fg disabled:opacity-50 disabled:hover:bg-transparent pointer-coarse:h-9"
-            trigger={
-              <>
-                <ChoiceLogo kind={kind} size={14} />
-                <span className="truncate">{agent}</span>
-                <ChevronDown
-                  size={14}
-                  aria-hidden="true"
-                  className="shrink-0 text-fg-subtle"
-                />
-              </>
-            }
-          >
-            {choices.map((k) => (
-              <MenuItemRadio
-                key={k}
-                checked={k === kind}
-                icon={<ChoiceLogo kind={k} size={16} />}
-                onSelect={() => {
-                  // Another agent: back to its default; the same one keeps
-                  // the mode picked
-                  if (k !== kind) setPickedMode(undefined)
-                  pick(k)
-                }}
-              >
-                {label(k)}
-              </MenuItemRadio>
-            ))}
-          </Menu>
-          {modes && !shell && (
-            <AgentModeChip
-              kind={kind as StartAgentKind}
-              mode={mode}
-              modes={modes}
-              onChange={(m) =>
-                setPickedMode({ kind: kind as StartAgentKind, mode: m })
-              }
+          <div className="min-w-0">
+            <Menu
+              label={t('chat.start.agentChoice', { agent })}
+              menuLabel={t('chat.start.agent')}
+              align="start"
+              // Opens over the chip: the recent sessions under the composer
+              // stay in sight
+              side="above"
               disabled={sending}
-              extraFlags={extra[kind as StartAgentKind]}
-            />
+              textTrigger="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium text-fg-muted hover:bg-surface hover:text-fg aria-expanded:bg-surface aria-expanded:text-fg disabled:opacity-50 disabled:hover:bg-transparent pointer-coarse:h-9"
+              trigger={
+                <>
+                  <ChoiceLogo kind={kind} size={14} />
+                  <span className="truncate">{agent}</span>
+                  <ChevronDown
+                    size={14}
+                    aria-hidden="true"
+                    className="shrink-0 text-fg-subtle"
+                  />
+                </>
+              }
+            >
+              {choices.map((k) => (
+                <MenuItemRadio
+                  key={k}
+                  checked={k === kind}
+                  icon={<ChoiceLogo kind={k} size={16} />}
+                  onSelect={() => {
+                    // Another agent: back to its default; the same one keeps
+                    // the mode picked
+                    if (k !== kind) setPickedMode(undefined)
+                    pick(k)
+                  }}
+                >
+                  {label(k)}
+                </MenuItemRadio>
+              ))}
+            </Menu>
+          </div>
+          {modes && !shell && (
+            <div className="min-w-0">
+              <AgentModeChip
+                kind={kind as StartAgentKind}
+                mode={mode}
+                modes={modes}
+                onChange={(m) =>
+                  setPickedMode({ kind: kind as StartAgentKind, mode: m })
+                }
+                disabled={sending}
+                extraFlags={extra[kind as StartAgentKind]}
+              />
+            </div>
           )}
           {uploads && !shell && (
             <IconButton
@@ -495,24 +502,23 @@ export function StartComposer({
               <ImagePlus size={18} aria-hidden="true" />
             </IconButton>
           )}
-          <div className="ml-auto flex min-w-0 items-center gap-2">
-            {!isMobile && (
-              <span className="min-w-0 truncate text-[12px] text-fg-subtle">
-                {t(
-                  enterSends ? 'chat.composer.hintEnter' : 'chat.composer.hint',
-                )}
-              </span>
-            )}
-            <IconButton
-              aria-label={t('chat.composer.send')}
-              title={t('chat.composer.send')}
-              variant="primary"
-              disabled={!canSend}
-              onClick={() => void send()}
-            >
-              <SendHorizontal size={18} aria-hidden="true" />
-            </IconButton>
-          </div>
+          {/* The send button is an item of the row itself: in a box that
+              shrinks with the hint it ran out past the card's border */}
+          {!isMobile && (
+            <span className="ml-auto mr-1 min-w-0 truncate text-[12px] text-fg-subtle">
+              {t(enterSends ? 'chat.composer.hintEnter' : 'chat.composer.hint')}
+            </span>
+          )}
+          <IconButton
+            aria-label={t('chat.composer.send')}
+            title={t('chat.composer.send')}
+            variant="primary"
+            disabled={!canSend}
+            onClick={() => void send()}
+            className={isMobile ? 'ml-auto' : ''}
+          >
+            <SendHorizontal size={18} aria-hidden="true" />
+          </IconButton>
         </div>
       </div>
       {shell && shellNote && (
