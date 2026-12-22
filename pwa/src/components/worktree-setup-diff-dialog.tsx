@@ -130,6 +130,8 @@ interface Props {
   // Applying is off: a newer proposal arrived since this one was opened, or
   // it is gone (expired, applied or dismissed elsewhere)
   replaced?: 'newer' | 'gone'
+  // The machine open in this page: the setup is that machine's
+  machine?: string
   onClose: () => void
   // It was applied; dismissed: the user chose not to apply it
   onApplied: () => void
@@ -142,6 +144,7 @@ interface Props {
 export function WorktreeSetupDiffDialog({
   proposal,
   replaced,
+  machine,
   onClose,
   onApplied,
   onDismissed,
@@ -164,7 +167,8 @@ export function WorktreeSetupDiffDialog({
     setProblem(
       err instanceof RequestError && err.code
         ? serverErrorText(err, t)
-        : t('worktree.proposal.failed'),
+        : // No answer over the way to a machine: it may have taken it
+          t(machine ? 'errors.machine_maybe_sent' : 'worktree.proposal.failed'),
     )
   }
   const apply = async () => {
@@ -215,6 +219,13 @@ export function WorktreeSetupDiffDialog({
             }}
           />
         </p>
+        {machine && (
+          <p className="m-0 text-sm text-fg">
+            {t('worktree.proposal.onMachine', {
+              machine: visibleUnsafe(machine),
+            })}
+          </p>
+        )}
         <p className="m-0 text-sm text-fg-muted">
           {t('worktree.proposal.intro')}
         </p>

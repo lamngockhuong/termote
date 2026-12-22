@@ -26,7 +26,7 @@ is [orchestrator-jobs](orchestrator-jobs.md), and the rest of the CLI is
 | ---------------------------------------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `termote agents ask add / list / close`                                | The orchestrator agent, over the local socket | `server/cli_agents_ask.go#askAddUsage`, `#askListUsage`, `#askCloseUsage`                    |
 | `termote agents ask add --job <id> --review <path>...`                 | The orchestrator or the job's agent           | `server/cli_agents_ask.go`, `server/ask_review_files.go` (`checkReviewFiles`)                |
-| `GET /api/mux/asks/{id}/files/content\|raw?path=`                      | A full device of this server                  | A review's files, read only, `server/ask_review_files.go` (`askFileRead`)                    |
+| `GET /api/mux/asks/{id}/files/content\|raw?path=`                      | A full device, here or through Machines       | A review's files, read only, `server/ask_review_files.go` (`askFileRead`)                    |
 | The deliverer, every 15 s                                              | The server                                    | Types the answers still on their way, `server/ask_deliver.go` (`runAskDeliverer`)            |
 | `termote agents wait --mine`                                           | The orchestrator                              | Reports answers and dismissals from the PWA, `server/cli_agents_jobs.go#cli.waitJobs`        |
 | Overview, Plan tab, "Waiting on you" section                           | A full or view-only device                    | `pwa/src/components/overview-jobs.tsx#OverviewAsks`; see [agent-overview](agent-overview.md) |
@@ -137,8 +137,9 @@ is [orchestrator-jobs](orchestrator-jobs.md), and the rest of the CLI is
   dismisses a review; elsewhere (a server without sign-in, Basic auth, a command) the card says so and the
   server refuses with `review_ask_user_only` (`server/ask_routes.go`). The agent cannot close an open
   review with `ask close` either.
-- Another Termote's browser answers a machine's review through Machines, but does not read its files: the
-  card names them and says to open that machine's own Termote (`pwa/src/components/review-ask-files.tsx`).
+- Another Termote's browser reads a machine's review files and answers it through Machines; that
+  machine checks each file itself. When its Termote is too old to send them, the card says to update it
+  (`pwa/src/components/review-ask-files.tsx`).
 
 ### The orchestrator closing a question
 
@@ -196,7 +197,7 @@ until typed in, then `delivered`, or `undeliverable` after 5 tries; a repin to a
 | Any process of the user over the local socket | The same as the orchestrator, naming its pane                                             | Not refused by process id (`server/ask_routes.go#agentAPI.addAskRoute`)                                                                                                                                                           |
 | Full device in the PWA                        | Read every question, answer, dismiss; read a review's files                               | Add or close (`server/ask_routes.go#agentAPI.askSocketWrite`, 403 `socket_only`); answer a review without being signed in (`review_ask_user_only`)                                                                                |
 | View-only device                              | See how many wait, their ids, job ids and created times (`server/ask_routes.go#askBrief`) | See text, choices, answers or who asked (`server/ask_routes.go#askBrief`, `#agentAPI.listAsks`)                                                                                                                                   |
-| Another Termote, from a signed-in browser     | List, answer, dismiss its machine's questions                                             | Answer or dismiss from its CLI (`server/ask_routes.go#askFromBrowser`, 403 `ask_browser_only`)                                                                                                                                    |
+| Another Termote, from a signed-in browser     | List, answer, dismiss its machine's questions, read a review's files                      | Answer or dismiss from its CLI (`server/ask_routes.go#askFromBrowser`, 403 `ask_browser_only`)                                                                                                                                    |
 
 ## Validation and messages
 
@@ -238,8 +239,6 @@ until typed in, then `delivered`, or `undeliverable` after 5 tries; a repin to a
   (`server/ask_store.go#jobStore.changeAsk`).
 - Delivery is at least once: a server that stops between the paste and its record types the answer
   again; the agent is told to ignore a repeat of the same `Qn`.
-- A machine's review is answered from another Termote without its files: the file route is not
-  forwarded through Machines.
 - Questions are not refused by caller process: any program of the user can name the orchestrator's
   pane, which is why the card shows the pane that asked
   (`server/ask_routes.go#agentAPI.addAskRoute`).

@@ -50,19 +50,22 @@ func machineRest(p string) string {
 // (dispatch/off, the machine's local socket's). The schedules, their
 // proposals and the pull request triggers: the machine takes a change from a
 // browser signed in here only (canGrant), a proposal from this server's CLI.
-// Of the orchestrator's
-// questions the list, an answer and a dismissal: adding, closing and reporting one are
-// the machine's local socket's (and asks takes a GET only, machineAsksAdd).
+// Of the orchestrator's questions the list, a review's files, an answer and a
+// dismissal: adding, closing and reporting one are the machine's local
+// socket's. The terminal backend's update is read here and run as a task; the
+// extra flags are read, and changed on the machine's desktop socket only. Of
+// those reads only a GET is forwarded (machineReadRe).
 // The usage of every session, plan limits (never the status line's report,
 // the machine's local socket's), Claude Code questions' state and settings
-// (never the hook's own route, the local socket's too) and a repository's worktree setup (never an
-// agent's proposal of one, for the machine's own browsers), herdr-core's
+// (never the hook's own route, the local socket's too), a repository's worktree setup and
+// an agent's proposal of one (made over the machine's local socket only), herdr-core's
 // restore_screen and its layout source: the machine takes a change of any
 // from a browser signed in here only (canGrant, planMayChange).
 var machineRouteRe = regexp.MustCompile(`^(?:snapshot|overview|activity|system|stream-token|stream|health|uploads|files/places|usage|` +
 	`jobs(?:/[^/]+(?:/(?:ci|event|finish(?:/env)?|grants(?:/[^/]+)?|run/(?:approve|retry)))?)?|dispatch|` +
-	`schedules(?:/[^/]+(?:/missed)?)?|schedule-preview|schedule-proposals(?:/[^/]+)?|pr-triggers(?:/[^/]+)?|asks(?:/[^/]+/(?:answer|dismiss))?|` +
-	`plan-limits(?:/(?:refresh|consent|statusline))?|claude-hook/(?:state|settings)|hc/(?:restore-screen|layout-source)|worktree-setup(?:/(?:suggest|rerun|runs/[^/]+(?:/log)?))?|` +
+	`schedules(?:/[^/]+(?:/missed)?)?|schedule-preview|schedule-proposals(?:/[^/]+)?|pr-triggers(?:/[^/]+)?|asks(?:/[^/]+/(?:answer|dismiss|files/(?:content|raw)))?|` +
+	`mux-update|agent-start-flags|` +
+	`plan-limits(?:/(?:refresh|consent|statusline))?|claude-hook/(?:state|settings)|hc/(?:restore-screen|layout-source)|worktree-setup(?:/(?:suggest|rerun|runs/[^/]+(?:/log)?|proposal(?:/apply)?))?|` +
 	`(?:tabs|panes|groups|worktrees|tasks|templates|recent-groups)(?:/.*)?)$`)
 
 // machineResponseIdleWait and machineResponseBodyMost bound reading a
@@ -112,6 +115,11 @@ var (
 	machineRunRe      = regexp.MustCompile(`^jobs/[^/]+/run/(approve|retry)$`)
 	machineScheduleRe = regexp.MustCompile(`^(schedules|schedule-proposals|pr-triggers)/[^/]+(/missed)?$`)
 )
+
+// machineReadRe are the routes of the allowlist only a GET or a HEAD is
+// forwarded to: a question is added over the machine's local socket, the
+// extra flags change on its desktop socket, and the rest take no change.
+var machineReadRe = regexp.MustCompile(`^(?:asks(?:/[^/]+/files/(?:content|raw))?|mux-update|agent-start-flags)$`)
 
 var (
 	// errMachineMaybeSent: a write reached the machine, then its answer did
@@ -235,7 +243,7 @@ func registerMachineProxy(mux *http.ServeMux, agent *agentAPI, fwd *streamHub, a
 		}
 		id, rest, restEsc := m[1], m[2], esc[2]
 		if strings.Contains("/"+rest+"/", "/../") || strings.Contains("/"+rest+"/", "/./") || strings.Contains(rest, "//") || !machineRouteRe.MatchString(rest) ||
-			machineAsksAdd(r.Method, rest) {
+			machineReadRe.MatchString(rest) && r.Method != http.MethodGet && r.Method != http.MethodHead {
 			writeCoded(w, errMachineRouteForbidden)
 			return
 		}
@@ -532,7 +540,7 @@ func machineHTMLPreview(resp *http.Response) (scripts, ok bool) {
 }
 
 // confineMachineImageType sets the type of an image a machine serves
-// (files/raw) to one this server's own files/raw sends, without parameters,
+// (files/raw, a review's too) to one this server's own files/raw sends, without parameters,
 // else to application/octet-stream: the PWA picks how to show an image by
 // its type, and a type with parameters or in another case could make an SVG
 // it should show as a data: URL a blob: one, a document of this origin. A
@@ -587,20 +595,15 @@ func originAuth(a authInfo, signedIn, socket bool) string {
 	return ""
 }
 
-// machineAsksAdd: a request to add a question, which asks shares with the
-// list; only the machine's orchestrator adds one, over its local socket.
-func machineAsksAdd(method, rest string) bool {
-	return rest == "asks" && method != http.MethodGet && method != http.MethodHead
-}
-
 // machineAuditPath is rest for the audit log: a run's approval or retry, a
-// schedule, its proposal or a pull request trigger with the id left out, else
-// machinePathClass.
+// schedule, its proposal or a pull request trigger with the id left out, a
+// worktree setup's proposal whole (it holds none), else machinePathClass.
 func machineAuditPath(rest string) string {
 	if m := machineRunRe.FindStringSubmatch(rest); m != nil {
 		return "jobs/*/run/" + m[1]
 	}
-	if rest == "pr-triggers/legacy" {
+	switch rest {
+	case "pr-triggers/legacy", "worktree-setup/proposal", "worktree-setup/proposal/apply":
 		return rest
 	}
 	if m := machineScheduleRe.FindStringSubmatch(rest); m != nil {

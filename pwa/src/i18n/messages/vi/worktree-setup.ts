@@ -93,6 +93,10 @@ export default {
     'Nằm trong một mục chép hoặc symlink khác, hoặc chứa một mục như vậy',
   'worktree.check.server': 'Server từ chối mục này',
   'worktree.proposal.bar': 'Agent đề xuất thiết lập worktree cho {repo}',
+  'worktree.proposal.barMachine':
+    'Agent trên {machine} đề xuất thiết lập worktree cho {repo}',
+  'worktree.proposal.onMachine':
+    'Thiết lập này dành cho {machine}: các lệnh sẽ chạy trên máy đó.',
   'worktree.proposal.review': 'Xem',
   'worktree.proposal.dismiss': 'Bỏ qua',
   'worktree.proposal.title': 'Thiết lập worktree được đề xuất',
@@ -106,6 +110,7 @@ export default {
   'worktree.proposal.apply': 'Áp dụng',
   'worktree.proposal.applied': 'Đã áp dụng thiết lập worktree',
   'worktree.proposal.failed': 'Không áp dụng được đề xuất',
+  'worktree.proposal.dismissFailed': 'Không bỏ qua được đề xuất',
   'worktree.proposal.reading': 'Đang đọc đề xuất…',
   'worktree.diff.field': 'Mục',
   'worktree.diff.before': 'Hiện tại',

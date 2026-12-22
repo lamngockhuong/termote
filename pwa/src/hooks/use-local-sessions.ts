@@ -595,16 +595,15 @@ export function useLocalSessions(pollInterval = 5) {
       setCapsLoaded(true)
       const now = Date.now()
       setClockOffset((prev) => nextClockOffset(prev, snap.serverNow, now))
-      // Only this server's own: a machine's proposal is for its browsers
+      // Only this server's own: a machine's settings are for its browsers
       const proposal = currentMachine() ? undefined : snap.settingsProposal
       setSettingsProposal((prev) =>
         prev?.id === proposal?.id && prev?.expiresAt === proposal?.expiresAt
           ? prev
           : proposal,
       )
-      const setupProposal = currentMachine()
-        ? undefined
-        : snap.worktreeSetupProposal
+      // This server's own, or the open machine's: applied there either way
+      const setupProposal = snap.worktreeSetupProposal
       setWorktreeSetupProposal((prev) =>
         prev?.id === setupProposal?.id &&
         prev?.expiresAt === setupProposal?.expiresAt

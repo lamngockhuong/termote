@@ -14,7 +14,9 @@ import (
 // for settingsProposalTTL. Unlike a settings proposal the server applies
 // it, so only a browser that may give a grant (canGrant) does, after the
 // PWA showed it beside the setup it replaces; and only while that setup is
-// still the one the proposal was made against (baseUpdated).
+// still the one the proposal was made against (baseUpdated). Another
+// Termote's browser signed in there reads, applies and dismisses it too, as
+// it may the setup itself.
 
 const worktreeSetupProposalRoute = "/api/mux/worktree-setup/proposal"
 
@@ -107,21 +109,7 @@ func (s *worktreeSetupProposals) setNotify(fn func()) {
 	s.notify = fn
 }
 
-// refuseBridge: a proposal is for this machine's own browsers, never
-// another Termote's (machineForbiddenPath refuses the bridge first; this
-// holds without it).
-func refuseBridge(w http.ResponseWriter, r *http.Request) bool {
-	if isBridge(r.Context()) {
-		jsonErrorCode(w, errMachineForbidden.code, errMachineForbidden.msg, errMachineForbidden.status)
-		return true
-	}
-	return false
-}
-
 func (a *worktreeSetupAPI) handleProposal(w http.ResponseWriter, r *http.Request) {
-	if refuseBridge(w, r) {
-		return
-	}
 	switch r.Method {
 	case http.MethodGet:
 		a.getProposal(w, r)
@@ -175,7 +163,7 @@ func (a *worktreeSetupAPI) postProposal(w http.ResponseWriter, r *http.Request) 
 	jsonOK(w, map[string]any{"id": p.ID, "repoName": repo.Name, "expiresAt": p.ExpiresAt.UTC().Format(time.RFC3339)})
 }
 
-// getProposal: a full client, same-site; with the setup it would replace,
+// getProposal: a full client, same-site, the machine bridge's too; with the setup it would replace,
 // for the before-and-after table.
 func (a *worktreeSetupAPI) getProposal(w http.ResponseWriter, r *http.Request) {
 	if !a.readGuard(w, r) {
@@ -202,11 +190,9 @@ func (a *worktreeSetupAPI) getProposal(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleProposalApply saves the proposal as its repository's setup.
+// handleProposalApply saves the proposal as its repository's setup, for a
+// browser that may give a grant (changeGuard).
 func (a *worktreeSetupAPI) handleProposalApply(w http.ResponseWriter, r *http.Request) {
-	if refuseBridge(w, r) {
-		return
-	}
 	if !requireMethod(w, r, http.MethodPost) || !a.changeGuard(w, r) {
 		return
 	}

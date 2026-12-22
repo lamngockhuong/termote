@@ -395,7 +395,6 @@ export default {
     'Các file này đã đổi từ khi agent hỏi: {files}. Hãy đọc lại; agent sẽ hỏi lại về bản mới',
   'jobs.asks.review.approve': 'Duyệt',
   'jobs.asks.review.changes': 'Yêu cầu sửa',
-  'jobs.asks.review.onMachine': 'Mở Termote trên chính máy này để đọc các file',
   'jobs.asks.review.signIn':
     'Chỉ trình duyệt đã đăng nhập Termote mới trả lời được yêu cầu duyệt; hãy đăng nhập để duyệt hoặc yêu cầu sửa',
   'jobs.asks.delivery.title': 'Đang chờ gõ vào cho agent',

@@ -44,8 +44,13 @@ interface Props {
   // run tasks
   backend?: { onRun?: (name: string) => Promise<string | undefined> }
   // The machine open in this page: its own Termote, shown first, apart
-  // from this server's; onRun runs its update in a new tab there
-  machine?: { label: string; onRun?: () => Promise<string | undefined> }
+  // from this server's; onRun runs its update in a new tab there. backend
+  // is that machine's terminal backend, as the one above is this server's
+  machine?: {
+    label: string
+    onRun?: () => Promise<string | undefined>
+    backend?: { onRun?: (name: string) => Promise<string | undefined> }
+  }
 }
 
 export function UpdatesSection({
@@ -183,6 +188,23 @@ export function UpdatesSection({
             here={server?.version}
             onRun={machine.onRun}
           />
+          {machine.backend && (
+            <section
+              aria-labelledby="updates-machine-backend-title"
+              className="flex flex-col gap-2 pt-1"
+            >
+              <h4
+                id="updates-machine-backend-title"
+                className="m-0 text-[12px] font-medium text-fg-muted"
+              >
+                {t('settings.backend.machineTitle', { label: machine.label })}
+              </h4>
+              <MuxUpdateBlock
+                machine={machine.label}
+                onRun={machine.backend.onRun}
+              />
+            </section>
+          )}
         </section>
       )}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

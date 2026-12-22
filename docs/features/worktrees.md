@@ -155,9 +155,10 @@ create or remove and the mux timeout for an open (`server/mux_worktrees.go#workt
   refused, and so is one over 64 KiB (`server/cli_worktree_setup.go#parseWorktreeSetupJSON`,
   `server/worktree_setup_store.go#worktreeSetupBody`).
 - The server takes a proposal only over its local socket, so only from the CLI on its own machine;
-  TCP gets `cli_only` (`server/worktree_setup_proposal.go#worktreeSetupAPI.postProposal`); a request
-  over the machine bridge is refused before that with 403 `machine_forbidden`
-  (`server/worktree_setup_proposal.go#refuseBridge`).
+  TCP and the machine bridge get `cli_only`
+  (`server/worktree_setup_proposal.go#worktreeSetupAPI.postProposal`).
+- With a machine open, the page shows that machine's proposal, names the machine, and applies it
+  there (`pwa/src/components/worktree-setup-proposal-bar.tsx#WorktreeSetupProposalBar`).
 - One proposal is kept for the whole server, in memory, for 15 minutes; a new one replaces it
   (`server/worktree_setup_proposal.go`, `server/settings_proposal.go#settingsProposalTTL`).
 - The PWA shows it beside the setup it replaces; applying needs the same grant as a change. It is
@@ -185,8 +186,7 @@ Worktree codes: `unsupported`, `invalid_name`, `invalid_request`, `not_found`, `
 (`server/worktree_setup_store.go#errSetupUnavailable`), `setup_running`
 (`server/worktree_setup_registry.go#errSetupRunning`), `proposal_gone`
 (`server/worktree_setup_proposal.go#errSetupProposalGone`), `cli_only`
-(`server/worktree_setup_proposal.go#worktreeSetupAPI.postProposal`), `machine_forbidden`
-(`server/bridge_socket.go#errMachineForbidden`), `worktree_setup_none`, `not_found`,
+(`server/worktree_setup_proposal.go#worktreeSetupAPI.postProposal`), `worktree_setup_none`, `not_found`,
 `invalid_request` (`server/worktree_setup_routes.go#errSetupNone`, `#errSetupRunGone`,
 `#errSetupInvalid`). git's own text is logged, never answered
 (`server/git_worktrees.go#removeWorktree`).

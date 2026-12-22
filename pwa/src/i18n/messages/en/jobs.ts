@@ -482,8 +482,6 @@ export default {
     'These files changed since the agent asked: {files}. Read them again; the agent asks again about the new version',
   'jobs.asks.review.approve': 'Approve',
   'jobs.asks.review.changes': 'Request changes',
-  'jobs.asks.review.onMachine':
-    'Open this machine’s own Termote to read these files',
   // Only a browser signed in with the password or a paired device answers
   // a review: never a server without sign-in, nor a command
   'jobs.asks.review.signIn':

@@ -575,17 +575,17 @@ describe('OverviewAsks', () => {
     ).toBeEnabled()
   })
 
-  it("names a machine's review files without opening them", async () => {
+  it("opens a machine's review files here", async () => {
     setCurrentMachineForTest('0123456789abcdef')
+    api.fetchAskFile.mockResolvedValue({ kind: 'text', text: 'x', size: 1 })
     try {
       await show([ask('Q1', { kind: 'review', files: ['a.md'] })])
-      expect(
-        within(card('Q1')).queryByRole('button', { name: 'a.md' }),
-      ).toBeNull()
-      expect(card('Q1')).toHaveTextContent('a.md')
-      expect(card('Q1')).toHaveTextContent(
-        'Open this machine’s own Termote to read these files',
-      )
+      await act(async () => {
+        fireEvent.click(
+          within(card('Q1')).getByRole('button', { name: 'a.md' }),
+        )
+      })
+      expect(api.fetchAskFile).toHaveBeenCalledWith('Q1', 'a.md')
     } finally {
       setCurrentMachineForTest('')
     }

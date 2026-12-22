@@ -182,7 +182,7 @@ describe('useLocalSessions', () => {
     vi.restoreAllMocks()
   })
 
-  it("passes on this server's settings proposal, never a machine's", async () => {
+  it("passes on the proposals, but never a machine's settings", async () => {
     const ref = { id: 'p1', expiresAt: '2026-11-09T12:15:00Z' }
     const setupRef = { id: 's1', expiresAt: '2026-11-09T12:15:00Z' }
     mockSnapshot.extra = {
@@ -207,7 +207,7 @@ describe('useLocalSessions', () => {
         await result.current.refreshSessions()
       })
       expect(result.current.settingsProposal).toBeUndefined()
-      expect(result.current.worktreeSetupProposal).toBeUndefined()
+      expect(result.current.worktreeSetupProposal).toBe(firstSetup)
     } finally {
       setCurrentMachineForTest('')
     }

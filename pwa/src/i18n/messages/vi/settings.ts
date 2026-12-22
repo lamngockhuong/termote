@@ -746,6 +746,14 @@ export default {
   'settings.backend.runStarted': 'Đang cập nhật {name} trong tab {tab}.',
   'settings.backend.shellCannot':
     'Shell của tab không chạy được lệnh này: hãy chạy lệnh ở trên trong một terminal.',
+  'settings.backend.machineTitle': 'Backend terminal trên {label}',
+  'settings.backend.machineHow':
+    'Hãy cập nhật trong một terminal trên {label}, theo đúng cách đã cài.',
+  'settings.backend.machineRun': 'Cập nhật {name} trên {label} trong tab mới',
+  'settings.backend.machineRunStarted':
+    'Đang cập nhật {name} trên {label} trong tab {tab}.',
+  'settings.backend.machineShellCannot':
+    'Shell của tab không chạy được lệnh này: hãy cập nhật trong một terminal trên {label}.',
   'settings.backend.kind.homebrew': 'Cài bằng Homebrew.',
   'settings.backend.kind.herdr-installer': 'Cài bằng trình cài đặt của Herdr.',
   'settings.backend.kind.hc-installer':
@@ -779,7 +787,7 @@ export default {
   'settings.backend.warn.pinned':
     'Homebrew đang ghim formula này: bỏ ghim để cập nhật.',
   'settings.backend.warn.brew_not_writable':
-    'Người dùng này không có quyền sửa thư mục của Homebrew: hãy chạy lệnh bằng tài khoản sở hữu nó.',
+    'Người dùng này không có quyền sửa thư mục của Homebrew: hãy cập nhật bằng tài khoản sở hữu nó.',
   'settings.backend.warn.elevated': 'Hãy chạy trong terminal quyền quản trị.',
   'settings.backend.warn.ends_sessions':
     'Hãy dừng psmux trước. Việc này sẽ kết thúc mọi phiên, kể cả phiên của Termote.',

@@ -391,9 +391,11 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   `review_file_invalid`). `content` then reads it as `files/content` does (no `reveal`, the size and
   encoding limits, `filesTimeout`) and always answers `editable: false` (`notEditable: review`);
   `raw` serves an image as the worktree's images are served (`rawSlots`, `serveWorktreeImage`). A
-  missing file is `review_file_invalid`; other errors are logged only. The machine proxy does not
-  take these paths (`machineRouteRe`): another Termote's PWA answers a machine's review without its
-  files (`TestAskReviewFileRead`). The PWA shows a Markdown file rendered (a link to another file leads nowhere; an anchor scrolls within the file and an http(s) link
+  missing file is `review_file_invalid`; other errors are logged only. Another
+  Termote's full client reads a machine's review through the Machine proxy (`GET`/`HEAD` only): the
+  machine makes every check above itself, and the proxy keeps the image type and the policy its own
+  (`confineMachineImageType` for `/files/raw`, `svgPolicy`), so a machine cannot have this origin serve
+  a page (`TestMachineReviewFilesFromSignedInBrowser`, `TestConfineMachineImageType`). The PWA shows a Markdown file rendered (a link to another file leads nowhere; an anchor scrolls within the file and an http(s) link
   opens in a new tab with `noopener noreferrer`, as in Files; an image the route refuses shows a
   message), an image as itself, other text as plain text (`visibleUnsafe`). The answer approves the
   bytes the agent asked about, not only the paths: `ask add --review` keeps the SHA-256 of each file

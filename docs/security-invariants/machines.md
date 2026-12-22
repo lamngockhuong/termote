@@ -38,9 +38,10 @@ Part of the [security invariants](README.md): other Termote servers reached over
   `settings*`, anything under `dispatch/` (turning Automation off by the machine's own CLI; `dispatch` itself is
   reached, and its handler takes a change only for `canGrant`, Job dispatcher in agents.md;
   `schedules*`, `schedule-preview`, `schedule-proposals*` and `pr-triggers*` are reached too, and their handlers
-  decide by role and origin, the table under Schedules in agents.md)
-  and `worktree-setup/proposal*` (an agent's proposal is for the machine's own browsers; the
-  setup itself and its logs are a full client's), `debug*` (the UI debug log of the machine's own devices, UI debug
+  decide by role and origin, the table under Schedules in agents.md; so is `worktree-setup/proposal*`, read by a
+  full client and changed for `canGrant` only, Worktree setup in mux.md. `alerts*` and `settings*` stay closed
+  for good: an alert destination makes the machine send to an address, from its own network, with a secret it
+  keeps, and a settings proposal changes the browser that reads it, never the server), `debug*` (the UI debug log of the machine's own devices, UI debug
   mode in pwa.md) answer 403 `machine_forbidden` before any handler,
   whatever the role and origin (cleaned path, `machineForbidden(p, a)`, run after the role and origin are
   read). Of a job (`/api/mux/jobs/{id}/...`, see Dialog delegation): `finish` only from the other
@@ -238,15 +239,19 @@ Part of the [security invariants](README.md): other Termote servers reached over
   `schedule-proposals/{id}`, `pr-triggers` and `pr-triggers/{id}` (`legacy` and `default-base` among them; decided
   there too, `TestMachineSchedulesFromSignedInBrowser`, `TestMachineSchedulesRefusals`; the audit's
   `machine-request` leaves the id out, `machineAuditPath`), of
-  the orchestrator's questions `asks` with `GET`/`HEAD`, `asks/{id}/answer` and `asks/{id}/dismiss` only: the one
-  method check of the allowlist, `machineAsksAdd`; `plan-limits` and its `refresh`, `consent` and
+  the orchestrator's questions `asks`, `asks/{id}/files/content` and `asks/{id}/files/raw` (a review's files, Review
+  ask files in files-read.md), `asks/{id}/answer` and `asks/{id}/dismiss` only; `mux-update` (Mux backend update in
+  mux.md) and `agent-start-flags` (its tokens for `canGrant` only, else the counts, Extra flags in agents.md); of
+  these the reads (`machineReadRe`: `asks`, a review's files, `mux-update`, `agent-start-flags`) take `GET`/`HEAD`
+  only, the one method check of the allowlist, so a machine's extra flags are never changed from here
+  (`TestMachineBackendUpdateAndStartFlags`); `plan-limits` and its `refresh`, `consent` and
   `statusline`, never `report`; `hc/restore-screen` and `hc/layout-source` (their `PUT` from a browser
-  signed in where the bridge comes from only, herdr-core restore_screen and herdr-core layout source); `worktree-setup` and its `suggest`, `rerun`, `runs/{id}` and
-  `runs/{id}/log`, never `proposal*`),
+  signed in where the bridge comes from only, herdr-core restore_screen and herdr-core layout source); `worktree-setup` and its `suggest`, `rerun`, `runs/{id}`,
+  `runs/{id}/log`, `proposal` and `proposal/apply` (`TestMachineWorktreeSetupProposal`)),
   hold no `.`/`..` segment, empty segment, `%2F` or `%5C`, else 404
   `machine_route_forbidden` (so never `devices*`, `signins*`, `push*`, `login-links`, `logout`,
-  `machines*`, `remote-jobs` (this server's index, Remote jobs index), a job's other routes; nor plan
-  limits' `report` or a worktree setup `proposal*`, `TestMachineProxyJobs`,
+  `machines*`, `remote-jobs` (this server's index, Remote jobs index), `alerts*`, `settings*`, a job's other routes; nor plan
+  limits' `report`, `TestMachineProxyJobs`,
   `TestMachineProxySetupLimitsUsage`). A `POST jobs/{id}/finish` while this server holds an open
   question to the user about that job of that machine (`ask.Machine`, Orchestrator asks) is 409
   `finish_open_ask` before anything is forwarded (`TestMachineProxyFinishOpenAsk`). Before forwarding it runs `crossSiteRejection` on every method, refuses

@@ -23,8 +23,18 @@ vi.mock('../hooks/use-update-check', async (importOriginal) => {
 })
 
 vi.mock('./mux-update-block', () => ({
-  MuxUpdateBlock: ({ onRun }: { onRun?: unknown }) => (
-    <p data-testid="mux-block" data-run={String(!!onRun)} />
+  MuxUpdateBlock: ({
+    machine,
+    onRun,
+  }: {
+    machine?: string
+    onRun?: unknown
+  }) => (
+    <p
+      data-testid="mux-block"
+      data-machine={machine}
+      data-run={String(!!onRun)}
+    />
   ),
 }))
 
@@ -613,6 +623,21 @@ describe('UpdatesSection', () => {
     expect(block).toHaveAttribute('data-run', 'true')
     expect(screen.getByText('Termote on pi')).toBeInTheDocument()
     expect(screen.getByText('This Termote runs v1.13.0')).toBeInTheDocument()
+  })
+
+  it("puts the open machine's terminal backend with that machine, by name", () => {
+    renderSection({ machine: { label: 'pi', backend: { onRun: vi.fn() } } })
+    const block = screen.getByTestId('mux-block')
+    expect(
+      screen.getByRole('region', { name: 'Terminal backend on pi' }),
+    ).toContainElement(block)
+    expect(
+      screen.getByRole('region', { name: 'Termote on pi' }),
+    ).toContainElement(block)
+    expect(block.dataset).toMatchObject({ machine: 'pi', run: 'true' })
+    expect(
+      screen.queryByRole('region', { name: 'Terminal backend' }),
+    ).toBeNull()
   })
 
   it('shows no machine block on this server', () => {

@@ -241,9 +241,11 @@ func TestAskReviewFileRead(t *testing.T) {
 	rt.do("socket", http.MethodPost, "/api/mux/asks", map[string]any{"pane": "w1:pa", "text": "plain"})
 	get := func(as, path string) (int, map[string]any) { return rt.do(as, http.MethodGet, path, nil) }
 
-	code, out := get("full", "/api/mux/asks/Q1/files/content?path=docs/plan.md")
-	if code != http.StatusOK || out["text"] != "# Plan\n" || out["editable"] != false || out["notEditable"] != "review" {
-		t.Fatalf("content = %d %v", code, out)
+	for _, as := range []string{"full", "bridge-full:password"} {
+		code, out := get(as, "/api/mux/asks/Q1/files/content?path=docs/plan.md")
+		if code != http.StatusOK || out["text"] != "# Plan\n" || out["editable"] != false || out["notEditable"] != "review" {
+			t.Fatalf("content as %s = %d %v", as, code, out)
+		}
 	}
 	req := httptest.NewRequest(http.MethodGet, "/api/mux/asks/Q1/files/raw?path=img/logo.png", nil)
 	req = req.WithContext(withAuth(req.Context(), authInfo{Kind: authSession, Role: roleFull, SessionID: "s"}))
@@ -261,6 +263,7 @@ func TestAskReviewFileRead(t *testing.T) {
 		"not a review":  {"full", "/api/mux/asks/Q2/files/content?path=docs/plan.md", http.StatusNotFound, "ask_not_found"},
 		"missing ask":   {"full", "/api/mux/asks/Q9/files/content?path=docs/plan.md", http.StatusNotFound, "ask_not_found"},
 		"bad id":        {"full", "/api/mux/asks/x/files/raw?path=img/logo.png", http.StatusNotFound, "ask_not_found"},
+		"bridge view":   {"bridge-view:device", "/api/mux/asks/Q1/files/content?path=docs/plan.md", http.StatusForbidden, "view_only"},
 		"raw view-only": {"view", "/api/mux/asks/Q1/files/raw?path=img/logo.png", http.StatusForbidden, "view_only"},
 	} {
 		if code, out := get(c.as, c.path); code != c.code || out["code"] != c.want {
@@ -285,10 +288,6 @@ func TestAskReviewFileRead(t *testing.T) {
 	rt.agent.jobs.update(rt.job.ID, "", func(j *job) error { j.Worktree = nil; return nil })
 	if code, out := get("full", "/api/mux/asks/Q1/files/content?path=docs/plan.md"); code != http.StatusConflict || out["code"] != "review_no_worktree" {
 		t.Errorf("no worktree = %d %v", code, out)
-	}
-	// Another Termote never reads them through its Machines
-	if machineRouteRe.MatchString("asks/Q1/files/content") || machineRouteRe.MatchString("asks/Q1/files/raw") {
-		t.Error("the machine proxy forwards a review's files")
 	}
 }
 

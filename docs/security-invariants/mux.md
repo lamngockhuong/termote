@@ -899,8 +899,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     a full role from a browser signed in on the other Termote (`X-Termote-Origin-Auth` `password` or
     `device`, `signedInBrowserOrigin`), never its CLI (`socket`), Basic auth, a server without sign-in
     there (`none`) or an older Termote that names no origin; the Machine proxy forwards the setup, the
-    suggestions, the rerun and the runs, never `proposal*`, which the bridge refuses with
-    `machine_forbidden` whatever the origin (`refuseBridge` too). Its client could already type the
+    suggestions, the rerun, the runs and the proposal. Its client could already type the
     commands in a terminal of that machine, so the setup gives it nothing new. A stale `updated`
     is 409 `worktree_setup_conflict` with the entry as it is now. The GET, the suggestions, a run's
     state and its log need a full client (view-only 403 `view_only`), same-site (`crossSiteRejection`),
@@ -917,10 +916,13 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     and the bridge whoever signed in), checked by `validateWorktreeSetup`; one proposal for the whole
     server in memory, a new one replaces the old (any repository), 15 minutes on the wall clock; the
     push is `{"kind":"worktree-setup"}` (no id, no content, at most once in 5 minutes); the snapshot
-    carries `{id, expiresAt}` to a full client, never through the bridge. Every proposal route (GET,
-    POST, DELETE, apply) answers the bridge 403 `machine_forbidden` (`machineForbiddenPath`, and
-    `refuseBridge` in the handler): a proposal is for this machine's own browsers. The setup, its
-    suggestions and its logs answer a full client over the bridge too, which can open a terminal. The GET answers the proposal
+    carries `{id, expiresAt}` to a full client, the bridge's too (an older machine sends none). Over the
+    bridge the GET answers a full client, which can open a terminal there anyway, and `apply` and the
+    dismissal take `canGrant` only, as the setup does: never the other Termote's CLI, Basic auth, a
+    server without sign-in there or a second bridge (`TestWorktreeSetupProposalOverTheBridge`,
+    `TestMachineWorktreeSetupProposal`). Accepted gap: an agent on a machine, or the machine itself,
+    can show a proposal to the user of another Termote; the bar and the dialog name the machine, the
+    dialog shows every command whole, and what is applied runs on that machine only. The GET answers the proposal
     beside the current entry (`stale` when it changed since); `apply` saves it only while the entry's
     `updated` is still the one the proposal was made against (409 `worktree_setup_conflict`), and a
     replaced or expired id is 409 `proposal_gone`.
@@ -1125,7 +1127,14 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   a container is `container`
   with nothing to run. Its version comes from `<bin> -V`/`--version` (5 s, then at most 1 s more for a
   child that keeps its output open, 4 KiB, a strict pattern, else none); the running tmux server's from `display-message -p '#{version}'`, Herdr's from its
-  last ping; a binary newer than its server says to restart it, which Termote never does. The newer
+  last ping; a binary newer than its server says to restart it, which Termote never does. Another
+  Termote's full client reads a machine's through the Machine proxy (`GET`/`HEAD` only,
+  `TestMachineBackendUpdateAndStartFlags`). What a machine answers is untrusted: the PWA would show its
+  command to be copied into a terminal of this computer. So on a machine it shows no command and no link
+  of the machine's (`fromMachine` in `pwa/src/components/mux-update-block.tsx`): the backend's name and the
+  versions only as one short word each, the install kind and the warnings from its own tables, a release
+  page from its own table, and how to update by hand as a sentence that names the machine; the button
+  starts the task there, whose line that machine builds. The newer
   version is read only when the route is asked, never at start, from fixed sources with no cookie
   or credential, 10 s and 1 MiB each, not cut short by the page leaving (a cancelled read would be
   kept as a failure), redirects followed on HTTPS only (5 at most), a version taken

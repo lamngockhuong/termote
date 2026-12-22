@@ -384,7 +384,7 @@ describe('worktree setup proposal', () => {
     canGrant: true,
   }
 
-  it("reads this server's proposal, whatever machine is open", async () => {
+  it("reads the open machine's proposal", async () => {
     setCurrentMachineForTest('0123456789abcdef')
     const calls = mockFetch(
       { body: PROPOSAL },
@@ -394,7 +394,9 @@ describe('worktree setup proposal', () => {
       { status: 403, body: { code: 'view_only' } },
     )
     expect(await getWorktreeSetupProposal()).toEqual(PROPOSAL)
-    expect(calls[0].url).toBe('/api/mux/worktree-setup/proposal')
+    expect(calls[0].url).toBe(
+      '/api/machines/0123456789abcdef/mux/worktree-setup/proposal',
+    )
     expect(await getWorktreeSetupProposal()).toBeNull()
     expect(await getWorktreeSetupProposal()).toBeNull()
     expect(await getWorktreeSetupProposal()).toBeNull()

@@ -559,11 +559,12 @@ export default function App({
     !!mux.caps.settingsProposals && !currentMachine(),
     clockOffset,
   )
-  // An agent's proposal of a repository's worktree setup: this server's own,
-  // read by a full client; the dialog keeps the proposal it opened on
+  // An agent's proposal of a repository's worktree setup, on this server or
+  // the open machine, read by a full client; the dialog keeps the proposal it
+  // opened on
   const setupProposal = useWorktreeSetupProposal(
     worktreeSetupProposal,
-    !!mux.caps.worktreeSetup && !currentMachine(),
+    !!mux.caps.worktreeSetup,
     clockOffset,
   )
   const [reviewingSetup, setReviewingSetup] =
@@ -571,7 +572,13 @@ export default function App({
   const dismissSetup = (p: WorktreeSetupProposal) => {
     dismissSetupProposal(p).then(
       () => setupProposal.markSeen(p.id),
-      () => showToast(t('worktree.proposal.failed'), 'danger'),
+      (err) =>
+        showToast(
+          err instanceof RequestError && err.code
+            ? serverErrorText(err, t)
+            : t('worktree.proposal.dismissFailed'),
+          'danger',
+        ),
     )
   }
   const proposalRows = proposal.proposal
@@ -2939,13 +2946,13 @@ export default function App({
         }
       : undefined
 
-  // Settings' terminal backend: read by a full client of this server (a
-  // machine's backend is that machine's), and its update run like Termote's
-  // in a new tab where a tab runs tasks. A shell the task cannot type into
-  // leaves the command shown above the button to run by hand: the desktop
+  // Settings' terminal backend, this server's or the open machine's: read by
+  // a full client, and its update run like Termote's in a new tab where a tab
+  // runs tasks. A shell the task cannot type into leaves the command shown
+  // above the button to run by hand (on a machine none is shown): the desktop
   // app has no updater of its own for a backend.
   const backendUpdate =
-    !readOnly && !currentMachine() && mux.caps.muxUpdate
+    !readOnly && mux.caps.muxUpdate
       ? {
           onRun:
             mux.caps.tasks && updatePaneId
@@ -2955,16 +2962,23 @@ export default function App({
                   let message: string
                   try {
                     ;({ tabId, paneId } = await runMuxUpdate(updatePaneId))
-                    message = t('settings.backend.runStarted', {
-                      name,
-                      tab: 'task:termote:mux-update',
-                    })
+                    const started = { name, tab: 'task:termote:mux-update' }
+                    message = currentMachine()
+                      ? t('settings.backend.machineRunStarted', {
+                          ...started,
+                          label: machineLabel,
+                        })
+                      : t('settings.backend.runStarted', started)
                   } catch (err) {
                     if (
                       err instanceof RequestError &&
                       APP_UPDATE_CODES.has(err.code)
                     )
-                      return t('settings.backend.shellCannot')
+                      return currentMachine()
+                        ? t('settings.backend.machineShellCannot', {
+                            label: machineLabel,
+                          })
+                        : t('settings.backend.shellCannot')
                     // An update (the backend's or Termote's) already runs:
                     // its tab
                     if (
@@ -3296,6 +3310,7 @@ export default function App({
           {setupProposal.proposal && (
             <WorktreeSetupProposalBar
               repoName={setupProposal.proposal.repoName}
+              machine={machineLabel}
               onView={() => setReviewingSetup(setupProposal.proposal)}
               onDismiss={() =>
                 setupProposal.proposal && dismissSetup(setupProposal.proposal)
@@ -3305,6 +3320,7 @@ export default function App({
           {reviewingSetup && (
             <WorktreeSetupDiffDialog
               proposal={reviewingSetup}
+              machine={machineLabel}
               replaced={
                 setupProposal.latestId === reviewingSetup.id
                   ? undefined
@@ -3529,7 +3545,11 @@ export default function App({
                       data-closing={viewCover.closing || undefined}
                       className={`absolute inset-0 overflow-auto bg-bg transition-opacity ease-standard starting:opacity-0 ${viewCover.closing ? 'pointer-events-none opacity-0 duration-(--duration-fast)' : 'duration-(--duration-base)'}`}
                     >
-                      <ViewSlot View={coverView.Main} props={coverProps} />
+                      <ViewSlot
+                        View={coverView.Main}
+                        machine={openMachineInfo}
+                        props={coverProps}
+                      />
                     </div>
                   )}
                 </div>
@@ -3617,6 +3637,7 @@ export default function App({
                   <ViewSlot
                     key={sidePanelView.id}
                     View={sidePanelView.Panel}
+                    machine={openMachineInfo}
                     props={viewProps}
                   />
                 </SidePanel>
@@ -3926,9 +3947,13 @@ export default function App({
               !readOnly && !currentMachine() && desktopApp?.canUpdate
                 ? askDesktopUpdate
                 : undefined,
-            backend: backendUpdate,
+            backend: currentMachine() ? undefined : backendUpdate,
             machine: currentMachine()
-              ? { label: machineLabel, onRun: runMachineUpdate }
+              ? {
+                  label: machineLabel,
+                  onRun: runMachineUpdate,
+                  backend: backendUpdate,
+                }
               : undefined,
           }}
           onClearHistory={clearHistory}
@@ -4069,9 +4094,11 @@ const CommandPalette = lazyRetry<CommandPaletteProps>(
 // by its key, which leaves this one to import again on the next visit.
 function ViewSlot({
   View,
+  machine,
   props,
 }: {
   View: NonNullable<AppView['Main']>
+  machine: OpenMachine
   props: ViewProps
 }) {
   const { t } = useT()
@@ -4083,7 +4110,9 @@ function ViewSlot({
       )}
     >
       <Suspense fallback={null}>
-        <View {...props} />
+        <OpenMachineContext value={machine}>
+          <View {...props} />
+        </OpenMachineContext>
       </Suspense>
     </LazyBoundary>
   )

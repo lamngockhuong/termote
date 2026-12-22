@@ -5,6 +5,8 @@ import { Button } from './ui/button'
 
 interface Props {
   repoName: string
+  // The machine open in this page, whose agent proposed it
+  machine?: string
   onView: () => void
   onDismiss: () => void
 }
@@ -14,6 +16,7 @@ interface Props {
 // bar, never over the terminal; it names no command.
 export function WorktreeSetupProposalBar({
   repoName,
+  machine,
   onView,
   onDismiss,
 }: Props) {
@@ -31,7 +34,12 @@ export function WorktreeSetupProposalBar({
         </>
       }
     >
-      {t('worktree.proposal.bar', { repo: visibleUnsafe(repoName) })}
+      {machine
+        ? t('worktree.proposal.barMachine', {
+            repo: visibleUnsafe(repoName),
+            machine: visibleUnsafe(machine),
+          })
+        : t('worktree.proposal.bar', { repo: visibleUnsafe(repoName) })}
     </Banner>
   )
 }

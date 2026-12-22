@@ -57,6 +57,15 @@ func newRepoMachine(t *testing.T, gh string) repoMachine {
 		}
 	}
 
+	h, agent := mainReaching(t, port, dir)
+	id := agent.machines.all()[0].rec.ID
+	return repoMachine{h: h, main: agent, machine: machine, id: id, base: "/api/machines/" + id + "/mux/", repo: repo, cli: tc}
+}
+
+// mainReaching is a main server (sign-in and devices on) reaching the
+// server on port over its bridge in dir, as Box.
+func mainReaching(t *testing.T, port int, dir string) (http.Handler, *agentAPI) {
+	t.Helper()
 	cfg := testConfig(t)
 	cfg.DevicesDir = filepath.Join(t.TempDir(), "devices")
 	cfg.JobsDir = filepath.Join(t.TempDir(), "jobs")
@@ -70,8 +79,7 @@ func newRepoMachine(t *testing.T, gh string) repoMachine {
 		hub.shutdown(context.Background())
 		agent.machines.stop()
 	})
-	id := agent.machines.all()[0].rec.ID
-	return repoMachine{h: h, main: agent, machine: machine, id: id, base: "/api/machines/" + id + "/mux/", repo: repo, cli: tc}
+	return h, agent
 }
 
 // addJob makes a job to do with a run on the machine, as req's client.

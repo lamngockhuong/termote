@@ -52,8 +52,11 @@ func TestMachineProxyHelpers(t *testing.T) {
 		originAuth(authInfo{Kind: authSession}, true, true) != "socket" {
 		t.Error("originAuth without sign-in or on the socket")
 	}
-	if !machineAsksAdd("POST", "asks") || machineAsksAdd("GET", "asks") || machineAsksAdd("HEAD", "asks") || machineAsksAdd("POST", "asks/Q1/answer") {
-		t.Error("machineAsksAdd")
+	for rest, read := range map[string]bool{"asks": true, "asks/Q1/files/content": true, "asks/Q1/files/raw": true, "mux-update": true,
+		"agent-start-flags": true, "asks/Q1/answer": false, "asks/Q1/dismiss": false, "worktree-setup/proposal": false} {
+		if machineReadRe.MatchString(rest) != read {
+			t.Errorf("machineReadRe(%q) = %v", rest, !read)
+		}
 	}
 	if machinePathClass("panes/%1/files") != "panes" || machinePathClass("snapshot") != "snapshot" {
 		t.Error("machinePathClass")
@@ -64,6 +67,9 @@ func TestMachineProxyHelpers(t *testing.T) {
 		"jobs/x/run/other":                  "jobs",
 		"jobs/x/grants/g1":                  "jobs",
 		"dispatch":                          "dispatch",
+		"worktree-setup/proposal":           "worktree-setup/proposal",
+		"worktree-setup/proposal/apply":     "worktree-setup/proposal/apply",
+		"worktree-setup/rerun":              "worktree-setup",
 	} {
 		if got := machineAuditPath(rest); got != want {
 			t.Errorf("machineAuditPath(%q) = %q", rest, got)
@@ -428,6 +434,10 @@ func TestConfineMachineImageType(t *testing.T) {
 		{"/api/mux/panes/%1/files/raw", "text/html", "application/octet-stream", 200},
 		{"/api/mux/panes/%1/files/raw", "", "application/octet-stream", 200},
 		{"/api/mux/panes/%1/files/raw", "application/json; charset=utf-8", "application/json; charset=utf-8", 429},
+		// A review's images take the same way
+		{"/api/mux/asks/Q1/files/raw", "image/png; name=x", "image/png", 200},
+		{"/api/mux/asks/Q1/files/raw", "Image/SVG+xml; charset=utf-8", "image/svg+xml", 200},
+		{"/api/mux/asks/Q1/files/raw", "text/html; charset=utf-8", "application/octet-stream", 200},
 		{"/api/mux/panes/%1/files/content", "application/json; charset=utf-8", "application/json; charset=utf-8", 200},
 	} {
 		req := &http.Request{URL: &url.URL{Path: c.path}}
