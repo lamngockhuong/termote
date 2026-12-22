@@ -22,11 +22,12 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] `curl -fsSL https://termote.ohnice.app/install.sh | sh` chạy xong không lỗi (Linux/macOS)
 - [ ] `irm https://termote.ohnice.app/install.ps1 | iex` chạy xong không lỗi (Windows)
 - [ ] Chỉ cần curl/tar/sha256sum (hoặc PowerShell trên Windows); không hỏi sudo hay quyền quản trị
-- [ ] Kiểm tra `.sha256` của gói tải về; bản tải bị hỏng thì bị từ chối, không được cài
-- [ ] Chọn bản ổn định mới nhất đã phát hành (từ 1.0 trở lên); không bao giờ chọn bản 0.x, bản pre-release, hay bản nháp mà release-please đã đẩy tag
-- [ ] `TERMOTE_VERSION=X.Y.Z` (hoặc `-rc.N`) cố định hoặc cứu bằng đúng phiên bản đó
+- [ ] Trình cài đặt đối chiếu gói tải về với `.sha256`; gói bị hỏng thì bị từ chối, không cài
+- [ ] Trình cài đặt lấy bản ổn định mới nhất đã phát hành (từ 1.0 trở lên), bỏ qua bản 0.x, bản thử nghiệm
+      (`pre-release`) và bản nháp mà release-please mới chỉ đẩy tag
+- [ ] Đặt `TERMOTE_VERSION=X.Y.Z` (hoặc `-rc.N`) thì cài đúng phiên bản đó, kể cả để thay một bản đang hỏng
 - [ ] Chạy lại trình cài đặt trên máy đã cài thì nó in `termote update` và không đổi gì
-- [ ] Trình cài đặt không bao giờ tự khởi động server; nó chỉ in `termote start`
+- [ ] Cài xong, trình cài đặt không tự khởi động server mà chỉ in `termote start`
 
 ### Chế độ native (macOS/Linux)
 
@@ -40,7 +41,7 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 ### Chế độ native (Windows)
 
 - [ ] `termote start` chạy xong không lỗi
-- [ ] Scheduled Task `Termote` đã được đăng ký, chạy ẩn qua wscript (không hỏi quyền quản trị)
+- [ ] Scheduled Task `Termote` đã được đăng ký, chạy ẩn qua `wscript` (không hỏi quyền quản trị)
 - [ ] psmux + Termote đang chạy
 - [ ] Mở được PWA tại <http://127.0.0.1:7690>
 
@@ -48,36 +49,35 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 
 - [ ] `termote start --mux herdr` chạy xong không lỗi (có herdr trong `PATH`)
 - [ ] `curl 127.0.0.1:7680/api/mux/health` trả về `"backend":"herdr"`
-- [ ] Sau khi khởi động lại máy (hoặc `herdr server stop`), lúc Herdr chưa chạy: mở PWA ở một tab đầy đủ; trong khoảng 15 s
-      (thời gian chờ lúc khởi động) cộng chu kỳ poll 5 s, các workspace hiện lại mà không có tab thừa, `herdr status server`
-      báo đang chạy, và `termote logs all` có `herdr-autostart.log`; `termote stop` không tắt Herdr;
-      thiết bị chỉ xem (ghép cặp bằng `--role view`) không bao giờ khởi động Herdr
+- [ ] Khởi động lại máy (hoặc chạy `herdr server stop`), rồi mở PWA ở một tab đầy đủ khi Herdr chưa chạy: sau khoảng
+      15 s chờ Herdr khởi động và một chu kỳ poll 5 s, các workspace hiện lại, không có tab thừa;
+      `herdr status server` báo đang chạy, `termote logs all` có `herdr-autostart.log`. `termote stop` không tắt
+      Herdr; thiết bị chỉ xem (ghép cặp bằng `--role view`) không làm Herdr khởi động
 - [ ] `--mux herdr --no-auth` bị từ chối nếu không kèm `--allow-herdr-no-auth`
 - [ ] PWA liệt kê đúng các workspace/tab/pane như `herdr pane list`
-- [ ] Chọn tab/pane trên PWA không đổi tab đang focus trong Herdr trên máy tính
-- [ ] Máy tính, một tab có 2 pane cạnh nhau: để pane 2 ở chế độ xem Chat, quay về terminal ở pane 1,
-      rồi bấm vào pane 2: terminal của pane 2 nhận focus và chế độ xem Chat vẫn đóng
+- [ ] Chọn tab hoặc pane trên PWA thì Herdr trên máy tính vẫn ở nguyên tab đang mở
+- [ ] Máy tính, một tab có 2 pane cạnh nhau: mở chế độ xem Chat ở pane 2, quay về terminal ở pane 1, rồi bấm vào
+      pane 2: gõ được ngay vào terminal của pane 2, chế độ xem Chat không tự mở lại
 - [ ] Nhãn trạng thái agent đổi trong vòng một `pollInterval` sau khi `herdr` báo trạng thái mới
-- [ ] Máy tính, đang ở chế độ xem Terminal: chạy `claude` trong một pane rồi thoát bằng `/exit`: nút
-      Chat không bao giờ biến mất khỏi thanh tiêu đề; nếu đang đọc ở chế độ xem Chat, `/exit` vẫn giữ chế độ xem
-      Chat và kết thúc ở bảng khởi động
-- [ ] Gõ từ PWA vào pane Herdr giữ đúng thứ tự (không bị xen lẫn)
-- [ ] Nút cỡ chữ khi công tắc co giãn đang tắt: cỡ 14 hiện như trước; mỗi nấc tăng làm chữ to
-      thêm 1px, và trên điện thoại kéo được pane lớn hơn màn hình theo cả hai chiều
-- [ ] Bật Cài đặt → Terminal → **Co giãn pane herdr theo thiết bị này** (chỉ trên workspace thử):
-      `stty size` trong pane báo đúng kích thước của PWA ở cỡ chữ đã chọn, và đổi theo cỡ chữ;
-      gõ từ máy tính vẫn được
-- [ ] Ẩn tab PWA thì máy tính lấy lại kích thước của nó trong vòng một giây; hiện tab lại thì PWA
-      lấy lại kích thước
-- [ ] Mở chế độ xem Chat thì máy tính lấy lại kích thước; một hộp thoại cao của Claude Code (câu hỏi
-      multiSelect có mô tả) hiện thành một thẻ đứng yên; quay lại terminal thì PWA lấy lại kích thước
-- [ ] Đổi kích thước pane trên máy tính trong lúc PWA đang điều khiển kích thước, rồi ẩn PWA: PWA
-      hiện đúng kích thước mới của máy tính
-- [ ] Hai trình duyệt cùng bật công tắc: trình duyệt được hiện sau cùng giữ kích thước, trình duyệt
-      kia hiện thông báo và vẫn hiện pane
-- [ ] Tắt mạng điện thoại trong lúc nó điều khiển kích thước: máy tính lấy lại kích thước trong
-      khoảng 30 giây
-- [ ] `kill -9` server trong lúc PWA điều khiển kích thước: máy tính lấy lại kích thước
+- [ ] Máy tính, đang ở chế độ xem Terminal: chạy `claude` trong một pane rồi thoát bằng `/exit`, nút Chat vẫn còn
+      trên thanh tiêu đề suốt lúc đó. Nếu đang ở chế độ xem Chat thì `/exit` không đưa về terminal mà hiện bảng khởi
+      động
+- [ ] Gõ từ PWA vào pane Herdr thì chữ hiện đúng thứ tự, không lẫn vào nhau
+- [ ] Khi công tắc co giãn đang tắt, cỡ chữ 14 trông như trước; mỗi lần bấm nút tăng, chữ to thêm 1px. Trên điện
+      thoại, pane lớn hơn màn hình thì kéo được theo cả hai chiều
+- [ ] Bật Cài đặt → Terminal → **Co giãn pane herdr theo thiết bị này** (chỉ trên workspace thử): `stty size` trong
+      pane báo đúng kích thước của PWA ở cỡ chữ đã chọn, và đổi theo cỡ chữ; trên máy tính vẫn gõ được
+- [ ] Ẩn tab PWA thì trong vòng một giây pane trở về kích thước của máy tính; mở lại tab thì pane lại theo kích
+      thước của PWA
+- [ ] Mở chế độ xem Chat thì pane trở về kích thước của máy tính. Lúc này một hộp thoại cao của Claude Code (câu hỏi
+      multiSelect có mô tả) hiện thành một thẻ đứng yên. Quay lại terminal thì pane lại theo kích thước của PWA
+- [ ] Đổi kích thước pane trên máy tính trong lúc pane đang theo kích thước của PWA, rồi ẩn PWA: PWA hiện đúng kích
+      thước mới của máy tính
+- [ ] Hai trình duyệt cùng bật công tắc: pane theo kích thước của trình duyệt mở ra sau cùng; trình duyệt kia có
+      thông báo và vẫn thấy pane
+- [ ] Tắt mạng trên điện thoại khi pane đang theo kích thước của nó: khoảng 30 giây sau, pane trở về kích thước của
+      máy tính
+- [ ] Chạy `kill -9` với server khi pane đang theo kích thước của PWA: pane trở về kích thước của máy tính
 
 ### Chế độ native + Herdr (Windows)
 
@@ -91,7 +91,7 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] Sau `termote stop`, và sau `Stop-Process -Force` với server,
       `Get-CimInstance Win32_Process -Filter "Name='herdr.exe'"` không còn `terminal session observe`
       hay `terminal session control`
-- [ ] Dừng một stream đang điều khiển kích thước pane thì máy tính lấy lại kích thước của nó
+- [ ] Dừng một stream khi pane đang theo kích thước của nó: pane trở về kích thước của máy tính
 
 ### Chế độ native + Zellij (Linux/macOS)
 
@@ -101,9 +101,8 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] PWA liệt kê đúng các phiên/tab/pane như `zellij list-sessions` và thanh tab của chính Zellij
       (không có pane plugin, không có phiên EXITED)
 - [ ] Gõ vào một pane từ PWA thì chữ vào đúng pane đó
-- [ ] Khi có một client Zellij trên máy tính đang attach, đổi tab trên điện thoại không làm client
-      trên máy tính chuyển theo
-- [ ] Ctrl P trên thanh công cụ gọi lại lịch sử shell (client của Termote ở chế độ locked)
+- [ ] Đang mở phiên đó bằng Zellij trên máy tính, đổi tab trên điện thoại: Zellij trên máy tính vẫn ở nguyên tab cũ
+- [ ] Ctrl P trên thanh công cụ gọi lại lịch sử shell (client của Termote ở chế độ `locked`)
 - [ ] Tạo tab mới trong một phiên đang mở ở terminal (hoặc Termote) thì được; trong phiên không ai
       mở thì hiện "Hãy mở phiên Zellij này trong một terminal (hoặc trong Termote) trước khi thêm tab"
 - [ ] Đổi tên và đóng được một phiên không phải mặc định; không đổi tên được `main`
@@ -123,12 +122,12 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] `container up` không kèm cờ thì giữ backend đã lưu; `--mux tmux` chuyển lại tmux
 - [ ] `container up --mux herdr --no-auth` bị từ chối nếu không kèm `--allow-herdr-no-auth`
 - [ ] Claude Code chạy trong một pane của container thì nhãn trạng thái agent đổi theo
-- [ ] Mật khẩu và danh sách Host cho phép tới container dưới dạng giá trị `-e` lấy từ môi trường của
-      chính CLI (`docker inspect termote` không có `--env-file` hay file bí mật nào được mount)
+- [ ] Mật khẩu và danh sách Host cho phép được truyền vào container bằng `-e`, giá trị lấy từ môi trường của chính
+      CLI: `docker inspect termote` không có `--env-file`, cũng không có file bí mật nào gắn vào container
 - [ ] Podman rootless chạy với `--userns=keep-id`; Docker rootless chạy không kèm `--user`
-- [ ] `--workspace <dir>` mount đúng thư mục đó vào `/workspace` bằng `--mount`
-- [ ] `container up --build` (từ một checkout) build `termote:local` thay vì kéo image về
-- [ ] Khi một server native đã chiếm cổng, `container up` từ chối và đưa gợi ý
+- [ ] `--workspace <dir>` gắn đúng thư mục đó vào `/workspace` bằng `--mount`
+- [ ] Chạy từ thư mục mã nguồn, `container up --build` tự build `termote:local` chứ không kéo image về
+- [ ] Khi một server native đã chiếm cổng, `container up` từ chối và gợi ý cách xử lý
 - [ ] `container down` / `container logs [-f]` / `container status` chạy được
 - [ ] `container up` chỉ truyền hash của chính container (`TERMOTE_PASS_HASH`, không có `TERMOTE_PASS`), và
       mật khẩu của container không đăng nhập được vào server native
@@ -138,36 +137,34 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] Với cấu hình do phiên bản cũ lưu (container chưa có mật khẩu riêng), `container up` đặt mật khẩu
       container mới, báo một lần, và giữ nguyên mật khẩu native
 - [ ] `container up --fresh` chỉ đổi mật khẩu của container, `start --fresh` chỉ đổi mật khẩu native
-- [ ] `--no-auth` ở phía nào thì vẫn giữ mật khẩu đã lưu của phía đó (không xóa)
-- [ ] `termote show-password` không hiện mật khẩu nào: nó chỉ nêu `termote restart --fresh`/`--password-stdin` rồi thoát với mã 1
+- [ ] Dùng `--no-auth` ở phía nào thì mật khẩu đã lưu của phía đó vẫn còn, không bị xóa
+- [ ] `termote show-password` không hiện mật khẩu nào, chỉ nhắc dùng `termote restart --fresh`/`--password-stdin`
+      rồi thoát với mã 1
 
 ### Tùy chọn (`start` và `container up`)
 
-- [ ] Cờ `--lan` mở truy cập qua LAN (test từ thiết bị khác); địa chỉ mà request thực sự gửi tới
-      vẫn được chấp nhận kể cả khi IP LAN đổi
+- [ ] Cờ `--lan` mở truy cập qua LAN (test từ thiết bị khác); IP LAN đổi thì vào bằng IP mới vẫn được
 - [ ] `--no-auth` tắt basic auth
 - [ ] `--port <port>` đổi cổng đúng
 - [ ] `--tailscale <host[:port]>` cấu hình Tailscale HTTPS và thêm tên đó vào danh sách Host cho
       phép, không cần `sudo`
-- [ ] Cổng HTTPS đang phục vụ thứ khác (ví dụ chế độ còn lại) thì bị từ chối
+- [ ] Cổng HTTPS đang dùng cho thứ khác (ví dụ chế độ còn lại) thì lệnh từ chối
 - [ ] `--fresh` buộc tạo mật khẩu mới (bỏ qua mật khẩu đã lưu)
-- [ ] `--allow-host <name>` thêm tên vào danh sách Host cho phép (có lưu lại); request có header
-      `Host` không nằm trong danh sách nhận 403 kèm lời chỉ tới `termote logs`, và log của server ghi
-      đúng cờ đó (bản thân phản hồi 403 không bao giờ ghi)
+- [ ] `--allow-host <name>` thêm tên vào danh sách Host cho phép và lưu lại. Request có header `Host` ngoài danh
+      sách nhận 403 kèm lời nhắc xem `termote logs`; tên cờ cần dùng chỉ ghi trong log của server, không ghi trong
+      phản hồi 403
 - [ ] `--remove-host <name>` bỏ một tên đã cho phép trước đó
-- [ ] Request từ hostname/IP LAN lạ bị từ chối (403) cho tới khi được thêm bằng
-      `--allow-host`
-- [ ] `--allow-path ~/notes` lưu thư mục đó và File hiện nó trong Place; `start` không kèm cờ
-      vẫn giữ nó; `--remove-path ~/notes` bỏ nó đi
-- [ ] `--allow-path` từ chối `~`, `/`, `~/.ssh`, `~/.local`, symlink trỏ vào `~/.ssh` và thư mục
-      `.git`, có thông báo, không lưu gì; `~/.config/fish` được chấp nhận
-- [ ] Thư mục đã lưu nhưng sau đó bị xóa thì hiện là bị bỏ qua lúc `start`, kèm lệnh `--remove-path`
-      để bỏ nó
-- [ ] Trong một Place: duyệt, mở, sửa rồi lưu, tìm file và tìm nội dung, tạo file, đổi tên, xóa rồi
-      Hoàn tác, tải xuống và dán ảnh đều diễn ra trong đúng thư mục đó; không mở được symlink trỏ ra ngoài
+- [ ] Vào Termote bằng tên máy hoặc IP LAN chưa cho phép thì nhận 403; thêm tên đó bằng `--allow-host` thì vào được
+- [ ] `--allow-path ~/notes` lưu lại thư mục đó, và File hiện nó trong Place; lần `start` sau không kèm cờ vẫn còn;
+      `--remove-path ~/notes` thì gỡ ra
+- [ ] `--allow-path` từ chối `~`, `/`, `~/.ssh`, `~/.local`, symlink trỏ vào `~/.ssh` và thư mục `.git`: lệnh báo lý
+      do và không lưu gì. `~/.config/fish` thì dùng được
+- [ ] Lưu một thư mục rồi xóa nó khỏi đĩa: `start` báo đã bỏ qua thư mục đó, kèm lệnh `--remove-path` để gỡ
+- [ ] Trong một Place: duyệt, mở, sửa rồi lưu, tìm file và tìm nội dung, tạo file, đổi tên, xóa rồi Hoàn tác, tải
+      xuống và dán ảnh đều chỉ tác động trong thư mục đó; không mở được symlink trỏ ra ngoài
 - [ ] Thiết bị chỉ xem không thấy Place; Thay đổi vẫn hiện repo của pane
-- [ ] `container up --allow-path ~/notes`: container liệt kê Place đó và chỉnh sửa tới được thư mục
-      trên máy host
+- [ ] `container up --allow-path ~/notes`: Place đó hiện trong container, sửa file ở đó thì file trên máy host đổi
+      theo
 - [ ] Bản 1.0 không có cờ `--ttyd` và không có tên tham số PowerShell dạng `-Flag`
 - [ ] Để một chương trình khác giữ cổng mặc định rồi chạy `termote start`: lệnh in ra
       `Port 7680 is in use; using 17680. Pin one with --port <port>` (trên Windows là 7690 và 17690); những
@@ -182,10 +179,11 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] Chỉ lưu hash argon2id của mật khẩu (`TERMOTE_PASS_HASH`; Windows là `PassHash`)
 - [ ] Cấu hình lưu từ trước khi có hash vẫn đăng nhập được; `start` đổi sang hash ngay (và xóa `secret`), còn
       `serve` đang chạy thì đổi sau 10 phút; các thiết bị đã ghép phải ghép lại một lần
-- [ ] `update --version` xuống dưới 2.50.0 bị từ chối khi cấu hình đã có hash (trừ khi có `--force`)
+- [ ] Khi cấu hình đã có hash, `update --version` không chịu xuống bản dưới 2.50.0, trừ khi thêm `--force`
 - [ ] File cấu hình có quyền 600 (Unix)
 - [ ] Cấu hình đã lưu được dùng lại khi khởi động lại (cổng, LAN, auth, mux, danh sách Host cho phép, Tailscale, workspace)
-- [ ] Mật khẩu mới chỉ in một lần, và chỉ trong terminal; qua pipe chỉ in tên đăng nhập và các lệnh cần chạy
+- [ ] Mật khẩu mới chỉ in một lần, và chỉ khi chạy trong terminal; nếu output đi qua pipe thì chỉ in tên đăng nhập
+      và các lệnh cần chạy
 
 ### Gỡ cài đặt
 
@@ -196,8 +194,8 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] Khi có worktree do `agents start --worktree` tạo, `termote uninstall` (cả `--purge`) giữ
       `~/.termote/worktrees` và in đường dẫn của nó
 - [ ] `termote uninstall --purge` xóa luôn cấu hình và log; mục Uninstall trong menu hỏi trước
-- [ ] Windows: sau khi `termote uninstall` kết thúc, `%LOCALAPPDATA%\termote` chỉ còn `state\`
-      (không còn gì nếu dùng `--purge`), và không in ra "The system cannot find the path specified."
+- [ ] Windows: sau khi `termote uninstall` kết thúc, `%LOCALAPPDATA%\termote` chỉ còn `state\` (không còn gì nếu
+      dùng `--purge`), và không in ra `The system cannot find the path specified.`
 
 ### Link/Unlink
 
@@ -211,13 +209,13 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] `termote update --version X.Y.Z` cố định một phiên bản
 - [ ] `termote update --force` cài lại phiên bản hiện tại
 - [ ] Cập nhật giữ nguyên cấu hình đã lưu (cổng, LAN, auth, mux, danh sách Host cho phép, Tailscale)
-- [ ] Bản mới qua được health check thì được giữ; không qua thì `current` chuyển về phiên bản trước
-      và phiên bản đó được khởi động lại
-- [ ] Từ chối chạy từ một git checkout, và với file thực thi không do trình cài đặt cài
-- [ ] Không có `--version` thì từ chối bản cũ hơn bản đang chạy (trừ khi đang ở bản
-      pre-release); có `--version` thì cảnh báo khi hạ phiên bản; bỏ qua cài lại nếu đã đúng phiên bản đích
+- [ ] Bản mới khởi động lên và health check đạt thì được giữ lại; không đạt thì `current` trỏ về phiên bản trước và
+      phiên bản đó chạy lại
+- [ ] `termote update` từ chối khi chạy từ thư mục mã nguồn, hoặc khi file thực thi không phải do trình cài đặt cài
+- [ ] Không có `--version` thì từ chối bản cũ hơn bản đang chạy (trừ khi đang ở bản thử nghiệm); có `--version` thì
+      cảnh báo khi hạ phiên bản; bỏ qua cài lại nếu đã đúng phiên bản đích
 - [ ] Trong `versions/` chỉ giữ phiên bản hiện tại và phiên bản trước đó
-- [ ] Gõ `termote update` ngay trong một pane của Termote vẫn chạy xong (lệnh không tự giết pane của chính nó)
+- [ ] Gõ `termote update` ngay trong một pane của Termote vẫn chạy xong (lệnh không làm tắt pane đang chạy nó)
 
 ### Lệnh CLI khác
 
@@ -240,16 +238,15 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] PWA tải lên mà console không có lỗi
 - [ ] Terminal kết nối qua WebSocket `/api/mux/stream`
 - [ ] Terminal hiển thị đúng
-- [ ] Gõ phím thì input vào terminal
-- [ ] Output hiện trong terminal
+- [ ] Gõ phím thì chữ vào terminal
+- [ ] Kết quả của lệnh hiện trong terminal
 - [ ] Màu terminal hợp với theme tối
 - [ ] Màu terminal hợp với theme sáng
 - [ ] Đổi theme không làm terminal kết nối lại
 - [ ] Theme terminal vẫn đúng sau khi tải lại trang (F5)
 - [ ] Đổi kích thước cửa sổ/panel thì PTY đổi theo (`stty size` trong terminal khớp)
-- [ ] Giết shell trong terminal thì hiện khung báo đã thoát và cách kết nối lại
-- [ ] Kết nối lại sau khi rớt mạng thì quay về đúng pane cũ, không mất phần scrollback mà backend
-      còn giữ trong bộ đệm
+- [ ] Tắt shell trong terminal thì hiện khung báo shell đã thoát và cách kết nối lại
+- [ ] Kết nối lại sau khi rớt mạng thì quay về đúng pane cũ, không mất phần lịch sử cuộn mà backend còn giữ
 - [ ] Máy tính: danh sách icon hiển thị đúng (không vỡ bố cục)
 - [ ] Trang Giới thiệu hiển thị đẹp ở theme tối
 - [ ] Menu "Tùy chọn khác" (⋯) mở được từ thanh tiêu đề trên điện thoại và máy tính
@@ -260,16 +257,16 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 
 ### Chỉ báo kết nối
 
-- [ ] Hiện trạng thái "đang kết nối" (chấm vàng nhấp nháy) khi vừa tải trang
-- [ ] Hiện trạng thái "đã kết nối" (chấm xanh lá, icon Wifi) khi đang hoạt động
-- [ ] Hiện trạng thái "mất kết nối" (chấm đỏ, icon WifiOff) khi không tới được server
-- [ ] Bấm được khi mất kết nối, và bấm thì kết nối lại
+- [ ] Hiện trạng thái "Đang kết nối..." (chấm vàng nhấp nháy) khi vừa tải trang
+- [ ] Hiện trạng thái "Đã kết nối" (chấm xanh lá, icon Wifi) khi đang hoạt động
+- [ ] Hiện trạng thái "Mất kết nối" (chấm đỏ, icon WifiOff) khi không tới được server
+- [ ] Khi mất kết nối, bấm vào chỉ báo thì kết nối lại
 
 ### Thông báo toast
 
 - [ ] Toast hiện khi lỗi clipboard, dán thất bại, có bản cập nhật
 - [ ] Tự tắt sau khoảng 4 giây
-- [ ] Hiện gần mép trên (không bao giờ che thanh công cụ), màu theo trạng thái (info, success, warning, danger)
+- [ ] Hiện gần mép trên, không che thanh công cụ, màu theo loại thông báo (`info`, `success`, `warning`, `danger`)
 
 ### Cài đặt
 
@@ -278,16 +275,19 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
       đề Agent có Mức sử dụng; Dữ liệu ở cuối, sau nó là Giới thiệu khi có màn hình chào hoặc hướng dẫn nhanh
 - [ ] Kiểu giao diện (Trung tính, Terminal, Theo hệ thống) áp dụng ngay và vẫn giữ sau khi tải lại
 - [ ] Escape đóng Cài đặt, Trợ giúp và cử chỉ, và Giới thiệu
-- [ ] Công tắc cách gửi của IME chạy đúng (Chỉ gửi chữ / Gửi + Enter)
-- [ ] Công tắc nguồn dán chạy đúng (Clipboard hệ thống / "Buffer của tmux" trên tmux, "Buffer của phiên" ở backend khác)
-- [ ] Công tắc mở rộng thanh công cụ mặc định chạy đúng
-- [ ] Công tắc tắt menu chuột phải chạy đúng
-- [ ] Công tắc hiện tab phiên chạy đúng (máy tính)
-- [ ] Ô chọn chu kỳ poll chạy đúng (3 giây đến 5 phút)
-- [ ] Nút kiểm tra cập nhật chạy đúng
-- [ ] Có Hiện màn hình chào và Xem hướng dẫn nhanh (Giới thiệu)
-- [ ] Ngôn ngữ: Auto / English / Tiếng Việt, áp dụng ngay cho cả ứng dụng (không tải lại), `<html lang>` đổi theo
-- [ ] Thiết bị đã lưu `language: 'vi'` từ trước thấy banner tiếng Việt; Đã hiểu hoặc Chuyển về English thì banner ẩn hẳn; để Auto trên trình duyệt tiếng Việt thì không có banner
+- [ ] "Cách gửi chữ từ ô nhập" chạy đúng với cả hai lựa chọn ("Chỉ gửi chữ" / "Gửi + Enter")
+- [ ] "Nút Dán lấy nội dung từ" chạy đúng với cả hai lựa chọn ("Clipboard hệ thống", và "Buffer của tmux" trên tmux
+      hoặc "Buffer của phiên" ở backend khác)
+- [ ] Công tắc "Luôn mở rộng thanh phím" chạy đúng
+- [ ] Công tắc "Tắt menu chuột phải" chạy đúng
+- [ ] Công tắc "Hiện tab phiên" chạy đúng (máy tính)
+- [ ] Ô chọn "Chu kỳ cập nhật danh sách phiên" chạy đúng (3 giây đến 5 phút)
+- [ ] Nút "Kiểm tra cập nhật" chạy đúng
+- [ ] Trong Giới thiệu có "Hiện màn hình chào" và "Xem hướng dẫn nhanh"
+- [ ] Ngôn ngữ: Tự động / English / Tiếng Việt; chọn xong cả ứng dụng đổi ngay, không phải tải lại, `<html lang>`
+      đổi theo
+- [ ] Thiết bị đã lưu `language: 'vi'` từ trước thấy banner tiếng Việt; bấm "Đã hiểu" hoặc "Chuyển về English" thì
+      banner không hiện nữa; để Tự động trên trình duyệt tiếng Việt thì không có banner
 - [ ] Nút xóa lịch sử chạy đúng
 - [ ] Các tùy chọn vẫn giữ sau khi tải lại trang
 - [ ] Bình thường không thấy lời giải thích của từng dòng. Để yên chuột trên một dòng, hoặc nhấn Tab tới dòng đó, thì
@@ -311,7 +311,7 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 
 - [ ] Cài được PWA ra màn hình chính (điện thoại/máy tính)
 - [ ] Service worker đã được đăng ký
-- [ ] Khi offline thì hiện khung ứng dụng đã cache
+- [ ] Khi mất mạng, khung ứng dụng vẫn hiện từ cache
 
 ### Trợ giúp và tài liệu
 
@@ -353,7 +353,7 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] Máy tính: thanh bên hiện sẵn; điện thoại: chip phiên trên thanh tiêu đề ("Mở danh sách phiên") mở danh sách phiên thành bảng trượt từ dưới lên, có "Phiên mới"
 - [ ] Thanh bên cuộn được khi có nhiều group
 - [ ] Nút thu gọn/mở rộng thanh bên chạy đúng (máy tính)
-- [ ] Thanh bên thu gọn chỉ hiện icon kèm tooltip (máy tính)
+- [ ] Thanh bên thu gọn chỉ còn icon, rê chuột lên thì hiện tên (máy tính)
 - [ ] Tạo phiên (tab) mới được
 - [ ] Sửa tên phiên được
 - [ ] Sửa icon phiên bằng bộ chọn icon (emoji)
@@ -363,11 +363,11 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] Phiên đang mở được tô sáng trong thanh bên
 - [ ] Phiên vẫn còn sau khi tải lại trang
 - [ ] Nhấp đúp để sửa phiên (máy tính)
-- [ ] Có `caps.groups`: group nào cũng có tiêu đề với menu ⋯, kể cả khi chỉ có một phiên tmux
+- [ ] Khi có `caps.groups`, group nào cũng có tiêu đề với menu ⋯, kể cả khi chỉ có một phiên tmux
 - [ ] "Tạo phiên tmux" (tmux) / "Tạo workspace" (Herdr) mở một hộp thoại; nhập tên và một thư mục
       tuyệt đối thì phiên/workspace được tạo ở đó (`tmux ls`, `herdr workspace list`), và tab đầu tiên của nó hiện ra
-- [ ] Hộp thoại nói rõ vì sao từ chối (thư mục tương đối hoặc không tồn tại, là file, tên đã dùng) và giữ
-      lại những gì đã gõ; để trống thư mục thì bắt đầu ở thư mục home
+- [ ] Nhập sai (thư mục tương đối hoặc không tồn tại, đường dẫn là file, tên đã dùng) thì hộp thoại nói rõ lý do và
+      giữ lại những gì đã gõ; để trống thư mục thì bắt đầu ở thư mục home
 - [ ] Tên có `#(…)` hoặc `#{…}` hiện đúng như đã gõ trong `tmux ls` và không chạy gì
 - [ ] Đổi tên trong menu ⋯ sửa tên ngay tại chỗ; phiên mặc định của tmux không có Đổi tên
 - [ ] Đóng thì hỏi trước, kèm số tab; với phiên mặc định của tmux, hộp thoại nói sẽ có một phiên mới,
@@ -378,54 +378,54 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 
 ### Sắp xếp lại (tmux 3.2+, Herdr 0.8.0+ trên Linux/macOS)
 
-Chạy Herdr trên một socket và `HOME` dùng xong bỏ, không bao giờ dùng Herdr thật của bạn.
+Chạy Herdr với một socket và `HOME` tạm, dùng xong thì bỏ. Đừng thử trên Herdr bạn đang dùng thật.
 
 - [ ] Máy tính: kéo một dòng tab lên trên hoặc xuống dưới một tab khác cùng group; một vạch 2 px
       cho thấy chỗ thả; `tmux list-windows` (hoặc thanh tab của Herdr) hiện thứ tự mới; bấm vẫn chọn tab
-- [ ] Máy tính: Alt+↑/Alt+↓ trên một dòng tab đang focus thì dời tab đó; focus vẫn ở đúng dòng đó
-- [ ] Máy tính: kéo một tab trên hàng tiêu đề qua một tab khác; tab chỉ trượt dọc thanh tab
-      (kéo xuống phần trang thì nó vẫn ở trong thanh), các tab bị vượt qua trượt sang bên nhường
-      chỗ, tab nằm yên ở chỗ mới khi thả và thanh bên hiện cùng thứ tự mới; Esc đưa tab về chỗ
-      cũ; bấm vẫn chọn tab;
-      khi chỉ xem, hoặc tmux cũ hơn 3.2, các tab trên tiêu đề không kéo được
-- [ ] Điện thoại (390×844): Dời lên/Dời xuống trong menu ⋯ của "Phiên đang mở" dời tab ngay trên
-      màn hình, bị tắt khi tab đã ở đầu hoặc cuối group; vuốt vẫn hiện Sửa/Xóa
-- [ ] Herdr: Dời lên/Dời xuống trong menu ⋯ của một workspace (bị tắt ở hai đầu) và kéo tiêu đề của
-      nó đều dời workspace; thanh bên của Herdr khớp theo
+- [ ] Máy tính: focus vào một dòng tab rồi nhấn Alt+↑ hoặc Alt+↓ thì tab đó dời lên hoặc xuống, focus vẫn ở dòng của
+      nó
+- [ ] Máy tính: kéo một tab trên hàng tiêu đề qua một tab khác. Tab chỉ trượt ngang trong thanh tab, kéo xuống phần
+      trang cũng không rời khỏi thanh; các tab bị vượt qua thì dạt sang bên nhường chỗ. Thả ra thì tab nằm ở chỗ mới
+      và thanh bên có cùng thứ tự; nhấn Esc thì tab về chỗ cũ; bấm vẫn chọn tab. Thiết bị chỉ xem, hoặc tmux cũ hơn
+      3.2, thì không kéo được
+- [ ] Điện thoại (390×844): Dời lên/Dời xuống trong menu ⋯ của "Phiên đang mở" dời được tab ngay trên màn hình; tab
+      đã ở đầu hoặc cuối group thì mục tương ứng mờ đi; vuốt vẫn hiện Sửa/Xóa
+- [ ] Herdr: Dời lên/Dời xuống trong menu ⋯ của một workspace (mờ đi khi đã ở đầu hoặc cuối) và kéo tiêu đề của nó
+      đều dời được workspace; thanh bên của Herdr có cùng thứ tự
 - [ ] Herdr: tab sắp xếp lại ngay trong Herdr hiện cùng thứ tự trong Termote
-- [ ] Group worktree của Herdr: workspace của repo di chuyển cùng các worktree của nó; worktree liên kết
-      không có Dời và route của nó trả 409 `linked_worktree`
+- [ ] Group worktree của Herdr: workspace của repo di chuyển cùng các worktree của nó; worktree liên kết không có
+      mục Dời, gọi thẳng route thì nhận 409 `linked_worktree`
 - [ ] Group worktree của Herdr: mỗi worktree liên kết hiện thụt vào ngay dưới workspace của repo,
       kể cả worktree mở sau các workspace khác; khi workspace của repo đã đóng, các worktree của
       nó vẫn nằm cạnh nhau, không thụt vào
-- [ ] Group worktree của Herdr: thu gọn workspace của repo thì các worktree của nó cũng ẩn, nhãn
-      của nó hiện trạng thái nặng nhất trong số đó; kéo một workspace xuống sau nó thì vạch hiện
-      dưới worktree cuối cùng
+- [ ] Group worktree của Herdr: thu gọn workspace của repo thì các worktree của nó cũng ẩn, nhãn của nó hiện trạng
+      thái cần chú ý nhất trong số các worktree đó; kéo một workspace xuống sau nó thì vạch hiện dưới worktree cuối
+      cùng
 - [ ] Khởi động lại Herdr: thứ tự vẫn giữ
 - [ ] Không có nút sắp xếp lại khi bộ lọc agent hoặc "Phiên đang chờ lên đầu" đang bật, cũng như trên tmux cũ hơn
       3.2, psmux (Windows), Herdr cũ hơn 0.8.0 hoặc Herdr trên Windows; phiên tmux không có Dời
 - [ ] Khi bộ lọc agent hoặc "Phiên đang chờ lên đầu" đang bật: dòng "Phiên đang mở" (điện thoại) và menu ⋯
       của group cho biết cần tắt gì để sắp xếp lại; ở backend không sắp xếp được thì không nói gì
-- [ ] Tìm kiếm (thanh bên trên máy tính, bảng trượt trên điện thoại): kính lúp mở một ô tìm đã focus (chỉ có một
-      phiên thì không có kính lúp); gõ một phần tên, mô tả, group, agent hoặc tiến trình thì giữ lại
-      các phiên khớp, không phân biệt hoa thường và không cần dấu; group đang thu gọn có kết quả khớp
-      thì mở ra, và thu lại khi xóa ô tìm; trong lúc tìm thì không kéo và không Dời được, menu ⋯ ghi "Xóa
-      ô tìm…"; Enter mở kết quả đầu tiên, ↓ chuyển tới nó (máy tính); Esc xóa ô tìm, bấm lần nữa thì đóng
+- [ ] Tìm kiếm (thanh bên trên máy tính, bảng trượt trên điện thoại): bấm kính lúp thì ô tìm mở ra và gõ được ngay
+      (chỉ có một phiên thì không có kính lúp); gõ một phần tên, mô tả, group, agent hoặc tiến trình thì giữ lại các
+      phiên khớp, không phân biệt hoa thường và không cần dấu; group đang thu gọn có kết quả khớp thì mở ra, và thu
+      lại khi xóa ô tìm; trong lúc tìm thì không kéo và không Dời được, menu ⋯ ghi "Xóa ô tìm…"; Enter mở kết quả
+      đầu tiên, ↓ chuyển tới nó (máy tính); Esc xóa ô tìm, bấm lần nữa thì đóng
 - [ ] Tìm kiếm khi bộ lọc agent đang bật: phiên phải khớp cả hai; "Không có phiên nào khớp" → Hiện tất cả
       xóa cả hai
-- [ ] Điện thoại: bảng phiên mở ra không có ô tìm và không bao giờ tự bật bàn phím; sau một lần tìm,
-      bảng mở lại với toàn bộ danh sách
-- [ ] tmux: bản nháp Chat và ảnh đính kèm của một window vẫn đi theo window đó khi một window khác
-      được dời qua nó, cả trên thiết bị thứ hai đang mở; form Sửa đang mở vẫn ở đúng window của nó
+- [ ] Điện thoại: bảng phiên mở ra chưa có ô tìm và không tự bật bàn phím; tìm xong đóng bảng, lần mở sau lại thấy
+      cả danh sách
+- [ ] tmux: bản nháp Chat và ảnh đính kèm của một window vẫn thuộc về window đó sau khi dời một window khác qua nó,
+      kể cả trên thiết bị thứ hai đang mở; form Sửa đang mở vẫn ở đúng window của nó
 - [ ] tmux: đóng một tab mà id đã bị dịch đi do thiết bị khác dời tab thì báo "Tab vừa thay đổi; hãy
       thử lại" và không đóng gì
 - [ ] psmux: `tmux display-message -p '#{window_id}'` có in ra `@N` không (ghi kết quả vào đây)
 
 ### Worktree (Herdr 0.9.2+)
 
-Chạy trên một Herdr riêng (`HERDR_SOCKET_PATH`, `HOME` và các thư mục XDG nằm trong một thư mục tạm;
-trên Windows thêm `USERPROFILE` và `APPDATA`), hoặc trên một repo bạn bỏ đi được. Lần kiểm gần nhất trên
-Windows 11 (26200) với Herdr 0.9.4 (#395).
+Chạy trên một Herdr riêng (`HERDR_SOCKET_PATH`, `HOME` và các thư mục XDG nằm trong một thư mục tạm; trên Windows
+thêm `USERPROFILE` và `APPDATA`), hoặc trên một repo chỉ dùng để thử. Lần kiểm gần nhất trên Windows 11 (26200) với
+Herdr 0.9.4 (#395).
 
 - [ ] Menu ⋯ của workspace có Tạo worktree và Mở worktree, kể cả trên Windows (Herdr, psmux,
       herdr-core); Herdr 0.9.1 không có cả hai (`caps.worktrees` là false)
@@ -434,8 +434,9 @@ Windows 11 (26200) với Herdr 0.9.4 (#395).
       worktree đó); đóng trình soạn thảo rồi xóa lại thì thư mục bị xóa
 - [ ] Tạo worktree từ HEAD hiện tại và từ một nhánh gốc khác: workspace hiện ra, được chọn và
       tiêu đề của nó hiện nhánh, trên điện thoại (390×844) và trên máy tính
-- [ ] Gõ tên một nhánh đã có thì ô nhánh gốc ẩn đi ("Sẽ checkout nhánh đã có, bỏ qua nhánh gốc") và
-      nhánh đó được checkout; tên không hợp lệ (`-x`, ký tự bidi hoặc ký tự zero-width) được chỉ ra trước khi gửi
+- [ ] Gõ tên một nhánh đã có thì ô nhánh gốc ẩn đi ("Sẽ checkout nhánh đã có, bỏ qua nhánh gốc") và worktree dùng
+      luôn nhánh đó; tên không hợp lệ (`-x`, tên có ký tự đảo chiều chữ hoặc ký tự vô hình) thì hộp thoại báo ngay,
+      chưa gửi gì
 - [ ] Mở worktree chỉ liệt kê worktree liên kết; worktree đã đóng thì mở ra, worktree đang mở thì được chọn
 - [ ] Xóa worktree (chỉ với worktree liên kết) ghi tên nhánh và đường dẫn; worktree sạch thì xóa luôn,
       worktree có thay đổi thì hỏi thêm lần nữa và Hủy giữ lại các file; nhánh vẫn được giữ
@@ -447,7 +448,7 @@ Windows 11 (26200) với Herdr 0.9.4 (#395).
 ### Tab phiên (máy tính)
 
 - [ ] Khi bật cài đặt này, các tab nằm chung hàng tiêu đề
-- [ ] Chuyển phiên thì tab cuộn vào tầm nhìn
+- [ ] Chuyển phiên thì thanh tab tự cuộn tới tab của phiên đó
 - [ ] Bấm tab thì chuyển phiên
 - [ ] Tab đang mở được tô sáng
 
@@ -455,16 +456,16 @@ Windows 11 (26200) với Herdr 0.9.4 (#395).
 
 - [ ] Tab chỉ có một pane thì dải pane ẩn
 - [ ] Tab có nhiều hơn một pane thì dải pane hiện, mỗi pane có một nhãn trạng thái agent
-- [ ] Chọn một pane thì stream chuyển sang pane đó mà không đổi focus trong Herdr trên máy tính
+- [ ] Chọn một pane thì terminal chuyển sang pane đó, còn Herdr trên máy tính vẫn giữ nguyên focus
 - [ ] Nút X cạnh một pane hỏi "Đóng pane?"; Hủy thì giữ, "Đóng pane" chỉ đóng pane đó
-- [ ] Đóng pane đang stream thì stream chuyển sang một pane khác cùng tab
+- [ ] Đóng pane đang xem thì terminal chuyển sang một pane khác cùng tab
 
 ### Liên kết sâu
 
 - [ ] `<base>/#/s/<group>/<tab>` mở đúng phiên đó sau khi tải
 - [ ] ID không tồn tại thì giữ phiên hiện tại và hiện toast
-- [ ] Mở một liên kết không bao giờ gửi phím hay tạo/đóng phiên
-- [ ] Chuyển phiên/tab/pane thì địa chỉ cập nhật mà không thêm mục lịch sử mới
+- [ ] Mở một liên kết chỉ chuyển màn hình: không gửi phím, không tạo hay đóng phiên nào
+- [ ] Chuyển phiên, tab hoặc pane thì địa chỉ đổi theo, còn lịch sử trình duyệt không dài thêm
 - [ ] "Sao chép liên kết" trong menu Tùy chọn khác sao chép liên kết hiện tại
 
 ### Thông báo từ agent
@@ -473,12 +474,13 @@ Dùng bản build production (service worker tắt trong `pnpm dev`) và một p
 
 - [ ] Cài đặt → Thông báo → "Thông báo khi agent cần bạn": bật lên thì trình duyệt xin quyền;
       bị từ chối thì ghi "Đã bị chặn trong cài đặt trình duyệt" và vẫn tắt
-- [ ] Chrome trên máy tính, tab đang ở nền: một hộp thoại xin quyền tạo đúng một thông báo "Agent cần bạn";
-      bấm vào thì tab được focus ở đúng pane đó
-- [ ] Một lượt kết thúc tạo thông báo "Agent đã xong"; không có push (server cũ hơn) thì pane đang
-      hiện trong cửa sổ đang focus không tạo thông báo nào; có push thì tạo một, thay cho thông báo
-      trước đó của pane này
-- [ ] Chrome trên Android (ứng dụng đã cài), PWA đang đóng: một hộp thoại tạo push; chạm vào thì mở đúng pane
+- [ ] Chrome trên máy tính, tab đang ở nền: khi agent xin quyền, có đúng một thông báo "Agent cần bạn"; bấm vào thì
+      trình duyệt chuyển tới tab đó, ở đúng pane
+- [ ] Agent xong một lượt thì có thông báo "Agent đã xong". Nếu không có push (server cũ hơn) thì pane đang xem
+      trong cửa sổ đang dùng không có thông báo; nếu có push thì có một thông báo, thay cho thông báo trước đó của
+      pane này
+- [ ] Chrome trên Android (ứng dụng đã cài), PWA đang đóng: agent hiện hộp thoại thì có push, chạm vào push thì mở
+      đúng pane
 - [ ] Chrome và Firefox trên máy tính, đã đóng mọi tab Termote: push vẫn tới
 - [ ] Ứng dụng trên Màn hình chính của iPhone/iPad (iOS 16.4+): bật lên thì đăng ký nhận, push tới khi
       ứng dụng đang đóng; trong Safari thì hiện gợi ý thêm vào Màn hình chính
@@ -519,19 +521,18 @@ Mở từ nút lưới trên thanh bên (máy tính) hoặc mục "Tổng quan a
       `/model claude-sonnet-4-6` thì thành 200k, sau `/model claude-sonnet-4-6[1m]` lại là 1M; tỉ lệ
       khớp với status line và `/context`
 - [ ] Tỉ lệ trên thẻ Codex khớp với "% context left" của chính Codex (100 trừ số đó, sai lệch trong 1%)
-- [ ] Có một pane Codex dùng gói ChatGPT thì dải Tài khoản hiện cửa sổ 5h và 7d, thời điểm mỗi cửa sổ
-      đặt lại và "cập nhật N phút trước"; mờ đi sau 30 phút; mất đi khi không còn pane Codex nào
-- [ ] Chip trên thanh tiêu đề hiện `ctx N%` cho pane đang chạy agent (và cửa sổ Codex đầy nhất); trên
-      điện thoại chỉ hiện phần đầy hơn, shell thường thì không hiện gì; chip mở màn hình tổng quan và focus vào thẻ của pane đó, viền
-      màu nhấn cho tới khi focus rời đi; tắt Cài đặt →
+- [ ] Có một pane Codex dùng gói ChatGPT thì dải Tài khoản hiện cửa sổ 5h và 7d, thời điểm mỗi cửa sổ đặt lại và
+      "cập nhật N phút trước"; quá 30 phút thì dải mờ đi; dải mất khi không còn pane Codex nào
+- [ ] Chip trên thanh tiêu đề hiện `ctx N%` cho pane đang chạy agent (và cửa sổ Codex đầy nhất); trên điện thoại chỉ
+      hiện phần đầy hơn, shell thường thì không hiện gì; bấm chip thì mở màn hình tổng quan ở đúng thẻ của pane đó,
+      thẻ có viền màu nhấn cho tới khi bạn chuyển sang chỗ khác; tắt Cài đặt →
       "Mức dùng của agent trên thanh tiêu đề" thì chip ẩn
 - [ ] tmux/psmux: có ghi chú "Mỗi cửa sổ chỉ theo dõi được pane đang hiện."; Herdr và Zellij: không có
 - [ ] Thẻ Claude mở chế độ xem Chat của nó (cả ở group khác); nút terminal của thẻ mở terminal; thẻ
       của agent không có Chat thì mở terminal
 - [ ] Bộ lọc đếm agent và không đổi bộ lọc của thanh bên
-- [ ] Kính lúp của màn hình tổng quan thu hẹp các thẻ (tab, group, pane, agent, tiến trình) cùng với bộ lọc;
-      Enter mở thẻ đầu tiên, Esc xóa ô tìm và vẫn ở màn hình tổng quan; hàng chờ Cần bạn
-      không bị tìm
+- [ ] Kính lúp của màn hình tổng quan thu hẹp các thẻ (tab, group, pane, agent, tiến trình) cùng với bộ lọc; Enter
+      mở thẻ đầu tiên, Esc xóa ô tìm và vẫn ở màn hình tổng quan; ô tìm không lọc hàng chờ Cần bạn
 - [ ] Hai phiên Claude Code cùng xin quyền: "Cần bạn" hiện phiên chờ lâu nhất;
       chạm "Yes" hai lần liền chỉ trả lời phiên đó; "Đã trả lời." chờ bấm Tiếp, rồi hiện phiên còn lại
 - [ ] Hộp thoại nhiều bước (nhiều tab): trả lời một tab chưa tính là trả lời; bấm Submit mới tính
@@ -539,18 +540,18 @@ Mở từ nút lưới trên thanh bên (máy tính) hoặc mục "Tổng quan a
 - [ ] Chỉ xem: hộp thoại hiện mà không có nút, và nói rõ lý do
 - [ ] Zellij: trả lời được hộp thoại của một pane chưa mở stream nào; tab mà terminal đang hiện giữ
       nguyên kích thước
-- [ ] Agent đang làm mà im lặng quá Cài đặt → "Agent bị kẹt" (mặc định 10 phút) thì có dòng đồng hồ cát;
-      dòng này mất khi agent viết tiếp; không bao giờ hiện khi một subagent của nó vẫn đang viết
+- [ ] Agent đang làm mà im lặng quá Cài đặt → "Agent bị kẹt" (mặc định 10 phút) thì có dòng đồng hồ cát; dòng này
+      mất khi agent viết tiếp; subagent của nó còn đang viết thì không hiện
 - [ ] Mở màn hình tổng quan không làm chế độ xem Thay đổi chậm hơn trước (20 repo đang mở)
 - [ ] Lịch sử trên thẻ: dải của giờ vừa qua khớp với nhật ký Hoạt động của agent đó; sau khi
       dời window tmux của nó (hoặc đổi tên phiên Zellij của nó từ Termote), dải vẫn là của nó
 - [ ] Một phiên Claude Code chạy 2-3 subagent nền: Lịch sử liệt kê chúng là `running` cho tới khi từng
       cái kết thúc, rồi `done` trong vòng 3 s; subagent nằm trong subagent khác thì thụt vào dưới nó; khi thu
       lại, nút ghi "2 subagent, 1 đang chạy"
-- [ ] Khi bật giảm chuyển động (cài đặt của hệ điều hành), không có gì trong Lịch sử chuyển động
-- [ ] Hoạt động: mới nhất ở trên, bộ lọc chỉ giữ các lần đổi sang trạng thái đó; bấm một dòng thì mở pane của nó, dòng
-      của window đã đóng thì không làm gì; trên màn hình rộng là một cột cạnh các thẻ, trên điện thoại là một bảng trượt
-      (360 px, không cuộn ngang)
+- [ ] Khi bật giảm chuyển động (cài đặt của hệ điều hành), Lịch sử không có hiệu ứng động nào
+- [ ] Hoạt động: dòng mới nhất ở trên; chọn một trạng thái trong bộ lọc thì chỉ còn các lần chuyển sang trạng thái
+      đó; bấm một dòng thì mở pane của nó, dòng của window đã đóng thì không làm gì; trên màn hình rộng là một cột
+      cạnh các thẻ, trên điện thoại là một bảng trượt (360 px, không cuộn ngang)
 
 ### Orchestrator
 
@@ -567,46 +568,45 @@ orchestrator.
 - [ ] Trên Windows, `agents start --kind codex` (không kèm lời nhắc), rồi `agents send <pane> -` khi ô
       nhập đã hiện: Codex nhận tin nhắn, sau đó `job set <id> --pane <pane> --state active` chạy được;
       khi Codex còn hiện hộp xem lại hooks thì `send` bị từ chối (`input_not_ready`), không gõ gì vào
-- [ ] `job add --priority high --after <job>`: thẻ hiện dấu ưu tiên cao và **Chờ 1 việc**; `jobs
-      --ready` bỏ việc này ra cho tới khi việc kia xong; bắt việc đầu chờ việc thứ hai thì bị
-      từ chối (`job_cycle`)
+- [ ] `job add --priority high --after <job>`: thẻ hiện dấu ưu tiên cao và **Chờ 1 việc**; `jobs --ready` chưa liệt
+      kê việc này khi việc kia chưa xong; đặt ngược lại cho việc kia chờ việc này thì bị từ chối (`job_cycle`)
 - [ ] Rê chuột lên chip **Chờ 1 việc** của việc đang chờ thì thấy tên việc đầu; thẻ của việc đầu hiện
       **1 việc đang chờ việc này** kèm tên việc đang chờ
-- [ ] **Đồ thị** phía trên Kế hoạch vẽ hai việc thành một chuỗi từ trái sang phải, có cạnh nối;
-      việc không phụ thuộc việc nào chỉ được đếm ở bên dưới, kèm link **Cột** để quay lại. Chạm một nút thì mở
+- [ ] **Đồ thị** phía trên Kế hoạch vẽ hai việc thành một chuỗi từ trái sang phải, có đường nối; việc không liên
+      quan tới việc nào khác thì chỉ tính vào số đếm bên dưới, cạnh link **Cột** để quay lại. Chạm một nút thì mở
       chi tiết của việc đó; tải lại trang thì Kế hoạch vẫn ở **Đồ thị**
 - [ ] Ở độ rộng 390px, đồ thị là một dàn ý thụt lề; việc chờ hai việc chỉ hiện một lần, lần sau là
       _xem ở trên_; trang cuộn bình thường khi lướt qua nó
-- [ ] Việc thuộc một workspace đang ẩn nằm trong chuỗi thì hiện là **Đã ẩn**, không bao giờ hiện tiêu đề
+- [ ] Việc thuộc một workspace đang ẩn nằm trong chuỗi thì chỉ hiện **Đã ẩn**, không lộ tiêu đề
 - [ ] Trong một repo đã đăng nhập `gh`, **Thêm việc**, chọn workspace, **Từ issue**: danh sách các issue
       đang mở hiện ra; chọn một issue do người ngoài viết thì tiêu đề điền là `Issue owner/repo#n`, issue do
       thành viên viết thì điền tiêu đề của issue; chi tiết của việc có link tới issue
-- [ ] `job add --issue <n> --workspace <id>`, rồi `agents start --workspace <id> --kind claude --job
-      <id>`: tin nhắn đầu tiên của agent là câu nói về issue (`gh issue view`, `Closes
-      owner/repo#n`); khi pull request của nó có `Closes`, phần chi tiết ghi việc này đóng issue đó
+- [ ] `job add --issue <n> --workspace <id>`, rồi `agents start --workspace <id> --kind claude --job <id>`: tin nhắn
+      đầu tiên agent nhận được là câu nói về issue (`gh issue view`, `Closes owner/repo#n`); khi pull request của nó
+      có `Closes`, phần chi tiết của việc ghi rằng nó sẽ đóng issue đó
 - [ ] Agent của một việc đang ở hộp thoại xin quyền: việc đó chuyển sang **Đang chờ bạn**
 - [ ] **Sao chép mã** trong chi tiết của việc sao chép id của nó
 - [ ] `ask add --text 'Merge now?' --choice Yes --choice Later --job <id>` in ra `Q1`: nút tổng quan
       hiện số câu hỏi (một chấm trên menu chế độ xem của điện thoại), mục "Chờ bạn" của Kế hoạch và danh sách
       chat của orchestrator liệt kê câu hỏi đó
-- [ ] Chọn một lựa chọn để trả lời thì `Q1 answered in the PWA (choice 1): ...` được gõ vào ô nhập của
-      orchestrator; nếu ô đó đang có bản nháp, câu trả lời được giữ lại và hiện là đang chờ gõ, rồi mới
-      được gõ vào khi bản nháp không còn và agent đã rảnh
-- [ ] **Bỏ qua** gõ `Q1 dismissed in the PWA: ...` theo cùng cách; `agents wait --mine` báo điều này
-      một lần
-- [ ] `ask add --job <id> --review <file>` cho một việc có worktree: thẻ liệt kê file, mở file ở chế độ
-      chỉ đọc; **Yêu cầu sửa** kèm ghi chú gõ `Q1 was answered in the PWA; run termote agents ask close Q1`,
-      và lệnh đó in ra `changes requested: <ghi chú>`; nếu file bị sửa trước khi trả lời, thẻ ghi rõ file
-      đã đổi và hiện lại file đó; một việc chưa bắt đầu còn câu hỏi mở thì hiện **Chờ bạn** và
-      `start --job` từ chối nó
-- [ ] Thiết bị chỉ xem thấy có bao nhiêu câu hỏi đang chờ và id của chúng, không bao giờ thấy nội dung
-- [ ] Một máy mở qua mục Máy hiện tab Kế hoạch của máy đó; các câu hỏi của máy đó được trả lời và bỏ qua
-      ngay tại đó
-- [ ] Một việc có nhánh đã có pull request: thẻ của nó hiện chip pull request; `job ci <id>
-      --refresh` đọc lại; một check thất bại gửi từ phần chi tiết tới được ô nhập của agent
-- [ ] Một review yêu cầu sửa trên commit mới nhất của pull request đó hiện trong chi tiết của việc kèm
-      tác giả, gửi một push, và **Gửi review mới cho agent** dán số PR và các lệnh `gh`, không bao giờ
-      dán nội dung hay tác giả của review
+- [ ] Trả lời bằng cách chọn một lựa chọn: ô nhập của orchestrator nhận dòng
+      `Q1 answered in the PWA (choice 1): ...`. Nếu ô đó đang có bản nháp, câu trả lời được giữ lại và ghi là đang
+      chờ gõ; khi bản nháp không còn và agent đã rảnh thì mới gõ vào
+- [ ] Bấm **Bỏ qua** thì dòng `Q1 dismissed in the PWA: ...` cũng được gõ vào theo cách đó; `agents wait --mine` báo
+      điều này một lần
+- [ ] Chạy `ask add --job <id> --review <file>` cho một việc có worktree: thẻ liệt kê các file, bấm vào thì mở ở chế
+      độ chỉ đọc. Bấm **Yêu cầu sửa** kèm ghi chú thì dòng
+      `Q1 was answered in the PWA; run termote agents ask close Q1` được gõ vào, và chạy lệnh đó thì in ra
+      `changes requested: <ghi chú>`. Nếu có file bị sửa trước khi bạn trả lời, thẻ ghi rõ file nào đã đổi và hiện
+      lại file đó. Việc chưa bắt đầu mà còn câu hỏi chưa trả lời thì hiện **Chờ bạn**, và `start --job` không khởi
+      động nó
+- [ ] Thiết bị chỉ xem thấy có bao nhiêu câu hỏi đang chờ và id của chúng, không thấy nội dung
+- [ ] Mở một máy khác từ mục Máy thì tab Kế hoạch là của máy đó; trả lời và bỏ qua câu hỏi của máy đó ngay tại đây
+- [ ] Khi nhánh của một việc đã có pull request, thẻ của việc hiện chip pull request; `job ci <id> --refresh` đọc
+      lại. Nếu có check thất bại, gửi nó từ phần chi tiết thì ô nhập của agent nhận được
+- [ ] Có review yêu cầu sửa trên commit mới nhất của pull request đó: chi tiết của việc hiện review kèm tên người
+      review, và có một push. Bấm **Gửi review mới cho agent** thì chỉ số PR và các lệnh `gh` được dán vào, không
+      kèm nội dung hay tên người review
 - [ ] `job finish <id> --close --remove-worktree` bị từ chối khi worktree còn thay đổi chưa commit
       hoặc commit chưa push; push xong thì lệnh đóng tab, xóa worktree và việc chuyển sang xong
 - [ ] Workspace của worktree có tab thứ hai, một shell đang ở dấu nhắc: `job finish` bị từ chối, ghi
@@ -679,9 +679,9 @@ Cần một Termote khác, đã thêm bằng `termote machine add <alias>`.
 
 ### Số liệu server
 
-- [ ] Thanh tiêu đề hiện chip Server, một giá trị cạnh một icon trên mọi màn hình: đồng hồ đo giá trị
-      cao hơn giữa CPU và RAM, hoặc pin khi pin là phần tệ nhất; rê chuột lên thì hiện mọi giá trị
-      (`Server: CPU 23%, RAM 61%, pin 84%`), và các tab phiên vẫn giữ đủ chỗ
+- [ ] Trên mọi màn hình, thanh tiêu đề có chip Server gồm một icon và một giá trị: CPU hoặc RAM, bên nào cao hơn thì
+      hiện, hoặc pin nếu pin đang đáng lo nhất. Rê chuột lên thì thấy mọi giá trị
+      (`Server: CPU 23%, RAM 61%, pin 84%`). Các tab phiên vẫn đủ chỗ
 - [ ] Điện thoại: các chip Server, mức dùng của agent và giới hạn gói gộp thành một nút đồng hồ đo, chấm
       của nó có màu theo chip đầy nhất; chạm vào thì hiện một popover nằm gọn trong màn hình, có dòng Server
       (mở bảng Server), dòng Pane này (mở màn hình tổng quan ở thẻ của pane) và giới hạn gói; menu ⋯ vẫn đầy đủ
@@ -691,7 +691,7 @@ Cần một Termote khác, đã thêm bằng `termote machine add <alias>`.
 - [ ] macOS: các số lệch Activity Monitor trong vài %, bộ nhớ đánh dấu xấp xỉ (`~`), pin
       khớp với thanh menu (đang sạc, thời gian còn lại)
 - [ ] Linux: bộ nhớ và swap khớp với `free -b`, ổ đĩa với `df ~`, load với `/proc/loadavg`
-- [ ] Windows: CPU và bộ nhớ khớp với Task Manager, không có load average, có pin trên laptop
+- [ ] Windows: CPU và bộ nhớ khớp với Task Manager, không có chỉ số `load`, laptop thì có pin
 - [ ] WSL: phạm vi "Máy ảo WSL", có thanh đo "Ổ Linux (ảo)" và "Ổ C: của Windows"; pin
       hiện khi `ls /sys/class/power_supply` liệt kê một pin, nếu không thì không có thanh đo pin
 - [ ] Chế độ container: phạm vi "Container" kèm ghi chú, không có pin; khi container bị giới hạn bộ nhớ
@@ -699,8 +699,8 @@ Cần một Termote khác, đã thêm bằng `termote machine add <alias>`.
       `termote status` hiện `RAM n% (x/2 GB limit)`
 - [ ] CPU trên 80% hoặc bộ nhớ trên 80% thì chip chuyển màu hổ phách, 95% thì đỏ; pin từ 20% trở xuống
       khi đang xả thì chuyển hổ phách, 10% thì đỏ
-- [ ] Tắt Cài đặt > Thanh bên & tab > **Số liệu server trên thanh tiêu đề**: chip biến mất và không còn request
-      `/api/mux/system` nào được gửi
+- [ ] Tắt Cài đặt > Thanh bên & tab > **Số liệu server trên thanh tiêu đề**: chip biến mất và trình duyệt không gửi
+      request `/api/mux/system` nào nữa
 - [ ] Thiết bị chỉ xem thấy chip và bảng
 - [ ] `termote status` in một dòng `Host:`; `termote status --json` có object `system`
 
@@ -717,7 +717,7 @@ Cần một Termote khác, đã thêm bằng `termote machine add <alias>`.
 - [ ] Nút Sửa/Xóa ẩn theo mặc định
 - [ ] Vuốt trái/phải trên một phiên thì hiện nút Sửa/Xóa
 - [ ] iPad (thanh bên kiểu máy tính, cảm ứng): vuốt trái/phải trên một dòng của thanh bên thì hiện Xóa/Sửa; chạm vào
-      một dòng đang mở chỉ đóng nó lại; bấm bằng trackpad vẫn chọn; nhấn giữ rồi kéo vẫn sắp xếp lại được
+      một dòng đang mở chỉ đóng nó lại; bấm bằng bàn di chuột vẫn chọn; nhấn giữ rồi kéo vẫn sắp xếp lại được
 - [ ] Có `caps.reorderTabs`: Dời lên/Dời xuống trong menu ⋯ của "Phiên đang mở"
 - [ ] Điện thoại: dòng "Phiên đang mở" và bộ lọc agent vẫn ghim dưới tiêu đề khi danh sách
       cuộn
@@ -746,26 +746,26 @@ Linux hoặc macOS, `termote start --mux hc` với hc 0.1.23, ứng dụng herdr
       phải, Chia xuống dưới và Đóng pane, đổi tên group thì ứng dụng cũng hiện tên mới; chọn lại Termote:
       bố cục cũ trở lại, không bị dựng lại
 - [ ] Phần lõi từng chạy ứng dụng herdr và còn sót bố cục của nó (`hc doc get herdr-app` không trống),
-      `hc doc get termote-layout` trống (giống máy trong báo cáo lỗi): Termote lấy tên, thứ tự và cách chia pane
-      của ứng dụng làm điểm xuất phát; tab mới có tên ngay, đổi tên, di chuyển và split được;
-      `hc doc get herdr-app` không đổi
+      `hc doc get termote-layout` trống (giống máy trong báo cáo lỗi): Termote lấy tên, thứ tự và cách chia pane của
+      ứng dụng làm điểm xuất phát; tab mới có tên ngay, đổi tên, di chuyển và chia pane được; `hc doc get herdr-app`
+      không đổi
 - [ ] `--no-auth --allow-hc-no-auth`: mục Nguồn bố cục vẫn hiện nhưng mờ đi, kèm dòng nói chỉ đổi được từ
       trình duyệt đã đăng nhập hoặc thiết bị đã ghép cặp; thiết bị chỉ xem không thấy mục này
-- [ ] Với bản ứng dụng herdr mới nhất, chế độ herdr-app: (a) tắt ứng dụng, tạo tab mới có tên từ PWA, đợi
-      15 giây rồi mở ứng dụng: tab nằm đúng space, đúng tên, pane không bị nhân đôi; (b) ứng dụng đang mở,
-      tạo tab mới từ PWA đồng thời kéo đổi chỗ một tab trong ứng dụng quanh giây thứ 15: thao tác của ứng
-      dụng không mất, không hiện "Layout changed elsewhere"; (c) đổi tên và sắp xếp từ cả hai phía đều
-      hiện ở cả hai bên
+- [ ] Với bản ứng dụng herdr mới nhất, chế độ herdr-app: (a) tắt ứng dụng, tạo tab mới có tên từ PWA, đợi 15 giây
+      rồi mở ứng dụng: tab nằm đúng workspace, đúng tên, không có pane trùng; (b) ứng dụng đang mở, tạo tab mới từ
+      PWA đồng thời kéo đổi chỗ một tab trong ứng dụng quanh giây thứ 15: thao tác của ứng dụng không mất, không
+      hiện "Layout changed elsewhere"; (c) đổi tên và sắp xếp từ cả hai phía đều hiện ở cả hai bên
 - [ ] Trong một pane, `hc run --bg -- sleep 300`: có tab ngay sau tab của pane đó; từ shell khác,
-      `hc run --bg --no-parent`: nằm trong **Terminal khác**; cả hai đổi tên và đóng được, không split được
+      `hc run --bg --no-parent`: nằm trong **Terminal khác**; cả hai đổi tên và đóng được, nhưng không chia pane
+      được
 - [ ] Agent bị chặn (`bash -c "printf '\033]7501;state=blocked:app=codex:kind=permission:progress=60:msg=QWxsb3c=\033\\\\'; sleep 60"`):
       màn hình tổng quan hiện "Cần cấp quyền", lý do trích "Allow" và 60%; thiết bị chỉ xem chỉ thấy
       trạng thái
 - [ ] Hai máy tính cùng mở một tab trong bố cục riêng của Termote: máy gõ hoặc bấm sau cùng quyết định
       khổ pane
-- [ ] Cài đặt → Terminal → **Khôi phục màn hình khi mất terminal**: hiện đường dẫn config.toml; mở Cài
-      đặt không làm đổi gì; bật thì ghi `restore_screen = true`, tắt thì ghi `false`; config.toml hỏng
-      thì công tắc mờ đi và file giữ nguyên
+- [ ] Cài đặt → Terminal → **Khôi phục màn hình khi mất terminal**: hiện đường dẫn config.toml; chỉ mở Cài đặt thì
+      file chưa đổi; bật lên thì ghi `restore_screen = true`, tắt thì ghi `false`; config.toml hỏng thì công tắc mờ
+      đi và file giữ nguyên
 
 ## Chế độ xem Chat (Claude Code, Codex)
 
@@ -777,8 +777,8 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr (đã chạy `herdr i
 - [ ] Thoát Claude Code thì nút chuyển ẩn đi và quay về terminal
 - [ ] Điện thoại: thanh tiêu đề hiện một nút chế độ xem (icon của chế độ xem hiện tại) thay cho các tab; nút này mở
       menu các chế độ xem, chế độ xem hiện tại có dấu tích, và tên phiên vẫn giữ đủ chỗ
-- [ ] Window tmux chia đôi: chat đi theo pane đang focus; đổi focus giữa chừng không bao giờ gửi
-      tin nhắn vào pane shell
+- [ ] Window tmux chia đôi: chat đi theo pane đang focus; đổi focus giữa chừng thì tin nhắn cũng không lọt vào pane
+      shell
 
 ### Lịch sử cuộc trò chuyện
 
@@ -793,8 +793,8 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr (đã chạy `herdr i
       `3 subagent đang chạy` và liệt kê từng cái với loại, mô tả, tool cuối, thời gian (đếm lên
       mỗi giây) và `↓ 30k tokens` gần với số trong terminal; chạm một lần thì dải thu lại, và
       dải biến mất khi subagent cuối cùng kết thúc
-- [ ] Dừng các subagent đó bằng ctrl+x ctrl+k (hai lần) trong Claude Code: trong vòng 3 s dải biến mất,
-      Lịch sử đánh dấu từng cái là `stopped` và thẻ không còn bị chúng giữ ở trạng thái bận
+- [ ] Dừng các subagent đó bằng ctrl+x ctrl+k (hai lần) trong Claude Code: trong vòng 3 s dải biến mất, Lịch sử đánh
+      dấu từng cái là `stopped` và thẻ không còn báo bận vì chúng
 - [ ] Giữa các lần gọi tool, Claude Code có những câu báo tiến độ (trong terminal ghi `· summary`): Chat hiện chúng thành tin
       nhắn riêng, không giấu trong nhóm các bước
 - [ ] Bật Cài đặt → Chat → **Hiện câu trả lời đang viết** (lúc đầu tắt): trong lúc Claude Code viết, Chat có khung nét đứt
@@ -810,8 +810,8 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr (đã chạy `herdr i
       chế độ xem Chat, "Press up to edit queued messages" trong terminal) và Claude Code đọc nó khi
       sẵn sàng; bong bóng biến mất khi tin nhắn hiện trong cuộc trò chuyện. Tin nhắn xếp hàng
       từ terminal hoặc `termote agents send` cũng hiện thành bong bóng
-- [ ] Đang có hộp thoại mở hoặc ô nhập đang có bản nháp: việc gửi bị từ chối với `input not ready`
-      và pane không nhận phím nào
+- [ ] Đang có hộp thoại mở, hoặc ô nhập đang có bản nháp: tin nhắn không gửi được, có báo `input not ready`, và pane
+      không nhận phím nào
 - [ ] Tin nhắn gõ trước khi một client khác chạy `/clear` thì bị từ chối, và ô soạn tin báo
       cuộc trò chuyện đã đổi
 - [ ] `/` ở đầu tin nhắn liệt kê các lệnh (`/exit` đầu tiên, rồi lệnh có sẵn, lệnh và skill của
@@ -824,34 +824,34 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr (đã chạy `herdr i
 - [ ] `/model` (đánh dấu "sẽ mở trong Terminal") được gửi và terminal hiện bộ chọn của nó
 - [ ] `/exit` hỏi trước; Hủy thì không gửi gì, Thoát thì kết thúc Claude Code và ứng dụng quay về
       terminal
-- [ ] (Khi đã có vai trò chỉ xem, #236) chế độ chỉ xem không có ô soạn tin và không có nút
-      trả lời; trước đó mục này chỉ được unit test kiểm
+- [ ] (Khi đã có vai trò chỉ xem, #236) thiết bị chỉ xem không có ô soạn tin và nút trả lời; chưa có vai trò đó thì
+      chỉ unit test kiểm mục này
 
 ### Hộp thoại
 
 - [ ] Hộp thoại xin quyền hiện thành một thẻ; mỗi nút chọn đúng lựa chọn đó, Hủy gửi Escape
-- [ ] `AskUserQuestion` một lựa chọn (≤ 9 lựa chọn) hiện các nút chọn đúng lựa chọn;
-      "Type something" thành nút "Khác…"
-- [ ] "Chat about this" có nút riêng và đưa Claude Code về ô nhập
+- [ ] `AskUserQuestion` một lựa chọn (≤ 9 lựa chọn) hiện các nút chọn đúng lựa chọn; `Type something` thành nút
+      "Khác…"
+- [ ] `Chat about this` có nút riêng, bấm vào thì đưa Claude Code về ô nhập
 - [ ] Hộp thoại nhiều bước gồm các câu hỏi một lựa chọn trả lời được tới cuối, mỗi tab một thẻ: hàng
       bước đánh dấu tab đang mở và các tab đã trả lời, và "Submit answers" ở tab Submit gửi đi
 - [ ] Chuyển sang tab khác trong terminal (hoặc trả lời trên thiết bị khác) trước khi chạm thì
       không gửi gì; thẻ hiện tab đang mở lúc đó
-- [ ] Chạm một bước khác thì mở tab đó (kể cả lùi lại, và nhảy thẳng tới Submit); bước nào
-      rơi vào màn hình khác thì dừng và thẻ hiện màn hình đó
+- [ ] Chạm một bước khác thì mở tab đó (kể cả lùi lại, và nhảy thẳng tới Submit); nếu giữa chừng terminal hiện màn
+      hình khác thì dừng lại, và thẻ hiện màn hình đó
 - [ ] Câu hỏi hoặc tab multiSelect hiện các nút bật/tắt: mỗi lần chạm tích hoặc bỏ tích một lựa chọn, "Next"
       chuyển tiếp, giữ các lựa chọn và đánh dấu tab đã trả lời
 - [ ] "Khác…" mở một ô nhập: câu trả lời tiếng Việt gửi từ đó tới Claude Code thành câu trả lời
       (câu hỏi đơn), hoặc đưa hộp thoại nhiều bước sang tab tiếp theo; Hủy đóng ô nhập, hộp thoại vẫn còn
 - [ ] Trên tab multiSelect, "Khác…" thêm chữ đã nhập thành một lựa chọn đã tích, bỏ tích được bằng nút của nó;
       rồi "Next" chuyển tiếp kèm lựa chọn đó
-- [ ] Khi con trỏ trong terminal đang ở "Type something" (hoặc đã gõ chữ vào đó và con trỏ
-      vẫn ở đó) thì thẻ chỉ đọc; chữ gõ vào đó rồi bỏ đi thì không có nút "Khác…"
+- [ ] Khi con trỏ trong terminal đang ở `Type something` (hoặc đã gõ chữ vào đó và con trỏ vẫn ở đó) thì thẻ chỉ
+      đọc; chữ gõ vào đó rồi bỏ đi thì không có nút "Khác…"
 - [ ] Di chuyển con trỏ trong terminal giữa lúc mở "Khác…" và lúc Gửi thì không gửi gì
       hoặc dừng trước khi gõ; thẻ hiện hộp thoại đang có trên màn hình
-- [ ] Bỏ qua một tab multiSelect bằng một bước thì tab đó vẫn chưa trả lời (Submit cảnh báo)
-- [ ] Câu hỏi có lựa chọn kèm bản xem trước hiện mỗi lựa chọn một nút (nhãn không có chữ
-      xem trước, không có nút "Chat about this"); chạm thì chọn lựa chọn đó
+- [ ] Chuyển bước để bỏ qua một tab multiSelect thì tab đó vẫn tính là chưa trả lời (Submit cảnh báo)
+- [ ] Câu hỏi có lựa chọn kèm bản xem trước hiện mỗi lựa chọn một nút (nhãn không có chữ xem trước, không có nút
+      `Chat about this`); chạm thì chọn lựa chọn đó
 - [ ] Trên điện thoại, thẻ hộp thoại cao vẫn đứng yên (pane không co lại bên dưới chế độ xem Chat)
 - [ ] Hai thiết bị cùng trả lời một hộp thoại: chỉ một câu trả lời tới được pane
 - [ ] "Mở terminal" chuyển sang terminal; stream vẫn kết nối (không kết nối lại)
@@ -892,9 +892,9 @@ Trên psmux, tin nhắn Chat chạy được; tin nhắn dài có thể mất v�
 - [ ] Tin nhắn của người dùng và của Codex, lệnh và thay đổi file đều hiện; lượt mới hiện trong vòng 2 giây
 - [ ] Tin nhắn có chữ tiếng Việt tới Codex thành một lượt; tin nhắn trên 1000 ký tự cũng vậy
       (Codex hiện `[Pasted Content N chars]` trước khi Enter)
-- [ ] Khi Codex đang làm, tin nhắn được xếp hàng bằng Tab ("Queued follow-up inputs" dưới
-      lượt đó, một bong bóng `Đang chờ` viền đứt trong chế độ xem Chat) và chạy sau lượt đó; khi ô soạn tin của Codex
-      đang có bản nháp, việc gửi bị từ chối (`Chưa gửi: ...`) và pane không nhận phím nào
+- [ ] Khi Codex đang làm, tin nhắn được xếp hàng bằng Tab (`Queued follow-up inputs` dưới lượt đó, một bong bóng
+      `Đang chờ` viền đứt trong chế độ xem Chat) và chạy sau lượt đó; khi ô soạn tin của Codex đang có bản nháp, tin
+      nhắn không gửi được (`Chưa gửi: ...`) và pane không nhận phím nào
 - [ ] `/` ở đầu tin nhắn liệt kê lệnh có sẵn của Codex (`/exit` đầu tiên, không có skill);
       `/model` được đánh dấu `sẽ mở trong Terminal` và chuyển sang terminal; `/exit` và `/logout`
       hỏi trước
@@ -916,8 +916,8 @@ Trên psmux, tin nhắn Chat chạy được; tin nhắn dài có thể mất v�
 - [ ] Các hộp thoại khác của Codex (bộ chọn model, ...) chỉ đọc trên cả hai backend
 - [ ] Windows: `codex` thường (daemon của nó là tiến trình con `codex.exe app-server`) không có chế độ xem Chat;
       `codex --no-daemon` có chế độ xem Chat sau tin nhắn đầu tiên
-- [ ] Windows: Codex khởi động từ PowerShell chạy quyền quản trị không có chế độ xem Chat; log chỉ có
-      nhiều nhất một dòng "holds no single rollout"
+- [ ] Windows: Codex khởi động từ PowerShell chạy quyền quản trị không có chế độ xem Chat; log có nhiều nhất một
+      dòng `holds no single rollout`
 
 ### Khởi động agent (Herdr)
 
@@ -926,9 +926,9 @@ Linux, Herdr 0.8.2 trở lên, `termote-dev serve --mux herdr` (hoặc `termote 
 - [ ] Pane đang rảnh có chế độ xem Chat với ô soạn tin khởi động, chip agent của nó liệt kê "Claude Code",
       "Codex" và "OpenCode" (menu mở đè lên chip, agent đã chọn có dấu tích); pane
       đang chạy `vim` thì không có; psmux không có và `POST …/agent/start` trả 501
-- [ ] Claude Code: `claude` chạy, trạng thái đi từ `starting` → `ready`, cuộc trò chuyện hiện ra; tin
-      nhắn đầu tiên gõ trong ô soạn tin khởi động hiện ngay kèm dòng đang làm cho tới khi Herdr
-      báo phiên (ghi lại mất bao lâu), rồi hiện trong cuộc trò chuyện
+- [ ] Claude Code: `claude` chạy, trạng thái chuyển từ `starting` sang `ready`, cuộc trò chuyện hiện ra; tin nhắn
+      đầu tiên gõ trong ô soạn tin khởi động hiện ngay kèm dòng đang làm cho tới khi Herdr báo phiên (ghi lại mất
+      bao lâu), rồi hiện trong cuộc trò chuyện
 - [ ] Codex: tiến trình chạy dưới dạng `codex --no-daemon` với tin nhắn đầu tiên làm prompt; chế độ xem
       Chat hiện cuộc trò chuyện
 - [ ] Đang gõ dở `echo hi` rồi khởi động: chỉ agent chạy. Tương tự ở dấu nhắc `PS2` (`echo \`
@@ -940,9 +940,9 @@ Linux, Herdr 0.8.2 trở lên, `termote-dev serve --mux herdr` (hoặc `termote 
       gì), và chạy được khi đã qua 30 giây
 - [ ] `curl` POST tới pane đang chạy `vim` → 409 `pane_busy`, không gõ gì (màn hình không đổi)
 - [ ] Hai thiết bị khởi động cùng lúc: một bên nhận 200, bên kia 409 `starting` và theo cùng lần khởi động đó
-- [ ] `curl` `{"kind":"bash"}` → 400 `invalid_kind`; `{"kind":"claude","args":["--help"],"name":"x"}`
-      → agent khởi động mà bỏ qua chúng, `herdr agent list` hiện bí danh `termote-claude-…`
-- [ ] Giết một Claude Code đang làm (`C-c C-c`), khởi động cái mới: không có thông báo "Agent đã xong"
+- [ ] `curl` `{"kind":"bash"}` → 400 `invalid_kind`; `{"kind":"claude","args":["--help"],"name":"x"}` → agent vẫn
+      khởi động nhưng bỏ qua các trường thừa, `herdr agent list` hiện bí danh `termote-claude-…`
+- [ ] Tắt một Claude Code đang làm (`C-c C-c`) rồi khởi động cái mới: không có thông báo "Agent đã xong"
 - [ ] `/exit` trong một agent khi chế độ xem Chat của nó đang mở: vẫn ở chế độ xem Chat và lại có ô soạn tin
       khởi động (không còn quay về Terminal)
 
@@ -967,9 +967,9 @@ Linux/macOS với tmux và với Zellij (`termote start --mux tmux|zellij`); Win
 - [ ] Pane đang rảnh có chế độ xem Chat với ô soạn tin khởi động, chip agent của nó liệt kê
       "Claude Code", "Codex" (nơi Codex có chế độ xem Chat) và "OpenCode"; pane đang chạy `vim`
       thì không có
-- [ ] Claude Code: tin nhắn đầu tiên gõ trong ô soạn tin hiện ngay kèm dòng đang làm; pane
-      hiện `claude` được gõ ở dấu nhắc, đọc tin nhắn từ file prompt của nó (không bao giờ gõ
-      chính nội dung tin nhắn), trạng thái đi từ `starting` → `ready`, và cuộc trò chuyện hiện tin nhắn đó
+- [ ] Claude Code: tin nhắn đầu tiên gõ trong ô soạn tin hiện ngay kèm dòng đang làm; pane hiện `claude` được gõ ở
+      dấu nhắc, đọc tin nhắn từ file prompt của nó (nội dung tin nhắn không bị gõ ra dấu nhắc), trạng thái chuyển từ
+      `starting` sang `ready`, và cuộc trò chuyện hiện tin nhắn đó
 - [ ] Codex: `codex '--no-daemon'` được gõ với tin nhắn làm prompt và cuộc trò chuyện của nó hiện ra.
       OpenCode: `opencode '--session' 'ses_…'` được gõ và chế độ xem Chat của nó hiện ra. Trên hc với pwsh,
       prompt bị từ chối: Codex và OpenCode khởi động không kèm prompt và chế độ xem Chat hiện
@@ -1012,14 +1012,14 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr.
       quay lại khi lệnh kết thúc; Windows PowerShell 5.1 (`powershell.exe`) giữ thư mục lúc khởi động
       sau `cd`, chế độ xem không báo lỗi
 - [ ] psmux: thư mục có `#`, `%`, dấu cách và ký tự tiếng Việt hoặc tiếng Nhật mở được; thư mục UNC
-      (`Set-Location \\localhost\c$\Windows`) hiện "directory not available", và mở được
-      khi `termote start --allow-path \\localhost\c$\Windows` biến nó thành một Place
+      (`Set-Location \\localhost\c$\Windows`) hiện `directory not available`; muốn mở được thì
+      `termote start --allow-path \\localhost\c$\Windows` để thêm nó làm một Place
 
 ### File
 
 - [ ] Máy tính: nút "File" và "Thay đổi" trên thanh tiêu đề mở chế độ xem tương ứng trong panel bên, bấm
       lần nữa thì đóng; điện thoại: cả hai nằm trong menu chế độ xem
-- [ ] Cây thư mục hiện thư mục gốc của pane (git toplevel của nó, nếu không có thì thư mục của pane); Làm mới đọc lại
+- [ ] Cây thư mục bắt đầu từ gốc git repo của pane, không có repo thì từ thư mục của pane; bấm Làm mới thì đọc lại
 - [ ] File bị sửa bên ngoài Termote: Làm mới hiện nội dung mới trong tab đang xem, không nháy
       Đang tải; tab khác hiện nội dung mới khi được chọn; file đang sửa vẫn giữ bản nháp
 - [ ] Thư mục mở và đóng bằng cách bấm và bằng phím mũi tên; Enter hoặc bấm thì mở file
@@ -1032,15 +1032,14 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr.
       hiện; chuyển tab rồi quay lại vẫn hiện, đóng tab rồi mở lại thì hỏi
       lại
 - [ ] `.git` không mở được ("Không hiện được thư mục này")
-- [ ] Thùng rác (thiết bị quyền đầy đủ, server có thùng rác): nút Thùng rác trên đầu File (cả khi
-      đang mở file, và trong một Place) liệt kê những gì đã bị xóa trong lúc thư mục này là gốc, mới nhất
-      trước, kèm thư mục, loại, thời điểm, kích thước và "Tự xóa chậm nhất vào …"; thiết bị chỉ xem
-      không có nút này
-- [ ] Thùng rác: xóa một file, mở Thùng rác, Khôi phục → file quay lại cây và rời khỏi danh sách;
-      `.env` thì hỏi trước; Xóa vĩnh viễn hỏi lại (Hủy được focus) và xóa hẳn
-- [ ] Thùng rác: bỏ một thay đổi trong Thay đổi, rồi Khôi phục "Thay đổi đã bỏ" của nó từ Thùng rác → nội
-      dung quay lại, tab đang mở của file đó và Thay đổi đọc lại; nếu đã sửa file trước đó,
-      việc khôi phục bị từ chối ("đã đổi từ lúc đọc")
+- [ ] Thùng rác (thiết bị quyền đầy đủ, server có thùng rác): nút Thùng rác trên đầu File (cả khi đang mở file, và
+      trong một Place) liệt kê những gì đã xóa trong lúc thư mục này là gốc, mới nhất trước, kèm thư mục, loại, thời
+      điểm, kích thước và "Tự xóa chậm nhất vào …"; thiết bị chỉ xem không có nút này
+- [ ] Thùng rác: xóa một file, mở Thùng rác, Khôi phục → file quay lại cây và rời khỏi danh sách; `.env` thì hỏi
+      trước; Xóa vĩnh viễn hỏi lại (focus sẵn ở Hủy) và xóa hẳn
+- [ ] Thùng rác: bỏ một thay đổi trong Thay đổi, rồi Khôi phục "Thay đổi đã bỏ" của nó từ Thùng rác → nội dung quay
+      lại, tab đang mở của file đó và Thay đổi đọc lại; nếu đã sửa file trước đó, thì không khôi phục được
+      ("đã đổi từ lúc đọc")
 - [ ] Thùng rác: đang mở bảng trên thiết bị A, xóa một file trên thiết bị B, rồi Dọn sạch thùng rác trên A →
       file của B vẫn nằm trong thùng rác (và Hoàn tác của B vẫn chạy); chỉ các mục A đang hiện bị xóa
 - [ ] Thùng rác: file bị xóa trước khi `cd` vào thư mục con thì không hiện ở đó, chỉ hiện khi pane
@@ -1061,14 +1060,14 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr.
 - [ ] Máy tính: bấm thì mở file trong tab xem trước (tên in nghiêng), lần bấm sau thay thế nó;
       nhấp đúp (trên cây hoặc tab), Sửa hoặc "Giữ tab" thì giữ tab; file đã mở thì hiện tab của nó
 - [ ] Chuyển tab thì lấy lại vị trí cuộn (code, Markdown, bảng, trình soạn thảo) và bản nháp
-- [ ] Đóng tab có thay đổi chưa lưu thì hỏi "Bỏ thay đổi?"; bấm chuột giữa hoặc Delete thì đóng
-      tab; mở file thứ 11 thì đóng tab sạch lâu nhất chưa dùng, không bao giờ đóng tab có bản nháp
+- [ ] Đóng tab có thay đổi chưa lưu thì hỏi "Bỏ thay đổi?"; bấm chuột giữa hoặc Delete thì đóng tab; mở file thứ 11
+      thì đóng tab sạch lâu nhất chưa dùng, tab có bản nháp thì giữ lại
 - [ ] Máy tính: kéo một tab file qua tab khác; các tab còn lại trượt sang bên, thả ra thì giữ thứ tự mới
       (cả sau khi tải lại), Escape giữa lúc kéo đưa tab về chỗ cũ, bấm mà không kéo vẫn hiện
       tab; Alt+Left/Right dời tab đang focus; File luôn đứng đầu; các tab diff của Thay đổi cũng kéo được
-- [ ] Bấm chuột phải vào một file, một thư mục, vùng trống của cây, thư mục gốc trống, một tab file (máy tính) và một
-      dòng của Thay đổi: mỗi chỗ mở menu riêng ngay tại con trỏ, không bao giờ mở menu của trình duyệt; Shift+F10 và nhấn
-      giữ thì mở menu cạnh dòng đó
+- [ ] Bấm chuột phải vào một file, một thư mục, vùng trống của cây, thư mục gốc trống, một tab file (máy tính) và
+      một dòng của Thay đổi: mỗi chỗ mở menu riêng ngay tại con trỏ, không phải menu của trình duyệt; Shift+F10 và
+      nhấn giữ thì mở menu cạnh dòng đó
 - [ ] Sao chép đường dẫn tương đối/tuyệt đối cho đúng chữ; Chèn @path vào terminal gõ nó vào
       pane mà không Enter (tính từ thư mục của pane sau khi `cd`); Thư mục mới tạo một thư mục trống,
       hiện ở trạng thái mở; Tải file lên đây ghi vào đúng thư mục đó; chỉ xem thì chỉ có các mục sao chép
@@ -1077,17 +1076,16 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr.
 - [ ] Điện thoại: không có thanh tab; "File đang mở (N)" trên thanh của file và phía trên cây mở một bảng để
       chuyển, giữ và đóng tab; nhấn giữ link Markdown thì mở tab mới; không có gì cuộn
       ngang ở 360 px
-- [ ] File bị xóa bên ngoài Termote vẫn giữ tab kèm "Không tìm thấy file" và "Đóng tab", tên của nó
-      bị gạch ngang trên thanh tab (tooltip "— Không tìm thấy file"); khi
-      pane chuyển sang thư mục khác, các tab sạch đóng lại và các tab có bản nháp thì hỏi (Bỏ thay đổi và
-      đóng / Giữ lại)
+- [ ] File bị xóa bên ngoài Termote vẫn giữ tab kèm "Không tìm thấy file" và "Đóng tab", tên của nó bị gạch ngang
+      trên thanh tab (rê chuột lên thấy "— Không tìm thấy file"); khi pane chuyển sang thư mục khác, các tab sạch
+      đóng lại và các tab có bản nháp thì hỏi (Bỏ thay đổi và đóng / Giữ lại)
 - [ ] `cd` ra khỏi thư mục gốc trong pane, rồi Làm mới một lần: toast "Thư mục của pane đã đổi"
       và cây hiện ngay thư mục gốc mới; không Làm mới thì cây giữ nguyên
 
 ### Thay đổi
 
-- [ ] Tiêu đề hiện nhánh; file được nhóm thành Xung đột, Đã stage, Thay đổi, Chưa theo dõi, mỗi nhóm
-      có số lượng và chữ cái trạng thái
+- [ ] Tiêu đề hiện nhánh; file được nhóm thành Xung đột, Đã stage, Thay đổi, Chưa theo dõi, mỗi nhóm có số lượng,
+      mỗi file có chữ cái trạng thái
 - [ ] File đã stage rồi lại bị sửa hiện ở cả Đã stage và Thay đổi, mỗi chỗ mở diff riêng
 - [ ] Diff hiện các hunk với dòng thêm/bớt và "Đã stage" hoặc "Chưa stage"; file đổi tên hiện
       `old → new`
@@ -1105,70 +1103,65 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr.
 
 ### Sửa file
 
-- [ ] File văn bản có "Sửa" (bút chì); nó hiện nội dung trong một ô kèm "Hủy sửa" và "Lưu";
-      file `.md` hiện văn bản gốc kể cả khi đang bật xem trước
+- [ ] File văn bản có nút "Sửa" (bút chì); bấm vào thì nội dung hiện trong một ô, kèm "Hủy sửa" và "Lưu"; file `.md`
+      hiện văn bản gốc kể cả khi đang bật xem trước
 - [ ] Sửa một dòng trong front matter của `docs/records/*.md` trên điện thoại, Lưu: toast "Đã lưu", và
       trên máy host chỉ dòng đó đổi (`git diff`); file xuống dòng bằng `\r\n` vẫn giữ kiểu đó
-- [ ] Lưu bị tắt cho tới khi nội dung đổi; Ctrl+S (Cmd+S) lưu; Hủy hoặc Back khi có thay đổi
-      thì hỏi "Bỏ thay đổi?"
+- [ ] Nội dung chưa đổi thì nút Lưu mờ đi; Ctrl+S (Cmd+S) lưu; Hủy hoặc Back khi có thay đổi thì hỏi "Bỏ thay đổi?"
 - [ ] Sửa, rồi đổi file trong terminal, rồi Lưu: "File trên server đã thay đổi từ lúc bạn mở";
       nội dung vẫn giữ; "Sao chép nội dung của tôi" sao chép nó, "Tải lại" hiện bản trên máy host
 - [ ] Chuyển chế độ xem (hoặc đóng rồi mở lại panel) trong lúc sửa vẫn giữ nội dung
 - [ ] Không có "Sửa" với symlink, file trộn nhiều kiểu xuống dòng, ảnh, file trên 1 MiB, hoặc
       file `chmod 444` (lưu vào đó: "Server không có quyền ghi file này")
-- [ ] `.env`: Sửa chỉ xuất hiện sau khi bấm "Hiện"; lưu được mà không bị hỏi lại
+- [ ] `.env`: Sửa chỉ xuất hiện sau khi bấm "Hiện"; lưu thì không hỏi lại
 - [ ] Thay đổi: có "Sửa" trên file văn bản đã sửa hoặc chưa theo dõi ("Sửa file trong thư mục làm việc" ở phía
       đã stage), không có trên file đã xóa, ảnh hay diff nhị phân; sau khi Lưu, diff chưa stage
       hiện nội dung mới; sửa file về đúng bản trong index thì hiện danh sách và "<file> không
       còn thay đổi"
 - [ ] Không còn file `.termote-edit-*` nào nằm cạnh file đã lưu
-- [ ] (Khi đã có vai trò chỉ xem, #236) chỉ xem thì không có "Sửa", và `PUT files/content` bị
-      từ chối với vai trò đó; trước đó mục này chỉ được unit test kiểm
+- [ ] (Khi đã có vai trò chỉ xem, #236) thiết bị chỉ xem không có "Sửa", và `PUT files/content` từ chối vai trò đó;
+      chưa có vai trò đó thì chỉ unit test kiểm mục này
 
 ### Xem trước Markdown
 
-- [ ] File `.md` mở ở dạng đã render; nút "Xem trước" (con mắt) chuyển sang văn bản gốc và ngược lại, và
-      lựa chọn được giữ cho file Markdown tiếp theo và sau khi tải lại
-- [ ] Link tương đối mở file đó trong cùng tab (Back quay về file trước); link
-      `#heading`
-      cuộn tới heading đó; link `http(s)` mở trong tab mới; link ra ngoài thư mục gốc của pane chỉ là chữ
-      thường
-- [ ] Khối code có rào được tô màu, có nhãn ngôn ngữ và có "Sao chép code"
+- [ ] File `.md` mở ra ở dạng xem trước; nút "Xem trước" (con mắt) chuyển sang văn bản gốc và ngược lại, và lựa chọn
+      được giữ cho file Markdown tiếp theo và sau khi tải lại
+- [ ] Link tương đối mở file đó trong cùng tab (Back quay về file trước); link `#heading` cuộn tới heading đó; link
+      `http(s)` mở trong tab mới; link trỏ ra ngoài thư mục gốc của pane chỉ hiện thành chữ thường
+- [ ] Khối code nằm giữa hai dòng ba dấu nháy ngược được tô màu, có nhãn ngôn ngữ và nút "Sao chép code"
 - [ ] HTML thô (`<b>`, `<script>`) hiện thành chữ; ảnh hiện thành link "ảnh: ..." và không tải
       gì
-- [ ] Khối `<details><summary>...</summary>` ... `</details>` mở ra khi chạm và render
-      Markdown bên trong; `<details>` thiếu `</details>` hiện thành chữ
+- [ ] Khối `<details><summary>...</summary>` ... `</details>` mở ra khi chạm, Markdown bên trong hiện đúng định
+      dạng; `<details>` thiếu `</details>` hiện thành chữ
 - [ ] Trong ô bảng, `<br>` ngắt dòng, `<ul><li>a</li><li>b</li></ul>` hiện thành danh sách và
-      `<details><summary>Why</summary>...</details>` mở ra khi chạm mà không mở một hàng bị cắt; `<ul>`
-      thiếu `</ul>` hiện thành chữ
+      `<details><summary>Why</summary>...</details>` mở ra khi chạm, còn hàng đang bị cắt bớt thì không bung ra
+      theo; `<ul>` thiếu `</ul>` hiện thành chữ
 - [ ] File Markdown trên 256 KiB hiện "Quá lớn để xem trước: đang hiện văn bản gốc"
-- [ ] Thay đổi: "Xem trước" của file `.md` đã sửa hiện bản hiện tại ở dạng đã render
+- [ ] Thay đổi: "Xem trước" của file `.md` đã sửa hiện bản xem trước của nội dung hiện tại
 
 ### Bảng CSV và TSV
 
 - [ ] File `.csv` mở thành bảng; nút "Xem trước" (con mắt) chuyển sang văn bản gốc và ngược lại, và
       lựa chọn được giữ cho file CSV tiếp theo và sau khi tải lại, tách riêng với lựa chọn của Markdown
-- [ ] CSV dùng `;` và file `.tsv` đọc đúng; giá trị trong ngoặc kép có dấu phẩy hoặc xuống dòng vẫn là một
-      ô; BOM không bao giờ hiện trong tiêu đề đầu tiên
+- [ ] CSV dùng `;` và file `.tsv` đọc đúng; giá trị trong ngoặc kép có dấu phẩy hoặc xuống dòng vẫn là một ô; tiêu
+      đề đầu tiên không dính ký tự BOM
 - [ ] Sắp xếp, "Lọc hàng", "Dấu phân cách" và "Hàng tiêu đề" chỉ đổi cách hiển thị (`git status`
       không có gì)
-- [ ] iPhone (Safari và ứng dụng trên màn hình chính): hàng tiêu đề vẫn ở trên cùng và số hàng ở bên
-      trái khi cuộn theo cả hai chiều; "Bản ghi" hiện mỗi lần một hàng và trang không bao giờ
-      cuộn ngang
-- [ ] File CSV 1 MiB mở và cuộn mượt; dấu nháy không bao giờ đóng thì hiện "Dấu nháy ở dòng
-      N chưa đóng: đang hiện văn bản gốc"
-- [ ] Sửa trên bảng: chạm một ô, sửa, Áp dụng, Lưu; `git diff` chỉ có ô đó đổi (file
-      CRLF vẫn là CRLF); "Thêm hàng phía dưới", "Thêm hàng ở cuối" và "Xóa hàng" chạy đúng, và
-      Hoàn tác/Làm lại (Ctrl+Z, Ctrl+Shift+Z) đi lùi và tới được
+- [ ] iPhone (Safari và ứng dụng trên màn hình chính): hàng tiêu đề vẫn ở trên cùng và số hàng ở bên trái khi cuộn
+      theo cả hai chiều; "Bản ghi" hiện mỗi lần một hàng và trang không cuộn ngang
+- [ ] File CSV 1 MiB mở và cuộn mượt; dấu nháy mở mà không đóng thì hiện
+      "Dấu nháy ở dòng N chưa đóng: đang hiện văn bản gốc"
+- [ ] Sửa trên bảng: chạm một ô, sửa, Áp dụng, Lưu; `git diff` chỉ có ô đó đổi (file CRLF vẫn là CRLF);
+      "Thêm hàng phía dưới", "Thêm hàng ở cuối" và "Xóa hàng" chạy đúng, Hoàn tác (Ctrl+Z) và Làm lại (Ctrl+Shift+Z)
+      cũng vậy
 - [ ] Đổi file từ terminal trong lúc sửa (thêm một hàng phía trên hàng đang sửa): Lưu báo
       file đã đổi; "Tải lại và áp dụng lại" đặt chỗ sửa vào đúng hàng; hàng đã bị xóa được liệt kê
-- [ ] iPhone: bảng sửa ô mở phía trên bàn phím và với tới được Áp dụng; trang không bao giờ
-      cuộn ngang trong lúc sửa
+- [ ] iPhone: bảng sửa ô mở phía trên bàn phím và với tới được Áp dụng; trang không cuộn ngang trong lúc sửa
 - [ ] Kéo vạch ở mép phải tên cột bằng chuột: chỉ cột đó đổi độ rộng,
       không sắp xếp gì; nhấp đúp vào vạch thì cột co vừa nội dung; Tab tới vạch, Left/Right chỉnh từng nấc và
       Enter co vừa
-- [ ] iPhone: kéo vạch bằng ngón tay (bảng không cuộn trong lúc đó), chạm đúp để co
-      cột vừa nội dung, và cột không bao giờ bị sắp xếp
+- [ ] iPhone: kéo vạch bằng ngón tay (bảng không cuộn trong lúc đó), chạm đúp để co cột vừa nội dung, và bảng không
+      bị sắp xếp theo cột đó
 - [ ] "Cột": "Co giãn cột vừa nội dung", "Đặt lại độ rộng", và "Xuống dòng" trên một cột có giá trị dài hoặc nhiều
       dòng: tối đa ba dòng mỗi ô, `↵` vẫn giữ, mọi hàng cao hơn, PageDown và phím mũi tên
       vẫn tới đúng hàng; tắt đi thì các hàng trở lại chiều cao cũ
@@ -1192,33 +1185,30 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr.
       có thể phải gõ lại)
 - [ ] Máy tính, đang sửa: Delete và Backspace xóa ô đang focus, một lần Ctrl+Z đưa giá trị trở lại;
       Lưu, rồi `git diff` chỉ có ô đó đổi
-- [ ] iPhone: chạm vào ô vẫn mở bảng sửa ô, dù đang xem hay đang sửa, không bao giờ mở ô nhập
+- [ ] iPhone: chạm vào ô vẫn mở bảng sửa ô, dù đang xem hay đang sửa, không mở ô nhập ngay trong ô
 - [ ] ⋯ của cột → "Ghim cột" trên cột đầu tiên của một bảng rộng hơn màn hình: khi cuộn
       ngang, cột đầu và tên của nó vẫn nằm cạnh số hàng (Chrome, Safari trên máy tính);
       ô đang sửa trong cột đó hoặc cột khác hiện trọn vẹn, đè lên các hàng bên dưới; lựa chọn vẫn giữ
       sau khi xem tab khác rồi quay lại, và mất khi đổi "Dấu phân cách" hoặc "Hàng tiêu đề"
 - [ ] iPhone (375px), ghim một cột đầu rộng: cột đó cuộn cùng các cột khác, bảng vẫn
       cuộn ngang được
-- [ ] Bảng đang chỉ xem, ⋯ của cột → "Ghim cột" trên cột thứ ba: cột đứng yên cho tới khi
-      cuộn tới, rồi dính cạnh số hàng và các cột trước nó trượt bên dưới;
-      "Cột" có "Bỏ ghim <name>" để bỏ ghim; ghim cột khác thì chuyển ghim sang cột đó; "Bỏ ghim
-      cột" và "Ẩn cột" trong ⋯ chạy đúng, ẩn cột đang ghim thì bỏ ghim nó
-- [ ] "Cột" → "Hiện": bỏ tích hai cột: hai cột đó rời khỏi bảng và Bản ghi ("2 cột
-      bị ẩn"); lọc theo một giá trị chỉ có ở cột đang ẩn vẫn giữ hàng đó; phím mũi tên và Tab trong
-      ô bỏ qua các cột đó; không bỏ tích được cột cuối cùng đang hiện; "Hiện tất cả" đưa chúng trở lại; lựa
-      chọn vẫn giữ sau khi xem tab khác rồi quay lại, và mất khi đổi "Hàng tiêu đề"
-- [ ] Máy tính, bảng đang chỉ xem: Ctrl+F (Cmd+F trên Mac) trên một ô mở ô "Tìm trong bảng" với focus
-      ở đó; gõ một giá trị có trong ba hàng: "1 of 3", ba ô được tô màu, ô đầu có viền, số
-      hàng không đổi; Enter và Shift+Enter đi vòng, có cuộn theo; F3 và Shift+F3 trên một ô
-      chuyển focus tới kết quả khớp; Escape đóng ô tìm, focus nằm ở kết quả hiện tại; rồi F3 mở
-      lại ô tìm ở kết quả tiếp theo
+- [ ] Bảng đang chỉ xem, ⋯ của cột → "Ghim cột" trên cột thứ ba: cột đứng yên cho tới khi cuộn tới, rồi dính cạnh số
+      hàng và các cột trước nó trượt bên dưới; "Cột" có "Bỏ ghim <name>" để bỏ ghim; ghim cột khác thì chuyển ghim
+      sang cột đó; "Bỏ ghim cột" và "Ẩn cột" trong ⋯ chạy đúng, ẩn cột đang ghim thì cột đó cũng thôi ghim
+- [ ] "Cột" → "Hiện": bỏ tích hai cột: hai cột đó không còn trong bảng và trong Bản ghi ("2 cột bị ẩn"); lọc theo
+      một giá trị chỉ có ở cột đang ẩn vẫn giữ hàng đó; phím mũi tên và Tab trong ô bỏ qua các cột đó; không bỏ tích
+      được cột cuối cùng đang hiện; "Hiện tất cả" đưa chúng trở lại; lựa chọn vẫn giữ sau khi xem tab khác rồi quay
+      lại, và mất khi đổi "Hàng tiêu đề"
+- [ ] Máy tính, bảng đang chỉ xem: Ctrl+F (Cmd+F trên Mac) trên một ô mở ô "Tìm trong bảng", gõ được ngay; gõ một
+      giá trị có trong ba hàng: "1 of 3", ba ô được tô màu, ô đầu có viền, số hàng không đổi; Enter và Shift+Enter
+      đi vòng, có cuộn theo; F3 và Shift+F3 trên một ô chuyển focus tới kết quả khớp; Escape đóng ô tìm, focus nằm ở
+      kết quả hiện tại; rồi F3 mở lại ô tìm ở kết quả tiếp theo
 - [ ] Ô tìm: "Aa", "ab" có khung và ".*" (thử `^b.t`); `(` hiện "Mẫu không hợp lệ"; khi có một cột
       đang ẩn thì không tìm thấy giá trị của nó và ô tìm ghi "Không tìm trong các cột đang ẩn"; ký tự
       `U+202E` gõ vào hiện thành `⟨U+202E⟩` dưới ô tìm; Ctrl+F trong "Lọc hàng" hoặc trong ô nhập của một ô là
       chức năng tìm của trình duyệt
-- [ ] Ô tìm trên file CSV 1 MiB: gõ vào ô tìm không bao giờ làm khựng việc cuộn; `(a+)+$` với ".*" trên một
-      giá trị dài toàn chữ `a` hiện "Tìm quá lâu" sau 10 giây (30 giây ở lần tìm đầu) và
-      trang không bao giờ đơ
+- [ ] Ô tìm trên file CSV 1 MiB: đang gõ vào ô tìm mà cuộn thì vẫn mượt; `(a+)+$` với ".*" trên một giá trị dài toàn
+      chữ `a` hiện "Tìm quá lâu" sau 10 giây (30 giây ở lần tìm đầu) và trang không bị đơ
 - [ ] Đang sửa và ô tìm đang mở: sửa một ô khớp để nó không còn khớp: số đếm giảm
       và viền chuyển sang kết quả tiếp theo; F3 trong ô nhập của một ô thì đặt giá trị rồi mới chuyển
 - [ ] Máy tính, đang sửa: ⋯ của tên cột (hoặc bấm chuột phải, Shift+F10 trên một ô) → "Chèn
@@ -1229,18 +1219,18 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr.
 - [ ] Máy tính, đang sửa: F2 hoặc nhấp đúp vào tên cột thì đổi tên ngay tại chỗ; "Chèn hàng
       phía trên" trong bảng sửa ô hoặc trong menu của một ô thêm hàng trước ô đó; độ rộng, xuống dòng và
       các cột ẩn vẫn ở đúng cột của chúng sau khi thêm hoặc xóa một cột
-- [ ] Đang sửa, thêm một cột, rồi đổi file từ terminal (thêm một cột ở đầu và
-      một hàng): Lưu báo file đã đổi; "Tải lại và áp dụng lại" đặt cột mới cạnh đúng cột cùng tên;
-      nếu thay vào đó đổi tên cột đó trong terminal: thao tác với cột được liệt kê là chưa áp dụng
-- [ ] Máy tính: Shift+phím mũi tên, Shift+bấm và kéo chuột chọn một vùng (được tô màu); Escape hoặc
-      bấm chỗ khác thì bỏ chọn; Ctrl+C, rồi dán vào Google Sheets, Excel hoặc LibreOffice: đúng các ô đó,
-      giá trị nhiều dòng nằm trong một ô; cột đang ẩn bị bỏ ra
+- [ ] Đang sửa, thêm một cột, rồi đổi file từ terminal (thêm một cột ở đầu và một hàng): Lưu báo file đã đổi;
+      "Tải lại và áp dụng lại" đặt cột mới cạnh đúng cột cùng tên; còn nếu trong terminal bạn đổi tên chính cột đó,
+      thao tác thêm cột nằm trong danh sách chưa áp dụng
+- [ ] Máy tính: Shift+phím mũi tên, Shift+bấm và kéo chuột chọn một vùng (được tô màu); Escape hoặc bấm chỗ khác thì
+      bỏ chọn; Ctrl+C, rồi dán vào Google Sheets, Excel hoặc LibreOffice: đúng các ô đó, giá trị nhiều dòng nằm
+      trong một ô; cột đang ẩn không được sao chép
 - [ ] Máy tính, đang sửa: sao chép một khối 2×2 từ một bảng tính, Ctrl+V trên một ô: bốn ô
       đổi, một lần Ctrl+Z đưa chúng trở lại; Lưu, rồi `git diff` chỉ có các ô đó đổi; khối quá
       rộng thì bị từ chối; khối quá dài thì hỏi "Thêm N hàng ở cuối?"; khi đang sắp xếp thì bị từ chối
-- [ ] Máy tính, đang sửa: sao chép một ô, chọn một vùng 3×2, Ctrl+V: cả sáu ô nhận giá trị đó;
-      sao chép một hàng hai ô vào vùng 3 hàng × 2 cột: hàng nào cũng nhận; vào vùng
-      3 cột thì khối chỉ được dán một lần, từ ô trên cùng bên trái
+- [ ] Máy tính, đang sửa: sao chép một ô, chọn một vùng 3×2, Ctrl+V: cả sáu ô nhận giá trị đó; sao chép một hàng hai
+      ô vào vùng 3 hàng × 2 cột: hàng nào cũng nhận; dán vào vùng 3 cột thì khối chỉ dán một lần, từ ô trên cùng bên
+      trái
 - [ ] Máy tính, đang sửa: chọn một vùng 2×3, Delete: cả sáu ô bị xóa trống, một lần Ctrl+Z đưa
       chúng trở lại; khi đang sắp xếp, Backspace trên một vùng xóa trống các ô đang hiện ở đó; Lưu, rồi `git diff`
       chỉ có các ô đó đổi
@@ -1272,12 +1262,13 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr.
 
 ### Panel bên (máy tính)
 
-- [ ] Kéo mép trái của panel thì đổi độ rộng, terminal được co giãn một lần khi thả;
-      nhấp đúp thì đặt lại độ rộng; độ rộng vẫn giữ sau khi tải lại
-- [ ] Tay nắm đang focus chỉnh từng nấc bằng phím mũi tên, Home/End tới giới hạn
+- [ ] Kéo mép trái của panel thì đổi độ rộng, thả ra thì terminal mới co giãn một lần; nhấp đúp thì đặt lại độ rộng;
+      độ rộng vẫn giữ sau khi tải lại
+- [ ] Focus vào tay nắm: phím mũi tên chỉnh từng nấc, Home/End đưa tới giới hạn
 - [ ] Terminal luôn giữ ít nhất 360px cạnh panel
 - [ ] "Phóng to panel" che terminal; "Khôi phục cỡ panel" hoặc Escape đưa terminal trở lại
-- [ ] "Ẩn sidebar và hàng tab" ẩn luôn thanh bên, thanh tiêu đề và dải pane; bấm lần nữa thì chúng hiện lại và panel vẫn phóng to; Escape khôi phục tất cả và thanh bên vẫn đổi độ rộng được
+- [ ] "Ẩn sidebar và hàng tab" ẩn luôn thanh bên, thanh tiêu đề và dải pane; bấm lần nữa thì cả ba hiện lại và panel
+      vẫn phóng to; Escape khôi phục tất cả và thanh bên vẫn đổi độ rộng được
 - [ ] Thu hẹp cửa sổ tới độ rộng điện thoại thì chế độ xem đang mở chuyển sang vùng chính
 
 ---
@@ -1305,19 +1296,20 @@ Test trên thiết bị di động thật:
 - [ ] Terminal vừa phía trên thanh công cụ ở chế độ nhập IME tiếng Việt
 - [ ] Chrome trên iOS: khi các thanh công cụ của Chrome đã thu lại (bàn phím vừa mở), ứng dụng phủ tới đáy màn hình, không còn dải trống dưới ô soạn tin; khi các thanh đó hiện ra, ô soạn tin nằm ngay trên thanh công cụ dưới cùng
 - [ ] Chrome trên iOS: khi bàn phím đang mở, thanh tiêu đề vẫn nằm trong tầm nhìn và ô soạn tin nằm ngay trên bàn phím
-- [ ] Vẫn cuộn được (không bị cử chỉ vuốt chặn)
+- [ ] Cử chỉ vuốt không cản trở thao tác cuộn
 
 ### Sao chép chữ (bảng Chọn chữ)
 
 - [ ] Chrome Android: nhấn giữ trong bảng thì hiện tay nắm; Sao chép đưa phần đã chọn vào clipboard
 - [ ] Safari iOS (PWA): nhấn giữ trong bảng thì hiện tay nắm và menu hệ thống; Sao chép chạy đúng
 - [ ] Bảng hiện lịch sử (tmux và Herdr), Tải thêm đọc thêm, Sao chép hết sao chép toàn bộ
-- [ ] Ký tự bidi hoặc zero-width hiện thành `⟨U+XXXX⟩` và khi dán ra là chính ký tự đó
+- [ ] Ký tự đảo chiều chữ hoặc ký tự vô hình hiện thành `⟨U+XXXX⟩`, dán ra thì vẫn là ký tự gốc
 - [ ] Thiết bị chỉ xem: bảng mở từ thanh Chỉ xem, chỉ hiện màn hình, không gửi request `/text` nào
 - [ ] Cài đặt > Bôi đen là sao chép: thả chuột sau khi kéo thì sao chép, kèm toast ngắn; mặc định tắt
 - [ ] Bôi đen là sao chép với `tmux set -g mouse on`: kéo thường không sao chép gì và hiện toast nhắc Shift
       (Option trên Mac), mỗi lần tải trang một lần; Shift+kéo (Option+kéo trên Mac) thì chọn và sao chép
-- [ ] Qua HTTP thường trên LAN (không phải secure context): vẫn sao chép được, hoặc có toast báo lỗi rõ ràng
+- [ ] Qua HTTP thường trên LAN (trình duyệt không coi là kết nối an toàn): vẫn sao chép được, hoặc có toast báo lỗi
+      rõ ràng
 
 ### Màn hình chào và hướng dẫn nhanh
 
@@ -1343,7 +1335,7 @@ Cách xem từng byte pane nhận được có trong [docs/android-device-testin
 ### Trường hợp đặc biệt
 
 - [ ] Cử chỉ vẫn chạy ở chế độ nhập IME
-- [ ] Không vô tình kích hoạt khi gõ bình thường
+- [ ] Gõ bình thường không vô tình kích hoạt cử chỉ
 
 ---
 
@@ -1447,8 +1439,8 @@ Cách xem từng byte pane nhận được có trong [docs/android-device-testin
 - [ ] Tải lên chậm thì hiện "Đang tải ảnh lên…"; chuyển pane trước khi tải xong thì hiện "Đã tải ảnh lên:
       <path>" kèm Chèn
 - [ ] File nằm trong thư mục cache của người dùng (`~/.cache/termote/uploads` trên Linux) với tên ngẫu nhiên
-- [ ] (Khi đã có vai trò chỉ xem, #236) chỉ xem thì không có phím hay thao tác Đính kèm ảnh; trước
-      đó mục này chỉ được unit test kiểm
+- [ ] (Khi đã có vai trò chỉ xem, #236) thiết bị chỉ xem không có phím hay thao tác Đính kèm ảnh; chưa có vai trò đó
+      thì chỉ unit test kiểm mục này
 
 ---
 
@@ -1473,19 +1465,18 @@ Cách xem từng byte pane nhận được có trong [docs/android-device-testin
 - [ ] Thông tin đúng thì vào được
 - [ ] Thông tin sai bị từ chối (401)
 - [ ] Đăng nhập vẫn giữ qua các lần tải lại trang (cookie phiên)
-- [ ] Cookie phiên tránh việc bị hỏi đăng nhập hai lần trên điện thoại
+- [ ] Nhờ cookie phiên, điện thoại không hỏi đăng nhập hai lần
 - [ ] Xóa cache và tải lại thì xóa cookie phiên (hỏi đăng nhập lại)
-- [ ] Mật khẩu đã lưu là chuỗi rỗng không còn tắt xác thực: `start` trên cấu hình như vậy tạo
-      và lưu mật khẩu mới
+- [ ] Mật khẩu đã lưu là chuỗi rỗng thì xác thực vẫn bật: gặp cấu hình như vậy, `start` tạo và lưu mật khẩu mới
 
 ### Danh sách Host cho phép
 
 - [ ] Request có header `Host` lạ nhận 403 (không tính Sec-Fetch)
 - [ ] Loopback (`localhost`, `127.0.0.1`, `::1`) luôn được phép
-- [ ] Địa chỉ mà request gửi tới được tự động cho phép khi khởi động với `--lan`
-- [ ] Tên Tailscale được tự động cho phép khi khởi động với `--tailscale`
+- [ ] Địa chỉ nhận request tự có trong danh sách khi khởi động với `--lan`
+- [ ] Tên Tailscale tự có trong danh sách khi khởi động với `--tailscale`
 - [ ] Tên thêm bằng `--allow-host` được phép và vẫn giữ sau khi khởi động lại
-- [ ] Không có giá trị `*`/wildcard nào tắt được việc kiểm tra
+- [ ] Không thể tắt phần kiểm tra này bằng `*` hay ký tự đại diện nào
 
 ### Chặn ghi / CSRF
 
@@ -1494,14 +1485,15 @@ Cách xem từng byte pane nhận được có trong [docs/android-device-testin
 - [ ] `/api/mux/stream` từ chối Origin cross-site
 - [ ] `/api/mux/stream` từ chối stream token thiếu, hết hạn hoặc đã dùng
 
-### Chống brute-force
+### Chống dò mật khẩu
 
-- [ ] Rate limiter chặn sau 5 lần sai mỗi phút trên mỗi IP (429)
-- [ ] Rate limiter chặn cả một dải IPv6 /64 sau 20 lần sai mỗi phút (429)
-- [ ] Đằng sau `tailscale serve`, 5 lần sai của một người dùng tailnet không chặn người dùng tailnet khác
+- [ ] Một IP nhập sai 5 lần trong một phút thì bị chặn (429)
+- [ ] Một dải IPv6 /64 nhập sai 20 lần trong một phút thì bị chặn cả dải (429)
+- [ ] Đằng sau `tailscale serve`, một người dùng Tailscale nhập sai 5 lần thì người dùng Tailscale khác vẫn đăng
+      nhập được
 - [ ] Log của server có `auth: failed login from <ip>` và `auth: <ip> blocked ...`, không có
       tên đăng nhập hay mật khẩu đã gửi
-- [ ] So sánh mật khẩu trong thời gian không đổi
+- [ ] Thời gian so sánh mật khẩu không phụ thuộc vào mật khẩu nhập vào
 
 ### Gia cố server
 
@@ -1515,54 +1507,54 @@ Cách xem từng byte pane nhận được có trong [docs/android-device-testin
 
 ### Thiết bị đã ghép cặp
 
-- [ ] `termote pair --expires 7d`: output của mã ghi "valid for 7 days once used"; sau khi ghép cặp,
-      `termote devices` hiện ngày ở cột VALID UNTIL và "the password (kept when a browser signs out)" ở cột PAIRED BY
+- [ ] `termote pair --expires 7d`: dòng in kèm mã ghi `valid for 7 days once used`; sau khi ghép cặp,
+      `termote devices` hiện ngày ở cột VALID UNTIL và `the password (kept when a browser signs out)` ở cột PAIRED
+      BY
 - [ ] `termote pair` (không có `--expires`) và Cài đặt > Thiết bị & đăng nhập > Ghép thiết bị mặc định là 30 ngày;
-      `--expires never` / **Không hết hạn** ghép cặp thiết bị không giới hạn thời gian
-- [ ] Một thiết bị chỉ xem được ghép cặp có thời hạn, `validUntil` của nó trong `devices.json` đặt về quá khứ và
-      server khởi động lại: thiết bị bị đưa về `/login`, danh sách ghi "Đã hết hạn", log có đúng một dòng
+      `--expires never` / **Không hết hạn** thì thiết bị ghép cặp không có thời hạn
+- [ ] Ghép cặp một thiết bị chỉ xem có thời hạn, sửa `validUntil` của nó trong `devices.json` về quá khứ rồi khởi
+      động lại server: thiết bị phải về `/login`, danh sách ghi "Đã hết hạn", log có đúng một dòng
       `audit: device-expired`
-- [ ] Trên một thiết bị quyền đầy đủ đã ghép cặp, Ghép thiết bị chỉ cho phép quyền chỉ xem (không có lựa chọn Quyền) và ghi
-      `termote pair --role full`; thiết bị có thời hạn thì không có **Không hết hạn**
+- [ ] Trên một thiết bị quyền đầy đủ đã ghép cặp, Ghép thiết bị chỉ cấp quyền chỉ xem (không có lựa chọn Quyền) và
+      ghi `termote pair --role full`; thiết bị có thời hạn thì không có **Không hết hạn**
 - [ ] Thu hồi một thiết bị quyền đầy đủ đã ghép cặp một thiết bị chỉ xem: hộp xác nhận ghi tên thiết bị chỉ xem và
-      `termote start --fresh`; sau đó cả hai bị đưa về `/login`, và `termote devices revoke`
-      in "Also revoked"
-- [ ] Đăng xuất trên một thiết bị quyền đầy đủ đã ghép cặp một thiết bị chỉ xem: thiết bị chỉ xem vẫn chạy, được liệt kê là
-      "Được ghép bởi một thiết bị đã bị xóa"
+      `termote start --fresh`; sau đó cả hai phải về `/login`, và `termote devices revoke` in `Also revoked`
+- [ ] Đăng xuất trên một thiết bị quyền đầy đủ đã ghép cặp một thiết bị chỉ xem: thiết bị chỉ xem vẫn dùng được,
+      danh sách ghi "Được ghép bởi một thiết bị đã bị xóa"
 - [ ] `termote logs`: có dòng `audit:` cho mỗi mã, lần ghép cặp, lần thu hồi và lần đăng nhập bằng form, không có dòng nào cho
       các lần poll của `termote status`, và trong đó không có mã, token hay mật khẩu nào
 
 ### Người dùng cục bộ khác (native Linux/Windows)
 
-- [ ] `termote start` in "Other local users allowed: none"
+- [ ] `termote start` in `Other local users allowed: none`
 - [ ] Linux, một người dùng hệ điều hành thứ hai: `curl http://127.0.0.1:<port>/api/mux/health`, lệnh tương tự từ
       `--interface 127.0.0.2`, và (với `--lan`) tới IP LAN của máy đều thất bại (kết nối
       bị đóng, không có phản hồi HTTP); `termote logs` có đúng một dòng `audit: local-user-refused uid="<uid>"
       user="<name>"` và gợi ý `--allow-local-user` một lần
-- [ ] Người dùng thứ hai gửi một request rồi đóng ngay (`printf 'GET / HTTP/1.0\r\n\r\n' | nc -q0
-      127.0.0.1 <port>`, lặp lại): không bao giờ được trả lời
+- [ ] Người dùng thứ hai gửi một request rồi đóng ngay (`printf 'GET / HTTP/1.0\r\n\r\n' | nc -q0 127.0.0.1 <port>`,
+      lặp lại): lần nào cũng không có phản hồi
 - [ ] `termote start --allow-local-user <second user>`: `curl` của người dùng đó giờ nhận 401; `start`
       liệt kê người đó; `--remove-local-user` từ chối lại; tên viết sai bị `start` từ chối
-- [ ] Root (`sudo curl`) và chính người dùng chạy server được trả lời; máy khác trên LAN được trả lời
-- [ ] Reverse proxy (nginx chạy bằng `www-data`) bị từ chối cho tới khi có `--allow-local-user www-data`
+- [ ] Root (`sudo curl`), chính người dùng chạy server và máy khác trên LAN đều có phản hồi
+- [ ] Proxy ngược (`nginx` chạy bằng `www-data`) bị từ chối; thêm `--allow-local-user www-data` thì qua được
 - [ ] `tailscale serve` (Linux và Windows): URL Tailscale chạy mà không cần cho phép gì
 - [ ] Windows, một người dùng thứ hai (`runas /user:other cmd`): `curl` tới `127.0.0.1` và `[::1]` bị từ chối,
       log ghi SID của người đó
-- [ ] WSL 2 (NAT và mirrored): trình duyệt trên Windows tới được server trong WSL
-- [ ] macOS: `--allow-local-user` in ra rằng macOS không kiểm tra; log ghi "not checked on this
-      OS"; không có gì bị từ chối
+- [ ] WSL 2 (mạng `NAT` và `mirrored`): trình duyệt trên Windows tới được server trong WSL
+- [ ] macOS: `--allow-local-user` in ra rằng macOS không kiểm tra; log ghi `not checked on this OS`; không có gì bị
+      từ chối
 - [ ] Chế độ container và `termote-dev serve` khi chưa có cấu hình đã lưu: không có gì bị từ chối
 
 ### Trình duyệt đã đăng nhập
 
 - [ ] Cài đặt > Thiết bị & đăng nhập liệt kê trình duyệt này ("Trình duyệt này"), cách nó đăng nhập, địa chỉ,
       trình duyệt và lần dùng gần nhất; `termote signins` liệt kê cùng các id đó
-- [ ] Đăng xuất một trình duyệt khác từ Cài đặt: terminal đang mở của nó đóng lại và lần tải tiếp theo đi tới
-      `/login`; `termote logs` có `audit: revoke-session ... via="settings"`
+- [ ] Đăng xuất một trình duyệt khác từ Cài đặt: terminal đang mở của nó đóng lại, lần tải sau vào `/login`;
+      `termote logs` có `audit: revoke-session ... via="settings"`
 - [ ] Đăng xuất mọi trình duyệt khác vẫn giữ trình duyệt này; `termote signins revoke --all` đăng xuất mọi trình duyệt
 - [ ] Đăng xuất "Trình duyệt này" thì đi tới `/login`
 - [ ] Trên một thiết bị quyền đầy đủ đã ghép cặp, danh sách vẫn hiện nhưng không có nút Đăng xuất; thiết bị chỉ xem không có mục này
-- [ ] Lặp lại `curl -u admin:<pw> http://127.0.0.1:<port>/api/mux/health` không thêm dòng nào
+- [ ] Chạy đi chạy lại `curl -u admin:<pw> http://127.0.0.1:<port>/api/mux/health` thì danh sách không thêm dòng nào
 - [ ] Khởi động lại server: mọi trình duyệt bị đăng xuất, thiết bị đã ghép cặp vẫn đăng nhập
 
 ### Socket cục bộ của CLI (native)
@@ -1579,7 +1571,7 @@ Cách xem từng byte pane nhận được có trong [docs/android-device-testin
       và, với lần thu hồi, `by="password" via="cli"`
 - [ ] Chế độ container: `termote container status` và `termote status` vẫn chạy (qua TCP)
 - [ ] Hai người dùng hệ điều hành trên một máy: người thứ hai không mở được socket của người thứ nhất (Linux/macOS:
-      `nc -U` / `curl --unix-socket` nhận "Permission denied"); `termote status` của chính người đó không bao giờ ghi
+      `nc -U` / `curl --unix-socket` nhận `Permission denied`); `termote status` của chính người đó không ghi
       `Via: socket` cho server của người thứ nhất
 
 ### Link đăng nhập từ CLI
@@ -1587,16 +1579,17 @@ Cách xem từng byte pane nhận được có trong [docs/android-device-testin
 - [ ] `termote url --open` trong một trình duyệt chưa đăng nhập thì mở ứng dụng ở trạng thái đã đăng nhập, không
       hỏi mật khẩu; Cài đặt > Thiết bị & đăng nhập liệt kê nó là "Link từ CLI"
 - [ ] `termote url --open --group <g> --tab <t>` mở đúng phiên đó (liên kết sâu vẫn giữ)
-- [ ] Mở lại cùng file `~/.local/state/termote/run/login-*.html` (hoặc sau 30 s) thì hiện "This
-      sign-in link has expired", và đăng nhập bằng mật khẩu vẫn chạy ngay sau đó (không bị khóa)
-- [ ] `ps`/Task Manager trong lúc mở: dòng lệnh của trình mở và của trình duyệt chỉ chứa
-      đường dẫn file, không bao giờ chứa token; stdout của `termote url --open` là link thường
+- [ ] Mở lại cùng file `~/.local/state/termote/run/login-*.html` (hoặc sau 30 s) thì hiện
+      `This sign-in link has expired`, và đăng nhập bằng mật khẩu vẫn chạy ngay sau đó (không bị khóa)
+- [ ] `ps`/Task Manager trong lúc mở: dòng lệnh của trình mở và của trình duyệt chỉ có đường dẫn file, không có
+      token; `termote url --open` chỉ in ra link thường
 - [ ] macOS (`open`), Windows (`rundll32`, với tên người dùng có dấu cách), WSL (`wslview`, trình
       duyệt trên Windows mở file), Linux (`xdg-open`)
-- [ ] Firefox và Safari làm trình duyệt mặc định: vào thẳng ứng dụng ở trạng thái đã đăng nhập, không bao giờ vào trang đăng nhập
+- [ ] Firefox và Safari làm trình duyệt mặc định: vào thẳng ứng dụng, đã đăng nhập sẵn, không ghé qua trang đăng
+      nhập
 - [ ] Khi URL Tailscale là link chính: đăng nhập trên tên Tailscale
-- [ ] File `.html` được đặt mở bằng trình soạn thảo: không đăng nhập được, `url --open` in "If no browser
-      opened, open the link above"
+- [ ] File `.html` được đặt mở bằng trình soạn thảo: không đăng nhập được, `url --open` in
+      `If no browser opened, open the link above`
 - [ ] `termote url --copy` / `--qr` in link thường và không ghi file `login-*.html` nào
 
 ### Chế độ không xác thực
@@ -1657,7 +1650,7 @@ curl http://127.0.0.1:7680/api/mux/stream-token
 - [ ] Gửi phím được
 - [ ] Endpoint stream token trả token hợp lệ, dùng một lần (TTL 30 giây)
 - [ ] Request không hợp lệ trả đúng lỗi (400/404/405/415)
-- [ ] `/api/tmux/*` và `/terminal/` trả 404/410, không bao giờ trả một phản hồi dùng được
+- [ ] `/api/tmux/*` và `/terminal/` trả 404/410, không có phản hồi nào dùng được
 
 ---
 
@@ -1673,14 +1666,14 @@ curl http://127.0.0.1:7680/api/mux/stream-token
 
 - [ ] Chế độ container chạy được (Docker Desktop hoặc Podman)
 - [ ] Chế độ native chạy được
-- [ ] Cross-compile cho container Linux chạy được
-- [ ] Nhận diện IP LAN chạy được
+- [ ] Biên dịch chéo được cho container Linux
+- [ ] Nhận đúng IP LAN
 
 ### Windows
 
 - [ ] Chế độ container chạy được (Docker Desktop)
 - [ ] Chế độ native chạy được (psmux + Termote)
-- [ ] Mật khẩu chỉ được lưu dưới dạng hash argon2id; với cấu hình cũ dùng DPAPI, vẫn đăng nhập được, sau đó cấu hình được lưu lại bằng hash
+- [ ] Chỉ lưu hash argon2id của mật khẩu; cấu hình cũ dùng DPAPI vẫn đăng nhập được, sau đó được lưu lại bằng hash
 - [ ] Link/Unlink tạo lệnh `termote` dùng được ở mọi nơi
 - [ ] Các cờ của `termote` dùng cùng cú pháp Go như trên Unix (`--lan`, `--no-auth`, `--port`,
       `--tailscale`, `--fresh`, `--mux`, `--allow-host`, `--allow-herdr-no-auth`)
@@ -1797,12 +1790,13 @@ Chạy trên Windows, Linux (GNOME không có khay hệ thống, và một deskt
 - [ ] "Mở trong cửa sổ chính" từ cửa sổ thứ hai đang focus, rồi chuyển sang ứng dụng khác: thông báo của hệ điều hành hiện ra
 - [ ] Tiêu đề: đổi tab hoặc mở file thì tiêu đề của cửa sổ đó đổi trong vòng một giây (thanh tiêu đề, thanh tác vụ hoặc
       Dock); có `●` khi một agent đang chờ; có nhãn của đích ở cuối khi có hai đích
-- [ ] Tiêu đề pane có ký tự điều khiển bidi (`printf '\033]2;A\u202eB\a'`): tiêu đề cửa sổ không còn ký tự đó
+- [ ] Tiêu đề pane có ký tự điều khiển chiều chữ (`printf '\033]2;A\u202eB\a'`): tiêu đề cửa sổ không còn ký tự đó
 - [ ] Tiêu đề pane 200 ký tự gồm `U+2800` và chữ cái: tiêu đề cửa sổ vẫn kết thúc bằng `— Termote`; phiên bản
       server chỉ nằm trong menu
-- [ ] Gói phát hành (`scripts/package-desktop.sh`) không inspect được: trên macOS, menu Develop của Safari không
-      liệt kê nó dưới máy Mac này (bản build bằng `make build-desktop` thì có, tên là `termote-desktop`); trên Windows F12
-      và mục Inspect của menu ngữ cảnh không làm gì; trên Linux menu ngữ cảnh không có Inspect Element
+- [ ] Gói phát hành (`scripts/package-desktop.sh`) không mở được công cụ soi trang: trên macOS, menu Develop của
+      Safari không liệt kê nó dưới máy Mac này (bản build bằng `make build-desktop` thì có, tên là
+      `termote-desktop`); trên Windows F12 và mục Inspect của menu ngữ cảnh không làm gì; trên Linux menu ngữ cảnh
+      không có Inspect Element
 - [ ] DevTools (`make build-desktop`): `Window.SetTitle('x')`, `Window.Close()`, `Window.Hide()` của `@wailsio/runtime` bị từ chối ở
       mọi cửa sổ; sao chép và dán hơn 512 KB vẫn được; "Open link" vẫn mở trình duyệt của hệ thống
 
@@ -1816,11 +1810,11 @@ các mục dưới đây cần người kiểm trên hệ thống thật.
 - [ ] macOS, tài khoản thường (không phải quản trị): kéo vào `~/Applications`, mở, tự cập nhật được
 - [ ] Windows (amd64; cả arm64 khi có máy): cài không cần quyền quản trị, khởi động từ menu Start,
       bản setup và các trang của nó hiện tiếng Việt trên Windows tiếng Việt
-- [ ] Windows: ứng dụng đã cài tự cập nhật từ một bản phát hành cũ hơn; Installed apps hiện phiên bản mới
+- [ ] Windows: ứng dụng đã cài tự cập nhật từ một bản phát hành cũ hơn; trang `Installed apps` hiện phiên bản mới
 - [ ] Windows: chạy bản setup mới hơn khi ứng dụng đang chạy thì bị từ chối; thoát ứng dụng rồi thì bản setup nâng cấp và giữ lựa chọn
       lối tắt trên Desktop
-- [ ] Windows: gỡ cài đặt khi một bản portable (file exe trong zip) đang chạy thì bị từ chối; thoát bản đó rồi, gỡ cài đặt
-      không tích ô thì bản portable vẫn giữ đăng nhập, tích ô thì lần khởi động sau phải ghép cặp lại
+- [ ] Windows: đang chạy một bản không cần cài (file exe trong zip) thì không gỡ cài đặt được; thoát bản đó rồi gỡ
+      mà không tích ô thì bản không cần cài vẫn giữ đăng nhập, tích ô thì lần khởi động sau phải ghép cặp lại
 - [ ] Linux (Ubuntu 24.04): `sudo apt install ./<deb>`, khởi động từ menu ứng dụng (có icon),
       Cài đặt > Giới thiệu ghi tên gói cần tải; `sudo apt remove termote-desktop` không để lại file nào
 - [ ] Ứng dụng cũ hơn bản phát hành mới nhất, server chạy từ mã nguồn: hộp thoại chỉ có "Chỉ ứng dụng", lên bản mới
@@ -1832,7 +1826,8 @@ các mục dưới đây cần người kiểm trên hệ thống thật.
 - [ ] Cài đặt > Giới thiệu > Cập nhật Termote trong ứng dụng: không mở tab nào, Cài đặt đóng lại, thanh ở thanh bên
       hiện "Đang cập nhật server", rồi "Đang tải v…" với phần trăm tăng dần, rồi "Bản v… đã sẵn sàng" kèm nút Khởi động
       lại; bấm vào thì bản mới mở ra; terminal vẫn dùng được suốt quá trình đó
-- [ ] Làm lại trong cửa sổ hẹp và trong cửa sổ tập trung: thanh thành một biểu tượng trên header, bấm vào để mở
+- [ ] Làm lại trong cửa sổ hẹp và trong cửa sổ tập trung: thanh thành một biểu tượng trên thanh tiêu đề, bấm vào để
+      mở
 - [ ] Bấm ✕ khi đang tải: hiện "Đang hủy…", rồi thanh biến mất, cạnh ứng dụng không còn thư mục
       `.termote-desktop-update-*` nào; bấm Cập nhật Termote lại thì tải từ đầu
 - [ ] Đã sẵn sàng, thoát ứng dụng thay vì Khởi động lại: lần mở sau chạy bản mới, và `<it>.old` mất đi ở lần mở
@@ -1841,9 +1836,9 @@ các mục dưới đây cần người kiểm trên hệ thống thật.
 - [ ] Đã sẵn sàng, rồi mở thêm một bản ứng dụng khác: bấm Khởi động lại không có tác dụng, thanh vẫn ở trạng thái
       sẵn sàng và nhắc đóng bản kia trước; đóng xong bấm Khởi động lại thì bản mới mở ra, không phải tải lại
 - [ ] Đã sẵn sàng, Khởi động lại bị bản kia chặn, rồi thoát cả hai: lần mở sau chạy bản mới
-- [ ] Cập nhật lên một bản đổi API: sau khi server khởi động lại, cửa sổ hiện `/desktop/update` (không bao giờ là
-      trang ứng dụng cũ) với tiến trình và nút Khởi động lại
-- [ ] Windows: đã sẵn sàng, rồi đăng xuất khỏi Windows: lần mở sau vẫn chạy bản cũ, không còn marker nào
+- [ ] Cập nhật lên một bản đổi API: sau khi server khởi động lại, cửa sổ hiện `/desktop/update` (không hiện trang
+      ứng dụng cũ) với tiến trình và nút Khởi động lại
+- [ ] Windows: đã sẵn sàng, rồi đăng xuất khỏi Windows: lần mở sau vẫn chạy bản cũ, không còn sót file đánh dấu nào
 - [ ] Cập nhật server thất bại: thanh báo cập nhật không hoàn tất, Chi tiết mở `/desktop/update` kèm những gì lệnh đã in ra
 - [ ] Mở một bản ứng dụng cũ hơn bản phát hành mới nhất: ứng dụng lặng lẽ tải bản mới, không hỏi gì, tải xong thì thanh cập nhật có nút
       Khởi động lại. Server không bị cập nhật theo
@@ -1866,8 +1861,8 @@ make test
 - [ ] Go build không lỗi: `cd server && go build .`
 - [ ] Test Go qua trên Linux, macOS và Windows: `cd server && go test ./...`
 - [ ] Mọi test shell đều qua: `make test`
-- [ ] Pipeline CI của website chạy khi push
-- [ ] Website deploy thành công
+- [ ] Push lên thì CI của website chạy
+- [ ] Website triển khai thành công
 
 ---
 
@@ -1889,7 +1884,7 @@ TERMOTE_PASS=<pw> pnpm --filter termote test:e2e
 ```
 
 - [ ] Mọi test Playwright đều qua
-- [ ] Test chạy được ở chế độ headless
+- [ ] Test chạy được mà không mở cửa sổ trình duyệt (`headless`)
 - [ ] Test chạy được với cờ `--ui`
 
 ---
