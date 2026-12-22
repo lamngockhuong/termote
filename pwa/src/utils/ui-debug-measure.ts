@@ -160,14 +160,21 @@ export function sourceOf(url: string): string {
   }
 }
 
+// How much of an error's message messageOf reads: far more than the 300
+// characters sent, and short enough that a message of thousands of slashes
+// cannot keep the page busy (each // starts another scan).
+export const UI_DEBUG_MESSAGE_SCAN = 2000
+
 // An error's message with the query and fragment of every URL in it taken
 // out, as a script's address is: a message built from a request could
-// carry a token.
+// carry a token. A URL cut at the end loses what is left of its query too.
 export function messageOf(s: string): string {
-  return s.replace(
-    /((?:\b[a-z][a-z0-9+.-]*:)?\/\/[^\s?#'"<>]*)[?#][^\s'"<>]*/gi,
-    '$1',
-  )
+  return s
+    .slice(0, UI_DEBUG_MESSAGE_SCAN)
+    .replace(
+      /((?:\b[a-z][a-z0-9+.-]*:)?\/\/[^\s?#'"<>]*)[?#][^\s'"<>]*/gi,
+      '$1',
+    )
 }
 
 // What a Content-Security-Policy report blocked: a URL's origin only, or

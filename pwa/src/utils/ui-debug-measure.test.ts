@@ -8,6 +8,7 @@ import {
   messageOf,
   removeUiDebugProbe,
   sourceOf,
+  UI_DEBUG_MESSAGE_SCAN,
 } from './ui-debug-measure'
 
 describe('ui-debug-measure', () => {
@@ -89,6 +90,14 @@ describe('ui-debug-measure', () => {
       'GET https://h.example/api failed; see wss://w.example/s and "http://a.b/c"',
     )
     expect(messageOf('plain ? message # here')).toBe('plain ? message # here')
+    // Only the start of a long message is read: a run of slashes is quick
+    const slashes = messageOf(`${'/'.repeat(40_000)}?token=abc`)
+    expect(slashes).toBe('/'.repeat(UI_DEBUG_MESSAGE_SCAN))
+    // A URL cut inside its query at the end loses what is left of it
+    const head = 'x'.repeat(UI_DEBUG_MESSAGE_SCAN - 25)
+    expect(messageOf(`${head} https://h.example/p?token=abcdef`)).toBe(
+      `${head} https://h.example/p`,
+    )
     // A protocol-relative URL loses them too
     expect(messageOf("load '//cdn.example/a.js?token=abc#x' failed")).toBe(
       "load '//cdn.example/a.js' failed",
