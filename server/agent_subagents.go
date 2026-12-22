@@ -140,7 +140,26 @@ func (a *agentAPI) handleSubagents(w http.ResponseWriter, r *http.Request) {
 		a.agentError(w, "subagents", err)
 		return
 	}
+	if isViewOnly(r) {
+		res = viewSubagents(res)
+	}
 	jsonOK(w, res)
+}
+
+// viewSubagents is res as a view-only client reads it: its background
+// commands with no title, which comes from the tool call's input (the command
+// itself, when the call has no description), as viewTranscript leaves out.
+// res is shared by every client through the cache, so the lists are copies.
+func viewSubagents(res subagentsResponse) subagentsResponse {
+	untitled := func(cmds []bgCommand) []bgCommand {
+		out := slices.Clone(cmds)
+		for i := range out {
+			out[i].Title = ""
+		}
+		return out
+	}
+	res.Commands, res.Ended = untitled(res.Commands), untitled(res.Ended)
+	return res
 }
 
 // subagentTree is readSubagents shared by every client asking within

@@ -293,6 +293,22 @@ describe('what ended', () => {
     expect(screen.queryAllByRole('listitem')).toHaveLength(0)
   })
 
+  it('names a command the server sent no title for (a view-only device)', () => {
+    activity.value = { activity: { background: '1 shell' }, dialog: false }
+    subagents.tree = {
+      nodes: [],
+      commands: [{ id: 'b9', title: '', kind: 'shell' }],
+      ended: [{ ...build, title: '' }],
+    }
+    render(both())
+    fireEvent.click(screen.getByTestId('chat-running-chip'))
+    fireEvent.click(screen.getByRole('button', { name: '1 recently ended' }))
+    expect(screen.getAllByRole('listitem').map((r) => r.textContent)).toEqual([
+      'Background commandshell',
+      'Background commandshell · 5m 25s',
+    ])
+  })
+
   it('is folded while something runs; an ended subagent opens its conversation', () => {
     const onOpen = vi.fn()
     subagents.tree = {

@@ -78,7 +78,8 @@ refuses every write, and the interface hides the controls that would write, unde
   (`.env`, keys, and so on). Changes lists only the changes of tracked files.
 - **Chat:** it reads what you and the agent wrote and any open dialog, but cannot answer it. Tool calls
   and command output are left out altogether: no command, file, input or result of any tool, and no
-  output of a `!` command. An open dialog's card still shows what the terminal shows.
+  output of a `!` command. A command running in the background shows only its kind and how long it has
+  run. An open dialog's card still shows what the terminal shows.
 - **Everything the agent printed is readable.** Pair a view-only device only with someone you would let
   look over your shoulder.
 - No push notifications, and at most 2 open terminals per view-only device.
