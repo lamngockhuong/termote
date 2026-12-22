@@ -202,9 +202,18 @@ var errTermoteNotFound = errors.New("Termote was not found on the machine: insta
 // when it said, its version.
 var errTermoteTooOld = errors.New("Termote on the machine is too old to be reached: update it there (termote update)")
 
+// reportedVersionRe and reportedOSRe are the version and OS taken from a
+// machine's whereami, which are printed at the user's terminal: a release or
+// a development build's name (dev, v2.49.0-3-gabc1234), and a GOOS.
+var (
+	reportedVersionRe = regexp.MustCompile(`^[0-9A-Za-z.+_-]{1,64}$`)
+	reportedOSRe      = regexp.MustCompile(`^[a-z0-9]{1,16}$`)
+)
+
 var oldVersionRe = regexp.MustCompile(`(?m)^Termote v(\S+)$`)
 
-// parseWhereami reads whereami's output: the last line, as JSON.
+// parseWhereami reads whereami's output: the last line, as JSON. A version or
+// an OS that is no plain word is dropped, as if the machine had not said.
 func parseWhereami(out []byte) (whereami, error) {
 	s := strings.TrimSpace(string(out))
 	if strings.Contains(s, "TERMOTE-NOT-FOUND") {
@@ -228,6 +237,12 @@ func parseWhereami(out []byte) (whereami, error) {
 	var w whereami
 	if err := json.Unmarshal([]byte(s), &w); err != nil || w.Exe == "" {
 		return whereami{}, errors.New("the machine's Termote did not say where it lives (too old? update it there)")
+	}
+	if !reportedVersionRe.MatchString(w.Version) {
+		w.Version = ""
+	}
+	if !reportedOSRe.MatchString(w.OS) {
+		w.OS = ""
 	}
 	if w.OS == "windows" {
 		w.Exe = strings.ReplaceAll(w.Exe, `\`, "/")

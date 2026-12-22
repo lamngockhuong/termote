@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -136,6 +137,36 @@ func TestParseWhereami(t *testing.T) {
 	} {
 		if _, err := parseWhereami([]byte(out)); err == nil {
 			t.Errorf("%s: parsed", name)
+		}
+	}
+}
+
+// The version and OS a machine reports are printed at the user's terminal:
+// only plain words are kept, and what is not one never fails the parse. A
+// development build's version is no X.Y.Z and stays as it is.
+func TestParseWhereamiVersionAndOS(t *testing.T) {
+	for _, tt := range []struct{ name, version, os, wantVersion, wantOS string }{
+		{"release", "2.0.0", "linux", "2.0.0", "linux"},
+		{"pre-release", "1.0.0-rc.1", "darwin", "1.0.0-rc.1", "darwin"},
+		{"dev build", "dev", "linux", "dev", "linux"},
+		{"git describe", "v2.49.0-3-gabc1234-dirty", "linux", "v2.49.0-3-gabc1234-dirty", "linux"},
+		{"build metadata", "2.0.0+local_1", "freebsd", "2.0.0+local_1", "freebsd"},
+		{"none said", "", "", "", ""},
+		{"escape", "1.0.0\x1b[2K", "linux\x1b[2K", "", ""},
+		{"C1 control", "1.0.0\u009b2K", "linux\u009b", "", ""},
+		{"bidi override", "1.0.0\u202e", "linux\u202e", "", ""},
+		{"line break", "1.0.0\n", "linux\n", "", ""},
+		{"spaces", "1.0.0 to 2.0.0?", "linux x", "", ""},
+		{"too long", strings.Repeat("1", 65), strings.Repeat("a", 17), "", ""},
+		{"longest", strings.Repeat("1", 64), strings.Repeat("a", 16), strings.Repeat("1", 64), strings.Repeat("a", 16)},
+	} {
+		out, err := json.Marshal(whereami{Exe: "/opt/termote/bin/termote", Version: tt.version, OS: tt.os, APIVersion: 3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w, err := parseWhereami(out)
+		if err != nil || w.Version != tt.wantVersion || w.OS != tt.wantOS || w.Exe != "/opt/termote/bin/termote" || w.APIVersion != 3 {
+			t.Errorf("%s: %+v %v", tt.name, w, err)
 		}
 	}
 }

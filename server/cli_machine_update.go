@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 )
@@ -93,7 +94,7 @@ func (c *cli) machineUpdate(args []string) error {
 	case after.Version == w.Version && after.Version != "":
 		c.infof("%s: already on %s", m.Label, after.Version)
 	default:
-		c.infof("%s: %s -> %s", m.Label, now, after.Version)
+		c.infof("%s: %s -> %s", m.Label, now, cmp.Or(after.Version, "an unknown version"))
 	}
 	if mine := c.pinVersion(); mine != "" && versionRe.MatchString(after.Version) && compareVersions(after.Version, mine) > 0 {
 		c.warnf("%s is now newer than this Termote (%s): update this one too (termote update)", m.Label, mine)

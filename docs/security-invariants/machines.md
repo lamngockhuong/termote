@@ -130,7 +130,10 @@ Part of the [security invariants](README.md): other Termote servers reached over
   certificate never names `termote-<id>`) (`seedHostKeys`), so a host whose key the user already
   trusts is checked against that key and a changed one refused. `add` runs the user's ssh at the
   terminal (`StrictHostKeyChecking=ask`: the only TOFU, for a host none of those files knows), asks `termote machine whereami` there for its
-  stable path (Windows: `termote.exe`, never the `.cmd` shim) and socket dir; whereami from a binary the registered
+  stable path (Windows: `termote.exe`, never the `.cmd` shim) and socket dir; the version and OS it reports are
+  kept only as plain words (`reportedVersionRe`, `reportedOSRe` in `parseWhereami`: ASCII letters, digits and,
+  for a version, `.+_-`), else dropped as if not said and the command goes on, since `add` and `update` print
+  the version at the terminal and `add --dry-run` gives both to its caller (`TestParseWhereamiVersionAndOS`); whereami from a binary the registered
   service does not run (an install on PATH while a checkout's dev shim registered the service) runs the registered
   one's `machine whereami` (no shell, fixed words; on Windows only the binary of a `Termote` task whose principal
   is this user, `taskSupervisor.RegisteredExe`, since task names are machine-wide) and passes on its JSON answer, its own only when that one gives

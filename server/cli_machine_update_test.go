@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -105,6 +106,33 @@ func TestMachineUpdateTooOld(t *testing.T) {
 	}
 	if out := tc.stdout.String() + tc.stderr.String(); !strings.Contains(out, "Box: 2.22.0 -> 2.0.0") {
 		t.Errorf("output:\n%s", out)
+	}
+}
+
+// A version the machine reports that is no plain word is never printed, and
+// the update still runs; a development build's is printed as it is.
+func TestMachineUpdateReportedVersion(t *testing.T) {
+	version := func(v string) string {
+		b, _ := json.Marshal(v)
+		return strings.Replace(testWhereami, `"version":"2.0.0"`, `"version":`+string(b), 1)
+	}
+	for _, tt := range []struct{ name, before, after, question, result string }{
+		{"control characters", "1.0.0\x1b[2K", "2.0.0\x1b]0;x\a", "(now an older version)", "Box: an older version -> an unknown version"},
+		{"dev build", "dev", "dev-2", "(now dev)", "Box: dev -> dev-2"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tc, cmds := updateCLI(t, "y\n", nil, version(tt.before), version(tt.after))
+			if err := tc.cmdMachine([]string{"update", "Box"}); err != nil {
+				t.Fatal(err)
+			}
+			out := tc.stdout.String() + tc.stderr.String()
+			if strings.ContainsAny(out, "\x1b\a") || !strings.Contains(out, tt.question) || !strings.Contains(out, tt.result+"\n") {
+				t.Errorf("output: %q", out)
+			}
+			if !slices.Equal(*cmds, []string{remoteExeScript(testExe, "update")}) {
+				t.Errorf("commands %q", *cmds)
+			}
+		})
 	}
 }
 
