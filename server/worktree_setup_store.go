@@ -41,7 +41,7 @@ const (
 	maxSetupCommand = 4096
 	maxSetupItem    = 1024
 	// maxSetupSpaces: a longer run of spaces could push the rest of a
-	// command out of sight in the PWA, which shows each on one line.
+	// command far from its start in the PWA, which shows each wrapped.
 	maxSetupSpaces = 8
 	// Timeouts are in minutes, for the whole block of commands.
 	defaultSetupTimeout    = 10

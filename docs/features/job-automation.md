@@ -46,7 +46,7 @@ the kind drops the mode (`server/cli_agents_job_run.go#runFlags.body`).
 ### Approving
 
 The PWA shows what an approval covers: agent and mode, worktree, the start of the prompt (the
-issue's sentence first) with every line starting with `!` marked, and, for a mode that loosens the
+issue's sentence first) with every line starting with `!` marked, those further down listed under it, and, for a mode that loosens the
 agent's permissions, a warning that a worktree is no boundary
 (`pwa/src/components/job-run-section.tsx`). Approve sends the digest the server gave
 (`server/job_run.go#runDigest`), which covers the repository, issue, prompt, kind, mode, worktree

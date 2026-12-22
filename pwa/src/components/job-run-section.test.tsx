@@ -58,6 +58,29 @@ describe('runPromptOf', () => {
 describe('JobRunSection', () => {
   beforeEach(() => mockRun.mockReset())
 
+  it('shows every line that may run as a command, past the start of the prompt too', () => {
+    const early = ['!make a', 'two', 'three', 'four', 'five', 'six']
+    const { container, rerender } = render(
+      <JobRunSection
+        job={job({
+          prompt: [...early, 'seven', '  !make late\u202e', 'nine'].join('\n'),
+        })}
+        canApprove
+      />,
+    )
+    expect(screen.getByText(/^2 lines start with "!"/)).toBeInTheDocument()
+    const late = screen.getByTestId('job-run-late-commands')
+    expect(late.textContent).toBe('  !make late⟨U+202E⟩\n')
+    expect(late).toHaveClass('whitespace-pre-wrap', 'break-words')
+    // The rest of the prompt stays in the job's own text
+    expect(container).not.toHaveTextContent('seven')
+    // All of them in the start shown: not repeated
+    rerender(
+      <JobRunSection job={job({ prompt: early.join('\n') })} canApprove />,
+    )
+    expect(screen.queryByTestId('job-run-late-commands')).toBeNull()
+  })
+
   it("shows Termote's note to the agent, folded, when the server gives one", () => {
     const { rerender } = render(<JobRunSection job={job()} canApprove />)
     expect(screen.queryByText(/note to the agent/)).not.toBeInTheDocument()

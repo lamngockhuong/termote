@@ -2028,7 +2028,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     (`derivedApproved`, Schedules).
     Audits `job_run_approve` / `job_run_retry` (job, digest, kind, mode, by, via).
   - **The approval card** (`pwa/src/components/job-run-section.tsx`) shows the agent, mode, worktree,
-    the start of the prompt with every line starting with `!` marked, and for a mode that loosens the
+    the start of the prompt with every line starting with `!` marked, those further down listed under it
+    whole, and for a mode that loosens the
     agent's permissions (`modeLoosens`) the warning that a worktree is no boundary: the agent can write
     outside it, read `~/.ssh`, change the job ledger and type into other panes. Approve appears only
     for `canGrant`, and with a machine open only when its snapshot has `caps.bridgeRuns`: the card then names the

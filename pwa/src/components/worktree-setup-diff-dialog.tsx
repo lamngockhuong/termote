@@ -41,9 +41,10 @@ interface TableProps {
 }
 
 // Two setups field by field: each list as one column of lines, those only
-// before marked − and those only after marked +, every command whole on its
-// line (the table scrolls sideways, nothing is cut); the timeouts before and
-// after.
+// before marked − and those only after marked +, every command whole: a long
+// one wraps, so nothing is ever past the edge of the view (a phone hides the
+// sideways scrollbar), its mark in a column of its own and a rule between
+// two lines; the timeouts before and after.
 export function SetupDiffTable({
   before,
   after,
@@ -77,16 +78,21 @@ export function SetupDiffTable({
             ) : (
               <ul
                 data-testid={`setup-diff-${field}`}
-                className="m-0 list-none overflow-x-auto rounded-control border border-border p-0 font-term text-[12px]"
+                className="m-0 list-none divide-y divide-border rounded-control border border-border p-0 font-term text-[12px]"
               >
                 {lines.map((line, i) => (
                   <li
                     // biome-ignore lint/suspicious/noArrayIndexKey: a diff's lines never move
                     key={i}
                     data-change={line.change}
-                    className={`flex w-max min-w-full gap-2 whitespace-pre px-2 py-0.5 ${LINE_CLASSES[line.change]}`}
+                    className={`flex gap-2 px-2 py-0.5 ${LINE_CLASSES[line.change]}`}
                   >
-                    <span aria-hidden="true">{MARK[line.change]}</span>
+                    <span
+                      aria-hidden="true"
+                      className="shrink-0 whitespace-pre"
+                    >
+                      {MARK[line.change]}
+                    </span>
                     {line.change !== 'same' && (
                       <span className="sr-only">
                         {t(
@@ -96,7 +102,9 @@ export function SetupDiffTable({
                         )}
                       </span>
                     )}
-                    <span>{visibleUnsafe(line.text)}</span>
+                    <span className="min-w-0 flex-1 whitespace-break-spaces break-all">
+                      {visibleUnsafe(line.text)}
+                    </span>
                   </li>
                 ))}
               </ul>

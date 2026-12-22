@@ -161,7 +161,9 @@ create or remove and the mux timeout for an open (`server/mux_worktrees.go#workt
   there (`pwa/src/components/worktree-setup-proposal-bar.tsx#WorktreeSetupProposalBar`).
 - One proposal is kept for the whole server, in memory, for 15 minutes; a new one replaces it
   (`server/worktree_setup_proposal.go`, `server/settings_proposal.go#settingsProposalTTL`).
-- The PWA shows it beside the setup it replaces; applying needs the same grant as a change. It is
+- The PWA shows it beside the setup it replaces, every command whole: a long one wraps instead of
+  running past the edge of the screen
+  (`pwa/src/components/worktree-setup-diff-dialog.tsx#SetupDiffTable`); applying needs the same grant as a change. It is
   refused with `proposal_gone` once replaced or expired, and with `worktree_setup_conflict` when the
   setup changed since (`server/worktree_setup_proposal.go#worktreeSetupAPI.handleProposalApply`,
   `server/worktree_setup_store.go#worktreeSetupStore.put`).

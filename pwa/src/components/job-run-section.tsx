@@ -73,7 +73,10 @@ export function JobRunSection({ job, canApprove }: Props) {
   const prompt = runPromptOf(job)
   const lines = prompt.split('\n')
   const shown = lines.slice(0, 6)
-  const bang = lines.filter((l) => l.trimStart().startsWith('!')).length
+  const isBang = (l: string) => l.trimStart().startsWith('!')
+  const bang = lines.filter(isBang).length
+  // Those past the start shown: listed too, so none is approved unseen
+  const late = lines.slice(shown.length).filter(isBang)
   const open = job.state === 'todo' && !job.agent
   const act = async (op: 'approve' | 'retry') => {
     setBusy(true)
@@ -196,9 +199,7 @@ export function JobRunSection({ job, canApprove }: Props) {
               <span
                 // biome-ignore lint/suspicious/noArrayIndexKey: the lines of one prompt, in order
                 key={i}
-                className={
-                  l.trimStart().startsWith('!') ? 'text-danger' : undefined
-                }
+                className={isBang(l) ? 'text-danger' : undefined}
               >
                 {visibleUnsafe(l)}
                 {'\n'}
@@ -210,6 +211,14 @@ export function JobRunSection({ job, canApprove }: Props) {
             <span className="text-danger">
               {t('jobs.run.bangLines', { count: bang })}
             </span>
+          )}
+          {late.length > 0 && (
+            <pre
+              data-testid="job-run-late-commands"
+              className="m-0 max-h-32 overflow-y-auto whitespace-pre-wrap break-words rounded-control bg-surface-raised px-2.5 py-2 font-term text-[11px] text-danger ui-terminal:bg-bg"
+            >
+              {late.map((l) => `${visibleUnsafe(l)}\n`).join('')}
+            </pre>
           )}
         </div>
       )}
