@@ -547,7 +547,8 @@ Header có một chỉ báo trạng thái kết nối theo thời gian thực, c
 | Bị ngắt vì một cửa sổ khác vừa mở | Chấm đỏ | Một cửa sổ mới hơn đã lấy luồng terminal của cửa sổ này (bấm để kết nối lại) |
 
 Chỉ báo tự động phát hiện mất kết nối ở cả hai kênh: các lần hỏi snapshot định kỳ và WebSocket của
-terminal. Khi mất kết nối, bấm vào nó để tự thử lại.
+terminal. Khi mất kết nối, bấm vào nó để tự thử lại. Nếu chỉ mất kết nối dưới khoảng 4 giây, chẳng hạn
+khi chạy `termote restart` hoặc `termote update`, chỉ báo chỉ hiện trạng thái đang kết nối.
 
 <Aside type="tip">
   Phiên vẫn còn khi mạng bị ngắt. Kết nối lại là bạn tiếp tục được từ chỗ đã dừng.

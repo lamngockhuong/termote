@@ -2319,6 +2319,59 @@ describe('useLocalSessions — keys and moves', () => {
     expect(result.current.sessions[0].name).toBe('new')
   })
 
+  describe('refreshAfterOutage', () => {
+    // A read left waiting, ended by the returned function
+    function holdRead() {
+      let fail: (err: Error) => void = () => {}
+      mockFetchTabs.mockImplementationOnce(
+        () => new Promise((_, reject) => (fail = reject)),
+      )
+      return () => fail(new Error('gone'))
+    }
+
+    it('reads nothing more when the last read worked', async () => {
+      const { result } = renderHook(() => useLocalSessions(1000))
+      await act(async () => {})
+      const reads = mockFetchTabs.mock.calls.length
+      await act(() => result.current.refreshAfterOutage())
+      expect(mockFetchTabs).toHaveBeenCalledTimes(reads)
+    })
+
+    it('reads once after a failed read, also when that fails too', async () => {
+      const { result } = renderHook(() => useLocalSessions(1000))
+      await act(async () => {})
+      mockFetchTabs.mockRejectedValue(new Error('down'))
+      await act(() => result.current.refreshSessions())
+      expect(result.current.isServerReachable).toBe(false)
+      const reads = mockFetchTabs.mock.calls.length
+      await act(() => result.current.refreshAfterOutage())
+      expect(mockFetchTabs).toHaveBeenCalledTimes(reads + 1)
+      expect(result.current.isServerReachable).toBe(false)
+      mockFetchTabs.mockResolvedValue([WIN_SHELL])
+      await act(() => result.current.refreshAfterOutage())
+      expect(result.current.isServerReachable).toBe(true)
+    })
+
+    it('reads past one still waiting, whose failure then changes nothing', async () => {
+      const { result } = renderHook(() => useLocalSessions(1000))
+      await act(async () => {})
+      const fail = holdRead()
+      let old: Promise<void> = Promise.resolve()
+      act(() => {
+        old = result.current.refreshSessions()
+      })
+      const reads = mockFetchTabs.mock.calls.length
+      await act(() => result.current.refreshAfterOutage())
+      expect(mockFetchTabs).toHaveBeenCalledTimes(reads + 1)
+      await act(async () => {
+        fail()
+        await old
+      })
+      expect(result.current.isServerReachable).toBe(true)
+      expect(mockFetchTabs).toHaveBeenCalledTimes(reads + 1)
+    })
+  })
+
   it('moves a tab or a group, then reads the order; one move at a time', async () => {
     mockFetchTabs.mockResolvedValue([win('1', '@a'), win('2', '@b')])
     const { result } = renderHook(() => useLocalSessions(1000))

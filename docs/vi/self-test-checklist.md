@@ -260,7 +260,8 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 
 - [ ] Hiện trạng thái "Đang kết nối..." (chấm vàng nhấp nháy) khi vừa tải trang
 - [ ] Hiện trạng thái "Đã kết nối" (chấm xanh lá, icon Wifi) khi đang hoạt động
-- [ ] Hiện trạng thái "Mất kết nối" (chấm đỏ, icon WifiOff) khi không tới được server
+- [ ] Hiện trạng thái "Mất kết nối" (chấm đỏ, icon WifiOff) khi không tới được server suốt khoảng 4 giây
+- [ ] `termote restart` hiện "Đang kết nối..." rồi "Đã kết nối", không hiện "Mất kết nối"
 - [ ] Khi mất kết nối, bấm vào chỉ báo thì kết nối lại
 
 ### Thông báo toast

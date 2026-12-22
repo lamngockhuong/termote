@@ -60,7 +60,7 @@ describe('ConnectionIndicator', () => {
     expect(screen.getByLabelText('Disconnected')).toBeInTheDocument()
   })
 
-  it.each(['disconnected', 'error', 'evicted'] as const)(
+  it.each(['disconnected', 'error', 'evicted', 'exited'] as const)(
     'shows the WifiOff icon while %s',
     (state) => {
       const { container } = render(<ConnectionIndicator state={state} />)

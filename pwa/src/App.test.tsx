@@ -29,6 +29,7 @@ import {
 } from './components/side-panel'
 import { TerminalView } from './components/terminal-view'
 import { useOpenMachine } from './contexts/open-machine-context'
+import { CONNECTION_GRACE_MS } from './hooks/use-connection-grace'
 import { useHistoryClose } from './hooks/use-history-close'
 import { type MuxSnapshot, RequestError } from './hooks/use-mux-api'
 import { usePushSubscription } from './hooks/use-push-subscription'
@@ -82,6 +83,7 @@ const mockUseLocalSessions = vi.fn(() => ({
   isReady: true,
   isServerReachable: true,
   refreshSessions: vi.fn(),
+  refreshAfterOutage: vi.fn(),
   mux: {
     backend: 'tmux',
     caps: { clientSideSelect: false, copyMode: true },
@@ -467,7 +469,7 @@ vi.mock('./hooks/use-update-check', async (orig) => ({
 // ─── Mock all components ──────────────────────────────────────────────────────
 
 // Lets tests report stream state changes the way TerminalView does.
-let reportStreamState: (state: string) => void = () => {}
+let reportStreamState: (state: string, shown?: string) => void = () => {}
 let pasteImage: ((image: File) => void) | undefined
 let terminalCopy: ((result: 'ok' | 'failed') => void) | undefined
 let terminalCopyOnSelect: boolean | undefined
@@ -502,14 +504,15 @@ vi.mock('./components/terminal-stack', async (importOriginal) => {
 vi.mock('./components/terminal-view', () => ({
   TerminalView: vi.fn(
     (props: {
-      onConnectionStateChange: (s: string) => void
+      onConnectionStateChange: (s: string, shown: string) => void
       onPasteImage?: (image: File) => void
       onCopy?: (result: 'ok' | 'failed') => void
       copyOnSelect?: boolean
       onDragReported?: () => void
       ref?: { current: unknown } | ((h: unknown) => void)
     }) => {
-      reportStreamState = props.onConnectionStateChange
+      reportStreamState = (s, shown = s) =>
+        props.onConnectionStateChange(s, shown)
       pasteImage = props.onPasteImage
       terminalCopy = props.onCopy
       terminalCopyOnSelect = props.copyOnSelect
@@ -1456,6 +1459,7 @@ describe('App', () => {
       isReady: true,
       isServerReachable: true,
       refreshSessions: vi.fn(),
+      refreshAfterOutage: vi.fn(),
       mux: {
         backend: 'tmux',
         caps: { clientSideSelect: false, copyMode: true },
@@ -2260,6 +2264,7 @@ describe('App', () => {
     const value = {
       ...base,
       refreshSessions: vi.fn(),
+      refreshAfterOutage: vi.fn(),
       mux: { backend: 'hc', caps: { clientSideSelect: true, copyMode: false } },
     }
     mockUseLocalSessions.mockReturnValue(value)
@@ -2649,6 +2654,7 @@ describe('App', () => {
       isReady: true,
       isServerReachable: true,
       refreshSessions: vi.fn(),
+      refreshAfterOutage: vi.fn(),
       mux: {
         backend: 'tmux',
         caps: { clientSideSelect: false, copyMode: true },
@@ -2781,6 +2787,7 @@ describe('App', () => {
       isReady: true,
       isServerReachable: true,
       refreshSessions: vi.fn(),
+      refreshAfterOutage: vi.fn(),
       mux: {
         backend: 'tmux',
         caps: { clientSideSelect: false, copyMode: true },
@@ -3081,6 +3088,7 @@ describe('App', () => {
       isReady: true,
       isServerReachable: true,
       refreshSessions: vi.fn(),
+      refreshAfterOutage: vi.fn(),
       mux: {
         backend: 'tmux',
         caps: { clientSideSelect: false, copyMode: true },
@@ -3119,6 +3127,7 @@ describe('App', () => {
       isReady: true,
       isServerReachable: true,
       refreshSessions: vi.fn(),
+      refreshAfterOutage: vi.fn(),
       mux: {
         backend: 'tmux',
         caps: { clientSideSelect: false, copyMode: true },
@@ -3527,6 +3536,80 @@ describe('App', () => {
     expect(
       screen.getByTestId('connection-indicator').getAttribute('data-state'),
     ).toBe('disconnected')
+  })
+
+  describe('after a connection that was up', () => {
+    const base = mockUseLocalSessions()
+    const refreshAfterOutage = vi.fn()
+    const reachable = (isServerReachable: boolean) =>
+      mockUseLocalSessions.mockReturnValue({
+        ...base,
+        capsLoaded: true,
+        refreshAfterOutage,
+        isServerReachable,
+      } as ReturnType<typeof mockUseLocalSessions>)
+    const shown = () =>
+      screen.getByTestId('connection-indicator').getAttribute('data-state')
+    const start = () => {
+      refreshAfterOutage.mockReset()
+      reachable(true)
+      const { rerender } = render(<App />)
+      act(() => reportStreamState('connected'))
+      vi.useFakeTimers()
+      return (up: boolean) => {
+        reachable(up)
+        rerender(<App />)
+      }
+    }
+    afterEach(() => {
+      vi.useRealTimers()
+      mockUseLocalSessions.mockReturnValue(base)
+    })
+
+    it('a restart shows as connecting, then connected, and reads the sessions again once', () => {
+      const poll = start()
+      act(() => reportStreamState('disconnected', 'connecting'))
+      expect(shown()).toBe('connecting')
+      poll(false)
+      act(() => vi.advanceTimersByTime(CONNECTION_GRACE_MS - 1))
+      expect(shown()).toBe('connecting')
+      expect(refreshAfterOutage).not.toHaveBeenCalled()
+      act(() => reportStreamState('connected'))
+      expect(refreshAfterOutage).toHaveBeenCalledTimes(1)
+      poll(true)
+      act(() => vi.advanceTimersByTime(CONNECTION_GRACE_MS))
+      expect(shown()).toBe('connected')
+    })
+
+    it('does not keep asking while the poll goes on failing', () => {
+      const poll = start()
+      act(() => reportStreamState('disconnected', 'connecting'))
+      act(() => reportStreamState('connected'))
+      for (const up of [false, true, false]) poll(up)
+      expect(refreshAfterOutage).toHaveBeenCalledTimes(1)
+      act(() => vi.advanceTimersByTime(CONNECTION_GRACE_MS))
+      expect(shown()).toBe('disconnected')
+    })
+
+    it.each(['exited', 'evicted'])(
+      'shows a stream that is %s at once while a failed poll still waits',
+      (state) => {
+        const poll = start()
+        poll(false)
+        expect(shown()).toBe('connecting')
+        act(() => reportStreamState(state))
+        expect(shown()).toBe(state)
+      },
+    )
+
+    it('shows a pane picked as its own terminal does', () => {
+      start()
+      // Down for long already, then one lost just now
+      act(() => reportStreamState('disconnected'))
+      expect(shown()).toBe('disconnected')
+      act(() => reportStreamState('disconnected', 'connecting'))
+      expect(shown()).toBe('connecting')
+    })
   })
 
   it('gesture onSwipeRight sends Tab', async () => {
@@ -5036,6 +5119,7 @@ describe('shouldShowPasteError (via handlePaste)', () => {
       isReady: true,
       isServerReachable: true,
       refreshSessions: vi.fn(),
+      refreshAfterOutage: vi.fn(),
       mux: {
         backend: 'tmux',
         caps: { clientSideSelect: false, copyMode: true },
@@ -5144,6 +5228,7 @@ describe('getClipboardErrorMsg long-press variant (via CtrlShiftV toast)', () =>
       isReady: true,
       isServerReachable: true,
       refreshSessions: vi.fn(),
+      refreshAfterOutage: vi.fn(),
       mux: {
         backend: 'tmux',
         caps: { clientSideSelect: false, copyMode: true },
@@ -5198,6 +5283,7 @@ describe('App with tmux paste source', () => {
       isReady: true,
       isServerReachable: true,
       refreshSessions: vi.fn(),
+      refreshAfterOutage: vi.fn(),
       mux: {
         backend: 'tmux',
         caps: { clientSideSelect: false, copyMode: true },
@@ -5273,6 +5359,7 @@ describe('App server reachability effect', () => {
       isReady: true,
       isServerReachable: false,
       refreshSessions: vi.fn(),
+      refreshAfterOutage: vi.fn(),
       mux: {
         backend: 'tmux',
         caps: { clientSideSelect: false, copyMode: true },
@@ -5317,6 +5404,7 @@ describe('App welcome screen (mobile)', () => {
       isReady: true,
       isServerReachable: true,
       refreshSessions: vi.fn(),
+      refreshAfterOutage: vi.fn(),
       mux: {
         backend: 'tmux',
         caps: { clientSideSelect: false, copyMode: true },
@@ -5411,6 +5499,7 @@ describe('App groups and panes', () => {
       isReady: true,
       isServerReachable: true,
       refreshSessions: vi.fn(),
+      refreshAfterOutage: vi.fn(),
       mux: {
         backend,
         caps: {
@@ -5960,6 +6049,7 @@ describe('App views, view-only and deep links', () => {
       isReady,
       isServerReachable,
       refreshSessions: vi.fn(),
+      refreshAfterOutage: vi.fn(),
       mux: {
         backend,
         caps: {
@@ -9538,6 +9628,7 @@ describe('App command palette and shortcuts', () => {
       isReady: true,
       isServerReachable: true,
       refreshSessions: vi.fn(),
+      refreshAfterOutage: vi.fn(),
       mux: {
         backend: 'tmux',
         caps: {

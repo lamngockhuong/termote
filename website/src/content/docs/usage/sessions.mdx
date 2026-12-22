@@ -556,7 +556,8 @@ The header displays a real-time connection status indicator showing your link to
 | Disconnected by a newer window | Red dot | A newer window took this window's stream (clickable to reconnect) |
 
 The indicator auto-detects disconnects on both the snapshot polling and the terminal
-WebSocket. Click it when disconnected to manually retry.
+WebSocket. Click it when disconnected to manually retry. A connection lost for less than about
+4 seconds, such as during `termote restart` or `termote update`, only shows as connecting.
 
 <Aside type="tip">
   Sessions survive network disconnects. Reconnect to pick up where you left off.

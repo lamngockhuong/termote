@@ -425,6 +425,8 @@ export function useLocalSessions(pollInterval = 5) {
   // Reads still waiting on the network; a timer tick skips while any is,
   // instead of piling another request onto a stalled connection.
   const inFlightRef = useRef(0)
+  // What isServerReachable last became, for refreshAfterOutage
+  const reachableRef = useRef(true)
   // Each snapshot read takes the next number; a reply older than the one
   // last applied is dropped (a poll sent before a move, answered after the
   // refresh that followed it, would show the old order again).
@@ -613,10 +615,15 @@ export function useLocalSessions(pollInterval = 5) {
       applySnapshot(snap, version)
       setIsReady(true)
       isReadyRef.current = true
+      reachableRef.current = true
       setIsServerReachable(true)
     } catch (err) {
       console.warn('[mux] API not available:', err)
-      setIsServerReachable(false)
+      // A read sent before the one last applied says nothing about now
+      if (seq >= appliedSeqRef.current) {
+        reachableRef.current = false
+        setIsServerReachable(false)
+      }
       // The snapshot timed out: a health reply (a few hundred bytes) that
       // still arrives means only the large reply was lost on the way.
       if (isTimeoutError(err)) {
@@ -640,6 +647,15 @@ export function useLocalSessions(pollInterval = 5) {
       inFlightRef.current--
     }
   }, [applySnapshot])
+
+  // The server answers again (the terminal stream is back): read at once if
+  // the last read failed, or if one is still waiting, which may have been sent
+  // while the server was away and fail only at its timeout. Once per call: a
+  // read that fails too waits for the timer.
+  const refreshAfterOutage = useCallback(async () => {
+    if (!reachableRef.current || inFlightRef.current > 0)
+      await refreshSessions()
+  }, [refreshSessions])
 
   // Initial fetch and periodic refresh
   useEffect(() => {
@@ -1250,6 +1266,7 @@ export function useLocalSessions(pollInterval = 5) {
     isReady,
     isServerReachable,
     refreshSessions,
+    refreshAfterOutage,
     mux,
     capsLoaded,
     clockOffset,

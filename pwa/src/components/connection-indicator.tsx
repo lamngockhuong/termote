@@ -11,10 +11,15 @@ export type ConnectionState =
   // Closed for a newer stream (the server holds a few at most): not retried
   // on its own, so two windows never push each other out in turn
   | 'evicted'
+  // The program in the pane ended: not retried until the pane is listed again
+  | 'exited'
 
 // The stream is down and not coming back on its own right now
 export const isDown = (state: ConnectionState | undefined) =>
-  state === 'disconnected' || state === 'error' || state === 'evicted'
+  state === 'disconnected' ||
+  state === 'error' ||
+  state === 'evicted' ||
+  state === 'exited'
 
 interface Props {
   state: ConnectionState
@@ -27,6 +32,7 @@ const STATUS_COLORS: Record<ConnectionState, string> = {
   disconnected: 'bg-danger',
   error: 'bg-danger',
   evicted: 'bg-danger',
+  exited: 'bg-danger',
 }
 
 export const STATUS_TEXT: Record<ConnectionState, MessageKey> = {
@@ -35,6 +41,7 @@ export const STATUS_TEXT: Record<ConnectionState, MessageKey> = {
   disconnected: 'shell.connection.disconnected',
   error: 'shell.connection.error',
   evicted: 'shell.connection.evicted',
+  exited: 'shell.connection.disconnected',
 }
 
 // The coloured dot alone, for places that show the state without the retry

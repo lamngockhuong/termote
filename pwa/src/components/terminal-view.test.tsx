@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { createRef } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { CONNECTION_GRACE_MS } from '../hooks/use-connection-grace'
 import type { StreamControl, TermSize } from '../hooks/use-term-socket'
 import css from '../index.css?raw'
 import { type AccentColor, UI_ACCENTS } from '../ui-style'
@@ -170,6 +171,7 @@ interface SocketOpts {
 let socketOpts: SocketOpts
 const socket = {
   state: 'connected' as string,
+  stream: 'A' as string | undefined,
   send: vi.fn(() => true),
   sendResize: vi.fn(),
   sendDrive: vi.fn(),
@@ -1831,18 +1833,49 @@ describe('TerminalView', () => {
     const { rerender } = render(
       <TerminalView paneId="0" onConnectionStateChange={onState} />,
     )
-    expect(onState).toHaveBeenLastCalledWith('connecting')
+    expect(onState).toHaveBeenLastCalledWith('connecting', 'connecting')
     socket.state = 'connected'
     rerender(<TerminalView paneId="0" onConnectionStateChange={onState} />)
-    expect(onState).toHaveBeenLastCalledWith('connected')
+    expect(onState).toHaveBeenLastCalledWith('connected', 'connected')
+    // A loss: what it is, and what to show meanwhile
+    socket.state = 'disconnected'
+    rerender(<TerminalView paneId="0" onConnectionStateChange={onState} />)
+    expect(onState).toHaveBeenLastCalledWith('disconnected', 'connecting')
+    socket.state = 'connected'
+  })
+
+  it('offers to reconnect at once when another stream picked fails to open', () => {
+    const { rerender } = renderView()
+    try {
+      socket.stream = 'B'
+      socket.state = 'connecting'
+      rerender(<TerminalView paneId="1" />)
+      socket.state = 'error'
+      rerender(<TerminalView paneId="1" />)
+      expect(
+        screen.getByRole('button', { name: /Connection lost/ }),
+      ).toBeTruthy()
+    } finally {
+      socket.stream = 'A'
+      socket.state = 'connected'
+    }
   })
 
   it('shows a reconnect button only when the stream is down', () => {
     const { rerender } = renderView()
     expect(screen.queryByRole('button')).toBeNull()
 
-    socket.state = 'disconnected'
-    rerender(<TerminalView paneId="0" />)
+    // Not yet for a loss a restart would explain
+    vi.useFakeTimers()
+    try {
+      socket.state = 'disconnected'
+      rerender(<TerminalView paneId="0" />)
+      act(() => vi.advanceTimersByTime(CONNECTION_GRACE_MS - 1))
+      expect(screen.queryByRole('button')).toBeNull()
+      act(() => vi.advanceTimersByTime(1))
+    } finally {
+      vi.useRealTimers()
+    }
     fireEvent.click(screen.getByRole('button', { name: /Disconnected/ }))
     expect(socket.reconnect).toHaveBeenCalled()
 
@@ -1859,6 +1892,19 @@ describe('TerminalView', () => {
       }),
     )
     expect(socket.reconnect).toHaveBeenCalledTimes(2)
+  })
+
+  it('offers to reconnect at once when the program in the pane ended', () => {
+    const { rerender } = renderView()
+    socket.state = 'exited'
+    try {
+      rerender(<TerminalView paneId="0" />)
+      expect(
+        screen.getByRole('button', { name: 'Disconnected — Reconnect' }),
+      ).toBeTruthy()
+    } finally {
+      socket.state = 'connected'
+    }
   })
 
   it('paints its box with the terminal background token', () => {

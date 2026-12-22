@@ -262,7 +262,8 @@ Manual testing checklist for Termote features before release.
 
 - [ ] Shows "connecting" state (yellow pulsing dot) on initial load
 - [ ] Shows "connected" state (green dot, Wifi icon) when active
-- [ ] Shows "disconnected" state (red dot, WifiOff icon) when server unreachable
+- [ ] Shows "disconnected" state (red dot, WifiOff icon) when the server stays unreachable for about 4 seconds
+- [ ] `termote restart` shows "connecting" and then "connected", never "disconnected"
 - [ ] Clickable when disconnected — triggers a reconnect
 
 ### Toast Notifications

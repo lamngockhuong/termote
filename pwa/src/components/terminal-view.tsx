@@ -9,6 +9,7 @@ import {
   useImperativeHandle,
   useRef,
 } from 'react'
+import { useConnectionGrace } from '../hooks/use-connection-grace'
 import { DEFAULT_SIZE } from '../hooks/use-font-size'
 import { MAX_SCROLL_LINES, scrollPane } from '../hooks/use-mux-api'
 import { terminalShortcut } from '../hooks/use-shortcuts'
@@ -126,7 +127,12 @@ interface Props {
   // A person is looking at this pane here: drawn, not covered by another
   // view than Chat, on a full client. Shared as herdr.seen (hc).
   watched?: boolean
-  onConnectionStateChange?: (state: ConnectionState) => void
+  // shown: the state to show, a loss read as connecting at first
+  // (useConnectionGrace)
+  onConnectionStateChange?: (
+    state: ConnectionState,
+    shown: ConnectionState,
+  ) => void
   // A paste that carries an image and no text goes here instead of the
   // terminal (the server has uploads); unset, every paste is text.
   onPasteImage?: (image: File) => void
@@ -147,10 +153,14 @@ interface Props {
 }
 
 // What the Reconnect button says, by why the stream is down
-const FAILED_TEXT: Record<'disconnected' | 'error' | 'evicted', MessageKey> = {
+const FAILED_TEXT: Record<
+  'disconnected' | 'error' | 'evicted' | 'exited',
+  MessageKey
+> = {
   disconnected: 'shell.connection.disconnected',
   error: 'shell.terminal.lost',
   evicted: 'shell.connection.evicted',
+  exited: 'shell.connection.disconnected',
 }
 
 // Foreground colours reach WCAG AA (4.5:1) on the terminal background of every
@@ -753,9 +763,10 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
     const socketRef = useRef(socket)
     socketRef.current = socket
 
+    const shownState = useConnectionGrace(socket.state, socket.stream)
     useEffect(() => {
-      onConnectionStateChange?.(socket.state)
-    }, [socket.state, onConnectionStateChange])
+      onConnectionStateChange?.(socket.state, shownState)
+    }, [socket.state, shownState, onConnectionStateChange])
 
     // One stable handle; getters read the latest refs.
     const handleRef = useRef<TerminalHandle | null>(null)
@@ -1213,8 +1224,7 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
       else unblockContextMenu(handleRef.current)
     }, [disableContextMenu])
 
-    const { state } = socket
-    const failed = isDown(state)
+    const failed = isDown(shownState)
     return (
       <div
         ref={scrollerRef}
@@ -1244,7 +1254,7 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
               className={`pointer-events-auto h-9 rounded-control border border-border bg-surface-raised px-3 text-sm text-fg shadow-lg hover:border-border-strong pointer-coarse:h-touch ${FOCUS_RING}`}
             >
               {t('shell.terminal.reconnect', {
-                reason: t(FAILED_TEXT[state as keyof typeof FAILED_TEXT]),
+                reason: t(FAILED_TEXT[shownState as keyof typeof FAILED_TEXT]),
               })}
             </button>
           </div>
