@@ -19,54 +19,55 @@ are in [session-tabs](session-tabs.md), the stream in [terminal-stream](terminal
 
 ## Where it is reached
 
-| Entry point                                        | Who                  | Note                                                                                                                    |
-| -------------------------------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `termote start --mux <tmux\|herdr\|zellij\|hc>`    | Machine owner        | Native server (`server/cli_start.go:99`)                                                                                |
-| `termote restart --mux <...>`                      | Machine owner        | Changes the saved backend without registering the service again (`server/cli_start.go:495`, `server/cli_start.go:1476`) |
-| `termote container up --mux <tmux\|herdr\|zellij>` | Machine owner        | Container server (`server/cli_container.go:109`)                                                                        |
-| `termote start --dry-run --json`                   | Desktop app, scripts | Prints `availableMuxes` (`server/cli_start.go:859-861`)                                                                 |
-| `TERMOTE_MUX` in the service environment           | Nobody (the service) | What `serve` reads; default `tmux` (`server/serve.go:178`)                                                              |
-| `caps` in `GET /api/mux/snapshot`                  | The PWA              | Which actions the backend allows (`server/mux.go:97-240`)                                                               |
-| `GET`/`PUT /api/mux/hc/layout-source`              | Full client          | herdr-core only: who keeps the layout (`server/hc_layout_source.go:105-142`)                                            |
+| Entry point                                        | Who                  | Note                                                                                                                     |
+| -------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `termote start --mux <tmux\|herdr\|zellij\|hc>`    | Machine owner        | Native server (`server/cli_start.go#cli.parseOptionArgs`)                                                                |
+| `termote restart --mux <...>`                      | Machine owner        | Changes the saved backend without registering the service again (`server/cli_start.go#cli.planStart`, `#cli.cmdRestart`) |
+| `termote container up --mux <tmux\|herdr\|zellij>` | Machine owner        | Container server (`server/cli_container.go#cli.parseContainerArgs`)                                                      |
+| `termote start --dry-run --json`                   | Desktop app, scripts | Prints `availableMuxes` (`server/cli_start.go#dryRunResult.AvailableMuxes`)                                              |
+| `TERMOTE_MUX` in the service environment           | Nobody (the service) | What `serve` reads; default `tmux` (`server/serve.go#newServeConfigFromEnv`)                                             |
+| `caps` in `GET /api/mux/snapshot`                  | The PWA              | Which actions the backend allows (`server/mux.go#Caps`)                                                                  |
+| `GET`/`PUT /api/mux/hc/layout-source`              | Full client          | herdr-core only: who keeps the layout (`server/hc_layout_source.go#registerHcLayoutSourceRoute`)                         |
 
 ## Behaviour
 
 ### Choosing the backend
 
 - When `--mux` is given, it is saved in the config; a later start without it keeps the saved one
-  (`server/cli_start.go:159-161`).
-- When no backend was ever chosen, start picks one (`server/cli_start.go:513-517`,
-  `server/cli_start.go:303-341`):
+  (`server/cli_start.go#mergeSaved`).
+- When no backend was ever chosen, start picks one (`server/cli_start.go#cli.planStart`,
+  `#cli.detectMux`):
   - Herdr running and tmux installed, at an interactive terminal: it asks which one.
   - Both, not interactive: tmux, with a hint to switch.
   - Only Herdr running: Herdr. Only tmux installed: tmux.
   - Neither: the first other backend whose check passes, else an error that names what to install.
-- Each backend has a check before it is accepted (`server/cli_start.go:423-454`): tmux or psmux on
-  `PATH`; `herdr` on `PATH`; `zellij` on `PATH` at 0.45.0 or later
-  (`server/mux_zellij_cmd.go:31`); a usable `hc` for herdr-core, 0.1.16 or later
-  (`server/hc_conn.go:28`).
+- Each backend has a check before it is accepted (`server/cli_start.go#cli.preflight`): tmux or
+  psmux on `PATH`; `herdr` on `PATH`; `zellij` on `PATH` at 0.45.0 or later
+  (`server/mux_zellij_cmd.go#zellijMinVersion`); a usable `hc` for herdr-core, 0.1.16 or later
+  (`server/hc_conn.go#hcMinVersion`).
 - `availableMuxes` lists the backends whose check passes on this OS
-  (`server/cli_start.go:288-301`).
+  (`server/cli_start.go#cli.availableMuxes`).
 - The service process builds the backend from `TERMOTE_MUX`; an unknown value stops it with
-  "unsupported TERMOTE_MUX" (`server/serve.go:497-528`).
+  "unsupported TERMOTE_MUX" (`server/serve.go#newMux`).
 
 ### Refusals
 
-| Condition                          | Outcome                                                                                                                                                                                                                                                                              |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--mux zellij` natively on Windows | Refused by start and restart, and by the service if the config says so: Zellij is offered natively on Linux and macOS only (`server/cli_start.go:279-286`, `server/cli_start.go:206-208`, `server/cli_start.go:1506-1508`, `server/serve.go:521-524`, `server/mux_zellij_cmd.go:58`) |
-| `--mux hc` in `container up`       | Refused: herdr-core has no auth of its own and belongs to this machine's user (`server/cli_container.go:192-199`); the server also refuses `hc` when it runs in a container (`server/serve.go:500-505`)                                                                              |
-| `--mux herdr --no-auth`            | Refused unless `--allow-herdr-no-auth` is also given (`server/cli_start.go:263-269`)                                                                                                                                                                                                 |
-| `--mux hc --no-auth`               | Refused unless `--allow-hc-no-auth` is also given (`server/cli_start.go:269-272`)                                                                                                                                                                                                    |
-| Any other value                    | "unknown --mux" (`server/cli_start.go:273-274`, `server/cli_container.go:197-198`)                                                                                                                                                                                                   |
+| Condition                          | Outcome                                                                                                                                                                                                                                                                    |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--mux zellij` natively on Windows | Refused by start and restart, and by the service if the config says so: Zellij is offered natively on Linux and macOS only (`server/cli_start.go#osMuxes`, `#cli.validateStart`, `#cli.cmdRestart`, `server/serve.go#newMux`, `server/mux_zellij_cmd.go#errZellijWindows`) |
+| `--mux hc` in `container up`       | Refused: herdr-core has no auth of its own and belongs to this machine's user (`server/cli_container.go#cli.mergeContainer`); the server also refuses `hc` when it runs in a container (`server/serve.go#newMux`)                                                          |
+| `--mux herdr --no-auth`            | Refused unless `--allow-herdr-no-auth` is also given (`server/cli_start.go#validateMux`)                                                                                                                                                                                   |
+| `--mux hc --no-auth`               | Refused unless `--allow-hc-no-auth` is also given (`server/cli_start.go#validateMux`)                                                                                                                                                                                      |
+| Any other value                    | "unknown --mux" (`server/cli_start.go#validateMux`, `server/cli_container.go#cli.mergeContainer`)                                                                                                                                                                          |
 
 Zellij in a container is accepted on any host, since the container runs Linux
-(`server/cli_start.go:258-262`).
+(`server/cli_start.go#validateMux`).
 
 ### What differs between backends
 
-The flags come from each backend (`server/mux_tmux.go:323-331`, `server/mux_herdr.go:163-172`,
-`server/mux_zellij.go:135-157`, `server/mux_hc_ops.go:50-66`):
+The flags come from each backend (`server/mux_tmux.go#tmuxMux.Caps`,
+`server/mux_herdr.go#herdrMux.Caps`, `server/mux_zellij.go#zellijMux.Caps`,
+`server/mux_hc_ops.go#hcMux.Caps`):
 
 | Behaviour                                           | tmux                                  | psmux (Windows) | Herdr                          | Zellij                 | herdr-core                                                            |
 | --------------------------------------------------- | ------------------------------------- | --------------- | ------------------------------ | ---------------------- | --------------------------------------------------------------------- |
@@ -82,92 +83,98 @@ The flags come from each backend (`server/mux_tmux.go:323-331`, `server/mux_herd
 | View-only stream                                    | tmux 3.2 or later                     | No              | Yes                            | Yes                    | Yes                                                                   |
 
 herdr-core's rename and move flags are on whenever Termote keeps its own layout (the default), and
-with herdr-app's layout once its document has been read (`server/mux_hc_ops.go:51-61`). The
-view-only stream row is each backend's `CanView`, which sets `ViewStream` for a view-only client
-and which the stream checks (`server/mux.go:583-586`, `server/stream.go:393-394`,
-`server/mux_tmux.go:357-364`, `:1861`, `server/herdr_stream.go:100`, `server/zellij_view.go:55-58`,
-`server/hc_stream.go:49`).
+with herdr-app's layout once its document has been read (`server/mux_hc_ops.go#hcMux.Caps`). The
+view-only stream row is each backend's `CanView`, which sets `ViewStream` for a view-only client and
+which the stream checks (`server/mux.go#registerMuxRoutes`, `server/stream.go#handleStream`,
+`server/mux_tmux.go#tmuxCanReorder`, `#tmuxServerFrom32`, `#tmuxMux.CanView`,
+`server/herdr_stream.go#herdrMux.CanView`, `server/zellij_view.go#zellijMux.CanView`,
+`server/hc_stream.go#hcMux.CanView`).
 
-Version gates: `server/mux_herdr.go:181-207`, `server/mux_herdr.go:1658-1662`,
-`server/mux_herdr_layout.go:12-16`, `server/mux_tmux.go:333-368` (pane names from tmux 3.0),
-`server/mux_zellij_layout.go:19-22`, `:50-52` (Zellij 0.45.1), used at
-`server/mux_zellij.go:139-145`; the flags are described in `server/mux.go:161-235`. Herdr on
-Windows names panes without the layout actions, on purpose (`pwa/src/App.tsx:677-679`).
+Version gates: `server/mux_herdr.go#herdrWorktreesMin`, `#herdrCanPaneMeta`,
+`server/mux_herdr_layout.go#herdrCanPaneLayout`, `server/mux_tmux.go#tmuxReorderMin` (pane names
+from tmux 3.0), `server/mux_zellij_layout.go#zellijPaneLayoutMin`, `#zellijCanPaneLayout` (Zellij
+0.45.1), used at `server/mux_zellij.go#zellijMux.Caps`; the flags are described in
+`server/mux.go#Caps`. Herdr on Windows names panes without the layout actions, on purpose
+(`pwa/src/App.tsx#paneRenameOn`).
 
 ### Agent status per backend
 
-Each pane's snapshot may carry the agent running in it and its status (`idle`, `working`,
-`blocked`, `done` or `unknown`); the PWA's badges and the overview read it
-(`server/mux.go:446-460`).
+Each pane's snapshot may carry the agent running in it and its status (`idle`, `working`, `blocked`,
+`done` or `unknown`); the PWA's badges and the overview read it (`server/mux.go#AgentInfo`).
 
 - **Herdr** reports `agent_status` itself; Termote subscribes to its changes and reports any value
-  Herdr does not document as `unknown` (`server/mux_herdr.go:46`, `:65-67`, `:229`).
+  Herdr does not document as `unknown` (`server/mux_herdr.go#herdrEventTypes`,
+  `#herdrAgentStatuses`, `#herdrMux.AgentSession`).
 - **herdr-core** reports each terminal's state, which Termote maps the same way; an idle or done
   agent reads as `done` until a person has looked at it, then `idle`. A blocked agent also carries
-  what it waits for (`server/mux_hc_model.go:282-300`).
+  what it waits for (`server/mux_hc_model.go#hcAgent`).
 - **tmux, Zellij** (and herdr-core terminals without a status) find the agent from the pane's
   process and its transcript, Claude Code and the other agents Termote reads
-  (`server/mux_tmux.go:1900-1918`, `server/mux_zellij_agent.go:42`, `server/mux_hc_agent.go:301`).
+  (`server/mux_tmux.go#lookupAgents`, `#lookupAgentsWith`,
+  `server/mux_zellij_agent.go#zellijMux.fillAgents`, `server/mux_hc_agent.go#hcMux.startingAgents`).
   How a transcript is found is in [chat-view](chat-view.md).
 
 ### Per-backend notes
 
 - **tmux**: Termote's own session (`main` unless `TMUX_SESSION` says otherwise,
-  `server/mux_tmux.go:29`) is created by the first snapshot when it is missing, and by a new tab
-  when that fails on the default session (`server/mux_tmux.go:462-466`, `:1172-1176`). Names and paths given to tmux
-  are escaped so tmux does not expand `#{...}` in them (`server/mux_tmux.go:65-79`).
-- **psmux**: before running psmux, Termote checks that every port psmux recorded is free or held
-  by the current user; otherwise psmux does not run, because another user could pose as the
-  session's server (`server/psmux_owner.go:1-20`, `server/mux_tmux.go:265-272`).
+  `server/mux_tmux.go#tmuxSession`) is created by the first snapshot when it is missing, and by a
+  new tab when that fails on the default session (`server/mux_tmux.go#ensureSession`,
+  `#tmuxMux.NewTab`). Names and paths given to tmux are escaped so tmux does not expand `#{...}` in
+  them (`server/mux_tmux.go#tmuxLiteral`).
+- **psmux**: before running psmux, Termote checks that every port psmux recorded is free or held by
+  the current user; otherwise psmux does not run, because another user could pose as the session's
+  server (`server/psmux_owner.go`, `server/mux_tmux.go#startTmuxTerminal`).
 - **Herdr**: reached on its socket, `HERDR_SOCKET_PATH` or `herdr.sock` in its config folder
-  (`server/herdr_socket_unix.go:15-20`), a named pipe on Windows
-  (`server/herdr_socket_windows.go:27`). A Unix socket served by another user (not this uid or
-  root) is refused (`server/herdr_socket_unix.go:33-58`). When Herdr is not running, Termote may
-  start `herdr server` itself: only when a full client opens the page, never in the first 15
-  seconds after it starts, never where starting is disabled (the container's entrypoint starts it),
-  and after a failure only after a delay of 30 s doubling to 10 minutes
-  (`server/herdr_autostart.go:17-30`, `:37-41`, `:43-46`, `:54-62`). Closing a workspace's
-  last tab may need Herdr's own confirmation (see [session-tabs](session-tabs.md)).
+  (`server/herdr_socket_unix.go#herdrSocketPath`), a named pipe on Windows
+  (`server/herdr_socket_windows.go#herdrSocketPath`). A Unix socket served by another user (not this
+  uid or root) is refused (`server/herdr_socket_unix.go#dialHerdr`). When Herdr is not running,
+  Termote may start `herdr server` itself: only when a full client opens the page, never in the
+  first 15 seconds after it starts, never where starting is disabled (the container's entrypoint
+  starts it), and after a failure only after a delay of 30 s doubling to 10 minutes
+  (`server/herdr_autostart.go#errHerdrStarting`, `#herdrStartBackoffMin`, `#herdrStartBackoffMax`,
+  `#herdrStartServer`, `#herdrStarter`). Closing a workspace's last tab may need Herdr's own
+  confirmation (see [session-tabs](session-tabs.md)).
 - **Zellij**: a new tab needs a client attached to that session, else the server answers 409
-  `no_client` (`server/mux_zellij.go:656-657`).
+  `no_client` (`server/mux_zellij.go#errZellijNoClient`).
 - **herdr-core**: only a full client's snapshot may start the core when it is not running
-  (`server/hc_autostart.go:224-232`). The layout (spaces, tabs, panes) is kept either by Termote
-  or by herdr-app; the choice is shared by every client of the core
-  (`server/hc_layout_source.go:105-142`, `server/mux_hc_ops.go:50-63`). Reading the choice is
-  refused to a view-only client; changing it needs the write role and a browser that may grant
-  (`server/hc_layout_source.go:107-141`).
+  (`server/hc_autostart.go#hcClient.get`). The layout (spaces, tabs, panes) is kept either by
+  Termote or by herdr-app; the choice is shared by every client of the core
+  (`server/hc_layout_source.go#registerHcLayoutSourceRoute`, `server/mux_hc_ops.go#hcMux.Caps`).
+  Reading the choice is refused to a view-only client; changing it needs the write role and a
+  browser that may grant (`server/hc_layout_source.go#registerHcLayoutSourceRoute`).
 
 ## Permissions
 
-| Role                | May                                                                                                                                         | May not                                                                                          |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Machine owner (CLI) | Choose and change the backend                                                                                                               | Run Zellij natively on Windows, or herdr-core in a container                                     |
-| Full client         | Use what the capability flags allow; switch herdr-core's layout source from a browser signed in here (`server/hc_layout_source.go:126-141`) | Change the backend from the PWA                                                                  |
-| View-only client    | See the capability flags                                                                                                                    | Any write; Places, pane naming and pane arranging are never set for it (`server/mux.go:576-597`) |
+| Role                | May                                                                                                                                                             | May not                                                                                                    |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Machine owner (CLI) | Choose and change the backend                                                                                                                                   | Run Zellij natively on Windows, or herdr-core in a container                                               |
+| Full client         | Use what the capability flags allow; switch herdr-core's layout source from a browser signed in here (`server/hc_layout_source.go#registerHcLayoutSourceRoute`) | Change the backend from the PWA                                                                            |
+| View-only client    | See the capability flags                                                                                                                                        | Any write; Places, pane naming and pane arranging are never set for it (`server/mux.go#registerMuxRoutes`) |
 
 ## Validation and messages
 
-| Rule                     | Where                         | Message                                         |
-| ------------------------ | ----------------------------- | ----------------------------------------------- |
-| Zellij on Windows        | `server/mux_zellij_cmd.go:58` | `errZellijWindows`                              |
-| hc in a container        | `server/cli_container.go:196` | "--mux hc is not available in a container; ..." |
-| No backend installed     | `server/cli_start.go:338-341` | Error naming what to install, per OS            |
-| Action the backend lacks | `server/mux.go:830-831`       | 501                                             |
+| Rule                     | Where                                        | Message                                         |
+| ------------------------ | -------------------------------------------- | ----------------------------------------------- |
+| Zellij on Windows        | `server/mux_zellij_cmd.go#errZellijWindows`  | `errZellijWindows`                              |
+| hc in a container        | `server/cli_container.go#cli.mergeContainer` | "--mux hc is not available in a container; ..." |
+| No backend installed     | `server/cli_start.go#cli.detectMux`          | Error naming what to install, per OS            |
+| Action the backend lacks | `server/mux.go#muxError`                     | 501                                             |
 
 ## Data touched
 
-The chosen backend is the `mux` field of the saved config (`server/cli_start.go:847`). Nothing
-else is stored by this feature.
+The chosen backend is the `mux` field of the saved config (`server/cli_start.go#dryRunResult.Mux`).
+Nothing else is stored by this feature.
 
 ## Known limits
 
 - One server runs one backend; switching needs a restart with another `--mux`
-  (`server/serve.go:497-528`).
-- Several capabilities depend on the backend's version, read at run time (tmux's retried after
-  30 s, `server/mux_tmux.go:338-348`; Herdr's, `server/mux_herdr.go:164`), so an upgrade of the
-  backend can change what the PWA offers without a Termote change.
+  (`server/serve.go#newMux`).
+- Several capabilities depend on the backend's version, read at run time (tmux's retried after 30 s,
+  `server/mux_tmux.go#tmuxVersionRetry`, `#tmuxVersion`; Herdr's,
+  `server/mux_herdr.go#herdrMux.Caps`), so an upgrade of the backend can change what the PWA offers
+  without a Termote change.
 - The `ViewStream` comment in the capabilities names only Herdr and tmux 3.2 or later
-  (`server/mux.go:236-240`); it is out of date, since Zellij and herdr-core attach view-only
+  (`server/mux.go#Caps.ViewStream`); it is out of date, since Zellij and herdr-core attach view-only
   clients too (see the table above).
 
 ## Open questions
