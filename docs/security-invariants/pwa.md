@@ -205,16 +205,18 @@ Part of the [security invariants](README.md): notifications, settings proposals,
   The server writes the time, version and pid itself. The PWA records a focused field's kind (`input:<type>`,
   `textarea`, `terminal`, `editable`), never its value, and no page text on purpose; the one free text is an error's
   or a rejection's message (at most 300 characters, from the engine or the code that threw), with the query and
-  fragment of every URL in it, with a scheme or protocol-relative (`//host`), taken out (`messageOf`). A script's URL loses its query and fragment too, and a CSP
+  fragment of every URL in it, with a scheme or protocol-relative (`//host`), taken out (`messageOf`, which reads only the message's first 2000 characters, so a long one cannot keep the page busy). A script's URL loses its query and fragment too, and a CSP
   report gives its directive and the blocked URL's origin only. The
   file is opened for each write with mode 0600 and closed again (`termote logs clean` can empty it at any time); at
   2 MB it moves to `client-debug.log.1`, replacing the older one (a move that fails, as while a reader holds the
   file on Windows, copies it there and empties it instead; when that fails too, the write fails and nothing goes in,
   so the file never passes the cap), and lines older than 7 days (or without a time) are dropped at the first write
-  after a start and then at most once an hour, and by `termote logs client` before it prints. Each write,
-  `termote logs client` and `termote logs clean` hold `client-debug.log.lock` (`lockStateFile`), so none moves,
-  prunes or empties a file between another's read and its write; a file larger than twice the cap is
-  removed; a temporary file whose move fails is removed. A write that fails is logged and answered 500 `ui_debug_write_failed`, with no OS text. Another Termote
+  after a start and then at most once an hour, and by `termote logs client` before it prints (when that fails it warns and leaves them out of what it
+  prints). Each write, `termote logs client` and `termote logs clean` hold `client-debug.log.lock`
+  (`lockStateFile`), so none moves, prunes or empties a file between another's read and its write; the two
+  commands release it before they print, so output that stalls never holds up a write; a file larger than twice the cap is
+  removed; a temporary file whose move fails is removed. A write that fails part way is cut back to the size before it (so the PWA's resend neither repeats a line nor
+  joins a cut one; a cut that fails is logged), logged and answered 500 `ui_debug_write_failed`, with no OS text. Another Termote
   never reaches the route: it is not in the machine proxy's allowlist, and the bridge refuses `/api/mux/debug`
   (`machineForbidden`), so this log holds only this server's own devices. The PWA sends to this server
   (`LOCAL_API`) whatever machine is open, keeps the mode in `localStorage` for 2 hours from the last turn-on (a time
