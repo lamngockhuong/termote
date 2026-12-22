@@ -107,10 +107,10 @@ export default {
   'dialogs.notify.jobMerged': 'Đã merge mọi pull request',
   'dialogs.notify.jobPRReview': 'Pull request có review mới',
   'dialogs.notify.jobDispatchFailed':
-    'Termote không khởi động được agent của việc',
+    'Termote không khởi động được agent của một việc',
   'dialogs.notify.jobOther': 'Một việc trong kế hoạch cần bạn xem',
   'dialogs.notify.scheduleMissed': 'Một lượt theo lịch chưa chạy',
   'dialogs.notify.scheduleSkipped':
-    'Đã bỏ một lượt theo lịch: lượt trước chưa xong',
+    'Đã bỏ qua một lượt theo lịch vì lượt trước chưa xong',
   'dialogs.notify.scheduleProposed': 'Agent đề xuất một lịch',
 } satisfies Translation<typeof en>
