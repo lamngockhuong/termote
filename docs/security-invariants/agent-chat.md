@@ -505,8 +505,10 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   read
 - **Startup trust dialogs** (`POST /api/mux/panes/{id}/agent/answer` on a `trust` card): three dialogs
   an agent opens as it starts are answerable: Claude Code's folder trust (`claudeTrustDialog`, header
-  `Accessing workspace:`, its two unnumbered options `No, exit` and `Yes, I trust this folder` (in a folder of a
-  repository, 2.1.341: `Yes, I trust this folder and its repository`) as the last rows before the
+  one of `claudeTrustTitles`: `Accessing workspace:` up to 2.1.341, from 2.1.355 `Trust this folder?` or, in a
+  folder of a repository below its root, `Trust this repository?`; its two unnumbered options `No, exit` and
+  `Yes, I trust this folder` (in a folder of a repository, 2.1.341: `Yes, I trust this folder and its repository`,
+  2.1.355: `Yes, I trust this repository`; `server/testdata/claude/screens/2.1.355-trust-*.txt`) as the last rows before the
   `Enter to confirm · Esc to cancel` footer, from 2.1.341 in lower case (`isLowerFooter`: hints alone joined by
   middle dots, the last `esc to cancel`), one under
   `❯`), and two of Codex 0.172.0 (`findCodexTrustDialog`, `codexTrustForms`; the title first of the indented rows

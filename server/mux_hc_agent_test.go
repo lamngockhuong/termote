@@ -237,6 +237,7 @@ func TestHcAgentStartStateTrustDialog(t *testing.T) {
 	}{
 		{"trust dialog", "claude", "claude", trust, startBlocked},
 		{"trust dialog 2.1.341", "claude", "claude", fixtureScreen(t, "2.1.341-trust-folder"), startBlocked},
+		{"trust dialog 2.1.355", "claude", "claude", fixtureScreen(t, "2.1.355-trust-folder"), startBlocked},
 		// Bypass Permissions mode, never accepted: the user answers it.
 		{"bypass dialog 2.1.346", "claude", "claude", fixtureScreen(t, "2.1.346-bypass-80"), startBlocked},
 		{"codex folder access", "codex", "codex", codexCapture(t, "0.172.0-folder-access"), startBlocked},

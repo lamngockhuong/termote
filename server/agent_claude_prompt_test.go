@@ -26,6 +26,12 @@ import (
 // "2.1.346-bypass-*" are the dialog of Claude Code 2.1.346 started with
 // --dangerously-skip-permissions, in tmux (capture-pane -p), 120, 80 and 50
 // columns wide.
+// "2.1.355-*" come from Claude Code 2.1.355 in tmux 3.6 (capture-pane -p -e,
+// 100x30, TERM=tmux-256color), paths sanitised: "-trust-*" in folders it never
+// trusted, "-light" with the theme light ("-light-ansi": light-ansi), which
+// draws in grey what the dark themes draw faint. "2.1.355-idle-suggestion-light"
+// is its after-turn screen with the box row a user's tmux capture showed for a
+// suggestion (lamngockhuong/termote#1492), as no recording session got one.
 func readScreen(t *testing.T, name string) agentScreen {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("testdata", "claude", "screens", name+".txt"))
@@ -300,6 +306,11 @@ func TestReadClaudeScreenDialogs(t *testing.T) {
 		{"2.1.341-trust-folder", "trust", "Accessing workspace:", "1. No, exit | 2. Yes, I trust this folder", `C:\work\demo`},
 		// In a folder of a repository: trusting takes the whole repository.
 		{"2.1.341-trust-repository", "trust", "Accessing workspace:", "1. No, exit | 2. Yes, I trust this folder and its repository", "This folder is part of the repository at:"},
+		// 2.1.355 heads it "Trust this folder?", in a folder of a repository
+		// "Trust this repository?", with options of its own.
+		{"2.1.355-trust-folder", "trust", "Trust this folder?", "1. No, exit | 2. Yes, I trust this folder", "/home/user/demo"},
+		{"2.1.355-trust-folder-pointer-2", "trust", "Trust this folder?", "1. No, exit | 2. Yes, I trust this folder", "Files here can run code without asking."},
+		{"2.1.355-trust-repository", "trust", "Trust this repository?", "1. No, exit | 2. Yes, I trust this repository", "/home/user/demo"},
 		// Bypass Permissions mode, never accepted: a trust card too, its
 		// title wrapped in a narrow pane.
 		{"2.1.346-bypass-120", "trust", claudeBypassTitle, "1. No, exit | 2. Yes, I accept", "By proceeding, you accept all responsibility"},

@@ -907,13 +907,16 @@ func menuStopsAsking(label string) bool {
 	return false
 }
 
-// claudeTrustOptions are the options of the dialog Claude Code (2.1.286 to
-// 2.1.341) opens in a folder it was never trusted in, unnumbered, the second
+// claudeTrustOptions are the options of the dialog Claude Code (2.1.286 and
+// later) opens in a folder it was never trusted in, unnumbered, the second
 // trusting the folder, or in a folder of a repository (2.1.341) the whole
-// repository; claudeTrustTitle heads it.
-var claudeTrustOptions = [...][]string{{"No, exit"}, {"Yes, I trust this folder", "Yes, I trust this folder and its repository"}}
+// repository (2.1.355: "Yes, I trust this repository"); one of
+// claudeTrustTitles heads it: "Accessing workspace:" up to 2.1.341, from
+// 2.1.355 "Trust this folder?" or, in a folder of a repository other than
+// its root, "Trust this repository?".
+var claudeTrustOptions = [...][]string{{"No, exit"}, {"Yes, I trust this folder", "Yes, I trust this folder and its repository", "Yes, I trust this repository"}}
 
-const claudeTrustTitle = "Accessing workspace:"
+var claudeTrustTitles = []string{"Accessing workspace:", "Trust this folder?", "Trust this repository?"}
 
 // claudeTrustDialog reads that dialog from the rows between its top edge and
 // its footer: the title first, the two options last, in that order, one under
@@ -947,7 +950,7 @@ func claudeTrustDialog(region []screenLine) *AgentPrompt {
 			head = append(head, t)
 		}
 	}
-	if p.pointer == 0 || len(head) == 0 || head[0] != claudeTrustTitle {
+	if p.pointer == 0 || len(head) == 0 || !slices.Contains(claudeTrustTitles, head[0]) {
 		return nil
 	}
 	p.Title = head[0]
