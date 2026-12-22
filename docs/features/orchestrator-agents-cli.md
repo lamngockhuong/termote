@@ -109,6 +109,11 @@ page that shows all of it in [agent-overview.md](agent-overview.md).
   `server/cli_agents_wait_multi.go#agentsExitOffline`).
 - It always prints a `next:` line naming each pane left with its own mark
   (`server/cli_agents.go#cli.waitNext`).
+- While nothing it waits on changes, the server holds its request, for up to 20 seconds, and reads the
+  panes every 2 seconds once for all the waits; it polls again as soon as something may have changed
+  (`server/cli_agents_wait_hold.go#cli.waitNextPoll`, `#agentsHoldMost`,
+  `server/agent_activity_hold.go#agentAPI.handleActivityHold`). It polls every 2 seconds a machine, an
+  older server, and a server that already holds 32 waits (`server/agent_activity_hold.go#activityHoldsMost`).
 
 ### answer
 

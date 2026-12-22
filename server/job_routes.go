@@ -1108,7 +1108,7 @@ func (a *agentAPI) listJobs(w http.ResponseWriter, r *http.Request) {
 		}
 		shown = append(shown, j)
 	}
-	lives := a.jobLives(snap, shown)
+	lives := a.jobLives(snap, shown, true)
 	var full []jobView
 	var brief []jobBrief
 	for i, j := range shown {
@@ -1253,8 +1253,8 @@ func (a *agentAPI) jobViewOf(f jobFile, j job, live jobLive) jobView {
 // jobLives is what each of list's agents does in snap, read side by side
 // (overviewParallel at once): each read may wait on the backend for the
 // pane's session and screen, and one after another they add up past a
-// client's wait when the backend is slow.
-func (a *agentAPI) jobLives(snap Snapshot, list []job) []jobLive {
+// client's wait when the backend is slow. Without branch, as jobLiveRead.
+func (a *agentAPI) jobLives(snap Snapshot, list []job, branch bool) []jobLive {
 	lives := make([]jobLive, len(list))
 	sem := make(chan struct{}, overviewParallel)
 	var wg sync.WaitGroup
@@ -1264,7 +1264,7 @@ func (a *agentAPI) jobLives(snap Snapshot, list []job) []jobLive {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			lives[i] = a.jobLiveIn(snap, list[i])
+			lives[i] = a.jobLiveRead(snap, list[i], branch)
 		}()
 	}
 	wg.Wait()
@@ -1274,6 +1274,12 @@ func (a *agentAPI) jobLives(snap Snapshot, list []job) []jobLive {
 // jobLiveIn is what j's agent does in snap, the tracker's last snapshot
 // (no backend read but the agent lookup, which is cached).
 func (a *agentAPI) jobLiveIn(snap Snapshot, j job) jobLive {
+	return a.jobLiveRead(snap, j, true)
+}
+
+// jobLiveRead is jobLiveIn; without branch it leaves the branch out and
+// queues no git read for it.
+func (a *agentAPI) jobLiveRead(snap Snapshot, j job, branch bool) jobLive {
 	if j.Agent == nil {
 		return jobLive{}
 	}
@@ -1292,7 +1298,7 @@ func (a *agentAPI) jobLiveIn(snap Snapshot, j job) jobLive {
 	}
 	live.PaneID, live.Ref, live.Dir = p.pane.ID, p.ref(), p.cwd()
 	live.OutsideWorktree = j.Worktree != nil && live.Dir != "" && !dirInTree(j.Worktree.Dir, live.Dir)
-	if f := a.files; f != nil && f.dirs != nil && a.m.Caps().Files {
+	if f := a.files; branch && f != nil && f.dirs != nil && a.m.Caps().Files {
 		// Queues a read in the background when there is none yet, one git
 		// status at a time, as the overview does.
 		if c, ok := a.changes.lookup(f, p.key(), p.pane.ID); ok && c.status && !c.failed {

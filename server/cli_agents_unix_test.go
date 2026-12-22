@@ -171,6 +171,10 @@ func startAgentsServerWith(t *testing.T, tc *testCLI, dir string, m Mux, edit fu
 		t.Fatal(err)
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
+	// A held wait looks again as often as the tests' waits poll.
+	follow := activityFollowEvery
+	activityFollowEvery = 20 * time.Millisecond
+	t.Cleanup(func() { activityFollowEvery = follow })
 	cfg := testConfig(t)
 	cfg.LocalSocketDir = dir
 	cfg.JobsDir = filepath.Join(dir, "jobs")

@@ -351,6 +351,7 @@ fetched then. A view-only device and a page whose caps are not in yet never keep
 GET    /api/mux/snapshot          → {apiVersion, backend, caps, serverNow, groups:[{id,name,worktree?:{linked,branch?},meta?,tabs:[{id,key,name,active,processes?,panes:[{id,active,title,name?,agent?:{name,status,since?,sinceFirstSeen?},process?,meta?:[{key,value}]}]}]}]}   (meta: Herdr, not to a view-only client)
 GET    /api/mux/overview[?pane=]  → {serverNow, panes:[{paneId,key,lastText?,lastTs?,branch?,changed?,changedTruncated?,usage?:{contextTokens,model?,contextWindow?,contextPercent?,exact},accountKey?,unavailable?:["transcript"|"changes"],cursor?}], accounts?:[{key,agent:"codex"|"claude",plan?,email?,state?,source?,windows:[{usedPercent,windowMinutes,resetsAt?,kind?,model?,label?}],updatedAt?}]}
 GET    /api/mux/activity?after=   → {events:[{seq,ts,key,groupId,tabId,paneId,agent,from,to}], latest, oldest, reset?, serverNow} | 400 invalid_after
+GET    /api/mux/activity/hold?mark=&ms=[&pane=]...[&jobs=1][&job=]... → {mark} once it is another mark or ms passed   (CLI local socket only, else 404)
 GET    /api/mux/panes/{id}/agent/subagents → {nodes:[{id,type,description?,status:running|done|stopped|error,statusGuessed?,startTs?,endTs?,lastTool?,tokens?,depth,children}], truncated?} | 404
 POST   /api/mux/tabs               body: {groupId, name}       → {ok, id}
 PATCH  /api/mux/tabs/{id}          body: {name, key?}          → {ok} | 409 changed
@@ -1625,8 +1626,10 @@ It is fed only by the snapshot reads that already run: the snapshot route, a str
 attaching and the push watcher's tick; besides those, a dialog answered through
 `agent/answer` moves its pane from `blocked` to `working`, so the next read that still shows
 it blocked (the next question of the same dialog, another tab) records a new dialog that
-`termote agents wait` reports. With no page open and no push subscription nothing
-is recorded, and a restart starts over: every agent is then first seen (`sinceFirstSeen`,
+`termote agents wait` reports. While such a wait runs, its request to `/api/mux/activity/hold` is
+held until something it waits on may have changed, and one loop reads the snapshot every 2 s for all of
+them (`server/agent_activity_hold.go`). With no page open, no push subscription and no such wait
+nothing is recorded, and a restart starts over: every agent is then first seen (`sinceFirstSeen`,
 shown as "≥"). Each read takes a generation before it starts; one finishing after a newer one
 changes nothing. The snapshot carries each agent's `since` and the server's `serverNow`, from
 which the PWA keeps its clock offset (`useLocalSessions().clockOffset`), so two devices show

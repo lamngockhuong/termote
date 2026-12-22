@@ -1077,6 +1077,8 @@ func runServer(ctx context.Context, cfg serveConfig, m Mux, ln net.Listener) err
 	// A feed reader's request never ends by itself: ended when shutdown
 	// starts, it does not hold Shutdown for its whole budget.
 	srv.RegisterOnShutdown(agent.desktopFeed.close)
+	// A wait held for the CLI likewise: it polls until a server answers.
+	srv.RegisterOnShutdown(agent.holds.close)
 	// A question held for the hook is let go: Claude Code's own dialog stays.
 	srv.RegisterOnShutdown(agent.claudeHook.closeAll)
 	errCh := make(chan error, 1)

@@ -269,6 +269,17 @@ func (s *claudeHookStore) current(pane, session string) *claudeHeld {
 	return nil
 }
 
+// currentState is the state of pane's current request, "" when none is held.
+func (s *claudeHookStore) currentState(pane, session string) string {
+	h := s.current(pane, session)
+	if h == nil {
+		return ""
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return h.state()
+}
+
 // byID is the request id of pane, if still held.
 func (s *claudeHookStore) byID(pane, id string) *claudeHeld {
 	s.mu.Lock()

@@ -1,0 +1,191 @@
+package main
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"io"
+	"net/http"
+	"slices"
+	"strconv"
+	"sync"
+	"time"
+)
+
+// termote agents wait reads the snapshot, the activity and the jobs again
+// at every poll. Between two polls it asks this route to hold the request
+// until something it waits on may have changed, so a wait on agents that
+// work for minutes polls only every activityHoldMost, and any number of
+// waits share the follower's one read of the backend (activityFollower).
+//
+// The route decides nothing: it answers a mark, which names what the wait's
+// own reads would show, and holds a request carrying the mark while that
+// stays the same. The CLI takes each mark before the poll that follows it,
+// so a change that poll missed makes the next request answer at once.
+
+const (
+	activityHoldRoute = "/api/mux/activity/hold"
+	// activityHoldMost is the longest a request is held, well under
+	// requestReadTimeout, past which net/http would cancel it.
+	activityHoldMost = 25 * time.Second
+	// activityHoldsMost requests are held at once; past it a wait polls.
+	activityHoldsMost = 32
+	// activityHoldNames panes and jobs may be named by one request.
+	activityHoldNames = 64
+)
+
+// activityHolds is what the held requests share.
+type activityHolds struct {
+	// boot names this run of the server in every mark: the activity's
+	// numbers start again with each.
+	boot string
+	once sync.Once
+	// done is closed when the server starts shutting down, so no held
+	// request keeps it waiting.
+	done chan struct{}
+}
+
+func newActivityHolds() *activityHolds {
+	return &activityHolds{boot: rand.Text(), done: make(chan struct{})}
+}
+
+func (h *activityHolds) close() { h.once.Do(func() { close(h.done) }) }
+
+// activityHoldAnswer answers the route: the mark of what the wait would
+// read now.
+type activityHoldAnswer struct {
+	Mark string `json:"mark"`
+}
+
+// handleActivityHold answers GET /api/mux/activity/hold?mark=&ms=&pane=...
+// &jobs=1&job=...: at once when the mark is no longer the one given (or
+// none was), else once it changes, a read of the backend fails, or ms
+// passed. On the CLI's local socket only.
+func (a *agentAPI) handleActivityHold(w http.ResponseWriter, r *http.Request) {
+	if !isLocalSocket(r.Context()) {
+		jsonError(w, "not found", http.StatusNotFound)
+		return
+	}
+	if !requireMethod(w, r, http.MethodGet) {
+		return
+	}
+	q := r.URL.Query()
+	ms, err := strconv.Atoi(q.Get("ms"))
+	if err != nil || ms < 0 || len(q["pane"])+len(q["job"]) > activityHoldNames {
+		jsonError(w, "ms must be a non-negative integer, with at most "+strconv.Itoa(activityHoldNames)+" panes and jobs", http.StatusBadRequest)
+		return
+	}
+	read := func() string { return a.holdMark(q["pane"], q.Get("jobs") == "1", q["job"]) }
+	given := q.Get("mark")
+	mark := read()
+	if given == "" || mark != given {
+		jsonOK(w, activityHoldAnswer{mark})
+		return
+	}
+	release, ok := a.follower.hold(activityHoldsMost)
+	if !ok {
+		jsonError(w, "too many held waits", http.StatusTooManyRequests)
+		return
+	}
+	defer release()
+	timer := time.NewTimer(min(time.Duration(ms)*time.Millisecond, activityHoldMost))
+	defer timer.Stop()
+	for {
+		// Taken before the mark is read: a read of the backend in between
+		// is looked at in the next turn.
+		next := a.follower.next()
+		if mark = read(); mark != given {
+			break
+		}
+		select {
+		case <-r.Context().Done():
+			return
+		case <-a.holds.done:
+			jsonErrorCode(w, errShuttingDown.code, errShuttingDown.msg, errShuttingDown.status)
+			return
+		case <-timer.C:
+			jsonOK(w, activityHoldAnswer{mark})
+			return
+		case <-next:
+		}
+		// What the read would have shown is unknown: the wait's own reads
+		// tell it, and they may start a backend that this one does not.
+		if a.follower.lastFailed() {
+			break
+		}
+	}
+	jsonOK(w, activityHoldAnswer{mark})
+}
+
+// holdMark names everything a wait's poll decides from: the activity, every
+// pane's agent and status, for each Claude Code pane of panes the background
+// work its screen names, and with jobs the ledger (its questions included)
+// and what the agent of each of ids does.
+func (a *agentAPI) holdMark(panes []string, jobs bool, ids []string) string {
+	h := sha256.New()
+	fmt.Fprintf(h, "%s %d\n", a.holds.boot, a.activity.latest())
+	snap, _ := a.activity.lastSnapshot()
+	for _, p := range snapshotPanes(snap) {
+		ag := p.pane.Agent
+		if ag == nil {
+			continue
+		}
+		fmt.Fprintf(h, "%q %q %q %q\n", p.key(), p.pane.ID, ag.Name, ag.Status)
+		if ag.Name == "claude" && slices.Contains(panes, p.pane.ID) {
+			fmt.Fprintf(h, "background %q\n", a.screenBackground(p.pane.ID, false))
+		}
+	}
+	if jobs && a.jobs != nil {
+		a.holdJobs(h, snap, ids)
+	}
+	return hex.EncodeToString(h.Sum(nil)[:16])
+}
+
+// holdJobs writes to h the ledger's mark and, for each unfinished job of
+// ids, what wait --job decides from (jobEnds, jobsAllIdle). What moves while
+// nothing it would report does is left out: the last entry of an agent that
+// is not blocked.
+func (a *agentAPI) holdJobs(h io.Writer, snap Snapshot, ids []string) {
+	list, ledger := a.jobs.jobsNamed(ids)
+	fmt.Fprintf(h, "jobs %s %q\n", ledger, ids)
+	list = slices.DeleteFunc(list, func(j job) bool { return jobFinished(j.State) })
+	for i, l := range a.jobLives(snap, list, false) {
+		fmt.Fprintf(h, "%q %q %q %t %q\n", list[i].ID, l.PaneID, l.Status, l.Unread, l.Background)
+		if l.Status == "blocked" {
+			fmt.Fprintf(h, "dialog %q %q\n", l.EntryTS, a.dialogMark(l.PaneID))
+		}
+	}
+}
+
+// dialogMark names the dialog the agent/prompt route would show for a
+// blocked pane, without making a card of it (no prompt id is issued).
+func (a *agentAPI) dialogMark(paneID string) string {
+	wr, ok := a.m.(agentWriter)
+	if !ok {
+		return ""
+	}
+	s, err := a.session(paneID)
+	if err != nil {
+		return "unread"
+	}
+	if s.Agent == "opencode" {
+		read, err := readOpencodePrompt(s)
+		if err != nil {
+			return "unread"
+		}
+		return read.sig
+	}
+	screen, err := a.captureScreen(wr, paneID, s)
+	if err != nil {
+		return "unread"
+	}
+	mark := ""
+	if p := readAgentScreen(s.Agent, screen).prompt; p != nil {
+		mark = reportedSig(*p)
+	}
+	if s.Agent == "claude" {
+		mark += "|" + a.claudeHook.currentState(paneID, s.ID) + "|" + strconv.FormatBool(a.claudeHook.justDecided(paneID))
+	}
+	return mark
+}

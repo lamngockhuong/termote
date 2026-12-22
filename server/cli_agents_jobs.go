@@ -1295,6 +1295,11 @@ func (c *cli) waitJobs(port int, w jobWait, timeout time.Duration) error {
 	var lastOpen []string
 	lastIDs := w.ids
 	busyAt := start
+	// busy: the last poll saw a job's agent busy; what: what it read, for
+	// the server to hold the pause on.
+	var hold waitHold
+	busy := false
+	what := url.Values{}
 	for {
 		list, err := c.jobsGet(port, true)
 		if err != nil {
@@ -1323,6 +1328,8 @@ func (c *cli) waitJobs(port int, w jobWait, timeout time.Duration) error {
 				return c.jobsEnded(port, list, ids, ends, rest, w)
 			}
 			last, lastIDs, lastOpen = list, rest, open
+			what = url.Values{"jobs": {"1"}, "job": ids}
+			busy = len(rest) > 0 && !jobsAllIdle(list, rest)
 			switch {
 			case len(rest) == 0:
 				// wait --mine only: no job, or none whose agent can end a
@@ -1332,7 +1339,7 @@ func (c *cli) waitJobs(port int, w jobWait, timeout time.Duration) error {
 					c.openAsksLine(open)
 					return err
 				}
-			case !jobsAllIdle(list, rest):
+			case busy:
 				// An agent given work a moment ago may not have started
 				// yet: as wait does for panes, idle ends the wait only
 				// after the grace, or at the timeout.
@@ -1349,10 +1356,19 @@ func (c *cli) waitJobs(port int, w jobWait, timeout time.Duration) error {
 			c.openAsksLine(lastOpen)
 			return &exitError{code: agentsExitTimeout}
 		}
-		if !c.waitPause() {
+		// The next poll is no later than the end of the grace, which only a
+		// poll can tell.
+		until := deadline
+		if idleAt := busyAt.Add(agentsWaitGrace); !busy && idleAt.After(time.Now()) && idleAt.Before(until) {
+			until = idleAt
+		}
+		if !c.waitNextPoll(port, &hold, failures == 0, until, what) {
 			// Another part of a wait over several machines ended it.
 			c.waitCtl.nextJobs(lastIDs, w.mine())
 			return errWaitStopped
+		}
+		if busy {
+			busyAt = busyUntil(busyAt)
 		}
 	}
 }

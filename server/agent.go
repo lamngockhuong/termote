@@ -522,6 +522,9 @@ type agentAPI struct {
 	// follower reads the snapshot while an agent given a message or just
 	// started works, so its turn is in the activity ring.
 	follower *activityFollower
+	// holds are the requests of termote agents wait the server holds until
+	// something they wait on changes.
+	holds *activityHolds
 	// nester nests linked worktrees by git in the snapshot (tmux, Zellij,
 	// herdr-core); nil leaves the snapshot as the backend gives it.
 	nester *gitNester
@@ -711,6 +714,7 @@ func newAgentAPI(m Mux) *agentAPI {
 		claudeHook:     newClaudeHookStore(),
 	}
 	a.follower = newActivityFollower(a.activity, m)
+	a.holds = newActivityHolds()
 	a.activity.screens = a.menuBlocked
 	return a
 }

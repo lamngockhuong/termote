@@ -12,8 +12,9 @@ import (
 // when that status began, and keeps the last status changes in a ring. It is
 // fed by the snapshot reads that already run (the snapshot route, a stream
 // attaching, the push watcher's tick, the follower of an agent just given
-// a message or started), never by a read of its own: with no page open, no
-// push subscription and no agent followed, nothing is recorded. The one
+// a message or started, which also reads for a held wait), never by a read of
+// its own: with no page open, no push subscription, no agent followed and no
+// wait held, nothing is recorded. The one
 // change it records without a read is an answered dialog (leftDialog).
 
 // activityRingLen status changes are kept; past it the oldest goes.
@@ -482,6 +483,13 @@ func (t *activityTracker) eventsAfter(after uint64, hasAfter bool) activityPage 
 		}
 	}
 	return page
+}
+
+// latest is the seq of the newest event.
+func (t *activityTracker) latest() uint64 {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.seq
 }
 
 // lastSnapshot is the newest snapshot observed, with its since and server

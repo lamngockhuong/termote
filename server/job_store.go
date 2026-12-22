@@ -416,6 +416,21 @@ func (s *jobStore) jobs() ([]job, bool) {
 	return out, s.readOnly
 }
 
+// jobsNamed returns copies of the jobs of ids there are, and what names the
+// ledger's content as a whole (its jobs and its questions): the file's time
+// and size, which every write changes.
+func (s *jobStore) jobsNamed(ids []string) (list []job, mark string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.maybeReloadLocked()
+	for _, j := range s.list {
+		if slices.Contains(ids, j.ID) {
+			list = append(list, j.clone())
+		}
+	}
+	return list, fmt.Sprintf("%d/%d", s.modTime.UnixNano(), s.size)
+}
+
 // job returns the job with id, as the file holds it now.
 func (s *jobStore) job(id string) (job, bool) {
 	list, _ := s.jobs()
