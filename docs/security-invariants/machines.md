@@ -36,8 +36,9 @@ Part of the [security invariants](README.md): other Termote servers reached over
   be written. `isCLI` is false for `authMachine`. On the bridge, sign-in and sign-out
   (`/login`, `/pair`, `/login/link`, `/api/mux/logout`), `login-links`, `devices*`, `signins*`, `push*`,
   `settings*`, anything under `dispatch/` (turning Automation off by the machine's own CLI; `dispatch` itself is
-  reached, and its handler takes a change only for `canGrant`, Job dispatcher in agents.md),
-  `schedules*`, `schedule-preview` and `schedule-proposals*` (the machine's schedules, Schedules in agents.md)
+  reached, and its handler takes a change only for `canGrant`, Job dispatcher in agents.md;
+  `schedules*`, `schedule-preview`, `schedule-proposals*` and `pr-triggers*` are reached too, and their handlers
+  decide by role and origin, the table under Schedules in agents.md)
   and `worktree-setup/proposal*` (an agent's proposal is for the machine's own browsers; the
   setup itself and its logs are a full client's), `debug*` (the UI debug log of the machine's own devices, UI debug
   mode in pwa.md) answer 403 `machine_forbidden` before any handler,
@@ -71,7 +72,8 @@ Part of the [security invariants](README.md): other Termote servers reached over
   is 403 `socket_only`, and an answer to one, or its dismissal, is taken from a browser origin only (403
   `ask_browser_only` otherwise, see Orchestrator asks); a snapshot read over the
   bridge carries `caps.bridgeRuns` true (on no other connection: the PWA offers Approve and Automation on a machine
-  only then, and asks to update it otherwise, `TestSnapshotBridgeRuns`), no `settingsProposal` and
+  only then, and asks to update it otherwise, `TestSnapshotBridgeRuns`) and `caps.bridgeSchedules` true (the same
+  for its schedules and pull request triggers), no `settingsProposal` and
   `caps.settingsProposals` false, so a machine's settings
   proposal never reaches a browser open on it through another Termote. `hostGuard` takes
   `termote.local-socket` on the bridge as on the CLI's socket; audit `ip=machine by=machine`. A
@@ -231,7 +233,11 @@ Part of the [security invariants](README.md): other Termote servers reached over
   `health`, `uploads`, `files/places`, `tabs*`, `panes*`, `groups*`, `worktrees*`, `tasks*`,
   `templates*`, `recent-groups*`, `usage` (every session's token totals), of the job ledger `jobs`,
   `jobs/{id}`, `jobs/{id}/ci`, `jobs/{id}/event`, `jobs/{id}/finish`, `jobs/{id}/finish/env` and
-  `jobs/{id}/grants*` (the machine decides each by origin on the bridge, Machine bridge), of
+  `jobs/{id}/grants*` (the machine decides each by origin on the bridge, Machine bridge), `schedules`,
+  `schedules/{id}`, `schedules/{id}/missed`, `schedule-preview`, `schedule-proposals`,
+  `schedule-proposals/{id}`, `pr-triggers` and `pr-triggers/{id}` (`legacy` and `default-base` among them; decided
+  there too, `TestMachineSchedulesFromSignedInBrowser`, `TestMachineSchedulesRefusals`; the audit's
+  `machine-request` leaves the id out, `machineAuditPath`), of
   the orchestrator's questions `asks` with `GET`/`HEAD`, `asks/{id}/answer` and `asks/{id}/dismiss` only: the one
   method check of the allowlist, `machineAsksAdd`; `plan-limits` and its `refresh`, `consent` and
   `statusline`, never `report`; `hc/restore-screen` and `hc/layout-source` (their `PUT` from a browser

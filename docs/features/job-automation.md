@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Lam Ngoc Khuong
 approver: Lam Ngoc Khuong
 created: 2026-12-18
-updated: 2026-12-19
+updated: 2026-12-22
 ---
 
 # Job automation
@@ -163,7 +163,8 @@ runs once (`server/cron_expr.go`, `cronWallTime`). The form previews the next fi
 
 ### Making and approving
 
-Saving a schedule in the PWA approves it: only a browser signed in to this server does
+Saving a schedule in the PWA approves it: only a browser signed in to this server, or to a
+Termote that reaches it as a machine, does
 (`server/schedule_routes.go#userOnly`, `#agentAPI.handleSchedules`). The approval names a digest of
 the rule `schedule-v1`, the title and the job it makes (`server/job_run.go#templateDigest`), so a
 change to its title, prompt, repository or run leaves its waiting jobs unapproved (a new time or
@@ -173,7 +174,13 @@ starts it (`server/job_run.go#derivedApproved`, `#deriveJob`). Each run's job is
 with a worktree branch makes a worktree, on branch `<branch>-<yyyymmdd-hhmm>`; one without works in
 the workspace's checkout. An agent proposes one with `termote agents schedule propose`; the proposal
 waits 7 days in the Plan, where the user edits and saves it, or dismisses it
-(`server/schedule_proposal.go#agentAPI.handleScheduleProposals`).
+(`server/schedule_proposal.go#agentAPI.handleScheduleProposals`). With `--machine <m>` and that machine's
+`--workspace`, the proposal waits in that machine's Plan, marked as another Termote's; the same proposal
+sent again while the first waits adds none.
+
+The form gives a new schedule or trigger its id, kept for every try. When a save gets no answer (a slow
+link to a machine), the PWA reads the list again before it says anything: the entry is there, or it is not
+known and saving again makes no second one (`pwa/src/utils/settled-save.ts#settleSave`).
 
 ### Runs
 
@@ -344,14 +351,15 @@ user's yes, as any job's.
 | Read Automation's settings    | A full client of this server or of that Termote                                                                                                           |
 | Change them                   | Same as approving                                                                                                                                         |
 | Turn Automation off           | Same as approving, and the CLI on that computer (`termote agents automation off`)                                                                         |
-| Create, change a schedule     | A signed-in browser or full paired device of this server only, never through a machine; an agent only proposes                                            |
+| Create, change a schedule     | Same as approving; an agent only proposes                                                                                                                 |
+| Propose a schedule            | The CLI on this computer, or that Termote's with `--machine`; never a browser                                                                             |
 | Run a missed run              | Same as a schedule                                                                                                                                        |
 | Skip a missed run, remove     | Any client with the write role                                                                                                                            |
-| Read schedules                | A full client of this server, the CLI                                                                                                                     |
+| Read schedules                | A full client of this server or of that Termote, the CLI of either                                                                                        |
 | Create, change a trigger      | Same as a schedule                                                                                                                                        |
 | Remove a trigger              | Any client with the write role                                                                                                                            |
-| Read triggers                 | A full client of this server                                                                                                                              |
-| Read a trigger's default base | A full client of this server                                                                                                                              |
+| Read triggers                 | A full client of this server or of that Termote                                                                                                           |
+| Read a trigger's default base | Same as reading triggers                                                                                                                                  |
 | Dismiss the dropped note      | Any client with the write role                                                                                                                            |
 
 ## Data touched
@@ -386,8 +394,14 @@ older review kind were dropped. A trigger's job with a worktree fetches its base
 - A job approved before this version, with an issue and a prompt starting with `/`, needs a new
   approval: its issue's sentence now follows the prompt.
 - Codex counts as waiting after 10 quiet minutes, so a long silent step lets another job start.
-- Schedules run only on a native server with the dispatcher; a machine's schedules are its own (the
-  machine proxy forwards none of their routes).
+- Schedules and triggers run only on a native server with the dispatcher.
+- With a machine open, the Plan's schedules and triggers are that machine's: kept in its `schedules.json`, run there,
+  in its workspaces and with its `gh`. A machine whose Termote is too old for it shows one notice to update it
+  instead (`pwa/src/components/schedules-too-old.tsx#SchedulesTooOld`).
+- A machine's schedules and triggers go on after it is removed from the Termote that saved them. To stop them, turn them off
+  first with the machine open, or run `termote agents automation off` there: their jobs are still added, and wait.
+- A missed, skipped or proposed schedule of a machine is pushed only to the devices subscribed on that machine,
+  never to those of the Termote that reaches it.
 - A schedule's prompt is the same for every run; nothing of the run (its date) is added to it.
 - A pull request trigger reads the newest 100 open pull requests, and at most 5 new ones get a job per
   read. A repository whose own git config (or its worktree's) sets `http.*`, a proxy for GitHub's URL or

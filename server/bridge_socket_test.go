@@ -345,13 +345,18 @@ func TestMachineForbidden(t *testing.T) {
 		"/api/mux/dispatch/off":         true,
 		"/api/mux/dispatch/x":           true,
 		"/api/mux/dispatched":           false,
-		// So are the schedules
-		"/api/mux/schedules":              true,
-		"/api/mux/schedules/abc/missed":   true,
-		"/api/mux/schedule-preview":       true,
-		"/api/mux/schedule-proposals/abc": true,
-		"/api/mux/schedulesx":             false,
-		"/api/mux/settings/proposal":      true,
+		// So do the schedules, their proposals and the pull request triggers.
+		"/api/mux/schedules":                false,
+		"/api/mux/schedules/abc":            false,
+		"/api/mux/schedules/abc/missed":     false,
+		"/api/mux/schedule-preview":         false,
+		"/api/mux/schedule-proposals":       false,
+		"/api/mux/schedule-proposals/abc":   false,
+		"/api/mux/pr-triggers":              false,
+		"/api/mux/pr-triggers/abc":          false,
+		"/api/mux/pr-triggers/legacy":       false,
+		"/api/mux/pr-triggers/default-base": false,
+		"/api/mux/settings/proposal":        true,
 		// A worktree setup proposal is this machine's browsers' only; the
 		// setup itself and its logs are a full client's.
 		"/api/mux/worktree-setup/proposal":       true,

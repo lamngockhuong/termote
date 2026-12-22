@@ -13,11 +13,9 @@ import (
 
 // The pull request triggers' routes, as the schedules' (schedule_routes.go):
 // reading them takes a full client; creating and changing one (enabling
-// it among them) takes canGrant and never authMachine (run_user_only):
-// saving a trigger approves its template. Removing one takes the write
-// role. The machine proxy forwards none of them, and a bridge request
-// reaches none (machineForbidden): a machine's triggers are its own
-// browser's. An author is given as a login and kept as GitHub's numeric
+// it among them) takes canGrant (run_user_only): saving a trigger approves
+// its template. Removing one takes the write role. Another Termote's
+// browser reaches them over the bridge under the same rules. An author is given as a login and kept as GitHub's numeric
 // id, read with gh when saved; a login already kept keeps its id. The
 // default base a new trigger's form offers is read with gh too (GET
 // default-base, a full client); dismissing the banner of the review kind's
@@ -57,10 +55,12 @@ type prTriggerPRView struct {
 // prTriggerView is a trigger as a full client reads it: never its
 // repository's path, only its folder's name and the workspace open on it.
 type prTriggerView struct {
-	ID           string            `json:"id"`
-	Title        string            `json:"title"`
-	RepoLabel    string            `json:"repoLabel"`
-	Workspace    string            `json:"workspace,omitempty"`
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+	RepoLabel string `json:"repoLabel"`
+	Workspace string `json:"workspace,omitempty"`
+	// Workspaces: every one open on it, when there are several.
+	Workspaces   []string          `json:"workspaces,omitempty"`
 	GHRepo       string            `json:"ghRepo,omitempty"`
 	Authors      []prAuthor        `json:"authors"`
 	Base         string            `json:"base"`
@@ -83,7 +83,8 @@ type prTriggerView struct {
 }
 
 func (a *agentAPI) viewPRTrigger(t prTrigger, jobs []job, repos []groupRepo) prTriggerView {
-	v := prTriggerView{ID: t.ID, Title: t.Title, RepoLabel: t.RepoLabel, Workspace: openRepoGroup(repos, t.Repo), GHRepo: t.GHRepo,
+	v := prTriggerView{ID: t.ID, Title: t.Title, RepoLabel: t.RepoLabel, Workspace: openRepoGroup(repos, t.Repo),
+		Workspaces: openRepoGroups(repos, t.Repo), GHRepo: t.GHRepo,
 		Authors: slices.Clone(t.Authors), Base: t.Base, Drafts: t.Drafts, Rereview: t.Rereview, QuietMinutes: t.QuietMinutes,
 		MaxRounds: t.MaxRounds, Prompt: t.Prompt, Run: runViewInput(t.Run), Enabled: t.Enabled, Approved: t.approved(),
 		Loosens: t.Run.Mode != "" && modeLoosens(t.Run.Kind, t.Run.Mode), Unsupported: !a.unattendedSupport(t.Run.Kind).start,
@@ -119,7 +120,10 @@ func (a *agentAPI) prTriggersReady(w http.ResponseWriter) bool {
 	return true
 }
 
-// handlePRTriggers: GET lists the triggers; POST makes one (approved).
+// handlePRTriggers: GET lists the triggers; POST makes one (approved). With
+// an id (the form's own), a request sent again answers the trigger the first
+// one made, without asking GitHub, never a second one; another trigger under
+// that id is pr_trigger_changed.
 func (a *agentAPI) handlePRTriggers(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
@@ -153,27 +157,63 @@ func (a *agentAPI) handlePRTriggers(w http.ResponseWriter, r *http.Request) {
 		if !requireWriteRole(w, r) || !userOnly(w, r) {
 			return
 		}
-		var in prTriggerInput
+		var in struct {
+			prTriggerInput
+			ID string `json:"id"`
+		}
 		if !decodeJobBodyOnly(w, r, &in) || !a.prTriggersReady(w) {
 			return
 		}
-		t, err := a.checkedPRTrigger(r.Context(), in, "", nil)
+		if in.ID != "" && !validTemplateID(in.ID) {
+			writeJobError(w, invalidPRTrigger("id is 16 hex digits"))
+			return
+		}
+		if old, ok := a.schedules.trigger(in.ID); ok {
+			next, logins, err := a.draftPRTrigger(in.prTriggerInput, "")
+			if err == nil {
+				next.Authors, ok = knownAuthors(logins, old.Authors)
+				if !ok || !samePRTrigger(old, next) {
+					err = errPRTriggerChanged
+				}
+			}
+			if err != nil {
+				writeJobError(w, err)
+				return
+			}
+			a.respondPRTrigger(w, old)
+			return
+		}
+		t, err := a.checkedPRTrigger(r.Context(), in.prTriggerInput, "", nil)
 		if err != nil {
 			writeJobError(w, err)
 			return
 		}
 		by, via := auditWho(r)
 		now := a.schedules.now().UTC().Round(0)
-		t.ID, t.Rule = newTemplateID(), prEventRule
+		t.ID = cmp.Or(in.ID, newTemplateID())
 		t.Since, t.Created, t.Updated = now, now, now
 		t.Run.Approval = &jobRunApproval{By: by, At: now, Digest: templateDigest(t.template())}
+		var saved *prTrigger
 		err = a.schedules.change(func(f *scheduleFile) error {
+			// Saved while this request read GitHub.
+			if i := slices.IndexFunc(f.Triggers, func(x prTrigger) bool { return x.ID == t.ID }); i >= 0 {
+				if !samePRTrigger(f.Triggers[i], t) {
+					return errPRTriggerChanged
+				}
+				old := f.Triggers[i].clone()
+				saved = &old
+				return errNoChange
+			}
 			if len(f.Triggers) >= maxPRTriggers {
 				return errTooManyPRTriggers
 			}
 			f.Triggers = append(f.Triggers, t)
 			return nil
 		})
+		if saved != nil {
+			a.respondPRTrigger(w, *saved)
+			return
+		}
 		if err != nil {
 			writeJobError(w, err)
 			return
@@ -194,37 +234,48 @@ func (a *agentAPI) respondPRTrigger(w http.ResponseWriter, t prTrigger) {
 	jsonOK(w, map[string]any{"trigger": a.viewPRTrigger(t, jobs, a.groupRepos(snap, true))})
 }
 
-// checkedPRTrigger is in as a trigger (no id, times, state or approval
-// yet): its fields checked, its repository read from the workspace it
-// names (keep, a changed trigger's own, when it names none), its authors'
-// logins read as ids (known keeps the ids already read), and its agent,
-// when it is to be on, one this server starts on its own.
-func (a *agentAPI) checkedPRTrigger(ctx context.Context, in prTriggerInput, keep string, known []prAuthor) (prTrigger, error) {
+// draftPRTrigger is in as a trigger without its authors (no id, times, state
+// or approval either) and their logins: its fields checked, its repository
+// read from the workspace it names (keep, a changed trigger's own, when it
+// names none), and its agent, when it is to be on, one this server starts on
+// its own. It asks GitHub nothing.
+func (a *agentAPI) draftPRTrigger(in prTriggerInput, keep string) (prTrigger, []string, error) {
 	c, err := checkPRTriggerInput(in)
 	if err != nil {
-		return prTrigger{}, err
+		return prTrigger{}, nil, err
 	}
 	repo := keep
 	if in.Workspace != "" || keep == "" {
 		repo = a.workspaceMainRepo(in.Workspace)
 	}
 	if repo == "" {
-		return prTrigger{}, errScheduleNoRepo
+		return prTrigger{}, nil, errScheduleNoRepo
 	}
 	if c.enabled && !a.unattendedSupport(c.run.Kind).start {
-		return prTrigger{}, errRunUnsupported
+		return prTrigger{}, nil, errRunUnsupported
+	}
+	return prTrigger{Rule: prEventRule, Title: c.title, Repo: repo, RepoLabel: filepath.Base(repo), Base: c.base, Drafts: c.drafts,
+		Rereview: c.rereview, QuietMinutes: c.quiet, MaxRounds: c.rounds, Prompt: c.prompt, Run: *c.run, Enabled: c.enabled}, c.logins, nil
+}
+
+// checkedPRTrigger is draftPRTrigger with its authors' logins read as ids
+// (known keeps the ids already read).
+func (a *agentAPI) checkedPRTrigger(ctx context.Context, in prTriggerInput, keep string, known []prAuthor) (prTrigger, error) {
+	t, logins, err := a.draftPRTrigger(in, keep)
+	if err != nil {
+		return prTrigger{}, err
 	}
 	// Turned off with its repository and authors as saved, a trigger keeps
 	// their ids without asking GitHub: it can be turned off with gh signed
 	// out or GitHub out of reach.
-	authors, ok := knownAuthors(c.logins, known)
-	if c.enabled || repo != keep || !ok {
-		if authors, err = a.resolveAuthors(ctx, repo, c.logins, known); err != nil {
+	authors, ok := knownAuthors(logins, known)
+	if t.Enabled || t.Repo != keep || !ok {
+		if authors, err = a.resolveAuthors(ctx, t.Repo, logins, known); err != nil {
 			return prTrigger{}, err
 		}
 	}
-	return prTrigger{Title: c.title, Repo: repo, RepoLabel: filepath.Base(repo), Authors: authors, Base: c.base, Drafts: c.drafts,
-		Rereview: c.rereview, QuietMinutes: c.quiet, MaxRounds: c.rounds, Prompt: c.prompt, Run: *c.run, Enabled: c.enabled}, nil
+	t.Authors = authors
+	return t, nil
 }
 
 // knownAuthors are the authors of known named by logins, in their order:

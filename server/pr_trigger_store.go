@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -27,7 +28,7 @@ import (
 // of the review kind dropped, is written as format 2, which a Termote of
 // format 1 only reads.
 //
-// Only a signed-in browser of this server (canGrant) creates, changes or
+// Only a signed-in browser (canGrant) creates, changes or
 // approves a trigger, and saving one is its approval. Its authors are kept
 // by GitHub's numeric id, resolved from the login when saved: a login
 // someone else takes later never matches. Its run never takes bypass, nor
@@ -172,6 +173,16 @@ func (t prTrigger) clone() prTrigger {
 // run.
 func (t prTrigger) template() runTemplate {
 	return runTemplate{Rule: t.Rule, Title: t.Title, Prompt: t.Prompt, Repo: t.Repo, Run: *t.Run.clone()}
+}
+
+// samePRTrigger: a and b hold the same content, whatever their id, times and
+// pull requests.
+func samePRTrigger(a, b prTrigger) bool {
+	byID := func(x, y prAuthor) int { return cmp.Compare(x.ID, y.ID) }
+	return templateDigest(a.template()) == templateDigest(b.template()) && a.Base == b.Base && a.Drafts == b.Drafts &&
+		a.Rereview == b.Rereview && a.QuietMinutes == b.QuietMinutes && a.MaxRounds == b.MaxRounds && a.Enabled == b.Enabled &&
+		slices.EqualFunc(slices.SortedFunc(slices.Values(a.Authors), byID), slices.SortedFunc(slices.Values(b.Authors), byID),
+			func(x, y prAuthor) bool { return x.ID == y.ID && strings.EqualFold(x.Host, y.Host) })
 }
 
 // approved: t is of the kind this Termote makes and its approval holds for

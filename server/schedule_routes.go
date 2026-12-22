@@ -11,11 +11,10 @@ import (
 
 // The schedules' routes. Reading them takes a full client (the prompts are
 // a job's); creating, changing (enabling among them) and running a missed
-// run take canGrant and never authMachine (run_user_only), as approving a
-// job's run does: saving a schedule approves its template. Removing one,
-// skipping a missed run and dismissing a proposal take the write role. The
-// machine proxy forwards none of them (machineRouteRe): a machine's
-// schedules are its own browser's.
+// run take canGrant (run_user_only), as approving a job's run does: saving a
+// schedule approves its template. Removing one, skipping a missed run and
+// dismissing a proposal take the write role. Another Termote's browser
+// reaches them over the bridge under the same rules, signed in there.
 
 const (
 	schedulesRoute        = "/api/mux/schedules"
@@ -33,10 +32,10 @@ func (a *agentAPI) registerScheduleRoutes(mux *http.ServeMux) {
 	mux.HandleFunc(scheduleProposalRoute+"/{id}", a.handleScheduleProposal)
 }
 
-// userOnly answers run_user_only unless r is the user's own say: a signed-in
-// browser of this server.
+// userOnly answers run_user_only unless r is the user's own say: a browser
+// signed in here, or to the Termote that forwards it over the bridge.
 func userOnly(w http.ResponseWriter, r *http.Request) bool {
-	if auth, _ := authFrom(r.Context()); !canGrant(r) || auth.Kind == authMachine {
+	if !canGrant(r) {
 		writeJobError(w, errRunUserOnly)
 		return false
 	}
@@ -69,16 +68,18 @@ type scheduleJobRef struct {
 // scheduleView is a schedule as a full client reads it: never its
 // repository's path, only its folder's name and the workspace open on it.
 type scheduleView struct {
-	ID        string          `json:"id"`
-	Title     string          `json:"title"`
-	Cron      string          `json:"cron"`
-	Timezone  string          `json:"timezone"`
-	RepoLabel string          `json:"repoLabel"`
-	Workspace string          `json:"workspace,omitempty"`
-	Prompt    string          `json:"prompt"`
-	Run       scheduleRunView `json:"run"`
-	Keep      int             `json:"keep"`
-	Enabled   bool            `json:"enabled"`
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+	Cron      string `json:"cron"`
+	Timezone  string `json:"timezone"`
+	RepoLabel string `json:"repoLabel"`
+	Workspace string `json:"workspace,omitempty"`
+	// Workspaces: every one open on it, when there are several.
+	Workspaces []string        `json:"workspaces,omitempty"`
+	Prompt     string          `json:"prompt"`
+	Run        scheduleRunView `json:"run"`
+	Keep       int             `json:"keep"`
+	Enabled    bool            `json:"enabled"`
 	// Approved: the approval holds for the schedule as it is (false only
 	// after a Termote that derives jobs otherwise).
 	Approved    bool            `json:"approved"`
@@ -98,7 +99,7 @@ type scheduleView struct {
 
 func (a *agentAPI) viewSchedule(sc schedule, jobs []job, repos []groupRepo) scheduleView {
 	v := scheduleView{ID: sc.ID, Title: sc.Title, Cron: sc.Cron, Timezone: sc.Timezone, RepoLabel: sc.RepoLabel,
-		Workspace: openRepoGroup(repos, sc.Repo), Prompt: sc.Prompt, Run: runViewInput(sc.Run), Keep: sc.Keep, Enabled: sc.Enabled,
+		Workspace: openRepoGroup(repos, sc.Repo), Workspaces: openRepoGroups(repos, sc.Repo), Prompt: sc.Prompt, Run: runViewInput(sc.Run), Keep: sc.Keep, Enabled: sc.Enabled,
 		Approved: sc.approved(), Loosens: sc.Run.Mode != "" && modeLoosens(sc.Run.Kind, sc.Run.Mode),
 		Unsupported: !a.unattendedSupport(sc.Run.Kind).start, Missed: sc.Missed, Busy: scheduleBusy(jobs, sc.ID),
 		Updated: sc.Updated.Format(time.RFC3339Nano), Jobs: []scheduleJobRef{}}
@@ -164,14 +165,16 @@ type scheduleProposalView struct {
 	Prompt    string          `json:"prompt"`
 	Run       scheduleRunView `json:"run"`
 	Keep      int             `json:"keep,omitempty"`
-	Created   time.Time       `json:"created"`
-	Expires   time.Time       `json:"expires"`
+	// From: another Termote's CLI proposed it (scheduleProposal.From).
+	From    string    `json:"from,omitempty"`
+	Created time.Time `json:"created"`
+	Expires time.Time `json:"expires"`
 }
 
 func viewProposal(p scheduleProposal, repos []groupRepo) scheduleProposalView {
 	v := scheduleProposalView{ID: p.ID, Title: p.Input.Title, Cron: p.Input.Cron, Timezone: p.Input.Timezone,
 		Workspace: openRepoGroup(repos, p.Repo), RepoLabel: p.RepoLabel, Prompt: p.Input.Prompt, Keep: p.Input.Keep,
-		Created: p.Created, Expires: p.Expires}
+		From: p.From, Created: p.Created, Expires: p.Expires}
 	if run, _, err := parseRunInput(p.Input.Run); err == nil && run != nil {
 		v.Run = runViewInput(*run)
 	}
@@ -179,7 +182,9 @@ func viewProposal(p scheduleProposal, repos []groupRepo) scheduleProposalView {
 }
 
 // handleSchedules: GET lists the schedules and the proposals; POST makes
-// a schedule (approved), from a proposal when it names one.
+// a schedule (approved), from a proposal when it names one. With an id (the
+// form's own), a request sent again answers the schedule the first one made,
+// never a second one; another schedule under that id is schedule_changed.
 func (a *agentAPI) handleSchedules(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
@@ -219,6 +224,7 @@ func (a *agentAPI) handleSchedules(w http.ResponseWriter, r *http.Request) {
 		}
 		var in struct {
 			scheduleInput
+			ID       string `json:"id"`
 			Proposal string `json:"proposal"`
 		}
 		if !decodeJobBodyOnly(w, r, &in) {
@@ -228,6 +234,10 @@ func (a *agentAPI) handleSchedules(w http.ResponseWriter, r *http.Request) {
 			writeJobError(w, errSchedulesUnavailable)
 			return
 		}
+		if in.ID != "" && !validTemplateID(in.ID) {
+			writeJobError(w, invalidSchedule("id is 16 hex digits"))
+			return
+		}
 		sc, err := a.checkedSchedule(in.scheduleInput, "", in.Enabled == nil || *in.Enabled)
 		if err != nil {
 			writeJobError(w, err)
@@ -235,11 +245,21 @@ func (a *agentAPI) handleSchedules(w http.ResponseWriter, r *http.Request) {
 		}
 		by, via := auditWho(r)
 		now := a.schedules.now().UTC().Round(0)
-		sc.ID = newTemplateID()
+		sc.ID = cmp.Or(in.ID, newTemplateID())
 		sc.Enabled = in.Enabled == nil || *in.Enabled
 		sc.Since, sc.Created, sc.Updated = now, now, now
 		sc.Run.Approval = &jobRunApproval{By: by, At: now, Digest: templateDigest(sc.template())}
+		var saved *schedule
 		err = a.schedules.change(func(f *scheduleFile) error {
+			if i := slices.IndexFunc(f.Schedules, func(x schedule) bool { return x.ID == sc.ID }); i >= 0 {
+				// Sent again: its proposal, if any, went with the first.
+				if !sameSchedule(f.Schedules[i], sc) {
+					return errScheduleChanged
+				}
+				old := f.Schedules[i].clone()
+				saved = &old
+				return errNoChange
+			}
 			if len(f.Schedules) >= maxSchedules {
 				return errTooManySchedules
 			}
@@ -255,6 +275,10 @@ func (a *agentAPI) handleSchedules(w http.ResponseWriter, r *http.Request) {
 			f.Schedules = append(f.Schedules, sc)
 			return nil
 		})
+		if saved != nil {
+			a.respondSchedule(w, *saved)
+			return
+		}
 		if err != nil {
 			writeJobError(w, err)
 			return

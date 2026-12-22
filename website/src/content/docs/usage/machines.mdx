@@ -93,7 +93,10 @@ the confirm of its `.env` files when the job is cleaned up, are given here too, 
 here with the password or a paired device with full access: a machine run with `--web=false` has no page of
 its own. From such a browser you also approve the
 [run](/usage/orchestrator/#start-jobs-on-their-own) of a machine's job and set that machine's
-**Settings → Automation**; turning it on asks first, by the machine's name. A view-only device, an agent and
+**Settings → Automation**; turning it on asks first, by the machine's name. The Plan's
+[schedules](/usage/orchestrator/#schedules) and [pull request triggers](/usage/orchestrator/#pull-request-triggers)
+are the open machine's as well, saved from the same browsers: that machine keeps them, runs them in its own
+workspaces and reads GitHub with its own `gh`. A view-only device, an agent and
 Basic auth never do any of these, nor does a browser of a Termote that runs without sign-in. A machine
 whose Termote is too old for it shows a notice to update it. When the machine runs a Termote too
 old to keep jobs or questions, the Plan tab says to run `termote update` there.
@@ -104,7 +107,9 @@ your machines too, with `termote agents --machine <machine>`; a machine never dr
 Removing a machine does not stop it: its agents go on, and with Automation on it keeps starting the jobs
 you approved. Turn Automation off first, with the machine open, or run `termote agents automation off` on that
 computer. A start already under way goes on, as do running agents until you stop them, so look at that
-machine's Plan tab before you remove it. That computer's log says who approved a run or changed Automation, as
+machine's Plan tab before you remove it. Its schedules and pull request triggers stay on as well and go on adding
+jobs, which wait while Automation is off: turn them off there first. A notification about them (a missed run, a
+proposal) reaches only the devices that turned notifications on in that machine's own Termote. That computer's log says who approved a run or changed Automation, as
 this Termote told it (that computer cannot check who it was), as `machine:<instance id>/password` or `machine:<instance id>/device:<id>`: run
 `termote status` here for this Termote's instance id and `termote devices` for the device.
 

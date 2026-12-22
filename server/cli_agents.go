@@ -53,7 +53,7 @@ const agentsUsage = `usage: termote agents list [--json]
        termote agents schedule list [--json]
        termote agents schedule propose [--workspace <id | name>] <json | -> (the user applies it in the PWA)
        termote agents automation off (Termote starts no job on its own; the user turns it on again in the PWA)
-       termote agents --machine <label | id> <command> (any but ask, schedule and automation: on one of your machines)`
+       termote agents --machine <label | id> <command> (any but ask and automation: on one of your machines)`
 
 // The exit statuses of agents wait besides 0 (a turn ended), 1 (an error)
 // and 2 (usage). With several panes ending at once, the gravest wins. stop

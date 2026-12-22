@@ -12,9 +12,8 @@ import (
 	"time"
 )
 
-// termote agents --machine <label | id>: every agents command but ask,
-// schedule and automation runs
-// on one of this server's machines (termote machine add), through this
+// termote agents --machine <label | id>: every agents command but ask and
+// automation runs on one of this server's machines (termote machine add), through this
 // server's proxy to it (/api/machines/<id>/mux/..., machine_proxy.go) on the
 // local socket: nothing new reaches this server from the machine. The pane
 // this command runs in is always this server's (selfPaneIn), never one of
@@ -212,9 +211,6 @@ func (c *cli) agentsOnMachine(key string, args []string) error {
 	if args[0] == "ask" {
 		return usageError("the questions for the user are this server's: termote agents ask runs without --machine (ask add --job <machine>::<id> names a machine's job)")
 	}
-	if args[0] == "schedule" {
-		return usageError("a machine's schedules are its own: run termote agents schedule on that machine")
-	}
 	if args[0] == "automation" {
 		return usageError("Automation is turned off where it runs: termote agents automation off on that machine, or in the PWA's Settings > Automation with the machine open")
 	}
@@ -249,13 +245,15 @@ func machineHeaderCommand(args []string) bool {
 		return true
 	case "job":
 		return len(args) > 1 && args[1] == "show"
+	case "schedule":
+		return len(args) > 1 && (args[1] == "list" || args[1] == "ls")
 	}
 	return false
 }
 
 // agentsCommandRe is a command line this CLI prints, up to its subcommand:
 // under --machine it names the machine too. ask stays this server's.
-var agentsCommandRe = regexp.MustCompile(`termote agents (list|ls|read|send|wait|answer|stop|diff|start|jobs|job)\b`)
+var agentsCommandRe = regexp.MustCompile(`termote agents (list|ls|read|send|wait|answer|stop|diff|start|jobs|job|schedule)\b`)
 
 func machineHint(s, ref string) string {
 	return agentsCommandRe.ReplaceAllString(s, "termote agents --machine "+ref+" $1")
@@ -272,6 +270,15 @@ func (m *machineHintWriter) Write(p []byte) (int, error) {
 		return 0, err
 	}
 	return len(p), nil
+}
+
+// unhinted is w without the machine named in its commands: for what a
+// machine sent (a prompt, a title), written as it is.
+func unhinted(w io.Writer) io.Writer {
+	if m, ok := w.(*machineHintWriter); ok {
+		return m.w
+	}
+	return w
 }
 
 // hintedError is err with the machine named in its commands; its status

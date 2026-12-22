@@ -40,7 +40,6 @@ func TestAgentsScheduleCommands(t *testing.T) {
 		{"schedule", "propose", `{"title":"x","enabled":true}`},
 		{"schedule", "propose", `{"title":"x","what":1}`},
 		{"schedule", "list", "extra"},
-		{"--machine", "pi", "schedule", "list"},
 	} {
 		if err := tc.dispatch("agents", args); err == nil {
 			t.Errorf("%q: accepted", args)
@@ -84,7 +83,8 @@ func TestAgentsScheduleCommands(t *testing.T) {
 	if err := tc.dispatch("agents", []string{"schedule", "list"}); err != nil {
 		t.Fatal(err)
 	}
-	if out := tc.stdout.String(); !strings.Contains(out, "No schedules") || !strings.Contains(out, "2 proposal(s)") {
+	if out := tc.stdout.String(); !strings.Contains(out, "No schedules") || !strings.Contains(out, "1 proposal(s)") ||
+		!strings.Contains(out, l.Proposals[0].ID+"  Nightly") || !strings.Contains(out, "0 pull request trigger(s) on") {
 		t.Errorf("list:\n%s", out)
 	}
 	// A schedule the user made shows in the table

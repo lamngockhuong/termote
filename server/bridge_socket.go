@@ -152,9 +152,11 @@ func originCLI(r *http.Request) bool {
 // Termote's CLI (originCLIAuth), its env confirm, the grants and a run's
 // approval and retry only from a browser signed in there with a full role
 // (signedInBrowserOrigin): the user's own decisions, made in a browser, there
-// as here. The dispatcher's settings, plan limits and the worktree setup are
-// reached: a full client could type the same in a terminal here, and their
-// changes take a signed-in browser there (canGrant, planMayChange); turning
+// as here. The dispatcher's settings, the schedules and pull request
+// triggers, plan limits and the worktree setup are reached: a full client
+// could type the same in a terminal here, and their changes take a signed-in
+// browser there (canGrant, planMayChange), a schedule's proposal the CLI
+// there (originCLI); turning
 // the dispatcher off without one is the local socket's (dispatch/off).
 func machineForbidden(p string, a authInfo) bool {
 	switch p {
@@ -163,11 +165,10 @@ func machineForbidden(p string, a authInfo) bool {
 	}
 	// An agent's proposal, of PWA settings or of a worktree setup, is for
 	// this machine's own browsers (the snapshot names neither to another
-	// Termote); so is where this machine's alerts go, and so are its
-	// schedules, their proposals and its pull request triggers, and the UI
-	// debug log of its devices.
+	// Termote); so is where this machine's alerts go, and the UI debug log
+	// of its devices.
 	for _, prefix := range []string{"/api/mux/devices", "/api/mux/signins", "/api/mux/push", "/api/mux/alerts", "/api/mux/settings", "/api/mux/debug",
-		worktreeSetupProposalRoute, schedulesRoute, schedulePreviewRoute, scheduleProposalRoute, prTriggersRoute} {
+		worktreeSetupProposalRoute} {
 		if p == prefix || strings.HasPrefix(p, prefix+"/") {
 			return true
 		}
