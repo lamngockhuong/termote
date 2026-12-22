@@ -178,15 +178,7 @@ func TestWailsTrayMenuWaitsForTheTrayWindow(t *testing.T) {
 	if !setMenu.MatchString(tray) || !attach.MatchString(tray) {
 		t.Error("the linked Wails no longer stores an early tray menu, and picks the default handlers and makes impl, under one lock: a menu set while the tray starts can be lost")
 	}
-	src := linkedWails(t, "systemtray_windows.go")
-	start := strings.Index(src, "func (s *windowsSystemTray) updateMenu(")
-	if start < 0 {
-		t.Fatal("the linked Wails has no windowsSystemTray.updateMenu: update this test")
-	}
-	body := src[start:]
-	if end := strings.Index(body, "\n}\n"); end >= 0 {
-		body = body[:end]
-	}
+	body := funcBody(t, linkedWails(t, "systemtray_windows.go"), "func (s *windowsSystemTray) updateMenu(")
 	for _, want := range []string{"if s.hwnd == 0 {", "s.menu.parent = s.hwnd", "if menu == nil {"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the linked Wails' tray updateMenu no longer has %q: a popup can be owned by no window, or built from no menu", want)
@@ -194,18 +186,68 @@ func TestWailsTrayMenuWaitsForTheTrayWindow(t *testing.T) {
 	}
 }
 
+// funcBody returns the source of the top-level function src declares with
+// header, up to its closing brace, or fails the test when there is none.
+func funcBody(t *testing.T, src, header string) string {
+	t.Helper()
+	start := strings.Index(src, header)
+	if start < 0 {
+		t.Fatalf("the linked Wails has no %s...: update this test", header)
+	}
+	body := src[start:]
+	if end := strings.Index(body, "\n}\n"); end >= 0 {
+		body = body[:end]
+	}
+	return body
+}
+
 // A Windows menu row's command ID comes from one counter that never restarts
 // per build or per popup, so a WM_COMMAND still queued for a tray menu the app
 // rebuilt meanwhile (it rebuilds the menu on every refresh) runs no other row
 // (wailsapp/wails#6728). Wails v3.1.0 numbered every build from
-// MenuItemMsgID+1 again.
+// MenuItemMsgID+1 again. Each build takes its IDs in one block, so a radio
+// group's IDs stay consecutive even when the counter goes round.
+//
+// This reads the linked source, so it runs on every system. On Windows, CI's
+// desktop-test job also runs the linked Wails' own tests of this behaviour
+// (TestReserveMenuCommandIDsGoesRound, TestWin32MenuRadioGroupAcrossTheLastCommandID).
 func TestWailsMenuCommandIDsNeverRestart(t *testing.T) {
 	requireStillV310(t, "the menu command ID fix")
 	src := linkedWails(t, "popupmenu_windows.go")
-	if !strings.Contains(src, "itemID := nextMenuCommandID()") {
-		t.Error("the linked Wails no longer takes a menu row's command ID from one counter")
+
+	if !regexp.MustCompile(`(?m)^\s*lastMenuCommandID\s*=\s*0xFFFF\b`).MatchString(src) {
+		t.Error("the linked Wails' last menu command ID is no longer 0xFFFF, the last one WM_COMMAND carries")
 	}
-	if strings.Contains(src, "currentMenuID = MenuItemMsgID") {
-		t.Error("the linked Wails numbers each menu build from MenuItemMsgID again: a stale command can run another row")
+
+	// The whole block in one CompareAndSwap, and a block that would pass
+	// lastMenuCommandID starting again above MenuItemMsgID.
+	reserve := funcBody(t, src, "func reserveMenuCommandIDs(count int) (int, error) {")
+	block := `first\s*\+\s*uint32\(count\)\s*-\s*1`
+	for _, want := range []struct{ pattern, why string }{
+		{`menuCommandID\.CompareAndSwap\(\s*last\s*,\s*` + block + `\s*\)`, "takes a build's IDs in one atomic step"},
+		{`if first <= MenuItemMsgID \|\| ` + block + `\s*>\s*lastMenuCommandID\s*\{\s*first\s*=\s*MenuItemMsgID\s*\+\s*1\s*\}`, "starts a block that would pass 0xFFFF again above MenuItemMsgID"},
+	} {
+		if !regexp.MustCompile(want.pattern).MatchString(reserve) {
+			t.Errorf("reserveMenuCommandIDs in the linked Wails no longer %s: a radio group's IDs can go round in the middle", want.why)
+		}
+	}
+
+	// One block per build, reserved before the rows are numbered from it.
+	update := funcBody(t, src, "func (p *Win32Menu) Update() {")
+	if !regexp.MustCompile(`firstID, err = reserveMenuCommandIDs\(rows\)[^\n]*\n(?s:.*?)p\.nextID = firstID`).MatchString(update) ||
+		!strings.Contains(update, "rows := countMenuRows(p.menuData)") {
+		t.Error("Win32Menu.Update in the linked Wails no longer reserves one block of IDs for the whole build")
+	}
+	build := funcBody(t, src, "func (p *Win32Menu) buildMenu(")
+	if !regexp.MustCompile(`itemID := p\.nextID\s*p\.nextID\+\+`).MatchString(build) {
+		t.Error("Win32Menu.buildMenu in the linked Wails no longer numbers the rows from the build's block")
+	}
+
+	// Nothing numbers rows another way or sets the shared counter back.
+	if regexp.MustCompile(`menuCommandID\.(Store|Swap|Add)\(`).MatchString(src) {
+		t.Error("the linked Wails sets the shared command ID counter outside a CompareAndSwap: a build can restart from MenuItemMsgID and a stale command can run another row")
+	}
+	if regexp.MustCompile(`reserveMenuCommandIDs\(|menuCommandID\.|MenuItemMsgID`).MatchString(build) {
+		t.Error("Win32Menu.buildMenu in the linked Wails takes IDs per row or from MenuItemMsgID instead of the build's block")
 	}
 }

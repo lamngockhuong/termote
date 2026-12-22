@@ -349,6 +349,20 @@ jobs:
           # links Wails without DevTools.
           go test -count=1 -tags production -run 'TestReleaseBuild' .
 
+      # The Wails fork go.mod links keeps each Windows menu build's command
+      # IDs in one block (wailsapp/wails#6728); TestWailsMenuCommandIDsNeverRestart
+      # only reads its source, so run the fork's own tests of that behaviour.
+      - name: Test the linked Wails' menu command IDs
+        if: runner.os == 'Windows'
+        working-directory: desktop
+        shell: bash
+        run: |
+          export CGO_ENABLED=0
+          go test -count=1 -v -run '^(TestReserveMenuCommandIDsGoesRound|TestWin32MenuRadioGroupAcrossTheLastCommandID)$' \
+            github.com/wailsapp/wails/v3/pkg/application | tee "$RUNNER_TEMP/wails-menu-ids.txt"
+          # A -run that matches nothing passes: require both tests to have run.
+          [ "$(grep -c '^--- PASS' "$RUNNER_TEMP/wails-menu-ids.txt")" = 2 ]
+
       - name: Vulnerability check
         if: runner.os == 'Linux'
         working-directory: desktop
