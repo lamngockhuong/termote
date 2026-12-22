@@ -339,7 +339,9 @@ func TestMachineProxyAsks(t *testing.T) {
 		t.Errorf("dismiss through the proxy: %d %s", rec.Code, rec.Body)
 	}
 	for _, rt := range []struct{ method, path string }{{"POST", "asks"}, {"PUT", "asks"}, {"POST", "asks/Q1/close"}, {"POST", "asks/Q1/reported"},
-		{"GET", "asks/Q1"}, {"POST", "asks/Q1/answer/x"}, {"POST", "asks/Q1/dismiss/x"}} {
+		{"GET", "asks/Q1"}, {"POST", "asks/Q1/answer/x"}, {"POST", "asks/Q1/dismiss/x"},
+		{"GET", "asks/Q1/files"}, {"GET", "asks/Q1/files/html"}, {"GET", "asks/Q1/files/content/x"}, {"GET", "asks/files/raw"},
+		{"POST", "asks/Q1/files/content"}, {"DELETE", "asks/Q1/files/raw"}} {
 		if rec := serve(h, apiRequest(rt.method, base+rt.path, `{}`)); rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "machine_route_forbidden") {
 			t.Errorf("%s %s through the proxy: %d %s", rt.method, rt.path, rec.Code, rec.Body)
 		}
@@ -408,7 +410,9 @@ func TestMachineProxySetupLimitsUsage(t *testing.T) {
 		}
 	}
 	for _, rt := range []struct{ method, path string }{{"POST", "plan-limits/report"}, {"POST", "plan-limits/x"}, {"GET", "plan-limitsx"},
-		{"GET", "worktree-setup/proposal"}, {"POST", "worktree-setup/proposal/apply"}, {"DELETE", "worktree-setup/proposal"},
+		{"GET", "worktree-setup/proposals"}, {"GET", "worktree-setup/proposal/x"}, {"POST", "worktree-setup/proposal/apply/x"},
+		{"GET", "settings/proposal"}, {"GET", "alerts/webhook"}, {"POST", "alerts/webhook/test"},
+		{"POST", "mux-update"}, {"GET", "mux-update/x"}, {"PUT", "agent-start-flags"}, {"POST", "agent-start-flags"}, {"GET", "agent-start-flags/x"},
 		{"GET", "worktree-setup/runs"}, {"GET", "worktree-setup/runs/x/log/y"}, {"GET", "usage/x"}, {"GET", "usagex"}} {
 		if rec := serve(h, apiRequest(rt.method, base+rt.path, `{}`)); rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "machine_route_forbidden") {
 			t.Errorf("%s %s through the proxy: %d %s", rt.method, rt.path, rec.Code, rec.Body)

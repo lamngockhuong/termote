@@ -92,8 +92,9 @@ Used by the desktop app and by scripts that want to see every question first
   request, so a view-only device here is view-only there
   (`server/machine_proxy.go#registerMachineProxy`).
 - Over the bridge, signing in or out, pairing, sign-in links, the devices and sign-ins lists, Web
-  Push, alert destinations (`/api/mux/alerts`), settings proposals and worktree-setup proposals are
-  never reached. A job's finish is allowed only from the other Termote's CLI, and a finish's `.env`
+  Push, alert destinations (`/api/mux/alerts`) and settings proposals are never reached: a
+  destination makes that machine send from its own network with a secret it keeps, and a settings
+  proposal changes the browser that reads it, not the server. A job's finish is allowed only from the other Termote's CLI, and a finish's `.env`
   confirm, a job's grants and approving or retrying its run only from a browser signed in there with
   a full role. A request refused here gets 403 `machine_forbidden`
   (`server/bridge_socket.go#errMachineForbidden`, `#machineForbidden`). Automation's settings do
@@ -102,6 +103,12 @@ Used by the desktop app and by scripts that want to see every question first
   `server/job_dispatch_gate.go`). So do its schedules and pull request triggers
   (`server/schedule_routes.go#userOnly`); who may do what is in
   [job-automation.md](job-automation.md#permissions).
+- A machine's review files, an agent's worktree setup proposal, its terminal backend's version and
+  its agents' extra flags are read here by a full client. Applying or dismissing the proposal needs
+  a browser signed in here; the extra flags are only read, their words by such a browser and their
+  count by any other (`server/machine_proxy.go#machineRouteRe`, `#machineReadRe`). What a machine
+  says of its backend is shown without its command or its link
+  (`pwa/src/components/mux-update-block.tsx#fromMachine`).
 - The main Termote's proxy runs the cross-site checks itself and strips this server's credentials
   and headers before forwarding (`server/machine_proxy.go#registerMachineProxy`).
 - The server's own ssh runs with `BatchMode=yes`, `StrictHostKeyChecking=yes`, Termote's key only,
@@ -179,12 +186,12 @@ changes on each connection attempt (`server/machine_link.go#machineLink.failLogg
 
 ## Permissions
 
-| Role                       | May                                                                                                                                                                                             | May not                                                                                                                                               |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The CLI (server's OS user) | Add, remove, update, reload machines                                                                                                                                                            | N/A                                                                                                                                                   |
-| Full client in the PWA     | List machines, open one and act there with a full role; signed in with the password or as a paired device, also approve runs, save schedules and triggers, set Automation and give grants there | Add or remove a machine (`server/machine_routes.go#registerMachineRoutes`)                                                                            |
-| View-only device           | List machines, open one with a view role there                                                                                                                                                  | Any write on the machine (`server/machine_proxy.go#registerMachineProxy`)                                                                             |
-| Another Termote (bridge)   | What its forwarded role allows here                                                                                                                                                             | Sign-in, pairing, sign-ins, push, alerts, settings and worktree setup proposals: 403 `machine_forbidden` (`server/bridge_socket.go#machineForbidden`) |
+| Role                       | May                                                                                                                                                                                             | May not                                                                                                                               |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| The CLI (server's OS user) | Add, remove, update, reload machines                                                                                                                                                            | N/A                                                                                                                                   |
+| Full client in the PWA     | List machines, open one and act there with a full role; signed in with the password or as a paired device, also approve runs, save schedules and triggers, set Automation and give grants there | Add or remove a machine (`server/machine_routes.go#registerMachineRoutes`)                                                            |
+| View-only device           | List machines, open one with a view role there                                                                                                                                                  | Any write on the machine (`server/machine_proxy.go#registerMachineProxy`)                                                             |
+| Another Termote (bridge)   | What its forwarded role allows here                                                                                                                                                             | Sign-in, pairing, sign-ins, push, alerts and settings proposals: 403 `machine_forbidden` (`server/bridge_socket.go#machineForbidden`) |
 
 ## Validation and messages
 

@@ -69,7 +69,8 @@ func TestBridgeForbidsPasswordOnlyRoutes(t *testing.T) {
 		{"POST", "/api/mux/jobs/abc/finish"},
 		{"POST", "/api/mux/jobs/abc/finish/env"},
 		{"DELETE", "/api/mux/jobs/abc/finish/env"},
-		{"GET", "/api/mux/worktree-setup/proposal"},
+		{"GET", "/api/mux/settings/proposal"},
+		{"GET", "/api/mux/alerts/webhook"},
 	}
 	for _, noAuth := range []bool{false, true} {
 		h := newBridgeServer(t, noAuth)
@@ -357,10 +358,16 @@ func TestMachineForbidden(t *testing.T) {
 		"/api/mux/pr-triggers/legacy":       false,
 		"/api/mux/pr-triggers/default-base": false,
 		"/api/mux/settings/proposal":        true,
-		// A worktree setup proposal is this machine's browsers' only; the
-		// setup itself and its logs are a full client's.
-		"/api/mux/worktree-setup/proposal":       true,
-		"/api/mux/worktree-setup/proposal/apply": true,
+		"/api/mux/alerts/webhook":           true,
+		// The worktree setup, an agent's proposal of one and the reads of a
+		// review's files, the backend's update and the extra flags: their
+		// handlers decide.
+		"/api/mux/worktree-setup/proposal":       false,
+		"/api/mux/worktree-setup/proposal/apply": false,
+		"/api/mux/asks/Q1/files/content":         false,
+		"/api/mux/asks/Q1/files/raw":             false,
+		"/api/mux/mux-update":                    false,
+		"/api/mux/agent-start-flags":             false,
 		"/api/mux/worktree-setup":                false,
 		"/api/mux/worktree-setup/runs/x/log":     false,
 	} {

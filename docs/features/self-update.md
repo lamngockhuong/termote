@@ -161,6 +161,11 @@ version (`server/cli_update_check.go#cli.checkUpdate`).
   `server/mux_update_route.go#muxUpdateRoute.handle`).
 - Settings > About reads it each time Settings opens
   (`pwa/src/components/mux-update-block.tsx#MuxUpdateBlock`).
+- With a machine open, the block is that machine's, under the machine's own section and named with
+  it; its button runs the update in a tab there. The machine's command and link are never shown: by
+  hand, the block says to update it in a terminal on that machine, with a release page from a fixed
+  list (`pwa/src/components/mux-update-block.tsx#fromMachine`,
+  `pwa/src/components/updates-section.tsx#UpdatesSection`).
 
 ## States
 

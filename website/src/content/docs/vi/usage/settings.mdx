@@ -708,7 +708,8 @@ chối như cũ. Hãy sao chép lệnh rồi chạy trong một terminal, hoặc
 
 Dưới phiên bản của chính Termote, mục **Backend terminal** cho biết backend server đang chạy (tmux,
 psmux, Herdr, Zellij hoặc herdr-core), phiên bản của nó, cách nó được cài, và phiên bản mới hơn khi biết
-được (từ thiết bị toàn quyền, trên server này). Server tìm file chạy mà nó dùng rồi đọc đường dẫn của
+được (từ thiết bị toàn quyền). Khi đang mở một [máy](/vi/usage/machines/), mục này là của máy đó, nằm
+dưới phần Termote của máy. Server tìm file chạy mà nó dùng rồi đọc đường dẫn của
 file đó; phiên bản mới hơn chỉ được hỏi khi Cài đặt đang mở, tối đa mỗi giờ một lần.
 
 Với bản cài mà bạn cập nhật được không cần quyền quản trị, nút **Cập nhật Herdr trong tab mới** (mang tên
@@ -729,6 +730,9 @@ là kết thúc mọi phiên. Nút cũng không hiện khi bản phát hành m�
 (Cài đặt nhắc bạn cập nhật Termote trước). Termote không bao giờ khởi động lại server tmux, Zellij hay
 Herdr: sau khi cập nhật, server đó vẫn chạy bản cũ cho tới khi bạn tự khởi động lại, và Cài đặt có nhắc
 điều này.
+
+Với một máy, Cài đặt không bao giờ hiện lệnh: lệnh đó do máy tính khác viết ra, còn bạn sẽ dán nó vào máy
+đang dùng. Thay vào đó, Cài đặt nhắc bạn cập nhật backend trong một terminal trên máy đó.
 
 ### Tải lại sau khi cập nhật
 

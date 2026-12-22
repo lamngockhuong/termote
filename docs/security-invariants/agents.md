@@ -487,6 +487,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   the job dispatcher calls too (Job dispatcher): that caller passes no prompt, no desktop flags and only
   the approved mode's arguments, and its start of a job whose lease stands is never refused by itself;
   every other start for a job being dispatched is 409 `job_dispatching`.
+  A machine's list is read through the Machine proxy (`GET`/`HEAD` only: it is changed in that machine's
+  own desktop app), its tokens by a browser signed in there only (`canGrant`), else the count per kind.
 - **Agent session history and resume** (`GET /api/mux/panes/{id}/agent/history`,
   `GET /api/mux/panes/{id}/agent/history/{session}/transcript?agent=`, `POST
   /api/mux/panes/{id}/agent/resume` `{agent, session, where, fork}`; `server/agent_history*.go`,
@@ -837,7 +839,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   it first (`Invoke-Expression` leaves `$?` true after a failed native command). **Update** (kind
   `termote`, name `update` or `mux-update` only, else 404 `task_not_found`; Settings' Run in a new
   tab; with a machine open, `update` is that machine's own, reached through this server's Machine proxy
-  (`tasks*`, full role only) and built there from its install, the same rules there; the PWA reads its
+  (`tasks*`, full role only) and built there from its install, the same rules there, and so is `mux-update`,
+  the backend's of that machine; the PWA reads its
   version and install from its `health` through the same proxy, and offers the button only to a full
   client, for a `release` or `homebrew` install, never the desktop app's updater): listed in
   no root and the root is not compared (any pane of the server can ask, its group gets the tab), but
@@ -1400,10 +1403,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `ask_answered` carries `ask`, `by` and `via` (`auditWho`, `machine:<origin>` over the bridge), never
   the answer. The PWA shows the text and
   choices as plain text (`visibleUnsafe`, `whitespace-pre-wrap`), never Markdown, a link or an
-  action. The machine proxy forwards `GET asks`, `asks/{id}/answer` and `asks/{id}/dismiss` only
-  (`machineRouteRe`; a
-  method other than `GET`/`HEAD` on `asks` is 404 `machine_route_forbidden` at the edge,
-  `machineAsksAdd`, as are `close`, `reported` and anything longer, `TestMachineProxyAsks`), so
+  action. The machine proxy forwards `GET asks`, a review's files (below), `asks/{id}/answer` and
+  `asks/{id}/dismiss` only (`machineRouteRe`; a
+  method other than `GET`/`HEAD` on `asks` or a review's files is 404 `machine_route_forbidden` at the edge,
+  `machineReadRe`, as are `close`, `reported` and anything longer, `TestMachineProxyAsks`), so
   another Termote's PWA lists a machine's questions (the brief for a view role, cut by the machine)
   and answers them with a full role. Over the bridge an answer is taken only from a browser origin
   (`X-Termote-Origin-Auth` `password`, `device` or `none`, `browserOrigin`); another Termote's CLI
@@ -1450,8 +1453,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   before anything is recorded, and `ask close` of an open review is 403 `review_ask_user_only` too
   (once the user answered, the agent closes it as any other, `TestAskReviewAnswer`). The PWA reads a
   review's files with `GET /api/mux/asks/{id}/files/content|raw?path=` only (see Files read, "Review
-  ask files"), never through the machine proxy (`machineRouteRe` does not take them), so another
-  Termote's PWA answers a machine's review without reading its files. The audit line `ask_added`
+  ask files"), a machine's through the machine proxy, where that machine checks each path again. The audit line `ask_added`
   of a review carries `kind` and the number of `files`, never their names or the note.
   An open ask about a job holds it back: `jobStartBlock` (`server/job_deps.go`) gives `open_ask`,
   `jobs --ready` and the view's `ready` leave the job out, the view says `blockedBy` and `openAsks`,

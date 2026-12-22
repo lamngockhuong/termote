@@ -1799,7 +1799,7 @@ failed checks are; an agent busy or away gets it later from the deliverer (`serv
 at least once, and `wait --mine` tells the orchestrator once too. A review names files of the job's
 worktree, read through `asks/{id}/files/*` and answered only from a signed-in browser
 (`server/ask_review_files.go`). A view-only client sees how many wait and their ids, never
-their text. The machine proxy forwards the list, an answer and a dismissal only, so another
+their text. The machine proxy forwards the list, a review's files, an answer and a dismissal only, so another
 Termote's browser answers through its Machines, never its CLI. The PWA reads them with the ledger
 after each overview read (`use-jobs.ts`) and shows them in the Plan, in the chat of the orchestrator
 that asked and as a count on the overview button. The checks are the Orchestrator asks entry of

@@ -420,19 +420,6 @@ func TestWorktreeSetupProposalRoutes(t *testing.T) {
 	h.api.proposals.setNotify(func() { notified++ })
 	logs := captureLogs(t)
 	prop := map[string]any{"groupId": "wR", "entry": worktreeSetupConfig{Copy: []string{".env.local"}, Setup: []string{"pnpm install"}}}
-	// Another Termote never reads or acts on this machine's proposal.
-	for _, c := range []struct{ method, path string }{
-		{http.MethodGet, worktreeSetupProposalRoute}, {http.MethodPost, worktreeSetupProposalRoute},
-		{http.MethodDelete, worktreeSetupProposalRoute}, {http.MethodPost, worktreeSetupProposalRoute + "/apply"},
-	} {
-		// Not even from a browser signed in there, which may change the
-		// setup itself.
-		for _, as := range []string{"bridge", "bridge-full:password", "bridge-full:device"} {
-			if code, out, _ := h.do(as, c.method, c.path, prop); code != 403 || out["code"] != "machine_forbidden" {
-				t.Errorf("%s %s over the bridge as %s = %d %v", c.method, c.path, as, code, out)
-			}
-		}
-	}
 	// The setup itself stays a full client's, the bridge's too; only a
 	// browser signed in there may change it (canGrant).
 	if code, out, _ := h.do("bridge", http.MethodGet, "/api/mux/worktree-setup?groupId=wR", nil); code != 200 || out["canGrant"] != false {
@@ -441,7 +428,8 @@ func TestWorktreeSetupProposalRoutes(t *testing.T) {
 	if code, out, _ := h.do("bridge-full:device", http.MethodGet, "/api/mux/worktree-setup?groupId=wR", nil); code != 200 || out["canGrant"] != true {
 		t.Errorf("setup over the bridge from a device = %d %v", code, out)
 	}
-	for _, as := range []string{"full", "device", "view", "none"} {
+	// Only this machine's own CLI proposes, never another Termote's.
+	for _, as := range []string{"full", "device", "view", "none", "bridge", "bridge-full:socket", "bridge-full:password", "bridge-view:device"} {
 		if code, out, _ := h.do(as, http.MethodPost, worktreeSetupProposalRoute, prop); code != 403 || out["code"] != "cli_only" {
 			t.Errorf("propose as %s = %d %v", as, code, out)
 		}
@@ -512,6 +500,58 @@ func TestWorktreeSetupProposalRoutes(t *testing.T) {
 	h.api.proposals.now = func() time.Time { return now }
 	if code, _, _ := h.do("full", http.MethodGet, worktreeSetupProposalRoute, nil); code != 404 || h.api.proposals.ref() != nil {
 		t.Errorf("expired = %d", code)
+	}
+}
+
+// Another Termote's full client reads this machine's proposal; only a
+// browser signed in there applies or dismisses it.
+func TestWorktreeSetupProposalOverTheBridge(t *testing.T) {
+	h := newSetupHarness(t)
+	captureLogs(t)
+	propose := func() string {
+		t.Helper()
+		code, out, _ := h.do("socket", http.MethodPost, worktreeSetupProposalRoute, map[string]any{"groupId": "wR", "entry": worktreeSetupConfig{Setup: []string{"make"}}})
+		if code != 200 {
+			t.Fatalf("propose = %d %v", code, out)
+		}
+		return out["id"].(string)
+	}
+	id := propose()
+	for _, c := range []struct {
+		as       string
+		read     int
+		canGrant bool
+		code     string // of the changes, "" when taken
+	}{
+		{"bridge-view:password", 403, false, "view_only"},
+		{"bridge-view:device", 403, false, "view_only"},
+		{"bridge", 200, false, "worktree_setup_pwa_only"}, // an older Termote, or two bridges
+		{"bridge-full:socket", 200, false, "worktree_setup_pwa_only"},
+		{"bridge-full:basic", 200, false, "worktree_setup_pwa_only"},
+		{"bridge-full:none", 200, false, "worktree_setup_pwa_only"},
+		{"bridge-full:password", 200, true, ""},
+		{"bridge-full:device", 200, true, ""},
+	} {
+		code, out, _ := h.do(c.as, http.MethodGet, worktreeSetupProposalRoute, nil)
+		if code != c.read || code == 200 && (out["id"] != id || out["canGrant"] != c.canGrant) {
+			t.Errorf("read as %s = %d %v", c.as, code, out)
+		}
+		for _, r := range []struct{ method, path string }{{http.MethodDelete, worktreeSetupProposalRoute}, {http.MethodPost, worktreeSetupProposalRoute + "/apply"}} {
+			code, out, _ := h.do(c.as, r.method, r.path, map[string]any{"id": id})
+			if c.code != "" {
+				if code != 403 || out["code"] != c.code || h.api.proposals.ref() == nil {
+					t.Errorf("%s %s as %s = %d %v", r.method, r.path, c.as, code, out)
+				}
+				continue
+			}
+			if code != 200 || h.api.proposals.ref() != nil {
+				t.Errorf("%s %s as %s = %d %v", r.method, r.path, c.as, code, out)
+			}
+			if e, _ := h.setup.store.get(h.repo); e != nil {
+				h.do("full", http.MethodDelete, "/api/mux/worktree-setup", map[string]any{"groupId": "wR", "updated": e.Updated.Format(time.RFC3339Nano)})
+			}
+			id = propose()
+		}
 	}
 }
 

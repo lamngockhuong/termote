@@ -21,9 +21,8 @@ import (
 // its links lead not sensitive) and again at each read. The PWA reads them
 // through /api/mux/asks/{id}/files/content and /raw, read only: only the
 // paths the ask holds, in the job's worktree as the ledger names it now. A
-// view-only client reads none, and another Termote's browser none either
-// (the machine proxy does not forward these routes): it answers the review
-// without reading its files there.
+// view-only client reads none; another Termote's full client reads them over
+// the machine bridge, under the same checks, before it answers.
 
 var errReviewFile = &codedError{"review_file_invalid", "a review names regular files in the job's worktree, never a sensitive or denied one", http.StatusBadRequest}
 

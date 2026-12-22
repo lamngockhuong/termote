@@ -314,8 +314,8 @@ type Snapshot struct {
 	// machine's proposal is for that machine's own browsers.
 	SettingsProposal *settingsProposalRef `json:"settingsProposal,omitempty"`
 	// WorktreeSetupProposal: an agent proposed a repository's worktree
-	// setup, which a full client reads; never through the machine bridge or
-	// to a view-only device (it holds commands).
+	// setup, which a full client reads, another Termote's over the machine
+	// bridge too; never a view-only device's (it holds commands).
 	WorktreeSetupProposal *settingsProposalRef `json:"worktreeSetupProposal,omitempty"`
 	// HcEndpoint: herdr-core's socket the live connection reached
 	// (hcMux.selfEndpoint), for the CLI to tell its own pane by
@@ -629,7 +629,7 @@ func registerMuxRoutes(mux *http.ServeMux, m Mux, tokens *tokenStore, uploads *u
 		}
 		snap.Caps.HTMLPreview = snap.Caps.Files
 		snap.Caps.WorktreeSetup = agent.setup != nil && agent.wm != nil && snap.Caps.Worktrees && !isViewOnly(r)
-		if snap.Caps.WorktreeSetup && !isBridge(r.Context()) {
+		if snap.Caps.WorktreeSetup {
 			snap.WorktreeSetupProposal = agent.setupProposals.ref()
 		}
 		snap.Caps.BridgeRuns = isBridge(r.Context())

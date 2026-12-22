@@ -147,28 +147,26 @@ func originCLI(r *http.Request) bool {
 // machineForbidden reports whether p (cleaned) is a route a bridge request
 // signed in as a never reaches: signing in or out, pairing a device,
 // sign-in links, the devices and sign-ins lists with their revokes, Web
-// Push and settings proposals (a machine's are for its own browsers), for
-// any role and origin. Of the job ledger: a finish only from the other
+// Push, alerts and settings proposals (a machine's are for its own browsers),
+// for any role and origin. Of the job ledger: a finish only from the other
 // Termote's CLI (originCLIAuth), its env confirm, the grants and a run's
 // approval and retry only from a browser signed in there with a full role
 // (signedInBrowserOrigin): the user's own decisions, made in a browser, there
 // as here. The dispatcher's settings, the schedules and pull request
-// triggers, plan limits and the worktree setup are reached: a full client
-// could type the same in a terminal here, and their changes take a signed-in
-// browser there (canGrant, planMayChange), a schedule's proposal the CLI
-// there (originCLI); turning
-// the dispatcher off without one is the local socket's (dispatch/off).
+// triggers, plan limits, the worktree setup and an agent's proposal of one
+// are reached: a full client could type the same in a terminal here, and
+// their changes take a signed-in browser there (canGrant, planMayChange), a
+// schedule's proposal the CLI there (originCLI); proposing a worktree setup
+// and turning the dispatcher off without a browser are the local socket's.
 func machineForbidden(p string, a authInfo) bool {
 	switch p {
 	case loginPath, pairPath, loginLinkPath, logoutPath, loginLinksRoute:
 		return true
 	}
-	// An agent's proposal, of PWA settings or of a worktree setup, is for
-	// this machine's own browsers (the snapshot names neither to another
-	// Termote); so is where this machine's alerts go, and the UI debug log
-	// of its devices.
-	for _, prefix := range []string{"/api/mux/devices", "/api/mux/signins", "/api/mux/push", "/api/mux/alerts", "/api/mux/settings", "/api/mux/debug",
-		worktreeSetupProposalRoute} {
+	// An agent's proposal of PWA settings is for this machine's own browsers
+	// (the snapshot does not name it to another Termote); so is where this
+	// machine's alerts go, and the UI debug log of its devices.
+	for _, prefix := range []string{"/api/mux/devices", "/api/mux/signins", "/api/mux/push", "/api/mux/alerts", "/api/mux/settings", "/api/mux/debug"} {
 		if p == prefix || strings.HasPrefix(p, prefix+"/") {
 			return true
 		}

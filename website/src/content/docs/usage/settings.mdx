@@ -675,7 +675,8 @@ same tab and is refused the same way. Copy the command and run it in a terminal 
 
 Under Termote's own version, **Terminal backend** shows the backend the server runs (tmux, psmux,
 Herdr, Zellij or herdr-core), its version, how it was installed, and a newer version when one can
-be known (from a full device, on this server). The server finds the binary it runs and reads its
+be known (from a full device). With a [machine](/usage/machines/) open, it is that machine's, under
+**Termote on** the machine's name. The server finds the binary it runs and reads its
 path; the newer version is read only while Settings is open, at most once an hour.
 
 For an install you can update without admin rights, **Update Herdr in a new tab** (with the backend's name) runs the
@@ -694,6 +695,9 @@ the button: Windows will not replace a running `tmux.exe`, so psmux has to be st
 ends every session. The button also stays away when the newer release is one Termote cannot drive
 yet (Settings says to update Termote first). Termote never restarts a tmux, Zellij or Herdr server:
 after an update it keeps running the old version until you restart it, and Settings says so.
+
+For a machine, Settings never shows the command: another computer wrote it, and you would paste it on
+this one. It says to update the backend in a terminal on that machine instead.
 
 ### Reloading after an update
 
