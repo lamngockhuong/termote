@@ -169,12 +169,13 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] `container up --allow-path ~/notes`: container liệt kê Place đó và chỉnh sửa tới được thư mục
       trên máy host
 - [ ] Bản 1.0 không có cờ `--ttyd` và không có tên tham số PowerShell dạng `-Flag`
-- [ ] Chương trình khác đang giữ cổng mặc định: `termote start` in ra
-      `Port 7680 is in use; using 17680. Pin one with --port <port>` (Windows: 7690, rồi 17690), và các lần
-      khởi động sau vẫn dùng cổng mới
-- [ ] `--port <n>` trỏ vào cổng đang bận thì bị từ chối, không đổi sang cổng nào khác; `--port auto` cho phép tự
-      đổi cổng trở lại; khi có `--cloudflare` hoặc `--proxy-client-header` thì cổng không bao giờ tự đổi
-- [ ] Chạy `termote start --dry-run --json` lúc cổng đang bận: kết quả có `portMoved` và `previousPort`, không lưu gì
+- [ ] Để một chương trình khác giữ cổng mặc định rồi chạy `termote start`: lệnh in ra
+      `Port 7680 is in use; using 17680. Pin one with --port <port>` (trên Windows là 7690 và 17690); những
+      lần khởi động sau vẫn dùng cổng mới này
+- [ ] Chọn đích danh một cổng đang bận bằng `--port <n>` thì lệnh từ chối chứ không tự tìm cổng khác; muốn
+      Termote lại được tự đổi cổng thì dùng `--port auto`; đã có `--cloudflare` hoặc `--proxy-client-header`
+      thì cổng luôn giữ nguyên
+- [ ] Khi cổng đang bận, `termote start --dry-run --json` trả về `portMoved` và `previousPort` nhưng không lưu gì
 
 ### Lưu cấu hình
 
@@ -223,12 +224,12 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] `termote status` (bí danh `health`) báo đúng những gì server đang chạy trả lời
 - [ ] `termote logs` hiện log dịch vụ
 - [ ] `termote version` hiện phiên bản đã cài
-- [ ] `termote logs client` hiện log debug giao diện (file `.1` cũ hơn đứng trước), không có dòng nào quá 7 ngày;
-      `termote logs clean` làm trống cả hai
-- [ ] File thực thi mà dịch vụ chạy đã bị xóa (ví dụ xóa mất thư mục mã nguồn chứa nó): `termote restart` từ chối, kể cả khi
-      có `--dry-run`, nhắc chạy `termote start` và không thay đổi gì
-- [ ] Khởi động mà server không lên được thì lệnh nói lý do (systemd báo gì) và chỉ hiện các dòng log ghi từ lần
-      khởi động đó
+- [ ] `termote logs client` in log debug giao diện, phần cũ trong file `.1` in trước, bỏ những dòng đã quá 7 ngày;
+      `termote logs clean` xóa sạch nội dung cả hai file
+- [ ] Xóa file thực thi mà dịch vụ đang dùng (ví dụ xóa thư mục mã nguồn chứa nó) rồi chạy `termote restart`, có
+      hoặc không có `--dry-run`: lệnh từ chối, bảo chạy `termote start`, và mọi thứ vẫn như cũ
+- [ ] Khi server không khởi động được, lệnh cho biết nguyên nhân theo systemd và chỉ in những dòng log mới ghi trong
+      lần khởi động đó
 
 ---
 
@@ -289,11 +290,12 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] Thiết bị đã lưu `language: 'vi'` từ trước thấy banner tiếng Việt; Đã hiểu hoặc Chuyển về English thì banner ẩn hẳn; để Auto trên trình duyệt tiếng Việt thì không có banner
 - [ ] Nút xóa lịch sử chạy đúng
 - [ ] Các tùy chọn vẫn giữ sau khi tải lại trang
-- [ ] Gợi ý của mỗi dòng cài đặt được ẩn đi: để chuột yên trên dòng thì gợi ý hiện trong một thẻ phía trên tên, sang
-      dòng kế tiếp thì thẻ hiện ngay; Tab vào dòng cũng hiện; Escape đóng thẻ chứ không đóng Cài đặt
-- [ ] Điện thoại: chạm vào tên của dòng thì gợi ý hiện bên dưới, chạm lần nữa thì ẩn, bàn phím không bật lên; tìm
-      một từ chỉ có trong gợi ý thì gợi ý đó hiện ra
-- [ ] Cửa sổ trên máy tính rộng từ 1280 px: hộp thoại rộng tới 1152×768; trên điện thoại vẫn chiếm cả màn hình
+- [ ] Bình thường không thấy lời giải thích của từng dòng. Để yên chuột trên một dòng, hoặc nhấn Tab tới dòng đó, thì
+      lời giải thích hiện trong một thẻ ngay trên tên; rê sang dòng kế tiếp thì thẻ của dòng đó hiện ngay. Nhấn
+      Escape chỉ đóng thẻ, Cài đặt vẫn mở
+- [ ] Trên điện thoại, chạm vào tên một dòng để xem lời giải thích bên dưới, chạm lần nữa để ẩn, bàn phím không bật
+      lên. Tìm một từ chỉ có trong lời giải thích thì dòng đó hiện ra kèm lời giải thích
+- [ ] Trên cửa sổ rộng từ 1280 px, hộp thoại Cài đặt rộng tối đa 1152×768; trên điện thoại, Cài đặt vẫn chiếm cả màn hình
 
 ### Theme
 
@@ -313,14 +315,14 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 
 ### Trợ giúp và tài liệu
 
-- [ ] Hộp thoại Trợ giúp mở với các tab Phím tắt, Thanh phím, tmux trên máy tính; màn hình cảm ứng có thêm Cử chỉ
+- [ ] Trợ giúp có ba tab Phím tắt, Thanh phím và tmux trên máy tính; trên màn hình cảm ứng có thêm tab Cử chỉ
 - [ ] Tab Cử chỉ hiện các thao tác vuốt/chụm/nhấn giữ
 - [ ] Tab Thanh phím hiện mọi nút bàn phím và tổ hợp phím
 - [ ] Tab tmux hiện các lệnh window/pane/copy-mode
-- [ ] Trên máy tính, Phím tắt là tab đầu tiên; trên màn hình cảm ứng, tab này đứng sau Cử chỉ. Ô lọc tìm được phím tắt
-      theo tên hoặc phím, và "Đổi phím trong Cài đặt" mở Cài đặt → Phím tắt
-- [ ] Lệnh đã đổi phím trong Cài đặt có nhãn "đã đổi" ở tab này, kèm phím mặc định
-- [ ] Bấm `?` khi không ở terminal hay ô nhập chữ thì mở Trợ giúp; trong terminal thì gõ ra `?`
+- [ ] Phím tắt là tab đầu tiên trên máy tính, còn trên màn hình cảm ứng thì đứng ngay sau Cử chỉ. Lọc được theo tên lệnh
+      hoặc theo phím; bấm "Đổi phím trong Cài đặt" thì sang Cài đặt → Phím tắt
+- [ ] Đổi phím của một lệnh trong Cài đặt rồi mở lại tab này: lệnh đó có nhãn "đã đổi" và ghi kèm phím mặc định
+- [ ] Nhấn `?` lúc không gõ trong terminal hay ô nhập nào thì Trợ giúp mở ra; đang ở terminal thì chỉ gõ ra dấu `?`
 
 ### Giới thiệu
 
@@ -330,15 +332,17 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 
 ### Chế độ debug giao diện
 
-- [ ] Chạm nhanh bảy lần vào số phiên bản trong Giới thiệu thì bật (server native, thiết bị được phép ghi); mở
-      `?debug-ui` cũng bật, và tham số đó biến khỏi địa chỉ
-- [ ] Dấu `DBG` nằm ở mép trái terminal, giữa chiều cao, không che nút nào (điện thoại dọc và ngang, máy tính)
-- [ ] Dấu `DBG` hiện thời gian còn lại (2:00 ngay sau khi gia hạn); menu của nó gia hạn thành 2 giờ kể từ lúc bấm, hiện
-      các số đo trên trang, và tắt chế độ này
-- [ ] Tải lại trang, hoặc đóng tab rồi mở lại, thì chế độ vẫn bật; sau 2 giờ tự tắt
-- [ ] `termote logs client` hiện mỗi sự kiện một dòng (phần nhìn thấy đổi cỡ hoặc cuộn, bàn phím hiện hoặc ẩn, focus vào
-      ô nhập), kèm phiên bản và pid của server, id của trang
-- [ ] Thiết bị chỉ xem và server trong container không có chế độ này; mở `?debug-ui` ở đó thì chế độ tắt và có nêu lý do
+- [ ] Trong Giới thiệu, chạm nhanh bảy lần vào số phiên bản để bật (cần server native và thiết bị có quyền ghi). Thêm
+      `?debug-ui` vào địa chỉ cũng bật được, bật xong thì tham số này tự biến mất khỏi địa chỉ
+- [ ] Nhãn `DBG` nằm sát mép trái terminal, ở khoảng giữa theo chiều dọc và không che nút nào, trên điện thoại cầm dọc,
+      cầm ngang và trên máy tính
+- [ ] Nhãn `DBG` ghi thời gian còn lại, vừa gia hạn thì là 2:00. Từ menu của nhãn có thể gia hạn thêm 2 giờ kể từ lúc
+      bấm, cho hiện các số đo trên trang, hoặc tắt chế độ này
+- [ ] Tải lại trang, hay đóng tab rồi mở lại, chế độ này vẫn bật; đủ 2 giờ thì tự tắt
+- [ ] `termote logs client` ghi mỗi sự kiện một dòng: vùng nhìn thấy đổi cỡ hoặc cuộn, bàn phím bật lên hoặc ẩn đi, con
+      trỏ vào một ô nhập. Dòng nào cũng có phiên bản và pid của server cùng id của trang
+- [ ] Thiết bị chỉ xem và server chạy trong container không có chế độ này; mở `?debug-ui` ở đó thì có thông báo chế độ đã
+      tắt kèm lý do
 
 ---
 
@@ -486,19 +490,20 @@ Dùng bản build production (service worker tắt trong `pnpm dev`) và một p
 
 ### Gửi cảnh báo tới dịch vụ khác
 
-Dùng kênh riêng tư: tin nhắn mang tên máy, workspace, tab và pane.
+Hãy gửi vào một kênh riêng tư, vì tin nhắn có ghi tên máy, workspace, tab và pane.
 
-- [ ] Cài đặt → Thông báo → **Gửi thêm tới**: chọn `ntfy`, Slack, Discord, Telegram hoặc JSON thì hiện cảnh báo về các
-      tên được gửi đi; lưu xong, **Gửi thử** gửi được một tin
-- [ ] Đóng mọi trang Termote: hộp thoại xin quyền vẫn gửi `<máy> · <workspace> › <tab> › claude: xin quyền`, không kèm
-      nội dung câu hỏi
-- [ ] "Lượt đã xong" (Tắt / Chỉ lượt dài / Luôn báo) và từng cảnh báo về việc: tắt mục nào thì mục đó ngừng gửi
-- [ ] Bật **Link tới pane** và lưu khi mở Termote bằng địa chỉ LAN hoặc Tailscale: link trong tin mở đúng pane trên
-      thiết bị khác; lưu từ `127.0.0.1` hoặc ứng dụng desktop thì Cài đặt báo thiết bị khác không mở được link
-- [ ] Lưu xong, URL hay token không bao giờ hiện lại, chỉ thấy tên host (`…` với Telegram)
-- [ ] URL sai: **Gửi thử** thất bại, và Cài đặt hiện lỗi của lần gửi gần nhất mà không lộ URL
-- [ ] Chọn Tắt thì hỏi "Ngừng gửi cảnh báo?" rồi xóa nơi nhận; thu hồi thiết bị đã lưu nơi nhận đó, hoặc đặt mật khẩu
-      mới, cũng xóa
+- [ ] Trong Cài đặt → Thông báo → **Gửi thêm tới**, chọn `ntfy`, Slack, Discord, Telegram hoặc JSON: có lời cảnh báo rằng
+      các tên trên sẽ được gửi đi. Lưu lại rồi bấm **Gửi thử** thì nhận được một tin
+- [ ] Đóng hết các trang Termote rồi để Claude Code xin quyền: vẫn nhận được tin
+      `<máy> · <workspace> › <tab> › claude: xin quyền`, trong tin không nói agent xin quyền làm gì
+- [ ] Đặt "Lượt đã xong" thành Tắt, hoặc tắt một loại cảnh báo về việc, thì không còn nhận tin loại đó; "Lượt đã xong" còn
+      có Chỉ lượt dài và Luôn báo
+- [ ] Mở Termote qua địa chỉ LAN hoặc Tailscale, bật **Link tới pane** rồi lưu: bấm link trong tin trên thiết bị khác thì
+      tới đúng pane. Nếu lưu từ `127.0.0.1` hoặc từ ứng dụng desktop, Cài đặt báo rằng thiết bị khác không mở được link
+- [ ] Sau khi lưu, Cài đặt chỉ còn hiện tên host (với Telegram là `…`), không hiện lại URL hay token
+- [ ] Nhập sai URL rồi bấm **Gửi thử**: gửi không được, Cài đặt ghi lỗi của lần gửi gần nhất và không để lộ URL
+- [ ] Chọn Tắt thì Termote hỏi "Ngừng gửi cảnh báo?" rồi mới xóa nơi nhận. Nơi nhận cũng bị xóa khi đặt mật khẩu mới, hoặc
+      khi thu hồi thiết bị đã lưu nó
 
 ### Tổng quan agent
 
@@ -611,62 +616,66 @@ orchestrator.
 - [ ] `jobs prune --dry-run` chỉ liệt kê các việc đã xong, và không xóa gì
 - [ ] herdr-core (`--mux hc`, Linux hoặc macOS): `agents list --json` của một agent ghi đúng pane của
       chính nó vào `self`, và `job finish` chạy từ pane đó không bị từ chối vì không rõ pane
-- [ ] `job export <id> --out jobs.json` chỉ ghi các việc chưa làm, vào file 0600, và không ghi đè file đã có;
-      trên máy tính khác, `job import jobs.json --workspace <id> --dry-run` hiện các prompt mà không thêm gì; bỏ
-      `--dry-run` thì các việc vào Kế hoạch ở đó, nhập lần thứ hai thì bỏ qua chúng
+- [ ] `job export <id> --out jobs.json` chỉ xuất được việc chưa làm; file tạo ra có quyền 0600, và nếu file đã có sẵn thì
+      lệnh từ chối ghi đè. Mang file sang máy tính khác, chạy `job import jobs.json --workspace <id> --dry-run` để xem trước
+      các prompt mà chưa thêm gì; bỏ `--dry-run` thì các việc vào Kế hoạch ở đó, nhập lại lần nữa cũng không bị trùng
 
 ### Tự động, lịch và trigger pull request
 
-Server native, một repository git đang mở làm workspace, trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị có toàn quyền.
+Cần server native, một git repository đang mở làm workspace, và một trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã
+ghép có toàn quyền.
 
-- [ ] Cài đặt → Tự động ban đầu tắt: việc đã duyệt vẫn nằm ở Chưa làm
-- [ ] `job add` kèm `--kind claude --worktree <branch>`: chi tiết của việc có mục **Tự chạy** ghi agent, chế độ,
-      worktree và phần đầu của prompt, chờ bạn bấm **Duyệt**; `jobs --auto` có liệt kê
-- [ ] Duyệt rồi bật Tự động: trong vòng một phút, worktree được tạo, một tab mở ra mà không chiếm focus, agent khởi động
-      và nhận prompt; việc thứ hai đã duyệt khởi động sau đó ít nhất một phút
-- [ ] Sửa prompt của việc đã duyệt: hiện "Đã thay đổi sau khi bạn duyệt. Hãy duyệt lại", và việc không khởi động
-- [ ] Chọn chế độ nới quyền thì có cảnh báo rằng worktree không phải ranh giới
-- [ ] Đặt "CPU dưới %" thấp hơn mức CPU hiện tại: Cài đặt ghi `Đang chờ: CPU đang ở …%` và không việc nào khởi động
-- [ ] Agent hỏi có tin cậy thư mục không: lần khởi động dừng lại chờ; đóng hộp thoại đó thì việc dừng hẳn cho tới khi
-      bấm **Thử lại**
-- [ ] Khởi động thất bại 3 lần liên tiếp thì việc dừng, có nút **Thử lại**, và có push báo
-- [ ] Mục Tự chạy có "Ghi chú của Termote cho agent", thu gọn và chỉ đọc; agent hỏi bằng `termote agents ask add`,
-      không hỏi trên màn hình của nó
-- [ ] `termote agents automation off` tắt Tự động; agent đang chạy vẫn chạy tiếp, và không lệnh nào bật lại được
-- [ ] Chế độ container: Cài đặt → Tự động ghi rằng chỉ server chạy native mới tự khởi động việc
-- [ ] Kế hoạch → **Lịch** → Lịch mới: `*/5 * * * *` cho xem trước năm lượt kế tiếp theo múi giờ đã chọn, biểu thức sai thì
-      nói lý do; bấm **Lưu và duyệt**, tới lượt kế tiếp có thêm một việc mang ngày giờ trong tiêu đề
-- [ ] Việc của lượt trước chưa làm hoặc đang làm: lượt kế tiếp bị bỏ qua, lần đầu có push báo
-- [ ] Dừng server qua giờ chạy của một lượt hơn 2 phút: không việc nào được tạo, Kế hoạch báo có lượt bị lỡ, **Chạy bù**
-      tạo một việc còn **Bỏ qua** thì không
-- [ ] `termote agents schedule propose <json>`: đề xuất nằm chờ trong Kế hoạch, và chưa có gì chạy cho tới khi bạn lưu
-- [ ] **Trigger pull request** → Thêm trigger (cần `gh` đã đăng nhập): nhập tác giả và nhánh gốc; phần xem trước điền
-      `{pr}`, `{head7}` và các biến khác; `{tên}` lạ thì bị từ chối; không có chế độ Bỏ qua mọi quyền để chọn
-- [ ] Pull request mới của tác giả đã nhập vào đúng nhánh đó thêm việc `<tiêu đề> · PR #<n>`, nhánh worktree của việc kết
-      thúc bằng `-pr<n>-r1-…`; pull request của người khác, vào nhánh khác hoặc còn nháp thì không thêm việc
-- [ ] Đẩy commit mới lên pull request đó, để yên đủ số phút chờ sau khi lượt đầu xong: có việc cho lượt 2; bản thân
-      Termote không đăng gì lên pull request
+- [ ] Cài đặt → Tự động lúc đầu tắt, nên việc đã duyệt vẫn nằm yên ở Chưa làm
+- [ ] Thêm việc bằng `job add` với `--kind claude --worktree <branch>`: trong chi tiết của việc, mục **Tự chạy** ghi agent,
+      chế độ, worktree, đoạn đầu của prompt và có nút **Duyệt**; `jobs --auto` cũng liệt kê việc vừa thêm
+- [ ] Bấm Duyệt rồi bật Tự động: trong vòng một phút, Termote tạo worktree, mở một tab mới mà không chuyển bạn sang đó, khởi
+      động agent rồi gửi prompt. Nếu còn một việc nữa đã duyệt thì ít nhất một phút sau mới tới lượt
+- [ ] Sửa prompt của một việc đã duyệt: Termote ghi "Đã thay đổi sau khi bạn duyệt. Hãy duyệt lại" và không khởi động việc
+- [ ] Với chế độ nới quyền của agent, Termote cảnh báo rằng worktree không ngăn được agent ghi ra bên ngoài
+- [ ] Đặt "CPU dưới %" thấp hơn mức CPU đang dùng: Cài đặt ghi `Đang chờ: CPU đang ở …%` và không việc nào khởi động
+- [ ] Agent vừa khởi động đã hỏi có tin cậy thư mục không: Termote chờ bạn trả lời. Nếu bạn đóng hộp thoại đó, việc dừng lại
+      cho tới khi bạn bấm **Thử lại**
+- [ ] Sau ba lần liên tiếp khởi động không thành công, Termote thôi không thử nữa, gửi push báo cho bạn và hiện nút **Thử lại**
+- [ ] Mục Tự chạy có phần "Ghi chú của Termote cho agent", mặc định thu gọn và không sửa được. Khi cần hỏi, agent dùng
+      `termote agents ask add` chứ không hỏi trên màn hình của nó
+- [ ] Chạy `termote agents automation off` thì Tự động tắt, agent nào đang chạy vẫn chạy tiếp; không có lệnh nào để bật lại
+- [ ] Khi server chạy trong container, Cài đặt → Tự động ghi rằng chỉ server chạy native mới tự khởi động việc
+- [ ] Trong Kế hoạch → **Lịch**, bấm Lịch mới và nhập `*/5 * * * *`: năm lượt kế tiếp hiện ra theo múi giờ đã chọn; nhập sai
+      thì có lời giải thích sai ở đâu. Bấm **Lưu và duyệt**, tới giờ thì Kế hoạch có thêm một việc với ngày giờ trong tiêu đề
+- [ ] Tới giờ mà việc của lượt trước vẫn ở Chưa làm hoặc Đang làm thì lượt này bị bỏ qua; lần bỏ qua đầu tiên có push báo
+- [ ] Tắt server lúc tới giờ chạy và để quá 2 phút mới bật lại: Termote không tự thêm việc nào, chỉ báo trong Kế hoạch là có lượt bị
+      lỡ. Bấm **Chạy bù** thì có thêm một việc, bấm **Bỏ qua** thì không
+- [ ] Lịch do agent đề xuất bằng `termote agents schedule propose <json>` nằm chờ trong Kế hoạch, bạn lưu thì mới bắt đầu chạy
+- [ ] Trong **Trigger pull request** (cần đăng nhập `gh` trước), bấm Thêm trigger rồi nhập tác giả và nhánh gốc: phần xem
+      trước điền sẵn giá trị cho `{pr}`, `{head7}` và các biến khác. Dùng một biến không có thì không lưu được; danh sách chế độ
+      không có Bỏ qua mọi quyền
+- [ ] Khi một tác giả trong danh sách mở pull request mới vào nhánh gốc đó, Kế hoạch có thêm việc `<tiêu đề> · PR #<n>` với
+      nhánh worktree kết thúc bằng `-pr<n>-r1-…`. Pull request của người khác, vào nhánh khác, hay còn là bản nháp thì không có việc
+- [ ] Đợi lượt đầu xong rồi đẩy thêm commit lên pull request đó: sau số phút chờ đã đặt mà không có commit nào nữa, Kế hoạch có
+      thêm việc cho lượt 2. Trên pull request không có bình luận nào do Termote đăng
 
 ### Máy khác qua SSH
 
-Một Termote khác đã thêm bằng `termote machine add <alias>`.
+Cần một Termote khác, đã thêm bằng `termote machine add <alias>`.
 
-- [ ] Mở một máy trong thanh bên rồi quay lại máy này: hai trang chuyển mờ dần sang nhau, không nháy trang trắng, danh
-      sách máy có ngay từ khung hình đầu; bật giảm chuyển động thì không có hiệu ứng
-- [ ] Dừng Termote trên máy kia: thanh bên hiện **Thử lại** dưới máy đó; khởi động lại rồi bấm Thử lại thì hiện "Đang
-      thử lại…" và máy trực tuyến ngay. Thiết bị chỉ xem không thấy nút này
-- [ ] Để một máy ngoại tuyến lâu: `termote logs` có dòng `machine <label>: still …` kèm lý do của ssh, nhiều nhất 10
-      phút một lần
-- [ ] `termote machine ssh-hosts` liệt kê các tên `Host` trong `~/.ssh/config` chưa thêm, bỏ qua các mẫu như `*.lan`
-- [ ] Đang mở một máy: Cài đặt → Tự động ghi tên máy đó và hỏi lại trước khi bật; duyệt một việc ở đó thì agent khởi
-      động trên máy đó
-- [ ] Lịch, đề xuất, lượt bị lỡ và trigger của máy hiện trong Kế hoạch của máy; các form ghi tên máy, và lịch vừa lưu có
-      trong `termote agents schedule list` trên máy đó
-- [ ] `termote agents --machine <m> schedule propose --workspace <id> <json>` hiện trong Kế hoạch của máy đó với ghi chú
-      đề xuất từ một Termote khác
-- [ ] File cần review trên máy mở được trong thẻ câu hỏi, và thanh đề xuất thiết lập worktree ghi tên máy
-- [ ] Đang mở một máy, Cài đặt → Giới thiệu hiện backend terminal của máy đó và cập nhật nó trong một tab trên máy đó
-- [ ] Máy chạy bản Termote cũ hơn: có thông báo cần cập nhật, không có nút **Duyệt**
+- [ ] Từ thanh bên, mở máy kia rồi quay về máy này: trang cũ mờ dần sang trang mới, không có lúc nào trắng màn hình, và danh
+      sách máy có sẵn ngay từ đầu. Nếu hệ điều hành đặt giảm chuyển động thì trang đổi ngay, không có hiệu ứng
+- [ ] Tắt Termote trên máy kia: thanh bên hiện nút **Thử lại** dưới tên máy. Bật lên rồi bấm nút đó thì thấy "Đang thử lại…",
+      sau đó máy trực tuyến ngay. Thiết bị chỉ xem không có nút này
+- [ ] Để máy kia ngoại tuyến một lúc lâu: `termote logs` ghi `machine <label>: still …` kèm lỗi của ssh, mỗi 10 phút nhiều nhất
+      một dòng
+- [ ] `termote machine ssh-hosts` liệt kê những `Host` trong `~/.ssh/config` mà bạn chưa thêm, không kể các mẫu như `*.lan`
+- [ ] Khi đang mở máy kia, Cài đặt → Tự động ghi rõ tên máy và hỏi lại trước khi bật; duyệt một việc của máy đó thì agent chạy
+      trên chính máy đó
+- [ ] Kế hoạch của máy kia có đủ lịch, đề xuất, lượt bị lỡ và trigger của nó. Khi tạo hay sửa, form ghi rõ tên máy; lưu xong,
+      chạy `termote agents schedule list` trên máy đó thì thấy lịch vừa tạo
+- [ ] Đề xuất gửi bằng `termote agents --machine <m> schedule propose --workspace <id> <json>` nằm trong Kế hoạch của máy kia và
+      có ghi "Đề xuất từ một Termote khác"
+- [ ] Khi agent trên máy kia nhờ xem lại file, bạn mở được file ngay trong thẻ câu hỏi; khi agent đề xuất thiết lập worktree,
+      thanh thông báo ghi rõ tên máy
+- [ ] Khi đang mở máy kia, Cài đặt → Giới thiệu cho biết máy đó dùng backend terminal nào và cập nhật được backend đó trong một
+      tab mở trên máy đó
+- [ ] Nếu máy kia chạy bản Termote cũ hơn, Termote nhắc cập nhật máy đó và không hiện nút **Duyệt**
 
 ### Số liệu server
 
@@ -786,13 +795,13 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr (đã chạy `herdr i
       dải biến mất khi subagent cuối cùng kết thúc
 - [ ] Dừng các subagent đó bằng ctrl+x ctrl+k (hai lần) trong Claude Code: trong vòng 3 s dải biến mất,
       Lịch sử đánh dấu từng cái là `stopped` và thẻ không còn bị chúng giữ ở trạng thái bận
-- [ ] Các dòng Claude Code báo tiến độ giữa những lần gọi tool (terminal ghi `· summary`) hiện thành tin nhắn, không bị
-      gộp vào nhóm các bước
-- [ ] Cài đặt → Chat → **Hiện câu trả lời đang viết** (ban đầu tắt): khi Claude Code đang viết, một khung nét đứt
-      `✦ Claude Code đang viết…` hiện đúng chữ trong terminal, kể cả khi câu trả lời dài hơn pane và khi có tin nhắn đang
-      xếp hàng; khung biến mất khi câu trả lời đã vào cuộc trò chuyện
-- [ ] Cài đặt → Chat → **Bố cục Chat**: Thẻ và Bong bóng đổi giao diện ngay và giữ nguyên độ rộng chat; Bong bóng ghi tiêu
-      đề cho từng bước; Cổ điển trông như trước
+- [ ] Giữa các lần gọi tool, Claude Code có những câu báo tiến độ (trong terminal ghi `· summary`): Chat hiện chúng thành tin
+      nhắn riêng, không giấu trong nhóm các bước
+- [ ] Bật Cài đặt → Chat → **Hiện câu trả lời đang viết** (lúc đầu tắt): trong lúc Claude Code viết, Chat có khung nét đứt
+      `✦ Claude Code đang viết…` với nội dung giống terminal, kể cả khi câu trả lời dài hơn pane hoặc còn tin nhắn đang chờ. Viết
+      xong thì khung mất đi, câu trả lời nằm trong cuộc trò chuyện
+- [ ] Đổi Cài đặt → Chat → **Bố cục Chat** sang Thẻ hoặc Bong bóng: giao diện đổi ngay, độ rộng chat không đổi, riêng Bong bóng
+      có tiêu đề cho từng bước. Chọn lại Cổ điển thì trông như lúc đầu
 
 ### Gửi tin nhắn
 
@@ -846,31 +855,32 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr (đã chạy `herdr i
 - [ ] Trên điện thoại, thẻ hộp thoại cao vẫn đứng yên (pane không co lại bên dưới chế độ xem Chat)
 - [ ] Hai thiết bị cùng trả lời một hộp thoại: chỉ một câu trả lời tới được pane
 - [ ] "Mở terminal" chuyển sang terminal; stream vẫn kết nối (không kết nối lại)
-- [ ] Menu của Claude Code che ô nhập đang rảnh (`Teach auto mode about your environment?`) hiện thành thẻ, và agent hiện
-      là đang chờ; `termote agents send` bị từ chối và ghi tên menu; CLI không chọn được "Don't show again"
+- [ ] Khi Claude Code đang rảnh mà hiện một menu đè lên ô nhập (ví dụ `Teach auto mode about your environment?`), Chat hiện menu đó
+      thành thẻ và agent chuyển sang trạng thái chờ bạn. Lúc này `termote agents send` từ chối và cho biết menu nào đang mở; CLI
+      cũng không cho chọn `Don't show again`
 
 ### Chạy lệnh từ Chat
 
-Bật Cài đặt → Chat → **Chạy lệnh từ Chat** (ban đầu tắt), dùng một pane chỉ có shell.
+Bật Cài đặt → Chat → **Chạy lệnh từ Chat** (lúc đầu tắt) và mở một pane chỉ có shell, chưa chạy gì.
 
-- [ ] Khi tắt: chip agent của ô soạn tin khởi động không có **Terminal**
-- [ ] tmux: chọn Terminal rồi gửi `ls`: gặp dấu nhắc chưa biết thì hỏi "Dòng lệnh này có trống không?" trước, sau đó lệnh
-      hiện kèm output
-- [ ] tmux: `read -p 'name? ' n` nhận câu trả lời từ ô bên dưới lệnh; **Ctrl+C** dừng được `sleep 600`
-- [ ] Herdr và hc: gửi một lệnh thì 200 dòng cuối của pane hiện ra và cập nhật theo, rộng bằng độ rộng chat; Sao chép và
-      Xóa chạy đúng
-- [ ] Herdr và hc: pane đang ở dấu nhắc mật khẩu của `sudo` thì không gõ gì; lệnh có xuống dòng bị từ chối
-- [ ] Zellij và psmux: không có lựa chọn Terminal
+- [ ] Khi chưa bật, danh sách agent ở ô soạn tin không có **Terminal**
+- [ ] tmux: chọn Terminal rồi gửi `ls`. Nếu gặp dấu nhắc lạ, Chat hỏi "Dòng lệnh này có trống không?" trước khi gõ; sau đó lệnh và
+      kết quả hiện trong Chat
+- [ ] tmux: chạy `read -p 'name? ' n` rồi nhập câu trả lời vào ô bên dưới lệnh; chạy `sleep 600` rồi bấm **Ctrl+C** để dừng
+- [ ] Herdr và hc: gửi một lệnh, Chat hiện 200 dòng cuối của pane, liên tục cập nhật và rộng đúng bằng độ rộng chat đã đặt; nút
+      Sao chép và Xóa dùng được
+- [ ] Herdr và hc: khi `sudo` đang hỏi mật khẩu, Chat không gõ gì vào pane; lệnh nhiều dòng cũng không gửi được
+- [ ] Zellij và psmux: danh sách không có Terminal
 
 ### Điện thoại (PWA trên Safari iPhone, Chrome Android)
 
 - [ ] Bàn phím ảo không che ô soạn tin
 - [ ] Cuộc trò chuyện cuộn mượt; các nút dễ bấm
-- [ ] Safari trên iPhone xoay ngang: gõ trong ô soạn tin và trong terminal thì ô đang gõ luôn nằm trên bàn phím, ứng dụng
-      không co lại hay nhảy, dù bàn phím cao hơn trang; đúng cả ngay sau khi xoay máy (thanh công cụ đang thu) lẫn khi các
-      thanh của Safari đã hiện lại
-- [ ] Màn hình rộng cỡ điện thoại (390 px, cả 320 px), tiếng Việt và tiếng Anh: nút gửi của ô soạn tin khởi động nằm gọn
-      trong khung; chip agent và chip chế độ bị cắt bớt bằng dấu ba chấm thay vì đẩy nút ra ngoài
+- [ ] Safari trên iPhone cầm ngang: bàn phím cao hơn cả trang, nhưng khi gõ trong ô soạn tin hay trong terminal, chỗ đang gõ vẫn
+      nằm trên bàn phím và ứng dụng không co lại hay giật. Kiểm cả lúc vừa xoay máy (các thanh của Safari đang thu gọn) lẫn khi
+      các thanh đó đã hiện lại
+- [ ] Trên màn hình rộng 390 px và 320 px, bằng cả tiếng Việt lẫn tiếng Anh: nút gửi của ô soạn tin khởi động không tràn ra ngoài
+      khung; thiếu chỗ thì tên agent và tên chế độ được rút ngắn bằng dấu ba chấm
 
 ### Codex
 
@@ -975,18 +985,17 @@ Linux/macOS với tmux và với Zellij (`termote start --mux tmux|zellij`); Win
 
 ### Chế độ quyền và tham số bổ sung
 
-- [ ] Chip chế độ của ô soạn tin khởi động liệt kê, với Claude Code: Hỏi trước, Lập kế hoạch, Tự chấp nhận sửa file, Tự
-      động và Bỏ qua mọi quyền; với Codex: Mặc định, Chỉ đọc, Ghi trong workspace và Bỏ qua mọi quyền; với OpenCode: Mặc
-      định và Tự duyệt
-- [ ] Claude Code ở chế độ Hỏi trước được gõ kèm `--permission-mode manual` và hỏi trước lần sửa file đầu tiên, kể cả với
-      tài khoản có mặc định riêng là auto
-- [ ] Cài đặt → Chat, "Claude Code khởi động ở": lần khởi động sau và Tiếp tục dùng chế độ đó, chỉ trên thiết bị này
-- [ ] Bỏ qua mọi quyền: cảnh báo của chính Claude Code hiện thành thẻ, phải chấp nhận ở đó thì agent mới chạy tiếp
-- [ ] `termote agents start --mode` nhận `default`, `plan` và `read-only`, từ chối `bypass`
-- [ ] Ứng dụng desktop, Cài đặt → Khởi động agent: lưu được `--model=<name>` và chip chế độ hiện `+1`; tham số như
-      `--permission-mode=plan`, hoặc một từ không có `-` ở đầu, bị từ chối
-- [ ] Đã lưu một tham số mà agent không hiểu: khởi động thất bại và có nút "Thử lại không kèm tham số bổ sung", bấm vào thì
-      agent chạy
+- [ ] Bấm chip chế độ ở ô soạn tin khởi động. Claude Code có Hỏi trước, Lập kế hoạch, Tự chấp nhận sửa file, Tự động và Bỏ qua mọi
+      quyền; Codex có Mặc định, Chỉ đọc, Ghi trong workspace và Bỏ qua mọi quyền; OpenCode có Mặc định và Tự duyệt
+- [ ] Khởi động Claude Code ở Hỏi trước: dòng lệnh có `--permission-mode manual`, và agent hỏi bạn trước khi sửa file đầu tiên, dù
+      tài khoản Claude của bạn mặc định là auto
+- [ ] Đổi chế độ ở Cài đặt → Chat, dòng "Claude Code khởi động ở": lần khởi động sau và khi bấm Tiếp tục đều dùng chế độ này. Thiết
+      bị khác không bị ảnh hưởng
+- [ ] Chọn Bỏ qua mọi quyền: Chat hiện cảnh báo của Claude Code thành thẻ, bạn chấp nhận thì agent mới chạy
+- [ ] `termote agents start --mode` chỉ nhận `default`, `plan` và `read-only`; đưa `bypass` vào thì bị từ chối
+- [ ] Trong ứng dụng desktop, mở Cài đặt → Khởi động agent và lưu `--model=<name>`: chip chế độ có thêm `+1`. Không lưu được
+      `--permission-mode=plan`, cũng như từ nào không bắt đầu bằng `-`
+- [ ] Lưu một tham số mà agent không hiểu rồi khởi động: agent không chạy được, bấm "Thử lại không kèm tham số bổ sung" thì chạy
 
 ---
 
@@ -1039,13 +1048,13 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr.
 
 ### Tới định nghĩa (máy tính)
 
-- [ ] Giữ Ctrl (Cmd trên Mac) và trỏ vào một tên trong file Go, JavaScript, TypeScript hoặc Python: tên được gạch chân;
-      bấm thì tới chỗ khai báo, trong cùng file hoặc file khác, cả khi đang sửa
-- [ ] Tên được khai báo ở nhiều nơi thì mở danh sách để chọn; không khai báo ở đâu thì báo `Không tìm thấy định nghĩa của
-      <tên>`
-- [ ] Alt+Left và Alt+Right (Mac: Ctrl+- và Ctrl+Shift+-) đi lùi và tiến qua các vị trí đã xem
-- [ ] Ctrl/Cmd+Shift+bấm hoặc bấm chuột giữa mở chỗ khai báo trong tab mới; trên Linux, bấm chuột giữa không dán gì vào
-      trình soạn thảo
+- [ ] Trong file Go, JavaScript, TypeScript hoặc Python, giữ Ctrl (Cmd trên Mac) rồi trỏ vào một tên: tên đó được gạch chân, bấm vào
+      thì tới chỗ khai báo, dù ở cùng file hay file khác. Đang sửa file cũng dùng được
+- [ ] Nếu tên được khai báo ở nhiều nơi, có danh sách để chọn; nếu không tìm ra, có dòng
+      `Không tìm thấy định nghĩa của <tên>`
+- [ ] Nhấn Alt+Left và Alt+Right (Mac: Ctrl+- và Ctrl+Shift+-) để quay lại hoặc đi tới giữa những chỗ vừa xem
+- [ ] Bấm kèm Ctrl/Cmd+Shift, hoặc bấm chuột giữa, thì chỗ khai báo mở trong tab mới. Trên Linux, bấm chuột giữa không làm nội dung
+      đang bôi đen bị dán vào file
 
 ### Mở file thành tab
 
@@ -1680,82 +1689,86 @@ curl http://127.0.0.1:7680/api/mux/stream-token
 
 ## Ứng dụng desktop
 
-Chạy trên Windows (native và với đích WSL), Linux (có khay hệ thống và không có) và macOS (chưa được kiểm: issue #1143).
+Chạy trên Windows (Termote native và Termote trong WSL), Linux (desktop có khay hệ thống và desktop không có) và macOS (chưa được
+kiểm: issue #1143).
 
 ### Menu và truy cập web
 
-- [ ] Một agent đang ở hộp thoại xin quyền: trong khoảng 15 giây, menu khay có agent đó dưới `Agent đang chờ (1)`, dạng
-      `<agent> · <workspace> / <tab> — cần bạn`; bấm vào thì mở pane của nó, kể cả khi cửa sổ đang ẩn. Không có khay, hoặc
-      trên macOS, thì danh sách nằm trên thanh menu
-- [ ] Không agent nào chờ: "Không có agent nào đang chờ"; agent của workspace ẩn chỉ được đếm (`1 agent trong workspace
-      ẩn`); tab tên `a & b_c` hiện đúng như vậy trong menu
-- [ ] Truy cập web đang bật: **Mở trong trình duyệt** mở địa chỉ trên máy này; **Sao chép …** ghi rõ và sao chép địa chỉ
-      Tailscale, Cloudflare hoặc LAN, không có thì địa chỉ trên máy này; tắt truy cập web hoặc dừng server thì cả hai mờ đi
-- [ ] Tắt truy cập web, để chương trình khác chiếm cổng, rồi bật lại: câu hỏi ghi cả cổng cũ và cổng mới, thông báo sau đó
-      ghi địa chỉ
+- [ ] Để một agent dừng ở hộp thoại xin quyền: khoảng 15 giây sau, menu của biểu tượng khay có mục `Agent đang chờ (1)`, bên dưới là
+      `<agent> · <workspace> / <tab> — cần bạn`. Bấm vào thì tới pane của agent, kể cả khi cửa sổ đang ẩn. Trên macOS và trên
+      desktop không có khay, danh sách này nằm ở thanh menu
+- [ ] Khi không agent nào chờ, menu ghi "Không có agent nào đang chờ". Agent trong workspace ẩn chỉ được tính vào số đếm
+      (`1 agent trong workspace ẩn`). Tab tên `a & b_c` hiện trong menu đúng từng ký tự
+- [ ] Khi truy cập web đang bật, **Mở trong trình duyệt** mở địa chỉ dùng trên chính máy này. Mục **Sao chép …** ghi sẵn địa chỉ sẽ
+      sao chép: ưu tiên Tailscale, Cloudflare rồi LAN, không có thì lấy địa chỉ trên máy này. Tắt truy cập web hoặc dừng server thì
+      cả hai mục mờ đi, không bấm được
+- [ ] Tắt truy cập web, cho chương trình khác chiếm cổng rồi bật lại: hộp thoại nêu cả cổng cũ lẫn cổng mới, bật xong có thông báo
+      địa chỉ mới
 
 ### Thông báo
 
-- [ ] Hộp thoại xin quyền khi ứng dụng ở phía sau: thông báo có **Cho phép lần này** và **Từ chối**, bấm nút nào thì trả
-      lời hộp thoại đúng như vậy; câu hỏi có tối đa ba lựa chọn thì mỗi lựa chọn một nút
-- [ ] Câu hỏi có hơn ba lựa chọn, nhiều bước hoặc chọn nhiều mục, hộp thoại tin cậy, hay agent của workspace ẩn: không có
-      nút, bấm vào thông báo thì mở pane
-- [ ] Trả lời trong terminal trước rồi mới bấm nút: có thông báo rằng câu hỏi đã đổi, và không gõ gì vào pane
-- [ ] Một lượt vừa xong, trên Windows và macOS: gõ câu trả lời ngay trong thông báo thì tới được agent; trên Linux, **Trả
-      lời** mở Chat với con trỏ trong ô soạn tin
-- [ ] Trả lời khi ô nhập của agent đang có bản nháp, hoặc tin bắt đầu bằng `!`: tin không được gửi, có thông báo đã giữ
-      lại, và tin nằm trong ô soạn tin khi mở Chat đó
-- [ ] Màn hình đang khóa thì cả nút lẫn ô trả lời đều không gửi gì
+- [ ] Khi đang dùng ứng dụng khác mà agent xin quyền, thông báo có nút **Cho phép lần này** và **Từ chối**; bấm nút nào thì agent nhận
+      câu trả lời đó. Với câu hỏi có từ một đến ba lựa chọn, mỗi lựa chọn là một nút
+- [ ] Thông báo không có nút khi câu hỏi có hơn ba lựa chọn, có nhiều bước, cho chọn nhiều mục, khi agent hỏi có tin cậy thư mục
+      không, hoặc khi agent nằm trong workspace ẩn. Bấm vào thông báo thì tới pane
+- [ ] Trả lời trong terminal trước, rồi mới bấm nút trên thông báo cũ: Termote báo câu hỏi đã đổi và không gõ gì vào pane
+- [ ] Khi agent xong một lượt, trên Windows và macOS có thể nhắn tiếp cho agent ngay trong thông báo. Trên Linux, bấm **Trả lời** thì
+      Chat mở ra, con trỏ nằm sẵn trong ô soạn tin
+- [ ] Nhắn từ thông báo lúc ô nhập của agent còn bản nháp, hoặc nhắn một tin bắt đầu bằng `!`: Termote không gửi mà báo đã giữ lại tin.
+      Mở Chat của agent đó thì thấy tin trong ô soạn tin
+- [ ] Khi máy đang khóa màn hình, bấm nút hay nhắn từ thông báo đều không gửi gì tới agent
 
 ### Link và file
 
-- [ ] Chạy `termote start --web=false`, rồi `termote url --group <g> --tab <t>` in ra link `termote://open?…`; `--open` mở
-      tab đó trong ứng dụng, `--copy` và `--qr` chạy đúng, không chỉ rõ phiên thì bị từ chối
-- [ ] Trong WSL, link có `target=wsl:<distro>`; `termote status --json` có `"appLink": true`
-- [ ] Link `termote://` mở đúng pane khi ứng dụng đang đóng, đang mở và đang ẩn trong khay; link tới đích khác thì hỏi
-      trước khi chuyển; `termote://other` không mở pane nào
-- [ ] tmux: link tới pane của window khác hiện toast có nút **Mở**, chưa bấm thì chưa chuyển gì
-- [ ] Bản zip hoặc AppImage: Cài đặt > Ứng dụng desktop > **Link termote://** cho phép bản này mở các link đó, "Thôi mở
-      bằng bản này" thì bỏ; bản cài bằng bộ cài đặt mở được ngay
-- [ ] File, server trên máy này: menu của file, trên cây và trên tab, có **Mở bằng ứng dụng mặc định** và **Hiện trong
-      Finder** / **Explorer** / **thư mục**, mục sau chọn sẵn file đó; trình duyệt và máy khác không có hai mục này
-- [ ] Script hoặc file có thể chạy được thì hỏi "Chạy file này như một chương trình?", focus nằm ở Hủy
-- [ ] Server trong WSL: **Hiện trong Explorer** chọn đúng file, cả khi tên có dấu cách
+- [ ] Khởi động bằng `termote start --web=false`, rồi chạy `termote url --group <g> --tab <t>`: lệnh in ra link `termote://open?…`.
+      Thêm `--open` thì tab đó mở trong ứng dụng; `--copy` và `--qr` cũng dùng được. Không nêu phiên nào thì lệnh từ chối
+- [ ] Trong WSL, link có thêm `target=wsl:<distro>`; `termote status --json` có `"appLink": true`
+- [ ] Bấm link `termote://` khi ứng dụng chưa mở, đang mở, và đang ẩn trong khay: lần nào cũng tới đúng pane. Link của một Termote
+      khác thì ứng dụng hỏi trước khi chuyển sang; `termote://other` không mở pane nào
+- [ ] tmux: nếu link trỏ tới pane ở window khác, ứng dụng hiện toast có nút **Mở**, bạn bấm thì mới chuyển
+- [ ] Với bản zip hoặc AppImage, vào Cài đặt > Ứng dụng desktop > **Link termote://** để chọn bản này mở các link đó, bấm "Thôi mở bằng
+      bản này" để bỏ. Với bản cài bằng bộ cài đặt, link mở được ngay mà không cần chọn
+- [ ] Khi server chạy trên máy này, menu của file (trong cây thư mục và trên tab) có **Mở bằng ứng dụng mặc định** và **Hiện trong
+      Finder** / **Explorer** / **thư mục**; mục thứ hai mở thư mục và chọn sẵn file đó. Trong trình duyệt, hoặc khi đang mở máy
+      khác, menu không có hai mục này
+- [ ] Mở một script hay một file chạy được: ứng dụng hỏi "Chạy file này như một chương trình?" và đặt sẵn lựa chọn ở Hủy
+- [ ] Khi server chạy trong WSL, **Hiện trong Explorer** chọn đúng file, kể cả file có dấu cách trong tên
 
 ### Khởi động và phục hồi
 
-- [ ] `wsl --shutdown` rồi mở ứng dụng với đích WSL: trang "Đang khởi động Termote…" đánh dấu xong lần lượt WSL, server
-      Termote và terminal, sau đó ứng dụng hiện ra; link `termote://` mở trong lúc chờ thì pane của nó hiện sau đó
-- [ ] Server đang dừng: trang khởi động chuyển sang trang offline, **Xem log của ứng dụng** ở đó hiện log
-- [ ] Kết thúc tiến trình của trang (Windows: tiến trình renderer `msedgewebview2.exe` của ứng dụng): cửa sổ tự tải lại
-      đúng trang đó; trên macOS, sau nhiều lần trong vài phút thì hiện "Termote ngừng phản hồi" với nút **Tải lại**
-- [ ] Cài đặt > Ứng dụng desktop > **Mở Termote khi đăng nhập** (ban đầu tắt): lần đăng nhập sau, Termote chạy ẩn trong
-      khay và cửa sổ mở ra ngay khi cần; tắt mục này trong Task Manager thì Cài đặt báo đúng như vậy, và **Mở cài đặt khởi
-      động** mở danh sách đó
-- [ ] Ứng dụng mở lúc đăng nhập khi server chưa chạy: server chạy rồi thì ứng dụng tự vào Termote
-- [ ] `termote restart --port <n>` khi ứng dụng đang mở: terminal kết nối lại mà không phải mở lại ứng dụng
+- [ ] Chạy `wsl --shutdown` rồi mở ứng dụng để vào Termote trong WSL: trang "Đang khởi động Termote…" lần lượt đánh dấu xong WSL, server
+      Termote và terminal, rồi vào ứng dụng. Nếu bấm một link `termote://` trong lúc chờ, vào xong ứng dụng tới luôn pane đó
+- [ ] Khi server đang dừng, trang khởi động chuyển sang trang offline; bấm **Xem log của ứng dụng** ở đó thì đọc được log
+- [ ] Buộc dừng tiến trình hiển thị trang (trên Windows là tiến trình renderer `msedgewebview2.exe` của ứng dụng): cửa sổ tự tải lại đúng
+      trang đang xem. Trên macOS, nếu làm nhiều lần trong vài phút thì hiện "Termote ngừng phản hồi" và nút **Tải lại**
+- [ ] Bật Cài đặt > Ứng dụng desktop > **Mở Termote khi đăng nhập** (lúc đầu tắt) rồi đăng nhập lại vào máy: Termote chạy ẩn trong khay,
+      bấm biểu tượng thì cửa sổ hiện ngay. Nếu tắt mục này trong Task Manager, Cài đặt cho biết nó đang bị tắt ở đó, và **Mở cài đặt
+      khởi động** đưa bạn tới đúng danh sách
+- [ ] Ứng dụng tự mở lúc đăng nhập mà server chưa chạy: khi server chạy, ứng dụng tự vào Termote
+- [ ] Đang mở ứng dụng, chạy `termote restart --port <n>`: các terminal tự kết nối lại, không phải tắt ứng dụng rồi mở lại
 
 ### Cỡ giao diện, mật khẩu và máy khác
 
-- [ ] `Ctrl +`, `Ctrl -` và `Ctrl 0` (Cmd trên macOS) đổi cỡ mọi cửa sổ, từ 50% đến 200%; mở lại ứng dụng vẫn giữ cỡ đó, và
-      Cài đặt > Ứng dụng desktop > **Cỡ giao diện** hiện cỡ này kèm nút Đặt lại
-- [ ] `F11` (macOS: `Ctrl+Cmd+F`) bật và tắt toàn màn hình cho cửa sổ đó
-- [ ] Cài đặt > Phím tắt không cho gán các phím này cho lệnh khác
-- [ ] Cài đặt > Termote trên máy này > **Đặt mật khẩu mới**: **Tạo ngẫu nhiên** không bao giờ hiện mật khẩu; **Tự nhập** cần
-      ít nhất 8 ký tự, nhập hai lần giống nhau; khởi động lại xong ứng dụng vẫn đăng nhập, còn trình duyệt phải đăng nhập lại
-- [ ] Cài đặt > Máy > Thêm máy gợi ý các tên `Host` trong `~/.ssh/config`; chọn một tên chỉ điền vào ô, chưa kết nối gì
-      trước khi bấm **Kết nối**. Máy đang ngoại tuyến có nút **Thử lại**
+- [ ] Nhấn `Ctrl +`, `Ctrl -` và `Ctrl 0` (macOS dùng Cmd): mọi cửa sổ cùng phóng to, thu nhỏ hoặc về cỡ gốc, trong khoảng 50% đến 200%.
+      Mở lại ứng dụng thì cỡ vừa chọn vẫn còn. Cài đặt > Ứng dụng desktop > **Cỡ giao diện** ghi cỡ hiện tại và có nút Đặt lại
+- [ ] Nhấn `F11` (macOS: `Ctrl+Cmd+F`) để cửa sổ đang dùng vào hoặc ra khỏi chế độ toàn màn hình
+- [ ] Trong Cài đặt > Phím tắt, không gán được các phím trên cho lệnh khác
+- [ ] Vào Cài đặt > Termote trên máy này > **Đặt mật khẩu mới**. Chọn **Tạo ngẫu nhiên** thì Termote không cho xem mật khẩu; chọn **Tự
+      nhập** thì phải nhập hai lần giống nhau, ít nhất 8 ký tự. Termote khởi động lại xong, ứng dụng vẫn đăng nhập sẵn, còn trình
+      duyệt phải đăng nhập lại
+- [ ] Vào Cài đặt > Máy > Thêm máy: có gợi ý các `Host` trong `~/.ssh/config`. Chọn một tên thì tên đó chỉ được điền vào ô, phải bấm
+      **Kết nối** mới bắt đầu kết nối. Máy nào đang ngoại tuyến thì có nút **Thử lại**
 
 ### Log và chế độ gỡ lỗi
 
-- [ ] Cài đặt > Ứng dụng desktop > **Log của ứng dụng desktop** hiện `desktop.log`, theo dõi và lưu được; **Mở thư mục log**
-      ở đó và trên menu mở thư mục chứa nó; log không có URL, đường dẫn home hay tên pane
-- [ ] **Chế độ gỡ lỗi** (ban đầu tắt, tự tắt sau 24 giờ) ghi lại các lần bấm biểu tượng khay; `--debug` hoặc
-      `TERMOTE_DESKTOP_DEBUG=1` bật cho một lần chạy, và Cài đặt có ghi điều đó
-- [ ] Nút `Ghi goroutine dump`, hoặc `termote-desktop --dump` trong terminal, ghi file `goroutines-….txt` vào thư mục log;
-      không có bản nào đang chạy thì lệnh báo như vậy và thoát với mã 1
-- [ ] Bật chống ngủ và có agent đang làm: log có dòng `awake: holding`; rút sạc khi không bật "Cả khi dùng pin" thì có
-      `awake: let go`
+- [ ] Cài đặt > Ứng dụng desktop > **Log của ứng dụng desktop** cho đọc `desktop.log`, theo dõi dòng mới và lưu ra file. **Mở thư mục
+      log**, ở đây hoặc trong menu, mở thư mục chứa file đó. Trong log không có URL, đường dẫn home hay tên pane
+- [ ] Bật **Chế độ gỡ lỗi** (lúc đầu tắt, tự tắt sau 24 giờ) thì log ghi thêm mỗi lần bấm biểu tượng khay. Muốn bật cho riêng một lần
+      chạy, mở ứng dụng với `--debug` hoặc `TERMOTE_DESKTOP_DEBUG=1`; Cài đặt cho biết chế độ này đang bật vì lý do đó
+- [ ] Bấm `Ghi goroutine dump`, hoặc chạy `termote-desktop --dump` trong terminal: thư mục log có thêm file `goroutines-….txt`. Nếu ứng
+      dụng không chạy, lệnh báo như vậy và thoát với mã 1
+- [ ] Bật "Không cho máy ngủ khi agent đang làm việc" rồi giao việc cho agent: log có dòng `awake: holding`. Rút sạc khi chưa bật "Cả khi
+      dùng pin" thì log có dòng `awake: let go`
 
 ## Cửa sổ của ứng dụng desktop
 
@@ -1832,11 +1845,11 @@ các mục dưới đây cần người kiểm trên hệ thống thật.
       trang ứng dụng cũ) với tiến trình và nút Khởi động lại
 - [ ] Windows: đã sẵn sàng, rồi đăng xuất khỏi Windows: lần mở sau vẫn chạy bản cũ, không còn marker nào
 - [ ] Cập nhật server thất bại: thanh báo cập nhật không hoàn tất, Chi tiết mở `/desktop/update` kèm những gì lệnh đã in ra
-- [ ] Ứng dụng cũ hơn bản phát hành mới nhất: ứng dụng tự tải bản mới, không hiện hộp thoại nào, rồi thanh cập nhật có nút
-      Khởi động lại; server vẫn ở phiên bản cũ
-- [ ] Bấm ✕ trong lúc tự tải thì bỏ qua phiên bản đó, cả ở lần mở sau; bấm ✕ khi đã sẵn sàng thì ẩn thanh tới lần mở sau, và
-      thoát ứng dụng lúc đó không cài gì
-- [ ] Tắt Cài đặt > Ứng dụng desktop > **Tự tải bản cập nhật**: không tải gì trước khi bấm Cập nhật Termote
+- [ ] Mở một bản ứng dụng cũ hơn bản phát hành mới nhất: ứng dụng lặng lẽ tải bản mới, không hỏi gì, tải xong thì thanh cập nhật có nút
+      Khởi động lại. Server không bị cập nhật theo
+- [ ] Bấm ✕ khi ứng dụng đang tự tải: ứng dụng bỏ qua phiên bản này, lần mở sau cũng không tải. Bấm ✕ khi đã tải xong: thanh ẩn đi cho tới
+      lần mở sau, và nếu thoát ứng dụng lúc đó thì bản mới không được cài
+- [ ] Tắt Cài đặt > Ứng dụng desktop > **Tự tải bản cập nhật**: ứng dụng không tải gì cho tới khi bạn bấm Cập nhật Termote
 
 ---
 
