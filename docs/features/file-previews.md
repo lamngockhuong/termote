@@ -151,6 +151,11 @@ characters back to the file.
 - The PWA calls `check=1` first and shows the refusal's reason; a second load of the frame (the page
   went elsewhere) replaces it with a message and **Reload**
   (`pwa/src/components/html-preview.tsx#HtmlPreview`).
+- The frame's address never holds the folder's absolute path, which a page whose scripts run could
+  read: the check compares the folder (409 when the pane moved), and the frame names it by the opaque
+  id that check gave (`pwa/src/utils/html-preview.ts#withRootId`, `server/files_html.go#rootIDs`).
+  A machine of an older version gives none and is previewed without it. The frame stays hidden until it loaded
+  and the folder was compared once more (`pwa/src/components/html-preview.tsx#HtmlPreview`).
 - Termote draws the label, the scripts' state and Run/Stop scripts above the frame, outside it; the
   border turns to the warning colour while scripts run
   (`pwa/src/components/html-preview.tsx#HtmlPreview`).

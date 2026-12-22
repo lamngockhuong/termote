@@ -620,14 +620,22 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   sign-in is off or the request fails) remove every record, the tab list (`termote-sessions`) and
   the hidden workspaces (`termote-hidden-workspaces`, and the worker's `/__hidden` copy), stop
   every later write in this tab (pending ones included) and set `termote-signed-out`, on which
-  every other tab of the origin does the same and forgets its tabs and drafts. Each write and
+  every other tab of the origin does the same and forgets its tabs and drafts. A tab that does not
+  hear it (on `/login` after a plain Log out, or discarded by the browser) comes back with its
+  `sessionStorage`: as the PWA loads there (and when a pane's are read from storage), the Chat drafts,
+  the review comments and what Chat ran in a shell are dropped unless written after the time `termote-signed-out` holds
+  (`clearedAt`). A Chat draft's time is beside it (`termote-chat-draft-at:<paneId>`; both are written or neither), a review
+  comment's in its record (`at`), and both keep it when they follow their pane (`remapChatDrafts`,
+  `adoptChatDrafts` and the reviews' own); one whose time is not known (a Chat draft an older version
+  kept) stays only on a browser never cleared. Each write and
   removal first checks both keys (`mayPersist`, which `use-local-sessions.ts` and
   `use-hidden-workspaces.ts` check too before writing their keys), so a tab not yet told writes
   nothing back after a clear, nor as if still signed in after a kept sign-out. A tab of an older
   version knows only `termote-signed-out`: it never removes what a kept sign-out keeps. Accepted
   gaps: a 401 (session expired, revoked from another device, server restarted) removes nothing,
   and `/login` runs no script, so a revoked device keeps its drafts until the PWA opens there again
-  or 14 days pass; after a kept sign-out the next person to sign in on this browser finds them
+  or 14 days pass, and a tab left there holds its Chat and review drafts in `sessionStorage` until
+  the PWA loads in it or it is closed, a clear in another tab included; after a kept sign-out the next person to sign in on this browser finds them
   (the shared-computer case is what Log out and clear this device is for); a non-sensitive file can still hold a secret;
   psmux keys panes by window index, so after windows are renumbered tabs and drafts may not come
   back; a group renamed while the PWA is closed (tmux, Herdr) leaves its records unread; another
@@ -837,12 +845,12 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   one. Sent by `writeDownload` (256 KiB chunks, 2-minute idle deadline each, 30 minutes in
   all) with its headers and a second CSP `sandbox; default-src 'none'` on every answer. One
   `audit: document path="<relative>" size by via` line before the bytes, none for a refusal
-- **Previewing an HTML file** (`GET files/html?root=&path=&reveal=[&scripts=1][&check=1]`,
+- **Previewing an HTML file** (`GET files/html?root=|rootId=&path=&reveal=[&scripts=1][&check=1]`,
   `server/files_html.go`): the bytes of an `.html` or `.htm` (any case) under the pane root, for the
   PWA to show in a sandboxed frame. A path the router matched but `isHTMLPreviewPath` does not (an
   escaped slash in the pane segment, which a Place leaves unresolved) answers 404 `not_found` before
   anything is read, so the bytes never go out under the app's policy. Read in `files/document`'s order: `begin` (GET only,
-  `crossSiteRejection`, `nosniff`, 409 for a changed `root`), `side` refused (400), `viewHides` (a
+  `crossSiteRejection`, `nosniff`, 409 for a changed `root`), 409 for a `rootId` of another root, `side` refused (400), `viewHides` (a
   view-only client reads only what git lists, never with `reveal=1`, 403 `view_only`), `cleanRelPath`,
   the name (else 415 `not_html`), the read deny list, `os.Root` `O_NONBLOCK` through `rootFor`, and on
   the open handle: a sensitive name without `reveal=1` → 403 `sensitive` (a missing one stays 404), not
@@ -851,8 +859,18 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   `takeRawSlot` (429 `busy`; a view-only client never holds the last one). `check=1` runs every check
   without taking a slot (still 429 when none is free, or only the last for a view-only client), reads
   only the start the LFS pointer test needs, and
-  answers `{root, path, size}` with `no-store`, so the PWA can say why a preview fails (a frame never
-  tells the page). The answer is `text/html; charset=utf-8` when the bytes are valid UTF-8, else
+  answers `{root, path, size, rootId}` with `no-store`, so the PWA can say why a preview fails (a frame
+  never tells the page). A page whose scripts run can read its own address and navigate its frame, so the
+  frame's URL never holds the root's absolute path: the check (the app's own `fetch`) sends `root`, and
+  the frame names it by the `rootId` that check gave (`withRootId`), an HMAC-SHA256 of the root cut to
+  128 bits under a key drawn at each server start and never sent (`rootIDs`), so it tells nothing of the
+  path, a guess included. The URL still holds the file's path in the root, the pane and Place ids and
+  the file's hash. Known and accepted: a Place id is a hash without a key, the same natively and in the
+  container, so unlike `rootId` it is an identifier, not a way to keep a Place's path secret. A server without `rootId` (an older machine) gets a frame URL without either. The frame stays hidden until it loaded and
+  the PWA ran the check once more with `root` (`checkLoaded`): a root that is another now, or a check that
+  fails, takes the frame away, and an id that is another (a server started again, or replaced by an older
+  version) frames the page again. So a page of another root is never shown, though where the frame's own
+  request compared nothing its scripts, when run, may have started in the sandbox. The answer is `text/html; charset=utf-8` when the bytes are valid UTF-8, else
   `text/html` (the page's BOM or `<meta charset>` picks; a file in another encoding without one shows
   wrong characters, accepted). With `scripts=1` and valid UTF-8 bytes, `withStorageShim` puts the fixed
   ASCII `htmlStorageShim` script in after a leading BOM, whitespace, comments and the doctype (else at

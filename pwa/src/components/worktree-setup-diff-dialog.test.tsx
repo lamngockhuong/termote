@@ -100,10 +100,8 @@ describe('SetupDiffTable', () => {
       'added',
       'removed',
     ])
-    // Nothing cut: the long command is all there, on one line that scrolls
-    expect(lines[1]).toHaveTextContent(LONG)
-    expect(lines[1].className).toContain('whitespace-pre')
-    expect(setup.className).toContain('overflow-x-auto')
+    // Nothing cut: the long command is all there, wrapped within the view
+    expect(within(lines[1]).getByText(LONG)).toBeInTheDocument()
     // A hidden character is shown, not hidden
     expect(lines[2]).toHaveTextContent('echo ⟨U+202E⟩1000')
     expect(lines[3]).toHaveTextContent('make old')
@@ -122,6 +120,31 @@ describe('SetupDiffTable', () => {
     expect(screen.getByText('15 min').className).toContain('text-success')
     for (const kept of screen.getAllByText('5 min'))
       expect(kept.className).toContain('text-fg')
+  })
+
+  it('wraps a long command within the view, its mark beside it and a rule between two', () => {
+    render(
+      <SetupDiffTable
+        before={null}
+        after={proposal().entry}
+        beforeLabel="Now"
+        afterLabel="Proposed"
+      />,
+    )
+    const setup = screen.getByTestId('setup-diff-setup')
+    // Nothing to scroll sideways to
+    expect(setup.className).not.toMatch(/overflow-x|overflow-auto/)
+    expect(setup).toHaveClass('divide-y')
+    for (const line of within(setup).getAllByRole('listitem')) {
+      expect(line).not.toHaveClass('w-max')
+      expect(line).not.toHaveClass('whitespace-pre')
+      const text = line.lastElementChild
+      // Broken anywhere, its spaces kept and wrapped too; the mark keeps a
+      // column of its own, so a wrapped line never starts under it
+      expect(text).toHaveClass('min-w-0', 'flex-1', 'break-all')
+      expect(text).toHaveClass('whitespace-break-spaces')
+      expect(line.firstElementChild).toHaveClass('shrink-0')
+    }
   })
 
   it('shows a setup that is not there as none', () => {

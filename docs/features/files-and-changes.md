@@ -232,7 +232,9 @@ compare) are in [File previews](file-previews.md).
 - A review holds at most 50 comments of at most 4 KiB each, kept for this browser tab only
   (`pwa/src/utils/review-draft.ts#MAX_REVIEW_COMMENTS`, `#MAX_COMMENT_BYTES`, `#read`,
   `#loadReview`, `#write`); when the browser cannot store it, a warning says it is lost on reload
-  (`pwa/src/hooks/use-review-composer.ts#save`).
+  (`pwa/src/hooks/use-review-composer.ts#save`). **Log out** keeps it; **Log out and clear this
+  device** forgets it in every tab, one left on the sign-in page once the app loads there again
+  (`pwa/src/utils/files-persist.ts#clearedAt`).
 - **Review** in the pane's header sends all comments to an agent as one message, written in English
   whatever the app's language: the pane's own agent, else the one last picked for its group, else
   the user is asked (`pwa/src/components/review-panel.tsx#receiver`, `#ReviewControl`). It is

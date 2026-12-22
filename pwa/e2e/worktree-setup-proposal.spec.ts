@@ -56,7 +56,9 @@ test.describe('worktree setup proposed by an agent', () => {
     expect(bad.status, bad.stderr).toBe(1)
     expect(bad.stderr).toContain('copy[0]: goes outside the checkout')
 
-    const long = `pnpm install --frozen-lockfile && echo ${'x'.repeat(180)}`
+    // A phone, where a sideways scrollbar does not show
+    await page.setViewportSize({ width: 390, height: 844 })
+    const long = `pnpm install --frozen-lockfile && echo ${'x'.repeat(180)} && echo end`
     const ok = run(['worktree-setup', 'propose', '--workspace', groupId, JSON.stringify({ copy: ['.env.local'], setup: [long] })])
     expect(ok.status, ok.stderr).toBe(0)
     expect(ok.stdout).toContain('Proposed a worktree setup for')
@@ -74,6 +76,24 @@ test.describe('worktree setup proposed by an agent', () => {
     // Every command whole, never cut short
     await expect(dialog).toContainText(long)
     await expect(dialog).toContainText('.env.local')
+    // Nor past the edge of the view: it wraps, to its last character
+    const line = dialog.getByTestId('setup-diff-setup').getByText(long)
+    await line.scrollIntoViewIfNeeded()
+    const box = await line.evaluate((el) => {
+      const text = el.firstChild as Text
+      const end = document.createRange()
+      end.setStart(text, text.length - 1)
+      end.setEnd(text, text.length)
+      const list = el.closest('ul') as HTMLElement
+      const edge = list.getBoundingClientRect()
+      const last = end.getBoundingClientRect()
+      return {
+        scrolls: list.scrollWidth > list.clientWidth,
+        inside: last.width > 0 && last.left >= edge.left && last.right <= edge.right,
+        onScreen: edge.left >= 0 && edge.right <= window.innerWidth,
+      }
+    })
+    expect(box).toEqual({ scrolls: false, inside: true, onScreen: true })
     await expect(dialog).toContainText('Only a browser signed in with the password')
     await expect(dialog.getByRole('button', { name: 'Apply' })).toBeDisabled()
   })

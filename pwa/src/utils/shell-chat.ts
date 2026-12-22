@@ -6,9 +6,9 @@
 
 import { currentMachine } from './api-base'
 import {
+  clearedAt,
   onSignedOutElsewhere,
   onSignedOutHere,
-  SIGNED_OUT_KEY,
 } from './files-persist'
 
 export interface ShellRun {
@@ -222,17 +222,6 @@ type Listener = () => void
 const listeners = new Map<string, Set<Listener>>()
 let cache: Record<string, ShellRun[]> | null = null
 
-// When a tab of the origin last cleared this device (SIGNED_OUT_KEY, a
-// time): a tab that missed it, one the browser discarded then restored with
-// its sessionStorage, still drops what it ran before
-function clearedAt(): number {
-  try {
-    return Number(localStorage.getItem(SIGNED_OUT_KEY)) || 0
-  } catch {
-    return 0
-  }
-}
-
 // A store's lists per pane, read from sessionStorage, without what was
 // kept before the last clear (dropped from storage too)
 function loadKept<T extends { at: number }>(
@@ -251,7 +240,7 @@ function loadKept<T extends { at: number }>(
   let dropped = false
   for (const [key, items] of Object.entries(all)) {
     const list = Array.isArray(items) ? items : []
-    const after = list.filter((r) => r.at > since)
+    const after = list.filter((r) => r && r.at > since)
     if (after.length !== list.length || !after.length) dropped = true
     if (after.length) kept[key] = after
   }
@@ -503,6 +492,10 @@ function forget(cleared: boolean) {
 
 onSignedOutHere(forget)
 onSignedOutElsewhere(forget)
+
+// As the PWA loads, what was kept before the last clear goes from storage,
+// even for a pane that is never opened again
+for (const key of [KEY, PROMPTS_KEY, DRAFTS_KEY]) loadKept(key)
 
 // For tests: forget every run, and forget them again on sign-out
 // (resetFilesPersist drops the listeners).

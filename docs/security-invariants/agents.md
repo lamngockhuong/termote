@@ -731,7 +731,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   sheet, the editor, a file shown or the Chat transcript, kept per pane in memory only, never
   from a sensitive file shown (`reveal`), dropped on another server and on sign-out; the Chat
   drafts (`sessionStorage` `termote-chat-draft:*`) are cleared when a sign-out clears this device
-  (Log out and clear this device, Clear cache & reload), and kept by a plain Log out. Limits: native and
+  (Log out and clear this device, Clear cache & reload), in a tab that missed it as the PWA loads
+  there again (each draft has its time, `termote-chat-draft-at:*`; `clearedAt`, Files/Changes state
+  kept on the device in [`files-read.md`](files-read.md)), and kept by a plain Log out. Limits: native and
   container keep separate templates; a name differing only by a look-alike character is another
   name (the import confirmation lists every name); with tmux, a selection in another split of the
   window is kept for the pane shown. The Chat's Quote button (`chat-quote.ts`, `chat-selection.ts`)
@@ -900,7 +902,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   file (Files, the editor) is a draft per pane in `sessionStorage` (`termote-review:<paneId>`,
   `{v:1, comments}`; anything else read as empty, never written over until the review changes),
   following its pane when ids shift and cleared when a sign-out here or in another tab clears this
-  device (kept by a plain Log out); a storage that
+  device, or, in a tab that missed it, as the PWA loads there again (the comments whose `at` is not
+  after the clear, and a record that tells no time; kept by a plain Log out); a storage that
   refuses it keeps it in memory, said once. A file that may contain secrets (its status says so, or
   it was shown after the ask) is commented on with its path and line numbers only: the lines are
   never quoted, neither in the message nor in storage (`addReviewComment` drops a `quote` given
@@ -2028,7 +2031,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     (`derivedApproved`, Schedules).
     Audits `job_run_approve` / `job_run_retry` (job, digest, kind, mode, by, via).
   - **The approval card** (`pwa/src/components/job-run-section.tsx`) shows the agent, mode, worktree,
-    the start of the prompt with every line starting with `!` marked, and for a mode that loosens the
+    the start of the prompt with every line starting with `!` marked, those further down listed under it
+    whole, and for a mode that loosens the
     agent's permissions (`modeLoosens`) the warning that a worktree is no boundary: the agent can write
     outside it, read `~/.ssh`, change the job ledger and type into other panes. Approve appears only
     for `canGrant`, and with a machine open only when its snapshot has `caps.bridgeRuns`: the card then names the

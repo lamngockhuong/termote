@@ -889,8 +889,11 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     no empty, `.` or `..` part, no `.git` part in any case, no `\` or `:`, no control or hidden
     character, listed once, a symlink not inside or around another item; a command is valid UTF-8, one
     line, without a control or hidden character (`hiddenRune`), any space but the plain one, or more
-    than 8 spaces in a row (`maxSetupSpaces`; a long run would push the rest of a command past the
-    edge of the PWA's one-line view), so the PWA shows what runs. Every read
+    than 8 spaces in a row (`maxSetupSpaces`; a long run would push the rest of a command far from its
+    start). Where the PWA shows a setup to be approved (`SetupDiffTable`: a proposal, of this server or
+    a machine, and a save refused with a conflict), each command is whole: it wraps within the view,
+    nothing is cut or left to a sideways scroll, on any screen width, a hidden character is `⟨U+XXXX⟩`
+    (`visibleUnsafe`), and a rule and the mark's own column tell one command from the next. Every read
     checks a saved entry again: one that fails (the file edited by hand) counts as none, logged by
     repository name only.
   - _Who changes it_: `PUT`/`DELETE` (64 KiB body), the proposal's `apply` and dismiss, and the rerun

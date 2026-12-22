@@ -313,7 +313,9 @@ The server keeps no conversation data. It writes a start's prompt to a file of i
 each message sent from the CLI or a notification (`server/agent_input.go#agentAPI.handleMessage`).
 It reads the agents' own files (Claude Code's `projects/*/<id>.jsonl`, Codex rollouts) or OpenCode's
 service, as above. On the device, Chat drafts are kept per pane in `sessionStorage`
-(`pwa/src/utils/chat-draft.ts`), and so are shell runs (`pwa/src/utils/shell-chat.ts#KEY`). The
+(`pwa/src/utils/chat-draft.ts`), and so are shell runs (`pwa/src/utils/shell-chat.ts#KEY`). **Log out**
+keeps them; **Log out and clear this device** forgets them in every tab, one left on the sign-in page
+once the app loads there again (`pwa/src/utils/files-persist.ts#clearedAt`). The
 settings are stored with the device's other settings in localStorage `termote-settings`
 (`pwa/src/hooks/use-settings.ts#STORAGE_KEY`, `#getSnapshot`, `#writeSettings`).
 

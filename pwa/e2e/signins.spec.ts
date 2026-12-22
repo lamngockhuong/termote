@@ -203,4 +203,59 @@ test.describe('signed-in browsers', () => {
     expect(await keptIn(b)).toEqual([])
     expect(await b.evaluate(() => localStorage.getItem('termote-signed-out'))).not.toBeNull()
   })
+
+  // Drafts as Chat (with its time, and as a version without times kept one)
+  // and a review keep them for a pane, in this tab's sessionStorage
+  const keepDrafts = (p: Page) =>
+    p.evaluate(() => {
+      const at = Date.now()
+      sessionStorage.setItem('termote-chat-draft:%999', 'unsent message')
+      sessionStorage.setItem('termote-chat-draft-at:%999', String(at))
+      sessionStorage.setItem('termote-chat-draft:%998', 'unsent, no time')
+      const c = { id: 'c', root: '/r', path: 'a.ts', source: 'file', start: 1, end: 1, quote: 'line', text: 'why?', at }
+      sessionStorage.setItem('termote-review:%999', JSON.stringify({ v: 1, comments: [c] }))
+    })
+  const draftsIn = (p: Page) =>
+    p.evaluate(() =>
+      Object.keys(sessionStorage)
+        .filter((k) => /^termote-(chat-draft|chat-draft-at|review):/.test(k))
+        .sort(),
+    )
+  const DRAFTS = [
+    'termote-chat-draft-at:%999',
+    'termote-chat-draft:%998',
+    'termote-chat-draft:%999',
+    'termote-review:%999',
+  ]
+  const logOut = async (p: Page, item: string) => {
+    await p.getByRole('button', { name: 'More' }).click()
+    await p.getByRole('menuitem', { name: item, exact: true }).click()
+    await p.waitForURL(/\/login/)
+  }
+
+  test('a tab on the sign-in page forgets its drafts once another cleared the device', async ({ browser, baseURL }) => {
+    const { a, b } = await twoTabsWithRecords(browser, baseURL, 'drafts')
+    await keepDrafts(b)
+    // A plain Log out keeps them for the next sign-in in that tab
+    await logOut(b, 'Log out')
+    await signIn(b)
+    expect(await draftsIn(b)).toEqual(DRAFTS)
+
+    // On the sign-in page, which runs no script, while the other tab clears
+    await logOut(b, 'Log out')
+    // The session was that tab's too: it goes to the sign-in page on its own
+    await a.waitForURL(/\/login/)
+    await signIn(a)
+    await logOut(a, 'Log out and clear this device')
+    await signIn(b)
+    await expect.poll(() => draftsIn(b)).toEqual([])
+    // What is written after the clear stays, over a load too
+    await b.evaluate(() => {
+      sessionStorage.setItem('termote-chat-draft:%999', 'new message')
+      sessionStorage.setItem('termote-chat-draft-at:%999', String(Date.now()))
+    })
+    await b.reload()
+    await b.waitForSelector('[data-testid="terminal-view"] .xterm', { timeout: 15000 })
+    expect(await draftsIn(b)).toEqual(['termote-chat-draft-at:%999', 'termote-chat-draft:%999'])
+  })
 })
