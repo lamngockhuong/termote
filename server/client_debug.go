@@ -235,7 +235,9 @@ func (l *clientDebugLog) write(lines []byte) error {
 	now := l.now()
 	if l.lastPrune.IsZero() || now.Sub(l.lastPrune) >= clientDebugPruneGap {
 		l.lastPrune = now
-		pruneClientDebugLogs(l.path, now)
+		if err := pruneClientDebugLogs(l.path, now); err != nil {
+			log.Printf("UI debug log: cannot drop old lines: %v", err)
+		}
 	}
 	if st, err := os.Stat(l.path); err == nil && st.Size() > 0 && st.Size()+int64(len(lines)) > clientDebugMaxSize {
 		if err := rotateClientDebugLog(l.path); err != nil {
@@ -246,9 +248,20 @@ func (l *clientDebugLog) write(lines []byte) error {
 	if err != nil {
 		return err
 	}
-	_, err = f.Write(lines)
+	var size int64
+	if st, err := f.Stat(); err == nil {
+		size = st.Size()
+	}
+	_, err = clientDebugAppend(f, lines)
 	if cerr := f.Close(); err == nil {
 		err = cerr
+	}
+	if err != nil {
+		// A write can fail part way: what went in is taken out again, so
+		// the device's retry neither repeats a line nor joins a cut one
+		if terr := os.Truncate(l.path, size); terr != nil {
+			log.Printf("UI debug log: cannot take back a failed write: %v", terr)
+		}
 	}
 	return err
 }
@@ -275,13 +288,23 @@ func rotateClientDebugLog(p string) error {
 
 // pruneClientDebugLogs drops the lines older than clientDebugKeep from the
 // log p and its older file; the caller holds the lock.
-func pruneClientDebugLogs(p string, now time.Time) {
+func pruneClientDebugLogs(p string, now time.Time) error {
 	cutoff := now.Add(-clientDebugKeep)
+	var errs []error
 	for _, f := range []string{p + ".1", p} {
 		if err := pruneClientDebugFile(f, cutoff); err != nil {
-			log.Printf("UI debug log: cannot drop old lines of %s: %v", filepath.Base(f), err)
+			errs = append(errs, fmt.Errorf("%s: %w", filepath.Base(f), err))
 		}
 	}
+	return errors.Join(errs...)
+}
+
+// clientDebugLineKept reports whether a log line was written at cutoff or
+// later; a line without a time is not kept.
+func clientDebugLineKept(line []byte, cutoff time.Time) bool {
+	stamp, _, _ := bytes.Cut(line, []byte(" "))
+	t, err := time.Parse(time.RFC3339, string(stamp))
+	return err == nil && !t.Before(cutoff)
 }
 
 // withClientDebugLock runs fn holding the UI debug log's lock in dir, the
@@ -322,8 +345,7 @@ func pruneClientDebugFile(p string, cutoff time.Time) error {
 		if len(line) == 0 {
 			continue
 		}
-		stamp, _, _ := bytes.Cut(line, []byte(" "))
-		if t, err := time.Parse(time.RFC3339, string(stamp)); err == nil && !t.Before(cutoff) {
+		if clientDebugLineKept(line, cutoff) {
 			kept.Write(line)
 		}
 	}
@@ -344,11 +366,12 @@ func pruneClientDebugFile(p string, cutoff time.Time) error {
 	return nil
 }
 
-// clientDebugRename and clientDebugWriteFile are os.Rename and
-// os.WriteFile; tests make them fail.
+// clientDebugRename, clientDebugWriteFile and clientDebugAppend are
+// os.Rename, os.WriteFile and (*os.File).Write; tests make them fail.
 var (
 	clientDebugRename    = os.Rename
 	clientDebugWriteFile = os.WriteFile
+	clientDebugAppend    = (*os.File).Write
 )
 
 // registerClientDebugRoute mounts POST /api/mux/debug/ui. l is nil when the

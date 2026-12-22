@@ -437,6 +437,12 @@ func TestLogsClient(t *testing.T) {
 	if code := tc.main([]string{"logs", "client"}); code != 0 || !strings.Contains(tc.stderr.String()+tc.stdout.String(), "No UI debug log") {
 		t.Fatalf("none: %d %s %s", code, tc.stdout, tc.stderr)
 	}
+	// No log at all: logs server warns, logs all says where it looked
+	tc.main([]string{"logs", "server"})
+	tc.main([]string{"logs", "all"})
+	if out := tc.stderr.String() + tc.stdout.String(); !strings.Contains(out, "No server logs") || !strings.Contains(out, "(no logs in") {
+		t.Fatalf("no logs:\n%s", out)
+	}
 	writeFile(t, filepath.Join(tc.logDir(), "termote.log"), "server line\n")
 	stamp := func(ago time.Duration) string { return time.Now().Add(-ago).UTC().Format(time.RFC3339) }
 	writeFile(t, filepath.Join(tc.logDir(), clientDebugLogName+".1"),
@@ -464,6 +470,21 @@ func TestLogsClient(t *testing.T) {
 	if st, err := os.Stat(filepath.Join(tc.logDir(), clientDebugLogName+".1")); err != nil || st.Size() != 0 {
 		t.Fatalf("older file after clean: %v %v", st, err)
 	}
+	// Old lines cannot be dropped (the temporary file's name is a
+	// directory): they are left out of what is printed, with a warning
+	older := filepath.Join(tc.logDir(), clientDebugLogName+".1")
+	writeFile(t, older, stamp(8*24*time.Hour)+" stale line\n"+stamp(time.Hour)+" older line\n")
+	os.MkdirAll(filepath.Join(older+".tmp", "x"), 0o700)
+	tc.stdout.Reset()
+	tc.stderr.Reset()
+	if code := tc.main([]string{"logs", "client"}); code != 0 {
+		t.Fatal(tc.stderr.String())
+	}
+	if out := tc.stdout.String(); strings.Contains(out, "stale line") || !strings.Contains(out, "older line") ||
+		!strings.Contains(tc.stderr.String()+out, "Could not drop") {
+		t.Fatalf("prune failed:\n%s\n%s", out, tc.stderr)
+	}
+	os.RemoveAll(older + ".tmp")
 	// The server holds the lock past the wait: neither command reads or
 	// empties the log
 	lock := filepath.Join(tc.logDir(), clientDebugLogName+".lock")
@@ -473,6 +494,39 @@ func TestLogsClient(t *testing.T) {
 		if code := tc.main([]string{"logs", cmd}); code == 0 {
 			t.Fatalf("logs %s without the lock", cmd)
 		}
+	}
+}
+
+// A write that fails part way is taken out again: the device's retry
+// neither repeats a line nor joins a cut one.
+func TestClientDebugLogRollsBackAFailedWrite(t *testing.T) {
+	l, _ := newTestClientDebugLog(t)
+	l.lastPrune = clientDebugNow
+	if err := l.write([]byte("a\n")); err != nil {
+		t.Fatal(err)
+	}
+	clientDebugAppend = func(f *os.File, b []byte) (int, error) {
+		n, _ := f.Write(b[:len(b)/2])
+		return n, errors.New("disk full")
+	}
+	t.Cleanup(func() { clientDebugAppend = (*os.File).Write })
+	if err := l.write([]byte("bbbb\n")); err == nil {
+		t.Fatal("no error")
+	}
+	if b, _ := os.ReadFile(l.path); string(b) != "a\n" {
+		t.Fatalf("log %q", b)
+	}
+	if runtime.GOOS == "windows" {
+		return
+	}
+	// The log is gone by then: it cannot be cut back, and that is logged
+	clientDebugAppend = func(f *os.File, b []byte) (int, error) {
+		os.Remove(l.path)
+		return 0, errors.New("disk full")
+	}
+	logs := captureLogs(t)
+	if err := l.write([]byte("c\n")); err == nil || !strings.Contains(logs.String(), "cannot take back") {
+		t.Fatalf("%v %s", err, logs)
 	}
 }
 
