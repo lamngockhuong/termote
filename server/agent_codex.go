@@ -184,16 +184,54 @@ var codexItemTypeRe = regexp.MustCompile(`"item":\{"type":"([A-Za-z]+)"`)
 // returns one note so an unknown format does not look like an empty chat; a
 // turn cut by the range start is not judged, since its rows may be in an
 // earlier read.
-func (codexJournal) Parse(r io.Reader, start int64) ([]TranscriptEntry, int64) {
-	br := lineReaders.Get().(*bufio.Reader)
-	br.Reset(r)
-	defer func() {
-		br.Reset(nil)
-		lineReaders.Put(br)
-	}()
-	var entries []TranscriptEntry
-	off := start
+func (j codexJournal) Parse(r io.Reader, start int64) ([]TranscriptEntry, int64) {
+	rows, next := j.Rows(r, start)
+	return j.Entries(rows), next
+}
+
+// Entries puts each token_count on the entry it belongs to and judges the
+// turns that are whole in rows.
+func (codexJournal) Entries(rows []journalRow) []TranscriptEntry {
+	entries := slices.Grow([]TranscriptEntry(nil), len(rows))
 	turnStart, turnKnown, noted := int64(-1), false, false
+	for i := range rows {
+		row := &rows[i]
+		switch row.kind {
+		case rowTokens:
+			// Context and rate limits of the request just answered: they
+			// go on the entry before, so no entry is added.
+			addCodexTokenCount(entries, row.tokens)
+		case rowTurnStart:
+			turnStart, turnKnown = row.entry.off, false
+		case rowTurnEnd:
+			if turnStart >= 0 && !turnKnown && !noted {
+				noted = true
+				entries = append(entries, TranscriptEntry{
+					ID: fmt.Sprintf("unsupported-%d", turnStart), Role: "note", off: turnStart,
+					Parts: []TranscriptPart{{Kind: "text", Text: "unsupported history format"}},
+				})
+			}
+			turnStart = -1
+		default:
+			turnKnown = turnKnown || row.known
+			if row.kind == rowEntry {
+				entries = append(entries, row.entry)
+			}
+		}
+	}
+	return entries
+}
+
+func (codexJournal) Rows(r io.Reader, start int64) ([]journalRow, int64) {
+	br, done := lineReader(r)
+	defer done()
+	var rows []journalRow
+	add := func(kind journalRowKind, known bool, e TranscriptEntry, n int64) {
+		row := newJournalRow(kind, e, n)
+		row.known = known
+		rows = append(rows, row)
+	}
+	off := start
 	for {
 		line, err := br.ReadSlice('\n')
 		if errors.Is(err, bufio.ErrBufferFull) {
@@ -214,17 +252,16 @@ func (codexJournal) Parse(r io.Reader, start int64) ([]TranscriptEntry, int64) {
 				n += int64(len(line))
 			}
 			if err != nil {
-				return entries, off // the long line is not complete yet
+				return rows, off // the long line is not complete yet
 			}
 			off = lineStart + n
 			if itemType != "" {
-				turnKnown = true
-				entries = append(entries, codexClippedEntry(itemType, lineStart))
+				add(rowEntry, true, codexClippedEntry(itemType, lineStart), 0)
 			}
 			continue
 		}
 		if err != nil {
-			return entries, off // EOF: a partial last line is read next time
+			return rows, off // EOF: a partial last line is read next time
 		}
 		lineStart := off
 		off += int64(len(line))
@@ -235,28 +272,24 @@ func (codexJournal) Parse(r io.Reader, start int64) ([]TranscriptEntry, int64) {
 		case "":
 			continue
 		case "token_count":
-			// Context and rate limits of the request just answered: they
-			// go on the entry before, so no entry is added.
-			addCodexTokenCount(entries, line)
+			if t := parseCodexTokenCount(line); t != nil {
+				row := newJournalRow(rowTokens, TranscriptEntry{off: lineStart}, 0)
+				row.tokens = t
+				rows = append(rows, row)
+			}
 			continue
 		case "task_started":
-			turnStart, turnKnown = lineStart, false
+			add(rowTurnStart, false, TranscriptEntry{off: lineStart}, 0)
 			continue
 		case "task_complete":
-			if turnStart >= 0 && !turnKnown && !noted {
-				noted = true
-				entries = append(entries, TranscriptEntry{
-					ID: fmt.Sprintf("unsupported-%d", turnStart), Role: "note", off: turnStart,
-					Parts: []TranscriptPart{{Kind: "text", Text: "unsupported history format"}},
-				})
-			}
-			turnStart = -1
+			add(rowTurnEnd, false, TranscriptEntry{off: lineStart}, 0)
 			continue
 		}
 		e, recognised, ok := parseCodexRow(line, lineStart)
-		turnKnown = turnKnown || recognised
 		if ok {
-			entries = append(entries, e)
+			add(rowEntry, recognised, e, int64(len(line)))
+		} else if recognised {
+			add(rowSilent, true, TranscriptEntry{off: lineStart}, 0)
 		}
 	}
 }
@@ -289,21 +322,26 @@ type codexLimitWindow struct {
 	ResetsAt      int64   `json:"resets_at"` // Unix seconds
 }
 
+// parseCodexTokenCount decodes a token_count line, nil when it cannot be read.
+func parseCodexTokenCount(line []byte) *codexTokenCountRow {
+	var row codexTokenCountRow
+	if json.Unmarshal(line, &row) != nil || row.Type != "event_msg" || row.Payload.Type != "token_count" {
+		return nil
+	}
+	return &row
+}
+
 // addCodexTokenCount puts a token_count row's context and rate limits on the
 // last assistant entry of entries; a later row replaces what an earlier one
-// put. A row that cannot be read, or with no assistant entry before it in
-// this read, is skipped: when a tail chunk starts between an entry and its
+// put. A row that could not be read (nil), or with no assistant entry before
+// it in this read, is skipped: when a tail chunk starts between an entry and its
 // row, the overview shows the turn before until the next row.
-func addCodexTokenCount(entries []TranscriptEntry, line []byte) {
+func addCodexTokenCount(entries []TranscriptEntry, row *codexTokenCountRow) {
 	i := len(entries) - 1
 	for i >= 0 && entries[i].Role != "assistant" {
 		i--
 	}
-	if i < 0 {
-		return
-	}
-	var row codexTokenCountRow
-	if json.Unmarshal(line, &row) != nil || row.Type != "event_msg" || row.Payload.Type != "token_count" {
+	if i < 0 || row == nil {
 		return
 	}
 	u := entryUsage{noContext: true}
@@ -313,7 +351,7 @@ func addCodexTokenCount(entries []TranscriptEntry, line []byte) {
 	if in := row.Payload.Info; in != nil && in.LastTokenUsage != nil && in.ModelContextWindow > 0 {
 		u.contextTokens, u.window, u.noContext = in.LastTokenUsage.TotalTokens, in.ModelContextWindow, false
 	}
-	if l := codexLimitsOf(row); l != nil {
+	if l := codexLimitsOf(*row); l != nil {
 		u.limits = l
 	}
 	if u.noContext && u.limits == nil {

@@ -32,8 +32,17 @@ func (claudeSubagentJournal) Agent() string { return "claude" }
 
 func (claudeSubagentJournal) Locate(AgentSession) (string, error) { return "", errNoTranscript }
 
-func (claudeSubagentJournal) Parse(r io.Reader, start int64) ([]TranscriptEntry, int64) {
-	return parseClaudeLines(r, start, true)
+func (j claudeSubagentJournal) Parse(r io.Reader, start int64) ([]TranscriptEntry, int64) {
+	rows, next := j.Rows(r, start)
+	return j.Entries(rows), next
+}
+
+func (claudeSubagentJournal) Rows(r io.Reader, start int64) ([]journalRow, int64) {
+	return parseClaudeRows(r, start, true)
+}
+
+func (claudeSubagentJournal) Entries(rows []journalRow) []TranscriptEntry {
+	return claudeJournal{}.Entries(rows)
 }
 
 // subagentOpenHook runs between the Lstat of a subagent's file and its open;

@@ -113,8 +113,59 @@ type journalAdapter interface {
 	// Parse reads complete lines from r, which starts at byte offset start of
 	// the file, and returns their entries plus the offset after the last
 	// complete line. A trailing line without '\n' is still being written and
-	// is left for the next read.
+	// is left for the next read. It is Entries of what Rows returns.
 	Parse(r io.Reader, start int64) ([]TranscriptEntry, int64)
+	// Rows is Parse up to where one line starts to matter to another: each
+	// line decoded on its own, those that can change nothing left out. The
+	// rows of two adjacent ranges, joined, are the rows of the whole range.
+	Rows(r io.Reader, start int64) ([]journalRow, int64)
+	// Entries turns the rows of one range into its entries, leaving the rows
+	// and their parts untouched, so rows can be kept and used again.
+	Entries(rows []journalRow) []TranscriptEntry
+}
+
+// journalRow is one decoded transcript line. entry.off is the line's offset,
+// whatever the kind.
+type journalRow struct {
+	kind   journalRowKind
+	known  bool // Codex: a row in a form the parser knows
+	entry  TranscriptEntry
+	tokens *codexTokenCountRow // rowTokens
+	size   int64               // about what keeping the row costs, in bytes
+}
+
+type journalRowKind uint8
+
+const (
+	rowEntry     journalRowKind = iota
+	rowSilent                   // Codex: known, shows nothing
+	rowTokens                   // Codex: token_count
+	rowTurnStart                // Codex: task_started
+	rowTurnEnd                  // Codex: task_complete
+)
+
+// newJournalRow is the row of a line of n bytes. What an entry holds was
+// decoded from its line and each part is capped, so the smaller of the two
+// bounds its text.
+func newJournalRow(kind journalRowKind, e TranscriptEntry, n int64) journalRow {
+	parts := int64(len(e.Parts))
+	return journalRow{kind: kind, entry: e, size: 512*(1+parts) + min(n, parts*64*1024)}
+}
+
+// lineReader returns a reader of r for ReadSlice, which reports
+// bufio.ErrBufferFull for a line longer than agentMaxLine, and what gives it
+// back. The few lines a transcript grew by do not take an agentMaxLine buffer,
+// which the pool has to allocate again after a garbage collection.
+func lineReader(r io.Reader) (*bufio.Reader, func()) {
+	if s, ok := r.(*io.SectionReader); ok && s.Size() < 64*1024 {
+		return bufio.NewReaderSize(r, int(s.Size())+1), func() {}
+	}
+	br := lineReaders.Get().(*bufio.Reader)
+	br.Reset(r)
+	return br, func() {
+		br.Reset(nil)
+		lineReaders.Put(br)
+	}
 }
 
 var journalAdapters = map[string]journalAdapter{"claude": claudeJournal{}, "codex": codexJournal{}}
@@ -942,12 +993,17 @@ type transcriptPage struct {
 // double from agentTailChunk, parsing each byte once, until it has enough
 // entries or has read agentTailMax.
 func readTail(a journalAdapter, f io.ReaderAt, end int64) (transcriptPage, error) {
+	return tailPage(end, func(lo, hi int64) (transcriptPage, error) { return parseRange(a, f, lo, hi) })
+}
+
+// tailPage is readTail over parse, which is parseRange or answers as it does.
+func tailPage(end int64, parse func(lo, hi int64) (transcriptPage, error)) (transcriptPage, error) {
 	var chunks [][]TranscriptEntry // newest first
 	hi, lo, pageEnd := end, end, int64(-1)
 	var folded []TranscriptEntry
 	for window := int64(agentTailChunk); lo > 0 && end-lo < agentTailMax; window *= 2 {
 		lo = max(0, hi-window, end-agentTailMax)
-		page, err := parseRange(a, f, lo, hi)
+		page, err := parse(lo, hi)
 		if err != nil {
 			return transcriptPage{}, err
 		}
@@ -1044,21 +1100,31 @@ func foldToolResults(entries []TranscriptEntry) []TranscriptEntry {
 // yet folded. A start inside a line skips to the next one; a range in which no
 // line starts returns start = end.
 func parseRange(a journalAdapter, f io.ReaderAt, start, end int64) (transcriptPage, error) {
-	if start > 0 && !atLineStart(f, start) {
-		br := bufio.NewReader(io.NewSectionReader(f, start, end-start))
-		for {
-			b, err := br.ReadSlice('\n')
-			start += int64(len(b))
-			if err == nil {
-				break
-			}
-			if !errors.Is(err, bufio.ErrBufferFull) {
-				return transcriptPage{start: end, end: end}, nil
-			}
-		}
+	start, ok := lineStartIn(f, start, end)
+	if !ok {
+		return transcriptPage{start: end, end: end}, nil
 	}
 	entries, next := a.Parse(io.NewSectionReader(f, start, end-start), start)
 	return transcriptPage{entries: entries, start: start, end: next}, nil
+}
+
+// lineStartIn is the first offset from start on that begins a line, as far as
+// end; ok is false when no line ends in [start, end) for one to begin after.
+func lineStartIn(f io.ReaderAt, start, end int64) (at int64, ok bool) {
+	if start <= 0 || atLineStart(f, start) {
+		return start, true
+	}
+	br := bufio.NewReader(io.NewSectionReader(f, start, end-start))
+	for {
+		b, err := br.ReadSlice('\n')
+		start += int64(len(b))
+		if err == nil {
+			return start, true
+		}
+		if !errors.Is(err, bufio.ErrBufferFull) {
+			return 0, false
+		}
+	}
 }
 
 // atLineStart reports whether off begins a line: the start of the file, or
