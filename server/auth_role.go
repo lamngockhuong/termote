@@ -106,7 +106,8 @@ func requireWriteRole(w http.ResponseWriter, r *http.Request) bool {
 
 // requireAgentRead lets every role read a pane's agent: a view-only client
 // gets the conversation's words only, no tool call and no command output
-// (handleTranscript, viewTranscript); the open dialog's card shows what the
+// (handleTranscript, viewTranscript), and its background commands without
+// their titles (viewSubagents); the open dialog's card shows what the
 // terminal it watches shows.
 func requireAgentRead(http.ResponseWriter, *http.Request) bool { return true }
 

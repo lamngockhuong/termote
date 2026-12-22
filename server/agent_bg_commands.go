@@ -24,8 +24,9 @@ import (
 //     notice follows.
 //
 // Its title is the call's description, else its command (one line), else
-// the workflow's name. A command that started more than bgHeadMax before
-// the transcript's tail first read is not known.
+// the workflow's name; a view-only client gets none (viewSubagents). A
+// command that started more than bgHeadMax before the transcript's tail
+// first read is not known.
 
 const (
 	// bgCommandsMax commands are kept per session, the newest; bgCallsMax

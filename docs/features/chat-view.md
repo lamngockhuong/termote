@@ -215,6 +215,8 @@ a dashed box under the conversation until the transcript has it
   show as one chip among the composer's buttons, such as "● 1 shell · 2 subagents". The chip opens a
   card that lists them, then the last ones to end. Once only ended ones are left, the chip stays,
   dimmed (`pwa/src/components/chat-running.tsx#CHAT_RUNNING_CARD_ID`, `#Where`, `#ChatRunningCard`).
+  A view-only device sees each command's kind and times but not its description or command
+  (`server/agent_subagents.go#viewSubagents`).
 - With Settings → Chat → **Running work in the composer** off (it is on by default), the
   conversation's last row says what still runs instead, and a strip lists the subagents
   (`pwa/src/hooks/use-settings.ts#Settings.chatRunningChip`, `#chatRunningChip`,

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -87,6 +88,38 @@ func TestMachineStoreRefusesBadRecords(t *testing.T) {
 	}
 	if _, err := loadMachines(dir); err == nil {
 		t.Error("a directory was read as the store")
+	}
+}
+
+// hiddenPathStore saves a usable machine Box and two whose path holds a
+// character validRemotePath no longer takes.
+func hiddenPathStore(t *testing.T, path string) (box, exe, dir machineRecord) {
+	t.Helper()
+	box = testMachine("0123456789abcdef", "Box", "box")
+	exe, dir = testMachine("1123456789abcdef", "Exe", "exe"), testMachine("2123456789abcdef", "Dir", "dir")
+	exe.RemoteExe += "\u009b"
+	dir.SocketDir += "\u202e"
+	if err := saveMachines(path, []machineRecord{exe, box, dir}); err != nil {
+		t.Fatal(err)
+	}
+	return box, exe, dir
+}
+
+// A machine stored with such a path is left out, the others are loaded; it
+// stays in the store, with every other check still applied to it.
+func TestMachineStoreLeavesOutHiddenPaths(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "machines.json")
+	box, exe, dir := hiddenPathStore(t, path)
+	if list, err := loadMachines(path); err != nil || !slices.Equal(list, []machineRecord{box}) {
+		t.Errorf("loaded: %+v %v", list, err)
+	}
+	if list, err := storedMachines(path); err != nil || !slices.Equal(list, []machineRecord{exe, box, dir}) {
+		t.Errorf("stored: %+v %v", list, err)
+	}
+	exe.Alias = "-o"
+	saveMachines(path, []machineRecord{box, exe})
+	if _, err := loadMachines(path); err == nil {
+		t.Error("a bad alias was read")
 	}
 }
 

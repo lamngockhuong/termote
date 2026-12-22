@@ -391,7 +391,8 @@ func TestSubagentsRoute(t *testing.T) {
 	if rec := serve(req); rec.Code != http.StatusForbidden {
 		t.Errorf("cross-site = %d", rec.Code)
 	}
-	// A view-only client reads the tree too: it carries no tool output.
+	// A view-only client reads the tree too, its commands without a title
+	// (TestSubagentCommandTitlesHiddenFromView).
 	req = httptest.NewRequest(http.MethodGet, "/api/mux/panes/p1/agent/subagents", nil)
 	req = req.WithContext(withAuth(req.Context(), authInfo{Kind: authDevice, Role: roleView, DeviceID: "d"}))
 	if rec := serve(req); rec.Code != http.StatusOK {
@@ -1023,6 +1024,71 @@ func TestSubagentBackgroundCommands(t *testing.T) {
 	// The overview's read is unchanged without a directory
 	if last, err := a.subagentState.lastWrite(testSessionID+"\x00"+dir, claudeSession(dir)); err != nil || !last.IsZero() {
 		t.Errorf("lastWrite = %v, %v", last, err)
+	}
+}
+
+// A view-only client reads that background commands run or ended, and of
+// which kind, never a title: it comes from the tool call's input. The tree
+// is shared by every client through the cache, so what a full client reads
+// next is whole. Another Termote's view role over the bridge reads the same.
+func TestSubagentCommandTitlesHiddenFromView(t *testing.T) {
+	rows := ""
+	for i, c := range []struct{ name, input, result string }{
+		{"Bash", `{"command":"title-command --flag"}`, `{"backgroundTaskId":"bsh1"}`},
+		{"Monitor", `{"command":"true","description":"title-description"}`, `{"taskId":"mon1","timeoutMs":1000}`},
+		{"Workflow", `{}`, `{"taskType":"local_workflow","status":"async_launched","taskId":"wf1","workflowName":"title-workflow"}`},
+		{"Bash", `{"command":"title-ended"}`, `{"backgroundTaskId":"bsh2"}`},
+	} {
+		rows += fmt.Sprintf(`{"type":"assistant","timestamp":"2026-12-13T01:00:00Z","message":{"content":[{"type":"tool_use","id":"toolu_%d","name":"%s","input":%s}]}}`+"\n", i, c.name, c.input) +
+			fmt.Sprintf(`{"type":"user","timestamp":"2026-12-13T01:00:00Z","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_%d"}]},"toolUseResult":%s}`+"\n", i, c.result)
+	}
+	rows += `{"type":"queue-operation","operation":"enqueue","timestamp":"2026-12-13T01:03:00Z","content":"<task-notification><task-id>bsh2</task-id><status>completed</status></task-notification>"}` + "\n"
+	dir := t.TempDir()
+	writeTranscript(t, dir, testSessionID, rows)
+	mux, a := subagentsServer(t, claudeSession(dir))
+	a.subagents = newTTLCache[subagentsResponse](time.Hour)
+
+	at := "2026-12-13T01:00:00.000Z"
+	want := func(running, monitor, workflow, ended string) string {
+		return fmt.Sprint([]bgCommand{
+			{ID: "bsh1", Title: running, Kind: "shell", StartTS: at},
+			{ID: "mon1", Title: monitor, Kind: "monitor", StartTS: at},
+			{ID: "wf1", Title: workflow, Kind: "workflow", StartTS: at},
+		}, []bgCommand{{ID: "bsh2", Title: ended, Kind: "shell", StartTS: at, Status: "done", EndTS: "2026-12-13T01:03:00.000Z"}})
+	}
+	whole, bare := want("title-command --flag", "title-description", "title-workflow", "title-ended"), want("", "", "", "")
+	get := func(h http.Handler, req *http.Request) string {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		var res subagentsResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("subagents = %d %s", rec.Code, rec.Body)
+		}
+		return fmt.Sprint(res.Commands, res.Ended)
+	}
+	newReq := func() *http.Request {
+		return httptest.NewRequest(http.MethodGet, "/api/mux/panes/p1/agent/subagents", nil)
+	}
+	device := newReq()
+	device = device.WithContext(withAuth(device.Context(), authInfo{Kind: authDevice, Role: roleView, DeviceID: "d"}))
+	bridge := bridgeAuth(mux, http.NotFoundHandler())
+	for _, c := range []struct {
+		name string
+		h    http.Handler
+		req  *http.Request
+		want string
+	}{
+		{"full", mux, newReq(), whole},
+		{"view-only device", mux, device, bare},
+		{"full after view-only", mux, newReq(), whole},
+		{"view role over the bridge", bridge, withBridgeRole(onBridge(newReq()), "view"), bare},
+		{"no role over the bridge", bridge, onBridge(newReq()), bare},
+		{"full role over the bridge", bridge, withBridgeRole(onBridge(newReq()), "full"), whole},
+	} {
+		if got := get(c.h, c.req); got != c.want {
+			t.Errorf("%s = %s\nwant %s", c.name, got, c.want)
+		}
 	}
 }
 

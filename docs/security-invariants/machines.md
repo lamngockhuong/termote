@@ -117,7 +117,12 @@ Part of the [security invariants](README.md): other Termote servers reached over
   only `termote machine add|remove|import --herdr` change `machines.json` (config dir, 0600, temp file
   renamed, at most 32, id 16 random hex); a record failing a check (alias
   `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`, printable label ≤ 64, remote paths absolute with no quote,
-  backslash, dollar, backtick or control character) fails the whole read. Every ssh/ssh-keygen argv is built in
+  backslash, dollar or backtick) fails the whole read. A remote path also holds no control character (C1
+  included) and no bidi control (`errPathHidden`), since the key's line is printed for the user to copy: a
+  machine's answer or a `--remote-exe` with one is refused, and a machine stored with one is left out
+  alone (`splitMachines`: the server logs it, `machine list` warns, never printing the path) while the
+  others load; `add` and `remove` start from the whole store (`storedMachines`), so it stays there, is not added
+  twice and can be removed (`TestMachineHiddenPathCLI`, `TestMachineManagerLeavesOutHiddenPaths`). Every ssh/ssh-keygen argv is built in
   `machine_ssh_args.go`: the alias always follows `--`, no `-o` takes data, and each ssh overrides the
   alias's config block (`ClearAllForwardings`, `ForwardAgent=no`, `ForwardX11=no`,
   `PermitLocalCommand=no`, `RemoteCommand=none`, `RequestTTY=no`, `Tunnel=no`, `ControlMaster=no`,
@@ -130,7 +135,10 @@ Part of the [security invariants](README.md): other Termote servers reached over
   certificate never names `termote-<id>`) (`seedHostKeys`), so a host whose key the user already
   trusts is checked against that key and a changed one refused. `add` runs the user's ssh at the
   terminal (`StrictHostKeyChecking=ask`: the only TOFU, for a host none of those files knows), asks `termote machine whereami` there for its
-  stable path (Windows: `termote.exe`, never the `.cmd` shim) and socket dir; whereami from a binary the registered
+  stable path (Windows: `termote.exe`, never the `.cmd` shim) and socket dir; the version and OS it reports are
+  kept only as plain words (`reportedVersionRe`, `reportedOSRe` in `parseWhereami`: ASCII letters, digits and,
+  for a version, `.+_-`), else dropped as if not said and the command goes on, since `add` and `update` print
+  the version at the terminal and `add --dry-run` gives both to its caller (`TestParseWhereamiVersionAndOS`); whereami from a binary the registered
   service does not run (an install on PATH while a checkout's dev shim registered the service) runs the registered
   one's `machine whereami` (no shell, fixed words; on Windows only the binary of a `Termote` task whose principal
   is this user, `taskSupervisor.RegisteredExe`, since task names are machine-wide) and passes on its JSON answer, its own only when that one gives

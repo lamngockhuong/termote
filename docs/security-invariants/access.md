@@ -165,7 +165,7 @@ Part of the [security invariants](README.md): who gets in and as what: config, s
   `requireWriteRole`, so a route added later is closed without remembering to. Reads: transcript,
   commands (the pane's project commands and skills only where Files would show them: none under a
   root Files hides from view-only, else only files git tracks, `projectView`; the user's and the
-  plugins' stay), snapshot (`viewSnapshot`: no tmux default session, and Herdr is not started; `withoutMeta`: no metadata and no pane process's `cwd`, which names projects, of panes the view stream may not show too, `TestWithoutMetaDropsCwd`), push key and `worktrees` GET (no worktree `path` and no `setup` run, `handleList`) are allowed; `agent/prompt` carries no
+  plugins' stay), subagents (a background command's title empty, `viewSubagents`), snapshot (`viewSnapshot`: no tmux default session, and Herdr is not started; `withoutMeta`: no metadata and no pane process's `cwd`, which names projects, of panes the view stream may not show too, `TestWithoutMetaDropsCwd`), push key and `worktrees` GET (no worktree `path` and no `setup` run, `handleList`) are allowed; `agent/prompt` carries no
   `promptId`, body, options or free-text option, a form's fields by key, type and title only, and no
   title taken from the dialog's text rather than its header (a Claude dialog's title is kept only
   when it is a question's or one of `claudeDialogHeaders`, since a rule the text draws at column 0
