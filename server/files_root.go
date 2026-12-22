@@ -613,6 +613,10 @@ func (l *limitedWriter) Write(p []byte) (int, error) {
 type rootResolver struct {
 	git      *gitRunner
 	resolved *ttlCache[filesRoot] // directory → root
+	// tops and settings keep git's answers for toplevel and
+	// gitFileSettings while a rootProof holds (files_root_proof.go).
+	tops     *provenCache[repoTop]
+	settings *provenCache[[]string]
 	// repoChecks: what checkRepoRoot found for a root, forgotten when
 	// Termote writes under it (forgetRepoChecks).
 	repoChecks *ttlCache[struct{}]
@@ -666,6 +670,8 @@ func newRootResolver(git *gitRunner) *rootResolver {
 	rr := &rootResolver{
 		git:              git,
 		resolved:         newTTLCache[filesRoot](filesRootTTL),
+		tops:             newProvenCache[repoTop](),
+		settings:         newProvenCache[[]string](),
 		repoChecks:       newTTLCache[struct{}](filesRootTTL),
 		repoCheckTimeout: gitTimeout,
 		checking:         map[string]*repoCheckRun{},
@@ -917,20 +923,16 @@ func (rr *rootResolver) blockingGitFile(ctx context.Context, root filesRoot) str
 	if common := commonGitDir(root.GitDir); common != "" {
 		paths = append(paths, filepath.Join(common, "info", "exclude"), filepath.Join(common, "info", "attributes"))
 	}
-	// Exit 1 is no match. Any other failure leaves the settings unchecked;
-	// the status that would read them meets the same failure.
-	out, _, _ := rr.git.output(ctx, gitCall{root: root.Root, safeDir: root.SafeDir, limit: 64 << 10},
-		"config", "-z", "--type=path", "--get-regexp", `^core\.(excludesfile|attributesfile)$`)
-	for _, kv := range strings.Split(string(out), "\x00") {
-		_, v, _ := strings.Cut(kv, "\n")
-		if v == "" {
-			continue
-		}
+	// A failure leaves the settings unchecked; the status that would read
+	// them meets the same failure.
+	settings, _ := rr.gitFileSettings(ctx, root)
+	for _, v := range settings {
 		if !filepath.IsAbs(v) {
 			v = filepath.Join(root.Root, v)
 		}
 		paths = append(paths, v)
 	}
+	// Looked at every time: only the settings are kept, never what is there.
 	for _, p := range paths {
 		if blocks(os.Stat(p)) {
 			return p
@@ -939,15 +941,57 @@ func (rr *rootResolver) blockingGitFile(ctx context.Context, root filesRoot) str
 	return ""
 }
 
-// toplevel returns the work tree and the git directory of the repo dir is in.
-func (rr *rootResolver) toplevel(ctx context.Context, dir, safeDir string) (top, gitDir string, err error) {
-	out, _, err := rr.git.output(ctx, gitCall{root: dir, safeDir: safeDir, limit: 64 << 10},
-		"rev-parse", "--show-toplevel", "--absolute-git-dir")
-	if err != nil {
-		return "", "", err
+// gitFileSettings returns what core.excludesFile and core.attributesFile are
+// set to for root, by git or as it answered while root's proof holds.
+func (rr *rootResolver) gitFileSettings(ctx context.Context, root filesRoot) ([]string, error) {
+	load := func() ([]string, error) {
+		out, _, err := rr.git.output(ctx, gitCall{root: root.Root, safeDir: root.SafeDir, limit: 64 << 10},
+			"config", "-z", "--type=path", "--get-regexp", `^core\.(excludesfile|attributesfile)$`)
+		var ee *exec.ExitError
+		if errors.As(err, &ee) && ee.ExitCode() == 1 {
+			err = nil // no match
+		}
+		var values []string
+		for _, kv := range strings.Split(string(out), "\x00") {
+			if _, v, _ := strings.Cut(kv, "\n"); v != "" {
+				values = append(values, v)
+			}
+		}
+		return values, err
 	}
-	top, gitDir, _ = strings.Cut(strings.TrimRight(string(out), "\r\n"), "\n")
-	return strings.TrimRight(top, "\r"), gitDir, nil
+	if root.SafeDir != "" {
+		return load()
+	}
+	return rr.settings.do(root.Root, load, func(_ []string, p rootProof) bool {
+		return p.top == root.Root && p.gitDir == root.GitDir
+	})
+}
+
+// repoTop is a repository's work tree and git directory, as git names them.
+type repoTop struct{ top, gitDir string }
+
+// toplevel returns the work tree and the git directory of the repo dir
+// (absolute, resolved) is in, by git or as it answered while dir's proof
+// holds. With safeDir git is always asked: such a repo is another user's.
+func (rr *rootResolver) toplevel(ctx context.Context, dir, safeDir string) (top, gitDir string, err error) {
+	load := func() (repoTop, error) {
+		out, _, err := rr.git.output(ctx, gitCall{root: dir, safeDir: safeDir, limit: 64 << 10},
+			"rev-parse", "--show-toplevel", "--absolute-git-dir")
+		if err != nil {
+			return repoTop{}, err
+		}
+		top, gitDir, _ := strings.Cut(strings.TrimRight(string(out), "\r\n"), "\n")
+		return repoTop{strings.TrimRight(top, "\r"), gitDir}, nil
+	}
+	var t repoTop
+	if safeDir != "" {
+		t, err = load()
+	} else {
+		t, err = rr.tops.do(dir, load, func(t repoTop, p rootProof) bool {
+			return t == repoTop{p.top, p.gitDir}
+		})
+	}
+	return t.top, t.gitDir, err
 }
 
 // rootFromToplevel turns git's toplevel into the root, or dir itself when

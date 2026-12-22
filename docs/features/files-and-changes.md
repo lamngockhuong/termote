@@ -38,6 +38,9 @@ compare) are in [File previews](file-previews.md).
 
 - The root is the git top level of the pane's working directory, or the directory itself outside a
   repository or without git (`server/files_root.go#rootResolver.resolve`).
+- On Linux and macOS git is not asked again about a repository while stats show that nothing its
+  answer came from has changed, for at most 5 minutes (`server/files_root_proof.go#proveRoot`,
+  `#provenCache.do`).
 - When git refuses the repository for its owner, the server still trusts it, passing
   `safe.directory`, if its own user owns it, or in the container when it is the mounted workspace or
   a Place; otherwise the root is the plain directory (`server/files_root.go#rootResolver.resolve`,
