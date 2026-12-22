@@ -239,16 +239,17 @@ function QueueDialog({
   // Only this card's dialog is polled, and only where the server reads it
   const p = useAgentPrompt(answerable ? pane.id : undefined, 'blocked')
   // A sent choice may only move to the next tab or tick an option: the
-  // wait is answered once the dialog is gone, not before.
+  // wait is answered once the dialog is gone, not before. One read without
+  // a dialog is not enough: the screen may be between two tabs.
   const [sent, setSent] = useState(false)
   const closed = p.loaded && !p.prompt
   useEffect(() => {
-    if (sent && closed) onDone()
-  }, [sent, closed, onDone])
+    if (sent && p.gone) onDone()
+  }, [sent, p.gone, onDone])
   // The card's only way out (Open terminal) goes to its own pane's
   // terminal, not to the pane on screen
   const showView = () => onOpen(session, pane, 'terminal')
-  if (!answerable || closed) {
+  if (!answerable || (closed && !sent)) {
     return <WaitingCard agentName={pane.agentName} showView={showView} />
   }
   if (!p.prompt) {

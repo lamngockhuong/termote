@@ -5,6 +5,7 @@ import type { AgentStatus } from '../types/session'
 import { remapPanes } from '../utils/pane-remap'
 import {
   FAST_POLL,
+  GONE_AFTER,
   promptPollInterval,
   resetAgentPromptStores,
   SLOW_POLL,
@@ -116,6 +117,35 @@ describe('useAgentPrompt', () => {
     expect(mockFetchPrompt).toHaveBeenCalledTimes(5)
     await tick(FAST_POLL)
     expect(mockFetchPrompt).toHaveBeenCalledTimes(5)
+  })
+
+  it('says the dialog is gone after two reads without one, apart', async () => {
+    mockFetchPrompt.mockResolvedValue(dialog)
+    const { result } = renderHook(() => useAgentPrompt('p1', 'blocked'))
+    await tick()
+    mockFetchPrompt.mockResolvedValue(null)
+    await tick(FAST_POLL)
+    expect(result.current).toMatchObject({ prompt: null, gone: false })
+    // Read again too soon (an answer returning): maybe the same drawing
+    await tick(GONE_AFTER - 1)
+    act(() => result.current.refresh())
+    await tick()
+    expect(result.current.gone).toBe(false)
+    await tick(FAST_POLL)
+    expect(result.current.gone).toBe(true)
+    // A dialog again, also one shown from a refusal: not gone
+    act(() => result.current.show(dialog))
+    expect(result.current).toMatchObject({ prompt: dialog, gone: false })
+    await tick(FAST_POLL)
+    expect(result.current).toMatchObject({ prompt: null, gone: false })
+    // A failed read says nothing of the dialog, and the count starts again
+    mockFetchPrompt.mockRejectedValueOnce(new Error('network'))
+    await tick(FAST_POLL)
+    expect(result.current).toMatchObject({ prompt: null, gone: false })
+    await tick(FAST_POLL)
+    expect(result.current.gone).toBe(false)
+    await tick(FAST_POLL)
+    expect(result.current.gone).toBe(true)
   })
 
   it('the same dialog again does not re-render', async () => {

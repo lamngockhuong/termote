@@ -99,7 +99,9 @@ beforeEach(() => {
   })
 })
 
-const answered = () => screen.findByText('Answered.')
+// Two reads without a dialog, a poll apart
+const answered = () =>
+  screen.findByText('Answered.', undefined, { timeout: 3000 })
 const next = async (name: string) => {
   const button = screen.getByRole('button', { name })
   expect(button).toBeDisabled()
@@ -290,6 +292,36 @@ describe('NeedsMeQueue', () => {
     await answered()
     await next('Next (1 left)')
     await screen.findByText('Run the tests of b?')
+  })
+
+  it.each([
+    ['caught between two tabs', async () => null],
+    ['that failed', async () => Promise.reject(new Error('network'))],
+  ])('a read %s after a sent step is no answer', async (_, blank) => {
+    const tab2: AgentPrompt = {
+      ...dialog('a'),
+      promptId: 'id-a2',
+      title: 'Which drink?',
+    }
+    const { update } = setup([card('a', 1)])
+    await screen.findByText('Run the tests of a?')
+    // The screen is read once while it has no dialog, then on the next tab
+    mockAnswer.mockImplementation(async () => {
+      mockFetchPrompt.mockImplementation(async () => tab2)
+      mockFetchPrompt.mockImplementationOnce(blank)
+    })
+    await act(async () => fireEvent.click(yes()))
+    await screen.findByText('Reading the dialog…')
+    expect(screen.queryByText('Answered.')).toBeNull()
+    update([card('a', 3)])
+    await screen.findByText('Which drink?', undefined, { timeout: 3000 })
+    expect(screen.queryByText('Answered.')).toBeNull()
+    // The last tab closes the dialog for good
+    mockAnswer.mockImplementation(async () => {
+      mockFetchPrompt.mockImplementation(async () => null)
+    })
+    await act(async () => fireEvent.click(yes()))
+    await answered()
   })
 
   it('view-only: the dialog without buttons, and why', async () => {
