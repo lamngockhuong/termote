@@ -98,6 +98,7 @@ export default {
   'chat.shell.copy': 'Sao chép chữ trong terminal',
   'chat.shell.reading': 'Đang đọc terminal…',
   'chat.mode.default': 'Mặc định',
+  'chat.mode.askFirst': 'Hỏi trước',
   'chat.mode.plan': 'Lập kế hoạch',
   'chat.mode.acceptEdits': 'Tự chấp nhận sửa file',
   'chat.mode.auto': 'Tự động',

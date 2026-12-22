@@ -722,7 +722,7 @@ func TestAgentsStart(t *testing.T) {
 		t.Fatalf("%v (%s)", err, tc.stderr)
 	}
 	if len(f.tabs) != 1 || f.tabs[0] != "$1/worker" || len(f.starts) != 0 || len(f.typed) != 1 ||
-		!strings.HasPrefix(f.typed[0], `%t2 claude -- "$(command cat -- `) || strings.Contains(f.typed[0], "tests") {
+		!strings.HasPrefix(f.typed[0], `%t2 claude '--permission-mode' 'manual' -- "$(command cat -- `) || strings.Contains(f.typed[0], "tests") {
 		t.Errorf("tabs %v starts %v typed %q", f.tabs, f.starts, f.typed)
 	}
 	if !slices.Equal(f.promptText, []string{"write 'tests'"}) || len(f.pasted) != 0 {
@@ -756,9 +756,10 @@ func TestAgentsStart(t *testing.T) {
 	if last := f.typed[len(f.typed)-1]; !strings.Contains(last, ` --prompt="$(command cat -- `) {
 		t.Errorf("opencode typed %q", last)
 	}
-	// Without a prompt the backend's own start runs, as the PWA's does.
+	// Without a prompt or a flag (OpenCode's default; Claude Code's names
+	// its manual mode) the backend's own start runs, as the PWA's does.
 	tc.stdout.Reset()
-	if err := tc.dispatch("agents", []string{"start", "--workspace", "web", "--kind", "claude"}); err != nil ||
+	if err := tc.dispatch("agents", []string{"start", "--workspace", "web", "--kind", "opencode"}); err != nil ||
 		len(f.starts) != 1 || f.prompts[0] != "" || strings.Contains(tc.stdout.String(), "with the prompt") {
 		t.Errorf("no prompt: %v starts %v prompts %q %s", err, f.starts, f.prompts, tc.stdout)
 	}

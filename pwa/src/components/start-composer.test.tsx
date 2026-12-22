@@ -617,7 +617,7 @@ describe('StartComposer: the mode chip', () => {
     )
     show({ modes: 'all' })
     await act(async () => {})
-    expect(modeChip().getAttribute('aria-label')).toBe('Mode: Default')
+    expect(modeChip().getAttribute('aria-label')).toBe('Mode: Ask first')
     expect(screen.queryByText(/^\+\d/)).toBeNull()
     vi.unstubAllGlobals()
   })
@@ -752,11 +752,11 @@ describe('StartComposer: the mode chip', () => {
     show({ modes: 'safe' })
     await act(async () => {})
     // The saved default loosens: this server would refuse it
-    expect(modeChip().getAttribute('aria-label')).toBe('Mode: Default')
+    expect(modeChip().getAttribute('aria-label')).toBe('Mode: Ask first')
     fireEvent.click(modeChip())
     expect(
       screen.getAllByRole('menuitemradio').map((e) => e.textContent),
-    ).toEqual(['Default', 'Plan'])
+    ).toEqual(['Ask first', 'Plan'])
     fireEvent.keyDown(document.activeElement ?? document.body, {
       key: 'Escape',
     })
@@ -780,7 +780,7 @@ describe('StartComposer: the mode chip', () => {
         modes="safe"
       />,
     )
-    expect(modeChip().getAttribute('aria-label')).toBe('Mode: Default')
+    expect(modeChip().getAttribute('aria-label')).toBe('Mode: Ask first')
     view.rerender(
       <StartComposer
         paneId={PANE}

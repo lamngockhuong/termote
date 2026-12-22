@@ -84,10 +84,27 @@ func startCalls(f *fakeHerdr) []string {
 
 var vimProcs = fakeProcessInfo(startPane, 100, 200, fakeProc(200, "vim", "vim", "notes.txt"))
 
+// Claude Code's default names its manual mode (agentModeFlags), so it
+// takes Termote's own line on Herdr too, never agent.start.
 func TestAgentStartClaude(t *testing.T) {
 	f := newFakeHerdr(t)
 	h, _ := startHandler(t, f)
 	status, code, body := postStart(t, h, `{"kind":"claude"}`)
+	if status != http.StatusOK || body["state"] != "starting" || body["mode"] != "default" {
+		t.Fatalf("POST = %d %q %v", status, code, body)
+	}
+	got := startCalls(f)
+	if slices.Contains(got, "agent.start") || len(got) == 0 || got[len(got)-1] != "pane.send_text claude '--permission-mode' 'manual'\r" {
+		t.Errorf("calls = %q", got)
+	}
+}
+
+// Herdr's agent.start: a start with no flag and no prompt (OpenCode's
+// default, here with its session id), under the server's alias.
+func TestAgentStartHerdrParams(t *testing.T) {
+	f := newFakeHerdr(t)
+	h, _ := startHandler(t, f)
+	status, code, body := postStart(t, h, `{"kind":"opencode"}`)
 	if status != http.StatusOK || body["state"] != "starting" {
 		t.Fatalf("POST = %d %q %v", status, code, body)
 	}
@@ -96,13 +113,10 @@ func TestAgentStartClaude(t *testing.T) {
 		t.Errorf("calls = %q, want %q", got, want)
 	}
 	p := f.lastParams(t, "agent.start")
-	if p["kind"] != "claude" || p["pane_id"] != startPane || p["timeout_ms"] != float64(30000) {
+	if p["kind"] != "opencode" || p["pane_id"] != startPane || p["timeout_ms"] != float64(30000) {
 		t.Errorf("agent.start params = %v", p)
 	}
-	if args, _ := p["args"].([]any); len(args) != 0 || p["args"] == nil {
-		t.Errorf("args = %v, want []", p["args"])
-	}
-	if name, _ := p["name"].(string); !regexp.MustCompile(`^termote-claude-[0-9a-f]{8}$`).MatchString(name) {
+	if name, _ := p["name"].(string); !regexp.MustCompile(`^termote-opencode-[0-9a-f]{8}$`).MatchString(name) {
 		t.Errorf("name = %q", name)
 	}
 }
@@ -114,7 +128,7 @@ func TestAgentStartNewTab(t *testing.T) {
 	f := newFakeHerdr(t)
 	f.readText = "% "
 	h, _ := startHandler(t, f)
-	status, code, body := postStart(t, h, `{"kind":"claude","newTab":true}`)
+	status, code, body := postStart(t, h, `{"kind":"opencode","newTab":true}`)
 	if status != http.StatusOK || body["state"] != "starting" {
 		t.Fatalf("POST = %d %q %v", status, code, body)
 	}
@@ -129,7 +143,7 @@ func TestAgentStartNewTab(t *testing.T) {
 func TestAgentStartNewTabNoPrompt(t *testing.T) {
 	f := newFakeHerdr(t)
 	h, _ := startHandler(t, f)
-	if status, code, _ := postStart(t, h, `{"kind":"claude","newTab":true}`); status != http.StatusConflict || code != "pane_busy" {
+	if status, code, _ := postStart(t, h, `{"kind":"opencode","newTab":true}`); status != http.StatusConflict || code != "pane_busy" {
 		t.Fatalf("POST = %d %q, want 409 pane_busy", status, code)
 	}
 	for _, c := range startCalls(f) {
@@ -176,7 +190,7 @@ func TestAgentStartOpencode(t *testing.T) {
 func TestAgentStartIgnoresClientArgsAndName(t *testing.T) {
 	kind := "codex" // Codex has arguments of its own
 	if !codexProcSupported {
-		kind = "claude"
+		kind = "opencode"
 	}
 	f := newFakeHerdr(t)
 	h, _ := startHandler(t, f)
@@ -215,7 +229,7 @@ func TestAgentStartBusyPane(t *testing.T) {
 	f.mu.Lock()
 	f.procs = map[string]any{startPane: vimProcs}
 	f.mu.Unlock()
-	if status, code, _ := postStart(t, h, `{"kind":"claude"}`); status != http.StatusConflict || code != "pane_busy" {
+	if status, code, _ := postStart(t, h, `{"kind":"opencode"}`); status != http.StatusConflict || code != "pane_busy" {
 		t.Fatalf("POST = %d %q", status, code)
 	}
 	calls := startCalls(f)
@@ -243,7 +257,7 @@ func TestAgentStartWindowsBusyChild(t *testing.T) {
 	f.mu.Lock()
 	f.procs = map[string]any{startPane: fakeProcessInfo(startPane, 100, 100, fakeProc(100, "pwsh.exe", "pwsh.exe"))}
 	f.mu.Unlock()
-	if status, code, _ := postStart(t, h, `{"kind":"claude"}`); status != http.StatusConflict || code != "pane_busy" {
+	if status, code, _ := postStart(t, h, `{"kind":"opencode"}`); status != http.StatusConflict || code != "pane_busy" {
 		t.Fatalf("POST = %d %q", status, code)
 	}
 	if calls := startCalls(f); slices.ContainsFunc(calls, func(c string) bool { return c != "pane.process_info" }) {
@@ -276,7 +290,7 @@ func TestAgentStartWindowsPromptChildAfterClear(t *testing.T) {
 	f.mu.Lock()
 	f.procs = map[string]any{startPane: fakeProcessInfo(startPane, 100, 100, fakeProc(100, "pwsh.exe", "pwsh.exe"))}
 	f.mu.Unlock()
-	if status, code, _ := postStart(t, h, `{"kind":"claude"}`); status != http.StatusOK {
+	if status, code, _ := postStart(t, h, `{"kind":"opencode"}`); status != http.StatusOK {
 		t.Fatalf("POST = %d %q", status, code)
 	}
 	if f.count("agent.start") != 1 {
@@ -291,7 +305,7 @@ func TestAgentStartWaitsForShell(t *testing.T) {
 	f.mu.Lock()
 	f.procSeq = map[string][]any{startPane: {vimProcs, fakeProcessInfo(startPane, 100, 100, fakeProc(100, "zsh", "-zsh"))}}
 	f.mu.Unlock()
-	if status, code, _ := postStart(t, h, `{"kind":"claude"}`); status != http.StatusOK {
+	if status, code, _ := postStart(t, h, `{"kind":"opencode"}`); status != http.StatusOK {
 		t.Fatalf("POST = %d %q", status, code)
 	}
 }
@@ -302,7 +316,7 @@ func TestAgentStartBusyAfterClear(t *testing.T) {
 	f.mu.Lock()
 	f.procSeq = map[string][]any{startPane: {fakeProcessInfo(startPane, 100, 100, fakeProc(100, "bash", "bash")), vimProcs}}
 	f.mu.Unlock()
-	if status, code, _ := postStart(t, h, `{"kind":"claude"}`); status != http.StatusConflict || code != "pane_busy" {
+	if status, code, _ := postStart(t, h, `{"kind":"opencode"}`); status != http.StatusConflict || code != "pane_busy" {
 		t.Fatalf("POST = %d %q", status, code)
 	}
 	if f.count("agent.start") != 0 {
@@ -314,13 +328,13 @@ func TestAgentStartWhileStarting(t *testing.T) {
 	f := newFakeHerdr(t)
 	h, _ := startHandler(t, f)
 	f.mu.Lock()
-	f.agentGet = map[string]any{"agent": "claude", "agent_status": "unknown", "launch_pending": true, "interactive_ready": false}
+	f.agentGet = map[string]any{"agent": "opencode", "agent_status": "unknown", "launch_pending": true, "interactive_ready": false}
 	f.mu.Unlock()
-	if status, code, _ := postStart(t, h, `{"kind":"claude"}`); status != http.StatusOK {
+	if status, code, _ := postStart(t, h, `{"kind":"opencode"}`); status != http.StatusOK {
 		t.Fatalf("first POST = %d %q", status, code)
 	}
 	before := len(startCalls(f))
-	if status, code, _ := postStart(t, h, `{"kind":"claude"}`); status != http.StatusConflict || code != "starting" {
+	if status, code, _ := postStart(t, h, `{"kind":"opencode"}`); status != http.StatusConflict || code != "starting" {
 		t.Fatalf("second POST = %d %q", status, code)
 	}
 	if after := startCalls(f)[before:]; !slices.Equal(after, []string{"agent.get"}) {
@@ -328,9 +342,9 @@ func TestAgentStartWhileStarting(t *testing.T) {
 	}
 	// Once that start is over, another one may go.
 	f.mu.Lock()
-	f.agentGet = map[string]any{"agent": "claude", "agent_status": "idle", "launch_pending": false, "interactive_ready": false}
+	f.agentGet = map[string]any{"agent": "opencode", "agent_status": "idle", "launch_pending": false, "interactive_ready": false}
 	f.mu.Unlock()
-	if status, code, _ := postStart(t, h, `{"kind":"claude"}`); status != http.StatusOK {
+	if status, code, _ := postStart(t, h, `{"kind":"opencode"}`); status != http.StatusOK {
 		t.Fatalf("third POST = %d %q", status, code)
 	}
 }
@@ -357,7 +371,7 @@ func TestAgentStartHerdrRefusals(t *testing.T) {
 			f.mu.Lock()
 			f.startFail, f.startMessage = c.fail, c.message
 			f.mu.Unlock()
-			status, code, body := postStart(t, h, `{"kind":"claude"}`)
+			status, code, body := postStart(t, h, `{"kind":"opencode"}`)
 			if status != c.status || code != c.code {
 				t.Fatalf("POST = %d %q, want %d %q", status, code, c.status, c.code)
 			}
@@ -379,7 +393,7 @@ func TestAgentStartNameTakenRetries(t *testing.T) {
 	f.mu.Lock()
 	f.startFail = []string{"agent_name_taken"}
 	f.mu.Unlock()
-	if status, code, _ := postStart(t, h, `{"kind":"claude"}`); status != http.StatusOK {
+	if status, code, _ := postStart(t, h, `{"kind":"opencode"}`); status != http.StatusOK {
 		t.Fatalf("POST = %d %q", status, code)
 	}
 	want := []string{"pane.process_info", "agent.get", "pane.send_text \x03", "pane.process_info", "agent.start", "agent.start"}
@@ -400,12 +414,12 @@ func TestAgentStartUnknown(t *testing.T) {
 	h, _ := startHandler(t, f)
 	f.mu.Lock()
 	f.startHang = true
-	f.agentGet = map[string]any{"agent": "claude", "agent_status": "unknown", "launch_pending": true}
+	f.agentGet = map[string]any{"agent": "opencode", "agent_status": "unknown", "launch_pending": true}
 	f.mu.Unlock()
-	if status, code, _ := postStart(t, h, `{"kind":"claude"}`); status != http.StatusGatewayTimeout || code != "start_unknown" {
+	if status, code, _ := postStart(t, h, `{"kind":"opencode"}`); status != http.StatusGatewayTimeout || code != "start_unknown" {
 		t.Fatalf("POST = %d %q", status, code)
 	}
-	if status, body := getStart(t, h); status != http.StatusOK || body["state"] != "starting" || body["kind"] != "claude" {
+	if status, body := getStart(t, h); status != http.StatusOK || body["state"] != "starting" || body["kind"] != "opencode" {
 		t.Errorf("GET = %d %v", status, body)
 	}
 }
@@ -420,7 +434,7 @@ func TestAgentStartStateDuringPost(t *testing.T) {
 	f.mu.Unlock()
 	done := make(chan int)
 	go func() {
-		status, _, _ := postStart(t, h, `{"kind":"claude"}`)
+		status, _, _ := postStart(t, h, `{"kind":"opencode"}`)
 		done <- status
 	}()
 	waitUntil(t, "agent.start", func() bool { return f.count("agent.start") == 1 })
@@ -442,7 +456,7 @@ func TestAgentStartWhilePaneLocked(t *testing.T) {
 	h, a := startAPI(t, f)
 	unlock := a.input.lock(startPane)
 	defer unlock()
-	rec := serve(h, apiRequest(http.MethodPost, startPath, `{"kind":"claude"}`))
+	rec := serve(h, apiRequest(http.MethodPost, startPath, `{"kind":"opencode"}`))
 	if out := decodeBody(t, rec); rec.Code != http.StatusConflict || out["code"] != "input_busy" {
 		t.Errorf("POST = %d %v", rec.Code, out)
 	}
@@ -459,7 +473,7 @@ func TestAgentStartUnknownPane(t *testing.T) {
 	f := newFakeHerdr(t)
 	h, a := startAPI(t, f)
 	for _, id := range []string{"wR:p999", "bogus", "wR:t3"} {
-		rec := serve(h, apiRequest(http.MethodPost, "/api/mux/panes/"+id+"/agent/start", `{"kind":"claude"}`))
+		rec := serve(h, apiRequest(http.MethodPost, "/api/mux/panes/"+id+"/agent/start", `{"kind":"opencode"}`))
 		if out := decodeBody(t, rec); rec.Code != http.StatusNotFound || out["code"] != "not_found" {
 			t.Errorf("%s: %d %v", id, rec.Code, out)
 		}
@@ -481,8 +495,8 @@ func TestAgentStartState(t *testing.T) {
 		fail  string
 		state string
 	}{
-		{"ready", map[string]any{"agent": "claude", "agent_status": "idle", "launch_pending": false, "interactive_ready": true}, "", "ready"},
-		{"blocked", map[string]any{"agent": "claude", "agent_status": "blocked", "launch_pending": true}, "", "blocked"},
+		{"ready", map[string]any{"agent": "opencode", "agent_status": "idle", "launch_pending": false, "interactive_ready": true}, "", "ready"},
+		{"blocked", map[string]any{"agent": "opencode", "agent_status": "blocked", "launch_pending": true}, "", "blocked"},
 		{"exited", map[string]any{"agent_status": "unknown", "launch_pending": false}, "", "exited"},
 		{"alias dropped", nil, "agent_not_found", "exited"},
 		{"another agent", map[string]any{"agent": "codex", "agent_status": "idle", "launch_pending": true}, "", "exited"},
@@ -494,7 +508,7 @@ func TestAgentStartState(t *testing.T) {
 			if status, _ := getStart(t, h); status != http.StatusNotFound {
 				t.Fatalf("GET before a start = %d", status)
 			}
-			if status, code, _ := postStart(t, h, `{"kind":"claude"}`); status != http.StatusOK {
+			if status, code, _ := postStart(t, h, `{"kind":"opencode"}`); status != http.StatusOK {
 				t.Fatalf("POST = %d %q", status, code)
 			}
 			name := f.lastParams(t, "agent.start")["name"]
@@ -505,7 +519,7 @@ func TestAgentStartState(t *testing.T) {
 			f.agentGet, f.agentGetFail = c.info, c.fail
 			f.mu.Unlock()
 			status, body := getStart(t, h)
-			if status != http.StatusOK || body["state"] != c.state || body["kind"] != "claude" {
+			if status != http.StatusOK || body["state"] != c.state || body["kind"] != "opencode" {
 				t.Fatalf("GET = %d %v, want %s", status, body, c.state)
 			}
 			if c.state == "starting" {
@@ -527,7 +541,7 @@ func TestAgentStartStateTimeout(t *testing.T) {
 	f.mu.Lock()
 	f.agentGet = map[string]any{"agent_status": "unknown", "launch_pending": true}
 	f.mu.Unlock()
-	if status, _, _ := postStart(t, h, `{"kind":"claude"}`); status != http.StatusOK {
+	if status, _, _ := postStart(t, h, `{"kind":"opencode"}`); status != http.StatusOK {
 		t.Fatal("POST failed")
 	}
 	a.starts.mu.Lock()
@@ -535,7 +549,7 @@ func TestAgentStartStateTimeout(t *testing.T) {
 	a.starts.mu.Unlock()
 	// The agent runs but never got ready.
 	f.mu.Lock()
-	f.procs = map[string]any{startPane: fakeProcessInfo(startPane, 100, 300, fakeProc(300, "claude", "claude"))}
+	f.procs = map[string]any{startPane: fakeProcessInfo(startPane, 100, 300, fakeProc(300, "opencode", "opencode"))}
 	f.mu.Unlock()
 	if _, body := getStart(t, h); body["state"] != "timeout" {
 		t.Errorf("GET = %v, want timeout", body)
@@ -552,7 +566,7 @@ func TestAgentStartStateCommandEnded(t *testing.T) {
 	f.mu.Lock()
 	f.agentGet = map[string]any{"agent_status": "unknown", "launch_pending": true}
 	f.mu.Unlock()
-	if status, _, _ := postStart(t, h, `{"kind":"claude"}`); status != http.StatusOK {
+	if status, _, _ := postStart(t, h, `{"kind":"opencode"}`); status != http.StatusOK {
 		t.Fatal("POST failed")
 	}
 	// The shell is back at once, but the start has not settled yet.
@@ -563,7 +577,7 @@ func TestAgentStartStateCommandEnded(t *testing.T) {
 	a.starts.panes[startPane].started = time.Now().Add(-agentStartSettle)
 	a.starts.mu.Unlock()
 	f.mu.Lock()
-	f.procs = map[string]any{startPane: fakeProcessInfo(startPane, 100, 300, fakeProc(300, "claude", "claude"))}
+	f.procs = map[string]any{startPane: fakeProcessInfo(startPane, 100, 300, fakeProc(300, "opencode", "opencode"))}
 	f.mu.Unlock()
 	if _, body := getStart(t, h); body["state"] != "starting" {
 		t.Fatalf("GET with the agent running = %v", body)
@@ -580,7 +594,7 @@ func TestAgentStartStateCommandEnded(t *testing.T) {
 	f.paneAgent = map[string]any{"agent_status": "unknown", "launch_pending": true}
 	f.mu.Unlock()
 	before := len(startCalls(f))
-	if status, code, _ := postStart(t, h, `{"kind":"claude"}`); status != http.StatusConflict || code != "start_pending" {
+	if status, code, _ := postStart(t, h, `{"kind":"opencode"}`); status != http.StatusConflict || code != "start_pending" {
 		t.Fatalf("POST while Herdr holds the start = %d %q", status, code)
 	}
 	if after := startCalls(f)[before:]; !slices.Equal(after, []string{"pane.process_info", "agent.get"}) {
@@ -591,14 +605,14 @@ func TestAgentStartStateCommandEnded(t *testing.T) {
 	}
 	// The refused start leaves the last one's state for a client still
 	// following it.
-	if status, body := getStart(t, h); status != http.StatusOK || body["state"] != "exited" || body["kind"] != "claude" {
-		t.Errorf("GET after a refused start = %d %v, want the exited claude start", status, body)
+	if status, body := getStart(t, h); status != http.StatusOK || body["state"] != "exited" || body["kind"] != "opencode" {
+		t.Errorf("GET after a refused start = %d %v, want the exited opencode start", status, body)
 	}
 	// Once Herdr let it go, a start goes ahead.
 	f.mu.Lock()
 	f.paneAgent = nil
 	f.mu.Unlock()
-	if status, code, _ := postStart(t, h, `{"kind":"claude"}`); status != http.StatusOK {
+	if status, code, _ := postStart(t, h, `{"kind":"opencode"}`); status != http.StatusOK {
 		t.Fatalf("POST after Herdr let go = %d %q", status, code)
 	}
 }
@@ -642,7 +656,7 @@ func TestAgentStartCodexKind(t *testing.T) {
 			t.Errorf("POST codex called %q, want nothing", calls)
 		}
 	}
-	if status, code, _ := postStart(t, h, `{"kind":"claude"}`); status != http.StatusOK {
+	if status, code, _ := postStart(t, h, `{"kind":"opencode"}`); status != http.StatusOK {
 		t.Errorf("POST claude = %d %q", status, code)
 	}
 }
@@ -656,7 +670,7 @@ func TestAgentStartOldHerdr(t *testing.T) {
 	if m.Caps().AgentStart {
 		t.Fatal("Caps().AgentStart on 0.8.1")
 	}
-	if status, code, _ := postStart(t, h, `{"kind":"claude"}`); status != http.StatusNotImplemented || code != "unsupported" {
+	if status, code, _ := postStart(t, h, `{"kind":"opencode"}`); status != http.StatusNotImplemented || code != "unsupported" {
 		t.Errorf("POST = %d %q", status, code)
 	}
 	if status, _ := getStart(t, h); status != http.StatusNotImplemented {
@@ -669,7 +683,7 @@ func TestAgentStartOldHerdr(t *testing.T) {
 
 func TestAgentStartNotOnTmux(t *testing.T) {
 	h := newTestHandler(t, &fakeMux{})
-	if rec := serve(h, apiRequest(http.MethodPost, "/api/mux/panes/0/agent/start", `{"kind":"claude"}`)); rec.Code != http.StatusNotImplemented {
+	if rec := serve(h, apiRequest(http.MethodPost, "/api/mux/panes/0/agent/start", `{"kind":"opencode"}`)); rec.Code != http.StatusNotImplemented {
 		t.Errorf("POST = %d", rec.Code)
 	}
 }
@@ -687,7 +701,7 @@ func TestAgentStartGuards(t *testing.T) {
 		{"not JSON", func(r *http.Request) { r.Header.Set("Content-Type", "text/plain") }, 415},
 		{"no auth", func(r *http.Request) { r.Header.Del("Authorization") }, 401},
 	} {
-		req := apiRequest(http.MethodPost, startPath, `{"kind":"claude"}`)
+		req := apiRequest(http.MethodPost, startPath, `{"kind":"opencode"}`)
 		g.mod(req)
 		if rec := serve(h, req); rec.Code != g.status {
 			t.Errorf("%s: %d, want %d", g.name, rec.Code, g.status)
@@ -730,8 +744,8 @@ func TestHerdrAgentStartStatePaneGone(t *testing.T) {
 // its file, and follows the start by pane, not by an alias.
 func TestAgentStartPromptOnHerdr(t *testing.T) {
 	for _, c := range []struct{ shell, words string }{
-		{"bash", `claude -- "$(command cat -- `},
-		{"fish", `claude -- (command cat -- `},
+		{"bash", `claude '--permission-mode' 'manual' -- "$(command cat -- `},
+		{"fish", `claude '--permission-mode' 'manual' -- (command cat -- `},
 	} {
 		t.Run(c.shell, func(t *testing.T) {
 			dir := useStartPromptDir(t, "start-prompts")
@@ -790,7 +804,9 @@ func TestAgentStartPromptOnHerdrNewTab(t *testing.T) {
 	}
 	calls := startCalls(f)
 	if slices.Contains(calls, "pane.send_text \x03") || !slices.Contains(calls, "pane.read") ||
-		!slices.ContainsFunc(calls, func(s string) bool { return strings.HasPrefix(s, "pane.send_text claude -- ") }) {
+		!slices.ContainsFunc(calls, func(s string) bool {
+			return strings.HasPrefix(s, "pane.send_text claude '--permission-mode' 'manual' -- ")
+		}) {
 		t.Errorf("calls = %q", calls)
 	}
 }

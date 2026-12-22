@@ -355,9 +355,9 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 		sum := sha256.Sum256([]byte(prompt))
 		auditf("agent_start", "pane", paneID, "kind", body.Kind, "prompt_sha256", hex.EncodeToString(sum[:]), "chars", len(prompt),
 			"started", started, "by", cliAuditBy(r), "peer_pid", localPeerPID(r.Context()), "mode", mode)
-	} else if len(modeArgs) > 0 || len(extra) > 0 {
-		// Every other start with a mode or extra flags: the mode, how many
-		// flags and their hash, never a token.
+	} else if mode != "default" || len(extra) > 0 {
+		// Every other start with a mode other than default or extra flags:
+		// the mode, how many flags and their hash, never a token.
 		by, via := auditWho(r)
 		auditf("agent_start", "pane", paneID, "kind", body.Kind, "mode", mode, "extra_flags", len(extra),
 			"extra_sha256", startFlagsSum(extra), "started", started, "by", by, "via", via)

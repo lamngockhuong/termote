@@ -21,8 +21,11 @@ func TestAgentModeArgs(t *testing.T) {
 	for _, c := range []struct {
 		kind, mode, want, name string
 	}{
-		{"claude", "", "", "default"},
-		{"claude", "default", "", "default"},
+		{"claude", "", "--permission-mode manual", "default"},
+		{"claude", "default", "--permission-mode manual", "default"},
+		{"codex", "", "", "default"},
+		{"codex", "default", "", "default"},
+		{"opencode", "default", "", "default"},
 		{"claude", "acceptEdits", "--permission-mode acceptEdits", "acceptEdits"},
 		{"claude", "plan", "--permission-mode plan", "plan"},
 		{"claude", "auto", "--permission-mode auto", "auto"},
@@ -175,15 +178,29 @@ func TestAgentStartModeOnHerdr(t *testing.T) {
 		!slices.ContainsFunc(calls, func(s string) bool { return strings.HasPrefix(s, "pane.send_text claude '--permission-mode' 'plan'") }) {
 		t.Errorf("calls = %q", calls)
 	}
-	// Without a mode, Herdr's agent.start as before, and the answer says
-	// default.
+	// Claude Code without a mode: default, its manual mode named on
+	// Termote's own line, so the account's own default (auto for some) never
+	// applies.
 	f2 := newFakeHerdr(t)
+	f2.mu.Lock()
+	f2.procs = map[string]any{startPane: fakeProcessInfo(startPane, 100, 100, fakeProc(100, "fish", "fish"))}
+	f2.mu.Unlock()
 	h2, _ := startHandler(t, f2)
 	if status, _, body := postStart(t, h2, `{"kind":"claude"}`); status != http.StatusOK || body["mode"] != "default" || body["extraFlags"] != 0.0 {
 		t.Fatalf("POST = %d %v", status, body)
 	}
-	if !slices.Contains(startCalls(f2), "agent.start") {
-		t.Errorf("calls = %q", startCalls(f2))
+	if calls := startCalls(f2); slices.Contains(calls, "agent.start") ||
+		!slices.ContainsFunc(calls, func(s string) bool { return strings.HasPrefix(s, "pane.send_text claude '--permission-mode' 'manual'") }) {
+		t.Errorf("calls = %q", calls)
+	}
+	// OpenCode's default adds no flag: Herdr's agent.start as before.
+	f3 := newFakeHerdr(t)
+	h3, _ := startHandler(t, f3)
+	if status, _, body := postStart(t, h3, `{"kind":"opencode"}`); status != http.StatusOK || body["mode"] != "default" {
+		t.Fatalf("POST = %d %v", status, body)
+	}
+	if !slices.Contains(startCalls(f3), "agent.start") {
+		t.Errorf("calls = %q", startCalls(f3))
 	}
 }
 
@@ -216,9 +233,11 @@ func TestShellAgentStartExtraFlags(t *testing.T) {
 		{"browser", func(b string) *http.Request { return asBrowser(apiRequest(http.MethodPost, shellStartPath, b)) },
 			`{"kind":"claude","mode":"plan"}`, "claude '--permission-mode' 'plan' '--model=opus' '--effort=high'", 2},
 		{"browser without extra flags", func(b string) *http.Request { return asBrowser(apiRequest(http.MethodPost, shellStartPath, b)) },
-			`{"kind":"claude","noExtraFlags":true}`, "claude", 0},
+			`{"kind":"claude","noExtraFlags":true}`, "claude '--permission-mode' 'manual'", 0},
 		{"cli", func(b string) *http.Request { return onLocalSocket(apiRequest(http.MethodPost, shellStartPath, b)) },
-			`{"kind":"claude"}`, "claude", 0},
+			`{"kind":"claude"}`, "claude '--permission-mode' 'manual'", 0},
+		{"browser in default", func(b string) *http.Request { return asBrowser(apiRequest(http.MethodPost, shellStartPath, b)) },
+			`{"kind":"claude"}`, "claude '--permission-mode' 'manual' '--model=opus' '--effort=high'", 2},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			h, a, f := shellStartAPI(t)
@@ -254,7 +273,7 @@ func TestShellAgentStartExtraFlagsEditedByHand(t *testing.T) {
 			if rec.Code != http.StatusOK {
 				t.Fatalf("POST = %d", rec.Code)
 			}
-			if typed := f.typedLines(); len(typed) != 1 || typed[0] != shellStartPane+" claude" {
+			if typed := f.typedLines(); len(typed) != 1 || typed[0] != shellStartPane+" claude '--permission-mode' 'manual'" {
 				t.Errorf("typed %q", typed)
 			}
 		})

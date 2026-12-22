@@ -26,6 +26,15 @@ describe('agent modes', () => {
     })
   })
 
+  // Claude Code's default is its manual mode (--permission-mode manual):
+  // it asks first, whatever the account's default; the others' default is
+  // their own configuration's
+  it("names Claude Code's default Ask first, the others' Default", () => {
+    expect(agentModeInfo('claude', 'default').label).toBe('chat.mode.askFirst')
+    expect(agentModeInfo('codex', 'default').label).toBe('chat.mode.default')
+    expect(agentModeInfo('opencode', 'default').label).toBe('chat.mode.default')
+  })
+
   it('keeps only a mode the agent has', () => {
     expect(agentModeOf('claude', 'plan')).toBe('plan')
     expect(agentModeOf('codex', 'plan')).toBe('default')
