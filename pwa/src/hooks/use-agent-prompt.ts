@@ -18,6 +18,11 @@ import { readSettings } from './use-settings'
 export const FAST_POLL = 1000
 export const SLOW_POLL = 4000
 
+// One read without a dialog may be a screen caught between two drawings (a
+// wizard clearing one tab before it draws the next): the dialog is gone once
+// a read begun this long after the first one shows none either.
+export const GONE_AFTER = 500
+
 export function promptPollInterval(status: AgentStatus | undefined): number {
   return status === 'blocked' || status === 'working' ? FAST_POLL : SLOW_POLL
 }
@@ -25,6 +30,9 @@ export function promptPollInterval(status: AgentStatus | undefined): number {
 export interface PromptState {
   prompt: AgentPrompt | null
   loaded: boolean
+  // A dialog was shown and two reads GONE_AFTER apart no longer see it:
+  // closed, not caught between two drawings. A failed read never says so.
+  gone: boolean
   // The message the agent proposes in its empty input box ("" when none);
   // Tab in the composer takes it, as in the terminal
   suggestion: string
@@ -36,6 +44,7 @@ export interface PromptState {
 const INITIAL: PromptState = {
   prompt: null,
   loaded: false,
+  gone: false,
   suggestion: '',
   suggestionCut: false,
 }
@@ -75,11 +84,16 @@ function createStore(paneId: string): Store {
   let inFlight = false
   let again = false
   let status: AgentStatus | undefined
+  // When a read first showed no dialog, none seen and no read failed since
+  let noneSince: number | undefined
+  // A dialog was read or shown since the first reader came
+  let shown = false
 
   const set = (next: PromptState) => {
     // Same dialog, same id: nothing to re-render.
     if (
       next.loaded === state.loaded &&
+      next.gone === state.gone &&
       next.suggestion === state.suggestion &&
       next.suggestionCut === state.suggestionCut &&
       JSON.stringify(next.prompt) === JSON.stringify(state.prompt)
@@ -113,6 +127,7 @@ function createStore(paneId: string): Store {
 
   async function poll() {
     inFlight = true
+    const begun = Date.now()
     try {
       const read = await fetchAgentPrompt(
         paneId,
@@ -122,16 +137,25 @@ function createStore(paneId: string): Store {
       // not kept for a question asked the same way later (a failed read
       // says nothing of it)
       if (!read.prompt) forgetDraft(paneId)
+      if (read.prompt) shown = true
+      const gone =
+        shown &&
+        !read.prompt &&
+        noneSince !== undefined &&
+        begun - noneSince >= GONE_AFTER
+      noneSince = read.prompt ? undefined : (noneSince ?? Date.now())
       set({
         prompt: read.prompt,
         loaded: true,
+        gone,
         suggestion: read.prompt ? '' : read.suggestion,
         suggestionCut: !read.prompt && read.suggestionCut,
       })
       setLive(read.activity, read.queued)
     } catch {
       // No session, network: no card. The transcript view reports why.
-      set({ prompt: null, loaded: true, suggestion: '', suggestionCut: false })
+      noneSince = undefined
+      set({ ...INITIAL, loaded: true })
       setLive(null, [])
     } finally {
       inFlight = false
@@ -160,6 +184,8 @@ function createStore(paneId: string): Store {
         document.removeEventListener('visibilitychange', onVisibility)
         // A dialog read long ago is not shown to the next reader.
         state = INITIAL
+        noneSince = undefined
+        shown = false
         live = NO_ACTIVITY
       }
     }
@@ -175,9 +201,14 @@ function createStore(paneId: string): Store {
       else schedule(0)
     },
     show(prompt) {
+      if (prompt) {
+        noneSince = undefined
+        shown = true
+      }
       set({
         prompt,
         loaded: true,
+        gone: false,
         suggestion: prompt ? '' : state.suggestion,
         suggestionCut: !prompt && state.suggestionCut,
       })
