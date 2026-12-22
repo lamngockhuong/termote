@@ -34,6 +34,10 @@ const (
 	// herdrCacheMaxAge bounds how long a snapshot is reused even when no
 	// event marked it stale, in case an event was missed.
 	herdrCacheMaxAge = 30 * time.Second
+	// herdrServiceMaxAge is herdrCacheMaxAge for a snapshot with a blocked
+	// the OpenCode service was asked about (herdrOpencodeStatus): Herdr
+	// sends no event when the service's answer changes.
+	herdrServiceMaxAge = 5 * time.Second
 	// herdrResubscribeDelay collects a burst of pane changes (a layout being
 	// restored, many agents detected at once) into one resubscription.
 	herdrResubscribeDelay = 200 * time.Millisecond
@@ -116,6 +120,8 @@ type herdrView struct {
 	zoomed    map[string]bool // tabs showing one zoomed pane
 	cwds      map[string]string
 	worktrees map[string]worktreeRef
+	// asked: an OpenCode pane's blocked was checked with its service.
+	asked bool
 }
 
 // newHerdrMux returns a backend for the herdr server at socket. The event
@@ -595,7 +601,11 @@ func (m *herdrMux) view(ctx context.Context) (herdrView, error) {
 func (m *herdrMux) fresh() (herdrView, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.cached && m.connected && time.Since(m.fetched) < herdrCacheMaxAge {
+	maxAge := herdrCacheMaxAge
+	if m.cache.asked {
+		maxAge = herdrServiceMaxAge
+	}
+	if m.cached && m.connected && time.Since(m.fetched) < maxAge {
 		return m.cache, true
 	}
 	return herdrView{}, false
@@ -738,6 +748,7 @@ func mapHerdrSnapshot(s herdrSnapshot) herdrView {
 
 	panesByTab := map[string][]Pane{}
 	cwds := map[string]string{}
+	asked := false
 	for _, p := range s.Panes {
 		dir := p.ForegroundCwd
 		if dir == "" {
@@ -762,6 +773,7 @@ func mapHerdrSnapshot(s herdrSnapshot) herdrView {
 				// its integration reported (AgentSession also reads the
 				// pane's own process when it reports none).
 				if ref := p.AgentSession; ref != nil && ref.Agent == "opencode" && ref.Kind == "id" && isOpencodeSessionID(ref.Value) {
+					asked = asked || status == "blocked"
 					status = herdrOpencodeStatus(status, ref.Value)
 				}
 			}
@@ -815,7 +827,7 @@ func mapHerdrSnapshot(s herdrSnapshot) herdrView {
 		}
 		groups = append(groups, Group{ID: w.ID, Name: cleanLabel(w.Label), Tabs: tabs, Meta: cleanMeta(w.Tokens)})
 	}
-	return herdrView{snap: Snapshot{Groups: groups}, sizes: sizes, zoomed: zoomed, cwds: cwds, worktrees: worktrees}
+	return herdrView{snap: Snapshot{Groups: groups}, sizes: sizes, zoomed: zoomed, cwds: cwds, worktrees: worktrees, asked: asked}
 }
 
 func sameKeys(a map[string]bool, b map[string]Size) bool {

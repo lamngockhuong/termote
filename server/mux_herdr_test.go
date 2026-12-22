@@ -896,6 +896,54 @@ func TestHerdrSnapshotCache(t *testing.T) {
 	}
 }
 
+// Herdr sends no event when the service's word on a blocked it keeps
+// changes (the failed turn's session still listed as running at first), so a
+// snapshot that asked the service is read again sooner than one that did
+// not.
+func TestHerdrSnapshotOpencodeBlockedRechecked(t *testing.T) {
+	oc := newFakeOpencode(t)
+	const id = "sesFixP1"
+	oc.set(func() { oc.active = []string{id} })
+	f := newFakeHerdr(t)
+	f.mu.Lock()
+	p := f.snapshot["panes"].([]any)[1].(map[string]any)
+	p["agent"], p["agent_status"] = "opencode", "blocked"
+	p["agent_session"] = map[string]any{"source": "herdr:opencode", "agent": "opencode", "kind": "id", "value": id}
+	f.mu.Unlock()
+	m := newTestHerdrMux(t, f)
+	status := func(age time.Duration) string {
+		t.Helper()
+		m.mu.Lock()
+		m.fetched = time.Now().Add(-age)
+		m.mu.Unlock()
+		snap, err := m.Snapshot(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return snap.Groups[0].Tabs[1].Panes[0].Agent.Status
+	}
+	// The subscription's own read is cached before the service changes.
+	waitUntil(t, "cached snapshot", func() bool { _, ok := m.fresh(); return ok })
+	if s := status(0); s != "working" {
+		t.Fatalf("listed as running: %q, want working", s)
+	}
+	oc.set(func() { oc.active = nil })
+	if s := status(herdrServiceMaxAge); s != "idle" {
+		t.Errorf("no longer running: %q, want idle", s)
+	}
+	// Nothing to ask the service: the snapshot is kept as long as any.
+	f.mu.Lock()
+	p["agent_status"] = "idle"
+	f.mu.Unlock()
+	m.invalidate()
+	status(0)
+	base := f.count("session.snapshot")
+	status(herdrServiceMaxAge)
+	if n := f.count("session.snapshot") - base; n != 0 {
+		t.Errorf("snapshot read again %d times", n)
+	}
+}
+
 // An agent found in a pane, or its status changing there, tells the streams
 // of that pane (a layout frame): the client reads the snapshot at once and
 // offers or drops the Chat view without waiting for its poll.

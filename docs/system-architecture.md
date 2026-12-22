@@ -1104,8 +1104,9 @@ reports on Herdr: the service tells no client which session it shows, so a plain
 none. Its messages come from the service's list with its own cursor (only settled ones: an open
 answer is held until it completes), its status from `session.active` and the session's pending
 permissions and forms (blocked while one waits); on Herdr, Herdr's own status is kept, except a
-`blocked` the service does not confirm for the pane's session (Herdr 0.9.5 keeps it after a failed
-turn with nothing to answer, #1288), which becomes the service's `idle` or `working`. A message is `session.prompt` with
+`blocked` the service does not confirm for the pane's session or a running subagent of it (Herdr 0.9.5
+keeps it after a failed turn with nothing to answer, #1288), which becomes the service's `idle` or
+`working`; a snapshot that asked the service is reused for 5 s instead of 30. A message is `session.prompt` with
 `delivery: "queue"` (202 while a turn runs or waits on a dialog), a listed `/name` `session.command`, a permission
 answer `.../permission/{id}/reply` (`once`, `always` or `reject`), a form answer
 `.../form/{id}/reply` or its cancel `DELETE .../form/{id}`. History, resume and fork, the
