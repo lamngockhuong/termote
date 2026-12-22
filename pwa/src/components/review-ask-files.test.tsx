@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { OpenMachineContext } from '../contexts/open-machine-context'
 import { type Ask, RequestError } from '../hooks/use-mux-api'
+import { setCurrentMachineForTest } from '../utils/api-base'
 import { ReviewAskFiles } from './review-ask-files'
 
 const api = vi.hoisted(() => ({ fetchAskFile: vi.fn() }))
@@ -40,6 +42,7 @@ const open = (name: string) =>
 
 afterEach(() => {
   api.fetchAskFile.mockReset()
+  setCurrentMachineForTest('')
 })
 
 describe('ReviewAskFiles', () => {
@@ -140,5 +143,53 @@ describe('ReviewAskFiles', () => {
     })
     expect(viewer()).toHaveTextContent('last')
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it("reads a machine's files from that machine", async () => {
+    setCurrentMachineForTest('0123456789abcdef')
+    api.fetchAskFile.mockResolvedValue({
+      kind: 'text',
+      text: 'one\u202etwo',
+      size: 9,
+    })
+    render(<ReviewAskFiles ask={review(['a.txt', 'logo.png'])} />)
+    open('a.txt')
+    expect(await screen.findByText('one⟨U+202E⟩two')).toBeVisible()
+    expect(api.fetchAskFile).toHaveBeenCalledWith('Q1', 'a.txt')
+    open('logo.png')
+    expect(screen.getByRole('img')).toHaveAttribute(
+      'src',
+      '/api/machines/0123456789abcdef/mux/asks/Q1/files/raw?path=logo.png',
+    )
+  })
+
+  it('asks to update a machine from before reviews, and words a refusal', async () => {
+    setCurrentMachineForTest('0123456789abcdef')
+    api.fetchAskFile.mockRejectedValueOnce(new RequestError(404, '', 'x'))
+    render(
+      <OpenMachineContext
+        value={{
+          caps: { clientSideSelect: false, copyMode: true },
+          capsLoaded: true,
+          label: 'pi',
+        }}
+      >
+        <ReviewAskFiles ask={review(['a.txt', 'b.txt'])} />
+      </OpenMachineContext>,
+    )
+    open('a.txt')
+    expect(
+      await screen.findByText(
+        'Termote on pi is too old for this. Update it first',
+      ),
+    ).toBeVisible()
+    expect(screen.queryByRole('alert')).toBeNull()
+    api.fetchAskFile.mockRejectedValueOnce(
+      new RequestError(502, 'machine_offline', 'x'),
+    )
+    open('b.txt')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This machine does not answer',
+    )
   })
 })

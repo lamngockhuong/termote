@@ -101,6 +101,11 @@ export default {
   'worktree.check.server': 'The server refused it',
   // The agent's proposal
   'worktree.proposal.bar': 'An agent proposes a worktree setup for {repo}',
+  // {machine}: the machine open in the page, whose agent proposed it
+  'worktree.proposal.barMachine':
+    'An agent on {machine} proposes a worktree setup for {repo}',
+  'worktree.proposal.onMachine':
+    'This setup is for {machine}: its commands run there.',
   'worktree.proposal.review': 'Review',
   'worktree.proposal.dismiss': 'Dismiss',
   'worktree.proposal.title': 'Proposed worktree setup',
@@ -114,6 +119,7 @@ export default {
   'worktree.proposal.apply': 'Apply',
   'worktree.proposal.applied': 'Worktree setup applied',
   'worktree.proposal.failed': 'Could not apply the proposal',
+  'worktree.proposal.dismissFailed': 'Could not dismiss the proposal',
   'worktree.proposal.reading': 'Reading the proposal…',
   'worktree.diff.field': 'Field',
   'worktree.diff.before': 'Now',

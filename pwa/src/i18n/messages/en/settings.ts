@@ -758,6 +758,16 @@ export default {
   'settings.backend.runStarted': 'Updating {name} in tab {tab}.',
   'settings.backend.shellCannot':
     "This tab's shell cannot run it: run the command above in a terminal.",
+  // The same on the machine open in the page ({label}), whose command is
+  // never shown
+  'settings.backend.machineTitle': 'Terminal backend on {label}',
+  'settings.backend.machineHow':
+    'Update it in a terminal on {label}, the way it was installed.',
+  'settings.backend.machineRun': 'Update {name} on {label} in a new tab',
+  'settings.backend.machineRunStarted':
+    'Updating {name} on {label} in tab {tab}.',
+  'settings.backend.machineShellCannot':
+    "This tab's shell cannot run it: update it in a terminal on {label}.",
   'settings.backend.kind.homebrew': 'Installed with Homebrew.',
   'settings.backend.kind.herdr-installer': "Installed with Herdr's installer.",
   'settings.backend.kind.hc-installer':
@@ -791,7 +801,7 @@ export default {
   'settings.backend.warn.pinned':
     'Homebrew keeps this formula pinned: unpin it to update.',
   'settings.backend.warn.brew_not_writable':
-    "Homebrew's folder is not this user's to change: run the command as its owner.",
+    "Homebrew's folder is not this user's to change: update it as its owner.",
   'settings.backend.warn.elevated': "Run it in an administrator's terminal.",
   'settings.backend.warn.ends_sessions':
     "Stop psmux first: this ends every session, Termote's too.",

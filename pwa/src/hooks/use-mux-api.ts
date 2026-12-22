@@ -243,7 +243,7 @@ export interface MuxSnapshot {
   // reads them and the user applies them there
   settingsProposal?: SettingsProposalRef
   // An agent proposed a repository's worktree setup (termote worktree-setup
-  // propose): full clients only, never through a machine
+  // propose): full clients only, a machine's too
   worktreeSetupProposal?: SettingsProposalRef
 }
 
@@ -1508,9 +1508,7 @@ function setupProblems(v: unknown): SetupProblem[] | undefined {
 }
 
 const setupPath = (rest = '') => `${apiBase()}/worktree-setup${rest}`
-// The proposals are this server's own, whatever machine is open
-const proposalPath = (rest = '') =>
-  `${LOCAL_API}/worktree-setup/proposal${rest}`
+const proposalPath = (rest = '') => setupPath(`/proposal${rest}`)
 
 async function setupRequest(
   url: string,
@@ -1661,8 +1659,8 @@ export async function getSetupLog(runId: string): Promise<string> {
   return res.text()
 }
 
-// The agent's proposal of a worktree setup, with the setup it would
-// replace; null when there is none.
+// The agent's proposal of a worktree setup (the open machine's, when one
+// is), with the setup it would replace; null when there is none.
 export async function getWorktreeSetupProposal(): Promise<WorktreeSetupProposal | null> {
   const res = await fetch(proposalPath(), {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -2505,7 +2503,19 @@ export async function fetchAgentStartFlags(
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
   if (!res.ok) throw await requestError(res)
-  return res.json()
+  // A machine's answer is another computer's: kept to what it should hold
+  const body: unknown = await res.json()
+  if (!isRecord(body) || !isRecord(body.kinds))
+    throw new RequestError(res.status, '', 'not a list of flags')
+  const kinds: AgentStartFlagsView['kinds'] = {}
+  for (const [kind, v] of Object.entries(body.kinds)) {
+    if (!isRecord(v)) continue
+    kinds[kind as StartAgentKind] = {
+      ...(v as Partial<AgentStartFlags>),
+      count: typeof v.count === 'number' ? v.count : 0,
+    }
+  }
+  return { kinds, editable: body.editable === true }
 }
 
 // Saves kind's whole list, read at version. Throws RequestError:

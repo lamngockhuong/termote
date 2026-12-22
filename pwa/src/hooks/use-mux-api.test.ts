@@ -1280,6 +1280,28 @@ describe('agent API client', () => {
     })
   })
 
+  it('takes only what the extra flags should hold from an answer', async () => {
+    const answer = (body: unknown) =>
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response(JSON.stringify(body), { status: 200 })),
+      )
+    for (const body of [null, {}, { kinds: null }]) {
+      answer(body)
+      await expect(fetchAgentStartFlags(true)).rejects.toBeInstanceOf(
+        RequestError,
+      )
+    }
+    answer({
+      kinds: { claude: { count: 'many' }, codex: null, opencode: { count: 2 } },
+      editable: 'yes',
+    })
+    await expect(fetchAgentStartFlags(true)).resolves.toEqual({
+      kinds: { claude: { count: 0 }, opencode: { count: 2 } },
+      editable: false,
+    })
+  })
+
   it('reads and saves the extra flags', async () => {
     const calls: { url: string; init?: RequestInit }[] = []
     let reply: () => Response = () =>

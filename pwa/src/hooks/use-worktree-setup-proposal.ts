@@ -27,7 +27,8 @@ function readSeen(): string[] {
 }
 
 // The agent's proposal of a worktree setup to show: the one the snapshot
-// names (ref, this server's own, sent to full clients only), read once,
+// names (ref, of the server the page works on, a machine's when one is
+// open; sent to full clients only), read once,
 // unless this browser dismissed it or it expired. latestId is the
 // snapshot's, for a dialog opened on an older one; reload reads it again
 // (the setup it would replace may have changed).

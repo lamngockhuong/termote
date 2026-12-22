@@ -931,7 +931,11 @@ vi.mock('./components/settings-modal', () => ({
       runInApp?: boolean
       onUpdateApp?: () => Promise<string | undefined>
       backend?: { onRun?: (name: string) => Promise<string | undefined> }
-      machine?: { label: string; onRun?: () => Promise<string | undefined> }
+      machine?: {
+        label: string
+        onRun?: () => Promise<string | undefined>
+        backend?: { onRun?: (name: string) => Promise<string | undefined> }
+      }
     }
     onShowWelcome?: () => void
     onStartTour?: () => void
@@ -997,13 +1001,20 @@ vi.mock('./components/settings-modal', () => ({
             UpdateApp
           </button>
         )}
-        {updates?.backend && (
-          <span data-testid="backend-block">
-            {updates.backend.onRun && (
+        {(updates?.backend ?? updates?.machine?.backend) && (
+          <span
+            data-testid="backend-block"
+            data-machine={
+              updates?.machine?.backend ? updates.machine.label : ''
+            }
+          >
+            {(updates?.backend ?? updates?.machine?.backend)?.onRun && (
               <button
                 onClick={async (e) => {
                   const button = e.currentTarget
-                  const why = await updates.backend?.onRun?.('Herdr')
+                  const why = await (
+                    updates?.backend ?? updates?.machine?.backend
+                  )?.onRun?.('Herdr')
                   button.dataset.refused = why ?? ''
                 }}
               >
@@ -4417,20 +4428,12 @@ describe('App', () => {
     })
     afterEach(() => setCurrentMachineForTest(''))
 
-    it('shows the block to a full client of this server only', async () => {
+    it('shows the block to a full client only', async () => {
       const cases: [string, () => void, boolean][] = [
         ['no cap', () => withCaps({ tasks: true }), false],
         [
           'view only',
           () => withCaps({ muxUpdate: true, tasks: true, role: 'view' }),
-          false,
-        ],
-        [
-          'another machine',
-          () => {
-            withCaps({ muxUpdate: true, tasks: true })
-            setCurrentMachineForTest('0123456789abcdef')
-          },
           false,
         ],
         ['read, no tasks', () => withCaps({ muxUpdate: true }), true],
@@ -4524,6 +4527,32 @@ describe('App', () => {
         expect(screen.queryByTestId('settings-modal')).toBeNull(),
       )
       expect(switchSession).not.toHaveBeenCalled()
+    })
+
+    it("runs the open machine's in a tab there, named with it", async () => {
+      withCaps({ muxUpdate: true, tasks: true })
+      setCurrentMachineForTest('0123456789abcdef')
+      mockRunMuxUpdate.mockRejectedValueOnce(
+        new RequestError(409, 'unsupported_shell', 'cannot type'),
+      )
+      render(<App />)
+      await openSettings()
+      const label = screen.getByTestId('backend-block').dataset.machine
+      expect(label).toBeTruthy()
+      const button = screen.getByRole('button', { name: 'RunBackendUpdate' })
+      fireEvent.click(button)
+      await waitFor(() =>
+        expect(button.dataset.refused).toBe(
+          `This tab's shell cannot run it: update it in a terminal on ${label}.`,
+        ),
+      )
+      fireEvent.click(button)
+      await waitFor(() =>
+        expect(screen.getByTestId('toast')).toHaveTextContent(
+          `Updating Herdr on ${label} in tab task:termote:mux-update.`,
+        ),
+      )
+      expect(mockRunMuxUpdate).toHaveBeenCalledWith('pane1')
     })
 
     // No app updater stands in: the command shown is run by hand
@@ -5964,6 +5993,26 @@ describe('App views, view-only and deep links', () => {
     await screen.findByTestId('terminal-view')
     expect(screen.queryByRole('tablist', { name: 'View' })).toBeNull()
     expect(terminalPanel()).not.toHaveAttribute('role')
+  })
+
+  it('a view knows the machine open, to say what its Termote is too old for', async () => {
+    mockMachines = [{ id: '0123456789abcdef', label: 'Box', status: 'online' }]
+    setCurrentMachineForTest('0123456789abcdef')
+    try {
+      render(
+        <App views={[...APP_VIEWS, { ...CHAT, Main: OpenMachineProbe }]} />,
+      )
+      fireEvent.click(await screen.findByRole('tab', { name: 'Chat' }))
+      const probe = await screen.findByRole('button', {
+        name: 'MachineUpdates',
+      })
+      expect(probe.dataset.label).toBe('Box')
+      fireEvent.click(probe)
+      expect(await screen.findByTestId('settings-modal')).toBeInTheDocument()
+    } finally {
+      setCurrentMachineForTest('')
+      mockMachines = []
+    }
   })
 
   it('a registered view shows the switcher and swaps main and input areas', async () => {
@@ -10196,11 +10245,20 @@ describe('App worktree setup proposals', () => {
       fireEvent.click(bar().getByRole('button', { name: 'Dismiss' })),
     )
     expect(screen.getByTestId('toast')).toHaveTextContent(
-      'Could not apply the proposal',
+      'Could not dismiss the proposal',
     )
     expect(
       screen.getByText('An agent proposes a worktree setup for web'),
     ).toBeVisible()
+    mockDismissSetupProposal.mockRejectedValueOnce(
+      new RequestError(502, 'machine_maybe_sent', 'x'),
+    )
+    await act(async () =>
+      fireEvent.click(bar().getByRole('button', { name: 'Dismiss' })),
+    )
+    expect(screen.getByTestId('toast')).not.toHaveTextContent(
+      'Could not dismiss the proposal',
+    )
   })
 
   it('a dialog left open on a proposal gone turns Apply off, and dismisses here only without the right', async () => {
@@ -10254,6 +10312,21 @@ describe('App worktree setup proposals', () => {
       screen.queryByRole('dialog', { name: 'Proposed worktree setup' }),
     ).toBeNull()
     expect(mockDismissSetupProposal).not.toHaveBeenCalled()
+  })
+
+  it("shows the open machine's proposal, named with it", async () => {
+    withProposal('s8')
+    setCurrentMachineForTest('0123456789abcdef')
+    try {
+      render(<App />)
+      expect(
+        await screen.findByText(
+          /^An agent on .+ proposes a worktree setup for web$/,
+        ),
+      ).toBeVisible()
+    } finally {
+      setCurrentMachineForTest('')
+    }
   })
 
   it('reads nothing without the cap', async () => {

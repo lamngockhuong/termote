@@ -52,7 +52,40 @@ const WARNINGS = new Set([
   'restart_backend',
 ])
 
+// The release pages the server links for a backend it has no command for
+// (muxReleaseURL): a machine's own link is never followed
+const RELEASE_PAGES: Record<string, string> = {
+  zellij: 'https://github.com/zellij-org/zellij/releases/latest',
+  psmux: 'https://github.com/psmux/psmux/releases/latest',
+  tmux: 'https://github.com/tmux/tmux/releases/latest',
+}
+
+// A version, or a backend's name, as they are written: one short word
+const WORD = /^[0-9A-Za-z][0-9A-Za-z.+_~-]{0,39}$/
+const word = (s: string | undefined) => (s && WORD.test(s) ? s : undefined)
+
+// What a machine says of its backend, kept to what cannot mislead: another
+// computer writes it, and this page would show its command to be copied into
+// a terminal here, or follow its link. So no command, only a link of the
+// table above, and one-word names and versions, never a sentence.
+function fromMachine(info: MuxUpdate): MuxUpdate {
+  return {
+    ...info,
+    backend: word(info.backend) ?? '',
+    version: word(info.version),
+    serverVersion: word(info.serverVersion),
+    latest: word(info.latest),
+    command: undefined,
+    url:
+      info.url && Object.hasOwn(RELEASE_PAGES, info.backend)
+        ? RELEASE_PAGES[info.backend]
+        : undefined,
+  }
+}
+
 interface Props {
+  // The machine open in this page: the backend is that machine's
+  machine?: string
   // Runs the backend's update in a new tab of this server (a full client, a
   // backend that runs tasks); settles when the tab is open (Settings then
   // closes) or with why it was refused
@@ -62,9 +95,11 @@ interface Props {
 // Settings > About's terminal backend: its version, a newer one when the
 // server knows it, and Update (a task in a new tab) or the command to run.
 // Read each time Settings opens, so a finished update shows its new version.
-export function MuxUpdateBlock({ onRun }: Props) {
+// On a machine the machine builds its command itself; by hand, it says so
+// without one (fromMachine).
+export function MuxUpdateBlock({ machine, onRun }: Props) {
   const { t } = useT()
-  const [info, setInfo] = useState<MuxUpdate | null>(null)
+  const [read, setRead] = useState<MuxUpdate | null>(null)
   const [failed, setFailed] = useState(false)
   const [copied, setCopied] = useState(false)
   const [starting, setStarting] = useState(false)
@@ -73,7 +108,7 @@ export function MuxUpdateBlock({ onRun }: Props) {
 
   useEffect(() => {
     const ac = new AbortController()
-    fetchMuxUpdate(ac.signal).then(setInfo, () => {
+    fetchMuxUpdate(ac.signal).then(setRead, () => {
       if (!ac.signal.aborted) setFailed(true)
     })
     return () => {
@@ -82,17 +117,22 @@ export function MuxUpdateBlock({ onRun }: Props) {
     }
   }, [])
 
-  if (!info)
+  const info = read && machine ? fromMachine(read) : read
+  // A machine's answer that names no backend is no answer
+  const unread = failed || info?.backend === ''
+  if (!info || unread)
     return (
       <p
         role="status"
-        className={`m-0 text-[13px] ${failed ? 'text-danger' : 'text-fg-muted'}`}
+        className={`m-0 text-[13px] ${unread ? 'text-danger' : 'text-fg-muted'}`}
       >
-        {failed ? t('settings.backend.failed') : t('settings.backend.checking')}
+        {unread ? t('settings.backend.failed') : t('settings.backend.checking')}
       </p>
     )
 
-  const name = BACKEND_NAMES[info.backend] ?? info.backend
+  const name = Object.hasOwn(BACKEND_NAMES, info.backend)
+    ? BACKEND_NAMES[info.backend]
+    : info.backend
   const command = info.action === 'none' ? undefined : info.command
   const run = info.action === 'button' ? onRun : undefined
 
@@ -150,6 +190,11 @@ export function MuxUpdateBlock({ onRun }: Props) {
             })}
           </p>
         ))}
+      {machine && info.action !== 'none' && !run && (
+        <p className="m-0 text-[12px] text-fg-muted">
+          {t('settings.backend.machineHow', { label: machine })}
+        </p>
+      )}
       {command && (
         <>
           <p className="m-0 text-[12px] text-fg-muted">
@@ -184,7 +229,9 @@ export function MuxUpdateBlock({ onRun }: Props) {
           <Play size={16} aria-hidden="true" />
           {starting
             ? t('settings.updates.startingRun')
-            : t('settings.backend.run', { name })}
+            : machine
+              ? t('settings.backend.machineRun', { name, label: machine })
+              : t('settings.backend.run', { name })}
         </Button>
       )}
       {runError && (

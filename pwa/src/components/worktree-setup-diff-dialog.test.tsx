@@ -66,10 +66,12 @@ const proposal = (
 const open = (
   over: Partial<WorktreeSetupProposal> = {},
   replaced?: 'newer' | 'gone',
+  machine?: string,
 ) => {
   const props = {
     proposal: proposal(over),
     replaced,
+    machine,
     onClose: vi.fn(),
     onApplied: vi.fn(),
     onDismissed: vi.fn(),
@@ -203,6 +205,20 @@ describe('WorktreeSetupDiffDialog', () => {
     )
   })
 
+  it('names the machine it is for, and says a lost answer may have gone through', async () => {
+    api.apply.mockRejectedValue(new Error('timed out'))
+    open({}, undefined, `pi${RLO}`)
+    expect(
+      screen.getByText(
+        t('worktree.proposal.onMachine', { machine: 'pi⟨U+202E⟩' }),
+      ),
+    ).toBeInTheDocument()
+    await act(async () => fireEvent.click(apply()))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      t('errors.machine_maybe_sent'),
+    )
+  })
+
   it('dismisses on the server where it may, then here', async () => {
     api.dismiss.mockResolvedValue(undefined)
     const props = open()
@@ -268,5 +284,24 @@ describe('WorktreeSetupProposalBar', () => {
     fireEvent.click(screen.getByText(t('worktree.proposal.dismiss')))
     expect(onView).toHaveBeenCalled()
     expect(onDismiss).toHaveBeenCalled()
+  })
+
+  it('names the machine whose agent proposed it', () => {
+    render(
+      <WorktreeSetupProposalBar
+        repoName="repo"
+        machine={`pi${RLO}`}
+        onView={vi.fn()}
+        onDismiss={vi.fn()}
+      />,
+    )
+    expect(
+      screen.getByText(
+        t('worktree.proposal.barMachine', {
+          repo: 'repo',
+          machine: 'pi⟨U+202E⟩',
+        }),
+      ),
+    ).toBeInTheDocument()
   })
 })
