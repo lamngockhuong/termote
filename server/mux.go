@@ -593,7 +593,9 @@ func registerMuxRoutes(mux *http.ServeMux, m Mux, tokens *tokenStore, uploads *u
 		}
 		snap.Caps.Push = push != nil
 		snap.Caps.AlertWebhook = agent.webhook != nil && !isViewOnly(r)
-		snap.Caps.ClientDebug = agent.clientDebug && !isViewOnly(r)
+		// The bridge refuses the route (machineForbidden): another Termote
+		// is not offered it
+		snap.Caps.ClientDebug = agent.clientDebug && !isViewOnly(r) && !isBridge(r.Context())
 		// The machine poll reads as a view client over the bridge.
 		snap.AlertWebhookOn = agent.webhook.active() && (!isViewOnly(r) || isBridge(r.Context()))
 		snap.Caps.Devices = agent.devices

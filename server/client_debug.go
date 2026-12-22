@@ -33,6 +33,9 @@ const (
 	clientDebugMaxSize  = 2 << 20
 	clientDebugKeep     = 7 * 24 * time.Hour
 	clientDebugPruneGap = time.Hour
+	// How long a write, and termote logs, wait for the other to finish
+	clientDebugLockWait    = 2 * time.Second
+	clientDebugCLILockWait = 5 * time.Second
 	// The rate limit: a burst of requests, then this many a second.
 	clientDebugBurst = 20
 	clientDebugRate  = 5
@@ -72,7 +75,7 @@ var clientDebugStrings = []struct {
 	key string
 	max int
 }{
-	{"mode", 20}, {"field", 40}, {"msg", 300}, {"src", 300},
+	{"mode", 30}, {"field", 40}, {"msg", 300}, {"src", 300},
 	{"dir", 100}, {"blocked", 200}, {"ua", 300},
 }
 
@@ -222,22 +225,21 @@ func (l *clientDebugLog) allow() bool {
 func (l *clientDebugLog) write(lines []byte) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	// The lock termote logs clean and termote logs client take too: neither
+	// empties or prunes a file between this one's read and its write.
+	unlock, err := lockStateFile(l.path+".lock", clientDebugLockWait)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	now := l.now()
 	if l.lastPrune.IsZero() || now.Sub(l.lastPrune) >= clientDebugPruneGap {
 		l.lastPrune = now
-		cutoff := now.Add(-clientDebugKeep)
-		for _, p := range []string{l.path + ".1", l.path} {
-			if err := pruneClientDebugFile(p, cutoff); err != nil {
-				log.Printf("UI debug log: cannot drop old lines of %s: %v", filepath.Base(p), err)
-			}
-		}
+		pruneClientDebugLogs(l.path, now)
 	}
 	if st, err := os.Stat(l.path); err == nil && st.Size() > 0 && st.Size()+int64(len(lines)) > clientDebugMaxSize {
-		// On Windows a reader (termote logs follow) holding the file makes
-		// the rename fail: the lines still go in, past the cap until the
-		// next write's rename succeeds.
-		if err := clientDebugRename(l.path, l.path+".1"); err != nil {
-			log.Printf("UI debug log: cannot move it to %s: %v", filepath.Base(l.path)+".1", err)
+		if err := rotateClientDebugLog(l.path); err != nil {
+			return err
 		}
 	}
 	f, err := os.OpenFile(l.path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
@@ -249,6 +251,52 @@ func (l *clientDebugLog) write(lines []byte) error {
 		err = cerr
 	}
 	return err
+}
+
+// rotateClientDebugLog moves the log p to p.1. On Windows a reader holding
+// p (termote logs follow) makes the move fail: p is then copied to p.1 and
+// emptied, so the log never grows past the cap. An error leaves the lines
+// out: the device sends them again.
+func rotateClientDebugLog(p string) error {
+	err := clientDebugRename(p, p+".1")
+	if err == nil {
+		return nil
+	}
+	log.Printf("UI debug log: cannot move it to %s (%v): copying it", filepath.Base(p)+".1", err)
+	data, err := os.ReadFile(p)
+	if err != nil {
+		return err
+	}
+	if err := clientDebugWriteFile(p+".1", data, 0o600); err != nil {
+		return err
+	}
+	return os.Truncate(p, 0)
+}
+
+// pruneClientDebugLogs drops the lines older than clientDebugKeep from the
+// log p and its older file; the caller holds the lock.
+func pruneClientDebugLogs(p string, now time.Time) {
+	cutoff := now.Add(-clientDebugKeep)
+	for _, f := range []string{p + ".1", p} {
+		if err := pruneClientDebugFile(f, cutoff); err != nil {
+			log.Printf("UI debug log: cannot drop old lines of %s: %v", filepath.Base(f), err)
+		}
+	}
+}
+
+// withClientDebugLock runs fn holding the UI debug log's lock in dir, the
+// one the server takes for each write. Without dir there is no log: fn
+// runs without it.
+func withClientDebugLock(dir string, fn func() error) error {
+	if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
+		return fn()
+	}
+	unlock, err := lockStateFile(filepath.Join(dir, clientDebugLogName+".lock"), clientDebugCLILockWait)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	return fn()
 }
 
 // pruneClientDebugFile drops the lines of p written before cutoff (and any
@@ -296,8 +344,12 @@ func pruneClientDebugFile(p string, cutoff time.Time) error {
 	return nil
 }
 
-// clientDebugRename is os.Rename; tests make it fail.
-var clientDebugRename = os.Rename
+// clientDebugRename and clientDebugWriteFile are os.Rename and
+// os.WriteFile; tests make them fail.
+var (
+	clientDebugRename    = os.Rename
+	clientDebugWriteFile = os.WriteFile
+)
 
 // registerClientDebugRoute mounts POST /api/mux/debug/ui. l is nil when the
 // mode is off on this server: the route then answers 503.

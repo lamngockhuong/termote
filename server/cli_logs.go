@@ -47,14 +47,19 @@ func (c *cli) cmdLogs(args []string) error {
 		return c.printLogs("termote*.log", lines, maxBytes, "No server logs")
 	case "client":
 		// The UI debug log of the devices, its older file first
-		// (client_debug.go)
-		var files []string
-		for _, f := range []string{clientDebugLogName + ".1", clientDebugLogName} {
-			if p := filepath.Join(c.logDir(), f); fileExists(p) {
-				files = append(files, p)
+		// (client_debug.go), without the lines older than 7 days: dropped
+		// here too, under the server's lock, so a log no device writes to
+		// any more does not keep them
+		return withClientDebugLock(c.logDir(), func() error {
+			pruneClientDebugLogs(filepath.Join(c.logDir(), clientDebugLogName), time.Now())
+			var files []string
+			for _, f := range []string{clientDebugLogName + ".1", clientDebugLogName} {
+				if p := filepath.Join(c.logDir(), f); fileExists(p) {
+					files = append(files, p)
+				}
 			}
-		}
-		return c.printLogFiles(files, lines, maxBytes, "No UI debug log: turn the UI debug mode on in the app (About: tap the version 7 times)")
+			return c.printLogFiles(files, lines, maxBytes, "No UI debug log: turn the UI debug mode on in the app (About: tap the version 7 times)")
+		})
 	case "all", "":
 		return c.printLogs("*.log", lines, maxBytes, "")
 	case "follow", "tail", "-f":
@@ -175,6 +180,12 @@ type cleanedLog struct {
 // writing to a removed file nobody can read. Any log it could not empty
 // fails the command.
 func (c *cli) cleanLogs(asJSON bool) error {
+	// Under the UI debug log's lock: the server neither moves it to .1 nor
+	// writes back a pruned copy between the listing and the emptying
+	return withClientDebugLock(c.logDir(), func() error { return c.cleanLogsLocked(asJSON) })
+}
+
+func (c *cli) cleanLogsLocked(asJSON bool) error {
 	// *.log.1: the older file of a log kept in two (client-debug.log)
 	files := append(c.logFiles("*.log"), c.logFiles("*.log.1")...)
 	res := struct {

@@ -210,24 +210,59 @@ func TestClientDebugLogWriteErrors(t *testing.T) {
 	if err := l.write([]byte("x\n")); err == nil {
 		t.Fatal("wrote into a directory")
 	}
-	// Rotation fails (the older file's name is a directory with files in
-	// it, as a reader holding the file does on Windows): the lines still go in.
+	// The move fails, as while a reader holds the file on Windows: the log
+	// is copied to the older file and emptied, so it stays under the cap.
 	l2, _ := newTestClientDebugLog(t)
 	writeFile(t, l2.path, strings.Repeat("x", clientDebugMaxSize))
-	os.MkdirAll(filepath.Join(l2.path+".1", "x"), 0o700)
 	l2.lastPrune = clientDebugNow
+	failRename(t)
 	logs := captureLogs(t)
 	if err := l2.write([]byte("y\n")); err != nil || !strings.Contains(logs.String(), "cannot move it") {
 		t.Fatalf("rotation failed: %v %s", err, logs)
 	}
-	if st, _ := os.Stat(l2.path); st.Size() != clientDebugMaxSize+2 {
+	if b, _ := os.ReadFile(l2.path); string(b) != "y\n" {
+		t.Fatalf("current %q", b)
+	}
+	if st, _ := os.Stat(l2.path + ".1"); st.Size() != clientDebugMaxSize {
+		t.Fatalf("older file %d", st.Size())
+	}
+	// The copy fails too: nothing is written, the log keeps its size.
+	writeFile(t, l2.path, strings.Repeat("x", clientDebugMaxSize))
+	clientDebugWriteFile = func(string, []byte, os.FileMode) error { return errors.New("disk full") }
+	t.Cleanup(func() { clientDebugWriteFile = os.WriteFile })
+	if err := l2.write([]byte("z\n")); err == nil {
+		t.Fatal("wrote past the cap")
+	}
+	if st, _ := os.Stat(l2.path); st.Size() != clientDebugMaxSize {
 		t.Fatalf("size %d", st.Size())
 	}
+	// The lock cannot be taken (its name is a directory): nothing is written.
+	l3, _ := newTestClientDebugLog(t)
+	os.MkdirAll(filepath.Join(l3.path+".lock", "x"), 0o700)
+	if err := l3.write([]byte("x\n")); err == nil {
+		t.Fatal("wrote without the lock")
+	}
+	if err := withClientDebugLock(filepath.Dir(l3.path), func() error { return nil }); err == nil {
+		t.Fatal("ran without the lock")
+	}
+	if err := withClientDebugLock(filepath.Join(t.TempDir(), "none"), func() error { return errors.New("ran") }); err == nil || err.Error() != "ran" {
+		t.Fatalf("without a dir: %v", err)
+	}
+	os.Remove(l2.path + ".1")
+	os.MkdirAll(filepath.Join(l2.path+".1", "y"), 0o700)
 	if err := pruneClientDebugFile(filepath.Join(l2.path+".1"), clientDebugNow); err == nil {
 		t.Fatal("read a directory")
 	}
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 		return
+	}
+	// The move fails and the log cannot be read: nothing is written.
+	l4, _ := newTestClientDebugLog(t)
+	writeFile(t, l4.path, strings.Repeat("x", clientDebugMaxSize))
+	l4.lastPrune = clientDebugNow
+	os.Chmod(l4.path, 0o200)
+	if err := l4.write([]byte("x\n")); err == nil {
+		t.Fatal("wrote an unreadable log past the cap")
 	}
 	// The dir cannot be written: the file is read, but cannot be replaced.
 	dir := t.TempDir()
@@ -383,6 +418,10 @@ func TestClientDebugThroughServer(t *testing.T) {
 	if rec := serve(h, asDevice("POST", clientDebugRoute, clientDebugGood, view)); rec.Code != 403 {
 		t.Fatalf("view-only device: %d", rec.Code)
 	}
+	// Another Termote, even with the full role: the bridge refuses the route
+	if caps(withBridgeRole(onBridge(apiRequest("GET", "/api/mux/snapshot", "")), "full")).ClientDebug {
+		t.Fatal("offered over the bridge")
+	}
 	// Without an instance dir the mode is off.
 	cfg.InstanceDir = ""
 	h, _, _, _ = buildServer(cfg, &fakeMux{})
@@ -399,8 +438,10 @@ func TestLogsClient(t *testing.T) {
 		t.Fatalf("none: %d %s %s", code, tc.stdout, tc.stderr)
 	}
 	writeFile(t, filepath.Join(tc.logDir(), "termote.log"), "server line\n")
-	writeFile(t, filepath.Join(tc.logDir(), clientDebugLogName+".1"), "older line\n")
-	writeFile(t, filepath.Join(tc.logDir(), clientDebugLogName), "newer line\n")
+	stamp := func(ago time.Duration) string { return time.Now().Add(-ago).UTC().Format(time.RFC3339) }
+	writeFile(t, filepath.Join(tc.logDir(), clientDebugLogName+".1"),
+		stamp(8*24*time.Hour)+" stale line\n"+stamp(time.Hour)+" older line\n")
+	writeFile(t, filepath.Join(tc.logDir(), clientDebugLogName), stamp(time.Minute)+" newer line\n")
 	tc.stdout.Reset()
 	if code := tc.main([]string{"logs", "client"}); code != 0 {
 		t.Fatal(tc.stderr.String())
@@ -408,6 +449,10 @@ func TestLogsClient(t *testing.T) {
 	out := tc.stdout.String()
 	if strings.Contains(out, "server line") || !strings.Contains(out, "older line") || strings.Index(out, "older line") > strings.Index(out, "newer line") {
 		t.Fatalf("logs client:\n%s", out)
+	}
+	// A line older than 7 days is dropped on read too, from the file
+	if b, _ := os.ReadFile(filepath.Join(tc.logDir(), clientDebugLogName+".1")); strings.Contains(out, "stale line") || strings.Contains(string(b), "stale line") {
+		t.Fatalf("kept a line older than 7 days:\n%s", out)
 	}
 	tc.stdout.Reset()
 	tc.main([]string{"logs", "all"})
@@ -419,4 +464,21 @@ func TestLogsClient(t *testing.T) {
 	if st, err := os.Stat(filepath.Join(tc.logDir(), clientDebugLogName+".1")); err != nil || st.Size() != 0 {
 		t.Fatalf("older file after clean: %v %v", st, err)
 	}
+	// The server holds the lock past the wait: neither command reads or
+	// empties the log
+	lock := filepath.Join(tc.logDir(), clientDebugLogName+".lock")
+	os.Remove(lock)
+	os.MkdirAll(filepath.Join(lock, "x"), 0o700)
+	for _, cmd := range []string{"client", "clean"} {
+		if code := tc.main([]string{"logs", cmd}); code == 0 {
+			t.Fatalf("logs %s without the lock", cmd)
+		}
+	}
+}
+
+// failRename makes every move of the UI debug log fail until the test ends.
+func failRename(t *testing.T) {
+	t.Helper()
+	clientDebugRename = func(string, string) error { return errors.New("in use") }
+	t.Cleanup(func() { clientDebugRename = os.Rename })
 }
