@@ -806,6 +806,52 @@ func TestHerdrOpencodeBlockedNothingPending(t *testing.T) {
 	}
 }
 
+// Herdr reports blocked while a subagent of the pane's session waits too, and
+// the TUI shows its dialog: the service lists that request under the
+// subagent's own session, so Herdr's blocked is right, whether the pane's
+// session still runs or left the subagent in the background.
+func TestHerdrOpencodeBlockedSubagentPending(t *testing.T) {
+	f := newFakeOpencode(t)
+	const id, kid, grandkid, other = "sesFixRoot", "sesFixKid", "sesFixGrandkid", "sesFixOther"
+	session := func(id, parent string) json.RawMessage {
+		data, _ := json.Marshal(map[string]any{"data": testOpencodeSession(id, parent, "t", "/repo", 2000)})
+		return data
+	}
+	permission := func(id string) json.RawMessage {
+		data, _ := json.Marshal(map[string]any{"data": []map[string]any{{"id": "per_a1", "sessionID": id, "action": "shell"}}})
+		return data
+	}
+	f.set(func() {
+		f.sessions[id], f.sessions[other] = session(id, ""), session(other, "")
+		f.sessions[kid], f.sessions[grandkid] = session(kid, id), session(grandkid, kid)
+	})
+	for _, tt := range []struct {
+		name    string
+		active  []string
+		pending string
+		want    string
+	}{
+		{"subagent waits", []string{id, kid}, kid, "blocked"},
+		{"background subagent waits", []string{kid}, kid, "blocked"},
+		{"subagent of a subagent waits", []string{id, kid, grandkid}, grandkid, "blocked"},
+		{"subagent runs", []string{id, kid}, "", "working"},
+		{"another pane's session waits", []string{other}, other, "idle"},
+		// Its session cannot be read: whose it is is not known.
+		{"unreadable session waits", []string{id, "sesFixGone"}, "sesFixGone", "blocked"},
+	} {
+		f.set(func() {
+			f.active = tt.active
+			f.permissions = map[string]json.RawMessage{}
+			if tt.pending != "" {
+				f.permissions[tt.pending] = permission(tt.pending)
+			}
+		})
+		if s := herdrOpencodeStatus("blocked", id); s != tt.want {
+			t.Errorf("%s: %q, want %q", tt.name, s, tt.want)
+		}
+	}
+}
+
 // Large replies are read a few at a time whatever asks for them: with every
 // slot taken, a page read waits for one, and gives up with its context
 // without sending the request. Small reads never wait.

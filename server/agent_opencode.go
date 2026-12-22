@@ -118,6 +118,26 @@ var (
 	opencodeBlocked = newTTLCache[bool](agentCacheTTL)
 )
 
+// opencodeActiveNow is the set of sessions running a turn (opencodeActive).
+func opencodeActiveNow(c *opencodeClient) (map[string]bool, error) {
+	return opencodeActive.do("", func() (map[string]bool, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), opencodeTimeout)
+		defer cancel()
+		return c.active(ctx)
+	})
+}
+
+// opencodeWaits: session id itself waits on a permission or a form
+// (opencodeBlocked).
+func opencodeWaits(c *opencodeClient, id string) (bool, error) {
+	return opencodeBlocked.do(id, func() (bool, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), opencodeTimeout)
+		defer cancel()
+		perms, forms, err := c.pending(ctx, id)
+		return len(perms)+len(forms) > 0, err
+	})
+}
+
 // opencodeStatus is session id's status: blocked while it waits on a
 // permission or a form (it is then still running), working while it runs a
 // turn, else idle; unknown when the service cannot tell.
@@ -130,11 +150,7 @@ func opencodeStatus(c *opencodeClient, id string) string {
 // a running session whose pending requests could not be read reads as
 // working, but not surely.
 func opencodeStatusOf(c *opencodeClient, id string) (string, bool) {
-	active, err := opencodeActive.do("", func() (map[string]bool, error) {
-		ctx, cancel := context.WithTimeout(context.Background(), opencodeTimeout)
-		defer cancel()
-		return c.active(ctx)
-	})
+	active, err := opencodeActiveNow(c)
 	if err != nil {
 		log.Printf("opencode status: %v", err)
 		return "unknown", false
@@ -142,12 +158,7 @@ func opencodeStatusOf(c *opencodeClient, id string) (string, bool) {
 	if !active[id] {
 		return "idle", true
 	}
-	blocked, err := opencodeBlocked.do(id, func() (bool, error) {
-		ctx, cancel := context.WithTimeout(context.Background(), opencodeTimeout)
-		defer cancel()
-		perms, forms, err := c.pending(ctx, id)
-		return len(perms)+len(forms) > 0, err
-	})
+	blocked, err := opencodeWaits(c, id)
 	if err != nil {
 		log.Printf("opencode status: %v", err)
 		return "working", false
@@ -158,9 +169,46 @@ func opencodeStatusOf(c *opencodeClient, id string) (string, bool) {
 	return "working", true
 }
 
+// opencodeSubagentWaits: a subagent of session id, at any depth, waits on a
+// permission or a form. The service lists such a request under the
+// subagent's own session, which is then running; the TUI shows it in the
+// pane's. Only the sessions that wait are followed up to their root.
+func opencodeSubagentWaits(c *opencodeClient, id string) (bool, error) {
+	active, err := opencodeActiveNow(c)
+	if err != nil {
+		return false, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), opencodeSubagentTimeout)
+	defer cancel()
+	for sid := range active {
+		if sid == id {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return false, err
+		}
+		waits, err := opencodeWaits(c, sid)
+		if err != nil {
+			return false, err
+		}
+		for seen := map[string]bool{}; waits && sid != "" && !seen[sid]; {
+			seen[sid] = true
+			s, err := c.session(ctx, sid)
+			if err != nil {
+				return false, err
+			}
+			if sid = s.ParentID; sid == id {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
 // herdrOpencodeStatus is the status of an OpenCode pane Herdr reports as
 // status, showing session id: Herdr's blocked only while the service says
-// the session waits on a permission or a form. Herdr 0.9.5 keeps blocked
+// the session or a subagent of it waits on a permission or a form (Herdr's
+// integration reports both). Herdr 0.9.5 keeps blocked
 // after a turn that failed, with nothing to answer, which would leave the
 // pane waiting on the user (and job finish refusing) while answer finds no
 // dialog. Herdr's status stays when no session is known, the service cannot
@@ -173,10 +221,19 @@ func herdrOpencodeStatus(status, id string) string {
 	if err != nil {
 		return status
 	}
-	if s, sure := opencodeStatusOf(c, id); sure {
-		return s
+	s, sure := opencodeStatusOf(c, id)
+	if !sure || s == status {
+		return status
 	}
-	return status
+	waits, err := opencodeSubagentWaits(c, id)
+	if err != nil {
+		log.Printf("opencode status: subagents: %v", err)
+		return status
+	}
+	if waits {
+		return status
+	}
+	return s
 }
 
 const (

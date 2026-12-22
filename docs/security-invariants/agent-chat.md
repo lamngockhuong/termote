@@ -614,7 +614,9 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   `sessionID` is the pane's session. A TUI without such an id, or with no usable service, is
   shown as OpenCode with status `unknown` and every `agent/*` route answers 404. The status comes
   from one shared `/api/session/active` read and the session's pending permissions and forms
-  (500 ms caches). Only settled messages are sent (an open answer, compaction or `!` command is
+  (500 ms caches); on Herdr it is Herdr's, the service only checking a `blocked`
+  (`herdrOpencodeStatus`: kept while the session or a subagent of it waits, or when the service
+  cannot tell). Only settled messages are sent (an open answer, compaction or `!` command is
   held until an `idle` message follows it), since the client appends rows; a page over 24 MB is
   asked again with fewer messages, down to one message, read up to 72 MB; a cursor read then asks
   the older pages with as few, at most 175 messages in 16 requests, and for 30 s starts that
