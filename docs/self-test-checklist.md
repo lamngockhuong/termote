@@ -1301,6 +1301,9 @@ Test on real mobile device:
 ### Scrolling & Copy Mode
 
 - [ ] Scroll up/down acts as Page Up/Down when copy mode enabled
+- [ ] Key toolbar, on a phone: hold an arrow or Backspace: it repeats after about 0.4 s and stops when the
+      finger lifts, slides off the key or scrolls the row; a quick tap sends one; Esc, Tab and Enter never
+      repeat; no menu opens and the on-screen keyboard stays as it was
 - [ ] Terminal shrinks to fit above the toolbar when the mobile keyboard is open (bottom rows stay visible)
 - [ ] Terminal fits above the toolbar in Vietnamese IME input mode
 - [ ] Chrome on iOS: with its toolbars folded (the keyboard was up), the app reaches the bottom of the screen with no bare band under the composer; with them shown, the composer sits right above the bottom toolbar

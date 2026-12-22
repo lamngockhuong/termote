@@ -30,6 +30,7 @@ import {
   useState,
 } from 'react'
 import { useHaptic } from '../hooks/use-haptic'
+import { useKeyRepeat } from '../hooks/use-key-repeat'
 import { scrollEdgeMask, useScrollEdges } from '../hooks/use-scroll-edges'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
@@ -72,6 +73,13 @@ interface Props {
   quickActions?: QuickActionHandlers
   // View-only session: no input controls at all
   readOnly?: boolean
+  // The terminal is there to take keys: a held key repeats only while it is
+  canRepeat?: boolean
+  // Identifies the pane the keys go to: a held key stops when it changes
+  target?: string
+  // When the terminal last showed output, in performance.now() time: a held
+  // key waits while nothing answers it
+  lastOutputAt?: () => number
 }
 
 interface KeyConfig {
@@ -174,6 +182,21 @@ const SCROLL_KEYS: KeyConfig[] = [
   },
 ]
 
+// The keys that repeat while held: moving and deleting only. A key that
+// submits, interrupts or switches something is never sent twice by one press.
+const REPEAT_KEYS = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Backspace',
+  'Delete',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+])
+
 const CTRL_COMBOS = [
   { label: 'C', combo: 'c' },
   { label: 'D', combo: 'd' },
@@ -244,6 +267,26 @@ function Keycap({
   )
 }
 
+// A key that repeats while held. Its own component, so a key that leaves the
+// screen (the rows close, the IME field opens) stops its repeat.
+function RepeatKeycap({
+  onTap,
+  onHold,
+  enabled,
+  target,
+  lastOutputAt,
+  ...props
+}: Parameters<typeof useKeyRepeat>[0] & KeycapProps) {
+  const handlers = useKeyRepeat({
+    onTap,
+    onHold,
+    enabled,
+    target,
+    lastOutputAt,
+  })
+  return <Keycap {...props} {...handlers} />
+}
+
 // A labelled group of keys in the expanded toolbar
 function KeyGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -289,6 +332,9 @@ export function KeyboardToolbar({
   keyboardVisible = false,
   quickActions,
   readOnly = false,
+  canRepeat = true,
+  target,
+  lastOutputAt,
 }: Props) {
   const { t } = useT()
   const [internalCtrlActive, setInternalCtrlActive] = useState(false)
@@ -424,6 +470,19 @@ export function KeyboardToolbar({
     keyboardWasVisible.current = keyboardVisible
   }, [keyboardVisible, expanded, collapse])
 
+  // Sends a key with the given modifiers, whatever is on by now
+  const sendKey = useCallback(
+    (key: string, ctrl: boolean, shift: boolean) => {
+      // Only lowercase single letters, preserve special key names (Tab, ArrowUp, etc.)
+      const keyToSend = /^[a-z]$/i.test(key) ? key.toLowerCase() : key
+      if (ctrl && shift) onCtrlShiftKey?.(keyToSend)
+      else if (ctrl) onCtrlKey(keyToSend)
+      else if (shift) onShiftKey?.(keyToSend)
+      else onKey(key)
+    },
+    [onKey, onCtrlKey, onShiftKey, onCtrlShiftKey],
+  )
+
   const handleKey = useCallback(
     (
       key: string,
@@ -498,30 +557,16 @@ export function KeyboardToolbar({
         setShiftActive(false)
         return
       }
-      // Handle key with modifiers
-      // Only lowercase single letters, preserve special key names (Tab, ArrowUp, etc.)
-      const keyToSend = /^[a-z]$/i.test(key) ? key.toLowerCase() : key
-      if (ctrlActive && shiftActive) {
-        onCtrlShiftKey?.(keyToSend)
-        setCtrlActive(false)
-        setShiftActive(false)
-      } else if (ctrlActive) {
-        onCtrlKey(keyToSend)
-        setCtrlActive(false)
-      } else if (shiftActive) {
-        onShiftKey?.(keyToSend)
-        setShiftActive(false)
-      } else {
-        onKey(key)
-      }
+      // The modifiers apply to this key, then turn off
+      sendKey(key, ctrlActive, shiftActive)
+      if (ctrlActive) setCtrlActive(false)
+      if (shiftActive) setShiftActive(false)
     },
     [
       ctrlActive,
       shiftActive,
-      onKey,
-      onCtrlKey,
+      sendKey,
       onShiftKey,
-      onCtrlShiftKey,
       onScroll,
       onTmuxCopy,
       onSelectText,
@@ -536,6 +581,13 @@ export function KeyboardToolbar({
       setCtrlActive,
     ],
   )
+
+  // A held key is one press: the modifiers that were on apply to all of its
+  // repeats, as on a physical keyboard, and turn off as after a tap
+  const holdKey = (key: string) => {
+    handleKey(key)
+    return () => sendKey(key, ctrlActive, shiftActive)
+  }
 
   if (readOnly) return null
 
@@ -581,7 +633,24 @@ export function KeyboardToolbar({
     )
   }
 
-  const renderKey = (keyConfig: KeyConfig) => (
+  const renderKey = (keyConfig: KeyConfig) =>
+    REPEAT_KEYS.has(keyConfig.key) ? (
+      <RepeatKeycap
+        key={keyConfig.key}
+        data-key={keyConfig.key}
+        onTap={() => handleKey(keyConfig.key)}
+        onHold={() => holdKey(keyConfig.key)}
+        enabled={canRepeat}
+        target={target}
+        lastOutputAt={lastOutputAt}
+      >
+        {keyConfig.label}
+      </RepeatKeycap>
+    ) : (
+      renderPlainKey(keyConfig)
+    )
+
+  const renderPlainKey = (keyConfig: KeyConfig) => (
     <Keycap
       key={keyConfig.key}
       data-key={keyConfig.key}

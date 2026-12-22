@@ -266,6 +266,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/components/open-files-sheet.tsx`         | Phone: "Open files (N)" button and the sheet listing them           |
 | `pwa/src/components/tab-close-dialogs.tsx`        | Files/Changes: Discard a tab's changes, close on a root move        |
 | `pwa/src/hooks/use-long-press.ts`                 | Long press of a finger; hands a right click to a menu handler       |
+| `pwa/src/hooks/use-key-repeat.ts`                 | A held toolbar key (arrows, Backspace, ...) repeats until released  |
 | `pwa/src/components/changes-view.tsx`             | Changes view: git status grouped, diffs as tabs, edits a file       |
 | `pwa/src/components/commit-view.tsx`              | Last commit from an empty Changes list: message, files, diffs       |
 | `pwa/src/components/change-status.tsx`            | One changed file of a list: status letter, name, directory          |

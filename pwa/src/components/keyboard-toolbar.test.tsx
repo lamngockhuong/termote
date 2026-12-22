@@ -941,4 +941,320 @@ describe('KeyboardToolbar', () => {
       expect(onShiftChange).not.toHaveBeenCalled()
     })
   })
+
+  describe('A held key', () => {
+    const DELAY = 400
+    const REPEATING = [
+      'ArrowUp',
+      'ArrowDown',
+      'ArrowLeft',
+      'ArrowRight',
+      'Backspace',
+      'Delete',
+      'Home',
+      'End',
+      'PageUp',
+      'PageDown',
+    ]
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+
+    const keycap = (key: string) =>
+      document.querySelector<HTMLElement>(`[data-key="${key}"]`)!
+    const press = (el: Element, init: PointerEventInit = {}) =>
+      fireEvent.pointerDown(el, {
+        pointerId: 1,
+        isPrimary: true,
+        button: 0,
+        ...init,
+      })
+    // A finger or button lifted, then the click the browser sends for it
+    const lift = (el: Element) => {
+      fireEvent.pointerUp(el, { pointerId: 1, isPrimary: true })
+      fireEvent.click(el, { detail: 1 })
+    }
+    const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms))
+    const sent = () => vi.mocked(onKey).mock.calls.length
+
+    it.each(REPEATING)('repeats %s about 12 times a second', (key) => {
+      renderToolbar({ defaultExpanded: true })
+      press(keycap(key))
+      wait(DELAY - 1)
+      expect(onKey).not.toHaveBeenCalled()
+      wait(1)
+      expect(sent()).toBe(1)
+      wait(1000)
+      expect(sent()).toBe(13)
+      expect(new Set(vi.mocked(onKey).mock.calls.flat())).toEqual(
+        new Set([key]),
+      )
+      // The click that ends the press adds nothing
+      lift(keycap(key))
+      wait(2000)
+      expect(sent()).toBe(13)
+    })
+
+    it('never repeats any other key', () => {
+      renderToolbar({ defaultExpanded: true, ctrlActive: false })
+      const others = [...document.querySelectorAll('[data-key]')].filter(
+        (el) => !REPEATING.includes(el.getAttribute('data-key')!),
+      )
+      expect(others.map((el) => el.getAttribute('data-key'))).toEqual(
+        expect.arrayContaining(['Escape', 'Tab', 'Enter', 'ShiftTab']),
+      )
+      for (const el of others) {
+        press(el)
+        wait(2000)
+        fireEvent.pointerUp(el, { pointerId: 1, isPrimary: true })
+      }
+      expect(onKey).not.toHaveBeenCalled()
+      expect(onShiftKey).not.toHaveBeenCalled()
+      expect(onScroll).not.toHaveBeenCalled()
+      press(keycap('Enter'))
+      wait(2000)
+      lift(keycap('Enter'))
+      expect(vi.mocked(onKey).mock.calls).toEqual([['Enter']])
+    })
+
+    it('never repeats a Ctrl combo', () => {
+      renderToolbar({ ctrlActive: true })
+      const c = screen.getByRole('button', { name: '^C' })
+      press(c)
+      wait(2000)
+      expect(onCtrlKey).not.toHaveBeenCalled()
+      lift(c)
+      expect(vi.mocked(onCtrlKey).mock.calls).toEqual([['c']])
+    })
+
+    it('sends a quick tap once', () => {
+      renderToolbar()
+      press(keycap('ArrowUp'))
+      wait(DELAY - 1)
+      lift(keycap('ArrowUp'))
+      wait(2000)
+      expect(vi.mocked(onKey).mock.calls).toEqual([['ArrowUp']])
+    })
+
+    const setHidden = (state: string) =>
+      vi
+        .spyOn(document, 'visibilityState', 'get')
+        .mockReturnValue(state as DocumentVisibilityState)
+
+    it.each<[string, () => void]>([
+      // Not on the key: a dialog may have opened over it
+      ['release', () => fireEvent.pointerUp(document.body, { pointerId: 1 })],
+      [
+        'pointercancel',
+        () => fireEvent.pointerCancel(keycap('ArrowUp'), { pointerId: 1 }),
+      ],
+      ['sliding off', () => fireEvent.pointerLeave(keycap('ArrowUp'))],
+      ['the window losing the focus', () => fireEvent.blur(window)],
+      [
+        'the page being hidden',
+        () => {
+          const spy = setHidden('hidden')
+          fireEvent(document, new Event('visibilitychange'))
+          spy.mockRestore()
+        },
+      ],
+    ])('stops on %s, before and during the repeat', (_name, end) => {
+      renderToolbar()
+      press(keycap('ArrowUp'))
+      wait(DELAY - 1)
+      end()
+      wait(2000)
+      expect(sent()).toBe(0)
+
+      press(keycap('ArrowUp'))
+      wait(DELAY + 200)
+      const before = sent()
+      expect(before).toBeGreaterThan(1)
+      end()
+      wait(2000)
+      expect(sent()).toBe(before)
+    })
+
+    it.each<[string, Partial<Parameters<typeof KeyboardToolbar>[0]>]>([
+      ['the terminal takes no input any more', { canRepeat: false }],
+      ['the pane changes', { target: '/%2' }],
+      ['the session turns view-only', { readOnly: true }],
+      ['the IME field replaces the keys', { imeMode: true }],
+    ])('stops when %s', (_name, change) => {
+      const props = { onKey, onCtrlKey, canRepeat: true, target: '/%1' }
+      const { rerender } = render(<KeyboardToolbar {...props} />)
+      press(keycap('ArrowUp'))
+      wait(DELAY)
+      expect(sent()).toBe(1)
+      rerender(<KeyboardToolbar {...props} {...change} />)
+      wait(2000)
+      // Nor does it start again on its own
+      rerender(<KeyboardToolbar {...props} />)
+      wait(2000)
+      expect(sent()).toBe(1)
+    })
+
+    it('stops when the toolbar is removed', () => {
+      const { unmount } = renderToolbar()
+      press(keycap('ArrowUp'))
+      wait(DELAY)
+      unmount()
+      wait(2000)
+      expect(sent()).toBe(1)
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('keeps repeating across renders with new handlers', () => {
+      const props = { onCtrlKey, target: '/%1' }
+      const { rerender } = render(<KeyboardToolbar {...props} onKey={onKey} />)
+      press(keycap('ArrowUp'))
+      wait(DELAY)
+      rerender(<KeyboardToolbar {...props} onKey={(k) => onKey(k)} />)
+      wait(1000)
+      expect(sent()).toBe(13)
+    })
+
+    it('does not start while the terminal takes no input; a tap is sent as before', () => {
+      renderToolbar({ canRepeat: false })
+      press(keycap('ArrowUp'))
+      wait(2000)
+      expect(sent()).toBe(0)
+      lift(keycap('ArrowUp'))
+      expect(sent()).toBe(1)
+    })
+
+    it('waits while the terminal answers nothing, so a stalled network gets no backlog', () => {
+      let answered = performance.now()
+      renderToolbar({ lastOutputAt: () => answered })
+      press(keycap('ArrowUp'))
+      wait(DELAY)
+      // Answered all along: repeats as usual
+      for (let i = 0; i < 10; i++) {
+        answered = performance.now()
+        wait(100)
+      }
+      expect(sent()).toBe(13)
+      // Then nothing comes back, for as long as the key is held
+      wait(30_000)
+      const stalled = sent()
+      expect(stalled).toBeLessThanOrEqual(13 + 6)
+      // An answer: it goes on, without the repeats it left out
+      answered = performance.now()
+      wait(100)
+      expect(sent() - stalled).toBeGreaterThan(0)
+      expect(sent() - stalled).toBeLessThanOrEqual(2)
+      lift(keycap('ArrowUp'))
+      const lifted = sent()
+      answered = performance.now()
+      wait(2000)
+      expect(sent()).toBe(lifted)
+    })
+
+    it('sends a few repeats when the terminal has been quiet before the hold', () => {
+      const quietSince = performance.now()
+      wait(60_000)
+      renderToolbar({ lastOutputAt: () => quietSince })
+      press(keycap('ArrowUp'))
+      wait(DELAY + 30_000)
+      // The first send and half a second of repeats
+      expect(sent()).toBe(7)
+    })
+
+    it('stops at a new press elsewhere, should its release never have come', () => {
+      renderToolbar()
+      press(keycap('ArrowUp'))
+      wait(DELAY)
+      // A second finger is not a new press
+      press(document.body, { pointerId: 2, isPrimary: false })
+      wait(1000)
+      expect(sent()).toBe(13)
+      press(document.body, { pointerId: 3 })
+      wait(2000)
+      expect(sent()).toBe(13)
+    })
+
+    it('does not start with another mouse button', () => {
+      renderToolbar()
+      press(keycap('ArrowUp'), { button: 2 })
+      wait(2000)
+      expect(sent()).toBe(0)
+    })
+
+    it('a second finger neither starts nor ends a repeat', () => {
+      renderToolbar()
+      const second = { pointerId: 2, isPrimary: false }
+      press(keycap('ArrowDown'), second)
+      wait(2000)
+      expect(sent()).toBe(0)
+
+      press(keycap('ArrowUp'))
+      wait(DELAY)
+      press(keycap('ArrowUp'), second)
+      fireEvent.pointerUp(keycap('ArrowUp'), second)
+      wait(1000)
+      expect(sent()).toBe(13)
+    })
+
+    it('lets go of the touch, so sliding off the icon is seen', () => {
+      renderToolbar()
+      const icon = keycap('ArrowUp').querySelector('svg')!
+      const releasePointerCapture = vi.fn()
+      Object.assign(icon, {
+        hasPointerCapture: () => true,
+        releasePointerCapture,
+      })
+      press(icon)
+      expect(releasePointerCapture).toHaveBeenCalledWith(1)
+
+      // A mouse is not captured
+      releasePointerCapture.mockClear()
+      Object.assign(icon, { hasPointerCapture: () => false })
+      press(icon)
+      expect(releasePointerCapture).not.toHaveBeenCalled()
+    })
+
+    it('a click without a pointer is a tap, even after a held touch whose click never came', () => {
+      renderToolbar()
+      press(keycap('ArrowUp'))
+      wait(DELAY)
+      fireEvent.pointerUp(keycap('ArrowUp'), { pointerId: 1 })
+      expect(sent()).toBe(1)
+      // Enter, Space or a screen reader
+      fireEvent.click(keycap('ArrowUp'), { detail: 0 })
+      expect(sent()).toBe(2)
+    })
+
+    it('opens no context menu and takes no focus', () => {
+      renderToolbar()
+      const key = keycap('ArrowUp')
+      press(key)
+      wait(DELAY)
+      expect(fireEvent.contextMenu(key)).toBe(false)
+      expect(fireEvent.mouseDown(key)).toBe(false)
+    })
+
+    it.each<[string, string[], () => (...args: any[]) => any]>([
+      ['Ctrl', ['Control'], () => onCtrlKey],
+      ['Shift', ['Shift'], () => onShiftKey],
+      ['Ctrl+Shift', ['Control', 'Shift'], () => onCtrlShiftKey],
+    ])('%s applies to the whole hold, then is off', (_name, mods, handler) => {
+      renderToolbar({ defaultExpanded: true })
+      for (const mod of mods) fireEvent.click(keycap(mod))
+      press(keycap('ArrowLeft'))
+      wait(DELAY)
+      for (const mod of mods)
+        expect(keycap(mod)).toHaveAttribute('aria-pressed', 'false')
+      wait(1000)
+      expect(vi.mocked(handler()).mock.calls).toEqual(
+        Array(13).fill(['ArrowLeft']),
+      )
+      expect(onKey).not.toHaveBeenCalled()
+      lift(keycap('ArrowLeft'))
+
+      press(keycap('ArrowLeft'))
+      lift(keycap('ArrowLeft'))
+      expect(vi.mocked(onKey).mock.calls).toEqual([['ArrowLeft']])
+    })
+  })
 })

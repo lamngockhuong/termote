@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-24
 ---
 
 # Virtual keyboard (key toolbar)
@@ -51,6 +51,30 @@ the More key (⋯) sits outside the scrolling part, so it is always on screen
   `#handleKey`).
 - Enter while the terminal stream is down and not retrying asks for a reconnect instead of sending
   Enter (`pwa/src/App.tsx#handleKey`).
+
+### Holding a key
+
+The four arrows, Backspace, Delete, Home, End, PgUp and PgDn repeat while they are held
+(`pwa/src/components/keyboard-toolbar.tsx#REPEAT_KEYS`). No other key, Ctrl combo or action does: Esc,
+Tab, Enter and ^C are sent once, on release, however long they are held.
+
+- A press shorter than 400 ms sends the key once, on release. A longer one sends it at 400 ms, then
+  about 12 times a second, and nothing more on release
+  (`pwa/src/hooks/use-key-repeat.ts#KEY_REPEAT_DELAY_MS`, `#KEY_REPEAT_INTERVAL_MS`,
+  `#useKeyRepeat`). The haptic tap comes once, at the first send.
+- The repeat stops when the finger or mouse button is released, anywhere on the page; when it slides
+  off the key, or the row starts to scroll; when the page is hidden or its window loses the focus; when
+  the connection drops (its first seconds, shown as connecting, included), the maximized side panel
+  covers the terminal or the pane the keys go to changes; and when the key leaves the screen
+  (`pwa/src/hooks/use-key-repeat.ts#useKeyRepeat`, `pwa/src/App.tsx#KeyboardToolbar`). It starts again
+  only with a new press.
+- Repeats wait while the terminal has shown no output for 500 ms, and go on at its next output, without
+  those left out: a stalled network keeps what is sent and would deliver it all at once
+  (`pwa/src/hooks/use-key-repeat.ts#KEY_REPEAT_UNANSWERED_MS`,
+  `pwa/src/components/terminal-view.tsx#TerminalHandle`).
+- While disconnected, holding a key does not repeat it (`pwa/src/hooks/use-key-repeat.ts#useKeyRepeat`).
+- Only the first finger or the main mouse button repeats a key. A key pressed from a keyboard or a
+  screen reader is a tap each time (`pwa/src/hooks/use-key-repeat.ts#useKeyRepeat`).
 
 ### Expanded rows
 
@@ -102,6 +126,9 @@ modifier turns off (`pwa/src/components/keyboard-toolbar.tsx#keyToSend`).
 | Either                                  | An arrow, Home, End, PgUp/PgDn, Delete or Insert goes out as the xterm modified sequence, modifier 6 for both (`pwa/src/utils/terminal-bridge.ts#sendKeyToTerminal`)                                                                                                              |
 | Either, on Tab, Enter, Esc or Backspace | The plain key; the modifier is dropped, except Shift+Tab = `ESC[Z` (`pwa/src/utils/terminal-bridge.ts#KEY_MAP`, `#sendKeyToTerminal`)                                                                                                                                             |
 
+- A held key counts as one key: the modifiers that were on apply to all of its repeats and turn off at
+  the first one, so Shift then a held Left sends Shift+Left until it is released
+  (`pwa/src/components/keyboard-toolbar.tsx#holdKey`, `#sendKey`).
 - While Ctrl alone is on, a floating row of combos shows above the toolbar: ^C ^D ^Z ^L ^A ^E ^B ^X
   ^K ^U ^W ^R ^P ^N. With Ctrl and Shift both on, the row is ^⇧C ^⇧V ^⇧Z ^⇧X
   (`pwa/src/components/keyboard-toolbar.tsx#CTRL_COMBOS`, `#CTRL_SHIFT_COMBOS`, `#KeyboardToolbar`).
@@ -177,6 +204,8 @@ Shift, the IME field and the expanded rows are on is kept in memory only and res
 
 ## Known limits
 
+- Where a program answers a key with no output at all (Backspace at a password prompt), a held key
+  stops after about 7; press again for more (`pwa/src/hooks/use-key-repeat.ts#KEY_REPEAT_UNANSWERED_MS`).
 - The keys and combos are a fixed list in the code; there is no setting to add, remove or reorder
   them (`pwa/src/components/keyboard-toolbar.tsx#MAIN_KEYS`).
 - There is no Alt (Meta) key and no Alt combo (`pwa/src/utils/terminal-bridge.ts#getModifierValue`

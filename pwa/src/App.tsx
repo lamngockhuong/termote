@@ -1832,6 +1832,11 @@ export default function App({
     [getTerminal],
   )
 
+  const lastOutputAt = useCallback(
+    () => getTerminal()?.lastOutputAt ?? 0,
+    [getTerminal],
+  )
+
   const handleCtrlKey = useCallback(
     (key: string) => {
       sendKeyToTerminal(getTerminal(), key, { ctrl: true })
@@ -3641,6 +3646,11 @@ export default function App({
                           historyOpen={historyOpen}
                           keyboardVisible={keyboardVisible}
                           quickActions={isMobile ? quickActions : undefined}
+                          canRepeat={
+                            connectionState === 'connected' && !panelMaximized
+                          }
+                          lastOutputAt={lastOutputAt}
+                          target={`${currentMachine()}/${activeSession.paneId}`}
                         />
                       )}
                     </div>
