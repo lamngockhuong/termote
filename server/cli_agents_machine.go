@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -235,10 +236,23 @@ func (c *cli) agentsOnMachine(key string, args []string) error {
 // machineHeaderCommand: args print the agents or jobs of the machine as text,
 // headed by its name (with --json, a machine field names it).
 func machineHeaderCommand(args []string) bool {
+	asJSON := false
 	for _, a := range args {
-		if a == "--json" || a == "-json" || strings.HasPrefix(a, "--json=") {
-			return false
+		// As the flag package reads a boolean: one dash or two, any value
+		// strconv.ParseBool takes, the last one given.
+		name, value, given := strings.Cut(a, "=")
+		if name != "--json" && name != "-json" {
+			continue
 		}
+		if !given {
+			value = "true"
+		}
+		if on, err := strconv.ParseBool(value); err == nil {
+			asJSON = on
+		}
+	}
+	if asJSON {
+		return false
 	}
 	switch args[0] {
 	case "list", "ls", "read", "jobs":

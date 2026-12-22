@@ -2141,7 +2141,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     (`decodeJobBodyOnly`); `PUT` needs `updated` (409 `schedule_changed`). A `POST` may name the schedule's
     `id` (16 hex, `validTemplateID`), made by the form: one there already with the same content
     (`sameSchedule`, under the lock) is answered as it is, with other content 409 `schedule_changed`, so a
-    save sent again after a lost answer never makes a second one (`TestScheduleCreateAgain`). Saving approves the template:
+    save sent again after a lost answer never makes a second one (`TestScheduleCreateAgain`), its workspace closed or
+    its agent gone since or not (`savedRepo`, `TestCreateAgainWorkspaceClosed`). Saving approves the template:
     `approval.digest` is `templateDigest` of the rule `schedule-v1`, the title and `runDigest` of the job it
     makes (repository, prompt, kind, mode, worktree, setup). The fields are checked as a dispatched job's
     (`checkScheduleInput`: `parseRunInput`, no `approval`/`approvedFrom`; the prompt not

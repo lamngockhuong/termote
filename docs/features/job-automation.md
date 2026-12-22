@@ -401,7 +401,8 @@ older review kind were dropped. A trigger's job with a worktree fetches its base
 - A machine's schedules and triggers go on after it is removed from the Termote that saved them. To stop them, turn them off
   first with the machine open, or run `termote agents automation off` there: their jobs are still added, and wait.
 - A missed, skipped or proposed schedule of a machine is pushed only to the devices subscribed on that machine,
-  never to those of the Termote that reaches it.
+  never to those of the Termote that reaches it. A missed run also goes to that machine's own alert webhook, when
+  one is set up for it.
 - A schedule's prompt is the same for every run; nothing of the run (its date) is added to it.
 - A pull request trigger reads the newest 100 open pull requests, and at most 5 new ones get a job per
   read. A repository whose own git config (or its worktree's) sets `http.*`, a proxy for GitHub's URL or

@@ -169,9 +169,12 @@ func (a *agentAPI) handlePRTriggers(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if old, ok := a.schedules.trigger(in.ID); ok {
-			next, logins, err := a.draftPRTrigger(in.prTriggerInput, "")
+			// Sent again: the workspace may be closed, or the agent gone,
+			// since the first made it.
+			c, err := checkPRTriggerInput(in.prTriggerInput)
 			if err == nil {
-				next.Authors, ok = knownAuthors(logins, old.Authors)
+				next := prTriggerOf(c, a.savedRepo(in.Workspace, old.Repo))
+				next.Authors, ok = knownAuthors(c.logins, old.Authors)
 				if !ok || !samePRTrigger(old, next) {
 					err = errPRTriggerChanged
 				}
@@ -254,8 +257,13 @@ func (a *agentAPI) draftPRTrigger(in prTriggerInput, keep string) (prTrigger, []
 	if c.enabled && !a.unattendedSupport(c.run.Kind).start {
 		return prTrigger{}, nil, errRunUnsupported
 	}
+	return prTriggerOf(c, repo), c.logins, nil
+}
+
+// prTriggerOf is checked input c as a trigger on repo, without its authors.
+func prTriggerOf(c checkedPRTrigger, repo string) prTrigger {
 	return prTrigger{Rule: prEventRule, Title: c.title, Repo: repo, RepoLabel: filepath.Base(repo), Base: c.base, Drafts: c.drafts,
-		Rereview: c.rereview, QuietMinutes: c.quiet, MaxRounds: c.rounds, Prompt: c.prompt, Run: *c.run, Enabled: c.enabled}, c.logins, nil
+		Rereview: c.rereview, QuietMinutes: c.quiet, MaxRounds: c.rounds, Prompt: c.prompt, Run: *c.run, Enabled: c.enabled}
 }
 
 // checkedPRTrigger is draftPRTrigger with its authors' logins read as ids

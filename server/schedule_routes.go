@@ -238,6 +238,24 @@ func (a *agentAPI) handleSchedules(w http.ResponseWriter, r *http.Request) {
 			writeJobError(w, invalidSchedule("id is 16 hex digits"))
 			return
 		}
+		if old, ok := a.schedules.get(in.ID); ok {
+			// Sent again: the workspace may be closed, or the agent gone,
+			// since the first made it.
+			c, err := checkScheduleInput(in.scheduleInput)
+			if err == nil {
+				next := scheduleOf(c, a.savedRepo(in.Workspace, old.Repo))
+				next.Enabled = in.Enabled == nil || *in.Enabled
+				if !sameSchedule(old, next) {
+					err = errScheduleChanged
+				}
+			}
+			if err != nil {
+				writeJobError(w, err)
+				return
+			}
+			a.respondSchedule(w, old)
+			return
+		}
 		sc, err := a.checkedSchedule(in.scheduleInput, "", in.Enabled == nil || *in.Enabled)
 		if err != nil {
 			writeJobError(w, err)
@@ -252,7 +270,7 @@ func (a *agentAPI) handleSchedules(w http.ResponseWriter, r *http.Request) {
 		var saved *schedule
 		err = a.schedules.change(func(f *scheduleFile) error {
 			if i := slices.IndexFunc(f.Schedules, func(x schedule) bool { return x.ID == sc.ID }); i >= 0 {
-				// Sent again: its proposal, if any, went with the first.
+				// Saved since the look above, its proposal, if any, with it.
 				if !sameSchedule(f.Schedules[i], sc) {
 					return errScheduleChanged
 				}
@@ -318,8 +336,23 @@ func (a *agentAPI) checkedSchedule(in scheduleInput, keep string, enabled bool) 
 	if enabled && !a.unattendedSupport(c.run.Kind).start {
 		return schedule{}, errRunUnsupported
 	}
+	return scheduleOf(c, repo), nil
+}
+
+// scheduleOf is checked input c as a schedule on repo.
+func scheduleOf(c checkedSchedule, repo string) schedule {
 	return schedule{Title: c.title, Cron: c.cron, Timezone: c.timezone, Repo: repo, RepoLabel: filepath.Base(repo),
-		Prompt: c.prompt, Run: *c.run, Keep: c.keep}, nil
+		Prompt: c.prompt, Run: *c.run, Keep: c.keep}
+}
+
+// savedRepo is the repository a create sent again names, to compare with
+// the entry it made on repo saved: its workspace's, or saved once that
+// workspace is closed, when nothing says it was another's.
+func (a *agentAPI) savedRepo(workspace, saved string) string {
+	if workspace == "" {
+		return ""
+	}
+	return cmp.Or(a.workspaceMainRepo(workspace), saved)
 }
 
 // workspaceMainRepo is the main checkout of open workspace id's repository, ""

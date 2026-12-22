@@ -41,6 +41,14 @@ func TestAgentsScheduleOnMachine(t *testing.T) {
 	if l.Machine == nil || l.Machine.ID != m.id || len(l.Proposals) != 1 || l.Proposals[0].Prompt != "termote agents list & <b>" {
 		t.Errorf("listing %+v", l)
 	}
+	for _, flag := range []string{"-json=true", "--json=1", "-json"} {
+		if code, out = onMachineRun(t, tc, "--machine", "Box", "schedule", "list", flag); code != 0 || !json.Valid([]byte(out)) {
+			t.Errorf("list %s = %d %s", flag, code, out)
+		}
+	}
+	if _, out = onMachineRun(t, tc, "--machine", "Box", "schedule", "list", "--json=false"); !strings.HasPrefix(out, "Machine Box (") {
+		t.Errorf("list --json=false = %s", out)
+	}
 	code, out = onMachineRun(t, tc, "--machine", "Box", "schedule", "list")
 	for _, want := range []string{"Machine Box (" + m.id + ")", "termote agents --machine Box schedule propose", "1 proposal(s)",
 		props[0].ID + "  Run termote agents list", "0 pull request trigger(s) on"} {

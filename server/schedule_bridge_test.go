@@ -179,6 +179,9 @@ func TestScheduleCreateAgain(t *testing.T) {
 	if list, _, _, _ := s.st.list(); len(list) != 1 {
 		t.Errorf("%d schedules", len(list))
 	}
+	if code, out := s.do("full", http.MethodPost, schedulesRoute, scheduleJSON(map[string]any{"id": id, "cron": "nope"})); code != http.StatusBadRequest {
+		t.Errorf("invalid again = %d %v", code, out)
+	}
 	for _, bad := range []string{"x", "../../etc/passwd", "00000000000000AG", strings.Repeat("a", 17)} {
 		if code, out := s.do("full", http.MethodPost, schedulesRoute, scheduleJSON(map[string]any{"id": bad})); code != http.StatusBadRequest || out["code"] != "schedule_invalid" {
 			t.Errorf("id %q = %d %v", bad, code, out)
@@ -220,6 +223,43 @@ func TestPRTriggerCreateAgain(t *testing.T) {
 	}
 	if list, _, _ := pt.st.triggers(); len(list) != 1 {
 		t.Errorf("%d triggers", len(list))
+	}
+}
+
+// Sent again once its workspace is closed and its agent gone, a create still
+// answers the entry it made; a new one, or other content, is refused.
+func TestCreateAgainWorkspaceClosed(t *testing.T) {
+	pt := newPRTriggerTest(t)
+	const id = "00000000000000dd"
+	sc := scheduleJSON(map[string]any{"id": id})
+	tr := triggerBody(map[string]any{"id": id})
+	for route, in := range map[string]map[string]any{schedulesRoute: sc, prTriggersRoute: tr} {
+		if code, out := pt.do("full", http.MethodPost, route, in); code != http.StatusOK {
+			t.Fatalf("%s = %d %v", route, code, out)
+		}
+	}
+	pt.setGroups()
+	pt.snapshot()
+	unattendedFor = func(Mux, string) unattended { return unattended{} }
+	for route, in := range map[string]map[string]any{schedulesRoute: sc, prTriggersRoute: tr} {
+		if code, out := pt.do("full", http.MethodPost, route, in); code != http.StatusOK {
+			t.Errorf("%s again = %d %v", route, code, out)
+		}
+		for name, c := range map[string]struct {
+			patch map[string]any
+			code  int
+		}{"other content": {map[string]any{"title": "Other"}, http.StatusConflict}, "no workspace": {map[string]any{"workspace": ""}, http.StatusConflict},
+			"a new one": {map[string]any{"id": "00000000000000ee"}, http.StatusConflict}} {
+			body := maps.Clone(in)
+			maps.Copy(body, c.patch)
+			code, out := pt.do("full", http.MethodPost, route, body)
+			if code != c.code || (name == "a new one") != (out["code"] == "schedule_no_repo") {
+				t.Errorf("%s %s = %d %v", route, name, code, out)
+			}
+		}
+		if code, _ := pt.do("cli", http.MethodPost, route, in); code == http.StatusOK {
+			t.Errorf("%s again from the CLI = %d", route, code)
+		}
 	}
 }
 

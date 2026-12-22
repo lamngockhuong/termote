@@ -108,8 +108,9 @@ Removing a machine does not stop it: its agents go on, and with Automation on it
 you approved. Turn Automation off first, with the machine open, or run `termote agents automation off` on that
 computer. A start already under way goes on, as do running agents until you stop them, so look at that
 machine's Plan tab before you remove it. Its schedules and pull request triggers stay on as well and go on adding
-jobs, which wait while Automation is off: turn them off there first. A notification about them (a missed run, a
-proposal) reaches only the devices that turned notifications on in that machine's own Termote. That computer's log says who approved a run or changed Automation, as
+jobs, which wait while Automation is off: turn them off there first. A push notification about them (a missed
+run, a proposal) reaches only the devices that turned notifications on in that machine's own Termote; an alert webhook set up
+there can report a missed run too. That computer's log says who approved a run or changed Automation, as
 this Termote told it (that computer cannot check who it was), as `machine:<instance id>/password` or `machine:<instance id>/device:<id>`: run
 `termote status` here for this Termote's instance id and `termote devices` for the device.
 
