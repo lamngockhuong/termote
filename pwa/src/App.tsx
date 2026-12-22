@@ -115,6 +115,7 @@ import { useConnectionGrace } from './hooks/use-connection-grace'
 import { useDesktopHeldReply } from './hooks/use-desktop-held-reply'
 import { useDesktopNextWaiting } from './hooks/use-desktop-next-waiting'
 import { useDesktopUpdateStatus } from './hooks/use-desktop-update-status'
+import { useDesktopWebAddress } from './hooks/use-desktop-web-address'
 import { useExitTransition } from './hooks/use-exit-transition'
 import { type DropSource, useFileDrop } from './hooks/use-file-drop'
 import {
@@ -2326,15 +2327,22 @@ export default function App({
     },
     [sessions, soloLink, openLinkWindow],
   )
+  // The desktop app's page has a wails:// address, which opens nowhere else:
+  // the link there is on the server's web address, while it has one
+  const webAddress = useDesktopWebAddress()
+  const canCopyLink = !!shownLink && (!isDesktop() || !!webAddress)
   const copyLink = useCallback(async () => {
     const { origin, pathname, search } = window.location
+    const page = isDesktop()
+      ? `${webAddress}${machineURL(currentMachine())}`
+      : `${origin}${pathname}${search}`
     try {
-      await writeClipboard(`${origin}${pathname}${search}${shownLink}`)
+      await writeClipboard(`${page}${shownLink}`)
       showToast(t('shell.link.copied'), 'success')
     } catch {
       showToast(t('shell.link.copyFailed'), 'danger')
     }
-  }, [shownLink, showToast, t])
+  }, [shownLink, webAddress, showToast, t])
   // The page's title: a focus window is named for its file, or its tab, among
   // the others; the main window for its open tab and an agent waiting on you
   // (pageTitle setting), and either for another machine open. A tab whose
@@ -3286,9 +3294,7 @@ export default function App({
                 setSettingsGroup(undefined)
                 setSettingsOpen(true)
               },
-              // The desktop app's page has a wails:// address, which opens
-              // nowhere else
-              onCopyLink: shownLink && !isDesktop() ? copyLink : undefined,
+              onCopyLink: canCopyLink ? copyLink : undefined,
               onOpenWindow: openShownWindow,
               // The desktop app pairs itself again in one press, so its
               // sign-out lives in Settings > Devices & sign-in, not a click away here

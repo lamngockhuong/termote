@@ -16,6 +16,7 @@ import {
   describe,
   expect,
   it,
+  type MockInstance,
   onTestFinished,
   vi,
 } from 'vitest'
@@ -46,6 +47,7 @@ vi.mock('./utils/api-base', async (orig) => {
 })
 
 import { takeDraftInsert } from './utils/chat-draft'
+import * as clipboard from './utils/copy-text'
 import { setFocusWindowForTest } from './utils/focus-mode'
 import {
   LARGE_PACKET_HELP_URL,
@@ -7913,6 +7915,125 @@ describe('App views, view-only and deep links', () => {
       const toast = await screen.findByTestId('toast')
       expect(toast).toHaveTextContent('Could not copy the link')
       expect(toast).toHaveAttribute('data-variant', 'danger')
+    })
+
+    describe('in the desktop app', () => {
+      const id = '0123456789abcdef'
+      const give = (address: string) =>
+        act(() => {
+          Object.assign(window, { __termoteDesktopWebAddress: address })
+          window.dispatchEvent(new Event('termote-desktop-web-address'))
+        })
+      const copyItem = () => screen.queryByRole('button', { name: 'CopyLink' })
+      let copied: MockInstance
+
+      beforeEach(() => {
+        vi.stubEnv('MODE', 'desktop')
+        copied = vi
+          .spyOn(clipboard, 'writeClipboard')
+          .mockResolvedValue(undefined)
+      })
+      afterEach(() => {
+        Reflect.deleteProperty(window, '__termoteDesktopWebAddress')
+        setCurrentMachineForTest('')
+        copied.mockRestore()
+        vi.unstubAllEnvs()
+      })
+
+      it('offers Copy link only while the server has a web address', async () => {
+        render(<App />)
+        await waitFor(() =>
+          expect(window.location.hash).toBe('#/s/w1/w1%3At1/w1%3At1%3Ap1'),
+        )
+        expect(copyItem()).toBeNull()
+        give('https://box.example.ts.net')
+        expect(copyItem()).not.toBeNull()
+        give('')
+        expect(copyItem()).toBeNull()
+      })
+
+      it('copies the pane on screen on the web address', async () => {
+        render(<App />)
+        await screen.findByTestId('terminal-view')
+        give('http://192.0.2.5:7680')
+        give('https://box.example.ts.net')
+        fireEvent.click(await screen.findByRole('button', { name: 'CopyLink' }))
+        expect(await screen.findByTestId('toast')).toHaveTextContent(
+          'Link copied',
+        )
+        expect(copied.mock.calls).toEqual([
+          ['https://box.example.ts.net/#/s/w1/w1%3At1/w1%3At1%3Ap1'],
+        ])
+      })
+
+      it('follows the pane, the tab and the address as they change', async () => {
+        const { rerender } = render(<App />)
+        await screen.findByTestId('terminal-view')
+        give('https://box.example.ts.net')
+        const base = mockUseLocalSessions() as any
+        const copyWith = async (activeSession: object, link: string) => {
+          mockUseLocalSessions.mockReturnValue({ ...base, activeSession })
+          rerender(<App />)
+          fireEvent.click(screen.getByRole('button', { name: 'CopyLink' }))
+          await waitFor(() => expect(copied).toHaveBeenLastCalledWith(link))
+        }
+        await copyWith(
+          { ...base.activeSession, paneId: 'w1:t1:p2' },
+          'https://box.example.ts.net/#/s/w1/w1%3At1/w1%3At1%3Ap2',
+        )
+        await copyWith(
+          base.sessions[1],
+          'https://box.example.ts.net/#/s/w2/w2%3At1/w2%3At1%3Ap1',
+        )
+        // Another address: never the one before
+        give('http://192.0.2.5:7680')
+        await copyWith(
+          base.sessions[1],
+          'http://192.0.2.5:7680/#/s/w2/w2%3At1/w2%3At1%3Ap1',
+        )
+      })
+
+      it('names a tmux tab by its new number once it moved', async () => {
+        mockSessions({ backend: 'tmux' })
+        const { rerender } = render(<App />)
+        await screen.findByTestId('terminal-view')
+        give('https://box.example.ts.net')
+        const base = mockUseLocalSessions() as any
+        const moved = { ...base.activeSession, id: 'w1:t3' }
+        mockUseLocalSessions.mockReturnValue({
+          ...base,
+          activeSession: moved,
+          sessions: [moved, base.sessions[1]],
+        })
+        rerender(<App />)
+        fireEvent.click(screen.getByRole('button', { name: 'CopyLink' }))
+        await waitFor(() =>
+          expect(copied.mock.calls).toEqual([
+            ['https://box.example.ts.net/#/s/w1/w1%3At3'],
+          ]),
+        )
+      })
+
+      it('keeps the machine open in the link', async () => {
+        setCurrentMachineForTest(id)
+        render(<App />)
+        await screen.findByTestId('terminal-view')
+        give('https://box.example.ts.net')
+        fireEvent.click(await screen.findByRole('button', { name: 'CopyLink' }))
+        await waitFor(() =>
+          expect(copied).toHaveBeenCalledWith(
+            `https://box.example.ts.net/?machine=${id}#/s/w1/w1%3At1/w1%3At1%3Ap1`,
+          ),
+        )
+      })
+
+      it('stays hidden without a link to what is on screen', async () => {
+        mockSessions({ grouped: false })
+        render(<App />)
+        await screen.findByTestId('terminal-view')
+        give('https://box.example.ts.net')
+        expect(copyItem()).toBeNull()
+      })
     })
   })
 

@@ -113,6 +113,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/desktop-init.ts`                         | main.tsx's first import: installs desktop-net.ts in that build      |
 | `pwa/src/utils/desktop-save.ts`                   | Desktop: downloads saved through the app's save dialog              |
 | `pwa/src/utils/desktop-windows.ts`                | Desktop: Open in new / main window through the app's Go side        |
+| `pwa/src/hooks/use-desktop-web-address.ts`        | Desktop: the web address Copy link puts the pane's link on          |
 | `desktop/main.go`                                 | Desktop app: Wails window, menu, dialogs, notifications             |
 | `desktop/windows.go`                              | Desktop: windows Go opens for the page, titles, file drops          |
 | `desktop/internal/core/windows.go`                | Desktop: window and title routes, link grammar, title filter        |

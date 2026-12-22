@@ -331,12 +331,13 @@ type desktop struct {
 	// web port is on. webOpen and webCopy (under mu) are what setWebLinks
 	// last published for the current backend; webShown, written on the main
 	// thread only, is the address the copy item's label names, which is the
-	// one it copies.
+	// one it copies. webOrder, on that thread too, counts the addresses shown.
 	openWebItem *application.MenuItem
 	copyWebItem *application.MenuItem
 	webOpen     string
 	webCopy     string
 	webShown    string
+	webOrder    uint64
 	targetItems map[string]*application.MenuItem
 	// targetMenu, reloadItem, logsItem and quitItem take the page's language again
 	// with the items above (relabelMenu); nil when the menu has none.
@@ -1740,12 +1741,47 @@ func (d *desktop) setWebLinks(b *core.Backend, open, copyLink string) bool {
 func (d *desktop) applyWebLinks() {
 	open, copyLink := d.webLinks()
 	d.webShown = copyLink
+	d.webOrder++
 	if d.openWebItem != nil {
 		d.openWebItem.SetEnabled(open != "")
 	}
 	if d.copyWebItem != nil {
 		d.copyWebItem.SetLabel(d.copyWebLabel(copyLink))
 		d.copyWebItem.SetEnabled(copyLink != "")
+	}
+	for _, w := range d.wins.all() {
+		windowScript(w, webAddressScript(core.AppOrigin(), copyLink, d.webOrder))
+	}
+}
+
+// giveWebAddress tells w's page, once it is ready, the address the copy item
+// names. Read on the main thread, as applyWebLinks publishes it: a page never
+// keeps an older address than the menu's.
+func (d *desktop) giveWebAddress(w appWindow) {
+	onMainThreadAsync(func() { windowScript(w, webAddressScript(core.AppOrigin(), d.webShown, d.webOrder)) })
+}
+
+// webAddressEvent tells the page its __termoteDesktopWebAddress changed
+// (use-desktop-web-address.ts).
+const webAddressEvent = "termote-desktop-web-address"
+
+// webAddressScript puts address ("" for none) on the page's window for its
+// Copy link and says so, only on the app's own origin, as giveToken. It is
+// one WebLinks passed: never the password or a sign-in token. order counts the
+// addresses shown: Wails runs what it held for a loading page in a goroutine of
+// its own, maybe after a newer script, and the page then keeps the newer.
+func webAddressScript(origin, address string, order uint64) string {
+	n := strconv.FormatUint(order, 10)
+	return "if(location.protocol+'//'+location.host===" + jsString(origin) +
+		"&&!(window.__termoteDesktopWebOrder>" + n + ")){window.__termoteDesktopWebOrder=" + n +
+		";window.__termoteDesktopWebAddress=" +
+		jsString(address) + ";window.dispatchEvent(new Event(" + jsString(webAddressEvent) + "))}"
+}
+
+// windowScript runs script in w's page; a test replaces it.
+var windowScript = func(w appWindow, script string) {
+	if ww, ok := w.(*application.WebviewWindow); ok {
+		ww.ExecJS(script)
 	}
 }
 

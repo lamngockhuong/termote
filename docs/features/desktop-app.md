@@ -98,7 +98,9 @@ running the server's own CLI.
   **Open in Browser** opens `urls.local` of `status --json` with the system browser, and **Copy
   &lt;address&gt;** copies the address another device most likely reaches (Tailscale, Cloudflare,
   the first LAN address, else local), naming it in the item's label (`WebLinks` in
-  `desktop/internal/core/webtoggle.go`).
+  `desktop/internal/core/webtoggle.go`). The page gets that address too, and its **Copy link** (More
+  menu) joins it with the pane on screen (`desktop/main.go#webAddressScript`, see
+  [deep-links.md](deep-links.md)).
 - **Start, Stop, Restart** (offline page, Settings): stop and restart after a native dialog; start
   runs `restart` when a service is registered, else `start` with the saved options, else
   `start --web=false [--mux=<chosen>]`
