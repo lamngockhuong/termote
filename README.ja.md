@@ -65,6 +65,8 @@
 - **オーケストレーター**: 1つのClaude CodeまたはCodexのセッションが、ほかのペインのエージェントを取りまとめます。状態の確認、タスクの割り当て、その回答とダイアログ、専用worktreeでの新しいエージェントの起動（`termote agents`） — [Orchestrator](https://termote.ohnice.app/usage/orchestrator/)を参照。スキルはTermoteに同梱（`termote skills install`）、または[termote-plugins](https://github.com/lamngockhuong/termote-plugins)のプラグインとして導入できます（Claude Codeでは`/plugin marketplace add lamngockhuong/termote-plugins`、Codexでは`codex plugin marketplace add lamngockhuong/termote-plugins`）。どちらか一方だけを入れてください
 - **Planとジョブ**: オーケストレーターが割り当てた作業を、優先度・待ち合わせるジョブ・ワークスペース付きのジョブとして表示。プルリクエストとCIのチェック（失敗したものはエージェントに送り返せます）、承認後にタブを閉じてworktreeを削除する完了処理も（`termote agents job ...`） — [Orchestrator](https://termote.ohnice.app/usage/orchestrator/)を参照
 - **あなたへの質問**: オーケストレーターは尋ねた質問を記録します（`termote agents ask add`）。**Plan**タブか、質問したオーケストレーターのチャットで、このTermoteでもMachinesの先でも回答・却下できます。ダイアログで止まっているエージェントのジョブは**Waiting for you**に並びます — [Orchestrator](https://termote.ohnice.app/usage/orchestrator/#questions-waiting-on-you)を参照
+- **自動実行**: 承認したジョブをTermoteが自分で開始します。マシンに余裕があるうちは1つずつ実行し、cronスケジュールや、リポジトリに新しく作成されたプルリクエストからもジョブを作成します（Settings → Automation、既定はオフ） — [Start jobs on their own](https://termote.ohnice.app/usage/orchestrator/#start-jobs-on-their-own)を参照
+- **外部への通知**: サーバーは通知をntfy、Slack、Discord、Telegram、または任意のURL（JSON形式）にも送ります。サーバーが送るので、アプリを閉じていても届きます — [Also send to](https://termote.ohnice.app/usage/settings/#also-send-to)を参照
 - **Herdrプラグイン**: Herdrを離れずに、フォーカス中のHerdrペインをTermoteで開く、そのリンクをスマートフォン用のQRコードで表示する、サーバーを起動・停止する — [Herdr Plugin](https://termote.ohnice.app/usage/herdr-plugin/)を参照
 - **モバイル対応**: 仮想キーボードツールバー（Tab/Ctrl/Shift/矢印キー、展開可能）
 - **ジェスチャー操作**: スワイプでCtrl+C、Tab、スクロール
@@ -82,7 +84,7 @@
 - **デスクトップアプリ**（Windows、macOS、Linux。コード署名はまだありません）: Webポートを必要としない専用ウィンドウでTermoteを開きます（`termote start --web=false`）。OSのネイティブ通知に対応し、WindowsではWSL内のTermoteも接続先にできます。詳しくは[デスクトップアプリ](https://termote.ohnice.app/installation/desktop/)
 - **フルスクリーンモード**: 没入型ターミナル体験
 - **サービスとして動作**: `termote start`がログイン時に起動するユーザーサービス（systemd、launchd、スケジュールタスク）を登録
-- **設定の永続化**: `termote start`がオプションを保存し、パスワードは暗号化して保存
+- **設定の永続化**: `termote start`がオプションを保存し、パスワードはargon2idハッシュだけを保存
 
 ## スクリーンショット
 
@@ -472,7 +474,7 @@ termote start --fresh      # If the saved password can no longer be read
 ## セキュリティに関する注意
 
 - **デフォルト: localhostのみ** - `--lan`フラグを使用しない限りLANに公開されません
-- **Basic認証はデフォルトで有効** - ローカル開発では`--no-auth`で無効化。パスワードは最初の`termote start`で作成され、暗号化して保存されます
+- **Basic認証はデフォルトで有効** - ローカル開発では`--no-auth`で無効化。パスワードは最初の`termote start`で作成され、argon2idハッシュだけが保存されます
 - **Host許可リスト** - 認識できない`Host`ヘッダーのリクエストを拒否します（DNSリバインディング対策）。信頼する名前は`--allow-host`で追加でき、チェックを無効にするワイルドカードはありません
 - **Origin/CSRFガード** - 状態を変更する`/api/mux/*`リクエストと`/api/mux/stream`のWebSocketは、クロスサイトの`Sec-Fetch-Site`/`Origin`を拒否し、同一オリジンで一度だけ使えるストリームトークンを要求します
 - **ブルートフォース攻撃防止機能内蔵** - レート制限（IPあたり失敗5回/分、IPv6 /64あたり20回/分）

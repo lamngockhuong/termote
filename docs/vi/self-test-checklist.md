@@ -1514,7 +1514,7 @@ curl http://127.0.0.1:7680/api/mux/stream-token
 
 - [ ] Chế độ container chạy được (Docker Desktop)
 - [ ] Chế độ native chạy được (psmux + Termote)
-- [ ] Mã hóa mật khẩu bằng DPAPI chạy được
+- [ ] Mật khẩu chỉ được lưu dưới dạng hash argon2id; với cấu hình cũ dùng DPAPI, vẫn đăng nhập được, sau đó cấu hình được lưu lại bằng hash
 - [ ] Link/Unlink tạo lệnh `termote` dùng được ở mọi nơi
 - [ ] Các cờ của `termote` dùng cùng cú pháp Go như trên Unix (`--lan`, `--no-auth`, `--port`,
       `--tailscale`, `--fresh`, `--mux`, `--allow-host`, `--allow-herdr-no-auth`)

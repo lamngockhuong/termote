@@ -1529,7 +1529,7 @@ curl http://127.0.0.1:7680/api/mux/stream-token
 
 - [ ] Container mode works (Docker Desktop)
 - [ ] Native mode works (psmux + Termote)
-- [ ] DPAPI password encryption works
+- [ ] The saved password is an argon2id hash, and a config from before hashes (DPAPI) still signs in and is saved with hashes
 - [ ] Link/Unlink creates the global `termote` command
 - [ ] `termote` flags use the same Go syntax as Unix (`--lan`, `--no-auth`, `--port`,
       `--tailscale`, `--fresh`, `--mux`, `--allow-host`, `--allow-herdr-no-auth`)

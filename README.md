@@ -67,6 +67,8 @@ Remote control CLI tools (Claude Code, Codex, OpenCode, any terminal) from mobil
 - **Orchestrator**: one Claude Code or Codex session that coordinates the agents in your other panes: their status, a task for one of them, its answer, its dialogs, a new agent in its own worktree (`termote agents`) — see [Orchestrator](https://termote.ohnice.app/usage/orchestrator/). Its skill comes with Termote (`termote skills install`) or as a plugin from [termote-plugins](https://github.com/lamngockhuong/termote-plugins) (`/plugin marketplace add lamngockhuong/termote-plugins` in Claude Code, `codex plugin marketplace add lamngockhuong/termote-plugins` in Codex); install one of the two, not both
 - **Plan and jobs**: the work the orchestrator hands out, as jobs with a priority, the jobs each waits on and a workspace, their pull requests and CI checks (failed ones sent back to the agent), and a finish that closes the tab and removes the worktree after your yes (`termote agents job ...`) — see [Orchestrator](https://termote.ohnice.app/usage/orchestrator/)
 - **Questions for you**: the orchestrator records what it asks you (`termote agents ask add`); answer or dismiss each one from the Plan tab or the chat of the orchestrator that asked, on this Termote or on a machine's; jobs whose agent waits on a dialog show under **Waiting for you** — see [Questions waiting on you](https://termote.ohnice.app/usage/orchestrator/#questions-waiting-on-you)
+- **Automation**: Termote starts the jobs you approved on its own, one at a time while the machine has room, and makes jobs from cron schedules and from pull requests opened into your repositories (Settings → Automation, off by default) — see [Start jobs on their own](https://termote.ohnice.app/usage/orchestrator/#start-jobs-on-their-own)
+- **Alerts elsewhere**: the server also sends its alerts to ntfy, Slack, Discord, Telegram or JSON to any URL, with the app closed — see [Also send to](https://termote.ohnice.app/usage/settings/#also-send-to)
 - **Herdr plugin**: open the focused Herdr pane in Termote, show its link as a QR code for a phone, start or stop the server, without leaving Herdr — see [Herdr Plugin](https://termote.ohnice.app/usage/herdr-plugin/)
 - **Mobile-friendly**: Virtual keyboard toolbar (Tab/Ctrl/Shift/arrows, expandable)
 - **Gesture support**: Swipe for Ctrl+C, Tab, scrolling
@@ -84,7 +86,7 @@ Remote control CLI tools (Claude Code, Codex, OpenCode, any terminal) from mobil
 - **Desktop app** (Windows, macOS, Linux; not code signed yet): Termote in a window of its own that needs no web port (`termote start --web=false`), with native notifications, and on Windows a Termote inside WSL as a target — see [Desktop app](https://termote.ohnice.app/installation/desktop/)
 - **Fullscreen mode**: Immersive terminal experience
 - **Runs as a service**: `termote start` registers a user service (systemd, launchd, Scheduled Task) that starts at login
-- **Config persistence**: `termote start` saves its options, with the password stored encrypted
+- **Config persistence**: `termote start` saves its options, keeping only an argon2id hash of the password
 
 ## Screenshots
 
@@ -474,7 +476,7 @@ termote start --fresh      # If the saved password can no longer be read
 ## Security Notes
 
 - **Default: localhost only** - not exposed to LAN unless `--lan` flag used
-- **Basic auth enabled by default** - use `--no-auth` to disable for local dev; the password is created by the first `termote start` and saved encrypted
+- **Basic auth enabled by default** - use `--no-auth` to disable for local dev; the password is created by the first `termote start` and only its argon2id hash is saved
 - **Host allowlist**: requests with an unrecognised `Host` header are rejected (DNS-rebinding protection); add trusted names with `--allow-host`, there is no wildcard to turn the check off
 - **Origin/CSRF guards**: state-changing `/api/mux/*` requests and the `/api/mux/stream` WebSocket reject cross-site `Sec-Fetch-Site`/`Origin` and require a same-origin, single-use stream token
 - **Built-in brute-force protection** - rate limiting (5 failed attempts/min per IP, 20/min per IPv6 /64)

@@ -700,7 +700,7 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   the pane runs another session when the card is read, `claudeHookMaxAge` (24 h, the hook's timeout) passes, or the
   server shuts down; the read deadline of a held request is that age plus a minute. An audit line
   `claude_hook_question` names the pane, the number of questions and the peer pid, never their text. The command
-  never loads the config (the port is read with `lightSavedPort`, the password stays encrypted), reaches only the
+  never loads the config (the port is read with `lightSavedPort`, the password hash is never parsed), reaches only the
   local socket within 200 ms through `dialLocalServer` (which checks the server end's owner) and never falls back to
   TCP; it reads at most 64 KiB of stdin, prints only an object whose `hookSpecificOutput.hookEventName` is
   `PermissionRequest` with a `decision` of `behavior` `allow` (`claudeHookDecisionOK`), and otherwise prints nothing

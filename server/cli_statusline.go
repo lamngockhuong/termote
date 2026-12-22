@@ -223,7 +223,7 @@ func dialWithin(ctx context.Context, dial func() (net.Conn, error)) (net.Conn, e
 }
 
 // lightSavedPort is the saved port, read from the config file without
-// parsing the rest of it (the password stays encrypted); the default when
+// parsing the rest of it (the password hash is never parsed); the default when
 // there is none.
 func (c *cli) lightSavedPort() int {
 	b, err := readSmallRegular(c.configFile(), 64<<10)

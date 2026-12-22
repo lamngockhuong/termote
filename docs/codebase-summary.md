@@ -148,9 +148,10 @@ never drifts from behavior.
 orchestrator's commands, jobs and questions), `skills <cmd>`, `debug profile <kind>`, `version`, `help agent`, `serve`,
 `menu` (no arguments). There is no `install` command in 1.0 (it prints the replacement above).
 
-**Config persistence:** Unix `~/.config/termote/config` (`KEY="value"`, chmod 600, password
-AES-256-CBC with an HMAC keyed by a random per-install `secret` file, 0600); Windows
-`%APPDATA%\termote\config.json` (password DPAPI-encrypted). See `cli_config.go`.
+**Config persistence:** Unix `~/.config/termote/config` (`KEY="value"`, chmod 600); Windows
+`%APPDATA%\termote\config.json`. Each password is saved only as an argon2id hash (`password_hash.go`); a
+config from before hashes (AES with a per-install `secret` file on Unix, DPAPI on Windows) is read once and
+saved again with hashes. See `cli_config.go`.
 
 **Versioned install layout:** `versions/<v>/bin/termote`, a `current` pointer switched
 atomically by `update`, and only the current and previous version kept on disk (see

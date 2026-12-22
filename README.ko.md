@@ -65,6 +65,8 @@
 - **오케스트레이터**: 하나의 Claude Code 또는 Codex 세션이 다른 pane의 에이전트를 조율합니다. 상태 확인, 작업 지시, 답변과 대화상자 처리, 전용 worktree에서 새 에이전트 시작(`termote agents`) — [Orchestrator](https://termote.ohnice.app/usage/orchestrator/) 참고. 스킬은 Termote에 포함되어 있거나(`termote skills install`) [termote-plugins](https://github.com/lamngockhuong/termote-plugins)에서 플러그인으로 설치할 수 있습니다(Claude Code에서는 `/plugin marketplace add lamngockhuong/termote-plugins`, Codex에서는 `codex plugin marketplace add lamngockhuong/termote-plugins`). 둘 중 하나만 설치하세요
 - **Plan과 작업**: 오케스트레이터가 나눠 준 일을 우선순위, 기다리는 작업, 워크스페이스가 있는 작업으로 보여 주고, 풀 리퀘스트와 CI 검사(실패한 검사는 에이전트에게 다시 보냄), 승인 후 탭을 닫고 worktree를 지우는 마무리까지 다룹니다(`termote agents job ...`) — [Orchestrator](https://termote.ohnice.app/usage/orchestrator/) 참고
 - **나에게 온 질문**: 오케스트레이터는 묻는 질문을 기록합니다(`termote agents ask add`). **Plan** 탭이나 질문한 오케스트레이터의 채팅에서, 이 Termote든 Machines의 다른 컴퓨터든 하나씩 답하거나 무시할 수 있습니다. 에이전트가 대화상자에서 멈춘 작업은 **Waiting for you**에 표시됩니다 — [Orchestrator](https://termote.ohnice.app/usage/orchestrator/#questions-waiting-on-you) 참고
+- **자동화**: 승인한 작업을 Termote가 직접 시작합니다. 머신에 여유가 있을 때 하나씩 실행하며, cron 일정이나 저장소에 새로 열린 풀 리퀘스트로 작업을 만듭니다(Settings → Automation, 기본값 꺼짐) — [Start jobs on their own](https://termote.ohnice.app/usage/orchestrator/#start-jobs-on-their-own) 참고
+- **외부 알림**: 서버가 알림을 ntfy, Slack, Discord, Telegram이나 임의의 URL(JSON 형식)로도 보냅니다. 서버가 직접 보내므로 앱을 닫아도 전달됩니다 — [Also send to](https://termote.ohnice.app/usage/settings/#also-send-to) 참고
 - **Herdr 플러그인**: Herdr를 벗어나지 않고 포커스된 Herdr pane을 Termote에서 열고, 링크를 휴대폰용 QR 코드로 표시하고, 서버를 시작하거나 중지 — [Herdr Plugin](https://termote.ohnice.app/usage/herdr-plugin/) 참고
 - **모바일 친화적**: 가상 키보드 툴바 (Tab/Ctrl/Shift/방향키, 확장 가능)
 - **제스처 지원**: 스와이프로 Ctrl+C, Tab, 스크롤
@@ -82,7 +84,7 @@
 - **데스크톱 앱** (Windows, macOS, Linux; 아직 코드 서명 없음): 웹 포트가 필요 없는 전용 창에서 Termote를 엽니다(`termote start --web=false`). 네이티브 알림을 지원하고, Windows에서는 WSL 안의 Termote도 대상으로 쓸 수 있습니다 — [데스크톱 앱](https://termote.ohnice.app/installation/desktop/) 참고
 - **전체 화면 모드**: 몰입형 터미널 경험
 - **서비스로 실행**: `termote start`가 로그인 시 시작되는 사용자 서비스(systemd, launchd, 예약된 작업)를 등록
-- **설정 저장**: `termote start`가 옵션을 저장하고, 비밀번호는 암호화해 저장
+- **설정 저장**: `termote start`가 옵션을 저장하고, 비밀번호는 argon2id 해시만 저장
 
 ## 스크린샷
 
@@ -472,7 +474,7 @@ termote start --fresh      # If the saved password can no longer be read
 ## 보안 참고
 
 - **기본값: localhost만** - `--lan` 플래그를 사용하지 않으면 LAN에 노출되지 않음
-- **기본 인증 기본 활성화** - 로컬 개발 시 `--no-auth`로 비활성화. 비밀번호는 첫 `termote start`에서 생성되어 암호화된 상태로 저장됨
+- **기본 인증 기본 활성화** - 로컬 개발 시 `--no-auth`로 비활성화. 비밀번호는 첫 `termote start`에서 생성되어 argon2id 해시만 저장됨
 - **Host 허용 목록** - 알 수 없는 `Host` 헤더를 가진 요청은 거부 (DNS 리바인딩 방지). 신뢰할 이름은 `--allow-host`로 추가하며, 검사를 끄는 와일드카드는 없음
 - **Origin/CSRF 가드** - 상태를 바꾸는 `/api/mux/*` 요청과 `/api/mux/stream` WebSocket은 교차 사이트 `Sec-Fetch-Site`/`Origin`을 거부하고, 동일 출처의 일회용 스트림 토큰을 요구
 - **내장 무차별 대입 방지** - 속도 제한 (IP당 실패 5회/분, IPv6 /64당 20회/분)
