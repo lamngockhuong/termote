@@ -79,6 +79,16 @@ const overview: Handler = ({ state, query }) => {
           key: p.id,
           lastText: last?.text,
           lastTs: last?.ts,
+          // The dialog of fixtures/agent.ts (REPLY_PROMPT)
+          ...(state.turns.get(p.id)?.stage === 'asking'
+            ? {
+                waiting: {
+                  kind: 'permission',
+                  tool: 'Bash',
+                  text: 'go test ./auth/...',
+                },
+              }
+            : {}),
           ...(inRepo ? { branch: 'main' } : {}),
           ...(inRepo && !only ? { changed } : {}),
           usage: {

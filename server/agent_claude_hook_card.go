@@ -67,22 +67,30 @@ func claudeHookCard(h *claudeHeld) AgentPrompt {
 	return p
 }
 
+// heldQuestion is the question held for pane as a card, without a promptId,
+// and its signature; ok is false when there is none (see claudeHookPrompt).
+func (a *agentAPI) heldQuestion(paneID string, s AgentSession) (p AgentPrompt, sig string, ok bool) {
+	if a.claudeHook == nil || s.Agent != "claude" {
+		return p, "", false
+	}
+	h := a.claudeHook.current(paneID, s.ID)
+	if h == nil || !dialogStatus(s) {
+		return p, "", false
+	}
+	a.claudeHook.mu.Lock()
+	defer a.claudeHook.mu.Unlock()
+	return claudeHookCard(h), h.state(), true
+}
+
 // claudeHookPrompt is the card of the question held for pane, nil when none
 // is: the pane's session must still be the request's and its status say a
 // dialog is open (dialogStatus). A view-only client gets it as viewCard
 // makes it.
 func (a *agentAPI) claudeHookPrompt(paneID string, s AgentSession, viewOnly bool) *AgentPrompt {
-	if a.claudeHook == nil || s.Agent != "claude" {
+	p, sig, ok := a.heldQuestion(paneID, s)
+	if !ok {
 		return nil
 	}
-	h := a.claudeHook.current(paneID, s.ID)
-	if h == nil || !dialogStatus(s) {
-		return nil
-	}
-	a.claudeHook.mu.Lock()
-	p := claudeHookCard(h)
-	sig := h.state()
-	a.claudeHook.mu.Unlock()
 	if viewOnly {
 		return viewCard(p)
 	}

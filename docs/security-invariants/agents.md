@@ -148,6 +148,13 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   route gives it the same cursor (paging needs it) and `agent/prompt` the same activity line, the
   card shows the background work to it, and `agent/interrupt`, the one route that takes the cursor
   to act, is `requireWriteRole`.
+  For a pane the snapshot shows `blocked`, it reads the open dialog the same way (`paneWaiting`,
+  `server/agent_waiting.go`: the capture cache, OpenCode's pending requests, or the question held for
+  Claude Code's hook) and sends `waiting`: a kind, the tool, and one line of at most 200 runes (the
+  command, the file, the question or the folder to trust). It issues no promptId, records nothing and
+  answers nothing. A view-only client's is made from `viewCard`, so it holds the tool or the question's
+  title and never the command, the file or the folder; `handleOverview` picks it by role, as both come
+  from one shared read. The PWA shows it with `visibleUnsafe`.
 - **Plan limits** (`server/plan_limits*.go`, `server/statusline.go`, `server/cli_statusline.go`,
   `GET /api/mux/plan-limits`, `POST /api/mux/plan-limits/{refresh,consent,statusline,report}`): the
   rate limit windows of the Claude and Codex accounts of the server's machine, sent in the overview's

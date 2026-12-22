@@ -137,6 +137,10 @@ export default {
   'tasks.card.firstSeen':
     'Agent đã ở trạng thái này từ lúc server thấy lần đầu',
   'tasks.card.worktree': 'worktree',
+  'tasks.card.waiting.permission': 'Chờ duyệt',
+  'tasks.card.waiting.question': 'Đang hỏi',
+  'tasks.card.waiting.trust': 'Chờ bạn tin cậy thư mục',
+  'tasks.card.waiting.other': 'Đang chờ',
   'tasks.card.metric.branch': 'Nhánh',
   'tasks.card.metric.context': 'Context',
   'tasks.card.metric.session': 'Phiên',

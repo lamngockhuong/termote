@@ -419,6 +419,7 @@ describe('agent overview in Vietnamese', () => {
           paneId: 'p1',
           key: 'p1',
           lastText: 'Run the migration?',
+          waiting: { kind: 'permission', tool: 'Bash', text: 'git push' },
           branch: 'main',
           changed: 3,
           usage: { contextTokens: 950, model: 'opus', exact: true },
@@ -438,6 +439,9 @@ describe('agent overview in Vietnamese', () => {
       'Agent đã ở trạng thái này từ lúc server thấy lần đầu',
     )
     expect(screen.getByText('Run the migration?')).toBeInTheDocument()
+    expect(screen.getByText('Chờ duyệt:').parentElement).toHaveTextContent(
+      /^Chờ duyệt: Bash git push$/,
+    )
     expect(
       screen.getByText('Có thể bị treo: 12 phút không có hoạt động mới'),
     ).toBeInTheDocument()

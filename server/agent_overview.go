@@ -106,9 +106,16 @@ type overviewPane struct {
 	// working line names it ("1 background agent"); its turn is done, so
 	// the card shows no Stop button.
 	Background string `json:"background,omitempty"`
+	// Waiting: what a blocked agent's dialog waits for (agent_waiting.go);
+	// a view-only client gets viewWaiting in its place.
+	Waiting     *overviewWaiting `json:"waiting,omitempty"`
+	viewWaiting *overviewWaiting
 	// working: a Claude Code pane the snapshot shows working, whose screen
 	// is read for Background.
 	working bool
+	// blocked: a pane the snapshot shows blocked, whose dialog is read for
+	// Waiting.
+	blocked bool
 	// change: the pane's directory as last read, for the role check of
 	// each request (a view-only client never sees a home dir's changes).
 	change *overviewChange
@@ -188,6 +195,9 @@ func (a *agentAPI) handleOverview(w http.ResponseWriter, r *http.Request) {
 			n := c.changed
 			p.Branch, p.Changed, p.ChangedTruncated = c.branch, &n, c.truncated
 		}
+		if viewOnly {
+			p.Waiting = p.viewWaiting
+		}
 		if p.AccountKey == "" && p.claudeDir != "" {
 			if k := claudeAccountKey(canonicalDir(p.claudeDir)); accounts[k] {
 				p.AccountKey = k
@@ -226,7 +236,8 @@ func (a *agentAPI) readOverview(only string) overviewRead {
 			for _, p := range t.Panes {
 				if p.Agent != nil && len(panes) < overviewMaxPanes && (only == "" || p.ID == only) {
 					panes = append(panes, overviewPane{PaneID: p.ID, Key: activityKey(t, p),
-						working: p.Agent.Name == "claude" && p.Agent.Status == "working"})
+						working: p.Agent.Name == "claude" && p.Agent.Status == "working",
+						blocked: p.Agent.Status == "blocked"})
 				}
 			}
 		}
@@ -261,6 +272,8 @@ func (a *agentAPI) readOverview(only string) overviewRead {
 		usage       *overviewSessionUsage
 		usageFailed bool
 		background  string
+		waiting     *overviewWaiting
+		viewWaiting *overviewWaiting
 	}
 	results := make(chan result, len(panes))
 	sem := make(chan struct{}, overviewParallel)
@@ -282,6 +295,9 @@ func (a *agentAPI) readOverview(only string) overviewRead {
 			if panes[i].working {
 				res.background = a.paneBackground(panes[i].PaneID)
 			}
+			if panes[i].blocked {
+				res.waiting, res.viewWaiting = a.paneWaiting(panes[i].PaneID)
+			}
 			results <- res
 		}()
 	}
@@ -296,6 +312,7 @@ func (a *agentAPI) readOverview(only string) overviewRead {
 			done[r.i] = true
 			p := &panes[r.i]
 			p.Background = r.background
+			p.Waiting, p.viewWaiting = r.waiting, r.viewWaiting
 			switch {
 			case r.err == nil:
 				p.LastText, p.LastTS, p.Usage, p.Cursor = r.sum.lastText, r.sum.lastTS, r.sum.usage, r.sum.cursor
