@@ -45,8 +45,8 @@ tiêu đề.
 
 | Nhóm                        | Gồm những gì                                                                       |
 | --------------------------- | ---------------------------------------------------------------------------------- |
-| **Quyền**                   | Chế độ mỗi agent dùng khi khởi động, khi server nhận chế độ ([Chat với agent](/vi/usage/agent-chat/)) |
-| **Khởi động**               | Tham số bổ sung mỗi agent dùng khi khởi động, trong [ứng dụng desktop](/vi/installation/desktop/) |
+| **Quyền**                   | Chế độ mỗi agent dùng lúc khởi động, với agent mà server cho chọn chế độ ([Chat với agent](/vi/usage/agent-chat/)) |
+| **Khởi động agent**         | Các cờ thêm vào lệnh khởi động của mỗi agent, trong [ứng dụng desktop](/vi/installation/desktop/) |
 | **Mức sử dụng**             | Chip mức sử dụng của agent trên thanh tiêu đề, [chi phí ước tính](#chi-phí-ước-tính) và giới hạn gói |
 | **Câu hỏi của Claude Code** | Câu hỏi của Claude Code có được gửi tới ứng dụng hay không                         |
 | **Mẫu prompt**              | [Mẫu prompt](#mẫu-prompt-prompt-templates) mà server lưu                           |
@@ -115,11 +115,11 @@ duyệt này.
 
 ## Bố cục Chat
 
-Cài đặt → Chat → **Bố cục Chat**, dưới Độ rộng chat, chọn cách khung Chat bày một cuộc trò chuyện.
+Cài đặt → Chat → **Bố cục Chat**, dưới Độ rộng chat, chọn cách khung Chat trình bày một cuộc trò chuyện.
 **Cổ điển** (mặc định) hiện mọi thứ trên một đường chấm bên trái, như trước đây. **Thẻ** đặt mỗi câu trả
 lời của agent trên một thẻ, tên agent ở trên câu trả lời đầu tiên của mỗi lượt, phần việc nó làm ("Worked
 for 42s · 2 commands") là một dòng nhạt giữa các thẻ, còn tin nhắn của bạn nằm trong một bong bóng nhuộm
-màu nhấn. **Bong bóng** đọc như một ứng dụng nhắn tin: mỗi bước của agent là một tin nhắn riêng, một khung
+màu nhấn. **Bong bóng** trông như một ứng dụng nhắn tin: mỗi bước của agent là một tin nhắn riêng, một khung
 bo tròn rộng vừa nội dung, có tiêu đề gồm tên agent, số bước trong lượt và việc nó vừa làm (ví dụ
 `✦ CLAUDE CODE · BƯỚC 3 · 2 LẦN ĐỌC, 1 LỆNH`); bảng và code nằm trong khung, còn phần việc là một dòng
 nhạt giữa các khung. Một câu trả lời được tách thành nhiều khung ở chỗ đổi nội dung: phần "Corrected
@@ -149,21 +149,21 @@ hiệu lực ngay và được lưu trong trình duyệt này.
 
 ## Hiện câu trả lời đang viết
 
-Cài đặt → Chat → **Hiện câu trả lời đang viết**, dưới Những gì đang chạy, hiện ở ô soạn tin, **tắt theo mặc định**. Bật lên
-thì trong lúc Claude Code làm việc, khung Chat hiện câu trả lời nó đang viết trong một khung viền đứt nét,
-"✦ Claude Code đang viết…", ngay khi terminal của nó vẽ ra, cho tới khi câu trả lời vào cuộc trò chuyện
-(Claude Code chỉ ghi một câu trả lời vào transcript khi đã viết xong). Chỉ đọc màn hình terminal mà Termote
-vốn đã đọc cho dòng đang làm việc: không request nào tới Claude Code hay dịch vụ nào, và khi setting tắt thì
-server hoàn toàn không đọc phần này. Thay đổi có hiệu lực ngay và được lưu trong trình duyệt này.
+Cài đặt → Chat → **Hiện câu trả lời đang viết**, dưới Những gì đang chạy, hiện ở ô soạn tin, **tắt theo mặc định**. Khi
+bật, trong lúc Claude Code làm việc, khung Chat hiện câu trả lời nó đang viết trong một khung viền đứt nét,
+"✦ Claude Code đang viết…", ngay khi terminal của nó vẽ ra. Khung này ở đó cho tới khi câu trả lời vào cuộc
+trò chuyện, vì Claude Code chỉ ghi một câu trả lời vào transcript khi đã viết xong. Termote chỉ đọc màn hình terminal mà nó
+vốn đã đọc để hiện dòng đang làm việc, không gửi yêu cầu nào tới Claude Code hay dịch vụ nào; khi cài đặt này
+tắt, server hoàn toàn không đọc phần đó. Thay đổi có hiệu lực ngay và được lưu trong trình duyệt này.
 
-## Chạy command từ Chat
+## Chạy lệnh từ Chat
 
-Cài đặt → Chat → **Chạy command từ Chat** tắt theo mặc định. Khi bật, khung Chat của một pane chỉ có shell có thêm
-**Terminal** cạnh các agent trong ô bắt đầu: những gì bạn gửi được gõ vào terminal của pane đó như một command.
-Trên tmux, Chat hiện từng command cùng output, đọc lại từ text của pane; trên Herdr và herdr-core, Chat hiện text
+Cài đặt → Chat → **Chạy lệnh từ Chat** tắt theo mặc định. Khi bật, khung Chat của một pane chỉ có shell có thêm
+**Terminal** cạnh các agent trong ô bắt đầu: những gì bạn gửi được gõ vào terminal của pane đó như một lệnh.
+Trên tmux, Chat hiện từng lệnh cùng output, đọc lại từ chữ của pane; trên Herdr và herdr-core, Chat hiện chữ
 của pane và gõ những gì bạn gửi như khi gõ phím, chỉ từ chối khi terminal đang hỏi mật khẩu. Zellij và psmux không
 có Terminal. Không có gì được gửi tới agent. Xem
-[Chạy command từ Chat](/vi/usage/agent-chat/#chạy-command-từ-chat).
+[Chạy lệnh từ Chat](/vi/usage/agent-chat/#chạy-lệnh-từ-chat).
 
 ## Hành vi gửi text
 
@@ -517,11 +517,11 @@ push của thiết bị này, nên vẫn có tác dụng khi ứng dụng đã �
 Cài đặt → Thông báo → **Gửi thêm tới** cho server gửi thêm cảnh báo tới một dịch vụ khác:
 [ntfy](https://ntfy.sh), Slack, Discord, Telegram, hoặc JSON tới URL bất kỳ. Vì server tự gửi nên
 cảnh báo vẫn tới khi ứng dụng đã đóng, trên mọi thiết bị, cho agent của server này lẫn agent của các
-[máy](/vi/usage/machines/) mà nó kết nối. Mỗi server có một đích; thiết bị hay trình duyệt có toàn
+[máy](/vi/usage/machines/) mà nó kết nối. Mỗi server có một nơi nhận; thiết bị hay trình duyệt có toàn
 quyền đều xem và đổi được, thiết bị chỉ xem thì không thấy mục này.
 
-Chọn một đích thì màn hình luôn hiện cảnh báo: **tin nhắn mang tên máy, workspace, tab, pane và tiêu
-đề job tới dịch vụ đó dưới dạng văn bản thường**, kể cả workspace đang ẩn. Tin không bao giờ chứa
+Khi bạn chọn một nơi nhận, màn hình luôn hiện lời cảnh báo: **tin nhắn mang tên máy, workspace, tab, pane và
+tiêu đề việc tới dịch vụ đó dưới dạng văn bản thường**, kể cả workspace đang ẩn. Tin không bao giờ chứa
 câu agent hỏi hay trả lời. Chỉ nên gửi vào kênh hoặc cuộc trò chuyện riêng tư của bạn.
 
 | Dịch vụ  | Cần nhập                                                                                                          |
@@ -536,22 +536,22 @@ Bấm **Lưu**, rồi **Gửi thử**. URL hay token không bao giờ hiện l�
 (**Đã lưu: hooks.slack.com/…**), và lưu khi để trống ô thì giữ giá trị cũ. Server ntfy có mật khẩu
 thì thêm `?auth=…` vào URL (URL có tên người dùng sẽ bị từ chối); nên dùng `https://`.
 
-Mỗi loại cảnh báo có công tắc riêng: **Cần bạn** (hộp thoại đang chờ), **Khi xong lượt** (Tắt, Chỉ
+Mỗi loại cảnh báo có công tắc riêng: **Cần bạn** (hộp thoại đang chờ), **Lượt đã xong** (Tắt, Chỉ
 lượt dài hoặc Luôn báo, như ở [Khi agent xong một lượt](#khi-agent-xong-một-lượt)), và các cảnh báo
-job của Plan: chờ xem lại, check không đạt, đã merge pull request, pull request có review mới,
+về việc trong tab Kế hoạch: chờ xem lại, check không đạt, đã merge pull request, pull request có review mới,
 Termote không khởi động được việc.
-**Link tới pane** thêm một link mở đúng pane đó (với job thì mở Plan). Link lấy địa chỉ bạn dùng lúc
+**Link tới pane** thêm một link mở đúng pane đó (với việc thì mở tab Kế hoạch). Link lấy địa chỉ bạn dùng lúc
 lưu: hãy lưu từ địa chỉ LAN hoặc Tailscale, vì link lưu từ `127.0.0.1` chỉ mở được trên máy này, còn
 địa chỉ của ứng dụng desktop không bao giờ được giữ: nếu lưu từ ứng dụng khi chưa từng lưu
 địa chỉ nào khác thì tin nhắn không có link (hàng này sẽ báo).
 
 Tin nhắn có dạng `laptop · api › main › claude: cần bạn`. Khi dịch vụ không trả lời, một cảnh báo
-nằm chờ và các cảnh báo sau được gộp vào nó (hộp thoại đang chờ được ưu tiên, kèm "+N cảnh báo
+được giữ lại chờ gửi và các cảnh báo sau được gộp vào nó (hộp thoại đang chờ được ưu tiên, kèm "+N cảnh báo
 khác"); lỗi mạng, 429 hay 5xx thì gửi lại sau 5 giây, 30 giây và 2 phút. Hàng này hiện lần gửi lỗi
 gần nhất, ví dụ **Lần gửi gần nhất lỗi: HTTP 404**.
 
-Đích bị xóa khi bạn chọn **Tắt**, khi đổi mật khẩu, và khi thiết bị đã ghép cặp từng lưu nó bị thu
-hồi hoặc hết hạn. Máy nào đã có đích riêng thì tự gửi cảnh báo của nó tới đó, server này không gửi
+Nơi nhận bị xóa khi bạn chọn **Tắt**, khi đổi mật khẩu, và khi thiết bị đã ghép cặp từng lưu nó bị thu
+hồi hoặc hết hạn. Máy nào đã có nơi nhận riêng thì tự gửi cảnh báo của nó tới đó, server này không gửi
 lại lần nữa.
 
 ## Số đếm trên biểu tượng ứng dụng

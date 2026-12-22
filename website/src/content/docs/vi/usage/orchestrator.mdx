@@ -221,15 +221,15 @@ termote agents job import jobs.json --workspace <id>
 
 File chỉ chứa tiêu đề, prompt, ghi chú, mức ưu tiên của từng việc, những việc trong cùng file mà nó
 chờ, và issue GitHub của nó. Thư mục, pane, workspace hay lịch sử thì không bao giờ có trong file.
-Vì file chứa prompt, cất nó ở đâu là quyền của bạn. Trên Linux và macOS, `--out` tạo file mới chỉ
+File có chứa prompt, nên bạn tự quyết cất nó ở đâu. Trên Linux và macOS, `--out` tạo file mới chỉ
 mình bạn đọc được; trên Windows file nhận quyền của thư mục chứa nó. Trên Windows hãy ghi file bằng
 `--out`, đừng dùng `>`, vì `>` lưu thành UTF-16. Chỉ việc ở trạng thái `todo` mới xuất được; chuyển
-xong thì bạn tự đặt việc gốc thành abandoned.
+xong, bạn tự đánh dấu việc gốc là đã bỏ (`abandoned`).
 
 Lệnh import kiểm tra mọi việc trước khi tạo việc đầu tiên, tạo những việc được chờ trước, và chỉ giữ
 issue khi repo của `--workspace` trùng với repo của issue. Việc nào đã có sẵn với cùng tiêu đề và
 prompt thì được bỏ qua, nên chạy lại sau khi bị ngắt không sinh bản trùng. Nếu một lần ghi lỗi giữa
-chừng, những việc vừa tạo được gỡ đi. Sổ việc đã đầy (200 việc) thì import từ chối thay vì đẩy việc
+chừng, Termote gỡ lại những việc vừa tạo. Sổ việc đã đầy (200 việc) thì import từ chối thay vì đẩy việc
 đã xong ra ngoài: hãy dọn bớt bằng `jobs prune` trước. Cả hai lệnh đều không chạy với `--machine`:
 chép file sang máy đó rồi chạy ở đó.
 
@@ -244,7 +244,7 @@ termote agents job set <id> --kind claude --mode plan --worktree fix-docs --base
 termote agents jobs --auto        # các việc có cấu hình chạy
 ```
 
-Đề xuất chưa khởi động gì cả. Mở việc trong thẻ Plan: mục **Tự chạy** cho thấy agent và chế độ,
+Đề xuất chưa khởi động gì cả. Mở việc trong tab Kế hoạch: mục **Tự chạy** cho thấy agent và chế độ,
 worktree, đoạn đầu của prompt (dòng bắt đầu bằng `!` được đánh dấu, vì agent có thể chạy nó như một
 lệnh shell) và, với chế độ nới quyền của agent, lời cảnh báo rằng worktree không phải ranh giới: agent
 vẫn ghi được ra ngoài, đọc được `~/.ssh`, sửa được danh sách việc hay gõ vào pane khác. **Duyệt** chỉ
@@ -264,12 +264,12 @@ làm được thì việc trở về Chưa làm. Sau ba lần khởi động th�
 cho bạn; bấm **Thử lại** trong việc để tiếp tục. Tự động chỉ chạy ở máy chủ native, không chạy trong
 container.
 
-Vì không có ai trước màn hình, Termote đưa mọi agent nó tự khởi động một ghi chú ngắn của riêng nó:
-hỏi bằng `termote agents ask add`, và khi lệnh đó lỗi thì ghi câu hỏi vào phần tóm tắt cuối. Với
+Vì không có ai trước màn hình, Termote đưa cho mọi agent do nó khởi động một ghi chú ngắn của riêng
+Termote: hãy hỏi bằng `termote agents ask add`, và khi lệnh đó lỗi thì ghi câu hỏi vào phần tóm tắt cuối. Với
 việc do trigger pull request tạo, ghi chú nói thêm rằng nội dung pull request là chữ của người khác,
 và agent không bao giờ duyệt hay merge pull request đó. Ghi chú là văn bản cố định có phiên
-bản, nằm ngoài phần bạn duyệt: mục **Tự chạy**, form của lịch và của trigger hiện nó ở dạng thu gọn, kèm cách nó
-được gửi. Claude Code và Codex nhận ghi chú như chỉ dẫn riêng đi kèm prompt, nên prompt `/skill` vẫn
+bản, nằm ngoài phần bạn duyệt: mục **Tự chạy** và biểu mẫu của lịch hay trigger hiện ghi chú ở dạng thu gọn,
+kèm cách nó được gửi. Claude Code và Codex nhận ghi chú như chỉ dẫn riêng đi kèm prompt, nên prompt `/skill` vẫn
 chạy skill của nó; OpenCode nhận ghi chú ở đầu prompt, và không nhận gì khi prompt bắt đầu bằng `/`.
 Sandbox mặc định của Codex không gọi được Termote, nên câu hỏi của một việc Codex nằm ở lượt cuối của
 nó.
@@ -277,7 +277,7 @@ nó.
 ### Lịch
 
 Lịch tạo một việc theo biểu thức cron, để Tự động khởi động như mọi việc đã duyệt: cập nhật thư viện
-mỗi đêm, viết báo cáo mỗi tuần. Thêm lịch trong thẻ Plan, ở mục **Lịch**: tiêu đề, workspace có
+mỗi đêm, viết báo cáo mỗi tuần. Thêm lịch trong tab Kế hoạch, ở mục **Lịch**: tiêu đề, workspace có
 repository mà lịch làm việc trên đó, năm trường cron (phút, giờ, ngày trong tháng, tháng, thứ; hoặc
 `@daily`, `@weekly`...) kèm múi giờ, prompt và cấu hình chạy. Biểu mẫu hiện năm lần chạy kế tiếp. Lưu
 lịch là duyệt lịch, nên chỉ trình duyệt đã đăng nhập vào máy chủ này mới lưu được; agent chỉ đề xuất,
@@ -292,8 +292,8 @@ Mỗi lần chạy tạo một việc có tiêu đề kèm ngày giờ, trong m�
 workspace nào mở thì lần chạy bị lỡ. Lịch có đặt nhánh worktree thì mỗi lần chạy tạo worktree trên nhánh
 `<branch>-<yyyymmdd-hhmm>`; lịch không đặt nhánh thì làm ngay trong thư mục của workspace. Khi việc của lần trước còn
 chưa làm hoặc đang làm, lần chạy bị bỏ qua (việc đang chờ duyệt thì không tính). Một lần chạy trễ quá 2
-phút, vì máy ngủ hay Termote tắt, không tạo việc: lịch hiện lần đó là bị lỡ và báo cho bạn, bạn bấm
-**Chạy bù** hoặc **Bỏ qua**. Vào ngày bắt đầu giờ mùa hè, giờ mà đồng hồ nhảy qua sẽ chạy ngay
+phút, vì máy ngủ hay Termote tắt, không tạo việc: lịch hiện lần đó là bị lỡ và báo cho bạn; bấm
+**Chạy bù** hoặc **Bỏ qua** để xử lý. Vào ngày bắt đầu giờ mùa hè, giờ mà đồng hồ nhảy qua sẽ chạy ngay
 sau lúc đồng hồ nhảy, không bao giờ sớm hơn (02:30 chạy lúc 03:00), và mọi giờ bị nhảy qua trong ngày đó
 gộp lại chạy một lần; giờ lặp lại khi giờ mùa hè kết thúc chỉ chạy một lần. Danh sách chỉ ra
 các việc đã xong vượt quá số việc lịch giữ lại, để bạn dọn.
@@ -301,13 +301,13 @@ các việc đã xong vượt quá số việc lịch giữ lại, để bạn d
 ### Trigger pull request
 
 Giống lịch tạo việc theo giờ, trigger pull request tạo việc từ mẫu của nó mỗi khi một người trong nhóm mở
-pull request vào nhánh bạn chọn, và thêm một lượt khi họ đẩy commit mới. Thêm trigger trong thẻ Plan, ở mục
+pull request vào nhánh bạn chọn, và thêm một lượt khi họ đẩy commit mới. Thêm trigger trong tab Kế hoạch, ở mục
 **Trigger pull request**: tiêu đề, workspace có repository cần theo dõi (trên GitHub, đọc bằng `gh` của
 bạn), nhánh base (Termote điền sẵn nhánh mặc định của repository), login GitHub của các tác giả, prompt và
 cấu hình chạy. Pull request vào nhánh khác bị bỏ qua. Lúc bạn lưu, Termote đọc tài khoản của từng login và
 chỉ nhận pull request của đúng các tài khoản đó; bot chỉ được tính khi bạn ghi tên. Pull request nháp bị bỏ
 qua trừ khi bạn bật; việc đang chờ mà pull request bị chuyển lại thành nháp thì chờ tới khi nó sẵn sàng trở
-lại, còn nếu trong lúc đó tác giả đẩy commit mới thì việc ấy kết thúc và head mới được một lượt riêng. Một head mới được thêm lượt khi đã yên 10 phút và lượt trước đã xong, tối đa 5 lượt (bạn có thể tắt các
+lại, còn nếu trong lúc đó tác giả đẩy commit mới thì việc ấy kết thúc và head mới được một lượt riêng. Mỗi head mới có thêm một lượt khi đã 10 phút không có commit mới và lượt trước đã xong, tối đa 5 lượt (bạn có thể tắt các
 lượt thêm này, và đổi cả hai con số). Lưu trigger là duyệt trigger, nên chỉ trình duyệt đã đăng nhập vào máy
 chủ này mới lưu được.
 
@@ -324,21 +324,22 @@ lên pull request và một chế độ hỏi trước mỗi thay đổi:
 
 Tự động khởi động mỗi việc như mọi việc đã duyệt, với tiêu đề `<title> · PR #<n>`. Cấu hình chạy giống của
 lịch: agent, chế độ của nó, và hoặc thư mục của workspace, hoặc một worktree trên nhánh
-`<branch>-pr<n>-r<round>-<id>`. Worktree đó tạo từ nhánh base, được Termote fetch trước qua https bằng
-credential của `gh`. Thiết lập worktree tắt trừ khi bạn bật: nó có thể chép bí mật, như file `.env`, vào chỗ
-agent đọc chữ của người khác. Agent không bao giờ chạy ở chế độ bypass, hay ở chế độ auto của OpenCode. Bản
+`<branch>-pr<n>-r<round>-<id>`. Worktree đó tạo từ nhánh base, mà Termote tải về trước qua https bằng
+credential của `gh`. Thiết lập worktree tắt trừ khi bạn bật: thiết lập có thể chép bí mật, như file `.env`, vào
+chỗ agent đọc chữ của người khác. Agent không bao giờ chạy ở chế độ **Bỏ qua mọi quyền**, hay ở chế độ **Tự
+duyệt** của OpenCode. Bản
 thân Termote không tải gì của pull request và không đăng gì lên đó: agent làm gì với nó là do prompt của bạn.
 
 Nội dung pull request, kể cả comment, là chữ của người khác và có thể điều khiển agent. Khi agent lấy mã
 của pull request về, hay chạy test hoặc build, nó chạy mã của tác giả với quyền của bạn. Chỉ ghi tên những tác giả
 bạn tin, giữ chế độ của agent hẹp nhất mà việc cần, và để tắt thiết lập worktree nếu việc không cần tới.
 
-Các trigger do bản build trước tạo, loại review trong worktree riêng rồi đăng bản review, bị bỏ khi bạn cập
-nhật: thẻ Plan báo điều đó tới khi bạn đóng thông báo, và các việc của chúng chưa bắt đầu sẽ kết thúc. Hãy tạo
-trigger mới thay chúng. Các worktree chúng để lại trong `~/.termote/pr-worktrees` thì bạn tự xoá: trong từng
-repository, `git worktree list` cho thấy những worktree nằm trong thư mục đó; xoá từng cái bằng
+Khi bạn cập nhật, Termote bỏ các trigger do bản build trước tạo (loại review trong worktree riêng rồi đăng bản
+review): tab Kế hoạch báo điều này tới khi bạn đóng thông báo, và những việc chưa bắt đầu của các trigger đó sẽ kết
+thúc. Hãy tạo trigger mới thay cho chúng. Các worktree chúng để lại trong `~/.termote/pr-worktrees` thì bạn tự xóa:
+trong từng repository, `git worktree list` cho thấy những worktree nằm trong thư mục đó; xóa từng cái bằng
 `git worktree remove <đường dẫn>` (thêm `--force` khi trong đó còn file bạn không cần nữa, như
-`TERMOTE_REVIEW.md`), rồi xoá các thư mục rỗng còn lại.
+`TERMOTE_REVIEW.md`), rồi xóa các thư mục rỗng còn lại.
 
 ## Câu hỏi chờ bạn
 
@@ -382,8 +383,8 @@ dòng lệnh của một Termote khác thì không.
 
 Agent được giao một việc cũng hỏi được về việc đó, và nó hoặc orchestrator có thể nhờ bạn duyệt các
 file trong worktree của việc, chẳng hạn một bản kế hoạch hay một thiết kế, trước khi làm tiếp. Thẻ
-liệt kê các file; bấm file nào thì file đó mở ngay bên dưới, chỉ để đọc. Bấm **Duyệt**, hoặc **Cần
-sửa** kèm ghi chú, là trả lời xong. Agent chỉ được báo là Q3 đã có câu trả lời, rồi tự đọc câu trả
+liệt kê các file; bấm file nào thì file đó mở ngay bên dưới, chỉ để đọc. Bấm **Duyệt**, hoặc **Yêu
+cầu sửa** kèm ghi chú, là trả lời xong. Agent chỉ được báo là Q3 đã có câu trả lời, rồi tự đọc câu trả
 lời từ Termote, nên một dòng do chương trình khác gõ vào ô nhập không giả được lời duyệt của bạn. Câu
 trả lời duyệt đúng nội dung file lúc agent hỏi: file nào đã đổi từ lúc đó thì thẻ nêu tên, hiện lại
 file, và không nhận câu trả lời của bạn. Agent không được báo: hãy bỏ qua thẻ (agent thấy việc này) rồi
@@ -554,7 +555,7 @@ rồi chuyển việc từ cần xem lại sang đã xong; nhờ vậy các vi�
 là không đóng gì:
 
 - việc được giao từ chính pane của orchestrator, hoặc do một lịch hay một trigger pull request tạo
-  (nhưng không chạy từ pane của chính agent một việc như vậy), và đang chờ xem lại hoặc đã kết thúc;
+  (nhưng lệnh không chạy được từ pane của agent đang làm một việc như vậy), và đang chờ xem lại hoặc đã kết thúc;
 - agent của việc đang nghỉ (không làm, không chờ hộp thoại, không còn gì chạy nền) và lượt cuối của
   nó đã được đọc; agent đã thoát thì còn lại shell, shell đó cũng được đóng;
 - trong tab không còn gì khác đang chạy, và không có workspace nào khác làm việc trong worktree (các

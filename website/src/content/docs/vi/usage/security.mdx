@@ -44,10 +44,10 @@ giới hạn những gì Termote chạm tới, hãy chạy nó dưới một tà
 - CLI tới server native qua một socket mà chỉ tài khoản của nó mở được (Unix socket `0600` trong thư mục
   `0700`, hoặc named pipe có ACL chỉ ghi tài khoản đó và SYSTEM), sau khi đã kiểm tra đầu server chạy dưới
   chính tài khoản đó hoặc root/SYSTEM (trên Windows: pipe thuộc sở hữu của tài khoản đó hoặc SYSTEM). Qua
-  đường này CLI không gửi mật khẩu; `termote status` ghi `Via: socket`. CLI không gửi mật khẩu ở bất kỳ
-  đâu, vì Termote chỉ giữ hash của nó. Khi bật đăng nhập, server không chạy nếu thiếu socket này. Máy host
-  tới container qua `docker`/`podman exec` và một socket bên trong container, rồi coi mọi thứ nhận về là
-  dữ liệu không đáng tin.
+  đường này CLI không gửi mật khẩu; `termote status` ghi `Via: socket`. Thực ra CLI không gửi mật khẩu đi
+  đâu cả, vì Termote chỉ giữ hash của mật khẩu. Khi bật đăng nhập, thiếu socket này thì server không chạy.
+  Máy host tới container qua `docker`/`podman exec` và một socket bên trong container, và coi mọi thứ nhận
+  về là dữ liệu không đáng tin.
 - Cài đặt > Thiết bị & đăng nhập và `termote signins` liệt kê các trình duyệt đăng nhập bằng mật khẩu
   (trang đăng nhập, Basic auth, link từ CLI); bạn đăng xuất được từng trình duyệt, hoặc mọi trình duyệt
   trừ trình duyệt đang dùng. Đăng xuất một trình duyệt sẽ đóng các terminal nó đang mở, kể cả terminal
@@ -67,7 +67,7 @@ giới hạn những gì Termote chạm tới, hãy chạy nó dưới một tà
 - Đăng nhập sai và mã ghép cặp sai bị giới hạn tần suất.
 - Thiết bị chỉ xem bị server từ chối mọi thao tác ghi, chứ không chỉ bị ẩn nút trong giao diện.
 - Với Zellij (`--mux zellij`), phím bạn gõ và tin nhắn Chat chỉ tới pane qua terminal của một client
-  Zellij của Termote, không bao giờ qua tham số tiến trình, thứ mà người dùng cục bộ khác đọc được. Thiết
+  Zellij của Termote, không bao giờ qua tham số tiến trình, vì người dùng cục bộ khác đọc được tham số đó. Thiết
   bị chỉ xem theo dõi pane Zellij qua `zellij subscribe`, vốn không gõ được.
 - Với herdr-core (`--mux hc`), vốn không có đăng nhập riêng, Termote chỉ chạy native, không bao giờ trong
   container, và `--no-auth` phải kèm `--allow-hc-no-auth`. Termote chỉ gọi một danh sách cố định các
@@ -268,7 +268,7 @@ terminal của bạn, đừng nhờ agent lập trình chạy, vì transcript c�
   `termote restart --password-stdin` đọc mật khẩu bạn tự chọn (ít nhất 8 ký tự) từ dòng đầu của stdin và
   không bao giờ in ra. Với container: `termote container up --fresh`.
 
-Mật khẩu mới đăng xuất mọi thiết bị đã ghép với server đó và mọi trình duyệt đang đăng nhập vào nó.
+Đặt mật khẩu mới thì mọi thiết bị đã ghép với server đó và mọi trình duyệt đang đăng nhập vào server đều bị đăng xuất.
 
 ## Khi mất một thiết bị
 

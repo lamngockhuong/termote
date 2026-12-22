@@ -64,8 +64,8 @@ này khi các terminal không cần công cụ trên máy (như `claude` hay `gi
   và các thiết bị đã ghép cặp với container phải ghép cặp lại. Phía server native không bị ảnh hưởng.
 - Cổng mặc định của container là 7680. Nếu server native hay chương trình khác đang giữ cổng đó, `container up`
   chuyển sang cổng trống (17680, 27680, ..., rồi cổng do hệ điều hành cấp), in cổng mới và giữ nó cho các lần
-  sau. Cổng chọn bằng `--port`, hay cổng mà đường hầm `--cloudflare` trỏ tới, thì bị từ chối; `--port auto` cho
-  phép đổi lại.
+  sau. Riêng cổng chọn bằng `--port`, hay cổng mà đường hầm `--cloudflare` trỏ tới, thì không tự đổi: `container up`
+  từ chối chạy; `--port auto` cho phép đổi cổng trở lại.
 - Khi chạy từ thư mục mã nguồn clone bằng git, hoặc với `--build`, nó tự dựng `termote:local` từ Dockerfile
   thay vì tải về.
 

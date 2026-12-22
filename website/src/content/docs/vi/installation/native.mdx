@@ -465,7 +465,7 @@ termote logs server     # last server log lines
 | Thiếu phiên Zellij                       | Chạy `termote start` từ shell thấy các phiên đó (`zellij list-sessions`); phiên EXITED không được liệt kê |
 | `zellij_version_mismatch` sau khi nâng cấp | Khởi động lại các phiên Zellij của bản cũ (hoặc Termote)                                   |
 | `zellij_socket_dir`                      | Thư mục socket Zellij không riêng của bạn (log ghi lý do): `chmod 700` nó, hoặc đặt `ZELLIJ_SOCKET_DIR` tới một thư mục riêng |
-| Cổng đang bị dùng                        | Cổng không chọn bằng `--port` tự chuyển sang cổng trống (`start` in cổng mới); cổng đã chọn thì bị từ chối: dừng chương trình kia hoặc chọn `termote start --port <port>` |
+| Cổng đang bị dùng                        | Cổng không chọn bằng `--port` tự chuyển sang cổng trống (`start` in cổng mới); cổng đã chọn thì `start` từ chối: dừng chương trình kia hoặc chọn `termote start --port <port>` |
 | Host bị từ chối (403)                    | Chạy lệnh `termote start --allow-host <name>` mà thông báo lỗi ghi                           |
 | Proxy không nhận được phản hồi           | Log có dòng `local-user-refused`: chạy lệnh `termote start --allow-local-user <name>` mà log ghi |
 | Không dùng được mật khẩu đã lưu          | Hash bị sửa, hoặc mật khẩu mã hóa kiểu cũ mất file `secret`: `termote start --fresh`         |

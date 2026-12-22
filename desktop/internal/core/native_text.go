@@ -294,7 +294,7 @@ var nativeTexts = map[string]map[string]string{
 		"menu.waitingBlocked":    "cần bạn",
 		"menu.waitingDone":       "đã xong",
 		"menu.waitingMore":       "%d agent khác…",
-		"menu.waitingHidden":     "%d trong workspace ẩn",
+		"menu.waitingHidden":     "%d agent trong workspace ẩn",
 		"menu.waitingTooltip":    "%d agent đang chờ",
 		"menu.waitingTooltipOne": "1 agent đang chờ",
 
@@ -307,8 +307,8 @@ var nativeTexts = map[string]map[string]string{
 		"instance.noAnswer":    "Một bản Termote khác đang chạy nhưng không phản hồi. Hãy thoát nó từ biểu tượng ở khay hệ thống hoặc Dock (hoặc kết thúc termote-desktop trong trình quản lý tác vụ của hệ thống), rồi mở lại Termote.",
 		"instance.ok":          "OK",
 
-		"link.switchTitle": "Mở pane của target khác?",
-		"link.switchBody":  "Link này mở một pane của %s. Chuyển sang target đó?",
+		"link.switchTitle": "Mở pane của một Termote khác?",
+		"link.switchBody":  "Link này mở một pane của %s. Chuyển sang đó?",
 		"link.switch":      "Chuyển",
 
 		"pick.title":   "Chọn Termote",
@@ -349,11 +349,11 @@ var nativeTexts = map[string]map[string]string{
 		"web.confirm.on": "Bật truy cập web?\n\nTermote sẽ khởi động lại và mở cổng %d, chỉ máy này vào được, trừ khi đã bật " +
 			"LAN, Tailscale hoặc Cloudflare: khi đó trình duyệt mở được Termote bằng mật khẩu hoặc từ thiết bị đã ghép. " +
 			"Các terminal đang mở sẽ kết nối lại; ai đăng nhập bằng mật khẩu, kể cả ứng dụng này, phải đăng nhập lại (thiết bị đã ghép vẫn giữ đăng nhập).",
-		"web.confirm.onMoved": "Bật truy cập web?\n\nCổng %d đang bị chương trình khác dùng, nên Termote khởi động lại và " +
+		"web.confirm.onMoved": "Bật truy cập web?\n\nChương trình khác đang dùng cổng %d, nên Termote khởi động lại và " +
 			"mở cổng %d thay thế, chỉ máy này vào được, và giữ cổng đó cho các lần sau: trình duyệt đã mở địa chỉ cũ phải " +
 			"mở địa chỉ mới. Các terminal đang mở sẽ kết nối lại; ai đăng nhập bằng mật khẩu, kể cả ứng dụng này, phải " +
 			"đăng nhập lại (thiết bị đã ghép vẫn giữ đăng nhập).",
-		"web.moved":      "Đã bật truy cập web. Cổng %d đang bị dùng, nên giờ Termote trả lời ở %s.",
+		"web.moved":      "Đã bật truy cập web. Cổng %d đã có chương trình khác dùng nên giờ địa chỉ của Termote là %s.",
 		"web.yes.offAll": "Tắt tất cả",
 		"web.confirm.offExposed": "Termote đang truy cập được từ bên ngoài máy này:\n%s\n\nTắt truy cập web sẽ tắt luôn những cách " +
 			"này: điện thoại, trình duyệt và máy khác đang vào Termote qua đó sẽ mất quyền truy cập. Termote khởi động " +
@@ -405,7 +405,7 @@ var nativeTexts = map[string]map[string]string{
 		"options.path":         "%s sẽ hiện trong Files cho mọi thiết bị đã ghép.",
 		"options.mux":          "Các tab đang mở thuộc về %s: chúng vẫn chạy, nhưng chỉ hiện lại khi bạn chuyển về backend đó.",
 		"options.port":         "Các link tới cổng %d sẽ không dùng được nữa; Termote nhận kết nối ở cổng %d.",
-		"options.fresh":        "Termote sẽ đặt một mật khẩu mới ngẫu nhiên. Termote không lưu mật khẩu nên không hiện lại được.",
+		"options.fresh":        "Termote sẽ đặt một mật khẩu ngẫu nhiên mới. Termote không lưu mật khẩu nên không thể hiện lại.",
 		"options.ownPassword":  "Mật khẩu bạn vừa nhập sẽ thành mật khẩu mới.",
 		"options.warning":      "Termote báo: %s",
 		"options.restarts":     "Termote trên %s sẽ khởi động lại: các thiết bị khác mất kết nối vài giây.",
@@ -462,7 +462,7 @@ var nativeTexts = map[string]map[string]string{
 		"notify.action.deny":          "Từ chối",
 		"notify.answer.typeInPane":    "Mở pane để gõ câu trả lời khác",
 		"notify.answer.hiddenPreview": "Agent cần bạn",
-		"notify.answer.locked":        "Mở khoá máy rồi trả lời từ thông báo",
+		"notify.answer.locked":        "Mở khóa máy rồi trả lời từ thông báo",
 		"notify.answer.stale":         "Thông báo này đã cũ; mở pane để trả lời",
 		"notify.answer.changed":       "Câu hỏi đã đổi; mở pane để trả lời",
 		"notify.answer.viewOnly":      "Thiết bị này chỉ được xem",
@@ -472,15 +472,15 @@ var nativeTexts = map[string]map[string]string{
 		"notify.reply.placeholder":    "Nhắn cho agent",
 		"notify.reply.send":           "Gửi",
 		"notify.reply.open":           "Trả lời",
-		"notify.reply.draft":          "Ô nhập của agent đang có bản nháp. Tin của bạn được giữ lại; mở pane để gửi",
-		"notify.reply.sessionChanged": "Agent đã sang phiên khác. Tin của bạn được giữ lại",
-		"notify.reply.shell":          "Tin bắt đầu bằng \"!\" không gửi từ thông báo. Tin đã được giữ lại",
-		"notify.reply.notReady":       "Agent chưa nhận tin lúc này. Tin của bạn được giữ lại",
-		"notify.reply.tooLong":        "Tin dài hơn 16 KB. Tin đã được giữ lại",
-		"notify.reply.stale":          "Thông báo này đã cũ. Tin của bạn được giữ lại",
-		"notify.reply.failed":         "Termote không gửi được tin. Tin đã được giữ lại",
-		"notify.reply.locked":         "Mở khoá máy rồi gửi từ thông báo. Tin của bạn được giữ lại",
-		"notify.reply.lost":           "Thông báo này đã cũ; mở pane để gửi tin của bạn",
+		"notify.reply.draft":          "Ô soạn tin của agent đang có bản nháp. Đã giữ lại tin nhắn của bạn; mở pane để gửi",
+		"notify.reply.sessionChanged": "Agent đã sang phiên khác. Đã giữ lại tin nhắn của bạn",
+		"notify.reply.shell":          "Tin nhắn bắt đầu bằng \"!\" không gửi được từ thông báo. Đã giữ lại tin nhắn",
+		"notify.reply.notReady":       "Agent chưa nhận tin nhắn được lúc này. Đã giữ lại tin nhắn của bạn",
+		"notify.reply.tooLong":        "Tin nhắn dài quá 16 KB. Đã giữ lại tin nhắn",
+		"notify.reply.stale":          "Thông báo này đã cũ. Đã giữ lại tin nhắn của bạn",
+		"notify.reply.failed":         "Termote không gửi được tin nhắn. Đã giữ lại tin nhắn",
+		"notify.reply.locked":         "Mở khóa máy rồi gửi từ thông báo. Đã giữ lại tin nhắn của bạn",
+		"notify.reply.lost":           "Thông báo này đã cũ; mở pane để gửi tin nhắn của bạn",
 		"notify.title":                "Thông báo",
 		"notify.cannot":               "Termote không hiện được thông báo: %s",
 		"notify.noService": "Termote không hiện được thông báo: không có dịch vụ thông báo nào trả lời trên session bus của desktop này " +

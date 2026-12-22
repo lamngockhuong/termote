@@ -42,7 +42,7 @@ irm https://termote.ohnice.app/install.ps1 | iex
 termote start
 ```
 
-Trình cài đặt chỉ tải bản phát hành đúng hệ điều hành và kiến trúc máy, kiểm tra checksum rồi đặt file vào chỗ; nó không tự khởi động thứ gì. Lần đầu chạy, `termote start` tạo mật khẩu và in ra đúng một lần (chỉ khi chạy trong terminal: agent lập trình hay pipe chỉ thấy tên đăng nhập). Lệnh này cũng đăng ký server với hệ điều hành (systemd/launchd/Scheduled Task) để server vẫn chạy sau mỗi lần đăng nhập, rồi in URL khi server đã phản hồi. Bạn mở URL đó trong trình duyệt. Termote chỉ giữ hash của mật khẩu nên không lệnh nào hiện lại được, hãy ghi lại ngay. Không có mật khẩu, bạn vẫn đăng nhập trình duyệt của máy này bằng:
+Trình cài đặt chỉ tải bản phát hành đúng hệ điều hành và kiến trúc máy, kiểm tra checksum rồi đặt file vào chỗ; nó không tự khởi động thứ gì. Lần đầu chạy, `termote start` tạo mật khẩu và in ra đúng một lần (chỉ khi chạy trong terminal: agent lập trình hay pipe chỉ thấy tên đăng nhập). Lệnh này cũng đăng ký server với hệ điều hành (systemd/launchd/Scheduled Task) để server vẫn chạy sau mỗi lần đăng nhập, rồi in URL khi server đã phản hồi. Bạn mở URL đó trong trình duyệt. Termote chỉ giữ hash của mật khẩu, không lệnh nào hiện lại được, nên hãy ghi lại ngay. Không có mật khẩu, bạn vẫn đăng nhập được trình duyệt của máy này bằng:
 
 ```bash
 termote url --open
@@ -182,11 +182,11 @@ trong tab **Kế hoạch** của màn hình tổng quan, nơi bạn trả lời 
 
 ### Quên mật khẩu
 
-Termote chỉ giữ hash của mật khẩu nên không hiện lại được. Hãy tự chạy trong terminal của bạn (đừng nhờ agent lập trình chạy, vì transcript của nó sẽ giữ lại mật khẩu):
+Termote chỉ giữ hash của mật khẩu nên không hiện lại được. Hãy tự chạy các lệnh dưới đây trong terminal của bạn, đừng nhờ agent lập trình, vì transcript của agent sẽ giữ lại mật khẩu:
 
 - `termote url --open` đăng nhập trình duyệt của máy này mà không cần mật khẩu; `termote pair` tạo mã để đăng nhập một thiết bị khác
-- `termote restart --fresh` đặt mật khẩu mới và in ra một lần; `termote restart --password-stdin` đọc mật khẩu bạn tự chọn từ stdin. Với container: `termote container up --fresh`
-- Mật khẩu mới đăng xuất mọi thiết bị đã ghép và mọi trình duyệt của server đó
+- `termote restart --fresh` đặt mật khẩu mới và in ra một lần; `termote restart --password-stdin` đọc từ stdin một mật khẩu do bạn tự chọn. Mật khẩu của container: `termote container up --fresh`
+- Đặt mật khẩu mới thì mọi thiết bị đã ghép và mọi trình duyệt của server đó đều bị đăng xuất
 
 ### Cho thiết bị khác truy cập
 
@@ -230,7 +230,7 @@ Không có cách nâng cấp tại chỗ từ 0.x lên 1.0: cấu trúc cài đ�
 ```bash
 # Linux, macOS
 ~/.termote/scripts/termote.sh uninstall all   # dừng native + container, reset Tailscale serve
-~/.termote/scripts/termote.sh unlink          # xoá symlink 'termote'
+~/.termote/scripts/termote.sh unlink          # xóa symlink 'termote'
 rm -rf ~/.termote
 hash -r                                       # zsh: rehash
 ```

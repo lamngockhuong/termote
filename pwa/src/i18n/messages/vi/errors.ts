@@ -24,11 +24,11 @@ export default {
     'Orchestrator đặt câu hỏi này không còn chạy nữa. Hãy trả lời trong terminal của nó',
   'errors.ask_not_found': 'Câu hỏi này không còn tồn tại',
   'errors.review_ask_user_only':
-    'Chỉ bạn mới trả lời được yêu cầu duyệt, khi đăng nhập từ trình duyệt',
+    'Chỉ bạn mới trả lời được yêu cầu duyệt, từ trình duyệt đã đăng nhập',
   'errors.review_files_changed':
-    'File của yêu cầu duyệt đã đổi từ khi agent hỏi: hãy đọc lại',
+    'Các file cần duyệt đã đổi từ khi agent hỏi: hãy đọc lại',
   'errors.review_file_invalid':
-    'Không duyệt được file này: nó không phải file thường trong worktree của việc, hoặc là file bí mật',
+    'Không duyệt được file này: đây không phải file thường trong worktree của việc, hoặc là file bí mật',
   'errors.review_no_worktree': 'Việc này không có worktree để duyệt file',
   'errors.base_not_found': 'Nhánh gốc không trỏ tới commit nào',
   'errors.base_required': 'Hãy chọn nhánh gốc: đây là worktree chính',
@@ -97,7 +97,7 @@ export default {
   'errors.finish_no_worktree': 'Việc này không có worktree',
   'errors.finish_not_mine': 'Chỉ agent đã giao việc này mới dọn được nó ở đây',
   'errors.finish_from_job_agent':
-    'Agent của một việc Termote tự khởi động không được dọn việc do lịch hay trigger tạo',
+    'Agent của việc do Termote tự khởi động không được dọn việc do lịch hay trigger tạo ra',
   'errors.finish_open_ask': 'Vẫn còn một câu hỏi về việc này đang chờ trả lời',
   'errors.finish_self':
     'Tab hoặc worktree của việc này chứa chính agent đang dọn nó',
@@ -199,7 +199,7 @@ export default {
   'errors.job_no_agent': 'Không có agent nào chạy trong pane đó',
   'errors.job_not_found': 'Việc này không còn tồn tại',
   'errors.job_open_ask':
-    'Việc này đang chờ bạn trả lời một câu hỏi về nó. Hãy trả lời hoặc bỏ qua câu đó trước',
+    'Việc này đang chờ bạn trả lời một câu hỏi. Hãy trả lời hoặc bỏ qua câu hỏi đó trước',
   'errors.job_not_todo': 'Việc này đã được bắt đầu rồi',
   'errors.job_unfinished': 'Chỉ xóa được việc đã xong, thất bại hoặc bị bỏ',
   'errors.job_workspace_bound':
@@ -260,9 +260,9 @@ export default {
   'errors.mode_refused':
     'Chỉ bạn mới chọn được chế độ nới quyền cho agent, trong PWA hoặc ứng dụng desktop',
   'errors.invalid_flag': 'Tham số này không được phép',
-  'errors.flags_conflict': 'Tham số đã được đổi ở nơi khác. Hãy tải lại',
+  'errors.flags_conflict': 'Tham số vừa được đổi ở nơi khác. Hãy tải lại',
   'errors.flags_unreadable':
-    'Không đọc được tham số đã lưu. Hãy sửa hoặc xoá file trên máy host',
+    'Không đọc được tham số đã lưu. Hãy sửa hoặc xóa file trên máy host',
   'errors.flags_unavailable': 'Server này không lưu được tham số bổ sung',
   'errors.flags_save_failed': 'Không lưu được tham số trên máy host',
   'errors.partial_paste':
@@ -273,7 +273,7 @@ export default {
   'errors.place_not_supported': 'Không dùng được trong Place',
   'errors.prompt_changed': 'Màn hình đã đổi. Hãy xem lại hộp thoại',
   'errors.prompt_too_long':
-    'Prompt quá dài khi thêm ghi chú của Termote cho agent ở đầu',
+    'Prompt quá dài khi thêm ghi chú của Termote cho agent vào đầu',
   'errors.prompt_expired': 'Hộp thoại này đã được trả lời hoặc đã hết hạn',
   'errors.prompt_answered_elsewhere':
     'Câu hỏi này đã được trả lời trong terminal',
@@ -411,37 +411,37 @@ export default {
     'Mục này chỉ bật được từ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp',
   'errors.alerts_unavailable':
     'Server này không gửi được cảnh báo tới dịch vụ khác',
-  'errors.invalid_webhook': 'Đích nhận không hợp lệ với dịch vụ này',
-  'errors.webhook_not_configured': 'Chưa lưu đích nhận nào',
-  'errors.webhook_failed': 'Đích nhận không nhận tin thử',
+  'errors.invalid_webhook': 'Nơi nhận không hợp lệ với dịch vụ này',
+  'errors.webhook_not_configured': 'Chưa lưu nơi nhận nào',
+  'errors.webhook_failed': 'Nơi nhận không nhận tin nhắn thử',
   'errors.run_invalid': 'Cấu hình chạy này không hợp lệ',
-  'errors.run_unsupported': 'Máy chủ này không tự khởi động được agent đó',
+  'errors.run_unsupported': 'Server này không tự khởi động được agent đó',
   'errors.run_changed':
     'Việc này đã thay đổi từ lúc bạn xem. Hãy xem lại trước khi duyệt',
   'errors.run_none': 'Việc này chưa có cấu hình chạy',
   'errors.run_no_repo':
     'Việc chỉ tự chạy được trong workspace của một repository git',
   'errors.run_bound':
-    'Cấu hình chạy của việc chỉ đổi được khi việc còn chờ agent đầu tiên',
+    'Chỉ đổi được cấu hình chạy khi việc còn chờ agent đầu tiên',
   'errors.run_user_only':
-    'Chỉ bạn mới duyệt được, từ trình duyệt đã đăng nhập vào máy chủ này',
+    'Chỉ bạn mới duyệt được, từ trình duyệt đã đăng nhập vào server này',
   'errors.run_prompt':
     'Việc tự chạy cần một prompt: không rỗng, không quá dài và không phải lệnh shell',
   'errors.run_remote':
-    'Orchestrator của một Termote khác đã tạo hoặc khởi động việc này: nó sẽ khởi động việc',
+    'Orchestrator của một Termote khác đã tạo hoặc khởi động việc này, nên orchestrator đó sẽ khởi động việc',
   'errors.job_dispatching': 'Termote đang khởi động agent của việc này',
   'errors.dispatch_invalid':
     'Số agent chạy cùng lúc từ 1 đến 8; các tỉ lệ phần trăm từ 10 đến 100',
-  'errors.schedules_unavailable': 'Máy chủ này không có lịch chạy',
+  'errors.schedules_unavailable': 'Server này không có lịch chạy',
   'errors.schedule_not_found': 'Lịch này không còn nữa',
-  'errors.too_many_schedules': 'Tối đa 50 lịch. Hãy xoá bớt một lịch trước',
-  'errors.schedule_changed': 'Lịch đã đổi kể từ lúc bạn đọc. Hãy xem lại',
+  'errors.too_many_schedules': 'Tối đa 50 lịch. Hãy xóa bớt một lịch trước',
+  'errors.schedule_changed': 'Lịch đã đổi kể từ lúc bạn xem. Hãy xem lại',
   'errors.schedule_no_missed': 'Lịch này không còn lượt lỡ nào',
   'errors.schedule_run_pending':
-    'Lượt chạy bù vẫn đang được tạo, nên chưa bỏ qua được',
-  'errors.schedules_unreadable': 'Máy chủ không đọc được các lịch',
+    'Chạy bù vẫn đang tạo lượt này, nên chưa bỏ qua được',
+  'errors.schedules_unreadable': 'Server không đọc được các lịch',
   'errors.schedule_repo_closed':
-    'Chưa mở workspace nào của repository của lịch. Hãy mở một workspace trước',
+    'Chưa mở workspace nào của repository mà lịch dùng. Hãy mở một workspace trước',
   'errors.schedule_overlap':
     'Một lượt của lịch này vẫn đang chờ hoặc đang chạy',
   'errors.schedule_no_repo':
@@ -449,15 +449,15 @@ export default {
   'errors.schedule_invalid': 'Lịch này không hợp lệ',
   'errors.pr_trigger_not_found': 'Trigger này không còn nữa',
   'errors.too_many_pr_triggers':
-    'Tối đa 20 trigger. Hãy xoá bớt một trigger trước',
+    'Tối đa 20 trigger. Hãy xóa bớt một trigger trước',
   'errors.pr_trigger_bypass':
-    'Agent của trigger không bao giờ chạy ở chế độ bypass hay chế độ auto của OpenCode: nó đọc văn bản của người khác',
-  'errors.pr_trigger_changed': 'Trigger đã đổi kể từ lúc bạn đọc. Hãy xem lại',
+    'Agent của trigger không bao giờ chạy ở chế độ Bỏ qua mọi quyền hay chế độ Tự duyệt của OpenCode, vì agent đọc nội dung do người khác viết',
+  'errors.pr_trigger_changed': 'Trigger đã đổi kể từ lúc bạn xem. Hãy xem lại',
   'errors.pr_author_unknown': 'Có một login không thuộc tài khoản GitHub nào',
   'errors.pr_trigger_invalid': 'Trigger này không hợp lệ',
   'errors.pr_trigger_placeholder':
-    'Prompt dùng một biến mà trigger không có, hoặc có một dấu ngoặc nhọn đứng riêng: muốn viết dấu ngoặc thì gõ {{ hoặc }}',
-  'errors.base_fetch_failed': 'Không lấy được nhánh base từ GitHub',
+    'Prompt dùng một biến trigger không có, hoặc có dấu ngoặc nhọn đứng riêng: muốn viết dấu ngoặc nhọn thì gõ {{ hoặc }}',
+  'errors.base_fetch_failed': 'Không lấy được nhánh gốc từ GitHub',
   'errors.base_fetch_config':
-    'Cấu hình git riêng của repository đặt tuỳ chọn http hoặc viết lại URL: Termote không lấy gì ở đó',
+    'Cấu hình git riêng của repository đặt tùy chọn http hoặc viết lại URL, nên Termote không lấy gì từ đó',
 } satisfies Translation<typeof en>
