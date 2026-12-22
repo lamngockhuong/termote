@@ -1565,6 +1565,9 @@ jobs:
       - name: Run website install check tests
         run: ./tests/test-check-site-installs.sh
 
+      - name: Run spec reference check tests
+        run: ./tests/test-check-spec-refs.sh
+
   # install.sh is POSIX sh; macOS has BSD tools and shasum. Cancelled with no
   # step run: no arm64 macOS runner took the job (see go-test).
   test-install-macos:
@@ -1786,6 +1789,19 @@ jobs:
 
       - name: Check formatting (dprint)
         run: npx --yes dprint@0.60.1 check
+
+  # On every pull request: a rename in the code breaks a reference as much as
+  # an edit of the specs does. It reads files only and takes seconds.
+  spec-refs:
+    name: Spec References
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the code references of docs/features
+        run: node scripts/check-spec-refs.mjs
 
   # Secrets in any commit of the history of the ref under test, not only the
   # files at HEAD; other branches on origin are not scanned, so a leak there

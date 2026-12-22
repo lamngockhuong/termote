@@ -1,7 +1,7 @@
 # Termote Makefile
 # Usage: make <target>
 
-.PHONY: help build build-pwa build-api build-desktop build-desktop-pwa build-desktop-windows perf desktop-syso test test-desktop test-go test-hc test-cli test-install test-homebrew-formula test-termote-plugins test-entrypoints test-herdr-plugin test-git-hooks test-site-installs start container-up container-down uninstall health clean release release-dry fmt fmt-check brand-assets llms claude-chat-tags codex-chat-items
+.PHONY: help build build-pwa build-api build-desktop build-desktop-pwa build-desktop-windows perf desktop-syso test test-desktop test-go test-hc test-cli test-install test-homebrew-formula test-termote-plugins test-entrypoints test-herdr-plugin test-git-hooks test-site-installs test-spec-refs check-spec-refs start container-up container-down uninstall health clean release release-dry fmt fmt-check brand-assets llms claude-chat-tags codex-chat-items
 
 # Default target
 help:
@@ -38,6 +38,7 @@ help:
 	@echo "Format:"
 	@echo "  make fmt            Format markdown/mdx files (dprint)"
 	@echo "  make fmt-check      Check markdown/mdx formatting"
+	@echo "  make check-spec-refs Check the code references of docs/features"
 	@echo ""
 	@echo "Brand:"
 	@echo "  make brand-assets   Regenerate icons and social images from assets/branding"
@@ -116,7 +117,7 @@ container-down:
 	./scripts/termote.sh container down
 
 # Test targets
-test: test-go test-cli test-install test-homebrew-formula test-termote-plugins test-entrypoints test-herdr-plugin test-git-hooks test-site-installs
+test: test-go test-cli test-install test-homebrew-formula test-termote-plugins test-entrypoints test-herdr-plugin test-git-hooks test-site-installs test-spec-refs
 	@echo ""
 	@echo "All tests completed!"
 
@@ -167,6 +168,14 @@ test-git-hooks:
 test-site-installs:
 	@chmod +x tests/test-check-site-installs.sh
 	@./tests/test-check-site-installs.sh
+
+test-spec-refs:
+	@chmod +x tests/test-check-spec-refs.sh
+	@./tests/test-check-spec-refs.sh
+
+# The code references of docs/features: files and names, no line numbers
+check-spec-refs:
+	@node scripts/check-spec-refs.mjs
 
 # Format targets (dprint)
 fmt:

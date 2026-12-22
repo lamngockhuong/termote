@@ -327,6 +327,7 @@ manual `readlink` loop to resolve their own directory through a symlink.
 make test-cli      # tests/test-termote.sh (dev shim behavior)
 make test-install   # tests/test-install.sh (install.sh, fake curl)
 make test-git-hooks # tests/test-git-hooks.sh (git hooks installer and hooks, fake lefthook)
+make test-spec-refs # tests/test-check-spec-refs.sh (the check of docs/features' code references)
 ```
 
 Test patterns: fake `termote`/`curl` executables, capture output with command substitution,

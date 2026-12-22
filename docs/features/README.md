@@ -2,8 +2,8 @@
 
 One spec per Termote feature, describing what the code does today: who it is for, what the user sees,
 the rules the server and the PWA apply, the permissions, the data it touches and its known limits. Every
-behaviour line cites the code it comes from as `path:line`, so a reader can check it and a reviewer can
-see when it drifts.
+behaviour line cites the code it comes from (see [Code references](#code-references)), so a reader can
+check it.
 
 These are `atk:spec` feature specs (the format of the repository's `.atk` profile). They are updated in
 place when behaviour changes, in the same pull request as the change. Each one ends with Open questions for
@@ -13,6 +13,21 @@ Khuong. They are written in English only; `docs/vi` is not a full mirror of `doc
 For how Termote is built, see [system-architecture.md](../system-architecture.md); for where each feature
 lives in the code, [key-files.md](../key-files.md); for the security rules, the
 [security invariants](../security-invariants/README.md).
+
+## Code references
+
+A reference names a file and what it declares, never a line number: a line moves with every edit above it.
+
+- `path#name`, the path from the repository's root: `server/stream.go#handleStream`. A Go method or field is
+  `Type.name` (`server/job_store.go#jobStore.remove`), a heading of a document its anchor.
+- `#name` right after another reference, with a comma between them, is a name of the same file.
+- The path alone is for a file's header comment, or code inside no declaration.
+- A run of declarations is cited by its first one, code in a large function by the function. For one part of a
+  component, cite the handler or the child component it renders.
+
+`node scripts/check-spec-refs.mjs` (`make check-spec-refs`, and CI on every pull request) fails on a line
+number, a missing file and a name its file no longer declares. It cannot tell that a declaration kept its name
+and changed what it does: a pull request that changes behaviour still updates the spec.
 
 ## Sessions & terminal
 

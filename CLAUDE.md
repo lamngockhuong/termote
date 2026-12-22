@@ -369,6 +369,9 @@ cd server && go build . && go vet ./...
 
 # Formatting (markdown/mdx via dprint)
 make fmt-check
+
+# Code references of docs/features: `path#name`, never a line number (docs/features/README.md)
+make check-spec-refs
 ```
 
 ## Testing
