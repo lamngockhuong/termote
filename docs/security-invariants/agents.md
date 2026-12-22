@@ -1709,9 +1709,12 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   The route: `requireMethod(POST)`, `requireWriteRole`, the global `writeGuard`, a 1 KB body,
   `action` `refresh` (the read's result, ci codes included; one per job every 10 s; for the
   server, 30 `gh` calls a minute and 400 an hour (`ciRefreshShare`, a third of the 1200), `ci_busy` beyond:
-  a refresh is let in by the calls it is expected to need, one for the branch and one per attached pull
-  request, then counted by those it made (a login or default branch read included), so refreshes alone never
-  spend the calls the poller follows every job with, `TestCIRefreshCountsGhCalls`, `TestCIRefreshHourShare`;
+  a refresh reserves the most calls it may make before it reads (one for the branch, one per pull request
+  attached to the job it then reads, and `ciRefreshSpare` for the hosts, the login, the default branch and a
+  retry for an older gh), holds them while it runs, and gives back those it did not make; those it made count
+  from its end, so refreshes alone never spend the calls the poller follows every job with,
+  `TestCIRefreshCountsGhCalls`, `TestCIRefreshHourShare`, `TestCIRefreshHeldWhileRunning`,
+  `TestCIRefreshReservesEveryCall`, `TestCIRefreshReadsTheJobReserved`;
   the read of `job finish` is a refresh too) or `send`. A send (the route's, the CLI's over the socket, or
   the server's own) takes the pane's lock, reads the session and a fresh snapshot, and sends only
   while the pane still runs the job's agent (`jobAgent.matches`, `job_no_agent` otherwise); it

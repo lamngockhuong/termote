@@ -45,6 +45,10 @@ const (
 	// (prPollShare) also spent, a sixth is left to follow the jobs. One job
 	// with one pull request refreshed every ciRefreshGap stays within it.
 	ciRefreshShare = ghHourBudget / 3
+	// ciRefreshSpare: the gh calls a read makes now and then: the hosts gh
+	// has a login for, the login, the default branch, and a list or view
+	// asked again without a field an older gh does not know.
+	ciRefreshSpare = 4
 	ciDefaultTTL   = time.Hour
 	// ciRefreshMost bounds a refresh's read.
 	ciRefreshMost = 90 * time.Second
@@ -108,11 +112,13 @@ type ciJobState struct {
 	sending bool
 }
 
-// ciRefresh is a refresh made lately and the gh calls it takes: those it is
-// expected to need (ciRefreshCalls) while it runs, then those it made.
+// ciRefresh is a refresh made lately and the gh calls it takes: the most it
+// may make (ciRefreshCalls) while it runs, then those it made, as if all
+// were made when it ended (at), so none is forgotten too early.
 type ciRefresh struct {
-	at    time.Time
-	calls int
+	running bool
+	at      time.Time
+	calls   int
 }
 
 type ciDefault struct {
@@ -178,7 +184,7 @@ func (p *ciPoller) tick(ctx context.Context) {
 	}
 	now := p.now()
 	live := map[string]bool{}
-	var due []string
+	var due []job
 	p.mu.Lock()
 	for _, j := range list {
 		if jobFinished(j.State) {
@@ -192,7 +198,7 @@ func (p *ciPoller) tick(ctx context.Context) {
 		}
 		if s.running == nil && !now.Before(s.next) {
 			s.running = make(chan struct{})
-			due = append(due, j.ID)
+			due = append(due, j)
 		}
 	}
 	for id, s := range p.state {
@@ -202,11 +208,11 @@ func (p *ciPoller) tick(ctx context.Context) {
 	}
 	p.mu.Unlock()
 	var wg sync.WaitGroup
-	for _, id := range due {
+	for _, j := range due {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			p.readClaimed(ctx, id)
+			p.readClaimed(ctx, j)
 		}()
 	}
 	wg.Wait()
@@ -221,10 +227,11 @@ func (p *ciPoller) stop(why string) {
 	}
 }
 
-// readClaimed reads job id, whose running channel the caller made, then
+// readClaimed reads job j, whose running channel the caller made, then
 // sets when it is due next.
-func (p *ciPoller) readClaimed(ctx context.Context, id string) {
-	saved, err := p.read(ctx, id)
+func (p *ciPoller) readClaimed(ctx context.Context, j job) {
+	id := j.ID
+	saved, err := p.read(ctx, j)
 	p.mu.Lock()
 	s := p.state[id]
 	if s == nil {
@@ -264,33 +271,41 @@ func ciNextRead(j job, now time.Time) time.Duration {
 	return ciEvery
 }
 
-// ciRefreshCalls is how many gh calls a refresh of j may need: its branch's
-// list and one per pull request attached by number. The calls now and then
-// (the login, the default branch) are counted once made.
+// ciRefreshCalls is the most gh calls a refresh of j makes: its branch's
+// list, one per pull request attached by number, and the spare.
 func ciRefreshCalls(j job) int {
-	if j.CI == nil {
-		return 1
+	n := 1 + ciRefreshSpare
+	if j.CI != nil {
+		n += len(j.CI.Pins)
 	}
-	return 1 + len(j.CI.Pins)
+	return n
 }
 
-// takeRefresh counts a refresh of up to calls gh calls, nil when the
-// refreshes of the last minute or hour leave no room for it. Under p.mu.
+// takeRefresh reserves up to calls gh calls for a refresh, until endRefresh;
+// nil when the refreshes running and those ended in the last minute or hour
+// leave no room for them. Under p.mu.
 func (p *ciPoller) takeRefresh(now time.Time, calls int) *ciRefresh {
-	p.refreshes = slices.DeleteFunc(p.refreshes, func(r *ciRefresh) bool { return r.at.Before(now.Add(-time.Hour)) })
+	p.refreshes = slices.DeleteFunc(p.refreshes, func(r *ciRefresh) bool { return !r.running && r.at.Before(now.Add(-time.Hour)) })
 	minute, hour := calls, calls
 	for _, r := range p.refreshes {
 		hour += r.calls
-		if !r.at.Before(now.Add(-time.Minute)) {
+		if r.running || !r.at.Before(now.Add(-time.Minute)) {
 			minute += max(r.calls, 1)
 		}
 	}
 	if minute > ciRefreshPerMinute || hour > ciRefreshShare {
 		return nil
 	}
-	r := &ciRefresh{at: now, calls: calls}
+	r := &ciRefresh{running: true, at: now, calls: calls}
 	p.refreshes = append(p.refreshes, r)
 	return r
+}
+
+// endRefresh keeps, of what r reserved, the calls it made.
+func (p *ciPoller) endRefresh(r *ciRefresh, made int) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	r.running, r.at, r.calls = false, p.now(), made
 }
 
 // refresh reads job id now (or waits for the read in flight) and returns
@@ -299,7 +314,12 @@ func (p *ciPoller) refresh(ctx context.Context, id string) (job, error) {
 	if !p.available() {
 		return job{}, errCIUnavailable
 	}
-	known, _ := p.a.jobs.job(id)
+	// The job the calls are reserved for is the one read: a pull request
+	// attached meanwhile waits for the next read.
+	known, ok := p.a.jobs.job(id)
+	if !ok {
+		return job{}, errJobNotFound
+	}
 	p.mu.Lock()
 	s := p.state[id]
 	if s == nil {
@@ -334,10 +354,8 @@ func (p *ciPoller) refresh(ctx context.Context, id string) (job, error) {
 	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), ciRefreshMost)
 	defer cancel()
 	rctx, made := countGhCalls(rctx)
-	p.readClaimed(rctx, id)
-	p.mu.Lock()
-	taken.calls = int(made.Load())
-	p.mu.Unlock()
+	p.readClaimed(rctx, known)
+	p.endRefresh(taken, int(made.Load()))
 	j, ok := p.a.jobs.job(id)
 	if !ok {
 		return job{}, errJobNotFound
@@ -354,10 +372,10 @@ type ciTarget struct {
 	byBranch bool
 }
 
-// read reads job id's pull requests and writes what changed.
-func (p *ciPoller) read(ctx context.Context, id string) (job, error) {
-	j, ok := p.a.jobs.job(id)
-	if !ok || jobFinished(j.State) {
+// read reads job j's pull requests and writes what changed.
+func (p *ciPoller) read(ctx context.Context, j job) (job, error) {
+	id := j.ID
+	if jobFinished(j.State) {
 		return j, nil
 	}
 	t, err := p.target(ctx, j)
