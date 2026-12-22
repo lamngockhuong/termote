@@ -216,7 +216,7 @@ Manual testing checklist for Termote features before release.
 
 - [ ] `termote status` (alias `health`) reports what the running server answers
 - [ ] `termote logs` shows service logs
-- [ ] `termote logs client` shows the UI debug log (older `.1` file first); `termote logs clean` empties both
+- [ ] `termote logs client` shows the UI debug log (older `.1` file first), without lines older than 7 days; `termote logs clean` empties both
 - [ ] `termote version` shows the installed version
 
 ---

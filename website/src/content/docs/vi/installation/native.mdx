@@ -481,11 +481,11 @@ Lỗi bố cục chỉ xuất hiện trên điện thoại thật (một dải t
 bàn phím) phụ thuộc vào các con số mà trình duyệt của điện thoại báo. Chế độ debug giao diện gửi các
 con số đó về server Termote của bạn, để bạn đọc chúng trên máy tính thay vì phải đoán:
 
-1. Mở About và chạm vào số phiên bản 7 lần, hoặc mở trang với `?debug-ui` thêm vào địa chỉ. Thiết
+1. Mở About và chạm vào số phiên bản 7 lần trong vòng 3 giây (chạm chậm hơn thì không có tác dụng), hoặc mở trang với `?debug-ui` thêm vào địa chỉ. Thiết
    bị phải có quyền ghi (không phải thiết bị chỉ xem) và server phải chạy native: server trong
    container không nhận các số đo này.
 2. Một dấu `DBG` nhỏ ở mép trái terminal, khoảng giữa chiều cao, hiện thời gian còn lại. Chế độ giữ bật 2 giờ kể từ lần bật gần nhất, kể cả khi
-   tải lại trang; menu của dấu này cho bật thêm 2 giờ, hiện các con số trên trang, hoặc tắt.
+   tải lại trang (trong cửa sổ ẩn danh, nơi trình duyệt không lưu gì, tải lại trang sẽ tắt chế độ); menu của dấu này cho bật thêm 2 giờ, hiện các con số trên trang, hoặc tắt.
 3. Làm lại lỗi, rồi đọc log trên máy tính:
 
 ```bash
@@ -495,9 +495,10 @@ termote logs client     # mỗi sự kiện một dòng, kèm số đo
 Mỗi dòng có giờ, phiên bản và id tiến trình của server, một id cho lượt tải trang, sự kiện (phần
 nhìn thấy đổi cỡ hoặc cuộn, bàn phím hiện hoặc ẩn, focus vào ô nhập chữ, lỗi JavaScript, vi phạm
 Content-Security-Policy) và kích thước của trang: cửa sổ, phần nhìn thấy, giá trị mà `100dvh`,
-`100svh`, `100lvh` và `100vh` quy ra, và khung của ứng dụng. Không có gì trang hiển thị được gửi đi.
-Log giữ tối đa 2 MB và một file cũ hơn, bỏ các dòng cũ hơn 7 ngày, và `termote logs clean` làm rỗng
-nó.
+`100svh`, `100lvh` và `100vh` quy ra, và khung của ứng dụng. Giá trị ô nhập và chữ trên trang không được thu thập,
+nhưng thông báo lỗi JavaScript có thể trích dữ liệu của ứng dụng: hãy đọc log trước khi chia sẻ. Log
+giữ tối đa 2 MB và một file cũ hơn, bỏ các dòng cũ hơn 7 ngày (khi thiết bị ghi vào, và khi
+`termote logs client` đọc nó), và `termote logs clean` làm rỗng nó.
 
 ### Phiên tmux / psmux
 

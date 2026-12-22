@@ -477,11 +477,12 @@ A layout bug that shows only on a real phone (a bare band under the composer, a 
 keyboard) depends on numbers the phone's browser reports. The UI debug mode sends them to your
 Termote server, so you read them on the computer instead of guessing:
 
-1. Open About and tap the version 7 times, or open the page with `?debug-ui` added to its address.
+1. Open About and tap the version 7 times within 3 seconds (slower taps do nothing), or open the page with `?debug-ui` added to its address.
    It needs a device that may write (not a view-only one) and a native server: a server in a container
    does not take them.
 2. A small `DBG` mark at the left edge of the terminal, halfway down, shows the time left. The mode stays on for 2 hours from the last time it was
-   turned on, through reloads; the mark's menu keeps it on for 2 more hours, shows the numbers on the
+   turned on, through reloads (in a private window, where the browser keeps nothing, a reload
+   turns it off); the mark's menu keeps it on for 2 more hours, shows the numbers on the
    page, or turns it off.
 3. Reproduce the bug, then read the log on the computer:
 
@@ -493,8 +494,10 @@ Each line has the server's time, version and process id, an id for the page load
 (the visible part resized or scrolled, the keyboard shown or hidden, focus moving into a text field,
 a JavaScript error, a Content-Security-Policy violation) and the page's sizes: the window, the
 visible part, what `100dvh`, `100svh`, `100lvh` and `100vh` resolve to, and the app's frame.
-Nothing the page shows is sent. The log keeps up to 2 MB and one older file, drops lines older than
-7 days, and `termote logs clean` empties it.
+No field value or page text is collected, but a JavaScript error's message can quote the app's data:
+read the log before you share it. The log keeps up to 2 MB and one older file, drops lines older than
+7 days (when a device writes to it, and when `termote logs client` reads it), and
+`termote logs clean` empties it.
 
 ### tmux / psmux Session
 
