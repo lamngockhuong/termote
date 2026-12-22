@@ -123,6 +123,7 @@ ghost: [it's, 'a''
 b'], # }
 }
 "\u0066oo": 1
+"\U00000062ar\x31": 1
 'it''s':
   under: 1
 a.b: 1
@@ -150,6 +151,11 @@ ghost = 1
 "a.b" = 1
 "c.d".e = 1
 after = 2
+"\U00000062ar" = 1
+[["x.y"]]
+z = 1
+[x.y]
+in = 1
 TOML
 echo '{ "a.b": 1, "c.d": { "e": 1 }, "f": { "g": 1 } }' > "$WORK/server/odd.json"
 echo 'a { color: red }' > "$WORK/server/x.css"
@@ -198,16 +204,16 @@ check "YAML keys" pass "11 references" \
 check "JSON keys" pass "4 references" '(`server/x.json#$schema`, `#scripts`, `#scripts.dev`, `#items`)'
 check "TOML keys" pass "9 references" \
     '(`server/p.toml#id`, `#list`, `#text`, `#a`, `#tool`, `#tool.lint.max`, `#panes`, `#after`, `#after.z`)'
-check "YAML values over lines, escaped keys and several documents" pass "10 references" \
-    '(`server/odd.yml#text`, `#map`, `#foo`, `#old`, `#new`, `#new.in`, `#last`, `#list`, `#end`, `#new`)'
-check "TOML long strings and escaped keys" pass "3 references" '(`server/odd.toml#text`, `#foo`, `#after`)'
+check "YAML values over lines, escaped keys and several documents" pass "11 references" \
+    '(`server/odd.yml#text`, `#map`, `#foo`, `#bar1`, `#old`, `#new`, `#new.in`, `#last`, `#list`, `#end`, `#new`)'
+check "TOML long strings and escaped keys" pass "5 references" '(`server/odd.toml#text`, `#foo`, `#after`, `#bar`, `#x.y.in`)'
 check "a key beside dotted ones" pass "1 references" '`server/odd.json#f.g`'
 for ref in ci.yml#build-it ci.yml#jobs.gone ci.yml#commented ci.yml#jobs.build-it.steps.name \
     ci.yml#jobs.build-it.steps.run.script ci.yml#jobs.build-it.last \
     x.json#dev x.json#items.id x.json#scripts.gone \
     p.toml#hidden p.toml#x p.toml#y p.toml#ghost p.toml#fake p.toml#max p.toml#panes.title p.toml#panes.size \
     odd.yml#ghost odd.yml#old.new odd.yml#under odd.yml#a.b odd.yml#c.d odd.yml#c.d.e \
-    odd.toml#ghost odd.toml#a.b odd.toml#c.d.e odd.json#a.b odd.json#c.d.e; do
+    odd.toml#ghost odd.toml#x.y.z odd.toml#a.b odd.toml#c.d.e odd.json#a.b odd.json#c.d.e; do
     check "no key: $ref" fail "declares no ${ref#*#}:" "\`server/$ref\`"
 done
 

@@ -179,7 +179,7 @@ function unquote(key) {
   return key
     .slice(1, -1)
     .replace(
-      /\\(?:x([\da-f]{2})|u([\da-f]{4})|U([\da-f]{8})|(["\\/]))/gi,
+      /\\(?:x([\da-fA-F]{2})|u([\da-fA-F]{4})|U([\da-fA-F]{8})|(["\\/]))/g,
       (_, x, u, U, c) => c ?? String.fromCodePoint(parseInt(x ?? u ?? U, 16)),
     )
 }
@@ -262,7 +262,7 @@ const TOML_PAIR = new RegExp(`^\\s*(${TOML_PATH})\\s*=`)
 
 function tomlNames(text) {
   const names = new Set()
-  const lists = new Set()
+  const lists = new Set() // whole paths, as JSON: a key may hold a dot
   const keys = (path) => path.match(new RegExp(TOML_KEY, 'g')).map(unquote)
   // Adds a path and what holds it, down to the first list or dotted key.
   const add = (path) => {
@@ -270,7 +270,7 @@ function tomlNames(text) {
       if (path[i - 1].includes('.')) return
       const name = path.slice(0, i).join('.')
       names.add(name)
-      if (lists.has(name)) return
+      if (lists.has(JSON.stringify(path.slice(0, i)))) return
     }
   }
   // Long strings and comments go first: what they hold is no key.
@@ -284,7 +284,7 @@ function tomlNames(text) {
     let m
     if (depth === 0 && (m = TOML_TABLE.exec(line))) {
       table = keys(m[2])
-      if (m[1] === '[[') lists.add(table.join('.'))
+      if (m[1] === '[[') lists.add(JSON.stringify(table))
       add(table)
       continue
     }
