@@ -52,6 +52,24 @@ describe('ui-debug', () => {
     expect(uiDebugUntil(1000)).toBe(0)
   })
 
+  it('reads the page value once a write is refused, storage again once one succeeds', () => {
+    localStorage.setItem(UI_DEBUG_KEY, String(1000 + 60_000))
+    const setItem = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('quota')
+      })
+    // The extension is not stored: the older stored end must not win
+    const until = turnUiDebugOn(1000)
+    expect(uiDebugUntil(1000)).toBe(until)
+    setItem.mockRestore()
+    const later = turnUiDebugOn(2000)
+    expect(localStorage.getItem(UI_DEBUG_KEY)).toBe(String(later))
+    // and reads it from storage again (another tab's change)
+    localStorage.setItem(UI_DEBUG_KEY, String(later - 1))
+    expect(uiDebugUntil(2000)).toBe(later - 1)
+  })
+
   it('tells listeners of changes here and in other tabs', () => {
     const listener = vi.fn()
     const stop = subscribeUiDebug(listener)

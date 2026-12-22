@@ -10,10 +10,14 @@ export const UI_DEBUG_DURATION_MS = 2 * 60 * 60 * 1000
 export const UI_DEBUG_PARAM = 'debug-ui'
 
 const changes = new EventTarget()
-// The value when storage refuses (a private window): kept for this page only
+// The value when storage refuses (a private window), reading or writing:
+// kept for this page only, and read instead of storage from then on, so a
+// write refused does not leave an older stored value in charge
 let inMemory = 0
+let storageFailed = false
 
 function read(): number {
+  if (storageFailed) return inMemory
   try {
     const v = Number(localStorage.getItem(UI_DEBUG_KEY))
     return Number.isFinite(v) && v > 0 ? v : 0
@@ -27,8 +31,9 @@ function store(until: number) {
   try {
     if (until) localStorage.setItem(UI_DEBUG_KEY, String(until))
     else localStorage.removeItem(UI_DEBUG_KEY)
+    storageFailed = false
   } catch {
-    // Storage refused: inMemory keeps it for this page
+    storageFailed = true
   }
   changes.dispatchEvent(new Event('change'))
 }

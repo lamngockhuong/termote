@@ -8,7 +8,9 @@ import {
 } from '../utils/ui-debug'
 import { removeUiDebugProbe } from '../utils/ui-debug-measure'
 import {
+  UI_DEBUG_BODY_MAX,
   UI_DEBUG_FLUSH_MS,
+  UI_DEBUG_SERVER_FAILURES,
   UI_DEBUG_THROTTLE_MS,
   useUiDebug,
 } from './use-ui-debug'
@@ -268,6 +270,21 @@ describe('useUiDebug', () => {
     expect(result.current.until).toBe(Date.now() + 1000)
   })
 
+  it('keeps on at its end when another tab extended it unseen', async () => {
+    const until = turnUiDebugOn()
+    const { result } = setup()
+    // Another tab's extension, its storage event not seen yet
+    localStorage.setItem(UI_DEBUG_KEY, String(until + 60_000))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(until - Date.now())
+    })
+    expect(result.current.until).toBe(until + 60_000)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000)
+    })
+    expect(result.current.until).toBe(0)
+  })
+
   it('turns off when the server refuses for good', async () => {
     fetchMock.mockResolvedValueOnce(
       answer(503, { code: 'client_debug_unavailable', error: 'x' }),
@@ -282,22 +299,16 @@ describe('useUiDebug', () => {
     )
   })
 
-  it('counts what it could not send, or had no room for', async () => {
+  it('counts what it had no room for, or the server refused as it is', async () => {
     const { result } = setup()
-    fetchMock.mockResolvedValueOnce(answer(429, { code: 'rate_limited' }))
     act(() => result.current.turnOn())
     await flush()
+    fetchMock.mockResolvedValueOnce(answer(400, { code: 'bad_ui_debug' }))
     act(() => window.dispatchEvent(new Event('orientationchange')))
-    fetchMock.mockImplementationOnce(async (_u: string, init: RequestInit) => {
-      sent.push(JSON.parse(init.body as string))
-      throw new TypeError('network')
-    })
     await flush()
-    // The two lost at first are told in the entry that went out next
-    expect(sent[0].entries[0].m.dropped).toBe(2)
-
     sent = []
-    // The lost entry told of 2 more: 3 lost so far
+    // The refused entry is told by the next one, which is among the 5
+    // oldest of 205 with no room: 6 lost so far
     act(() => {
       for (let i = 0; i < 205; i++)
         window.dispatchEvent(new Event('orientationchange'))
@@ -307,16 +318,117 @@ describe('useUiDebug', () => {
     expect(sent.flatMap((b) => b.entries)).toHaveLength(200)
     act(() => window.dispatchEvent(new Event('orientationchange')))
     await flush()
-    // The 5 oldest had no room, the first of them telling of 3 more: each
-    // count rides on the next entry recorded, and none is lost
     const told = sent
       .flatMap((b) => b.entries)
       .reduce((n, e) => n + (e.m.dropped ?? 0), 0)
-    expect(told).toBe(8)
+    expect(told).toBe(6)
     // Nothing queued: nothing sent
     sent = []
     await flush()
     expect(sent).toEqual([])
+  })
+
+  it('sends a batch again that was rate limited, lost on the way or not written', async () => {
+    const { result } = setup()
+    fetchMock.mockResolvedValueOnce(answer(429, { code: 'rate_limited' }))
+    fetchMock.mockRejectedValueOnce(new TypeError('network'))
+    fetchMock.mockResolvedValueOnce(
+      answer(500, { code: 'ui_debug_write_failed' }),
+    )
+    act(() => result.current.turnOn())
+    for (let i = 0; i < 4; i++) await flush()
+    // Three tries, then the same two entries went through
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+    expect(sent).toHaveLength(1)
+    expect(sent.at(-1)?.entries.map((e) => e.ev)).toEqual(['on', 'snapshot'])
+    expect(sent.at(-1)?.entries.some((e) => e.m.dropped)).toBe(false)
+    expect(result.current.until).toBeGreaterThan(0)
+  })
+
+  it('drops the oldest when a batch sent again finds the queue full', async () => {
+    const { result } = setup()
+    act(() => result.current.turnOn())
+    await flush()
+    sent = []
+    act(() => {
+      for (let i = 0; i < 200; i++)
+        window.dispatchEvent(new Event('orientationchange'))
+    })
+    // 60 more come while the batch is on its way, which then fails
+    fetchMock.mockImplementationOnce(async () => {
+      for (let i = 0; i < 60; i++)
+        window.dispatchEvent(new Event('orientationchange'))
+      throw new TypeError('network')
+    })
+    await flush()
+    // The queue holds 200 again: 60 had no room, told by the next entry
+    for (let i = 0; i < 4; i++) await flush()
+    expect(sent.flatMap((b) => b.entries)).toHaveLength(200)
+    act(() => window.dispatchEvent(new Event('orientationchange')))
+    await flush()
+    const entries = sent.flatMap((b) => b.entries)
+    expect(entries).toHaveLength(201)
+    expect(entries.reduce((n, e) => n + (e.m.dropped ?? 0), 0)).toBe(60)
+  })
+
+  it('turns off after server errors in a row, and says why', async () => {
+    const fail = async (_u: string, init: RequestInit) => {
+      sent.push(JSON.parse(init.body as string))
+      return answer(500, { code: 'ui_debug_write_failed', error: 'x' })
+    }
+    fetchMock.mockImplementation(fail)
+    const onRefused = vi.fn()
+    const { result } = setup(onRefused)
+    act(() => result.current.turnOn())
+    for (let i = 0; i < UI_DEBUG_SERVER_FAILURES - 1; i++) await flush()
+    // One that goes through starts the count again
+    fetchMock.mockResolvedValueOnce(answer(200, { ok: true }))
+    await flush()
+    const failOnce = async () => {
+      act(() => window.dispatchEvent(new Event('orientationchange')))
+      await flush()
+    }
+    for (let i = 0; i < UI_DEBUG_SERVER_FAILURES - 1; i++) await failOnce()
+    expect(result.current.until).toBeGreaterThan(0)
+    await failOnce()
+    expect(result.current.until).toBe(0)
+    expect(onRefused).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'ui_debug_write_failed' }),
+    )
+  })
+
+  it('stops sending the queue at turn-off when a batch fails', async () => {
+    const { result } = setup()
+    act(() => result.current.turnOn())
+    await flush()
+    sent = []
+    fetchMock.mockRejectedValue(new TypeError('network'))
+    await act(async () => {
+      result.current.turnOff()
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps each request within the body limit', async () => {
+    const { result } = setup()
+    act(() => result.current.turnOn())
+    await flush()
+    sent = []
+    const big = '\u{1F600}'.repeat(400)
+    act(() => {
+      for (let i = 0; i < 50; i++)
+        window.dispatchEvent(
+          new ErrorEvent('error', { message: big, filename: big }),
+        )
+    })
+    for (let i = 0; i < 4; i++) await flush()
+    const bytes = sent.map(
+      (b) => new TextEncoder().encode(JSON.stringify(b)).length,
+    )
+    expect(sent[0].entries.length).toBeLessThan(50)
+    expect(Math.max(...bytes)).toBeLessThanOrEqual(UI_DEBUG_BODY_MAX)
+    expect(sent.flatMap((b) => b.entries)).toHaveLength(50)
   })
 
   it('listens without a visual viewport', async () => {

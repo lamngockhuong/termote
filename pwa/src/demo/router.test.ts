@@ -392,6 +392,12 @@ describe('router', () => {
     expect(body.code).toBe('unsupported')
   })
 
+  it('answers ?debug-ui as a server without the UI debug log', async () => {
+    const { status, body } = await call('POST', '/debug/ui', {})
+    expect(status).toBe(503)
+    expect(body.code).toBe('client_debug_unavailable')
+  })
+
   it('cannot open a file in Windows: the demo is not under WSL', async () => {
     const { status, body } = await call(
       'POST',

@@ -72,7 +72,11 @@ describe('ui-debug-measure', () => {
   })
 
   it('cuts a string to what the server takes, by character', () => {
-    expect(clip('mode', 'é'.repeat(25))).toBe('é'.repeat(20))
+    expect(clip('mode', 'é'.repeat(35))).toBe('é'.repeat(30))
+    // The longest display mode fits whole
+    expect(clip('mode', 'window-controls-overlay')).toBe(
+      'window-controls-overlay',
+    )
     expect(clip('msg', 'short')).toBe('short')
   })
 
@@ -85,6 +89,10 @@ describe('ui-debug-measure', () => {
       'GET https://h.example/api failed; see wss://w.example/s and "http://a.b/c"',
     )
     expect(messageOf('plain ? message # here')).toBe('plain ? message # here')
+    // A protocol-relative URL loses them too
+    expect(messageOf("load '//cdn.example/a.js?token=abc#x' failed")).toBe(
+      "load '//cdn.example/a.js' failed",
+    )
   })
 
   it('keeps no query of a source or a blocked URL', () => {

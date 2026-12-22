@@ -36,7 +36,7 @@ export type UiDebugNumberKey =
 
 // The most characters the server takes for each string (client_debug.go)
 export const UI_DEBUG_STRING_MAX = {
-  mode: 20,
+  mode: 30,
   field: 40,
   msg: 300,
   src: 300,
@@ -165,7 +165,7 @@ export function sourceOf(url: string): string {
 // carry a token.
 export function messageOf(s: string): string {
   return s.replace(
-    /(\b[a-z][a-z0-9+.-]*:\/\/[^\s?#'"<>]*)[?#][^\s'"<>]*/gi,
+    /((?:\b[a-z][a-z0-9+.-]*:)?\/\/[^\s?#'"<>]*)[?#][^\s'"<>]*/gi,
     '$1',
   )
 }

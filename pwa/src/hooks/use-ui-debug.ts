@@ -45,11 +45,37 @@ interface Entry {
   s?: UiDebugStrings
 }
 
-// Sent every 2 s, at most 50 entries at a time (the server's limit); at
-// most 200 wait, the oldest dropped first and counted in the next entry.
+// Sent every 2 s, at most 50 entries and 64 KiB at a time (the server's
+// limits); at most 200 wait, the oldest dropped first and counted in the
+// next entry.
 export const UI_DEBUG_FLUSH_MS = 2000
 const BATCH = 50
+export const UI_DEBUG_BODY_MAX = 64 << 10
 const QUEUE = 200
+// A batch the server could not write (500) or did not take yet (429, the
+// network) waits for the next send; after this many server errors in a
+// row the mode turns off and says why.
+export const UI_DEBUG_SERVER_FAILURES = 5
+const encoder = new TextEncoder()
+
+// The first entries of queue that fit in one request: at most BATCH, and
+// the body at most UI_DEBUG_BODY_MAX bytes; always one at least (an entry
+// is far smaller, its strings bounded).
+function takeBatch(queue: Entry[]): Entry[] {
+  let size = encoder.encode(
+    JSON.stringify({ page: UI_DEBUG_PAGE_ID, entries: [] }),
+  ).length
+  let n = 0
+  while (n < queue.length && n < BATCH) {
+    // and the comma before every entry but the first
+    const add =
+      encoder.encode(JSON.stringify(queue[n])).length + (n > 0 ? 1 : 0)
+    if (n > 0 && size + add > UI_DEBUG_BODY_MAX) break
+    size += add
+    n++
+  }
+  return queue.splice(0, n)
+}
 // A burst of the same event (a scroll) is kept to one entry each 200 ms,
 // and its last one.
 export const UI_DEBUG_THROTTLE_MS = 200
@@ -68,7 +94,8 @@ interface Options {
   keyboardVisible: boolean
   keyboardHeight: number
   // The server refused the entries for good (view_only, signed out, the
-  // mode not available there): the mode is turned off, and this tells why.
+  // mode not available there), or could not write them several times in a
+  // row: the mode is turned off, and this tells why.
   onRefused: (err: RequestError) => void
 }
 
@@ -118,23 +145,39 @@ export function useUiDebug({
   )
 
   // One batch, after the one before it has gone: two never overlap, so
-  // the lines reach the log in their order.
-  const sending = useRef<Promise<void>>(Promise.resolve())
+  // the lines reach the log in their order. True when it was sent.
+  const sending = useRef<Promise<boolean>>(Promise.resolve(true))
+  const serverFailures = useRef(0)
   const sendBatch = useCallback(async () => {
-    const batch = queue.current.splice(0, BATCH)
-    if (batch.length === 0) return
+    const batch = takeBatch(queue.current)
+    if (batch.length === 0) return true
     try {
       await sendUiDebug(batch)
+      serverFailures.current = 0
+      return true
     } catch (e) {
       const err = e as RequestError
-      if ([401, 403, 503].includes(err.status)) {
+      const status = err.status ?? 0
+      const giveUp =
+        [401, 403, 503].includes(status) ||
+        (status >= 500 && ++serverFailures.current >= UI_DEBUG_SERVER_FAILURES)
+      if (giveUp) {
         queue.current = []
+        serverFailures.current = 0
         turnUiDebugOff()
         refused.current(err)
-        return
+      } else if (status >= 400 && status < 500 && status !== 429) {
+        // Refused as it is (bad_ui_debug): sending it again would not help
+        lost(batch)
+      } else {
+        // Not written (500), rate limited, or the network: it waits for the
+        // next send, ahead of what came since
+        queue.current.unshift(...batch)
+        if (queue.current.length > QUEUE) {
+          lost(queue.current.splice(0, queue.current.length - QUEUE))
+        }
       }
-      // Rate limited, or the network: these entries are lost, and counted.
-      lost(batch)
+      return false
     }
   }, [lost])
   const flush = useCallback(() => {
@@ -147,7 +190,13 @@ export function useUiDebug({
   useEffect(() => {
     if (!on) return
     const timer = setTimeout(
-      () => turnUiDebugOff(),
+      () => {
+        // Another tab may have extended it while this one slept, its
+        // storage event not seen yet: the stored end decides
+        const current = uiDebugUntil()
+        if (current > until) setUntil(current)
+        else turnUiDebugOff()
+      },
       Math.max(0, until - Date.now()),
     )
     return () => clearTimeout(timer)
@@ -237,9 +286,9 @@ export function useUiDebug({
       clearInterval(timer)
       removeUiDebugProbe()
       // What is still queued when the mode ends (an "off" too) goes now,
-      // a batch at a time (at most 4: the queue holds 200).
+      // a batch at a time, until one fails (it then waits in the queue).
       void (async () => {
-        while (queue.current.length) await flush()
+        while (queue.current.length) if (!(await flush())) break
       })()
     }
   }, [on, record, flush])
