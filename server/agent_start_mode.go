@@ -17,10 +17,17 @@ import (
 
 // agentModeFlags are each kind's modes and the flags each one adds after the
 // server's own arguments (checked on Claude Code 2.1.346, Codex 0.174.0,
-// OpenCode 2.3.2). "default" adds none, and so does a mode left out.
+// OpenCode 2.3.2). A mode left out is "default". Claude Code's "default" is
+// its manual mode, named on the line: with no flag, Claude Code starts in
+// the account's own default, which can be auto (2.1.355 makes it auto for
+// some accounts with no setting at all), and a start from the CLI or a job
+// would then act unasked. "manual" is a --permission-mode choice from 2.1.200
+// (checked on 2.1.351 and 2.1.355); an older Claude Code refuses it and does
+// not start. Codex's and OpenCode's "default" add no flag, so their own
+// configured default applies: neither has a flag that makes it ask.
 var agentModeFlags = map[string]map[string][]string{
 	"claude": {
-		"default":     nil,
+		"default":     {"--permission-mode", "manual"},
 		"acceptEdits": {"--permission-mode", "acceptEdits"},
 		"plan":        {"--permission-mode", "plan"},
 		"auto":        {"--permission-mode", "auto"},

@@ -165,8 +165,9 @@ test.describe('agent start on tmux', () => {
       .getByRole('tab', { name: 'Chat' })
       .click({ timeout: 15_000 })
 
-    // The mode chip starts at the agent's default from Settings
-    const mode = page.getByRole('button', { name: 'Mode: Default' })
+    // The mode chip starts at the agent's default from Settings: Claude
+    // Code's default asks first
+    const mode = page.getByRole('button', { name: 'Mode: Ask first' })
     await mode.click()
     await page.getByRole('menuitemradio', { name: /^Plan/ }).click()
     await expect(

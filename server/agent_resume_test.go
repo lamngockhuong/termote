@@ -253,7 +253,7 @@ func TestResumeInTab(t *testing.T) {
 	if code != 200 || body["tabId"] != "t1" || body["paneId"] != "p1" {
 		t.Fatalf("resume = %d %v", code, body)
 	}
-	if got := fx.m.typedLines(); !slices.Equal(got, []string{"%1 claude --resume " + histID1}) {
+	if got := fx.m.typedLines(); !slices.Equal(got, []string{"%1 claude --resume " + histID1 + " '--permission-mode' 'manual'"}) {
 		t.Errorf("typed %q", got)
 	}
 	// Named after the title, opened where the session ran.
@@ -282,7 +282,7 @@ func TestResumeWindowsPowerShell(t *testing.T) {
 	if code, body := fx.resume(t, map[string]any{"agent": "codex", "session": histID2, "where": "here"}); code != 200 {
 		t.Fatalf("here = %d %v", code, body)
 	}
-	want := []string{"%1 claude --resume " + histID1 + " --fork-session",
+	want := []string{"%1 claude --resume " + histID1 + " --fork-session '--permission-mode' 'manual'",
 		"0 Set-Location -LiteralPath " + shellQuote(shellPwsh, fx.sub) + "; codex resume --no-daemon " + histID2}
 	if got := fx.m.typedLines(); !slices.Equal(got, want) {
 		t.Errorf("typed %q, want %q", got, want)
@@ -337,7 +337,7 @@ func TestResumeHere(t *testing.T) {
 	// In the pane's dir no cd is typed; the Codex session ran in sub.
 	fx.m.busy["0"] = false
 	fx.resume(t, map[string]any{"agent": "codex", "session": histID2, "where": "here"})
-	want := []string{"0 claude --resume " + histID1, "0 cd " + shellQuote(shellPOSIX, fx.sub) + " && codex resume --no-daemon " + histID2}
+	want := []string{"0 claude --resume " + histID1 + " '--permission-mode' 'manual'", "0 cd " + shellQuote(shellPOSIX, fx.sub) + " && codex resume --no-daemon " + histID2}
 	if got := fx.m.typedLines(); !slices.Equal(got, want) {
 		t.Errorf("typed %q, want %q", got, want)
 	}
@@ -432,7 +432,7 @@ func TestResumeLiveSession(t *testing.T) {
 	}
 	// Forking makes a new session: allowed.
 	code, _ = fx.resume(t, map[string]any{"agent": "claude", "session": histID1, "where": "tab", "fork": true})
-	if code != 200 || fx.m.typedLines()[0] != "%1 claude --resume "+histID1+" --fork-session" {
+	if code != 200 || fx.m.typedLines()[0] != "%1 claude --resume "+histID1+" --fork-session '--permission-mode' 'manual'" {
 		t.Errorf("fork = %d %q", code, fx.m.typedLines())
 	}
 }

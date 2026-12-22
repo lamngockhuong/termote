@@ -155,7 +155,7 @@ func TestResumeHereNoAgentUsesShell(t *testing.T) {
 	if code, body := fx.resume(t, map[string]any{"agent": "claude", "session": histID1, "where": "here"}); code != 200 {
 		t.Fatalf("here = %d %v", code, body)
 	}
-	if want := []string{"0 claude --resume " + histID1}; !slices.Equal(fx.m.typedLines(), want) {
+	if want := []string{"0 claude --resume " + histID1 + " '--permission-mode' 'manual'"}; !slices.Equal(fx.m.typedLines(), want) {
 		t.Errorf("typed %q, want %q", fx.m.typedLines(), want)
 	}
 }

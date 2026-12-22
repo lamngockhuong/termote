@@ -114,6 +114,7 @@ export default {
   // The permission mode a start uses (utils/agent-modes.ts): the chip in the
   // start composer and the defaults in Settings
   'chat.mode.default': 'Default',
+  'chat.mode.askFirst': 'Ask first',
   'chat.mode.plan': 'Plan',
   'chat.mode.acceptEdits': 'Accept edits',
   'chat.mode.auto': 'Auto',

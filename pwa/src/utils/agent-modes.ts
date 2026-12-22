@@ -32,7 +32,10 @@ export interface AgentModeInfo {
 
 export const AGENT_MODES: Record<StartAgentKind, readonly AgentModeInfo[]> = {
   claude: [
-    { mode: 'default', loosens: false, label: 'chat.mode.default' },
+    // Claude Code's default is its manual mode, which asks before an edit or
+    // a command, whatever the account's own default (the server passes
+    // --permission-mode manual)
+    { mode: 'default', loosens: false, label: 'chat.mode.askFirst' },
     { mode: 'plan', loosens: false, label: 'chat.mode.plan' },
     { mode: 'acceptEdits', loosens: true, label: 'chat.mode.acceptEdits' },
     { mode: 'auto', loosens: true, label: 'chat.mode.auto' },

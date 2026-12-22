@@ -523,7 +523,7 @@ func TestShellAgentStartNewTab(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("POST = %d %v", rec.Code, decodeBody(t, rec))
 	}
-	if typed := f.typedLines(); !slices.Equal(typed, []string{shellStartPane + " claude"}) {
+	if typed := f.typedLines(); !slices.Equal(typed, []string{shellStartPane + " claude '--permission-mode' 'manual'"}) {
 		t.Errorf("typed %q", typed)
 	}
 	if len(f.interrupts) != 0 {
@@ -579,7 +579,7 @@ func TestShellAgentStartNewTabReadErrors(t *testing.T) {
 	if rec := serve(h, apiRequest(http.MethodPost, shellStartPath, `{"kind":"claude","newTab":true}`)); rec.Code != http.StatusOK {
 		t.Fatalf("no text reads: %d %v", rec.Code, decodeBody(t, rec))
 	}
-	if !slices.Equal(f.typedLines(), []string{shellStartPane + " claude"}) || len(f.interrupts) != 0 {
+	if !slices.Equal(f.typedLines(), []string{shellStartPane + " claude '--permission-mode' 'manual'"}) || len(f.interrupts) != 0 {
 		t.Errorf("no text reads: typed %q, interrupts %q", f.typedLines(), f.interrupts)
 	}
 }

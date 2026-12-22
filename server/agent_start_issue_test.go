@@ -148,7 +148,9 @@ func TestShellAgentStartJobChecks(t *testing.T) {
 }
 
 // On Herdr a start without a prompt goes through the shell for the
-// sentence when the shell takes it, else through agent.start as today.
+// sentence when the shell takes it, else through agent.start as today
+// (OpenCode's default, which adds no flag: Claude Code's always takes the
+// shell).
 func TestAgentStartIssueOnHerdr(t *testing.T) {
 	for _, c := range []struct {
 		shell     string
@@ -163,7 +165,7 @@ func TestAgentStartIssueOnHerdr(t *testing.T) {
 			h, a := startAPI(t, f)
 			setShellStartProc(t, "")
 			id := withStartJob(t, a, &startTestIssue, "todo")
-			status, code, out := postStart(t, h, `{"kind":"claude","job":"`+id+`"}`)
+			status, code, out := postStart(t, h, `{"kind":"opencode","job":"`+id+`"}`)
 			if status != http.StatusOK || out["issueDelivered"] != c.delivered {
 				t.Fatalf("POST = %d %q %v", status, code, out)
 			}
