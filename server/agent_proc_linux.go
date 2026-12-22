@@ -9,6 +9,9 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 const (
@@ -87,6 +90,33 @@ func procStartTime(pid int) (string, bool) {
 		return "", false
 	}
 	return f[19], true
+}
+
+// procClockTicks is USER_HZ, the unit of /proc/<pid>/stat's times: 100 on
+// every Linux Go builds for.
+const procClockTicks = 100
+
+// procBoot is read from the server's start on, so a clock step while a
+// process found later runs is seen.
+var procBoot = func() *bootClock {
+	c := &bootClock{read: func() (time.Time, time.Duration, bool) {
+		wall := time.Now()
+		var ts unix.Timespec
+		err := unix.ClockGettime(unix.CLOCK_BOOTTIME, &ts)
+		return wall, time.Duration(ts.Nano()), err == nil
+	}}
+	c.note()
+	return c
+}()
+
+// procStartWall is the wall time of start, procStartTime's token; zero when
+// it cannot be told, as for a process older than the server.
+func procStartWall(start string) time.Time {
+	ticks, err := strconv.ParseInt(start, 10, 64)
+	if err != nil {
+		return time.Time{}
+	}
+	return procBoot.wall(time.Duration(ticks) * (time.Second / procClockTicks))
 }
 
 // procClaudeDir reads CLAUDE_CONFIG_DIR, else HOME, from the process's own

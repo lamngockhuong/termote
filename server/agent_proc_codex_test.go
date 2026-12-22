@@ -337,17 +337,17 @@ func TestCodexRolloutSameFileTwice(t *testing.T) {
 func TestCodexStatusNow(t *testing.T) {
 	p := writeRollout(t, t.TempDir(), testCodexID, codexEvent(map[string]any{"type": "task_started"}))
 	fid := rolloutIdentity(p, nil, mustStat(t, p))
-	if got := codexStatusNow(p+".gone", ""); got != "unknown" {
+	if got := codexStatusNow(p+".gone", "", time.Time{}); got != "unknown" {
 		t.Errorf("missing = %q", got)
 	}
 	if fid != "" {
-		if got := codexStatusNow(p, "0:0"); got != "unknown" {
+		if got := codexStatusNow(p, "0:0", time.Time{}); got != "unknown" {
 			t.Errorf("another file = %q", got)
 		}
 	}
 	// The first scan runs in the background; once done, the status is read.
-	codexStatusNow(p, fid)
-	waitFor(t, func() bool { return codexStatusNow(p, fid) == "working" })
+	codexStatusNow(p, fid, time.Time{})
+	waitFor(t, func() bool { return codexStatusNow(p, fid, time.Time{}) == "working" })
 }
 
 func TestFindCodexSessionUnsupportedOrBadID(t *testing.T) {

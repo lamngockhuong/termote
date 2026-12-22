@@ -769,8 +769,17 @@ never shown. `scripts/codex-chat-items.sh` (`make codex-chat-items`) compares th
 Codex source at the installed version and with the local rollouts. The tmux status reads back from the end to the latest of `task_started` (working),
 `task_complete` or `turn_aborted` (idle); it is never `blocked`, since the rollout does not record
 an approval request (so a dialog is never answerable on tmux, see Writes). `thread_settings_applied` is skipped: Codex writes it for a model change in
-the middle of a turn as well as for a resume, so a turn killed and then resumed reads as working
-until the next turn ends. Herdr reports its own status.
+the middle of a turn as well as for a resume. A `task_started` written more than 5 s before the
+Codex process holding the rollout started (`codexStartSlack`) is a turn a killed Codex never ended, so a resumed
+session reads as idle (`codexStatus`); the scan remembered per rollout keeps the row's time, not the
+answer, since two processes can hold one rollout. The start is `procStart` as wall time
+(`procStartWall`): on macOS `ps`'s `lstart` and on Windows the creation FILETIME are wall times already; on
+Linux it is clock ticks since boot, added to the boot's wall time. That one moves when the clock is
+set while Codex runs (a WSL VM after the host slept), so the server keeps each move it sees and
+takes the earliest since the process started; on macOS and Windows it takes off all the clock was
+set back since the server started (`bootClock`, `server/agent_proc_clock.go`). Where the start cannot
+be told (a Codex older than the server among them, as the clock may have been set before that), the
+turn reads as working until the next one ends. Herdr reports its own status.
 
 **Transcript.** `<claudeDir>/projects/*/<sessionId>.jsonl`, with `sessionId` a UUID and the
 resolved path inside that config dir. The path a search found is kept per config dir and session and checked again on

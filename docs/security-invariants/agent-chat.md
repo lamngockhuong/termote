@@ -423,7 +423,12 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   gives nothing (logged once; no other starts while one is stuck). The argv comes from
   `NtQueryInformationProcess` (command line class) and `CODEX_HOME` from its PEB environment block
   under the same rules as `CLAUDE_CONFIG_DIR` above (else the server user's `%USERPROFILE%\.codex`),
-  so another user's Codex has no Chat view, nor (expected, not checked live) an elevated one. `message` and `answer` write under the Claude Code rules: the
+  so another user's Codex has no Chat view, nor (expected, not checked live) an elevated one. On tmux
+  and psmux a turn the rollout left open reads as idle only when it started more than 5 s before the holding
+  process did (`codexStatus`), never on a start time that cannot be told (a Codex older than the server
+  among them), nor because the wall clock was set while Codex ran (`bootClock`): a running turn shown as idle is
+  worse than an ended one shown as working. Accepted gap: a clock set and set again between two
+  lookups of the pane is not seen. `message` and `answer` write under the Claude Code rules: the
   pane lock (keyed by the pane address alone), then the process, session, rollout (path and
   dev:inode) and screen read again right before each write. A message is pasted (bracketed)
   only onto an empty composer with status idle/done/working (status working, or a working line

@@ -76,7 +76,7 @@ func syscallKill(pid int) {
 func writeCodexRollout(t *testing.T, home, id, source string) string {
 	t.Helper()
 	meta := fmt.Sprintf(`{"type":"session_meta","payload":{"id":%q,"thread_source":%q}}`+"\n", id, source)
-	return writeRollout(t, home, id, meta+codexEvent(map[string]any{"type": "task_started"}))
+	return writeRollout(t, home, id, meta+codexMarkerRow("task_started", time.Now()))
 }
 
 func TestFindCodexSessionUnderPane(t *testing.T) {
@@ -414,5 +414,69 @@ func TestProcOpenFilesReadOnly(t *testing.T) {
 	waitUntil(t, "fd open", func() bool { return len(procOpenFiles(cmd.Process.Pid, match)) == 1 })
 	if w := procWriteFiles(cmd.Process.Pid, match); len(w) != 0 {
 		t.Errorf("written = %+v", w)
+	}
+}
+
+// A turn the Codex before this one never ended is no turn of this process;
+// one it started itself is, whatever other process holds the same rollout.
+func TestCodexKilledTurnThenResumed(t *testing.T) {
+	home := t.TempDir()
+	meta := fmt.Sprintf(`{"type":"session_meta","payload":{"id":%q,"thread_source":"user"}}`+"\n", testCodexID)
+	p := writeRollout(t, home, testCodexID, meta+codexMarkerRow("task_started", time.Now().Add(-time.Hour)))
+	root, _ := startFakeCodex(t, []string{"CODEX_HOME=" + home, "R=" + p}, `exec 3>>"$R"`)
+	appendFile(t, p, codexMarkerRow("thread_settings_applied", time.Now()))
+	status := func() string {
+		s, _ := findClaudeSession("codex-resumed", root)
+		return s.Status
+	}
+	waitFor(t, func() bool { return status() != "unknown" })
+	if got := status(); got != "idle" {
+		t.Errorf("turn of the process before = %q, want idle", got)
+	}
+	appendFile(t, p, codexMarkerRow("task_started", time.Now()))
+	if got := status(); got != "working" {
+		t.Errorf("turn of this process = %q, want working", got)
+	}
+}
+
+// A turn the Codex in the pane runs never reads as idle: not after the clock
+// was set, either way, nor when the server started after the Codex did.
+func TestCodexRunningTurnNeverIdle(t *testing.T) {
+	orig := procBoot
+	t.Cleanup(func() { procBoot = orig })
+	var off time.Duration
+	read := orig.read
+	procBoot = &bootClock{read: func() (time.Time, time.Duration, bool) {
+		wall, up, ok := read()
+		return wall.Add(off), up, ok
+	}}
+	procBoot.note()
+	time.Sleep(20 * time.Millisecond) // past the clock tick the start is cut to
+
+	home := t.TempDir()
+	meta := fmt.Sprintf(`{"type":"session_meta","payload":{"id":%q,"thread_source":"user"}}`+"\n", testCodexID)
+	p := writeRollout(t, home, testCodexID, meta+codexMarkerRow("task_started", time.Now().Add(-time.Minute)))
+	root, _ := startFakeCodex(t, []string{"CODEX_HOME=" + home, "R=" + p}, `exec 3>>"$R"`)
+	status := func() string {
+		s, _ := findClaudeSession("codex-running", root)
+		return s.Status
+	}
+	waitFor(t, func() bool { return status() == "idle" }) // the killed turn, before its own
+	appendFile(t, p, codexMarkerRow("task_started", time.Now()))
+	for _, off = range []time.Duration{0, 8 * time.Hour, -8 * time.Hour, 0} {
+		if got := status(); got != "working" {
+			t.Errorf("clock set by %v = %q", off, got)
+		}
+		// One begun under the clock as it is now.
+		appendFile(t, p, codexMarkerRow("task_started", time.Now().Add(off)))
+		if got := status(); got != "working" {
+			t.Errorf("turn begun with the clock set by %v = %q", off, got)
+		}
+	}
+	// A server started since cannot tell what the clock did before it.
+	off = 8 * time.Hour
+	procBoot = &bootClock{read: procBoot.read}
+	if got := status(); got != "working" {
+		t.Errorf("server younger than the Codex = %q", got)
 	}
 }

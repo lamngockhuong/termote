@@ -505,6 +505,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/agent_codex.go`                           | Codex rollout (JSONL): locate, parse, turn status                   |
 | `server/agent_codex_prompt.go`                    | Reads a Codex screen: composer, approval dialogs                    |
 | `server/agent_proc_codex.go`                      | Finds the Codex process holding a rollout (tmux, Herdr)             |
+| `server/agent_proc_clock.go`                      | A process's start as wall time, across clock steps (Codex status)   |
 | `server/files.go`                                 | `/api/mux/panes/{id}/files/*` routes, tree and file contents        |
 | `server/files_root.go`                            | Pane root (git toplevel), safe git runner                           |
 | `server/files_root_proof.go`                      | What shows a kept git answer about a root still holds               |

@@ -764,43 +764,70 @@ const codexMarkerMax = 64 * 1024
 
 // codexStatus reads the rollout backwards, a block at a time and as far as it
 // takes, to the latest turn marker: task_started means a turn runs; a turn
-// that completed or was aborted means idle. thread_settings_applied is no
-// marker: Codex writes it on a model change in the middle of a turn as well
-// as on a resume, so a turn killed and then resumed reads as working until
-// the next turn ends. A turn can be megabytes long, so no fixed window is
-// enough. path comes from Locate.
-func codexStatus(path string) string {
+// that completed or was aborted means idle. A turn started before procStart,
+// when the Codex holding the rollout started, is one a killed Codex never
+// ended: idle too (a zero procStart, or a row without a time, cannot tell,
+// and the turn counts as running). thread_settings_applied is no marker:
+// Codex writes it on a model change in the middle of a turn as well as on a
+// resume. A turn can be megabytes long, so no fixed window is enough. path
+// comes from Locate.
+func codexStatus(path string, procStart time.Time) string {
+	turn := codexLastTurn(path)
+	if turn.status == "working" && !turn.at.IsZero() && !procStart.IsZero() &&
+		turn.at.Before(procStart.Add(-codexStartSlack)) {
+		return "idle"
+	}
+	return turn.status
+}
+
+// codexStartSlack is how much earlier than its process a turn must have
+// started to be another's: the start is read to the second at worst, and the
+// wall clock may be set back a little while Codex runs.
+const codexStartSlack = 5 * time.Second
+
+// codexTurn is what the latest turn marker says: the status, and when the row
+// was written (zero when unknown).
+type codexTurn struct {
+	status string
+	at     time.Time
+}
+
+// codexLastTurn reads the latest turn marker of the rollout, whichever
+// process wrote it.
+func codexLastTurn(path string) codexTurn {
+	unknown := codexTurn{status: "unknown"}
 	f, err := os.OpenFile(path, os.O_RDONLY|openNonblock, 0)
 	if err != nil {
-		return "unknown"
+		return unknown
 	}
 	defer f.Close()
 	fi, err := f.Stat()
 	if err != nil || !fi.Mode().IsRegular() {
-		return "unknown"
+		return unknown
 	}
 	size, key := fi.Size(), path+"\x00"+rolloutIdentity(path, f, fi)
 	codexScans.Lock()
 	prev, ok := codexScans.m[key]
 	codexScans.Unlock()
 	if !ok || prev.end > size {
-		prev = codexScan{status: "unknown"} // first look, or the file shrank
+		prev = codexScan{turn: unknown} // first look, or the file shrank
 	}
-	status, found, end := codexLatestMarker(f, prev.end, size)
+	turn, found, end := codexLatestMarker(f, prev.end, size)
 	if !found {
-		status = prev.status
+		turn = prev.turn
 	}
 	codexScans.Lock()
 	if len(codexScans.m) >= codexScansMax {
 		clear(codexScans.m)
 	}
-	codexScans.m[key] = codexScan{end: end, status: status}
+	codexScans.m[key] = codexScan{end: end, turn: turn}
 	codexScans.Unlock()
-	return status
+	return turn
 }
 
-// codexScans remembers, per rollout, where the last codexStatus stopped and
-// what it found, so a poll reads only the rows appended since: reading back
+// codexScans remembers, per rollout, where the last codexLastTurn stopped
+// and what it found, never what that means for one process (two can hold the
+// same rollout), so a poll reads only the rows appended since: reading back
 // through a 50 MB turn takes hundreds of milliseconds.
 var codexScans = struct {
 	sync.Mutex
@@ -810,14 +837,15 @@ var codexScans = struct {
 const codexScansMax = 256
 
 type codexScan struct {
-	end    int64 // offset after the last complete line scanned
-	status string
+	end  int64 // offset after the last complete line scanned
+	turn codexTurn
 }
 
 // codexLatestMarker reads r back from size to floor (a line start) for the
 // latest turn marker. end is the offset after the last complete line, where
 // the next scan starts.
-func codexLatestMarker(r io.ReaderAt, floor, size int64) (status string, found bool, end int64) {
+func codexLatestMarker(r io.ReaderAt, floor, size int64) (turn codexTurn, found bool, end int64) {
+	unknown := codexTurn{status: "unknown"}
 	pos, end := size, floor
 	var pending []byte // the start of a line whose beginning is in an older block
 	// junk: the newest bytes of data are not a complete line (the line being
@@ -827,7 +855,7 @@ func codexLatestMarker(r io.ReaderAt, floor, size int64) (status string, found b
 		lo := max(floor, pos-agentTailChunk)
 		data := make([]byte, pos-lo, pos-lo+int64(len(pending)))
 		if n, _ := r.ReadAt(data, lo); n < len(data) {
-			return "unknown", false, floor // truncated since it was measured
+			return unknown, false, floor // truncated since it was measured
 		}
 		data = append(data, pending...)
 		stop := len(data)
@@ -847,11 +875,11 @@ func codexLatestMarker(r io.ReaderAt, floor, size int64) (status string, found b
 			if i < 0 && lo > floor {
 				break
 			}
-			if s, ok := codexMarker(data[i+1 : stop]); ok {
-				return s, true, end
+			if turn, ok := codexMarker(data[i+1 : stop]); ok {
+				return turn, true, end
 			}
 			if i < 0 {
-				return "unknown", false, end
+				return unknown, false, end
 			}
 			stop = i
 		}
@@ -861,15 +889,15 @@ func codexLatestMarker(r io.ReaderAt, floor, size int64) (status string, found b
 		}
 		pos = lo
 	}
-	return "unknown", false, end
+	return unknown, false, end
 }
 
 var codexMarkerNames = [][]byte{[]byte(`"task_started"`), []byte(`"task_complete"`), []byte(`"turn_aborted"`)}
 
-// codexMarker maps a turn marker row to a status.
-func codexMarker(line []byte) (string, bool) {
+// codexMarker maps a turn marker row to a status and its time.
+func codexMarker(line []byte) (codexTurn, bool) {
 	if len(line) > codexMarkerMax || !bytes.Contains(line, []byte(`"event_msg"`)) {
-		return "", false
+		return codexTurn{}, false
 	}
 	// Most rows of a turn are items; decode only a row naming a marker.
 	named := false
@@ -877,22 +905,24 @@ func codexMarker(line []byte) (string, bool) {
 		named = named || bytes.Contains(line, m)
 	}
 	if !named {
-		return "", false
+		return codexTurn{}, false
 	}
 	var row struct {
-		Type    string `json:"type"`
-		Payload struct {
+		Timestamp string `json:"timestamp"`
+		Type      string `json:"type"`
+		Payload   struct {
 			Type string `json:"type"`
 		} `json:"payload"`
 	}
 	if json.Unmarshal(line, &row) != nil || row.Type != "event_msg" {
-		return "", false
+		return codexTurn{}, false
 	}
+	at, _ := time.Parse(time.RFC3339Nano, row.Timestamp) // zero when unreadable
 	switch row.Payload.Type {
 	case "task_started":
-		return "working", true
+		return codexTurn{"working", at}, true
 	case "task_complete", "turn_aborted":
-		return "idle", true
+		return codexTurn{"idle", at}, true
 	}
-	return "", false
+	return codexTurn{}, false
 }

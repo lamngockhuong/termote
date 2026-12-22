@@ -5,6 +5,7 @@ package main
 import (
 	"errors"
 	"os"
+	"time"
 )
 
 // Agent sessions are not looked up on other systems.
@@ -23,6 +24,7 @@ func procAllPIDs() []int                               { return nil }
 
 func procChildrenFunc() (func(int) []int, error) { return nil, errors.New("unsupported") }
 func procStartTime(int) (string, bool)           { return "", false }
+func procStartWall(string) time.Time             { return time.Time{} }
 func procClaudeDir(int) (string, bool)           { return "", false }
 func procEnvVar(int, string) string              { return "" }
 func claudePIDDomain() string                    { return "" }

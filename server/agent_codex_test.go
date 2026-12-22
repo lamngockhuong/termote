@@ -3,11 +3,13 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 const (
@@ -23,6 +25,11 @@ func parseCodex(s string) ([]TranscriptEntry, int64) {
 func codexEvent(p map[string]any) string {
 	b, _ := json.Marshal(map[string]any{"timestamp": "2026-10-02T08:37:02.070Z", "type": "event_msg", "payload": p})
 	return string(b) + "\n"
+}
+
+// codexMarkerRow is a turn marker written at the given time.
+func codexMarkerRow(typ string, at time.Time) string {
+	return fmt.Sprintf(`{"timestamp":%q,"type":"event_msg","payload":{"type":%q}}`+"\n", at.UTC().Format("2006-01-02T15:04:05.000Z"), typ)
 }
 
 func codexItemRow(item map[string]any) string {
@@ -605,27 +612,68 @@ func TestCodexStatus(t *testing.T) {
 	} {
 		home := t.TempDir()
 		p := writeRollout(t, home, testCodexID, c.content)
-		if got := codexStatus(p); got != c.want {
+		if got := codexStatus(p, time.Time{}); got != c.want {
 			t.Errorf("%s: codexStatus = %q, want %q", name, got, c.want)
 		}
 	}
-	if got := codexStatus(filepath.Join(t.TempDir(), "missing")); got != "unknown" {
+	if got := codexStatus(filepath.Join(t.TempDir(), "missing"), time.Time{}); got != "unknown" {
 		t.Errorf("missing file = %q", got)
 	}
-	if got := codexStatus(t.TempDir()); got != "unknown" {
+	if got := codexStatus(t.TempDir(), time.Time{}); got != "unknown" {
 		t.Errorf("directory = %q", got)
+	}
+}
+
+// A turn is the current process's unless it started clearly before it.
+func TestCodexStatusOfProcess(t *testing.T) {
+	start := time.Date(2026, 10, 2, 9, 0, 0, 0, time.UTC)
+	settings := codexMarkerRow("thread_settings_applied", start.Add(time.Second))
+	for name, c := range map[string]struct {
+		content string
+		start   time.Time
+		want    string
+	}{
+		"killed turn then resumed":    {codexMarkerRow("task_started", start.Add(-time.Minute)) + settings, start, "idle"},
+		"just past the slack":         {codexMarkerRow("task_started", start.Add(-codexStartSlack-time.Millisecond)), start, "idle"},
+		"within the slack":            {codexMarkerRow("task_started", start.Add(-codexStartSlack)), start, "working"},
+		"own turn":                    {codexMarkerRow("task_started", start.Add(time.Minute)) + settings, start, "working"},
+		"own turn after a killed one": {codexMarkerRow("task_started", start.Add(-time.Minute)) + codexMarkerRow("task_started", start.Add(time.Minute)), start, "working"},
+		"start unknown":               {codexMarkerRow("task_started", start.Add(-time.Minute)), time.Time{}, "working"},
+		"row without a time":          {`{"type":"event_msg","payload":{"type":"task_started"}}` + "\n", start, "working"},
+		"row with a bad time":         {`{"timestamp":"soon","type":"event_msg","payload":{"type":"task_started"}}` + "\n", start, "working"},
+		"old turn that ended":         {codexMarkerRow("task_complete", start.Add(-time.Minute)), start, "idle"},
+		"no turn":                     {settings, start, "unknown"},
+	} {
+		p := writeRollout(t, t.TempDir(), testCodexID, c.content)
+		// The second read answers from what the first one remembered.
+		for _, read := range []string{"first", "second"} {
+			if got := codexStatus(p, c.start); got != c.want {
+				t.Errorf("%s, %s read = %q, want %q", name, read, got, c.want)
+			}
+		}
+	}
+	// Two processes on one rollout: each has its own answer, whichever asked
+	// before.
+	p := writeRollout(t, t.TempDir(), testCodexID, codexMarkerRow("task_started", start))
+	for range 2 {
+		if got := codexStatus(p, start.Add(-time.Minute)); got != "working" {
+			t.Errorf("process running the turn = %q", got)
+		}
+		if got := codexStatus(p, start.Add(time.Minute)); got != "idle" {
+			t.Errorf("process started after the turn = %q", got)
+		}
 	}
 }
 
 func TestCodexLatestMarkerShortRead(t *testing.T) {
 	content := codexEvent(map[string]any{"type": "task_started"})
-	if got, found, end := codexLatestMarker(strings.NewReader(content), 0, int64(len(content))+10); got != "unknown" || found || end != 0 {
-		t.Errorf("short read = %q, %v, %d", got, found, end)
+	if got, found, end := codexLatestMarker(strings.NewReader(content), 0, int64(len(content))+10); got.status != "unknown" || found || end != 0 {
+		t.Errorf("short read = %q, %v, %d", got.status, found, end)
 	}
 	// A line that names event_msg without being one is not a marker.
 	for _, l := range []string{`{"type":"response_item","payload":{"type":"task_started","x":"event_msg"}}`, `"event_msg" task_started {`} {
 		if s, ok := codexMarker([]byte(l)); ok {
-			t.Errorf("codexMarker(%s) = %q", l, s)
+			t.Errorf("codexMarker(%s) = %+v", l, s)
 		}
 	}
 }
@@ -634,34 +682,34 @@ func TestCodexStatusReadsOnlyNewRows(t *testing.T) {
 	ev := func(typ string) string { return codexEvent(map[string]any{"type": typ, "turn_id": "t"}) }
 	item := codexItemRow(map[string]any{"type": "AgentMessage", "content": []any{map[string]any{"type": "text", "text": "x"}}})
 	p := writeRollout(t, t.TempDir(), testCodexID, ev("task_started")+item)
-	if got := codexStatus(p); got != "working" {
+	if got := codexStatus(p, time.Time{}); got != "working" {
 		t.Fatalf("start = %q", got)
 	}
 	// Rows without a marker keep the status found before; a marker half
 	// written is read once it is complete.
 	full := ev("task_complete")
 	appendFile(t, p, item+full[:15])
-	if got := codexStatus(p); got != "working" {
+	if got := codexStatus(p, time.Time{}); got != "working" {
 		t.Errorf("no new marker = %q", got)
 	}
 	appendFile(t, p, full[15:])
-	if got := codexStatus(p); got != "idle" {
+	if got := codexStatus(p, time.Time{}); got != "idle" {
 		t.Errorf("turn done = %q", got)
 	}
 	appendFile(t, p, item)
-	if got := codexStatus(p); got != "idle" {
+	if got := codexStatus(p, time.Time{}); got != "idle" {
 		t.Errorf("after the turn = %q", got)
 	}
 	fi := mustStat(t, p)
 	codexScans.Lock()
 	scan := codexScans.m[p+"\x00"+rolloutIdentity(p, nil, fi)]
 	codexScans.Unlock()
-	if scan.end != fi.Size() || scan.status != "idle" {
+	if scan.end != fi.Size() || scan.turn.status != "idle" {
 		t.Errorf("remembered scan = %+v, size %d", scan, fi.Size())
 	}
 	// A file that shrank is read again from the start.
 	os.WriteFile(p, []byte(ev("task_started")), 0o600)
-	if got := codexStatus(p); got != "working" {
+	if got := codexStatus(p, time.Time{}); got != "working" {
 		t.Errorf("shrunk file = %q", got)
 	}
 	// The memory is bounded.
@@ -670,7 +718,7 @@ func TestCodexStatusReadsOnlyNewRows(t *testing.T) {
 		codexScans.m[strings.Repeat("k", i)] = codexScan{}
 	}
 	codexScans.Unlock()
-	codexStatus(p)
+	codexStatus(p, time.Time{})
 	codexScans.Lock()
 	n := len(codexScans.m)
 	codexScans.Unlock()

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"time"
 )
 
 // Finding the Codex process of a pane (tmux) or of a session id (herdr). Only
@@ -363,7 +364,7 @@ func codexSessionAt(p claudeProc, path, id, fileID string, withStatus bool) Agen
 		PID: p.pid, ProcStart: p.procStart,
 	}
 	if withStatus {
-		s.Status = codexStatusNow(path, fileID)
+		s.Status = codexStatusNow(path, fileID, procStartWall(p.procStart))
 		s.DialogsReadOnly = true
 	}
 	return s
@@ -379,7 +380,7 @@ var codexScanning sync.Map
 // background and the status is "unknown" until it is done. Later scans read
 // only the rows appended since. The file must still be the one the process
 // holds (fileID).
-func codexStatusNow(path, fileID string) string {
+func codexStatusNow(path, fileID string, procStart time.Time) string {
 	fi, err := os.Stat(path)
 	if err != nil || !fi.Mode().IsRegular() {
 		return "unknown"
@@ -393,12 +394,12 @@ func codexStatusNow(path, fileID string) string {
 	_, scanned := codexScans.m[key]
 	codexScans.Unlock()
 	if scanned {
-		return codexStatus(path)
+		return codexStatus(path, procStart)
 	}
 	if _, running := codexScanning.LoadOrStore(key, true); !running {
 		go func() {
 			defer codexScanning.Delete(key)
-			codexStatus(path)
+			codexStatus(path, procStart)
 		}()
 	}
 	return "unknown"
