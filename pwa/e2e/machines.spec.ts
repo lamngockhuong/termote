@@ -1,4 +1,5 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { APIRequestContext } from '@playwright/test'
 import { expect, type Page, test } from './fixtures'
@@ -21,6 +22,8 @@ const pass = process.env.TERMOTE_PASS ?? ''
 // proves a change through Machines landed on it, not on this server.
 const machineURL = process.env.TERMOTE_E2E_MACHINE_URL ?? ''
 const SAME = { 'Sec-Fetch-Site': 'same-origin' }
+// A change is sent as JSON, a DELETE too
+const JSON_HEADERS = { ...SAME, 'Content-Type': 'application/json' }
 
 test.skip(!enabled || !path.isAbsolute(machineHome), 'needs TERMOTE_E2E_MACHINE=1 and TERMOTE_E2E_MACHINE_HOME')
 
@@ -64,13 +67,18 @@ async function ledger(request: APIRequestContext, base: string): Promise<LedgerJ
   return ((await res.json()) as { jobs: LedgerJob[] }).jobs
 }
 
+async function removeJob(request: APIRequestContext, j: LedgerJob) {
+  const res = await request.delete(`${machineURL}/api/mux/jobs/${j.id}?updated=${encodeURIComponent(j.updated)}`, {
+    headers: JSON_HEADERS,
+  })
+  expect(res.ok(), await res.text()).toBe(true)
+}
+
 // Removes the jobs this run made on the machine, whatever a test left.
 async function cleanMachine(request: APIRequestContext, tag: string) {
   for (const j of await ledger(request, machineURL)) {
     if (!j.title.endsWith(tag)) continue
-    await request.delete(`${machineURL}/api/mux/jobs/${j.id}?updated=${encodeURIComponent(j.updated)}`, {
-      headers: SAME,
-    })
+    await removeJob(request, j)
   }
 }
 
@@ -251,6 +259,93 @@ test.describe('machines', () => {
       expect(answers.addAsk).toEqual({ status: 404, code: 'machine_route_forbidden' })
       expect(answers.asks.status).toBe(200)
       expect(Array.isArray(answers.asks.body.asks)).toBe(true)
+    })
+
+    // The machine's Automation and a run's approval, from the browser signed
+    // in here: the machine has no sign-in, so nobody can do either on it.
+    // Automation is never turned on, so no agent starts.
+    test("a signed-in browser here changes the machine's Automation", async ({ page, request }) => {
+      type Settings = Record<'enabled' | 'maxWorking' | 'cpuPercent' | 'memPercent' | 'planPercent', number | boolean>
+      const read = async () =>
+        ((await (await request.get(`${machineURL}/api/mux/dispatch`, { headers: SAME })).json()) as { settings: Settings })
+          .settings
+      const before = await read()
+      expect(before.enabled).toBe(false)
+      const next = before.cpuPercent === 61 ? 62 : 61
+      await openMachine(page)
+      try {
+        await page.getByRole('button', { name: 'More' }).click()
+        await page.getByRole('menuitem', { name: 'Settings' }).click()
+        const settings = page.getByRole('dialog', { name: 'Settings' })
+        await settings.getByRole('button', { name: 'Automation' }).click()
+        await expect(settings.getByText(`These are ${LABEL}'s settings, the machine open now`)).toBeVisible()
+        await settings.getByLabel('Below CPU %').fill(String(next))
+        await settings.getByRole('button', { name: 'Save' }).click()
+        await expect(settings.getByText('Saved', { exact: true })).toBeVisible()
+        expect(await read()).toEqual({ ...before, cpuPercent: next })
+      } finally {
+        const status = await page.evaluate(async (body) => {
+          const base = `/api/machines/${new URLSearchParams(window.location.search).get('machine')}/mux`
+          const res = await fetch(`${base}/dispatch`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          })
+          return res.status
+        }, before)
+        expect(status).toBe(200)
+      }
+      expect(await read()).toEqual(before)
+    })
+
+    test("a signed-in browser here approves a run of the machine's job", async ({ page, request }) => {
+      const repo = path.join(machineHome, `run-repo-${tag}`)
+      const git = (...args: string[]) =>
+        execFileSync('git', ['-C', repo, '-c', 'user.name=e2e', '-c', 'user.email=e2e@example.com', ...args])
+      mkdirSync(repo, { recursive: true })
+      git('init', '-q', '-b', 'main')
+      git('commit', '-q', '--allow-empty', '-m', 'first')
+      const group = await request.post(`${machineURL}/api/mux/groups`, {
+        headers: JSON_HEADERS,
+        data: { name: `run-${tag}`, cwd: repo },
+      })
+      expect(group.ok(), await group.text()).toBe(true)
+      const { id: workspace } = (await group.json()) as { id: string }
+      try {
+        const title = `machine-run-${tag}`
+        type RunJob = LedgerJob & { runView?: { approved: boolean; blocked?: string } }
+        const find = async () => (await ledger(request, machineURL)).find((j) => j.title === title) as RunJob | undefined
+        // The machine looks a workspace's repository up in the background, from
+        // the last snapshot read: a job made before it is known is kept out of
+        // one, so it is made again
+        await expect(async () => {
+          await request.get(`${machineURL}/api/mux/snapshot`, { headers: SAME })
+          const old = await find()
+          if (old) await removeJob(request, old)
+          const made = await request.post(`${machineURL}/api/mux/jobs`, {
+            headers: JSON_HEADERS,
+            data: { title, prompt: 'say hello', workspace, run: { kind: 'claude', branch: `run-${tag}` } },
+          })
+          expect(made.status(), await made.text()).toBe(201)
+          const job = await find()
+          expect(job?.runView).toBeTruthy()
+          expect(job?.runView?.blocked ?? '').toBe('')
+        }).toPass({ timeout: 20000 })
+
+        await openMachine(page)
+        await openPlan(page)
+        await planRegion(page).getByRole('article', { name: title }).getByRole('button', { name: title }).click()
+        const run = page.getByRole('region', { name: 'Run on its own' })
+        await expect(run.getByText(`Its agent starts on ${LABEL}`)).toBeVisible()
+        await run.getByRole('button', { name: 'Approve' }).click()
+        await expect(run.getByRole('status')).toContainText('Approved')
+        await expect(run.getByRole('button', { name: 'Approve' })).toHaveCount(0)
+        expect((await find())?.runView?.approved).toBe(true)
+        expect((await find())?.state).toBe('todo')
+      } finally {
+        await request.delete(`${machineURL}/api/mux/groups/${encodeURIComponent(workspace)}`, { headers: JSON_HEADERS })
+        rmSync(repo, { recursive: true, force: true })
+      }
     })
 
     test('a view-only device here reads the brief of the machine\'s jobs', async ({

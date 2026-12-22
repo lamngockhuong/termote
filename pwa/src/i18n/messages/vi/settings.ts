@@ -451,13 +451,30 @@ export default {
     'Termote khởi động agent cho từng việc có cấu hình chạy bạn đã duyệt, mỗi lần một việc, khi máy chưa quá tải. Mặc định tắt.',
   'settings.dispatch.browserOnly':
     'Chỉ trình duyệt đã đăng nhập vào server này mới đổi được các mục này',
+  'settings.dispatch.browserOnlyMachine':
+    'Chỉ trình duyệt đã đăng nhập vào Termote mở trang này mới đổi được các mục này',
+  'settings.dispatch.machine': 'Đây là cài đặt của {machine}, máy đang mở',
+  'settings.dispatch.confirm.title': 'Bật Tự động trên {machine}?',
+  'settings.dispatch.confirm.body':
+    'Termote trên {machine} sẽ khởi động agent cho từng việc bạn đã duyệt ở đó, ngay trên máy đó.',
+  'settings.dispatch.confirm.ok': 'Bật',
+  'settings.dispatch.readFailed': 'Không đọc được cài đặt Tự động',
+  'settings.dispatch.retry': 'Thử lại',
+  'settings.dispatch.reread':
+    'Chưa xác nhận được là đã lưu. Đây là cài đặt hiện tại',
+  'settings.dispatch.unknown': 'Không có phản hồi: chưa rõ đã lưu hay chưa',
+  'settings.machineTooOld':
+    'Termote trên {machine} quá cũ để dùng mục này. Hãy cập nhật máy đó trước',
+  'settings.machineTooOld.open': 'Mở phần cập nhật',
   'settings.dispatch.maxWorking': 'Số agent chạy việc cùng lúc',
   'settings.dispatch.cpu': 'CPU dưới %',
   'settings.dispatch.memory': 'Bộ nhớ dưới %',
   'settings.dispatch.plan': 'Giới hạn gói dưới %',
   'settings.dispatch.save': 'Lưu',
   'settings.dispatch.saved': 'Đã lưu',
-  'settings.dispatch.failed': 'Không lưu được',
+  'settings.dispatch.stale':
+    'Không đọc lại được: thông tin ở đây có thể đã thay đổi',
+  'settings.dispatch.moved': 'Đã đổi ở nơi khác: giờ là {value}',
   'settings.dispatch.nativeOnly':
     'Chỉ server chạy native mới tự khởi động việc, server trong container thì không',
   'settings.dispatch.gate.open':

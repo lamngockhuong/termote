@@ -424,12 +424,14 @@ export default {
   'errors.run_bound':
     'Chỉ đổi được cấu hình chạy khi việc còn chờ agent đầu tiên',
   'errors.run_user_only':
-    'Chỉ bạn mới duyệt được, từ trình duyệt đã đăng nhập vào server này',
+    'Chỉ bạn mới làm được việc này, từ trình duyệt đã đăng nhập vào Termote mở trang này',
   'errors.run_prompt':
     'Việc tự chạy cần một prompt: không rỗng, không quá dài và không phải lệnh shell',
   'errors.run_remote':
     'Orchestrator của một Termote khác đã tạo hoặc khởi động việc này, nên orchestrator đó sẽ khởi động việc',
   'errors.job_dispatching': 'Termote đang khởi động agent của việc này',
+  'errors.dispatch_changed':
+    'Cài đặt vừa thay đổi. Đây là cài đặt hiện tại: hãy xem rồi đổi lại nếu cần',
   'errors.dispatch_invalid':
     'Số agent chạy cùng lúc từ 1 đến 8; các tỉ lệ phần trăm từ 10 đến 100',
   'errors.schedules_unavailable': 'Server này không có lịch chạy',

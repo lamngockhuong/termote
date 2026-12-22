@@ -456,6 +456,9 @@ export default {
   'jobs.run.promptStart': 'Prompt Termote gửi bắt đầu bằng:',
   'jobs.run.bangLines_other':
     'Có {count} dòng bắt đầu bằng "!": agent có thể chạy những dòng này như lệnh shell',
+  'jobs.run.onMachine': 'Agent của việc này sẽ chạy trên {machine}',
+  'jobs.run.signIn':
+    'Muốn duyệt việc trên {machine}, hãy đăng nhập ở Termote mở trang này',
   'jobs.run.approve': 'Duyệt',
   'jobs.run.retry': 'Thử lại',
   'jobs.run.failed': 'Không kết nối được server',

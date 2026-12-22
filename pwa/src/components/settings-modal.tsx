@@ -2246,8 +2246,7 @@ export function SettingsModal({
     })
   }
 
-  // The dispatcher is this server's own: a machine's is set on it
-  if (!readOnly && !machine) {
+  if (!readOnly) {
     groups.push({
       id: 'automation',
       cluster: 'agents',
@@ -2256,7 +2255,10 @@ export function SettingsModal({
       icon: Workflow,
       rows: (
         <SearchGate>
-          <DispatchSettingsSection />
+          <DispatchSettingsSection
+            machine={machine}
+            onOpenUpdates={() => openGroup('about')}
+          />
         </SearchGate>
       ),
     })

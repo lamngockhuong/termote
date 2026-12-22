@@ -28,6 +28,7 @@ import {
   PanelMaximizeButton,
 } from './components/side-panel'
 import { TerminalView } from './components/terminal-view'
+import { useOpenMachine } from './contexts/open-machine-context'
 import { useHistoryClose } from './hooks/use-history-close'
 import { type MuxSnapshot, RequestError } from './hooks/use-mux-api'
 import { usePushSubscription } from './hooks/use-push-subscription'
@@ -882,6 +883,21 @@ vi.mock('./components/session-sidebar', () => ({
   ),
 }))
 
+// What the App tells the parts far below about the server it works on
+function OpenMachineProbe() {
+  const m = useOpenMachine()
+  return (
+    <button
+      type="button"
+      data-label={m.label}
+      data-loaded={String(m.capsLoaded)}
+      data-runs={String(!!m.caps.bridgeRuns)}
+      onClick={m.openUpdates}
+    >
+      MachineUpdates
+    </button>
+  )
+}
 vi.mock('./components/settings-modal', () => ({
   SettingsModal: ({
     isOpen,
@@ -998,6 +1014,7 @@ vi.mock('./components/settings-modal', () => ({
         )}
         {onShowWelcome && <button onClick={onShowWelcome}>ShowWelcome</button>}
         {onStartTour && <button onClick={onStartTour}>StartTour</button>}
+        <OpenMachineProbe />
       </div>
     ) : null,
 }))
@@ -3983,6 +4000,36 @@ describe('App', () => {
       )
       expect(screen.getByTestId('settings-modal')).toBeInTheDocument()
       expect(screen.queryByTestId('toast')).toBeNull()
+    })
+
+    it('tells the parts below which machine is open and where it is updated', async () => {
+      const id = '0123456789abcdef'
+      mockMachines = [{ id, label: 'Box', status: 'online' }]
+      const { value } = withTasks()
+      mockUseLocalSessions.mockReturnValue({
+        ...value,
+        capsLoaded: true,
+        mux: {
+          ...value.mux,
+          caps: { ...value.mux.caps, bridgeRuns: true },
+        },
+      } as typeof value)
+      setCurrentMachineForTest(id)
+      try {
+        render(<App />)
+        await openSettings()
+        const probe = screen.getByRole('button', { name: 'MachineUpdates' })
+        expect(probe).toHaveAttribute('data-label', 'Box')
+        expect(probe).toHaveAttribute('data-loaded', 'true')
+        expect(probe).toHaveAttribute('data-runs', 'true')
+        fireEvent.click(probe)
+        expect(screen.getByTestId('settings-modal')).toHaveAttribute(
+          'data-initial-group',
+          'about',
+        )
+      } finally {
+        setCurrentMachineForTest('')
+      }
     })
 
     it("runs the open machine's own update in a new tab there", async () => {

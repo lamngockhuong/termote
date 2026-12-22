@@ -425,12 +425,14 @@ export default {
   'errors.run_bound':
     'The run of a job changes only while it waits for its first agent',
   'errors.run_user_only':
-    'Only you approve a run, from a browser signed in to this server',
+    'Only you do this, from a browser signed in to the Termote that opened this page',
   'errors.run_prompt':
     'A job that runs on its own needs a prompt: not empty, not too long, and not a shell command',
   'errors.run_remote':
     "Another Termote's orchestrator made or started this job: it starts it",
   'errors.job_dispatching': "Termote is starting this job's agent now",
+  'errors.dispatch_changed':
+    'The settings changed meanwhile. These are the settings now: look at them, then change them again',
   'errors.dispatch_invalid':
     'Running agents is 1 to 8; the percentages are 10 to 100',
   'errors.schedules_unavailable': 'Schedules are not available on this server',

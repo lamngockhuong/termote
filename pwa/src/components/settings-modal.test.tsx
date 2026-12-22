@@ -86,7 +86,17 @@ vi.mock('./skills-section', () => ({
 }))
 // The Automation group's own tests: dispatch-settings-section.test.tsx
 vi.mock('./dispatch-settings-section', () => ({
-  DispatchSettingsSection: () => <div data-testid="dispatch-section" />,
+  DispatchSettingsSection: (p: {
+    machine?: string
+    onOpenUpdates?: () => void
+  }) => (
+    <button
+      type="button"
+      data-testid="dispatch-section"
+      data-machine={p.machine ?? ''}
+      onClick={p.onOpenUpdates}
+    />
+  ),
 }))
 vi.mock('./desktop-app-section', () => ({
   DesktopAppSection: () => <div data-testid="desktop-app-section" />,
@@ -2335,16 +2345,34 @@ describe('SettingsModal for a view-only device or with devices', () => {
     }
   })
 
-  it("has Automation for this server's own settings only", () => {
+  it('has Automation for this server or the open machine, not for a view-only device', () => {
     const { unmount } = renderWith({})
     fireEvent.click(screen.getByRole('button', { name: 'Automation' }))
-    expect(screen.getByTestId('dispatch-section')).toBeInTheDocument()
+    expect(screen.getByTestId('dispatch-section')).toHaveAttribute(
+      'data-machine',
+      '',
+    )
     unmount()
-    for (const props of [{ machine: 'pi' }, { readOnly: true }]) {
-      const { unmount: done } = renderWith(props)
-      expect(screen.queryByRole('button', { name: 'Automation' })).toBeNull()
-      done()
-    }
+    const { unmount: done } = renderWith({
+      machine: 'pi',
+      updates: {
+        server: null,
+        stale: false,
+        reloading: false,
+        onReload: vi.fn(),
+      },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Automation' }))
+    const section = screen.getByTestId('dispatch-section')
+    expect(section).toHaveAttribute('data-machine', 'pi')
+    // A machine too old for it: its updates are on the About page
+    fireEvent.click(section)
+    expect(
+      document.querySelector('[data-group-button="about"]'),
+    ).toHaveAttribute('aria-current')
+    done()
+    renderWith({ readOnly: true })
+    expect(screen.queryByRole('button', { name: 'Automation' })).toBeNull()
   })
 
   it('has only Devices & sign-in under Connections in a browser', () => {
