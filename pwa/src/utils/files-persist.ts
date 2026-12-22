@@ -640,6 +640,27 @@ const onHidden = () => {
   if (document.visibilityState === 'hidden') flushAll()
 }
 
+// When a tab of the origin last cleared this device (SIGNED_OUT_KEY, a
+// time), 0 when none did. A tab that missed it (sent to /login by a plain
+// sign-out, where no script runs, or discarded by the browser) comes back
+// with its sessionStorage: what it kept there from before then is dropped.
+export function clearedAt(): number {
+  try {
+    return Number(storage()?.getItem(SIGNED_OUT_KEY)) || 0
+  } catch {
+    return 0
+  }
+}
+
+// This tab's sessionStorage keys that start with prefix, none without it
+export function sessionKeys(prefix: string): string[] {
+  try {
+    return Object.keys(sessionStorage).filter((k) => k.startsWith(prefix))
+  } catch {
+    return []
+  }
+}
+
 function readMarks() {
   try {
     const s = storage()

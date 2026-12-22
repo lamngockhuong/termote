@@ -486,6 +486,23 @@ describe('shell runs', () => {
     }
   })
 
+  it('drops them from storage as the PWA loads, before any pane is opened', async () => {
+    addShellRun('p1', 'old run', AT, 1000)
+    rememberPrompt('p1', 'old prompt', 1000)
+    saveShellDraft('p1', 'old draft', 1000)
+    saveShellDraft('p2', 'new draft', 3000)
+    localStorage.setItem(SIGNED_OUT_KEY, '2000')
+    try {
+      vi.resetModules()
+      await import('./shell-chat')
+      const left = JSON.stringify({ ...sessionStorage })
+      expect(left).not.toContain('old')
+      expect(left).toContain('new draft')
+    } finally {
+      localStorage.removeItem(SIGNED_OUT_KEY)
+    }
+  })
+
   it('reads no clear time where localStorage cannot be read', () => {
     addShellRun('p1', 'ls', AT, 1000)
     const get = vi
@@ -520,4 +537,20 @@ describe('shell runs', () => {
       remove.mockRestore()
     }
   })
+})
+
+it('loads though what is stored holds an entry that is none', async () => {
+  sessionStorage.setItem(
+    'termote-shell-prompts',
+    JSON.stringify({ p1: [null, { text: 'kept', at: 1000 }] }),
+  )
+  try {
+    vi.resetModules()
+    await import('./shell-chat')
+    expect(sessionStorage.getItem('termote-shell-prompts')).toBe(
+      JSON.stringify({ p1: [{ text: 'kept', at: 1000 }] }),
+    )
+  } finally {
+    sessionStorage.clear()
+  }
 })

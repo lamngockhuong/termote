@@ -620,14 +620,22 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   sign-in is off or the request fails) remove every record, the tab list (`termote-sessions`) and
   the hidden workspaces (`termote-hidden-workspaces`, and the worker's `/__hidden` copy), stop
   every later write in this tab (pending ones included) and set `termote-signed-out`, on which
-  every other tab of the origin does the same and forgets its tabs and drafts. Each write and
+  every other tab of the origin does the same and forgets its tabs and drafts. A tab that does not
+  hear it (on `/login` after a plain Log out, or discarded by the browser) comes back with its
+  `sessionStorage`: as the PWA loads there (and when a pane's are read from storage), the Chat drafts,
+  the review comments and what Chat ran in a shell are dropped unless written after the time `termote-signed-out` holds
+  (`clearedAt`). A Chat draft's time is beside it (`termote-chat-draft-at:<paneId>`; both are written or neither), a review
+  comment's in its record (`at`), and both keep it when they follow their pane (`remapChatDrafts`,
+  `adoptChatDrafts` and the reviews' own); one whose time is not known (a Chat draft an older version
+  kept) stays only on a browser never cleared. Each write and
   removal first checks both keys (`mayPersist`, which `use-local-sessions.ts` and
   `use-hidden-workspaces.ts` check too before writing their keys), so a tab not yet told writes
   nothing back after a clear, nor as if still signed in after a kept sign-out. A tab of an older
   version knows only `termote-signed-out`: it never removes what a kept sign-out keeps. Accepted
   gaps: a 401 (session expired, revoked from another device, server restarted) removes nothing,
   and `/login` runs no script, so a revoked device keeps its drafts until the PWA opens there again
-  or 14 days pass; after a kept sign-out the next person to sign in on this browser finds them
+  or 14 days pass, and a tab left there holds its Chat and review drafts in `sessionStorage` until
+  the PWA loads in it or it is closed, a clear in another tab included; after a kept sign-out the next person to sign in on this browser finds them
   (the shared-computer case is what Log out and clear this device is for); a non-sensitive file can still hold a secret;
   psmux keys panes by window index, so after windows are renumbered tabs and drafts may not come
   back; a group renamed while the PWA is closed (tmux, Herdr) leaves its records unread; another

@@ -37,6 +37,7 @@ const comment = (over: Partial<ReviewComment> = {}): ReviewComment => ({
 
 afterEach(() => {
   sessionStorage.clear()
+  localStorage.removeItem(SIGNED_OUT_KEY)
   resetReviewDrafts()
   vi.restoreAllMocks()
 })
@@ -295,4 +296,93 @@ describe('adoptReviewDrafts', () => {
     expect(loadReview('1')).toEqual([])
     expect(loadReview('%6')).toEqual([])
   })
+})
+
+// A tab a plain sign-out sent to /login (no script there) hears nothing of
+// the clear in another tab: the PWA loads there again with its reviews
+describe('comments of before the last clear, once the PWA loads again', () => {
+  const reload = async () => {
+    vi.resetModules()
+    return import('./review-draft')
+  }
+  const stored = (pane: string) =>
+    sessionStorage.getItem(`termote-review:${pane}`)
+  const clearedElsewhere = () => localStorage.setItem(SIGNED_OUT_KEY, '2000')
+
+  it('are dropped, from storage too, before any is read', async () => {
+    addReviewComment('1', comment({ id: 'old', at: 1000 }))
+    addReviewComment('1', comment({ id: 'new', at: 3000 }))
+    addReviewComment('2', comment({ id: 'same', at: 2000 }))
+    addReviewComment('3', comment({ id: 'kept', at: 3000 }))
+    sessionStorage.setItem('other', 'kept')
+    clearedElsewhere()
+    const { loadReview } = await reload()
+    expect(stored('1')).not.toContain('old')
+    expect(stored('2')).toBeNull()
+    const ids = (p: string) => loadReview(p).map((c) => c.id)
+    expect([ids('1'), ids('2'), ids('3')]).toEqual([['new'], [], ['kept']])
+    expect(sessionStorage.getItem('other')).toBe('kept')
+  })
+
+  it('stay after a plain sign-out, whenever they were written', async () => {
+    addReviewComment('1', comment({ at: 1000 }))
+    localStorage.setItem(SIGNED_OUT_KEEP_KEY, '2000')
+    expect((await reload()).loadReview('1')).toHaveLength(1)
+    localStorage.removeItem(SIGNED_OUT_KEEP_KEY)
+  })
+
+  it('go with a record that tells no time, only once this device was cleared', async () => {
+    const raw = JSON.stringify({ v: 1, comments: [{ text: 'no time' }] })
+    sessionStorage.setItem('termote-review:1', raw)
+    await reload()
+    expect(stored('1')).toBe(raw)
+    clearedElsewhere()
+    await reload()
+    expect(stored('1')).toBeNull()
+  })
+
+  it('keep their time when they follow a pane', async () => {
+    addReviewComment('1', comment({ at: 1000 }))
+    addReviewComment('0', comment({ at: 1000 }))
+    remapReviewDrafts({
+      moved: new Map([['1', '2']]),
+      stale: new Set(['1', '2']),
+    })
+    adoptReviewDrafts(new Map([['0', '%3']]))
+    expect(loadReview('2')).toHaveLength(1)
+    clearedElsewhere()
+    const again = await reload()
+    expect(again.loadReview('2')).toEqual([])
+    expect(again.loadReview('%3')).toEqual([])
+  })
+})
+
+it('shows the comments of after the last clear though storage refuses to drop the others', async () => {
+  const c = (id: string, at: number) => ({
+    id,
+    root: '/r',
+    path: 'a.ts',
+    source: 'file',
+    start: 1,
+    end: 1,
+    text: id,
+    at,
+  })
+  sessionStorage.setItem(
+    'termote-review:%9',
+    JSON.stringify({ v: 1, comments: [c('old', 1000), c('new', 3000)] }),
+  )
+  localStorage.setItem('termote-signed-out', '2000')
+  const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('full')
+  })
+  try {
+    vi.resetModules()
+    const fresh = await import('./review-draft')
+    expect(fresh.loadReview('%9').map((x) => x.id)).toEqual(['new'])
+  } finally {
+    spy.mockRestore()
+    localStorage.removeItem('termote-signed-out')
+    sessionStorage.clear()
+  }
 })

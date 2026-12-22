@@ -1,4 +1,9 @@
-import { onSignedOutElsewhere, onSignedOutHere } from './files-persist'
+import {
+  clearedAt,
+  onSignedOutElsewhere,
+  onSignedOutHere,
+  sessionKeys,
+} from './files-persist'
 import { destination, type PaneShift } from './pane-remap'
 
 // The review being written for a pane's changes, for this tab of the
@@ -78,12 +83,10 @@ function isComment(c: unknown): c is ReviewComment {
   )
 }
 
-// What storage holds for paneId; anything not written by this version, or
+// The comments of a stored record; anything not written by this version, or
 // not whole, is nothing
-function read(paneId: string): ReviewComment[] {
+function parse(raw: string): ReviewComment[] {
   try {
-    const raw = sessionStorage.getItem(draftKey(paneId))
-    if (!raw) return EMPTY
     const data = JSON.parse(raw) as { v?: unknown; comments?: unknown }
     if (data?.v !== 1 || !Array.isArray(data.comments)) return EMPTY
     return data.comments.every(isComment) ? data.comments : EMPTY
@@ -91,6 +94,47 @@ function read(paneId: string): ReviewComment[] {
     return EMPTY
   }
 }
+
+// What storage holds for paneId, without the comments not made after this
+// device was last cleared: those are dropped from storage too, and so is a
+// record that tells no time
+function read(paneId: string): ReviewComment[] {
+  try {
+    const raw = sessionStorage.getItem(draftKey(paneId))
+    if (!raw) return EMPTY
+    const all = parse(raw)
+    const since = clearedAt()
+    if (!since) return all
+    const kept = all.filter((c) => c.at > since)
+    if (kept.length && kept.length === all.length) return all
+    try {
+      store(paneId, kept)
+    } catch {
+      // The others stay in storage, and are left out at each read
+    }
+    return kept.length ? kept : EMPTY
+  } catch {
+    return EMPTY
+  }
+}
+
+// Throws when storage refuses it
+function store(paneId: string, list: ReviewComment[]) {
+  if (list.length)
+    sessionStorage.setItem(
+      draftKey(paneId),
+      JSON.stringify({ v: 1, comments: list }),
+    )
+  else sessionStorage.removeItem(draftKey(paneId))
+}
+
+// Drops the comments of before the last clear, as the PWA loads: a pane that
+// is never opened again would keep its own
+function dropClearedReviews() {
+  const prefix = draftKey('')
+  for (const key of sessionKeys(prefix)) read(key.slice(prefix.length))
+}
+dropClearedReviews()
 
 // The comments of paneId's review, oldest first: the same array until one
 // changes
@@ -109,12 +153,7 @@ function write(paneId: string, list: ReviewComment[]): boolean {
   cache.set(paneId, list.length ? list : EMPTY)
   let kept = true
   try {
-    if (list.length)
-      sessionStorage.setItem(
-        draftKey(paneId),
-        JSON.stringify({ v: 1, comments: list }),
-      )
-    else sessionStorage.removeItem(draftKey(paneId))
+    store(paneId, list)
   } catch {
     kept = false
   }
@@ -192,12 +231,7 @@ export function adoptReviewDrafts(moves: Map<string, string>) {
 // Every review of this tab: on sign-out, since a comment quotes the files
 export function clearReviewDrafts() {
   cache.clear()
-  try {
-    for (const key of Object.keys(sessionStorage))
-      if (key.startsWith(draftKey(''))) sessionStorage.removeItem(key)
-  } catch {
-    // No storage: nothing kept
-  }
+  for (const key of sessionKeys(draftKey(''))) sessionStorage.removeItem(key)
   for (const fn of listeners) fn()
 }
 
