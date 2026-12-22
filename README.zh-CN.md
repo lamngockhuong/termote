@@ -65,8 +65,8 @@
 - **编排器（Orchestrator）**：由一个 Claude Code 或 Codex 会话协调其他窗格中的代理：查看状态、给某个代理派任务、读取回答、处理对话框，并在独立 worktree 中启动新代理（`termote agents`）——参见[Orchestrator](https://termote.ohnice.app/usage/orchestrator/)。其技能随 Termote 提供（`termote skills install`），也可作为插件从 [termote-plugins](https://github.com/lamngockhuong/termote-plugins) 安装（Claude Code 中运行 `/plugin marketplace add lamngockhuong/termote-plugins`，Codex 中运行 `codex plugin marketplace add lamngockhuong/termote-plugins`）；两种方式只选其一
 - **Plan 与任务**：编排器分派的工作以任务形式呈现，带优先级、所依赖的任务和工作区，以及它们的拉取请求和 CI 检查（失败项可发回给代理），并在你同意后关闭标签页、删除 worktree 来结束任务（`termote agents job ...`）——参见[Orchestrator](https://termote.ohnice.app/usage/orchestrator/)
 - **给你的问题**：编排器会记录它向你提出的问题（`termote agents ask add`）；在 **Plan** 标签页或提问的编排器聊天中逐一回答或忽略，本机的 Termote 和 Machines 中的都可以；代理停在对话框上的任务显示在 **Waiting for you** 中——参见[Orchestrator](https://termote.ohnice.app/usage/orchestrator/#questions-waiting-on-you)
-- **自动化**：Termote 会自行启动你已批准的任务，在机器有余量时一次一个，并根据 cron 计划和向你的仓库发起的拉取请求创建任务（Settings → Automation，默认关闭）— 参见 [Start jobs on their own](https://termote.ohnice.app/usage/orchestrator/#start-jobs-on-their-own)
-- **把提醒发到别处**：服务器还会把提醒发送到 ntfy、Slack、Discord、Telegram，或以 JSON 发到任意 URL，应用关闭时也能收到 — 参见 [Also send to](https://termote.ohnice.app/usage/settings/#also-send-to)
+- **自动化**：Termote 会自行启动你已批准的任务，在机器资源充足时逐个启动，并按 cron 计划或在有人向你的仓库发起拉取请求时创建任务（Settings → Automation，默认关闭）— 参见 [Start jobs on their own](https://termote.ohnice.app/usage/orchestrator/#start-jobs-on-their-own)
+- **把提醒发到别处**：服务器还会把提醒发送到 ntfy、Slack、Discord、Telegram，或以 JSON 格式发到任意 URL；由服务器直接发送，所以应用关闭时也能收到 — 参见 [Also send to](https://termote.ohnice.app/usage/settings/#also-send-to)
 - **Herdr 插件**：无需离开 Herdr，即可在 Termote 中打开当前聚焦的 Herdr 窗格、将其链接显示为二维码供手机扫描、启动或停止服务器——参见[Herdr Plugin](https://termote.ohnice.app/usage/herdr-plugin/)
 - **移动端友好**：虚拟键盘工具栏（Tab/Ctrl/Shift/方向键，可展开）
 - **手势支持**：滑动执行 Ctrl+C、Tab、滚动

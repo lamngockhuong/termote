@@ -65,8 +65,8 @@
 - **오케스트레이터**: 하나의 Claude Code 또는 Codex 세션이 다른 pane의 에이전트를 조율합니다. 상태 확인, 작업 지시, 답변과 대화상자 처리, 전용 worktree에서 새 에이전트 시작(`termote agents`) — [Orchestrator](https://termote.ohnice.app/usage/orchestrator/) 참고. 스킬은 Termote에 포함되어 있거나(`termote skills install`) [termote-plugins](https://github.com/lamngockhuong/termote-plugins)에서 플러그인으로 설치할 수 있습니다(Claude Code에서는 `/plugin marketplace add lamngockhuong/termote-plugins`, Codex에서는 `codex plugin marketplace add lamngockhuong/termote-plugins`). 둘 중 하나만 설치하세요
 - **Plan과 작업**: 오케스트레이터가 나눠 준 일을 우선순위, 기다리는 작업, 워크스페이스가 있는 작업으로 보여 주고, 풀 리퀘스트와 CI 검사(실패한 검사는 에이전트에게 다시 보냄), 승인 후 탭을 닫고 worktree를 지우는 마무리까지 다룹니다(`termote agents job ...`) — [Orchestrator](https://termote.ohnice.app/usage/orchestrator/) 참고
 - **나에게 온 질문**: 오케스트레이터는 묻는 질문을 기록합니다(`termote agents ask add`). **Plan** 탭이나 질문한 오케스트레이터의 채팅에서, 이 Termote든 Machines의 다른 컴퓨터든 하나씩 답하거나 무시할 수 있습니다. 에이전트가 대화상자에서 멈춘 작업은 **Waiting for you**에 표시됩니다 — [Orchestrator](https://termote.ohnice.app/usage/orchestrator/#questions-waiting-on-you) 참고
-- **자동화**: 승인한 작업을 Termote가 직접 시작합니다. 머신에 여유가 있을 때 하나씩 실행하고, cron 일정과 저장소에 열린 풀 리퀘스트로부터 작업을 만듭니다(Settings → Automation, 기본값 꺼짐) — [Start jobs on their own](https://termote.ohnice.app/usage/orchestrator/#start-jobs-on-their-own) 참고
-- **외부 알림**: 서버가 알림을 ntfy, Slack, Discord, Telegram 또는 임의의 URL로 JSON으로도 보냅니다. 앱을 닫아도 전달됩니다 — [Also send to](https://termote.ohnice.app/usage/settings/#also-send-to) 참고
+- **자동화**: 승인한 작업을 Termote가 직접 시작합니다. 머신에 여유가 있을 때 하나씩 실행하며, cron 일정이나 저장소에 새로 열린 풀 리퀘스트로 작업을 만듭니다(Settings → Automation, 기본값 꺼짐) — [Start jobs on their own](https://termote.ohnice.app/usage/orchestrator/#start-jobs-on-their-own) 참고
+- **외부 알림**: 서버가 알림을 ntfy, Slack, Discord, Telegram이나 임의의 URL(JSON 형식)로도 보냅니다. 서버가 직접 보내므로 앱을 닫아도 전달됩니다 — [Also send to](https://termote.ohnice.app/usage/settings/#also-send-to) 참고
 - **Herdr 플러그인**: Herdr를 벗어나지 않고 포커스된 Herdr pane을 Termote에서 열고, 링크를 휴대폰용 QR 코드로 표시하고, 서버를 시작하거나 중지 — [Herdr Plugin](https://termote.ohnice.app/usage/herdr-plugin/) 참고
 - **모바일 친화적**: 가상 키보드 툴바 (Tab/Ctrl/Shift/방향키, 확장 가능)
 - **제스처 지원**: 스와이프로 Ctrl+C, Tab, 스크롤
