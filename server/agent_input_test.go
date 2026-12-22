@@ -507,6 +507,35 @@ func TestMessageRefusals(t *testing.T) {
 	}
 }
 
+// Under a light theme Claude Code 2.1.355 draws its suggestion and a fresh
+// session's example in grey, not faint: a message goes over either, as over
+// an empty box, while text the user typed (the default colour) stays a draft.
+func TestMessageOverLightThemeSuggestion(t *testing.T) {
+	shortConfirm(t)
+	for _, tt := range []struct {
+		screen string
+		status int
+		code   string
+	}{
+		{"2.1.355-idle-suggestion-light", http.StatusNoContent, ""},
+		{"2.1.355-idle-fresh-light", http.StatusNoContent, ""},
+		{"2.1.355-idle-fresh-light-ansi", http.StatusNoContent, ""},
+		{"2.1.355-draft-light", http.StatusConflict, "input_has_draft"},
+	} {
+		t.Run(tt.screen, func(t *testing.T) {
+			f := newFakeWriter()
+			f.screen = fixtureScreen(t, tt.screen)
+			code, body := postJSON(t, agentMux(f), "/api/mux/panes/0/agent/message", map[string]string{"text": "hello", "cursor": cursorFor(testSessionID)})
+			if code != tt.status || (tt.code != "" && body["code"] != tt.code) {
+				t.Fatalf("POST = %d %v, want %d %s", code, body, tt.status, tt.code)
+			}
+			if sent := len(f.pasted) == 1 && f.pasted[0] == "hello"; sent != (tt.code == "") {
+				t.Errorf("pasted %q", f.pasted)
+			}
+		})
+	}
+}
+
 // A command that quits the agent (/exit) leaves its last frame on the screen,
 // the box still showing the command, until the shell draws its prompt: the
 // agent gone from the pane after Enter is the message taken, not a refusal.

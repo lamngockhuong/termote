@@ -145,8 +145,11 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   that opens as it does reaches the transcript while the screen still shows that same block.
   `GET agent/prompt` also returns `suggestion`, the message Claude Code proposes in its empty input
   box, read off the same capture (`readInputBox`: the box's text when every character of it is
-  faint, never a fresh session's `Try "…"` example, a known placeholder or text while a working
-  line shows). It adds no capture and no write and takes nothing from the client; the PWA only
+  faint, or under a light theme of Claude Code 2.1.355 in the grey it draws instead (`claudeDimFg`:
+  256-colour 240, or bright black for light-ansi; `screenLine.lit`), never a fresh session's `Try "…"`
+  example, a known placeholder or text while a working line shows). Text the user typed is in the
+  default colour and a command's name in a colour of its own, so a box holding either stays a draft
+  (`server/testdata/claude/screens/2.1.355-*-light*.txt`, `TestMessageOverLightThemeSuggestion`). It adds no capture and no write and takes nothing from the client; the PWA only
   shows it as the box's placeholder and puts it in the draft on Tab or its **Use the suggestion**
   button, never sends it by itself. `suggestionCut` marks one Claude Code cut to its box's one row in a
   narrow pane (`suggestionCut`: the row ends in `…` at the bottom border's width, in columns): the

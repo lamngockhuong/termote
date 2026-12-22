@@ -31,6 +31,10 @@ import (
 // the same text with everything drawn in a colour of its own blanked: Claude
 // Code draws typed text in the default colour and a command's argument hint
 // ("/compact <optional custom summarization instructions>") in grey.
+// lit is the text with what Claude Code draws as dimmed blanked: faint
+// characters, as solid blanks them, and those in the grey its light themes
+// draw instead of faint (claudeDimFg), so a suggestion is told from a draft
+// whatever the theme.
 // leadFg and bodyFg are the colours (their SGR parameters, "" for the
 // default) of the row's first character and of the first one after the
 // space that follows its first word: Claude Code draws a message queued
@@ -41,9 +45,17 @@ type screenLine struct {
 	hl     string
 	rv     string
 	plain  string
+	lit    string
 	leadFg string
 	bodyFg string
 }
+
+// claudeDimFg are the foreground colours (their SGR parameters) Claude Code
+// 2.1.355 draws dimmed text in under its light themes, where the dark ones
+// draw it faint: 256-colour 240 (light, light-daltonized, whatever the
+// terminal's colour depth) and bright black (light-ansi). Typed text is in
+// the default colour, a command's name in a colour of its own.
+var claudeDimFg = map[string]bool{"38;5;240": true, "90": true}
 
 // sgrStyle is the part of the SGR state the screen reader keeps.
 type sgrStyle struct {
@@ -62,7 +74,7 @@ func parseScreen(s string) []screenLine {
 	var st sgrStyle
 	for _, row := range strings.Split(s, "\n") {
 		row = strings.TrimSuffix(row, "\r")
-		var text, solid, hl, rv, plain strings.Builder
+		var text, solid, hl, rv, plain, lit strings.Builder
 		// lead: 0 before the first character, 1 in the first word, 2 after
 		// the space that ends it, 3 once the body's colour is read
 		lead := 0
@@ -92,6 +104,11 @@ func parseScreen(s string) []screenLine {
 			} else {
 				solid.WriteRune(r)
 			}
+			if (st.faint || claudeDimFg[st.fgc]) && r != ' ' {
+				lit.WriteByte(' ')
+			} else {
+				lit.WriteRune(r)
+			}
 			if st.bg {
 				hl.WriteRune(r)
 			} else {
@@ -114,6 +131,7 @@ func parseScreen(s string) []screenLine {
 			strings.TrimRight(hl.String(), " "),
 			strings.TrimRight(rv.String(), " "),
 			strings.TrimRight(plain.String(), " "),
+			strings.TrimRight(lit.String(), " "),
 			leadFg,
 			bodyFg,
 		})
@@ -232,7 +250,8 @@ type agentScreen struct {
 	// activity: the working line read, nil when there is none
 	activity *AgentActivity
 	// suggestion: the next message Claude Code proposes, painted faint in
-	// the empty box (Tab takes it there); "" when it shows none
+	// the empty box (in grey under a light theme, screenLine.lit; Tab takes
+	// it there); "" when it shows none
 	suggestion string
 	// suggestionCut: Claude Code cut the suggestion to the box's one row
 	// ("…" at the right edge): too narrow a pane shows only its start, and
@@ -679,7 +698,7 @@ func readInputBox(rows []screenLine) agentScreen {
 	shell := strings.HasPrefix(head, "!")
 	var text, solid, plain []string
 	for i, r := range rows {
-		t, s, pl := r.text, r.solid, r.plain
+		t, s, pl := r.text, r.lit, r.plain
 		if i == 0 {
 			// The marker and the spaces before it, by runes: plain has a
 			// blank byte where the text has a coloured rune.
@@ -706,7 +725,7 @@ func readInputBox(rows []screenLine) agentScreen {
 	if ghost {
 		sc := agentScreen{input: inputEmpty}
 		// A fresh session's example ("Try \"how do I log an error?\"") is
-		// faint too, but it is a tip, not a message to send.
+		// dimmed too, but it is a tip, not a message to send.
 		if !claudeTryHintRe.MatchString(draft) {
 			sc.suggestion = draft
 		}

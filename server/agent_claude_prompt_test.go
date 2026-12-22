@@ -66,6 +66,13 @@ func TestReadClaudeScreenInput(t *testing.T) {
 		{"2.1.332-idle-suggestion", inputEmpty, ""},
 		{"2.1.332-working-faint", inputEmpty, ""},
 		{"collie-2.1.278-mode-bash--w82", inputDraft, "!ls -1 src | head -3"},
+		// A light theme draws the example and the suggestion in grey, not
+		// faint; typed text stays in the default colour, a command in its own.
+		{"2.1.355-idle-fresh-light", inputEmpty, ""},
+		{"2.1.355-idle-fresh-light-ansi", inputEmpty, ""},
+		{"2.1.355-idle-suggestion-light", inputEmpty, ""},
+		{"2.1.355-draft-light", inputDraft, "hello draft"},
+		{"2.1.355-command-hint-light", inputDraft, "/compact"},
 		// Background agents list under the statusline, past its allowance.
 		{"2.1.333-done-background-agents-panel", inputEmpty, ""},
 		{"2.1.333-herdr-working-agents-panel", inputEmpty, ""},
@@ -167,6 +174,11 @@ func TestReadClaudeScreenSuggestion(t *testing.T) {
 		{"2.1.336-idle-suggestion", "commit this"},
 		// Too narrow a pane: only its start, which is shown, flagged as cut.
 		{"2.1.336-idle-suggestion-cut", "commit th…"},
+		// A light theme's grey, as faint text in a dark one.
+		{"2.1.355-idle-suggestion-light", "Approve Q2, commit CHANGELOG.md on this branch"},
+		{"2.1.355-idle-fresh-light", ""},
+		{"2.1.355-idle-fresh-light-ansi", ""},
+		{"2.1.355-draft-light", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.screen, func(t *testing.T) {
