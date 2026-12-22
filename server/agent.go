@@ -104,6 +104,14 @@ type agentSessionLocator interface {
 	AgentSession(ctx context.Context, paneID string) (AgentSession, bool, error)
 }
 
+// agentSessionLister is implemented by backends that can read what every
+// pane's AgentSession needs in one call. The locator it returns answers from
+// that reading, made when ListAgentSessions is called and never from a
+// cache, and reads a pane the reading lacks on its own.
+type agentSessionLister interface {
+	ListAgentSessions(ctx context.Context) (agentSessionLocator, error)
+}
+
 // journalAdapter reads one agent's transcript format. An agent has an adapter
 // and a locator that reports it.
 type journalAdapter interface {
@@ -389,6 +397,15 @@ func newTTLCache[V any](ttl time.Duration) *ttlCache[V] {
 }
 
 func (c *ttlCache[V]) do(key string, fn func() (V, error)) (V, error) {
+	return c.doAt(key, func() (V, time.Time, error) {
+		v, err := fn()
+		return v, time.Now(), err
+	})
+}
+
+// doAt is do for an fn that also says when its value was read, so a value
+// read before the call is not kept past ttl from that time.
+func (c *ttlCache[V]) doAt(key string, fn func() (V, time.Time, error)) (V, error) {
 	c.mu.Lock()
 	now := time.Now()
 	if e, ok := c.entries[key]; ok {
@@ -419,10 +436,12 @@ func (c *ttlCache[V]) do(key string, fn func() (V, error)) (V, error) {
 	// Close done even if fn panics, or every later caller of key would wait
 	// forever; they get the error set above.
 	defer func() {
-		e.at = time.Now()
+		if e.at.IsZero() {
+			e.at = time.Now()
+		}
 		close(e.done)
 	}()
-	e.val, e.err = fn()
+	e.val, e.at, e.err = fn()
 	return e.val, e.err
 }
 
@@ -724,6 +743,53 @@ func (a *agentAPI) session(paneID string) (AgentSession, error) {
 		return AgentSession{}, errNoAgentSession
 	}
 	return r.s, nil
+}
+
+// sharedSessions is for a pass that looks up the session of each of panes:
+// the func it returns, called right before a pane's lookups, puts that
+// pane's session in the cache from one reading of every pane, so the
+// backend is not asked again for each. The reading is made at the first
+// call, and counts from before it was asked: like any lookup, it is used
+// for agentCacheTTL at most, after which session reads the pane itself, as
+// it does when the reading failed, for fewer than two panes to look up, or
+// on a backend that has none.
+func (a *agentAPI) sharedSessions(panes []string) func(paneID string) {
+	lister, ok := a.loc.(agentSessionLister)
+	if !ok {
+		return func(string) {}
+	}
+	var at time.Time
+	list := sync.OnceValue(func() agentSessionLocator {
+		missing := 0
+		for _, id := range panes {
+			if _, ok := a.sessions.peek(id); !ok {
+				missing++
+			}
+		}
+		if missing < 2 {
+			return nil
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), muxTimeout)
+		defer cancel()
+		at = time.Now()
+		l, err := lister.ListAgentSessions(ctx)
+		if err != nil {
+			return nil
+		}
+		return l
+	})
+	return func(paneID string) {
+		l := list()
+		if l == nil || time.Since(at) >= a.sessions.ttl {
+			return
+		}
+		a.sessions.doAt(paneID, func() (agentLookup, time.Time, error) {
+			ctx, cancel := context.WithTimeout(context.Background(), muxTimeout)
+			defer cancel()
+			s, ok, err := l.AgentSession(ctx, paneID)
+			return agentLookup{s, ok}, at, err
+		})
+	}
 }
 
 func (a *agentAPI) handleTranscript(w http.ResponseWriter, r *http.Request) {

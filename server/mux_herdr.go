@@ -216,9 +216,18 @@ func herdrCanStartAgents(v string) bool {
 	return versionRe.MatchString(v) && compareVersions(v, herdrAgentStartMin) >= 0
 }
 
+// herdrAgentPane is what pane.get and agent.list both say of a pane's agent.
+type herdrAgentPane struct {
+	Agent        string           `json:"agent"`
+	AgentStatus  string           `json:"agent_status"`
+	AgentSession *herdrSessionRef `json:"agent_session"`
+}
+
 // AgentSession reads the session herdr's Claude integration reported for the
 // pane, straight from pane.get rather than the snapshot cache, so /clear or a
-// resume shows up on the next poll. herdr keeps the last session reported
+// resume shows up on the next poll: Herdr sends no event when only the
+// session changes, so the cache would keep the old one up to
+// herdrCacheMaxAge. herdr keeps the last session reported
 // for a pane even after another agent replaced it, hence the agent check.
 // A Claude Code transcript is looked up in the config dir of the Claude Code
 // process found under the pane's shell (paneClaude), and a Codex session
@@ -230,16 +239,52 @@ func (m *herdrMux) AgentSession(ctx context.Context, paneID string) (AgentSessio
 		return AgentSession{}, false, inputError("invalid pane id")
 	}
 	var res struct {
-		Pane struct {
-			Agent        string           `json:"agent"`
-			AgentStatus  string           `json:"agent_status"`
-			AgentSession *herdrSessionRef `json:"agent_session"`
-		} `json:"pane"`
+		Pane herdrAgentPane `json:"pane"`
 	}
 	if err := m.rpc.call(ctx, "pane.get", map[string]string{"pane_id": paneID}, &res); err != nil {
 		return AgentSession{}, false, herdrInputError(err)
 	}
-	p := res.Pane
+	return m.sessionOf(ctx, paneID, res.Pane)
+}
+
+// herdrSessionList answers AgentSession from one agent.list.
+type herdrSessionList struct {
+	m     *herdrMux
+	panes map[string]herdrAgentPane
+}
+
+// ListAgentSessions reads every agent's pane with one agent.list, whose rows
+// carry the fields AgentSession takes from pane.get, read by Herdr at the
+// call as pane.get's are.
+func (m *herdrMux) ListAgentSessions(ctx context.Context) (agentSessionLocator, error) {
+	var res struct {
+		Agents []struct {
+			PaneID string `json:"pane_id"`
+			herdrAgentPane
+		} `json:"agents"`
+	}
+	if err := m.rpc.call(ctx, "agent.list", nil, &res); err != nil {
+		return nil, err
+	}
+	l := &herdrSessionList{m: m, panes: make(map[string]herdrAgentPane, len(res.Agents))}
+	for _, a := range res.Agents {
+		l.panes[a.PaneID] = a.herdrAgentPane
+	}
+	return l, nil
+}
+
+// AgentSession is herdrMux.AgentSession over the list. A pane the list lacks
+// (closed, or its agent not detected yet) is asked for on its own.
+func (l *herdrSessionList) AgentSession(ctx context.Context, paneID string) (AgentSession, bool, error) {
+	p, ok := l.panes[paneID]
+	if !ok || !herdrPaneIDRe.MatchString(paneID) {
+		return l.m.AgentSession(ctx, paneID)
+	}
+	return l.m.sessionOf(ctx, paneID, p)
+}
+
+// sessionOf is the session of paneID, whose agent Herdr reported as p.
+func (m *herdrMux) sessionOf(ctx context.Context, paneID string, p herdrAgentPane) (AgentSession, bool, error) {
 	ref := p.AgentSession
 	hasRef := ref != nil && ref.Agent == p.Agent && ref.Kind == "id" && isSessionID(ref.Value)
 	status := p.AgentStatus
@@ -1763,7 +1808,8 @@ func (m *herdrMux) PaneDir(ctx context.Context, paneID string) (string, string, 
 	return dir, paneID, nil
 }
 
-// AgentSessionNow is AgentSession: pane.get is never cached.
+// AgentSessionNow is AgentSession: pane.get is never cached, nor answered from
+// ListAgentSessions.
 func (m *herdrMux) AgentSessionNow(ctx context.Context, paneID string) (AgentSession, bool, error) {
 	return m.AgentSession(ctx, paneID)
 }
