@@ -417,7 +417,7 @@ func handleStream(w http.ResponseWriter, r *http.Request, m Mux, tokens *tokenSt
 		muxError(w, m, "stream snapshot", err)
 		return
 	}
-	activity.observe(gen, snap)
+	snap = observeFor(view, activity, gen, snap)
 	serverSelect := !m.Caps().ClientSideSelect
 	group, tab, found, ok := findSnapshotPane(snap, pane, serverSelect)
 	if !ok {
@@ -507,9 +507,21 @@ type viewAttacher interface {
 	AttachView(ctx context.Context, paneID string, size Size) (TermStream, error)
 }
 
+// observeFor folds a read into the tracker and returns the client's copy,
+// without metadata for a view-only one (withoutMeta). The tracker keeps the
+// read whole: its last snapshot serves every client and the server itself (a
+// job's or a schedule's repository is found by its panes' folders).
+func observeFor(view bool, t *activityTracker, gen uint64, snap Snapshot) Snapshot {
+	snap = t.observe(gen, snap)
+	if view {
+		snap = withoutMeta(snap)
+	}
+	return snap
+}
+
 // viewSnapshot reads m's panes for a view-only client: without making
-// anything (tmux's default session) where the snapshot would, and without
-// metadata (withoutMeta).
+// anything (tmux's default session) where the snapshot would. It holds the
+// metadata such a client is not sent: observeFor takes it out.
 func viewSnapshot(ctx context.Context, m Mux) (Snapshot, error) {
 	read := peekSnapshot
 	if _, ok := m.(*herdrMux); ok {
@@ -518,11 +530,7 @@ func viewSnapshot(ctx context.Context, m Mux) (Snapshot, error) {
 		// worktree branches.
 		read = func(ctx context.Context, m Mux) (Snapshot, error) { return m.Snapshot(ctx) }
 	}
-	s, err := read(ctx, m)
-	if err != nil {
-		return s, err
-	}
-	return withoutMeta(s), nil
+	return read(ctx, m)
 }
 
 // runStream pumps bytes both ways until the terminal exits, the client goes

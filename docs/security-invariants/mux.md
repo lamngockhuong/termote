@@ -88,7 +88,11 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   closed at the next snapshot. The view role runs `subscribe --pane-id terminal_N --ansi -f json`
   (lines ≤ 1 MiB, rows ≤ 64 KiB, size from `list-panes` sent before renders at it; decoding that
   stops early kills it, an exit without `pane_closed` is code -1), never a
-  client, and a view-only client's snapshot only peeks (`main` is made only for a full one).
+  client, and a view-only client's snapshot only peeks (`main` is made only for a full one). On every
+  backend, what such a client is not sent (`withoutMeta`: pane folders, metadata, a blocked agent's reason)
+  is taken out of its own copy only, after the tracker kept the read whole (`observeFor`, `server/stream.go`):
+  the last snapshot serves the other clients and finds jobs' and schedules' repositories, so every route
+  that answers a view-only client from it leaves those out itself.
   `SelectTab` and `MoveGroup` are `errUnsupported`, `Caps.Scroll` false (the viewport is shared
   by every client). New tabs need an attached client (409 `no_client`, upstream #5594), and open with
   `--cwd=<dir>`, one argv element, `dir` the folder `list-panes` reports for the first terminal pane of the

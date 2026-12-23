@@ -580,10 +580,7 @@ func registerMuxRoutes(mux *http.ServeMux, m Mux, tokens *tokenStore, uploads *u
 		}
 		// Whichever read ran (a view-only device's service worker peeks
 		// too), such a device gets no metadata.
-		if isViewOnly(r) {
-			snap = withoutMeta(snap)
-		}
-		snap = agent.activity.observe(gen, snap)
+		snap = observeFor(isViewOnly(r), agent.activity, gen, snap)
 		snap.APIVersion = apiVersion
 		snap.Backend = m.Name()
 		snap.Caps = m.Caps()
