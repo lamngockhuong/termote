@@ -106,7 +106,9 @@ func TestGateProcessPause(t *testing.T) {
 func TestGateProcessPriority(t *testing.T) {
 	t.Parallel()
 	h := newGateHome(t)
-	for flag, want := range map[string]string{"on": "0x4000 1", "off": "0x20 2"} {
+	// Off leaves the caller's own priority, which a command inherits: a CI
+	// runner may run its tests at a low one already.
+	for flag, want := range map[string]string{"on": "0x4000 1", "off": testPriority()} {
 		out, err := h.gate([]string{"--low-priority=" + flag}, "priority").Output()
 		if err != nil || string(out) != want {
 			t.Errorf("%s = %q, %v; want %q", flag, out, err, want)
