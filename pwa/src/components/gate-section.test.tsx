@@ -7,9 +7,10 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MachineInfo } from '../hooks/use-mux-api'
+import { type MachineInfo, onViewOnlyRefusal } from '../hooks/use-mux-api'
 import { renderWithLocale } from '../i18n/test-utils'
 import { setCurrentMachineForTest } from '../utils/api-base'
+import { GATE_MAX_BYTES } from '../utils/gate'
 import { GateSection, OtherMachines } from './gate-section'
 
 const { machines } = vi.hoisted(() => ({
@@ -305,6 +306,26 @@ describe('OtherMachines', () => {
     expect(
       await screen.findByRole('button', { name: /^Pi.*Không bận/ }),
     ).toBeTruthy()
+  })
+
+  it('takes a refusal of a machine as its own, whatever its size', async () => {
+    const heard = vi.fn()
+    const off = onViewOnlyRefusal(heard)
+    machines.list = [machine(PI, 'Pi'), machine(NAS, 'NAS')]
+    answers[`/api/machines/${PI}/mux/gate`] = async () =>
+      new Response('{"error":"x","code":"view_only"}', { status: 403 })
+    answers[`/api/machines/${NAS}/mux/gate`] = async () =>
+      new Response(`{"code":"${'x'.repeat(GATE_MAX_BYTES)}"}`, { status: 502 })
+    render(<OtherMachines />)
+    await settle()
+    expect(
+      screen.getByRole('button', { name: /^Pi.*Not reached/ }),
+    ).toBeTruthy()
+    const big = screen.getByRole('button', { name: /^NAS.*Not reached/ })
+    fireEvent.click(big)
+    expect(screen.getByText('Its answer could not be read.')).toBeTruthy()
+    expect(heard).not.toHaveBeenCalled()
+    off()
   })
 
   it('lists this server while another machine is open', async () => {

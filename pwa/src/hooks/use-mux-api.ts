@@ -834,10 +834,11 @@ export async function fetchGate(base: string): Promise<GateStatus> {
   const res = await fetch(`${base}/gate`, {
     signal: AbortSignal.timeout(GATE_TIMEOUT_MS),
   })
-  // An error too may be another machine's, of any length
+  // An error too may be another machine's: of any length, and never this
+  // server's word that the device may only view
   const body = await readUpTo(res, GATE_MAX_BYTES)
   if (!res.ok)
-    throw await requestError(new Response(body, { status: res.status }))
+    throw await requestError(new Response(body, { status: res.status }), true)
   return parseGate(JSON.parse(body))
 }
 
