@@ -24,7 +24,7 @@ func TestOrchestratorSetupCommandsExist(t *testing.T) {
 	var subs []string
 	for _, s := range tsStringRe.FindAllStringSubmatch(string(src), -1) {
 		for _, m := range termoteCmdRe.FindAllStringSubmatch(s[1], -1) {
-			found[m[1]] = append(found[m[1]], flagRe.FindAllString(m[2], -1)...)
+			found[m[1]] = append(found[m[1]], termoteFlags(m[1], m[2])...)
 			subs = append(subs, m[1]+" "+firstWord(m[2]))
 		}
 	}

@@ -39,6 +39,7 @@ termote/
 │   ├── files*.go               # Files/Changes views: pane root, tree, contents, git status/diff, images, saves
 │   ├── uploads*.go             # `/api/mux/uploads` image store
 │   ├── job_*.go, ask_*.go      # Orchestrator: job ledger, its pull requests and finish, questions for the user
+│   ├── gate_*.go, cli_gate*.go # `termote gate`: load, slots, guard process, watcher, caches, `/api/mux/gate`
 │   ├── skills/                 # Orchestrator skill embedded for `termote skills install` (and termote-plugins)
 │   ├── cli*.go                 # CLI subcommands (start/stop, service, container, update, url, panel, ...)
 │   ├── listener_owner*.go      # CLI sends the saved password only to the current user's listener
@@ -110,6 +111,7 @@ described in [`system-architecture.md`](system-architecture.md), conventions in
 | Proposed pull request triggers (server)      | `server/pr_trigger_proposal.go`, `pr_trigger_proposal_store.go`, `pr_trigger_match.go`, `cli_agents_trigger.go`                                                                                                             |
 | Job schedules (server)                       | `server/cron_expr.go`, `schedule_store.go`, `schedule_runner.go`, `schedule_routes.go`, `schedule_proposal.go`, `cli_agents_schedule.go`                                                                                    |
 | Plan tab and questions (PWA)                 | `components/overview-jobs.tsx`, `job-card.tsx`, `job-detail.tsx`, `overview-asks.tsx`, `review-ask-files.tsx`, `chat-asks.tsx`, `orchestrator-icon.tsx`, `hooks/use-jobs.ts`, `utils/orchestrators.ts`                      |
+| Command gate                                 | `server/cli_gate.go`, `gate_run.go`, `gate_slots.go`, `gate_pressure.go`, `gate_guard_*.go`, `gate_watch.go`, `gate_routes.go`, `gate_caches.go`; PWA `components/gate-section.tsx`, `utils/gate.ts`                        |
 | CLI                                          | `server/cli.go` (dispatch), then the `cli_<command>.go` file (see [CLI](#cli-go-servercligo))                                                                                                                               |
 
 Two things the code does not explain on its own:

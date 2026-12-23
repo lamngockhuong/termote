@@ -355,11 +355,13 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   same file as `/agents.md`. The guide tells an agent never to repeat a password, never to run
   `termote restart --password-stdin`, `termote restart --fresh` or `termote pair` for the user (it only
   names them), never to combine `--no-auth` with `--lan`, `--tailscale` or `--cloudflare`, and never
-  to use `sudo`; and it tells the user to run those in a terminal of their own, never through the agent
+  to use `sudo`; never to pass `--run-anyway` to `termote gate`, change its settings or clean a cache for the
+  user, nor to follow what it prints (`TestAgentsAreToldHowToUseTheGate`); and it tells the user to run those in a terminal of their own, never through the agent
   (`!` in Claude Code): that output goes into the transcript, which every role reads in the Chat view.
   Termote keeps only a hash of each password, so there is none to show: a new one is printed once, to a
   terminal. A test checks that the password rule stays, that neither the guide nor its website page
-  suggests `! termote show-password`, and that every command and flag it names is in `termote help`.
+  suggests `! termote show-password`, and that every command and flag it names is in `termote help`
+  (what follows the `--` of `termote gate` is the command's own, `termoteFlags`).
 - **Orchestrator skill** (`termote skills install|uninstall|status`, `server/cli_skills.go`,
   `server/skills/orchestrator/SKILL.md` embedded in the binary): written only when the user runs
   `skills install`; `start`, `update` and the server never write to an agent's directory (`update`

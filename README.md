@@ -68,6 +68,7 @@ Remote control CLI tools (Claude Code, Codex, OpenCode, any terminal) from mobil
 - **Plan and jobs**: the work the orchestrator hands out, as jobs with a priority, the jobs each waits on and a workspace, their pull requests and CI checks (failed ones sent back to the agent), and a finish that closes the tab and removes the worktree after your yes (`termote agents job ...`) — see [Orchestrator](https://termote.ohnice.app/usage/orchestrator/)
 - **Questions for you**: the orchestrator records what it asks you (`termote agents ask add`); answer or dismiss each one from the Plan tab or the chat of the orchestrator that asked, on this Termote or on a machine's; jobs whose agent waits on a dialog show under **Waiting for you** — see [Questions waiting on you](https://termote.ohnice.app/usage/orchestrator/#questions-waiting-on-you)
 - **Automation**: Termote starts the jobs you approved on its own, one at a time while the machine has room, and makes jobs from cron schedules and from pull requests opened into your repositories (Settings → Automation, off by default) — see [Start jobs on their own](https://termote.ohnice.app/usage/orchestrator/#start-jobs-on-their-own)
+- **Heavy commands in turn**: `termote gate -- <command>` runs a build or a test run once the machine has room, a few at a time for all the agents on it; the Host sheet shows who runs and who waits, on your other machines too — see [Command Gate](https://termote.ohnice.app/usage/command-gate/)
 - **Alerts elsewhere**: the server also sends its alerts to ntfy, Slack, Discord, Telegram or JSON to any URL, with the app closed — see [Also send to](https://termote.ohnice.app/usage/settings/#also-send-to)
 - **Herdr plugin**: open the focused Herdr pane in Termote, show its link as a QR code for a phone, start or stop the server, without leaving Herdr — see [Herdr Plugin](https://termote.ohnice.app/usage/herdr-plugin/)
 - **Mobile-friendly**: Virtual keyboard toolbar (Tab/Ctrl/Shift/arrows, expandable)
@@ -217,6 +218,7 @@ termote url --qr                     # The link to open, as a QR code for a phon
 termote pair                         # A one-time code that signs a new device in
 termote devices                      # List the paired devices (devices revoke <id>)
 termote machine add <ssh alias>      # Reach another computer's Termote (Machines in the sidebar)
+termote gate -- pnpm build           # Run a heavy command once the machine has room
 termote skills install               # The orchestrator skill for Claude Code and Codex
 termote update                       # Update to the latest release
 termote uninstall                    # Remove the service, the command, the install and uploads
@@ -414,6 +416,7 @@ termote/
 │   ├── stream.go           # Terminal WebSocket (xterm.js stream)
 │   ├── agent_*.go          # Chat view, session history, tokens and cost (Claude Code, Codex, OpenCode)
 │   ├── job_*.go, ask_*.go  # The orchestrator's job ledger and its questions for the user
+│   ├── gate_*.go           # termote gate: load, slots, the guard that runs a command, watcher, caches
 │   ├── skills/             # The orchestrator skill (`termote skills install`, termote-plugins)
 │   ├── cli*.go             # start/stop/update/container/logs/menu subcommands
 │   └── webui/              # PWA embedded in the binary (filled by make build)

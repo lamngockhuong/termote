@@ -21,10 +21,24 @@ Mỗi lúc có hai lệnh như vậy được chạy, các lệnh sau xếp hàn
 Đến lượt, lệnh chạy y như bạn tự gõ: cùng terminal, cùng đầu ra, cùng mã thoát. Server Termote không cần phải
 đang chạy.
 
+## Dặn các agent
+
+Chỉ những lệnh đi qua gate mới phải chờ. Agent do [Tự động](/vi/usage/orchestrator/) khởi động đã được dặn dùng gate,
+orchestrator có skill của Termote cũng vậy. Với các agent khác, hãy dán đoạn này vào `CLAUDE.md` hoặc `AGENTS.md`;
+Termote không bao giờ sửa hai file đó:
+
+```text
+Run builds, full test runs and installs as `termote gate -- <command>`, in the background or with a short --max-wait.
+Exit status 75 means that the command did not run: try again later.
+```
+
 <Aside>
-  Chỉ những lệnh đi qua gate mới phải chờ. Hãy dặn các agent dùng gate, chẳng hạn ghi vào `CLAUDE.md` hoặc `AGENTS.md`:
-  "Chạy build và toàn bộ test qua `termote gate --`".
+  Công cụ chạy lệnh của agent thường dừng lệnh sau vài phút, tính cả thời gian chờ. Vì vậy nên chạy nền, hoặc đặt
+  `--max-wait` ngắn. Đừng chạy dev server qua gate: nó sẽ giữ suất cho tới khi bạn dừng nó.
 </Aside>
+
+Nếu agent của bạn hỏi trước khi chạy lệnh, quy tắc cho phép `pnpm test` không áp dụng cho
+`termote gate -- pnpm test`. Hãy thêm quy tắc cho cả dòng lệnh; quy tắc chỉ ghi `termote gate` sẽ cho phép mọi lệnh.
 
 ## Khi nào lệnh phải chờ
 

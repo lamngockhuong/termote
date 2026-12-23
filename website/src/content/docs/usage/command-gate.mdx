@@ -21,10 +21,24 @@ Two such commands run at a time; the next ones wait in a queue. A command also w
 overloaded by anything else. Then it runs as if you had typed it: the same terminal, the same output, the same
 exit status. The Termote server does not have to be running.
 
+## Tell Your Agents
+
+The gate only holds back commands that go through it. The agents that [Automation](/usage/orchestrator/) starts are
+told to use it, and so is an orchestrator with Termote's skill. For the others, paste this into your `CLAUDE.md` or
+`AGENTS.md`; Termote never changes those files:
+
+```text
+Run builds, full test runs and installs as `termote gate -- <command>`, in the background or with a short --max-wait.
+Exit status 75 means that the command did not run: try again later.
+```
+
 <Aside>
-  The gate only holds back commands that go through it. Tell your agents to use it, for example in your `CLAUDE.md` or
-  `AGENTS.md`: "Run builds and full test runs through `termote gate --`".
+  An agent's shell tool often stops a command after a few minutes, the wait included: hence the background, or the short
+  `--max-wait`. Do not put a dev server behind the gate: it would keep its slot until you stop it.
 </Aside>
+
+If your agent asks before it runs a command, a rule that allows `pnpm test` does not cover
+`termote gate -- pnpm test`. Add one for the whole line; a rule for `termote gate` alone allows any command.
 
 ## When a Command Waits
 

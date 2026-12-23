@@ -1623,7 +1623,12 @@ gate's watcher runs as long as the server and measures disks, stalls and the bus
 is wanted: until 15 s after the last request, for all clients together, and until a minute after the last command of
 `termote gate` ran or waited. A view-only client gets the numbers and counts in a type of its own.
 The Host sheet asks it for this machine and, through `/api/machines/{id}/mux/gate`, for every other one, each 5 s
-after its last answer while the sheet is open. See [Command gate](features/command-gate.md).
+after its last answer while the sheet is open.
+
+The gate itself is no part of the server: each `termote gate -- <cmd>` is a process of its own that takes a slot, a
+locked file in `<state dir>/gate`, and runs the command under a guard process (a Job Object on Windows) that ends
+the whole command and only then frees the slot when the gate is killed. The server is one more user of those files:
+it takes a slot for a job's check, and measures for the waiting gates while there are any. See [Command gate](features/command-gate.md).
 
 ### Agent activity (`/api/mux/activity`)
 
