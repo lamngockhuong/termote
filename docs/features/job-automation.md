@@ -171,7 +171,9 @@ same step (`server/job_check.go#agentAPI.beginCheck`). A wait ends without a com
 spent, when:
 
 - Automation is turned off, the work or the approval changed, or the server stopped: the turn is judged again.
-- The user finishes the job or runs its setup again: neither is held up by a check that only waits.
+- The job is finished or its setup runs again: neither is held up by a check that only waits. A finish that is
+  refused before it closed anything leaves the turn to be judged again; one that failed after it began to take
+  the worktree apart leaves the job in review.
 - An hour went by without a free slot: the job goes to review with `check_no_room` and the user is told. The
   agent gets no message.
 

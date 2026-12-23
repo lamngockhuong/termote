@@ -95,9 +95,9 @@ const (
 	// the user, once.
 	checkStallAfter = 6 * time.Hour
 	checkGitTimeout = time.Minute
-	// checkBeginMost bounds the last look at the work before the commands
-	// begin, which keeps Automation from being turned off meanwhile.
-	checkBeginMost = 15 * time.Second
+	// checkBeginMost bounds the last look before the commands begin, which
+	// keeps Automation from being turned off meanwhile.
+	checkBeginMost = 10 * time.Second
 	// maxCheckMade files the check commands made are remembered.
 	maxCheckMade = 200
 )
@@ -795,21 +795,34 @@ func (a *agentAPI) lostCheck(ctx context.Context, j job, run string) {
 }
 
 // turnMoved: j's agent is not at rest on the message of ts any more: it works
-// again, or somebody wrote to it. One that is gone left its work as it is.
+// again, or somebody wrote to it. One that is gone left its work as it is,
+// one that cannot be read counts as moved.
 func (a *agentAPI) turnMoved(ctx context.Context, j job, ts string) bool {
+	moved, err := a.turnRead(ctx, j, ts)
+	return err != nil || moved
+}
+
+// turnRead is turnMoved, telling one that cannot be read apart.
+func (a *agentAPI) turnRead(ctx context.Context, j job, ts string) (moved bool, err error) {
 	snap, err := a.freshSnapshot(ctx)
 	if err != nil {
-		return true
+		return false, err
 	}
 	live := a.jobLiveIn(snap, j)
-	if live.Status == "gone" {
-		return false
-	}
-	if live.Status != "idle" {
-		return true
+	switch live.Status {
+	case "gone":
+		return false, nil
+	case "idle":
+	case "unknown":
+		return false, errors.New("the agent's session cannot be read")
+	default:
+		return true, nil
 	}
 	sum, err := a.summarizePane(live.PaneID)
-	return err != nil || sum.mark != jobMarkDone || sum.markTS != ts
+	if err != nil {
+		return false, err
+	}
+	return sum.mark != jobMarkDone || sum.markTS != ts, nil
 }
 
 // runCheck judges job j's work, its agent done at turn: the worktree first,
@@ -982,8 +995,6 @@ func auditCheckStarted(j job) {
 // on. The look and the step from waiting to running are one with respect to
 // Automation turned off, a change to the job and an end of the wait.
 func (a *agentAPI) beginCheck(ctx context.Context, j job, begin func() bool) error {
-	ctx, cancel := context.WithTimeout(ctx, checkBeginMost)
-	defer cancel()
 	t, c := *j.Dispatch.Tree, *j.Check
 	// All of the worktree, which may take a while, before the lock.
 	head, problem, err := a.checkTree(ctx, t, j.Repo, c.Made)
@@ -994,13 +1005,20 @@ func (a *agentAPI) beginCheck(ctx context.Context, j job, begin func() bool) err
 		return errCheckMoved
 	}
 	return a.dispatch.whileOn(func() error {
+		ctx, cancel := context.WithTimeout(ctx, checkBeginMost)
+		defer cancel()
 		now, ok := a.jobs.job(j.ID)
 		if !ok || !a.dispatchApproved(now) {
 			return errDispatchUnapproved
 		}
 		if head, err := a.treeHead(ctx, t.Dir); err != nil {
 			return err
-		} else if head != c.Head || a.turnMoved(ctx, j, c.TurnTS) {
+		} else if head != c.Head {
+			return errCheckMoved
+		}
+		if moved, err := a.turnRead(ctx, j, c.TurnTS); err != nil {
+			return err
+		} else if moved {
 			return errCheckMoved
 		}
 		saved, err := a.jobs.update(j.ID, "", func(cur *job) error {

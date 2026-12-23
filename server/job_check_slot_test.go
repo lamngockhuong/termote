@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -275,6 +276,25 @@ func TestJobCheckWorkChangesWhileItWaits(t *testing.T) {
 	}
 }
 
+// A commit made after the worktree was read, before the commands begin.
+func TestJobCheckCommitAsItBegins(t *testing.T) {
+	ct := doneCheckTest(t, nil)
+	h := gated(t, ct)
+	free := h.holdSlots()
+	ct.waits()
+	d := ct.agent.dispatch
+	d.acquire.Lock()
+	free()
+	gateUntil(t, "the check's slot", func() bool { return !h.slotsFree() })
+	time.Sleep(200 * time.Millisecond) // past its read of the worktree
+	ct.commit("late.txt")
+	d.acquire.Unlock()
+	ct.settle()
+	if j := ct.want("active", "", ""); j.Check.Lost != 0 || ct.ran() != 0 {
+		t.Errorf("%+v, %d runs", j.Check, ct.ran())
+	}
+}
+
 // A check stopped in the last moment, its slot taken, runs nothing.
 func TestJobCheckStoppedAsItBegins(t *testing.T) {
 	ct := doneCheckTest(t, nil)
@@ -310,6 +330,95 @@ func TestJobCheckStoppedAsItBegins(t *testing.T) {
 	if s.begin(ctx, &setupRun{waiting: true}) {
 		t.Error("a stopped run began")
 	}
+}
+
+// A pane that cannot be read as the slot comes: judged again, and the history
+// names no change of the work.
+func TestJobCheckPaneUnreadableAsItBegins(t *testing.T) {
+	for name, set := range map[string]func(*checkTest) (undo func()){
+		"snapshot": func(ct *checkTest) func() {
+			set := func(err error) { ct.f.mu.Lock(); ct.f.err = err; ct.f.mu.Unlock() }
+			set(errors.New("no answer"))
+			return func() { set(nil) }
+		},
+		"session": func(ct *checkTest) func() {
+			was := ct.agent.loc
+			ct.agent.loc = failingLocator{was}
+			return func() { ct.agent.loc = was }
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ct := doneCheckTest(t, nil)
+			free := gated(t, ct).holdSlots()
+			ct.waits()
+			undo := set(ct)
+			free()
+			ct.settle()
+			undo()
+			j := ct.want("active", "", "")
+			if ct.ran() != 0 || j.Check.Lost != 0 || slices.ContainsFunc(j.Events, func(e jobEvent) bool { return strings.Contains(e.Text, "changed while") }) {
+				t.Errorf("%d runs, %+v, %+v", ct.ran(), j.Check, j.Events)
+			}
+		})
+	}
+}
+
+// failingLocator knows no session.
+type failingLocator struct{ agentSessionLocator }
+
+func (failingLocator) AgentSession(context.Context, string) (AgentSession, bool, error) {
+	return AgentSession{}, false, errors.New("no answer")
+}
+
+// Every way the agent's turn cannot be read is told from one that moved.
+func TestTurnUnreadable(t *testing.T) {
+	ct := doneCheckTest(t, nil)
+	mark := ct.at.Format("2006-01-02T15:04:05.000Z")
+	read := func(what string, moved, fails bool) {
+		t.Helper()
+		if got, err := ct.agent.turnRead(t.Context(), ct.job(), mark); got != moved || (err != nil) != fails {
+			t.Errorf("%s: moved %v, %v", what, got, err)
+		}
+	}
+	read("at rest", false, false)
+	ct.f.mu.Lock()
+	ct.f.err = errors.New("no answer")
+	ct.f.mu.Unlock()
+	read("no snapshot", false, true)
+	ct.f.mu.Lock()
+	ct.f.err = nil
+	ct.f.mu.Unlock()
+	ct.f.mu.Lock()
+	panes := ct.f.snap.Groups
+	ct.f.snap.Groups = nil
+	ct.f.mu.Unlock()
+	read("gone", false, false)
+	ct.f.mu.Lock()
+	ct.f.snap.Groups = panes
+	ct.f.mu.Unlock()
+	setStatus := func(s string) {
+		ct.f.mu.Lock()
+		defer ct.f.mu.Unlock()
+		for _, g := range ct.f.snap.Groups {
+			for _, tab := range g.Tabs {
+				for _, p := range tab.Panes {
+					if p.Agent != nil {
+						p.Agent.Status = s
+					}
+				}
+			}
+		}
+	}
+	setStatus("working")
+	read("at work", true, false)
+	setStatus("idle")
+	if err := os.Remove(ct.path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(ct.path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	read("no transcript", false, true)
 }
 
 func TestJobCheckNoRoom(t *testing.T) {
@@ -621,8 +730,14 @@ func TestJobFinishWhileTheCheckWaits(t *testing.T) {
 }
 
 func TestJobFinishWaitingRefused(t *testing.T) {
-	ft := waitingFinish(t, false)
+	again := func(ft *finishTest, what string) {
+		t.Helper()
+		if j := ft.job(); j.State != "active" || j.checking() || j.Check.TurnTS != "" {
+			t.Errorf("%s: job %s, check %+v", what, j.State, j.Check)
+		}
+	}
 	// Refused before it does anything: the check waits on.
+	ft := waitingFinish(t, false)
 	ft.f.mu.Lock()
 	ft.f.snap.Groups[0].Tabs[1].Panes[0].Agent.Status = "working"
 	ft.f.mu.Unlock()
@@ -630,20 +745,14 @@ func TestJobFinishWaitingRefused(t *testing.T) {
 	ft.f.mu.Lock()
 	ft.f.snap.Groups[0].Tabs[1].Panes[0].Agent.Status = "idle"
 	ft.f.mu.Unlock()
+	readTS := ft.job().ReadTS
+	ft.set(func(j *job) { j.ReadTS = "2026-01-01T00:00:00.000Z" })
+	ft.refused("a turn not read", map[string]any{"close": true}, http.StatusConflict, errFinishUnread.code)
 	if !ft.job().checkWaits() {
 		t.Fatalf("%+v", ft.job().Check)
 	}
-	// Failed once the wait was ended: the job is the user's.
-	ft.ff.closeErr = errUnsupported
-	if code, out := ft.finish(map[string]any{"close": true}); code == http.StatusOK {
-		t.Fatalf("finish = %d %v", code, out)
-	}
-	if j := ft.job(); j.State != "review" || j.checking() {
-		t.Errorf("job %s, check %+v", j.State, j.Check)
-	}
-	ft.agent.finishLeft(ft.id) // in review already
-	// Failed before it did anything, the agent's input busy all along.
-	ft = waitingFinish(t, false)
+	// Failed once the wait was ended, nothing closed: judged again.
+	ft.set(func(j *job) { j.ReadTS = readTS })
 	was := jobFinishLockWait
 	jobFinishLockWait = 10 * time.Millisecond
 	t.Cleanup(func() { jobFinishLockWait = was })
@@ -653,10 +762,38 @@ func TestJobFinishWaitingRefused(t *testing.T) {
 	}
 	code, out := ft.finish(map[string]any{"close": true})
 	unlock()
-	if j := ft.job(); code == http.StatusOK || j.State != "review" || j.checking() {
-		t.Errorf("finish = %d %v, job %s, check %+v", code, out, j.State, j.Check)
+	if code != http.StatusConflict {
+		t.Errorf("finish = %d %v", code, out)
 	}
-	// The commands began since the job was read, or the job is gone.
+	again(ft, "the input busy")
+	ft = waitingFinish(t, false)
+	ft.ff.closeErr = errTabChanged
+	if code, out := ft.finish(map[string]any{"close": true}); code != http.StatusConflict {
+		t.Fatalf("finish = %d %v", code, out)
+	}
+	again(ft, "the close failed")
+	// Its worktree was being taken apart: the user's.
+	ft = waitingFinish(t, true)
+	ft.push()
+	ft.wm.removeErr = errUnsupported
+	if code, out := ft.finish(map[string]any{"close": true, "removeWorktree": true}); code == http.StatusOK {
+		t.Fatalf("finish = %d %v", code, out)
+	}
+	if j := ft.job(); j.State != "review" || j.checking() {
+		t.Errorf("job %s, check %+v", j.State, j.Check)
+	}
+	// Another agent's by then: left alone.
+	ft = waitingFinish(t, false)
+	j, err := ft.agent.finishUnchecked(ft.job())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ft.set(func(j *job) { j.Agent.Key = "other" })
+	ft.agent.finishLeft(j, true)
+	if j := ft.job(); j.State != "active" || j.Check.TurnTS != "x" {
+		t.Errorf("job %s, check %+v", j.State, j.Check)
+	}
+	// The commands began since the job was read.
 	ft = waitingFinish(t, false)
 	before := ft.job()
 	ft.set(func(j *job) { j.Check.Waiting = nil })
@@ -698,7 +835,7 @@ func TestJobFinishLeftUnsaved(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(jobsFile, "x"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	ft.agent.finishLeft(ft.id)
+	ft.agent.finishLeft(ft.job(), true)
 	if !strings.Contains(logs.String(), "job finish: "+ft.id) {
 		t.Errorf("logs %q", logs)
 	}

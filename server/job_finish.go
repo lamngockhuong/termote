@@ -235,11 +235,19 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	// Its agent is done and only a slot was missing for the check: the finish
 	// takes the check's place, once nothing it read refuses it.
 	if checked.checkWaits() {
+		// Read again under the lock below: here so that an agent not at
+		// rest, or a turn nobody read, costs no wait.
+		if plan.agent {
+			if err := a.finishAgentAtRest(ctx, j, plan); err != nil {
+				return nil, false, err
+			}
+		}
 		if j, err = a.finishUnchecked(checked); err != nil {
 			return nil, false, err
 		}
 		checked = j
-		defer a.finishLeft(id)
+		// Its teardown ran, or something closed: too late for a check.
+		defer func() { a.finishLeft(checked, closed || in.RemoveWorktree) }()
 	}
 	// The teardown, before the locks: a setup still running there stops
 	// first, and a teardown that fails never keeps the worktree. Its
@@ -328,7 +336,7 @@ func (a *agentAPI) finishUnchecked(j job) (job, error) {
 		}
 		c := cur.Check
 		c.State, c.RunID, c.PID, c.ProcStart, c.Waiting = "", "", 0, "", nil
-		a.jobs.addEvent(cur, "check", "did not run: the job is finished")
+		a.jobs.addEvent(cur, "check", "did not run: the job is being finished")
 		return nil
 	})
 	if err != nil {
@@ -338,19 +346,24 @@ func (a *agentAPI) finishUnchecked(j job) (job, error) {
 	return saved, nil
 }
 
-// finishLeft runs at the end of a finish that ended the check of job id: a job
-// that is still active then, the finish having failed, goes to review. Nothing
-// judges it any more, so it is the user's.
-func (a *agentAPI) finishLeft(id string) {
-	if _, err := a.jobs.update(id, "", func(j *job) error {
-		if j.State != "active" || j.checking() {
+// finishLeft runs at the end of a finish that ended the check of j: a job still
+// as that finish left it, which then failed, has its turn judged again. With
+// touched the finish had begun to take the work apart, and nothing may judge
+// it any more: the job goes to review, to the user.
+func (a *agentAPI) finishLeft(j job, touched bool) {
+	if _, err := a.jobs.update(j.ID, "", func(cur *job) error {
+		if cur.checking() || cur.Check == nil || cur.Check.TurnTS != j.Check.TurnTS || !sameFinishJob(*cur, j) {
 			return errNoChange
 		}
-		j.State = "review"
-		a.jobs.addEvent(j, "state", "review")
+		if !touched {
+			judgeAgain(cur)
+			return nil
+		}
+		cur.State = "review"
+		a.jobs.addEvent(cur, "state", "review")
 		return nil
 	}); err != nil && !errors.Is(err, errNoChange) && !errors.Is(err, errJobNotFound) {
-		log.Printf("job finish: %s: %v", id, err)
+		log.Printf("job finish: %s: %v", j.ID, err)
 	}
 }
 

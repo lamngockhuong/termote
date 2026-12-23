@@ -2244,7 +2244,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       made in the `whileOn` that reads `off`, so no turn-off falls between them. A wait that ended spends nothing
       (`Lost` stays), and a check found waiting after a restart is judged again. A finish and a setup run again end
       a waiting check (`finishUnchecked`, `stopWaiting`), each only while no command has begun, else they are refused
-      as before.
+      as before. A finish ends the wait only after its own checks passed, and one refused later has the turn judged
+      again (`finishLeft`), unless something closed or the teardown ran: then the job goes to review.
     - _Accepted gaps._ The commands run what the agent wrote, tests included, with the user's rights,
       nobody watching and none of the agent's sandbox, permission mode or deny rules: for a run in a mode
       that holds the agent back, the check is a way around it, which the card says. The agent can weaken a
