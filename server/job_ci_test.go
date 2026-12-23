@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -89,9 +91,18 @@ func (ct *ciTest) list(branch string, prs ...string) {
 	ct.gh.reply(prListArgs("github.com/o/r", branch), fakeGhReply{Out: "[" + strings.Join(prs, ",") + "]"})
 }
 
+func (ct *ciTest) job(id string) job {
+	ct.t.Helper()
+	j, ok := ct.agent.jobs.job(id)
+	if !ok {
+		ct.t.Fatalf("no job %s", id)
+	}
+	return j
+}
+
 func (ct *ciTest) read(id string) job {
 	ct.t.Helper()
-	j, err := ct.p.read(context.Background(), id)
+	j, err := ct.p.read(context.Background(), ct.job(id))
 	if err != nil {
 		ct.t.Fatalf("read: %v", err)
 	}
@@ -193,7 +204,7 @@ func TestCIPollerFiltersPRs(t *testing.T) {
 func TestCIPollerDefaultBranchAndPins(t *testing.T) {
 	ct := newCITest(t, "main", "origin", "https://github.com/o/r.git")
 	id := ct.worktreeJob("main")
-	ct.p.read(context.Background(), id)
+	ct.p.read(context.Background(), ct.job(id))
 	if n := ct.gh.callsOf("pr list"); n != 0 {
 		t.Errorf("asked the default branch's pull requests %d times", n)
 	}
@@ -207,7 +218,7 @@ func TestCIPollerDefaultBranchAndPins(t *testing.T) {
 	// Detached while gh runs: it stays detached.
 	ct.gh.reply("pr view 7 --repo=github.com/o/r --json="+ghPRFields+" --jq="+ghPRViewJq, fakeGhReply{Out: ghPRJSON(7, "OPEN", "f", "x", ct.now()), SleepMS: 600})
 	done := make(chan job)
-	go func() { j, _ := ct.p.read(context.Background(), id); done <- j }()
+	go func() { j, _ := ct.p.read(context.Background(), ct.job(id)); done <- j }()
 	time.Sleep(200 * time.Millisecond)
 	if _, err := ct.agent.jobs.update(id, "", func(j *job) error { return applyPRPins(ct.agent.jobs, j, nil, []int{7}) }); err != nil {
 		t.Fatal(err)
@@ -246,7 +257,7 @@ func TestCIPollerExcludeBranchPR(t *testing.T) {
 	// Detached while gh runs: it stays detached.
 	ct.gh.reply(prListArgs("github.com/o/r", "feat"), fakeGhReply{Out: "[" + ghPRJSON(12, "OPEN", "a", "o", ct.now()) + "," + ghPRJSON(15, "OPEN", "b", "o", ct.now()) + "]", SleepMS: 600})
 	done := make(chan job)
-	go func() { j, _ := ct.p.read(context.Background(), id); done <- j }()
+	go func() { j, _ := ct.p.read(context.Background(), ct.job(id)); done <- j }()
 	time.Sleep(200 * time.Millisecond)
 	if _, err := ct.agent.jobs.update(id, "", func(j *job) error { return applyPRPins(ct.agent.jobs, j, nil, []int{15}) }); err != nil {
 		t.Fatal(err)
@@ -318,7 +329,7 @@ func TestCIPollerHostsAndErrors(t *testing.T) {
 	ct := newCITest(t, "feat", "origin", "https://ghe.example.com/o/r.git")
 	id := ct.worktreeJob("feat")
 	ct.gh.reply("auth status --hostname=ghe.example.com", fakeGhReply{Err: "not logged in", Code: 1})
-	if _, err := ct.p.read(context.Background(), id); !errors.Is(err, errNoRepo) {
+	if _, err := ct.p.read(context.Background(), ct.job(id)); !errors.Is(err, errNoRepo) {
 		t.Errorf("host without a login = %v", err)
 	}
 	if j, _ := ct.agent.jobs.job(id); j.CI.Error != "ci_no_repo" {
@@ -416,7 +427,7 @@ func TestCIPollerPinReadFails(t *testing.T) {
 		t.Fatalf("first failure: pushes %d, %+v", ct.failed.Load(), j.CI.PRs)
 	}
 	ct.gh.reply(view(12), fakeGhReply{Err: "error connecting to api.github.com", Code: 1})
-	if _, err := ct.p.read(context.Background(), id); !errors.Is(err, errGhFailed) {
+	if _, err := ct.p.read(context.Background(), ct.job(id)); !errors.Is(err, errGhFailed) {
 		t.Errorf("failed read = %v", err)
 	}
 	if j, _ = ct.agent.jobs.job(id); len(j.CI.PRs) != 1 || j.CI.Error != "ci_failed" {
@@ -436,7 +447,7 @@ func TestCIPollerCancelledRead(t *testing.T) {
 	id := ct.worktreeJob("feat")
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := ct.p.read(ctx, id); !errors.Is(err, context.Canceled) {
+	if _, err := ct.p.read(ctx, ct.job(id)); !errors.Is(err, context.Canceled) {
 		t.Errorf("cancelled read = %v", err)
 	}
 	if j, _ := ct.agent.jobs.job(id); j.CI != nil {
@@ -494,7 +505,7 @@ func TestCIPollerSSHAlias(t *testing.T) {
 			id := ct.worktreeJob("feat")
 			ct.gh.reply("auth status --json=hosts", c.reply)
 			ct.list("feat", ghPRJSON(3, "OPEN", "a", "o", ct.now(), passCheck))
-			ct.p.read(context.Background(), id)
+			ct.p.read(context.Background(), ct.job(id))
 			j, _ := ct.agent.jobs.job(id)
 			if j.CI == nil {
 				t.Fatal("nothing written")
@@ -540,7 +551,7 @@ func TestCIPollerSSHConfigHost(t *testing.T) {
 			ct.gh.reply("auth status --hostname=work.github.com", fakeGhReply{Err: "not logged in", Code: 1})
 			id := ct.worktreeJob("feat")
 			ct.list("feat", ghPRJSON(3, "OPEN", "a", "o", ct.now(), passCheck))
-			ct.p.read(context.Background(), id)
+			ct.p.read(context.Background(), ct.job(id))
 			j, _ := ct.agent.jobs.job(id)
 			if j.CI == nil {
 				t.Fatal("nothing written")
@@ -601,5 +612,230 @@ func TestCIPollerReviewPush(t *testing.T) {
 	ct.read(id)
 	if reviewed.Load() != 1 {
 		t.Errorf("after restart = %d", reviewed.Load())
+	}
+}
+
+// pinnedJob adds a job on branch with n pull requests attached that gh does
+// not know, each still one gh call per read.
+func (ct *ciTest) pinnedJob(branch string, n int) string {
+	ct.t.Helper()
+	id := ct.worktreeJob(branch)
+	ct.list(branch)
+	pins := make([]int, n)
+	for i := range pins {
+		pins[i] = 100 + i
+		ct.gh.reply("pr view "+strconv.Itoa(pins[i])+" --repo=github.com/o/r --json="+ghPRFields+" --jq="+ghPRViewJq,
+			fakeGhReply{Err: "no pull requests found", Code: 1})
+	}
+	if _, _, err := ct.agent.jobs.setJobCI(id, func(j *job) bool { return applyPRPins(ct.agent.jobs, j, pins, nil) == nil }); err != nil {
+		ct.t.Fatal(err)
+	}
+	return id
+}
+
+// Refreshes are limited by the gh calls they make, not by their number: jobs
+// with many pull requests attached cannot spend the server's hour.
+func TestCIRefreshCountsGhCalls(t *testing.T) {
+	ct := newCITest(t, "feat", "origin", "https://github.com/o/r.git")
+	// Every read asks gh, none gets another's answer.
+	ct.p.gh.same = newTTLCache[[]byte](0)
+	var ids []string
+	for i := range 4 {
+		ids = append(ids, ct.pinnedJob("feat"+strconv.Itoa(i), maxJobPins))
+	}
+	busy := 0
+	for _, id := range ids {
+		if code, out := ct.do("full", "POST", "/api/mux/jobs/"+id+"/ci", map[string]any{"action": "refresh"}); code == http.StatusTooManyRequests && out["code"] == "ci_busy" {
+			busy++
+		} else if code != http.StatusOK {
+			t.Fatalf("refresh = %d %v", code, out)
+		}
+	}
+	// The login and the default branch are read once, by the first.
+	if n := len(ct.gh.calls()); busy != 2 || n != 2*(1+maxJobPins)+2 {
+		t.Errorf("%d refused, %d gh calls", busy, n)
+	}
+	// Each is counted by the calls it made, those two included.
+	counted := 0
+	for _, r := range ct.p.refreshes {
+		counted += r.calls
+	}
+	if n := len(ct.gh.calls()); counted != n {
+		t.Errorf("counted %d gh calls of %d", counted, n)
+	}
+	// The background still reads the refused ones, and another minute lets
+	// refreshes in again.
+	ct.p.tick(context.Background())
+	if ct.p.checkedAt(ids[3]).IsZero() {
+		t.Error("a refused refresh kept the job from being followed")
+	}
+	ct.p.now = func() time.Time { return time.Now().Add(61 * time.Second) }
+	if _, err := ct.p.refresh(context.Background(), ids[3]); err != nil {
+		t.Errorf("a minute later = %v", err)
+	}
+}
+
+// One job with one pull request, refreshed as often as a refresh reads, is
+// never refused; the refreshes' share of the hour spent, only refreshes are.
+func TestCIRefreshHourShare(t *testing.T) {
+	ct := newCITest(t, "feat", "origin", "https://github.com/o/r.git")
+	ct.p.gh.same = newTTLCache[[]byte](0)
+	id := ct.worktreeJob("feat")
+	ct.list("feat", ghPRJSON(12, "OPEN", "a", "o", ct.now(), passCheck))
+	start := time.Now()
+	at := start
+	ct.p.now = func() time.Time { return at }
+	for i := range int(time.Hour / ciRefreshGap) {
+		at = start.Add(time.Duration(i) * ciRefreshGap)
+		r := ct.p.takeRefresh(at, ciRefreshCalls(ct.job(id)))
+		if r == nil {
+			t.Fatalf("refresh %d of one pull request refused", i)
+		}
+		ct.p.endRefresh(r, 1)
+	}
+	at = start.Add(time.Hour - time.Second)
+	ct.p.refreshes = append(ct.p.refreshes, &ciRefresh{at: start.Add(time.Minute), calls: ciRefreshShare - int(time.Hour/ciRefreshGap)})
+	if _, err := ct.p.refresh(context.Background(), id); !errors.Is(err, errCIBusy) {
+		t.Errorf("refresh past the share = %v", err)
+	}
+	if n := len(ct.gh.calls()); n != 0 {
+		t.Errorf("a refused refresh made %d gh calls", n)
+	}
+	ct.p.tick(context.Background())
+	if j, _ := ct.agent.jobs.job(id); j.CI == nil || len(j.CI.PRs) != 1 {
+		t.Errorf("not followed in the background: %+v", j.CI)
+	}
+	// An hour on, refreshes read again, counted by the calls made.
+	at = start.Add(3 * time.Hour)
+	if _, err := ct.p.refresh(context.Background(), id); err != nil {
+		t.Errorf("an hour later = %v", err)
+	}
+	if len(ct.p.refreshes) != 1 || ct.p.refreshes[0].calls < 1 {
+		t.Errorf("kept %d refreshes", len(ct.p.refreshes))
+	}
+	if left := ghHourBudget - prPollShare - ciRefreshShare; left < ghHourBudget/6 {
+		t.Errorf("%d calls an hour left to follow the jobs", left)
+	}
+}
+
+// The calls of a refresh are held while it runs, however long, then counted
+// from its end.
+func TestCIRefreshHeldWhileRunning(t *testing.T) {
+	ct := newCITest(t, "feat", "origin", "https://github.com/o/r.git")
+	id := ct.worktreeJob("feat")
+	ct.list("feat")
+	at := time.Now()
+	ct.p.now = func() time.Time { return at }
+	resolve := ct.p.resolve
+	ct.p.resolve = func(ctx context.Context, dir string) (filesRoot, error) {
+		at = at.Add(2 * time.Hour)
+		ct.p.mu.Lock()
+		defer ct.p.mu.Unlock()
+		if ct.p.takeRefresh(at, ciRefreshPerMinute) != nil {
+			t.Error("the calls of a running refresh were let to another")
+		}
+		return resolve(ctx, dir)
+	}
+	if _, err := ct.p.refresh(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+	ct.p.mu.Lock()
+	defer ct.p.mu.Unlock()
+	made := len(ct.gh.calls())
+	if made == 0 || ct.p.takeRefresh(at.Add(59*time.Second), ciRefreshPerMinute-made+1) != nil {
+		t.Errorf("%d calls made less than a minute ago were forgotten", made)
+	}
+	if ct.p.takeRefresh(at.Add(61*time.Second), ciRefreshPerMinute) == nil {
+		t.Error("still counted a minute after the refresh ended")
+	}
+}
+
+// A refresh reserves every call its read may make, the login's and the
+// default branch's included, and gives back those it did not make.
+func TestCIRefreshReservesEveryCall(t *testing.T) {
+	// The most a read makes: an SSH alias, nothing cached, an older gh.
+	ct := newCITest(t, "feat", "origin", "git@work:o/r.git")
+	ct.gh.reply("auth status --json=hosts", fakeGhReply{Out: `{"hosts":{"github.com":[{"state":"success"}]}}`})
+	id := ct.pinnedJob("feat", 2)
+	ct.gh.reply(prListArgs("github.com/o/r", "feat"), fakeGhReply{Err: `Unknown JSON field: "closingIssuesReferences"`, Code: 1})
+	ct.gh.reply("pr list --repo=github.com/o/r --head=feat --state=all --limit=20 --json="+ghPRFieldsOld+" --jq="+ghPRListJq, fakeGhReply{Out: "[]"})
+	for _, n := range []string{"100", "101"} {
+		ct.gh.reply("pr view "+n+" --repo=github.com/o/r --json="+ghPRFieldsOld+" --jq="+ghPRViewJq, fakeGhReply{Err: "no pull requests found", Code: 1})
+	}
+	most := ciRefreshCalls(ct.job(id))
+	// One call short of it: refused before any is made.
+	other := &ciRefresh{at: time.Now(), calls: ciRefreshPerMinute - most + 1}
+	ct.p.refreshes = []*ciRefresh{other}
+	if _, err := ct.p.refresh(context.Background(), id); !errors.Is(err, errCIBusy) || len(ct.gh.calls()) != 0 {
+		t.Errorf("without room = %v, %d gh calls", err, len(ct.gh.calls()))
+	}
+	other.calls--
+	if _, err := ct.p.refresh(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(ct.gh.calls()); n != most {
+		t.Errorf("%d gh calls, %d reserved", n, most)
+	}
+	// Read again, all of it known: what it does not need is given back.
+	ct.p.gh.same = newTTLCache[[]byte](0)
+	ct.p.refreshes = nil
+	ct.p.state[id].checked = time.Time{}
+	if _, err := ct.p.refresh(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+	if got := ct.p.refreshes[0].calls; got != 3 {
+		t.Errorf("%d calls kept of a read that made 3", got)
+	}
+	// The most pull requests a job takes still fit in a quiet minute.
+	if n := 1 + ciRefreshSpare + maxJobPins; n > ciRefreshPerMinute {
+		t.Errorf("a full job needs %d calls, over a minute's", n)
+	}
+}
+
+// The hosts gh is signed in to are asked for once, for the repository and the
+// one pushed to alike, even when nothing keeps the answer between the two.
+func TestCICheckHostAsksOnce(t *testing.T) {
+	ct := newCITest(t, "feat", "origin", "git@work:o/r.git")
+	ct.gh.reply("auth status --json=hosts", fakeGhReply{Out: `{"hosts":{"github.com":[{"state":"success"}]}}`})
+	ct.p.gh.same = newTTLCache[[]byte](0)
+	clock := time.Now()
+	ct.p.gh.now = func() time.Time { clock = clock.Add(2 * ghAuthTTL); return clock }
+	target := ciTarget{repo: ghRepo{Host: "work", Owner: "o", Name: "r"}, push: ghRepo{Host: "work", Owner: "me", Name: "r"}}
+	if err := ct.p.checkHost(context.Background(), &target); err != nil {
+		t.Fatal(err)
+	}
+	if target.repo.Host != "github.com" || target.push.Host != "github.com" {
+		t.Errorf("hosts %q and %q", target.repo.Host, target.push.Host)
+	}
+	if n := len(ct.gh.calls()); n != 2 {
+		t.Errorf("%d gh calls, want the hosts and the login", n)
+	}
+}
+
+// Pull requests attached between the reservation and the read wait for the
+// next read: never more calls than were reserved.
+func TestCIRefreshReadsTheJobReserved(t *testing.T) {
+	ct := newCITest(t, "feat", "origin", "https://github.com/o/r.git")
+	id := ct.worktreeJob("feat")
+	ct.list("feat")
+	attached := false
+	ct.p.now = func() time.Time {
+		if !attached {
+			attached = true
+			if _, _, err := ct.agent.jobs.setJobCI(id, func(j *job) bool { return applyPRPins(ct.agent.jobs, j, []int{100, 101}, nil) == nil }); err != nil {
+				t.Error(err)
+			}
+		}
+		return time.Now()
+	}
+	j, err := ct.p.refresh(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := ct.gh.callsOf("pr view"); !attached || n != 0 {
+		t.Errorf("read %d pull requests attached after the reservation", n)
+	}
+	if j.CI == nil || len(j.CI.Pins) != 2 {
+		t.Errorf("the pull requests attached meanwhile were lost: %+v", j.CI)
 	}
 }

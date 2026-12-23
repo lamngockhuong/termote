@@ -113,6 +113,8 @@ jobs too (made by `schedule:<id>`, titled with their run's date and time).
   every 60 seconds (20 while checks are pending, 5 minutes for a quiet job), whether a client is
   open or not (`server/job_ci.go#ciTick`).
 - `job ci <id>` prints them; `--refresh` reads now (`server/cli_agents_ci.go#cli.agentsJobCI`).
+  Refreshes are limited by the `gh` calls they may make, then by those they made, 30 a minute and a third of gh's hourly budget for the
+  server (`server/job_ci.go#ciPoller.takeRefresh`), `ci_busy` beyond; the background reads go on.
   `--send` sends the failed checks' names to the job's agent, `--send-review` the count of new
   reviews; exit 10 when there is nothing to send, 11 when the agent is gone
   (`server/cli_agents_ci.go#cli.agentsJobCI`).

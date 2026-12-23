@@ -847,7 +847,7 @@ func TestPRTriggerJobReadsItsPR(t *testing.T) {
 	j := pt.triggerJobs(id)[0]
 	j.Repo = pt.repo
 	pt.gh.reply("pr view 5 --repo=github.com/o/r --json="+ghPRFields+" --jq="+ghPRViewJq, fakeGhReply{Out: ghPRJSON(5, "OPEN", "a", "o", time.Now().UTC().Format(time.RFC3339))})
-	got, err := pt.agent.ci.read(context.Background(), j.ID)
+	got, err := pt.agent.ci.read(context.Background(), j)
 	if err != nil || got.CI == nil || got.CI.Error != "" || len(got.CI.PRs) != 1 || got.CI.PRs[0].Number != 5 {
 		t.Fatalf("read %v %+v", err, got.CI)
 	}

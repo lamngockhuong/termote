@@ -1707,8 +1707,15 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   write that succeeded queues a Web Push (`job_ci_failed`, `job_merged`) with the job id only.
   The first read of a job only sets the mark; a failed read (an attached number gh says does not exist aside, which is left out) keeps the pull requests read before, and one cut short (the server stopping, a refresh's client gone) writes nothing; a ledger a newer Termote wrote stops the poller.
   The route: `requireMethod(POST)`, `requireWriteRole`, the global `writeGuard`, a 1 KB body,
-  `action` `refresh` (the read's result, ci codes included; one per job every 10 s, 30 a minute
-  for the server, `ci_busy` beyond) or `send`. A send (the route's, the CLI's over the socket, or
+  `action` `refresh` (the read's result, ci codes included; one per job every 10 s; for the
+  server, 30 `gh` calls a minute and 400 an hour (`ciRefreshShare`, a third of the 1200), `ci_busy` beyond:
+  a refresh reserves the most calls it may make before it reads (one for the branch, one per pull request
+  attached to the job it then reads, and `ciRefreshSpare` for the hosts, the login, the default branch and a
+  retry for an older gh), holds them while it runs, and gives back those it did not make; those it made count
+  from its end, so refreshes alone never spend the calls the poller follows every job with,
+  `TestCIRefreshCountsGhCalls`, `TestCIRefreshHourShare`, `TestCIRefreshHeldWhileRunning`,
+  `TestCIRefreshReservesEveryCall`, `TestCIRefreshReadsTheJobReserved`;
+  the read of `job finish` is a refresh too) or `send`. A send (the route's, the CLI's over the socket, or
   the server's own) takes the pane's lock, reads the session and a fresh snapshot, and sends only
   while the pane still runs the job's agent (`jobAgent.matches`, `job_no_agent` otherwise); it
   records the set as sent (and a grant's round) in the ledger before the paste and gives both back
