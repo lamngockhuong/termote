@@ -32,6 +32,9 @@ func helperGate() {
 	if d, err := time.ParseDuration(os.Getenv("GATE_TEST_PAUSE")); err == nil {
 		gatePauseEvery, gatePauseCheck = d, d
 	}
+	if d, err := time.ParseDuration(os.Getenv("GATE_TEST_SLOW")); err == nil {
+		gateRename = func(from, to string) error { time.Sleep(d); return renameEntry(from, to) }
+	}
 	newGateSampler = func() gateSampler { return testSampler(os.Getenv(gateTestReading)) }
 	os.Exit(runCLI(args))
 }
@@ -111,6 +114,11 @@ func gateDo(what string, args []string) {
 			if sig.String() == "terminated" {
 				os.Exit(3)
 			}
+		}
+	case "admit": // <gate dir> <file>: holds the queue's lock for good
+		if _, err := tryStateLock(filepath.Join(args[0], "admit.lock")); err == nil {
+			appendLine(args[1], "held")
+			select {}
 		}
 	case "priority":
 		fmt.Print(testPriority())

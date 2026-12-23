@@ -85,3 +85,12 @@ func parseGateStat(pid int, b []byte) (gateProc, bool) {
 	}
 	return p, true
 }
+
+// gateSelf is this program, also after an update removed its file while the
+// gate waited.
+func gateSelf(exe string) string {
+	if self := "/proc/self/exe"; fileExists(self) {
+		return self
+	}
+	return exe
+}

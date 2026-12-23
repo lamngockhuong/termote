@@ -107,7 +107,10 @@ func (g *gateRun) admit() (over bool, err error) {
 	if err := g.checkSpace(gateReading{}); err != nil {
 		return false, err
 	}
-	if err := g.register(); err != nil {
+	if err := g.register(); err == errGateAnyway {
+		g.c.gatef("Running anyway after %s: another termote gate holds the queue.", gateWait(g.began))
+		return true, nil
+	} else if err != nil {
 		return false, err
 	}
 	deadline := g.began.Add(g.set.cfg.MaxWait)
@@ -185,6 +188,9 @@ func (g *gateRun) admit() (over bool, err error) {
 	}
 }
 
+// errGateAnyway ends the wait for the queue itself: run without a record.
+var errGateAnyway = errors.New("run anyway")
+
 // register makes this gate's record. A state directory that cannot be written
 // or locked (an agent's sandbox, some network disks) leaves the number of
 // commands unlimited, said once.
@@ -199,7 +205,10 @@ func (g *gateRun) register() error {
 		if !errors.Is(err, errGateBusy) {
 			break
 		}
-		if now.After(g.began.Add(g.set.cfg.MaxWait)) {
+		if late := now.After(g.began.Add(g.set.cfg.MaxWait)); late && g.set.cfg.RunAnyway {
+			g.marker = gateDirectMark + strconv.Itoa(os.Getpid())
+			return errGateAnyway
+		} else if late {
 			return &exitError{code: gateExitNotRun, msg: "The command did not run: another termote gate holds the queue."}
 		}
 		if err = nil; !g.signals.sleep(g.slotPoll) {
@@ -331,7 +340,7 @@ func (g *gateRun) command(over bool) (int, error) {
 	if !over {
 		g.record(gateRunning, "")
 	}
-	spec := gateSpec{exe: g.c.exe, path: g.path, argv: g.argv, vars: withGateEntry(os.Environ(), g.marker), low: g.lowPriority()}
+	spec := gateSpec{exe: gateSelf(g.c.exe), path: g.path, argv: g.argv, vars: withGateEntry(os.Environ(), g.marker), low: g.lowPriority()}
 	if g.ticket != nil {
 		spec.locks = append(spec.locks, g.ticket.lock)
 		if g.ticket.slot != nil {
@@ -359,7 +368,10 @@ func (g *gateRun) command(over bool) (int, error) {
 // gateStartError tells why a program that was found did not start.
 func gateStartError(name string, err error) (int, error) {
 	code := gateExitCannotRun
+	var guard errGateGuard
 	switch {
+	case errors.As(err, &guard):
+		return code, &exitError{code: code, msg: "The command did not run: " + guard.Error() + "."}
 	case errors.Is(err, os.ErrNotExist):
 		code = gateExitNotFound // gone since, or its #! names a missing program
 	case errors.Is(err, syscall.ENOEXEC):
@@ -406,10 +418,15 @@ func (g *gateRun) pauseLoop(ctx context.Context, child gateChild) {
 		if err != nil {
 			continue
 		}
+		select { // of a signal from before this pause
+		case <-g.signals.woken:
+		default:
+		}
 		if err := child.pause(); err != nil {
 			closeGateLock(lock)
 			g.c.gatef("The command could not be paused: %v.", err)
-			return
+			held, notBefore = 0, time.Now().Add(g.set.cfg.MaxPause)
+			continue
 		}
 		before := g.ticket.state()
 		g.record(gatePaused, why[0].Kind)

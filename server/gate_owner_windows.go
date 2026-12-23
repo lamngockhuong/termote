@@ -39,9 +39,9 @@ func closeGateLock(f *os.File) {
 	f.Close()
 }
 
-// gateRename puts from in the place of to, trying again for a moment: Windows
+// renameEntry puts from in the place of to, trying again for a moment: Windows
 // refuses while another gate reads to.
-func gateRename(from, to string) error {
+func renameEntry(from, to string) error {
 	for range 20 {
 		err := os.Rename(from, to)
 		if !errors.Is(err, windows.ERROR_ACCESS_DENIED) && !errors.Is(err, windows.ERROR_SHARING_VIOLATION) {

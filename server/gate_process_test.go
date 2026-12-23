@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -99,6 +100,66 @@ func TestGateProcessLimit(t *testing.T) {
 				t.Errorf("%d commands ran, at most %d at once; want %d, 2", len(saw), most, n)
 			}
 		})
+	}
+}
+
+// A disk that takes its time for every record: still never more than two.
+func TestGateProcessSlowDisk(t *testing.T) {
+	t.Parallel()
+	h := newGateHome(t)
+	h.vars = append(h.vars, "GATE_TEST_SLOW=100ms")
+	work := t.TempDir()
+	var all []*exec.Cmd
+	for range 5 {
+		cmd := h.gate(nil, "hold", work, "50ms")
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		all = append(all, cmd)
+	}
+	for _, cmd := range all {
+		if err := cmd.Wait(); err != nil {
+			t.Error(err)
+		}
+	}
+	saw, _ := filepath.Glob(filepath.Join(work, "saw-*"))
+	for _, f := range saw {
+		if b, _ := os.ReadFile(f); string(b) != "1" && string(b) != "2" {
+			t.Errorf("%s commands at once", b)
+		}
+	}
+	if len(saw) != 5 {
+		t.Errorf("%d commands ran", len(saw))
+	}
+}
+
+// A process killed while it holds the queue's lock keeps nobody waiting.
+func TestGateProcessKilledHoldingQueue(t *testing.T) {
+	t.Parallel()
+	h := newGateHome(t)
+	c, _, _ := h.cli()
+	d, err := c.makeGateDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	said := filepath.Join(h.dir, "held")
+	holder := h.command("do", "admit", string(d), said)
+	if err := holder.Start(); err != nil {
+		t.Fatal(err)
+	}
+	gateUntil(t, "the lock is held", func() bool { return fileExists(said) })
+	next := h.gate(nil, "exit", "5")
+	if err := next.Start(); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if got := len(d.entries(time.Now())); got != 0 {
+		t.Errorf("%d records made without the lock", got)
+	}
+	testKill(holder.Process.Pid)
+	_ = holder.Wait()
+	if code := gateExitCode(next.Wait()); code != 5 {
+		t.Errorf("status = %d", code)
 	}
 }
 

@@ -104,7 +104,9 @@ func startGateChild(s gateSpec) (gateChild, error) {
 // all.
 func closeGateJob(job windows.Handle) {
 	var free windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION
-	_, _ = windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation, uintptr(unsafe.Pointer(&free)), uint32(unsafe.Sizeof(free)))
+	if _, err := windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation, uintptr(unsafe.Pointer(&free)), uint32(unsafe.Sizeof(free))); err != nil {
+		return // closing it now would end this process
+	}
 	windows.CloseHandle(job)
 }
 
@@ -262,3 +264,5 @@ func runNested(s gateSpec) error {
 	_ = cmd.Wait()
 	return &exitError{code: cmd.ProcessState.ExitCode()}
 }
+
+func gateSelf(exe string) string { return exe }

@@ -316,6 +316,11 @@ func (c *cli) changeGateConfig(root string, asJSON bool, s gateSetting, value *s
 		c.infof("Removed %s from %s", s.name, where)
 	} else {
 		c.infof("Set %s to %s in %s", s.name, plainText(*value), where)
+		if root != "" {
+			if now, err := c.resolveGate(root, nil); err == nil && now.source[s.name] != "project" {
+				c.infof("For you it stays %s: a project's setting counts only where it is the more careful one", plainText(formatGateValue(now.values[s.name])))
+			}
+		}
 	}
 	return nil
 }

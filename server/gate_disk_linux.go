@@ -33,18 +33,18 @@ func gateVolumeID(path string) string {
 // gateDisksOf names the physical disks behind path, none for a filesystem in
 // memory or over a network.
 func gateDisksOf(path string) []string {
-	return linuxDisksOf(gateVolumeID(path), "/sys/dev/block", "/proc/self/mountinfo")
+	return linuxDisksOf(gateVolumeID(path), path, "/sys/dev/block", "/proc/self/mountinfo")
 }
 
-// linuxDisksOf follows the device number id (major:minor) through sysfs. A
+// linuxDisksOf follows path's device number id (major:minor) through sysfs. A
 // filesystem with a number of its own (btrfs) is looked up in mountinfo for
-// the device it is on.
-func linuxDisksOf(id, blockDir, mountinfo string) []string {
+// the device it is on, the first of several.
+func linuxDisksOf(id, path, blockDir, mountinfo string) []string {
 	if id == "" {
 		return nil
 	}
 	if strings.HasPrefix(id, "0:") {
-		dev := mountSource(mountinfo, id)
+		dev := mountSource(mountinfo, path)
 		if !strings.HasPrefix(dev, "/dev/") {
 			return nil
 		}
@@ -83,22 +83,34 @@ func physicalDisks(dir string, depth int, out *[]string) {
 	}
 }
 
-// mountSource is the source of the mount whose device number is id: the
-// field after the filesystem type, past the " - " separator.
-func mountSource(mountinfo, id string) string {
+// mountEscapes undoes the escapes mountinfo writes in a folder's name.
+var mountEscapes = strings.NewReplacer(`\040`, " ", `\011`, "\t", `\012`, "\n", `\134`, `\`)
+
+// mountSource is the source of the mount path lies in: the field after the
+// filesystem type, past the " - " separator. The mount is found by its folder,
+// since btrfs gives each subvolume a number that mountinfo does not list.
+func mountSource(mountinfo, path string) string {
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		path = real
+	}
 	f, err := os.Open(mountinfo)
 	if err != nil {
 		return ""
 	}
 	defer f.Close()
+	at, source := "", ""
 	for sc := bufio.NewScanner(f); sc.Scan(); {
 		left, right, ok := strings.Cut(sc.Text(), " - ")
 		l, r := strings.Fields(left), strings.Fields(right)
-		if ok && len(l) > 2 && len(r) > 1 && l[2] == id {
-			return r[1]
+		if !ok || len(l) < 5 || len(r) < 2 {
+			continue
+		}
+		// A later mount on the same folder hides the earlier one.
+		if dir := mountEscapes.Replace(l[4]); len(dir) >= len(at) && underDir(dir, path) {
+			at, source = dir, r[1]
 		}
 	}
-	return ""
+	return source
 }
 
 // gateLocalFS reports whether path is on a filesystem of this machine.

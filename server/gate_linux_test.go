@@ -46,18 +46,25 @@ func TestGateLinuxDisksOf(t *testing.T) {
 		link(dev, filepath.Join(block, id))
 	}
 	mounts := filepath.Join(sys, "mountinfo")
-	if err := os.WriteFile(mounts, []byte("short\n30 1 0:40 / /tmp rw - tmpfs tmpfs rw\n31 1 0:41 / /data rw shared:1 - btrfs /dev/no-such-disk rw\n32 1 0:42 / /x rw - btrfs /dev/null rw\n"), 0o600); err != nil {
+	if err := os.WriteFile(mounts, []byte("short\n29 1 0:39 / / rw - btrfs /dev/root rw\n30 1 0:40 / /tmp rw - tmpfs tmpfs rw\n31 1 0:41 / /data rw shared:1 - btrfs /dev/no-such-disk rw\n32 1 0:42 / /x\\040y rw - btrfs /dev/sdz rw\n33 1 0:42 / /x\\040y rw - btrfs /dev/null rw\n"), 0o600); err != nil {
 		t.Fatal(err)
+	}
+	// The numbers are not those of the mounts, as with a btrfs subvolume.
+	paths := map[string]string{"0:40": "/tmp/a", "0:41": "/data", "0:42": "/x y/z"}
+	for path, want := range map[string]string{"/tmp/none": "tmpfs", "/tmpx": "/dev/root", "/data": "/dev/no-such-disk", "/x y/z": "/dev/null"} {
+		if got := mountSource(mounts, path); got != want {
+			t.Errorf("source of %s = %q", path, got)
+		}
 	}
 	for id, want := range map[string][]string{
 		"259:2": {"nvme0n1"}, "253:1": {"nvme0n1"}, "8:0": {"sda"}, "9:0": {"sda", "sdb"},
 		"": nil, "7:7": nil, "0:40": nil, "0:41": nil, "0:42": nil, "0:99": nil,
 	} {
-		if got := linuxDisksOf(id, block, mounts); !reflect.DeepEqual(got, want) {
+		if got := linuxDisksOf(id, paths[id], block, mounts); !reflect.DeepEqual(got, want) {
 			t.Errorf("%q = %v, want %v", id, got, want)
 		}
 	}
-	if mountSource(filepath.Join(sys, "gone"), "0:1") != "" {
+	if mountSource(filepath.Join(sys, "gone"), "/") != "" {
 		t.Error("a missing mountinfo names a source")
 	}
 }
@@ -184,4 +191,10 @@ func TestGateProcessPause(t *testing.T) {
 	h.reading(gateReading{})
 	gateUntil(t, "all go on", all('S'))
 	time.Sleep(50 * time.Millisecond)
+}
+
+func TestGateSelf(t *testing.T) {
+	if got := gateSelf("x"); got != "/proc/self/exe" {
+		t.Errorf("self = %q", got)
+	}
 }

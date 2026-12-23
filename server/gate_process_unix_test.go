@@ -207,6 +207,8 @@ func TestGateProcessStoppedWaiter(t *testing.T) {
 		}
 	}
 	first := h.gate(nil, "exit", "11")
+	// A job of its own, as a shell with job control starts one.
+	first.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := first.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -233,6 +235,58 @@ func TestGateProcessStoppedWaiter(t *testing.T) {
 	_ = first.Process.Signal(syscall.SIGCONT)
 	if code := gateExitCode(first.Wait()); code != 11 {
 		t.Errorf("the stopped gate, going on = %d, want 11", code)
+	}
+}
+
+// Ctrl-Z where no shell could continue the gate: like the command it goes on,
+// and lets go of its slot.
+func TestGateProcessStopWithoutShell(t *testing.T) {
+	t.Parallel()
+	h := newGateHome(t)
+	work := t.TempDir()
+	cmd := h.gate(nil, "tree", work, "1")
+	ptmx, err := pty.Start(cmd) // a session of its own
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ptmx.Close()
+	gateUntil(t, "the command runs", func() bool { return len(tickers(work)) == 1 })
+	if _, err := ptmx.Write([]byte{26}); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(200 * time.Millisecond)
+	for _, p := range gateProcs() {
+		if p.pid == cmd.Process.Pid && p.state == 'T' {
+			t.Error("the gate is stopped for good")
+			testKill(p.pid)
+		}
+	}
+	testKill(tickers(work)[0])
+	if code := gateExitCode(cmd.Wait()); code != 137 {
+		t.Errorf("status = %d", code)
+	}
+	if !h.slotsFree() {
+		t.Error("a slot is still taken")
+	}
+}
+
+// Files the caller opened for the command reach it under their own numbers.
+func TestGateProcessCallerFiles(t *testing.T) {
+	t.Parallel()
+	h := newGateHome(t)
+	cmd := h.command("gate", "--", "/bin/sh", "-c", "cat <&3; cat <&6")
+	for _, text := range []string{"three ", "", "", "six"} {
+		r, w, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer r.Close()
+		_, _ = w.WriteString(text)
+		w.Close()
+		cmd.ExtraFiles = append(cmd.ExtraFiles, r)
+	}
+	if out, err := cmd.CombinedOutput(); err != nil || string(out) != "three six" {
+		t.Errorf("%q, %v", out, err)
 	}
 }
 

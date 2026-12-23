@@ -41,3 +41,7 @@ func (c *plainChild) done() <-chan gateExit { return c.ended }
 func runGateGuard([]string) int  { return 2 }
 func gateHasAncestor(int) bool   { return false }
 func runNested(s gateSpec) error { return syscall.Exec(s.path, s.argv, s.vars) }
+
+func gateSelf(exe string) string { return exe }
+
+func gateOrphaned() bool { return false }

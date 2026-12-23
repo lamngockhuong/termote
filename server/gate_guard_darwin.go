@@ -50,3 +50,5 @@ func gateProcs() []gateProc {
 	}
 	return out
 }
+
+func gateSelf(exe string) string { return exe }

@@ -93,6 +93,12 @@ func TestGateConfigCommand(t *testing.T) {
 		Settings []gateConfigRow
 		Warnings []string
 	}
+	if out, said, err := run("set", "memoryHold", "95", "--project"); err != nil || !strings.Contains(out+said, "stays 92") {
+		t.Errorf("a looser value for a project = %q, %q, %v", out, said, err)
+	}
+	if _, _, err := run("unset", "memoryHold", "--project"); err != nil {
+		t.Fatal(err)
+	}
 	out, _, _ := run("list", "--json")
 	if json.Unmarshal([]byte(out), &list) != nil || len(list.Settings) != len(gateSettings) || list.Warnings == nil {
 		t.Errorf("list --json = %s", out)

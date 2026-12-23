@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -141,3 +142,11 @@ type gateChild interface {
 	// done gives the one gateExit once the command has ended.
 	done() <-chan gateExit
 }
+
+// errGateGuard is a guard that did not start: nothing is wrong with the command.
+type errGateGuard struct{ err error }
+
+func (e errGateGuard) Error() string {
+	return fmt.Sprintf("Termote could not start its own process (%v). If Termote was just updated, run the command again", e.err)
+}
+func (e errGateGuard) Unwrap() error { return e.err }

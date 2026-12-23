@@ -10,11 +10,14 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 // The guard is a second Termote process between the gate and the command. The
@@ -23,15 +26,33 @@ import (
 // parent's death would reach the command alone and leave what it started
 // running beside the next one.
 //
-// The gate writes orders to the guard's file 3, one a line, and reads what
-// happens from its file 4; the locks follow. All of them close when the command
-// starts, so a daemon the command leaves behind holds no slot.
+// The gate writes orders to one file of the guard, one a line, and reads what
+// happens from another; the locks follow. All of them close when the command
+// starts, so a daemon the command leaves behind holds no slot. They have high
+// numbers, named in the guard's arguments: the low ones may be files the caller
+// opened for the command, such as the pipe of make's job server.
 
-const (
-	guardOrders = 3
-	guardEvents = 4
-	guardLocks  = 5
-)
+const guardFirstFile = 64
+
+// inheritFiles copies files to free high numbers that a new process inherits.
+func inheritFiles(files []*os.File) (numbers string, closeAll func(), err error) {
+	var fds []int
+	closeAll = func() {
+		for _, fd := range fds {
+			syscall.Close(fd)
+		}
+	}
+	var list []string
+	for _, f := range files {
+		fd, err := unix.FcntlInt(f.Fd(), unix.F_DUPFD, guardFirstFile)
+		if err != nil {
+			closeAll()
+			return "", nil, err
+		}
+		fds, list = append(fds, fd), append(list, strconv.Itoa(fd))
+	}
+	return strings.Join(list, ","), closeAll, nil
+}
 
 // guardedChild is the gate's side.
 type guardedChild struct {
@@ -58,17 +79,24 @@ func startGateChild(s gateSpec) (gateChild, error) {
 	if s.low {
 		priority = "low"
 	}
-	cmd := exec.Command(s.exe, append([]string{"gate", "guard", strconv.Itoa(len(s.locks)), priority, "--", s.path}, s.argv...)...)
+	files, closeFiles, err := inheritFiles(append([]*os.File{ordersOut, eventsIn}, s.locks...))
+	if err != nil {
+		for _, f := range []*os.File{ordersOut, ordersIn, eventsOut, eventsIn} {
+			f.Close()
+		}
+		return nil, errGateGuard{err}
+	}
+	cmd := exec.Command(s.exe, append([]string{"gate", "guard", files, priority, "--", s.path}, s.argv...)...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	cmd.Env = s.vars
-	cmd.ExtraFiles = append([]*os.File{ordersOut, eventsIn}, s.locks...)
 	err = cmd.Start()
+	closeFiles()
 	ordersOut.Close()
 	eventsIn.Close()
 	if err != nil {
 		ordersIn.Close()
 		eventsOut.Close()
-		return nil, err
+		return nil, errGateGuard{err}
 	}
 	g := &guardedChild{orders: ordersIn, paused: make(chan struct{}, 1), ended: make(chan gateExit, 1)}
 	started := make(chan error, 1)
@@ -159,17 +187,23 @@ func (g *guardedChild) pause() error {
 func (g *guardedChild) resume()               { g.order("resume") }
 func (g *guardedChild) done() <-chan gateExit { return g.ended }
 
-// runGateGuard is `termote gate guard <locks> <low|normal> -- <path> <argv>...`.
+// runGateGuard is `termote gate guard <files> <low|normal> -- <path> <argv>...`,
+// files being the numbers of the orders, the events and the locks.
 func runGateGuard(args []string) int {
 	if len(args) < 5 || args[2] != "--" {
 		return 2
 	}
-	locks, err := strconv.Atoi(args[0])
-	if err != nil {
-		return 2
-	}
-	for fd := guardOrders; fd < guardLocks+locks; fd++ {
+	var files []uintptr
+	for _, n := range strings.Split(args[0], ",") {
+		fd, err := strconv.Atoi(n)
+		if err != nil || fd < guardFirstFile {
+			return 2
+		}
 		syscall.CloseOnExec(fd)
+		files = append(files, uintptr(fd))
+	}
+	if len(files) < 2 {
+		return 2
 	}
 	// Taken, not ignored: an ignored signal would stay ignored in the
 	// command. One the caller ignores (nohup) stays so for the command.
@@ -178,7 +212,7 @@ func runGateGuard(args []string) int {
 		signal.Notify(taken, sigs...)
 	}
 	becomeSubreaper()
-	return guardCommand(os.NewFile(guardOrders, "orders"), os.NewFile(guardEvents, "events"), args[1] == "low", args[3], args[4:])
+	return guardCommand(os.NewFile(files[0], "orders"), os.NewFile(files[1], "events"), args[1] == "low", args[3], args[4:])
 }
 
 // guardCommand starts the command once the gate says so and follows its orders
@@ -287,12 +321,18 @@ func treeOf(procs []gateProc, root int) []gateProc {
 	return out
 }
 
+// freezeWait is well under guardPauseWait: signals for the command wait
+// meanwhile.
+const freezeWait = 2 * time.Second
+
 // freezeTree stops every process under root and returns the ones it stopped;
 // without all, one already stopped is left out, being somebody else's to
 // continue. It looks again until a look finds everything at rest, since a
-// process may fork just before it stops, and gives up on one that does not.
+// process may fork just before it stops, and gives up after a while on one
+// that does not, as one waiting for a busy disk.
 func freezeTree(root int, all bool) []gateProc {
 	var stopped []gateProc
+	until := time.Now().Add(freezeWait)
 	seen := map[int]bool{}
 	for range 100 {
 		rest := true
@@ -309,7 +349,7 @@ func freezeTree(root int, all bool) []gateProc {
 				stopped = append(stopped, p)
 			}
 		}
-		if rest {
+		if rest || time.Now().After(until) {
 			break
 		}
 		time.Sleep(2 * time.Millisecond)
@@ -338,10 +378,22 @@ func continueProcs(stopped []gateProc) {
 // process, until none is left. They are all stopped first: a process killed
 // while another still forks leaves the new one without a parent to find it by.
 func endTree(root int) {
+	unread := 0
 	for wait := 5 * time.Millisecond; ; wait = min(wait*2, 500*time.Millisecond) {
 		freezeTree(root, true)
+		procs := gateProcs()
+		if len(procs) == 0 { // not even this one: the list could not be read
+			if unread++; unread > 20 {
+				return
+			}
+			time.Sleep(wait)
+			continue
+		}
 		live := false
-		for _, p := range treeOf(gateProcs(), root) {
+		// The deepest first: one that forks once more still has its parents.
+		tree := treeOf(procs, root)
+		slices.Reverse(tree)
+		for _, p := range tree {
 			if p.state != 'Z' {
 				live = true
 				_ = syscall.Kill(p.pid, syscall.SIGKILL)
@@ -373,3 +425,27 @@ func gateHasAncestor(pid int) bool {
 // runNested replaces this process with the command: nothing of the gate stays
 // between it and its caller.
 func runNested(s gateSpec) error { return syscall.Exec(s.path, s.argv, s.vars) }
+
+// gateOrphaned reports whether no shell could continue this process.
+func gateOrphaned() bool { return orphanedGroup(gateProcs(), unix.Getpgid, unix.Getsid) }
+
+// orphanedGroup reports whether no process of this one's group has a parent in
+// another group of the same session, which is what could continue the group.
+func orphanedGroup(procs []gateProc, groupOf, sessionOf func(int) (int, error)) bool {
+	group, _ := groupOf(0)
+	session, _ := sessionOf(0)
+	for _, p := range procs {
+		if p.state == 'Z' {
+			continue
+		}
+		if g, err := groupOf(p.pid); err != nil || g != group {
+			continue
+		}
+		g, err := groupOf(p.ppid)
+		s, err2 := sessionOf(p.ppid)
+		if err == nil && err2 == nil && g != group && s == session {
+			return false
+		}
+	}
+	return true
+}

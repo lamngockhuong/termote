@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -365,6 +367,10 @@ func TestGateRunQueueHeld(t *testing.T) {
 	r := newGateRunTest(t, h, map[string]string{"maxWait": "1ms"})
 	_, err = r.run()
 	wantExit(t, err, gateExitNotRun, "holds the queue")
+	r = newGateRunTest(t, h, map[string]string{"maxWait": "1ms", "runAnyway": "true"}).end(9)
+	if code, err := r.run(); code != 9 || err != nil || !strings.Contains(r.said.String(), "Running anyway") || !slices.Contains(r.specs[0].vars, gateEnvEntry+"="+gateDirectMark+strconv.Itoa(os.Getpid())) {
+		t.Errorf("anyway = %d, %v, %q", code, err, r.said)
+	}
 	r = newGateRunTest(t, h, nil)
 	time.AfterFunc(gateAdmitWait/2, func() { r.signals.take(syscall.SIGINT) })
 	if code, _ := r.run(); code != 130 {
@@ -377,7 +383,8 @@ func TestGateRunStartErrors(t *testing.T) {
 		err  error
 		code int
 		text string
-	}{{os.ErrNotExist, 127, "did not start"}, {syscall.ENOEXEC, 126, "#! line"}, {os.ErrPermission, 126, "permission"}} {
+	}{{os.ErrNotExist, 127, "did not start"}, {syscall.ENOEXEC, 126, "#! line"}, {os.ErrPermission, 126, "permission"},
+		{errGateGuard{os.ErrNotExist}, 126, "just updated"}} {
 		r := newGateRunTest(t, newGateHome(t), nil)
 		r.start = func(gateSpec) (gateChild, error) { return nil, x.err }
 		_, err := r.run()
@@ -475,12 +482,17 @@ func TestGateRunPause(t *testing.T) {
 		finish(t, r, done)
 	})
 	t.Run("not possible", func(t *testing.T) {
-		r, done := start(t, map[string]string{})
+		r, done := start(t, map[string]string{"maxPause": "1s"})
 		r.child.mu.Lock()
 		r.child.pauseErr = errors.New("no")
 		r.child.mu.Unlock()
 		r.see(gateReading{Memory: ptr(99.0)})
 		gateUntil(t, "it says so", func() bool { return strings.Contains(r.said.String(), "could not be paused: no") })
+		// A later look may find it possible.
+		r.child.mu.Lock()
+		r.child.pauseErr = nil
+		r.child.mu.Unlock()
+		gateUntil(t, "it is paused after all", func() bool { return r.child.did() == "pause" })
 		finish(t, r, done)
 	})
 }

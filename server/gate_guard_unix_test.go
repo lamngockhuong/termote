@@ -52,7 +52,7 @@ func TestGateGuardStart(t *testing.T) {
 }
 
 func TestGateGuardUsage(t *testing.T) {
-	for _, args := range [][]string{nil, {"1", "low", "x", "p", "a"}, {"x", "low", "--", "p", "a"}} {
+	for _, args := range [][]string{nil, {"64,65", "low", "x", "p", "a"}, {"64,x", "low", "--", "p", "a"}, {"3,4", "low", "--", "p", "a"}, {"900", "low", "--", "p", "a"}} {
 		if code := runGateGuard(args); code != 2 {
 			t.Errorf("%q = %d", args, code)
 		}
@@ -179,4 +179,50 @@ func TestGateGuardKilledWhilePaused(t *testing.T) {
 		}
 		return false
 	})
+}
+
+// Who could continue a stopped gate: a parent in the same session, in a group
+// of its own, as a shell with job control is.
+func TestGateOrphanedGroup(t *testing.T) {
+	at := map[int][2]int{0: {20, 5}, 20: {20, 5}, 21: {20, 5}, 9: {9, 5}, 8: {8, 1}}
+	of := func(n int) func(int) (int, error) {
+		return func(pid int) (int, error) {
+			if v, ok := at[pid]; ok {
+				return v[n], nil
+			}
+			return 0, syscall.ESRCH
+		}
+	}
+	for name, x := range map[string]struct {
+		procs []gateProc
+		want  bool
+	}{
+		"nothing known":       {nil, true},
+		"a shell above":       {[]gateProc{{pid: 20, ppid: 9}, {pid: 21, ppid: 20}}, false},
+		"through make":        {[]gateProc{{pid: 21, ppid: 20}, {pid: 20, ppid: 9}}, false},
+		"another session's":   {[]gateProc{{pid: 20, ppid: 8}, {pid: 21, ppid: 20}}, true},
+		"the parent is gone":  {[]gateProc{{pid: 20, ppid: 7}}, true},
+		"only a dead one had": {[]gateProc{{pid: 20, ppid: 9, state: 'Z'}, {pid: 21, ppid: 20}}, true},
+		"others do not count": {[]gateProc{{pid: 9, ppid: 8}, {pid: 77, ppid: 9}}, true},
+	} {
+		if got := orphanedGroup(x.procs, of(0), of(1)); got != x.want {
+			t.Errorf("%s = %v", name, got)
+		}
+	}
+}
+
+func TestGateGuardFiles(t *testing.T) {
+	gone, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	here, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer here.Close()
+	gone.Close()
+	if _, err := startGateChild(gateSpec{exe: "x", path: "x", locks: []*os.File{here, gone}}); !errors.As(err, new(errGateGuard)) {
+		t.Errorf("a closed lock = %v", err)
+	}
 }

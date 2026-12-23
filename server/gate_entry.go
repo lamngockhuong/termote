@@ -72,6 +72,9 @@ func newGateID() string {
 func (d gateDir) entryJSON(id string) string { return filepath.Join(string(d), "entry-"+id+".json") }
 func (d gateDir) entryLock(id string) string { return filepath.Join(string(d), "entry-"+id+".lock") }
 
+// gateRename is a variable for tests.
+var gateRename = renameEntry
+
 // writeEntry saves a record without waiting for the disk: a record means
 // nothing after a restart of the machine, and this runs under the lock every
 // other gate wants.

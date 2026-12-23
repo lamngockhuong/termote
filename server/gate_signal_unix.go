@@ -21,8 +21,13 @@ func gateStopSignals() []os.Signal {
 }
 
 // stopSelf stops this process as the signal it took would have, until the
-// shell continues it.
-func stopSelf() { _ = syscall.Kill(os.Getpid(), syscall.SIGSTOP) }
+// shell continues it. Like the kernel it does nothing where no shell could: a
+// gate stopped there would keep its slot for good.
+func stopSelf() {
+	if !gateOrphaned() {
+		_ = syscall.Kill(os.Getpid(), syscall.SIGSTOP)
+	}
+}
 
 // fromTerminal reports whether sig came from the terminal, which gives Ctrl-C
 // and Ctrl-\ to every process of the group in the foreground, the command too.
