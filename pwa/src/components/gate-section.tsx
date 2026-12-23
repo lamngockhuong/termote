@@ -161,9 +161,11 @@ function GateBody({ state }: { state: GateState }) {
       ? t('shell.gate.loading')
       : state.is === 'old'
         ? t('shell.gate.old')
-        : state.code
-          ? t(errorKey(state.code))
-          : t('shell.gate.noAnswer')
+        : state.code === 'late'
+          ? t('shell.gate.noAnswer')
+          : state.code
+            ? t(errorKey(state.code))
+            : t('shell.gate.unreadable')
   return <p className="m-0 text-xs text-fg-muted">{text}</p>
 }
 
@@ -220,7 +222,9 @@ function GateDetails({ gate }: { gate: GateStatus }) {
       {!!programs?.length && (
         <div className="flex flex-col gap-1">
           <h4 className="m-0 text-xs font-medium text-fg-muted">
-            {t('shell.gate.programs')}
+            {t(
+              gate.diskOnly ? 'shell.gate.programs' : 'shell.gate.programsAll',
+            )}
           </h4>
           <ul className="m-0 flex list-none flex-col gap-1 p-0 text-xs text-fg-muted">
             {programs.map((p, i) => (

@@ -50,6 +50,8 @@ export interface GateStatus {
   commands: GateCommand[] | null
   // null when not known, or not told
   programs: GateProgram[] | null
+  // The programs' figures hold the disk only, not pipes and the network too
+  diskOnly: boolean
 }
 
 const VERDICTS = ['go', 'throttle', 'clean', 'hold', 'unknown'] as const
@@ -71,6 +73,8 @@ const STATES = [
   'paused',
   'over',
 ] as const
+
+const AGENTS = ['claude', 'codex', 'opencode'] as const
 
 const MAX_COMMANDS = 50
 const MAX_ITEMS = 16
@@ -121,16 +125,17 @@ export function parseGate(value: unknown): GateStatus {
           reason: word(c.reason, LOADS),
           seconds: amount(c.seconds) ?? 0,
           worktree: text(c.worktree),
-          agent: text(c.agent),
+          agent: word(c.agent, AGENTS) ?? '',
         }))
       : null,
+    diskOnly: v.ioCounts === 'disk',
     programs: Array.isArray(v.programs)
       ? list(v.programs, MAX_ITEMS).map((p) => ({
           name: text(p.name),
           readBps: amount(p.readBps) ?? 0,
           writeBps: amount(p.writeBps) ?? 0,
           worktree: text(p.worktree),
-          agent: text(p.agent),
+          agent: word(p.agent, AGENTS) ?? '',
         }))
       : null,
   }

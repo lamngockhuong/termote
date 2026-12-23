@@ -10,8 +10,12 @@ export type GateState =
   | { is: 'ok'; gate: GateStatus }
   // Its Termote does not know the request
   | { is: 'old' }
-  // Not reached; code is this server's word for why, '' for no answer in time
+  // No answer to show; code is this server's word for why, 'late' for none in
+  // time, '' for one that cannot be read
   | { is: 'lost'; code: string }
+
+const isLate = (err: unknown) =>
+  err instanceof DOMException && err.name === 'TimeoutError'
 
 // The load and the queue of the machine behind base (an /api/mux or
 // /api/machines/<id>/mux), asked at once and GATE_POLL after each answer for
@@ -34,7 +38,7 @@ export function useGateStatus(base: string): GateState {
         next =
           known?.status === 404 && !known.code
             ? { is: 'old' }
-            : { is: 'lost', code: known?.code ?? '' }
+            : { is: 'lost', code: known?.code || (isLate(err) ? 'late' : '') }
       }
       reading = false
       if (!alive) return

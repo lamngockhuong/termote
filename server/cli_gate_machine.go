@@ -23,6 +23,8 @@ const (
 	gateMachineWait = 5 * time.Second
 	// gateMachineMax is the largest answer read of one.
 	gateMachineMax = 256 << 10
+	// gateMachineLeast is the least time worth another question.
+	gateMachineLeast = time.Second
 )
 
 // gateMachineRetry is the time between two questions while a machine still
@@ -124,22 +126,30 @@ func (c *cli) gateMachineRow(port int, m *MachineInfo, person bool) gateMachineR
 }
 
 // gateBoardOf asks machine m, nil for this one, again while it still measures.
+// What it said before is kept when a later question gets no answer.
 func (c *cli) gateBoardOf(port int, id string, m *MachineInfo) (gateBoard, error) {
 	if m != nil && m.Status == machineDisabled {
 		return gateBoard{}, fmt.Errorf("machine %s is disabled; the user enables it: termote machine enable %s", plainText(m.Label), m.ID)
 	}
-	for deadline := time.Now().Add(gateMachineWait); ; time.Sleep(gateMachineRetry) {
-		r, err := c.agentsCallUpTo(gateMachineMax, port, id, http.MethodGet, "/api/mux/gate", nil, time.Until(deadline))
+	deadline := time.Now().Add(gateMachineWait)
+	var last *gateBoard
+	for {
+		r, err := c.agentsCallUpTo(gateMachineMax, port, id, http.MethodGet, "/api/mux/gate", nil, max(time.Until(deadline), gateMachineLeast/2))
 		if err != nil {
+			if last != nil {
+				return *last, nil
+			}
 			if m != nil {
-				err = fmt.Errorf("machine %s did not answer within %s", plainText(m.Label), formatGateValue(gateMachineWait))
+				err = fmt.Errorf("machine %s gave no answer (it has %s)", plainText(m.Label), formatGateValue(gateMachineWait))
 			}
 			return gateBoard{}, err
 		}
 		b, err := readGateBoard(r, m)
-		if err != nil || !b.Measuring || time.Now().Add(gateMachineRetry).After(deadline) {
+		if err != nil || !b.Measuring || time.Until(deadline) < gateMachineRetry+gateMachineLeast {
 			return b, err
 		}
+		last = &b
+		time.Sleep(gateMachineRetry)
 	}
 }
 

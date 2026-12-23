@@ -5,6 +5,7 @@ describe('parseGate', () => {
   it('reads a full answer', () => {
     const gate = parseGate({
       verdict: 'hold',
+      ioCounts: 'disk',
       measuring: false,
       reasons: [{ kind: 'disk', level: 'hold', value: 97 }],
       cpu: 20,
@@ -37,6 +38,7 @@ describe('parseGate', () => {
     })
     expect(gate).toMatchObject({
       verdict: 'hold',
+      diskOnly: true,
       measuring: false,
       reasons: ['disk'],
       cpu: 20,
@@ -75,6 +77,7 @@ describe('parseGate', () => {
       kind: 'toString',
       state: 'constructor',
       reason: '__proto__',
+      agent: 'constructor',
       seconds: -5,
       busy: Number.NaN,
     })
@@ -95,11 +98,13 @@ describe('parseGate', () => {
     expect(gate.disks).toHaveLength(16)
     expect(gate.disks[0].busy).toBeNull()
     expect(gate.programs).toHaveLength(16)
+    expect(gate.programs?.[0].agent).toBe('')
     expect(gate.commands).toHaveLength(50)
     expect(gate.commands?.[0]).toMatchObject({
       name: 'x'.repeat(80),
       state: 'waiting-load',
       reason: null,
+      agent: '',
       seconds: 0,
     })
   })

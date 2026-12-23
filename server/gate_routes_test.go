@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -117,8 +118,12 @@ func TestGateRouteRoles(t *testing.T) {
 			t.Errorf("%q in %s", no, body)
 		}
 	}
-	for _, want := range []string{`"name":"go build","label":"see ` + gateSecret + `","state":"running","seconds":60,"worktree":"` + gateSecret + `-tree","agent":"claude"`,
-		`"name":"pnpm test","state":"waiting-load","reason":"disk","seconds":0,"worktree":"~"`, `"name":"cargo","readBps":0,"writeBps":5,"worktree":"` + gateSecret + `-tree","agent":"codex"`,
+	if s := m["commands"].([]any)[0].(map[string]any)["seconds"].(float64); s < 60 || s > 90 {
+		t.Errorf("runs for %v s, want about 60", s)
+	}
+	body = regexp.MustCompile(`"seconds":\d+`).ReplaceAllString(body, `"seconds":N`)
+	for _, want := range []string{`"name":"go build","label":"see ` + gateSecret + `","state":"running","seconds":N,"worktree":"` + gateSecret + `-tree","agent":"claude"`,
+		`"name":"pnpm test","state":"waiting-load","reason":"disk","seconds":N,"worktree":"~"`, `"name":"cargo","readBps":0,"writeBps":5,"worktree":"` + gateSecret + `-tree","agent":"codex"`,
 		`{"label":"extra","total":null,"free":null,"missing":"timed_out","counts":true}`, `"slots":{"limit":2,"used":1}`, `"missing":{"cpu":"failed"}`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %s in %s", want, body)

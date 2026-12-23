@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MachineInfo } from '../hooks/use-mux-api'
 import { renderWithLocale } from '../i18n/test-utils'
@@ -31,6 +38,7 @@ const calm = {
 }
 const busy = {
   verdict: 'hold',
+  ioCounts: 'disk',
   measuring: false,
   reasons: [{ kind: 'disk' }, { kind: 'disk' }, { kind: 'space' }],
   cpu: 20.4,
@@ -129,6 +137,22 @@ describe('GateSection', () => {
     expect(screen.getByText(/^night.+ly$/)).toBeTruthy()
   })
 
+  it('says what the figures hold, and shows no agent it does not know', async () => {
+    answers['/api/mux/gate'] = {
+      ...busy,
+      ioCounts: 'all',
+      commands: [{ name: 'make', state: 'running', agent: 'constructor' }],
+    }
+    render(<GateSection />)
+    expect(
+      await screen.findByText(
+        'Programs that read and write most, pipes and the network too',
+      ),
+    ).toBeTruthy()
+    expect(screen.queryByText('Busiest programs on the disk')).toBeNull()
+    expect(screen.getByText('make')).toBeTruthy()
+  })
+
   it('gives a view-only device the counts and says why no more', async () => {
     const { commands: _c, programs: _p, ...view } = busy
     answers['/api/mux/gate'] = view
@@ -192,7 +216,7 @@ describe('OtherMachines', () => {
     const item = within(row.closest('li') as HTMLElement)
     expect(item.getByText('make')).toBeTruthy()
     expect(item.getByText('2 of 2 slots in use')).toBeTruthy()
-    expect(item.getByText('Names are as this machine gives them.')).toBeTruthy()
+    expect(item.getByText('Names are as that machine gives them.')).toBeTruthy()
     fireEvent.click(row)
     expect(screen.queryByText('make')).toBeNull()
   })
@@ -218,6 +242,14 @@ describe('OtherMachines', () => {
     await settle()
     fireEvent.click(screen.getByRole('button', { name: /^Pi.*Not reached/ }))
     expect(screen.getByText('It did not answer in 5 seconds.')).toBeTruthy()
+    cleanup()
+    answers[`/api/machines/${PI}/mux/gate`] = async () => {
+      throw new TypeError('Failed to fetch')
+    }
+    render(<OtherMachines />)
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: /^Pi.*Not reached/ }))
+    expect(screen.getByText('Its answer could not be read.')).toBeTruthy()
   })
 
   it('lists this server while another machine is open', async () => {

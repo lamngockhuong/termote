@@ -252,12 +252,12 @@ machine that is not disabled, this server too while another one is open; a tap s
 asks by itself, waits 5 s at most and asks again 5 s after an answer, only while the sheet is open and the page
 visible (`pwa/src/hooks/use-gate-status.ts#useGateStatus`), so a slow machine holds up no other.
 
-| Row says       | When                                                                                       |
-| -------------- | ------------------------------------------------------------------------------------------ |
-| Asking…        | No answer yet                                                                              |
-| Older Termote  | That machine's Termote does not have the route (404 without a code)                        |
-| Not reached    | No answer within 5 s, or this server's proxy says why it cannot reach it (`errors.<code>`) |
-| A verdict, and | How many commands run and wait there                                                       |
+| Row says       | When                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Asking…        | No answer yet                                                                                                       |
+| Older Termote  | That machine's Termote does not have the route (404 without a code)                                                 |
+| Not reached    | No answer within 5 s, one that cannot be read, or this server's proxy says why it cannot reach it (`errors.<code>`) |
+| A verdict, and | How many commands run and wait there                                                                                |
 
 `termote gate status --machine <label or id>` prints the same for one machine, and `--all-machines` for this one and
 every other, asked at the same time with 5 s each (`server/cli_gate_machine.go#cli.gateBoardOf`). They go through the
@@ -341,12 +341,12 @@ The state of a record (`server/gate_entry.go#gateWaitLoad`):
 
 ## Permissions
 
-| Who                                                                   | May                                                                                                                                     | May not                                                                                                                                 |
-| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| The machine's user                                                    | Run commands, change their settings and a project's                                                                                     | -                                                                                                                                       |
-| A repository's settings file                                          | Make its own commands wait more carefully, within limits                                                                                | Set `slots` or `runAnyway`, or loosen a value (`server/gate_config.go#gateLevel`); its `maxWait` does not count while `runAnyway` is on |
-| A browser or device with full access, here or through another Termote | Read the load, the slots, the commands with their label, worktree name and agent, and the top programs                                  | Start, stop or change anything; see a path or a PID                                                                                     |
-| A view-only device                                                    | Read the verdict, the reasons' kinds, the numbers, the slots and how many commands run and wait (`server/gate_routes.go#gateBoardView`) | See any name: of a command, label, worktree, agent, program or disk, or that the user added a volume                                    |
+| Who                                                                   | May                                                                                                                                     | May not                                                                                                                                                         |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The machine's user                                                    | Run commands, change their settings and a project's                                                                                     | -                                                                                                                                                               |
+| A repository's settings file                                          | Make its own commands wait more carefully, within limits                                                                                | Set `slots` or `runAnyway`, or loosen a value (`server/gate_config.go#gateLevel`); its `maxWait` does not count while `runAnyway` is on                         |
+| A browser or device with full access, here or through another Termote | Read the load, the slots, the commands with their label, worktree name and agent, and the top programs                                  | Start, stop or change anything; see a path or a PID                                                                                                             |
+| A view-only device                                                    | Read the verdict, the reasons' kinds, the numbers, the slots and how many commands run and wait (`server/gate_routes.go#gateBoardView`) | See any name: of a command, label, worktree, agent, program or disk, or the size of a volume the user added (one short of space still gives the reason `space`) |
 
 ## Validation and messages
 

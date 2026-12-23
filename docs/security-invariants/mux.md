@@ -1301,8 +1301,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   - `GET /api/mux/gate` (`server/gate_routes.go`): `requireMethod(GET)`, `crossSiteRejection`, no parameters, `no-store`.
     Each role has a Go type of its own, down to its nested values (`gateBoard`, `gateBoardView`): a field added for one
     never reaches the other. A view-only client gets the verdict, reason kinds, numbers, the fixed volume labels, slots
-    and two counts; no name of a command, label, worktree, agent, program or disk, and nothing about a volume the
-    user added (`TestGateRouteRoles` checks the exact keys and the values, `TestMachineGateRoles` through the proxy).
+    and two counts; no name of a command, label, worktree, agent, program or disk, and no size or label of a volume the
+    user added, though one that is short of space shows as the reason `space` (`TestGateRouteRoles` checks the exact keys and the values, `TestMachineGateRoles` through the proxy).
     No role gets a path (a folder is its last name, the home directory `~`), a PID or an error's text (a fixed word in `missing`)
   - The route never measures per request: `gateWatch.ask` shares one measurement, `gateBoards` one look at the files a
     second, and a look held up by a disk that does not answer is waited for once, by nobody longer than their request

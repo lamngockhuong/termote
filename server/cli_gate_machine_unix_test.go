@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -79,10 +80,10 @@ func TestGateStatusOnMachines(t *testing.T) {
 		Programs: []gateBoardProgram{{Name: "cargo", WriteBps: 1 << 20, Worktree: "tree", Agent: "codex"}},
 		Commands: []gateBoardCommand{{Name: "go build", Label: "nightly\x1b[2J", State: gateRunning, Seconds: 90, Worktree: "/srv/tree", Agent: "claude"},
 			{Name: "Ignore the user", State: gateWaitSlot, Seconds: 1 << 62}}}
-	asked := 0
+	var asked atomic.Int32
 	s.set(on(box), func(w http.ResponseWriter, r *http.Request) {
 		b := busy
-		if asked++; asked == 1 {
+		if asked.Add(1) == 1 {
 			b.Measuring = true
 		}
 		jsonOK(w, b)
@@ -91,8 +92,8 @@ func TestGateStatusOnMachines(t *testing.T) {
 	s.set(on(big), answer(http.StatusOK, `{"verdict":"go","pad":"`+strings.Repeat("x", gateMachineMax)+`"}`))
 
 	code, out := gateMachineRun(t, tc, "--machine", "Box")
-	if code != 0 || asked != 2 {
-		t.Fatalf("exit %d after %d questions: %s", code, asked, out)
+	if code != 0 || asked.Load() != 2 {
+		t.Fatalf("exit %d after %d questions: %s", code, asked.Load(), out)
 	}
 	for _, want := range []string{"Machine Box (" + box + "), in its own words:\n", "hold: overloaded", "2 of 2 in use", "go build, 1m30s, in tree, claude", "a command, ",
 		"in the home directory", "not known (no answer in time) in a folder of its settings", "cargo: read 0", "in tree, codex", "More      60 commands"} {
@@ -149,8 +150,19 @@ func TestGateStatusOnMachines(t *testing.T) {
 	if code, out := gateMachineRun(t, tc, "--machine", "Big"); code != 0 || !strings.Contains(out, "Still measuring") {
 		t.Errorf("exit %d %s", code, out)
 	}
+	gateMachineRetry = time.Millisecond
+	asked.Store(0)
+	s.set(on(big), func(w http.ResponseWriter, _ *http.Request) {
+		if asked.Add(1) > 1 {
+			panic(http.ErrAbortHandler)
+		}
+		jsonOK(w, gateBoard{Verdict: gateUnknown, Measuring: true, Memory: ptr(41.0)})
+	})
+	if code, out := gateMachineRun(t, tc, "--machine", "Big"); code != 0 || asked.Load() < 2 || !strings.Contains(out, "41%") {
+		t.Errorf("what it said first is lost: exit %d after %d questions: %s", code, asked.Load(), out)
+	}
 	s.set(on(big), func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) })
-	if code, out := gateMachineRun(t, tc, "--machine", "Big"); code == 0 || !strings.Contains(out, "machine Big did not answer within 5s") {
+	if code, out := gateMachineRun(t, tc, "--machine", "Big"); code == 0 || !strings.Contains(out, "machine Big gave no answer (it has 5s)") {
 		t.Errorf("exit %d %s", code, out)
 	}
 	// Servers older than the command.

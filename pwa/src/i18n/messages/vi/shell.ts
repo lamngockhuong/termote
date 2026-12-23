@@ -233,8 +233,10 @@ export default {
   'shell.gate.rates': 'đọc {read}/s, ghi {write}/s',
   'shell.gate.others': 'Các máy khác',
   'shell.gate.local': 'Máy này',
-  'shell.gate.old':
-    'Termote trên máy này quá cũ nên chưa trả lời được. Hãy cập nhật.',
+  'shell.gate.old': 'Termote ở đó quá cũ nên chưa trả lời được. Hãy cập nhật.',
+  'shell.gate.unreadable': 'Không đọc được câu trả lời của máy.',
+  'shell.gate.programsAll':
+    'Chương trình đọc ghi nhiều nhất, tính cả qua pipe và mạng',
   'shell.gate.noAnswer': 'Máy không trả lời trong 5 giây.',
   'shell.gate.short.loading': 'Đang hỏi…',
   'shell.gate.short.old': 'Termote cũ',

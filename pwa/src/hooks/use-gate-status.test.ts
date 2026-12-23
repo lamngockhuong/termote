@@ -64,6 +64,9 @@ describe('useGateStatus', () => {
     expect(result.current).toEqual({ is: 'lost', code: 'machine_unknown' })
     fetchMock.mockRejectedValueOnce(new DOMException('late', 'TimeoutError'))
     await tick(GATE_POLL)
+    expect(result.current).toEqual({ is: 'lost', code: 'late' })
+    fetchMock.mockImplementationOnce(async () => new Response('<html>'))
+    await tick(GATE_POLL)
     expect(result.current).toEqual({ is: 'lost', code: '' })
   })
 

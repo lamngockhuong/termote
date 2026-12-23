@@ -280,12 +280,15 @@ export default {
   'shell.gate.rates': 'reads {read}/s, writes {write}/s',
   'shell.gate.others': 'Other machines',
   'shell.gate.local': 'This machine',
-  'shell.gate.old': "This machine's Termote is too old to tell. Update it.",
+  'shell.gate.old': 'Its Termote is too old to tell. Update it.',
+  'shell.gate.unreadable': 'Its answer could not be read.',
+  'shell.gate.programsAll':
+    'Programs that read and write most, pipes and the network too',
   'shell.gate.noAnswer': 'It did not answer in 5 seconds.',
   'shell.gate.short.loading': 'Asking…',
   'shell.gate.short.old': 'Older Termote',
   'shell.gate.short.lost': 'Not reached',
-  'shell.gate.own': 'Names are as this machine gives them.',
+  'shell.gate.own': 'Names are as that machine gives them.',
   // The Codex accounts' limits (components/account-usage-strip.tsx)
   'shell.accounts': 'Accounts',
   'shell.accounts.limit': '{agent} {name} limit',
