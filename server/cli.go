@@ -536,6 +536,7 @@ Commands:
   link / unlink        Create or remove the 'termote' command in ~/.local/bin
   machine <cmd>        Machines this Termote reaches over SSH: add <ssh alias>, list,
                        remove <id|label> [--yes | --keep-remote-key], status,
+                       disable <id|label> (keep it, but connect to it no more), enable <id|label>,
                        update <id|label> [--version <X.Y.Z>] [--yes], import --herdr,
                        user-key [--create] [--json] (your own public SSH key, for a machine
                        that only takes a password; --create makes one without a passphrase),

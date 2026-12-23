@@ -303,7 +303,8 @@ for an administrator). Log in there with the password as usual, add it, then pre
 `ssh-keygen` if you want one. A Windows machine (`--remote-exe`, `--print-key`) is still added in a terminal.
 
 **Remove** asks whether Termote's key leaves the machine too (`termote machine remove --yes`) or stays there
-(`--keep-remote-key`). The sidebar shows the change at once.
+(`--keep-remote-key`). **Disable** keeps the machine in the list but stops connecting to it, until **Enable**
+([`termote machine disable`](/usage/machines/#disable-a-machine)). The sidebar shows the change at once.
 
 **Settings → Termote on this computer → Logs** shows the end of the server log (or all logs), 200 to 2000 lines, at most 256 KB of each file. **Follow**
 reads them again every 3 seconds while the window shows, and less often (up to 15 seconds) while nothing changes.

@@ -285,6 +285,8 @@ export type MachineStatus =
   | 'incompatible'
   | 'unauthorized'
   | 'hostkey'
+  // Turned off by the user (termote machine disable): never connected to
+  | 'disabled'
 
 export interface MachinePane {
   id: string

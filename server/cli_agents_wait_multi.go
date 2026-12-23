@@ -21,7 +21,8 @@ import (
 // wait: the first part that ended (a turn, a dialog, an agent gone, a reset)
 // stops the others; idle needs every part that answers idle; a machine that
 // has not answered for machineOfflineAfter is offline, which never hides a
-// result of another (agentsExitOffline only when nothing else ended). One
+// result of another (agentsExitOffline only when nothing else ended); a
+// disabled machine's part ends at once and counts the same. One
 // next: line names what is left, each with its machine.
 
 // agentsExitOffline: every machine the wait was left with stopped answering
@@ -170,11 +171,11 @@ func (c *cli) waitRead(fn func() error) error {
 // waitGivesUp: a read failed with err, *failures in a row before it. Alone,
 // or for this server, agentsWaitFailures in a row end the wait. A machine
 // that does not answer is offline after a while instead, its part still
-// polling; one removed ends its part.
+// polling; one removed or disabled ends its part.
 func (c *cli) waitGivesUp(err error, failures *int) bool {
 	if c.waitCtl != nil && c.machine.id != "" {
 		switch code := machineCallCode(err); {
-		case code == "machine_unknown":
+		case code == "machine_unknown", code == "machine_disabled":
 			return true
 		case code != "" || errors.Is(err, errAgentsMaybeSent):
 			*failures = 0
@@ -371,6 +372,7 @@ func (c *cli) agentsWaitMulti(args []string, kind waitKind) error {
 			partRefs[t.id] = append(partRefs[t.id], ref)
 		}
 	}
+	var off []string // the disabled machines with unfinished jobs of --mine
 	if kind == waitOnMine {
 		switch {
 		case base.id == "" && c.originOwnerOf(o) == "":
@@ -391,10 +393,17 @@ func (c *cli) agentsWaitMulti(args []string, kind waitKind) error {
 				if err != nil {
 					continue // removed since: its jobs went with it
 				}
+				if slices.ContainsFunc(machines, func(m MachineInfo) bool { return m.ID == t.id && m.Status == machineDisabled }) {
+					if !r.Finished && !slices.Contains(off, t.id) {
+						off = append(off, t.id)
+						c.warnf("machine %s is disabled: your jobs there are not waited on", plainText(t.label))
+					}
+					continue
+				}
 				add(t, "")
 			}
 			if len(targets) == 1 {
-				return c.agentsWaitMine(args)
+				return waitLeftOut(c.agentsWaitMine(args), off)
 			}
 		}
 	} else {
@@ -448,7 +457,16 @@ func (c *cli) agentsWaitMulti(args []string, kind waitKind) error {
 		}
 		parts = append(parts, p)
 	}
-	return c.runWaitParts(d, parts, kind)
+	return waitLeftOut(c.runWaitParts(d, parts, kind), off)
+}
+
+// waitLeftOut is a wait's end when the jobs on machines off were left out:
+// idle or timed out, it is agentsExitOffline, as those jobs were not read.
+func waitLeftOut(err error, off []string) error {
+	if o, _ := waitOutcomeOf(err); len(off) > 0 && (o == outcomeIdle || o == outcomeTimeout) {
+		return &exitError{code: agentsExitOffline}
+	}
+	return err
 }
 
 // originOwnerOf is originOwner for o, this server's pane.
@@ -616,6 +634,8 @@ func (c *cli) endWaitParts(parts []*waitPart, kind waitKind, offlineEnd bool) er
 			anyIdle = true
 		case outcomeFatal:
 			fatal = append(fatal, p)
+			// Its jobs or panes were not read: never a plain idle.
+			anyOffline = anyOffline || machineCallCode(p.err) == "machine_disabled"
 			continue
 		}
 		if p.offline {

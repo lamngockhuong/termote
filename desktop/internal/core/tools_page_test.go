@@ -38,6 +38,10 @@ func TestProxyTools(t *testing.T) {
 			note("remove " + id)
 			return MachineRemoved{}, fail
 		},
+		EnableMachine: func(_ context.Context, id string, on bool) (MachineEnabled, error) {
+			note(map[bool]string{true: "enable ", false: "disable "}[on] + id)
+			return MachineEnabled{Enabled: on}, fail
+		},
 		UserKey: func(_ context.Context, c bool) (UserKey, error) {
 			note("key " + map[bool]string{true: "create", false: "read"}[c])
 			return UserKey{}, fail
@@ -65,6 +69,8 @@ func TestProxyTools(t *testing.T) {
 		{http.MethodPost, "/desktop/machines/add", `{"label":"Box"}`, "add Box"},
 		{http.MethodPost, "/desktop/machines/add", `{}`, "add "},
 		{http.MethodPost, "/desktop/machines/remove", `{"id":"0123456789abcdef"}`, "remove 0123456789abcdef"},
+		{http.MethodPost, "/desktop/machines/enabled", `{"id":"0123456789abcdef","enabled":false}`, "disable 0123456789abcdef"},
+		{http.MethodPost, "/desktop/machines/enabled", `{"id":"0123456789abcdef","enabled":true}`, "enable 0123456789abcdef"},
 		{http.MethodGet, "/desktop/machines/user-key", "", "key read"},
 		{http.MethodPost, "/desktop/machines/user-key", `{}`, "key create"},
 		{http.MethodGet, "/desktop/machines/hosts", "", "hosts"},
@@ -103,6 +109,8 @@ func TestProxyTools(t *testing.T) {
 		{"/desktop/machines/scan", `{"alias":"box","argv":["-o"]}`},
 		{"/desktop/machines/scan", `{"alias":"` + strings.Repeat("a", machinesBodyMax) + `"}`},
 		{"/desktop/machines/remove", `{}`},
+		{"/desktop/machines/enabled", `{"enabled":true}`},
+		{"/desktop/machines/enabled", `{"id":"0123456789abcdef"}`},
 		{"/desktop/machines/add", `{"label":1}`},
 	} {
 		if w := do(h, http.MethodPost, r.path, body(r.body), withToken()); w.Code != 400 {

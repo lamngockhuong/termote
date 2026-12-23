@@ -365,6 +365,9 @@ export default {
     '{label} runs v{version}; v{latest} is available. Open Settings > About on it',
   'shell.machines.switch': 'Switch machine',
   'shell.machines.on': 'On {label}',
+  'shell.machines.status.disabled': 'Disabled',
+  'shell.machines.disabledHint':
+    'Enable it in Settings > Machines of the desktop app, or with: termote machine enable <id|label>',
   'shell.machines.status.online': 'Online',
   'shell.machines.status.offline': 'Offline',
   'shell.machines.status.connecting': 'Connecting',

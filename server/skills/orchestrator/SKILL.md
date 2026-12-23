@@ -420,7 +420,8 @@ name a machine's pane `<machine>::<pane>@<seq>` and its job `--job <machine>::<i
 the one `next:` line names what is left everywhere. `wait --mine` and `jobs --mine` take the jobs you
 made or started on every machine, as this server recorded them. Exit 12: every machine left in the
 wait stopped answering for a minute and nothing ended (or, at idle or the timeout, one had): tell the
-user and check `termote machine status`; an offline machine never hides another's result. The grants,
+user and check `termote machine status`; an offline machine never hides another's result. A machine the user disabled
+is not reached: `wait --mine` warns, leaves its jobs out and exits 12, not 6; never enable one yourself, ask the user. The grants,
 and the `.env` confirm of a finish and the approval of a run, of a machine's job, are given in this server's PWA by the user, who saves
 a schedule you proposed for a machine there too; a job made or started from
 here takes no approval (`run_remote`): you start it.

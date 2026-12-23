@@ -314,6 +314,9 @@ export default {
     '{label} đang chạy v{version}, đã có bản v{latest}. Mở Cài đặt > Giới thiệu của máy đó',
   'shell.machines.switch': 'Đổi máy',
   'shell.machines.on': 'Trên {label}',
+  'shell.machines.status.disabled': 'Đã vô hiệu hóa',
+  'shell.machines.disabledHint':
+    'Bật lại trong Cài đặt > Máy của ứng dụng desktop, hoặc bằng: termote machine enable <id|label>',
   'shell.machines.status.online': 'Trực tuyến',
   'shell.machines.status.offline': 'Ngoại tuyến',
   'shell.machines.status.connecting': 'Đang kết nối',

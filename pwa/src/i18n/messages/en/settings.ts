@@ -1075,6 +1075,12 @@ export default {
     'Other computers this Termote reaches over SSH, listed in the sidebar. Adding one runs your own ssh (your ~/.ssh/config, a jump host too); the app asks before it connects, shows the host key the machine offers, and asks again before it installs anything there.',
   'settings.machines.none': 'No machine yet.',
   'settings.machines.remove': 'Remove',
+  'settings.machines.disable': 'Disable',
+  'settings.machines.enable': 'Enable',
+  'settings.machines.disableNamed': 'Disable {name}',
+  'settings.machines.enableNamed': 'Enable {name}',
+  'settings.machines.disabled':
+    '{name} disabled: Termote no longer connects to it.',
   'settings.machines.retryOnline': '{name} is online again.',
   'settings.machines.retryStill': '{name} is still not reachable: {status}.',
   'settings.machines.retryFailed': 'Could not retry {name}.',
@@ -1132,6 +1138,8 @@ export default {
     'That machine is not in the list any more.',
   'settings.machines.error.old':
     'This Termote is too old to add machines from the app. Update it first.',
+  'settings.machines.error.oldDisable':
+    'This Termote is too old to disable a machine. Update it first.',
   'settings.logs.title': 'Logs',
   'settings.logs.intro':
     'The end of the logs of this Termote. They stay in the app unless you save them.',

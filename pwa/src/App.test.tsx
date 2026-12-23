@@ -1573,6 +1573,25 @@ describe('App', () => {
     }
   })
 
+  it('lists no disabled machine but the open one', async () => {
+    const id = '0123456789abcdef'
+    mockMachines = [
+      { id, label: 'Box', status: 'disabled' },
+      { id: '1123456789abcdef', label: 'Pi', status: 'disabled' },
+    ]
+    setCurrentMachineForTest(id)
+    try {
+      render(<App />)
+      expect(
+        await screen.findByRole('button', { name: /^Box/ }),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Pi/ })).toBeNull()
+    } finally {
+      mockMachines = []
+      setCurrentMachineForTest('')
+    }
+  })
+
   it('opens another machine in a new window on a desktop only', async () => {
     const id = '0123456789abcdef'
     mockMachines = [{ id, label: 'Box', status: 'online' }]

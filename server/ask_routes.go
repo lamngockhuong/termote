@@ -305,8 +305,8 @@ func (a *agentAPI) askViewIn(snap Snapshot, jobs []job, q ask) askView {
 	if i := slices.IndexFunc(jobs, func(j job) bool { return j.ID == q.Job }); q.Job != "" && q.Machine == "" && i >= 0 {
 		v.JobTitle = jobs[i].Title
 	}
-	if l := a.machines.link(q.Machine); q.Machine != "" && l != nil {
-		v.MachineLabel = l.rec.Label
+	if q.Machine != "" {
+		v.MachineLabel, _ = a.machines.label(q.Machine)
 	}
 	if q.State != askOpen {
 		return v

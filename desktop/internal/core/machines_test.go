@@ -245,6 +245,40 @@ func TestMachinePendingExpires(t *testing.T) {
 	m.end(tgt)
 }
 
+func TestMachineSetEnabled(t *testing.T) {
+	m, _ := newTestMachines(&fakeMachineCLI{list: goodList})
+	tgt := NativeTarget("termote")
+	const id = "0123456789abcdef"
+	if _, err := m.SetEnabled(context.Background(), tgt, "--yes", true); !errors.Is(err, errMachineID) {
+		t.Fatalf("bad id: %v", err)
+	}
+	m.begin(tgt)
+	if _, err := m.SetEnabled(context.Background(), tgt, id, true); !errors.Is(err, errPhoneBusy) {
+		t.Fatalf("busy: %v", err)
+	}
+	m.end(tgt)
+	for on, cmd := range map[bool]string{true: "enable", false: "disable"} {
+		var ran []string
+		m.Run = func(_ context.Context, argv []string) ([]byte, error) { ran = argv; return nil, nil }
+		r, err := m.SetEnabled(context.Background(), tgt, id, on)
+		if err != nil || r.Enabled != on || !slices.Equal(ran, []string{"termote", "machine", cmd, id}) {
+			t.Errorf("%s: %+v %v, ran %q", cmd, r, err, ran)
+		}
+		m.Run = func(context.Context, []string) ([]byte, error) {
+			return nil, &CommandError{Message: "[ERROR] unknown machine command: " + cmd + " (use: add)"}
+		}
+		if _, err := m.SetEnabled(context.Background(), tgt, id, on); !errors.Is(err, errMachineOffOld) {
+			t.Errorf("%s on an old Termote: %v", cmd, err)
+		}
+	}
+	m.Run = func(context.Context, []string) ([]byte, error) {
+		return nil, &CommandError{Message: "[ERROR] no machine"}
+	}
+	if _, err := m.SetEnabled(context.Background(), tgt, id, true); !IsCLIRefusal(err) {
+		t.Errorf("refused: %v", err)
+	}
+}
+
 func TestMachineRemove(t *testing.T) {
 	m, f := newTestMachines(&fakeMachineCLI{list: goodList})
 	tgt := NativeTarget("termote")

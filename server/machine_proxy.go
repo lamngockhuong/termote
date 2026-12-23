@@ -129,6 +129,7 @@ var (
 	// sent again.
 	errMachineMaybeSent      = &codedError{code: "machine_maybe_sent", msg: "the machine did not answer; the request may have gone through", status: http.StatusBadGateway}
 	errMachineUnknown        = &codedError{code: "machine_unknown", msg: "no such machine", status: http.StatusNotFound}
+	errMachineDisabled       = &codedError{code: "machine_disabled", msg: "the machine is disabled", status: http.StatusBadGateway}
 	errMachineRouteForbidden = &codedError{code: "machine_route_forbidden", msg: "not available on another machine", status: http.StatusNotFound}
 )
 
@@ -251,7 +252,7 @@ func registerMachineProxy(mux *http.ServeMux, agent *agentAPI, fwd *streamHub, a
 		}
 		l := agent.machines.link(id)
 		if l == nil {
-			writeCoded(w, errMachineUnknown)
+			writeCoded(w, agent.machines.noLink(id))
 			return
 		}
 		// The cross-site checks the machine can no longer make: every

@@ -18,7 +18,7 @@ import (
 )
 
 // `termote machine` adds the machines this Termote reaches over SSH, lists,
-// checks and removes them. Only this CLI changes the list: the PWA picks a
+// checks, disables and removes them. Only this CLI changes the list: the PWA picks a
 // machine by its id and never sees its alias. See machine_store.go.
 
 func (c *cli) machinesFile() string { return filepath.Join(c.configDir(), "machines.json") }
@@ -50,6 +50,10 @@ func (c *cli) cmdMachine(args []string) error {
 		return c.machineList(args[1:])
 	case "remove", "rm":
 		return c.machineRemove(args[1:])
+	case "disable":
+		return c.machineSetDisabled(args[1:], true)
+	case "enable":
+		return c.machineSetDisabled(args[1:], false)
 	case "status":
 		return c.machineStatusCmd(args[1:])
 	case "import":
@@ -63,7 +67,7 @@ func (c *cli) cmdMachine(args []string) error {
 	case "update":
 		return c.machineUpdate(args[1:])
 	}
-	return usageError("unknown machine command: %s (use: add, list, remove, status, update, import --herdr, user-key, ssh-hosts)", args[0])
+	return usageError("unknown machine command: %s (use: add, list, remove, disable, enable, status, update, import --herdr, user-key, ssh-hosts)", args[0])
 }
 
 // machineAddOpts are the flags of machine add.
@@ -140,6 +144,9 @@ func (c *cli) machineAddCheck(alias string, o *machineAddOpts) ([]machineRecord,
 	}
 	for _, m := range list {
 		if m.Alias == alias || m.Label == o.label {
+			if m.Disabled {
+				return nil, fmt.Errorf("a machine named %q is already added, but disabled (enable it: termote machine enable %s)", o.label, m.ID)
+			}
 			return nil, fmt.Errorf("a machine named %q is already added (remove it first: termote machine remove %s)", o.label, m.Label)
 		}
 	}
@@ -155,8 +162,7 @@ func (c *cli) machineAddCheck(alias string, o *machineAddOpts) ([]machineRecord,
 }
 
 func (c *cli) addMachine(alias string, o machineAddOpts) (err error) {
-	list, err := c.machineAddCheck(alias, &o)
-	if err != nil {
+	if _, err := c.machineAddCheck(alias, &o); err != nil {
 		return err
 	}
 	var pinned scannedKey
@@ -246,7 +252,15 @@ func (c *cli) addMachine(alias string, o machineAddOpts) (err error) {
 		}
 		c.infof("%s answers", alias)
 	}
-	if err := saveMachines(c.machinesFile(), append(list, rec)); err != nil {
+	// Read again: the add may have taken minutes.
+	if err := changeMachines(c.machinesFile(), func(list []machineRecord) ([]machineRecord, error) {
+		for _, m := range list {
+			if m.Alias == alias || m.Label == rec.Label {
+				return nil, fmt.Errorf("a machine named %q was added meanwhile", m.Label)
+			}
+		}
+		return append(list, rec), nil
+	}); err != nil {
 		return err
 	}
 	c.infof("Added %s (id %s)", rec.Label, rec.ID)
@@ -621,9 +635,13 @@ func (c *cli) machineList(args []string) error {
 		return nil
 	}
 	tw := tabwriter.NewWriter(c.out, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "  ID\tLABEL\tALIAS\tADDED")
+	fmt.Fprintln(tw, "  ID\tLABEL\tALIAS\tADDED\tSTATE")
 	for _, m := range list {
-		fmt.Fprintf(tw, "  %s\t%s\t%s\t%s\n", m.ID, m.Label, m.Alias, m.AddedAt.Local().Format("2006-01-02"))
+		state := "enabled"
+		if m.Disabled {
+			state = machineDisabled
+		}
+		fmt.Fprintf(tw, "  %s\t%s\t%s\t%s\t%s\n", m.ID, m.Label, m.Alias, m.AddedAt.Local().Format("2006-01-02"), state)
 	}
 	tw.Flush()
 	fmt.Fprintln(c.out)
@@ -642,16 +660,15 @@ func (c *cli) machineRemove(args []string) error {
 	if len(pos) != 1 {
 		return usageError("usage: termote machine remove <id|label>")
 	}
-	list, err := storedMachines(c.machinesFile())
-	if err != nil {
-		return err
-	}
-	i := findMachine(list, pos[0])
-	if i < 0 {
-		return fmt.Errorf("no machine %q (list them: termote machine list)", pos[0])
-	}
-	m := list[i]
-	if err := saveMachines(c.machinesFile(), append(list[:i:i], list[i+1:]...)); err != nil {
+	var m machineRecord
+	if err := changeMachines(c.machinesFile(), func(list []machineRecord) ([]machineRecord, error) {
+		i := findMachine(list, pos[0])
+		if i < 0 {
+			return nil, fmt.Errorf("no machine %q (list them: termote machine list)", pos[0])
+		}
+		m = list[i]
+		return slices.Delete(list, i, i+1), nil
+	}); err != nil {
 		return err
 	}
 	c.infof("Removed %s", m.Label)
@@ -747,7 +764,7 @@ func (c *cli) machineStatusCmd(args []string) error {
 }
 
 // machineStatuses asks the running server (over the local socket), else
-// checks each machine itself.
+// checks each machine itself, but a disabled one.
 func (c *cli) machineStatuses() ([]machineStatusView, error) {
 	saved, _ := c.loadConfig()
 	if resp, out := c.socketRequest(c.savedPort(saved), http.MethodGet, "/api/mux/machines", nil); out == socketAnswered {
@@ -768,21 +785,38 @@ func (c *cli) machineStatuses() ([]machineStatusView, error) {
 	}
 	views := []machineStatusView{}
 	for _, m := range list {
-		views = append(views, machineStatusView{ID: m.ID, Label: m.Label, Status: machineStatus(c.checkMachine(m))})
+		status := machineDisabled
+		if !m.Disabled {
+			status = machineStatus(c.checkMachine(m))
+		}
+		views = append(views, machineStatusView{ID: m.ID, Label: m.Label, Status: status})
 	}
 	return views, nil
 }
 
 // reloadMachines tells the running server the list changed, so no restart
-// is needed. A server not reached picks it up when it starts.
-func (c *cli) reloadMachines() {
+// is needed, and says whether it did: true once the server has the list,
+// false with no server reached (it reads the list when it starts), an error
+// when a running one refused or did not answer.
+func (c *cli) reloadMachines() (bool, error) {
 	saved, _ := c.loadConfig()
-	resp, out := c.socketRequest(c.savedPort(saved), http.MethodPost, "/api/mux/machines/reload", []byte("{}"))
-	if out != socketAnswered {
-		return
+	resp, out := c.socketRequestWithin(c.savedPort(saved), http.MethodPost, "/api/mux/machines/reload", []byte("{}"), machineReloadWait)
+	switch out {
+	case socketUnused:
+		return false, nil
+	case socketMaybeSent:
+		return false, errors.New("the running Termote did not answer")
 	}
 	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return false, errors.New("the running Termote could not read the machines again (see: termote logs server)")
+	}
+	return true, nil
 }
+
+// machineReloadWait bounds a reload, which stops the ssh of the machines
+// removed or disabled before it answers.
+const machineReloadWait = 15 * time.Second
 
 // machineImport adds the machines Herdr knows, each after a yes.
 func (c *cli) machineImport(args []string) error {

@@ -508,6 +508,8 @@ termote uninstall
 the latest release over the user's own ssh (`--version <X.Y.Z>` pins it); it restarts that machine's
 server, so ask the user first, and it needs `--yes` without a terminal. A Homebrew or checkout install
 there, and a Windows machine, are told how to update by hand.
+`termote machine disable pi` keeps a machine but stops connecting to it, `termote machine enable pi` connects
+again: the user's choice, so ask first.
 Homebrew installs update with `brew upgrade termote && termote restart`. `uninstall` keeps the
 config and the logs; `termote uninstall --purge` removes them too. Both remove the orchestrator
 skill Termote installed, take back the consent to read the agents' sign-ins for plan limits, put

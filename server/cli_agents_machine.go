@@ -336,6 +336,8 @@ func (c *cli) machineReplyError(r agentsReply) error {
 		err = fmt.Errorf("machine %s runs another Termote release; update both to the same one (termote machine status)", name)
 	case "machine_unknown":
 		err = fmt.Errorf("machine %s was removed; see: termote machine list", name)
+	case "machine_disabled":
+		err = fmt.Errorf("machine %s is disabled; the user enables it: termote machine enable %s", name, c.machine.id)
 	case "machine_route_forbidden":
 		return fmt.Errorf("this is not available on another machine")
 	default:
@@ -345,8 +347,8 @@ func (c *cli) machineReplyError(r agentsReply) error {
 }
 
 // machineCallError: this server's proxy could not reach the machine (code:
-// machine_offline, machine_unauthorized, machine_incompatible or
-// machine_unknown); nothing was sent to it.
+// machine_offline, machine_unauthorized, machine_incompatible,
+// machine_disabled or machine_unknown); nothing was sent to it.
 type machineCallError struct {
 	code string
 	err  error

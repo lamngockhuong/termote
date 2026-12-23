@@ -38,6 +38,9 @@ import (
 // Removing asks in a native dialog whether to take Termote's key off the
 // machine too: `machine remove <id> --yes` or `--keep-remote-key`. The page
 // sends a machine's id, never an argv; every value goes in one argument.
+//
+// Disabling (`machine disable <id>`) and enabling again ask nothing: the
+// machine, its key and its host key stay as the user added them.
 
 const (
 	// machinesBodyMax bounds a request's body.
@@ -72,6 +75,7 @@ var (
 	errMachineNoLogin = phoneErr(http.StatusConflict, "no_login", "your ssh cannot log in to the machine without a password yet")
 	errMachineNoKey   = phoneErr(http.StatusBadGateway, "no_host_key", "the machine offered no host key")
 	errMachinesOld    = phoneErr(http.StatusUpgradeRequired, "old", "this Termote is too old to add machines from the app; update it, then try again")
+	errMachineOffOld  = phoneErr(http.StatusUpgradeRequired, "old", "this Termote is too old to disable a machine; update it, then try again")
 	errMachineUnknown = phoneErr(http.StatusNotFound, "not_found", "no such machine")
 )
 
@@ -142,6 +146,11 @@ type MachineRemoved struct {
 	Removed bool `json:"removed"`
 	// KeyKept: Termote's key stays on the machine.
 	KeyKept bool `json:"keyKept"`
+}
+
+// MachineEnabled is what disabling or enabling a machine answers.
+type MachineEnabled struct {
+	Enabled bool `json:"enabled"`
 }
 
 // UserKey is the user's own public SSH key on the target (`machine user-key
@@ -567,6 +576,29 @@ func (m *Machines) Remove(ctx context.Context, t Target, id string, choose func(
 		return MachineRemoved{}, cliRefusal(err)
 	}
 	return MachineRemoved{Removed: true, KeyKept: flag == "--keep-remote-key"}, nil
+}
+
+// SetEnabled disables machine id, or enables it again.
+func (m *Machines) SetEnabled(ctx context.Context, t Target, id string, on bool) (MachineEnabled, error) {
+	if !machineIDRe.MatchString(id) {
+		return MachineEnabled{}, errMachineID
+	}
+	if err := m.begin(t); err != nil {
+		return MachineEnabled{}, err
+	}
+	defer m.end(t)
+	cmd := "disable"
+	if on {
+		cmd = "enable"
+	}
+	if _, err := m.runFor(context.WithoutCancel(ctx), t, machineScanTimeout, "machine", cmd, id); err != nil {
+		var ce *CommandError
+		if errors.As(err, &ce) && strings.Contains(ce.Message, "unknown machine command: "+cmd) {
+			return MachineEnabled{}, errMachineOffOld
+		}
+		return MachineEnabled{}, cliRefusal(err)
+	}
+	return MachineEnabled{Enabled: on}, nil
 }
 
 // MachineHosts is what GET /desktop/machines/hosts answers: the Host names

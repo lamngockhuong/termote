@@ -214,6 +214,8 @@ export default {
   'errors.linked_source': 'Workspace nguồn là một worktree liên kết',
   'errors.linked_worktree':
     'Worktree liên kết di chuyển cùng workspace của repository',
+  'errors.machine_disabled':
+    'Máy này đang bị vô hiệu hóa. Bật lại bằng: termote machine enable <id|label>',
   'errors.machine_forbidden':
     'Thao tác này không dùng được qua một Termote khác',
   'errors.machine_incompatible':

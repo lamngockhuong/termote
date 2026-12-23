@@ -5,6 +5,7 @@ import {
   retryMachine,
 } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
+import type { MessageKey } from '../i18n/messages/en'
 import {
   addMachine,
   type Change,
@@ -19,6 +20,7 @@ import {
   machinesChanged,
   removeMachine,
   scanMachine,
+  setMachineEnabled,
   type ToolError,
   type UserKey,
 } from '../utils/desktop-tools'
@@ -74,9 +76,12 @@ export function MachinesSection() {
     [],
   )
 
+  // Only the newest read shows: an older one may end after it
+  const reads = useRef(0)
   const load = useCallback(async () => {
+    const n = ++reads.current
     const r = await fetchMachineListing()
-    if (closed.current) return
+    if (closed.current || n !== reads.current) return
     if (r.kind === 'ok') {
       setListing(r.value)
       setError(null)
@@ -103,16 +108,14 @@ export function MachinesSection() {
     }
   }, [adding])
 
-  const problem = (e: ToolError) =>
-    setNotice({
-      tone: 'alert',
-      text: toolProblem(e, t, 'settings.machines.error.old'),
-    })
+  const problem = (e: ToolError, old: MessageKey) =>
+    setNotice({ tone: 'alert', text: toolProblem(e, t, old) })
 
   // Runs one request; a reply after the section closed is dropped
   const run = async <T,>(
     call: () => Promise<Change<T>>,
     then: (v: T) => void | Promise<void>,
+    old: MessageKey = 'settings.machines.error.old',
   ) => {
     setWorking(true)
     setNotice(null)
@@ -120,7 +123,7 @@ export function MachinesSection() {
     if (closed.current) return
     setWorking(false)
     if (r.kind === 'ok') await then(r.value)
-    else if (r.kind !== 'cancelled') problem(r)
+    else if (r.kind !== 'cancelled') problem(r, old)
   }
 
   const reset = () => {
@@ -222,9 +225,9 @@ export function MachinesSection() {
         })
       return
     }
+    machinesChanged()
     if (closed.current) return
     setWorking(false)
-    machinesChanged()
     setNotice({
       tone: status === 'online' ? 'status' : 'alert',
       text:
@@ -237,6 +240,31 @@ export function MachinesSection() {
     })
     await load()
   }
+
+  // Termote stops connecting to the machine, or connects again and tries it
+  // at once
+  const setEnabled = (machine: string, name: string, enabled: boolean) =>
+    void run(
+      async () => {
+        const r = await setMachineEnabled(machine, enabled)
+        if (r.kind !== 'ok') return r
+        // Also once the section closed: the sidebar lists it, and an
+        // enabled machine is still tried
+        machinesChanged()
+        if (enabled && closed.current) void retry(machine, name)
+        return r
+      },
+      async () => {
+        if (!enabled)
+          setNotice({
+            tone: 'status',
+            text: t('settings.machines.disabled', { name }),
+          })
+        await load()
+        if (enabled) await retry(machine, name)
+      },
+      'settings.machines.error.oldDisable',
+    )
 
   const showKey = (create: boolean) =>
     void run(
@@ -296,7 +324,7 @@ export function MachinesSection() {
                 </span>
               </span>
               <span className="flex shrink-0 items-center gap-1">
-                {m.status !== 'online' && (
+                {m.status !== 'online' && m.status !== 'disabled' && (
                   <Button
                     size="sm"
                     variant="ghost"
@@ -309,6 +337,26 @@ export function MachinesSection() {
                     {t('shell.machines.retry')}
                   </Button>
                 )}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={working}
+                  onClick={() =>
+                    setEnabled(m.id, m.label, m.status === 'disabled')
+                  }
+                  aria-label={t(
+                    m.status === 'disabled'
+                      ? 'settings.machines.enableNamed'
+                      : 'settings.machines.disableNamed',
+                    { name: m.label },
+                  )}
+                >
+                  {t(
+                    m.status === 'disabled'
+                      ? 'settings.machines.enable'
+                      : 'settings.machines.disable',
+                  )}
+                </Button>
                 <Button
                   size="sm"
                   variant="ghost"

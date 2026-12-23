@@ -14,6 +14,8 @@ restart --dry-run --json --port --web --lan --no-auth --mux --tailscale --no-tai
 machine status --json
 machine add --scan-host-key --json --host-key --dry-run --label --allow-key --allow-install --allow-update
 machine remove --yes --keep-remote-key
+machine disable
+machine enable
 machine user-key --json --create
 logs server all --lines --max-bytes
 logs clean --json

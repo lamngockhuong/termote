@@ -39,6 +39,7 @@ export const STATUS_LABEL: Record<MachineStatus, MessageKey> = {
   incompatible: 'shell.machines.status.incompatible',
   unauthorized: 'shell.machines.status.unauthorized',
   hostkey: 'shell.machines.status.hostkey',
+  disabled: 'shell.machines.status.disabled',
 }
 
 export const STATUS_DOT: Record<MachineStatus, string> = {
@@ -48,6 +49,7 @@ export const STATUS_DOT: Record<MachineStatus, string> = {
   incompatible: 'bg-danger',
   unauthorized: 'bg-danger',
   hostkey: 'bg-danger',
+  disabled: 'bg-fg-subtle',
 }
 
 // A status this version knows, else offline (a newer server's)
@@ -296,6 +298,12 @@ export function SidebarMachines({
                     </button>
                   )}
                 </div>
+                {status === 'disabled' && (
+                  <p className="m-0 pb-1 pl-8 pr-1 text-[12px] text-fg-muted">
+                    {t(STATUS_LABEL[status])}.{' '}
+                    {t('shell.machines.disabledHint')}
+                  </p>
+                )}
                 {failed && (
                   <div className="flex min-w-0 items-start gap-1 pb-1 pl-8 pr-1">
                     <p className="m-0 min-w-0 flex-1 text-[12px] text-fg-muted">

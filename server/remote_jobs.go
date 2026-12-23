@@ -196,7 +196,7 @@ func (a *agentAPI) handleRemoteJobs(w http.ResponseWriter, r *http.Request) {
 			writeJobError(w, invalidJob("owner is the activity key of a pane here"))
 			return
 		case a.machines.link(in.Machine) == nil:
-			writeCoded(w, errMachineUnknown)
+			writeCoded(w, a.machines.noLink(in.Machine))
 			return
 		}
 		err = a.jobs.addRemoteJob(remoteJob{Machine: in.Machine, Job: in.Job, Owner: owner})
