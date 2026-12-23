@@ -85,29 +85,54 @@ func TestGateLinuxStat(t *testing.T) {
 	}
 }
 
-func TestGateLinuxTopWriter(t *testing.T) {
-	proc := t.TempDir()
-	put := func(pid, comm string, written int) {
-		dir := filepath.Join(proc, pid)
+// fakeProcIO makes procRoot a folder of the test's and returns a function that
+// writes one process there.
+func fakeProcIO(t *testing.T) func(pid, comm string, read, written int) string {
+	old := procRoot
+	procRoot = t.TempDir()
+	t.Cleanup(func() { procRoot = old })
+	return func(pid, comm string, read, written int) string {
+		dir := filepath.Join(procRoot, pid)
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
+		_ = os.Remove(filepath.Join(dir, "exe"))
+		_ = os.Symlink("/usr/bin/"+comm, filepath.Join(dir, "exe"))
 		_ = os.WriteFile(filepath.Join(dir, "comm"), []byte(comm+"\n"), 0o600)
-		_ = os.WriteFile(filepath.Join(dir, "io"), []byte("rchar: 1\nwchar: 99999999\nwrite_bytes: "+strconv.Itoa(written)+"\ncancelled_write_bytes: 0\n"), 0o600)
+		_ = os.WriteFile(filepath.Join(dir, "io"), []byte("rchar: 1\nwchar: 99999999\nread_bytes: "+strconv.Itoa(read)+"\nwrite_bytes: "+strconv.Itoa(written)+"\ncancelled_write_bytes: 0\n"), 0o600)
+		return dir
 	}
-	put("1", "init", 100)
-	put("2", "back\u202eup", 100)
-	if err := os.MkdirAll(filepath.Join(proc, "3"), 0o700); err != nil {
+}
+
+func TestGateLinuxTopWriter(t *testing.T) {
+	put := fakeProcIO(t)
+	if _, err := readGateIO(); err == nil {
+		t.Error("a system without the files gives counters")
+	}
+	if gateTopWriter(context.Background()) != "" {
+		t.Error("nothing was read and a program is named")
+	}
+	put("1", "init", 0, 100)
+	put("2", "backup", 0, 100)
+	if err := os.MkdirAll(filepath.Join(procRoot, "3"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	before := writtenBytes(proc)
-	if topWriter(proc, before, writtenBytes(proc)) != "" {
+	before, err := readGateIO()
+	if err != nil || len(before.Procs) != 2 {
+		t.Fatalf("read = %+v, %v", before, err)
+	}
+	later := func() gateIOTable {
+		x, _ := readGateIO()
+		x.At = before.At.Add(time.Second)
+		return x
+	}
+	if topWriter(before, later()) != "" {
 		t.Error("an idle machine has a top writer")
 	}
-	put("1", "init", 150)
-	put("2", "back\u202eup", 900)
-	put("4", "new", 99999)
-	if got := topWriter(proc, before, writtenBytes(proc)); got != "backup" {
+	put("1", "init", 99999, 150)
+	put("2", "backup", 0, 900)
+	put("4", "new", 0, 99999)
+	if got := topWriter(before, later()); got != "backup" {
 		t.Errorf("top writer = %q", got)
 	}
 	ctx, stop := context.WithCancel(context.Background())
@@ -116,6 +141,21 @@ func TestGateLinuxTopWriter(t *testing.T) {
 		t.Error("a stopped look named a program")
 	}
 	gateTopWriter(context.Background())
+}
+
+func TestGateLinuxProcIO(t *testing.T) {
+	for in, want := range map[string]bool{"read_bytes: 1\nwrite_bytes: 2\n": true, "read_bytes: 1\n": false, "read_bytes: x\nwrite_bytes: 2\n": false, "": false} {
+		if _, ok := parseProcIO([]byte(in)); ok != want {
+			t.Errorf("%q = %v", in, ok)
+		}
+	}
+	put := fakeProcIO(t)
+	for pid, to := range map[string]string{"5": "/work/app", "6": "/work/app (deleted)", "7": "pipe:[1]"} {
+		_ = os.Symlink(to, filepath.Join(put(pid, "x", 0, 0), "cwd"))
+	}
+	if procCwd(5) != "/work/app" || procCwd(6) != "" || procCwd(7) != "" || procCwd(8) != "" {
+		t.Errorf("cwd = %q %q %q %q", procCwd(5), procCwd(6), procCwd(7), procCwd(8))
+	}
 }
 
 func TestGateLinuxPriority(t *testing.T) {
@@ -205,5 +245,26 @@ func TestGateProcessPause(t *testing.T) {
 func TestGateSelf(t *testing.T) {
 	if got := gateSelf("x"); got != "/proc/self/exe" {
 		t.Errorf("self = %q", got)
+	}
+}
+
+func TestGateLinuxAgentAt(t *testing.T) {
+	put := fakeProcIO(t)
+	for pid, comm := range map[string]string{"11": "codex", "12": "opencode", "13": "node", "14": "vim"} {
+		dir := put(pid, comm, 0, 0)
+		if comm == "node" {
+			_ = os.WriteFile(filepath.Join(dir, "cmdline"), []byte("claude\x00--resume\x00"), 0o600)
+		}
+	}
+	for pid, want := range map[int]string{11: "codex", 12: "opencode", 13: "claude", 14: "", 15: ""} {
+		if got := gateAgentAt(pid); got != want {
+			t.Errorf("%d = %q, want %q", pid, got, want)
+		}
+	}
+	if a, b := gateProgramOf(13), gateProgramOf(14); a != "claude" || b != "vim" {
+		t.Errorf("programs = %q, %q", a, b)
+	}
+	if !gateAnyAgent() {
+		t.Error("no agent found")
 	}
 }

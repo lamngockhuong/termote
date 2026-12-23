@@ -625,20 +625,16 @@ func endTree(root gateProc) {
 	}
 }
 
-// gateHasAncestor reports whether pid is above this process.
-func gateHasAncestor(pid int) bool {
-	parent := map[int]int{}
+// gateStillParent: an orphan is given another parent at once.
+func gateStillParent(int, int) bool { return true }
+
+// gateParents is the parent of every process.
+func gateParents() map[int]int {
+	out := map[int]int{}
 	for _, p := range gateProcs() {
-		parent[p.pid] = p.ppid
+		out[p.pid] = p.ppid
 	}
-	at := os.Getppid()
-	for hops := 0; at > 1 && hops < 256; hops++ {
-		if at == pid {
-			return true
-		}
-		at = parent[at]
-	}
-	return false
+	return out
 }
 
 // runNested replaces this process with the command: nothing of the gate stays

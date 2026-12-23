@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -260,19 +261,22 @@ func (c *jobChild) done() <-chan gateExit { return c.ended }
 func runGateGuard([]string) int { return 2 }
 func runGateHeld([]string) int  { return 2 }
 
-func gateHasAncestor(pid int) bool {
-	parent := map[int]int{}
-	if toolhelpProcesses(func(p, up int) { parent[p] = up }) != nil {
-		return false
-	}
-	at := os.Getppid()
-	for hops := 0; at > 0 && hops < 256; hops++ {
-		if at == pid {
-			return true
-		}
-		at = parent[at]
-	}
-	return false
+// gateStillParent reports whether parent is the process that started child: one
+// that began later only has the number of the one that did.
+func gateStillParent(parent, child int) bool {
+	a, ok := procStartTime(parent)
+	b, ok2 := procStartTime(child)
+	x, _ := strconv.ParseUint(a, 10, 64)
+	y, _ := strconv.ParseUint(b, 10, 64)
+	return ok && ok2 && x <= y
+}
+
+// gateParents is the parent of every process. Windows keeps the number of a
+// parent that has ended.
+func gateParents() map[int]int {
+	out := map[int]int{}
+	_ = toolhelpProcesses(func(pid, parent int) { out[pid] = parent })
+	return out
 }
 
 // runNested runs the command in the outer gate's job and ends with its status.

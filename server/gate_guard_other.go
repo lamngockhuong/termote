@@ -39,10 +39,11 @@ func (c *plainChild) resume()               {}
 func (c *plainChild) interrupted(os.Signal) {}
 func (c *plainChild) done() <-chan gateExit { return c.ended }
 
-func runGateGuard([]string) int  { return 2 }
-func runGateHeld([]string) int   { return 2 }
-func gateHasAncestor(int) bool   { return false }
-func runNested(s gateSpec) error { return syscall.Exec(s.path, s.argv, s.vars) }
+func runGateGuard([]string) int     { return 2 }
+func runGateHeld([]string) int      { return 2 }
+func gateParents() map[int]int      { return nil }
+func gateStillParent(int, int) bool { return true }
+func runNested(s gateSpec) error    { return syscall.Exec(s.path, s.argv, s.vars) }
 
 func gateSelf(exe string) string { return exe }
 

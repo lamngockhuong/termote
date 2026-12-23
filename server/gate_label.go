@@ -2,6 +2,7 @@ package main
 
 import (
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 )
@@ -99,4 +100,15 @@ func gateWorktree(dir string) string {
 		return root
 	}
 	return filepath.Clean(dir)
+}
+
+// foldGatePath is one spelling of a path, for comparing.
+func foldGatePath(p string) string {
+	if real, err := filepath.EvalSymlinks(p); err == nil {
+		p = real
+	}
+	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
+		p = strings.ToLower(p)
+	}
+	return p
 }

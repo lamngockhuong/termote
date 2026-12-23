@@ -60,6 +60,9 @@ type gateReading struct {
 	Memory *float64           `json:"memory"`
 	Disks  []gateDiskActivity `json:"disks"`
 	PSI    *gatePSI           `json:"psi"`
+	// IO lists the programs that read and wrote most, most first; only a
+	// watcher and gate status look for them.
+	IO []gateIOProc `json:"io,omitempty"`
 	// Missing gives a reason code for each number that is null.
 	Missing map[string]string `json:"missing,omitempty"`
 }
@@ -117,6 +120,28 @@ func (r gateResult) blockers(others bool) []gateReason {
 	for _, x := range r.Reasons {
 		if x.Level == gateHold && (x.Kind != loadCPU || !others) {
 			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// forNext is the result as the next command through the gate meets it: with
+// another one running, a busy CPU only lowers its priority (see blockers).
+func (r gateResult) forNext(others bool) gateResult {
+	if !others {
+		return r
+	}
+	out := gateResult{Verdict: gateGo}
+	if len(r.Reasons) == 0 {
+		return r
+	}
+	for _, x := range r.Reasons {
+		if x.Kind == loadCPU && x.Level == gateHold {
+			x.Level = gateThrottle
+		}
+		out.Reasons = append(out.Reasons, x)
+		if gateSeverity[x.Level] > gateSeverity[out.Verdict] {
+			out.Verdict = x.Level
 		}
 	}
 	return out
@@ -214,11 +239,13 @@ func gateFloors(v gateVolume, cfg gateConfig) (warn, hard uint64) {
 // gateSampler measures the machine. The fields are replaced in tests.
 type gateSampler struct {
 	scope   string
-	system  func(scope string, prev cpuTimes) (systemStats, cpuTimes, sysErrors)
+	system  collectFunc
 	disks   func() (gateDiskTable, error)
 	psi     func() (*gatePSI, error)
 	between time.Duration
-	looks   *gateLooks // bounds each of the above; nil for this process's
+	// io is nil where nobody asks which programs read and write.
+	io    func() (gateIOTable, error)
+	looks *gateLooks // bounds each of the above; nil for this process's
 }
 
 // gateSampleGap is how far apart the two samples of a reading are.
@@ -229,14 +256,28 @@ var newGateSampler = func() gateSampler {
 	return gateSampler{scope: systemScope(), system: collectLoad, disks: readGateDisks, psi: readGatePSI, between: gateSampleGap}
 }
 
-// load, table and stall are one look each, which ends when its time is over.
+// withIO also looks for the programs that read and write most.
+func (s gateSampler) withIO() gateSampler {
+	s.io = readGateIO
+	return s
+}
+
+func (s gateSampler) bounds() *gateLooks {
+	if s.looks == nil {
+		return machineLooks
+	}
+	return s.looks
+}
+
+// load, table, stall and programs are one look each, which ends when its time
+// is over.
 func (s gateSampler) load(ctx context.Context, prev cpuTimes) (systemStats, cpuTimes, sysErrors) {
 	type sample struct {
 		stats systemStats
 		cpu   cpuTimes
 		errs  sysErrors
 	}
-	x, err := startGateLook(s.looks, "load", func() sample {
+	x, err := startGateLook(s.bounds(), "load", func() sample {
 		stats, cpu, errs := s.system(s.scope, prev)
 		return sample{stats, cpu, errs}
 	}).answer(ctx)
@@ -247,28 +288,45 @@ func (s gateSampler) load(ctx context.Context, prev cpuTimes) (systemStats, cpuT
 }
 
 func (s gateSampler) table(ctx context.Context) (gateDiskTable, error) {
-	return gateTry(ctx, s.looks, "disks", s.disks)
+	return gateTry(ctx, s.bounds(), "disks", s.disks)
 }
 
 func (s gateSampler) stall(ctx context.Context) (*gatePSI, error) {
-	return gateTry(ctx, s.looks, "psi", s.psi)
+	return gateTry(ctx, s.bounds(), "psi", s.psi)
 }
 
-// read takes two samples and returns what the machine did between them. It
-// stops early, with ctx's error, when ctx ends. What does not answer in time
-// is missing.
-func (s gateSampler) read(ctx context.Context) (gateReading, error) {
-	if s.looks == nil {
-		s.looks = machineLooks
-	}
+func (s gateSampler) programs(ctx context.Context) (gateIOTable, error) {
+	return gateTry(ctx, s.bounds(), "io", s.io)
+}
+
+// gateSample is the counters a later sample is compared with.
+type gateSample struct {
+	cpu     cpuTimes
+	disks   gateDiskTable
+	diskErr error
+	io      gateIOTable
+	ioErr   error
+}
+
+// sample takes the counters now.
+func (s gateSampler) sample(ctx context.Context) gateSample {
 	_, cpu, _ := s.load(ctx, cpuTimes{})
-	before, beforeErr := s.table(ctx)
-	select {
-	case <-ctx.Done():
-		return gateReading{}, ctx.Err()
-	case <-time.After(s.between):
+	return s.counters(ctx, cpu)
+}
+
+func (s gateSampler) counters(ctx context.Context, cpu cpuTimes) gateSample {
+	x := gateSample{cpu: cpu}
+	x.disks, x.diskErr = s.table(ctx)
+	if s.io != nil {
+		x.io, x.ioErr = s.programs(ctx)
 	}
-	stats, _, errs := s.load(ctx, cpu)
+	return x
+}
+
+// since returns what the machine did since prev, and the sample to compare
+// the next one with. What does not answer in time is missing.
+func (s gateSampler) since(ctx context.Context, prev gateSample) (gateReading, gateSample) {
+	stats, cpu, errs := s.load(ctx, prev.cpu)
 	r := gateReading{At: time.Now(), Scope: s.scope, Missing: map[string]string{}}
 	miss := func(kind string, err error, code string) {
 		if errors.Is(err, errGateSlow) {
@@ -288,12 +346,10 @@ func (s gateSampler) read(ctx context.Context) (gateReading, error) {
 	} else {
 		miss(loadMemory, errs[sysMemory], gateMissUnsupported)
 	}
-	after, err := s.table(ctx)
+	cur := s.counters(ctx, cpu)
+	err := errors.Join(prev.diskErr, cur.diskErr)
 	if err == nil {
-		err = beforeErr
-	}
-	if err == nil {
-		r.Disks = diskActivity(before, after)
+		r.Disks = diskActivity(prev.disks, cur.disks)
 	}
 	if len(r.Disks) == 0 {
 		miss(loadDisk, err, gateMissNoDisk)
@@ -301,6 +357,27 @@ func (s gateSampler) read(ctx context.Context) (gateReading, error) {
 	if r.PSI, err = s.stall(ctx); r.PSI == nil {
 		miss("psi", err, gateMissUnsupported)
 	}
+	if s.io != nil {
+		if err := errors.Join(prev.ioErr, cur.ioErr); err != nil {
+			miss("io", err, "")
+		} else {
+			top := ioActivity(prev.io, cur.io, gateIOProc.total)
+			r.IO = identifyIO(top[:min(len(top), gateTopIO)])
+		}
+	}
+	return r, cur
+}
+
+// read takes two samples and returns what the machine did between them. It
+// stops early, with ctx's error, when ctx ends.
+func (s gateSampler) read(ctx context.Context) (gateReading, error) {
+	first := s.sample(ctx)
+	select {
+	case <-ctx.Done():
+		return gateReading{}, ctx.Err()
+	case <-time.After(s.between):
+	}
+	r, _ := s.since(ctx, first)
 	return r, ctx.Err()
 }
 
