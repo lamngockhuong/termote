@@ -23,6 +23,7 @@ import (
 
 var (
 	gateNtdll                = windows.NewLazySystemDLL("ntdll.dll")
+	procIsProcessInJob       = windows.NewLazySystemDLL("kernel32.dll").NewProc("IsProcessInJob")
 	procNtSuspendProcess     = gateNtdll.NewProc("NtSuspendProcess")
 	procNtResumeProcess      = gateNtdll.NewProc("NtResumeProcess")
 	procNtSetInformationProc = gateNtdll.NewProc("NtSetInformationProcess")
@@ -159,6 +160,12 @@ func jobProcesses(job windows.Handle) ([]uint32, error) {
 	return out, nil
 }
 
+func inGateJob(p, job windows.Handle) bool {
+	var in int32
+	ok, _, _ := procIsProcessInJob.Call(uintptr(p), uintptr(job), uintptr(unsafe.Pointer(&in)))
+	return ok != 0 && in != 0
+}
+
 // pause suspends every process in the job, looking again until a look finds no
 // new one.
 func (c *jobChild) pause() error {
@@ -183,9 +190,13 @@ func (c *jobChild) pause() error {
 				continue
 			}
 			seen[pid], fresh = true, true
-			p, err := windows.OpenProcess(windows.PROCESS_SUSPEND_RESUME, false, pid)
+			p, err := windows.OpenProcess(windows.PROCESS_SUSPEND_RESUME|windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
 			if err != nil {
 				continue // it has just ended
+			}
+			if !inGateJob(p, c.job) {
+				windows.CloseHandle(p) // its PID already belongs to another
+				continue
 			}
 			if err := ntProcess(procNtSuspendProcess, p); err != nil {
 				windows.CloseHandle(p)

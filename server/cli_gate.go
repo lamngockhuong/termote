@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf16"
 )
 
 const gateUsage = `usage: termote gate [options] -- <command> [arguments]
@@ -207,6 +208,9 @@ func (c *cli) showGateConfig(dir, root, only string, asJSON bool) error {
 			if v, err = file.value(s); err != nil {
 				continue // told above
 			}
+			if _, err := projectVolumes(root, v); err != nil {
+				continue // told above
+			}
 			source = "project"
 		}
 		rows = append(rows, gateConfigRow{Key: s.name, Value: rawGateValue(v), Source: source, Help: s.help, text: plainText(formatGateValue(v))})
@@ -233,8 +237,24 @@ func (c *cli) printGateJSON(v any) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintln(c.out, string(b))
+	fmt.Fprintln(c.out, escapeHidden(string(b)))
 	return nil
+}
+
+// escapeHidden writes the characters of a JSON text that a terminal hides or
+// obeys as escapes: a folder's name is the repository's to choose.
+func escapeHidden(text string) string {
+	var out strings.Builder
+	for _, r := range text {
+		if r == '\n' || plainText(string(r)) == string(r) {
+			out.WriteRune(r)
+			continue
+		}
+		for _, u := range utf16.Encode([]rune{r}) {
+			fmt.Fprintf(&out, `\u%04x`, u)
+		}
+	}
+	return out.String()
 }
 
 // changeGateConfig sets s to value, or removes it without one, in the

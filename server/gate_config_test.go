@@ -216,6 +216,12 @@ func TestGateVolumeSettings(t *testing.T) {
 		if _, err := projectVolumes(root, []gateVolumeFloor{{"away", 1}}); err == nil {
 			t.Error("a link out of the project was taken")
 		}
+		if err := os.Symlink("out", filepath.Join(root, "in")); err != nil {
+			t.Fatal(err)
+		}
+		if v, err := projectVolumes(root, []gateVolumeFloor{{"in", 1}}); err != nil || !reflect.DeepEqual(v, []gateVolumeFloor{{filepath.Join(real, "out"), 1}}) {
+			t.Errorf("a link inside the project = %v, %v", v, err)
+		}
 	}
 }
 
@@ -352,5 +358,42 @@ func TestGateProjectFileTrust(t *testing.T) {
 	}
 	if err := writeProjectGate(root, gateFile{}); err == nil {
 		t.Error("a linked folder was written to")
+	}
+}
+
+// A shorter wait is no more careful once the command runs anyway after it.
+func TestGateProjectWaitWithRunAnyway(t *testing.T) {
+	h := newGateHome(t)
+	root := gateRepo(t, `{"maxWait": "2m"}`)
+	c, _, _ := h.cli()
+	if r, err := c.resolveGate(root, nil); err != nil || r.cfg.MaxWait != 2*time.Minute || r.source["maxWait"] != "project" {
+		t.Errorf("alone = %v from %s, %v", r.cfg.MaxWait, r.source["maxWait"], err)
+	}
+	r, err := c.resolveGate(root, map[string]string{"runAnyway": "true"})
+	if err != nil || r.cfg.MaxWait != 10*time.Minute || r.values["maxWait"] != any(10*time.Minute) || r.source["maxWait"] != "default" || len(r.tightened) != 0 || len(r.warnings) != 1 {
+		t.Errorf("with runAnyway = %v from %s, %q, %q, %v", r.cfg.MaxWait, r.source["maxWait"], r.tightened, r.warnings, err)
+	}
+}
+
+// The folder of the settings is looked at before anything in it: a link there
+// may lead to a network share.
+func TestGateProjectFolderLink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("making a link needs a right")
+	}
+	root := gateRepo(t, "")
+	if err := os.Symlink(filepath.Join(t.TempDir(), "gone"), filepath.Join(root, gateProjectDir)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readProjectGate(root); err == nil {
+		t.Error("the link was followed")
+	}
+	linked := t.TempDir()
+	if err := os.Symlink(filepath.Join(root, ".git"), filepath.Join(linked, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	writeRepoGate(t, linked, `{"cpuHold": 60}`)
+	if _, err := readProjectGate(linked); err == nil {
+		t.Error("a linked .git was followed")
 	}
 }

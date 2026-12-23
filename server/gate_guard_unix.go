@@ -212,6 +212,7 @@ func guardCommand(in io.Reader, events io.Writer, low bool, path string, argv []
 	for {
 		select {
 		case code := <-ended:
+			resume() // what a command killed during a pause leaves goes on
 			fmt.Fprintf(events, "exit %d\n", code)
 			return 0
 		case o, ok := <-orders:

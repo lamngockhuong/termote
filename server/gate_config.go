@@ -412,6 +412,8 @@ func (c *cli) resolveGate(dir string, flags map[string]string) (gateResolved, er
 			warn(gateProjectConfig, key, errors.New("only your own settings may set it"))
 		}
 	}
+	own := map[string]any{} // each value before the project's
+	ownSource := map[string]string{}
 	for _, s := range gateSettings {
 		v, src := any(nil), "default"
 		if s.def != "" {
@@ -428,6 +430,7 @@ func (c *cli) resolveGate(dir string, flags map[string]string) (gateResolved, er
 				v, src = x, "user"
 			}
 		}
+		own[s.name], ownSource[s.name] = v, src
 		if _, ok := project[s.name]; ok && !s.userOnly {
 			x, err := project.value(s)
 			if err == nil && s.project != nil {
@@ -462,10 +465,19 @@ func (c *cli) resolveGate(dir string, flags map[string]string) (gateResolved, er
 		}
 		r.values[s.name], r.source[s.name] = v, src
 		s.set(&r.cfg, v)
-		if src == "project" {
+	}
+	// With runAnyway a shorter wait is not more careful: the command would
+	// start over the limit sooner.
+	if s, _ := gateSettingNamed("maxWait"); r.cfg.RunAnyway && r.source[s.name] == "project" {
+		r.values[s.name], r.source[s.name] = own[s.name], ownSource[s.name]
+		s.set(&r.cfg, own[s.name])
+		warn(gateProjectConfig, s.name, errors.New("it would only start the command sooner with runAnyway"))
+	}
+	for _, s := range gateSettings {
+		if r.source[s.name] == "project" {
 			note := s.name
 			if s.name != "volumes" {
-				note += " " + formatGateValue(v)
+				note += " " + formatGateValue(r.values[s.name])
 			}
 			r.tightened = append(r.tightened, note)
 		}
@@ -517,9 +529,16 @@ func projectVolumes(root string, v any) (any, error) {
 	if err != nil {
 		return nil, bad
 	}
+	dir, err := os.OpenRoot(top)
+	if err != nil {
+		return nil, bad
+	}
+	defer dir.Close()
 	out := []gateVolumeFloor{}
 	for _, e := range list {
-		if !filepath.IsLocal(filepath.FromSlash(e.Path)) {
+		// Asked through the root, which follows no link out of the project: to
+		// resolve one first would already visit where it leads.
+		if _, err := dir.Stat(filepath.FromSlash(e.Path)); err != nil {
 			return nil, bad
 		}
 		path, err := filepath.EvalSymlinks(filepath.Join(top, e.Path))
@@ -572,6 +591,9 @@ var gateTrusted = func(path string) bool {
 // the way to its settings is a link or another user's: a .git somebody left in
 // /tmp must not set anything for a command run below it.
 func openProjectGate(root string) (*os.Root, error) {
+	if fi, err := os.Lstat(filepath.Join(root, ".git")); err != nil || fi.Mode()&fs.ModeSymlink != 0 {
+		return nil, errors.New("the repository's .git is a link or cannot be read")
+	}
 	if !gateTrusted(root) || !gateTrusted(filepath.Join(root, ".git")) {
 		return nil, errGateForeign
 	}
@@ -583,6 +605,14 @@ func readProjectGate(root string) (gateFile, error) {
 	if root == "" {
 		return nil, nil
 	}
+	// The folder first: looking for the file would follow a folder that is a
+	// link, to a network share the repository chose.
+	folder := errors.New("its folder is a link or cannot be read")
+	if fi, err := os.Lstat(filepath.Join(root, gateProjectDir)); errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	} else if err != nil || !fi.IsDir() {
+		return nil, folder
+	}
 	if _, err := os.Lstat(filepath.Join(root, gateProjectDir, gateConfigName)); errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -592,7 +622,7 @@ func readProjectGate(root string) (gateFile, error) {
 	}
 	defer dir.Close()
 	if fi, err := dir.Lstat(gateProjectDir); err != nil || !fi.IsDir() {
-		return nil, errors.New("its folder is a link or cannot be read")
+		return nil, folder
 	}
 	fi, err := dir.Lstat(gateProjectConfig)
 	if err != nil || !fi.Mode().IsRegular() {

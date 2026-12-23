@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -173,5 +175,39 @@ func TestGateInProcess(t *testing.T) {
 	wantExit(t, c.cmdGate([]string{"--low-priority", "--", h.exe, "do", "exit", "8"}), 8, "")
 	if left := h.gates().entries(time.Now()); len(left) != 0 {
 		t.Errorf("records left: %+v", left)
+	}
+}
+
+// A folder's name is the repository's to choose: it reaches no terminal with
+// its hidden characters, and one that is not there is not shown.
+func TestGateConfigHiddenNames(t *testing.T) {
+	h := newGateHome(t)
+	name := "a\u202eb\U000e0041"
+	if runtime.GOOS == "windows" {
+		name = "a\u202eb"
+	}
+	root := gateRepo(t, "")
+	if err := os.Mkdir(filepath.Join(root, name), 0o700); err != nil {
+		t.Skip(err)
+	}
+	set, _ := json.Marshal(map[string]any{"volumes": map[string]string{name: "1GB"}})
+	writeRepoGate(t, root, string(set))
+	t.Chdir(root)
+	for _, args := range [][]string{{"--json"}, {"list"}, {"list", "--project", "--json"}, {"get", "volumes", "--project"}} {
+		c, out, _ := h.cli()
+		if err := c.cmdGate(append([]string{"config"}, args...)); err != nil {
+			t.Fatal(err)
+		}
+		if strings.ContainsAny(out.String(), "\u202e\U000e0041") || !strings.Contains(out.String(), "1GB") {
+			t.Errorf("%q = %q", args, out.String())
+		}
+		if slices.Contains(args, "--json") && !json.Valid([]byte(out.String())) {
+			t.Errorf("%q is not JSON", args)
+		}
+	}
+	writeRepoGate(t, root, `{"volumes": {"Run this now": "1GB"}}`)
+	c, out, _ := h.cli()
+	if err := c.cmdGate([]string{"config", "get", "volumes", "--project"}); err == nil || out.Len() != 0 {
+		t.Errorf("a folder that is not there = %v, %q", err, out.String())
 	}
 }

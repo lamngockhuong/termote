@@ -130,3 +130,53 @@ func TestGateGuardFreeze(t *testing.T) {
 		t.Error("somebody else's stopped process was continued")
 	}
 }
+
+// A command killed while it is paused, as the kernel does when memory runs
+// out, must not leave what it started stopped for good.
+func TestGateGuardKilledWhilePaused(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	g, err := startGateChild(gateSpec{exe: self, path: self, argv: []string{self, "do", "tree", dir, "2"},
+		vars: append(os.Environ(), "TEST_TERMOTE_HELPER=gate")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ticks := func() []string { list, _ := filepath.Glob(filepath.Join(dir, "tick-*")); return list }
+	gateUntil(t, "both processes run", func() bool { return len(ticks()) == 2 })
+	procs := gateProcs()
+	of := func(name string) gateProc {
+		pid, _ := strconv.Atoi(name[strings.LastIndex(name, "-")+1:])
+		for _, p := range procs {
+			if p.pid == pid {
+				return p
+			}
+		}
+		return gateProc{}
+	}
+	parent, child := of(ticks()[0]), of(ticks()[1])
+	if parent.ppid == child.pid {
+		parent, child = child, parent
+	}
+	if child.pid == 0 || child.ppid != parent.pid {
+		t.Fatalf("processes = %+v, %+v", parent, child)
+	}
+	defer testKill(child.pid)
+	if err := g.pause(); err != nil {
+		t.Fatal(err)
+	}
+	testKill(parent.pid)
+	if end := <-g.done(); end.code != gateExitSignalBase+int(syscall.SIGKILL) {
+		t.Errorf("ended with %d", end.code)
+	}
+	gateUntil(t, "the process left goes on", func() bool {
+		for _, p := range gateProcs() {
+			if p.pid == child.pid {
+				return p.state != 'T'
+			}
+		}
+		return false
+	})
+}
