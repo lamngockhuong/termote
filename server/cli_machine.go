@@ -796,13 +796,17 @@ func (c *cli) machineStatuses() ([]machineStatusView, error) {
 
 // reloadMachines tells the running server the list changed, so no restart
 // is needed, and says whether it did: true once the server has the list,
-// false with no server reached (it reads the list when it starts), an error
-// when a running one refused or did not answer.
+// false with no server running (it reads the list when it starts), an error
+// when a running one refused, did not answer or could not be reached.
 func (c *cli) reloadMachines() (bool, error) {
 	saved, _ := c.loadConfig()
-	resp, out := c.socketRequestWithin(c.savedPort(saved), http.MethodPost, "/api/mux/machines/reload", []byte("{}"), machineReloadWait)
+	port := c.savedPort(saved)
+	resp, out := c.socketRequestWithin(port, http.MethodPost, "/api/mux/machines/reload", []byte("{}"), machineReloadWait)
 	switch out {
 	case socketUnused:
+		if c.runsUnreached(port) {
+			return false, errors.New("the running Termote could not be reached over its local socket")
+		}
 		return false, nil
 	case socketMaybeSent:
 		return false, errors.New("the running Termote did not answer")
@@ -812,6 +816,24 @@ func (c *cli) reloadMachines() (bool, error) {
 		return false, errors.New("the running Termote could not read the machines again (see: termote logs server)")
 	}
 	return true, nil
+}
+
+// runsUnreached tells a server on port whose local socket did not answer from
+// a stopped one: it answers on TCP, or its service runs (web off, nothing
+// answers there). A listener of another user is not this server.
+func (c *cli) runsUnreached(port int) bool {
+	if _, code := fetchHealthTCP(port); code != 0 && code != healthUntrusted && code != healthUnverified {
+		return true
+	}
+	for _, s := range c.supervisors() {
+		if !s.Installed() {
+			continue
+		}
+		if running, _, err := s.Status(); err == nil && running {
+			return true
+		}
+	}
+	return false
 }
 
 // machineReloadWait bounds a reload, which stops the ssh of the machines
