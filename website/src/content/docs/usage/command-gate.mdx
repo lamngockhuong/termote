@@ -159,6 +159,8 @@ space included, and never sets `slots` or `runAnyway`. Each setting but `slots` 
 - A gate inside another gate does not wait again, so a script may use it too.
 - Ctrl-C reaches the command. To end it from another terminal, send SIGTERM to the gate (`kill <pid>`):
   `kill -INT` on a gate that runs in the foreground of a terminal does not reach the command.
+- The [check of a job](/usage/orchestrator/) that Automation runs takes a slot too, so it never adds to the
+  commands you allow at once. It waits for a slot only, not for the machine's load.
 - WSL, Windows and a container count their commands separately.
 - In a sandbox that cannot write to Termote's state folder, such as Codex's default one, the gate warns once: it
   cannot limit how many commands run, but still waits while the machine is overloaded.

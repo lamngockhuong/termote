@@ -13,8 +13,9 @@ updated: 2026-12-24
 Several agents on one machine each start their own; without a gate they all run at once and every one gets
 slower. The gate lets a few run at a time, makes the next ones wait in a queue, and also waits while the
 machine is overloaded by something else. Then the command runs as if it had been typed: same terminal, same
-output, same exit status. It works without the server running, and nothing calls it by itself: a person or an
-agent has to put it before the command.
+output, same exit status. It works without the server running, and a person or an agent has to put it before the
+command. The one thing that takes a slot by itself is a job's check, which Automation runs
+([job-automation.md](job-automation.md)).
 
 Related: [host-stats.md](host-stats.md), [tasks.md](tasks.md), [worktrees.md](worktrees.md),
 [container-mode.md](container-mode.md), [server-lifecycle.md](server-lifecycle.md).
@@ -30,7 +31,8 @@ Related: [host-stats.md](host-stats.md), [tasks.md](tasks.md), [worktrees.md](wo
 | `termote gate caches clean [<name>...]`                                     | The machine's user, in a terminal | `server/cli_gate_caches.go#cli.cleanCaches`   |
 | `termote gate watch [--detach] [--notify] [--caches] [--stop]`              | The same                          | `server/cli_gate_watch.go#cli.cmdGateWatch`   |
 | The running server, while a gate runs or waits                              | Nobody asks for it                | `server/gate_watch.go#cli.serverGateWatch`    |
-| `termote gate guard` and `gate held`, started by the gate and never by hand | The gate                          | `server/gate_guard_unix.go#runGateGuard`      |
+| `termote gate guard` and `gate held`, started by the gate and never by hand | The gate, a job's check           | `server/gate_guard_unix.go#runGateGuard`      |
+| A job's check, a slot over all of its commands                              | The running server                | `server/job_check_slot.go#checkGate.wait`     |
 
 ## Behaviour
 
@@ -346,6 +348,7 @@ only: with a number of its own, each command would follow another limit.
 
 ## Known limits
 
+- A job's check waits for a slot only: it runs on an overloaded machine too, and is never paused.
 - The gate protects from commands that go through it. An agent that does not use it, and any other program,
   runs as before.
 - `kill -9` on the guard as well as on the gate leaves the command running without a slot. Killed alone, the

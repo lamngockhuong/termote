@@ -2235,11 +2235,24 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       working at the gate. A run no process holds any more is taken back, with Automation off
       too, and run again, 5 times at most. A lost agent is
       resumed once, through the lease of Resume below.
+    - _A check waits for a slot_ of the command gate (`job_check_slot.go`, Command gate in mux.md) before its
+      timeout counts, at most an hour (`checkSlotWait`). The job is recorded as `waiting` meanwhile, and no command has
+      run. The step from waiting to running is one update of the job inside `whileOn` (`beginCheck`), after the
+      worktree was read again: Automation on, the approval and its commands, HEAD, the agent at rest on the same turn,
+      this run still the job's and not stopped (`worktreeSetupRuns.begin`). So nothing that changed during the wait is run on.
+      Turning Automation off (`dispatcher.save`, both ways) closes `off`, which ends the wait; the waiting record is
+      made in the `whileOn` that reads `off`, so no turn-off falls between them. A wait that ended spends nothing
+      (`Lost` stays), and a check found waiting after a restart is judged again. A finish and a setup run again end
+      a waiting check (`finishUnchecked`, `stopWaiting`), each only while no command has begun, else they are refused
+      as before.
     - _Accepted gaps._ The commands run what the agent wrote, tests included, with the user's rights,
       nobody watching and none of the agent's sandbox, permission mode or deny rules: for a run in a mode
       that holds the agent back, the check is a way around it, which the card says. The agent can weaken a
       test to pass, and a file git ignores (`.git/info/exclude` too) may make a pass that its commit alone
-      would not. A server killed outright leaves its commands going, with no timeout, beside the next run. A command that moves a
+      would not. A server killed outright ends the commands of its check: on Linux and
+      macOS each runs under the gate's guard (`runGuardedCommand`), which holds the slot until they are gone, and the
+      next check in that worktree waits for that; on Windows the kill-on-close job ends them. Only where the guard could not start,
+      or slots cannot be used, may they go on beside the next run. A command that moves a
       process into a session of its own (`setsid`) escapes the stop and the timeout.
     - Audits `job_check_started`, `job_check_done` (state, code, run, head, round), `job_check_nudged`,
       `job_check_nudge_failed`, `job_check_stalled`, `job_run_unapproved` (`TestJobCheck*`).

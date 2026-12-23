@@ -272,7 +272,9 @@ Với lần chạy có worktree, công tắc **Chạy lệnh kiểm tra của re
 lệnh đổi thì việc cần bạn duyệt lại. Agent commit rồi báo đã làm xong, Termote chạy các lệnh trong worktree
 của việc và chuyển việc sang Cần xem lại với kết quả đạt. Nếu còn thay đổi chưa commit hoặc có lệnh lỗi,
 Termote nhắc agent, nhiều nhất ba lần, rồi chuyển việc sang Cần xem lại với kết quả chưa đạt và báo cho bạn.
-Agent bị đóng trước khi làm xong được mở lại một lần. Mục **Kiểm tra** của việc cho biết kết quả và mở log.
+Lượt kiểm tra dùng chung số suất với [`termote gate`](/vi/usage/command-gate/): khi các lệnh nặng khác đang
+chiếm hết suất thì nó chờ, và việc đó có ghi là đang chờ. Sau một giờ vẫn không có suất trống, việc chuyển sang
+Cần xem lại mà chưa được kiểm tra. Agent bị đóng trước khi làm xong được mở lại một lần. Mục **Kiểm tra** của việc cho biết kết quả và mở log.
 Đạt nghĩa là các lệnh chạy thành công trên commit của agent; agent có thể đã sửa cả test, nên bạn vẫn cần đọc
 các thay đổi. Lịch và trigger pull request không có bước kiểm tra.
 

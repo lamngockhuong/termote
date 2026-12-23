@@ -876,7 +876,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   for a full client on a backend with worktrees). Files copied from the main checkout into a
   worktree Termote makes, symlinks made there, setup commands run after the create, teardown
   commands run before Termote removes it, and check commands run in a job's worktree once its agent says
-  it is done (only for a job whose approved run asks for it, Checks in agents.md).
+  it is done (only for a job whose approved run asks for it, and once it has a slot, Checks in agents.md).
   - _No path from a client_: every route names a repository by `groupId` only, the run by its 16-hex
     `runId`; the key is the real path (`EvalSymlinks`, `worktreeSetupKey`, compared without case on
     Windows and macOS) of the entry `Linked == false` in `ListWorktrees(groupId)`, else the list's
@@ -1182,8 +1182,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   read, `TestHcRealTaskRunSurvivesCoreRestart`). Errors are logged only; the answer carries codes.
 - **Command gate** (`termote gate`, `server/cli_gate.go`, `server/gate_*.go`): runs one command of the
   user's, as the user, without a shell and without raising a right. It listens on nothing, asks the
-  server nothing and sends nothing anywhere (the tools `gate caches` runs may, see the privacy page); the server only reads and writes the same files, and no route
-  reaches them. Slots, records and settings are an agreement between one
+  server nothing and sends nothing anywhere (the tools `gate caches` runs may, see the privacy page); the server reads and writes the same files, takes a slot for a job's check
+  (Checks in agents.md), and no route reaches them. Slots, records and settings are an agreement between one
   user's own processes, **not** a security boundary: any of them can remove the files.
   - The command is what follows the first `--`, split off before any flag is read, and is passed as
     argv. It never goes into a record, a log or a message: the label Termote makes holds the program's
@@ -1246,7 +1246,10 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     A pause that does not stop every process is undone and told as failed. A command that ended by itself has nothing killed: a daemon it
     left goes on, also when the command was killed during a pause
   - Lock and pipe descriptors are close-on-exec before the command starts: it can neither hold a slot
-    nor give the guard orders
+    nor give the guard orders. The server gives them to a check's guard through `ExtraFiles` only (`extraFiles`), never
+    as inheritable copies in itself: another program it starts at that moment would keep them open
+  - A check's slot count comes from the user's settings only, never from the project's file. Its record holds the fixed
+    name `job check` and the worktree; `TERMOTE_GATE_ENTRY` is added after `setupEnv` took every `TERMOTE_*` out
   - `TERMOTE_GATE_ENTRY` only makes an inner gate skip the wait when it names a live record that runs a
     command, or a process above this one; anything else is ignored. The process is named only when no record
     could be made or saved

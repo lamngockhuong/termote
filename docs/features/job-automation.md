@@ -158,9 +158,22 @@ newest message (`server/job_check.go#transcriptMark`), and only once the agent w
 in the background, in two rounds in a row. Termote then reads the worktree
 (`server/job_check_git.go#agentAPI.checkTree`): on the branch the job started, with a commit since then,
 and with nothing uncommitted but what the setup put there and what earlier checks left. The commands run
-there, one check at a time on the server, and the job moves to review as passed when all exit 0, the
+there, once the check has a slot, one check at a time on the server, and the job moves to review as passed when all exit 0, the
 commit is still the same and its tracked files are as committed (`server/job_check.go#agentAPI.runCheck`).
 When the agent went on meanwhile, that run counts for nothing and its next turn is judged.
+
+A check takes one of the slots of [`termote gate`](command-gate.md), so checks and the commands run by hand
+never use more together than the user allows (`server/job_check_slot.go#checkGate.wait`). It waits for a slot
+only, whatever the machine's load or free disk space. The wait is not part of the check's timeout. The job
+says that its check waits, and since when. When the slot comes, Termote looks again: Automation still on, the
+same commit, the approval in force, the agent still at rest. If all of that holds, the commands begin in the
+same step (`server/job_check.go#agentAPI.beginCheck`). A wait ends without a command run, and with nothing
+spent, when:
+
+- Automation is turned off, the work or the approval changed, or the server stopped: the turn is judged again.
+- The user finishes the job or runs its setup again: neither is held up by a check that only waits.
+- An hour went by without a free slot: the job goes to review with `check_no_room` and the user is told. The
+  agent gets no message.
 
 Otherwise Termote types one of three fixed messages to the agent: it did not say whether it is done, its
 work is not committed, or the commands did not pass (`server/job_check.go#checkNudgeText`). No output of
@@ -178,8 +191,8 @@ to review. A job with no news for 6 hours is told to
 the user once (`server/job_check.go#agentAPI.checkStall`). A run lost with the server is run again, up
 to 5 times (`server/job_check.go#agentAPI.lostCheck`). A change to the job's state, prompt or agent by
 anyone drops the result, and the same turn is never judged twice (`server/job_check.go#job.dropCheck`).
-Meanwhile `wait --job` and `wait --mine` report no ended turn of it, and `job finish` is refused with
-`job_checking`. A check that did not pass, or stopped, has a push of its own (`job_check`); a pass is
+Meanwhile `wait --job` and `wait --mine` report no ended turn of it, and `job finish` is refused while the
+commands run; a check that still waits for its slot gives way to it (`server/job_finish.go#agentAPI.finishUnchecked`). A check that did not pass, or stopped, has a push of its own (`job_check`); a pass is
 the usual one for a review.
 
 ## Schedules
@@ -459,6 +472,8 @@ older review kind were dropped. The proposed triggers are in `pr-trigger-proposa
 - A schedule's or a trigger's job is not checked; nor is a repository with submodules.
 - A process the agent leaves running in the background (a dev server) keeps its job from being checked; the
   user is told after 6 hours.
+- One check at a time: while one waits for a slot, the checks of other jobs wait behind it.
+- A check that waits for a slot counts as an agent at work, so Automation may start one job less meanwhile.
 - The agent can change the tests the check runs: a pass says the commands passed on its commit, not that
   the work is right.
 - Only a native server runs the dispatcher; in a container the Automation page is absent

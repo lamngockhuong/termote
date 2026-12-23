@@ -671,6 +671,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/job_run.go`                               | A job's run: proposal, digest, `run/approve` and `run/retry`          |
 | `server/job_dispatch.go`                          | The dispatcher: leases, start, prompt at rest, resume, failures       |
 | `server/job_check.go`                             | A job's check: when it runs, messages to the agent, the result        |
+| `server/job_check_slot.go`                        | The slot a check waits for; `job_check_guard_*.go`: its commands      |
 | `server/job_check_git.go`                         | What a check reads of the job's worktree before and after             |
 | `server/job_dispatch_gate.go`                     | Automation's settings, the gate, `/api/mux/dispatch`                  |
 | `server/cli_agents_automation.go`                 | `termote agents automation off`                                       |

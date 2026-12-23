@@ -161,6 +161,8 @@ riêng, chẳng hạn `TERMOTE_GATE_MAX_WAIT=20m`, và phần lớn có tùy ch�
 - Gate nằm trong một gate khác sẽ không chờ thêm lần nữa, nên script cũng dùng được gate.
 - Ctrl-C đến được lệnh. Muốn dừng lệnh từ một terminal khác, hãy gửi SIGTERM cho gate (`kill <pid>`): khi gate
   đang chạy ở tiền cảnh của một terminal, `kill -INT` gửi cho gate không đến được lệnh.
+- [Lượt kiểm tra của một việc](/vi/usage/orchestrator/) do Tự động chạy cũng chiếm một suất, nên tổng số lệnh cùng
+  chạy không vượt mức bạn cho phép. Nó chỉ chờ suất trống, không xét tải của máy.
 - WSL, Windows và container đếm lệnh riêng.
 - Trong sandbox không ghi được vào thư mục trạng thái của Termote, như sandbox mặc định của Codex, gate cảnh báo
   một lần: không giới hạn được số lệnh cùng chạy, nhưng vẫn chờ khi máy quá tải.
