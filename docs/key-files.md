@@ -502,6 +502,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/agent_proc_codex.go`                      | Finds the Codex process holding a rollout (tmux, Herdr)             |
 | `server/files.go`                                 | `/api/mux/panes/{id}/files/*` routes, tree and file contents        |
 | `server/files_root.go`                            | Pane root (git toplevel), safe git runner                           |
+| `server/files_root_proof.go`                      | What shows a kept git answer about a root still holds               |
 | `server/files_places.go`                          | Places: folders allowed with `--allow-path`, served as roots        |
 | `server/files_mentioned.go`                       | One file the pane's agent named, checked in its transcript          |
 | `server/files_git.go`                             | git status and diff for the Changes view                            |
