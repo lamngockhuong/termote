@@ -41,7 +41,8 @@ func (c *cli) waitNextPoll(port int, h *waitHold, polled bool, until time.Time, 
 	if h.off || !polled || c.machine.id != "" || most <= agentsWaitEvery || len(what["pane"])+len(what["job"]) > activityHoldNames {
 		return c.waitPause()
 	}
-	ctx, cancel := context.WithCancel(context.Background())
+	// A server that stalls keeps the wait no longer than until.
+	ctx, cancel := context.WithDeadline(context.Background(), until)
 	defer cancel()
 	if w := c.waitCtl; w != nil {
 		stop, wake := w.ends()

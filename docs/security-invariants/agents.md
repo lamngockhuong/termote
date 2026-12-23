@@ -55,8 +55,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   (`checkPendingNow`, the jobs route's own `checkPending`: Automation and the approved check commands
   are not in the ledger); a random word of this server's run is in it, so a mark never outlives a
   restart. No name, text or path is returned, no prompt id is issued, and no git read is queued.
-  Bounds: at most 32 requests held (429 past it, and the wait polls), 64 panes and jobs named, 25 s a
-  hold, under `requestReadTimeout`. However many are held, the backend's snapshot is read by the
+  Bounds: at most 32 requests held or reading their mark (429 past it, before any read, and the wait
+  polls), 64 panes and jobs named, 25 s a hold, under `requestReadTimeout`. A mark's reads that a slow
+  backend keeps never keep the request past its end or the server's stop; they keep its slot until
+  they end, so they stay bounded too. However many are held, the backend's snapshot is read by the
   follower's one loop, a peek that makes nothing every 2 s, which ends with the last hold; a failed
   read answers the holds at once. A client that leaves frees its hold, and the server's shutdown ends
   every one (`RegisterOnShutdown`), so none holds `srv.Shutdown`. The CLI takes each mark before the

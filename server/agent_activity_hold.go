@@ -29,7 +29,8 @@ const (
 	// activityHoldMost is the longest a request is held, well under
 	// requestReadTimeout, past which net/http would cancel it.
 	activityHoldMost = 25 * time.Second
-	// activityHoldsMost requests are held at once; past it a wait polls.
+	// activityHoldsMost requests are held or read their mark at once; past it
+	// a wait polls.
 	activityHoldsMost = 32
 	// activityHoldNames panes and jobs may be named by one request.
 	activityHoldNames = 64
@@ -61,7 +62,7 @@ type activityHoldAnswer struct {
 // handleActivityHold answers GET /api/mux/activity/hold?mark=&ms=&pane=...
 // &jobs=1&job=...: at once when the mark is no longer the one given (or
 // none was), else once it changes, a read of the backend fails, or ms
-// passed. On the CLI's local socket only.
+// passed (with the mark given, none if the first is not read by then). On the CLI's local socket only.
 func (a *agentAPI) handleActivityHold(w http.ResponseWriter, r *http.Request) {
 	if !isLocalSocket(r.Context()) {
 		jsonError(w, "not found", http.StatusNotFound)
@@ -76,46 +77,76 @@ func (a *agentAPI) handleActivityHold(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "ms must be a non-negative integer, with at most "+strconv.Itoa(activityHoldNames)+" panes and jobs", http.StatusBadRequest)
 		return
 	}
-	read := func() string { return a.holdMark(q["pane"], q.Get("jobs") == "1", q["job"]) }
-	given := q.Get("mark")
-	mark := read()
-	if given == "" || mark != given {
-		jsonOK(w, activityHoldAnswer{mark})
-		return
-	}
+	// A slot covers the mark's reads too, the first included: they may read
+	// sessions and screens, and nothing else bounds how many do at once.
 	release, ok := a.follower.hold(activityHoldsMost)
 	if !ok {
 		jsonError(w, "too many held waits", http.StatusTooManyRequests)
 		return
 	}
-	defer release()
+	var reading chan string
+	defer func() {
+		if reading == nil {
+			release()
+			return
+		}
+		go func() { <-reading; release() }()
+	}()
 	timer := time.NewTimer(min(time.Duration(ms)*time.Millisecond, activityHoldMost))
 	defer timer.Stop()
+	given, done := q.Get("mark"), a.holds.done
+	// wait waits for ready; false once the request ended first (its client
+	// left, the server stops, ms passed), which it then answered.
+	wait := func(ready <-chan struct{}) (got bool) {
+		select {
+		case <-ready:
+			return true
+		case <-r.Context().Done():
+		case <-done:
+			jsonErrorCode(w, errShuttingDown.code, errShuttingDown.msg, errShuttingDown.status)
+		case <-timer.C:
+			jsonOK(w, activityHoldAnswer{given})
+		}
+		return false
+	}
+	// read is the mark now. A slow backend may keep it past the request's
+	// end: the request does not wait for it, its slot does. The lookups are
+	// shared with other requests, so they are not cancelled with this one.
+	read := func() (mark string, ok bool) {
+		out, ready := make(chan string, 1), make(chan struct{})
+		reading = out
+		go func() {
+			out <- a.holdMark(q["pane"], q.Get("jobs") == "1", q["job"])
+			close(ready)
+		}()
+		if !wait(ready) {
+			return "", false
+		}
+		reading = nil
+		return <-out, true
+	}
 	for {
 		// Taken before the mark is read: a read of the backend in between
 		// is looked at in the next turn.
 		next := a.follower.next()
-		if mark = read(); mark != given {
-			break
+		mark, ok := read()
+		if !ok {
+			return
 		}
-		select {
-		case <-r.Context().Done():
-			return
-		case <-a.holds.done:
-			jsonErrorCode(w, errShuttingDown.code, errShuttingDown.msg, errShuttingDown.status)
-			return
-		case <-timer.C:
+		if given == "" || mark != given {
 			jsonOK(w, activityHoldAnswer{mark})
 			return
-		case <-next:
+		}
+		if !wait(next) {
+			return
 		}
 		// What the read would have shown is unknown: the wait's own reads
 		// tell it, and they may start a backend that this one does not.
 		if a.follower.lastFailed() {
-			break
+			jsonOK(w, activityHoldAnswer{mark})
+			return
 		}
 	}
-	jsonOK(w, activityHoldAnswer{mark})
 }
 
 // holdMark names everything a wait's poll decides from: the activity, every

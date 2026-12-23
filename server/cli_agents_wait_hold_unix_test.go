@@ -247,3 +247,16 @@ func TestBusyUntil(t *testing.T) {
 		t.Errorf("a long pause left it %v ago", time.Since(got))
 	}
 }
+
+// A server that stalls keeps the pause no longer than the time it is for.
+func TestWaitHeldStalls(t *testing.T) {
+	tc, s := scriptedCLI(t)
+	shortWait(t)
+	s.set("GET "+activityHoldRoute, func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
+	h := waitHold{mark: "m1"}
+	start := time.Now()
+	on := tc.waitNextPoll(scriptedPort, &h, true, start.Add(300*time.Millisecond), nil)
+	if took := time.Since(start); !on || h.mark != "" || took < 300*time.Millisecond || took > 3*time.Second {
+		t.Errorf("%t, mark %q after %v", on, h.mark, took)
+	}
+}

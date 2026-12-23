@@ -270,6 +270,7 @@ func TestActivityHoldEnds(t *testing.T) {
 		t.Fatal("still held at shutdown")
 	}
 	// Another run of the server never answers the same mark.
+	waitHolds(t, a, 0)
 	a.holds = newActivityHolds()
 	if got := holdMarkOf(t, holdRequest(a, q)); got == mark {
 		t.Error("the mark outlives the server")
@@ -431,5 +432,68 @@ func TestActivityFollowerHoldLetGo(t *testing.T) {
 	before := reads.Load()
 	if a.follower.step() || reads.Load() != before {
 		t.Errorf("%d reads with nothing to follow", reads.Load()-before)
+	}
+}
+
+// slowScreen is an agentsFake whose screens, once slow, are read only when
+// gate is closed.
+type slowScreen struct {
+	*agentsFake
+	slow *atomic.Bool
+	gate chan struct{}
+}
+
+func (m slowScreen) Capture(ctx context.Context, id string) (string, error) {
+	if m.slow.Load() {
+		<-m.gate
+	}
+	return m.agentsFake.Capture(ctx, id)
+}
+
+// A backend that keeps a mark's read keeps neither the request past its end
+// nor the server's stop, only the slot, so such reads are bounded.
+func TestActivityHoldSlowRead(t *testing.T) {
+	m := slowScreen{newAgentsFake(t, tsLine(0, "2026-11-23T09:00:00.000Z", "hello")), &atomic.Bool{}, make(chan struct{})}
+	a := newAgentAPI(m)
+	a.follower.every = 5 * time.Millisecond
+	snap, _ := m.Snapshot(context.Background())
+	a.activity.observe(a.activity.begin(), snap)
+	settle()
+	m.slow.Store(true)
+	ask := func(ctx context.Context, ms, mark string) (*httptest.ResponseRecorder, time.Duration) {
+		start := time.Now()
+		rec := httptest.NewRecorder()
+		q := url.Values{"ms": {ms}, "mark": {mark}, "pane": {"%1", "%2"}}
+		a.handleActivityHold(rec, onLocalSocket(httptest.NewRequest("GET", activityHoldRoute+"?"+q.Encode(), nil)).WithContext(
+			mergeDone(onLocalSocket(httptest.NewRequest("GET", "/", nil)).Context(), ctx)))
+		return rec, time.Since(start)
+	}
+	for _, mark := range []string{"", "m1"} {
+		rec, took := ask(t.Context(), "50", mark)
+		if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `{"mark":"`+mark+`"}` || took > 2*time.Second {
+			t.Errorf("at the limit with mark %q: %d %s after %v", mark, rec.Code, rec.Body, took)
+		}
+	}
+	gone, leave := context.WithCancel(t.Context())
+	time.AfterFunc(50*time.Millisecond, leave)
+	if _, took := ask(gone, "20000", ""); took > 2*time.Second {
+		t.Errorf("the client left, and the request took %v more", took)
+	}
+	for range activityHoldsMost - 4 {
+		ask(t.Context(), "1", "")
+	}
+	time.AfterFunc(50*time.Millisecond, a.holds.close)
+	if rec, took := ask(t.Context(), "20000", ""); rec.Code != http.StatusServiceUnavailable || took > 2*time.Second {
+		t.Errorf("at the server's stop: %d after %v", rec.Code, took)
+	}
+	waitHolds(t, a, activityHoldsMost)
+	if rec, _ := ask(t.Context(), "1", ""); rec.Code != http.StatusTooManyRequests {
+		t.Errorf("one read too many: %d %s", rec.Code, rec.Body)
+	}
+	close(m.gate)
+	waitHolds(t, a, 0)
+	a.holds = newActivityHolds()
+	if rec, _ := ask(t.Context(), "5000", ""); rec.Code != http.StatusOK || holdMarkOf(t, rec) == "" {
+		t.Errorf("once it answers: %d %s", rec.Code, rec.Body)
 	}
 }
