@@ -34,6 +34,8 @@ type gateReport struct {
 	Waiting  []gateStatusEntry  `json:"waiting"`
 	Watcher  *gateStatusWatcher `json:"watcher"`
 	Warnings []string           `json:"warnings"`
+	// Caches is there with --caches only.
+	Caches *[]gateCacheRow `json:"caches,omitempty"`
 }
 
 // gateStatusVolume is a filesystem. Total and Free are null when it could not
@@ -77,6 +79,7 @@ func (c *cli) cmdGateStatus(args []string) error {
 	fs := c.newFlagSet("gate status")
 	asJSON := fs.Bool("json", false, "print JSON")
 	fresh := fs.Bool("fresh", false, "measure now")
+	caches := fs.Bool("caches", false, "measure the caches of build tools too")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return flagErr(err)
@@ -91,6 +94,10 @@ func (c *cli) cmdGateStatus(args []string) error {
 		return fmt.Errorf("cannot read this directory: %w", err)
 	}
 	s := c.gateStatus(ctx, machineLooks, dir, *fresh)
+	if *caches {
+		rows := cacheRows(c.findCaches(gateCaches))
+		s.Caches = &rows
+	}
 	if *asJSON {
 		return c.printGateJSON(s)
 	}
@@ -161,6 +168,9 @@ func (c *cli) gateStatus(ctx context.Context, looks *gateLooks, dir string, fres
 	res := judgeGate(s.gateReading, vols.there, set.cfg).forNext(len(s.Running) > 0)
 	s.Verdict, s.Reasons = res.Verdict, append(s.Reasons, res.Reasons...)
 	s.Slots.Limit = set.cfg.Slots
+	if s.Slots.Used != nil && *s.Slots.Used == gateMaxSlots {
+		s.Slots.Used = &s.Slots.Limit // a cache is being cleaned: it holds them all
+	}
 	if w, _ := gateTry(ctx, looks, "the server's state directory", func() (string, error) { return c.otherGateDir(), nil }); w != "" {
 		warn(w)
 	}
@@ -422,6 +432,14 @@ func (c *cli) printGateStatus(s gateReport, now time.Time) {
 			note = " (with pipes and the network)"
 		}
 		row("Program", "%s (PID %d): read %s/s, write %s/s%s%s", p.Name, p.PID, gateBytesText(p.ReadBps), gateBytesText(p.WriteBps), note, gateWhose(p.Worktree, p.Agent))
+	}
+	if s.Caches != nil {
+		for _, r := range *s.Caches {
+			row("Cache", "%s", cacheLine(r))
+		}
+		if len(*s.Caches) == 0 {
+			row("Cache", "none found")
+		}
 	}
 	from := "now, by this command"
 	if s.Measured == "watcher" {

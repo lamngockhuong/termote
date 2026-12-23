@@ -333,11 +333,11 @@ func (g *gateRun) measure(maxAge time.Duration) error {
 func (g *gateRun) checkSpace(r gateReading) error {
 	g.judged = judgeGate(r, g.volumes(g.signals.ctx), g.set.cfg)
 	if full := g.judged.space(true); len(full) > 0 {
-		return &exitError{code: gateExitNotRun, msg: fmt.Sprintf("The command did not run: %s. Free some space first.", gateReasonText(full[0]))}
+		return &exitError{code: gateExitNotRun, msg: fmt.Sprintf("The command did not run: %s. Free some space first (termote gate caches shows what build caches take).", gateReasonText(full[0]))}
 	}
 	if low := g.judged.space(false); len(low) > 0 && !g.warned {
 		g.warned = true
-		g.c.gatef("Warning: %s.", gateReasonText(low[0]))
+		g.c.gatef("Warning: %s. What build caches take: termote gate caches.", gateReasonText(low[0]))
 	}
 	return nil
 }

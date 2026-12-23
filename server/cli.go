@@ -583,10 +583,14 @@ Commands:
                        [--max-wait <10m>] [--run-anyway] [--low-priority[=auto|on|off]]
                        [--pause-on-hold] [--max-pause <5m>] [--min-free <10GB>] [--label <name>]
   gate status          How loaded the machine is, the slots, the commands that run and wait, and
-                       the programs that read and write most [--fresh] (measure now) [--json]
+                       the programs that read and write most [--fresh] (measure now)
+                       [--caches] (and what build caches take) [--json]
   gate watch           Measure the machine for every gate; the server does it while one is used
                        [--interval <5s>] [--detach] [--notify] (desktop notifications)
                        [--idle-exit <30m>] (0: never) [--stop]
+  gate caches          What the caches of build tools and package managers take, and the command
+                       that cleans each [--json]; caches clean [<name>...] asks for each one,
+                       in a terminal only, and has its own tool clean it
   gate config <cmd>    Its settings: list, get <key>, set <key> <value>, unset <key>
                        [--project] (this repository's .termote/gate.json) [--json]
   debug profile <kind> The running server's Go profile (cpu, heap, goroutine, allocs) into a file

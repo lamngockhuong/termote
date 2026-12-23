@@ -223,6 +223,50 @@ func (t *gateTicket) ahead(n int) bool {
 	return false
 }
 
+// errGateInUse means a command runs through the gate, or is about to.
+var errGateInUse = errors.New("a command is running through termote gate")
+
+// takeAll holds every slot, so no command gets one until free is called;
+// errGateInUse when one is taken. Until then the queue shows name as running. A
+// gate told to run anyway still does once its wait is over.
+func (d gateDir) takeAll(name, worktree, agent string) (free func(), err error) {
+	now := time.Now()
+	t, err := d.newTicket(gateEntry{Version: gateEntryVersion, ID: newGateID(), Name: name, Worktree: worktree, Agent: agent,
+		State: gateWaitLoad, PID: os.Getpid(), Created: now}, new(sync.Mutex))
+	if err != nil {
+		return nil, err
+	}
+	var held []*os.File
+	free = func() {
+		for _, f := range held {
+			closeGateLock(f)
+		}
+		t.close()
+	}
+	err = d.admitted(t.critical, func() error {
+		if len(t.others()) > 0 { // one without a slot too
+			return errGateInUse
+		}
+		for n := range gateMaxSlots {
+			f, err := tryStateLock(d.slotLock(n))
+			if errors.Is(err, errStateLockTimeout) {
+				return errGateInUse
+			}
+			if err != nil {
+				return err
+			}
+			held = append(held, f)
+		}
+		t.update(func(e *gateEntry) { e.State, e.Started = gateRunning, now })
+		return nil
+	})
+	if err != nil {
+		free()
+		return nil, err
+	}
+	return free, nil
+}
+
 func (t *gateTicket) behind(e gateEntry) bool {
 	if e.Queued.Equal(t.entry.Queued) {
 		return e.ID < t.entry.ID

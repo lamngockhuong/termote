@@ -250,3 +250,17 @@ func TestGateProcessPauseRefused(t *testing.T) {
 		return n == 2
 	})
 }
+
+// cmd.exe would start a batch file in the Windows directory instead of a
+// network one: the tool is then not asked, and so not run.
+func TestCacheToolFromNetworkHome(t *testing.T) {
+	x := newCacheTest(t)
+	x.tool(x.bin, "go", map[string]string{"env GOCACHE": x.dir})
+	x.c.home = `\\localhost\none`
+	if r := x.row("go-build"); r.CanClean || !strings.Contains(r.Why, "did not answer") {
+		t.Errorf("row = %+v", r)
+	}
+	if l := x.calls("go"); len(l) != 0 {
+		t.Errorf("it ran: %q", l)
+	}
+}

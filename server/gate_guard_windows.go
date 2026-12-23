@@ -45,23 +45,36 @@ type jobChild struct {
 // gateCmd builds the process: a batch file goes through cmd.exe.
 func gateCmd(s gateSpec) (*exec.Cmd, error) {
 	cmd := &exec.Cmd{Path: s.path, Args: s.argv, Env: s.vars, Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr, SysProcAttr: &syscall.SysProcAttr{}}
-	if !isBatchFile(s.path) {
-		return cmd, nil
-	}
-	if dir, err := os.Getwd(); err != nil || strings.HasPrefix(dir, `\\`) {
-		// cmd.exe would run it in the Windows directory instead.
-		return nil, errors.New("cmd.exe cannot run a .cmd or .bat file from a network (UNC) directory")
-	}
-	line, err := batchLine(s.path, s.argv[1:])
+	dir, err := os.Getwd()
 	if err != nil {
+		dir = `\\` // not known: no batch file is run in it
+	}
+	if err := throughCmd(cmd, dir); err != nil {
 		return nil, err
 	}
-	dir, err := windows.GetSystemDirectory()
-	if err != nil {
-		return nil, err
-	}
-	cmd.Path, cmd.SysProcAttr.CmdLine = filepath.Join(dir, "cmd.exe"), line
 	return cmd, nil
+}
+
+// throughCmd has cmd, to be started in dir, run through cmd.exe when its
+// program is a batch file.
+func throughCmd(cmd *exec.Cmd, dir string) error {
+	if !isBatchFile(cmd.Path) {
+		return nil
+	}
+	if strings.HasPrefix(dir, `\\`) {
+		// cmd.exe would run it in the Windows directory instead.
+		return errors.New("cmd.exe cannot run a .cmd or .bat file from a network (UNC) directory")
+	}
+	line, err := batchLine(cmd.Path, cmd.Args[1:])
+	if err != nil {
+		return err
+	}
+	system, err := windows.GetSystemDirectory()
+	if err != nil {
+		return err
+	}
+	cmd.Path, cmd.SysProcAttr.CmdLine = filepath.Join(system, "cmd.exe"), line
+	return nil
 }
 
 func startGateChild(s gateSpec) (gateChild, error) {

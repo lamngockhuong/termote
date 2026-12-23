@@ -1,0 +1,295 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+)
+
+// gateCacheRow is one cache as `gate caches` prints it.
+type gateCacheRow struct {
+	Name string `json:"name"`
+	// Path is the folder, or the address of a container engine.
+	Path string `json:"path"`
+	// Size is null when it is not known. AtLeast: not all was measured.
+	Size    *uint64 `json:"size"`
+	AtLeast bool    `json:"atLeast"`
+	// Command cleans it; empty for one Termote only measures.
+	Command string `json:"command"`
+	// CanClean: `gate caches clean` offers it. Why says why not.
+	CanClean bool   `json:"canClean"`
+	Why      string `json:"why,omitempty"`
+	Note     string `json:"note,omitempty"`
+}
+
+func cacheRow(f foundCache) gateCacheRow {
+	r := gateCacheRow{Name: f.name, Path: f.place(), Command: f.command(), CanClean: f.can, Why: f.why, Note: f.note, AtLeast: f.size.atLeast}
+	if f.sized {
+		r.Size = &f.size.bytes
+	}
+	return r
+}
+
+func cacheRows(list []foundCache) []gateCacheRow {
+	out := []gateCacheRow{}
+	for _, f := range list {
+		out = append(out, cacheRow(f))
+	}
+	return out
+}
+
+func (r gateCacheRow) sizeText() string {
+	switch {
+	case r.Size == nil:
+		return "size not known"
+	case r.AtLeast:
+		return "at least " + gateSize(*r.Size).String()
+	}
+	return gateSize(*r.Size).String()
+}
+
+// cacheLine is a row in one line.
+func cacheLine(r gateCacheRow) string {
+	text := fmt.Sprintf("%-10s  %-16s", r.Name, r.sizeText())
+	if r.Path != "" {
+		text += "  " + r.Path
+	}
+	if r.Command != "" {
+		text += "  (" + r.Command + ")"
+	}
+	return plainText(strings.TrimRight(text, " "))
+}
+
+// cmdGateCaches shows the caches, or cleans the ones the user agrees to.
+func (c *cli) cmdGateCaches(args []string) error {
+	fs := c.newFlagSet("gate caches")
+	asJSON := fs.Bool("json", false, "print JSON")
+	pos, err := parseArgs(fs, args)
+	if err != nil {
+		return flagErr(err)
+	}
+	if len(pos) > 0 && pos[0] == "clean" && !*asJSON {
+		return c.cleanCaches(pos[1:])
+	}
+	if len(pos) > 0 {
+		return usageError("%s", gateUsage)
+	}
+	found := c.findCaches(gateCaches)
+	rows := cacheRows(found)
+	if *asJSON {
+		return c.printGateJSON(map[string]any{"caches": rows})
+	}
+	if len(rows) == 0 {
+		c.infof("No cache of a known tool was found")
+		return nil
+	}
+	can := false
+	for _, r := range rows {
+		fmt.Fprintln(c.out, cacheLine(r))
+		if r.Why != "" {
+			fmt.Fprintf(c.out, "%12s%s\n", "", plainText(r.Why))
+		}
+		can = can || r.CanClean
+	}
+	if can {
+		c.infof("To clean them, one question for each: termote gate caches clean [<name>...]")
+	}
+	return nil
+}
+
+// cleanCaches asks about each cache of names, or about every one that can be
+// cleaned, and has its tool clean it at once.
+func (c *cli) cleanCaches(names []string) error {
+	list := []gateCache{}
+	for _, n := range names {
+		g, ok := gateCacheNamed(n)
+		if !ok {
+			var known []string
+			for _, g := range gateCaches {
+				known = append(known, g.name)
+			}
+			return usageError("%s is not a cache Termote knows: %s", plainText(n), strings.Join(known, ", "))
+		}
+		if !slices.ContainsFunc(list, func(x gateCache) bool { return x.name == n }) {
+			list = append(list, g)
+		}
+	}
+	if len(list) == 0 {
+		list = gateCaches
+	}
+	// Whoever answers must see the question. There is no option instead: an
+	// agent has the user run it.
+	if !c.interactive || !c.outTTY {
+		for _, f := range c.findCaches(list) {
+			if r := cacheRow(f); r.CanClean {
+				fmt.Fprintln(c.out, cacheLine(r))
+			}
+		}
+		return usageError("cleaning asks before each cache, so it needs a terminal; nothing was cleaned. Run it yourself in one, or the command shown beside a cache")
+	}
+	if err := c.gateFree(); err != nil {
+		return err
+	}
+	c.infof("Measuring the caches...")
+	found := c.findCaches(list)
+	failed, asked := false, false
+	for _, n := range names {
+		if !slices.ContainsFunc(found, func(f foundCache) bool { return f.name == n }) {
+			c.infof("%s: nothing to clean", n)
+		}
+	}
+	for _, f := range found {
+		if !f.can {
+			if len(names) > 0 {
+				failed = true
+				c.warnf("%s is not cleaned here: %s", f.name, plainText(f.why))
+				if cmd := f.command(); cmd != "" {
+					fmt.Fprintf(c.out, "  Its command: %s\n", cmd)
+				}
+			}
+			continue
+		}
+		asked = true
+		yes, err := c.askClean(f)
+		if err != nil {
+			fmt.Fprintln(c.out)
+			return errors.New("no answer: nothing more is cleaned")
+		}
+		if !yes {
+			continue
+		}
+		if err := c.cleanCache(f); err != nil {
+			failed = true
+			c.warnf("%s: %s", f.name, plainText(err.Error()))
+		}
+	}
+	if failed {
+		return &exitError{code: 1}
+	}
+	if !asked {
+		c.infof("Nothing to clean")
+	}
+	return nil
+}
+
+// askClean shows what would run on what, and asks. An answer cut short is an
+// error, whatever it began with.
+func (c *cli) askClean(f foundCache) (bool, error) {
+	r := cacheRow(f)
+	fmt.Fprintf(c.out, "\n%s: %s\n", r.Name, r.sizeText())
+	line := func(name, text string) {
+		if text != "" {
+			fmt.Fprintf(c.out, "  %-9s%s\n", name, plainText(text))
+		}
+	}
+	where := "Folder"
+	if f.target.engine != "" {
+		where = "Engine"
+	}
+	line(where, r.Path)
+	line("Program", f.exe)
+	line("Command", r.Command)
+	line("Note", f.note)
+	dropTyped(os.Stdin) // typed before this question was there: not its answer
+	fmt.Fprint(c.out, "Run it? [y/N]: ")
+	answer, err := c.in.ReadString('\n')
+	if err != nil {
+		return false, err
+	}
+	answer = strings.ToLower(strings.TrimSpace(answer))
+	return answer == "y" || answer == "yes", nil
+}
+
+var errCleanWhileUsed = errors.New("a command is running through termote gate, and cleaning a cache can break it; try again when it has ended")
+
+// gateFree refuses while a command runs through the gate.
+func (c *cli) gateFree() error {
+	free, err := c.holdGate()
+	if err == nil {
+		free()
+	}
+	return err
+}
+
+// holdGate keeps new commands from starting through the gate.
+func (c *cli) holdGate() (free func(), err error) {
+	d, err := c.makeGateDir()
+	if err != nil {
+		return nil, fmt.Errorf("cannot use %s: %w", c.gateDir(), err)
+	}
+	dir, _ := os.Getwd()
+	free, err = d.takeAll("cache cleanup", gateWorktree(dir), gateAgent(c.getenv))
+	if errors.Is(err, errGateInUse) {
+		return nil, errCleanWhileUsed
+	}
+	return free, err
+}
+
+// cleanCache runs the command the user agreed to, if it would still do what
+// the question said.
+func (c *cli) cleanCache(f foundCache) error {
+	free, err := c.holdGate()
+	if err != nil {
+		return err
+	}
+	defer free()
+	// Measured first: between the last look at the place and the command
+	// there must be nothing slow.
+	before, spaceBefore := c.cleanedSize(f), cacheVolumeFree(f)
+	ctx, cancel := context.WithTimeout(context.Background(), gateCacheWait)
+	now, _ := c.locateCache(ctx, f.gateCache)
+	cancel()
+	if !now.can || now.exe != f.exe || now.stamp != f.stamp || !now.target.same(f.target) {
+		return errors.New("its program or its place is no longer what the question said; nothing was run")
+	}
+	cmd := cacheCommand(context.Background(), f.exe, f.clean, c.home)
+	cmd.Env = append(c.cacheEnv(nil), f.target.vars...)
+	cmd.Stdout, cmd.Stderr = c.out, c.errOut // no input: the question was asked
+	failed := cmd.Run()
+	after, spaceAfter := c.cleanedSize(f), cacheVolumeFree(f)
+	freed := func(before, after uint64) string {
+		return "about " + gateSize(max(before, after)-after).String()
+	}
+	switch {
+	case before != nil && after != nil:
+		c.infof("%s: %s freed", f.name, freed(*before, *after))
+	case spaceBefore != nil && spaceAfter != nil:
+		// Too large to measure whole: other programs count in this one.
+		c.infof("%s: the disk has %s more free space", f.name, freed(*spaceAfter, *spaceBefore))
+	default:
+		c.infof("%s: how much was freed is not known", f.name)
+	}
+	if failed != nil {
+		return fmt.Errorf("%s ended with an error (%v)", f.command(), failed)
+	}
+	return nil
+}
+
+// cleanedSize is what deleting everything the command may touch would free,
+// nil when that is not known in full.
+func (c *cli) cleanedSize(f foundCache) *uint64 {
+	ctx, cancel := context.WithTimeout(context.Background(), gateCacheWait)
+	defer cancel()
+	f.target.dirs = append(slices.Clone(f.target.dirs), f.target.also...)
+	size, err := c.cacheSizeOf(ctx, f)
+	if err != nil || size.atLeast {
+		return nil
+	}
+	return &size.sole
+}
+
+// cacheVolumeFree is the free space where the cache is.
+func cacheVolumeFree(f foundCache) *uint64 {
+	if f.target.engine != "" {
+		return nil
+	}
+	for _, dir := range f.target.dirs {
+		if d, err := diskStatsOf(dir, ""); err == nil {
+			return &d.Free
+		}
+	}
+	return nil
+}
