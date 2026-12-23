@@ -1211,7 +1211,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     locked, and only then; no PID is trusted for it, and none read from a file is ever signalled
   - The guard and the Job Object signal or suspend only processes under the command, found in the
     system's own process list by parentage, and continue only the ones they stopped (PID and start
-    time). A command that ended by itself has nothing killed: a daemon it left goes on
+    time). A command that ended by itself has nothing killed: a daemon it left goes on, also when the command
+    was killed during a pause
   - Lock and pipe descriptors are close-on-exec before the command starts: it can neither hold a slot
     nor give the guard orders
   - `TERMOTE_GATE_ENTRY` only makes an inner gate skip the wait when it names a live record that runs a

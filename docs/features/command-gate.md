@@ -91,6 +91,10 @@ starts until enough have ended. The number is read again at each try, so every w
 - The command shares the gate's terminal, input and output. Ctrl-C reaches it once, whether its input is the
   terminal or a file; a signal sent to the gate alone is passed on
   (`server/gate_run.go#gateInterrupts.forward`, `server/gate_signal_unix.go#fromTerminal`).
+- Files the caller opened for the command (make's job server, `3<file`) keep their numbers on Linux and macOS
+  (`server/gate_guard_unix.go#inheritFiles`).
+- Ctrl-Z stops the gate as it stops the command. Where no shell could continue it, as in a terminal that runs
+  only this command, both go on (`server/gate_guard_unix.go#orphanedGroup`).
 - On Linux and macOS a guard process stands between the gate and the command and shares the slot. When the
   gate is killed, even with `kill -9`, the guard ends every process of the command and only then frees the slot
   (`server/gate_guard_unix.go#guardCommand`, `#endTree`). On Windows a Job Object does it
@@ -106,7 +110,8 @@ starts until enough have ended. The number is read again at each try, so every w
 
 With `pauseOnHold` a running command is stopped when memory, the disk or their stall shares are past `hold` in
 two looks 30 s apart, never for the CPU. It goes on when that is over, when a signal arrives, or after
-`maxPause`, and is then left alone for as long again. One command on the machine is paused at a time
+`maxPause`, and is then left alone for as long again. A pause that fails is tried again after
+`maxPause`. One command on the machine is paused at a time
 (`server/gate_run.go#gateRun.pauseLoop`). A paused command keeps its memory and its slot.
 
 ## States
@@ -123,11 +128,11 @@ The state of a record (`server/gate_entry.go#gateWaitLoad`):
 
 ## Permissions
 
-| Who                          | May                                                      | May not                                                                           |
-| ---------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| The machine's user           | Run commands, change their settings and a project's      | -                                                                                 |
-| A repository's settings file | Make its own commands wait more carefully, within limits | Set `slots` or `runAnyway`, or loosen a value (`server/gate_config.go#gateLevel`) |
-| A browser or a paired device | -                                                        | Anything: no route reaches the gate                                               |
+| Who                          | May                                                      | May not                                                                                                                                 |
+| ---------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| The machine's user           | Run commands, change their settings and a project's      | -                                                                                                                                       |
+| A repository's settings file | Make its own commands wait more carefully, within limits | Set `slots` or `runAnyway`, or loosen a value (`server/gate_config.go#gateLevel`); its `maxWait` does not count while `runAnyway` is on |
+| A browser or a paired device | -                                                        | Anything: no route reaches the gate                                                                                                     |
 
 ## Validation and messages
 
@@ -144,7 +149,8 @@ Everything the gate says goes to stderr, after `[gate]`; stdout is the command's
 A waiting gate says why, for how long, and which commands hold the slots or, on Linux, which program writes
 most to a busy disk (`server/gate_run.go#gateRun.slotReason`, `#gateRun.loadReason`). It names commands by the
 label Termote makes: the program and a known first word, never an argument, since that may be a password
-(`server/gate_label.go#gateAutoLabel`).
+(`server/gate_label.go#gateAutoLabel`). A program whose name is not one short word is "a command"
+(`server/gate_run.go#gateToldName`).
 
 A damaged settings file or value is ignored with one line saying which; the command still runs. A wrong flag
 is refused.
@@ -182,6 +188,7 @@ only: with a number of its own, each command would follow another limit.
   a program that reads it otherwise may split it differently.
 - A script without a `#!` line gives 126; a shell would have run it itself.
 - A low disk priority can hold a command's writes for a long time while something else keeps the disk busy.
+- A filesystem over several disks (btrfs) counts by its first one.
 - The program that writes most to a busy disk is named on Linux only.
 
 ## Open questions
