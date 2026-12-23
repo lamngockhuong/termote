@@ -272,11 +272,17 @@ func (a *agentAPI) readOverview(only string) overviewRead {
 		usage       *overviewSessionUsage
 		usageFailed bool
 		background  string
-		waiting     *overviewWaiting
-		viewWaiting *overviewWaiting
+	}
+	type dialog struct {
+		i          int
+		full, view *overviewWaiting
 	}
 	results := make(chan result, len(panes))
+	dialogs := make(chan dialog, len(panes))
 	sem := make(chan struct{}, overviewParallel)
+	// The dialogs are read beside the transcripts, with turns of their own,
+	// so a slow capture never holds up a transcript or loses one read.
+	dialogSem := make(chan struct{}, overviewParallel)
 	ids := make([]string, len(panes))
 	for i := range panes {
 		ids[i] = panes[i].PaneID
@@ -295,10 +301,22 @@ func (a *agentAPI) readOverview(only string) overviewRead {
 			if panes[i].working {
 				res.background = a.paneBackground(panes[i].PaneID)
 			}
-			if panes[i].blocked {
-				res.waiting, res.viewWaiting = a.paneWaiting(panes[i].PaneID)
-			}
 			results <- res
+		}()
+	}
+	left := len(panes)
+	for i := range panes {
+		if !panes[i].blocked {
+			continue
+		}
+		left++
+		go func() {
+			dialogSem <- struct{}{}
+			defer func() { <-dialogSem }()
+			share(panes[i].PaneID)
+			d := dialog{i: i}
+			d.full, d.view = a.paneWaiting(panes[i].PaneID)
+			dialogs <- d
 		}()
 	}
 	deadline := time.NewTimer(overviewBudget)
@@ -306,13 +324,14 @@ func (a *agentAPI) readOverview(only string) overviewRead {
 	done := make([]bool, len(panes))
 	// By pane, so the accounts keep the panes' order whatever read ends first.
 	limits := make([]*codexLimits, len(panes))
-	for left := len(panes); left > 0; left-- {
+	for ; left > 0; left-- {
 		select {
+		case d := <-dialogs:
+			panes[d.i].Waiting, panes[d.i].viewWaiting = d.full, d.view
 		case r := <-results:
 			done[r.i] = true
 			p := &panes[r.i]
 			p.Background = r.background
-			p.Waiting, p.viewWaiting = r.waiting, r.viewWaiting
 			switch {
 			case r.err == nil:
 				p.LastText, p.LastTS, p.Usage, p.Cursor = r.sum.lastText, r.sum.lastTS, r.sum.usage, r.sum.cursor

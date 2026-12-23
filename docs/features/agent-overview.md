@@ -92,7 +92,8 @@ job ledger ([orchestrator-jobs](orchestrator-jobs.md)) and the orchestrators' qu
   (`server/agent_waiting.go#waitingOf`, `pwa/src/components/agent-card.tsx#WaitingFor`). It is read as
   the dialog's own card is, only for a pane the snapshot shows blocked, cut to 200 characters
   (`server/agent_waiting.go#waitingTextMax`). The command or file is left out when the dialog may not
-  show the whole of it. When no dialog can be read, the card shows the kind the agent reported, if any
+  show the whole of it. A screen slow to read never holds up the transcripts
+  (`server/agent_overview.go#agentAPI.readOverview`). When no dialog can be read in time, the card shows the kind the agent reported, if any
   (`pwa/src/components/agent-report.tsx#AgentReport`).
 - The job the agent works on, when an orchestrator gave it one
   (`pwa/src/components/overview-screen.tsx#jobByPane`).

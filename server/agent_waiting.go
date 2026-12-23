@@ -87,7 +87,7 @@ func (a *agentAPI) openDialog(paneID string) (*AgentPrompt, string) {
 func waitingOf(p AgentPrompt, screen string) *overviewWaiting {
 	w := &overviewWaiting{Kind: "other"}
 	switch {
-	case p.Kind == "permission", codexApprovalTitles[p.Title]:
+	case p.Kind == "permission", p.opencodeID == "" && codexApprovalTitles[p.Title]:
 		w.Kind = "permission"
 		w.Tool, w.Text = waitingTool(p, screen)
 	case p.Kind == "trust":
@@ -98,8 +98,11 @@ func waitingOf(p AgentPrompt, screen string) *overviewWaiting {
 		w.Text = p.Body
 		// A menu's title is what it asks; a question's is a short header
 		// over the question itself, when it has one.
-		if p.menu || strings.TrimSpace(w.Text) == "" {
+		switch {
+		case p.menu, strings.TrimSpace(w.Text) == "":
 			w.Text = p.Title
+		case p.titleAsks:
+			w.Text = p.Title + " " + p.Body
 		}
 		if w.Text == "" && len(p.Fields) > 0 {
 			w.Text = p.Fields[0].Title

@@ -150,7 +150,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   to act, is `requireWriteRole`.
   For a pane the snapshot shows `blocked`, it reads the open dialog the same way (`paneWaiting`,
   `server/agent_waiting.go`: the capture cache, OpenCode's pending requests, or the question held for
-  Claude Code's hook) and sends `waiting`: a kind, the tool, and one line of at most 200 runes (the
+  Claude Code's hook), 4 at a time beside the transcripts and within the same 3 s, and sends `waiting`: a kind, the tool, and one line of at most 200 runes (the
   command, the file, the question or the folder to trust). It issues no promptId, records nothing and
   answers nothing. A view-only client's is made from `viewCard`, so it holds the tool or the question's
   title and never the command, the file or the folder; `handleOverview` picks it by role, as both come

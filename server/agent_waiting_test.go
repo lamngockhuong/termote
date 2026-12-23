@@ -5,8 +5,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func waitingFixture(t *testing.T, agent, file string) (full, view *overviewWaiting) {
@@ -72,12 +74,68 @@ func TestWaitingOfCards(t *testing.T) {
 			overviewWaiting{"permission", "Bash", ""}},
 		"codex command off the screen": {AgentPrompt{Kind: "unsupported", Title: codexRunTitle},
 			overviewWaiting{"permission", "Shell", ""}},
+		// Only Codex's own dialogs are known by their titles.
+		"opencode form titled as a codex approval": {AgentPrompt{Kind: "form", Title: codexRunTitle, opencodeID: "frm_1"},
+			overviewWaiting{"question", "", codexRunTitle}},
+		"opencode form not shown, titled as a codex approval": {AgentPrompt{Kind: "unsupported", Title: codexRunTitle, opencodeID: "frm_1"},
+			overviewWaiting{"other", "", codexRunTitle}},
 		"form without a title": {AgentPrompt{Kind: "form", Fields: []PromptField{{Title: "Region"}}},
 			overviewWaiting{"question", "", "Region"}},
 	} {
 		if got := *waitingOf(tt.p, ""); got != tt.want {
 			t.Errorf("%s = %+v, want %+v", name, got, tt.want)
 		}
+	}
+}
+
+// A question under a tab row that wraps is named from its first row on.
+func TestWaitingOfWrappedQuestion(t *testing.T) {
+	b, err := os.ReadFile("testdata/claude/screens/2.1.339-hc-ask-wizard-quoted.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := readAgentScreen("claude", string(b)).prompt
+	if p == nil || p.Body == "" {
+		t.Fatalf("not a wrapped question: %+v", p)
+	}
+	full := waitingOf(*p, string(b))
+	if want := waitingLine(p.Title + " " + p.Body); full.Kind != "question" || full.Text != want {
+		t.Errorf("full = %+v, want %q", full, want)
+	}
+	if !strings.HasPrefix(full.Text, "`machine update`") {
+		t.Errorf("the first row is missing: %q", full.Text)
+	}
+}
+
+// slowCapture is a pane whose screen is not read before release is closed.
+type slowCapture struct {
+	*fakeWriter
+	release chan struct{}
+}
+
+func (s slowCapture) Capture(ctx context.Context, target string) (string, error) {
+	<-s.release
+	return s.fakeWriter.Capture(ctx, target)
+}
+
+// A screen slow to read costs the card what it waits for, never the summary
+// of the transcript.
+func TestOverviewSlowDialog(t *testing.T) {
+	defer func(d time.Duration) { overviewBudget = d }(overviewBudget)
+	overviewBudget = 300 * time.Millisecond
+	f := newFakeWriter()
+	f.session.Status = "blocked"
+	f.screen = fixtureScreen(t, "2.1.286-permission-bash")
+	f.snap = agentPanes(1)
+	f.snap.Groups[0].Tabs[0].Panes[0].Agent.Status = "blocked"
+	slow := slowCapture{f, make(chan struct{})}
+	defer close(slow.release)
+	mux := http.NewServeMux()
+	registerMuxRoutes(mux, slow, newStreamTokenStore(), nil, nil)
+	serve(mux, httptest.NewRequest(http.MethodGet, "/api/mux/snapshot", nil))
+	res := getOverview(t, mux, false)
+	if len(res.Panes) != 1 || slices.Contains(res.Panes[0].Unavailable, "transcript") || res.Panes[0].Waiting != nil {
+		t.Errorf("panes = %+v", res.Panes)
 	}
 }
 
