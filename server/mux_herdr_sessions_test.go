@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -206,26 +207,25 @@ func TestTTLCacheDoAtJoinedLookupPastTTL(t *testing.T) {
 		want int
 	}{"past ttl": {2 * time.Hour, 2}, "within ttl": {time.Minute, 1}} {
 		t.Run(name, func(t *testing.T) {
-			c := newTTLCache[int](time.Hour)
-			running, release := make(chan struct{}), make(chan struct{})
-			go c.doAt("k", func() (int, time.Time, error) {
-				close(running)
-				<-release
-				return 1, time.Now().Add(-tc.ago), nil
+			synctest.Test(t, func(t *testing.T) {
+				c := newTTLCache[int](time.Hour)
+				release, got := make(chan struct{}), make(chan int, 1)
+				go c.doAt("k", func() (int, time.Time, error) {
+					<-release
+					return 1, time.Now().Add(-tc.ago), nil
+				})
+				synctest.Wait()
+				go func() {
+					v, _ := c.do("k", func() (int, error) { return 2, nil })
+					got <- v
+				}()
+				// The second caller waits for the first one's lookup.
+				synctest.Wait()
+				close(release)
+				if v := <-got; v != tc.want {
+					t.Errorf("the joined caller got %d, want %d", v, tc.want)
+				}
 			})
-			<-running
-			got := make(chan int)
-			go func() {
-				v, _ := c.do("k", func() (int, error) { return 2, nil })
-				got <- v
-			}()
-			// Lets the second caller join; late, it finds the entry done
-			// and must answer the same.
-			time.Sleep(20 * time.Millisecond)
-			close(release)
-			if v := <-got; v != tc.want {
-				t.Errorf("the joined caller got %d, want %d", v, tc.want)
-			}
 		})
 	}
 }
