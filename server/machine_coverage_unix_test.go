@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"io"
 )
 
 // serveSocketJSON answers every request on the local socket for port in dir
@@ -358,5 +359,27 @@ func TestMachineDisableTellsServer(t *testing.T) {
 		if len(*paths) != 2 {
 			t.Errorf("%d: requests %v", status, *paths)
 		}
+	}
+}
+
+// A server that runs with its socket out of reach is not taken for a stopped
+// one: the setting is saved, and disable fails.
+func TestMachineDisableSocketUnreachable(t *testing.T) {
+	tc, _ := socketCLI(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, `{"version":"9.9.9"}`) }))
+	port := srv.Listener.Addr().(*net.TCPAddr).Port
+	tc.saveConfig(savedConfig{Port: port, PasswordHash: testHash("secret")})
+	saveMachines(tc.machinesFile(), []machineRecord{testMachine("0123456789abcdef", "Box", "box")})
+	err := tc.cmdMachine([]string{"disable", "Box"})
+	if err == nil || !strings.Contains(err.Error(), "could not be reached") {
+		t.Errorf("socket out of reach: %v", err)
+	}
+	if l, err := storedMachines(tc.machinesFile()); err != nil || len(l) != 1 || !l[0].Disabled {
+		t.Errorf("stored %+v %v", l, err)
+	}
+	// Stopped: the change waits for the next start.
+	srv.Close()
+	if err := tc.cmdMachine([]string{"disable", "Box"}); err != nil {
+		t.Errorf("stopped: %v", err)
 	}
 }

@@ -210,8 +210,10 @@ export function MachinesSection() {
 
   // A machine not online is tried again at once; its new status shows
   const retry = async (machine: string, name: string) => {
-    setWorking(true)
-    setNotice(null)
+    if (!closed.current) {
+      setWorking(true)
+      setNotice(null)
+    }
     let status = ''
     try {
       status = await retryMachine(machine)

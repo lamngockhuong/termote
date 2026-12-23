@@ -335,8 +335,8 @@ Part of the [security invariants](README.md): other Termote servers reached over
   (`TestMachineDisabledServer`, `TestMachineDisableEnableCLI`). Reloads run one at a time, each reading the store itself, so an older
   list is never published over a newer one and an enabled machine gets its link after the old one's ssh stopped; a
   poll of a retired link keeps and notifies nothing (`TestMachinePollRetired`). The store is changed under its
-  lock (`changeMachines`, `TestChangeMachinesConcurrent`). `disable` and `enable` fail when a running server refuses
-  or does not answer the reload, and take an id as an id only, never as a label
+  lock (`changeMachines`, `TestChangeMachinesConcurrent`). `disable` and `enable` fail when a running server refuses,
+  does not answer the reload or cannot be reached, and take an id as an id only, never as a label
 - **Machines list** (`server/machine_routes.go`): `GET /api/mux/machines` (same-site read, every role)
   → `{machines: [{id, label, status, version?, groups?}]}`, `version` an online machine's Termote release
   from its last connection's greeting (`versionRe` only; cleared when it goes offline, so a stale one never
