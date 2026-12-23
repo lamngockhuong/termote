@@ -164,7 +164,10 @@ page that shows all of it in [agent-overview.md](agent-overview.md).
 - Refused before anything is made: a prompt starting with `!`, and any prompt on Windows
   (`server/cli_agents.go#cli.agentsStart`).
 - `--job <id>` takes up a job that is `todo`, has no agent and waits on no other job; a job made
-  from an issue must start in its own workspace (`server/cli_agents.go#cli.agentsStart`).
+  from an issue must start in its own workspace (`server/cli_agents.go#cli.agentsStart`). When the user
+  approved the job's run, the server starts it as approved, in the approved mode, bypass included, and
+  `--workspace` and `--kind` can be left out; a job whose approval is missing, changed or used starts nothing
+  (`server/cli_agents_start_run.go#cli.approvedStart`), see [job-automation.md](job-automation.md).
 - Every start records a job; its title is `--title`, never the prompt
   (`server/cli_agents.go#cli.agentsStart`, `server/cli_agents_jobs.go#startRecord.defaultTitle`).
 
@@ -212,6 +215,8 @@ their states in [orchestrator-jobs.md](orchestrator-jobs.md).
 | Prompt starts with `!`             | `start`              | refused by the CLI before sending (`server/cli_agents.go#cli.agentsStart`)                        |
 | Input box holds a draft            | `send`               | `input_has_draft` (`server/cli_agents.go#agentsRefusal`)                                          |
 | Conversation changed               | `send`, `stop`       | `session_changed`; `send` retries once (`server/cli_agents.go#agentsRefusal`, `#cli.sendToAgent`) |
+| The start differs from the run     | `start --job`        | `run_mismatch` (`server/job_run_start.go#runMismatch`)                                            |
+| The run waits for the user         | `start --job`        | `run_unapproved`, `run_used` (`server/cli_agents_start_run.go#cli.approvedStart`)                 |
 | No grant covers a delegated answer | `answer --delegated` | exit 9 (`server/cli_agents.go#agentsExitNotDelegated`)                                            |
 | More than 32 panes                 | `wait`               | usage error (`server/cli_agents.go#cli.agentsWait`)                                               |
 | Unknown subcommand or bad flags    | every command        | usage error, exit 2 (`server/cli_agents.go#cli.agentsDispatch`)                                   |
@@ -231,6 +236,8 @@ their states in [orchestrator-jobs.md](orchestrator-jobs.md).
   (`server/cli_agents.go#cli.agentsPort`).
 - On psmux the pane the command runs in cannot be told, so `--mine`, `jobs --mine` and `job finish`
   refuse (`server/cli_agents_wait_mine.go#errWaitMineSelf`).
+- With `--machine`, `start --job` never uses the mode of an approved run
+  (`server/cli_agents_start_run.go#cli.approvedStart`).
 - A prompt cannot be handed to an agent at start on Windows
   (`server/cli_agents.go#cli.agentsStart`).
 

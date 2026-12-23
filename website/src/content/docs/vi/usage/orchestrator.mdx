@@ -266,6 +266,20 @@ cho bạn; bấm **Thử lại** trong việc để tiếp tục. Muốn dừng,
 `termote agents automation off` trên máy đó: Termote không nhận thêm việc nào để khởi động nữa, còn việc
 đang khởi động dở và agent đang chạy vẫn tiếp tục. Tự động chỉ chạy ở máy chủ native, không chạy trong container.
 
+Khi bạn đã duyệt, orchestrator cũng khởi động được việc đó, kể cả lúc Tự động đang tắt:
+
+```bash
+termote agents start --job <id>   # khởi động việc đã duyệt, đúng như bạn đã duyệt
+```
+
+Agent chạy ở chế độ bạn đã duyệt, kể cả bypass, và lệnh in ra chế độ đó. Lệnh không đổi được gì: prompt,
+agent, chế độ, workspace hay worktree khác với những gì bạn duyệt thì bị từ chối, việc còn chờ bạn duyệt
+cũng vậy. Với chế độ nới quyền của agent, mỗi lần duyệt chỉ dùng cho một lần khởi động, do Tự động hoặc
+orchestrator thực hiện; nếu lần đó thất bại sau khi agent đã hiện ra (chẳng hạn bạn đóng hộp thoại tin
+cậy), bạn duyệt lại để khởi động thêm lần nữa. Việc do lịch hay trigger tạo ở chế độ như vậy chỉ có đúng một lần khởi động. Agent khởi động theo cách này không
+được tiếp tục phiên khi đã thoát. Khi dùng `--machine`, orchestrator ở Termote khác không bao giờ khởi
+động việc ở chế độ đã duyệt.
+
 Với lần chạy có worktree, công tắc **Chạy lệnh kiểm tra của repository khi agent làm xong** (hoặc
 `--check`) cho Termote thử kết quả trước khi bạn xem. Repository cần có
 [lệnh kiểm tra](/vi/usage/sessions/); thẻ duyệt hiện đủ các lệnh này, bạn duyệt là duyệt cả chúng, và khi các

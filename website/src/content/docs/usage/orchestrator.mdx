@@ -267,6 +267,20 @@ you; **Try again** in the job resumes. To stop it, turn Automation off, or run
 `termote agents automation off` on that computer: Termote takes no more jobs to start; a start already under way and the agents already running go on.
 Automation runs on a native server only, not in a container.
 
+Your approval also lets an orchestrator start the job, with Automation off too:
+
+```bash
+termote agents start --job <id>   # starts the approved job exactly as you approved it
+```
+
+The agent starts in the mode you approved, bypass included, and the command prints that mode. It cannot
+change anything: a prompt, agent, mode, workspace or worktree that differs from what you approved is
+refused, and so is a job that still waits for your approval. For a mode that loosens the agent's permissions, each
+approval is good for one start, by Automation or by an orchestrator; when that start fails after the agent showed (you closed its trust
+dialog, for example), approve the job again to start it once more. A schedule's or a trigger's job in such a mode
+has that one start only. An agent started this way is not resumed when it exits. With `--machine`, an orchestrator on
+another Termote never starts a job in its approved mode.
+
 For a run with a worktree, **Run the repository's check once the agent is done** (or `--check`) has
 Termote test the work before you see it. It needs the repository's
 [check commands](/usage/sessions/), which the card then shows: approving covers them too, and once they
