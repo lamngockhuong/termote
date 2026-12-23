@@ -56,6 +56,8 @@ const DEFAULT_COL = 150
 const KEY_STEP = 16
 // Cells are measured again this long after the last change of width
 const DETECT_DELAY = 100
+// The height a cell is cut to, in em (index.css, .md-cell)
+const CLAMP_EM = 7.5
 // A click on these inside a cell does not open its row
 const INTERACTIVE = 'a, button, img, input, select, textarea, summary'
 
@@ -110,11 +112,20 @@ function clearWidths(table: HTMLTableElement, ths: HTMLTableCellElement[]) {
   for (const th of ths) th.style.width = ''
 }
 
-// The rows opened, closed; returned so they can be opened again
-function closeRows(table: HTMLTableElement): Element[] {
-  const rows = [...table.querySelectorAll('tr[data-open]')]
-  for (const row of rows) row.removeAttribute('data-open')
-  return rows
+function closeRows(table: HTMLTableElement) {
+  for (const row of table.querySelectorAll('tr[data-open]')) {
+    row.removeAttribute('data-open')
+  }
+}
+
+// Whether a cell's content is taller than the cell is cut to. An open row's
+// cells are not cut: compared with that height rather than closed to be
+// measured, which would shorten the page and move what is being read.
+function isCut(cell: HTMLElement): boolean {
+  const height = cell.closest('tr[data-open]')
+    ? CLAMP_EM * Number.parseFloat(getComputedStyle(cell).fontSize)
+    : cell.clientHeight
+  return cell.scrollHeight > height + 1
 }
 
 // The columns' widths and hidden cells of the table in ref, from prefs,
@@ -216,15 +227,12 @@ function useCellClamp(
     if (!clamping) return
     const table = ref.current as HTMLTableElement
     const detect = () => {
-      // An open row's cells are not cut: measured closed, then opened again
-      const open = closeRows(table)
       // Every height read before any is written: one layout, not one a cell
       const cells = [...table.querySelectorAll<HTMLElement>('[data-cell]')]
-      const over = cells.map((c) => c.scrollHeight > c.clientHeight + 1)
+      const over = cells.map(isCut)
       cells.forEach((c, i) => {
         c.toggleAttribute('data-clamped', over[i])
       })
-      for (const row of open) row.setAttribute('data-open', '')
     }
     let timer: ReturnType<typeof setTimeout> | undefined
     const later = () => {
@@ -279,6 +287,9 @@ function toggleRow(e: MouseEvent<HTMLTableElement>, clamping: boolean) {
   )
     return
   row.toggleAttribute('data-open')
+  // Read down to its end, a tall row closes above the view: back to it, not
+  // to the rows that took its place
+  if (open) row.scrollIntoView({ block: 'nearest' })
 }
 
 function tableClass(expanded: boolean, unclamped: boolean) {

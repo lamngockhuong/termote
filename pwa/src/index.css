@@ -983,6 +983,10 @@ tr[data-open] .md-cell,
 .md-unclamped .md-cell {
   max-height: none;
 }
+/* In the middle of a tall open row, a shorter cell would leave the view */
+.md-table tr[data-open] td {
+  vertical-align: top;
+}
 .md-cell[data-clamped],
 tr[data-open] .md-cell {
   cursor: pointer;
