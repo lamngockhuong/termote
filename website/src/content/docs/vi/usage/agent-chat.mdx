@@ -522,7 +522,10 @@ khởi động agent đó trong pane, kèm luôn tin nhắn ấy.
   OpenCode không thêm tham số nào: hai agent này khởi động theo mặc định trong cấu hình riêng của chúng, và
   cấu hình đó có thể cho chúng tự làm mà không hỏi. Các chế độ cho agent tự làm mà không hỏi bạn được
   đánh dấu bằng hình chiếc khiên; chỉ bạn chọn được chúng, trong trình duyệt đã đăng nhập hoặc ứng dụng
-  desktop, không bao giờ qua `termote agents start` (lệnh này chỉ nhận `default`, `plan` và `read-only`).
+  desktop, không bao giờ qua `termote agents start` (`--mode` của lệnh này chỉ nhận `default`, `plan` và `read-only`).
+  Khi không ghi `--mode`, lệnh đó khởi động Claude Code theo **Cài đặt → Quyền → Claude Code khởi động từ CLI**:
+  ban đầu là **Tự động**, bạn đổi được sang **Hỏi trước** hoặc **Tự chấp nhận sửa file**. Server lưu lựa chọn
+  này cho mọi thiết bị.
   Khởi động ở chế độ **Bỏ qua mọi quyền** thì Claude Code hiện cảnh báo của chính nó trước, và bạn trả lời
   trong chế độ xem Chat như một câu hỏi tin cậy; Claude Code từ chối chế độ này khi chạy bằng root. Server hoặc
   máy quá cũ, chưa hiểu chế độ, không hiện chip chế độ và luôn khởi động agent ở chế độ mặc định, dù Cài đặt

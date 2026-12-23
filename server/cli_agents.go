@@ -1809,7 +1809,7 @@ func (c *cli) agentsStart(args []string) error {
 	}
 	// An older server, or machine, would start the agent in its default
 	// mode without a word.
-	if mode != "default" && !s.Caps.AgentStartModes {
+	if mode != "" && !s.Caps.AgentStartModes {
 		return fmt.Errorf("this server cannot start an agent in a mode (it is older, or its backend cannot): run termote update there, or start without --mode")
 	}
 	g, err := resolveGroup(s, workspace)
@@ -1879,7 +1879,7 @@ func (c *cli) agentsStart(args []string) error {
 	}
 	rec := startRecord{snap: s, group: g, kind: kind, title: title, prompt: prompt, todo: todo, branch: branch, base: base, made: t.made}
 	if t.running != nil {
-		if mode != "default" {
+		if mode != "" {
 			return t.note(fmt.Errorf("an agent runs in the worktree already, in its own mode: --mode applies to a new start only; nothing was sent"))
 		}
 		return c.continueInWorktree(port, t, rec)
@@ -2022,7 +2022,8 @@ func (c *cli) startInPane(port int, t startTarget, kind, prompt, mode string, to
 	if prompt != "" {
 		start["prompt"] = prompt
 	}
-	if mode != "" && mode != "default" {
+	// None named: the server takes the user's setting.
+	if mode != "" {
 		start["mode"] = mode
 	}
 	issue := ""
@@ -2051,7 +2052,7 @@ func (c *cli) startInPane(port int, t startTarget, kind, prompt, mode string, to
 	}
 	// Another start under way there was not asked for this mode: followed,
 	// it could report an agent in another mode as this one.
-	if code := r.failure().Code; code == "starting" && mode != "" && mode != "default" {
+	if code := r.failure().Code; code == "starting" && mode != "" {
 		return t.note(fmt.Errorf("another start of an agent is under way in pane %s, not in %s mode as asked; nothing was started by this command: wait for it, then check its mode",
 			plainText(paneID), mode))
 	}
@@ -2062,7 +2063,8 @@ func (c *cli) startInPane(port int, t startTarget, kind, prompt, mode string, to
 		return t.note(fmt.Errorf("the running server is older than this command: %s runs in pane %s without the prompt; restart the server (termote restart), then give it the task there (Claude Code: termote agents send %s -)",
 			kind, plainText(paneID), shellArg(paneID)))
 	}
-	if got := startMode(r); r.status == http.StatusOK && mode != "" && mode != "default" && got != mode {
+	got := startMode(r)
+	if r.status == http.StatusOK && mode != "" && got != mode {
 		return t.note(fmt.Errorf("the server did not start %s in pane %s in %s mode (it is older than this command): it runs in its default mode; stop it there if that is not what the user wants",
 			kind, plainText(paneID), mode))
 	}
@@ -2079,6 +2081,11 @@ func (c *cli) startInPane(port int, t startTarget, kind, prompt, mode string, to
 	if took {
 		withPrompt = " with the prompt" + hint
 	}
+	// Named when the agent may act unasked: the setting may have picked it
+	inMode := ""
+	if modeLoosens(kind, got) {
+		inMode = " in " + got + " mode"
+	}
 	deps := ""
 	if t.worktree && !t.setupCommands {
 		deps = worktreeDepsHint(t.dir)
@@ -2086,7 +2093,7 @@ func (c *cli) startInPane(port int, t startTarget, kind, prompt, mode string, to
 	switch state {
 	case startReady:
 	case startBlocked:
-		c.infof("Started %s in pane %s (%s, in %s)%s; it waits on a dialog: termote agents answer %s", kind, plainText(paneID), t.where, dir, withPrompt, shellArg(paneID))
+		c.infof("Started %s%s in pane %s (%s, in %s)%s; it waits on a dialog: termote agents answer %s", kind, inMode, plainText(paneID), t.where, dir, withPrompt, shellArg(paneID))
 		if deps != "" {
 			c.infof("%s", deps)
 		}
@@ -2096,18 +2103,19 @@ func (c *cli) startInPane(port int, t startTarget, kind, prompt, mode string, to
 	default:
 		return t.note(fmt.Errorf("%s did not start in pane %s (%s); see: termote agents list", kind, plainText(paneID), plainText(state)))
 	}
-	c.infof("Started %s in pane %s (%s, in %s)%s", kind, plainText(paneID), t.where, dir, withPrompt)
+	c.infof("Started %s%s in pane %s (%s, in %s)%s", kind, inMode, plainText(paneID), t.where, dir, withPrompt)
 	if deps != "" {
 		c.infof("%s", deps)
 	}
 	return nil
 }
 
-// cliStartMode checks --mode for kind: "default" when not given, a mode the
+// cliStartMode checks --mode for kind: "" when not given (the server then
+// takes the user's setting for CLI starts), a mode the
 // kind lacks or one that loosens its permissions refused.
 func cliStartMode(kind, mode string) (string, error) {
 	if mode == "" {
-		return "default", nil
+		return "", nil
 	}
 	_, name, err := agentModeArgs(kind, mode)
 	if err != nil {

@@ -151,6 +151,10 @@ page that shows all of it in [agent-overview.md](agent-overview.md).
   first (`server/cli_agents_worktree.go#cli.worktreeTarget`).
 - `--mode` takes only a mode that does not loosen the agent's permissions; a loosening mode is
   refused with "only the user picks" before anything is made (`server/cli_agents.go#cliStartMode`).
+- Without `--mode`, Claude Code starts in the mode the user set in Settings → Permissions, `auto` until
+  they change it (`server/cli_start_mode_store.go#cliStartModeStore.forStart`); `--mode default` always asks
+  first. The setting takes a mode that loosens only from a signed-in browser or the desktop app
+  (`server/cli_start_mode_routes.go#agentAPI.putCLIStartMode`).
 - Refused before anything is made: a prompt starting with `!`, and any prompt on Windows
   (`server/cli_agents.go#cli.agentsStart`).
 - `--job <id>` takes up a job that is `todo`, has no agent and waits on no other job; a job made

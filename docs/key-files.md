@@ -170,6 +170,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/components/start-composer.tsx`           | Idle pane's Chat composer: the first message starts the agent       |
 | `pwa/src/components/agent-mode-chip.tsx`          | The composer's mode chip (modes: `pwa/src/utils/agent-modes.ts`)    |
 | `pwa/src/components/agent-start-flags-*.tsx`      | Settings → Starting agents: the extra flags each agent starts with  |
+| `pwa/src/components/cli-start-mode-row.tsx`       | Settings → Permissions: the mode of Claude Code's CLI starts        |
 | `pwa/src/components/chat-pending-first.tsx`       | The first message's bubble and working row before its session       |
 | `pwa/src/hooks/use-start-agent.ts`                | Sends a start, follows it (`GET agent/start`), toasts               |
 | `pwa/src/utils/agent-start.ts`                    | Whether an agent can be started in the pane on screen               |
@@ -478,6 +479,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/agent_start_prompt.go`                    | A start's prompt: written to a file the typed line reads back       |
 | `server/agent_start_mode.go`                      | A start's mode: names to flags; the check of the extra flags        |
 | `server/agent_start_flags_*.go`                   | Extra flags per agent, saved; changed by the desktop app only       |
+| `server/cli_start_mode_*.go`                      | The mode of a CLI start that names none; changed in Settings        |
 | `server/agent_history.go`                         | `agent/history`: sessions of a pane's root, index, pages            |
 | `server/agent_history_claude.go`                  | History: Claude Code project dirs, titles, cwd, branch              |
 | `server/agent_history_codex.go`                   | History: Codex rollouts by day, `session_index.jsonl` names         |

@@ -44,7 +44,7 @@ termote agents start --workspace <id> --kind <claude|codex|opencode> [--name <ta
 termote agents start --workspace <id> --kind <kind> --worktree <new branch> [--base <branch>] '<prompt>'
 termote agents start ... --title '<short title>'   # every start records a job; the title is what the user sees
 termote agents start --workspace <id> --kind <kind> --job <id>   # take up a job the user added in the PWA
-termote agents start ... --mode plan   # Claude Code plans first; read-only for Codex; default when left out
+termote agents start ... --mode plan   # Claude Code plans first; read-only for Codex; default: Claude Code asks first
 termote agents jobs [--mine] [--workspace <id>] [--ready] [--all] [--json]  # the ledger by priority: pane, status, unread, branch, dir
 termote agents jobs --ready                   # the jobs to do that wait on nothing: the next one to start
 termote agents job show <id>                  # prompt, note, grants, history
@@ -355,7 +355,9 @@ The rest of this section is about the questions you recorded with `ask add`.
    again (always allow, don't ask again, a mode for the session): only the user picks one, in
    the PWA or the terminal. Likewise `agents start --mode` takes only default, plan or read-only:
    never a mode that loosens the agent's permissions (bypass, auto, accept edits), which the user
-   picks in the PWA. A Claude Code start may wait on its Bypass Permissions dialog (exit 3): the
+   picks in the PWA. Without `--mode`, Claude Code starts in the mode the user set there for these
+   starts (auto until they change it): leave it out unless the user wants the agent to ask first
+   (`--mode default`) or to plan. A Claude Code start may wait on its Bypass Permissions dialog (exit 3): the
    user answers it; `answer` never accepts it. Only the user gives a grant, in the PWA; never say you can give or
    widen one. Answer on your own only a question the user already answered in this
    conversation. A dialog Termote cannot answer says so: the user answers it in the terminal.

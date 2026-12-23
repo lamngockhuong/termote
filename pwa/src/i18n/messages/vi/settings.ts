@@ -58,7 +58,7 @@ export default {
   'settings.group.notifications': 'Thông báo',
   'settings.group.permissions': 'Quyền',
   'settings.keywords.permissions':
-    'chế độ khởi động, chế độ quyền, lập kế hoạch, tự chấp nhận sửa file, tự động, bỏ qua mọi quyền, chỉ đọc, ghi trong workspace, tự duyệt, sandbox',
+    'chế độ khởi động, chế độ quyền, agents start, điều phối, lập kế hoạch, tự chấp nhận sửa file, tự động, bỏ qua mọi quyền, chỉ đọc, ghi trong workspace, tự duyệt, sandbox',
   'settings.group.agentStart': 'Khởi động agent',
   'settings.keywords.agentStart':
     'tham số bổ sung, tham số khởi động, flags, model',
@@ -267,6 +267,9 @@ export default {
   'settings.agentModeOpencode': 'OpenCode khởi động ở',
   'settings.agentModeDesc':
     'Chế độ Chat dùng khi khởi động agent, trên thiết bị này. Chip trong ô soạn tin đổi chế độ cho riêng một lần khởi động. Những chế độ cho agent tự làm mà không hỏi bạn có đánh dấu riêng.',
+  'settings.cliStartMode': 'Claude Code khởi động từ CLI',
+  'settings.cliStartModeDesc':
+    'Chế độ termote agents start dùng khi lệnh không ghi chế độ nào, kể cả khi một agent khởi động agent khác. Lưu trên server này, áp dụng cho mọi thiết bị. Job, lịch và trigger đã duyệt vẫn giữ chế độ bạn đã duyệt.',
   'settings.startFlags': 'Tham số bổ sung khi khởi động agent',
   'settings.startFlagsDesc':
     'Termote thêm các tham số này khi bạn khởi động hoặc tiếp tục một agent từ trình duyệt hay từ ứng dụng này trên máy này, không bao giờ khi chạy từ CLI. Các tham số cách nhau bằng dấu cách; giá trị viết liền với tham số, như --model=opus. Tham số không đổi được quyền hay sandbox (hãy dùng chế độ), và đừng đặt bí mật ở đây.',

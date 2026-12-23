@@ -249,7 +249,8 @@ Part of the [security invariants](README.md): other Termote servers reached over
   `machine-request` leaves the id out, `machineAuditPath`), of
   the orchestrator's questions `asks`, `asks/{id}/files/content` and `asks/{id}/files/raw` (a review's files, Review
   ask files in files-read.md), `asks/{id}/answer` and `asks/{id}/dismiss` only; `mux-update` (Mux backend update in
-  mux.md) and `agent-start-flags` (its tokens for `canGrant` only, else the counts, Extra flags in agents.md); of
+  mux.md) and `agent-start-flags` (its tokens for `canGrant` only, else the counts, Extra flags in agents.md);
+  `cli-start-mode` (a mode that loosens from a browser signed in here only, The mode of CLI starts in agents.md); of
   these the reads (`machineReadRe`: `asks`, a review's files, `mux-update`, `agent-start-flags`) take `GET`/`HEAD`
   only, the one method check of the allowlist, so a machine's extra flags are never changed from here
   (`TestMachineBackendUpdateAndStartFlags`); `plan-limits` and its `refresh`, `consent` and

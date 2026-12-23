@@ -246,7 +246,8 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 	// job made from an issue has the server's sentence about it put first
 	// (issueLine), never one of the client's.
 	// mode: a permission mode of the kind's (agent_start_mode.go), turned
-	// into flags by the server. noExtraFlags: start without the extra
+	// into flags by the server; absent from the CLI, the user's setting
+	// (cliStartModeStore). noExtraFlags: start without the extra
 	// flags the desktop app saved (a retry after one made the agent exit);
 	// it only takes arguments away.
 	var body struct {
@@ -272,7 +273,17 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 		jsonErrorCode(w, "invalid_kind", "kind must be claude, codex or opencode", http.StatusBadRequest)
 		return
 	}
-	modeArgs, mode, err := checkAgentMode(r, body.Kind, body.Mode)
+	cli := cliRequest(r)
+	var modeArgs []string
+	var mode string
+	var err error
+	if cli && body.Mode == "" {
+		// A CLI start that names no mode takes the user's setting, which may
+		// loosen: the user picked it, not the caller, so no canGrant here.
+		modeArgs, mode, err = agentModeArgs(body.Kind, a.cliStartMode.forStart(body.Kind))
+	} else {
+		modeArgs, mode, err = checkAgentMode(r, body.Kind, body.Mode)
+	}
 	if err != nil {
 		a.startError(w, err)
 		return
@@ -292,7 +303,6 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 	// The prompt is the agent's first message: from the CLI it never starts
 	// with "!", as a message it sends never does (handleMessage). The PWA's
 	// user still may.
-	cli := cliRequest(r)
 	if cli && shellEscape([]string{prompt}) {
 		a.writeFailure(w, errShellFromCLI)
 		return

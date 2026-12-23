@@ -854,8 +854,30 @@ func TestAgentsStartMode(t *testing.T) {
 	if err := start("claude"); err != nil {
 		t.Errorf("default: %v", err)
 	}
-	if last := s.posts[len(s.posts)-1]; strings.Contains(last, `"mode"`) {
-		t.Errorf("default body: %s", last)
+	// The job's own post comes after the start's
+	lastStart := func() string {
+		for _, p := range slices.Backward(s.posts) {
+			if strings.Contains(p, "/agent/start ") {
+				return p
+			}
+		}
+		return ""
+	}
+	if last := lastStart(); last == "" || strings.Contains(last, `"mode"`) {
+		t.Errorf("body without --mode: %q", last)
+	}
+	// --mode default is sent: left out, the server takes the user's setting
+	s.set("POST /api/mux/panes/%2/agent/start", answer(http.StatusOK, `{"ok":true,"state":"starting","mode":"default"}`))
+	if err := start("claude", "--mode", "default"); err != nil {
+		t.Errorf("explicit default: %v", err)
+	}
+	if last := lastStart(); !strings.Contains(last, `"mode":"default"`) {
+		t.Errorf("explicit default body: %s", last)
+	}
+	// The setting's mode is named when it loosens
+	s.set("POST /api/mux/panes/%2/agent/start", answer(http.StatusOK, `{"ok":true,"state":"starting","mode":"auto"}`))
+	if err := start("claude"); err != nil || !strings.Contains(tc.stdout.String(), "Started claude in auto mode in pane %2") {
+		t.Errorf("auto from the setting: %v %q", err, tc.stdout.String())
 	}
 	// Another start under way is not followed as this mode's; in the
 	// default mode it still is

@@ -440,9 +440,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   **A permission mode** (`server/agent_start_mode.go`, `caps.agentStartModes`: `agentStart` and a
   shellStarter, so every backend that starts agents): the body's optional `mode` is a name, never a
   flag; `agentModeFlags` turns it into the agent's own flags (`claude`: `default`, the PWA's **Ask first**, as
-  `--permission-mode manual`, so a start or resume that names no mode asks before each edit and command whatever
+  `--permission-mode manual`, so a start or resume in it asks before each edit and command whatever
   the account's own default: with no flag Claude Code 2.1.355 starts some accounts in auto mode with no setting at
-  all, and a start from the CLI, a job, a schedule or a pull request trigger would act unasked; `manual` is a choice
+  all, and a job, a schedule or a pull request trigger approved in `default` would act unasked; `manual` is a choice
   from Claude Code 2.1.200, checked on 2.1.351 and 2.1.355, and an older Claude Code refuses it and does not start;
   `acceptEdits`, `plan` and `auto` as `--permission-mode <m>`, `bypass` as `--dangerously-skip-permissions`;
   `codex` and `opencode`: `default` adds no flag, so their own configured default applies, which may act unasked:
@@ -457,7 +457,22 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   from the local socket, Basic auth or `--no-auth` (403 `mode_refused`, nothing sent); `termote agents
   start --mode` takes only `default`, `plan` and `read-only` and refuses the others before it makes a tab
   or a worktree (`cliStartMode`), and refuses a server that answers in another mode (an older one) or
-  another start already under way (`starting`, which it would otherwise follow as its own). The snapshot's
+  another start already under way (`starting`, which it would otherwise follow as its own).
+  **The mode of CLI starts** (`server/cli_start_mode_store.go`, `server/cli_start_mode_routes.go`,
+  `<state>/cli-start-mode/cli-start-mode.json`, 0600 in a 0700 dir, written whole under its lock file): a
+  `cliRequest` start of Claude Code whose body names no `mode` takes the user's setting (Settings, Permissions),
+  `default`, `acceptEdits` or `auto`, never `bypass`; **`auto` until the user changes it**, an accepted gap the
+  user chose: an orchestrator's agent then acts on Claude Code's own classifier without asking, on every install. An
+  explicit `--mode default` is sent and always asks. `GET /api/mux/cli-start-mode` is for a full client; `PUT`
+  `{kind, mode}` takes a mode that loosens only when `canGrant` (403 `mode_refused`), so an agent never picks its own
+  over the socket, and `default` from any full client, `--no-auth` included. A file that cannot be read, is a
+  newer format or holds any other mode, or a state dir that cannot be used, starts in `default` (logged once),
+  never looser, and is never written over; a missing file is the initial `auto`, and a process of the same OS
+  user can edit or remove the file, as it can run `claude` itself. Only `agent/start` reads it: a resume, a job's run, a
+  schedule and a trigger keep `default` as asking first. The CLI names a mode that loosens when it says what it
+  started, and the audit line has it. `PUT` logs `audit: cli_start_mode`. Accepted gap: a Termote older than the
+  setting drops `--mode default` before it sends it, so its CLI's start on a newer machine takes that machine's
+  setting. The snapshot's
   `caps.agentStartLoosen` is `canGrant` for that request: the PWA offers the modes that loosen only then.
   It is a hint for the UI; the routes check `canGrant` themselves.
   A start whose mode adds flags, or with extra flags, always takes the shellStarter path, on Herdr too

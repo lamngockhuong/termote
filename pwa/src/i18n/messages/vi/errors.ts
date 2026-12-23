@@ -265,6 +265,11 @@ export default {
     'Không đọc được tham số đã lưu. Hãy sửa hoặc xóa file trên máy host',
   'errors.flags_unavailable': 'Server này không lưu được tham số bổ sung',
   'errors.flags_save_failed': 'Không lưu được tham số trên máy host',
+  'errors.start_mode_unreadable':
+    'Không đọc được chế độ đã lưu. Hãy sửa hoặc xóa file trên máy host',
+  'errors.start_mode_unavailable':
+    'Server này không lưu được chế độ cho agent khởi động từ CLI',
+  'errors.start_mode_save_failed': 'Không lưu được chế độ trên máy host',
   'errors.partial_paste':
     'Ô nhập đang chứa một phần tin nhắn này. Hãy xóa nó trong terminal',
   'errors.paste_not_confirmed': 'Nội dung vừa dán không hiện trong ô nhập',

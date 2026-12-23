@@ -53,7 +53,9 @@ func machineRest(p string) string {
 // Of the orchestrator's questions the list, a review's files, an answer and a
 // dismissal: adding, closing and reporting one are the machine's local
 // socket's. The terminal backend's update is read here and run as a task; the
-// extra flags are read, and changed on the machine's desktop socket only. Of
+// extra flags are read, and changed on the machine's desktop socket only. The
+// mode of its CLI starts: the machine takes one that loosens from a browser
+// signed in here only (canGrant). Of
 // those reads only a GET is forwarded (machineReadRe).
 // The usage of every session, plan limits (never the status line's report,
 // the machine's local socket's), Claude Code questions' state and settings
@@ -64,7 +66,7 @@ func machineRest(p string) string {
 var machineRouteRe = regexp.MustCompile(`^(?:snapshot|overview|activity|system|stream-token|stream|health|uploads|files/places|usage|` +
 	`jobs(?:/[^/]+(?:/(?:ci|event|finish(?:/env)?|grants(?:/[^/]+)?|run/(?:approve|retry)))?)?|dispatch|` +
 	`schedules(?:/[^/]+(?:/missed)?)?|schedule-preview|schedule-proposals(?:/[^/]+)?|pr-triggers(?:/[^/]+)?|asks(?:/[^/]+/(?:answer|dismiss|files/(?:content|raw)))?|` +
-	`mux-update|agent-start-flags|` +
+	`mux-update|agent-start-flags|cli-start-mode|` +
 	`plan-limits(?:/(?:refresh|consent|statusline))?|claude-hook/(?:state|settings)|hc/(?:restore-screen|layout-source)|worktree-setup(?:/(?:suggest|rerun|runs/[^/]+(?:/log)?|proposal(?:/apply)?))?|` +
 	`(?:tabs|panes|groups|worktrees|tasks|templates|recent-groups)(?:/.*)?)$`)
 

@@ -551,8 +551,10 @@ sessions to resume below. Your first message starts that agent in the pane with 
   default. Codex's and OpenCode's **Default** add no flag: they start in the default their own configuration
   sets, which may let them act without asking.
   The modes that let the agent act without asking you are marked with a shield; only you pick them,
-  in a signed-in browser or the desktop app, never `termote agents start` (which takes only
-  `default`, `plan` and `read-only`). Started in **Bypass permissions**, Claude Code first shows its
+  in a signed-in browser or the desktop app, never `termote agents start` (whose `--mode` takes only
+  `default`, `plan` and `read-only`). Without `--mode`, that command starts Claude Code in the mode of
+  **Settings → Permissions → Claude Code started from the CLI**: **Auto** until you change it to **Ask first** or
+  **Accept edits**. The server keeps it for every device. Started in **Bypass permissions**, Claude Code first shows its
   own warning, answered in the Chat view like a trust question; it refuses this mode when it runs as
   root. A server or machine too old for modes shows no mode chip and starts the agent in its default mode,
   whatever mode Settings holds; a machine whose Termote is older than 2.50.0 starts Claude Code's
