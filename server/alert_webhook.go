@@ -100,8 +100,8 @@ func (e webhookEvents) wants(ev pushEvent) bool {
 	case scheduleMissedKind:
 		return e.ScheduleMissed
 	}
-	// settings, worktree-setup, a skipped run and a proposed schedule
-	// never leave the server.
+	// settings, worktree-setup, a skipped run and a proposed schedule or
+	// trigger never leave the server.
 	return false
 }
 

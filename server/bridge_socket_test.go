@@ -357,6 +357,10 @@ func TestMachineForbidden(t *testing.T) {
 		"/api/mux/pr-triggers/abc":          false,
 		"/api/mux/pr-triggers/legacy":       false,
 		"/api/mux/pr-triggers/default-base": false,
+		"/api/mux/pr-trigger-proposals":     false,
+		"/api/mux/pr-trigger-proposals/abc": false,
+		"/api/mux/pr-trigger-authors":       false,
+		"/api/mux/pr-trigger-matches":       false,
 		"/api/mux/settings/proposal":        true,
 		"/api/mux/alerts/webhook":           true,
 		// The worktree setup, an agent's proposal of one and the reads of a

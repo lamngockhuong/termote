@@ -51,9 +51,11 @@ func (pt *prTriggerTest) user(login string, id int64, typ string) {
 // prs sets the open pull requests the fake gh lists.
 func (pt *prTriggerTest) prs(list ...ghRepoPR) {
 	b, _ := json.Marshal(list)
-	pt.gh.reply("api --method=GET --hostname=github.com repos/o/r/pulls?state=open&sort=created&direction=desc&per_page=100 --jq="+ghRepoPRsJq,
-		fakeGhReply{Out: string(b)})
+	pt.gh.reply(listPRsArgs, fakeGhReply{Out: string(b)})
 }
+
+// listPRsArgs is the gh call that lists o/r's open pull requests.
+var listPRsArgs = "api --method=GET --hostname=github.com repos/o/r/pulls?state=open&sort=created&direction=desc&per_page=100 --jq=" + ghRepoPRsJq
 
 // openPR is pull request n by alice into main, opened at created, at head.
 func openPR(n int, created time.Time, head string) ghRepoPR {

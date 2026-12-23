@@ -771,6 +771,42 @@ export default {
   'jobs.prTriggers.legacyDropped':
     'Triggers of the older review kind were removed by this Termote: create them again here, with a prompt of your own',
   'jobs.prTriggers.legacyDismiss': 'Dismiss',
+  'jobs.prTriggers.proposals': 'Draft triggers',
+  'jobs.prTriggers.proposalsOn': 'Draft triggers on {machine}',
+  'jobs.prTriggers.proposal.from': 'Proposed from another Termote',
+  'jobs.prTriggers.proposal.pane': 'Proposed from pane {pane}',
+  'jobs.prTriggers.proposal.cli': 'Proposed with the termote command',
+  'jobs.prTriggers.proposal.expires': 'expires {time}',
+  'jobs.prTriggers.proposal.open': 'Review',
+  'jobs.prTriggers.proposal.openLabel': 'Review the draft trigger {title}',
+  'jobs.prTriggers.proposal.dismiss': 'Dismiss',
+  'jobs.prTriggers.proposal.dismissLabel': 'Dismiss the draft trigger {title}',
+  'jobs.prTriggers.matches.show': 'See matching pull requests',
+  'jobs.prTriggers.matches.showLabel': 'See the pull requests {title} matches',
+  'jobs.prTriggers.matches.reading': 'Reading GitHub…',
+  'jobs.prTriggers.matches.title': 'Matching pull requests',
+  'jobs.prTriggers.matches.none': 'No open pull request matches',
+  'jobs.prTriggers.matches.opened': 'opened {time}',
+  'jobs.prTriggers.matches.draft': 'draft',
+  'jobs.prTriggers.matches.more':
+    'Only the 100 newest open pull requests were read',
+  'jobs.prTriggers.matches.note':
+    'This is to check the conditions: a trigger only takes pull requests opened after you save it, and nothing was added.',
+  'jobs.prTriggers.matches.noteSaved':
+    'This is to check the conditions, and nothing was added. Saving can add jobs for some of these: a saved trigger takes pull requests opened since it was made, last turned on, or given another base or repository.',
+  'jobs.prTriggers.form.proposalGone':
+    'The draft was dismissed or expired. Save again to make the trigger from what is here.',
+  'jobs.prTriggers.form.proposalTitle': 'Draft trigger',
+  'jobs.prTriggers.form.proposalHint':
+    'An agent proposed this trigger for {repo}. Nothing runs until you save it.',
+  'jobs.prTriggers.form.accounts': 'Accounts on GitHub',
+  'jobs.prTriggers.form.account': '@{login} is account {id}',
+  'jobs.prTriggers.form.accountNone': '@{login}: no such GitHub account',
+  'jobs.prTriggers.form.accountBot': 'bot',
+  'jobs.prTriggers.form.accountsReading': 'Reading the accounts from GitHub…',
+  'jobs.prTriggers.form.accountsCheck': 'Check the accounts',
+  'jobs.prTriggers.form.accountsFirst':
+    'An agent wrote these logins: see which account each one is before saving',
   'jobs.prTriggers.form.newTitle': 'New pull request trigger',
   'jobs.prTriggers.form.editTitle': 'Edit {title}',
   'jobs.prTriggers.form.onMachine':

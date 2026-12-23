@@ -562,6 +562,10 @@ Commands:
                        (after the user's yes),
                        job export <id>... [--out <file>], job import <file|-> [--workspace]
                        [--dry-run] (jobs to do moved to another machine in a file),
+                       schedule list, schedule propose <json|-> (a job made on a cron
+                       expression; the user saves it in the PWA),
+                       trigger list, trigger propose <json|-> (a job made for each new pull
+                       request; the user saves it in the PWA),
                        ask add --text [--choice]... [--job], ask add --job --review <path>...
                        (files for the user to review), ask list [--all],
                        ask close <Qn> [--answer] (your questions for the user),
@@ -763,6 +767,12 @@ Options of agents (a <pane> is its id or a name only one pane has):
                              file here, each checked first; one already here is skipped, and a
                              failure halfway takes back the jobs it made. --dry-run only says what
                              it would do, with the start of each job's prompt
+  trigger list [--json]      The pull request triggers, and the proposed ones the user has not saved
+  trigger propose [--workspace <id|name>] <json | ->  Propose a trigger: a job for each new pull
+                             request of the authors named into its base. Checked here (its
+                             fields, the workspace, the base on GitHub); the user looks at it,
+                             changes it and saves it in the PWA, and nothing runs until then. At
+                             most 10 wait, 7 days each; the same one again keeps the first
 
 Options of update:
   --version <X.Y.Z>          Update to a specific version

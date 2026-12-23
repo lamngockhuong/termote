@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -41,16 +42,17 @@ func (c *cli) agentsSchedule(args []string) error {
 	return usageError("unknown agents schedule command: %s\n%s", args[0], scheduleUsage)
 }
 
-// scheduleCall is agentsCall for the schedules' routes. A machine that
-// refuses them all, or does not know them, runs an older Termote.
-func (c *cli) scheduleCall(port int, method, path string, body any) (agentsReply, error) {
-	r, err := c.agentsCall(port, method, path, body, agentsReadTimeout)
+// scheduleCall is agentsCall for the routes of the schedules and the pull
+// request triggers. A machine that refuses them all, or does not know them,
+// runs an older Termote.
+func (c *cli) scheduleCall(port int, method, path string, body any, timeout time.Duration) (agentsReply, error) {
+	r, err := c.agentsCall(port, method, path, body, timeout)
 	if err != nil {
 		return r, err
 	}
 	if code := r.failure().Code; c.machine.id != "" &&
 		(r.status == http.StatusForbidden && code == errMachineForbidden.code || r.status == http.StatusNotFound && code == "") {
-		return r, fmt.Errorf("machine %s runs an older Termote, whose schedules are its own; update it: termote machine update %s",
+		return r, fmt.Errorf("machine %s runs an older Termote, which takes this only from its own pages; update it: termote machine update %s",
 			plainText(c.machine.label), c.machine.ref)
 	}
 	if r.status != http.StatusOK {
@@ -73,7 +75,7 @@ func (c *cli) agentsScheduleList(args []string) error {
 		return err
 	}
 	var ans schedulesListing
-	r, err := c.scheduleCall(port, http.MethodGet, schedulesRoute, nil)
+	r, err := c.scheduleCall(port, http.MethodGet, schedulesRoute, nil, agentsReadTimeout)
 	if err != nil {
 		return err
 	}
@@ -121,15 +123,17 @@ func (c *cli) agentsScheduleList(args []string) error {
 	return nil
 }
 
-// printTriggersOn says how many pull request triggers are on: they add jobs
-// as the schedules do, and the CLI lists them nowhere else.
+// printTriggersOn says how many pull request triggers are on, and how many
+// wait for the user: they add jobs as the schedules do.
 func (c *cli) printTriggersOn(port int) {
 	var ans struct {
 		Triggers []struct {
 			Enabled bool `json:"enabled"`
 		} `json:"triggers"`
+		// nil: an older Termote, or they could not be read
+		Proposals []struct{} `json:"proposals"`
 	}
-	r, err := c.scheduleCall(port, http.MethodGet, prTriggersRoute, nil)
+	r, err := c.scheduleCall(port, http.MethodGet, prTriggersRoute, nil, agentsReadTimeout)
 	if err == nil {
 		err = json.Unmarshal(r.body, &ans)
 	}
@@ -143,7 +147,11 @@ func (c *cli) printTriggersOn(port int) {
 			on++
 		}
 	}
-	fmt.Fprintf(c.out, "%d pull request trigger(s) on (see them in the PWA).\n", on)
+	proposed := ""
+	if ans.Proposals != nil {
+		proposed = fmt.Sprintf(", %d proposed", len(ans.Proposals))
+	}
+	fmt.Fprintf(c.out, "%d pull request trigger(s) on%s; see them: termote agents trigger list\n", on, proposed)
 }
 
 func scheduleTime(t *time.Time) string {
@@ -151,6 +159,51 @@ func scheduleTime(t *time.Time) string {
 		return "-"
 	}
 	return t.Local().Format("2006-01-02 15:04")
+}
+
+// readProposal reads a proposal's JSON (stdin for "-") into in, a schedule's
+// or a trigger's (whose), refusing a field it does not have.
+func (c *cli) readProposal(arg, whose, usage string, in any) error {
+	raw := []byte(arg)
+	if arg == "-" {
+		var err error
+		if raw, err = io.ReadAll(io.LimitReader(c.in, scheduleBody+1)); err != nil {
+			return fmt.Errorf("reading the proposal: %v", err)
+		}
+	}
+	if len(raw) > scheduleBody {
+		return fmt.Errorf("the proposal is larger than %d KB", scheduleBody>>10)
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(in); err != nil {
+		return usageError("the proposal is not %s JSON: %v\n%s", whose, err, usage)
+	}
+	return nil
+}
+
+// proposalGroup is the workspace a proposal is for, with the snapshot it was
+// found in: the one named (flag, else the JSON's own) by its id or its name
+// (the only one with it), never the panes outside every workspace; else this
+// pane's, or the folder's, never on a machine, whose panes these are not.
+func (c *cli) proposalGroup(port int, flag, own string) (Group, Snapshot, error) {
+	workspace := cmp.Or(flag, own)
+	if workspace == "" && c.machine.id != "" {
+		return Group{}, Snapshot{}, usageError("name the machine's workspace: --workspace <id | name> (see: termote agents list)")
+	}
+	s, err := c.agentsSnapshot(port)
+	if err != nil {
+		return Group{}, s, err
+	}
+	if workspace == "" {
+		g, err := c.worktreeSetupGroup(s, "")
+		return g, s, err
+	}
+	g, err := resolveGroup(s, workspace)
+	if err == nil && g.Other {
+		err = fmt.Errorf("no workspace %s; see: termote agents list", plainText(workspace))
+	}
+	return g, s, err
 }
 
 func (c *cli) agentsSchedulePropose(args []string) error {
@@ -164,55 +217,23 @@ func (c *cli) agentsSchedulePropose(args []string) error {
 	if len(pos) != 1 {
 		return usageError(scheduleUsage)
 	}
-	raw := []byte(pos[0])
-	if pos[0] == "-" {
-		if raw, err = io.ReadAll(io.LimitReader(c.in, scheduleBody+1)); err != nil {
-			return fmt.Errorf("reading the proposal: %v", err)
-		}
-	}
-	if len(raw) > scheduleBody {
-		return fmt.Errorf("the proposal is larger than %d KB", scheduleBody>>10)
-	}
 	var in scheduleInput
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&in); err != nil {
-		return usageError("the proposal is not a schedule's JSON: %v\n%s", err, scheduleUsage)
+	if err := c.readProposal(pos[0], "a schedule's", scheduleUsage, &in); err != nil {
+		return err
 	}
 	if in.Enabled != nil {
 		return usageError("a proposal is never on: the user turns it on in the PWA")
-	}
-	if workspace == "" {
-		workspace = in.Workspace
-	}
-	if workspace == "" && c.machine.id != "" {
-		// This pane and this folder are this server's, never the machine's.
-		return usageError("name the machine's workspace: --workspace <id | name> (see: termote agents list)")
 	}
 	port, err := c.agentsPort()
 	if err != nil {
 		return err
 	}
-	s, err := c.agentsSnapshot(port)
-	if err != nil {
-		return err
-	}
-	// Named: by its id or its name (the only one with it), never the
-	// panes outside every workspace; else this pane's, or the folder's.
-	var g Group
-	if workspace != "" {
-		g, err = resolveGroup(s, workspace)
-		if err == nil && g.Other {
-			err = fmt.Errorf("no workspace %s; see: termote agents list", plainText(workspace))
-		}
-	} else {
-		g, err = c.worktreeSetupGroup(s, "")
-	}
+	g, _, err := c.proposalGroup(port, workspace, in.Workspace)
 	if err != nil {
 		return err
 	}
 	in.Workspace = g.ID
-	r, err := c.scheduleCall(port, http.MethodPost, scheduleProposalRoute, in)
+	r, err := c.scheduleCall(port, http.MethodPost, scheduleProposalRoute, in, agentsReadTimeout)
 	if errors.Is(err, errAgentsMaybeSent) || errors.Is(err, errAgentsAnswerLost) {
 		return fmt.Errorf("%w; see whether it is there before proposing it again: termote agents schedule list", err)
 	}

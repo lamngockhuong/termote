@@ -641,6 +641,41 @@ export default {
   'jobs.prTriggers.legacyDropped':
     'Bản Termote này đã bỏ các trigger kiểu review cũ: hãy tạo lại ở đây, với prompt của riêng bạn',
   'jobs.prTriggers.legacyDismiss': 'Đóng',
+  'jobs.prTriggers.proposals': 'Trigger nháp',
+  'jobs.prTriggers.proposalsOn': 'Trigger nháp trên {machine}',
+  'jobs.prTriggers.proposal.from': 'Đề xuất từ một Termote khác',
+  'jobs.prTriggers.proposal.pane': 'Đề xuất từ pane {pane}',
+  'jobs.prTriggers.proposal.cli': 'Đề xuất bằng lệnh termote',
+  'jobs.prTriggers.proposal.expires': 'hết hạn lúc {time}',
+  'jobs.prTriggers.proposal.open': 'Xem',
+  'jobs.prTriggers.proposal.openLabel': 'Xem trigger nháp {title}',
+  'jobs.prTriggers.proposal.dismiss': 'Bỏ qua',
+  'jobs.prTriggers.proposal.dismissLabel': 'Bỏ qua trigger nháp {title}',
+  'jobs.prTriggers.matches.show': 'Xem pull request khớp',
+  'jobs.prTriggers.matches.showLabel': 'Xem các pull request khớp với {title}',
+  'jobs.prTriggers.matches.reading': 'Đang đọc GitHub…',
+  'jobs.prTriggers.matches.title': 'Pull request khớp',
+  'jobs.prTriggers.matches.none': 'Không có pull request nào đang mở khớp',
+  'jobs.prTriggers.matches.opened': 'mở lúc {time}',
+  'jobs.prTriggers.matches.draft': 'nháp',
+  'jobs.prTriggers.matches.more': 'Chỉ đọc 100 pull request đang mở mới nhất',
+  'jobs.prTriggers.matches.note':
+    'Danh sách này để bạn kiểm tra điều kiện: trigger chỉ nhận pull request mở sau khi bạn lưu, và chưa có việc nào được thêm.',
+  'jobs.prTriggers.matches.noteSaved':
+    'Danh sách này để bạn kiểm tra điều kiện, và chưa có việc nào được thêm. Khi bạn lưu, một số pull request ở đây có thể có việc ngay: trigger đã lưu nhận cả những pull request mở từ lúc nó được tạo, được bật lại, hay đổi nhánh base hoặc repository.',
+  'jobs.prTriggers.form.proposalGone':
+    'Trigger nháp này đã bị bỏ qua hoặc hết hạn. Bấm lưu lần nữa để tạo trigger từ nội dung đang có ở đây.',
+  'jobs.prTriggers.form.proposalTitle': 'Trigger nháp',
+  'jobs.prTriggers.form.proposalHint':
+    'Một agent đề xuất trigger này cho {repo}. Không có gì chạy cho tới khi bạn lưu.',
+  'jobs.prTriggers.form.accounts': 'Tài khoản trên GitHub',
+  'jobs.prTriggers.form.account': '@{login} là tài khoản {id}',
+  'jobs.prTriggers.form.accountNone': '@{login}: không có tài khoản GitHub này',
+  'jobs.prTriggers.form.accountBot': 'bot',
+  'jobs.prTriggers.form.accountsReading': 'Đang đọc các tài khoản từ GitHub…',
+  'jobs.prTriggers.form.accountsCheck': 'Kiểm tra tài khoản',
+  'jobs.prTriggers.form.accountsFirst':
+    'Các login này do agent viết: hãy xem mỗi login là tài khoản nào trước khi lưu',
   'jobs.prTriggers.form.newTitle': 'Trigger pull request mới',
   'jobs.prTriggers.form.editTitle': 'Sửa {title}',
   'jobs.prTriggers.form.onMachine':

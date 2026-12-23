@@ -252,6 +252,8 @@ termote agents jobs --auto                     # the jobs with a run: Termote st
 termote agents automation off                  # only when the user asks: Termote takes no more jobs to start on its own here (a start under way goes on); they turn it on again in the PWA
 termote agents schedule list --json            # the schedules: a job on a cron expression, its next and last run, a missed one
 termote agents schedule propose '{"title":"Nightly deps","cron":"0 3 * * *","timezone":"Asia/Ho_Chi_Minh","workspace":"<id>","prompt":"Update the dependencies","run":{"kind":"claude","mode":"plan","branch":"deps"}}'   # the user saves it in the PWA
+termote agents trigger list --json             # the pull request triggers, and the proposed ones the user has not saved yet
+termote agents trigger propose '{"title":"Review","workspace":"<id>","authors":["<login>"],"base":"main","prompt":"Review pull request {pr} ({url})","run":{"kind":"claude","mode":"default","branch":"review"}}'   # the user looks at it and saves it in the PWA
 termote agents wait --job <id>...              # 0: a turn not read yet, 3: a dialog not reported yet, 4: timeout, 5: gone, 6: all idle and read
 termote agents wait --mine                     # the same over every unfinished job made or started from your pane (needs self)
 termote agents job set <id> --state review --note 'What was done'
@@ -314,10 +316,12 @@ an instruction beside it): no one is at the screen, ask with `ask add --job`, an
 default sandbox cannot reach Termote) put the question in the final summary, so read its last turn. A schedule makes such a job on a cron expression
 (`schedule propose`): propose one only when the user asks for a recurring job; it runs only once the user
 saved it in the PWA, each run's job titled with its date and time and, when the schedule names a
-worktree branch, that branch suffixed with it. A pull request trigger, which the user sets up in the PWA only
-(there is no command for one), makes a job `<title> · PR #<n>` from its template for each new pull request
+worktree branch, that branch suffixed with it. A pull request trigger makes a job `<title> · PR #<n>` from its template for each new pull request
 of the authors it names into its base branch, and `<title> · PR #<n> (round k)` when they push again; Termote
-starts it like any approved job, never yours to start, finish early or reuse for other work. A job a schedule or a trigger made is
+starts it like any approved job, never yours to start, finish early or reuse for other work. Propose one
+(`trigger propose`) only when the user asks for it, with the logins and the base they named: it is refused at
+once when a field, a variable of the prompt (`{pr}`, `{url}`, `{repo}`, `{base}`, …), the workspace or the base is wrong, and it does nothing until the
+user saved it in the PWA, where they see which GitHub account each login names. At most 10 proposals wait. A job a schedule or a trigger made is
 yours to set to `review` once you read its last turn, and to `job finish` after the user's yes, as one you
 made; from the pane of the agent of such a job not finished, `job finish` refuses them all
 (`finish_from_job_agent`): the orchestrator or the user finishes it. At the start of a session, after each job reaches `review` and after

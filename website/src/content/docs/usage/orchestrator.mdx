@@ -323,6 +323,23 @@ ready again, and if new commits were pushed meanwhile, that job ends and the new
 over, at most 5 rounds (you can turn these further rounds off, and change both numbers). Saving approves the
 trigger, so only the same browsers as for a schedule can.
 
+An agent only proposes one, which waits at the top of the section as a **draft trigger**:
+
+```bash
+termote agents trigger list
+termote agents trigger propose '{"title":"Review","workspace":"<id>","authors":["octocat"],"base":"main","prompt":"Review pull request {pr} ({url})","run":{"kind":"claude","mode":"default","branch":"review"}}'
+```
+
+It is refused at once when a field, a variable of the prompt, the workspace or the base branch is wrong.
+**Review** opens it in the form, filled in, for you to change and save; **Dismiss** removes it. The form shows
+which GitHub account each login names, and saves only those accounts: when a login has changed hands by the time
+you save, you are asked to look again. A draft runs nothing, at most 10 wait, and one not saved in 7 days goes.
+
+**See matching pull requests**, on a draft and in the form, reads GitHub once and lists the open pull requests
+that meet the conditions. It is there to check them: it adds no job, and a new trigger only takes pull requests
+opened after you save it. Changing one you already have is different: with an author added, or drafts turned on, it
+also takes their pull requests opened since the trigger was made or last turned on.
+
 The prompt can name the pull request with variables, filled in for each job: `{pr}` (its number), `{head}`
 and `{head7}` (its head commit, whole or its first 7 characters), `{repo}` (`owner/name`), `{base}`,
 `{author}` (the login), `{round}` and `{url}`. Write `{{` and `}}` for a brace. The form inserts them,
@@ -702,7 +719,7 @@ answering for a minute, the wait reports it, never hiding what another machine r
 when nothing else ended. You give the grants of a machine's jobs in this computer's Plan, signed in; the orchestrator never does. You
 approve runs there too, but not of a job this computer's orchestrator made or started: the orchestrator starts
 that one itself. It can propose a schedule for a machine (`termote agents --machine pi schedule propose
---workspace <id> '<json>'`, with a workspace of that machine): open the machine here to save it. A question it asks about a machine's job (`ask add --job pi::<id>`) waits here,
+--workspace <id> '<json>'`, with a workspace of that machine) and, with `trigger propose`, a pull request trigger: open the machine here to save it. A question it asks about a machine's job (`ask add --job pi::<id>`) waits here,
 and that job's finish waits for your answer.
 
 All Termotes involved run the same release: after an update, update the machines too

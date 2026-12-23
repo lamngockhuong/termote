@@ -3,16 +3,16 @@
 // overrides and isolates (U+202E makes "0001" read "1000"), the line and
 // paragraph separators, and the characters that show nothing: zero-width
 // spaces, the soft hyphen, invisible operators, interlinear annotation
-// marks, the Hangul fillers and the tag characters (which can spell out
-// hidden text, at the cost of showing the tags of a subdivision flag, the
-// black flag U+1F3F4 followed by tags). The zero-width joiner and
+// marks, the Hangul fillers, the supplementary variation selectors and the
+// tag characters (both can spell out hidden text; it costs showing the tags of
+// a subdivision flag, the black flag U+1F3F4 followed by tags). The zero-width joiner and
 // non-joiner stay: they join emoji (👩‍💻) and shape Indic and Persian text. A notification strips them
 // from a name (cleanName in agent-notify.ts, and public/notify-sw.js, which
 // cannot import this); the table view and the agent overview show them as
 // ⟨U+XXXX⟩.
 const INVISIBLE =
   '\\u00ad\\u061c\\u115f\\u1160\\u180e\\u200b\\u200e\\u200f\\u2028-\\u202e\\u2060-\\u2064' +
-  '\\u2066-\\u2069\\u3164\\ufeff\\uffa0\\ufff9-\\ufffb\\u{e0000}-\\u{e007f}'
+  '\\u2066-\\u2069\\u3164\\ufeff\\uffa0\\ufff9-\\ufffb\\u{e0000}-\\u{e007f}\\u{e0100}-\\u{e01ef}'
 
 export const UNSAFE_CHARS = new RegExp(
   `[\\u0000-\\u001f\\u007f-\\u009f${INVISIBLE}]`,

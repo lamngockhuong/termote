@@ -371,17 +371,8 @@ func checkPRTriggerInput(in prTriggerInput) (checkedPRTrigger, error) {
 	if run.Worktree != nil {
 		run.Worktree.Base = in.Base
 	}
-	if len(in.Authors) == 0 || len(in.Authors) > maxPRAuthors {
-		return c, invalidPRTrigger(fmt.Sprintf("a trigger names 1 to %d authors", maxPRAuthors))
-	}
-	for _, l := range in.Authors {
-		l = strings.TrimPrefix(strings.TrimSpace(l), "@")
-		if !ghLoginRe.MatchString(l) {
-			return c, invalidPRTrigger("an author is a GitHub login")
-		}
-		if !slices.ContainsFunc(c.logins, func(o string) bool { return strings.EqualFold(o, l) }) {
-			c.logins = append(c.logins, l)
-		}
+	if c.logins, err = prLogins(in.Authors); err != nil {
+		return c, err
 	}
 	c.quiet, c.rounds = in.QuietMinutes, in.MaxRounds
 	if c.quiet == 0 {
@@ -397,6 +388,25 @@ func checkPRTriggerInput(in prTriggerInput) (checkedPRTrigger, error) {
 	c.rereview = in.Rereview == nil || *in.Rereview
 	c.enabled, c.enable = in.Enabled == nil || *in.Enabled, in.Enabled != nil
 	return c, nil
+}
+
+// prLogins checks a trigger's authors as given: GitHub logins, an "@"
+// before one dropped, each once whatever its case.
+func prLogins(authors []string) ([]string, error) {
+	if len(authors) == 0 || len(authors) > maxPRAuthors {
+		return nil, invalidPRTrigger(fmt.Sprintf("a trigger names 1 to %d authors", maxPRAuthors))
+	}
+	var out []string
+	for _, l := range authors {
+		l = strings.TrimPrefix(strings.TrimSpace(l), "@")
+		if !ghLoginRe.MatchString(l) {
+			return nil, invalidPRTrigger("an author is a GitHub login")
+		}
+		if !slices.ContainsFunc(out, func(o string) bool { return strings.EqualFold(o, l) }) {
+			out = append(out, l)
+		}
+	}
+	return out, nil
 }
 
 // legacyTrigger: t is a trigger of the review kind this Termote no longer

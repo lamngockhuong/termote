@@ -653,6 +653,10 @@ ghép có toàn quyền.
       nhánh worktree kết thúc bằng `-pr<n>-r1-…`. Pull request của người khác, vào nhánh khác, hay còn là bản nháp thì không có việc
 - [ ] Đợi lượt đầu xong rồi đẩy thêm commit lên pull request đó: sau số phút chờ đã đặt mà không có commit nào nữa, Kế hoạch có
       thêm việc cho lượt 2. Trên pull request không có bình luận nào do Termote đăng
+- [ ] Đề xuất gửi bằng `termote agents trigger propose <json>` nằm ở mục **Trigger nháp**, có ghi pane đã gửi, và chưa chạy gì.
+      Lệnh báo lỗi ngay khi prompt có biến lạ, nhánh gốc không có trên GitHub, hoặc đã có 10 trigger nháp đang chờ
+- [ ] Bấm **Xem** ở một trigger nháp: form điền sẵn, hiện tài khoản GitHub của từng login rồi mới cho lưu. Nút **Xem pull
+      request khớp** liệt kê các pull request đang mở mà không thêm việc nào. Lưu xong thì bản nháp thành trigger
 
 ### Máy khác qua SSH
 
@@ -670,7 +674,7 @@ Cần một Termote khác, đã thêm bằng `termote machine add <alias>`.
 - [ ] Kế hoạch của máy kia có đủ lịch, đề xuất, lượt bị lỡ và trigger của nó. Khi tạo hay sửa, form ghi rõ tên máy; lưu xong,
       chạy `termote agents schedule list` trên máy đó thì thấy lịch vừa tạo
 - [ ] Đề xuất gửi bằng `termote agents --machine <m> schedule propose --workspace <id> <json>` nằm trong Kế hoạch của máy kia và
-      có ghi "Đề xuất từ một Termote khác"
+      có ghi "Đề xuất từ một Termote khác"; gửi bằng `trigger propose` thì nằm ở mục **Trigger nháp trên <máy>**
 - [ ] Khi agent trên máy kia nhờ xem lại file, bạn mở được file ngay trong thẻ câu hỏi; khi agent đề xuất thiết lập worktree,
       thanh thông báo ghi rõ tên máy
 - [ ] Khi đang mở máy kia, Cài đặt → Giới thiệu cho biết máy đó dùng backend terminal nào và cập nhật được backend đó trong một

@@ -18,7 +18,10 @@ import (
 // browser reaches them over the bridge under the same rules. An author is given as a login and kept as GitHub's numeric
 // id, read with gh when saved; a login already kept keeps its id. The
 // default base a new trigger's form offers is read with gh too (GET
-// default-base, a full client); dismissing the banner of the review kind's
+// default-base, a full client). A save that names the accounts the form
+// showed (accounts: login and id) is refused when a login is another's now
+// (pr_author_changed); one of an agent's proposal always names them
+// (pr_trigger_proposal.go). Dismissing the banner of the review kind's
 // triggers dropped takes the write role (DELETE legacy).
 
 const (
@@ -35,6 +38,8 @@ func (a *agentAPI) registerPRTriggerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc(prTriggersRoute+"/{id}", a.handlePRTrigger)
 	mux.HandleFunc(prTriggersLegacyRoute, a.handlePRTriggersLegacy)
 	mux.HandleFunc(prTriggersDefaultRoute, a.handlePRTriggersDefaultBase)
+	a.registerPRProposalRoutes(mux)
+	a.registerPRMatchRoutes(mux)
 }
 
 // prTriggerPRView is a pull request the trigger made a job for.
@@ -151,8 +156,13 @@ func (a *agentAPI) handlePRTriggers(w http.ResponseWriter, r *http.Request) {
 		if f, _, err := a.schedules.read(); err == nil {
 			dropped = f.LegacyTriggersDropped
 		}
-		jsonOK(w, map[string]any{"triggers": out, "readOnly": newer, "canGrant": canGrant(r), "legacyDropped": dropped,
-			"preamble": preambleViewOf(true)})
+		body := map[string]any{"triggers": out, "readOnly": newer, "canGrant": canGrant(r), "legacyDropped": dropped,
+			"preamble": preambleViewOf(true)}
+		// Left out when they cannot be read, and by a Termote without them.
+		if props, ok := a.prProposalViews(list, repos); ok {
+			body["proposals"] = props
+		}
+		jsonOK(w, body)
 	case http.MethodPost:
 		if !requireWriteRole(w, r) || !userOnly(w, r) {
 			return
@@ -160,12 +170,20 @@ func (a *agentAPI) handlePRTriggers(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			prTriggerInput
 			ID string `json:"id"`
+			// Proposal: the agent's proposal this saves; the trigger takes
+			// its id.
+			Proposal string      `json:"proposal"`
+			Accounts []prAccount `json:"accounts"`
 		}
 		if !decodeJobBodyOnly(w, r, &in) || !a.prTriggersReady(w) {
 			return
 		}
 		if in.ID != "" && !validTemplateID(in.ID) {
 			writeJobError(w, invalidPRTrigger("id is 16 hex digits"))
+			return
+		}
+		if in.Proposal != "" && in.ID != in.Proposal {
+			writeJobError(w, invalidPRTrigger("a proposal's trigger is saved under the proposal's id"))
 			return
 		}
 		if old, ok := a.schedules.trigger(in.ID); ok {
@@ -183,10 +201,22 @@ func (a *agentAPI) handlePRTriggers(w http.ResponseWriter, r *http.Request) {
 				writeJobError(w, err)
 				return
 			}
+			a.proposalSaved(in.Proposal)
 			a.respondPRTrigger(w, old)
 			return
 		}
+		if in.Proposal != "" {
+			if err := a.proposalToSave(in.Proposal); err != nil {
+				writeJobError(w, err)
+				return
+			}
+		}
 		t, err := a.checkedPRTrigger(r.Context(), in.prTriggerInput, "", nil)
+		if err == nil && (in.Proposal != "" || len(in.Accounts) > 0) {
+			// A proposal's logins are an agent's: saved only as the
+			// accounts the user was shown.
+			err = a.asShown(t.Authors, in.Accounts)
+		}
 		if err != nil {
 			writeJobError(w, err)
 			return
@@ -214,6 +244,7 @@ func (a *agentAPI) handlePRTriggers(w http.ResponseWriter, r *http.Request) {
 			return nil
 		})
 		if saved != nil {
+			a.proposalSaved(in.Proposal)
 			a.respondPRTrigger(w, *saved)
 			return
 		}
@@ -222,7 +253,8 @@ func (a *agentAPI) handlePRTriggers(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		auditf("pr_trigger_created", "trigger", t.ID, "digest", t.Run.Approval.Digest, "kind", t.Run.Kind,
-			"mode", cmp.Or(t.Run.Mode, "default"), "base", t.Base, "setup", t.Run.Setup, "authors", len(t.Authors), "by", by, "via", via)
+			"mode", cmp.Or(t.Run.Mode, "default"), "base", t.Base, "setup", t.Run.Setup, "authors", len(t.Authors), "proposal", in.Proposal, "by", by, "via", via)
+		a.proposalSaved(in.Proposal)
 		a.prTriggers.wake(t.ID)
 		a.respondPRTrigger(w, t)
 	default:
@@ -302,6 +334,29 @@ func knownAuthors(logins []string, known []prAuthor) ([]prAuthor, bool) {
 	return out, true
 }
 
+// knownAuthor is the one of known login names on host.
+func knownAuthor(known []prAuthor, host, login string) (prAuthor, bool) {
+	i := slices.IndexFunc(known, func(k prAuthor) bool { return strings.EqualFold(k.Login, login) && strings.EqualFold(k.Host, host) })
+	if i < 0 {
+		return prAuthor{}, false
+	}
+	return known[i], true
+}
+
+func authorOf(u ghUser, host string) prAuthor {
+	return prAuthor{ID: u.ID, Login: u.Login, Bot: u.Type == "Bot", Host: host}
+}
+
+// asShown is accountsAsShown; accounts that are others now are read again at
+// the form's next look.
+func (a *agentAPI) asShown(authors []prAuthor, shown []prAccount) error {
+	err := accountsAsShown(authors, shown)
+	if err != nil {
+		a.prLooks.forgetUsers()
+	}
+	return err
+}
+
 // resolveAuthors reads each login's account on the GitHub host of repo's
 // repository; one known already on that host keeps its id.
 func (a *agentAPI) resolveAuthors(ctx context.Context, repo string, logins []string, known []prAuthor) ([]prAuthor, error) {
@@ -314,8 +369,8 @@ func (a *agentAPI) resolveAuthors(ctx context.Context, repo string, logins []str
 	host := gr.Host
 	out := make([]prAuthor, 0, len(logins))
 	for _, l := range logins {
-		if i := slices.IndexFunc(known, func(k prAuthor) bool { return strings.EqualFold(k.Login, l) && strings.EqualFold(k.Host, host) }); i >= 0 {
-			out = append(out, known[i])
+		if k, ok := knownAuthor(known, host, l); ok {
+			out = append(out, k)
 			continue
 		}
 		u, err := a.ci.gh.userByLogin(ctx, host, l)
@@ -326,7 +381,7 @@ func (a *agentAPI) resolveAuthors(ctx context.Context, repo string, logins []str
 			return nil, err
 		}
 		if !slices.ContainsFunc(out, func(o prAuthor) bool { return o.ID == u.ID }) {
-			out = append(out, prAuthor{ID: u.ID, Login: u.Login, Bot: u.Type == "Bot", Host: host})
+			out = append(out, authorOf(u, host))
 		}
 	}
 	// A gh call once started runs to its own end: a read that ended after
@@ -383,7 +438,8 @@ func (a *agentAPI) handlePRTrigger(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		prTriggerInput
-		Updated string `json:"updated"`
+		Updated  string      `json:"updated"`
+		Accounts []prAccount `json:"accounts"`
 	}
 	if !decodeJobBodyOnly(w, r, &in) || !a.prTriggersReady(w) {
 		return
@@ -402,6 +458,9 @@ func (a *agentAPI) handlePRTrigger(w http.ResponseWriter, r *http.Request) {
 		in.Enabled = &old.Enabled
 	}
 	next, err := a.checkedPRTrigger(r.Context(), in.prTriggerInput, old.Repo, old.Authors)
+	if err == nil && len(in.Accounts) > 0 {
+		err = a.asShown(next.Authors, in.Accounts)
+	}
 	if err != nil {
 		writeJobError(w, err)
 		return

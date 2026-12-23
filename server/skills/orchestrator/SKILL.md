@@ -58,6 +58,8 @@ termote agents jobs --auto                    # the jobs Termote may start on it
 termote agents automation off                 # only when the user asks: Termote takes no more jobs to start on its own here; a start under way goes on
 termote agents schedule list [--json]         # schedules: a job made on a cron expression, next and last run, missed runs
 termote agents schedule propose '<json>'      # {title, cron, timezone, workspace, prompt, run, keep}; the user saves it in the PWA
+termote agents trigger list [--json]          # pull request triggers, and the proposed ones the user has not saved
+termote agents trigger propose '<json>'       # {title, workspace, authors, base, prompt, run, drafts, rereview, quietMinutes, maxRounds}; the user saves it in the PWA
 termote agents job remove <id>                # a done, failed or abandoned job only
 termote agents job finish <id> --close [--remove-worktree]   # after the user's yes: close its tab, remove its worktree
 termote agents job finish <id> --close --remove-worktree --close-tabs <key>,...   # also the idle shell tabs the user agreed to close
@@ -271,8 +273,11 @@ The rest of this section is about the questions you recorded with `ask add`.
   schedule names a worktree branch), started like any approved job. A run is skipped while the one before is to do or under way.
   On a machine (`--machine <m> schedule propose --workspace <its workspace>`), the user saves it in the PWA
   with that machine open.
-- Pull request triggers are set up by the user in the PWA only (no command): each new pull request of the
-  authors a trigger names, into its base branch, gets a job `<title> · PR #<n>` from the trigger's prompt
+- Pull request triggers: when the user asks for a job on each new pull request, `trigger propose` one (the
+  workspace, the authors' GitHub logins, the base branch, a prompt with `{pr}` or `{url}`,
+  the run; never a mode that skips permissions). Nothing runs until the user saved it in the PWA (with
+  `--machine <m>`, that machine open there), where they see the account each login names; never ask them to
+  save it unseen. Once saved, each new pull request of the authors a trigger names, into its base branch, gets a job `<title> · PR #<n>` from the trigger's prompt
   (`<title> · PR #<n> (round k)` after a new push), started by Termote like any approved job. Leave those
   jobs to it: never `start --job` one, never send its agent other work, and never approve or merge the
   pull request for it.

@@ -40,6 +40,8 @@ describe('UNSAFE_CHARS', () => {
     '\u{e0000}',
     '\u{e0041}',
     '\u{e007f}',
+    '\u{e0100}',
+    '\u{e01ef}',
   ])('matches %j', (c) => {
     expect(c.replace(UNSAFE_CHARS, '')).toBe('')
   })

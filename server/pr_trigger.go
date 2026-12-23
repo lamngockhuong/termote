@@ -486,7 +486,7 @@ func decidePRRounds(t *prTrigger, prs []ghRepoPR, round func(string) prRoundStat
 		if pr.Number < 1 {
 			continue
 		}
-		takes := t.takes(host, pr.UserID) && (t.Drafts || !pr.Draft)
+		takes := t.takesPR(host, pr)
 		st := t.PRs[pr.Number]
 		if st != nil {
 			switch {

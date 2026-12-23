@@ -14,6 +14,7 @@ const store = vi.hoisted(() => ({
   enable: vi.fn(),
   remove: vi.fn(),
   dismiss: vi.fn(),
+  drop: vi.fn(),
   sheet: [] as unknown[],
 }))
 vi.mock('../hooks/use-pr-triggers', () => ({
@@ -21,6 +22,7 @@ vi.mock('../hooks/use-pr-triggers', () => ({
   enablePRTrigger: (...a: unknown[]) => store.enable(...a),
   removePRTrigger: (...a: unknown[]) => store.remove(...a),
   dismissLegacyTriggers: () => store.dismiss(),
+  dismissPRProposal: (...a: unknown[]) => store.drop(...a),
 }))
 vi.mock('./pr-trigger-edit-sheet', async (orig) => ({
   ...(await orig<typeof import('./pr-trigger-edit-sheet')>()),
@@ -34,7 +36,12 @@ vi.mock('./pr-trigger-edit-sheet', async (orig) => ({
   },
 }))
 
-import { type PRTrigger, RequestError } from '../hooks/use-mux-api'
+import { OpenMachineContext } from '../contexts/open-machine-context'
+import {
+  type PRTrigger,
+  type PRTriggerProposal,
+  RequestError,
+} from '../hooks/use-mux-api'
 import { formatDateTime } from '../i18n/format'
 import { tFor } from '../i18n/i18n-context'
 import { OverviewPRTriggers } from './overview-pr-triggers'
@@ -428,5 +435,145 @@ describe('OverviewPRTriggers', () => {
         name: t('jobs.prTriggers.legacyDismiss'),
       }),
     ).toBeNull()
+  })
+})
+
+describe('OverviewPRTriggers drafts', () => {
+  const proposal = (over: Partial<PRTriggerProposal> = {}) =>
+    ({
+      id: 'p1',
+      title: 'Proposed reviews',
+      workspace: 'w1',
+      repoLabel: 'acme-api',
+      authors: ['alice', 'bob'],
+      base: 'main',
+      drafts: false,
+      rereview: true,
+      quietMinutes: 10,
+      maxRounds: 5,
+      prompt: 'Review it',
+      run: { kind: 'claude', setup: 'none' },
+      created: '2026-12-23T00:00:00Z',
+      expires: '2026-12-30T00:00:00Z',
+      ...over,
+    }) as PRTriggerProposal
+  const matches = (title: string) =>
+    screen.queryByRole('button', {
+      name: t('jobs.prTriggers.matches.showLabel', { title }),
+    })
+
+  it('come first, with where each came from, and open in the form', () => {
+    show({
+      proposals: [
+        proposal({
+          pane: { ref: `${GROUPS[0].name}/agents`, workspace: GROUPS[0].id },
+        }),
+        proposal({ id: 'p2', title: 'Far', from: 'x', workspace: '' }),
+        proposal({ id: 'p3', title: 'Shell' }),
+        // A pane's name is not shown once its workspace is closed, or its
+        // id another's: it could be a hidden one's
+        proposal({
+          id: 'p4',
+          title: 'Closed',
+          pane: { ref: 'old/agents', workspace: 'gone' },
+        }),
+        proposal({
+          id: 'p5',
+          title: 'Reused',
+          pane: { ref: 'old/agents', workspace: GROUPS[0].id },
+        }),
+      ],
+    })
+    expect(document.body).not.toHaveTextContent('old/agents')
+    const row = item('Proposed reviews')
+    expect(row).toHaveTextContent(
+      t('jobs.prTriggers.proposal.pane', {
+        pane: `${GROUPS[0].name}/agents`,
+      }),
+    )
+    expect(row).toHaveTextContent('@alice, @bob')
+    expect(item('Far')).toHaveTextContent(t('jobs.prTriggers.proposal.from'))
+    expect(item('Shell')).toHaveTextContent(t('jobs.prTriggers.proposal.cli'))
+    expect(screen.getByText(t('jobs.prTriggers.proposals'))).toBeInTheDocument()
+    expect(
+      row.compareDocumentPosition(item('Team reviews')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    // Nothing to read GitHub in while its repository is open nowhere
+    expect(matches('Proposed reviews')).toBeInTheDocument()
+    expect(matches('Far')).toBeNull()
+    fireEvent.click(
+      within(row).getByRole('button', {
+        name: t('jobs.prTriggers.proposal.openLabel', {
+          title: 'Proposed reviews',
+        }),
+      }),
+    )
+    expect(store.sheet.at(-1)).toMatchObject({
+      trigger: null,
+      proposal: { id: 'p1' },
+      looks: true,
+    })
+  })
+
+  it('name the machine open, and never a workspace hidden here', () => {
+    render(
+      <OpenMachineContext.Provider
+        value={{
+          caps: { clientSideSelect: false, copyMode: true },
+          capsLoaded: true,
+          label: 'Box',
+        }}
+      >
+        {(() => {
+          store.state = loaded({
+            proposals: [
+              proposal({ pane: { ref: 'secret/agents', workspace: 'w9' } }),
+              proposal({ id: 'p2', title: 'Hidden one', workspace: 'w9' }),
+            ],
+          })
+          return (
+            <OverviewPRTriggers
+              groups={GROUPS}
+              named={[...GROUPS, { id: 'w9', name: 'Hidden' }]}
+              hiddenGroupIds={new Set(['w9'])}
+            />
+          )
+        })()}
+      </OpenMachineContext.Provider>,
+    )
+    expect(
+      screen.getByText(t('jobs.prTriggers.proposalsOn', { machine: 'Box' })),
+    ).toBeInTheDocument()
+    expect(item('Proposed reviews')).toHaveTextContent('Hidden')
+    expect(document.body).not.toHaveTextContent('secret')
+    expect(screen.queryByText('Hidden one')).toBeNull()
+  })
+
+  it('are dismissed, and say why one was not', async () => {
+    store.drop.mockRejectedValueOnce(new RequestError(409, 'proposal_gone', ''))
+    show({ proposals: [proposal()] })
+    const dismiss = screen.getByRole('button', {
+      name: t('jobs.prTriggers.proposal.dismissLabel', {
+        title: 'Proposed reviews',
+      }),
+    })
+    await act(async () => fireEvent.click(dismiss))
+    expect(store.drop).toHaveBeenCalledWith(proposal())
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      t('errors.proposal_gone'),
+    )
+  })
+
+  it('are only read where the triggers cannot be changed', () => {
+    show({ proposals: [proposal()], readOnly: true })
+    expect(within(item('Proposed reviews')).queryByRole('button')).toBeNull()
+    cleanup()
+    // Not signed in here: dismissed, but GitHub is not asked
+    show({ proposals: [proposal()], canGrant: false })
+    expect(matches('Proposed reviews')).toBeNull()
+    expect(
+      within(item('Proposed reviews')).getAllByRole('button'),
+    ).toHaveLength(2)
   })
 })

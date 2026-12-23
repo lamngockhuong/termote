@@ -126,4 +126,6 @@ export default {
   'dialogs.notify.scheduleSkipped':
     'A scheduled run was skipped: the one before is not done',
   'dialogs.notify.scheduleProposed': 'An agent proposes a schedule',
+  'dialogs.notify.prTriggerProposed':
+    'An agent proposes a pull request trigger',
 } as const

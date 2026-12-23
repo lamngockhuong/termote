@@ -37,7 +37,7 @@ Part of the [security invariants](README.md): other Termote servers reached over
   (`/login`, `/pair`, `/login/link`, `/api/mux/logout`), `login-links`, `devices*`, `signins*`, `push*`,
   `settings*`, anything under `dispatch/` (turning Automation off by the machine's own CLI; `dispatch` itself is
   reached, and its handler takes a change only for `canGrant`, Job dispatcher in agents.md;
-  `schedules*`, `schedule-preview`, `schedule-proposals*` and `pr-triggers*` are reached too, and their handlers
+  `schedules*`, `schedule-preview`, `schedule-proposals*`, `pr-triggers*`, `pr-trigger-proposals*`, `pr-trigger-authors` and `pr-trigger-matches` are reached too, and their handlers
   decide by role and origin, the table under Schedules in agents.md; so is `worktree-setup/proposal*`, read by a
   full client and changed for `canGrant` only, Worktree setup in mux.md. `alerts*` and `settings*` stay closed
   for good: an alert destination makes the machine send to an address, from its own network, with a secret it
@@ -244,7 +244,8 @@ Part of the [security invariants](README.md): other Termote servers reached over
   `jobs/{id}`, `jobs/{id}/ci`, `jobs/{id}/event`, `jobs/{id}/finish`, `jobs/{id}/finish/env` and
   `jobs/{id}/grants*` (the machine decides each by origin on the bridge, Machine bridge), `schedules`,
   `schedules/{id}`, `schedules/{id}/missed`, `schedule-preview`, `schedule-proposals`,
-  `schedule-proposals/{id}`, `pr-triggers` and `pr-triggers/{id}` (`legacy` and `default-base` among them; decided
+  `schedule-proposals/{id}`, `pr-triggers` and `pr-triggers/{id}` (`legacy` and `default-base` among them),
+  `pr-trigger-proposals`, `pr-trigger-proposals/{id}`, `pr-trigger-authors` and `pr-trigger-matches` (decided
   there too, `TestMachineSchedulesFromSignedInBrowser`, `TestMachineSchedulesRefusals`; the audit's
   `machine-request` leaves the id out, `machineAuditPath`), of
   the orchestrator's questions `asks`, `asks/{id}/files/content` and `asks/{id}/files/raw` (a review's files, Review

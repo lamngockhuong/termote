@@ -4,7 +4,10 @@ import {
   createPRTrigger,
   deletePRTrigger,
   dismissLegacyPRTriggers,
+  dismissPRTriggerProposal,
+  fetchPRTriggerAccounts,
   fetchPRTriggerDefaultBase,
+  fetchPRTriggerMatches,
   fetchPRTriggers,
   type PRTriggerInput,
   RequestError,
@@ -164,6 +167,58 @@ describe('pull request trigger requests', () => {
     await expect(deletePRTrigger('r1', 'u0')).rejects.toBeInstanceOf(
       RequestError,
     )
+  })
+
+  it('reads the proposals, none when the server sends none', async () => {
+    mockFetch({
+      triggers: [],
+      proposals: [{ id: 'p1', authors: ['alice', 3] }, { id: 'p2' }, 'junk'],
+    })
+    expect((await fetchPRTriggers()).proposals).toEqual([
+      { id: 'p1', authors: ['alice'] },
+      { id: 'p2', authors: [] },
+    ])
+    mockFetch({ triggers: [] })
+    expect((await fetchPRTriggers()).proposals).toBeUndefined()
+    const sent = mockFetch({ ok: true })
+    await dismissPRTriggerProposal('p/1')
+    expect(sent[0]).toMatchObject({
+      url: '/api/mux/pr-trigger-proposals/p%2F1',
+      method: 'DELETE',
+    })
+  })
+
+  it('reads the accounts and the matching pull requests', async () => {
+    let sent = mockFetch({ authors: [{ id: 101, login: 'alice' }, 'junk'] })
+    expect(
+      await fetchPRTriggerAccounts({ workspace: '$1', logins: ['alice', 'b'] }),
+    ).toEqual([{ id: 101, login: 'alice' }])
+    expect(sent[0].url).toBe(
+      '/api/mux/pr-trigger-authors?workspace=%241&login=alice&login=b',
+    )
+    const at = { workspace: '', trigger: 'r1', logins: ['alice'], base: 'main' }
+    sent = mockFetch({ prs: [{ number: 7 }, null], more: true })
+    expect(await fetchPRTriggerMatches({ ...at, drafts: true })).toEqual({
+      prs: [{ number: 7 }],
+      more: true,
+    })
+    expect(sent[0].url).toBe(
+      '/api/mux/pr-trigger-matches?trigger=r1&login=alice&base=main&drafts=1',
+    )
+    sent = mockFetch(null)
+    expect(await fetchPRTriggerMatches({ ...at, drafts: false })).toEqual({
+      prs: [],
+      more: false,
+    })
+    expect(sent[0].url).not.toContain('drafts')
+    expect(await fetchPRTriggerAccounts(at)).toEqual([])
+    mockFetch({ code: 'ci_busy', error: 'x' }, 429)
+    await expect(fetchPRTriggerAccounts(at)).rejects.toMatchObject({
+      code: 'ci_busy',
+    })
+    await expect(
+      fetchPRTriggerMatches({ ...at, drafts: false }),
+    ).rejects.toMatchObject({ code: 'ci_busy' })
   })
 
   it('asks only the open machine for its triggers', async () => {

@@ -13,17 +13,19 @@ import {
   createPRTrigger,
   deletePRTrigger,
   dismissLegacyPRTriggers,
+  dismissPRTriggerProposal,
   fetchPRTriggers,
   type PRTrigger,
   type PRTriggerInput,
   type PRTriggerList,
+  type PRTriggerProposal,
   RequestError,
   type ScheduleList,
   updatePRTrigger,
 } from './use-mux-api'
 
-// The pull request triggers of the open machine, else this server's
-// (/pr-triggers), read while
+// The pull request triggers of the open machine, else this server's, and the
+// ones agents proposed (/pr-triggers), read while
 // the agent overview polls, every PR_TRIGGERS_POLL at most, and at once
 // after each change made here. One copy, shared by every reader.
 
@@ -37,6 +39,9 @@ export interface PRTriggersState {
   legacyDropped: boolean
   // Termote's preamble for a trigger's jobs (shown read only)
   preamble?: ScheduleList['preamble']
+  // The triggers agents proposed, none saved yet; undefined when the server
+  // sends none: it is older, or could not read them
+  proposals?: PRTriggerProposal[]
   loaded: boolean
   // The last read failed; the triggers are the last ones read
   error: boolean
@@ -160,7 +165,11 @@ function put(t: PRTrigger) {
 }
 
 // The refusals that say what was read is stale
-const STALE = new Set(['pr_trigger_changed', 'pr_trigger_not_found'])
+const STALE = new Set([
+  'pr_trigger_changed',
+  'pr_trigger_not_found',
+  'proposal_gone',
+])
 
 // A refusal for its caller to explain; one that says what was read is
 // stale, or no answer at all, reads the triggers again first.
@@ -200,30 +209,50 @@ function holds(t: PRTrigger, input: PRTriggerInput): boolean {
   )
 }
 
-// Saves entry, a new trigger, or changes trigger as it was read. Saving
-// approves it. Throws RequestError (pr_trigger_changed: read again, it holds
-// something else, an earlier try of entry too) or UnansweredSave.
+// Takes out proposal id: dismissed, or its trigger is saved
+function dropProposal(id: string) {
+  readSeq++
+  set({ proposals: state.proposals?.filter((p) => p.id !== id) })
+}
+
+// Saves entry, a new trigger (proposal: it is an agent's proposal, whose id
+// it takes), or changes trigger as it was read. Saving approves it. Throws
+// RequestError (pr_trigger_changed: read again, it holds something else, an
+// earlier try of entry too) or UnansweredSave.
 export async function savePRTrigger(
   input: PRTriggerInput,
-  to: PRTrigger | NewEntry,
+  to: PRTrigger | (NewEntry & { proposal?: boolean }),
 ): Promise<PRTrigger> {
   const change = 'updated' in to
+  const proposal = !change && to.proposal
   try {
     const t = await settleSave<PRTrigger>({
       send: () =>
         change
           ? updatePRTrigger(to.id, { ...input, updated: to.updated })
-          : createPRTrigger({ ...input, id: to.id }),
+          : createPRTrigger({
+              ...input,
+              id: to.id,
+              ...(proposal && { proposal: to.id }),
+            }),
       reread: async () => (await reloadPRTriggers())?.triggers,
       id: to.id,
-      ...(change ? { was: to.updated } : { again: to.again }),
+      // Another tab may have saved the same proposal: what is there is
+      // compared even on the first try
+      ...(change ? { was: to.updated } : { again: to.again || proposal }),
       changedCode: 'pr_trigger_changed',
       holds: (x) => holds(x, input),
     })
     put(t)
+    if (proposal) dropProposal(t.id)
     return t
   } catch (err) {
-    if (err instanceof RequestError && err.code === 'pr_trigger_not_found')
+    // pr_trigger_changed has been read again already
+    if (
+      err instanceof RequestError &&
+      err.code !== 'pr_trigger_changed' &&
+      STALE.has(err.code)
+    )
       await reloadPRTriggers()
     throw err
   }
@@ -271,6 +300,14 @@ export function removePRTrigger(trigger: PRTrigger): Promise<void> {
     removed.add(trigger.id)
     readSeq++
     set({ triggers: state.triggers.filter((t) => t.id !== trigger.id) })
+  })
+}
+
+// Dismisses an agent's proposal. Throws RequestError.
+export function dismissPRProposal(proposal: PRTriggerProposal): Promise<void> {
+  return write(async () => {
+    await dismissPRTriggerProposal(proposal.id)
+    dropProposal(proposal.id)
   })
 }
 

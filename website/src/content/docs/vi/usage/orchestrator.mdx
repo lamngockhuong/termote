@@ -324,6 +324,23 @@ lại, còn nếu trong lúc đó tác giả đẩy commit mới thì việc ấ
 lượt thêm này, và đổi cả hai con số). Lưu trigger là duyệt trigger, nên chỉ những trình duyệt
 lưu được lịch mới lưu được trigger.
 
+Agent chỉ đề xuất được trigger, và đề xuất nằm ở đầu mục này dưới tên **Trigger nháp**:
+
+```bash
+termote agents trigger list
+termote agents trigger propose '{"title":"Review","workspace":"<id>","authors":["octocat"],"base":"main","prompt":"Review pull request {pr} ({url})","run":{"kind":"claude","mode":"default","branch":"review"}}'
+```
+
+Lệnh báo lỗi ngay khi một trường, một biến trong prompt, workspace hay nhánh base không đúng. Nút **Xem** mở
+biểu mẫu đã điền sẵn để bạn sửa rồi lưu; nút **Bỏ qua** xóa đề xuất. Biểu mẫu cho thấy mỗi login là tài khoản
+GitHub nào và chỉ lưu đúng những tài khoản đó: nếu tới lúc lưu mà login đã thuộc về người khác, Termote yêu cầu
+bạn xem lại. Trigger nháp không chạy gì; nhiều nhất 10 bản nằm chờ, bản nào quá 7 ngày chưa lưu thì tự mất.
+
+Nút **Xem pull request khớp**, có ở trigger nháp và trong biểu mẫu, đọc GitHub một lần rồi liệt kê các pull
+request đang mở thỏa điều kiện. Danh sách chỉ để bạn kiểm tra: không có việc nào được thêm, và trigger mới chỉ nhận
+pull request mở sau khi bạn lưu. Sửa một trigger đang có thì khác: khi thêm tác giả hay bật nhận pull request nháp,
+trigger nhận cả những pull request mở từ lúc nó được tạo hoặc được bật lại.
+
 Prompt có thể nêu pull request bằng biến, Termote điền cho từng việc: `{pr}` (số của nó), `{head}` và
 `{head7}` (commit head, đủ cả chuỗi hoặc 7 ký tự đầu), `{repo}` (`owner/name`), `{base}`, `{author}`
 (login), `{round}` và `{url}`. Muốn có dấu ngoặc nhọn thì viết `{{` và `}}`. Biểu mẫu có nút chèn biến,
@@ -702,7 +719,8 @@ phút, lần chờ báo điều đó, không bao giờ che kết quả của má
 khác kết thúc. Bạn cấp ủy quyền cho việc của một máy trong tab Kế hoạch của máy tính này, khi đã đăng nhập;
 orchestrator không bao giờ tự cấp. Bạn cũng duyệt cấu hình chạy ở đó, trừ việc do orchestrator của máy tính này tạo
 hoặc khởi động: việc đó do chính orchestrator khởi động. Orchestrator đề xuất được lịch cho một máy
-(`termote agents --machine pi schedule propose --workspace <id> '<json>'`, với workspace của máy đó); bạn mở
+(`termote agents --machine pi schedule propose --workspace <id> '<json>'`, với workspace của máy đó), và đề xuất
+trigger pull request bằng `trigger propose`; bạn mở
 máy đó ở đây để lưu. Câu hỏi nó đặt về việc của một máy (`ask add --job pi::<id>`) chờ ở
 đây, và việc dọn việc đó chờ câu trả lời của bạn.
 

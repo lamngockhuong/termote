@@ -668,7 +668,13 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/pr_trigger.go`                            | The triggers' loop: rounds, stale and held jobs, a job per event    |
 | `server/pr_trigger_vars.go`                       | The prompt's variables: checked, filled, title and branch suffix    |
 | `server/pr_trigger_routes.go`                     | `/api/mux/pr-triggers*`, authors read as GitHub ids, default base   |
-| `server/pr_trigger_gh.go`                         | The triggers' gh calls: open pull requests, users                   |
+| `server/pr_trigger_gh.go`                         | The triggers' gh calls: open pull requests, users, a branch         |
+| `server/pr_trigger_proposal.go`                   | `/api/mux/pr-trigger-proposals*`: an agent's proposal (CLI only)    |
+| `server/pr_trigger_proposal_store.go`             | `pr-trigger-proposals.json`: at most 10, 7 days, never a trigger    |
+| `server/pr_trigger_match.go`                      | What the form reads: authors' accounts, matching pull requests      |
+| `server/cli_agents_trigger.go`                    | `termote agents trigger list`, `trigger propose`                    |
+| `pwa/src/components/pr-trigger-matches.tsx`       | The open pull requests a trigger's conditions take, read once       |
+| `pwa/src/hooks/use-pr-trigger-accounts.ts`        | The accounts a trigger's logins name, read when asked               |
 | `server/base_fetch.go`                            | `baseFetcher`: the only network git, a trigger's base over https    |
 | `server/job_grants.go`                            | Grants to answer dialogs: made only from a signed-in browser        |
 | `server/job_pr.go`                                | A job's pull requests: summary, failing set, pins                   |

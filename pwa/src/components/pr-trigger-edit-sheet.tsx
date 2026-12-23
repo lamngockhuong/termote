@@ -5,18 +5,20 @@ import {
   fetchPRTriggerDefaultBase,
   type PRTrigger,
   type PRTriggerInput,
+  type PRTriggerProposal,
   type PRTriggerRun,
   RequestError,
   type ScheduleList,
   type StartAgentKind,
 } from '../hooks/use-mux-api'
+import { usePRTriggerAccounts } from '../hooks/use-pr-trigger-accounts'
 import { prTriggerById, savePRTrigger } from '../hooks/use-pr-triggers'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
-import type { Translate } from '../i18n/translate'
 import type { SessionGroup } from '../types/session'
 import { AGENT_MODES, agentModeOf } from '../utils/agent-modes'
 import { workspaceName } from '../utils/jobs'
+import { prTriggerErrorText } from '../utils/pr-trigger-error'
 import {
   fillPRPrompt,
   PR_VARS,
@@ -25,9 +27,9 @@ import {
   prPromptValid,
   samplePRValues,
 } from '../utils/pr-trigger-prompt'
-import { serverErrorText } from '../utils/server-error'
 import { newEntryId, UnansweredSave } from '../utils/settled-save'
 import { visibleUnsafe } from '../utils/unsafe-chars'
+import { PRTriggerMatches } from './pr-trigger-matches'
 import { isRunKind, RunConfigFields } from './run-config-fields'
 import { Button } from './ui/button'
 import { Sheet } from './ui/sheet'
@@ -35,6 +37,11 @@ import { Sheet } from './ui/sheet'
 interface Props {
   // The trigger to change; none: a new one
   trigger: PRTrigger | null
+  // An agent's proposal to look at, edit and save as a new trigger
+  proposal?: PRTriggerProposal
+  // The server reads accounts and matching pull requests for the form: an
+  // older one does not
+  looks?: boolean
   // The workspaces a trigger can be given: the open ones not hidden here
   groups: readonly SessionGroup[]
   // Every workspace, hidden ones under a common name: the one a trigger
@@ -111,22 +118,6 @@ export function parseLogins(text: string): string[] {
   return out
 }
 
-// What a refusal tells the user. pr_trigger_invalid comes with the server's
-// own sentence on what is wrong, safe to show.
-export function prTriggerErrorText(
-  err: unknown,
-  t: Translate<MessageKey>,
-): string {
-  if (err instanceof UnansweredSave)
-    return t(err.listRead ? 'jobs.save.missing' : 'jobs.save.unknown')
-  if (!(err instanceof RequestError)) return t('jobs.prTriggers.failed')
-  if (err.code === 'pr_trigger_invalid' && err.message)
-    return t('jobs.prTriggers.form.invalid', {
-      reason: visibleUnsafe(err.message),
-    })
-  return serverErrorText(err, t)
-}
-
 // A whole number from 1 to most, or none
 function count(text: string, most: number): number | undefined {
   const n = Number(text)
@@ -140,9 +131,13 @@ function count(text: string, most: number): number | undefined {
 // schedule's: the prompt with its variables, the agent, its mode, the
 // worktree and its setup. Saving approves it, so only a browser signed in to
 // the server the page came from saves, on a machine too; any other reads it. The agent never runs in bypass:
-// it reads other people's text.
+// it reads other people's text. A proposal fills in the form; its logins are
+// an agent's, so it is saved only once the user was shown the account each
+// one names, and as those accounts.
 export function PRTriggerEditSheet({
   trigger: opened,
+  proposal,
+  looks,
   groups,
   named,
   canGrant,
@@ -159,35 +154,39 @@ export function PRTriggerEditSheet({
   const [trigger, setTrigger] = useState(opened)
   // It changed since it was read: the draft stays, this is what it is now
   const [changed, setChanged] = useState<PRTrigger | null>(null)
-  const run = opened?.run
+  const from = opened ?? proposal
+  const run = from?.run
   const startKind = run && isRunKind(run.kind) ? run.kind : 'claude'
-  const [title, setTitle] = useState(opened?.title ?? '')
-  const [workspace, setWorkspace] = useState(opened?.workspace ?? '')
+  const [title, setTitle] = useState(from?.title ?? '')
+  const [workspace, setWorkspace] = useState(from?.workspace ?? '')
   const [authors, setAuthors] = useState(
-    opened?.authors.map((a) => a.login).join(', ') ?? '',
+    (opened?.authors.map((a) => a.login) ?? proposal?.authors ?? []).join(', '),
   )
-  const [drafts, setDrafts] = useState(opened?.drafts ?? false)
-  const [rereview, setRereview] = useState(opened?.rereview ?? true)
+  const [drafts, setDrafts] = useState(from?.drafts ?? false)
+  const [rereview, setRereview] = useState(from?.rereview ?? true)
   const [quiet, setQuiet] = useState(
-    String(opened?.quietMinutes || DEFAULT_QUIET),
+    String(from?.quietMinutes || DEFAULT_QUIET),
   )
   const [rounds, setRounds] = useState(
-    String(opened?.maxRounds || DEFAULT_ROUNDS),
+    String(from?.maxRounds || DEFAULT_ROUNDS),
   )
-  const [prompt, setPrompt] = useState(opened?.prompt ?? DEFAULT_PR_PROMPT)
+  const [prompt, setPrompt] = useState(from?.prompt ?? DEFAULT_PR_PROMPT)
   const [kind, setKind] = useState<StartAgentKind>(startKind)
   const [mode, setMode] = useState(reviewModeOf(startKind, run?.mode))
-  const [base, setBase] = useState(opened?.base ?? '')
+  const [base, setBase] = useState(from?.base ?? '')
   // The user typed a base: the default branch read never replaces it
-  const [baseTyped, setBaseTyped] = useState(!!opened)
+  const [baseTyped, setBaseTyped] = useState(!!from)
   const [branch, setBranch] = useState(run?.branch ?? '')
   // Off unless asked for: the setup may copy secrets where the agent reads
   // other people's text
   const [setup, setSetup] = useState(run?.setup === 'full')
   const machine = useOpenMachine()
-  // A new one's id, the same for every try, and whether one of them got no
-  // answer: it may be saved already
-  const [newId] = useState(newEntryId)
+  // A new one's id (a proposal's own), the same for every try, and whether
+  // one of them got no answer: it may be saved already
+  const [newId, setNewId] = useState(() => proposal?.id ?? newEntryId())
+  // The proposal was dismissed or expired meanwhile: the draft stays, and is
+  // saved as a new trigger once the user asks again
+  const [gone, setGone] = useState(false)
   const again = useRef(false)
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -237,6 +236,28 @@ export function PRTriggerEditSheet({
     }
   }, [pickedWorkspace, baseTyped])
 
+  const logins = parseLogins(authors)
+  const loginsOK = logins.length > 0 && logins.length <= MAX_AUTHORS
+  const look = { workspace: pickedWorkspace, trigger: trigger?.id, logins }
+  const known = usePRTriggerAccounts(look, opened?.authors)
+  const canLook =
+    canSave && !!looks && loginsOK && (!!pickedWorkspace || keepsRepo)
+  const found =
+    !!known.accounts?.length && known.accounts.every((a) => a.id > 0)
+  // An agent wrote these logins: the user sees whose they are first
+  const unseen = !!proposal && !found
+  const checkAccounts = () => {
+    if (canLook && !known.accounts && !known.reading) known.check()
+  }
+  // A proposal's accounts are read as it opens, and again on another
+  // repository; the logins typed since, when the field is left
+  const checkRef = useRef(checkAccounts)
+  checkRef.current = checkAccounts
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read again when the workspace changes, or an earlier try's trigger is what is changed
+  useEffect(() => {
+    if (proposal) checkRef.current()
+  }, [proposal, pickedWorkspace, trigger?.id])
+
   const lines = prompt.split('\n')
   const bang = lines.filter((l) => l.trimStart().startsWith('!')).length
   const promptOK = prPromptValid(prompt)
@@ -257,13 +278,12 @@ export function PRTriggerEditSheet({
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!canSave || saving || !promptOK) return
+    if (!canSave || saving || !promptOK || unseen) return
     if (!pickedWorkspace && !keepsRepo) {
       setProblem(t('jobs.prTriggers.form.noRepo'))
       return
     }
-    const logins = parseLogins(authors)
-    if (logins.length === 0 || logins.length > MAX_AUTHORS) {
+    if (!loginsOK) {
       setProblem(t('jobs.prTriggers.form.authorsInvalid'))
       return
     }
@@ -299,16 +319,38 @@ export function PRTriggerEditSheet({
       prompt,
       run: r,
       ...(trigger && { enabled: trigger.enabled }),
+      ...(looks &&
+        found && {
+          accounts: known.accounts?.map(({ login, id }) => ({ login, id })),
+        }),
     }
     setSaving(true)
     setProblem(null)
     setChanged(null)
     try {
-      await savePRTrigger(input, trigger ?? { id: newId, again: again.current })
+      await savePRTrigger(
+        input,
+        trigger ?? {
+          id: newId,
+          again: again.current,
+          ...(proposal && !gone && { proposal: true }),
+        },
+      )
       if (shown.current) onClose()
     } catch (err) {
       if (!shown.current) return
       if (err instanceof UnansweredSave) again.current = true
+      // A login names another account now: shown before the next try
+      if (err instanceof RequestError && err.code === 'pr_author_changed')
+        known.check()
+      if (err instanceof RequestError && err.code === 'proposal_gone') {
+        setGone(true)
+        setNewId(newEntryId())
+        again.current = false
+        setProblem(t('jobs.prTriggers.form.proposalGone'))
+        setSaving(false)
+        return
+      }
       const now =
         err instanceof RequestError && err.code === 'pr_trigger_changed'
           ? prTriggerById(trigger?.id ?? newId)
@@ -332,7 +374,11 @@ export function PRTriggerEditSheet({
           ? t('jobs.prTriggers.form.editTitle', {
               title: visibleUnsafe(trigger.title),
             })
-          : t('jobs.prTriggers.form.newTitle')
+          : t(
+              proposal
+                ? 'jobs.prTriggers.form.proposalTitle'
+                : 'jobs.prTriggers.form.newTitle',
+            )
       }
       focusOnOpen={() => titleRef.current?.focus()}
     >
@@ -345,6 +391,13 @@ export function PRTriggerEditSheet({
           <p className={HINT}>
             {t('jobs.prTriggers.form.onMachine', {
               machine: visibleUnsafe(machine.label),
+            })}
+          </p>
+        )}
+        {proposal && (
+          <p className={HINT}>
+            {t('jobs.prTriggers.form.proposalHint', {
+              repo: visibleUnsafe(proposal.repoLabel),
             })}
           </p>
         )}
@@ -398,11 +451,63 @@ export function PRTriggerEditSheet({
           placeholder={LOGINS_EXAMPLE}
           aria-describedby={`${ids}-authors-hint`}
           onChange={(e) => setAuthors(e.target.value)}
+          onBlur={checkAccounts}
           className={`${LINE} font-term`}
         />
         <p id={`${ids}-authors-hint`} className={HINT}>
           {t('jobs.prTriggers.form.authorsHint')}
         </p>
+        {canSave && looks && (
+          <div className="flex flex-col gap-1 text-[12px] text-fg-muted">
+            {known.accounts && (
+              <ul
+                aria-label={t('jobs.prTriggers.form.accounts')}
+                className="m-0 flex max-h-32 list-none flex-col gap-0.5 overflow-y-auto p-0"
+              >
+                {known.accounts.map((a) => (
+                  <li
+                    key={a.login.toLowerCase()}
+                    className={a.id > 0 ? undefined : 'text-danger'}
+                  >
+                    {a.id > 0
+                      ? t('jobs.prTriggers.form.account', {
+                          login: visibleUnsafe(a.login),
+                          id: String(a.id),
+                        })
+                      : t('jobs.prTriggers.form.accountNone', {
+                          login: visibleUnsafe(a.login),
+                        })}
+                    {a.bot && ` · ${t('jobs.prTriggers.form.accountBot')}`}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {known.reading && (
+              <p role="status" className="m-0">
+                {t('jobs.prTriggers.form.accountsReading')}
+              </p>
+            )}
+            {!!known.error && (
+              <p role="alert" className="m-0 text-danger">
+                {prTriggerErrorText(known.error, t)}
+              </p>
+            )}
+            {unseen && !known.reading && (
+              <p className="m-0">{t('jobs.prTriggers.form.accountsFirst')}</p>
+            )}
+            {!known.accounts && (
+              <div className="flex">
+                <Button
+                  size="sm"
+                  disabled={!canLook || known.reading}
+                  onClick={known.check}
+                >
+                  {t('jobs.prTriggers.form.accountsCheck')}
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
         <label htmlFor={`${ids}-base`} className={LABEL}>
           {t('jobs.prTriggers.form.baseLabel')}
         </label>
@@ -438,6 +543,11 @@ export function PRTriggerEditSheet({
           />
           {t('jobs.prTriggers.form.rereview')}
         </label>
+        {canLook && (
+          <PRTriggerMatches
+            condition={{ ...look, base: base.trim(), drafts }}
+          />
+        )}
         <div className="grid grid-cols-2 gap-2">
           <div className="flex flex-col gap-1">
             <label htmlFor={`${ids}-quiet`} className={LABEL}>
@@ -652,7 +762,7 @@ export function PRTriggerEditSheet({
             <Button
               type="submit"
               variant="primary"
-              disabled={saving || !promptOK}
+              disabled={saving || !promptOK || unseen}
             >
               {t('jobs.prTriggers.form.save')}
             </Button>

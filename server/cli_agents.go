@@ -52,6 +52,8 @@ const agentsUsage = `usage: termote agents list [--json]
        termote agents ask close <Qn> [--answer <answer>]
        termote agents schedule list [--json]
        termote agents schedule propose [--workspace <id | name>] <json | -> (the user applies it in the PWA)
+       termote agents trigger list [--json]
+       termote agents trigger propose [--workspace <id | name>] <json | -> (the user saves it in the PWA)
        termote agents automation off (Termote starts no job on its own; the user turns it on again in the PWA)
        termote agents --machine <label | id> <command> (any but ask and automation: on one of your machines)`
 
@@ -150,6 +152,8 @@ func (c *cli) agentsDispatch(args []string) error {
 		return c.agentsAsk(args[1:])
 	case "schedule":
 		return c.agentsSchedule(args[1:])
+	case "trigger":
+		return c.agentsTrigger(args[1:])
 	case "automation":
 		return c.agentsAutomation(args[1:])
 	}

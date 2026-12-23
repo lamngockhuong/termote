@@ -81,7 +81,7 @@ saved with each subscription (`server/push_watch.go#pushWatcher.deliverEvent`).
    (`server/push_watch.go#pushQueueLen`, `#pushParallel`, `#pushSendTimeout`,
    `#pushWatcher.deliverEvent`). The payload is the event's ids and kind only
    (`server/push_watch.go#pushEvent`); a schedule's event (`schedule_missed`, `schedule_skipped`,
-   `schedule_proposed`) carries its kind alone, and the notification opens the Plan; the `Topic` is
+   `schedule_proposed`) or a proposed pull request trigger's (`pr_trigger_proposed`) carries its kind alone, and the notification opens the Plan; the `Topic` is
    an HMAC of pane and kind, `Urgency` is `high` and the push service keeps an undelivered message 1
    hour (`server/webpush.go#pushTTL`, `#sendPush`, `server/push_watch.go#pushWatcher.deliverEvent`).
 5. The service worker reads the names from `snapshot?peek=1` within 3 s (`pwa/public/notify-sw.js`).
@@ -150,7 +150,7 @@ machine's label before it when one is open.
 4. **Alerts.** A new destination sends Needs you, Long turns, all five job alerts and a schedule's
    missed run (`server/alert_webhook.go#defaultWebhookEvents`); each switch saves at once
    (`pwa/src/components/alert-webhook-section.tsx#change`). `settings`, `worktree-setup`,
-   `schedule_skipped` and `schedule_proposed` events never go out
+   `schedule_skipped`, `schedule_proposed` and `pr_trigger_proposed` events never go out
    (`server/alert_webhook.go#webhookEvents.wants`). A missed run names the schedule by its title,
    never its prompt, and links to the Plan ([job-automation.md](job-automation.md)). A machine that
    sends to its own destination is not sent again from here

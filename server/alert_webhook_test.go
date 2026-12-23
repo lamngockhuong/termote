@@ -282,6 +282,7 @@ func TestWebhookEventsWants(t *testing.T) {
 		{pushEvent{Kind: scheduleMissedKind, ScheduleID: "s"}, false},
 		{pushEvent{Kind: scheduleSkippedKind, ScheduleID: "s"}, false},
 		{pushEvent{Kind: scheduleProposedKind}, false},
+		{pushEvent{Kind: prTriggerProposedKind}, false},
 	} {
 		if got := e.wants(c.ev); got != c.want {
 			t.Errorf("wants(%+v) = %v", c.ev, got)
