@@ -476,6 +476,12 @@ export default {
     'Server này không tự khởi động được agent này (do terminal backend hoặc hệ điều hành)',
   'jobs.run.approved':
     'Đã duyệt. Termote sẽ khởi động việc này khi Tự động đang bật và máy chưa quá tải',
+  'jobs.run.used':
+    'Lần duyệt trước chỉ dùng cho một lần khởi động và đã dùng rồi. Hãy duyệt lại để khởi động thêm một lần',
+  'jobs.run.cliStart':
+    'Khi bạn duyệt, orchestrator cũng khởi động được việc này đúng như trên đây bằng {command}, kể cả lúc Tự động đang tắt.',
+  'jobs.run.once':
+    'Vì chế độ này nới quyền, mỗi lần duyệt chỉ dùng cho một lần khởi động, do Tự động hoặc orchestrator thực hiện.',
   'jobs.run.changed': 'Đã thay đổi sau khi bạn duyệt. Hãy duyệt lại',
   'jobs.run.waiting': 'Đang chờ bạn duyệt',
   'jobs.run.lastError': 'Lỗi gần nhất: {code}',

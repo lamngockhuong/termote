@@ -84,7 +84,7 @@ func TestDispatchLease(t *testing.T) {
 		t.Errorf("lease %+v", got.Dispatch.Lease)
 	}
 	for i := 1; i <= dispatchMaxFails; i++ {
-		failed, err := s.failLease(j.ID, "start")
+		failed, err := s.failLease(j.ID, "start", true)
 		if err != nil || failed != (i == dispatchMaxFails) {
 			t.Fatalf("fail %d = %v %v", i, failed, err)
 		}
@@ -105,7 +105,7 @@ func TestDispatchLease(t *testing.T) {
 	if _, err := s.takeLease(j.ID, digest, l); !errors.Is(err, errJobDispatching) {
 		t.Errorf("leased after failing: %v", err)
 	}
-	if _, err := s.failLease(j.ID, "x"); !errors.Is(err, errNoChange) {
+	if _, err := s.failLease(j.ID, "x", true); !errors.Is(err, errNoChange) {
 		t.Errorf("no lease: %v", err)
 	}
 }
@@ -591,6 +591,23 @@ func TestDispatchWorktreeLeft(t *testing.T) {
 	got := jt.stored(j.ID)
 	if got.leasing() || !got.Dispatch.Failed || got.Dispatch.Error != worktreeLeft || got.Dispatch.Fails != 0 || len(told) != 1 {
 		t.Errorf("%+v told %v", got.Dispatch, told)
+	}
+}
+
+// A start undone with its worktree removed left nothing: an approval it used
+// is good again.
+func TestUndoLeaseRemovesWorktree(t *testing.T) {
+	jt := newJobsTest(t)
+	jt.agent.dispatch = newDispatcher(jt.dir)
+	jt.agent.wm, jt.agent.worktreeSlot = &fakeWorktreeMux{}, newWorktreeSlot()
+	g := &jt.f.snap.Groups[0]
+	for i := range g.Tabs {
+		for k := range g.Tabs[i].Panes {
+			g.Tabs[i].Panes[k].Process = &ProcessInfo{Name: "zsh", Cwd: "/src/app-wt"}
+		}
+	}
+	if got := jt.agent.undoLease(t.Context(), jobLease{Tree: "/src/app-wt", TreeGroup: g.ID, TreeMade: true}); got != undoDone {
+		t.Errorf("undo = %d (%q)", got, groupCwd(*g))
 	}
 }
 

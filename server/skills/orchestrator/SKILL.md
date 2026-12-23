@@ -54,6 +54,7 @@ termote agents job set <id> --priority <p> | --after <job> | --no-after <job> | 
 termote agents job add --issue <n> --workspace <id> [--title '<title>']   # a job made from a GitHub issue of that workspace's repository
 termote agents job set <id> --issue <n> | --no-issue   # only before the job starts
 termote agents job set <id> --kind <kind> [--mode <m>] [--worktree <branch> [--base <ref>]] [--setup none] [--check] | --no-run   # propose a run
+termote agents start --job <id>               # a job whose run the user approved: started as approved, in that mode
 termote agents jobs --auto                    # the jobs Termote may start on its own once the user approved their run
 termote agents automation off                 # only when the user asks: Termote takes no more jobs to start on its own here; a start under way goes on
 termote agents schedule list [--json]         # schedules: a job made on a cron expression, next and last run, missed runs
@@ -257,8 +258,11 @@ The rest of this section is about the questions you recorded with `ask add`.
 - Runs: `job add|set --kind --mode --worktree --base` proposes how Termote may start a job's agent on
   its own, with no orchestrator. Only the user approves it in the PWA and turns Automation on; never
   ask them to, and never propose a mode that loosens permissions unless they asked. An approved job
-  is started by Termote when the machine has room: never `start --job` it (`job_dispatching` while
-  Termote starts it); follow it with `wait --job <id>`, which waits while Termote starts it, and
+  is started by Termote while Automation is on and the machine has room. When the user asks you to start
+  one, `start --job <id>` alone starts it exactly as approved, in the approved mode (bypass too), with
+  Automation off as well; name nothing the run already says (a difference is refused, `run_mismatch`).
+  When it says the job waits for the user's approval (`run_unapproved`, `run_used`), tell them and stop:
+  never start that task in another mode instead. `job_dispatching` means Termote starts it now; follow it with `wait --job <id>`, which waits while Termote starts it, and
   review it as any other job (`wait --job` exits at once, saying why, when nothing starts it now or
   its start failed). Termote puts a short fixed note of its own before the prompt (for Claude Code and
   Codex as an instruction beside it): there is no one at the screen, ask with `ask add --job`, and
@@ -363,7 +367,7 @@ The rest of this section is about the questions you recorded with `ask add`.
    again (always allow, don't ask again, a mode for the session): only the user picks one, in
    the PWA or the terminal. Likewise `agents start --mode` takes only default, plan or read-only:
    never a mode that loosens the agent's permissions (bypass, auto, accept edits), which the user
-   picks in the PWA. Without `--mode`, Claude Code starts in the mode the user set there for these
+   picks in the PWA, or approves there for one job (`start --job`). Without `--mode`, Claude Code starts in the mode the user set there for these
    starts (auto until they change it): leave it out unless the user wants the agent to ask first
    (`--mode default`) or to plan. A Claude Code start may wait on its Bypass Permissions dialog (exit 3): the
    user answers it; `answer` never accepts it. Only the user gives a grant, in the PWA; never say you can give or

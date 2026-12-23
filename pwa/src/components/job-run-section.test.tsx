@@ -120,6 +120,62 @@ describe('JobRunSection', () => {
     ).toBeInTheDocument()
   })
 
+  it('says an approval lets an orchestrator start the job, once when the mode loosens', () => {
+    const { rerender } = render(<JobRunSection job={job()} canApprove />)
+    expect(
+      screen.getByText(/orchestrator start this job.*start --job a,/),
+    ).not.toHaveTextContent('good for one start')
+    const view = { approved: false, digest: 'd1', loosens: true }
+    rerender(<JobRunSection job={job({ runView: view })} canApprove />)
+    expect(screen.getByText(/orchestrator start this job/)).toHaveTextContent(
+      'each approval is good for one start',
+    )
+    expect(screen.getByText(/A worktree is no boundary/)).toBeInTheDocument()
+    rerender(
+      <JobRunSection
+        job={job({ runView: { ...view, approved: true } })}
+        canApprove
+      />,
+    )
+    expect(screen.getByText(/orchestrator start this job/)).toBeInTheDocument()
+    // Under way, blocked or started: there is nothing to approve
+    for (const over of [
+      {
+        runView: { ...view, approved: true },
+        dispatch: { lease: { at: 'x', step: 'tab' } },
+      },
+      { runView: { ...view, blocked: 'run_remote' } },
+      { runView: { ...view, approved: true }, state: 'active' as const },
+    ]) {
+      rerender(<JobRunSection job={job(over)} canApprove />)
+      expect(screen.queryByText(/orchestrator start this job/)).toBeNull()
+    }
+  })
+
+  it('asks for a new approval once the one start of the last was made', () => {
+    const used = { approved: false, used: true, digest: 'd1', loosens: true }
+    const dispatch = { failed: true, fails: 1, error: 'bind' }
+    const { rerender } = render(
+      <JobRunSection job={job({ runView: used, dispatch })} canApprove />,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Your approval was for one start',
+    )
+    expect(approve()).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    // A schedule's job is approved with its schedule: no button here
+    rerender(
+      <JobRunSection
+        job={job({ runView: { ...used, blocked: 'run_used' }, dispatch })}
+        canApprove
+      />,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'was good for one start, already made',
+    )
+    expect(approve()).toBeNull()
+  })
+
   it('shows the check commands an approval covers, and turns the check on or off', async () => {
     mockCheck.mockReset().mockResolvedValue(job())
     const run = { kind: 'claude', worktree: { branch: 'feat/x' } }

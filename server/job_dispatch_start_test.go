@@ -29,6 +29,10 @@ type dispatchFake struct {
 	newTabLooks int
 	// tabDirs: the folders NewTaskTab was asked to open a tab in
 	tabDirs []string
+	// tabNames: the names of the tabs it was asked to open
+	tabNames []string
+	// onSnapshot runs before each snapshot, which fails with its error
+	onSnapshot func() error
 }
 
 // noTaskTabs is a dispatchFake whose backend opens no tab at a folder (as
@@ -52,7 +56,7 @@ func (f *dispatchFake) NewTab(_ context.Context, group, name string) (string, er
 // NewTaskTab opens the same tab, its shell in dir, and records dir.
 func (f *dispatchFake) NewTaskTab(_ context.Context, group, name, dir string) (taskTab, error) {
 	f.mu.Lock()
-	f.tabDirs = append(f.tabDirs, dir)
+	f.tabDirs, f.tabNames = append(f.tabDirs, dir), append(f.tabNames, name)
 	f.mu.Unlock()
 	id, err := f.openTab(group, dir)
 	return taskTab{TabID: id, PaneID: shellStartPane, Target: shellStartPane}, err
@@ -82,6 +86,11 @@ func (f *dispatchFake) AgentSession(ctx context.Context, paneID string) (AgentSe
 }
 
 func (f *dispatchFake) Snapshot(context.Context) (Snapshot, error) {
+	if f.onSnapshot != nil {
+		if err := f.onSnapshot(); err != nil {
+			return Snapshot{}, err
+		}
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	s := f.snap

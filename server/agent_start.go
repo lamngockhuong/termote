@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -320,6 +321,11 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 	// prompt's words come after them all (agentStartLine).
 	args := append(append(argsOf(), modeArgs...), extra...)
 	line, err := a.startIssueLine(body.Job)
+	if err == nil {
+		// A job whose run is approved, or waits to be, never starts here in
+		// the mode of the CLI's starts instead (job_run_start.go).
+		err = a.checkCLIJobStart(r, body.Job)
+	}
 	if err != nil {
 		a.startError(w, err)
 		return
@@ -352,7 +358,7 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 		defer a.dispatch.done(body.Job)
 		ready = func() error {
 			_, err := a.startIssueLine(body.Job)
-			return err
+			return cmp.Or(err, a.checkCLIJobStart(r, body.Job))
 		}
 	}
 	res, err := a.startAgentIn(r.Context(), startCall{paneID: paneID, kind: body.Kind, mode: mode, args: args, prompt: prompt,

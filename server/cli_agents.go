@@ -37,6 +37,7 @@ const agentsUsage = `usage: termote agents list [--json]
        termote agents start --workspace <id | name> --kind <claude | codex | opencode> [--name <tab name>]
                             [--worktree <new branch> [--base <branch>]] [--title <title> | --job <id>]
                             [--mode default | plan | read-only] [<prompt> | -]
+       termote agents start --job <id> [--name <tab name>] (a job whose run the user approved: as approved, in that mode)
        termote agents jobs [--workspace <id | name>] [--mine] [--ready] [--auto] [--all] [--json]
        termote agents job add [--title <title>] [--issue <number>] [--pane <pane>] [--note <text | ->] [--priority high|normal|low] [--after <job>]... [--workspace <id | name>] [--kind claude|codex|opencode [--mode <mode>] [--worktree <branch> [--base <ref>]] [--setup full|none] [--check]] [--json]
        termote agents job show <id> [--json]
@@ -322,6 +323,16 @@ func agentsRefusal(r agentsReply) error {
 		hint = "; check the PWA's worktrees before trying again"
 	case "job_unfinished":
 		hint = "; finish it first: termote agents job set <id> --state abandoned"
+	case "run_changed":
+		hint = "; the job changed: read it again (termote agents job show <id>); the user approves it as it is now"
+	case "run_mismatch":
+		hint = "; leave out what the run already says (termote agents start --job <id>), or propose another run for the user to approve"
+	case "run_bound":
+		hint = "; a worktree is bound to the job already, not the one its run would make: start the task without --job, then give the job that pane (termote agents job set <id> --pane <pane>)"
+	case "run_stopped":
+		hint = "; see why: termote agents job show <id>"
+	case "run_no_workspace":
+		hint = "; open its repository in a workspace first"
 	case "job_conflict":
 		hint = "; read it again: termote agents job show <id>"
 	}
@@ -1785,7 +1796,8 @@ func (c *cli) agentsStart(args []string) error {
 	if err != nil {
 		return flagErr(err)
 	}
-	if workspace == "" || kind == "" || len(pos) > 1 || base != "" && branch == "" || title != "" && jobID != "" {
+	// A job started as approved names its own workspace and agent.
+	if jobID == "" && (workspace == "" || kind == "") || mode != "" && kind == "" || len(pos) > 1 || base != "" && branch == "" || title != "" && jobID != "" {
 		return usageError(agentsUsage)
 	}
 	if title != "" {
@@ -1793,7 +1805,7 @@ func (c *cli) agentsStart(args []string) error {
 			return usageError("--title: %v", err)
 		}
 	}
-	if _, ok := agentStartArgs[kind]; !ok {
+	if _, ok := agentStartArgs[kind]; !ok && kind != "" {
 		return usageError("--kind is claude, codex or opencode")
 	}
 	// The mode is checked before a tab or a worktree is made: one the
@@ -1830,6 +1842,37 @@ func (c *cli) agentsStart(args []string) error {
 	if !s.Caps.AgentStart {
 		return fmt.Errorf("the %s backend of this server cannot start agents", plainText(s.Backend))
 	}
+	// A job the user made in the PWA: started as its approved run says, or
+	// with its prompt, when none is given.
+	var todo *jobView
+	if jobID != "" {
+		if todo, err = c.startJob(port, jobID); err != nil {
+			return err
+		}
+		approved, err := c.approvedStart(*todo)
+		if err != nil {
+			return err
+		}
+		if approved {
+			given := map[string]any{}
+			if workspace != "" {
+				g, err := resolveGroup(s, workspace)
+				if err != nil {
+					return err
+				}
+				given["workspace"] = g.ID
+			}
+			for k, v := range map[string]string{"kind": kind, "mode": mode, "branch": branch, "base": base, "prompt": prompt} {
+				if v != "" {
+					given[k] = v
+				}
+			}
+			return c.startAsApproved(port, s, *todo, given, name)
+		}
+		if workspace == "" || kind == "" {
+			return usageError("--workspace and --kind are needed: job %s has no run the user approved", plainText(jobID))
+		}
+	}
 	// An older server, or machine, would start the agent in its default
 	// mode without a word.
 	if mode != "" && !s.Caps.AgentStartModes {
@@ -1839,30 +1882,8 @@ func (c *cli) agentsStart(args []string) error {
 	if err != nil {
 		return err
 	}
-	// A job the user made in the PWA: its prompt, when none is given.
-	var todo *jobView
-	if jobID != "" {
-		list, err := c.jobsGet(port, true)
-		if err != nil {
-			return err
-		}
-		j, ok := findJob(list, jobID)
-		switch {
-		case !ok:
-			return fmt.Errorf("no job %s; see: termote agents jobs", plainText(jobID))
-		case j.State != "todo" || j.Agent != nil:
-			return fmt.Errorf("job %s is %s, not a job waiting for an agent (todo); see: termote agents job show %s", plainText(jobID), plainText(j.State), shellArg(jobID))
-		case j.BlockedBy == blockDispatching:
-			return fmt.Errorf("Termote is starting job %s's agent now (job_dispatching); see when it has one: termote agents job show %s, then follow it with wait --job",
-				plainText(jobID), shellArg(jobID))
-		case len(j.WaitsOn) > 0:
-			return fmt.Errorf("job %s waits on %s; start it when they are done, or drop them: termote agents job set %s --no-after %s",
-				plainText(jobID), waitsText(list, j.WaitsOn, j.WaitsOnFailed), shellArg(jobID), shellArg(j.WaitsOn[0]))
-		case j.BlockedBy == blockOpenAsk || len(j.OpenAsks) > 0:
-			return fmt.Errorf("job %s waits for the user to answer %s (job_open_ask); start it once they are answered or dismissed in the PWA",
-				plainText(jobID), plainText(strings.Join(j.OpenAsks, " ")))
-		}
-		todo = &j
+	if todo != nil {
+		j := *todo
 		if prompt == "" {
 			prompt = j.Prompt
 		}

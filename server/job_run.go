@@ -515,6 +515,9 @@ func (a *agentAPI) handleJobRun(w http.ResponseWriter, r *http.Request) {
 			if j.State != "todo" || j.Agent != nil || j.Run.ApprovedFrom != nil {
 				return errRunBound
 			}
+			if j.leasing() && runSpent(*j) {
+				return errJobDispatching
+			}
 			digest := runDigest(*j)
 			if in.Digest != digest || digest != runDigest(cur) {
 				return errRunChanged
@@ -522,6 +525,11 @@ func (a *agentAPI) handleJobRun(w http.ResponseWriter, r *http.Request) {
 			j.Run.Approval = &jobRunApproval{By: by, At: a.jobs.now().UTC(), Digest: digest}
 			if j.Run.Check {
 				j.Run.Approval.CheckSum = in.CheckSum
+			}
+			if d := j.Dispatch; d != nil && d.Used {
+				// The one start of the approval before is over: this one is
+				// good for another.
+				d.Used, d.Failed, d.Fails, d.Error = false, false, 0, ""
 			}
 			a.jobs.addEvent(j, "run", "approved")
 		case "retry":
@@ -553,6 +561,12 @@ func (a *agentAPI) handleJobRun(w http.ResponseWriter, r *http.Request) {
 type runView struct {
 	Approved bool   `json:"approved"`
 	Digest   string `json:"digest,omitempty"`
+	// Used: it was approved for one start, made already (runSpent), and the
+	// job is to do again: the user approves it again.
+	Used bool `json:"used,omitempty"`
+	// CLIStart: how start --job on this server takes the job (cliRunStart),
+	// for a job to do: a code, or "" for a start as without a run.
+	CLIStart string `json:"cliStart,omitempty"`
 	// Unsupported: this server cannot start the kind on its own.
 	Unsupported bool `json:"unsupported,omitempty"`
 	// Blocked: the code of what keeps the run from an approval or a start
@@ -601,6 +615,17 @@ func (a *agentAPI) runViewOf(j job) *runView {
 			v.CheckTimeout = int(e.checkTimeout() / time.Minute)
 		}
 	}
-	v.Approved = a.dispatchApproved(j)
+	todo := j.State == "todo" && j.Agent == nil
+	v.Used = todo && !j.leasing() && runSpent(j)
+	v.Approved = a.dispatchApproved(j) && !v.Used
+	if v.Used && j.Run.ApprovedFrom != nil && v.Blocked == "" {
+		// A template's job is approved with its template, once.
+		v.Blocked = errRunUsed.code
+	}
+	if todo {
+		if ce := a.cliRunStart(j); ce != nil {
+			v.CLIStart = ce.code
+		}
+	}
 	return v
 }

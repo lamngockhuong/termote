@@ -741,7 +741,9 @@ Options of agents (a <pane> is its id or a name only one pane has):
                              starts in the mode set in the PWA (Settings, Permissions; auto until
                              changed). A mode that loosens them is only the user's to pick there
     --job <id>               Take up a job the user added in the PWA (todo); its prompt is used
-                             when none is given
+                             when none is given. A job whose run the user approved starts exactly
+                             as approved, in that mode, with nothing else to name; one that waits
+                             for their approval starts nothing
   jobs [--workspace <id|name>] [--mine] [--all] [--json]  The job ledger: each job's pane, what its
                              agent does, a turn not read yet, branch and directory; unfinished jobs
                              of every creator by default (--mine: made or started from this pane,

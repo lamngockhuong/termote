@@ -526,7 +526,7 @@ func (a *agentAPI) checkJob(ctx context.Context, snap Snapshot, s dispatchSettin
 		if g.rounds < checkGoneRounds {
 			return
 		}
-		if !c.canResume() || j.Dispatch.Failed || j.Agent.Session == "" || !a.unattendedSupport(j.Run.Kind).resume {
+		if !c.canResume() || j.Dispatch.Failed || j.Dispatch.Manual || j.Agent.Session == "" || !a.unattendedSupport(j.Run.Kind).resume {
 			a.stopCheck(j.ID, checkAgentGone)
 			return
 		}
