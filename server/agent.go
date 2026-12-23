@@ -418,6 +418,10 @@ func (c *ttlCache[V]) doAt(key string, fn func() (V, time.Time, error)) (V, erro
 		default:
 			c.mu.Unlock()
 			<-e.done
+			if time.Since(e.at) >= c.ttl {
+				// Read too long before it was done (doAt): this caller's own.
+				return c.doAt(key, fn)
+			}
 			return e.val, e.err
 		}
 	}
@@ -779,6 +783,9 @@ func (a *agentAPI) sharedSessions(panes []string) func(paneID string) {
 		return l
 	})
 	return func(paneID string) {
+		if _, ok := a.sessions.peek(paneID); ok {
+			return // nothing to wait for the list for
+		}
 		l := list()
 		if l == nil || time.Since(at) >= a.sessions.ttl {
 			return
