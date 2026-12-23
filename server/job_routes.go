@@ -1241,7 +1241,7 @@ func (a *agentAPI) jobViewOf(f jobFile, j job, live jobLive) jobView {
 		v.IssueLine = issueLine(*j.Issue)
 	}
 	v.RunView = a.runViewOf(j)
-	v.CheckPending = a.checkPending(f, j) && !(live.Status == "idle" && live.Background == "" && j.checkSettled(live.LastTS))
+	v.CheckPending = a.checkPendingNow(f, j, live)
 	if v.Check != nil {
 		// The server's own bookkeeping.
 		v.Check = v.Check.clone()

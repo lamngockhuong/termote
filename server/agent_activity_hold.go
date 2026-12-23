@@ -143,15 +143,18 @@ func (a *agentAPI) holdMark(panes []string, jobs bool, ids []string) string {
 }
 
 // holdJobs writes to h the ledger's mark and, for each unfinished job of
-// ids, what wait --job decides from (jobEnds, jobsAllIdle). What moves while
-// nothing it would report does is left out: the last entry of an agent that
-// is not blocked.
+// ids, what wait --job decides from (jobEnds, jobsAllIdle). Whether the server
+// still judges the job's turns is written as the jobs route tells it: the
+// ledger does not show Automation turned on or off, nor an approval that ends
+// because the repository's check commands or the job's template changed. What
+// moves while nothing it would report does is left out: the last entry of an
+// agent that is not blocked.
 func (a *agentAPI) holdJobs(h io.Writer, snap Snapshot, ids []string) {
-	list, ledger := a.jobs.jobsNamed(ids)
+	file, ledger := a.jobs.jobsNamed(ids)
 	fmt.Fprintf(h, "jobs %s %q\n", ledger, ids)
-	list = slices.DeleteFunc(list, func(j job) bool { return jobFinished(j.State) })
+	list := slices.DeleteFunc(file.Jobs, func(j job) bool { return jobFinished(j.State) })
 	for i, l := range a.jobLives(snap, list, false) {
-		fmt.Fprintf(h, "%q %q %q %t %q\n", list[i].ID, l.PaneID, l.Status, l.Unread, l.Background)
+		fmt.Fprintf(h, "%q %q %q %t %q %t\n", list[i].ID, l.PaneID, l.Status, l.Unread, l.Background, a.checkPendingNow(file, list[i], l))
 		if l.Status == "blocked" {
 			fmt.Fprintf(h, "dialog %q %q\n", l.EntryTS, a.dialogMark(l.PaneID))
 		}

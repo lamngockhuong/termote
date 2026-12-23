@@ -50,8 +50,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   over TCP, the desktop socket or the machine bridge the route is 404, so no browser, paired device or
   other Termote can hold a connection with it. It is a read (`requireMethod(GET)`) that decides and
   returns nothing but a mark, 128 bits of a SHA-256 over the activity's number, the panes' agents and
-  statuses, the background work and the dialog the screens of the named panes and jobs show, and the
-  ledger file's time and size; a random word of this server's run is in it, so a mark never outlives a
+  statuses, the background work and the dialog the screens of the named panes and jobs show, the
+  ledger file's time and size, and whether the server still judges each named job's turns
+  (`checkPendingNow`, the jobs route's own `checkPending`: Automation and the approved check commands
+  are not in the ledger); a random word of this server's run is in it, so a mark never outlives a
   restart. No name, text or path is returned, no prompt id is issued, and no git read is queued.
   Bounds: at most 32 requests held (429 past it, and the wait polls), 64 panes and jobs named, 25 s a
   hold, under `requestReadTimeout`. However many are held, the backend's snapshot is read by the

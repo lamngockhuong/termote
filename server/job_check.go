@@ -436,6 +436,12 @@ func (j job) checkSettled(agentTS string) bool {
 	return c != nil && c.State == "" && c.Nudge == nil && c.TurnTS != "" && !tsAfter(agentTS, c.TurnTS)
 }
 
+// checkPendingNow is checkPending with what j's agent does now: a turn judged
+// already, the job then given back, is nobody's but the user's.
+func (a *agentAPI) checkPendingNow(f jobFile, j job, live jobLive) bool {
+	return a.checkPending(f, j) && !(live.Status == "idle" && live.Background == "" && j.checkSettled(live.LastTS))
+}
+
 // canResume: a lost agent is resumed once, and only while a message is left
 // to tell it to go on.
 func (c jobCheck) canResume() bool {
