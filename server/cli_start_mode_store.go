@@ -45,7 +45,7 @@ var cliStartModeInitial = map[string]string{"claude": "auto"}
 var (
 	errCLIStartModeUnavailable = &codedError{"start_mode_unavailable", "the mode of CLI starts cannot be kept on this server", http.StatusServiceUnavailable}
 	errCLIStartModeUnreadable  = &codedError{"start_mode_unreadable",
-		"the saved mode cannot be read (or a newer Termote saved it): fix or remove the file to change it", http.StatusConflict}
+		"the saved mode cannot be read, so CLI starts ask first: update Termote if a newer one saved it, else fix the file (removing it makes them use auto again)", http.StatusConflict}
 	errCLIStartModeBusy = &codedError{"busy", "another process is changing the mode: try again", http.StatusServiceUnavailable}
 )
 

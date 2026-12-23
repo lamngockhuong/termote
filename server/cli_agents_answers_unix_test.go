@@ -879,6 +879,13 @@ func TestAgentsStartMode(t *testing.T) {
 	if err := start("claude"); err != nil || !strings.Contains(tc.stdout.String(), "Started claude in auto mode in pane %2") {
 		t.Errorf("auto from the setting: %v %q", err, tc.stdout.String())
 	}
+	// A start the server could not confirm says no mode: its state does
+	s.set("POST /api/mux/panes/%2/agent/start", answer(http.StatusBadGateway, `{"error":"x","code":"start_unknown"}`))
+	s.set("GET /api/mux/panes/%2/agent/start", jsonAnswer(map[string]string{"kind": "claude", "state": startReady, "mode": "auto"}))
+	if err := start("claude"); err != nil || !strings.Contains(tc.stdout.String(), "Started claude in auto mode in pane %2") {
+		t.Errorf("auto after start_unknown: %v %q", err, tc.stdout.String())
+	}
+	s.set("GET /api/mux/panes/%2/agent/start", jsonAnswer(map[string]string{"kind": "claude", "state": startReady}))
 	// Another start under way is not followed as this mode's; in the
 	// default mode it still is
 	s.set("POST /api/mux/panes/%2/agent/start", answer(http.StatusConflict, `{"error":"x","code":"starting"}`))

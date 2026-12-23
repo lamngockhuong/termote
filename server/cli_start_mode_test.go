@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func useCLIStartMode(t *testing.T, a *agentAPI) *cliStartModeStore {
@@ -66,6 +67,17 @@ func TestCLIStartTakesSavedMode(t *testing.T) {
 			}
 			if typed := f.typedLines(); len(typed) != 1 || typed[0] != shellStartPane+" "+c.want {
 				t.Errorf("typed %q, want %q", typed, c.want)
+			}
+			// The start keeps its mode, whatever the setting becomes.
+			if err := s.put("claude", "acceptEdits"); err != nil {
+				t.Fatal(err)
+			}
+			if p, ok := a.starts.get(shellStartPane, time.Now()); !ok || p.mode != c.mode {
+				t.Errorf("recorded mode %q, want %q", p.mode, c.mode)
+			}
+			rec = serve(h, c.wrap(apiRequest(http.MethodGet, shellStartPath, "")))
+			if out := decodeBody(t, rec); rec.Code != http.StatusOK || out["mode"] != c.mode {
+				t.Errorf("GET = %d %v", rec.Code, out)
 			}
 		})
 	}

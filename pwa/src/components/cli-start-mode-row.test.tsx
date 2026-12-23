@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Locale } from '../i18n'
+import { I18nContext } from '../i18n/i18n-context'
 import { CliStartModeRow } from './cli-start-mode-row'
 
 type Reply = { status: number; body: unknown }
@@ -55,6 +57,41 @@ describe('CliStartModeRow', () => {
       body: JSON.stringify({ kind: 'claude', mode: 'default' }),
     })
     expect(screen.getByRole('combobox', NAME)).toHaveValue('default')
+  })
+
+  it('drops a read begun before a save that answers after it', async () => {
+    let late: (r: Response) => void = () => {}
+    let reads = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') return new Response('{"ok":true}')
+        if (reads++ === 0)
+          return new Response(JSON.stringify(saved('default').body))
+        return new Promise<Response>((r) => {
+          late = r
+        })
+      }),
+    )
+    const withLocale = (locale: Locale) => (
+      <I18nContext.Provider value={{ appLocale: locale, tourLocale: locale }}>
+        <CliStartModeRow modes="all" />
+      </I18nContext.Provider>
+    )
+    const { rerender } = render(withLocale('en'))
+    await act(async () => {})
+    // Another language reads again
+    rerender(withLocale('vi'))
+    await act(async () => {})
+    expect(reads).toBe(2)
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'auto' },
+    })
+    await act(async () => {})
+    await act(async () =>
+      late(new Response(JSON.stringify(saved('default').body))),
+    )
+    expect(screen.getByRole('combobox')).toHaveValue('auto')
   })
 
   it('leaves only Ask first to a client that may not loosen', async () => {

@@ -470,7 +470,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   never looser, and is never written over; a missing file is the initial `auto`, and a process of the same OS
   user can edit or remove the file, as it can run `claude` itself. Only `agent/start` reads it: a resume, a job's run, a
   schedule and a trigger keep `default` as asking first. The CLI names a mode that loosens when it says what it
-  started, and the audit line has it. `PUT` logs `audit: cli_start_mode`. Accepted gap: a Termote older than the
+  started (the start keeps its mode, and `GET agent/start` answers it, for a start that ended `start_unknown`), and the audit line has it. `PUT` logs `audit: cli_start_mode`. Accepted gap: a Termote older than the
   setting drops `--mode default` before it sends it, so its CLI's start on a newer machine takes that machine's
   setting. The snapshot's
   `caps.agentStartLoosen` is `canGrant` for that request: the PWA offers the modes that loosen only then.

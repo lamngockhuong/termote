@@ -756,7 +756,7 @@ func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (str
 	}
 	// Checked again under the pane's lock, right before the line is typed.
 	ready := a.leaseReady(j.ID, self)
-	res, err := a.startAgentIn(ctx, startCall{paneID: p.pane.ID, kind: j.Run.Kind, args: append(argsOf(), modeArgs...),
+	res, err := a.startAgentIn(ctx, startCall{paneID: p.pane.ID, kind: j.Run.Kind, mode: mode, args: append(argsOf(), modeArgs...),
 		system: system, viaShell: len(modeArgs) > 0, newTab: true, ready: ready, job: j.ID})
 	if errors.Is(err, errNoChange) {
 		return "ended", errors.New("the job's start was ended")

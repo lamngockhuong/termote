@@ -266,7 +266,7 @@ export default {
   'errors.flags_unavailable': 'Server này không lưu được tham số bổ sung',
   'errors.flags_save_failed': 'Không lưu được tham số trên máy host',
   'errors.start_mode_unreadable':
-    'Không đọc được chế độ đã lưu. Hãy sửa hoặc xóa file trên máy host',
+    'Không đọc được chế độ đã lưu nên agent khởi động từ CLI sẽ hỏi trước. Nếu file do bản Termote mới hơn lưu, hãy cập nhật Termote; nếu không, hãy sửa file trên máy host. Xóa file thì agent khởi động từ CLI lại chạy ở chế độ Tự động',
   'errors.start_mode_unavailable':
     'Server này không lưu được chế độ cho agent khởi động từ CLI',
   'errors.start_mode_save_failed': 'Không lưu được chế độ trên máy host',

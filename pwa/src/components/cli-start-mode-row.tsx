@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   fetchCliStartMode,
   RequestError,
@@ -31,12 +31,17 @@ export function CliStartModeRow({ modes }: { modes: AgentModes }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // Saves so far: a read begun before one may hold the mode it replaced
+  const saves = useRef(0)
+
   useEffect(() => {
     let alive = true
+    const before = saves.current
+    const current = () => alive && before === saves.current
     fetchCliStartMode().then(
-      (m) => alive && setMode(m),
+      (m) => current() && setMode(m),
       (err) => {
-        if (!alive || !(err instanceof RequestError)) return
+        if (!current() || !(err instanceof RequestError)) return
         // A file the user has to fix is said; an older server has no route
         if (err.code === 'start_mode_unreadable')
           setError(serverErrorText(err, t))
@@ -48,6 +53,7 @@ export function CliStartModeRow({ modes }: { modes: AgentModes }) {
   }, [t])
 
   const save = async (next: string) => {
+    saves.current++
     setBusy(true)
     setError(null)
     try {

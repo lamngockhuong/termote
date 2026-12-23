@@ -135,9 +135,12 @@ func agentStartName(kind string) string {
 // pendingStart is a start this server made in one pane.
 type pendingStart struct {
 	kind, name string
-	started    time.Time
-	ended      time.Time // zero while the start is followed
-	state      string
+	// mode: the mode it was started in, which the setting may have picked;
+	// "" for a caller that does not say.
+	mode    string
+	started time.Time
+	ended   time.Time // zero while the start is followed
+	state   string
 	// shell: the server typed the line itself (shellStarter), on a backend
 	// that also has an agentStarter of its own (Herdr, for a prompt).
 	shell bool
@@ -352,7 +355,7 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 	}
-	res, err := a.startAgentIn(r.Context(), startCall{paneID: paneID, kind: body.Kind, args: args, prompt: prompt,
+	res, err := a.startAgentIn(r.Context(), startCall{paneID: paneID, kind: body.Kind, mode: mode, args: args, prompt: prompt,
 		line: line, viaShell: viaShell, newTab: body.NewTab, hold: func() { holdForLock(w) }, ready: ready, job: body.Job})
 	if body.Job != "" && (err == nil || errors.Is(err, errStartUnknown)) {
 		a.dispatch.hold(body.Job, dispatchManualHold)
@@ -396,6 +399,9 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 // the route (from a client) or the dispatcher (from an approved run).
 type startCall struct {
 	paneID, kind string
+	// mode: the name of the mode args hold the flags of, kept with the start
+	// for its followers.
+	mode string
 	// args: the server's arguments for the kind, the mode's flags and any
 	// extra flags, in that order.
 	args []string
@@ -493,7 +499,7 @@ func (a *agentAPI) startAgentIn(parent context.Context, c startCall) (startResul
 	prev, hadPrev := a.starts.get(paneID, time.Now())
 	// Recorded before Herdr is asked, so a GET while the POST runs (which
 	// can take seconds) reports it starting rather than no_start.
-	a.starts.put(paneID, pendingStart{kind: c.kind, started: time.Now(), state: startStarting, shell: c.viaShell || tryLine, issueLine: c.line})
+	a.starts.put(paneID, pendingStart{kind: c.kind, mode: c.mode, started: time.Now(), state: startStarting, shell: c.viaShell || tryLine, issueLine: c.line})
 	shell, delivered, system := c.viaShell, false, false
 	var name string
 	if tryLine {
@@ -512,7 +518,7 @@ func (a *agentAPI) startAgentIn(parent context.Context, c startCall) (startResul
 	}
 	switch {
 	case err == nil || errors.Is(err, errStartUnknown):
-		a.starts.put(paneID, pendingStart{kind: c.kind, name: name, started: time.Now(), state: startStarting, shell: shell,
+		a.starts.put(paneID, pendingStart{kind: c.kind, mode: c.mode, name: name, started: time.Now(), state: startStarting, shell: shell,
 			issueLine: c.line, issueDelivered: delivered})
 	case hadPrev:
 		a.starts.put(paneID, prev)
@@ -588,6 +594,9 @@ func (a *agentAPI) startState(w http.ResponseWriter, r *http.Request) {
 		state = a.followStart(ctx, paneID, p)
 	}
 	out := map[string]any{"kind": p.kind, "state": state}
+	if p.mode != "" {
+		out["mode"] = p.mode
+	}
 	if p.issueLine != "" {
 		out["issueLine"], out["issueDelivered"] = p.issueLine, p.issueDelivered
 	}

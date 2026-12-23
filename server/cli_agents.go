@@ -2083,6 +2083,10 @@ func (c *cli) startInPane(port int, t startTarget, kind, prompt, mode string, to
 	}
 	// Named when the agent may act unasked: the setting may have picked it
 	inMode := ""
+	// (the start's own record: after start_unknown or starting, the only word)
+	if st.Mode != "" {
+		got = st.Mode
+	}
 	if modeLoosens(kind, got) {
 		inMode = " in " + got + " mode"
 	}
@@ -2166,9 +2170,11 @@ func (c *cli) followAgentStartWithin(port int, paneID string, limit time.Duratio
 }
 
 // startFollow is a start's state as the server reports it, and for a job
-// with an issue, whether the line typed handed its agent the sentence.
+// with an issue, whether the line typed handed its agent the sentence. Mode
+// is the mode it was started in, "" from an older server.
 type startFollow struct {
 	State          string `json:"state"`
+	Mode           string `json:"mode"`
 	IssueLine      string `json:"issueLine"`
 	IssueDelivered bool   `json:"issueDelivered"`
 }
