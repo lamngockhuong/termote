@@ -993,6 +993,8 @@ Linux/macOS với tmux và với Zellij (`termote start --mux tmux|zellij`); Win
       bị khác không bị ảnh hưởng
 - [ ] Chọn Bỏ qua mọi quyền: Chat hiện cảnh báo của Claude Code thành thẻ, bạn chấp nhận thì agent mới chạy
 - [ ] `termote agents start --mode` chỉ nhận `default`, `plan` và `read-only`; đưa `bypass` vào thì bị từ chối
+- [ ] Ở Cài đặt → Quyền, "Claude Code khởi động từ CLI" ban đầu là Tự động: chạy `termote agents start
+      --workspace <id> --kind claude` không có `--mode` thì lệnh báo "in auto mode". Đổi sang Hỏi trước: agent khởi động sau đó hỏi bạn trước lệnh đầu tiên
 - [ ] Trong ứng dụng desktop, mở Cài đặt → Khởi động agent và lưu `--model=<name>`: chip chế độ có thêm `+1`. Không lưu được
       `--permission-mode=plan`, cũng như từ nào không bắt đầu bằng `-`
 - [ ] Lưu một tham số mà agent không hiểu rồi khởi động: agent không chạy được, bấm "Thử lại không kèm tham số bổ sung" thì chạy

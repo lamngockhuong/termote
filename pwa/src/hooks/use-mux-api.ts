@@ -2538,6 +2538,36 @@ export async function saveAgentStartFlags(
   return saved
 }
 
+// The mode Claude Code takes on the machine open when `termote agents start`
+// names none (server/cli_start_mode_routes.go).
+export async function fetchCliStartMode(): Promise<string> {
+  const res = await fetch(`${apiBase()}/cli-start-mode`, {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res)
+  const body: unknown = await res.json()
+  if (
+    !isRecord(body) ||
+    !isRecord(body.modes) ||
+    typeof body.modes.claude !== 'string'
+  )
+    throw new RequestError(res.status, '', 'not a start mode')
+  return body.modes.claude
+}
+
+// Saves it. Throws RequestError: mode_refused for a mode that loosens from a
+// client that may not pick one, start_mode_unreadable.
+export async function saveCliStartMode(mode: string): Promise<string> {
+  const res = await fetch(`${apiBase()}/cli-start-mode`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind: 'claude', mode }),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res)
+  return mode
+}
+
 // Sent on window once a save of the extra flags succeeded
 export const AGENT_START_FLAGS_EVENT = 'termote-agent-start-flags'
 

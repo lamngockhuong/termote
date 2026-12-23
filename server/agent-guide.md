@@ -237,7 +237,7 @@ termote agents diff <pane> --stat              # its commits since the base, the
 termote agents stop <pane> --cursor <cursor>   # end its turn, as Esc (cursor from read --json)
 termote agents start --workspace <id> --kind claude 'Write the tests'
 termote agents start --workspace <id> --kind claude --worktree fix-tests --title 'Fix the tests' 'Fix the failing tests'
-termote agents start --workspace <id> --kind claude --mode plan 'Plan the change'   # or read-only (Codex); never a mode that loosens
+termote agents start --workspace <id> --kind claude --mode plan 'Plan the change'   # or read-only (Codex), or default (Claude Code asks first); never a mode that loosens; left out, the user's setting (auto until changed)
 termote agents jobs                            # the job ledger, by priority: each job's pane, status, unread turn, branch, dir
 termote agents jobs --ready                    # the jobs to do that wait on nothing, highest priority first
 termote agents job add --title 'Docs' --priority high --after <job> --workspace <id>   # --after names jobs, unlike wait <pane>@<seq>

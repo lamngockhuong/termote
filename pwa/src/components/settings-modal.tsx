@@ -123,6 +123,7 @@ import {
 } from './agent-start-flags-section'
 import { AlertWebhookSection } from './alert-webhook-section'
 import { ClaudeHookSection } from './claude-hook-section'
+import { CliStartModeRow } from './cli-start-mode-row'
 import { DesktopAppSection } from './desktop-app-section'
 import { DevicesSection } from './devices-section'
 import { DispatchSettingsSection } from './dispatch-settings-section'
@@ -2136,29 +2137,32 @@ export function SettingsModal({
       titleKey: 'settings.group.permissions',
       keywords: 'settings.keywords.permissions',
       icon: ShieldCheck,
-      rows: AGENT_MODE_ROWS.map(({ kind, title }) => {
-        const key = AGENT_MODE_SETTING[kind]
-        return (
-          <SettingsRow
-            key={kind}
-            title={title}
-            desc={t('settings.agentModeDesc')}
-          >
-            <select
-              aria-label={t(title)}
-              value={startModeOf(kind, settings[key], modes)}
-              onChange={(e) => onUpdateSetting(key, e.target.value as never)}
-              className={`px-2 ${CONTROL} ${FOCUS_RING}`}
+      rows: [
+        ...AGENT_MODE_ROWS.map(({ kind, title }) => {
+          const key = AGENT_MODE_SETTING[kind]
+          return (
+            <SettingsRow
+              key={kind}
+              title={title}
+              desc={t('settings.agentModeDesc')}
             >
-              {offeredModes(kind, modes).map((m) => (
-                <option key={m.mode} value={m.mode}>
-                  {m.loosens ? `⚠ ${t(m.label)}` : t(m.label)}
-                </option>
-              ))}
-            </select>
-          </SettingsRow>
-        )
-      }),
+              <select
+                aria-label={t(title)}
+                value={startModeOf(kind, settings[key], modes)}
+                onChange={(e) => onUpdateSetting(key, e.target.value as never)}
+                className={`px-2 ${CONTROL} ${FOCUS_RING}`}
+              >
+                {offeredModes(kind, modes).map((m) => (
+                  <option key={m.mode} value={m.mode}>
+                    {m.loosens ? `⚠ ${t(m.label)}` : t(m.label)}
+                  </option>
+                ))}
+              </select>
+            </SettingsRow>
+          )
+        }),
+        <CliStartModeRow key="cli" modes={modes} />,
+      ],
     })
   }
 

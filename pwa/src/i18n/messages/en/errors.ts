@@ -268,6 +268,11 @@ export default {
     'The saved flags cannot be read. Fix or remove the file on the host',
   'errors.flags_unavailable': 'This server cannot keep extra flags',
   'errors.flags_save_failed': 'Could not save the flags on the host',
+  'errors.start_mode_unreadable':
+    'The saved mode cannot be read, so CLI starts ask first. If a newer Termote saved it, update Termote; else fix the file on the host. Removing it makes CLI starts use Auto again',
+  'errors.start_mode_unavailable':
+    'This server cannot keep the mode of CLI starts',
+  'errors.start_mode_save_failed': 'Could not save the mode on the host',
   'errors.partial_paste':
     'The input box holds part of this message. Clear it in the terminal',
   'errors.paste_not_confirmed': 'What was pasted did not show in the input box',

@@ -235,6 +235,8 @@ export const AGENT_ROUTES: Record<string, Handler> = {
       editable: false,
     }),
   'PUT /agent-start-flags': unsupported,
+  'GET /cli-start-mode': () => json({ modes: { claude: 'auto' } }),
+  'PUT /cli-start-mode': unsupported,
   // No session of the history to total either; the overview carries the
   // running sessions' totals
   'GET /panes/{id}/agent/usage': () =>

@@ -980,6 +980,8 @@ Linux/macOS with tmux and with Zellij (`termote start --mux tmux|zellij`); Windo
 - [ ] Settings → Chat, "Claude Code starts in": the next start and Resume use that mode, on this device only
 - [ ] Bypass permissions: Claude Code's own warning shows as a card, and only accepting it there goes on
 - [ ] `termote agents start --mode` takes `default`, `plan` and `read-only`, and refuses `bypass`
+- [ ] Settings → Permissions, "Claude Code started from the CLI" reads Auto at first: `termote agents start
+      --workspace <id> --kind claude` without `--mode` says "in auto mode"; set to Ask first, the next one asks before its first command
 - [ ] Desktop app, Settings → Starting agents: `--model=<name>` is saved and the mode chip shows `+1`; a flag such as
       `--permission-mode=plan`, or a word without `-`, is refused
 - [ ] A saved flag the agent does not know: the start fails and offers "Retry without extra flags", which works

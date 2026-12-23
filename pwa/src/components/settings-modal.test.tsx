@@ -110,6 +110,12 @@ vi.mock('./agent-start-flags-section', () => ({
   agentStartFlagsShown: (read: { enabled: boolean }) =>
     read.enabled && startFlags.shown,
 }))
+// And the CLI starts' mode in cli-start-mode-row.test.tsx.
+vi.mock('./cli-start-mode-row', () => ({
+  CliStartModeRow: ({ modes }: { modes: string }) => (
+    <div data-testid="cli-start-mode" data-modes={modes} />
+  ),
+}))
 // And Prompt templates' in prompt-templates-section.test.tsx.
 vi.mock('./prompt-templates-section', () => ({
   PromptTemplatesSection: ({ readOnly }: { readOnly?: boolean }) => (
@@ -494,6 +500,12 @@ describe('SettingsModal', () => {
       'data-group',
       'permissions',
     )
+    const cli = screen.getByTestId('cli-start-mode')
+    expect(cli.closest('[data-group]')).toHaveAttribute(
+      'data-group',
+      'permissions',
+    )
+    expect(cli).toHaveAttribute('data-modes', 'all')
     expect(claude).toHaveValue('default')
     fireEvent.change(claude, { target: { value: 'plan' } })
     expect(onUpdateSetting).toHaveBeenCalledWith('agentStartModeClaude', 'plan')

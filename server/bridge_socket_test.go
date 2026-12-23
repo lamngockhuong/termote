@@ -368,6 +368,7 @@ func TestMachineForbidden(t *testing.T) {
 		"/api/mux/asks/Q1/files/raw":             false,
 		"/api/mux/mux-update":                    false,
 		"/api/mux/agent-start-flags":             false,
+		"/api/mux/cli-start-mode":                false,
 		"/api/mux/worktree-setup":                false,
 		"/api/mux/worktree-setup/runs/x/log":     false,
 	} {

@@ -13,11 +13,12 @@ import (
 // loosens the agent's permissions is taken only from a request canGrant lets
 // through (a browser or the desktop app, signed in); the CLI, the local
 // socket and the bridge's CLI pick default, plan or read-only alone, since a
-// mode for the session is only the user's to pick.
+// mode for the session is only the user's to pick. A CLI start that names no
+// mode takes the one the user set for them (cli_start_mode_store.go).
 
 // agentModeFlags are each kind's modes and the flags each one adds after the
 // server's own arguments (checked on Claude Code 2.1.346, Codex 0.174.0,
-// OpenCode 2.3.2). A mode left out is "default". Claude Code's "default" is
+// OpenCode 2.3.2). A mode left out is "default", but for a CLI start (above). Claude Code's "default" is
 // its manual mode, named on the line: with no flag, Claude Code starts in
 // the account's own default, which can be auto (2.1.355 makes it auto for
 // some accounts with no setting at all), and a start from the CLI or a job

@@ -137,6 +137,9 @@ type serveConfig struct {
 	// AgentStartFlagsDir holds the extra flags each agent kind starts with
 	// (agent_start_flags_store.go); empty disables them.
 	AgentStartFlagsDir string
+	// CLIStartModeDir holds the mode a CLI start that names none takes
+	// (cli_start_mode_store.go); empty: such a start asks first.
+	CLIStartModeDir string
 	// InstanceDir keeps the server's instance id (the snapshot's
 	// instanceId); empty gives one that lasts until the server stops.
 	InstanceDir string
@@ -835,6 +838,14 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 		}
 	}
 	mux.HandleFunc(agentStartFlagsRoute, agent.handleStartFlags)
+	// The mode a CLI start that names none takes, the user's setting.
+	if cfg.CLIStartModeDir != "" {
+		var err error
+		if agent.cliStartMode, err = newCLIStartModeStore(cfg.CLIStartModeDir); err != nil {
+			log.Printf("CLI start mode disabled, CLI starts ask first: %v", err)
+		}
+	}
+	mux.HandleFunc(cliStartModeRoute, agent.handleCLIStartMode)
 	// The desktop app's notifications, on the desktop socket only.
 	agent.desktopFeed = newDesktopFeed()
 	mux.HandleFunc(desktopEventsRoute, agent.desktopFeed.serveHTTP)

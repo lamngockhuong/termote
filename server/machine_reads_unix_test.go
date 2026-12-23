@@ -200,6 +200,21 @@ func TestMachineBackendUpdateAndStartFlags(t *testing.T) {
 			t.Errorf("flags as %s: %d %s", name, rec.Code, body)
 		}
 	}
+	// The mode of the machine's CLI starts: read here, one that loosens
+	// saved by a browser signed in here only
+	useCLIStartMode(t, m.machine)
+	if rec := serve(m.h, device("GET", m.base+"cli-start-mode", "")); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"claude":"auto"`) {
+		t.Errorf("cli-start-mode: %d %s", rec.Code, rec.Body)
+	}
+	for _, c := range []struct {
+		as     func(method, path, body string) *http.Request
+		mode   string
+		status int
+	}{{socket, "default", http.StatusOK}, {socket, "auto", http.StatusForbidden}, {apiRequest, "auto", http.StatusForbidden}, {device, "auto", http.StatusOK}} {
+		if rec := serve(m.h, c.as("PUT", m.base+"cli-start-mode", `{"kind":"claude","mode":"`+c.mode+`"}`)); rec.Code != c.status {
+			t.Errorf("cli-start-mode %s = %d %s, want %d", c.mode, rec.Code, rec.Body, c.status)
+		}
+	}
 	if rec := serve(m.h, device("PUT", m.base+"agent-start-flags", `{"kind":"claude","flags":[],"version":1}`)); rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "machine_route_forbidden") {
 		t.Errorf("change: %d %s", rec.Code, rec.Body)
 	}

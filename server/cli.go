@@ -730,9 +730,10 @@ Options of agents (a <pane> is its id or a name only one pane has):
                              branch with no worktree is refused
     --title <title>          The job's title (default: "<kind> in <branch or workspace>", never
                              the prompt); every start records a job: termote agents jobs
-    --mode <mode>            The agent's permission mode: default (the default), plan (Claude
-                             Code) or read-only (Codex); a mode that loosens them (bypass,
-                             auto, accept edits) is only the user's, in the PWA
+    --mode <mode>            The agent's permission mode: default (Claude Code asks first),
+                             plan (Claude Code) or read-only (Codex); without it Claude Code
+                             starts in the mode set in the PWA (Settings, Permissions; auto until
+                             changed). A mode that loosens them is only the user's to pick there
     --job <id>               Take up a job the user added in the PWA (todo); its prompt is used
                              when none is given
   jobs [--workspace <id|name>] [--mine] [--all] [--json]  The job ledger: each job's pane, what its

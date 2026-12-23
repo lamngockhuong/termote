@@ -97,6 +97,7 @@ func runServe(args []string) int {
 	cfg.StatuslineExe, cfg.StatuslineInstall = c.stableExe(), serverInstall
 	cfg.WorktreeSetupDir = filepath.Join(c.stateDir(), "worktree-setup")
 	cfg.AgentStartFlagsDir = filepath.Join(c.stateDir(), "agent-start-flags")
+	cfg.CLIStartModeDir = filepath.Join(c.stateDir(), "cli-start-mode")
 	cfg.InstanceDir = c.stateDir()
 	if cfg.LocalSocketDir != "" {
 		sweepLoginFiles(cfg.LocalSocketDir)

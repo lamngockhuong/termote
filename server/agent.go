@@ -586,6 +586,10 @@ type agentAPI struct {
 	// desktop app (agent_start_flags_store.go); nil when the state dir
 	// cannot hold them. Set by buildServer.
 	startFlags *agentStartFlagsStore
+	// cliStartMode: the mode a CLI start that names none takes
+	// (cli_start_mode_store.go); nil when the state dir cannot hold it, and
+	// such a start asks first. Set by buildServer.
+	cliStartMode *cliStartModeStore
 }
 
 // codexEnv is the environment a Codex pane's account is looked up in: the

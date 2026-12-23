@@ -63,7 +63,7 @@ export default {
   'settings.group.notifications': 'Notifications',
   'settings.group.permissions': 'Permissions',
   'settings.keywords.permissions':
-    'start mode, permission mode, plan, accept edits, auto, bypass permissions, read only, workspace write, auto-approve, sandbox',
+    'start mode, permission mode, agents start, orchestrator, plan, accept edits, auto, bypass permissions, read only, workspace write, auto-approve, sandbox',
   'settings.group.agentStart': 'Starting agents',
   'settings.keywords.agentStart': 'extra flags, flags, start flags, model',
   'settings.group.usage': 'Usage',
@@ -274,6 +274,9 @@ export default {
   'settings.agentModeOpencode': 'OpenCode starts in',
   'settings.agentModeDesc':
     'The mode a start from the Chat uses, on this device. The chip in the composer changes it for one start. Modes that let the agent act without asking are marked.',
+  'settings.cliStartMode': 'Claude Code started from the CLI',
+  'settings.cliStartModeDesc':
+    'The mode termote agents start uses when it names none, so also when an agent starts another one. Kept on this server, for every device. Approved jobs, schedules and triggers keep the mode you approved.',
   // Extra flags, set in the desktop app only (agent-start-flags-section.tsx)
   'settings.startFlags': 'Extra flags when an agent starts',
   'settings.startFlagsDesc':
