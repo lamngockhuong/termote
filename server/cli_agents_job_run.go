@@ -111,6 +111,8 @@ func printRun(w io.Writer, j jobView) {
 		switch {
 		case v.Unsupported:
 			state = "this server cannot start it on its own"
+		case v.Blocked != "" && j.State == "todo":
+			state = "cannot start as it is (" + plainText(v.Blocked) + ")"
 		case v.Approved:
 			state = "approved; Termote starts it while the automation is on and the machine has room"
 		case r.Approval != nil:

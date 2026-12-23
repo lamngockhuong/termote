@@ -300,6 +300,8 @@ type prTriggerInput struct {
 	Prompt       string          `json:"prompt"`
 	Run          json.RawMessage `json:"run"`
 	Enabled      *bool           `json:"enabled"`
+	// offPrompt: as scheduleInput's.
+	offPrompt string
 }
 
 // checkedPRTrigger is an input once checked, its authors' logins not
@@ -330,7 +332,7 @@ func checkPRTriggerInput(in prTriggerInput) (checkedPRTrigger, error) {
 	if err != nil {
 		return c, err
 	}
-	if longest > runPromptMax {
+	if promptOverRoom(p, longest, in.offPrompt) {
 		// The prompt, every variable filled in at its longest, and the
 		// preamble in front of it must fit in one message.
 		return c, errPromptTooLong

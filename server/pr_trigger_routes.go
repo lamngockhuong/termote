@@ -511,6 +511,9 @@ func (a *agentAPI) changePRTrigger(w http.ResponseWriter, r *http.Request, id st
 	if in.Enabled == nil {
 		in.Enabled = &old.Enabled
 	}
+	if !*in.Enabled {
+		in.offPrompt = old.Prompt
+	}
 	next, err := a.checkedPRTrigger(r.Context(), in.prTriggerInput, old.Repo, old.Authors)
 	if err == nil && shown {
 		err = a.asShown(next.Authors, in.Accounts)

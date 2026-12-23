@@ -2073,8 +2073,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     (`decodeJobBody`), `updated` required. Approve checks the job as it is (`checkRunStartable`: a
     repository and workspace, `run_no_repo`; not made or started by another Termote's orchestrator,
     `run_remote`; the prompt with the issue's sentence not empty, at most `runPromptMax` (`agentMaxText`
-    less the longest preamble and its separator, so the approved prompt always fits with it), unchanged by
-    `cleanText` and not a shell escape, `run_prompt`; no worktree bound to the job outside its run,
+    less the longest preamble and its separator, so the approved prompt always fits with it; longer is
+    `prompt_too_long`), unchanged by `cleanText` and not a shell escape, `run_prompt`; no worktree bound to the job outside its run,
     `run_bound`, so a worktree an agent binds after the approval is never where the approved mode
     runs; a backend that can start the kind unattended, `run_unsupported`) and the digest the client read against the job inside the ledger's write (409
     `run_changed`, so a change made meanwhile is never approved unseen). The digest (`runDigest`)
@@ -2150,7 +2150,12 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     to the text needs a new version), with only the job's id filled in (16 hex characters) and, for a job
     a pull request trigger made (`createdBy` `pr:`), a sentence that the pull request's text is other
     people's and never to approve or merge it. It is no part of the approval: `runDigest` covers only
-    the run's prompt, so a new version never unapproves a job; a run with
+    the run's prompt, so a new version never unapproves a job, but a longer one leaves less room: a job,
+    schedule or trigger approved with a prompt over the new `runPromptMax` keeps its approval and its whole
+    prompt, and its jobs are not started (`checkRunStartable`, before any agent is), saying
+    `prompt_too_long`. Such a schedule or trigger can still be turned off with its prompt unchanged, nothing
+    else (`promptOverRoom`, `TestSchedulePromptOverRoom`, `TestPRTriggerPromptOverRoom`). It also names
+    `termote gate` for heavy commands, what its status 75 means and never to pass `--run-anyway`; a run with
     `check` gets one more sentence (how the agent says it is done), for which only its prompt leaves room
     (`runPromptMaxFor`); the PWA shows it read only, folded, with
     its version and how it goes. Claude Code takes it with `--append-system-prompt`, Codex with `-c
@@ -2303,7 +2308,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     `approval.digest` is `templateDigest` of the rule `schedule-v1`, the title and `runDigest` of the job it
     makes (repository, prompt, kind, mode, worktree, setup). The fields are checked as a dispatched job's
     (`checkScheduleInput`: `parseRunInput`, no `approval`/`approvedFrom`; the prompt not
-    blank, at most `agentMaxText`, unchanged by `cleanText`, not a shell escape, `run_prompt`; the cron
+    blank, unchanged by `cleanText`, not a shell escape, `run_prompt`, and at most `runPromptMax`,
+    `prompt_too_long`; the cron
     expression parsed and due at least once; an IANA time zone, never `Local`; the branch still valid
     with a run's `-yyyymmdd-hhmm`), and the kind one this server starts unattended (`run_unsupported`).
     `bypass` is allowed, with the PWA's warning that a worktree is no boundary. A `PUT` naming no

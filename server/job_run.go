@@ -434,8 +434,11 @@ func (a *agentAPI) checkRunStartable(j job) error {
 		return errCheckMissing
 	}
 	p := runPrompt(j)
-	if strings.TrimSpace(p) == "" || len(p) > runPromptMaxFor(j.Run) || cleanText(p) != p || shellEscape([]string{p}) {
+	if strings.TrimSpace(p) == "" || cleanText(p) != p || shellEscape([]string{p}) {
 		return errRunPrompt
+	}
+	if len(p) > runPromptMaxFor(j.Run) {
+		return errPromptTooLong
 	}
 	if !a.unattendedSupport(j.Run.Kind).start {
 		return errRunUnsupported

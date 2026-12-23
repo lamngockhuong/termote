@@ -102,7 +102,8 @@ Termote also gives the agent a short fixed note of its own, the preamble
 (`server/job_preamble.go#jobPreamble`): no one is at the screen, so it asks its questions with
 `termote agents ask add --job <id>`, and when that command fails it puts them in its final summary;
 a pull request trigger's job adds that the pull request's text is other people's, and that the agent
-never approves or merges it. The preamble is English, versioned, and outside the approval: a new
+never approves or merges it. It also asks for heavy commands to go through `termote gate`, and says that
+its status 75 means "did not run" ([command-gate.md](command-gate.md#agents)). The preamble is English, versioned, and outside the approval: a new
 version never makes the user approve again. The PWA shows it folded and read only, on the job's run
 and in a schedule's form, with how it goes. Claude Code gets it with `--append-system-prompt` and
 Codex with `-c developer_instructions`, both read from a file of the server as a start prompt is; a
@@ -110,7 +111,10 @@ Codex with `-c developer_instructions`, both read from a file of the server as a
 the prompt with a blank line, and left out before a prompt that starts with `/`, which must come
 first (`server/job_preamble.go#preambleTyped`); the issue's sentence then follows such a prompt
 instead of preceding it. A prompt too long with the preamble in front of it is not sent
-(`prompt_too_long`): approvals and schedules keep the prompt short enough for it.
+(`prompt_too_long`): approvals and schedules keep the prompt short enough for it. A newer Termote may have a
+longer preamble. A job approved before with a prompt that no longer fits is then not started and says so, with
+its prompt whole (`server/job_run.go#agentAPI.checkRunStartable`); its schedule or trigger can be turned off as
+it is, and needs a shorter prompt to stay on (`server/job_preamble.go#promptOverRoom`).
 
 ### Failures and retry
 

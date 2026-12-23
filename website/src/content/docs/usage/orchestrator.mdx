@@ -282,11 +282,13 @@ have changed the tests too, so still read the changes. Schedules and pull reques
 Since no one is at the screen, Termote gives every agent it starts a short note of its own: ask your
 questions with `termote agents ask add`, and put them in your final summary when that command fails.
 A pull request trigger's job is also told that the pull request's text is other people's, and never
-to approve or merge it. The note is fixed text with a version, outside your approval: **Run on its own** and a
+to approve or merge it. The note also asks for heavy commands to go through
+[`termote gate`](/usage/command-gate/). The note is fixed text with a version, outside your approval: **Run on its own** and a
 schedule's or trigger's form show it folded, with how it goes. Claude Code and Codex get it as instructions beside
 the prompt, so a `/skill` prompt still runs its skill; OpenCode gets it before the prompt, and not
 at all before a prompt that starts with `/`. Codex's default sandbox cannot reach Termote, so a
-Codex job's questions are in its last turn.
+Codex job's questions are in its last turn. An update may make the note longer: a job, schedule or trigger whose
+prompt then no longer fits beside it is not started and says so. Shorten the prompt and approve or save it again.
 
 ### Schedules
 

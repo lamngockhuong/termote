@@ -441,6 +441,9 @@ func (a *agentAPI) handleSchedule(w http.ResponseWriter, r *http.Request) {
 	if in.Enabled != nil {
 		enabled = *in.Enabled
 	}
+	if !enabled {
+		in.offPrompt = old.Prompt
+	}
 	next, err := a.checkedSchedule(in.scheduleInput, old.Repo, enabled)
 	if err != nil {
 		writeJobError(w, err)

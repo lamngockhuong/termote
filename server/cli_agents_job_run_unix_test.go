@@ -164,6 +164,8 @@ func TestPrintRun(t *testing.T) {
 		{jobView{job: job{Run: run}}, "Run: claude, mode default (waits for the user's approval in the PWA)\n"},
 		{jobView{job: job{Run: run}, RunView: &runView{Unsupported: true}}, "(this server cannot start it on its own)"},
 		{jobView{job: job{Run: run}, RunView: &runView{Approved: true}}, "(approved; Termote starts it"},
+		{jobView{job: job{State: "todo", Run: run}, RunView: &runView{Approved: true, Blocked: "prompt_too_long"}}, "(cannot start as it is (prompt_too_long))"},
+		{jobView{job: job{State: "active", Run: run}, RunView: &runView{Approved: true, Blocked: "run_bound"}}, "(approved; Termote starts it"},
 		{jobView{job: job{Run: &jobRun{Kind: "claude", Approval: &jobRunApproval{}}}, RunView: &runView{}}, "(changed since its approval;"},
 		{jobView{job: job{Run: run, Dispatch: &jobDispatch{Lease: &jobLease{Step: leaseTab}}}}, "Termote is starting its agent (tab)"},
 		{jobView{job: job{Run: run, Dispatch: &jobDispatch{Failed: true, Fails: 3, Error: "start"}}}, "after 3 failures (start)"},
