@@ -77,6 +77,10 @@ type jobView struct {
 	// it can; OpenAsks, the ids of the open asks about it.
 	BlockedBy string   `json:"blockedBy,omitempty"`
 	OpenAsks  []string `json:"openAsks,omitempty"`
+	// AutoWaits: what the dispatcher waits for before it starts the job, by
+	// the job it waits on (job_chain.go): unlike WaitsOn, which stays what
+	// start --job goes by, a run with AfterCheck waits for a check.
+	AutoWaits []autoWait `json:"autoWaits,omitempty"`
 	// WorkspaceNow: the open group of the job's repository it is shown
 	// under while its workspace is gone (job_repo.go).
 	WorkspaceNow string `json:"workspaceNow,omitempty"`
@@ -213,6 +217,7 @@ func (a *agentAPI) registerJobRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/mux/jobs/{id}/grants/{gid}", a.handleGrants)
 	mux.HandleFunc("/api/mux/jobs/{id}/run/{op}", a.handleJobRun)
 	mux.HandleFunc("/api/mux/jobs/{id}/run/start", a.handleRunStart)
+	mux.HandleFunc("/api/mux/jobs/runs/approve", a.handleRunsApprove)
 	mux.HandleFunc("/api/mux/dispatch", a.handleDispatch)
 	mux.HandleFunc(dispatchOffRoute, a.handleDispatchOff)
 	mux.HandleFunc(remoteJobsRoute, a.handleRemoteJobs)
@@ -379,6 +384,11 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 		writeJobError(w, errRunBound)
 		return
 	}
+	cleared, err := a.clearedFor(r, id, in)
+	if err != nil {
+		writeJobError(w, err)
+		return
+	}
 	base := a.readMark(agent)
 	snap, repos := a.jobAnchors()
 	if in.State != nil && jobFinished(*in.State) && a.jobExists(id) {
@@ -417,6 +427,9 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 		if err := a.applyJobOrder(list, j, order); err != nil {
 			return err
 		}
+		if run != nil && run.AfterCheck && len(j.After) == 0 {
+			return errRunChainAfter
+		}
 		if err := a.applyJobWorkspace(j, agent, ws); err != nil {
 			return err
 		}
@@ -449,6 +462,7 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 			ended["job_finished"] = revokeGrants(j, a.jobs.now())
 		}
 		stopCheck = j.dropCheck(orig, socket || originCLI(r))
+		a.jobs.clear(j, cleared)
 		return nil
 	})
 	if err != nil {
@@ -721,6 +735,9 @@ func (a *agentAPI) newJob(r *http.Request, in jobInput) (job, error) {
 	if run != nil {
 		if err := applyRunInput(&j, run, false); err != nil {
 			return job{}, err
+		}
+		if run.AfterCheck && len(j.After) == 0 {
+			return job{}, errRunChainAfter
 		}
 	}
 	snap, repos := a.jobAnchors()
@@ -1063,7 +1080,7 @@ func dirHolds(dir, home string) bool {
 
 // jobFields are the job fields this server reads from a client beyond the
 // first ones: a client hides the editors of those an older server lacks.
-var jobFields = []string{"priority", "after", "workspace", "issue", "noEvict"}
+var jobFields = []string{"priority", "after", "workspace", "issue", "noEvict", "afterCheck"}
 
 // listJobs answers the ledger: unfinished jobs, or every one with all=1,
 // of one workspace with workspace=<id>, only those ready to start with
@@ -1242,6 +1259,7 @@ func (a *agentAPI) jobViewOf(f jobFile, j job, live jobLive) jobView {
 		v.IssueLine = issueLine(*j.Issue)
 	}
 	v.RunView = a.runViewOf(j)
+	a.chainView(f, j, &v)
 	v.CheckPending = a.checkPendingNow(f, j, live)
 	if v.Check != nil {
 		// The server's own bookkeeping.

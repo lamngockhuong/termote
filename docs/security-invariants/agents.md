@@ -1301,11 +1301,16 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   agent; its `approval` and `approvedFrom` never come from a request, and its `dispatch` record (the
   lease, failures, the prompt still to send) is the server's only. While a lease stands, every `PATCH`
   of the job is 409 `job_dispatching` (nothing a start reads changes under it, no other pane is bound). The list's `runView` says whether the
-  approval holds now and what keeps the run from a start.
+  approval holds now and what keeps the run from a start, and `autoWaits` what the dispatcher waits for.
+  A finished job that an unfinished one with `afterCheck` waits on is never dropped for its age or for room
+  (`chainPins`, `TestChainLedgerKeepsPredecessors`); any other is, as before.
 - **Job export and import** (`termote agents job export|import`, `server/cli_agents_jobs_transfer.go`):
   jobs to do move between machines only as a file the user carries; no gist, service or sync. Export
   writes `todo` jobs only, each with `title, prompt, note, priority, after` (only the jobs of the same
-  file) and `issue {repo: host/owner/repo, number}`; never a local path, a pane, a workspace, a
+  file), `issue {repo: host/owner/repo, number}` and, for a run with `check` or `afterCheck`, `run` as a
+  proposal (`kind, mode, branch, base, setup, check, afterCheck`; the file is then `v` 2), never its
+  approval, a check's result or a commit (`TestJobTransferChain`), and read back by the rules of any
+  proposal (`parseRunInput`); never a local path, a pane, a workspace, a
   worktree, an owner (`createdBy`, `startedBy`), a read mark, events or pull requests, and the original
   jobs stay as they are (`TestJobExportImportRoundTrip` checks every key, `TestJobTransferEntryFields`).
   It refuses a job that is not `todo`, an id it does not find or a listing that is `readOnly` (no
@@ -2061,8 +2066,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   CLI waits 5 minutes and never sends again, and its hang-up ends a finish still before the locks, a
   refusal.
 - **Job dispatcher** (`server/job_run.go`, `server/job_dispatch.go`, `server/job_dispatch_gate.go`,
-  `POST /api/mux/jobs/{id}/run/approve|retry`, `GET`/`PUT /api/mux/dispatch`, the `run` field of the job
-  routes, `termote agents job add|set --kind --mode --worktree --base --setup --check --no-run`, `jobs --auto`):
+  `POST /api/mux/jobs/{id}/run/approve|retry`, `POST /api/mux/jobs/runs/approve` and the chains of
+  `server/job_chain.go`, `GET`/`PUT /api/mux/dispatch`, the `run` field of the job
+  routes, `termote agents job add|set --kind --mode --worktree --base --setup --check --after-check --no-run`, `jobs --auto`):
   Termote starts the agent of a job whose run the user approved, with no orchestrator and no client open.
   Only a native server with the job ledger runs it (`serve.go`; never in a container), and it does nothing
   until the user turns it on (`dispatch.json` in the jobs dir, written with `writeStateFile`, off by default).
@@ -2071,12 +2077,12 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     (`agentModeArgs`), `branch`/`base` valid branch names, `setup` `full`|`none`; an `approval` or `approvedFrom` in a request is 400 `run_invalid`), only while the job
     waits for its first agent (`todo`, no agent, no worktree; else 409 `run_bound`), and a run set again
     drops its approval. `PATCH` refuses binding a pane or a worktree in the same request (`run_bound`).
-  - **Only the user approves.** `run/approve` and `run/retry`: `writeGuard`, `requireWriteRole`, then
+  - **Only the user approves.** `run/approve`, `run/retry` and `runs/approve`: `writeGuard`, `requireWriteRole`, then
     `canGrant` (403 `run_user_only`: a browser signed in with the password or as a full paired device, here
     or on a Termote this one is a machine of; never the CLI's socket, an agent, a view-only device, Basic
     auth, or a client of a server without sign-in). Three layers hold it for a machine: the machine proxy
-    forwards exactly `run/approve`, `run/retry` and `dispatch` (`machineRouteRe`) and refuses a view role's
-    write, `machineForbidden` refuses the first two over the bridge unless a full browser is signed in there
+    forwards exactly `run/approve`, `run/retry`, `runs/approve` and `dispatch` (`machineRouteRe`) and refuses a view role's
+    write, `machineForbidden` refuses the first three over the bridge unless a full browser is signed in there
     (`machine_forbidden`), and the handler checks `canGrant` again (`TestMachineRunsFromSignedInBrowser`,
     `TestMachineRunsRefusals`). `approval.by` is `auditBy`: over the bridge, which Termote and device it was, as
     that Termote says (Machine bridge in machines.md); the job body limit
@@ -2094,7 +2100,12 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     `deriveJob` gives it back unchanged (its title and `runDigest`; not its workspace, which a schedule
     takes per run from its repository, held in the digest) and the template's own approval holds
     (`derivedApproved`, Schedules).
-    Audits `job_run_approve` / `job_run_retry` (job, digest, kind, mode, by, via).
+    Audits `job_run_approve` / `job_run_retry` (job, digest, kind, mode, by, via; `batch` for several).
+  - **Several at once** (`POST /api/mux/jobs/runs/approve`, `handleRunsApprove`): 1 to 20 jobs, each its own
+    approval under every rule of a single one (the same `approvable` and `approveRun`; each names its `updated`,
+    digest, `shown`, `checkSum` and `after`). One write of the ledger, all or none: one refused job approves
+    none, and the answer (409 `runs_refused`) gives the id and code of each refused job only
+    (`TestRunsApproveChain`, `TestRunsApproveRefusals`, `TestMachineRunsApproveSeveral`).
   - **The approval card** (`pwa/src/components/job-run-section.tsx`) shows the agent, mode, worktree,
     the start of the prompt with every line starting with `!` marked, those further down listed under it
     whole, and for a mode that loosens the
@@ -2289,6 +2300,32 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       process into a session of its own (`setsid`) escapes the stop and the timeout.
     - Audits `job_check_started`, `job_check_done` (state, code, run, head, round), `job_check_nudged`,
       `job_check_nudge_failed`, `job_check_stalled`, `job_run_unapproved` (`TestJobCheck*`).
+  - **Chains** (`server/job_chain.go`; a run's `afterCheck`, only with a worktree and a job it waits on, refused for
+    a schedule or trigger, `run_invalid`). Such a job starts from the work of the jobs it waits on.
+    - _A command never lets it go on._ A job it waits on counts once the server's own check passed (in
+      review or done), or once a browser with `canGrant` set it done (`jobCleared`: who, when, and the
+      commit of its branch, read from a clean linked worktree of the job's repository on its branch, else 409
+      `chain_head_unread`). `done` from a command, a script or an agent does not count: the job waits
+      for the user (`chainMet`, `TestChainLetThrough`, `TestChainWaitsForTheCheck`). At most one may still be in review. `cleared`
+      comes from no request and goes once the job is not done. `start --job` and `--ready` keep the plain rule.
+    - _The approval names the jobs waited on_ (`approval.after`, beside a digest that covers the switch, left out
+      when off so older approvals hold; `shown` holds `afterCheck`, else `client_too_old`). Another list
+      ends it, with an event, an audit and one push (`tidyChains`). A job the user removes after it met
+      the condition only leaves the list, its commit kept (`afterHeads`, the server's). An unfinished job
+      waited on without a check is refused, `chain_no_check`.
+    - _The commit is pinned._ The base is the commit that passed, chosen before the lease with `gitRunner` in the
+      main checkout, kept in the lease and compared with the ledger again under its lock (`chainHolds`): what the
+      agent before commits or checks out later moves nothing (`TestChainOfThree`). The run's own base is
+      used when it holds that work already; work no one commit holds waits for a merge. The commit has to
+      be there (`chain_base_missing`), the branch has to be new (`chain_branch_exists`) and the worktree's HEAD
+      has to be that commit whatever the backend did (`chain_base_other`); each stops the job at once, told.
+    - _A failed start deletes only the branch it made_, with `update-ref -d` naming the commit it was made from, once
+      its worktree is gone (`dropChainBranch`, `TestDropChainBranch`): one that moved or was there stays.
+    - _Accepted gaps._ A pass is what Checks above says it is, so one weak check carries into every
+      job after it, with nobody looking between; the page says so before the approval. When the branch before
+      is squash-merged, the job after keeps its old base: nothing is rebased.
+    - Audits `job_dispatched` with `base` and `from`, `job_run_unapproved` (`chain_changed`),
+      `job_branch_dropped`.
   - **Accepted gaps.** An approved agent runs with the user's rights, so its mode is what the user
     approved, the digest binds what is typed and how it starts, not what the agent then does.
 - **Schedules** (`server/cron_expr.go`, `server/schedule_store.go`, `server/schedule_runner.go`,

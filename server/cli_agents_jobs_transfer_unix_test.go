@@ -621,3 +621,39 @@ func TestJobImportIssueRepoTriesNext(t *testing.T) {
 		t.Errorf("asked %v, stderr %s", asked, tc.stderr)
 	}
 }
+
+// The run of a job that is checked, or goes on from one that is, moves as a
+// proposal: never its approval, nor how its check went.
+func TestJobTransferChain(t *testing.T) {
+	tc, _, _ := jobsCLI(t)
+	stubUnattended(t, true)
+	a := addJob(t, tc, "--title", "A", "--kind", "claude", "--worktree", "feat/a", "--base", "main", "--check")
+	b := addJob(t, tc, "--title", "B", "--kind", "claude", "--mode", "plan", "--worktree", "feat/b", "--after", a.ID, "--check", "--after-check")
+	plain := addJob(t, tc, "--title", "Plain", "--kind", "claude", "--worktree", "feat/c")
+	if f, _ := exportJobs(t, tc, plain.ID); f.V != 1 || f.Jobs[0].Run != nil {
+		t.Errorf("a run without a check: %+v", f)
+	}
+	// Without the job it goes on from, it is a checked job only.
+	if f, _ := exportJobs(t, tc, b.ID); f.V != 2 || f.Jobs[0].Run == nil || f.Jobs[0].Run.AfterCheck || !f.Jobs[0].Run.Check {
+		t.Errorf("alone: %+v", f.Jobs[0].Run)
+	}
+	f, data := exportJobs(t, tc, a.ID, b.ID)
+	if f.V != 2 || strings.Contains(string(data), "approval") {
+		t.Errorf("file %s", data)
+	}
+	dropJobs(t, tc, b.ID, a.ID)
+	if err := importFile(t, tc, data, "--workspace", "web"); err != nil {
+		t.Fatalf("import: %v (%s)", err, tc.stderr)
+	}
+	byTitle := map[string]jobView{}
+	for _, j := range jobsOf(t, tc) {
+		byTitle[j.Title] = j
+	}
+	na, nb := byTitle["A"], byTitle["B"]
+	if na.Run == nil || !na.Run.Check || na.Run.AfterCheck || na.Run.Worktree.Base != "main" || na.Run.Approval != nil {
+		t.Errorf("A %+v", na.Run)
+	}
+	if nb.Run == nil || !nb.Run.AfterCheck || nb.Run.Mode != "plan" || nb.Run.Worktree.Branch != "feat/b" || !slices.Equal(nb.After, []string{na.ID}) {
+		t.Errorf("B %+v", nb.Run)
+	}
+}

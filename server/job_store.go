@@ -42,12 +42,15 @@ const (
 	// hashes reads it read only, so its write never drops them (an answer
 	// would then be taken without the files checked). A job whose run is
 	// checked is jobsFormatChecked, for the same reason: without the check,
-	// its approval would name another run.
-	jobsFormat        = 4
+	// its approval would name another run. A job that goes on from checked
+	// ones, or was let through for them, is jobsFormatChained: without that,
+	// it would start from another commit, or never.
+	jobsFormat        = 5
 	jobsFormatBase    = 1
 	jobsFormatReview  = 2
 	jobsFormatHashed  = 3
 	jobsFormatChecked = 4
+	jobsFormatChained = 5
 	maxJobs           = 200
 	// maxJobTitle is in runes, the others in bytes.
 	maxJobTitle  = 200
@@ -163,11 +166,14 @@ type job struct {
 	Dispatch *jobDispatch `json:"dispatch,omitempty"`
 	// Check: how the check of a run with Check goes (job_check.go),
 	// written by the server only.
-	Check   *jobCheck  `json:"check,omitempty"`
-	Grants  []grant    `json:"grants,omitempty"`
-	Events  []jobEvent `json:"events,omitempty"`
-	Created time.Time  `json:"created"`
-	Updated time.Time  `json:"updated"`
+	Check *jobCheck `json:"check,omitempty"`
+	// Cleared: the user let the jobs waiting on it go on though its check
+	// did not pass (job_chain.go), written by the server only.
+	Cleared *jobCleared `json:"cleared,omitempty"`
+	Grants  []grant     `json:"grants,omitempty"`
+	Events  []jobEvent  `json:"events,omitempty"`
+	Created time.Time   `json:"created"`
+	Updated time.Time   `json:"updated"`
 }
 
 // jobAgent is the agent a job was given to, and what tells it from another
@@ -248,6 +254,9 @@ type jobStore struct {
 	// onReview, when set, is told the id of a job that moved to review,
 	// after the write (the push watcher).
 	onReview atomic.Pointer[func(id string)]
+	// onUnapproved, when set, is told the id of a chained job whose
+	// approval a write ended (tidyChains), after the write.
+	onUnapproved atomic.Pointer[func(id string)]
 
 	writeMu sync.Mutex
 	mu      sync.Mutex
@@ -464,6 +473,10 @@ func (j job) clone() job {
 	j.Run = j.Run.clone()
 	j.Dispatch = j.Dispatch.clone()
 	j.Check = j.Check.clone()
+	if j.Cleared != nil {
+		c := *j.Cleared
+		j.Cleared = &c
+	}
 	j.After = slices.Clone(j.After)
 	j.Events = slices.Clone(j.Events)
 	j.Grants = slices.Clone(j.Grants)
@@ -492,6 +505,9 @@ func (s *jobStore) change(op func([]job) ([]job, error)) error {
 // op, the finished jobs past jobsDoneKeep are dropped, then the asks they
 // leave with nothing to wait for (pruneAsks).
 func (s *jobStore) changeFile(op func(f *jobFile) error) error {
+	// Told last, once both locks are free.
+	var unapproved []string
+	defer func() { s.tellUnapproved(unapproved) }()
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	unlock, err := lockStateFile(filepath.Join(s.dir, jobsLock), jobsLockWait)
@@ -519,8 +535,10 @@ func (s *jobStore) changeFile(op func(f *jobFile) error) error {
 		return err
 	}
 	cutoff := s.now().Add(-jobsDoneKeep)
-	f.Jobs = slices.DeleteFunc(f.Jobs, func(j job) bool { return jobFinished(j.State) && j.Updated.Before(cutoff) })
+	pins := chainPins(f.Jobs)
+	f.Jobs = slices.DeleteFunc(f.Jobs, func(j job) bool { return jobFinished(j.State) && j.Updated.Before(cutoff) && !pins[j.ID] })
 	s.pruneAfter(&f)
+	lost := s.tidyChains(s.list, &f)
 	pruneAsks(&f, cutoff)
 	f.V = jobsFormatBase
 	if slices.ContainsFunc(f.Asks, func(q ask) bool { return q.Kind == askReview }) {
@@ -531,6 +549,9 @@ func (s *jobStore) changeFile(op func(f *jobFile) error) error {
 	}
 	if slices.ContainsFunc(f.Jobs, func(j job) bool { return j.Check != nil || j.Run != nil && j.Run.Check }) {
 		f.V = jobsFormatChecked
+	}
+	if slices.ContainsFunc(f.Jobs, func(j job) bool { return j.Cleared != nil || j.Run != nil && j.Run.AfterCheck }) {
+		f.V = jobsFormatChained
 	}
 	data, err := json.Marshal(f)
 	if err != nil {
@@ -548,6 +569,7 @@ func (s *jobStore) changeFile(op func(f *jobFile) error) error {
 	if fi, err := os.Lstat(s.path()); err == nil {
 		s.modTime, s.size = fi.ModTime(), fi.Size()
 	}
+	unapproved = lost
 	return nil
 }
 
@@ -642,9 +664,9 @@ func (s *jobStore) addIf(j job, keepFinished bool, same func(job) bool) (job, bo
 }
 
 func oldestFinished(list []job) int {
-	at := -1
+	at, pins := -1, chainPins(list)
 	for i, j := range list {
-		if jobFinished(j.State) && (at < 0 || j.Updated.Before(list[at].Updated)) {
+		if jobFinished(j.State) && !pins[j.ID] && (at < 0 || j.Updated.Before(list[at].Updated)) {
 			at = i
 		}
 	}
@@ -710,6 +732,7 @@ func (s *jobStore) remove(id, updated string, finishedOnly bool) (job, error) {
 			return nil, errJobDispatching
 		}
 		gone = list[i].clone()
+		forgetChained(list, gone)
 		return slices.Delete(list, i, i+1), nil
 	})
 	return gone, err

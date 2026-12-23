@@ -45,8 +45,8 @@ Part of the [security invariants](README.md): other Termote servers reached over
   mode in pwa.md) answer 403 `machine_forbidden` before any handler,
   whatever the role and origin (cleaned path, `machineForbidden(p, a)`, run after the role and origin are
   read). Of a job (`/api/mux/jobs/{id}/...`, see Dialog delegation): `finish` only from the other
-  Termote's CLI (`originCLIAuth`: full role, origin `socket`), `finish/env`, `grants*`, `run/approve` and
-  `run/retry` only from a full browser signed in there (`signedInBrowserOrigin`: `password` or `device`), any other
+  Termote's CLI (`originCLIAuth`: full role, origin `socket`), `finish/env`, `grants*`, `run/approve`,
+  `run/retry` and `/api/mux/jobs/runs/approve` (several at once) only from a full browser signed in there (`signedInBrowserOrigin`: `password` or `device`), any other
   `finish/*`, and `run` with any other `run/*`, never, else 403 `machine_forbidden` (`TestMachineForbiddenJobRoutesByOrigin`,
   `TestBridgeAuthForbidsByOrigin`); their handlers check the same (`canGrant`, which is false for the
   CLI's socket and every origin but a signed-in browser, `TestJobGrantsOverTheBridgeByHandler`), and
@@ -242,7 +242,7 @@ Part of the [security invariants](README.md): other Termote servers reached over
   `health`, `uploads`, `files/places`, `tabs*`, `panes*`, `groups*`, `worktrees*`, `tasks*`,
   `templates*`, `recent-groups*`, `usage` (every session's token totals), of the job ledger `jobs`,
   `jobs/{id}`, `jobs/{id}/ci`, `jobs/{id}/event`, `jobs/{id}/finish`, `jobs/{id}/finish/env` and
-  `jobs/{id}/grants*` (the machine decides each by origin on the bridge, Machine bridge), `schedules`,
+  `jobs/{id}/grants*`, and `jobs/runs/approve` (the machine decides each by origin on the bridge, Machine bridge), `schedules`,
   `schedules/{id}`, `schedules/{id}/missed`, `schedule-preview`, `schedule-proposals`,
   `schedule-proposals/{id}`, `pr-triggers` and `pr-triggers/{id}` (`legacy` and `default-base` among them),
   `pr-trigger-proposals`, `pr-trigger-proposals/{id}`, `pr-trigger-authors` and `pr-trigger-matches` (decided
@@ -304,7 +304,7 @@ Part of the [security invariants](README.md): other Termote servers reached over
   whose answer never came is 502 `machine_maybe_sent` instead (it may have taken effect: the CLI says
   so and checks before sending again, `TestMachineProxyHeaderWaitAndMaybeSent`); transport errors are
   logged only. Writes are logged `audit: machine-request id method path=<first segment> by`
-  (`jobs/*/run/approve` and `jobs/*/run/retry` whole but the job's id, `machineAuditPath`). An
+  (`jobs/*/run/approve` and `jobs/*/run/retry` whole but the job's id, `jobs/runs/approve` whole, `machineAuditPath`). An
   answer's body is passed on as the machine wrote it: the agents CLI checks the pane and job ids in it
   before it prints a command holding one (Agents CLI in [`agents.md`](agents.md))
 - **Remote jobs index** (`server/remote_jobs.go`, `GET|POST|PATCH|DELETE /api/mux/remote-jobs`): which pane of

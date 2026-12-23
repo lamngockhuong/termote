@@ -17,6 +17,8 @@ type runFlags struct {
 	noRun                           bool
 	// checkSet: --check was given, on or off
 	checkSet bool
+	// afterCheck, afterSet: the same for --after-check
+	afterCheck, afterSet bool
 }
 
 func (f *runFlags) register(fs *flag.FlagSet, set bool) {
@@ -30,13 +32,20 @@ func (f *runFlags) register(fs *flag.FlagSet, set bool) {
 		f.check, f.checkSet = on, err == nil
 		return err
 	})
+	fs.BoolFunc("no-check", "", func(string) error { f.check, f.checkSet = false, true; return nil })
+	fs.BoolFunc("after-check", "", func(v string) error {
+		on, err := strconv.ParseBool(v)
+		f.afterCheck, f.afterSet = on, err == nil
+		return err
+	})
+	fs.BoolFunc("no-after-check", "", func(string) error { f.afterCheck, f.afterSet = false, true; return nil })
 	if set {
 		fs.BoolVar(&f.noRun, "no-run", false, "")
 	}
 }
 
 func (f *runFlags) given() bool {
-	return f.kind != "" || f.mode != "" || f.branch != "" || f.base != "" || f.setup != "" || f.checkSet
+	return f.kind != "" || f.mode != "" || f.branch != "" || f.base != "" || f.setup != "" || f.checkSet || f.afterSet
 }
 
 // body is the request's run: nil when no flag names one, prev (the job's
@@ -44,7 +53,7 @@ func (f *runFlags) given() bool {
 func (f *runFlags) body(prev *jobRun) (any, bool, error) {
 	if f.noRun {
 		if f.given() {
-			return nil, false, usageError("--no-run goes without --kind, --mode, --worktree, --base, --setup and --check")
+			return nil, false, usageError("--no-run goes without --kind, --mode, --worktree, --base, --setup, --check and --after-check")
 		}
 		return nil, true, nil
 	}
@@ -52,7 +61,7 @@ func (f *runFlags) body(prev *jobRun) (any, bool, error) {
 		return nil, false, nil
 	}
 	run := map[string]any{}
-	check := f.check
+	check, afterCheck := f.check, f.afterCheck
 	kind, mode, setup, branch, base := f.kind, f.mode, f.setup, f.branch, f.base
 	if prev != nil {
 		kind = cmp.Or(kind, prev.Kind)
@@ -62,6 +71,9 @@ func (f *runFlags) body(prev *jobRun) (any, bool, error) {
 		setup = cmp.Or(setup, prev.Setup)
 		if !f.checkSet {
 			check = prev.Check
+		}
+		if !f.afterSet {
+			afterCheck = prev.AfterCheck
 		}
 		if prev.Worktree != nil && branch == "" {
 			branch = prev.Worktree.Branch
@@ -75,6 +87,8 @@ func (f *runFlags) body(prev *jobRun) (any, bool, error) {
 		return nil, false, usageError("--base needs --worktree <branch>")
 	case check && branch == "":
 		return nil, false, usageError("--check needs --worktree <branch>: the check runs in the job's own worktree")
+	case afterCheck && branch == "":
+		return nil, false, usageError("--after-check needs --worktree <branch>: the job goes on in a worktree of its own")
 	}
 	run["kind"] = kind
 	for k, v := range map[string]string{"mode": mode, "setup": setup, "branch": branch, "base": base} {
@@ -85,6 +99,9 @@ func (f *runFlags) body(prev *jobRun) (any, bool, error) {
 	if check {
 		// Left out when off: a server from before it refuses the name.
 		run["check"] = true
+	}
+	if afterCheck {
+		run["afterCheck"] = true
 	}
 	return run, false, nil
 }
@@ -105,6 +122,9 @@ func printRun(w io.Writer, j jobView) {
 	}
 	if r.Check {
 		line += ", checked once done"
+	}
+	if r.AfterCheck {
+		line += ", goes on from the jobs it waits on once their check passed"
 	}
 	state := "waits for the user's approval in the PWA"
 	if v := j.RunView; v != nil {
@@ -137,9 +157,39 @@ func printRun(w io.Writer, j jobView) {
 			fmt.Fprintln(w, "  Its prompt is sent once its agent is at rest")
 		}
 	}
+	for _, aw := range j.AutoWaits {
+		if r.AfterCheck {
+			fmt.Fprintf(w, "  Waits for %s\n", autoWaitText(aw))
+		}
+	}
+	if d := j.Dispatch; d != nil && d.Tree != nil && d.Tree.From != "" {
+		fmt.Fprintf(w, "  Started from %s, the work of job %s\n", plainText(shortSHA(d.Tree.Base)), plainText(d.Tree.From))
+	}
 	if r.Check && j.Check != nil {
 		fmt.Fprintf(w, "Check: %s\n", checkLine(*j.Check))
 	}
+}
+
+// autoWaitText is what Termote waits for before it starts a job that goes on
+// from others, in a few words.
+func autoWaitText(aw autoWait) string {
+	id := "job " + plainText(aw.Job)
+	if aw.Job == "" {
+		id = "a job removed since"
+	}
+	switch aw.Reason {
+	case chainWaitCheck:
+		return id + " to pass its check"
+	case chainWaitCheckFailed:
+		return id + ", whose check did not pass: the user lets it go on in the PWA"
+	case chainWaitUser:
+		return id + ", which was not checked: the user lets it go on in the PWA"
+	case chainWaitFailed:
+		return id + ", which failed or was abandoned"
+	case chainWaitMerge:
+		return "the branch of " + id + " to be merged"
+	}
+	return id + " to be done"
 }
 
 // checkLine is how c goes, in a few words.

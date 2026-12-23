@@ -126,6 +126,8 @@ type dispatchTree struct {
 	Branch string `json:"branch"`
 	Start  string `json:"start"`
 	Base   string `json:"base,omitempty"`
+	// From: the job whose work Base is, for a run with AfterCheck.
+	From string `json:"from,omitempty"`
 }
 
 // jobLease is a start under way.
@@ -158,6 +160,12 @@ type jobLease struct {
 	Branch string `json:"branch,omitempty"`
 	Base   string `json:"base,omitempty"`
 	Start  string `json:"start,omitempty"`
+	// From, BranchNew, work: for a run with AfterCheck, the job whose
+	// commit Base is, that the branch is this start's own, and what Base was
+	// chosen from (job_chain.go); Base is then set with the lease.
+	From      string `json:"from,omitempty"`
+	BranchNew bool   `json:"branchNew,omitempty"`
+	work      string
 	// Tab, Pane: the tab it opened and its pane; Dir: the folder that pane
 	// opened in. A pane or workspace id alone names nothing for sure later:
 	// tmux numbers them again from 0 once its server starts again.
@@ -297,6 +305,7 @@ type dispatcher struct {
 	typing   map[string]*typingEntry
 
 	checks jobChecks
+	chains chainWaiting
 }
 
 // typingEntry is one job's typing lock and how many hold or wait for it:
@@ -518,13 +527,13 @@ func (a *agentAPI) nextDispatch(snap Snapshot) (job, bool, bool) {
 		}
 	}
 	for _, j := range list {
-		if j.Dispatch != nil && j.Dispatch.Failed || jobStartBlock(f, j) != "" || a.runGo(j) != nil || a.dispatch.busy(j.ID) {
+		if j.Dispatch != nil && j.Dispatch.Failed || autoStartBlock(f, j) != "" || a.runGo(j) != nil || a.dispatch.busy(j.ID) {
 			continue
 		}
 		if a.checkRunStartable(j) != nil {
 			continue
 		}
-		if _, ok := a.dispatchGroup(snap, j); !ok {
+		if _, ok := a.dispatchGroup(snap, j); !ok || !a.chainReady(f, j) {
 			continue
 		}
 		return j, false, true
@@ -599,8 +608,10 @@ func (s *jobStore) takeLease(id, digest string, l jobLease) (job, error) {
 			return errRunChanged
 		case !l.Resume && runSpent(*j):
 			return errRunUsed
-		case !l.Resume && jobStartBlock(*f, *j) != "":
+		case !l.Resume && autoStartBlock(*f, *j) != "":
 			return errJobNotTodo
+		case !l.Resume && !l.chainHolds(*f, *j):
+			return errRunChanged
 		case l.Resume && (j.Agent == nil || jobFinished(j.State)):
 			return errJobNotTodo
 		}
@@ -673,6 +684,11 @@ func (s *jobStore) failLease(id, code string) (bool, error) {
 			s.addEvent(j, "run", "stopped: the tab it opened may still be open")
 			j.Updated = s.stamp(j.Updated)
 			return nil
+		case chainBaseMissing, chainBranchExists, chainBaseOther:
+			d.Failed, failed = true, true
+			s.addEvent(j, "run", chainStopText[code])
+			j.Updated = s.stamp(j.Updated)
+			return nil
 		}
 		d.Fails++
 		if d.Fails >= dispatchMaxFails {
@@ -708,7 +724,7 @@ func (s *jobStore) bindDispatched(id string, ag jobAgent, tree *jobTree, resume 
 		system := d.Lease != nil && d.Lease.System
 		manual, by := d.Lease.Manual, d.Lease.By
 		if l := d.Lease; l.Start != "" {
-			d.Tree = &dispatchTree{Dir: l.Tree, Branch: l.Branch, Start: l.Start, Base: l.Base}
+			d.Tree = &dispatchTree{Dir: l.Tree, Branch: l.Branch, Start: l.Start, Base: l.Base, From: l.From}
 		}
 		if d.Lease.Lost {
 			j.check().goOn(s.now())
@@ -780,13 +796,21 @@ func (a *agentAPI) dispatchJob(ctx context.Context, j job) {
 	self := askSelfClaim()
 	digest := runDigest(j)
 	l := jobLease{At: a.jobs.now().UTC(), PID: self.PID, ProcStart: self.ProcStart, Step: leaseTaken}
+	if err := a.chainLease(ctx, j, &l); err != nil {
+		log.Printf("dispatch %s: the commit it starts from: %v", j.ID, err)
+		return
+	}
 	if err := a.dispatch.whileOn(func() error { _, err := a.jobs.takeLease(j.ID, digest, l); return err }); err != nil {
 		if !errors.Is(err, errNoChange) {
 			log.Printf("dispatch %s: lease: %v", j.ID, err)
 		}
 		return
 	}
-	auditf("job_dispatched", "job", j.ID, "kind", j.Run.Kind, "mode", runModeName(j.Run.Mode), "digest", digest)
+	fields := []any{"job", j.ID, "kind", j.Run.Kind, "mode", runModeName(j.Run.Mode), "digest", digest}
+	if l.Base != "" {
+		fields = append(fields, "base", l.Base, "from", l.From)
+	}
+	auditf("job_dispatched", fields...)
 	a.runLease(ctx, j, self)
 }
 
@@ -838,9 +862,14 @@ func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (str
 				return codeOr(err, errBaseFetchFailed.code), err
 			}
 		}
+		if j.chained() {
+			if base, err = a.chainStart(ctx, j, self); err != nil {
+				return chainCode(err, "worktree"), err
+			}
+		}
 		tree, p, err = a.dispatchWorktree(ctx, j, g, base, self)
 		if err != nil {
-			return "worktree", err
+			return chainCode(err, "worktree"), err
 		}
 	} else {
 		if p, err = a.dispatchTab(ctx, j, g, self); err != nil {
@@ -1088,10 +1117,12 @@ func (a *agentAPI) dispatchWorktree(ctx context.Context, j job, g Group, base st
 		}
 	}
 	start := ""
-	if made && err == nil && j.Run.Check {
+	if made && err == nil && (j.Run.Check || j.chained()) {
 		// What the agent is to add its commits to: without it nothing
 		// would tell work done from none, so the start fails.
-		start, err = a.treeHead(wctx, wt.Path)
+		if start, err = a.treeHead(wctx, wt.Path); err == nil {
+			err = chainStarted(j, base, start)
+		}
 	}
 	cancel()
 	var tree *jobTree
@@ -1180,6 +1211,8 @@ func (a *agentAPI) failDispatch(ctx context.Context, id, code string) {
 		return
 	case undoUnknown:
 		return
+	case undoDone:
+		a.dropChainBranch(ctx, j)
 	case undoLeft:
 		code = worktreeLeft
 	case undoTabLeft:

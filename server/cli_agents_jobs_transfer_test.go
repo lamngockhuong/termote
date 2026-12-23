@@ -44,6 +44,8 @@ func TestJobTransferCheckEntry(t *testing.T) {
 		"repo uncleaned": {Ref: refA, Title: "x", Issue: &jobTransferIssue{Repo: "GitHub.com/owner/repo", Number: 1}},
 		"issue zero":     {Ref: refA, Title: "x", Issue: &jobTransferIssue{Repo: "github.com/owner/repo"}},
 		"issue large":    {Ref: refA, Title: "x", Issue: &jobTransferIssue{Repo: "github.com/owner/repo", Number: issueNumberMax + 1}},
+		"run kind":       {Ref: refA, Title: "x", Run: &jobTransferRun{Kind: "sh"}},
+		"run alone":      {Ref: refA, Title: "x", Run: &jobTransferRun{Kind: "claude", Branch: "b", AfterCheck: true}},
 		"body too large": {Ref: refA, Title: "x", Prompt: strings.Repeat(`"`, maxJobPrompt-1), Note: strings.Repeat(`\`, maxJobNote-1)},
 	} {
 		_, err := checkTransferEntry(e)
@@ -85,7 +87,7 @@ func TestJobTransferRead(t *testing.T) {
 		"utf16le":   {"\xFF\xFE{", "UTF-16"},
 		"utf16be":   {"\xFE\xFF\x00{", "UTF-16"},
 		"unknown":   {`{"v":1,"kind":"termote-jobs","jobs":[{"ref":"0000000000000001","title":"x","pane":"%1"}]}`, "newer one"},
-		"newer":     {`{"v":2,"kind":"termote-jobs","jobs":[{"ref":"0000000000000001","title":"x"}]}`, "newer Termote"},
+		"newer":     {`{"v":3,"kind":"termote-jobs","jobs":[{"ref":"0000000000000001","title":"x"}]}`, "newer Termote"},
 		"v zero":    {`{"kind":"termote-jobs","jobs":[{"ref":"0000000000000001","title":"x"}]}`, "not a format"},
 		"kind":      {`{"v":1,"kind":"termote-tasks","jobs":[{"ref":"0000000000000001","title":"x"}]}`, "not a Termote jobs file"},
 		"empty":     {`{"v":1,"kind":"termote-jobs","jobs":[]}`, "holds no jobs"},

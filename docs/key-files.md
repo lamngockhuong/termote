@@ -200,6 +200,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/components/job-card.tsx`                 | One job's compact card; a full client's opens its details           |
 | `pwa/src/components/job-detail.tsx`               | A job's details: pane, Grants, Edit, every field it has             |
 | `pwa/src/components/job-run-section.tsx`          | A job's run: Approve, Try again; Automation: `dispatch-settings-*`  |
+| `pwa/src/components/job-chain*.tsx`               | A chain of jobs: what it waits for, one approval for all of it      |
 | `pwa/src/components/job-edit-sheet.tsx`           | Add or change a job: title, prompt, priority, after, workspace      |
 | `pwa/src/components/job-issue-picker.tsx`         | Pick an open issue of the workspace's repository for a job          |
 | `pwa/src/components/job-grant-sheet.tsx`          | A job's grants: those in force, end one, give one more              |
@@ -656,12 +657,13 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/job_run.go`                               | A job's run: proposal, digest, `run/approve` and `run/retry`        |
 | `server/job_run_start.go`                         | `start --job` of an approved run: `run/start`, one start each       |
 | `server/job_dispatch.go`                          | The dispatcher: leases, start, prompt at rest, resume, failures     |
+| `server/job_chain.go`                             | Jobs that go on from checked ones: waits, base, several approvals   |
 | `server/job_check.go`                             | A job's check: when it runs, messages to the agent, the result      |
 | `server/job_check_git.go`                         | What a check reads of the job's worktree before and after           |
 | `server/job_dispatch_gate.go`                     | Automation's settings, the gate, `/api/mux/dispatch`                |
 | `server/cli_agents_automation.go`                 | `termote agents automation off`                                     |
 | `server/cli_agents_start_run.go`                  | `start --job` of an approved run, in the CLI: asks, then follows it |
-| `server/cli_agents_job_run.go`                    | `job add`/`set --kind --mode --worktree --base --setup --check`     |
+| `server/cli_agents_job_run.go`                    | `job add`/`set`: the run flags, from `--kind` to `--after-check`    |
 | `server/cron_expr.go`                             | A schedule's cron expression: fields, next run, time zones          |
 | `server/schedule_store.go`                        | `schedules.json`: schedules, proposals, lock order, input checks    |
 | `server/schedule_runner.go`                       | The schedules' loop: `pendingFire`, missed and skipped runs         |

@@ -398,6 +398,7 @@ GET    /api/mux/jobs?all=1&workspace=                            → {jobs, read
 POST   /api/mux/jobs                       body: {title, prompt?, note?, state?, pane?, createdBy? (socket), startedBy? (socket; "" clears), workspace?, worktree? (socket)} → 201 {job}
 PATCH  /api/mux/jobs/{id}                  body: {title?, prompt?, note?, state?, pane?, startedBy? (socket; "" clears), worktree? (socket), updated (browser)} → {job} | 409 job_conflict {job}
 DELETE /api/mux/jobs/{id}?updated=                               → {ok}
+POST   /api/mux/jobs/runs/approve          body: {jobs: [{id, updated, digest, after?, shown?, checkSum?}]} (signed-in browser only) → {jobs} | 409 runs_refused {jobs: [{id, code}]}
 POST   /api/mux/jobs/{id}/event            body: {kind, text?, lastTs?, cursor?, sig?, diff?} (socket only) → {job}
 POST   /api/mux/jobs/{id}/grants           body: {kind: bash|edit, prefix?, minutes?} (signed-in browser only) → 201 {job, grant}
 DELETE /api/mux/jobs/{id}/grants/{gid}     (signed-in browser only)  → {job}

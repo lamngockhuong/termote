@@ -39,9 +39,9 @@ const agentsUsage = `usage: termote agents list [--json]
                             [--mode default | plan | read-only] [<prompt> | -]
        termote agents start --job <id> [--name <tab name>] (a job whose run the user approved: as approved, in that mode)
        termote agents jobs [--workspace <id | name>] [--mine] [--ready] [--auto] [--all] [--json]
-       termote agents job add [--title <title>] [--issue <number>] [--pane <pane>] [--note <text | ->] [--priority high|normal|low] [--after <job>]... [--workspace <id | name>] [--kind claude|codex|opencode [--mode <mode>] [--worktree <branch> [--base <ref>]] [--setup full|none] [--check]] [--json]
+       termote agents job add [--title <title>] [--issue <number>] [--pane <pane>] [--note <text | ->] [--priority high|normal|low] [--after <job>]... [--workspace <id | name>] [--kind claude|codex|opencode [--mode <mode>] [--worktree <branch> [--base <ref>]] [--setup full|none] [--check | --no-check] [--after-check | --no-after-check]] [--json]
        termote agents job show <id> [--json]
-       termote agents job set <id> [--state active|review|done|failed|abandoned] [--title <title>] [--note <text | ->] [--pane <pane>] [--pr <number>]... [--no-pr <number>]... [--priority high|normal|low] [--after <job>]... [--no-after <job>]... [--workspace <id | name> | --no-workspace] [--issue <number> | --no-issue] [--kind claude|codex|opencode [--mode <mode>] [--worktree <branch> [--base <ref>]] [--setup full|none] [--check]] [--no-run]
+       termote agents job set <id> [--state active|review|done|failed|abandoned] [--title <title>] [--note <text | ->] [--pane <pane>] [--pr <number>]... [--no-pr <number>]... [--priority high|normal|low] [--after <job>]... [--no-after <job>]... [--workspace <id | name> | --no-workspace] [--issue <number> | --no-issue] [--kind claude|codex|opencode [--mode <mode>] [--worktree <branch> [--base <ref>]] [--setup full|none] [--check | --no-check] [--after-check | --no-after-check]] [--no-run]
        termote agents job ci <id> [--refresh] [--send | --send-review] [--json]
        termote agents job remove <id>
        termote agents job finish <id> [--close] [--remove-worktree] [--close-tabs <key>[,<key>...]] [--json]

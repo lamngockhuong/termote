@@ -1032,6 +1032,9 @@ func runServer(ctx context.Context, cfg serveConfig, m Mux, ln net.Listener) err
 				w.notifyJobReview(id)
 			})
 		}
+		if agent.jobs != nil {
+			agent.jobs.setOnUnapproved(w.notifyJobCheck)
+		}
 		agent.checkNeedsUser = w.notifyJobCheck
 		agent.dispatchFailed = w.notifyJobDispatchFailed
 		agent.scheduleRun.notify = w.notifySchedule

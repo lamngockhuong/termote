@@ -247,7 +247,7 @@ termote agents job add --title 'Docs' --priority high --after <job> --workspace 
 termote agents job set <id> --priority low --no-after <job>   # also --after <job>, --workspace <id> or --no-workspace
 termote agents job add --issue 42 --workspace <id>   # a job made from issue 42 of the workspace's repository (--title optional)
 termote agents job set <id> --issue 43         # or --no-issue; only before the job starts
-termote agents job set <id> --kind claude --mode plan --worktree fix-docs --base main   # propose how Termote may start it on its own (--setup none, --no-run; --check: Termote runs the repository's check commands once the agent is done, needs --worktree)
+termote agents job set <id> --kind claude --mode plan --worktree fix-docs --base main   # propose how Termote may start it on its own (--setup none, --no-run; --check: Termote runs the repository's check commands once the agent is done, needs --worktree; --after-check: it goes on from the commit of the job it waits on once that one's check passed, needs --worktree and --after)
 termote agents start --job <id>                # a job whose run the user approved: started as approved, in that mode
 termote agents jobs --auto                     # the jobs with a run: Termote starts them once the user approved each one in the PWA
 termote agents automation off                  # only when the user asks: Termote takes no more jobs to start on its own here (a start under way goes on); they turn it on again in the PWA

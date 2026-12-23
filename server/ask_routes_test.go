@@ -519,7 +519,7 @@ func TestAskAnswerNotRecorded(t *testing.T) {
 	captureLog(t)
 	q := jt.addAsk(map[string]any{"text": "q"})
 	b, _ := os.ReadFile(filepath.Join(jt.dir, jobsFile))
-	os.WriteFile(filepath.Join(jt.dir, jobsFile), bytes.Replace(b, []byte(`"v":1`), []byte(`"v":5`), 1), 0o600)
+	os.WriteFile(filepath.Join(jt.dir, jobsFile), bytes.Replace(b, []byte(`"v":1`), []byte(`"v":99`), 1), 0o600)
 	code, out := jt.do("full", http.MethodPost, "/api/mux/asks/Q1/answer", map[string]any{"text": "yes", "updated": q["updated"]})
 	if code != http.StatusConflict || out["code"] != "newer_format" {
 		t.Errorf("not recorded = %d %v", code, out)

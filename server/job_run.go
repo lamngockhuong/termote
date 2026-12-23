@@ -42,7 +42,14 @@ type jobRun struct {
 	// repository's check commands in the worktree and moves the job to
 	// review with their result (job_check.go). Only with a worktree, and
 	// never for a job a template makes.
-	Check        bool            `json:"check,omitempty"`
+	Check bool `json:"check,omitempty"`
+	// AfterCheck: the job goes on from the work of the jobs it waits on
+	// once their check passed, not once they are done (job_chain.go). Only
+	// with a worktree, and never for a job a template makes. AfterHeads:
+	// the commits of those the user removed since, written by the server
+	// only.
+	AfterCheck   bool            `json:"afterCheck,omitempty"`
+	AfterHeads   []string        `json:"afterHeads,omitempty"`
 	Approval     *jobRunApproval `json:"approval,omitempty"`
 	ApprovedFrom *jobRunSource   `json:"approvedFrom,omitempty"`
 	// LegacyPostReview and LegacyPR are only read: a pull request trigger
@@ -70,6 +77,9 @@ type jobRunApproval struct {
 	// CheckSum: the digest of the check commands the user saw, for a run
 	// with Check: the approval ends once they are others (checkSumHolds).
 	CheckSum string `json:"checkSum,omitempty"`
+	// After: the jobs a run with AfterCheck waited on as it was approved:
+	// the approval ends once they are others (approvedAfter).
+	After []string `json:"after,omitempty"`
 }
 
 // jobRunSource is the approved template a server-made job came from: the
@@ -164,17 +174,19 @@ func (r *jobRun) clone() *jobRun {
 	}
 	if r.Approval != nil {
 		a := *r.Approval
+		a.After = slices.Clone(a.After)
 		c.Approval = &a
 	}
 	if r.ApprovedFrom != nil {
 		s := *r.ApprovedFrom
 		c.ApprovedFrom = &s
 	}
+	c.AfterHeads = slices.Clone(r.AfterHeads)
 	c.LegacyPR = bytes.Clone(r.LegacyPR)
 	return &c
 }
 
-// jobRunInput is a proposal: kind, mode, worktree, setup and check. approval and
+// jobRunInput is a proposal: kind, mode, worktree, setup, check and afterCheck. approval and
 // approvedFrom are named only to be refused.
 type jobRunInput struct {
 	Kind         string          `json:"kind"`
@@ -183,6 +195,7 @@ type jobRunInput struct {
 	Base         string          `json:"base"`
 	Setup        string          `json:"setup"`
 	Check        bool            `json:"check"`
+	AfterCheck   bool            `json:"afterCheck"`
 	Approval     json.RawMessage `json:"approval"`
 	ApprovedFrom json.RawMessage `json:"approvedFrom"`
 }
@@ -201,7 +214,7 @@ func parseRunInput(raw json.RawMessage) (run *jobRun, clear bool, err error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if dec.Decode(&in) != nil {
-		return nil, false, runInvalid("run is an object: kind, mode, branch, base, setup, check")
+		return nil, false, runInvalid("run is an object: kind, mode, branch, base, setup, check, afterCheck")
 	}
 	if len(in.Approval) > 0 || len(in.ApprovedFrom) > 0 {
 		return nil, false, runInvalid("only the user approves a run, in the PWA")
@@ -235,6 +248,9 @@ func parseRunInput(raw json.RawMessage) (run *jobRun, clear bool, err error) {
 	if r.Check = in.Check; r.Check && r.Worktree == nil {
 		return nil, false, runInvalid("run.check needs run.branch: the check runs in the job's own worktree")
 	}
+	if r.AfterCheck = in.AfterCheck; r.AfterCheck && r.Worktree == nil {
+		return nil, false, runInvalid("run.afterCheck needs run.branch: the job goes on in a worktree of its own")
+	}
 	return r, false, nil
 }
 
@@ -254,6 +270,9 @@ func applyRunInput(j *job, run *jobRun, clear bool) error {
 	if j.Run != nil && j.Run.ApprovedFrom != nil {
 		// A server-made job's run is its template's.
 		return errRunBound
+	}
+	if j.Run != nil {
+		run.AfterHeads = j.Run.AfterHeads
 	}
 	j.Run = run
 	return nil
@@ -294,8 +313,9 @@ func runDigest(j job) string {
 		Setup      string     `json:"setup"`
 		PostReview string     `json:"postReview"`
 		// Left out when off, so a digest approved before it stays the same.
-		Check bool `json:"check,omitempty"`
-	}{1, j.Repo, issue, runPrompt(j), j.Run.Kind, j.Run.Mode, tree, j.Run.Setup, "", j.Run.Check})
+		Check      bool `json:"check,omitempty"`
+		AfterCheck bool `json:"afterCheck,omitempty"`
+	}{1, j.Repo, issue, runPrompt(j), j.Run.Kind, j.Run.Mode, tree, j.Run.Setup, "", j.Run.Check, j.Run.AfterCheck})
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
 }
@@ -350,7 +370,7 @@ func deriveJob(t runTemplate, p runParams) job {
 // checked against its template (derivedApproved) by the dispatcher, and a
 // run with Check against the check commands as they are now (checkSumHolds).
 func runApproved(j job) bool {
-	return j.Run != nil && j.Run.ApprovedFrom == nil && j.Run.Approval != nil && j.Run.Approval.Digest == runDigest(j)
+	return j.Run != nil && j.Run.ApprovedFrom == nil && j.Run.Approval != nil && j.Run.Approval.Digest == runDigest(j) && approvedAfter(j)
 }
 
 // derivedApproved: server-made job j matches the job its template, as
@@ -448,7 +468,9 @@ func (a *agentAPI) checkRunStartable(j job) error {
 // browser, here or on another Termote that forwards it (canGrant). The
 // approval of a run with Check names the check commands too: shown lists
 // "check" and checkSum is the digest of those the page showed, so a client
-// that does not know them (another Termote's older page) approves none.
+// that does not know them (another Termote's older page) approves none; so
+// does one of a run with AfterCheck, with "afterCheck" and the jobs it waits
+// on (runApproval, job_chain.go).
 func (a *agentAPI) handleJobRun(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) || !requireWriteRole(w, r) {
 		return
@@ -457,13 +479,7 @@ func (a *agentAPI) handleJobRun(w http.ResponseWriter, r *http.Request) {
 		writeJobError(w, errRunUserOnly)
 		return
 	}
-	var in struct {
-		Updated string `json:"updated"`
-		Digest  string `json:"digest"`
-		// Shown, CheckSum: see above; a run without Check names neither.
-		Shown    []string `json:"shown"`
-		CheckSum string   `json:"checkSum"`
-	}
+	var in runApproval
 	if !decodeJobBodyOnly(w, r, &in) {
 		return
 	}
@@ -493,45 +509,18 @@ func (a *agentAPI) handleJobRun(w http.ResponseWriter, r *http.Request) {
 			writeJobError(w, errJobNotFound)
 			return
 		}
-		if err := a.checkRunStartable(cur); err != nil {
+		if err := a.approvable(cur, in); err != nil {
 			writeJobError(w, err)
 			return
 		}
-		if cur.Run.Check && (!slices.Contains(in.Shown, "check") || in.CheckSum == "") {
-			writeJobError(w, errClientTooOld)
-			return
-		}
-		if cur.Run.Check && in.CheckSum != a.setup.checkSum(cur.Repo) {
-			writeJobError(w, errRunChanged)
-			return
-		}
 	}
-	j, err := a.jobs.update(id, in.Updated, func(j *job) error {
+	j, err := a.jobs.updateWith(id, in.Updated, func(list []job, j *job) error {
 		if j.Run == nil {
 			return errRunNone
 		}
 		switch op {
 		case "approve":
-			if j.State != "todo" || j.Agent != nil || j.Run.ApprovedFrom != nil {
-				return errRunBound
-			}
-			if j.leasing() && runSpent(*j) {
-				return errJobDispatching
-			}
-			digest := runDigest(*j)
-			if in.Digest != digest || digest != runDigest(cur) {
-				return errRunChanged
-			}
-			j.Run.Approval = &jobRunApproval{By: by, At: a.jobs.now().UTC(), Digest: digest}
-			if j.Run.Check {
-				j.Run.Approval.CheckSum = in.CheckSum
-			}
-			if d := j.Dispatch; d != nil && d.Used {
-				// The one start of the approval before is over: this one is
-				// good for another.
-				d.Used, d.Failed, d.Fails, d.Error = false, false, 0, ""
-			}
-			a.jobs.addEvent(j, "run", "approved")
+			return a.jobs.approveRun(list, j, cur, in, by)
 		case "retry":
 			if j.Dispatch == nil || !j.Dispatch.Failed {
 				return errNoChange

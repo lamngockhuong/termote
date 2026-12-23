@@ -184,6 +184,9 @@ func machineForbidden(p string, a authInfo) bool {
 	}
 	browser := a.Role == roleFull && signedInBrowserOrigin(a.OriginAuth)
 	switch {
+	case rest == "runs/approve":
+		// Several runs approved at once: a run's approval all the same.
+		return !browser
 	case tail == "finish":
 		return !originCLIAuth(a)
 	case tail == "finish/env", tail == "grants", strings.HasPrefix(tail, "grants/"), tail == "run/approve", tail == "run/retry":

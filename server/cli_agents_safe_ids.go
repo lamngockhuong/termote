@@ -66,7 +66,7 @@ func safeRemoteJob(j jobView) bool {
 			return false
 		}
 	}
-	return true
+	return !slices.ContainsFunc(j.AutoWaits, func(aw autoWait) bool { return aw.Job != "" && !validTemplateID(aw.Job) })
 }
 
 // keepSafeRemoteJobs is jobs without those carrying an id the ledger or a

@@ -446,6 +446,9 @@ func checkScheduleInput(in scheduleInput) (checkedSchedule, error) {
 	if run.Check {
 		return c, errRunCheckTemplate
 	}
+	if run.AfterCheck {
+		return c, errRunChainTemplate
+	}
 	if run.Worktree != nil && !validBranchName(run.Worktree.Branch+"-"+scheduleBranchTime) {
 		return c, invalidSchedule("the branch is too long once a run's time is added")
 	}

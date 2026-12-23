@@ -353,6 +353,8 @@ func checkPRTriggerInput(in prTriggerInput) (checkedPRTrigger, error) {
 		return c, invalidPRTrigger("a trigger needs a run: the agent it starts")
 	case run.Check:
 		return c, errRunCheckTemplate
+	case run.AfterCheck:
+		return c, errRunChainTemplate
 	case modeBypasses(run.Kind, run.Mode):
 		return c, errPRTriggerBypass
 	case run.Worktree != nil && run.Worktree.Base != "" && run.Worktree.Base != in.Base:

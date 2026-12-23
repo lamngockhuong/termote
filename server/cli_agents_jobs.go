@@ -41,9 +41,9 @@ var (
 // printed with a refusal of that command instead of every agents command.
 const (
 	jobsUsage      = "usage: termote agents jobs [--workspace <id | name>] [--mine] [--ready] [--auto] [--all] [--json]"
-	jobAddUsage    = "usage: termote agents job add [--title <title>] [--issue <number>] [--pane <pane>] [--note <text | ->] [--priority high|normal|low] [--after <job>]... [--workspace <id | name>] [--kind claude|codex|opencode [--mode <mode>] [--worktree <branch> [--base <ref>]] [--setup full|none] [--check]] [--json]"
+	jobAddUsage    = "usage: termote agents job add [--title <title>] [--issue <number>] [--pane <pane>] [--note <text | ->] [--priority high|normal|low] [--after <job>]... [--workspace <id | name>] [--kind claude|codex|opencode [--mode <mode>] [--worktree <branch> [--base <ref>]] [--setup full|none] [--check | --no-check] [--after-check | --no-after-check]] [--json]"
 	jobShowUsage   = "usage: termote agents job show <id> [--json]"
-	jobSetUsage    = "usage: termote agents job set <id> [--state active|review|done|failed|abandoned] [--title <title>] [--note <text | ->] [--pane <pane>] [--pr <number>]... [--no-pr <number>]... [--priority high|normal|low] [--after <job>]... [--no-after <job>]... [--workspace <id | name> | --no-workspace] [--issue <number> | --no-issue] [--kind claude|codex|opencode [--mode <mode>] [--worktree <branch> [--base <ref>]] [--setup full|none] [--check]] [--no-run]"
+	jobSetUsage    = "usage: termote agents job set <id> [--state active|review|done|failed|abandoned] [--title <title>] [--note <text | ->] [--pane <pane>] [--pr <number>]... [--no-pr <number>]... [--priority high|normal|low] [--after <job>]... [--no-after <job>]... [--workspace <id | name> | --no-workspace] [--issue <number> | --no-issue] [--kind claude|codex|opencode [--mode <mode>] [--worktree <branch> [--base <ref>]] [--setup full|none] [--check | --no-check] [--after-check | --no-after-check]] [--no-run]"
 	jobCIUsage     = "usage: termote agents job ci <id> [--refresh] [--send | --send-review] [--json]"
 	jobRemoveUsage = "usage: termote agents job remove <id>"
 	jobsPruneUsage = "usage: termote agents jobs prune [--older-than <duration>] [--dry-run] [--json]"
@@ -856,7 +856,7 @@ func (c *cli) agentsJobSet(args []string) error {
 	case state == "" && pane == "" && title == "" && !hasNote && len(addPRs) == 0 && len(removePRs) == 0 &&
 		priority == "" && len(addAfter) == 0 && len(removeAfter) == 0 && ws == "" && !noWS && issue == 0 && !noIssue &&
 		!rf.given() && !rf.noRun:
-		return usageError("job set needs --state, --title, --note, --pane, --pr, --no-pr, --priority, --after, --no-after, --workspace, --no-workspace, --issue, --no-issue, --kind, --mode, --worktree, --base, --setup, --check or --no-run\n%s", jobSetUsage)
+		return usageError("job set needs --state, --title, --note, --pane, --pr, --no-pr, --priority, --after, --no-after, --workspace, --no-workspace, --issue, --no-issue, --kind, --mode, --worktree, --base, --setup, --check, --no-check, --after-check, --no-after-check or --no-run\n%s", jobSetUsage)
 	case (rf.given() || rf.noRun) && pane != "":
 		return usageError("the run of a job changes only before it has an agent; leave --pane out\n%s", jobSetUsage)
 	case ws != "" && noWS:

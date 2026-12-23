@@ -19,17 +19,20 @@ import (
 // termote agents job export / import: jobs to do carried to another
 // machine in a file the user moves themselves. The file holds only what
 // means the same on any machine: title, prompt, note, priority, the jobs
-// of the same file each waits on, and the GitHub issue (host/owner/repo).
-// Never a local path, a pane, a workspace, a worktree, an owner or a
-// history. Import checks every entry with the ledger's own rules before
+// of the same file each waits on, the GitHub issue (host/owner/repo),
+// and, for a job that is checked or goes on from checked ones, the run
+// proposed for it (never its approval nor a check's result: the user
+// approves it again there). Never a local path, a pane, a workspace, a
+// worktree's folder, an owner or a history. Import checks every entry with the ledger's own rules before
 // its first write, and makes the jobs through the routes job add uses.
 
 const (
 	jobTransferKind = "termote-jobs"
 	// jobTransferFormat is the file's v: adding any field to the file
 	// raises it, so an older Termote refuses the file instead of dropping
-	// the field.
-	jobTransferFormat = 1
+	// the field. A file without a run is written as jobTransferPlain.
+	jobTransferFormat = 2
+	jobTransferPlain  = 1
 	// maxJobTransferBytes bounds the file: the ledger full of jobs at their
 	// largest, every byte escaped at worst once (the file escapes only ",
 	// \ and control characters, which the ledger does not keep), with room
@@ -38,7 +41,7 @@ const (
 )
 
 // jobTransferBodyRoom is what a job's request holds besides its title,
-// prompt and note, at most: 20 ids, createdBy, a workspace and the keys.
+// prompt and note, at most: 20 ids, createdBy, a workspace, a run and the keys.
 const jobTransferBodyRoom = 2 << 10
 
 const (
@@ -68,6 +71,19 @@ type jobTransferEntry struct {
 	Priority string            `json:"priority,omitempty"`
 	After    []string          `json:"after,omitempty"`
 	Issue    *jobTransferIssue `json:"issue,omitempty"`
+	Run      *jobTransferRun   `json:"run,omitempty"`
+}
+
+// jobTransferRun is the run proposed for a job, as job add sends it. Only a
+// run with check or afterCheck is in the file.
+type jobTransferRun struct {
+	Kind       string `json:"kind"`
+	Mode       string `json:"mode,omitempty"`
+	Branch     string `json:"branch,omitempty"`
+	Base       string `json:"base,omitempty"`
+	Setup      string `json:"setup,omitempty"`
+	Check      bool   `json:"check,omitempty"`
+	AfterCheck bool   `json:"afterCheck,omitempty"`
 }
 
 type jobTransferIssue struct {
@@ -122,6 +138,18 @@ func checkTransferEntry(e jobTransferEntry) (jobTransferEntry, error) {
 			return fail(errors.New("its issue number is out of range"))
 		}
 	}
+	if e.Run != nil {
+		raw, err := rawJSON(e.Run)
+		if err == nil {
+			_, _, err = parseRunInput(raw)
+		}
+		if err != nil {
+			return fail(err)
+		}
+		if e.Run.AfterCheck && len(e.After) == 0 {
+			return fail(errRunChainAfter)
+		}
+	}
 	return e, nil
 }
 
@@ -163,6 +191,11 @@ func toTransferEntry(j jobView, set map[string]bool) (e jobTransferEntry, droppe
 	}
 	if j.Issue != nil {
 		e.Issue = &jobTransferIssue{Repo: j.Issue.Repo, Number: j.Issue.Number}
+	}
+	if r := j.Run; r != nil && r.Worktree != nil && (r.Check || r.AfterCheck) {
+		// Without a job of the file to wait on, there is none to go on from.
+		e.Run = &jobTransferRun{Kind: r.Kind, Mode: r.Mode, Branch: r.Worktree.Branch, Base: r.Worktree.Base, Setup: r.Setup,
+			Check: r.Check, AfterCheck: r.AfterCheck && len(e.After) > 0}
 	}
 	return e, dropped
 }
@@ -224,11 +257,14 @@ func (c *cli) agentsJobExport(args []string) error {
 		set[id] = true
 		jobs = append(jobs, j)
 	}
-	f := jobTransferFile{V: jobTransferFormat, Kind: jobTransferKind, Exported: time.Now().UTC().Format(time.RFC3339)}
+	f := jobTransferFile{V: jobTransferPlain, Kind: jobTransferKind, Exported: time.Now().UTC().Format(time.RFC3339)}
 	for _, j := range jobs {
 		e, dropped := toTransferEntry(j, set)
 		if _, err := checkTransferEntry(e); err != nil {
 			return err
+		}
+		if e.Run != nil {
+			f.V = jobTransferFormat
 		}
 		for _, d := range dropped {
 			c.transferWarn("job %s waits on %s, which is not exported: the copy does not wait on it", plainText(j.ID), plainText(d))
@@ -394,6 +430,9 @@ func planJobImport(f jobTransferFile, l jobsListing, workspace string) ([]jobImp
 			if len(e.After) > 0 {
 				needs["after"] = true
 			}
+			if e.Run != nil && e.Run.AfterCheck {
+				needs["afterCheck"] = true
+			}
 		}
 		steps = append(steps, st)
 	}
@@ -404,7 +443,7 @@ func planJobImport(f jobTransferFile, l jobsListing, workspace string) ([]jobImp
 	if workspace != "" && create > 0 {
 		needs["workspace"] = true
 	}
-	for _, field := range []string{"priority", "after", "workspace"} {
+	for _, field := range []string{"priority", "after", "workspace", "afterCheck"} {
 		if needs[field] && !slices.Contains(l.JobFields, field) {
 			return nil, fmt.Errorf("the server does not read a job's %s yet: update Termote on this machine (termote update) and restart it", field)
 		}
@@ -658,6 +697,9 @@ func (c *cli) agentsJobImport(args []string) error {
 				after[i] = ids[a]
 			}
 			body["after"] = after
+		}
+		if e.Run != nil {
+			body["run"] = e.Run
 		}
 		if by != "" {
 			body["createdBy"] = by

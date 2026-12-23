@@ -3,6 +3,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -94,9 +95,60 @@ func TestAgentsJobCheckFlag(t *testing.T) {
 		{"job", "add", "--title", "C", "--kind", "claude", "--check"},
 		{"job", "add", "--title", "C", "--kind", "claude", "--worktree", "x", "--check=maybe"},
 		{"job", "set", j.ID, "--no-run", "--check"},
+		{"job", "set", j.ID, "--no-run", "--after-check"},
+		{"job", "add", "--title", "C", "--kind", "claude", "--after", j.ID, "--after-check"},
+		{"job", "add", "--title", "C", "--kind", "claude", "--worktree", "x", "--after-check"},
+		{"job", "add", "--title", "C", "--kind", "claude", "--worktree", "x", "--after", j.ID, "--after-check=maybe"},
 	} {
 		if err := tc.dispatch("agents", args); err == nil {
 			t.Errorf("%q: accepted", args)
+		}
+	}
+}
+
+func TestAgentsJobAfterCheckFlag(t *testing.T) {
+	tc, _, _ := jobsCLI(t)
+	stubUnattended(t, true)
+	a := addJob(t, tc, "--title", "A", "--kind", "claude", "--worktree", "feat/a", "--check")
+	b := addJob(t, tc, "--title", "B", "--kind", "claude", "--worktree", "feat/b", "--after", a.ID, "--after-check")
+	if b.Run == nil || !b.Run.AfterCheck {
+		t.Fatalf("run %+v", b.Run)
+	}
+	if show := jobLine(t, tc, "job", "show", b.ID); !strings.Contains(show, "goes on from the jobs it waits on once their check passed") ||
+		!strings.Contains(show, "Waits for job "+a.ID+" to pass its check") {
+		t.Errorf("show:\n%s", show)
+	}
+	run := func(args ...string) *jobRun {
+		t.Helper()
+		if err := tc.dispatch("agents", append([]string{"job", "set", b.ID}, args...)); err != nil {
+			t.Fatalf("%q: %v", args, err)
+		}
+		list := jobsOf(t, tc)
+		return list[slices.IndexFunc(list, func(j jobView) bool { return j.ID == b.ID })].Run
+	}
+	if r := run("--check"); !r.AfterCheck || !r.Check {
+		t.Errorf("kept: %+v", r)
+	}
+	if r := run("--no-check"); !r.AfterCheck || r.Check {
+		t.Errorf("--no-check: %+v", r)
+	}
+	if r := run("--no-after-check"); r.AfterCheck {
+		t.Errorf("--no-after-check: %+v", r)
+	}
+}
+
+func TestAutoWaitText(t *testing.T) {
+	id := strings.Repeat("a", 16)
+	for want, aw := range map[string]autoWait{
+		"job " + id + " to be done":        {id, chainWaitDone},
+		"job " + id + " to pass its check": {id, chainWaitCheck},
+		"job " + id + ", whose check did not pass: the user lets it go on in the PWA": {id, chainWaitCheckFailed},
+		"job " + id + ", which was not checked: the user lets it go on in the PWA":    {id, chainWaitUser},
+		"job " + id + ", which failed or was abandoned":                               {id, chainWaitFailed},
+		"the branch of a job removed since to be merged":                              {"", chainWaitMerge},
+	} {
+		if got := autoWaitText(aw); got != want {
+			t.Errorf("%q, want %q", got, want)
 		}
 	}
 }
@@ -168,6 +220,8 @@ func TestPrintRun(t *testing.T) {
 		{jobView{job: job{Run: run, Dispatch: &jobDispatch{Lease: &jobLease{Step: leaseTab}}}}, "Termote is starting its agent (tab)"},
 		{jobView{job: job{Run: run, Dispatch: &jobDispatch{Failed: true, Fails: 3, Error: "start"}}}, "after 3 failures (start)"},
 		{jobView{job: job{Run: run, Dispatch: &jobDispatch{Prompt: true}}}, "Its prompt is sent once"},
+		{jobView{job: job{Run: run, Dispatch: &jobDispatch{Tree: &dispatchTree{Base: strings.Repeat("ab", 20), From: "x"}}}},
+			"Started from abababababab, the work of job x"},
 	} {
 		b.Reset()
 		printRun(&b, c.v)
