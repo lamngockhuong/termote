@@ -421,3 +421,38 @@ describe('JobGraph', () => {
     )
   })
 })
+
+describe('the approval of a chain', () => {
+  const run = { kind: 'claude' }
+  const jobs = [
+    job('h', { run, workspace: 'secret' }),
+    job('a', { run, after: ['h'] }),
+    job('b', { after: ['a'] }),
+    job('x', { state: 'done' }),
+    job('y', { after: ['x'] }),
+  ]
+  const buttons = () =>
+    screen.queryAllByRole('button', { name: /^Approve the chain of/ })
+
+  afterEach(() => {
+    media.mobile = false
+  })
+
+  it.each([false, true])('opens from its part (phone: %s)', (mobile) => {
+    media.mobile = mobile
+    const onApproveChain = vi.fn()
+    show({ jobs, hidden: new Set(['secret']), onApproveChain })
+    // The first job shown names it, never one of a hidden workspace
+    expect(buttons().map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Approve the chain of job a',
+    ])
+    expect(buttons()[0]).toHaveTextContent('3 jobs')
+    fireEvent.click(buttons()[0])
+    expect(onApproveChain).toHaveBeenCalledWith('a')
+  })
+
+  it('is absent where this browser may not approve', () => {
+    show({ jobs })
+    expect(buttons()).toEqual([])
+  })
+})

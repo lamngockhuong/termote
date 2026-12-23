@@ -8,6 +8,7 @@ import { followOverview } from './use-agent-overview'
 import {
   type Ask,
   answerAsk,
+  approveJobRuns,
   confirmFinishEnv,
   createGrant,
   createJob,
@@ -482,6 +483,7 @@ async function write<T>(run: () => Promise<T>): Promise<T> {
       (err.code === 'job_conflict' ||
         err.code === 'job_not_found' ||
         err.code === 'run_changed' ||
+        err.code === 'runs_refused' ||
         err.code === 'grant_not_found')
     )
       await reloadJobs()
@@ -582,6 +584,17 @@ export function setJobCheck(
   run: NonNullable<Job['run']>,
   check: boolean,
 ): Promise<Job> {
+  return setJobAfterCheck(job, run, check, !!run.afterCheck)
+}
+
+// setJobCheck that also sets whether job goes on from the jobs it waits on
+// once their check passed. Throws RequestError.
+export function setJobAfterCheck(
+  job: Job,
+  run: NonNullable<Job['run']>,
+  check: boolean,
+  afterCheck: boolean,
+): Promise<Job> {
   return changeJob(job, {
     run: {
       kind: run.kind,
@@ -594,8 +607,44 @@ export function setJobCheck(
         : {}),
       ...(run.setup ? { setup: run.setup } : {}),
       ...(check ? { check } : {}),
+      ...(afterCheck ? { afterCheck } : {}),
     },
   })
+}
+
+// Has the jobs ids names go on from one another once checked (on: each is
+// checked, and starts once those it waits on passed), or wait until they are
+// done again (their check stays), one after the other, then reads the jobs
+// again: what an approval covers is then the server's. Throws RequestError
+// at the first refusal; those before it are changed.
+export async function setChainAfterCheck(
+  ids: readonly string[],
+  on: boolean,
+): Promise<void> {
+  try {
+    for (const id of ids) {
+      const job = state.jobs.find((j) => j.id === id)
+      if (!job?.run) continue
+      const check = on || !!job.run.check
+      const afterCheck = on && !!job.after?.length
+      if (check !== !!job.run.check || afterCheck !== !!job.run.afterCheck)
+        await setJobAfterCheck(job, job.run, check, afterCheck)
+    }
+  } finally {
+    await reloadJobs()
+  }
+}
+
+// Approves the runs of jobs as the user read them, all or none. Throws
+// RequestError, the jobs read again first when they may have changed or the
+// call got no answer.
+export async function approveRuns(jobs: readonly Job[]): Promise<void> {
+  try {
+    for (const j of await write(() => approveJobRuns(jobs))) put(j)
+  } catch (err) {
+    if (unanswered(err)) await reloadJobs()
+    throw err
+  }
 }
 
 // Approves job's run as the user read it, or has Termote try its start
@@ -606,9 +655,24 @@ export async function runJob(job: Job, op: 'approve' | 'retry'): Promise<Job> {
   try {
     return await write(() =>
       saved(
-        job.run?.check
-          ? jobRunAction(job.id, op, job.updated, digest, job.runView?.checkSum)
-          : jobRunAction(job.id, op, job.updated, digest),
+        job.run?.afterCheck
+          ? jobRunAction(
+              job.id,
+              op,
+              job.updated,
+              digest,
+              job.run.check ? job.runView?.checkSum : undefined,
+              job.after ?? [],
+            )
+          : job.run?.check
+            ? jobRunAction(
+                job.id,
+                op,
+                job.updated,
+                digest,
+                job.runView?.checkSum,
+              )
+            : jobRunAction(job.id, op, job.updated, digest),
       ),
     )
   } catch (err) {

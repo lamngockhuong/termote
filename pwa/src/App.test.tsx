@@ -8616,6 +8616,13 @@ describe('App views, view-only and deep links', () => {
         fireEvent.keyDown(host.querySelector('button')!, { key: 'Escape' })
         host.remove()
       }
+      // A dialog's control disabled while it saves leaves the focus on the
+      // page
+      const dialog = document.createElement('dialog')
+      dialog.setAttribute('open', '')
+      document.body.append(dialog)
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+      dialog.remove()
       expect(overview()).toBeInTheDocument()
     })
 

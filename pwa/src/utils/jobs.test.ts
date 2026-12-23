@@ -3,6 +3,8 @@ import type { Job, JobGrant } from '../hooks/use-mux-api'
 import { tFor } from '../i18n/i18n-context'
 import {
   activeGrants,
+  chainOf,
+  chainToApprove,
   grantLabel,
   grantUsed,
   groupJobs,
@@ -17,12 +19,15 @@ import {
   jobPaneRef,
   jobReady,
   jobsByWorkspace,
+  jobsHeldBy,
   jobsNeeding,
   jobUnlocks,
   jobWaits,
   jobWaitsOnYou,
   jobWorkspace,
   prRef,
+  runApprovable,
+  runOpen,
   safeIssueUrl,
   safePRUrl,
   sortByPriority,
@@ -587,5 +592,74 @@ describe('jobAssignedBy', () => {
   it('is nothing for a job of the user, a CLI or a machine, or a view-only read', () => {
     for (const createdBy of ['pwa', 'cli', 'machine', undefined])
       expect(jobAssignedBy({ ...base, createdBy, owners: [] })).toBeUndefined()
+  })
+})
+
+describe('chains', () => {
+  const run = { kind: 'claude' }
+  const ids = (jobs: Job[]) => jobs.map((j) => j.id)
+
+  it('gives the unfinished jobs joined both ways, in the order they run', () => {
+    const jobs = [
+      job('d', { after: ['b', 'c'] }),
+      job('c', { after: ['a', 'old'] }),
+      job('b', { after: ['a'] }),
+      job('a', { state: 'active' }),
+      job('old', { state: 'done' }),
+      // Joined to the others only through a finished job
+      job('e', { after: ['old'] }),
+      job('lone'),
+    ]
+    for (const id of ['a', 'b', 'c', 'd'])
+      expect(ids(chainOf(jobs, id))).toEqual(['a', 'c', 'b', 'd'])
+    expect(ids(chainOf(jobs, 'lone'))).toEqual(['lone'])
+    expect(chainOf(jobs, 'old')).toEqual([])
+    expect(chainOf(jobs, 'gone')).toEqual([])
+  })
+
+  it('ends on a cycle, which only a broken ledger holds', () => {
+    const jobs = [job('a', { after: ['b'] }), job('b', { after: ['a'] })]
+    expect(ids(chainOf(jobs, 'a'))).toEqual(['a', 'b'])
+  })
+
+  it('tells which run may be approved now', () => {
+    const agent = { key: 'k', paneId: '%1', kind: 'claude' }
+    expect(runApprovable(job('a', { run }))).toBe(true)
+    for (const no of [
+      {},
+      { run, state: 'active' as const },
+      { run, agent },
+      { run, dispatch: { lease: { at: '', step: 'tab' } } },
+      { run, runView: { approved: true } },
+      { run, runView: { approved: false, unsupported: true } },
+      { run, runView: { approved: false, blocked: 'run_prompt' } },
+    ])
+      expect(runApprovable(job('a', no))).toBe(false)
+    expect(runOpen(job('a', { agent }))).toBe(false)
+    expect(runOpen(job('a'))).toBe(true)
+  })
+
+  it('offers a chain of two or more with a run to approve', () => {
+    const after = ['a']
+    const chain = [job('a', { run }), job('b', { after })]
+    expect(ids(chainToApprove(chain, 'b'))).toEqual(['a', 'b'])
+    expect(chainToApprove([job('a', { run })], 'a')).toEqual([])
+    // Jobs nobody proposed a run for, or approved already
+    expect(chainToApprove([job('a'), job('b', { after })], 'a')).toEqual([])
+    const approved = job('a', { run, runView: { approved: true } })
+    expect(chainToApprove([approved, job('b', { after })], 'a')).toEqual([])
+  })
+
+  it('finds the jobs that wait for the user to let them go on', () => {
+    const wait = (id: string, of: string, reason: string) =>
+      job(id, { autoWaits: [{ job: of, reason }] })
+    const jobs = [
+      job('a'),
+      wait('b', 'a', 'check_failed'),
+      wait('c', 'a', 'user'),
+      wait('d', 'a', 'check'),
+      wait('e', 'b', 'user'),
+    ]
+    expect(ids(jobsHeldBy(jobs[0], jobs))).toEqual(['b', 'c'])
   })
 })

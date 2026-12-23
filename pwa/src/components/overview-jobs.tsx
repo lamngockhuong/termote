@@ -32,6 +32,7 @@ import { jobOwnedByPane } from '../utils/orchestrators'
 import { sessionAge } from '../utils/session-age'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { JOB_STATE_WORDS, JobCard, jobBranch } from './job-card'
+import { JobChainApproveSheet } from './job-chain-approve-sheet'
 import { JobDetail } from './job-detail'
 import { type JobAgentChoice, JobEditSheet } from './job-edit-sheet'
 import { JobGrantSheet } from './job-grant-sheet'
@@ -201,6 +202,8 @@ export function OverviewJobs({
   // undefined: no editor; null: a new job
   const [editing, setEditing] = useState<Job | null | undefined>()
   const [granting, setGranting] = useState<Job | null>(null)
+  // A job of the chain whose approval is open
+  const [chaining, setChaining] = useState<string | null>(null)
   // The job whose details are open, by id: read again from each read
   const [selectedId, setSelectedId] = useState<string | null>(null)
   // The sheet on how an agent fills the Plan
@@ -387,6 +390,7 @@ export function OverviewJobs({
       ? 0
       : Math.max(1, Math.round(store.finishedKeepMs / 86_400_000))
 
+  const canChain = store.jobFields.includes('afterCheck')
   const detail = selected && (
     <JobDetail
       job={selected}
@@ -404,6 +408,8 @@ export function OverviewJobs({
       jobs={store.jobs}
       groups={named}
       onOpenJob={openJob}
+      canChain={canChain}
+      onApproveChain={setChaining}
       onGrants={
         !jobFinished(selected.state) &&
         (selected.agent || selected.grants?.length)
@@ -605,6 +611,9 @@ export function OverviewJobs({
             search={query}
             selectedId={selected?.id}
             onSelect={canWrite ? choose : undefined}
+            onApproveChain={
+              canWrite && store.canGrant && canChain ? setChaining : undefined
+            }
             onShowColumns={() => setView({ ...view, layout: 'columns' })}
           />
         )}
@@ -828,6 +837,13 @@ export function OverviewJobs({
           fields={store.jobFields}
           ciAvailable={store.ciAvailable}
           onClose={() => setEditing(undefined)}
+        />
+      )}
+      {chaining !== null && (
+        <JobChainApproveSheet
+          jobId={chaining}
+          jobs={store.jobs}
+          onClose={() => setChaining(null)}
         />
       )}
       {granting && (

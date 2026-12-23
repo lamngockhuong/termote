@@ -818,6 +818,17 @@ const runAction: Handler = (req) => {
   return fail(409, 'run_none', 'the job has no run configuration')
 }
 
+// Several at once, as runAction: every one is refused
+const approveRuns: Handler = (req) => {
+  const named = Array.isArray(req.body?.jobs)
+    ? (req.body.jobs as { id?: unknown }[])
+    : []
+  if (named.length === 0) return invalid('jobs names 1 to 20 jobs')
+  return fail(409, 'runs_refused', 'no job was approved', {
+    jobs: named.map((n) => ({ id: n.id, code: 'run_none' })),
+  })
+}
+
 // The dispatcher's settings, kept as the server checks them; its gate
 // stays shut, as the demo measures no machine
 const dispatchState = (state: DemoState) =>
@@ -862,6 +873,7 @@ export const JOB_ROUTES: Record<string, Handler> = {
   'GET /dispatch': (req) => dispatchState(req.state),
   'PUT /dispatch': saveDispatch,
   'POST /jobs/{id}/run/{op}': runAction,
+  'POST /jobs/runs/approve': approveRuns,
   'GET /asks': listAsks,
   'GET /asks/{id}/files/content': askFile,
   'GET /asks/{id}/files/raw': askFile,

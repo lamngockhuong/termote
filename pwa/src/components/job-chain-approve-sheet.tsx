@@ -1,0 +1,266 @@
+import { useId, useState } from 'react'
+import { useOpenMachine } from '../contexts/open-machine-context'
+import { approveRuns, reloadJobs, setChainAfterCheck } from '../hooks/use-jobs'
+import {
+  type Job,
+  type JobRefusal,
+  RequestError,
+  RUNS_APPROVE_MOST,
+} from '../hooks/use-mux-api'
+import { useT } from '../i18n/i18n-context'
+import { currentMachine } from '../utils/api-base'
+import {
+  chainOf,
+  jobNames,
+  jobWorkspace,
+  runApprovable,
+  runOpen,
+} from '../utils/jobs'
+import { errorKey, serverErrorText } from '../utils/server-error'
+import { visibleUnsafe } from '../utils/unsafe-chars'
+import { JOB_STATE_WORDS } from './job-card'
+import {
+  RunCheckCommands,
+  RunLoosens,
+  RunPromptStart,
+  RunSummary,
+  runState,
+} from './job-run-section'
+import { Button } from './ui/button'
+import { Sheet } from './ui/sheet'
+import { Switch } from './ui/switch'
+import { WorktreeSetupSheet } from './worktree-setup-sheet'
+
+const NO_IDS: ReadonlySet<string> = new Set()
+
+interface Props {
+  // Any job of the chain
+  jobId: string
+  jobs: readonly Job[]
+  onClose: () => void
+}
+
+// The approval of a whole chain: every unfinished job joined by what it
+// waits on, in the order they run, each with all that its own card shows
+// before an approval, then one button for those not approved yet. The server
+// approves all of them or none, each as it is shown here. One switch has them
+// go on from one another once checked: it is saved first and the jobs read
+// again, so what is approved is always what the server holds.
+export function JobChainApproveSheet({ jobId, jobs, onClose }: Props) {
+  const { t } = useT()
+  const switchId = useId()
+  const machine = useOpenMachine()
+  const [busy, setBusy] = useState(false)
+  const [setup, setSetup] = useState<string | null>(null)
+  const [problem, setProblem] = useState<{
+    text: string
+    refused: JobRefusal[]
+  } | null>(null)
+  const chain = chainOf(jobs, jobId)
+  const todo = chain.filter((j) => runOpen(j) && !j.runView?.approved)
+  const ready = todo.every(runApprovable)
+  const risky = todo.filter((j) => j.runView?.loosens || j.run?.check).length
+  // The jobs the switch is for: not started, with a worktree to check, none
+  // made by a schedule or a trigger
+  const checkable = chain.filter(
+    (j) => runOpen(j) && j.run?.worktree && !j.run.approvedFrom,
+  )
+  const later = checkable.filter((j) => j.after?.length)
+  const on =
+    later.length > 0 &&
+    later.every((j) => j.run?.afterCheck) &&
+    checkable.every((j) => j.run?.check)
+  const unset = checkable.find((j) => !j.runView?.checkCommands?.length)
+  // One list of commands for the whole chain, or each job's own when they
+  // are of several repositories
+  const checked = chain.filter((j) => runOpen(j) && j.run?.check)
+  const oneCheck =
+    new Set(checked.map((j) => j.runView?.checkSum)).size === 1
+      ? checked[0]
+      : undefined
+  const act = async (run: () => Promise<void>) => {
+    setBusy(true)
+    setProblem(null)
+    try {
+      await run()
+    } catch (err) {
+      setProblem(
+        err instanceof RequestError
+          ? { text: serverErrorText(err, t), refused: err.refused ?? [] }
+          : { text: t('jobs.run.failed'), refused: [] },
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Sheet
+      isOpen
+      onClose={onClose}
+      title={t('jobs.chain.title')}
+      className="md:w-[40rem]"
+    >
+      <div className="flex flex-col gap-3 overflow-y-auto p-4 text-[12px]">
+        {chain.length === 0 ? (
+          <p className="m-0 text-fg-muted">{t('jobs.chain.none')}</p>
+        ) : (
+          <p className="m-0 text-fg-muted">{t('jobs.chain.intro')}</p>
+        )}
+        {later.length > 0 &&
+          (unset && !on ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="m-0 min-w-0 flex-1 basis-48 text-fg-muted">
+                {t('jobs.chain.noCheck')}
+              </p>
+              {jobWorkspace(unset) && (
+                <Button size="sm" onClick={() => setSetup(jobWorkspace(unset))}>
+                  {t('jobs.chain.noCheckOpen')}
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center gap-3">
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span id={switchId} className="text-[13px]">
+                  {t('jobs.chain.allSwitch')}
+                </span>
+                <span className="text-fg-muted">
+                  {t('jobs.chain.allSwitchHint')}
+                </span>
+              </span>
+              <Switch
+                checked={on}
+                disabled={busy}
+                labelledBy={switchId}
+                onChange={() =>
+                  void act(() =>
+                    setChainAfterCheck(
+                      checkable.map((j) => j.id),
+                      !on,
+                    ),
+                  )
+                }
+              />
+            </div>
+          ))}
+        <ol className="m-0 flex list-none flex-col gap-3 p-0">
+          {chain.map((j, i) => {
+            const { state, tone } = runState(j, t)
+            const open = runOpen(j)
+            const refusal = problem?.refused.find((r) => r.id === j.id)
+            return (
+              <li
+                key={j.id}
+                data-testid="job-chain-item"
+                className="flex flex-col gap-2 rounded-control border border-border px-3 py-2.5"
+              >
+                <h3 className="m-0 break-words text-[13px] font-semibold">
+                  {i + 1}. {visibleUnsafe(j.title)}
+                </h3>
+                {j.run ? (
+                  <>
+                    <RunSummary run={j.run} />
+                    <p className={`m-0 ${tone}`}>
+                      {j.state === 'todo' ? state : t(JOB_STATE_WORDS[j.state])}
+                    </p>
+                  </>
+                ) : (
+                  <p
+                    className={`m-0 ${open ? 'text-warning' : 'text-fg-muted'}`}
+                  >
+                    {open
+                      ? t(errorKey('run_none'))
+                      : t(JOB_STATE_WORDS[j.state])}
+                  </p>
+                )}
+                {refusal && (
+                  <p className="m-0 text-danger">{t(errorKey(refusal.code))}</p>
+                )}
+                {open && !!j.after?.length && (
+                  <p className="m-0 break-words text-fg-muted">
+                    {t(
+                      j.run?.afterCheck
+                        ? 'jobs.chain.afterCheck'
+                        : 'jobs.chain.afterDone',
+                      { names: jobNames(j.after, jobs, NO_IDS, '').join(', ') },
+                    )}
+                  </p>
+                )}
+                {open && on && j.run && !j.run.worktree && (
+                  <p className="m-0 text-warning">
+                    {t('jobs.chain.noWorktree')}
+                  </p>
+                )}
+                {open && j.run && (
+                  <>
+                    {j.runView?.loosens && <RunLoosens />}
+                    <RunPromptStart job={j} />
+                    {j.run.check &&
+                      (oneCheck ? (
+                        <p className="m-0 text-fg-muted">
+                          {t('jobs.chain.checked')}
+                        </p>
+                      ) : (
+                        <RunCheckCommands view={j.runView} />
+                      ))}
+                  </>
+                )}
+              </li>
+            )
+          })}
+        </ol>
+        {oneCheck && <RunCheckCommands view={oneCheck.runView} />}
+        {currentMachine() !== '' && todo.length > 0 && (
+          <p className="m-0 text-fg-muted">
+            {t('jobs.chain.onMachine', {
+              machine: visibleUnsafe(machine.label),
+            })}
+          </p>
+        )}
+        {problem && (
+          <p role="alert" className="m-0 text-danger">
+            {problem.text}
+          </p>
+        )}
+        {chain.length > 0 && todo.length === 0 && (
+          <p role="status" className="m-0 text-success">
+            {t('jobs.chain.allApproved')}
+          </p>
+        )}
+        {todo.length > 0 && !ready && (
+          <p className="m-0 text-warning">{t('jobs.chain.blocked')}</p>
+        )}
+        {todo.length > RUNS_APPROVE_MOST && (
+          <p className="m-0 text-warning">
+            {t('jobs.chain.tooMany', { most: RUNS_APPROVE_MOST })}
+          </p>
+        )}
+        {todo.length > 0 && (
+          <Button
+            variant="primary"
+            className="h-auto min-h-touch flex-wrap py-2"
+            disabled={busy || !ready || todo.length > RUNS_APPROVE_MOST}
+            onClick={() => void act(() => approveRuns(todo))}
+          >
+            <span>{t('jobs.chain.approve', { count: todo.length })}</span>
+            {risky > 0 && (
+              <span className="font-normal">
+                ({t('jobs.chain.risky', { count: risky })})
+              </span>
+            )}
+          </Button>
+        )}
+      </div>
+      {setup !== null && (
+        <WorktreeSetupSheet
+          groupId={setup}
+          onClose={() => {
+            setSetup(null)
+            void reloadJobs()
+          }}
+        />
+      )}
+    </Sheet>
+  )
+}

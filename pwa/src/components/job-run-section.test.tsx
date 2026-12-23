@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockRun, mockCheck } = vi.hoisted(() => ({
+const { mockRun, mockCheck, mockChain } = vi.hoisted(() => ({
+  mockChain: vi.fn(),
   mockRun: vi.fn(),
   mockCheck: vi.fn(),
 }))
@@ -9,6 +10,7 @@ vi.mock('../hooks/use-jobs', async (orig) => ({
   ...(await orig<typeof import('../hooks/use-jobs')>()),
   runJob: (...a: unknown[]) => mockRun(...a),
   setJobCheck: (...a: unknown[]) => mockCheck(...a),
+  setJobAfterCheck: (...a: unknown[]) => mockChain(...a),
 }))
 
 import {
@@ -200,6 +202,68 @@ describe('JobRunSection', () => {
     expect(status).toHaveTextContent('Approve it again to start it once more. ')
     expect(status).toHaveTextContent(text)
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it('turns going on from checked jobs on or off, where the server takes it', async () => {
+    mockChain.mockReset().mockResolvedValue(job())
+    const run = { kind: 'claude', worktree: { branch: 'x' }, check: true }
+    const waits = job({
+      run,
+      after: ['b'],
+      autoWaits: [{ job: 'b', reason: 'check' }],
+    })
+    const show = (j: Job, over = {}) => (
+      <JobRunSection
+        job={j}
+        canApprove
+        canChange
+        canChain
+        jobs={[job({ id: 'b', title: 'Before' })]}
+        {...over}
+      />
+    )
+    const toggle = () =>
+      screen.queryByRole('switch', { name: /Run right after the job before/ })
+    const { rerender } = render(show(waits))
+    expect(screen.getByText('Waits for the check of Before')).toBeVisible()
+    expect(toggle()).not.toBeChecked()
+    await act(async () => fireEvent.click(toggle() as HTMLElement))
+    expect(mockChain).toHaveBeenCalledWith(waits, run, true, true)
+    // On, with the jobs it waited on gone since: it can be turned off
+    const on = job({ run: { ...run, check: undefined, afterCheck: true } })
+    rerender(show(on))
+    expect(toggle()).toBeChecked()
+    mockChain.mockRejectedValue(new Error('offline'))
+    await act(async () => fireEvent.click(toggle() as HTMLElement))
+    expect(mockChain).toHaveBeenLastCalledWith(on, on.run, false, false)
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Could not reach the server',
+    )
+    for (const [j, over] of [
+      [waits, { canChain: false }],
+      [waits, { canChange: false }],
+      [job({ run }), {}],
+      [job({ run: { kind: 'claude' }, after: ['b'] }), {}],
+      [{ ...waits, state: 'review' as const }, {}],
+      [{ ...waits, dispatch: { lease: { at: '', step: 'tab' } } }, {}],
+    ] as const) {
+      rerender(show(j, over))
+      expect(toggle()).toBeNull()
+    }
+  })
+
+  it.each([
+    ['chain_base_missing', /the commit it goes on from is no longer/],
+    ['chain_branch_exists', /a branch with its name exists already/],
+    ['chain_base_other', /did not start at the commit of the job before/],
+  ])('says why a chained start stopped: %s', (error, words) => {
+    render(
+      <JobRunSection
+        job={job({ dispatch: { failed: true, error } })}
+        canApprove
+      />,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent(words)
   })
 
   it('shows the check commands an approval covers, and turns the check on or off', async () => {

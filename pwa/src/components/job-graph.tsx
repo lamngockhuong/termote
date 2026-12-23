@@ -1,4 +1,12 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Link2 } from 'lucide-react'
+import {
+  Fragment,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useIsMobile } from '../hooks/use-media-query'
 import type { Job, JobState } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
@@ -12,7 +20,8 @@ import {
 import { jobFinished, jobNames, jobReady, jobWaitsOnYou } from '../utils/jobs'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { JOB_STATE_WORDS } from './job-card'
-import { FOCUS_RING } from './ui/button'
+import { chainsOf } from './job-chain'
+import { Button, FOCUS_RING } from './ui/button'
 
 interface Props {
   // Every job the Plan keeps, those of hidden workspaces too: drawn as
@@ -27,6 +36,9 @@ interface Props {
   selectedId?: string
   // Opens a job's details, as its card does; absent on a view-only device
   onSelect?: (job: Job) => void
+  // Opens the approval of the chain a job is in; absent where this browser
+  // may not approve one
+  onApproveChain?: (id: string) => void
   // Back to the columns, where the jobs without a dependency are
   onShowColumns: () => void
 }
@@ -298,6 +310,48 @@ function GraphBlock({ block, jobs, hidden, selectedId, onSelect }: BlockProps) {
   )
 }
 
+// The way into the approval of each chain of a part with something to
+// approve; one of a hidden workspace's jobs alone is left out
+function ChainButtons({
+  block,
+  jobs,
+  onApproveChain,
+}: {
+  block: JobGraphBlock
+  jobs: readonly Job[]
+  onApproveChain: (id: string) => void
+}) {
+  const { t } = useT()
+  const shown = block.layers
+    .flat()
+    .filter((id) => block.nodes.get(id)?.job !== undefined)
+  const chains = chainsOf(shown, jobs)
+  if (chains.length === 0) return null
+  return (
+    <div className="-mt-1 flex flex-wrap gap-2">
+      {chains.map((chain) => {
+        const first = chain.find((j) => shown.includes(j.id)) as Job
+        return (
+          <Button
+            key={first.id}
+            size="sm"
+            aria-label={t('jobs.chain.openFor', {
+              title: visibleUnsafe(first.title),
+            })}
+            onClick={() => onApproveChain(first.id)}
+          >
+            <Link2 size={14} aria-hidden="true" />
+            {t('jobs.chain.open')}
+            <span className="text-fg-muted">
+              {t('jobs.chain.count', { count: chain.length })}
+            </span>
+          </Button>
+        )
+      })}
+    </div>
+  )
+}
+
 // The Plan's graph view: the jobs that wait on others, or that others wait
 // on, as chains left to right, one framed part per connected group; on a
 // phone the same as an indented outline. Only reads: what a job waits on is
@@ -310,6 +364,7 @@ export function JobGraph({
   search,
   selectedId,
   onSelect,
+  onApproveChain,
   onShowColumns,
 }: Props) {
   const { t } = useT()
@@ -322,6 +377,11 @@ export function JobGraph({
     const job = (block.nodes.get(id) as JobGraphNode).job
     return job ? visibleUnsafe(job.title) : t('shell.hidden.label')
   }
+
+  const buttons = (block: JobGraphBlock) =>
+    onApproveChain && (
+      <ChainButtons block={block} jobs={jobs} onApproveChain={onApproveChain} />
+    )
 
   return (
     <section
@@ -336,47 +396,51 @@ export function JobGraph({
       )}
       {mobile
         ? graph.blocks.map((block, b) => (
-            <ul
-              key={block.layers[0][0]}
-              data-testid="job-graph-outline"
-              className="m-0 flex list-none flex-col gap-1.5 rounded-panel border border-border p-2"
-            >
-              {graph.outline[b].map((row, n) => (
-                <li
-                  // A node shows once, its refs as often as it waits
-                  // biome-ignore lint/suspicious/noArrayIndexKey: rows repeat ids
-                  key={n}
-                  style={{ paddingInlineStart: `${row.depth * 1.25}rem` }}
-                >
-                  {row.ref ? (
-                    <p className="m-0 px-2.5 py-1 text-[12px] text-fg-subtle">
-                      {t('jobs.graph.seeAbove', {
-                        title: nameOf(block, row.id),
-                      })}
-                    </p>
-                  ) : (
-                    <GraphNode
-                      node={block.nodes.get(row.id) as JobGraphNode}
-                      block={block}
-                      jobs={jobs}
-                      hidden={hidden}
-                      selected={row.id === selectedId}
-                      onSelect={onSelect}
-                    />
-                  )}
-                </li>
-              ))}
-            </ul>
+            <Fragment key={block.layers[0][0]}>
+              <ul
+                data-testid="job-graph-outline"
+                className="m-0 flex list-none flex-col gap-1.5 rounded-panel border border-border p-2"
+              >
+                {graph.outline[b].map((row, n) => (
+                  <li
+                    // A node shows once, its refs as often as it waits
+                    // biome-ignore lint/suspicious/noArrayIndexKey: rows repeat ids
+                    key={n}
+                    style={{ paddingInlineStart: `${row.depth * 1.25}rem` }}
+                  >
+                    {row.ref ? (
+                      <p className="m-0 px-2.5 py-1 text-[12px] text-fg-subtle">
+                        {t('jobs.graph.seeAbove', {
+                          title: nameOf(block, row.id),
+                        })}
+                      </p>
+                    ) : (
+                      <GraphNode
+                        node={block.nodes.get(row.id) as JobGraphNode}
+                        block={block}
+                        jobs={jobs}
+                        hidden={hidden}
+                        selected={row.id === selectedId}
+                        onSelect={onSelect}
+                      />
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {buttons(block)}
+            </Fragment>
           ))
         : graph.blocks.map((block) => (
-            <GraphBlock
-              key={block.layers[0][0]}
-              block={block}
-              jobs={jobs}
-              hidden={hidden}
-              selectedId={selectedId}
-              onSelect={onSelect}
-            />
+            <Fragment key={block.layers[0][0]}>
+              <GraphBlock
+                block={block}
+                jobs={jobs}
+                hidden={hidden}
+                selectedId={selectedId}
+                onSelect={onSelect}
+              />
+              {buttons(block)}
+            </Fragment>
           ))}
       {graph.isolated > 0 && (
         <p className="m-0 text-[12px] text-fg-muted">

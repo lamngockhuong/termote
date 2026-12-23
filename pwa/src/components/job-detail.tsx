@@ -40,6 +40,7 @@ import {
   jobSetupRuns,
   LIVE_TONE,
 } from './job-card'
+import { JobChainSection } from './job-chain'
 import { JobCheckSection } from './job-check-section'
 import { JobCISection } from './job-ci-section'
 import { JobEnvConfirmNotice } from './job-env-confirm'
@@ -110,6 +111,10 @@ interface Props {
   groups?: readonly SessionGroup[]
   // Opens another job's details
   onOpenJob?: (id: string) => void
+  // The server takes runs that go on from checked jobs (jobFields)
+  canChain?: boolean
+  // Opens the approval of the whole chain a job is in
+  onApproveChain?: (id: string) => void
   // How long the server keeps a finished job not changed (ms); null or
   // absent when it does not say
   finishedKeepMs?: number | null
@@ -130,6 +135,8 @@ export function JobDetail({
   jobs = [],
   groups = [],
   onOpenJob,
+  canChain,
+  onApproveChain,
   finishedKeepMs = null,
 }: Props) {
   const { t } = useT()
@@ -328,11 +335,21 @@ export function JobDetail({
           job={job}
           canApprove={!!canEndGrants}
           canChange={!!onEdit}
+          canChain={canChain}
+          jobs={jobs}
         />
       )}
       {job.run?.check && job.dispatch && (
         <JobCheckSection key={`check-${job.id}`} job={job} />
       )}
+      <JobChainSection
+        key={`chain-${job.id}`}
+        job={job}
+        jobs={jobs}
+        canApprove={!!canEndGrants}
+        canChain={!!canChain}
+        onApproveChain={onApproveChain}
+      />
       {/* Two groups of fields, the job's own then where its agent works,
           with one rule between them */}
       <div className="flex flex-col gap-2.5 text-[12px]">

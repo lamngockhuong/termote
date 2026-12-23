@@ -2060,6 +2060,9 @@ export interface RequestErrorDetails {
   // asks/{id}/answer 409 review_files_changed: the files of the review
   // that changed since it was asked
   files?: string[]
+  // jobs/runs/approve 409 runs_refused: each job that cannot be approved
+  // as it is, with its code; none of the request was
+  refused?: JobRefusal[]
 }
 
 // A refused request: the HTTP status and the server's stable code.
@@ -2087,6 +2090,7 @@ export class RequestError extends Error implements RequestErrorDetails {
   readonly draft?: string
   readonly settings?: DispatchSettings
   readonly files?: string[]
+  readonly refused?: JobRefusal[]
 
   constructor(
     readonly status: number,
@@ -2146,6 +2150,10 @@ export async function requestError(
       files: Array.isArray(body.files)
         ? body.files.filter((f: unknown) => typeof f === 'string')
         : undefined,
+      refused:
+        body.code === 'runs_refused' && Array.isArray(body.jobs)
+          ? body.jobs.filter(isJobRefusal)
+          : undefined,
     },
   )
 }
@@ -4509,12 +4517,19 @@ export type JobPriorityChoice = (typeof JOB_PRIORITIES)[number]
 
 // The job fields a server reads from a client beyond the first ones
 // (jobFields): an older one lacks them, and their editors are hidden.
-export type JobField = 'priority' | 'after' | 'workspace' | 'issue'
+export type JobField =
+  | 'priority'
+  | 'after'
+  | 'workspace'
+  | 'issue'
+  // A run that goes on from checked jobs, and several approved at once
+  | 'afterCheck'
 const JOB_FIELDS: readonly string[] = [
   'priority',
   'after',
   'workspace',
   'issue',
+  'afterCheck',
 ]
 
 // A job as the server lists it. A view-only client gets id, title, state,
@@ -4561,6 +4576,9 @@ export interface Job {
   // starting its agent); absent when it can. openAsks:
   // the ids of the open asks about it
   blockedBy?: string
+  // What Termote waits for before it starts the job on its own, by the job
+  // it waits on ('' for one removed since)
+  autoWaits?: JobAutoWait[]
   openAsks?: string[]
   // To do and waits on nothing (full clients)
   ready?: boolean
@@ -4624,9 +4642,28 @@ export interface JobRun {
   setup?: 'full' | 'none'
   // Run the repository's check commands once the agent is done
   check?: boolean
+  // Go on from the work of the jobs it waits on once their check passed
+  afterCheck?: boolean
   approval?: { by: string; at: string; digest: string; checkSum?: string }
   approvedFrom?: { source: string; id: string }
 }
+
+// done and failed: the job to be done, or it failed; check and check_failed:
+// its check to pass, or it did not; user: the user to let it go on; merge:
+// its branch to be merged
+export interface JobAutoWait {
+  job: string
+  reason: string
+}
+
+export interface JobRefusal {
+  id: string
+  code: string
+}
+
+const isJobRefusal = (r: unknown): r is JobRefusal =>
+  typeof (r as JobRefusal | null)?.id === 'string' &&
+  typeof (r as JobRefusal).code === 'string'
 
 // The run as the server judges it now: approved (the approval holds for the
 // job as it is), the digest an approval names, a kind it cannot start or
@@ -4666,6 +4703,9 @@ export interface JobDispatch {
   // How the preamble went: system (as the agent's instructions), prefix or
   // skipped_slash
   preamble?: string
+  // The worktree the start made: the commit it is from, and the job whose
+  // work that is (from), for a run with afterCheck
+  tree?: { base?: string; from?: string }
 }
 
 // The dispatcher's settings (off by default) and its gate now: open, or why
@@ -4896,6 +4936,7 @@ export interface JobRunChange {
   base?: string
   setup?: 'full' | 'none'
   check?: boolean
+  afterCheck?: boolean
 }
 
 // What a job's priority, dependencies and workspace are set to: priority
@@ -5093,7 +5134,8 @@ export async function confirmFinishEnv(
 export const FINISH_REQUEST_TIMEOUT_MS = 120_000
 
 // The user's approval of job id's run as read (digest; checkSum names the
-// check commands shown, for a run with check), or a start again after
+// check commands shown, for a run with check; after the jobs it waits on, for
+// one with afterCheck), or a start again after
 // Termote gave up (retry), on the server the page works on. Throws
 // RequestError (run_changed, client_too_old, check_missing, run_user_only,
 // run_unsupported, run_prompt, run_no_repo, run_remote, run_bound,
@@ -5104,20 +5146,54 @@ export async function jobRunAction(
   updated: string,
   digest = '',
   checkSum?: string,
+  after?: string[],
 ): Promise<Job> {
   return (
     await jobRequest(
       `${apiBase()}/jobs/${encodeURIComponent(id)}/run/${op}`,
       'POST',
       op === 'approve'
-        ? {
-            updated,
-            digest,
-            ...(checkSum ? { shown: ['check'], checkSum } : {}),
-          }
+        ? { updated, ...runRead(digest, checkSum, after) }
         : { updated },
     )
   ).job
+}
+
+// What an approval names of a run as read. shown: the parts beyond the first
+// ones the page showed; the server approves no part a page did not
+const runRead = (digest: string, checkSum?: string, after?: string[]) => {
+  const shown = [
+    ...(checkSum ? ['check'] : []),
+    ...(after ? ['afterCheck'] : []),
+  ]
+  return {
+    digest,
+    ...(shown.length > 0 ? { shown } : {}),
+    ...(checkSum ? { checkSum } : {}),
+    ...(after ? { after } : {}),
+  }
+}
+
+// The most jobs one request approves (maxRunsApprove)
+export const RUNS_APPROVE_MOST = 20
+
+// The user's approval of the runs of jobs, all or none, each as read.
+// Throws RequestError: runs_refused says which cannot be (refused).
+export async function approveJobRuns(jobs: readonly Job[]): Promise<Job[]> {
+  const reply = await (
+    await templateRequest(`${apiBase()}/jobs/runs/approve`, 'POST', {
+      jobs: jobs.map((j) => ({
+        id: j.id,
+        updated: j.updated,
+        ...runRead(
+          j.runView?.digest ?? '',
+          j.run?.check ? j.runView?.checkSum : undefined,
+          j.run?.afterCheck ? (j.after ?? []) : undefined,
+        ),
+      })),
+    })
+  ).json()
+  return Array.isArray(reply?.jobs) ? reply.jobs.map(replyJob) : []
 }
 
 // The dispatcher's settings and gate, of the server the page works on.

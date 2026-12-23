@@ -230,8 +230,11 @@ on), it starts from their work as soon as that passed (`server/job_chain.go#auto
   (`server/job_chain.go#agentAPI.chainStart`, `#chainStarted`). A start that fails later also deletes the branch it made, so the next
   try can make it again (`server/job_chain.go#agentAPI.dropChainBranch`).
 
-The PWA approves a chain in one go: the sheet lists every job of it with all that a single approval shows, and
-one request approves up to 20, all or none (`server/job_chain.go#agentAPI.handleRunsApprove`). Each job
+The PWA approves a chain in one go: the sheet, opened from a job's details or from the dependency graph, lists every
+unfinished job of it with all that a single approval shows, in the order they run (`pwa/src/utils/jobs.ts#chainOf`,
+`pwa/src/components/job-chain-approve-sheet.tsx#JobChainApproveSheet`). Its switch, off at first, turns on the check and
+`afterCheck` of the jobs that can take them, and the jobs are read again before anything is approved. One request then
+approves up to 20, all or none (`server/job_chain.go#agentAPI.handleRunsApprove`). Each job
 keeps its own approval, which also names the jobs it waits on: when that list changes, the
 approval ends and the user is told once (`server/job_chain.go#jobStore.tidyChains`). A job waited on that is not checked
 keeps the approval from being given (`chain_no_check`). `start --job` and `jobs --ready` keep the plain rule; the

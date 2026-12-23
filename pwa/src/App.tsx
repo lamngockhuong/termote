@@ -2523,6 +2523,9 @@ export default function App({
         )
       )
         return
+      // Focus is on the page once the control that had it was disabled (a
+      // switch while it saves): the open dialog still takes the key
+      if (document.querySelector('dialog[open]')) return
       closeOverview()
     }
     window.addEventListener('keydown', onKey)

@@ -889,4 +889,70 @@ export default {
   'jobs.prTriggers.form.changedOff': 'off',
   'jobs.prTriggers.form.changedReplace': 'Save mine over it next',
   'jobs.prTriggers.form.save': 'Save and approve',
+  // Jobs that go on from one another once their check passed, and their
+  // approval in one go
+  'jobs.chain.switch': 'Run right after the job before passes its check',
+  'jobs.chain.switchHint':
+    'It starts from the commit that passed, without waiting for you to mark that job done',
+  'jobs.chain.open': 'Approve the chain',
+  // For a screen reader; {title}: the first job of the chain
+  'jobs.chain.openFor': 'Approve the chain of {title}',
+  'jobs.chain.count_one': '{count} job',
+  'jobs.chain.count_other': '{count} jobs',
+  'jobs.chain.title': 'Approve the chain',
+  'jobs.chain.intro':
+    'These jobs wait on one another and start in this order. Approving covers what each one shows here, and the jobs it waits on',
+  'jobs.chain.allSwitch': 'Go on once the check passes',
+  'jobs.chain.allSwitchHint':
+    'Each job is checked, and the next one starts from the commit that passed. Nobody reads the work in between. Off: a job starts once you mark those before it done',
+  'jobs.chain.noCheck':
+    'The repository has no check commands, so no job can go on from a check',
+  'jobs.chain.noCheckOpen': 'Set up check commands',
+  'jobs.chain.noWorktree':
+    'It has no worktree, so it cannot go on from a check: it waits until the jobs before it are done',
+  // {names}: the jobs it waits on
+  'jobs.chain.afterCheck': 'Starts once these pass their check: {names}',
+  'jobs.chain.afterDone': 'Starts once these are done: {names}',
+  'jobs.chain.checked': 'Its work is checked once its agent is done',
+  // {count} jobs approved in one go; risky: those with a mode that loosens
+  // permissions or with check commands
+  'jobs.chain.approve_one': 'Approve {count} job',
+  'jobs.chain.approve_other': 'Approve {count} jobs',
+  'jobs.chain.risky_one': '{count} with looser permissions or check commands',
+  'jobs.chain.risky_other': '{count} with looser permissions or check commands',
+  'jobs.chain.blocked':
+    'Some jobs cannot be approved yet: see the reason on each. The chain is approved all at once',
+  'jobs.chain.tooMany': 'At most {most} jobs are approved at once',
+  'jobs.chain.allApproved': 'Every job here is approved or has started',
+  'jobs.chain.none': 'No job of this chain is left to do',
+  'jobs.chain.onMachine': 'Their agents start on {machine}',
+  // {sha}: a commit; {title}: the job whose work it is
+  'jobs.chain.startedFrom': 'Started from {sha}, the work of {title}',
+  // A job the others wait on whose work was not found good
+  'jobs.chain.let': 'Let the next jobs go on',
+  'jobs.chain.letWhy_one':
+    '{count} job waits for you: it does not go on from work whose check did not pass',
+  'jobs.chain.letWhy_other':
+    '{count} jobs wait for you: they do not go on from work whose check did not pass',
+  'jobs.chain.letTitle': 'Let the next jobs go on?',
+  'jobs.chain.letText':
+    'This marks the job done, though no check passed. These jobs go on from its branch as it is now, each once it is approved and waits for nothing else:',
+  'jobs.wait.done': 'Waits until {title} is done',
+  'jobs.wait.failed': '{title} failed or was abandoned: decide what comes next',
+  'jobs.wait.check': 'Waits for the check of {title}',
+  'jobs.wait.check_failed':
+    'The check of {title} did not pass: read its work, then let the next jobs go on',
+  'jobs.wait.user': 'Nobody checked {title}: let the next jobs go on yourself',
+  'jobs.wait.merge':
+    'Waits for you to merge {title}: no single commit holds all the work it goes on from',
+  'jobs.wait.removed': 'a job removed since',
+  'jobs.card.checkPassed': 'Check passed',
+  'jobs.card.checkFailed': 'Check did not pass',
+  'jobs.card.checkStopped': 'Check stopped',
+  'jobs.run.baseMissing':
+    'Termote stopped: the commit it goes on from is no longer in the repository',
+  'jobs.run.branchExists':
+    'Termote stopped: a branch with its name exists already. Remove or rename that branch, or give the job another one, then try again',
+  'jobs.run.baseOther':
+    'Termote stopped: its worktree did not start at the commit of the job before. Look at the branch it made, then try again',
 }

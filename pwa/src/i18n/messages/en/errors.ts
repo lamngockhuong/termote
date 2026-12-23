@@ -313,6 +313,12 @@ export default {
     'A setup, teardown or check is still running in this worktree',
   'errors.check_missing':
     'The repository has no check command any more, or it changed',
+  'errors.chain_no_check':
+    'A job it waits on is not checked: turn on its check first',
+  'errors.chain_head_unread':
+    'The next jobs cannot go on from its branch: its worktree has to be there, on that branch, with nothing left to commit',
+  'errors.runs_refused':
+    'No job was approved: at least one of them cannot be as it is now',
   'errors.job_checking':
     'Termote is running the check of this job: wait for it to end',
   'errors.client_too_old':

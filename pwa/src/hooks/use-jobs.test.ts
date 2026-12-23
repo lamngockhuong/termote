@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   revokeGrant: vi.fn(),
   jobCI: vi.fn(),
   jobRunAction: vi.fn(),
+  approveJobRuns: vi.fn(),
   confirmFinishEnv: vi.fn(),
   dismissFinishEnv: vi.fn(),
   getWorktreeSetup: vi.fn(),
@@ -37,6 +38,7 @@ vi.mock('./use-mux-api', async (orig) => ({
   revokeGrant: (id: string, g: string) => api.revokeGrant(id, g),
   jobCI: (id: string, a: string) => api.jobCI(id, a),
   jobRunAction: (...a: unknown[]) => api.jobRunAction(...a),
+  approveJobRuns: (...a: unknown[]) => api.approveJobRuns(...a),
   confirmFinishEnv: (
     id: string,
     u: string,
@@ -61,6 +63,7 @@ import { setCurrentMachineForTest } from '../utils/api-base'
 import {
   addJob,
   answerQuestion,
+  approveRuns,
   changeJob,
   confirmJobEnv,
   dismissJobEnv,
@@ -74,6 +77,8 @@ import {
   revokeJobGrant,
   runJob,
   runJobCI,
+  setChainAfterCheck,
+  setJobAfterCheck,
   setJobCheck,
   useCurrentJob,
   useJobs,
@@ -272,6 +277,106 @@ describe('useJobs', () => {
       run: { kind: 'codex', branch: 'x', check: true },
       updated: 'a-1',
     })
+  })
+
+  it('keeps going on from checked jobs as the check changes, and names the jobs waited on in an approval', async () => {
+    api.updateJob.mockResolvedValue(job('a'))
+    api.jobRunAction.mockResolvedValue(job('a'))
+    const run = { kind: 'claude', worktree: { branch: 'x' }, afterCheck: true }
+    await act(() => setJobCheck(job('a'), run, true).then(() => {}))
+    expect(api.updateJob).toHaveBeenLastCalledWith('a', {
+      run: { kind: 'claude', branch: 'x', check: true, afterCheck: true },
+      updated: 'a-1',
+    })
+    await act(() =>
+      setJobAfterCheck(job('a'), run, false, false).then(() => {}),
+    )
+    expect(api.updateJob).toHaveBeenLastCalledWith('a', {
+      run: { kind: 'claude', branch: 'x' },
+      updated: 'a-1',
+    })
+    const runView = { approved: false, digest: 'd', checkSum: 's' }
+    const a = job('a', { run, runView, after: ['b'] })
+    await act(() => runJob(a, 'approve').then(() => {}))
+    expect(api.jobRunAction).toHaveBeenLastCalledWith(
+      ...['a', 'approve', 'a-1', 'd', undefined, ['b']],
+    )
+    const both = job('a', { run: { ...run, check: true }, runView })
+    await act(() => runJob(both, 'approve').then(() => {}))
+    expect(api.jobRunAction).toHaveBeenLastCalledWith(
+      ...['a', 'approve', 'a-1', 'd', 's', []],
+    )
+  })
+
+  it('has a whole chain go on once checked, changing only what differs, then reads it again', async () => {
+    const worktree = { branch: 'x' }
+    const held = [
+      job('a', { run: { kind: 'claude', worktree } }),
+      job('b', { run: { kind: 'claude', worktree }, after: ['a'] }),
+      job('c', {
+        run: { kind: 'claude', worktree, check: true, afterCheck: true },
+        after: ['b'],
+      }),
+      job('d'),
+    ]
+    api.fetchJobs.mockResolvedValue(list(held))
+    renderHook(() => useJobs())
+    await act(() => reloadJobs())
+    api.fetchJobs.mockClear()
+    api.updateJob.mockImplementation(async (id: string) =>
+      held.find((j) => j.id === id),
+    )
+    const ids = ['a', 'b', 'c', 'd', 'gone']
+    await act(() => setChainAfterCheck(ids, true))
+    const sent = () =>
+      api.updateJob.mock.calls.map(([id, c]) => [
+        id,
+        !!c.run.check,
+        !!c.run.afterCheck,
+      ])
+    // The first of the chain waits on none: only checked
+    expect(sent()).toEqual([
+      ['a', true, false],
+      ['b', true, true],
+    ])
+    expect(api.fetchJobs).toHaveBeenCalledTimes(1)
+    api.updateJob.mockClear()
+    // Off: they wait until done again, the check stays
+    await act(() => setChainAfterCheck(ids, false))
+    expect(sent()).toEqual([['c', true, false]])
+    // A refusal stops there, the jobs read again all the same
+    api.updateJob.mockClear()
+    api.fetchJobs.mockClear()
+    const err = new Error('offline')
+    api.updateJob.mockRejectedValue(err)
+    await act(() => expect(setChainAfterCheck(ids, true)).rejects.toBe(err))
+    expect(api.updateJob).toHaveBeenCalledTimes(1)
+    expect(api.fetchJobs).toHaveBeenCalledTimes(1)
+  })
+
+  it('approves several runs at once, and reads the jobs again after a refusal or no answer', async () => {
+    const { RequestError } = await import('./use-mux-api')
+    api.fetchJobs.mockResolvedValue(list([job('a'), job('b')]))
+    const { result } = renderHook(() => useJobs())
+    await act(() => reloadJobs())
+    const jobs = [job('a'), job('b')]
+    api.approveJobRuns.mockResolvedValueOnce([
+      job('a', { updated: 'a-2' }),
+      job('b', { updated: 'b-2' }),
+    ])
+    await act(() => approveRuns(jobs))
+    expect(api.approveJobRuns).toHaveBeenCalledWith(jobs)
+    expect(result.current.jobs.map((j) => j.updated)).toEqual(['a-2', 'b-2'])
+    for (const [err, reads] of [
+      [new RequestError(409, 'runs_refused', 'x'), 1],
+      [new Error('timeout'), 1],
+      [new RequestError(403, 'run_user_only', 'x'), 0],
+    ] as const) {
+      api.fetchJobs.mockClear()
+      api.approveJobRuns.mockRejectedValueOnce(err)
+      await act(() => expect(approveRuns(jobs)).rejects.toBe(err))
+      expect(api.fetchJobs).toHaveBeenCalledTimes(reads)
+    }
   })
 
   it('reads the jobs again when a run action got no answer, not when refused', async () => {

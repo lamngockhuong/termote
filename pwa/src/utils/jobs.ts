@@ -125,6 +125,72 @@ export function jobUnlocks(job: Job, jobs: readonly Job[]): Job[] {
   return jobsNeeding(job, jobs).filter((j) => !jobFinished(j.state))
 }
 
+// The unfinished jobs joined to id by what they wait on, however far and both
+// ways, in the order they run: each after those it waits on, else as they
+// come. Empty when id is finished or gone.
+export function chainOf(jobs: readonly Job[], id: string): Job[] {
+  const open = new Map(
+    jobs.filter((j) => !jobFinished(j.state)).map((j) => [j.id, j]),
+  )
+  const before = (j: Job) => (j.after ?? []).filter((a) => open.has(a))
+  const joined = new Set<string>()
+  const stack = open.has(id) ? [id] : []
+  while (stack.length > 0) {
+    const cur = stack.pop() as string
+    if (joined.has(cur)) continue
+    joined.add(cur)
+    stack.push(...before(open.get(cur) as Job))
+    for (const j of open.values()) if (j.after?.includes(cur)) stack.push(j.id)
+  }
+  let left = [...open.values()].filter((j) => joined.has(j.id))
+  const chain: Job[] = []
+  const placed = new Set<string>()
+  while (left.length > 0) {
+    // A cycle, which only a machine's broken ledger holds, goes as it comes
+    const next =
+      left.find((j) => before(j).every((a) => placed.has(a))) ?? left[0]
+    chain.push(next)
+    placed.add(next.id)
+    left = left.filter((j) => j !== next)
+  }
+  return chain
+}
+
+// job's run may still be proposed, changed or approved: no agent has it yet
+export function runOpen(job: Job): boolean {
+  return job.state === 'todo' && !job.agent && !job.dispatch?.lease
+}
+
+// job's run waits for the user's approval, and the server would take it
+export function runApprovable(job: Job): boolean {
+  const v = job.runView
+  return (
+    !!job.run && runOpen(job) && !v?.approved && !v?.unsupported && !v?.blocked
+  )
+}
+
+// The chain of id when there is something in it to approve: two jobs at
+// least, one of them with a run not approved yet; else none
+export function chainToApprove(jobs: readonly Job[], id: string): Job[] {
+  const chain = chainOf(jobs, id)
+  return chain.length > 1 &&
+    chain.some((j) => runOpen(j) && j.run && !j.runView?.approved)
+    ? chain
+    : []
+}
+
+// The jobs that would go on from job's work but wait for the user to let
+// them: its check did not pass, or nobody checked it
+export function jobsHeldBy(job: Job, jobs: readonly Job[]): Job[] {
+  return jobs.filter((j) =>
+    j.autoWaits?.some(
+      (w) =>
+        w.job === job.id &&
+        (w.reason === 'check_failed' || w.reason === 'user'),
+    ),
+  )
+}
+
 // What the jobs ids name are called, for a list in words: a job's title,
 // hiddenLabel for one of a hidden workspace (its title may name the
 // project), the bare id of one no longer in jobs
