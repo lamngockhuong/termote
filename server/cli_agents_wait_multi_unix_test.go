@@ -122,6 +122,15 @@ func TestWaitMultiUnknown(t *testing.T) {
 	}
 }
 
+// A disabled machine ends its part at once, naming how to enable it.
+func TestWaitMultiDisabled(t *testing.T) {
+	tc, s, _ := multiCLI(t, "idle", "working")
+	s.set("GET /api/machines/"+multiMachine+"/mux/snapshot", answer(502, `{"error":"the machine is disabled","code":"machine_disabled"}`))
+	if code, out := multiRun(t, tc, "Box::%1@5"); code != 1 || !strings.Contains(out, "termote machine enable "+multiMachine) {
+		t.Errorf("exit %d: %s", code, out)
+	}
+}
+
 func TestWaitMultiUsage(t *testing.T) {
 	tc, _, _ := multiCLI(t, "idle", "idle")
 	for _, args := range [][]string{{"Box::"}, {"::%1"}, {"%1", "Box::%1", "--after", "5"}, {"--job", "Box::"}} {
@@ -158,6 +167,11 @@ func TestWaitMultiMine(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "[Box] ") || !strings.Contains(out, "0000000000000001") || strings.Contains(out, "0000000000000002") ||
 		!strings.Contains(out, "next: termote agents wait --mine") {
 		t.Errorf("exit %d: %s", code, out)
+	}
+	// Disabled: said, and only this server is waited on.
+	s.set("GET /api/mux/machines", jsonAnswer(map[string]any{"machines": []MachineInfo{{ID: multiMachine, Label: "Box", Status: machineDisabled}}}))
+	if _, out := waitMine(t, tc); !strings.Contains(out, "machine Box is disabled") || strings.Contains(out, "[Box] ") {
+		t.Errorf("disabled: %s", out)
 	}
 }
 

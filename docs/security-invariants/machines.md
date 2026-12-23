@@ -114,7 +114,7 @@ Part of the [security invariants](README.md): other Termote servers reached over
   a caller nothing it could not get from TCP on loopback; through `wsl.exe` it runs as the WSL user,
   who owns that server
 - **Machines CLI** (`server/cli_machine.go`, `server/cli_machine_update.go`, `server/machine_store.go`, `server/machine_ssh_args.go`):
-  only `termote machine add|remove|import --herdr` change `machines.json` (config dir, 0600, temp file
+  only `termote machine add|remove|disable|enable|import --herdr` change `machines.json` (config dir, 0600, temp file
   renamed, at most 32, id 16 random hex); a record failing a check (alias
   `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`, printable label ≤ 64, remote paths absolute with no quote,
   backslash, dollar or backtick) fails the whole read. A remote path also holds no control character (C1
@@ -327,6 +327,12 @@ Part of the [security invariants](README.md): other Termote servers reached over
   finished is left out of `remoteOwned` only, the owner checks above still take it, and a new start
   clears it (`TestRemoteJobsRoute`, `TestJobListRemoteOwned`, `TestAgentsOnMachine`). A job finished on
   the machine by its own agent or the user there stays counted until the CLI here next reads it
+- **Disabled machine** (`server/cli_machine_disable.go`, `server/machine_link.go`): `disabled` in its record, set by
+  the CLI only (the desktop app runs it). The manager keeps no link for it: reload retires the one it had as for a
+  removed record (connections closed, master stopped, none registered since `isCurrent` is false), so no poll,
+  retry or proxied request reaches ssh; both routes answer 502 `machine_disabled`. It stays listed as
+  `{id, label, status: "disabled"}`, and its jobs and open asks stay, unlike a removed machine's
+  (`TestMachineDisabledServer`, `TestMachineDisableEnableCLI`)
 - **Machines list** (`server/machine_routes.go`): `GET /api/mux/machines` (same-site read, every role)
   → `{machines: [{id, label, status, version?, groups?}]}`, `version` an online machine's Termote release
   from its last connection's greeting (`versionRe` only; cleared when it goes offline, so a stale one never

@@ -170,11 +170,11 @@ func (c *cli) waitRead(fn func() error) error {
 // waitGivesUp: a read failed with err, *failures in a row before it. Alone,
 // or for this server, agentsWaitFailures in a row end the wait. A machine
 // that does not answer is offline after a while instead, its part still
-// polling; one removed ends its part.
+// polling; one removed or disabled ends its part.
 func (c *cli) waitGivesUp(err error, failures *int) bool {
 	if c.waitCtl != nil && c.machine.id != "" {
 		switch code := machineCallCode(err); {
-		case code == "machine_unknown":
+		case code == "machine_unknown", code == "machine_disabled":
 			return true
 		case code != "" || errors.Is(err, errAgentsMaybeSent):
 			*failures = 0
@@ -383,6 +383,7 @@ func (c *cli) agentsWaitMulti(args []string, kind waitKind) error {
 			add(base, "")
 		default:
 			add(agentsTarget{}, "")
+			var off []string // disabled, each named once
 			for _, r := range index {
 				if r.Owner != o.key || slices.ContainsFunc(targets, func(t agentsTarget) bool { return t.id == r.Machine }) {
 					continue
@@ -390,6 +391,13 @@ func (c *cli) agentsWaitMulti(args []string, kind waitKind) error {
 				t, err := targetOf(r.Machine)
 				if err != nil {
 					continue // removed since: its jobs went with it
+				}
+				if slices.ContainsFunc(machines, func(m MachineInfo) bool { return m.ID == t.id && m.Status == machineDisabled }) {
+					if !slices.Contains(off, t.id) {
+						off = append(off, t.id)
+						c.warnf("machine %s is disabled: your jobs there are not waited on", plainText(t.label))
+					}
+					continue
 				}
 				add(t, "")
 			}

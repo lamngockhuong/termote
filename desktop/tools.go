@@ -46,6 +46,11 @@ func (d *desktop) toolsAPI() *core.ToolsAPI {
 				})
 			})
 		},
+		EnableMachine: func(ctx context.Context, id string, on bool) (core.MachineEnabled, error) {
+			return held(d, core.OpMachines, func(t core.Target, _ *core.OpHold) (core.MachineEnabled, error) {
+				return d.machines.SetEnabled(ctx, t, id, on)
+			})
+		},
 		UserKey: func(ctx context.Context, create bool) (core.UserKey, error) {
 			return withTarget(d, func(t core.Target) (core.UserKey, error) {
 				return d.machines.UserKey(ctx, t, create, d.confirmer(ctx, nil))

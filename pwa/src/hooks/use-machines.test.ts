@@ -81,6 +81,20 @@ describe('useMachines', () => {
     expect(mockFetch).toHaveBeenCalledTimes(4)
   })
 
+  it('reads seldom while every machine is disabled', async () => {
+    mockFetch.mockResolvedValue([{ ...BOX, status: 'disabled' }])
+    renderHook(() => useMachines())
+    await act(async () => {})
+    await act(async () => {
+      vi.advanceTimersByTime(MACHINES_POLL)
+    })
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      vi.advanceTimersByTime(MACHINES_IDLE_POLL)
+    })
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+  })
+
   it('keeps the last list on a failure, and stops on an old server', async () => {
     mockFetch
       .mockResolvedValueOnce([BOX])

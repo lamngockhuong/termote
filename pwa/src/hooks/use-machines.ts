@@ -68,9 +68,9 @@ export function resetSavedMachinesForTest() {
 
 // The machines this server reaches (always this server's list, whatever
 // machine is open), read at once and then every MACHINES_POLL while the page
-// is visible; MACHINES_IDLE_POLL while there are none. A server without the
+// is visible; MACHINES_IDLE_POLL while there are none, or only disabled ones. A server without the
 // route (404) is not asked again. A failed read keeps the last list. Settings
-// of the desktop app adding or removing one (MACHINES_CHANGED) reads it at once.
+// of the desktop app adding, disabling or removing one (MACHINES_CHANGED) reads it at once.
 // Until the first read, the list kept by the page before (savedMachines).
 export function useMachines(): MachineInfo[] {
   const [machines, setMachines] = useState<MachineInfo[]>(savedMachines)
@@ -95,7 +95,9 @@ export function useMachines(): MachineInfo[] {
         reading = false
       }
       if (alive && !stopped) {
-        const busy = last.length > 0 || currentMachine() !== ''
+        // A disabled machine's status does not change on its own
+        const busy =
+          last.some((m) => m.status !== 'disabled') || currentMachine() !== ''
         timer = setTimeout(load, busy ? MACHINES_POLL : MACHINES_IDLE_POLL)
       }
     }

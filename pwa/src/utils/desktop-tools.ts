@@ -10,6 +10,7 @@ export const MACHINES_SCAN_PATH = '/desktop/machines/scan'
 export const MACHINES_CHECK_PATH = '/desktop/machines/check'
 export const MACHINES_ADD_PATH = '/desktop/machines/add'
 export const MACHINES_REMOVE_PATH = '/desktop/machines/remove'
+export const MACHINES_ENABLED_PATH = '/desktop/machines/enabled'
 export const USER_KEY_PATH = '/desktop/machines/user-key'
 export const MACHINE_HOSTS_PATH = '/desktop/machines/hosts'
 export const LOGS_PATH = '/desktop/logs'
@@ -217,6 +218,17 @@ export async function removeMachine(id: string): Promise<Change<boolean>> {
   return { kind: 'ok', value: r.d.keyKept === true }
 }
 
+// Disables machine id (Termote stops connecting to it, and keeps it in the
+// list), or enables it again; the value is whether it is enabled
+export async function setMachineEnabled(
+  id: string,
+  enabled: boolean,
+): Promise<Change<boolean>> {
+  const r = await desktopRequest(MACHINES_ENABLED_PATH, { id, enabled })
+  if (!r.ok) return r.e
+  return { kind: 'ok', value: r.d.enabled === true }
+}
+
 // The user's own public SSH key there; create makes one after the app asked
 // when there is none
 export async function fetchUserKey(create = false): Promise<Change<UserKey>> {
@@ -276,7 +288,7 @@ export async function changeSkill(
   return { kind: 'ok', value: readSkills(r.d) }
 }
 
-// Sent when this page added or removed a machine: the sidebar's list
+// Sent when this page added, disabled, enabled or removed a machine: the sidebar's list
 // (use-machines.ts) reads it again at once
 export const MACHINES_CHANGED = 'termote:machines-changed'
 

@@ -35,9 +35,11 @@ type machineDialer interface {
 	stop()
 }
 
-// Machine statuses beside machineStatus's: before the first connection.
+// Machine statuses beside machineStatus's: before the first connection, and
+// a machine the user disabled, which has no link.
 const (
 	machineConnecting = "connecting"
+	machineDisabled   = "disabled"
 )
 
 // machineBackoffMin and machineBackoffMax bound the wait after a failure
@@ -475,9 +477,12 @@ type machineManager struct {
 
 	mu    sync.Mutex
 	links map[string]*machineLink
-	order []string
-	done  chan struct{}
-	once  sync.Once
+	// disabled are the machines kept without a link: nothing connects to
+	// them, polls them or forwards to them.
+	disabled map[string]machineRecord
+	order    []string
+	done     chan struct{}
+	once     sync.Once
 }
 
 // machineJanitorEvery is how often idle masters are looked for.
@@ -496,8 +501,8 @@ func newMachineManager(storePath string, d machineDialer) *machineManager {
 	return mm
 }
 
-// reload reads the store again: a new machine gets a link, a removed one's
-// link is stopped, a changed one is replaced.
+// reload reads the store again: a new machine gets a link, a removed or
+// disabled one's link is stopped, a changed one is replaced.
 func (mm *machineManager) reload() error {
 	list := mm.fixed
 	if mm.storePath != "" {
@@ -518,9 +523,14 @@ func (mm *machineManager) reload() error {
 	// whose start asks isCurrent, under mm.mu).
 	var dropped, kept []*machineLink
 	mm.order = mm.order[:0]
+	mm.disabled = map[string]machineRecord{}
 	for _, rec := range list {
-		keep[rec.ID] = true
 		mm.order = append(mm.order, rec.ID)
+		if rec.Disabled {
+			mm.disabled[rec.ID] = rec
+			continue
+		}
+		keep[rec.ID] = true
 		if l, ok := mm.links[rec.ID]; ok && l.rec == rec {
 			kept = append(kept, l)
 			continue
@@ -557,7 +567,54 @@ func (mm *machineManager) isCurrent(rec machineRecord) bool {
 	return l != nil && l.rec == rec
 }
 
-// link is the machine with id, or nil.
+// machineEntry is a stored machine; link is nil for a disabled one.
+type machineEntry struct {
+	rec  machineRecord
+	link *machineLink
+}
+
+// entries is every machine, the disabled ones too, in the store's order.
+func (mm *machineManager) entries() []machineEntry {
+	if mm == nil {
+		return nil
+	}
+	mm.mu.Lock()
+	defer mm.mu.Unlock()
+	out := make([]machineEntry, 0, len(mm.order))
+	for _, id := range mm.order {
+		if l := mm.links[id]; l != nil {
+			out = append(out, machineEntry{l.rec, l})
+		} else {
+			out = append(out, machineEntry{rec: mm.disabled[id]})
+		}
+	}
+	return out
+}
+
+// label is the label of the machine with id, disabled or not.
+func (mm *machineManager) label(id string) (string, bool) {
+	if mm == nil {
+		return "", false
+	}
+	mm.mu.Lock()
+	defer mm.mu.Unlock()
+	if l := mm.links[id]; l != nil {
+		return l.rec.Label, true
+	}
+	rec, ok := mm.disabled[id]
+	return rec.Label, ok
+}
+
+// noLink is why link gave nil for id: the machine is disabled, or not
+// there.
+func (mm *machineManager) noLink(id string) *codedError {
+	if _, ok := mm.label(id); ok {
+		return errMachineDisabled
+	}
+	return errMachineUnknown
+}
+
+// link is the machine with id, or nil: none, or a disabled one (noLink).
 func (mm *machineManager) link(id string) *machineLink {
 	if mm == nil {
 		return nil
@@ -567,16 +624,14 @@ func (mm *machineManager) link(id string) *machineLink {
 	return mm.links[id]
 }
 
-// all is every machine, in the store's order.
+// all is every machine this server connects to (not a disabled one), in
+// the store's order.
 func (mm *machineManager) all() []*machineLink {
-	if mm == nil {
-		return nil
-	}
-	mm.mu.Lock()
-	defer mm.mu.Unlock()
-	out := make([]*machineLink, 0, len(mm.order))
-	for _, id := range mm.order {
-		out = append(out, mm.links[id])
+	var out []*machineLink
+	for _, e := range mm.entries() {
+		if e.link != nil {
+			out = append(out, e.link)
+		}
 	}
 	return out
 }

@@ -1039,6 +1039,12 @@ export default {
     'Các máy khác mà Termote này kết nối qua SSH, hiện ở thanh bên. Thêm máy sẽ dùng chính lệnh ssh của bạn (theo ~/.ssh/config, kể cả jump host); ứng dụng hỏi trước khi kết nối, cho bạn xem host key của máy, và hỏi lại trước khi cài bất cứ thứ gì lên đó.',
   'settings.machines.none': 'Chưa có máy nào.',
   'settings.machines.remove': 'Xóa',
+  'settings.machines.disable': 'Vô hiệu hóa',
+  'settings.machines.enable': 'Bật lại',
+  'settings.machines.disableNamed': 'Vô hiệu hóa {name}',
+  'settings.machines.enableNamed': 'Bật lại {name}',
+  'settings.machines.disabled':
+    'Đã vô hiệu hóa {name}: Termote không kết nối tới máy này nữa.',
   'settings.machines.retryOnline': '{name} đã trực tuyến trở lại.',
   'settings.machines.retryStill': 'Vẫn chưa kết nối được {name}: {status}.',
   'settings.machines.retryFailed': 'Không thử lại {name} được.',
@@ -1096,6 +1102,8 @@ export default {
   'settings.machines.error.not_found': 'Máy đó không còn trong danh sách.',
   'settings.machines.error.old':
     'Termote này quá cũ để thêm máy từ ứng dụng. Hãy cập nhật nó trước.',
+  'settings.machines.error.oldDisable':
+    'Termote này quá cũ để vô hiệu hóa một máy. Hãy cập nhật nó trước.',
   'settings.logs.title': 'Log',
   'settings.logs.intro':
     'Phần cuối log của Termote này. Log chỉ hiện trong ứng dụng, trừ khi bạn lưu ra file.',

@@ -677,10 +677,8 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	if webhook != nil {
 		// A message names a machine's pane by its label, a job by its title.
 		webhook.label = func(id string) string {
-			if l := agent.machines.link(id); l != nil {
-				return l.rec.Label
-			}
-			return ""
+			label, _ := agent.machines.label(id)
+			return label
 		}
 		webhook.jobTitle = func(id string) string {
 			if agent.jobs == nil {

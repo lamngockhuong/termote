@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"runtime"
+	"slices"
 	"sync"
 	"time"
 )
@@ -166,11 +167,27 @@ func (p *machinePoller) drop(id string) {
 	p.mu.Unlock()
 }
 
+// keepOnly drops the snapshot of every machine not in links.
+func (p *machinePoller) keepOnly(links []*machineLink) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for id := range p.last {
+		if !slices.ContainsFunc(links, func(l *machineLink) bool { return l.rec.ID == id }) {
+			delete(p.last, id)
+		}
+	}
+}
+
 // infos is every machine with its status, and for the machines list (list)
 // its release and its last snapshot cut down.
 func (p *machinePoller) infos(list bool) []MachineInfo {
 	out := []MachineInfo{}
-	for _, l := range p.mm.all() {
+	for _, e := range p.mm.entries() {
+		l := e.link
+		if l == nil {
+			out = append(out, MachineInfo{ID: e.rec.ID, Label: e.rec.Label, Status: machineDisabled})
+			continue
+		}
 		status, _ := l.state()
 		mi := MachineInfo{ID: l.rec.ID, Label: l.rec.Label, Status: status}
 		if list && status == "online" {
@@ -242,10 +259,14 @@ func registerMachineRoutes(mux *http.ServeMux, agent *agentAPI, poller *machineP
 			jsonErrorCode(w, "machines_unreadable", "the machines file cannot be read", http.StatusInternalServerError)
 			return
 		}
-		// The jobs and the open asks of a machine removed go with it.
+		if poller != nil {
+			poller.keepOnly(agent.machines.all())
+		}
+		// The jobs and the open asks of a machine removed go with it; a
+		// disabled one's stay.
 		keep := map[string]bool{}
-		for _, l := range agent.machines.all() {
-			keep[l.rec.ID] = true
+		for _, e := range agent.machines.entries() {
+			keep[e.rec.ID] = true
 		}
 		if agent.jobs != nil {
 			if err := agent.jobs.forgetMachines(keep); err != nil {
@@ -269,7 +290,7 @@ func registerMachineRoutes(mux *http.ServeMux, agent *agentAPI, poller *machineP
 			l = agent.machines.link(in.ID)
 		}
 		if l == nil {
-			writeCoded(w, errMachineUnknown)
+			writeCoded(w, agent.machines.noLink(in.ID))
 			return
 		}
 		// The poller reads its snapshot at its next round, as for a listing:

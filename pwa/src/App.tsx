@@ -454,6 +454,14 @@ export default function App({
   // The machines this server reaches; the sidebar lists them above the tabs
   const machines = useMachines()
   const openMachine = machines.find((m) => m.id === currentMachine())
+  // A disabled machine is listed in Settings only, unless it is the one open
+  const listedMachines = useMemo(
+    () =>
+      machines.filter(
+        (m) => m.status !== 'disabled' || m.id === currentMachine(),
+      ),
+    [machines],
+  )
   // Desktop: one line per workspace, its tabs always in the header's bar
   const compactSidebar = !isMobile && settings.sidebarLayout === 'compact'
   // Desktop only: the command palette, app shortcuts and other windows
@@ -617,7 +625,7 @@ export default function App({
   const machinesSection = (
     <>
       <SidebarMachines
-        machines={machines}
+        machines={listedMachines}
         current={currentMachine()}
         onSelect={switchMachine}
         onOpenWindow={otherWindows ? openMachineWindow : undefined}
@@ -628,7 +636,10 @@ export default function App({
         }
         onRetry={readOnly ? undefined : retryMachineNow}
       />
-      <MachineListHeading machines={machines} current={currentMachine()} />
+      <MachineListHeading
+        machines={listedMachines}
+        current={currentMachine()}
+      />
     </>
   )
   // The Places, read once: a root found by a search or a file opened
@@ -2621,7 +2632,7 @@ export default function App({
         openHistory: () => searchPaneId && openHistory(searchPaneId),
         hasAgent: !!activeSession.hasAgent,
         devices: !!mux.caps.devices && !readOnly,
-        machines: ['', ...machines.map((m) => m.id)],
+        machines: ['', ...listedMachines.map((m) => m.id)],
         machine: currentMachine(),
         switchMachine,
         canFullscreen,
@@ -2705,7 +2716,7 @@ export default function App({
       activeSession.hasAgent,
       mux.caps.devices,
       canFullscreen,
-      machines,
+      listedMachines,
       previousTab,
       nextTab,
       previousPane,

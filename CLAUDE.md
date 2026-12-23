@@ -186,7 +186,7 @@ logs [service]       View logs (server, client: the devices' UI debug log, serve
                      clean [--json]: empties them); --lines, --max-bytes read each log's end
 link / unlink        Create or remove the 'termote' command in ~/.local/bin
 machine <cmd>        Machines reached over SSH: add <alias> [--label --print-key --remote-exe --no-check --yes], list, remove [--yes |
-                     --keep-remote-key], status [--json], update <id|label> [--version --yes] (its own termote update over your
+                     --keep-remote-key], disable|enable <id|label> (kept, not connected to, server/cli_machine_disable.go), status [--json], update <id|label> [--version --yes] (its own termote update over your
                      ssh, server/cli_machine_update.go), import --herdr, user-key [--create] [--json] (the user's own public key),
                      ssh-hosts [--json] (the Host names of ~/.ssh/config not added yet, server/cli_machine_ssh_hosts.go);
                      without a terminal (the desktop app): add --scan-host-key --json, then --host-key=<fp> [--dry-run --json]

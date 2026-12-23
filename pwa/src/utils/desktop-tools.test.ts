@@ -15,6 +15,7 @@ import {
   MACHINES_ADD_PATH,
   MACHINES_CHANGED,
   MACHINES_CHECK_PATH,
+  MACHINES_ENABLED_PATH,
   MACHINES_PATH,
   MACHINES_REMOVE_PATH,
   MACHINES_SCAN_PATH,
@@ -26,6 +27,7 @@ import {
   removeMachine,
   SKILLS_PATH,
   scanMachine,
+  setMachineEnabled,
   USER_KEY_PATH,
 } from './desktop-tools'
 
@@ -200,6 +202,25 @@ describe('machines', () => {
     expect(await removeMachine('m1')).toEqual({ kind: 'cancelled' })
     answer({ error: 'x', code: 'not_found' }, 404)
     expect((await removeMachine('m1')).kind).toBe('refused')
+  })
+
+  it('disables a machine and enables it again', async () => {
+    answer({ enabled: false })
+    expect(await setMachineEnabled('m1', false)).toEqual({
+      kind: 'ok',
+      value: false,
+    })
+    expect(sent()).toEqual({
+      path: MACHINES_ENABLED_PATH,
+      body: { id: 'm1', enabled: false },
+    })
+    answer({ enabled: true })
+    expect(await setMachineEnabled('m1', true)).toEqual({
+      kind: 'ok',
+      value: true,
+    })
+    answer({ error: 'x', code: 'old' }, 426)
+    expect((await setMachineEnabled('m1', true)).kind).toBe('refused')
   })
 
   it('reads the user key with GET, makes one with POST', async () => {

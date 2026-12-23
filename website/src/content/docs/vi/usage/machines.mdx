@@ -133,7 +133,7 @@ dụng trên đúng máy đó.
 ## Trạng thái
 
 ```bash
-termote machine list                    # id, nhãn, alias, ngày thêm
+termote machine list                    # id, nhãn, alias, ngày thêm, đang bật hay đã vô hiệu hóa
 termote machine status                  # trạng thái server đang thấy: online, offline, ...
 ```
 
@@ -144,6 +144,7 @@ termote machine status                  # trạng thái server đang thấy: onl
 | Ngoại tuyến | Không nối SSH được, hoặc máy đó không chạy server Termote | Kiểm tra máy có đang bật không, và chạy `termote start` trên đó |
 | Khóa bị từ chối | Khóa của Termote chưa được cài trên máy đó | `termote machine remove` rồi `add` lại |
 | Host key đã đổi | Host key của máy khác với key đã lưu | Nếu bạn biết lý do, `remove`, xóa key cũ trong `known_hosts` của bạn (`ssh-keygen -R <host>`), rồi `add` lại |
+| Đã vô hiệu hóa | Bạn đã [vô hiệu hóa máy](#vô-hiệu-hóa-một-máy) | `termote machine enable` |
 | Khác phiên bản Termote | Hai Termote dùng hai phiên bản API khác nhau | Cập nhật cả hai lên cùng một bản ([`termote machine update`](#cập-nhật-một-máy)) |
 
 Sau mỗi lần lỗi, server chờ rồi mới thử lại (5 giây, mỗi lần gấp đôi, tối đa 5 phút);
@@ -177,6 +178,20 @@ bản mới nhất sẽ có biểu tượng cập nhật bên cạnh; bấm vào
 Một máy được cập nhật lên bản mới hơn Termote trên máy tính này có thể dùng phiên bản API khác (**Khác
 phiên bản Termote**): cả `termote machine update` lẫn Cài đặt đều cảnh báo trường hợp này. Hãy cập nhật
 luôn máy tính này (`termote update`).
+
+## Vô hiệu hóa một máy
+
+```bash
+termote machine disable pi              # theo nhãn hoặc id
+termote machine enable pi
+```
+
+Máy nào tạm thời chưa cần thì cứ để trong danh sách mà không tốn tài nguyên: sau khi vô hiệu hóa, Termote này
+đóng kết nối SSH, không hỏi trạng thái máy đó nữa, ẩn nó khỏi sidebar và không còn thông báo từ các agent ở đó.
+Khóa, host key và các job vẫn được giữ, nên khi bật lại bạn không phải thiết lập gì thêm. Mỗi máy được vô hiệu hóa
+riêng; ứng dụng desktop có nút **Vô hiệu hóa** và **Bật lại** cạnh từng máy trong **Cài đặt > Máy**.
+
+Trên máy đó không có gì dừng lại: các agent vẫn chạy, Automation cũng vậy.
 
 ## Gỡ máy
 

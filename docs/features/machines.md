@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # Machines
@@ -18,16 +18,16 @@ sees its host name, user or key.
 
 ## Where it is reached
 
-| Entry point                                                                       | Who                                 | Note                                                                                                                                                                                           |
-| --------------------------------------------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `termote machine add/list/remove/status/update/import --herdr/user-key/ssh-hosts` | The machine's owner                 | `server/cli_machine.go#cli.cmdMachine`                                                                                                                                                         |
-| `termote bridge`                                                                  | Termote's key on the other computer | The SSH forced command; never typed by hand (`server/cli_bridge.go#cli.cmdBridge`)                                                                                                             |
-| `GET /api/mux/machines`                                                           | Any signed-in client                | Machines with status and agents (`server/machine_routes.go#registerMachineRoutes`)                                                                                                             |
-| `POST /api/mux/machines/reload`                                                   | The CLI over the local socket       | Reads `machines.json` again (`server/machine_routes.go#registerMachineRoutes`)                                                                                                                 |
-| `/api/machines/{id}/mux/*`                                                        | The PWA with a machine open         | Only the routes in the allowlist `machineRouteRe` are forwarded to that machine's `/api/mux/*` (`server/machine_proxy.go#machineRouteRe`)                                                      |
-| Sidebar **Machines**, `?machine=<id>`                                             | Any signed-in client                | Status dot, busy agents, switch (`pwa/src/components/sidebar-machines.tsx#SidebarMachines`, `pwa/src/utils/api-base.ts#machineURL`)                                                            |
-| Settings > Machines (desktop app)                                                 | Desktop app user                    | See [desktop-app.md](desktop-app.md)                                                                                                                                                           |
-| Snapshot poll                                                                     | Nobody                              | Every 5 s (15 s on Windows) while a client listed machines in the last 60 s, or Web Push needs it (`server/machine_routes.go#machinePollEvery`, `#machineListActive`, `#machinePoller.active`) |
+| Entry point                                                                                      | Who                                 | Note                                                                                                                                                                                           |
+| ------------------------------------------------------------------------------------------------ | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `termote machine add/list/remove/disable/enable/status/update/import --herdr/user-key/ssh-hosts` | The machine's owner                 | `server/cli_machine.go#cli.cmdMachine`                                                                                                                                                         |
+| `termote bridge`                                                                                 | Termote's key on the other computer | The SSH forced command; never typed by hand (`server/cli_bridge.go#cli.cmdBridge`)                                                                                                             |
+| `GET /api/mux/machines`                                                                          | Any signed-in client                | Machines with status and agents (`server/machine_routes.go#registerMachineRoutes`)                                                                                                             |
+| `POST /api/mux/machines/reload`                                                                  | The CLI over the local socket       | Reads `machines.json` again (`server/machine_routes.go#registerMachineRoutes`)                                                                                                                 |
+| `/api/machines/{id}/mux/*`                                                                       | The PWA with a machine open         | Only the routes in the allowlist `machineRouteRe` are forwarded to that machine's `/api/mux/*` (`server/machine_proxy.go#machineRouteRe`)                                                      |
+| Sidebar **Machines**, `?machine=<id>`                                                            | Any signed-in client                | Status dot, busy agents, switch (`pwa/src/components/sidebar-machines.tsx#SidebarMachines`, `pwa/src/utils/api-base.ts#machineURL`)                                                            |
+| Settings > Machines (desktop app)                                                                | Desktop app user                    | See [desktop-app.md](desktop-app.md)                                                                                                                                                           |
+| Snapshot poll                                                                                    | Nobody                              | Every 5 s (15 s on Windows) while a client listed machines in the last 60 s, or Web Push needs it (`server/machine_routes.go#machinePollEvery`, `#machineListActive`, `#machinePoller.active`) |
 
 ## Behaviour
 
@@ -125,6 +125,7 @@ Used by the desktop app and by scripts that want to see every question first
 | `hostkey`      | The host key is not the saved one                                                                                                      | `server/machine_conn.go#machineStatus`                                         |
 | `incompatible` | Different API versions, or no bridge greeting: a key without the forced command, a Termote too old to bridge, or a first line too long | `server/machine_conn.go#machineStatus`, `#classifySSHError`, `#dialMachineSSH` |
 | `offline`      | Anything else, no Termote server running there included                                                                                | `server/machine_conn.go#machineStatus`                                         |
+| `disabled`     | The user disabled it: never tried                                                                                                      | `server/machine_link.go#machineDisabled`                                       |
 
 After a failure the next try waits 5 seconds, doubling up to 5 minutes; requests meanwhile fail at
 once (`server/machine_link.go#machineBackoffMin`, `#machineLink.failLogged`). A change of status is
@@ -148,6 +149,12 @@ stops its replacement's (`server/machine_link.go#machineLink.retry`,
 
 - `machine list [--json]` prints the saved records (id, label, alias, added)
   (`server/cli_machine.go#cli.machineList`).
+- `machine disable <id|label>` keeps the record, marked `disabled`, and reloads the server, which closes the
+  connections to it and stops polling it; `machine enable` undoes it
+  (`server/cli_machine_disable.go#cli.machineSetDisabled`, `server/machine_link.go#machineManager.reload`). Its jobs
+  and asks stay. The sidebar leaves it out unless it is the one open; Settings > Machines lists it with **Enable**,
+  which also tries it at once (`pwa/src/components/machines-section.tsx#MachinesSection`). `wait --mine` warns and
+  leaves its jobs out. `machine update` still reaches it, over the user's own ssh.
 - `machine status [--json]` prints what the running server sees
   (`server/cli_machine.go#cli.machineStatusCmd`).
 - `machine remove <id|label>` forgets the record, reloads the server, asks whether to remove
@@ -180,7 +187,7 @@ machine is now newer than this Termote or on another API version
 
 ## States
 
-N/A as a diagram: a machine record has no lifecycle beyond saved or removed; the link status above
+N/A as a diagram: a machine record is enabled or disabled until it is removed; the link status above
 changes on each connection attempt (`server/machine_link.go#machineLink.failLogged`,
 `#machineLink.succeed`).
 
@@ -188,7 +195,7 @@ changes on each connection attempt (`server/machine_link.go#machineLink.failLogg
 
 | Role                       | May                                                                                                                                                                                             | May not                                                                                                                               |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| The CLI (server's OS user) | Add, remove, update, reload machines                                                                                                                                                            | N/A                                                                                                                                   |
+| The CLI (server's OS user) | Add, remove, disable, enable, update, reload machines                                                                                                                                           | N/A                                                                                                                                   |
 | Full client in the PWA     | List machines, open one and act there with a full role; signed in with the password or as a paired device, also approve runs, save schedules and triggers, set Automation and give grants there | Add or remove a machine (`server/machine_routes.go#registerMachineRoutes`)                                                            |
 | View-only device           | List machines, open one with a view role there                                                                                                                                                  | Any write on the machine (`server/machine_proxy.go#registerMachineProxy`)                                                             |
 | Another Termote (bridge)   | What its forwarded role allows here                                                                                                                                                             | Sign-in, pairing, sign-ins, push, alerts and settings proposals: 403 `machine_forbidden` (`server/bridge_socket.go#machineForbidden`) |
@@ -210,7 +217,7 @@ changes on each connection attempt (`server/machine_link.go#machineLink.failLogg
 ## Data touched
 
 - `~/.config/termote/machines.json`, written atomically with mode 0600: id, label, alias, remote
-  exe, socket dir, remote OS, added at (`server/cli_machine.go#cli.machinesFile`,
+  exe, socket dir, remote OS, added at, disabled (`server/cli_machine.go#cli.machinesFile`,
   `server/machine_store.go#machineRecord.ID`, `#writePrivateFile`).
 - `~/.config/termote/ssh/id_ed25519` and Termote's own `known_hosts`
   (`server/cli_machine.go#cli.machineSSHPaths`).

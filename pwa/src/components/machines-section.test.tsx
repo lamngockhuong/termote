@@ -15,6 +15,7 @@ const mock = vi.hoisted(() => ({
   check: vi.fn<(cancel?: boolean) => Promise<Change<MachineCheck>>>(),
   add: vi.fn<(l: string) => Promise<Change<string>>>(),
   remove: vi.fn<(id: string) => Promise<Change<boolean>>>(),
+  enable: vi.fn<(id: string, on: boolean) => Promise<Change<boolean>>>(),
   key: vi.fn<(create?: boolean) => Promise<Change<UserKey>>>(),
   hosts: vi.fn<() => Promise<Read<string[]>>>(),
   changed: vi.fn(),
@@ -27,6 +28,7 @@ vi.mock('../utils/desktop-tools', async (importOriginal) => ({
   checkMachine: (c?: boolean) => mock.check(c),
   addMachine: (l: string) => mock.add(l),
   removeMachine: (id: string) => mock.remove(id),
+  setMachineEnabled: (id: string, on: boolean) => mock.enable(id, on),
   fetchUserKey: (c?: boolean) => mock.key(c),
   fetchMachineHosts: () => mock.hosts(),
   machinesChanged: () => mock.changed(),
@@ -113,6 +115,54 @@ describe('authorizeCommand', () => {
 })
 
 describe('MachinesSection', () => {
+  const two = (box: string) =>
+    listing({
+      machines: [
+        { id: 'm1', label: 'Pi', status: 'online' },
+        { id: 'm2', label: 'Box', status: box },
+      ],
+    })
+
+  it('disables one machine, which then offers Enable and no Retry', async () => {
+    mock.list.mockResolvedValueOnce(two('offline'))
+    mock.list.mockResolvedValue(two('disabled'))
+    mock.enable.mockResolvedValue({ kind: 'ok', value: false })
+    render(<MachinesSection />)
+    await screen.findByText('Box')
+    await click('Disable Box')
+    expect(mock.enable).toHaveBeenCalledWith('m2', false)
+    expect(mock.changed).toHaveBeenCalled()
+    expect(screen.getByRole('status').textContent).toContain('Box disabled')
+    expect(screen.getByText('Disabled')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Enable Box' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Disable Pi' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Try connecting/ })).toBeNull()
+    expect(retry).not.toHaveBeenCalled()
+  })
+
+  it('enables a machine and tries it at once', async () => {
+    mock.list.mockResolvedValueOnce(two('disabled'))
+    mock.list.mockResolvedValue(two('online'))
+    mock.enable.mockResolvedValue({ kind: 'ok', value: true })
+    retry.mockResolvedValue('online')
+    render(<MachinesSection />)
+    await screen.findByText('Box')
+    await click('Enable Box')
+    expect(mock.enable).toHaveBeenCalledWith('m2', true)
+    await waitFor(() => expect(retry).toHaveBeenCalledWith('m2'))
+    expect(await screen.findByText('Box is online again.')).toBeTruthy()
+  })
+
+  it('says a Termote is too old to disable a machine', async () => {
+    mock.enable.mockResolvedValue({ kind: 'refused', code: 'old', message: '' })
+    render(<MachinesSection />)
+    await screen.findByText('Pi')
+    await click('Disable Pi')
+    expect(screen.getByRole('alert').textContent).toContain(
+      'too old to disable',
+    )
+  })
+
   it('shows nothing until read, then a refusal', async () => {
     let done: (r: Read<MachineListing>) => void = () => {}
     mock.list.mockReturnValue(new Promise((r) => (done = r)))

@@ -55,6 +55,19 @@ describe('SidebarMachines', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
+  it('says how to enable the open machine once disabled, without Retry', () => {
+    render(
+      <SidebarMachines
+        machines={[{ id: BOX.id, label: 'Box', status: 'disabled' }]}
+        current={BOX.id}
+        onSelect={vi.fn()}
+        onRetry={vi.fn()}
+      />,
+    )
+    expect(screen.getByText(/termote machine enable/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Try connecting/ })).toBeNull()
+  })
+
   it('lists this machine first, then each with its status and busy agents', () => {
     const onSelect = vi.fn()
     render(

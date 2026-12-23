@@ -144,6 +144,8 @@ func TestCLIContract(t *testing.T) {
 		MachineQuestion{Flag: "allow-key"}.arg(), MachineQuestion{Flag: "allow-update", Value: "2.0.0"}.arg()})
 	check([]string{"machine", "remove", "0123456789abcdef", "--yes"})
 	check([]string{"machine", "remove", "0123456789abcdef", "--keep-remote-key"})
+	check([]string{"machine", "disable", "0123456789abcdef"})
+	check([]string{"machine", "enable", "0123456789abcdef"})
 	check([]string{"machine", "user-key", "--json", "--create"})
 	check([]string{"logs", "server", "--lines=200", "--max-bytes=1"})
 	check([]string{"logs", "clean", "--json"})

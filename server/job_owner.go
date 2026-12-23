@@ -66,11 +66,11 @@ func ownersIn(snap Snapshot, j job) []jobOwner {
 func (a *agentAPI) remoteOwnedIn(snap Snapshot, index []remoteJob) []remoteOwned {
 	out := []remoteOwned{}
 	for _, r := range index {
-		l := a.machines.link(r.Machine)
-		if l == nil || r.Finished || !isPaneOwnerKey(r.Owner) {
+		label, known := a.machines.label(r.Machine)
+		if !known || r.Finished || !isPaneOwnerKey(r.Owner) {
 			continue
 		}
-		out = append(out, remoteOwned{Machine: r.Machine, MachineLabel: l.rec.Label, Job: r.Job,
+		out = append(out, remoteOwned{Machine: r.Machine, MachineLabel: label, Job: r.Job,
 			Owner: ownerIn(snap, "started", r.Owner)})
 	}
 	return out

@@ -36,6 +36,8 @@ type machineRecord struct {
 	SocketDir string    `json:"socketDir,omitempty"`
 	RemoteOS  string    `json:"remoteOS,omitempty"`
 	AddedAt   time.Time `json:"addedAt"`
+	// Disabled: kept, but never connected to (machine disable).
+	Disabled bool `json:"disabled,omitempty"`
 }
 
 type machineFile struct {

@@ -18,6 +18,8 @@ import (
 //   - POST /desktop/machines/add {label}: each question in a native dialog,
 //     then the add ({added:false} after a no).
 //   - POST /desktop/machines/remove {id}: after a native dialog.
+//   - POST /desktop/machines/enabled {id, enabled}: disables a machine, or
+//     enables it again, without a dialog.
 //   - GET /desktop/machines/hosts: the Host names of the target's
 //     ~/.ssh/config not added yet, to offer as an alias (names only).
 //   - GET /desktop/machines/user-key, POST /desktop/machines/user-key {}:
@@ -37,6 +39,7 @@ type ToolsAPI struct {
 	CheckMachine  func(ctx context.Context, cancel bool) (MachineCheck, error)
 	AddMachine    func(ctx context.Context, label string) (MachineAdded, error)
 	RemoveMachine func(ctx context.Context, id string) (MachineRemoved, error)
+	EnableMachine func(ctx context.Context, id string, on bool) (MachineEnabled, error)
 	UserKey       func(ctx context.Context, create bool) (UserKey, error)
 	MachineHosts  func(ctx context.Context) (MachineHosts, error)
 	Logs          func(ctx context.Context, which string, lines int) (LogsAnswer, error)
@@ -53,6 +56,7 @@ var toolRoutes = map[string]string{
 	"/desktop/machines/check":    http.MethodPost,
 	"/desktop/machines/add":      http.MethodPost,
 	"/desktop/machines/remove":   http.MethodPost,
+	"/desktop/machines/enabled":  http.MethodPost,
 	"/desktop/machines/user-key": "",
 	"/desktop/machines/hosts":    http.MethodGet,
 	"/desktop/logs":              http.MethodGet,
@@ -96,12 +100,13 @@ func (p *Proxy) serveTools(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Alias  *string `json:"alias,omitempty"`
-		Label  *string `json:"label,omitempty"`
-		ID     *string `json:"id,omitempty"`
-		Cancel bool    `json:"cancel,omitempty"`
-		Agent  string  `json:"agent,omitempty"`
-		Action string  `json:"action,omitempty"`
+		Alias   *string `json:"alias,omitempty"`
+		Label   *string `json:"label,omitempty"`
+		ID      *string `json:"id,omitempty"`
+		Enabled *bool   `json:"enabled,omitempty"`
+		Cancel  bool    `json:"cancel,omitempty"`
+		Agent   string  `json:"agent,omitempty"`
+		Action  string  `json:"action,omitempty"`
 	}
 	if !readToolBody(r, &body) {
 		writeJSONError(w, http.StatusBadRequest, "bad request body")
@@ -128,6 +133,12 @@ func (p *Proxy) serveTools(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		ans, err = api.RemoveMachine(r.Context(), *body.ID)
+	case "/desktop/machines/enabled":
+		if body.ID == nil || body.Enabled == nil {
+			writeToolError(w, errMachineID)
+			return
+		}
+		ans, err = api.EnableMachine(r.Context(), *body.ID, *body.Enabled)
 	case "/desktop/machines/user-key":
 		ans, err = api.UserKey(r.Context(), true)
 	case "/desktop/logs/clean":

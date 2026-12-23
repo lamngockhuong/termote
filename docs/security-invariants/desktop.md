@@ -679,7 +679,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   `logs-section.tsx`, `skills-section.tsx`): Settings > Machines, Skills and the logs in Termote on this computer run the target's own CLI, argv
   only, each value one argument `--flag=value` after the subcommand's fixed words. Every route needs the token and
   the Origin checks of `/api/*`, answers `no-store`, and a POST body is one JSON object of at most 4 KB with only
-  that route's fields (`alias`, `label`, `id`, `cancel`, `agent`, `action`; unknown fields, a second value: 400).
+  that route's fields (`alias`, `label`, `id`, `enabled`, `cancel`, `agent`, `action`; unknown fields, a second value: 400).
   Each change holds the target in the operation gate (another change: 409 `busy`) and asks in a native dialog a
   page cannot click. The page sends an alias, a label, a machine id or an agent, never a command, a flag or a host
   key. _Add_: the alias must match the CLI's `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$` (never a leading `-`) before
@@ -699,7 +699,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   only names the alias rule takes, each once, at most 200, from an answer of at most 64 KB; the page shows
   them in the add form only, and a pick fills the alias field: it connects nothing, the dialogs above still ask.
   The browser and paired phones never get them (desktop build only, the token). _Remove_: the id must be one `machine status --json` lists; a dialog picks `--yes` (its key leaves
-  the machine) or `--keep-remote-key`, Cancel the default. The list shows ids, labels and status, never an
+  the machine) or `--keep-remote-key`, Cancel the default. _Disable_ and _Enable_ (`POST /desktop/machines/enabled {id, enabled}`):
+  the id must match the machine id rule, then `machine disable|enable <id>`, without a dialog: it adds no machine, key or
+  host key, and enabling only reaches one the user added through the dialogs above or the CLI. The list shows ids, labels and status, never an
   alias. _Logs_: `GET /desktop/logs?which=server|all&lines=50..2000` runs `logs <which> --lines=N
   --max-bytes=262144` (each log read from its end), keeps the last 2 MiB of the answer, drops a cut first line,
   ANSI sequences and invalid UTF-8; nothing of it is logged or written, only what the user saves through
