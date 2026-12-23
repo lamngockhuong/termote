@@ -129,6 +129,10 @@ func TestWaitMultiDisabled(t *testing.T) {
 	if code, out := multiRun(t, tc, "Box::%1@5"); code != 1 || !strings.Contains(out, "termote machine enable "+multiMachine) {
 		t.Errorf("exit %d: %s", code, out)
 	}
+	// With another part idle: not a plain idle, as Box was not read.
+	if code, out := multiRun(t, tc, "%1@5", "Box::%1@5"); code != agentsExitOffline || !strings.Contains(out, "is disabled") {
+		t.Errorf("idle and disabled: exit %d: %s", code, out)
+	}
 }
 
 func TestWaitMultiUsage(t *testing.T) {
@@ -170,8 +174,13 @@ func TestWaitMultiMine(t *testing.T) {
 	}
 	// Disabled: said, and only this server is waited on.
 	s.set("GET /api/mux/machines", jsonAnswer(map[string]any{"machines": []MachineInfo{{ID: multiMachine, Label: "Box", Status: machineDisabled}}}))
-	if _, out := waitMine(t, tc); !strings.Contains(out, "machine Box is disabled") || strings.Contains(out, "[Box] ") {
-		t.Errorf("disabled: %s", out)
+	if code, out := waitMine(t, tc); code != agentsExitOffline || !strings.Contains(out+tc.stderr.String(), "machine Box is disabled") || strings.Contains(out, "[Box] ") {
+		t.Errorf("disabled: exit %d: %s", code, out)
+	}
+	// Only a finished job there: nothing was left out.
+	s.set("GET "+remoteJobsRoute, jsonAnswer(map[string]any{"jobs": []remoteJob{{Machine: multiMachine, Job: "0000000000000001", Owner: key, Finished: true}}}))
+	if code, out := waitMine(t, tc); code == agentsExitOffline {
+		t.Errorf("finished on a disabled machine: exit %d: %s", code, out)
 	}
 }
 

@@ -153,7 +153,7 @@ stops its replacement's (`server/machine_link.go#machineLink.retry`,
   connections to it and stops polling it; `machine enable` undoes it
   (`server/cli_machine_disable.go#cli.machineSetDisabled`, `server/machine_link.go#machineManager.reload`). Its jobs
   and asks stay. The sidebar leaves it out unless it is the one open; Settings > Machines lists it with **Enable**,
-  which also tries it at once (`pwa/src/components/machines-section.tsx#MachinesSection`). `wait --mine` warns and
+  which also tries it at once (`pwa/src/components/machines-section.tsx#MachinesSection`). `wait --mine` warns, exits 12 rather than 6 and
   leaves its jobs out. `machine update` still reaches it, over the user's own ssh.
 - `machine status [--json]` prints what the running server sees
   (`server/cli_machine.go#cli.machineStatusCmd`).
@@ -249,6 +249,9 @@ changes on each connection attempt (`server/machine_link.go#machineLink.failLogg
 - Only the API version is enforced, not the release: the add warns on another API version, and the
   health check and the link fail only on it (`server/cli_machine.go#cli.addMachine`,
   `#checkMachineHealth`, `server/machine_link.go#machineLink.dial`).
+
+- A Termote older than `machine disable` ignores the `disabled` mark: going back to one connects to those machines again,
+  and its `machine add` or `remove` drops the mark (`server/machine_store.go#machineRecord.Disabled`).
 
 ## Open questions
 

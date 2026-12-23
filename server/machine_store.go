@@ -174,6 +174,31 @@ func saveMachines(path string, list []machineRecord) error {
 	return writePrivateFile(path, append(data, '\n'))
 }
 
+// machineStoreWait bounds the wait for another command writing the store.
+const machineStoreWait = 5 * time.Second
+
+// changeMachines saves what change makes of the store at path, read and
+// written under its lock: two commands at once never undo each other.
+func changeMachines(path string, change func([]machineRecord) ([]machineRecord, error)) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	// A file of its own: the store is replaced by a rename
+	unlock, err := lockStateFile(path+".lock", machineStoreWait)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	list, err := storedMachines(path)
+	if err != nil {
+		return err
+	}
+	if list, err = change(list); err != nil {
+		return err
+	}
+	return saveMachines(path, list)
+}
+
 // findMachine returns the index of the machine whose id is key, else of the
 // one whose label is key, or -1: a label may look like another machine's id.
 func findMachine(list []machineRecord, key string) int {

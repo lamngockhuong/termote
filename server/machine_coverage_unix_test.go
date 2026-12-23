@@ -51,7 +51,9 @@ func TestMachineStatusFromServer(t *testing.T) {
 	if err != nil || len(views) != 1 || views[0].Status != "online" {
 		t.Errorf("statuses from the server: %+v %v", views, err)
 	}
-	tc.reloadMachines()
+	if told, err := tc.reloadMachines(); !told || err != nil {
+		t.Errorf("reload: %v %v", told, err)
+	}
 	if got := strings.Join(*paths, ","); got != "GET /api/mux/machines,POST /api/mux/machines/reload" {
 		t.Errorf("requests: %s", got)
 	}
@@ -331,5 +333,30 @@ func TestRemoteScriptsRun(t *testing.T) {
 	out, errOut, err = run(remoteExeScript(exe, "update", "--version", "1.2.3"))
 	if err != nil || out != "" || errOut != "args=update --version 1.2.3\nstdin=\n" {
 		t.Errorf("exe: %v %q %q", err, out, errOut)
+	}
+}
+
+// disable says what the running server did: told it even when repeated, and
+// fails when the server refused.
+func TestMachineDisableTellsServer(t *testing.T) {
+	for status, want := range map[int]string{200: "Disabled Box", 500: "saved as disabled, but"} {
+		tc, dir := socketCLI(t)
+		tc.saveConfig(savedConfig{Port: 7680, PasswordHash: testHash("secret")})
+		saveMachines(tc.machinesFile(), []machineRecord{testMachine("0123456789abcdef", "Box", "box")})
+		paths := serveSocketJSON(t, dir, 7680, status, `{}`)
+		for range 2 {
+			tc.stdout.Reset()
+			err := tc.cmdMachine([]string{"disable", "Box"})
+			out := tc.stdout.String()
+			if err != nil {
+				out += err.Error()
+			}
+			if (err != nil) != (status != 200) || !strings.Contains(out, want) {
+				t.Errorf("%d: %v %s", status, err, out)
+			}
+		}
+		if len(*paths) != 2 {
+			t.Errorf("%d: requests %v", status, *paths)
+		}
 	}
 }

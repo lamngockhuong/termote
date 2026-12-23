@@ -219,7 +219,7 @@ export default {
   'errors.linked_worktree':
     "A linked worktree moves with its repository's workspace",
   'errors.machine_disabled':
-    'This machine is disabled. Enable it with: termote machine enable',
+    'This machine is disabled. Enable it with: termote machine enable <id|label>',
   'errors.machine_forbidden': 'Not available through another Termote',
   'errors.machine_incompatible':
     'This machine runs another Termote release. Update both to the same one',

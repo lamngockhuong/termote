@@ -78,6 +78,8 @@ export function useMachines(): MachineInfo[] {
     let alive = true
     let reading = false
     let stopped = false
+    // The list changed during a read, which may hold what it was before
+    let again = false
     let timer: ReturnType<typeof setTimeout> | undefined
     let last: MachineInfo[] = []
     // A list was read: only then does it replace the one kept
@@ -94,6 +96,11 @@ export function useMachines(): MachineInfo[] {
       } finally {
         reading = false
       }
+      if (again && alive) {
+        again = false
+        void load()
+        return
+      }
       if (alive && !stopped) {
         // A disabled machine's status does not change on its own
         const busy =
@@ -108,6 +115,7 @@ export function useMachines(): MachineInfo[] {
     }
     const onChanged = () => {
       clearTimeout(timer)
+      again = reading
       void load()
     }
     const onPageHide = () => {

@@ -159,6 +159,18 @@ describe('useMachines', () => {
     expect(mockFetch).toHaveBeenCalledTimes(2)
   })
 
+  it('reads again after a change that came during a read', async () => {
+    let finish: (v: unknown) => void = () => {}
+    mockFetch.mockReturnValueOnce(new Promise((r) => (finish = r)))
+    mockFetch.mockResolvedValue([BOX])
+    const { result } = renderHook(() => useMachines())
+    await act(async () => machinesChanged())
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    await act(async () => finish([{ ...BOX, status: 'disabled' }]))
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    expect(result.current).toEqual([BOX])
+  })
+
   describe('the list kept for this tab', () => {
     // test-setup's resetFilesPersist drops the sign-out listeners
     beforeEach(() => resetSavedMachinesForTest())

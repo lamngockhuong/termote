@@ -214,6 +214,7 @@ Covers other Termote servers reached over SSH. Code: `server/machine*.go`, `serv
 - Machine transport
 - Machine proxy
 - Remote jobs index
+- Disabled machine
 - Machines list
 
 ## [Release and install](release.md)

@@ -475,6 +475,11 @@ type machineManager struct {
 	// never.
 	keepUp func() bool
 
+	// reloading holds one whole reload: the newest read of the store is
+	// published last, and a machine enabled again gets its link only once
+	// the ssh of the one disabled before is stopped.
+	reloading sync.Mutex
+
 	mu    sync.Mutex
 	links map[string]*machineLink
 	// disabled are the machines kept without a link: nothing connects to
@@ -504,6 +509,8 @@ func newMachineManager(storePath string, d machineDialer) *machineManager {
 // reload reads the store again: a new machine gets a link, a removed or
 // disabled one's link is stopped, a changed one is replaced.
 func (mm *machineManager) reload() error {
+	mm.reloading.Lock()
+	defer mm.reloading.Unlock()
 	list := mm.fixed
 	if mm.storePath != "" {
 		stored, err := storedMachines(mm.storePath)

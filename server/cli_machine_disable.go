@@ -17,27 +17,32 @@ func (c *cli) machineSetDisabled(args []string, disabled bool) error {
 	if len(pos) != 1 {
 		return usageError("usage: termote machine %s <id|label>", cmd)
 	}
-	list, err := storedMachines(c.machinesFile())
-	if err != nil {
+	var m machineRecord
+	if err := changeMachines(c.machinesFile(), func(list []machineRecord) ([]machineRecord, error) {
+		i := findMachine(list, pos[0])
+		// An id names that machine only, never another one's label: the
+		// desktop app sends the id of a row that may be gone.
+		if i < 0 || machineIDRe.MatchString(pos[0]) && list[i].ID != pos[0] {
+			return nil, fmt.Errorf("no machine %q (list them: termote machine list)", pos[0])
+		}
+		list[i].Disabled = disabled
+		m = list[i]
+		return list, nil
+	}); err != nil {
 		return err
 	}
-	i := findMachine(list, pos[0])
-	if i < 0 {
-		return fmt.Errorf("no machine %q (list them: termote machine list)", pos[0])
-	}
-	if list[i].Disabled == disabled {
-		c.infof("%s is already %s", list[i].Label, state)
-		return nil
-	}
-	list[i].Disabled = disabled
-	if err := saveMachines(c.machinesFile(), list); err != nil {
-		return err
-	}
-	c.reloadMachines()
-	if disabled {
-		c.infof("Disabled %s: this Termote no longer connects to it (connect again: termote machine enable %s). Its agents and Automation go on there", list[i].Label, list[i].ID)
-	} else {
-		c.infof("Enabled %s: this Termote connects to it again", list[i].Label)
+	// Told even when the machine already was so: a repeated command mends a
+	// server that missed the first one.
+	told, err := c.reloadMachines()
+	switch {
+	case err != nil:
+		return fmt.Errorf("%s is saved as %s, but %w: run this again, or termote restart", m.Label, state, err)
+	case !told:
+		c.infof("%s is %s; no running Termote was reached, so it applies when Termote starts", m.Label, state)
+	case disabled:
+		c.infof("Disabled %s: this Termote no longer connects to it (connect again: termote machine enable %s). Its agents and Automation go on there", m.Label, m.ID)
+	default:
+		c.infof("Enabled %s: this Termote connects to it again", m.Label)
 	}
 	return nil
 }

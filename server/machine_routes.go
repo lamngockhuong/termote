@@ -147,6 +147,12 @@ func (p *machinePoller) poll(ctx context.Context, l *machineLink) {
 		return
 	}
 	p.mu.Lock()
+	// Removed or disabled during the read: retired before keepOnly, so
+	// nothing of it is kept or notified after.
+	if l.isRetired() {
+		p.mu.Unlock()
+		return
+	}
 	p.last[l.rec.ID] = s
 	on := p.onSnapshot
 	p.mu.Unlock()

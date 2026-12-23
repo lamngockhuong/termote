@@ -153,6 +153,20 @@ describe('MachinesSection', () => {
     expect(await screen.findByText('Box is online again.')).toBeTruthy()
   })
 
+  it('tells the sidebar and tries the machine once the section closed', async () => {
+    mock.list.mockResolvedValue(two('disabled'))
+    let done: (r: Change<boolean>) => void = () => {}
+    mock.enable.mockReturnValue(new Promise((r) => (done = r)))
+    retry.mockResolvedValue('online')
+    const { unmount } = render(<MachinesSection />)
+    await screen.findByText('Box')
+    await click('Enable Box')
+    unmount()
+    await act(async () => done({ kind: 'ok', value: true }))
+    expect(retry).toHaveBeenCalledWith('m2')
+    expect(mock.changed).toHaveBeenCalledTimes(2)
+  })
+
   it('says a Termote is too old to disable a machine', async () => {
     mock.enable.mockResolvedValue({ kind: 'refused', code: 'old', message: '' })
     render(<MachinesSection />)
@@ -244,7 +258,7 @@ describe('MachinesSection', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('drops a retry answer that comes after the section closed', async () => {
+  it('only tells the sidebar of a retry that ends after the section closed', async () => {
     let done: (s: string) => void = () => {}
     let fail: (e: Error) => void = () => {}
     retry.mockReturnValueOnce(new Promise((r) => (done = r)))
@@ -253,14 +267,14 @@ describe('MachinesSection', () => {
     await click('Try connecting to Box again now')
     unmount()
     await act(async () => done('online'))
-    expect(mock.changed).not.toHaveBeenCalled()
+    expect(mock.changed).toHaveBeenCalledTimes(1)
     retry.mockReturnValueOnce(new Promise((_, r) => (fail = r)))
     const second = render(<MachinesSection />)
     await screen.findByText('Box')
     await click('Try connecting to Box again now')
     second.unmount()
     await act(async () => fail(new Error('down')))
-    expect(mock.changed).not.toHaveBeenCalled()
+    expect(mock.changed).toHaveBeenCalledTimes(1)
   })
 
   it('offers the Hosts of ~/.ssh/config; a pick fills the alias only', async () => {

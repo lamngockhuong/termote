@@ -1,12 +1,16 @@
 package main
 
 import (
+	"bufio"
 	"context"
+	"io"
 	"net"
 	"net/http"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 const (
@@ -34,14 +38,14 @@ func TestMachineDisableEnableCLI(t *testing.T) {
 		}
 		return tc.stdout.String() + tc.stderr.String()
 	}
-	if out := run("disable", "Box"); !strings.Contains(out, "Disabled Box") {
+	if out := run("disable", "Box"); !strings.Contains(out, "Box is disabled; no running Termote") {
 		t.Errorf("disable: %s", out)
 	}
 	list, _ := loadMachines(tc.machinesFile())
 	if len(list) != 2 || !list[0].Disabled || list[1].Disabled {
 		t.Fatalf("stored: %+v", list)
 	}
-	if out := run("disable", offBox); !strings.Contains(out, "already disabled") {
+	if out := run("disable", offBox); !strings.Contains(out, "Box is disabled") {
 		t.Errorf("disable again: %s", out)
 	}
 	if out := run("list"); strings.Count(out, "disabled") != 1 || strings.Count(out, "enabled") != 1 {
@@ -56,11 +60,16 @@ func TestMachineDisableEnableCLI(t *testing.T) {
 	if err := tc.cmdMachine([]string{"add", "box"}); err == nil || !strings.Contains(err.Error(), "machine enable "+offBox) {
 		t.Errorf("add of a disabled machine: %v", err)
 	}
-	if out := run("enable", offBox); !strings.Contains(out, "Enabled Box") {
+	if out := run("enable", offBox); !strings.Contains(out, "Box is enabled") {
 		t.Errorf("enable: %s", out)
 	}
 	if list, _ := loadMachines(tc.machinesFile()); list[0].Disabled {
 		t.Error("still disabled")
+	}
+	// An id is never taken for another machine's label.
+	saveMachines(tc.machinesFile(), []machineRecord{testMachine(offPi, offBox, "pi")})
+	if err := tc.cmdMachine([]string{"disable", offBox}); err == nil {
+		t.Error("a missing id disabled the machine labeled so")
 	}
 	for _, args := range [][]string{{"disable"}, {"enable"}, {"disable", "nope"}, {"enable", "--bogus"}, {"disable", "Box", "Pi"}} {
 		if err := tc.cmdMachine(args); err == nil {
@@ -150,5 +159,48 @@ func TestMachineDisabledServer(t *testing.T) {
 	reload()
 	if rec := serve(h, apiRequest("POST", "/api/mux/machines/retry", `{"id":"`+offBox+`"}`)); decodeBody(t, rec)["status"] != "online" {
 		t.Errorf("retry once enabled: %s", rec.Body)
+	}
+}
+
+// Commands changing the store at once lose nothing.
+func TestChangeMachinesConcurrent(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "machines.json")
+	saveMachines(path, []machineRecord{testMachine(offBox, "Box", "box"), testMachine(offPi, "Pi", "pi")})
+	var wg sync.WaitGroup
+	for i := range 2 {
+		wg.Go(func() {
+			if err := changeMachines(path, func(l []machineRecord) ([]machineRecord, error) {
+				time.Sleep(20 * time.Millisecond)
+				l[i].Disabled = true
+				return l, nil
+			}); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if l, err := storedMachines(path); err != nil || len(l) != 2 || !l[0].Disabled || !l[1].Disabled {
+		t.Errorf("stored %+v %v", l, err)
+	}
+}
+
+// A snapshot read before the machine was disabled is not kept after.
+func TestMachinePollRetired(t *testing.T) {
+	l := newMachineLink(testMachine(offBox, "Box", "box"), &fakeDialer{t: t, v: apiVersion})
+	p := newMachinePoller(&machineManager{})
+	notified := false
+	p.setOnSnapshot(func(string, Snapshot) { notified = true })
+	l.transport.Transport = &http.Transport{DialContext: func(context.Context, string, string) (net.Conn, error) {
+		a, b := net.Pipe()
+		go func() {
+			http.ReadRequest(bufio.NewReader(b))
+			l.retire()
+			io.WriteString(b, "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}")
+		}()
+		return a, nil
+	}}
+	p.poll(context.Background(), l)
+	if len(p.last) != 0 || notified {
+		t.Errorf("kept %v, notified %v", p.last, notified)
 	}
 }

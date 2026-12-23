@@ -367,7 +367,7 @@ export default {
   'shell.machines.on': 'On {label}',
   'shell.machines.status.disabled': 'Disabled',
   'shell.machines.disabledHint':
-    'Enable it in Settings > Machines of the desktop app, or with: termote machine enable',
+    'Enable it in Settings > Machines of the desktop app, or with: termote machine enable <id|label>',
   'shell.machines.status.online': 'Online',
   'shell.machines.status.offline': 'Offline',
   'shell.machines.status.connecting': 'Connecting',

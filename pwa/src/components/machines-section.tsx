@@ -76,9 +76,12 @@ export function MachinesSection() {
     [],
   )
 
+  // Only the newest read shows: an older one may end after it
+  const reads = useRef(0)
   const load = useCallback(async () => {
+    const n = ++reads.current
     const r = await fetchMachineListing()
-    if (closed.current) return
+    if (closed.current || n !== reads.current) return
     if (r.kind === 'ok') {
       setListing(r.value)
       setError(null)
@@ -222,9 +225,9 @@ export function MachinesSection() {
         })
       return
     }
+    machinesChanged()
     if (closed.current) return
     setWorking(false)
-    machinesChanged()
     setNotice({
       tone: status === 'online' ? 'status' : 'alert',
       text:
@@ -242,16 +245,23 @@ export function MachinesSection() {
   // at once
   const setEnabled = (machine: string, name: string, enabled: boolean) =>
     void run(
-      () => setMachineEnabled(machine, enabled),
       async () => {
+        const r = await setMachineEnabled(machine, enabled)
+        if (r.kind !== 'ok') return r
+        // Also once the section closed: the sidebar lists it, and an
+        // enabled machine is still tried
         machinesChanged()
+        if (enabled && closed.current) void retry(machine, name)
+        return r
+      },
+      async () => {
         if (!enabled)
           setNotice({
             tone: 'status',
             text: t('settings.machines.disabled', { name }),
           })
         await load()
-        if (enabled && !closed.current) await retry(machine, name)
+        if (enabled) await retry(machine, name)
       },
       'settings.machines.error.oldDisable',
     )
