@@ -135,12 +135,12 @@ func TestGateServerWatchesWhileUsed(t *testing.T) {
 		t.Error("no snapshot")
 	}
 	k.close()
-	w.beat(t.Context(), now.Add(59 * time.Second))
+	w.beat(t.Context(), now.Add(59*time.Second))
 	if w.lock == nil {
 		t.Error("let go at once after the last gate")
 	}
 	os.Remove(d.snapshot())
-	w.beat(t.Context(), now.Add(61 * time.Second))
+	w.beat(t.Context(), now.Add(61*time.Second))
 	if _, held, _ := d.owner(); held || w.lock != nil || fileExists(d.snapshot()) || fileExists(d.watchOwner()) {
 		t.Errorf("still watching a minute after the last gate: %s", dirNames(d))
 	}

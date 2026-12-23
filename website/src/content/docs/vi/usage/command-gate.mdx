@@ -75,6 +75,36 @@ nền, và suất được trả lại. Riêng trên macOS, tiến trình nền 
 tiếp. Còn khi chính lệnh kết thúc hoặc bị buộc dừng, những gì nó để lại chạy nền, chẳng hạn
 một server, vẫn chạy tiếp.
 
+## Xem máy đang thế nào
+
+```bash
+termote gate status            # máy bận tới đâu, các suất, lệnh nào đang chạy, lệnh nào đang chờ
+termote gate status --json     # cùng nội dung, dành cho script hoặc agent
+termote gate status --fresh    # đo lại ngay
+```
+
+Lệnh này còn liệt kê năm chương trình đọc ghi nhiều nhất, kèm worktree và agent chạy chương trình đó. Trên
+Windows, con số này gồm cả dữ liệu truyền giữa các chương trình và qua mạng, không chỉ ổ đĩa.
+
+## Theo dõi máy
+
+Các lệnh đang chờ dùng chung số đo của một tiến trình theo dõi. Khi có lệnh đi qua gate, server Termote tự làm
+phần này, bạn không phải bật gì. Nếu server không chạy, mỗi gate tự đo, hoặc bạn chạy riêng một tiến trình theo
+dõi:
+
+```bash
+termote gate watch --detach            # chạy nền
+termote gate watch --detach --notify   # kèm thông báo trên màn hình
+termote gate watch --stop
+```
+
+Tiến trình này tự kết thúc sau 30 phút không có agent lẫn lệnh nào qua gate; `--idle-exit 0` giữ cho nó chạy mãi.
+Với `--notify`, bạn được báo khi máy quá tải hoặc ổ đĩa sắp đầy, nhiều nhất năm phút một lần, và khi tình trạng
+đó đã hết. `--stop` không bao giờ dừng server Termote.
+
+Khi phần lớn tải của ổ đĩa đến từ một worktree, lần chạy `termote gate` kế tiếp trong worktree đó sẽ nhắc một
+lần, để agent làm việc ở đó bớt chạy lệnh nặng.
+
 ## Cài đặt
 
 ```bash

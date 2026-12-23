@@ -1182,7 +1182,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   read, `TestHcRealTaskRunSurvivesCoreRestart`). Errors are logged only; the answer carries codes.
 - **Command gate** (`termote gate`, `server/cli_gate.go`, `server/gate_*.go`): runs one command of the
   user's, as the user, without a shell and without raising a right. It listens on nothing, asks the
-  server nothing and sends nothing anywhere. Slots, records and settings are an agreement between one
+  server nothing and sends nothing anywhere; the server only reads and writes the same files, and no route
+  reaches them. Slots, records and settings are an agreement between one
   user's own processes, **not** a security boundary: any of them can remove the files.
   - The command is what follows the first `--`, split off before any flag is read, and is passed as
     argv. It never goes into a record, a log or a message: the label Termote makes holds the program's
@@ -1190,7 +1191,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     does; a script run directly is named. What the user wrote with `--label` is kept in the record and never shown to
     another command's caller: a gate that waits names the others by Termote's own label, or that line
     could carry an instruction to the agent reading it, and says "a command" for a name that is not one
-    short word (`gateToldName`). Every name goes through `plainText`
+    short word (`gateToldName`). `gate status` shows it in a terminal only, never in `--json`. Every name goes through `plainText`
   - On Windows a program found only in the current directory is refused (`exec.ErrDot`), and `cmd.exe`
     is taken from the system directory. A `.cmd` or `.bat` file runs through it with one line made by
     `batchLine`: each argument in quotes, a quote doubled, every `%` followed by an empty expansion,
@@ -1210,9 +1211,23 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     repository's own they can hold is the name of an
     existing folder in `gate config`, without hidden characters
   - The state directory is `<state dir>/gate`, 0700, its files 0600. A slot is taken while its file is
-    locked, and only then; no PID is trusted for it, and none read from a file is ever signalled
+    locked, and only then; no PID is trusted for it. One PID read from a file is ever signalled: a standalone watcher's
+    (`endGateWatch`), after it did not answer a request to end, and only while the process with that PID has
+    the start time written beside it. A watcher of kind `server` is never signalled
   - A look at a filesystem that hangs ends the wait for it, not the gate's (`gateLooks`): it counts as not
     measured, and one goroutine at most is left behind for each thing looked at
+  - The watcher's lock works as a slot does: what `watch.json` says counts only while `watch.lock` is held.
+    A request to go names the lock's present holder by a random id, so it cannot reach the next one
+  - `snapshot.json` holds numbers, never a verdict or a threshold: a gate judges with its own settings, so no
+    project's or older version's limits reach another command. A damaged, old or foreign one is not used
+  - Of another process Termote reads its counters, directory, and whether it is a coding agent. Only the
+    program's base name is kept (`gateProgramName`, "a program" when it is not one short word), never an
+    argument. Its worktree goes into `snapshot.json` and `gate status`, for the user's own terminal
+  - A notice holds a level, a number and a program's name; the gate makes the sentence. Its file name is a
+    hash of the worktree, so it is said only there, and it holds no path and no text of a repository
+  - A desktop notification holds fixed words and numbers, no name, path or label. `notify-send` gets them as argv
+    after `--`, `osascript` and PowerShell quoted (`appleQuote`, `psQuote`); PowerShell is taken from the system
+    directory. Only `gate watch --notify`, which the user starts, shows any
   - The guard and the Job Object signal or suspend only processes under the command, found in the
     system's own process list by parentage, and continue only the ones they stopped (PID and start
     time). `gateProc.signal` is the only way they send SIGSTOP, SIGCONT, SIGKILL or a signal the gate got: it

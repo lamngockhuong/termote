@@ -21,11 +21,14 @@ Related: [host-stats.md](host-stats.md), [tasks.md](tasks.md), [worktrees.md](wo
 
 ## Where it is reached
 
-| Entry point                                                                 | Who                             | Source                                   |
-| --------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------- |
-| `termote gate [options] -- <cmd>`                                           | The machine's user, their agent | `server/cli_gate.go#cli.cmdGate`         |
-| `termote gate config list, get, set, unset`                                 | The same                        | `server/cli_gate.go#cli.cmdGateConfig`   |
-| `termote gate guard` and `gate held`, started by the gate and never by hand | The gate                        | `server/gate_guard_unix.go#runGateGuard` |
+| Entry point                                                 | Who                             | Source                                      |
+| ----------------------------------------------------------- | ------------------------------- | ------------------------------------------- |
+| `termote gate [options] -- <cmd>`                           | The machine's user, their agent | `server/cli_gate.go#cli.cmdGate`            |
+| `termote gate config list, get, set, unset`                 | The same                        | `server/cli_gate.go#cli.cmdGateConfig`      |
+| `termote gate status [--fresh] [--json]`                    | The same                        | `server/gate_status.go#cli.cmdGateStatus`   |
+| `termote gate watch [--detach] [--notify] [--stop]`         | The same                        | `server/cli_gate_watch.go#cli.cmdGateWatch` |
+| The running server, while a gate runs or waits              | Nobody asks for it              | `server/gate_watch.go#cli.serverGateWatch`  |
+| `termote gate guard` and `gate held`, started by the gate and never by hand | The gate                        | `server/gate_guard_unix.go#runGateGuard`    |
 
 ## Behaviour
 
@@ -40,8 +43,10 @@ Related: [host-stats.md](host-stats.md), [tasks.md](tasks.md), [worktrees.md](wo
    itself.
 4. The gate writes a record of itself and touches it every second (`server/gate_run.go#gateRun.register`,
    `server/gate_entry.go#gateBeat`).
-5. It measures the machine. While a number is past its `hold` threshold it waits and looks again after 15 s,
-   30 s, then every minute (`server/gate_run.go#cli.newGateRun`, `#gateRun.admit`).
+5. It takes a watcher's reading younger than 15 s when that shows a machine with room, else measures the machine
+   itself: a shared reading may still show the command that has just ended (`server/gate_run.go#gateRun.look`).
+   While a number is past its `hold` threshold it waits and looks again after 15 s, 30 s, then every minute
+   (`server/gate_run.go#cli.newGateRun`, `#gateRun.admit`).
 6. It asks for a slot every second. Numbers older than 5 s when it gets one are measured again; if it has to
    wait after all, it gives the slot back and keeps its place (`server/gate_run.go#gateRun.admit`).
 7. Once `maxWait` has passed the command does not start, even if the machine and a slot are free by then, unless
@@ -146,6 +151,63 @@ Ctrl-C ends the pause and reaches the command. macOS can hold back a signal that
 several threads was stopped, so there the guard gives it again right as the command goes on, to the
 processes of the terminal's group only; the two count as one (`server/gate_guard_unix.go#continueProcs`).
 
+### Watching the machine
+
+A watcher measures the machine every 5 s and leaves the numbers in the gate directory, so that waiting gates
+need not all measure (`server/gate_watch.go#gateWatch.publish`). It leaves no verdict: every gate judges the
+numbers with its own settings and its own volumes. A reading is used while it is under 15 s old, by the same
+version of Termote and for the same machine (`server/gate_watch.go#gateDir.shared`); otherwise a gate measures
+for itself, so nothing depends on a watcher.
+
+One watcher runs at a time: the process that holds `watch.lock` (`server/gate_watch.go#gateWatch.take`).
+
+| Watcher                                    | Runs                                                                                              |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| The Termote server                         | From the first gate until a minute after the last (`server/gate_watch.go#gateWatch.beat`)         |
+| `termote gate watch`, also with `--detach` | Until it is stopped, or `--idle-exit` (30 minutes) without a gate or an agent (`#gateWatch.idle`) |
+
+- An idle server only lists the gate directory: it writes nothing and measures nothing for the gate. CPU and
+  memory come from the sampler of [host-stats.md](host-stats.md). A client that asks for the load would be answered
+  from memory, one measurement for all of them, without a file (`server/gate_watch.go#gateWatch.ask`); no route
+  does yet.
+- `termote gate watch` beside the server asks it to hand over, which it does within a second, and leaves the lock
+  alone for 15 s. Beside a watcher of its own version it names that one and ends with 0. One of another version is
+  replaced (`server/cli_gate_watch.go#cli.takeGateWatch`): its readings are of no use. The server replaces only an
+  older one; a newer one was started after an update the server has not followed yet.
+- `--stop` never stops the server. It asks a watcher to end; one that has not after 10 s is ended by its PID, if
+  the process with that PID still has the start time the watcher wrote down
+  (`server/cli_gate_watch.go#cli.endGateWatch`).
+- `--detach` returns after the first reading, or fails (`server/cli_gate_watch.go#cli.detachGateWatch`).
+- `--notify` shows a desktop notification when the machine becomes overloaded or a disk almost full in two
+  measurements in a row, at most once in 5 minutes, and when that is over. It uses `notify-send` on Linux, `osascript` on macOS and a Windows toast,
+  also under WSL where `notify-send` does not work. When none works it says so once
+  (`server/gate_notify.go#gateNotifier.update`). The server shows none.
+- When the disk is busy and a quarter or more of the traffic, of the disks and of the programs Termote can read,
+  comes from one worktree, that worktree gets a notice, and the next gate started there says it once
+  (`server/gate_notice.go#gateNotices.update`, `#gateDir.takeNotice`). It is written again when the load is
+  heavier, or after 5 minutes, and dropped after 10.
+- `termote uninstall` stops a watcher and removes the gate directory, unless commands still use it
+  (`server/cli_gate_watch.go#cli.removeGate`); the settings go with `--purge`.
+
+### Status
+
+`termote gate status` prints the verdict for the next command started in this directory, the numbers behind it,
+the free space, the slots, the commands that run and wait, and the five programs that read and write most, with
+their worktree and coding agent (`server/gate_status.go#cli.gateStatus`). It uses the watcher's reading;
+`--fresh`, or no watcher, measures now, which takes a second. `--json` has the same as an object; a number that
+is not known is null, and `missing` says why.
+
+| OS      | What a program's figures count                                              | Source                                    |
+| ------- | --------------------------------------------------------------------------- | ----------------------------------------- |
+| Linux   | The disk (`/proc/<pid>/io`)                                                 | `server/gate_topio_linux.go#readGateIO`   |
+| macOS   | The disk (`proc_pid_rusage`)                                                | `server/gate_topio_darwin.go#readGateIO`  |
+| Windows | Everything read and written, pipes and the network too: `ioCounts` is `all` | `server/gate_topio_windows.go#readGateIO` |
+
+Only the user's own processes can be read. On Linux a parent takes over the counters of its ended children; what
+they had done before is taken off again (`server/gate_topio.go#ioActivity`). The text a user gave with `--label`
+is shown in a terminal only, never in `--json`. It warns when the running server keeps its state in another folder
+than this shell, since the two then share no slots (`server/gate_status.go#cli.otherGateDir`).
+
 ## States
 
 The state of a record (`server/gate_entry.go#gateWaitLoad`):
@@ -168,7 +230,7 @@ The state of a record (`server/gate_entry.go#gateWaitLoad`):
 
 ## Validation and messages
 
-Everything the gate says goes to stderr, after `[gate]`; stdout is the command's alone.
+Everything the gate says about a command goes to stderr, after `[gate]`; stdout is the command's alone.
 
 | Exit status   | Meaning                                                                                                   |
 | ------------- | --------------------------------------------------------------------------------------------------------- |
@@ -178,8 +240,8 @@ Everything the gate says goes to stderr, after `[gate]`; stdout is the command's
 | 126, 127      | It cannot be started, or was not found                                                                    |
 | 130, 143, 129 | Ctrl-C, SIGTERM or SIGHUP while it waited: it did not run                                                 |
 
-A waiting gate says why, for how long, and which commands hold the slots or, on Linux, which program writes
-most to a busy disk (`server/gate_run.go#gateRun.slotReason`, `#gateRun.loadReason`). It names commands by the
+A waiting gate says why, for how long, and which commands hold the slots or, on Linux and macOS, which program
+writes most to a busy disk (`server/gate_run.go#gateRun.slotReason`, `#gateRun.loadReason`). It names commands by the
 label Termote makes: the program and a known first word, never an argument, since that may be a password
 (`server/gate_label.go#gateAutoLabel`). A program whose name is not one short word is "a command"
 (`server/gate_run.go#gateToldName`).
@@ -189,13 +251,17 @@ is refused.
 
 ## Data touched
 
-| Where                                       | What                                                                                                                                                     |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `<config dir>/gate.json`                    | The user's settings (`server/gate_config.go#cli.gateConfigFile`)                                                                                         |
-| `.termote/gate.json` in the repository      | The project's (`server/gate_config.go#readProjectGate`)                                                                                                  |
-| `<state dir>/gate/slot-NN.lock`             | One per slot, kept                                                                                                                                       |
-| `<state dir>/gate/entry-<id>.json`, `.lock` | One command: label, worktree, agent, state, times and PID, removed when it ends or by the next gate (`server/gate_entry.go#gateEntry`, `#gateDir.sweep`) |
-| `TERMOTE_GATE_ENTRY`                        | Set for the command: the record it runs under                                                                                                            |
+| Where                                                         | What                                                                                                                                                     |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<config dir>/gate.json`                                      | The user's settings (`server/gate_config.go#cli.gateConfigFile`)                                                                                         |
+| `.termote/gate.json` in the repository                        | The project's (`server/gate_config.go#readProjectGate`)                                                                                                  |
+| `<state dir>/gate/slot-NN.lock`                               | One per slot, kept                                                                                                                                       |
+| `<state dir>/gate/entry-<id>.json`, `.lock`                   | One command: label, worktree, agent, state, times and PID, removed when it ends or by the next gate (`server/gate_entry.go#gateEntry`, `#gateDir.sweep`) |
+| `<state dir>/gate/watch.lock`, `watch.json`, `watch-ask.json` | Who watches: kind, version, PID, start time; and the request to go, addressed to one watcher                                                             |
+| `<state dir>/gate/snapshot.json`                              | The last reading: numbers, disk names, and the five programs with name, PID, worktree and agent (`server/gate_watch.go#gateSnapshot`)                    |
+| `<state dir>/gate/notice-<hash>.json`                         | A notice for one worktree: time, level, program, bytes a second. The name is a hash of its path                                                          |
+| `<state dir>/gate/watch.log`                                  | What a detached watcher said, emptied when one starts                                                                                                    |
+| `TERMOTE_GATE_ENTRY`                                          | Set for the command: the record it runs under                                                                                                            |
 
 A setting is taken from the flag, else the `TERMOTE_GATE_*` variable, else the tighter of the user's file (or
 the default) and the project's (`server/gate_config.go#cli.resolveGate`). `slots` comes from the user's file
@@ -228,9 +294,18 @@ only: with a number of its own, each command would follow another limit.
 - A script without a `#!` line gives 126; a shell would have run it itself.
 - A low disk priority can hold a command's writes for a long time while something else keeps the disk busy.
 - A filesystem over several disks (btrfs) counts by its first one.
-- The program that writes most to a busy disk is named on Linux only.
+- A waiting gate names the program that writes most to a busy disk on Linux and macOS only: the Windows figures
+  count pipes and the network too.
+- A program that ended, or began, between two measurements is not in the list of programs, nor one of another
+  user. What the kernel writes later for a program may be missing or counted for another.
+- Up to 15 s pass before a gate sees a load that began after the watcher's last reading.
+- On Windows a worktree whose programs only move much through pipes or the network can get a notice while something
+  else keeps the disk busy.
+- A watcher judges the disks of the home and temporary directories and of `volumes`: a worktree on another disk gets
+  no notice.
+- A worktree on a network disk that takes over a second to answer is not named
+  (`server/gate_topio.go#projectRootSoon`).
 
 ## Open questions
 
-1. The gate has no command yet that lists what runs and what waits. Which output should it have?
-   (Lam Ngoc Khuong)
+None.

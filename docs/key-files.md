@@ -607,6 +607,11 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/gate_look.go`                             | Time limits for looks at the machine that may hang                  |
 | `server/gate_slots.go`                            | Slots as file locks; `gate_entry.go`: the queue's records           |
 | `server/gate_config.go`                           | The gate's settings: flags, variables, user, project                |
+| `server/gate_watch.go`                            | The one watcher: lock, snapshot, handover, the server's             |
+| `server/cli_gate_watch.go`                        | `termote gate watch`: detach, stop, uninstall                       |
+| `server/gate_status.go`                           | `termote gate status`                                               |
+| `server/gate_topio.go`                            | Programs that read and write most (`gate_topio_<os>.go`)            |
+| `server/gate_notice.go`                           | Notice for a worktree; `gate_notify.go`: desktop                    |
 | `server/gate_guard_unix.go`                       | Ends a killed gate's command (`gate_guard_windows.go`: a job)       |
 | `server/debug_profile.go`                         | `/api/mux/debug/profile`: pprof, local socket only                  |
 | `server/client_debug.go`                          | `/api/mux/debug/ui`: a device's UI debug entries, client-debug.log  |

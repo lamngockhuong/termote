@@ -240,6 +240,10 @@ gate [options] -- <cmd> A heavy command run once the machine has room: slots sha
                      while it is overloaded, then the command unchanged, with its own status (75: it did not run);
                      --max-wait, --run-anyway, --low-priority, --pause-on-hold, --max-pause, --min-free, --label
                      (server/cli_gate.go, server/gate_run.go, server/gate_slots.go, server/gate_guard_*.go)
+gate status          The machine's load and verdict, slots, commands that run and wait, and the programs that read and
+                     write most; [--fresh] [--json] (server/gate_status.go)
+gate watch           One watcher per user shares its readings with every gate; the server is it while a gate is used;
+                     --interval, --idle-exit, --detach, --notify, --stop (server/gate_watch.go, server/cli_gate_watch.go)
 gate config <cmd>    Its settings: list, get, set, unset [--project: .termote/gate.json, which may only tighten them] [--json]
                      (server/gate_config.go)
 debug profile <kind> The running server's Go profile (cpu, heap, goroutine, allocs) into a 0600 file for go tool pprof

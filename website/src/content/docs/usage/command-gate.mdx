@@ -74,6 +74,35 @@ background too, and the slot is free again. On macOS a background process whose 
 the exception: it keeps running. When the command itself ends, or is killed, what it left in the
 background, such as a server, keeps running.
 
+## See What Is Going On
+
+```bash
+termote gate status            # how busy the machine is, the slots, who runs and who waits
+termote gate status --json     # the same for a script or an agent
+termote gate status --fresh    # measure now
+```
+
+The status also lists the five programs that read and write most, with the worktree and the coding agent they
+belong to. On Windows these figures include pipes and the network, not only the disk.
+
+## Watch the Machine
+
+Waiting commands share one watcher that measures the machine. The Termote server does it by itself while the gate
+is used, so there is nothing to start. Without the server each gate measures for itself, or you run a watcher:
+
+```bash
+termote gate watch --detach            # in the background
+termote gate watch --detach --notify   # and show desktop notifications
+termote gate watch --stop
+```
+
+It ends by itself after 30 minutes without a coding agent or a gated command; `--idle-exit 0` keeps it.
+`--notify` tells you when the machine is overloaded or a disk almost full, at most once in five minutes, and when
+that is over. `--stop` never stops the Termote server.
+
+When most of the disk's load comes from one worktree, the next `termote gate` in that worktree says so once, so
+the agent working there can hold back.
+
 ## Settings
 
 ```bash
