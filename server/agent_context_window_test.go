@@ -156,8 +156,8 @@ func TestAddCodexTokenCount(t *testing.T) {
 
 	// No assistant entry before the row: skipped.
 	user := []TranscriptEntry{{Role: "user"}}
-	addCodexTokenCount(user, row(ctx))
-	addCodexTokenCount(nil, row(ctx))
+	addCodexTokenCount(user, parseCodexTokenCount(row(ctx)))
+	addCodexTokenCount(nil, parseCodexTokenCount(row(ctx)))
 	if user[0].usage != nil {
 		t.Error("usage on a user entry")
 	}
@@ -171,7 +171,7 @@ func TestAddCodexTokenCount(t *testing.T) {
 		"no limit windows": row(limits(`"primary":null,"secondary":{"used_percent":5,"window_minutes":0,"resets_at":1}`)),
 	} {
 		e := fresh()
-		addCodexTokenCount(e, line)
+		addCodexTokenCount(e, parseCodexTokenCount(line))
 		if e[0].usage != nil {
 			t.Errorf("%s: usage = %+v", name, e[0].usage)
 		}
@@ -179,11 +179,11 @@ func TestAddCodexTokenCount(t *testing.T) {
 
 	// Context only, then limits only: the second keeps the first's context.
 	e := fresh()
-	addCodexTokenCount(e, row(ctx))
+	addCodexTokenCount(e, parseCodexTokenCount(row(ctx)))
 	if u := e[0].usage; u == nil || u.contextTokens != 30_000 || u.window != 100_000 || u.limits != nil {
 		t.Fatalf("context = %+v", u)
 	}
-	addCodexTokenCount(e, row(`"info":null,`+limits(`"primary":{"used_percent":140,"window_minutes":300,"resets_at":0},"secondary":null`)))
+	addCodexTokenCount(e, parseCodexTokenCount(row(`"info":null,`+limits(`"primary":{"used_percent":140,"window_minutes":300,"resets_at":0},"secondary":null`))))
 	u := e[0].usage
 	if u.contextTokens != 30_000 || u.limits == nil || u.limits.plan != "" || len(u.limits.windows) != 1 {
 		t.Fatalf("limits = %+v", u)
@@ -195,7 +195,7 @@ func TestAddCodexTokenCount(t *testing.T) {
 
 	// Limits without context make a usage that names no context.
 	e = fresh()
-	addCodexTokenCount(e, row(`"info":null,`+limits(`"primary":{"used_percent":-3,"window_minutes":300,"resets_at":1}`)))
+	addCodexTokenCount(e, parseCodexTokenCount(row(`"info":null,`+limits(`"primary":{"used_percent":-3,"window_minutes":300,"resets_at":1}`))))
 	if u := e[0].usage; u == nil || !u.noContext || u.limits.windows[0].UsedPercent != 0 {
 		t.Errorf("limits only = %+v", u)
 	}
@@ -204,7 +204,7 @@ func TestAddCodexTokenCount(t *testing.T) {
 	e = fresh()
 	bad := bytes.Replace(row(ctx+","+limits(`"primary":{"used_percent":1,"window_minutes":300,"resets_at":1}`)),
 		[]byte("2026-10-14T01:00:00Z"), []byte("yesterday"), 1)
-	addCodexTokenCount(e, bad)
+	addCodexTokenCount(e, parseCodexTokenCount(bad))
 	if u := e[0].usage; u == nil || u.limits != nil || u.contextTokens != 30_000 {
 		t.Errorf("bad time = %+v", u)
 	}

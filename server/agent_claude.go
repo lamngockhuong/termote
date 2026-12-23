@@ -285,20 +285,31 @@ func claudeInputSensitive(in map[string]any) bool {
 // from what is left; when even that does not fit, it leaves a clipped note in
 // its place. A tool result is returned as its own orphan part;
 // foldToolResults attaches it to its call.
-func (claudeJournal) Parse(r io.Reader, start int64) ([]TranscriptEntry, int64) {
-	return parseClaudeLines(r, start, false)
+func (j claudeJournal) Parse(r io.Reader, start int64) ([]TranscriptEntry, int64) {
+	rows, next := j.Rows(r, start)
+	return j.Entries(rows), next
 }
 
-// parseClaudeLines is claudeJournal.Parse; sidechain keeps the rows of a
-// subagent's conversation, which the session's transcript leaves out.
-func parseClaudeLines(r io.Reader, start int64, sidechain bool) ([]TranscriptEntry, int64) {
-	br := lineReaders.Get().(*bufio.Reader)
-	br.Reset(r)
-	defer func() {
-		br.Reset(nil)
-		lineReaders.Put(br)
-	}()
-	var entries []TranscriptEntry
+func (claudeJournal) Rows(r io.Reader, start int64) ([]journalRow, int64) {
+	return parseClaudeRows(r, start, false)
+}
+
+// Entries leaves only a command's images to join (addClaudeEntry): every
+// other row is an entry of its own.
+func (claudeJournal) Entries(rows []journalRow) []TranscriptEntry {
+	entries := slices.Grow([]TranscriptEntry(nil), len(rows))
+	for i := range rows {
+		entries = addClaudeEntry(entries, rows[i].entry)
+	}
+	return entries
+}
+
+// parseClaudeRows is claudeJournal.Rows; sidechain keeps the rows of a subagent's
+// conversation, which the session's transcript leaves out.
+func parseClaudeRows(r io.Reader, start int64, sidechain bool) ([]journalRow, int64) {
+	br, done := lineReader(r)
+	defer done()
+	var rows []journalRow
 	off := start
 	for {
 		line, err := br.ReadSlice('\n')
@@ -312,23 +323,23 @@ func parseClaudeLines(r io.Reader, start int64, sidechain bool) ([]TranscriptEnt
 				clip.write(line)
 			}
 			if err != nil {
-				return entries, off // the long line is not complete yet
+				return rows, off // the long line is not complete yet
 			}
 			off = lineStart + n
 			if !clip.overflow {
 				if e, ok := parseClaudeRowAs(clip.out, lineStart, sidechain); ok {
-					entries = addClaudeEntry(entries, e)
+					rows = append(rows, newJournalRow(rowEntry, e, n))
 				}
 				continue
 			}
-			entries = append(entries, TranscriptEntry{
+			rows = append(rows, newJournalRow(rowEntry, TranscriptEntry{
 				ID: fmt.Sprintf("clipped-%d", lineStart), Role: "note", off: lineStart,
 				Parts: []TranscriptPart{{Kind: "text", Clipped: true}},
-			})
+			}, 0))
 			continue
 		}
 		if err != nil {
-			return entries, off // EOF: a partial last line is read next time
+			return rows, off // EOF: a partial last line is read next time
 		}
 		lineStart := off
 		off += int64(len(line))
@@ -338,7 +349,7 @@ func parseClaudeLines(r io.Reader, start int64, sidechain bool) ([]TranscriptEnt
 			continue
 		}
 		if e, ok := parseClaudeRowAs(line, lineStart, sidechain); ok {
-			entries = addClaudeEntry(entries, e)
+			rows = append(rows, newJournalRow(rowEntry, e, int64(len(line))))
 		}
 	}
 }
@@ -570,7 +581,7 @@ func addClaudeEntry(entries []TranscriptEntry, e TranscriptEntry) []TranscriptEn
 	if n := len(entries); n > 0 {
 		cmd := &entries[n-1]
 		if cmd.command && cmd.ID == e.parent && !slices.ContainsFunc(cmd.Parts, func(p TranscriptPart) bool { return p.Kind == "image" }) {
-			cmd.Parts = append(cmd.Parts, e.Parts...)
+			cmd.Parts = append(slices.Clip(cmd.Parts), e.Parts...) // never into the row's own parts
 		}
 	}
 	return entries
@@ -586,7 +597,8 @@ func textPart(kind, s string, limit int) TranscriptPart {
 	return TranscriptPart{Kind: kind, Text: text, Clipped: clipped}
 }
 
-// clampText cuts s to at most limit bytes without splitting a rune.
+// clampText cuts s to at most limit bytes without splitting a rune. What it
+// cuts is a copy, so keeping it does not keep all of s in memory.
 func clampText(s string, limit int) (string, bool) {
 	if len(s) <= limit {
 		return s, false
@@ -595,7 +607,7 @@ func clampText(s string, limit int) (string, bool) {
 	for i > 0 && !utf8.RuneStart(s[i]) {
 		i--
 	}
-	return s[:i], true
+	return strings.Clone(s[:i]), true
 }
 
 // classifyClaudeUserText sorts a user text. Claude Code also uses the user

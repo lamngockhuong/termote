@@ -49,7 +49,12 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   panes with an agent in the activity tracker's last snapshot (64 at most) and never reads the
   panes itself: per pane only `AgentSession` and the transcript's tail, through the Chat view's
   read cache (`readCached`), 4 at a time within 3 s (late ones answer `unavailable:
-  ["transcript"]`); the whole read is shared for 2 s. It returns ids, the last assistant text
+  ["transcript"]`); the whole read is shared for 2 s. A transcript that only grew is read on from the
+  rows remembered of it (`server/agent_tail_memo.go`, in memory only, capped by `tailRowsMax` and
+  `tailRowsTotal`), and must give the page `readTail` gives: every byte the kept rows were decoded from is
+  hashed again before they are used (`tailSums`), so a file cut short, written over or changed in place (a
+  secret masked at the same length) is read again once it grows, and rows of a failed read are not
+  kept. It returns ids, the last assistant text
   (280 runes, never a tool result, never a sidechain row), the last row's time, the context size,
   window and share (Claude: tokens and model; Codex: its `token_count` rows; OpenCode: the tokens
   and model id of the last settled answer, the window only when the service's `/api/model` lists
