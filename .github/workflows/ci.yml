@@ -4,7 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    # feat/command-gate collects the pull requests of one feature before main.
+    branches: [main, feat/command-gate]
 
 # Read-only: jobs run third-party code (dependency install scripts, dprint),
 # and a write token on a push to main could push a release tag.
