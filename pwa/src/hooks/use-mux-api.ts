@@ -4644,6 +4644,9 @@ export interface JobRun {
   check?: boolean
   // Go on from the work of the jobs it waits on once their check passed
   afterCheck?: boolean
+  // The commits of the jobs it waited on that were removed since: it goes on
+  // from their work too
+  afterHeads?: string[]
   approval?: { by: string; at: string; digest: string; checkSum?: string }
   approvedFrom?: { source: string; id: string }
 }

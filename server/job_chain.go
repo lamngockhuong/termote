@@ -156,6 +156,16 @@ func chainMet(p job) (sha, reason string) {
 	return "", chainWaitDone
 }
 
+// chainFrom is sha, the commit job p's work was found at, for a chained j to
+// start from: none when p's work is in another repository, where only its end
+// matters to j.
+func chainFrom(p, j job, sha string) string {
+	if p.Repo != "" && !sameAllowPath(p.Repo, j.Repo) {
+		return ""
+	}
+	return sha
+}
+
 // autoWaits is what the dispatcher still waits for before it starts j, and,
 // for a chained j, the work it starts from.
 func autoWaits(list []job, j job) (waits []autoWait, work chainWork) {
@@ -179,13 +189,13 @@ func autoWaits(list []job, j job) (waits []autoWait, work chainWork) {
 			continue
 		}
 		sha, reason := chainMet(list[i])
+		sha = chainFrom(list[i], j, sha)
 		switch {
 		case reason != "":
 			waits = append(waits, autoWait{id, reason})
+		case sha == "":
 		case list[i].State != "review":
-			if sha != "" {
-				work.done = append(work.done, chainHead{id, sha})
-			}
+			work.done = append(work.done, chainHead{id, sha})
 		case work.review.sha != "":
 			// Two branches nobody merged yet: one start holds only one.
 			waits = append(waits, autoWait{id, chainWaitDone})
@@ -247,7 +257,8 @@ func chainWaitedOn(list []job, id string) bool {
 
 // forgetChained is called as the user removes job gone from list: a chained
 // job that had what it waited for from it keeps its approval, and the
-// commit; for any other the list of jobs it waits on changes, which ends it.
+// commit, which the digest then names; for any other the list of jobs it
+// waits on changes, which ends it.
 func forgetChained(list []job, gone job) {
 	sha, reason := chainMet(gone)
 	if reason != "" {
@@ -255,13 +266,16 @@ func forgetChained(list []job, gone job) {
 	}
 	for i := range list {
 		j := &list[i]
-		if !j.chained() || jobFinished(j.State) || !slices.Contains(j.After, gone.ID) {
+		if !j.chained() || j.State != "todo" || !slices.Contains(j.After, gone.ID) {
 			continue
 		}
-		if sha != "" && !slices.Contains(j.Run.AfterHeads, sha) {
+		ap := j.Run.Approval
+		held := ap != nil && ap.Digest == runDigest(*j)
+		if sha := chainFrom(gone, *j, sha); sha != "" && !slices.Contains(j.Run.AfterHeads, sha) {
 			j.Run.AfterHeads = append(j.Run.AfterHeads, sha)
 		}
-		if ap := j.Run.Approval; ap != nil {
+		if held {
+			ap.Digest = runDigest(*j)
 			ap.After = slices.DeleteFunc(ap.After, func(id string) bool { return id == gone.ID })
 		}
 	}
@@ -361,8 +375,8 @@ func commitWithin(ctx context.Context, git *gitRunner, repo gitRepoInfo, sha, to
 // chainBase is the commit a chained j starts from, given the work of the
 // jobs it waits on: the one that holds all of it beyond the run's own base,
 // or that base when it holds it already. The job still in review always
-// counts. When no one commit holds it all, it is the user's to merge
-// (waits). A commit that is not in the repository is returned as it is: the
+// counts. When no one commit holds it all, what the base has included, it is
+// the user's to merge (waits). A commit that is not in the repository is returned as it is: the
 // start says so and stops.
 func (a *agentAPI) chainBase(ctx context.Context, j job, work chainWork) (head chainHead, waits []autoWait, err error) {
 	ctx, cancel := context.WithTimeout(ctx, checkGitTimeout)
@@ -406,7 +420,7 @@ func (a *agentAPI) chainBase(ctx context.Context, j job, work chainWork) (head c
 	}
 	for _, top := range tops {
 		holds := true
-		for _, h := range rest {
+		for _, h := range open {
 			in, err := commitWithin(ctx, git, repo, h.sha, top.sha)
 			if err != nil {
 				return chainHead{}, nil, err
@@ -421,6 +435,10 @@ func (a *agentAPI) chainBase(ctx context.Context, j job, work chainWork) (head c
 		if h != work.review {
 			waits = append(waits, autoWait{h.job, chainWaitMerge})
 		}
+	}
+	if len(waits) == 0 {
+		// The one in review lacks what the base has.
+		waits = []autoWait{{work.review.job, chainWaitMerge}}
 	}
 	return chainHead{}, waits, nil
 }

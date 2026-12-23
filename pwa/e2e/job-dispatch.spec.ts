@@ -279,6 +279,23 @@ test.describe('a chain of jobs, answered here', () => {
     expect(chain.approvals).toHaveLength(1)
   })
 
+  test('asks to read a chain again when it changed while the sheet was open', async ({ page }) => {
+    const chain = fakeChain(page)
+    await chain.install()
+    await openPlan(page)
+    const sheet = await openSheet(page)
+    Object.assign(chain.jobs[2], { prompt: 'Do something else', updated: '3-2' })
+    // The jobs are read again with the overview, every few seconds
+    await expect(sheet.getByRole('alert')).toContainText('The chain changed while you were reading it', {
+      timeout: 20_000,
+    })
+    const approve = sheet.getByRole('button', { name: /^Approve 3 jobs/ })
+    await expect(approve).toBeDisabled()
+    await sheet.getByRole('button', { name: 'I have read it' }).click()
+    await expect(approve).toBeEnabled()
+    expect(chain.approvals).toHaveLength(0)
+  })
+
   test('tells the checked jobs apart, and lets the next ones go on', async ({ page }) => {
     const chain = fakeChain(page)
     const [one, two, three] = chain.jobs

@@ -137,6 +137,14 @@ func TestAgentsJobAfterCheckFlag(t *testing.T) {
 	}
 }
 
+func TestPrintRunStartedFrom(t *testing.T) {
+	var out strings.Builder
+	printRun(&out, jobView{job: job{Run: chainRun(false), Dispatch: &jobDispatch{Tree: &dispatchTree{Base: shaA, From: jid(1)}}}})
+	if want := "Started from " + shortSHA(shaA) + ", the work of job " + jid(1); !strings.Contains(out.String(), want) {
+		t.Errorf("no %q in\n%s", want, out.String())
+	}
+}
+
 func TestAutoWaitText(t *testing.T) {
 	id := strings.Repeat("a", 16)
 	for want, aw := range map[string]autoWait{

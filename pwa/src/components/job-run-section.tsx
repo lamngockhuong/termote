@@ -120,6 +120,7 @@ type Run = NonNullable<Job['run']>
 export function RunSummary({ run }: { run: Run }) {
   const { t } = useT()
   const kind = agentLabel(run.kind)
+  const heads = (run.afterCheck && run.afterHeads) || []
   return (
     <p className="m-0">
       {t('jobs.run.summary', {
@@ -145,6 +146,13 @@ export function RunSummary({ run }: { run: Run }) {
             </span>
           )}
         </>
+      )}
+      {heads.length > 0 && (
+        <span className="block text-warning">
+          {t('jobs.chain.keptFrom', {
+            shas: visibleUnsafe(heads.map((h) => h.slice(0, 12)).join(', ')),
+          })}
+        </span>
       )}
     </p>
   )

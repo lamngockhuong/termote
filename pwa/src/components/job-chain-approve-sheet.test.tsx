@@ -134,9 +134,10 @@ describe('JobChainApproveSheet', () => {
     expect(api.chain).toHaveBeenCalledWith(['a', 'b', 'c'], true)
     // Nothing is approved before the server's jobs are read again
     expect(approve()).toBeDisabled()
-    await act(async () => done())
-    expect(approve()).toBeEnabled()
     again(three().map(chained))
+    await act(async () => done())
+    // Its own change needs no second reading
+    expect(approve()).toBeEnabled()
     expect(toggle()).toBeChecked()
     expect(screen.getAllByTestId('job-run-check')).toHaveLength(1)
     expect(screen.getByText(/with nobody watching/)).toBeInTheDocument()
@@ -147,6 +148,59 @@ describe('JobChainApproveSheet', () => {
     api.chain.mockResolvedValue(undefined)
     await act(async () => fireEvent.click(toggle() as HTMLElement))
     expect(api.chain).toHaveBeenLastCalledWith(['a', 'b', 'c'], false)
+  })
+
+  it('approves nothing that changed while it was open before it is read', async () => {
+    const jobs = three()
+    const { again } = show(jobs)
+    const added = [...jobs, step('d', ['c'], { prompt: 'new' })]
+    again(added)
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The chain changed while you were reading it',
+    )
+    expect(approve()).toBeDisabled()
+    const read = () => screen.queryByRole('button', { name: 'I have read it' })
+    fireEvent.click(read() as HTMLElement)
+    expect(read()).toBeNull()
+    expect(approve()).toBeEnabled()
+    // Another prompt, and a check turned on elsewhere
+    again(added.map((j) => ({ ...j, prompt: 'other' })))
+    expect(approve()).toBeDisabled()
+    again(added.map(chained))
+    expect(approve()).toBeDisabled()
+    again(added.map((j) => ({ ...j, updated: 'later' })))
+    expect(approve()).toBeEnabled()
+    // A change of the switch does not hide another one made meanwhile
+    api.chain.mockImplementation(async () => again(jobs.map(chained)))
+    await act(async () => fireEvent.click(toggle() as HTMLElement))
+    expect(approve()).toBeDisabled()
+    expect(read()).toBeInTheDocument()
+  })
+
+  it('names the workspace of each job, and what Termote adds to its prompt', () => {
+    const jobs = three()
+    jobs[0].workspace = 'w2'
+    jobs[1].workspace = undefined
+    jobs[2].runView = {
+      ...jobs[2].runView,
+      approved: false,
+      noResume: true,
+      preamble: 'No one is here.',
+    }
+    render(
+      <JobChainApproveSheet
+        jobId="a"
+        jobs={jobs}
+        groups={[{ id: 'w2', name: 'site' }]}
+        onClose={vi.fn()}
+      />,
+    )
+    expect(items()[0]).not.toHaveTextContent('In workspace')
+    expect(items()[1]).toHaveTextContent('In workspace w1')
+    expect(items()[1]).toHaveTextContent('No one is here.')
+    expect(items()[1]).toHaveTextContent('cannot resume')
+    expect(items()[2]).toHaveTextContent('In workspace site')
+    expect(items()[2]).not.toHaveTextContent('No one is here.')
   })
 
   it("shows each repository's commands with its own jobs", () => {

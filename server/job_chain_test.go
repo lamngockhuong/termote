@@ -91,6 +91,11 @@ func TestAutoWaits(t *testing.T) {
 	if jobStartBlock(f, list[3]) != blockWaitsOn {
 		t.Error("start --job would start it")
 	}
+	// Work in another repository only has to be found good.
+	list[0].Repo, list[1].Repo, list[3].Repo = "/other", "/r", "/r"
+	if waits, work = autoWaits(list, list[3]); len(waits) != 0 || work.review != (chainHead{jid(1), shaB}) || len(work.done) != 1 {
+		t.Errorf("another repository: %v %+v", waits, work)
+	}
 	list[3].State = "active"
 	if autoStartBlock(f, list[3]) == "" {
 		t.Error("an active job may start")
@@ -249,6 +254,26 @@ func TestChainRemovePredecessor(t *testing.T) {
 	if err := applyRunInput(&j, run, false); err != nil || !slices.Equal(j.Run.AfterHeads, []string{shaA}) {
 		t.Errorf("proposed again: %v %+v", err, j.Run)
 	}
+	// It is part of what is approved, and goes with the option.
+	with := runDigest(j)
+	if err := applyRunInput(&j, &jobRun{Kind: "claude", Worktree: run.Worktree}, false); err != nil || j.Run.AfterHeads != nil {
+		t.Errorf("option off: %v %+v", err, j.Run)
+	}
+	j.Run = chainRun(true)
+	if runDigest(j) == with {
+		t.Error("the digest leaves the kept commit out")
+	}
+	// Work in another repository leaves no commit to start from.
+	s, a, b, lost = chainStore(t)
+	set(t, s, a.ID, func(j *job) {
+		j.Repo, j.State, j.Check = "/other", "done", &jobCheck{State: checkPassed, Head: shaA}
+	})
+	if _, err := s.remove(a.ID, "", true); err != nil {
+		t.Fatal(err)
+	}
+	if j := got(t, s, b.ID); len(*lost) != 0 || !runApproved(j) || j.Run.AfterHeads != nil {
+		t.Errorf("another repository: lost %v job %+v", *lost, j.Run)
+	}
 	// Removed before it met the condition: what it waits on changed.
 	s, a, b, lost = chainStore(t)
 	set(t, s, a.ID, func(j *job) { j.State = "done" })
@@ -322,6 +347,31 @@ func TestChainFormatAndCleared(t *testing.T) {
 	}
 }
 
+// A job added to a full ledger takes the room of none it waits on.
+func TestChainAddedToAFullLedger(t *testing.T) {
+	s, a, b, _ := chainStore(t)
+	set(t, s, a.ID, func(j *job) { j.State = "done" })
+	if _, err := s.remove(b.ID, "", false); err != nil {
+		t.Fatal(err)
+	}
+	for {
+		if list, _ := s.jobs(); len(list) >= maxJobs {
+			break
+		}
+		if _, err := s.create(job{Title: "x", State: "todo"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	next := job{Title: "b", State: "todo", After: []string{a.ID}, Run: chainRun(true)}
+	if _, err := s.create(next); err != errTooManyJobs {
+		t.Errorf("chained: %v", err)
+	}
+	next.Run = nil
+	if j, err := s.create(next); err != nil || len(j.After) != 0 {
+		t.Errorf("plain: %v %v", j.After, err)
+	}
+}
+
 func TestChainRunInput(t *testing.T) {
 	r, _, err := parseRunInput(json.RawMessage(`{"kind":"claude","branch":"x","afterCheck":true}`))
 	if err != nil || !r.AfterCheck {
@@ -339,8 +389,19 @@ func TestChainRunInput(t *testing.T) {
 		t.Errorf("no after, changed = %d %v", code, out)
 	}
 	b := jt.create(map[string]any{"title": "B", "workspace": "w1", "prompt": "b", "after": []string{id}, "run": run})
-	if !jt.stored(b["id"].(string)).Run.AfterCheck {
+	next := b["id"].(string)
+	if !jt.stored(next).Run.AfterCheck {
 		t.Error("not kept")
+	}
+	// Other jobs to wait on: the commits kept of those removed go. The run
+	// may still be changed once it waits on none.
+	set(t, jt.agent.jobs, next, func(j *job) { j.Run.AfterHeads = []string{shaA} })
+	if code, out := jt.patch("socket", next, map[string]any{"after": []string{}}); code != http.StatusOK || jt.stored(next).Run.AfterHeads != nil {
+		t.Errorf("other jobs = %d %v", code, out)
+	}
+	run["mode"] = "plan"
+	if code, out := jt.patch("socket", next, map[string]any{"run": run}); code != http.StatusOK || jt.stored(next).Run.Mode != "plan" {
+		t.Errorf("changed again = %d %v", code, out)
 	}
 }
 
@@ -695,6 +756,8 @@ func TestChainBase(t *testing.T) {
 		"two apart":               {"", chainWork{done: []chainHead{h("A", a), h("B", b)}}, chainHead{}, []autoWait{{"A", chainWaitMerge}, {"B", chainWaitMerge}}},
 		"review apart from done":  {"", chainWork{review: h("A", a), done: []chainHead{h("B", b)}}, chainHead{}, []autoWait{{"B", chainWaitMerge}}},
 		"review below done":       {"", chainWork{review: h("A", a), done: []chainHead{h("A2", onA)}}, chainHead{}, []autoWait{{"A2", chainWaitMerge}}},
+		"review lacks a merged":   {"b", chainWork{review: h("A", a), done: []chainHead{h("B", b)}}, chainHead{}, []autoWait{{"A", chainWaitMerge}}},
+		"done lacks a merged":     {"b", chainWork{done: []chainHead{h("A", a), h("B", b)}}, chainHead{}, []autoWait{{"A", chainWaitMerge}}},
 		"gone":                    {"", chainWork{done: []chainHead{h("A", shaA)}}, h("A", shaA), nil},
 		"no such base":            {"nope", chainWork{done: []chainHead{h("A", a)}}, h("A", a), nil},
 	} {

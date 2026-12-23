@@ -626,7 +626,7 @@ export async function setChainAfterCheck(
       const job = state.jobs.find((j) => j.id === id)
       if (!job?.run) continue
       const check = on || !!job.run.check
-      const afterCheck = on && !!job.after?.length
+      const afterCheck = on && (!!job.after?.length || !!job.run.afterCheck)
       if (check !== !!job.run.check || afterCheck !== !!job.run.afterCheck)
         await setJobAfterCheck(job, job.run, check, afterCheck)
     }

@@ -318,6 +318,10 @@ describe('useJobs', () => {
         after: ['b'],
       }),
       job('d'),
+      // It goes on from a job removed since: turning on keeps that
+      job('e', {
+        run: { kind: 'claude', worktree, check: true, afterCheck: true },
+      }),
     ]
     api.fetchJobs.mockResolvedValue(list(held))
     renderHook(() => useJobs())
@@ -326,7 +330,7 @@ describe('useJobs', () => {
     api.updateJob.mockImplementation(async (id: string) =>
       held.find((j) => j.id === id),
     )
-    const ids = ['a', 'b', 'c', 'd', 'gone']
+    const ids = ['a', 'b', 'c', 'd', 'e', 'gone']
     await act(() => setChainAfterCheck(ids, true))
     const sent = () =>
       api.updateJob.mock.calls.map(([id, c]) => [
@@ -343,7 +347,10 @@ describe('useJobs', () => {
     api.updateJob.mockClear()
     // Off: they wait until done again, the check stays
     await act(() => setChainAfterCheck(ids, false))
-    expect(sent()).toEqual([['c', true, false]])
+    expect(sent()).toEqual([
+      ['c', true, false],
+      ['e', true, false],
+    ])
     // A refusal stops there, the jobs read again all the same
     api.updateJob.mockClear()
     api.fetchJobs.mockClear()

@@ -633,7 +633,7 @@ func (s *jobStore) addIf(j job, keepFinished bool, same func(job) bool) (job, bo
 		}
 		if len(list) >= maxJobs {
 			// Finished jobs make room, oldest first.
-			if i := oldestFinished(list); i >= 0 && !keepFinished {
+			if i := oldestFinished(append(slices.Clone(list), j)); i >= 0 && i < len(list) && !keepFinished {
 				list = slices.Delete(list, i, i+1)
 			} else {
 				return nil, errTooManyJobs

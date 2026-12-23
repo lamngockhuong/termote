@@ -843,6 +843,7 @@ export function OverviewJobs({
         <JobChainApproveSheet
           jobId={chaining}
           jobs={store.jobs}
+          groups={groups}
           onClose={() => setChaining(null)}
         />
       )}

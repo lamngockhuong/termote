@@ -222,8 +222,9 @@ on), it starts from their work as soon as that passed (`server/job_chain.go#auto
   count.
 - At most one of them may still be in review: one worktree starts from one branch that is not merged.
 - The base is the commit that passed. For jobs that are done, it is the run's own base when that holds
-  their work already, else the one commit that holds all of it; with none, the job waits until the user
-  merges (`server/job_chain.go#agentAPI.chainBase`). It is written in the lease, so what happens to the branch before
+  their work already, else the one commit that holds all of it, merged work included; with none, the job waits until the user
+  merges (`server/job_chain.go#agentAPI.chainBase`). After a squash merge no commit ever does: the user turns `afterCheck` off.
+  A job in another repository only has to be found good; its commit is not used (`server/job_chain.go#chainFrom`). It is written in the lease, so what happens to the branch before
   later changes nothing, and the job's details name the commit and the job it came from.
 - The branch has to be new, and the worktree has to start at that commit. Otherwise the start stops at once,
   with a push: `chain_base_missing`, `chain_branch_exists`, `chain_base_other`
@@ -233,11 +234,13 @@ on), it starts from their work as soon as that passed (`server/job_chain.go#auto
 The PWA approves a chain in one go: the sheet, opened from a job's details or from the dependency graph, lists every
 unfinished job of it with all that a single approval shows, in the order they run (`pwa/src/utils/jobs.ts#chainOf`,
 `pwa/src/components/job-chain-approve-sheet.tsx#JobChainApproveSheet`). Its switch, off at first, turns on the check and
-`afterCheck` of the jobs that can take them, and the jobs are read again before anything is approved. One request then
+`afterCheck` of the jobs that can take them, and the jobs are read again before anything is approved. When the chain changes in any other way
+while the sheet is open, the button stays off until the user says they read it again. One request then
 approves up to 20, all or none (`server/job_chain.go#agentAPI.handleRunsApprove`). Each job
 keeps its own approval, which also names the jobs it waits on: when that list changes, the
 approval ends and the user is told once (`server/job_chain.go#jobStore.tidyChains`). A job waited on that is not checked
-keeps the approval from being given (`chain_no_check`). `start --job` and `jobs --ready` keep the plain rule; the
+keeps the approval from being given (`chain_no_check`). When the user removes a job whose work was found good, the job after keeps its commit
+(`afterHeads`, shown before the approval and covered by it) until the jobs it waits on are changed. `start --job` and `jobs --ready` keep the plain rule; the
 list tells what the dispatcher waits for apart, as `autoWaits`.
 
 When the branch before is squash-merged, the job after keeps its old base: Termote rebases nothing.

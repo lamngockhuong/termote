@@ -15,6 +15,7 @@ import {
   jobWorkspace,
   runApprovable,
   runOpen,
+  workspaceName,
 } from '../utils/jobs'
 import { errorKey, serverErrorText } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
@@ -24,8 +25,10 @@ import {
   RunLoosens,
   RunPromptStart,
   RunSummary,
+  runPromptOf,
   runState,
 } from './job-run-section'
+import { PreambleNote } from './preamble-note'
 import { Button } from './ui/button'
 import { Sheet } from './ui/sheet'
 import { Switch } from './ui/switch'
@@ -33,10 +36,33 @@ import { WorktreeSetupSheet } from './worktree-setup-sheet'
 
 const NO_IDS: ReadonlySet<string> = new Set()
 
+// What the user reads of the jobs to approve, told apart from what the sheet's
+// own switch sets: another job, prompt, worktree... than the one read has to be
+// read again before it is approved
+function readOf(todo: readonly Job[]): { core: string; checks: string } {
+  return {
+    core: JSON.stringify(
+      todo.map((j) => {
+        const { kind, mode, worktree, setup, afterHeads } = j.run ?? {}
+        const run = [kind, mode, worktree, setup, afterHeads]
+        return [j.id, j.title, runPromptOf(j), j.after, j.workspace, run]
+      }),
+    ),
+    checks: JSON.stringify(
+      todo.map((j) => [
+        j.run?.afterCheck,
+        j.run?.check && (j.runView?.checkSum ?? ''),
+      ]),
+    ),
+  }
+}
+
 interface Props {
   // Any job of the chain
   jobId: string
   jobs: readonly Job[]
+  // The groups, for the workspaces' names
+  groups?: readonly { id: string; name: string }[]
   onClose: () => void
 }
 
@@ -45,8 +71,10 @@ interface Props {
 // before an approval, then one button for those not approved yet. The server
 // approves all of them or none, each as it is shown here. One switch has them
 // go on from one another once checked: it is saved first and the jobs read
-// again, so what is approved is always what the server holds.
-export function JobChainApproveSheet({ jobId, jobs, onClose }: Props) {
+// again, so what is approved is always what the server holds. Any other change
+// while the sheet is open (a job an agent adds to the chain) is not approved
+// before the user says they read it.
+export function JobChainApproveSheet({ jobId, jobs, groups, onClose }: Props) {
   const { t } = useT()
   const switchId = useId()
   const machine = useOpenMachine()
@@ -59,6 +87,19 @@ export function JobChainApproveSheet({ jobId, jobs, onClose }: Props) {
   const chain = chainOf(jobs, jobId)
   const todo = chain.filter((j) => runOpen(j) && !j.runView?.approved)
   const ready = todo.every(runApprovable)
+  const now = readOf(todo)
+  const [read, setRead] = useState(now)
+  // The switch was saved: its own change needs no second reading
+  const [switched, setSwitched] = useState(false)
+  if (switched && !busy) {
+    setSwitched(false)
+    if (now.core === read.core) setRead(now)
+  }
+  const changed =
+    !busy &&
+    !switched &&
+    todo.length > 0 &&
+    (now.core !== read.core || now.checks !== read.checks)
   const risky = todo.filter((j) => j.runView?.loosens || j.run?.check).length
   // The jobs the switch is for: not started, with a worktree to check, none
   // made by a schedule or a trigger
@@ -134,12 +175,16 @@ export function JobChainApproveSheet({ jobId, jobs, onClose }: Props) {
                 disabled={busy}
                 labelledBy={switchId}
                 onChange={() =>
-                  void act(() =>
-                    setChainAfterCheck(
-                      checkable.map((j) => j.id),
-                      !on,
-                    ),
-                  )
+                  void act(async () => {
+                    try {
+                      await setChainAfterCheck(
+                        checkable.map((j) => j.id),
+                        !on,
+                      )
+                    } finally {
+                      setSwitched(true)
+                    }
+                  })
                 }
               />
             </div>
@@ -158,6 +203,13 @@ export function JobChainApproveSheet({ jobId, jobs, onClose }: Props) {
                 <h3 className="m-0 break-words text-[13px] font-semibold">
                   {i + 1}. {visibleUnsafe(j.title)}
                 </h3>
+                {jobWorkspace(j) && (
+                  <p className="m-0 break-words text-fg-muted">
+                    {t('jobs.card.workspace', {
+                      name: workspaceName(jobWorkspace(j), groups),
+                    })}
+                  </p>
+                )}
                 {j.run ? (
                   <>
                     <RunSummary run={j.run} />
@@ -195,6 +247,11 @@ export function JobChainApproveSheet({ jobId, jobs, onClose }: Props) {
                 {open && j.run && (
                   <>
                     {j.runView?.loosens && <RunLoosens />}
+                    {j.runView?.noResume && !j.runView.unsupported && (
+                      <p className="m-0 text-fg-muted">
+                        {t('jobs.run.noResume')}
+                      </p>
+                    )}
                     <RunPromptStart job={j} />
                     {j.run.check &&
                       (oneCheck ? (
@@ -204,6 +261,13 @@ export function JobChainApproveSheet({ jobId, jobs, onClose }: Props) {
                       ) : (
                         <RunCheckCommands view={j.runView} />
                       ))}
+                    {j.runView?.preamble && (
+                      <PreambleNote
+                        text={j.runView.preamble}
+                        v={j.runView.preambleV ?? 0}
+                        via={j.runView.preambleVia}
+                      />
+                    )}
                   </>
                 )}
               </li>
@@ -236,11 +300,26 @@ export function JobChainApproveSheet({ jobId, jobs, onClose }: Props) {
             {t('jobs.chain.tooMany', { most: RUNS_APPROVE_MOST })}
           </p>
         )}
+        {changed && (
+          <div className="flex flex-wrap items-center gap-2">
+            <p
+              role="alert"
+              className="m-0 min-w-0 flex-1 basis-48 text-warning"
+            >
+              {t('jobs.chain.changed')}
+            </p>
+            <Button size="sm" onClick={() => setRead(now)}>
+              {t('jobs.chain.changedRead')}
+            </Button>
+          </div>
+        )}
         {todo.length > 0 && (
           <Button
             variant="primary"
             className="h-auto min-h-touch flex-wrap py-2"
-            disabled={busy || !ready || todo.length > RUNS_APPROVE_MOST}
+            disabled={
+              busy || changed || !ready || todo.length > RUNS_APPROVE_MOST
+            }
             onClick={() => void act(() => approveRuns(todo))}
           >
             <span>{t('jobs.chain.approve', { count: todo.length })}</span>

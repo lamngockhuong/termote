@@ -66,7 +66,7 @@ describe('what a job waits for', () => {
       'Waits for the check of job a',
       'The check of job a did not pass: read its work, then let the next jobs go on',
       'Nobody checked job a: let the next jobs go on yourself',
-      'Waits for you to merge a job removed since: no single commit holds all the work it goes on from',
+      'Waits for you to merge a job removed since: no single commit holds all the work it goes on from. After a squash merge, turn off “Run right after the job before passes its check”',
       'Waits until gone is done',
     ])
     expect(rows.map((r) => r.className === 'text-warning')).toEqual([

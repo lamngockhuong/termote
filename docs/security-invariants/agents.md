@@ -2104,7 +2104,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   - **Several at once** (`POST /api/mux/jobs/runs/approve`, `handleRunsApprove`): 1 to 20 jobs, each its own
     approval under every rule of a single one (the same `approvable` and `approveRun`; each names its `updated`,
     digest, `shown`, `checkSum` and `after`). One write of the ledger, all or none: one refused job approves
-    none, and the answer (409 `runs_refused`) gives the id and code of each refused job only
+    none; the sheet (`pwa/src/components/job-chain-approve-sheet.tsx`) approves only what the user read: a chain that
+    changed while it was open is read again first. The answer (409 `runs_refused`) gives the id and code of each refused job only
     (`TestRunsApproveChain`, `TestRunsApproveRefusals`, `TestMachineRunsApproveSeveral`).
   - **The approval card** (`pwa/src/components/job-run-section.tsx`) shows the agent, mode, worktree,
     the start of the prompt with every line starting with `!` marked, those further down listed under it
@@ -2311,7 +2312,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     - _The approval names the jobs waited on_ (`approval.after`, beside a digest that covers the switch, left out
       when off so older approvals hold; `shown` holds `afterCheck`, else `client_too_old`). Another list
       ends it, with an event, an audit and one push (`tidyChains`). A job the user removes after it met
-      the condition only leaves the list, its commit kept (`afterHeads`, the server's). An unfinished job
+      the condition only leaves the list, its commit kept (`afterHeads`, the server's; in the digest, shown by the card and the
+      sheet, and gone once a request changes the list or turns the switch off: `TestChainRemovePredecessor`). An unfinished job
       waited on without a check is refused, `chain_no_check`.
     - _The commit is pinned._ The base is the commit that passed, chosen before the lease with `gitRunner` in the
       main checkout, kept in the lease and compared with the ledger again under its lock (`chainHolds`): what the
@@ -2319,11 +2321,15 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       used when it holds that work already; work no one commit holds waits for a merge. The commit has to
       be there (`chain_base_missing`), the branch has to be new (`chain_branch_exists`) and the worktree's HEAD
       has to be that commit whatever the backend did (`chain_base_other`); each stops the job at once, told.
+      Work in another repository gives no commit (`chainFrom`).
     - _A failed start deletes only the branch it made_, with `update-ref -d` naming the commit it was made from, once
       its worktree is gone (`dropChainBranch`, `TestDropChainBranch`): one that moved or was there stays.
     - _Accepted gaps._ A pass is what Checks above says it is, so one weak check carries into every
       job after it, with nobody looking between; the page says so before the approval. When the branch before
-      is squash-merged, the job after keeps its old base: nothing is rebased.
+      is squash-merged, the job after keeps its old base: nothing is rebased. Letting a chain go on takes the
+      commit the branch is at as the user says so, not one the page named; the job's history names it. The
+      pin is by commit id: an agent that rewrites what an id stands for (`git replace`) runs with the user's
+      rights and could as well write in the next worktree.
     - Audits `job_dispatched` with `base` and `from`, `job_run_unapproved` (`chain_changed`),
       `job_branch_dropped`.
   - **Accepted gaps.** An approved agent runs with the user's rights, so its mode is what the user

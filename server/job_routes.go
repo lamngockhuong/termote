@@ -427,7 +427,8 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 		if err := a.applyJobOrder(list, j, order); err != nil {
 			return err
 		}
-		if run != nil && run.AfterCheck && len(j.After) == 0 {
+		if run != nil && run.AfterCheck && len(j.After) == 0 && (orig.Run == nil || !orig.Run.AfterCheck) {
+			// One that was so already may be changed in another part.
 			return errRunChainAfter
 		}
 		if err := a.applyJobWorkspace(j, agent, ws); err != nil {
@@ -846,6 +847,11 @@ func (a *agentAPI) applyJobOrder(list []job, j *job, o jobOrder) error {
 		j.After = o.after
 		if len(diff) > 0 {
 			a.jobs.addEvent(j, "after", strings.Join(diff, " "))
+			if j.Run != nil {
+				// It waits on other work now: that of the jobs removed
+				// since the last list goes with that list.
+				j.Run.AfterHeads = nil
+			}
 		}
 	}
 	if o.setPrio && o.priority != j.Priority {

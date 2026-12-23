@@ -271,7 +271,7 @@ func applyRunInput(j *job, run *jobRun, clear bool) error {
 		// A server-made job's run is its template's.
 		return errRunBound
 	}
-	if j.Run != nil {
+	if j.Run != nil && run.AfterCheck {
 		run.AfterHeads = j.Run.AfterHeads
 	}
 	j.Run = run
@@ -313,9 +313,10 @@ func runDigest(j job) string {
 		Setup      string     `json:"setup"`
 		PostReview string     `json:"postReview"`
 		// Left out when off, so a digest approved before it stays the same.
-		Check      bool `json:"check,omitempty"`
-		AfterCheck bool `json:"afterCheck,omitempty"`
-	}{1, j.Repo, issue, runPrompt(j), j.Run.Kind, j.Run.Mode, tree, j.Run.Setup, "", j.Run.Check, j.Run.AfterCheck})
+		Check      bool     `json:"check,omitempty"`
+		AfterCheck bool     `json:"afterCheck,omitempty"`
+		AfterHeads []string `json:"afterHeads,omitempty"`
+	}{1, j.Repo, issue, runPrompt(j), j.Run.Kind, j.Run.Mode, tree, j.Run.Setup, "", j.Run.Check, j.Run.AfterCheck, j.Run.AfterHeads})
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
 }

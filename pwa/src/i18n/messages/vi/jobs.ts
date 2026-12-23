@@ -777,6 +777,10 @@ export default {
   'jobs.chain.risky_other': '{count} việc nới quyền hoặc có lệnh kiểm tra',
   'jobs.chain.blocked':
     'Có việc chưa duyệt được, lý do ghi ở từng việc. Cả chuỗi được duyệt cùng một lúc',
+  'jobs.chain.changed':
+    'Chuỗi đã đổi trong lúc bạn đọc. Hãy đọc lại các việc ở trên rồi mới duyệt',
+  'jobs.chain.changedRead': 'Tôi đã đọc lại',
+  'jobs.chain.keptFrom': 'Bắt đầu từ cả kết quả của các việc đã bị xóa: {shas}',
   'jobs.chain.tooMany': 'Mỗi lần duyệt được nhiều nhất {most} việc',
   'jobs.chain.allApproved': 'Mọi việc ở đây đã được duyệt hoặc đã bắt đầu',
   'jobs.chain.none': 'Chuỗi này không còn việc nào chưa xong',
@@ -797,7 +801,7 @@ export default {
   'jobs.wait.user':
     '{title} chưa được kiểm tra: đang đợi bạn cho việc sau chạy tiếp',
   'jobs.wait.merge':
-    'Đang đợi bạn merge {title}: chưa có commit nào chứa đủ kết quả của các việc trước',
+    'Đang đợi bạn merge {title}: chưa có commit nào chứa đủ kết quả của các việc trước. Nếu đã squash merge, hãy tắt “Chạy ngay khi việc trước qua kiểm tra”',
   'jobs.wait.removed': 'một việc đã bị xóa',
   'jobs.card.checkPassed': 'Đã qua kiểm tra',
   'jobs.card.checkFailed': 'Chưa đạt kiểm tra',

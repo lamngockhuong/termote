@@ -922,6 +922,13 @@ export default {
   'jobs.chain.risky_other': '{count} with looser permissions or check commands',
   'jobs.chain.blocked':
     'Some jobs cannot be approved yet: see the reason on each. The chain is approved all at once',
+  // Another job, prompt or setting than when the sheet opened
+  'jobs.chain.changed':
+    'The chain changed while you were reading it. Read the jobs above again before you approve them',
+  'jobs.chain.changedRead': 'I have read it',
+  // {shas}: commits
+  'jobs.chain.keptFrom':
+    'Also starts from the work of jobs removed since: {shas}',
   'jobs.chain.tooMany': 'At most {most} jobs are approved at once',
   'jobs.chain.allApproved': 'Every job here is approved or has started',
   'jobs.chain.none': 'No job of this chain is left to do',
@@ -944,7 +951,7 @@ export default {
     'The check of {title} did not pass: read its work, then let the next jobs go on',
   'jobs.wait.user': 'Nobody checked {title}: let the next jobs go on yourself',
   'jobs.wait.merge':
-    'Waits for you to merge {title}: no single commit holds all the work it goes on from',
+    'Waits for you to merge {title}: no single commit holds all the work it goes on from. After a squash merge, turn off “Run right after the job before passes its check”',
   'jobs.wait.removed': 'a job removed since',
   'jobs.card.checkPassed': 'Check passed',
   'jobs.card.checkFailed': 'Check did not pass',

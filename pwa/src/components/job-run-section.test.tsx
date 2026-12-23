@@ -230,6 +230,22 @@ describe('JobRunSection', () => {
     await act(async () => fireEvent.click(toggle() as HTMLElement))
     expect(mockChain).toHaveBeenCalledWith(waits, run, true, true)
     // On, with the jobs it waited on gone since: it can be turned off
+    const kept = { ...run, afterHeads: ['a'.repeat(40)] }
+    const off = render(<JobRunSection job={job({ run: kept })} canApprove />)
+    expect(screen.queryByText(/removed since/)).toBeNull()
+    off.unmount()
+    const shown = render(
+      <JobRunSection
+        job={job({ run: { ...kept, afterCheck: true } })}
+        canApprove
+      />,
+    )
+    expect(
+      screen.getByText(
+        'Also starts from the work of jobs removed since: aaaaaaaaaaaa',
+      ),
+    ).toBeVisible()
+    shown.unmount()
     const on = job({ run: { ...run, check: undefined, afterCheck: true } })
     rerender(show(on))
     expect(toggle()).toBeChecked()
