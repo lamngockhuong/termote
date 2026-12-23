@@ -137,6 +137,9 @@ func printRun(w io.Writer, j jobView) {
 func checkLine(c jobCheck) string {
 	switch c.State {
 	case checkRunning:
+		if c.Waiting != nil {
+			return "waits for a free slot (termote gate status)"
+		}
 		return "running at " + plainText(shortSHA(c.Head))
 	case checkPassed:
 		return "passed at " + plainText(shortSHA(c.Head))

@@ -100,6 +100,7 @@ func runServe(args []string) int {
 	cfg.CLIStartModeDir = filepath.Join(c.stateDir(), "cli-start-mode")
 	cfg.InstanceDir = c.stateDir()
 	cfg.GateWatch = c.serverGateWatch
+	cfg.CheckGate = &checkGate{c}
 	if cfg.LocalSocketDir != "" {
 		sweepLoginFiles(cfg.LocalSocketDir)
 	}

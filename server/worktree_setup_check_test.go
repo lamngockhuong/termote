@@ -194,20 +194,20 @@ func TestWorktreeSetupCheckRoutes(t *testing.T) {
 func TestStartCheck(t *testing.T) {
 	h := newSetupHarness(t)
 	os.WriteFile(filepath.Join(h.repo, "dev.json"), []byte("{}"), 0o600)
-	if _, err := h.setup.startCheck(newSetupRunID(), h.repo, h.wt, "feat/x", ""); !errors.Is(err, errCheckMissing) {
+	if _, err := h.setup.startCheck(newSetupRunID(), h.repo, h.wt, "feat/x", "", nil); !errors.Is(err, errCheckMissing) {
 		t.Fatalf("without a setup = %v", err)
 	}
 	cfg := worktreeSetupConfig{Copy: []string{"dev.json"}, Setup: []string{"echo prepared"}}
 	entry := h.put(cfg, "")
-	if _, err := h.setup.startCheck(newSetupRunID(), h.repo, h.wt, "feat/x", ""); !errors.Is(err, errCheckMissing) {
+	if _, err := h.setup.startCheck(newSetupRunID(), h.repo, h.wt, "feat/x", "", nil); !errors.Is(err, errCheckMissing) {
 		t.Fatalf("a setup without a check = %v", err)
 	}
 	cfg.Check = []string{shellLines("echo checked $WORKTREE_BRANCH; exit 3", "echo checked $env:WORKTREE_BRANCH; exit 3")}
 	h.put(cfg, entry["updated"].(string))
-	if _, err := h.setup.startCheck(newSetupRunID(), h.repo, h.wt, "feat/x", strings.Repeat("0", 64)); !errors.Is(err, errCheckMissing) {
+	if _, err := h.setup.startCheck(newSetupRunID(), h.repo, h.wt, "feat/x", strings.Repeat("0", 64), nil); !errors.Is(err, errCheckMissing) {
 		t.Fatalf("another digest = %v", err)
 	}
-	m, err := h.setup.startCheck(newSetupRunID(), h.repo, h.wt, "feat/x", h.setup.checkSum(h.repo))
+	m, err := h.setup.startCheck(newSetupRunID(), h.repo, h.wt, "feat/x", h.setup.checkSum(h.repo), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,14 +236,14 @@ func TestCheckHoldsTheWorktreeAndStops(t *testing.T) {
 	sum := h.setup.checkSum(h.repo)
 	start := func() setupRunMeta {
 		t.Helper()
-		m, err := h.setup.startCheck(newSetupRunID(), h.repo, h.wt, "feat/x", sum)
+		m, err := h.setup.startCheck(newSetupRunID(), h.repo, h.wt, "feat/x", sum, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return m
 	}
 	m := start()
-	if _, err := h.setup.startCheck(newSetupRunID(), h.repo, h.wt, "feat/x", sum); !errors.Is(err, errSetupRunning) {
+	if _, err := h.setup.startCheck(newSetupRunID(), h.repo, h.wt, "feat/x", sum, nil); !errors.Is(err, errSetupRunning) {
 		t.Errorf("a second check = %v", err)
 	}
 	code, out, _ := h.do("full", http.MethodPost, "/api/mux/worktree-setup/rerun", map[string]any{"groupId": "wR", "path": h.wt, "branch": "feat/x"})

@@ -95,16 +95,19 @@ func setupEnvPath(env []string) string {
 	return ""
 }
 
-// runSetupCommands runs cmds in dir, each to its end, stopping at the first
+// setupRunner runs one command line, as runSetupCommand does.
+type setupRunner func(ctx context.Context, dir string, env []string, line string, log io.Writer) (int, error)
+
+// runSetupCommands has run run cmds in dir, each to its end, stopping at the first
 // that fails, until ctx ends. state is ok, failed (exit is the command's
 // code), timeout (ctx's deadline passed) or stopped (ctx canceled).
-func runSetupCommands(ctx context.Context, dir string, env, cmds []string, log io.Writer) (state string, exit int) {
+func runSetupCommands(ctx context.Context, run setupRunner, dir string, env, cmds []string, log io.Writer) (state string, exit int) {
 	for i, c := range cmds {
 		if err := ctx.Err(); err != nil {
 			return ctxState(err), 0
 		}
 		fmt.Fprintf(log, "\n$ %s\n", c)
-		code, err := runSetupCommand(ctx, dir, env, c, log)
+		code, err := run(ctx, dir, env, c, log)
 		switch {
 		case ctx.Err() != nil:
 			fmt.Fprintf(log, "[command %d of %d %s]\n", i+1, len(cmds), map[string]string{setupTimedOut: "timed out", setupStopped: "stopped"}[ctxState(ctx.Err())])

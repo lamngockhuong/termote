@@ -182,7 +182,7 @@ func (ct *checkTest) startRound() {
 func (ct *checkTest) settle() {
 	ct.t.Helper()
 	ck := &ct.agent.dispatch.checks
-	waitUntil(ct.t, "the check's end", func() bool {
+	gateUntil(ct.t, "the check's end", func() bool {
 		ck.mu.Lock()
 		defer ck.mu.Unlock()
 		return ck.job == ""

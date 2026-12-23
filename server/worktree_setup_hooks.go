@@ -166,14 +166,15 @@ func (s *worktreeSetup) checkSum(main string) string {
 // are still the ones of sum (the digest the user approved): nothing is
 // copied or linked. errCheckMissing when they are not, or there are none;
 // errSetupRunning while another run of the worktree goes on. The run gets
-// id, which its caller recorded first (newSetupRunID).
-func (s *worktreeSetup) startCheck(id, main, wt, branch, sum string) (setupRunMeta, error) {
+// id, which its caller recorded first (newSetupRunID); wait is its
+// setupRunSpec.Wait, nil for none.
+func (s *worktreeSetup) startCheck(id, main, wt, branch, sum string, wait func(context.Context, io.Writer, func() bool) setupSlot) (setupRunMeta, error) {
 	repo, e, ok := s.checkSetup(main)
 	if !ok || e.checkSum() != sum {
 		return setupRunMeta{}, errCheckMissing
 	}
 	return s.runs.start(setupRunSpec{ID: id, Kind: "check", Worktree: wt, Branch: branch, Main: repo.Main,
-		Commands: e.Check, Timeout: e.checkTimeout()})
+		Commands: e.Check, Timeout: e.checkTimeout(), Wait: wait})
 }
 
 // teardown stops a setup or a check still running in the worktree at wt, then runs

@@ -296,6 +296,9 @@ func (a *worktreeSetupAPI) handleRerun(w http.ResponseWriter, r *http.Request) {
 		writeSetupError(w, errWorktreeChanged)
 		return
 	}
+	// A check that still waits for its slot gives way: its job is judged
+	// again after the setup.
+	a.setup.runs.stopWaiting(found.Path)
 	if _, running := a.setup.runs.running(found.Path); running {
 		writeSetupError(w, errSetupRunning)
 		return

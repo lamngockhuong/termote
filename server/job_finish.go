@@ -216,7 +216,7 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 		}
 	}
 	switch {
-	case j.State != "review" && !jobFinished(j.State):
+	case j.State != "review" && !jobFinished(j.State) && !j.checkWaits():
 		return nil, false, errFinishJobActive
 	}
 	plan, err := a.finishCheck(ctx, j, in)
@@ -231,6 +231,15 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	}
 	if err := finishTreeRefusal(plan, j.CI, in); err != nil {
 		return nil, false, err
+	}
+	// Its agent is done and only a slot was missing for the check: the finish
+	// takes the check's place, once nothing it read refuses it.
+	if checked.checkWaits() {
+		if j, err = a.finishUnchecked(checked); err != nil {
+			return nil, false, err
+		}
+		checked = j
+		defer a.finishLeft(id)
 	}
 	// The teardown, before the locks: a setup still running there stops
 	// first, and a teardown that fails never keeps the worktree. Its
@@ -308,6 +317,43 @@ func (a *agentAPI) finishServerMade(j job, by string) error {
 	return nil
 }
 
+// finishUnchecked ends the check of j that waits for its slot, for a finish:
+// errJobChecking when its commands began just before. The turn stays judged,
+// so no other check starts while the finish goes on.
+func (a *agentAPI) finishUnchecked(j job) (job, error) {
+	run := j.Check.RunID
+	saved, err := a.jobs.update(j.ID, "", func(cur *job) error {
+		if !cur.checkWaits() || cur.Check.RunID != run {
+			return errJobChecking
+		}
+		c := cur.Check
+		c.State, c.RunID, c.PID, c.ProcStart, c.Waiting = "", "", 0, "", nil
+		a.jobs.addEvent(cur, "check", "did not run: the job is finished")
+		return nil
+	})
+	if err != nil {
+		return j, err
+	}
+	a.stopCheckRun(run)
+	return saved, nil
+}
+
+// finishLeft runs at the end of a finish that ended the check of job id: a job
+// that is still active then, the finish having failed, goes to review. Nothing
+// judges it any more, so it is the user's.
+func (a *agentAPI) finishLeft(id string) {
+	if _, err := a.jobs.update(id, "", func(j *job) error {
+		if j.State != "active" || j.checking() {
+			return errNoChange
+		}
+		j.State = "review"
+		a.jobs.addEvent(j, "state", "review")
+		return nil
+	}); err != nil && !errors.Is(err, errNoChange) && !errors.Is(err, errJobNotFound) {
+		log.Printf("job finish: %s: %v", id, err)
+	}
+}
+
 // sameFinishJob: b is a as far as a finish goes: its state, who made it and
 // who started it, its agent and its worktree.
 func sameFinishJob(a, b job) bool {
@@ -330,7 +376,7 @@ func treeWithoutSetup(t *jobTree) *jobTree {
 // before it closes anything: which pane is the job's, that its tab and
 // the worktree hold nothing else, and the worktree's git state.
 func (a *agentAPI) finishCheck(ctx context.Context, j job, in jobFinishInput) (finishPlan, error) {
-	if j.checking() {
+	if j.checking() && !j.checkWaits() {
 		return finishPlan{}, errJobChecking
 	}
 	snap, err := a.finishSnapshot(ctx)
@@ -739,7 +785,7 @@ func (a *agentAPI) finishAct(ctx context.Context, j job, in jobFinishInput, plan
 			}
 		}
 	}
-	saved, updated := a.finishLedger(j.ID, finishedText(closed, already, removed, len(tabs), branch, branchReason), in.By)
+	saved, updated := a.finishLedger(j.ID, j.State, finishedText(closed, already, removed, len(tabs), branch, branchReason), in.By)
 	if !updated {
 		saved = j
 	}
@@ -800,13 +846,14 @@ func finishedText(closed, already, removed bool, tabs int, branch, reason string
 }
 
 // finishLedger moves a job in review to done, its grants ending with it,
-// and adds the finished event; a finished job keeps its state. The finish
-// is done whatever the job became meanwhile, so no updated is compared.
-func (a *agentAPI) finishLedger(id, text, by string) (job, bool) {
+// and adds the finished event; a finished job keeps its state, and an active
+// one moves only when the finish began on it so (was: its check waited). The
+// finish is done whatever the job became meanwhile, so no updated is compared.
+func (a *agentAPI) finishLedger(id, was, text, by string) (job, bool) {
 	var ended []string
 	saved, err := a.jobs.update(id, "", func(j *job) error {
 		ended = nil
-		if j.State == "review" {
+		if j.State == "review" || j.State == "active" && was == j.State {
 			j.State = "done"
 			a.jobs.addEvent(j, "state", "done")
 			ended = revokeGrants(j, a.jobs.now())

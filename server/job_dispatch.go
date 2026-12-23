@@ -273,6 +273,9 @@ type dispatcher struct {
 	// acquire orders a lease taken against Automation turned off: once
 	// set returns, no new lease is taken.
 	acquire sync.Mutex
+	// off closes, under acquire, each time Automation is turned off, and
+	// another takes its place.
+	off chan struct{}
 	// typing: per job, held from a start's last check of the job until its
 	// line is typed, and by a change that ends the job, so a job ended
 	// after that check waits for the line rather than slip between them.
@@ -325,7 +328,7 @@ func (d *dispatcher) typingHeld() int {
 
 func newDispatcher(dir string) *dispatcher {
 	return &dispatcher{cfg: loadDispatchConfig(dir), wakeCh: make(chan struct{}, 1), inflight: map[string]bool{},
-		held: map[string]time.Time{}, sent: map[string]string{}}
+		held: map[string]time.Time{}, sent: map[string]string{}, off: make(chan struct{})}
 }
 
 // setSettings saves s, ordered with the leases taken (acquire). With was,
@@ -338,7 +341,17 @@ func (d *dispatcher) setSettings(s dispatchSettings, was *dispatchSettings) erro
 	if was != nil && *was != cur || was == nil && s.valid() && s.Enabled && !cur.Enabled {
 		return errDispatchChanged
 	}
-	return d.cfg.set(s)
+	return d.save(s)
+}
+
+// save writes s, under acquire; off, a check that waits for its slot ends.
+func (d *dispatcher) save(s dispatchSettings) error {
+	err := d.cfg.set(s)
+	if err == nil && !s.Enabled {
+		close(d.off)
+		d.off = make(chan struct{})
+	}
+	return err
 }
 
 // turnOff turns Automation off and keeps the thresholds, ordered as
@@ -351,7 +364,7 @@ func (d *dispatcher) turnOff() (s dispatchSettings, changed bool, err error) {
 		return s, false, nil
 	}
 	s.Enabled = false
-	return s, true, d.cfg.set(s)
+	return s, true, d.save(s)
 }
 
 // whileOn runs take (a lease's write) only while Automation is on.

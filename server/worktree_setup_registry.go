@@ -80,6 +80,18 @@ type setupRunSpec struct {
 	// Header: lines for the log's start (the Herdr plugin's warning).
 	Header  []string
 	Prepare func(log io.Writer) (warnings int)
+	// Wait, for a job's check: waits, in the background and before Timeout
+	// counts, until the commands may run. It calls begin right before it
+	// returns; false: the run was stopped, or its wait was ended
+	// (stopWaiting). nil ends the run as stopped, no command run.
+	Wait func(ctx context.Context, log io.Writer, begin func() bool) setupSlot
+}
+
+// setupSlot is what a run waited for, held until its last command ended.
+type setupSlot interface {
+	environ([]string) []string
+	run(ctx context.Context, dir string, env []string, line string, log io.Writer) (int, error)
+	close()
 }
 
 type setupRun struct {
@@ -87,6 +99,8 @@ type setupRun struct {
 	meta   setupRunMeta
 	cancel context.CancelFunc
 	done   chan struct{}
+	// waiting: its Wait has not begun the commands; under the registry's mu
+	waiting bool
 }
 
 type worktreeSetupRuns struct {
@@ -216,7 +230,7 @@ func (s *worktreeSetupRuns) start(spec setupRunSpec) (setupRunMeta, error) {
 	}
 	id := cmp.Or(spec.ID, newSetupRunID())
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &setupRun{key: key, cancel: cancel, done: make(chan struct{}),
+	r := &setupRun{key: key, cancel: cancel, done: make(chan struct{}), waiting: spec.Wait != nil,
 		meta: setupRunMeta{RunID: id, Kind: spec.Kind, Worktree: spec.Worktree, Branch: spec.Branch, State: setupRunning,
 			HasCommands: len(spec.Commands) > 0, TimeoutSec: int(spec.Timeout / time.Second), Started: s.now().UTC().Round(0)}}
 	s.active[key] = r
@@ -250,18 +264,42 @@ func (s *worktreeSetupRuns) start(spec setupRunSpec) (setupRunMeta, error) {
 	go func() {
 		defer s.wg.Done()
 		state, exit := setupOK, 0
-		if len(spec.Commands) > 0 {
+		run, slot := setupRunner(runSetupCommand), setupSlot(nil)
+		if spec.Wait != nil {
+			if slot = spec.Wait(ctx, lg, func() bool { return s.begin(ctx, r) }); slot != nil {
+				run, env = slot.run, slot.environ(env)
+			}
+		}
+		switch {
+		case spec.Wait != nil && slot == nil:
+			state = setupStopped
+		case len(spec.Commands) > 0:
 			tctx, tcancel := context.WithTimeout(ctx, spec.Timeout)
-			state, exit = runSetupCommands(tctx, spec.Worktree, env, spec.Commands, lg)
+			state, exit = runSetupCommands(tctx, run, spec.Worktree, env, spec.Commands, lg)
 			tcancel()
-		} else {
+		default:
 			fmt.Fprintln(lg, "\nno commands")
+		}
+		if slot != nil {
+			slot.close()
 		}
 		fmt.Fprintf(lg, "\n[%s]\n", state)
 		lg.Close()
 		s.finish(r, lg, state, exit)
 	}()
 	return meta, nil
+}
+
+// begin ends r's wait, unless r was stopped first: from here on stopWaiting
+// leaves it alone.
+func (s *worktreeSetupRuns) begin(ctx context.Context, r *setupRun) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if ctx.Err() != nil {
+		return false
+	}
+	r.waiting = false
+	return true
 }
 
 // finish records the end of r, with state and exit; lg nil: the run never
@@ -348,11 +386,32 @@ func (s *worktreeSetupRuns) stopKind(path string, kinds ...string) {
 		return
 	}
 	r.cancel()
+	r.ended(runID)
+}
+
+// ended waits, at most setupStopWait, for r (run id), just cancelled.
+func (r *setupRun) ended(id string) {
 	select {
 	case <-r.done:
 	case <-time.After(setupStopWait):
-		log.Printf("worktree setup: run %s still going after %s", runID, setupStopWait)
+		log.Printf("worktree setup: run %s still going after %s", id, setupStopWait)
 	}
+}
+
+// stopWaiting is stop for a run whose commands have not begun: they never do.
+// One whose commands run goes on.
+func (s *worktreeSetupRuns) stopWaiting(path string) {
+	key := setupRunKey(path)
+	s.mu.Lock()
+	r := s.activeLocked(key)
+	if r == nil || !r.waiting {
+		s.mu.Unlock()
+		return
+	}
+	r.cancel()
+	id := r.meta.RunID
+	s.mu.Unlock()
+	r.ended(id)
 }
 
 // stopRun cancels run id, if it still goes on, wherever its worktree is now.

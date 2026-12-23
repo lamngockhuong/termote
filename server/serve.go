@@ -174,6 +174,9 @@ type serveConfig struct {
 	// GateWatch makes the watcher that measures the machine for `termote
 	// gate` (gate_watch.go); nil (a test) runs none.
 	GateWatch func(*systemSampler) *gateWatch
+	// CheckGate gives the checks of jobs a slot of `termote gate`
+	// (job_check_slot.go); nil (a test): they wait for none.
+	CheckGate *checkGate
 	// OnFatal runs before serve exits on an error (log.Fatal skips defers),
 	// so its PID files do not outlive it.
 	OnFatal func()
@@ -780,7 +783,7 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	// The dispatcher starts agents on the host's own tools: never in a
 	// container, whose agents the user starts.
 	if agent.jobs != nil && !runningInContainer() {
-		agent.dispatch = newDispatcher(cfg.JobsDir)
+		agent.dispatch, agent.checkGate = newDispatcher(cfg.JobsDir), cfg.CheckGate
 		// Schedules make jobs for the dispatcher only.
 		if sched, err := newScheduleStore(cfg.JobsDir); err != nil {
 			log.Printf("schedules disabled: %v", err)

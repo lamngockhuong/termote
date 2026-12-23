@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -115,7 +116,7 @@ func withGateEntry(vars []string, id string) []string {
 }
 
 // gateSpec is a command ready to start. It shares this process's standard
-// streams and directory.
+// streams and directory, unless out is set.
 type gateSpec struct {
 	exe   string // the Termote binary, for the guard
 	path  string
@@ -123,6 +124,10 @@ type gateSpec struct {
 	vars  []string   // its environment
 	low   bool       // low CPU and disk priority
 	locks []*os.File // the slot's and the record's locks
+	// out, set by the server for a check: the command's output, its input
+	// empty, in dir and in a process group of its own.
+	out io.Writer
+	dir string
 }
 
 // gateExit is how a command ended: its status, and what went wrong besides.

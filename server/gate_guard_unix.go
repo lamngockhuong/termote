@@ -70,8 +70,22 @@ func inheritedFiles(numbers string) (files []uintptr, ok bool) {
 	return files, len(files) >= 2
 }
 
+// extraFiles passes files to a new process at the same high numbers without a
+// copy in this one: the server starts other programs meanwhile, which would
+// inherit such a copy and keep a slot, or the guard's files, open for as long
+// as they run.
+func extraFiles(files []*os.File) (numbers string, extra []*os.File) {
+	extra = append(make([]*os.File, guardFirstFile-3), files...) // from 3 on; nil is closed
+	list := make([]string, len(files))
+	for i := range files {
+		list[i] = strconv.Itoa(guardFirstFile + i)
+	}
+	return strings.Join(list, ","), extra
+}
+
 // guardedChild is the gate's side.
 type guardedChild struct {
+	cmd    *exec.Cmd // the guard
 	mu     sync.Mutex
 	orders *os.File  // nil once the guard has ended
 	paused chan bool // answers an order to pause: whether it stopped
@@ -81,6 +95,14 @@ type guardedChild struct {
 // startGateChild starts the guard and, through it, the command. It returns
 // once the command runs or has failed to start.
 func startGateChild(s gateSpec) (gateChild, error) {
+	g, err := startGuard(s)
+	if err != nil {
+		return nil, err
+	}
+	return g, nil
+}
+
+func startGuard(s gateSpec) (*guardedChild, error) {
 	ordersOut, ordersIn, err := os.Pipe()
 	if err != nil {
 		return nil, err
@@ -95,16 +117,28 @@ func startGateChild(s gateSpec) (gateChild, error) {
 	if s.low {
 		priority = "low"
 	}
-	files, closeFiles, err := inheritFiles(append([]*os.File{ordersOut, eventsIn}, s.locks...))
-	if err != nil {
+	shared := append([]*os.File{ordersOut, eventsIn}, s.locks...)
+	var files string
+	var extra []*os.File
+	closeFiles := func() {}
+	if s.out != nil {
+		files, extra = extraFiles(shared)
+	} else if files, closeFiles, err = inheritFiles(shared); err != nil {
 		for _, f := range []*os.File{ordersOut, ordersIn, eventsOut, eventsIn} {
 			f.Close()
 		}
 		return nil, errGateGuard{err}
 	}
 	cmd := exec.Command(s.exe, append([]string{"gate", "guard", files, priority, "--", s.path}, s.argv...)...)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	cmd.Env = s.vars
+	if s.out != nil {
+		cmd.Stdout, cmd.Stderr, cmd.Dir, cmd.ExtraFiles = s.out, s.out, s.dir, extra
+		cmd.SysProcAttr = setupSysProcAttr()
+		// A process left behind with the output open would hold Wait.
+		cmd.WaitDelay = time.Second
+	} else {
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	}
 	err = cmd.Start()
 	closeFiles()
 	ordersOut.Close()
@@ -114,9 +148,9 @@ func startGateChild(s gateSpec) (gateChild, error) {
 		eventsOut.Close()
 		return nil, errGateGuard{err}
 	}
-	g := &guardedChild{orders: ordersIn, paused: make(chan bool, 1), ended: make(chan gateExit, 1)}
+	g := &guardedChild{cmd: cmd, orders: ordersIn, paused: make(chan bool, 1), ended: make(chan gateExit, 1)}
 	started := make(chan error, 1)
-	go g.follow(cmd, eventsOut, started)
+	go g.follow(eventsOut, started)
 	g.order("run")
 	if err := <-started; err != nil {
 		return nil, err
@@ -125,7 +159,7 @@ func startGateChild(s gateSpec) (gateChild, error) {
 }
 
 // follow reads the guard's events until it ends.
-func (g *guardedChild) follow(cmd *exec.Cmd, events *os.File, started chan<- error) {
+func (g *guardedChild) follow(events *os.File, started chan<- error) {
 	defer events.Close()
 	var command gateProc // told before it may run
 	running := false
@@ -155,7 +189,7 @@ func (g *guardedChild) follow(cmd *exec.Cmd, events *os.File, started chan<- err
 			end = &gateExit{code: n}
 		}
 	}
-	_ = cmd.Wait()
+	_ = g.cmd.Wait()
 	g.mu.Lock()
 	g.orders.Close()
 	g.orders = nil

@@ -131,6 +131,15 @@ func gateDo(what string, args []string) {
 			os.Exit(9)
 		}
 		gateTick(filepath.Join(args[0], "tick-"+strconv.Itoa(os.Getpid())))
+	case "check": // <dir>: a server that runs a job's check in dir
+		c, _ := newCLI()
+		s, err := (&checkGate{c}).wait(context.Background(), args[0], nil, os.Stderr)
+		if err != nil {
+			os.Exit(1)
+		}
+		s.begun()
+		tree := "'" + self + "' do tree '" + args[0] + "' 3"
+		_, _ = s.run(context.Background(), args[0], s.environ(os.Environ()), shellLines(tree, "& "+tree), os.Stderr)
 	case "daemon": // <dir>: leaves a counting process behind
 		c := exec.Command(self, "do", "tree", args[0], "1")
 		_ = c.Start()
