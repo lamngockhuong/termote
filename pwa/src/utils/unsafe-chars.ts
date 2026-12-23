@@ -19,9 +19,23 @@ export const UNSAFE_CHARS = new RegExp(
   'gu',
 )
 
+// The other characters Unicode shows as nothing (the grapheme joiner, the
+// Khmer, Mongolian and supplementary variation marks, unassigned ones). Some
+// shape the letter before them, so a name or a file name keeps them; text
+// shown to be checked marks them, since a run of them can spell out hidden
+// words.
+const SHAPING =
+  '\\u034f\\u17b4\\u17b5\\u180b-\\u180d\\u180f\\u2065\\u206a-\\u206f\\ufff0-\\ufff8' +
+  '\\u{1bca0}-\\u{1bca3}\\u{1d173}-\\u{1d17a}\\u{e0080}-\\u{e0fff}'
+
+const MARKED = new RegExp(
+  `[\\u0000-\\u001f\\u007f-\\u009f${INVISIBLE}${SHAPING}]`,
+  'gu',
+)
+
 // The same, less tab and line feed, which a value may hold as text
 const SHOWN = new RegExp(
-  `[\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f${INVISIBLE}]`,
+  `[\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f${INVISIBLE}${SHAPING}]`,
   'gu',
 )
 
@@ -42,7 +56,7 @@ export function visibleUnsafe(value: string, multiline = false): string {
 // too: a line copied to be pasted, where a shell runs what follows a line
 // break
 export function markAllUnsafe(value: string): string {
-  return value.replace(UNSAFE_CHARS, mark)
+  return value.replace(MARKED, mark)
 }
 
 // value cut into plain runs and the unsafe characters between them (tab and

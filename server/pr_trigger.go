@@ -411,7 +411,9 @@ func (a *agentAPI) pollPRTrigger(ctx context.Context, t prTrigger, now time.Time
 		return
 	}
 	_, uerr := a.schedules.updateTrigger(t.ID, "", false, func(cur *prTrigger) error {
-		if !cur.Enabled || !cur.approved() || cur.Repo != t.Repo {
+		// Another trigger may hold the id by now: removed, and made again
+		// from a form left open.
+		if !cur.Enabled || !cur.approved() || cur.Repo != t.Repo || !cur.Created.Equal(t.Created) {
 			// Turned off, or changed to another checkout since the read
 			return errNoChange
 		}
@@ -486,7 +488,7 @@ func decidePRRounds(t *prTrigger, prs []ghRepoPR, round func(string) prRoundStat
 		if pr.Number < 1 {
 			continue
 		}
-		takes := t.takes(host, pr.UserID) && (t.Drafts || !pr.Draft)
+		takes := t.takesPR(host, pr)
 		st := t.PRs[pr.Number]
 		if st != nil {
 			switch {

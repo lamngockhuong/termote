@@ -472,6 +472,14 @@ export default {
     "A trigger's agent never runs in bypass, nor in OpenCode's auto: it reads other people's text",
   'errors.pr_trigger_changed':
     'The trigger changed since you read it. Look at it again',
+  'errors.pr_trigger_base_unknown':
+    'The repository has no such branch on GitHub, or gh cannot see the repository',
+  'errors.pr_author_changed':
+    'A login names another GitHub account than the one shown. Check the accounts, then save again',
+  'errors.pr_proposal_hidden':
+    'The prompt has characters you would not see. Write it without them',
+  'errors.too_many_pr_proposals':
+    '10 draft triggers wait already. Save or dismiss one first',
   'errors.pr_author_unknown': 'No GitHub account has one of these logins',
   'errors.pr_trigger_invalid': 'This trigger is not valid',
   'errors.pr_trigger_placeholder':

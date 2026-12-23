@@ -201,6 +201,9 @@ describe('router', () => {
       ['DELETE', '/pr-triggers/r1?updated=u1'],
       ['GET', '/pr-triggers/default-base?workspace=w1'],
       ['DELETE', '/pr-triggers/legacy'],
+      ['DELETE', '/pr-trigger-proposals/p1'],
+      ['GET', '/pr-trigger-authors?workspace=w1&login=alice'],
+      ['GET', '/pr-trigger-matches?workspace=w1&login=alice&base=main'],
     ]) {
       const res = await call(method, path, method === 'GET' ? undefined : {})
       expect(res).toMatchObject({

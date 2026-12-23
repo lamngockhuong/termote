@@ -50,7 +50,7 @@ func saved(t *testing.T, rec *httptest.ResponseRecorder, key string) (id, update
 // A browser signed in here creates, changes and removes a machine's schedules
 // and pull request triggers, kept there and approved in its name.
 func TestMachineSchedulesFromSignedInBrowser(t *testing.T) {
-	m, _ := newScheduleMachine(t)
+	m, f := newScheduleMachine(t)
 	full := pairDevice(t, m.h, "full")
 	by := "machine:" + m.main.instanceID + "/device:" + deviceIDOf(t, m.h, "Test full")
 	do := func(method, path string, body map[string]any) *httptest.ResponseRecorder {
@@ -98,7 +98,40 @@ func TestMachineSchedulesFromSignedInBrowser(t *testing.T) {
 	if list, _, _, _ := m.main.schedules.list(); len(list) != 0 {
 		t.Errorf("this server's schedules %+v", list)
 	}
-	for _, p := range []string{"schedules", "schedules/*", "pr-triggers", "pr-triggers/*", "pr-triggers/legacy"} {
+
+	// The form's reads, and a proposal seen, saved and dismissed there
+	if rec := do("GET", "pr-trigger-authors?workspace=$1&login=alice", nil); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"id":101`) {
+		t.Errorf("authors: %d %s", rec.Code, rec.Body)
+	}
+	f.reply(listPRsArgs, fakeGhReply{Out: `[]`})
+	if rec := do("GET", "pr-trigger-matches?workspace=$1&login=alice&base=main", nil); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"prs":[]`) {
+		t.Errorf("matches: %d %s", rec.Code, rec.Body)
+	}
+	now := m.machine.prProposals.now().UTC()
+	for _, id := range []string{"00000000000000cc", "00000000000000dd"} {
+		if _, _, err := m.machine.prProposals.add(prTriggerProposal{ID: id, Repo: m.repo, RepoLabel: "r", Created: now, Expires: now.Add(prProposalTTL),
+			Input: prTriggerInput{Title: "T" + id, Workspace: "$1", Authors: []string{"alice"}, Base: "main", Prompt: "/x {pr}", Run: json.RawMessage(`{"kind":"claude"}`)}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tr = triggerBody(map[string]any{"workspace": "$1", "id": "00000000000000cc", "proposal": "00000000000000cc", "enabled": false,
+		"accounts": []prAccount{{Login: "alice", ID: 101, Host: "github.com"}}})
+	id, _ = saved(t, do("POST", "pr-triggers/00000000000000cc", tr), "trigger")
+	if got, ok := m.machine.schedules.trigger(id); !ok || got.Run.Approval.By != by {
+		t.Errorf("saved proposal %+v, want by %s", got, by)
+	}
+	if rec := do("DELETE", "pr-trigger-proposals/00000000000000dd", nil); rec.Code != http.StatusOK {
+		t.Errorf("dismiss: %d %s", rec.Code, rec.Body)
+	}
+	for _, want := range []string{"pr_trigger_proposal_dismissed proposal=00000000000000dd by=" + by, "proposal=00000000000000cc by=" + by} {
+		if !strings.Contains(strings.ReplaceAll(logs.String(), `"`, ""), want) {
+			t.Errorf("audit lacks %s: %s", want, logs)
+		}
+	}
+	if left, err := m.machine.prProposals.list(); err != nil || len(left) != 0 {
+		t.Errorf("left %+v %v", left, err)
+	}
+	for _, p := range []string{"schedules", "schedules/*", "pr-triggers", "pr-triggers/*", "pr-triggers/legacy", "pr-trigger-proposals/*"} {
 		if !strings.Contains(logs.String(), `path="`+p+`"`) {
 			t.Errorf("no machine-request for %s: %s", p, logs)
 		}
@@ -121,6 +154,10 @@ func TestMachineSchedulesRefusals(t *testing.T) {
 		{"basic schedule", apiRequest("POST", m.base+"schedules", sched), http.StatusForbidden, "run_user_only"},
 		{"basic trigger", apiRequest("POST", m.base+"pr-triggers", trig), http.StatusForbidden, "run_user_only"},
 		{"basic proposal", apiRequest("POST", m.base+"schedule-proposals", sched), http.StatusForbidden, "cli_only"},
+		{"basic trigger proposal", apiRequest("POST", m.base+"pr-trigger-proposals", trig), http.StatusForbidden, "cli_only"},
+		{"basic authors", apiRequest("GET", m.base+"pr-trigger-authors?workspace=$1&login=alice", ""), http.StatusForbidden, "run_user_only"},
+		{"basic matches", apiRequest("GET", m.base+"pr-trigger-matches?workspace=$1&login=alice&base=main", ""), http.StatusForbidden, "run_user_only"},
+		{"view matches", asDevice("GET", m.base+"pr-trigger-matches", "", view), http.StatusForbidden, "view_only"},
 		{"two bridges", twoBridges, http.StatusForbidden, "run_user_only"},
 		{"view list", asDevice("GET", m.base+"schedules", "", view), http.StatusForbidden, "view_only"},
 		{"view triggers", asDevice("GET", m.base+"pr-triggers", "", view), http.StatusForbidden, "view_only"},
@@ -131,7 +168,8 @@ func TestMachineSchedulesRefusals(t *testing.T) {
 		}
 	}
 	for _, p := range []string{"schedules/", "schedules/a/missed/x", "schedules/a/x", "schedulesx", "schedule", "schedule-preview/x", "schedule-previews",
-		"schedule-proposals/a/b", "schedule-proposal", "pr-triggers/a/b", "pr-triggers/legacy/x", "pr-triggersx", "pr-trigger"} {
+		"schedule-proposals/a/b", "schedule-proposal", "pr-triggers/a/b", "pr-triggers/legacy/x", "pr-triggersx", "pr-trigger",
+		"pr-trigger-proposals/a/b", "pr-trigger-proposal", "pr-trigger-authors/x", "pr-trigger-matches/x", "pr-trigger-"} {
 		if rec := serve(m.h, apiRequest("GET", m.base+p, "")); rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "machine_route_forbidden") {
 			t.Errorf("%s: %d %s", p, rec.Code, rec.Body)
 		}

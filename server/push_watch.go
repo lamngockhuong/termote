@@ -57,8 +57,8 @@ type pushEvent struct {
 	// repository was open, or its job could not be made) or
 	// "schedule_skipped" (one before it was still to do or under way); for
 	// the alert webhook's title only, never in a push's payload, which
-	// names no schedule (the page shows them). "schedule_proposed" (an
-	// agent proposed one) names none.
+	// names no schedule (the page shows them). "schedule_proposed" and
+	// "pr_trigger_proposed" (an agent proposed one) name none.
 	ScheduleID string `json:"-"`
 	// Worked: for kind "done", how long the agent worked (ms) before the
 	// turn ended, nil when unknown (workedMs). It picks the subscriptions

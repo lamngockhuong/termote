@@ -156,7 +156,7 @@ func originCLI(r *http.Request) bool {
 // triggers, plan limits, the worktree setup and an agent's proposal of one
 // are reached: a full client could type the same in a terminal here, and
 // their changes take a signed-in browser there (canGrant, planMayChange), a
-// schedule's proposal the CLI there (originCLI); proposing a worktree setup
+// schedule's or a trigger's proposal the CLI there (originCLI); proposing a worktree setup
 // and turning the dispatcher off without a browser are the local socket's.
 func machineForbidden(p string, a authInfo) bool {
 	switch p {

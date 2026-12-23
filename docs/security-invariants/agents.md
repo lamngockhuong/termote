@@ -2305,7 +2305,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     | Read schedules, triggers, a default base, preview                           | a full role, any origin                                     |
     | Create, change, run a missed run                                            | a full role with origin `password` or `device` (`canGrant`) |
     | Remove, skip a missed run, dismiss a proposal or the dropped triggers' note | a full role, any origin                                     |
-    | Propose a schedule                                                          | a full role with origin `socket` (`originCLI`)              |
+    | Propose a schedule or a trigger                                             | a full role with origin `socket` (`originCLI`)              |
+    | Read the accounts and matching pull requests of a trigger's form            | a full role with origin `password` or `device` (`canGrant`) |
 
     The third row only makes less run on its own, and a full role types into every terminal here already.
     A job a schedule makes is `schedule:<id>`'s whoever saved it, never an origin key's, so it needs no
@@ -2325,9 +2326,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     jump together once; a time it repeats runs once. The staging files of `schedules.json` and
     `jobs.json` are removed at the start under their lock, so another server's write is never cut short.
 - **PR triggers** (`server/pr_trigger.go`, `server/pr_trigger_store.go`, `server/pr_trigger_routes.go`,
-  `server/pr_trigger_gh.go`, `server/pr_trigger_vars.go`, `server/base_fetch.go`; `GET`/`POST
-  /api/mux/pr-triggers`, `PUT`/`DELETE /api/mux/pr-triggers/{id}`, `DELETE /api/mux/pr-triggers/legacy`, `GET
-  /api/mux/pr-triggers/default-base`): a trigger is an event source that makes jobs from an approved template,
+  `server/pr_trigger_gh.go`, `server/pr_trigger_vars.go`, `server/pr_trigger_proposal.go`,
+  `server/pr_trigger_proposal_store.go`, `server/pr_trigger_match.go`, `server/base_fetch.go`; `GET`/`POST
+  /api/mux/pr-triggers`, `POST`/`PUT`/`DELETE /api/mux/pr-triggers/{id}`, `DELETE /api/mux/pr-triggers/legacy`, `GET
+  /api/mux/pr-triggers/default-base`, `POST /api/mux/pr-trigger-proposals`, `DELETE
+  /api/mux/pr-trigger-proposals/{id}`, `GET /api/mux/pr-trigger-authors`, `GET /api/mux/pr-trigger-matches`): a trigger is an event source that makes jobs from an approved template,
   as a schedule makes them from a cron expression. It watches one repository's open pull requests into one base
   branch and adds a job for each new one by an author it names, and another round when the author pushes
   again; the dispatcher (Job dispatcher) starts it like any approved job, never on a path of its own. Termote
@@ -2368,6 +2371,47 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     `pr_stale`), except one whose pull request was turned back to a draft while the rest of its approval
     holds, which waits unapproved until it is ready (`prRoundHeld`). A trigger's title is at most
     `prTitleMost` runes, so the job's title with the longest number and round stays within `maxJobTitle`.
+  - **Proposals are not triggers.** `POST /api/mux/pr-trigger-proposals` (`server/pr_trigger_proposal.go`) takes the
+    local socket, or another Termote's CLI over the bridge (`originCLI`), never a browser (403 `cli_only`). They are
+    kept in a file of their own, `pr-trigger-proposals.json` (`server/pr_trigger_proposal_store.go`), which nothing
+    of the triggers' loop, the templates' approval or the dispatcher reads (`TestPRProposalIsNoTrigger`). A proposal
+    is refused at once by the checks of a save (`draftPRTrigger`: every field, the prompt's variables, `bypass` and
+    OpenCode's `auto`, the workspace's repository, an agent this server can start), and when its base is no branch
+    of the GitHub repository (`baseExists`: the remote-tracking branch in the main checkout, else one `gh` read;
+    400 `pr_trigger_base_unknown`). So is a prompt
+    with characters its reader would not see (`hidesText`: bidi controls, tags, variation selectors, runs of
+    joiners, the other characters Unicode shows as nothing; 400 `pr_proposal_hidden`, `TestHidesText`), since saving approves what the form shows. No login is read on GitHub then. One with the content, authors and repository of
+    a proposal waiting answers that one's id; past 10 waiting (7 days each) a new one is refused (409
+    `too_many_pr_proposals`), so proposing alone pushes out none the user has not seen (dismissing is anyone's with
+    the write role, an agent's too, as a schedule's proposal), and both are looked at before any `gh`
+    call (`TestPRProposalLimit`). Its base reads have a bound of their own (30 an hour, `prProposalLooksPerHour`), apart from the form's count,
+    but both, and the loop's reads, share the server's own `gh` budget (`ghRunner`) and the user's GitHub rate limit: under
+    contention a proposal can delay them by those 30 calls at most. `from` is as a schedule's proposal's; `pane` is
+    looked up in this server's own snapshot, from the id its local CLI names, never taken over the bridge. Both
+    are shown and nothing checks them. The repository's path never reaches a client. Dismissing one takes the write
+    role. A file that cannot be read is never overwritten, and leaves the triggers listed without `proposals`.
+  - **Saving a proposal is the user's save.** `POST pr-triggers/{id}` with `proposal`, the same id, takes
+    `canGrant` as any other, and the trigger takes the proposal's id, so two tabs or a save sent again never make
+    two; the proposal must still wait (409 `proposal_gone`) unless that trigger is there, read again under the
+    triggers' lock as it is written, so a save still reading GitHub makes none once another tab saved the proposal
+    and removed its trigger (`TestPRProposalSavedMeanwhile`). Its logins are an agent's: the save must name the
+    accounts the form showed (`accounts`: login, id and the host the id is of), and is refused when a login read
+    again is another account (409 `pr_author_changed`, `accountsAsShown`, `TestPRProposalSave`). A trigger already
+    there under that id answers only a save whose accounts are its own (else 409 `pr_trigger_changed`). Any other
+    save may be held to `accounts` at the same path, a change too (with `updated`): `POST pr-triggers` and `PUT`
+    refuse them, and a Termote from before them, which would leave them out and approve whoever the logins name by
+    then, answers the path with 405. The proposal is taken out after the trigger is written; one left is hidden by
+    the trigger's id, takes no place, and is taken out by the next proposal or before its trigger is removed, which
+    is refused when it cannot be, unless the proposals cannot be read at all (`TestPRProposalLeftBehind`). A read of
+    pull requests begun for a trigger since removed is dropped when another holds its id (`Created`,
+    `TestPRTriggerReadOfRemovedOne`).
+  - **What the form reads.** `GET /api/mux/pr-trigger-authors` (the account each login names) and `GET
+    /api/mux/pr-trigger-matches` (`server/pr_trigger_match.go`): `crossSiteRejection`, `requireWriteRole`,
+    `userOnly`, since they spend the user's `gh`. The matches are decided by the loop's own checks
+    (`prTrigger.matches`, shared with `decidePRRounds` through `takesPR`), but for when a pull request was opened,
+    and answer numbers, links, logins, times and drafts, never a title. Neither makes a job, records a round nor
+    changes the store (`TestPRTriggerLooks`). At most 200 `gh` calls an hour for both (`prLooksPerHour`, 429
+    `ci_busy`), an account kept a minute and a list 30 seconds in memory; a save always reads the accounts again.
   - **Variables, checked before the round is recorded.** The prompt may name `{pr}`, `{head}`, `{head7}`,
     `{repo}`, `{base}`, `{author}`, `{round}` and `{url}` (`{{`/`}}` for a brace); any other name or a lone
     brace is refused at save (400 `pr_trigger_placeholder`), and the prompt filled with each variable's longest
@@ -2403,8 +2447,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     schedule's run (a pin not saved leaves the round to make again, on the same job); it waits for a workspace
     open on the repository (`openRepoGroup`). The regular reads are spaced by `max(2 min, n × 6 s)` for `n`
     triggers, aiming at half of gh's hourly budget; a save reads only that trigger sooner, and `ghRunner`'s
-    budget bounds every read. Audit `pr_trigger_job`, `pr_trigger_created`, `pr_trigger_updated`,
-    `pr_trigger_removed` (ids, digest, kind, mode, counts; never a prompt).
+    budget bounds every read. Audit `pr_trigger_job`, `pr_trigger_created` (with the `proposal` it saves),
+    `pr_trigger_updated`, `pr_trigger_removed`, `pr_trigger_proposed`, `pr_trigger_proposal_dismissed` (ids, digest,
+    kind, mode, counts, who; never a prompt or a login). The push `pr_trigger_proposed` carries its kind alone and
+    never goes to the alert webhook.
   - **Where it runs.** As any approved job: `checkRunStartable` refuses `bypass` and OpenCode's `auto` again for
     a trigger's job at every start (`pr_trigger_bypass`), and the approval is read again under the pane's lock
     before the agent's line is typed (`stillApproved`). With a worktree, the dispatcher first fetches the

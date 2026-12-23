@@ -114,4 +114,5 @@ export default {
   'dialogs.notify.scheduleSkipped':
     'Đã bỏ qua một lượt theo lịch vì lượt trước chưa xong',
   'dialogs.notify.scheduleProposed': 'Agent đề xuất một lịch',
+  'dialogs.notify.prTriggerProposed': 'Agent đề xuất một trigger pull request',
 } satisfies Translation<typeof en>

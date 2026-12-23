@@ -226,6 +226,8 @@ agents <cmd>         The agents in the panes, for an orchestrator agent (native 
                      moved to another machine in a file, server/cli_agents_jobs_transfer.go; not under --machine)
                      schedule list [--json], schedule propose <json|-> (a job made on a cron expression, saved and
                      approved by the user in the PWA, server/schedule_*.go, server/cron_expr.go; under --machine, --workspace names the machine's)
+                     trigger list [--json], trigger propose <json|-> (a job made for each new pull request, saved and
+                     approved by the user in the PWA, server/pr_trigger_proposal*.go; under --machine as schedule propose)
                      ask add --text [--choice]... [--job <id>], ask add --job <id> --review <path>... (files of the
                      job's worktree the user approves in the PWA, server/ask_review_files.go), ask list [--all],
                      ask close <Qn> [--answer] (its questions for the user, answered or dismissed in the PWA,

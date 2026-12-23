@@ -5,6 +5,8 @@ const api = vi.hoisted(() => ({
   save: vi.fn(),
   byId: vi.fn(),
   base: vi.fn(),
+  accounts: vi.fn(),
+  matches: vi.fn(),
 }))
 vi.mock('../hooks/use-pr-triggers', () => ({
   savePRTrigger: (...a: unknown[]) => api.save(...a),
@@ -13,10 +15,16 @@ vi.mock('../hooks/use-pr-triggers', () => ({
 vi.mock('../hooks/use-mux-api', async (orig) => ({
   ...(await orig<typeof import('../hooks/use-mux-api')>()),
   fetchPRTriggerDefaultBase: (w: string) => api.base(w),
+  fetchPRTriggerAccounts: (l: unknown) => api.accounts(l),
+  fetchPRTriggerMatches: (c: unknown) => api.matches(c),
 }))
 
 import { OpenMachineContext } from '../contexts/open-machine-context'
-import { type PRTrigger, RequestError } from '../hooks/use-mux-api'
+import {
+  type PRTrigger,
+  type PRTriggerProposal,
+  RequestError,
+} from '../hooks/use-mux-api'
 import { tFor } from '../i18n/i18n-context'
 import { UnansweredSave } from '../utils/settled-save'
 import { visibleUnsafe } from '../utils/unsafe-chars'
@@ -24,7 +32,6 @@ import {
   DEFAULT_PR_PROMPT,
   PRTriggerEditSheet,
   parseLogins,
-  prTriggerErrorText,
 } from './pr-trigger-edit-sheet'
 
 const t = tFor('en')
@@ -93,6 +100,11 @@ beforeEach(() => {
   api.byId.mockReset()
   api.base.mockReset()
   api.base.mockResolvedValue('trunk')
+  api.accounts.mockReset()
+  api.accounts.mockResolvedValue([
+    { id: 101, login: 'alice', host: 'github.com' },
+  ])
+  api.matches.mockReset()
 })
 
 afterEach(() => {
@@ -332,7 +344,7 @@ describe('PRTriggerEditSheet', () => {
       }),
     )
     // The default branch could not be read: the base stays to type
-    api.base.mockRejectedValue(new RequestError(503, 'gh_missing', 'x'))
+    api.base.mockRejectedValue(new RequestError(503, 'ci_gh_missing', 'x'))
     show()
     fireEvent.click(save()!)
     expect(screen.getByRole('alert')).toHaveTextContent(
@@ -672,7 +684,7 @@ describe('PRTriggerEditSheet', () => {
     fireEvent.change(field('Workspace'), { target: { value: 'w1' } })
     await act(async () => {})
     expect(field('Base branch')).toHaveValue('trunk')
-    api.base.mockRejectedValueOnce(new RequestError(503, 'gh_missing', 'x'))
+    api.base.mockRejectedValueOnce(new RequestError(503, 'ci_gh_missing', 'x'))
     fireEvent.change(field('Workspace'), { target: { value: 'w2' } })
     await act(async () => {})
     expect(field('Base branch')).toHaveValue('')
@@ -735,11 +747,277 @@ describe('parseLogins', () => {
   })
 })
 
-describe('prTriggerErrorText', () => {
-  it("uses the code's sentence when the server gave no reason", () => {
+const PROPOSAL: PRTriggerProposal = {
+  id: '00000000000000aa',
+  title: 'Proposed reviews',
+  workspace: 'w1',
+  repoLabel: 'api',
+  authors: ['alice'],
+  base: 'develop',
+  drafts: true,
+  rereview: false,
+  quietMinutes: 20,
+  maxRounds: 4,
+  prompt: 'Look at {url}',
+  run: { kind: 'codex', mode: 'read-only', branch: 'bot', setup: 'none' },
+  created: '2026-12-23T00:00:00Z',
+  expires: '2026-12-30T00:00:00Z',
+}
+
+describe('PRTriggerEditSheet with an agent’s proposal', () => {
+  const open = async (
+    over: Partial<PRTriggerProposal> = {},
+    props: Partial<Parameters<typeof PRTriggerEditSheet>[0]> = {},
+  ) => {
+    const onClose = show({
+      proposal: { ...PROPOSAL, ...over },
+      looks: true,
+      ...props,
+    })
+    await act(async () => {})
+    return onClose
+  }
+  const check = () =>
+    screen.queryByRole('button', {
+      name: t('jobs.prTriggers.form.accountsCheck'),
+    })
+  const account = (login: string, id: number) =>
+    screen.queryByText(
+      t('jobs.prTriggers.form.account', { login, id: String(id) }),
+      { exact: false },
+    )
+
+  it('fills in the form, shows whose each login is, and saves those accounts under its id', async () => {
+    let land: (a: unknown) => void = () => {}
+    api.accounts.mockReturnValue(
+      new Promise((r) => {
+        land = r
+      }),
+    )
+    api.save.mockResolvedValue(TRIGGER)
+    const onClose = await open()
     expect(
-      prTriggerErrorText(new RequestError(400, 'pr_trigger_invalid', ''), t),
-    ).toBe(t('errors.pr_trigger_invalid'))
-    expect(prTriggerErrorText('x', t)).toBe(t('jobs.prTriggers.failed'))
+      screen.getByRole('dialog', {
+        name: t('jobs.prTriggers.form.proposalTitle'),
+      }),
+    ).toHaveTextContent(t('jobs.prTriggers.form.proposalHint', { repo: 'api' }))
+    expect(field('Title')).toHaveValue('Proposed reviews')
+    expect(field('Base branch')).toHaveValue('develop')
+    expect(api.base).not.toHaveBeenCalled()
+    expect(api.accounts).toHaveBeenCalledWith({
+      workspace: 'w1',
+      trigger: undefined,
+      logins: ['alice'],
+    })
+    // Not before the accounts are seen
+    expect(save()).toBeDisabled()
+    expect(check()).toBeDisabled()
+    fireEvent.submit(save()!.closest('form')!)
+    expect(api.save).not.toHaveBeenCalled()
+    await act(async () =>
+      land([{ id: 101, login: 'alice', bot: true, host: 'github.com' }]),
+    )
+    expect(account('alice', 101)).toHaveTextContent('bot')
+    expect(check()).toBeNull()
+    type('Title', 'Mine')
+    await act(async () => fireEvent.click(save()!))
+    expect(api.save).toHaveBeenCalledWith(
+      {
+        title: 'Mine',
+        workspace: 'w1',
+        authors: ['alice'],
+        base: 'develop',
+        drafts: true,
+        rereview: false,
+        quietMinutes: 20,
+        maxRounds: 4,
+        prompt: 'Look at {url}',
+        run: {
+          kind: 'codex',
+          mode: 'read-only',
+          branch: 'bot',
+          base: 'develop',
+          setup: 'none',
+        },
+        accounts: [{ login: 'alice', id: 101, host: 'github.com' }],
+      },
+      { id: PROPOSAL.id, again: false, proposal: true },
+    )
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('reads the logins typed once the field is left, and blocks one GitHub does not have', async () => {
+    await open()
+    expect(save()).toBeEnabled()
+    // Left as it was: nothing to read
+    fireEvent.blur(field('Authors'))
+    expect(api.accounts).toHaveBeenCalledTimes(1)
+    api.accounts.mockResolvedValue([
+      { id: 101, login: 'alice' },
+      { id: 0, login: 'ghost' },
+    ])
+    type('Authors', 'alice ghost')
+    expect(save()).toBeDisabled()
+    expect(account('alice', 101)).toBeNull()
+    await act(async () => fireEvent.blur(field('Authors')))
+    expect(
+      screen.getByText(
+        t('jobs.prTriggers.form.accountNone', { login: 'ghost' }),
+      ),
+    ).toBeInTheDocument()
+    expect(save()).toBeDisabled()
+    // No login at all: nothing to ask
+    type('Authors', ' ')
+    fireEvent.blur(field('Authors'))
+    expect(api.accounts).toHaveBeenCalledTimes(2)
+    expect(check()).toBeDisabled()
+  })
+
+  it('reads them again on another workspace, and waits for one when none is open', async () => {
+    await open({ workspace: '' })
+    expect(api.accounts).not.toHaveBeenCalled()
+    expect(save()).toBeDisabled()
+    await act(async () =>
+      fireEvent.change(field('Workspace'), { target: { value: 'w2' } }),
+    )
+    expect(api.accounts).toHaveBeenCalledWith(
+      expect.objectContaining({ workspace: 'w2' }),
+    )
+    expect(save()).toBeEnabled()
+  })
+
+  it('says why the accounts were not read, and reads them when asked', async () => {
+    api.accounts.mockRejectedValueOnce(
+      new RequestError(503, 'ci_gh_missing', 'x'),
+    )
+    await open()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      t('errors.ci_gh_missing'),
+    )
+    expect(save()).toBeDisabled()
+    await act(async () => fireEvent.click(check()!))
+    expect(account('alice', 101)).toBeInTheDocument()
+    expect(save()).toBeEnabled()
+  })
+
+  it('shows the accounts again when one changed before the save', async () => {
+    await open()
+    api.save.mockRejectedValue(new RequestError(409, 'pr_author_changed', 'x'))
+    api.accounts.mockResolvedValue([{ id: 555, login: 'alice' }])
+    await act(async () => fireEvent.click(save()!))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      t('errors.pr_author_changed'),
+    )
+    expect(account('alice', 555)).toBeInTheDocument()
+  })
+
+  it('saves under the same id once asked again when the proposal is gone', async () => {
+    const onClose = await open()
+    type('Title', 'Edited')
+    api.save.mockRejectedValueOnce(new RequestError(409, 'proposal_gone', 'x'))
+    await act(async () => fireEvent.click(save()!))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      t('jobs.prTriggers.form.proposalGone'),
+    )
+    expect(field('Title')).toHaveValue('Edited')
+    api.save.mockResolvedValue(TRIGGER)
+    await act(async () => fireEvent.click(save()!))
+    const [input, to] = api.save.mock.calls[1]
+    expect(input).toMatchObject({
+      title: 'Edited',
+      accounts: [{ login: 'alice', id: 101, host: 'github.com' }],
+    })
+    // Another tab's save of it may still land: found then, never doubled
+    expect(to).toEqual({ id: PROPOSAL.id, again: true })
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('reads the accounts again when another tab saved it, so it can be saved over', async () => {
+    await open()
+    api.byId.mockReturnValue({ ...TRIGGER, id: PROPOSAL.id })
+    api.save.mockRejectedValueOnce(
+      new RequestError(409, 'pr_trigger_changed', 'x'),
+    )
+    await act(async () => fireEvent.click(save()!))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      t('jobs.save.savedBefore'),
+    )
+    expect(api.accounts).toHaveBeenLastCalledWith(
+      expect.objectContaining({ trigger: PROPOSAL.id }),
+    )
+    expect(save()).toBeEnabled()
+  })
+
+  it('holds the save to the accounts shown though a later list came from an older Termote', async () => {
+    const props = {
+      trigger: null,
+      proposal: PROPOSAL,
+      groups: GROUPS,
+      named: NAMED,
+      canGrant: true,
+      readOnly: false,
+      onClose: vi.fn(),
+    }
+    const view = render(<PRTriggerEditSheet {...props} looks={false} />)
+    expect(api.accounts).not.toHaveBeenCalled()
+    view.rerender(<PRTriggerEditSheet {...props} looks />)
+    await act(async () => fireEvent.click(check()!))
+    view.rerender(<PRTriggerEditSheet {...props} looks={false} />)
+    expect(account('alice', 101)).toBeInTheDocument()
+    api.save.mockRejectedValue(new RequestError(405, '', 'x'))
+    await act(async () => fireEvent.click(save()!))
+    expect(api.save.mock.calls[0][0]).toMatchObject({
+      accounts: [{ login: 'alice', id: 101, host: 'github.com' }],
+    })
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      t('jobs.prTriggers.form.tooOld'),
+    )
+  })
+
+  it('reads nothing for a browser that may not save', async () => {
+    await open({}, { canGrant: false })
+    expect(api.accounts).not.toHaveBeenCalled()
+    expect(save()).toBeNull()
+    expect(check()).toBeNull()
+  })
+
+  it('looks up a new trigger too, but saves it without', async () => {
+    api.accounts.mockRejectedValue(new RequestError(429, 'ci_busy', 'x'))
+    api.save.mockResolvedValue(TRIGGER)
+    show({ looks: true })
+    type('Title', 'New')
+    await act(async () =>
+      fireEvent.change(field('Workspace'), { target: { value: 'w1' } }),
+    )
+    type('Authors', 'alice')
+    expect(api.accounts).not.toHaveBeenCalled()
+    await act(async () => fireEvent.blur(field('Authors')))
+    expect(api.accounts).toHaveBeenCalledTimes(1)
+    await act(async () => fireEvent.click(save()!))
+    expect(api.save.mock.calls[0][0]).not.toHaveProperty('accounts')
+  })
+
+  it('shows a saved trigger’s own accounts unread, and the pull requests it matches', async () => {
+    api.matches.mockResolvedValue({ prs: [], more: false })
+    show({ trigger: TRIGGER, looks: true })
+    expect(account('alice', 101)).toBeInTheDocument()
+    expect(account('bob', 102)).toBeInTheDocument()
+    expect(api.accounts).not.toHaveBeenCalled()
+    await act(async () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: t('jobs.prTriggers.matches.show') }),
+      ),
+    )
+    expect(api.matches).toHaveBeenCalledWith({
+      workspace: 'w3',
+      trigger: 'r1',
+      logins: ['alice', 'bob'],
+      base: 'main',
+      drafts: true,
+    })
+    // Saving a change to it can take some of these at once
+    expect(
+      screen.getByText(t('jobs.prTriggers.matches.noteSaved')),
+    ).toBeInTheDocument()
   })
 })

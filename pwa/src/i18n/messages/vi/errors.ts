@@ -468,6 +468,14 @@ export default {
   'errors.pr_trigger_bypass':
     'Agent của trigger không bao giờ chạy ở chế độ Bỏ qua mọi quyền hay chế độ Tự duyệt của OpenCode, vì agent đọc nội dung do người khác viết',
   'errors.pr_trigger_changed': 'Trigger đã đổi kể từ lúc bạn xem. Hãy xem lại',
+  'errors.pr_trigger_base_unknown':
+    'Repository không có nhánh này trên GitHub, hoặc gh không xem được repository',
+  'errors.pr_author_changed':
+    'Có login không còn là tài khoản GitHub đã hiện. Hãy xem lại các tài khoản rồi lưu lại',
+  'errors.pr_proposal_hidden':
+    'Prompt có ký tự mà mắt thường không thấy. Hãy viết lại, bỏ các ký tự đó',
+  'errors.too_many_pr_proposals':
+    'Đã có 10 trigger nháp đang chờ. Hãy lưu hoặc bỏ qua bớt một trigger',
   'errors.pr_author_unknown': 'Có một login không thuộc tài khoản GitHub nào',
   'errors.pr_trigger_invalid': 'Trigger này không hợp lệ',
   'errors.pr_trigger_placeholder':

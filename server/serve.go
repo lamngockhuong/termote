@@ -783,6 +783,10 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 			agent.runSources = map[string]runTemplateSource{scheduleSource: sched, prTriggerSource: prTriggerTemplates{s: sched}}
 			if agent.ci != nil {
 				agent.prTriggers = newPRTriggerRunner()
+				agent.prLooks = newPRLooks()
+				if agent.prProposals, err = newPRProposalStore(cfg.JobsDir); err != nil {
+					log.Printf("proposed pull request triggers disabled: %v", err)
+				}
 				agent.baseFetch = newBaseFetcher(files.git, ghPathOf(agent.ci.gh))
 			}
 		}

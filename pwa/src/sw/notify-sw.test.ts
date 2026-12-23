@@ -490,7 +490,7 @@ describe('notify-sw.js', () => {
         '\u200eleft\u200f \u202aemb\u202b\u202c\u202d\u202e',
         '\u2066iso\u2067\u2068\u2069\u061c',
         'zero\u200bwidth\u2060\ufeff 👩\u200d💻 \u200c',
-        'soft\u00ad\u2028sep\u2029\u2061\u180e\u115f\u3164\uffa0\ufffa\u{e0041}\u{e007f}',
+        'soft\u00ad\u2028sep\u2029\u2061\u180e\u115f\u3164\uffa0\ufffa\u{e0041}\u{e007f} \u182e\u180b \u845b\u{e0100}',
         `  ${'😀'.repeat(70)}  `,
         'plain name',
       ]
@@ -1363,6 +1363,7 @@ describe('notify-sw.js schedules', () => {
     ['schedule_missed', 'dialogs.notify.scheduleMissed'],
     ['schedule_skipped', 'dialogs.notify.scheduleSkipped'],
     ['schedule_proposed', 'dialogs.notify.scheduleProposed'],
+    ['pr_trigger_proposed', 'dialogs.notify.prTriggerProposed'],
   ] as const
 
   it.each(LOCALES)(
@@ -1382,7 +1383,7 @@ describe('notify-sw.js schedules', () => {
         expect(registration.showNotification).toHaveBeenCalledWith(
           tFor(locale)(key),
           {
-            tag: `termote-${kind.replace('_', '-')}`,
+            tag: `termote-${kind.replaceAll('_', '-')}`,
             renotify: true,
             icon: '/pwa-192x192.png',
             badge: '/badge-96x96.png',

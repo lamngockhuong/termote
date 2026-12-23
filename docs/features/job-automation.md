@@ -18,19 +18,21 @@ itself is in [orchestrator-jobs.md](orchestrator-jobs.md), questions about a job
 
 ## Where it is reached
 
-| Entry point                                                                              | Who                       | Note                                                                                                                 |
-| ---------------------------------------------------------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `termote agents job add\|set --kind --mode --worktree --base --setup --check [--no-run]` | Orchestrator agent, user  | Proposes a run (`server/cli_agents_job_run.go#runFlags`)                                                             |
-| `termote agents jobs --auto`                                                             | Same                      | Only the jobs with a run (`server/cli_agents_jobs.go#jobsUsage`)                                                     |
-| The job's detail in the Plan tab, section "Run on its own"                               | User, a signed-in browser | Approve, try again (`pwa/src/components/job-run-section.tsx`)                                                        |
-| Settings → Automation                                                                    | User, a signed-in browser | On/off and the gate's thresholds (`pwa/src/components/dispatch-settings-section.tsx`)                                |
-| `termote agents automation off` (`POST /api/mux/dispatch/off`)                           | The CLI on that computer  | Turns Automation off; no command turns it on (`server/cli_agents_automation.go`)                                     |
-| `POST /api/mux/jobs/{id}/run/approve\|retry`, `GET`/`PUT /api/mux/dispatch`              | The PWA                   | `server/job_routes.go#agentAPI.registerJobRoutes`                                                                    |
-| `termote agents schedule list [--json]`, `schedule propose <json\|->`                    | Orchestrator agent, user  | Reads schedules, proposes one (`server/cli_agents_schedule.go#cli.agentsScheduleList`, `#cli.agentsSchedulePropose`) |
-| The overview's Plan, section Schedules                                                   | User, full client         | Create, change, turn on/off, run or skip a missed run, apply a proposal                                              |
-| `/api/mux/schedules*`, `/api/mux/schedule-preview`, `/api/mux/schedule-proposals*`       | The PWA, the CLI          | `server/schedule_routes.go#agentAPI.registerScheduleRoutes`                                                          |
-| The overview's Plan, section Pull request triggers                                       | User, full client         | Create, change, turn on/off, remove; the pull requests that got a job                                                |
-| `/api/mux/pr-triggers*`                                                                  | The PWA                   | `server/pr_trigger_routes.go#agentAPI.registerPRTriggerRoutes`                                                       |
+| Entry point                                                                                    | Who                       | Note                                                                                                                           |
+| ---------------------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `termote agents job add\|set --kind --mode --worktree --base --setup --check [--no-run]`       | Orchestrator agent, user  | Proposes a run (`server/cli_agents_job_run.go#runFlags`)                                                                       |
+| `termote agents jobs --auto`                                                                   | Same                      | Only the jobs with a run (`server/cli_agents_jobs.go#jobsUsage`)                                                               |
+| The job's detail in the Plan tab, section "Run on its own"                                     | User, a signed-in browser | Approve, try again (`pwa/src/components/job-run-section.tsx`)                                                                  |
+| Settings → Automation                                                                          | User, a signed-in browser | On/off and the gate's thresholds (`pwa/src/components/dispatch-settings-section.tsx`)                                          |
+| `termote agents automation off` (`POST /api/mux/dispatch/off`)                                 | The CLI on that computer  | Turns Automation off; no command turns it on (`server/cli_agents_automation.go`)                                               |
+| `POST /api/mux/jobs/{id}/run/approve\|retry`, `GET`/`PUT /api/mux/dispatch`                    | The PWA                   | `server/job_routes.go#agentAPI.registerJobRoutes`                                                                              |
+| `termote agents schedule list [--json]`, `schedule propose <json\|->`                          | Orchestrator agent, user  | Reads schedules, proposes one (`server/cli_agents_schedule.go#cli.agentsScheduleList`, `#cli.agentsSchedulePropose`)           |
+| `termote agents trigger list [--json]`, `trigger propose <json\|->`                            | Orchestrator agent, user  | Reads triggers, proposes one (`server/cli_agents_trigger.go#cli.agentsTriggerList`, `#cli.agentsTriggerPropose`)               |
+| The overview's Plan, section Schedules                                                         | User, full client         | Create, change, turn on/off, run or skip a missed run, apply a proposal                                                        |
+| `/api/mux/schedules*`, `/api/mux/schedule-preview`, `/api/mux/schedule-proposals*`             | The PWA, the CLI          | `server/schedule_routes.go#agentAPI.registerScheduleRoutes`                                                                    |
+| The overview's Plan, section Pull request triggers                                             | User, full client         | Create, change, turn on/off, remove, look at a proposed one; the pull requests that got a job                                  |
+| `/api/mux/pr-trigger-proposals*`, `/api/mux/pr-trigger-authors`, `/api/mux/pr-trigger-matches` | The CLI, the PWA          | `server/pr_trigger_proposal.go#agentAPI.registerPRProposalRoutes`, `server/pr_trigger_match.go#agentAPI.registerPRMatchRoutes` |
+| `/api/mux/pr-triggers*`                                                                        | The PWA                   | `server/pr_trigger_routes.go#agentAPI.registerPRTriggerRoutes`                                                                 |
 
 ## Behaviour
 
@@ -291,6 +293,34 @@ outside the team can write; that it runs the author's code when what it runs che
 request or runs a test or a build; that the setup may copy secrets; and to name only authors the
 user trusts.
 
+### Draft triggers: an agent proposes one
+
+An agent cannot save a trigger, but it can propose one with `termote agents trigger propose`, on this server
+or on a machine (`--machine`, with a workspace of that machine)
+(`server/cli_agents_trigger.go#cli.agentsTriggerPropose`). The server checks it at once as a save would, and
+that its base is a branch of the GitHub repository: the remote-tracking branch in the main checkout, else one
+read with gh (`server/pr_trigger_proposal.go#agentAPI.handlePRProposals`, `#ciPoller.baseExists`). A proposal is
+no trigger: it is kept in its own file and neither the loop nor the dispatcher reads it
+(`server/pr_trigger_proposal_store.go#prProposalStore`). At most 10 wait, 7 days each; an eleventh is refused,
+and the same one proposed again keeps the first (`server/pr_trigger_proposal_store.go#prProposalStore.add`).
+
+The Plan lists them above the triggers as draft triggers, with where each came from: the pane, another
+Termote, or a shell outside Termote (`pwa/src/components/overview-pr-triggers.tsx#OverviewPRTriggers`). **Review**
+opens the trigger's form filled in, to change and save; **Dismiss** removes the proposal. The agent gave only
+logins, so the form reads the GitHub account each one names and shows it, and saves only once every login has
+one (`pwa/src/components/pr-trigger-edit-sheet.tsx#PRTriggerEditSheet`,
+`server/pr_trigger_match.go#agentAPI.handlePRAuthors`). The save names those accounts, each with its GitHub host; the server reads them
+again and refuses when one is another by then (`pr_author_changed`,
+`server/pr_trigger_match.go#accountsAsShown`). Saving makes the trigger, under the proposal's id, and approves it.
+
+### Checking the conditions
+
+**See matching pull requests**, on a draft and in the form of any trigger, reads the open pull requests once
+with gh and lists those the conditions take: the authors by account, the base, drafts or not
+(`server/pr_trigger_match.go#agentAPI.handlePRMatches`, `pwa/src/components/pr-trigger-matches.tsx#PRTriggerMatches`).
+It only checks the conditions: it makes no job, and a new trigger takes only pull requests opened after it is saved. One already saved takes those opened since it was made, last turned on, or given another base or repository, so adding an author or taking drafts can add jobs for pull requests already open: the note under the list says so.
+These reads and the accounts' take at most 200 gh calls an hour (`server/pr_trigger_match.go#prLooksPerHour`).
+
 ### Prompt variables
 
 The prompt may name the pull request's values, filled in by the server for each job
@@ -384,23 +414,26 @@ user's yes, as any job's.
 
 ## Permissions
 
-| Action                        | Who                                                                                                                                                       |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Propose or clear a run        | Any client with the write role, the CLI, an orchestrator agent                                                                                            |
-| Approve, try again            | A browser signed in with the password or as a full paired device (`canGrant`), on this server or on a Termote that reaches it as a [machine](machines.md) |
-| Read Automation's settings    | A full client of this server or of that Termote                                                                                                           |
-| Change them                   | Same as approving                                                                                                                                         |
-| Turn Automation off           | Same as approving, and the CLI on that computer (`termote agents automation off`)                                                                         |
-| Create, change a schedule     | Same as approving; an agent only proposes                                                                                                                 |
-| Propose a schedule            | The CLI on this computer, or that Termote's with `--machine`; never a browser                                                                             |
-| Run a missed run              | Same as a schedule                                                                                                                                        |
-| Skip a missed run, remove     | Any client with the write role                                                                                                                            |
-| Read schedules                | A full client of this server or of that Termote, the CLI of either                                                                                        |
-| Create, change a trigger      | Same as a schedule                                                                                                                                        |
-| Remove a trigger              | Any client with the write role                                                                                                                            |
-| Read triggers                 | A full client of this server or of that Termote                                                                                                           |
-| Read a trigger's default base | Same as reading triggers                                                                                                                                  |
-| Dismiss the dropped note      | Any client with the write role                                                                                                                            |
+| Action                                                    | Who                                                                                                                                                       |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Propose or clear a run                                    | Any client with the write role, the CLI, an orchestrator agent                                                                                            |
+| Approve, try again                                        | A browser signed in with the password or as a full paired device (`canGrant`), on this server or on a Termote that reaches it as a [machine](machines.md) |
+| Read Automation's settings                                | A full client of this server or of that Termote                                                                                                           |
+| Change them                                               | Same as approving                                                                                                                                         |
+| Turn Automation off                                       | Same as approving, and the CLI on that computer (`termote agents automation off`)                                                                         |
+| Create, change a schedule                                 | Same as approving; an agent only proposes                                                                                                                 |
+| Propose a schedule                                        | The CLI on this computer, or that Termote's with `--machine`; never a browser                                                                             |
+| Run a missed run                                          | Same as a schedule                                                                                                                                        |
+| Skip a missed run, remove                                 | Any client with the write role                                                                                                                            |
+| Read schedules                                            | A full client of this server or of that Termote, the CLI of either                                                                                        |
+| Create, change a trigger                                  | Same as a schedule                                                                                                                                        |
+| Remove a trigger                                          | Any client with the write role                                                                                                                            |
+| Read triggers                                             | A full client of this server or of that Termote                                                                                                           |
+| Read a trigger's default base                             | Same as reading triggers                                                                                                                                  |
+| Propose a trigger                                         | As proposing a schedule                                                                                                                                   |
+| Dismiss a draft trigger                                   | Any client with the write role                                                                                                                            |
+| Read a trigger form's accounts and matching pull requests | Same as saving a trigger                                                                                                                                  |
+| Dismiss the dropped note                                  | Any client with the write role                                                                                                                            |
 
 ## Data touched
 
@@ -416,8 +449,9 @@ schedules and the agents' proposals (`server/schedule_store.go#scheduleFile`); a
 `schedule_skipped`, `schedule_missed_run`, `schedule_missed_skip`, `schedule_proposed`,
 `schedule_proposal_dismissed`. The pull request triggers are in `schedules.json` too (format 2 once
 there is one); audit lines `pr_trigger_created`, `pr_trigger_updated`, `pr_trigger_removed`,
-`pr_trigger_job`, `pr_triggers_legacy_dismissed`, and `legacyTriggersDropped` once triggers of the
-older review kind were dropped. A trigger's job with a worktree fetches its base into
+`pr_trigger_job`, `pr_trigger_proposed`, `pr_trigger_proposal_dismissed`, `pr_triggers_legacy_dismissed`, and `legacyTriggersDropped` once triggers of the
+older review kind were dropped. The proposed triggers are in `pr-trigger-proposals.json`, in the same dir
+(`server/pr_trigger_proposal_store.go#prProposalFile`). A trigger's job with a worktree fetches its base into
 `refs/remotes/<remote>/<base>` of the main checkout.
 
 ## Known limits
@@ -447,7 +481,7 @@ older review kind were dropped. A trigger's job with a worktree fetches its base
   instead (`pwa/src/components/schedules-too-old.tsx#SchedulesTooOld`).
 - A machine's schedules and triggers go on after it is removed from the Termote that saved them. To stop them, turn them off
   first with the machine open, or run `termote agents automation off` there: their jobs are still added, and wait.
-- A missed, skipped or proposed schedule of a machine is pushed only to the devices subscribed on that machine,
+- A missed, skipped or proposed schedule, or a proposed trigger, of a machine is pushed only to the devices subscribed on that machine,
   never to those of the Termote that reaches it. A missed run also goes to that machine's own alert webhook, when
   one is set up for it.
 - A schedule's prompt is the same for every run; nothing of the run (its date) is added to it.

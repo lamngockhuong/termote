@@ -102,7 +102,7 @@ Part of the [security invariants](README.md): notifications, settings proposals,
   (`job_review`, `job_ci_failed`, `job_merged`, `job_pr_review`, `job_dispatch_failed`, `job_check`) and a schedule's
   missed run (`schedule_missed`) to one outside destination too:
   ntfy, Slack, Discord, Telegram or JSON to any URL. Never `settings`, `worktree-setup`,
-  `schedule_skipped` or `schedule_proposed`. Unlike
+  `schedule_skipped`, `schedule_proposed` or `pr_trigger_proposed`. Unlike
   Web Push, a message carries names in plain text: the machine (this host's name, a machine's
   label), workspace, tab, pane, agent, a job's title and a schedule's title (never its prompt), each stripped of control and invisible
   runes and capped (64 bytes, a title 120 runes); hidden workspaces are not filtered (hiding only

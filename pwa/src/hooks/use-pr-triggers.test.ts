@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PRTrigger, PRTriggerList } from './use-mux-api'
+import type { PRTrigger, PRTriggerList, PRTriggerProposal } from './use-mux-api'
 
 const api = vi.hoisted(() => ({
   fetchPRTriggers: vi.fn(),
@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   updatePRTrigger: vi.fn(),
   deletePRTrigger: vi.fn(),
   dismissLegacyPRTriggers: vi.fn(),
+  dismissPRTriggerProposal: vi.fn(),
   follow: vi.fn(),
   stop: vi.fn(),
 }))
@@ -18,6 +19,7 @@ vi.mock('./use-mux-api', async (orig) => ({
   updatePRTrigger: (id: string, i: unknown) => api.updatePRTrigger(id, i),
   deletePRTrigger: (id: string, u: string) => api.deletePRTrigger(id, u),
   dismissLegacyPRTriggers: () => api.dismissLegacyPRTriggers(),
+  dismissPRTriggerProposal: (id: string) => api.dismissPRTriggerProposal(id),
 }))
 vi.mock('./use-agent-overview', () => ({
   trailOverview: (read: () => Promise<void>) => {
@@ -32,6 +34,7 @@ import { UnansweredSave } from '../utils/settled-save'
 import { RequestError } from './use-mux-api'
 import {
   dismissLegacyTriggers,
+  dismissPRProposal,
   enablePRTrigger,
   PR_TRIGGERS_POLL,
   prTriggerById,
@@ -242,6 +245,94 @@ describe('pull request trigger writes', () => {
     expect(result.current.legacyDropped).toBe(false)
     api.dismissLegacyPRTriggers.mockRejectedValue(coded('view_only', 403))
     await expect(dismissLegacyTriggers()).rejects.toBeInstanceOf(RequestError)
+  })
+
+  const PROPOSAL = {
+    id: 'p1',
+    title: 'Proposed',
+    authors: ['alice'],
+  } as PRTriggerProposal
+  const withProposal = () =>
+    api.fetchPRTriggers.mockResolvedValue({ ...LIST, proposals: [PROPOSAL] })
+
+  it('saves a proposal under its own id, and takes it out', async () => {
+    withProposal()
+    const { result } = await read()
+    expect(result.current.proposals).toEqual([PROPOSAL])
+    const input = prTriggerInput(TRIGGER)
+    api.createPRTrigger.mockResolvedValue({ ...TRIGGER, id: 'p1' })
+    await act(() =>
+      savePRTrigger(input, { id: 'p1', again: false, proposal: true }),
+    )
+    expect(api.createPRTrigger).toHaveBeenCalledWith({
+      ...input,
+      id: 'p1',
+      proposal: 'p1',
+    })
+    expect(result.current.proposals).toEqual([])
+    expect(result.current.triggers.map((t) => t.id)).toEqual(['r1', 'p1'])
+  })
+
+  it('never takes what another tab saved from a proposal for its own save', async () => {
+    withProposal()
+    await read()
+    api.createPRTrigger.mockRejectedValue(new Error('offline'))
+    api.fetchPRTriggers.mockResolvedValue({
+      ...LIST,
+      triggers: [{ ...TRIGGER, id: 'p1', title: 'Another' }],
+    })
+    await act(() =>
+      expect(
+        savePRTrigger(prTriggerInput(TRIGGER), {
+          id: 'p1',
+          again: false,
+          proposal: true,
+        }),
+      ).rejects.toMatchObject({ code: 'pr_trigger_changed' }),
+    )
+  })
+
+  it('takes a save found there for its own only as the accounts shown', async () => {
+    withProposal()
+    await read()
+    const input = { ...prTriggerInput(TRIGGER), authors: ['alice', 'bob'] }
+    const at = (id: number, host: string) =>
+      input.authors.map((login, i) => ({ login, id: id + i, host }))
+    const there = { ...TRIGGER, id: 'p1', updated: 'u9', authors: at(1, 'gh') }
+    api.fetchPRTriggers.mockResolvedValue({ ...LIST, triggers: [there] })
+    const save = (accounts: ReturnType<typeof at>) =>
+      savePRTrigger(
+        { ...input, accounts },
+        { id: 'p1', again: false, proposal: true },
+      )
+    api.createPRTrigger.mockRejectedValue(new Error('offline'))
+    // The same ids, each another login's
+    const swapped = at(1, 'gh').map((a, i, all) => ({
+      ...a,
+      id: all[all.length - 1 - i].id,
+    }))
+    for (const other of [at(50, 'gh'), at(1, 'other'), swapped])
+      await act(() =>
+        expect(save(other)).rejects.toMatchObject({
+          code: 'pr_trigger_changed',
+        }),
+      )
+    await act(async () => expect(await save(at(1, 'gh'))).toEqual(there))
+  })
+
+  it('dismisses a proposal, and reads again when it is gone', async () => {
+    withProposal()
+    const { result } = await read()
+    api.dismissPRTriggerProposal.mockRejectedValueOnce(coded('proposal_gone'))
+    await act(() =>
+      expect(dismissPRProposal(PROPOSAL)).rejects.toMatchObject({
+        code: 'proposal_gone',
+      }),
+    )
+    expect(api.fetchPRTriggers).toHaveBeenCalledTimes(2)
+    await act(() => dismissPRProposal(PROPOSAL))
+    expect(api.dismissPRTriggerProposal).toHaveBeenCalledWith('p1')
+    expect(result.current.proposals).toEqual([])
   })
 
   it('removes a trigger', async () => {

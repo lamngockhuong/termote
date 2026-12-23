@@ -643,6 +643,10 @@ Native server, a git repository open as a workspace, a browser signed in with th
       ends in `-pr<n>-r1-…`; one by another author, one into another base, and a draft add none
 - [ ] A new commit on it, left alone for the quiet minutes once the first round is over: a job for round 2;
       Termote itself posts nothing on the pull request
+- [ ] `termote agents trigger propose <json>`: it waits under **Draft triggers** with the pane it came from; an unknown
+      `{name}`, a base GitHub does not have or an eleventh one is refused; nothing runs
+- [ ] **Review** on a draft: the form is filled in, shows the GitHub account of each login, and saves only once it does;
+      **See matching pull requests** lists the open ones and adds no job; saving turns the draft into a trigger
 
 ### Machines
 
@@ -661,7 +665,7 @@ Another Termote added with `termote machine add <alias>`.
 - [ ] The machine's schedules, proposals, missed runs and triggers show in its Plan; the forms name the machine, and
       a saved schedule is in `termote agents schedule list` there
 - [ ] `termote agents --machine <m> schedule propose --workspace <id> <json>` shows in that machine's Plan as
-      proposed from another Termote
+      proposed from another Termote; so does `trigger propose`, under **Draft triggers on <machine>**
 - [ ] A review's files on a machine open in the card, and the bar of a proposed worktree setup names the machine
 - [ ] Settings → About with a machine open shows its terminal backend, and updates it in a tab there
 - [ ] A machine on an older Termote: a notice to update it, without **Approve**

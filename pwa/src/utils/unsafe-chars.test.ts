@@ -45,9 +45,36 @@ describe('UNSAFE_CHARS', () => {
   })
 
   it('leaves ordinary text, joined emoji and joiners in scripts', () => {
-    for (const text of ['abc é 😀 ✓', '👩\u200d💻', 'می\u200cخواهم']) {
+    for (const text of [
+      'abc é 😀 ✓',
+      'e\u0301 a\u0323\u0302',
+      '👩\u200d💻',
+      'می\u200cخواهم',
+    ]) {
       expect(text.replace(UNSAFE_CHARS, '')).toBe(text)
     }
+  })
+})
+
+describe('the characters that only shape a letter', () => {
+  it.each([
+    '\u034f',
+    '\u17b5',
+    '\u180b',
+    '\u180f',
+    '\u206a',
+    '\ufff0',
+    '\u{1bca0}',
+    '\u{1d173}',
+    '\u{e0100}',
+    '\u{e01ef}',
+    '\u{e0fff}',
+  ])('stay in a name, and are marked where text is checked: %j', (c) => {
+    const at = `⟨U+${c.codePointAt(0)?.toString(16).toUpperCase().padStart(4, '0')}⟩`
+    expect(`a${c}`.replace(UNSAFE_CHARS, '')).toBe(`a${c}`)
+    expect(visibleUnsafe(`a${c}`)).toBe(`a${at}`)
+    expect(markAllUnsafe(`a${c}`)).toBe(`a${at}`)
+    expect(splitUnsafe(`a${c}`)).toEqual([{ text: 'a' }, { text: c, mark: at }])
   })
 })
 

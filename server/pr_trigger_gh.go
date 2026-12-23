@@ -3,8 +3,11 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
+	"net/url"
+	"strings"
 	"time"
 )
 
@@ -60,6 +63,23 @@ func (g *ghRunner) listRepoPRs(ctx context.Context, repo ghRepo) ([]ghRepoPR, er
 		return nil, errGhFailed
 	}
 	return list, nil
+}
+
+// branchExists is nil when repo has branch base, errPRBaseUnknown when it
+// has none.
+func (g *ghRunner) branchExists(ctx context.Context, repo ghRepo, base string) error {
+	parts := strings.Split(base, "/")
+	for i, p := range parts {
+		// Each part escaped: gh fills in a {placeholder}, and a branch may
+		// hold a "?" or a "#" no more than its name says.
+		parts[i] = url.PathEscape(p)
+	}
+	_, err := g.run(ctx, "api", "--method=GET", "--hostname="+repo.Host,
+		fmt.Sprintf("repos/%s/%s/git/ref/heads/%s", repo.Owner, repo.Name, strings.Join(parts, "/")), "--jq=.ref")
+	if errors.Is(err, errGhNotFound) {
+		return errPRBaseUnknown
+	}
+	return err
 }
 
 // userByLogin reads the account login names on host.

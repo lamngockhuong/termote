@@ -9,9 +9,15 @@ import {
 } from 'lucide-react'
 import { useId, useState } from 'react'
 import { agentLabel } from '../chat-agents'
-import type { PRTrigger, PRTriggerPR } from '../hooks/use-mux-api'
+import { useOpenMachine } from '../contexts/open-machine-context'
+import type {
+  PRTrigger,
+  PRTriggerPR,
+  PRTriggerProposal,
+} from '../hooks/use-mux-api'
 import {
   dismissLegacyTriggers,
+  dismissPRProposal,
   enablePRTrigger,
   removePRTrigger,
   usePRTriggers,
@@ -19,10 +25,13 @@ import {
 import { formatDateTime } from '../i18n/format'
 import { useT } from '../i18n/i18n-context'
 import type { SessionGroup } from '../types/session'
+import { workspaceName } from '../utils/jobs'
+import { prTriggerErrorText } from '../utils/pr-trigger-error'
 import { errorKey } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { JOB_STATE_WORDS } from './job-card'
-import { PRTriggerEditSheet, prTriggerErrorText } from './pr-trigger-edit-sheet'
+import { PRTriggerEditSheet } from './pr-trigger-edit-sheet'
+import { PRTriggerMatches } from './pr-trigger-matches'
 import { Button, FOCUS_RING, IconButton } from './ui/button'
 import { ConfirmDialog } from './ui/confirm-dialog'
 import { Switch } from './ui/switch'
@@ -48,6 +57,8 @@ const NOTE = 'm-0 flex items-start gap-1.5 text-[12px]'
 // takes, and another round when new commits come, which the dispatcher then
 // starts. Only a
 // browser signed in to the server the page came from saves one (saving approves it).
+// The ones agents proposed come first, as drafts: they run nothing, and the
+// user opens each in the same form to save it, or dismisses it.
 export function OverviewPRTriggers({
   groups,
   named,
@@ -57,8 +68,11 @@ export function OverviewPRTriggers({
   const { t, locale } = useT()
   const titleId = useId()
   const store = usePRTriggers()
+  const machine = useOpenMachine()
   // undefined: no editor; null: a new trigger
-  const [editing, setEditing] = useState<PRTrigger | null | undefined>()
+  const [editing, setEditing] = useState<
+    PRTrigger | { proposal: PRTriggerProposal } | null | undefined
+  >()
   const [deleting, setDeleting] = useState<PRTrigger | null>(null)
   // The trigger being changed, one at a time
   const [busy, setBusy] = useState<string | null>(null)
@@ -94,6 +108,9 @@ export function OverviewPRTriggers({
 
   const triggers = store.triggers.filter(
     (tr) => !tr.workspace || !hiddenGroupIds.has(tr.workspace),
+  )
+  const proposals = (store.proposals ?? []).filter(
+    (p) => !p.workspace || !hiddenGroupIds.has(p.workspace),
   )
   const canChange = store.canGrant && !store.readOnly
   const canWrite = !store.readOnly
@@ -153,6 +170,13 @@ export function OverviewPRTriggers({
       )}
     </li>
   )
+
+  const problemOf = (id: string) =>
+    problem?.id === id && (
+      <p role="alert" className="m-0 text-[12px] text-danger">
+        {problem.text}
+      </p>
+    )
 
   const row = (tr: PRTrigger) => {
     const title = visibleUnsafe(tr.title)
@@ -281,11 +305,84 @@ export function OverviewPRTriggers({
             <span>{t('jobs.prTriggers.loosens')}</span>
           </p>
         )}
-        {problem?.id === tr.id && (
-          <p role="alert" className="m-0 text-[12px] text-danger">
-            {problem.text}
-          </p>
+        {problemOf(tr.id)}
+      </li>
+    )
+  }
+
+  // Where a proposal came from: the pane, whose name holds its workspace's
+  // (left out when hidden here, or when no workspace has that id and name
+  // any more: a hidden one's name could be the one kept), or another Termote
+  const sourceOf = ({ from, pane }: PRTriggerProposal) => {
+    if (from) return t('jobs.prTriggers.proposal.from')
+    const group = pane && named.find((g) => g.id === pane.workspace)
+    if (!group) return t('jobs.prTriggers.proposal.cli')
+    if (hiddenGroupIds.has(group.id))
+      return t('jobs.prTriggers.proposal.pane', {
+        pane: workspaceName(group.id, named),
+      })
+    return pane.ref.startsWith(`${group.name}/`)
+      ? t('jobs.prTriggers.proposal.pane', { pane: visibleUnsafe(pane.ref) })
+      : t('jobs.prTriggers.proposal.cli')
+  }
+
+  const proposalRow = (p: PRTriggerProposal) => {
+    const title = visibleUnsafe(p.title)
+    return (
+      <li
+        key={p.id}
+        className="flex flex-col gap-1.5 rounded-panel border border-dashed border-border-strong px-3 py-2.5"
+      >
+        <span className="break-words font-medium text-fg">{title}</span>
+        <span className="break-all font-term text-[11px] text-fg-muted">
+          {visibleUnsafe(p.repoLabel)}
+        </span>
+        <span className="break-words text-[12px] text-fg-muted">
+          {t('jobs.prTriggers.authors', {
+            logins: p.authors.map((a) => `@${visibleUnsafe(a)}`).join(', '),
+          })}
+          {' · '}
+          {t('jobs.prTriggers.base', { base: visibleUnsafe(p.base) })}
+        </span>
+        <span className="break-words text-[12px] text-fg-muted">
+          {sourceOf(p)}
+          {' · '}
+          {t('jobs.prTriggers.proposal.expires', {
+            time: formatDateTime(Date.parse(p.expires), locale),
+          })}
+        </span>
+        {canWrite && (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              aria-label={t('jobs.prTriggers.proposal.openLabel', { title })}
+              onClick={() => setEditing({ proposal: p })}
+            >
+              {t('jobs.prTriggers.proposal.open')}
+            </Button>
+            <Button
+              size="sm"
+              disabled={busy !== null}
+              aria-label={t('jobs.prTriggers.proposal.dismissLabel', { title })}
+              onClick={() => void act(p.id, () => dismissPRProposal(p))}
+            >
+              {t('jobs.prTriggers.proposal.dismiss')}
+            </Button>
+          </div>
         )}
+        {canChange && p.workspace && (
+          <PRTriggerMatches
+            label={t('jobs.prTriggers.matches.showLabel', { title })}
+            condition={{
+              workspace: p.workspace,
+              logins: p.authors,
+              base: p.base,
+              drafts: p.drafts,
+            }}
+          />
+        )}
+        {problemOf(p.id)}
       </li>
     )
   }
@@ -327,11 +424,7 @@ export function OverviewPRTriggers({
           )}
         </div>
       )}
-      {problem?.id === 'legacy' && (
-        <p role="alert" className="m-0 text-[12px] text-danger">
-          {problem.text}
-        </p>
-      )}
+      {problemOf('legacy')}
       {store.readOnly && (
         <p className="m-0 text-[12px] text-fg-muted">
           {t('jobs.prTriggers.readOnly')}
@@ -341,6 +434,20 @@ export function OverviewPRTriggers({
         <p className="m-0 text-[12px] text-fg-muted">
           {t('jobs.prTriggers.userOnly')}
         </p>
+      )}
+      {proposals.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <h5 className="m-0 text-[11px] font-medium text-fg-subtle">
+            {machine.label
+              ? t('jobs.prTriggers.proposalsOn', {
+                  machine: visibleUnsafe(machine.label),
+                })
+              : t('jobs.prTriggers.proposals')}
+          </h5>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {proposals.map(proposalRow)}
+          </ul>
+        </div>
       )}
       {triggers.length > 0 ? (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
@@ -353,7 +460,11 @@ export function OverviewPRTriggers({
       )}
       {editing !== undefined && (
         <PRTriggerEditSheet
-          trigger={editing}
+          trigger={editing && 'proposal' in editing ? null : editing}
+          proposal={
+            editing && 'proposal' in editing ? editing.proposal : undefined
+          }
+          looks={store.proposals !== undefined}
           groups={groups}
           named={named}
           canGrant={store.canGrant}

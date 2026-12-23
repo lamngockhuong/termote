@@ -66,7 +66,7 @@ saved with each subscription (`server/push_watch.go#pushWatcher.deliverEvent`).
    (`pwa/src/components/settings-modal.tsx#toggle`). The switch is disabled while the browser denied
    it, on an iPhone/iPad outside the Home Screen app, or while the service worker lacks the current
    push handler (`pwa/src/components/settings-modal.tsx#NotifyAgentsRow`).
-2. The page subscribes only while the active worker answers version 10
+2. The page subscribes only while the active worker answers version 11
    (`pwa/src/utils/notify-permission.ts#NOTIFY_WORKER_VERSION`, `#notifyWorkerReady`,
    `pwa/src/hooks/use-push-subscription.ts#enable`), and repeats the subscribe on load, every 10
    minutes while shown and when shown again
@@ -81,7 +81,7 @@ saved with each subscription (`server/push_watch.go#pushWatcher.deliverEvent`).
    (`server/push_watch.go#pushQueueLen`, `#pushParallel`, `#pushSendTimeout`,
    `#pushWatcher.deliverEvent`). The payload is the event's ids and kind only
    (`server/push_watch.go#pushEvent`); a schedule's event (`schedule_missed`, `schedule_skipped`,
-   `schedule_proposed`) carries its kind alone, and the notification opens the Plan; the `Topic` is
+   `schedule_proposed`) or a proposed pull request trigger's (`pr_trigger_proposed`) carries its kind alone, and the notification opens the Plan; the `Topic` is
    an HMAC of pane and kind, `Urgency` is `high` and the push service keeps an undelivered message 1
    hour (`server/webpush.go#pushTTL`, `#sendPush`, `server/push_watch.go#pushWatcher.deliverEvent`).
 5. The service worker reads the names from `snapshot?peek=1` within 3 s (`pwa/public/notify-sw.js`).
@@ -150,7 +150,7 @@ machine's label before it when one is open.
 4. **Alerts.** A new destination sends Needs you, Long turns, all five job alerts and a schedule's
    missed run (`server/alert_webhook.go#defaultWebhookEvents`); each switch saves at once
    (`pwa/src/components/alert-webhook-section.tsx#change`). `settings`, `worktree-setup`,
-   `schedule_skipped` and `schedule_proposed` events never go out
+   `schedule_skipped`, `schedule_proposed` and `pr_trigger_proposed` events never go out
    (`server/alert_webhook.go#webhookEvents.wants`). A missed run names the schedule by its title,
    never its prompt, and links to the Plan ([job-automation.md](job-automation.md)). A machine that
    sends to its own destination is not sent again from here
@@ -255,7 +255,7 @@ removes it (`server/alert_webhook.go#alertWebhook.removeDevices`,
    snapshot lists every pane of every window, psmux excepted (`server/mux_tmux.go#listTmuxPanes`).
    Is the guide's limit only psmux's now? (Lam Ngoc Khuong)
 2. `docs/security-invariants/pwa.md#security-invariants-pwa` says the PWA subscribes while the
-   worker answers version 2; the code requires version 10
+   worker answers version 2; the code requires version 11
    (`pwa/src/utils/notify-permission.ts#NOTIFY_WORKER_VERSION`). Update the invariant? (Lam Ngoc
    Khuong)
 3. A new webhook sends Long turns (`server/alert_webhook.go#defaultWebhookEvents`), while the device

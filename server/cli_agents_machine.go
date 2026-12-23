@@ -259,7 +259,7 @@ func machineHeaderCommand(args []string) bool {
 		return true
 	case "job":
 		return len(args) > 1 && args[1] == "show"
-	case "schedule":
+	case "schedule", "trigger":
 		return len(args) > 1 && (args[1] == "list" || args[1] == "ls")
 	}
 	return false
@@ -267,7 +267,7 @@ func machineHeaderCommand(args []string) bool {
 
 // agentsCommandRe is a command line this CLI prints, up to its subcommand:
 // under --machine it names the machine too. ask stays this server's.
-var agentsCommandRe = regexp.MustCompile(`termote agents (list|ls|read|send|wait|answer|stop|diff|start|jobs|job|schedule)\b`)
+var agentsCommandRe = regexp.MustCompile(`termote agents (list|ls|read|send|wait|answer|stop|diff|start|jobs|job|schedule|trigger)\b`)
 
 func machineHint(s, ref string) string {
 	return agentsCommandRe.ReplaceAllString(s, "termote agents --machine "+ref+" $1")

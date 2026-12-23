@@ -10,10 +10,11 @@
   // from before 5 leaves a hidden workspace's name in a push, one from
   // before 6 the worktree setup proposal push, one from before 7 loses
   // the finished-turn choice when the browser renews the subscription, and
-  // one from before 8 shows the title of a hidden workspace's job, and one
-  // from before 10 the schedules' pushes.
+  // one from before 8 shows the title of a hidden workspace's job, one from
+  // before 10 the schedules' pushes, and one from before 11 the push of a
+  // proposed pull request trigger.
   // Equal to NOTIFY_WORKER_VERSION in src/utils/notify-permission.ts.
-  const NOTIFY_VERSION = 10
+  const NOTIFY_VERSION = 11
 
   self.addEventListener('message', (event) => {
     if (event.data?.type !== 'termote-notify-ping') return
@@ -147,6 +148,7 @@
       scheduleMissed: 'A scheduled run did not start',
       scheduleSkipped: 'A scheduled run was skipped: the one before is not done',
       scheduleProposed: 'An agent proposes a schedule',
+      prTriggerProposed: 'An agent proposes a pull request trigger',
     },
     vi: {
       blocked: 'Agent cần bạn',
@@ -166,6 +168,7 @@
       scheduleMissed: 'Một lượt theo lịch chưa chạy',
       scheduleSkipped: 'Đã bỏ qua một lượt theo lịch vì lượt trước chưa xong',
       scheduleProposed: 'Agent đề xuất một lịch',
+      prTriggerProposed: 'Agent đề xuất một trigger pull request',
     },
   }
   // Where the page keeps the app's language, so a push read with no page
@@ -457,7 +460,8 @@
     }
   }
 
-  // The schedules' pushes: their words and tag, by kind
+  // The schedules' pushes, and a proposed trigger's: their words and tag, by
+  // kind
   const SCHEDULE_PUSHES = {
     schedule_missed: {
       text: 'scheduleMissed',
@@ -470,6 +474,10 @@
     schedule_proposed: {
       text: 'scheduleProposed',
       tag: 'termote-schedule-proposed',
+    },
+    pr_trigger_proposed: {
+      text: 'prTriggerProposed',
+      tag: 'termote-pr-trigger-proposed',
     },
   }
 
@@ -564,8 +572,9 @@
     }
     // {"kind":"schedule_missed"|"schedule_skipped"|"schedule_proposed"}: a
     // schedule's run did not start, one was skipped as the run before it is
-    // not done, or an agent proposed a schedule. The kind alone: never a
-    // schedule's id, title or prompt (the Plan shows them)
+    // not done, or an agent proposed a schedule; or
+    // {"kind":"pr_trigger_proposed"}, a pull request trigger. The kind alone:
+    // never an id, a title or a prompt (the Plan shows them)
     const kind = pushKind(data)
     if (Object.hasOwn(SCHEDULE_PUSHES, kind)) {
       const schedule = SCHEDULE_PUSHES[kind]

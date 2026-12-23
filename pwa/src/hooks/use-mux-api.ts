@@ -5380,6 +5380,8 @@ export interface PRTriggerAuthor {
   id: number
   login: string
   bot?: boolean
+  // The GitHub host the id is of
+  host?: string
 }
 
 // A pull request a trigger made a job for: its latest round, what made it
@@ -5446,6 +5448,64 @@ export interface PRTriggerList {
   legacyDropped: boolean
   // Termote's preamble for a trigger's jobs, its safety sentence included
   preamble?: ScheduleList['preamble']
+  // The triggers agents proposed, none saved yet; undefined from an older
+  // Termote, which has neither them nor the form's reads below, and when
+  // they could not be read
+  proposals?: PRTriggerProposal[]
+}
+
+// A trigger an agent proposed (termote agents trigger propose), as the form
+// takes it: nothing of it runs until the user saves it. Its authors are the
+// logins the agent wrote, no account read yet.
+export interface PRTriggerProposal {
+  id: string
+  title: string
+  // The workspace open on its repository now, '' when none is
+  workspace: string
+  repoLabel: string
+  authors: string[]
+  base: string
+  drafts: boolean
+  rereview: boolean
+  quietMinutes: number
+  maxRounds: number
+  prompt: string
+  run: PRTriggerRun
+  // Another Termote's CLI proposed it, over the bridge
+  from?: string
+  // The pane it was proposed from, named as it was then
+  pane?: { ref: string; workspace: string }
+  created: string
+  expires: string
+}
+
+// What the form asks about: the workspace picked, else the repository the
+// trigger holds, and the logins typed
+export interface PRTriggerLook {
+  workspace: string
+  trigger?: string
+  logins: string[]
+}
+
+export interface PRTriggerCondition extends PRTriggerLook {
+  base: string
+  drafts: boolean
+}
+
+// An open pull request that meets a trigger's conditions: never its title,
+// which is its author's text
+export interface PRTriggerMatch {
+  number: number
+  url: string
+  author: string
+  draft?: boolean
+  created: string
+}
+
+export interface PRTriggerMatches {
+  prs: PRTriggerMatch[]
+  // Only the newest open ones were read
+  more: boolean
 }
 
 // What a client gives for a trigger: authors as logins (an '@' allowed),
@@ -5462,6 +5522,9 @@ export interface PRTriggerInput {
   prompt: string
   run: PRTriggerRun
   enabled?: boolean
+  // The accounts the user was shown for authors: the save is refused when a
+  // login names another one by then (pr_author_changed)
+  accounts?: { login: string; id: number; host?: string }[]
 }
 
 // The triggers are the open machine's, else this server's, as the schedules
@@ -5490,11 +5553,71 @@ export async function fetchPRTriggers(): Promise<PRTriggerList> {
     canGrant: body?.canGrant === true,
     legacyDropped: body?.legacyDropped === true,
     preamble: schedulePreamble(body?.preamble),
+    proposals: Array.isArray(body?.proposals)
+      ? (body.proposals.filter(isRecord) as unknown as PRTriggerProposal[]).map(
+          (p) => ({
+            ...p,
+            authors: Array.isArray(p.authors)
+              ? p.authors.filter((a) => typeof a === 'string')
+              : [],
+          }),
+        )
+      : undefined,
+  }
+}
+
+// Dismisses an agent's proposal. Throws RequestError (proposal_gone).
+export async function dismissPRTriggerProposal(id: string): Promise<void> {
+  await templateRequest(
+    `${apiBase()}/pr-trigger-proposals/${encodeURIComponent(id)}`,
+    'DELETE',
+  )
+}
+
+const lookQuery = (look: PRTriggerLook) => {
+  const q = new URLSearchParams()
+  if (look.workspace) q.set('workspace', look.workspace)
+  if (look.trigger) q.set('trigger', look.trigger)
+  for (const l of look.logins) q.append('login', l)
+  return q
+}
+
+// The GitHub account each of look's logins names now, in their order (id 0:
+// none does), read with the server's gh. Throws RequestError (ci_gh_missing,
+// ci_busy, schedule_no_repo...).
+export async function fetchPRTriggerAccounts(
+  look: PRTriggerLook,
+): Promise<PRTriggerAuthor[]> {
+  const res = await fetch(
+    `${apiBase()}/pr-trigger-authors?${lookQuery(look)}`,
+    { signal: AbortSignal.timeout(PR_TRIGGER_SAVE_TIMEOUT_MS) },
+  )
+  if (!res.ok) throw await requestError(res, true)
+  const body = await res.json()
+  return Array.isArray(body?.authors) ? body.authors.filter(isRecord) : []
+}
+
+// The open pull requests that meet condition now. Throws RequestError, as
+// fetchPRTriggerAccounts does (pr_author_unknown too).
+export async function fetchPRTriggerMatches(
+  condition: PRTriggerCondition,
+): Promise<PRTriggerMatches> {
+  const q = lookQuery(condition)
+  q.set('base', condition.base)
+  if (condition.drafts) q.set('drafts', '1')
+  const res = await fetch(`${apiBase()}/pr-trigger-matches?${q}`, {
+    signal: AbortSignal.timeout(PR_TRIGGER_SAVE_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res, true)
+  const body = await res.json()
+  return {
+    prs: Array.isArray(body?.prs) ? body.prs.filter(isRecord) : [],
+    more: body?.more === true,
   }
 }
 
 // The default branch of the GitHub repository of workspace's repository, a
-// new trigger's base. Throws RequestError (gh_missing, schedule_no_repo...).
+// new trigger's base. Throws RequestError (ci_gh_missing, schedule_no_repo...).
 export async function fetchPRTriggerDefaultBase(
   workspace: string,
 ): Promise<string> {
@@ -5519,15 +5642,19 @@ export async function dismissLegacyPRTriggers(): Promise<void> {
 // failed while the server keeps it.
 const PR_TRIGGER_SAVE_TIMEOUT_MS = 75_000
 
-// Saves a new trigger, which approves it; id: as createSchedule's. Throws
-// RequestError
-// (run_user_only, pr_trigger_invalid, pr_author_unknown,
-// too_many_pr_triggers...).
+// Saves a new trigger, which approves it; id: as createSchedule's, and the
+// proposal's own for one of an agent's (proposal). One held to the accounts
+// shown goes to a path of its own, which an older Termote, that would not
+// check them, refuses (405). Throws RequestError
+// (run_user_only, pr_trigger_invalid, pr_author_unknown, pr_author_changed,
+// proposal_gone, too_many_pr_triggers...).
 export async function createPRTrigger(
-  input: PRTriggerInput & { id: string },
+  input: PRTriggerInput & { id: string; proposal?: string },
 ): Promise<PRTrigger> {
   const res = await templateRequest(
-    prTriggersPath(),
+    input.accounts || input.proposal
+      ? prTriggerPath(input.id)
+      : prTriggersPath(),
     'POST',
     input,
     PR_TRIGGER_SAVE_TIMEOUT_MS,
@@ -5535,7 +5662,8 @@ export async function createPRTrigger(
   return (await res.json()).trigger
 }
 
-// Changes trigger id as read at updated, approving it again. Throws
+// Changes trigger id as read at updated, approving it again; held to the
+// accounts shown, as a POST, which an older Termote refuses (405). Throws
 // RequestError (pr_trigger_changed, pr_trigger_not_found...).
 export async function updatePRTrigger(
   id: string,
@@ -5543,7 +5671,7 @@ export async function updatePRTrigger(
 ): Promise<PRTrigger> {
   const res = await templateRequest(
     prTriggerPath(id),
-    'PUT',
+    input.accounts ? 'POST' : 'PUT',
     input,
     PR_TRIGGER_SAVE_TIMEOUT_MS,
   )

@@ -84,9 +84,18 @@ func TestAgentsScheduleCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	if out := tc.stdout.String(); !strings.Contains(out, "No schedules") || !strings.Contains(out, "1 proposal(s)") ||
-		!strings.Contains(out, l.Proposals[0].ID+"  Nightly") || !strings.Contains(out, "0 pull request trigger(s) on") {
+		!strings.Contains(out, l.Proposals[0].ID+"  Nightly") || !strings.Contains(out, "0 pull request trigger(s) on, 0 proposed;") {
 		t.Errorf("list:\n%s", out)
 	}
+	// Proposals not read (an older server sends none) are not said to be none
+	kept := agent.prProposals
+	agent.prProposals = nil
+	tc.stdout.Reset()
+	if err := tc.dispatch("agents", []string{"schedule", "list"}); err != nil || !strings.Contains(tc.stdout.String(), "0 pull request trigger(s) on;") {
+		t.Errorf("without proposals: %v\n%s", err, tc.stdout.String())
+	}
+	agent.prProposals = kept
+	tc.stdout.Reset()
 	// A schedule the user made shows in the table
 	if err := agent.schedules.change(func(sf *scheduleFile) error {
 		sf.Schedules = append(sf.Schedules, schedule{ID: "00000000000000aa", Title: "Weekly", Cron: "0 9 * * 1", Timezone: "UTC",
