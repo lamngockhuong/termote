@@ -740,13 +740,17 @@ export interface Overview {
 // pane, that pane's alone and without its changes (the header's chip).
 // limits: this browser shows plan limits, so the server may ask the
 // providers when its kept numbers are due (never sent with plan limits off).
+// accountsOnly: the accounts without the panes, which the server then reads
+// far less often; one from before it ignores that and sends everything.
 export async function fetchOverview(
   pane?: string,
   limits = false,
+  accountsOnly = false,
 ): Promise<Overview> {
   const params = [
     ...(pane === undefined ? [] : [`pane=${encodeURIComponent(pane)}`]),
     ...(limits ? ['limits=1'] : []),
+    ...(accountsOnly ? ['only=accounts'] : []),
   ]
   const q = params.length ? `?${params.join('&')}` : ''
   const res = await fetch(`${apiBase()}/overview${q}`, {

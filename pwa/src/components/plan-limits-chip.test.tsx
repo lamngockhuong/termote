@@ -27,7 +27,7 @@ vi.mock('../hooks/use-mux-api', async (orig) => ({
   setPlanLimitsConsent: (...a: unknown[]) => mockConsent(...a),
 }))
 vi.mock('../hooks/use-agent-overview', () => ({
-  useAgentOverview: (...a: unknown[]) => ({
+  useOverviewAccounts: (...a: unknown[]) => ({
     ...overviewReads(...a),
     panes: new Map(),
     accounts: overview.accounts,
@@ -185,8 +185,8 @@ describe('PlanLimitsChip', () => {
     overview.accounts = []
     render(<PlanLimitsChip variant="rail" pollInterval={5000} />)
     expect(screen.queryByTestId('plan-limits-chip')).toBeNull()
-    // Shown, it reads the overview asking for the limits
-    expect(overviewReads).toHaveBeenCalledWith(5000, true)
+    // Shown, it reads the accounts
+    expect(overviewReads).toHaveBeenCalledWith(5000)
   })
 
   it.each(['full', 'rail', 'header'] as const)(

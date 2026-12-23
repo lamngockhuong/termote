@@ -1652,7 +1652,9 @@ branch and number of changed files. The panes are those of the activity tracker'
 the transcript tail comes through the Chat view's read cache. Branch and changes are read in the
 background, one `git status` at a time, only when a git slot is free and without backing the
 root off, so the Changes view always comes first; until read, a pane answers `unavailable:
-["changes"]`.
+["changes"]`. With `?only=accounts` (the plan limits chip while the overview is closed,
+`server/agent_overview_accounts.go`) it answers the accounts alone and reads the panes once a
+minute at most.
 
 How full the context is (`server/agent_context_window.go`): Claude's transcript records the
 tokens of each request but never the window. Claude Code (from 2.1.270) writes the model it runs as

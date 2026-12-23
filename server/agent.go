@@ -566,6 +566,7 @@ type agentAPI struct {
 	// overview shares one summary of every agent between clients; changes
 	// holds their directories' changes, read in the background.
 	overview *ttlCache[overviewRead]
+	accounts *keptAccounts // agent_overview_accounts.go
 	changes  *overviewChanges
 	// subagents shares one read of a session's subagent tree between
 	// clients; subagentState keeps how far each transcript was read.
@@ -699,6 +700,7 @@ func newAgentAPI(m Mux) *agentAPI {
 		starts:   newAgentStarts(),
 		activity: newActivityTracker(time.Now, overlayBackend(backend), backend == "tmux"),
 		overview: newTTLCache[overviewRead](overviewTTL),
+		accounts: newKeptAccounts(),
 		changes:  newOverviewChanges(),
 
 		usageJobs: newOverviewUsageJobs(),

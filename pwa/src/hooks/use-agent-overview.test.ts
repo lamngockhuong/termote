@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
+import { useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockFetchOverview } = vi.hoisted(() => ({ mockFetchOverview: vi.fn() }))
@@ -14,6 +15,7 @@ import {
   resetAgentOverview,
   trailOverview,
   useAgentOverview,
+  useOverviewAccounts,
 } from './use-agent-overview'
 
 const page = (text: string) => ({
@@ -349,5 +351,172 @@ describe('useAgentOverview', () => {
     // Forgotten by the reset
     expect(late).toHaveBeenCalledTimes(1)
     again.unmount()
+  })
+
+  describe('while the overview is closed', () => {
+    const FULL = [undefined, true]
+    const ACCOUNTS = [undefined, true, true]
+    const account = (usedPercent: number) => ({
+      key: 'k1',
+      agent: 'codex' as const,
+      windows: [{ usedPercent, windowMinutes: 300 }],
+    })
+    const calls = () => mockFetchOverview.mock.calls
+    const tick = (ms = OVERVIEW_POLL) =>
+      act(async () => {
+        vi.advanceTimersByTime(ms)
+      })
+    // A server that knows accounts-only reads, and one from before them,
+    // which sends every pane each time
+    const newer = (accountsOnly: boolean, text: string) =>
+      accountsOnly ? { serverNow: 'now', panes: [] } : page(text)
+    const older = (_: boolean, text: string) => page(text)
+
+    it.each([
+      ['a server that knows it', newer],
+      ['an older server', older],
+    ])(
+      'reads the accounts alone, everything while it is open: %s',
+      async (_, answer) => {
+        mockFetchOverview.mockImplementation(
+          async (_pane, _limits, only = false) => ({
+            ...answer(only, `read ${calls().length}`),
+            accounts: [account(calls().length)],
+          }),
+        )
+        const chip = renderHook(() => useOverviewAccounts())
+        await act(async () => {})
+        expect(calls()).toEqual([ACCOUNTS])
+        expect(chip.result.current.accounts).toEqual([account(1)])
+
+        // Opened: the panes at once, and those reads only
+        const screen = renderHook(() => useAgentOverview(OVERVIEW_POLL, true))
+        expect(screen.result.current.loaded).toBe(false)
+        expect(screen.result.current.panes.size).toBe(0)
+        await act(async () => {})
+        expect(calls()).toEqual([ACCOUNTS, FULL])
+        expect(screen.result.current.loaded).toBe(true)
+        expect(screen.result.current.panes.get('p1')?.lastText).toBe('read 2')
+        expect(chip.result.current.accounts).toEqual([account(2)])
+        await tick()
+        expect(calls()).toEqual([ACCOUNTS, FULL, FULL])
+
+        // Closed: the accounts alone again, a poll later
+        screen.unmount()
+        await tick()
+        expect(calls()).toEqual([ACCOUNTS, FULL, FULL, ACCOUNTS])
+        expect(chip.result.current.accounts).toEqual([account(4)])
+
+        // Opened again: the panes last read are still there until the new
+        // ones land
+        const again = renderHook(() => useAgentOverview(OVERVIEW_POLL, true))
+        expect(again.result.current.loaded).toBe(true)
+        expect(again.result.current.panes.get('p1')?.lastText).toBe('read 3')
+        await act(async () => {})
+        expect(calls()).toHaveLength(5)
+        expect(calls()[4]).toEqual(FULL)
+        expect(again.result.current.panes.get('p1')?.lastText).toBe('read 5')
+        again.unmount()
+        chip.unmount()
+      },
+    )
+
+    it('reads the panes right after an accounts read under way', async () => {
+      let finish = (_v: unknown) => {}
+      mockFetchOverview
+        .mockImplementationOnce(() => new Promise((ok) => (finish = ok)))
+        .mockResolvedValue(page('two'))
+      const chip = renderHook(() => useOverviewAccounts())
+      const screen = renderHook(() => useAgentOverview(OVERVIEW_POLL, true))
+      await act(async () => {})
+      expect(calls()).toEqual([ACCOUNTS])
+      await act(async () => finish(newer(true, '')))
+      expect(calls()).toEqual([ACCOUNTS, FULL])
+      expect(screen.result.current.panes.size).toBe(1)
+      screen.unmount()
+      chip.unmount()
+    })
+
+    it('reads nothing more when it closes before its read begins', async () => {
+      let finish = (_v: unknown) => {}
+      mockFetchOverview.mockImplementation(
+        () => new Promise((ok) => (finish = ok)),
+      )
+      const chip = renderHook(() => useOverviewAccounts())
+      await act(async () => finish(newer(true, '')))
+      // Opened and closed in one go
+      const flash = renderHook(() => useAgentOverview(OVERVIEW_POLL, true))
+      flash.unmount()
+      await act(async () => {})
+      expect(calls()).toHaveLength(1)
+      // Every reader gone while the panes waited for the read under way
+      await tick()
+      const screen = renderHook(() => useAgentOverview(OVERVIEW_POLL, true))
+      await act(async () => {})
+      screen.unmount()
+      chip.unmount()
+      await act(async () => finish(newer(true, '')))
+      await tick(OVERVIEW_POLL * 2)
+      expect(calls()).toEqual([ACCOUNTS, ACCOUNTS])
+    })
+
+    it('polls soon while a provider is asked, and never while hidden', async () => {
+      mockFetchOverview
+        .mockResolvedValueOnce({
+          ...newer(true, ''),
+          accountsLoading: ['claude'],
+        })
+        .mockResolvedValue(newer(true, ''))
+      const chip = renderHook(() => useOverviewAccounts())
+      await act(async () => {})
+      expect(chip.result.current.accountsLoading).toEqual(['claude'])
+      await tick(OVERVIEW_LOADING_POLL)
+      expect(calls()).toEqual([ACCOUNTS, ACCOUNTS])
+      expect(chip.result.current.accountsLoading).toEqual([])
+      setHidden(true)
+      await tick(OVERVIEW_POLL * 3)
+      expect(calls()).toHaveLength(2)
+      setHidden(false)
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      expect(calls()).toHaveLength(3)
+      chip.unmount()
+    })
+
+    it('runs the reads that ride on it, those of an opening screen at once', async () => {
+      mockFetchOverview.mockResolvedValueOnce(newer(true, ''))
+      const chip = renderHook(() => useOverviewAccounts())
+      await act(async () => {})
+      let finish = (_v: unknown) => {}
+      mockFetchOverview.mockImplementationOnce(
+        () => new Promise((ok) => (finish = ok)),
+      )
+      const follower = vi.fn(async () => {})
+      const trailer = vi.fn(async () => {})
+      const screen = renderHook(() => {
+        useAgentOverview(OVERVIEW_POLL, true)
+        useEffect(() => followOverview(follower), [])
+        useEffect(() => trailOverview(trailer), [])
+      })
+      await act(async () => {})
+      // Neither waits for the panes, still being read
+      expect(calls()).toEqual([ACCOUNTS, FULL])
+      expect(follower).toHaveBeenCalledTimes(1)
+      expect(trailer).toHaveBeenCalledTimes(1)
+      await act(async () => finish(page('x')))
+      expect(follower).toHaveBeenCalledTimes(2)
+      expect(trailer).toHaveBeenCalledTimes(2)
+      screen.unmount()
+      // One kept while the overview is closed runs after an accounts read
+      const stop = followOverview(follower)
+      expect(follower).toHaveBeenCalledTimes(3)
+      mockFetchOverview.mockResolvedValue(newer(true, ''))
+      await tick()
+      expect(calls()).toEqual([ACCOUNTS, FULL, ACCOUNTS])
+      expect(follower).toHaveBeenCalledTimes(4)
+      stop()
+      chip.unmount()
+    })
   })
 })

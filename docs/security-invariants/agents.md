@@ -83,7 +83,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   regular files of at most 1 MiB; only the window is kept, nothing of them is returned or logged) and
   `CLAUDE_CODE_AUTO_COMPACT_WINDOW` from the process's environment, read with the process during the
   walk (only that value is kept), and nothing is written; the logins plan limits read are read only after the
-  consent, outside this request, and only for a request with `?limits=1`. `?pane=<id>` (the header's usage chip) reads
+  consent, outside this request, and only for a request with `?limits=1`. `?only=accounts` (the plan limits chip while
+  the overview is closed, `server/agent_overview_accounts.go`) passes the same guards and email rule and
+  answers `panes: []` with the accounts of the last read of every pane, which it makes again once that is
+  a minute old (`overviewAccountsEvery`; a read that left a transcript unread is made again sooner, 3 times
+  at most until one is whole); any other value of `only` is ignored, and `?pane=` wins over it. `?pane=<id>` (the header's usage chip) reads
   that pane alone and queues no changes for it; `sessionUsage` (a session's token total, its
   subagents' share and the estimated cost) comes only from a background worker that reads one
   session at a time as `GET .../agent/usage` does (see Agent usage and cost), every 15 s at most,
@@ -190,7 +194,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     limits asks for the overview with `?limits=1` (the PWA sends it only while Settings > Usage > Plan limits is
     not off, from a visible page; the sidebar chip polls nothing while off), every 15 minutes per
     account at most (`planRefreshEvery`); any other read of the overview, and the GET, get only what is
-    kept. A `?limits=1` read also gets `accountsLoading`, the agents (`claude`, `codex`) of the accounts
+    kept. `?only=accounts` changes neither rule: it only leaves the panes out. A `?limits=1` read also gets `accountsLoading`, the agents (`claude`, `codex`) of the accounts
     a provider is being asked for at that moment, nothing else (no key, path or email); the PWA then
     reads the overview again within 1 s instead of a poll later, asking nothing new (a read in flight
     is not started twice), and shows a loading frame only for an agent with no account yet. Turning the consent on starts the first reads; a refresh reads each account once a minute at most.

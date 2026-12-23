@@ -12,7 +12,7 @@ import {
   useState,
 } from 'react'
 import { agentLabel } from '../chat-agents'
-import { useAgentOverview } from '../hooks/use-agent-overview'
+import { useOverviewAccounts } from '../hooks/use-agent-overview'
 import {
   fetchPlanLimits,
   type OverviewAccount,
@@ -101,7 +101,7 @@ export function PlanLimitsChip(props: Props) {
 function ShownPlanLimitsChip({ variant, pollInterval }: Props) {
   const { t } = useT()
   const { settings } = useSettings()
-  const { accounts, accountsLoading } = useAgentOverview(pollInterval, true)
+  const { accounts, accountsLoading } = useOverviewAccounts(pollInterval)
   const mode = settings.planLimitsMode
   // The agents still being asked for, with no account of theirs to show yet
   const loading = accountsLoading.filter(
