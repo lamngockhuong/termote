@@ -231,6 +231,11 @@ func TestGateSizes(t *testing.T) {
 			t.Errorf("%v = %s", d, got)
 		}
 	}
+	for in, want := range map[string]string{"true": "on", "false": "off", "auto": "auto"} {
+		if v, err := parseGatePriority(in); err != nil || v != want {
+			t.Errorf("priority %s = %v, %v", in, v, err)
+		}
+	}
 	if _, ok := gateSettingNamed("nope"); ok || gateEnvName("psiIoHold") != "TERMOTE_GATE_PSI_IO_HOLD" || gateFlagName("maxWait") != "max-wait" {
 		t.Error("names")
 	}
@@ -299,6 +304,35 @@ func TestGateProjectFileTrust(t *testing.T) {
 	}
 	if runtime.GOOS == "windows" {
 		return
+	}
+	if os.Geteuid() != 0 {
+		// What may not be read, or written beside.
+		os.Remove(file)
+		if err := os.WriteFile(file, []byte("{}"), 0); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := readProjectGate(root); err == nil {
+			t.Error("an unreadable file was read")
+		}
+		if err := os.Chmod(filepath.Join(root, ".termote"), 0o500); err != nil {
+			t.Fatal(err)
+		}
+		if err := writeProjectGate(root, gateFile{}); err == nil {
+			t.Error("written into a read-only folder")
+		}
+		if err := os.Chmod(filepath.Join(root, ".termote"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		os.RemoveAll(filepath.Join(root, ".termote"))
+		bare := gateRepo(t, "")
+		if err := os.Chmod(bare, 0o500); err != nil {
+			t.Fatal(err)
+		}
+		if err := writeProjectGate(bare, gateFile{}); err == nil {
+			t.Error("written into a read-only repository")
+		}
+		_ = os.Chmod(bare, 0o700)
+		_ = os.Mkdir(filepath.Join(root, ".termote"), 0o700)
 	}
 	// Links are never followed, for reading or writing.
 	away := gateRepo(t, `{"cpuHold": 60}`)

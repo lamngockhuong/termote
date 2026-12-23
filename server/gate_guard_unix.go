@@ -138,8 +138,8 @@ func (g *guardedChild) signal(sig os.Signal) {
 	}
 }
 
-// guardPauseWait bounds the wait for the guard's answer.
-const guardPauseWait = 5 * time.Second
+// guardPauseWait bounds the wait for the guard's answer. A variable for tests.
+var guardPauseWait = 5 * time.Second
 
 func (g *guardedChild) pause() error {
 	select { // an answer that came too late for an earlier pause

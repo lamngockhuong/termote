@@ -1,0 +1,132 @@
+//go:build linux || darwin
+
+package main
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+)
+
+func TestGateGuardStart(t *testing.T) {
+	noShebang := filepath.Join(t.TempDir(), "script")
+	if err := os.WriteFile(noShebang, []byte("echo no\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	h := newGateHome(t)
+	var errOut bytes.Buffer
+	for _, nested := range []bool{false, true} {
+		cmd := h.command("gate", "--", noShebang)
+		if nested {
+			cmd.Env = append(cmd.Env, gateEnvEntry+"="+gateDirectMark+"1", gateEnvEntry+"="+gateDirectMark+strconv.Itoa(os.Getpid()))
+		}
+		cmd.Stderr = &errOut
+		if code := gateExitCode(cmd.Run()); code != gateExitCannotRun {
+			t.Errorf("a script without #!, nested %v = %d, %s", nested, code, errOut.String())
+		}
+	}
+	if strings.Count(errOut.String(), "needs a #! line") != 2 {
+		t.Errorf("said %q", errOut.String())
+	}
+	if !h.slotsFree() {
+		t.Error("a command that did not start holds a slot")
+	}
+
+	truth, err := exec.LookPath("true")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := startGateChild(gateSpec{exe: truth, path: truth, argv: []string{"true"}, low: true}); err == nil || !strings.Contains(err.Error(), "ended early") {
+		t.Errorf("a guard that ends at once = %v", err)
+	}
+	if _, err := startGateChild(gateSpec{exe: filepath.Join(t.TempDir(), "gone"), path: truth}); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("no guard = %v", err)
+	}
+}
+
+func TestGateGuardUsage(t *testing.T) {
+	for _, args := range [][]string{nil, {"1", "low", "x", "p", "a"}, {"x", "low", "--", "p", "a"}} {
+		if code := runGateGuard(args); code != 2 {
+			t.Errorf("%q = %d", args, code)
+		}
+	}
+	// The gate went before it said to run: nothing starts.
+	var events bytes.Buffer
+	if code := guardCommand(strings.NewReader(""), &events, false, "/no/such", nil); code != 1 || events.Len() != 0 {
+		t.Errorf("without a gate = %d, %q", code, events.String())
+	}
+}
+
+func TestGateGuardPauseAnswer(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	was := guardPauseWait
+	guardPauseWait = 20 * time.Millisecond
+	t.Cleanup(func() { guardPauseWait = was })
+	g := &guardedChild{orders: w, paused: make(chan struct{}, 1), ended: make(chan gateExit, 1)}
+	g.paused <- struct{}{} // late, for an earlier pause
+	if err := g.pause(); err == nil {
+		t.Error("a pause nobody answered was taken for one")
+	}
+	w.Close()
+	g.orders = nil
+	g.resume() // the guard is gone: nothing is written
+	b := make([]byte, 100)
+	n, _ := r.Read(b)
+	if got := string(b[:n]); got != "pause\nresume\n" {
+		t.Errorf("orders = %q", got)
+	}
+}
+
+// A stopped process is stopped by somebody else: a pause leaves it so.
+func TestGateGuardFreeze(t *testing.T) {
+	var pids []int
+	for range 2 {
+		c := exec.Command("sleep", "60")
+		if err := c.Start(); err != nil {
+			t.Fatal(err)
+		}
+		pids = append(pids, c.Process.Pid)
+		defer func() { _ = c.Process.Kill(); _ = c.Wait() }()
+	}
+	state := func(pid int) byte {
+		for _, p := range gateProcs() {
+			if p.pid == pid {
+				return p.state
+			}
+		}
+		return 0
+	}
+	_ = syscall.Kill(pids[0], syscall.SIGSTOP)
+	gateUntil(t, "it is stopped", func() bool { return state(pids[0]) == 'T' })
+	if got := freezeTree(pids[0], false); len(got) != 0 {
+		t.Errorf("stopped twice: %+v", got)
+	}
+	got := freezeTree(pids[1], false)
+	if len(got) != 1 || state(pids[1]) != 'T' {
+		t.Fatalf("stopped = %+v", got)
+	}
+	reused := got[0]
+	reused.start++
+	continueProcs([]gateProc{reused})
+	continueProcs(nil)
+	time.Sleep(20 * time.Millisecond)
+	if state(pids[1]) != 'T' {
+		t.Error("another process with the same PID was continued")
+	}
+	continueProcs(got)
+	gateUntil(t, "it goes on", func() bool { return state(pids[1]) != 'T' })
+	if state(pids[0]) != 'T' {
+		t.Error("somebody else's stopped process was continued")
+	}
+}

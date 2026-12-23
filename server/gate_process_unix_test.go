@@ -96,11 +96,17 @@ func TestGateProcessInterruptedWaiting(t *testing.T) {
 // Ctrl-C at the terminal reaches the command once, whatever its input is.
 func TestGateProcessTerminal(t *testing.T) {
 	t.Parallel()
-	for _, input := range []string{"terminal", "file"} {
+	for _, input := range []string{"terminal", "file", "pipe", "paused"} {
 		t.Run(input, func(t *testing.T) {
 			t.Parallel()
 			h := newGateHome(t)
 			var tty *os.File
+			var flags []string
+			if input == "paused" {
+				h.reading(gateReading{})
+				h.vars = append(h.vars, "GATE_TEST_PAUSE=20ms")
+				flags = []string{"--pause-on-hold"}
+			}
 			cmd, file := startSignals(t, h, func(c *exec.Cmd) (err error) {
 				ptmx, slave, err := pty.Open()
 				if err != nil {
@@ -111,6 +117,15 @@ func TestGateProcessTerminal(t *testing.T) {
 				tty = ptmx
 				c.Stdin, c.Stdout, c.Stderr = slave, slave, slave
 				c.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Ctty: 1}
+				if input == "pipe" {
+					r, w, err := os.Pipe()
+					if err != nil {
+						return err
+					}
+					defer r.Close()
+					t.Cleanup(func() { w.Close() })
+					c.Stdin = r
+				}
 				if input == "file" {
 					null, err := os.Open(os.DevNull)
 					if err != nil {
@@ -120,7 +135,14 @@ func TestGateProcessTerminal(t *testing.T) {
 					c.Stdin = null
 				}
 				return c.Start()
-			})
+			}, flags...)
+			if input == "paused" {
+				h.reading(gateReading{Memory: ptr(99.0)})
+				gateUntil(t, "it is paused", func() bool {
+					e := h.gates().entries(time.Now())
+					return len(e) == 1 && e[0].State == gatePaused
+				})
+			}
 			if _, err := tty.Write([]byte{3}); err != nil {
 				t.Fatal(err)
 			}

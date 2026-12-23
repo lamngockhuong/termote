@@ -268,6 +268,12 @@ func TestGateRunInterrupted(t *testing.T) {
 	if code, err := r.run(); code != 130 || err != nil || len(r.specs) != 0 || !strings.Contains(r.said.String(), "did not run") {
 		t.Errorf("before = %d, %v, %q", code, err, r.said)
 	}
+	// Between getting the slot and starting.
+	r = newGateRunTest(t, newGateHome(t), nil)
+	r.signals.got = syscall.SIGTERM
+	if code, err := r.command(false); code != 143 || err != nil || len(r.specs) != 0 {
+		t.Errorf("just before the start = %d, %v", code, err)
+	}
 	r = newGateRunTest(t, newGateHome(t), map[string]string{"maxWait": "0"})
 	r.signals.take(syscall.SIGTERM)
 	if code, _ := r.run(); code != 143 {

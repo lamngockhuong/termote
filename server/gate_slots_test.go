@@ -137,6 +137,13 @@ func TestGateSlotErrors(t *testing.T) {
 	if err := d.admitted(&sync.Mutex{}, func() error { return errors.New("inner") }); err == nil || err.Error() != "inner" {
 		t.Errorf("admitted = %v", err)
 	}
+	if err := os.MkdirAll(filepath.Join(d.entryJSON(id), "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	os.Remove(d.entryLock(id))
+	if _, err := d.newTicket(gateEntry{ID: id}, &sync.Mutex{}); err == nil || fileExists(d.entryLock(id)) {
+		t.Errorf("a ticket whose record cannot be written = %v", err)
+	}
 	gone := gateDir(filepath.Join(string(d), "gone"))
 	if _, err := gone.newTicket(gateEntry{ID: id}, &sync.Mutex{}); err == nil {
 		t.Error("a ticket in a missing folder")
