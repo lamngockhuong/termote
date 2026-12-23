@@ -23,6 +23,8 @@ const job = (check?: JobCheck, over: Partial<Job> = {}): Job => ({
   ...over,
 })
 
+const NOW = Date.parse('2026-01-02T03:04:05Z')
+
 const status = () => screen.getByRole('status')
 
 describe('JobCheckSection', () => {
@@ -39,21 +41,40 @@ describe('JobCheckSection', () => {
   it('says what it waits for while its agent works', () => {
     const { rerender } = render(
       <JobCheckSection
+        now={NOW}
         job={job(undefined, { state: 'active', checkPending: true })}
       />,
     )
     expect(status()).toHaveTextContent('Runs once its agent says')
-    rerender(<JobCheckSection job={job(undefined, { state: 'active' })} />)
+    rerender(
+      <JobCheckSection now={NOW} job={job(undefined, { state: 'active' })} />,
+    )
     expect(status()).toHaveTextContent('Automation is off')
-    rerender(<JobCheckSection job={job()} />)
+    rerender(<JobCheckSection now={NOW} job={job()} />)
     expect(status()).toHaveTextContent('Did not run')
     expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('says that it waits for a slot, and since when', () => {
+    const waiting = '2026-01-02T02:57:05Z'
+    const { rerender } = render(
+      <JobCheckSection
+        now={NOW}
+        job={job({ state: 'running', waiting, head: '0123456789abcdef' })}
+      />,
+    )
+    expect(status()).toHaveTextContent(
+      'Waits for a free slot, asked 7 min ago: other heavy commands run now 0123456789ab',
+    )
+    rerender(<JobCheckSection now={NOW} job={job({ state: 'running' })} />)
+    expect(status()).not.toHaveTextContent('slot')
   })
 
   it('names the commit that passed and opens the log', async () => {
     mockLog.mockResolvedValue('all good')
     render(
       <JobCheckSection
+        now={NOW}
         job={job({
           state: 'passed',
           head: '0123456789abcdef0123',
@@ -78,7 +99,9 @@ describe('JobCheckSection', () => {
     ['stopped', 'other_reason', 'Stopped', 'Reason: other_reason'],
   ] as const)('tells why: %s, %s', async (state, error, words, why) => {
     mockLog.mockResolvedValue('the log')
-    render(<JobCheckSection job={job({ state, error, runId: 'r1' })} />)
+    render(
+      <JobCheckSection now={NOW} job={job({ state, error, runId: 'r1' })} />,
+    )
     expect(status()).toHaveTextContent(words)
     expect(screen.getByText(why)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Check log' }))
@@ -89,6 +112,7 @@ describe('JobCheckSection', () => {
     mockLog.mockResolvedValue('so far')
     render(
       <JobCheckSection
+        now={NOW}
         job={job({ state: 'running', runId: 'r1' }, { worktree: undefined })}
       />,
     )
@@ -115,6 +139,10 @@ describe('jobLiveWords', () => {
     expect(pending('working')).toBe('jobs.live.working')
     expect(jobLiveWords(job({ state: 'running' }, { live }), t)).toBe(
       'jobs.check.running',
+    )
+    const waiting = '2026-01-02T02:57:05Z'
+    expect(jobLiveWords(job({ state: 'running', waiting }, { live }), t)).toBe(
+      'jobs.check.slot',
     )
   })
 })

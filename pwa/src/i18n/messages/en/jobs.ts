@@ -526,6 +526,9 @@ export default {
   // A job's run: what Termote starts for it on its own once approved
   'jobs.check.title': 'Check',
   'jobs.check.running': 'Termote checks its work',
+  'jobs.check.slot': 'Its check waits for a free slot',
+  'jobs.check.slotSince':
+    'Waits for a free slot, asked {ago}: other heavy commands run now',
   'jobs.check.pending': 'Its turn ended: Termote checks it next',
   'jobs.check.waiting': 'Runs once its agent says the work is done',
   'jobs.check.held': 'Waits: Automation is off, or a question is open',
@@ -556,6 +559,8 @@ export default {
   'jobs.check.error.check_submodules':
     'A repository with submodules is not checked',
   'jobs.check.error.unapproved': 'The approval ended while it was at work',
+  'jobs.check.error.check_no_room':
+    'No slot was free for an hour, so the check did not run',
   'jobs.check.error.other': 'Reason: {code}',
   'jobs.run.title': 'Run on its own',
   // {kind}: the agent's name; {mode}: its permission mode

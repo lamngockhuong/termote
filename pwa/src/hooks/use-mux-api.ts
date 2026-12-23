@@ -4589,9 +4589,11 @@ export interface Job {
 
 // The check of a job: its state (absent: it waits for the agent to be done),
 // the messages sent to the agent, the newest run (its log) and the commit it
-// ran on, and why it did not pass or stopped
+// ran on, and why it did not pass or stopped. waiting: since when a running
+// one waits for a slot of termote gate, none of its commands run yet
 export interface JobCheck {
   state?: 'running' | 'passed' | 'failed' | 'stopped'
+  waiting?: string
   rounds?: number
   runId?: string
   head?: string

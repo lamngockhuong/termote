@@ -427,6 +427,9 @@ export default {
   'jobs.setup.copy': 'Sao chép {command}',
   'jobs.check.title': 'Kiểm tra',
   'jobs.check.running': 'Termote đang kiểm tra kết quả',
+  'jobs.check.slot': 'Lượt kiểm tra đang chờ suất trống',
+  'jobs.check.slotSince':
+    'Đang chờ suất trống (bắt đầu chờ {ago}) vì các lệnh nặng khác đang chạy',
   'jobs.check.pending': 'Agent đã xong lượt, Termote sắp kiểm tra',
   'jobs.check.waiting': 'Sẽ chạy khi agent báo đã làm xong',
   'jobs.check.held': 'Đang chờ: Tự động đang tắt hoặc còn câu hỏi chưa trả lời',
@@ -455,6 +458,8 @@ export default {
   'jobs.check.error.check_submodules':
     'Termote không kiểm tra repository có submodule',
   'jobs.check.error.unapproved': 'Phần duyệt hết hiệu lực khi agent đang làm',
+  'jobs.check.error.check_no_room':
+    'Suốt một giờ không có suất trống nên chưa kiểm tra',
   'jobs.check.error.other': 'Lý do: {code}',
   'jobs.run.title': 'Tự chạy',
   'jobs.run.summary': '{kind}, chế độ {mode}',
