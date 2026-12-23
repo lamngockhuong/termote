@@ -80,6 +80,7 @@ background, such as a server, keeps running.
 termote gate status            # how busy the machine is, the slots, who runs and who waits
 termote gate status --json     # the same for a script or an agent
 termote gate status --fresh    # measure now
+termote gate status --caches   # and what build caches take
 ```
 
 The status also lists the five programs that read and write most, with the worktree and the coding agent they
@@ -87,6 +88,31 @@ belong to. On Windows these figures include pipes and the network, not only the 
 
 What could not be measured is shown as not known, with the reason. In `--json` it is `null`, never 0, and
 `missing` says why.
+
+## Free Some Space
+
+When a disk fills up, caches are often what fills it. See how large they are, then clean the ones you choose:
+
+```bash
+termote gate caches              # each cache, its size, and the command that cleans it
+termote gate caches clean        # ask for each one
+termote gate caches clean npm uv # ask for these only
+```
+
+Termote knows the caches of Go, pnpm, npm, Yarn, pip, uv, Homebrew, Docker and Podman, and only measures those of
+Cargo, Gradle, Playwright and Yarn 2 or later. It deletes nothing itself: after your yes it runs the tool's own command,
+which the question shows with the folder and its size.
+
+<Aside type="caution">
+  The next build or install downloads or builds again what you cleaned. `brew cleanup` also removes old versions of
+  installed packages (run by Termote it keeps packages nothing else needs; typed by you it may remove them), and Podman's command removes every dangling image.
+</Aside>
+
+- Cleaning needs a terminal and your answer. An agent only gets the commands to show you.
+- It does not start while a command runs through the gate, and commands started meanwhile wait (one with
+  `--run-anyway` only until its longest wait has passed).
+- If your shell moves a cache with a variable such as `GOMODCACHE`, or Docker points to another machine, Termote
+  does not clean it and says why. Where a command of your own would do it, Termote prints it.
 
 ## Watch the Machine
 

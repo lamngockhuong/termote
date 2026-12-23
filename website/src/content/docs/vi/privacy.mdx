@@ -6,7 +6,7 @@ head:
     content: "Chính sách quyền riêng tư | Termote"
 ---
 
-**Ngày hiệu lực:** 2026-12-21
+**Ngày hiệu lực:** 2026-12-23
 
 Termote là phần mềm tự host: server, PWA và ứng dụng desktop đều chạy trên máy của bạn, và người duy trì không nhận
 được gì từ Termote của bạn. Không có tài khoản nào với người duy trì, không có telemetry, không gửi báo cáo lỗi.
@@ -55,6 +55,10 @@ Server và lệnh `termote` chỉ kết nối ra ngoài trong những trường 
   agent đăng gì bằng `gh` của bạn là tùy prompt bạn viết.
 - **Máy (Machines):** máy khác trong **Máy** được nối tới qua `ssh` của bạn, bằng khóa trên máy bạn. Khi thêm một máy,
   bạn có thể cài Termote lên đó bằng trình cài đặt trực tuyến, trình này tải bản phát hành từ GitHub.
+- **Dọn cache:** `termote gate caches` chạy các công cụ trên máy bạn (Go, npm, Docker và các công cụ khác) để hỏi cache
+  nằm ở đâu, còn `termote gate caches clean` để chính các công cụ đó dọn những mục bạn đồng ý. Termote không gửi gì
+  đi. Trong những lần chạy này, Termote tắt phần thống kê và tự cập nhật của Homebrew, nhưng Homebrew vẫn có thể tải
+  danh sách gói từ server của họ khi máy chưa có danh sách đó.
 - **Tailscale và Cloudflare:** chỉ khi bạn chạy Termote với `--tailscale` hoặc `--cloudflare`. Với Cloudflare,
   `termote start`, `status`, `url` và `panel` gửi một request từ bên ngoài tới hostname của tunnel, không kèm mật
   khẩu hay cookie, để xem Cloudflare Access có đứng trước Termote hay không.
@@ -116,7 +120,7 @@ theo chính sách riêng của mình:
   [Mozilla](https://www.mozilla.org/privacy/firefox/), [Microsoft](https://privacy.microsoft.com/privacystatement)
 - Anthropic: [Privacy Policy](https://www.anthropic.com/legal/privacy)
 - OpenAI: [Privacy Policy](https://openai.com/policies/privacy-policy/)
-- Herdr (`herdr.dev`), Homebrew và crates.io, khi cập nhật backend
+- Herdr (`herdr.dev`), Homebrew và crates.io, khi cập nhật backend; Homebrew cả khi dọn cache
 - Các máy SSH của bạn, và Tailscale hay Cloudflare nếu bạn dùng
 
 ## Trẻ em

@@ -195,6 +195,8 @@ Manual testing checklist for Termote features before release.
       wrote (`~/.claude/skills/termote-orchestrator`), and leaves a folder of that name you made
 - [ ] With a worktree from `agents start --worktree`, `termote uninstall` (and `--purge`) keeps
       `~/.termote/worktrees` and prints its path
+- [ ] `termote gate caches` lists the caches of your tools with sizes; `termote gate caches clean` asks for each one, and
+      Enter, Ctrl-C and Ctrl-D clean nothing
 - [ ] With `termote gate watch --detach` running, `termote uninstall` ends it and removes the gate folder in the
       state directory
 - [ ] `termote uninstall --purge` also removes the config and the logs; the menu's Uninstall asks

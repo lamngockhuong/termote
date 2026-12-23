@@ -81,6 +81,7 @@ một server, vẫn chạy tiếp.
 termote gate status            # máy bận tới đâu, các suất, lệnh nào đang chạy, lệnh nào đang chờ
 termote gate status --json     # cùng nội dung, dành cho script hoặc agent
 termote gate status --fresh    # đo lại ngay
+termote gate status --caches   # kèm dung lượng cache của các công cụ build
 ```
 
 Lệnh này còn liệt kê năm chương trình đọc ghi nhiều nhất, kèm worktree và agent chạy chương trình đó. Trên
@@ -88,6 +89,31 @@ Windows, con số này gồm cả dữ liệu truyền giữa các chương trì
 
 Số nào không đo được thì hiện là không biết, kèm lý do. Trong `--json`, giá trị đó là `null` chứ không phải 0, còn
 `missing` ghi lý do.
+
+## Giải phóng dung lượng
+
+Ổ đĩa đầy thường là do cache. Hãy xem cache nào lớn rồi dọn những mục bạn chọn:
+
+```bash
+termote gate caches              # từng cache, dung lượng và lệnh dọn
+termote gate caches clean        # hỏi lần lượt từng mục
+termote gate caches clean npm uv # chỉ hỏi những mục này
+```
+
+Termote biết cache của Go, pnpm, npm, Yarn, pip, uv, Homebrew, Docker và Podman; riêng Cargo, Gradle, Playwright và
+Yarn từ bản 2 trở đi thì chỉ đo dung lượng. Termote không tự xóa gì: khi bạn đồng ý, Termote chạy lệnh dọn của chính
+công cụ đó. Câu hỏi hiện rõ lệnh sẽ chạy, thư mục và dung lượng.
+
+<Aside type="caution">
+  Lần build hoặc cài đặt sau sẽ phải tải hoặc build lại những gì đã dọn. `brew cleanup` còn gỡ các phiên bản cũ của gói
+  đã cài (khi Termote chạy thì gói không còn gói nào cần đến vẫn được giữ; khi bạn tự gõ thì có thể bị gỡ), và lệnh của Podman xóa mọi image không còn tên.
+</Aside>
+
+- Phải có terminal và câu trả lời của bạn thì Termote mới dọn. Agent chỉ nhận được các lệnh để đưa cho bạn.
+- Termote không dọn khi có lệnh đang chạy qua gate; lệnh gọi trong lúc dọn sẽ phải chờ (lệnh có
+  `--run-anyway` chỉ chờ đến hết thời gian chờ tối đa).
+- Nếu shell của bạn dời cache bằng một biến như `GOMODCACHE`, hoặc Docker đang trỏ tới máy khác, Termote không dọn mục
+  đó và nói rõ lý do. Nếu bạn tự chạy lệnh thì dọn được, Termote in lệnh đó ra.
 
 ## Theo dõi máy
 

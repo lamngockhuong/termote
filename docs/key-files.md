@@ -610,6 +610,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/gate_watch.go`                            | The one watcher: lock, snapshot, handover, the server's             |
 | `server/cli_gate_watch.go`                        | `termote gate watch`: detach, stop, uninstall                       |
 | `server/gate_status.go`                           | `termote gate status`                                               |
+| `server/gate_caches.go`                           | Caches of build tools: place, size, the tool's environment          |
+| `server/cli_gate_caches.go`                       | `termote gate caches`, and `clean` with its question                |
 | `server/gate_topio.go`                            | Programs that read and write most (`gate_topio_<os>.go`)            |
 | `server/gate_notice.go`                           | Notice for a worktree; `gate_notify.go`: desktop                    |
 | `server/gate_guard_unix.go`                       | Ends a killed gate's command (`gate_guard_windows.go`: a job)       |

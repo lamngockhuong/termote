@@ -1182,7 +1182,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   read, `TestHcRealTaskRunSurvivesCoreRestart`). Errors are logged only; the answer carries codes.
 - **Command gate** (`termote gate`, `server/cli_gate.go`, `server/gate_*.go`): runs one command of the
   user's, as the user, without a shell and without raising a right. It listens on nothing, asks the
-  server nothing and sends nothing anywhere; the server only reads and writes the same files, and no route
+  server nothing and sends nothing anywhere (the tools `gate caches` runs may, see the privacy page); the server only reads and writes the same files, and no route
   reaches them. Slots, records and settings are an agreement between one
   user's own processes, **not** a security boundary: any of them can remove the files.
   - The command is what follows the first `--`, split off before any flag is read, and is passed as
@@ -1252,3 +1252,19 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     could be made or saved
   - The settings are written under a lock, to a new file renamed into place, and a file that cannot be
     read is never written over
+  - `gate caches clean` runs a cleaning command only after a `y` or `yes` ended by Enter, typed for that one cache after its question (`dropTyped`) with
+    stdin and stdout both a terminal. No flag, setting, variable or file answers instead, no route reaches it, and
+    Termote deletes no file of a cache itself. The question shows the program, the resolved place, the size and the
+    command; program (path, target, size, time) and place are read again right before the run and must be the same
+  - A cache's tool, asked or cleaning, is started by its absolute path as argv, in the home directory, with the
+    variables `cacheEnv` lists and no others. A variable of the shell that would move the cache (`movers`) is only used
+    to show where, and then nothing is cleaned. A program in a repository, a virtual environment or
+    `node_modules/.bin` is refused and never started, also through a link, and such folders are taken out of the
+    tool's `PATH` (`projectProgram`; git clones of known package managers are named there one by one)
+  - The place shown is the one the tool deletes, not always the one it names (Yarn 1 deletes the folder above).
+    One that is or holds the home directory or the current project, links resolved, is refused (`holdsMore`)
+  - Only a container engine on this machine is asked for its size or pruned (`localEngine`); Docker's address is passed
+    on as `DOCKER_HOST`, so a context chosen in between changes nothing. An address is shown without its user
+    name and password (`engineText`)
+  - Cleaning holds every slot of the gate (`takeAll`), and is refused while one is taken or a command runs without one; only a gate the user told
+    to run anyway can start meanwhile
