@@ -3,6 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { APIRequestContext } from '@playwright/test'
 import { expect, type Page, test } from './fixtures'
+import { Gates, openHostSheet } from './gate'
 import { deviceId, makeCode, pairStranger } from './pairing'
 
 // Machines: this server reaching another Termote over its bridge. The
@@ -21,6 +22,8 @@ const pass = process.env.TERMOTE_PASS ?? ''
 // The machine's own address (no sign-in there): reading its ledger directly
 // proves a change through Machines landed on it, not on this server.
 const machineURL = process.env.TERMOTE_E2E_MACHINE_URL ?? ''
+// The machine's own XDG_STATE_HOME, where its heavy commands queue
+const machineState = process.env.TERMOTE_E2E_MACHINE_STATE ?? ''
 const SAME = { 'Sec-Fetch-Site': 'same-origin' }
 // A change is sent as JSON, a DELETE too
 const JSON_HEADERS = { ...SAME, 'Content-Type': 'application/json' }
@@ -174,6 +177,49 @@ test.describe('machines', () => {
       await page.keyboard.press('Enter')
       await expect(rows(viewer)).toContainText(word, { timeout: 20000 })
     } finally {
+      await viewer.context().close()
+      const id = await deviceId(request, name)
+      await request.delete(`/api/mux/devices/${id}`, { headers: { 'Content-Type': 'application/json' } })
+    }
+  })
+
+  test("shows the machine's heavy commands beside this one's", async ({ browser, baseURL, page, request }) => {
+    test.skip(!path.isAbsolute(machineState), 'needs TERMOTE_E2E_MACHINE_STATE')
+    test.setTimeout(90000)
+    const gates = new Gates(machineState)
+    const name = `e2e-gate-viewer-${Date.now()}`
+    const { code } = await makeCode(request, 'view', name)
+    const viewer = await pairStranger(browser, baseURL, code)
+    const row = (p: Page) => p.getByRole('dialog', { name: 'Host', exact: true }).getByRole('button', { name: LABEL })
+    try {
+      gates.start('nightly')
+      await signIn(page)
+      const sheet = await openHostSheet(page)
+      await expect(row(page)).toContainText('1 running · 0 waiting', { timeout: 20000 })
+      await row(page).click()
+      await expect(sheet.getByRole('listitem').filter({ hasText: 'nightly' }).last()).toContainText('Running for')
+      // This server's own queue is another one
+      await expect(sheet.getByText('0 of 2 slots in use')).toBeVisible()
+      await row(page).scrollIntoViewIfNeeded()
+      await page.screenshot({ path: test.info().outputPath('other-machines.png') })
+
+      // A view-only device: how many, never which
+      await viewer.goto('/')
+      const seen = await openHostSheet(viewer)
+      await expect(row(viewer)).toContainText('1 running · 0 waiting', { timeout: 20000 })
+      await row(viewer).click()
+      await expect(seen.getByText(/^Only a device with full access/)).toBeVisible()
+      await expect(seen.getByText('nightly')).toHaveCount(0)
+      const body = await viewer.evaluate(async () => {
+        const { machines } = await (await fetch('/api/mux/machines')).json()
+        return (await fetch(`/api/machines/${machines[0].id}/mux/gate`)).json()
+      })
+      expect(body.running).toBe(1)
+      expect(Object.keys(body)).not.toContain('commands')
+      expect(Object.keys(body)).not.toContain('programs')
+      expect(JSON.stringify(body)).not.toContain('nightly')
+    } finally {
+      await gates.stop()
       await viewer.context().close()
       const id = await deviceId(request, name)
       await request.delete(`/api/mux/devices/${id}`, { headers: { 'Content-Type': 'application/json' } })
