@@ -45,8 +45,10 @@ type gateTicket struct {
 	// critical is held while admit.lock is: a gate asked to stop (Ctrl-Z)
 	// leaves it first, or it would stop every other gate too.
 	critical *sync.Mutex
-	// mu guards entry between the run and the heartbeat.
-	mu sync.Mutex
+	// mu guards what follows between the run and the heartbeat.
+	mu      sync.Mutex
+	unsaved bool // the last write failed: the heartbeat tries again
+	closed  bool
 }
 
 // makeGateDir creates the directory. Its error says the state dir cannot be
@@ -112,15 +114,15 @@ func (d gateDir) newTicket(e gateEntry, critical *sync.Mutex) (*gateTicket, erro
 	return t, nil
 }
 
-// update changes the record and saves it. A record that cannot be saved stays
-// as it was on disk: the locks count, not the words.
+// update changes the record and saves it, or leaves that to the next
+// heartbeat: an old state on disk could keep other gates waiting behind it.
 func (t *gateTicket) update(change func(*gateEntry)) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	before := t.entry
 	change(&t.entry)
 	if t.entry != before {
-		_ = t.dir.writeEntry(t.entry)
+		t.unsaved = t.dir.writeEntry(t.entry) != nil
 	}
 }
 
@@ -128,6 +130,12 @@ func (t *gateTicket) update(change func(*gateEntry)) {
 func (t *gateTicket) beat(now time.Time) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	if t.closed {
+		return
+	}
+	if t.unsaved {
+		t.unsaved = t.dir.writeEntry(t.entry) != nil
+	}
 	_ = os.Chtimes(t.dir.entryJSON(t.entry.ID), now, now)
 }
 
@@ -147,34 +155,35 @@ func (t *gateTicket) take(limit int) (bool, error) {
 		}
 	})
 	err := t.dir.admitted(t.critical, func() error {
-		t.dir.sweep()
-		ahead := 0
-		for _, e := range t.dir.entries(time.Now()) {
-			if e.ID != t.entry.ID && e.State == gateWaitSlot && !e.Stopped && t.behind(e) {
-				ahead++
-			}
-		}
 		held := 0
 		var free *os.File
+		drop := func() {
+			if free != nil {
+				closeGateLock(free)
+				free = nil
+			}
+		}
 		for n := range gateMaxSlots {
 			f, err := tryStateLock(t.dir.slotLock(n))
 			switch {
 			case errors.Is(err, errStateLockTimeout):
 				held++
 			case err != nil:
-				if free != nil {
-					closeGateLock(free)
-				}
+				drop()
 				return err
 			case free == nil:
 				free = f
 			default:
 				closeGateLock(f)
 			}
+			if held >= limit {
+				break
+			}
 		}
-		if free != nil && held+ahead >= limit {
-			closeGateLock(free)
-			free = nil
+		// The records are read only when a slot is free: every waiting
+		// gate asks again and again, and all of them want this lock.
+		if held >= limit || free != nil && t.ahead(limit-held) {
+			drop()
 		}
 		if t.slot = free; free != nil {
 			// No longer in the queue: the slot counts it from here on.
@@ -183,6 +192,24 @@ func (t *gateTicket) take(limit int) (bool, error) {
 		return nil
 	})
 	return t.slot != nil, err
+}
+
+// ahead reports whether at least n gates wait for a slot and come first.
+func (t *gateTicket) ahead(n int) bool {
+	files, _ := os.ReadDir(string(t.dir))
+	now := time.Now()
+	for _, f := range files {
+		m := gateEntryFile.FindStringSubmatch(f.Name())
+		if m == nil || m[2] != "json" || m[1] == t.entry.ID {
+			continue
+		}
+		if e, ok := t.dir.readEntry(m[1], now); ok && e.State == gateWaitSlot && !e.Stopped && t.behind(e) {
+			if n--; n == 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (t *gateTicket) behind(e gateEntry) bool {
@@ -205,6 +232,7 @@ func (t *gateTicket) giveBack() {
 func (t *gateTicket) close() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.closed = true
 	os.Remove(t.dir.entryJSON(t.entry.ID))
 	closeGateLock(t.lock)
 	os.Remove(t.dir.entryLock(t.entry.ID))

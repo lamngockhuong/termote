@@ -16,3 +16,10 @@ func testAlive(pid int) bool {
 }
 
 func testKill(pid int) { _ = syscall.Kill(pid, syscall.SIGKILL) }
+
+// testHasChild reports whether a process started by pid, which has ended, is
+// still there. Unix gives it another parent; the guard's own tests cover it.
+func testHasChild(int) bool { return false }
+
+// testPriority is only asked for on Windows.
+func testPriority() string { return "" }

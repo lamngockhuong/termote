@@ -17,7 +17,9 @@ import (
 
 // Windows needs no guard process: the command runs in a Job Object that ends
 // every process in it when its last handle closes, as it does when the gate is
-// killed. The command joins the job before it runs its first instruction.
+// killed. The gate joins the job itself before it starts the command, so the
+// command is in it from its first moment: one put there afterwards would stay
+// behind when the gate is killed in between.
 
 var (
 	gateNtdll                = windows.NewLazySystemDLL("ntdll.dll")
@@ -69,18 +71,23 @@ func startGateChild(s gateSpec) (gateChild, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := windows.AssignProcessToJobObject(job, windows.CurrentProcess()); err != nil {
+		windows.CloseHandle(job)
+		return nil, err
+	}
+	// Suspended until its disk priority is set.
 	cmd.SysProcAttr.CreationFlags = windows.CREATE_SUSPENDED
 	if s.low {
 		cmd.SysProcAttr.CreationFlags |= windows.BELOW_NORMAL_PRIORITY_CLASS
 	}
 	if err := cmd.Start(); err != nil {
-		windows.CloseHandle(job)
+		closeGateJob(job)
 		return nil, err
 	}
-	if err := releaseIntoJob(job, uint32(cmd.Process.Pid), s.low); err != nil {
+	if err := releaseProcess(uint32(cmd.Process.Pid), s.low); err != nil {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
-		windows.CloseHandle(job)
+		closeGateJob(job)
 		return nil, err
 	}
 	c := &jobChild{job: job, ended: make(chan gateExit, 1)}
@@ -92,17 +99,22 @@ func startGateChild(s gateSpec) (gateChild, error) {
 	return c, nil
 }
 
-// releaseIntoJob puts the suspended process pid in job and lets it run. The
-// disk priority is a wish: without it the CPU priority still counts.
-func releaseIntoJob(job windows.Handle, pid uint32, low bool) error {
-	p, err := windows.OpenProcess(windows.PROCESS_SET_QUOTA|windows.PROCESS_TERMINATE|windows.PROCESS_SUSPEND_RESUME|windows.PROCESS_SET_INFORMATION, false, pid)
+// closeGateJob closes the job without ending anything in it, the gate first of
+// all.
+func closeGateJob(job windows.Handle) {
+	var free windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+	_, _ = windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation, uintptr(unsafe.Pointer(&free)), uint32(unsafe.Sizeof(free)))
+	windows.CloseHandle(job)
+}
+
+// releaseProcess lets the suspended process pid run. The disk priority is a
+// wish: without it the CPU priority still counts.
+func releaseProcess(pid uint32, low bool) error {
+	p, err := windows.OpenProcess(windows.PROCESS_SUSPEND_RESUME|windows.PROCESS_SET_INFORMATION, false, pid)
 	if err != nil {
 		return err
 	}
 	defer windows.CloseHandle(p)
-	if err := windows.AssignProcessToJobObject(job, p); err != nil {
-		return err
-	}
 	if low {
 		v := uint32(ioPriorityLow)
 		_, _, _ = procNtSetInformationProc.Call(uintptr(p), processIoPriority, uintptr(unsafe.Pointer(&v)), unsafe.Sizeof(v))
@@ -122,9 +134,7 @@ func (c *jobChild) close() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.resumeLocked()
-	var free windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION
-	_, _ = windows.SetInformationJobObject(c.job, windows.JobObjectExtendedLimitInformation, uintptr(unsafe.Pointer(&free)), uint32(unsafe.Sizeof(free)))
-	windows.CloseHandle(c.job)
+	closeGateJob(c.job)
 	c.job = 0
 }
 
@@ -160,7 +170,7 @@ func (c *jobChild) pause() error {
 	if len(c.paused) > 0 {
 		return nil
 	}
-	seen := map[uint32]bool{}
+	seen := map[uint32]bool{uint32(os.Getpid()): true} // the gate itself goes on
 	for range 100 {
 		pids, err := jobProcesses(c.job)
 		if err != nil {

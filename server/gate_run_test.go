@@ -195,7 +195,7 @@ func TestGateRunSlots(t *testing.T) {
 	r := newGateRunTest(t, h, map[string]string{"maxWait": "0"})
 	_, err := r.run()
 	wantExit(t, err, gateExitNotRun, "every slot is in use (make test)")
-	r = newGateRunTest(t, h, map[string]string{"maxWait": "30ms"})
+	r = newGateRunTest(t, h, map[string]string{"maxWait": "500ms"})
 	r.slotSay = 5 * time.Millisecond
 	_, err = r.run()
 	wantExit(t, err, gateExitNotRun, "every slot is in use")

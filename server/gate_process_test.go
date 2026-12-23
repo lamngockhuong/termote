@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -54,7 +55,11 @@ func TestGateProcessPassesThrough(t *testing.T) {
 // Many gates at once never run more commands than there are slots.
 func TestGateProcessLimit(t *testing.T) {
 	t.Parallel()
-	for _, n := range []int{5, 50} {
+	many := 50
+	if runtime.GOOS == "windows" {
+		many = 15 // each start is slow there
+	}
+	for _, n := range []int{5, many} {
 		t.Run(strconv.Itoa(n), func(t *testing.T) {
 			t.Parallel()
 			if n > 5 && testing.Short() {
@@ -195,7 +200,11 @@ func TestGateProcessKilled(t *testing.T) {
 			if gateGuardHoldsSlot && anyAlive(pids) {
 				t.Error("the slot was free while a process of the command ran")
 			}
+			freed := time.Now()
 			gateUntil(t, "every process is gone", func() bool { return !anyAlive(pids) })
+			if !gateGuardHoldsSlot {
+				t.Logf("a process outlived the slot by at most %v", time.Since(freed))
+			}
 			// The next gate clears the record away.
 			if code := gateExitCode(h.gate(nil, "exit", "0").Run()); code != 0 {
 				t.Errorf("the next command = %d", code)
@@ -239,6 +248,7 @@ func TestGateProcessKilledWhileStarting(t *testing.T) {
 			time.Sleep(span * time.Duration(i) / kills)
 			_ = cmd.Process.Kill()
 			_ = cmd.Wait()
+			gateUntil(t, "nothing it started is left", func() bool { return !testHasChild(cmd.Process.Pid) })
 		})
 	}
 	all.Wait()

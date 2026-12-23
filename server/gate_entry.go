@@ -84,7 +84,7 @@ func (d gateDir) writeEntry(e gateEntry) error {
 	if err := os.WriteFile(part, b, 0o600); err != nil {
 		return err
 	}
-	if err := os.Rename(part, d.entryJSON(e.ID)); err != nil {
+	if err := gateRename(part, d.entryJSON(e.ID)); err != nil {
 		os.Remove(part)
 		return err
 	}

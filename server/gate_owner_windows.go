@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"os"
+	"time"
 
 	"golang.org/x/sys/windows"
 )
@@ -35,4 +37,17 @@ func gateOwnFile(path string) bool {
 func closeGateLock(f *os.File) {
 	unlockFile(f)
 	f.Close()
+}
+
+// gateRename puts from in the place of to, trying again for a moment: Windows
+// refuses while another gate reads to.
+func gateRename(from, to string) error {
+	for range 20 {
+		err := os.Rename(from, to)
+		if !errors.Is(err, windows.ERROR_ACCESS_DENIED) && !errors.Is(err, windows.ERROR_SHARING_VIOLATION) {
+			return err
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	return os.Rename(from, to)
 }

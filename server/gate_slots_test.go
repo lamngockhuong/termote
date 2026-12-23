@@ -223,3 +223,30 @@ func TestTryStateLock(t *testing.T) {
 		t.Error("a lock under a file")
 	}
 }
+
+// A state that could not be saved is saved by the next heartbeat.
+func TestGateSlotsRecordSavedLater(t *testing.T) {
+	d := testGateDir(t)
+	k := testTicket(t, d, "k")
+	path := d.entryJSON(k.entry.ID)
+	os.Remove(path)
+	if err := os.MkdirAll(filepath.Join(path, "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	k.update(func(e *gateEntry) { e.State = gateRunning })
+	k.beat(time.Now())
+	if len(d.entries(time.Now())) != 0 {
+		t.Fatal("a record was read from a folder")
+	}
+	os.RemoveAll(path)
+	k.beat(time.Now())
+	if e := d.entries(time.Now()); len(e) != 1 || e[0].State != gateRunning {
+		t.Errorf("entries = %+v", e)
+	}
+	k.close()
+	k.unsaved = true
+	k.beat(time.Now())
+	if fileExists(path) {
+		t.Error("a closed ticket wrote its record again")
+	}
+}

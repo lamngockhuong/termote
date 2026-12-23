@@ -165,8 +165,12 @@ func TestGateSamplerReal(t *testing.T) {
 			t.Errorf("one filesystem listed twice: %+v", vols)
 		}
 	}
-	if !gateLocalFS(dir) || gateLocalFS(filepath.Join(dir, "gone")) || gateVolumeID(filepath.Join(dir, "gone")) == gateVolumeID(dir) && runtime.GOOS != "windows" {
-		t.Error("a local folder and a missing one are not told apart")
+	if !gateLocalFS(dir) || gateVolumeID(dir) == "" {
+		t.Error("a local folder is not on a local disk")
+	}
+	// Windows answers by the drive letter alone.
+	if gone := filepath.Join(dir, "gone"); runtime.GOOS != "windows" && (gateLocalFS(gone) || gateVolumeID(gone) != "") {
+		t.Error("a missing folder is on a local disk")
 	}
 }
 

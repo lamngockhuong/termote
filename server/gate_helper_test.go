@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"runtime/coverage"
 	"strconv"
 	"strings"
 	"testing"
@@ -21,10 +20,7 @@ import (
 // (`do ...`). The machine it sees is made up: GATE_TEST_READING names a file
 // with a gateReading, read at each measurement; without it nothing is busy.
 
-const (
-	gateTestReading = "GATE_TEST_READING"
-	gateTestCover   = "GATE_TEST_COVER"
-)
+const gateTestReading = "GATE_TEST_READING"
 
 func helperGate() {
 	args := os.Args[1:]
@@ -37,17 +33,7 @@ func helperGate() {
 		gatePauseEvery, gatePauseCheck = d, d
 	}
 	newGateSampler = func() gateSampler { return testSampler(os.Getenv(gateTestReading)) }
-	code := runCLI(args)
-	writeGateCover()
-	os.Exit(code)
-}
-
-// writeGateCover keeps the coverage of a process of the tests, when asked for.
-func writeGateCover() {
-	if dir := os.Getenv(gateTestCover); dir != "" {
-		_ = coverage.WriteMetaDir(dir)
-		_ = coverage.WriteCountersDir(dir)
-	}
+	os.Exit(runCLI(args))
 }
 
 func testSampler(file string) gateSampler {
@@ -126,6 +112,8 @@ func gateDo(what string, args []string) {
 				os.Exit(3)
 			}
 		}
+	case "priority":
+		fmt.Print(testPriority())
 	case "line": // reads one line of the terminal
 		line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
 		fmt.Printf("got %s\n", strings.TrimSpace(line))

@@ -11,8 +11,9 @@ import (
 )
 
 func TestGateUsage(t *testing.T) {
+	exe := newGateHome(t).exe
 	c, _, _ := newGateHome(t).cli()
-	for _, args := range [][]string{nil, {"--"}, {"echo", "x"}, {"x", "--", "echo"}, {"--nope", "--", "echo"}, {"--slots", "3", "--", "echo"}, {"--max-wait", "x", "--", os.Args[0]}} {
+	for _, args := range [][]string{nil, {"--"}, {"echo", "x"}, {"x", "--", "echo"}, {"--nope", "--", "echo"}, {"--slots", "3", "--", "echo"}, {"--max-wait", "x", "--", exe}} {
 		if err := c.cmdGate(args); err == nil || exitCode(err) != 2 {
 			t.Errorf("%q = %v", args, err)
 		}
@@ -166,10 +167,10 @@ func TestGateInProcess(t *testing.T) {
 	t.Cleanup(func() { newGateSampler = was })
 	t.Setenv(helperEnv, "gate")
 	c, _, _ := h.cli()
-	if err := c.cmdGate([]string{"--", os.Args[0], "do", "exit", "0"}); err != nil {
+	if err := c.cmdGate([]string{"--", h.exe, "do", "exit", "0"}); err != nil {
 		t.Errorf("exit 0 = %v", err)
 	}
-	wantExit(t, c.cmdGate([]string{"--low-priority", "--", os.Args[0], "do", "exit", "8"}), 8, "")
+	wantExit(t, c.cmdGate([]string{"--low-priority", "--", h.exe, "do", "exit", "8"}), 8, "")
 	if left := h.gates().entries(time.Now()); len(left) != 0 {
 		t.Errorf("records left: %+v", left)
 	}

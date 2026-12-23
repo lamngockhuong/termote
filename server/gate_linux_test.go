@@ -112,13 +112,17 @@ func TestGateLinuxTopWriter(t *testing.T) {
 }
 
 func TestGateLinuxPriority(t *testing.T) {
+	if _, err := exec.LookPath("ionice"); err != nil {
+		t.Skip("no ionice")
+	}
 	h := newGateHome(t)
-	for flag, want := range map[string]string{"on": "10 idle", "off": "0 "} {
-		cmd := h.command("gate", "--low-priority="+flag, "--", "/bin/sh", "-c", "echo $(nice) $(ionice)")
-		out, err := cmd.Output()
-		if _, missing := exec.LookPath("ionice"); missing != nil {
-			t.Skip("no ionice")
-		}
+	const show = "echo $(nice) $(ionice)"
+	plain, err := exec.Command("/bin/sh", "-c", show).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for flag, want := range map[string]string{"on": "10 idle", "off": string(plain)} {
+		out, err := h.command("gate", "--low-priority="+flag, "--", "/bin/sh", "-c", show).Output()
 		if err != nil || !strings.HasPrefix(string(out), want) {
 			t.Errorf("%s = %q, %v; want %q", flag, out, err, want)
 		}
