@@ -25,7 +25,7 @@ tìm kiếm như vậy; nếu mở một nhóm từ kết quả tìm kiếm thì
 ## Các nhóm
 
 Một nhóm chỉ hiện khi dùng được ở nơi đang mở: các nhóm riêng của ứng dụng desktop không có trong trình
-duyệt, thiết bị chỉ xem không có Câu hỏi của Claude Code và Task, còn cụm không còn nhóm nào thì mất luôn
+duyệt, thiết bị chỉ xem không có Câu hỏi của Claude Code và Tác vụ, còn cụm không còn nhóm nào thì mất luôn
 tiêu đề.
 
 ### Trình duyệt này
@@ -33,7 +33,7 @@ tiêu đề.
 | Nhóm                | Gồm những gì                                                                                                                                                                                                                                                                                                                                                  |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Giao diện**       | [Kiểu giao diện](#kiểu-giao-diện), [màu nhấn](#màu-nhấn), chế độ sáng tối và [ngôn ngữ](#ngôn-ngữ)                                                                                                                                                                                                                                                            |
-| **Thanh bên & tab** | [Bố cục sidebar](#bố-cục-sidebar-chỉ-desktop), [thanh tab phiên](#hiện-thanh-tab-phiên-chỉ-desktop), [nhóm tab](#nhóm-tab-chỉ-desktop), [vị trí thanh công cụ](#vị-trí-thanh-công-cụ-chỉ-desktop), [phiên đang chờ lên đầu](#phiên-đang-chờ-lên-đầu), [tab mới mở ở chế độ](#tab-mới-mở-ở-chế-độ), chip máy chủ và [chu kỳ cập nhật danh sách phiên](#chu-kỳ-cập-nhật-danh-sách-phiên) |
+| **Thanh bên & tab** | [Bố cục sidebar](#bố-cục-sidebar-chỉ-desktop), [thanh tab phiên](#hiện-thanh-tab-phiên-chỉ-desktop), [nhóm tab](#nhóm-tab-chỉ-desktop), [vị trí thanh công cụ](#vị-trí-thanh-công-cụ-chỉ-desktop), [phiên đang chờ lên đầu](#phiên-đang-chờ-lên-đầu), [tab mới mở ở chế độ](#tab-mới-mở-ở-chế-độ), chip số liệu server và [chu kỳ cập nhật danh sách phiên](#chu-kỳ-cập-nhật-danh-sách-phiên) |
 | **Chat**            | [Độ rộng chat](#độ-rộng-chat), [bố cục Chat](#bố-cục-chat), [Markdown](#markdown), [những gì đang chạy, hiện ở ô soạn tin](#những-gì-đang-chạy-hiện-ở-ô-soạn-tin), [hiện câu trả lời đang viết](#hiện-câu-trả-lời-đang-viết) và, trên máy tính, phím gửi tin nhắn                                                                                                                                                                                                 |
 | **Terminal**        | [Font terminal](#font-terminal), [menu chuột phải](#tắt-menu-chuột-phải), [tự sao chép khi bôi đen](#tự-sao-chép-khi-bôi-đen), [vẽ bằng GPU](#vẽ-terminal-bằng-gpu) và các dòng của Herdr, herdr-core                                                                                                                                                         |
 | **Bàn phím**        | [Hành vi gửi text](#hành-vi-gửi-text), [nguồn nút Paste](#nguồn-nút-paste), [toolbar mặc định mở rộng](#toolbar-mặc-định-mở-rộng) và, trên máy tính, thanh phím                                                                                                                                                                                              |
@@ -46,12 +46,12 @@ tiêu đề.
 | Nhóm                        | Gồm những gì                                                                       |
 | --------------------------- | ---------------------------------------------------------------------------------- |
 | **Quyền**                   | Chế độ mỗi agent dùng lúc khởi động, với agent mà server cho chọn chế độ ([Chat với agent](/vi/usage/agent-chat/)) |
-| **Khởi động agent**         | Các cờ thêm vào lệnh khởi động của mỗi agent, trong [ứng dụng desktop](/vi/installation/desktop/) |
+| **Khởi động agent**         | Các tham số bổ sung khi khởi động mỗi agent, trong [ứng dụng desktop](/vi/installation/desktop/) |
 | **Mức sử dụng**             | Chip mức sử dụng của agent trên thanh tiêu đề, [chi phí ước tính](#chi-phí-ước-tính) và giới hạn gói |
 | **Câu hỏi của Claude Code** | Câu hỏi của Claude Code có được gửi tới ứng dụng hay không                         |
 | **Mẫu prompt**              | [Mẫu prompt](#mẫu-prompt-prompt-templates) mà server lưu                           |
-| **Task**                    | [Task](#task-tasks) và số dòng đọc cho Gửi cho agent                               |
-| **Skill**                   | Skill điều phối, trong [ứng dụng desktop](/vi/installation/desktop/)               |
+| **Tác vụ**                  | [Task](#task-tasks) và số dòng đọc lại khi gửi cho agent                           |
+| **Skill**                   | Skill orchestrator, trong [ứng dụng desktop](/vi/installation/desktop/)            |
 
 ### Kết nối
 
@@ -117,10 +117,10 @@ duyệt này.
 
 Cài đặt → Chat → **Bố cục Chat**, dưới Độ rộng chat, chọn cách khung Chat trình bày một cuộc trò chuyện.
 **Cổ điển** (mặc định) hiện mọi thứ trên một đường chấm bên trái, như trước đây. **Thẻ** đặt mỗi câu trả
-lời của agent trên một thẻ, tên agent ở trên câu trả lời đầu tiên của mỗi lượt, phần việc nó làm ("Worked
-for 42s · 2 commands") là một dòng nhạt giữa các thẻ, còn tin nhắn của bạn nằm trong một bong bóng nhuộm
+lời của agent trên một thẻ, tên agent ở trên câu trả lời đầu tiên của mỗi lượt, phần việc nó làm ("Đã làm
+việc 42s · 2 lệnh") là một dòng nhạt giữa các thẻ, còn tin nhắn của bạn nằm trong một bong bóng nhuộm
 màu nhấn. **Bong bóng** trông như một ứng dụng nhắn tin: mỗi bước của agent là một tin nhắn riêng, một khung
-bo tròn rộng vừa nội dung, có tiêu đề gồm tên agent, số bước trong lượt và việc nó vừa làm (ví dụ
+bo tròn rộng vừa nội dung, có tiêu đề gồm tên agent, số thứ tự của bước trong lượt và việc nó vừa làm (ví dụ
 `✦ CLAUDE CODE · BƯỚC 3 · 2 LẦN ĐỌC, 1 LỆNH`); bảng và code nằm trong khung, còn phần việc là một dòng
 nhạt giữa các khung. Một câu trả lời được tách thành nhiều khung ở chỗ đổi nội dung: phần "Corrected
 message: …" ở đầu nằm riêng trong một khung viền đứt nét nhạt (chỉ hiện một lần mỗi lượt, không lặp lại ở
@@ -352,32 +352,32 @@ hiện và công tắc bị khóa.
 
 ## Nhóm tab (Chỉ desktop)
 
-Gom các tab phiên có tên bắt đầu bằng tên group (`review/PR 1`) lại dưới tên có màu của group đó trên
+Gom các tab phiên có tên bắt đầu bằng tên nhóm (`review/PR 1`) lại dưới tên có màu của nhóm đó trên
 thanh tab. Xem [Nhóm tab](/vi/usage/sessions/#nhóm-tab).
 
 | Tùy chọn | Tác dụng                                                                | Mặc định |
 | -------- | ----------------------------------------------------------------------- | -------- |
-| Bật      | Tab của một group nằm sau tên có màu của group, hiện không kèm phần tên group | ✓  |
+| Bật      | Tab của một nhóm nằm sau tên có màu của nhóm, hiện không kèm phần tên nhóm | ✓  |
 | Tắt      | Mọi tab hiện đủ tên; menu và form tạo tab không còn mục nhóm tab        |          |
 
-Tắt đi không đổi tên tab nào: các tab giữ nguyên tên, và các group hiện lại khi bật lại. Ở dạng JSON,
+Tắt đi không đổi tên tab nào: các tab giữ nguyên tên, và các nhóm hiện lại khi bật lại. Ở dạng JSON,
 khóa là `tabGroups` (`true` hoặc `false`).
 
 ## Bố cục nhóm tab (Chỉ desktop)
 
-Tên các group nằm ở đâu. Hiện khi **Nhóm tab** đang bật.
+Tên các nhóm nằm ở đâu. Hiện khi **Nhóm tab** đang bật.
 
 | Tùy chọn        | Tác dụng                                                                         | Mặc định |
 | --------------- | -------------------------------------------------------------------------------- | -------- |
-| Cùng hàng       | Một thanh tab: tên có màu của từng group, rồi tới các tab của group đó           | ✓        |
-| Hàng phía trên  | Các group nằm trên một hàng phía trên thanh tab; thanh tab hiện tab của group đang chọn |   |
+| Cùng hàng       | Một thanh tab: tên có màu của từng nhóm, rồi tới các tab của nhóm đó             | ✓        |
+| Hàng phía trên  | Các nhóm nằm trên một hàng phía trên thanh tab; thanh tab hiện tab của nhóm đang chọn |   |
 
-Với **Hàng phía trên**, các tab không thuộc group nào nằm trong **Không nhóm**, một group mở ra ở tab bạn
-xem gần nhất trong đó, và nút **+** ở cuối hàng hỏi tên group mới cùng tab đầu tiên của nó. Bạn vẫn
-chuyển được tab sang group khác từ menu của tab (**Thêm vào nhóm tab**). Để đổi chỗ một group trên hàng,
+Với **Hàng phía trên**, các tab không thuộc nhóm nào nằm trong **Không nhóm**, một nhóm mở ra ở tab bạn
+xem gần nhất trong đó, và nút **+** ở cuối hàng hỏi tên nhóm mới cùng tab đầu tiên của nó. Bạn vẫn
+chuyển được tab sang nhóm khác từ menu của tab (**Thêm vào nhóm tab**). Để đổi chỗ một nhóm trên hàng,
 hãy kéo nó (bằng chuột hoặc bút) hoặc nhấn **Alt+←** / **Alt+→** trên nó, nếu backend cho di chuyển tab:
-các tab của group được di chuyển cùng nhau trên server, nên mọi thiết bị đều thấy các group theo thứ tự
-đó. Thu gọn group, đổi tên hay bỏ cả một group và kéo tab vào group chỉ có ở bố cục cùng hàng. Ở dạng
+các tab của nhóm được di chuyển cùng nhau trên server, nên mọi thiết bị đều thấy các nhóm theo thứ tự
+đó. Thu gọn nhóm, đổi tên hay bỏ cả một nhóm và kéo tab vào nhóm chỉ có ở bố cục cùng hàng. Ở dạng
 JSON, khóa là `tabGroupsLayout` (`"inline"` hoặc `"row"`). Xem [Nhóm tab](/vi/usage/sessions/#nhóm-tab).
 
 ## Sắp xếp tab trong nhóm theo tên (Chỉ desktop)
@@ -386,13 +386,13 @@ Hiện các tab của một nhóm tab theo thứ tự tên, ở cả hai bố c�
 
 | Tùy chọn | Tác dụng                                                              | Mặc định |
 | -------- | --------------------------------------------------------------------- | -------- |
-| Bật      | Tab của group xếp theo tên, số xếp theo giá trị (`PR 2` trước `PR 10`) |         |
-| Tắt      | Tab của group theo thứ tự trên server                                 | ✓        |
+| Bật      | Tab của nhóm xếp theo tên, số xếp theo giá trị (`PR 2` trước `PR 10`) |         |
+| Tắt      | Tab của nhóm theo thứ tự trên server                                 | ✓        |
 
-Chỉ phần trình duyệt này vẽ là thay đổi: không tab nào bị di chuyển trên server, nên sidebar và các
-thiết bị khác vẫn giữ thứ tự của chúng. Khi bật, bạn không di chuyển được tab bên trong group của nó
-(thả vào đó thì tab quay về chỗ cũ), và tab mới vào group sẽ nằm đúng vị trí theo tên. Các tab không
-thuộc group nào, và chính các group, vẫn giữ thứ tự và vẫn di chuyển được. Ở dạng JSON, khóa là
+Chỉ cách hiện trên trình duyệt này thay đổi: không tab nào bị di chuyển trên server, nên sidebar và các
+thiết bị khác vẫn giữ thứ tự của chúng. Khi bật, bạn không di chuyển được tab bên trong nhóm của nó
+(thả vào đó thì tab quay về chỗ cũ), và tab mới vào nhóm sẽ nằm đúng vị trí theo tên. Các tab không
+thuộc nhóm nào, và chính các nhóm, vẫn giữ thứ tự và vẫn di chuyển được. Ở dạng JSON, khóa là
 `tabGroupsSort` (`true` hoặc `false`).
 
 Khi tab không còn đủ chỗ, các nút chế độ xem và panel bên cạnh sẽ ẩn chữ, chỉ còn biểu tượng (rê chuột
@@ -484,9 +484,9 @@ Giới hạn:
 
 Cài đặt → Thông báo → **Thông báo trong ứng dụng** hiện một banner ngay dưới header khi agent ở pane khác cần
 bạn lúc bạn đang nhìn ứng dụng: hộp thoại của nó đang chờ bạn trả lời, hoặc nó vừa xong một lượt. Một
-giọt nước rơi từ header xuống rồi loang ra thành banner; khi bật giảm chuyển động thì banner chỉ hiện mờ
-dần. Chạm vào banner để mở pane đó, vuốt lên hoặc bấm × để đóng; banner tự ẩn sau khoảng bốn giây, và
-đứng yên khi ngón tay bạn còn đặt trên nó. Cảnh báo mới hơn sẽ thay chỗ nó. Banner hiện cả phía trên Cài
+giọt nước rơi từ header xuống rồi loang ra thành banner; khi bật giảm chuyển động thì banner chỉ hiện rõ
+dần lên. Chạm vào banner để mở pane đó, vuốt lên hoặc bấm × để đóng; banner tự ẩn sau khoảng bốn giây, nhưng
+không ẩn khi ngón tay bạn còn đặt trên nó. Cảnh báo mới hơn sẽ thay chỗ nó. Banner hiện cả phía trên Cài
 đặt và các panel khác.
 
 Banner không cần quyền thông báo hay HTTPS, nên vẫn chạy trên địa chỉ LAN `http://` thường và trên thiết
@@ -569,7 +569,7 @@ phút gần nhất; terminal gắn vào Zellij thì luôn được tính. Với 
 đã xong và đã đọc, dù ứng dụng Herdr có thể vẫn đánh dấu nó.
 
 Dòng này chỉ hiện khi trình duyệt hỗ trợ: ứng dụng đã cài trên Windows, macOS và ChromeOS, và ứng dụng
-trên Màn hình chính của iOS 16.4 trở lên, nơi còn cần cho phép thông báo. Android chỉ hiện một chấm cho
+trên Màn hình chính của iOS 16.4 trở lên (trên iOS còn phải cho phép thông báo). Android chỉ hiện một chấm cho
 thông báo, còn Chromium trên Linux không hiện gì.
 
 Giới hạn:
@@ -709,7 +709,7 @@ chối như cũ. Hãy sao chép lệnh rồi chạy trong một terminal, hoặc
 Dưới phiên bản của chính Termote, mục **Backend terminal** cho biết backend server đang chạy (tmux,
 psmux, Herdr, Zellij hoặc herdr-core), phiên bản của nó, cách nó được cài, và phiên bản mới hơn khi biết
 được (từ thiết bị toàn quyền). Khi đang mở một [máy](/vi/usage/machines/), mục này là của máy đó, nằm
-dưới phần Termote của máy. Server tìm file chạy mà nó dùng rồi đọc đường dẫn của
+dưới mục **Termote trên** kèm tên máy. Server tìm file chạy mà nó dùng rồi đọc đường dẫn của
 file đó; phiên bản mới hơn chỉ được hỏi khi Cài đặt đang mở, tối đa mỗi giờ một lần.
 
 Với bản cài mà bạn cập nhật được không cần quyền quản trị, nút **Cập nhật Herdr trong tab mới** (mang tên
@@ -744,7 +744,7 @@ và tải lại**. Chỉ khi API của server đổi tới mức trang này khô
 Khi mở nhiều tab, **Tải lại** chỉ tải lại tab của nó; các tab khác hiện banner.
 
 :::note[Cập nhật từ 1.13 trở về trước]
-Trang của các bản đó chưa biết banner này. Sau lần cập nhật đầu tiên vượt qua các bản đó, hãy đóng hết
+Trang của các bản đó chưa biết banner này. Sau lần đầu cập nhật lên bản mới hơn 1.13, hãy đóng hết
 các tab Termote một lần (trên điện thoại: thoát hẳn ứng dụng đã cài); bản mới sẽ tải khi mở lại.
 :::
 
@@ -771,7 +771,7 @@ không hiện khi trang mở từ liên kết tới một pane (từ thông báo
 **Giới thiệu**, làm tối ứng dụng và lần lượt làm nổi từng phần: trên điện thoại là chip phiên, menu chế độ
 xem, thanh công cụ bàn phím và cử chỉ; trên máy tính là sidebar, các chế độ xem và panel bên, cửa sổ và
 pane, rồi bảng lệnh. Phần nào không có trên màn hình (sidebar đang thu gọn, chỉ có một pane) thì được bỏ
-qua. **Tiếp**, **Quay lại** và **Bỏ qua** đi qua các bước; phím → hoặc Enter, ← và Esc cũng vậy.
+qua. Dùng **Tiếp**, **Quay lại** và **Bỏ qua** để chuyển bước hoặc thoát; phím → hoặc Enter, ← và Esc cũng vậy.
 
 **Hiện màn hình chào** trong **Giới thiệu** mở lại màn hình chào.
 
@@ -800,7 +800,7 @@ thiết bị này, vì nó tùy vào màn hình của thiết bị.
 
 Một agent lập trình chạy trên máy của server có thể đề xuất cài đặt bằng `termote settings propose` (xem
 [Cài bằng agent](/vi/installation/agent/#cài-đặt-do-agent-đề-xuất)). Mọi trình duyệt đang mở Termote hiện
-một thanh dưới thanh trên cùng: **Xem** mở cùng bảng trước/sau, **Áp dụng** chỉ đổi trình duyệt đó, còn
+một thanh ngay dưới header: **Xem** mở cùng bảng trước/sau, **Áp dụng** chỉ đổi trình duyệt đó, còn
 **Bỏ qua** ẩn đề xuất ở trình duyệt đó (kể cả các tab khác của nó). Mỗi đề xuất chờ 15 phút, và thiết bị
 đã bật thông báo nhận một thông báo. Chỉ bản cài native dùng được: container không có socket cục bộ cho
 CLI.

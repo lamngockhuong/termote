@@ -94,7 +94,7 @@ giới hạn những gì Termote chạm tới, hãy chạy nó dưới một tà
 - Lý do agent bị chặn là lời của chính chương trình (bất cứ thứ gì in ra terminal cũng đặt được): nó
   được làm sạch, hiện dưới dạng trích lời agent, chỉ cho thiết bị toàn quyền, và không bao giờ có trong
   thông báo.
-- Công tắc **Khôi phục màn hình** của herdr-core ghi đúng một dòng trong `config.toml` của herdr-core,
+- Công tắc **Khôi phục màn hình khi mất terminal** của herdr-core ghi đúng một dòng trong `config.toml` của herdr-core,
   chỉ khi bạn bật hoặc tắt, chỉ từ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp (kể cả
   qua máy khác), và chỉ khi file vẫn như lúc đọc; file không đọc được thì giữ nguyên.
 - Content-Security-Policy ngăn trang tải hay chạy code từ nơi khác.
@@ -125,7 +125,7 @@ giới hạn những gì Termote chạm tới, hãy chạy nó dưới một tà
   (script cài đặt chạy theo `pnpm install`), kể cả với nhánh bạn chỉ đang review. File bí mật mà setup chép
   vào worktree thì mọi agent làm việc ở đó đều đọc được, và thư mục được symlink cho phép chúng sửa bản
   checkout chính. Chỉ PWA đổi được cấu hình setup, nhưng một chương trình chạy dưới tài khoản của bạn vẫn
-  sửa thẳng được file của nó trong thư mục trạng thái của Termote.
+  sửa thẳng được file lưu cấu hình đó trong thư mục trạng thái của Termote.
 - **Network namespace khác trên cùng máy, khi dùng `--lan`.** Bước kiểm tra kết nối từ chính máy này chỉ
   biết các địa chỉ của network namespace của server. Một tiến trình ở namespace khác có địa chỉ riêng trên
   mạng bridge (chẳng hạn container LXC dùng `lxc-user-nic`) bị coi như một máy khác trong LAN và chỉ phải
@@ -153,12 +153,12 @@ giới hạn những gì Termote chạm tới, hãy chạy nó dưới một tà
 - **Socket trên Windows thuộc tiến trình nào.** Trên Windows, chủ của một kết nối loopback, và tiến trình
   đang lắng nghe trên một cổng trước khi CLI tin câu trả lời từ cổng đó, được đọc từ PID mà bảng TCP
   của hệ thống ghi, rồi đối chiếu với thời điểm tiến trình đó khởi động. Microsoft không ghi rõ PID đó là
-  của tiến trình nào khi socket được chuyển từ tiến trình này sang tiến trình khác trước khi bind, nên chưa
-  chứng minh được socket như vậy bị bắt. CLI không bao giờ gửi mật khẩu, nhưng token dùng một lần của link đăng nhập, mà CLI lấy qua pipe, vẫn tới server qua TCP từ trình
+  của tiến trình nào khi socket được chuyển từ tiến trình này sang tiến trình khác trước khi bind, nên không
+  chắc phép kiểm tra này phát hiện được socket như vậy. CLI không bao giờ gửi mật khẩu, nhưng token dùng một lần của link đăng nhập, mà CLI lấy qua pipe, vẫn tới server qua TCP từ trình
   duyệt: CLI kiểm tra tiến trình đang lắng nghe trên cổng bằng chính PID đó trước khi xin token. Khi server
-  đang lắng nghe, Windows không cho tài khoản khác bind cổng của nó trên cùng địa chỉ, hay trên mọi địa chỉ
-  khi dùng `--lan`; phần còn lại là 30 giây hiệu lực của token, trong đó server phải dừng và một tiến trình
-  của tài khoản khác chiếm lấy cổng.
+  đang lắng nghe, Windows không cho tài khoản khác bind cổng của nó trên cùng địa chỉ, và khi dùng `--lan` thì
+  không cho bind trên bất kỳ địa chỉ nào. Rủi ro chỉ còn trong 30 giây token có hiệu lực: server phải dừng
+  đúng lúc đó và một tiến trình của tài khoản khác kịp chiếm lấy cổng.
 - **`--no-auth` trên Windows.** Với `--no-auth` ở server native, phép kiểm tra chủ của kết nối loopback ở
   trên là thứ duy nhất đứng giữa server và một người khác đăng nhập cùng máy. Nếu một kết nối lọt qua, người
   đó có shell dưới tài khoản của bạn. Hãy giữ mật khẩu trên máy Windows mà người khác cũng đăng nhập.
@@ -169,9 +169,9 @@ giới hạn những gì Termote chạm tới, hãy chạy nó dưới một tà
   client, và loại kết nối này được cho qua.
 - **macOS.** Server không kiểm tra kết nối là của tài khoản nào (việc đó cần chạy `lsof` cho từng kết nối):
   tài khoản khác trên máy Mac chỉ còn bị mật khẩu chặn.
-- **Tài khoản cục bộ khác làm chậm server.** Việc tra xem kết nối thuộc tài khoản nào đọc bảng socket của
-  máy một lần cho mọi kết nối đang chờ, nên dồn dập kết nối từ tài khoản khác không làm công việc đó tăng
-  lên theo. Tài khoản đó vẫn làm chậm được server bằng cách khác (dùng hết cổng, CPU); Termote không hứa
+- **Tài khoản cục bộ khác làm chậm server.** Để biết kết nối thuộc tài khoản nào, server đọc bảng socket
+  của máy một lần cho mọi kết nối đang chờ, nên dù tài khoản khác mở kết nối dồn dập, lượng việc này cũng
+  không tăng theo. Tài khoản đó vẫn làm chậm được server bằng cách khác (dùng hết cổng, CPU); Termote không hứa
   chặn được tấn công từ chối dịch vụ cục bộ.
 - **Container và `termote serve` cấu hình bằng biến môi trường.** Cả hai không kiểm tra tài khoản cục bộ
   của kết nối. Mọi thứ bạn chạy trong container đều dùng được socket CLI riêng của container (socket này
@@ -279,8 +279,8 @@ terminal của bạn, đừng nhờ agent lập trình chạy, vì transcript c�
   `termote signins revoke <id>` vẫn thu hồi các thiết bị đó; nếu có thiết bị toàn quyền, hãy kiểm tra
   những gì nó có thể để lại, như bên dưới. Thiết bị do một trình duyệt ghép cặp trước 2.0.1 thì hiện là
   ghép bằng mật khẩu, và đăng xuất trình duyệt đó không thu hồi nó: hãy thu hồi bằng tay trong Cài đặt >
-  Thiết bị & đăng nhập hoặc bằng `termote devices revoke`. Nếu bản thân mật khẩu có thể đã bị biết (trình duyệt đó lưu
-  nó cho Basic auth, hoặc nó được ghi ra đâu đó), hãy chạy `termote start --fresh` thay vào đó.
+  Thiết bị & đăng nhập hoặc bằng `termote devices revoke`. Nếu chính mật khẩu có thể đã lộ (trình duyệt đó lưu
+  nó cho Basic auth, hoặc nó được ghi ra đâu đó), hãy chạy `termote start --fresh` để đặt mật khẩu mới.
 - **Chữ chưa lưu của file.** Thiết bị toàn quyền giữ trong bộ nhớ của trình duyệt các file đang mở và phần
   chữ chưa lưu của chúng (không bao giờ giữ file đã hiện dưới dạng nhạy cảm), tới 14 ngày sau lần sửa
   cuối. Thu hồi thiết bị hay **Đăng xuất** đều không xóa chúng: nếu lấy lại được thiết bị, hãy mở ứng
