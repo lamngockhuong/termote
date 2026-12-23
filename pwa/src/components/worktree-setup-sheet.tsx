@@ -22,7 +22,9 @@ import {
   emptySetup,
   linksWrittenBySetup,
   SETUP_LIMITS,
+  SETUP_TIMEOUT_FIELDS,
   type SetupCheck,
+  type SetupTimeoutField,
   setupCommandCheck,
   setupConfigOf,
   setupItemCheck,
@@ -31,7 +33,7 @@ import { Banner } from './ui/banner'
 import { Button, IconButton } from './ui/button'
 import { ConfirmDialog } from './ui/confirm-dialog'
 import { Sheet } from './ui/sheet'
-import { SetupDiffTable } from './worktree-setup-diff-dialog'
+import { SETUP_FIELD_WORDS, SetupDiffTable } from './worktree-setup-diff-dialog'
 import {
   INPUT_CLASSES,
   SetupListField,
@@ -46,16 +48,18 @@ interface Props {
 }
 
 // The form's own copy of a setup: the timeouts as typed
-interface Draft
-  extends Omit<WorktreeSetupConfig, 'setupTimeout' | 'teardownTimeout'> {
+interface Draft extends Omit<WorktreeSetupConfig, SetupTimeoutField> {
   setupTimeout: string
   teardownTimeout: string
+  checkTimeout?: string
 }
 
 const draftOf = (c: WorktreeSetupConfig): Draft => ({
   ...setupConfigOf(c),
   setupTimeout: String(c.setupTimeout),
   teardownTimeout: String(c.teardownTimeout),
+  checkTimeout:
+    c.checkTimeout === undefined ? undefined : String(c.checkTimeout),
 })
 
 const minutes = (s: string) => (/^\d+$/.test(s.trim()) ? Number(s) : Number.NaN)
@@ -66,6 +70,9 @@ const configOf = (d: Draft): WorktreeSetupConfig => ({
   teardown: d.teardown.map((s) => s.trim()),
   setupTimeout: minutes(d.setupTimeout),
   teardownTimeout: minutes(d.teardownTimeout),
+  check: d.check?.map((s) => s.trim()),
+  checkTimeout:
+    d.checkTimeout === undefined ? undefined : minutes(d.checkTimeout),
 })
 
 const sameConfig = (a: WorktreeSetupConfig, b: WorktreeSetupConfig) =>
@@ -78,7 +85,7 @@ function serverReason(c: WorktreeSetupConfig, p: SetupProblem) {
   const list = c[p.field]
   if (!Array.isArray(list) || p.index >= list.length) return 'server'
   const reason =
-    p.field === 'setup' || p.field === 'teardown'
+    p.field === 'setup' || p.field === 'teardown' || p.field === 'check'
       ? setupCommandCheck(list[p.index])
       : setupItemCheck(list[p.index])
   return reason || 'server'
@@ -168,8 +175,7 @@ function SetupForm({ groupId, info, notice, onSaved, onClose }: FormProps) {
   }>()
   const [asking, setAsking] = useState(false)
   const [copied, setCopied] = useState<boolean>()
-  const setupTimeoutId = useId()
-  const teardownTimeoutId = useId()
+  const timeoutId = useId()
 
   const config = configOf(draft)
   const checks = checkWorktreeSetup(config)
@@ -393,44 +399,54 @@ function SetupForm({ groupId, info, notice, onSaved, onClose }: FormProps) {
         onChange={(teardown) => change({ teardown })}
         problems={problems.get('teardown') ?? none}
       />
+      {draft.check && (
+        <SetupListField
+          label={t('worktree.field.check')}
+          help={t('worktree.field.checkHelp')}
+          items={draft.check}
+          kind="command"
+          most={SETUP_LIMITS.commands}
+          editable={editable}
+          onChange={(check) => change({ check })}
+          problems={problems.get('check') ?? none}
+        >
+          <p className="m-0 text-[12px] text-warning">
+            {t('worktree.field.checkWarning')}
+          </p>
+        </SetupListField>
+      )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {(
-          [
-            ['setupTimeout', setupTimeoutId, 'worktree.field.setupTimeout'],
-            [
-              'teardownTimeout',
-              teardownTimeoutId,
-              'worktree.field.teardownTimeout',
-            ],
-          ] as const
-        ).map(([field, id, label]) => {
-          const bad = problems.get(field)?.get(-1)
-          return (
-            <div key={field} className="flex flex-col gap-1">
-              <label htmlFor={id} className="text-[12px] text-fg-muted">
-                {t(label)}
-              </label>
-              <input
-                id={id}
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={SETUP_LIMITS[field]}
-                step={1}
-                value={draft[field]}
-                disabled={!editable}
-                aria-invalid={bad ? true : undefined}
-                onChange={(e) => change({ [field]: e.target.value })}
-                className={INPUT_CLASSES}
-              />
-              {bad && (
-                <span role="alert" className="text-[11px] text-danger">
-                  {t('worktree.check.range')}
-                </span>
-              )}
-            </div>
-          )
-        })}
+        {SETUP_TIMEOUT_FIELDS.filter((f) => draft[f] !== undefined).map(
+          (field) => {
+            const id = `${timeoutId}-${field}`
+            const bad = problems.get(field)?.get(-1)
+            return (
+              <div key={field} className="flex flex-col gap-1">
+                <label htmlFor={id} className="text-[12px] text-fg-muted">
+                  {t(SETUP_FIELD_WORDS[field])}
+                </label>
+                <input
+                  id={id}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={SETUP_LIMITS[field]}
+                  step={1}
+                  value={draft[field]}
+                  disabled={!editable}
+                  aria-invalid={bad ? true : undefined}
+                  onChange={(e) => change({ [field]: e.target.value })}
+                  className={INPUT_CLASSES}
+                />
+                {bad && (
+                  <span role="alert" className="text-[11px] text-danger">
+                    {t('worktree.check.range')}
+                  </span>
+                )}
+              </div>
+            )
+          },
+        )}
       </div>
       {info.serverPath && (
         <section className="flex flex-col gap-1">

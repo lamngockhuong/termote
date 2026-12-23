@@ -306,7 +306,11 @@ export default {
     'Phiên này chạy ở thư mục khác với agent trong tab này: hãy mở lại phiên trong tab mới',
   'errors.session_live': 'Phiên này đang chạy ở một tab khác',
   'errors.session_not_found': 'Phiên này không còn trong thư mục này',
-  'errors.setup_running': 'Thiết lập vẫn đang chạy trong worktree này',
+  'errors.setup_running':
+    'Lệnh thiết lập, dọn dẹp hoặc kiểm tra vẫn đang chạy trong worktree này',
+  'errors.check_missing': 'Repo không còn lệnh kiểm tra, hoặc lệnh đã thay đổi',
+  'errors.client_too_old':
+    'Trang này cũ hơn server nên không hiện hết các lệnh sẽ được duyệt. Hãy tải lại trang hoặc cập nhật Termote trên máy này',
   'errors.shell_busy': 'Shell của tab đang bận',
   'errors.shell_refused':
     'Tin nhắn gửi từ CLI không được bắt đầu bằng "!": agent sẽ coi đó là lệnh shell và chạy luôn',

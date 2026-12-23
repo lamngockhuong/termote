@@ -118,7 +118,48 @@ func (s *worktreeSetup) startSetup(ctx context.Context, repo setupRepo, wt, bran
 	return &m, nil
 }
 
-// teardown stops a setup still running in the worktree at wt, then runs
+// errCheckMissing: a job's check is to run, and its repository has none now.
+var errCheckMissing = &codedError{"check_missing", "this repository has no check commands", http.StatusConflict}
+
+// checkSetup is the setup of the repository whose main checkout is main when
+// it has check commands.
+func (s *worktreeSetup) checkSetup(main string) (setupRepo, *worktreeSetupEntry, bool) {
+	if s == nil || s.runs == nil || main == "" {
+		return setupRepo{}, nil, false
+	}
+	key, err := worktreeSetupKey(main)
+	if err != nil {
+		return setupRepo{}, nil, false
+	}
+	repo := setupRepo{Key: key, Main: main, Name: filepath.Base(key)}
+	e := s.entry(repo)
+	return repo, e, e != nil && len(e.Check) > 0
+}
+
+// checkSum is the digest of the check of the repository whose main checkout
+// is main, "" without one.
+func (s *worktreeSetup) checkSum(main string) string {
+	if _, e, ok := s.checkSetup(main); ok {
+		return e.checkSum()
+	}
+	return ""
+}
+
+// startCheck starts the check commands of the repository whose main
+// checkout is main in its worktree at wt, in the background, only while they
+// are still the ones of sum (the digest the user approved): nothing is
+// copied or linked. errCheckMissing when they are not, or there are none;
+// errSetupRunning while another run of the worktree goes on.
+func (s *worktreeSetup) startCheck(main, wt, branch, sum string) (setupRunMeta, error) {
+	repo, e, ok := s.checkSetup(main)
+	if !ok || e.checkSum() != sum {
+		return setupRunMeta{}, errCheckMissing
+	}
+	return s.runs.start(setupRunSpec{Kind: "check", Worktree: wt, Branch: branch, Main: repo.Main,
+		Commands: e.Check, Timeout: e.checkTimeout()})
+}
+
+// teardown stops a setup or a check still running in the worktree at wt, then runs
 // the teardown commands there and waits for them, at most the setup's
 // teardown timeout. nil when there is nothing to run (no teardown, or the
 // worktree is gone). Its failure never keeps the worktree.
@@ -127,14 +168,14 @@ func (s *worktreeSetup) teardown(ctx context.Context, repo setupRepo, wt, branch
 		return nil
 	}
 	// Another remove's teardown going on there is waited for, never cut
-	// short; a setup still running stops.
+	// short; a setup or a check still running stops.
 	if m, ok := s.runs.running(wt); ok && m.Kind == "teardown" {
 		wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Duration(m.TimeoutSec)*time.Second+setupKillWait+setupStopWait)
 		defer cancel()
 		done := s.runs.wait(wctx, m.RunID)
 		return &done
 	}
-	s.runs.stopKind(wt, "setup")
+	s.runs.stopKind(wt, "setup", "check")
 	e := s.entry(repo)
 	if e == nil || len(e.Teardown) == 0 {
 		return nil
@@ -233,9 +274,10 @@ func (a *agentAPI) finishTeardown(ctx context.Context, w http.ResponseWriter, j 
 }
 
 // setupRunChanged writes a run's state into every job whose worktree it ran
-// in: a setup into its worktree, a teardown as the job's teardown.
+// in: a setup into its worktree, a teardown as the job's teardown. A check
+// is never the worktree's setup.
 func (a *agentAPI) setupRunChanged(m setupRunMeta) {
-	if a.jobs == nil {
+	if a.jobs == nil || m.Kind != "setup" && m.Kind != "teardown" {
 		return
 	}
 	list, readOnly := a.jobs.jobs()
@@ -263,11 +305,11 @@ func (a *agentAPI) setupRunChanged(m setupRunMeta) {
 	}
 }
 
-// stopSetup stops a setup running in the worktree at wt, as a remove holds
+// stopSetup stops a setup or a check running in the worktree at wt, as a remove holds
 // the slot: one a rerun started after the teardown never runs on in a
 // removed folder.
 func (s *worktreeSetup) stopSetup(wt string) {
 	if s != nil && s.runs != nil && wt != "" {
-		s.runs.stopKind(wt, "setup")
+		s.runs.stopKind(wt, "setup", "check")
 	}
 }

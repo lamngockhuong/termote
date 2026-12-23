@@ -167,7 +167,7 @@ func TestWorktreeSetupStore(t *testing.T) {
 func TestWorktreeSetupStoreNewerAndHandEdited(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, worktreeSetupFile)
-	os.WriteFile(path, []byte(`{"v":2,"repos":[{"repo":"/r","copy":[".env"],"updated":"2026-01-01T00:00:00Z"}]}`), 0o600)
+	os.WriteFile(path, []byte(`{"v":3,"repos":[{"repo":"/r","copy":[".env"],"updated":"2026-01-01T00:00:00Z"}]}`), 0o600)
 	s, err := newWorktreeSetupStore(dir)
 	if err != nil {
 		t.Fatal(err)

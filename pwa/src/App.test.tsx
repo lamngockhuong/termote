@@ -160,7 +160,8 @@ vi.mock('./hooks/use-mux-api', async (orig) => ({
   runMuxUpdate: (paneId: string) => mockRunMuxUpdate(paneId),
   fetchSettingsProposal: () => mockFetchSettingsProposal(),
   getWorktreeSetupProposal: () => mockGetSetupProposal(),
-  applyWorktreeSetupProposal: (id: string) => mockApplySetupProposal(id),
+  applyWorktreeSetupProposal: ({ id }: { id: string }) =>
+    mockApplySetupProposal(id),
   dismissWorktreeSetupProposal: (id: string) => mockDismissSetupProposal(id),
   selectTab: (id: string) => mockSelectTab(id),
   fetchOverview: () => mockFetchOverview(),

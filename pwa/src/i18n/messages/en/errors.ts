@@ -309,7 +309,12 @@ export default {
     'This session ran in another folder than the agent in this tab: resume it in a new tab',
   'errors.session_live': 'This session is running in another tab',
   'errors.session_not_found': 'This session is no longer in this folder',
-  'errors.setup_running': 'The setup is still running in this worktree',
+  'errors.setup_running':
+    'A setup, teardown or check is still running in this worktree',
+  'errors.check_missing':
+    'The repository has no check command any more, or it changed',
+  'errors.client_too_old':
+    'This page is older than the server and does not show every command it would approve. Reload it, or update Termote here',
   'errors.shell_busy': "The tab's shell is busy",
   'errors.shell_refused':
     'A message sent from the command line never starts with "!": the agent would run it as a shell command',

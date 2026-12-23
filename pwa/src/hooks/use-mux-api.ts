@@ -1330,6 +1330,10 @@ export interface WorktreeSetupConfig {
   teardown: string[]
   setupTimeout: number
   teardownTimeout: number
+  // What must pass once a job's agent says it is done; both absent when the
+  // server does not know a check (an older one, a machine's say)
+  check?: string[]
+  checkTimeout?: number
 }
 
 // A setup as the server answers it: its timeouts filled in, and when it was
@@ -1370,12 +1374,18 @@ export interface SetupRunStart {
 
 // One run as GET /worktree-setup/runs/{id} answers it
 export interface SetupRun extends SetupRunRef {
-  kind: 'setup' | 'teardown'
+  kind: 'setup' | 'teardown' | 'check'
   worktree: string
   branch: string
   warnings: number
   hasCommands: boolean
   timeoutSec?: number
+}
+
+export interface SetupDefaults {
+  setupTimeout: number
+  teardownTimeout: number
+  checkTimeout?: number
 }
 
 export interface WorktreeSetupInfo {
@@ -1392,7 +1402,8 @@ export interface WorktreeSetupInfo {
   // This browser may change it: signed in with the password or a full
   // paired device
   canGrant: boolean
-  defaults: { setupTimeout: number; teardownTimeout: number }
+  // checkTimeout: only from a server that keeps a check
+  defaults: SetupDefaults
 }
 
 export type SetupField = keyof WorktreeSetupConfig
@@ -1432,6 +1443,8 @@ const SETUP_FIELDS: readonly string[] = [
   'teardown',
   'setupTimeout',
   'teardownTimeout',
+  'check',
+  'checkTimeout',
 ]
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -1480,6 +1493,7 @@ function setupRunStart(v: unknown): SetupRunStart | undefined {
 // A setup as sent, every list a list of strings; null for none
 export function setupView(v: unknown): WorktreeSetupView | null {
   if (!isRecord(v)) return null
+  const checkTimeout = count(v.checkTimeout)
   return {
     copy: strings(v.copy),
     symlink: strings(v.symlink),
@@ -1487,6 +1501,10 @@ export function setupView(v: unknown): WorktreeSetupView | null {
     teardown: strings(v.teardown),
     setupTimeout: count(v.setupTimeout) ?? 0,
     teardownTimeout: count(v.teardownTimeout) ?? 0,
+    ...(checkTimeout !== undefined && {
+      check: strings(v.check),
+      checkTimeout,
+    }),
     updated: text(v.updated) ?? '',
   }
 }
@@ -1544,6 +1562,7 @@ export async function getWorktreeSetup(
   const b = isRecord(body) ? body : {}
   const herdr = isRecord(b.herdrPlugin) ? b.herdrPlugin : null
   const defaults = isRecord(b.defaults) ? b.defaults : {}
+  const checkTimeout = count(defaults.checkTimeout)
   return {
     repoName: text(b.repoName) ?? '',
     entry: setupView(b.entry),
@@ -1559,6 +1578,7 @@ export async function getWorktreeSetup(
     defaults: {
       setupTimeout: count(defaults.setupTimeout) ?? 10,
       teardownTimeout: count(defaults.teardownTimeout) ?? 5,
+      ...(checkTimeout !== undefined && { checkTimeout }),
     },
   }
 }
@@ -1641,7 +1661,8 @@ export async function getSetupRun(runId: string): Promise<SetupRun> {
   if (!ref || !isRecord(body)) throw new Error('not a setup run')
   const run: SetupRun = {
     ...ref,
-    kind: body.kind === 'teardown' ? 'teardown' : 'setup',
+    kind:
+      body.kind === 'teardown' || body.kind === 'check' ? body.kind : 'setup',
     worktree: text(body.worktree) ?? '',
     branch: text(body.branch) ?? '',
     warnings: ref.warnings ?? 0,
@@ -1689,13 +1710,21 @@ export async function getWorktreeSetupProposal(): Promise<WorktreeSetupProposal 
   }
 }
 
-// Saves proposal id as its repository's setup. Throws RequestError
+// Saves the proposal as its repository's setup. Throws RequestError
 // (proposal_gone, worktree_setup_conflict when the setup changed since the
-// agent proposed, worktree_setup_pwa_only).
-export async function applyWorktreeSetupProposal(
-  id: string,
-): Promise<WorktreeSetupView | null> {
-  const data = await setupRequest(proposalPath('/apply'), 'POST', { id })
+// agent proposed, worktree_setup_pwa_only). A check goes with shown: the
+// server applies none to a page that does not say it showed it.
+export async function applyWorktreeSetupProposal({
+  id,
+  entry,
+}: Pick<
+  WorktreeSetupProposal,
+  'id' | 'entry'
+>): Promise<WorktreeSetupView | null> {
+  const data = await setupRequest(proposalPath('/apply'), 'POST', {
+    id,
+    ...(entry.check && { shown: ['check'] }),
+  })
   return setupView(data.entry)
 }
 

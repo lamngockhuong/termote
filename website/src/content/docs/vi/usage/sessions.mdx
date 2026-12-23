@@ -647,8 +647,11 @@ thiết lập đó:
 - **Lệnh dọn dẹp** chạy trong worktree trước khi Termote xóa nó (**Xóa worktree**, và
   `termote agents job finish --remove-worktree`). Lệnh dọn dẹp lỗi hay hết giờ cũng không giữ lại worktree;
   trạng thái của nó hiện trên thẻ việc.
+- **Lệnh kiểm tra**, ví dụ `pnpm test`, chạy trong worktree của một [việc](/vi/usage/orchestrator/) bạn đã bật
+  kiểm tra, khi agent của việc đó báo đã làm xong. Mọi lệnh phải có mã thoát 0. Các worktree khác không chạy
+  những lệnh này. Chúng chạy đúng những gì agent vừa viết, kể cả test, với quyền của bạn và không có ai theo dõi.
 - **Thời gian chờ**: mặc định cả khối lệnh thiết lập có 10 phút (tối đa 60), lệnh dọn dẹp có 5 phút (tối đa
-  30). Quá thời hạn, mọi tiến trình mà các lệnh đã mở đều bị dừng.
+  30), lệnh kiểm tra có 20 phút (tối đa 60). Quá thời hạn, mọi tiến trình mà các lệnh đã mở đều bị dừng.
 
 Lệnh thiết lập chạy chính mã của nhánh với quyền của bạn (script cài đặt chạy theo `pnpm install`): với
 một nhánh bạn không tin, hãy thêm `--ignore-scripts` hoặc bỏ thiết lập đi. Hãy viết lệnh thiết lập sao
@@ -660,7 +663,7 @@ nên lệnh không tìm thấy thì cần ghi đường dẫn đầy đủ.
 Danh sách worktree hiện lần thiết lập gần nhất của từng worktree (đang chạy, xong, xong có cảnh báo, lỗi,
 hết giờ, bị dừng, hoặc bị ngắt do server khởi động lại), và nút **Log** hiện output của nó. **Chạy lại
 thiết lập** chạy lại trong một worktree đã có, kể cả worktree không do Termote tạo: chỉ chép những file
-còn thiếu và chạy lại các lệnh; nút bị từ chối khi lần thiết lập của worktree đó vẫn đang chạy. Chỉ trình duyệt
+còn thiếu và chạy lại các lệnh; nút bị từ chối khi lệnh thiết lập, dọn dẹp hoặc kiểm tra của worktree đó vẫn đang chạy. Chỉ trình duyệt
 đăng nhập bằng mật khẩu hoặc thiết bị đã ghép cặp có toàn quyền mới sửa được thiết lập hay chạy lại; thiết bị
 chỉ xem thấy trạng thái, không thấy lệnh hay log.
 

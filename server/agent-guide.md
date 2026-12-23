@@ -191,7 +191,8 @@ which settings to change, or to move them with Settings > Data.
 
 When Termote makes a worktree (the PWA, or `termote agents start --worktree`), it can copy files from
 the main checkout (an ignored `.env.local`), make symlinks and run setup commands (`pnpm install`)
-there, and run teardown commands before it removes one. That setup belongs to the user: it is changed
+there, and run teardown commands before it removes one. It can also name check commands (`pnpm test`), run in
+a job's worktree once its agent says it is done, for a job the user turned the check on for. That setup belongs to the user: it is changed
 only in the PWA. You can read it and propose one; the user applies it under Worktrees > Setup.
 
 ```bash
@@ -202,10 +203,12 @@ echo '{"setup":["make setup"],"teardown":["docker compose down"],"setupTimeout":
 ```
 
 The JSON takes `copy` and `symlink` (paths relative to the repository, never `..`, `.git` or an
-absolute path), `setup` and `teardown` (one command each, on one line with no run of more than 8
+absolute path), `setup`, `teardown` and `check` (one command each, on one line with no run of more than 8
 spaces, run one after another in the worktree
 by `/bin/sh -c`, or Windows PowerShell; the first failure stops the rest), `setupTimeout` (1-60
-minutes, default 10) and `teardownTimeout` (1-30, default 5). Commands get `WORKTREE_BRANCH`,
+minutes, default 10), `teardownTimeout` (1-30, default 5) and `checkTimeout` (1-60, default 20). A
+proposal that leaves `check` out keeps the one there; `"check":[]` removes it. Check commands should not
+change files git tracks. Commands get `WORKTREE_BRANCH`,
 `WORKTREE_PATH`, `WORKTREE_NAME`, `WORKTREE_SLUG`, `REPO_PATH`, `REPO_NAME` and `WORKTREE_PORT`, and
 no `TERMOTE_*` or `GIT_*` variable; write setup commands that can run twice and teardown commands that
 can run on a worktree already half torn down. `propose` checks the setup first and exits 1 with

@@ -658,8 +658,11 @@ from the PWA or from `termote agents start --worktree`, on every backend:
 - **Teardown commands** run in a worktree before Termote removes it (**Remove worktree**, and
   `termote agents job finish --remove-worktree`). One that fails or runs out of time never keeps the
   worktree; its state shows on the job's card.
+- **Check commands**, such as `pnpm test`, run in the worktree of a [job](/usage/orchestrator/) you turned
+  the check on for, once its agent says it is done. All must exit 0. They run in no other worktree. They run
+  what the agent just wrote, tests included, with your rights and nobody watching.
 - **Timeouts**: the setup commands get 10 minutes together by default (up to 60), the teardown 5 (up
-  to 30). Past that, every process they started is ended.
+  to 30), the check 20 (up to 60). Past that, every process they started is ended.
 
 Setup commands run the branch's own code with your rights (its install scripts run with `pnpm install`):
 for a branch you do not trust, add `--ignore-scripts` or leave the setup out. Write setup commands
@@ -671,7 +674,7 @@ narrower one than your terminal, so a command that is not found there needs its 
 The worktree list shows each worktree's last setup (running, done, done with warnings, failed,
 timed out, stopped, or interrupted by a restart), and **Log** shows its output. **Rerun setup** runs
 it again in a worktree that exists, also one Termote did not make: it copies only the files missing
-there and runs the commands again; it is refused while a setup of that worktree still runs. Only a
+there and runs the commands again; it is refused while a setup, teardown or check of that worktree still runs. Only a
 browser signed in with the password or a full paired device changes the setup or reruns it; a
 view-only device sees the states, not the commands or the logs.
 

@@ -15,7 +15,7 @@ import { WorktreeSetupProposalBar } from './worktree-setup-proposal-bar'
 const api = vi.hoisted(() => ({ apply: vi.fn(), dismiss: vi.fn() }))
 vi.mock('../hooks/use-mux-api', async (orig) => ({
   ...(await orig<typeof import('../hooks/use-mux-api')>()),
-  applyWorktreeSetupProposal: (id: string) => api.apply(id),
+  applyWorktreeSetupProposal: ({ id }: { id: string }) => api.apply(id),
   dismissWorktreeSetupProposal: (id: string) => api.dismiss(id),
 }))
 
@@ -83,6 +83,38 @@ const open = (
 const apply = () => screen.getByText(t('worktree.proposal.apply'))
 
 describe('SetupDiffTable', () => {
+  it('shows the check commands and timeout, and none a server does not know', () => {
+    const { rerender } = render(
+      <SetupDiffTable
+        before={view({ check: ['pnpm test'], checkTimeout: 20 })}
+        after={view({ check: ['pnpm test', LONG], checkTimeout: 40 })}
+        beforeLabel="Now"
+        afterLabel="Proposed"
+      />,
+    )
+    const lines = within(screen.getByTestId('setup-diff-check')).getAllByRole(
+      'listitem',
+    )
+    expect(lines.map((l) => l.getAttribute('data-change'))).toEqual([
+      'same',
+      'added',
+    ])
+    expect(within(lines[1]).getByText(LONG)).toBeInTheDocument()
+    expect(
+      screen.getByText(t('worktree.diff.minutes', { n: 40 })),
+    ).toBeInTheDocument()
+    rerender(
+      <SetupDiffTable
+        before={null}
+        after={view()}
+        beforeLabel="Now"
+        afterLabel="Proposed"
+      />,
+    )
+    expect(screen.queryByText(t('worktree.field.check'))).toBeNull()
+    expect(screen.queryByText(t('worktree.field.checkTimeout'))).toBeNull()
+  })
+
   it('shows every command whole, kept, added and removed marked', () => {
     render(
       <SetupDiffTable

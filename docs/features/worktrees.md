@@ -112,8 +112,8 @@ create or remove and the mux timeout for an open (`server/mux_worktrees.go#workt
 
 - Per repository, keyed by the main checkout's real path, kept in `<stateDir>/worktree-setup`, never
   in the repository (`server/worktree_setup_store.go#worktreeSetupKey`, `#worktreeSetupStore`).
-- Copy (up to 100 items), symlink (up to 20), setup and teardown commands (up to 20 each, 4096 bytes
-  each), timeouts in minutes: setup 10 by default, up to 60; teardown 5, up to 30
+- Copy (up to 100 items), symlink (up to 20), setup, teardown and check commands (up to 20 each, 4096 bytes
+  each), timeouts in minutes: setup 10 by default, up to 60; teardown 5, up to 30; check 20, up to 60
   (`server/worktree_setup_store.go#worktreeSetupFile`, `#worktreeSetupConfig`). At most 200
   repositories (`server/worktree_setup_store.go#maxSetupRepos`, `#errSetupTooMany`).
 
@@ -130,8 +130,14 @@ create or remove and the mux timeout for an open (`server/mux_worktrees.go#workt
   (`server/worktree_setup_run.go#setupPort`, `#setupEnv`).
 - Teardown runs before a remove, in the worktree the client confirmed
   (`server/mux_worktrees.go#worktreeAPI.handleRemove`).
+- Check commands run only in the worktree of a job whose approved run asks for it, once its agent says it
+  is done; they copy and link nothing, and never count as the worktree's setup
+  (`server/worktree_setup_hooks.go#worktreeSetup.startCheck`).
+- The form shows the check only when the server says it keeps one
+  (`pwa/src/utils/worktree-setup.ts#emptySetup`); a save or a proposal that names none keeps the one there
+  (`server/worktree_setup_store.go#worktreeSetupConfig.keepCheck`).
 - **Rerun setup** runs it again in a worktree the server lists; it is refused with `setup_running`
-  while a setup or teardown of that worktree runs
+  while a setup, teardown or check of that worktree runs
   (`server/worktree_setup_routes.go#worktreeSetupAPI.handleRerun`,
   `server/worktree_setup_registry.go#errSetupRunning`, `#worktreeSetupRuns.start`).
 
@@ -164,7 +170,8 @@ create or remove and the mux timeout for an open (`server/mux_worktrees.go#workt
 - The PWA shows it beside the setup it replaces, every command whole: a long one wraps instead of
   running past the edge of the screen
   (`pwa/src/components/worktree-setup-diff-dialog.tsx#SetupDiffTable`); applying needs the same grant as a change. It is
-  refused with `proposal_gone` once replaced or expired, and with `worktree_setup_conflict` when the
+  refused with `proposal_gone` once replaced or expired, with `client_too_old` when it changes the check and the
+  page is too old to show it, and with `worktree_setup_conflict` when the
   setup changed since (`server/worktree_setup_proposal.go#worktreeSetupAPI.handleProposalApply`,
   `server/worktree_setup_store.go#worktreeSetupStore.put`).
 
