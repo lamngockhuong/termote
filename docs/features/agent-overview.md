@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-22
 ---
 
 # Agent overview
@@ -53,6 +53,11 @@ job ledger ([orchestrator-jobs](orchestrator-jobs.md)) and the orchestrators' qu
   Transcripts are read 4 at a time (`server/agent_overview.go#overviewParallel`). A pane not read
   within 3 seconds answers `unavailable: ["transcript"]`, and the card shows that part as pending
   (`server/agent_overview.go#overviewBudget`).
+- On Herdr one pass reads every pane's session with one `agent.list`, made during that pass, not one
+  `pane.get` per pane (`server/agent.go#agentAPI.sharedSessions`,
+  `server/mux_herdr.go#herdrMux.ListAgentSessions`). A pane the list lacks, every pane when the list
+  fails, and a pane reached more than 500 ms after the list was asked for are read on their own
+  (`server/agent.go#agentCacheTTL`). A session changed by `/clear` or a resume shows on the next pass.
 - The PWA polls at the session list's refresh period from Settings (5 seconds by default) while the
   overview shows, and every 1 second while plan limits are shown and an account is still loading
   (`pwa/src/hooks/use-agent-overview.ts#OVERVIEW_POLL`, `#OVERVIEW_LOADING_POLL`, `#period`,

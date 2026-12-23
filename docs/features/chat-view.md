@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-22
 ---
 
 # Chat view
@@ -85,7 +85,10 @@ condition drops, while the session list catches up with an agent that is startin
   started without `--session`, or one whose service is not running, shows only the agent's logo
   (`server/agent_opencode.go`, `server/agent.go#agentAPI.agentError`).
 - **Herdr.** The agent and session come from Herdr's `pane.get`
-  (`server/mux_herdr.go#herdrMux.AgentSession`).
+  (`server/mux_herdr.go#herdrMux.AgentSession`), or from one `agent.list` when the overview or the
+  check for select menus looks up several panes (`server/mux_herdr.go#herdrMux.ListAgentSessions`).
+  Never from the cached snapshot: Herdr sends no event when only the session changes. The checks
+  before a write always use `pane.get` (`server/mux_herdr.go#herdrMux.AgentSessionNow`).
 - A pane with no agent session answers 404 (`server/agent.go#agentAPI.agentError`).
 
 ### Reading the conversation
