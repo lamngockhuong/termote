@@ -245,6 +245,7 @@ var texts = map[string]map[string]string{
 		"jobMerged":        "Pull requests merged",
 		"jobPRReview":      "New review on a pull request",
 		"jobDispatch":      "Termote could not start a job's agent",
+		"jobCheck":         "A job's check did not pass, or it stopped",
 		"jobOther":         "A job of the plan needs a look",
 		"scheduleMissed":   "A scheduled run did not start",
 		"scheduleSkipped":  "A scheduled run was skipped: the one before is not done",
@@ -262,6 +263,7 @@ var texts = map[string]map[string]string{
 		"jobMerged":        "Đã merge mọi pull request",
 		"jobPRReview":      "Pull request có review mới",
 		"jobDispatch":      "Termote không khởi động được agent của một việc",
+		"jobCheck":         "Một việc chưa qua kiểm tra hoặc đã dừng",
 		"jobOther":         "Một việc trong kế hoạch cần bạn xem",
 		"scheduleMissed":   "Một lượt theo lịch chưa chạy",
 		"scheduleSkipped":  "Đã bỏ qua một lượt theo lịch vì lượt trước chưa xong",
@@ -277,6 +279,7 @@ var (
 		"job_merged":          "jobMerged",
 		"job_pr_review":       "jobPRReview",
 		"job_dispatch_failed": "jobDispatch",
+		"job_check":           "jobCheck",
 	}
 	scheduleHeads = map[string]string{
 		"schedule_missed":   "scheduleMissed",

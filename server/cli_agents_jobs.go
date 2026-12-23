@@ -41,9 +41,9 @@ var (
 // printed with a refusal of that command instead of every agents command.
 const (
 	jobsUsage      = "usage: termote agents jobs [--workspace <id | name>] [--mine] [--ready] [--auto] [--all] [--json]"
-	jobAddUsage    = "usage: termote agents job add [--title <title>] [--issue <number>] [--pane <pane>] [--note <text | ->] [--priority high|normal|low] [--after <job>]... [--workspace <id | name>] [--kind claude|codex|opencode [--mode <mode>] [--worktree <branch> [--base <ref>]] [--setup full|none]] [--json]"
+	jobAddUsage    = "usage: termote agents job add [--title <title>] [--issue <number>] [--pane <pane>] [--note <text | ->] [--priority high|normal|low] [--after <job>]... [--workspace <id | name>] [--kind claude|codex|opencode [--mode <mode>] [--worktree <branch> [--base <ref>]] [--setup full|none] [--check]] [--json]"
 	jobShowUsage   = "usage: termote agents job show <id> [--json]"
-	jobSetUsage    = "usage: termote agents job set <id> [--state active|review|done|failed|abandoned] [--title <title>] [--note <text | ->] [--pane <pane>] [--pr <number>]... [--no-pr <number>]... [--priority high|normal|low] [--after <job>]... [--no-after <job>]... [--workspace <id | name> | --no-workspace] [--issue <number> | --no-issue] [--kind claude|codex|opencode [--mode <mode>] [--worktree <branch> [--base <ref>]] [--setup full|none]] [--no-run]"
+	jobSetUsage    = "usage: termote agents job set <id> [--state active|review|done|failed|abandoned] [--title <title>] [--note <text | ->] [--pane <pane>] [--pr <number>]... [--no-pr <number>]... [--priority high|normal|low] [--after <job>]... [--no-after <job>]... [--workspace <id | name> | --no-workspace] [--issue <number> | --no-issue] [--kind claude|codex|opencode [--mode <mode>] [--worktree <branch> [--base <ref>]] [--setup full|none] [--check]] [--no-run]"
 	jobCIUsage     = "usage: termote agents job ci <id> [--refresh] [--send | --send-review] [--json]"
 	jobRemoveUsage = "usage: termote agents job remove <id>"
 	jobsPruneUsage = "usage: termote agents jobs prune [--older-than <duration>] [--dry-run] [--json]"
@@ -856,7 +856,7 @@ func (c *cli) agentsJobSet(args []string) error {
 	case state == "" && pane == "" && title == "" && !hasNote && len(addPRs) == 0 && len(removePRs) == 0 &&
 		priority == "" && len(addAfter) == 0 && len(removeAfter) == 0 && ws == "" && !noWS && issue == 0 && !noIssue &&
 		!rf.given() && !rf.noRun:
-		return usageError("job set needs --state, --title, --note, --pane, --pr, --no-pr, --priority, --after, --no-after, --workspace, --no-workspace, --issue, --no-issue, --kind, --mode, --worktree, --base, --setup or --no-run\n%s", jobSetUsage)
+		return usageError("job set needs --state, --title, --note, --pane, --pr, --no-pr, --priority, --after, --no-after, --workspace, --no-workspace, --issue, --no-issue, --kind, --mode, --worktree, --base, --setup, --check or --no-run\n%s", jobSetUsage)
 	case (rf.given() || rf.noRun) && pane != "":
 		return usageError("the run of a job changes only before it has an agent; leave --pane out\n%s", jobSetUsage)
 	case ws != "" && noWS:
@@ -1359,12 +1359,12 @@ func (c *cli) waitJobs(port int, w jobWait, timeout time.Duration) error {
 
 // jobsAllIdle: the agent of every one of ids is idle with its last turn
 // read and nothing its ended turn left running in the background ("1
-// shell", whose end starts its next turn), so nothing would ever end a wait
-// on them.
+// shell", whose end starts its next turn) nor a turn the server still judges
+// (CheckPending), so nothing would ever end a wait on them.
 func jobsAllIdle(list []jobView, ids []string) bool {
 	for _, id := range ids {
 		j, ok := findJob(list, id)
-		if !ok || j.Live.Status != "idle" || j.Live.Unread || j.Live.Background != "" {
+		if !ok || j.CheckPending || j.Live.Status != "idle" || j.Live.Unread || j.Live.Background != "" {
 			return false
 		}
 	}
@@ -1436,6 +1436,9 @@ func (c *cli) jobsStill(list []jobView, ids []string, timeout time.Duration, w j
 			what = "still waits on the background work reported before (" + plainText(clipLine(l.Background, 80)) + ")"
 		case "idle":
 			what = "is idle and its last turn was read"
+			if j.CheckPending {
+				what = "ended a turn that Termote still checks"
+			}
 			if l.Background != "" {
 				what = "ended its turn and still runs in the background (" + plainText(clipLine(l.Background, 80)) + "); its next turn starts when that ends"
 			}
@@ -1490,6 +1493,10 @@ func (c *cli) jobEnds(port int, list []jobView, ids []string, mine bool) (ends m
 		switch l := j.Live; {
 		case jobFinished(j.State):
 			end = jobEndFinished
+		case j.CheckPending && j.Agent != nil && j.Live.Status != "blocked":
+			// The server judges the turn, or resumes an agent that is
+			// gone: the job moves to review, or asks, when it is anybody
+			// else's.
 		case j.Agent == nil && mine:
 			skipped = append(skipped, id)
 			continue
@@ -1571,6 +1578,9 @@ func (c *cli) jobsEnded(port int, list []jobView, ids []string, ends map[string]
 		case jobEndGone:
 			fmt.Fprintf(c.out, "Job %s (%s): its agent no longer runs in %s (%s); give the job another pane (termote agents job set %s --pane <pane>) or end it (--state abandoned)\n",
 				jid, plainText(j.Title), ref, pid, shellArg(jid))
+		}
+		if j.Run != nil && j.Run.Check && j.Check != nil && j.Check.State != "" && end != jobEndFinished {
+			fmt.Fprintf(c.out, "  Its check %s\n", checkLine(*j.Check))
 		}
 		if end == jobEndDone || end == jobEndBackground || end == jobEndDialog {
 			again = again || w.mine()

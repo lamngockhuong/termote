@@ -330,6 +330,9 @@ func treeWithoutSetup(t *jobTree) *jobTree {
 // before it closes anything: which pane is the job's, that its tab and
 // the worktree hold nothing else, and the worktree's git state.
 func (a *agentAPI) finishCheck(ctx context.Context, j job, in jobFinishInput) (finishPlan, error) {
+	if j.checking() {
+		return finishPlan{}, errJobChecking
+	}
 	snap, err := a.finishSnapshot(ctx)
 	if err != nil {
 		return finishPlan{}, err

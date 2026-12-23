@@ -136,6 +136,7 @@ export default {
   // A run's state; {kind}: Setup or Teardown, {state}: the state
   'worktree.run.setup': 'Setup',
   'worktree.run.teardown': 'Teardown',
+  'worktree.run.check': 'Check',
   'worktree.run.chip': '{kind}: {state}',
   'worktree.state.running': 'running',
   'worktree.state.ok': 'done',
@@ -168,6 +169,7 @@ export default {
   // The log of one run, as plain text
   'worktree.log.setup': 'Setup log',
   'worktree.log.teardown': 'Teardown log',
+  'worktree.log.check': 'Check log',
   'worktree.log.reading': 'Reading the log…',
   'worktree.log.empty': 'The log is empty',
   'worktree.log.failed': 'Could not read the log',

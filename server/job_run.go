@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -15,7 +16,7 @@ import (
 
 // A job's run configuration (job.Run): how the dispatcher (job_dispatch.go)
 // starts it on its own, with no orchestrator and no client open. The CLI and
-// an agent propose it (job add|set --kind --mode --worktree --base --setup);
+// an agent propose it (job add|set --kind --mode --worktree --base --setup --check);
 // only the user approves it, from a browser signed in here or on a Termote
 // this one is a machine of (canGrant), and the approval names a digest of every
 // field a start reads: the repository's main checkout (never a workspace id,
@@ -36,7 +37,12 @@ type jobRun struct {
 	Worktree *jobRunTree `json:"worktree,omitempty"`
 	// Setup: full runs the workspace's worktree setup in a worktree made
 	// for the job, none skips it.
-	Setup        string          `json:"setup,omitempty"`
+	Setup string `json:"setup,omitempty"`
+	// Check: once the agent says it is done, Termote runs the
+	// repository's check commands in the worktree and moves the job to
+	// review with their result (job_check.go). Only with a worktree, and
+	// never for a job a template makes.
+	Check        bool            `json:"check,omitempty"`
 	Approval     *jobRunApproval `json:"approval,omitempty"`
 	ApprovedFrom *jobRunSource   `json:"approvedFrom,omitempty"`
 	// LegacyPostReview and LegacyPR are only read: a pull request trigger
@@ -61,6 +67,9 @@ type jobRunApproval struct {
 	By     string    `json:"by"`
 	At     time.Time `json:"at"`
 	Digest string    `json:"digest"`
+	// CheckSum: the digest of the check commands the user saw, for a run
+	// with Check: the approval ends once they are others (checkSumHolds).
+	CheckSum string `json:"checkSum,omitempty"`
 }
 
 // jobRunSource is the approved template a server-made job came from: the
@@ -165,7 +174,7 @@ func (r *jobRun) clone() *jobRun {
 	return &c
 }
 
-// jobRunInput is a proposal: kind, mode, worktree and setup. approval and
+// jobRunInput is a proposal: kind, mode, worktree, setup and check. approval and
 // approvedFrom are named only to be refused.
 type jobRunInput struct {
 	Kind         string          `json:"kind"`
@@ -173,6 +182,7 @@ type jobRunInput struct {
 	Branch       string          `json:"branch"`
 	Base         string          `json:"base"`
 	Setup        string          `json:"setup"`
+	Check        bool            `json:"check"`
 	Approval     json.RawMessage `json:"approval"`
 	ApprovedFrom json.RawMessage `json:"approvedFrom"`
 }
@@ -191,7 +201,7 @@ func parseRunInput(raw json.RawMessage) (run *jobRun, clear bool, err error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if dec.Decode(&in) != nil {
-		return nil, false, runInvalid("run is an object: kind, mode, branch, base, setup")
+		return nil, false, runInvalid("run is an object: kind, mode, branch, base, setup, check")
 	}
 	if len(in.Approval) > 0 || len(in.ApprovedFrom) > 0 {
 		return nil, false, runInvalid("only the user approves a run, in the PWA")
@@ -221,6 +231,9 @@ func parseRunInput(raw json.RawMessage) (run *jobRun, clear bool, err error) {
 		return nil, false, runInvalid("run.branch or run.base is not a valid branch name")
 	case in.Branch != "":
 		r.Worktree = &jobRunTree{Branch: in.Branch, Base: in.Base}
+	}
+	if r.Check = in.Check; r.Check && r.Worktree == nil {
+		return nil, false, runInvalid("run.check needs run.branch: the check runs in the job's own worktree")
 	}
 	return r, false, nil
 }
@@ -280,7 +293,9 @@ func runDigest(j job) string {
 		Tree       jobRunTree `json:"tree"`
 		Setup      string     `json:"setup"`
 		PostReview string     `json:"postReview"`
-	}{1, j.Repo, issue, runPrompt(j), j.Run.Kind, j.Run.Mode, tree, j.Run.Setup, ""})
+		// Left out when off, so a digest approved before it stays the same.
+		Check bool `json:"check,omitempty"`
+	}{1, j.Repo, issue, runPrompt(j), j.Run.Kind, j.Run.Mode, tree, j.Run.Setup, "", j.Run.Check})
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
 }
@@ -332,7 +347,8 @@ func deriveJob(t runTemplate, p runParams) job {
 }
 
 // runApproved: j's run is approved as it is now. A server-made job is
-// checked against its template (derivedApproved) by the dispatcher.
+// checked against its template (derivedApproved) by the dispatcher, and a
+// run with Check against the check commands as they are now (checkSumHolds).
 func runApproved(j job) bool {
 	return j.Run != nil && j.Run.ApprovedFrom == nil && j.Run.Approval != nil && j.Run.Approval.Digest == runDigest(j)
 }
@@ -414,8 +430,11 @@ func (a *agentAPI) checkRunStartable(j job) error {
 		// at every start.
 		return errPRTriggerBypass
 	}
+	if j.Run.Check && a.setup.checkSum(j.Repo) == "" {
+		return errCheckMissing
+	}
 	p := runPrompt(j)
-	if strings.TrimSpace(p) == "" || len(p) > runPromptMax || cleanText(p) != p || shellEscape([]string{p}) {
+	if strings.TrimSpace(p) == "" || len(p) > runPromptMaxFor(j.Run) || cleanText(p) != p || shellEscape([]string{p}) {
 		return errRunPrompt
 	}
 	if !a.unattendedSupport(j.Run.Kind).start {
@@ -426,7 +445,10 @@ func (a *agentAPI) checkRunStartable(j job) error {
 
 // handleJobRun serves POST /api/mux/jobs/{id}/run/approve {updated,
 // digest} and /run/retry {updated}: the user's own say, from a signed-in
-// browser, here or on another Termote that forwards it (canGrant).
+// browser, here or on another Termote that forwards it (canGrant). The
+// approval of a run with Check names the check commands too: shown lists
+// "check" and checkSum is the digest of those the page showed, so a client
+// that does not know them (another Termote's older page) approves none.
 func (a *agentAPI) handleJobRun(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) || !requireWriteRole(w, r) {
 		return
@@ -438,6 +460,9 @@ func (a *agentAPI) handleJobRun(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Updated string `json:"updated"`
 		Digest  string `json:"digest"`
+		// Shown, CheckSum: see above; a run without Check names neither.
+		Shown    []string `json:"shown"`
+		CheckSum string   `json:"checkSum"`
 	}
 	if !decodeJobBodyOnly(w, r, &in) {
 		return
@@ -472,6 +497,14 @@ func (a *agentAPI) handleJobRun(w http.ResponseWriter, r *http.Request) {
 			writeJobError(w, err)
 			return
 		}
+		if cur.Run.Check && (!slices.Contains(in.Shown, "check") || in.CheckSum == "") {
+			writeJobError(w, errClientTooOld)
+			return
+		}
+		if cur.Run.Check && in.CheckSum != a.setup.checkSum(cur.Repo) {
+			writeJobError(w, errRunChanged)
+			return
+		}
 	}
 	j, err := a.jobs.update(id, in.Updated, func(j *job) error {
 		if j.Run == nil {
@@ -487,6 +520,9 @@ func (a *agentAPI) handleJobRun(w http.ResponseWriter, r *http.Request) {
 				return errRunChanged
 			}
 			j.Run.Approval = &jobRunApproval{By: by, At: a.jobs.now().UTC(), Digest: digest}
+			if j.Run.Check {
+				j.Run.Approval.CheckSum = in.CheckSum
+			}
 			a.jobs.addEvent(j, "run", "approved")
 		case "retry":
 			if j.Dispatch == nil || !j.Dispatch.Failed {
@@ -535,6 +571,13 @@ type runView struct {
 	Preamble    string `json:"preamble"`
 	PreambleV   int    `json:"preambleV"`
 	PreambleVia string `json:"preambleVia"`
+	// CheckCommands, CheckTimeout, CheckSum: the repository's check
+	// commands now: what the approval of a run with Check names. Given
+	// for a run still to do in a worktree of its own too, which may turn
+	// Check on; absent when the repository has none.
+	CheckCommands []string `json:"checkCommands,omitempty"`
+	CheckTimeout  int      `json:"checkTimeout,omitempty"`
+	CheckSum      string   `json:"checkSum,omitempty"`
 }
 
 func (a *agentAPI) runViewOf(j job) *runView {
@@ -552,10 +595,12 @@ func (a *agentAPI) runViewOf(j job) *runView {
 	if err := a.checkRunStartable(j); errors.As(err, &ce) {
 		v.Blocked = ce.code
 	}
-	if j.Run.ApprovedFrom != nil {
-		v.Approved = derivedApproved(a.runSources, j)
-	} else {
-		v.Approved = runApproved(j)
+	if j.Run.Check || j.State == "todo" && j.Run.Worktree != nil && j.Run.ApprovedFrom == nil {
+		if _, e, ok := a.setup.checkSetup(j.Repo); ok {
+			v.CheckCommands, v.CheckSum = slices.Clone(e.Check), e.checkSum()
+			v.CheckTimeout = int(e.checkTimeout() / time.Minute)
+		}
 	}
+	v.Approved = a.dispatchApproved(j)
 	return v
 }

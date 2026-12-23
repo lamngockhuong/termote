@@ -17,11 +17,12 @@ import { runRunning } from '../utils/worktree-setup'
 import { Button } from './ui/button'
 import { IconMotion } from './ui/icon-motion'
 
-export type SetupRunKind = 'setup' | 'teardown'
+export type SetupRunKind = 'setup' | 'teardown' | 'check'
 
 const KIND_WORDS: Record<SetupRunKind, MessageKey> = {
   setup: 'worktree.run.setup',
   teardown: 'worktree.run.teardown',
+  check: 'worktree.run.check',
 }
 
 const STATE_WORDS: Record<SetupRunState, MessageKey> = {

@@ -659,11 +659,13 @@ func TestPushJobCI(t *testing.T) {
 	w.notifyJobMerged("j2")
 	w.notifyJobPRReview("j3")
 	w.notifyJobDispatchFailed("j4")
+	w.notifyJobCheck("j5")
 	w.deliverEvent(context.Background(), <-w.queue)
 	w.deliverEvent(context.Background(), <-w.queue)
 	w.deliverEvent(context.Background(), <-w.queue)
 	w.deliverEvent(context.Background(), <-w.queue)
-	if f.count() != 4 || !strings.HasSuffix(f.sent[3], `{"kind":"job_dispatch_failed","jobId":"j4"}`) || !strings.HasSuffix(f.sent[0], `{"kind":"job_ci_failed","jobId":"j1"}`) ||
+	w.deliverEvent(context.Background(), <-w.queue)
+	if f.count() != 5 || !strings.HasSuffix(f.sent[4], `{"kind":"job_check","jobId":"j5"}`) || !strings.HasSuffix(f.sent[3], `{"kind":"job_dispatch_failed","jobId":"j4"}`) || !strings.HasSuffix(f.sent[0], `{"kind":"job_ci_failed","jobId":"j1"}`) ||
 		!strings.HasSuffix(f.sent[1], `{"kind":"job_merged","jobId":"j2"}`) ||
 		!strings.HasSuffix(f.sent[2], `{"kind":"job_pr_review","jobId":"j3"}`) {
 		t.Errorf("sent %v", f.sent)
@@ -671,7 +673,7 @@ func TestPushJobCI(t *testing.T) {
 	// A schedule's push names its kind only, never the schedule
 	w.notifySchedule(scheduleMissedKind, "s1")
 	w.deliverEvent(context.Background(), <-w.queue)
-	if f.count() != 5 || !strings.HasSuffix(f.sent[4], `{"kind":"schedule_missed"}`) {
+	if f.count() != 6 || !strings.HasSuffix(f.sent[5], `{"kind":"schedule_missed"}`) {
 		t.Errorf("sent %v", f.sent)
 	}
 }

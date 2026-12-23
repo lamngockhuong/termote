@@ -260,6 +260,11 @@ func (a *agentAPI) jobsWorking(snap Snapshot, list []job) int {
 		if j.Agent == nil || jobFinished(j.State) {
 			continue
 		}
+		if j.checking() {
+			// Its check commands use the machine as an agent does.
+			n++
+			continue
+		}
 		live := a.jobLiveIn(snap, j)
 		if live.Status != "working" && live.Status != "background" {
 			continue

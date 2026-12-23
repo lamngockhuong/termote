@@ -7,12 +7,19 @@ import {
 } from '../hooks/use-mux-api'
 import { useSetupRun } from '../hooks/use-worktree-setup'
 import { useT } from '../i18n/i18n-context'
+import type { MessageKey } from '../i18n/messages/en'
 import { serverErrorText } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { runRunning } from '../utils/worktree-setup'
 import { Button } from './ui/button'
 import { Sheet } from './ui/sheet'
 import { SetupRunChip, type SetupRunKind } from './worktree-setup-status'
+
+const LOG_TITLES: Record<SetupRunKind, MessageKey> = {
+  setup: 'worktree.log.setup',
+  teardown: 'worktree.log.teardown',
+  check: 'worktree.log.check',
+}
 
 interface Props {
   run: SetupRunRef
@@ -22,7 +29,7 @@ interface Props {
   onClose: () => void
 }
 
-// The log of one setup or teardown run, as plain text in a scrolling <pre>:
+// The log of one setup, teardown or check run, as plain text in a scrolling <pre>:
 // never rendered as HTML. While the run goes on its state is read again and
 // Reload reads the log again; it is read once more when the run ends.
 export function WorktreeSetupLogSheet({ run, kind, name, onClose }: Props) {
@@ -63,13 +70,7 @@ export function WorktreeSetupLogSheet({ run, kind, name, onClose }: Props) {
     void read()
   }, [read, running])
   return (
-    <Sheet
-      isOpen
-      onClose={onClose}
-      title={t(
-        kind === 'setup' ? 'worktree.log.setup' : 'worktree.log.teardown',
-      )}
-    >
+    <Sheet isOpen onClose={onClose} title={t(LOG_TITLES[kind])}>
       <div className="flex min-h-0 flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <span className="min-w-0 break-all font-term text-[12px] text-fg-muted">

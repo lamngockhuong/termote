@@ -207,8 +207,8 @@ absolute path), `setup`, `teardown` and `check` (one command each, on one line w
 spaces, run one after another in the worktree
 by `/bin/sh -c`, or Windows PowerShell; the first failure stops the rest), `setupTimeout` (1-60
 minutes, default 10), `teardownTimeout` (1-30, default 5) and `checkTimeout` (1-60, default 20). A
-proposal that leaves `check` out keeps the one there; `"check":[]` removes it. Check commands should not
-change files git tracks. Commands get `WORKTREE_BRANCH`,
+proposal that leaves `check` out keeps the one there; `"check":[]` removes it. Check commands must not
+change files git tracks: a run that does never passes. Commands get `WORKTREE_BRANCH`,
 `WORKTREE_PATH`, `WORKTREE_NAME`, `WORKTREE_SLUG`, `REPO_PATH`, `REPO_NAME` and `WORKTREE_PORT`, and
 no `TERMOTE_*` or `GIT_*` variable; write setup commands that can run twice and teardown commands that
 can run on a worktree already half torn down. `propose` checks the setup first and exits 1 with
@@ -247,7 +247,7 @@ termote agents job add --title 'Docs' --priority high --after <job> --workspace 
 termote agents job set <id> --priority low --no-after <job>   # also --after <job>, --workspace <id> or --no-workspace
 termote agents job add --issue 42 --workspace <id>   # a job made from issue 42 of the workspace's repository (--title optional)
 termote agents job set <id> --issue 43         # or --no-issue; only before the job starts
-termote agents job set <id> --kind claude --mode plan --worktree fix-docs --base main   # propose how Termote may start it on its own (--setup none, --no-run)
+termote agents job set <id> --kind claude --mode plan --worktree fix-docs --base main   # propose how Termote may start it on its own (--setup none, --no-run; --check: Termote runs the repository's check commands once the agent is done, needs --worktree)
 termote agents jobs --auto                     # the jobs with a run: Termote starts them once the user approved each one in the PWA
 termote agents automation off                  # only when the user asks: Termote takes no more jobs to start on its own here (a start under way goes on); they turn it on again in the PWA
 termote agents schedule list --json            # the schedules: a job on a cron expression, its next and last run, a missed one

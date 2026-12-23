@@ -185,6 +185,9 @@ func TestComposeWithoutSnapshot(t *testing.T) {
 	if n, _ := f.compose(context.Background(), dead, feedEvent{Kind: "job_pr_review", JobID: "aaaaaaaaaaaaaaaa"}); n.Body != "A job of the plan needs a look" {
 		t.Fatalf("%+v", n)
 	}
+	if n, _ := f.compose(context.Background(), dead, feedEvent{Kind: "job_check", JobID: "aaaaaaaaaaaaaaaa"}); n.Title != "A job's check did not pass, or it stopped" {
+		t.Fatalf("%+v", n)
+	}
 	if n, _ := f.compose(context.Background(), dead, feedEvent{Kind: "job_dispatch_failed", JobID: "aaaaaaaaaaaaaaaa"}); n.Title != "Termote could not start a job's agent" ||
 		n.Body != "A job of the plan needs a look" {
 		t.Fatalf("%+v", n)

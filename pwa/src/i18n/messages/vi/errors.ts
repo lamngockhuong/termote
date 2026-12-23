@@ -309,6 +309,8 @@ export default {
   'errors.setup_running':
     'Lệnh thiết lập, dọn dẹp hoặc kiểm tra vẫn đang chạy trong worktree này',
   'errors.check_missing': 'Repo không còn lệnh kiểm tra, hoặc lệnh đã thay đổi',
+  'errors.job_checking':
+    'Termote đang chạy kiểm tra cho việc này, hãy chờ xong',
   'errors.client_too_old':
     'Trang này cũ hơn server nên không hiện hết các lệnh sẽ được duyệt. Hãy tải lại trang hoặc cập nhật Termote trên máy này',
   'errors.shell_busy': 'Shell của tab đang bận',

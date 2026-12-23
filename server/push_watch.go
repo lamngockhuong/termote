@@ -48,7 +48,8 @@ type pushEvent struct {
 	// JobID: the job of kind "job_review" (its agent's work is ready for
 	// the user to look at), "job_ci_failed", "job_merged",
 	// "job_pr_review" (a pull request of the job has a new review) or
-	// "job_dispatch_failed" (Termote gave up starting its agent); the
+	// "job_dispatch_failed" (Termote gave up starting its agent) or
+	// "job_check" (its check did not pass, or it waits for the user); the
 	// service worker reads its title itself.
 	JobID string `json:"jobId,omitempty"`
 	// ScheduleID: the schedule of kind "schedule_missed" (a run did not
@@ -227,6 +228,16 @@ func (w *pushWatcher) notifyJobDispatchFailed(id string) {
 		return
 	}
 	w.enqueue(pushEvent{Kind: "job_dispatch_failed", JobID: id})
+}
+
+// notifyJobCheck queues the push saying job id needs the user: its check
+// did not pass or stopped, its approval ended or it stands still. Its id
+// only, never why.
+func (w *pushWatcher) notifyJobCheck(id string) {
+	if !w.active() {
+		return
+	}
+	w.enqueue(pushEvent{Kind: "job_check", JobID: id})
 }
 
 // notifySchedule queues the push of a schedule's kind (scheduleRunner):

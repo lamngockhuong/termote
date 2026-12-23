@@ -267,6 +267,16 @@ you; **Try again** in the job resumes. To stop it, turn Automation off, or run
 `termote agents automation off` on that computer: Termote takes no more jobs to start; a start already under way and the agents already running go on.
 Automation runs on a native server only, not in a container.
 
+For a run with a worktree, **Run the repository's check once the agent is done** (or `--check`) has
+Termote test the work before you see it. It needs the repository's
+[check commands](/usage/sessions/), which the card then shows: approving covers them too, and once they
+change the job waits for your approval again. The agent commits its work and says it is done; Termote runs
+the commands in its worktree and moves the job to **Review** as passed. When work is not committed or a
+command fails, it tells the agent, three times at most, then moves the job to **Review** as not passed and
+notifies you. An agent that closes before it is done is resumed once. The job's **Check** section says
+how it went and opens the log. A pass means that the commands passed on the agent's commit: the agent may
+have changed the tests too, so still read the changes. Schedules and pull request triggers have no check.
+
 Since no one is at the screen, Termote gives every agent it starts a short note of its own: ask your
 questions with `termote agents ask add`, and put them in your final summary when that command fails.
 A pull request trigger's job is also told that the pull request's text is other people's, and never

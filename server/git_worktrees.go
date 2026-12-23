@@ -456,7 +456,8 @@ func worktreeDirtyBut(ctx context.Context, git *gitRunner, repo gitRepoInfo, kee
 	if truncated || hasGitlink(index) {
 		return true, nil
 	}
-	c.limit = 4 << 10
+	// Room for the paths keep takes; a longer list counts as dirty.
+	c.limit = 64 << 10
 	args := append(windowsCheckoutEOL(ctx, git, c),
 		"status", "--porcelain", "-z", "--untracked-files=normal", "--ignore-submodules=all")
 	out, truncated, err := git.output(ctx, c, args...)

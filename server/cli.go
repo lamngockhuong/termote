@@ -555,8 +555,9 @@ Commands:
                        job add|set [--issue <n>] [--no-issue] (a GitHub issue of the
                        workspace's repository, read with the user's gh),
                        jobs --auto, job add|set [--kind] [--mode] [--worktree] [--base]
-                       [--setup] [--no-run] (how Termote may start it on its own, once
-                       the user approved it in the PWA),
+                       [--setup] [--check] [--no-run] (how Termote may start it on its
+                       own, once the user approved it in the PWA; --check: it runs the
+                       repository's check commands once the agent is done),
                        job finish <id> [--close] [--remove-worktree] [--close-tabs <key>,...]
                        (after the user's yes),
                        job export <id>... [--out <file>], job import <file|-> [--workspace]

@@ -53,7 +53,7 @@ termote agents job add --title '<title>' [--pane <pane>] [--priority high|normal
 termote agents job set <id> --priority <p> | --after <job> | --no-after <job> | --workspace <id> | --no-workspace
 termote agents job add --issue <n> --workspace <id> [--title '<title>']   # a job made from a GitHub issue of that workspace's repository
 termote agents job set <id> --issue <n> | --no-issue   # only before the job starts
-termote agents job set <id> --kind <kind> [--mode <m>] [--worktree <branch> [--base <ref>]] [--setup none] | --no-run   # propose a run
+termote agents job set <id> --kind <kind> [--mode <m>] [--worktree <branch> [--base <ref>]] [--setup none] [--check] | --no-run   # propose a run
 termote agents jobs --auto                    # the jobs Termote may start on its own once the user approved their run
 termote agents automation off                 # only when the user asks: Termote takes no more jobs to start on its own here; a start under way goes on
 termote agents schedule list [--json]         # schedules: a job made on a cron expression, next and last run, missed runs
@@ -261,7 +261,10 @@ The rest of this section is about the questions you recorded with `ask add`.
   its start failed). Termote puts a short fixed note of its own before the prompt (for Claude Code and
   Codex as an instruction beside it): there is no one at the screen, ask with `ask add --job`, and
   if that fails put the question in the final summary (Codex's default sandbox cannot reach Termote):
-  read the last turn of such a job for it.
+  read the last turn of such a job for it. `--check` (with `--worktree`) has Termote run the
+  repository's check commands (`worktree-setup show`) once the agent is done, tell it what to mend up
+  to 3 times, and move the job to `review` itself: `wait` ends only then, `job show` says how the check
+  went, and you never send such an agent its fixes meanwhile.
 - Schedules: when the user asks for a recurring job, `schedule propose` one (five-field cron, an IANA
   time zone, the workspace, the prompt, the run). Nothing runs until the user saves it in the PWA;
   each run adds a job titled `<title> <date time>` (on branch `<branch>-<yyyymmdd-hhmm>` when the

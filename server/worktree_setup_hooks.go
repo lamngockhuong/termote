@@ -89,6 +89,22 @@ func (s *worktreeSetup) symlinks(main string) []string {
 	return nil
 }
 
+// copies are the files the setup of the repository whose main checkout is
+// main copies into a new worktree.
+func (s *worktreeSetup) copies(main string) []string {
+	if s == nil || s.store == nil {
+		return nil
+	}
+	key, err := worktreeSetupKey(main)
+	if err != nil {
+		return nil
+	}
+	if e, _ := s.store.get(key); e != nil {
+		return e.Copy
+	}
+	return nil
+}
+
 // startSetup copies and links into the worktree at wt (before it returns:
 // the caller holds the worktree slot) and starts the setup commands in the
 // background. nil without a setup for the repository.
@@ -149,13 +165,14 @@ func (s *worktreeSetup) checkSum(main string) string {
 // checkout is main in its worktree at wt, in the background, only while they
 // are still the ones of sum (the digest the user approved): nothing is
 // copied or linked. errCheckMissing when they are not, or there are none;
-// errSetupRunning while another run of the worktree goes on.
-func (s *worktreeSetup) startCheck(main, wt, branch, sum string) (setupRunMeta, error) {
+// errSetupRunning while another run of the worktree goes on. The run gets
+// id, which its caller recorded first (newSetupRunID).
+func (s *worktreeSetup) startCheck(id, main, wt, branch, sum string) (setupRunMeta, error) {
 	repo, e, ok := s.checkSetup(main)
 	if !ok || e.checkSum() != sum {
 		return setupRunMeta{}, errCheckMissing
 	}
-	return s.runs.start(setupRunSpec{Kind: "check", Worktree: wt, Branch: branch, Main: repo.Main,
+	return s.runs.start(setupRunSpec{ID: id, Kind: "check", Worktree: wt, Branch: branch, Main: repo.Main,
 		Commands: e.Check, Timeout: e.checkTimeout()})
 }
 

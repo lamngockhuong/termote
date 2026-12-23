@@ -800,7 +800,7 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	agent.recentGroups = recent != nil
 	// The same deny list: a group never starts in a denied dir, and none is
 	// suggested.
-	registerGroupRoutes(mux, m, files.deny, recent)
+	registerGroupRoutes(mux, m, files.deny, recent, agent.closingGroup)
 	registerRecentGroupRoutes(mux, recent, files.deny, allowed)
 	registerPaneLayoutRoutes(mux, m, files.deny)
 	registerReorderRoutes(mux, m)
@@ -1020,8 +1020,15 @@ func runServer(ctx context.Context, cfg serveConfig, m Mux, ln net.Listener) err
 		agent.settings.setNotify(w.notifySettings)
 		agent.setupProposals.setNotify(w.notifyWorktreeSetup)
 		if agent.jobs != nil {
-			agent.jobs.setOnReview(w.notifyJobReview)
+			agent.jobs.setOnReview(func(id string) {
+				if j, ok := agent.jobs.job(id); ok && j.Check != nil && (j.Check.State == checkFailed || j.Check.State == checkStopped) {
+					w.notifyJobCheck(id)
+					return
+				}
+				w.notifyJobReview(id)
+			})
 		}
+		agent.checkNeedsUser = w.notifyJobCheck
 		agent.dispatchFailed = w.notifyJobDispatchFailed
 		agent.scheduleRun.notify = w.notifySchedule
 		if agent.ci != nil {

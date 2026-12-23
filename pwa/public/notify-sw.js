@@ -142,6 +142,7 @@
       jobMerged: 'Pull requests merged',
       jobPRReview: 'New review on a pull request',
       jobDispatchFailed: "Termote could not start a job's agent",
+      jobCheck: "A job's check did not pass, or it stopped",
       jobOther: 'A job of the plan needs a look',
       scheduleMissed: 'A scheduled run did not start',
       scheduleSkipped: 'A scheduled run was skipped: the one before is not done',
@@ -160,6 +161,7 @@
       jobMerged: 'Đã merge mọi pull request',
       jobPRReview: 'Pull request có review mới',
       jobDispatchFailed: 'Termote không khởi động được agent của một việc',
+      jobCheck: 'Một việc chưa qua kiểm tra hoặc đã dừng',
       jobOther: 'Một việc trong kế hoạch cần bạn xem',
       scheduleMissed: 'Một lượt theo lịch chưa chạy',
       scheduleSkipped: 'Đã bỏ qua một lượt theo lịch vì lượt trước chưa xong',
@@ -428,9 +430,10 @@
   }
 
   // {"kind":"job_review"|"job_ci_failed"|"job_merged"|"job_pr_review"|
-  // "job_dispatch_failed", "jobId":...}: a job of the plan moved to review,
-  // its pull requests' checks failed anew, every one of them merged, one got
-  // a new review, or Termote gave up starting its agent.
+  // "job_dispatch_failed"|"job_check", "jobId":...}: a job of the plan moved
+  // to review, its pull requests' checks failed anew, every one of them
+  // merged, one got a new review, Termote gave up starting its agent, or its
+  // check did not pass or stopped.
   // The kind and the job's id (16 hex digits, as the server makes them), or
   // null.
   const JOB_KINDS = [
@@ -439,6 +442,7 @@
     'job_merged',
     'job_pr_review',
     'job_dispatch_failed',
+    'job_check',
   ]
   function jobPush(data) {
     try {
@@ -533,7 +537,9 @@
               ? text.jobPRReview
               : job.kind === 'job_dispatch_failed'
                 ? text.jobDispatchFailed
-                : text.jobReview
+                : job.kind === 'job_check'
+                  ? text.jobCheck
+                  : text.jobReview
       await self.registration.showNotification(head, {
         body:
           title || (job.kind === 'job_review' ? text.jobFallback : text.jobOther),

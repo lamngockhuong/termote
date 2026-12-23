@@ -275,6 +275,7 @@ func TestWebhookEventsWants(t *testing.T) {
 		{pushEvent{Kind: "done"}, true},
 		{pushEvent{Kind: "job_merged", JobID: "j"}, true},
 		{pushEvent{Kind: "job_review", JobID: "j"}, false},
+		{pushEvent{Kind: "job_check", JobID: "j"}, false},
 		{pushEvent{Kind: "settings"}, false},
 		{pushEvent{Kind: "worktree-setup"}, false},
 		{pushEvent{Kind: "job_dispatch_failed", JobID: "j"}, false},
@@ -290,6 +291,10 @@ func TestWebhookEventsWants(t *testing.T) {
 	if !(webhookEvents{JobDispatchFailed: true}).wants(pushEvent{Kind: "job_dispatch_failed", JobID: "j"}) ||
 		!(webhookEvents{JobDispatchFailed: true}).any() || !defaultWebhookEvents.JobDispatchFailed {
 		t.Error("job_dispatch_failed is not sent with its switch on")
+	}
+	// A job whose check did not pass waits for the user as a review does.
+	if !(webhookEvents{JobReview: true}).wants(pushEvent{Kind: "job_check", JobID: "j"}) {
+		t.Error("job_check is not sent with the reviews")
 	}
 	on := webhookEvents{ScheduleMissed: true}
 	if !on.wants(pushEvent{Kind: scheduleMissedKind, ScheduleID: "s"}) || !on.any() || !defaultWebhookEvents.ScheduleMissed ||

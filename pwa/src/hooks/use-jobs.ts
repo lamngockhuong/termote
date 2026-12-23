@@ -21,6 +21,7 @@ import {
   type JobCIAction,
   type JobField,
   type JobOrderChange,
+  type JobRunChange,
   type JobState,
   jobCI,
   jobRunAction,
@@ -517,6 +518,7 @@ export function changeJob(
     note?: string
     state?: JobState
     pane?: string
+    run?: JobRunChange
   },
 ): Promise<Job> {
   return write(() =>
@@ -573,13 +575,38 @@ export function revokeJobGrant(job: Job, grantId: string): Promise<Job> {
   return write(() => saved(revokeGrant(job.id, grantId)))
 }
 
+// Turns the check of job's run on or off, the rest of the run as it is; the
+// run then waits for a new approval. Throws RequestError.
+export function setJobCheck(job: Job, check: boolean): Promise<Job> {
+  const run = job.run
+  return changeJob(job, {
+    run: {
+      kind: run?.kind ?? '',
+      ...(run?.mode ? { mode: run.mode } : {}),
+      ...(run?.worktree
+        ? {
+            branch: run.worktree.branch,
+            ...(run.worktree.base ? { base: run.worktree.base } : {}),
+          }
+        : {}),
+      ...(run?.setup ? { setup: run.setup } : {}),
+      ...(check ? { check } : {}),
+    },
+  })
+}
+
 // Approves job's run as the user read it, or has Termote try its start
 // again after it gave up. Throws RequestError.
 // A call without an answer may have gone through: the jobs are read again.
 export async function runJob(job: Job, op: 'approve' | 'retry'): Promise<Job> {
+  const digest = job.runView?.digest ?? ''
   try {
     return await write(() =>
-      saved(jobRunAction(job.id, op, job.updated, job.runView?.digest ?? '')),
+      saved(
+        job.run?.check
+          ? jobRunAction(job.id, op, job.updated, digest, job.runView?.checkSum)
+          : jobRunAction(job.id, op, job.updated, digest),
+      ),
     )
   } catch (err) {
     if (unanswered(err)) await reloadJobs()

@@ -1195,6 +1195,7 @@ describe('notify-sw.js job reviews', () => {
         ['job_merged', t('dialogs.notify.jobMerged')],
         ['job_pr_review', t('dialogs.notify.jobPRReview')],
         ['job_dispatch_failed', t('dialogs.notify.jobDispatchFailed')],
+        ['job_check', t('dialogs.notify.jobCheck')],
       ]) {
         stubFetch({
           [JOBS_URL]: { body: { jobs: [{ id: ID, title: 'Fix' }] } },

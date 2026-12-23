@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"strconv"
 )
 
 // runFlags are job add's and job set's flags that propose a job's run
@@ -12,7 +13,10 @@ import (
 // the user approved it in the PWA. job set starts from the run the job has.
 type runFlags struct {
 	kind, mode, branch, base, setup string
+	check                           bool
 	noRun                           bool
+	// checkSet: --check was given, on or off
+	checkSet bool
 }
 
 func (f *runFlags) register(fs *flag.FlagSet, set bool) {
@@ -21,13 +25,18 @@ func (f *runFlags) register(fs *flag.FlagSet, set bool) {
 	fs.StringVar(&f.branch, "worktree", "", "")
 	fs.StringVar(&f.base, "base", "", "")
 	fs.StringVar(&f.setup, "setup", "", "")
+	fs.BoolFunc("check", "", func(v string) error {
+		on, err := strconv.ParseBool(v)
+		f.check, f.checkSet = on, err == nil
+		return err
+	})
 	if set {
 		fs.BoolVar(&f.noRun, "no-run", false, "")
 	}
 }
 
 func (f *runFlags) given() bool {
-	return f.kind != "" || f.mode != "" || f.branch != "" || f.base != "" || f.setup != ""
+	return f.kind != "" || f.mode != "" || f.branch != "" || f.base != "" || f.setup != "" || f.checkSet
 }
 
 // body is the request's run: nil when no flag names one, prev (the job's
@@ -35,7 +44,7 @@ func (f *runFlags) given() bool {
 func (f *runFlags) body(prev *jobRun) (any, bool, error) {
 	if f.noRun {
 		if f.given() {
-			return nil, false, usageError("--no-run goes without --kind, --mode, --worktree, --base and --setup")
+			return nil, false, usageError("--no-run goes without --kind, --mode, --worktree, --base, --setup and --check")
 		}
 		return nil, true, nil
 	}
@@ -43,6 +52,7 @@ func (f *runFlags) body(prev *jobRun) (any, bool, error) {
 		return nil, false, nil
 	}
 	run := map[string]any{}
+	check := f.check
 	kind, mode, setup, branch, base := f.kind, f.mode, f.setup, f.branch, f.base
 	if prev != nil {
 		kind = cmp.Or(kind, prev.Kind)
@@ -50,6 +60,9 @@ func (f *runFlags) body(prev *jobRun) (any, bool, error) {
 			mode = cmp.Or(mode, prev.Mode)
 		}
 		setup = cmp.Or(setup, prev.Setup)
+		if !f.checkSet {
+			check = prev.Check
+		}
 		if prev.Worktree != nil && branch == "" {
 			branch = prev.Worktree.Branch
 			base = cmp.Or(base, prev.Worktree.Base)
@@ -60,12 +73,18 @@ func (f *runFlags) body(prev *jobRun) (any, bool, error) {
 		return nil, false, usageError("--kind claude|codex|opencode names the agent Termote starts for the job")
 	case base != "" && branch == "":
 		return nil, false, usageError("--base needs --worktree <branch>")
+	case check && branch == "":
+		return nil, false, usageError("--check needs --worktree <branch>: the check runs in the job's own worktree")
 	}
 	run["kind"] = kind
 	for k, v := range map[string]string{"mode": mode, "setup": setup, "branch": branch, "base": base} {
 		if v != "" {
 			run[k] = v
 		}
+	}
+	if check {
+		// Left out when off: a server from before it refuses the name.
+		run["check"] = true
 	}
 	return run, false, nil
 }
@@ -83,6 +102,9 @@ func printRun(w io.Writer, j jobView) {
 			line += " from " + plainText(r.Worktree.Base)
 		}
 		line += ", setup " + plainText(cmp.Or(r.Setup, runSetupFull))
+	}
+	if r.Check {
+		line += ", checked once done"
 	}
 	state := "waits for the user's approval in the PWA"
 	if v := j.RunView; v != nil {
@@ -106,6 +128,25 @@ func printRun(w io.Writer, j jobView) {
 			fmt.Fprintln(w, "  Its prompt is sent once its agent is at rest")
 		}
 	}
+	if r.Check && j.Check != nil {
+		fmt.Fprintf(w, "Check: %s\n", checkLine(*j.Check))
+	}
+}
+
+// checkLine is how c goes, in a few words.
+func checkLine(c jobCheck) string {
+	switch c.State {
+	case checkRunning:
+		return "running at " + plainText(shortSHA(c.Head))
+	case checkPassed:
+		return "passed at " + plainText(shortSHA(c.Head))
+	case checkFailed, checkStopped:
+		return plainText(c.State) + " (" + plainText(c.Error) + ")"
+	}
+	if c.Error != "" {
+		return fmt.Sprintf("did not pass (%s); %d of %d messages sent to the agent", plainText(c.Error), c.Rounds, checkRoundsMost)
+	}
+	return "waits for the agent to be done"
 }
 
 // autoJob: a job Termote starts on its own (a run) or started.

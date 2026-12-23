@@ -2012,7 +2012,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   refusal.
 - **Job dispatcher** (`server/job_run.go`, `server/job_dispatch.go`, `server/job_dispatch_gate.go`,
   `POST /api/mux/jobs/{id}/run/approve|retry`, `GET`/`PUT /api/mux/dispatch`, the `run` field of the job
-  routes, `termote agents job add|set --kind --mode --worktree --base --setup --no-run`, `jobs --auto`):
+  routes, `termote agents job add|set --kind --mode --worktree --base --setup --check --no-run`, `jobs --auto`):
   Termote starts the agent of a job whose run the user approved, with no orchestrator and no client open.
   Only a native server with the job ledger runs it (`serve.go`; never in a container), and it does nothing
   until the user turns it on (`dispatch.json` in the jobs dir, written with `writeStateFile`, off by default).
@@ -2039,7 +2039,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     runs; a backend that can start the kind unattended, `run_unsupported`) and the digest the client read against the job inside the ledger's write (409
     `run_changed`, so a change made meanwhile is never approved unseen). The digest (`runDigest`)
     covers the repository's main checkout, the issue, the prompt as typed (with the issue's
-    sentence), kind, mode, worktree and setup; any change leaves the job unapproved. A
+    sentence), kind, mode, worktree, setup and check; any change leaves the job unapproved. A
     job made by the server from an approved template carries `approvedFrom` and is approved only while
     `deriveJob` gives it back unchanged (its title and `runDigest`; not its workspace, which a schedule
     takes per run from its repository, held in the digest) and the template's own approval holds
@@ -2110,7 +2110,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     to the text needs a new version), with only the job's id filled in (16 hex characters) and, for a job
     a pull request trigger made (`createdBy` `pr:`), a sentence that the pull request's text is other
     people's and never to approve or merge it. It is no part of the approval: `runDigest` covers only
-    the run's prompt, so a new version never unapproves a job; the PWA shows it read only, folded, with
+    the run's prompt, so a new version never unapproves a job; a run with
+    `check` gets one more sentence (how the agent says it is done), for which only its prompt leaves room
+    (`runPromptMaxFor`); the PWA shows it read only, folded, with
     its version and how it goes. Claude Code takes it with `--append-system-prompt`, Codex with `-c
     developer_instructions=<TOML basic string>` (`systemFileText`), both read by the start's line from a
     0600 file of the server through the same shell substitution as a start prompt (`promptSubstitution`;
@@ -2146,7 +2148,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     a row the job is failed for the dispatcher until the user retries (`run/retry`), with a push
     (`job_dispatch_failed`, sent to the alert webhook too under its own switch, the job id and title
     only) and audit `job_dispatch_failed`.
-  - **Resume.** A job whose agent is gone while an answer to one of its asks waits to be typed is
+  - **Resume.** A job whose agent is gone while an answer to one of its asks waits to be typed, or once
+    before a checked job was done, is
     resumed only when that agent is the one the dispatcher bound (`dispatch.agentKey`, written by the
     server only) and of the run's kind: an agent bound by `start --job` or `job set --pane` never runs
     with the approved mode. It is resumed in a new tab of its worktree's workspace (of the job's
@@ -2156,6 +2159,50 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     Where the kind or backend cannot resume (`unattendedSupport`), the job goes back to `todo` with a
     note (`job_back_to_todo`), never resumed elsewhere; it keeps its worktree, so it is not dispatched
     again (`run_bound`) until the user decides.
+  - **Checks** (`server/job_check.go`, `server/job_check_git.go`; a run's `check`, only with a worktree, refused
+    for a schedule or trigger, `run_invalid`). Once the agent says it is done, the server runs the
+    repository's check commands (Worktree setup in mux.md) in the job's worktree.
+    - _The commands approved, or none._ An approval of such a run names them: `shown` holds `check` and
+      `checkSum` is the digest of those the page showed (else 409 `client_too_old`, so a page or another
+      Termote that does not show them approves nothing; another digest is `run_changed`). It is kept in
+      the approval and compared with the commands as they are before a start, before a run, inside
+      `startCheck` with the entry it then runs, and before a pass is written (`checkSumHolds`). Commands
+      changed: a job to do loses its approval, one at work goes to review as `unapproved`; both are told.
+      `runDigest` covers the switch, left out when off so older approvals hold. The approval card shows
+      every command whole, control and hidden characters marked, and warns that they run with the
+      user's rights on code the agent wrote, outside the agent's sandbox and permission mode.
+    - _Only the server writes the result_ (`job.check`, `dispatch.tree`; no request sets either). A
+      request that changes the job's state, prompt or agent drops it (`dropCheck`) and stops a run going
+      on (by its id, `stopRun`; one that starts just then is stopped by its own start); the turn judged stays
+      judged, and a change from the CLI keeps what was spent (messages, runs, the resume). Another worktree is refused (`run_bound`). A pass needs the mark on
+      the last line of the agent's newest message, HEAD the same commit before and after the run, a
+      descendant of the commit the start recorded and not that commit, on the branch the run names, and a
+      clean tree of the job's own repository, never a clone's (`checkTree`: `gitRunner`, no hook or filter;
+      the setup's links and unchanged copies and what earlier runs left are not counted; a submodule is
+      refused; a file the index hides from status, `hiddenChanges`, is a change). After the run the tracked
+      files are still the commit's (`trackedChanged`: commands that rewrite one pass nothing) and the agent
+      still rests on the turn judged (`turnMoved`), else that run counts for nothing. The mark is the agent's word: it
+      starts the check and passes nothing.
+    - _Nothing of the output leaves the log._ The three messages to the agent are fixed English text with
+      the job's id and a number (`checkNudgeText`), typed as an answer to an ask is (`lockPane`, the
+      session and rest read again, `typingLock`, never over a draft), at most 3; a push, the alert webhook
+      and the audit carry the job, a code, the run's id and the commit. The log is the setup's, for a full
+      client only. A lost agent is not
+      resumed once the 3 are spent, nor while its session runs in another pane (`session_live`), and a turn
+      the user stopped in the terminal is never told to go on. A message whose record failed is looked for in the transcript before it is typed again.
+    - _Off is off._ No run, message or resume starts while Automation is off (a run takes `whileOn` as a
+      lease does); one going on ends. One run at a time on the server; a job being checked counts as
+      working at the gate. A run no process holds any more is taken back, with Automation off
+      too, and run again, 5 times at most. A lost agent is
+      resumed once, through the lease of Resume below.
+    - _Accepted gaps._ The commands run what the agent wrote, tests included, with the user's rights,
+      nobody watching and none of the agent's sandbox, permission mode or deny rules: for a run in a mode
+      that holds the agent back, the check is a way around it, which the card says. The agent can weaken a
+      test to pass, and a file git ignores (`.git/info/exclude` too) may make a pass that its commit alone
+      would not. A server killed outright leaves its commands going, with no timeout, beside the next run. A command that moves a
+      process into a session of its own (`setsid`) escapes the stop and the timeout.
+    - Audits `job_check_started`, `job_check_done` (state, code, run, head, round), `job_check_nudged`,
+      `job_check_nudge_failed`, `job_check_stalled`, `job_run_unapproved` (`TestJobCheck*`).
   - **Accepted gaps.** An approved agent runs with the user's rights, so its mode is what the user
     approved, the digest binds what is typed and how it starts, not what the agent then does.
 - **Schedules** (`server/cron_expr.go`, `server/schedule_store.go`, `server/schedule_runner.go`,

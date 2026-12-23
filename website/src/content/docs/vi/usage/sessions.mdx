@@ -649,7 +649,8 @@ thiết lập đó:
   trạng thái của nó hiện trên thẻ việc.
 - **Lệnh kiểm tra**, ví dụ `pnpm test`, chạy trong worktree của một [việc](/vi/usage/orchestrator/) bạn đã bật
   kiểm tra, khi agent của việc đó báo đã làm xong. Mọi lệnh phải có mã thoát 0. Các worktree khác không chạy
-  những lệnh này. Chúng chạy đúng những gì agent vừa viết, kể cả test, với quyền của bạn và không có ai theo dõi.
+  những lệnh này. Chúng chạy đúng những gì agent vừa viết, kể cả test, với quyền của bạn, không có ai theo dõi
+  và nằm ngoài sandbox cùng chế độ quyền của agent. Lệnh sửa file git đang theo dõi (`lint --fix`) thì không bao giờ đạt.
 - **Thời gian chờ**: mặc định cả khối lệnh thiết lập có 10 phút (tối đa 60), lệnh dọn dẹp có 5 phút (tối đa
   30), lệnh kiểm tra có 20 phút (tối đa 60). Quá thời hạn, mọi tiến trình mà các lệnh đã mở đều bị dừng.
 

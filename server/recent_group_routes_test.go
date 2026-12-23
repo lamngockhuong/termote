@@ -364,7 +364,7 @@ func TestRecentGroupCaps(t *testing.T) {
 func TestRecentGroupRoutesBesideGroupRoutes(t *testing.T) {
 	mux := http.NewServeMux()
 	f := &fakeMux{}
-	registerGroupRoutes(mux, f, nil, nil)
+	registerGroupRoutes(mux, f, nil, nil, nil)
 	registerReorderRoutes(mux, f)
 	registerRecentGroupRoutes(mux, nil, nil, hostAllowlist{})
 	defer func() {

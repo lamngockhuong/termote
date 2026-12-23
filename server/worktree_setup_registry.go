@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -68,6 +69,8 @@ type setupRunRef struct {
 // teardown) runs before start returns and says how many items it refused;
 // then the commands run in the background.
 type setupRunSpec struct {
+	// ID: the run's id, made by the caller (newSetupRunID); "" makes one.
+	ID       string
 	Kind     string
 	Worktree string
 	Branch   string
@@ -211,7 +214,7 @@ func (s *worktreeSetupRuns) start(spec setupRunSpec) (setupRunMeta, error) {
 		s.mu.Unlock()
 		return setupRunMeta{}, errSetupRunning
 	}
-	id := newSetupRunID()
+	id := cmp.Or(spec.ID, newSetupRunID())
 	ctx, cancel := context.WithCancel(context.Background())
 	r := &setupRun{key: key, cancel: cancel, done: make(chan struct{}),
 		meta: setupRunMeta{RunID: id, Kind: spec.Kind, Worktree: spec.Worktree, Branch: spec.Branch, State: setupRunning,
@@ -349,6 +352,18 @@ func (s *worktreeSetupRuns) stopKind(path string, kinds ...string) {
 	case <-r.done:
 	case <-time.After(setupStopWait):
 		log.Printf("worktree setup: run %s still going after %s", runID, setupStopWait)
+	}
+}
+
+// stopRun cancels run id, if it still goes on, wherever its worktree is now.
+func (s *worktreeSetupRuns) stopRun(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, r := range s.active {
+		if r.meta.RunID == id {
+			r.cancel()
+			return
+		}
 	}
 }
 

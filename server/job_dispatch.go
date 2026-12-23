@@ -105,6 +105,20 @@ type jobDispatch struct {
 	// job last. Only that agent is ever resumed: one bound by anyone else
 	// (start --job, job set --pane) never runs with the approved mode.
 	AgentKey string `json:"agentKey,omitempty"`
+	// PromptAt: when the prompt was typed (as recorded), nil before.
+	PromptAt *time.Time `json:"promptAt,omitempty"`
+	// Tree: the worktree the start made for a run with Check, as it was
+	// then: what the check runs in, whatever the job's worktree says now.
+	Tree *dispatchTree `json:"tree,omitempty"`
+}
+
+// dispatchTree is a worktree the dispatcher made: its folder, its branch,
+// the commit it started at and the base it was made from.
+type dispatchTree struct {
+	Dir    string `json:"dir"`
+	Branch string `json:"branch"`
+	Start  string `json:"start"`
+	Base   string `json:"base,omitempty"`
 }
 
 // jobLease is a start under way.
@@ -115,6 +129,9 @@ type jobLease struct {
 	Step      string    `json:"step"`
 	// Resume: the start resumes the job's agent's session.
 	Resume bool `json:"resume,omitempty"`
+	// Lost: that resume is the one a checked job gets when its agent is
+	// gone before it was done (job_check.go).
+	Lost bool `json:"lost,omitempty"`
 	// System: the start handed the agent the preamble as its system
 	// instructions.
 	System bool `json:"system,omitempty"`
@@ -122,6 +139,11 @@ type jobLease struct {
 	Tree      string `json:"tree,omitempty"`
 	TreeGroup string `json:"treeGroup,omitempty"`
 	TreeMade  bool   `json:"treeMade,omitempty"`
+	// Branch, Base, Start: that worktree's branch, the base it was made
+	// from and, for a run with Check, the commit it started at.
+	Branch string `json:"branch,omitempty"`
+	Base   string `json:"base,omitempty"`
+	Start  string `json:"start,omitempty"`
 	// Tab, Pane: the tab it opened and its pane; Dir: the folder that pane
 	// opened in. A pane or workspace id alone names nothing for sure later:
 	// tmux numbers them again from 0 once its server starts again.
@@ -181,11 +203,32 @@ func leaseGroup(snap Snapshot, l jobLease) (Group, bool) {
 	return g, true
 }
 
+// jobTree is the job's worktree as l made it, nil for a start without one.
+// run stands in for a lease an older Termote wrote.
+func (l jobLease) jobTree(run *jobRun) *jobTree {
+	if l.Tree == "" {
+		return nil
+	}
+	t := &jobTree{Branch: l.Branch, Base: l.Base, Dir: l.Tree, GroupID: l.TreeGroup, Made: l.TreeMade}
+	if t.Branch == "" && run != nil && run.Worktree != nil {
+		t.Branch, t.Base = run.Worktree.Branch, run.Worktree.Base
+	}
+	return t
+}
+
 func (d *jobDispatch) clone() *jobDispatch {
 	if d == nil {
 		return nil
 	}
 	c := *d
+	if d.PromptAt != nil {
+		t := *d.PromptAt
+		c.PromptAt = &t
+	}
+	if d.Tree != nil {
+		t := *d.Tree
+		c.Tree = &t
+	}
 	if d.Lease != nil {
 		l := *d.Lease
 		c.Lease = &l
@@ -235,6 +278,8 @@ type dispatcher struct {
 	// after that check waits for the line rather than slip between them.
 	typingMu sync.Mutex
 	typing   map[string]*typingEntry
+
+	checks jobChecks
 }
 
 // typingEntry is one job's typing lock and how many hold or wait for it:
@@ -391,10 +436,13 @@ func (a *agentAPI) dispatchRound(ctx context.Context) {
 	}
 	a.settleLeases(ctx, snap, list)
 	a.sendDispatchPrompts(ctx, snap)
+	a.endCheckApprovals()
+	a.settleLostChecks(ctx)
 	s := a.dispatch.cfg.get()
 	if !s.Enabled {
 		return
 	}
+	a.checkRound(ctx, snap, s)
 	a.dispatch.mu.Lock()
 	spaced := time.Since(a.dispatch.last) >= dispatchSpacing
 	a.dispatch.mu.Unlock()
@@ -430,7 +478,7 @@ func (a *agentAPI) dispatchApproved(j job) bool {
 	if j.Run.ApprovedFrom != nil {
 		return derivedApproved(a.runSources, j)
 	}
-	return runApproved(j)
+	return runApproved(j) && a.checkSumHolds(j)
 }
 
 // nextDispatch is the job to start or resume next: a job whose agent is
@@ -475,12 +523,17 @@ func (a *agentAPI) needsResume(f jobFile, snap Snapshot, j job) bool {
 	if j.Dispatch == nil || j.Dispatch.AgentKey == "" || j.Dispatch.AgentKey != j.Agent.Key || j.Agent.Kind != j.Run.Kind {
 		return false
 	}
-	if !slices.ContainsFunc(f.Asks, func(q ask) bool {
-		return q.Job == j.ID && q.Machine == "" && q.undelivered() && q.Delivery == deliveryPending
-	}) {
+	if !askPending(f.Asks, j.ID) && !a.checkResumes(j) {
 		return false
 	}
 	return a.jobLiveIn(snap, j).Status == "gone"
+}
+
+// askPending: an answer about job id waits to be typed into its agent.
+func askPending(asks []ask, id string) bool {
+	return slices.ContainsFunc(asks, func(q ask) bool {
+		return q.Job == id && q.Machine == "" && q.undelivered() && q.Delivery == deliveryPending
+	})
 }
 
 // dispatchGroup is the open workspace j starts in: its own while it shows
@@ -535,6 +588,11 @@ func (s *jobStore) takeLease(id, digest string, l jobLease) (job, error) {
 			j.Dispatch = &jobDispatch{}
 		}
 		j.Dispatch.Lease = &l
+		if l.Lost {
+			// Spent with the lease: a server that dies in the middle of
+			// it never gives the agent a second one.
+			j.check().Resumes++
+		}
 		j.Updated = s.stamp(j.Updated)
 		out = j.clone()
 		return nil
@@ -617,9 +675,16 @@ func (s *jobStore) bindDispatched(id string, ag jobAgent, tree *jobTree, resume 
 		}
 		d := j.Dispatch
 		system := d.Lease != nil && d.Lease.System
+		if l := d.Lease; l.Start != "" {
+			d.Tree = &dispatchTree{Dir: l.Tree, Branch: l.Branch, Start: l.Start, Base: l.Base}
+		}
+		if d.Lease.Lost {
+			j.check().goOn(s.now())
+		}
 		d.Lease, d.Fails, d.Error = nil, 0, ""
 		d.Prompt, d.PromptTries = !resume, 0
 		if !resume {
+			d.PromptAt = nil
 			d.Preamble = ""
 			if system {
 				d.Preamble = preambleSystem
@@ -970,10 +1035,20 @@ func (a *agentAPI) dispatchWorktree(ctx context.Context, j job, g Group, base st
 			err = rerr
 		}
 	}
+	start := ""
+	if made && err == nil && j.Run.Check {
+		// What the agent is to add its commits to: without it nothing
+		// would tell work done from none, so the start fails.
+		start, err = a.treeHead(wctx, wt.Path)
+	}
 	cancel()
+	var tree *jobTree
 	if made {
-		a.jobs.stepLease(j.ID, self, func(l *jobLease) {
-			l.Step, l.Tree, l.TreeGroup, l.TreeMade, l.Dir = leaseWorktree, wt.Path, id, true, wt.Path
+		l := jobLease{Tree: wt.Path, TreeGroup: id, TreeMade: true, Branch: branch, Base: base, Start: start}
+		tree = l.jobTree(j.Run)
+		a.jobs.stepLease(j.ID, self, func(cur *jobLease) {
+			cur.Step, cur.Dir = leaseWorktree, wt.Path
+			cur.Tree, cur.TreeGroup, cur.TreeMade, cur.Branch, cur.Base, cur.Start = l.Tree, l.TreeGroup, true, branch, base, start
 		})
 	}
 	if err == nil && jobDirTooWide(wt.Path, a.home) {
@@ -1010,8 +1085,7 @@ func (a *agentAPI) dispatchWorktree(ctx context.Context, j job, g Group, base st
 		return nil, snapPane{}, err
 	}
 	a.jobs.stepLease(j.ID, self, func(l *jobLease) { l.Pane = p.pane.ID })
-	tree := &jobTree{Branch: branch, Base: base, Dir: wt.Path, GroupID: id, Made: true,
-		Setup: a.setup.latestRef(wt.Path, "setup")}
+	tree.Setup = a.setup.latestRef(wt.Path, "setup")
 	return tree, p, nil
 }
 
@@ -1047,6 +1121,7 @@ func (a *agentAPI) failDispatch(ctx context.Context, id, code string) {
 		// A failure is logged; the branch is the job's own.
 		_ = a.untrackTriggerBranch(ctx, j, j.Run.Worktree.Branch)
 	}
+	lost := j.Dispatch.Lease.Lost
 	switch a.undoLease(ctx, *j.Dispatch.Lease) {
 	case undoAgent:
 		a.holdLease(id, false)
@@ -1064,6 +1139,14 @@ func (a *agentAPI) failDispatch(ctx context.Context, id, code string) {
 		return
 	}
 	auditf("job_dispatch_failed", "job", id, "code", code, "final", failed)
+	if lost {
+		// A checked job's agent is resumed once: it could not be.
+		if code != unapprovedCode {
+			code = checkAgentGone
+		}
+		a.stopCheck(id, code)
+		return
+	}
 	// The user closed the dialog themselves, or ended the job's approval:
 	// nothing to tell them.
 	if failed && code != dialogClosed && code != unapprovedCode && a.dispatchFailed != nil {
@@ -1213,11 +1296,16 @@ func (a *agentAPI) settleLeases(ctx context.Context, snap Snapshot, list []job) 
 // leaveLease ends job id's lease without touching its pane (an agent the
 // lease cannot vouch for runs there): a failed start.
 func (a *agentAPI) leaveLease(id, code string) {
+	j, _ := a.jobs.job(id)
 	failed, err := a.jobs.failLease(id, code)
 	if err != nil {
 		return
 	}
 	auditf("job_dispatch_failed", "job", id, "code", code, "final", failed, "left", true)
+	if j.leasing() && j.Dispatch.Lease.Lost {
+		a.stopCheck(id, checkAgentGone)
+		return
+	}
 	if failed && a.dispatchFailed != nil {
 		a.dispatchFailed(id)
 	}
@@ -1226,14 +1314,8 @@ func (a *agentAPI) leaveLease(id, code string) {
 // bindLeaseAgent binds ag, the agent lease l launched, to job id.
 func (a *agentAPI) bindLeaseAgent(id string, l jobLease, ag jobAgent) bool {
 	var tree *jobTree
-	if l.Tree != "" {
-		if j, ok := a.jobs.job(id); ok {
-			branch, base := "", ""
-			if j.Run != nil && j.Run.Worktree != nil {
-				branch, base = j.Run.Worktree.Branch, j.Run.Worktree.Base
-			}
-			tree = &jobTree{Branch: branch, Base: base, Dir: l.Tree, GroupID: l.TreeGroup, Made: l.TreeMade}
-		}
+	if j, ok := a.jobs.job(id); ok {
+		tree = l.jobTree(j.Run)
 	}
 	moved, err := a.jobs.bindDispatched(id, ag, tree, l.Resume)
 	if err != nil {
@@ -1349,7 +1431,8 @@ func (a *agentAPI) promptDone(id string, sent bool, code, via string) {
 		d := j.Dispatch
 		switch {
 		case sent:
-			d.Prompt, d.PromptTries, d.Error = false, 0, ""
+			at := a.jobs.now().UTC()
+			d.Prompt, d.PromptTries, d.Error, d.PromptAt = false, 0, "", &at
 			if via != "" {
 				d.Preamble = via
 			}
@@ -1389,13 +1472,22 @@ func (a *agentAPI) resumeJob(ctx context.Context, j job) {
 		return
 	}
 	defer a.dispatch.done(j.ID)
+	if _, live := a.liveSessions(ctx)[j.Agent.Kind+"\x00"+j.Agent.Session]; live && j.Run.Check {
+		// The user resumed it by hand: never two agents on one session.
+		a.stopCheck(j.ID, checkSessionLive)
+		return
+	}
 	tm, canTask := a.m.(taskMux)
 	if !a.unattendedSupport(j.Run.Kind).resume || !canTask {
+		if j.Run.Check {
+			a.stopCheck(j.ID, checkAgentGone)
+			return
+		}
 		a.jobBackToTodo(j.ID, "resume_unsupported")
 		return
 	}
 	self := askSelfClaim()
-	l := jobLease{At: a.jobs.now().UTC(), PID: self.PID, ProcStart: self.ProcStart, Step: leaseTaken, Resume: true}
+	l := jobLease{At: a.jobs.now().UTC(), PID: self.PID, ProcStart: self.ProcStart, Step: leaseTaken, Resume: true, Lost: a.checkResumes(j)}
 	if err := a.dispatch.whileOn(func() error { _, err := a.jobs.takeLease(j.ID, runDigest(j), l); return err }); err != nil {
 		return
 	}

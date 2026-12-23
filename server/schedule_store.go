@@ -443,6 +443,9 @@ func checkScheduleInput(in scheduleInput) (checkedSchedule, error) {
 	if run == nil {
 		return c, invalidSchedule("a schedule needs a run: the agent it starts")
 	}
+	if run.Check {
+		return c, errRunCheckTemplate
+	}
 	if run.Worktree != nil && !validBranchName(run.Worktree.Branch+"-"+scheduleBranchTime) {
 		return c, invalidSchedule("the branch is too long once a run's time is added")
 	}

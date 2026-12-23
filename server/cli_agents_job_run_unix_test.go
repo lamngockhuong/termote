@@ -66,6 +66,90 @@ func TestAgentsJobRunFlags(t *testing.T) {
 	}
 }
 
+func TestAgentsJobCheckFlag(t *testing.T) {
+	tc, _, _ := jobsCLI(t)
+	stubUnattended(t, true)
+	j := addJob(t, tc, "--title", "A", "--kind", "claude", "--worktree", "feat/a", "--check")
+	if j.Run == nil || !j.Run.Check {
+		t.Fatalf("run %+v", j.Run)
+	}
+	run := func(args ...string) *jobRun {
+		t.Helper()
+		if err := tc.dispatch("agents", append([]string{"job", "set", j.ID}, args...)); err != nil {
+			t.Fatalf("%q: %v", args, err)
+		}
+		return jobsOf(t, tc)[0].Run
+	}
+	// Kept by a set that does not name it.
+	if r := run("--setup", "none"); !r.Check {
+		t.Error("the check went with another change")
+	}
+	if show := jobLine(t, tc, "job", "show", j.ID); !strings.Contains(show, "setup none, checked once done (") {
+		t.Errorf("show:\n%s", show)
+	}
+	if r := run("--check=false"); r.Check || r.Worktree == nil {
+		t.Errorf("off: %+v", r)
+	}
+	for _, args := range [][]string{
+		{"job", "add", "--title", "C", "--kind", "claude", "--check"},
+		{"job", "add", "--title", "C", "--kind", "claude", "--worktree", "x", "--check=maybe"},
+		{"job", "set", j.ID, "--no-run", "--check"},
+	} {
+		if err := tc.dispatch("agents", args); err == nil {
+			t.Errorf("%q: accepted", args)
+		}
+	}
+}
+
+// A turn the server still judges ends no wait, whatever its agent shows,
+// but a dialog does, and so does the job's end.
+func TestWaitOnACheckedJob(t *testing.T) {
+	tc, _, _ := jobsCLI(t)
+	v := func(state, live string, pending bool) []jobView {
+		return []jobView{{job: job{ID: "a", State: state, Agent: &jobAgent{Kind: "claude", PaneID: "%1"}, Run: &jobRun{Kind: "claude", Check: true}},
+			Live: jobLive{Status: live, Unread: live == "idle", PaneID: "%1"}, CheckPending: pending}}
+	}
+	for _, c := range []struct {
+		state, live string
+		pending     bool
+		want        jobEnd
+	}{
+		{"active", "idle", true, jobEndNone},
+		{"active", "gone", true, jobEndNone},
+		{"active", "blocked", true, jobEndDialog},
+		{"active", "idle", false, jobEndDone},
+		{"review", "idle", false, jobEndDone},
+		{"done", "idle", false, jobEndFinished},
+	} {
+		list := v(c.state, c.live, c.pending)
+		ends, _, _, _ := tc.jobEnds(0, list, []string{"a"}, false)
+		if ends["a"] != c.want {
+			t.Errorf("%s, %s, pending %t: %v, want %v", c.state, c.live, c.pending, ends["a"], c.want)
+		}
+	}
+	list := v("active", "idle", true)
+	list[0].Live.Unread = false
+	if jobsAllIdle(list, []string{"a"}) {
+		t.Error("nothing to wait for while the server checks")
+	}
+}
+
+func TestCheckLine(t *testing.T) {
+	head := strings.Repeat("ab", 20)
+	for want, c := range map[string]jobCheck{
+		"running at abababababab":        {State: checkRunning, Head: head},
+		"passed at abababababab":         {State: checkPassed, Head: head},
+		"failed (check_failed)":          {State: checkFailed, Error: checkErrFailed},
+		"stopped (agent_gone)":           {State: checkStopped, Error: checkAgentGone},
+		"waits for the agent to be done": {},
+		"did not pass (not_committed); 2 of 3 messages sent to the agent": {Error: checkErrCommit, Rounds: 2},
+	} {
+		if got := checkLine(c); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+}
+
 func TestPrintRun(t *testing.T) {
 	var b strings.Builder
 	printRun(&b, jobView{})

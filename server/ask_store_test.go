@@ -354,7 +354,7 @@ func TestAskStoreRepin(t *testing.T) {
 		t.Errorf("repinned to another kind %+v", got.Agent)
 	}
 	// A file of a newer version is read, never written
-	os.WriteFile(filepath.Join(dir, jobsFile), []byte(`{"v":4,"jobs":[]}`), 0o600)
+	os.WriteFile(filepath.Join(dir, jobsFile), []byte(`{"v":5,"jobs":[]}`), 0o600)
 	if err := s.repinAsks(askKey, q.Agent); !errors.Is(err, errJobsNewer) {
 		t.Errorf("newer: %v", err)
 	}

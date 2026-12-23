@@ -95,6 +95,9 @@ type jobView struct {
 	// approval names and what keeps Termote from starting it (job_run.go);
 	// the prompt it sends is IssueLine, a blank line and Prompt.
 	RunView *runView `json:"runView,omitempty"`
+	// CheckPending: the server judges the turns of the job's agent now
+	// (job_check.go): a turn that ended is not yet anybody else's to read.
+	CheckPending bool `json:"checkPending,omitempty"`
 	// Owners: the panes here that started and made the job (job_owner.go),
 	// resolved from the snapshot; a view-only client never reads them.
 	Owners []jobOwner `json:"owners,omitempty"`
@@ -304,6 +307,9 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 		if !socket && cli {
 			auditf("machine_job", "job", id, "action", "remove", "via", cliAuditBy(r))
 		}
+		if gone.checking() {
+			a.stopCheckRun(gone.Check.RunID)
+		}
 		// The grants of an unfinished job end with it.
 		auth, _ := authFrom(r.Context())
 		_, via := auditWho(r)
@@ -381,11 +387,16 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 	}
 	// The grants this change ends, by reason, logged once it is written.
 	var ended map[string][]string
+	stopCheck := ""
 	j, err := a.jobs.updateWith(id, in.Updated, func(list []job, j *job) error {
 		ended = map[string][]string{}
 		before := j.Workspace
 		orig := j.clone()
 		defer func() { a.anchorJob(j, before, snap, repos) }()
+		if otherTree(*j, tree) {
+			// The check runs in the worktree the start made, no other.
+			return errRunBound
+		}
 		// Termote starting its agent gives it one: no other is bound, and
 		// nothing it starts from changes under it.
 		if j.leasing() {
@@ -436,12 +447,14 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 		if jobFinished(j.State) {
 			ended["job_finished"] = revokeGrants(j, a.jobs.now())
 		}
+		stopCheck = j.dropCheck(orig, socket || originCLI(r))
 		return nil
 	})
 	if err != nil {
 		writeJobError(w, err)
 		return
 	}
+	a.stopCheckRun(stopCheck)
 	auth, _ := authFrom(r.Context())
 	_, via := auditWho(r)
 	for _, reason := range []string{"agent_changed", "job_finished"} {
@@ -1228,6 +1241,12 @@ func (a *agentAPI) jobViewOf(f jobFile, j job, live jobLive) jobView {
 		v.IssueLine = issueLine(*j.Issue)
 	}
 	v.RunView = a.runViewOf(j)
+	v.CheckPending = a.checkPending(f, j) && !(live.Status == "idle" && live.Background == "" && j.checkSettled(live.LastTS))
+	if v.Check != nil {
+		// The server's own bookkeeping.
+		v.Check = v.Check.clone()
+		v.Check.Made, v.Check.PID, v.Check.ProcStart = nil, 0, ""
+	}
 	return v
 }
 

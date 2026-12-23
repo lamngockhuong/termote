@@ -660,7 +660,8 @@ from the PWA or from `termote agents start --worktree`, on every backend:
   worktree; its state shows on the job's card.
 - **Check commands**, such as `pnpm test`, run in the worktree of a [job](/usage/orchestrator/) you turned
   the check on for, once its agent says it is done. All must exit 0. They run in no other worktree. They run
-  what the agent just wrote, tests included, with your rights and nobody watching.
+  what the agent just wrote, tests included, with your rights and nobody watching, outside the
+  agent's sandbox and permission mode. A command that changes a file git tracks (`lint --fix`) never passes.
 - **Timeouts**: the setup commands get 10 minutes together by default (up to 60), the teardown 5 (up
   to 30), the check 20 (up to 60). Past that, every process they started is ended.
 

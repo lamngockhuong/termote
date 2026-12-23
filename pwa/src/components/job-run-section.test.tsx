@@ -1,10 +1,14 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockRun } = vi.hoisted(() => ({ mockRun: vi.fn() }))
+const { mockRun, mockCheck } = vi.hoisted(() => ({
+  mockRun: vi.fn(),
+  mockCheck: vi.fn(),
+}))
 vi.mock('../hooks/use-jobs', async (orig) => ({
   ...(await orig<typeof import('../hooks/use-jobs')>()),
   runJob: (...a: unknown[]) => mockRun(...a),
+  setJobCheck: (...a: unknown[]) => mockCheck(...a),
 }))
 
 import {
@@ -114,6 +118,53 @@ describe('JobRunSection', () => {
     expect(
       screen.getByText("Termote's note to the agent (version 0)"),
     ).toBeInTheDocument()
+  })
+
+  it('shows the check commands an approval covers, and turns the check on or off', async () => {
+    mockCheck.mockReset().mockResolvedValue(job())
+    const run = { kind: 'claude', worktree: { branch: 'feat/x' } }
+    const runView = {
+      approved: false,
+      digest: 'd1',
+      checkCommands: ['pnpm test\u202e', 'make lint'],
+      checkTimeout: 15,
+      checkSum: 's1',
+    }
+    const off = job({ run, runView })
+    const { rerender } = render(
+      <JobRunSection job={off} canApprove canChange />,
+    )
+    const toggle = () =>
+      screen.queryByRole('switch', { name: /Run the repository's check/ })
+    expect(toggle()).not.toBeChecked()
+    expect(screen.queryByTestId('job-run-check')).toBeNull()
+    await act(async () => fireEvent.click(toggle() as HTMLElement))
+    expect(mockCheck).toHaveBeenCalledWith(off, true)
+
+    const on = job({ run: { ...run, check: true }, runView })
+    rerender(<JobRunSection job={on} canApprove canChange />)
+    expect(toggle()).toBeChecked()
+    expect(screen.getByTestId('job-run-check').textContent).toBe(
+      'pnpm test⟨U+202E⟩\nmake lint\n',
+    )
+    expect(screen.getByText(/for 15 min at most/)).toBeInTheDocument()
+    expect(screen.getByText(/with nobody watching/)).toBeInTheDocument()
+    mockCheck.mockRejectedValueOnce(new Error('offline'))
+    await act(async () => fireEvent.click(toggle() as HTMLElement))
+    expect(mockCheck).toHaveBeenLastCalledWith(on, false)
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+
+    // No commands, or a job that cannot be changed here: no switch
+    rerender(
+      <JobRunSection
+        job={job({ run, runView: { approved: false } })}
+        canApprove
+        canChange
+      />,
+    )
+    expect(toggle()).toBeNull()
+    rerender(<JobRunSection job={off} canApprove />)
+    expect(toggle()).toBeNull()
   })
 
   it('shows nothing without a run', () => {

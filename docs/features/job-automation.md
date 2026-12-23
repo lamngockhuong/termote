@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Lam Ngoc Khuong
 approver: Lam Ngoc Khuong
 created: 2026-12-18
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # Job automation
@@ -18,26 +18,27 @@ itself is in [orchestrator-jobs.md](orchestrator-jobs.md), questions about a job
 
 ## Where it is reached
 
-| Entry point                                                                        | Who                       | Note                                                                                                                 |
-| ---------------------------------------------------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `termote agents job add\|set --kind --mode --worktree --base --setup [--no-run]`   | Orchestrator agent, user  | Proposes a run (`server/cli_agents_job_run.go#runFlags`)                                                             |
-| `termote agents jobs --auto`                                                       | Same                      | Only the jobs with a run (`server/cli_agents_jobs.go#jobsUsage`)                                                     |
-| The job's detail in the Plan tab, section "Run on its own"                         | User, a signed-in browser | Approve, try again (`pwa/src/components/job-run-section.tsx`)                                                        |
-| Settings → Automation                                                              | User, a signed-in browser | On/off and the gate's thresholds (`pwa/src/components/dispatch-settings-section.tsx`)                                |
-| `termote agents automation off` (`POST /api/mux/dispatch/off`)                     | The CLI on that computer  | Turns Automation off; no command turns it on (`server/cli_agents_automation.go`)                                     |
-| `POST /api/mux/jobs/{id}/run/approve\|retry`, `GET`/`PUT /api/mux/dispatch`        | The PWA                   | `server/job_routes.go#agentAPI.registerJobRoutes`                                                                    |
-| `termote agents schedule list [--json]`, `schedule propose <json\|->`              | Orchestrator agent, user  | Reads schedules, proposes one (`server/cli_agents_schedule.go#cli.agentsScheduleList`, `#cli.agentsSchedulePropose`) |
-| The overview's Plan, section Schedules                                             | User, full client         | Create, change, turn on/off, run or skip a missed run, apply a proposal                                              |
-| `/api/mux/schedules*`, `/api/mux/schedule-preview`, `/api/mux/schedule-proposals*` | The PWA, the CLI          | `server/schedule_routes.go#agentAPI.registerScheduleRoutes`                                                          |
-| The overview's Plan, section Pull request triggers                                 | User, full client         | Create, change, turn on/off, remove; the pull requests that got a job                                                |
-| `/api/mux/pr-triggers*`                                                            | The PWA                   | `server/pr_trigger_routes.go#agentAPI.registerPRTriggerRoutes`                                                       |
+| Entry point                                                                              | Who                       | Note                                                                                                                 |
+| ---------------------------------------------------------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `termote agents job add\|set --kind --mode --worktree --base --setup --check [--no-run]` | Orchestrator agent, user  | Proposes a run (`server/cli_agents_job_run.go#runFlags`)                                                             |
+| `termote agents jobs --auto`                                                             | Same                      | Only the jobs with a run (`server/cli_agents_jobs.go#jobsUsage`)                                                     |
+| The job's detail in the Plan tab, section "Run on its own"                               | User, a signed-in browser | Approve, try again (`pwa/src/components/job-run-section.tsx`)                                                        |
+| Settings → Automation                                                                    | User, a signed-in browser | On/off and the gate's thresholds (`pwa/src/components/dispatch-settings-section.tsx`)                                |
+| `termote agents automation off` (`POST /api/mux/dispatch/off`)                           | The CLI on that computer  | Turns Automation off; no command turns it on (`server/cli_agents_automation.go`)                                     |
+| `POST /api/mux/jobs/{id}/run/approve\|retry`, `GET`/`PUT /api/mux/dispatch`              | The PWA                   | `server/job_routes.go#agentAPI.registerJobRoutes`                                                                    |
+| `termote agents schedule list [--json]`, `schedule propose <json\|->`                    | Orchestrator agent, user  | Reads schedules, proposes one (`server/cli_agents_schedule.go#cli.agentsScheduleList`, `#cli.agentsSchedulePropose`) |
+| The overview's Plan, section Schedules                                                   | User, full client         | Create, change, turn on/off, run or skip a missed run, apply a proposal                                              |
+| `/api/mux/schedules*`, `/api/mux/schedule-preview`, `/api/mux/schedule-proposals*`       | The PWA, the CLI          | `server/schedule_routes.go#agentAPI.registerScheduleRoutes`                                                          |
+| The overview's Plan, section Pull request triggers                                       | User, full client         | Create, change, turn on/off, remove; the pull requests that got a job                                                |
+| `/api/mux/pr-triggers*`                                                                  | The PWA                   | `server/pr_trigger_routes.go#agentAPI.registerPRTriggerRoutes`                                                       |
 
 ## Behaviour
 
 ### Proposing a run
 
 A run names the agent's kind, its permission mode (empty is the kind's default), the worktree to
-make (a branch and its base) and whether the workspace's worktree setup runs in it
+make (a branch and its base), whether the workspace's worktree setup runs in it, and whether the
+repository's check commands run once the agent is done (only with a worktree)
 (`server/job_run.go#jobRun`). Anyone with the write role proposes or clears one, only while the job
 waits for its first agent (`server/job_run.go#applyRunInput`); a request never carries an approval
 (`server/job_run.go#jobRunInput`). The CLI merges the flags with the job's current run, and changing
@@ -139,6 +140,45 @@ bound itself, of the run's kind (`server/job_dispatch.go#agentAPI.needsResume`,
 `#agentAPI.resumeJob`, `#agentAPI.resumeSteps`). Where the kind or the backend cannot resume, the
 job goes back to To do with a note and keeps its worktree, so it is not started again until the user
 decides (`server/job_dispatch.go#agentAPI.jobBackToTodo`).
+
+### Checking the work
+
+A run with `check` has Termote judge the agent's work before the user sees it
+(`server/job_check.go#agentAPI.checkRound`). The commands are the repository's own, kept beside its
+[worktree setup](worktrees.md); the switch and the commands are in the job's "Run on its own", and an
+approval names the commands the page showed (`checkSum`): once they change, a job still to do loses its
+approval and the user is told (`server/job_check.go#agentAPI.endCheckApprovals`).
+
+The preamble then asks the agent to commit its work and end its last message with the line
+`TERMOTE-JOB: done`, or `TERMOTE-JOB: stopped` when it cannot go further
+(`server/job_preamble.go#unattendedCheckText`). The mark counts only as the last line of the agent's
+newest message (`server/job_check.go#transcriptMark`), and only once the agent was at rest, with nothing
+in the background, in two rounds in a row. Termote then reads the worktree
+(`server/job_check_git.go#agentAPI.checkTree`): on the branch the job started, with a commit since then,
+and with nothing uncommitted but what the setup put there and what earlier checks left. The commands run
+there, one check at a time on the server, and the job moves to review as passed when all exit 0, the
+commit is still the same and its tracked files are as committed (`server/job_check.go#agentAPI.runCheck`).
+When the agent went on meanwhile, that run counts for nothing and its next turn is judged.
+
+Otherwise Termote types one of three fixed messages to the agent: it did not say whether it is done, its
+work is not committed, or the commands did not pass (`server/job_check.go#checkNudgeText`). No output of
+the commands is in it. After 3 messages the job goes to review as failed. An agent that stopped
+without the mark may have reached a usage limit, so it is told after 2, 15 and 60 minutes; no message
+goes out while the plan limits are over Automation's threshold, nor within 10 minutes of somebody typing
+in the pane. A message that cannot be typed (a draft in the box) spends none of the 3; after 5 tries the
+job goes to review.
+
+A turn the user stopped in the terminal is left to them, and its job goes to review 10 minutes later.
+
+An agent gone before it is done is resumed once, as under Resuming, and told to go on; gone again,
+closed in Termote, not resumable, resumed by hand in another pane, or told 3 times already, its job goes
+to review. A job with no news for 6 hours is told to
+the user once (`server/job_check.go#agentAPI.checkStall`). A run lost with the server is run again, up
+to 5 times (`server/job_check.go#agentAPI.lostCheck`). A change to the job's state, prompt or agent by
+anyone drops the result, and the same turn is never judged twice (`server/job_check.go#job.dropCheck`).
+Meanwhile `wait --job` and `wait --mine` report no ended turn of it, and `job finish` is refused with
+`job_checking`. A check that did not pass, or stopped, has a push of its own (`job_check`); a pass is
+the usual one for a review.
 
 ## Schedules
 
@@ -364,11 +404,13 @@ user's yes, as any job's.
 
 ## Data touched
 
-`jobs.json`: the job's `run` and the dispatcher's `dispatch` record (lease, failures, prompt still
-to send) (`server/job_store.go`). `dispatch.json` in the jobs dir: Automation's settings
+`jobs.json`: the job's `run`, the dispatcher's `dispatch` record (lease, failures, prompt still
+to send) and the `check` (`server/job_store.go`); format 4 while a job's run is checked, which an older
+Termote only reads. `dispatch.json` in the jobs dir: Automation's settings
 (`server/job_dispatch_gate.go#dispatchSettings`). Audit lines: `job_run_approve`, `job_run_retry`,
 `dispatch_config`, `job_dispatched`, `agent_start ... by=dispatcher`, `job_prompt_sent`,
-`job_resumed`, `job_dispatch_failed`, `job_back_to_todo`. `schedules.json` in the jobs dir: the
+`job_resumed`, `job_dispatch_failed`, `job_back_to_todo`, `job_check_started`, `job_check_done`,
+`job_check_nudged`, `job_check_nudge_failed`, `job_check_stalled`, `job_run_unapproved`. `schedules.json` in the jobs dir: the
 schedules and the agents' proposals (`server/schedule_store.go#scheduleFile`); audit lines
 `schedule_created`, `schedule_updated`, `schedule_removed`, `schedule_fired`, `schedule_missed`,
 `schedule_skipped`, `schedule_missed_run`, `schedule_missed_skip`, `schedule_proposed`,
@@ -380,6 +422,11 @@ older review kind were dropped. A trigger's job with a worktree fetches its base
 
 ## Known limits
 
+- A schedule's or a trigger's job is not checked; nor is a repository with submodules.
+- A process the agent leaves running in the background (a dev server) keeps its job from being checked; the
+  user is told after 6 hours.
+- The agent can change the tests the check runs: a pass says the commands passed on its commit, not that
+  the work is right.
 - Only a native server runs the dispatcher; in a container the Automation page is absent
   (`server/serve.go#buildServerWith`).
 - With a machine open, the Automation page and Approve are that machine's. A machine whose Termote is too old for

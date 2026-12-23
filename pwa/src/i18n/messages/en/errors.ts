@@ -313,6 +313,8 @@ export default {
     'A setup, teardown or check is still running in this worktree',
   'errors.check_missing':
     'The repository has no check command any more, or it changed',
+  'errors.job_checking':
+    'Termote is running the check of this job: wait for it to end',
   'errors.client_too_old':
     'This page is older than the server and does not show every command it would approve. Reload it, or update Termote here',
   'errors.shell_busy': "The tab's shell is busy",
