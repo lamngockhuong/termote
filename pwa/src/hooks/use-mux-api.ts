@@ -2,6 +2,12 @@ import type { TabLayout } from '../types/session'
 import type { NotifyDoneMode } from '../utils/agent-notify'
 import { apiBase, currentMachine, LOCAL_API } from '../utils/api-base'
 import { clearBadge } from '../utils/app-badge'
+import {
+  GATE_MAX_BYTES,
+  type GateStatus,
+  parseGate,
+  readUpTo,
+} from '../utils/gate'
 
 // /api/mux/* version this bundle speaks; must match apiVersion in
 // server/mux.go. A server reporting another version gets a reload.
@@ -817,6 +823,19 @@ export async function fetchHostStats(): Promise<HostStats> {
   })
   if (!res.ok) throw await requestError(res)
   return res.json()
+}
+
+// How long one machine has to say how loaded it is
+export const GATE_TIMEOUT_MS = 5_000
+
+// The load and the queue of `termote gate` on the machine behind base
+// (GET /api/mux/gate). A view-only device gets the counts, no command.
+export async function fetchGate(base: string): Promise<GateStatus> {
+  const res = await fetch(`${base}/gate`, {
+    signal: AbortSignal.timeout(GATE_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await requestError(res)
+  return parseGate(JSON.parse(await readUpTo(res, GATE_MAX_BYTES)))
 }
 
 // One subagent of a Claude session. status is running until the transcript

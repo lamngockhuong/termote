@@ -1,0 +1,231 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { MachineInfo } from '../hooks/use-mux-api'
+import { renderWithLocale } from '../i18n/test-utils'
+import { setCurrentMachineForTest } from '../utils/api-base'
+import { GateSection, OtherMachines } from './gate-section'
+
+const { machines } = vi.hoisted(() => ({
+  machines: { list: [] as MachineInfo[] },
+}))
+vi.mock('../hooks/use-machines', () => ({ useMachines: () => machines.list }))
+
+const PI = '0000000000000001'
+const NAS = '0000000000000002'
+const OFF = '0000000000000003'
+const machine = (id: string, label: string, status = 'online') =>
+  ({ id, label, status }) as MachineInfo
+
+type Answer = unknown | (() => Promise<Response>)
+let answers: Record<string, Answer>
+const asked: string[] = []
+
+const calm = {
+  verdict: 'go',
+  measuring: false,
+  slots: { limit: 2, used: 0 },
+  running: 0,
+  waiting: 0,
+  commands: [],
+  programs: [],
+}
+const busy = {
+  verdict: 'hold',
+  measuring: false,
+  reasons: [{ kind: 'disk' }, { kind: 'disk' }, { kind: 'space' }],
+  cpu: 20.4,
+  memory: 61,
+  disks: [{ busy: 12 }, { busy: 97 }, { busy: null }],
+  psi: { cpu: 0, memory: 0, io: 31 },
+  slots: { limit: 2, used: 2 },
+  running: 3,
+  waiting: 5,
+  commands: [
+    {
+      name: 'go build',
+      label: 'night\u202Ely',
+      state: 'running',
+      seconds: 30,
+      worktree: 'api',
+      agent: 'claude',
+    },
+    { name: 'cargo test', state: 'paused', seconds: 125 },
+    { name: '', state: 'over', seconds: 3700 },
+    { name: 'make', state: 'waiting-slot', seconds: 5 },
+    { name: 'tsc', state: 'waiting-load', reason: 'disk', seconds: 5 },
+    { name: 'pnpm build', state: 'waiting-load', seconds: 5 },
+  ],
+  programs: [
+    { name: 'cargo', readBps: 0, writeBps: 5 * 1024 ** 2, worktree: 'api' },
+  ],
+}
+
+beforeEach(() => {
+  answers = {}
+  asked.length = 0
+  machines.list = []
+  vi.stubGlobal('fetch', async (url: string) => {
+    asked.push(url)
+    const a = answers[url]
+    if (typeof a === 'function') return a()
+    return a
+      ? new Response(JSON.stringify(a))
+      : new Response('{"error":"not found"}', { status: 404 })
+  })
+})
+afterEach(() => {
+  setCurrentMachineForTest('')
+  vi.unstubAllGlobals()
+})
+const settle = () =>
+  act(async () => {
+    await new Promise((r) => setTimeout(r, 0))
+  })
+
+describe('GateSection', () => {
+  it('says how to use it when nothing runs or waits', async () => {
+    answers['/api/mux/gate'] = calm
+    render(<GateSection />)
+    expect(screen.getByText('Asking the machine…')).toBeTruthy()
+    expect(await screen.findByText('0 of 2 slots in use')).toBeTruthy()
+    expect(screen.getByText('There is room for a command')).toBeTruthy()
+    expect(screen.getByText('termote gate -- pnpm build')).toBeTruthy()
+    expect(screen.queryByRole('list')).toBeNull()
+  })
+
+  it('lists what runs and what waits, with why', async () => {
+    answers['/api/mux/gate'] = busy
+    render(<GateSection />)
+    expect(
+      await screen.findByText(
+        'Overloaded: commands wait · the disk is busy · little free space is left',
+      ),
+    ).toBeTruthy()
+    expect(
+      screen.getByText(
+        'CPU 20% · Memory 61% · Disk 97% busy · Stalled by memory 0% · Stalled by the disk 31%',
+      ),
+    ).toBeTruthy()
+    expect(screen.getByText('3 running · 5 waiting')).toBeTruthy()
+    for (const text of [
+      'go build · api · Claude Code',
+      'Running for 30 s',
+      'Paused after 2 min, until the machine has room',
+      'A command',
+      'Ending, after 1 h 01 min',
+      'Waiting for a free slot for 5 s',
+      'Waiting for 5 s: the disk is busy',
+      'Waiting for 5 s: the machine is overloaded',
+      'and 2 more',
+      'cargo · api',
+    ]) {
+      expect(screen.getByText(text), text).toBeTruthy()
+    }
+    expect(screen.getByText(/reads 0 MB\/s, writes 5 MB\/s/)).toBeTruthy()
+    // What reorders text is shown, not obeyed
+    expect(screen.queryByText(/\u202E/)).toBeNull()
+    expect(screen.getByText(/^night.+ly$/)).toBeTruthy()
+  })
+
+  it('gives a view-only device the counts and says why no more', async () => {
+    const { commands: _c, programs: _p, ...view } = busy
+    answers['/api/mux/gate'] = view
+    render(<GateSection />)
+    expect(await screen.findByText('3 running · 5 waiting')).toBeTruthy()
+    expect(screen.getByText(/Only a device with full access/)).toBeTruthy()
+    expect(screen.queryByRole('list')).toBeNull()
+  })
+
+  it('says it still measures, or could not', async () => {
+    answers['/api/mux/gate'] = { ...calm, verdict: 'unknown', measuring: true }
+    const { unmount } = render(<GateSection />)
+    expect(await screen.findByText('Measuring…')).toBeTruthy()
+    unmount()
+    answers['/api/mux/gate'] = { ...calm, verdict: 'unknown' }
+    render(<GateSection />)
+    expect(
+      await screen.findByText('The load could not be measured'),
+    ).toBeTruthy()
+  })
+
+  it('reads the open machine, and in Vietnamese', async () => {
+    setCurrentMachineForTest(PI)
+    answers[`/api/machines/${PI}/mux/gate`] = busy
+    renderWithLocale(<GateSection />, 'vi')
+    expect(
+      await screen.findByText('3 lệnh đang chạy · 5 lệnh đang chờ'),
+    ).toBeTruthy()
+    expect(screen.getByText('và 2 lệnh nữa')).toBeTruthy()
+    expect(asked).toEqual([`/api/machines/${PI}/mux/gate`])
+  })
+})
+
+describe('OtherMachines', () => {
+  it('is absent without another machine', () => {
+    machines.list = [machine(OFF, 'Off', 'disabled')]
+    const { container } = render(<OtherMachines />)
+    expect(container.innerHTML).toBe('')
+    expect(asked).toEqual([])
+  })
+
+  it('shows each machine on its own, a slow one holding up none', async () => {
+    machines.list = [
+      machine(PI, 'Pi\u202E'),
+      machine(NAS, 'NAS'),
+      machine(OFF, 'Off', 'disabled'),
+    ]
+    answers[`/api/machines/${PI}/mux/gate`] = () => new Promise(() => {})
+    answers[`/api/machines/${NAS}/mux/gate`] = busy
+    render(<OtherMachines />)
+    const row = await screen.findByRole('button', {
+      name: /NAS.*Overloaded · 3 running · 5 waiting/,
+    })
+    expect(screen.getByRole('button', { name: /^Pi.*Asking…/ })).toBeTruthy()
+    expect(screen.queryByText(/\u202E/)).toBeNull()
+    expect(screen.queryByText(/^Off$/)).toBeNull()
+    expect(row.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByText('make')).toBeNull()
+    fireEvent.click(row)
+    expect(row.getAttribute('aria-expanded')).toBe('true')
+    const item = within(row.closest('li') as HTMLElement)
+    expect(item.getByText('make')).toBeTruthy()
+    expect(item.getByText('2 of 2 slots in use')).toBeTruthy()
+    expect(item.getByText('Names are as this machine gives them.')).toBeTruthy()
+    fireEvent.click(row)
+    expect(screen.queryByText('make')).toBeNull()
+  })
+
+  it('tells an older Termote, a machine not reached and a late one apart', async () => {
+    machines.list = [machine(PI, 'Pi'), machine(NAS, 'NAS', 'offline')]
+    answers[`/api/machines/${NAS}/mux/gate`] = async () =>
+      new Response('{"error":"x","code":"machine_offline"}', { status: 502 })
+    const { unmount } = render(<OtherMachines />)
+    await settle()
+    const old = screen.getByRole('button', { name: /^Pi.*Older Termote/ })
+    const lost = screen.getByRole('button', { name: /^NAS.*Not reached/ })
+    fireEvent.click(old)
+    fireEvent.click(lost)
+    expect(screen.getByText(/Termote is too old to tell/)).toBeTruthy()
+    expect(screen.getByText(/^This machine does not answer/)).toBeTruthy()
+    unmount()
+    machines.list = [machine(PI, 'Pi')]
+    answers[`/api/machines/${PI}/mux/gate`] = async () => {
+      throw new DOMException('late', 'TimeoutError')
+    }
+    render(<OtherMachines />)
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: /^Pi.*Not reached/ }))
+    expect(screen.getByText('It did not answer in 5 seconds.')).toBeTruthy()
+  })
+
+  it('lists this server while another machine is open', async () => {
+    setCurrentMachineForTest(PI)
+    machines.list = [machine(PI, 'Pi')]
+    answers['/api/mux/gate'] = { ...calm, verdict: 'unknown', measuring: true }
+    render(<OtherMachines />)
+    expect(
+      await screen.findByRole('button', { name: /^This machine.*Measuring…/ }),
+    ).toBeTruthy()
+    expect(asked).toEqual(['/api/mux/gate'])
+  })
+})

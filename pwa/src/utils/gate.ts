@@ -1,0 +1,159 @@
+// The answer of GET /api/mux/gate: how loaded a machine is, and the heavy
+// commands `termote gate` runs and keeps waiting there. It may come from
+// another machine, so its shape, lengths and words are checked here; names
+// are shown through visibleUnsafe.
+
+export type GateVerdict = 'go' | 'throttle' | 'clean' | 'hold' | 'unknown'
+
+export interface GateDisk {
+  // Full access only
+  name?: string
+  busy: number | null
+  latencyMs: number | null
+  readBps: number
+  writeBps: number
+}
+
+export interface GateCommand {
+  // Termote's word for the command; label is what its user wrote
+  name: string
+  label: string
+  state: 'waiting-load' | 'waiting-slot' | 'running' | 'paused' | 'over'
+  reason: GateLoad | null
+  seconds: number
+  worktree: string
+  agent: string
+}
+
+export interface GateProgram {
+  name: string
+  readBps: number
+  writeBps: number
+  worktree: string
+  agent: string
+}
+
+export interface GateStatus {
+  verdict: GateVerdict
+  // The first measurement in a while is not over yet
+  measuring: boolean
+  reasons: GateLoad[]
+  cpu: number | null
+  memory: number | null
+  disks: GateDisk[]
+  // Shares of the time programs stood still for memory and for the disk
+  stalled: { memory: number | null; io: number | null } | null
+  slots: { limit: number; used: number }
+  running: number
+  waiting: number
+  // null for a view-only device, which gets the counts only
+  commands: GateCommand[] | null
+  // null when not known, or not told
+  programs: GateProgram[] | null
+}
+
+const VERDICTS = ['go', 'throttle', 'clean', 'hold', 'unknown'] as const
+const LOADS = [
+  'cpu',
+  'memory',
+  'disk',
+  'disk-latency',
+  'space',
+  'psi-memory',
+  'psi-io',
+  'psi-cpu',
+] as const
+export type GateLoad = (typeof LOADS)[number]
+const STATES = [
+  'waiting-load',
+  'waiting-slot',
+  'running',
+  'paused',
+  'over',
+] as const
+
+const MAX_COMMANDS = 50
+const MAX_ITEMS = 16
+const MAX_TEXT = 80
+
+// The largest answer read: the server's own is a few kilobytes
+export const GATE_MAX_BYTES = 256 * 1024
+
+type Raw = Record<string, unknown>
+const raw = (v: unknown): Raw =>
+  v !== null && typeof v === 'object' ? (v as Raw) : {}
+const list = (v: unknown, max: number): Raw[] =>
+  Array.isArray(v) ? v.slice(0, max).map(raw) : []
+const text = (v: unknown): string =>
+  typeof v === 'string' ? v.slice(0, MAX_TEXT) : ''
+const amount = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.max(v, 0) : null
+const word = <T extends string>(v: unknown, words: readonly T[]): T | null =>
+  words.find((w) => w === v) ?? null
+
+export function parseGate(value: unknown): GateStatus {
+  const v = raw(value)
+  const slots = raw(v.slots)
+  const psi = v.psi ? raw(v.psi) : null
+  const reasons = list(v.reasons, MAX_ITEMS).map((r) => word(r.kind, LOADS))
+  return {
+    verdict: word(v.verdict, VERDICTS) ?? 'unknown',
+    measuring: v.measuring === true,
+    reasons: reasons.filter((r) => r !== null),
+    cpu: amount(v.cpu),
+    memory: amount(v.memory),
+    disks: list(v.disks, MAX_ITEMS).map((d) => ({
+      name: text(d.name) || undefined,
+      busy: amount(d.busy),
+      latencyMs: amount(d.latencyMs),
+      readBps: amount(d.readBps) ?? 0,
+      writeBps: amount(d.writeBps) ?? 0,
+    })),
+    stalled: psi && { memory: amount(psi.memory), io: amount(psi.io) },
+    slots: { limit: amount(slots.limit) ?? 0, used: amount(slots.used) ?? 0 },
+    running: amount(v.running) ?? 0,
+    waiting: amount(v.waiting) ?? 0,
+    commands: Array.isArray(v.commands)
+      ? list(v.commands, MAX_COMMANDS).map((c) => ({
+          name: text(c.name),
+          label: text(c.label),
+          state: word(c.state, STATES) ?? 'waiting-load',
+          reason: word(c.reason, LOADS),
+          seconds: amount(c.seconds) ?? 0,
+          worktree: text(c.worktree),
+          agent: text(c.agent),
+        }))
+      : null,
+    programs: Array.isArray(v.programs)
+      ? list(v.programs, MAX_ITEMS).map((p) => ({
+          name: text(p.name),
+          readBps: amount(p.readBps) ?? 0,
+          writeBps: amount(p.writeBps) ?? 0,
+          worktree: text(p.worktree),
+          agent: text(p.agent),
+        }))
+      : null,
+  }
+}
+
+export const isWaiting = (c: GateCommand) =>
+  c.state === 'waiting-load' || c.state === 'waiting-slot'
+
+// The body of res as text, given up past max bytes.
+export async function readUpTo(res: Response, max: number): Promise<string> {
+  const reader = res.body?.getReader()
+  if (!reader) return ''
+  const decoder = new TextDecoder()
+  let size = 0
+  let out = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) return out + decoder.decode()
+    size += value.byteLength
+    if (size > max) {
+      void reader.cancel()
+      throw new Error('the answer is too large')
+    }
+    out += decoder.decode(value, { stream: true })
+  }
+}
