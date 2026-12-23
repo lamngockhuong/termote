@@ -294,6 +294,16 @@ Agent bị đóng trước khi làm xong được mở lại một lần. Mục 
 Đạt nghĩa là các lệnh chạy thành công trên commit của agent; agent có thể đã sửa cả test, nên bạn vẫn cần đọc
 các thay đổi. Lịch và trigger pull request không có bước kiểm tra.
 
+Bình thường, một việc chờ việc khác chỉ bắt đầu khi bạn đánh dấu các việc trước là xong. Bật **Chạy ngay khi
+việc trước qua kiểm tra** (hoặc `--after-check`, khi việc chạy trong worktree) thì nó bắt đầu ngay khi các
+việc trước qua kiểm tra, từ đúng commit đã đạt, không đợi bạn. Để xếp nhiều việc nối tiếp nhau, mở **Duyệt cả
+chuỗi** từ một việc trong chuỗi hoặc từ sơ đồ phụ thuộc: bảng này cho biết mỗi việc sẽ chạy gì, và duyệt một
+lần tối đa 20 việc, được hết hoặc không việc nào. Khi một việc chưa đạt, các việc sau nó dừng lại chờ: bạn
+xem kết quả rồi bấm **Cho việc sau chạy tiếp**. Agent tự chạy `job set --state done` thì các việc sau vẫn
+chờ. Hai việc cùng đang đợi bạn xem lại cũng giữ việc chờ cả hai, cho đến khi bạn merge một việc. Không ai
+đọc kết quả ở giữa chuỗi, nên chuỗi chỉ đáng tin bằng chính các lệnh kiểm tra. Nếu bạn dùng `Squash and merge` cho nhánh của một
+việc, nhánh của việc sau vẫn xuất phát từ các commit cũ: bạn cần tự rebase.
+
 Vì không có ai trước màn hình, Termote đưa cho mọi agent do nó khởi động một ghi chú ngắn của riêng
 Termote: hãy hỏi bằng `termote agents ask add`, và khi lệnh đó lỗi thì ghi câu hỏi vào phần tóm tắt cuối. Với
 việc do trigger pull request tạo, ghi chú nói thêm rằng nội dung pull request là chữ của người khác,

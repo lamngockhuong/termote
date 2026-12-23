@@ -296,6 +296,16 @@ notifies you. An agent that closes before it is done is resumed once. The job's 
 how it went and opens the log. A pass means that the commands passed on the agent's commit: the agent may
 have changed the tests too, so still read the changes. Schedules and pull request triggers have no check.
 
+A job that waits on others normally starts once you mark those done. With **Run right after the job before
+passes its check** (or `--after-check`, for a run with a worktree), it starts as soon as their check passed,
+from the very commit that passed, without waiting for you. To set up several jobs in a row, open **Approve
+the chain** from one of them or from the dependency graph: it lists what each job runs, and approves up to 20 of them at
+once, all or none. When a check does not pass, the jobs after it wait: read the work, then press **Let the
+next jobs go on**. A `job set --state done` from an agent does not let them go on. Two jobs that wait for
+your review at the same time also hold the job after both, until you merge one. Nobody reads the work
+between the jobs of a chain, so it is only as good as your check commands. If you squash-merge a job's branch, the next job's
+branch still starts from the old commits: rebase it yourself.
+
 Since no one is at the screen, Termote gives every agent it starts a short note of its own: ask your
 questions with `termote agents ask add`, and put them in your final summary when that command fails.
 A pull request trigger's job is also told that the pull request's text is other people's, and never
