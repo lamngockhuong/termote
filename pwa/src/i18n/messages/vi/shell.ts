@@ -191,7 +191,7 @@ export default {
   'shell.gate.slots': 'Đang dùng {used}/{limit} suất',
   'shell.gate.loading': 'Đang hỏi máy…',
   'shell.gate.measuring': 'Đang đo…',
-  'shell.gate.verdict.go': 'Máy còn chỗ cho thêm lệnh',
+  'shell.gate.verdict.go': 'Máy không bận',
   'shell.gate.verdict.throttle': 'Máy đang bận, lệnh vẫn có thể chạy',
   'shell.gate.verdict.clean': 'Ổ đĩa sắp đầy',
   'shell.gate.verdict.hold': 'Máy quá tải, các lệnh phải chờ',

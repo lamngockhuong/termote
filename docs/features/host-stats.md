@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-23
 ---
 
 # Host stats
@@ -17,7 +17,8 @@ one line. The figures name no pane, path or person, so a view-only device reads 
 
 Related: [settings.md](settings.md), [server-lifecycle.md](server-lifecycle.md),
 [container-mode.md](container-mode.md), [machines.md](machines.md),
-[plan-limits.md](plan-limits.md), [tokens-and-cost.md](tokens-and-cost.md).
+[plan-limits.md](plan-limits.md), [tokens-and-cost.md](tokens-and-cost.md),
+[command-gate.md](command-gate.md).
 
 ## Where it is reached
 
@@ -113,6 +114,10 @@ limit" or "approximate" (`pwa/src/components/host-sheet.tsx#MemoryMeter`). The b
 Charging, Plugged in or On battery, with the time until full or left when the OS gives one
 (`pwa/src/components/host-sheet.tsx#BatteryMeter`). Without stats the sheet says "Host stats are not
 available" (`pwa/src/components/host-sheet.tsx#HostSheet`).
+
+Under them, with or without stats, are the heavy commands of the open machine and a row for each other machine,
+from another route (`pwa/src/components/gate-section.tsx#GateSection`, `#OtherMachines`):
+[command-gate.md](command-gate.md#from-a-phone-and-on-other-machines).
 
 ### `termote status`
 

@@ -235,7 +235,7 @@ export default {
   'shell.gate.slots': '{used} of {limit} slots in use',
   'shell.gate.loading': 'Asking the machine…',
   'shell.gate.measuring': 'Measuring…',
-  'shell.gate.verdict.go': 'There is room for a command',
+  'shell.gate.verdict.go': 'The machine is not busy',
   'shell.gate.verdict.throttle': 'Busy: a command may still start',
   'shell.gate.verdict.clean': 'A disk is almost full',
   'shell.gate.verdict.hold': 'Overloaded: commands wait',

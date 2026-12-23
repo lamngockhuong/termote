@@ -236,6 +236,9 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/components/usage-chip.tsx`               | Header chip: the open pane's context share and Codex limit            |
 | `pwa/src/components/host-chip.tsx`                | Header chip: CPU, RAM, battery of Termote's machine                   |
 | `pwa/src/components/host-sheet.tsx`               | Host sheet: scope, CPU/RAM lines, load, meters                        |
+| `pwa/src/components/gate-section.tsx`             | Host sheet: heavy commands here, and the other machines               |
+| `pwa/src/hooks/use-gate-status.ts`                | Polls one machine's gate (5 s) while shown and visible                |
+| `pwa/src/utils/gate.ts`                           | `/api/mux/gate`'s answer, checked and bounded                         |
 | `pwa/src/components/sparkline.tsx`                | Inline SVG line of the last values, gaps for nulls                    |
 | `pwa/src/hooks/use-host-stats.ts`                 | Polls `/api/mux/system` (10 s) while visible and on                   |
 | `pwa/src/utils/host-format.ts`                    | Host levels (80/95, battery 20/10), bytes, minutes                    |
@@ -610,6 +613,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/gate_watch.go`                            | The one watcher: lock, snapshot, handover, the server's               |
 | `server/cli_gate_watch.go`                        | `termote gate watch`: detach, stop, uninstall                         |
 | `server/gate_status.go`                           | `termote gate status`                                                 |
+| `server/cli_gate_machine.go`                      | `gate status --machine`, `--all-machines`, through the proxy          |
+| `server/gate_routes.go`                           | `GET /api/mux/gate`: one type per role, one look for all              |
 | `server/gate_caches.go`                           | Caches of build tools: place, size, the tool's environment            |
 | `server/gate_cache_program.go`                    | What a cache's tool runs: its interpreter, the programs of a launcher |
 | `server/gate_watch_caches.go`                     | `termote gate watch --caches`: the caches when a disk fills up        |

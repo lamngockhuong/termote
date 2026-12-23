@@ -57,6 +57,7 @@ const busy = {
   ],
   programs: [
     { name: 'cargo', readBps: 0, writeBps: 5 * 1024 ** 2, worktree: 'api' },
+    { name: 'idler', readBps: 900, writeBps: 0 },
   ],
 }
 
@@ -88,7 +89,7 @@ describe('GateSection', () => {
     render(<GateSection />)
     expect(screen.getByText('Asking the machine…')).toBeTruthy()
     expect(await screen.findByText('0 of 2 slots in use')).toBeTruthy()
-    expect(screen.getByText('There is room for a command')).toBeTruthy()
+    expect(screen.getByText('The machine is not busy')).toBeTruthy()
     expect(screen.getByText('termote gate -- pnpm build')).toBeTruthy()
     expect(screen.queryByRole('list')).toBeNull()
   })
@@ -122,6 +123,7 @@ describe('GateSection', () => {
       expect(screen.getByText(text), text).toBeTruthy()
     }
     expect(screen.getByText(/reads 0 MB\/s, writes 5 MB\/s/)).toBeTruthy()
+    expect(screen.queryByText(/idler/)).toBeNull()
     // What reorders text is shown, not obeyed
     expect(screen.queryByText(/\u202E/)).toBeNull()
     expect(screen.getByText(/^night.+ly$/)).toBeTruthy()

@@ -1183,8 +1183,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   read, `TestHcRealTaskRunSurvivesCoreRestart`). Errors are logged only; the answer carries codes.
 - **Command gate** (`termote gate`, `server/cli_gate.go`, `server/gate_*.go`): runs one command of the
   user's, as the user, without a shell and without raising a right. It listens on nothing, asks the
-  server nothing and sends nothing anywhere (the tools `gate caches` runs may, see the privacy page); the server reads and writes the same files, takes a slot for a job's check
-  (Checks in agents.md), and no route reaches them. Slots, records and settings are an agreement between one
+  server nothing (`gate status --machine` and `--all-machines` do, over the local socket) and sends nothing anywhere (the tools `gate caches` runs may, see the privacy page); the server reads and writes the same files, takes a slot for a job's check
+  (Checks in agents.md), and one route reads them: `GET /api/mux/gate`, below. No route starts, stops, pauses or changes anything. Slots, records and settings are an agreement between one
   user's own processes, **not** a security boundary: any of them can remove the files.
   - The command is what follows the first `--`, split off before any flag is read, and is passed as
     argv. It never goes into a record, a log or a message: the label Termote makes holds the program's
@@ -1192,7 +1192,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     does; a script run directly is named. What the user wrote with `--label` is kept in the record and never shown to
     another command's caller: a gate that waits names the others by Termote's own label, or that line
     could carry an instruction to the agent reading it, and says "a command" for a name that is not one
-    short word (`gateToldName`). `gate status` shows it in a terminal only, never in `--json`. Every name goes through `plainText`
+    short word (`gateToldName`). `gate status` shows it in a terminal only, never in `--json`, also another machine's; a full client's Host sheet shows it too, never a view-only one. Every name goes through `plainText`
   - On Windows a program found only in the current directory is refused (`exec.ErrDot`), and `cmd.exe`
     is taken from the system directory. A `.cmd` or `.bat` file runs through it with one line made by
     `batchLine`: each argument in quotes, a quote doubled, every `%` followed by an empty expansion,
@@ -1229,7 +1229,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   - Of another process Termote reads its counters, directory, and whether it is a coding agent. Only the
     program's base name is kept (`gateProgramName`, "a program" when it is not one short word), never an
     argument, and only while its start time is the one it was measured with (`whoIs`). Its worktree goes into
-    `snapshot.json` and `gate status`, for the user's own terminal. All that `gate status` tells from other processes
+    `snapshot.json` and `gate status`, for the user's own terminal; the route gives its last folder name only. All that `gate status` tells from other processes
     and from the gate's files loses its hidden characters, in `--json` too, and a word that is not one is "unknown"
     (`gateReading.told`, `gateToldWord`)
   - A notice holds a level, a number and a program's name; the gate makes the sentence. Its file name is a
@@ -1298,3 +1298,18 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     state directory when it began (`gateRun.unlimited`), also once the directory works again
   - A tool that fails or hangs is never told as having cleaned, and a size that could not be read is null, not 0
     (`cleanCache`, `measureFolders`). `gate watch --caches` only measures; its notification holds a sum, no path
+  - `GET /api/mux/gate` (`server/gate_routes.go`): `requireMethod(GET)`, `crossSiteRejection`, no parameters, `no-store`.
+    Each role has a Go type of its own, down to its nested values (`gateBoard`, `gateBoardView`): a field added for one
+    never reaches the other. A view-only client gets the verdict, reason kinds, numbers, the fixed volume labels, slots
+    and two counts; no name of a command, label, worktree, agent, program or disk, and nothing about a volume the
+    user added (`TestGateRouteRoles` checks the exact keys and the values, `TestMachineGateRoles` through the proxy).
+    No role gets a path (a folder is its last name, the home directory `~`), a PID or an error's text (a fixed word in `missing`)
+  - The route never measures per request: `gateWatch.ask` shares one measurement, `gateBoards` one look at the files a
+    second, and a look held up by a disk that does not answer is waited for once, by nobody longer than their request
+  - What a machine answers is somebody else's text: `readGateBoard` takes at most 256 KB and `gateBoard.clean`, the PWA's
+    `parseGate` too, keeps known words, bounded lists and short names; the PWA shows them through `visibleUnsafe`,
+    the CLI through `plainText` under a line that says whose words they are
+  - Only `gate status` takes `--machine` and `--all-machines`: anything else is refused before it is read further
+    (`refuseGateMachine`), so nobody believes a command ran or a cache was cleaned elsewhere
+  - Cleaning holds every slot of the gate (`takeAll`), and is refused while one is taken or a command runs without one; only a gate the user told
+    to run anyway can start meanwhile

@@ -82,6 +82,8 @@ termote gate status            # máy bận tới đâu, các suất, lệnh nà
 termote gate status --json     # cùng nội dung, dành cho script hoặc agent
 termote gate status --fresh    # đo lại ngay
 termote gate status --caches   # kèm dung lượng cache của các công cụ build
+termote gate status --machine pi     # xem một máy khác của bạn
+termote gate status --all-machines   # xem máy này và mọi máy khác
 ```
 
 Lệnh này còn liệt kê năm chương trình đọc ghi nhiều nhất, kèm worktree và agent chạy chương trình đó. Trên
@@ -89,6 +91,19 @@ Windows, con số này gồm cả dữ liệu truyền giữa các chương trì
 
 Số nào không đo được thì hiện là không biết, kèm lý do. Trong `--json`, giá trị đó là `null` chứ không phải 0, còn
 `missing` ghi lý do.
+
+### Xem từ điện thoại
+
+Mở bảng **Server**: bấm chip CPU và bộ nhớ trên thanh đầu trang; trên điện thoại, bấm nút đồng hồ đo rồi chọn dòng
+Server. Mục **Lệnh nặng** cho biết máy bận tới đâu, bao nhiêu suất đang dùng, lệnh nào đang chạy hay đang chờ, kèm
+worktree, agent và lý do phải chờ. Mục **Các máy khác** cho biết điều tương tự về từng [máy](/vi/usage/machines/) của
+bạn; bấm vào một máy để xem các lệnh ở đó. Khi bảng đang mở, số liệu được hỏi lại mỗi 5 giây.
+
+Thiết bị chỉ xem biết máy bận tới đâu, bao nhiêu lệnh đang chạy và đang chờ, nhưng không biết đó là lệnh nào. Bảng này
+không cho chạy hay dừng lệnh.
+
+`--machine` và `--all-machines` hỏi qua server Termote đang chạy và chỉ để xem. Muốn chạy lệnh qua gate của máy khác,
+hoặc đổi cài đặt gate ở đó, hãy dùng terminal trên chính máy đó.
 
 ## Giải phóng dung lượng
 

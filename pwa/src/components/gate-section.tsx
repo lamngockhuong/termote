@@ -32,6 +32,8 @@ const VERDICT_TEXT: Record<GateVerdict, string> = {
 // i18n-ignore: what the user types
 const GATE_COMMAND = 'termote gate -- pnpm build'
 
+const LEAST_BPS = 512 * 1024
+
 const elapsed = (seconds: number, t: T) =>
   seconds < 60
     ? t('shell.gate.seconds', { s: String(Math.floor(seconds)) })
@@ -167,7 +169,11 @@ function GateBody({ state }: { state: GateState }) {
 
 function GateDetails({ gate }: { gate: GateStatus }) {
   const { t } = useT()
-  const { verdict, measuring, commands, programs, running, waiting } = gate
+  const { verdict, measuring, commands, running, waiting } = gate
+  // One that would read 0 MB/s is not worth a line
+  const programs = gate.programs?.filter(
+    (p) => Math.max(p.readBps, p.writeBps) >= LEAST_BPS,
+  )
   const numbers = numbersText(gate, t)
   const idle = running + waiting === 0
   const more = commands ? running + waiting - commands.length : 0

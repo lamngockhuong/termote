@@ -81,6 +81,8 @@ termote gate status            # how busy the machine is, the slots, who runs an
 termote gate status --json     # the same for a script or an agent
 termote gate status --fresh    # measure now
 termote gate status --caches   # and what build caches take
+termote gate status --machine pi     # one of your machines
+termote gate status --all-machines   # this one and all of them
 ```
 
 The status also lists the five programs that read and write most, with the worktree and the coding agent they
@@ -88,6 +90,19 @@ belong to. On Windows these figures include pipes and the network, not only the 
 
 What could not be measured is shown as not known, with the reason. In `--json` it is `null`, never 0, and
 `missing` says why.
+
+### From your phone
+
+Open the **Host** sheet: press the CPU and memory chip in the header, or on a phone the gauge button and then its Host
+row. **Heavy commands** shows how busy the machine is, the slots in use, and each command that runs or waits, with
+its worktree, its agent and why it waits. **Other machines** shows the same for each of your
+[machines](/usage/machines/); press one for its commands. The sheet asks again every 5 seconds while it is open.
+
+A view-only device sees how busy the machine is and how many commands run and wait, not which ones. Nothing can be
+started or stopped from the sheet.
+
+`--machine` and `--all-machines` go through your running Termote server and only read. To run a command through the gate
+of another machine, or to change its settings, use a terminal on that machine.
 
 ## Free Some Space
 
