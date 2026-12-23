@@ -742,6 +742,7 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	registerSystemRoute(mux, agent.system, allowed)
 	if cfg.GateWatch != nil {
 		agent.gateWatch = cfg.GateWatch(agent.system)
+		registerGateRoute(mux, agent.gateWatch, allowed)
 	}
 	registerStreamRoutes(mux, m, tokenStore, allowed, hub, agent.activity)
 	if z, ok := m.(*zellijMux); ok {

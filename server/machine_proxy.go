@@ -53,7 +53,7 @@ func machineRest(p string) string {
 // signed in here only (canGrant), a proposal from this server's CLI.
 // Of the orchestrator's questions the list, a review's files, an answer and a
 // dismissal: adding, closing and reporting one are the machine's local
-// socket's. The terminal backend's update is read here and run as a task; the
+// socket's. The gate's load and queue are read (gate_routes.go). The terminal backend's update is read here and run as a task; the
 // extra flags are read, and changed on the machine's desktop socket only. The
 // mode of its CLI starts: the machine takes one that loosens from a browser
 // signed in here only (canGrant). Of
@@ -64,7 +64,7 @@ func machineRest(p string) string {
 // an agent's proposal of one (made over the machine's local socket only), herdr-core's
 // restore_screen and its layout source: the machine takes a change of any
 // from a browser signed in here only (canGrant, planMayChange).
-var machineRouteRe = regexp.MustCompile(`^(?:snapshot|overview|activity|system|stream-token|stream|health|uploads|files/places|usage|` +
+var machineRouteRe = regexp.MustCompile(`^(?:snapshot|overview|activity|system|gate|stream-token|stream|health|uploads|files/places|usage|` +
 	`jobs(?:/[^/]+(?:/(?:ci|event|finish(?:/env)?|grants(?:/[^/]+)?|run/(?:approve|retry)))?)?|dispatch|` +
 	`schedules(?:/[^/]+(?:/missed)?)?|schedule-preview|schedule-proposals(?:/[^/]+)?|pr-triggers(?:/[^/]+)?|pr-trigger-(?:proposals(?:/[^/]+)?|authors|matches)|asks(?:/[^/]+/(?:answer|dismiss|files/(?:content|raw)))?|` +
 	`mux-update|agent-start-flags|cli-start-mode|` +
@@ -122,7 +122,7 @@ var (
 // machineReadRe are the routes of the allowlist only a GET or a HEAD is
 // forwarded to: a question is added over the machine's local socket, the
 // extra flags change on its desktop socket, and the rest take no change.
-var machineReadRe = regexp.MustCompile(`^(?:asks(?:/[^/]+/files/(?:content|raw))?|mux-update|agent-start-flags)$`)
+var machineReadRe = regexp.MustCompile(`^(?:asks(?:/[^/]+/files/(?:content|raw))?|mux-update|agent-start-flags|gate)$`)
 
 var (
 	// errMachineMaybeSent: a write reached the machine, then its answer did

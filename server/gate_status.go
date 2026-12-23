@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -21,9 +22,7 @@ type gateReport struct {
 	Reasons  []gateReason `json:"reasons"`
 	Measured string       `json:"measured"` // "watcher" or "now"
 	gateReading
-	// IOCounts says what the figures of io hold: "disk", or "all" with pipes
-	// and the network.
-	IOCounts string `json:"ioCounts"`
+	IOCounts string `json:"ioCounts"` // see gateIOCounts
 	// IO is the reading's, always there: null when it is missing.
 	IO      []gateIOProc       `json:"io"`
 	Volumes []gateStatusVolume `json:"volumes"`
@@ -80,12 +79,22 @@ func (c *cli) cmdGateStatus(args []string) error {
 	asJSON := fs.Bool("json", false, "print JSON")
 	fresh := fs.Bool("fresh", false, "measure now")
 	caches := fs.Bool("caches", false, "measure the caches of build tools too")
+	machine := fs.String("machine", "", "the status of one of your machines, by its label or id")
+	all := fs.Bool("all-machines", false, "the status of this machine and of every other one")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return flagErr(err)
 	}
 	if len(pos) > 0 {
 		return usageError("%s", gateUsage)
+	}
+	one := false
+	fs.Visit(func(f *flag.Flag) { one = one || f.Name == "machine" })
+	if one || *all {
+		if one && (*all || *machine == "") || *fresh || *caches {
+			return usageError("--machine takes a machine's label or id, --all-machines nothing, and only --json goes with either\n%s", gateUsage)
+		}
+		return c.gateStatusMachines(*machine, *all, *asJSON)
 	}
 	ctx := context.Background()
 	// The folder may be on a disk that gives no answer.
@@ -108,10 +117,7 @@ func (c *cli) cmdGateStatus(args []string) error {
 func (c *cli) gateStatus(ctx context.Context, looks *gateLooks, dir string, fresh bool) gateReport {
 	d, now := c.gateDir(), time.Now()
 	sampler := newGateSampler().withIO()
-	s := gateReport{Version: c.version, Measured: "watcher", IOCounts: "all", Reasons: []gateReason{}, Volumes: []gateStatusVolume{}, Warnings: []string{}}
-	if gateIODiskOnly {
-		s.IOCounts = "disk"
-	}
+	s := gateReport{Version: c.version, Measured: "watcher", IOCounts: gateIOCounts(), Reasons: []gateReason{}, Volumes: []gateStatusVolume{}, Warnings: []string{}}
 	warn := func(w string) { s.Warnings = append(s.Warnings, plainText(w)) }
 
 	settings := func(dir string) func() (gateResolved, error) {
@@ -168,7 +174,7 @@ func (c *cli) gateStatus(ctx context.Context, looks *gateLooks, dir string, fres
 	res := judgeGate(s.gateReading, vols.there, set.cfg).forNext(len(s.Running) > 0)
 	s.Verdict, s.Reasons = res.Verdict, append(s.Reasons, res.Reasons...)
 	s.Slots.Limit = set.cfg.Slots
-	if s.Slots.Used != nil && *s.Slots.Used > s.Slots.Limit && slices.ContainsFunc(q.entries, func(e gateEntry) bool { return e.Cleaning && e.hasCommand() }) {
+	if s.Slots.Used != nil && *s.Slots.Used > s.Slots.Limit && q.cleaning() {
 		s.Slots.Used = &s.Slots.Limit // it holds them all, also those past the limit
 	}
 	if w, _ := gateTry(ctx, looks, "the server's state directory", func() (string, error) { return c.otherGateDir(), nil }); w != "" {
@@ -227,6 +233,11 @@ func (d gateDir) queue(now time.Time) (q gateQueue) {
 	}
 	q.watcherErr = err
 	return q
+}
+
+// cleaning reports whether a cache is being cleaned, which holds every slot.
+func (q gateQueue) cleaning() bool {
+	return slices.ContainsFunc(q.entries, func(e gateEntry) bool { return e.Cleaning && e.hasCommand() })
 }
 
 // queue fills in what q says.
@@ -431,7 +442,11 @@ func (c *cli) printGateStatus(s gateReport, now time.Time) {
 		if s.IOCounts != "disk" {
 			note = " (with pipes and the network)"
 		}
-		row("Program", "%s (PID %d): read %s/s, write %s/s%s%s", p.Name, p.PID, gateBytesText(p.ReadBps), gateBytesText(p.WriteBps), note, gateWhose(p.Worktree, p.Agent))
+		name := p.Name
+		if p.PID != 0 { // another machine's has none
+			name += fmt.Sprintf(" (PID %d)", p.PID)
+		}
+		row("Program", "%s: read %s/s, write %s/s%s%s", name, gateBytesText(p.ReadBps), gateBytesText(p.WriteBps), note, gateWhose(p.Worktree, p.Agent))
 	}
 	if s.Caches != nil {
 		for _, r := range *s.Caches {
@@ -440,6 +455,9 @@ func (c *cli) printGateStatus(s gateReport, now time.Time) {
 		if len(*s.Caches) == 0 {
 			row("Cache", "none found")
 		}
+	}
+	if s.Measured == "" { // another machine's
+		return
 	}
 	from := "now, by this command"
 	if s.Measured == "watcher" {

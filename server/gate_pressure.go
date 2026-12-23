@@ -60,7 +60,7 @@ var errGateFirst = errors.New("still measuring")
 // gateMissCode is why a look gave no number.
 func gateMissCode(err error) string {
 	switch {
-	case errors.Is(err, errGateSlow):
+	case errors.Is(err, errGateSlow), errors.Is(err, context.DeadlineExceeded):
 		return gateMissSlow
 	case errors.Is(err, errors.ErrUnsupported):
 		return gateMissUnsupported
@@ -146,6 +146,9 @@ func (r gateReading) has(x gateReason, vols volumeLooks) bool {
 	p := cmp.Or(r.PSI, &gatePSI{})
 	return map[string]*float64{loadPSIMemory: p.Memory, loadPSIIO: p.IO, loadPSICPU: p.CPU}[x.Kind] != nil
 }
+
+// gateVolumeExtra labels a volume the settings add.
+const gateVolumeExtra = "extra"
 
 // gateReason is one number past a threshold.
 type gateReason struct {
@@ -451,7 +454,7 @@ type missedVolume struct {
 func gatePlaces(dir, home, temp string, extra []gateVolumeFloor) []gateVolume {
 	places := []gateVolume{{Label: "workdir", Path: dir, Counts: true}, {Label: "home", Path: home, Counts: true}, {Label: "temp", Path: temp, Counts: true}}
 	for _, e := range extra {
-		v := gateVolume{Label: "extra", Path: e.Path, Counts: true}
+		v := gateVolume{Label: gateVolumeExtra, Path: e.Path, Counts: true}
 		if e.Project {
 			v.AtLeast = uint64(e.MinFree)
 		} else {

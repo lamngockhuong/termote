@@ -16,7 +16,7 @@ import (
 )
 
 const gateUsage = `usage: termote gate [options] -- <command> [arguments]
-       termote gate status [--fresh] [--caches] [--json]
+       termote gate status [--fresh] [--caches] [--json] | --machine <label|id> [--json] | --all-machines [--json]
        termote gate watch [--interval <5s>] [--detach] [--notify] [--caches] [--idle-exit <30m>] | --stop
        termote gate caches [--json] | clean [<name>...]
        termote gate config [list | get <key> | set <key> <value> | unset <key>] [--project] [--json]
@@ -25,6 +25,11 @@ const gateUsage = `usage: termote gate [options] -- <command> [arguments]
 // cmdGate runs a command once the machine has room for it. The command begins
 // at the first --, before any flag is read: its own flags are never the gate's.
 func (c *cli) cmdGate(args []string) error {
+	if len(args) == 0 || args[0] != "status" && args[0] != "guard" {
+		if err := refuseGateMachine(args); err != nil {
+			return err
+		}
+	}
 	if len(args) > 0 {
 		switch args[0] {
 		case "config":

@@ -53,7 +53,7 @@ func TestMachineProxyHelpers(t *testing.T) {
 		t.Error("originAuth without sign-in or on the socket")
 	}
 	for rest, read := range map[string]bool{"asks": true, "asks/Q1/files/content": true, "asks/Q1/files/raw": true, "mux-update": true,
-		"agent-start-flags": true, "asks/Q1/answer": false, "asks/Q1/dismiss": false, "worktree-setup/proposal": false} {
+		"agent-start-flags": true, "gate": true, "asks/Q1/answer": false, "asks/Q1/dismiss": false, "worktree-setup/proposal": false} {
 		if machineReadRe.MatchString(rest) != read {
 			t.Errorf("machineReadRe(%q) = %v", rest, !read)
 		}

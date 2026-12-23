@@ -43,6 +43,15 @@ type gateIOProc struct {
 	start    uint64
 }
 
+// gateIOCounts says what the figures of gateIOProc hold: "disk", or "all" with
+// pipes and the network.
+func gateIOCounts() string {
+	if gateIODiskOnly {
+		return "disk"
+	}
+	return "all"
+}
+
 func (p gateIOProc) total() float64 { return p.ReadBps + p.WriteBps }
 
 // ioActivity compares two samples: the processes that read or wrote, the one

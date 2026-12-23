@@ -150,6 +150,7 @@ type gateWatch struct {
 	sampler  gateSampler
 	settings func() gateConfig
 	volumes  func(context.Context, gateConfig) volumeLooks // of the user's settings
+	home     string                                        // for board: never told by its name
 	now      func() time.Time
 	every    time.Duration
 	poll     time.Duration
@@ -195,6 +196,7 @@ func (c *cli) watcher(kind string, sampler gateSampler) *gateWatch {
 		set, _ := c.resolveGate("", nil)
 		return set.cfg
 	}
+	w.home = c.home
 	w.volumes = func(ctx context.Context, cfg gateConfig) volumeLooks {
 		return lookAtVolumes(ctx, "", c.home, os.TempDir(), cfg.Volumes)
 	}

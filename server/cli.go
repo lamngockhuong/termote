@@ -584,7 +584,9 @@ Commands:
                        [--pause-on-hold] [--max-pause <5m>] [--min-free <10GB>] [--label <name>]
   gate status          How loaded the machine is, the slots, the commands that run and wait, and
                        the programs that read and write most [--fresh] (measure now)
-                       [--caches] (and what build caches take) [--json]
+                       [--caches] (and what build caches take) [--json];
+                       --machine <label|id>: of one of your machines, --all-machines: of this
+                       one and all of them (through the running server)
   gate watch           Measure the machine for every gate; the server does it while one is used
                        [--interval <5s>] [--detach] [--notify] (desktop notifications)
                        [--caches] (when a disk is almost full, tell what build caches take)
