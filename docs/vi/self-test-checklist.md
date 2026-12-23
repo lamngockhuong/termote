@@ -989,11 +989,11 @@ Linux/macOS với tmux và với Zellij (`termote start --mux tmux|zellij`); Win
       quyền; Codex có Mặc định, Chỉ đọc, Ghi trong workspace và Bỏ qua mọi quyền; OpenCode có Mặc định và Tự duyệt
 - [ ] Khởi động Claude Code ở Hỏi trước: dòng lệnh có `--permission-mode manual`, và agent hỏi bạn trước khi sửa file đầu tiên, dù
       tài khoản Claude của bạn mặc định là auto
-- [ ] Đổi chế độ ở Cài đặt → Chat, dòng "Claude Code khởi động ở": lần khởi động sau và khi bấm Tiếp tục đều dùng chế độ này. Thiết
+- [ ] Đổi chế độ ở Cài đặt → Quyền, khối "Khởi động từ Chat", dòng Claude Code: lần khởi động sau và khi bấm Tiếp tục đều dùng chế độ này. Thiết
       bị khác không bị ảnh hưởng
 - [ ] Chọn Bỏ qua mọi quyền: Chat hiện cảnh báo của Claude Code thành thẻ, bạn chấp nhận thì agent mới chạy
 - [ ] `termote agents start --mode` chỉ nhận `default`, `plan` và `read-only`; đưa `bypass` vào thì bị từ chối
-- [ ] Ở Cài đặt → Quyền, "Claude Code khởi động từ CLI" ban đầu là Tự động: chạy `termote agents start
+- [ ] Ở Cài đặt → Quyền, khối "Khởi động từ CLI", dòng Claude Code ban đầu là Tự động: chạy `termote agents start
       --workspace <id> --kind claude` không có `--mode` thì lệnh báo "in auto mode". Đổi sang Hỏi trước: agent khởi động sau đó hỏi bạn trước lệnh đầu tiên
 - [ ] Trong ứng dụng desktop, mở Cài đặt → Khởi động agent và lưu `--model=<name>`: chip chế độ có thêm `+1`. Không lưu được
       `--permission-mode=plan`, cũng như từ nào không bắt đầu bằng `-`

@@ -45,10 +45,16 @@ describe('CliStartModeRow', () => {
     const calls = stub(saved('auto'), { status: 200, body: { ok: true } })
     await show()
     expect(screen.getByRole('combobox', NAME)).toHaveValue('auto')
+    expect(
+      screen.getByRole('region', { name: 'Started from the CLI' }),
+    ).toContainElement(screen.getByRole('combobox', NAME))
+    expect(screen.getByRole('combobox', NAME)).toHaveAccessibleDescription(
+      /^In this mode Claude Code acts without asking.*When termote agents start.*Approved jobs/,
+    )
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
       'Ask first',
       '⚠ Accept edits',
-      '⚠ Auto',
+      'Auto',
     ])
     await pick('default')
     expect(calls[1]).toEqual({
@@ -57,6 +63,11 @@ describe('CliStartModeRow', () => {
       body: JSON.stringify({ kind: 'claude', mode: 'default' }),
     })
     expect(screen.getByRole('combobox', NAME)).toHaveValue('default')
+    // It asks: no shield, and ⚠ on Auto in the list instead
+    expect(screen.getByRole('option', { name: '⚠ Auto' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', NAME)).toHaveAccessibleDescription(
+      /^When termote agents start/,
+    )
   })
 
   it('drops a read begun before a save that answers after it', async () => {
@@ -99,7 +110,7 @@ describe('CliStartModeRow', () => {
     await show('safe')
     expect(screen.getByRole('combobox', NAME)).toHaveValue('auto')
     expect(screen.getByRole('option', { name: 'Ask first' })).toBeEnabled()
-    expect(screen.getByRole('option', { name: '⚠ Auto' })).toBeDisabled()
+    expect(screen.getByRole('option', { name: 'Auto' })).toBeDisabled()
   })
 
   it('keeps the saved mode and says why when a save fails', async () => {

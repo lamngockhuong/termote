@@ -520,6 +520,24 @@ describe('SettingsModal', () => {
     expect(
       screen.getByRole('combobox', { name: 'OpenCode starts in' }),
     ).toBeInTheDocument()
+    // Under the card's title and line, a row says just the agent
+    const card = screen.getByRole('region', { name: 'Started from the Chat' })
+    expect(card).toContainElement(claude)
+    expect(within(card).getByText('Claude Code')).toBeInTheDocument()
+    expect(claude).toHaveAccessibleDescription(/^Only on this device/)
+  })
+
+  it('finds a start mode row by its whole title, without the card around it', () => {
+    renderModal({ agentStartModes: 'all' })
+    const card = screen.getByRole('region', { name: 'Started from the Chat' })
+    const heading = within(card).getByText('Started from the Chat')
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Search settings' }),
+      { target: { value: 'codex starts' } },
+    )
+    expect(heading).not.toBeVisible()
+    expect(within(card).getByText('Codex starts in')).toBeVisible()
+    expect(within(card).getByText('Claude Code starts in')).not.toBeVisible()
   })
 
   it('toggles copyOnSelect', () => {

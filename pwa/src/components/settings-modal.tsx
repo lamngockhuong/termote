@@ -39,6 +39,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { agentLabel } from '../chat-agents'
 import { CHAT_WIDTHS, type ChatWidth } from '../chat-width'
 import { THEMES, useTheme } from '../contexts/theme-context'
 import {
@@ -133,7 +134,7 @@ import { PlanLimitsSection } from './plan-limits-section'
 import { PromptTemplatesSection } from './prompt-templates-section'
 import { ServerSection } from './server-section'
 import { SettingsCard } from './settings-card'
-import { ITEM_LIST } from './settings-item-list'
+import { ITEM_LIST, SEARCHED_LIST } from './settings-item-list'
 import { CONTROL, SettingsRow } from './settings-row'
 import {
   matchesSettings,
@@ -149,6 +150,7 @@ import { SettingsTransferSection } from './settings-transfer-section'
 import { ShortcutsSection } from './shortcuts-section'
 import { SigninsSection } from './signins-section'
 import { SkillsSection } from './skills-section'
+import { StartModeSelect } from './start-mode-select'
 import { StartOptionsSection } from './start-options-section'
 import { Button, FOCUS_RING, IconButton } from './ui/button'
 import { SegmentedControl } from './ui/segmented-control'
@@ -441,12 +443,7 @@ function SettingsGroup({
   const titleFound =
     searching && words.length > 0 && matchesSettings(words, groupTexts)
   const title = t(titleKey)
-  // While searching, the hairline goes between the rows that show: a hidden
-  // last row would leave the one above it with a line of its own
-  const list =
-    searching && !titleFound
-      ? 'border-y border-border *:border-border [&>:not([hidden])~:not([hidden])]:border-t ui-native:mx-4 ui-native:overflow-hidden ui-native:rounded-panel ui-native:border-0 ui-neutral:mx-4 ui-neutral:rounded-panel ui-neutral:border'
-      : ITEM_LIST
+  const list = searching && !titleFound ? SEARCHED_LIST : ITEM_LIST
   return (
     <section
       data-group={id}
@@ -2137,32 +2134,39 @@ export function SettingsModal({
       titleKey: 'settings.group.permissions',
       keywords: 'settings.keywords.permissions',
       icon: ShieldCheck,
-      rows: [
-        ...AGENT_MODE_ROWS.map(({ kind, title }) => {
-          const key = AGENT_MODE_SETTING[kind]
-          return (
-            <SettingsRow
-              key={kind}
-              title={title}
-              desc={t('settings.agentModeDesc')}
-            >
-              <select
-                aria-label={t(title)}
-                value={startModeOf(kind, settings[key], modes)}
-                onChange={(e) => onUpdateSetting(key, e.target.value as never)}
-                className={`px-2 ${CONTROL} ${FOCUS_RING}`}
-              >
-                {offeredModes(kind, modes).map((m) => (
-                  <option key={m.mode} value={m.mode}>
-                    {m.loosens ? `⚠ ${t(m.label)}` : t(m.label)}
-                  </option>
-                ))}
-              </select>
-            </SettingsRow>
-          )
-        }),
-        <CliStartModeRow key="cli" modes={modes} />,
-      ],
+      cards: true,
+      rows: (
+        <div className="flex flex-col gap-5 pt-1">
+          <SettingsCard
+            title={t('settings.chatStarts')}
+            desc={t('settings.chatStartsDesc')}
+          >
+            {(descId) =>
+              AGENT_MODE_ROWS.map(({ kind, title }) => {
+                const key = AGENT_MODE_SETTING[kind]
+                return (
+                  <SettingsRow
+                    key={kind}
+                    title={title}
+                    shortTitle={agentLabel(kind)}
+                    keywords="settings.chatStartsDesc"
+                  >
+                    <StartModeSelect
+                      kind={kind}
+                      label={t(title)}
+                      describedBy={descId}
+                      value={startModeOf(kind, settings[key], modes)}
+                      options={offeredModes(kind, modes)}
+                      onChange={(mode) => onUpdateSetting(key, mode as never)}
+                    />
+                  </SettingsRow>
+                )
+              })
+            }
+          </SettingsCard>
+          <CliStartModeRow modes={modes} />
+        </div>
+      ),
     })
   }
 
