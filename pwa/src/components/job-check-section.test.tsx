@@ -84,6 +84,21 @@ describe('JobCheckSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Check log' }))
     expect(await screen.findByText('the log')).toBeInTheDocument()
   })
+
+  it('opens the log of a run going on and closes it', async () => {
+    mockLog.mockResolvedValue('so far')
+    render(
+      <JobCheckSection
+        job={job({ state: 'running', runId: 'r1' }, { worktree: undefined })}
+      />,
+    )
+    expect(status()).toHaveTextContent('Termote checks its work')
+    fireEvent.click(screen.getByRole('button', { name: 'Check log' }))
+    expect(await screen.findByText('so far')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toHaveTextContent('Fix login')
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
 })
 
 describe('jobLiveWords', () => {
@@ -94,6 +109,10 @@ describe('jobLiveWords', () => {
     expect(jobLiveWords(job(undefined, { live, checkPending: true }), t)).toBe(
       'jobs.check.pending',
     )
+    const pending = (status: 'gone' | 'working') =>
+      jobLiveWords(job(undefined, { live: { status }, checkPending: true }), t)
+    expect(pending('gone')).toBe('jobs.check.pending')
+    expect(pending('working')).toBe('jobs.live.working')
     expect(jobLiveWords(job({ state: 'running' }, { live }), t)).toBe(
       'jobs.check.running',
     )

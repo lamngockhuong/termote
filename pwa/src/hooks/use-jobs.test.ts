@@ -240,26 +240,36 @@ describe('useJobs', () => {
       base: 'main',
       setup: 'none',
     }
-    await act(() => setJobCheck(job('a', { run }), true).then(() => {}))
+    await act(() => setJobCheck(job('a'), run, true).then(() => {}))
     expect(api.updateJob).toHaveBeenLastCalledWith('a', {
       run: { ...sent, check: true },
       updated: 'a-1',
     })
     // Off is left out: an older server refuses the name
     await act(() =>
-      setJobCheck(job('a', { run: { ...run, check: true } }), false).then(
-        () => {},
-      ),
+      setJobCheck(job('a'), { ...run, check: true }, false).then(() => {}),
     )
     expect(api.updateJob).toHaveBeenLastCalledWith('a', {
       run: sent,
       updated: 'a-1',
     })
     await act(() =>
-      setJobCheck(job('a', { run: { kind: 'codex' } }), false).then(() => {}),
+      setJobCheck(job('a'), { kind: 'codex' }, false).then(() => {}),
     )
     expect(api.updateJob).toHaveBeenLastCalledWith('a', {
       run: { kind: 'codex' },
+      updated: 'a-1',
+    })
+    // A worktree from the default base
+    await act(() =>
+      setJobCheck(
+        job('a'),
+        { kind: 'codex', worktree: { branch: 'x' } },
+        true,
+      ).then(() => {}),
+    )
+    expect(api.updateJob).toHaveBeenLastCalledWith('a', {
+      run: { kind: 'codex', branch: 'x', check: true },
       updated: 'a-1',
     })
   })

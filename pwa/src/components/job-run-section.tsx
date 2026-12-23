@@ -87,7 +87,7 @@ export function JobRunSection({ job, canApprove, canChange }: Props) {
     setBusy(true)
     setProblem(null)
     try {
-      if (op === 'check') await setJobCheck(job, !run.check)
+      if (op === 'check') await setJobCheck(job, run, !run.check)
       else await runJob(job, op)
     } catch (err) {
       if (refusedByOlderMachine(err)) setRefused(true)

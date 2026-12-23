@@ -139,7 +139,7 @@ describe('JobRunSection', () => {
     expect(toggle()).not.toBeChecked()
     expect(screen.queryByTestId('job-run-check')).toBeNull()
     await act(async () => fireEvent.click(toggle() as HTMLElement))
-    expect(mockCheck).toHaveBeenCalledWith(off, true)
+    expect(mockCheck).toHaveBeenCalledWith(off, off.run, true)
 
     const on = job({ run: { ...run, check: true }, runView })
     rerender(<JobRunSection job={on} canApprove canChange />)
@@ -151,8 +151,21 @@ describe('JobRunSection', () => {
     expect(screen.getByText(/with nobody watching/)).toBeInTheDocument()
     mockCheck.mockRejectedValueOnce(new Error('offline'))
     await act(async () => fireEvent.click(toggle() as HTMLElement))
-    expect(mockCheck).toHaveBeenLastCalledWith(on, false)
+    expect(mockCheck).toHaveBeenLastCalledWith(on, on.run, false)
     expect(screen.getByRole('alert')).toBeInTheDocument()
+
+    // A server that does not say how long
+    rerender(
+      <JobRunSection
+        job={job({
+          run: on.run,
+          runView: { approved: false, checkCommands: ['make'] },
+        })}
+        canApprove
+        canChange
+      />,
+    )
+    expect(screen.getByText(/for 0 min at most/)).toBeInTheDocument()
 
     // No commands, or a job that cannot be changed here: no switch
     rerender(

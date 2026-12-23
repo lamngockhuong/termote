@@ -575,21 +575,24 @@ export function revokeJobGrant(job: Job, grantId: string): Promise<Job> {
   return write(() => saved(revokeGrant(job.id, grantId)))
 }
 
-// Turns the check of job's run on or off, the rest of the run as it is; the
-// run then waits for a new approval. Throws RequestError.
-export function setJobCheck(job: Job, check: boolean): Promise<Job> {
-  const run = job.run
+// Turns the check of run, job's, on or off, the rest of it as it is; the run
+// then waits for a new approval. Throws RequestError.
+export function setJobCheck(
+  job: Job,
+  run: NonNullable<Job['run']>,
+  check: boolean,
+): Promise<Job> {
   return changeJob(job, {
     run: {
-      kind: run?.kind ?? '',
-      ...(run?.mode ? { mode: run.mode } : {}),
-      ...(run?.worktree
+      kind: run.kind,
+      ...(run.mode ? { mode: run.mode } : {}),
+      ...(run.worktree
         ? {
             branch: run.worktree.branch,
             ...(run.worktree.base ? { base: run.worktree.base } : {}),
           }
         : {}),
-      ...(run?.setup ? { setup: run.setup } : {}),
+      ...(run.setup ? { setup: run.setup } : {}),
       ...(check ? { check } : {}),
     },
   })
