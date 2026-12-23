@@ -5380,6 +5380,8 @@ export interface PRTriggerAuthor {
   id: number
   login: string
   bot?: boolean
+  // The GitHub host the id is of
+  host?: string
 }
 
 // A pull request a trigger made a job for: its latest round, what made it
@@ -5522,7 +5524,7 @@ export interface PRTriggerInput {
   enabled?: boolean
   // The accounts the user was shown for authors: the save is refused when a
   // login names another one by then (pr_author_changed)
-  accounts?: { login: string; id: number }[]
+  accounts?: { login: string; id: number; host?: string }[]
 }
 
 // The triggers are the open machine's, else this server's, as the schedules
@@ -5641,14 +5643,16 @@ export async function dismissLegacyPRTriggers(): Promise<void> {
 const PR_TRIGGER_SAVE_TIMEOUT_MS = 75_000
 
 // Saves a new trigger, which approves it; id: as createSchedule's, and the
-// proposal's own for one of an agent's (proposal). Throws RequestError
+// proposal's own for one of an agent's (proposal). One held to the accounts
+// shown goes to a path of its own, which an older Termote, that would not
+// check them, refuses (405). Throws RequestError
 // (run_user_only, pr_trigger_invalid, pr_author_unknown, pr_author_changed,
 // proposal_gone, too_many_pr_triggers...).
 export async function createPRTrigger(
   input: PRTriggerInput & { id: string; proposal?: string },
 ): Promise<PRTrigger> {
   const res = await templateRequest(
-    prTriggersPath(),
+    input.accounts ? prTriggerPath(input.id) : prTriggersPath(),
     'POST',
     input,
     PR_TRIGGER_SAVE_TIMEOUT_MS,

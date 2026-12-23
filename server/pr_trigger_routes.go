@@ -164,103 +164,116 @@ func (a *agentAPI) handlePRTriggers(w http.ResponseWriter, r *http.Request) {
 		}
 		jsonOK(w, body)
 	case http.MethodPost:
-		if !requireWriteRole(w, r) || !userOnly(w, r) {
-			return
-		}
-		var in struct {
-			prTriggerInput
-			ID string `json:"id"`
-			// Proposal: the agent's proposal this saves; the trigger takes
-			// its id.
-			Proposal string      `json:"proposal"`
-			Accounts []prAccount `json:"accounts"`
-		}
-		if !decodeJobBodyOnly(w, r, &in) || !a.prTriggersReady(w) {
-			return
-		}
-		if in.ID != "" && !validTemplateID(in.ID) {
-			writeJobError(w, invalidPRTrigger("id is 16 hex digits"))
-			return
-		}
-		if in.Proposal != "" && in.ID != in.Proposal {
-			writeJobError(w, invalidPRTrigger("a proposal's trigger is saved under the proposal's id"))
-			return
-		}
-		if old, ok := a.schedules.trigger(in.ID); ok {
-			// Sent again: the workspace may be closed, or the agent gone,
-			// since the first made it.
-			c, err := checkPRTriggerInput(in.prTriggerInput)
-			if err == nil {
-				next := prTriggerOf(c, a.savedRepo(in.Workspace, old.Repo))
-				next.Authors, ok = knownAuthors(c.logins, old.Authors)
-				if !ok || !samePRTrigger(old, next) {
-					err = errPRTriggerChanged
-				}
-			}
-			if err != nil {
-				writeJobError(w, err)
-				return
-			}
-			a.proposalSaved(in.Proposal)
-			a.respondPRTrigger(w, old)
-			return
-		}
-		if in.Proposal != "" {
-			if err := a.proposalToSave(in.Proposal); err != nil {
-				writeJobError(w, err)
-				return
-			}
-		}
-		t, err := a.checkedPRTrigger(r.Context(), in.prTriggerInput, "", nil)
-		if err == nil && (in.Proposal != "" || len(in.Accounts) > 0) {
-			// A proposal's logins are an agent's: saved only as the
-			// accounts the user was shown.
-			err = a.asShown(t.Authors, in.Accounts)
-		}
-		if err != nil {
-			writeJobError(w, err)
-			return
-		}
-		by, via := auditWho(r)
-		now := a.schedules.now().UTC().Round(0)
-		t.ID = cmp.Or(in.ID, newTemplateID())
-		t.Since, t.Created, t.Updated = now, now, now
-		t.Run.Approval = &jobRunApproval{By: by, At: now, Digest: templateDigest(t.template())}
-		var saved *prTrigger
-		err = a.schedules.change(func(f *scheduleFile) error {
-			// Saved while this request read GitHub.
-			if i := slices.IndexFunc(f.Triggers, func(x prTrigger) bool { return x.ID == t.ID }); i >= 0 {
-				if !samePRTrigger(f.Triggers[i], t) {
-					return errPRTriggerChanged
-				}
-				old := f.Triggers[i].clone()
-				saved = &old
-				return errNoChange
-			}
-			if len(f.Triggers) >= maxPRTriggers {
-				return errTooManyPRTriggers
-			}
-			f.Triggers = append(f.Triggers, t)
-			return nil
-		})
-		if saved != nil {
-			a.proposalSaved(in.Proposal)
-			a.respondPRTrigger(w, *saved)
-			return
-		}
-		if err != nil {
-			writeJobError(w, err)
-			return
-		}
-		auditf("pr_trigger_created", "trigger", t.ID, "digest", t.Run.Approval.Digest, "kind", t.Run.Kind,
-			"mode", cmp.Or(t.Run.Mode, "default"), "base", t.Base, "setup", t.Run.Setup, "authors", len(t.Authors), "proposal", in.Proposal, "by", by, "via", via)
-		a.proposalSaved(in.Proposal)
-		a.prTriggers.wake(t.ID)
-		a.respondPRTrigger(w, t)
+		a.createPRTrigger(w, r, "")
 	default:
 		w.Header().Set("Allow", "GET, POST")
 		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
+}
+
+// createPRTrigger makes a trigger. At pr-triggers/{id} (shown, that id) it is
+// saved only as the accounts the user was shown, and may be an agent's
+// proposal. A path of its own, and not a field of the usual create: a Termote
+// from before accounts were checked would leave such a field out and approve
+// whoever the logins name by then, while it refuses the path (405).
+func (a *agentAPI) createPRTrigger(w http.ResponseWriter, r *http.Request, shown string) {
+	if !requireWriteRole(w, r) || !userOnly(w, r) {
+		return
+	}
+	var in struct {
+		prTriggerInput
+		ID string `json:"id"`
+		// Proposal: the agent's proposal this saves; the trigger takes
+		// its id.
+		Proposal string      `json:"proposal"`
+		Accounts []prAccount `json:"accounts"`
+	}
+	if !decodeJobBodyOnly(w, r, &in) || !a.prTriggersReady(w) {
+		return
+	}
+	if in.ID != "" && !validTemplateID(in.ID) {
+		writeJobError(w, invalidPRTrigger("id is 16 hex digits"))
+		return
+	}
+	if in.ID != shown && (shown != "" || in.Proposal != "" || len(in.Accounts) > 0) {
+		writeJobError(w, invalidPRTrigger("a trigger saved as the accounts shown is posted to its own id"))
+		return
+	}
+	if in.Proposal != "" && in.ID != in.Proposal {
+		writeJobError(w, invalidPRTrigger("a proposal's trigger is saved under the proposal's id"))
+		return
+	}
+	if old, ok := a.schedules.trigger(in.ID); ok {
+		// Sent again: the workspace may be closed, or the agent gone,
+		// since the first made it.
+		c, err := checkPRTriggerInput(in.prTriggerInput)
+		if err == nil {
+			next := prTriggerOf(c, a.savedRepo(in.Workspace, old.Repo))
+			next.Authors, ok = knownAuthors(c.logins, old.Authors)
+			// The one there may hold another account of a login than the
+			// one shown here: not this save's.
+			if !ok || !samePRTrigger(old, next) || shown != "" && accountsAsShown(old.Authors, in.Accounts) != nil {
+				err = errPRTriggerChanged
+			}
+		}
+		if err != nil {
+			writeJobError(w, err)
+			return
+		}
+		_ = a.proposalSaved(in.Proposal)
+		a.respondPRTrigger(w, old)
+		return
+	}
+	if in.Proposal != "" {
+		if err := a.proposalToSave(in.Proposal); err != nil {
+			writeJobError(w, err)
+			return
+		}
+	}
+	t, err := a.checkedPRTrigger(r.Context(), in.prTriggerInput, "", nil)
+	if err == nil && shown != "" {
+		err = a.asShown(t.Authors, in.Accounts)
+	}
+	if err != nil {
+		writeJobError(w, err)
+		return
+	}
+	by, via := auditWho(r)
+	now := a.schedules.now().UTC().Round(0)
+	t.ID = cmp.Or(in.ID, newTemplateID())
+	t.Since, t.Created, t.Updated = now, now, now
+	t.Run.Approval = &jobRunApproval{By: by, At: now, Digest: templateDigest(t.template())}
+	var saved *prTrigger
+	err = a.schedules.change(func(f *scheduleFile) error {
+		// Saved while this request read GitHub.
+		if i := slices.IndexFunc(f.Triggers, func(x prTrigger) bool { return x.ID == t.ID }); i >= 0 {
+			if !samePRTrigger(f.Triggers[i], t) {
+				return errPRTriggerChanged
+			}
+			old := f.Triggers[i].clone()
+			saved = &old
+			return errNoChange
+		}
+		if len(f.Triggers) >= maxPRTriggers {
+			return errTooManyPRTriggers
+		}
+		f.Triggers = append(f.Triggers, t)
+		return nil
+	})
+	if saved != nil {
+		_ = a.proposalSaved(in.Proposal)
+		a.respondPRTrigger(w, *saved)
+		return
+	}
+	if err != nil {
+		writeJobError(w, err)
+		return
+	}
+	auditf("pr_trigger_created", "trigger", t.ID, "digest", t.Run.Approval.Digest, "kind", t.Run.Kind,
+		"mode", cmp.Or(t.Run.Mode, "default"), "base", t.Base, "setup", t.Run.Setup, "authors", len(t.Authors), "proposal", in.Proposal, "by", by, "via", via)
+	_ = a.proposalSaved(in.Proposal)
+	a.prTriggers.wake(t.ID)
+	a.respondPRTrigger(w, t)
 }
 
 func (a *agentAPI) respondPRTrigger(w http.ResponseWriter, t prTrigger) {
@@ -392,11 +405,16 @@ func (a *agentAPI) resolveAuthors(ctx context.Context, repo string, logins []str
 	return out, nil
 }
 
-// handlePRTrigger: PUT changes trigger {id} (approving it again); DELETE
-// removes it (its jobs stay in the ledger, unapproved from then on).
+// handlePRTrigger: PUT changes trigger {id} (approving it again); POST makes
+// it, as the accounts the user was shown; DELETE removes it (its jobs stay in
+// the ledger, unapproved from then on).
 func (a *agentAPI) handlePRTrigger(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPost {
+		a.createPRTrigger(w, r, r.PathValue("id"))
+		return
+	}
 	if r.Method != http.MethodPut && r.Method != http.MethodDelete {
-		w.Header().Set("Allow", "PUT, DELETE")
+		w.Header().Set("Allow", "POST, PUT, DELETE")
 		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
@@ -412,6 +430,14 @@ func (a *agentAPI) handlePRTrigger(w http.ResponseWriter, r *http.Request) {
 		}
 		if !a.prTriggersReady(w) {
 			return
+		}
+		// The proposal it was saved from goes first, if it is still kept:
+		// it would show again with its trigger gone.
+		if _, ok := a.schedules.trigger(id); ok {
+			if err := a.proposalSaved(id); errors.Is(err, errJobsBusy) {
+				writeJobError(w, err)
+				return
+			}
 		}
 		err := a.schedules.change(func(f *scheduleFile) error {
 			i := slices.IndexFunc(f.Triggers, func(t prTrigger) bool { return t.ID == id })

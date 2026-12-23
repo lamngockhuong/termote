@@ -42,12 +42,26 @@ describe('UNSAFE_CHARS', () => {
     '\u{e007f}',
     '\u{e0100}',
     '\u{e01ef}',
+    '\u034f',
+    '\u17b5',
+    '\u180b',
+    '\u180f',
+    '\u206a',
+    '\ufff0',
+    '\u{1bca0}',
+    '\u{1d173}',
+    '\u{e0fff}',
   ])('matches %j', (c) => {
     expect(c.replace(UNSAFE_CHARS, '')).toBe('')
   })
 
   it('leaves ordinary text, joined emoji and joiners in scripts', () => {
-    for (const text of ['abc é 😀 ✓', '👩\u200d💻', 'می\u200cخواهم']) {
+    for (const text of [
+      'abc é 😀 ✓',
+      'e\u0301 a\u0323\u0302',
+      '👩\u200d💻',
+      'می\u200cخواهم',
+    ]) {
       expect(text.replace(UNSAFE_CHARS, '')).toBe(text)
     }
   })

@@ -66,7 +66,7 @@ saved with each subscription (`server/push_watch.go#pushWatcher.deliverEvent`).
    (`pwa/src/components/settings-modal.tsx#toggle`). The switch is disabled while the browser denied
    it, on an iPhone/iPad outside the Home Screen app, or while the service worker lacks the current
    push handler (`pwa/src/components/settings-modal.tsx#NotifyAgentsRow`).
-2. The page subscribes only while the active worker answers version 10
+2. The page subscribes only while the active worker answers version 11
    (`pwa/src/utils/notify-permission.ts#NOTIFY_WORKER_VERSION`, `#notifyWorkerReady`,
    `pwa/src/hooks/use-push-subscription.ts#enable`), and repeats the subscribe on load, every 10
    minutes while shown and when shown again
@@ -255,7 +255,7 @@ removes it (`server/alert_webhook.go#alertWebhook.removeDevices`,
    snapshot lists every pane of every window, psmux excepted (`server/mux_tmux.go#listTmuxPanes`).
    Is the guide's limit only psmux's now? (Lam Ngoc Khuong)
 2. `docs/security-invariants/pwa.md#security-invariants-pwa` says the PWA subscribes while the
-   worker answers version 2; the code requires version 10
+   worker answers version 2; the code requires version 11
    (`pwa/src/utils/notify-permission.ts#NOTIFY_WORKER_VERSION`). Update the invariant? (Lam Ngoc
    Khuong)
 3. A new webhook sends Long turns (`server/alert_webhook.go#defaultWebhookEvents`), while the device

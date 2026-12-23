@@ -58,6 +58,7 @@ const noTriggers: Handler = () =>
 const NO_PR_TRIGGERS: Record<string, Handler> = {
   'GET /pr-triggers': noTriggers,
   'POST /pr-triggers': noTriggers,
+  'POST /pr-triggers/{id}': noTriggers,
   'PUT /pr-triggers/{id}': noTriggers,
   'DELETE /pr-triggers/{id}': noTriggers,
   'GET /pr-triggers/default-base': noTriggers,

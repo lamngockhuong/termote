@@ -665,6 +665,8 @@ export default {
     'Danh sách này để bạn kiểm tra điều kiện, và chưa có việc nào được thêm. Khi bạn lưu, một số pull request ở đây có thể có việc ngay: trigger đã lưu nhận cả những pull request mở từ lúc nó được tạo, được bật lại, hay đổi nhánh base hoặc repository.',
   'jobs.prTriggers.form.proposalGone':
     'Trigger nháp này đã bị bỏ qua hoặc hết hạn. Bấm lưu lần nữa để tạo trigger từ nội dung đang có ở đây.',
+  'jobs.prTriggers.form.tooOld':
+    'Bản Termote này cũ hơn nên không kiểm tra được các tài khoản đã hiện. Hãy cập nhật nó rồi tải lại trang.',
   'jobs.prTriggers.form.proposalTitle': 'Trigger nháp',
   'jobs.prTriggers.form.proposalHint':
     'Một agent đề xuất trigger này cho {repo}. Không có gì chạy cho tới khi bạn lưu.',

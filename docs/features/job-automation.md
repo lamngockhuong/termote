@@ -309,7 +309,7 @@ Termote, or a shell outside Termote (`pwa/src/components/overview-pr-triggers.ts
 opens the trigger's form filled in, to change and save; **Dismiss** removes the proposal. The agent gave only
 logins, so the form reads the GitHub account each one names and shows it, and saves only once every login has
 one (`pwa/src/components/pr-trigger-edit-sheet.tsx#PRTriggerEditSheet`,
-`server/pr_trigger_match.go#agentAPI.handlePRAuthors`). The save names those accounts; the server reads them
+`server/pr_trigger_match.go#agentAPI.handlePRAuthors`). The save names those accounts, each with its GitHub host; the server reads them
 again and refuses when one is another by then (`pr_author_changed`,
 `server/pr_trigger_match.go#accountsAsShown`). Saving makes the trigger, under the proposal's id, and approves it.
 

@@ -115,8 +115,8 @@ func TestMachineSchedulesFromSignedInBrowser(t *testing.T) {
 		}
 	}
 	tr = triggerBody(map[string]any{"workspace": "$1", "id": "00000000000000cc", "proposal": "00000000000000cc", "enabled": false,
-		"accounts": []prAccount{{Login: "alice", ID: 101}}})
-	id, _ = saved(t, do("POST", "pr-triggers", tr), "trigger")
+		"accounts": []prAccount{{Login: "alice", ID: 101, Host: "github.com"}}})
+	id, _ = saved(t, do("POST", "pr-triggers/00000000000000cc", tr), "trigger")
 	if got, ok := m.machine.schedules.trigger(id); !ok || got.Run.Approval.By != by {
 		t.Errorf("saved proposal %+v, want by %s", got, by)
 	}

@@ -159,17 +159,21 @@ func (a *agentAPI) registerPRMatchRoutes(mux *http.ServeMux) {
 	mux.HandleFunc(prMatchesRoute, a.handlePRMatches)
 }
 
-// prAccount is the account a login named when the user was shown it.
+// prAccount is the account a login named when the user was shown it: an id
+// is one host's.
 type prAccount struct {
 	Login string `json:"login"`
 	ID    int64  `json:"id"`
+	Host  string `json:"host"`
 }
 
 // accountsAsShown is nil when every author is the account shown was for its
 // login: what the user saw is what is saved.
 func accountsAsShown(authors []prAuthor, shown []prAccount) error {
 	for _, au := range authors {
-		if !slices.ContainsFunc(shown, func(s prAccount) bool { return s.ID == au.ID && strings.EqualFold(s.Login, au.Login) }) {
+		if !slices.ContainsFunc(shown, func(s prAccount) bool {
+			return s.ID == au.ID && strings.EqualFold(s.Login, au.Login) && strings.EqualFold(s.Host, au.Host)
+		}) {
 			return errPRAuthorChanged
 		}
 	}
@@ -182,6 +186,7 @@ type prAuthorView struct {
 	Login string `json:"login"`
 	ID    int64  `json:"id"`
 	Bot   bool   `json:"bot,omitempty"`
+	Host  string `json:"host"`
 }
 
 // prLookAt is what both routes ask about: the checkout, its GitHub
@@ -277,7 +282,7 @@ func (a *agentAPI) handlePRAuthors(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]prAuthorView, len(list))
 	for i, au := range list {
-		out[i] = prAuthorView{Login: au.Login, ID: au.ID, Bot: au.Bot}
+		out[i] = prAuthorView{Login: au.Login, ID: au.ID, Bot: au.Bot, Host: au.Host}
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	jsonOK(w, map[string]any{"authors": out})

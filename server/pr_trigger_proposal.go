@@ -35,8 +35,19 @@ var errPRBaseUnknown = &codedError{"pr_trigger_base_unknown", "the repository ha
 // prompt holds nothing the form cannot.
 var errPRProposalHidden = &codedError{"pr_proposal_hidden", "the prompt has characters the user would not see (invisible, or changing how the text reads); write it without them", http.StatusBadRequest}
 
-// hidesText reports text with a character its reader does not see: hiddenRune's,
-// the line separators and Hangul fillers, and the joiners and variation
+// showsNothing is the rest of what Unicode has shown as nothing
+// (Default_Ignorable_Code_Point) and the line separators, beyond hiddenRune's
+// and the joiners and variation selectors: ordinary accents are none of them.
+func showsNothing(r rune) bool {
+	switch r {
+	case 0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x180B, 0x180C, 0x180D, 0x180F, 0x2028, 0x2029, 0x2065, 0x3164, 0xFFA0:
+		return true
+	}
+	return r >= 0xFFF0 && r <= 0xFFF8 || r >= 0xE0000 && r <= 0xE0FFF
+}
+
+// hidesText reports text with a character its reader does not see: hiddenRune's
+// and showsNothing's, and the joiners and variation
 // selectors where no emoji or script needs them (two in a row, but for U+FE0F
 // before a joiner, or a selector other than the text and emoji ones), since
 // runs of them can spell out hidden words.
@@ -47,7 +58,7 @@ func hidesText(s string) bool {
 		selector := r >= 0xFE00 && r <= 0xFE0F
 		wasQuiet := last == 0x200C || last == 0x200D || last >= 0xFE00 && last <= 0xFE0F
 		switch {
-		case hiddenRune(r), r == 0x2028, r == 0x2029, r == 0x115F, r == 0x1160, r == 0x3164, r == 0xFFA0:
+		case hiddenRune(r), showsNothing(r):
 			return true
 		case selector && r < 0xFE0E:
 			return true
@@ -178,7 +189,7 @@ func (a *agentAPI) handlePRProposals(w http.ResponseWriter, r *http.Request) {
 	}
 	// Looked at before anything is read: one proposed again, or one too
 	// many, costs no gh call.
-	waiting, err := a.prProposals.list()
+	waiting, err := a.waitingProposals()
 	if err != nil {
 		writeJobError(w, err)
 		return
@@ -241,14 +252,31 @@ func (a *agentAPI) proposalToSave(id string) error {
 }
 
 // proposalSaved takes out proposal id, whose trigger is made. One left (the
-// file busy) is hidden by its trigger's id and expires.
-func (a *agentAPI) proposalSaved(id string) {
+// file busy, logged) is hidden by its trigger's id, and taken out by the next
+// proposal or with the trigger.
+func (a *agentAPI) proposalSaved(id string) error {
 	if id == "" || a.prProposals == nil {
-		return
+		return nil
 	}
-	if err := a.prProposals.remove(id); err != nil && !errors.Is(err, errProposalNotFound) {
-		log.Printf("pr triggers: take out proposal %s: %v", id, err)
+	err := a.prProposals.remove(id)
+	if err == nil || errors.Is(err, errProposalNotFound) {
+		return nil
 	}
+	log.Printf("pr triggers: take out proposal %s: %v", id, err)
+	return err
+}
+
+// waitingProposals is the proposals the user has not saved; one left behind
+// by its save is taken out, and takes no place.
+func (a *agentAPI) waitingProposals() ([]prTriggerProposal, error) {
+	list, err := a.prProposals.list()
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(list, func(p prTriggerProposal) bool {
+		_, saved := a.schedules.trigger(p.ID)
+		return saved && a.proposalSaved(p.ID) == nil
+	}), nil
 }
 
 // baseExists is nil when base is a branch of the GitHub repository of the

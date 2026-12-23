@@ -101,7 +101,9 @@ beforeEach(() => {
   api.base.mockReset()
   api.base.mockResolvedValue('trunk')
   api.accounts.mockReset()
-  api.accounts.mockResolvedValue([{ id: 101, login: 'alice' }])
+  api.accounts.mockResolvedValue([
+    { id: 101, login: 'alice', host: 'github.com' },
+  ])
   api.matches.mockReset()
 })
 
@@ -812,7 +814,9 @@ describe('PRTriggerEditSheet with an agent’s proposal', () => {
     expect(check()).toBeDisabled()
     fireEvent.submit(save()!.closest('form')!)
     expect(api.save).not.toHaveBeenCalled()
-    await act(async () => land([{ id: 101, login: 'alice', bot: true }]))
+    await act(async () =>
+      land([{ id: 101, login: 'alice', bot: true, host: 'github.com' }]),
+    )
     expect(account('alice', 101)).toHaveTextContent('bot')
     expect(check()).toBeNull()
     type('Title', 'Mine')
@@ -835,7 +839,7 @@ describe('PRTriggerEditSheet with an agent’s proposal', () => {
           base: 'develop',
           setup: 'none',
         },
-        accounts: [{ login: 'alice', id: 101 }],
+        accounts: [{ login: 'alice', id: 101, host: 'github.com' }],
       },
       { id: PROPOSAL.id, again: false, proposal: true },
     )
@@ -907,7 +911,7 @@ describe('PRTriggerEditSheet with an agent’s proposal', () => {
     expect(account('alice', 555)).toBeInTheDocument()
   })
 
-  it('saves as a new trigger once asked again when the proposal is gone', async () => {
+  it('saves under the same id once asked again when the proposal is gone', async () => {
     const onClose = await open()
     type('Title', 'Edited')
     api.save.mockRejectedValueOnce(new RequestError(409, 'proposal_gone', 'x'))
@@ -921,10 +925,10 @@ describe('PRTriggerEditSheet with an agent’s proposal', () => {
     const [input, to] = api.save.mock.calls[1]
     expect(input).toMatchObject({
       title: 'Edited',
-      accounts: [{ login: 'alice', id: 101 }],
+      accounts: [{ login: 'alice', id: 101, host: 'github.com' }],
     })
-    expect(to).toEqual({ id: expect.any(String), again: false })
-    expect(to.id).not.toBe(PROPOSAL.id)
+    // Another tab's save of it may still land: found then, never doubled
+    expect(to).toEqual({ id: PROPOSAL.id, again: true })
     expect(onClose).toHaveBeenCalled()
   })
 

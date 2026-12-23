@@ -79,7 +79,7 @@ func (p *proposalTest) proposals() []any {
 	return list
 }
 
-func aliceShown() []prAccount { return []prAccount{{Login: "alice", ID: 101}} }
+func aliceShown() []prAccount { return []prAccount{{Login: "alice", ID: 101, Host: "github.com"}} }
 
 func (p *proposalTest) save(id string, patch map[string]any) (int, map[string]any) {
 	p.t.Helper()
@@ -87,7 +87,7 @@ func (p *proposalTest) save(id string, patch map[string]any) (int, map[string]an
 	for k, v := range patch {
 		in[k] = v
 	}
-	return p.do("full", http.MethodPost, prTriggersRoute, in)
+	return p.do("full", http.MethodPost, prTriggersRoute+"/"+id, in)
 }
 
 // An agent's proposal is kept apart from the triggers, its logins unread,
@@ -180,13 +180,13 @@ func TestPRProposalRefusals(t *testing.T) {
 // and the scripts that need a joiner.
 func TestHidesText(t *testing.T) {
 	seq := func(rs ...rune) string { return "a" + string(rs) + "b" }
-	for _, s := range []string{seq(0x202E), seq(0xE0041), seq(0xE0158), seq(0x200B), seq(0x2028), seq(0x3164), seq(0xFE01),
+	for _, s := range []string{seq(0x202E), seq(0xE0041), seq(0xE0158), seq(0x200B), seq(0x2028), seq(0x3164), seq(0xFE01), seq(0x034F), seq(0x17B4), seq(0x180B), seq(0x2065), seq(0xFFF0), seq(0xE0FFF),
 		seq(0x200D, 0x200C), seq(0xFE0F, 0xFE0F), seq(0x200D, 0xFE0F)} {
 		if !hidesText(s) {
 			t.Errorf("%+q taken", s)
 		}
 	}
-	for _, s := range []string{"", "Review {pr}\n\tđọc kỹ", seq(0x2764, 0xFE0F, 0x200D, 0x1F525), seq(0x1F469, 0x200D, 0x1F4BB), seq(0x0645, 0x200C, 0x0634)} {
+	for _, s := range []string{"", "Review {pr}\n\tđọc kỹ", seq(0x0301), seq(0x0323, 0x0302), seq(0x2764, 0xFE0F, 0x200D, 0x1F525), seq(0x1F469, 0x200D, 0x1F4BB), seq(0x0645, 0x200C, 0x0634)} {
 		if hidesText(s) {
 			t.Errorf("%+q refused", s)
 		}
@@ -266,7 +266,7 @@ func TestPRProposalSave(t *testing.T) {
 	p := newProposalTest(t)
 	id := p.propose(nil)
 	for _, as := range append([]string{"socket", "view"}, bridgeOthers...) {
-		if code, _ := p.do(as, http.MethodPost, prTriggersRoute, triggerBody(map[string]any{"id": id, "proposal": id, "accounts": aliceShown()})); code != http.StatusForbidden {
+		if code, _ := p.do(as, http.MethodPost, prTriggersRoute+"/"+id, triggerBody(map[string]any{"id": id, "proposal": id, "accounts": aliceShown()})); code != http.StatusForbidden {
 			t.Errorf("%s saved it: %d", as, code)
 		}
 	}
@@ -276,7 +276,9 @@ func TestPRProposalSave(t *testing.T) {
 	}{
 		"no accounts":   {map[string]any{"accounts": nil}, "pr_author_changed"},
 		"another id":    {map[string]any{"accounts": []prAccount{{Login: "alice", ID: 7}}}, "pr_author_changed"},
-		"another login": {map[string]any{"accounts": []prAccount{{Login: "bob", ID: 101}}}, "pr_author_changed"},
+		"another login": {map[string]any{"accounts": []prAccount{{Login: "bob", ID: 101, Host: "github.com"}}}, "pr_author_changed"},
+		"another host":  {map[string]any{"accounts": []prAccount{{Login: "alice", ID: 101, Host: "ghe.example.com"}}}, "pr_author_changed"},
+		"no host":       {map[string]any{"accounts": []prAccount{{Login: "alice", ID: 101}}}, "pr_author_changed"},
 		"other id":      {map[string]any{"id": "00000000000000ff"}, "pr_trigger_invalid"},
 	} {
 		if code, out := p.save(id, c.patch); code == http.StatusOK || out["code"] != c.code {
@@ -322,15 +324,62 @@ func TestPRProposalSave(t *testing.T) {
 	if list, _ := p.store.list(); len(list) != 0 {
 		t.Errorf("left %+v", list)
 	}
-	// An ordinary save names the accounts if it likes; a change as well
-	if code, out := p.do("full", http.MethodPost, prTriggersRoute, triggerBody(map[string]any{"accounts": []prAccount{{Login: "alice", ID: 9}}})); code != http.StatusConflict || out["code"] != "pr_author_changed" {
+	// Another account of the login was shown than the one it was saved as
+	// (it changed hands between two tabs): not this save's
+	bob := []prAccount{{Login: "alice", ID: 202, Host: "github.com"}}
+	if code, out := p.save(id, map[string]any{"title": "Edited", "accounts": bob}); code != http.StatusConflict || out["code"] != "pr_trigger_changed" {
+		t.Errorf("saved as another account = %d %v", code, out)
+	}
+	// Any new trigger may be held to the accounts shown, at its own path
+	// only: an older Termote would leave them out at the usual one
+	const own = "00000000000000ee"
+	if code, out := p.save(own, map[string]any{"proposal": "", "accounts": bob}); code != http.StatusConflict || out["code"] != "pr_author_changed" {
 		t.Errorf("another account = %d %v", code, out)
+	}
+	for _, patch := range []map[string]any{{"id": own, "accounts": aliceShown()}, {"id": own, "proposal": own}} {
+		if code, out := p.do("full", http.MethodPost, prTriggersRoute, triggerBody(patch)); code != http.StatusBadRequest || out["code"] != "pr_trigger_invalid" {
+			t.Errorf("%v at the usual path = %d %v", patch, code, out)
+		}
+	}
+	if code, out := p.save(own, map[string]any{"title": "Own", "proposal": ""}); code != http.StatusOK {
+		t.Errorf("a new one as shown = %d %v", code, out)
 	}
 	if code, out := p.change(id, map[string]any{"accounts": []prAccount{{Login: "alice", ID: 9}}}); code != http.StatusConflict || out["code"] != "pr_author_changed" {
 		t.Errorf("change to another account = %d %v", code, out)
 	}
 	if code, out := p.change(id, map[string]any{"accounts": aliceShown()}); code != http.StatusOK {
 		t.Errorf("change = %d %v", code, out)
+	}
+}
+
+// A proposal its save left behind takes no place, answers none proposed
+// again, and never shows again once its trigger is removed.
+func TestPRProposalLeftBehind(t *testing.T) {
+	p := newProposalTest(t)
+	leave := func(id string) {
+		t.Helper()
+		now := time.Now().UTC()
+		if _, _, err := p.store.add(prTriggerProposal{ID: id, Repo: p.repo, Created: now, Expires: now.Add(time.Hour),
+			Input: prTriggerInput{Title: "Left", Authors: []string{"alice"}, Base: "main", Prompt: "x", Run: json.RawMessage(`{"kind":"claude"}`)}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	id := p.propose(nil)
+	if code, out := p.save(id, nil); code != http.StatusOK {
+		t.Fatalf("save = %d %v", code, out)
+	}
+	leave(id)
+	next := p.propose(map[string]any{"title": "Next"})
+	if list, _ := p.store.list(); len(list) != 1 || list[0].ID != next {
+		t.Errorf("after the next proposal %+v", list)
+	}
+	leave(id)
+	tr, _ := p.st.trigger(id)
+	if code, out := p.do("full", http.MethodDelete, prTriggersRoute+"/"+id+"?updated="+tr.Updated.Format(time.RFC3339Nano), nil); code != http.StatusOK {
+		t.Fatalf("remove = %d %v", code, out)
+	}
+	if list := p.proposals(); len(list) != 1 || list[0].(map[string]any)["id"] != next {
+		t.Errorf("after the removal %v", list)
 	}
 }
 
@@ -497,7 +546,7 @@ func TestPRTriggerLooksOfTrigger(t *testing.T) {
 	}
 	// A save that finds another account has the next look read it again
 	p.user("alice", 777, "User")
-	if code, out := p.do("full", http.MethodPost, prTriggersRoute, triggerBody(map[string]any{"accounts": []prAccount{{Login: "alice", ID: 555}}})); out["code"] != "pr_author_changed" {
+	if code, out := p.save("00000000000000ee", map[string]any{"proposal": "", "accounts": []prAccount{{Login: "alice", ID: 555, Host: "github.com"}}}); out["code"] != "pr_author_changed" {
 		t.Fatalf("save = %d %v", code, out)
 	}
 	if _, out = p.do("full", http.MethodGet, prAuthorsRoute+"?workspace=w1&login=alice", nil); out["authors"].([]any)[0].(map[string]any)["id"] != 777.0 {

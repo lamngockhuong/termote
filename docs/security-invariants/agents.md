@@ -2328,7 +2328,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
 - **PR triggers** (`server/pr_trigger.go`, `server/pr_trigger_store.go`, `server/pr_trigger_routes.go`,
   `server/pr_trigger_gh.go`, `server/pr_trigger_vars.go`, `server/pr_trigger_proposal.go`,
   `server/pr_trigger_proposal_store.go`, `server/pr_trigger_match.go`, `server/base_fetch.go`; `GET`/`POST
-  /api/mux/pr-triggers`, `PUT`/`DELETE /api/mux/pr-triggers/{id}`, `DELETE /api/mux/pr-triggers/legacy`, `GET
+  /api/mux/pr-triggers`, `POST`/`PUT`/`DELETE /api/mux/pr-triggers/{id}`, `DELETE /api/mux/pr-triggers/legacy`, `GET
   /api/mux/pr-triggers/default-base`, `POST /api/mux/pr-trigger-proposals`, `DELETE
   /api/mux/pr-trigger-proposals/{id}`, `GET /api/mux/pr-trigger-authors`, `GET /api/mux/pr-trigger-matches`): a trigger is an event source that makes jobs from an approved template,
   as a schedule makes them from a cron expression. It watches one repository's open pull requests into one base
@@ -2380,21 +2380,27 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     of the GitHub repository (`baseExists`: the remote-tracking branch in the main checkout, else one `gh` read;
     400 `pr_trigger_base_unknown`). So is a prompt
     with characters its reader would not see (`hidesText`: bidi controls, tags, variation selectors, runs of
-    joiners; 400 `pr_proposal_hidden`, `TestHidesText`), since saving approves what the form shows. No login is read on GitHub then. One with the content, authors and repository of
+    joiners, the other characters Unicode shows as nothing; 400 `pr_proposal_hidden`, `TestHidesText`), since saving approves what the form shows. No login is read on GitHub then. One with the content, authors and repository of
     a proposal waiting answers that one's id; past 10 waiting (7 days each) a new one is refused (409
     `too_many_pr_proposals`), so proposing alone pushes out none the user has not seen (dismissing is anyone's with
     the write role, an agent's too, as a schedule's proposal), and both are looked at before any `gh`
-    call (`TestPRProposalLimit`). Its base reads have a bound of their own (30 an hour, `prProposalLooksPerHour`),
-    so an agent cannot use up what the form reads for the user. `from` is as a schedule's proposal's; `pane` is
+    call (`TestPRProposalLimit`). Its base reads have a bound of their own (30 an hour, `prProposalLooksPerHour`), apart from the form's count,
+    but both, and the loop's reads, share the server's own `gh` budget (`ghRunner`) and the user's GitHub rate limit: under
+    contention a proposal can delay them by those 30 calls at most. `from` is as a schedule's proposal's; `pane` is
     looked up in this server's own snapshot, from the id its local CLI names, never taken over the bridge. Both
     are shown and nothing checks them. The repository's path never reaches a client. Dismissing one takes the write
     role. A file that cannot be read is never overwritten, and leaves the triggers listed without `proposals`.
-  - **Saving a proposal is the user's save.** `POST pr-triggers` with `proposal` takes `canGrant` as any other, and
+  - **Saving a proposal is the user's save.** `POST pr-triggers/{id}` with `proposal`, the same id, takes `canGrant` as any other, and
     the trigger takes the proposal's id, so two tabs or a save sent again never make two; the proposal must still
     wait (409 `proposal_gone`) unless that trigger is there. Its logins are an agent's: the save must name the
-    accounts the form showed (`accounts`, login and id), and is refused when a login read again is another account
-    (409 `pr_author_changed`, `accountsAsShown`, `TestPRProposalSave`). Any other save is held to `accounts` when it
-    names them. The proposal is taken out after the trigger is written; one left is hidden by the trigger's id.
+    accounts the form showed (`accounts`: login, id and the host the id is of), and is refused when a login read again is another account
+    (409 `pr_author_changed`, `accountsAsShown`, `TestPRProposalSave`). A trigger already there under that id
+    answers only a save whose accounts are its own (else 409 `pr_trigger_changed`). Any other new trigger may be held to
+    `accounts`, at the same path: `POST pr-triggers` refuses both fields, and a Termote from before them, which would
+    leave them out and approve whoever the logins name by then, answers the path with 405. A `PUT` is held to
+    `accounts` when it names them. The proposal is taken out after the trigger is written; one left is hidden by the
+    trigger's id, takes no place, and is taken out by the next proposal or before its trigger is removed
+    (`TestPRProposalLeftBehind`).
   - **What the form reads.** `GET /api/mux/pr-trigger-authors` (the account each login names) and `GET
     /api/mux/pr-trigger-matches` (`server/pr_trigger_match.go`): `crossSiteRejection`, `requireWriteRole`,
     `userOnly`, since they spend the user's `gh`. The matches are decided by the loop's own checks

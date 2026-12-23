@@ -3,7 +3,8 @@
 // overrides and isolates (U+202E makes "0001" read "1000"), the line and
 // paragraph separators, and the characters that show nothing: zero-width
 // spaces, the soft hyphen, invisible operators, interlinear annotation
-// marks, the Hangul fillers, the supplementary variation selectors and the
+// marks, the grapheme joiner, the Khmer and Mongolian marks and the Hangul
+// fillers with no shape, the supplementary variation selectors and the
 // tag characters (both can spell out hidden text; it costs showing the tags of
 // a subdivision flag, the black flag U+1F3F4 followed by tags). The zero-width joiner and
 // non-joiner stay: they join emoji (👩‍💻) and shape Indic and Persian text. A notification strips them
@@ -11,8 +12,8 @@
 // cannot import this); the table view and the agent overview show them as
 // ⟨U+XXXX⟩.
 const INVISIBLE =
-  '\\u00ad\\u061c\\u115f\\u1160\\u180e\\u200b\\u200e\\u200f\\u2028-\\u202e\\u2060-\\u2064' +
-  '\\u2066-\\u2069\\u3164\\ufeff\\uffa0\\ufff9-\\ufffb\\u{e0000}-\\u{e007f}\\u{e0100}-\\u{e01ef}'
+  '\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180f\\u200b\\u200e\\u200f\\u2028-\\u202e\\u2060-\\u206f' +
+  '\\u3164\\ufeff\\uffa0\\ufff0-\\ufffb\\u{1bca0}-\\u{1bca3}\\u{1d173}-\\u{1d17a}\\u{e0000}-\\u{e0fff}'
 
 export const UNSAFE_CHARS = new RegExp(
   `[\\u0000-\\u001f\\u007f-\\u009f${INVISIBLE}]`,

@@ -183,9 +183,10 @@ export function PRTriggerEditSheet({
   const machine = useOpenMachine()
   // A new one's id (a proposal's own), the same for every try, and whether
   // one of them got no answer: it may be saved already
-  const [newId, setNewId] = useState(() => proposal?.id ?? newEntryId())
+  const [newId] = useState(() => proposal?.id ?? newEntryId())
   // The proposal was dismissed or expired meanwhile: the draft stays, and is
-  // saved as a new trigger once the user asks again
+  // saved without it once the user asks again, under the same id: another
+  // tab's save of it may still land, and is then found
   const [gone, setGone] = useState(false)
   const again = useRef(false)
   const [saving, setSaving] = useState(false)
@@ -321,7 +322,11 @@ export function PRTriggerEditSheet({
       ...(trigger && { enabled: trigger.enabled }),
       ...(looks &&
         found && {
-          accounts: known.accounts?.map(({ login, id }) => ({ login, id })),
+          accounts: known.accounts?.map(({ login, id, host }) => ({
+            login,
+            id,
+            host,
+          })),
         }),
     }
     setSaving(true)
@@ -345,8 +350,7 @@ export function PRTriggerEditSheet({
         known.check()
       if (err instanceof RequestError && err.code === 'proposal_gone') {
         setGone(true)
-        setNewId(newEntryId())
-        again.current = false
+        again.current = true
         setProblem(t('jobs.prTriggers.form.proposalGone'))
         setSaving(false)
         return

@@ -66,7 +66,8 @@ func TestAgentsTriggerCommands(t *testing.T) {
 	tc := m.cli
 	for _, args := range [][]string{
 		{"trigger"}, {"trigger", "run"}, {"trigger", "propose"}, {"trigger", "propose", "--what"}, {"trigger", "propose", `{"title":"x","enabled":true}`},
-		{"trigger", "propose", `{"title":"x","what":1}`}, {"trigger", "propose", "--workspace", "no-such", triggerProposal},
+		{"trigger", "propose", `{"title":"x","what":1}`}, {"trigger", "propose", "--workspace", "$1", triggerProposal + " {}"},
+		{"trigger", "propose", "--workspace", "$1", triggerProposal + " x"}, {"schedule", "propose", "--workspace", "$1", `{"title":"x"} {}`}, {"trigger", "propose", "--workspace", "no-such", triggerProposal},
 		{"trigger", "list", "extra"}, {"trigger", "list", "--what"},
 	} {
 		if err := tc.dispatch("agents", args); err == nil {

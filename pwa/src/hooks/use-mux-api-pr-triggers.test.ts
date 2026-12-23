@@ -146,6 +146,10 @@ describe('pull request trigger requests', () => {
       type: 'application/json',
       body: { ...INPUT, id: 'a1' },
     })
+    // Held to the accounts shown: a path an older Termote refuses
+    sent = mockFetch({ trigger: TRIGGER })
+    await createPRTrigger({ ...INPUT, id: 'a1', accounts: [] })
+    expect(sent[0].url).toBe('/api/mux/pr-triggers/a1')
     sent = mockFetch({ trigger: TRIGGER })
     expect(await updatePRTrigger('r/1', { ...INPUT, updated: 'u1' })).toEqual(
       TRIGGER,

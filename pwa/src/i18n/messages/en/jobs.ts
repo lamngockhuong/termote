@@ -796,6 +796,8 @@ export default {
     'This is to check the conditions, and nothing was added. Saving can add jobs for some of these: a saved trigger takes pull requests opened since it was made, last turned on, or given another base or repository.',
   'jobs.prTriggers.form.proposalGone':
     'The draft was dismissed or expired. Save again to make the trigger from what is here.',
+  'jobs.prTriggers.form.tooOld':
+    'This Termote is older and cannot check the accounts shown. Update it, then reload this page.',
   'jobs.prTriggers.form.proposalTitle': 'Draft trigger',
   'jobs.prTriggers.form.proposalHint':
     'An agent proposed this trigger for {repo}. Nothing runs until you save it.',

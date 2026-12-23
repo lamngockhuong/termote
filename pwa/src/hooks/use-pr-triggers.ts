@@ -205,7 +205,13 @@ function holds(t: PRTrigger, input: PRTriggerInput): boolean {
     key(
       t,
       t.authors.map((a) => a.login),
-    ) === key(input, input.authors) && onWorkspace(t, input.workspace)
+    ) === key(input, input.authors) &&
+    onWorkspace(t, input.workspace) &&
+    // The accounts shown, not only their logins: one may have changed hands
+    (!input.accounts ||
+      t.authors.every((a) =>
+        input.accounts?.some((s) => s.id === a.id && s.host === a.host),
+      ))
   )
 }
 

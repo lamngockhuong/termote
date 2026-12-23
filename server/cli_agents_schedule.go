@@ -179,6 +179,9 @@ func (c *cli) readProposal(arg, whose, usage string, in any) error {
 	if err := dec.Decode(in); err != nil {
 		return usageError("the proposal is not %s JSON: %v\n%s", whose, err, usage)
 	}
+	if _, err := dec.Token(); err != io.EOF {
+		return usageError("the proposal is one JSON object, with nothing after it\n%s", usage)
+	}
 	return nil
 }
 

@@ -19,5 +19,7 @@ export function prTriggerErrorText(
     return t('jobs.prTriggers.form.invalid', {
       reason: visibleUnsafe(err.message),
     })
+  // A Termote that would not hold the save to the accounts shown
+  if (err.status === 405) return t('jobs.prTriggers.form.tooOld')
   return serverErrorText(err, t)
 }
