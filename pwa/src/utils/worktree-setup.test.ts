@@ -134,6 +134,31 @@ describe('checkWorktreeSetup', () => {
   })
 })
 
+describe('the check', () => {
+  const withCheck = (c: Partial<WorktreeSetupConfig> = {}) => ({
+    ...emptySetup({ setupTimeout: 10, teardownTimeout: 5, checkTimeout: 20 }),
+    ...c,
+  })
+  it('is checked as the other commands and timeouts', () => {
+    expect(checkWorktreeSetup(withCheck({ check: ['pnpm test'] }))).toEqual([])
+    expect(
+      checkWorktreeSetup(withCheck({ check: ['a', 'b\nc'], checkTimeout: 61 })),
+    ).toEqual([
+      { field: 'check', index: 1, reason: 'oneLine' },
+      { field: 'checkTimeout', index: -1, reason: 'range' },
+    ])
+  })
+
+  it('is sent only when the server sent one', () => {
+    expect(setupConfigOf(withCheck())).toMatchObject({
+      check: [],
+      checkTimeout: 20,
+    })
+    expect(setupConfigOf(config())).not.toHaveProperty('check')
+    expect(setupConfigOf(config())).not.toHaveProperty('checkTimeout')
+  })
+})
+
 describe('checkWorktreeSetup overlaps', () => {
   it('leaves an item already refused out of the overlap check', () => {
     expect(

@@ -874,8 +874,9 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   /api/mux/worktree-setup/rerun`, `GET /api/mux/worktree-setup/runs/{runId}[/log]`, `GET|POST|DELETE
   /api/mux/worktree-setup/proposal`, `POST /api/mux/worktree-setup/proposal/apply`; `caps.worktreeSetup`
   for a full client on a backend with worktrees). Files copied from the main checkout into a
-  worktree Termote makes, symlinks made there, setup commands run after the create and teardown
-  commands run before Termote removes it.
+  worktree Termote makes, symlinks made there, setup commands run after the create, teardown
+  commands run before Termote removes it, and check commands run in a job's worktree once its agent says
+  it is done (only for a job whose approved run asks for it, Checks in agents.md).
   - _No path from a client_: every route names a repository by `groupId` only, the run by its 16-hex
     `runId`; the key is the real path (`EvalSymlinks`, `worktreeSetupKey`, compared without case on
     Windows and macOS) of the entry `Linked == false` in `ListWorktrees(groupId)`, else the list's
@@ -889,7 +890,10 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     0700, `v`, `worktree-setup.lock`, `updated` compared on every write, a newer version's file read
     only, 409 `newer_format`), never a file in the repository. At most 200 repositories, 100 copies, 20
     symlinks, 20 commands per block, 4096 bytes per command, 1024 per path; timeouts in minutes, setup
-    1–60 (default 10), teardown 1–30 (default 5). `validateWorktreeSetup`: a path is relative with `/`,
+    1–60 (default 10), teardown 1–30 (default 5), check 1–60 (default 20). A file holding a check is `v: 2`
+    (`worktreeSetupFormatCheck`), which an older Termote only reads, so it never drops the check; without one it
+    stays `v: 1`. A save or a proposal that names no `check` keeps the one there (`keepCheck`), since a page or a
+    CLI older than this server does not know it. `validateWorktreeSetup`: a path is relative with `/`,
     no empty, `.` or `..` part, no `.git` part in any case, no `\` or `:`, no control or hidden
     character, listed once, a symlink not inside or around another item; a command is valid UTF-8, one
     line, without a control or hidden character (`hiddenRune`), any space but the plain one, or more
@@ -932,7 +936,10 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     dialog shows every command whole, and what is applied runs on that machine only. The GET answers the proposal
     beside the current entry (`stale` when it changed since); `apply` saves it only while the entry's
     `updated` is still the one the proposal was made against (409 `worktree_setup_conflict`), and a
-    replaced or expired id is 409 `proposal_gone`.
+    replaced or expired id is 409 `proposal_gone`. A proposal that changes the check is applied only when the
+    page says it showed it (`shown: ["check"]`, else 409 `client_too_old`, `checkChanged`,
+    `TestProposalApplyNeedsTheCheckShown`): a page older than this server, another Termote's say, would have
+    the user approve a command it does not show.
   - _Copies and symlinks_ (`worktree_setup_copy.go`): both checkouts open as `os.Root`; the path check
     runs again; every part on the way is `Lstat`ed in the source (no symlink, folders only) and the
     file is regular and at most 8 MiB (`maxEnvCompare`, so job finish still sees it as the main
@@ -961,7 +968,10 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   - _Runs_ (`worktree_setup_registry.go`): one run at a time per worktree (409 `setup_running`), kept
     as `<runId>.json` beside its log so a restart shows it (`interrupted` when it was running);
     `serve` stops every run as it ends (`stopAll`). Only the copies and symlinks run in
-    `worktreeSlot` (the create's, or the rerun's own take); the commands run after it is released.
+    `worktreeSlot` (the create's, or the rerun's own take); the commands run after it is released. A check
+    is a run of its own kind (`startCheck`): it copies and links nothing, is never the worktree's setup
+    (`setupRunChanged`), counts for the one-at-a-time rule, and starts only with the digest of the commands the
+    user approved (`checkSum`, `check_missing` when they changed or are gone, never a pass). No route starts one.
   - _Output_: only in `<stateDir>/worktree-setup/logs/<runId>.log` (0600, `O_EXCL`, the first and last
     512 KiB of at most 1 MiB kept, 50 runs or 7 days kept), headed by the branch, the worktree, the
     server's `PATH` and the Herdr plugin note; never the server log, an audit line, the job ledger or
@@ -973,7 +983,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     `worktree_setup_none` without copies or setup commands. Copies only add what is missing. No route
     reruns a teardown, and none runs a setup over the CLI or the socket.
   - _Teardown_: in the remove route (after the check before the slot) and in job finish (after its
-    first checks, before the pane's lock and the slot, `finishTeardown`): a setup still running in the
+    first checks, before the pane's lock and the slot, `finishTeardown`): a setup or check still running in the
     worktree stops first (10 s), another remove's teardown going on there is waited for rather than
     cut short, then the teardown runs there and is waited for, at most its timeout
     (the read deadline grows by it; `agents job finish` waits longer). Its failure or timeout never

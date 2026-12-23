@@ -83,7 +83,7 @@ func webhookPriority(kind string) int {
 type webhookWords struct {
 	needsYou, permission, question, finished, job, more, test string
 	jobReview, jobCIFailed, jobMerged, jobPRReview            string
-	jobDispatchFailed                                         string
+	jobDispatchFailed, jobCheck                               string
 	schedule, scheduleMissed                                  string
 	seconds, minutes                                          string
 }
@@ -96,6 +96,7 @@ var webhookText = map[string]webhookWords{
 		jobReview: "ready for review", jobCIFailed: "checks failed", jobMerged: "pull requests merged",
 		jobPRReview: "new review on a pull request", seconds: "%d s", minutes: "%d min",
 		jobDispatchFailed: "Termote stopped starting it after failed starts",
+		jobCheck:          "needs you: its check did not pass, or it stopped",
 		schedule:          "Schedule", scheduleMissed: "a run did not start: run it or skip it in Termote",
 	},
 	"vi": {
@@ -105,6 +106,7 @@ var webhookText = map[string]webhookWords{
 		jobReview: "chờ bạn xem lại", jobCIFailed: "có check không đạt", jobMerged: "đã merge mọi pull request",
 		jobPRReview: "pull request có review mới", seconds: "%d giây", minutes: "%d phút",
 		jobDispatchFailed: "Termote thôi khởi động agent sau nhiều lần không thành công",
+		jobCheck:          "cần bạn xem: chưa qua kiểm tra hoặc đã dừng",
 		schedule:          "Lịch", scheduleMissed: "một lượt chưa chạy: chạy bù hoặc bỏ qua trong Termote",
 	},
 }
@@ -144,6 +146,8 @@ func messageText(m *webhookMessage, lang string, esc func(string) string) string
 			what = w.jobPRReview
 		case "job_dispatch_failed":
 			what = w.jobDispatchFailed
+		case "job_check":
+			what = w.jobCheck
 		default:
 			what = w.jobReview
 		}

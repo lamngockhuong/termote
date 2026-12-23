@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,17 +22,22 @@ import (
 
 // The worktree setup of each repository (worktree_setup_*.go): files copied
 // from the main checkout into a worktree Termote makes, symlinks made there,
-// commands run there after it is made, and commands run there before Termote
-// removes it. Kept in the state dir, by the main checkout's real path: no
+// commands run there after it is made, commands run there before Termote
+// removes it, and commands that check a job's work there. Kept in the state dir, by the main checkout's real path: no
 // file in the repository is ever read or written for it. See the Worktree
 // setup entry of docs/security-invariants/mux.md.
 
 const (
 	worktreeSetupFile = "worktree-setup.json"
 	worktreeSetupLock = "worktree-setup.lock"
-	// worktreeSetupFormat is the file's v; a higher one is a newer
-	// Termote's: read, never written.
-	worktreeSetupFormat = 1
+	// worktreeSetupFormat is the highest v this Termote reads and writes; a
+	// higher one is a newer Termote's: read, never written. A file is
+	// written as worktreeSetupFormatCheck only while an entry has a check
+	// (worktreeSetupFileV): a Termote that knows no check would drop it at
+	// its next write, so that file is read only there.
+	worktreeSetupFormat      = worktreeSetupFormatCheck
+	worktreeSetupFormatBase  = 1
+	worktreeSetupFormatCheck = 2
 	// maxSetupRepos bounds the file: one entry per repository.
 	maxSetupRepos    = 200
 	maxSetupCopies   = 100
@@ -48,6 +55,8 @@ const (
 	maxSetupTimeout        = 60
 	defaultTeardownTimeout = 5
 	maxTeardownTimeout     = 30
+	defaultCheckTimeout    = 20
+	maxCheckTimeout        = 60
 	// maxSetupFileRead bounds the file as read, well above 200 full
 	// entries.
 	maxSetupFileRead = 64 << 20
@@ -74,9 +83,14 @@ type worktreeSetupConfig struct {
 	Symlink  []string `json:"symlink"`
 	Setup    []string `json:"setup"`
 	Teardown []string `json:"teardown"`
-	// SetupTimeout and TeardownTimeout are minutes; 0 is the default.
+	// Check: the commands that check a job's work in its worktree; nothing
+	// but a job whose run asks for it runs them.
+	Check []string `json:"check"`
+	// SetupTimeout, TeardownTimeout and CheckTimeout are minutes; 0 is the
+	// default.
 	SetupTimeout    int `json:"setupTimeout"`
 	TeardownTimeout int `json:"teardownTimeout"`
+	CheckTimeout    int `json:"checkTimeout"`
 }
 
 // worktreeSetupEntry is one repository's setup as saved: Repo is the key,
@@ -93,8 +107,8 @@ type worktreeSetupFileData struct {
 }
 
 // setupProblem names what is wrong with a setup: field is copy, symlink,
-// setup, teardown, setupTimeout or teardownTimeout, index the item's (-1
-// for the field as a whole).
+// setup, teardown, check, setupTimeout, teardownTimeout or checkTimeout,
+// index the item's (-1 for the field as a whole).
 type setupProblem struct {
 	Field  string `json:"field"`
 	Index  int    `json:"index"`
@@ -135,9 +149,55 @@ func (c worktreeSetupConfig) timeouts() (setup, teardown time.Duration) {
 	return time.Duration(s) * time.Minute, time.Duration(t) * time.Minute
 }
 
+// checkTimeout is how long the check may run, its default filled in.
+func (c worktreeSetupConfig) checkTimeout() time.Duration {
+	if c.CheckTimeout <= 0 {
+		return defaultCheckTimeout * time.Minute
+	}
+	return time.Duration(c.CheckTimeout) * time.Minute
+}
+
+// keepCheck is c, as a client sent it, with the check of prev (the setup it
+// replaces) where the client named none: a page or an agent that knows no
+// check never drops one unseen. An empty list removes it.
+func (c worktreeSetupConfig) keepCheck(prev *worktreeSetupEntry) worktreeSetupConfig {
+	if c.Check != nil || prev == nil {
+		return c
+	}
+	c.Check = slices.Clone(prev.Check)
+	if c.CheckTimeout == 0 {
+		c.CheckTimeout = prev.CheckTimeout
+	}
+	return c
+}
+
+// checkSum is the digest of what the check runs, its commands and timeout,
+// that an approval of a job names; "" without a check.
+func (c worktreeSetupConfig) checkSum() string {
+	n := c.normalized()
+	if len(n.Check) == 0 {
+		return ""
+	}
+	b, _ := json.Marshal(struct {
+		V       int      `json:"v"`
+		Check   []string `json:"check"`
+		Seconds int      `json:"seconds"`
+	}{1, n.Check, int(n.checkTimeout() / time.Second)})
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
+
+// worktreeSetupFileV is the v list is written as.
+func worktreeSetupFileV(list []worktreeSetupEntry) int {
+	if slices.ContainsFunc(list, func(e worktreeSetupEntry) bool { return len(e.Check) > 0 || e.CheckTimeout != 0 }) {
+		return worktreeSetupFormatCheck
+	}
+	return worktreeSetupFormatBase
+}
+
 // empty: the setup does nothing.
 func (c worktreeSetupConfig) empty() bool {
-	return len(c.Copy) == 0 && len(c.Symlink) == 0 && len(c.Setup) == 0 && len(c.Teardown) == 0
+	return len(c.Copy) == 0 && len(c.Symlink) == 0 && len(c.Setup) == 0 && len(c.Teardown) == 0 && len(c.Check) == 0
 }
 
 // normalized is c with its commands trimmed, no nil list and the default
@@ -157,12 +217,15 @@ func (c worktreeSetupConfig) normalized() worktreeSetupConfig {
 		return slices.Clone(l)
 	}
 	n := worktreeSetupConfig{Copy: keep(c.Copy), Symlink: keep(c.Symlink), Setup: trim(c.Setup), Teardown: trim(c.Teardown),
-		SetupTimeout: c.SetupTimeout, TeardownTimeout: c.TeardownTimeout}
+		Check: trim(c.Check), SetupTimeout: c.SetupTimeout, TeardownTimeout: c.TeardownTimeout, CheckTimeout: c.CheckTimeout}
 	if n.SetupTimeout == defaultSetupTimeout {
 		n.SetupTimeout = 0
 	}
 	if n.TeardownTimeout == defaultTeardownTimeout {
 		n.TeardownTimeout = 0
+	}
+	if n.CheckTimeout == defaultCheckTimeout {
+		n.CheckTimeout = 0
 	}
 	return n
 }
@@ -212,11 +275,15 @@ func validateWorktreeSetup(c worktreeSetupConfig) []setupProblem {
 	paths("symlink", c.Symlink, maxSetupLinks)
 	commands("setup", c.Setup)
 	commands("teardown", c.Teardown)
+	commands("check", c.Check)
 	if c.SetupTimeout < 0 || c.SetupTimeout > maxSetupTimeout {
 		add("setupTimeout", -1, fmt.Sprintf("from 1 to %d minutes", maxSetupTimeout))
 	}
 	if c.TeardownTimeout < 0 || c.TeardownTimeout > maxTeardownTimeout {
 		add("teardownTimeout", -1, fmt.Sprintf("from 1 to %d minutes", maxTeardownTimeout))
+	}
+	if c.CheckTimeout < 0 || c.CheckTimeout > maxCheckTimeout {
+		add("checkTimeout", -1, fmt.Sprintf("from 1 to %d minutes", maxCheckTimeout))
 	}
 	// Two items where one is a folder of the other would copy or link into
 	// what the other made.
@@ -531,7 +598,7 @@ func (s *worktreeSetupStore) change(op func([]worktreeSetupEntry) ([]worktreeSet
 	if next == nil {
 		next = []worktreeSetupEntry{}
 	}
-	data, err := json.Marshal(worktreeSetupFileData{V: worktreeSetupFormat, Repos: next})
+	data, err := json.Marshal(worktreeSetupFileData{V: worktreeSetupFileV(next), Repos: next})
 	if err != nil {
 		return err
 	}
@@ -572,8 +639,10 @@ func changedSetupFields(a *worktreeSetupEntry, b worktreeSetupConfig) []string {
 		{"symlink", slices.Equal(prev.Symlink, b.Symlink)},
 		{"setup", slices.Equal(prev.Setup, b.Setup)},
 		{"teardown", slices.Equal(prev.Teardown, b.Teardown)},
+		{"check", slices.Equal(prev.Check, b.Check)},
 		{"setupTimeout", prev.SetupTimeout == b.SetupTimeout},
 		{"teardownTimeout", prev.TeardownTimeout == b.TeardownTimeout},
+		{"checkTimeout", prev.CheckTimeout == b.CheckTimeout},
 	} {
 		if !f.same {
 			out = append(out, f.name)

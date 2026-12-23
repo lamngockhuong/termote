@@ -425,6 +425,37 @@ export default {
     'Orchestrator cần Termote chạy native (termote start). Trong container, termote agents sẽ báo là không được hỗ trợ.',
   'jobs.setup.docs': 'Hướng dẫn orchestrator',
   'jobs.setup.copy': 'Sao chép {command}',
+  'jobs.check.title': 'Kiểm tra',
+  'jobs.check.running': 'Termote đang kiểm tra kết quả',
+  'jobs.check.pending': 'Agent đã xong lượt, Termote sắp kiểm tra',
+  'jobs.check.waiting': 'Sẽ chạy khi agent báo đã làm xong',
+  'jobs.check.held': 'Đang chờ: Tự động đang tắt hoặc còn câu hỏi chưa trả lời',
+  'jobs.check.none': 'Chưa chạy',
+  'jobs.check.passed': 'Đạt',
+  'jobs.check.failed': 'Chưa đạt',
+  'jobs.check.stopped': 'Đã dừng, cần bạn xem',
+  'jobs.check.rounds': 'Đã nhắc agent {count}/{most} lần',
+  'jobs.check.error.check_failed': 'Lệnh kiểm tra báo lỗi',
+  'jobs.check.error.check_timed_out':
+    'Lệnh kiểm tra chạy quá thời gian cho phép',
+  'jobs.check.error.not_committed':
+    'Agent còn thay đổi chưa commit hoặc chưa tạo commit nào',
+  'jobs.check.error.no_mark': 'Agent dừng mà không báo đã làm xong',
+  'jobs.check.error.agent_stopped': 'Agent báo không làm tiếp được',
+  'jobs.check.error.agent_gone': 'Agent không còn chạy',
+  'jobs.check.error.agent_interrupted': 'Lượt của agent đã bị dừng',
+  'jobs.check.error.session_live':
+    'Agent đã được mở lại bằng tay nên Termote để bạn tiếp tục',
+  'jobs.check.error.prompt_not_sent': 'Chưa gửi được prompt',
+  'jobs.check.error.nudge_failed': 'Termote không gõ được vào pane của agent',
+  'jobs.check.error.check_interrupted': 'Lượt kiểm tra bị ngắt quá nhiều lần',
+  'jobs.check.error.branch_changed':
+    'Worktree đang ở nhánh hoặc lịch sử commit khác lúc bắt đầu',
+  'jobs.check.error.worktree_gone': 'Worktree không còn',
+  'jobs.check.error.check_submodules':
+    'Termote không kiểm tra repository có submodule',
+  'jobs.check.error.unapproved': 'Phần duyệt hết hiệu lực khi agent đang làm',
+  'jobs.check.error.other': 'Lý do: {code}',
   'jobs.run.title': 'Tự chạy',
   'jobs.run.summary': '{kind}, chế độ {mode}',
   'jobs.run.from': 'từ {base}',
@@ -458,6 +489,12 @@ export default {
   'jobs.run.onMachine': 'Agent của việc này sẽ chạy trên {machine}',
   'jobs.run.signIn':
     'Muốn duyệt việc trên {machine}, hãy đăng nhập ở Termote mở trang này',
+  'jobs.run.checkSwitch':
+    'Chạy lệnh kiểm tra của repository khi agent làm xong',
+  'jobs.run.checkCommands':
+    'Khi agent đã commit xong, Termote chạy các lệnh này trong worktree của việc, tối đa {minutes} phút:',
+  'jobs.run.checkWarning':
+    'Các lệnh chạy bằng quyền tài khoản của bạn, trên mã do agent viết, không có ai theo dõi, và nằm ngoài sandbox cùng chế độ quyền của agent',
   'jobs.run.approve': 'Duyệt',
   'jobs.run.retry': 'Thử lại',
   'jobs.run.failed': 'Không kết nối được server',
@@ -470,6 +507,7 @@ export default {
   'jobs.preamble.skippedSlash':
     'Không gửi: prompt bắt đầu bằng lệnh "/", lệnh đó phải đứng đầu',
   'jobs.event.run': 'Tự chạy',
+  'jobs.event.check': 'Kiểm tra',
   'jobs.save.missing':
     'Không có phản hồi và chưa thấy thay đổi. Hãy thử lại: không có gì bị lưu hai lần',
   'jobs.save.unknown':

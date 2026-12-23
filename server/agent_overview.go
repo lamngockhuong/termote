@@ -563,6 +563,18 @@ type transcriptSummary struct {
 	claudeDir string
 	// cwd: the working directory the usage's Claude row names
 	cwd string
+	// mark, markTS: how the agent said its job ends (jobMarkDone,
+	// jobMarkStopped) on the last line of its newest message, and when;
+	// "" when that message says neither (job_check.go)
+	mark   string
+	markTS string
+	// userTS, userText: the newest message of the user's side (typed by a
+	// person, an orchestrator or Termote), as written.
+	userTS   string
+	userText string
+	// stoppedTS: when the user stopped the newest turn, "" once anybody
+	// wrote after it.
+	stoppedTS string
 }
 
 // summarizeTranscript reads, from the newest entry back: the time of the
@@ -573,6 +585,9 @@ type transcriptSummary struct {
 // session's Claude window.
 func summarizeTranscript(entries []TranscriptEntry, s AgentSession) transcriptSummary {
 	var sum transcriptSummary
+	sum.mark, sum.markTS = transcriptMark(entries)
+	sum.userTS, sum.userText = transcriptUser(entries)
+	sum.stoppedTS = transcriptStopped(entries)
 	for i := len(entries) - 1; i >= 0; i-- {
 		e := entries[i]
 		if sum.lastTS == "" && e.TS != "" {

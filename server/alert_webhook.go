@@ -86,7 +86,8 @@ func (e webhookEvents) wants(ev pushEvent) bool {
 		return e.Blocked
 	case "done":
 		return e.Done != "" && doneAllowed(e.Done, ev.Worked)
-	case "job_review":
+	case "job_review", "job_check":
+		// Both say a job waits for the user's look.
 		return e.JobReview
 	case "job_ci_failed":
 		return e.JobCIFailed

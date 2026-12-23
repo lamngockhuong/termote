@@ -266,6 +266,16 @@ cho bạn; bấm **Thử lại** trong việc để tiếp tục. Muốn dừng,
 `termote agents automation off` trên máy đó: Termote không nhận thêm việc nào để khởi động nữa, còn việc
 đang khởi động dở và agent đang chạy vẫn tiếp tục. Tự động chỉ chạy ở máy chủ native, không chạy trong container.
 
+Với lần chạy có worktree, công tắc **Chạy lệnh kiểm tra của repository khi agent làm xong** (hoặc
+`--check`) cho Termote thử kết quả trước khi bạn xem. Repository cần có
+[lệnh kiểm tra](/vi/usage/sessions/); thẻ duyệt hiện đủ các lệnh này, bạn duyệt là duyệt cả chúng, và khi các
+lệnh đổi thì việc cần bạn duyệt lại. Agent commit rồi báo đã làm xong, Termote chạy các lệnh trong worktree
+của việc và chuyển việc sang Cần xem lại với kết quả đạt. Nếu còn thay đổi chưa commit hoặc có lệnh lỗi,
+Termote nhắc agent, nhiều nhất ba lần, rồi chuyển việc sang Cần xem lại với kết quả chưa đạt và báo cho bạn.
+Agent bị đóng trước khi làm xong được mở lại một lần. Mục **Kiểm tra** của việc cho biết kết quả và mở log.
+Đạt nghĩa là các lệnh chạy thành công trên commit của agent; agent có thể đã sửa cả test, nên bạn vẫn cần đọc
+các thay đổi. Lịch và trigger pull request không có bước kiểm tra.
+
 Vì không có ai trước màn hình, Termote đưa cho mọi agent do nó khởi động một ghi chú ngắn của riêng
 Termote: hãy hỏi bằng `termote agents ask add`, và khi lệnh đó lỗi thì ghi câu hỏi vào phần tóm tắt cuối. Với
 việc do trigger pull request tạo, ghi chú nói thêm rằng nội dung pull request là chữ của người khác,
@@ -668,7 +678,8 @@ mục lệnh đang chạy; `--workspace <id>` chọn workspace khác. Không th�
 xuất mới thay đề xuất trước và chờ 15 phút. Mở Termote: một thanh báo hiện đề xuất, và phần xem lại hiện
 đủ từng lệnh, từng file cạnh cấu hình sắp bị thay. Chỉ trình duyệt đăng nhập bằng mật khẩu hoặc thiết bị
 có toàn quyền mới áp dụng được; nếu cấu hình đã đổi sau khi agent đề xuất, việc áp dụng bị từ chối và
-agent cần đề xuất lại. Không có lệnh nào áp dụng, sửa hay chạy setup.
+agent cần đề xuất lại. Đề xuất có thể kèm lệnh `check`; không nêu thì các lệnh kiểm tra đang có được giữ
+nguyên. Không có lệnh nào áp dụng, sửa hay chạy setup.
 
 ## Agent trên các máy của bạn
 

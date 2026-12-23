@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,26 +11,27 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 )
 
-// worktreeSetupRuns tracks the setup and teardown runs, by worktree: one at
+// worktreeSetupRuns tracks the setup, teardown and check runs, by worktree: one at
 // a time in each, with its state kept as <runId>.json beside its log so it
 // outlives a restart (a run still marked running then was interrupted).
 
 // setupStopWait bounds the wait for a stopped run to end.
 var setupStopWait = 10 * time.Second
 
-var errSetupRunning = &codedError{"setup_running", "a setup or teardown of this worktree is still running", http.StatusConflict}
+var errSetupRunning = &codedError{"setup_running", "a setup, teardown or check of this worktree is still running", http.StatusConflict}
 
 // setupRunMeta is one run's state. Worktree is a host path: the meta route
 // answers it to a full client only, as the worktree list names it; the job
 // ledger and the list keep a setupRunRef.
 type setupRunMeta struct {
 	RunID       string `json:"runId"`
-	Kind        string `json:"kind"` // setup or teardown
+	Kind        string `json:"kind"` // setup, teardown or check
 	Worktree    string `json:"worktree"`
 	Branch      string `json:"branch"`
 	State       string `json:"state"`
@@ -67,6 +69,8 @@ type setupRunRef struct {
 // teardown) runs before start returns and says how many items it refused;
 // then the commands run in the background.
 type setupRunSpec struct {
+	// ID: the run's id, made by the caller (newSetupRunID); "" makes one.
+	ID       string
 	Kind     string
 	Worktree string
 	Branch   string
@@ -210,7 +214,7 @@ func (s *worktreeSetupRuns) start(spec setupRunSpec) (setupRunMeta, error) {
 		s.mu.Unlock()
 		return setupRunMeta{}, errSetupRunning
 	}
-	id := newSetupRunID()
+	id := cmp.Or(spec.ID, newSetupRunID())
 	ctx, cancel := context.WithCancel(context.Background())
 	r := &setupRun{key: key, cancel: cancel, done: make(chan struct{}),
 		meta: setupRunMeta{RunID: id, Kind: spec.Kind, Worktree: spec.Worktree, Branch: spec.Branch, State: setupRunning,
@@ -327,10 +331,10 @@ func (s *worktreeSetupRuns) running(path string) (setupRunMeta, bool) {
 
 // stop cancels the run going on in the worktree and waits, at most
 // setupStopWait, for it to end.
-func (s *worktreeSetupRuns) stop(path string) { s.stopKind(path, "") }
+func (s *worktreeSetupRuns) stop(path string) { s.stopKind(path) }
 
-// stopKind is stop for a run of kind only ("" for any).
-func (s *worktreeSetupRuns) stopKind(path, kind string) {
+// stopKind is stop for a run of one of kinds only (none named: any).
+func (s *worktreeSetupRuns) stopKind(path string, kinds ...string) {
 	key := setupRunKey(path)
 	s.mu.Lock()
 	r := s.activeLocked(key)
@@ -340,7 +344,7 @@ func (s *worktreeSetupRuns) stopKind(path, kind string) {
 		runKind, runID = r.meta.Kind, r.meta.RunID
 	}
 	s.mu.Unlock()
-	if r == nil || kind != "" && runKind != kind {
+	if r == nil || len(kinds) > 0 && !slices.Contains(kinds, runKind) {
 		return
 	}
 	r.cancel()
@@ -348,6 +352,18 @@ func (s *worktreeSetupRuns) stopKind(path, kind string) {
 	case <-r.done:
 	case <-time.After(setupStopWait):
 		log.Printf("worktree setup: run %s still going after %s", runID, setupStopWait)
+	}
+}
+
+// stopRun cancels run id, if it still goes on, wherever its worktree is now.
+func (s *worktreeSetupRuns) stopRun(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, r := range s.active {
+		if r.meta.RunID == id {
+			r.cancel()
+			return
+		}
 	}
 }
 

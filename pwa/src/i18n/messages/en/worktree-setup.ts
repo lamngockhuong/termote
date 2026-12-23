@@ -57,8 +57,14 @@ export default {
     'Run in the worktree before Termote removes it. Make them safe to run twice: a failed teardown never stops the remove.',
   'worktree.field.commandsWarning':
     "Commands run the branch's code with your rights. For a branch you do not know, prefer flags such as --ignore-scripts (npm ci --ignore-scripts).",
+  'worktree.field.check': 'Check commands',
+  'worktree.field.checkHelp':
+    "Run in a job's worktree, in order, for a job you turn the check on for, once its agent says it is done, e.g. pnpm test. All must exit 0. Nothing runs them in other worktrees.",
+  'worktree.field.checkWarning':
+    'They run what the agent just wrote, tests and scripts included, with your rights and nobody watching.',
   'worktree.field.setupTimeout': 'Setup timeout (minutes, 1–60)',
   'worktree.field.teardownTimeout': 'Teardown timeout (minutes, 1–30)',
+  'worktree.field.checkTimeout': 'Check timeout (minutes, 1–60)',
   'worktree.field.none': 'None',
   'worktree.field.addPlaceholderPath': 'A path, e.g. .env.local',
   'worktree.field.addPlaceholderCommand': 'A command, e.g. pnpm install',
@@ -110,7 +116,7 @@ export default {
   'worktree.proposal.dismiss': 'Dismiss',
   'worktree.proposal.title': 'Proposed worktree setup',
   'worktree.proposal.intro':
-    'What the agent proposes, beside the setup now. Nothing changes until you apply it. Read every command: each runs in every new worktree with your rights.',
+    "What the agent proposes, beside the setup now. Nothing changes until you apply it. Read every command: they run in this repository's worktrees with your rights.",
   'worktree.proposal.stale':
     'The setup changed since the agent proposed this. Ask the agent to propose again.',
   'worktree.proposal.gone': 'This proposal was replaced or expired.',
@@ -130,6 +136,7 @@ export default {
   // A run's state; {kind}: Setup or Teardown, {state}: the state
   'worktree.run.setup': 'Setup',
   'worktree.run.teardown': 'Teardown',
+  'worktree.run.check': 'Check',
   'worktree.run.chip': '{kind}: {state}',
   'worktree.state.running': 'running',
   'worktree.state.ok': 'done',
@@ -162,6 +169,7 @@ export default {
   // The log of one run, as plain text
   'worktree.log.setup': 'Setup log',
   'worktree.log.teardown': 'Teardown log',
+  'worktree.log.check': 'Check log',
   'worktree.log.reading': 'Reading the log…',
   'worktree.log.empty': 'The log is empty',
   'worktree.log.failed': 'Could not read the log',

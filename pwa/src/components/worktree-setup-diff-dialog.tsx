@@ -12,7 +12,11 @@ import type { MessageKey } from '../i18n/messages/en'
 import { Trans } from '../i18n/trans'
 import { serverErrorText } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
-import { diffSetupList, SETUP_LIST_FIELDS } from '../utils/worktree-setup'
+import {
+  diffSetupList,
+  SETUP_LIST_FIELDS,
+  SETUP_TIMEOUT_FIELDS,
+} from '../utils/worktree-setup'
 import { Button } from './ui/button'
 import { Sheet } from './ui/sheet'
 
@@ -23,6 +27,8 @@ export const SETUP_FIELD_WORDS: Record<SetupField, MessageKey> = {
   teardown: 'worktree.field.teardown',
   setupTimeout: 'worktree.field.setupTimeout',
   teardownTimeout: 'worktree.field.teardownTimeout',
+  check: 'worktree.field.check',
+  checkTimeout: 'worktree.field.checkTimeout',
 }
 
 const MARK = { same: ' ', added: '+', removed: '−' } as const
@@ -53,7 +59,14 @@ export function SetupDiffTable({
 }: TableProps) {
   const { t } = useT()
   const minutes = (c: WorktreeSetupConfig | null, f: SetupField) =>
-    c ? t('worktree.diff.minutes', { n: c[f] as number }) : '–'
+    c?.[f] === undefined
+      ? '–'
+      : t('worktree.diff.minutes', { n: c[f] as number })
+  // The check is left out when neither side has one: the server knows none
+  const known = (f: SetupField) =>
+    !f.startsWith('check') ||
+    before?.[f] !== undefined ||
+    after?.[f] !== undefined
   return (
     <div className="flex flex-col gap-3 text-[13px]">
       <p className="m-0 flex flex-wrap gap-x-3 font-term text-[12px]">
@@ -64,7 +77,7 @@ export function SetupDiffTable({
           {MARK.added} {afterLabel}
         </span>
       </p>
-      {SETUP_LIST_FIELDS.map((field) => {
+      {SETUP_LIST_FIELDS.filter(known).map((field) => {
         const lines = diffSetupList(before?.[field] ?? [], after?.[field] ?? [])
         return (
           <section key={field} className="flex min-w-0 flex-col gap-1">
@@ -113,7 +126,7 @@ export function SetupDiffTable({
         )
       })}
       <dl className="m-0 grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 gap-y-1 text-[12px]">
-        {(['setupTimeout', 'teardownTimeout'] as const).map((field) => {
+        {SETUP_TIMEOUT_FIELDS.filter(known).map((field) => {
           const was = minutes(before, field)
           const now = minutes(after, field)
           return (
@@ -183,7 +196,7 @@ export function WorktreeSetupDiffDialog({
     setBusy(true)
     setProblem(undefined)
     try {
-      await applyWorktreeSetupProposal(proposal.id)
+      await applyWorktreeSetupProposal(proposal)
       onApplied()
     } catch (err) {
       refused(err)

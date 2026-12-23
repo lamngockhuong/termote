@@ -120,6 +120,7 @@ export default {
   'dialogs.notify.jobMerged': 'Pull requests merged',
   'dialogs.notify.jobPRReview': 'New review on a pull request',
   'dialogs.notify.jobDispatchFailed': "Termote could not start a job's agent",
+  'dialogs.notify.jobCheck': "A job's check did not pass, or it stopped",
   'dialogs.notify.jobOther': 'A job of the plan needs a look',
   'dialogs.notify.scheduleMissed': 'A scheduled run did not start',
   'dialogs.notify.scheduleSkipped':

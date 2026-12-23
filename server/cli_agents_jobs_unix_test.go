@@ -587,7 +587,7 @@ func TestAgentsJobUsage(t *testing.T) {
 		{[]string{"job", "show"}, "job show takes one job id", jobShowUsage},
 		{[]string{"job", "show", "a", "b"}, "job show takes one job id", jobShowUsage},
 		{[]string{"job", "set"}, "job set takes one job id", jobSetUsage},
-		{[]string{"job", "set", "a"}, "job set needs --state, --title, --note, --pane, --pr, --no-pr, --priority, --after, --no-after, --workspace, --no-workspace, --issue, --no-issue, --kind, --mode, --worktree, --base, --setup or --no-run", jobSetUsage},
+		{[]string{"job", "set", "a"}, "job set needs --state, --title, --note, --pane, --pr, --no-pr, --priority, --after, --no-after, --workspace, --no-workspace, --issue, --no-issue, --kind, --mode, --worktree, --base, --setup, --check or --no-run", jobSetUsage},
 		{[]string{"job", "set", "a", "--workspace", "web", "--no-workspace"}, "--workspace and --no-workspace go one at a time", jobSetUsage},
 		{[]string{"job", "set", "a", "--pane", "ui", "--no-workspace"}, "leave --no-workspace out", jobSetUsage},
 		{[]string{"job", "set", "a", "--after", "J3"}, "job --after names jobs", ""},

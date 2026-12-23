@@ -524,6 +524,39 @@ export default {
   // {command}: the line the button copies
   'jobs.setup.copy': 'Copy {command}',
   // A job's run: what Termote starts for it on its own once approved
+  'jobs.check.title': 'Check',
+  'jobs.check.running': 'Termote checks its work',
+  'jobs.check.pending': 'Its turn ended: Termote checks it next',
+  'jobs.check.waiting': 'Runs once its agent says the work is done',
+  'jobs.check.held': 'Waits: Automation is off, or a question is open',
+  'jobs.check.none': 'Did not run',
+  'jobs.check.passed': 'Passed',
+  'jobs.check.failed': 'Did not pass',
+  'jobs.check.stopped': 'Stopped: have a look at it',
+  'jobs.check.rounds': 'Its agent was told {count} of {most} times',
+  'jobs.check.error.check_failed': 'The check commands failed',
+  'jobs.check.error.check_timed_out':
+    'The check commands ran past their timeout',
+  'jobs.check.error.not_committed':
+    'The agent left changes out of its commits, or made none',
+  'jobs.check.error.no_mark':
+    'Its agent stopped without saying that the work is done',
+  'jobs.check.error.agent_stopped': 'Its agent said that it cannot go further',
+  'jobs.check.error.agent_gone': 'Its agent is gone',
+  'jobs.check.error.agent_interrupted': "Its agent's turn was stopped",
+  'jobs.check.error.session_live':
+    'Its agent was resumed by hand, so Termote left it to you',
+  'jobs.check.error.prompt_not_sent': 'Its prompt was not sent',
+  'jobs.check.error.nudge_failed': 'Termote could not type into its pane',
+  'jobs.check.error.check_interrupted':
+    'The check was cut short too many times',
+  'jobs.check.error.branch_changed':
+    'The worktree is on another branch or history than its job started on',
+  'jobs.check.error.worktree_gone': 'Its worktree is gone',
+  'jobs.check.error.check_submodules':
+    'A repository with submodules is not checked',
+  'jobs.check.error.unapproved': 'The approval ended while it was at work',
+  'jobs.check.error.other': 'Reason: {code}',
   'jobs.run.title': 'Run on its own',
   // {kind}: the agent's name; {mode}: its permission mode
   'jobs.run.summary': '{kind}, mode {mode}',
@@ -564,6 +597,11 @@ export default {
   'jobs.run.onMachine': 'Its agent starts on {machine}',
   'jobs.run.signIn':
     'To approve a run on {machine}, sign in on the Termote that opened this page',
+  'jobs.run.checkSwitch': "Run the repository's check once the agent is done",
+  'jobs.run.checkCommands':
+    "Once the agent has committed its work, Termote runs these commands in the job's worktree, for {minutes} min at most:",
+  'jobs.run.checkWarning':
+    "They run with your account's rights on code the agent wrote, with nobody watching, and outside the agent's sandbox and permission mode",
   'jobs.run.approve': 'Approve',
   'jobs.run.retry': 'Try again',
   'jobs.run.failed': 'Could not reach the server',
@@ -578,6 +616,7 @@ export default {
   'jobs.preamble.skippedSlash':
     'Not sent: the prompt starts with a "/" command, which must come first',
   'jobs.event.run': 'Run',
+  'jobs.event.check': 'Check',
   // A save without an answer, once the list was read again
   'jobs.save.missing':
     'No answer, and the change is not there. Try again: nothing is saved twice',

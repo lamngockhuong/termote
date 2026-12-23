@@ -41,7 +41,10 @@ type groupAPI struct {
 	deny []string
 	// recent keeps each group created with a directory; nil keeps none.
 	recent *recentGroupStore
-	mu     sync.Mutex
+	// closing is told the group about to be closed, and what it returns
+	// runs once it was (nil: nobody is told).
+	closing func(groupID string) func()
+	mu      sync.Mutex
 }
 
 // registerGroupRoutes mounts the group routes. deny is the files routes'
@@ -49,8 +52,8 @@ type groupAPI struct {
 // new group never starts in one of them. recent, when not nil, is told of
 // each group created with a directory. Patterns carry no method so a wrong
 // one gets a JSON 405.
-func registerGroupRoutes(mux *http.ServeMux, m Mux, deny []string, recent *recentGroupStore) {
-	g := &groupAPI{m: m, deny: deny, recent: recent}
+func registerGroupRoutes(mux *http.ServeMux, m Mux, deny []string, recent *recentGroupStore, closing func(string) func()) {
+	g := &groupAPI{m: m, deny: deny, recent: recent, closing: closing}
 	mux.HandleFunc("/api/mux/groups", g.handleCreate)
 	mux.HandleFunc("/api/mux/groups/{id}", g.handleGroup)
 }
@@ -149,10 +152,15 @@ func (g *groupAPI) handleGroup(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer g.mu.Unlock()
+		closed := func() {}
+		if g.closing != nil {
+			closed = g.closing(id)
+		}
 		if err := g.m.CloseGroup(ctx, id); err != nil {
 			groupError(w, g.m, "close group", err)
 			return
 		}
+		closed()
 	default:
 		w.Header().Set("Allow", "PATCH, DELETE")
 		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)

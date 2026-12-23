@@ -56,7 +56,7 @@ func setupView(e *worktreeSetupEntry) *worktreeSetupView {
 	}
 	c := e.worktreeSetupConfig.normalized()
 	s, t := c.timeouts()
-	c.SetupTimeout, c.TeardownTimeout = int(s/time.Minute), int(t/time.Minute)
+	c.SetupTimeout, c.TeardownTimeout, c.CheckTimeout = int(s/time.Minute), int(t/time.Minute), int(c.checkTimeout()/time.Minute)
 	v := &worktreeSetupView{worktreeSetupConfig: c}
 	if !e.Updated.IsZero() {
 		v.Updated = e.Updated.Format(time.RFC3339Nano)
@@ -151,7 +151,10 @@ func (a *worktreeSetupAPI) getConfig(w http.ResponseWriter, r *http.Request) {
 		"serverPath":  setupEnvPath(terminalEnv()),
 		"herdrPlugin": a.setup.herdr.state(r.Context(), repo.Main),
 		"canGrant":    canGrant(r),
-		"defaults":    map[string]int{"setupTimeout": defaultSetupTimeout, "teardownTimeout": defaultTeardownTimeout},
+		// checkTimeout among the defaults tells the page this server keeps a
+		// check (one that does not would drop it unseen).
+		"defaults": map[string]int{"setupTimeout": defaultSetupTimeout, "teardownTimeout": defaultTeardownTimeout,
+			"checkTimeout": defaultCheckTimeout},
 	})
 }
 
@@ -190,6 +193,11 @@ func (a *worktreeSetupAPI) changeConfig(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	prev, _ := a.setup.store.get(repo.Key)
+	if r.Method == http.MethodPut {
+		// From the entry read here: put refuses the save (conflict) when
+		// another one took its place since.
+		body.Entry = body.Entry.keepCheck(prev)
+	}
 	saved, err := a.setup.store.put(repo.Key, body.Entry, updated)
 	if err != nil {
 		writeSetupError(w, err)

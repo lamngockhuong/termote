@@ -542,6 +542,9 @@ type agentAPI struct {
 	// dispatchFailed tells the user a job's dispatch failed for good (a
 	// push); nil for none.
 	dispatchFailed func(id string)
+	// checkNeedsUser tells the user a job whose run is checked needs them:
+	// it ended without a pass, lost its approval or stands still.
+	checkNeedsUser func(id string)
 	// runSources: the templates a derived job's approval comes from, by
 	// source name: the schedules.
 	runSources map[string]runTemplateSource

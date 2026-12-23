@@ -119,6 +119,7 @@ func (a *agentAPI) handleInterrupt(w http.ResponseWriter, r *http.Request) {
 		a.writeFailure(w, err)
 		return
 	}
+	a.checkedPaneStopped(paneID)
 	w.WriteHeader(http.StatusNoContent)
 }
 

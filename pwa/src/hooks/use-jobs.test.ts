@@ -74,6 +74,7 @@ import {
   revokeJobGrant,
   runJob,
   runJobCI,
+  setJobCheck,
   useCurrentJob,
   useJobs,
   useOpenAsks,
@@ -201,9 +202,76 @@ describe('useJobs', () => {
       ).then(() => {}),
     )
     expect(api.jobRunAction).toHaveBeenCalledWith('a', 'approve', 'a-3', 'd')
+    // A run with a check names the commands the page showed
+    await act(() =>
+      runJob(
+        job('a', {
+          updated: 'a-3',
+          run: { kind: 'claude', check: true },
+          runView: { approved: false, digest: 'd', checkSum: 's' },
+        }),
+        'approve',
+      ).then(() => {}),
+    )
+    expect(api.jobRunAction).toHaveBeenLastCalledWith(
+      'a',
+      'approve',
+      'a-3',
+      'd',
+      's',
+    )
     await act(() => runJob(job('a'), 'retry').then(() => {}))
     expect(api.jobRunAction).toHaveBeenLastCalledWith('a', 'retry', 'a-1', '')
     expect(result.current.jobs[0].updated).toBe('a-4')
+  })
+
+  it("turns a run's check on and off, the rest of the run kept", async () => {
+    api.updateJob.mockResolvedValue(job('a'))
+    const run = {
+      kind: 'claude',
+      mode: 'plan',
+      worktree: { branch: 'feat/x', base: 'main' },
+      setup: 'none' as const,
+    }
+    const sent = {
+      kind: 'claude',
+      mode: 'plan',
+      branch: 'feat/x',
+      base: 'main',
+      setup: 'none',
+    }
+    await act(() => setJobCheck(job('a'), run, true).then(() => {}))
+    expect(api.updateJob).toHaveBeenLastCalledWith('a', {
+      run: { ...sent, check: true },
+      updated: 'a-1',
+    })
+    // Off is left out: an older server refuses the name
+    await act(() =>
+      setJobCheck(job('a'), { ...run, check: true }, false).then(() => {}),
+    )
+    expect(api.updateJob).toHaveBeenLastCalledWith('a', {
+      run: sent,
+      updated: 'a-1',
+    })
+    await act(() =>
+      setJobCheck(job('a'), { kind: 'codex' }, false).then(() => {}),
+    )
+    expect(api.updateJob).toHaveBeenLastCalledWith('a', {
+      run: { kind: 'codex' },
+      updated: 'a-1',
+    })
+    // A worktree from the default base
+    await act(() =>
+      setJobCheck(
+        job('a'),
+        { kind: 'codex', worktree: { branch: 'x' } },
+        true,
+      ).then(() => {}),
+    )
+    expect(api.updateJob).toHaveBeenLastCalledWith('a', {
+      run: { kind: 'codex', branch: 'x', check: true },
+      updated: 'a-1',
+    })
   })
 
   it('reads the jobs again when a run action got no answer, not when refused', async () => {

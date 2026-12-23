@@ -181,7 +181,12 @@ func (c *cli) printWorktreeSetup(ans worktreeSetupAnswer) {
 		list("Symlink", e.Symlink, false)
 		list("Setup commands", e.Setup, true)
 		list("Teardown commands", e.Teardown, true)
-		fmt.Fprintf(c.out, "Timeouts: setup %d min, teardown %d min\n", e.SetupTimeout, e.TeardownTimeout)
+		list("Check commands", e.Check, true)
+		fmt.Fprintf(c.out, "Timeouts: setup %d min, teardown %d min", e.SetupTimeout, e.TeardownTimeout)
+		if e.CheckTimeout > 0 {
+			fmt.Fprintf(c.out, ", check %d min", e.CheckTimeout)
+		}
+		fmt.Fprintln(c.out)
 		if t, err := time.Parse(time.RFC3339Nano, e.Updated); err == nil {
 			fmt.Fprintf(c.out, "Updated: %s\n", t.Local().Format("2006-01-02 15:04"))
 		}
@@ -199,7 +204,9 @@ func (c *cli) printWorktreeSetup(ans worktreeSetupAnswer) {
 }
 
 // parseWorktreeSetupJSON reads a proposed setup, refusing a field it does
-// not know (a typo would drop a part of the setup unseen).
+// not know (a typo would drop a part of the setup unseen). A proposal that
+// names no check stays without one (nil), so the server keeps the
+// repository's.
 func parseWorktreeSetupJSON(raw []byte) (worktreeSetupConfig, error) {
 	var cfg worktreeSetupConfig
 	if len(raw) > worktreeSetupBody {
@@ -208,12 +215,16 @@ func parseWorktreeSetupJSON(raw []byte) (worktreeSetupConfig, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&cfg); err != nil {
-		return cfg, fmt.Errorf("the proposal is not a worktree setup (JSON with copy, symlink, setup, teardown, setupTimeout, teardownTimeout): %v", err)
+		return cfg, fmt.Errorf("the proposal is not a worktree setup (JSON with copy, symlink, setup, teardown, check, setupTimeout, teardownTimeout, checkTimeout): %v", err)
 	}
 	if dec.More() {
 		return cfg, errors.New("the proposal holds more than one JSON value")
 	}
-	return cfg.normalized(), nil
+	n := cfg.normalized()
+	if cfg.Check == nil {
+		n.Check = nil
+	}
+	return n, nil
 }
 
 func (c *cli) printSetupProblems(problems []setupProblem) {

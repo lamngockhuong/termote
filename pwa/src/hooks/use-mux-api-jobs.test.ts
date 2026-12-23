@@ -408,6 +408,11 @@ describe('job requests', () => {
       body: { updated: 'u1', digest: 'd1' },
     })
     sent = mockFetch({ job: JOB })
+    await jobRunAction('a1', 'approve', 'u1', 'd1', 's1')
+    expect(sent[0]).toMatchObject({
+      body: { updated: 'u1', digest: 'd1', shown: ['check'], checkSum: 's1' },
+    })
+    sent = mockFetch({ job: JOB })
     await jobRunAction('a1', 'retry', 'u2')
     expect(sent[0]).toEqual({
       url: '/api/mux/jobs/a1/run/retry',

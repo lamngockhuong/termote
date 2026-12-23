@@ -1330,6 +1330,10 @@ export interface WorktreeSetupConfig {
   teardown: string[]
   setupTimeout: number
   teardownTimeout: number
+  // What must pass once a job's agent says it is done; both absent when the
+  // server does not know a check (an older one, a machine's say)
+  check?: string[]
+  checkTimeout?: number
 }
 
 // A setup as the server answers it: its timeouts filled in, and when it was
@@ -1370,12 +1374,18 @@ export interface SetupRunStart {
 
 // One run as GET /worktree-setup/runs/{id} answers it
 export interface SetupRun extends SetupRunRef {
-  kind: 'setup' | 'teardown'
+  kind: 'setup' | 'teardown' | 'check'
   worktree: string
   branch: string
   warnings: number
   hasCommands: boolean
   timeoutSec?: number
+}
+
+export interface SetupDefaults {
+  setupTimeout: number
+  teardownTimeout: number
+  checkTimeout?: number
 }
 
 export interface WorktreeSetupInfo {
@@ -1392,7 +1402,8 @@ export interface WorktreeSetupInfo {
   // This browser may change it: signed in with the password or a full
   // paired device
   canGrant: boolean
-  defaults: { setupTimeout: number; teardownTimeout: number }
+  // checkTimeout: only from a server that keeps a check
+  defaults: SetupDefaults
 }
 
 export type SetupField = keyof WorktreeSetupConfig
@@ -1432,6 +1443,8 @@ const SETUP_FIELDS: readonly string[] = [
   'teardown',
   'setupTimeout',
   'teardownTimeout',
+  'check',
+  'checkTimeout',
 ]
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -1480,6 +1493,7 @@ function setupRunStart(v: unknown): SetupRunStart | undefined {
 // A setup as sent, every list a list of strings; null for none
 export function setupView(v: unknown): WorktreeSetupView | null {
   if (!isRecord(v)) return null
+  const checkTimeout = count(v.checkTimeout)
   return {
     copy: strings(v.copy),
     symlink: strings(v.symlink),
@@ -1487,6 +1501,10 @@ export function setupView(v: unknown): WorktreeSetupView | null {
     teardown: strings(v.teardown),
     setupTimeout: count(v.setupTimeout) ?? 0,
     teardownTimeout: count(v.teardownTimeout) ?? 0,
+    ...(checkTimeout !== undefined && {
+      check: strings(v.check),
+      checkTimeout,
+    }),
     updated: text(v.updated) ?? '',
   }
 }
@@ -1544,6 +1562,7 @@ export async function getWorktreeSetup(
   const b = isRecord(body) ? body : {}
   const herdr = isRecord(b.herdrPlugin) ? b.herdrPlugin : null
   const defaults = isRecord(b.defaults) ? b.defaults : {}
+  const checkTimeout = count(defaults.checkTimeout)
   return {
     repoName: text(b.repoName) ?? '',
     entry: setupView(b.entry),
@@ -1559,6 +1578,7 @@ export async function getWorktreeSetup(
     defaults: {
       setupTimeout: count(defaults.setupTimeout) ?? 10,
       teardownTimeout: count(defaults.teardownTimeout) ?? 5,
+      ...(checkTimeout !== undefined && { checkTimeout }),
     },
   }
 }
@@ -1641,7 +1661,8 @@ export async function getSetupRun(runId: string): Promise<SetupRun> {
   if (!ref || !isRecord(body)) throw new Error('not a setup run')
   const run: SetupRun = {
     ...ref,
-    kind: body.kind === 'teardown' ? 'teardown' : 'setup',
+    kind:
+      body.kind === 'teardown' || body.kind === 'check' ? body.kind : 'setup',
     worktree: text(body.worktree) ?? '',
     branch: text(body.branch) ?? '',
     warnings: ref.warnings ?? 0,
@@ -1689,13 +1710,21 @@ export async function getWorktreeSetupProposal(): Promise<WorktreeSetupProposal 
   }
 }
 
-// Saves proposal id as its repository's setup. Throws RequestError
+// Saves the proposal as its repository's setup. Throws RequestError
 // (proposal_gone, worktree_setup_conflict when the setup changed since the
-// agent proposed, worktree_setup_pwa_only).
-export async function applyWorktreeSetupProposal(
-  id: string,
-): Promise<WorktreeSetupView | null> {
-  const data = await setupRequest(proposalPath('/apply'), 'POST', { id })
+// agent proposed, worktree_setup_pwa_only). A check goes with shown: the
+// server applies none to a page that does not say it showed it.
+export async function applyWorktreeSetupProposal({
+  id,
+  entry,
+}: Pick<
+  WorktreeSetupProposal,
+  'id' | 'entry'
+>): Promise<WorktreeSetupView | null> {
+  const data = await setupRequest(proposalPath('/apply'), 'POST', {
+    id,
+    ...(entry.check && { shown: ['check'] }),
+  })
   return setupView(data.entry)
 }
 
@@ -4547,6 +4576,23 @@ export interface Job {
   run?: JobRun
   runView?: JobRunView
   dispatch?: JobDispatch
+  // How the check of a run with check goes (job_check.go), and whether the
+  // server judges the agent's turns now: one that ended is not yet the
+  // user's to read
+  check?: JobCheck
+  checkPending?: boolean
+}
+
+// The check of a job: its state (absent: it waits for the agent to be done),
+// the messages sent to the agent, the newest run (its log) and the commit it
+// ran on, and why it did not pass or stopped
+export interface JobCheck {
+  state?: 'running' | 'passed' | 'failed' | 'stopped'
+  rounds?: number
+  runId?: string
+  head?: string
+  at?: string
+  error?: string
 }
 
 // How Termote starts a job's agent on its own once the user approved it
@@ -4559,7 +4605,9 @@ export interface JobRun {
   mode?: string
   worktree?: { branch: string; base?: string }
   setup?: 'full' | 'none'
-  approval?: { by: string; at: string; digest: string }
+  // Run the repository's check commands once the agent is done
+  check?: boolean
+  approval?: { by: string; at: string; digest: string; checkSum?: string }
   approvedFrom?: { source: string; id: string }
 }
 
@@ -4580,6 +4628,11 @@ export interface JobRunView {
   preamble?: string
   preambleV?: number
   preambleVia?: string
+  // The repository's check commands now, their timeout (minutes) and the
+  // digest an approval of a run with check names; absent when it has none
+  checkCommands?: string[]
+  checkTimeout?: number
+  checkSum?: string
 }
 
 // What Termote did starting the job's agent: a start under way (lease, its
@@ -4815,6 +4868,17 @@ export async function fetchJobs(
   }
 }
 
+// A run as a change names it: whole, with its worktree's branch and base
+// beside the rest; check left out when off (an older server refuses it)
+export interface JobRunChange {
+  kind: string
+  mode?: string
+  branch?: string
+  base?: string
+  setup?: 'full' | 'none'
+  check?: boolean
+}
+
 // What a job's priority, dependencies and workspace are set to: priority
 // normal clears it, after replaces the whole list (20 at most), workspace
 // '' clears it.
@@ -4856,6 +4920,7 @@ export async function updateJob(
     note?: string
     state?: JobState
     pane?: string
+    run?: JobRunChange
     // Pull requests attached and detached by number
     addPrs?: number[]
     removePrs?: number[]
@@ -5008,9 +5073,10 @@ export async function confirmFinishEnv(
 // Above the server's worst case for a cleanup
 export const FINISH_REQUEST_TIMEOUT_MS = 120_000
 
-// The user's approval of job id's run as read (digest), or a start again
-// after Termote gave up (retry), on the server the page works on. Throws
-// RequestError (run_changed, run_user_only,
+// The user's approval of job id's run as read (digest; checkSum names the
+// check commands shown, for a run with check), or a start again after
+// Termote gave up (retry), on the server the page works on. Throws
+// RequestError (run_changed, client_too_old, check_missing, run_user_only,
 // run_unsupported, run_prompt, run_no_repo, run_remote, run_bound,
 // run_none, job_conflict).
 export async function jobRunAction(
@@ -5018,12 +5084,19 @@ export async function jobRunAction(
   op: 'approve' | 'retry',
   updated: string,
   digest = '',
+  checkSum?: string,
 ): Promise<Job> {
   return (
     await jobRequest(
       `${apiBase()}/jobs/${encodeURIComponent(id)}/run/${op}`,
       'POST',
-      op === 'approve' ? { updated, digest } : { updated },
+      op === 'approve'
+        ? {
+            updated,
+            digest,
+            ...(checkSum ? { shown: ['check'], checkSum } : {}),
+          }
+        : { updated },
     )
   ).job
 }

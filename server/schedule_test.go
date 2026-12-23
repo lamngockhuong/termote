@@ -197,6 +197,7 @@ func TestScheduleInputChecks(t *testing.T) {
 		"no run":     {"run", nil, "schedule_invalid"},
 		"approval":   {"run", map[string]any{"kind": "claude", "approval": map[string]any{}}, "run_invalid"},
 		"review":     {"run", map[string]any{"kind": "claude", "postReview": "post"}, "run_invalid"},
+		"check":      {"run", map[string]any{"kind": "claude", "branch": "x", "check": true}, "run_invalid"},
 		"branch":     {"run", map[string]any{"kind": "claude", "branch": strings.Repeat("b", 250)}, ""},
 		"keep":       {"keep", 51, "schedule_invalid"},
 		"bad branch": {"run", map[string]any{"kind": "claude", "branch": "a..b"}, "run_invalid"},

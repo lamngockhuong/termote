@@ -288,6 +288,58 @@ describe('WorktreeSetupSheet', () => {
     expect(save()).toBeDisabled()
   })
 
+  it('edits the check of a server that keeps one', async () => {
+    api.put.mockResolvedValue({ ...ENTRY, updated: 'u2' })
+    await open(
+      info({
+        entry: { ...ENTRY, check: ['pnpm test'], checkTimeout: 20 },
+        defaults: { setupTimeout: 10, teardownTimeout: 5, checkTimeout: 20 },
+      }),
+    )
+    expect(
+      screen.getByText(t('worktree.field.checkWarning')),
+    ).toBeInTheDocument()
+    addTo(t('worktree.field.check'), 'pnpm lint')
+    fireEvent.change(screen.getByLabelText(t('worktree.field.checkTimeout')), {
+      target: { value: '45' },
+    })
+    await act(async () => fireEvent.click(save()))
+    expect(api.put).toHaveBeenCalledWith(
+      'w1',
+      expect.objectContaining({
+        check: ['pnpm test', 'pnpm lint'],
+        checkTimeout: 45,
+      }),
+      'u1',
+    )
+  })
+
+  it('marks a check command the server refused', async () => {
+    api.put.mockRejectedValue(
+      Object.assign(new RequestError(400, 'invalid_worktree_setup', 'x'), {
+        problems: [{ field: 'check', index: 0, reason: 'x' }],
+      }),
+    )
+    await open(
+      info({ entry: { ...ENTRY, check: ['pnpm test'], checkTimeout: 20 } }),
+    )
+    addTo(t('worktree.field.setup'), 'make')
+    await act(async () => fireEvent.click(save()))
+    expect(section(t('worktree.field.check'))).toHaveTextContent(
+      t('worktree.check.server'),
+    )
+  })
+
+  it('shows and sends no check to a server that keeps none', async () => {
+    api.put.mockResolvedValue({ ...ENTRY, updated: 'u2' })
+    await open()
+    expect(screen.queryByText(t('worktree.field.check'))).toBeNull()
+    expect(screen.queryByLabelText(t('worktree.field.checkTimeout'))).toBeNull()
+    addTo(t('worktree.field.setup'), 'make')
+    await act(async () => fireEvent.click(save()))
+    expect(api.put.mock.calls[0][1]).not.toHaveProperty('check')
+  })
+
   it('sends no updated for a repository without a setup, and says an emptied one is removed', async () => {
     api.put.mockResolvedValue(null)
     await open(info({ entry: null }))

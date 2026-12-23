@@ -45,6 +45,14 @@ const value = (label: string) =>
   screen.getByText(label, { selector: 'dt' }).nextElementSibling as HTMLElement
 
 describe('JobDetail', () => {
+  it('shows how the check goes once Termote started the job', () => {
+    const run = { kind: 'claude', check: true }
+    const { rerender } = render(<JobDetail job={job({ run })} now={NOW} />)
+    expect(screen.queryByRole('region', { name: 'Check' })).toBeNull()
+    rerender(<JobDetail job={job({ run, dispatch: {} })} now={NOW} />)
+    expect(screen.getByRole('region', { name: 'Check' })).toBeInTheDocument()
+  })
+
   it('shows a cleanup waiting on its files only while one does', () => {
     const files = { files: ['.env.local'], at: ago(1) }
     const { rerender } = render(

@@ -1,4 +1,5 @@
 import type {
+  SetupDefaults,
   SetupField,
   SetupRunRef,
   WorktreeSetupConfig,
@@ -16,10 +17,20 @@ export const SETUP_LIMITS = {
   // Minutes
   setupTimeout: 60,
   teardownTimeout: 30,
+  checkTimeout: 60,
 } as const
 
 // The longest run of spaces a command may hold (the server's maxSetupSpaces)
 export const SETUP_MAX_SPACES = 8
+
+// The lists of commands, and the timeouts, in the form's order
+export type SetupCommandField = 'setup' | 'teardown' | 'check'
+export const SETUP_TIMEOUT_FIELDS = [
+  'setupTimeout',
+  'teardownTimeout',
+  'checkTimeout',
+] as const satisfies readonly SetupField[]
+export type SetupTimeoutField = (typeof SETUP_TIMEOUT_FIELDS)[number]
 
 // Why an item cannot be saved, as the form tells it (worktree.check.*)
 export type SetupCheck =
@@ -115,8 +126,8 @@ export function checkWorktreeSetup(
       seen.add(p)
     })
   }
-  const commands = (field: 'setup' | 'teardown') => {
-    const list = c[field]
+  const commands = (field: SetupCommandField) => {
+    const list = c[field] ?? []
     if (list.length > SETUP_LIMITS.commands) {
       add(field, -1, 'tooMany')
       return
@@ -130,13 +141,16 @@ export function checkWorktreeSetup(
   paths('symlink', SETUP_LIMITS.symlink)
   commands('setup')
   commands('teardown')
-  const minutes = (field: 'setupTimeout' | 'teardownTimeout') => {
+  commands('check')
+  const minutes = (field: SetupTimeoutField) => {
     const v = c[field]
+    if (v === undefined) return
     if (!Number.isInteger(v) || v < 1 || v > SETUP_LIMITS[field])
       add(field, -1, 'range')
   }
   minutes('setupTimeout')
   minutes('teardownTimeout')
+  minutes('checkTimeout')
   // A link inside a copied or linked item, or one holding it, would write
   // into what the other made
   const all = [...c.copy, ...c.symlink]
@@ -188,6 +202,7 @@ export const SETUP_LIST_FIELDS = [
   'symlink',
   'setup',
   'teardown',
+  'check',
 ] as const satisfies readonly SetupField[]
 
 export type SetupListField = (typeof SETUP_LIST_FIELDS)[number]
@@ -237,11 +252,9 @@ export function diffSetupList(
   return out
 }
 
-// An empty setup, with the default timeouts
-export function emptySetup(defaults: {
-  setupTimeout: number
-  teardownTimeout: number
-}): WorktreeSetupConfig {
+// An empty setup, with the default timeouts; a check only for a server that
+// keeps one
+export function emptySetup(defaults: SetupDefaults): WorktreeSetupConfig {
   return {
     copy: [],
     symlink: [],
@@ -249,10 +262,15 @@ export function emptySetup(defaults: {
     teardown: [],
     setupTimeout: defaults.setupTimeout,
     teardownTimeout: defaults.teardownTimeout,
+    ...(defaults.checkTimeout !== undefined && {
+      check: [],
+      checkTimeout: defaults.checkTimeout,
+    }),
   }
 }
 
-// c without its updated, as a PUT sends it
+// c without its updated, as a PUT sends it: no check when the server sent
+// none, since it would drop one unseen
 export function setupConfigOf(c: WorktreeSetupConfig): WorktreeSetupConfig {
   return {
     copy: [...c.copy],
@@ -261,5 +279,6 @@ export function setupConfigOf(c: WorktreeSetupConfig): WorktreeSetupConfig {
     teardown: [...c.teardown],
     setupTimeout: c.setupTimeout,
     teardownTimeout: c.teardownTimeout,
+    ...(c.check && { check: [...c.check], checkTimeout: c.checkTimeout }),
   }
 }

@@ -1,11 +1,11 @@
 import { ShieldAlert } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { agentLabel } from '../chat-agents'
 import {
   useMachineSupport,
   useOpenMachine,
 } from '../contexts/open-machine-context'
-import { runJob } from '../hooks/use-jobs'
+import { runJob, setJobCheck } from '../hooks/use-jobs'
 import { type Job, RequestError } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
@@ -17,6 +17,7 @@ import { visibleUnsafe } from '../utils/unsafe-chars'
 import { MachineTooOld } from './machine-too-old'
 import { PreambleNote } from './preamble-note'
 import { Button } from './ui/button'
+import { Switch } from './ui/switch'
 
 // The prompt Termote sends the agent it starts: the issue's sentence first,
 // a blank line, then the job's prompt; after a prompt that is a "/" command,
@@ -35,6 +36,8 @@ interface Props {
   // This browser may approve: signed in to the server the page came from
   // (canGrant), whose word a machine takes
   canApprove: boolean
+  // The job can be changed here: its check turned on or off
+  canChange?: boolean
 }
 
 // A job's run: what Termote starts for it on its own and how that stands.
@@ -50,8 +53,9 @@ const STOPPED: Record<string, MessageKey> = {
   tab_left: 'jobs.run.tabLeft',
 }
 
-export function JobRunSection({ job, canApprove }: Props) {
+export function JobRunSection({ job, canApprove, canChange }: Props) {
   const { t } = useT()
+  const checkId = useId()
   const [busy, setBusy] = useState(false)
   // op: what a call without an answer asked for; once the card no longer
   // offers it, that tells more than the lost answer
@@ -78,11 +82,13 @@ export function JobRunSection({ job, canApprove }: Props) {
   // Those past the start shown: listed too, so none is approved unseen
   const late = lines.slice(shown.length).filter(isBang)
   const open = job.state === 'todo' && !job.agent
-  const act = async (op: 'approve' | 'retry') => {
+  const commands = view?.checkCommands ?? []
+  const act = async (op: 'approve' | 'retry' | 'check') => {
     setBusy(true)
     setProblem(null)
     try {
-      await runJob(job, op)
+      if (op === 'check') await setJobCheck(job, run, !run.check)
+      else await runJob(job, op)
     } catch (err) {
       if (refusedByOlderMachine(err)) setRefused(true)
       else
@@ -91,7 +97,7 @@ export function JobRunSection({ job, canApprove }: Props) {
             err instanceof RequestError
               ? serverErrorText(err, t)
               : t('jobs.run.failed'),
-          op: unanswered(err) ? op : undefined,
+          op: unanswered(err) && op !== 'check' ? op : undefined,
         })
     } finally {
       setBusy(false)
@@ -220,6 +226,37 @@ export function JobRunSection({ job, canApprove }: Props) {
               {late.map((l) => `${visibleUnsafe(l)}\n`).join('')}
             </pre>
           )}
+        </div>
+      )}
+      {open &&
+        canChange &&
+        !dispatch?.lease &&
+        run.worktree &&
+        (run.check || commands.length > 0) && (
+          <div className="flex items-center gap-3">
+            <span id={checkId} className="min-w-0 flex-1">
+              {t('jobs.run.checkSwitch')}
+            </span>
+            <Switch
+              checked={!!run.check}
+              disabled={busy}
+              labelledBy={checkId}
+              onChange={() => void act('check')}
+            />
+          </div>
+        )}
+      {open && run.check && commands.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <span className="text-fg-muted">
+            {t('jobs.run.checkCommands', { minutes: view?.checkTimeout ?? 0 })}
+          </span>
+          <pre
+            data-testid="job-run-check"
+            className="m-0 max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-control bg-surface-raised px-2.5 py-2 font-term text-[11px] ui-terminal:bg-bg"
+          >
+            {commands.map((l) => `${visibleUnsafe(l)}\n`).join('')}
+          </pre>
+          <span className="text-warning">{t('jobs.run.checkWarning')}</span>
         </div>
       )}
       {view?.preamble && (

@@ -106,6 +106,7 @@ export default {
   'dialogs.notify.jobCIFailed': 'Có check không đạt',
   'dialogs.notify.jobMerged': 'Đã merge mọi pull request',
   'dialogs.notify.jobPRReview': 'Pull request có review mới',
+  'dialogs.notify.jobCheck': 'Một việc chưa qua kiểm tra hoặc đã dừng',
   'dialogs.notify.jobDispatchFailed':
     'Termote không khởi động được agent của một việc',
   'dialogs.notify.jobOther': 'Một việc trong kế hoạch cần bạn xem',

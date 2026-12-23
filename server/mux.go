@@ -682,10 +682,13 @@ func registerMuxRoutes(mux *http.ServeMux, m Mux, tokens *tokenStore, uploads *u
 				return
 			}
 		case http.MethodDelete:
-			if err := m.CloseTab(ctx, id, r.URL.Query().Get("key")); err != nil {
+			key := r.URL.Query().Get("key")
+			checked := agent.checkedPanes(func(p snapPane) bool { return p.tab.ID == id && (key == "" || p.tab.Key == key) })
+			if err := m.CloseTab(ctx, id, key); err != nil {
 				muxError(w, m, "close tab", err)
 				return
 			}
+			agent.checkedPanesClosed(checked)
 		default:
 			w.Header().Set("Allow", "PATCH, DELETE")
 			jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -731,10 +734,12 @@ func registerMuxRoutes(mux *http.ServeMux, m Mux, tokens *tokenStore, uploads *u
 				return
 			}
 		case http.MethodDelete:
+			checked := agent.checkedPanes(func(p snapPane) bool { return p.pane.ID == id })
 			if err := m.ClosePane(ctx, id); err != nil {
 				muxError(w, m, "close pane", err)
 				return
 			}
+			agent.checkedPanesClosed(checked)
 		default:
 			w.Header().Set("Allow", "PATCH, DELETE")
 			jsonError(w, "method not allowed", http.StatusMethodNotAllowed)

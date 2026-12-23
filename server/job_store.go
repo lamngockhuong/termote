@@ -40,12 +40,15 @@ const (
 	// answer to the user's browser) nor its files. A review whose files are
 	// locked by their hashes is jobsFormatHashed: a Termote that keeps no
 	// hashes reads it read only, so its write never drops them (an answer
-	// would then be taken without the files checked).
-	jobsFormat       = 3
-	jobsFormatBase   = 1
-	jobsFormatReview = 2
-	jobsFormatHashed = 3
-	maxJobs          = 200
+	// would then be taken without the files checked). A job whose run is
+	// checked is jobsFormatChecked, for the same reason: without the check,
+	// its approval would name another run.
+	jobsFormat        = 4
+	jobsFormatBase    = 1
+	jobsFormatReview  = 2
+	jobsFormatHashed  = 3
+	jobsFormatChecked = 4
+	maxJobs           = 200
 	// maxJobTitle is in runes, the others in bytes.
 	maxJobTitle  = 200
 	maxJobPrompt = 16 << 10
@@ -158,10 +161,13 @@ type job struct {
 	// only, and Run's approval only from a full client.
 	Run      *jobRun      `json:"run,omitempty"`
 	Dispatch *jobDispatch `json:"dispatch,omitempty"`
-	Grants   []grant      `json:"grants,omitempty"`
-	Events   []jobEvent   `json:"events,omitempty"`
-	Created  time.Time    `json:"created"`
-	Updated  time.Time    `json:"updated"`
+	// Check: how the check of a run with Check goes (job_check.go),
+	// written by the server only.
+	Check   *jobCheck  `json:"check,omitempty"`
+	Grants  []grant    `json:"grants,omitempty"`
+	Events  []jobEvent `json:"events,omitempty"`
+	Created time.Time  `json:"created"`
+	Updated time.Time  `json:"updated"`
 }
 
 // jobAgent is the agent a job was given to, and what tells it from another
@@ -441,6 +447,7 @@ func (j job) clone() job {
 	j.CI = j.CI.clone()
 	j.Run = j.Run.clone()
 	j.Dispatch = j.Dispatch.clone()
+	j.Check = j.Check.clone()
 	j.After = slices.Clone(j.After)
 	j.Events = slices.Clone(j.Events)
 	j.Grants = slices.Clone(j.Grants)
@@ -505,6 +512,9 @@ func (s *jobStore) changeFile(op func(f *jobFile) error) error {
 	}
 	if slices.ContainsFunc(f.Asks, func(q ask) bool { return q.Kind == askReview && len(q.Hashes) > 0 }) {
 		f.V = jobsFormatHashed
+	}
+	if slices.ContainsFunc(f.Jobs, func(j job) bool { return j.Check != nil || j.Run != nil && j.Run.Check }) {
+		f.V = jobsFormatChecked
 	}
 	data, err := json.Marshal(f)
 	if err != nil {
@@ -731,6 +741,9 @@ func (s *jobStore) renameGroup(from, to string) {
 			j.CreatedBy = renamedGroupID(j.CreatedBy, from, to)
 			j.StartedBy = renamedGroupID(j.StartedBy, from, to)
 			j.Workspace = renamedGroupID(j.Workspace, from, to)
+			if j.Dispatch != nil {
+				j.Dispatch.AgentKey = renamedGroupID(j.Dispatch.AgentKey, from, to)
+			}
 			if j.Agent != nil {
 				j.Agent.Key = renamedGroupID(j.Agent.Key, from, to)
 				j.Agent.PaneID = renamedGroupID(j.Agent.PaneID, from, to)

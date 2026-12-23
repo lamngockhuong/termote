@@ -53,8 +53,14 @@ export default {
     'Chạy trong worktree trước khi Termote xóa nó. Hãy viết lệnh sao cho chạy hai lần vẫn an toàn; lệnh dọn dẹp có lỗi cũng không chặn việc xóa worktree.',
   'worktree.field.commandsWarning':
     'Lệnh chạy mã của nhánh với quyền của bạn. Với nhánh không rõ nguồn gốc, nên thêm cờ như --ignore-scripts (npm ci --ignore-scripts).',
+  'worktree.field.check': 'Lệnh kiểm tra',
+  'worktree.field.checkHelp':
+    'Chạy lần lượt trong worktree của job có bật kiểm tra, khi agent báo đã làm xong, ví dụ pnpm test. Mọi lệnh phải có mã thoát 0. Các worktree khác không chạy những lệnh này.',
+  'worktree.field.checkWarning':
+    'Các lệnh này chạy đúng những gì agent vừa viết, kể cả test và script, với quyền của bạn và không có ai theo dõi.',
   'worktree.field.setupTimeout': 'Giới hạn thời gian thiết lập (phút, 1–60)',
   'worktree.field.teardownTimeout': 'Giới hạn thời gian dọn dẹp (phút, 1–30)',
+  'worktree.field.checkTimeout': 'Giới hạn thời gian kiểm tra (phút, 1–60)',
   'worktree.field.none': 'Chưa có mục nào',
   'worktree.field.addPlaceholderPath': 'Một đường dẫn, ví dụ .env.local',
   'worktree.field.addPlaceholderCommand': 'Một lệnh, ví dụ pnpm install',
@@ -101,7 +107,7 @@ export default {
   'worktree.proposal.dismiss': 'Bỏ qua',
   'worktree.proposal.title': 'Thiết lập worktree được đề xuất',
   'worktree.proposal.intro':
-    'Bên cạnh thiết lập hiện tại là những gì agent đề xuất. Chưa có gì thay đổi cho tới khi bạn áp dụng. Hãy đọc kỹ từng lệnh: mỗi lệnh sẽ chạy trong mọi worktree mới với quyền của bạn.',
+    'Bên cạnh thiết lập hiện tại là những gì agent đề xuất. Chưa có gì thay đổi cho tới khi bạn áp dụng. Hãy đọc kỹ từng lệnh: các lệnh sẽ chạy trong worktree của repo này với quyền của bạn.',
   'worktree.proposal.stale':
     'Thiết lập đã thay đổi sau khi agent đề xuất. Hãy nhờ agent đề xuất lại.',
   'worktree.proposal.gone': 'Đề xuất này đã bị thay thế hoặc đã hết hạn.',
@@ -120,6 +126,7 @@ export default {
   'worktree.diff.minutes': '{n} phút',
   'worktree.run.setup': 'Thiết lập',
   'worktree.run.teardown': 'Dọn dẹp',
+  'worktree.run.check': 'Kiểm tra',
   'worktree.run.chip': '{kind}: {state}',
   'worktree.state.running': 'đang chạy',
   'worktree.state.ok': 'xong',
@@ -147,6 +154,7 @@ export default {
   'worktree.remove.done': 'Đã xóa worktree {name}. {run}',
   'worktree.log.setup': 'Log thiết lập',
   'worktree.log.teardown': 'Log dọn dẹp',
+  'worktree.log.check': 'Log kiểm tra',
   'worktree.log.reading': 'Đang đọc log…',
   'worktree.log.empty': 'Log đang trống',
   'worktree.log.failed': 'Không đọc được log',

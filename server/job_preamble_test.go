@@ -18,10 +18,12 @@ import (
 // new version's sum, never change an old one.
 var preambleSums = map[int]string{
 	1: "a1648e05ebee4db3324b54b1e5d0db51705850c84493b67a1cdbb46a1bf14061",
+	2: "ee302a4ea2943ddcb17543aea4139487ae58ea8df9e7bb273b7b245fa05318d0",
 }
 
 func TestUnattendedPreambleVersionPinned(t *testing.T) {
-	sum := sha256.Sum256([]byte(unattendedPreambleText + "\x00" + unattendedTriggerText))
+	// From version 2 on, the sentence of a checked job is pinned too.
+	sum := sha256.Sum256([]byte(unattendedPreambleText + "\x00" + unattendedTriggerText + "\x00" + unattendedCheckText))
 	got := hex.EncodeToString(sum[:])
 	want, ok := preambleSums[unattendedPreambleV]
 	if !ok || got != want {

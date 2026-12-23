@@ -286,6 +286,42 @@ func TestWorktreeSetupShowAndPropose(t *testing.T) {
 	}
 }
 
+// The check is shown, checked and sent as the other commands; one not named
+// is not sent, so the server keeps the one there.
+func TestWorktreeSetupCheckShowAndPropose(t *testing.T) {
+	tc, s := scriptedCLI(t)
+	s.set("GET /api/mux/snapshot", jsonAnswer(setupSnapshot(Caps{WorktreeSetup: true, Worktrees: true})))
+	s.set("GET /api/mux/worktree-setup", jsonAnswer(worktreeSetupAnswer{RepoName: "repo", Entry: &worktreeSetupView{
+		worktreeSetupConfig: worktreeSetupConfig{Check: []string{"pnpm test"}, SetupTimeout: 10, TeardownTimeout: 5, CheckTimeout: 25}}}))
+	run := func(args ...string) (string, error) {
+		tc.stdout.Reset()
+		tc.stderr.Reset()
+		err := tc.dispatch("worktree-setup", append(args[:1:1], append([]string{"--workspace", "w2"}, args[1:]...)...))
+		return tc.stdout.String() + tc.stderr.String(), err
+	}
+	out, err := run("show")
+	if err != nil || !strings.Contains(out, "Check commands:\n  1. pnpm test") || !strings.Contains(out, "check 25 min") {
+		t.Errorf("show: %v\n%s", err, out)
+	}
+	s.set("POST "+worktreeSetupProposalRoute, answer(http.StatusOK, `{"id":"abcdefabcdefabcd","repoName":"repo","expiresAt":"2026-11-29T09:15:00Z"}`))
+	if out, err := run("propose", `{"check":["a\nb"],"checkTimeout":61}`); exitCode(err) != 1 || !strings.Contains(out, "check[0]: ") || !strings.Contains(out, "checkTimeout") ||
+		countPosts(s, worktreeSetupProposalRoute) != 0 {
+		t.Errorf("invalid: %v %s", err, out)
+	}
+	if out, err := run("propose", `{"check":["pnpm test"],"checkTimeout":30}`); err != nil {
+		t.Fatalf("propose: %v %s", err, out)
+	}
+	if post := lastPost(s, worktreeSetupProposalRoute); !strings.Contains(post, `"check":["pnpm test"]`) || !strings.Contains(post, `"checkTimeout":30`) {
+		t.Errorf("post: %s", post)
+	}
+	if out, err := run("propose", `{"setup":["make"]}`); err != nil {
+		t.Fatalf("propose: %v %s", err, out)
+	}
+	if post := lastPost(s, worktreeSetupProposalRoute); !strings.Contains(post, `"check":null`) {
+		t.Errorf("a check not named: %s", post)
+	}
+}
+
 func TestTeardownWait(t *testing.T) {
 	tc, s := scriptedCLI(t)
 	port, err := tc.agentsPort()

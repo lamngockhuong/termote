@@ -40,6 +40,7 @@ import {
   jobSetupRuns,
   LIVE_TONE,
 } from './job-card'
+import { JobCheckSection } from './job-check-section'
 import { JobCISection } from './job-ci-section'
 import { JobEnvConfirmNotice } from './job-env-confirm'
 import { JobRunSection } from './job-run-section'
@@ -85,6 +86,7 @@ const EVENT_WORDS: Record<string, MessageKey> = {
   issue: 'jobs.event.issue',
   deps: 'jobs.event.deps',
   run: 'jobs.event.run',
+  check: 'jobs.event.check',
 }
 
 interface Props {
@@ -136,7 +138,7 @@ export function JobDetail({
   const [problem, setProblem] = useState<string | null>(null)
   const [ended, setEnded] = useState(false)
   // The setup or teardown run whose log is open
-  const [log, setLog] = useState<SetupRunKind | null>(null)
+  const [log, setLog] = useState<Exclude<SetupRunKind, 'check'> | null>(null)
   // How the last copy of a job's reference went; kept with that job's id so
   // another job's panel does not show it
   const [copied, setCopied] = useState<{ id: string; ok: boolean } | null>(null)
@@ -321,7 +323,15 @@ export function JobDetail({
         </div>
       )}
       {job.run && (
-        <JobRunSection key={job.id} job={job} canApprove={!!canEndGrants} />
+        <JobRunSection
+          key={job.id}
+          job={job}
+          canApprove={!!canEndGrants}
+          canChange={!!onEdit}
+        />
+      )}
+      {job.run?.check && job.dispatch && (
+        <JobCheckSection key={`check-${job.id}`} job={job} />
       )}
       {/* Two groups of fields, the job's own then where its agent works,
           with one rule between them */}

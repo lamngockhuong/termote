@@ -99,7 +99,7 @@ Part of the [security invariants](README.md): notifications, settings proposals,
 - **Alert webhook** (`/api/mux/alerts/webhook`, `caps.alertWebhook`, `server/alert_webhook*.go`,
   Settings → Notifications → Also send to, `pwa/src/components/alert-webhook-section.tsx`): the
   server sends the push watcher's `blocked`, `done` (`doneAllowed` on its own mode) and job alerts
-  (`job_review`, `job_ci_failed`, `job_merged`, `job_pr_review`, `job_dispatch_failed`) and a schedule's
+  (`job_review`, `job_ci_failed`, `job_merged`, `job_pr_review`, `job_dispatch_failed`, `job_check`) and a schedule's
   missed run (`schedule_missed`) to one outside destination too:
   ntfy, Slack, Discord, Telegram or JSON to any URL. Never `settings`, `worktree-setup`,
   `schedule_skipped` or `schedule_proposed`. Unlike

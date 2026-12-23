@@ -119,6 +119,23 @@ describe('worktree setup config', () => {
     expect((await getWorktreeSetup('w1')).entry).toBeNull()
   })
 
+  it('reads a check only from a server that keeps one', async () => {
+    mockFetch({
+      body: {
+        entry: { ...VIEW, check: ['pnpm test', 1], checkTimeout: 30 },
+        defaults: { setupTimeout: 10, teardownTimeout: 5, checkTimeout: 20 },
+      },
+    })
+    const info = await getWorktreeSetup('w1')
+    expect(info.entry).toMatchObject({
+      check: ['pnpm test'],
+      checkTimeout: 30,
+    })
+    expect(info.defaults.checkTimeout).toBe(20)
+    // An entry alone without the timeout is an older server's
+    expect(setupView({ ...VIEW, check: ['x'] })).not.toHaveProperty('check')
+  })
+
   it("asks a machine's server when one is open", async () => {
     setCurrentMachineForTest('0123456789abcdef')
     const calls = mockFetch({ body: {} })
@@ -405,14 +422,27 @@ describe('worktree setup proposal', () => {
     })
   })
 
+  it('says it showed the check when the server knows one', async () => {
+    const calls = mockFetch({ body: { ok: true, entry: VIEW } })
+    await applyWorktreeSetupProposal({
+      id: 'p1',
+      entry: { ...VIEW, check: [], checkTimeout: 20 },
+    })
+    expect(calls[0].init?.body).toBe('{"id":"p1","shown":["check"]}')
+  })
+
   it('applies and dismisses it by id', async () => {
     const calls = mockFetch(
       { body: { ok: true, entry: VIEW } },
       { status: 409, body: { code: 'proposal_gone' } },
       { body: { ok: true } },
     )
-    expect(await applyWorktreeSetupProposal('p1')).toEqual(VIEW)
-    await expect(applyWorktreeSetupProposal('p1')).rejects.toMatchObject({
+    expect(await applyWorktreeSetupProposal({ id: 'p1', entry: VIEW })).toEqual(
+      VIEW,
+    )
+    await expect(
+      applyWorktreeSetupProposal({ id: 'p1', entry: VIEW }),
+    ).rejects.toMatchObject({
       code: 'proposal_gone',
     })
     await dismissWorktreeSetupProposal('p1')
@@ -455,7 +485,9 @@ describe('answers missing what they should hold', () => {
 
   it('an apply answered with no object, a suggestion list with none', async () => {
     mockFetch({ text: 'null' })
-    await expect(applyWorktreeSetupProposal('p1')).resolves.toBeDefined()
+    await expect(
+      applyWorktreeSetupProposal({ id: 'p1', entry: VIEW }),
+    ).resolves.toBeDefined()
     mockFetch({ text: '[]' })
     expect(await suggestWorktreeSetup('w1', '')).toEqual({
       files: [],

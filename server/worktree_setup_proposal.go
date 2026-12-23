@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 )
@@ -19,6 +20,10 @@ import (
 // it may the setup itself.
 
 const worktreeSetupProposalRoute = "/api/mux/worktree-setup/proposal"
+
+// errClientTooOld: the page asks to approve a command it did not show, since
+// it is older than this server (another machine's Termote may be).
+var errClientTooOld = &codedError{"client_too_old", "this page does not show everything it would approve; reload or update it", http.StatusConflict}
 
 var errSetupProposalGone = &codedError{"proposal_gone", "the proposal was replaced or expired", http.StatusConflict}
 
@@ -142,8 +147,7 @@ func (a *worktreeSetupAPI) postProposal(w http.ResponseWriter, r *http.Request) 
 	if !decodeSetupBody(w, r, &body, worktreeSetupBody) {
 		return
 	}
-	entry := body.Entry.normalized()
-	if problems := validateWorktreeSetup(entry); len(problems) > 0 {
+	if problems := validateWorktreeSetup(body.Entry.normalized()); len(problems) > 0 {
 		writeSetupError(w, invalidSetup(problems))
 		return
 	}
@@ -157,6 +161,9 @@ func (a *worktreeSetupAPI) postProposal(w http.ResponseWriter, r *http.Request) 
 	if cur != nil {
 		base = cur.Updated
 	}
+	// A proposal that names no check keeps the one there: the user sees it
+	// unchanged beside the rest.
+	entry := body.Entry.keepCheck(cur).normalized()
 	p := a.proposals.put(worktreeSetupProposal{Repo: repo.Key, RepoName: repo.Name, Entry: entry, BaseUpdated: base})
 	// Names only: no command or copied path goes to the log or the push.
 	auditf("worktree_setup_proposed", "id", p.ID, "repo", repo.Name, "fields", changedSetupFields(cur, entry))
@@ -192,12 +199,19 @@ func (a *worktreeSetupAPI) getProposal(w http.ResponseWriter, r *http.Request) {
 
 // handleProposalApply saves the proposal as its repository's setup, for a
 // browser that may give a grant (changeGuard).
+// checkChanged reports whether saving b over a changes its check.
+func checkChanged(a *worktreeSetupEntry, b worktreeSetupConfig) bool {
+	return slices.ContainsFunc(changedSetupFields(a, b), func(f string) bool { return f == "check" || f == "checkTimeout" })
+}
+
 func (a *worktreeSetupAPI) handleProposalApply(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) || !a.changeGuard(w, r) {
 		return
 	}
 	var body struct {
 		ID string `json:"id"`
+		// Parts of the setup the page showed that an older page does not know
+		Shown []string `json:"shown"`
 	}
 	if !decodeSetupBody(w, r, &body, setupRerunBody) {
 		return
@@ -208,6 +222,11 @@ func (a *worktreeSetupAPI) handleProposalApply(w http.ResponseWriter, r *http.Re
 		return
 	}
 	prev, _ := a.setup.store.get(p.Repo)
+	// Never a check command the user did not see
+	if checkChanged(prev, p.Entry) && !slices.Contains(body.Shown, "check") {
+		writeSetupError(w, errClientTooOld)
+		return
+	}
 	saved, err := a.setup.store.put(p.Repo, p.Entry, p.BaseUpdated)
 	if err != nil {
 		writeSetupError(w, err)
