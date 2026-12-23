@@ -383,3 +383,124 @@ func TestProvenCacheConcurrent(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+// Something moved away and back while git ran leaves the files as they were:
+// git may have answered about the other one, so nothing is kept.
+func TestProvenCacheSeesSwapAndBack(t *testing.T) {
+	requireGit(t)
+	for name, swap := range map[string]func(t *testing.T, repo, home string){
+		"git dir": func(t *testing.T, repo, _ string) {
+			dir := filepath.Join(repo, ".git")
+			noErr(t, os.Rename(dir, dir+"-away"))
+			noErr(t, os.Rename(dir+"-away", dir))
+		},
+		"config link": func(t *testing.T, _, home string) {
+			link := filepath.Join(home, ".gitconfig")
+			for _, to := range []string{"b", "a"} {
+				noErr(t, os.Remove(link))
+				noErr(t, os.Symlink(to, link))
+			}
+		},
+		"link of a config's folder": func(t *testing.T, _, home string) {
+			link := filepath.Join(home, ".config")
+			for _, to := range []string{"other", "dots"} {
+				noErr(t, os.Remove(link))
+				noErr(t, os.Symlink(to, link))
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			requireGit(t)
+			repo, home := newTestRepo(t), os.Getenv("HOME")
+			for _, f := range []string{"a", "b"} {
+				writeFile(t, filepath.Join(home, f), "[core]\n\texcludesFile = "+f+"\n")
+			}
+			for _, d := range []string{"dots", "other"} {
+				noErr(t, os.MkdirAll(filepath.Join(home, d, "git"), 0o755))
+				writeFile(t, filepath.Join(home, d, "git", "config"), "[x]\n\ty = "+d+"\n")
+			}
+			noErr(t, os.Symlink("a", filepath.Join(home, ".gitconfig")))
+			noErr(t, os.Symlink("dots", filepath.Join(home, ".config")))
+			tick()
+			c := newProvenCache[int]()
+			c.settle = 0
+			loads, during := 0, func() {}
+			ask := func() int {
+				v, err := c.do(repo, func() (int, error) { loads++; during(); return loads, nil },
+					func(int, rootProof) bool { return true })
+				noErr(t, err)
+				return v
+			}
+			if ask() != ask() {
+				t.Fatal("nothing is kept even without a swap")
+			}
+			c.drop(repo)
+			during = func() { tick(); swap(t, repo, home) }
+			if ask() == ask() {
+				t.Error("an answer given during the swap was kept")
+			}
+		})
+	}
+}
+
+// Files that hang (a dead network mount) hold a lookup no longer than the
+// timeout, and hung looks do not pile up.
+func TestProvenCacheLookThatHangs(t *testing.T) {
+	c := newProvenCache[int]()
+	c.timeout = 20 * time.Millisecond
+	release, started := make(chan struct{}), make(chan struct{}, 100)
+	c.prove = func(string) (rootProof, bool) {
+		started <- struct{}{}
+		<-release
+		return rootProof{}, false
+	}
+	ask := func(dir string) {
+		v, err := c.do(dir, func() (int, error) { return 7, nil }, func(int, rootProof) bool { return true })
+		if v != 7 || err != nil {
+			t.Errorf("%s = %d, %v, want git's answer", dir, v, err)
+		}
+	}
+	ask("/same")
+	ask("/same")
+	if n := len(started); n != 1 {
+		t.Errorf("%d looks at one directory that hangs, want 1", n)
+	}
+	for i := range proofMaxRunning + 5 {
+		ask(fmt.Sprint("/", i))
+	}
+	if n := len(started); n != proofMaxRunning {
+		t.Errorf("%d looks hang, want at most %d", n, proofMaxRunning)
+	}
+	close(release)
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+		c.mu.Lock()
+		n := len(c.looking)
+		c.mu.Unlock()
+		if n == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%d looks still held after they returned", n)
+		}
+	}
+}
+
+// A FIFO with a writer that sends nothing: opening it succeeds, and a read
+// would wait.
+func TestReadAtMostRefusesFIFO(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "fifo")
+	noErr(t, syscall.Mkfifo(p, 0o600))
+	w, err := os.OpenFile(p, os.O_RDWR, 0)
+	noErr(t, err)
+	defer w.Close()
+	done := make(chan error, 1)
+	go func() { _, err := readAtMost(p, 10); done <- err }()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Error("a FIFO was read")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("reading a FIFO did not return")
+	}
+}

@@ -197,13 +197,15 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   pane's up to the first `.git` (none below it, nor a `HEAD`), the `.git` entry and where it leads
   now, `commondir`, `HEAD`, `objects`, `refs`, and every config file git reads, missing ones
   included (the repository's, `config.worktree`, the user's two, where `safe.directory` is); files
-  with their ctime, which no program can set back. So a `.git` removed, replaced or pointing elsewhere, or a
+  with their ctime, which no program can set back, and every link on the way to a config file. So a `.git` removed, replaced or pointing elsewhere, or a
   `safe.directory` taken back, is asked about again. Never kept: an error or a directory with no
   repository, a work tree, `.git` or git dir the server's user does not own and every call with `safe.directory`,
   a `.git`, `HEAD`, `objects` or `refs` that is a link, a config that has an include, sets
   `core.worktree` or names an ignore file as `:(optional)` (`configReachesOut`), an answer other
-  than what the proof found, files changed in the last 2 s or while git ran, and anything on
-  Windows (no ctime). At most 256 directories, 5 minutes each. The checks of the answer itself
+  than what the proof found, files changed in the last 2 s or while git ran (a directory's ctime counts here), and anything on
+  Windows (no ctime). Looking at the files ends after 2 s (`proofTimeout`, a mount that hangs), one
+  look per directory and 16 at once in each of the two caches; past either, git is asked under its own timeout. A file
+  is read only once open and seen to be a regular one (`readAtMost`, the `.git` file too). At most 256 directories, 5 minutes each. The checks of the answer itself
   (`gitEntryLeadsTo`, `blockingGitFile`'s look for a FIFO) still run each time. git runs
   without a shell, with `GIT_*`/`TERMOTE_*` stripped, hooks (`core.hooksPath` to an empty
   directory Termote owns, `<user cache dir>/termote/no-hooks` (`noHooksDir`: absolute, a real directory,

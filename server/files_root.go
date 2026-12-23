@@ -1070,12 +1070,10 @@ func gitEntryTarget(top string) (string, bool) {
 	}
 	target := entry
 	if fi.Mode().IsRegular() {
-		f, err := os.Open(entry)
+		b, err := readAtMost(entry, 4096)
 		if err != nil {
 			return "", false
 		}
-		b, _ := io.ReadAll(io.LimitReader(f, 4096))
-		f.Close()
 		p, ok := strings.CutPrefix(strings.TrimSpace(string(b)), "gitdir:")
 		if !ok {
 			return "", false
