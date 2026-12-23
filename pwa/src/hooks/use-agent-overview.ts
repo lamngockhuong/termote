@@ -7,7 +7,8 @@ import {
 
 // Every agent's summary (/api/mux/overview), polled while the overview is
 // shown and the page is visible: one read for every card, shared by every
-// reader of the store.
+// reader of the store. While only the plan limits chip reads it (the overview
+// is closed), the reads ask for the accounts alone.
 
 export const OVERVIEW_POLL = 5000
 // While the server is still asking a provider for an account's limits: the
@@ -21,17 +22,19 @@ let period = OVERVIEW_POLL
 let limits = false
 // The read under way, or the last one, asked for the plan limits
 let asked = false
-// A read for the plan limits is wanted once the one under way ends
+// A read for the plan limits or the panes is wanted once the one under way
+// ends
 let again = false
 
 export interface OverviewState {
-  // By pane id
+  // By pane id, as the last read of the panes gave them
   panes: ReadonlyMap<string, OverviewPane>
   // The rate limits of every Codex account a pane uses
   accounts: readonly OverviewAccount[]
   // The agents whose accounts the server is still asking a provider for
   // (only while the readers show the plan limits)
   accountsLoading: readonly OverviewAccount['agent'][]
+  // The panes were read
   loaded: boolean
   // The last read failed; the panes are the last ones read
   error: boolean
@@ -47,6 +50,8 @@ const INITIAL: OverviewState = {
 
 let state = INITIAL
 const listeners = new Set<() => void>()
+// The readers that show the panes; the others need the accounts alone
+let paneReaders = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 let reading = false
 
@@ -67,14 +72,21 @@ async function read() {
   if (reading || document.hidden) return
   reading = true
   const withLimits = limits
+  const withPanes = paneReaders > 0
   asked = withLimits
   try {
-    const o = await fetchOverview(undefined, withLimits)
+    const o = withPanes
+      ? await fetchOverview(undefined, withLimits)
+      : await fetchOverview(undefined, withLimits, true)
     state = {
-      panes: new Map(o.panes.map((p) => [p.paneId, p])),
+      // Without them the panes held stay, whatever the server sent (one from
+      // before accounts-only reads sends them all)
+      panes: withPanes
+        ? new Map(o.panes.map((p) => [p.paneId, p]))
+        : state.panes,
       accounts: o.accounts ?? [],
       accountsLoading: withLimits ? (o.accountsLoading ?? []) : [],
-      loaded: true,
+      loaded: withPanes || state.loaded,
       error: false,
     }
   } catch {
@@ -85,18 +97,21 @@ async function read() {
   reading = false
   emit()
   for (const fn of trailers) trail(fn)
-  if (again) {
-    again = false
-    void read()
-  } else schedule()
+  const more = again && listeners.size > 0
+  again = false
+  if (more) void read()
+  else schedule()
 }
 
-// The readers just started showing the plan limits: read them now rather
-// than a period away (after the read under way, when it did not ask).
-function readLimits() {
-  if (!limits || asked || listeners.size === 0) return
+// Reads now rather than a period away, after the read under way.
+function readNow() {
   if (reading) again = true
   else void read()
+}
+
+// The readers just started showing the plan limits.
+function readLimits() {
+  if (limits && !asked && listeners.size > 0) readNow()
 }
 
 // Reads run right after each overview read, while it polls. Each handles
@@ -161,18 +176,50 @@ function subscribe(fn: () => void) {
   }
 }
 
+function subscribePanes(fn: () => void) {
+  paneReaders++
+  // The accounts alone were polled until now: read the panes at once, once
+  // the followers mounted with this reader have run between two reads
+  if (paneReaders === 1 && listeners.size > 0)
+    queueMicrotask(() => {
+      if (paneReaders > 0) readNow()
+    })
+  const stop = subscribe(fn)
+  return () => {
+    paneReaders--
+    stop()
+  }
+}
+
 const get = () => state
 
-export function useAgentOverview(
-  interval = OVERVIEW_POLL,
-  showLimits = false,
+function useOverview(
+  sub: typeof subscribe,
+  interval: number,
+  showLimits: boolean,
 ): OverviewState {
   period = interval > 0 ? interval : OVERVIEW_POLL
   limits = showLimits
   useEffect(() => {
     if (showLimits) readLimits()
   }, [showLimits])
-  return useSyncExternalStore(subscribe, get)
+  return useSyncExternalStore(sub, get)
+}
+
+// Everything: the panes and the accounts.
+export function useAgentOverview(
+  interval = OVERVIEW_POLL,
+  showLimits = false,
+): OverviewState {
+  return useOverview(subscribePanes, interval, showLimits)
+}
+
+// The plan limits' accounts alone: the panes are read only while someone
+// else reads them, and both then share those reads.
+export function useOverviewAccounts(
+  interval = OVERVIEW_POLL,
+): Pick<OverviewState, 'accounts' | 'accountsLoading'> {
+  return useOverview(subscribe, interval, true)
 }
 
 // Forgets what was read (tests).

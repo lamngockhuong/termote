@@ -1,6 +1,6 @@
 import { ChevronRight, Gauge } from 'lucide-react'
 import { type MouseEvent, useCallback, useRef, useState } from 'react'
-import { useAgentOverview } from '../hooks/use-agent-overview'
+import { useOverviewAccounts } from '../hooks/use-agent-overview'
 import { useHostStats } from '../hooks/use-host-stats'
 import type { OverviewAccount } from '../hooks/use-mux-api'
 import { usePaneOverview } from '../hooks/use-pane-overview'
@@ -51,7 +51,7 @@ export function HeaderStatusMenu(props: Props) {
 }
 
 function WithPlanLimits(props: Props) {
-  const { accounts } = useAgentOverview(props.pollInterval, true)
+  const { accounts } = useOverviewAccounts(props.pollInterval)
   return <StatusMenu {...props} accounts={accounts} />
 }
 

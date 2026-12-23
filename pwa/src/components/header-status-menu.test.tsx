@@ -32,7 +32,7 @@ vi.mock('../hooks/use-mux-api', async (orig) => ({
   fetchPlanLimits: () => mockFetch(),
 }))
 vi.mock('../hooks/use-agent-overview', () => ({
-  useAgentOverview: (...a: unknown[]) => {
+  useOverviewAccounts: (...a: unknown[]) => {
     agentReads(...a)
     return { accounts: state.accounts, panes: new Map(), loaded: true }
   },

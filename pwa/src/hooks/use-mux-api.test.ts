@@ -825,6 +825,12 @@ describe('fetchOverview', () => {
     expect(calls[1].url).toBe('/api/mux/overview?pane=p1&limits=1')
   })
 
+  it('asks for the accounts alone', async () => {
+    const { calls } = mockFetch({ body: { serverNow: 'now', panes: [] } })
+    await fetchOverview(undefined, true, true)
+    expect(calls[0].url).toBe('/api/mux/overview?limits=1&only=accounts')
+  })
+
   it('throws on a refused read', async () => {
     mockFetch({ body: { error: 'cross-site request rejected' }, status: 403 })
     const err = await fetchOverview().catch((e) => e)

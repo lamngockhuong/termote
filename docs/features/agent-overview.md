@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # Agent overview
@@ -63,6 +63,15 @@ job ledger ([orchestrator-jobs](orchestrator-jobs.md)) and the orchestrators' qu
   (`pwa/src/hooks/use-agent-overview.ts#OVERVIEW_POLL`, `#OVERVIEW_LOADING_POLL`, `#period`,
   `#schedule`, `#useAgentOverview`). A hidden page reads nothing
   (`pwa/src/hooks/use-agent-overview.ts#read`).
+- While the overview is closed, the plan limits chip polls at the same period with `?only=accounts`,
+  which answers `accounts` and `accountsLoading` with `panes: []`
+  (`pwa/src/hooks/use-agent-overview.ts#useOverviewAccounts`,
+  `server/agent_overview_accounts.go#agentAPI.overviewAccounts`). Opening the overview reads
+  everything at once, and the chip shares those reads until it closes
+  (`pwa/src/hooks/use-agent-overview.ts#subscribePanes`). The cards last read are kept meanwhile, also
+  when an older server ignores the parameter and sends every pane
+  (`pwa/src/hooks/use-agent-overview.ts#read`). How often the server then reads the panes is in
+  [plan-limits](plan-limits.md).
 
 ### What a card shows
 

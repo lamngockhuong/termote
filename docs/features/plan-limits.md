@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-23
 ---
 
 # Plan limits
@@ -56,6 +56,20 @@ a signed-in browser turns them on. Token counts and cost per session are a diffe
   `pwa/src/components/plan-limits-chip.tsx#pending`, `#ConfirmDialog`). Relative, UNC and device
   paths are ignored (`server/plan_limits.go#planLimits.seen`).
 - The client confirms by account key, never by path (`server/plan_limits.go#planLimits.setConsent`).
+
+### When the panes are read for it
+
+- The accounts need the panes' agents only for the limits Codex transcripts record and for the
+  directories the agents run with. While only the chip shows them, the PWA reads the overview with
+  `?only=accounts` (`pwa/src/hooks/use-agent-overview.ts#useOverviewAccounts`), and the server reads
+  the panes for it once a minute at most; a newer read of every pane, such as an open overview's, is
+  used instead (`server/agent_overview_accounts.go#overviewAccountsEvery`,
+  `#agentAPI.overviewAccounts`). What a Codex transcript records can so show up to a minute late in
+  the chip; the status line's reports and the usage APIs' numbers do not wait for it.
+- A read made before the first snapshot, or with no agent running, is not kept, so the first one with
+  panes has the Codex numbers. Until one read got through every pane, one that did not is made again
+  at the next request, 3 times in all; after that, a pane a read misses keeps the account it gave before,
+  and a pane gone keeps none (`server/agent_overview_accounts.go#overviewAccountsTries`, `#keptAccounts.keep`).
 
 ### When a provider is asked
 

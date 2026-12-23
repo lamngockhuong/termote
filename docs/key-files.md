@@ -218,7 +218,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/components/overview-dispatch.tsx`        | Overview: one message to the agents picked, with each outcome       |
 | `pwa/src/utils/needs-me-queue.ts`                 | The queue's rules: card on top pinned, answers never move on        |
 | `pwa/src/utils/agent-stuck.ts`                    | A working agent quiet past the setting (stuck hint)                 |
-| `pwa/src/hooks/use-agent-overview.ts`             | Polls `/api/mux/overview` while the overview shows                  |
+| `pwa/src/hooks/use-agent-overview.ts`             | Polls `/api/mux/overview`; closed, only its accounts                |
 | `pwa/src/hooks/use-pane-overview.ts`              | Header chip: polls `/api/mux/overview?pane=` for one pane           |
 | `pwa/src/components/account-usage-strip.tsx`      | Each Claude and Codex account's limits, used or remaining           |
 | `pwa/src/components/plan-limits-chip.tsx`         | Sidebar footer/rail/header chip and its plan limits popover         |
@@ -440,6 +440,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/system_parse.go`                          | Pure parsers: /proc, power_supply, pmset, ps, sysctl                |
 | `server/system_sampler.go`                        | One sampler (5 s, 15 min history), `GET /api/mux/system`            |
 | `server/agent_overview.go`                        | `/overview`: each agent's last text, context, git changes           |
+| `server/agent_overview_accounts.go`               | `/overview?only=accounts`: panes read once a minute at most         |
 | `server/agent_context_window.go`                  | Window of a model id, context share, Codex account key              |
 | `server/agent_claude_compact.go`                  | Claude auto-compact window (settings, env, status line report)      |
 | `server/plan_limits.go`                           | Plan limits: dir registry, refresh, source rule, `accounts`         |
