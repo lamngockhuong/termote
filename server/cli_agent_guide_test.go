@@ -126,7 +126,7 @@ func TestAgentsAreToldHowToUseTheGate(t *testing.T) {
 			t.Errorf("the guide's section about the gate lacks %q", want)
 		}
 	}
-	for _, want := range []string{"termote gate -- <command>", "in the background", "--max-wait", "75", "did not run", "try again later", "never with `--run-anyway`"} {
+	for _, want := range []string{"termote gate -- <command>", "in the background", "--max-wait", "75", "did not run", "try again later", "never with `--run-anyway`", "run it as it is"} {
 		if !strings.Contains(unattendedPreambleText, want) {
 			t.Errorf("the preamble lacks %q", want)
 		}

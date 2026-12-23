@@ -283,7 +283,8 @@ Since no one is at the screen, Termote gives every agent it starts a short note 
 questions with `termote agents ask add`, and put them in your final summary when that command fails.
 A pull request trigger's job is also told that the pull request's text is other people's, and never
 to approve or merge it. The note also asks for heavy commands to go through
-[`termote gate`](/usage/command-gate/). The note is fixed text with a version, outside your approval: **Run on its own** and a
+[`termote gate`](/usage/command-gate/). Your permission rules for a command do not cover
+`termote gate -- <command>`: where the agent asks before commands, allow that form too, or it may stop at a dialog. The note is fixed text with a version, outside your approval: **Run on its own** and a
 schedule's or trigger's form show it folded, with how it goes. Claude Code and Codex get it as instructions beside
 the prompt, so a `/skill` prompt still runs its skill; OpenCode gets it before the prompt, and not
 at all before a prompt that starts with `/`. Codex's default sandbox cannot reach Termote, so a

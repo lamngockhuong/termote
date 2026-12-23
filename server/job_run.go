@@ -146,7 +146,7 @@ var (
 	errRunBound       = &codedError{"run_bound", "the run of a job is set only while it waits for its first agent", http.StatusConflict}
 	errRunUserOnly    = &codedError{"run_user_only", "only you approve a run, from a browser signed in with the password or as a paired device", http.StatusForbidden}
 	errRunRemote      = &codedError{"run_remote", "another Termote's orchestrator made or started this job: it starts it", http.StatusConflict}
-	errRunPrompt      = &codedError{"run_prompt", "a job that runs on its own needs a prompt the CLI could send: not empty, not too long, never a shell command", http.StatusBadRequest}
+	errRunPrompt      = &codedError{"run_prompt", "a job that runs on its own needs a prompt the CLI could send: not empty, never a shell command", http.StatusBadRequest}
 )
 
 func runInvalid(msg string) *codedError {

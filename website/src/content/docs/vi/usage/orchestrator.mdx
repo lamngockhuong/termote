@@ -282,7 +282,8 @@ Vì không có ai trước màn hình, Termote đưa cho mọi agent do nó kh�
 Termote: hãy hỏi bằng `termote agents ask add`, và khi lệnh đó lỗi thì ghi câu hỏi vào phần tóm tắt cuối. Với
 việc do trigger pull request tạo, ghi chú nói thêm rằng nội dung pull request là chữ của người khác,
 và agent không bao giờ duyệt hay merge pull request đó. Ghi chú cũng dặn agent chạy lệnh nặng qua
-[`termote gate`](/vi/usage/command-gate/). Ghi chú là văn bản cố định có phiên
+[`termote gate`](/vi/usage/command-gate/). Quy tắc quyền dành cho một lệnh không áp dụng cho
+`termote gate -- <lệnh>`: nếu agent phải hỏi trước khi chạy lệnh, hãy cho phép cả dạng này, không thì agent có thể dừng ở hộp thoại. Ghi chú là văn bản cố định có phiên
 bản, nằm ngoài phần bạn duyệt: mục **Tự chạy** và biểu mẫu của lịch hay trigger hiện ghi chú ở dạng thu gọn,
 kèm cách nó được gửi. Claude Code và Codex nhận ghi chú như chỉ dẫn riêng đi kèm prompt, nên prompt `/skill` vẫn
 chạy skill của nó; OpenCode nhận ghi chú ở đầu prompt, và không nhận gì khi prompt bắt đầu bằng `/`.
