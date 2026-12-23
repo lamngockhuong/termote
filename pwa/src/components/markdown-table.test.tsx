@@ -56,6 +56,8 @@ beforeEach(() => {
     this.setAttribute('open', '')
   })
   HTMLDialogElement.prototype.close = vi.fn()
+  // jsdom has none
+  Element.prototype.scrollIntoView = vi.fn()
 })
 
 describe('MarkdownPreview: table tools', () => {
@@ -307,6 +309,58 @@ describe('MarkdownPreview: table tools', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('measures the cells of an open row without closing it', () => {
+    vi.useFakeTimers()
+    show()
+    const table = screen.getByRole('table')
+    const [short, long] = ['short', 'long'].map(
+      (text) =>
+        [...table.querySelectorAll<HTMLElement>('[data-cell]')].find(
+          (c) => c.textContent === text,
+        ) as HTMLElement,
+    )
+    for (const cell of [short, long]) {
+      cell.style.fontSize = '10px'
+      ;(cell.closest('tr') as HTMLElement).setAttribute('data-open', '')
+    }
+    const openWhileMeasured: boolean[] = []
+    const heights = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        if (this === short || this === long) {
+          openWhileMeasured.push(!!this.closest('tr[data-open]'))
+        }
+        return this === long ? 300 : 70
+      })
+    try {
+      act(() => {
+        long.dispatchEvent(new Event('load'))
+        vi.advanceTimersByTime(100)
+      })
+      expect(openWhileMeasured).toEqual([true, true])
+      // Cut to 7.5 lines of 10px once closed
+      expect(long).toHaveAttribute('data-clamped')
+      expect(short).not.toHaveAttribute('data-clamped')
+    } finally {
+      heights.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
+  it('brings a row back into view as it closes, not as it opens', () => {
+    show()
+    const cell = document.querySelector('tbody [data-cell]') as HTMLElement
+    const row = cell.closest('tr') as HTMLElement
+    const scroll = vi.mocked(Element.prototype.scrollIntoView)
+    cell.setAttribute('data-clamped', '')
+    fireEvent.click(cell)
+    expect(scroll).not.toHaveBeenCalled()
+    fireEvent.click(cell)
+    expect(row).not.toHaveAttribute('data-open')
+    expect(scroll.mock.contexts).toEqual([row])
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' })
   })
 
   it('measures its cells again once its width changes, not its height', () => {
