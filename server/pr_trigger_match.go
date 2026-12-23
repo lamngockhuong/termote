@@ -244,9 +244,9 @@ func (a *agentAPI) readLookAt(ctx context.Context, r *http.Request) (prLookAt, e
 	return at, err
 }
 
-// accounts reads at's logins, in their order; one GitHub has no account for
+// authorAccounts reads at's logins, in their order; one GitHub has no account for
 // is left with id 0.
-func (a *agentAPI) accounts(ctx context.Context, at prLookAt) ([]prAuthor, error) {
+func (a *agentAPI) authorAccounts(ctx context.Context, at prLookAt) ([]prAuthor, error) {
 	out := make([]prAuthor, 0, len(at.logins))
 	for _, l := range at.logins {
 		if k, ok := knownAuthor(at.known, at.gr.Host, l); ok {
@@ -275,7 +275,7 @@ func (a *agentAPI) handlePRAuthors(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	list, err := a.accounts(ctx, at)
+	list, err := a.authorAccounts(ctx, at)
 	if err != nil {
 		writeJobError(w, err)
 		return
@@ -314,7 +314,7 @@ func (a *agentAPI) handlePRMatches(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var err error
-	if t.Authors, err = a.accounts(ctx, at); err != nil {
+	if t.Authors, err = a.authorAccounts(ctx, at); err != nil {
 		writeJobError(w, err)
 		return
 	}
