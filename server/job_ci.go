@@ -800,11 +800,20 @@ func pickRemote(remotes []string, names ...string) string {
 // any other host ci_no_repo (gh would send it nothing, and gh auth login
 // is not the user's fix for a remote elsewhere).
 func (p *ciPoller) checkHost(ctx context.Context, t *ciTarget) error {
+	// Asked once for both: the calls a refresh reserved count one.
+	var (
+		hosts []string
+		err   error
+		asked bool
+	)
 	for _, r := range []*ghRepo{&t.repo, &t.push} {
 		if strings.Contains(r.Host, ".") {
 			continue
 		}
-		hosts, err := p.gh.signedInHosts(ctx)
+		if !asked {
+			hosts, err = p.gh.signedInHosts(ctx)
+			asked = true
+		}
 		switch {
 		case ctx.Err() != nil:
 			return ctx.Err()

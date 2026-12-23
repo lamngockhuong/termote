@@ -792,6 +792,26 @@ func TestCIRefreshReservesEveryCall(t *testing.T) {
 	}
 }
 
+// The hosts gh is signed in to are asked for once, for the repository and the
+// one pushed to alike, even when nothing keeps the answer between the two.
+func TestCICheckHostAsksOnce(t *testing.T) {
+	ct := newCITest(t, "feat", "origin", "git@work:o/r.git")
+	ct.gh.reply("auth status --json=hosts", fakeGhReply{Out: `{"hosts":{"github.com":[{"state":"success"}]}}`})
+	ct.p.gh.same = newTTLCache[[]byte](0)
+	clock := time.Now()
+	ct.p.gh.now = func() time.Time { clock = clock.Add(2 * ghAuthTTL); return clock }
+	target := ciTarget{repo: ghRepo{Host: "work", Owner: "o", Name: "r"}, push: ghRepo{Host: "work", Owner: "me", Name: "r"}}
+	if err := ct.p.checkHost(context.Background(), &target); err != nil {
+		t.Fatal(err)
+	}
+	if target.repo.Host != "github.com" || target.push.Host != "github.com" {
+		t.Errorf("hosts %q and %q", target.repo.Host, target.push.Host)
+	}
+	if n := len(ct.gh.calls()); n != 2 {
+		t.Errorf("%d gh calls, want the hosts and the login", n)
+	}
+}
+
 // Pull requests attached between the reservation and the read wait for the
 // next read: never more calls than were reserved.
 func TestCIRefreshReadsTheJobReserved(t *testing.T) {
