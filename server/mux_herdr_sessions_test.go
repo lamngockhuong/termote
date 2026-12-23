@@ -197,3 +197,55 @@ func TestTTLCacheDoAtCountsFromTheReading(t *testing.T) {
 		t.Errorf("a value within ttl was read again: %d", v)
 	}
 }
+
+// A caller that joins a lookup under way never gets a value read longer than
+// ttl ago: it looks up its own.
+func TestTTLCacheDoAtJoinedLookupPastTTL(t *testing.T) {
+	for name, tc := range map[string]struct {
+		ago  time.Duration
+		want int
+	}{"past ttl": {2 * time.Hour, 2}, "within ttl": {time.Minute, 1}} {
+		t.Run(name, func(t *testing.T) {
+			c := newTTLCache[int](time.Hour)
+			running, release := make(chan struct{}), make(chan struct{})
+			go c.doAt("k", func() (int, time.Time, error) {
+				close(running)
+				<-release
+				return 1, time.Now().Add(-tc.ago), nil
+			})
+			<-running
+			got := make(chan int)
+			go func() {
+				v, _ := c.do("k", func() (int, error) { return 2, nil })
+				got <- v
+			}()
+			// Lets the second caller join; late, it finds the entry done
+			// and must answer the same.
+			time.Sleep(20 * time.Millisecond)
+			close(release)
+			if v := <-got; v != tc.want {
+				t.Errorf("the joined caller got %d, want %d", v, tc.want)
+			}
+		})
+	}
+}
+
+// A pane whose session is cached does not wait for the list the others need.
+func TestHerdrSharedSessionsSkipCachedPane(t *testing.T) {
+	h := newHerdrSessionsTest(t, "working")
+	cached := herdrAgentPanes[0]
+	if _, err := h.a.session(cached); err != nil {
+		t.Fatal(err)
+	}
+	// Not to expire on a slow machine
+	h.a.sessions.ttl = time.Hour
+	share := h.a.sharedSessions(herdrAgentPanes)
+	share(cached)
+	if n := h.f.count("agent.list"); n != 0 {
+		t.Errorf("%d agent.list for a cached pane, want none", n)
+	}
+	share(herdrAgentPanes[1])
+	if n := h.f.count("agent.list"); n != 1 {
+		t.Errorf("%d agent.list for a pane not cached, want 1", n)
+	}
+}
