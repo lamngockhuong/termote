@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -155,24 +156,42 @@ func TestReadTailMemoOfAGrowingTranscriptIsReadTail(t *testing.T) {
 	}
 }
 
-func TestReadTailMemoReadsOnlyWhatWasAdded(t *testing.T) {
+// countingJournal counts the bytes it is given to decode.
+type countingJournal struct {
+	journalAdapter
+	n *atomic.Int64
+}
+
+func (c countingJournal) Rows(r io.Reader, start int64) ([]journalRow, int64) {
+	c.n.Add(r.(*io.SectionReader).Size())
+	return c.journalAdapter.Rows(r, start)
+}
+
+func TestReadTailMemoDecodesOnlyWhatWasAdded(t *testing.T) {
 	for _, j := range tailJournals {
 		t.Run(j.name, func(t *testing.T) {
 			r := rand.New(rand.NewPCG(1, 1))
 			journal := j.lines(r, 2000, 300)
-			first := checkTail(t, j.adapter, journal, len(journal), t.Name())
-			if first < agentTailChunk {
-				t.Fatalf("the first read took %d bytes", first)
+			a := countingJournal{j.adapter, new(atomic.Int64)}
+			checkTail(t, a, journal, len(journal), t.Name())
+			if n := a.n.Load(); n < agentTailChunk/2 {
+				t.Fatalf("the first read decoded %d bytes", n)
 			}
 			for range 5 {
 				added := j.lines(r, 3, 300)
 				cut := len(journal) + len(added)/2
 				journal += added
 				for _, end := range []int{cut, len(journal)} {
-					// The check of what was read, twice, and the look for a
-					// line start in a 4 KiB buffer
-					if n := checkTail(t, j.adapter, journal, end, t.Name()); n > int64(len(added))+2*tailCheckLen+8*1024 {
-						t.Fatalf("%d bytes were added, %d read", len(added), n)
+					a.n.Store(0)
+					read := checkTail(t, a, journal, end, t.Name())
+					if n := a.n.Load(); n > int64(len(added)) {
+						t.Fatalf("%d bytes were added, %d decoded", len(added), n)
+					}
+					// What the rows kept were decoded from is read once more
+					// to be compared: a window and what is left of one block,
+					// besides the look for a line start
+					if limit := int64(agentTailChunk + tailBlockLen + 3*len(added) + 8*1024); read > limit {
+						t.Fatalf("%d bytes were read, at most %d expected", read, limit)
 					}
 				}
 			}
@@ -198,6 +217,133 @@ func TestReadTailMemoOfAFileWrittenOver(t *testing.T) {
 			journal = j.lines(r, 900, 300)
 			checkTail(t, j.adapter, journal, len(journal), t.Name())
 		})
+	}
+}
+
+// maskText hides the text of the first line at or after entry i of the tail
+// page whose text the page shows, in place: as many bytes as before.
+func maskText(t *testing.T, a journalAdapter, journal string, page transcriptPage, i int) string {
+	t.Helper()
+	for ; i < len(page.entries); i++ {
+		off := int(page.entries[i].off)
+		line := journal[off : off+strings.IndexByte(journal[off:], '\n')]
+		masked := journal[:off] + strings.ReplaceAll(line, "x", "#") + journal[off+len(line):]
+		got, err := readTail(a, strings.NewReader(masked), int64(len(masked)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, page) {
+			return masked
+		}
+	}
+	t.Fatal("no text to hide")
+	return ""
+}
+
+// A line changed in place, as a tool that hides a secret does, is not shown
+// as it was once the file has grown.
+func TestReadTailMemoOfALineChangedInPlace(t *testing.T) {
+	for _, j := range tailJournals {
+		for _, size := range []struct {
+			name        string
+			lines, text int
+		}{{"one window", 2000, 300}, {"several windows", 700, 6000}} {
+			for _, at := range []string{"start", "middle", "end"} {
+				t.Run(j.name+"/"+size.name+"/"+at, func(t *testing.T) {
+					r := rand.New(rand.NewPCG(6, 6))
+					journal := j.lines(r, size.lines, size.text)
+					// Changed after a first read, then after one that went on
+					// from it
+					for range 2 {
+						checkTail(t, j.adapter, journal, len(journal), t.Name())
+						page, err := readTail(j.adapter, strings.NewReader(journal), int64(len(journal)))
+						if err != nil {
+							t.Fatal(err)
+						}
+						i := map[string]int{"start": 0, "middle": len(page.entries) / 2, "end": len(page.entries) - 8}[at]
+						// Grown by a line that shows nothing: the page still
+						// starts where it did
+						journal = maskText(t, j.adapter, journal, page, i) + `{"type":"mode","mode":"x"}` + "\n"
+						checkTail(t, j.adapter, journal, len(journal), t.Name())
+						journal += j.lines(r, 3, 300)
+					}
+				})
+			}
+		}
+	}
+}
+
+// Any byte changed, a line end too, while the file grows to any byte.
+func TestReadTailMemoOfBytesChangedInPlace(t *testing.T) {
+	for _, j := range tailJournals {
+		t.Run(j.name, func(t *testing.T) {
+			t.Parallel()
+			r := rand.New(rand.NewPCG(8, 8))
+			journal := []byte(j.lines(r, 1500, 600))
+			end := len(journal) / 2
+			for end < len(journal) {
+				checkTail(t, j.adapter, string(journal), end, t.Name())
+				if r.IntN(3) > 0 {
+					back := 1 + r.IntN([]int{10, 5000, 300_000}[r.IntN(3)])
+					journal[max(0, end-back)] = "\n#\"x"[r.IntN(4)]
+				}
+				end += 1 + r.IntN(6000)
+			}
+		})
+	}
+}
+
+// flakyReader fails the reads from the from-th to the one before the to-th.
+type flakyReader struct {
+	r           io.ReaderAt
+	n, from, to int
+}
+
+func (f *flakyReader) ReadAt(p []byte, off int64) (int, error) {
+	f.n++
+	if f.n > f.from && f.n <= f.to {
+		return 0, io.ErrUnexpectedEOF
+	}
+	return f.r.ReadAt(p, off)
+}
+
+// Reads that fail for a while leave nothing behind that a later page is made
+// from. Here the first window holds enough entries, results among them whose
+// calls are before it; the last page reads further back and needs the calls.
+func TestReadTailMemoAfterReadsFailedForAWhile(t *testing.T) {
+	silent := `{"type":"mode","mode":"` + strings.Repeat("x", 1000) + `"}` + "\n"
+	var b strings.Builder
+	for b.Len() < agentTailMax {
+		b.WriteString(silent)
+	}
+	row := func(typ, content string) {
+		b.WriteString(`{"type":"` + typ + `","uuid":"u","timestamp":"2026-01-01T00:00:00Z","message":{"role":"` + typ + `","content":[` + content + "]}}\n")
+	}
+	for i := range 150 {
+		row("assistant", fmt.Sprintf(`{"type":"tool_use","id":"c%d","name":"Bash","input":{"command":"ls"}}`, i))
+	}
+	for i := range 300 {
+		if i%2 == 0 {
+			row("user", fmt.Sprintf(`{"type":"tool_result","tool_use_id":"c%d","content":"%s"}`, i/2, strings.Repeat("y", 800)))
+		} else {
+			row("assistant", `{"type":"text","text":"`+strings.Repeat("y", 800)+`"}`)
+		}
+	}
+	first := b.Len()
+	b.WriteString(claudeTextRow("b", "assistant", "more"))
+	second := b.Len()
+	b.WriteString(strings.Repeat(silent, 150))
+	journal := b.String()
+	for from := range 12 {
+		for to := from + 1; to <= from+16; to++ {
+			file := fmt.Sprint(t.Name(), from, to)
+			checkTail(t, claudeJournal{}, journal, first, file)
+			f := &flakyReader{r: strings.NewReader(journal), from: from, to: to}
+			if _, err := readTailMemo(claudeJournal{}, f, int64(second), "s1", file); err != nil {
+				t.Fatal(err)
+			}
+			checkTail(t, claudeJournal{}, journal, len(journal), file)
+		}
 	}
 }
 
@@ -309,7 +455,7 @@ func TestTailMemoBoundsTheRowsKept(t *testing.T) {
 
 	// Rows past the limit of one transcript are not kept.
 	big := &tailRows{end: 1, rows: []journalRow{{size: tailRowsMax + 1}}}
-	if big.trimmed(strings.NewReader("\n")) != nil {
+	if big.trimmed() != nil {
 		t.Fatal("rows past tailRowsMax were kept")
 	}
 }
