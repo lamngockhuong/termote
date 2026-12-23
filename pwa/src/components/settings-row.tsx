@@ -25,6 +25,7 @@ export const CONTROL =
 // typed in it stays. One found only by its hint shows the hint.
 export function SettingsRow({
   title,
+  shortTitle,
   desc,
   keywords,
   htmlFor,
@@ -32,6 +33,9 @@ export function SettingsRow({
   children,
 }: {
   title: MessageKey
+  // Shown for the title under a card that says the rest; a search, which
+  // drops the card's title, shows the whole one
+  shortTitle?: string
   desc?: string
   // Other words people look for it by
   keywords?: MessageKey
@@ -49,6 +53,7 @@ export function SettingsRow({
   const byHint =
     !!desc && found && words.length > 0 && !matchesSettings(words, named)
   const hint = useRowHint({ hasHint: !!desc, forceInline: byHint })
+  const shown = shortTitle && words.length === 0 ? shortTitle : t(title)
   const id = useId()
   const hintId = desc ? `${id}-hint` : undefined
   const titleClass =
@@ -72,10 +77,10 @@ export function SettingsRow({
       >
         {htmlFor ? (
           <label htmlFor={htmlFor} className={titleClass}>
-            {t(title)}
+            {shown}
           </label>
         ) : (
-          <p className={`m-0 ${titleClass}`}>{t(title)}</p>
+          <p className={`m-0 ${titleClass}`}>{shown}</p>
         )}
         {desc && hintId && (
           <RowHint

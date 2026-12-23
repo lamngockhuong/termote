@@ -272,11 +272,15 @@ export default {
   'settings.agentModeClaude': 'Claude Code starts in',
   'settings.agentModeCodex': 'Codex starts in',
   'settings.agentModeOpencode': 'OpenCode starts in',
-  'settings.agentModeDesc':
-    'The mode a start from the Chat uses, on this device. The chip in the composer changes it for one start. Modes that let the agent act without asking are marked.',
+  'settings.chatStarts': 'Started from the Chat',
+  'settings.chatStartsDesc':
+    'Only on this device. The chip in the composer changes the mode for one start.',
+  'settings.cliStarts': 'Started from the CLI',
+  'settings.cliStartsDesc':
+    'When termote agents start names no mode. For every device that uses this server.',
   'settings.cliStartMode': 'Claude Code started from the CLI',
   'settings.cliStartModeDesc':
-    'The mode termote agents start uses when it names none, so also when an agent starts another one. Kept on this server, for every device. Approved jobs, schedules and triggers keep the mode you approved.',
+    'Also when an agent starts another one. Approved jobs, schedules and triggers keep the mode you approved.',
   // Extra flags, set in the desktop app only (agent-start-flags-section.tsx)
   'settings.startFlags': 'Extra flags when an agent starts',
   'settings.startFlagsDesc':

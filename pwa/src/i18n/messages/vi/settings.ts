@@ -265,11 +265,15 @@ export default {
   'settings.agentModeClaude': 'Claude Code khởi động ở',
   'settings.agentModeCodex': 'Codex khởi động ở',
   'settings.agentModeOpencode': 'OpenCode khởi động ở',
-  'settings.agentModeDesc':
-    'Chế độ Chat dùng khi khởi động agent, trên thiết bị này. Chip trong ô soạn tin đổi chế độ cho riêng một lần khởi động. Những chế độ cho agent tự làm mà không hỏi bạn có đánh dấu riêng.',
+  'settings.chatStarts': 'Khởi động từ Chat',
+  'settings.chatStartsDesc':
+    'Chỉ áp dụng trên thiết bị này. Chip trong ô soạn tin đổi chế độ cho riêng một lần khởi động.',
+  'settings.cliStarts': 'Khởi động từ CLI',
+  'settings.cliStartsDesc':
+    'Dùng khi lệnh termote agents start không ghi chế độ. Áp dụng cho mọi thiết bị dùng server này.',
   'settings.cliStartMode': 'Claude Code khởi động từ CLI',
   'settings.cliStartModeDesc':
-    'Chế độ termote agents start dùng khi lệnh không ghi chế độ nào, kể cả khi một agent khởi động agent khác. Lưu trên server này, áp dụng cho mọi thiết bị. Job, lịch và trigger đã duyệt vẫn giữ chế độ bạn đã duyệt.',
+    'Kể cả khi một agent khởi động agent khác. Job, lịch và trigger đã duyệt vẫn giữ chế độ bạn đã duyệt.',
   'settings.startFlags': 'Tham số bổ sung khi khởi động agent',
   'settings.startFlagsDesc':
     'Termote thêm các tham số này khi bạn khởi động hoặc tiếp tục một agent từ trình duyệt hay từ ứng dụng này trên máy này, không bao giờ khi chạy từ CLI. Các tham số cách nhau bằng dấu cách; giá trị viết liền với tham số, như --model=opus. Tham số không đổi được quyền hay sandbox (hãy dùng chế độ), và đừng đặt bí mật ở đây.',
