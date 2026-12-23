@@ -1180,3 +1180,36 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   and always says so. Nothing restarts a backend server: only `hc update` restarts its core, which
   keeps its terminals (the task's run is followed across that restart: same shell pid, its exit
   read, `TestHcRealTaskRunSurvivesCoreRestart`). Errors are logged only; the answer carries codes.
+- **Command gate** (`termote gate`, `server/cli_gate.go`, `server/gate_*.go`): runs one command of the
+  user's, as the user, without a shell and without raising a right. It listens on nothing, asks the
+  server nothing and sends nothing anywhere. Slots, records and settings are an agreement between one
+  user's own processes, **not** a security boundary: any of them can remove the files.
+  - The command is what follows the first `--`, split off before any flag is read, and is passed as
+    argv. It never goes into a record, a log or a message: the label Termote makes holds the program's
+    base name and, only from a fixed list, its first word (`gateSubcommands`), so no password, path or
+    script name does. What the user wrote with `--label` is kept in the record and never shown to
+    another command's caller: a gate that waits names the others by Termote's own label, or that line
+    could carry an instruction to the agent reading it. Every name goes through `plainText`
+  - On Windows a program found only in the current directory is refused (`exec.ErrDot`), and `cmd.exe`
+    is taken from the system directory. A `.cmd` or `.bat` file runs through it with one line made by
+    `batchLine`: each argument in quotes, a quote doubled, every `%` followed by an empty expansion,
+    delayed expansion and AutoRun off; a line break, a line over 8191 characters and a network
+    directory are refused. No argument can end the quotes or name a variable (`TestGateProcessBatchFile`
+    tries on Windows)
+  - A project's `.termote/gate.json` is somebody else's input. It can only tighten the user's settings,
+    within limits (`gateLevel`: at most half the default threshold; `maxWait` at least a minute), and
+    never sets `slots` or `runAnyway`. It is opened through `os.Root` under the nearest `.git`, never
+    through a link, at most 64 KB, and only when it, its folder, the repository and the `.git` belong
+    to the user (in a container also when the workspace mount does). Its folders must lie in the
+    project on a local disk. Messages print the values Termote parsed, never the file's own text
+  - The state directory is `<state dir>/gate`, 0700, its files 0600. A slot is taken while its file is
+    locked, and only then; no PID is trusted for it, and none read from a file is ever signalled
+  - The guard and the Job Object signal or suspend only processes under the command, found in the
+    system's own process list by parentage, and continue only the ones they stopped (PID and start
+    time). A command that ended by itself has nothing killed: a daemon it left goes on
+  - Lock and pipe descriptors are close-on-exec before the command starts: it can neither hold a slot
+    nor give the guard orders
+  - `TERMOTE_GATE_ENTRY` only makes an inner gate skip the wait when it names a live record that runs a
+    command, or a gate above the process; anything else is ignored
+  - The settings are written under a lock, to a new file renamed into place, and a file that cannot be
+    read is never written over

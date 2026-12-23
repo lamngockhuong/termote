@@ -236,6 +236,12 @@ agents <cmd>         The agents in the panes, for an orchestrator agent (native 
                      (server/cli_agents_machine.go; its jobs' owners here: server/remote_jobs.go)
 skills <cmd>         The embedded orchestrator skill for Claude Code and Codex: install, uninstall [--agent], status [--json]
                      (the same skill ships as the termote-plugins marketplace, scripts/termote-plugins.sh)
+gate [options] -- <cmd> A heavy command run once the machine has room: slots shared by every process of the user (2), a wait
+                     while it is overloaded, then the command unchanged, with its own status (75: it did not run);
+                     --max-wait, --run-anyway, --low-priority, --pause-on-hold, --max-pause, --min-free, --label
+                     (server/cli_gate.go, server/gate_run.go, server/gate_slots.go, server/gate_guard_*.go)
+gate config <cmd>    Its settings: list, get, set, unset [--project: .termote/gate.json, which may only tighten them] [--json]
+                     (server/gate_config.go)
 debug profile <kind> The running server's Go profile (cpu, heap, goroutine, allocs) into a 0600 file for go tool pprof
                      (native only, local socket; --seconds <n> for cpu, default 30, at most 300; --out <file>; server/cli_debug.go)
 pair [options]       Make a one-time code (5 min) that signs a new device in; --role <view|full> (default view), --name <name>, --expires <12h|7d|2w|never> (default 30d),

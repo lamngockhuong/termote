@@ -41,6 +41,7 @@ and changed what it does: a pull request that changes behaviour still updates th
 | [Workspaces and the sidebar](workspaces.md)   | Workspaces (groups) per backend: create in a folder, rename, close, move, hide; and the sidebar's search, filter and sections.    |
 | [Terminal stream](terminal-stream.md)         | One pane live in the browser over a WebSocket from a PTY or ConPTY, with a single-use token, resize and reconnect.                |
 | [Host stats](host-stats.md)                   | The Host chip and sheet: CPU, memory, disk and battery of the server's machine, sampled every 5 seconds.                          |
+| [Command gate](command-gate.md)               | `termote gate -- <cmd>`: heavy commands wait for a slot and for the machine, then run unchanged.                                  |
 | [Connection and sync](connection-and-sync.md) | How the PWA shows whether the stream and the session poll work, notices a drop, reconnects and catches up.                        |
 | [Deep links](deep-links.md)                   | The address of every workspace, tab, pane and view, copied, shared or printed by `termote url`.                                   |
 | [Session history](session-history.md)         | The Claude Code, Codex and OpenCode sessions of a pane's folder: read, resume, fork or jump to one.                               |

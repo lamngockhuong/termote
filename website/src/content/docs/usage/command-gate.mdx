@@ -1,0 +1,93 @@
+---
+title: Command Gate
+description: "Queue heavy builds and test runs so several coding agents on one machine do not slow each other down: termote gate -- <command>."
+head:
+  - tag: title
+    content: "Queue Heavy Commands of Coding Agents | Termote"
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+Several agents on one machine each start their own build or test run. All at once, every one of them gets
+slower, and the machine may stop answering. Put `termote gate --` before a heavy command and it waits for its
+turn:
+
+```bash
+termote gate -- go test ./...
+termote gate -- pnpm build
+```
+
+Two such commands run at a time; the next ones wait in a queue. A command also waits while the machine is
+overloaded by anything else. Then it runs as if you had typed it: the same terminal, the same output, the same
+exit status. The Termote server does not have to be running.
+
+<Aside>
+  The gate only holds back commands that go through it. Tell your agents to use it, for example in your `CLAUDE.md` or
+  `AGENTS.md`: "Run builds and full test runs through `termote gate --`".
+</Aside>
+
+## When a Command Waits
+
+| Reason                           | Default                                                               |
+| -------------------------------- | --------------------------------------------------------------------- |
+| Every slot is in use             | 2 commands at once                                                    |
+| CPU                              | 95% busy, unless another command of the gate is running               |
+| Memory                           | 92% used                                                              |
+| Disk                             | 90% busy, or 100 ms for a request                                     |
+| Programs standing still (Linux)  | 15% of the time for memory, 60% for the disk                          |
+
+While it waits, the gate says why on stderr, how long it has waited and which commands hold the slots. It names
+them by program only (`go build`), never with their arguments.
+
+A machine that is busy but not overloaded lets the command start at a low priority. When a disk is almost full
+(under 10 GB, or a tenth of a small disk) the gate warns; under 2 GB nothing starts.
+
+## Options
+
+| Option                          | What it does                                                                     |
+| ------------------------------- | -------------------------------------------------------------------------------- |
+| `--max-wait 10m`                | The longest wait. `0` does not wait for a slot and does not look at the load     |
+| `--run-anyway`                  | After the longest wait, run the command over the limit                           |
+| `--low-priority[=auto\|on\|off]` | `auto` lowers the priority on a busy machine only                                |
+| `--pause-on-hold`               | Pause the running command while memory or the disk is overloaded                 |
+| `--max-pause 5m`                | The longest pause                                                                |
+| `--min-free 10GB`               | Free space under which the gate warns                                            |
+| `--label nightly`               | A name of your own for the command                                               |
+
+Everything after `--` belongs to the command, its own `--label` too.
+
+## Exit Status
+
+| Status        | Meaning                                                                     |
+| ------------- | --------------------------------------------------------------------------- |
+| The command's | The command ran                                                             |
+| 75            | It did not run: the longest wait has passed, or the disk is full            |
+| 126, 127      | It could not be started, or was not found                                   |
+| 130           | You pressed Ctrl-C while it waited                                          |
+
+If the gate is killed, every process of the command ends with it and the slot is free again. A server the
+command left in the background on purpose keeps running.
+
+## Settings
+
+```bash
+termote gate config                      # every setting, its value and where it comes from
+termote gate config set slots 3
+termote gate config set memoryHold 85
+termote gate config unset memoryHold
+termote gate config set maxWait 20m --project
+```
+
+Your settings are in `gate.json` in Termote's config folder. With `--project` they go into `.termote/gate.json`
+of the repository, for everybody who works on it. A project can only be more careful than your own settings, and
+never sets `slots` or `runAnyway`. Each setting but `slots` also has a variable, such as
+`TERMOTE_GATE_MAX_WAIT=20m`, and most have an option; the option wins.
+
+## Good to Know
+
+- A gate inside another gate does not wait again, so a script may use it too.
+- WSL, Windows and a container count their commands separately.
+- In a sandbox that cannot write to Termote's state folder, such as Codex's default one, the gate warns once: it
+  cannot limit how many commands run, but still waits while the machine is overloaded.
+- On Windows, `npm`, `pnpm` and other `.cmd` files work. A line break in their arguments is refused.
+- `termote gate` does not run a program it finds only in the current folder on Windows. Write `.\` before it.
