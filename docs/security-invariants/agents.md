@@ -7,7 +7,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   watcher's tick, and `server/agent_activity_follow.go`: after `agent/message` or `agent/start`
   succeeded, a peek of the snapshot, which makes nothing, every 2 s while that agent works, one
   loop for every followed pane, each let go once it stops working, shows no work within a minute,
-  or after 2 h); the tracker never reads tmux, Herdr or Zellij itself and never runs a command, so
+  or after 2 h; the same loop reads while a wait is held, see Held waits); the tracker never reads tmux, Herdr or Zellij itself and never runs a command, so
   `/activity` costs no mux call. The one change recorded without a read: after `agent/answer`
   answered 204 (the screen moved on), `leftDialog` moves that pane, only if the tracker shows it
   `blocked`, to `working` with a `blocked` → `working` event, and makes every read begun before
@@ -44,6 +44,27 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   client of a session whose slot is held (a client starting), and counts every pane of the tab
   holding a client's pane (`panesOfTabsShowing`); sessions are listed 4 at a time. A
   failed listing counts no one and is logged once until it works again. No pid, tty or client id reaches the snapshot JSON (`viewers` is unexported)
+- **Held waits** (`server/agent_activity_hold.go`, `GET /api/mux/activity/hold`; the CLI's side
+  `server/cli_agents_wait_hold.go`): between two polls `termote agents wait` asks the server to hold its
+  request until what it waits on may have changed. Only a request on the CLI local socket is answered:
+  over TCP, the desktop socket or the machine bridge the route is 404, so no browser, paired device or
+  other Termote can hold a connection with it. It is a read (`requireMethod(GET)`) that decides and
+  returns nothing but a mark, 128 bits of a SHA-256 over the activity's number, the panes' agents and
+  statuses, the background work and the dialog the screens of the named panes and jobs show, the
+  ledger file's time and size, and whether the server still judges each named job's turns
+  (`checkPendingNow`, the jobs route's own `checkPending`: Automation and the approved check commands
+  are not in the ledger); a random word of this server's run is in it, so a mark never outlives a
+  restart. No name, text or path is returned, no prompt id is issued, and no git read is queued.
+  Bounds: at most 32 requests held or reading their mark (429 past it, before any read, and the wait
+  polls), 64 panes and jobs named, 25 s a hold, under `requestReadTimeout`. A mark's reads that a slow
+  backend keeps never keep the request past its end or the server's stop; they keep its slot until
+  they end, so they stay bounded too. However many are held, the backend's snapshot is read by the
+  follower's one loop, a peek that makes nothing every 2 s, which ends with the last hold; a failed
+  read answers the holds at once. A client that leaves frees its hold, and the server's shutdown ends
+  every one (`RegisterOnShutdown`), so none holds `srv.Shutdown`. The CLI takes each mark before the
+  poll that follows it, so a change that poll missed ends the next hold at once; only its polls say
+  what ended. It never polls sooner than every 2 s, and polls that often a server that answers 404 (an
+  older one) or refuses, and every machine.
 - **Agent overview** (`server/agent_overview.go`, `GET /api/mux/overview`): `requireMethod(GET)`,
   `crossSiteRejection`, `requireAgentRead`; internal errors are logged only. It summarizes the
   panes with an agent in the activity tracker's last snapshot (64 at most) and never reads the

@@ -384,11 +384,7 @@ func (a *agentAPI) screenBackground(paneID string, working bool) string {
 	if err != nil || s.Agent != "claude" || (working && s.Status != "working") || s.Status == "blocked" {
 		return ""
 	}
-	screen, err := a.input.captures.do(paneID+"\x00"+s.Target, func() (string, error) {
-		ctx, cancel := context.WithTimeout(context.Background(), muxTimeout)
-		defer cancel()
-		return wr.Capture(ctx, s.Target)
-	})
+	screen, err := a.captureScreen(wr, paneID, s)
 	if err != nil {
 		return ""
 	}
@@ -397,6 +393,16 @@ func (a *agentAPI) screenBackground(paneID string, working bool) string {
 		return ""
 	}
 	return sc.activity.Background
+}
+
+// captureScreen is the screen of paneID, whose session is s, through the
+// capture cache the prompt route uses.
+func (a *agentAPI) captureScreen(wr agentWriter, paneID string, s AgentSession) (string, error) {
+	return a.input.captures.do(paneID+"\x00"+s.Target, func() (string, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), muxTimeout)
+		defer cancel()
+		return wr.Capture(ctx, s.Target)
+	})
 }
 
 // menuBlocked is snap with every Claude Code agent whose status says its
@@ -472,11 +478,7 @@ func (a *agentAPI) screenMenu(paneID string) bool {
 	if err != nil || !claudeAtRest(s) {
 		return false
 	}
-	screen, err := a.input.captures.do(paneID+"\x00"+s.Target, func() (string, error) {
-		ctx, cancel := context.WithTimeout(context.Background(), muxTimeout)
-		defer cancel()
-		return wr.Capture(ctx, s.Target)
-	})
+	screen, err := a.captureScreen(wr, paneID, s)
 	if err != nil {
 		return false
 	}

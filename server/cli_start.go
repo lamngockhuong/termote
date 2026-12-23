@@ -1392,6 +1392,11 @@ func (c *cli) socketRequest(port int, method, path string, body []byte) (*http.R
 // socketRequestWithin is socketRequest giving the whole request, answer
 // included, up to timeout: an agent write can take minutes.
 func (c *cli) socketRequestWithin(port int, method, path string, body []byte, timeout time.Duration) (*http.Response, socketOutcome) {
+	return c.socketRequestUntil(context.Background(), port, method, path, body, timeout)
+}
+
+// socketRequestUntil is socketRequestWithin given up once ctx is done.
+func (c *cli) socketRequestUntil(ctx context.Context, port int, method, path string, body []byte, timeout time.Duration) (*http.Response, socketOutcome) {
 	conn, err := dialLocalServer(c.localSocketDir(), port)
 	if err != nil {
 		return nil, socketUnused
@@ -1414,7 +1419,7 @@ func (c *cli) socketRequestWithin(port int, method, path string, body []byte, ti
 	if body != nil {
 		rd = bytes.NewReader(body)
 	}
-	req, err := http.NewRequest(method, "http://"+localSocketHost+path, rd)
+	req, err := http.NewRequestWithContext(ctx, method, "http://"+localSocketHost+path, rd)
 	if err != nil {
 		return nil, socketUnused
 	}

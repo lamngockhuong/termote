@@ -88,7 +88,8 @@ var (
 	agentsReadTimeout  = 15 * time.Second
 	agentsWriteTimeout = agentRequestMost + 30*time.Second
 	agentsStartTimeout = 2 * time.Minute
-	// agentsWaitEvery: how often wait reads the snapshot; agentsWaitGrace:
+	// agentsWaitEvery: how often wait polls at most (waitNextPoll holds the
+	// pause longer while nothing changes); agentsWaitGrace:
 	// how long an agent that has not started working (a message just sent)
 	// is given to start before wait reports it done.
 	agentsWaitEvery = 2 * time.Second
@@ -1126,6 +1127,9 @@ func (c *cli) agentsWait(args []string) error {
 	}
 	// Failed reads in a row, of the activity and of the snapshot.
 	actFailures, snapFailures := 0, 0
+	// busy: the last poll past the grace saw a pane busy.
+	var hold waitHold
+	busy := false
 	for {
 		var page activityPage
 		if err := c.agentsGet(port, "/api/mux/activity?after="+strconv.FormatUint(from, 10), &page); err != nil {
@@ -1160,7 +1164,7 @@ func (c *cli) agentsWait(args []string) error {
 			// background (a shell, a background agent) is still waited on:
 			// that work ending starts its next turn.
 			if time.Since(start) >= agentsWaitGrace {
-				if len(c.busyPanes(port, s, w, keys)) > 0 {
+				if busy = len(c.busyPanes(port, s, w, keys)) > 0; busy {
 					busyAt = time.Now()
 					c.waitIdle(false)
 				} else if time.Since(busyAt) >= agentsWaitGrace && !c.waitIdle(true) {
@@ -1173,10 +1177,25 @@ func (c *cli) agentsWait(args []string) error {
 			c.waitNext(s, w, keys, marks)
 			return &exitError{code: agentsExitTimeout}
 		}
-		if !c.waitPause() {
+		// The next poll is no later than the end of the grace, which only a
+		// poll can tell.
+		until := deadline
+		if idleAt := busyAt.Add(agentsWaitGrace); !busy && idleAt.After(time.Now()) && idleAt.Before(until) {
+			until = idleAt
+		}
+		what := url.Values{}
+		for _, key := range keys {
+			if p, ok := findPaneByKey(s, key); ok {
+				what.Add("pane", p.pane.ID)
+			}
+		}
+		if !c.waitNextPoll(port, &hold, actFailures == 0 && snapFailures == 0, until, what) {
 			// Another part of a wait over several machines ended it.
 			c.waitNext(s, w, keys, marks)
 			return errWaitStopped
+		}
+		if busy {
+			busyAt = busyUntil(busyAt)
 		}
 		// The snapshot first: reading it records the status changes the
 		// activity read then returns, with no page open in a browser.

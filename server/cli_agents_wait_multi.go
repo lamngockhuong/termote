@@ -215,22 +215,24 @@ func (c *cli) waitIdle(idle bool) bool {
 
 // waitPause waits for the next poll; false when another part ended the
 // wait.
-func (c *cli) waitPause() bool {
+func (c *cli) waitPause() bool { return c.waitPauseFor(agentsWaitEvery) }
+
+func (c *cli) waitPauseFor(d time.Duration) bool {
 	w := c.waitCtl
 	if w == nil {
-		time.Sleep(agentsWaitEvery)
+		time.Sleep(d)
 		return true
 	}
-	w.d.mu.Lock()
-	wake := w.d.wake
-	if !w.p.idle {
-		wake = nil
+	stop, wake := w.ends()
+	select {
+	case <-stop:
+		return false
+	default:
 	}
-	w.d.mu.Unlock()
-	t := time.NewTimer(agentsWaitEvery)
+	t := time.NewTimer(d)
 	defer t.Stop()
 	select {
-	case <-w.d.stop:
+	case <-stop:
 		return false
 	case <-wake:
 	case <-t.C:

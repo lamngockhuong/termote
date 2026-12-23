@@ -822,6 +822,8 @@ func registerMuxRoutes(mux *http.ServeMux, m Mux, tokens *tokenStore, uploads *u
 		jsonOK(w, agent.activity.eventsAfter(after, q != ""))
 	})
 
+	mux.HandleFunc(activityHoldRoute, agent.handleActivityHold)
+
 	mux.HandleFunc("/api/mux/panes/{id}/text", handlePaneText(m, agent))
 
 	// Only reachable via fetch/XHR from the PWA, not by direct navigation.
