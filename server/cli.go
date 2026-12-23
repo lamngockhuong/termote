@@ -296,6 +296,8 @@ func (c *cli) dispatch(cmd string, args []string) error {
 		return c.cmdAgents(args)
 	case "skills":
 		return c.cmdSkills(args)
+	case "gate":
+		return c.cmdGate(args)
 	case "debug":
 		return c.cmdDebug(args)
 	case "menu":

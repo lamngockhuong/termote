@@ -1,0 +1,298 @@
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"runtime/coverage"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+)
+
+// The gate's tests run the test binary itself as `termote` (helperGate), in a
+// home and state directory of their own, and as the commands it starts
+// (`do ...`). The machine it sees is made up: GATE_TEST_READING names a file
+// with a gateReading, read at each measurement; without it nothing is busy.
+
+const (
+	gateTestReading = "GATE_TEST_READING"
+	gateTestCover   = "GATE_TEST_COVER"
+)
+
+func helperGate() {
+	args := os.Args[1:]
+	if len(args) > 1 && args[0] == "do" {
+		gateDo(args[1], args[2:])
+		os.Exit(0)
+	}
+	gateSlotPoll = 20 * time.Millisecond
+	if d, err := time.ParseDuration(os.Getenv("GATE_TEST_PAUSE")); err == nil {
+		gatePauseEvery, gatePauseCheck = d, d
+	}
+	newGateSampler = func() gateSampler { return testSampler(os.Getenv(gateTestReading)) }
+	code := runCLI(args)
+	writeGateCover()
+	os.Exit(code)
+}
+
+// writeGateCover keeps the coverage of a process of the tests, when asked for.
+func writeGateCover() {
+	if dir := os.Getenv(gateTestCover); dir != "" {
+		_ = coverage.WriteMetaDir(dir)
+		_ = coverage.WriteCountersDir(dir)
+	}
+}
+
+func testSampler(file string) gateSampler {
+	read := func() (r gateReading) {
+		if b, err := os.ReadFile(file); err == nil {
+			_ = json.Unmarshal(b, &r)
+		}
+		return r
+	}
+	return gateSampler{
+		system: func(string, cpuTimes) (systemStats, cpuTimes, sysErrors) {
+			s := systemStats{CPU: &cpuStats{}, Memory: &memStats{}}
+			if r := read(); r.CPU != nil {
+				s.CPU.Percent = *r.CPU
+			}
+			if r := read(); r.Memory != nil {
+				s.Memory.Percent = *r.Memory
+			}
+			return s, cpuTimes{}, nil
+		},
+		disks:   func() (gateDiskTable, error) { return gateDiskTable{}, nil },
+		psi:     func() (*gatePSI, error) { return read().PSI, nil },
+		between: time.Millisecond,
+	}
+}
+
+// gateDo is a command run through the gate.
+func gateDo(what string, args []string) {
+	self, _ := os.Executable()
+	switch what {
+	case "exit":
+		n, _ := strconv.Atoi(args[0])
+		os.Exit(n)
+	case "args":
+		for _, a := range args {
+			fmt.Printf("%q\n", a)
+		}
+	case "cat":
+		_, _ = io.Copy(os.Stdout, os.Stdin)
+		fmt.Fprint(os.Stderr, "to stderr")
+	case "hold": // <dir> <duration>: writes how many of its kind run at most
+		d, _ := time.ParseDuration(args[1])
+		mine := filepath.Join(args[0], fmt.Sprintf("run-%d", os.Getpid()))
+		_ = os.WriteFile(mine, nil, 0o600)
+		// The first one stays until a second runs beside it.
+		pair, most := filepath.Join(args[0], "pair"), 0
+		for began := time.Now(); ; time.Sleep(5 * time.Millisecond) {
+			runs, _ := filepath.Glob(filepath.Join(args[0], "run-*"))
+			if most = max(most, len(runs)); most > 1 {
+				_ = os.WriteFile(pair, nil, 0o600)
+			}
+			_, err := os.Stat(pair)
+			if past := time.Since(began); past > d && err == nil || past > 10*time.Second {
+				break
+			}
+		}
+		_ = os.WriteFile(filepath.Join(args[0], fmt.Sprintf("saw-%d", os.Getpid())), []byte(strconv.Itoa(most)), 0o600)
+		os.Remove(mine)
+	case "tree": // <dir> <levels>: a process of each level, counting
+		n, _ := strconv.Atoi(args[1])
+		if n > 1 {
+			c := exec.Command(self, "do", "tree", args[0], strconv.Itoa(n-1))
+			_ = c.Start()
+		}
+		gateTick(filepath.Join(args[0], "tick-"+strconv.Itoa(os.Getpid())))
+	case "daemon": // <dir>: leaves a counting process behind
+		c := exec.Command(self, "do", "tree", args[0], "1")
+		_ = c.Start()
+	case "signals": // <file>: writes each signal it gets; TERM ends it
+		ch := make(chan os.Signal, 8)
+		signal.Notify(ch, gateSignals()...)
+		appendLine(args[0], "ready")
+		for sig := range ch {
+			appendLine(args[0], sig.String())
+			if sig.String() == "terminated" {
+				os.Exit(3)
+			}
+		}
+	case "line": // reads one line of the terminal
+		line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+		fmt.Printf("got %s\n", strings.TrimSpace(line))
+	}
+}
+
+func gateTick(file string) {
+	for i := 1; ; i++ {
+		_ = os.WriteFile(file, []byte(strconv.Itoa(i)), 0o600)
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func appendLine(file, line string) {
+	f, err := os.OpenFile(file, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err == nil {
+		fmt.Fprintln(f, line)
+		f.Close()
+	}
+}
+
+// gateHome is a home of a test's own, for processes and for a cli in this one.
+type gateHome struct {
+	t    *testing.T
+	dir  string
+	vars []string
+	exe  string
+}
+
+func newGateHome(t *testing.T) *gateHome {
+	t.Helper()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := &gateHome{t: t, dir: t.TempDir(), exe: exe}
+	for _, kv := range os.Environ() {
+		k, _, _ := strings.Cut(kv, "=")
+		switch k {
+		case "CLAUDECODE", "CODEX_SANDBOX", "CODEX_THREAD_ID", "CODEX_CI", "OPENCODE":
+			continue
+		}
+		if !isTermoteEnv(kv) {
+			h.vars = append(h.vars, kv)
+		}
+	}
+	h.vars = append(h.vars, helperEnv+"=gate", "HOME="+h.dir, "USERPROFILE="+h.dir,
+		"XDG_STATE_HOME="+filepath.Join(h.dir, "state"), "XDG_CONFIG_HOME="+filepath.Join(h.dir, "config"),
+		"LOCALAPPDATA="+filepath.Join(h.dir, "state"), "APPDATA="+filepath.Join(h.dir, "config"))
+	return h
+}
+
+// cli is a cli of this home in this process.
+func (h *gateHome) cli() (*cli, *strings.Builder, *strings.Builder) {
+	var out, errOut strings.Builder
+	c := &cli{out: &out, errOut: &errOut, home: h.dir, exe: h.exe, goos: "linux", getenv: func(k string) string {
+		return gateVar(h.vars, k)
+	}}
+	if os.PathSeparator == '\\' {
+		c.goos = "windows"
+	}
+	return c, &out, &errOut
+}
+
+func gateVar(vars []string, key string) string {
+	for i := len(vars) - 1; i >= 0; i-- {
+		if k, v, _ := strings.Cut(vars[i], "="); k == key {
+			return v
+		}
+	}
+	return ""
+}
+
+func (h *gateHome) gates() gateDir {
+	c, _, _ := h.cli()
+	return c.gateDir()
+}
+
+// command is `termote <args>` in a directory outside any repository.
+func (h *gateHome) command(args ...string) *exec.Cmd {
+	cmd := exec.Command(h.exe, args...)
+	cmd.Env = append([]string(nil), h.vars...)
+	cmd.Dir = h.dir
+	return cmd
+}
+
+// gate is `termote gate <flags> -- <this binary> do <what>`.
+func (h *gateHome) gate(flags []string, what ...string) *exec.Cmd {
+	args := append([]string{"gate"}, flags...)
+	return h.command(append(append(args, "--", h.exe, "do"), what...)...)
+}
+
+func (h *gateHome) config(settings string) {
+	h.t.Helper()
+	c, _, _ := h.cli()
+	if err := os.MkdirAll(c.configDir(), 0o700); err != nil {
+		h.t.Fatal(err)
+	}
+	if err := os.WriteFile(c.gateConfigFile(), []byte(settings), 0o600); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+// reading makes the machine of the next commands look as r says; the file can
+// be written again while they run.
+func (h *gateHome) reading(r gateReading) string {
+	h.t.Helper()
+	file := filepath.Join(h.dir, "reading.json")
+	b, _ := json.Marshal(r)
+	if err := os.WriteFile(file+".new", b, 0o600); err != nil {
+		h.t.Fatal(err)
+	}
+	if err := os.Rename(file+".new", file); err != nil {
+		h.t.Fatal(err)
+	}
+	if gateVar(h.vars, gateTestReading) == "" {
+		h.vars = append(h.vars, gateTestReading+"="+file)
+	}
+	return file
+}
+
+// slotsFree reports whether no process holds a slot.
+func (h *gateHome) slotsFree() bool {
+	for n := range gateMaxSlots {
+		if stateLockHeld(h.gates().slotLock(n)) {
+			return false
+		}
+	}
+	return true
+}
+
+func gateExitCode(err error) int {
+	if err == nil {
+		return 0
+	}
+	if ee, ok := err.(*exec.ExitError); ok {
+		return ee.ExitCode()
+	}
+	return -1
+}
+
+func gateUntil(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(20 * time.Second); !ok(); time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting until %s", what)
+		}
+	}
+}
+
+// tickers lists the PIDs of the counting processes under dir.
+func tickers(dir string) []int {
+	files, _ := filepath.Glob(filepath.Join(dir, "tick-*"))
+	var out []int
+	for _, f := range files {
+		if n, err := strconv.Atoi(strings.TrimPrefix(filepath.Base(f), "tick-")); err == nil {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+func anyAlive(pids []int) bool {
+	for _, p := range pids {
+		if testAlive(p) {
+			return true
+		}
+	}
+	return false
+}

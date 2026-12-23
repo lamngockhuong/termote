@@ -1,0 +1,243 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"sync"
+	"syscall"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+)
+
+// Windows needs no guard process: the command runs in a Job Object that ends
+// every process in it when its last handle closes, as it does when the gate is
+// killed. The command joins the job before it runs its first instruction.
+
+var (
+	gateNtdll                = windows.NewLazySystemDLL("ntdll.dll")
+	procNtSuspendProcess     = gateNtdll.NewProc("NtSuspendProcess")
+	procNtResumeProcess      = gateNtdll.NewProc("NtResumeProcess")
+	procNtSetInformationProc = gateNtdll.NewProc("NtSetInformationProcess")
+)
+
+const (
+	processIoPriority = 33
+	ioPriorityLow     = 1
+)
+
+type jobChild struct {
+	mu     sync.Mutex
+	job    windows.Handle
+	paused []windows.Handle // the processes a pause stopped, held open
+	ended  chan gateExit
+}
+
+// gateCmd builds the process: a batch file goes through cmd.exe.
+func gateCmd(s gateSpec) (*exec.Cmd, error) {
+	cmd := &exec.Cmd{Path: s.path, Args: s.argv, Env: s.vars, Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr, SysProcAttr: &syscall.SysProcAttr{}}
+	if !isBatchFile(s.path) {
+		return cmd, nil
+	}
+	if dir, err := os.Getwd(); err != nil || strings.HasPrefix(dir, `\\`) {
+		// cmd.exe would run it in the Windows directory instead.
+		return nil, errors.New("cmd.exe cannot run a .cmd or .bat file from a network (UNC) directory")
+	}
+	line, err := batchLine(s.path, s.argv[1:])
+	if err != nil {
+		return nil, err
+	}
+	dir, err := windows.GetSystemDirectory()
+	if err != nil {
+		return nil, err
+	}
+	cmd.Path, cmd.SysProcAttr.CmdLine = filepath.Join(dir, "cmd.exe"), line
+	return cmd, nil
+}
+
+func startGateChild(s gateSpec) (gateChild, error) {
+	cmd, err := gateCmd(s)
+	if err != nil {
+		return nil, err
+	}
+	job, err := newKillOnCloseJob()
+	if err != nil {
+		return nil, err
+	}
+	cmd.SysProcAttr.CreationFlags = windows.CREATE_SUSPENDED
+	if s.low {
+		cmd.SysProcAttr.CreationFlags |= windows.BELOW_NORMAL_PRIORITY_CLASS
+	}
+	if err := cmd.Start(); err != nil {
+		windows.CloseHandle(job)
+		return nil, err
+	}
+	if err := releaseIntoJob(job, uint32(cmd.Process.Pid), s.low); err != nil {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		windows.CloseHandle(job)
+		return nil, err
+	}
+	c := &jobChild{job: job, ended: make(chan gateExit, 1)}
+	go func() {
+		_ = cmd.Wait()
+		c.close()
+		c.ended <- gateExit{code: cmd.ProcessState.ExitCode()}
+	}()
+	return c, nil
+}
+
+// releaseIntoJob puts the suspended process pid in job and lets it run. The
+// disk priority is a wish: without it the CPU priority still counts.
+func releaseIntoJob(job windows.Handle, pid uint32, low bool) error {
+	p, err := windows.OpenProcess(windows.PROCESS_SET_QUOTA|windows.PROCESS_TERMINATE|windows.PROCESS_SUSPEND_RESUME|windows.PROCESS_SET_INFORMATION, false, pid)
+	if err != nil {
+		return err
+	}
+	defer windows.CloseHandle(p)
+	if err := windows.AssignProcessToJobObject(job, p); err != nil {
+		return err
+	}
+	if low {
+		v := uint32(ioPriorityLow)
+		_, _, _ = procNtSetInformationProc.Call(uintptr(p), processIoPriority, uintptr(unsafe.Pointer(&v)), unsafe.Sizeof(v))
+	}
+	return ntProcess(procNtResumeProcess, p)
+}
+
+func ntProcess(proc *windows.LazyProc, p windows.Handle) error {
+	if status, _, _ := proc.Call(uintptr(p)); int32(status) < 0 {
+		return windows.NTStatus(uint32(status))
+	}
+	return nil
+}
+
+// close lets what the command left running go on, and closes the job.
+func (c *jobChild) close() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.resumeLocked()
+	var free windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+	_, _ = windows.SetInformationJobObject(c.job, windows.JobObjectExtendedLimitInformation, uintptr(unsafe.Pointer(&free)), uint32(unsafe.Sizeof(free)))
+	windows.CloseHandle(c.job)
+	c.job = 0
+}
+
+// signal only lets a paused command go on: the console gives Ctrl-C and its
+// closing to every process on it, the command too.
+func (c *jobChild) signal(os.Signal) { c.resume() }
+
+// jobProcesses lists the PIDs in job.
+func jobProcesses(job windows.Handle) ([]uint32, error) {
+	var list struct {
+		Assigned, Count uint32
+		IDs             [4096]uintptr
+	}
+	err := windows.QueryInformationJobObject(job, windows.JobObjectBasicProcessIdList, uintptr(unsafe.Pointer(&list)), uint32(unsafe.Sizeof(list)), nil)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]uint32, 0, list.Count)
+	for _, id := range list.IDs[:list.Count] {
+		out = append(out, uint32(id))
+	}
+	return out, nil
+}
+
+// pause suspends every process in the job, looking again until a look finds no
+// new one.
+func (c *jobChild) pause() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.job == 0 {
+		return errors.New("the command has ended")
+	}
+	if len(c.paused) > 0 {
+		return nil
+	}
+	seen := map[uint32]bool{}
+	for range 100 {
+		pids, err := jobProcesses(c.job)
+		if err != nil {
+			c.resumeLocked()
+			return err
+		}
+		fresh := false
+		for _, pid := range pids {
+			if seen[pid] {
+				continue
+			}
+			seen[pid], fresh = true, true
+			p, err := windows.OpenProcess(windows.PROCESS_SUSPEND_RESUME, false, pid)
+			if err != nil {
+				continue // it has just ended
+			}
+			if err := ntProcess(procNtSuspendProcess, p); err != nil {
+				windows.CloseHandle(p)
+				continue
+			}
+			c.paused = append(c.paused, p)
+		}
+		if !fresh {
+			break
+		}
+	}
+	if len(c.paused) == 0 {
+		return fmt.Errorf("no process could be suspended")
+	}
+	return nil
+}
+
+func (c *jobChild) resume() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.resumeLocked()
+}
+
+func (c *jobChild) resumeLocked() {
+	for _, p := range c.paused {
+		_ = ntProcess(procNtResumeProcess, p)
+		windows.CloseHandle(p)
+	}
+	c.paused = nil
+}
+
+func (c *jobChild) done() <-chan gateExit { return c.ended }
+
+// runGateGuard has nothing to do here.
+func runGateGuard([]string) int { return 2 }
+
+func gateHasAncestor(pid int) bool {
+	parent := map[int]int{}
+	if toolhelpProcesses(func(p, up int) { parent[p] = up }) != nil {
+		return false
+	}
+	at := os.Getppid()
+	for hops := 0; at > 0 && hops < 256; hops++ {
+		if at == pid {
+			return true
+		}
+		at = parent[at]
+	}
+	return false
+}
+
+// runNested runs the command in the outer gate's job and ends with its status.
+func runNested(s gateSpec) error {
+	cmd, err := gateCmd(s)
+	if err != nil {
+		return err
+	}
+	ignored := make(chan os.Signal, 1)
+	signal.Notify(ignored, gateSignals()...)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	_ = cmd.Wait()
+	return &exitError{code: cmd.ProcessState.ExitCode()}
+}

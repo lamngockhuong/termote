@@ -1,0 +1,18 @@
+//go:build !windows
+
+package main
+
+import "syscall"
+
+// testAlive reports whether pid runs; one that only waits to be collected does
+// not.
+func testAlive(pid int) bool {
+	for _, p := range gateProcs() {
+		if p.pid == pid {
+			return p.state != 'Z'
+		}
+	}
+	return false
+}
+
+func testKill(pid int) { _ = syscall.Kill(pid, syscall.SIGKILL) }
