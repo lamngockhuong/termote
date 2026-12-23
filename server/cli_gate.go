@@ -15,6 +15,8 @@ import (
 )
 
 const gateUsage = `usage: termote gate [options] -- <command> [arguments]
+       termote gate status [--fresh] [--json]
+       termote gate watch [--interval <5s>] [--detach] [--notify] [--idle-exit <30m>] | --stop
        termote gate config [list | get <key> | set <key> <value> | unset <key>] [--project] [--json]
 (see: termote help)`
 
@@ -25,6 +27,10 @@ func (c *cli) cmdGate(args []string) error {
 		switch args[0] {
 		case "config":
 			return c.cmdGateConfig(args[1:])
+		case "status":
+			return c.cmdGateStatus(args[1:])
+		case "watch":
+			return c.cmdGateWatch(args[1:])
 		case "guard", "held":
 			// What the gate starts to run and watch the command; never by hand.
 			run := runGateGuard
@@ -101,6 +107,9 @@ func (c *cli) runGate(argv []string, flags map[string]string, label string) erro
 		return err
 	}
 	c.gateNotes(set)
+	if line := c.gateDir().takeNotice(gateWorktree(dir), time.Now()); line != "" {
+		c.gatef("%s.", line)
+	}
 	code, err := c.newGateRun(set, path, argv, label, dir).run()
 	if err != nil {
 		return err

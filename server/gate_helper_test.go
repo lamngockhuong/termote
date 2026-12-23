@@ -43,6 +43,10 @@ func helperGate() {
 	}
 	testGuardHooks()
 	newGateSampler = func() gateSampler { return testSampler(os.Getenv(gateTestReading)) }
+	gatePowerShell = func() string { return "" } // no real notification
+	if v := os.Getenv("GATE_TEST_VERSION"); v != "" {
+		cliVersion = v
+	}
 	os.Exit(runCLI(args))
 }
 
@@ -146,6 +150,21 @@ func gateDo(what string, args []string) {
 			defer f.Close() // else a garbage collection closes it, and frees the lock
 			appendLine(args[1], "held")
 			select {}
+		}
+	case "deaf": // <gate dir> <version>: a watcher that never answers
+		w := newGateWatch(gateDir(args[0]), watchStandalone, args[1], testSampler(""))
+		if w.take(time.Now()) == nil {
+			select {}
+		}
+	case "write": // <dir>: writes to the disk without end
+		for i := 0; ; i++ {
+			if f, err := os.Create(filepath.Join(args[0], "data")); err == nil {
+				_, _ = f.Write(make([]byte, 4<<20))
+				_ = f.Sync()
+				f.Close()
+			}
+			_ = os.WriteFile(filepath.Join(args[0], "tick-"+strconv.Itoa(os.Getpid())), []byte(strconv.Itoa(i)), 0o600)
+			time.Sleep(10 * time.Millisecond)
 		}
 	case "priority":
 		fmt.Print(testPriority())

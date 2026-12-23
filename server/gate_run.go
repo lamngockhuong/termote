@@ -29,6 +29,7 @@ type gateRun struct {
 
 	sampler gateSampler
 	volumes func(context.Context) []gateVolume
+	shared  func() (gateReading, bool) // a watcher's reading, when it is recent
 	start   func(gateSpec) (gateChild, error)
 	writer  func(context.Context) string
 
@@ -60,8 +61,10 @@ var (
 )
 
 func (c *cli) newGateRun(set gateResolved, path string, argv []string, label, dir string) *gateRun {
+	sampler := newGateSampler()
 	return &gateRun{c: c, set: set, path: path, argv: argv, label: label, dir: dir,
-		sampler: newGateSampler(),
+		sampler: sampler,
+		shared:  func() (gateReading, bool) { return c.gateDir().shared(c.version, sampler.scope, time.Now()) },
 		volumes: func(ctx context.Context) []gateVolume {
 			return gateVolumes(ctx, dir, c.home, os.TempDir(), set.cfg.Volumes)
 		},
@@ -139,7 +142,7 @@ func (g *gateRun) admit() (over bool, err error) {
 		return timedOut(g.slotReason())
 	}
 	for try := 0; ; try++ {
-		if err := g.measure(); err != nil {
+		if err := g.measure(gateSnapshotFresh); err != nil {
 			return false, err
 		}
 		if stuck := g.blockers(); len(stuck) > 0 {
@@ -185,7 +188,7 @@ func (g *gateRun) admit() (over bool, err error) {
 			return false, nil
 		}
 		// The numbers are from before the wait: look again, holding the slot.
-		if err := g.measure(); err != nil {
+		if err := g.measure(g.fresh); err != nil {
 			return false, err
 		}
 		if len(g.blockers()) == 0 {
@@ -300,13 +303,24 @@ func (c *cli) gateSlots(last int) int {
 	return last
 }
 
+// look is the machine's load now: a watcher's reading of at most maxAge when it
+// shows a machine with room, else its own. A shared reading of a busy machine is
+// not enough to wait for: it may show the command that has just ended. Nor is one
+// from before this gate's last look used.
+func (g *gateRun) look(ctx context.Context, maxAge time.Duration) (gateReading, error) {
+	if r, ok := g.shared(); ok && time.Since(r.At) <= maxAge && !r.At.Before(g.read.At) && len(judgeGate(r, nil, g.set.cfg).Reasons) == 0 {
+		return r, nil
+	}
+	return g.sampler.read(ctx)
+}
+
 // measure looks at the machine and at the free space.
-func (g *gateRun) measure() error {
-	r, err := g.sampler.read(g.signals.ctx)
+func (g *gateRun) measure(maxAge time.Duration) error {
+	r, err := g.look(g.signals.ctx, maxAge)
 	if err != nil {
 		return errGateInterrupted
 	}
-	g.read, g.readAt = r, time.Now()
+	g.read, g.readAt = r, r.At
 	return g.checkSpace(r)
 }
 
@@ -406,7 +420,7 @@ func (g *gateRun) pauseLoop(ctx context.Context, child gateChild) {
 		return
 	}
 	stuck := func() []gateReason {
-		r, err := g.sampler.read(ctx)
+		r, err := g.look(ctx, gateSnapshotFresh)
 		if err != nil {
 			return nil
 		}
@@ -630,11 +644,7 @@ func (g *gateRun) slotReason() string {
 	var names []string
 	if g.ticket != nil {
 		for _, e := range g.ticket.others() {
-			name := "a command"
-			if gateToldName.MatchString(e.Name) {
-				name = e.Name
-			}
-			names = append(names, name)
+			names = append(names, gateToldLabel(e.Name))
 		}
 	}
 	text := "every slot is in use"

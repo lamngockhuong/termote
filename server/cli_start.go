@@ -1863,7 +1863,8 @@ func (c *cli) cmdStatus(args []string) error {
 
 // cmdUninstall removes the service, Termote's Tailscale mapping, the
 // `termote` command, the installed versions, the uploaded images and the
-// agents start prompts (caches) and the orchestrator skill it wrote. The
+// agents start prompts (caches), the gate's queue with its watcher and the
+// orchestrator skill it wrote. The
 // config (and its saved password), the logs and the files the Files view
 // deleted (its trash) stay, so a reinstall keeps the password, the
 // container still shares it and nothing deleted is lost; --purge removes
@@ -1903,6 +1904,7 @@ func (c *cli) cmdUninstall(args []string) error {
 	left := c.removeUploads()
 	left = append(left, c.removeStartPrompts()...)
 	if !otherInstall {
+		left = append(left, c.removeGate()...)
 		c.removeInstalledSkills()
 		c.restoreStatuslines()
 		c.restoreClaudeHooks()

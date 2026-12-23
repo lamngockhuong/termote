@@ -566,6 +566,8 @@ type agentAPI struct {
 	activity *activityTracker
 	// system samples the host's CPU, memory, disk and battery.
 	system *systemSampler
+	// gateWatch watches the machine while `termote gate` is used; nil without.
+	gateWatch *gateWatch
 	// overview shares one summary of every agent between clients; changes
 	// holds their directories' changes, read in the background.
 	overview *ttlCache[overviewRead]

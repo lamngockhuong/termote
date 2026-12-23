@@ -49,6 +49,7 @@ type systemSampler struct {
 
 	mu     sync.Mutex
 	latest systemStats
+	errs   sysErrors
 	have   bool
 	ring   [systemHistory]sysPoint
 	head   int // next slot to write
@@ -125,10 +126,18 @@ func (s *systemSampler) tickLocked() {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.latest, s.have = st, true
+	s.latest, s.errs, s.have = st, errs, true
 	s.ring[s.head] = p
 	s.head = (s.head + 1) % systemHistory
 	s.n = min(s.n+1, systemHistory)
+}
+
+// last gives the latest sample as a collectFunc, reading nothing: what the
+// gate's watcher takes CPU and memory from.
+func (s *systemSampler) last(string, cpuTimes) (systemStats, cpuTimes, sysErrors) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.latest, cpuTimes{}, s.errs
 }
 
 // report is the latest sample and the history in time order. Before the

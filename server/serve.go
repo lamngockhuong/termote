@@ -171,6 +171,9 @@ type serveConfig struct {
 	// sockets are open (serve records its PID then, so a server that cannot
 	// bind never replaces the running one's PID file).
 	OnListen func()
+	// GateWatch makes the watcher that measures the machine for `termote
+	// gate` (gate_watch.go); nil (a test) runs none.
+	GateWatch func(*systemSampler) *gateWatch
 	// OnFatal runs before serve exits on an error (log.Fatal skips defers),
 	// so its PID files do not outlive it.
 	OnFatal func()
@@ -734,6 +737,9 @@ func buildServerWith(cfg serveConfig, m Mux) (http.Handler, *streamHub, *pushSto
 	}
 	agent.system = newSystemSampler(systemScope(), collectSystem)
 	registerSystemRoute(mux, agent.system, allowed)
+	if cfg.GateWatch != nil {
+		agent.gateWatch = cfg.GateWatch(agent.system)
+	}
 	registerStreamRoutes(mux, m, tokenStore, allowed, hub, agent.activity)
 	if z, ok := m.(*zellijMux); ok {
 		// A Zellij group's ids change with its session's name.
@@ -1060,6 +1066,11 @@ func runServer(ctx context.Context, cfg serveConfig, m Mux, ln net.Listener) err
 		go agent.runPRTriggers(ctx)
 	}
 	stopSystem := startSystemSampler(ctx, agent.system)
+	if agent.gateWatch != nil {
+		// On macOS its samples start programs too.
+		stopSampler, stopGate := stopSystem, startGateWatch(ctx, agent.gateWatch)
+		stopSystem = func() { stopGate(); stopSampler() }
+	}
 	defer stopSystem()
 	pwa := "embedded"
 	if cfg.PWADir != "" {
