@@ -342,6 +342,10 @@ A development build shares its config folder with the installed app, and only on
 the installed app runs, `desktop/termote-desktop` only brings its window forward and ends (it says so on
 stderr). Quit the installed app first to try a development build.
 
+On Windows, a development build flashes a terminal window for a moment at startup. It is harmless: without
+`-tags production`, Wails logs its build information and, because `go.mod` replaces it with a fork, runs
+`git` for the fork's commit without hiding the console. Release builds do not contain that code.
+
 ## Packages
 
 `scripts/package-desktop.sh <goos> <goarch> <version> <out-dir>` builds one platform after
