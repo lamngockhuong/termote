@@ -171,24 +171,36 @@ func (a *agentAPI) handlePRTriggers(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// prTriggerSave is what a save sends.
+type prTriggerSave struct {
+	prTriggerInput
+	// ID: a new trigger's own, made by the form.
+	ID string `json:"id"`
+	// Updated: the trigger being changed, as it was read.
+	Updated string `json:"updated"`
+	// Proposal: the agent's proposal this saves; the trigger takes its id.
+	Proposal string `json:"proposal"`
+	// Accounts: those the user was shown for the authors.
+	Accounts []prAccount `json:"accounts"`
+}
+
+var errPRShownPath = invalidPRTrigger("a trigger saved as the accounts shown is posted to its own id")
+
 // createPRTrigger makes a trigger. At pr-triggers/{id} (shown, that id) it is
 // saved only as the accounts the user was shown, and may be an agent's
-// proposal. A path of its own, and not a field of the usual create: a Termote
+// proposal, or the change of a trigger there (updated). A path of its own, and not a field of the usual create: a Termote
 // from before accounts were checked would leave such a field out and approve
 // whoever the logins name by then, while it refuses the path (405).
 func (a *agentAPI) createPRTrigger(w http.ResponseWriter, r *http.Request, shown string) {
 	if !requireWriteRole(w, r) || !userOnly(w, r) {
 		return
 	}
-	var in struct {
-		prTriggerInput
-		ID string `json:"id"`
-		// Proposal: the agent's proposal this saves; the trigger takes
-		// its id.
-		Proposal string      `json:"proposal"`
-		Accounts []prAccount `json:"accounts"`
-	}
+	var in prTriggerSave
 	if !decodeJobBodyOnly(w, r, &in) || !a.prTriggersReady(w) {
+		return
+	}
+	if shown != "" && in.Updated != "" {
+		a.changePRTrigger(w, r, shown, in, true)
 		return
 	}
 	if in.ID != "" && !validTemplateID(in.ID) {
@@ -196,7 +208,7 @@ func (a *agentAPI) createPRTrigger(w http.ResponseWriter, r *http.Request, shown
 		return
 	}
 	if in.ID != shown && (shown != "" || in.Proposal != "" || len(in.Accounts) > 0) {
-		writeJobError(w, invalidPRTrigger("a trigger saved as the accounts shown is posted to its own id"))
+		writeJobError(w, errPRShownPath)
 		return
 	}
 	if in.Proposal != "" && in.ID != in.Proposal {
@@ -253,6 +265,15 @@ func (a *agentAPI) createPRTrigger(w http.ResponseWriter, r *http.Request, shown
 			old := f.Triggers[i].clone()
 			saved = &old
 			return errNoChange
+		}
+		if in.Proposal != "" {
+			// Read again (no lock taken): another tab may have saved it and
+			// removed its trigger, or the user dismissed it, while this
+			// request read GitHub. A trigger's proposal is gone before its
+			// trigger is, so none is made again after that.
+			if err := a.proposalToSave(in.Proposal); err != nil {
+				return err
+			}
 		}
 		if len(f.Triggers) >= maxPRTriggers {
 			return errTooManyPRTriggers
@@ -406,7 +427,7 @@ func (a *agentAPI) resolveAuthors(ctx context.Context, repo string, logins []str
 }
 
 // handlePRTrigger: PUT changes trigger {id} (approving it again); POST makes
-// it, as the accounts the user was shown; DELETE removes it (its jobs stay in
+// or changes it, as the accounts the user was shown; DELETE removes it (its jobs stay in
 // the ledger, unapproved from then on).
 func (a *agentAPI) handlePRTrigger(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
@@ -431,10 +452,11 @@ func (a *agentAPI) handlePRTrigger(w http.ResponseWriter, r *http.Request) {
 		if !a.prTriggersReady(w) {
 			return
 		}
-		// The proposal it was saved from goes first, if it is still kept:
-		// it would show again with its trigger gone.
-		if _, ok := a.schedules.trigger(id); ok {
-			if err := a.proposalSaved(id); errors.Is(err, errJobsBusy) {
+		// The proposal it was saved from goes first, if it still waits: it
+		// would show again with its trigger gone. One that cannot be read
+		// shows nowhere, and never keeps the trigger.
+		if _, ok := a.schedules.trigger(id); ok && a.proposalToSave(id) == nil {
+			if err := a.proposalSaved(id); err != nil {
 				writeJobError(w, err)
 				return
 			}
@@ -462,14 +484,20 @@ func (a *agentAPI) handlePRTrigger(w http.ResponseWriter, r *http.Request) {
 	if !userOnly(w, r) {
 		return
 	}
-	var in struct {
-		prTriggerInput
-		Updated  string      `json:"updated"`
-		Accounts []prAccount `json:"accounts"`
-	}
+	var in prTriggerSave
 	if !decodeJobBodyOnly(w, r, &in) || !a.prTriggersReady(w) {
 		return
 	}
+	if len(in.Accounts) > 0 {
+		writeJobError(w, errPRShownPath)
+		return
+	}
+	a.changePRTrigger(w, r, id, in, false)
+}
+
+// changePRTrigger changes trigger id as in says, approving it again; shown:
+// only as the accounts the user was shown.
+func (a *agentAPI) changePRTrigger(w http.ResponseWriter, r *http.Request, id string, in prTriggerSave, shown bool) {
 	if in.Updated == "" {
 		writeJobError(w, invalidPRTrigger("updated is required"))
 		return
@@ -484,7 +512,7 @@ func (a *agentAPI) handlePRTrigger(w http.ResponseWriter, r *http.Request) {
 		in.Enabled = &old.Enabled
 	}
 	next, err := a.checkedPRTrigger(r.Context(), in.prTriggerInput, old.Repo, old.Authors)
-	if err == nil && len(in.Accounts) > 0 {
+	if err == nil && shown {
 		err = a.asShown(next.Authors, in.Accounts)
 	}
 	if err != nil {

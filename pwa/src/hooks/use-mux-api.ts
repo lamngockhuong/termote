@@ -5652,7 +5652,9 @@ export async function createPRTrigger(
   input: PRTriggerInput & { id: string; proposal?: string },
 ): Promise<PRTrigger> {
   const res = await templateRequest(
-    input.accounts ? prTriggerPath(input.id) : prTriggersPath(),
+    input.accounts || input.proposal
+      ? prTriggerPath(input.id)
+      : prTriggersPath(),
     'POST',
     input,
     PR_TRIGGER_SAVE_TIMEOUT_MS,
@@ -5660,7 +5662,8 @@ export async function createPRTrigger(
   return (await res.json()).trigger
 }
 
-// Changes trigger id as read at updated, approving it again. Throws
+// Changes trigger id as read at updated, approving it again; held to the
+// accounts shown, as a POST, which an older Termote refuses (405). Throws
 // RequestError (pr_trigger_changed, pr_trigger_not_found...).
 export async function updatePRTrigger(
   id: string,
@@ -5668,7 +5671,7 @@ export async function updatePRTrigger(
 ): Promise<PRTrigger> {
   const res = await templateRequest(
     prTriggerPath(id),
-    'PUT',
+    input.accounts ? 'POST' : 'PUT',
     input,
     PR_TRIGGER_SAVE_TIMEOUT_MS,
   )

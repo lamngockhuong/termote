@@ -237,12 +237,18 @@ export function PRTriggerEditSheet({
     }
   }, [pickedWorkspace, baseTyped])
 
+  // Accounts are read and the save is held to them, from the first list that
+  // allows it on: a later list from an older Termote (put back meanwhile)
+  // changes nothing, so it refuses the save rather than saving whoever the
+  // logins name
+  const [held, setHeld] = useState(!!looks)
+  if (looks && !held) setHeld(true)
   const logins = parseLogins(authors)
   const loginsOK = logins.length > 0 && logins.length <= MAX_AUTHORS
   const look = { workspace: pickedWorkspace, trigger: trigger?.id, logins }
   const known = usePRTriggerAccounts(look, opened?.authors)
   const canLook =
-    canSave && !!looks && loginsOK && (!!pickedWorkspace || keepsRepo)
+    canSave && held && loginsOK && (!!pickedWorkspace || keepsRepo)
   const found =
     !!known.accounts?.length && known.accounts.every((a) => a.id > 0)
   // An agent wrote these logins: the user sees whose they are first
@@ -320,7 +326,7 @@ export function PRTriggerEditSheet({
       prompt,
       run: r,
       ...(trigger && { enabled: trigger.enabled }),
-      ...(looks &&
+      ...(held &&
         found && {
           accounts: known.accounts?.map(({ login, id, host }) => ({
             login,
@@ -461,7 +467,7 @@ export function PRTriggerEditSheet({
         <p id={`${ids}-authors-hint`} className={HINT}>
           {t('jobs.prTriggers.form.authorsHint')}
         </p>
-        {canSave && looks && (
+        {canSave && held && (
           <div className="flex flex-col gap-1 text-[12px] text-fg-muted">
             {known.accounts && (
               <ul

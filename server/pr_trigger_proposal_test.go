@@ -344,11 +344,23 @@ func TestPRProposalSave(t *testing.T) {
 	if code, out := p.save(own, map[string]any{"title": "Own", "proposal": ""}); code != http.StatusOK {
 		t.Errorf("a new one as shown = %d %v", code, out)
 	}
-	if code, out := p.change(id, map[string]any{"accounts": []prAccount{{Login: "alice", ID: 9}}}); code != http.StatusConflict || out["code"] != "pr_author_changed" {
-		t.Errorf("change to another account = %d %v", code, out)
+	// So is a change, posted there with what it changes
+	change := func(patch map[string]any) (int, map[string]any) {
+		in := triggerBody(patch)
+		delete(in, "workspace")
+		in["updated"] = p.viewTrigger(id)["updated"]
+		return p.do("full", http.MethodPost, prTriggersRoute+"/"+id, in)
 	}
-	if code, out := p.change(id, map[string]any{"accounts": aliceShown()}); code != http.StatusOK {
+	for _, accounts := range [][]prAccount{nil, bob} {
+		if code, out := change(map[string]any{"accounts": accounts}); code != http.StatusConflict || out["code"] != "pr_author_changed" {
+			t.Errorf("change to another account = %d %v", code, out)
+		}
+	}
+	if code, out := change(map[string]any{"title": "Changed", "accounts": aliceShown()}); code != http.StatusOK || out["trigger"].(map[string]any)["title"] != "Changed" {
 		t.Errorf("change = %d %v", code, out)
+	}
+	if code, out := p.change(id, map[string]any{"accounts": aliceShown()}); code != http.StatusBadRequest || out["code"] != "pr_trigger_invalid" {
+		t.Errorf("accounts in a PUT = %d %v", code, out)
 	}
 }
 
@@ -380,6 +392,95 @@ func TestPRProposalLeftBehind(t *testing.T) {
 	}
 	if list := p.proposals(); len(list) != 1 || list[0].(map[string]any)["id"] != next {
 		t.Errorf("after the removal %v", list)
+	}
+
+	// One that cannot be taken out keeps its trigger, which hides it; a file
+	// nobody can read shows none, and keeps no trigger
+	if code, out := p.save(next, map[string]any{"title": "Next"}); code != http.StatusOK {
+		t.Fatalf("save = %d %v", code, out)
+	}
+	leave(next)
+	tr, _ = p.st.trigger(next)
+	remove := func() (int, map[string]any) {
+		return p.do("full", http.MethodDelete, prTriggersRoute+"/"+next+"?updated="+tr.Updated.Format(time.RFC3339Nano), nil)
+	}
+	f, err := p.store.read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.V = prProposalsFormat + 1
+	b, _ := json.Marshal(f)
+	if err := os.WriteFile(p.store.path(), b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := remove(); code == http.StatusOK || out["code"] != errSchedulesNewer.code {
+		t.Errorf("beside a newer file = %d %v", code, out)
+	}
+	if n := len(p.proposals()); n != 0 || len(p.triggers()) != 1 {
+		t.Errorf("%d proposals, triggers %+v", n, p.triggers())
+	}
+	if err := os.WriteFile(p.store.path(), []byte("junk"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := remove(); code != http.StatusOK {
+		t.Errorf("beside a file nobody can read = %d %v", code, out)
+	}
+}
+
+// slowly runs act in another goroutine, whose gh call args answers late, and
+// meanwhile once that call has begun.
+func (p *proposalTest) slowly(args string, reply fakeGhReply, act, meanwhile func()) {
+	p.t.Helper()
+	reply.SleepMS = 500
+	p.gh.reply(args, reply)
+	before := p.gh.callsOf(args)
+	done := make(chan struct{})
+	go func() { defer close(done); act() }()
+	for end := time.Now().Add(10 * time.Second); p.gh.callsOf(args) == before; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(end) {
+			p.t.Fatal("gh was not called")
+		}
+	}
+	meanwhile()
+	<-done
+}
+
+// A save still reading GitHub makes no trigger once another tab saved the
+// proposal and removed its trigger.
+func TestPRProposalSavedMeanwhile(t *testing.T) {
+	p := newProposalTest(t)
+	id := p.propose(nil)
+	var code int
+	var out map[string]any
+	p.slowly("api --method=GET --hostname=github.com users/alice --jq="+ghUserJq, fakeGhReply{Out: `{"id":101,"login":"alice","type":"User"}`},
+		func() { code, out = p.save(id, nil) },
+		func() {
+			if err := p.store.remove(id); err != nil {
+				t.Error(err)
+			}
+		})
+	if code != http.StatusConflict || out["code"] != "proposal_gone" || len(p.triggers()) != 0 {
+		t.Errorf("save = %d %v, triggers %+v", code, out, p.triggers())
+	}
+}
+
+// A read begun for a trigger since removed says nothing of another one made
+// under its id.
+func TestPRTriggerReadOfRemovedOne(t *testing.T) {
+	p := newProposalTest(t)
+	id := p.addTrigger(nil)["id"].(string)
+	p.slowly(listPRsArgs, fakeGhReply{Out: `[]`},
+		func() { p.pollAt(p.clock.Add(time.Hour)) },
+		func() {
+			if _, err := p.st.updateTrigger(id, "", false, func(cur *prTrigger) error {
+				cur.Created, cur.GHRepo, cur.LastPoll = cur.Created.Add(time.Minute), "", time.Time{}
+				return nil
+			}); err != nil {
+				t.Error(err)
+			}
+		})
+	if tr, _ := p.st.trigger(id); tr.GHRepo != "" || !tr.LastPoll.IsZero() {
+		t.Errorf("trigger %+v", tr)
 	}
 }
 

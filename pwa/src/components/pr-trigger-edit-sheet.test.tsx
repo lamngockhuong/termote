@@ -948,6 +948,32 @@ describe('PRTriggerEditSheet with an agent’s proposal', () => {
     expect(save()).toBeEnabled()
   })
 
+  it('holds the save to the accounts shown though a later list came from an older Termote', async () => {
+    const props = {
+      trigger: null,
+      proposal: PROPOSAL,
+      groups: GROUPS,
+      named: NAMED,
+      canGrant: true,
+      readOnly: false,
+      onClose: vi.fn(),
+    }
+    const view = render(<PRTriggerEditSheet {...props} looks={false} />)
+    expect(api.accounts).not.toHaveBeenCalled()
+    view.rerender(<PRTriggerEditSheet {...props} looks />)
+    await act(async () => fireEvent.click(check()!))
+    view.rerender(<PRTriggerEditSheet {...props} looks={false} />)
+    expect(account('alice', 101)).toBeInTheDocument()
+    api.save.mockRejectedValue(new RequestError(405, '', 'x'))
+    await act(async () => fireEvent.click(save()!))
+    expect(api.save.mock.calls[0][0]).toMatchObject({
+      accounts: [{ login: 'alice', id: 101, host: 'github.com' }],
+    })
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      t('jobs.prTriggers.form.tooOld'),
+    )
+  })
+
   it('reads nothing for a browser that may not save', async () => {
     await open({}, { canGrant: false })
     expect(api.accounts).not.toHaveBeenCalled()

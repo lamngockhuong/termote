@@ -210,7 +210,12 @@ function holds(t: PRTrigger, input: PRTriggerInput): boolean {
     // The accounts shown, not only their logins: one may have changed hands
     (!input.accounts ||
       t.authors.every((a) =>
-        input.accounts?.some((s) => s.id === a.id && s.host === a.host),
+        input.accounts?.some(
+          (s) =>
+            s.id === a.id &&
+            s.host === a.host &&
+            s.login.toLowerCase() === a.login.toLowerCase(),
+        ),
       ))
   )
 }

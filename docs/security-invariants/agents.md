@@ -2390,17 +2390,21 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     looked up in this server's own snapshot, from the id its local CLI names, never taken over the bridge. Both
     are shown and nothing checks them. The repository's path never reaches a client. Dismissing one takes the write
     role. A file that cannot be read is never overwritten, and leaves the triggers listed without `proposals`.
-  - **Saving a proposal is the user's save.** `POST pr-triggers/{id}` with `proposal`, the same id, takes `canGrant` as any other, and
-    the trigger takes the proposal's id, so two tabs or a save sent again never make two; the proposal must still
-    wait (409 `proposal_gone`) unless that trigger is there. Its logins are an agent's: the save must name the
-    accounts the form showed (`accounts`: login, id and the host the id is of), and is refused when a login read again is another account
-    (409 `pr_author_changed`, `accountsAsShown`, `TestPRProposalSave`). A trigger already there under that id
-    answers only a save whose accounts are its own (else 409 `pr_trigger_changed`). Any other new trigger may be held to
-    `accounts`, at the same path: `POST pr-triggers` refuses both fields, and a Termote from before them, which would
-    leave them out and approve whoever the logins name by then, answers the path with 405. A `PUT` is held to
-    `accounts` when it names them. The proposal is taken out after the trigger is written; one left is hidden by the
-    trigger's id, takes no place, and is taken out by the next proposal or before its trigger is removed
-    (`TestPRProposalLeftBehind`).
+  - **Saving a proposal is the user's save.** `POST pr-triggers/{id}` with `proposal`, the same id, takes
+    `canGrant` as any other, and the trigger takes the proposal's id, so two tabs or a save sent again never make
+    two; the proposal must still wait (409 `proposal_gone`) unless that trigger is there, read again under the
+    triggers' lock as it is written, so a save still reading GitHub makes none once another tab saved the proposal
+    and removed its trigger (`TestPRProposalSavedMeanwhile`). Its logins are an agent's: the save must name the
+    accounts the form showed (`accounts`: login, id and the host the id is of), and is refused when a login read
+    again is another account (409 `pr_author_changed`, `accountsAsShown`, `TestPRProposalSave`). A trigger already
+    there under that id answers only a save whose accounts are its own (else 409 `pr_trigger_changed`). Any other
+    save may be held to `accounts` at the same path, a change too (with `updated`): `POST pr-triggers` and `PUT`
+    refuse them, and a Termote from before them, which would leave them out and approve whoever the logins name by
+    then, answers the path with 405. The proposal is taken out after the trigger is written; one left is hidden by
+    the trigger's id, takes no place, and is taken out by the next proposal or before its trigger is removed, which
+    is refused when it cannot be, unless the proposals cannot be read at all (`TestPRProposalLeftBehind`). A read of
+    pull requests begun for a trigger since removed is dropped when another holds its id (`Created`,
+    `TestPRTriggerReadOfRemovedOne`).
   - **What the form reads.** `GET /api/mux/pr-trigger-authors` (the account each login names) and `GET
     /api/mux/pr-trigger-matches` (`server/pr_trigger_match.go`): `crossSiteRejection`, `requireWriteRole`,
     `userOnly`, since they spend the user's `gh`. The matches are decided by the loop's own checks

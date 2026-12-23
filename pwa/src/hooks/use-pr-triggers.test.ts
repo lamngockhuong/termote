@@ -295,7 +295,7 @@ describe('pull request trigger writes', () => {
   it('takes a save found there for its own only as the accounts shown', async () => {
     withProposal()
     await read()
-    const input = prTriggerInput(TRIGGER)
+    const input = { ...prTriggerInput(TRIGGER), authors: ['alice', 'bob'] }
     const at = (id: number, host: string) =>
       input.authors.map((login, i) => ({ login, id: id + i, host }))
     const there = { ...TRIGGER, id: 'p1', updated: 'u9', authors: at(1, 'gh') }
@@ -306,7 +306,12 @@ describe('pull request trigger writes', () => {
         { id: 'p1', again: false, proposal: true },
       )
     api.createPRTrigger.mockRejectedValue(new Error('offline'))
-    for (const other of [at(50, 'gh'), at(1, 'other')])
+    // The same ids, each another login's
+    const swapped = at(1, 'gh').map((a, i, all) => ({
+      ...a,
+      id: all[all.length - 1 - i].id,
+    }))
+    for (const other of [at(50, 'gh'), at(1, 'other'), swapped])
       await act(() =>
         expect(save(other)).rejects.toMatchObject({
           code: 'pr_trigger_changed',

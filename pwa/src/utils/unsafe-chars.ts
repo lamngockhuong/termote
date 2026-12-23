@@ -3,26 +3,39 @@
 // overrides and isolates (U+202E makes "0001" read "1000"), the line and
 // paragraph separators, and the characters that show nothing: zero-width
 // spaces, the soft hyphen, invisible operators, interlinear annotation
-// marks, the grapheme joiner, the Khmer and Mongolian marks and the Hangul
-// fillers with no shape, the supplementary variation selectors and the
-// tag characters (both can spell out hidden text; it costs showing the tags of
-// a subdivision flag, the black flag U+1F3F4 followed by tags). The zero-width joiner and
+// marks, the Hangul fillers and the tag characters (which can spell out
+// hidden text, at the cost of showing the tags of a subdivision flag, the
+// black flag U+1F3F4 followed by tags). The zero-width joiner and
 // non-joiner stay: they join emoji (👩‍💻) and shape Indic and Persian text. A notification strips them
 // from a name (cleanName in agent-notify.ts, and public/notify-sw.js, which
 // cannot import this); the table view and the agent overview show them as
 // ⟨U+XXXX⟩.
 const INVISIBLE =
-  '\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180f\\u200b\\u200e\\u200f\\u2028-\\u202e\\u2060-\\u206f' +
-  '\\u3164\\ufeff\\uffa0\\ufff0-\\ufffb\\u{1bca0}-\\u{1bca3}\\u{1d173}-\\u{1d17a}\\u{e0000}-\\u{e0fff}'
+  '\\u00ad\\u061c\\u115f\\u1160\\u180e\\u200b\\u200e\\u200f\\u2028-\\u202e\\u2060-\\u2064' +
+  '\\u2066-\\u2069\\u3164\\ufeff\\uffa0\\ufff9-\\ufffb\\u{e0000}-\\u{e007f}'
 
 export const UNSAFE_CHARS = new RegExp(
   `[\\u0000-\\u001f\\u007f-\\u009f${INVISIBLE}]`,
   'gu',
 )
 
+// The other characters Unicode shows as nothing (the grapheme joiner, the
+// Khmer, Mongolian and supplementary variation marks, unassigned ones). Some
+// shape the letter before them, so a name or a file name keeps them; text
+// shown to be checked marks them, since a run of them can spell out hidden
+// words.
+const SHAPING =
+  '\\u034f\\u17b4\\u17b5\\u180b-\\u180d\\u180f\\u2065\\u206a-\\u206f\\ufff0-\\ufff8' +
+  '\\u{1bca0}-\\u{1bca3}\\u{1d173}-\\u{1d17a}\\u{e0080}-\\u{e0fff}'
+
+const MARKED = new RegExp(
+  `[\\u0000-\\u001f\\u007f-\\u009f${INVISIBLE}${SHAPING}]`,
+  'gu',
+)
+
 // The same, less tab and line feed, which a value may hold as text
 const SHOWN = new RegExp(
-  `[\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f${INVISIBLE}]`,
+  `[\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f${INVISIBLE}${SHAPING}]`,
   'gu',
 )
 
@@ -43,7 +56,7 @@ export function visibleUnsafe(value: string, multiline = false): string {
 // too: a line copied to be pasted, where a shell runs what follows a line
 // break
 export function markAllUnsafe(value: string): string {
-  return value.replace(UNSAFE_CHARS, mark)
+  return value.replace(MARKED, mark)
 }
 
 // value cut into plain runs and the unsafe characters between them (tab and
