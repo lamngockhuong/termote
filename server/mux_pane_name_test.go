@@ -126,9 +126,17 @@ func TestWithoutMetaDropsAgentMessage(t *testing.T) {
 	if agent.Message == "" {
 		t.Error("withoutMeta changed the snapshot it was given")
 	}
-	v, err := viewSnapshot(t.Context(), &fakeMux{snap: s})
-	if err != nil || v.Groups[0].Tabs[0].Panes[0].Agent.Message != "" {
-		t.Errorf("viewSnapshot agent = %+v, %v", v.Groups[0].Tabs[0].Panes[0].Agent, err)
+	// The tracker keeps it for the others, whoever read last
+	tr := newActivityTracker(time.Now, false, false)
+	for _, view := range []bool{true, false} {
+		v := observeFor(view, tr, tr.begin(), s)
+		if got := v.Groups[0].Tabs[0].Panes[0].Agent.Message; (got == "") != view {
+			t.Errorf("view %v: message %q", view, got)
+		}
+		last, ok := tr.lastSnapshot()
+		if !ok || last.Groups[0].Tabs[0].Panes[0].Agent.Message != "Run rm -rf build?" {
+			t.Errorf("view %v: the last snapshot lost the message", view)
+		}
 	}
 }
 

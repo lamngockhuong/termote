@@ -727,3 +727,24 @@ func TestDeriveScheduleJob(t *testing.T) {
 		t.Error("a template's own job is titled with a time")
 	}
 }
+
+// A view-only read (a device that only watches, or another Termote's poll of
+// this one every few seconds) is answered without the panes' folders, and
+// leaves them to everyone else: the schedule's repository is still known.
+func TestScheduleEditAfterViewOnlyRead(t *testing.T) {
+	s := newScheduleTest(t)
+	sc := s.add(nil)
+	for _, path := range []string{"/api/mux/snapshot", "/api/mux/snapshot?peek=1"} {
+		code, out := s.do("view", http.MethodGet, path, nil)
+		if b, _ := json.Marshal(out); code != http.StatusOK || !strings.Contains(string(b), `"w1"`) || strings.Contains(string(b), "/src/app") {
+			t.Fatalf("%s = %d %s", path, code, b)
+		}
+		code, out = s.do("full", http.MethodPut, schedulesRoute+"/"+sc["id"].(string), map[string]any{"title": "Nightly",
+			"cron": "30 4 * * *", "timezone": "UTC", "workspace": "w1", "prompt": "update the dependencies",
+			"run": map[string]any{"kind": "claude", "mode": "plan"}, "updated": sc["updated"]})
+		if code != http.StatusOK {
+			t.Fatalf("edit after %s = %d %v", path, code, out)
+		}
+		sc = out["schedule"].(map[string]any)
+	}
+}
