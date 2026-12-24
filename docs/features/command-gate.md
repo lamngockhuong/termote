@@ -239,15 +239,22 @@ than this shell, since the two then share no slots (`server/gate_status.go#cli.o
 goes through the gate (`server/gate_routes.go#registerGateRoute`).
 
 1. The first request after a quiet time starts a measurement and is answered at once with what is known: CPU,
-   memory, slots and the queue. The rest is null, `missing` says `measuring`, and so does the field `measuring`
+   memory, slots and the queue. The rest is null, `missing` says `one_sample` for it, and `measuring` is true
    (`server/gate_routes.go#gateWatch.soFar`). The server goes on measuring for 15 s after the last request.
 2. Any number of clients share one measurement, and one look at the queue for a second
    (`server/gate_routes.go#gateBoards.get`).
 3. The verdict is that of the user's settings, not of a project's (`server/gate_routes.go#gateWatch.board`).
+4. One look takes 4 s at most, whatever disk gives no answer. What it could not read is null with a word in `missing`,
+   as in [Status](#status), the settings too: then the defaults are used. A volume has a `missing` of its own, and
+   `unread` counts the commands in the queue that could not be read.
+5. A command's worktree and a program's are given by the last folder name, the home directory as `~` however it is
+   spelled (a link, a short name on Windows). One whose disk gives no answer may be that and is left out
+   (`server/gate_routes.go#gateWatch.places`).
 
 In the PWA the Host sheet has two sections for it. **Heavy commands** is about the open machine: verdict and
 reasons, slots in use, each command with its worktree, agent, state and time, why one waits, and the programs that
-use the disk most; with nothing in the queue it says how to use the gate. **Other machines** has one row for each
+use the disk most; with nothing in the queue it says how to use the gate. What is not known is named with why, never
+shown as 0 or as an empty queue, and more slots in use than the limit are shown as they are. **Other machines** has one row for each
 machine that is not disabled, this server too while another one is open; a tap shows the same details. Each row
 asks by itself, waits 5 s at most and asks again 5 s after an answer, only while the sheet is open and the page
 visible (`pwa/src/hooks/use-gate-status.ts#useGateStatus`), so a slow machine holds up no other.

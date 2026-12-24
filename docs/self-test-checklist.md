@@ -195,6 +195,10 @@ Manual testing checklist for Termote features before release.
       wrote (`~/.claude/skills/termote-orchestrator`), and leaves a folder of that name you made
 - [ ] With a worktree from `agents start --worktree`, `termote uninstall` (and `--purge`) keeps
       `~/.termote/worktrees` and prints its path
+- [ ] The Host sheet shows **Heavy commands**: two commands started with `termote gate -- sleep 60` run, a third waits
+      for a slot; a view-only device sees only how many. **Other machines** shows the same for each machine, and one
+      that is offline holds up no other
+- [ ] `termote gate status --all-machines` lists this machine and every other one, with the reason where one gave no answer
 - [ ] `termote gate caches` lists the caches of your tools with sizes; `termote gate caches clean` asks for each one, and
       Enter, Ctrl-C and Ctrl-D clean nothing
 - [ ] With `termote gate watch --detach` running, `termote uninstall` ends it and removes the gate folder in the

@@ -1303,9 +1303,13 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     never reaches the other. A view-only client gets the verdict, reason kinds, numbers, the fixed volume labels, slots
     and two counts; no name of a command, label, worktree, agent, program or disk, and no size or label of a volume the
     user added, though one that is short of space shows as the reason `space` (`TestGateRouteRoles` checks the exact keys and the values, `TestMachineGateRoles` through the proxy).
-    No role gets a path (a folder is its last name, the home directory `~`), a PID or an error's text (a fixed word in `missing`)
+    No role gets a path (a folder is its last name, the home directory `~`), a PID or an error's text (a fixed word in `missing`).
+    The home directory is told apart by its real path (`gateWatch.places`): a folder that cannot be compared with it in time
+    is left out, since its last name may be the user's
+  - What the route cannot read is null with a word in `missing`, never 0 or an empty queue, on both ends
+    (`TestGateBoardNotKnown`, `missingOf` in `pwa/src/utils/gate.ts`)
   - The route never measures per request: `gateWatch.ask` shares one measurement, `gateBoards` one look at the files a
-    second, and a look held up by a disk that does not answer is waited for once, by nobody longer than their request
+    second, and a look held up by a disk that does not answer is waited for once, 4 s at most (`gateBoardMost`), and by nobody longer than their request
   - What a machine answers is somebody else's text: `readGateBoard` takes at most 256 KB and `gateBoard.clean`, the PWA's
     `parseGate` too, keeps known words, bounded lists and short names; the PWA shows them through `visibleUnsafe`,
     the CLI through `plainText` under a line that says whose words they are
