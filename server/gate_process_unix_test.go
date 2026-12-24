@@ -3,6 +3,7 @@
 package main
 
 import (
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -29,6 +30,21 @@ func testPauseTree(t *testing.T, pids []int) {
 func fileLines(file string) []string {
 	b, _ := os.ReadFile(file)
 	return strings.Fields(strings.ReplaceAll(string(b), "\n", " "))
+}
+
+// drainTerminal reads what a terminal shows until the test ends. macOS holds
+// the exit of a session's first process until that is read, an echoed Ctrl-C
+// too.
+func drainTerminal(t *testing.T, ptmx *os.File) {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = io.Copy(io.Discard, ptmx)
+	}()
+	t.Cleanup(func() {
+		ptmx.Close()
+		<-done
+	})
 }
 
 // startSignals runs the command that writes down its signals.
@@ -113,7 +129,7 @@ func TestGateProcessTerminal(t *testing.T) {
 					return err
 				}
 				defer slave.Close()
-				t.Cleanup(func() { ptmx.Close() })
+				drainTerminal(t, ptmx)
 				tty = ptmx
 				c.Stdin, c.Stdout, c.Stderr = slave, slave, slave
 				c.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Ctty: 1}
@@ -180,6 +196,7 @@ func TestGateProcessReadsTerminal(t *testing.T) {
 			t.Fatalf("%v after %q", err, seen.String())
 		}
 	}
+	drainTerminal(t, ptmx)
 	_ = cmd.Wait()
 }
 
@@ -249,7 +266,7 @@ func TestGateProcessStopWithoutShell(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ptmx.Close()
+	drainTerminal(t, ptmx)
 	gateUntil(t, "the command runs", func() bool { return len(tickers(work)) == 1 })
 	if _, err := ptmx.Write([]byte{26}); err != nil {
 		t.Fatal(err)

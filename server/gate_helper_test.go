@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -200,9 +201,15 @@ func (h *gateHome) gates() gateDir {
 	return c.gateDir()
 }
 
+// gateTestMost ends a process that hangs, so its test fails on its own and not
+// the whole run at go test's timeout.
+const gateTestMost = 3 * time.Minute
+
 // command is `termote <args>` in a directory outside any repository.
 func (h *gateHome) command(args ...string) *exec.Cmd {
-	cmd := exec.Command(h.exe, args...)
+	ctx, cancel := context.WithTimeout(context.Background(), gateTestMost)
+	h.t.Cleanup(cancel)
+	cmd := exec.CommandContext(ctx, h.exe, args...)
 	cmd.Env = append([]string(nil), h.vars...)
 	cmd.Dir = h.dir
 	return cmd
