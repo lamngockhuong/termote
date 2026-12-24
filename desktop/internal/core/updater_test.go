@@ -528,7 +528,8 @@ func TestSpawnCommand(t *testing.T) {
 	}
 	t.Setenv("TERMOTE_TEST_SPAWN", "1")
 	var l lineTail
-	wait, err := SpawnCommand([]string{exe, "-test.run=^TestHelperPrints$"}, &l)
+	// As `termote update`: the last word asks for its progress
+	wait, err := SpawnCommand([]string{exe, "-test.run=^TestHelperPrints$", "update"}, &l)
 	if err != nil {
 		t.Fatal(err)
 	}

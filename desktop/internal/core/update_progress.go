@@ -55,13 +55,17 @@ func updateProgressText(done, total int64) string {
 	return strconv.FormatInt(min(done*100/total, 100), 10) + "%"
 }
 
-// askProgress is env with what asks argv's `termote update` for its progress
-// lines. Through wsl.exe the variable crosses into the distro only when
+// askProgress is env with what asks argv for its progress lines when it is
+// `termote update`, whose command ends in that word; any other command the
+// Updater runs (brew's upgrade, termote's restart) gets env as it is. Through wsl.exe the variable crosses into the distro only when
 // WSLENV names it (/u: towards Linux only), after what the user's own WSLENV
 // already names.
 func askProgress(argv, env []string) []string {
+	if len(argv) == 0 || argv[len(argv)-1] != "update" {
+		return env
+	}
 	env = append(env[:len(env):len(env)], updateProgressEnv+"=1")
-	if len(argv) == 0 || !strings.EqualFold(filepath.Base(argv[0]), "wsl.exe") {
+	if !strings.EqualFold(filepath.Base(argv[0]), "wsl.exe") {
 		return env
 	}
 	names := updateProgressEnv + "/u"

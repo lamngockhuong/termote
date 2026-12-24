@@ -151,3 +151,20 @@ func TestUpdateProgressMatchesDesktop(t *testing.T) {
 		}
 	}
 }
+
+// The server update restarts never gets the variable from a detached start,
+// which copies the environment, and a pane never does.
+func TestUpdateProgressEnvNotInherited(t *testing.T) {
+	t.Setenv(updateProgressEnv, "1")
+	left := func(env []string) bool {
+		for _, kv := range env {
+			if strings.HasPrefix(kv, updateProgressEnv+"=") {
+				return true
+			}
+		}
+		return false
+	}
+	if env := environ(nil); !left(env) || left(withoutTermoteEnv(env)) || left(terminalEnv()) {
+		t.Fatal("reached a detached server or a pane")
+	}
+}

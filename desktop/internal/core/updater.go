@@ -86,8 +86,8 @@ var spawnOpen = os.Open
 // app's, so quitting the app would end the run with SIGPIPE (or EPIPE) at
 // its next write, which may be just before update's rollback. The file is
 // read as it grows into out, and removed once the run ended; a run that
-// outlives the app keeps writing to it. Its environment asks update for its
-// progress (askProgress).
+// outlives the app keeps writing to it. The environment of
+// `termote update` asks for its progress (askProgress).
 func SpawnCommand(argv []string, out io.Writer) (func() error, error) {
 	return spawnWith(argv, askProgress(argv, os.Environ()), nil, out)
 }

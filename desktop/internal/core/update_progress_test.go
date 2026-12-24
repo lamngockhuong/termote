@@ -50,7 +50,7 @@ func TestAskProgress(t *testing.T) {
 	base := make([]string, 1, 4)
 	base[0] = "A=1"
 	t.Setenv("WSLENV", "")
-	for _, argv := range [][]string{nil, {"/x/termote", "update"}, {`C:/x/termote.exe`, "update"}} {
+	for _, argv := range [][]string{{"/x/termote", "update"}, {`C:/x/termote.exe`, "update"}} {
 		if got := askProgress(argv, base); !slices.Equal(got, []string{"A=1", "TERMOTE_UPDATE_PROGRESS=1"}) {
 			t.Fatalf("%q: %q", argv, got)
 		}
@@ -62,6 +62,15 @@ func TestAskProgress(t *testing.T) {
 	t.Setenv("WSLENV", "GOPATH/p:X")
 	if got := askProgress(wsl, base); got[len(got)-1] != "WSLENV=GOPATH/p:X:TERMOTE_UPDATE_PROGRESS/u" {
 		t.Fatalf("kept WSLENV: %q", got)
+	}
+	// The Updater's other commands are asked nothing, on this computer or
+	// inside WSL
+	brew := [][]string{nil, {"/p/bin/brew", "upgrade", "termote"}, {"/p/bin/termote", "restart"}}
+	inWSL, _ := HomebrewSteps(Target{Distro: "Ubuntu"})
+	for _, argv := range append(brew, inWSL...) {
+		if got := askProgress(argv, base); !slices.Equal(got, base) {
+			t.Fatalf("%q: %q", argv, got)
+		}
 	}
 	if spare := base[:2]; spare[1] != "" {
 		t.Fatal("wrote into the caller's environment")

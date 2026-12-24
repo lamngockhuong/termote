@@ -903,7 +903,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   the run by SIGPIPE; a check in flight when the run ends is not kept. The page shows the run's last
   200 lines, escape sequences and control characters removed, HTML-escaped, only for a run the app started. The
   app asks that run for its download's progress (`update_progress.go`): `TERMOTE_UPDATE_PROGRESS=1` in its
-  environment, never a flag (an older `update` would refuse it), and through `wsl.exe` by naming that one
+  environment (`termote update` alone: brew's upgrade and `termote restart` get none), never a flag (an older `update` would refuse it), and through `wsl.exe` by naming that one
   variable, and nothing else of the app's, in `WSLENV` after what the user's own names. What the target writes
   is not trusted: a line starting with `::termote-progress::` never shows in the output, whole or partly
   written, and only two whole numbers of at most 10 digits are read from it, the size over 0 and at most 1 GiB,
