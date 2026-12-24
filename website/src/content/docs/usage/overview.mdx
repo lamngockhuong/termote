@@ -103,8 +103,10 @@ its jobs and questions, until you clear the chip above them
 ([Which pane orchestrates](/usage/orchestrator/#which-pane-orchestrates)).
 Above the columns, a filter shows the jobs of one workspace (or of none), and **Group by workspace**
 splits each column by workspace; this browser remembers both. Beside it, **Find a job** keeps the
-jobs of that workspace whose title or id holds the text typed (Esc clears it); while it has text,
-the finished jobs it matches show too, and nothing of it is remembered. **Finished** unfolds the
+jobs of that workspace that hold every word typed, any case and with or without accents: in the title,
+id, prompt, note, workspace, branch, pane, agent, issue or pull request number (`#123`). A view-only
+device does not receive the prompt, note, agent or issue, so it does not search them. Esc clears it;
+while it has text, the finished jobs it matches show too, and nothing of it is remembered. **Finished** unfolds the
 finished jobs as a table: job, state, worktree, changes and when it last changed.
 
 **Columns / Graph**, beside the filter, shows the open jobs as a graph of what waits on what instead;

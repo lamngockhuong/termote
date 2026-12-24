@@ -54,10 +54,13 @@ export default {
   // The search beside it (job-search-field.tsx), and what shows when no
   // open job matches; query is the text typed
   'jobs.search.label': 'Find a job',
-  'jobs.search.placeholder': 'Find a job by title or id…',
+  'jobs.search.placeholder': 'Find a job by title, prompt, branch…',
   'jobs.search.none': 'No open job matches “{query}”',
   'jobs.search.noneHint':
-    'The search looks at the titles and ids of the jobs shown',
+    'The search looks at the title, id, prompt, note, workspace, branch, pane, agent, issue and pull requests of the jobs shown',
+  // On a view-only device, which is sent no prompt, note, agent or issue
+  'jobs.search.noneHintBrief':
+    'The search looks at the title, id, workspace, branch, pane and pull requests of the jobs shown',
   'jobs.search.finishedHint_one': 'One finished job matches, in the list below',
   'jobs.search.finishedHint_other':
     '{count} finished jobs match, in the list below',

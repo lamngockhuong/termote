@@ -11,6 +11,7 @@ import { useIsMobile } from '../hooks/use-media-query'
 import type { Job, JobState } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import { Trans } from '../i18n/trans'
+import type { SessionGroup } from '../types/session'
 import {
   type JobGraphBlock,
   type JobGraphEdge,
@@ -36,8 +37,9 @@ interface Props {
   // The Plan's workspace filter, as effectiveFilter gives it
   filter: string
   hidden: ReadonlySet<string>
-  // The Plan's search
+  // The Plan's search, and the workspaces it finds jobs by the name of
   search?: string
+  groups?: readonly SessionGroup[]
   // The job whose details are open
   selectedId?: string
   // Opens a job's details, as its card does; absent on a view-only device
@@ -368,6 +370,7 @@ export function JobGraph({
   filter,
   hidden,
   search,
+  groups,
   selectedId,
   onSelect,
   onApproveChain,
@@ -376,8 +379,8 @@ export function JobGraph({
   const { t } = useT()
   const mobile = useIsMobile()
   const graph = useMemo(
-    () => layoutJobGraph(jobs, { filter, hidden, search }),
-    [jobs, filter, hidden, search],
+    () => layoutJobGraph(jobs, { filter, hidden, search, groups }),
+    [jobs, filter, hidden, search, groups],
   )
   const nameOf = (block: JobGraphBlock, id: string) => {
     const job = (block.nodes.get(id) as JobGraphNode).job

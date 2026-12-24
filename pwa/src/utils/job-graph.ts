@@ -1,6 +1,7 @@
-import { searchJobs } from '../components/job-search-field'
 import { filterJobs } from '../components/job-workspace-filter'
 import type { Job } from '../hooks/use-mux-api'
+import type { SessionGroup } from '../types/session'
+import { searchJobs } from './job-search'
 import { jobFinished, jobWorkspace } from './jobs'
 
 // The Plan's dependency graph: which jobs wait on which (a job's after), laid
@@ -60,8 +61,10 @@ interface Options {
   filter: string
   // The workspaces hidden on this browser
   hidden: ReadonlySet<string>
-  // The Plan's search: only the jobs whose title or id holds it are shown
+  // The Plan's search: only the jobs that hold its words are shown,
+  // their workspace's name (from groups) among what it looks at
   search?: string
+  groups?: readonly SessionGroup[]
 }
 
 function priorityRank(job: Job): number {
@@ -92,12 +95,12 @@ function edgeKind(from: Job): JobGraphEdge['kind'] {
 
 export function layoutJobGraph(
   jobs: readonly Job[],
-  { filter, hidden, search = '' }: Options,
+  { filter, hidden, search = '', groups }: Options,
 ): JobGraph {
   const byId = new Map(jobs.map((j) => [j.id, j]))
   const isHidden = (j: Job) => hidden.has(jobWorkspace(j))
   const shown = new Set(
-    searchJobs(filterJobs(jobs, filter), search).map((j) => j.id),
+    searchJobs(filterJobs(jobs, filter), search, groups).map((j) => j.id),
   )
   // The jobs the filter and the search show, never one of a hidden workspace
   const primary = (j: Job) => shown.has(j.id) && !isHidden(j)
