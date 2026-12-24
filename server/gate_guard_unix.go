@@ -402,6 +402,8 @@ func guardCommand(in io.Reader, events io.Writer, low bool, path string, argv []
 	go reapChildren(held.pid, exited)
 	var ended chan int // exited, once the gate was told that the command began
 	self := gateProc{pid: os.Getpid()}
+	// Leading a group of its own it guards a check, of which nothing goes on.
+	leads := syscall.Getpgrp() == self.pid
 	// What a pause stopped is kept until it goes on, and asked for again while
 	// it cannot be looked up. lost is the signal to repeat.
 	var stopped []gateProc
@@ -442,6 +444,9 @@ func guardCommand(in io.Reader, events io.Writer, low bool, path string, argv []
 				time.Sleep(guardRetry)
 				resume(0)
 			}
+			if leads {
+				endOwnGroup(setupKillWait)
+			}
 			fmt.Fprintf(events, "exit %d\n", code)
 			return 0
 		case <-retry:
@@ -450,6 +455,9 @@ func guardCommand(in io.Reader, events io.Writer, low bool, path string, argv []
 		case o, ok := <-orders:
 			if !ok {
 				endTree(self)
+				if leads {
+					endOwnGroup(0)
+				}
 				return 1
 			}
 			word, rest, _ := strings.Cut(o, " ")
@@ -656,6 +664,34 @@ func endTree(root gateProc) {
 			return
 		}
 		time.Sleep(wait)
+	}
+}
+
+// endOwnGroup ends the other processes of this one's group, which it leads:
+// SIGTERM, then SIGKILL to what is still there after wait. macOS gives an orphan
+// to another parent, so endTree does not find it. It gives up after a while.
+func endOwnGroup(wait time.Duration) {
+	self := os.Getpid()
+	sig, began := syscall.SIGTERM, time.Now()
+	for told := map[int]bool{}; time.Since(began) < wait+setupKillWait; time.Sleep(20 * time.Millisecond) {
+		if sig == syscall.SIGTERM && time.Since(began) >= wait {
+			sig = syscall.SIGKILL
+			clear(told)
+		}
+		procs := gateProcs()
+		left := len(procs) == 0 // the list could not be read
+		for _, p := range procs {
+			if g, err := syscall.Getpgid(p.pid); p.pid == self || p.state == 'Z' || err != nil || g != self {
+				continue
+			}
+			left = true
+			if !told[p.pid] {
+				told[p.pid], _ = p.signal(sig)
+			}
+		}
+		if !left {
+			return
+		}
 	}
 }
 

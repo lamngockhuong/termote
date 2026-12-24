@@ -200,6 +200,13 @@ func (j job) checking() bool { return j.Check != nil && j.Check.State == checkRu
 // checkWaits: j's check waits for its slot, none of its commands run yet.
 func (j job) checkWaits() bool { return j.checking() && j.Check.Waiting != nil }
 
+// finishing: a finish took the place of j's check, which waited
+// (finishUnchecked), and is not over.
+func (j job) finishing() bool { return j.checkWaits() && j.Check.RunID == "" }
+
+// unwait ends the wait of c with nothing run; its turn stays judged.
+func (c *jobCheck) unwait() { c.State, c.RunID, c.PID, c.ProcStart, c.Waiting = "", "", 0, "", nil }
+
 // judgeAgain has the turn of cur's check judged again, nothing spent.
 func judgeAgain(cur *job) { cur.Check.State, cur.Check.TurnTS = "", "" }
 
@@ -219,6 +226,9 @@ type jobChecks struct {
 	// job, run: the check this process starts or runs now, one at a time;
 	// last: the job that had it last.
 	job, run, last string
+	// finish: the jobs a finish of this process ends the wait of, and how many
+	// try to.
+	finish map[string]int
 }
 
 type checkRest struct {
@@ -308,10 +318,28 @@ func (c *jobChecks) inTurn(list []job) []job {
 	return slices.Concat(list[i:], list[:i])
 }
 
+// runs reports whether this process holds run of job id, "" being a finish.
 func (c *jobChecks) runs(id, run string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.job == id && c.run == run
+	return c.job == id && c.run == run || run == "" && c.finish[id] > 0
+}
+
+// finishes keeps job id for a finish until over is called.
+func (c *jobChecks) finishes(id string) (over func()) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.finish == nil {
+		c.finish = map[string]int{}
+	}
+	c.finish[id]++
+	return func() {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if c.finish[id]--; c.finish[id] == 0 {
+			delete(c.finish, id)
+		}
+	}
 }
 
 // transcriptMark is the mark on the last line of the agent's newest message
@@ -501,6 +529,20 @@ func (a *agentAPI) settleLostChecks(ctx context.Context) {
 	list, _ := a.jobs.jobs()
 	for _, j := range list {
 		if checkWatched(j) && j.checking() && !a.dispatch.checks.runs(j.ID, j.Check.RunID) && !otherServerRuns(*j.Check) {
+			if j.finishing() {
+				// How far that finish came nobody knows: the user's.
+				a.updateCheck(j.ID, func(cur *job) error {
+					if !cur.finishing() {
+						return errNoChange
+					}
+					cur.Check.unwait()
+					a.jobs.addEvent(cur, "check", "did not run: the server stopped while the job was being finished")
+					cur.State = "review"
+					a.jobs.addEvent(cur, "state", "review")
+					return nil
+				})
+				continue
+			}
 			if j.checkWaits() {
 				// Nothing ran, so nothing is lost.
 				a.settleRun(j.ID, j.Check.RunID, judgeAgain)
@@ -1015,6 +1057,9 @@ func (a *agentAPI) beginCheck(ctx context.Context, j job, begin func() bool) err
 		if !ok || !a.dispatchApproved(now) {
 			return errDispatchUnapproved
 		}
+		if f, ok := a.jobs.file(); !ok || len(jobOpenAsks(f.Asks, j.ID)) > 0 || askPending(f.Asks, j.ID) {
+			return errCheckUnwaited // the user's turn, as in checkJob
+		}
 		if head, err := a.treeHead(ctx, t.Dir); err != nil {
 			return err
 		} else if head != c.Head {
@@ -1268,7 +1313,7 @@ func (j *job) dropCheck(before job, cli bool) string {
 	if j.checking() {
 		run = old.RunID
 	}
-	if jobFinished(j.State) && run == "" && sameAgent && j.Prompt == before.Prompt {
+	if jobFinished(j.State) && !j.checking() && sameAgent && j.Prompt == before.Prompt {
 		return ""
 	}
 	j.Check = nil

@@ -218,6 +218,8 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	switch {
 	case j.State != "review" && !jobFinished(j.State) && !j.checkWaits():
 		return nil, false, errFinishJobActive
+	case j.finishing():
+		return nil, false, errJobChecking // another finish is at it
 	}
 	plan, err := a.finishCheck(ctx, j, in)
 	if err != nil {
@@ -241,6 +243,9 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 			if err := a.finishAgentAtRest(ctx, j, plan); err != nil {
 				return nil, false, err
 			}
+		}
+		if a.dispatch != nil {
+			defer a.dispatch.checks.finishes(id)()
 		}
 		if j, err = a.finishUnchecked(checked); err != nil {
 			return nil, false, err
@@ -326,16 +331,17 @@ func (a *agentAPI) finishServerMade(j job, by string) error {
 }
 
 // finishUnchecked ends the check of j that waits for its slot, for a finish:
-// errJobChecking when its commands began just before. The turn stays judged,
-// so no other check starts while the finish goes on.
+// errJobChecking when its commands began just before. The check stays as one
+// that waits, without a run (finishing), so meanwhile nothing judges the job or
+// resumes its agent, and a server started after this one stopped finds it.
 func (a *agentAPI) finishUnchecked(j job) (job, error) {
 	run := j.Check.RunID
 	saved, err := a.jobs.update(j.ID, "", func(cur *job) error {
-		if !cur.checkWaits() || cur.Check.RunID != run {
+		if !cur.checkWaits() || cur.finishing() || cur.Check.RunID != run {
 			return errJobChecking
 		}
-		c := cur.Check
-		c.State, c.RunID, c.PID, c.ProcStart, c.Waiting = "", "", 0, "", nil
+		self := askSelfClaim()
+		cur.Check.RunID, cur.Check.PID, cur.Check.ProcStart = "", self.PID, self.ProcStart
 		a.jobs.addEvent(cur, "check", "did not run: the job is being finished")
 		return nil
 	})
@@ -352,15 +358,18 @@ func (a *agentAPI) finishUnchecked(j job) (job, error) {
 // it any more: the job goes to review, to the user.
 func (a *agentAPI) finishLeft(j job, touched bool) {
 	if _, err := a.jobs.update(j.ID, "", func(cur *job) error {
-		if cur.checking() || cur.Check == nil || cur.Check.TurnTS != j.Check.TurnTS || !sameFinishJob(*cur, j) {
+		if !cur.finishing() {
 			return errNoChange
 		}
-		if !touched {
+		cur.Check.unwait()
+		switch {
+		case !sameFinishJob(*cur, j):
+		case touched:
+			cur.State = "review"
+			a.jobs.addEvent(cur, "state", "review")
+		default:
 			judgeAgain(cur)
-			return nil
 		}
-		cur.State = "review"
-		a.jobs.addEvent(cur, "state", "review")
 		return nil
 	}); err != nil && !errors.Is(err, errNoChange) && !errors.Is(err, errJobNotFound) {
 		log.Printf("job finish: %s: %v", j.ID, err)
@@ -867,6 +876,9 @@ func (a *agentAPI) finishLedger(id, was, text, by string) (job, bool) {
 	saved, err := a.jobs.update(id, "", func(j *job) error {
 		ended = nil
 		if j.State == "review" || j.State == "active" && was == j.State {
+			if j.finishing() {
+				j.Check.unwait()
+			}
 			j.State = "done"
 			a.jobs.addEvent(j, "state", "done")
 			ended = revokeGrants(j, a.jobs.now())

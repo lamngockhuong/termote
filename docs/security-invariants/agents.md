@@ -2245,16 +2245,21 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       (`Lost` stays), and a check found waiting after a restart is judged again. A finish and a setup run again end
       a waiting check (`finishUnchecked`, `stopWaiting`), each only while no command has begun, else they are refused
       as before. A finish ends the wait only after its own checks passed, and one refused later has the turn judged
-      again (`finishLeft`), unless something closed or the teardown ran: then the job goes to review.
+      again (`finishLeft`), unless something closed or the teardown ran: then the job goes to review. Until the finish
+      is over the check stays recorded as waiting, without a run (`finishing`): no round judges the job, resumes its agent
+      or starts a check in a worktree being taken apart, a second finish is refused, and a server that finds the record
+      after another stopped gives the job to the user (`settleLostChecks`). A question open or on its way to the agent
+      when the slot comes keeps the commands from beginning.
     - _Accepted gaps._ The commands run what the agent wrote, tests included, with the user's rights,
       nobody watching and none of the agent's sandbox, permission mode or deny rules: for a run in a mode
       that holds the agent back, the check is a way around it, which the card says. The agent can weaken a
       test to pass, and a file git ignores (`.git/info/exclude` too) may make a pass that its commit alone
       would not. A server killed outright ends the commands of its check: on Linux and
-      macOS each runs under the gate's guard (`runGuardedCommand`), which holds the slot until they are gone, and the
+      macOS each runs under the gate's guard (`runGuardedCommand`), which holds the slot until they are gone, what the
+      command left in the background too (`endOwnGroup`: the guard leads their process group), and the
       next check in that worktree waits for that (`checkSlot.runsIn`: worktrees compared by their real paths, a record that cannot be read waited for 10 s); on Windows the kill-on-close job ends them. Only where the guard could not start,
       or slots cannot be used, may they go on beside the next run. A command that moves a
-      process into a session of its own (`setsid`) escapes the stop and the timeout.
+      process into a session of its own (`setsid`) may escape the stop, the timeout and, on macOS, the guard.
     - Audits `job_check_started`, `job_check_done` (state, code, run, head, round), `job_check_nudged`,
       `job_check_nudge_failed`, `job_check_stalled`, `job_run_unapproved` (`TestJobCheck*`).
   - **Accepted gaps.** An approved agent runs with the user's rights, so its mode is what the user

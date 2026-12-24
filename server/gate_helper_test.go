@@ -139,7 +139,11 @@ func gateDo(what string, args []string) {
 		}
 		s.begun()
 		tree := "'" + self + "' do tree '" + args[0] + "' 3"
-		_, _ = s.run(context.Background(), args[0], s.environ(os.Environ()), shellLines(tree, "& "+tree), os.Stderr)
+		line := shellLines(tree, "& "+tree)
+		if len(args) > 1 {
+			line = args[1]
+		}
+		_, _ = s.run(context.Background(), args[0], s.environ(os.Environ()), line, os.Stderr)
 	case "daemon": // <dir>: leaves a counting process behind
 		c := exec.Command(self, "do", "tree", args[0], "1")
 		_ = c.Start()

@@ -712,6 +712,7 @@ func waitingFinish(t *testing.T, worktree bool) *finishTest {
 		t.Fatal(err)
 	}
 	ft.agent.setup = &worktreeSetup{store: store, runs: runs}
+	ft.agent.dispatch = newDispatcher(t.TempDir())
 	dir := t.TempDir()
 	if worktree {
 		dir = ft.repo.wt
@@ -817,9 +818,20 @@ func TestJobFinishWaitingRefused(t *testing.T) {
 	if j := ft.job(); j.State != "active" || j.Check.TurnTS != "x" {
 		t.Errorf("job %s, check %+v", j.State, j.Check)
 	}
-	// The commands began since the job was read.
+	// Beside another finish.
+	ft.refused("two finishes", map[string]any{"close": true}, http.StatusConflict, errFinishJobActive.code)
 	ft = waitingFinish(t, false)
 	before := ft.job()
+	if _, err := ft.agent.finishUnchecked(before); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ft.agent.finishUnchecked(before); err != errJobChecking {
+		t.Errorf("a second finish = %v", err)
+	}
+	ft.refused("a finish going on", map[string]any{"close": true}, http.StatusConflict, errJobChecking.code)
+	// The commands began since the job was read.
+	ft = waitingFinish(t, false)
+	before = ft.job()
 	ft.set(func(j *job) { j.Check.Waiting = nil })
 	if _, err := ft.agent.finishUnchecked(before); err != errJobChecking {
 		t.Errorf("finish of a check that began = %v", err)
@@ -850,7 +862,7 @@ func TestJobFinishAsTheCheckBegins(t *testing.T) {
 // The ledger cannot be written: said in the log, the job left as it is.
 func TestJobFinishLeftUnsaved(t *testing.T) {
 	ft := waitingFinish(t, false)
-	ft.set(func(j *job) { j.Check.State = "" })
+	ft.set(func(j *job) { j.Check.RunID = "" })
 	logs := captureLogs(t)
 	jobsFile := filepath.Join(ft.dir, "jobs.json")
 	if err := os.Remove(jobsFile); err != nil {
@@ -1013,5 +1025,60 @@ func TestCheckSlotNestedUnsaved(t *testing.T) {
 			t.Errorf("saved %t: %d, %v, %q", saved, code, err, out.String())
 		}
 		s.close()
+	}
+}
+
+// While a finish takes the place of a waiting check, nothing judges the job or
+// resumes its agent, gone by then; a server that stops meanwhile leaves the job
+// to the user.
+func TestJobFinishKeepsTheRoundsOff(t *testing.T) {
+	for _, ends := range []string{"stops", "changed"} {
+		ct := doneCheckTest(t, nil)
+		gated(t, ct).holdSlots()
+		ct.waits()
+		ck := &ct.agent.dispatch.checks
+		over, other := ck.finishes(ct.id), ck.finishes(ct.id)
+		if _, err := ct.agent.finishUnchecked(ct.job()); err != nil {
+			t.Fatal(err)
+		}
+		other() // refused, the first goes on
+		ct.settle()
+		ct.f.mu.Lock()
+		ct.f.snap.Groups = nil
+		ct.f.mu.Unlock()
+		ct.rounds(checkGoneRounds + 2)
+		if j := ct.want("active", checkRunning, ""); !j.finishing() || ck.isLost(ct.id) || ct.agent.checkResumes(j) {
+			t.Fatalf("%+v, lost %t", j.Check, ck.isLost(ct.id))
+		}
+		if ends == "changed" {
+			done := ct.job()
+			before := done.clone()
+			done.State = "done"
+			if run := done.dropCheck(before, true); run != "" || done.Check.State != "" {
+				t.Errorf("set done meanwhile: %+v", done.Check)
+			}
+			continue
+		}
+		over()
+		// Another finish of the job ended between the look and the write.
+		ct.round()
+		if j := ct.want("review", "", ""); j.Check.PID != 0 || j.Check.Waiting != nil || ct.ran() != 0 || !slices.Equal(ct.reviews, []string{ct.id}) {
+			t.Errorf("%+v, %d runs, reviews %v", j.Check, ct.ran(), ct.reviews)
+		}
+	}
+}
+
+// A question asked while the check waited is the user's turn: nothing runs
+// before its answer.
+func TestJobCheckAskedWhileItWaits(t *testing.T) {
+	ct := doneCheckTest(t, nil)
+	free := gated(t, ct).holdSlots()
+	ct.waits()
+	ct.addAsk(map[string]any{"text": "Which?", "job": ct.id})
+	free()
+	ct.settle()
+	ct.round()
+	if j := ct.want("active", "", ""); j.Check.Lost != 0 || ct.ran() != 0 {
+		t.Errorf("%+v, %d runs", j.Check, ct.ran())
 	}
 }

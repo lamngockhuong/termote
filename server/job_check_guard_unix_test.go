@@ -131,3 +131,53 @@ func TestCheckGroupSame(t *testing.T) {
 	}
 	<-done
 }
+
+// What the command left behind, and does not end when asked, ends before the
+// slot is free, also when the server is killed in between.
+func TestCheckSlotServerKilledAtTheEnd(t *testing.T) {
+	h := quickGate(t)
+	wt := t.TempDir()
+	left := `sh -c 'trap "" TERM; echo > "$0/tick-$$"; while :; do sleep 0.05; done' '` + wt + `' &
+while ! ls '` + wt + `'/tick-* >/dev/null 2>&1; do sleep 0.02; done; echo > '` + wt + `/ended'`
+	server := h.command("do", "check", wt, left)
+	if err := server.Start(); err != nil {
+		t.Fatal(err)
+	}
+	gateUntil(t, "the command ended", func() bool { return fileExists(filepath.Join(wt, "ended")) })
+	pids := tickers(wt)
+	defer func() {
+		for _, p := range pids {
+			testKill(p)
+		}
+	}()
+	if len(pids) != 1 || !testAlive(pids[0]) || h.slotsFree() {
+		t.Fatalf("left %v, slots free %t", pids, h.slotsFree())
+	}
+	_ = server.Process.Kill()
+	_ = server.Wait()
+	gateUntil(t, "the slot is free", func() bool {
+		alive := anyAlive(pids)
+		free := h.slotsFree()
+		if free && alive {
+			t.Fatal("the slot is free beside what the command left")
+		}
+		return free
+	})
+}
+
+// The end of a check's own group: a list that never can be read, and nobody left.
+func TestEndOwnGroup(t *testing.T) {
+	defer func(was time.Duration) { gateProcs, setupKillWait = listProcs, was }(setupKillWait)
+	setupKillWait = 100 * time.Millisecond
+	gateProcs = func() []gateProc { return nil }
+	began := time.Now()
+	endOwnGroup(0)
+	if time.Since(began) < setupKillWait {
+		t.Error("it did not look again")
+	}
+	gateProcs = func() []gateProc { return []gateProc{{pid: 1 << 30, start: 1}} }
+	endOwnGroup(time.Minute)
+	if time.Since(began) > 30*time.Second {
+		t.Error("it waited for nobody")
+	}
+}
