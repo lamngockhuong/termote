@@ -76,6 +76,42 @@ func TestAgentsMenuOverBox(t *testing.T) {
 	}
 }
 
+// A wait on a pane reads the screen before it reports a dialog: a menu the
+// user has just closed in the terminal is none, while one of the agent's own
+// status is, even with no card on the screen.
+func TestAgentsWaitMenuClosed(t *testing.T) {
+	for name, own := range map[string]bool{"a menu closed": false, "a dialog with no card": true} {
+		t.Run(name, func(t *testing.T) {
+			shortWait(t)
+			tc, f := agentsTest(t, lines(0, 1))
+			port, _ := tc.agentsPort()
+			f.setStatus("%2", "idle")
+			tc.dispatch("agents", []string{"list"})
+			m, _ := tc.activityLatest(port)
+			if own {
+				f.setStatus("%2", "blocked")
+			} else {
+				f.setScreen(fixtureScreen(t, "2.1.352-menu-above-box-draft"))
+				settle()
+			}
+			// The menu once open is kept for longer than the test takes.
+			for deadline := time.Now().Add(2 * menuCheckKeep); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+				tc.dispatch("agents", []string{"list"})
+				if now, _ := tc.activityLatest(port); now > m {
+					break
+				}
+			}
+			f.setScreen(fixtureScreen(t, "2.1.352-draft-statusline"))
+			settle()
+			tc.stdout.Reset()
+			err := tc.dispatch("agents", []string{"wait", "%2@" + strconv.FormatUint(m, 10), "--timeout", "2s"})
+			if dialog := exitCode(err) == agentsExitDialog; dialog != own {
+				t.Errorf("wait: exit %d %s", exitCode(err), tc.stdout)
+			}
+		})
+	}
+}
+
 // wait --job (and so wait --mine, which reads the same jobs) reports a job
 // whose Claude Code shows a menu over its box as waiting on a dialog: the
 // server's own status says blocked, though Claude Code's says idle.

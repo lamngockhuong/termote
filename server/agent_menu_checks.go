@@ -111,6 +111,12 @@ func (c *menuChecks) keepOnly(gen uint64, has map[string]bool) {
 			c.dropLocked(id)
 		}
 	}
+	// Read after its pane was dropped, by a check then under way
+	for id := range c.screens {
+		if _, known := c.states[id]; !known && !has[id] {
+			delete(c.screens, id)
+		}
+	}
 }
 
 // dropLocked drops the checks of paneID and its last screen's hash. A check

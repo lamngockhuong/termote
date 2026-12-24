@@ -292,6 +292,24 @@ func TestMenuCheckOlderSnapshot(t *testing.T) {
 	}
 }
 
+// A read that ends after its pane closed (a check under way, a job's status)
+// leaves nothing behind, though no snapshot has the pane any more.
+func TestMenuCheckReadAfterClose(t *testing.T) {
+	c := newMenuChecks()
+	c.enter(1, menuKey("0", "idle", "a", ""), func() {})
+	c.enter(3, menuKey("1", "idle", "b", ""), func() {})
+	c.read("1", "")
+	c.keepOnly(2, nil)
+	c.read("0", "")
+	c.keepOnly(2, nil)
+	if _, ok := c.screens["0"]; ok {
+		t.Error("the closed pane's screen is still held")
+	}
+	if _, ok := c.screens["1"]; !ok {
+		t.Error("the screen of a pane a newer read found was dropped")
+	}
+}
+
 // The snapshot's own session spares the lookup: only a capture needs it.
 func TestMenuCheckLooksUpForCaptureOnly(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

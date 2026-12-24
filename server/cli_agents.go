@@ -1163,6 +1163,10 @@ func (c *cli) agentsWait(args []string) error {
 			}
 			from = max(from, page.Latest)
 			if ends := waitVerdict(events, keys, marks, s); len(ends) > 0 {
+				if now, closed := c.dialogClosed(port, s, ends); closed {
+					s = now
+					continue
+				}
 				c.screenDialogEnds(port, s, ends)
 				w.jobs = c.paneJobIDs(port)
 				return c.waitEnded(port, s, w, ends, nil, marks, page.Latest)
@@ -1235,6 +1239,33 @@ func (c *cli) screenDialogEnds(port int, s Snapshot, ends map[string]waitEnd) {
 			ends[key] = waitDialog
 		}
 	}
+}
+
+// dialogClosed: a pane s shows blocked, for which ends reports a dialog, has
+// none any more; now is the snapshot that says so. The server keeps for a
+// few seconds that a Claude Code shows a menu (menuCheckKeep), which the user
+// may have closed in the terminal: reading its screen corrects that. A
+// dialog the screen shows no card of stays blocked in now too.
+func (c *cli) dialogClosed(port int, s Snapshot, ends map[string]waitEnd) (now Snapshot, closed bool) {
+	var none []string
+	for key, end := range ends {
+		p, ok := findPaneByKey(s, key)
+		if end != waitDialog || !ok || p.pane.Agent.Name != "claude" {
+			continue
+		}
+		var pr promptResponse
+		if err := c.agentsGet(port, panePath(p.pane.ID, "/agent/prompt"), &pr); err == nil && pr.Prompt == nil {
+			none = append(none, key)
+		}
+	}
+	if len(none) == 0 {
+		return s, false
+	}
+	now, err := c.agentsSnapshot(port)
+	return now, err == nil && slices.ContainsFunc(none, func(key string) bool {
+		p, ok := findPaneByKey(now, key)
+		return !ok || p.status() != "blocked"
+	})
 }
 
 // waitBackgroundOnly finds the panes among keys whose Claude Code started

@@ -60,7 +60,8 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   dialog's card**, which read the screen themselves (`handlePrompt`, `answer`, `noDialog`, `openDialog`;
   `TestMenuCheckNeverDecidesAWrite`, `TestMenuCheckAgainAfterAnswer`). A job's status (`jobLiveRead`, what
   `wait --job` ends on) and an automatic send (`askerAtRest`) read the screen too (`menuNow`), so neither goes by
-  a menu that closed or misses one that opened, and a kept check that says otherwise is dropped; when
+  a menu that closed or misses one that opened, and a kept check that says otherwise is dropped, as
+  `handlePrompt` does, which `agents wait` asks before it reports a dialog (`dialogClosed`); when
   that screen cannot be read, a menu the snapshot tells of leaves the job `unknown` and the agent busy.
   That status reaches every reader of the
   snapshot (sidebar, push alerts, `wait`, job lives). Answering it (`leftDialog`) leaves the pane idle,

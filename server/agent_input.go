@@ -1340,6 +1340,8 @@ func (a *agentAPI) handlePrompt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sc := withWriting(r, readAgentScreen(s.Agent, screen), s.Agent == "claude" && s.Status == "working")
+	// A snapshot read after this one goes by this screen, not by an older check.
+	a.menus.correct(paneID, sc.prompt != nil && sc.prompt.menu)
 	// A question held for Claude Code's hook: its card comes from the
 	// request's JSON, unless the screen shows another dialog (a tool's
 	// permission, the folder's trust) the card would hide. A question just
