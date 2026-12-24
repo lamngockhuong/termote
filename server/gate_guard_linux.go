@@ -11,9 +11,18 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// becomeSubreaper makes an orphan below this process its child, instead of
-// init's, so the guard still finds it.
-func becomeSubreaper() { _ = unix.Prctl(unix.PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) }
+// adoptOrphans makes an orphan below this process its child, instead of
+// init's, so it is still found.
+func adoptOrphans(on bool) {
+	var v uintptr
+	if on {
+		v = 1
+	}
+	_ = unix.Prctl(unix.PR_SET_CHILD_SUBREAPER, v, 0, 0, 0)
+}
+
+// orphanParent is the parent of an orphan below a process that adopts them.
+func orphanParent() int { return os.Getpid() }
 
 const (
 	gateNice = 10
@@ -44,8 +53,8 @@ func startAtPriority(low bool, path string, argv []string) (pid int, err error) 
 	return pid, err
 }
 
-// gateProcs lists every process this one can see.
-func gateProcs() []gateProc {
+// listProcs lists every process this one can see.
+func listProcs() []gateProc {
 	dirs, _ := os.ReadDir("/proc")
 	out := make([]gateProc, 0, len(dirs))
 	for _, d := range dirs {

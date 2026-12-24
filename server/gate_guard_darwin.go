@@ -7,10 +7,12 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// becomeSubreaper does nothing: macOS hands every orphan to launchd. endTree
+// adoptOrphans does nothing: macOS hands every orphan to launchd. endTree
 // stops the whole tree before it kills any of it, so no process loses its
 // parent while it is looked for; one that lost it before is not found.
-func becomeSubreaper() {}
+func adoptOrphans(bool) {}
+
+func orphanParent() int { return 1 }
 
 // taskpolicy runs a program with background CPU and disk priority.
 const taskpolicy = "/usr/sbin/taskpolicy"
@@ -29,9 +31,9 @@ const (
 	darwinZombie  = 5
 )
 
-// gateProcs lists every process. It runs no program: `ps` may take long on a
+// listProcs lists every process. It runs no program: `ps` may take long on a
 // machine as busy as this one can be.
-func gateProcs() []gateProc {
+func listProcs() []gateProc {
 	list, err := unix.SysctlKinfoProcSlice("kern.proc.all")
 	if err != nil {
 		return nil

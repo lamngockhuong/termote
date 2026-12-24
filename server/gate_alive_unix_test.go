@@ -23,3 +23,6 @@ func testHasChild(int) bool { return false }
 
 // testPriority is only asked for on Windows.
 func testPriority() string { return "" }
+
+// shutProcess is only asked for on Windows.
+func shutProcess() error { return nil }

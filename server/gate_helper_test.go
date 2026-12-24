@@ -41,6 +41,7 @@ func helperGate() {
 	if state := os.Getenv("GATE_TEST_UNSAVED"); state != "" {
 		gateRename = failSaving(state)
 	}
+	testGuardHooks()
 	newGateSampler = func() gateSampler { return testSampler(os.Getenv(gateTestReading)) }
 	os.Exit(runCLI(args))
 }
@@ -116,6 +117,14 @@ func gateDo(what string, args []string) {
 		if n > 1 {
 			c := exec.Command(self, "do", "tree", args[0], strconv.Itoa(n-1))
 			_ = c.Start()
+		}
+		gateTick(filepath.Join(args[0], "tick-"+strconv.Itoa(os.Getpid())))
+	case "shut": // <dir>: counts beside a child, which nobody may suspend
+		if len(args) == 1 {
+			c := exec.Command(self, "do", "shut", args[0], "child")
+			_ = c.Start()
+		} else if shutProcess() != nil {
+			os.Exit(9)
 		}
 		gateTick(filepath.Join(args[0], "tick-"+strconv.Itoa(os.Getpid())))
 	case "daemon": // <dir>: leaves a counting process behind

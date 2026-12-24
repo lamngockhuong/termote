@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -170,8 +171,15 @@ func inGateJob(p, job windows.Handle) bool {
 	return ok != 0 && in != 0
 }
 
+// How often pause looks at the job, and how often in a row a process may
+// refuse: one that is just ending does so for a moment.
+const (
+	jobLooks    = 100
+	jobRefusals = 20
+)
+
 // pause suspends every process in the job, looking again until a look finds no
-// new one.
+// new one. When one cannot be suspended the others go on, and it fails.
 func (c *jobChild) pause() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -182,21 +190,23 @@ func (c *jobChild) pause() error {
 		return nil
 	}
 	seen := map[uint32]bool{uint32(os.Getpid()): true} // the gate itself goes on
-	for range 100 {
+	refused := 0
+	for look := 0; ; look++ {
 		pids, err := jobProcesses(c.job)
 		if err != nil {
 			c.resumeLocked()
 			return err
 		}
-		fresh := false
+		fresh, refusal := false, false
 		for _, pid := range pids {
 			if seen[pid] {
 				continue
 			}
-			seen[pid], fresh = true, true
+			fresh = true
 			p, err := windows.OpenProcess(windows.PROCESS_SUSPEND_RESUME|windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
 			if err != nil {
-				continue // it has just ended
+				refusal = true
+				continue
 			}
 			if !inGateJob(p, c.job) {
 				windows.CloseHandle(p) // its PID already belongs to another
@@ -204,12 +214,24 @@ func (c *jobChild) pause() error {
 			}
 			if err := ntProcess(procNtSuspendProcess, p); err != nil {
 				windows.CloseHandle(p)
+				refusal = true
 				continue
 			}
+			seen[pid] = true
 			c.paused = append(c.paused, p)
 		}
 		if !fresh {
 			break
+		}
+		if refusal {
+			refused++
+			time.Sleep(10 * time.Millisecond)
+		} else {
+			refused = 0
+		}
+		if refused >= jobRefusals || look >= jobLooks {
+			c.resumeLocked()
+			return errors.New("one of its processes cannot be suspended")
 		}
 	}
 	if len(c.paused) == 0 {

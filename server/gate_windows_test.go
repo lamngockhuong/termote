@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"golang.org/x/sys/windows"
 )
 
 // testShim is a batch file that runs this binary, as npm's do.
@@ -176,4 +179,72 @@ func TestGateWindowsDisks(t *testing.T) {
 	if !gateOwnFile(dir) || gateOwnFile(filepath.Join(dir, "gone")) || gateOwnFile(os.Getenv("SystemRoot")) {
 		t.Error("whose file it is")
 	}
+}
+
+// shutProcess denies everybody the right to suspend this process.
+func shutProcess() error {
+	sd, err := windows.SecurityDescriptorFromString("D:(D;;GA;;;WD)")
+	if err != nil {
+		return err
+	}
+	dacl, _, err := sd.DACL()
+	if err != nil {
+		return err
+	}
+	return windows.SetSecurityInfo(windows.CurrentProcess(), windows.SE_KERNEL_OBJECT, windows.DACL_SECURITY_INFORMATION, nil, nil, dacl, nil)
+}
+
+// A pause that cannot stop every process of the command stops none, and says
+// so.
+func TestGateProcessPauseRefused(t *testing.T) {
+	t.Parallel()
+	h := newGateHome(t)
+	h.reading(gateReading{})
+	h.vars = append(h.vars, "GATE_TEST_PAUSE=20ms")
+	work := t.TempDir()
+	cmd := h.gate([]string{"--pause-on-hold", "--low-priority=off"}, "shut", work)
+	said := &syncText{}
+	cmd.Stderr = said
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		testKill(cmd.Process.Pid)
+		_ = cmd.Wait()
+	}()
+	gateUntil(t, "both run", func() bool { return len(tickers(work)) == 2 })
+	may := 0
+	for _, pid := range tickers(work) {
+		if p, err := windows.OpenProcess(windows.PROCESS_SUSPEND_RESUME, false, uint32(pid)); err == nil {
+			windows.CloseHandle(p)
+			may++
+		}
+	}
+	if may == 2 {
+		t.Skip("this session may open any process")
+	}
+	h.reading(gateReading{Memory: ptr(99.0)})
+	gateUntil(t, "it says so", func() bool {
+		return strings.Contains(said.String(), "could not be paused: one of its processes cannot be suspended")
+	})
+	if strings.Contains(said.String(), "Paused") {
+		t.Errorf("said %q", said)
+	}
+	was := map[int]string{}
+	read := func(pid int) string {
+		b, _ := os.ReadFile(filepath.Join(work, "tick-"+strconv.Itoa(pid)))
+		return string(b)
+	}
+	for _, pid := range tickers(work) {
+		was[pid] = read(pid)
+	}
+	gateUntil(t, "both go on", func() bool {
+		n := 0
+		for pid, v := range was {
+			if now := read(pid); now != "" && now != v {
+				n++
+			}
+		}
+		return n == 2
+	})
 }

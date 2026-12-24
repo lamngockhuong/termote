@@ -23,3 +23,6 @@ func testPauseTree(t *testing.T, pids []int) {
 		windows.CloseHandle(p)
 	}
 }
+
+// testGuardHooks: Windows has no guard process.
+func testGuardHooks() {}

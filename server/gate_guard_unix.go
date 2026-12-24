@@ -4,6 +4,7 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -58,8 +59,8 @@ func inheritFiles(files []*os.File) (numbers string, closeAll func(), err error)
 // guardedChild is the gate's side.
 type guardedChild struct {
 	mu     sync.Mutex
-	orders *os.File      // nil once the guard has ended
-	paused chan struct{} // answers an order to pause
+	orders *os.File  // nil once the guard has ended
+	paused chan bool // answers an order to pause: whether it stopped
 	ended  chan gateExit
 }
 
@@ -90,6 +91,9 @@ func startGateChild(s gateSpec) (gateChild, error) {
 	cmd := exec.Command(s.exe, append([]string{"gate", "guard", files, priority, "--", s.path}, s.argv...)...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	cmd.Env = s.vars
+	// Until the guard has told the command's PID: see endLost.
+	adoptOrphans(true)
+	defer adoptOrphans(false)
 	err = cmd.Start()
 	closeFiles()
 	ordersOut.Close()
@@ -99,7 +103,7 @@ func startGateChild(s gateSpec) (gateChild, error) {
 		eventsOut.Close()
 		return nil, errGateGuard{err}
 	}
-	g := &guardedChild{orders: ordersIn, paused: make(chan struct{}, 1), ended: make(chan gateExit, 1)}
+	g := &guardedChild{orders: ordersIn, paused: make(chan bool, 1), ended: make(chan gateExit, 1)}
 	started := make(chan error, 1)
 	go g.follow(cmd, eventsOut, started)
 	g.order("run")
@@ -124,13 +128,20 @@ func (g *guardedChild) follow(cmd *exec.Cmd, events *os.File, started chan<- err
 			started <- nil
 		case "failed":
 			failed = syscall.Errno(n)
-		case "paused":
+		case "paused", "unpaused":
 			select {
-			case g.paused <- struct{}{}:
+			case g.paused <- word == "paused":
 			default:
 			}
 		case "exit":
 			end = &gateExit{code: n}
+		}
+	}
+	lost := func() {}
+	if pid == 0 && failed == nil {
+		// Asked while the guard is not collected yet, so it is still listed.
+		if since, ok := startOf(cmd.Process.Pid); ok {
+			lost = func() { endLost(since) }
 		}
 	}
 	_ = cmd.Wait()
@@ -142,6 +153,7 @@ func (g *guardedChild) follow(cmd *exec.Cmd, events *os.File, started chan<- err
 	case failed != nil:
 		started <- failed
 	case pid == 0:
+		lost()
 		started <- errors.New("the process that starts it ended early")
 	case end != nil:
 		g.ended <- *end
@@ -180,12 +192,14 @@ func (g *guardedChild) pause() error {
 	}
 	g.order("pause")
 	select {
-	case <-g.paused:
-		return nil
+	case stopped := <-g.paused:
+		if stopped {
+			return nil
+		}
 	case <-time.After(guardPauseWait):
 		g.order("resume")
-		return errors.New("the command did not stop")
 	}
+	return errors.New("the command did not stop")
 }
 
 func (g *guardedChild) resume()               { g.order("resume") }
@@ -215,9 +229,22 @@ func runGateGuard(args []string) int {
 	if sigs := notIgnored(append(gateSignals(), gateStopSignals()...)); len(sigs) > 0 {
 		signal.Notify(taken, sigs...)
 	}
-	becomeSubreaper()
+	adoptOrphans(true)
 	return guardCommand(os.NewFile(files[0], "orders"), os.NewFile(files[1], "events"), args[1] == "low", args[3], args[4:])
 }
+
+const (
+	// guardRetry is how long the guard waits to try again to let a paused
+	// command go on, guardRetries how often once the command has ended.
+	guardRetry   = 50 * time.Millisecond
+	guardRetries = 20
+)
+
+// Variables for tests.
+var (
+	gateProcs  = listProcs
+	guardStart = startAtPriority
+)
 
 // guardCommand starts the command once the gate says so and follows its orders
 // until the command ends, or the gate does.
@@ -232,7 +259,7 @@ func guardCommand(in io.Reader, events io.Writer, low bool, path string, argv []
 	if <-orders != "run" {
 		return 1 // the gate is already gone
 	}
-	pid, err := startAtPriority(low, path, argv)
+	pid, err := guardStart(low, path, argv)
 	if err != nil {
 		var errno syscall.Errno
 		errors.As(err, &errno)
@@ -242,29 +269,61 @@ func guardCommand(in io.Reader, events io.Writer, low bool, path string, argv []
 	fmt.Fprintf(events, "started %d\n", pid)
 	ended := make(chan int, 1)
 	go reapChildren(pid, ended)
+	// What a pause stopped is kept until it goes on: without a list of the
+	// processes that is tried again and again. lost is the signal to repeat.
 	var stopped []gateProc
+	var lost syscall.Signal
+	var retry <-chan time.Time
 	resume := func(again syscall.Signal) {
-		continueProcs(stopped, again)
-		stopped = nil
+		lost = cmp.Or(again, lost)
+		stopped, retry = continueProcs(stopped, lost), nil
+		if len(stopped) > 0 {
+			retry = time.After(guardRetry)
+		} else {
+			lost = 0
+		}
 	}
 	for {
 		select {
 		case code := <-ended:
 			resume(0) // what a command killed during a pause leaves goes on
+			for i := 0; i < guardRetries && len(stopped) > 0; i++ {
+				time.Sleep(guardRetry)
+				resume(0)
+			}
+			// Nobody is left to continue them later: better one that got the
+			// PID since, which this changes only if it is stopped too.
+			for _, p := range stopped {
+				_ = syscall.Kill(p.pid, syscall.SIGCONT)
+			}
 			fmt.Fprintf(events, "exit %d\n", code)
 			return 0
+		case <-retry:
+			resume(0)
 		case o, ok := <-orders:
 			if !ok {
-				endTree(os.Getpid())
+				if !endTree(os.Getpid()) {
+					// At least what a pause stopped must not stay so.
+					for _, p := range stopped {
+						_ = syscall.Kill(p.pid, syscall.SIGKILL)
+					}
+				}
 				return 1
 			}
 			word, rest, _ := strings.Cut(o, " ")
 			switch word {
 			case "pause":
+				// With some still to go on, all are stopped yet.
+				answer, whole := "paused", true
+				retry = nil
 				if len(stopped) == 0 {
-					stopped = freezeTree(os.Getpid(), false)
+					stopped, whole = freezeTree(os.Getpid(), false)
 				}
-				fmt.Fprintln(events, "paused")
+				if !whole {
+					answer = "unpaused"
+					resume(0)
+				}
+				fmt.Fprintln(events, answer)
 			case "resume":
 				resume(0)
 			case "interrupted":
@@ -335,24 +394,29 @@ const freezeWait = 2 * time.Second
 // freezeTree stops every process under root and returns the ones it stopped;
 // without all, one already stopped is left out, being somebody else's to
 // continue. It looks again until a look finds everything at rest, since a
-// process may fork just before it stops, and gives up after a while on one
-// that does not, as one waiting for a busy disk.
-func freezeTree(root int, all bool) []gateProc {
-	var stopped []gateProc
+// process may fork just before it stops, and gives up after a while. whole
+// says all of them are stopped. One the kernel holds for a disk ('D', Linux)
+// counts too once it was told to stop: it runs nothing more before it does, and
+// a busy disk, when there are such, is what a pause is for.
+func freezeTree(root int, all bool) (stopped []gateProc, whole bool) {
 	until := time.Now().Add(freezeWait)
-	seen := map[int]bool{}
+	seen, told := map[int]bool{}, map[int]bool{}
 	for range 100 {
-		rest := true
-		for _, p := range treeOf(gateProcs(), root) {
+		procs := gateProcs()
+		rest := len(procs) > 0 // an empty list could not be read
+		whole = rest
+		for _, p := range treeOf(procs, root) {
 			if p.state == 'Z' {
 				continue
 			}
 			rest = rest && p.state == 'T'
+			whole = whole && (p.state == 'T' || p.state == 'D' && told[p.pid])
 			if seen[p.pid] {
 				continue
 			}
 			seen[p.pid] = true
 			if (all || p.state != 'T') && syscall.Kill(p.pid, syscall.SIGSTOP) == nil {
+				told[p.pid] = true
 				stopped = append(stopped, p)
 			}
 		}
@@ -361,7 +425,7 @@ func freezeTree(root int, all bool) []gateProc {
 		}
 		time.Sleep(2 * time.Millisecond)
 	}
-	return stopped
+	return stopped, whole
 }
 
 // lostWhileStopped is sig where a stopped process may never get it, else 0.
@@ -380,12 +444,19 @@ func lostWhileStopped(sig syscall.Signal) syscall.Signal {
 // each process of that group gets it once more at once, while the first is
 // still pending, so that the two count as one. Later it would be a second
 // Ctrl-C, which many programs take as an order to quit without cleaning up.
-func continueProcs(stopped []gateProc, again syscall.Signal) {
+//
+// It returns the ones still to continue: all of them when the processes could
+// not be listed.
+func continueProcs(stopped []gateProc, again syscall.Signal) []gateProc {
 	if len(stopped) == 0 {
-		return
+		return nil
+	}
+	procs := gateProcs()
+	if len(procs) == 0 { // not even this one
+		return stopped
 	}
 	now := map[int]uint64{}
-	for _, p := range gateProcs() {
+	for _, p := range procs {
 		now[p.pid] = p.start
 	}
 	for _, p := range stopped {
@@ -397,19 +468,64 @@ func continueProcs(stopped []gateProc, again syscall.Signal) {
 			}
 		}
 	}
+	return nil
+}
+
+// startOf is when the process pid started.
+func startOf(pid int) (uint64, bool) {
+	for range guardRetries {
+		procs := gateProcs()
+		for _, p := range procs {
+			if p.pid == pid {
+				return p.start, true
+			}
+		}
+		if len(procs) > 0 {
+			break
+		}
+		time.Sleep(guardRetry)
+	}
+	return 0, false
+}
+
+// endLost ends a command whose guard, started at since, was killed after it had
+// started the command and before it told its PID. Nothing names the command
+// then, but it is an orphan younger than its guard: on Linux one this process
+// adopted, on macOS one of launchd's in this process's group.
+func endLost(since uint64) {
+	group := syscall.Getpgrp()
+	for range guardRetries {
+		lost := orphansSince(gateProcs(), orphanParent(), since, func(pid int) bool {
+			g, err := syscall.Getpgid(pid)
+			return orphanParent() == os.Getpid() || err == nil && g == group
+		})
+		if len(lost) == 0 {
+			return
+		}
+		for _, p := range lost {
+			endTree(p.pid)
+		}
+	}
+}
+
+func orphansSince(procs []gateProc, parent int, since uint64, mine func(pid int) bool) []gateProc {
+	return slices.DeleteFunc(slices.Clone(procs), func(p gateProc) bool {
+		return p.ppid != parent || p.start < since || p.state == 'Z' || !mine(p.pid)
+	})
 }
 
 // endTree kills every process under root, and root itself when it is not this
 // process, until none is left. They are all stopped first: a process killed
 // while another still forks leaves the new one without a parent to find it by.
-func endTree(root int) {
+// It gives up, false, when the processes cannot be listed for some seconds.
+func endTree(root int) bool {
 	unread := 0
 	for wait := 5 * time.Millisecond; ; wait = min(wait*2, 500*time.Millisecond) {
 		freezeTree(root, true)
 		procs := gateProcs()
 		if len(procs) == 0 { // not even this one: the list could not be read
 			if unread++; unread > 20 {
-				return
+				return false
 			}
 			time.Sleep(wait)
 			continue
@@ -425,7 +541,7 @@ func endTree(root int) {
 			}
 		}
 		if !live {
-			return
+			return true
 		}
 		time.Sleep(wait)
 	}
