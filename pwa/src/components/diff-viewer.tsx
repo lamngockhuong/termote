@@ -39,6 +39,7 @@ import { isTablePath } from '../utils/csv-parse'
 import { keepOrder, TRUNCATE_START } from '../utils/files-format'
 import { isImagePath, isSvgPath } from '../utils/image-path'
 import { diffRange, inPick, type LineRange } from '../utils/line-range'
+import { largeMarkdown, type MarkdownDoc } from '../utils/markdown-chunks'
 import { isMarkdownPath, type LinkPath } from '../utils/markdown-links'
 import type { OpenWindowEvent } from '../utils/open-window'
 import { lineText } from '../utils/review-message'
@@ -484,7 +485,7 @@ export function DiffViewer({
 
 type Content =
   | { kind: 'loading' }
-  | { kind: 'text'; text: string }
+  | { kind: 'text'; text: string; doc?: MarkdownDoc }
   | { kind: 'message'; text: MessageKey }
 
 // The file as it is now in the working tree, rendered; read again whenever
@@ -529,9 +530,17 @@ function WorkingTreePreview({
         else if ('previewable' in c)
           setContent({ kind: 'message', text: 'files.viewer.unpreviewable' })
         // A table shows whatever its size (up to the 4 MiB a read returns)
-        else if (!isTablePath(path) && c.size > PREVIEW_MAX_BYTES)
-          setContent({ kind: 'message', text: 'files.diff.tooLarge' })
-        else setContent({ kind: 'text', text: c.text })
+        else if (isTablePath(path)) setContent({ kind: 'text', text: c.text })
+        else {
+          // Read again with the same text: what is drawn stays
+          setContent((prev) => {
+            if (prev.kind === 'text' && prev.text === c.text) return prev
+            const doc = largeMarkdown(c.text, c.size, PREVIEW_MAX_BYTES)
+            return doc === null
+              ? { kind: 'message', text: 'files.diff.tooLarge' }
+              : { kind: 'text', text: c.text, doc }
+          })
+        }
       },
       (err) =>
         live &&
@@ -570,6 +579,7 @@ function WorkingTreePreview({
       notify={notify}
       onOutline={onOutline}
       images={images}
+      doc={content.doc}
     />
   )
 }

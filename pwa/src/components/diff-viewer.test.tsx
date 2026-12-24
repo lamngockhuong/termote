@@ -433,12 +433,8 @@ describe('DiffViewer: Markdown preview', () => {
       },
       'Not previewable (binary, special file or larger than 4 MiB)',
     ],
-    [content('x', 300 * 1024), 'Too large to preview'],
-    // By the bytes on disk, not the text decoded from them (UTF-16 here)
-    [
-      { ...content('# T\n', 300 * 1024), encoding: 'utf-16le' },
-      'Too large to preview',
-    ],
+    // A part of it that cannot be cut into chunks
+    [content('x'.repeat(300 * 1024), 300 * 1024), 'Too large to preview'],
   ])('says why it cannot preview %#', async (c, text) => {
     mockContent.mockResolvedValue(c)
     show({ entry: MD, path: 'docs/a.md' })
@@ -446,6 +442,23 @@ describe('DiffViewer: Markdown preview', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
     expect(screen.getByText('Loading…')).toBeInTheDocument()
     expect(await screen.findByText(text)).toBeInTheDocument()
+  })
+
+  it('previews a large file in chunks, by its bytes on disk', async () => {
+    mockContent.mockResolvedValue({
+      ...content('# T\n', 300 * 1024),
+      encoding: 'utf-16le',
+    })
+    const v = show({ entry: MD, path: 'docs/a.md' })
+    await screen.findByTestId('diff')
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
+    const heading = await screen.findByRole('heading', { name: 'T' })
+    expect(heading.closest('[data-chunk]')).not.toBeNull()
+    // Read again, the same
+    const reads = mockContent.mock.calls.length
+    await act(async () => v.again({ entry: MD, path: 'docs/a.md', reload: 1 }))
+    expect(mockContent.mock.calls.length).toBeGreaterThan(reads)
+    expect(screen.getByRole('heading', { name: 'T' })).toBe(heading)
   })
 
   it.each([

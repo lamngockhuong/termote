@@ -94,6 +94,7 @@ import {
 import { isImagePath, isSvgPath } from '../utils/image-path'
 import { lazyRetry } from '../utils/lazy-retry'
 import type { LineRange, TextLines } from '../utils/line-range'
+import { largeMarkdown } from '../utils/markdown-chunks'
 import {
   dirOf,
   imageLink,
@@ -365,7 +366,8 @@ function LazyDrawingPreview(props: ComponentProps<typeof DrawingPreview>) {
   )
 }
 
-// Beyond this a Markdown file is shown as its source
+// Beyond this a Markdown file is previewed in chunks (largeMarkdown); one with
+// a part that cannot be cut itself beyond it, or a draft, shows as its source
 export const PREVIEW_MAX_BYTES = HIGHLIGHT_MAX_BYTES
 
 type Loaded =
@@ -897,7 +899,18 @@ export function FileViewer({
   // A PNG's drawing is read from its bytes, never as text
   const pngDrawing = drawingView && drawKind === 'png'
   const markdown = isMarkdownPath(path) && !drawKind
-  const tooLarge = state.kind === 'text' && state.size > PREVIEW_MAX_BYTES
+  // A large one previews in chunks; tooLarge: it cannot be cut
+  const mdText = markdown && state.kind === 'text' ? state.text : undefined
+  const mdSize = state.kind === 'text' ? state.size : 0
+  // The same one when a Refresh reads the same text
+  const largeDoc = useMemo(
+    () =>
+      mdText === undefined
+        ? undefined
+        : largeMarkdown(mdText, mdSize, PREVIEW_MAX_BYTES),
+    [mdText, mdSize],
+  )
+  const tooLarge = largeDoc === null
   const canPreview = markdown && state.kind === 'text' && !tooLarge
   const preview = canPreview && settings.markdownPreview && !forceSource
   // Where the preview started (the link's heading, the offset Back restored)
@@ -2131,6 +2144,8 @@ export function FileViewer({
           notify={notify}
           onOutline={setOutline}
           images={mdImages}
+          doc={largeDoc ?? undefined}
+          finding={findOn}
         />
       )}
       {cells && (

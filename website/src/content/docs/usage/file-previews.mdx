@@ -15,7 +15,10 @@ Besides text, [Files](/usage/files/) shows some kinds of file as what they are: 
 A Markdown file (`.md`, `.markdown`, `.mdx`) opens rendered: headings, lists, tables (they
 scroll sideways on a phone), task lists, footnotes and code. The eye button in its bar switches
 between the preview and the source; the choice is remembered on this device. A Markdown file
-over 256 KiB opens as its source, with a note that it is too large to preview.
+over 256 KiB is drawn part by part as you scroll; links, footnotes and the outline still reach
+the whole file. Parts far behind are let go and drawn again
+when you come back. Only one that cannot be split (a single table or numbered list over 256 KiB)
+opens as its source, with a note that it is too large to preview.
 
 - **Outline**: a file with two headings or more has an outline button in its bar. With room
   for it (768 px or more), the outline of the headings shows beside the preview, indented by
@@ -119,6 +122,9 @@ and scrolls to them, with a box around the current one and no tint on the others
 expression, and any search of a file over 256 KiB, runs apart from the page, so it never freezes;
 one still running after 10 seconds (30 for the first search) is stopped and the box says
 `Search took too long`. At most 100,000 matches are counted (`100000+`).
+
+In a Markdown file over 256 KiB, find first reads the parts not drawn yet and says so at the bottom
+of the preview; the count grows until it is done. The browser's own find sees only the parts drawn.
 
 Tables, PDFs and Excel workbooks have their own find (below), and the editor its own. An HTML page
 shown as a page has none: it runs apart from Termote, which cannot read it, so find in its source.

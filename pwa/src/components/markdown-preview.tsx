@@ -2,6 +2,7 @@ import { ImageIcon, ImagePlus } from 'lucide-react'
 import {
   type ComponentProps,
   type ReactNode,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -28,19 +29,34 @@ import {
 import { useSettings } from '../hooks/use-settings'
 import { useT } from '../i18n/i18n-context'
 import { isDesktop } from '../utils/desktop'
+import {
+  anchorChunks,
+  type ChunkHeading,
+  chunkSource,
+  type HeadingSource,
+  headingsText,
+  type MarkdownDoc,
+  rehypeChunkHeadingIds,
+  rehypeChunkNotes,
+} from '../utils/markdown-chunks'
 import { filesHtmlPlugins } from '../utils/markdown-html'
 import {
   findAnchor,
+  type HastNode,
+  ID_PREFIX,
   type LinkPath,
   rehypeHeadingIds,
   rehypeMermaidIndex,
   rehypeSourceLines,
   resolveLink,
+  slugger,
   splitFrontMatter,
+  textOf,
 } from '../utils/markdown-links'
 import { exportName } from '../utils/mermaid-export'
 import { LINK, PROSE } from '../utils/prose'
 import { CodeFence, FencedCode } from './fenced-code'
+import { MarkdownChunks, useChunkDrawing } from './markdown-chunks'
 import {
   activeHeading,
   MarkdownOutline,
@@ -95,6 +111,11 @@ interface Props {
   onOutline?: (control: OutlineControl | null) => void
   // Where its relative images are read; none: they stay links
   images?: MarkdownImages
+  // The text cut into chunks (largeMarkdown), when it is too large to render
+  // at once: each is drawn as it comes near the screen. Never a draft's.
+  doc?: MarkdownDoc
+  // Find in file is open, which searches what is drawn: the rest is drawn too
+  finding?: boolean
 }
 
 // Narrower than this, the outline shows over the preview, opened by hand,
@@ -387,6 +408,78 @@ const COMPONENTS = {
   td: MdTd,
 }
 
+// A heading's text when its Markdown says it plainly, with code and links at
+// most: a large file has too many to parse each
+function plainHeading(source: string) {
+  // The time the next line takes grows with the square of the length
+  if (source.length > 500) return
+  const m = /^(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(source)
+  if (!m || m[2].includes('![')) return
+  const text = m[2]
+    .replace(/\[([^[\]`^]+)\]\([^()\s]*\)/g, '$1')
+    .replace(/`([^` ][^`]*)`/g, '$1')
+  // Left to the parser: what Markdown or HTML may read otherwise
+  if (/^#|[\\`*[\]<>&~]|(?:^|\W)_|_(?:\W|$)/.test(text)) return
+  return { level: m[1].length, text }
+}
+
+// The elements the headings hs of doc parse to. Parsed together: one at a
+// time takes several times as long.
+function parseHeadings(doc: MarkdownDoc, hs: HeadingSource[]) {
+  const { text, lines } = headingsText(doc, hs)
+  const byLine = new Map<number | undefined, HastNode>()
+  const walk = (node: HastNode) => {
+    const line = node.position?.start.line
+    if (/^h[1-6]$/.test(node.tagName ?? '') && !byLine.has(line))
+      byLine.set(line, node)
+    node.children?.forEach(walk)
+  }
+  Markdown({
+    children: text,
+    remarkPlugins: REMARK,
+    remarkRehypeOptions: REMARK_REHYPE,
+    // A footnote's number is the same in every chunk
+    rehypePlugins: [
+      ...filesHtmlPlugins,
+      [rehypeChunkNotes, doc, 0],
+      () => walk,
+    ],
+  })
+  return new Map(hs.map((h, i) => [h, byLine.get(lines[i])]))
+}
+
+// The headings of a file in chunks, with the ids they have when the file
+// renders whole (rehypeHeadingIds)
+function chunkHeadings(doc: MarkdownDoc): ChunkHeading[] {
+  const plain = new Map(doc.headings.map((h) => [h, plainHeading(h.source)]))
+  const parsed = parseHeadings(
+    doc,
+    doc.headings.filter((h) => !plain.get(h)),
+  )
+  const slug = slugger()
+  const list = doc.headings.flatMap((h): ChunkHeading[] => {
+    const own = plain.get(h)
+    if (own) return [{ ...own, id: ID_PREFIX + slug(own.text), chunk: h.chunk }]
+    const el = parsed.get(h)
+    // Not one after all (the last line of a link definition over a rule)
+    if (!el) return []
+    const text = textOf(el)
+    const id = (el.properties?.id as string) || ID_PREFIX + slug(text)
+    return [
+      { id, text, level: Number((el.tagName as string)[1]), chunk: h.chunk },
+    ]
+  })
+  if (doc.notes.length)
+    // The heading remark-rehype gives the list of footnotes
+    list.push({
+      id: `${ID_PREFIX}footnote-label`,
+      text: 'Footnotes',
+      level: 2,
+      chunk: doc.chunks.length - 1,
+    })
+  return list
+}
+
 export default function MarkdownPreview({
   text,
   path,
@@ -400,6 +493,8 @@ export default function MarkdownPreview({
   onSyncSide,
   onOutline,
   images,
+  doc,
+  finding = false,
 }: Props) {
   const { t } = useT()
   const ref = useRef<HTMLDivElement>(null)
@@ -409,8 +504,47 @@ export default function MarkdownPreview({
     [text],
   )
 
+  // A file in chunks: its headings, and which chunks are drawn
+  const docHeadings = useMemo(() => (doc ? chunkHeadings(doc) : []), [doc])
+  const drawing = useChunkDrawing(
+    doc,
+    docHeadings,
+    path,
+    { anchor, scrollTop },
+    finding,
+  )
+
   // Only called once the preview is on screen
   const box = () => ref.current as HTMLDivElement
+  // Keeps the preview at a place while what is drawn above it changes, until
+  // the user scrolls or for 10 s
+  const held = useRef<() => void>(undefined)
+  const hold = (restore: () => void) => {
+    held.current?.()
+    if (typeof ResizeObserver === 'undefined') return
+    const el = box()
+    const ro = new ResizeObserver(restore)
+    ro.observe(el.firstElementChild as Element)
+    const events = ['wheel', 'touchstart', 'keydown', 'pointerdown']
+    const stop = () => {
+      ro.disconnect()
+      clearTimeout(timer)
+      for (const e of events) el.removeEventListener(e, stop)
+    }
+    const timer = setTimeout(stop, RESTORE_FOR)
+    for (const e of events) el.addEventListener(e, stop, { passive: true })
+    held.current = stop
+  }
+  const holdAnchor = (a: string) =>
+    hold(() => findAnchor(box(), a)?.scrollIntoView({ block: 'start' }))
+  // A link or a heading picked: in a file in chunks, its chunk is drawn
+  // first, and those around it after
+  const jumpTo = (a: string) => {
+    if (doc && !findAnchor(box(), a))
+      drawing.drawNow(anchorChunks(doc, docHeadings, a))
+    scrollTo(a)
+    if (doc) holdAnchor(a)
+  }
   const scrollTo = (a: string) => {
     const el = findAnchor(box(), a)
     // A heading inside closed disclosures: open them first
@@ -436,26 +570,27 @@ export default function MarkdownPreview({
   // starts: put it back there, until the user scrolls or for 10 s.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only where it opens
   useEffect(() => {
-    if ((!anchor && !scrollTop) || typeof ResizeObserver === 'undefined') {
-      return
-    }
-    const el = box()
-    const restore = () => {
-      if (!anchor) el.scrollTop = scrollTop as number
-      else findAnchor(el, anchor)?.scrollIntoView({ block: 'start' })
-    }
-    const ro = new ResizeObserver(restore)
-    ro.observe(el.firstElementChild as Element)
-    const events = ['wheel', 'touchstart', 'keydown', 'pointerdown']
-    const stop = () => {
-      ro.disconnect()
-      clearTimeout(timer)
-      for (const e of events) el.removeEventListener(e, stop)
-    }
-    const timer = setTimeout(stop, RESTORE_FOR)
-    for (const e of events) el.addEventListener(e, stop, { passive: true })
-    return stop
+    if (anchor) holdAnchor(anchor)
+    else if (scrollTop)
+      hold(() => {
+        box().scrollTop = scrollTop
+      })
+    return () => held.current?.()
   }, [])
+
+  // Find goes to its matches, wherever the preview was held
+  useEffect(() => {
+    if (finding) held.current?.()
+  }, [finding])
+  // What find has not seen yet, a few chunks at a time so that the page answers
+  const { nextEmpty } = drawing
+  const drawMore = useRef(drawing.drawMore)
+  drawMore.current = drawing.drawMore
+  useEffect(() => {
+    if (!finding || nextEmpty < 0) return
+    const timer = setTimeout(() => drawMore.current())
+    return () => clearTimeout(timer)
+  }, [finding, nextEmpty])
 
   // The blocks that show, measured in one pass, with the top of the content
   // as line 1 and its end as the line after the last
@@ -494,7 +629,15 @@ export default function MarkdownPreview({
   const { settings, updateSetting } = useSettings()
   const roomy = useElementWidth(outer) >= OUTLINE_MIN_WIDTH
   const [overlayOpen, setOverlayOpen] = useState(false)
-  const [headings, setHeadings] = useState<OutlineHeading[]>([])
+  const [rendered, setRendered] = useState<OutlineHeading[]>([])
+  const inChunks = useMemo(
+    () =>
+      docHeadings
+        .map((h) => ({ ...h, text: h.text.trim() }))
+        .filter((h) => h.text),
+    [docHeadings],
+  )
+  const headings: OutlineHeading[] = doc ? inChunks : rendered
   const [active, setActive] = useState<string>()
   const listed = headings.length >= 2
   const column = listed && roomy && settings.markdownOutline
@@ -503,9 +646,10 @@ export default function MarkdownPreview({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: read again when the text rendered changes
   useLayoutEffect(() => {
+    if (doc) return
     const next = readHeadings(box())
-    setHeadings((prev) => (sameHeadings(prev, next) ? prev : next))
-  }, [body])
+    setRendered((prev) => (sameHeadings(prev, next) ? prev : next))
+  }, [body, doc])
 
   // The heading being read, followed while the outline shows
   // biome-ignore lint/correctness/useExhaustiveDependencies: box is the scroller, the same for the preview's life
@@ -557,8 +701,11 @@ export default function MarkdownPreview({
   const [remoteImages, setRemoteImages] = useState(false)
   // biome-ignore lint/correctness/useExhaustiveDependencies: read again when the text rendered changes
   useLayoutEffect(() => {
-    if (desktop) setHasRemote(!!box().querySelector('[data-remote-image]'))
-  }, [body, desktop])
+    if (!desktop) return
+    const found = !!box().querySelector('[data-remote-image]')
+    // Its chunk may be empty again since
+    setHasRemote((prev) => found || (!!doc && prev))
+  }, [body, desktop, drawing.drawn])
 
   const closeOverlay = () => {
     setOverlayOpen(false)
@@ -566,47 +713,80 @@ export default function MarkdownPreview({
   }
 
   // Parsed again only when the text does, not when the outline changes
-  const rendered = useMemo(
-    () => (
-      <Markdown
-        remarkPlugins={REMARK}
-        // rehype-sanitize prefixes every id once (user-content-)
-        remarkRehypeOptions={REMARK_REHYPE}
-        rehypePlugins={
-          editing
-            ? [
-                ...filesHtmlPlugins,
-                rehypeHeadingIds,
-                rehypeMermaidIndex,
-                [rehypeSourceLines, lines],
-              ]
-            : [...filesHtmlPlugins, rehypeHeadingIds, rehypeMermaidIndex]
-        }
-        components={COMPONENTS}
-      >
-        {body}
-      </Markdown>
-    ),
-    [body, editing, lines],
+  const whole = useMemo(
+    () =>
+      doc ? null : (
+        <Markdown
+          remarkPlugins={REMARK}
+          // rehype-sanitize prefixes every id once (user-content-)
+          remarkRehypeOptions={REMARK_REHYPE}
+          rehypePlugins={
+            editing
+              ? [
+                  ...filesHtmlPlugins,
+                  rehypeHeadingIds,
+                  rehypeMermaidIndex,
+                  [rehypeSourceLines, lines],
+                ]
+              : [...filesHtmlPlugins, rehypeHeadingIds, rehypeMermaidIndex]
+          }
+          components={COMPONENTS}
+        >
+          {body}
+        </Markdown>
+      ),
+    [body, editing, lines, doc],
+  )
+  const renderChunk = useCallback(
+    (i: number) => {
+      const file = doc as MarkdownDoc
+      return (
+        <Markdown
+          remarkPlugins={REMARK}
+          remarkRehypeOptions={REMARK_REHYPE}
+          rehypePlugins={[
+            ...filesHtmlPlugins,
+            [rehypeChunkNotes, file, i],
+            [rehypeChunkHeadingIds, docHeadings, i],
+            [rehypeMermaidIndex, file.chunks[i].mermaid],
+          ]}
+          components={COMPONENTS}
+        >
+          {chunkSource(file, i)}
+        </Markdown>
+      )
+    },
+    [doc, docHeadings],
   )
 
-  const ctx: PreviewCtx = {
-    path,
-    wrap,
-    editing,
-    notify,
-    images,
-    remoteImages,
-    scroller: () => ref.current,
-    go: (target, newTab = false) => {
-      if (target.path === path) {
-        if (target.anchor) scrollTo(target.anchor)
-        else box().scrollTop = 0
-        return
+  const go = (target: LinkPath, newTab = false) => {
+    if (target.path === path) {
+      if (target.anchor) jumpTo(target.anchor)
+      else {
+        held.current?.()
+        box().scrollTop = 0
       }
-      onFollow(target, followScrollTop?.() ?? box().scrollTop, { newTab })
-    },
+      return
+    }
+    onFollow(target, followScrollTop?.() ?? box().scrollTop, { newTab })
   }
+  // The same object while the chunks of a file are drawn: every link and
+  // picture drawn before reads it
+  const latest = useRef({ go, notify })
+  latest.current = { go, notify }
+  const ctx = useMemo<PreviewCtx>(
+    () => ({
+      path,
+      wrap,
+      editing,
+      notify: (message) => latest.current.notify(message),
+      images,
+      remoteImages,
+      scroller: () => ref.current,
+      go: (target, newTab) => latest.current.go(target, newTab),
+    }),
+    [path, wrap, editing, images, remoteImages],
+  )
 
   return (
     <PreviewContext.Provider value={ctx}>
@@ -649,9 +829,28 @@ export default function MarkdownPreview({
                 dataLine={editing ? 1 : undefined}
               />
             )}
-            {rendered}
+            {doc ? (
+              <MarkdownChunks
+                doc={doc}
+                path={path}
+                drawing={drawing}
+                all={finding}
+                scroller={box}
+                render={renderChunk}
+              />
+            ) : (
+              whole
+            )}
           </div>
         </div>
+        {finding && nextEmpty >= 0 && (
+          <p
+            role="status"
+            className="pointer-events-none absolute inset-x-0 bottom-3 z-10 mx-auto w-fit max-w-[90%] rounded-control border border-border bg-surface px-3 py-1 text-[12px] text-fg-muted shadow-lg"
+          >
+            {t('files.markdown.findLoading')}
+          </p>
+        )}
         {outlineShown && (
           <MarkdownOutline
             headings={headings}
@@ -659,7 +858,7 @@ export default function MarkdownPreview({
             overlay={overlay}
             onClose={closeOverlay}
             onPick={(id) => {
-              scrollTo(id)
+              jumpTo(id)
               setActive(id)
               if (overlay) closeOverlay()
             }}

@@ -87,15 +87,18 @@ export function splitFrontMatter(text: string): {
   }
 }
 
+export const headingSlug = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '')
+    .replace(/ /g, '-')
+
 // Heading ids as GitHub makes them: lower case, punctuation dropped, spaces
 // as "-", and a repeated heading numbered ("intro", "intro-1").
 export function slugger() {
   const seen = new Map<string, number>()
   return (text: string) => {
-    const base = text
-      .toLowerCase()
-      .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '')
-      .replace(/ /g, '-')
+    const base = headingSlug(text)
     let slug = base
     while (seen.has(slug)) {
       const n = (seen.get(base) as number) + 1
@@ -173,10 +176,11 @@ export function isMermaidInfo(info: string): boolean {
 
 // A rehype plugin: the code of every Mermaid block gets its number in the
 // file (1, 2, ...) as data-mermaid-index, so its image has a name of its own
-// that is not text from the file.
-export function rehypeMermaidIndex() {
+// that is not text from the file. before: those in the parts of the file
+// before this one (a chunk of a large file).
+export function rehypeMermaidIndex(before = 0) {
   return (tree: HastNode) => {
-    let n = 0
+    let n = before
     const walk = (node: HastNode) => {
       const code = node.tagName === 'pre' ? node.children?.[0] : undefined
       const classes = (code?.properties?.className ?? []) as string[]
