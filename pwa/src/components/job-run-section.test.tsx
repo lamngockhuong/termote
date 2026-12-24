@@ -174,6 +174,13 @@ describe('JobRunSection', () => {
       'was good for one start, already made',
     )
     expect(approve()).toBeNull()
+    // The start went well and the job came back to do: nothing left behind
+    rerender(
+      <JobRunSection job={job({ runView: used, dispatch: {} })} canApprove />,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /Approve it again to start it once more$/,
+    )
   })
 
   it.each([
