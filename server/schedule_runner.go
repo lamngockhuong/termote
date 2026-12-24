@@ -228,6 +228,21 @@ func scheduleBusy(list []job, id string) bool {
 	return false
 }
 
+// scheduleHeld: scheduleBusy now, once the jobs that can never start are over
+// (endOverRoomJobs). While sc's own prompt is still too long its job stays, to
+// say why: the next one could not start either.
+func (a *agentAPI) scheduleHeld(sc schedule) bool {
+	list, _ := a.jobs.jobs()
+	if !scheduleBusy(list, sc.ID) {
+		return false
+	}
+	if !promptOverRoom(sc.Prompt, len(sc.Prompt), "") {
+		a.endOverRoomJobs(sc.ID)
+		list, _ = a.jobs.jobs()
+	}
+	return scheduleBusy(list, sc.ID)
+}
+
 // unchanged: the schedule's runs are as sc read them (no run recorded
 // meanwhile, its time not changed).
 func (sc schedule) unchanged(cur schedule) bool {
@@ -261,7 +276,7 @@ func (a *agentAPI) scheduleDue(sc schedule, now, last time.Time, repos []groupRe
 	a.scheduleRun.fire.Lock()
 	defer a.scheduleRun.fire.Unlock()
 	// Read under fire: a job the missed route made just now counts.
-	if list, _ := a.jobs.jobs(); scheduleBusy(list, sc.ID) {
+	if a.scheduleHeld(sc) {
 		a.skipRun(sc, latest, prev, count)
 		return
 	}

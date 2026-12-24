@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -125,6 +126,130 @@ func TestSchedulePromptOverRoom(t *testing.T) {
 	}
 }
 
+// overRoomSchedule is a schedule whose run at 3:00 made a job with a prompt
+// too long for the preamble, which waits to start.
+func overRoomSchedule(t *testing.T) (*scheduleTest, string) {
+	t.Helper()
+	s := newScheduleTest(t)
+	id := s.add(nil)["id"].(string)
+	if _, err := s.st.update(id, "", func(sc *schedule) error {
+		sc.Prompt = longPrompt
+		sc.Run.Approval.Digest = templateDigest(sc.template())
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	s.round(utcAt(3, 0, 10))
+	if jobs := s.scheduleJobs(id); len(jobs) != 1 || !runOverRoom(jobs[0]) || jobs[0].State != "todo" {
+		t.Fatalf("jobs %+v", jobs)
+	}
+	return s, id
+}
+
+// shortenSchedule saves schedule id with a prompt that fits, while the ledger
+// is locked by another process: its old job cannot be ended then.
+func shortenSchedule(s *scheduleTest, id string) {
+	s.t.Helper()
+	old := jobsLockWait
+	jobsLockWait = 50 * time.Millisecond
+	defer func() { jobsLockWait = old }()
+	unlock, err := lockStateFile(filepath.Join(s.dir, jobsLock), 0)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	defer unlock()
+	code, out := s.do("full", http.MethodPut, schedulesRoute+"/"+id, map[string]any{"title": "Nightly", "cron": "0 3 * * *",
+		"timezone": "UTC", "prompt": "shorter", "run": map[string]any{"kind": "claude", "mode": "bypass", "branch": "deps", "base": "main"},
+		"updated": s.sched(id).Updated.Format(time.RFC3339Nano)})
+	if code != http.StatusOK {
+		s.t.Fatalf("saved = %d %v", code, out)
+	}
+	if jobs := s.scheduleJobs(id); len(jobs) != 1 || jobs[0].State != "todo" {
+		s.t.Fatalf("ended while the ledger was locked: %+v", jobs)
+	}
+}
+
+// The ledger was locked when the schedule was saved: its next run ends the
+// job that could not start, rather than be skipped for it.
+func TestScheduleRunEndsJobOverRoom(t *testing.T) {
+	s, id := overRoomSchedule(t)
+	shortenSchedule(s, id)
+	s.round(utcAt(27, 0, 10))
+	states := map[string]string{}
+	for _, j := range s.scheduleJobs(id) {
+		states[j.Prompt] = j.State
+	}
+	if len(states) != 2 || states[longPrompt] != "abandoned" || states["shorter"] != "todo" || s.sched(id).Skipped != 0 {
+		t.Errorf("%d jobs, the old one %s, the new one %s, skipped %d", len(states), states[longPrompt], states["shorter"], s.sched(id).Skipped)
+	}
+}
+
+// Run now of a missed run does the same.
+func TestScheduleRunNowEndsJobOverRoom(t *testing.T) {
+	s, id := overRoomSchedule(t)
+	shortenSchedule(s, id)
+	if _, err := s.st.update(id, "", func(sc *schedule) error {
+		sc.Missed = &scheduleMissed{At: utcAt(4, 0, 0), Count: 1, Reason: missedLate}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := s.do("full", http.MethodPost, schedulesRoute+"/"+id+"/missed", s.missedBody(id, "run")); code != http.StatusOK {
+		t.Errorf("run now = %d %v", code, out)
+	}
+	if got := s.scheduleJobs(id); len(got) != 2 {
+		t.Errorf("%d jobs", len(got))
+	}
+}
+
+// onLog calls do once, when a line with want is logged.
+type onLog struct {
+	want string
+	do   func()
+}
+
+func (l *onLog) Write(b []byte) (int, error) {
+	if do := l.do; do != nil && strings.Contains(string(b), l.want) {
+		l.do = nil
+		do()
+	}
+	return len(b), nil
+}
+
+// A job whose prompt was made to fit after the jobs were read is not ended.
+func TestEndOverRoomJobsReadsThePromptAgain(t *testing.T) {
+	s, id := overRoomSchedule(t)
+	list := s.scheduleJobs(id)
+	first := list[0].ID
+	if err := s.agent.jobs.change(func(jobs []job) ([]job, error) {
+		again := jobs[0].clone()
+		again.ID = strings.Repeat("a", jobIDLen)
+		return append(jobs, again), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Once the first of the two is ended, the other gets a shorter prompt.
+	shortened := ""
+	log.SetOutput(&onLog{want: "job_dispatch_failed", do: func() {
+		for _, j := range s.scheduleJobs(id) {
+			if j.State == "todo" {
+				shortened = j.ID
+				if _, err := s.agent.jobs.update(j.ID, "", func(j *job) error { j.Prompt = "fits"; return nil }); err != nil {
+					t.Error(err)
+				}
+			}
+		}
+	}})
+	defer log.SetOutput(os.Stderr)
+	s.agent.endOverRoomJobs(id)
+	if shortened == "" {
+		t.Fatalf("neither job ended (the first is %s)", first)
+	}
+	if got := s.stored(shortened); got.State != "todo" || got.Prompt != "fits" {
+		t.Errorf("the job that fits is %s", got.State)
+	}
+}
+
 // The ledger cannot be written: said in the log, the job left as it is.
 func TestEndUnstartedJobUnsaved(t *testing.T) {
 	jt := newRepoTest(t)
@@ -138,7 +263,7 @@ func TestEndUnstartedJobUnsaved(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(jobsFile, "x"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if jt.agent.endUnstartedJob(j.ID, "why", errPromptTooLong.code) {
+	if jt.agent.endUnstartedJob(j.ID, "why", errPromptTooLong.code, nil) {
 		t.Error("said to be ended")
 	}
 	if !strings.Contains(logs.String(), "jobs: end the job "+j.ID) || strings.Contains(logs.String(), "audit:") {

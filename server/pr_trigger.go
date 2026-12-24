@@ -223,7 +223,7 @@ func (a *agentAPI) endStalePRRounds(list []prTrigger) {
 			derivedApproved(a.runSources, j) || a.prRoundHeld(list, id, j) {
 			continue
 		}
-		a.endUnstartedJob(j.ID, "the trigger changed, or the pull request closed, before the job started", prStaleCode)
+		a.endUnstartedJob(j.ID, "the trigger changed, or the pull request closed, before the job started", prStaleCode, nil)
 	}
 }
 
@@ -266,7 +266,7 @@ func (a *agentAPI) endLegacyPRJobs() {
 		if j.Run == nil || len(j.Run.LegacyPR) == 0 || !prRoundUnstarted(j) {
 			continue
 		}
-		if !a.endUnstartedJob(j.ID, "made by a pull request trigger of the review kind, which this Termote no longer has: create the trigger again", prLegacyCode) {
+		if !a.endUnstartedJob(j.ID, "made by a pull request trigger of the review kind, which this Termote no longer has: create the trigger again", prLegacyCode, nil) {
 			done = false
 		}
 	}
@@ -324,10 +324,11 @@ const (
 )
 
 // endUnstartedJob marks job id abandoned, with why as its event, when it
-// still has not started; false when the ledger could not be written.
-func (a *agentAPI) endUnstartedJob(id, why, code string) bool {
+// still has not started and is still what only (nil: any) says, read under the
+// ledger's lock; false when the ledger could not be written.
+func (a *agentAPI) endUnstartedJob(id, why, code string, only func(job) bool) bool {
 	_, err := a.jobs.update(id, "", func(j *job) error {
-		if !prRoundUnstarted(*j) {
+		if !prRoundUnstarted(*j) || only != nil && !only(*j) {
 			return errNoChange
 		}
 		j.State = "abandoned"

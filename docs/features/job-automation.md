@@ -118,7 +118,9 @@ longer preamble. A job approved before with a prompt that no longer fits is then
 its prompt whole (`server/job_run.go#agentAPI.checkRunStartable`). The job says it, not its schedule or trigger,
 which can be turned off as it is and needs a shorter prompt to stay on (`server/job_preamble.go#promptOverRoom`).
 Saving the schedule ends such a job, which would hold up its later runs
-(`server/schedule_routes.go#agentAPI.endOverRoomJobs`); a changed trigger ends its waiting jobs anyway.
+(`server/schedule_routes.go#agentAPI.endOverRoomJobs`); one it could not end then (the ledger was locked) is ended at
+the schedule's next run (`server/schedule_runner.go#agentAPI.scheduleHeld`). A changed trigger ends its waiting jobs
+anyway.
 
 ### Failures and retry
 

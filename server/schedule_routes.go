@@ -484,14 +484,15 @@ func (a *agentAPI) handleSchedule(w http.ResponseWriter, r *http.Request) {
 	a.respondSchedule(w, sc)
 }
 
-// endOverRoomJobs ends the jobs of schedule id, just saved, that wait to start
+// endOverRoomJobs ends the jobs of schedule id, saved since, that wait to start
 // with a prompt too long for the preamble. They never could, and nobody can
-// approve them again: the schedule would skip every run for them.
+// approve them again: the schedule would skip every run for them. One the
+// ledger could not end is ended at the schedule's next run (scheduleHeld).
 func (a *agentAPI) endOverRoomJobs(id string) {
 	jobs, _ := a.jobs.jobs()
 	for _, j := range scheduleJobs(jobs, id) {
 		if prRoundUnstarted(j) && runOverRoom(j) {
-			a.endUnstartedJob(j.ID, "its prompt was too long to start, and its schedule was saved again", errPromptTooLong.code)
+			a.endUnstartedJob(j.ID, "its prompt was too long to start, and its schedule was saved again", errPromptTooLong.code, runOverRoom)
 		}
 	}
 }
@@ -583,7 +584,7 @@ func (a *agentAPI) handleScheduleMissed(w http.ResponseWriter, r *http.Request) 
 	a.scheduleRun.fire.Lock()
 	defer a.scheduleRun.fire.Unlock()
 	// Read under fire: a job the loop made just now counts.
-	if list, _ := a.jobs.jobs(); scheduleBusy(list, id) {
+	if a.scheduleHeld(cur) {
 		writeJobError(w, errScheduleOverlap)
 		return
 	}
