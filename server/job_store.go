@@ -660,23 +660,30 @@ func (s *jobStore) update(id, updated string, op func(*job) error) (job, error) 
 // updateWith is update for an op that reads the other jobs too (the list
 // as the file holds it now, j among them).
 func (s *jobStore) updateWith(id, updated string, op func(list []job, j *job) error) (job, error) {
+	return s.updateIn(id, updated, func(f *jobFile, j *job) error { return op(f.Jobs, j) })
+}
+
+// updateIn is updateWith for an op that reads the questions too: one asked
+// before the write is seen.
+func (s *jobStore) updateIn(id, updated string, op func(f *jobFile, j *job) error) (job, error) {
 	var saved job
 	var before string
-	err := s.change(func(list []job) ([]job, error) {
+	err := s.changeFile(func(f *jobFile) error {
+		list := f.Jobs
 		i := slices.IndexFunc(list, func(j job) bool { return j.ID == id })
 		if i < 0 {
-			return nil, errJobNotFound
+			return errJobNotFound
 		}
 		if updated != "" && list[i].Updated.Format(time.RFC3339Nano) != updated {
-			return nil, &jobConflict{codedError{"job_conflict", "the job was changed elsewhere", http.StatusConflict}, list[i]}
+			return &jobConflict{codedError{"job_conflict", "the job was changed elsewhere", http.StatusConflict}, list[i]}
 		}
 		before = list[i].State
-		if err := op(list, &list[i]); err != nil {
-			return nil, err
+		if err := op(f, &list[i]); err != nil {
+			return err
 		}
 		list[i].Updated = s.stamp(list[i].Updated)
 		saved = list[i].clone()
-		return list, nil
+		return nil
 	})
 	if err == nil && before != "review" && saved.State == "review" {
 		if f := s.onReview.Load(); f != nil {

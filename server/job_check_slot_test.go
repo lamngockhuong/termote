@@ -339,7 +339,7 @@ func TestJobCheckStoppedAsItBegins(t *testing.T) {
 	at := ct.at
 	j.Check.Waiting = &at
 	j.Check.TurnTS = ct.at.Format("2006-01-02T15:04:05.000Z")
-	if err := ct.agent.beginCheck(t.Context(), j, func() bool { return true }); err != errCheckUnwaited {
+	if err := ct.agent.beginCheck(t.Context(), j, nil, func() bool { return true }); err != errCheckUnwaited {
 		t.Errorf("a check that does not wait begins: %v", err)
 	}
 	s := &worktreeSetupRuns{}

@@ -166,12 +166,13 @@ A check takes one of the slots of [`termote gate`](command-gate.md), so checks a
 never use more together than the user allows (`server/job_check_slot.go#checkGate.wait`). It waits for a slot
 only, whatever the machine's load or free disk space. The wait is not part of the check's timeout. The job
 says that its check waits, and since when. When the slot comes, Termote looks again: Automation still on, the
-same commit, the approval in force, the agent still at rest. If all of that holds, the commands begin in the
+same commit, the approval in force, the agent still at rest. The part of this look that keeps Automation from being
+turned off takes 10 seconds at most. If all of that holds, the commands begin in the
 same step (`server/job_check.go#agentAPI.beginCheck`). A wait ends without a command run, and with nothing
 spent, when:
 
-- Automation is turned off, the work or the approval changed, or the server stopped: the turn is judged again.
-- The job has a question open for the user: the turn is judged once it is answered.
+- Automation is turned off (also when it is on again by then), the work or the approval changed, or the server stopped: the turn is judged again.
+- The job has a question open for the user, asked during that look too: the turn is judged once it is answered.
 - The job is finished or its setup runs again: neither is held up by a check that only waits. A finish that is
   refused before it closed anything leaves the turn to be judged again; one that failed after it began to take
   the worktree apart, or was cut short by the server stopping, leaves the job in review.

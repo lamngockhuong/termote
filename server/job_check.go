@@ -95,12 +95,13 @@ const (
 	// the user, once.
 	checkStallAfter = 6 * time.Hour
 	checkGitTimeout = time.Minute
-	// checkBeginMost bounds the last look before the commands begin, which
-	// keeps Automation from being turned off meanwhile.
-	checkBeginMost = 10 * time.Second
 	// maxCheckMade files the check commands made are remembered.
 	maxCheckMade = 200
 )
+
+// checkBeginMost bounds the last look before the commands begin, which keeps
+// Automation from being turned off meanwhile. A variable for tests.
+var checkBeginMost = 10 * time.Second
 
 var (
 	// checkMarkWaits: how long an agent whose turn ended without the mark
@@ -558,7 +559,7 @@ func (a *agentAPI) checkJob(ctx context.Context, snap Snapshot, s dispatchSettin
 	if c.State == checkRunning {
 		return
 	}
-	if len(jobOpenAsks(f.Asks, j.ID)) > 0 || askPending(f.Asks, j.ID) {
+	if askHolds(f.Asks, j.ID) {
 		// The user's turn, or an answer on its way to the agent.
 		ck.notRested(j.ID)
 		ck.notLost(j.ID)
@@ -893,8 +894,8 @@ func (a *agentAPI) runCheck(ctx context.Context, j job, run, turn string) {
 		if !a.dispatchApproved(j) {
 			return errDispatchUnapproved
 		}
-		saved, err := a.jobs.update(j.ID, "", func(cur *job) error {
-			if !checkWatched(*cur) || cur.checking() || cur.Agent.Session != j.Agent.Session || runDigest(*cur) != runDigest(j) {
+		saved, err := a.jobs.updateIn(j.ID, "", func(f *jobFile, cur *job) error {
+			if askHolds(f.Asks, j.ID) || !checkWatched(*cur) || cur.checking() || cur.Agent.Session != j.Agent.Session || runDigest(*cur) != runDigest(j) {
 				return errNoChange
 			}
 			at := a.jobs.now().UTC()
@@ -930,7 +931,7 @@ func (a *agentAPI) runCheck(ctx context.Context, j job, run, turn string) {
 				waited = err
 				return nil
 			}
-			if waited = a.beginCheck(ctx, j, begin); waited != nil {
+			if waited = a.beginCheck(ctx, j, off, begin); waited != nil {
 				slot.close()
 				return nil
 			}
@@ -1033,9 +1034,10 @@ var checkLooked = func() {}
 
 // beginCheck has the commands of j's check, which waited, begin: only on the
 // work, the approval and the turn it was recorded for, and while Automation is
-// on. The look and the step from waiting to running are one with respect to
-// Automation turned off, a change to the job and an end of the wait.
-func (a *agentAPI) beginCheck(ctx context.Context, j job, begin func() bool) error {
+// on, and was all along (off, closed once it is turned off). The look and the
+// step from waiting to running are one with respect to Automation turned off,
+// a change to the job, a question about it and an end of the wait.
+func (a *agentAPI) beginCheck(ctx context.Context, j job, off <-chan struct{}, begin func() bool) error {
 	t, c := *j.Dispatch.Tree, *j.Check
 	// All of the worktree, which may take a while, before the lock.
 	head, problem, err := a.checkTree(ctx, t, j.Repo, c.Made)
@@ -1047,28 +1049,22 @@ func (a *agentAPI) beginCheck(ctx context.Context, j job, begin func() bool) err
 	}
 	checkLooked()
 	return a.dispatch.whileOn(func() error {
+		select {
+		case <-off:
+			return errCheckUnwaited
+		default:
+		}
 		ctx, cancel := context.WithTimeout(ctx, checkBeginMost)
 		defer cancel()
-		now, ok := a.jobs.job(j.ID)
-		if !ok || !a.dispatchApproved(now) {
-			return errDispatchUnapproved
-		}
-		if f, ok := a.jobs.file(); !ok || len(jobOpenAsks(f.Asks, j.ID)) > 0 || askPending(f.Asks, j.ID) {
-			return errCheckUnwaited // the user's turn, as in checkJob
-		}
-		if head, err := a.treeHead(ctx, t.Dir); err != nil {
+		// Beside this, which only waits so long: a read may wait for others of
+		// a transcript, or for a disk, that take no notice of ctx.
+		now, err := gateTry(ctx, checkLooks, "job "+j.ID, func() (job, error) { return a.lastLook(ctx, j) })
+		if err != nil {
 			return err
-		} else if head != c.Head {
-			return errCheckMoved
 		}
-		if moved, err := a.turnRead(ctx, j, c.TurnTS); err != nil {
-			return err
-		} else if moved {
-			return errCheckMoved
-		}
-		saved, err := a.jobs.update(j.ID, "", func(cur *job) error {
-			if !checkWatched(*cur) || !cur.checkWaits() || cur.Check.RunID != c.RunID || !reflect.DeepEqual(cur.Run, now.Run) ||
-				runDigest(*cur) != runDigest(j) || !begin() {
+		saved, err := a.jobs.updateIn(j.ID, "", func(f *jobFile, cur *job) error {
+			if askHolds(f.Asks, j.ID) || !checkWatched(*cur) || !cur.checkWaits() || cur.Check.RunID != c.RunID ||
+				!reflect.DeepEqual(cur.Run, now.Run) || runDigest(*cur) != runDigest(j) || !begin() {
 				return errCheckUnwaited
 			}
 			a.checkStarted(cur)
@@ -1079,6 +1075,35 @@ func (a *agentAPI) beginCheck(ctx context.Context, j job, begin func() bool) err
 		}
 		return err
 	})
+}
+
+// checkLooks are the last looks that did not come back (beginCheck), whose time
+// is that of their context.
+var checkLooks = newGateLooks(time.Hour)
+
+// lastLook reads what the check of j, which has its slot, is to run on: errors
+// say what is not as recorded. It returns the job as it is now.
+func (a *agentAPI) lastLook(ctx context.Context, j job) (job, error) {
+	now, ok := a.jobs.job(j.ID)
+	if !ok || !a.dispatchApproved(now) {
+		return now, errDispatchUnapproved
+	}
+	if head, err := a.treeHead(ctx, j.Dispatch.Tree.Dir); err != nil {
+		return now, err
+	} else if head != j.Check.Head {
+		return now, errCheckMoved
+	}
+	moved, err := a.turnRead(ctx, j, j.Check.TurnTS)
+	if err == nil && moved {
+		err = errCheckMoved
+	}
+	return now, err
+}
+
+// askHolds: a question about job id is the user's to answer, or its answer is on
+// its way to the agent: nothing is judged or run before.
+func askHolds(asks []ask, id string) bool {
+	return len(jobOpenAsks(asks, id)) > 0 || askPending(asks, id)
 }
 
 // checkRuns: run is still the check going on of job id.

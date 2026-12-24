@@ -2239,8 +2239,12 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       timeout counts, at most an hour (`checkSlotWait`). The job is recorded as `waiting` meanwhile, and no command has
       run. The step from waiting to running is one update of the job inside `whileOn` (`beginCheck`), after the
       worktree was read again: Automation on, the approval and its commands, HEAD, the agent at rest on the same turn,
-      this run still the job's and not stopped (`worktreeSetupRuns.begin`). So nothing that changed during the wait is run on.
-      Turning Automation off (`dispatcher.save`, both ways) closes `off`, which ends the wait; the waiting record is
+      no question about the job open or on its way (read again in the update itself), this run still the job's and not
+      stopped (`worktreeSetupRuns.begin`). So nothing that changed during the wait is run on. The look runs beside the
+      lock's holder, which waits 10 s at most (`checkBeginMost`, `lastLook`): transcript reads take no notice of a
+      context, and must not keep Automation from being turned off.
+      Turning Automation off (`dispatcher.save`, both ways) closes `off`, which ends the wait, also when it is on again
+      before the commands begin (`beginCheck` looks at `off` under the lock); the waiting record is
       made in the `whileOn` that reads `off`, so no turn-off falls between them. A wait that ended spends nothing
       (`Lost` stays), and a check found waiting after a restart is judged again. A finish and a setup run again end
       a waiting check (`finishUnchecked`, `stopWaiting`), each only while no command has begun, else they are refused
