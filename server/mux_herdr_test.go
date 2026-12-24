@@ -587,7 +587,9 @@ func newTestHerdrMux(t *testing.T, f *fakeHerdr) *herdrMux {
 
 func waitUntil(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	// Only a failing test waits this long: a loaded Windows machine needs more
+	// than a few seconds for the git calls of one check.
+	deadline := time.Now().Add(time.Minute)
 	for !cond() {
 		if time.Now().After(deadline) {
 			t.Fatalf("timed out waiting for %s", what)
