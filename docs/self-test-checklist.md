@@ -1146,7 +1146,12 @@ Run on tmux (Linux/macOS), psmux (Windows) and Herdr.
 - [ ] In a table cell, `<br>` breaks the line, `<ul><li>a</li><li>b</li></ul>` shows a list and
       `<details><summary>Why</summary>...</details>` expands on tap without opening a cut row; a
       `<ul>` without `</ul>` shows as text
-- [ ] A Markdown file over 256 KiB shows "Too large to preview: shown as source"
+- [ ] A Markdown file over 256 KiB opens rendered at once and the rest shows as you scroll, also on a
+      phone, without the text jumping; the outline and a `#heading` link near its end land on the
+      heading; Back and another tab return to the same place; scrolled far down and back, the top is
+      there again; Find in file says it is still reading,
+      then counts the matches of the whole file
+- [ ] One made of a single table over 256 KiB shows "Too large to preview: shown as source"
 - [ ] Changes: a changed `.md` file's "Preview" shows the current version rendered
 
 ### CSV and TSV Tables

@@ -555,6 +555,7 @@ export default {
   'files.markdown.frontMatter': 'Front matter',
   'files.markdown.headingMissing': 'Không tìm thấy tiêu đề',
   'files.markdown.outline': 'Mục lục',
+  'files.markdown.findLoading': 'Đang đọc nốt phần còn lại của file để tìm',
   'files.markdown.table.tools': 'Công cụ bảng',
   'files.markdown.table.expand': 'Mở rộng bảng',
   'files.markdown.table.fullScreen': 'Mở bảng toàn màn hình',

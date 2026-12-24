@@ -529,8 +529,24 @@ describe('FileViewer: Markdown', () => {
     expect(screen.queryByRole('button', { name: 'Outline' })).toBeNull()
   })
 
-  it('shows a large Markdown file as its source, saying why', async () => {
-    mockContent.mockResolvedValue(md('# Big', 300 * 1024))
+  it('previews a large Markdown file in chunks', async () => {
+    mockContent.mockResolvedValue(
+      md(`# Big\n\n${'text\n\n'.repeat(3000)}## End`, 300 * 1024),
+    )
+    show({ path: 'docs/a.md' })
+    expect(await screen.findByRole('heading', { name: 'End' })).toBeVisible()
+    const box = screen.getByTestId('markdown-preview')
+    expect(box.querySelectorAll('[data-chunk]').length).toBeGreaterThan(1)
+    expect(screen.queryByText(/Too large to preview/)).toBeNull()
+    expect(
+      await screen.findByRole('button', { name: 'Outline' }),
+    ).toBeInTheDocument()
+  })
+
+  it('shows as its source, saying why, a large Markdown file that cannot be cut', async () => {
+    mockContent.mockResolvedValue(
+      md(`| a |\n|---|\n${'| b |\n'.repeat(50_000)}`, 300 * 1024),
+    )
     show({ path: 'docs/a.md' })
     expect(await screen.findByTestId('code-block')).toBeInTheDocument()
     expect(screen.getByText(/Too large to preview/)).toBeInTheDocument()
@@ -4289,9 +4305,8 @@ describe('FileViewer: encodings', () => {
       }),
     )
     show({ path: 'r.md' })
-    expect(
-      await screen.findByText('Too large to preview: shown as source'),
-    ).toBeInTheDocument()
+    const heading = await screen.findByRole('heading', { name: 'T' })
+    expect(heading.closest('[data-chunk]')).not.toBeNull()
   })
 })
 

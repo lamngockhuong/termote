@@ -558,6 +558,7 @@ export default {
   'files.markdown.frontMatter': 'front matter',
   'files.markdown.headingMissing': 'Heading not found',
   'files.markdown.outline': 'Outline',
+  'files.markdown.findLoading': 'Find is still reading the rest of this file',
   // A table of a Markdown preview (components/markdown-table.tsx); {name}
   // is a column's header text, or the file's name in .title
   'files.markdown.table.tools': 'Table tools',

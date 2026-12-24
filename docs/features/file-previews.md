@@ -35,9 +35,31 @@ characters back to the file.
 
 ### Markdown
 
-- `.md`, `.markdown` and `.mdx` open rendered (`pwa/src/utils/markdown-links.ts#isMarkdownPath`); a
-  file over 256 KiB opens as its source (`pwa/src/components/file-viewer.tsx#PREVIEW_MAX_BYTES`,
-  `#tooLarge`, `pwa/src/utils/highlight.ts#HIGHLIGHT_MAX_BYTES`).
+- `.md`, `.markdown` and `.mdx` open rendered (`pwa/src/utils/markdown-links.ts#isMarkdownPath`), in
+  Files and in Changes.
+- A file over 256 KiB (`pwa/src/components/file-viewer.tsx#PREVIEW_MAX_BYTES`,
+  `pwa/src/utils/highlight.ts#HIGHLIGHT_MAX_BYTES`) is cut into chunks at headings, blank lines and
+  between bulleted items, never inside an item, a numbered list, a table, a code block or an HTML
+  element closed further down (`pwa/src/utils/markdown-chunks.ts#splitMarkdown`). Each chunk is an
+  empty box of a guessed height until it comes within 800 px of the view, and once
+  more than 40 are drawn the furthest from the view are empty boxes again, as tall as they were
+  (`pwa/src/components/markdown-chunks.tsx#MarkdownChunks`, `#MAX_DRAWN`). One with an open row or
+  disclosure, the focus or selected text stays (`pwa/src/components/markdown-chunks.tsx#inUse`), and
+  so do all while Find in file is open. Link definitions, footnotes and their
+  numbers, heading ids and diagram numbers are those of the whole file
+  (`pwa/src/utils/markdown-chunks.ts#chunkSource`, `#rehypeChunkNotes`, `#rehypeChunkHeadingIds`).
+- A link to a heading, a footnote or a named element, and the outline, draw the chunk they go to first
+  (`pwa/src/utils/markdown-chunks.ts#anchorChunks`). Back and a switch of tab restore the offset with
+  the heights the chunks had, kept in memory for the last 20 files
+  (`pwa/src/components/markdown-chunks.tsx#KEPT_FILES`).
+- A file that changed is cut again: only what is near the view is drawn again, and the chunks that did
+  not change keep their heights (`pwa/src/components/markdown-chunks.tsx#redrawn`).
+- Find in file draws the rest of such a file while it is open, a few chunks at a time, and says so
+  until it has all (`pwa/src/components/markdown-preview.tsx#MarkdownPreview`).
+- One with a part that cannot be cut and is itself over 256 KiB (one table, one numbered list, the front matter) shows
+  as its source in Files, and only a message in Changes
+  (`pwa/src/utils/markdown-chunks.ts#largeMarkdown`, `pwa/src/components/file-viewer.tsx#tooLarge`). So
+  does a draft over 256 KiB characters.
 - Rendered with GitHub-flavoured Markdown; the file's HTML is parsed and only a GitHub-like allow
   list of tags and attributes is kept, every URL checked again, never set as `innerHTML`
   (`pwa/src/components/markdown-preview.tsx#REMARK`, `#REMARK_REHYPE`, `#COMPONENTS`,
@@ -273,6 +295,11 @@ is still 404 (`server/files_raw.go#filesAPI.serveWorktreeImage`,
 
 ## Known limits
 
+- In a Markdown file drawn in chunks, the browser's own find, Select all and print take only the chunks
+  drawn now, Find in file takes several seconds over a file of some MB and longer on a phone, and a
+  heading written inside a footnote is not in the outline. After the app is loaded
+  again, the offset restored is a guess: the heights of the chunks are kept in memory only
+  (`pwa/src/components/markdown-chunks.tsx#useChunkDrawing`).
 - An HTML page loads nothing beside it (styles, scripts, images in its folder); with scripts it can
   still navigate its own frame and carry the file's content out
   (`server/files_html.go#htmlPreviewPolicy`,

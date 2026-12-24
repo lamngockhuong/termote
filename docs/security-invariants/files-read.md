@@ -428,7 +428,10 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   `pwa/src/components/markdown-preview.tsx`, Files/Changes only, web, PWA and desktop app alike): a
   file's raw HTML is parsed with its markdown into one tree and only an allow list of it is kept;
   React builds the elements from that tree, never `innerHTML`/`dangerouslySetInnerHTML`, and the
-  page's CSP is unchanged. The rehype plugins run in this order: `rehypeRawOrText` (rehype-raw, the
+  page's CSP is unchanged. A file over 256 KiB is rendered in chunks
+  (`pwa/src/utils/markdown-chunks.ts`), each through the same plugins; what runs after them
+  (`rehypeChunkNotes`, `rehypeChunkHeadingIds`) only sets numbers and ids, with the prefix below. The
+  rehype plugins run in this order: `rehypeRawOrText` (rehype-raw, the
   parse5 a browser does; HTML nested deep enough to overflow its recursive conversion, a few
   thousand levels, is caught as a `RangeError` and the file's HTML then shows as text), then
   `rehypeHtmlDepth` (with a stack, no recursion: an element nested past 64 levels becomes its text,

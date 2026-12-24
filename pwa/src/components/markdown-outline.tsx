@@ -6,6 +6,8 @@ export interface OutlineHeading {
   id: string
   level: number
   text: string
+  // The chunk it is in, of a file drawn in chunks (markdown-chunks.tsx)
+  chunk?: number
 }
 
 // What a Markdown preview tells the viewer around it about its outline:
@@ -32,7 +34,8 @@ export function readHeadings(container: ParentNode): OutlineHeading[] {
 
 // The heading being read: the last one at or above the top of the scroll
 // box (with a little room), else the first. Headings not laid out (inside a
-// closed disclosure) are passed over.
+// closed disclosure) are passed over; one in a chunk not drawn yet is where
+// the chunk's empty box is.
 export function activeHeading(
   box: HTMLElement,
   headings: OutlineHeading[],
@@ -40,9 +43,15 @@ export function activeHeading(
   const top = box.getBoundingClientRect().top + 8
   const byId = new Map<string, Element>()
   for (const el of box.querySelectorAll(HEADINGS)) byId.set(el.id, el)
+  const chunks = box.querySelectorAll('[data-chunk]')
   let active = headings[0]?.id
   for (const h of headings) {
     const el = byId.get(h.id)
+    if (!el && h.chunk !== undefined) {
+      const place = chunks[h.chunk].getBoundingClientRect()
+      if (place.top > top) break
+      if (place.bottom <= top) active = h.id
+    }
     if (!el || el.parentElement?.closest('details:not([open])')) continue
     if (el.getBoundingClientRect().top > top) break
     active = h.id
