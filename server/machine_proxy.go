@@ -83,6 +83,12 @@ var (
 	machineResponseBodyMost = downloadMaxDuration
 )
 
+// machineGateWait bounds a question for a machine's load, answer and all: it is
+// asked every few seconds, also of a machine that is stuck, and would else hold
+// the connections its terminals and jobs need. Its clients wait less
+// (gateMachineWait). A variable for tests.
+var machineGateWait = 2 * gateMachineWait
+
 // idleBody restarts idle each time a read returns bytes.
 type idleBody struct {
 	io.ReadCloser
@@ -295,6 +301,11 @@ func registerMachineProxy(mux *http.ServeMux, agent *agentAPI, fwd *streamHub, a
 		// connection (and its ssh), which frees the slot.
 		ctx, cancel := context.WithCancel(r.Context())
 		defer cancel()
+		if rest == "gate" {
+			var stop context.CancelFunc
+			ctx, stop = context.WithTimeout(ctx, machineGateWait)
+			defer stop()
+		}
 		if isWriteMethod(r.Method) {
 			auditf("machine-request", "id", id, "method", r.Method, "path", machineAuditPath(rest), "by", auditBy(a))
 			limit := machineBodyLimit("/api/mux/" + rest)

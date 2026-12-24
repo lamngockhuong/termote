@@ -1312,6 +1312,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     second, and a look held up by a disk that does not answer is waited for once, 4 s at most (`gateBoardMost`), and by nobody longer than their request
   - What a machine answers is somebody else's text: `readGateBoard` takes at most 256 KB and `gateBoard.clean`, the PWA's
     `parseGate` too, keeps known words, bounded lists and short names; the PWA shows them through `visibleUnsafe`,
-    the CLI through `plainText` under a line that says whose words they are
+    the CLI through `plainText` under a line that says whose words they are. An answer without a verdict is refused by both.
+  - The proxy ends a question to a machine after `machineGateWait` (10 s), answer and all: it is asked every few seconds
+    and shares the machine's `machineMaxConns` with its terminals and jobs (`TestMachineProxyGateWait`)
   - Only `gate status` takes `--machine` and `--all-machines`: anything else is refused before it is read further
     (`refuseGateMachine`), so nobody believes a command ran or a cache was cleaned elsewhere
