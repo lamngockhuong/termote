@@ -10,7 +10,7 @@ import { test } from 'node:test'
 import vm from 'node:vm'
 import { ApiLog, fetchCounter, percentile, summarizeApis } from '../scripts/perf/api-cost.mjs'
 import { apiComparison, apiRows, comparable, latestValid, mdTable, parseHistory, profileComparison, textTable } from '../scripts/perf/history.mjs'
-import { parseTop, skipReason, summarizeProfile, takeProfile } from '../scripts/perf/server-profile.mjs'
+import { ofServer, parseTop, skipReason, summarizeProfile, takeProfile } from '../scripts/perf/server-profile.mjs'
 
 // --- Per API ---
 
@@ -111,7 +111,7 @@ test('the functions of a profile, in percent of one core', () => {
     self: [
       { name: 'internal/runtime/syscall/linux.Syscall6', cpuPct: 1 },
       { name: 'main.parseLine', cpuPct: 0.5 },
-      { name: 'slices.SortFunc[...]', cpuPct: 0.5 },
+      { name: 'slices.SortFunc[go.shape.[]string,go.shape.string]', cpuPct: 0.5 },
     ],
     // Without hostGuard, which every request goes through
     termote: [
@@ -119,6 +119,30 @@ test('the functions of a profile, in percent of one core', () => {
       { name: 'main.parseLine', cpuPct: 0.5 },
     ],
   })
+})
+
+test('two instantiations of a generic function are each compared with their own', () => {
+  const rows = `
+     300ms 66.67% 66.67%      300ms 66.67%  slices.SortFunc[go.shape.[]int]
+     150ms 33.33%   100%      150ms 33.33%  slices.SortFunc[go.shape.[]string]
+`
+  const p = summarizeProfile(parseTop(rows), 30)
+  const [self] = profileComparison(p, { profile: p })
+  assert.deepEqual(self.slice(2).map((r) => r[1]), ['1 (was 1)', '0.5 (was 0.5)'])
+})
+
+test('a row whose percentage has an exponent is read', () => {
+  assert.deepEqual(parseTop('      10ms 1e-05%   100%       20ms 2e-05%  main.f'), [{ name: 'main.f', flatMs: 10, cumMs: 20 }])
+})
+
+test('a profile of another server than the one measured is not kept', () => {
+  const p = { seconds: 30, cpuPct: 1, self: [], termote: [] }
+  assert.equal(ofServer(p, 10, 10), p)
+  for (const [measured, after] of [[10, 11], [10, undefined], [undefined, undefined]]) {
+    assert.match(ofServer(p, measured, after).skipped, /restarted, or may have/)
+  }
+  const off = { skipped: 'off' }
+  assert.equal(ofServer(off, 10, 11), off)
 })
 
 test('a record keeps ten functions of each kind', () => {

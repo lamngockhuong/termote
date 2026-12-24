@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { ApiLog, fetchCounter, summarizeApis } from './api-cost.mjs'
 import { apiComparison, apiRows, comparable, fmt, latestValid, mdTable, parseHistory, profileComparison, profileRows, textTable } from './history.mjs'
-import { maxProfileSeconds, takeProfile } from './server-profile.mjs'
+import { maxProfileSeconds, ofServer, takeProfile } from './server-profile.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const powershell = '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe'
@@ -1016,6 +1016,7 @@ async function scenario(name) {
       log(`${name}: profiling the server's CPU for ${profileSeconds} s`)
       profile = await takeProfile({ cli: cliScript, dir: linuxDir, seconds: profileSeconds, signal: stopProfile.signal })
       checkStop()
+      profile = ofServer(profile, server.pid, (await serverInfo(page).catch(() => ({}))).pid)
     }
     if (profile.skipped) log(`${name}: no server CPU profile: ${profile.skipped}`)
     let deep

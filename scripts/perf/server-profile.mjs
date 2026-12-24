@@ -33,10 +33,12 @@ export function skipReason(stderr) {
 export function parseTop(text) {
   const out = []
   for (const l of text.split('\n')) {
-    const m = l.match(/^\s*(-?[\d.]+)(?:ms)?\s+-?[\d.]+%\s+-?[\d.]+%\s+(-?[\d.]+)(?:ms)?\s+-?[\d.]+%\s+(.+?)\s*$/)
+    // A tiny percentage has an exponent (1e-05%)
+    const m = l.match(/^\s*(-?[\d.]+)(?:ms)?\s+\S+%\s+\S+%\s+(-?[\d.]+)(?:ms)?\s+\S+%\s+(.+?)\s*$/)
     if (!m) continue
-    // A generic function's type arguments and pprof's own remark are dropped
-    const name = m[3].replace(/ \((?:partial-)?inline\)$/, '').replace(/\[.*\]/, '[...]')
+    // Without pprof's own remark. A generic function keeps its type arguments:
+    // two of its instantiations are two rows, compared by name
+    const name = m[3].replace(/ \((?:partial-)?inline\)$/, '')
     out.push({ name, flatMs: Number(m[1]), cumMs: Number(m[2]) })
   }
   return out
@@ -79,6 +81,14 @@ function run(cmd, args, options) {
     child.on('error', (e) => done({ code: e.name === 'AbortError' ? null : -1, stderr }))
     child.on('close', (code) => done({ code, stderr }))
   })
+}
+
+// The profile, if it is the one of the server the scenario measured: the
+// termote command asks whichever server holds the socket at that moment, so
+// the PID read before the scenario must still be the one after the profile.
+export function ofServer(profile, measuredPid, pidAfter) {
+  if (profile.skipped || (Number.isInteger(measuredPid) && pidAfter === measuredPid)) return profile
+  return { skipped: 'the server restarted, or may have, before the profile was done' }
 }
 
 // Profiles the server that cli (the termote command) reaches for seconds and

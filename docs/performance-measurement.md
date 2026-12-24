@@ -185,6 +185,8 @@ saved config) and Go in WSL to read it:
 - **S4 on the demo server never has one**: for Chrome, the demo runs from its environment, without a saved config.
   S1 to S3 have one, and so has S4 with `--real`.
 - The running Termote is older than `termote debug profile`, did not answer, or another CPU profile was running.
+- The server restarted, or may have, before the profile was done: it could be the profile of another server than the
+  one measured.
 
 The profile itself is kept nowhere. It is written, readable by you only (0600), in the run's own `/tmp/termote-perf-*`
 folder, outside the repository, and removed as soon as its functions are read, or when it failed; the folder goes at
