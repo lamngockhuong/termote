@@ -174,14 +174,8 @@ spent, when:
 
 - Automation is turned off (also when it is on again by then), the work or the approval changed, or the server stopped: the turn is judged again.
 - The job has a question open for the user, asked during that look too: the turn is judged once it is answered.
-- The job is finished or its setup runs again: neither is held up by a check that only waits. A finish that is
-  refused before it closed anything leaves the turn to be judged again; one that failed after its teardown or the
-  remove began, or after it stopped a setup half way, or was cut short by the server stopping, leaves the job in review. A change to the job's
-  state or agent meanwhile ends the finish with `job_conflict`; made before the teardown commands began, none of
-  them runs (`server/job_finish.go#agentAPI.finishStill`). An older Termote that finds a finish cut short does not
-  judge the job again nor resume its agent: the job stays active, without a check, until the user moves it
-  or its agent is gone, when it goes to review. A check that only waits is
-  recorded as a running one, so an older Termote started meanwhile takes it for a run lost with the server: it counts
+- The job's setup runs again, or the user moves the job out of active: neither is held up by a check that only
+  waits. A check that only waits is recorded as a running one, so an older Termote started meanwhile takes it for a run lost with the server: it counts
   as one of the 5, though no command ran.
 - An hour went by without a free slot: the job goes to review with `check_no_room` and the user is told. The
   agent gets no message.
@@ -202,8 +196,10 @@ to review. A job with no news for 6 hours is told to
 the user once (`server/job_check.go#agentAPI.checkStall`). A run lost with the server is run again, up
 to 5 times (`server/job_check.go#agentAPI.lostCheck`). A change to the job's state, prompt or agent by
 anyone drops the result, and the same turn is never judged twice (`server/job_check.go#job.dropCheck`).
-Meanwhile `wait --job` and `wait --mine` report no ended turn of it, and `job finish` is refused while the
-commands run; a check that still waits for its slot gives way to it (`server/job_finish.go#agentAPI.finishUnchecked`). A check that did not pass, or stopped, has a push of its own (`job_check`); a pass is
+Meanwhile `wait --job` and `wait --mine` report no ended turn of it, and `job finish` is refused, as for every active job, also while the check only waits for its slot. To finish
+the job then, the user moves it to review first, which ends the wait. Once the commands run, that move would stop
+them: wait for them instead. A finish reads the job again right before the worktree's teardown commands, and one
+changed meanwhile is left alone with `job_conflict` (`server/job_finish.go#agentAPI.finishStill`). A check that did not pass, or stopped, has a push of its own (`job_check`); a pass is
 the usual one for a review.
 
 ## Schedules
