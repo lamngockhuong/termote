@@ -690,8 +690,9 @@ func endOwnGroup(wait time.Duration) {
 			below[p.pid] = err == nil && s == session
 		}
 		for _, p := range procs {
+			// PID 0, which macOS lists for the kernel, is this process to getpgid.
 			g, err := syscall.Getpgid(p.pid)
-			if p.pid == self || p.state == 'Z' || err != nil || g != self && !below[p.pid] {
+			if p.pid <= 0 || p.pid == self || p.state == 'Z' || err != nil || g != self && !below[p.pid] {
 				continue
 			}
 			left = true

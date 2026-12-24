@@ -52,6 +52,23 @@ func TestRunGuardedCommand(t *testing.T) {
 	gateGone(t, tickers(work))
 }
 
+// A command that leaves nothing behind has nothing to wait for: macOS lists the
+// kernel as PID 0, which to getpgid is whoever asks, and so would never leave
+// the guard's group.
+func TestRunGuardedCommandWaitsForNobody(t *testing.T) {
+	h := quickGate(t)
+	const wait = 20 * time.Second
+	t.Setenv("GATE_TEST_KILL_WAIT", wait.String())
+	for _, kernel := range []string{"", "listed"} {
+		t.Setenv("GATE_TEST_KERNEL", kernel)
+		began := time.Now()
+		code, err := runGuardedCommand(t.Context(), h.exe, nil, t.TempDir(), terminalEnv(), "exit 3", &bytes.Buffer{})
+		if took := time.Since(began); code != 3 || err != nil || took >= wait {
+			t.Errorf("kernel %q: %d, %v after %s", kernel, code, err, took)
+		}
+	}
+}
+
 // parentOf is the parent of pid, 0 when it is not listed.
 func parentOf(pid int) int {
 	for _, p := range gateProcs() {

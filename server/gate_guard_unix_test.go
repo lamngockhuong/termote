@@ -287,8 +287,12 @@ func testProc(t *testing.T, pid int) gateProc {
 // just before, followed by those the command has started, if it runs. While the file GATE_TEST_BLIND names is there, no process can be
 // listed or looked up; with "partly" in it, one list still comes, without what
 // the command started, and with "briefly" that ends after some lookups. Each
-// lookup refused adds a line to the file's name with ".asked".
+// lookup refused adds a line to the file's name with ".asked". With
+// GATE_TEST_KERNEL the list has PID 0 too, as on macOS.
 func testGuardHooks() {
+	if os.Getenv("GATE_TEST_KERNEL") != "" {
+		gateProcs = func() []gateProc { return append(listProcs(), gateProc{state: 'R', start: 1}) }
+	}
 	if when, file, ok := strings.Cut(os.Getenv("GATE_TEST_GUARD_DIES"), " "); ok {
 		guardHold = func(low bool, path string, argv []string) (heldCommand, error) {
 			if when == "unheld" {
