@@ -132,8 +132,25 @@ func TestAgentsAreToldHowToUseTheGate(t *testing.T) {
 			t.Errorf("the preamble lacks %q", want)
 		}
 	}
-	if text := strings.Join(strings.Fields(orchestratorSkill), " "); !strings.Contains(text, "what `termote gate` prints") {
+	skill := strings.Join(strings.Fields(orchestratorSkill), " ")
+	if !strings.Contains(skill, "what `termote gate` prints") {
 		t.Error("the skill lost the rule about the gate's output")
+	}
+	// A command may end with 75 of its own: only with the gate's line on
+	// stderr did it not run, in every text an agent acts on.
+	texts := map[string]string{"the preamble": unattendedPreambleText, "the skill": skill, "the guide": section}
+	for _, p := range []string{"website/src/content/docs/usage/command-gate.mdx", "website/src/content/docs/vi/usage/command-gate.mdx"} {
+		b, err := os.ReadFile(filepath.Join("..", filepath.FromSlash(p)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		texts[p] = strings.Join(strings.Fields(string(b)), " ")
+	}
+	for name, text := range texts {
+		if !strings.Contains(text, "Exit status 75 with `The command did not run` on stderr is no failure: ") ||
+			strings.Contains(text, "75 means that the command did not run") {
+			t.Errorf("%s takes 75 alone for a command that did not run", name)
+		}
 	}
 }
 

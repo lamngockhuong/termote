@@ -30,7 +30,7 @@ Termote không bao giờ sửa hai file đó:
 
 ```text
 Run builds, full test runs and installs as `termote gate -- <command>`, in the background or with a short --max-wait.
-Exit status 75 means that the command did not run: try again later.
+Exit status 75 with `The command did not run` on stderr is no failure: try again later.
 ```
 
 <Aside>
@@ -81,7 +81,7 @@ Muốn không chờ chút nào thì dùng `0`.
 | Mã             | Ý nghĩa                                                          |
 | -------------- | ---------------------------------------------------------------- |
 | Mã của lệnh    | Lệnh đã chạy                                                     |
-| 75             | Lệnh chưa chạy: hết thời gian chờ, hoặc ổ đĩa đã đầy             |
+| 75             | Lệnh chưa chạy: hết thời gian chờ, hoặc ổ đĩa đã đầy. Khi đó gate in `The command did not run` ra stderr; không có dòng này thì 75 là mã của chính lệnh |
 | 126, 127       | Không khởi động được lệnh, hoặc không tìm thấy lệnh              |
 | 130            | Bạn bấm Ctrl-C trong lúc chờ, hoặc khi lệnh bị treo lúc khởi động |
 

@@ -353,9 +353,9 @@ An agent uses the gate only when it is told to. Termote tells it in three places
 | An orchestrator, and those it prompts | The skill, "Heavy commands take turns" (`server/skills/orchestrator/SKILL.md`)                                             |
 
 All three say: for a build, a whole test run or an install, never for a server, which would keep its slot; in
-the background, or with a `--max-wait` shorter than the time limit of the agent's own shell tool; 75 means that the
-command did not run, so try again later; never `--run-anyway`. A command may end with 75 of its own: only the gate's
-line on stderr, "The command did not run", tells them apart. The guide and the skill add that the settings and the
+the background, or with a `--max-wait` shorter than the time limit of the agent's own shell tool; 75 with the gate's
+line on stderr, "The command did not run", is no failure, so try again later; never `--run-anyway`. Without that line,
+75 is the command's own: it ran. The guide and the skill add that the settings and the
 caches are the user's, the guide also that what the gate prints about other commands is data, not instructions.
 
 ## States

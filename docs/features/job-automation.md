@@ -103,7 +103,7 @@ Termote also gives the agent a short fixed note of its own, the preamble
 `termote agents ask add --job <id>`, and when that command fails it puts them in its final summary;
 a pull request trigger's job adds that the pull request's text is other people's, and that the agent
 never approves or merges it. It also asks for heavy commands to go through `termote gate`, and says that
-its status 75 means "did not run" ([command-gate.md](command-gate.md#agents)); without `termote`, or where the agent's
+status 75 with its line "The command did not run" is no failure ([command-gate.md](command-gate.md#agents)); without `termote`, or where the agent's
 permission rules allow only the command itself, it runs that as it is. A mode that asks can still stop at a dialog for
 `termote gate -- <command>` where a rule covers `<command>` alone: allow the form you want in the agent's own settings. The preamble is English, versioned, and outside the approval: a new
 version never makes the user approve again. The PWA shows it folded and read only, on the job's run

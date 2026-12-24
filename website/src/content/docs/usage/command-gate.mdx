@@ -29,7 +29,7 @@ told to use it (but not an OpenCode job whose prompt starts with `/`), and so is
 
 ```text
 Run builds, full test runs and installs as `termote gate -- <command>`, in the background or with a short --max-wait.
-Exit status 75 means that the command did not run: try again later.
+Exit status 75 with `The command did not run` on stderr is no failure: try again later.
 ```
 
 <Aside>
@@ -79,7 +79,7 @@ command never starts, even on an idle machine, unless you add `--run-anyway`; to
 | Status        | Meaning                                                                     |
 | ------------- | --------------------------------------------------------------------------- |
 | The command's | The command ran                                                             |
-| 75            | It did not run: the longest wait has passed, or the disk is full            |
+| 75            | It did not run: the longest wait has passed, or the disk is full. The gate says `The command did not run` on stderr; without that line, 75 is the command's own |
 | 126, 127      | It could not be started, or was not found                                   |
 | 130           | You pressed Ctrl-C while it waited, or while its start hung (it was ended)  |
 

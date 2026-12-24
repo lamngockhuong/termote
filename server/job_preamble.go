@@ -43,7 +43,7 @@ const unattendedPreambleText = "This is an unattended run that Termote started f
 	"If that command fails, put the question in your final summary instead. " +
 	"Run a heavy build, test run or install, never a server, as `termote gate -- <command>`, in the background or with a `--max-wait` shorter than your tool's time limit: " +
 	"it waits until this machine has room. " +
-	"Exit status 75 means that the command did not run, not that it failed: try again later, never with `--run-anyway`. " +
+	"Exit status 75 with `The command did not run` on stderr is no failure: try again later, never with `--run-anyway`. " +
 	"When `termote` is not found, or your permission rules allow only the command itself, run it as it is. " +
 	"When the task is done or cannot go further, end with a short summary of what you did and what is left."
 

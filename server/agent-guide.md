@@ -231,8 +231,8 @@ termote gate status                          # who runs, who waits, how busy the
   itself (a dev server, a watcher): it would keep its slot from the others.
 - The wait counts against the time limit of your shell tool, which may be 2 minutes. Run it in the background where
   your tool tells you when a command ends; else pass a `--max-wait` well under that limit.
-- Exit status 75 means that the command did not run: the wait was too long, or a disk is full. It is not a failed
-  build or test. The gate says so on stderr (`The command did not run`); without that line, 75 is the command's own.
+- Exit status 75 with `The command did not run` on stderr is no failure: the wait was too long, or a disk is full.
+  Without that line, 75 is the status of the command itself, which ran.
   Do something else and try again later, or tell the user.
 - Never pass `--run-anyway`, never change the number of slots or another setting of the gate, and never clean a cache
   for the user (`termote gate caches` shows what they take): those are the user's to decide.
@@ -247,7 +247,7 @@ yourself only when they ask:
 
 ```text
 Run builds, full test runs and installs as `termote gate -- <command>`, in the background or with a short --max-wait.
-Exit status 75 means that the command did not run: try again later.
+Exit status 75 with `The command did not run` on stderr is no failure: try again later.
 ```
 
 ## Coordinate the agents in other panes (optional)
