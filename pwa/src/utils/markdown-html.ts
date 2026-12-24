@@ -8,6 +8,7 @@
 import type { Options as MarkdownOptions } from 'react-markdown'
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize, { type Options as Schema } from 'rehype-sanitize'
+import remarkGfm from 'remark-gfm'
 import type { HastNode } from './markdown-links'
 import { safeUrl } from './markdown-safety'
 
@@ -256,3 +257,8 @@ export const filesHtmlPlugins: NonNullable<MarkdownOptions['rehypePlugins']> = [
   [rehypeSanitize, FILES_HTML_SCHEMA],
   rehypeSafeUrls,
 ]
+
+// How a previewed file's markdown is read before that, the same wherever it
+// is (rehype-sanitize prefixes every id once: user-content-)
+export const filesRemarkPlugins = [remarkGfm]
+export const FILES_REMARK_REHYPE = { clobberPrefix: '' }

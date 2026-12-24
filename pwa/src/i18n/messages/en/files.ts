@@ -558,7 +558,6 @@ export default {
   'files.markdown.frontMatter': 'front matter',
   'files.markdown.headingMissing': 'Heading not found',
   'files.markdown.outline': 'Outline',
-  'files.markdown.findLoading': 'Find is still reading the rest of this file',
   // A table of a Markdown preview (components/markdown-table.tsx); {name}
   // is a column's header text, or the file's name in .title
   'files.markdown.table.tools': 'Table tools',
@@ -754,6 +753,10 @@ export default {
   // its states are files.tableFind's
   'files.previewFind.open': 'Find in file',
   'files.previewFind.label': 'Find in file',
+  // Of a large Markdown file, until all of it is searched; {found} is
+  // files.tableFind.at
+  'files.previewFind.searching': 'Searching…',
+  'files.previewFind.soFar': '{found}, searching…',
   // A table cell's sheets (components/cell-sheet.tsx, cell-edit-sheet.tsx,
   // inline-cell-editor.tsx)
   'files.cell.copied': 'Value copied',

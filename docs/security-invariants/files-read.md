@@ -430,7 +430,13 @@ Part of the [security invariants](README.md): Files/Changes, Places, previews, t
   React builds the elements from that tree, never `innerHTML`/`dangerouslySetInnerHTML`, and the
   page's CSP is unchanged. A file over 256 KiB is rendered in chunks
   (`pwa/src/utils/markdown-chunks.ts`), each through the same plugins; what runs after them
-  (`rehypeChunkNotes`, `rehypeChunkHeadingIds`) only sets numbers and ids, with the prefix below. The
+  (`rehypeChunkNotes`, `rehypeChunkHeadingIds`) only sets numbers and ids, with the prefix below. Find
+  in such a file parses its chunks through the same plugins in a same-origin module worker
+  (`pwa/src/utils/markdown-text-worker.ts`; `worker-src 'self'`, the CSP unchanged) that answers plain
+  text only, never HTML or a tree, and is ended when find closes or after 20 s on one request; the page
+  only searches that text and makes `Range`s of it. The user's regular expression runs in the search
+  worker, never in the page. The marks it reads in the page (`data-find-part`, `data-chunk`) are the
+  app's: the schema below drops a file's `data-*`. The
   rehype plugins run in this order: `rehypeRawOrText` (rehype-raw, the
   parse5 a browser does; HTML nested deep enough to overflow its recursive conversion, a few
   thousand levels, is caught as a `RangeError` and the file's HTML then shows as text), then

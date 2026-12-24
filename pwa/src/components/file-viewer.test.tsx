@@ -541,6 +541,16 @@ describe('FileViewer: Markdown', () => {
     expect(
       await screen.findByRole('button', { name: 'Outline' }),
     ).toBeInTheDocument()
+    // Its own find, which reads the file in a worker (none here)
+    fireEvent.click(screen.getByRole('button', { name: 'Find in file' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Find' }), {
+      target: { value: 'end' },
+    })
+    expect(await screen.findByText('Search is unavailable')).toBeVisible()
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Find' }), {
+      key: 'Escape',
+    })
+    expect(screen.queryByRole('textbox', { name: 'Find' })).toBeNull()
   })
 
   it('shows as its source, saying why, a large Markdown file that cannot be cut', async () => {

@@ -44,8 +44,8 @@ characters back to the file.
   empty box of a guessed height until it comes within 800 px of the view, and once
   more than 40 are drawn the furthest from the view are empty boxes again, as tall as they were
   (`pwa/src/components/markdown-chunks.tsx#MarkdownChunks`, `#MAX_DRAWN`). One with an open row or
-  disclosure, the focus or selected text stays (`pwa/src/components/markdown-chunks.tsx#inUse`), and
-  so do all while Find in file is open. Link definitions, footnotes and their
+  disclosure, the focus or selected text stays (`pwa/src/components/markdown-chunks.tsx#inUse`), unless
+  Find in file opened the disclosure. Link definitions, footnotes and their
   numbers, heading ids and diagram numbers are those of the whole file
   (`pwa/src/utils/markdown-chunks.ts#chunkSource`, `#rehypeChunkNotes`, `#rehypeChunkHeadingIds`).
 - A link to a heading, a footnote or a named element, and the outline, draw the chunk they go to first
@@ -54,16 +54,16 @@ characters back to the file.
   (`pwa/src/components/markdown-chunks.tsx#KEPT_FILES`).
 - A file that changed is cut again: only what is near the view is drawn again, and the chunks that did
   not change keep their heights (`pwa/src/components/markdown-chunks.tsx#redrawn`).
-- Find in file draws the rest of such a file while it is open, a few chunks at a time, and says so
-  until it has all (`pwa/src/components/markdown-preview.tsx#MarkdownPreview`).
+- Find in file searches the text of such a file without drawing it (see
+  [Find in a file](#find-in-a-file)).
 - One with a part that cannot be cut and is itself over 256 KiB (one table, one numbered list, the front matter) shows
   as its source in Files, and only a message in Changes
   (`pwa/src/utils/markdown-chunks.ts#largeMarkdown`, `pwa/src/components/file-viewer.tsx#tooLarge`). So
   does a draft over 256 KiB characters.
 - Rendered with GitHub-flavoured Markdown; the file's HTML is parsed and only a GitHub-like allow
   list of tags and attributes is kept, every URL checked again, never set as `innerHTML`
-  (`pwa/src/components/markdown-preview.tsx#REMARK`, `#REMARK_REHYPE`, `#COMPONENTS`,
-  `pwa/src/utils/markdown-html.ts#FILES_HTML_SCHEMA`).
+  (`pwa/src/utils/markdown-html.ts#filesRemarkPlugins`, `#FILES_REMARK_REHYPE`, `#FILES_HTML_SCHEMA`,
+  `pwa/src/components/markdown-preview.tsx#COMPONENTS`).
 - Outline: listed when the file has two headings or more; beside the preview when the preview is at
   least 768 px wide, else over it (`pwa/src/components/markdown-preview.tsx#OUTLINE_MIN_WIDTH`,
   `#MarkdownPreview`).
@@ -235,6 +235,19 @@ Server rules for `files/html` (`server/files_html.go#filesAPI.handleHTML`, `#fil
   `pwa/src/utils/text-find-client.ts#TextFindClient.find`,
   `pwa/src/utils/csv-parse-client.ts#CSV_TIMEOUT`). At most 100,000 matches are counted
   (`pwa/src/utils/csv-find.ts#MAX_FIND`, `pwa/src/utils/text-find.ts#findRanges`).
+- In a Markdown file drawn in chunks, the text of each chunk is read in a worker of its own, four chunks
+  at a time from the first (`pwa/src/hooks/use-chunk-texts.ts#useChunkTexts`, `#TEXTS_AT_ONCE`), with the
+  plugins that draw it, as the text its page shows (`pwa/src/utils/markdown-text.ts#chunkText`,
+  `#hastText`). What is read is searched at once, and the bar says `Searching…`, with the matches so
+  far, until the whole file is: only then can it say there is none
+  (`pwa/src/components/markdown-chunk-find.tsx#MarkdownChunkFind`,
+  `pwa/src/components/table-find-bar.tsx#statusText`). Closing find ends the worker. A file that changed
+  reads only the chunks that did, unless a link definition or a footnote's number changed
+  (`pwa/src/hooks/use-chunk-texts.ts#carried`), and find stays on its match
+  (`pwa/src/utils/markdown-text-parts.ts#movePlace`).
+- Going to a match there draws its chunk, and the view brings those around it, within the 40 of any other
+  reading (`pwa/src/components/markdown-chunks.tsx#useChunkDrawing`). The matches of the chunks drawn are
+  painted, at most 2,000 (`pwa/src/hooks/use-find-highlights.ts#MAX_PAINTED`).
 - Code shows and searches its first 400,000 lines (`pwa/src/components/code-block.tsx#MAX_LINES`,
   `#shownCodeText`).
 
@@ -296,7 +309,9 @@ is still 404 (`server/files_raw.go#filesAPI.serveWorktreeImage`,
 ## Known limits
 
 - In a Markdown file drawn in chunks, the browser's own find, Select all and print take only the chunks
-  drawn now, Find in file takes several seconds over a file of some MB and longer on a phone, and a
+  drawn now, Find in file takes several seconds to search all of a file of some MB, longer on a phone
+  (the page answers meanwhile), and does not find the source of a diagram, shown or not, nor the name of
+  a relative image that could not be read, and a
   heading written inside a footnote is not in the outline. After the app is loaded
   again, the offset restored is a guess: the heights of the chunks are kept in memory only
   (`pwa/src/components/markdown-chunks.tsx#useChunkDrawing`).

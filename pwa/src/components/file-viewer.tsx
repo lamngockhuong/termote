@@ -128,6 +128,7 @@ import { FileEncodingMenu } from './file-encoding-menu'
 import { HtmlPreview } from './html-preview'
 import { ImagePreview } from './image-preview'
 import { LazyBoundary, LoadFailed } from './lazy-boundary'
+import { type ChunksHandle, MarkdownChunkFind } from './markdown-chunk-find'
 import { MarkdownEditLayout } from './markdown-edit-layout'
 import type { OutlineControl } from './markdown-outline'
 import { ViewMessage } from './pane-dir-header'
@@ -1049,6 +1050,7 @@ export function FileViewer({
     setFinding(false)
   }
   const findRef = useRef<PreviewFindHandle>(null)
+  const chunksRef = useRef<ChunksHandle>(null)
   // The code view's matches, which it paints itself
   const [codeFind, setCodeFind] = useState<TextFind>()
   const findOn = finding && !!findKind
@@ -1953,13 +1955,26 @@ export function FileViewer({
           onClose={() => setFinding(false)}
         />
       )}
-      {findOn && (findKind === 'markdown' || findKind === 'docx') && (
-        <PreviewFind
+      {findOn && findKind === 'markdown' && largeDoc && (
+        <MarkdownChunkFind
           ref={findRef}
           scope={rootRef}
+          doc={largeDoc}
+          text={mdText as string}
+          path={path}
+          images
+          chunks={chunksRef}
           onClose={() => setFinding(false)}
         />
       )}
+      {findOn &&
+        (findKind === 'docx' || (findKind === 'markdown' && !largeDoc)) && (
+          <PreviewFind
+            ref={findRef}
+            scope={rootRef}
+            onClose={() => setFinding(false)}
+          />
+        )}
       {mine &&
         !binaryView &&
         state.kind === 'error' &&
@@ -2146,6 +2161,7 @@ export function FileViewer({
           images={mdImages}
           doc={largeDoc ?? undefined}
           finding={findOn}
+          chunks={chunksRef}
         />
       )}
       {cells && (

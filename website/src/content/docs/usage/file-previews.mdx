@@ -123,8 +123,11 @@ expression, and any search of a file over 256 KiB, runs apart from the page, so 
 one still running after 10 seconds (30 for the first search) is stopped and the box says
 `Search took too long`. At most 100,000 matches are counted (`100000+`).
 
-In a Markdown file over 256 KiB, find first reads the parts not drawn yet and says so at the bottom
-of the preview; the count grows until it is done. The browser's own find sees only the parts drawn.
+In a Markdown file over 256 KiB, find goes through the parts not drawn yet as well, apart from the
+page: the box says `Searching…` with the matches found so far, and says `No matches` only once the
+whole file is searched. You can read, scroll and step through the matches meanwhile. The source of a
+diagram is not searched there, even while it is shown. The browser's own find sees only the parts
+drawn.
 
 Tables, PDFs and Excel workbooks have their own find (below), and the editor its own. An HTML page
 shown as a page has none: it runs apart from Termote, which cannot read it, so find in its source.

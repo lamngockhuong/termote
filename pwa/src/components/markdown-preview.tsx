@@ -2,16 +2,17 @@ import { ImageIcon, ImagePlus } from 'lucide-react'
 import {
   type ComponentProps,
   type ReactNode,
+  type Ref,
   useCallback,
   useContext,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react'
 import Markdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
 import { useElementWidth } from '../hooks/use-element-width'
 import { useLongPress } from '../hooks/use-long-press'
 import {
@@ -39,7 +40,11 @@ import {
   rehypeChunkHeadingIds,
   rehypeChunkNotes,
 } from '../utils/markdown-chunks'
-import { filesHtmlPlugins } from '../utils/markdown-html'
+import {
+  FILES_REMARK_REHYPE,
+  filesHtmlPlugins,
+  filesRemarkPlugins,
+} from '../utils/markdown-html'
 import {
   findAnchor,
   type HastNode,
@@ -56,6 +61,7 @@ import {
 import { exportName } from '../utils/mermaid-export'
 import { LINK, PROSE } from '../utils/prose'
 import { CodeFence, FencedCode } from './fenced-code'
+import type { ChunksHandle } from './markdown-chunk-find'
 import { MarkdownChunks, useChunkDrawing } from './markdown-chunks'
 import {
   activeHeading,
@@ -114,8 +120,10 @@ interface Props {
   // The text cut into chunks (largeMarkdown), when it is too large to render
   // at once: each is drawn as it comes near the screen. Never a draft's.
   doc?: MarkdownDoc
-  // Find in file is open, which searches what is drawn: the rest is drawn too
+  // Find in file is open: the preview goes where it says
   finding?: boolean
+  // For find to go to a chunk of doc
+  chunks?: Ref<ChunksHandle>
 }
 
 // Narrower than this, the outline shows over the preview, opened by hand,
@@ -348,6 +356,9 @@ function MdImage({
       data-line={dataLine}
       // An image of another host: the desktop app offers to show them
       data-remote-image={remote ? '' : undefined}
+      // The name of a picture about to show: not text of a large file (the
+      // reading of its text does not wait for pictures, markdown-text.ts)
+      data-find-part={link.kind === 'path' && images ? 'none' : undefined}
     >
       {shown}
     </span>
@@ -394,9 +405,6 @@ function MdPre({
   )
 }
 
-const REMARK = [remarkGfm]
-const REMARK_REHYPE = { clobberPrefix: '' }
-
 const COMPONENTS = {
   a: MdLink,
   img: MdImage,
@@ -436,8 +444,8 @@ function parseHeadings(doc: MarkdownDoc, hs: HeadingSource[]) {
   }
   Markdown({
     children: text,
-    remarkPlugins: REMARK,
-    remarkRehypeOptions: REMARK_REHYPE,
+    remarkPlugins: filesRemarkPlugins,
+    remarkRehypeOptions: FILES_REMARK_REHYPE,
     // A footnote's number is the same in every chunk
     rehypePlugins: [
       ...filesHtmlPlugins,
@@ -495,6 +503,7 @@ export default function MarkdownPreview({
   images,
   doc,
   finding = false,
+  chunks,
 }: Props) {
   const { t } = useT()
   const ref = useRef<HTMLDivElement>(null)
@@ -506,13 +515,10 @@ export default function MarkdownPreview({
 
   // A file in chunks: its headings, and which chunks are drawn
   const docHeadings = useMemo(() => (doc ? chunkHeadings(doc) : []), [doc])
-  const drawing = useChunkDrawing(
-    doc,
-    docHeadings,
-    path,
-    { anchor, scrollTop },
-    finding,
-  )
+  const drawing = useChunkDrawing(doc, docHeadings, path, {
+    anchor,
+    scrollTop,
+  })
 
   // Only called once the preview is on screen
   const box = () => ref.current as HTMLDivElement
@@ -582,15 +588,10 @@ export default function MarkdownPreview({
   useEffect(() => {
     if (finding) held.current?.()
   }, [finding])
-  // What find has not seen yet, a few chunks at a time so that the page answers
-  const { nextEmpty } = drawing
-  const drawMore = useRef(drawing.drawMore)
-  drawMore.current = drawing.drawMore
-  useEffect(() => {
-    if (!finding || nextEmpty < 0) return
-    const timer = setTimeout(() => drawMore.current())
-    return () => clearTimeout(timer)
-  }, [finding, nextEmpty])
+  useImperativeHandle(chunks, () => ({
+    draw: (i) => drawing.drawNow([i]),
+    hold,
+  }))
 
   // The blocks that show, measured in one pass, with the top of the content
   // as line 1 and its end as the line after the last
@@ -717,9 +718,9 @@ export default function MarkdownPreview({
     () =>
       doc ? null : (
         <Markdown
-          remarkPlugins={REMARK}
+          remarkPlugins={filesRemarkPlugins}
           // rehype-sanitize prefixes every id once (user-content-)
-          remarkRehypeOptions={REMARK_REHYPE}
+          remarkRehypeOptions={FILES_REMARK_REHYPE}
           rehypePlugins={
             editing
               ? [
@@ -742,8 +743,8 @@ export default function MarkdownPreview({
       const file = doc as MarkdownDoc
       return (
         <Markdown
-          remarkPlugins={REMARK}
-          remarkRehypeOptions={REMARK_REHYPE}
+          remarkPlugins={filesRemarkPlugins}
+          remarkRehypeOptions={FILES_REMARK_REHYPE}
           rehypePlugins={[
             ...filesHtmlPlugins,
             [rehypeChunkNotes, file, i],
@@ -827,6 +828,7 @@ export default function MarkdownPreview({
                 wrap={wrap}
                 notify={notify}
                 dataLine={editing ? 1 : undefined}
+                findPart="front"
               />
             )}
             {doc ? (
@@ -834,7 +836,6 @@ export default function MarkdownPreview({
                 doc={doc}
                 path={path}
                 drawing={drawing}
-                all={finding}
                 scroller={box}
                 render={renderChunk}
               />
@@ -843,14 +844,6 @@ export default function MarkdownPreview({
             )}
           </div>
         </div>
-        {finding && nextEmpty >= 0 && (
-          <p
-            role="status"
-            className="pointer-events-none absolute inset-x-0 bottom-3 z-10 mx-auto w-fit max-w-[90%] rounded-control border border-border bg-surface px-3 py-1 text-[12px] text-fg-muted shadow-lg"
-          >
-            {t('files.markdown.findLoading')}
-          </p>
-        )}
         {outlineShown && (
           <MarkdownOutline
             headings={headings}

@@ -336,6 +336,10 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/utils/csv-find.ts`                       | Match case, whole cell, regex; matches in the order shown           |
 | `pwa/src/utils/csv-find-client.ts`                | The search worker: ended on a timeout, never the main thread        |
 | `pwa/src/components/preview-find.tsx`             | Find in file: Markdown/Word preview DOM, code view text, keys       |
+| `pwa/src/components/markdown-chunk-find.tsx`      | Find in a large Markdown file: draws only the current match's chunk |
+| `pwa/src/hooks/use-chunk-texts.ts`                | Text of a large Markdown file's chunks, read in a worker            |
+| `pwa/src/utils/markdown-text.ts`                  | A chunk's text as its page shows it (markdown-text-worker.ts)       |
+| `pwa/src/utils/markdown-text-parts.ts`            | Those texts as one string, and from a match back to its chunk       |
 | `pwa/src/hooks/use-text-find.ts`                  | Matches of a preview's text, here or in its search worker           |
 | `pwa/src/utils/text-find.ts`                      | Match case, regex; matches as [start, end) offsets                  |
 | `pwa/src/utils/text-find-client.ts`               | Preview search worker (text-find-worker.ts): ended on a timeout     |

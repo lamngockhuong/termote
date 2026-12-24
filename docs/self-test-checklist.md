@@ -1151,8 +1151,8 @@ Run on tmux (Linux/macOS), psmux (Windows) and Herdr.
 - [ ] A Markdown file over 256 KiB opens rendered at once and the rest shows as you scroll, also on a
       phone, without the text jumping; the outline and a `#heading` link near its end land on the
       heading; Back and another tab return to the same place; scrolled far down and back, the top is
-      there again; Find in file says it is still reading,
-      then counts the matches of the whole file
+      there again; Find in file says `Searching…` with the matches so far, never `No matches` before
+      the whole file is searched, the page scrolls meanwhile, and next and previous reach a match far away
 - [ ] One made of a single table over 256 KiB shows "Too large to preview: shown as source"
 - [ ] Changes: a changed `.md` file's "Preview" shows the current version rendered
 

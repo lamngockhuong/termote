@@ -6,7 +6,7 @@ import { MAX_DRAWN } from './markdown-chunks'
 import MarkdownPreview from './markdown-preview'
 
 // A Markdown preview drawn in chunks (doc): each when it comes near, when a
-// link or the outline goes there, or all while Find in file is open.
+// link, the outline or Find in file goes there.
 
 vi.mock('../utils/highlight', async (orig) => ({
   ...(await orig<typeof import('../utils/highlight')>()),
@@ -298,26 +298,11 @@ describe('MarkdownPreview in chunks', () => {
     )
   })
 
-  it('draws the rest while find is open, saying so', async () => {
-    vi.useFakeTimers()
+  it('draws nothing more while find is open', async () => {
     const view = show()
-    expect(screen.queryByRole('status')).toBeNull()
     view.again({ finding: true })
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Find is still reading the rest of this file',
-    )
-    // A few at a time
-    await act(async () => vi.advanceTimersByTime(1))
-    expect(drawn()).toEqual([0, 1, 2, 3, 4])
-    // Closed: no more
-    view.again({ finding: false })
-    await act(async () => vi.advanceTimersByTime(50))
-    expect(drawn()).toEqual([0, 1, 2, 3, 4])
-    view.again({ finding: true })
-    for (let i = 0; i < doc.chunks.length; i++)
-      await act(async () => vi.advanceTimersByTime(1))
-    expect(drawn()).toHaveLength(doc.chunks.length)
-    expect(screen.queryByRole('status')).toBeNull()
+    await near(1)
+    expect(drawn()).toEqual([0, 1])
   })
 
   it('lists headings of every kind with the ids of the whole file', () => {
@@ -414,22 +399,42 @@ describe('MarkdownPreview in chunks', () => {
     selection.removeAllRanges()
   })
 
-  it('empties none while not laid out, nor while find is open', async () => {
+  it('empties none while not laid out', async () => {
     const rect = sized(0)
-    const view = show(long())
+    show(long())
     await readTo(MAX_DRAWN + 4)
     expect(drawn()).toHaveLength(MAX_DRAWN + 5)
     // Hidden: nothing is near
     await near()
     expect(drawn()).toHaveLength(MAX_DRAWN + 5)
+    // Laid out: only the last ones read stay, find open or not
     rect.mockImplementation(() => new DOMRect(0, 0, 10, 100))
-    view.again({ finding: true })
     await near(MAX_DRAWN + 5)
-    expect(drawn().length).toBeGreaterThan(MAX_DRAWN)
-    // Closed: only the last ones read stay
-    await act(async () => view.again({ finding: false }))
     expect(drawn()).toHaveLength(MAX_DRAWN)
     expect(drawn()).toContain(MAX_DRAWN + 5)
+  })
+
+  it('empties the furthest for a chunk a link goes to, never what shows', async () => {
+    sized()
+    show(
+      long(
+        LONG.map((t, i) =>
+          i === 0
+            ? '# Top\n\n[last](#last)'
+            : i === LONG.length - 1
+              ? '# Last'
+              : t,
+        ),
+      ),
+    )
+    await readTo(MAX_DRAWN - 1)
+    await near(1, 2)
+    expect(drawn()).toHaveLength(MAX_DRAWN)
+    fireEvent.click(screen.getByRole('button', { name: 'last' }))
+    expect(drawn()).toHaveLength(MAX_DRAWN)
+    expect(drawn()).toContain(1)
+    expect(drawn()).toContain(2)
+    expect(drawn().at(-1)).toBeGreaterThan(MAX_DRAWN)
   })
 
   it('draws again only what is near when the file changes, where it moved to', async () => {
