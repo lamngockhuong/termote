@@ -796,3 +796,17 @@ func TestGateEndProcessUnknown(t *testing.T) {
 		}
 	}
 }
+
+// A lock that may not be opened is not a free one.
+func TestGateLockUnreadable(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root opens every file")
+	}
+	path := filepath.Join(t.TempDir(), "x.lock")
+	if err := os.WriteFile(path, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	if held, err := probeStateLock(path); held || err == nil {
+		t.Errorf("probe = %v, %v", held, err)
+	}
+}

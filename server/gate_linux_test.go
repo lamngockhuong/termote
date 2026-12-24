@@ -151,7 +151,26 @@ func TestGateLinuxTopWriter(t *testing.T) {
 	if gateTopWriter(ctx) != "" {
 		t.Error("a stopped look named a program")
 	}
-	gateTopWriter(context.Background())
+	gateLooksBack(t)
+	if got := gateTopWriter(context.Background()); got != "" {
+		t.Errorf("%q wrote nothing", got)
+	}
+	soon, stop := context.WithTimeout(context.Background(), gateWriterGap/4)
+	defer stop()
+	if gateTopWriter(soon) != "" {
+		t.Error("a look stopped halfway named a program")
+	}
+	gateLooksBack(t)
+	list, reads := gateProcs, 0
+	gateProcs = func() []gateProc {
+		if reads++; reads > 1 {
+			return nil
+		}
+		return list()
+	}
+	if gateTopWriter(context.Background()) != "" || reads != 2 {
+		t.Errorf("a program out of one look, %d reads", reads)
+	}
 }
 
 func TestGateLinuxProcIO(t *testing.T) {
