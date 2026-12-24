@@ -1,24 +1,7 @@
 import { Search, X } from 'lucide-react'
 import { type KeyboardEvent, useRef } from 'react'
-import type { Job } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import { IconButton } from './ui/button'
-
-// What a search for query looks for: trimmed, any case
-export function jobNeedle(query: string): string {
-  return query.trim().toLowerCase()
-}
-
-// The jobs whose title or id holds query; every job for an empty one
-export function searchJobs(jobs: readonly Job[], query: string): Job[] {
-  const needle = jobNeedle(query)
-  if (!needle) return [...jobs]
-  return jobs.filter(
-    (j) =>
-      j.title.toLowerCase().includes(needle) ||
-      j.id.toLowerCase().includes(needle),
-  )
-}
 
 interface Props {
   value: string
@@ -26,9 +9,9 @@ interface Props {
 }
 
 // Beside the workspace filter: the jobs shown are those of the workspace
-// picked whose title or id holds the text typed. Only how this browser
-// shows the plan, never saved: a view-only device has it too. Esc clears a
-// box with text in it; preventDefault keeps that Esc from the overview
+// picked that hold the words typed (utils/job-search.ts). Only how this
+// browser shows the plan, never saved: a view-only device has it too. Esc
+// clears a box with text in it; preventDefault keeps that Esc from the overview
 // (which skips handled keys). An empty box leaves Esc to the page.
 export function JobSearchField({ value, onChange }: Props) {
   const { t } = useT()

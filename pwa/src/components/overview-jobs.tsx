@@ -19,6 +19,7 @@ import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
 import { Trans } from '../i18n/trans'
 import type { SessionGroup } from '../types/session'
+import { searchJobs } from '../utils/job-search'
 import {
   groupJobs,
   jobExpiry,
@@ -37,7 +38,7 @@ import { JobDetail } from './job-detail'
 import { type JobAgentChoice, JobEditSheet } from './job-edit-sheet'
 import { JobGrantSheet } from './job-grant-sheet'
 import { JobGraph } from './job-graph'
-import { JobSearchField, jobNeedle, searchJobs } from './job-search-field'
+import { JobSearchField } from './job-search-field'
 import {
   effectiveFilter,
   filterJobs,
@@ -267,9 +268,9 @@ export function OverviewJobs({
       : chosenFilter
   const markedId = canWrite ? selected?.id : revealedId
   const grouped = byWorkspace && view.grouped
-  // The text the jobs shown hold in their title or id: this page's only
+  // The words the jobs shown hold: this page's only
   const [query, setQuery] = useState('')
-  const searching = jobNeedle(query) !== ''
+  const searching = query.trim() !== ''
   const graphView = view.layout === 'graph'
   const schedules = useMachineSupport('bridgeSchedules')
 
@@ -356,7 +357,7 @@ export function OverviewJobs({
       </section>
     )
   if (store.unavailable || (!store.loaded && !store.error)) return null
-  const shownJobs = searchJobs(filterJobs(jobs, filter), query)
+  const shownJobs = searchJobs(filterJobs(jobs, filter), query, groups)
   const jobGroups = groupJobs(shownJobs)
   const groupIds = groups.map((g) => g.id)
   // An ask's job opens as its card would, never closed by it
@@ -634,7 +635,11 @@ export function OverviewJobs({
                 ? t('jobs.search.finishedHint', {
                     count: jobGroups.finished.length,
                   })
-                : t('jobs.search.noneHint')}
+                : t(
+                    readOnly
+                      ? 'jobs.search.noneHintBrief'
+                      : 'jobs.search.noneHint',
+                  )}
             </p>
           </div>
         )}
@@ -684,6 +689,7 @@ export function OverviewJobs({
             filter={filter}
             hidden={hiddenGroupIds}
             search={query}
+            groups={groups}
             selectedId={markedId}
             onSelect={canWrite ? choose : undefined}
             onApproveChain={

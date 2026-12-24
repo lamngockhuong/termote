@@ -1165,21 +1165,30 @@ describe('OverviewJobs', () => {
     const type = (q: string) =>
       fireEvent.change(search(), { target: { value: q } })
 
-    it('finds jobs by title or id within the workspace shown', () => {
-      planned()
-      type('JOB B')
-      expect(titles('To do · 1')).toEqual(['job b'])
+    // Titles no other field holds a part of
+    const SEARCHED = PLANNED.map((j) => ({
+      ...j,
+      title: `job ${j.id.repeat(3)}`,
+    }))
+
+    it('finds jobs by what they hold within the workspace shown', () => {
+      planned({ jobs: SEARCHED })
+      type('JOB bbb')
+      expect(titles('To do · 1')).toEqual(['job bbb'])
       expect(screen.getByText('1 open job')).toBeVisible()
-      // By id, with the workspace filter on top of it
-      type(' e ')
-      expect(titles('To review · 1')).toEqual(['job e'])
+      // By the workspace's name
+      type('web bbb')
+      expect(titles('To do · 1')).toEqual(['job bbb'])
+      // With the workspace filter on top of it
+      type(' eee ')
+      expect(titles('To review · 1')).toEqual(['job eee'])
       fireEvent.change(filter(), { target: { value: 'ws:w1' } })
       expect(
-        screen.getByText('No open job matches “e”', { exact: false }),
+        screen.getByText('No open job matches “eee”', { exact: false }),
       ).toBeVisible()
       expect(
         screen.getByText(
-          'The search looks at the titles and ids of the jobs shown',
+          'The search looks at the title, id, prompt, note, workspace, branch, pane, agent, issue and pull requests of the jobs shown',
         ),
       ).toBeVisible()
       // Never saved: only the workspace is
@@ -1189,16 +1198,16 @@ describe('OverviewJobs', () => {
         layout: 'columns',
       })
       fireEvent.click(screen.getByRole('button', { name: 'Clear the search' }))
-      expect(titles('To do · 1')).toEqual(['job a'])
+      expect(titles('To do · 1')).toEqual(['job aaa'])
       expect(screen.queryByRole('status')).toBeNull()
     })
 
     it('shows the finished jobs a search matches, and says no open one does', () => {
-      planned()
+      planned({ jobs: SEARCHED })
       expect(screen.queryByRole('table')).toBeNull()
-      type('g')
+      type('ggg')
       expect(screen.getByRole('status')).toHaveTextContent(
-        'No open job matches “g”',
+        'No open job matches “ggg”',
       )
       expect(
         screen.getByText('One finished job matches, in the list below'),
@@ -1211,7 +1220,7 @@ describe('OverviewJobs', () => {
         within(table)
           .getAllByRole('rowheader')
           .map((h) => h.textContent),
-      ).toEqual(['job g'])
+      ).toEqual(['job ggg'])
       expect(screen.queryByText('Every job is finished')).toBeNull()
       fireEvent.keyDown(search(), { key: 'Escape' })
       expect(search()).toHaveValue('')
@@ -1221,22 +1230,29 @@ describe('OverviewJobs', () => {
 
     it('counts the finished matches when several are', () => {
       planned({
-        jobs: [...PLANNED, job('h', { state: 'failed', title: 'job gh' })],
+        jobs: [...SEARCHED, job('h', { state: 'failed', title: 'job gggh' })],
       })
-      type('g')
+      type('ggg')
       expect(
         screen.getByText('2 finished jobs match, in the list below'),
       ).toBeVisible()
     })
 
     it('searches on a view-only device, and on a server without workspaces', () => {
-      const { unmount } = planned({}, true)
-      type('job c')
-      expect(titles('To do · 1')).toEqual(['job c'])
+      const { unmount } = planned({ jobs: SEARCHED }, true)
+      type('ccc')
+      expect(titles('To do · 1')).toEqual(['job ccc'])
+      // What such a device is not sent is not named as searched
+      type('nothing')
+      expect(
+        screen.getByText(
+          'The search looks at the title, id, workspace, branch, pane and pull requests of the jobs shown',
+        ),
+      ).toBeVisible()
       unmount()
-      planned({ jobFields: ['priority'] })
-      type('job a')
-      expect(titles('To do · 1')).toEqual(['job a'])
+      planned({ jobs: SEARCHED, jobFields: ['priority'] })
+      type('aaa')
+      expect(titles('To do · 1')).toEqual(['job aaa'])
     })
 
     it('offers no search without a job', () => {
@@ -1351,9 +1367,10 @@ describe('OverviewJobs', () => {
         layout: 'graph',
       })
       expect(screen.getByTestId('job-graph')).toBeVisible()
-      // The search narrows the graph as it does the columns
+      // The search narrows the graph as it does the columns, workspace
+      // names too: job c alone is in web
       fireEvent.change(screen.getByRole('searchbox', { name: 'Find a job' }), {
-        target: { value: 'job c' },
+        target: { value: 'web' },
       })
       const found = screen.getByTestId('job-graph')
       expect(within(found).getByRole('button', { name: 'job b' })).toHaveClass(

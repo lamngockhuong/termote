@@ -39,9 +39,12 @@ export default {
   'jobs.filter.none': 'Không thuộc workspace nào',
   'jobs.filter.group': 'Nhóm theo workspace',
   'jobs.search.label': 'Tìm việc',
-  'jobs.search.placeholder': 'Tìm việc theo tiêu đề hoặc id…',
+  'jobs.search.placeholder': 'Tìm theo tiêu đề, prompt, nhánh…',
   'jobs.search.none': 'Không có việc đang mở nào khớp với “{query}”',
-  'jobs.search.noneHint': 'Chỉ tìm trong tiêu đề và id của các việc đang hiện',
+  'jobs.search.noneHint':
+    'Chỉ tìm trong tiêu đề, id, prompt, ghi chú, workspace, nhánh, pane, agent, issue và pull request của các việc đang hiện',
+  'jobs.search.noneHintBrief':
+    'Chỉ tìm trong tiêu đề, id, workspace, nhánh, pane và pull request của các việc đang hiện',
   'jobs.search.finishedHint_other':
     '{count} việc đã kết thúc cũng khớp, xem ở danh sách bên dưới',
   'jobs.layout.label': 'Cách xem Kế hoạch',
