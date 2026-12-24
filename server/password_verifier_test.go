@@ -99,15 +99,12 @@ func TestVerifyGateWaitIsBounded(t *testing.T) {
 // though more than authMaxFailures were refused from the address.
 func TestBasicAuthBusyIsNotAnAttempt(t *testing.T) {
 	release := make(chan struct{})
-	var blocking atomic.Bool
-	var running atomic.Int32
-	blocking.Store(true)
-	h := newBasicAuth("admin", hashVerifier(testHash("right-password")), nil, nil, authOpts{onVerify: func() {
-		if blocking.Load() {
-			running.Add(1)
-			<-release
-		}
-	}}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) }))
+	g := newVerifyGate(func() { <-release })
+	// None of those queued may give up during the test: a place left free is
+	// taken by the next sign-in, which then waits instead of being refused.
+	g.wait = time.Minute
+	h := newBasicAuth("admin", hashVerifier(testHash("right-password")), nil, nil, authOpts{gate: g},
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) }))
 	send := func(addr, pass string) int {
 		req := httptest.NewRequest(http.MethodGet, "/api/mux/health", nil)
 		req.RemoteAddr = addr
@@ -123,20 +120,12 @@ func TestBasicAuthBusyIsNotAnAttempt(t *testing.T) {
 		wg.Add(1)
 		go func() { defer wg.Done(); send(fmt.Sprintf("10.0.%d.1:1234", i), "right-password") }()
 	}
-	// The gate is per newBasicAuth: its fill shows as 503s. One sent before
-	// the queue filled waits out verifyWaitMax, and is a 503 too.
-	waitUntil(t, "both slots to verify", func() bool { return running.Load() == verifySlots })
-	var refused int
-	deadline := time.Now().Add(4 * verifyWaitMax)
-	for refused < authMaxFailures+2 && time.Now().Before(deadline) {
-		if send("192.0.2.7:1234", "wrong") == http.StatusServiceUnavailable {
-			refused++
+	waitUntil(t, "the gate to fill", func() bool { return len(g.slots) == verifySlots && g.waiting.Load() == verifyQueueMax })
+	for i := range authMaxFailures + 2 {
+		if code := send("192.0.2.7:1234", "wrong"); code != http.StatusServiceUnavailable {
+			t.Errorf("sign-in %d with the gate full: %d, want 503", i+1, code)
 		}
 	}
-	if refused < authMaxFailures+2 {
-		t.Fatalf("only %d sign-ins refused as busy", refused)
-	}
-	blocking.Store(false)
 	close(release)
 	wg.Wait()
 	if code := send("192.0.2.7:1234", "right-password"); code != http.StatusOK {
@@ -148,7 +137,7 @@ func TestBasicAuthBusyIsNotAnAttempt(t *testing.T) {
 // not tell a wrong username; a right password with a wrong username fails.
 func TestBasicAuthChecksPasswordForAnyUsername(t *testing.T) {
 	var verified atomic.Int32
-	h := newBasicAuth("admin", hashVerifier(testHash("right-password")), nil, nil, authOpts{onVerify: func() { verified.Add(1) }},
+	h := newBasicAuth("admin", hashVerifier(testHash("right-password")), nil, nil, authOpts{gate: newVerifyGate(func() { verified.Add(1) })},
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) }))
 	for _, user := range []string{"admin", "root"} {
 		req := httptest.NewRequest(http.MethodGet, "/api/mux/health", nil)
