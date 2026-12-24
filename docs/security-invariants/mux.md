@@ -1205,8 +1205,9 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     to the user (in a container also when the workspace mount does). `.termote` is
     looked at before anything in it. A floor in its `volumes` only raises the one in effect
     (`gateFloors`, `AtLeast`), and its `volumes` are first asked for through the `os.Root`: a link to
-    a network share is refused without being visited. They must lie in the project on a local disk. Messages
-    print the values Termote parsed; the one text of the repository's own they can hold is the name of an
+    a network share is refused without being visited, and one that does not answer is given up (`projectVolumes`).
+    They must lie in the project on a local disk. Messages print the values Termote parsed; the one text of the
+    repository's own they can hold is the name of an
     existing folder in `gate config`, without hidden characters
   - The state directory is `<state dir>/gate`, 0700, its files 0600. A slot is taken while its file is
     locked, and only then; no PID is trusted for it, and none read from a file is ever signalled
@@ -1214,12 +1215,12 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     measured, and one goroutine at most is left behind for each thing looked at
   - The guard and the Job Object signal or suspend only processes under the command, found in the
     system's own process list by parentage, and continue only the ones they stopped (PID and start
-    time). `gateProc.signal` is the only way they send SIGSTOP, SIGCONT or SIGKILL: it looks the PID up
-    just before and sends nothing when the start time differs, was never known, or cannot be read. Never
-    fall back to a bare PID: a process left over is better than a signal to somebody else's. The command
-    is held (`heldCommand`) until its PID and start time are told to the gate, and ends unrun when the
-    guard goes first, so no process is ever guessed to be the command. A pause that does not stop every
-    process is undone and told as failed. A command that ended by itself has nothing killed: a daemon it
+    time). `gateProc.signal` is the only way they send SIGSTOP, SIGCONT, SIGKILL or a signal the gate got: it
+    looks the PID up just before and sends nothing when the start time differs, was never known, or cannot be read.
+    Never fall back to a bare PID: a process left over is better than a signal to somebody else's. The command
+    is held (`heldCommand`) until its PID and start time are told to the gate, and ends unrun when there is no
+    start time, or the guard or the gate goes first, so no process is ever guessed to be the command.
+    A pause that does not stop every process is undone and told as failed. A command that ended by itself has nothing killed: a daemon it
     left goes on, also when the command was killed during a pause
   - Lock and pipe descriptors are close-on-exec before the command starts: it can neither hold a slot
     nor give the guard orders

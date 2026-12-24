@@ -80,7 +80,9 @@ directory, the temporary directory and the folders of `volumes` count
 
 A look at a disk whose server or drive is gone may never come back. Each look at the machine is given 5 s, and
 what gave no answer by then counts as not measured; while it still hangs it is not asked again, so nothing piles
-up over a long wait (`server/gate_look.go#gateLooks`).
+up over a long wait (`server/gate_look.go#gateLooks`). The folders in a project's `volumes` have the same limit
+as the settings are read; without an answer that setting is ignored, with a warning
+(`server/gate_config.go#projectVolumes`).
 
 Free space is checked on the same volumes. Under `minFree` (10 GB, or a tenth of a smaller disk) the gate
 warns; under `hardFree` (2 GB, or a fiftieth) nothing starts, whatever the options
@@ -118,7 +120,9 @@ could not save that its command runs, the variable names the parent's process in
   standard files, only after the gate was told its PID and start time. When the guard alone is killed, the gate
   ends the command, and one still held ends by itself without having run anything
   (`server/gate_guard_unix.go#heldCommand`, `#runGateHeld`).
-- A process is stopped, continued or killed only after a look at that PID shows the start time it is known by
+- Without a start time after a second of asking, the command does not run. A process is stopped, continued,
+  killed or given a signal sent to the gate only after a look at that PID shows the start time it is known by; a
+  signal for the command waits while there is no answer
   (`server/gate_guard_unix.go#gateProc.signal`).
 - A command that ends by itself, or is killed itself, has nothing else killed. A daemon it leaves goes on and holds no slot.
 - Low priority is nice 10 with idle disk priority on Linux, `taskpolicy -b` on macOS, and below-normal CPU with
@@ -213,7 +217,7 @@ only: with a number of its own, each command would follow another limit.
   Go does not say who sent a signal, and a guess could give the command Ctrl-C twice. SIGTERM and SIGHUP are
   always passed on (`server/gate_signal_unix.go#fromTerminal`).
 - A gate stopped with SIGSTOP in the few milliseconds it holds the queue's lock stops the queue until it goes
-  on. Ctrl-Z waits for that moment to pass.
+  on. Ctrl-Z waits for that moment to pass (`server/gate_signal_unix.go#stopSelf`).
 - On Windows the lock and the Job Object are let go together, in no fixed order: the next command may start
   while the last processes of a killed one end.
 - A container, WSL and Windows each have their own state directory, so their own slots.
