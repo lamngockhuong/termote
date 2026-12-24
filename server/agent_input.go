@@ -1545,6 +1545,9 @@ func (a *agentAPI) handleAnswer(w http.ResponseWriter, r *http.Request) {
 	}
 	var rec *promptRecord
 	err = a.answer(ctx, wr, paneID, body.PromptID, choice, cli, notification, &rec)
+	// Refused or not: a key may have changed the screen, and a refusal says
+	// the dialog kept is not the one there.
+	a.screenAnswered(paneID)
 	// Once the key is sent the answer may take effect even when the dialog
 	// was not seen to close: the use and the audit line are written then
 	// too, with whether it closed.

@@ -631,13 +631,15 @@ func TestAgentsAnswer(t *testing.T) {
 	if last := f.keys[len(f.keys)-1]; last[0] != "1" {
 		t.Errorf("keys %v", f.keys)
 	}
-	// Answered within the screen cache: not answerable again.
+	// A screen that still draws the dialog just answered: not answerable again.
+	f.setScreen(fixtureScreen(t, "2.1.286-permission-bash"))
 	tc.stdout.Reset()
 	if err := tc.dispatch("agents", []string{"answer", "%2", "1"}); err == nil || !strings.Contains(err.Error(), "cannot be answered right now") {
 		t.Errorf("just answered: %v", err)
 	}
 	// No dialog any more.
 	f.mu.Lock()
+	f.screen = boxScreen("")
 	f.session.Status = "idle"
 	f.mu.Unlock()
 	time.Sleep(agentCacheTTL + 50*time.Millisecond)

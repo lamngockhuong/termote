@@ -1312,6 +1312,16 @@ func (a *agentAPI) jobLiveRead(snap Snapshot, j job, branch bool) jobLive {
 	default:
 		live.Status = "idle"
 	}
+	if live.Status == "idle" || (live.Status == "blocked" && p.pane.Agent.screenMenu) {
+		// The snapshot's word on a menu may be menuCheckKeep old: a wait
+		// must not end on one that closed, nor miss one that opened.
+		if menu, ok := a.menuNow(p.pane.ID, s); ok {
+			live.Status = "idle"
+			if menu {
+				live.Status = "blocked"
+			}
+		}
+	}
 	if live.Status == "working" && s.Agent == "claude" {
 		if bg := a.paneBackground(p.pane.ID); bg != "" {
 			live.Status, live.Background = "background", bg

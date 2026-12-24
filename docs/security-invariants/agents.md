@@ -75,10 +75,12 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `tailRowsTotal`), and must give the page `readTail` gives: every byte the kept rows were decoded from is
   hashed again before they are used (`tailSums`), so a file cut short, written over or changed in place (a
   secret masked at the same length) is read again once it grows, and rows of a failed read are not
-  kept. On Herdr the pass (and `menuBlocked`'s) takes the sessions from one `agent.list`
+  kept. On Herdr the pass takes the sessions from one `agent.list`
   (`sharedSessions`, `ListAgentSessions`), read anew each pass, never from the snapshot cache, and used
   for `agentCacheTTL` (500 ms) from before it was asked, no longer than any cached lookup;
-  `AgentSessionNow`, what every write checks, never answers from it. It returns ids, the last assistant text
+  `AgentSessionNow`, what every write checks, never answers from it. `menuBlocked`'s pass makes an
+  `agent.list` of its own (`ListAgentStates`: agent, status, session id and target, no process looked at)
+  and keeps none of it but the key of its check (see [`agent-chat.md`](agent-chat.md)). It returns ids, the last assistant text
   (280 runes, never a tool result, never a sidechain row), the last row's time, the context size,
   window and share (Claude: tokens and model; Codex: its `token_count` rows; OpenCode: the tokens
   and model id of the last settled answer, the window only when the service's `/api/model` lists

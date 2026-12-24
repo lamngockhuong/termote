@@ -6,7 +6,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 )
 
 // menuSnapshot is one tab with pane "0", its Claude Code in status.
@@ -62,7 +61,7 @@ func TestSnapshotMenuBlocked(t *testing.T) {
 	if code != http.StatusNoContent {
 		t.Fatalf("answer = %d %v", code, body)
 	}
-	time.Sleep(agentCacheTTL)
+	// At once: no capture from before the answer, nor the check it gave.
 	if got := paneStatusIn(t, mux); got != "idle" {
 		t.Errorf("status once answered = %q, want idle", got)
 	}

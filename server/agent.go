@@ -494,6 +494,22 @@ func (c *ttlCache[V]) forgetIf(key string, drop func(V) bool) {
 	}
 }
 
+// forgetValue drops every entry whose call is done and whose key and value
+// drop matches; a call in flight is kept.
+func (c *ttlCache[V]) forgetValue(drop func(key string, v V) bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for k, e := range c.entries {
+		select {
+		case <-e.done:
+			if drop(k, e.val) {
+				delete(c.entries, k)
+			}
+		default:
+		}
+	}
+}
+
 // forgetPrefix drops every entry whose key starts with prefix, so the next
 // do reads again. A read in flight still answers its own waiters.
 func (c *ttlCache[V]) forgetPrefix(prefix string) {
@@ -564,6 +580,9 @@ type agentAPI struct {
 	uploads *uploadStore
 	// activity records each agent's status changes from the snapshots read.
 	activity *activityTracker
+	// menus keeps the menu checks of the agents at rest
+	// (agent_menu_checks.go).
+	menus *menuChecks
 	// system samples the host's CPU, memory, disk and battery.
 	system *systemSampler
 	// overview shares one summary of every agent between clients; changes
@@ -707,6 +726,7 @@ func newAgentAPI(m Mux) *agentAPI {
 		input:    newAgentInput(),
 		starts:   newAgentStarts(),
 		activity: newActivityTracker(time.Now, overlayBackend(backend), backend == "tmux"),
+		menus:    newMenuChecks(),
 		overview: newTTLCache[overviewRead](overviewTTL),
 		accounts: newKeptAccounts(),
 		changes:  newOverviewChanges(),

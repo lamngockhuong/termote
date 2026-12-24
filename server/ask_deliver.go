@@ -206,6 +206,9 @@ func (a *agentAPI) askerAtRest(p snapPane, s AgentSession) bool {
 	case "working", "blocked":
 		return false
 	}
+	if menu, _ := a.menuNow(p.pane.ID, s); menu {
+		return false
+	}
 	return s.Agent != "claude" || a.screenBackground(p.pane.ID, false) == ""
 }
 

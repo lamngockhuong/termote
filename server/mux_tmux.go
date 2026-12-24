@@ -1922,7 +1922,7 @@ func lookupAgentsWith(ctx context.Context, panes []agentPane, find func(agentPan
 		found := map[string]AgentInfo{}
 		for i, p := range panes {
 			if s, ok := find(p); ok {
-				out[i] = &AgentInfo{Name: s.Agent, Status: s.Status}
+				out[i] = &AgentInfo{Name: s.Agent, Status: s.Status, sessionID: s.ID}
 				found[p.paneID] = *out[i]
 			}
 		}

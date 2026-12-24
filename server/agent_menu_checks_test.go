@@ -1,0 +1,547 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"testing/synctest"
+	"time"
+)
+
+// menuBackend is a fakeWriter that counts what a menu check asks of it.
+type menuBackend struct {
+	*fakeWriter
+	captures, lookups atomic.Int32
+	captureErr        error
+	lookupErr         error
+	// held, when set, keeps a capture (already read) until it is closed
+	held chan struct{}
+}
+
+func (b *menuBackend) Capture(ctx context.Context, target string) (string, error) {
+	b.captures.Add(1)
+	screen, _ := b.fakeWriter.Capture(ctx, target)
+	b.mu.Lock()
+	held, err := b.held, b.captureErr
+	b.mu.Unlock()
+	if held != nil {
+		<-held
+	}
+	return screen, err
+}
+
+func (b *menuBackend) AgentSession(ctx context.Context, paneID string) (AgentSession, bool, error) {
+	b.lookups.Add(1)
+	b.mu.Lock()
+	err := b.lookupErr
+	b.mu.Unlock()
+	if err != nil {
+		return AgentSession{}, false, err
+	}
+	return b.fakeWriter.AgentSession(ctx, paneID)
+}
+
+func (b *menuBackend) set(change func()) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	change()
+}
+
+// menuTest is the routes over a menuBackend whose pane "0" runs an idle
+// Claude Code with an empty box.
+type menuTest struct {
+	*testing.T
+	b        *menuBackend
+	mux      *http.ServeMux
+	a        *agentAPI
+	menu     string
+	noMenu   string
+	parses   *atomic.Int32
+	lastRead int32
+}
+
+func newMenuTest(t *testing.T) *menuTest {
+	t.Helper()
+	shortConfirm(t)
+	f, _ := menuWriter(t)
+	m := &menuTest{T: t, b: &menuBackend{fakeWriter: f}, mux: http.NewServeMux(), menu: f.screen,
+		noMenu: fixtureScreen(t, "2.1.352-draft-statusline"), parses: &atomic.Int32{}}
+	read := agentScreenReaders["claude"]
+	agentScreenReaders["claude"] = func(s string) agentScreen { m.parses.Add(1); return read(s) }
+	t.Cleanup(func() { agentScreenReaders["claude"] = read })
+	f.screen = m.noMenu
+	f.snap = menuSnapshot("idle")
+	m.a = registerMuxRoutes(m.mux, m.b, newStreamTokenStore(), nil, nil)
+	return m
+}
+
+// want reads the snapshot route and checks pane "0"'s status and how many
+// screens that read captured.
+func (m *menuTest) want(what, status string, captures int32) {
+	m.Helper()
+	if got := paneStatusIn(m.T, m.mux); got != status {
+		m.Errorf("%s: status %q, want %q", what, got, status)
+	}
+	n := m.b.captures.Load()
+	if n-m.lastRead != captures {
+		m.Errorf("%s: %d captures, want %d", what, n-m.lastRead, captures)
+	}
+	m.lastRead = n
+}
+
+func (m *menuTest) snapStatus(status string) {
+	m.b.set(func() { m.b.snap = menuSnapshot(status) })
+}
+
+func (m *menuTest) snapSession(id string) {
+	s := menuSnapshot("idle")
+	s.Groups[0].Tabs[0].Panes[0].Agent.sessionID = id
+	m.b.set(func() { m.b.snap = s; m.b.session.ID = id })
+}
+
+// Every reader of the snapshot shares one check of a pane for menuCheckKeep;
+// the next one captures again, and parses only a screen that changed.
+func TestMenuCheckSharedByReaders(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := newMenuTest(t)
+		w := newPushWatcher(func(ctx context.Context) (Snapshot, error) { return peekSnapshot(ctx, m.b) },
+			newTestPushStore(t), (&fakePush{}).send)
+		w.activity = m.a.activity
+		if err := w.store.add(fcmSub(t, 1)); err != nil {
+			t.Fatal(err)
+		}
+		readers := []func(){
+			func() { paneStatusIn(t, m.mux) },
+			func() { w.tick(context.Background()) },
+			func() { m.a.follower.step() },
+			func() { m.a.freshSnapshot(context.Background()) },
+		}
+		release, ok := m.a.follower.hold(1)
+		if !ok {
+			t.Fatal("no hold")
+		}
+		defer func() { release(); time.Sleep(2 * activityFollowEvery) }()
+		var wg sync.WaitGroup
+		// The push watcher and the follower each read in one loop; the
+		// snapshot route answers any number of clients at once.
+		for _, read := range append(readers, readers[0], readers[0]) {
+			wg.Go(read)
+		}
+		wg.Wait()
+		for range 4 {
+			time.Sleep(time.Second)
+			for _, read := range readers {
+				read()
+			}
+		}
+		if n := m.b.captures.Load(); n != 1 {
+			t.Errorf("%d captures within %s, want 1", n, menuCheckKeep)
+		}
+		time.Sleep(time.Second)
+		readers[0]()
+		if n, p := m.b.captures.Load(), m.parses.Load(); n != 2 || p != 1 {
+			t.Errorf("%d captures and %d parses of one screen, want 2 and 1", n, p)
+		}
+	})
+}
+
+func TestMenuCheckKept(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := newMenuTest(t)
+		m.want("no menu", "idle", 1)
+		m.b.setScreen(m.menu)
+		time.Sleep(menuCheckKeep - time.Millisecond)
+		m.want("menu just opened", "idle", 0)
+		time.Sleep(time.Millisecond)
+		m.want("menu open", "blocked", 1)
+		m.b.setScreen(m.noMenu)
+		time.Sleep(menuCheckKeep - time.Millisecond)
+		m.want("menu just closed", "blocked", 0)
+		// The status kept outlives the menu, but the overview reads the
+		// screen: the card names nothing the agent waits for.
+		if full, view := m.a.paneWaiting("0"); full != nil || view != nil {
+			t.Errorf("waiting = %+v %+v with the menu closed", full, view)
+		}
+		m.lastRead = m.b.captures.Load()
+		time.Sleep(time.Millisecond)
+		m.want("menu closed", "idle", 0) // the overview's capture, still fresh
+		if p := m.parses.Load(); p != 4 {
+			t.Errorf("%d parses, want 4: one per screen that changed, one of the overview", p)
+		}
+	})
+}
+
+// Another status or session is another check, whether the snapshot tells the
+// session or it is looked up.
+func TestMenuCheckAgainOnChange(t *testing.T) {
+	const other = "00000000-0000-4000-8000-000000000002"
+	told := func(m *menuTest) { m.snapSession(testSessionID) }
+	for name, tc := range map[string]struct{ start, change func(m *menuTest) }{
+		"a turn between two reads": {nil, func(m *menuTest) {
+			m.snapStatus("working")
+			m.want("working", "working", 0)
+			m.snapStatus("idle")
+		}},
+		"idle to done":            {nil, func(m *menuTest) { m.snapStatus("done"); m.b.set(func() { m.b.session.Status = "done" }) }},
+		"session looked up":       {nil, func(m *menuTest) { m.b.set(func() { m.b.session.ID = other }) }},
+		"session in the snapshot": {told, func(m *menuTest) { m.snapSession(other) }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				m := newMenuTest(t)
+				if tc.start != nil {
+					tc.start(m)
+				}
+				m.want("before", "idle", 1)
+				m.b.setScreen(m.menu)
+				time.Sleep(agentCacheTTL)
+				tc.change(m)
+				m.want("after", "blocked", 1)
+			})
+		})
+	}
+}
+
+// The snapshot's own session spares the lookup: only a capture needs it.
+func TestMenuCheckLooksUpForCaptureOnly(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := newMenuTest(t)
+		m.snapSession(testSessionID)
+		for range 4 {
+			paneStatusIn(t, m.mux)
+			time.Sleep(time.Second)
+		}
+		if n := m.b.lookups.Load(); n != 1 {
+			t.Errorf("%d session lookups in %s, want 1", n, menuCheckKeep)
+		}
+		// The agent works again, which the snapshot does not show yet:
+		// nothing is read off its screen, nor kept.
+		m.b.set(func() { m.b.session.Status = "working"; m.b.screen = m.menu })
+		m.lastRead = m.b.captures.Load()
+		time.Sleep(time.Second)
+		m.want("works again", "idle", 0)
+		m.b.set(func() { m.b.session.Status = "idle" })
+		time.Sleep(agentCacheTTL)
+		m.want("at rest again", "blocked", 1)
+	})
+}
+
+// A dialog the agent's own status reports shows at once, with no screen read.
+func TestMenuCheckNotForBlocked(t *testing.T) {
+	m := newMenuTest(t)
+	m.want("idle", "idle", 1)
+	m.snapStatus("blocked")
+	m.want("blocked", "blocked", 0)
+}
+
+func TestMenuCheckFailedNotKept(t *testing.T) {
+	failure := errors.New("no answer")
+	for name, fail := range map[string]func(m *menuTest, err error){
+		"capture":        func(m *menuTest, err error) { m.b.set(func() { m.b.captureErr = err }) },
+		"session lookup": func(m *menuTest, err error) { m.b.set(func() { m.b.lookupErr = err }) },
+		"session lookup, told by the snapshot": func(m *menuTest, err error) {
+			m.snapSession(testSessionID)
+			m.b.set(func() { m.b.lookupErr = err })
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				m := newMenuTest(t)
+				m.b.setScreen(m.menu)
+				fail(m, failure)
+				if got := paneStatusIn(t, m.mux); got != "idle" {
+					t.Errorf("status = %q, want idle", got)
+				}
+				fail(m, nil)
+				time.Sleep(agentCacheTTL)
+				if got := paneStatusIn(t, m.mux); got != "blocked" {
+					t.Errorf("status of the next read = %q, want blocked", got)
+				}
+			})
+		})
+	}
+}
+
+// Whatever an answer comes to, the next read of the pane reads its screen
+// again, never a capture made before the keys.
+func TestMenuCheckAgainAfterAnswer(t *testing.T) {
+	for name, tc := range map[string]struct {
+		set    func(m *menuTest)
+		status int
+		code   string
+		want   string
+	}{
+		"answered": {func(*menuTest) {}, http.StatusNoContent, "", "idle"},
+		"not seen to close": {func(m *menuTest) {
+			keys := m.b.onKeys
+			m.b.onKeys = func(f *fakeWriter, k []string) {
+				if k[0] != "Enter" {
+					keys(f, k)
+				}
+			}
+		}, http.StatusBadGateway, "answer_not_confirmed", "blocked"},
+		"screen changed": {func(m *menuTest) { m.b.setScreen(m.noMenu) }, http.StatusConflict, "prompt_changed", "idle"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				m := newMenuTest(t)
+				m.b.setScreen(m.menu)
+				m.want("menu", "blocked", 1)
+				p := getPrompt(t, m.mux, "0")
+				tc.set(m)
+				code, body := postJSON(t, m.mux, "/api/mux/panes/0/agent/answer", map[string]any{"promptId": p["promptId"], "choice": 2})
+				if got, _ := body["code"].(string); code != tc.status || got != tc.code {
+					t.Fatalf("answer = %d %v, want %d %q", code, body, tc.status, tc.code)
+				}
+				if name == "screen changed" && len(m.b.keys) != 0 {
+					t.Errorf("keys %v sent to a menu that is gone", m.b.keys)
+				}
+				m.lastRead = m.b.captures.Load()
+				m.want("right after", tc.want, 1)
+			})
+		})
+	}
+}
+
+// A check under way when the pane is answered is not kept: it may have read
+// the screen from before the keys.
+func TestMenuCheckUnderWayAtAnswer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := newMenuTest(t)
+		held := make(chan struct{})
+		m.b.set(func() { m.b.screen, m.b.held = m.menu, held })
+		got := make(chan string, 1)
+		go func() { got <- paneStatusIn(t, m.mux) }()
+		synctest.Wait()
+		m.b.set(func() { m.b.screen, m.b.held = m.noMenu, nil })
+		m.a.screenAnswered("0")
+		m.lastRead = m.b.captures.Load()
+		m.want("while the old check runs", "idle", 1)
+		close(held)
+		if s := <-got; s != "blocked" {
+			t.Errorf("the old check says %q, want what it read", s)
+		}
+		m.want("once the old check ended", "idle", 0)
+	})
+}
+
+// What is kept never stands for the screen: the card, a message and an answer
+// read it themselves.
+func TestMenuCheckNeverDecidesAWrite(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := newMenuTest(t)
+		m.want("no menu", "idle", 1)
+		m.b.setScreen(m.menu)
+		time.Sleep(agentCacheTTL)
+		m.want("menu just opened", "idle", 0)
+		if p := getPrompt(t, m.mux, "0"); p == nil || p["kind"] != "select" || p["promptId"] == nil {
+			t.Errorf("card = %v", p)
+		}
+		code, body := postJSON(t, m.mux, "/api/mux/panes/0/agent/message", map[string]string{"text": "2", "cursor": cursorFor(testSessionID)})
+		if code != http.StatusConflict || body["code"] != "agent_blocked" {
+			t.Errorf("message = %d %v", code, body)
+		}
+		if len(m.b.pasted) != 0 || len(m.b.keys) != 0 {
+			t.Errorf("pasted %v, keys %v onto a menu", m.b.pasted, m.b.keys)
+		}
+	})
+}
+
+// Nothing is kept of a pane that closed or no longer rests, so an id used
+// again starts over and the memory follows the panes.
+func TestMenuCheckForgetsGonePanes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := newMenuTest(t)
+		m.b.setScreen(m.menu)
+		m.want("menu", "blocked", 1)
+		m.b.set(func() { m.b.snap = Snapshot{Groups: []Group{{ID: "w1"}}} })
+		m.a.freshSnapshot(context.Background())
+		if n, s := len(m.a.menus.kept.entries), len(m.a.menus.screens); n != 0 || s != 0 {
+			t.Errorf("%d checks and %d screens kept of no pane", n, s)
+		}
+		m.b.setScreen(m.noMenu)
+		time.Sleep(agentCacheTTL)
+		m.snapStatus("idle")
+		m.want("the id used again", "idle", 1)
+	})
+}
+
+// menuHerdr makes a pass over h's snapshot and returns the calls it made.
+func menuHerdr(h *herdrSessionsTest) string {
+	h.t.Helper()
+	snap, _ := h.a.activity.lastSnapshot()
+	from := len(h.f.callLog())
+	h.a.menuBlocked(snap)
+	n := map[string]int{}
+	for _, c := range h.f.callLog()[from:] {
+		n[strings.Fields(c)[0]]++
+	}
+	var out []string
+	for _, c := range []string{"agent.list", "pane.get", "pane.read"} {
+		out = append(out, c+"="+string(rune('0'+n[c])))
+	}
+	return strings.Join(out, " ")
+}
+
+// On Herdr a pass asks one agent.list and looks at no process, whether or not
+// its checks are kept; another session, which Herdr sends no event for, is
+// checked again.
+func TestMenuCheckHerdrCalls(t *testing.T) {
+	h := newHerdrSessionsTest(t, "idle")
+	h.a.menus.kept.ttl = time.Hour // not to expire on a slow machine
+	// Not counted by pane.process_info, which the snapshot also asks, in the
+	// background, for the panes' program names.
+	var walks atomic.Int32
+	stubHerdrClaudeSession(t, func(string, int) (AgentSession, bool) { walks.Add(1); return AgentSession{}, false })
+	if got := menuHerdr(h); got != "agent.list=1 pane.get=0 pane.read=6" {
+		t.Errorf("first pass: %s", got)
+	}
+	if got := menuHerdr(h); got != "agent.list=1 pane.get=0 pane.read=0" {
+		t.Errorf("second pass: %s", got)
+	}
+	time.Sleep(agentCacheTTL)
+	h.run("wR:p22", 77, "idle")
+	h.run("w13:pC", 5, "working") // the snapshot does not show it yet
+	if got := menuHerdr(h); got != "agent.list=1 pane.get=0 pane.read=1" {
+		t.Errorf("pass after /clear: %s", got)
+	}
+	if n := walks.Load(); n != 0 {
+		t.Errorf("%d panes had their processes looked at, want none", n)
+	}
+}
+
+func TestMenuCheckHerdrFallsBack(t *testing.T) {
+	for name, tc := range map[string]struct {
+		set  func(h *herdrSessionsTest)
+		want string
+	}{
+		"list refused":  {func(h *herdrSessionsTest) { h.f.listRefused = true }, "agent.list=1 pane.get=6 "},
+		"pane unlisted": {func(h *herdrSessionsTest) { h.f.unlisted = map[string]bool{"w13:pC": true} }, "agent.list=1 pane.get=1 "},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHerdrSessionsTest(t, "idle")
+			tc.set(h)
+			if got := menuHerdr(h); !strings.HasPrefix(got, tc.want) || !strings.HasSuffix(got, " pane.read=6") {
+				t.Errorf("calls %s, want %s... pane.read=6", got, tc.want)
+			}
+		})
+	}
+}
+
+// ListAgentStates names a Claude Code's session and no other agent's.
+func TestHerdrListAgentStates(t *testing.T) {
+	h := newHerdrSessionsTest(t, "idle")
+	h.f.mu.Lock()
+	h.f.agents["wR:p1V"]["agent_status"] = "odd"
+	h.f.agents["wR:p22"]["agent"] = "codex"
+	h.f.agents["wR:p2A"]["agent_session"] = nil
+	h.f.mu.Unlock()
+	got, err := h.m.ListAgentStates(context.Background())
+	if err != nil || len(got) != len(herdrAgentPanes) {
+		t.Fatalf("states = %v %v", got, err)
+	}
+	for id, want := range map[string]AgentSession{
+		"wR:p1V": {Agent: "claude", ID: herdrTestSession(1), Status: "unknown", Target: "wR:p1V"},
+		"wR:p22": {Agent: "codex", Status: "idle", Target: "wR:p22"},
+		"wR:p2A": {Agent: "claude", Status: "idle", Target: "wR:p2A"},
+		"w13:p1": {Agent: "claude", ID: herdrTestSession(4), Status: "idle", Target: "w13:p1"},
+	} {
+		if got[id] != want {
+			t.Errorf("%s = %+v, want %+v", id, got[id], want)
+		}
+	}
+}
+
+// A backend whose screens cannot be read shows the statuses it reports.
+func TestMenuCheckNeedsScreens(t *testing.T) {
+	got := newAgentAPI(&fakeMux{}).menuBlocked(menuSnapshot("idle"))
+	if p, ok := findAgentPane(got, "0"); !ok || p.status() != "idle" {
+		t.Errorf("pane = %+v %v", p, ok)
+	}
+}
+
+// The other way round: a menu the user closed in the terminal stops nothing.
+func TestMenuCheckOldMenuStopsNoWrite(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := newMenuTest(t)
+		m.b.setScreen(m.menu)
+		m.want("menu", "blocked", 1)
+		m.b.setScreen(boxScreen(""))
+		typing(m.b.fakeWriter)
+		time.Sleep(agentCacheTTL)
+		m.want("menu just closed", "blocked", 0)
+		if p := getPrompt(t, m.mux, "0"); p != nil {
+			t.Errorf("card = %v", p)
+		}
+		code, body := postJSON(t, m.mux, "/api/mux/panes/0/agent/message", map[string]string{"text": "go on", "cursor": cursorFor(testSessionID)})
+		if code != http.StatusNoContent {
+			t.Errorf("message = %d %v", code, body)
+		}
+		time.Sleep(activityFollowGrace + 2*activityFollowEvery) // the follower lets go
+	})
+}
+
+// An automatic send reads the screen before it counts the agent at rest, so
+// a menu that just opened costs it no try; the kept check is then corrected.
+func TestMenuNowCorrectsTheCheck(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := newMenuTest(t)
+		atRest := func() bool {
+			snap, err := m.a.freshSnapshot(context.Background())
+			p, ok := findAgentPane(snap, "0")
+			if err != nil || !ok {
+				t.Fatal(err)
+			}
+			return m.a.askerAtRest(p, labSession)
+		}
+		if !atRest() {
+			t.Error("an empty box is not at rest")
+		}
+		m.lastRead = m.b.captures.Load()
+		m.b.setScreen(m.menu)
+		time.Sleep(agentCacheTTL)
+		m.want("menu just opened", "idle", 0)
+		if atRest() {
+			t.Error("a menu counts as at rest")
+		}
+		if got := paneStatusIn(t, m.mux); got != "blocked" {
+			t.Errorf("status once corrected = %q, want blocked", got)
+		}
+		m.b.set(func() { m.b.captureErr = errors.New("no answer") })
+		time.Sleep(agentCacheTTL)
+		if menu, ok := m.a.menuNow("0", labSession); menu || ok {
+			t.Errorf("a failed capture = %v %v", menu, ok)
+		}
+		working := labSession
+		working.Status = "working"
+		if menu, ok := m.a.menuNow("0", working); menu || ok {
+			t.Errorf("a working agent = %v %v", menu, ok)
+		}
+	})
+}
+
+// forgetValue looks only at values that are there: a call under way keeps
+// its entry, and those waiting for it.
+func TestTTLCacheForgetValue(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := newTTLCache[int](time.Hour)
+		one := func(v int) func() (int, error) { return func() (int, error) { return v, nil } }
+		c.do("a", one(1))
+		c.do("b", one(2))
+		release := make(chan struct{})
+		go c.do("under way", func() (int, error) { <-release; return 1, nil })
+		synctest.Wait()
+		c.forgetValue(func(_ string, v int) bool { return v != 2 })
+		close(release)
+		synctest.Wait()
+		for key, want := range map[string]bool{"a": false, "b": true, "under way": true} {
+			if _, ok := c.peek(key); ok != want {
+				t.Errorf("%s kept: %v, want %v", key, ok, want)
+			}
+		}
+	})
+}

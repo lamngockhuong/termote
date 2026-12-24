@@ -223,6 +223,19 @@ type herdrAgentPane struct {
 	AgentSession *herdrSessionRef `json:"agent_session"`
 }
 
+// hasSession: the session id the pane names is its agent's.
+func (p herdrAgentPane) hasSession() bool {
+	ref := p.AgentSession
+	return ref != nil && ref.Agent == p.Agent && ref.Kind == "id" && isSessionID(ref.Value)
+}
+
+func (p herdrAgentPane) status() string {
+	if !herdrAgentStatuses[p.AgentStatus] {
+		return "unknown"
+	}
+	return p.AgentStatus
+}
+
 // AgentSession reads the session herdr's Claude integration reported for the
 // pane, straight from pane.get rather than the snapshot cache, so /clear or a
 // resume shows up on the next poll: Herdr sends no event when only the
@@ -257,6 +270,33 @@ type herdrSessionList struct {
 // carry the fields AgentSession takes from pane.get, read by Herdr at the
 // call as pane.get's are.
 func (m *herdrMux) ListAgentSessions(ctx context.Context) (agentSessionLocator, error) {
+	panes, err := m.listAgentPanes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &herdrSessionList{m: m, panes: panes}, nil
+}
+
+// ListAgentStates is what one agent.list says of every agent's pane. A
+// session id Herdr reports counts for Claude Code alone: another agent's
+// needs its process or its service (sessionOf).
+func (m *herdrMux) ListAgentStates(ctx context.Context) (map[string]AgentSession, error) {
+	panes, err := m.listAgentPanes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]AgentSession, len(panes))
+	for id, p := range panes {
+		s := AgentSession{Agent: p.Agent, Status: p.status(), Target: id}
+		if p.Agent == "claude" && p.hasSession() {
+			s.ID = p.AgentSession.Value
+		}
+		out[id] = s
+	}
+	return out, nil
+}
+
+func (m *herdrMux) listAgentPanes(ctx context.Context) (map[string]herdrAgentPane, error) {
 	var res struct {
 		Agents []struct {
 			PaneID string `json:"pane_id"`
@@ -266,11 +306,11 @@ func (m *herdrMux) ListAgentSessions(ctx context.Context) (agentSessionLocator, 
 	if err := m.rpc.call(ctx, "agent.list", nil, &res); err != nil {
 		return nil, err
 	}
-	l := &herdrSessionList{m: m, panes: make(map[string]herdrAgentPane, len(res.Agents))}
+	panes := make(map[string]herdrAgentPane, len(res.Agents))
 	for _, a := range res.Agents {
-		l.panes[a.PaneID] = a.herdrAgentPane
+		panes[a.PaneID] = a.herdrAgentPane
 	}
-	return l, nil
+	return panes, nil
 }
 
 // AgentSession is herdrMux.AgentSession over the list. A pane the list lacks
@@ -286,11 +326,7 @@ func (l *herdrSessionList) AgentSession(ctx context.Context, paneID string) (Age
 // sessionOf is the session of paneID, whose agent Herdr reported as p.
 func (m *herdrMux) sessionOf(ctx context.Context, paneID string, p herdrAgentPane) (AgentSession, bool, error) {
 	ref := p.AgentSession
-	hasRef := ref != nil && ref.Agent == p.Agent && ref.Kind == "id" && isSessionID(ref.Value)
-	status := p.AgentStatus
-	if !herdrAgentStatuses[status] {
-		status = "unknown"
-	}
+	hasRef, status := p.hasSession(), p.status()
 	if p.Agent == "codex" {
 		s, ok := AgentSession{}, false
 		if hasRef {

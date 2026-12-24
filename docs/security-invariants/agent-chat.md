@@ -45,7 +45,20 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   lock before each snapshot is observed): only a Claude Code agent whose snapshot status is idle or done
   and whose session says so too has its screen read, through the capture cache the prompt read shares,
   at most `overviewParallel` at once, and only a `menu` prompt marks it, never another dialog shape on an
-  idle screen; the snapshot given is copied, never written. That status reaches every reader of the
+  idle screen; the snapshot given is copied, never written. What a check found is kept for 5 s
+  (`menuChecks`, `menuCheckKeep`, `server/agent_menu_checks.go`), counted from before the screen was asked
+  for, and shared by every reader, so a menu that opens or closes with no other change shows that much
+  later at most, plus the age of a shared capture (500 ms). It is kept under the pane, its status, its
+  session id and its target, and dropped when a snapshot shows the pane gone or not at rest, and once keys may
+  have gone to its dialog (`handleAnswer`, sent or refused by `answer`), with the pane's captures, before the
+  reply (`screenAnswered`, captures first; a check under way then is not used again); a
+  capture or a session lookup that failed is never kept. Only the yes or no and a SHA-256 of the pane's last
+  screen (one that did not change is not parsed again) are held, in memory, never the screen's text.
+  **A kept check only sets the status a snapshot shows: it never decides a key sent, a message or a
+  dialog's card**, which read the screen themselves (`handlePrompt`, `answer`, `noDialog`, `openDialog`;
+  `TestMenuCheckNeverDecidesAWrite`, `TestMenuCheckAgainAfterAnswer`). A job's status (`jobLiveRead`, what
+  `wait --job` ends on) and an automatic send (`askerAtRest`) read the screen too (`menuNow`), so neither goes by
+  a menu that closed or misses one that opened, and a kept check that says otherwise is dropped. That status reaches every reader of the
   snapshot (sidebar, push alerts, `wait`, job lives). Answering it (`leftDialog`) leaves the pane idle,
   not working, so no finished turn follows (`TestSnapshotMenuBlocked`). A box that already holds this very message as text (an earlier send
   refused `paste_not_confirmed` whose paste showed later) gets no second paste: it is submitted

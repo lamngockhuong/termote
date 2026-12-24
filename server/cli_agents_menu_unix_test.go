@@ -93,4 +93,13 @@ func TestAgentsWaitJobMenu(t *testing.T) {
 	if exitCode(err) != agentsExitDialog || !strings.Contains(tc.stdout.String(), "waits on a dialog; see it: termote agents answer %1") {
 		t.Errorf("wait --job: exit %d %s", exitCode(err), tc.stdout)
 	}
+	// The user closes the menu in the terminal, not through Termote: no
+	// dialog is reported again.
+	f.setScreen(fixtureScreen(t, "2.1.352-draft-statusline"))
+	settle()
+	tc.stdout.Reset()
+	err = tc.dispatch("agents", []string{"wait", "--job", j.ID, "--timeout", "2s"})
+	if exitCode(err) != agentsExitIdle || strings.Contains(tc.stdout.String(), "waits on a dialog") {
+		t.Errorf("wait --job, menu closed: exit %d %s", exitCode(err), tc.stdout)
+	}
 }
