@@ -213,8 +213,10 @@ type subagentSession struct {
 	ends     map[string]subagentEnd
 	// commands: the background commands read (agent_bg_commands.go)
 	commands bgCommands
-	files    map[string]subagentFile
-	metas    map[string]subagentMetaFile
+	// wakeup: when the session goes on by itself (agent_wakeup.go)
+	wakeup time.Time
+	files  map[string]subagentFile
+	metas  map[string]subagentMetaFile
 }
 
 type subagentEnd struct{ status, ts string }
@@ -505,7 +507,7 @@ func (ss *subagentSession) scan(path string) {
 		start = max(0, size-agentTailMax)
 		ss.file, ss.covered, ss.sawQueue = id, start == 0, false
 		ss.ends = map[string]subagentEnd{}
-		ss.commands = bgCommands{}
+		ss.commands, ss.wakeup = bgCommands{}, time.Time{}
 		if start > 0 {
 			// The tail goes on from the head's last whole line
 			start = ss.scanRange(f, max(0, start-bgHeadMax), start, true)
@@ -524,7 +526,8 @@ func (ss *subagentSession) scan(path string) {
 // than the reader's buffer is read from its head: a queue-operation row
 // carries the subagent's whole report after its id and status, so its end
 // row can be far longer than the rest. The rows that start or stop a
-// background command are read too (agent_bg_commands.go). head: a part
+// background command are read too (agent_bg_commands.go), and those that set
+// or end a wakeup (agent_wakeup.go). head: a part
 // before the tail, read for the background commands: its ends are kept only
 // for them (scan) and say nothing of how the transcript writes them.
 func (ss *subagentSession) scanRange(f *os.File, start, end int64, head bool) int64 {
@@ -561,6 +564,7 @@ func (ss *subagentSession) scanRange(f *os.File, start, end int64, head bool) in
 		if n == int64(len(line)) && bgCommandLine(line) {
 			ss.addCommandRow(line)
 		}
+		ss.addWakeupRow(line, n == int64(len(line)))
 	}
 }
 

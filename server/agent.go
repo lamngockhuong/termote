@@ -601,6 +601,8 @@ type agentAPI struct {
 	subagentState *subagentStore
 	// subagentWrites: the overview's read of when running subagents wrote
 	subagentWrites *ttlCache[time.Time]
+	// pending shares one read of the work about to go on (pending_work.go)
+	pending *ttlCache[pendingWork]
 	// claudeModels: the model each Claude transcript last names, for the
 	// overview's context window.
 	claudeModels *claudeModels
@@ -741,6 +743,7 @@ func newAgentAPI(m Mux) *agentAPI {
 		subagents:      newTTLCache[subagentsResponse](subagentsTTL),
 		subagentState:  newSubagentStore(time.Now),
 		subagentWrites: newTTLCache[time.Time](subagentsTTL),
+		pending:        newTTLCache[pendingWork](agentCacheTTL),
 		claudeModels:   newClaudeModels(),
 		claudeCompact:  newClaudeCompactReports(),
 		claudeHook:     newClaudeHookStore(),
@@ -759,6 +762,7 @@ func registerAgentRoutes(mux *http.ServeMux, m Mux, uploads *uploadStore) *agent
 	mux.HandleFunc("/api/mux/panes/{id}/agent/subagents/{agentId}/transcript", a.handleSubagentTranscript)
 	mux.HandleFunc("/api/mux/panes/{id}/agent/image", a.handleImage)
 	mux.HandleFunc("/api/mux/overview", a.handleOverview)
+	mux.HandleFunc(pendingWorkRoute, a.handlePendingWork)
 	a.registerInputRoutes(mux)
 	a.registerJobRoutes(mux)
 	return a

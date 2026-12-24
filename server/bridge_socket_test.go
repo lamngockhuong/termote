@@ -348,6 +348,8 @@ func TestMachineForbidden(t *testing.T) {
 		"/api/mux/dispatch/off":         true,
 		"/api/mux/dispatch/x":           true,
 		"/api/mux/dispatched":           false,
+		// What keeps this computer awake is for its own desktop app.
+		"/api/mux/pending-work": true,
 		// So do the schedules, their proposals and the pull request triggers.
 		"/api/mux/schedules":                      false,
 		"/api/mux/schedules/abc":                  false,
