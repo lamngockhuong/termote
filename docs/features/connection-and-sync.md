@@ -31,20 +31,30 @@ goes.
 
 ### What the indicator shows
 
-The indicator has five states: connecting, connected, disconnected, error, and "disconnected by a
-newer window" (evicted) (`pwa/src/components/connection-indicator.tsx#ConnectionState`). Connecting
-is a pulsing warning-coloured dot, connected a green dot, and the three down states a red dot
+The indicator has six states: connecting, connected, disconnected, error, "disconnected by a
+newer window" (evicted), and exited, which reads as disconnected (`pwa/src/components/connection-indicator.tsx#ConnectionState`). Connecting
+is a pulsing warning-coloured dot, connected a green dot, and the four down states a red dot
 (`pwa/src/components/connection-indicator.tsx#STATUS_COLORS`). On screens wider than a phone, a
-Wi-Fi icon sits next to the dot, struck through only in the three down states
+Wi-Fi icon sits next to the dot, struck through only in the four down states
 (`pwa/src/components/connection-indicator.tsx#ConnectionIndicator`). The label and tooltip use the
 message keys `shell.connection.*` (`pwa/src/components/connection-indicator.tsx#STATUS_TEXT`).
 
-The indicator follows the terminal stream, with two exceptions (`pwa/src/App.tsx#connectionState`):
+The indicator follows the terminal stream, with three exceptions (`pwa/src/App.tsx#connectionState`):
 
-- When the last session poll failed, the indicator shows disconnected whatever the stream says. A
-  failing poll can mark the link down, never up.
+- When the last session poll failed, the indicator shows disconnected even while the stream is
+  connected. A failing poll can mark the link down, never up, and never hides a stream already shown
+  as down (an evicted or exited one shows as such).
 - When a focus window shows a file maximized, so no stream is open on purpose
   (`pwa/src/App.tsx#streamOff`), the indicator shows connected as long as the poll works.
+- A connection that was up and is lost shows connecting for the first 4 seconds, so a
+  `termote restart` or `termote update` does not flash as disconnected. The time counts from the
+  first loss until the connection is up again, not from each failed retry. The poll and each
+  terminal's stream have their own time; another session or pane opened in a terminal does not take
+  over the time of the one before it. A connection that was
+  never up, an evicted stream and a program that exited are shown as down at once
+  (`pwa/src/hooks/use-connection-grace.ts#CONNECTION_GRACE_MS`, `#useConnectionGrace`). The
+  **Reconnect** button over the terminal waits the same way
+  (`pwa/src/components/terminal-view.tsx#TerminalView`).
 
 ### Retry by hand
 
@@ -121,7 +131,11 @@ shows the current interval (`pwa/src/components/settings-modal.tsx#SettingsModal
   (`pwa/src/hooks/use-mux-api.ts#REQUEST_TIMEOUT_MS`, `#fetchSnapshot`). Any failure marks the
   server unreachable, which turns the indicator to disconnected
   (`pwa/src/hooks/use-local-sessions.ts#refreshSessions`). The next successful read marks it
-  reachable again (`pwa/src/hooks/use-local-sessions.ts#refreshSessions`). On the very first load
+  reachable again (`pwa/src/hooks/use-local-sessions.ts#refreshSessions`); when the stream comes back
+  after a drop, the app reads the list once more at once instead of waiting for the timer, if the last
+  read failed or one is still waiting (`pwa/src/App.tsx#droppedRef`,
+  `pwa/src/hooks/use-local-sessions.ts#refreshAfterOutage`). A read that fails after a later one
+  succeeded changes nothing. On the very first load
   only, the app shows a placeholder `shell` tab so the screen is not empty
   (`pwa/src/hooks/use-local-sessions.ts#refreshSessions`).
 - **No tab at all.** When the server reports no tab and the device is not view-only, the app creates

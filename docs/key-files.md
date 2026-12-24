@@ -41,6 +41,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/hooks/use-sidebar-agents-collapsed.ts`   | Agents section folded or not, kept on the device                    |
 | `pwa/src/components/sidebar-row-classes.ts`       | Row classes of the sidebar's tabs, workspaces and agents            |
 | `pwa/src/components/connection-indicator.tsx`     | Connection status indicator with retry                              |
+| `pwa/src/hooks/use-connection-grace.ts`           | A lost connection reads as connecting for its first 4 seconds       |
 | `pwa/src/components/localhost-notice.tsx`         | Offers a page opened through localhost the same at 127.0.0.1        |
 | `pwa/src/utils/loopback-address.ts`               | Why 127.0.0.1, not localhost (::1); the page's 127.0.0.1 URL        |
 | `pwa/src/components/command-history-dropdown.tsx` | Command search/recall UI                                            |

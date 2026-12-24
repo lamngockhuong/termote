@@ -117,7 +117,27 @@ export function useTermSocket({
   onOpen,
   spareToken = false,
 }: Options) {
-  const [state, setState] = useState<ConnectionState>('connecting')
+  // Which stream this is: a change of it, and only that, opens another one.
+  // tmux's is the session, not the pane: its window indexes shift.
+  const connectKey = followPane
+    ? paneId
+    : paneId
+      ? `pane:${streamKey ?? ''}`
+      : undefined
+  // The state and the stream it is about
+  const [live, setLive] = useState<{ stream?: string; state: ConnectionState }>(
+    { state: 'connecting' },
+  )
+  // The stream the sockets are opened for, set as they are, not in the render
+  const streamRef = useRef<string | undefined>(undefined)
+  const setState = useCallback((state: ConnectionState) => {
+    const stream = streamRef.current
+    setLive((l) =>
+      l.stream === stream && l.state === state ? l : { stream, state },
+    )
+  }, [])
+  // Until the new stream's connect has run, live is still the old one's
+  const state = live.stream === connectKey ? live.state : 'connecting'
   const wsRef = useRef<TermTransport | null>(null)
   // Bumped on every connect/teardown; callbacks of an older socket are ignored.
   const genRef = useRef(0)
@@ -283,23 +303,19 @@ export function useTermSocket({
         if (ev.code === CLOSE_EVICTED || exited) {
           stopRef.current = 'stopped'
           exitedRef.current = exited
-          setState(exited ? 'disconnected' : 'evicted')
+          setState(exited ? 'exited' : 'evicted')
           return
         }
         scheduleRetry('disconnected')
       }
     },
-    [teardown, clearStartTimer, syncVisible],
+    [teardown, clearStartTimer, syncVisible, setState],
   )
 
   // Open on mount and when the pane first becomes known; follow pane changes
   // only when asked.
-  const connectKey = followPane
-    ? paneId
-    : paneId
-      ? `pane:${streamKey ?? ''}`
-      : undefined
   useEffect(() => {
+    streamRef.current = connectKey
     if (!connectKey) {
       setState('connecting')
       return
@@ -307,7 +323,7 @@ export function useTermSocket({
     attemptRef.current = 0
     connect()
     return teardown
-  }, [connectKey, connect, teardown])
+  }, [connectKey, connect, teardown, setState])
 
   // An exited stream whose pane is still listed reconnects, once per exit.
   useEffect(() => {
@@ -376,7 +392,7 @@ export function useTermSocket({
       window.removeEventListener('offline', onOffline)
       window.removeEventListener('online', onOnline)
     }
-  }, [connect, teardown, syncVisible])
+  }, [connect, teardown, syncVisible, setState])
 
   // The pane shown or hidden on the page (another view, another pane)
   // biome-ignore lint/correctness/useExhaustiveDependencies: visibleRef carries it
@@ -409,5 +425,5 @@ export function useTermSocket({
     connect()
   }, [connect])
 
-  return { state, send, sendResize, sendDrive, reconnect }
+  return { state, stream: connectKey, send, sendResize, sendDrive, reconnect }
 }

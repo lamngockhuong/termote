@@ -111,6 +111,7 @@ import {
 import { useAppBadge } from './hooks/use-app-badge'
 import { useChatHold } from './hooks/use-chat-hold'
 import { useCommandHistory } from './hooks/use-command-history'
+import { useConnectionGrace } from './hooks/use-connection-grace'
 import { useDesktopHeldReply } from './hooks/use-desktop-held-reply'
 import { useDesktopNextWaiting } from './hooks/use-desktop-next-waiting'
 import { useDesktopUpdateStatus } from './hooks/use-desktop-update-status'
@@ -440,6 +441,16 @@ export default function App({
   )
   // State of the terminal stream, reported by TerminalView.
   const [streamState, setStreamState] = useState<ConnectionState>('connecting')
+  // The same as shown: a loss reads as connecting at first. Kept by each
+  // terminal, so a pane picked shows its own.
+  const [streamShown, setStreamShown] = useState<ConnectionState>('connecting')
+  const onStreamState = useCallback(
+    (state: ConnectionState, shown: ConnectionState) => {
+      setStreamState(state)
+      setStreamShown(shown)
+    },
+    [],
+  )
   const { settings, updateSetting } = useSettings()
   const [ctrlActive, setCtrlActive] = useState(false)
   const [imeMode, setImeMode] = useState(false)
@@ -540,6 +551,7 @@ export default function App({
     isReady,
     isServerReachable,
     refreshSessions,
+    refreshAfterOutage,
     mux,
     capsLoaded,
     clockOffset,
@@ -1508,16 +1520,25 @@ export default function App({
   // still backing off.
   // Without a stream on purpose (a focus window's file covers the terminal)
   // the server's own state is all there is to show.
-  const connectionState: ConnectionState = !isServerReachable
-    ? 'disconnected'
-    : streamOff
-      ? 'connected'
-      : streamState
+  // A failed poll has a grace of its own, over every stream: a stream already
+  // shown as down (evicted and exited at once) is not hidden by it.
+  const pollState = useConnectionGrace(
+    !isServerReachable
+      ? 'disconnected'
+      : capsLoaded
+        ? 'connected'
+        : 'connecting',
+  )
+  const terminalState = streamOff ? 'connected' : streamShown
+  const connectionState =
+    isServerReachable || isDown(terminalState) ? terminalState : pollState
 
   // The server's version, read on start, whenever the terminal stream comes
   // back (an update restarts the server) and when the app is shown again:
   // another /api/mux version replaces this page at once, another release
-  // offers the reload (the banner).
+  // offers the reload (the banner). A poll that failed meanwhile, or is still
+  // waiting, is read again at once: until the next one, up to 5 minutes away,
+  // the indicator would stay down.
   const droppedRef = useRef(false)
   useEffect(() => {
     if (isDown(streamState)) {
@@ -1525,8 +1546,9 @@ export default function App({
     } else if (streamState === 'connected' && droppedRef.current) {
       droppedRef.current = false
       checkServerVersion()
+      void refreshAfterOutage()
     }
-  }, [streamState])
+  }, [streamState, refreshAfterOutage])
   useEffect(() => {
     checkServerVersion()
     checkRelease()
@@ -3522,7 +3544,7 @@ export default function App({
                             (isTerminalView
                               ? !panelMaximized
                               : currentView.id === CHAT_VIEW_ID),
-                          onConnectionStateChange: setStreamState,
+                          onConnectionStateChange: onStreamState,
                           onPasteImage: uploadsOn ? attachImage : undefined,
                         }}
                       />

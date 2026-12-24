@@ -139,7 +139,8 @@ stateDiagram-v2
   evicted --> connecting: Reconnect pressed
 ```
 
-`exited` is shown as `disconnected` with the stream stopped. States from
+`exited` is worded as `disconnected`, with the stream stopped. The app shows a lost connection as
+connecting for its first 4 seconds, see [connection and sync](connection-and-sync.md). States from
 `pwa/src/hooks/use-term-socket.ts#connect`, `#useTermSocket`.
 
 ### Fullscreen

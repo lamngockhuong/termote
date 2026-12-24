@@ -189,6 +189,43 @@ describe('useTermSocket', () => {
     expect(result.current.state).toBe('connecting')
   })
 
+  it("never says another stream is in the old one's state", async () => {
+    const seen: string[] = []
+    const { rerender } = renderHook(
+      ({ paneId }: { paneId: string }) => {
+        const { state, stream } = useTermSocket({
+          paneId,
+          followPane: true,
+          getSize: () => null,
+          onOutput: vi.fn(),
+        })
+        seen.push(`${stream} ${state}`)
+      },
+      { initialProps: { paneId: 'p1' } },
+    )
+    await flush()
+    act(() => last().open())
+    expect(seen).toContain('p1 connected')
+    rerender({ paneId: 'p2' })
+    expect(seen).not.toContain('p2 connected')
+    await flush()
+    act(() => last().open())
+    expect(seen.at(-1)).toBe('p2 connected')
+  })
+
+  it('keeps its stream when tmux renumbers the pane, over retries too', async () => {
+    const { result, rerender } = setup({ paneId: '$1:2', streamKey: '$1' })
+    await flush()
+    act(() => last().open())
+    const { stream } = result.current
+    rerender({ paneId: '$1:1', streamKey: '$1' })
+    expect(result.current).toMatchObject({ stream, state: 'connected' })
+    act(() => last().closeWith(1006))
+    expect(result.current).toMatchObject({ stream, state: 'disconnected' })
+    rerender({ paneId: '$2:1', streamKey: '$2' })
+    expect(result.current.stream).not.toBe(stream)
+  })
+
   it('opens the stream with token, pane and size, then reports connected', async () => {
     const { result, onOpen } = setup()
     expect(result.current.state).toBe('connecting')
@@ -449,7 +486,7 @@ describe('useTermSocket', () => {
     expect(FakeWS.instances).toHaveLength(2)
   })
 
-  it('stays disconnected after the process exited', async () => {
+  it('stays down after the process exited', async () => {
     const { result, onControl } = setup()
     await flush()
     const ws = last()
@@ -457,7 +494,7 @@ describe('useTermSocket', () => {
     ws.message('{"type":"exit","code":0}')
     expect(onControl).toHaveBeenCalledWith({ type: 'exit', code: 0 })
     act(() => ws.closeWith(1000))
-    expect(result.current.state).toBe('disconnected')
+    expect(result.current.state).toBe('exited')
     await act(async () => {
       vi.advanceTimersByTime(60_000)
     })
@@ -571,7 +608,7 @@ describe('useTermSocket', () => {
     expect(FakeWS.instances).toHaveLength(1)
     last().message('{"type":"exit","code":0}')
     act(() => last().closeWith(1000))
-    expect(result.current.state).toBe('disconnected')
+    expect(result.current.state).toBe('exited')
     // The pane is gone from the next snapshot: nothing.
     rerender({ paneId: '0', paneSeen: undefined })
     await flush()
