@@ -157,7 +157,7 @@ func (a *agentAPI) handleGrants(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	live := a.viewJob(cur).Live
-	if cur.Agent == nil || live.Status == "gone" || live.Status == "unknown" {
+	if !live.runs() {
 		writeJobError(w, invalidJob("the job's agent does not run: a grant needs it"))
 		return
 	}

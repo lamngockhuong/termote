@@ -6,7 +6,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -439,87 +438,6 @@ func (a *agentAPI) captureScreen(wr agentWriter, paneID string, s AgentSession) 
 		defer cancel()
 		return wr.Capture(ctx, s.Target)
 	})
-}
-
-// menuBlocked is snap with every Claude Code agent whose status says its
-// turn is over (idle, done) but whose screen shows a select menu
-// (AgentPrompt.menu: an onboarding nudge over its input box, which leaves
-// its status idle) marked blocked, so the sidebar, the activity ring, the
-// push alerts and job waits see it waiting on the user. Only those agents'
-// screens are read, through the capture cache the prompt read shares, a few
-// at once; snap itself is never written (Herdr's is shared with its cache).
-func (a *agentAPI) menuBlocked(snap Snapshot) Snapshot {
-	if _, ok := a.m.(agentWriter); !ok || a.loc == nil {
-		return snap
-	}
-	var ids []string
-	for _, g := range snap.Groups {
-		for _, t := range g.Tabs {
-			for _, p := range t.Panes {
-				if ag := p.Agent; ag != nil && ag.Name == "claude" && (ag.Status == "idle" || ag.Status == "done") {
-					ids = append(ids, p.ID)
-				}
-			}
-		}
-	}
-	if len(ids) == 0 {
-		return snap
-	}
-	menus := make([]bool, len(ids))
-	share := a.sharedSessions(ids)
-	sem := make(chan struct{}, overviewParallel)
-	var wg sync.WaitGroup
-	for i := range ids {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			share(ids[i])
-			menus[i] = a.screenMenu(ids[i])
-		}()
-	}
-	wg.Wait()
-	if !slices.Contains(menus, true) {
-		return snap
-	}
-	blocked := map[string]bool{}
-	for i, id := range ids {
-		blocked[id] = menus[i]
-	}
-	out := copySnapshot(snap)
-	for gi := range out.Groups {
-		for ti := range out.Groups[gi].Tabs {
-			for pi := range out.Groups[gi].Tabs[ti].Panes {
-				p := &out.Groups[gi].Tabs[ti].Panes[pi]
-				if p.Agent != nil && blocked[p.ID] {
-					ag := *p.Agent
-					ag.Status, ag.screenMenu = "blocked", true
-					p.Agent = &ag
-				}
-			}
-		}
-	}
-	return out
-}
-
-// screenMenu: the Claude Code pane's session says its turn is over and its
-// screen shows a select menu; a read that fails shows none.
-func (a *agentAPI) screenMenu(paneID string) bool {
-	wr, ok := a.m.(agentWriter)
-	if !ok {
-		return false
-	}
-	s, err := a.session(paneID)
-	if err != nil || !claudeAtRest(s) {
-		return false
-	}
-	screen, err := a.captureScreen(wr, paneID, s)
-	if err != nil {
-		return false
-	}
-	p := readAgentScreen(s.Agent, screen).prompt
-	return p != nil && p.menu
 }
 
 // summarizePane reads the end of the pane's transcript through the cache

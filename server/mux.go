@@ -475,6 +475,9 @@ type AgentInfo struct {
 	// screenMenu: Blocked only because the screen shows a Claude Code menu
 	// its status does not report (agentAPI.menuBlocked); never sent.
 	screenMenu bool
+	// sessionID: the agent's session, where the snapshot's own lookup found
+	// it (lookupAgentsWith); never sent.
+	sessionID string
 }
 
 // inputError is a client mistake; its message is safe to return verbatim.

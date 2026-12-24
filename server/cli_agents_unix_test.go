@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -37,12 +38,28 @@ type agentsFake struct {
 	promptText []string
 	promptDir  string
 	state      string // what AgentStartState reports
+	// captureFails: how many of the next captures fail
+	captureFails atomic.Int32
+	// captureHeld: captures answer only once their reader gives up
+	captureHeld atomic.Bool
 }
 
 var _ agentStarter = (*agentsFake)(nil)
 
 func (f *agentsFake) Caps() Caps   { return Caps{AgentStart: true, Files: true} }
 func (f *agentsFake) Name() string { return "tmux" }
+
+func (f *agentsFake) Capture(ctx context.Context, target string) (string, error) {
+	if f.captureHeld.Load() {
+		<-ctx.Done()
+		return "", ctx.Err()
+	}
+	if f.captureFails.Load() > 0 {
+		f.captureFails.Add(-1)
+		return "", errors.New("no answer")
+	}
+	return f.fakeWriter.Capture(ctx, target)
+}
 
 func (f *agentsFake) Snapshot(context.Context) (Snapshot, error) {
 	f.snapMu.Lock()
@@ -631,13 +648,15 @@ func TestAgentsAnswer(t *testing.T) {
 	if last := f.keys[len(f.keys)-1]; last[0] != "1" {
 		t.Errorf("keys %v", f.keys)
 	}
-	// Answered within the screen cache: not answerable again.
+	// A screen that still draws the dialog just answered: not answerable again.
+	f.setScreen(fixtureScreen(t, "2.1.286-permission-bash"))
 	tc.stdout.Reset()
 	if err := tc.dispatch("agents", []string{"answer", "%2", "1"}); err == nil || !strings.Contains(err.Error(), "cannot be answered right now") {
 		t.Errorf("just answered: %v", err)
 	}
 	// No dialog any more.
 	f.mu.Lock()
+	f.screen = boxScreen("")
 	f.session.Status = "idle"
 	f.mu.Unlock()
 	time.Sleep(agentCacheTTL + 50*time.Millisecond)

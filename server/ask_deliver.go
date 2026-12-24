@@ -203,8 +203,21 @@ func (a *agentAPI) freshSnapshot(ctx context.Context) (Snapshot, error) {
 // running in the background, as an automatic send to a job's agent needs.
 func (a *agentAPI) askerAtRest(p snapPane, s AgentSession) bool {
 	switch p.status() {
-	case "working", "blocked":
+	case "working":
 		return false
+	case "blocked":
+		// Only a menu the snapshot saw may have closed since, which the
+		// screen has to show.
+		if !p.pane.Agent.screenMenu {
+			return false
+		}
+		if menu, ok := a.menuNow(p.pane.ID, s); menu || !ok {
+			return false
+		}
+	default:
+		if menu, _ := a.menuNow(p.pane.ID, s); menu {
+			return false
+		}
 	}
 	return s.Agent != "claude" || a.screenBackground(p.pane.ID, false) == ""
 }

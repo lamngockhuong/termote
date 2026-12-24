@@ -445,6 +445,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/system_<os>.go`                           | Host stats per OS: CPU, load, memory, swap, disk, battery           |
 | `server/system_parse.go`                          | Pure parsers: /proc, power_supply, pmset, ps, sysctl                |
 | `server/system_sampler.go`                        | One sampler (5 s, 15 min history), `GET /api/mux/system`            |
+| `server/agent_menu_checks.go`                     | Agents at rest whose screen shows a menu, kept 5 s                  |
 | `server/agent_overview.go`                        | `/overview`: each agent's last text, context, git changes           |
 | `server/agent_overview_accounts.go`               | `/overview?only=accounts`: panes read once a minute at most         |
 | `server/agent_waiting.go`                         | Overview: what a blocked agent's dialog waits for, in a few words   |

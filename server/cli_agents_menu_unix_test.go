@@ -76,6 +76,130 @@ func TestAgentsMenuOverBox(t *testing.T) {
 	}
 }
 
+// menuWait is a wait on the idle pane %2 whose changes since mark an agents
+// list has recorded.
+type menuWait struct {
+	*testCLI
+	f    *agentsFake
+	mark uint64
+}
+
+func newMenuWait(t *testing.T) *menuWait {
+	t.Helper()
+	shortWait(t)
+	tc, f := agentsTest(t, lines(0, 1))
+	f.setStatus("%2", "idle")
+	tc.dispatch("agents", []string{"list"})
+	port, _ := tc.agentsPort()
+	m, err := tc.activityLatest(port)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &menuWait{tc, f, m}
+}
+
+// blocked lists the agents until %2 is recorded blocked.
+func (w *menuWait) blocked(t *testing.T) {
+	t.Helper()
+	port, _ := w.agentsPort()
+	for deadline := time.Now().Add(2 * menuCheckKeep); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		s, err := w.agentsSnapshot(port)
+		if p, ok := findAgentPane(s, "%2"); err == nil && ok && p.status() == "blocked" {
+			return
+		}
+	}
+	t.Fatal("%2 was never blocked")
+}
+
+func (w *menuWait) wait() (code int, out string) {
+	w.stdout.Reset()
+	err := w.dispatch("agents", []string{"wait", "%2@" + strconv.FormatUint(w.mark, 10), "--timeout", "10s"})
+	return exitCode(err), w.stdout.String()
+}
+
+const menuWaitDialog = "web/ui (%2) waits on a dialog; see it: termote agents answer %2\n"
+
+// A wait on a pane reads the screen before it reports a dialog: a menu the
+// user has just closed in the terminal is none, also when a first read
+// fails; one of the agent's own status is, even with no card on the screen or
+// with no screen to read.
+func TestAgentsWaitMenuClosed(t *testing.T) {
+	for name, tc := range map[string]struct {
+		own   bool
+		fails int32
+	}{
+		"a menu closed":                {},
+		"a menu closed, a read failed": {fails: 1},
+		"a dialog with no card":        {own: true},
+		"a dialog, no screen":          {own: true, fails: 1000},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newMenuWait(t)
+			if tc.own {
+				w.f.setStatus("%2", "blocked")
+			} else {
+				w.f.setScreen(fixtureScreen(t, "2.1.352-menu-above-box-draft"))
+			}
+			w.blocked(t)
+			w.f.setScreen(fixtureScreen(t, "2.1.352-draft-statusline"))
+			settle()
+			w.f.captureFails.Store(tc.fails)
+			if tc.fails == 1 {
+				// The server keeps a failed capture for agentCacheTTL, which
+				// the real pause between polls outlasts.
+				agentsWaitEvery = agentCacheTTL
+			}
+			code, out := w.wait()
+			if tc.own && (code != agentsExitDialog || !strings.Contains(out, menuWaitDialog)) {
+				t.Errorf("wait: exit %d %s", code, out)
+			}
+			if !tc.own && (code != 0 || !strings.Contains(out, "web/ui (%2) is done") || strings.Contains(out, "dialog")) {
+				t.Errorf("wait: exit %d %s", code, out)
+			}
+		})
+	}
+}
+
+// A menu that opened on a pane at rest, which the server's kept check does
+// not know yet, ends the wait as a dialog, not as nothing to wait for.
+func TestAgentsWaitMenuOpened(t *testing.T) {
+	w := newMenuWait(t)
+	settle()
+	w.f.setScreen(fixtureScreen(t, "2.1.352-menu-above-box-draft"))
+	if code, out := w.wait(); code != agentsExitDialog || !strings.Contains(out, menuWaitDialog) {
+		t.Errorf("wait: exit %d %s", code, out)
+	}
+}
+
+// A screen that does not answer keeps a wait little longer than its timeout,
+// and no pane is looked at past it.
+func TestAgentsWaitReadsEndAtTheDeadline(t *testing.T) {
+	w := newMenuWait(t)
+	port, _ := w.agentsPort()
+	s, err := w.agentsSnapshot(port)
+	p, ok := findAgentPane(s, "%2")
+	if err != nil || !ok {
+		t.Fatal(err, ok)
+	}
+	settle()
+	w.f.captureHeld.Store(true)
+	start := time.Now()
+	if w.anyScreenDialog(port, s, []string{p.key()}, start.Add(300*time.Millisecond)) {
+		t.Error("a dialog on a screen that was not read")
+	}
+	if _, closed, err := w.dialogClosed(port, s, map[string]waitEnd{p.key(): waitDialog}, start); closed || err == nil {
+		t.Errorf("closed %v, error %v", closed, err)
+	}
+	if d := time.Since(start); d < 300*time.Millisecond || d > 2*time.Second {
+		t.Errorf("the reads took %v", d)
+	}
+	start = time.Now()
+	w.anyScreenDialog(port, s, []string{p.key()}, start)
+	if d := time.Since(start); d > 10*time.Millisecond {
+		t.Errorf("a screen was read past the deadline (%v)", d)
+	}
+}
+
 // wait --job (and so wait --mine, which reads the same jobs) reports a job
 // whose Claude Code shows a menu over its box as waiting on a dialog: the
 // server's own status says blocked, though Claude Code's says idle.
@@ -92,5 +216,14 @@ func TestAgentsWaitJobMenu(t *testing.T) {
 	err := tc.dispatch("agents", []string{"wait", "--job", j.ID, "--timeout", "2s"})
 	if exitCode(err) != agentsExitDialog || !strings.Contains(tc.stdout.String(), "waits on a dialog; see it: termote agents answer %1") {
 		t.Errorf("wait --job: exit %d %s", exitCode(err), tc.stdout)
+	}
+	// The user closes the menu in the terminal, not through Termote: no
+	// dialog is reported again.
+	f.setScreen(fixtureScreen(t, "2.1.352-draft-statusline"))
+	settle()
+	tc.stdout.Reset()
+	err = tc.dispatch("agents", []string{"wait", "--job", j.ID, "--timeout", "2s"})
+	if exitCode(err) != agentsExitIdle || strings.Contains(tc.stdout.String(), "waits on a dialog") {
+		t.Errorf("wait --job, menu closed: exit %d %s", exitCode(err), tc.stdout)
 	}
 }

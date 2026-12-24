@@ -89,8 +89,9 @@ condition drops, while the session list catches up with an agent that is startin
   started without `--session`, or one whose service is not running, shows only the agent's logo
   (`server/agent_opencode.go`, `server/agent.go#agentAPI.agentError`).
 - **Herdr.** The agent and session come from Herdr's `pane.get`
-  (`server/mux_herdr.go#herdrMux.AgentSession`), or from one `agent.list` when the overview or the
-  check for select menus looks up several panes (`server/mux_herdr.go#herdrMux.ListAgentSessions`).
+  (`server/mux_herdr.go#herdrMux.AgentSession`), or from one `agent.list` when the overview looks up
+  several panes (`server/mux_herdr.go#herdrMux.ListAgentSessions`) or select menus are checked for
+  (`server/mux_herdr.go#herdrMux.ListAgentStates`).
   Never from the cached snapshot: Herdr sends no event when only the session changes. The checks
   before a write always use `pane.get` (`server/mux_herdr.go#herdrMux.AgentSessionNow`).
 - A pane with no agent session answers 404 (`server/agent.go#agentAPI.agentError`).

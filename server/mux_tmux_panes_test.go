@@ -151,9 +151,9 @@ func TestTmuxSnapshotAgentPerPane(t *testing.T) {
 	got := lookupAgentsWith(context.Background(), []agentPane{{paneID: "%3", panePID: "101"}, {pane: 1, paneID: "%4", panePID: "102"}},
 		func(p agentPane) (AgentSession, bool) {
 			asked = append(asked, p.paneID)
-			return AgentSession{Agent: "claude", Status: "idle"}, p.paneID == "%4"
+			return AgentSession{Agent: "claude", ID: testSessionID, Status: "idle"}, p.paneID == "%4"
 		})
-	if len(got) != 2 || got[0] != nil || got[1] == nil || strings.Join(asked, ",") != "%3,%4" {
+	if len(got) != 2 || got[0] != nil || got[1] == nil || got[1].sessionID != testSessionID || strings.Join(asked, ",") != "%3,%4" {
 		t.Errorf("agents = %+v, asked %v", got, asked)
 	}
 	snap, err := tmuxMux{}.Snapshot(context.Background())
