@@ -333,7 +333,7 @@ func TestGateProcessLeavesDaemon(t *testing.T) {
 	}
 	gateUntil(t, "the daemon counts", func() bool { return len(tickers(work)) == 1 })
 	pid := tickers(work)[0]
-	defer testKill(pid)
+	defer func() { testKill(pid); gateGone(t, []int{pid}) }()
 	if !h.slotsFree() {
 		t.Error("a daemon left behind holds the slot")
 	}

@@ -695,6 +695,7 @@ func TestGateProcessGoneBlind(t *testing.T) {
 		for _, p := range pids {
 			testKill(p)
 		}
+		gateGone(t, pids)
 	}()
 	if err := os.WriteFile(blind, nil, 0o600); err != nil {
 		t.Fatal(err)

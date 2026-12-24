@@ -177,7 +177,7 @@ func TestGateProcessPause(t *testing.T) {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { testKill(cmd.Process.Pid); _ = cmd.Wait() }()
+	defer func() { testKill(cmd.Process.Pid); _ = cmd.Wait(); gateGone(t, tickers(work)) }()
 	gateUntil(t, "three levels run", func() bool { return len(tickers(work)) == 3 })
 	all := func(state byte) func() bool {
 		return func() bool {

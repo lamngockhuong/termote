@@ -75,6 +75,7 @@ func TestGateProcessPause(t *testing.T) {
 	defer func() {
 		testKill(cmd.Process.Pid)
 		_ = cmd.Wait()
+		gateGone(t, tickers(work))
 	}()
 	gateUntil(t, "three levels run", func() bool { return len(tickers(work)) == 3 })
 	counts := func() map[string]string {
@@ -211,6 +212,7 @@ func TestGateProcessPauseRefused(t *testing.T) {
 	defer func() {
 		testKill(cmd.Process.Pid)
 		_ = cmd.Wait()
+		gateGone(t, tickers(work))
 	}()
 	gateUntil(t, "both run", func() bool { return len(tickers(work)) == 2 })
 	may := 0

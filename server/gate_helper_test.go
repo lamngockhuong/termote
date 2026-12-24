@@ -141,7 +141,9 @@ func gateDo(what string, args []string) {
 			}
 		}
 	case "admit": // <gate dir> <file>: holds the queue's lock for good
-		if _, err := tryStateLock(filepath.Join(args[0], "admit.lock")); err == nil {
+		f, err := tryStateLock(filepath.Join(args[0], "admit.lock"))
+		if err == nil {
+			defer f.Close() // else a garbage collection closes it, and frees the lock
 			appendLine(args[1], "held")
 			select {}
 		}
@@ -313,6 +315,13 @@ func tickers(dir string) []int {
 		}
 	}
 	return out
+}
+
+// gateGone waits until the processes are gone: one still counting would write
+// to the test's directory while that is removed.
+func gateGone(t *testing.T, pids []int) {
+	t.Helper()
+	gateUntil(t, "every process is gone", func() bool { return !anyAlive(pids) })
 }
 
 func anyAlive(pids []int) bool {
