@@ -30,8 +30,18 @@ import (
 // another place than the one shown.
 
 // gateCacheWait is the time one cache gets for its tool's answers and its
-// measurement. A variable for tests.
+// measurement. A variable for tests, as cacheLooks.
 var gateCacheWait = 10 * time.Second
+
+// cacheLooks bounds what does not end with that time: a disk that gives no
+// answer, or a program that waits for one and cannot be ended.
+var cacheLooks = newGateLooks(gateCacheWait + 2*time.Second)
+
+// Why the size of a cache is not known.
+var (
+	errCacheNotAsked = errors.New("its size was not asked for")
+	errCacheUnread   = errors.New("its size could not be read")
+)
 
 // gateCache is one kind of cache.
 type gateCache struct {
@@ -42,9 +52,14 @@ type gateCache struct {
 	// movers are the variables that put the cache elsewhere.
 	movers []string
 	// opaque: with a mover set its place cannot be asked for without
-	// reaching a remote engine.
+	// reaching a remote engine, or taking up more settings than its place.
 	opaque bool
-	ask    func(q cacheQuery) (cacheTarget, error)
+	// shim: its program may be a launcher that runs what it finds in the
+	// folders of cacheDirVars, so it is not asked with these moved.
+	shim bool
+	// whole: its command deletes the folder itself, not only what is in it.
+	whole bool
+	ask   func(q cacheQuery) (cacheTarget, error)
 	// where finds the folders of a cache Termote only measures.
 	where func(c *cli) []string
 }
@@ -53,6 +68,7 @@ type gateCache struct {
 type cacheTarget struct {
 	dirs   []string // folders, links resolved
 	also   []string // folders it empties a part of: they count in what was freed
+	link   bool     // the tool knows the folder by a link
 	engine string   // the address of a container engine, instead of folders
 	vars   []string // variables that keep the tool to this target
 	size   func(q cacheQuery) (cacheSize, error)
@@ -63,7 +79,7 @@ type cacheTarget struct {
 }
 
 func (t cacheTarget) same(o cacheTarget) bool {
-	return slices.Equal(t.dirs, o.dirs) && slices.Equal(t.also, o.also) && t.engine == o.engine && t.manual == o.manual && slices.Equal(t.vars, o.vars)
+	return slices.Equal(t.dirs, o.dirs) && slices.Equal(t.also, o.also) && t.link == o.link && t.engine == o.engine && t.manual == o.manual && slices.Equal(t.vars, o.vars)
 }
 
 // cacheSize is how much disk a cache takes. sole leaves out the files that
@@ -76,21 +92,21 @@ type cacheSize struct {
 var gateCaches = []gateCache{
 	{name: "go-build", tools: []string{"go"}, clean: []string{"clean", "-cache"}, movers: []string{"GOCACHE", "GOENV"},
 		ask: askCacheDir("env", "GOCACHE")},
-	{name: "go-mod", tools: []string{"go"}, clean: []string{"clean", "-modcache"}, movers: []string{"GOMODCACHE", "GOPATH", "GOENV"},
+	{name: "go-mod", tools: []string{"go"}, clean: []string{"clean", "-modcache"}, movers: []string{"GOMODCACHE", "GOPATH", "GOENV"}, whole: true,
 		ask: askCacheDir("env", "GOMODCACHE")},
 	{name: "pnpm", tools: []string{"pnpm"}, clean: []string{"store", "prune"}, note: "removes only the packages no project uses",
-		movers: append(npmStyle("store_dir", "npm_config_", "pnpm_config_"), append(npmStyle("userconfig", "npm_config_"), "PNPM_HOME")...),
-		ask:    askCacheDir("store", "path")},
+		movers: append(npmStyle("store_dir", "npm_config_", "pnpm_config_"), append(npmStyle("userconfig", "npm_config_"), "PNPM_HOME")...), shim: true,
+		ask: askCacheDir("store", "path")},
 	{name: "npm", tools: []string{"npm"}, clean: []string{"cache", "clean", "--force"},
-		movers: npmStyle("cache", "npm_config_", "userconfig", "npm_config_"), ask: askNpmCache},
+		movers: npmStyle("cache", "npm_config_", "userconfig", "npm_config_", "globalconfig", "npm_config_"), whole: true, ask: askNpmCache},
 	{name: "yarn", tools: []string{"yarn"}, clean: []string{"cache", "clean"},
-		movers: append(npmStyle("cache_folder", "yarn_", "npm_config_"), "YARN_GLOBAL_FOLDER"), ask: askYarnCache},
+		movers: append(npmStyle("cache_folder", "yarn_", "npm_config_"), "YARN_GLOBAL_FOLDER"), shim: true, whole: true, ask: askYarnCache},
 	{name: "pip", tools: []string{"pip", "pip3"}, clean: []string{"cache", "purge"}, movers: []string{"PIP_CACHE_DIR", "PIP_CONFIG_FILE", "PIP_NO_CACHE_DIR"},
 		ask: askCacheDir("cache", "dir")},
 	{name: "uv", tools: []string{"uv"}, clean: []string{"cache", "prune"}, note: "removes only what uv no longer uses",
 		movers: []string{"UV_CACHE_DIR", "UV_CONFIG_FILE"}, ask: askCacheDir("cache", "dir")},
-	{name: "homebrew", tools: []string{"brew"}, clean: []string{"cleanup"}, note: "also uninstalls old versions of formulae and casks; keeps recent downloads and unused formulae",
-		movers: []string{"HOMEBREW_CACHE"}, ask: askBrewCache},
+	{name: "homebrew", tools: []string{"brew"}, clean: []string{"cleanup"}, note: "also uninstalls old versions of formulae and deletes old logs; keeps recent downloads",
+		movers: []string{"HOMEBREW_CACHE", "HOMEBREW_LOGS", "HOMEBREW_CLEANUP_MAX_AGE_DAYS"}, opaque: true, ask: askBrewCache},
 	{name: "docker", tools: []string{"docker"}, clean: []string{"builder", "prune", "--force"}, note: "removes the build cache no image needs",
 		movers: []string{"DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG"}, ask: askDocker},
 	{name: "podman", tools: []string{"podman"}, clean: []string{"builder", "prune", "--force"}, note: "removes every dangling image, which Podman keeps its build cache in",
@@ -157,12 +173,41 @@ var cacheVars = []string{
 	"USER", "LOGNAME", "TMPDIR", "TERM",
 	"LANG", "LANGUAGE", "LC_ALL", "LC_CTYPE", "LC_MESSAGES",
 	"SystemRoot", "SystemDrive", "windir", "ComSpec", "PATHEXT", "TEMP", "TMP", "USERNAME", "HOMEDRIVE", "HOMEPATH",
-	"HOMEBREW_NO_CLEANUP_FORMULAE", "HOMEBREW_CLEANUP_MAX_AGE_DAYS", // what the user keeps
-	"APPDATA", "LOCALAPPDATA", "ProgramData", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "OS",
+	"HOMEBREW_NO_CLEANUP_FORMULAE", // what the user keeps
+	"ProgramData", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "OS",
 }
 
-// cacheDirVars hold a folder: one that is not absolute means nothing.
-var cacheDirVars = []string{"XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR"}
+// cacheDirVars are the variables that move the folders every tool keeps its
+// caches and settings in, with where these are without them. A project's shell
+// can set them too, so they count as movers of each cache.
+func (c *cli) cacheDirVars() [][2]string {
+	if c.goos == "windows" {
+		return [][2]string{{"LOCALAPPDATA", filepath.Join(c.home, "AppData", "Local")}, {"APPDATA", filepath.Join(c.home, "AppData", "Roaming")}}
+	}
+	return [][2]string{{"XDG_CACHE_HOME", filepath.Join(c.home, ".cache")}, {"XDG_CONFIG_HOME", filepath.Join(c.home, ".config")}, {"XDG_DATA_HOME", filepath.Join(c.home, ".local", "share")}}
+}
+
+// cacheMovers lists the variables of this shell that may put g elsewhere.
+func (c *cli) cacheMovers(g gateCache) []string {
+	var set []string
+	add := func(k string) {
+		// Windows has one variable for both spellings.
+		if !slices.ContainsFunc(set, func(s string) bool { return c.goos == "windows" && strings.EqualFold(s, k) }) {
+			set = append(set, k)
+		}
+	}
+	for _, k := range g.movers {
+		if c.getenv(k) != "" {
+			add(k)
+		}
+	}
+	for _, v := range c.cacheDirVars() {
+		if dir := c.getenv(v[0]); filepath.IsAbs(dir) && filepath.Clean(dir) != v[1] {
+			add(v[0])
+		}
+	}
+	return set
+}
 
 // cacheEnv is the environment of a cache's tool, with the variables named in
 // more taken from this shell too. The last ones keep a tool from fetching a
@@ -174,15 +219,19 @@ func (c *cli) cacheEnv(more []string) []string {
 		home = "USERPROFILE"
 	}
 	env := []string{home + "=" + c.home, "PATH=" + c.cachePath()}
+	if c.goos == "windows" { // its programs do not work these out themselves
+		for _, v := range c.cacheDirVars() {
+			env = append(env, v[0]+"="+v[1])
+		}
+	}
+	// The last value of a variable counts.
 	for _, k := range append(slices.Clone(cacheVars), more...) {
 		if v := c.getenv(k); v != "" {
 			env = append(env, k+"="+v)
 		}
 	}
-	for _, k := range cacheDirVars {
-		if v := c.getenv(k); filepath.IsAbs(v) {
-			env = append(env, k+"="+v)
-		}
+	if v := c.getenv("XDG_RUNTIME_DIR"); filepath.IsAbs(v) { // where a container engine listens
+		env = append(env, "XDG_RUNTIME_DIR="+v)
 	}
 	return append(env, "GOTOOLCHAIN=local", "COREPACK_ENABLE_NETWORK=0", "HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_ANALYTICS=1", "HOMEBREW_NO_AUTOREMOVE=1", "npm_config_update_notifier=false")
 }
@@ -222,6 +271,9 @@ func (c *cli) cacheTool(names []string) (string, error) {
 			}
 			if why := cmp.Or(c.projectProgram(path), c.projectProgram(real)); why != "" {
 				return path, errors.New("its program is " + why)
+			}
+			if plainText(path) != path {
+				return path, errors.New("the path of its program holds hidden characters")
 			}
 			return path, nil
 		}
@@ -282,6 +334,9 @@ func (q cacheQuery) run(args ...string) (string, error) {
 	cmd.Env, cmd.Stdout = q.vars, &cappedWriter{w: &out, n: maxCacheAnswer}
 	cmd.WaitDelay = time.Second // for a child that keeps the pipe
 	if err := cmd.Run(); err != nil {
+		if q.ctx.Err() != nil {
+			return "", fmt.Errorf("its program gave %w", errGateSlow)
+		}
 		return "", errors.New("its program did not answer")
 	}
 	return strings.TrimSpace(out.String()), nil
@@ -310,23 +365,36 @@ func cacheFolder(dir string) (string, error) {
 	if real, err := filepath.EvalSymlinks(dir); err == nil {
 		dir = real
 	}
+	if plainText(dir) != dir {
+		return "", errors.New("its folder's path holds hidden characters")
+	}
 	return dir, nil
 }
 
 func askCacheDir(args ...string) func(cacheQuery) (cacheTarget, error) {
 	return func(q cacheQuery) (cacheTarget, error) {
-		dir, err := q.folder(args...)
-		return cacheTarget{dirs: []string{dir}}, err
+		dir, err := q.line(args...)
+		return folderTarget(dir, err)
 	}
+}
+
+// folderTarget is the folder a tool named as dir, unless err.
+func folderTarget(dir string, err error) (cacheTarget, error) {
+	if err != nil {
+		return cacheTarget{}, err
+	}
+	real, err := cacheFolder(dir)
+	if err != nil {
+		return cacheTarget{}, err
+	}
+	fi, err := os.Lstat(filepath.Clean(dir))
+	return cacheTarget{dirs: []string{real}, link: err == nil && fi.Mode()&fs.ModeSymlink != 0}, nil
 }
 
 // askNpmCache: npm empties only _cacache of its cache.
 func askNpmCache(q cacheQuery) (cacheTarget, error) {
 	dir, err := q.folder("config", "get", "cache")
-	if err == nil {
-		dir, err = cacheFolder(filepath.Join(dir, "_cacache"))
-	}
-	return cacheTarget{dirs: []string{dir}}, err
+	return folderTarget(filepath.Join(dir, "_cacache"), err)
 }
 
 // yarnCacheDir is the last part of the folder Yarn 1 names: its cache's
@@ -334,8 +402,9 @@ func askNpmCache(q cacheQuery) (cacheTarget, error) {
 var yarnCacheDir = regexp.MustCompile(`^v\d+$`)
 
 // askYarnCache: Yarn 1 names the folder of its version, and deletes the one
-// above it, which the user may have set to a folder of other things. Since Yarn 2 the command works on the
-// project it is run in, and the shared folder needs another option.
+// above it, which the user may have set to a folder of other things. Since
+// Yarn 2 the command works on the project it is run in, and the shared folder
+// needs another option.
 func askYarnCache(q cacheQuery) (cacheTarget, error) {
 	version, err := q.line("--version")
 	if err != nil {
@@ -346,10 +415,7 @@ func askYarnCache(q cacheQuery) (cacheTarget, error) {
 		if err == nil && !yarnCacheDir.MatchString(filepath.Base(dir)) {
 			err = errors.New("its program names no folder of a known form")
 		}
-		if err == nil {
-			dir, err = cacheFolder(filepath.Dir(dir))
-		}
-		return cacheTarget{dirs: []string{dir}}, err
+		return folderTarget(filepath.Dir(dir), err)
 	}
 	dir, err := q.folder("config", "get", "globalFolder")
 	return cacheTarget{dirs: []string{dir}, manual: "since Yarn 2 the cache is cleaned from a project", clean: []string{"cache", "clean", "--mirror"}}, err
@@ -362,9 +428,11 @@ func askBrewCache(q cacheQuery) (cacheTarget, error) {
 	}
 	t := cacheTarget{dirs: []string{dir}}
 	for _, of := range []string{"--cellar", "--caskroom"} {
-		if d, err := q.folder(of); err == nil {
-			t.also = append(t.also, d)
+		d, err := q.folder(of)
+		if err != nil {
+			return cacheTarget{}, err
 		}
+		t.also = append(t.also, d)
 	}
 	return t, nil
 }
@@ -388,6 +456,9 @@ const remoteEngine = "the engine is on another machine: clean it there"
 // askDocker reads the address of the chosen context, which asks no engine.
 func askDocker(q cacheQuery) (cacheTarget, error) {
 	host, err := q.line("context", "inspect", "--format", "{{.Endpoints.docker.Host}}")
+	if err == nil && plainText(host) != host {
+		err = errors.New("its engine's address holds hidden characters")
+	}
 	if err != nil {
 		return cacheTarget{}, err
 	}
@@ -403,10 +474,18 @@ func askDocker(q cacheQuery) (cacheTarget, error) {
 	return t, nil
 }
 
+// engineSilent is why an engine gave no size.
+func engineSilent(err error) error {
+	if errors.Is(err, errGateSlow) {
+		return fmt.Errorf("the engine gave %w", errGateSlow)
+	}
+	return errors.New("the engine does not answer")
+}
+
 func dockerCacheSize(q cacheQuery) (cacheSize, error) {
 	out, err := q.run("system", "df", "--format", "{{json .}}")
 	if err != nil {
-		return cacheSize{}, errors.New("the engine does not answer")
+		return cacheSize{}, engineSilent(err)
 	}
 	for _, line := range strings.Split(out, "\n") {
 		var row struct{ Type, Size string }
@@ -487,10 +566,10 @@ func askPodman(q cacheQuery) (cacheTarget, error) {
 func podmanCacheSize(q cacheQuery) (cacheSize, error) {
 	out, err := q.run("images", "--filter", "dangling=true", "--format", "json")
 	if err != nil {
-		return cacheSize{}, errors.New("the engine does not answer")
+		return cacheSize{}, engineSilent(err)
 	}
 	var list []struct{ Size uint64 }
-	if out != "" && json.Unmarshal([]byte(out), &list) != nil {
+	if json.Unmarshal([]byte(out), &list) != nil {
 		return cacheSize{}, errors.New("the engine's size cannot be read")
 	}
 	var s cacheSize
@@ -504,13 +583,13 @@ func podmanCacheSize(q cacheQuery) (cacheSize, error) {
 // foundCache is one cache of this machine as it is now.
 type foundCache struct {
 	gateCache
-	exe    string
-	stamp  string // the program's file, to notice another one
-	target cacheTarget
-	size   cacheSize
-	sized  bool
-	why    string // not cleanable here, or its size is not known
-	can    bool
+	exe     string
+	stamp   string // the program's file, to notice another one
+	target  cacheTarget
+	size    cacheSize
+	unsized error  // why size is not known
+	why     string // not cleanable here, or its size is not known
+	can     bool
 }
 
 // command is what cleans it, as the user would type it; "" for a cache that is
@@ -548,7 +627,7 @@ func (c *cli) locateCache(ctx context.Context, g gateCache) (foundCache, bool) {
 	f := foundCache{gateCache: g}
 	if g.where != nil {
 		for _, dir := range g.where(c) {
-			if dir, err := cacheFolder(dir); err == nil && isDir(dir) {
+			if dir, err := cacheFolder(dir); err == nil && !noFolder(dir) {
 				f.target.dirs = append(f.target.dirs, dir)
 			}
 		}
@@ -562,15 +641,12 @@ func (c *cli) locateCache(ctx context.Context, g gateCache) (foundCache, bool) {
 		return f, err != errNoCacheTool
 	}
 	f.stamp = fileStamp(exe)
-	var set []string
-	for _, k := range g.movers {
-		// Windows has one variable for both spellings.
-		if c.getenv(k) != "" && !slices.ContainsFunc(set, func(s string) bool { return c.goos == "windows" && strings.EqualFold(s, k) }) {
-			set = append(set, k)
-		}
+	set := c.cacheMovers(g)
+	moved := strings.Join(set, ", ") + " in this shell can change what its command cleans: run it yourself"
+	dirVar := func(k string) bool {
+		return slices.ContainsFunc(c.cacheDirVars(), func(v [2]string) bool { return v[0] == k })
 	}
-	moved := strings.Join(set, ", ") + " in this shell can move it: run the command yourself"
-	if g.opaque && len(set) > 0 {
+	if g.opaque && len(set) > 0 || g.shim && slices.ContainsFunc(set, dirVar) {
 		f.why = moved
 		return f, true
 	}
@@ -584,13 +660,13 @@ func (c *cli) locateCache(ctx context.Context, g gateCache) (foundCache, bool) {
 			there.size = nil
 			f.target, f.why = there, cmp.Or(there.manual, moved)
 			if err2 != nil {
-				f.target, f.why = cacheTarget{}, moved
+				f.target, f.why, f.unsized = cacheTarget{}, moved, err2
 			}
 			return f, true
 		}
 	}
 	if err != nil {
-		f.target, f.why = cacheTarget{}, err.Error()
+		f.target, f.why, f.unsized = cacheTarget{}, err.Error(), err
 		return f, true
 	}
 	f.why = f.target.manual
@@ -600,8 +676,36 @@ func (c *cli) locateCache(ctx context.Context, g gateCache) (foundCache, bool) {
 			return f, true
 		}
 	}
+	if f.why == "" && f.target.link && g.whole {
+		f.why = "its folder is a link, and its command would delete the link only"
+	}
+	if f.target.engine == "" && f.why == "" && !slices.ContainsFunc(f.target.dirs, func(d string) bool { return !noFolder(d) }) {
+		return f, false // the tool has not made it yet
+	}
 	f.can = f.why == ""
 	return f, true
+}
+
+// noFolder reports whether there is no folder at dir; one that cannot be
+// looked at may be there.
+func noFolder(dir string) bool {
+	fi, err := os.Stat(dir)
+	return errors.Is(err, fs.ErrNotExist) || err == nil && !fi.IsDir()
+}
+
+// lookForCache is locateCache for a caller that cannot wait for a dead disk.
+func (c *cli) lookForCache(ctx context.Context, g gateCache) (foundCache, bool, error) {
+	type place struct {
+		f  foundCache
+		ok bool
+	}
+	ctx, cancel := context.WithTimeout(ctx, gateCacheWait)
+	defer cancel()
+	p, err := gateTry(context.WithoutCancel(ctx), cacheLooks, "cache "+g.name, func() (place, error) {
+		f, ok := c.locateCache(ctx, g)
+		return place{f, ok}, nil
+	})
+	return p.f, p.ok, err
 }
 
 // holdsMore reports whether dir, a cache with its links resolved, is or holds
@@ -625,44 +729,45 @@ func fileStamp(path string) string {
 }
 
 // findCache locates and measures g; false when there is nothing of it.
-func (c *cli) findCache(g gateCache) (foundCache, bool) {
-	ctx, cancel := context.WithTimeout(context.Background(), gateCacheWait)
-	defer cancel()
-	f, ok := c.locateCache(ctx, g)
+func (c *cli) findCache(ctx context.Context, g gateCache) (foundCache, bool) {
+	end := time.Now().Add(gateCacheWait) // for both looks
+	f, ok, err := c.lookForCache(ctx, g)
+	if err != nil {
+		return foundCache{gateCache: g, unsized: err, why: "looking for it gave no answer in time"}, true
+	}
 	if !ok {
 		return f, false
 	}
-	if f.target.engine == "" && f.why == "" && !slices.ContainsFunc(f.target.dirs, isDir) {
-		return f, false // the tool has not made it yet
+	if f.unsized != nil {
+		return f, true // its tool did not even say where it is
 	}
-	size, err := c.cacheSizeOf(ctx, f)
-	switch {
-	case err == nil:
-		f.size, f.sized = size, true
-	case f.can:
+	ctx, cancel := context.WithDeadline(ctx, end)
+	defer cancel()
+	f.size, f.unsized = c.cacheSizeOf(ctx, f)
+	if f.unsized != nil && f.can && f.target.engine != "" {
 		// An engine that does not answer cannot clean either.
-		f.can, f.why = false, err.Error()
+		f.can, f.why = false, f.unsized.Error()
 	}
 	return f, true
 }
 
-var errNoCacheSize = errors.New("its size is not known")
-
 func (c *cli) cacheSizeOf(ctx context.Context, f foundCache) (cacheSize, error) {
 	if f.target.size != nil {
-		return f.target.size(c.cacheQuery(ctx, f.exe, f.target))
+		return gateTry(context.WithoutCancel(ctx), cacheLooks, "size of "+f.name, func() (cacheSize, error) {
+			return f.target.size(c.cacheQuery(ctx, f.exe, f.target))
+		})
 	}
 	if f.target.engine != "" || len(f.target.dirs) == 0 {
-		return cacheSize{}, errNoCacheSize
+		return cacheSize{}, errCacheNotAsked
 	}
-	return measureFolders(ctx, f.target.dirs), nil
+	return measureFolders(ctx, f.target.dirs)
 }
 
 // gateCachesAtOnce is how many caches are measured at a time.
 const gateCachesAtOnce = 4
 
 // findCaches measures the caches of list, the largest first.
-func (c *cli) findCaches(list []gateCache) []foundCache {
+func (c *cli) findCaches(ctx context.Context, list []gateCache) []foundCache {
 	all := make([]*foundCache, len(list))
 	room := make(chan struct{}, gateCachesAtOnce)
 	var wg sync.WaitGroup
@@ -670,7 +775,7 @@ func (c *cli) findCaches(list []gateCache) []foundCache {
 		wg.Go(func() {
 			room <- struct{}{}
 			defer func() { <-room }()
-			if f, ok := c.findCache(g); ok {
+			if f, ok := c.findCache(ctx, g); ok {
 				all[i] = &f
 			}
 		})
@@ -690,19 +795,25 @@ func (c *cli) findCaches(list []gateCache) []foundCache {
 var cacheDiskUse = diskUseOf
 
 // measureFolders adds up what the folders take on the disk, until ctx ends. It
-// follows no link and stays on the filesystem each folder is on.
-func measureFolders(ctx context.Context, dirs []string) cacheSize {
+// follows no link and stays on the filesystem each folder is on. One that does
+// not exist takes nothing; when nothing could be read the size is an error.
+func measureFolders(ctx context.Context, dirs []string) (cacheSize, error) {
 	var mu sync.Mutex
 	var sum cacheSize
 	use := cacheDiskUse
-	done := make(chan struct{})
-	// On its own: a disk that does not answer holds a look for good.
-	go func() {
-		defer close(done)
+	missed := func(err error) {
+		if !errors.Is(err, fs.ErrNotExist) { // not one just deleted
+			mu.Lock()
+			sum.atLeast = true
+			mu.Unlock()
+		}
+	}
+	_, err := gateTry(ctx, cacheLooks, "size of "+strings.Join(dirs, ", "), func() (struct{}, error) {
 		links := map[cacheFileID]uint64{}
 		for _, dir := range dirs {
 			top, err := os.Lstat(dir)
 			if err != nil {
+				missed(err)
 				continue
 			}
 			disk := use(top).id.dev
@@ -715,11 +826,7 @@ func measureFolders(ctx context.Context, dirs []string) cacheSize {
 					fi, err = d.Info()
 				}
 				if err != nil {
-					if !errors.Is(err, fs.ErrNotExist) { // not one just deleted
-						mu.Lock()
-						sum.atLeast = true
-						mu.Unlock()
-					}
+					missed(err)
 					return nil
 				}
 				u := use(fi)
@@ -745,16 +852,19 @@ func measureFolders(ctx context.Context, dirs []string) cacheSize {
 				return nil
 			})
 		}
-	}()
-	select {
-	case <-done:
-	case <-ctx.Done():
-	}
+		return struct{}{}, ctx.Err()
+	})
 	mu.Lock()
 	defer mu.Unlock()
 	out := sum
-	out.atLeast = out.atLeast || ctx.Err() != nil
-	return out
+	out.atLeast = out.atLeast || err != nil
+	switch {
+	case !out.atLeast || out.bytes > 0:
+		return out, nil
+	case err != nil:
+		return out, errGateSlow
+	}
+	return out, errCacheUnread
 }
 
 // cacheFileID tells files apart; diskUse is what one takes.

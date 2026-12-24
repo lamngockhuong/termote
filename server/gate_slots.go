@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 )
@@ -223,11 +224,15 @@ func (t *gateTicket) ahead(n int) bool {
 	return false
 }
 
-// errGateInUse means a command runs through the gate, or is about to.
-var errGateInUse = errors.New("a command is running through termote gate")
+// errGateInUse means a command runs through the gate, or is about to;
+// errGateUnsure that nobody can tell.
+var (
+	errGateInUse  = errors.New("a command is running through termote gate")
+	errGateUnsure = errors.New("cannot tell whether a command is running through termote gate")
+)
 
 // takeAll holds every slot, so no command gets one until free is called;
-// errGateInUse when one is taken. Until then the queue shows name as running. A
+// errGateInUse when one is taken, errGateUnsure when the queue cannot be read. Until then the queue shows name as running. A
 // gate told to run anyway still does once its wait is over.
 func (d gateDir) takeAll(name, worktree, agent string) (free func(), err error) {
 	now := time.Now()
@@ -244,8 +249,12 @@ func (d gateDir) takeAll(name, worktree, agent string) (free func(), err error) 
 		t.close()
 	}
 	err = d.admitted(t.critical, func() error {
-		if len(t.others()) > 0 { // one without a slot too
+		list, unread, err := d.list(now)
+		if slices.ContainsFunc(list, gateEntry.hasCommand) { // one without a slot too
 			return errGateInUse
+		}
+		if err != nil || unread > 0 {
+			return errGateUnsure
 		}
 		for n := range gateMaxSlots {
 			f, err := tryStateLock(d.slotLock(n))

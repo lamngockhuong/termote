@@ -95,7 +95,7 @@ func (c *cli) cmdGateStatus(args []string) error {
 	}
 	s := c.gateStatus(ctx, machineLooks, dir, *fresh)
 	if *caches {
-		rows := cacheRows(c.findCaches(gateCaches))
+		rows := cacheRows(c.findCaches(ctx, gateCaches))
 		s.Caches = &rows
 	}
 	if *asJSON {
@@ -341,7 +341,7 @@ func gateWaitText(state, reason string) string {
 // gateMissing says why a number is not there.
 func gateMissing(code string) string {
 	return "not known (" + cmp.Or(map[string]string{gateMissUnsupported: "this system does not give it", gateMissFailed: "it could not be read", gateMissSlow: "no answer in time",
-		gateMissFirst: "still measuring", gateMissNoDisk: "no disk was found"}[code], "no reason given") + ")"
+		gateMissFirst: "still measuring", gateMissNoDisk: "no disk was found", gateMissNotAsked: "not asked for"}[code], "no reason given") + ")"
 }
 
 func (c *cli) printGateStatus(s gateReport, now time.Time) {

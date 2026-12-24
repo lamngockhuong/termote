@@ -51,6 +51,7 @@ const (
 	gateMissFirst       = "one_sample"  // needs two samples to compare
 	gateMissNoDisk      = "no_disk"     // no physical disk behind the volumes
 	gateMissSlow        = "timed_out"   // no answer in time
+	gateMissNotAsked    = "not_asked"   // what would know it was not asked
 )
 
 // errGateFirst: there is no sample yet.
@@ -65,6 +66,8 @@ func gateMissCode(err error) string {
 		return gateMissUnsupported
 	case errors.Is(err, errGateFirst):
 		return gateMissFirst
+	case errors.Is(err, errCacheNotAsked):
+		return gateMissNotAsked
 	}
 	return gateMissFailed
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -14,8 +15,10 @@ type gateCacheRow struct {
 	Name string `json:"name"`
 	// Path is the folder, or the address of a container engine.
 	Path string `json:"path"`
-	// Size is null when it is not known. AtLeast: not all was measured.
+	// Size is null when it is not known, and Missing says why. AtLeast: not
+	// all was measured.
 	Size    *uint64 `json:"size"`
+	Missing string  `json:"missing,omitempty"`
 	AtLeast bool    `json:"atLeast"`
 	// Command cleans it; empty for one Termote only measures.
 	Command string `json:"command"`
@@ -26,9 +29,11 @@ type gateCacheRow struct {
 }
 
 func cacheRow(f foundCache) gateCacheRow {
-	r := gateCacheRow{Name: f.name, Path: f.place(), Command: f.command(), CanClean: f.can, Why: f.why, Note: f.note, AtLeast: f.size.atLeast}
-	if f.sized {
-		r.Size = &f.size.bytes
+	r := gateCacheRow{Name: f.name, Path: plainText(f.place()), Command: plainText(f.command()), CanClean: f.can, Why: plainText(f.why), Note: f.note}
+	if f.unsized != nil {
+		r.Missing = gateMissCode(f.unsized)
+	} else {
+		r.Size, r.AtLeast = &f.size.bytes, f.size.atLeast
 	}
 	return r
 }
@@ -44,7 +49,7 @@ func cacheRows(list []foundCache) []gateCacheRow {
 func (r gateCacheRow) sizeText() string {
 	switch {
 	case r.Size == nil:
-		return "size not known"
+		return "size " + gateMissing(r.Missing)
 	case r.AtLeast:
 		return "at least " + gateSize(*r.Size).String()
 	}
@@ -77,7 +82,7 @@ func (c *cli) cmdGateCaches(args []string) error {
 	if len(pos) > 0 {
 		return usageError("%s", gateUsage)
 	}
-	found := c.findCaches(gateCaches)
+	found := c.findCaches(context.Background(), gateCaches)
 	rows := cacheRows(found)
 	if *asJSON {
 		return c.printGateJSON(map[string]any{"caches": rows})
@@ -120,13 +125,18 @@ func (c *cli) cleanCaches(names []string) error {
 	if len(list) == 0 {
 		list = gateCaches
 	}
+	ctx := context.Background()
 	// Whoever answers must see the question. There is no option instead: an
-	// agent has the user run it.
-	if !c.interactive || !c.outTTY {
-		for _, f := range c.findCaches(list) {
+	// agent has the user run it, also one that has a terminal of its own.
+	agent := gateAgent(c.getenv) != ""
+	if !c.interactive || !c.outTTY || agent {
+		for _, f := range c.findCaches(ctx, list) {
 			if r := cacheRow(f); r.CanClean {
 				fmt.Fprintln(c.out, cacheLine(r))
 			}
+		}
+		if agent {
+			return usageError("this shell belongs to a coding agent, and only its user may answer; nothing was cleaned. Run it in a terminal of your own, or the command shown beside a cache")
 		}
 		return usageError("cleaning asks before each cache, so it needs a terminal; nothing was cleaned. Run it yourself in one, or the command shown beside a cache")
 	}
@@ -134,7 +144,7 @@ func (c *cli) cleanCaches(names []string) error {
 		return err
 	}
 	c.infof("Measuring the caches...")
-	found := c.findCaches(list)
+	found := c.findCaches(ctx, list)
 	failed, asked := false, false
 	for _, n := range names {
 		if !slices.ContainsFunc(found, func(f foundCache) bool { return f.name == n }) {
@@ -203,7 +213,10 @@ func (c *cli) askClean(f foundCache) (bool, error) {
 	return answer == "y" || answer == "yes", nil
 }
 
-var errCleanWhileUsed = errors.New("a command is running through termote gate, and cleaning a cache can break it; try again when it has ended")
+var (
+	errCleanWhileUsed = errors.New("a command is running through termote gate, and cleaning a cache can break it; try again when it has ended")
+	errCacheChanged   = errors.New("its program or its place is no longer what the question said; nothing was run")
+)
 
 // gateFree refuses while a command runs through the gate.
 func (c *cli) gateFree() error {
@@ -220,8 +233,11 @@ func (c *cli) holdGate() (free func(), err error) {
 	if err != nil {
 		return nil, fmt.Errorf("cannot use %s: %w", c.gateDir(), err)
 	}
-	dir, _ := os.Getwd()
-	free, err = d.takeAll("cache cleanup", gateWorktree(dir), gateAgent(c.getenv))
+	at, _ := gateTry(context.Background(), machineLooks, "this directory", func() (string, error) {
+		dir, err := os.Getwd()
+		return gateWorktree(dir), err
+	})
+	free, err = d.takeAll("cache cleanup", at, "")
 	if errors.Is(err, errGateInUse) {
 		return nil, errCleanWhileUsed
 	}
@@ -239,11 +255,12 @@ func (c *cli) cleanCache(f foundCache) error {
 	// Measured first: between the last look at the place and the command
 	// there must be nothing slow.
 	before, spaceBefore := c.cleanedSize(f), cacheVolumeFree(f)
-	ctx, cancel := context.WithTimeout(context.Background(), gateCacheWait)
-	now, _ := c.locateCache(ctx, f.gateCache)
-	cancel()
-	if !now.can || now.exe != f.exe || now.stamp != f.stamp || !now.target.same(f.target) {
-		return errors.New("its program or its place is no longer what the question said; nothing was run")
+	now, _, err := c.lookForCache(context.Background(), f.gateCache)
+	if err != nil {
+		return fmt.Errorf("looking at it again gave %w; nothing was run", err)
+	}
+	if !now.can || f.stamp == "" || now.exe != f.exe || now.stamp != f.stamp || !now.target.same(f.target) {
+		return errCacheChanged
 	}
 	cmd := cacheCommand(context.Background(), f.exe, f.clean, c.home)
 	cmd.Env = append(c.cacheEnv(nil), f.target.vars...)
@@ -253,18 +270,18 @@ func (c *cli) cleanCache(f foundCache) error {
 	freed := func(before, after uint64) string {
 		return "about " + gateSize(max(before, after)-after).String()
 	}
+	text := "how much was freed is not known"
 	switch {
 	case before != nil && after != nil:
-		c.infof("%s: %s freed", f.name, freed(*before, *after))
+		text = freed(*before, *after) + " freed"
 	case spaceBefore != nil && spaceAfter != nil:
 		// Too large to measure whole: other programs count in this one.
-		c.infof("%s: the disk has %s more free space", f.name, freed(*spaceAfter, *spaceBefore))
-	default:
-		c.infof("%s: how much was freed is not known", f.name)
+		text = "the disk has " + freed(*spaceAfter, *spaceBefore) + " more free space"
 	}
 	if failed != nil {
-		return fmt.Errorf("%s ended with an error (%v)", f.command(), failed)
+		return fmt.Errorf("not cleaned, or only in part: %s ended with an error (%v); %s", f.command(), failed, text)
 	}
+	c.infof("%s: %s", f.name, text)
 	return nil
 }
 
@@ -275,7 +292,7 @@ func (c *cli) cleanedSize(f foundCache) *uint64 {
 	defer cancel()
 	f.target.dirs = append(slices.Clone(f.target.dirs), f.target.also...)
 	size, err := c.cacheSizeOf(ctx, f)
-	if err != nil || size.atLeast {
+	if err != nil || size.atLeast { // not 0: not known
 		return nil
 	}
 	return &size.sole
@@ -287,7 +304,16 @@ func cacheVolumeFree(f foundCache) *uint64 {
 		return nil
 	}
 	for _, dir := range f.target.dirs {
-		if d, err := diskStatsOf(dir, ""); err == nil {
+		d, err := gateTry(context.Background(), machineLooks, "volume "+dir, func() (diskStats, error) {
+			// The tool may have deleted the folder. One that is a mount
+			// point stays, so its parent is on the same filesystem.
+			at := dir
+			for noFolder(at) && filepath.Dir(at) != at {
+				at = filepath.Dir(at)
+			}
+			return diskStatsOf(at, "")
+		})
+		if err == nil {
 			return &d.Free
 		}
 	}

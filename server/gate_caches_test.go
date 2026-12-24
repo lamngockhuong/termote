@@ -43,7 +43,8 @@ func newCacheTest(t *testing.T) *cacheTest {
 			h.set(k, "")
 		}
 	}
-	for _, k := range append([]string{"CARGO_HOME", "GRADLE_USER_HOME", "PLAYWRIGHT_BROWSERS_PATH"}, cacheDirVars[:4]...) {
+	for _, k := range []string{"CARGO_HOME", "GRADLE_USER_HOME", "PLAYWRIGHT_BROWSERS_PATH", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "APPDATA",
+		"CLAUDECODE", "CODEX_SANDBOX", "CODEX_THREAD_ID", "CODEX_CI", "OPENCODE"} {
 		h.set(k, "")
 	}
 	h.set("XDG_STATE_HOME", filepath.Join(real, "state"))
@@ -202,7 +203,7 @@ func TestCachesCleanOnlyWhatIsAgreed(t *testing.T) {
 	out, err = x.run("y\n\nYES\n", "clean")
 	wantExit(t, err, 1, "")
 	x.wantText(out, "go-build: 3MB", "Folder   "+build, "Program  "+x.bin, "Command  go clean -cache", "go-build: about 3MB freed",
-		"npm: about 0B freed", "npm cache clean --force ended with an error")
+		"npm: not cleaned, or only in part: npm cache clean --force ended with an error", "about 0B freed")
 	if l := x.calls("clean -cache"); len(l) != 1 || l[0] != "go clean -cache ;"+x.dir+";;local" {
 		t.Errorf("go clean = %q", l)
 	}
@@ -244,6 +245,12 @@ func TestCachesNoAnswer(t *testing.T) {
 		wantExit(t, err, 2, "needs a terminal")
 		x.wantText(out, "(go clean -cache)", "(go clean -modcache)")
 	}
+	// Nor an agent, whatever terminal it made for itself.
+	x.c.interactive, x.c.outTTY = true, true
+	x.set("CLAUDECODE", "1")
+	out, err := x.run("y\ny\n", "clean")
+	wantExit(t, err, 2, "belongs to a coding agent")
+	x.wantText(out, "(go clean -cache)")
 	x.noClean()
 }
 
@@ -269,8 +276,20 @@ func TestCachesWhileGateRuns(t *testing.T) {
 	k.update(func(e *gateEntry) { e.State = gateOver })
 	refused("a command runs past the limit")
 	k.close()
+	// A record that cannot be read may be of one that runs.
+	if err := os.WriteFile(d.entryJSON("00000000000000ab"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	l, err := tryStateLock(d.entryLock("00000000000000ab"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.run("y\n", "clean"); !errors.Is(err, errGateUnsure) {
+		t.Errorf("an unreadable record = %v", err)
+	}
+	closeGateLock(l)
 	// It starts between the question and the answer.
-	f := x.c.findCaches(gateCaches[:1])
+	f := x.c.findCaches(t.Context(), gateCaches[:1])
 	k = testTicket(t, d, "go build")
 	mustTake(t, k, 2, true)
 	if err := x.c.cleanCache(f[0]); !errors.Is(err, errCleanWhileUsed) {
@@ -368,6 +387,7 @@ func TestCachesMovedOnWindows(t *testing.T) {
 	dir, _ := x.cache("npm", 1<<20)
 	other, _ := x.cache("other", 1<<20)
 	path := x.tool(x.bin, "npm", map[string]string{"config get": dir})
+	x.set("LOCALAPPDATA", "") // the tests keep Termote's state there
 	x.set("npm_config_cache", other)
 	x.set("NPM_CONFIG_CACHE", other)
 	b, _ := os.ReadFile(path)
@@ -387,12 +407,12 @@ func TestCachesPlaceChanges(t *testing.T) {
 	dir, _ := x.cache("build", 1<<20)
 	other, _ := x.cache("other", 1<<20)
 	x.tool(x.bin, "go", map[string]string{"env GOCACHE": dir})
-	f := x.c.findCaches(gateCaches[:1])
+	f := x.c.findCaches(t.Context(), gateCaches[:1])
 	x.tool(x.bin, "go", map[string]string{"env GOCACHE": other})
 	if err := x.c.cleanCache(f[0]); err == nil || !strings.Contains(err.Error(), "no longer") {
 		t.Errorf("another place = %v", err)
 	}
-	f = x.c.findCaches(gateCaches[:1])
+	f = x.c.findCaches(t.Context(), gateCaches[:1])
 	path := x.tool(x.bin, "go", map[string]string{"env GOCACHE": other, "x y": "z"})
 	if err := x.c.cleanCache(f[0]); err == nil || !strings.Contains(err.Error(), "no longer") {
 		t.Errorf("another program = %v", err)
@@ -562,7 +582,7 @@ func TestCachesPodman(t *testing.T) {
 		t.Helper()
 		x.c.goos = goos
 		x.tool(x.bin, "podman", says)
-		f, _ := x.c.findCache(gateCaches[slices.IndexFunc(gateCaches, func(g gateCache) bool { return g.name == "podman" })])
+		f, _ := x.c.findCache(t.Context(), gateCaches[slices.IndexFunc(gateCaches, func(g gateCache) bool { return g.name == "podman" })])
 		if f.can != (why == "") || !strings.Contains(f.why, why) || f.place() != path {
 			t.Errorf("%s %v = can %v, why %q, place %q", goos, says, f.can, f.why, f.place())
 		}
@@ -622,7 +642,7 @@ func TestCachesYarnAndHomebrew(t *testing.T) {
 	}
 	downloads, _ := x.cache("brew", 1<<20)
 	cellar, old := x.cache("cellar", 2<<20)
-	x.tool(x.bin, "brew", map[string]string{"--cache ": downloads, "--cellar ": cellar, "--caskroom ": "!", "cleanup ": "-" + old})
+	x.tool(x.bin, "brew", map[string]string{"--cache ": downloads, "--cellar ": cellar, "--caskroom ": filepath.Join(x.dir, "none"), "cleanup ": "-" + old})
 	if r := x.row("homebrew"); !r.CanClean || r.Path != downloads || *r.Size>>20 != 1 {
 		t.Errorf("brew = %+v", r)
 	}
@@ -631,6 +651,22 @@ func TestCachesYarnAndHomebrew(t *testing.T) {
 		t.Fatal(err)
 	}
 	x.wantText(out, "also uninstalls old versions", "homebrew: about 2MB freed")
+	x.tool(x.bin, "brew", map[string]string{"--cache ": downloads, "--cellar ": "!"})
+	if r := x.row("homebrew"); r.CanClean || r.Missing != gateMissFailed {
+		t.Errorf("brew without a cellar = %+v", r)
+	}
+	// Its settings may name other folders to delete.
+	x.set("XDG_CONFIG_HOME", filepath.Join(x.dir, "work"))
+	os.Remove(x.log)
+	for _, n := range []string{"homebrew", "yarn"} {
+		if r := x.row(n); runtime.GOOS != "windows" && (r.CanClean || !strings.HasPrefix(r.Why, "XDG_CONFIG_HOME in this shell")) {
+			t.Errorf("%s with moved settings = %+v", n, r)
+		}
+	}
+	if l := append(x.calls("brew"), x.calls("yarn")...); runtime.GOOS != "windows" && len(l) > 0 {
+		t.Errorf("asked with moved settings: %q", l)
+	}
+	x.set("XDG_CONFIG_HOME", "")
 	x.tool(x.bin, "brew", map[string]string{"--cache ": "!"})
 	if r := x.row("homebrew"); r.CanClean {
 		t.Errorf("brew without an answer = %+v", r)
@@ -747,14 +783,14 @@ func TestCachesTakeTooLong(t *testing.T) {
 	dir, _ := x.cache("build", 1<<20)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if s := measureFolders(ctx, []string{dir}); !s.atLeast {
-		t.Errorf("cut short = %+v", s)
+	if s, err := measureFolders(ctx, []string{dir}); !s.atLeast || !errors.Is(err, errGateSlow) {
+		t.Errorf("cut short = %+v, %v", s, err)
 	}
 	n := uint64(1 << 20)
 	if s := (gateCacheRow{Size: &n, AtLeast: true}).sizeText(); s != "at least 1MB" {
 		t.Error(s)
 	}
-	if s := (gateCacheRow{}).sizeText(); s != "size not known" {
+	if s := (gateCacheRow{Missing: gateMissFailed}).sizeText(); s != "size not known (it could not be read)" {
 		t.Error(s)
 	}
 	if runtime.GOOS == "windows" {
@@ -762,7 +798,7 @@ func TestCachesTakeTooLong(t *testing.T) {
 	}
 	x.tool(x.bin, "go", map[string]string{"env GOCACHE": "sleep"})
 	gateCacheWaitFor(t, 100*time.Millisecond)
-	if r := x.row("go-build"); r.CanClean || !strings.Contains(r.Why, "did not answer") {
+	if r := x.row("go-build"); r.CanClean || !strings.Contains(r.Why, "no answer in time") {
 		t.Errorf("a slow tool = %+v", r)
 	}
 }
@@ -800,7 +836,11 @@ func TestCacheFreedWithoutSizes(t *testing.T) {
 		t.Fatal(err)
 	}
 	x.wantText(x.out.String(), "docker: how much was freed is not known")
-	if cacheVolumeFree(foundCache{target: cacheTarget{dirs: []string{filepath.Join(dir, "none")}}}) != nil {
+	// The tool may delete the folder itself.
+	if cacheVolumeFree(foundCache{target: cacheTarget{dirs: []string{filepath.Join(dir, "none")}}}) == nil {
+		t.Error("no free space once the folder is gone")
+	}
+	if cacheVolumeFree(foundCache{target: cacheTarget{dirs: []string{"\x00"}}}) != nil {
 		t.Error("free space of nothing")
 	}
 }
@@ -809,8 +849,12 @@ func TestMeasureFolders(t *testing.T) {
 	x := newCacheTest(t)
 	dir, file := x.cache("a", 1<<20)
 	x.cache("b", 4<<20)
-	if s := measureFolders(context.Background(), []string{dir, filepath.Join(x.dir, "none")}); s.bytes>>20 != 1 || s.sole != s.bytes || s.atLeast {
+	if s, err := measureFolders(t.Context(), []string{dir, filepath.Join(x.dir, "none")}); err != nil || s.bytes>>20 != 1 || s.sole != s.bytes || s.atLeast {
 		t.Errorf("plain = %+v", s)
+	}
+	// What cannot be looked at is not empty.
+	if s, err := measureFolders(t.Context(), []string{"\x00"}); !errors.Is(err, errCacheUnread) {
+		t.Errorf("unreadable = %+v, %v", s, err)
 	}
 	if err := os.Link(file, filepath.Join(dir, "again")); err != nil {
 		t.Skip("no hard links")
@@ -818,7 +862,7 @@ func TestMeasureFolders(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		return
 	}
-	if s := measureFolders(context.Background(), []string{dir}); s.bytes>>20 != 1 || s.sole != s.bytes {
+	if s, _ := measureFolders(t.Context(), []string{dir}); s.bytes>>20 != 1 || s.sole != s.bytes {
 		t.Errorf("two names of one file = %+v", s)
 	}
 	// A name elsewhere keeps the file: deleting it here frees nothing.
@@ -828,7 +872,7 @@ func TestMeasureFolders(t *testing.T) {
 	if err := os.Symlink(filepath.Join(x.dir, "b"), filepath.Join(dir, "link")); err != nil {
 		t.Fatal(err)
 	}
-	if s := measureFolders(context.Background(), []string{dir}); s.bytes>>20 != 1 || s.sole>>20 != 0 {
+	if s, _ := measureFolders(t.Context(), []string{dir}); s.bytes>>20 != 1 || s.sole>>20 != 0 {
 		t.Errorf("held elsewhere, with a link = %+v", s)
 	}
 }
@@ -845,7 +889,7 @@ func TestMeasureFoldersStaysOnDisk(t *testing.T) {
 		}
 		return u
 	}
-	if s := measureFolders(context.Background(), []string{dir}); s.bytes != 1 {
+	if s, _ := measureFolders(t.Context(), []string{dir}); s.bytes != 1 {
 		t.Errorf("another disk counts: %+v", s)
 	}
 	fi, err := fstest.MapFS{"x": {Data: []byte("abc")}}.Stat("x")
@@ -865,5 +909,106 @@ func TestCacheAnswerIsPlain(t *testing.T) {
 	}
 	if s := engineText("://"); s != "an address that cannot be read" {
 		t.Error(s)
+	}
+}
+
+// The variables that move every tool's folders move a cache too.
+func TestCachesMovedByFolderVariables(t *testing.T) {
+	x := newCacheTest(t)
+	dir, _ := x.cache("build", 1<<20)
+	theirs, _ := x.cache("work/go-build", 1<<20)
+	path := x.tool(x.bin, "go", map[string]string{"env GOCACHE": dir})
+	name, usual := "XDG_CACHE_HOME", filepath.Join(x.dir, ".cache")
+	if runtime.GOOS == "windows" {
+		name, usual = "APPDATA", filepath.Join(x.dir, "AppData", "Roaming")
+	}
+	b, _ := os.ReadFile(path)
+	text := strings.Replace(string(b), "echo '"+dir+"'", `echo "${XDG_CACHE_HOME:-`+dir+`}"`, 1)
+	if runtime.GOOS == "windows" {
+		text = strings.Replace(string(b), "echo "+dir, `if "%APPDATA%"=="`+usual+`" (echo `+dir+`) else echo %APPDATA%`, 1)
+	}
+	if err := os.WriteFile(path, []byte(text), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []string{"", usual, "relative"} {
+		x.set(name, v)
+		if r := x.row("go-build"); !r.CanClean || r.Path != dir {
+			t.Errorf("%q = %+v", v, r)
+		}
+	}
+	x.set(name, theirs)
+	if r := x.row("go-build"); r.CanClean || r.Path != theirs || !strings.HasPrefix(r.Why, name+" in this shell") {
+		t.Errorf("moved = %+v", r)
+	}
+	if _, err := x.run("y\n", "clean"); err != nil {
+		t.Error(err)
+	}
+	x.noClean()
+	x.c.goos = "windows"
+	if env := x.c.cacheEnv(nil); !slices.Contains(env, "LOCALAPPDATA="+filepath.Join(x.dir, "AppData", "Local")) {
+		t.Errorf("environment = %q", env)
+	}
+}
+
+// A command that deletes its folder would delete a link and keep the files.
+func TestCachesFolderIsLink(t *testing.T) {
+	x := newCacheTest(t)
+	dir, _ := x.cache("far", 1<<20)
+	link := filepath.Join(x.dir, "link")
+	if err := os.Symlink(dir, link); err != nil {
+		t.Skip("no links here")
+	}
+	x.tool(x.bin, "go", map[string]string{"env GOCACHE": link, "env GOMODCACHE": link})
+	if r := x.row("go-build"); !r.CanClean || r.Path != dir {
+		t.Errorf("emptied = %+v", r)
+	}
+	if r := x.row("go-mod"); r.CanClean || r.Path != dir || !strings.Contains(r.Why, "is a link") {
+		t.Errorf("deleted = %+v", r)
+	}
+}
+
+// A disk or a program that never answers holds nothing up, and is no 0.
+func TestCachesHang(t *testing.T) {
+	x := newCacheTest(t)
+	dir, _ := x.cache("build", 1<<20)
+	x.tool(x.bin, "go", map[string]string{"env GOCACHE": dir})
+	found := x.c.findCaches(t.Context(), gateCaches[:1])
+	old := cacheLooks
+	t.Cleanup(func() { cacheLooks = old })
+	cacheLooks = newGateLooks(time.Minute)
+	cacheLooks.stuck["cache go-build"] = 1
+	if r := x.row("go-build"); r.CanClean || r.Size != nil || r.Missing != gateMissSlow || !strings.Contains(r.Why, "no answer in time") {
+		t.Errorf("row = %+v", r)
+	}
+	if err := x.c.cleanCache(found[0]); !errors.Is(err, errGateSlow) || !strings.Contains(err.Error(), "nothing was run") {
+		t.Errorf("clean = %v", err)
+	}
+	x.noClean()
+	if err := engineSilent(errGateSlow); !errors.Is(err, errGateSlow) {
+		t.Error(err)
+	}
+}
+
+func TestCachesHiddenCharacters(t *testing.T) {
+	x := newCacheTest(t)
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake tools print in another encoding")
+	}
+	odd, _ := x.cache("a\u202eb", 1<<20)
+	link := filepath.Join(x.dir, "plain")
+	if err := os.Symlink(odd, link); err != nil {
+		t.Fatal(err)
+	}
+	x.tool(x.bin, "go", map[string]string{"env GOCACHE": link})
+	x.tool(x.bin, "docker", map[string]string{"context inspect": "unix:///a\u202eb"})
+	for _, n := range []string{"go-build", "docker"} {
+		if r := x.row(n); r.CanClean || !strings.Contains(r.Why, "hidden characters") {
+			t.Errorf("%s = %+v", n, r)
+		}
+	}
+	x.tool(odd, "go", nil)
+	x.set("PATH", odd)
+	if r := x.row("go-build"); r.CanClean || !strings.Contains(r.Why, "hidden characters") {
+		t.Errorf("program = %+v", r)
 	}
 }
