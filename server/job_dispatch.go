@@ -1435,13 +1435,11 @@ func (a *agentAPI) promptSent(j job) bool {
 // false and no try left), or a failed try. A sent one whose record fails
 // stays in sent, recorded at the next round.
 func (a *agentAPI) promptDone(id string, sent bool, code, via string) {
-	err := a.jobs.changeFile(func(f *jobFile) error {
-		i := slices.IndexFunc(f.Jobs, func(j job) bool { return j.ID == id })
-		if i < 0 || f.Jobs[i].Dispatch == nil || !f.Jobs[i].Dispatch.Prompt {
+	_, err := a.jobs.update(id, "", func(j *job) error {
+		d := j.Dispatch
+		if d == nil || !d.Prompt {
 			return errNoChange
 		}
-		j := &f.Jobs[i]
-		d := j.Dispatch
 		switch {
 		case sent:
 			at := a.jobs.now().UTC()
@@ -1456,6 +1454,10 @@ func (a *agentAPI) promptDone(id string, sent bool, code, via string) {
 		case code == errPromptTooLong.code:
 			d.Prompt, d.Error = false, code
 			a.jobs.addEvent(j, "run", "prompt not sent: too long with Termote's preamble in front of it")
+			// No longer under way, which would hold up its schedule: the
+			// user is told, and its agent stays.
+			j.State = "review"
+			a.jobs.addEvent(j, "state", "review")
 		case code == "agent_gone":
 			d.Prompt, d.Error = false, code
 			a.jobs.addEvent(j, "run", "prompt not sent: its agent left before it")
@@ -1467,10 +1469,9 @@ func (a *agentAPI) promptDone(id string, sent bool, code, via string) {
 				a.jobs.addEvent(j, "run", "prompt not sent: "+code)
 			}
 		}
-		j.Updated = a.jobs.stamp(j.Updated)
 		return nil
 	})
-	if sent && (err == nil || errors.Is(err, errNoChange)) {
+	if sent && (err == nil || errors.Is(err, errNoChange) || errors.Is(err, errJobNotFound)) {
 		a.dispatch.mu.Lock()
 		delete(a.dispatch.sent, id)
 		a.dispatch.mu.Unlock()

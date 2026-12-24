@@ -355,10 +355,17 @@ func TestSendDispatchPromptPreamble(t *testing.T) {
 	if strings.Join(jt.f.pasted, "") != "/review 5" || got.Dispatch.Preamble != preambleSkippedSlash {
 		t.Errorf("command: %q %+v", jt.f.pasted, got.Dispatch)
 	}
+	var told []string
+	jt.agent.jobs.setOnReview(func(id string) { told = append(told, id) })
 	got = send(strings.Repeat("x", agentMaxText-10))
 	if len(jt.f.pasted) != 0 || got.Dispatch.Prompt || got.Dispatch.Error != errPromptTooLong.code ||
 		!slices.Contains(jobEventTextsOf(got, "run"), "prompt not sent: too long with Termote's preamble in front of it") {
 		t.Errorf("too long: %d %+v", len(jt.f.pasted), got.Dispatch)
+	}
+	// Refused for good: it no longer counts as under way, so its schedule
+	// goes on, and its agent stays for the user.
+	if got.State != "review" || got.Agent == nil || !slices.Equal(told, []string{got.ID}) || !slices.Contains(jobEventTextsOf(got, "state"), "review") {
+		t.Errorf("too long: the job is %s, agent %v, told of %v", got.State, got.Agent, told)
 	}
 }
 

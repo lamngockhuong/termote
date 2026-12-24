@@ -120,7 +120,8 @@ which can be turned off as it is and needs a shorter prompt to stay on (`server/
 Saving the schedule ends such a job, which would hold up its later runs
 (`server/schedule_routes.go#agentAPI.endOverRoomJobs`); one it could not end then (the ledger was locked) is ended at
 the schedule's next run (`server/schedule_runner.go#agentAPI.scheduleHeld`). A changed trigger ends its waiting jobs
-anyway.
+anyway. A job whose agent had started before the update, its prompt still to be typed, goes to review instead, with
+that agent left open (`server/job_dispatch.go#agentAPI.promptDone`).
 
 ### Failures and retry
 
