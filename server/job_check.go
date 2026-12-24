@@ -564,7 +564,7 @@ func (a *agentAPI) checkJob(ctx context.Context, snap Snapshot, s dispatchSettin
 	}
 	ck.notLost(j.ID)
 	var sum transcriptSummary
-	atRest := live.Status == "idle" && live.Background == ""
+	atRest := live.atRest()
 	if atRest || now.Sub(news) >= checkStallAfter {
 		var err error
 		if sum, err = a.summarizePane(live.PaneID); err != nil {
@@ -799,31 +799,32 @@ func (a *agentAPI) lostCheck(ctx context.Context, j job, run string) {
 // again, or somebody wrote to it. One that is gone left its work as it is,
 // one that cannot be read counts as moved.
 func (a *agentAPI) turnMoved(ctx context.Context, j job, ts string) bool {
-	moved, err := a.turnRead(ctx, j, ts)
+	_, moved, err := a.turnRead(ctx, j, ts)
 	return err != nil || moved
 }
 
-// turnRead is turnMoved, telling one that cannot be read apart.
-func (a *agentAPI) turnRead(ctx context.Context, j job, ts string) (moved bool, err error) {
+// turnRead is turnMoved, telling one that cannot be read apart, with the agent
+// as it is.
+func (a *agentAPI) turnRead(ctx context.Context, j job, ts string) (live jobLive, moved bool, err error) {
 	snap, err := a.freshSnapshot(ctx)
 	if err != nil {
-		return false, err
+		return live, false, err
 	}
-	live := a.jobLiveIn(snap, j)
+	live = a.jobLiveIn(snap, j)
 	switch live.Status {
 	case "gone":
-		return false, nil
+		return live, false, nil
 	case "idle":
 	case "unknown":
-		return false, errors.New("the agent's session cannot be read")
+		return live, false, errors.New("the agent's session cannot be read")
 	default:
-		return true, nil
+		return live, true, nil
 	}
 	sum, err := a.summarizePane(live.PaneID)
 	if err != nil {
-		return false, err
+		return live, false, err
 	}
-	return sum.mark != jobMarkDone || sum.markTS != ts, nil
+	return live, sum.mark != jobMarkDone || sum.markTS != ts, nil
 }
 
 // runCheck judges job j's work, its agent done at turn: the worktree first,
@@ -1066,9 +1067,13 @@ func (a *agentAPI) lastLook(ctx context.Context, j job) (job, error) {
 	} else if head != j.Check.Head {
 		return now, errCheckMoved
 	}
-	moved, err := a.turnRead(ctx, j, j.Check.TurnTS)
-	if err == nil && moved {
+	live, moved, err := a.turnRead(ctx, j, j.Check.TurnTS)
+	switch {
+	case err != nil:
+	case moved:
 		err = errCheckMoved
+	case !live.atRest():
+		err = errors.New("the agent is gone or has something in the background")
 	}
 	return now, err
 }

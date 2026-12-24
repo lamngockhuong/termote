@@ -350,9 +350,10 @@ func TestJobCheckStoppedAsItBegins(t *testing.T) {
 	}
 }
 
-// A pane that cannot be read as the slot comes: judged again, and the history
-// names no change of the work.
-func TestJobCheckPaneUnreadableAsItBegins(t *testing.T) {
+// A pane that cannot be read as the slot comes, or whose agent is gone or still
+// has something in the background: no command runs, the turn is judged again, and
+// the history names no change of the work.
+func TestJobCheckAgentNotAtRestAsItBegins(t *testing.T) {
 	for name, set := range map[string]func(*checkTest) (undo func()){
 		"snapshot": func(ct *checkTest) func() {
 			set := func(err error) { ct.f.mu.Lock(); ct.f.err = err; ct.f.mu.Unlock() }
@@ -363,6 +364,26 @@ func TestJobCheckPaneUnreadableAsItBegins(t *testing.T) {
 			fails := &ct.agent.loc.(*failingLocator).fails
 			fails.Store(true)
 			return func() { fails.Store(false) }
+		},
+		"agent gone": func(ct *checkTest) func() {
+			set := func(g []Group) (was []Group) {
+				ct.f.mu.Lock()
+				defer ct.f.mu.Unlock()
+				was, ct.f.snap.Groups = ct.f.snap.Groups, g
+				return was
+			}
+			was := set(nil)
+			return func() { set(was) }
+		},
+		"background": func(ct *checkTest) func() {
+			set := func(s string) (was string) {
+				ct.f.mu.Lock()
+				defer ct.f.mu.Unlock()
+				was, ct.f.screen = ct.f.screen, s
+				return was
+			}
+			was := set(shellScreen())
+			return func() { set(was) }
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -401,7 +422,7 @@ func TestTurnUnreadable(t *testing.T) {
 	mark := ct.at.Format("2006-01-02T15:04:05.000Z")
 	read := func(what string, moved, fails bool) {
 		t.Helper()
-		if got, err := ct.agent.turnRead(t.Context(), ct.job(), mark); got != moved || (err != nil) != fails {
+		if _, got, err := ct.agent.turnRead(t.Context(), ct.job(), mark); got != moved || (err != nil) != fails {
 			t.Errorf("%s: moved %v, %v", what, got, err)
 		}
 	}
@@ -437,6 +458,10 @@ func TestTurnUnreadable(t *testing.T) {
 	setStatus("working")
 	read("at work", true, false)
 	setStatus("idle")
+	setScreen := func(s string) { ct.f.mu.Lock(); ct.f.screen = s; ct.f.mu.Unlock() }
+	setScreen(shellScreen())
+	read("at rest beside its background", false, false)
+	setScreen("")
 	if err := os.Remove(ct.path); err != nil {
 		t.Fatal(err)
 	}

@@ -65,6 +65,9 @@ type jobLive struct {
 	branchHidden bool
 }
 
+// atRest: its turn ended and nothing of it goes on, so its work can be judged.
+func (l jobLive) atRest() bool { return l.Status == "idle" && l.Background == "" }
+
 type jobView struct {
 	job
 	Live jobLive `json:"live"`
