@@ -60,7 +60,10 @@ on a machine reached over SSH), the app keeps the computer from going to sleep o
 default and on battery too once chosen: the display can still turn off, and closing a laptop still puts it to
 sleep. Go reads the target's `snapshot?peek=1` itself every 15 s, and at once when an agent stops, the event
 feed connects again, the target, a choice or the power source changes; an agent in a workspace hidden on this
-device counts too. It lets go as soon as no agent works, the choice is off, the computer runs on battery
+device counts too. When no agent works it asks the server whether work is about to go on by itself (the next
+approved job, a job's check, a wakeup or a background command of a Claude Code session) and holds on while it is, at most 60
+minutes after the last agent worked (65 for a wakeup due by then; `internal/core/awake_pending.go`). It lets go as soon as neither is
+there, the choice is off, the computer runs on battery
 (unless chosen), the server cannot be read, the target changes or the app quits. The hold is the OS's own,
 with no process to clean up, under the fixed reason `Termote: coding agents are working`: an IOKit
 `PreventUserIdleSystemSleep` assertion on macOS (`pmset -g assertions`), a `PowerRequestSystemRequired` power
@@ -70,8 +73,9 @@ neither, so it says "not available" there. GNOME before the Inhibit portal may s
 gnome-settings-daemon with only logind's `idle` inhibitor: a known limit. Settings > Desktop app and the
 Termote menu (Keep Computer Awake While Agents Work, Also on Battery, and a line with the count while it holds)
 turn it on and off; the tray icon's tooltip shows the same line (`internal/core/awake*.go`, `awake.go`).
-`desktop.log` gets one line each time it starts holding (`awake: holding (2 working, on battery false)`) and
-each time it lets go, with why (`awake: let go (noAgents)`; `battery`, `off`, `unreachable`, `quit`, ...), or
+`desktop.log` gets one line each time it starts holding (`awake: holding (2 working, on battery false)`, or
+`(pending job, on battery false)` for work about to go on) and
+each time it lets go, with why (`awake: let go (noAgents)`; `limit` for the 60 minutes, `battery`, `off`, `unreachable`, `quit`, ...), or
 `awake: release (<why>): <error>` when the OS refused the release, so whether the app kept the computer awake at
 a given time can be read afterwards.
 

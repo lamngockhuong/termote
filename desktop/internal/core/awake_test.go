@@ -35,10 +35,10 @@ func TestHoldAwakeTable(t *testing.T) {
 			for _, onBattery := range []bool{false, true} {
 				for _, eligible := range []bool{false, true} {
 					for _, read := range []bool{false, true} {
-						for _, working := range []int{0, 1, 3} {
+						for _, working := range []int{-1, 0, 1, 3} {
 							in := awakeInput{
 								settings:  AwakeSettings{WhileWorking: boolp(enabled), OnBattery: boolp(battery)},
-								onBattery: onBattery, eligible: eligible, read: read, working: working,
+								onBattery: onBattery, eligible: eligible, read: read, working: max(working, 0), pending: working < 0,
 							}
 							want := AwakeHolding
 							switch {
@@ -50,12 +50,14 @@ func TestHoldAwakeTable(t *testing.T) {
 								want = AwakeUnsupported
 							case !read:
 								want = AwakeUnreachable
+							case working < 0:
+								want = AwakeHoldingPending
 							case working == 0:
 								want = AwakeNoAgents
 							}
 							hold, reason := holdAwake(in)
 							name := fmt.Sprintf("%+v", in)
-							if reason != want || hold != (want == AwakeHolding) {
+							if reason != want || hold != (want == AwakeHolding || want == AwakeHoldingPending) {
 								t.Errorf("%s: %v %q, want %q", name, hold, reason, want)
 							}
 							if in.mayRead() != (enabled && (!onBattery || battery) && eligible) {
@@ -165,12 +167,15 @@ type awakeRig struct {
 	readOK   bool
 	reads    int
 	changes  []AwakeState
+	pending  pendingWork
+	asked    int
+	now      time.Time
 }
 
 func newAwakeRig(t *testing.T) *awakeRig {
 	t.Helper()
 	r := &awakeRig{blocker: &fakeBlocker{}, power: &fakePower{}, readOK: true,
-		backend: &Backend{Target: NativeTarget("")}}
+		backend: &Backend{Target: NativeTarget("")}, now: time.Date(2026, 12, 13, 1, 0, 0, 0, time.UTC)}
 	r.w = newAwakeWatcher(r.blocker, r.power, func() AwakeSettings { return r.settings }, func() *Backend { return r.backend })
 	r.w.count = func(ctx context.Context, b *Backend, _ time.Time) (int, bool) {
 		if _, ok := ctx.Deadline(); !ok {
@@ -179,6 +184,11 @@ func newAwakeRig(t *testing.T) *awakeRig {
 		r.reads++
 		return r.working, r.readOK
 	}
+	r.w.pending = func(context.Context, *Backend) pendingWork {
+		r.asked++
+		return r.pending
+	}
+	r.w.now = func() time.Time { return r.now }
 	r.w.OnChange = func(s AwakeState) { r.changes = append(r.changes, s) }
 	return r
 }
@@ -188,7 +198,7 @@ func (r *awakeRig) check(t *testing.T, reason string, holds, releases int) time.
 	wait := r.w.check(context.Background())
 	h, rel, held := r.blocker.counts()
 	st := r.w.State()
-	if st.Reason != reason || h != holds || rel != releases || held != (reason == AwakeHolding) || st.Holding != held {
+	if st.Reason != reason || h != holds || rel != releases || held != (reason == AwakeHolding || reason == AwakeHoldingPending) || st.Holding != held {
 		t.Fatalf("state %+v, %d holds, %d releases, held %v; want %q, %d, %d", st, h, rel, held, reason, holds, releases)
 	}
 	return wait
@@ -336,6 +346,7 @@ func TestAwakeWatcherHoldFails(t *testing.T) {
 func TestAwakeWatcherNoBlocker(t *testing.T) {
 	reads := 0
 	w := newAwakeWatcher(nil, nil, func() AwakeSettings { return AwakeSettings{} }, func() *Backend { return &Backend{Target: NativeTarget("")} })
+	w.pending = func(context.Context, *Backend) pendingWork { return pendingWork{} }
 	w.count = func(context.Context, *Backend, time.Time) (int, bool) { reads++; return 1, true }
 	if st := w.State(); st.Supported {
 		t.Fatalf("%+v", st)
@@ -382,6 +393,7 @@ func TestAwakeWatcherRun(t *testing.T) {
 	var working atomic.Int32
 	var reads atomic.Int32
 	w := newAwakeWatcher(blocker, &fakePower{}, func() AwakeSettings { return AwakeSettings{} }, func() *Backend { return &Backend{Target: NativeTarget("")} })
+	w.pending = func(context.Context, *Backend) pendingWork { return pendingWork{} }
 	w.count = func(context.Context, *Backend, time.Time) (int, bool) { reads.Add(1); return int(working.Load()), true }
 	w.interval = time.Hour
 	ctx, cancel := context.WithCancel(context.Background())
@@ -418,6 +430,7 @@ func TestAwakeWatcherRun(t *testing.T) {
 	}
 	// A short interval reads again by itself.
 	w2 := newAwakeWatcher(&fakeBlocker{}, nil, func() AwakeSettings { return AwakeSettings{} }, func() *Backend { return &Backend{Target: NativeTarget("")} })
+	w2.pending = func(context.Context, *Backend) pendingWork { return pendingWork{} }
 	var reads2 atomic.Int32
 	w2.count = func(context.Context, *Backend, time.Time) (int, bool) { reads2.Add(1); return 0, true }
 	w2.interval = time.Millisecond

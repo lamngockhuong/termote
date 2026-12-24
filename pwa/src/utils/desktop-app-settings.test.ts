@@ -68,13 +68,16 @@ describe('fetchDesktopAppSettings', () => {
     expect(fetch).toHaveBeenCalledWith(APP_SETTINGS_PATH)
   })
 
-  it('reads keeping the computer awake', async () => {
+  it.each([
+    ['holding', 2],
+    ['holdingPending', 0],
+  ])('reads keeping the computer awake: %s', async (reason, working) => {
     const awakeState = {
       supported: true,
       holding: true,
-      working: 2,
+      working,
       onBattery: true,
-      reason: 'holding',
+      reason,
     }
     vi.mocked(fetch).mockResolvedValue(
       json({

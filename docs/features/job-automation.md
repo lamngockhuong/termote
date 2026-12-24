@@ -580,6 +580,9 @@ older review kind were dropped. The proposed triggers are in `pr-trigger-proposa
   user is told after 6 hours.
 - The agent can change the tests the check runs: a pass says the commands passed on its commit, not that
   the work is right.
+- The desktop app keeps this computer awake for the next job, a job's check or a start under way, but at most 60
+  minutes after the last agent worked ([desktop app](desktop-app.md)): a gate closed for longer, such as a used-up
+  plan limit, lets it sleep, and the job starts once it is awake.
 - Only a native server runs the dispatcher; in a container the Automation page is absent
   (`server/serve.go#buildServerWith`).
 - With a machine open, the Automation page and Approve are that machine's. A machine whose Termote is too old for

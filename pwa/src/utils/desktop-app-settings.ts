@@ -160,6 +160,7 @@ export interface DesktopAwakeChoices {
 // Why the app holds the computer awake or not
 export type DesktopAwakeReason =
   | 'holding'
+  | 'holdingPending'
   | 'off'
   | 'battery'
   | 'noAgents'
@@ -169,6 +170,7 @@ export type DesktopAwakeReason =
 
 const AWAKE_REASONS: readonly DesktopAwakeReason[] = [
   'holding',
+  'holdingPending',
   'off',
   'battery',
   'noAgents',

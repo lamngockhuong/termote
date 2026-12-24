@@ -1223,10 +1223,12 @@ export default {
   'settings.desktopApp.awake.whileWorking':
     'Không cho máy ngủ khi agent đang làm việc',
   'settings.desktopApp.awake.desc':
-    'Khi còn agent của Termote này đang làm việc, máy không tự ngủ. Màn hình vẫn tắt được, và gập laptop thì máy vẫn ngủ.',
+    'Khi còn agent của Termote này đang làm việc, và tối đa khoảng một giờ khi còn việc sắp chạy tiếp (job kế tiếp, lượt kiểm tra, giờ hẹn agent tự đặt, lệnh chạy nền), máy không tự ngủ. Màn hình vẫn tắt được, và gập laptop thì máy vẫn ngủ.',
   'settings.desktopApp.awake.onBattery': 'Cả khi dùng pin',
   'settings.desktopApp.awake.status.holding_other':
     'Đang giữ máy không ngủ: {count} agent đang làm việc',
+  'settings.desktopApp.awake.status.holdingPending':
+    'Đang giữ máy không ngủ: còn việc sắp chạy tiếp',
   'settings.desktopApp.awake.status.battery': 'Tạm dừng: đang dùng pin',
   'settings.desktopApp.awake.status.noAgents':
     'Hiện không có agent nào đang làm việc',

@@ -43,6 +43,7 @@ var nativeTexts = map[string]map[string]string{
 		"menu.awakeBattery":    "Also on Battery",
 		"menu.awakeHoldingOne": "Keeping this computer awake: 1 agent working",
 		"menu.awakeHolding":    "Keeping this computer awake: %d agents working",
+		"menu.awakePending":    "Keeping this computer awake: more work is about to run",
 		"tray.tooltipAwake":    "Termote: %s",
 		// The waiting agents of the target's server (waiting.go).
 		"menu.waiting":           "Waiting Agents (%d)",
@@ -288,6 +289,7 @@ var nativeTexts = map[string]map[string]string{
 		"menu.awakeBattery":      "Cả khi dùng pin",
 		"menu.awakeHoldingOne":   "Đang giữ máy không ngủ: 1 agent đang làm việc",
 		"menu.awakeHolding":      "Đang giữ máy không ngủ: %d agent đang làm việc",
+		"menu.awakePending":      "Đang giữ máy không ngủ: còn việc sắp chạy tiếp",
 		"tray.tooltipAwake":      "Termote: %s",
 		"menu.waiting":           "Agent đang chờ (%d)",
 		"menu.waitingNone":       "Không có agent nào đang chờ",

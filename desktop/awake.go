@@ -71,6 +71,8 @@ func (d *desktop) awakeLabel(st core.AwakeState) string {
 	switch {
 	case !st.Holding:
 		return ""
+	case st.Reason == core.AwakeHoldingPending:
+		return d.tr("menu.awakePending")
 	case st.Working == 1:
 		return d.tr("menu.awakeHoldingOne")
 	}

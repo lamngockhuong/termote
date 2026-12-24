@@ -1085,7 +1085,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   in effect: the choice (on by default), `autoDownloadUpdates` (on by default), whether the app can keep running with its window closed (macOS, or a
   tray icon; Linux without a tray host quits whatever the setting says), the OS, the two awake choices (on
   while agents work, off on battery, by default), `awakeState` (`supported`, `holding`, `working`,
-  `onBattery`, and `reason`, one of the fixed `holding`, `off`, `battery`, `noAgents`, `unreachable`,
+  `onBattery`, and `reason`, one of the fixed `holding`, `holdingPending`, `off`, `battery`, `noAgents`, `unreachable`,
   `unsupported`, `failed`), the two chords (none by default), `shortcutState` (for each, one of the fixed
   `none`, `active`, `taken`, `requested`, `refused`, `unsupported`) and `shortcutMode` (`direct`, `portal`,
   `unsupported`), and `zoom`, the interface size every window shows (a level read from the file that is not
@@ -1127,7 +1127,13 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   waiting agents menu, 3 s timeout), never `/api/machines/...`: a machine's agents never keep this computer
   awake. It uses only
   each pane's `agent.status`, to count the `working` ones (a workspace hidden on this device counts, and is
-  still named nowhere); no name is read for it or logged. It reads every 15 s only while the choice is on,
+  still named nowhere); no name is read for it or logged. Only when that read succeeded and counts none does it
+  ask the same server `GET /api/mux/pending-work` (`awake_pending.go`: 3 s timeout, 4 KiB at most; never while an
+  agent works, the choice is off, or on battery without "also on battery"): an answer other than 200 (an older server's 404, a
+  view-only device's 403) or one that cannot be read is no pending work. That answer never decides how long: the
+  app holds at most 60 minutes after it last saw an agent working, 65 with an `until` later than that (never for
+  a check), in wall time, whatever `until` says; with no agent seen on this target yet only `job` holds, from the
+  first read; past the bound the server is not asked. It reads every 15 s only while the choice is on,
   the power source allows it and the target runs here (`awakeEligible`: this computer or one of its WSL
   distros; a target on another computer must answer false), and at once on the feed's `done`/`blocked`, its
   reconnect, a change of target or choice, and on Windows a change of power status or a resume. The hold is only "no idle
@@ -1139,12 +1145,13 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   connection or a descriptor) and ends with it. D-Bus calls go only to the fixed names `org.freedesktop.portal.Desktop`,
   `org.freedesktop.login1` and `org.freedesktop.UPower` (its `OnBattery`; an unknown power source counts as
   plugged in), each bounded by 5 s. The reason given to the OS is the fixed English
-  `Termote: coding agents are working`. It lets go at once when no agent works, the choice is off, the
+  `Termote: coding agents are working`. It lets go at once when no agent works and no pending work may hold, the choice is off, the
   computer runs on battery without "also on battery", the snapshot cannot be read, the target changes, the
   server is unreachable, or the app quits (`quit` and Wails' `ShouldQuit` stop the watcher first). A hold
   that fails is logged once and shown as `failed`; nothing else is retried faster than the read. Each hold
-  and each release logs one line in `desktop.log`, carrying only the count of working agents and whether the
-  computer runs on battery (`awake: holding`) or the fixed reason (`awake: let go`, an `Awake*` reason or
+  and each release logs one line in `desktop.log`, carrying only the count of working agents, or the kind of
+  pending work (one of four fixed words, any other text the server sends logged as `other`), and whether the
+  computer runs on battery (`awake: holding`) or the fixed reason (`awake: let go`, an `Awake*` reason, `limit` or
   `quit`): never a pane, workspace or target's name.
 - **Desktop waiting agents menu** (`desktop/internal/core/waiting.go`, `desktop/internal/core/notify.go`
   `readTargetSnapshot`, `desktop/internal/core/prefs.go` `HiddenKnown`, `desktop/waiting.go`, `desktop/main.go`):
