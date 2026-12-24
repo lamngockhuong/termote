@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -37,12 +38,22 @@ type agentsFake struct {
 	promptText []string
 	promptDir  string
 	state      string // what AgentStartState reports
+	// captureFails: how many of the next captures fail
+	captureFails atomic.Int32
 }
 
 var _ agentStarter = (*agentsFake)(nil)
 
 func (f *agentsFake) Caps() Caps   { return Caps{AgentStart: true, Files: true} }
 func (f *agentsFake) Name() string { return "tmux" }
+
+func (f *agentsFake) Capture(ctx context.Context, target string) (string, error) {
+	if f.captureFails.Load() > 0 {
+		f.captureFails.Add(-1)
+		return "", errors.New("no answer")
+	}
+	return f.fakeWriter.Capture(ctx, target)
+}
 
 func (f *agentsFake) Snapshot(context.Context) (Snapshot, error) {
 	f.snapMu.Lock()

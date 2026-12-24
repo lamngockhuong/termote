@@ -76,39 +76,98 @@ func TestAgentsMenuOverBox(t *testing.T) {
 	}
 }
 
+// menuWait is a wait on the idle pane %2 whose changes since mark an agents
+// list has recorded.
+type menuWait struct {
+	*testCLI
+	f    *agentsFake
+	mark uint64
+}
+
+func newMenuWait(t *testing.T) *menuWait {
+	t.Helper()
+	shortWait(t)
+	tc, f := agentsTest(t, lines(0, 1))
+	f.setStatus("%2", "idle")
+	tc.dispatch("agents", []string{"list"})
+	port, _ := tc.agentsPort()
+	m, err := tc.activityLatest(port)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &menuWait{tc, f, m}
+}
+
+// blocked lists the agents until %2 is recorded blocked.
+func (w *menuWait) blocked(t *testing.T) {
+	t.Helper()
+	port, _ := w.agentsPort()
+	for deadline := time.Now().Add(2 * menuCheckKeep); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		s, err := w.agentsSnapshot(port)
+		if p, ok := findAgentPane(s, "%2"); err == nil && ok && p.status() == "blocked" {
+			return
+		}
+	}
+	t.Fatal("%2 was never blocked")
+}
+
+func (w *menuWait) wait() (code int, out string) {
+	w.stdout.Reset()
+	err := w.dispatch("agents", []string{"wait", "%2@" + strconv.FormatUint(w.mark, 10), "--timeout", "10s"})
+	return exitCode(err), w.stdout.String()
+}
+
+const menuWaitDialog = "web/ui (%2) waits on a dialog; see it: termote agents answer %2\n"
+
 // A wait on a pane reads the screen before it reports a dialog: a menu the
-// user has just closed in the terminal is none, while one of the agent's own
-// status is, even with no card on the screen.
+// user has just closed in the terminal is none, also when a first read
+// fails; one of the agent's own status is, even with no card on the screen or
+// with no screen to read.
 func TestAgentsWaitMenuClosed(t *testing.T) {
-	for name, own := range map[string]bool{"a menu closed": false, "a dialog with no card": true} {
+	for name, tc := range map[string]struct {
+		own   bool
+		fails int32
+	}{
+		"a menu closed":                {},
+		"a menu closed, a read failed": {fails: 1},
+		"a dialog with no card":        {own: true},
+		"a dialog, no screen":          {own: true, fails: 1000},
+	} {
 		t.Run(name, func(t *testing.T) {
-			shortWait(t)
-			tc, f := agentsTest(t, lines(0, 1))
-			port, _ := tc.agentsPort()
-			f.setStatus("%2", "idle")
-			tc.dispatch("agents", []string{"list"})
-			m, _ := tc.activityLatest(port)
-			if own {
-				f.setStatus("%2", "blocked")
+			w := newMenuWait(t)
+			if tc.own {
+				w.f.setStatus("%2", "blocked")
 			} else {
-				f.setScreen(fixtureScreen(t, "2.1.352-menu-above-box-draft"))
-				settle()
+				w.f.setScreen(fixtureScreen(t, "2.1.352-menu-above-box-draft"))
 			}
-			// The menu once open is kept for longer than the test takes.
-			for deadline := time.Now().Add(2 * menuCheckKeep); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
-				tc.dispatch("agents", []string{"list"})
-				if now, _ := tc.activityLatest(port); now > m {
-					break
-				}
-			}
-			f.setScreen(fixtureScreen(t, "2.1.352-draft-statusline"))
+			w.blocked(t)
+			w.f.setScreen(fixtureScreen(t, "2.1.352-draft-statusline"))
 			settle()
-			tc.stdout.Reset()
-			err := tc.dispatch("agents", []string{"wait", "%2@" + strconv.FormatUint(m, 10), "--timeout", "2s"})
-			if dialog := exitCode(err) == agentsExitDialog; dialog != own {
-				t.Errorf("wait: exit %d %s", exitCode(err), tc.stdout)
+			w.f.captureFails.Store(tc.fails)
+			if tc.fails == 1 {
+				// The server keeps a failed capture for agentCacheTTL, which
+				// the real pause between polls outlasts.
+				agentsWaitEvery = agentCacheTTL
+			}
+			code, out := w.wait()
+			if tc.own && (code != agentsExitDialog || !strings.Contains(out, menuWaitDialog)) {
+				t.Errorf("wait: exit %d %s", code, out)
+			}
+			if !tc.own && (code != 0 || !strings.Contains(out, "web/ui (%2) is done") || strings.Contains(out, "dialog")) {
+				t.Errorf("wait: exit %d %s", code, out)
 			}
 		})
+	}
+}
+
+// A menu that opened on a pane at rest, which the server's kept check does
+// not know yet, ends the wait as a dialog, not as nothing to wait for.
+func TestAgentsWaitMenuOpened(t *testing.T) {
+	w := newMenuWait(t)
+	settle()
+	w.f.setScreen(fixtureScreen(t, "2.1.352-menu-above-box-draft"))
+	if code, out := w.wait(); code != agentsExitDialog || !strings.Contains(out, menuWaitDialog) {
+		t.Errorf("wait: exit %d %s", code, out)
 	}
 }
 
