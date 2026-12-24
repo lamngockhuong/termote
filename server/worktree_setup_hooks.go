@@ -194,6 +194,7 @@ func (s *worktreeSetup) teardown(ctx context.Context, repo setupRepo, wt, branch
 		return &done
 	}
 	s.runs.stopKind(wt, "setup", "check")
+	defer s.runs.keepChecksOut(wt)()
 	e := s.entry(repo)
 	if e == nil || len(e.Teardown) == 0 {
 		return nil

@@ -2248,9 +2248,12 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       made in the `whileOn` that reads `off`, so no turn-off falls between them. A wait that ended spends nothing
       (`Lost` stays), and a check found waiting after a restart is judged again. A finish and a setup run again end
       a waiting check (`finishUnchecked`, `stopWaiting`), each only while no command has begun, else they are refused
-      as before. A finish ends the wait only after its own checks passed, and one refused later has the turn judged
-      again (`finishLeft`), unless something closed or the teardown ran: then the job goes to review. Until the finish
-      is over the check stays recorded as waiting, without a run (`finishing`): no round judges the job, resumes its agent
+      as before. A setup run again and a teardown keep other checks out of the worktree from then until they are
+      recorded themselves (`keepChecksOut`). A finish ends the wait only after its own checks passed, and one refused later has the turn judged
+      again (`finishLeft`), unless something closed or the teardown ran: then the job goes to review. The job is read
+      again right before the teardown commands start (`finishStill`), which cannot be undone: given another state or agent
+      meanwhile, the finish stops there with `job_conflict`. Until the finish
+      is over the check stays recorded as that finish's, without a run (`finishing`): no round judges the job, resumes its agent
       or starts a check in a worktree being taken apart, a second finish is refused, and a server that finds the record
       after another stopped gives the job to the user (`settleLostChecks`). A question open or on its way to the agent
       when the slot comes keeps the commands from beginning.

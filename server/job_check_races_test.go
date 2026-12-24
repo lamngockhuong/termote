@@ -2,10 +2,27 @@ package main
 
 import (
 	"context"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
 )
+
+// atHeader has f run once, while a setup or a teardown is about to be started:
+// after what ran in the worktree was stopped, before the run is recorded.
+func atHeader(s *worktreeSetup, f func()) {
+	at := time.Now()
+	s.herdr = &herdrPluginProbe{at: at, now: func() time.Time {
+		if g := f; g != nil {
+			f = nil
+			g()
+		}
+		return at
+	}}
+}
 
 // Every read of a transcript is held up as the slot comes: the last look ends
 // with its time, or with the check, and Automation can be turned off.
@@ -126,4 +143,59 @@ func (m *askingMux) Snapshot(ctx context.Context) (Snapshot, error) {
 		m.ask()
 	}
 	return m.fakeWriter.Snapshot(ctx)
+}
+
+// A round starts a check between the end of the one that waited and the
+// setup, or the teardown, that took its place: these go first.
+func TestSetupKeepsChecksOut(t *testing.T) {
+	h := newSetupHarness(t)
+	h.put(worktreeSetupConfig{Setup: []string{"echo x"}, Teardown: []string{"echo down"}, Check: []string{"echo y"}}, "")
+	waits := func(ctx context.Context, _ io.Writer, _ func() bool) setupSlot { <-ctx.Done(); return nil }
+	check := func() (setupRunMeta, error) {
+		return h.setup.startCheck(newSetupRunID(), h.repo, h.wt, "feat/x", h.setup.checkSum(h.repo), waits)
+	}
+	begin := func() {
+		t.Helper()
+		if _, err := check(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var beside error
+	slip := func() { _, beside = check() }
+	rerun := func() (int, map[string]any) {
+		code, out, _ := h.do("full", http.MethodPost, "/api/mux/worktree-setup/rerun", map[string]any{"groupId": "wR", "path": h.wt, "branch": "feat/x"})
+		return code, out
+	}
+	ended := func() {
+		t.Helper()
+		gateUntil(t, "the run's end", func() bool { _, on := h.setup.runs.running(h.wt); return !on })
+	}
+	begin()
+	atHeader(h.setup, slip)
+	if code, out := rerun(); code != http.StatusOK || beside != errSetupRunning {
+		t.Fatalf("rerun = %d %v, the check beside it %v", code, out, beside)
+	}
+	ended()
+	begin() // nothing is kept once it is over
+	atHeader(h.setup, slip)
+	repo, _, _ := h.setup.checkSetup(h.repo)
+	if m := h.setup.teardown(t.Context(), repo, h.wt, "feat/x"); m == nil || m.State != setupOK || beside != errSetupRunning {
+		t.Fatalf("teardown %+v, the check beside it %v", m, beside)
+	}
+	// A rerun that fails half way keeps nothing either.
+	begin()
+	logs := filepath.Join(h.setup.runs.dir)
+	atHeader(h.setup, func() {
+		if err := os.RemoveAll(logs); err != nil {
+			t.Error(err)
+		}
+	})
+	if code, out := rerun(); code == http.StatusOK {
+		t.Fatalf("a rerun without a log = %v", out)
+	}
+	if err := os.MkdirAll(logs, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	begin()
+	h.setup.stopSetup(h.wt)
 }

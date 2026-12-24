@@ -110,7 +110,10 @@ type worktreeSetupRuns struct {
 
 	mu     sync.Mutex
 	active map[string]*setupRun // by worktree key
-	byID   map[string]setupRunMeta
+	// noChecks: the worktree keys where no check starts now, one for each call
+	// of keepChecksOut that is not over.
+	noChecks []string
+	byID     map[string]setupRunMeta
 	// latest: the newest run of each worktree key and kind
 	latest map[string]setupRunMeta
 	// onChange is told of each run's start and end (the job ledger).
@@ -214,8 +217,23 @@ func (s *worktreeSetupRuns) activeLocked(key string) *setupRun {
 	return nil
 }
 
+// keepChecksOut keeps the worktree for a setup or a teardown that is about to
+// start: until over is called, start refuses a check there.
+func (s *worktreeSetupRuns) keepChecksOut(path string) (over func()) {
+	key := setupRunKey(path)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.noChecks = append(s.noChecks, key)
+	return func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		i := slices.Index(s.noChecks, key)
+		s.noChecks = slices.Delete(s.noChecks, i, i+1)
+	}
+}
+
 // start runs spec: errSetupRunning while another run of the worktree goes
-// on. Prepare runs before it returns; the commands after, in the
+// on, or a check is kept out of it. Prepare runs before it returns; the commands after, in the
 // background.
 func (s *worktreeSetupRuns) start(spec setupRunSpec) (setupRunMeta, error) {
 	key := setupRunKey(spec.Worktree)
@@ -224,7 +242,8 @@ func (s *worktreeSetupRuns) start(spec setupRunSpec) (setupRunMeta, error) {
 		s.mu.Unlock()
 		return setupRunMeta{}, errors.New("the server is stopping")
 	}
-	if s.activeLocked(key) != nil {
+	if s.activeLocked(key) != nil || spec.Kind == "check" &&
+		slices.ContainsFunc(s.noChecks, func(k string) bool { return sameSetupKey(k, key) }) {
 		s.mu.Unlock()
 		return setupRunMeta{}, errSetupRunning
 	}
