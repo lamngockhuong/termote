@@ -494,19 +494,24 @@ func (c *ttlCache[V]) forgetIf(key string, drop func(V) bool) {
 	}
 }
 
-// forgetValue drops every entry whose call is done and whose key and value
-// drop matches; a call in flight is kept.
-func (c *ttlCache[V]) forgetValue(drop func(key string, v V) bool) {
+// forgetUnless drops every entry whose key starts with prefix, but for one
+// whose call is done with a value keep holds for. A read in flight still
+// answers its own waiters.
+func (c *ttlCache[V]) forgetUnless(prefix string, keep func(V) bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for k, e := range c.entries {
+		if !strings.HasPrefix(k, prefix) {
+			continue
+		}
 		select {
 		case <-e.done:
-			if drop(k, e.val) {
-				delete(c.entries, k)
+			if keep(e.val) {
+				continue
 			}
 		default:
 		}
+		delete(c.entries, k)
 	}
 }
 

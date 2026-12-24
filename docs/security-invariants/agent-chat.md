@@ -49,10 +49,11 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   (`menuChecks`, `menuCheckKeep`, `server/agent_menu_checks.go`), counted from before the screen was asked
   for, and shared by every reader, so a menu that opens or closes with no other change shows that much
   later at most, plus the age of a shared capture (500 ms). It is kept under the pane, its status, its
-  session id and its target, and dropped when a snapshot shows the pane gone or not at rest, once it is in
-  another state (with its captures, so a new state is never judged by an earlier screen, and only by a
-  snapshot read no older than the one that found the present state: `menuChecks.enter`), and once keys may
-  have gone to its dialog (`handleAnswer`, sent or refused by `answer`), with the pane's captures, before the
+  session id and its target, and dropped when a snapshot shows the pane gone, not at rest or in
+  another state (entering a state drops the captures too, so it is never judged by an earlier screen). Snapshot
+  reads may end in any order: an older one never sets a pane's state nor keeps a check (`activityTracker.gen`,
+  `menuChecks.enter`, `leave`, `keepOnly`). It is dropped as well
+  once keys may have gone to its dialog (`handleAnswer`, sent or refused by `answer`), with the pane's captures, before the
   reply (`screenAnswered`, captures first; a check under way then is not used again); a
   capture or a session lookup that failed, or that found another session than the snapshot's, is never kept. Only the yes or no and a SHA-256 of the pane's last
   screen (one that did not change is not parsed again) are held, in memory, never the screen's text.
@@ -60,8 +61,9 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   dialog's card**, which read the screen themselves (`handlePrompt`, `answer`, `noDialog`, `openDialog`;
   `TestMenuCheckNeverDecidesAWrite`, `TestMenuCheckAgainAfterAnswer`). A job's status (`jobLiveRead`, what
   `wait --job` ends on) and an automatic send (`askerAtRest`) read the screen too (`menuNow`), so neither goes by
-  a menu that closed or misses one that opened, and a kept check that says otherwise is dropped, as
-  `handlePrompt` does, which `agents wait` asks before it reports a dialog (`dialogClosed`); when
+  a menu that closed or misses one that opened, and a kept check that says otherwise, or is
+  still under way, is dropped, as `handlePrompt` does, which `agents wait` asks before it reports a dialog
+  (`dialogClosed`; a failed read is tried again) or that there is nothing to wait for; when
   that screen cannot be read, a menu the snapshot tells of leaves the job `unknown` and the agent busy.
   That status reaches every reader of the
   snapshot (sidebar, push alerts, `wait`, job lives). Answering it (`leftDialog`) leaves the pane idle,

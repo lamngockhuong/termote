@@ -272,7 +272,6 @@ func TestMenuCheckOlderSnapshot(t *testing.T) {
 				}
 				see(1, menuSnapshot("idle"))
 				see(3, menuSnapshot(newer))
-				kept := m.a.menus.states["0"]
 				m.b.setScreen(m.menu)
 				time.Sleep(agentCacheTTL)
 				if got := see(2, menuSnapshot("idle")); got != "blocked" {
@@ -280,8 +279,8 @@ func TestMenuCheckOlderSnapshot(t *testing.T) {
 				}
 				m.a.menuBlocked(2, Snapshot{})
 				see(2, menuSnapshot("working"))
-				if got := m.a.menus.states["0"]; got != kept {
-					t.Errorf("state = %+v, want %+v", got, kept)
+				if got, want := m.a.menus.states["0"], (menuState{gen: 3}); got != want {
+					t.Errorf("state = %+v, want %+v", got, want)
 				}
 				m.b.setScreen(m.noMenu)
 				if got := see(4, menuSnapshot("idle")); got != "idle" {
@@ -308,6 +307,79 @@ func TestMenuCheckReadAfterClose(t *testing.T) {
 	if _, ok := c.screens["1"]; !ok {
 		t.Error("the screen of a pane a newer read found was dropped")
 	}
+}
+
+// A snapshot read before a pane closed keeps nothing of it, nor does it bring
+// the pane back; a pane a newer snapshot has for the first time is open to
+// any read of it.
+func TestMenuCheckOlderThanTheClose(t *testing.T) {
+	c := newMenuChecks()
+	key := menuKey("0", "idle", "a", "")
+	drop := func() {}
+	c.keepOnly(1, map[string]bool{"0": true})
+	if !c.enter(1, key, drop) {
+		t.Error("a pane at rest was not entered")
+	}
+	c.keepOnly(3, nil)
+	c.leave(2, "0")
+	c.keepOnly(2, map[string]bool{"0": true})
+	if c.enter(2, key, drop) || len(c.states) != 0 {
+		t.Errorf("states = %v after an older read", c.states)
+	}
+	c.keepOnly(5, map[string]bool{"0": true})
+	if !c.enter(4, key, drop) || !c.enter(5, key, drop) {
+		t.Error("the pane is back but was not entered")
+	}
+}
+
+// A pane that went to another state and back, the read that found the other
+// one looked at last: it does not set the state, but what was kept may have
+// been read off the screen of that state and is dropped, with its captures.
+func TestMenuCheckOlderOtherState(t *testing.T) {
+	a, b := menuKey("0", "idle", "a", ""), menuKey("0", "idle", "b", "")
+	for name, late := range map[string]func(c *menuChecks){
+		"at rest": func(c *menuChecks) {
+			if c.enter(2, b, func() { t.Error("an older read dropped captures") }) {
+				t.Error("an older read set the state")
+			}
+		},
+		"at work": func(c *menuChecks) { c.leave(2, "0") },
+	} {
+		c := newMenuChecks()
+		c.enter(1, a, func() {})
+		c.check(a, func() (string, bool) { return "", true })
+		c.enter(3, a, func() {})
+		late(c)
+		dropped, read := false, false
+		if !c.enter(4, a, func() { dropped = true }) {
+			t.Errorf("%s: the next read did not set the state", name)
+		}
+		c.check(a, func() (string, bool) { read = true; return "", true })
+		if !dropped || !read {
+			t.Errorf("%s: captures dropped %v, screen read %v, want both", name, dropped, read)
+		}
+	}
+}
+
+// A check under way when a newer read corrects it is not used again.
+func TestMenuCheckCorrectedUnderWay(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := newMenuTest(t)
+		m.b.setScreen(m.menu)
+		held := make(chan struct{})
+		m.b.set(func() { m.b.held = held })
+		go m.a.freshSnapshot(context.Background())
+		synctest.Wait()
+		m.a.menus.correct("0", false)
+		m.b.setScreen(m.noMenu)
+		m.b.set(func() { m.b.held = nil })
+		close(held)
+		synctest.Wait()
+		time.Sleep(agentCacheTTL)
+		if got := paneStatusIn(t, m.mux); got != "idle" {
+			t.Errorf("status = %q, want idle", got)
+		}
+	})
 }
 
 // The snapshot's own session spares the lookup: only a capture needs it.
@@ -677,21 +749,22 @@ func TestJobStatusReadsTheMenu(t *testing.T) {
 	})
 }
 
-// forgetValue looks only at values that are there: a call under way keeps
-// its entry, and those waiting for it.
-func TestTTLCacheForgetValue(t *testing.T) {
+// forgetUnless drops, of the keys with its prefix, any call under way too:
+// its value is not known yet, and those waiting for it still get it.
+func TestTTLCacheForgetUnless(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c := newTTLCache[int](time.Hour)
 		one := func(v int) func() (int, error) { return func() (int, error) { return v, nil } }
-		c.do("a", one(1))
-		c.do("b", one(2))
+		c.do("k a", one(1))
+		c.do("k b", one(2))
+		c.do("other", one(1))
 		release := make(chan struct{})
-		go c.do("under way", func() (int, error) { <-release; return 1, nil })
+		go c.do("k under way", func() (int, error) { <-release; return 1, nil })
 		synctest.Wait()
-		c.forgetValue(func(_ string, v int) bool { return v != 2 })
+		c.forgetUnless("k", func(v int) bool { return v == 2 })
 		close(release)
 		synctest.Wait()
-		for key, want := range map[string]bool{"a": false, "b": true, "under way": true} {
+		for key, want := range map[string]bool{"k a": false, "k b": true, "k under way": false, "other": true} {
 			if _, ok := c.peek(key); ok != want {
 				t.Errorf("%s kept: %v, want %v", key, ok, want)
 			}

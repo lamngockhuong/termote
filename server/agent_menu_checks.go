@@ -40,8 +40,10 @@ type menuChecks struct {
 	mu   sync.Mutex
 	// screens by pane id: a screen that did not change is not parsed again
 	screens map[string]menuScreen
-	// states is each pane of the last snapshots, by id
+	// states is each pane of the newest snapshot, by id; newest numbers the
+	// read of it. A pane without a state was not in it.
 	states map[string]menuState
+	newest uint64
 }
 
 // menuState is the state a pane was last seen in: its menuKey, empty when it
@@ -65,39 +67,59 @@ func menuKeyPane(key string) string {
 	return id
 }
 
-// enter says that the snapshot read numbered gen (activityTracker.gen) found
-// the pane of key in that state. When it was in another, all its checks are
-// dropped, for a pane that goes back to a state (also one a reader held up
-// since then checked late), and so are its captures (dropCaptures), which may
-// show the state it left; no reader checks the new state before that is done.
-// It is false for a read older than the one that found the pane's present
-// state: what it sees is not kept.
+// The snapshot reads are numbered as they start (activityTracker.gen) and may
+// end in any order. What enter, leave and keepOnly make of that:
+//   - only a read no older than the one that found a pane's present state sets
+//     its state;
+//   - any read that found another state, however old, drops the pane's checks:
+//     the pane was in that state at some time a check may have looked at it;
+//   - a check is registered after enter, so maybe after the pane left that
+//     state: entering a state drops the checks under it as well.
+
+// enter says that the read numbered gen found the pane of key in that state.
+// Entering it also drops the pane's captures (dropCaptures), which may show
+// the state it left; no reader checks the new state before that is done. It
+// is false for an older read: what it sees is not kept.
 func (c *menuChecks) enter(gen uint64, key string, dropCaptures func()) bool {
 	paneID := menuKeyPane(key)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	st := c.states[paneID]
-	if st.key == key {
+	if st := c.states[paneID]; st.key == key {
 		c.states[paneID] = menuState{key, max(gen, st.gen)}
 		return true
 	}
-	if gen < st.gen {
+	if !c.leaveLocked(gen, paneID) {
 		return false
 	}
 	c.states[paneID] = menuState{key, gen}
-	c.kept.forgetPrefix(paneID + "\x00")
 	dropCaptures()
 	return true
 }
 
-// leave says that the snapshot read numbered gen found paneID not at rest.
+// leave says that the read numbered gen found paneID not at rest.
 func (c *menuChecks) leave(gen uint64, paneID string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if gen >= c.states[paneID].gen {
-		c.states[paneID] = menuState{gen: gen}
-		c.dropLocked(paneID)
+	c.leaveLocked(gen, paneID)
+}
+
+// leaveLocked drops the checks of paneID, which the read numbered gen found
+// in another state than its present one, and leaves it in none, to be entered
+// again; false when a newer read found that state, or found the pane closed.
+func (c *menuChecks) leaveLocked(gen uint64, paneID string) bool {
+	if c.closedLocked(gen, paneID) {
+		return false
 	}
+	st := c.states[paneID]
+	c.states[paneID] = menuState{gen: max(gen, st.gen)}
+	c.dropLocked(paneID)
+	return gen >= st.gen
+}
+
+// closedLocked: a read newer than the one numbered gen no longer had paneID.
+func (c *menuChecks) closedLocked(gen uint64, paneID string) bool {
+	_, known := c.states[paneID]
+	return !known && gen < c.newest
 }
 
 // keepOnly drops all that is known of the panes the snapshot read numbered
@@ -109,6 +131,15 @@ func (c *menuChecks) keepOnly(gen uint64, has map[string]bool) {
 		if !has[id] && gen >= st.gen {
 			delete(c.states, id)
 			c.dropLocked(id)
+		}
+	}
+	if gen >= c.newest {
+		c.newest = gen
+		for id := range has {
+			if _, known := c.states[id]; !known {
+				// Open, in no state yet: any read may say which
+				c.states[id] = menuState{}
+			}
 		}
 	}
 	// Read after its pane was dropped, by a check then under way
@@ -162,9 +193,10 @@ func (c *menuChecks) read(paneID, screen string) bool {
 	return menu
 }
 
-// correct drops the finished checks of paneID that do not say menu.
+// correct drops the checks of paneID that do not say menu, or are under way:
+// those may have read an older screen.
 func (c *menuChecks) correct(paneID string, menu bool) {
-	c.kept.forgetValue(func(key string, v menuCheck) bool { return menuKeyPane(key) == paneID && v.menu != menu })
+	c.kept.forgetUnless(paneID+"\x00", func(v menuCheck) bool { return v.menu == menu })
 }
 
 // forget drops the checks of paneID, whose state did not change.
