@@ -176,6 +176,25 @@ describe('JobRunSection', () => {
     expect(approve()).toBeNull()
   })
 
+  it.each([
+    ['tab_left', 'look at your tabs first'],
+    ['worktree_left', 'The worktree it made could not be removed'],
+  ])('says what a used start left behind: %s', (error, text) => {
+    render(
+      <JobRunSection
+        job={job({
+          runView: { approved: false, used: true, digest: 'd1', loosens: true },
+          dispatch: { failed: true, fails: 0, error },
+        })}
+        canApprove
+      />,
+    )
+    const status = screen.getByRole('status')
+    expect(status).toHaveTextContent('Approve it again to start it once more. ')
+    expect(status).toHaveTextContent(text)
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
   it('shows the check commands an approval covers, and turns the check on or off', async () => {
     mockCheck.mockReset().mockResolvedValue(job())
     const run = { kind: 'claude', worktree: { branch: 'feat/x' } }

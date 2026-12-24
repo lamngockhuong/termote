@@ -142,15 +142,22 @@ start waiting on a dialog; its tab and agent are left to the user
 workspace, prompt, agent, mode (bypass included), worktree and setup, with Automation off too and
 without waiting for the gate (`server/job_run_start.go#agentAPI.startRun`). The command sends no mode;
 what else it names (`--workspace`, `--kind`, `--mode`, `--worktree`, `--base`, a prompt) is compared with
-the run, and any difference refuses the start with `run_mismatch`. A job changed since its approval,
+the run, and any difference refuses the start with `run_mismatch`; the workspace is compared again once
+the job is taken, before anything opens. Leave `--mode` out for a mode that loosens the agent's
+permissions: the CLI refuses to name one, `--mode bypass` too, even when it is the approved one
+(`server/cli_agents.go#cliStartMode`). A job changed since its approval,
 or a bypass one never approved, starts nothing: the command says it waits for the user in the PWA
-(`server/cli_agents_start_run.go#cli.approvedStart`). It follows the start, prints the mode and the
+(`server/cli_agents_start_run.go#cli.approvedStart`). A run in another mode that was never approved is
+not waited for: the command then needs `--workspace` and `--kind`, and starts the job as one without a
+run, never in the run's mode. A start as approved is followed: the command prints the mode and the
 pane, and exits 3 when the agent waits on a dialog (`#cli.startAsApproved`).
 
 An approval of a mode that loosens the agent's permissions is good for one start, by Automation or by
-this command, also when both ask at once (`server/job_run_start.go#jobStore.spendRun`). A start that
-failed before any agent showed gives it back; otherwise the job stops and the user approves
-it again (`server/job_dispatch.go#jobStore.failLease`). A schedule's or a trigger's job has one start only.
+this command, also when both ask at once (`server/job_run_start.go#jobStore.spendRun`). It is
+used right before the agent's line is typed: a start that fails before that leaves it as it was. Once
+the line may have been typed nothing gives it back, whether or not an agent was seen: the job stops and the
+user approves it again (`server/job_dispatch.go#jobStore.failLease`). A schedule's or a trigger's job
+in such a mode has one start only; in another mode an approval is not used up.
 An agent started this way is not resumed when it is gone.
 
 ### Resuming

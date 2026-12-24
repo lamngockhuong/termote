@@ -129,6 +129,9 @@ func (c *cli) startAsApproved(port int, s Snapshot, j jobView, given map[string]
 			if d != nil {
 				why = cmp.Or(d.Error, why)
 			}
+			if why == errRunMismatch {
+				why = "the job is no longer in the workspace asked for (" + why + ")"
+			}
 			again := "; try again once the cause is fixed"
 			if d != nil && (d.Failed || d.Used) {
 				again = "; the user looks at it in the PWA"

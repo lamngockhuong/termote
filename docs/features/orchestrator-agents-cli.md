@@ -166,7 +166,8 @@ page that shows all of it in [agent-overview.md](agent-overview.md).
 - `--job <id>` takes up a job that is `todo`, has no agent and waits on no other job; a job made
   from an issue must start in its own workspace (`server/cli_agents.go#cli.agentsStart`). When the user
   approved the job's run, the server starts it as approved, in the approved mode, bypass included, and
-  `--workspace` and `--kind` can be left out; a job whose approval is missing, changed or used starts nothing
+  `--workspace` and `--kind` can be left out; a bypass run never approved, or an approval changed or used, starts nothing. A run in another mode that was
+  never approved is not used: `--workspace` and `--kind` are needed, and the job starts as one without a run
   (`server/cli_agents_start_run.go#cli.approvedStart`), see [job-automation.md](job-automation.md).
 - Every start records a job; its title is `--title`, never the prompt
   (`server/cli_agents.go#cli.agentsStart`, `server/cli_agents_jobs.go#startRecord.defaultTitle`).

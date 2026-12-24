@@ -478,6 +478,10 @@ export default {
     'Đã duyệt. Termote sẽ khởi động việc này khi Tự động đang bật và máy chưa quá tải',
   'jobs.run.used':
     'Lần duyệt trước chỉ dùng cho một lần khởi động và đã dùng rồi. Hãy duyệt lại để khởi động thêm một lần',
+  'jobs.run.leftTab':
+    'Tab mở cho lần đó có thể vẫn còn, và Termote không phân biệt được với tab khác: hãy xem lại các tab trước',
+  'jobs.run.leftWorktree':
+    'Termote không xóa được worktree đã tạo nên để lại cho bạn: hãy xem worktree đó trước',
   'jobs.run.cliStart':
     'Khi bạn duyệt, orchestrator cũng khởi động được việc này đúng như trên đây bằng {command}, kể cả lúc Tự động đang tắt.',
   'jobs.run.once':

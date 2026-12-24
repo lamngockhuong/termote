@@ -583,6 +583,12 @@ export default {
   // The one start of an approval of a mode that loosens was made
   'jobs.run.used':
     'Your approval was for one start, already made. Approve it again to start it once more',
+  // Said after "Your approval was for one start…" when a failed start left
+  // something behind
+  'jobs.run.leftTab':
+    'The tab it opened may still be open, and Termote could not tell it from another: look at your tabs first',
+  'jobs.run.leftWorktree':
+    'The worktree it made could not be removed and is left for you: look at it first',
   // What an approval allows besides Automation; {command}: a CLI command
   'jobs.run.cliStart':
     'Approving also lets an orchestrator start this job as shown here, with {command}, even while Automation is off.',

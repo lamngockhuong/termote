@@ -406,35 +406,150 @@ func TestRunStartApprovalEndsMidStart(t *testing.T) {
 	}
 }
 
-// failLease gives the approval back only for a start undone for sure.
-func TestFailLeaseUsedApproval(t *testing.T) {
-	for _, c := range []struct {
-		undone, used, failed bool
-	}{{true, false, false}, {false, true, true}} {
+// An agent that ran and left before anything saw it was a start all the same:
+// once the line is typed the approval is used, whatever the pane shows after.
+func TestRunStartTypedLineUsesApproval(t *testing.T) {
+	rt := newRunStartTest(t, "bypass")
+	rt.f.shellOnly = true
+	rt.f.setAgent(AgentSession{}, false)
+	setShellStartProc(t, "")
+	if code, out := rt.start("socket", nil); code != http.StatusAccepted {
+		t.Fatalf("start = %d %v", code, out)
+	}
+	// Typed, then the shell is back with no agent seen.
+	for left := false; !left; time.Sleep(time.Millisecond) {
+		rt.a.starts.mu.Lock()
+		if p := rt.a.starts.panes[shellStartPane]; p != nil && p.name != "" {
+			p.started, left = time.Now().Add(-agentStartSettle), true
+		}
+		rt.a.starts.mu.Unlock()
+	}
+	rt.f.mu.Lock()
+	rt.f.busy[shellStartPane] = false
+	rt.f.mu.Unlock()
+	j := rt.settled()
+	if len(rt.f.typedLines()) != 1 || len(rt.f.closed) != 1 || j.Agent != nil {
+		t.Fatalf("typed %q closed %q job %+v", rt.f.typedLines(), rt.f.closed, j)
+	}
+	if !j.Dispatch.Used || !j.Dispatch.Failed {
+		t.Errorf("dispatch %+v", j.Dispatch)
+	}
+	if code, out := rt.start("socket", nil); code != http.StatusConflict || out["code"] != "run_used" {
+		t.Errorf("again = %d %v", code, out)
+	}
+}
+
+// A start refused before its line is typed leaves the approval as it was.
+func TestRunStartNothingTypedKeepsApproval(t *testing.T) {
+	rt := newRunStartTest(t, "bypass")
+	rt.f.shellOnly = true
+	rt.f.onNewTab = func() { rt.f.mu.Lock(); rt.f.shell = "nu"; rt.f.mu.Unlock() }
+	if code, out := rt.start("socket", nil); code != http.StatusAccepted {
+		t.Fatalf("start = %d %v", code, out)
+	}
+	j := rt.settled()
+	if len(rt.f.typedLines()) != 0 || j.Dispatch.Used || j.Dispatch.Failed || j.Dispatch.Fails != 1 {
+		t.Errorf("typed %q dispatch %+v", rt.f.typedLines(), j.Dispatch)
+	}
+	if v := rt.a.runViewOf(j); !v.Approved || v.CLIStart != "run_approved" {
+		t.Errorf("view %+v", v)
+	}
+}
+
+// An approval that ends while the start still waits for the shell, past the
+// first check, types nothing and uses nothing.
+func TestRunStartApprovalEndsBeforeTyping(t *testing.T) {
+	rt := newRunStartTest(t, "bypass")
+	refuse := func() error { return errDispatchUnapproved }
+	c := startCall{paneID: shellStartPane, kind: "claude", viaShell: true, newTab: true, typing: refuse}
+	for _, system := range []string{"", "a note"} {
+		c.system = system
+		if _, err := rt.a.startAgentIn(t.Context(), c); !errors.Is(err, errDispatchUnapproved) {
+			t.Errorf("system %q: %v", system, err)
+		}
+	}
+	if typed := rt.f.typedLines(); len(typed) != 0 {
+		t.Errorf("typed %q", typed)
+	}
+	if _, ok := rt.a.starts.get(shellStartPane, time.Now()); ok {
+		t.Error("a start is still followed")
+	}
+}
+
+// Herdr's own start is asked for only once typing agreed.
+func TestHerdrStartAsksTyping(t *testing.T) {
+	f := newFakeHerdr(t)
+	_, a := startAPI(t, f)
+	calls := 0
+	c := startCall{paneID: startPane, kind: "opencode", typing: func() error { calls++; return errNoChange }}
+	if _, err := a.startAgentIn(t.Context(), c); !errors.Is(err, errNoChange) || calls != 1 || f.count("agent.start") != 0 {
+		t.Errorf("refused: %v, %d calls, %q", err, calls, f.callLog())
+	}
+	c.typing = func() error { calls++; return nil }
+	if _, err := a.startAgentIn(t.Context(), c); err != nil || calls != 2 || f.count("agent.start") != 1 {
+		t.Errorf("asked: %v, %d calls, %q", err, calls, f.callLog())
+	}
+}
+
+// The job moved to another workspace, or the one asked for closed, once it was
+// compared: nothing opens there, and the job stays ready.
+func TestRunStartWorkspaceMovedMeanwhile(t *testing.T) {
+	for _, given := range []map[string]any{{"workspace": "g"}, nil} {
 		rt := newRunStartTest(t, "bypass")
-		self := askSelfClaim()
-		rt.a.jobs.create(job{Title: "another", State: "todo"})
-		if _, err := rt.a.jobs.takeLease(rt.id, runDigest(rt.stored(rt.id)), jobLease{PID: self.PID, ProcStart: self.ProcStart, Step: leaseTaken}); err != nil {
-			t.Fatal(err)
+		dir := rt.stored(rt.id).Repo
+		rt.f.mu.Lock()
+		rt.f.snap.Groups = append(rt.f.snap.Groups, Group{ID: "g2", Name: "other", Tabs: []Tab{{ID: "t9", Key: "g2:t9",
+			Panes: []Pane{{ID: "%9", Process: &ProcessInfo{Name: "zsh", Cwd: dir}}}}}})
+		rt.f.mu.Unlock()
+		rt.f.onSnapshot = func() error {
+			rt.f.onSnapshot = nil
+			rt.edit(func(j *job) { j.Workspace = "g2" })
+			return nil
 		}
-		if err := rt.a.jobs.spendRun(rt.id, self); err != nil {
-			t.Fatal(err)
+		if code, out := rt.start("socket", given); code != http.StatusAccepted {
+			t.Fatalf("start = %d %v", code, out)
 		}
-		// Used already, or another process's lease: nothing starts.
-		if err := rt.a.jobs.spendRun(rt.id, self); !errors.Is(err, errDispatchUnapproved) {
-			t.Errorf("twice: %v", err)
+		j := rt.settled()
+		if given == nil {
+			if len(rt.f.newTabs) != 1 || rt.f.newTabs[0] != "g2" {
+				t.Errorf("no workspace named: tabs %q", rt.f.newTabs)
+			}
+			continue
 		}
-		if err := rt.a.jobs.spendRun(rt.id, askClaim{PID: -1}); !errors.Is(err, errNoChange) {
-			t.Errorf("not its lease: %v", err)
+		if len(rt.f.newTabs) != 0 || len(rt.f.typedLines()) != 0 || j.Agent != nil {
+			t.Errorf("tabs %q typed %q job %+v", rt.f.newTabs, rt.f.typedLines(), j)
 		}
-		// No approval while that start is under way.
-		if code, out := rt.runOp("full", rt.id, "approve", map[string]any{"digest": runDigest(rt.stored(rt.id))}); code != http.StatusConflict || out["code"] != "job_dispatching" {
-			t.Errorf("approve = %d %v", code, out)
+		if d := j.Dispatch; d.Error != "run_mismatch" || d.Used || d.Failed || d.Fails != 0 {
+			t.Errorf("dispatch %+v", d)
 		}
-		failed, err := rt.a.jobs.failLease(rt.id, "start", c.undone)
-		if d := rt.stored(rt.id).Dispatch; err != nil || failed != c.failed || d.Used != c.used || d.Failed != c.failed {
-			t.Errorf("undone %v: failed %v %v dispatch %+v", c.undone, failed, err, d)
-		}
+	}
+}
+
+// failLease never gives a used approval back, and the job stops.
+func TestFailLeaseUsedApproval(t *testing.T) {
+	rt := newRunStartTest(t, "bypass")
+	self := askSelfClaim()
+	rt.a.jobs.create(job{Title: "another", State: "todo"})
+	if _, err := rt.a.jobs.takeLease(rt.id, runDigest(rt.stored(rt.id)), jobLease{PID: self.PID, ProcStart: self.ProcStart, Step: leaseTaken}); err != nil {
+		t.Fatal(err)
+	}
+	if err := rt.a.jobs.spendRun(rt.id, self); err != nil {
+		t.Fatal(err)
+	}
+	// Used already, or another process's lease: nothing starts.
+	if err := rt.a.jobs.spendRun(rt.id, self); !errors.Is(err, errDispatchUnapproved) {
+		t.Errorf("twice: %v", err)
+	}
+	if err := rt.a.jobs.spendRun(rt.id, askClaim{PID: -1}); !errors.Is(err, errNoChange) {
+		t.Errorf("not its lease: %v", err)
+	}
+	// No approval while that start is under way.
+	if code, out := rt.runOp("full", rt.id, "approve", map[string]any{"digest": runDigest(rt.stored(rt.id))}); code != http.StatusConflict || out["code"] != "job_dispatching" {
+		t.Errorf("approve = %d %v", code, out)
+	}
+	failed, err := rt.a.jobs.failLease(rt.id, "start")
+	if d := rt.stored(rt.id).Dispatch; err != nil || !failed || !d.Used || !d.Failed {
+		t.Errorf("failed %v %v dispatch %+v", failed, err, d)
 	}
 }
 
@@ -455,47 +570,29 @@ func TestRunStartReadyUnapproved(t *testing.T) {
 	}
 }
 
-// An agent that showed and left was a start: its approval stays used, and the
-// user approves again; one that never showed gives it back.
-func TestRunStartAgentCameAndLeft(t *testing.T) {
-	for step, used := range map[string]bool{leaseDialog: true, leaseSession: true, leaseBind: true, leaseAgent: false} {
+// A start another process or a dialog ended keeps its approval used, at any
+// step; one that typed nothing yet never used it.
+func TestRunStartEndedKeepsUsed(t *testing.T) {
+	self := askSelfClaim()
+	for _, c := range []struct {
+		pid          int
+		step, code   string
+		used, failed bool
+	}{
+		{self.PID, leaseDialog, dialogClosed, true, true},
+		{self.PID, leaseSession, "bind", true, true},
+		{self.PID, leaseTab, "start", true, true},
+		{-1, leaseTab, "abandoned", true, true},
+		{-1, leaseTab, "abandoned", false, false},
+	} {
 		rt := newRunStartTest(t, "bypass")
-		self := askSelfClaim()
 		rt.edit(func(j *job) {
-			j.Dispatch = &jobDispatch{Used: true, Lease: &jobLease{At: time.Now(), PID: self.PID, ProcStart: self.ProcStart, Step: step}}
+			j.Dispatch = &jobDispatch{Used: c.used, Lease: &jobLease{At: time.Now(), PID: c.pid, ProcStart: self.ProcStart, Step: c.step}}
 		})
-		code := "bind"
-		if step == leaseDialog {
-			code = dialogClosed
+		rt.a.failDispatch(t.Context(), rt.id, c.code)
+		if d := rt.stored(rt.id).Dispatch; d.Lease != nil || d.Used != c.used || d.Failed != c.failed {
+			t.Errorf("%+v: %+v", c, d)
 		}
-		rt.a.failDispatch(t.Context(), rt.id, code)
-		d := rt.stored(rt.id).Dispatch
-		if d.Lease != nil || d.Used != used || d.Failed != used {
-			t.Errorf("%s: %+v", step, d)
-		}
-	}
-	// The server ran again in the middle: what showed is not known.
-	rt := newRunStartTest(t, "bypass")
-	rt.edit(func(j *job) {
-		j.Dispatch = &jobDispatch{Used: true, Lease: &jobLease{At: time.Now(), PID: -1, Step: leaseAgent}}
-	})
-	rt.a.failDispatch(t.Context(), rt.id, "abandoned")
-	if d := rt.stored(rt.id).Dispatch; d.Lease != nil || !d.Used || !d.Failed {
-		t.Errorf("another process's start: %+v", d)
-	}
-	if !(jobLease{AgentPID: 7, Step: leaseAgent}).agentShown() {
-		t.Error("a process recorded is an agent seen")
-	}
-}
-
-// A pane gone before the start could look at it may have had an agent.
-func TestUndoLeasePaneGone(t *testing.T) {
-	rt := newRunStartTest(t, "bypass")
-	if got := rt.a.undoLease(t.Context(), jobLease{Pane: "%gone"}); got != undoGone {
-		t.Errorf("no pane = %d", got)
-	}
-	if got := rt.a.undoLease(t.Context(), jobLease{}); got != undoDone {
-		t.Errorf("no pane opened = %d", got)
 	}
 }
 

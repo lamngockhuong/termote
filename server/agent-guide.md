@@ -311,8 +311,10 @@ Termote may start its agent on its own. Only the user approves it, in the PWA, a
 never ask them to, and never propose a mode that loosens the agent's permissions unless they asked for
 it. Once approved, Termote starts the job itself while Automation is on and the machine has room. When the
 user asks you to start an approved job, `start --job <id>` alone starts it exactly as approved, in the approved
-mode, with Automation off too; add nothing the run already says (a difference is refused, `run_mismatch`). Not
-approved yet, changed since, or its one start used (a mode that loosens): nothing starts; tell the user
+mode, with Automation off too (never under `--machine`); add nothing the run already says (a difference is refused, `run_mismatch`), and never `--mode` for one that
+loosens permissions (the CLI refuses it). When it answers that `--workspace` and `--kind` are needed because the
+job has no run the user approved, its run waits for them too: do not add them to a task that must start as
+approved. A bypass run not approved yet, any run changed since, or its one start used (a mode that loosens): nothing starts; tell the user
 it waits for them in the PWA, and never start the task in another mode instead. It is refused with
 `job_dispatching` while Termote starts it; follow it with `wait --job <id>` like any other,
 which waits while Termote starts it and exits at once, saying why, when nothing starts it now or its start

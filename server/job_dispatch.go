@@ -112,7 +112,7 @@ type jobDispatch struct {
 	Tree *dispatchTree `json:"tree,omitempty"`
 	// Used: the agent's line of a start in a mode that loosens was typed, so
 	// its approval is good for no other start (runSpent); cleared by a new
-	// approval, or with a start undone for sure.
+	// approval only.
 	Used bool `json:"used,omitempty"`
 	// Manual: start --job asked for the start that gave the job its agent:
 	// that agent is never resumed with the approved mode.
@@ -140,10 +140,12 @@ type jobLease struct {
 	// gone before it was done (job_check.go).
 	Lost bool `json:"lost,omitempty"`
 	// Manual: start --job asked for the start (job_run_start.go), from the
-	// pane By ("" when not known); label names what it opens (not kept).
+	// pane By ("" when not known); label names what it opens and group is the
+	// workspace it named, "" for none (neither kept).
 	Manual bool   `json:"manual,omitempty"`
 	By     string `json:"by,omitempty"`
 	label  string
+	group  string
 	// System: the start handed the agent the preamble as its system
 	// instructions.
 	System bool `json:"system,omitempty"`
@@ -635,11 +637,12 @@ func (s *jobStore) stepLease(id string, self askClaim, op func(l *jobLease)) err
 // failLease ends job id's lease as failed with code: the failure counted,
 // the job failed for the dispatcher at dispatchMaxFails. A dialog the user
 // closed (dialogClosed) is no failure: the user said no, so the job stops
-// at once, its count kept, until the user tries again. undone: what the
-// start made is gone and no agent ever showed in its pane, so an approval it
-// used is good again; otherwise the job stops, for the user to approve
-// it again. It returns whether the job stopped for good.
-func (s *jobStore) failLease(id, code string, undone bool) (bool, error) {
+// at once, its count kept, until the user tries again. A start that used its
+// approval (spendRun) may have run an agent, seen or not: the approval stays
+// used and the job stops, for the user to approve it again. One refused for
+// its workspace (errRunMismatch) opened nothing and counts for nothing. It
+// returns whether the job stopped for good.
+func (s *jobStore) failLease(id, code string) (bool, error) {
 	failed := false
 	err := s.changeFile(func(f *jobFile) error {
 		i := slices.IndexFunc(f.Jobs, func(j job) bool { return j.ID == id })
@@ -649,11 +652,12 @@ func (s *jobStore) failLease(id, code string, undone bool) (bool, error) {
 		j := &f.Jobs[i]
 		d := j.Dispatch
 		spent := !d.Lease.Resume && runSpent(*j)
-		if spent && undone {
-			d.Used, spent = false, false
-		}
 		d.Lease, d.Error = nil, code
 		switch code {
+		case errRunMismatch:
+			s.addEvent(j, "run", "not started: the job is no longer in the workspace asked for")
+			j.Updated = s.stamp(j.Updated)
+			return nil
 		case dialogClosed:
 			d.Failed, failed = true, true
 			s.addEvent(j, "run", "stopped: the agent's dialog was closed")
@@ -818,6 +822,11 @@ func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (str
 	if !ok {
 		return "no_workspace", errors.New("the job's workspace is not open")
 	}
+	// start --job compared the workspace it names before the lease: the job
+	// may have moved since, or that workspace closed.
+	if j.leasing() && j.Dispatch.Lease.group != "" && j.Dispatch.Lease.group != g.ID {
+		return errRunMismatch, errors.New("the job is no longer in the workspace asked for")
+	}
 	var tree *jobTree
 	var p snapPane
 	if j.Run.Worktree != nil {
@@ -860,11 +869,11 @@ func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (str
 	if _, ok := agentSystemFlag[j.Run.Kind]; ok {
 		system = jobPreamble(j)
 	}
-	// Checked again under the pane's lock, right before the line is typed,
-	// where the approval is used too.
-	ready := a.startReady(j.ID, self)
+	// Checked again under the pane's lock, and right before the line is
+	// typed, where the approval is used too.
+	ready, typing := a.leaseReady(j.ID, self), a.startReady(j.ID, self)
 	res, err := a.startAgentIn(ctx, startCall{paneID: p.pane.ID, kind: j.Run.Kind, mode: mode, args: append(argsOf(), modeArgs...),
-		system: system, viaShell: len(modeArgs) > 0, newTab: true, ready: ready, job: j.ID})
+		system: system, viaShell: len(modeArgs) > 0, newTab: true, ready: ready, job: j.ID, typing: typing})
 	if errors.Is(err, errNoChange) {
 		return "ended", errors.New("the job's start was ended")
 	}
@@ -1164,23 +1173,19 @@ func (a *agentAPI) failDispatch(ctx context.Context, id, code string) {
 		// A failure is logged; the branch is the job's own.
 		_ = a.untrackTriggerBranch(ctx, j, j.Run.Worktree.Branch)
 	}
-	lost, undone := j.Dispatch.Lease.Lost, false
+	lost := j.Dispatch.Lease.Lost
 	switch a.undoLease(ctx, *j.Dispatch.Lease) {
 	case undoAgent:
 		a.holdLease(id, false)
 		return
 	case undoUnknown:
 		return
-	case undoDone:
-		// Another process's start (the server ran again meanwhile) may have
-		// had an agent it did not record.
-		undone = j.Dispatch.Lease.mine(askSelfClaim()) && !j.Dispatch.Lease.agentShown()
 	case undoLeft:
 		code = worktreeLeft
 	case undoTabLeft:
 		code = tabLeft
 	}
-	failed, err := a.jobs.failLease(id, code, undone)
+	failed, err := a.jobs.failLease(id, code)
 	if err != nil && !errors.Is(err, errNoChange) {
 		log.Printf("dispatch %s: record the failure: %v", id, err)
 		return
@@ -1228,7 +1233,6 @@ func (a *agentAPI) holdLease(id string, dialog bool) {
 // What undoLease did.
 const (
 	undoDone    = iota // what the lease made is removed (or there was none)
-	undoGone           // as undoDone, but its pane was gone: what became of an agent there is not known
 	undoAgent          // an agent runs in its pane: left as it is
 	undoUnknown        // the panes could not be read, or a tab not closed: kept for the next round
 	undoLeft           // a worktree it made could not be removed: left for the user
@@ -1246,7 +1250,6 @@ func (a *agentAPI) undoLease(ctx context.Context, l jobLease) int {
 		return undoUnknown
 	}
 	var tab Tab
-	done := undoDone
 	if p, ok := leasePane(snap, l, askSelfClaim()); ok {
 		if p.pane.Agent != nil {
 			return undoAgent
@@ -1262,9 +1265,6 @@ func (a *agentAPI) undoLease(ctx context.Context, l jobLease) int {
 			log.Printf("dispatch: tab %s left: its pane cannot be told", l.Tab)
 			return undoTabLeft
 		}
-		done = undoGone
-	} else if l.Pane != "" {
-		done = undoGone
 	}
 	uctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), worktreeTimeout)
 	defer cancel()
@@ -1276,7 +1276,7 @@ func (a *agentAPI) undoLease(ctx context.Context, l jobLease) int {
 		}
 	}
 	if !l.TreeMade || a.wm == nil {
-		return done
+		return undoDone
 	}
 	// Only the workspace that still shows the worktree's folder: its id may
 	// be another one's once the backend started again.
@@ -1296,7 +1296,7 @@ func (a *agentAPI) undoLease(ctx context.Context, l jobLease) int {
 		log.Printf("dispatch: remove worktree %s: %v", g.ID, err)
 		return undoLeft
 	}
-	return done
+	return undoDone
 }
 
 // settleLeases settles each lease no start of this process is running: one
@@ -1349,7 +1349,7 @@ func (a *agentAPI) settleLeases(ctx context.Context, snap Snapshot, list []job) 
 // lease cannot vouch for runs there): a failed start.
 func (a *agentAPI) leaveLease(id, code string) {
 	j, _ := a.jobs.job(id)
-	failed, err := a.jobs.failLease(id, code, false)
+	failed, err := a.jobs.failLease(id, code)
 	if err != nil {
 		return
 	}

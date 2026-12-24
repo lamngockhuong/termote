@@ -262,7 +262,10 @@ The rest of this section is about the questions you recorded with `ask add`.
   one, `start --job <id>` alone starts it exactly as approved, in the approved mode (bypass too), with
   Automation off as well; name nothing the run already says (a difference is refused, `run_mismatch`).
   When it says the job waits for the user's approval (`run_unapproved`, `run_used`), tell them and stop:
-  never start that task in another mode instead. `job_dispatching` means Termote starts it now; follow it with `wait --job <id>`, which waits while Termote starts it, and
+  never start that task in another mode instead, nor add `--workspace` and `--kind` when it says the job has
+  no run the user approved. Under `--machine` it is never an approved start: with `--workspace` and `--kind` the
+  job starts as one without a run, in the usual mode, and a warning says so; do not use that in place
+  of the approved run. `job_dispatching` means Termote starts it now; follow it with `wait --job <id>`, which waits while Termote starts it, and
   review it as any other job (`wait --job` exits at once, saying why, when nothing starts it now or
   its start failed). Termote puts a short fixed note of its own before the prompt (for Claude Code and
   Codex as an instruction beside it): there is no one at the screen, ask with `ask add --job`, and

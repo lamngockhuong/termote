@@ -17,9 +17,9 @@ import (
 //
 // An approval of a mode that loosens the agent's permissions is good for one
 // start, whoever makes it: spendRun marks it used under the ledger's lock,
-// right before the agent's line is typed, and only a start undone whose pane
-// never showed an agent gives it back (failLease). The user approves
-// again for another one.
+// last thing before the agent's line is typed. A start that fails before that
+// used nothing; after it an agent may have run, seen or not, so nothing gives
+// the approval back: the user approves again for another one.
 
 var (
 	errRunUnapproved = &codedError{"run_unapproved", "the job's run waits for the user to approve it in the PWA", http.StatusConflict}
@@ -36,6 +36,10 @@ var (
 func runMismatch(what string) *codedError {
 	return &codedError{"run_mismatch", "the start asked for differs from the run the user approved: " + what, http.StatusConflict}
 }
+
+// errRunMismatch is that refusal's code: also what a start ends with whose
+// workspace is no longer the one asked for.
+var errRunMismatch = runMismatch("").code
 
 // runStartInput: digest is the run the command read (runView.Digest). A field
 // left out is as approved; one given is compared.
@@ -228,8 +232,12 @@ func (a *agentAPI) startRun(r *http.Request, in runStartInput) (job, error) {
 	self := askSelfClaim()
 	l := jobLease{At: a.jobs.now().UTC(), PID: self.PID, ProcStart: self.ProcStart, Step: leaseTaken,
 		Manual: true, By: clipJobText(in.StartedBy, 128), label: in.Name}
-	// Everything checked above is checked again under the ledger's lock, or
-	// before the agent's line is typed.
+	if in.Workspace != nil {
+		l.group = *in.Workspace
+	}
+	// Everything checked above is checked again under the ledger's lock, the
+	// workspace once the lease is held (dispatchSteps), the approval before
+	// the agent's line is typed too.
 	leased, err := a.jobs.takeLease(j.ID, digest, l)
 	if err != nil {
 		a.dispatch.done(j.ID)
@@ -292,7 +300,8 @@ func (s *jobStore) spendRun(id string, self askClaim) error {
 	})
 }
 
-// startReady is leaseReady for a start, which then uses the approval.
+// startReady is leaseReady for a start about to type its line, which then
+// uses the approval.
 func (a *agentAPI) startReady(id string, self askClaim) func() error {
 	ready := a.leaseReady(id, self)
 	return func() error {
@@ -301,12 +310,6 @@ func (a *agentAPI) startReady(id string, self askClaim) func() error {
 		}
 		return a.jobs.spendRun(id, self)
 	}
-}
-
-// agentShown: the start's agent was seen in its pane, even if it left since.
-// Only the process that runs the start knows that for sure.
-func (l jobLease) agentShown() bool {
-	return l.AgentPID != 0 || l.Step == leaseDialog || l.Step == leaseSession || l.Step == leaseBind
 }
 
 // startLabel names the tab or workspace a start opens, "" for none.

@@ -84,7 +84,7 @@ func TestDispatchLease(t *testing.T) {
 		t.Errorf("lease %+v", got.Dispatch.Lease)
 	}
 	for i := 1; i <= dispatchMaxFails; i++ {
-		failed, err := s.failLease(j.ID, "start", true)
+		failed, err := s.failLease(j.ID, "start")
 		if err != nil || failed != (i == dispatchMaxFails) {
 			t.Fatalf("fail %d = %v %v", i, failed, err)
 		}
@@ -105,7 +105,7 @@ func TestDispatchLease(t *testing.T) {
 	if _, err := s.takeLease(j.ID, digest, l); !errors.Is(err, errJobDispatching) {
 		t.Errorf("leased after failing: %v", err)
 	}
-	if _, err := s.failLease(j.ID, "x", true); !errors.Is(err, errNoChange) {
+	if _, err := s.failLease(j.ID, "x"); !errors.Is(err, errNoChange) {
 		t.Errorf("no lease: %v", err)
 	}
 }

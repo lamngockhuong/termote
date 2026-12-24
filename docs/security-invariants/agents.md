@@ -2224,12 +2224,15 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       (`run_unapproved`), not stopped (`run_stopped`), startable (`checkRunStartable`: a trigger's job never in
       bypass) and its repository open in a workspace (`run_no_workspace`). Digest and approval are checked again
       under the ledger's lock, and the approval again under the pane's lock before the line is typed. A refusal
-      starts nothing and never falls back to another mode.
+      starts nothing and never falls back to another mode. The workspace named is compared again under
+      the lease, before a tab or a worktree is made (`dispatchSteps`: the job moved, or that workspace closed): the start
+      ends with `run_mismatch`, no failure counted, the approval not used.
     - _One start for each approval of a mode that loosens_ (`modeLoosens`), whoever makes it, Automation included:
       `spendRun` sets `dispatch.used` in the ledger, under its lock, right before the agent's line is typed; with it
-      set neither `nextDispatch` nor `takeLease` starts the job (`run_used`). It is cleared by a new approval, or when the start
-      failed, no agent ever showed in its pane (`agentShown`) and what it made was removed (`undoDone`); an agent that
-      came and left (its trust dialog closed) or any doubt (the server ran again meanwhile, pane gone, tab or worktree left) keeps it and stops the job. A job of a schedule or trigger is approved with its template, so once used
+      set neither `nextDispatch` nor `takeLease` starts the job (`run_used`). Only a new
+      approval clears it (`failLease` never does): `startCall.typing` spends it when nothing is left to refuse, so a start
+      that failed before used nothing, and one after may have run an agent, seen or not, and stops the job.
+      A job of a schedule or trigger is approved with its template, so once used
       it never starts again. An approval is refused while such a start is under way (`job_dispatching`).
       The prompt, a check's messages and a resume of the agent that start made need no other approval.
     - _Nothing else is approved._ `run/approve` still needs `canGrant`, `--mode bypass` is refused as before, the

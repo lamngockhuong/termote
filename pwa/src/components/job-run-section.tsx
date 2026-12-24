@@ -53,6 +53,13 @@ const STOPPED: Record<string, MessageKey> = {
   tab_left: 'jobs.run.tabLeft',
 }
 
+// What a failed start left behind, said beside a used approval, where the
+// way on is another approval and not Try again
+const LEFT: Record<string, MessageKey> = {
+  worktree_left: 'jobs.run.leftWorktree',
+  tab_left: 'jobs.run.leftTab',
+}
+
 export function JobRunSection({ job, canApprove, canChange }: Props) {
   const { t } = useT()
   const checkId = useId()
@@ -109,6 +116,8 @@ export function JobRunSection({ job, canApprove, canChange }: Props) {
   if (dispatch?.lease) state = t('jobs.run.starting')
   else if (view?.used) {
     state = t(view.blocked ? errorKey(view.blocked) : 'jobs.run.used')
+    const left = LEFT[dispatch?.error ?? '']
+    if (left) state = `${state}. ${t(left)}`
     tone = 'text-warning'
   } else if (dispatch?.failed) {
     const stop = STOPPED[dispatch.error ?? '']

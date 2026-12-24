@@ -105,6 +105,7 @@ func TestAgentsStartApprovedJobEnds(t *testing.T) {
 	}{
 		"dialog":  {with(&jobDispatch{Lease: &jobLease{Step: leaseDialog, Pane: "%7"}}), "waits on a dialog: termote agents answer %7", agentsExitDialog},
 		"failed":  {with(&jobDispatch{Error: "tab"}), "did not start for job " + j.ID + ": tab; try again", 1},
+		"moved":   {with(&jobDispatch{Error: "run_mismatch"}), "no longer in the workspace asked for (run_mismatch); try again", 1},
 		"stopped": {with(&jobDispatch{Error: "bind", Failed: true}), "bind; the user looks at it in the PWA", 1},
 		"unknown": {j, "unknown; try again", 1},
 		"ended":   {ended, "was set to abandoned while", 1},
