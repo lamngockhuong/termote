@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -126,12 +127,28 @@ func (x *cacheTest) cache(name string, n int) (dir, file string) {
 	return dir, file
 }
 
+// typedLines gives one line at a time, as a terminal does.
+type typedLines struct{ left string }
+
+func (l *typedLines) Read(b []byte) (int, error) {
+	if l.left == "" {
+		return 0, io.EOF
+	}
+	end := strings.IndexByte(l.left, '\n') + 1
+	if end == 0 {
+		end = len(l.left)
+	}
+	n := copy(b, l.left[:end])
+	l.left = l.left[n:]
+	return n, nil
+}
+
 // run is `gate caches <args>` with answers typed; it returns what was said.
 func (x *cacheTest) run(answers string, args ...string) (string, error) {
 	x.t.Helper()
 	x.out.Reset()
 	x.err.Reset()
-	x.c.in = bufio.NewReader(strings.NewReader(answers))
+	x.c.in = bufio.NewReader(&typedLines{answers})
 	err := x.c.cmdGate(append([]string{"caches"}, args...))
 	return x.out.String() + x.err.String(), err
 }
@@ -996,6 +1013,10 @@ func TestCachesHang(t *testing.T) {
 	if err := x.c.cleanCache(found[0]); !errors.Is(err, errGateSlow) || !strings.Contains(err.Error(), "nothing was run") {
 		t.Errorf("clean = %v", err)
 	}
+	cacheLooks.stuck["program go-build"] = 1
+	if err := x.c.cleanCache(found[0]); !errors.Is(err, errGateSlow) || !strings.Contains(err.Error(), "nothing was run") {
+		t.Errorf("clean without its program = %v", err)
+	}
 	x.noClean()
 	if err := engineSilent(errGateSlow); !errors.Is(err, errGateSlow) {
 		t.Error(err)
@@ -1024,4 +1045,179 @@ func TestCachesHiddenCharacters(t *testing.T) {
 	if r := x.row("go-build"); r.CanClean || !strings.Contains(r.Why, "hidden characters") {
 		t.Errorf("program = %+v", r)
 	}
+}
+
+// What came with an answer in one read, as from a terminal that does not wait
+// for Enter, does not answer the next question.
+func TestCachesAnswersReadTogether(t *testing.T) {
+	x := newCacheTest(t)
+	build, _ := x.cache("build", 2<<20)
+	mod, _ := x.cache("mod", 1<<20)
+	x.tool(x.bin, "go", map[string]string{"env GOCACHE": build, "env GOMODCACHE": mod})
+	x.c.in = bufio.NewReader(strings.NewReader("early\ny\ny\n"))
+	if _, err := x.c.in.ReadString('\n'); err != nil {
+		t.Fatal(err)
+	}
+	if err := x.c.cmdGate([]string{"caches", "clean"}); err == nil {
+		t.Error("no error for a question without an answer")
+	}
+	x.noClean()
+	x.c.in = bufio.NewReader(strings.NewReader("y\ny\n"))
+	if err := x.c.cmdGate([]string{"caches", "clean"}); err == nil {
+		t.Error("no error for the second question")
+	}
+	if a, b := x.calls("clean -cache"), x.calls("clean -modcache"); len(a) != 1 || len(b) != 0 {
+		t.Errorf("cleaned %q, %q", a, b)
+	}
+}
+
+// A program replaced while it is asked for the last time is not run.
+func TestCachesProgramChangesWhileAsked(t *testing.T) {
+	x := newCacheTest(t)
+	dir, _ := x.cache("build", 1<<20)
+	path := x.tool(x.bin, "go", map[string]string{"env GOCACHE": dir})
+	now := filepath.Join(x.dir, "now")
+	add := fmt.Sprintf("if [ -e '%s' ]; then echo '#' >> \"$0\"; fi\n", now)
+	if runtime.GOOS == "windows" {
+		add = fmt.Sprintf("if exist \"%s\" echo rem >> \"%%~f0\"\r\n", now)
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, append(b, add...), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	found := x.c.findCaches(t.Context(), gateCaches[:1])
+	if len(found) != 1 || !found[0].can {
+		t.Fatalf("found = %+v", found)
+	}
+	if err := os.WriteFile(now, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := x.c.cleanCache(found[0]); !errors.Is(err, errCacheChanged) {
+		t.Errorf("clean = %v", err)
+	}
+	x.noClean()
+}
+
+// A launcher finds the program it needs by its name or by a path of its own.
+func TestCachesLauncherRunsProjectProgram(t *testing.T) {
+	x := newCacheTest(t)
+	dir, _ := x.cache("npm/_cacache", 1<<20)
+	repo := gateRepo(t, "")
+	node := x.tool(filepath.Join(repo, "bin"), "node", nil)
+	says := map[string]string{"config get": filepath.Dir(dir)}
+	check := func(name string) {
+		t.Helper()
+		if r := x.row("npm"); r.CanClean || !strings.Contains(r.Why, "its program can run") || !strings.Contains(r.Why, "in the repository") {
+			t.Errorf("%s = %+v", name, r)
+		}
+		if l := x.calls("n"); len(l) > 0 {
+			t.Errorf("%s ran %q", name, l)
+		}
+	}
+	x.tool(x.bin, "npm", map[string]string{"config get": says["config get"], "a b": node})
+	check("by its path")
+	x.tool(x.bin, "npm", map[string]string{"config get": says["config get"], "a b": "node"})
+	if r := x.row("npm"); !r.CanClean {
+		t.Errorf("no node there = %+v", r)
+	}
+	os.Remove(x.log)
+	if err := os.Symlink(node, filepath.Join(x.bin, filepath.Base(node))); err != nil {
+		t.Skip("no links here")
+	}
+	check("by its name")
+}
+
+// A batch file looks for a program in the current folder, the home directory
+// here, before PATH.
+func TestCachesBatchFileRuns(t *testing.T) {
+	x := newCacheTest(t)
+	x.c.goos = "windows"
+	node := x.tool(filepath.Join(gateRepo(t, ""), "bin"), "node", nil)
+	batch := filepath.Join(x.dir, "npm.cmd")
+	if err := os.WriteFile(batch, []byte("@echo off\r\nnode \"%~dp0\\npm.js\" %*\r\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	stamp, err := x.c.programRuns(t.Context(), batch)
+	if err != nil || stamp == "" {
+		t.Errorf("no node = %q, %v", stamp, err)
+	}
+	if err := os.Symlink(node, filepath.Join(x.dir, filepath.Base(node))); err != nil {
+		t.Skip("no links here")
+	}
+	var project errCacheRunsProject
+	stop, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := x.c.programRuns(stop, batch); !errors.Is(err, errGateSlow) {
+		t.Errorf("out of time = %v", err)
+	}
+	if _, err := x.c.programRuns(t.Context(), batch); !errors.As(err, &project) {
+		t.Errorf("a node of a project in the home directory = %v", err)
+	}
+}
+
+// A batch file's own folder, with and without a backslash after it.
+func TestCachesBatchFileFolder(t *testing.T) {
+	x := newCacheTest(t)
+	x.c.goos = "windows"
+	node := x.tool(filepath.Join(gateRepo(t, ""), "bin"), "node", nil)
+	name := filepath.Base(node)
+	if err := os.MkdirAll(filepath.Join(x.bin, "lib"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, at := range []string{name, filepath.Join("lib", name)} {
+		if err := os.Symlink(node, filepath.Join(x.bin, at)); err != nil {
+			t.Skip("no links here")
+		}
+	}
+	x.set("PATH", "")
+	batch := filepath.Join(x.bin, "npm.cmd")
+	for _, line := range []string{`"%~dp0` + name + `"`, `"%~dp0\` + name + `"`, `"%dp0%\lib\` + name + `" "%*"`, `%~dp0lib\` + name} {
+		if err := os.WriteFile(batch, []byte("@echo off\r\n"+line+"\r\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		var project errCacheRunsProject
+		if _, err := x.c.programRuns(t.Context(), batch); !errors.As(err, &project) {
+			t.Errorf("%s = %v", line, err)
+		}
+	}
+}
+
+// Measuring an engine's cache runs it: not one replaced since the question.
+func TestCachesEngineReplacedBeforeMeasuring(t *testing.T) {
+	x := newCacheTest(t)
+	x.tool(x.bin, "docker", map[string]string{"x y": "z"})
+	docker, _ := gateCacheNamed("docker")
+	f := foundCache{gateCache: docker, can: true}
+	var err error
+	if f.exe, f.stamp, err = x.c.cacheTool(t.Context(), docker.tools); err != nil {
+		t.Fatal(err)
+	}
+	f.target.engine, f.target.size = "here", dockerCacheSize
+	x.tool(x.bin, "docker", map[string]string{"x y": "another"})
+	if err := x.c.cleanCache(f); !errors.Is(err, errCacheChanged) {
+		t.Errorf("clean = %v", err)
+	}
+	if l := x.calls("docker"); len(l) > 0 {
+		t.Errorf("ran %q", l)
+	}
+}
+
+// The same program may name another place by the time it is told to clean.
+func TestCachesAnotherPlaceThanShown(t *testing.T) {
+	x := newCacheTest(t)
+	dir, _ := x.cache("build", 1<<20)
+	other, _ := x.cache("other", 1<<20)
+	x.tool(x.bin, "go", map[string]string{"env GOCACHE": dir})
+	found := x.c.findCaches(t.Context(), gateCaches[:1])
+	if len(found) != 1 || !found[0].can {
+		t.Fatalf("found = %+v", found)
+	}
+	found[0].target.dirs = []string{other}
+	if err := x.c.cleanCache(found[0]); !errors.Is(err, errCacheChanged) {
+		t.Errorf("clean = %v", err)
+	}
+	x.noClean()
 }

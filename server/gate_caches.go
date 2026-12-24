@@ -268,8 +268,9 @@ var errNoCacheTool = errors.New("not installed")
 
 // cacheTool finds the first of names in PATH, by its absolute path. Where the
 // shell would run a project's own program, it is refused, not passed over: the
-// user would not expect another one to be used.
-func (c *cli) cacheTool(names []string) (string, error) {
+// user would not expect another one to be used. The stamp tells whether the
+// program, or one it runs, was replaced since.
+func (c *cli) cacheTool(ctx context.Context, names []string) (path, stamp string, err error) {
 	for _, name := range names {
 		for _, dir := range filepath.SplitList(c.getenv("PATH")) {
 			if !filepath.IsAbs(dir) {
@@ -284,15 +285,16 @@ func (c *cli) cacheTool(names []string) (string, error) {
 				continue
 			}
 			if why := cmp.Or(c.projectProgram(path), c.projectProgram(real)); why != "" {
-				return path, errors.New("its program is " + why)
+				return path, "", errors.New("its program is " + why)
 			}
 			if plainText(path) != path {
-				return path, errors.New("the path of its program holds hidden characters")
+				return path, "", errors.New("the path of its program holds hidden characters")
 			}
-			return path, nil
+			stamp, err := c.programRuns(ctx, path)
+			return path, stamp, err
 		}
 	}
-	return "", errNoCacheTool
+	return "", "", errNoCacheTool
 }
 
 // windowsDrive matches a file of Windows as WSL sees it.
@@ -648,13 +650,12 @@ func (c *cli) locateCache(ctx context.Context, g gateCache) (foundCache, bool) {
 		f.why = "Termote only measures it"
 		return f, len(f.target.dirs) > 0
 	}
-	exe, err := c.cacheTool(g.tools)
-	f.exe = exe
+	exe, stamp, err := c.cacheTool(ctx, g.tools)
+	f.exe, f.stamp = exe, stamp
 	if err != nil {
 		f.why = err.Error()
 		return f, err != errNoCacheTool
 	}
-	f.stamp = fileStamp(exe)
 	set, ask := c.cacheMovers(g)
 	moved := strings.Join(set, ", ") + " in this shell can change what its command cleans: run it yourself"
 	if !ask {

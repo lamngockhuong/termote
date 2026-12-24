@@ -203,7 +203,10 @@ func (c *cli) askClean(f foundCache) (bool, error) {
 	line("Program", f.exe)
 	line("Command", r.Command)
 	line("Note", f.note)
-	dropTyped(os.Stdin) // typed before this question was there: not its answer
+	// Typed before this question was there is not its answer, also when it
+	// was read together with the last one.
+	dropTyped(os.Stdin)
+	_, _ = c.in.Discard(c.in.Buffered())
 	fmt.Fprint(c.out, "Run it? [y/N]: ")
 	answer, err := c.in.ReadString('\n')
 	if err != nil {
@@ -252,15 +255,21 @@ func (c *cli) cleanCache(f foundCache) error {
 		return err
 	}
 	defer free()
+	if err := c.sameProgram(f); err != nil { // measuring an engine's cache runs it
+		return err
+	}
 	// Measured first: between the last look at the place and the command
 	// there must be nothing slow.
 	before, spaceBefore := c.cleanedSize(f), cacheVolumeFree(f)
 	now, _, err := c.lookForCache(context.Background(), f.gateCache)
 	if err != nil {
-		return fmt.Errorf("looking at it again gave %w; nothing was run", err)
+		return lookedAgain(err)
 	}
-	if !now.can || f.stamp == "" || now.exe != f.exe || now.stamp != f.stamp || !now.target.same(f.target) {
+	if !now.can || !now.target.same(f.target) {
 		return errCacheChanged
+	}
+	if err := c.sameProgram(f); err != nil { // it was asked since it was looked at
+		return err
 	}
 	cmd := cacheCommand(context.Background(), f.exe, f.clean, c.home)
 	cmd.Env = append(c.cacheEnv(nil), f.target.vars...)
@@ -282,6 +291,28 @@ func (c *cli) cleanCache(f foundCache) error {
 		return fmt.Errorf("not cleaned, or only in part: %s ended with an error (%v); %s", f.command(), failed, text)
 	}
 	c.infof("%s: %s", f.name, text)
+	return nil
+}
+
+func lookedAgain(err error) error {
+	return fmt.Errorf("looking at it again gave %w; nothing was run", err)
+}
+
+// sameProgram gives errCacheChanged unless the program of f, with all it runs,
+// is the one that the question showed.
+func (c *cli) sameProgram(f foundCache) error {
+	ctx, cancel := context.WithTimeout(context.Background(), gateCacheWait)
+	defer cancel()
+	same, err := gateTry(context.Background(), cacheLooks, "program "+f.name, func() (bool, error) {
+		exe, stamp, err := c.cacheTool(ctx, f.tools)
+		return err == nil && stamp != "" && exe == f.exe && stamp == f.stamp, nil
+	})
+	if err != nil {
+		return lookedAgain(err)
+	}
+	if !same {
+		return errCacheChanged
+	}
 	return nil
 }
 
