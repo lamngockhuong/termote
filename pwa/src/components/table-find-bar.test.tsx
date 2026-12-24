@@ -69,6 +69,19 @@ describe('TableFindBar', () => {
   })
 
   it.each<[FindStatus, number, string]>([
+    ['ready', 0, 'Searching…'],
+    ['busy', 0, 'Searching…'],
+    ['ready', 17, '3 of 17, searching…'],
+    ['failed', 0, 'Search failed'],
+  ])(
+    'says part of the text is still to search: %s, %i',
+    (status, count, text) => {
+      bar({ status, count, searching: true })
+      expect(screen.getByText(text)).toBeInTheDocument()
+    },
+  )
+
+  it.each<[FindStatus, number, string]>([
     ['invalid', 0, 'Invalid pattern'],
     ['busy', 0, '…'],
     ['timeout', 0, 'Search took too long'],

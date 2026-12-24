@@ -123,8 +123,10 @@ lần tìm trên file lớn hơn 256 KiB, chạy tách khỏi trang nên trang k
 quá 10 giây (lần đầu là 30 giây) thì bị dừng và ô tìm báo `Tìm quá lâu`. Tối đa 100.000 chỗ khớp được
 đếm (`100000+`).
 
-Với file Markdown lớn hơn 256 KiB, ô tìm đọc nốt những phần chưa vẽ và báo ở cuối bản xem trước; số chỗ
-khớp tăng dần cho tới khi đọc xong. Ô tìm của trình duyệt chỉ thấy những phần đã vẽ.
+Với file Markdown lớn hơn 256 KiB, ô tìm tìm cả trong những phần chưa vẽ và chạy tách khỏi trang: ô tìm
+báo `Đang tìm…` kèm số chỗ khớp đã có, và chỉ báo `Không có kết quả` khi đã tìm hết file. Trong lúc đó
+bạn vẫn đọc, cuộn và chuyển giữa các chỗ khớp được. Mã nguồn của sơ đồ trong file như vậy không được
+tìm, kể cả khi đang hiện. Ô tìm của trình duyệt chỉ thấy những phần đã vẽ.
 
 Bảng, PDF và sổ tính Excel có ô tìm riêng (xem bên dưới), trình soạn thảo cũng vậy. Trang HTML đang
 hiện dạng trang thì không có: trang đó chạy tách khỏi Termote, Termote không đọc được nội dung của nó,

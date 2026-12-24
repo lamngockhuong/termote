@@ -15,7 +15,7 @@ const SKIP = new Set(['SVG', 'SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE'])
 
 // Elements that start a line of their own: a match never runs from one into
 // the next, as in the browser's find
-const BLOCK = new Set([
+export const BLOCK = new Set([
   'ADDRESS',
   'ARTICLE',
   'ASIDE',
@@ -52,12 +52,13 @@ const BLOCK = new Set([
   'UL',
 ])
 
-function skipped(el: Element) {
+function skipped(el: Element, skip?: string) {
   return (
     SKIP.has(el.tagName.toUpperCase()) ||
     el.hasAttribute('hidden') ||
     el.getAttribute('aria-hidden') === 'true' ||
-    el.hasAttribute('data-find-skip')
+    el.hasAttribute('data-find-skip') ||
+    (skip !== undefined && el.matches(skip))
   )
 }
 
@@ -70,8 +71,9 @@ function blockOf(node: Node, root: Node): Node {
 }
 
 // The text of root's text nodes in order; a '\n' between two that are in
-// different blocks, or with a <br> between them
-export function indexText(root: Element): DomTextIndex {
+// different blocks, or with a <br> between them. skip: a selector of more
+// elements that are not its text.
+export function indexText(root: Element, skip?: string): DomTextIndex {
   const nodes: Text[] = []
   const starts: number[] = []
   let text = ''
@@ -83,7 +85,7 @@ export function indexText(root: Element): DomTextIndex {
     {
       acceptNode: (n) => {
         if (n instanceof Element) {
-          if (skipped(n)) return NodeFilter.FILTER_REJECT
+          if (skipped(n, skip)) return NodeFilter.FILTER_REJECT
           // A <br> breaks the line; other elements are walked through
           if (n.tagName === 'BR') broke = true
           return NodeFilter.FILTER_SKIP

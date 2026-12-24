@@ -1152,8 +1152,9 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr.
       theo; `<ul>` thiếu `</ul>` hiện thành chữ
 - [ ] File Markdown trên 256 KiB mở ra là thấy ngay bản xem trước, cuộn tới đâu phần sau hiện tới đó, trên
       điện thoại cũng vậy, chữ không bị nhảy; mục lục và liên kết `#tiêu-đề` ở gần cuối file tới đúng
-      tiêu đề; Back và chuyển tab về đúng chỗ cũ; cuộn xuống thật xa rồi quay lại vẫn thấy đủ phần đầu; Tìm trong file báo đang đọc nốt rồi đếm đủ chỗ khớp
-      của cả file
+      tiêu đề; Back và chuyển tab về đúng chỗ cũ; cuộn xuống thật xa rồi quay lại vẫn thấy đủ phần đầu; Tìm trong file báo `Đang tìm…` kèm số chỗ khớp đã có,
+      không báo `Không có kết quả` khi chưa tìm hết file, trong lúc đó trang vẫn cuộn được, và nút sau, trước
+      tới được chỗ khớp ở rất xa
 - [ ] File chỉ gồm một bảng trên 256 KiB hiện "Quá lớn để xem trước: đang hiện văn bản gốc"
 - [ ] Thay đổi: "Xem trước" của file `.md` đã sửa hiện bản xem trước của nội dung hiện tại
 

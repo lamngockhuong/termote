@@ -418,6 +418,7 @@ export function MdTable({
       <div
         role="toolbar"
         aria-label={t('files.markdown.table.tools')}
+        data-find-part="none"
         className={`mb-1 flex justify-end gap-1 transition-opacity group-hover/table:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 ${expanded || unclamped || hidden ? 'opacity-100' : 'opacity-0'}`}
       >
         <ToolButton

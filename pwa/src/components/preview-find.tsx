@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import type { FindStatus } from '../hooks/use-csv-find'
 import { paintedWindow, useFindHighlights } from '../hooks/use-find-highlights'
 import { type TextFindState, useTextFind } from '../hooks/use-text-find'
 import { useT } from '../i18n/i18n-context'
@@ -42,6 +43,8 @@ export interface PreviewFindCore {
   flags: FindFlags
   setFlags: (flags: FindFlags) => void
   found: TextFindState
+  // A search is running, or about to
+  searching: boolean
   // The current match, among found.ranges
   current: number
   step: (step: 1 | -1) => void
@@ -55,26 +58,38 @@ export interface PreviewFindCore {
 }
 
 // What to find, the matches in text and the current one, kept on the same
-// match (by where it starts) when the text changes under it
-export function usePreviewFind(text: string): PreviewFindCore {
+// match (by where it starts) when the text changes under it. of: the file
+// text is the start of, when more of it is added at its end as it is read:
+// the matches found so far stay while a longer text is searched.
+export function usePreviewFind(text: string, of?: unknown): PreviewFindCore {
   const [input, setInput] = useState('')
   const [flags, setFlags] = useState<FindFlags>(NO_FLAGS)
   const opts = useMemo<TextFindOptions>(
     () => ({ query: input, matchCase: flags.matchCase, regex: flags.regex }),
     [input, flags.matchCase, flags.regex],
   )
-  const found = useTextFind(text, opts)
+  const now = useTextFind(text, opts)
   const [current, setCurrent] = useState(0)
   const [moved, setMoved] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   // Where the current match starts in the text
   const anchor = useRef(-1)
-  const [seen, setSeen] = useState<{ ranges: Int32Array; opts: unknown }>()
+  const [seen, setSeen] = useState<{
+    ranges: Int32Array
+    opts: unknown
+    of: unknown
+  }>()
+  // Found in a shorter text of the same file, with the same query
+  const shorter =
+    of !== undefined && seen?.of === of && seen.opts === opts ? seen : undefined
+  const searching = now.status === 'busy'
+  const found: TextFindState =
+    searching && shorter ? { ranges: shorter.ranges, status: 'ready' } : now
   const { ranges, status } = found
   const n = ranges.length >> 1
   if (status === 'ready' && seen?.ranges !== ranges) {
     const same = seen?.opts === opts
-    setSeen({ ranges, opts })
+    setSeen({ ranges, opts, of })
     setCurrent(
       same && anchor.current >= 0
         ? Math.min(rangeFrom(ranges, anchor.current), Math.max(n - 1, 0))
@@ -100,6 +115,7 @@ export function usePreviewFind(text: string): PreviewFindCore {
     flags,
     setFlags,
     found,
+    searching,
     current: Math.min(current, Math.max(n - 1, 0)),
     step,
     moved,
@@ -113,9 +129,15 @@ export function PreviewFindBar({
   core,
   onClose,
   barRef,
+  reading = false,
+  failed,
 }: {
   core: PreviewFindCore
   onClose: () => void
+  // More of the file's text is still to be read and searched
+  reading?: boolean
+  // Why the rest of it never will be
+  failed?: FindStatus
   barRef?: Ref<HTMLDivElement>
 }) {
   const { t } = useT()
@@ -128,7 +150,8 @@ export function PreviewFindBar({
         onInput={core.setInput}
         flags={core.flags}
         onFlags={core.setFlags}
-        status={core.found.status}
+        status={failed ?? core.found.status}
+        searching={reading}
         count={core.found.ranges.length >> 1}
         current={core.current}
         hidden={0}
@@ -140,6 +163,9 @@ export function PreviewFindBar({
   )
 }
 
+// Set on a disclosure find opened: the user did not (markdown-chunks.tsx)
+export const FIND_OPENED = 'data-find-opened'
+
 // Opens the closed disclosures a node is in, then scrolls it to the middle
 // of the view (along an inner scroller first: a wide table, a code block)
 export function scrollToRange(range: Range) {
@@ -150,6 +176,7 @@ export function scrollToRange(range: Range) {
     d;
     d = d.parentElement?.closest('details') ?? null
   ) {
+    if (!d.open) d.setAttribute(FIND_OPENED, '')
     d.open = true
   }
   el.scrollIntoView?.({ block: 'center', inline: 'nearest' })
@@ -168,7 +195,10 @@ export function scrollToRange(range: Range) {
 // What the viewer drives (PreviewFindHandle), the box focused as find
 // opens, and what gives the focus back as it closes: to what had it before,
 // else nothing (a preview takes no focus of its own)
-function useFindControls(core: PreviewFindCore, ref?: Ref<PreviewFindHandle>) {
+export function useFindControls(
+  core: PreviewFindCore,
+  ref?: Ref<PreviewFindHandle>,
+) {
   const opener = useRef<Element | null>(null)
   if (opener.current === null && typeof document !== 'undefined')
     opener.current = document.activeElement

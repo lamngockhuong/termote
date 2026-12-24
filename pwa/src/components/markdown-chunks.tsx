@@ -15,6 +15,7 @@ import {
   type ChunkHeading,
   type MarkdownDoc,
 } from '../utils/markdown-chunks'
+import { FIND_OPENED } from './preview-find'
 
 // A Markdown file too large to render at once (utils/markdown-chunks.ts),
 // drawn as the user reads: each chunk is an empty box about as tall as it
@@ -41,7 +42,8 @@ const anchorsScroll = () =>
   typeof CSS !== 'undefined' && CSS.supports('overflow-anchor', 'auto')
 
 // What the user did in a chunk that drawing it again would lose: selected
-// text, the focus, a table row or a disclosure opened
+// text, the focus, a table row or a disclosure opened (not by find: it opens
+// it again)
 function inUse(el: Element): boolean {
   const picked = window.getSelection()
   return (
@@ -49,7 +51,7 @@ function inUse(el: Element): boolean {
     (!!picked &&
       !picked.isCollapsed &&
       picked.getRangeAt(0).intersectsNode(el)) ||
-    !!el.querySelector('tr[data-open], details[open]')
+    !!el.querySelector(`tr[data-open], details[open]:not([${FIND_OPENED}])`)
   )
 }
 
@@ -58,21 +60,15 @@ export interface ChunkDrawing {
   heights: number[]
   drawn: ReadonlySet<number>
   isDrawn: (i: number) => boolean
-  // Draws them before it returns
+  // Draws them before it returns, and empties the furthest from them past
+  // MAX_DRAWN
   drawNow: (chunks: number[]) => void
   // Which chunks came near or went away: draws those near when there is time
   // for it, and empties the furthest past MAX_DRAWN
   moved: (near: Map<number, boolean>) => void
-  // The first chunk still empty, -1 when there is none
-  nextEmpty: number
-  // Draws the next few of those still empty, when there is time for it
-  drawMore: () => void
   // The element that holds the chunks
   list: RefObject<HTMLDivElement | null>
 }
-
-// Drawn at a time by drawMore: each time lays the page out and paints it
-const MORE = 4
 
 const boxesOf = (list: RefObject<HTMLDivElement | null>) =>
   Array.from(list.current?.children ?? []) as HTMLElement[]
@@ -127,14 +123,12 @@ function redrawn(
 }
 
 // Which chunks of doc are drawn. First those of the anchor the file opens at,
-// else those that show from scrollTop. all: none is emptied (find searches
-// what is drawn).
+// else those that show from scrollTop.
 export function useChunkDrawing(
   doc: MarkdownDoc | undefined,
   headings: ChunkHeading[],
   path: string,
   start: { anchor?: string; scrollTop?: number },
-  all: boolean,
 ): ChunkDrawing {
   const list = useRef<HTMLDivElement>(null)
   const near = useRef(new Set<number>())
@@ -168,28 +162,27 @@ export function useChunkDrawing(
     })
   const draw = (add: number[], drop?: number[]) =>
     startTransition(() => change(add, drop))
-  // The furthest drawn past MAX_DRAWN, their height kept
-  const tooFar = (): number[] => {
-    const close = [...near.current]
-    if (all || !close.length) return []
+  // Those drawn furthest from close past MAX_DRAWN, their height kept
+  const tooFar = (close: number[]): number[] => {
+    if (!close.length) return []
     const from = Math.min(...close)
     const to = Math.max(...close)
     const away = (i: number) => Math.max(from - i, i - to)
     const boxes = boxesOf(list)
     const far = [...drawn]
-      .filter((i) => away(i) > 0)
+      // What shows until the view moves to close stays
+      .filter((i) => away(i) > 0 && !near.current.has(i))
       .sort((a, b) => away(b) - away(a))
       .slice(0, Math.max(0, new Set([...drawn, ...close]).size - MAX_DRAWN))
       .filter((i) => heightOf(boxes[i]) > 0 && !inUse(boxes[i]))
     for (const i of far) heights[i] = heightOf(boxes[i])
     return far
   }
-  const empty = heights.flatMap((_, i) => (whole || drawn.has(i) ? [] : [i]))
   return {
     heights,
     drawn,
     isDrawn: (i) => whole || drawn.has(i),
-    drawNow: (chunks) => flushSync(() => change(chunks)),
+    drawNow: (chunks) => flushSync(() => change(chunks, tooFar(chunks))),
     moved: (entries) => {
       for (const [i, isNear] of entries) {
         if (isNear) near.current.add(i)
@@ -198,10 +191,9 @@ export function useChunkDrawing(
       // Of the file as it was before, with more of them
       for (const i of near.current)
         if (i >= heights.length) near.current.delete(i)
-      draw([...near.current], tooFar())
+      const close = [...near.current]
+      draw(close, tooFar(close))
     },
-    nextEmpty: empty[0] ?? -1,
-    drawMore: () => draw(empty.slice(0, MORE)),
     list,
   }
 }
@@ -242,15 +234,12 @@ export function MarkdownChunks({
   doc,
   path,
   drawing,
-  all,
   scroller,
   render,
 }: {
   doc: MarkdownDoc
   path: string
   drawing: ChunkDrawing
-  // None is emptied (useChunkDrawing's)
-  all: boolean
   // The scroll box, once mounted
   scroller: () => HTMLElement
   // Chunk i, rendered; the same function while doc is
@@ -279,10 +268,6 @@ export function MarkdownChunks({
     for (const el of boxesOf(list)) io.observe(el)
     return () => io.disconnect()
   }, [doc])
-  // Those find drew
-  useEffect(() => {
-    if (!all) moved.current(new Map())
-  }, [all])
 
   // One drawn above the visible part, taller or shorter than its box: what
   // is read stays in place. Browsers with scroll anchoring do it themselves.

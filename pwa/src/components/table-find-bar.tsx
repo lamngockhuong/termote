@@ -31,6 +31,8 @@ interface Props {
   label?: string
   // F3 steps too (the table's own key)
   f3?: boolean
+  // Part of the text is not searched yet: count is of those found so far
+  searching?: boolean
 }
 
 const TOGGLES: { flag: keyof FindFlags; label: MessageKey; text: string }[] = [
@@ -43,20 +45,24 @@ function statusText(
   status: FindStatus,
   count: number,
   current: number,
+  searching: boolean,
   t: Translate<MessageKey>,
 ) {
   if (status === 'invalid') return t('files.tableFind.invalid')
-  if (status === 'busy') return '…'
+  if (status === 'busy')
+    return searching ? t('files.previewFind.searching') : '…'
   if (status === 'timeout') return t('files.tableFind.timeout')
   if (status === 'failed') return t('files.tableFind.failed')
   if (status === 'unavailable') return t('files.tableFind.unavailable')
-  if (!count) return t('files.search.none')
+  if (!count)
+    return t(searching ? 'files.previewFind.searching' : 'files.search.none')
   const total = count > MAX_FIND ? `${MAX_FIND}+` : String(count)
   // The one past MAX_FIND can be gone to, never counted
-  return t('files.tableFind.at', {
+  const found = t('files.tableFind.at', {
     current: Math.min(current + 1, MAX_FIND),
     total,
   })
+  return searching ? t('files.previewFind.soFar', { found }) : found
 }
 
 // Find in a table, under its bar: what to find, how, and where the current
@@ -76,6 +82,7 @@ export function TableFindBar({
   toggles = ['matchCase', 'wholeCell', 'regex'],
   label,
   f3 = true,
+  searching = false,
 }: Props) {
   const { t } = useT()
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -137,7 +144,7 @@ export function TableFindBar({
         ),
       )}
       <span className="min-w-16 tabular-nums text-fg-muted" aria-live="polite">
-        {input && statusText(status, count, current, t)}
+        {input && statusText(status, count, current, searching, t)}
       </span>
       <IconButton
         size="sm"

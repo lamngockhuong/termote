@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { pressHeaderAction } from './header-actions'
 
@@ -17,6 +18,8 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', args, { cwd, encoding: 'utf-8' })
 
 const SECTIONS = 1500
+// All of it read and searched, on a loaded machine
+const SEARCHED = { timeout: 40_000 }
 const LARGE = [
   '# Large',
   '[Near the end](#section-1450)',
@@ -132,9 +135,8 @@ test.describe('A large Markdown file in its preview', () => {
     await expect(preview.getByRole('heading', { name: 'Large' })).toBeInViewport()
   })
 
-  test('finds text of a chunk not drawn yet', async ({ page }) => {
-    // The whole file is drawn
-    test.setTimeout(90_000)
+  // The page with LARGE.md open and find over it
+  async function openFind(page: Page) {
     await page.setViewportSize({ width: 1600, height: 900 })
     await page.goto(`${link}?view=files`)
     const panel = page.getByRole('complementary', { name: 'Files' })
@@ -142,17 +144,86 @@ test.describe('A large Markdown file in its preview', () => {
     const preview = panel.getByTestId('markdown-preview')
     await expect(preview.getByRole('heading', { name: 'Large' })).toBeVisible()
     await pressHeaderAction(page, panel, 'Find in file')
-    await page.keyboard.type('Another file')
-    // Read in the page: a locator by role takes seconds over the whole file
-    await page.waitForFunction(
-      () => {
-        const box = document.querySelector('[data-testid="markdown-preview"]')
-        const found = [...(box?.querySelectorAll('button') ?? [])].find((b) => b.textContent === 'Another file')
-        const top = found?.getBoundingClientRect().top ?? -1
-        return top > 0 && top < innerHeight
-      },
-      undefined,
-      { timeout: 60_000, polling: 250 },
-    )
+    // What find said, and how many chunks were drawn at most, every frame
+    await page.evaluate(() => {
+      const seen = { said: [] as string[], drawn: 0 }
+      Object.assign(window, { seen })
+      const look = () => {
+        const said = document.querySelector('search [aria-live]')?.textContent ?? ''
+        if (said && said !== seen.said.at(-1)) seen.said.push(said)
+        const drawn = document.querySelectorAll('[data-chunk]:not([style*="height"])')
+        seen.drawn = Math.max(seen.drawn, drawn.length)
+        requestAnimationFrame(look)
+      }
+      look()
+    })
+    return { panel, preview, count: panel.locator('search [aria-live]') }
+  }
+  const seen = (page: Page) =>
+    page.evaluate(() => (window as unknown as { seen: { said: string[]; drawn: number } }).seen)
+  // The current match as painted, its element's text, and whether it shows
+  const current = (page: Page) =>
+    page.evaluate(() => {
+      const [range] = (CSS.highlights.get('termote-find-current') ?? []) as Iterable<Range>
+      if (!range) return null
+      const box = document.querySelector('[data-testid="markdown-preview"]') as Element
+      const { top, bottom } = box.getBoundingClientRect()
+      const at = range.getBoundingClientRect()
+      return {
+        text: range.toString(),
+        of: range.startContainer.parentElement?.textContent,
+        shows: at.height > 0 && at.top >= top && at.bottom <= bottom,
+      }
+    })
+
+  test('finds text of a chunk not drawn yet, drawing only what is near it', async ({ page }) => {
+    test.setTimeout(60_000)
+    const { preview, count } = await openFind(page)
+    await page.keyboard.type('another FILE')
+    await expect(count).toHaveText('1 of 1', SEARCHED)
+    await expect
+      .poll(() => current(page))
+      .toEqual({ text: 'Another file', of: 'Another file', shows: true })
+    await expect(preview.getByRole('button', { name: 'Another file' })).toBeInViewport()
+    const { said, drawn } = await seen(page)
+    expect(drawn).toBeLessThanOrEqual(45)
+    // Never that there is none while the rest of the file is still read
+    expect(said).not.toContain('No matches')
+
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('no such words')
+    await expect(count).toHaveText('No matches')
+  })
+
+  test('steps to matches far apart, in chunks emptied since', async ({ page }) => {
+    test.setTimeout(60_000)
+    const { panel, preview, count } = await openFind(page)
+    await panel.getByRole('button', { name: 'Regular expression' }).click()
+    await panel.getByRole('textbox', { name: 'Find' }).fill('^Section (3|700|1490)$')
+    await expect(count).toHaveText('1 of 3', SEARCHED)
+    const at = (n: number) =>
+      expect
+        .poll(() => current(page))
+        .toEqual({ text: `Section ${n}`, of: `Section ${n}`, shows: true })
+    await at(3)
+    for (const n of [700, 1490, 3, 700]) {
+      await page.keyboard.press('F3')
+      await at(n)
+    }
+    // Read on until the chunk of the match is emptied
+    await preview.evaluate(async (box) => {
+      const chunks = box.querySelectorAll<HTMLElement>('[data-chunk]')
+      for (let i = 0; i < 60; i++) {
+        chunks[i].scrollIntoView({ block: 'start' })
+        for (let n = 0; n < 200 && chunks[i].style.height; n++)
+          await new Promise((r) => requestAnimationFrame(r))
+      }
+    })
+    await expect(preview.getByRole('heading', { name: 'Section 700', exact: true })).toHaveCount(0)
+    await page.keyboard.press('Shift+F3')
+    await at(3)
+    await page.keyboard.press('F3')
+    await at(700)
+    expect((await seen(page)).drawn).toBeLessThanOrEqual(45)
   })
 })

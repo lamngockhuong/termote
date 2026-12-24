@@ -42,12 +42,16 @@ export function FencedCode({
   note,
   body,
   dataLine,
+  findPart,
 }: {
   text: string
   lang?: LanguageId
   label: string
   // The line of the file the block starts on (a Markdown draft's preview)
   dataLine?: number
+  // What Find in a large Markdown file (markdown-chunk-find.tsx) reads it
+  // as: the front matter, or nothing it searches (a diagram)
+  findPart?: 'front' | 'none'
 } & Pick<FenceOptions, 'wrap' | 'notify' | 'copyButton'> &
   FrameParts) {
   const { t } = useT()
@@ -80,6 +84,7 @@ export function FencedCode({
       className="my-3 overflow-hidden rounded-control border border-border bg-bg"
       data-testid="fenced-code"
       data-line={dataLine}
+      data-find-part={findPart}
     >
       <div className="flex items-center justify-between border-b border-border bg-surface pl-3 text-[11px] text-fg-muted">
         {/* The language, not the code: Find in file skips it */}
@@ -171,6 +176,7 @@ export function CodeFence({
             text={text}
             lang={languageForName(info)}
             label={info}
+            findPart="none"
             {...opts}
             {...parts}
           />

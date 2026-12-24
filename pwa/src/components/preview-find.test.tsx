@@ -99,6 +99,19 @@ describe('PreviewFind', () => {
     expect(status()).toBe('Invalid pattern')
   })
 
+  it('opens the closed disclosures a match is in, marked as opened by find', () => {
+    const html =
+      '<details open id="a"><details id="b"><p>beta</p></details></details>'
+    render(<Viewer html={html} onClose={vi.fn()} />)
+    type('beta')
+    const [a, b] = ['a', 'b'].map(
+      (id) => document.getElementById(id) as HTMLDetailsElement,
+    )
+    expect(a.open && b.open).toBe(true)
+    expect(a).not.toHaveAttribute('data-find-opened')
+    expect(b).toHaveAttribute('data-find-opened')
+  })
+
   it('finds again when the page changes, keeping the current match', async () => {
     render(<Viewer html="<p>a beta</p><p>b beta</p>" onClose={vi.fn()} />)
     type('beta')

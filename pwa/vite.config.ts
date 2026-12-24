@@ -364,6 +364,22 @@ function desktopOutput(): Plugin {
   }
 }
 
+// Markdown's named characters (&copy;) are read by the page through the DOM,
+// which a worker does not have: the package's table of them, in the workers
+// (utils/markdown-text-worker.ts) and in dev, where a worker is served the
+// page's own dependencies. The app's build keeps the small one.
+function namedCharactersTable(): Plugin {
+  return {
+    name: 'termote-named-characters-table',
+    enforce: 'pre',
+    async resolveId(source, importer) {
+      if (source !== 'decode-named-character-reference') return null
+      const found = await this.resolve(source, importer, { skipSelf: true })
+      return found && { ...found, id: found.id.replace(/index\.dom\.js$/, 'index.js') }
+    },
+  }
+}
+
 // The demo (--mode demo) is served at /demo/ and installs nothing: no
 // manifest, no service worker (virtual:pwa-register is a no-op). Nor does
 // the desktop app's page (--mode desktop, the Wails app in desktop/), whose
@@ -528,7 +544,9 @@ export default defineConfig(({ mode }) => {
         output: { chunkFileNames: chunkFileName, assetFileNames: assetFileName },
       },
     },
+    optimizeDeps: { rolldownOptions: { plugins: [namedCharactersTable()] } },
     worker: {
+      plugins: () => [namedCharactersTable()],
       // A module worker, so each grammar it imports is a chunk of its own
       format: 'es',
       rolldownOptions: {
