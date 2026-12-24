@@ -585,7 +585,8 @@ remove, and moves the job from review to done, which can make the jobs waiting o
 when one check fails:
 
 - the job was started from the orchestrator's own pane, or made by a schedule or a pull request
-  trigger (never from the pane of such a job's own agent), and is in review or finished;
+  trigger (never from the pane of such a job's own agent), and is in review or finished, or its check still
+  waits for a free slot;
 - its agent is at rest (not working, no dialog, nothing in the background) and its last turn was
   read; an agent that exited leaves a shell, which closes too;
 - nothing else runs in the tab, and no other workspace works in the worktree (other tabs of the
