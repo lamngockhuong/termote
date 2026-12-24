@@ -112,7 +112,10 @@ which the question shows with the folder and its size.
   terminal of its own.
 - It does not start while a command runs through the gate, and commands started meanwhile wait (one with
   `--run-anyway` only until its longest wait has passed). Termote does not see a build you started without the gate, or
-  one whose gate said it cannot use its directory: let those end first.
+  one whose gate said it cannot use its directory, or one in the queue of another state directory (a shell with its own
+  `XDG_STATE_HOME`): let those end first.
+- If Termote itself is killed while a tool cleans, the tool may go on, and commands that waited start meanwhile. Let it
+  end before you build.
 - If your shell moves a cache with a variable such as `GOMODCACHE` or `XDG_CACHE_HOME`, or Docker points to another machine, Termote
   does not clean it and says why. Where a command of your own would do it, Termote prints it.
 - A tool that comes from a project, or that would run with a project's program, such as a `node` in your `PATH` that

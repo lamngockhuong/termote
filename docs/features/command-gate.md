@@ -386,7 +386,8 @@ only: with a number of its own, each command would follow another limit.
 - A worktree on a disk that takes over 5 s to answer is not named (`server/gate_topio.go#identifyIO`).
 - A program that does not go through the gate, a build in another terminal, may use a cache while it is cleaned. So may a
   command whose gate could not use its state directory when it began: it runs without a place in the queue, also once the
-  directory works again (`server/gate_run.go#gateRun.unlimited`). The question before a cleaning says so.
+  directory works again (`server/gate_run.go#gateRun.unlimited`), and a command in the queue of another state directory
+  (`XDG_STATE_HOME`). The question before a cleaning says so.
 - A gate with `--run-anyway` starts its command once `maxWait` has passed, also while a cache is cleaned.
 - When the gate itself is killed while a tool cleans, the slots are free although the tool may go on. A cleaning
   command has no time limit; Ctrl-C ends it.

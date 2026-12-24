@@ -113,7 +113,10 @@ công cụ đó. Câu hỏi hiện rõ lệnh sẽ chạy, thư mục và dung l
   khi nó tự mở terminal.
 - Termote không dọn khi có lệnh đang chạy qua gate; lệnh gọi trong lúc dọn sẽ phải chờ (lệnh có
   `--run-anyway` chỉ chờ đến hết thời gian chờ tối đa). Termote không thấy lệnh build chạy ngoài gate, cũng không thấy
-  lệnh mà gate đã báo là không dùng được thư mục của mình. Hãy đợi những lệnh đó xong rồi mới dọn.
+  lệnh mà gate đã báo là không dùng được thư mục của mình, hay lệnh nằm trong hàng đợi của một thư mục trạng thái khác
+  (shell có `XDG_STATE_HOME` riêng). Hãy đợi những lệnh đó xong rồi mới dọn.
+- Nếu chính Termote bị tắt đột ngột trong lúc công cụ đang dọn, công cụ có thể vẫn chạy tiếp, còn các lệnh đang chờ thì bắt đầu
+  chạy. Hãy đợi công cụ dọn xong rồi mới build.
 - Nếu shell của bạn dời cache bằng một biến như `GOMODCACHE` hay `XDG_CACHE_HOME`, hoặc Docker đang trỏ tới máy khác, Termote không dọn mục
   đó và nói rõ lý do. Nếu bạn tự chạy lệnh thì dọn được, Termote in lệnh đó ra.
 - Công cụ nằm trong một dự án, hoặc phải chạy nhờ chương trình của dự án (chẳng hạn `node` trong `PATH` là liên kết trỏ
