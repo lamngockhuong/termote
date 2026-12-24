@@ -1,5 +1,35 @@
 # Changelog
 
+## [2.51.0](https://github.com/lamngockhuong/termote/compare/v2.50.0...v2.51.0) (2026-12-24)
+
+
+### Features
+
+* let an agent propose a pull request trigger for the user to save ([#1526](https://github.com/lamngockhuong/termote/issues/1526)) ([db723e5](https://github.com/lamngockhuong/termote/commit/db723e56deda94c23ded1e184182acf5c05a1300))
+* let the user set the mode Claude Code starts in from the CLI, auto at first ([#1518](https://github.com/lamngockhuong/termote/issues/1518)) ([b77eb8a](https://github.com/lamngockhuong/termote/commit/b77eb8aded6068c9badfe0be73df25016bffdae7))
+* **machines:** disable a machine without removing it ([#1521](https://github.com/lamngockhuong/termote/issues/1521)) ([4d9d2ec](https://github.com/lamngockhuong/termote/commit/4d9d2ecc309fd4a44cf59db8fd138615ed668463))
+* **pwa:** split the start modes in Settings into Chat and CLI cards ([#1522](https://github.com/lamngockhuong/termote/issues/1522)) ([a162c24](https://github.com/lamngockhuong/termote/commit/a162c24d5f879b42d2d68aeb635f0f0e85972b71))
+* run a repository's check once a job's agent is done ([#1525](https://github.com/lamngockhuong/termote/issues/1525)) ([444d4fb](https://github.com/lamngockhuong/termote/commit/444d4fb75332998ef08ae3957d9869d401d69700))
+* say on an agent's overview card what it waits for ([#1510](https://github.com/lamngockhuong/termote/issues/1510)) ([ca6ef58](https://github.com/lamngockhuong/termote/commit/ca6ef58f5dfdf76738b3d542986f06b1bd2cb952))
+
+
+### Bug Fixes
+
+* **herdr:** keep a joined session lookup within the cache's age ([#1527](https://github.com/lamngockhuong/termote/issues/1527)) ([fcded1b](https://github.com/lamngockhuong/termote/commit/fcded1bba0887a50d8fe9f8d3c45083cc6db42c0))
+* limit job CI refreshes by the gh calls they make ([#1504](https://github.com/lamngockhuong/termote/issues/1504)) ([e8bc040](https://github.com/lamngockhuong/termote/commit/e8bc0408d350863bc701da57846aed7dcf832ab1))
+* **machines:** tell a server out of reach from a stopped one when disabling ([#1524](https://github.com/lamngockhuong/termote/issues/1524)) ([17b044c](https://github.com/lamngockhuong/termote/commit/17b044cfd6b1e0a6c047f1feb15cb12d92e10501))
+* **pwa:** keep the row being read in place in a Markdown table ([#1519](https://github.com/lamngockhuong/termote/issues/1519)) ([66ed57a](https://github.com/lamngockhuong/termote/commit/66ed57a98889f53ee1ec7ec397b93bc1e2905c49))
+* **server:** keep pane folders in the shared snapshot after a view-only read ([#1523](https://github.com/lamngockhuong/termote/issues/1523)) ([29f7c09](https://github.com/lamngockhuong/termote/commit/29f7c096aa960fd9f27e4dc5d760367880a5004c))
+
+
+### Performance Improvements
+
+* **agents:** hold agents wait on the server while nothing changes ([#1516](https://github.com/lamngockhuong/termote/issues/1516)) ([e91dc34](https://github.com/lamngockhuong/termote/commit/e91dc34ce6712add3e6701bf856487f7d7b581d3))
+* **herdr:** read every pane's agent session with one agent.list per pass ([#1507](https://github.com/lamngockhuong/termote/issues/1507)) ([d53536f](https://github.com/lamngockhuong/termote/commit/d53536f899055cedf0bf682d0b558293978b82c7))
+* read the plan limits without reading every pane ([#1528](https://github.com/lamngockhuong/termote/issues/1528)) ([747103e](https://github.com/lamngockhuong/termote/commit/747103e645e081551dc703bb5a72668462f83b40))
+* **server:** decode only the lines a transcript grew by ([#1505](https://github.com/lamngockhuong/termote/issues/1505)) ([b7e70d2](https://github.com/lamngockhuong/termote/commit/b7e70d202842dfb9b7759be8f420ae26bc81aa81))
+* **server:** keep git's answer about a repository while stats prove it unchanged ([#1506](https://github.com/lamngockhuong/termote/issues/1506)) ([a033e4e](https://github.com/lamngockhuong/termote/commit/a033e4ea2d8bbd1c16ec4af1ab1037a60fb252ea))
+
 ## [2.50.0](https://github.com/lamngockhuong/termote/compare/v2.49.0...v2.50.0) (2026-12-23)
 
 
