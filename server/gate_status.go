@@ -326,7 +326,7 @@ func serverStateDir(getenv func(string) string) string {
 
 // gateVerdictLine is a verdict with its reasons.
 func gateVerdictLine(r gateResult) string {
-	what := map[gateVerdict]string{gateGo: "room for a heavy command", gateThrottle: "busy: a command starts at a low priority",
+	what := map[gateVerdict]string{gateGo: "the machine is not busy", gateThrottle: "busy: a command starts at a low priority",
 		gateClean: "a disk is almost full", gateHold: "overloaded: a command waits", gateUnknown: "nothing could be measured"}[r.Verdict]
 	var why []string
 	for _, x := range r.Reasons {

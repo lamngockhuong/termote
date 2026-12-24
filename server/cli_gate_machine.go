@@ -40,15 +40,25 @@ type gateMachineRow struct {
 	err      error
 }
 
+// gateTextFlags are the flags of the gate and its watcher that take a text:
+// the argument after one is that text, whatever it looks like.
+var gateTextFlags = []string{"label", "slots", "max-wait", "max-pause", "min-free", "interval", "idle-exit"}
+
 // refuseGateMachine refuses --machine for what only runs on this machine. It
 // looks before the --: what follows is the command's.
 func refuseGateMachine(args []string) error {
 	if i := slices.Index(args, "--"); i >= 0 {
 		args = args[:i]
 	}
-	for _, a := range args {
-		name, _, _ := strings.Cut(strings.TrimLeft(a, "-"), "=")
-		if strings.HasPrefix(a, "-") && (name == "machine" || name == "all-machines") {
+	for i := 0; i < len(args); i++ {
+		if !strings.HasPrefix(args[i], "-") {
+			continue
+		}
+		name, _, whole := strings.Cut(strings.TrimLeft(args[i], "-"), "=")
+		if !whole && slices.Contains(gateTextFlags, name) {
+			i++
+		}
+		if name == "machine" || name == "all-machines" {
 			return usageError("only termote gate status takes --%s: run this on that machine itself", name)
 		}
 	}
@@ -174,7 +184,8 @@ func readGateBoard(r agentsReply, m *MachineInfo) (gateBoard, error) {
 		return gateBoard{}, fmt.Errorf("machine %s answered HTTP %d", plainText(m.Label), r.status)
 	}
 	var b gateBoard
-	if len(r.body) > gateMachineMax || json.Unmarshal(r.body, &b) != nil {
+	if len(r.body) > gateMachineMax || json.Unmarshal(r.body, &b) != nil || b.Verdict == "" {
+		// Every status has a verdict, also one without a number.
 		return gateBoard{}, errors.New("the answer cannot be read")
 	}
 	return b.clean(), nil
@@ -211,8 +222,12 @@ func (c *cli) printGateMachine(r gateMachineRow, now time.Time) {
 func (b gateBoard) report(now time.Time) gateReport {
 	s := gateReport{Verdict: b.Verdict, Reasons: b.Reasons, IOCounts: b.IOCounts, Slots: b.Slots,
 		gateReading: gateReading{CPU: b.CPU, Memory: b.Memory, Disks: b.Disks, PSI: b.PSI, Missing: b.Missing}}
-	if b.Missing["settings"] != "" {
-		s.Warnings = append(s.Warnings, "the settings gave no answer in time: the defaults are used here")
+	if code := b.Missing["settings"]; code != "" {
+		why := "cannot be read"
+		if code == gateMissSlow {
+			why = "gave no answer in time"
+		}
+		s.Warnings = append(s.Warnings, "the settings "+why+": the defaults are used here")
 	}
 	if b.Unread > 0 {
 		s.Warnings = append(s.Warnings, fmt.Sprintf("%s more in the queue cannot be read", plural(b.Unread, "command")))

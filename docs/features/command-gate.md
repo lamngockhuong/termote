@@ -68,7 +68,7 @@ Related: [host-stats.md](host-stats.md), [tasks.md](tasks.md), [worktrees.md](wo
 
 | Verdict    | Meaning                   | What the gate does                             |
 | ---------- | ------------------------- | ---------------------------------------------- |
-| `go`       | Room for a heavy command  | Runs it                                        |
+| `go`       | Not busy                  | Runs it                                        |
 | `throttle` | Busy                      | Runs it at a low priority (`lowPriority` auto) |
 | `clean`    | A disk is almost full     | Warns once and runs it                         |
 | `hold`     | Overloaded                | Waits                                          |
@@ -246,7 +246,7 @@ goes through the gate (`server/gate_routes.go#registerGateRoute`).
 3. The verdict is that of the user's settings, not of a project's (`server/gate_routes.go#gateWatch.board`).
 4. One look takes 4 s at most, whatever disk gives no answer, and one that hangs costs only what is read from it.
    Without a reading 15 s after the first question, `measuring` ends and `missing` says `timed_out`. What it could not read is null with a word in `missing`,
-   as in [Status](#status), the settings too: then the defaults are used. A volume has a `missing` of its own, and
+   as in [Status](#status), the settings too, also when the user's file is damaged: then the defaults are used. A volume has a `missing` of its own, and
    `unread` counts the commands in the queue that could not be read.
 5. A command's worktree and a program's are given by the last folder name, the home directory as `~` however it is
    spelled (a link, a short name on Windows), and any folder right below `Users` or `home` too. One that cannot be
@@ -270,13 +270,16 @@ visible (`pwa/src/hooks/use-gate-status.ts#useGateStatus`), so a slow machine ho
 
 `termote gate status --machine <label or id>` prints the same for one machine, and `--all-machines` for this one and
 every other, asked at the same time with 5 s each (`server/cli_gate_machine.go#cli.gateBoardOf`). They go through the
-running server's proxy; without a server they say so and end with 1. With `--all-machines` a machine that gives no
+running server's proxy, which gives up on this question after 10 s (`server/machine_proxy.go#machineGateWait`), so a
+machine that is stuck does not keep the connections its terminals and jobs use; without a server they say so and end
+with 1. With `--all-machines` a machine that gives no
 answer has its reason in its place and the status is still 0. They only read: `--machine` before any other
 `termote gate` command is refused, since that runs on the machine itself
 (`server/cli_gate_machine.go#refuseGateMachine`).
 
 What another machine sends is taken as somebody else's text: at most 256 KB, 50 commands, known words only for
 states and reasons, short names, a folder by its last name (`server/gate_routes.go#gateBoard.clean`, `pwa/src/utils/gate.ts#parseGate`).
+An answer without a verdict is no status: both say that it cannot be read.
 The CLI drops hidden characters; the PWA shows them as marks. The CLI says the names are that machine's.
 
 ### Caches

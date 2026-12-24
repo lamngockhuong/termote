@@ -124,7 +124,7 @@ func TestGateStatusOnMachines(t *testing.T) {
 	tc.outTTY = false
 
 	code, out = gateMachineRun(t, tc, "--all-machines")
-	for _, want := range []string{"This machine:\n", "go: room", "the defaults are used here", "1 command more in the queue cannot be read", "Commands  not known (no answer in time)", "Slots     not known (it could not be read), of 2", "Machine Box (", "Machine Off (" + off + "): machine Off is disabled",
+	for _, want := range []string{"This machine:\n", "go: the machine is not busy", "the settings gave no answer in time: the defaults are used here", "1 command more in the queue cannot be read", "Commands  not known (no answer in time)", "Slots     not known (it could not be read), of 2", "Machine Box (", "Machine Off (" + off + "): machine Off is disabled",
 		"Machine Aged (" + aged + "): the Termote on machine Aged is too old to tell; update it: termote machine update " + aged,
 		"Machine Rude (" + rude + "): machine Rude does not answer", "Machine Big (" + big + "): the answer cannot be read"} {
 		if code != 0 || !strings.Contains(out, want) {
@@ -143,6 +143,21 @@ func TestGateStatusOnMachines(t *testing.T) {
 		if code, out := gateMachineRun(t, tc, "--machine", key); code == 0 || !strings.Contains(out, want) {
 			t.Errorf("%s: exit %d %s", key, code, out)
 		}
+	}
+	// An answer that is no status is not one of a calm machine; one without its
+	// numbers is.
+	for _, body := range []string{`{}`, `null`, `[]`, `{"error":"x"}`, `{"verdict":""}`, `{"verdict":5}`} {
+		s.set(on(big), answer(http.StatusOK, body))
+		if code, out := gateMachineRun(t, tc, "--machine", "Big"); code != 1 || !strings.Contains(out, "the answer cannot be read") {
+			t.Errorf("%s: exit %d %s", body, code, out)
+		}
+	}
+	if _, out := gateMachineRun(t, tc, "--all-machines", "--json"); !strings.Contains(out, `"error": "the answer cannot be read"`) {
+		t.Error(out)
+	}
+	s.set(on(big), answer(http.StatusOK, `{"verdict":"go","cpu":null,"slots":{"limit":2,"used":null},"running":null,"waiting":null,"missing":{"settings":"failed"}}`))
+	if code, out := gateMachineRun(t, tc, "--machine", "Big"); code != 0 || !strings.Contains(out, "Commands  not known") || !strings.Contains(out, "the settings cannot be read: the defaults are used here") {
+		t.Errorf("exit %d %s", code, out)
 	}
 	// A machine that never ends its first measurement, and one that hangs up.
 	s.set(on(big), jsonAnswer(gateBoard{Verdict: gateUnknown, Measuring: true}))

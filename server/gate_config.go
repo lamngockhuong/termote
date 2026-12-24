@@ -399,6 +399,8 @@ type gateResolved struct {
 	// warnings name a file or a variable and a key; tightened lists what the
 	// project's file changed. Both are lines for stderr.
 	warnings, tightened []string
+	// userErr: the user's own file could not be read, and none of it counts.
+	userErr error
 }
 
 // gateConfigFile is the user's settings file.
@@ -415,7 +417,7 @@ func (c *cli) resolveGate(dir string, flags map[string]string) (gateResolved, er
 		r.warnings = append(r.warnings, fmt.Sprintf("%s%s: %v; ignored", where, key, err))
 	}
 	user, err := c.readUserGate()
-	if err != nil {
+	if r.userErr = err; err != nil {
 		warn(c.gateConfigFile(), "", err)
 	}
 	for _, key := range gateFileKeys(user) {

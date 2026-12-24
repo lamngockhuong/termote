@@ -307,7 +307,7 @@ func (w *gateWatch) board(ctx context.Context) gateBoard {
 		ok bool
 	}
 	// Side by side: a hanging home directory costs one wait.
-	settings := gateAsk(first, looks, "your settings", func() (gateConfig, error) { return w.settings(), nil })
+	settings := gateAsk(first, looks, "your settings", w.settings)
 	queue := gateAsk(first, looks, "queue", func() (gateQueue, error) { return w.dir.queue(now), nil })
 	r, ok := w.ask()
 	overdue := false

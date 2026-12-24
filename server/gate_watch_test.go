@@ -20,7 +20,7 @@ import (
 func testWatch(t *testing.T, d gateDir, kind string) *gateWatch {
 	t.Helper()
 	w := newGateWatch(d, kind, "1.2.3", testSampler(""))
-	w.settings = func() gateConfig { return defaultLimits(t) }
+	w.settings = func() (gateConfig, error) { return defaultLimits(t), nil }
 	w.volumes = func(context.Context, gateConfig) volumeLooks { return volumeLooks{} }
 	w.every, w.poll, w.leave = 5*time.Millisecond, 2*time.Millisecond, 200*time.Millisecond
 	w.agents = func() (bool, error) { return false, nil }
@@ -207,7 +207,7 @@ func TestGateWatchStopWaitsNoLonger(t *testing.T) {
 	d := testGateDir(t)
 	w := testWatch(t, d, watchStandalone)
 	stuck, inside := make(chan struct{}), make(chan struct{}, 1)
-	w.settings = func() gateConfig { inside <- struct{}{}; <-stuck; return gateConfig{} }
+	w.settings = func() (gateConfig, error) { inside <- struct{}{}; <-stuck; return gateConfig{}, nil }
 	stop := startGateWatch(t.Context(), w)
 	<-inside
 	began := time.Now()
@@ -408,7 +408,7 @@ func TestGateServerWatcherReadsTheSampler(t *testing.T) {
 		return systemStats{CPU: &cpuStats{Percent: 41}}, cpuTimes{}, sysErrors{sysMemory: errors.New("no")}
 	})
 	w := c.serverGateWatch(s)
-	if w.kind != watchServer || w.version != c.version || w.settings().Slots != 2 || len(w.volumes(t.Context(), gateConfig{}).there) == 0 {
+	if cfg, err := w.settings(); w.kind != watchServer || w.version != c.version || err != nil || cfg.Slots != 2 || len(w.volumes(t.Context(), gateConfig{}).there) == 0 {
 		t.Errorf("watcher = %+v", w)
 	}
 	first := w.sampler.sample(t.Context())

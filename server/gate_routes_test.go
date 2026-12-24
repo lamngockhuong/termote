@@ -263,7 +263,7 @@ func stuckLooks(names ...string) *gateLooks {
 func TestGateBoardNotKnown(t *testing.T) {
 	w := secretGate(t)
 	w.sampler.looks = stuckLooks("queue", "your settings")
-	w.settings = func() gateConfig { t.Error("asked again"); return gateConfig{} }
+	w.settings = func() (gateConfig, error) { t.Error("asked again"); return gateConfig{}, nil }
 	b := w.board(t.Context())
 	if b.Running != nil || b.Waiting != nil || b.Slots.Used != nil || len(b.Commands) != 0 || b.Slots.Limit != gateDefaults().Slots || b.Memory == nil {
 		t.Errorf("board = %+v", b)
@@ -290,13 +290,38 @@ func TestGateBoardNotKnown(t *testing.T) {
 	}
 }
 
+// Settings that cannot be read are told as that, in a fixed word: neither
+// where they are nor what is wrong with them.
+func TestGateBoardDamagedSettings(t *testing.T) {
+	h := newGateHome(t)
+	c, _, _ := h.cli()
+	w := c.watcher(watchServer, testWatch(t, testGateDir(t), watchServer).sampler)
+	w.volumes = func(context.Context, gateConfig) volumeLooks { return volumeLooks{} }
+	h.config(`{"slots": 3}`)
+	if b := w.board(t.Context()); b.Slots.Limit != 3 || b.Missing["settings"] != "" {
+		t.Errorf("good settings: %+v", b)
+	}
+	h.config(`{"slots": "` + gateSecret)
+	for _, r := range []role{roleFull, roleView} {
+		m, body := gateGet(t, gateHandler(w), r)
+		if m["missing"].(map[string]any)["settings"] != gateMissFailed || m["slots"].(map[string]any)["limit"] != float64(gateDefaults().Slots) {
+			t.Errorf("%s: %s", r, body)
+		}
+		for _, no := range []string{gateSecret, gateConfigName, filepath.Base(h.dir), "ignored"} {
+			if strings.Contains(body, no) {
+				t.Errorf("%s reads %q in %s", r, no, body)
+			}
+		}
+	}
+}
+
 // A disk that begins to hang takes nothing from what is read elsewhere.
 func TestGateBoardHangs(t *testing.T) {
 	w := secretGate(t)
 	w.sampler.looks = newGateLooks(gateLookMost)
 	hang := make(chan struct{})
 	defer close(hang)
-	w.settings = func() gateConfig { <-hang; return gateConfig{} }
+	w.settings = func() (gateConfig, error) { <-hang; return gateConfig{}, nil }
 	volumes := w.volumes
 	w.volumes = func(ctx context.Context, cfg gateConfig) volumeLooks {
 		if ctx.Err() != nil {
@@ -480,6 +505,18 @@ func TestGateRefusesMachine(t *testing.T) {
 	}
 	if err := refuseGateMachine([]string{"--label", "machine", "--", "deploy", "--machine", "x"}); err != nil {
 		t.Errorf("the command's own flag: %v", err)
+	}
+	// What follows a flag that takes a text is that text.
+	for _, args := range [][]string{{"--label", "--machine", "--", "make"}, {"-label", "--all-machines"}, {"--label=x", "--max-wait", "--machine"}, {"--max-pause", "--machine"},
+		{"--min-free", "--machine"}, {"--slots", "--machine"}, {"watch", "--interval", "--machine"}, {"watch", "--idle-exit", "--machine"}} {
+		if err := refuseGateMachine(args); err != nil {
+			t.Errorf("%v: %v", args, err)
+		}
+	}
+	for _, args := range [][]string{{"--label", "x", "--machine", "pi"}, {"--label=x", "--machine", "pi"}, {"--run-anyway", "--all-machines"}, {"--label", "--machine", "--machine"}} {
+		if refuseGateMachine(args) == nil {
+			t.Errorf("%v goes to this machine", args)
+		}
 	}
 	for _, args := range [][]string{{"--machine", ""}, {"--machine", "a", "--all-machines"}, {"--machine", "a", "--fresh"}, {"--all-machines", "--caches"}} {
 		if err := c.cmdGateStatus(args); err == nil || !strings.Contains(err.Error(), "only --json goes with either") {

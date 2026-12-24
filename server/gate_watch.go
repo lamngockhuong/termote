@@ -148,7 +148,7 @@ type gateWatch struct {
 	kind     string
 	version  string
 	sampler  gateSampler
-	settings func() gateConfig
+	settings func() (gateConfig, error)
 	volumes  func(context.Context, gateConfig) volumeLooks // of the user's settings
 	home     string                                        // for board: never told by its name
 	now      func() time.Time
@@ -193,9 +193,9 @@ func newGateWatch(dir gateDir, kind, version string, sampler gateSampler) *gateW
 // The project of no directory is asked.
 func (c *cli) watcher(kind string, sampler gateSampler) *gateWatch {
 	w := newGateWatch(c.gateDir(), kind, c.version, sampler.withIO())
-	w.settings = func() gateConfig {
+	w.settings = func() (gateConfig, error) {
 		set, _ := c.resolveGate("", nil)
-		return set.cfg
+		return set.cfg, set.userErr
 	}
 	w.home = c.home
 	w.volumes = func(ctx context.Context, cfg gateConfig) volumeLooks {
@@ -428,7 +428,7 @@ func (w *gateWatch) idle(ctx context.Context, now time.Time) bool {
 // publish shares a reading, and what follows from it.
 func (w *gateWatch) publish(ctx context.Context, r gateReading, gates []gateEntry, now time.Time) {
 	w.note("snapshot", w.dir.writeJSON(w.dir.snapshot(), gateSnapshot{V: gateSnapshotVersion, Version: w.version, Reading: r}))
-	cfg := w.settings()
+	cfg, _ := w.settings() // the defaults count where they cannot be read
 	vols := w.volumes(ctx, cfg)
 	machine := judgeGate(r, vols.there, cfg)
 	res := machine.forNext(slices.ContainsFunc(gates, gateEntry.hasCommand))

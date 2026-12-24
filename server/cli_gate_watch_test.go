@@ -295,7 +295,7 @@ func TestGateWatchInTerminal(t *testing.T) {
 	go func() { ended <- c.cmdGateWatch([]string{"--notify", "--caches", "--interval", "1s"}) }()
 	gateUntil(t, "it says so", func() bool { return strings.Contains(said.String(), "do not work") })
 	h.reading(gateReading{})
-	gateUntil(t, "the end is seen", func() bool { return strings.Contains(said.String(), "go: room") })
+	gateUntil(t, "the end is seen", func() bool { return strings.Contains(said.String(), "go: the machine is not busy") })
 	o, _, _ := h.gates().owner()
 	if err := h.gates().askToGo(o.ID); err != nil {
 		t.Fatal(err)
