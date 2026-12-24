@@ -21,6 +21,7 @@ vi.mock('../hooks/use-mux-api', async (orig) => ({
 
 import { OpenMachineContext } from '../contexts/open-machine-context'
 import {
+  PRReviewersUnsupported,
   type PRTrigger,
   type PRTriggerProposal,
   RequestError,
@@ -35,6 +36,10 @@ import {
 } from './pr-trigger-edit-sheet'
 
 const t = tFor('en')
+const seen = (authors: object[], reviewers: object[] = []) => ({
+  authors,
+  reviewers,
+})
 
 const GROUPS = [
   { id: 'w1', name: 'acme-api' },
@@ -52,6 +57,7 @@ const TRIGGER: PRTrigger = {
     { id: 101, login: 'alice' },
     { id: 102, login: 'bob' },
   ],
+  reviewers: [],
   base: 'main',
   drafts: true,
   rereview: true,
@@ -101,9 +107,9 @@ beforeEach(() => {
   api.base.mockReset()
   api.base.mockResolvedValue('trunk')
   api.accounts.mockReset()
-  api.accounts.mockResolvedValue([
-    { id: 101, login: 'alice', host: 'github.com' },
-  ])
+  api.accounts.mockResolvedValue(
+    seen([{ id: 101, login: 'alice', host: 'github.com' }]),
+  )
   api.matches.mockReset()
 })
 
@@ -177,6 +183,7 @@ describe('PRTriggerEditSheet', () => {
         title: 'Team reviews',
         workspace: 'w2',
         authors: ['alice', 'bob'],
+        reviewers: [],
         base: 'trunk',
         drafts: true,
         rereview: true,
@@ -753,6 +760,7 @@ const PROPOSAL: PRTriggerProposal = {
   workspace: 'w1',
   repoLabel: 'api',
   authors: ['alice'],
+  reviewers: [],
   base: 'develop',
   drafts: true,
   rereview: false,
@@ -808,6 +816,7 @@ describe('PRTriggerEditSheet with an agent’s proposal', () => {
       workspace: 'w1',
       trigger: undefined,
       logins: ['alice'],
+      reviewers: [],
     })
     // Not before the accounts are seen
     expect(save()).toBeDisabled()
@@ -815,7 +824,7 @@ describe('PRTriggerEditSheet with an agent’s proposal', () => {
     fireEvent.submit(save()!.closest('form')!)
     expect(api.save).not.toHaveBeenCalled()
     await act(async () =>
-      land([{ id: 101, login: 'alice', bot: true, host: 'github.com' }]),
+      land(seen([{ id: 101, login: 'alice', bot: true, host: 'github.com' }])),
     )
     expect(account('alice', 101)).toHaveTextContent('bot')
     expect(check()).toBeNull()
@@ -826,6 +835,7 @@ describe('PRTriggerEditSheet with an agent’s proposal', () => {
         title: 'Mine',
         workspace: 'w1',
         authors: ['alice'],
+        reviewers: [],
         base: 'develop',
         drafts: true,
         rereview: false,
@@ -852,10 +862,12 @@ describe('PRTriggerEditSheet with an agent’s proposal', () => {
     // Left as it was: nothing to read
     fireEvent.blur(field('Authors'))
     expect(api.accounts).toHaveBeenCalledTimes(1)
-    api.accounts.mockResolvedValue([
-      { id: 101, login: 'alice' },
-      { id: 0, login: 'ghost' },
-    ])
+    api.accounts.mockResolvedValue(
+      seen([
+        { id: 101, login: 'alice' },
+        { id: 0, login: 'ghost' },
+      ]),
+    )
     type('Authors', 'alice ghost')
     expect(save()).toBeDisabled()
     expect(account('alice', 101)).toBeNull()
@@ -903,7 +915,7 @@ describe('PRTriggerEditSheet with an agent’s proposal', () => {
   it('shows the accounts again when one changed before the save', async () => {
     await open()
     api.save.mockRejectedValue(new RequestError(409, 'pr_author_changed', 'x'))
-    api.accounts.mockResolvedValue([{ id: 555, login: 'alice' }])
+    api.accounts.mockResolvedValue(seen([{ id: 555, login: 'alice' }]))
     await act(async () => fireEvent.click(save()!))
     expect(screen.getByRole('alert')).toHaveTextContent(
       t('errors.pr_author_changed'),
@@ -1012,6 +1024,7 @@ describe('PRTriggerEditSheet with an agent’s proposal', () => {
       workspace: 'w3',
       trigger: 'r1',
       logins: ['alice', 'bob'],
+      reviewers: [],
       base: 'main',
       drafts: true,
     })
@@ -1019,5 +1032,127 @@ describe('PRTriggerEditSheet with an agent’s proposal', () => {
     expect(
       screen.getByText(t('jobs.prTriggers.matches.noteSaved')),
     ).toBeInTheDocument()
+  })
+})
+
+describe('PRTriggerEditSheet reviewers', () => {
+  const REVIEWERS = 'Reviewers (optional)'
+  const CAROL = { id: 201, login: 'carol', host: 'github.com' }
+  const ALICE = { id: 101, login: 'alice', host: 'github.com' }
+  const first = () =>
+    screen.queryByText(t('jobs.prTriggers.form.reviewersFirst'))
+  const reviewerList = () =>
+    screen.queryByRole('list', {
+      name: t('jobs.prTriggers.form.reviewerAccounts'),
+    })
+
+  it('are saved only as the accounts shown, whatever the last list said', async () => {
+    api.save.mockResolvedValue(TRIGGER)
+    api.accounts.mockResolvedValue(seen([ALICE], [CAROL]))
+    show()
+    expect(
+      screen.getByText(t('jobs.prTriggers.form.approves')),
+    ).toBeInTheDocument()
+    expect(first()).toBeNull()
+    type('Authors', 'alice')
+    type(REVIEWERS, '@carol')
+    expect(
+      screen.getByText(t('jobs.prTriggers.form.approvesReviewers')),
+    ).toBeInTheDocument()
+    expect(first()).toBeInTheDocument()
+    expect(save()).toBeDisabled()
+    // No workspace yet: nothing to read them on
+    fireEvent.blur(field(REVIEWERS))
+    expect(api.accounts).not.toHaveBeenCalled()
+    await act(async () =>
+      fireEvent.change(field('Workspace'), { target: { value: 'w1' } }),
+    )
+    expect(api.accounts).toHaveBeenCalledWith({
+      workspace: 'w1',
+      trigger: undefined,
+      logins: ['alice'],
+      reviewers: ['carol'],
+    })
+    expect(reviewerList()).toHaveTextContent('@carol is account 201')
+    expect(first()).toBeNull()
+    await act(async () => fireEvent.click(save()!))
+    expect(api.save.mock.calls[0][0]).toMatchObject({
+      reviewers: ['carol'],
+      accounts: [
+        { login: 'alice', id: 101, host: 'github.com' },
+        { login: 'carol', id: 201, host: 'github.com' },
+      ],
+    })
+  })
+
+  it('block the save while one has no account, or an older Termote answers', async () => {
+    api.accounts.mockResolvedValue(seen([ALICE], [{ id: 0, login: 'ghost' }]))
+    show()
+    fireEvent.change(field('Workspace'), { target: { value: 'w1' } })
+    await act(async () => {})
+    type('Authors', 'alice')
+    type(REVIEWERS, 'ghost')
+    await act(async () => fireEvent.blur(field(REVIEWERS)))
+    expect(reviewerList()).toHaveTextContent('@ghost: no such GitHub account')
+    expect(save()).toBeDisabled()
+    api.accounts.mockRejectedValue(new PRReviewersUnsupported())
+    type(REVIEWERS, 'carol')
+    await act(async () => fireEvent.blur(field(REVIEWERS)))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      t('jobs.prTriggers.form.reviewersTooOld'),
+    )
+    expect(save()).toBeDisabled()
+    // Without them the trigger is saved as before
+    type(REVIEWERS, '')
+    expect(save()).toBeEnabled()
+  })
+
+  it('are at most 50', () => {
+    show()
+    type(REVIEWERS, Array.from({ length: 51 }, (_, i) => `u${i}`).join(' '))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      t('jobs.prTriggers.form.reviewersInvalid'),
+    )
+    expect(field(REVIEWERS)).toHaveAttribute('aria-invalid', 'true')
+    expect(save()).toBeDisabled()
+  })
+
+  it('of a saved trigger are known, kept by a change, and matched', async () => {
+    api.save.mockResolvedValue(TRIGGER)
+    api.matches.mockResolvedValue({ prs: [], more: false })
+    show({ trigger: { ...TRIGGER, reviewers: [CAROL] }, looks: true })
+    expect(field(REVIEWERS)).toHaveValue('carol')
+    expect(reviewerList()).toHaveTextContent('@carol is account 201')
+    expect(api.accounts).not.toHaveBeenCalled()
+    await act(async () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: t('jobs.prTriggers.matches.show') }),
+      ),
+    )
+    expect(api.matches).toHaveBeenCalledWith(
+      expect.objectContaining({ reviewers: ['carol'] }),
+    )
+    await act(async () => fireEvent.click(save()!))
+    expect(api.save.mock.calls[0][0]).toMatchObject({ reviewers: ['carol'] })
+    expect(api.save.mock.calls[0][0].accounts).toHaveLength(3)
+  })
+
+  it('are named when the trigger changed meanwhile', async () => {
+    api.byId.mockReturnValue({ ...TRIGGER, reviewers: [CAROL], updated: 'u2' })
+    api.save.mockRejectedValue(new RequestError(409, 'pr_trigger_changed', 'x'))
+    show({ trigger: TRIGGER })
+    await act(async () => fireEvent.click(save()!))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '@alice, @bob · Reviewers: @carol · off',
+    )
+  })
+
+  it('of a proposal fill in the form', async () => {
+    api.accounts.mockResolvedValue(seen([ALICE], [CAROL]))
+    show({ proposal: { ...PROPOSAL, reviewers: ['carol'] }, looks: true })
+    await act(async () => {})
+    expect(field(REVIEWERS)).toHaveValue('carol')
+    expect(reviewerList()).toBeInTheDocument()
+    expect(save()).toBeEnabled()
   })
 })

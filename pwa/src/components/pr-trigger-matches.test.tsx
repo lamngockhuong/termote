@@ -15,6 +15,7 @@ const t = tFor('en')
 const CONDITION = {
   workspace: 'w1',
   logins: ['alice'],
+  reviewers: [],
   base: 'main',
   drafts: false,
 }

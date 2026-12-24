@@ -31,8 +31,9 @@ import (
 // Only a signed-in browser (canGrant) creates, changes or
 // approves a trigger, and saving one is its approval. Its authors are kept
 // by GitHub's numeric id, resolved from the login when saved: a login
-// someone else takes later never matches. Its run never takes bypass, nor
-// OpenCode's auto. A pull request's state (prs) lives with the trigger, not
+// someone else takes later never matches. So are its reviewers, when it names
+// some: a pull request then makes its first round only while one of them is
+// asked to review it. Its run never takes bypass, nor OpenCode's auto. A pull request's state (prs) lives with the trigger, not
 // on its jobs, so rounds count even once a job is removed.
 
 const (
@@ -40,12 +41,17 @@ const (
 	prEventRule     = "pr-event-v1"
 	maxPRTriggers   = 20
 	maxPRAuthors    = 50
+	maxPRReviewers  = 50
 	prQuietDefault  = 10
 	prQuietMost     = 24 * 60
 	prRoundsDefault = 5
 	prRoundsMost    = 20
 	// schedulesTriggersFormat is the format of a file holding a trigger.
 	schedulesTriggersFormat = 2
+	// schedulesReviewersFormat is the format of a file holding a trigger
+	// with reviewers: a Termote from before them would read the trigger
+	// without its condition, so it only reads the file and makes no job.
+	schedulesReviewersFormat = 3
 )
 
 // Events a round is made for.
@@ -79,6 +85,9 @@ type prTrigger struct {
 	// GHRepo: the GitHub repository (host/owner/name) the last poll read.
 	GHRepo  string     `json:"ghRepo,omitempty"`
 	Authors []prAuthor `json:"authors"`
+	// Reviewers: when there are some, a pull request makes its first round
+	// only while one of them is asked to review it (never a team they are in).
+	Reviewers []prAuthor `json:"reviewers,omitempty"`
 	// Base: the branch a pull request must go into to make a job, and the
 	// one a worktree of the run is made from.
 	Base string `json:"base"`
@@ -104,8 +113,8 @@ type prTrigger struct {
 	Updated  time.Time `json:"updated"`
 }
 
-// prAuthor is an author the trigger takes: GitHub's numeric id, which is
-// matched, and the login it had when added, which is shown.
+// prAuthor is an author the trigger takes, or a reviewer it waits for:
+// GitHub's numeric id, which is matched, and the login it had when added, which is shown.
 type prAuthor struct {
 	ID    int64  `json:"id"`
 	Login string `json:"login"`
@@ -143,6 +152,12 @@ type prTriggerPR struct {
 	// Draft: the latest read showed the pull request as a draft. A trigger
 	// that leaves drafts out starts none of its rounds then.
 	Draft bool `json:"draft,omitempty"`
+	// Reviewers: everyone asked to review the pull request, at its first
+	// round or since, named by the trigger or not (it may be given reviewers
+	// later). Kept, as GitHub takes one out of the list once their review is
+	// in: further rounds ask for no more, while a trigger that names none of
+	// them leaves the pull request out.
+	Reviewers []int64 `json:"reviewers,omitempty"`
 }
 
 // seenBase is the base the latest read showed the pull request into.
@@ -157,11 +172,12 @@ func (t prTrigger) clone() prTrigger {
 	if r := t.Run.clone(); r != nil {
 		t.Run = *r
 	}
-	t.Authors = slices.Clone(t.Authors)
+	t.Authors, t.Reviewers = slices.Clone(t.Authors), slices.Clone(t.Reviewers)
 	if t.PRs != nil {
 		prs := make(map[int]*prTriggerPR, len(t.PRs))
 		for n, p := range t.PRs {
 			c := *p
+			c.Reviewers = slices.Clone(p.Reviewers)
 			prs[n] = &c
 		}
 		t.PRs = prs
@@ -178,11 +194,16 @@ func (t prTrigger) template() runTemplate {
 // samePRTrigger: a and b hold the same content, whatever their id, times and
 // pull requests.
 func samePRTrigger(a, b prTrigger) bool {
-	byID := func(x, y prAuthor) int { return cmp.Compare(x.ID, y.ID) }
 	return templateDigest(a.template()) == templateDigest(b.template()) && a.Base == b.Base && a.Drafts == b.Drafts &&
 		a.Rereview == b.Rereview && a.QuietMinutes == b.QuietMinutes && a.MaxRounds == b.MaxRounds && a.Enabled == b.Enabled &&
-		slices.EqualFunc(slices.SortedFunc(slices.Values(a.Authors), byID), slices.SortedFunc(slices.Values(b.Authors), byID),
-			func(x, y prAuthor) bool { return x.ID == y.ID && strings.EqualFold(x.Host, y.Host) })
+		sameAccounts(a.Authors, b.Authors) && sameAccounts(a.Reviewers, b.Reviewers)
+}
+
+// sameAccounts: a and b name the same accounts, in any order.
+func sameAccounts(a, b []prAuthor) bool {
+	byID := func(x, y prAuthor) int { return cmp.Compare(x.ID, y.ID) }
+	return slices.EqualFunc(slices.SortedFunc(slices.Values(a), byID), slices.SortedFunc(slices.Values(b), byID),
+		func(x, y prAuthor) bool { return x.ID == y.ID && strings.EqualFold(x.Host, y.Host) })
 }
 
 // approved: t is of the kind this Termote makes and its approval holds for
@@ -193,7 +214,24 @@ func (t prTrigger) approved() bool {
 
 // takes: id is one of t's authors.
 func (t prTrigger) takes(host string, id int64) bool {
-	return id > 0 && host != "" && slices.ContainsFunc(t.Authors, func(a prAuthor) bool { return a.ID == id && strings.EqualFold(a.Host, host) })
+	return namesAccount(t.Authors, host, id)
+}
+
+// namesAccount: account id of host is one of list.
+func namesAccount(list []prAuthor, host string, id int64) bool {
+	return id > 0 && host != "" && slices.ContainsFunc(list, func(a prAuthor) bool { return a.ID == id && strings.EqualFold(a.Host, host) })
+}
+
+// asksReview: t names no reviewer, or one of ids, accounts of host, is among
+// them.
+func (t prTrigger) asksReview(host string, ids []int64) bool {
+	return len(t.Reviewers) == 0 || slices.ContainsFunc(ids, func(id int64) bool { return namesAccount(t.Reviewers, host, id) })
+}
+
+// unreadReviewers: t names reviewers, and its pull requests were not read
+// since it was saved: who is asked to review them now is not known yet.
+func (t prTrigger) unreadReviewers() bool {
+	return len(t.Reviewers) > 0 && (t.Error != "" || t.LastPoll.Before(t.Updated))
 }
 
 // ghHostOf is the host of a repository as GHRepo names it.
@@ -211,6 +249,9 @@ type prTriggerTemplates struct {
 	// draftOK reads a pull request turned back to a draft as ready: what
 	// prRoundHeld asks, the rest of the approval unchanged.
 	draftOK bool
+	// reviewersOK takes a pull request whoever was asked to review it: what
+	// prRoundHeld asks too.
+	reviewersOK bool
 }
 
 func (p prTriggerTemplates) runTemplate(id string) (runTemplate, bool) {
@@ -224,7 +265,9 @@ func (p prTriggerTemplates) runTemplate(id string) (runTemplate, bool) {
 // runParamsOK: the trigger is on, the pull request still open with this
 // job its latest round and not ready again at another head (Stale), not a
 // draft as last read unless the trigger takes drafts, into the trigger's base when made and as last read, its values
-// ones the variables take, and its author still one the trigger takes.
+// ones the variables take, its author still one the trigger takes and, when
+// the trigger names reviewers, one of them asked to review it at its first
+// round or since.
 func (p prTriggerTemplates) runParamsOK(id string, rp runParams) bool {
 	t, ok := p.s.trigger(id)
 	if !ok || !t.Enabled {
@@ -233,7 +276,7 @@ func (p prTriggerTemplates) runParamsOK(id string, rp runParams) bool {
 	st := t.PRs[rp.PR]
 	return st != nil && st.Job == rp.Job && !st.Stale && (t.Drafts || !st.Draft || p.draftOK) && rp.Base == t.Base &&
 		st.seenBase() == t.Base && prRunValuesOK(rp) &&
-		t.takes(ghHostOf(rp.GHRepo), rp.Author)
+		t.takes(ghHostOf(rp.GHRepo), rp.Author) && (p.reviewersOK || t.asksReview(ghHostOf(rp.GHRepo), st.Reviewers))
 }
 
 // triggers is every trigger, oldest first; errSchedulesUnreadable when the
@@ -286,12 +329,15 @@ func (s *scheduleStore) updateTrigger(id, updated string, stamp bool, op func(*p
 }
 
 // prTriggerInput is what a client gives for a trigger. Repo is never one
-// of them: the server reads it from the workspace; authors are logins,
-// resolved to ids by the server.
+// of them: the server reads it from the workspace; authors and reviewers
+// are logins, resolved to ids by the server. Reviewers left out (nil) are a
+// client's that does not know them, never "none" (an empty list): a change
+// keeps the trigger's own then.
 type prTriggerInput struct {
 	Title        string          `json:"title"`
 	Workspace    string          `json:"workspace"`
 	Authors      []string        `json:"authors"`
+	Reviewers    []string        `json:"reviewers,omitempty"`
 	Base         string          `json:"base"`
 	Drafts       bool            `json:"drafts"`
 	Rereview     *bool           `json:"rereview"`
@@ -308,6 +354,7 @@ type checkedPRTrigger struct {
 	title, prompt   string
 	base            string
 	logins          []string
+	reviewers       []string
 	drafts          bool
 	rereview        bool
 	quiet, rounds   int
@@ -376,6 +423,9 @@ func checkPRTriggerInput(in prTriggerInput) (checkedPRTrigger, error) {
 	if c.logins, err = prLogins(in.Authors); err != nil {
 		return c, err
 	}
+	if c.reviewers, err = prReviewerLogins(in.Reviewers); err != nil {
+		return c, err
+	}
 	c.quiet, c.rounds = in.QuietMinutes, in.MaxRounds
 	if c.quiet == 0 {
 		c.quiet = prQuietDefault
@@ -392,17 +442,30 @@ func checkPRTriggerInput(in prTriggerInput) (checkedPRTrigger, error) {
 	return c, nil
 }
 
-// prLogins checks a trigger's authors as given: GitHub logins, an "@"
-// before one dropped, each once whatever its case.
+// prLogins checks a trigger's authors as given.
 func prLogins(authors []string) ([]string, error) {
 	if len(authors) == 0 || len(authors) > maxPRAuthors {
 		return nil, invalidPRTrigger(fmt.Sprintf("a trigger names 1 to %d authors", maxPRAuthors))
 	}
+	return uniqueLogins(authors, "an author is a GitHub login")
+}
+
+// prReviewerLogins checks a trigger's reviewers as given: none is fine.
+func prReviewerLogins(reviewers []string) ([]string, error) {
+	if len(reviewers) > maxPRReviewers {
+		return nil, invalidPRTrigger(fmt.Sprintf("a trigger names up to %d reviewers", maxPRReviewers))
+	}
+	return uniqueLogins(reviewers, "a reviewer is a GitHub login, never a team")
+}
+
+// uniqueLogins is list as GitHub logins, an "@" before one dropped, each once
+// whatever its case; wrong says what one that is none should be.
+func uniqueLogins(list []string, wrong string) ([]string, error) {
 	var out []string
-	for _, l := range authors {
+	for _, l := range list {
 		l = strings.TrimPrefix(strings.TrimSpace(l), "@")
 		if !ghLoginRe.MatchString(l) {
-			return nil, invalidPRTrigger("an author is a GitHub login")
+			return nil, invalidPRTrigger(wrong)
 		}
 		if !slices.ContainsFunc(out, func(o string) bool { return strings.EqualFold(o, l) }) {
 			out = append(out, l)

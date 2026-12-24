@@ -244,7 +244,7 @@ Part of the [security invariants](README.md): other Termote servers reached over
   `jobs/{id}`, `jobs/{id}/ci`, `jobs/{id}/event`, `jobs/{id}/finish`, `jobs/{id}/finish/env` and
   `jobs/{id}/grants*`, and `jobs/runs/approve` (the machine decides each by origin on the bridge, Machine bridge), `schedules`,
   `schedules/{id}`, `schedules/{id}/missed`, `schedule-preview`, `schedule-proposals`,
-  `schedule-proposals/{id}`, `pr-triggers` and `pr-triggers/{id}` (`legacy` and `default-base` among them),
+  `schedule-proposals/{id}`, `pr-triggers`, `pr-triggers/{id}` (`legacy` and `default-base` among them) and `pr-triggers/{id}/reviewers`,
   `pr-trigger-proposals`, `pr-trigger-proposals/{id}`, `pr-trigger-authors` and `pr-trigger-matches` (decided
   there too, `TestMachineSchedulesFromSignedInBrowser`, `TestMachineSchedulesRefusals`; the audit's
   `machine-request` leaves the id out, `machineAuditPath`), of

@@ -197,6 +197,8 @@ describe('router', () => {
     for (const [method, path] of [
       ['GET', '/pr-triggers'],
       ['POST', '/pr-triggers'],
+      ['POST', '/pr-triggers/r1'],
+      ['POST', '/pr-triggers/r1/reviewers'],
       ['PUT', '/pr-triggers/r1'],
       ['DELETE', '/pr-triggers/r1?updated=u1'],
       ['GET', '/pr-triggers/default-base?workspace=w1'],

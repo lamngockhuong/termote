@@ -50,15 +50,20 @@ func (c *cli) scheduleCall(port int, method, path string, body any, timeout time
 	if err != nil {
 		return r, err
 	}
+	return r, c.scheduleRefusal(r)
+}
+
+// scheduleRefusal is nil when r is an answer, else why the server refused.
+func (c *cli) scheduleRefusal(r agentsReply) error {
 	if code := r.failure().Code; c.machine.id != "" &&
 		(r.status == http.StatusForbidden && code == errMachineForbidden.code || r.status == http.StatusNotFound && code == "") {
-		return r, fmt.Errorf("machine %s runs an older Termote, which takes this only from its own pages; update it: termote machine update %s",
+		return fmt.Errorf("machine %s runs an older Termote, which takes this only from its own pages; update it: termote machine update %s",
 			plainText(c.machine.label), c.machine.ref)
 	}
 	if r.status != http.StatusOK {
-		return r, agentsRefusal(r)
+		return agentsRefusal(r)
 	}
-	return r, nil
+	return nil
 }
 
 func (c *cli) agentsScheduleList(args []string) error {

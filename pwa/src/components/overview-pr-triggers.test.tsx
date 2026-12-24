@@ -63,6 +63,7 @@ const trigger = (over: Partial<PRTrigger> = {}): PRTrigger => ({
     { id: 101, login: 'alice' },
     { id: 102, login: 'dependabot', bot: true },
   ],
+  reviewers: [],
   base: 'main',
   drafts: false,
   rereview: true,
@@ -165,6 +166,7 @@ describe('OverviewPRTriggers', () => {
     const row = item('Team reviews')
     expect(row).toHaveTextContent('acme-api · github.com/acme/api')
     expect(row).toHaveTextContent('Authors: @alice, @dependabot')
+    expect(row).not.toHaveTextContent('Reviewers:')
     expect(row).toHaveTextContent(
       'Into release/2 · Codex, mode read-only · review',
     )
@@ -438,6 +440,22 @@ describe('OverviewPRTriggers', () => {
   })
 })
 
+describe('OverviewPRTriggers reviewers', () => {
+  it('names those a trigger waits for', () => {
+    show({
+      triggers: [
+        trigger({
+          reviewers: [
+            { id: 201, login: 'carol' },
+            { id: 202, login: 'dan' },
+          ],
+        }),
+      ],
+    })
+    expect(item('Team reviews')).toHaveTextContent('Reviewers: @carol, @dan')
+  })
+})
+
 describe('OverviewPRTriggers drafts', () => {
   const proposal = (over: Partial<PRTriggerProposal> = {}) =>
     ({
@@ -446,6 +464,7 @@ describe('OverviewPRTriggers drafts', () => {
       workspace: 'w1',
       repoLabel: 'acme-api',
       authors: ['alice', 'bob'],
+      reviewers: [],
       base: 'main',
       drafts: false,
       rereview: true,
@@ -514,6 +533,13 @@ describe('OverviewPRTriggers drafts', () => {
       proposal: { id: 'p1' },
       looks: true,
     })
+  })
+
+  it('name their reviewers', () => {
+    show({ proposals: [proposal({ reviewers: ['carol', 'dan'] })] })
+    expect(item('Proposed reviews')).toHaveTextContent(
+      'Authors: @alice, @bob · Reviewers: @carol, @dan · Into main',
+    )
   })
 
   it('name the machine open, and never a workspace hidden here', () => {

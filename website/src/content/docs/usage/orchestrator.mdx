@@ -356,12 +356,22 @@ ready again, and if new commits were pushed meanwhile, that job ends and the new
 over, at most 5 rounds (you can turn these further rounds off, and change both numbers). Saving approves the
 trigger, so only the same browsers as for a schedule can.
 
+Name **reviewers** as well, and a pull request gets its first job only while it asks at least one of them to
+review: the trigger then answers "review what is asked of me" rather than every pull request of the team. Someone
+asked after the pull request was opened counts too, while it is among the repository's 100 newest open ones. Only people asked directly count, not teams. Later rounds do not
+check it again, because GitHub drops a reviewer from the request once their review is in. A trigger with reviewers is
+saved only once the form has shown the account of every login. When you change the reviewers of a trigger already
+running, a pull request that never asked one of the new ones gets no further round.
+
 An agent only proposes one, which waits at the top of the section as a **draft trigger**:
 
 ```bash
 termote agents trigger list
 termote agents trigger propose '{"title":"Review","workspace":"<id>","authors":["octocat"],"base":"main","prompt":"Review pull request {pr} ({url})","run":{"kind":"claude","mode":"default","branch":"review"}}'
 ```
+
+Add `"reviewers":["hubot"]` to propose reviewers. On a machine whose Termote is too old to know them, the proposal is
+refused rather than kept without them.
 
 It is refused at once when a field, a variable of the prompt, the workspace or the base branch is wrong.
 **Review** opens it in the form, filled in, for you to change and save; **Dismiss** removes it. The form shows
@@ -370,8 +380,8 @@ you save, you are asked to look again. A draft runs nothing, at most 10 wait, an
 
 **See matching pull requests**, on a draft and in the form, reads GitHub once and lists the open pull requests
 that meet the conditions. It is there to check them: it adds no job, and a new trigger only takes pull requests
-opened after you save it. Changing one you already have is different: with an author added, or drafts turned on, it
-also takes their pull requests opened since the trigger was made or last turned on.
+opened after you save it. Changing one you already have is different: with an author added, the reviewers changed, or drafts turned on, it
+also takes the pull requests that now match, opened since the trigger was made or last turned on.
 
 The prompt can name the pull request with variables, filled in for each job: `{pr}` (its number), `{head}`
 and `{head7}` (its head commit, whole or its first 7 characters), `{repo}` (`owner/name`), `{base}`,

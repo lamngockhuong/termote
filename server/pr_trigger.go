@@ -19,7 +19,9 @@ import (
 // lock, then adds the jobs to the ledger after it (the lock order of
 // schedule_store.go). Only a pull request into the trigger's base, by an
 // author it takes (GitHub's numeric id), not a draft unless it takes drafts,
-// whose values the prompt's variables take (prRunValuesOK), is an event:
+// asked of one of its reviewers when it names some (at its first round or
+// since: GitHub forgets one whose review is in), whose values the prompt's
+// variables take (prRunValuesOK), is an event:
 //
 //   - one opened after the trigger was made makes round 1 (event opened);
 //   - one whose head moved since its last round makes another round (event
@@ -220,7 +222,7 @@ func (a *agentAPI) endStalePRRounds(list []prTrigger) {
 	for _, j := range jobs {
 		id, ok := strings.CutPrefix(j.CreatedBy, prTriggerSource+":")
 		if !ok || !prRoundUnstarted(j) || !slices.ContainsFunc(list, func(t prTrigger) bool { return t.ID == id }) ||
-			derivedApproved(a.runSources, j) || a.prRoundHeld(list, id, j) {
+			derivedApproved(a.runSources, j) || a.prRoundHeld(id, j) {
 			continue
 		}
 		a.endUnstartedJob(j.ID, "the trigger changed, or the pull request closed, before the job started", prStaleCode)
@@ -230,15 +232,17 @@ func (a *agentAPI) endStalePRRounds(list []prTrigger) {
 // prRoundHeld: job j waits on a pull request turned back to a draft, which
 // its trigger leaves out, and would be approved were the pull request
 // ready (the trigger on and unchanged, the base, the author): kept, it is
-// approved again and starts once the pull request is ready.
-func (a *agentAPI) prRoundHeld(list []prTrigger, id string, j job) bool {
-	i := slices.IndexFunc(list, func(t prTrigger) bool { return t.ID == id })
-	if i < 0 || j.Run == nil || j.Run.ApprovedFrom == nil {
+// approved again and starts once the pull request is ready. So does one whose
+// trigger was given other reviewers, until its pull requests are read again:
+// the read tells whether one of those is asked. The trigger is read as it is
+// now: the user may have saved it since the round began.
+func (a *agentAPI) prRoundHeld(id string, j job) bool {
+	t, ok := a.schedules.trigger(id)
+	if !ok || j.Run == nil || j.Run.ApprovedFrom == nil {
 		return false
 	}
-	t := list[i]
 	st := t.PRs[j.Run.ApprovedFrom.Params.PR]
-	if st == nil || st.Job != j.ID || !st.Draft || t.Drafts {
+	if st == nil || st.Job != j.ID {
 		return false
 	}
 	src, ok := a.runSources[prTriggerSource].(prTriggerTemplates)
@@ -246,7 +250,7 @@ func (a *agentAPI) prRoundHeld(list []prTrigger, id string, j job) bool {
 		return false
 	}
 	held := maps.Clone(a.runSources)
-	held[prTriggerSource] = prTriggerTemplates{s: src.s, draftOK: true}
+	held[prTriggerSource] = prTriggerTemplates{s: src.s, draftOK: true, reviewersOK: t.unreadReviewers()}
 	return derivedApproved(held, j)
 }
 
@@ -488,8 +492,16 @@ func decidePRRounds(t *prTrigger, prs []ghRepoPR, round func(string) prRoundStat
 		if pr.Number < 1 {
 			continue
 		}
-		takes := t.takesPR(host, pr)
 		st := t.PRs[pr.Number]
+		reviewers := everAsked(nil, pr.ReviewerIDs)
+		if st != nil {
+			// Once asked is enough: a reviewer whose review is in is no
+			// longer on GitHub's list.
+			st.Reviewers = everAsked(st.Reviewers, pr.ReviewerIDs)
+			reviewers = st.Reviewers
+		}
+		asked := t.asksReview(host, reviewers)
+		takes := t.takesPR(host, pr) && asked
 		if st != nil {
 			switch {
 			case st.Stale:
@@ -502,6 +514,10 @@ func decidePRRounds(t *prTrigger, prs []ghRepoPR, round func(string) prRoundStat
 				// Ready again at another head than its waiting job's: that
 				// job no longer starts (runParamsOK), and once it has
 				// ended the head makes the next round.
+				st.Stale = true
+			case !asked && (!st.Made || round(st.Job) == prRoundWaiting):
+				// The trigger was given other reviewers, none asked yet: its
+				// job never starts, and once one is asked a new one is made.
 				st.Stale = true
 			}
 			st.Draft, st.SeenBase = pr.Draft, pr.Base
@@ -540,7 +556,7 @@ func decidePRRounds(t *prTrigger, prs []ghRepoPR, round func(string) prRoundStat
 			next = prTriggerPR{Event: prEventHead, Round: st.Round + 1, SeenHead: pr.HeadSHA, SeenAt: st.SeenAt}
 		}
 		next.Head, next.Base, next.Author, next.Login, next.At, next.Draft = pr.HeadSHA, pr.Base, pr.UserID, pr.Login, now, pr.Draft
-		next.SeenBase = pr.Base
+		next.SeenBase, next.Reviewers = pr.Base, reviewers
 		next.Job = newTemplateID()
 		switch {
 		case pr.Base != t.Base:
@@ -557,6 +573,20 @@ func decidePRRounds(t *prTrigger, prs []ghRepoPR, round func(string) prRoundStat
 		}
 		t.PRs[pr.Number] = &next
 	}
+}
+
+// prAskedMost reviewers of one pull request at most are kept.
+const prAskedMost = 200
+
+// everAsked is asked, the people asked to review a pull request so far, and
+// those of now not in it.
+func everAsked(asked, now []int64) []int64 {
+	for _, id := range now {
+		if id > 0 && len(asked) < prAskedMost && !slices.Contains(asked, id) {
+			asked = append(asked, id)
+		}
+	}
+	return asked
 }
 
 // prRunParams are the parameters of pull request n's latest round of t.

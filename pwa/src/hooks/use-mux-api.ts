@@ -5472,7 +5472,7 @@ export async function dismissScheduleProposal(id: string): Promise<void> {
 // whether that runs the workspace's setup
 export type PRTriggerRun = ScheduleRun
 
-// An author a trigger takes: GitHub's numeric id, which is matched, and the
+// An author a trigger takes, or a reviewer it waits for: GitHub's numeric id, which is matched, and the
 // login it had when added, which is shown
 export interface PRTriggerAuthor {
   id: number
@@ -5510,6 +5510,9 @@ export interface PRTrigger {
   // The GitHub repository (host/owner/name) the last read was of
   ghRepo?: string
   authors: PRTriggerAuthor[]
+  // When there are some, a pull request makes its first job only while one
+  // of them is asked to review it (never through a team)
+  reviewers: PRTriggerAuthor[]
   // The branch the pull requests it takes go into; each job's worktree is
   // made from it
   base: string
@@ -5553,8 +5556,8 @@ export interface PRTriggerList {
 }
 
 // A trigger an agent proposed (termote agents trigger propose), as the form
-// takes it: nothing of it runs until the user saves it. Its authors are the
-// logins the agent wrote, no account read yet.
+// takes it: nothing of it runs until the user saves it. Its authors and
+// reviewers are the logins the agent wrote, no account read yet.
 export interface PRTriggerProposal {
   id: string
   title: string
@@ -5562,6 +5565,7 @@ export interface PRTriggerProposal {
   workspace: string
   repoLabel: string
   authors: string[]
+  reviewers: string[]
   base: string
   drafts: boolean
   rereview: boolean
@@ -5578,11 +5582,27 @@ export interface PRTriggerProposal {
 }
 
 // What the form asks about: the workspace picked, else the repository the
-// trigger holds, and the logins typed
+// trigger holds, and the logins typed, the authors' and the reviewers'
 export interface PRTriggerLook {
   workspace: string
   trigger?: string
   logins: string[]
+  reviewers: string[]
+}
+
+// The accounts a look's logins name
+export interface PRTriggerLookAccounts {
+  authors: PRTriggerAuthor[]
+  reviewers: PRTriggerAuthor[]
+}
+
+// The Termote asked is older than a trigger's reviewers: it would leave the
+// condition out, so nothing was saved, and what it read does not count
+export class PRReviewersUnsupported extends RequestError {
+  constructor() {
+    super(404, '', 'no reviewers')
+    this.name = 'PRReviewersUnsupported'
+  }
 }
 
 export interface PRTriggerCondition extends PRTriggerLook {
@@ -5606,12 +5626,15 @@ export interface PRTriggerMatches {
   more: boolean
 }
 
-// What a client gives for a trigger: authors as logins (an '@' allowed),
-// read as GitHub ids by the server when saved
+// What a client gives for a trigger: authors and reviewers as logins (an '@'
+// allowed), read as GitHub ids by the server when saved. The reviewers are
+// always said, none as an empty list: left out, the server takes the page for
+// one that does not know them, and keeps the trigger's.
 export interface PRTriggerInput {
   title: string
   workspace: string
   authors: string[]
+  reviewers: string[]
   base: string
   drafts: boolean
   rereview: boolean
@@ -5620,7 +5643,7 @@ export interface PRTriggerInput {
   prompt: string
   run: PRTriggerRun
   enabled?: boolean
-  // The accounts the user was shown for authors: the save is refused when a
+  // The accounts the user was shown for authors and reviewers: the save is refused when a
   // login names another one by then (pr_author_changed)
   accounts?: { login: string; id: number; host?: string }[]
 }
@@ -5643,6 +5666,9 @@ export async function fetchPRTriggers(): Promise<PRTriggerList> {
       ? (body.triggers.filter(isRecord) as unknown as PRTrigger[]).map((t) => ({
           ...t,
           authors: Array.isArray(t.authors) ? t.authors.filter(isRecord) : [],
+          reviewers: Array.isArray(t.reviewers)
+            ? t.reviewers.filter(isRecord)
+            : [],
           prs: Array.isArray(t.prs) ? t.prs.filter(isRecord) : [],
           jobs: Array.isArray(t.jobs) ? t.jobs.filter(isRecord) : [],
         }))
@@ -5657,6 +5683,9 @@ export async function fetchPRTriggers(): Promise<PRTriggerList> {
             ...p,
             authors: Array.isArray(p.authors)
               ? p.authors.filter((a) => typeof a === 'string')
+              : [],
+            reviewers: Array.isArray(p.reviewers)
+              ? p.reviewers.filter((r) => typeof r === 'string')
               : [],
           }),
         )
@@ -5677,22 +5706,48 @@ const lookQuery = (look: PRTriggerLook) => {
   if (look.workspace) q.set('workspace', look.workspace)
   if (look.trigger) q.set('trigger', look.trigger)
   for (const l of look.logins) q.append('login', l)
+  for (const r of look.reviewers) q.append('reviewer', r)
   return q
+}
+
+// err, or that the Termote asked does not know the reviewers named: a 404
+// without a code, for a path it does not have.
+const withoutReviewers = (input: { reviewers: string[] }, err: unknown) =>
+  input.reviewers.length > 0 &&
+  err instanceof RequestError &&
+  err.status === 404 &&
+  !err.code
+    ? new PRReviewersUnsupported()
+    : err
+
+// The reviewers' accounts a read answered. An older Termote answers none,
+// whatever was asked: refused when some were.
+const readReviewers = (
+  look: PRTriggerLook,
+  list: unknown,
+): PRTriggerAuthor[] => {
+  if (Array.isArray(list))
+    return list.filter(isRecord) as unknown as PRTriggerAuthor[]
+  if (look.reviewers.length > 0) throw new PRReviewersUnsupported()
+  return []
 }
 
 // The GitHub account each of look's logins names now, in their order (id 0:
 // none does), read with the server's gh. Throws RequestError (ci_gh_missing,
-// ci_busy, schedule_no_repo...).
+// ci_busy, schedule_no_repo..., PRReviewersUnsupported).
 export async function fetchPRTriggerAccounts(
   look: PRTriggerLook,
-): Promise<PRTriggerAuthor[]> {
+): Promise<PRTriggerLookAccounts> {
   const res = await fetch(
     `${apiBase()}/pr-trigger-authors?${lookQuery(look)}`,
     { signal: AbortSignal.timeout(PR_TRIGGER_SAVE_TIMEOUT_MS) },
   )
-  if (!res.ok) throw await requestError(res, true)
+  if (!res.ok) throw withoutReviewers(look, await requestError(res, true))
   const body = await res.json()
-  return Array.isArray(body?.authors) ? body.authors.filter(isRecord) : []
+  return {
+    authors: Array.isArray(body?.authors) ? body.authors.filter(isRecord) : [],
+    reviewers: readReviewers(look, body?.reviewers),
+  }
 }
 
 // The open pull requests that meet condition now. Throws RequestError, as
@@ -5706,8 +5761,9 @@ export async function fetchPRTriggerMatches(
   const res = await fetch(`${apiBase()}/pr-trigger-matches?${q}`, {
     signal: AbortSignal.timeout(PR_TRIGGER_SAVE_TIMEOUT_MS),
   })
-  if (!res.ok) throw await requestError(res, true)
+  if (!res.ok) throw withoutReviewers(condition, await requestError(res, true))
   const body = await res.json()
+  readReviewers(condition, body?.reviewers)
   return {
     prs: Array.isArray(body?.prs) ? body.prs.filter(isRecord) : [],
     more: body?.more === true,
@@ -5734,11 +5790,33 @@ export async function dismissLegacyPRTriggers(): Promise<void> {
   await templateRequest(`${prTriggersPath()}/legacy`, 'DELETE')
 }
 
-// A trigger's save reads its authors' GitHub accounts, one at a time, for
+// A trigger's save reads its authors' and reviewers' GitHub accounts, one at a time, for
 // up to 60 s on the server (prAuthorResolveMost): the browser waits that
 // long and a little more, so a save that ends after 10 s is not called
 // failed while the server keeps it.
 const PR_TRIGGER_SAVE_TIMEOUT_MS = 75_000
+
+// Sends a trigger held to the accounts shown, to a path of its own when it
+// names reviewers: a Termote from before them has no such path, and answers
+// a 404 without a code rather than save it without its condition.
+async function sendPRTrigger(
+  id: string,
+  usual: { path: string; method: 'POST' | 'PUT' },
+  input: PRTriggerInput,
+): Promise<PRTrigger> {
+  const reviewed = input.reviewers.length > 0 && !!input.accounts
+  try {
+    const res = await templateRequest(
+      reviewed ? `${prTriggerPath(id)}/reviewers` : usual.path,
+      reviewed ? 'POST' : usual.method,
+      input,
+      PR_TRIGGER_SAVE_TIMEOUT_MS,
+    )
+    return (await res.json()).trigger
+  } catch (err) {
+    throw reviewed ? withoutReviewers(input, err) : err
+  }
+}
 
 // Saves a new trigger, which approves it; id: as createSchedule's, and the
 // proposal's own for one of an agent's (proposal). One held to the accounts
@@ -5749,15 +5827,11 @@ const PR_TRIGGER_SAVE_TIMEOUT_MS = 75_000
 export async function createPRTrigger(
   input: PRTriggerInput & { id: string; proposal?: string },
 ): Promise<PRTrigger> {
-  const res = await templateRequest(
+  const path =
     input.accounts || input.proposal
       ? prTriggerPath(input.id)
-      : prTriggersPath(),
-    'POST',
-    input,
-    PR_TRIGGER_SAVE_TIMEOUT_MS,
-  )
-  return (await res.json()).trigger
+      : prTriggersPath()
+  return sendPRTrigger(input.id, { path, method: 'POST' }, input)
 }
 
 // Changes trigger id as read at updated, approving it again; held to the
@@ -5767,13 +5841,8 @@ export async function updatePRTrigger(
   id: string,
   input: PRTriggerInput & { updated: string },
 ): Promise<PRTrigger> {
-  const res = await templateRequest(
-    prTriggerPath(id),
-    input.accounts ? 'POST' : 'PUT',
-    input,
-    PR_TRIGGER_SAVE_TIMEOUT_MS,
-  )
-  return (await res.json()).trigger
+  const method = input.accounts ? 'POST' : 'PUT'
+  return sendPRTrigger(id, { path: prTriggerPath(id), method }, input)
 }
 
 // Removes trigger id as read at updated; its jobs stay. Throws

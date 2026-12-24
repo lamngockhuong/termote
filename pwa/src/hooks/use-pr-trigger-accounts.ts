@@ -1,21 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   fetchPRTriggerAccounts,
-  type PRTriggerAuthor,
   type PRTriggerLook,
+  type PRTriggerLookAccounts,
 } from './use-mux-api'
 
 // What was read, for the look with this key only
 interface Read {
   key: string
-  accounts?: PRTriggerAuthor[]
+  accounts?: PRTriggerLookAccounts
   error?: unknown
 }
 
 export interface PRTriggerAccounts {
   // The accounts the look's logins name, in their order (id 0: GitHub has no
   // such account); none before they are read
-  accounts?: PRTriggerAuthor[]
+  accounts?: PRTriggerLookAccounts
   // Why they could not be read
   error?: unknown
   reading: boolean
@@ -28,6 +28,7 @@ const keyOf = (look: PRTriggerLook) =>
     look.workspace,
     look.trigger,
     look.logins.map((l) => l.toLowerCase()),
+    look.reviewers.map((l) => l.toLowerCase()),
   ])
 
 // The GitHub accounts a trigger's logins name on its repository's host, read
@@ -36,7 +37,7 @@ const keyOf = (look: PRTriggerLook) =>
 // only. known: those the first look is known to name (a saved trigger's).
 export function usePRTriggerAccounts(
   look: PRTriggerLook,
-  known?: PRTriggerAuthor[],
+  known?: PRTriggerLookAccounts,
 ): PRTriggerAccounts {
   const key = keyOf(look)
   const [read, setRead] = useState<Read | null>(

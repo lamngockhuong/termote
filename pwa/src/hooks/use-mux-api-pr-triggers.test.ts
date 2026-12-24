@@ -9,6 +9,7 @@ import {
   fetchPRTriggerDefaultBase,
   fetchPRTriggerMatches,
   fetchPRTriggers,
+  PRReviewersUnsupported,
   type PRTriggerInput,
   RequestError,
   updatePRTrigger,
@@ -47,6 +48,7 @@ const TRIGGER = {
   id: 'r1',
   title: 'Team reviews',
   authors: [{ id: 101, login: 'alice' }],
+  reviewers: [{ id: 201, login: 'carol' }],
   prs: [{ number: 7, round: 1, head: '0123456789ab', job: 'j7' }],
   jobs: [{ id: 'j7', title: 'Review #7', state: 'todo' }],
   updated: 'u1',
@@ -56,6 +58,7 @@ const INPUT: PRTriggerInput = {
   title: 'Team reviews',
   workspace: '$1',
   authors: ['alice', '@bob'],
+  reviewers: [],
   base: 'main',
   drafts: false,
   rereview: true,
@@ -74,6 +77,7 @@ describe('pull request trigger requests', () => {
         {
           id: 'r3',
           authors: ['x', { id: 1, login: 'a' }],
+          reviewers: ['x', { id: 2, login: 'b' }],
           prs: 3,
           jobs: [null],
         },
@@ -92,8 +96,21 @@ describe('pull request trigger requests', () => {
     expect(await fetchPRTriggers()).toEqual({
       triggers: [
         TRIGGER,
-        { id: 'r2', title: 'Bare', authors: [], prs: [], jobs: [] },
-        { id: 'r3', authors: [{ id: 1, login: 'a' }], prs: [], jobs: [] },
+        {
+          id: 'r2',
+          title: 'Bare',
+          authors: [],
+          reviewers: [],
+          prs: [],
+          jobs: [],
+        },
+        {
+          id: 'r3',
+          authors: [{ id: 1, login: 'a' }],
+          reviewers: [{ id: 2, login: 'b' }],
+          prs: [],
+          jobs: [],
+        },
       ],
       readOnly: true,
       canGrant: true,
@@ -182,11 +199,15 @@ describe('pull request trigger requests', () => {
   it('reads the proposals, none when the server sends none', async () => {
     mockFetch({
       triggers: [],
-      proposals: [{ id: 'p1', authors: ['alice', 3] }, { id: 'p2' }, 'junk'],
+      proposals: [
+        { id: 'p1', authors: ['alice', 3], reviewers: [null, 'carol'] },
+        { id: 'p2' },
+        'junk',
+      ],
     })
     expect((await fetchPRTriggers()).proposals).toEqual([
-      { id: 'p1', authors: ['alice'] },
-      { id: 'p2', authors: [] },
+      { id: 'p1', authors: ['alice'], reviewers: ['carol'] },
+      { id: 'p2', authors: [], reviewers: [] },
     ])
     mockFetch({ triggers: [] })
     expect((await fetchPRTriggers()).proposals).toBeUndefined()
@@ -201,12 +222,22 @@ describe('pull request trigger requests', () => {
   it('reads the accounts and the matching pull requests', async () => {
     let sent = mockFetch({ authors: [{ id: 101, login: 'alice' }, 'junk'] })
     expect(
-      await fetchPRTriggerAccounts({ workspace: '$1', logins: ['alice', 'b'] }),
-    ).toEqual([{ id: 101, login: 'alice' }])
+      await fetchPRTriggerAccounts({
+        workspace: '$1',
+        logins: ['alice', 'b'],
+        reviewers: [],
+      }),
+    ).toEqual({ authors: [{ id: 101, login: 'alice' }], reviewers: [] })
     expect(sent[0].url).toBe(
       '/api/mux/pr-trigger-authors?workspace=%241&login=alice&login=b',
     )
-    const at = { workspace: '', trigger: 'r1', logins: ['alice'], base: 'main' }
+    const at = {
+      workspace: '',
+      trigger: 'r1',
+      logins: ['alice'],
+      reviewers: [],
+      base: 'main',
+    }
     sent = mockFetch({ prs: [{ number: 7 }, null], more: true })
     expect(await fetchPRTriggerMatches({ ...at, drafts: true })).toEqual({
       prs: [{ number: 7 }],
@@ -221,7 +252,10 @@ describe('pull request trigger requests', () => {
       more: false,
     })
     expect(sent[0].url).not.toContain('drafts')
-    expect(await fetchPRTriggerAccounts(at)).toEqual([])
+    expect(await fetchPRTriggerAccounts(at)).toEqual({
+      authors: [],
+      reviewers: [],
+    })
     mockFetch({ code: 'ci_busy', error: 'x' }, 429)
     await expect(fetchPRTriggerAccounts(at)).rejects.toMatchObject({
       code: 'ci_busy',
@@ -229,6 +263,73 @@ describe('pull request trigger requests', () => {
     await expect(
       fetchPRTriggerMatches({ ...at, drafts: false }),
     ).rejects.toMatchObject({ code: 'ci_busy' })
+  })
+
+  it('reads for reviewers too, and refuses a Termote that answers without them', async () => {
+    const look = { workspace: 'w', logins: ['alice'], reviewers: ['c', 'd'] }
+    const condition = { ...look, base: 'main', drafts: false }
+    let sent = mockFetch({ authors: [], reviewers: [{ id: 3, login: 'c' }, 1] })
+    expect(await fetchPRTriggerAccounts(look)).toEqual({
+      authors: [],
+      reviewers: [{ id: 3, login: 'c' }],
+    })
+    expect(sent[0].url).toContain('&login=alice&reviewer=c&reviewer=d')
+    sent = mockFetch({ prs: [{ number: 7 }], reviewers: [] })
+    expect((await fetchPRTriggerMatches(condition)).prs).toHaveLength(1)
+    expect(sent[0].url).toContain('&reviewer=c&reviewer=d&base=main')
+    // One that leaves them out, and one without these reads at all
+    for (const [body, status] of [
+      [{ authors: [], prs: [{ number: 7 }] }, 200],
+      [{ error: 'not found' }, 404],
+    ] as const) {
+      mockFetch(body, status)
+      await expect(fetchPRTriggerAccounts(look)).rejects.toBeInstanceOf(
+        PRReviewersUnsupported,
+      )
+      await expect(fetchPRTriggerMatches(condition)).rejects.toBeInstanceOf(
+        PRReviewersUnsupported,
+      )
+    }
+  })
+
+  it('gives a trigger reviewers at a path an older Termote does not have', async () => {
+    const input = { ...INPUT, reviewers: ['carol'], accounts: [] }
+    const sent = mockFetch({ trigger: TRIGGER })
+    expect(await createPRTrigger({ ...input, id: 'a1' })).toEqual(TRIGGER)
+    await updatePRTrigger('r/1', { ...input, updated: 'u1' })
+    // Turned on or off as it is: no account was shown
+    await updatePRTrigger('r1', {
+      ...input,
+      accounts: undefined,
+      updated: 'u1',
+    })
+    expect(sent.map((s) => [s.method, s.url])).toEqual([
+      ['POST', '/api/mux/pr-triggers/a1/reviewers'],
+      ['POST', '/api/mux/pr-triggers/r%2F1/reviewers'],
+      ['PUT', '/api/mux/pr-triggers/r1'],
+    ])
+    const refusal = async (body: object, status: number) => {
+      mockFetch(body, status)
+      return createPRTrigger({ ...input, id: 'a1' }).catch((e: unknown) => e)
+    }
+    expect(await refusal({ error: 'not found' }, 404)).toBeInstanceOf(
+      PRReviewersUnsupported,
+    )
+    // Without reviewers the same answer is only told as it is
+    mockFetch({ error: 'not found' }, 404)
+    const plain = await createPRTrigger({ ...INPUT, id: 'a1' }).catch(
+      (e: unknown) => e,
+    )
+    expect(plain).toBeInstanceOf(RequestError)
+    expect(plain).not.toBeInstanceOf(PRReviewersUnsupported)
+    for (const [code, status] of [
+      ['pr_trigger_not_found', 404],
+      ['', 500],
+    ] as const) {
+      const err = await refusal({ error: 'x', code }, status)
+      expect(err).toBeInstanceOf(RequestError)
+      expect(err).not.toBeInstanceOf(PRReviewersUnsupported)
+    }
   })
 
   it('asks only the open machine for its triggers', async () => {

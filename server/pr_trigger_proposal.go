@@ -16,13 +16,18 @@ import (
 // when saved (checkPRTriggerInput: its variables, its mode, every field),
 // its workspace must be open on a git repository and its base a branch
 // GitHub has, so what the user is shown is a trigger this server could run.
-// Its authors stay logins: the user's own save reads their accounts. The PWA
+// Its authors and reviewers stay logins: the user's own save reads their
+// accounts. One with reviewers comes at a path of its own (prProposalsAskedRoute). The PWA
 // shows each one in the trigger's form; saving that (POST pr-triggers with
 // the proposal's id, canGrant) makes the trigger under the proposal's id,
 // so two tabs never make two, then takes the proposal out.
 
 const (
 	prProposalsRoute = "/api/mux/pr-trigger-proposals"
+	// prProposalsAskedRoute takes a proposal that names reviewers: a Termote
+	// from before them would leave them out at prProposalsRoute, and refuses
+	// this path (405).
+	prProposalsAskedRoute = prProposalsRoute + "/reviewers"
 	// prTriggerProposedKind names no proposal: an agent proposed a trigger.
 	prTriggerProposedKind = "pr_trigger_proposed"
 	// prProposeMost bounds the reads that look for a proposal's base.
@@ -72,6 +77,7 @@ func hidesText(s string) bool {
 
 func (a *agentAPI) registerPRProposalRoutes(mux *http.ServeMux) {
 	mux.HandleFunc(prProposalsRoute, a.handlePRProposals)
+	mux.HandleFunc(prProposalsAskedRoute, a.handlePRProposals)
 	mux.HandleFunc(prProposalsRoute+"/{id}", a.handlePRProposal)
 }
 
@@ -85,6 +91,7 @@ type prProposalView struct {
 	Workspace    string          `json:"workspace"`
 	RepoLabel    string          `json:"repoLabel"`
 	Authors      []string        `json:"authors"`
+	Reviewers    []string        `json:"reviewers,omitempty"`
 	Base         string          `json:"base"`
 	Drafts       bool            `json:"drafts"`
 	Rereview     bool            `json:"rereview"`
@@ -106,7 +113,7 @@ func viewPRProposal(p prTriggerProposal, repos []groupRepo) (prProposalView, boo
 		return prProposalView{}, false
 	}
 	return prProposalView{ID: p.ID, Title: c.title, Workspace: openRepoGroup(repos, p.Repo), RepoLabel: p.RepoLabel, Authors: c.logins,
-		Base: c.base, Drafts: c.drafts, Rereview: c.rereview, QuietMinutes: c.quiet, MaxRounds: c.rounds, Prompt: c.prompt,
+		Reviewers: c.reviewers, Base: c.base, Drafts: c.drafts, Rereview: c.rereview, QuietMinutes: c.quiet, MaxRounds: c.rounds, Prompt: c.prompt,
 		Run: runViewInput(*c.run), From: p.From, Pane: p.Pane, Created: p.Created, Expires: p.Expires}, true
 }
 
@@ -249,6 +256,20 @@ func (a *agentAPI) proposalToSave(id string) error {
 	}
 	_, err := a.prProposals.get(id)
 	return err
+}
+
+// errPRReviewersUnsaid: a page from before reviewers never showed the user
+// the ones the proposal names, so its save would drop them unseen. Its words
+// are what such a page shows.
+var errPRReviewersUnsaid = invalidPRTrigger("this draft names reviewers, which the page you are on does not know: update the Termote that opened it, then reload the page")
+
+// proposalReviewersSaid is nil unless in leaves out, without saying so, the
+// reviewers proposal id names.
+func (a *agentAPI) proposalReviewersSaid(id string, in prTriggerInput) error {
+	if p, err := a.prProposals.get(id); err == nil && in.Reviewers == nil && len(p.Input.Reviewers) > 0 {
+		return errPRReviewersUnsaid
+	}
+	return nil
 }
 
 // proposalSaved takes out proposal id, whose trigger is made. One left (the

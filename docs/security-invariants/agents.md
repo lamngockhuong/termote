@@ -2356,7 +2356,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `termote agents schedule list|propose`): a schedule adds a job to the ledger on a cron expression, for
   the dispatcher (Job dispatcher) to start like any approved job. Only a native server with the ledger and
   the dispatcher keeps them (`serve.go`; `schedules.json` in the jobs dir, `writeStateFile`, format `v` 1,
-  2 once it holds a pull request trigger (PR triggers), a newer one read only, a corrupt one an error and never overwritten, at most 50 schedules and 10
+  2 once it holds a pull request trigger, 3 one with reviewers (PR triggers), a newer one read only, a corrupt one an error and never overwritten, at most 50 schedules and 10
   proposals of 7 days, 4 MB).
   - **Only the user creates, changes or approves one.** `POST` and `PUT`: `writeGuard`,
     `requireWriteRole`, then `canGrant` (403 `run_user_only`: never the CLI's socket, another Termote's CLI,
@@ -2452,8 +2452,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
 - **PR triggers** (`server/pr_trigger.go`, `server/pr_trigger_store.go`, `server/pr_trigger_routes.go`,
   `server/pr_trigger_gh.go`, `server/pr_trigger_vars.go`, `server/pr_trigger_proposal.go`,
   `server/pr_trigger_proposal_store.go`, `server/pr_trigger_match.go`, `server/base_fetch.go`; `GET`/`POST
-  /api/mux/pr-triggers`, `POST`/`PUT`/`DELETE /api/mux/pr-triggers/{id}`, `DELETE /api/mux/pr-triggers/legacy`, `GET
-  /api/mux/pr-triggers/default-base`, `POST /api/mux/pr-trigger-proposals`, `DELETE
+  /api/mux/pr-triggers`, `POST`/`PUT`/`DELETE /api/mux/pr-triggers/{id}`, `POST /api/mux/pr-triggers/{id}/reviewers`, `DELETE
+  /api/mux/pr-triggers/legacy`, `GET /api/mux/pr-triggers/default-base`, `POST /api/mux/pr-trigger-proposals`, `POST
+  /api/mux/pr-trigger-proposals/reviewers`, `DELETE
   /api/mux/pr-trigger-proposals/{id}`, `GET /api/mux/pr-trigger-authors`, `GET /api/mux/pr-trigger-matches`): a trigger is an event source that makes jobs from an approved template,
   as a schedule makes them from a cron expression. It watches one repository's open pull requests into one base
   branch and adds a job for each new one by an author it names, and another round when the author pushes
@@ -2461,15 +2462,15 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   fetches nothing of the pull request, checks nothing of it out and posts nothing on it: what the agent does
   with it is the prompt's, under the approved mode.
   - **Kept with the schedules.** `schedules.json` (format `v` 2 once a trigger is saved or triggers of the older
-    review kind were dropped: a server before that reads it as newer and changes nothing), at most 20 triggers
-    of 1 to 50 authors. Only a native server with the ledger, the dispatcher and the pull requests' poller keeps
+    review kind were dropped, 3 once a trigger names reviewers: a server before that reads it as newer, changes
+    nothing and makes no job, though its dispatcher may still start one made before, with the reviewers unknown to it), at most 20 triggers of 1 to 50 authors and up to 50 reviewers. Only a native server with the ledger, the dispatcher and the pull requests' poller keeps
     them.
   - **Only the user creates, changes or approves one.** `POST` and `PUT`: `writeGuard`, `requireWriteRole`,
     `canGrant` (403 `run_user_only`), the job body limit with one JSON value, `updated`
     for a `PUT` (409 `pr_trigger_changed`). A `POST` may name its `id` as a schedule's: one there already is
     compared before GitHub is asked anything (`knownAuthors`, `samePRTrigger`), and again under the lock when it
     is written, then answered as it is or refused with `pr_trigger_changed` (`TestPRTriggerCreateAgain`,
-    `TestPRTriggerCreateAtOnce`). A `PUT` that turns the trigger off with its repository and authors as
+    `TestPRTriggerCreateAtOnce`). A `PUT` that turns the trigger off with its repository, authors and reviewers as
     saved keeps their ids without asking GitHub (`knownAuthors`), so it can be turned off with gh signed out or
     GitHub out of reach; any other change reads them, and a save whose reads end after its 60 s
     (`prAuthorResolveMost`) saves nothing (429 `ci_busy`). Saving approves its template (`templateDigest` of the
@@ -2495,6 +2496,25 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     `pr_stale`), except one whose pull request was turned back to a draft while the rest of its approval
     holds, which waits unapproved until it is ready (`prRoundHeld`). A trigger's title is at most
     `prTitleMost` runes, so the job's title with the longest number and round stays within `maxJobTitle`.
+  - **Reviewers, by id too, for the first round only.** A trigger may name reviewers (`Reviewers`, read, kept and
+    matched as the authors, id and host). A pull request then makes its first round only while one of them is in its
+    `requested_reviewers` (people asked directly, never `requested_teams`), which the list read already holds.
+    GitHub takes one out once their review is in, so everyone asked is kept with the pull request, named by the
+    trigger or not (`prTriggerPR.Reviewers`, added to at each read, `everAsked`) and further rounds, and `runParamsOK`, ask only that one of
+    those is still named by the trigger (`asksReview`, `TestPRTriggerReviewersRounds`). Other reviewers saved leave a
+    job still to do unapproved until the pull requests are read again (`unreadReviewers`, `prRoundHeld`), and end it
+    when none of them was ever asked: its round is `stale`, so one of them asked later makes a new job
+    (`TestPRTriggerReviewersReplaced`).
+  - **An older Termote never drops the reviewers unseen.** A trigger is given a reviewer it does not have only by
+    `POST pr-triggers/{id}/reviewers`, which holds the save to the accounts shown for the authors and the reviewers;
+    `POST pr-triggers`, `POST pr-triggers/{id}` and `PUT` refuse a new one (`reviewersAllowed`), and a Termote from
+    before them answers that path with a 404 without a code, which the form explains. A proposal with some goes to
+    `POST pr-trigger-proposals/reviewers` (405 there), and `GET pr-trigger-authors` and `pr-trigger-matches` always answer
+    `reviewers`: the form takes an answer without them, when it asked for some, as an older Termote's. The other way
+    round, a request without the field `reviewers` is a page from before them: a change keeps the trigger's
+    (`TestPRTriggerReviewersChange`), and the save of a proposal that names some is refused (`errPRReviewersUnsaid`,
+    `TestPRProposalReviewers`). In `pr-trigger-proposals.json` those proposals are kept apart (`reviewed`, format `v` 2), so
+    an older Termote put back never shows one without them (`TestPRProposalReviewersFile`).
   - **Proposals are not triggers.** `POST /api/mux/pr-trigger-proposals` (`server/pr_trigger_proposal.go`) takes the
     local socket, or another Termote's CLI over the bridge (`originCLI`), never a browser (403 `cli_only`). They are
     kept in a file of their own, `pr-trigger-proposals.json` (`server/pr_trigger_proposal_store.go`), which nothing
@@ -2550,7 +2570,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     the template names one, the template's with `-pr<n>-r<round>-<job6>`, checked as a branch name.
   - **Nothing of the pull request's text.** The list is read through `ghRunner` (its budget, shared with the
     jobs' pull requests) with a `--jq` that keeps the number, draft flag, creation time, head commit, head
-    repository, base branch and author id, login and type: never a title, body, head branch or comment.
+    repository, base branch, author id, login and type, and the requested reviewers' ids: never a title, body, head branch or comment.
   - **What makes a round.** A pull request opened after the trigger was saved (`since`, moved on when the base
     changes, which forgets the pull requests read so far), into its base (others are logged once and left
     out), not a draft unless asked, at most 5 new ones per read; another round only with `rereview`, a head

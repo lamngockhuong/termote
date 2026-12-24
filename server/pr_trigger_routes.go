@@ -16,7 +16,8 @@ import (
 // it among them) takes canGrant (run_user_only): saving a trigger approves
 // its template. Removing one takes the write role. Another Termote's
 // browser reaches them over the bridge under the same rules. An author is given as a login and kept as GitHub's numeric
-// id, read with gh when saved; a login already kept keeps its id. The
+// id, read with gh when saved; a login already kept keeps its id; so is a
+// reviewer. The
 // default base a new trigger's form offers is read with gh too (GET
 // default-base, a full client). A save that names the accounts the form
 // showed (accounts: login and id) is refused when a login is another's now
@@ -36,6 +37,7 @@ var prAuthorResolveMost = 60 * time.Second
 func (a *agentAPI) registerPRTriggerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc(prTriggersRoute, a.handlePRTriggers)
 	mux.HandleFunc(prTriggersRoute+"/{id}", a.handlePRTrigger)
+	mux.HandleFunc(prTriggersRoute+"/{id}/reviewers", a.handlePRTriggerReviewers)
 	mux.HandleFunc(prTriggersLegacyRoute, a.handlePRTriggersLegacy)
 	mux.HandleFunc(prTriggersDefaultRoute, a.handlePRTriggersDefaultBase)
 	a.registerPRProposalRoutes(mux)
@@ -68,6 +70,7 @@ type prTriggerView struct {
 	Workspaces   []string          `json:"workspaces,omitempty"`
 	GHRepo       string            `json:"ghRepo,omitempty"`
 	Authors      []prAuthor        `json:"authors"`
+	Reviewers    []prAuthor        `json:"reviewers,omitempty"`
 	Base         string            `json:"base"`
 	Drafts       bool              `json:"drafts"`
 	Rereview     bool              `json:"rereview"`
@@ -90,7 +93,7 @@ type prTriggerView struct {
 func (a *agentAPI) viewPRTrigger(t prTrigger, jobs []job, repos []groupRepo) prTriggerView {
 	v := prTriggerView{ID: t.ID, Title: t.Title, RepoLabel: t.RepoLabel, Workspace: openRepoGroup(repos, t.Repo),
 		Workspaces: openRepoGroups(repos, t.Repo), GHRepo: t.GHRepo,
-		Authors: slices.Clone(t.Authors), Base: t.Base, Drafts: t.Drafts, Rereview: t.Rereview, QuietMinutes: t.QuietMinutes,
+		Authors: slices.Clone(t.Authors), Reviewers: slices.Clone(t.Reviewers), Base: t.Base, Drafts: t.Drafts, Rereview: t.Rereview, QuietMinutes: t.QuietMinutes,
 		MaxRounds: t.MaxRounds, Prompt: t.Prompt, Run: runViewInput(t.Run), Enabled: t.Enabled, Approved: t.approved(),
 		Loosens: t.Run.Mode != "" && modeLoosens(t.Run.Kind, t.Run.Mode), Unsupported: !a.unattendedSupport(t.Run.Kind).start,
 		Error: t.Error, PRs: []prTriggerPRView{}, Jobs: []scheduleJobRef{}, Updated: t.Updated.Format(time.RFC3339Nano)}
@@ -164,7 +167,7 @@ func (a *agentAPI) handlePRTriggers(w http.ResponseWriter, r *http.Request) {
 		}
 		jsonOK(w, body)
 	case http.MethodPost:
-		a.createPRTrigger(w, r, "")
+		a.createPRTrigger(w, r, "", false)
 	default:
 		w.Header().Set("Allow", "GET, POST")
 		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -180,18 +183,42 @@ type prTriggerSave struct {
 	Updated string `json:"updated"`
 	// Proposal: the agent's proposal this saves; the trigger takes its id.
 	Proposal string `json:"proposal"`
-	// Accounts: those the user was shown for the authors.
+	// Accounts: those the user was shown for the authors and the reviewers.
 	Accounts []prAccount `json:"accounts"`
 }
 
-var errPRShownPath = invalidPRTrigger("a trigger saved as the accounts shown is posted to its own id")
+var (
+	errPRShownPath     = invalidPRTrigger("a trigger saved as the accounts shown is posted to its own id")
+	errPRReviewersPath = invalidPRTrigger("a trigger given reviewers is posted to its own id's reviewers, with the accounts shown")
+)
+
+// accounts are t's authors, and its reviewers when asked for.
+func (t prTrigger) accounts(reviewers bool) []prAuthor {
+	if !reviewers {
+		return t.Authors
+	}
+	return slices.Concat(t.Authors, t.Reviewers)
+}
+
+// reviewersAllowed is nil when t may be saved at the usual paths: each of its
+// reviewers is one of held, those the trigger has already.
+func (t prTrigger) reviewersAllowed(held []prAuthor) error {
+	if slices.ContainsFunc(t.Reviewers, func(r prAuthor) bool { return !namesAccount(held, r.Host, r.ID) }) {
+		return errPRReviewersPath
+	}
+	return nil
+}
 
 // createPRTrigger makes a trigger. At pr-triggers/{id} (shown, that id) it is
 // saved only as the accounts the user was shown, and may be an agent's
-// proposal, or the change of a trigger there (updated). A path of its own, and not a field of the usual create: a Termote
-// from before accounts were checked would leave such a field out and approve
-// whoever the logins name by then, while it refuses the path (405).
-func (a *agentAPI) createPRTrigger(w http.ResponseWriter, r *http.Request, shown string) {
+// proposal, or the change of a trigger there (updated). A path of its own, and
+// not a field of the usual create: a Termote from before accounts were checked would leave such a field out and approve
+// whoever the logins name by then, while it refuses the path (405). For the
+// same reason a trigger is given reviewers only at pr-triggers/{id}/reviewers
+// (reviewers true), where theirs are among the accounts shown: a Termote from
+// before them has no such path (404), and never saves the trigger without its
+// condition.
+func (a *agentAPI) createPRTrigger(w http.ResponseWriter, r *http.Request, shown string, reviewers bool) {
 	if !requireWriteRole(w, r) || !userOnly(w, r) {
 		return
 	}
@@ -200,7 +227,7 @@ func (a *agentAPI) createPRTrigger(w http.ResponseWriter, r *http.Request, shown
 		return
 	}
 	if shown != "" && in.Updated != "" {
-		a.changePRTrigger(w, r, shown, in, true)
+		a.changePRTrigger(w, r, shown, in, true, reviewers)
 		return
 	}
 	if in.ID != "" && !validTemplateID(in.ID) {
@@ -221,10 +248,12 @@ func (a *agentAPI) createPRTrigger(w http.ResponseWriter, r *http.Request, shown
 		c, err := checkPRTriggerInput(in.prTriggerInput)
 		if err == nil {
 			next := prTriggerOf(c, a.savedRepo(in.Workspace, old.Repo))
+			var asked bool
 			next.Authors, ok = knownAuthors(c.logins, old.Authors)
+			next.Reviewers, asked = knownAuthors(c.reviewers, old.Reviewers)
 			// The one there may hold another account of a login than the
 			// one shown here: not this save's.
-			if !ok || !samePRTrigger(old, next) || shown != "" && accountsAsShown(old.Authors, in.Accounts) != nil {
+			if !ok || !asked || !samePRTrigger(old, next) || shown != "" && accountsAsShown(old.accounts(reviewers), in.Accounts) != nil {
 				err = errPRTriggerChanged
 			}
 		}
@@ -237,14 +266,21 @@ func (a *agentAPI) createPRTrigger(w http.ResponseWriter, r *http.Request, shown
 		return
 	}
 	if in.Proposal != "" {
-		if err := a.proposalToSave(in.Proposal); err != nil {
+		err := a.proposalToSave(in.Proposal)
+		if err == nil {
+			err = a.proposalReviewersSaid(in.Proposal, in.prTriggerInput)
+		}
+		if err != nil {
 			writeJobError(w, err)
 			return
 		}
 	}
-	t, err := a.checkedPRTrigger(r.Context(), in.prTriggerInput, "", nil)
+	t, err := a.checkedPRTrigger(r.Context(), in.prTriggerInput, prTrigger{})
+	if err == nil && !reviewers {
+		err = t.reviewersAllowed(nil)
+	}
 	if err == nil && shown != "" {
-		err = a.asShown(t.Authors, in.Accounts)
+		err = a.asShown(t.accounts(reviewers), in.Accounts)
 	}
 	if err != nil {
 		writeJobError(w, err)
@@ -291,7 +327,8 @@ func (a *agentAPI) createPRTrigger(w http.ResponseWriter, r *http.Request, shown
 		return
 	}
 	auditf("pr_trigger_created", "trigger", t.ID, "digest", t.Run.Approval.Digest, "kind", t.Run.Kind,
-		"mode", cmp.Or(t.Run.Mode, "default"), "base", t.Base, "setup", t.Run.Setup, "authors", len(t.Authors), "proposal", in.Proposal, "by", by, "via", via)
+		"mode", cmp.Or(t.Run.Mode, "default"), "base", t.Base, "setup", t.Run.Setup, "authors", len(t.Authors), "reviewers", len(t.Reviewers),
+		"proposal", in.Proposal, "by", by, "via", via)
 	_ = a.proposalSaved(in.Proposal)
 	a.prTriggers.wake(t.ID)
 	a.respondPRTrigger(w, t)
@@ -303,52 +340,62 @@ func (a *agentAPI) respondPRTrigger(w http.ResponseWriter, t prTrigger) {
 	jsonOK(w, map[string]any{"trigger": a.viewPRTrigger(t, jobs, a.groupRepos(snap, true))})
 }
 
-// draftPRTrigger is in as a trigger without its authors (no id, times, state
-// or approval either) and their logins: its fields checked, its repository
-// read from the workspace it names (keep, a changed trigger's own, when it
-// names none), and its agent, when it is to be on, one this server starts on
+// draftPRTrigger is in as a trigger without its authors and reviewers (no id,
+// times, state or approval either), and it as checked, with their logins: its
+// fields checked, its repository read from the workspace it names (keep, a
+// changed trigger's own, when it names none), and its agent, when it is to be on, one this server starts on
 // its own. It asks GitHub nothing.
-func (a *agentAPI) draftPRTrigger(in prTriggerInput, keep string) (prTrigger, []string, error) {
+func (a *agentAPI) draftPRTrigger(in prTriggerInput, keep string) (prTrigger, checkedPRTrigger, error) {
 	c, err := checkPRTriggerInput(in)
 	if err != nil {
-		return prTrigger{}, nil, err
+		return prTrigger{}, c, err
 	}
 	repo := keep
 	if in.Workspace != "" || keep == "" {
 		repo = a.workspaceMainRepo(in.Workspace)
 	}
 	if repo == "" {
-		return prTrigger{}, nil, errScheduleNoRepo
+		return prTrigger{}, c, errScheduleNoRepo
 	}
 	if c.enabled && !a.unattendedSupport(c.run.Kind).start {
-		return prTrigger{}, nil, errRunUnsupported
+		return prTrigger{}, c, errRunUnsupported
 	}
-	return prTriggerOf(c, repo), c.logins, nil
+	return prTriggerOf(c, repo), c, nil
 }
 
-// prTriggerOf is checked input c as a trigger on repo, without its authors.
+// prTriggerOf is checked input c as a trigger on repo, without its authors and
+// reviewers.
 func prTriggerOf(c checkedPRTrigger, repo string) prTrigger {
 	return prTrigger{Rule: prEventRule, Title: c.title, Repo: repo, RepoLabel: filepath.Base(repo), Base: c.base, Drafts: c.drafts,
 		Rereview: c.rereview, QuietMinutes: c.quiet, MaxRounds: c.rounds, Prompt: c.prompt, Run: *c.run, Enabled: c.enabled}
 }
 
-// checkedPRTrigger is draftPRTrigger with its authors' logins read as ids
-// (known keeps the ids already read).
-func (a *agentAPI) checkedPRTrigger(ctx context.Context, in prTriggerInput, keep string, known []prAuthor) (prTrigger, error) {
-	t, logins, err := a.draftPRTrigger(in, keep)
+// checkedPRTrigger is draftPRTrigger with its authors' and reviewers' logins
+// read as ids; old, the trigger being changed, keeps the ids it has.
+func (a *agentAPI) checkedPRTrigger(ctx context.Context, in prTriggerInput, old prTrigger) (prTrigger, error) {
+	t, c, err := a.draftPRTrigger(in, old.Repo)
 	if err != nil {
 		return prTrigger{}, err
 	}
-	// Turned off with its repository and authors as saved, a trigger keeps
-	// their ids without asking GitHub: it can be turned off with gh signed
-	// out or GitHub out of reach.
-	authors, ok := knownAuthors(logins, known)
-	if t.Enabled || t.Repo != keep || !ok {
-		if authors, err = a.resolveAuthors(ctx, t.Repo, logins, known); err != nil {
+	// Turned off with its repository, authors and reviewers as saved, a
+	// trigger keeps their ids without asking GitHub: it can be turned off with
+	// gh signed out or GitHub out of reach.
+	var ok, asked bool
+	t.Authors, ok = knownAuthors(c.logins, old.Authors)
+	t.Reviewers, asked = knownAuthors(c.reviewers, old.Reviewers)
+	if !t.Enabled && t.Repo == old.Repo && ok && asked {
+		return t, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, prAuthorResolveMost)
+	defer cancel()
+	if t.Authors, err = a.resolveAuthors(ctx, t.Repo, c.logins, old.Authors); err != nil {
+		return prTrigger{}, err
+	}
+	if len(c.reviewers) > 0 {
+		if t.Reviewers, err = a.resolveAuthors(ctx, t.Repo, c.reviewers, old.Reviewers); err != nil {
 			return prTrigger{}, err
 		}
 	}
-	t.Authors = authors
 	return t, nil
 }
 
@@ -391,11 +438,10 @@ func (a *agentAPI) asShown(authors []prAuthor, shown []prAccount) error {
 	return err
 }
 
-// resolveAuthors reads each login's account on the GitHub host of repo's
-// repository; one known already on that host keeps its id.
+// resolveAuthors reads each login's account (an author's, or a reviewer's) on
+// the GitHub host of repo's repository, within ctx's time; one known already
+// on that host keeps its id.
 func (a *agentAPI) resolveAuthors(ctx context.Context, repo string, logins []string, known []prAuthor) ([]prAuthor, error) {
-	ctx, cancel := context.WithTimeout(ctx, prAuthorResolveMost)
-	defer cancel()
 	gr, err := a.ci.issueRepo(ctx, repo)
 	if err != nil {
 		return nil, err
@@ -426,12 +472,20 @@ func (a *agentAPI) resolveAuthors(ctx context.Context, repo string, logins []str
 	return out, nil
 }
 
+// handlePRTriggerReviewers: POST makes or changes trigger {id}, which may name
+// reviewers, as the accounts the user was shown (createPRTrigger).
+func (a *agentAPI) handlePRTriggerReviewers(w http.ResponseWriter, r *http.Request) {
+	if requireMethod(w, r, http.MethodPost) {
+		a.createPRTrigger(w, r, r.PathValue("id"), true)
+	}
+}
+
 // handlePRTrigger: PUT changes trigger {id} (approving it again); POST makes
 // or changes it, as the accounts the user was shown; DELETE removes it (its jobs stay in
 // the ledger, unapproved from then on).
 func (a *agentAPI) handlePRTrigger(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
-		a.createPRTrigger(w, r, r.PathValue("id"))
+		a.createPRTrigger(w, r, r.PathValue("id"), false)
 		return
 	}
 	if r.Method != http.MethodPut && r.Method != http.MethodDelete {
@@ -492,12 +546,13 @@ func (a *agentAPI) handlePRTrigger(w http.ResponseWriter, r *http.Request) {
 		writeJobError(w, errPRShownPath)
 		return
 	}
-	a.changePRTrigger(w, r, id, in, false)
+	a.changePRTrigger(w, r, id, in, false, false)
 }
 
 // changePRTrigger changes trigger id as in says, approving it again; shown:
-// only as the accounts the user was shown.
-func (a *agentAPI) changePRTrigger(w http.ResponseWriter, r *http.Request, id string, in prTriggerSave, shown bool) {
+// only as the accounts the user was shown; reviewers: it may be given new
+// ones, theirs shown too.
+func (a *agentAPI) changePRTrigger(w http.ResponseWriter, r *http.Request, id string, in prTriggerSave, shown, reviewers bool) {
 	if in.Updated == "" {
 		writeJobError(w, invalidPRTrigger("updated is required"))
 		return
@@ -511,9 +566,18 @@ func (a *agentAPI) changePRTrigger(w http.ResponseWriter, r *http.Request, id st
 	if in.Enabled == nil {
 		in.Enabled = &old.Enabled
 	}
-	next, err := a.checkedPRTrigger(r.Context(), in.prTriggerInput, old.Repo, old.Authors)
+	if in.Reviewers == nil {
+		// A page from before reviewers never dropped them on purpose
+		for _, r := range old.Reviewers {
+			in.Reviewers = append(in.Reviewers, r.Login)
+		}
+	}
+	next, err := a.checkedPRTrigger(r.Context(), in.prTriggerInput, old)
+	if err == nil && !reviewers {
+		err = next.reviewersAllowed(old.Reviewers)
+	}
 	if err == nil && shown {
-		err = a.asShown(next.Authors, in.Accounts)
+		err = a.asShown(next.accounts(reviewers), in.Accounts)
 	}
 	if err != nil {
 		writeJobError(w, err)
@@ -538,6 +602,7 @@ func (a *agentAPI) changePRTrigger(w http.ResponseWriter, r *http.Request, id st
 		}
 		cur.Rule, cur.Title, cur.Repo, cur.RepoLabel, cur.Authors, cur.Base, cur.Drafts = prEventRule, next.Title, next.Repo, next.RepoLabel,
 			next.Authors, next.Base, next.Drafts
+		cur.Reviewers = next.Reviewers
 		cur.Rereview, cur.QuietMinutes, cur.MaxRounds, cur.Prompt = next.Rereview, next.QuietMinutes, next.MaxRounds, next.Prompt
 		cur.Run, cur.Enabled = next.Run, next.Enabled
 		cur.Run.Approval = &jobRunApproval{By: by, At: now, Digest: templateDigest(cur.template())}
@@ -548,7 +613,7 @@ func (a *agentAPI) changePRTrigger(w http.ResponseWriter, r *http.Request, id st
 		return
 	}
 	auditf("pr_trigger_updated", "trigger", id, "digest", t.Run.Approval.Digest, "kind", t.Run.Kind,
-		"mode", cmp.Or(t.Run.Mode, "default"), "base", t.Base, "setup", t.Run.Setup, "authors", len(t.Authors), "enabled", t.Enabled,
+		"mode", cmp.Or(t.Run.Mode, "default"), "base", t.Base, "setup", t.Run.Setup, "authors", len(t.Authors), "reviewers", len(t.Reviewers), "enabled", t.Enabled,
 		"by", by, "via", via)
 	a.dispatch.wake()
 	a.prTriggers.wake(id)

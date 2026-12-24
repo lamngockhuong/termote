@@ -524,7 +524,7 @@ func TestPRProposalStoreFile(t *testing.T) {
 			t.Errorf("%s: overwritten", name)
 		}
 	}
-	newer := strings.Replace(string(kept), `"v":1`, `"v":2`, 1)
+	newer := strings.Replace(string(kept), `"v":1`, fmt.Sprintf(`"v":%d`, prProposalsFormat+1), 1)
 	os.WriteFile(p.store.path(), []byte(newer), 0o600)
 	if err := p.store.remove("x"); !errors.Is(err, errSchedulesNewer) {
 		t.Errorf("newer: %v", err)

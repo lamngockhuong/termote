@@ -60,7 +60,7 @@ termote agents automation off                 # only when the user asks: Termote
 termote agents schedule list [--json]         # schedules: a job made on a cron expression, next and last run, missed runs
 termote agents schedule propose '<json>'      # {title, cron, timezone, workspace, prompt, run, keep}; the user saves it in the PWA
 termote agents trigger list [--json]          # pull request triggers, and the proposed ones the user has not saved
-termote agents trigger propose '<json>'       # {title, workspace, authors, base, prompt, run, drafts, rereview, quietMinutes, maxRounds}; the user saves it in the PWA
+termote agents trigger propose '<json>'       # {title, workspace, authors, reviewers, base, prompt, run, drafts, rereview, quietMinutes, maxRounds}; the user saves it in the PWA
 termote agents job remove <id>                # a done, failed or abandoned job only
 termote agents job finish <id> --close [--remove-worktree]   # after the user's yes: close its tab, remove its worktree
 termote agents job finish <id> --close --remove-worktree --close-tabs <key>,...   # also the idle shell tabs the user agreed to close
@@ -285,7 +285,8 @@ The rest of this section is about the questions you recorded with `ask add`.
   On a machine (`--machine <m> schedule propose --workspace <its workspace>`), the user saves it in the PWA
   with that machine open.
 - Pull request triggers: when the user asks for a job on each new pull request, `trigger propose` one (the
-  workspace, the authors' GitHub logins, the base branch, a prompt with `{pr}` or `{url}`,
+  workspace, the authors' GitHub logins, the base branch, `reviewers` (GitHub logins, never a team) only when the
+  user wants just the pull requests that ask one of those people to review, a prompt with `{pr}` or `{url}`,
   the run; never a mode that skips permissions). Nothing runs until the user saved it in the PWA (with
   `--machine <m>`, that machine open there), where they see the account each login names; never ask them to
   save it unseen. Once saved, each new pull request of the authors a trigger names, into its base branch, gets a job `<title> · PR #<n>` from the trigger's prompt

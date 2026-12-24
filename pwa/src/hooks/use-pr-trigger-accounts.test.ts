@@ -9,7 +9,12 @@ vi.mock('./use-mux-api', async (orig) => ({
 
 import { usePRTriggerAccounts } from './use-pr-trigger-accounts'
 
-const look = (...logins: string[]) => ({ workspace: 'w1', logins })
+const look = (...logins: string[]) => ({
+  workspace: 'w1',
+  logins,
+  reviewers: [] as string[],
+})
+const read = (...authors: object[]) => ({ authors, reviewers: [] as never[] })
 const ALICE = { id: 101, login: 'alice' }
 const BOB = { id: 102, login: 'bob' }
 
@@ -19,7 +24,7 @@ beforeEach(() => {
 
 describe('usePRTriggerAccounts', () => {
   it('reads only when asked, and keeps what was read to its own logins', async () => {
-    api.read.mockResolvedValue([ALICE])
+    api.read.mockResolvedValue(read(ALICE))
     const { result, rerender } = renderHook((l) => usePRTriggerAccounts(l), {
       initialProps: look('alice'),
     })
@@ -31,10 +36,15 @@ describe('usePRTriggerAccounts', () => {
     act(() => result.current.check())
     expect(result.current.reading).toBe(true)
     await act(async () => {})
-    expect(result.current).toMatchObject({ accounts: [ALICE], reading: false })
+    expect(result.current).toMatchObject({
+      accounts: read(ALICE),
+      reading: false,
+    })
     // The same login in another case is the same account
     rerender(look('Alice'))
-    expect(result.current.accounts).toEqual([ALICE])
+    expect(result.current.accounts).toEqual(read(ALICE))
+    rerender({ ...look('alice'), reviewers: ['bob'] })
+    expect(result.current.accounts).toBeUndefined()
     rerender(look('bob'))
     expect(result.current.accounts).toBeUndefined()
   })
@@ -49,21 +59,24 @@ describe('usePRTriggerAccounts', () => {
     act(() => result.current.check())
     rerender(look('bob'))
     act(() => result.current.check())
-    await act(async () => land[1]([BOB]))
-    await act(async () => land[0]([ALICE]))
-    expect(result.current.accounts).toEqual([BOB])
+    await act(async () => land[1](read(BOB)))
+    await act(async () => land[0](read(ALICE)))
+    expect(result.current.accounts).toEqual(read(BOB))
     act(() => result.current.check())
     unmount()
-    await act(async () => land[2]([ALICE]))
+    await act(async () => land[2](read(ALICE)))
     expect(result.current.accounts).toBeUndefined()
   })
 
   it('starts with the accounts known, and tells a failure', async () => {
     api.read.mockRejectedValue(new Error('x'))
     const { result } = renderHook(() =>
-      usePRTriggerAccounts(look('alice'), [ALICE]),
+      usePRTriggerAccounts(look('alice'), {
+        authors: [ALICE],
+        reviewers: [],
+      }),
     )
-    expect(result.current.accounts).toEqual([ALICE])
+    expect(result.current.accounts).toEqual(read(ALICE))
     act(() => result.current.check())
     await act(async () => {})
     expect(result.current).toMatchObject({

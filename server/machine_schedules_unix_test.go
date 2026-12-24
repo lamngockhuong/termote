@@ -120,6 +120,14 @@ func TestMachineSchedulesFromSignedInBrowser(t *testing.T) {
 	if got, ok := m.machine.schedules.trigger(id); !ok || got.Run.Approval.By != by {
 		t.Errorf("saved proposal %+v, want by %s", got, by)
 	}
+	// With reviewers, at the path of their own
+	f.reply("api --method=GET --hostname=github.com users/bob --jq="+ghUserJq, fakeGhReply{Out: `{"id":202,"login":"bob","type":"User"}`})
+	tr = triggerBody(map[string]any{"workspace": "$1", "id": "00000000000000ee", "enabled": false, "reviewers": []string{"bob"},
+		"accounts": []prAccount{{Login: "alice", ID: 101, Host: "github.com"}, {Login: "bob", ID: 202, Host: "github.com"}}})
+	id, _ = saved(t, do("POST", "pr-triggers/00000000000000ee/reviewers", tr), "trigger")
+	if got, ok := m.machine.schedules.trigger(id); !ok || len(got.Reviewers) != 1 || got.Reviewers[0].ID != 202 {
+		t.Errorf("with reviewers %+v", got)
+	}
 	if rec := do("DELETE", "pr-trigger-proposals/00000000000000dd", nil); rec.Code != http.StatusOK {
 		t.Errorf("dismiss: %d %s", rec.Code, rec.Body)
 	}
@@ -131,7 +139,7 @@ func TestMachineSchedulesFromSignedInBrowser(t *testing.T) {
 	if left, err := m.machine.prProposals.list(); err != nil || len(left) != 0 {
 		t.Errorf("left %+v %v", left, err)
 	}
-	for _, p := range []string{"schedules", "schedules/*", "pr-triggers", "pr-triggers/*", "pr-triggers/legacy", "pr-trigger-proposals/*"} {
+	for _, p := range []string{"schedules", "schedules/*", "pr-triggers", "pr-triggers/*", "pr-triggers/legacy", "pr-triggers/*/reviewers", "pr-trigger-proposals/*"} {
 		if !strings.Contains(logs.String(), `path="`+p+`"`) {
 			t.Errorf("no machine-request for %s: %s", p, logs)
 		}
@@ -168,7 +176,7 @@ func TestMachineSchedulesRefusals(t *testing.T) {
 		}
 	}
 	for _, p := range []string{"schedules/", "schedules/a/missed/x", "schedules/a/x", "schedulesx", "schedule", "schedule-preview/x", "schedule-previews",
-		"schedule-proposals/a/b", "schedule-proposal", "pr-triggers/a/b", "pr-triggers/legacy/x", "pr-triggersx", "pr-trigger",
+		"schedule-proposals/a/b", "schedule-proposal", "pr-triggers/a/b", "pr-triggers/a/reviewers/x", "schedules/a/reviewers", "pr-triggers/legacy/x", "pr-triggersx", "pr-trigger",
 		"pr-trigger-proposals/a/b", "pr-trigger-proposal", "pr-trigger-authors/x", "pr-trigger-matches/x", "pr-trigger-"} {
 		if rec := serve(m.h, apiRequest("GET", m.base+p, "")); rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "machine_route_forbidden") {
 			t.Errorf("%s: %d %s", p, rec.Code, rec.Body)
