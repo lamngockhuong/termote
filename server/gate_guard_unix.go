@@ -166,10 +166,7 @@ func startGuard(ctx context.Context, s gateSpec) (*guardedChild, error) {
 		case err = <-started:
 		case <-time.After(guardStartWait):
 			// It hangs. What it holds may have begun without a word of it.
-			g.end()
-			if <-started == nil {
-				<-g.ended
-			}
+			g.giveUp(started)
 			if s.out != nil {
 				g.group.kill(cmd)
 			}
@@ -188,6 +185,15 @@ func startGuard(ctx context.Context, s gateSpec) (*guardedChild, error) {
 func (g *guardedChild) end() {
 	endTree(g.group.guard)
 	_ = g.cmd.Process.Kill() // this process's own child, also when nobody can look it up
+}
+
+// giveUp ends a guard whose start nobody waits for any more, and returns once
+// follow has ended the command too, which may have started just now.
+func (g *guardedChild) giveUp(started <-chan error) {
+	g.end()
+	if <-started == nil {
+		<-g.ended
+	}
 }
 
 // follow reads the guard's events until it ends.

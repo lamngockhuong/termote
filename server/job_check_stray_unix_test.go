@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"path/filepath"
 	"runtime"
 	"testing"
@@ -115,6 +116,39 @@ func TestCheckGuardStuckStarting(t *testing.T) {
 			}
 		case <-time.After(20 * time.Second):
 			t.Errorf("%s: the check does not end", when)
+		}
+		for _, p := range pids {
+			testKill(p)
+		}
+		gateGone(t, pids)
+	}
+}
+
+// A caller that gives up while the command starts all the same gets it, to end
+// as any other; one that gives up as the start is told leaves nothing of it.
+func TestGuardGivenUpAsItStarts(t *testing.T) {
+	h := quickGate(t)
+	start := func(ctx context.Context) (*guardedChild, string) {
+		t.Helper()
+		work := t.TempDir()
+		g, err := startGuard(ctx, gateSpec{exe: h.exe, path: h.exe, argv: []string{h.exe, "do", "tree", work, "2"}, vars: terminalEnv(),
+			dir: t.TempDir(), out: io.Discard})
+		if err != nil {
+			t.Fatal(err)
+		}
+		gateUntil(t, "the command and its child", func() bool { return len(tickers(work)) == 2 })
+		return g, work
+	}
+	over, cancel := context.WithCancel(t.Context())
+	cancel()
+	for _, ctx := range []context.Context{over, t.Context()} {
+		g, work := start(ctx)
+		pids := append(tickers(work), g.cmd.Process.Pid)
+		started := make(chan error, 1)
+		started <- nil
+		g.giveUp(started)
+		if anyAlive(pids) {
+			t.Errorf("left running: %v", pids)
 		}
 		for _, p := range pids {
 			testKill(p)

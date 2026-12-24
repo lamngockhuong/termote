@@ -135,6 +135,21 @@ func TestSetupRunsBesideADeadDisk(t *testing.T) {
 	}
 }
 
+// The approval taken back, or the agent another one, between the round and the
+// start of its check: nothing waits for a slot, and nothing runs.
+func TestJobCheckUnapprovedAsItStarts(t *testing.T) {
+	ct := doneCheckTest(t, nil)
+	unapproved, other := ct.job(), ct.job()
+	unapproved.Run.Approval = nil
+	other.Agent.Session = "another"
+	for _, j := range []job{unapproved, other} {
+		ct.agent.runCheck(t.Context(), j, newSetupRunID(), "x")
+	}
+	if j := ct.want("active", "", ""); j.checking() || ct.ran() != 0 {
+		t.Errorf("%+v, %d runs", j.Check, ct.ran())
+	}
+}
+
 // The disk goes as the slot comes: the check can still be stopped, and gives
 // its slot back.
 func TestJobCheckDiskGoneAsItBegins(t *testing.T) {
