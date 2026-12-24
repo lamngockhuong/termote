@@ -295,6 +295,15 @@ var (
 // pwa/src/utils/deep-link.ts).
 const planLink = "/#/overview?plan=1"
 
+// jobLink opens the Plan on job id (formatOverviewJobLink there). A
+// machine's job is not in this server's Plan, which opens alone.
+func jobLink(machine, id string) string {
+	if machine != "" {
+		return planLink
+	}
+	return planLink + "&job=" + id
+}
+
 // compose is the notification of ev; ok false when it shows none.
 func (f *Feed) compose(ctx context.Context, b *Backend, ev feedEvent) (Notification, bool) {
 	prefs := f.proxy.Prefs
@@ -333,7 +342,7 @@ func (f *Feed) compose(ctx context.Context, b *Backend, ev feedEvent) (Notificat
 				body = text["jobFallback"]
 			}
 		}
-		return Notification{ID: "termote-job-" + ev.JobID, Title: text[head], Body: body, Link: planLink}, true
+		return Notification{ID: "termote-job-" + ev.JobID, Title: text[head], Body: body, Link: jobLink(machine, ev.JobID)}, true
 	}
 	if ev.Kind != "blocked" && ev.Kind != "done" || ev.GroupID == "" || ev.TabID == "" || ev.PaneID == "" {
 		return Notification{}, false
@@ -419,9 +428,10 @@ var (
 	linkSegRe = regexp.MustCompile(`^` + linkSeg + `$`)
 	// linkRe: the start; a machine's; a pane's, its Chat view too (a
 	// notification's); a tab's or a pane's of a deep link, with one of
-	// LinkViews and local=1 in this order (DeepLink.AppLink); the plan.
+	// LinkViews and local=1 in this order (DeepLink.AppLink); the plan, on a
+	// job of it too.
 	linkRe = regexp.MustCompile(`^/((\?machine=[0-9a-f]{16})?(#/s/` + linkSeg + `/` + linkSeg + `/` + linkSeg + `(\?view=chat)?` +
-		`|#/overview\?plan=1)?` +
+		`|#/overview\?plan=1(&job=[0-9a-f]{16})?)?` +
 		`|#/s/` + linkSeg + `/` + linkSeg + `(/` + linkSeg + `)?\?(view=(` + strings.Join(LinkViews, "|") + `)&)?local=1)$`)
 )
 

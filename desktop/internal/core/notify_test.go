@@ -93,7 +93,7 @@ func TestCompose(t *testing.T) {
 		}
 	}
 	if n, ok := compose(feedEvent{Kind: "job_review", JobID: "aaaaaaaaaaaaaaaa"}); !ok || n.Body != "Fix the login" ||
-		n.Link != planLink || n.ID != "termote-job-aaaaaaaaaaaaaaaa" || !ValidLink(n.Link) {
+		n.Link != "/#/overview?plan=1&job=aaaaaaaaaaaaaaaa" || n.ID != "termote-job-aaaaaaaaaaaaaaaa" || !ValidLink(n.Link) {
 		t.Fatalf("job: %+v", n)
 	}
 	if n, _ := compose(feedEvent{Kind: "job_review", JobID: "bbbbbbbbbbbbbbbb"}); n.Body != "A job is ready for you to review" {
@@ -119,7 +119,7 @@ func TestComposeHiddenJob(t *testing.T) {
 	body := func(kind, job, machine string) string {
 		t.Helper()
 		n, ok := f.compose(ctx, b, feedEvent{Kind: kind, JobID: job, MachineID: machine})
-		if !ok || n.Title == "" || n.Link != planLink {
+		if !ok || n.Title == "" || n.Link != jobLink(machine, job) || !ValidLink(n.Link) {
 			t.Fatalf("%s %s %s: %+v", kind, job, machine, n)
 		}
 		return n.Body
@@ -206,12 +206,13 @@ func TestLinksAndNames(t *testing.T) {
 	if got := encodeURIComponent("a b/é$-_.!~*'()"); got != "a%20b%2F%C3%A9%24-_.!~*'()" {
 		t.Fatal(got)
 	}
-	for _, ok := range []string{"/", "/#/s/a/b/c", "/?machine=0123456789abcdef", "/#/overview?plan=1"} {
+	for _, ok := range []string{"/", "/#/s/a/b/c", "/?machine=0123456789abcdef", "/#/overview?plan=1", "/#/overview?plan=1&job=0123456789abcdef"} {
 		if !ValidLink(ok) {
 			t.Errorf("%q refused", ok)
 		}
 	}
-	for _, bad := range []string{"", "//evil", "/#/s/a/b", "/#/s/a b/c/d", "javascript:alert(1)", "/?machine=x#/s/a/b/c", "/x"} {
+	for _, bad := range []string{"", "//evil", "/#/s/a/b", "/#/s/a b/c/d", "javascript:alert(1)", "/?machine=x#/s/a/b/c", "/x",
+		"/#/overview?plan=1&job=x", "/#/overview?plan=1&job=0123456789abcdef&x=1", "/#/overview?job=0123456789abcdef"} {
 		if ValidLink(bad) {
 			t.Errorf("%q accepted", bad)
 		}

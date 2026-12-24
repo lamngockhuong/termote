@@ -201,13 +201,16 @@ func workedText(w webhookWords, ms int64) string {
 	return fmt.Sprintf(w.minutes, int(d/time.Minute))
 }
 
-// messageLink is the address that opens m's pane (or a job's Plan) from
+// messageLink is the address that opens m's pane (or the Plan, on m's job) from
 // base, as termote url makes it; "" without a base.
 func messageLink(base string, m *webhookMessage) string {
 	if base == "" || m == nil {
 		return ""
 	}
-	if m.JobID != "" || m.ScheduleID != "" {
+	if m.JobID != "" {
+		return base + "/#/overview?plan=1&job=" + url.QueryEscape(m.JobID)
+	}
+	if m.ScheduleID != "" {
 		return base + "/#/overview?plan=1"
 	}
 	if m.GroupID == "" || m.TabID == "" {

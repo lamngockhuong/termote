@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest'
 import {
   asksOverviewPlan,
   asksSettingsUpdates,
+  dropOverviewJob,
   formatDeepLink,
+  formatOverviewJobLink,
   formatOverviewLink,
   OVERVIEW_HASH,
   OVERVIEW_PLAN_HASH,
+  overviewPlanJob,
   parseDeepLink,
   parseScreenLink,
   parseSolo,
@@ -100,6 +103,33 @@ describe('asksSettingsUpdates', () => {
   })
   it('is no pane link', () => {
     expect(parseDeepLink(SETTINGS_UPDATES_HASH)).toBeNull()
+  })
+})
+
+describe('the job an address asks the Plan for', () => {
+  const ID = '0123456789abcdef'
+
+  it('is read back from the link, and only as an id beside the Plan', () => {
+    expect(formatOverviewJobLink(ID)).toBe(`#/overview?plan=1&job=${ID}`)
+    expect(asksOverviewPlan(formatOverviewJobLink(ID))).toBe(true)
+    expect(overviewPlanJob(formatOverviewJobLink(ID))).toBe(ID)
+    expect(overviewPlanJob(`#/overview?job=${ID}`)).toBeUndefined()
+    expect(overviewPlanJob('#/overview?plan=1&job="]x')).toBeUndefined()
+    expect(overviewPlanJob(OVERVIEW_PLAN_HASH)).toBeUndefined()
+  })
+
+  it('leaves the address once shown, the rest kept', () => {
+    const drop = (hash: string) => {
+      window.history.replaceState(null, '', `/${hash}`)
+      dropOverviewJob()
+      return window.location.hash
+    }
+    expect(drop(`#/overview?solo=1&plan=1&job=${ID}`)).toBe(
+      '#/overview?solo=1&plan=1',
+    )
+    expect(drop(OVERVIEW_PLAN_HASH)).toBe(OVERVIEW_PLAN_HASH)
+    expect(drop('#/s/g/t')).toBe('#/s/g/t')
+    window.history.replaceState(null, '', '/')
   })
 })
 

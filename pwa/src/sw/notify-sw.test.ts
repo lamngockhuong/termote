@@ -4,7 +4,7 @@ import source from '../../public/notify-sw.js?raw'
 import { LOCALES } from '../i18n'
 import { tFor } from '../i18n/i18n-context'
 import { cleanName, notificationContent } from '../utils/agent-notify'
-import { OVERVIEW_PLAN_HASH } from '../utils/deep-link'
+import { formatOverviewJobLink, OVERVIEW_PLAN_HASH } from '../utils/deep-link'
 import {
   HIDDEN_URL,
   hiddenGroupIds,
@@ -1333,21 +1333,28 @@ describe('notify-sw.js job reviews', () => {
     expect(calls).toEqual([])
   })
 
-  it("opens the overview's Plan", async () => {
+  it("opens the overview's Plan on the job", async () => {
     keep('en')
     expect(OVERVIEW_PLAN_HASH).toBe('#/overview?plan=1')
+    const hash = `#/overview?plan=1&job=${ID}`
+    expect(formatOverviewJobLink(ID)).toBe(hash)
     const win = windowClient()
     const open = loadWorker([win])
     await open.dispatch('notificationclick', click({ job: ID }))
     expect(win.postMessage).toHaveBeenCalledWith({
       type: 'termote-open',
-      hash: OVERVIEW_PLAN_HASH,
+      hash,
       machine: '',
     })
 
     const none = loadWorker()
     await none.dispatch('notificationclick', click({ job: ID }))
-    expect(none.clients.openWindow).toHaveBeenCalledWith(
+    expect(none.clients.openWindow).toHaveBeenCalledWith(`/${hash}`)
+
+    // Not an id the server makes: the Plan alone
+    const bad = loadWorker()
+    await bad.dispatch('notificationclick', click({ job: '../x' }))
+    expect(bad.clients.openWindow).toHaveBeenCalledWith(
       `/${OVERVIEW_PLAN_HASH}`,
     )
   })

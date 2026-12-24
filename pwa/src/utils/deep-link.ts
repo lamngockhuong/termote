@@ -178,6 +178,39 @@ export function asksOverviewPlan(hash: string): boolean {
   return q !== -1 && new URLSearchParams(hash.slice(q + 1)).get('plan') === '1'
 }
 
+// A job's id, as the server makes them
+const JOB_ID = /^[0-9a-f]{16}$/
+
+// The overview's address that brings one job of its Plan into view: what a
+// job's notification opens.
+export function formatOverviewJobLink(jobId: string): string {
+  return `${OVERVIEW_PLAN_HASH}&job=${jobId}`
+}
+
+// The job an address asking for the Plan names, or undefined.
+export function overviewPlanJob(hash: string): string | undefined {
+  if (!asksOverviewPlan(hash)) return undefined
+  const job = new URLSearchParams(hash.slice(hash.indexOf('?') + 1)).get('job')
+  return job && JOB_ID.test(job) ? job : undefined
+}
+
+// Takes the job out of the page's address, the rest kept: the job was
+// shown, and the same address navigated to again (its next notification) is
+// then a change the page hears of.
+export function dropOverviewJob() {
+  const { hash } = window.location
+  if (!asksOverviewPlan(hash)) return
+  const q = hash.indexOf('?')
+  const params = new URLSearchParams(hash.slice(q + 1))
+  if (!params.has('job')) return
+  params.delete('job')
+  window.history.replaceState(
+    window.history.state,
+    '',
+    `${hash.slice(0, q)}?${params}`,
+  )
+}
+
 // The hash for the overview, in a focus window when solo.
 export function formatOverviewLink({ solo }: { solo?: boolean } = {}): string {
   return solo ? `${OVERVIEW_HASH}?solo=1` : OVERVIEW_HASH

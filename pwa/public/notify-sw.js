@@ -107,6 +107,13 @@
   // OVERVIEW_PLAN_HASH in src/utils/deep-link.ts.
   const PLAN_HASH = '#/overview?plan=1'
 
+  // The Plan's address with the job a notification tells of, the same as
+  // formatOverviewJobLink in src/utils/deep-link.ts; the Plan alone for
+  // anything but a job's id.
+  function jobHash(id) {
+    return /^[0-9a-f]{16}$/.test(id) ? `${PLAN_HASH}&job=${id}` : PLAN_HASH
+  }
+
   self.addEventListener('notificationclick', (event) => {
     event.notification.close()
     const data = event.notification.data
@@ -114,9 +121,13 @@
       event.waitUntil(openProposal())
       return
     }
-    // A job of this server's plan waits for a review, or one of its
-    // schedules needs a look
-    if (typeof data?.job === 'string' || data?.schedule === true) {
+    // A job of this server's plan needs a look: the Plan opens on it
+    if (typeof data?.job === 'string') {
+      event.waitUntil(openPane(jobHash(data.job), ''))
+      return
+    }
+    // One of its schedules does
+    if (data?.schedule === true) {
       event.waitUntil(openPane(PLAN_HASH, ''))
       return
     }

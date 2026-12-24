@@ -112,7 +112,7 @@ function loaded(over: Partial<JobsState> = {}): JobsState {
 function show(
   over: Partial<JobsState> = {},
   readOnly = false,
-  focus?: object,
+  focus?: { job?: string },
   extra: Partial<Parameters<typeof OverviewJobs>[0]> = {},
 ) {
   store.state = loaded(over)
@@ -840,6 +840,165 @@ describe('OverviewJobs', () => {
     show({}, false, {}, { onFocused })
     expect(screen.getByRole('heading', { name: 'Plan' })).toHaveFocus()
     expect(onFocused).toHaveBeenCalledTimes(1)
+  })
+
+  describe('the job a notification asks for', () => {
+    const card = (name: string) => screen.getByRole('article', { name })
+
+    it('is marked, focused and open beside the list on a wide screen', () => {
+      const slot = document.createElement('div')
+      document.body.append(slot)
+      const onFocused = vi.fn()
+      const onCloseActivity = vi.fn()
+      show(
+        {},
+        false,
+        { job: 'v' },
+        { onFocused, onCloseActivity, wide: true, detailSlot: slot },
+      )
+      const button = within(card('job v')).getByRole('button')
+      expect(button).toHaveAttribute('aria-pressed', 'true')
+      expect(button).toHaveFocus()
+      expect(
+        within(slot).getByRole('heading', { name: 'job v' }),
+      ).toBeInTheDocument()
+      expect(onFocused).toHaveBeenCalledTimes(1)
+      expect(onCloseActivity).toHaveBeenCalled()
+      slot.remove()
+    })
+
+    it.each([
+      'v',
+      // In the finished table, whose own box scrolls sideways
+      'd',
+    ])('scrolls the list to job %s, below the sticky heading', (id) => {
+      const css = document.createElement('style')
+      css.textContent = '.overflow-x-auto { overflow-y: auto }'
+      document.head.append(css)
+      const scroller = document.createElement('div')
+      scroller.style.overflowY = 'auto'
+      document.body.append(scroller)
+      const top = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: HTMLElement) {
+          return { top: this.dataset.job === id ? 500 : 0 } as DOMRect
+        })
+      store.state = loaded()
+      render(
+        <OverviewJobs
+          readOnly
+          agents={AGENTS}
+          onOpenPane={vi.fn()}
+          focus={{ job: id }}
+        />,
+        { container: scroller },
+      )
+      expect(scroller.scrollTop).toBe(460)
+      top.mockRestore()
+      scroller.remove()
+      css.remove()
+    })
+
+    it('opens in a sheet on a narrow screen', () => {
+      show({}, false, { job: 'v' })
+      expect(screen.getByRole('dialog', { name: 'job v' })).toBeVisible()
+    })
+
+    it('is only marked on a view-only device', () => {
+      show({}, true, { job: 'v' })
+      expect(card('job v').className).toContain('border-accent')
+      expect(card('job t').className).not.toContain('border-accent')
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+
+    it('is found in the finished table', () => {
+      show({}, true, { job: 'd' })
+      expect(finished()).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByRole('row', { name: /job d/ }).className).toContain(
+        'bg-accent/10',
+      )
+    })
+
+    it('shows over the search, the orchestrator and the workspace that hide it', () => {
+      localStorage.setItem(
+        'termote-plan-view:',
+        JSON.stringify({ filter: 'ws:w1' }),
+      )
+      const onClearOwner = vi.fn()
+      const over: Partial<JobsState> = {
+        jobFields: ['workspace'],
+        jobs: [
+          job('a', { workspace: 'w1' }),
+          job('b', { workspace: 'w2' }),
+          job('c', { workspace: 'w2' }),
+        ],
+      }
+      const { rerender } = show(over, true)
+      expect(screen.queryByRole('article', { name: 'job b' })).toBeNull()
+      const props = { readOnly: true, agents: AGENTS, onOpenPane: vi.fn() }
+      fireEvent.change(screen.getByRole('searchbox'), {
+        target: { value: 'job a' },
+      })
+      rerender(<OverviewJobs {...props} focus={{ job: 'b' }} />)
+      expect(card('job b').className).toContain('border-accent')
+      expect(screen.getByRole('searchbox')).toHaveValue('')
+      // The choice stays saved, and choosing again filters again
+      expect(localStorage.getItem('termote-plan-view:')).toContain('ws:w1')
+      fireEvent.change(screen.getByRole('combobox'), {
+        target: { value: 'ws:w1' },
+      })
+      expect(screen.queryByRole('article', { name: 'job b' })).toBeNull()
+      rerender(
+        <OverviewJobs
+          {...props}
+          focus={{ job: 'b' }}
+          ownerFilter="%1"
+          onClearOwner={onClearOwner}
+        />,
+      )
+      expect(onClearOwner).toHaveBeenCalledTimes(1)
+    })
+
+    it('waits for the read that lists it, the title focused meanwhile', () => {
+      const { rerender } = show({ jobs: [job('t')] }, false, { job: 'v' })
+      expect(screen.getByRole('heading', { name: 'Plan' })).toHaveFocus()
+      expect(screen.queryByRole('dialog')).toBeNull()
+      store.state = loaded()
+      rerender(
+        <OverviewJobs readOnly={false} agents={AGENTS} onOpenPane={vi.fn()} />,
+      )
+      expect(screen.getByRole('dialog', { name: 'job v' })).toBeVisible()
+    })
+
+    it('is marked in the graph, which leaves out one with no dependency', () => {
+      localStorage.setItem(
+        'termote-plan-view:',
+        JSON.stringify({ layout: 'graph' }),
+      )
+      const jobs = [
+        job('a'),
+        job('b', { after: ['a'], waitsOn: ['a'] }),
+        job('c'),
+      ]
+      const { unmount } = show({ jobs }, false, { job: 'b' }, { wide: true })
+      const node = document.querySelector('[data-node="b"]')
+      expect(node).toHaveAttribute('aria-pressed', 'true')
+      expect(node).toHaveFocus()
+      unmount()
+      show({ jobs }, false, { job: 'c' })
+      expect(screen.getByRole('dialog', { name: 'job c' })).toBeVisible()
+    })
+
+    it('stays unnamed when its workspace is hidden', () => {
+      show(
+        { jobs: [job('a', { workspace: 'w1' }), job('t')] },
+        false,
+        { job: 'a' },
+        { hiddenGroupIds: new Set(['w1']) },
+      )
+      expect(screen.queryByText('job a')).toBeNull()
+      expect(screen.getByRole('heading', { name: 'Plan' })).toHaveFocus()
+    })
   })
 
   describe('priority, dependencies and workspaces', () => {

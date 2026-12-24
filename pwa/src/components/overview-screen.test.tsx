@@ -1356,6 +1356,35 @@ describe('OverviewScreen, the Plan', () => {
   })
 })
 
+describe('OverviewScreen, the job its address names', () => {
+  const ID = '0123456789abcdef'
+  const HASH = `#/overview?plan=1&job=${ID}`
+
+  it('opens it each time it is asked for, and leaves the address', async () => {
+    mockFetchJobs.mockResolvedValue({
+      jobs: [
+        { id: ID, title: 'Fix login', state: 'review', updated: 'u', live: {} },
+      ],
+      readOnly: false,
+    })
+    window.location.hash = HASH
+    renderScreen()
+    await act(async () => {})
+    const details = () => screen.queryByRole('dialog', { name: 'Fix login' })
+    expect(details()).toBeInTheDocument()
+    expect(window.location.hash).toBe('#/overview?plan=1')
+    fireEvent.click(screen.getByRole('button', { name: 'Close the details' }))
+    expect(details()).toBeNull()
+    // Its next notification: the same address is a change again
+    await act(async () => {
+      window.location.hash = HASH
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    expect(details()).toBeInTheDocument()
+    expect(window.location.hash).toBe('#/overview?plan=1')
+  })
+})
+
 describe('OverviewScreen, the tabs', () => {
   const job = (id: string, status: string) => ({
     id,
