@@ -237,7 +237,7 @@ var (
 func (d gateDir) takeAll(name, worktree, agent string) (free func(), err error) {
 	now := time.Now()
 	t, err := d.newTicket(gateEntry{Version: gateEntryVersion, ID: newGateID(), Name: name, Worktree: worktree, Agent: agent,
-		State: gateWaitLoad, PID: os.Getpid(), Created: now}, new(sync.Mutex))
+		State: gateWaitLoad, PID: os.Getpid(), Created: now, Cleaning: true}, new(sync.Mutex))
 	if err != nil {
 		return nil, err
 	}

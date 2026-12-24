@@ -53,6 +53,8 @@ type gateEntry struct {
 	// Queued is when it first asked for a slot: its place in the queue.
 	Queued  time.Time `json:"queued,omitzero"`
 	Started time.Time `json:"started,omitzero"`
+	// Cleaning: it holds every slot while a cache is cleaned (takeAll).
+	Cleaning bool `json:"cleaning,omitempty"`
 	// Stopped: its gate has not run for a while. Worked out when read.
 	Stopped bool `json:"-"`
 }

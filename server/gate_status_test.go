@@ -52,7 +52,7 @@ func TestGateStatus(t *testing.T) {
 			t.Errorf("no %q in\n%s", want, s)
 		}
 	}
-	if strings.Contains(s, "rm") {
+	if strings.Contains(s, "Now run") {
 		t.Errorf("another command's text is shown:\n%s", s)
 	}
 	// A watcher's reading is used, unless --fresh asks for a new one.
@@ -76,7 +76,7 @@ func TestGateStatus(t *testing.T) {
 			t.Errorf("no %q in %s", k, js)
 		}
 	}
-	if len(m["running"].([]any)) != 1 || len(m["waiting"].([]any)) != 1 || strings.Contains(js, "rm") || strings.Contains(js, "nightly") {
+	if len(m["running"].([]any)) != 1 || len(m["waiting"].([]any)) != 1 || strings.Contains(js, "Now run") || strings.Contains(js, "nightly") {
 		t.Errorf("json = %s", js)
 	}
 	h.config(`{"slots": "x"}`)
@@ -320,5 +320,30 @@ func TestGateStatusTold(t *testing.T) {
 		if !strings.Contains(js, want) {
 			t.Errorf("no %q in\n%s", want, js)
 		}
+	}
+}
+
+// Commands that took more slots than the limit now allows are no cleaning.
+func TestGateStatusSlotsPastLimit(t *testing.T) {
+	old := newGateSampler
+	defer func() { newGateSampler = old }()
+	newGateSampler = func() gateSampler { return testSampler("") }
+	h := newGateHome(t)
+	c := watchCLI(h)
+	d, err := c.makeGateDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range gateMaxSlots {
+		k := testTicket(t, d, "go build")
+		defer k.close()
+		mustTake(t, k, gateMaxSlots, true)
+		k.update(func(e *gateEntry) { e.State, e.Started = gateRunning, time.Now() })
+	}
+	if err := c.cmdGate([]string{"status"}); err != nil {
+		t.Fatal(err)
+	}
+	if s := c.out.(*strings.Builder).String(); !strings.Contains(s, "16 of 2 in use") {
+		t.Errorf("no true count in\n%s", s)
 	}
 }
