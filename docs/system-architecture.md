@@ -1628,7 +1628,8 @@ after its last answer while the sheet is open.
 The gate itself is no part of the server: each `termote gate -- <cmd>` is a process of its own that takes a slot, a
 locked file in `<state dir>/gate`, and runs the command under a guard process (a Job Object on Windows) that ends
 the whole command and only then frees the slot when the gate is killed. The server is one more user of those files:
-it takes a slot for a job's check, and measures for the waiting gates while there are any. See [Command gate](features/command-gate.md).
+it takes a slot for a job's check, and shares what it measures with the gates.
+See [Command gate](features/command-gate.md).
 
 ### Agent activity (`/api/mux/activity`)
 
