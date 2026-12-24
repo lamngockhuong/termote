@@ -1124,8 +1124,8 @@ func (a *agentAPI) beginCheck(ctx context.Context, j job, off <-chan struct{}, b
 	})
 }
 
-// checkLooks are the last looks that did not come back (beginCheck), whose time
-// is that of their context.
+// checkLooks are the looks of beginCheck and of a finish that did not come back,
+// whose time is that of their context.
 var checkLooks = newGateLooks(time.Hour)
 
 // lastLook reads what the check of j, which has its slot, is to run on: errors
