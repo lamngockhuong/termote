@@ -1,7 +1,7 @@
 import { ChevronDown } from 'lucide-react'
 import { useId, useState } from 'react'
 import { agentLabel } from '../chat-agents'
-import { type GateState, useGateStatus } from '../hooks/use-gate-status'
+import { type GateState, LOST, useGateStatus } from '../hooks/use-gate-status'
 import { useMachines } from '../hooks/use-machines'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
@@ -160,16 +160,11 @@ const countsText = ({ running, waiting }: GateStatus, t: T) =>
 function GateBody({ state }: { state: GateState }) {
   const { t } = useT()
   if (state.is === 'ok') return <GateDetails gate={state.gate} />
+  const own = state.is === 'lost' && LOST.find((w) => w === state.code)
   const text =
-    state.is === 'loading'
-      ? t('shell.gate.loading')
-      : state.is === 'old'
-        ? t('shell.gate.old')
-        : state.code === 'late'
-          ? t('shell.gate.noAnswer')
-          : state.code
-            ? t(errorKey(state.code))
-            : t('shell.gate.unreadable')
+    state.is !== 'lost'
+      ? t(`shell.gate.${state.is}`)
+      : t(own ? `shell.gate.lost.${own}` : errorKey(state.code))
   return <p className="m-0 text-xs text-fg-muted">{text}</p>
 }
 

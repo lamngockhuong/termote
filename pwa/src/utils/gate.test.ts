@@ -115,6 +115,15 @@ describe('parseGate', () => {
   })
 })
 
+it('tells a folder by its last name', () => {
+  const at = (worktree: unknown) =>
+    parseGate({ commands: [{ worktree }] }).commands?.[0].worktree
+  expect(at('/home/bob/api/')).toBe('api')
+  expect(at('C:\\Users\\bob\\web')).toBe('web')
+  expect(at('api')).toBe('api')
+  expect(at(5)).toBe('')
+})
+
 describe('what an answer is without', () => {
   const known = { slots: { limit: 2, used: 0 }, running: 0, waiting: 0 }
   const missing = (v: object) => parseGate({ ...known, ...v }).missing

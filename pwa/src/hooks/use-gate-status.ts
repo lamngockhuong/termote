@@ -10,12 +10,18 @@ export type GateState =
   | { is: 'ok'; gate: GateStatus }
   // Its Termote does not know the request
   | { is: 'old' }
-  // No answer to show; code is this server's word for why, 'late' for none in
-  // time, '' for one that cannot be read
+  // No answer to show; code is this server's word for why, or one of LOST
   | { is: 'lost'; code: string }
 
-const isLate = (err: unknown) =>
-  err instanceof DOMException && err.name === 'TimeoutError'
+// Why there is nothing to show, where the server gave no word for it
+export const LOST = ['late', 'unreached', 'error', 'unreadable'] as const
+
+function lostCode(err: unknown): string {
+  if (err instanceof RequestError) return err.code || 'error'
+  if (err instanceof DOMException && err.name === 'TimeoutError') return 'late'
+  // What fetch throws when the network fails
+  return err instanceof TypeError ? 'unreached' : 'unreadable'
+}
 
 // The load and the queue of the machine behind base (an /api/mux or
 // /api/machines/<id>/mux), asked at once and GATE_POLL after each answer for
@@ -38,7 +44,7 @@ export function useGateStatus(base: string): GateState {
         next =
           known?.status === 404 && !known.code
             ? { is: 'old' }
-            : { is: 'lost', code: known?.code || (isLate(err) ? 'late' : '') }
+            : { is: 'lost', code: lostCode(err) }
       }
       reading = false
       if (!alive) return

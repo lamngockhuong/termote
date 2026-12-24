@@ -67,7 +67,19 @@ describe('useGateStatus', () => {
     expect(result.current).toEqual({ is: 'lost', code: 'late' })
     fetchMock.mockImplementationOnce(async () => new Response('<html>'))
     await tick(GATE_POLL)
-    expect(result.current).toEqual({ is: 'lost', code: '' })
+    expect(result.current).toEqual({ is: 'lost', code: 'unreadable' })
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await tick(GATE_POLL)
+    expect(result.current).toEqual({ is: 'lost', code: 'unreached' })
+    fetchMock.mockImplementationOnce(async () => answer({}, 500))
+    await tick(GATE_POLL)
+    expect(result.current).toEqual({ is: 'lost', code: 'error' })
+    // An error of any length is not read whole
+    fetchMock.mockImplementationOnce(async () =>
+      answer({ error: 'x'.repeat(300 * 1024) }, 500),
+    )
+    await tick(GATE_POLL)
+    expect(result.current).toEqual({ is: 'lost', code: 'unreadable' })
   })
 
   it('asks nothing while the page is hidden, and at once when back', async () => {

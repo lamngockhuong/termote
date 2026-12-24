@@ -834,8 +834,11 @@ export async function fetchGate(base: string): Promise<GateStatus> {
   const res = await fetch(`${base}/gate`, {
     signal: AbortSignal.timeout(GATE_TIMEOUT_MS),
   })
-  if (!res.ok) throw await requestError(res)
-  return parseGate(JSON.parse(await readUpTo(res, GATE_MAX_BYTES)))
+  // An error too may be another machine's, of any length
+  const body = await readUpTo(res, GATE_MAX_BYTES)
+  if (!res.ok)
+    throw await requestError(new Response(body, { status: res.status }))
+  return parseGate(JSON.parse(body))
 }
 
 // One subagent of a Claude session. status is running until the transcript

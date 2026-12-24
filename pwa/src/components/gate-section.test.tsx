@@ -282,7 +282,9 @@ describe('OtherMachines', () => {
     render(<OtherMachines />)
     await settle()
     fireEvent.click(screen.getByRole('button', { name: /^Pi.*Not reached/ }))
-    expect(screen.getByText('Its answer could not be read.')).toBeTruthy()
+    expect(
+      screen.getByText('This device could not reach Termote.'),
+    ).toBeTruthy()
   })
 
   it('lists this server while another machine is open', async () => {

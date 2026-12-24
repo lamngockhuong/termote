@@ -110,6 +110,16 @@ const list = (v: unknown, max: number): Raw[] =>
   Array.isArray(v) ? v.slice(0, max).map(raw) : []
 const text = (v: unknown): string =>
   typeof v === 'string' ? v.slice(0, MAX_TEXT) : ''
+// A folder is told by its last name only
+const place = (v: unknown): string =>
+  typeof v === 'string'
+    ? text(
+        v
+          .slice(-4096)
+          .replace(/[/\\]+$/, '')
+          .replace(/^.*[/\\]/s, ''),
+      )
+    : ''
 const amount = (v: unknown): number | null =>
   typeof v === 'number' && Number.isFinite(v) ? Math.max(v, 0) : null
 const word = <T extends string>(v: unknown, words: readonly T[]): T | null =>
@@ -169,7 +179,7 @@ export function parseGate(value: unknown): GateStatus {
           state: word(c.state, STATES) ?? 'waiting-load',
           reason: word(c.reason, LOADS),
           seconds: amount(c.seconds) ?? 0,
-          worktree: text(c.worktree),
+          worktree: place(c.worktree),
           agent: word(c.agent, AGENTS) ?? '',
         }))
       : null,
@@ -179,7 +189,7 @@ export function parseGate(value: unknown): GateStatus {
           name: text(p.name),
           readBps: amount(p.readBps) ?? 0,
           writeBps: amount(p.writeBps) ?? 0,
-          worktree: text(p.worktree),
+          worktree: place(p.worktree),
           agent: word(p.agent, AGENTS) ?? '',
         }))
       : null,
