@@ -236,11 +236,12 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	// first, and a teardown that fails never keeps the worktree. Its
 	// state reaches the job through the runs' onChange.
 	if in.RemoveWorktree {
-		// It cannot be taken back, and reading the pull requests took a while.
-		if _, err := a.finishStill(checked); err != nil {
-			return nil, false, err
+		// It cannot be taken back, and what comes before it takes a while.
+		var changed error
+		a.finishTeardown(ctx, w, j, plan, func() bool { _, changed = a.finishStill(checked); return changed == nil })
+		if changed != nil {
+			return nil, false, changed
 		}
-		a.finishTeardown(ctx, w, j, plan)
 	}
 
 	holdForLock(w)

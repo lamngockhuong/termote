@@ -278,7 +278,7 @@ func TestSetupKeepsChecksOut(t *testing.T) {
 	begin() // nothing is kept once it is over
 	atHeader(h.setup, slip)
 	repo, _, _ := h.setup.checkSetup(h.repo)
-	if m := h.setup.teardown(t.Context(), repo, h.wt, "feat/x"); m == nil || m.State != setupOK || beside != errSetupRunning {
+	if m := h.setup.teardown(t.Context(), repo, h.wt, "feat/x", nil); m == nil || m.State != setupOK || beside != errSetupRunning {
 		t.Fatalf("teardown %+v, the check beside it %v", m, beside)
 	}
 	// A rerun that fails half way keeps nothing either.

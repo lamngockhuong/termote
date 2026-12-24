@@ -534,7 +534,7 @@ func (a *worktreeAPI) handleRemove(w http.ResponseWriter, r *http.Request) {
 				// Fails only on a writer without a connection (tests).
 				_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(t + worktreeLockWait + worktreeTimeout + 2*muxTimeout))
 			}
-			teardown = a.setup.teardown(r.Context(), repo, *body.Path, *body.Branch)
+			teardown = a.setup.teardown(r.Context(), repo, *body.Path, *body.Branch, nil)
 		}
 	}
 	ctx, release, ok := a.acquire(w, r, worktreeTimeout)

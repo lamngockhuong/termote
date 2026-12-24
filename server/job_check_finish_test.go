@@ -147,6 +147,27 @@ func TestJobFinishChangedBeforeTheTeardown(t *testing.T) {
 	}
 }
 
+// The job is changed after the finish read it, as its teardown is about to
+// start: none of the teardown commands runs.
+func TestJobFinishChangedAsTheTeardownStarts(t *testing.T) {
+	ran := filepath.Join(t.TempDir(), "ran")
+	ft := newFinishTest(t, true)
+	ft.push()
+	setup := testSetup(t)
+	key, err := worktreeSetupKey(ft.repo.main)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := setup.store.put(key, worktreeSetupConfig{Teardown: []string{shellLines("echo x > '"+ran+"'", "Set-Content '"+ran+"' x")}}, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	ft.agent.setup = setup
+	atHeader(setup, func() { ft.state("active") })
+	if got, out := ft.finish(map[string]any{"close": true, "removeWorktree": true}); got != http.StatusConflict || out["code"] != "job_conflict" || fileExists(ran) || len(ft.ff.closed)+len(ft.wm.removed) > 0 {
+		t.Errorf("finish = %d %v, teardown ran %t, closed %v, removed %v", got, out, fileExists(ran), ft.ff.closed, ft.wm.removed)
+	}
+}
+
 // The job is changed while its teardown runs: nothing is closed or removed.
 func TestJobFinishChangedByTheTeardown(t *testing.T) {
 	ft := newFinishTest(t, true)
