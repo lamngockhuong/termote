@@ -643,9 +643,9 @@ func (g *gateRun) loadReason(stuck []gateReason) string {
 	return text
 }
 
-// gateToldName is a name fit to show to another command's caller: a program's,
-// not a sentence a repository made a file name of.
-var gateToldName = regexp.MustCompile(`^[\p{L}\p{N}._+-]{1,40}( [a-z]+)?$`)
+// gateToldName is a name fit to show to another command's caller: one short
+// word, not a sentence a repository made a file name of.
+var gateToldName = regexp.MustCompile(`^[\p{L}\p{N}._+-]{1,40}$`)
 
 // slotReason names the commands holding the slots by the labels Termote made:
 // what their owners wrote could be a line meant for the agent reading this.

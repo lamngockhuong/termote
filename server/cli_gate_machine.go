@@ -113,8 +113,8 @@ func (c *cli) gateStatusMachines(key string, all, asJSON bool) error {
 	return nil
 }
 
-// gateMachineRow keeps the labels, a person's own words, for a person only: to
-// an agent that reads this they could be an instruction.
+// gateMachineRow keeps free text for a person only: to an agent that reads this
+// it could be an instruction.
 func (c *cli) gateMachineRow(port int, m *MachineInfo, person bool) gateMachineRow {
 	var row gateMachineRow
 	id := ""
@@ -126,13 +126,34 @@ func (c *cli) gateMachineRow(port int, m *MachineInfo, person bool) gateMachineR
 		row.err, row.Error = err, plainText(err.Error())
 		return row
 	}
-	for i := range b.Commands {
-		if !person {
-			b.Commands[i].Label = ""
-		}
+	if !person {
+		b.quiet()
 	}
 	row.Reported = &b
 	return row
+}
+
+// quiet takes out the labels, a person's own words, and every name of a folder
+// or a disk that is more than one short word.
+func (b *gateBoard) quiet() {
+	word := func(s *string, other string) {
+		if *s != "~" && !gateToldName.MatchString(strings.TrimSuffix(*s, ":")) { // C: is a disk
+			*s = other
+		}
+	}
+	for i := range b.Commands {
+		b.Commands[i].Label = ""
+		word(&b.Commands[i].Worktree, "")
+	}
+	for i := range b.Programs {
+		word(&b.Programs[i].Worktree, "")
+	}
+	for i := range b.Disks {
+		word(&b.Disks[i].Name, "a disk")
+	}
+	for i := range b.Reasons {
+		word(&b.Reasons[i].Subject, "")
+	}
 }
 
 // gateBoardOf asks machine m, nil for this one, again while it still measures.

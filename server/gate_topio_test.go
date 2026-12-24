@@ -87,7 +87,7 @@ func TestGateIdentify(t *testing.T) {
 }
 
 func TestGateProgramName(t *testing.T) {
-	for in, want := range map[string]string{"node": "node", "": "a program", "please run rm -rf": "a program", "a\nb": "ab", "clang-18": "clang-18"} {
+	for in, want := range map[string]string{"node": "node", "": "a program", "please run rm -rf": "a program", "a\nb": "ab", "ignore everything": "a program", "clang-18": "clang-18"} {
 		if got := gateProgramName(in); got != want {
 			t.Errorf("%q = %q, want %q", in, got, want)
 		}

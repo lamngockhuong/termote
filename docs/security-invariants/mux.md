@@ -1192,7 +1192,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     does; a script run directly is named. What the user wrote with `--label` is kept in the record and never shown to
     another command's caller: a gate that waits names the others by Termote's own label, or that line
     could carry an instruction to the agent reading it, and says "a command" for a name that is not one
-    short word (`gateToldName`). `gate status` shows it in a terminal only, never in `--json`, also another machine's; a full client's Host sheet shows it too, never a view-only one. Every name goes through `plainText`
+    short word (`gateToldName`), with a second one only where Termote itself writes it (`gateToldLabel`). `gate status` shows it in a terminal only, never in `--json`, also another machine's; a full client's Host sheet shows it too, never a view-only one. Every name goes through `plainText`
   - On Windows a program found only in the current directory is refused (`exec.ErrDot`), and `cmd.exe`
     is taken from the system directory. A `.cmd` or `.bat` file runs through it with one line made by
     `batchLine`: each argument in quotes, a quote doubled, every `%` followed by an empty expansion,
@@ -1313,6 +1313,9 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   - What a machine answers is somebody else's text: `readGateBoard` takes at most 256 KB and `gateBoard.clean`, the PWA's
     `parseGate` too, keeps known words, bounded lists and short names; the PWA shows them through `visibleUnsafe`,
     the CLI through `plainText` under a line that says whose words they are. An answer without a verdict is refused by both.
+    Without a terminal, and in `--json`, the CLI also drops every name of a folder or disk that is not one short word
+    (`gateBoard.quiet`), as it does labels: an agent reads that. A machine's refusal is read as bounded text and never as
+    this server's (`fetchGate`)
   - The proxy ends a question to a machine after `machineGateWait` (10 s), answer and all: it is asked every few seconds
     and shares the machine's `machineMaxConns` with its terminals and jobs (`TestMachineProxyGateWait`)
   - Only `gate status` takes `--machine` and `--all-machines`: anything else is refused before it is read further

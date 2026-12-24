@@ -151,6 +151,9 @@ func npmStyle(words ...string) []string {
 	return out
 }
 
+// cacheSlotLabel names a cleaning to the commands that wait for it.
+const cacheSlotLabel = "cache cleanup"
+
 func gateCacheNamed(name string) (gateCache, bool) {
 	for _, g := range gateCaches {
 		if g.name == name {

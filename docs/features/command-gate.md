@@ -280,7 +280,9 @@ answer has its reason in its place and the status is still 0. They only read: `-
 What another machine sends is taken as somebody else's text: at most 256 KB, 50 commands, known words only for
 states and reasons, short names, a folder by its last name (`server/gate_routes.go#gateBoard.clean`, `pwa/src/utils/gate.ts#parseGate`).
 An answer without a verdict is no status: both say that it cannot be read.
-The CLI drops hidden characters; the PWA shows them as marks. The CLI says the names are that machine's.
+The CLI drops hidden characters; the PWA shows them as marks. The CLI says the names are that machine's, and
+without a terminal or with `--json` leaves out labels and any name of a folder or disk that is more than one short word
+(`server/cli_gate_machine.go#gateBoard.quiet`).
 
 ### Caches
 
@@ -393,7 +395,7 @@ A waiting gate says why, for how long, and which commands hold the slots or, on 
 writes most to a busy disk (`server/gate_run.go#gateRun.slotReason`, `#gateRun.loadReason`). It names commands by the
 label Termote makes: the program and a known first word, never an argument, since that may be a password
 (`server/gate_label.go#gateAutoLabel`). A program whose name is not one short word is "a command"
-(`server/gate_run.go#gateToldName`).
+(`server/gate_status.go#gateToldLabel`).
 
 A damaged settings file or value is ignored with one line saying which; the command still runs. A wrong flag
 is refused.
@@ -466,6 +468,7 @@ only: with a number of its own, each command would follow another limit.
 - When the gate itself is killed while a tool cleans, the slots are free although the tool may go on. A cleaning
   command has no time limit; Ctrl-C ends it.
 - A shell that inherited a coding agent's variables, such as a tmux server an agent started, counts as the agent's.
+  One that an agent started without them, or a pane it types into, does not: the guide and the orchestrator skill tell agents never to answer.
 - A tool installed in a virtual environment of its own (`uv` with pipx), or in a clone of a version manager outside its
   usual folder, counts as a project's and is refused.
 - On Windows, sizes are file lengths, and a file with several hard links counts each time.

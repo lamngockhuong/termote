@@ -241,7 +241,7 @@ func (c *cli) holdGate() (free func(), err error) {
 		dir, err := os.Getwd()
 		return gateWorktree(dir), err
 	})
-	free, err = d.takeAll("cache cleanup", at, "")
+	free, err = d.takeAll(cacheSlotLabel, at, "")
 	if errors.Is(err, errGateInUse) {
 		return nil, errCleanWhileUsed
 	}

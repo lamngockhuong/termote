@@ -271,15 +271,19 @@ func (s *gateReport) queue(q gateQueue) {
 
 // gateToldWord is a word of one of the gate's files, fit to show to anybody.
 func gateToldWord(s string) string {
-	if s == "" || gateToldName.MatchString(s) && !strings.Contains(s, " ") {
+	if s == "" || gateToldName.MatchString(s) {
 		return s
 	}
 	return "unknown"
 }
 
-// gateToldLabel is another command's label, fit to show to anybody.
+// gateToldLabel is another command's label, fit to show to anybody: a program,
+// with a second word only where Termote itself writes that one.
 func gateToldLabel(name string) string {
-	if gateToldName.MatchString(name) {
+	program, word, two := strings.Cut(name, " ")
+	switch {
+	case name == checkSlotLabel, name == cacheSlotLabel,
+		gateToldName.MatchString(program) && (!two || slices.Contains(gateSubcommands[strings.ToLower(program)], word)):
 		return name
 	}
 	return "a command"
