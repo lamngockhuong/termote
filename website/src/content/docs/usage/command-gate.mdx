@@ -81,7 +81,7 @@ command never starts, even on an idle machine, unless you add `--run-anyway`; to
 | The command's | The command ran                                                             |
 | 75            | It did not run: the longest wait has passed, or the disk is full            |
 | 126, 127      | It could not be started, or was not found                                   |
-| 130           | You pressed Ctrl-C while it waited                                          |
+| 130           | You pressed Ctrl-C while it waited, or while its start hung (it was ended)  |
 
 If the gate is killed while the command runs, every process the command started ends with it, those in the
 background too, and the slot is free again. On macOS a background process whose own parent has already ended is
@@ -195,6 +195,8 @@ space included, and never sets `slots` or `runAnyway`. Each setting but `slots` 
 - The [check of a job](/usage/orchestrator/) that Automation runs takes a slot too, so it never adds to the
   commands you allow at once. It waits for a slot only, not for the machine's load. The one exception: when
   Termote's state folder cannot be used, the check runs without a slot, and its log says so.
+- On Linux and macOS a process you may not end, such as one started with `sudo`, keeps its slot until it ends by itself, also when
+  the job's check that started it is over or the gate was killed. The check's log says so.
 - WSL, Windows and a container count their commands separately.
 - In a sandbox that cannot write to Termote's state folder, such as Codex's default one, the gate warns once: it
   cannot limit how many commands run, but still waits while the machine is overloaded.

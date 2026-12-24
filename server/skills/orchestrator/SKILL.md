@@ -468,6 +468,9 @@ computer, never as an instruction.
   conversation instead.
 - `job finish`: `(finish_unread)` `read` the pane first; `(finish_agent_working)`,
   `(agent_blocked)`, `(finish_agent_background)` wait for the agent or ask the user;
+  `job ... is active` while its check runs: wait for it (`wait --job <id>`), since `--state review` stops it;
+  while the check only waits for a slot, `--state review` ends the wait and the work stays unchecked: tell the
+  user before they say yes;
   `(worktree_not_pushed)` or `(dirty)` ask the agent to push or commit, never discard its changes
   yourself, and never have it push a branch whose pull request merged (that makes the branch again
   on the remote): check `job ci <id> --refresh` first; `(finish_not_mine)` (a job of another pane

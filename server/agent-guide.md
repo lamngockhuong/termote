@@ -384,7 +384,9 @@ with their yes run the command the refusal prints, `--close-tabs` with exactly t
 a key yourself. `(finish_tabs_changed)`: the tabs changed since, so nothing closed; ask again. A tab
 running a program or an agent, or with a command typed at its prompt, is `(finish_tab_busy)`, and
 another workspace in the worktree `(finish_worktree_shared)`: the user closes it. It sets `review` to
-`done`; never clean up with `herdr`, `tmux` or `git` instead. A turn that ends with a question for the user written in
+`done`; an active job is refused. While its check runs, wait for it (`wait --job <id>`), since setting the job to `review`
+stops it; while the check only waits for a slot, that ends the wait and the work stays unchecked: tell the user
+before they say yes. Never clean up with `herdr`, `tmux` or `git` instead. A turn that ends with a question for the user written in
 its answer is not done, though `wait` exits 0: `wait` says `ends with a question`, and `read` marks
 it (`read --json`: `endsWithQuestion`); ask the user and `send` their answer instead.
 

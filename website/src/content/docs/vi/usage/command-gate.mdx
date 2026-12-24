@@ -83,7 +83,7 @@ Muốn không chờ chút nào thì dùng `0`.
 | Mã của lệnh    | Lệnh đã chạy                                                     |
 | 75             | Lệnh chưa chạy: hết thời gian chờ, hoặc ổ đĩa đã đầy             |
 | 126, 127       | Không khởi động được lệnh, hoặc không tìm thấy lệnh              |
-| 130            | Bạn bấm Ctrl-C trong lúc chờ                                     |
+| 130            | Bạn bấm Ctrl-C trong lúc chờ, hoặc khi lệnh bị treo lúc khởi động |
 
 Nếu gate bị buộc dừng khi lệnh còn chạy, mọi tiến trình do lệnh tạo ra cũng kết thúc theo, kể cả tiến trình chạy
 nền, và suất được trả lại. Riêng trên macOS, tiến trình nền có tiến trình cha đã kết thúc từ trước thì vẫn chạy
@@ -198,6 +198,8 @@ riêng, chẳng hạn `TERMOTE_GATE_MAX_WAIT=20m`, và phần lớn có tùy ch�
 - [Lượt kiểm tra của một việc](/vi/usage/orchestrator/) do Tự động chạy cũng chiếm một suất, nên tổng số lệnh cùng
   chạy không vượt mức bạn cho phép. Nó chỉ chờ suất trống, không xét tải của máy. Ngoại lệ duy nhất: khi không dùng
   được thư mục trạng thái của Termote, lượt kiểm tra chạy mà không chiếm suất nào, và nhật ký của nó ghi rõ điều đó.
+- Trên Linux và macOS, tiến trình mà bạn không có quyền dừng, chẳng hạn tiến trình chạy bằng `sudo`, giữ suất cho đến khi tự kết thúc,
+  kể cả khi lượt kiểm tra đã tạo ra nó đã xong hoặc gate đã bị buộc dừng. Nhật ký của lượt kiểm tra ghi rõ điều đó.
 - WSL, Windows và container đếm lệnh riêng.
 - Trong sandbox không ghi được vào thư mục trạng thái của Termote, như sandbox mặc định của Codex, gate cảnh báo
   một lần: không giới hạn được số lệnh cùng chạy, nhưng vẫn chờ khi máy quá tải.

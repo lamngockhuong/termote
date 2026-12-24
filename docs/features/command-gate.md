@@ -390,7 +390,7 @@ Everything the gate says about a command goes to stderr, after `[gate]`; stdout 
 | 2             | Wrong use of `termote gate`, or `gate caches clean` without a terminal or in a coding agent's shell       |
 | 75            | It did not run: `maxWait` passed, or a disk is under `hardFree` (`server/gate_command.go#gateExitNotRun`) |
 | 126, 127      | It cannot be started, or was not found                                                                    |
-| 130, 143, 129 | Ctrl-C, SIGTERM or SIGHUP while it waited: it did not run                                                 |
+| 130, 143, 129 | Ctrl-C, SIGTERM or SIGHUP while it waited: it did not run; or while its start hung: it was ended          |
 
 A waiting gate says why, for how long, and which commands hold the slots or, on Linux and macOS, which program
 writes most to a busy disk (`server/gate_run.go#gateRun.slotReason`, `#gateRun.loadReason`). It names commands by the
@@ -424,6 +424,8 @@ only: with a number of its own, each command would follow another limit.
 - The time a command has run or waited counts from its machine's clock when it was asked, and stands still in the
   sheet until the next answer.
 - A job's check waits for a slot only: it runs on an overloaded machine too, and is never paused.
+- On Linux and macOS a process that the user may not end, such as one started with `sudo`, keeps the slot until it ends by itself, also
+  after its check has ended or its gate was killed (`server/gate_guard_unix.go#endOwnGroup`, `#endTree`).
 - The gate protects from commands that go through it. An agent that does not use it, and any other program,
   runs as before.
 - A coding agent's permission rule for `pnpm test`, or a grant for it given in Termote, does not cover
