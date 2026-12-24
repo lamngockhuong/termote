@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -113,8 +112,12 @@ func (c *cli) gateStatus(ctx context.Context, looks *gateLooks, dir string, fres
 	}
 	set, err := gateTry(ctx, looks, "settings of "+dir, settings(dir))
 	if err != nil {
-		set, _ = settings("")()
-		warn("this project's settings gave no answer in time: they are not used here")
+		if set, err = gateTry(ctx, looks, "your settings", settings("")); err == nil {
+			warn("this project's settings gave no answer in time: they are not used here")
+		} else {
+			set.cfg = gateDefaults()
+			warn("the settings gave no answer in time: the defaults are used here")
+		}
 	}
 	for _, w := range set.warnings {
 		warn(w)
@@ -155,9 +158,9 @@ func (c *cli) gateStatus(ctx context.Context, looks *gateLooks, dir string, fres
 	if q.unread > 0 {
 		warn(fmt.Sprintf("%s more in the queue cannot be read", plural(q.unread, "command")))
 	}
-	res := judgeGate(r.gateReading, vols.there, set.cfg).forNext(len(s.Running) > 0)
+	res := judgeGate(s.gateReading, vols.there, set.cfg).forNext(len(s.Running) > 0)
 	s.Verdict, s.Reasons = res.Verdict, append(s.Reasons, res.Reasons...)
-	s.Slots.Limit = c.gateSlots(set.cfg.Slots)
+	s.Slots.Limit = set.cfg.Slots
 	if w, _ := gateTry(ctx, looks, "the server's state directory", func() (string, error) { return c.otherGateDir(), nil }); w != "" {
 		warn(w)
 	}
@@ -167,10 +170,11 @@ func (c *cli) gateStatus(ctx context.Context, looks *gateLooks, dir string, fres
 // told is r fit to show to anybody: names and paths come from other processes,
 // which may have put hidden characters or a sentence into them.
 func (r gateReading) told() gateReading {
-	r.Missing, r.IO, r.Disks = maps.Clone(r.Missing), slices.Clone(r.IO), slices.Clone(r.Disks)
-	if r.Missing == nil {
-		r.Missing = map[string]string{}
+	missing := map[string]string{}
+	for what, why := range r.Missing {
+		missing[gateToldWord(what)] = gateToldWord(why)
 	}
+	r.Missing, r.IO, r.Disks = missing, slices.Clone(r.IO), slices.Clone(r.Disks)
 	for i := range r.IO {
 		p := &r.IO[i]
 		p.Name, p.Worktree, p.Agent = gateProgramName(p.Name), plainText(p.Worktree), gateToldWord(p.Agent)
@@ -246,7 +250,7 @@ func (s *gateReport) queue(q gateQueue) {
 
 // gateToldWord is a word of one of the gate's files, fit to show to anybody.
 func gateToldWord(s string) string {
-	if s == "" || gateToldName.MatchString(s) {
+	if s == "" || gateToldName.MatchString(s) && !strings.Contains(s, " ") {
 		return s
 	}
 	return "unknown"

@@ -140,7 +140,10 @@ func (s *systemSampler) tickLocked() {
 func (s *systemSampler) last(string, cpuTimes) (systemStats, cpuTimes, sysErrors) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.have && s.now().Sub(s.latest.SampledAt) > systemStale {
+	if !s.have {
+		return systemStats{}, cpuTimes{}, sysErrors{sysCPU: errGateFirst, sysMemory: errGateFirst}
+	}
+	if s.now().Sub(s.latest.SampledAt) > systemStale {
 		return systemStats{}, cpuTimes{}, sysErrors{sysCPU: errGateSlow, sysMemory: errGateSlow}
 	}
 	return s.latest, cpuTimes{}, s.errs

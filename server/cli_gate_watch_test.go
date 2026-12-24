@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -206,7 +207,13 @@ func TestGateWatchDeaf(t *testing.T) {
 	}
 	server := o
 	server.Kind = watchServer
-	if err := c.endGateWatch(d, server); err == nil || !testAlive(cmd.Process.Pid) {
+	// Ctrl-C ends the asking.
+	ctx, stop := context.WithCancel(t.Context())
+	stop()
+	if err := c.endGateWatch(ctx, d, server); !errors.Is(err, errGateInterrupted) {
+		t.Errorf("interrupted = %v", err)
+	}
+	if err := c.endGateWatch(t.Context(), d, server); err == nil || !testAlive(cmd.Process.Pid) {
 		t.Errorf("a server was ended: %v", err)
 	}
 	// Named as nobody's: nothing to stop with certainty.
@@ -214,12 +221,15 @@ func TestGateWatchDeaf(t *testing.T) {
 	if err := c.stopGateWatch(); err == nil {
 		t.Error("a watcher without a name was stopped")
 	}
-	if _, err := c.takeGateWatch(testWatch(t, d, watchStandalone)); err == nil || !strings.Contains(err.Error(), "keeps the watcher's lock") {
+	if _, err := c.takeGateWatch(ctx, testWatch(t, d, watchStandalone)); !errors.Is(err, errGateInterrupted) {
+		t.Errorf("interrupted = %v", err)
+	}
+	if _, err := c.takeGateWatch(t.Context(), testWatch(t, d, watchStandalone)); err == nil || !strings.Contains(err.Error(), "keeps the watcher's lock") {
 		t.Errorf("take = %v", err)
 	}
 	_ = d.writeJSON(d.watchOwner(), server)
 	w := testWatch(t, d, watchStandalone)
-	if _, err := c.takeGateWatch(w); err == nil || !strings.Contains(err.Error(), "did not hand over") {
+	if _, err := c.takeGateWatch(t.Context(), w); err == nil || !strings.Contains(err.Error(), "did not hand over") {
 		t.Errorf("take from a server that does not answer = %v", err)
 	}
 	_ = d.writeJSON(d.watchOwner(), o)

@@ -183,8 +183,8 @@ One watcher runs at a time: the process that holds `watch.lock` (`server/gate_wa
   idleness and stays.
 - `--detach` returns after the first reading, or fails (`server/cli_gate_watch.go#cli.detachGateWatch`).
 - `--notify` shows a desktop notification when the machine becomes overloaded or a disk almost full in two
-  measurements in a row, at most once in 5 minutes, and when that is over, which it only says when the number that
-  gave the trouble was measured again (`server/gate_pressure.go#gateReading.has`). It uses `notify-send` on Linux, `osascript` on macOS and a Windows toast,
+  measurements in a row, at most once in 5 minutes, and when that is over, which it only says when every number
+  that gave the trouble was measured again (`server/gate_pressure.go#gateReading.has`). It uses `notify-send` on Linux, `osascript` on macOS and a Windows toast,
   also under WSL where `notify-send` does not work. When none works it says so once
   (`server/gate_notify.go#gateNotifier.update`). The server shows none.
 - When the disk is busy and a quarter or more of the traffic, of the disks and of the programs Termote can read,

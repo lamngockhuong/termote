@@ -774,7 +774,7 @@ func TestGateEndProcessUnknown(t *testing.T) {
 	o.PID, o.Start = nobody, 7
 	looks := 0
 	gateProcNow = func(pid int) (gateProc, bool) { looks++; return gateProc{pid: pid, start: 7}, looks == 1 }
-	if err := c.endGateWatch(d, o); err == nil || !strings.Contains(err.Error(), "could not be ended") {
+	if err := c.endGateWatch(t.Context(), d, o); err == nil || !strings.Contains(err.Error(), "could not be ended") {
 		t.Errorf("watcher = %v", err)
 	}
 	// Nor one that gave no reading.

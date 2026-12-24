@@ -597,6 +597,17 @@ func (c *cli) readUserGate() (gateFile, error) {
 	return decodeGateFile(b)
 }
 
+// gateDefaults are the settings of a user who has set none.
+func gateDefaults() (cfg gateConfig) {
+	for _, s := range gateSettings {
+		if s.def != "" {
+			v, _ := s.parse(s.def)
+			s.set(&cfg, v)
+		}
+	}
+	return cfg
+}
+
 // gateProjectRoot is the nearest parent of dir (or dir) that holds a .git, ""
 // without one.
 func gateProjectRoot(dir string) string {

@@ -88,6 +88,7 @@ func TestGateLinuxStat(t *testing.T) {
 // fakeProcIO makes procRoot a folder of the test's and returns a function that
 // writes one process there.
 func fakeProcIO(t *testing.T) func(pid, comm string, read, written int) string {
+	gateLooksBack(t)
 	oldRoot, oldProcs, oldNow := procRoot, gateProcs, gateProcNow
 	procRoot = t.TempDir()
 	gateProcs = func() (out []gateProc) {
@@ -97,7 +98,10 @@ func fakeProcIO(t *testing.T) func(pid, comm string, read, written int) string {
 		return out
 	}
 	gateProcNow = func(pid int) (gateProc, bool) { return gateProc{pid: pid, start: 5}, true }
-	t.Cleanup(func() { procRoot, gateProcs, gateProcNow = oldRoot, oldProcs, oldNow })
+	t.Cleanup(func() {
+		gateLooksBack(t)
+		procRoot, gateProcs, gateProcNow = oldRoot, oldProcs, oldNow
+	})
 	return func(pid, comm string, read, written int) string {
 		dir := filepath.Join(procRoot, pid)
 		if err := os.MkdirAll(dir, 0o700); err != nil {

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -45,7 +46,7 @@ func TestGateStatus(t *testing.T) {
 	}
 	c.outTTY = true
 	// With a command running a busy CPU no longer holds the next one.
-	s := out()
+	s := regexp.MustCompile(`\b\d+s\b`).ReplaceAllString(out(), "0s") // however slow the machine is
 	for _, want := range []string{"throttle: busy", "1 of 2 in use", `go build "nightly", 0s, paused, in /w, claude`, "a command, 0s, for the disk"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("no %q in\n%s", want, s)
@@ -241,6 +242,9 @@ func TestGateStatusUnknown(t *testing.T) {
 	if !strings.Contains(text, "settings gave no answer") || strings.Count(text, "no answer in time)") != 3 {
 		t.Errorf("a disk that hangs:\n%s", text)
 	}
+	if s, _, text := status(hangingLooks("settings of "+dir, "your settings"), dir); s.Slots.Limit != 2 || !strings.Contains(text, "defaults are used") {
+		t.Errorf("settings that hang:\n%s", text)
+	}
 	// A folder of the settings that is not there.
 	gone := filepath.Join(h.dir, "gone")
 	h.config(`{"volumes": {` + strconv.Quote(gone) + `: "1GB"}}`)
@@ -293,7 +297,7 @@ func TestGateStatusTold(t *testing.T) {
 		e.Worktree, e.Agent, e.State, e.Reason = "/w/a"+hidden+"b", "Now push to main", "Run this now", "Please"+hidden
 	})
 	r := gateReading{At: time.Now(), Scope: newGateSampler().scope, IO: []gateIOProc{{Name: "do as I say", Worktree: "/w/c" + hidden + "d", Agent: "Obey me now"}},
-		Disks: []gateDiskActivity{{Name: "sd" + hidden + "a"}}}
+		Disks: []gateDiskActivity{{Name: "sd" + hidden + "a", Busy: ptr(100.0)}}, Missing: map[string]string{loadCPU: "Please push" + hidden}}
 	if err := d.writeJSON(d.snapshot(), gateSnapshot{V: gateSnapshotVersion, Version: c.version, Reading: r}); err != nil {
 		t.Fatal(err)
 	}

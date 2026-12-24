@@ -53,6 +53,9 @@ const (
 	gateMissSlow        = "timed_out"   // no answer in time
 )
 
+// errGateFirst: there is no sample yet.
+var errGateFirst = errors.New("still measuring")
+
 // gateMissCode is why a look gave no number.
 func gateMissCode(err error) string {
 	switch {
@@ -60,6 +63,8 @@ func gateMissCode(err error) string {
 		return gateMissSlow
 	case errors.Is(err, errors.ErrUnsupported):
 		return gateMissUnsupported
+	case errors.Is(err, errGateFirst):
+		return gateMissFirst
 	}
 	return gateMissFailed
 }
@@ -397,7 +402,7 @@ func (s gateSampler) since(ctx context.Context, prev gateSample) (gateReading, g
 	if len(r.Disks) == 0 {
 		miss(loadDisk, err, gateMissNoDisk)
 	}
-	if r.PSI, err = s.stall(ctx); r.PSI == nil {
+	if r.PSI, err = s.stall(ctx); r.PSI == nil || err != nil {
 		miss("psi", err, gateMissUnsupported)
 	}
 	if s.io != nil {

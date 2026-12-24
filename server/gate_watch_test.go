@@ -319,7 +319,7 @@ func TestGateWatchTurns(t *testing.T) {
 		}
 		own := testWatch(t, d, watchStandalone)
 		alone(own)
-		if other, err := c.takeGateWatch(own); other != nil || err != nil {
+		if other, err := c.takeGateWatch(t.Context(), own); other != nil || err != nil {
 			t.Fatalf("handover = %+v, %v", other, err)
 		}
 		ended := make(chan error, 1)
@@ -411,7 +411,7 @@ func TestGateServerWatcherReadsTheSampler(t *testing.T) {
 		t.Errorf("watcher = %+v", w)
 	}
 	first := w.sampler.sample(t.Context())
-	if r, _ := w.sampler.since(t.Context(), first); r.CPU != nil || r.Missing[loadCPU] != gateMissFirst {
+	if r, _ := w.sampler.since(t.Context(), first); r.CPU != nil || r.Missing[loadCPU] != gateMissFirst || r.Missing[loadMemory] != gateMissFirst {
 		t.Errorf("before the first sample: %+v", r)
 	}
 	s.tick()

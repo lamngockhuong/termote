@@ -193,7 +193,7 @@ func TestGatePSI(t *testing.T) {
 	write("memory", "some avg10=50.00 avg60=0 avg300=0 total=1\nfull avg10=2.25 avg60=0 avg300=0 total=1\n")
 	write("io", "nothing here\n")
 	p, err := readPSIDir(dir)
-	if err != nil || p == nil || *p.CPU != 1.5 || *p.Memory != 2.25 || p.IO != nil {
+	if err == nil || p == nil || *p.CPU != 1.5 || *p.Memory != 2.25 || p.IO != nil {
 		t.Errorf("PSI = %+v, %v", p, err)
 	}
 	write("cpu", "some\n")
@@ -329,5 +329,15 @@ func TestGateReadingHas(t *testing.T) {
 	got := askVolumes(t.Context(), machineLooks, none, gatePlaces("/w", "", "", nil))
 	if len(got.there) != 0 || len(got.missed) != 1 || got.missed[0].Label != "workdir" || got.missed[0].why != gateMissFailed {
 		t.Errorf("without a Windows drive = %+v", got)
+	}
+}
+
+// A share of the time that could not be read is missing, though others were.
+func TestGatePSIPart(t *testing.T) {
+	s := testSampler("")
+	s.psi = func() (*gatePSI, error) { return &gatePSI{CPU: ptr(1.0)}, errSysFormat }
+	r, _ := s.since(t.Context(), s.sample(t.Context()))
+	if r.PSI == nil || r.Missing["psi"] != gateMissFailed || r.whole() {
+		t.Errorf("reading = %+v", r)
 	}
 }

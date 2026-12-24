@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os/exec"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -28,10 +29,11 @@ type gateNotifier struct {
 	ctx  context.Context
 	stop context.CancelFunc
 
-	seen   gateVerdict // the last verdict
-	told   gateVerdict // what the user was told last, "" once it was over
-	why    gateReason  // and for what reason
+	seen   gateVerdict  // the last verdict
+	told   gateVerdict  // what the user was told last, "" once it was over
+	why    []gateReason // what has to be over for that
 	last   time.Time
+	unseen time.Time // since when some of that is not measured, zero while it is
 	order  sync.Mutex
 	failed sync.Once
 	sent   sync.WaitGroup
@@ -56,25 +58,35 @@ func (n *gateNotifier) close() {
 func (n *gateNotifier) update(res gateResult, known func(gateReason) bool, now time.Time) {
 	twice := n.seen == res.Verdict
 	n.seen = res.Verdict
+	unknown := func(x gateReason) bool { return !known(x) }
 	switch res.Verdict {
 	case gateHold, gateClean:
+		// The trouble may have moved on since it was told.
+		n.why, n.unseen = slices.DeleteFunc(n.why, known), time.Time{}
+		for _, x := range res.Reasons {
+			if x.Level == res.Verdict {
+				n.why = append(n.why, x)
+			}
+		}
 		if !twice || n.told == res.Verdict || !n.last.IsZero() && now.Sub(n.last) < gateNotifyAgain {
 			return
 		}
-		n.told, n.why, n.last = res.Verdict, res.worst(), now
+		n.told, n.last = res.Verdict, now
 		text := "The machine is overloaded: %s. Heavy commands wait."
 		if res.Verdict == gateClean {
 			text = "A disk is almost full: %s."
 		}
-		n.tell(fmt.Sprintf(text, gateReasonText(n.why)))
+		n.tell(fmt.Sprintf(text, gateReasonText(res.worst())))
 	case gateGo, gateThrottle:
 		switch {
 		case n.told == "":
-		case known(n.why):
-			n.told = ""
+		case !slices.ContainsFunc(n.why, unknown):
+			n.told, n.why, n.unseen = "", nil, time.Time{}
 			n.tell("The machine has room again.")
-		case now.Sub(n.last) >= gateNotifyAgain:
-			n.told = "" // out of sight for good, as a disk taken away
+		case n.unseen.IsZero():
+			n.unseen = now
+		case now.Sub(n.unseen) >= gateNotifyAgain:
+			n.told, n.why, n.unseen = "", nil, time.Time{} // out of sight for good, as a disk taken away
 		}
 	}
 }

@@ -119,7 +119,7 @@ func (d gateDir) entries(now time.Time) []gateEntry {
 }
 
 // list is entries for a caller that has to tell an empty queue from one it
-// could not read: unread counts the live records it could not, err is the
+// could not read: unread counts the records it could not that are live, or may be, err is the
 // directory's.
 func (d gateDir) list(now time.Time) (out []gateEntry, unread int, err error) {
 	files, err := os.ReadDir(string(d))
@@ -130,8 +130,8 @@ func (d gateDir) list(now time.Time) (out []gateEntry, unread int, err error) {
 		if m := gateEntryFile.FindStringSubmatch(f.Name()); m != nil && m[2] == "json" {
 			if e, ok := d.readEntry(m[1], now); ok {
 				out = append(out, e)
-			} else if stateLockHeld(d.entryLock(m[1])) {
-				unread++
+			} else if held, err := probeStateLock(d.entryLock(m[1])); held || err != nil {
+				unread++ // or not known to be over
 			}
 		}
 	}
@@ -144,7 +144,10 @@ func (d gateDir) sweep() {
 	files, _ := os.ReadDir(string(d))
 	for _, f := range files {
 		m := gateEntryFile.FindStringSubmatch(f.Name())
-		if m == nil || stateLockHeld(d.entryLock(m[1])) {
+		if m == nil {
+			continue
+		}
+		if held, err := probeStateLock(d.entryLock(m[1])); held || err != nil {
 			continue
 		}
 		os.Remove(d.entryJSON(m[1]))

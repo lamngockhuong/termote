@@ -71,7 +71,9 @@ func (c *cli) cmdGateWatch(args []string) error {
 	if c.outTTY {
 		w.report = c.reportVerdicts()
 	}
-	other, err := c.takeGateWatch(w)
+	ctx, done := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer done()
+	other, err := c.takeGateWatch(ctx, w)
 	if err != nil {
 		return err
 	}
@@ -79,8 +81,6 @@ func (c *cli) cmdGateWatch(args []string) error {
 		c.sayWatching(*other, *notify)
 		return nil
 	}
-	ctx, done := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
-	defer done()
 	c.infof("Watching this machine every %s (PID %d)", formatGateValue(*every), os.Getpid())
 	if err := w.runOrLeave(ctx); !errors.Is(err, context.Canceled) {
 		c.infof("The watcher ended: %v", err)
@@ -120,7 +120,7 @@ func (c *cli) sayWatching(o gateOwner, notify bool) {
 
 // takeGateWatch makes w the watcher. The server hands over; a standalone one of
 // another version is replaced, and one of this version is returned instead.
-func (c *cli) takeGateWatch(w *gateWatch) (*gateOwner, error) {
+func (c *cli) takeGateWatch(ctx context.Context, w *gateWatch) (*gateOwner, error) {
 	for deadline := time.Now().Add(2 * gateAskWait); ; time.Sleep(20 * time.Millisecond) {
 		err := w.take(time.Now())
 		if err == nil {
@@ -133,9 +133,12 @@ func (c *cli) takeGateWatch(w *gateWatch) (*gateOwner, error) {
 			if o.Kind == watchStandalone && o.Version == w.version {
 				return &o, nil
 			}
-			if err := c.endGateWatch(w.dir, o); err != nil {
+			if err := c.endGateWatch(ctx, w.dir, o); err != nil {
 				return nil, err
 			}
+		}
+		if ctx.Err() != nil {
+			return nil, errGateInterrupted
 		}
 		if time.Now().After(deadline) {
 			return nil, errors.New("another process keeps the watcher's lock; try again")
@@ -146,7 +149,7 @@ func (c *cli) takeGateWatch(w *gateWatch) (*gateOwner, error) {
 // endGateWatch asks the watcher o to go and waits until it has. One that does
 // not answer is ended when it is a standalone watcher and its PID still
 // belongs to the process that wrote it down; the server never is.
-func (c *cli) endGateWatch(d gateDir, o gateOwner) error {
+func (c *cli) endGateWatch(ctx context.Context, d gateDir, o gateOwner) error {
 	gone := func() bool {
 		held, err := probeStateLock(d.watchLock())
 		now, _, ok := d.owner()
@@ -155,6 +158,9 @@ func (c *cli) endGateWatch(d gateDir, o gateOwner) error {
 	defer os.Remove(d.watchAsk())
 	asked := time.Time{}
 	for deadline := time.Now().Add(gateAskWait); !gone(); time.Sleep(20 * time.Millisecond) {
+		if ctx.Err() != nil {
+			return errGateInterrupted
+		}
 		if time.Now().After(deadline) {
 			if o.Kind != watchStandalone {
 				return errors.New("the Termote server did not hand over the watching; try again")
@@ -205,7 +211,7 @@ func (c *cli) stopGateWatch() error {
 		c.infof("The Termote server watches the machine while commands use the gate; there is no other watcher to stop")
 		return nil
 	}
-	if err := c.endGateWatch(d, o); err != nil {
+	if err := c.endGateWatch(context.Background(), d, o); err != nil {
 		return err
 	}
 	c.infof("Stopped the watcher (PID %d)", o.PID)
@@ -265,7 +271,7 @@ func (c *cli) removeGate() []string {
 		return nil
 	}
 	if o, _, ok := d.owner(); ok && o.Kind == watchStandalone {
-		if err := c.endGateWatch(d, o); err != nil {
+		if err := c.endGateWatch(context.Background(), d, o); err != nil {
 			c.warnf("Could not stop the gate's watcher: %v", err)
 		} else {
 			c.infof("Stopped the gate's watcher (PID %d)", o.PID)

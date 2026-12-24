@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -66,6 +67,7 @@ func TestGateNotifier(t *testing.T) {
 	expect(see(gateHold, time.Minute))
 	expect(see(gateHold, time.Second), "overloaded")
 	measured = false
+	expect(see(gateGo, time.Second))
 	expect(see(gateGo, 5*time.Minute)) // out of sight for good
 	measured = true
 	expect(see(gateGo, time.Second))
@@ -151,5 +153,35 @@ func TestGateRunNotifyCommands(t *testing.T) {
 	}
 	if runNotifyCommands(t.Context(), nil) == nil {
 		t.Error("nothing to run, and no error")
+	}
+}
+
+// It is over when all of the trouble is, also what came or could not be read
+// since it was told.
+func TestGateNotifierMovedTrouble(t *testing.T) {
+	n := newGateNotifier(t.Logf)
+	var sent []string
+	n.send = func(_ context.Context, _, text string) error { sent = append(sent, text); return nil }
+	now := time.Now()
+	see := func(v gateVerdict, reasons string, read ...string) int {
+		now = now.Add(time.Second)
+		res := gateResult{Verdict: v}
+		for _, k := range strings.Fields(reasons) {
+			res.Reasons = append(res.Reasons, gateReason{Kind: k, Level: v})
+		}
+		n.update(res, func(x gateReason) bool { return slices.Contains(read, x.Kind) }, now)
+		n.sent.Wait()
+		return len(sent)
+	}
+	see(gateHold, loadCPU, loadCPU, loadMemory)
+	if see(gateHold, loadCPU, loadCPU, loadMemory) != 1 {
+		t.Fatalf("sent %q", sent)
+	}
+	see(gateHold, loadMemory, loadMemory) // the CPU was not read
+	if see(gateGo, "", loadMemory) != 1 || see(gateGo, "", loadCPU) != 1 {
+		t.Errorf("over too early: %q", sent)
+	}
+	if see(gateGo, "", loadCPU, loadMemory) != 2 {
+		t.Errorf("never over: %q", sent)
 	}
 }

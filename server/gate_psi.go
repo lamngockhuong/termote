@@ -22,7 +22,8 @@ type gatePSI struct {
 
 const psiDir = "/proc/pressure"
 
-// readGatePSI is nil without an error where the kernel has no PSI.
+// readGatePSI is nil without an error where the kernel has no PSI. With an error
+// it holds the shares that could be read, if any.
 func readGatePSI() (*gatePSI, error) { return readPSIDir(psiDir) }
 
 func readPSIDir(dir string) (*gatePSI, error) {
@@ -43,7 +44,7 @@ func readPSIDir(dir string) (*gatePSI, error) {
 	if p == (gatePSI{}) {
 		return nil, failed
 	}
-	return &p, nil
+	return &p, failed
 }
 
 // parsePSI reads avg10 of the line named kind:

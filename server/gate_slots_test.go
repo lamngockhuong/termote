@@ -257,3 +257,24 @@ func TestGateSlotsRecordSavedLater(t *testing.T) {
 		t.Error("a closed ticket wrote its record again")
 	}
 }
+
+// A record whose lock cannot be looked at may be somebody's: it is counted, and
+// not removed.
+func TestGateUnknownLock(t *testing.T) {
+	d := testGateDir(t)
+	id := newGateID()
+	if err := os.WriteFile(d.entryJSON(id), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(d.entryLock(id), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	d.sweep()
+	if list, unread, err := d.list(time.Now()); len(list) != 0 || unread != 1 || err != nil {
+		t.Errorf("list = %+v, %d, %v", list, unread, err)
+	}
+	os.Remove(d.entryLock(id)) // nobody's now
+	if _, unread, _ := d.list(time.Now()); unread != 0 {
+		t.Error("a record without a lock is somebody's")
+	}
+}

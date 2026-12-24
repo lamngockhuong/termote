@@ -100,3 +100,19 @@ func TestGateSamplerHangs(t *testing.T) {
 		t.Errorf("without the load = %+v, %v", r, err)
 	}
 }
+
+// gateLooksBack waits for the looks a stopped caller left behind: they read
+// what a test is about to change.
+func gateLooksBack(t *testing.T) {
+	t.Helper()
+	gateUntil(t, "no look is left behind", func() bool {
+		machineLooks.mu.Lock()
+		defer machineLooks.mu.Unlock()
+		for _, n := range machineLooks.stuck {
+			if n > 0 {
+				return false
+			}
+		}
+		return true
+	})
+}
