@@ -457,6 +457,19 @@ func TestGateBoardSlots(t *testing.T) {
 	}
 }
 
+// What was sent to a machine that then went silent may have reached it.
+func TestMachineReplyWords(t *testing.T) {
+	err := machineReplyErrorOf("id", "Box\x1b[31m", agentsReply{status: http.StatusBadGateway, body: []byte(`{"code":"machine_maybe_sent"}`)})
+	if !errors.Is(err, errAgentsMaybeSent) || !strings.Contains(err.Error(), "machine Box") || strings.Contains(err.Error(), "\x1b") {
+		t.Errorf("%q", err)
+	}
+	// A disabled one is told with the command that enables it.
+	err = machineReplyErrorOf("id", "Box", agentsReply{status: http.StatusBadGateway, body: []byte(`{"code":"machine_disabled"}`)})
+	if err == nil || !strings.Contains(err.Error(), "termote machine enable id") {
+		t.Errorf("%v", err)
+	}
+}
+
 func TestGateRefusesMachine(t *testing.T) {
 	c, _, _ := newGateHome(t).cli()
 	for _, args := range [][]string{{"--machine", "pi", "--", "make"}, {"config", "list", "--machine=pi"}, {"watch", "-machine", "pi"}, {"caches", "clean", "--all-machines"}} {
