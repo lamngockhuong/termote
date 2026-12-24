@@ -314,7 +314,8 @@ func (h *gateHome) reading(r gateReading) string {
 	if err := os.WriteFile(file+".new", b, 0o600); err != nil {
 		h.t.Fatal(err)
 	}
-	if err := os.Rename(file+".new", file); err != nil {
+	// On Windows a gate that reads it just then is in the way for a moment.
+	if err := renameEntry(file+".new", file); err != nil {
 		h.t.Fatal(err)
 	}
 	if gateVar(h.vars, gateTestReading) == "" {
