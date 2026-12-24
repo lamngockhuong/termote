@@ -108,12 +108,13 @@ func TestJobCheckWaitsForASlot(t *testing.T) {
 	})
 	h := gated(t, ct)
 	work := t.TempDir()
+	t.Cleanup(func() { gateGone(t, tickers(work)) }) // once both gates are killed
 	for range 2 {
 		cmd := h.gate(nil, "tree", work, "1")
 		if err := cmd.Start(); err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait(); gateGone(t, tickers(work)) })
+		t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
 	}
 	gateUntil(t, "both run", func() bool { return len(tickers(work)) == 2 })
 	h.reading(gateReading{Memory: ptr(99.0)})
@@ -1060,7 +1061,6 @@ func TestJobFinishKeepsTheRoundsOff(t *testing.T) {
 			continue
 		}
 		over()
-		// Another finish of the job ended between the look and the write.
 		ct.round()
 		if j := ct.want("review", "", ""); j.Check.PID != 0 || j.Check.Waiting != nil || ct.ran() != 0 || !slices.Equal(ct.reviews, []string{ct.id}) {
 			t.Errorf("%+v, %d runs, reviews %v", j.Check, ct.ran(), ct.reviews)

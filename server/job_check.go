@@ -531,15 +531,11 @@ func (a *agentAPI) settleLostChecks(ctx context.Context) {
 		if checkWatched(j) && j.checking() && !a.dispatch.checks.runs(j.ID, j.Check.RunID) && !otherServerRuns(*j.Check) {
 			if j.finishing() {
 				// How far that finish came nobody knows: the user's.
-				a.updateCheck(j.ID, func(cur *job) error {
-					if !cur.finishing() {
-						return errNoChange
-					}
-					cur.Check.unwait()
+				a.settleRun(j.ID, "", func(cur *job) {
+					cur.Check.State = ""
 					a.jobs.addEvent(cur, "check", "did not run: the server stopped while the job was being finished")
 					cur.State = "review"
 					a.jobs.addEvent(cur, "state", "review")
-					return nil
 				})
 				continue
 			}
