@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"os/exec"
 	"syscall"
@@ -17,7 +18,9 @@ import (
 // Termote binary) between the server and the command: when the server is
 // killed outright, the guard ends every process of the command, and only then
 // lets go of locks. Without a guard to start, the command runs all the same.
-func runGuardedCommand(ctx context.Context, exe string, locks []*os.File, dir string, env []string, line string, lg io.Writer) (int, error) {
+// kept: some of it does not end, whatever is done, and the guard stays with locks
+// until it has.
+func runGuardedCommand(ctx context.Context, exe string, locks []*os.File, dir string, env []string, line string, lg io.Writer) (code int, kept bool, err error) {
 	shell, args, err := setupShell(line)
 	var g *guardedChild
 	if err == nil {
@@ -26,10 +29,11 @@ func runGuardedCommand(ctx context.Context, exe string, locks []*os.File, dir st
 	var none errGateGuard
 	if errors.As(err, &none) { // the command never ran
 		fmt.Fprintf(lg, "[runs without a guard: %s]\n", plainText(err.Error()))
-		return runSetupCommand(ctx, dir, env, line, lg)
+		code, err = runSetupCommand(ctx, dir, env, line, lg)
+		return code, false, err
 	}
 	if err != nil {
-		return 0, err // it may have begun, or was given up: not once more
+		return 0, false, err // it may have begun, or was given up: not once more
 	}
 	group := g.group
 	var end gateExit
@@ -37,29 +41,40 @@ func runGuardedCommand(ctx context.Context, exe string, locks []*os.File, dir st
 		select {
 		case end = <-g.done():
 			return true
+		case end = <-g.kept:
+			kept = true
+			return true
 		case <-time.After(within):
 			return false
 		}
 	}
 	select {
 	case end = <-g.done():
+	case end = <-g.kept:
+		kept = true
 	case <-ctx.Done():
 		// The group is asked to end. What then still runs the guard ends, which
 		// also finds what left the group: killed with the group it could not.
 		if !group.ask() || !ends(setupKillWait) {
 			g.leave()
-			if !ends(setupKillWait) {
+			// It says within setupKillWait what it cannot end: silent, it hangs.
+			if !ends(2 * setupKillWait) {
 				g.end()
 				end = <-g.done()
 			}
 		}
+	}
+	if kept {
+		fmt.Fprintln(lg, "[a process of this command cannot be ended: its slot stays taken until that process ends]")
+		log.Print("job check: a process of its command cannot be ended: the slot stays taken until that process ends")
+		return end.code, true, nil
 	}
 	// What it left running in the background ends with it.
 	group.kill(g.cmd)
 	if end.err != nil && ctx.Err() == nil {
 		fmt.Fprintf(lg, "[%s]\n", plainText(end.err.Error()))
 	}
-	return end.code, nil
+	return end.code, false, nil
 }
 
 // checkGroup is the process group of a check's command, led by its guard, which

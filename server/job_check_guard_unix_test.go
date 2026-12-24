@@ -19,7 +19,7 @@ func TestRunGuardedCommand(t *testing.T) {
 	run := func(exe, line string) (int, string) {
 		t.Helper()
 		var out bytes.Buffer
-		code, err := runGuardedCommand(t.Context(), exe, nil, t.TempDir(), terminalEnv(), line, &out)
+		code, _, err := runGuardedCommand(t.Context(), exe, nil, t.TempDir(), terminalEnv(), line, &out)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -62,7 +62,7 @@ func TestRunGuardedCommandWaitsForNobody(t *testing.T) {
 	for _, kernel := range []string{"", "listed"} {
 		t.Setenv("GATE_TEST_KERNEL", kernel)
 		began := time.Now()
-		code, err := runGuardedCommand(t.Context(), h.exe, nil, t.TempDir(), terminalEnv(), "exit 3", &bytes.Buffer{})
+		code, _, err := runGuardedCommand(t.Context(), h.exe, nil, t.TempDir(), terminalEnv(), "exit 3", &bytes.Buffer{})
 		if took := time.Since(began); code != 3 || err != nil || took >= wait {
 			t.Errorf("kernel %q: %d, %v after %s", kernel, code, err, took)
 		}
@@ -92,7 +92,7 @@ func TestRunGuardedCommandNotTwice(t *testing.T) {
 		if when == "unheld" {
 			line = "echo $$ >> '" + filepath.Join(work, "ran") + "'"
 		}
-		got, err := runGuardedCommand(t.Context(), h.exe, nil, t.TempDir(), env, line, &out)
+		got, _, err := runGuardedCommand(t.Context(), h.exe, nil, t.TempDir(), env, line, &out)
 		if (err != nil) != (when == "running") || got != code {
 			t.Errorf("%s: %d, %v", when, got, err)
 		}
@@ -145,7 +145,7 @@ func TestCheckGroupSame(t *testing.T) {
 		}
 		cancel()
 	}()
-	if _, err := runGuardedCommand(ctx, h.exe, nil, t.TempDir(), terminalEnv(), "'"+h.exe+"' do tree '"+work+"' 2", &bytes.Buffer{}); err != nil {
+	if _, _, err := runGuardedCommand(ctx, h.exe, nil, t.TempDir(), terminalEnv(), "'"+h.exe+"' do tree '"+work+"' 2", &bytes.Buffer{}); err != nil {
 		t.Error(err)
 	}
 	if pids := tickers(work); len(pids) != 2 || anyAlive(pids) {
@@ -204,5 +204,27 @@ func TestEndOwnGroup(t *testing.T) {
 	endOwnGroup(time.Minute)
 	if time.Since(began) > 30*time.Second {
 		t.Error("it waited for nobody")
+	}
+}
+
+// A process that takes no signal for a while is ended once it does.
+func TestEndTreeOfWhatTakesNoSignal(t *testing.T) {
+	defer func(was time.Duration) { gateKill, setupKillWait = syscall.Kill, was }(setupKillWait)
+	setupKillWait = 50 * time.Millisecond
+	cmd := exec.Command("sleep", "60")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	p, _ := gateProcNow(cmd.Process.Pid)
+	began := time.Now()
+	gateKill = func(pid int, sig syscall.Signal) error {
+		if time.Since(began) < 4*setupKillWait {
+			return syscall.EPERM
+		}
+		return syscall.Kill(pid, sig)
+	}
+	endTree(p)
+	if err := cmd.Wait(); err == nil {
+		t.Error("it ended by itself")
 	}
 }

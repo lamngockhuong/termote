@@ -288,8 +288,17 @@ func testProc(t *testing.T, pid int) gateProc {
 // listed or looked up; with "partly" in it, one list still comes, without what
 // the command started, and with "briefly" that ends after some lookups. Each
 // lookup refused adds a line to the file's name with ".asked". With
-// GATE_TEST_KERNEL the list has PID 0 too, as on macOS.
+// GATE_TEST_KERNEL the list has PID 0 too, as on macOS. The processes that count
+// in the directory GATE_TEST_ROOTED are another user's to a signal.
 func testGuardHooks() {
+	if dir := os.Getenv("GATE_TEST_ROOTED"); dir != "" {
+		gateKill = func(pid int, sig syscall.Signal) error {
+			if slices.Contains(tickers(dir), pid) {
+				return syscall.EPERM
+			}
+			return syscall.Kill(pid, sig)
+		}
+	}
 	if os.Getenv("GATE_TEST_KERNEL") != "" {
 		gateProcs = func() []gateProc { return append(listProcs(), gateProc{state: 'R', start: 1}) }
 	}

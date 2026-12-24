@@ -96,6 +96,9 @@ type guardedChild struct {
 	orders *os.File  // nil once the guard has ended
 	paused chan bool // answers an order to pause: whether it stopped
 	ended  chan gateExit
+	// kept gives, once, how the command of a check ended when something of it
+	// does not end: the guard stays, and with it the slot, until that has.
+	kept chan gateExit
 }
 
 // startGateChild starts the guard and, through it, the command. It returns
@@ -155,7 +158,7 @@ func startGuard(ctx context.Context, s gateSpec) (*guardedChild, error) {
 		eventsOut.Close()
 		return nil, errGateGuard{err}
 	}
-	g := &guardedChild{cmd: cmd, group: guardGroup(cmd.Process.Pid), orders: ordersIn, paused: make(chan bool, 1), ended: make(chan gateExit, 1)}
+	g := &guardedChild{cmd: cmd, group: guardGroup(cmd.Process.Pid), orders: ordersIn, paused: make(chan bool, 1), ended: make(chan gateExit, 1), kept: make(chan gateExit, 1)}
 	started := make(chan error, 1)
 	go g.follow(eventsOut, started)
 	g.order("run")
@@ -223,6 +226,8 @@ func (g *guardedChild) follow(events *os.File, started chan<- error) {
 			case g.paused <- word == "paused":
 			default:
 			}
+		case "kept":
+			g.kept <- gateExit{code: n}
 		case "exit":
 			end = &gateExit{code: n}
 		}
@@ -467,6 +472,11 @@ func guardCommand(in io.Reader, events io.Writer, low bool, path string, argv []
 			}
 		}
 	}
+	// tell says after wait, with the command's status, that some of a check does
+	// not end: whoever waits for it goes on, and this process stays.
+	tell := func(wait time.Duration, code int) *time.Timer {
+		return time.AfterFunc(wait, func() { fmt.Fprintf(events, "kept %d\n", code) })
+	}
 	for {
 		select {
 		case errno := <-began:
@@ -483,7 +493,9 @@ func guardCommand(in io.Reader, events io.Writer, low bool, path string, argv []
 				resume(0)
 			}
 			if leads {
+				late := tell(2*setupKillWait, code)
 				endOwnGroup(setupKillWait)
+				late.Stop()
 			}
 			fmt.Fprintf(events, "exit %d\n", code)
 			return 0
@@ -492,6 +504,9 @@ func guardCommand(in io.Reader, events io.Writer, low bool, path string, argv []
 			send()
 		case o, ok := <-orders:
 			if !ok {
+				if leads {
+					defer tell(setupKillWait, gateExitSignalBase+int(syscall.SIGKILL)).Stop()
+				}
 				endTree(self)
 				if leads {
 					endOwnGroup(0)
@@ -567,8 +582,11 @@ func (p gateProc) signal(sig syscall.Signal) (sent, known bool) {
 	if !known || p.pid <= 0 || p.start == 0 || !now.same(p) {
 		return false, known
 	}
-	return syscall.Kill(p.pid, sig) == nil, true
+	return gateKill(p.pid, sig) == nil, true
 }
+
+// gateKill is syscall.Kill. A variable for tests.
+var gateKill = syscall.Kill
 
 // treeOf lists the processes under root, with root unless it is this process:
 // none when root has ended, or when it was started is not known.
@@ -675,11 +693,17 @@ func continueProcs(stopped []gateProc, again syscall.Signal) (left []gateProc) {
 // endTree kills every process under root, and root itself when it is not this
 // process, until none is left. They are all stopped first: a process killed
 // while another still forks leaves the new one without a parent to find it by.
-// It gives up when the processes cannot be listed for some seconds.
+// It gives up when the processes cannot be listed for some seconds. One that
+// takes no signal, such as another user's, it only looks for now and then.
 func endTree(root gateProc) {
 	unread := 0
+	began := time.Now()
 	for wait := 5 * time.Millisecond; ; wait = min(wait*2, 500*time.Millisecond) {
-		freezeTree(root, true)
+		if time.Since(began) < setupKillWait {
+			freezeTree(root, true)
+		} else {
+			wait = lateEndPoll
+		}
 		procs := gateProcs()
 		if len(procs) == 0 { // not even this one: the list could not be read
 			if unread++; unread > 10 {
@@ -705,23 +729,35 @@ func endTree(root gateProc) {
 	}
 }
 
+// lateEndPoll is how often a process that does not end is looked for.
+const lateEndPoll = 2 * time.Second
+
 // endOwnGroup ends the other processes of this one's group, which it leads, and
 // those below it that only made a group of their own: SIGTERM, then SIGKILL to
 // what is still there after wait. One with a session of its own is a daemon on
 // purpose and left alone. macOS gives an orphan to another parent, so there one
-// that left the group is not found, nor would endTree find the others. It gives
-// up after a while.
+// that left the group is not found, nor would endTree find the others. It
+// returns once none is left, however long that takes, and gives up only when the
+// processes cannot be listed for a while.
 func endOwnGroup(wait time.Duration) {
 	self := os.Getpid()
 	session, _ := unix.Getsid(0)
 	sig, began := syscall.SIGTERM, time.Now()
-	for told := map[int]bool{}; time.Since(began) < wait+setupKillWait; time.Sleep(20 * time.Millisecond) {
+	seen, poll := began, 20*time.Millisecond
+	for told := map[int]bool{}; time.Since(seen) < wait+setupKillWait; time.Sleep(poll) {
+		if time.Since(began) >= wait+setupKillWait {
+			poll = lateEndPoll
+		}
 		if sig == syscall.SIGTERM && time.Since(began) >= wait {
 			sig = syscall.SIGKILL
 			clear(told)
 		}
 		procs := gateProcs()
-		left := len(procs) == 0 // the list could not be read
+		if len(procs) == 0 { // the list could not be read
+			continue
+		}
+		left := false
+		seen = time.Now()
 		below := map[int]bool{}
 		for _, p := range treeOf(procs, gateProc{pid: self}) {
 			s, err := unix.Getsid(p.pid)

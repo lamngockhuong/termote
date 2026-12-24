@@ -7,8 +7,10 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
@@ -21,10 +23,10 @@ func TestCheckLeavesTheGroup(t *testing.T) {
 		t.Skip("an orphan goes to launchd, where the guard does not find it")
 	}
 	h := quickGate(t)
-	t.Setenv("GATE_TEST_KILL_WAIT", "200ms")
+	t.Setenv("GATE_TEST_KILL_WAIT", "1s")
 	was := setupKillWait
 	t.Cleanup(func() { setupKillWait = was })
-	setupKillWait = 200 * time.Millisecond
+	setupKillWait = time.Second
 	for _, c := range []struct {
 		how     string
 		stopped bool
@@ -46,7 +48,7 @@ func TestCheckLeavesTheGroup(t *testing.T) {
 				cancel()
 			}()
 		}
-		if _, err := runGuardedCommand(ctx, h.exe, nil, t.TempDir(), terminalEnv(), line, &bytes.Buffer{}); err != nil {
+		if _, _, err := runGuardedCommand(ctx, h.exe, nil, t.TempDir(), terminalEnv(), line, &bytes.Buffer{}); err != nil {
 			t.Error(err)
 		}
 		cancel()
@@ -76,7 +78,7 @@ func TestCheckGuardHangs(t *testing.T) {
 		cancel()
 	}()
 	line := `trap "" TERM; kill -STOP $PPID; '` + h.exe + "' do tree '" + work + "' 1; true"
-	if _, err := runGuardedCommand(ctx, h.exe, nil, t.TempDir(), terminalEnv(), line, &bytes.Buffer{}); err != nil {
+	if _, _, err := runGuardedCommand(ctx, h.exe, nil, t.TempDir(), terminalEnv(), line, &bytes.Buffer{}); err != nil {
 		t.Error(err)
 	}
 	pids := tickers(work)
@@ -100,7 +102,7 @@ func TestCheckGuardStuckStarting(t *testing.T) {
 		ended := make(chan result, 1)
 		var out bytes.Buffer
 		go func() {
-			code, err := runGuardedCommand(ctx, h.exe, nil, t.TempDir(), append(terminalEnv(), "GATE_TEST_GUARD_DIES=stuck-"+when+" "+file),
+			code, _, err := runGuardedCommand(ctx, h.exe, nil, t.TempDir(), append(terminalEnv(), "GATE_TEST_GUARD_DIES=stuck-"+when+" "+file),
 				"'"+h.exe+"' do tree '"+work+"' 1; true", &out)
 			ended <- result{code, err}
 		}()
@@ -154,5 +156,83 @@ func TestGuardGivenUpAsItStarts(t *testing.T) {
 			testKill(p)
 		}
 		gateGone(t, pids)
+	}
+}
+
+// A process nobody here may end keeps the slot, and the checks of its worktree
+// waiting, until it ends by itself. The check ends without it.
+func TestCheckKeepsTheSlotOfWhatCannotEnd(t *testing.T) {
+	h := quickGate(t)
+	t.Setenv("GATE_TEST_KILL_WAIT", "200ms")
+	was := setupKillWait
+	t.Cleanup(func() { setupKillWait = was })
+	setupKillWait = 200 * time.Millisecond
+	c, _, _ := h.cli()
+	for _, stopped := range []bool{false, true} {
+		work := t.TempDir()
+		t.Setenv("GATE_TEST_ROOTED", work)
+		s, err := (&checkGate{c}).wait(t.Context(), work, nil, io.Discard)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.begun()
+		line := "'" + h.exe + "' do daemon '" + work + "' group"
+		if runtime.GOOS != "linux" { // where one that left the group is not found
+			line = `sh -c 'trap "" TERM; echo > "$0/tick-$$"; while :; do sleep 0.05; done' '` + work + `' &
+while ! ls '` + work + `'/tick-* >/dev/null 2>&1; do sleep 0.02; done`
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		if stopped {
+			line += "; sleep 60"
+			go func() {
+				for len(tickers(work)) < 1 && t.Context().Err() == nil {
+					time.Sleep(5 * time.Millisecond)
+				}
+				cancel()
+			}()
+		}
+		logDir, id := t.TempDir(), newSetupRunID()
+		lg, err := createSetupLog(logDir, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		logs := captureLogs(t)
+		ended := make(chan int, 1)
+		go func() {
+			code, err := s.run(ctx, work, s.environ(terminalEnv()), line, lg)
+			if err != nil {
+				t.Error(err)
+			}
+			s.close()
+			ended <- code
+		}()
+		select {
+		case code := <-ended:
+			lg.Close()
+			said, _ := os.ReadFile(filepath.Join(logDir, id+".log"))
+			if code != 0 && !stopped || !strings.Contains(string(said), "cannot be ended") || strings.Count(logs.String(), "cannot be ended") != 1 {
+				t.Errorf("stopped %t: %d, %q, logs %q", stopped, code, said, logs)
+			}
+		case <-time.After(20 * time.Second):
+			t.Errorf("stopped %t: the check does not end", stopped)
+		}
+		cancel()
+		pids := tickers(work)
+		if len(pids) != 1 || !testAlive(pids[0]) || h.slotsFree() {
+			t.Errorf("stopped %t: left %v, alive %t, slots free %t", stopped, pids, anyAlive(pids), h.slotsFree())
+		}
+		next, err := (&checkGate{c}).wait(t.Context(), t.TempDir(), nil, io.Discard)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if running, _ := next.runsIn(setupRunKey(work)); !running {
+			t.Errorf("stopped %t: the next check of the worktree would begin", stopped)
+		}
+		next.close()
+		for _, p := range pids {
+			testKill(p)
+		}
+		gateGone(t, pids)
+		gateUntil(t, "the slot is free", h.slotsFree)
 	}
 }

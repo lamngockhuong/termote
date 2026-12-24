@@ -45,6 +45,7 @@ type checkSlot struct {
 	ticket *gateTicket // nil when slots cannot be used here
 	marker string      // TERMOTE_GATE_ENTRY of the commands
 	stop   chan struct{}
+	kept   bool // a guard still holds the slot, for a process that does not end
 }
 
 // wait returns once the check of the worktree wt has a slot: errCheckNoRoom
@@ -173,15 +174,21 @@ func (s *checkSlot) run(ctx context.Context, dir string, env []string, line stri
 	if s.ticket != nil {
 		locks = []*os.File{s.ticket.lock, s.ticket.slot}
 	}
-	return runGuardedCommand(ctx, s.exe, locks, dir, env, line, lg)
+	code, kept, err := runGuardedCommand(ctx, s.exe, locks, dir, env, line, lg)
+	s.kept = s.kept || kept
+	return code, err
 }
 
-// close frees the slot and leaves the queue.
+// close frees the slot and leaves the queue, unless a guard keeps both.
 func (s *checkSlot) close() {
 	if s.ticket == nil {
 		return
 	}
 	close(s.stop)
-	s.ticket.close()
+	if s.kept {
+		s.ticket.leave()
+	} else {
+		s.ticket.close()
+	}
 	s.ticket, s.marker = nil, gateDirectMark+strconv.Itoa(os.Getpid())
 }

@@ -303,6 +303,16 @@ func (t *gateTicket) close() {
 	t.giveBack()
 }
 
+// leave closes the files of this process alone: the record shows the command for
+// as long as the guard holds them, and is swept once it does not.
+func (t *gateTicket) leave() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.closed = true
+	closeGateLock(t.lock)
+	t.giveBack()
+}
+
 // others lists the other commands running through the gate.
 func (t *gateTicket) others() []gateEntry {
 	var out []gateEntry
