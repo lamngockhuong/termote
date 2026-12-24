@@ -448,3 +448,39 @@ func TestOnlyUntracked(t *testing.T) {
 		}
 	}
 }
+
+// linkTo is a symlink to dir, another path to the same folder.
+func linkTo(t *testing.T, dir string) string {
+	t.Helper()
+	link := filepath.Join(tempDirReal(t), "link")
+	if err := os.Symlink(dir, link); err != nil {
+		t.Skipf("no symlinks here: %v", err)
+	}
+	return link
+}
+
+func TestSameFolder(t *testing.T) {
+	dir, other := tempDirReal(t), tempDirReal(t)
+	link := linkTo(t, dir)
+	gone := filepath.Join(dir, "gone")
+	for _, c := range []struct {
+		a, b string
+		want bool
+	}{
+		{dir, dir, true},
+		{dir, link, true},
+		{link, dir, true},
+		{filepath.Dir(link), dir, false},
+		{other, dir, false},
+		{other, link, false},
+		{filepath.Join(link, "sub"), dir, false},
+		{gone, gone, true},
+		{gone, filepath.Join(link, "gone"), false}, // nothing there to tell
+		{gone, dir, false},
+		{"", dir, false},
+	} {
+		if got := sameFolder(c.a, c.b); got != c.want {
+			t.Errorf("sameFolder(%q, %q) = %v", c.a, c.b, got)
+		}
+	}
+}

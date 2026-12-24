@@ -202,7 +202,7 @@ func chainFrom(p, j job, sha string) string {
 	} else if p.Check != nil {
 		repo = p.Check.Repo
 	}
-	if repo != "" && !sameAllowPath(repo, j.Repo) {
+	if repo != "" && !sameFolder(repo, j.Repo) {
 		return ""
 	}
 	return sha

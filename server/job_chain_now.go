@@ -103,7 +103,7 @@ func (a *agentAPI) workNow(ctx context.Context, snap Snapshot, asks []ask, p, j 
 			return "", chainWaitRepo
 		}
 		return sha, ""
-	case !sameAllowPath(repo, j.Repo):
+	case !sameFolder(repo, j.Repo):
 		return "", ""
 	}
 	return p.Check.Head, ""
@@ -189,8 +189,8 @@ func (a *agentAPI) ownTree(ctx context.Context, dir string, mains []string) (git
 	if err != nil {
 		return gitRepoInfo{}, err
 	}
-	if !ok || !repo.Linked || !sameAllowPath(repo.Top, dir) ||
-		len(mains) > 0 && !slices.ContainsFunc(mains, func(m string) bool { return sameAllowPath(repo.Main, m) }) {
+	if !ok || !repo.Linked || !sameFolder(repo.Top, dir) ||
+		len(mains) > 0 && !slices.ContainsFunc(mains, func(m string) bool { return sameFolder(repo.Main, m) }) {
 		return gitRepoInfo{}, errWorktreeChanged
 	}
 	return repo, nil

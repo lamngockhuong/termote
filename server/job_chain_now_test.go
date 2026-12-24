@@ -700,3 +700,86 @@ func TestAutoWaitTextOfChangedWork(t *testing.T) {
 		}
 	}
 }
+
+// through writes the worktree of the job, not started a check yet, as another
+// path to it, as a backend may name it.
+func (cr *chainRoutes) through(dir string) {
+	cr.t.Helper()
+	if dir == cr.wt {
+		cr.t.Fatalf("%s is no other path", dir)
+	}
+	cr.edit(func(j *job) { j.Worktree.Dir, j.Dispatch.Tree.Dir = dir, dir })
+}
+
+// checkedThrough: a worktree known by another path to it (from other) is
+// checked, and goes on being the one that passed until something is committed
+// in it or it is gone.
+func checkedThrough(t *testing.T, other func(t *testing.T, dir string) string) {
+	t.Helper()
+	cr := newChainRoutes(t)
+	cr.through(other(t, cr.wt))
+	cr.commit("a.txt")
+	cr.say("assistant", "Did it.\nTERMOTE-JOB: done")
+	cr.rounds(2)
+	cr.want("review", checkPassed, "")
+	cr.wantWait("passed", "")
+	cr.commit("b.txt")
+	cr.wantWait("a commit since", chainWaitChanged)
+	gitIn(t, cr.repo, "worktree", "remove", "--force", cr.wt)
+	cr.wantWait("cleaned up", "")
+}
+
+func TestChainWorktreeThroughALink(t *testing.T) { checkedThrough(t, linkTo) }
+
+// A path that now leads to another folder is not the worktree that passed,
+// though it is one of the same repository.
+func TestChainLinkMoved(t *testing.T) {
+	for name, target := range map[string]func(cr *chainRoutes) string{
+		"another worktree": func(cr *chainRoutes) string {
+			dir := filepath.Join(tempDirReal(t), "other")
+			gitIn(t, cr.repo, "worktree", "add", "-q", "-b", "other", dir, "feat/job")
+			return dir
+		},
+		"the main checkout": func(cr *chainRoutes) string { return cr.repo },
+		"a clone": func(cr *chainRoutes) string {
+			dir := filepath.Join(tempDirReal(t), "clone")
+			gitIn(t, cr.repo, "clone", "-q", ".", dir)
+			gitIn(t, dir, "worktree", "add", "-q", "-b", "feat/job", dir+"-wt", "origin/feat/job")
+			return dir + "-wt"
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cr := passedRoutes(t)
+			link := linkTo(t, cr.wt)
+			cr.through(link)
+			cr.wantWait("its own", "")
+			os.Remove(link)
+			if err := os.Symlink(target(cr), link); err != nil {
+				t.Fatal(err)
+			}
+			cr.agent.files.roots = newRootResolver(cr.agent.files.git)
+			cr.wantWait(name, chainWaitChanged)
+		})
+	}
+}
+
+// The repository written as another path to it takes no commit from the next
+// job, of a pass or of work the user let through.
+func TestChainRepoThroughALink(t *testing.T) {
+	dir := tempDirReal(t)
+	link := linkTo(t, dir)
+	sha := strings.Repeat("a", 40)
+	pass := job{State: "done", Check: &jobCheck{State: checkPassed, Head: sha, Repo: dir}}
+	cleared := job{State: "done", Cleared: &jobCleared{Head: sha, Repo: dir}}
+	a := &agentAPI{}
+	for name, p := range map[string]job{"pass": pass, "let through": cleared} {
+		for repo, want := range map[string]string{dir: sha, link: sha, tempDirReal(t): ""} {
+			if got := chainFrom(p, job{Repo: repo}, sha); got != want {
+				t.Errorf("%s: chainFrom in %s = %q", name, repo, got)
+			}
+			if got, why := a.workNow(t.Context(), Snapshot{}, nil, p, job{Repo: repo}); got != want || why != "" {
+				t.Errorf("%s: workNow in %s = %q %q", name, repo, got, why)
+			}
+		}
+	}
+}

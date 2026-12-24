@@ -84,6 +84,16 @@ func repoInfo(ctx context.Context, rr *rootResolver, dir string) (gitRepoInfo, b
 	return info, true, nil
 }
 
+// sameFolder: a and b are one directory, whatever each is written through: a
+// symlink (macOS's /var), a junction or an 8.3 name on Windows. git answers
+// with the real path, a backend with the one it was given. Two names alike are
+// one (sameAllowPath); any others only when both are there and the file system
+// says they are the same directory. A link to another computer's share is
+// never followed.
+func sameFolder(a, b string) bool {
+	return sameAllowPath(a, b) || checkLocalLinks(a) == nil && checkLocalLinks(b) == nil && sameFile(a, b)
+}
+
 // worktreeEntry is one work tree of `git worktree list`.
 type worktreeEntry struct {
 	Path     string // resolved

@@ -2324,6 +2324,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       `canGrant` sets it done, which keeps the commit there is now under the rules above (`TestChainLetThroughOverAPass`). Only a
       worktree that is gone lets the commit that passed stand (`TestChainWorktreeGone`): one replaced by something else, or that
       cannot be read, waits (`TestChainWorktreeReplaced`, `TestChainWorkUnread`, `TestChainWorktreeSlow`).
+      The worktree and its repository are compared by folder (`sameFolder`), here and in the check: a symlink or an 8.3 name to
+      the same one is it (`TestChainWorktreeThroughALink`, `TestChainWorktreeByShortName`), one that leads to another worktree, the
+      main checkout or a clone is not (`TestChainLinkMoved`), and a link to another computer is never followed (`TestSameFolderWindows`).
     - _Every start of it is this one._ `start --job` waits by the same rule (`autoStartBlock`, `chainNow`: `job_waits`,
       `chain_unmerged`, `chain_work_changed`, `chain_work_unread`, `chain_repo_unknown`), takes the same commit into its lease (`chainLease`) and uses the approval up as any
       start as approved. A chained job never starts as one without a run, which would start from another
