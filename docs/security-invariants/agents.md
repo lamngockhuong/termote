@@ -2258,8 +2258,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       macOS each runs under the gate's guard (`runGuardedCommand`), which holds the slot until they are gone, what the
       command left in the background too (`endOwnGroup`: the guard leads their process group), and the
       next check in that worktree waits for that (`checkSlot.runsIn`: worktrees compared by their real paths, a record that cannot be read waited for 10 s); on Windows the kill-on-close job ends them. Only where the guard could not start,
-      or slots cannot be used, may they go on beside the next run. A command that moves a
-      process into a session of its own (`setsid`) may escape the stop, the timeout and, on macOS, the guard.
+      or slots cannot be used (the gate's state directory: the check then runs without one, not limited, and its log
+      says so), may they go on beside the next run. A process that only makes a group of its own (`setpgid`) ends with the rest on
+      Linux, where the guard still finds it below itself; on macOS, which gives an orphan to another parent, it may go on
+      once the slot is free. One in a session of its own (`setsid`) is a daemon: it goes on after a check that ended, and
+      may escape the stop, the timeout and, on macOS, the guard.
     - Audits `job_check_started`, `job_check_done` (state, code, run, head, round), `job_check_nudged`,
       `job_check_nudge_failed`, `job_check_stalled`, `job_run_unapproved` (`TestJobCheck*`).
   - **Accepted gaps.** An approved agent runs with the user's rights, so its mode is what the user

@@ -52,3 +52,6 @@ func testPriority() string {
 	_, _, _ = gateNtdll.NewProc("NtQueryInformationProcess").Call(uintptr(windows.CurrentProcess()), processIoPriority, uintptr(unsafe.Pointer(&disk)), unsafe.Sizeof(disk), 0)
 	return fmt.Sprintf("%#x %d", class, disk)
 }
+
+// leaveGroup is only asked for on Unix.
+func leaveGroup(bool) {}

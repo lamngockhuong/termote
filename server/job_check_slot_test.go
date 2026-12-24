@@ -624,7 +624,11 @@ func TestCheckSlotCommands(t *testing.T) {
 	if code, out := run(t.Context(), shellLines(tree, "& "+tree+"; Start-Sleep 1")); code != 0 {
 		t.Errorf("%d %q", code, out)
 	}
-	gateGone(t, tickers(work))
+	pids := tickers(work)
+	if len(pids) != 1 {
+		t.Fatalf("left in the background: %v", pids)
+	}
+	gateGone(t, pids)
 	// Stopped with everything it started.
 	work = t.TempDir()
 	ctx, cancel := context.WithCancel(t.Context())
@@ -636,8 +640,8 @@ func TestCheckSlotCommands(t *testing.T) {
 	}()
 	tree = "'" + h.exe + "' do tree '" + work + "' 2"
 	run(ctx, shellLines(tree, "& "+tree))
-	if anyAlive(tickers(work)) {
-		t.Error("the stop left a process")
+	if pids := tickers(work); len(pids) != 2 || anyAlive(pids) {
+		t.Errorf("the stop left one of %v", pids)
 	}
 }
 

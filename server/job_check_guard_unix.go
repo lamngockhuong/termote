@@ -9,6 +9,8 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"syscall"
+	"time"
 )
 
 // runGuardedCommand is runSetupCommand with the gate's guard (exe is the
@@ -31,13 +33,26 @@ func runGuardedCommand(ctx context.Context, exe string, locks []*os.File, dir st
 	}
 	group := guardGroup(g.cmd.Process.Pid)
 	var end gateExit
+	ends := func(within time.Duration) bool {
+		select {
+		case end = <-g.done():
+			return true
+		case <-time.After(within):
+			return false
+		}
+	}
 	select {
 	case end = <-g.done():
 	case <-ctx.Done():
-		if !group.kill(g.cmd) {
+		// The group is asked to end. What then still runs the guard ends, which
+		// also finds what left the group: killed with the group it could not.
+		if !group.ask() || !ends(setupKillWait) {
 			g.leave()
+			if !ends(setupKillWait) {
+				group.kill(g.cmd)
+				end = <-g.done()
+			}
 		}
-		end = <-g.done()
 	}
 	// What it left running in the background ends with it.
 	group.kill(g.cmd)
@@ -56,13 +71,23 @@ func guardGroup(pid int) checkGroup {
 	return checkGroup{gateProc{pid: pid, start: p.start}}
 }
 
-// kill ends the group as setupProc.kill does. It reports false, nothing sent,
-// when the group may not be this one any more: no process gets the number of a
-// group that still has any, so one that has it and is not the guard says the
-// group is gone.
-func (c checkGroup) kill(cmd *exec.Cmd) bool {
+// same reports whether the group is still this one: no process gets the number
+// of a group that still has any, so one that has it and is not the guard says
+// the group is gone.
+func (c checkGroup) same() bool {
 	now, known := gateProcNow(c.guard.pid)
-	if !known || now.pid != 0 && (c.guard.start == 0 || !now.same(c.guard)) {
+	return known && (now.pid == 0 || c.guard.start != 0 && now.same(c.guard))
+}
+
+// ask sends the group SIGTERM, false when it may be another by now.
+func (c checkGroup) ask() bool {
+	return c.same() && syscall.Kill(-c.guard.pid, syscall.SIGTERM) == nil
+}
+
+// kill ends the group as setupProc.kill does, false, nothing sent, when it may
+// be another by now.
+func (c checkGroup) kill(cmd *exec.Cmd) bool {
+	if !c.same() {
 		return false
 	}
 	setupProc{pgid: c.guard.pid}.kill(cmd)

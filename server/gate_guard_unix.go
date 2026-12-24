@@ -667,11 +667,15 @@ func endTree(root gateProc) {
 	}
 }
 
-// endOwnGroup ends the other processes of this one's group, which it leads:
-// SIGTERM, then SIGKILL to what is still there after wait. macOS gives an orphan
-// to another parent, so endTree does not find it. It gives up after a while.
+// endOwnGroup ends the other processes of this one's group, which it leads, and
+// those below it that only made a group of their own: SIGTERM, then SIGKILL to
+// what is still there after wait. One with a session of its own is a daemon on
+// purpose and left alone. macOS gives an orphan to another parent, so there one
+// that left the group is not found, nor would endTree find the others. It gives
+// up after a while.
 func endOwnGroup(wait time.Duration) {
 	self := os.Getpid()
+	session, _ := unix.Getsid(0)
 	sig, began := syscall.SIGTERM, time.Now()
 	for told := map[int]bool{}; time.Since(began) < wait+setupKillWait; time.Sleep(20 * time.Millisecond) {
 		if sig == syscall.SIGTERM && time.Since(began) >= wait {
@@ -680,8 +684,14 @@ func endOwnGroup(wait time.Duration) {
 		}
 		procs := gateProcs()
 		left := len(procs) == 0 // the list could not be read
+		below := map[int]bool{}
+		for _, p := range treeOf(procs, gateProc{pid: self}) {
+			s, err := unix.Getsid(p.pid)
+			below[p.pid] = err == nil && s == session
+		}
 		for _, p := range procs {
-			if g, err := syscall.Getpgid(p.pid); p.pid == self || p.state == 'Z' || err != nil || g != self {
+			g, err := syscall.Getpgid(p.pid)
+			if p.pid == self || p.state == 'Z' || err != nil || g != self && !below[p.pid] {
 				continue
 			}
 			left = true

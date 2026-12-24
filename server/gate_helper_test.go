@@ -35,6 +35,9 @@ func helperGate() {
 	if d, err := time.ParseDuration(os.Getenv("GATE_TEST_PAUSE")); err == nil {
 		gatePauseEvery, gatePauseCheck = d, d
 	}
+	if d, err := time.ParseDuration(os.Getenv("GATE_TEST_KILL_WAIT")); err == nil {
+		setupKillWait = d
+	}
 	if d, err := time.ParseDuration(os.Getenv("GATE_TEST_SLOW")); err == nil {
 		gateRename = func(from, to string) error { time.Sleep(d); return renameEntry(from, to) }
 	}
@@ -144,9 +147,20 @@ func gateDo(what string, args []string) {
 			line = args[1]
 		}
 		_, _ = s.run(context.Background(), args[0], s.environ(os.Environ()), line, os.Stderr)
-	case "daemon": // <dir>: leaves a counting process behind
-		c := exec.Command(self, "do", "tree", args[0], "1")
-		_ = c.Start()
+	case "daemon": // <dir> [group|session]: leaves a counting process behind
+		c := exec.Command(self, append([]string{"do", "stray", args[0]}, args[1:]...)...)
+		if c.Start() == nil {
+			// It has written before this one ends.
+			file := filepath.Join(args[0], "tick-"+strconv.Itoa(c.Process.Pid))
+			for began := time.Now(); !fileExists(file) && time.Since(began) < 30*time.Second; {
+				time.Sleep(time.Millisecond)
+			}
+		}
+	case "stray": // <dir> [group|session]: counts, outside the group it began in
+		if len(args) > 1 {
+			leaveGroup(args[1] == "session")
+		}
+		gateTick(filepath.Join(args[0], "tick-"+strconv.Itoa(os.Getpid())))
 	case "signals": // <file>: writes each signal it gets; TERM ends it
 		ch := make(chan os.Signal, 8)
 		signal.Notify(ch, gateSignals()...)

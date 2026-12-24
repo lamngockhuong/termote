@@ -1252,7 +1252,9 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     name `job check` and the worktree; `TERMOTE_GATE_ENTRY` is added after `setupEnv` took every `TERMOTE_*` out. When
     the record cannot be saved as running, that variable names the server's process instead (`checkSlot.begun`)
   - A check's command and what it leaves behind are ended by their process group, and only while the group's leader
-    is still the guard, by PID and start time, or no process has that PID (`checkGroup.kill`). When that cannot be told,
+    is still the guard, by PID and start time, or no process has that PID (`checkGroup.same`). The guard also ends those
+    below it that left the group but not its session (`endOwnGroup`), which it finds on Linux only: on macOS a
+    background process that calls `setpgid` goes on, and one that calls `setsid` does on both. When the group cannot be told,
     nothing is sent and the guard ends the command itself (`guardedChild.leave`). The command runs without a
     guard only when the guard told that it never ran (`errGateGuard`), so never twice
   - `TERMOTE_GATE_ENTRY` only makes an inner gate skip the wait when it names a live record that runs a
