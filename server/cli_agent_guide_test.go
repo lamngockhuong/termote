@@ -114,7 +114,8 @@ func TestAgentGuideKeepsPasswordRule(t *testing.T) {
 // How an agent uses the gate, in the guide and in the note every agent that
 // Termote starts gets: what 75 means, how to wait, and what is the user's.
 func TestAgentsAreToldHowToUseTheGate(t *testing.T) {
-	_, section, ok := strings.Cut(agentGuide, "\n## Run heavy commands through the gate\n")
+	guide := strings.ReplaceAll(agentGuide, "\r\n", "\n") // a checkout on Windows
+	_, section, ok := strings.Cut(guide, "\n## Run heavy commands through the gate\n")
 	if !ok {
 		t.Fatal("the agent guide lost its section about the gate")
 	}
