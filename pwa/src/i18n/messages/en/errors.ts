@@ -450,6 +450,8 @@ export default {
     'This job starts only as you approved it, with termote agents start --job',
   'errors.run_no_workspace': "No workspace of this job's repository is open",
   'errors.job_waits': 'This job waits on another job',
+  'errors.chain_unmerged':
+    'No one commit has the work of every job it waits on. Merge their branches first',
   'errors.run_none': 'This job has no run configuration',
   'errors.run_no_repo':
     'A job runs on its own only in a workspace of a git repository',

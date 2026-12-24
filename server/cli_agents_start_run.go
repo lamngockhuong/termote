@@ -36,10 +36,25 @@ func (c *cli) startJob(port int, id string) (*jobView, error) {
 	case j.BlockedBy == blockDispatching:
 		return nil, fmt.Errorf("Termote is starting job %s's agent now (job_dispatching); see when it has one: termote agents job show %s, then follow it with wait --job",
 			plainText(id), shellArg(id))
+	case j.chained() && c.machine.id != "":
+		return nil, fmt.Errorf("job %s goes on from the jobs it waits on: only the Termote it is on starts it, once the user approved its run; nothing was started", plainText(id))
+	case j.chained():
+		// Not the plain rule: done is not enough, and in review may be. What
+		// is left to merge only the server tells, as it is asked.
+		var waits []string
+		for _, w := range j.AutoWaits {
+			if w.Reason != chainWaitMerge {
+				waits = append(waits, autoWaitText(w))
+			}
+		}
+		if len(waits) > 0 {
+			return nil, fmt.Errorf("job %s goes on from checked jobs and waits for %s (job_waits); nothing was started", plainText(id), strings.Join(waits, "; "))
+		}
 	case len(j.WaitsOn) > 0:
 		return nil, fmt.Errorf("job %s waits on %s; start it when they are done, or drop them: termote agents job set %s --no-after %s",
 			plainText(id), waitsText(list, j.WaitsOn, j.WaitsOnFailed), shellArg(id), shellArg(j.WaitsOn[0]))
-	case j.BlockedBy == blockOpenAsk || len(j.OpenAsks) > 0:
+	}
+	if j.BlockedBy == blockOpenAsk || len(j.OpenAsks) > 0 {
 		return nil, fmt.Errorf("job %s waits for the user to answer %s (job_open_ask); start it once they are answered or dismissed in the PWA",
 			plainText(id), plainText(strings.Join(j.OpenAsks, " ")))
 	}

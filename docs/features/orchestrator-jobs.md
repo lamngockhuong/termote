@@ -85,7 +85,7 @@ jobs too (made by `schedule:<id>`, titled with their run's date and time).
   choice of the next job; it never holds up a state change or a finish (`server/job_deps.go`,
   `server/cli_agents.go#cli.agentsStart`).
 - By default the jobs it waits on have to be `done`; a run with `afterCheck` goes on once their check
-  passed ([job-automation.md](job-automation.md), Chains). The ledger never drops a finished job such a job still
+  passed, for `--ready` and `start --job` too ([job-automation.md](job-automation.md), Chains). The ledger never drops a finished job such a job still
   waits on (`server/job_chain.go#chainPins`)
 - A removed job is dropped from every other job's `after`, with an event on each
   (`server/job_deps.go#jobStore.pruneAfter`, `#jobStore.pruneAfterJobs`).

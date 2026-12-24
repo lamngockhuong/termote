@@ -592,6 +592,9 @@ export default {
   // What an approval allows besides Automation; {command}: a CLI command
   'jobs.run.cliStart':
     'Approving also lets an orchestrator start this job as shown here, with {command}, even while Automation is off.',
+  // Said after it for a job that goes on from checked ones
+  'jobs.run.cliStartAfter':
+    'It starts only once the jobs before it let it, from their work.',
   'jobs.run.once':
     'As the mode loosens permissions, each approval is good for one start, by Automation or an orchestrator.',
   'jobs.run.changed': 'Changed since you approved it. Approve it again',

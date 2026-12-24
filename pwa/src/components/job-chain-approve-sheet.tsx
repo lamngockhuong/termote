@@ -22,6 +22,7 @@ import { visibleUnsafe } from '../utils/unsafe-chars'
 import { JOB_STATE_WORDS } from './job-card'
 import {
   RunCheckCommands,
+  RunCliStart,
   RunLoosens,
   RunPromptStart,
   RunSummary,
@@ -247,6 +248,7 @@ export function JobChainApproveSheet({ jobId, jobs, groups, onClose }: Props) {
                 {open && j.run && (
                   <>
                     {j.runView?.loosens && <RunLoosens />}
+                    <RunCliStart job={j} />
                     {j.runView?.noResume && !j.runView.unsupported && (
                       <p className="m-0 text-fg-muted">
                         {t('jobs.run.noResume')}

@@ -484,6 +484,8 @@ export default {
     'Termote không xóa được worktree đã tạo nên để lại cho bạn: hãy xem worktree đó trước',
   'jobs.run.cliStart':
     'Khi bạn duyệt, orchestrator cũng khởi động được việc này đúng như trên đây bằng {command}, kể cả lúc Tự động đang tắt.',
+  'jobs.run.cliStartAfter':
+    'Việc này chỉ khởi động khi các việc trước cho phép, và chạy tiếp từ kết quả của chúng.',
   'jobs.run.once':
     'Vì chế độ này nới quyền, mỗi lần duyệt chỉ dùng cho một lần khởi động, do Tự động hoặc orchestrator thực hiện.',
   'jobs.run.changed': 'Đã thay đổi sau khi bạn duyệt. Hãy duyệt lại',

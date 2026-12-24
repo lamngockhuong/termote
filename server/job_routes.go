@@ -77,9 +77,8 @@ type jobView struct {
 	// it can; OpenAsks, the ids of the open asks about it.
 	BlockedBy string   `json:"blockedBy,omitempty"`
 	OpenAsks  []string `json:"openAsks,omitempty"`
-	// AutoWaits: what the dispatcher waits for before it starts the job, by
-	// the job it waits on (job_chain.go): unlike WaitsOn, which stays what
-	// start --job goes by, a run with AfterCheck waits for a check.
+	// AutoWaits: what a start as approved waits for, by the job it waits on
+	// (job_chain.go): unlike WaitsOn, a run with AfterCheck waits for a check.
 	AutoWaits []autoWait `json:"autoWaits,omitempty"`
 	// WorkspaceNow: the open group of the job's repository it is shown
 	// under while its workspace is gone (job_repo.go).
@@ -1253,7 +1252,7 @@ func (a *agentAPI) jobViewOf(f jobFile, j job, live jobLive) jobView {
 	if j.State == "todo" {
 		v.BlockedBy = jobStartBlock(f, j)
 	}
-	v.Ready = v.BlockedBy == "" && j.State == "todo"
+	v.Ready = jobReady(f, j)
 	if a.ci.available() {
 		v.CISummary = ciSummary(j.CI)
 	}

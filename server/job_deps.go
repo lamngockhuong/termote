@@ -165,8 +165,9 @@ func jobOpenAsks(asks []ask, id string) []string {
 	return out
 }
 
-// jobReady: j is to do and nothing stops its start.
-func jobReady(f jobFile, j job) bool { return jobStartBlock(f, j) == "" }
+// jobReady: j is to do and nothing the ledger tells stops its start, by the
+// rule start --job goes by (autoStartBlock).
+func jobReady(f jobFile, j job) bool { return autoStartBlock(f, j) == "" }
 
 // sortJobs orders list by priority; within one, the jobs to do come first,
 // oldest first (first added, first started), then the others newest first.

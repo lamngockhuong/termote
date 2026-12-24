@@ -28,9 +28,11 @@ import (
 //
 // The approval of such a run names the jobs it waits on
 // (jobRunApproval.After) beside the digest: a change to them ends it, with
-// an event and one notification (tidyChains). start --job and the ready list
-// keep the plain rule (jobWaits, jobStartBlock); what the dispatcher waits
-// for is told apart, in autoWaits.
+// an event and one notification (tidyChains). Every start of such a run is by
+// this rule and from that commit, the dispatcher's and start --job's alike,
+// and start --job starts it as approved or not at all (cliRunStart); so is the
+// ready list. The plain rule (jobWaits, jobStartBlock) stays for the other
+// jobs; what a chained one waits for is told apart, in autoWaits.
 
 // maxRunsApprove bounds the jobs approved in one request.
 const maxRunsApprove = 20
@@ -41,6 +43,8 @@ var (
 	errChainNoCheck     = &codedError{"chain_no_check", "a job it waits on is not checked: turn its check on first", http.StatusConflict}
 	errChainHead        = &codedError{"chain_head_unread",
 		"the jobs waiting on it go on from its branch: its worktree has to be there, on that branch, with nothing left to commit", http.StatusConflict}
+	errChainUnmerged = &codedError{"chain_unmerged",
+		"no one commit has the work of every job it waits on: the user merges their branches first", http.StatusConflict}
 	errRunsRefused = &codedError{"runs_refused", "no job was approved: at least one of them cannot be as it is now", http.StatusConflict}
 )
 
@@ -206,8 +210,8 @@ func autoWaits(list []job, j job) (waits []autoWait, work chainWork) {
 	return waits, work
 }
 
-// autoStartBlock is jobStartBlock for the dispatcher: a chained job waits by
-// autoWaits, any other by the plain rule.
+// autoStartBlock is jobStartBlock for a start as approved: a chained job waits
+// by autoWaits, any other by the plain rule.
 func autoStartBlock(f jobFile, j job) string {
 	if !j.chained() {
 		return jobStartBlock(f, j)
@@ -494,10 +498,19 @@ func (a *agentAPI) chainLease(ctx context.Context, j job, l *jobLease) error {
 	_, work := autoWaits(f.Jobs, j)
 	head, waits, err := a.chainBase(ctx, j, work)
 	if err == nil && len(waits) > 0 {
-		err = errJobNotTodo
+		err = errChainUnmerged
 	}
 	l.Base, l.From, l.work = head.sha, head.job, work.key()
 	return err
+}
+
+// auditBase is what the audit of a start says of the commit it starts from,
+// nothing for a job not chained.
+func (l jobLease) auditBase() []any {
+	if l.Base == "" {
+		return nil
+	}
+	return []any{"base", l.Base, "from", l.From}
 }
 
 // chainHolds: lease l was made for the work j starts from now.

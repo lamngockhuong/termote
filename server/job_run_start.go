@@ -107,9 +107,11 @@ func (a *agentAPI) runGo(j job) error {
 
 // cliRunStart is how start --job starts j on this server: as its approved run
 // says (errRunApproved), not at all (errRunUnapproved, errRunUsed), or, nil,
-// as a job without a run: one never approved whose mode is not bypass.
+// as a job without a run: one never approved whose mode is not bypass, and
+// not chained, for such a start knows no commit to go on from.
 func (a *agentAPI) cliRunStart(j job) *codedError {
-	if a.dispatch == nil || j.Run == nil {
+	// Without a dispatcher (a container) no run is approved.
+	if j.Run == nil || a.dispatch == nil && !j.chained() {
 		return nil
 	}
 	switch err := a.runGo(j); {
@@ -117,7 +119,7 @@ func (a *agentAPI) cliRunStart(j job) *codedError {
 		return errRunApproved
 	case errors.Is(err, errRunUsed):
 		return errRunUsed
-	case modeBypasses(j.Run.Kind, j.Run.Mode), j.Run.ApprovedFrom == nil && j.Run.Approval != nil:
+	case modeBypasses(j.Run.Kind, j.Run.Mode), j.chained(), j.Run.ApprovedFrom == nil && j.Run.Approval != nil:
 		return errRunUnapproved
 	}
 	return nil
@@ -125,13 +127,14 @@ func (a *agentAPI) cliRunStart(j job) *codedError {
 
 // checkCLIJobStart refuses agent/start from this machine's CLI for a job that
 // starts as approved, or not at all: never in another mode without a word. A
-// machine's start over the bridge is as it was: it never takes an approved
-// mode.
+// machine's start over the bridge is as it was, never in an approved mode,
+// but it takes no chained job: only its own Termote starts that from the right
+// commit.
 func (a *agentAPI) checkCLIJobStart(r *http.Request, id string) error {
-	if id == "" || a.jobs == nil || !cliRequest(r) || isBridge(r.Context()) {
+	if id == "" || a.jobs == nil || !cliRequest(r) {
 		return nil
 	}
-	if j, ok := a.jobs.job(id); ok {
+	if j, ok := a.jobs.job(id); ok && (j.chained() || !isBridge(r.Context())) {
 		if err := a.cliRunStart(j); err != nil {
 			return err
 		}
@@ -142,7 +145,7 @@ func (a *agentAPI) checkCLIJobStart(r *http.Request, id string) error {
 // runStartRefusal is why start --job may not start j as approved, nil when it
 // may.
 func (a *agentAPI) runStartRefusal(f jobFile, j job) error {
-	switch jobStartBlock(f, j) {
+	switch autoStartBlock(f, j) {
 	case blockNotTodo, blockHasAgent:
 		return errJobNotTodo
 	case blockDispatching:
@@ -226,14 +229,19 @@ func (a *agentAPI) startRun(r *http.Request, in runStartInput) (job, error) {
 	if what := in.differs(j, g.ID); what != "" {
 		return job{}, runMismatch(what)
 	}
-	if !a.dispatch.take(j.ID) {
-		return job{}, errJobDispatching
-	}
 	self := askSelfClaim()
 	l := jobLease{At: a.jobs.now().UTC(), PID: self.PID, ProcStart: self.ProcStart, Step: leaseTaken,
 		Manual: true, By: clipJobText(in.StartedBy, 128), label: in.Name}
 	if in.Workspace != nil {
 		l.group = *in.Workspace
+	}
+	// The commit a chained job goes on from is chosen here, as the dispatcher
+	// does: takeLease refuses it once it is for other work.
+	if err := a.chainLease(r.Context(), j, &l); err != nil {
+		return job{}, err
+	}
+	if !a.dispatch.take(j.ID) {
+		return job{}, errJobDispatching
 	}
 	// Everything checked above is checked again under the ledger's lock, the
 	// workspace once the lease is held (dispatchSteps), the approval before
@@ -243,8 +251,8 @@ func (a *agentAPI) startRun(r *http.Request, in runStartInput) (job, error) {
 		a.dispatch.done(j.ID)
 		return job{}, err
 	}
-	auditf("job_dispatched", "job", j.ID, "kind", j.Run.Kind, "mode", runModeName(j.Run.Mode), "digest", digest,
-		"by", cliAuditBy(r), "peer_pid", localPeerPID(r.Context()), "started_by", l.By)
+	auditf("job_dispatched", append([]any{"job", j.ID, "kind", j.Run.Kind, "mode", runModeName(j.Run.Mode), "digest", digest,
+		"by", cliAuditBy(r), "peer_pid", localPeerPID(r.Context()), "started_by", l.By}, l.auditBase()...)...)
 	go func() {
 		defer a.dispatch.wake() // its prompt is due
 		defer a.dispatch.done(j.ID)

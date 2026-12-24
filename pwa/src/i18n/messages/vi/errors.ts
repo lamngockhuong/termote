@@ -449,6 +449,8 @@ export default {
   'errors.run_no_workspace':
     'Không có workspace nào của repository này đang mở',
   'errors.job_waits': 'Việc này đang chờ một việc khác',
+  'errors.chain_unmerged':
+    'Chưa có commit nào chứa đủ kết quả của các việc trước. Hãy merge các nhánh đó trước',
   'errors.run_none': 'Việc này chưa có cấu hình chạy',
   'errors.run_no_repo':
     'Việc chỉ tự chạy được trong workspace của một repository git',

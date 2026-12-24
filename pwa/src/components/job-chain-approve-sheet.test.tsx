@@ -95,6 +95,27 @@ beforeEach(() => {
 afterEach(() => setCurrentMachineForTest(''))
 
 describe('JobChainApproveSheet', () => {
+  it('asks again for a job whose one start was made, and not for the others', async () => {
+    const jobs = three().map(chained)
+    const [c, a, b] = jobs
+    const loose = { ...a.runView, loosens: true }
+    a.runView = { ...loose, approved: false, used: true }
+    a.dispatch = { failed: true, fails: 1, error: 'tab_left' }
+    b.runView = { ...loose, digest: 'db', approved: true }
+    c.runView = { ...loose, digest: 'dc', approved: true }
+    show(jobs)
+    const [first, second] = items()
+    expect(first).toHaveTextContent('Your approval was for one start')
+    expect(first).toHaveTextContent('look at your tabs first')
+    expect(second).toHaveTextContent('Approved.')
+    expect(second).toHaveTextContent(
+      'only once the jobs before it let it, from their work',
+    )
+    expect(first).not.toHaveTextContent('only once the jobs before it')
+    await act(async () => fireEvent.click(approve() as HTMLElement))
+    expect(api.approve).toHaveBeenCalledWith([a])
+  })
+
   it('shows each job in the order they run, with what its card shows, and approves them in one call', async () => {
     const jobs = three()
     jobs[1].run = { ...jobs[1].run, kind: 'claude', mode: 'bypass' }
@@ -107,6 +128,13 @@ describe('JobChainApproveSheet', () => {
     const [a, b] = items()
     expect(a).toHaveTextContent('Claude Code, mode bypass')
     expect(a).toHaveTextContent('A worktree is no boundary')
+    // The same words as on its own card: who may start it, and how often
+    expect(a).toHaveTextContent(
+      'an orchestrator start this job as shown here, with termote agents start --job a,',
+    )
+    expect(a).toHaveTextContent('each approval is good for one start')
+    expect(b).toHaveTextContent('termote agents start --job b,')
+    expect(b).not.toHaveTextContent('good for one start')
     expect(a).toHaveTextContent('1 line starts with "!"')
     expect(a).not.toHaveTextContent('Starts once')
     expect(b).toHaveTextContent('feat-b')

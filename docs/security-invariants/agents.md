@@ -2105,7 +2105,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     approval under every rule of a single one (the same `approvable` and `approveRun`; each names its `updated`,
     digest, `shown`, `checkSum` and `after`). One write of the ledger, all or none: one refused job approves
     none; the sheet (`pwa/src/components/job-chain-approve-sheet.tsx`) approves only what the user read: a chain that
-    changed while it was open is read again first. The answer (409 `runs_refused`) gives the id and code of each refused job only
+    changed while it was open is read again first. It shows for each job what its own card does, the warning of a mode that
+    loosens, the start by an orchestrator and its one start included. The answer (409 `runs_refused`) gives the id and code of each refused job only
     (`TestRunsApproveChain`, `TestRunsApproveRefusals`, `TestMachineRunsApproveSeveral`).
   - **The approval card** (`pwa/src/components/job-run-section.tsx`) shows the agent, mode, worktree,
     the start of the prompt with every line starting with `!` marked, those further down listed under it
@@ -2249,9 +2250,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       The prompt, a check's messages and a resume of the agent that start made need no other approval.
     - _Nothing else is approved._ `run/approve` still needs `canGrant`, `--mode bypass` is refused as before, the
       setting for CLI starts still has no `bypass`, and a job that waits for the user starts nothing: the CLI says so.
-      A run never approved in a mode other than bypass keeps the old behaviour (its mode is not used).
+      A run never approved in a mode other than bypass keeps the old behaviour (its mode is not used), but
+      not a chained one (Chains).
     - _Machines keep their limits._ The proxy does not forward `run/start` (`machineRouteRe`) and the bridge refuses
-      it (`machineForbidden`); `--machine <m> start --job` starts as a job without a run, and warns that the run's mode is not used.
+      it (`machineForbidden`); `--machine <m> start --job` starts as a job without a run, and warns that the run's mode is not used;
+      a chained job is refused.
     - _Accepted gaps:_ any process of the same OS user can ask for the start of an approved job, which Automation
       would start as well; an approval given before this route existed allows it too; an older Termote that
       writes the ledger drops `used`.
@@ -2308,7 +2311,14 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       commit of its branch, read from a clean linked worktree of the job's repository on its branch, else 409
       `chain_head_unread`). `done` from a command, a script or an agent does not count: the job waits
       for the user (`chainMet`, `TestChainLetThrough`, `TestChainWaitsForTheCheck`). At most one may still be in review. `cleared`
-      comes from no request and goes once the job is not done. `start --job` and `--ready` keep the plain rule.
+      comes from no request and goes once the job is not done.
+    - _Every start of it is this one._ `start --job` waits by the same rule (`autoStartBlock`: `job_waits`,
+      `chain_unmerged`), takes the same commit into its lease (`chainLease`) and uses the approval up as any
+      start as approved. A chained job never starts as one without a run, which would start from another
+      commit: `cliRunStart` refuses it unapproved in any mode (`run_unapproved`), and `checkCLIJobStart` over the bridge
+      too (`TestRunStartChained`, `TestRunStartChainedWaits`, `TestCLIJobStartChained`). A start the user makes in the PWA is
+      theirs. An approval of the whole chain is one per job, each good for its own job's one start in a mode that loosens
+      (`TestChainApprovalIsForOneStart`).
     - _The approval names the jobs waited on_ (`approval.after`, beside a digest that covers the switch, left out
       when off so older approvals hold; `shown` holds `afterCheck`, else `client_too_old`). Another list
       ends it, with an event, an audit and one push (`tidyChains`). A job the user removes after it met

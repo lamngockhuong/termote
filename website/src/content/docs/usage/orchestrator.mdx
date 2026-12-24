@@ -306,6 +306,10 @@ your review at the same time also hold the job after both, until you merge one. 
 between the jobs of a chain, so it is only as good as your check commands. If you squash-merge a job's branch, the next job's
 branch still starts from the old commits: rebase it yourself.
 
+An orchestrator's `start --job` follows the same rules for such a job: it starts only once the jobs before let it, from
+the commit that passed, and only as you approved it, never with `--machine`. Approving a chain approves
+each job on its own, so in a mode that loosens permissions each of them has one start.
+
 Since no one is at the screen, Termote gives every agent it starts a short note of its own: ask your
 questions with `termote agents ask add`, and put them in your final summary when that command fails.
 A pull request trigger's job is also told that the pull request's text is other people's, and never

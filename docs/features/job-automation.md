@@ -240,8 +240,16 @@ approves up to 20, all or none (`server/job_chain.go#agentAPI.handleRunsApprove`
 keeps its own approval, which also names the jobs it waits on: when that list changes, the
 approval ends and the user is told once (`server/job_chain.go#jobStore.tidyChains`). A job waited on that is not checked
 keeps the approval from being given (`chain_no_check`). When the user removes a job whose work was found good, the job after keeps its commit
-(`afterHeads`, shown before the approval and covered by it) until the jobs it waits on are changed. `start --job` and `jobs --ready` keep the plain rule; the
-list tells what the dispatcher waits for apart, as `autoWaits`.
+(`afterHeads`, shown before the approval and covered by it) until the jobs it waits on are changed. The list tells what such a job waits for apart, as `autoWaits`.
+
+`start --job` goes by the same rule, not by whether the jobs before are `done`, and from the same commit
+(`server/job_run_start.go#agentAPI.runStartRefusal`, `server/job_chain.go#agentAPI.chainLease`): it is refused with
+`job_waits`, or `chain_unmerged` when no one commit holds the work of them all. Such a job never starts as
+one without a run, not with `--machine` either: that start would know no commit
+(`server/job_run_start.go#agentAPI.cliRunStart`, `#agentAPI.checkCLIJobStart`). `jobs --ready` lists it by this rule
+too (`server/job_deps.go#jobReady`); a merge it waits for shows only when it is started. An
+approval of the whole chain is one for each job: in a mode that loosens, each is used by its own job's
+one start.
 
 When the branch before is squash-merged, the job after keeps its old base: Termote rebases nothing.
 
@@ -532,7 +540,7 @@ older review kind were dropped. The proposed triggers are in `pr-trigger-proposa
 - Turning Automation off takes no more jobs to start; a start already under way and the agents already running go on, and schedules and triggers may
   still add jobs to the plan.
 - With `--machine`, `start --job` never uses a run's approved mode: it starts the job as one without a
-  run, and warns when the run is approved or in bypass.
+  run, and warns when the run is approved or in bypass; a job that goes on from checked ones is refused.
 - An approval given before `start --job` used it allows that start too.
 - An approved agent runs with the user's rights: the approved mode is what limits it, not a sandbox.
 - Codex's default sandbox (`workspace-write`, `read-only`) cannot reach Termote's local socket, so its

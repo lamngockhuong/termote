@@ -180,6 +180,7 @@ export function RunCliStart({ job }: { job: Job }) {
       {t('jobs.run.cliStart', {
         command: `termote agents start --job ${visibleUnsafe(job.id)}`,
       })}
+      {job.run?.afterCheck && ` ${t('jobs.run.cliStartAfter')}`}
       {view?.loosens && ` ${t('jobs.run.once')}`}
     </p>
   )

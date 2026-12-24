@@ -806,11 +806,7 @@ func (a *agentAPI) dispatchJob(ctx context.Context, j job) {
 		}
 		return
 	}
-	fields := []any{"job", j.ID, "kind", j.Run.Kind, "mode", runModeName(j.Run.Mode), "digest", digest}
-	if l.Base != "" {
-		fields = append(fields, "base", l.Base, "from", l.From)
-	}
-	auditf("job_dispatched", fields...)
+	auditf("job_dispatched", append([]any{"job", j.ID, "kind", j.Run.Kind, "mode", runModeName(j.Run.Mode), "digest", digest}, l.auditBase()...)...)
 	a.runLease(ctx, j, self)
 }
 

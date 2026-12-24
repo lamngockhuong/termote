@@ -220,7 +220,7 @@ agents <cmd>         The agents in the panes, for an orchestrator agent (native 
                      (a run Termote starts on its own once the user approved it in the PWA and turned
                      Automation on, server/job_run.go, server/job_dispatch*.go; --check: the repository's check
                      commands run once the agent is done, server/job_check*.go; --after-check: it goes on from the
-                     jobs it waits on once their check passed, server/job_chain.go),
+                     jobs it waits on once their check passed, start --job of it too, server/job_chain.go),
                      automation off (stops those starts on this computer; only the PWA turns them on, not under --machine,
                      server/cli_agents_automation.go),
                      job ci <id> [--refresh] [--send] (its pull requests via the user's gh, server/job_ci.go),
