@@ -49,11 +49,18 @@ func TestChainGitFails(t *testing.T) {
 	for name, pattern := range map[string]string{"status": "*status*", "hidden changes": "*ls-files*"} {
 		t.Run(name, func(t *testing.T) {
 			breakGit(t, cr.agent, pattern)
-			if head, err := cr.agent.clearedHead(t.Context(), cr.job()); err == nil {
+			if head, _, err := cr.agent.clearedHead(t.Context(), nil, cr.job()); err == nil {
 				t.Errorf("read %s", head)
 			}
 		})
 	}
+	t.Run("its worktree", func(t *testing.T) {
+		breakGit(t, cr.agent, "*rev-parse*")
+		cr.agent.files.roots = newRootResolver(cr.agent.files.git)
+		if _, err := cr.agent.ownTree(t.Context(), cr.wt, nil); err == nil || errors.Is(err, errWorktreeNotFound) {
+			t.Errorf("%v", err)
+		}
+	})
 	self := askSelfClaim()
 	leaseJob(t, cr.agent.jobs, cr.next, jobLease{PID: self.PID, ProcStart: self.ProcStart, Step: leaseTaken, Base: sha, BranchNew: true})
 	j = cr.stored(cr.next)
@@ -77,4 +84,18 @@ func TestChainGitFails(t *testing.T) {
 			t.Error("the branch moved")
 		}
 	})
+}
+
+// A folder that cannot be looked into is not known to be gone, nor to be
+// something else.
+func TestChainWorktreeLocked(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root reads every folder")
+	}
+	cr := passedRoutes(t)
+	dir := filepath.Dir(cr.wt)
+	os.Chmod(dir, 0)
+	defer os.Chmod(dir, 0o700)
+	cr.agent.files.roots = newRootResolver(cr.agent.files.git)
+	cr.wantWait("locked", chainWaitUnread)
 }

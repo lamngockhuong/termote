@@ -13,7 +13,7 @@ import {
   chainOf,
   jobNames,
   jobWorkspace,
-  runApprovable,
+  runApproveBlock,
   runOpen,
   workspaceName,
 } from '../utils/jobs'
@@ -88,7 +88,10 @@ export function JobChainApproveSheet({ jobId, jobs, groups, onClose }: Props) {
   } | null>(null)
   const chain = chainOf(jobs, jobId)
   const todo = chain.filter((j) => runOpen(j) && !j.runView?.approved)
-  const ready = todo.every(runApprovable)
+  const blocks = todo.flatMap((job) => {
+    const code = runApproveBlock(job)
+    return code ? [{ job, code }] : []
+  })
   const now = readOf(todo)
   const [read, setRead] = useState(now)
   // The switch was saved: its own change needs no second reading
@@ -300,8 +303,24 @@ export function JobChainApproveSheet({ jobId, jobs, groups, onClose }: Props) {
             {t('jobs.chain.allApproved')}
           </p>
         )}
-        {todo.length > 0 && !ready && (
-          <p className="m-0 text-warning">{t('jobs.chain.blocked')}</p>
+        {blocks.length > 0 && (
+          <div data-testid="job-chain-blocked" className="text-warning">
+            <p className="m-0">{t('jobs.chain.blocked')}</p>
+            <ul className="m-0 mt-1 flex flex-col gap-1 pl-5">
+              {blocks.map(({ job, code }) => (
+                <li key={job.id} className="break-words">
+                  {t('jobs.chain.blockedJob', {
+                    title: visibleUnsafe(job.title),
+                    reason: t(
+                      code === 'derived'
+                        ? 'jobs.chain.derived'
+                        : errorKey(code),
+                    ),
+                  })}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         {todo.length > RUNS_APPROVE_MOST && (
           <p className="m-0 text-warning">
@@ -326,7 +345,10 @@ export function JobChainApproveSheet({ jobId, jobs, groups, onClose }: Props) {
             variant="primary"
             className="h-auto min-h-touch flex-wrap py-2"
             disabled={
-              busy || changed || !ready || todo.length > RUNS_APPROVE_MOST
+              busy ||
+              changed ||
+              blocks.length > 0 ||
+              todo.length > RUNS_APPROVE_MOST
             }
             onClick={() => void act(() => approveRuns(todo))}
           >

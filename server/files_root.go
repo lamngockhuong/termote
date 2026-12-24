@@ -828,6 +828,13 @@ func (rr *rootResolver) refusesDir(dir string, checked bool) bool {
 	return checked && !validCwdForm(strings.TrimPrefix(dir, `\\?\`), true) && !rr.inPlace(dir)
 }
 
+// remoteDir: dir is on another computer (refusesDir) or behind a link to one.
+// Whoever looks at a saved folder before resolve asks this first: a stat of
+// anything in it would reach that host. A folder that is gone is not.
+func (rr *rootResolver) remoteDir(dir string) bool {
+	return rr.refusesDir(dir, rr.windows) || checkLocalLinks(dir) != nil
+}
+
 // resolve returns the git toplevel of dir, or dir itself outside a repo. On
 // Windows a directory refusesDir refuses is not available: the callers but
 // placeRoot (Files, the worktree routes, the snapshot's nesting by git,

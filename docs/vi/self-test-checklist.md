@@ -1003,6 +1003,8 @@ Linux/macOS với tmux và với Zellij (`termote start --mux tmux|zellij`); Win
       khi Tự động đang tắt: lệnh in "in bypass mode" và agent khởi động. Nếu đóng hộp thoại tin cậy lúc khởi động thì thẻ yêu cầu bạn duyệt lại
 - [ ] Với việc có `--after-check`: `start --job <id>` nêu rõ việc đang chờ gì cho tới khi việc trước qua kiểm tra, kể cả khi
       việc trước được đặt `job set --state done`. Sau đó agent khởi động trong worktree ở đúng commit đã đạt
+- [ ] Commit thêm trong worktree của một việc đã đạt kiểm tra và đang chờ xem lại: việc sau báo kết quả đã thay đổi, `start --job`
+      bị từ chối với cùng lý do; bấm **Cho việc sau chạy tiếp** thì việc sau bắt đầu từ commit mới
 - [ ] Ở Cài đặt → Quyền, khối "Khởi động từ CLI", dòng Claude Code ban đầu là Tự động: chạy `termote agents start
       --workspace <id> --kind claude` không có `--mode` thì lệnh báo "in auto mode". Đổi sang Hỏi trước: agent khởi động sau đó hỏi bạn trước lệnh đầu tiên
 - [ ] Trong ứng dụng desktop, mở Cài đặt → Khởi động agent và lưu `--model=<name>`: chip chế độ có thêm `+1`. Không lưu được

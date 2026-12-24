@@ -315,8 +315,45 @@ describe('JobChainApproveSheet', () => {
     show(jobs)
     expect(items()[1]).toHaveTextContent('This job has no run configuration')
     expect(items()[2]).toHaveTextContent('A job it waits on is not checked')
-    expect(screen.getByText(/^Some jobs cannot be approved/)).toBeVisible()
+    const rows = () =>
+      within(screen.getByTestId('job-chain-blocked'))
+        .getAllByRole('listitem')
+        .map((r) => r.textContent)
+    expect(rows()).toEqual([
+      'job b: This job has no run configuration',
+      'job c: A job it waits on is not checked: turn on its check first',
+    ])
     expect(approve()).toBeDisabled()
+  })
+
+  it('names a job whose reason its own state hides, one of a schedule and one the server cannot start', () => {
+    const jobs = three()
+    // Its last start gave up, and that is what its own line says
+    jobs[0].runView = { approved: false, blocked: 'run_prompt' }
+    jobs[0].dispatch = { failed: true, fails: 2 }
+    jobs[1].run = {
+      kind: 'claude',
+      approvedFrom: { source: 'schedule', id: 's' },
+    }
+    jobs[2].runView = { approved: false, unsupported: true }
+    const { again } = show(jobs)
+    const list = screen.getByTestId('job-chain-blocked')
+    expect(list).toHaveTextContent(
+      'job a: A schedule or a trigger made it, so it is approved with that one, not here',
+    )
+    expect(list).toHaveTextContent(
+      'job b: This server cannot start that agent on its own',
+    )
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3)
+    expect(list).toHaveTextContent(/job c: ./)
+    // Said before the button, not after it was tapped
+    expect(
+      list.compareDocumentPosition(approve() as HTMLElement) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(approve()).toBeDisabled()
+    again(three())
+    expect(screen.queryByTestId('job-chain-blocked')).toBeNull()
   })
 
   it('leaves out the jobs approved or started already', () => {

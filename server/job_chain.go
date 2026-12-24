@@ -7,9 +7,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -25,6 +23,10 @@ import (
 // not enough. At most one of them may still be in review. The new worktree
 // then starts at the commit that passed, chosen before the lease and kept in
 // it, so nothing the job before does later moves it.
+//
+// A pass counts only while it is about the work as it is: once the agent of
+// the job before goes on, or its worktree, while there, is not at that commit
+// with nothing to commit, the jobs after it wait (job_chain_now.go).
 //
 // The approval of such a run names the jobs it waits on
 // (jobRunApproval.After) beside the digest: a change to them ends it, with
@@ -43,8 +45,16 @@ var (
 	errChainNoCheck     = &codedError{"chain_no_check", "a job it waits on is not checked: turn its check on first", http.StatusConflict}
 	errChainHead        = &codedError{"chain_head_unread",
 		"the jobs waiting on it go on from its branch: its worktree has to be there, on that branch, with nothing left to commit", http.StatusConflict}
+	errChainHeadUnknown = &codedError{"chain_head_unknown",
+		"which repository its checked commit is in was not kept, and the jobs waiting on it do not tell: the user takes it off what they wait on, or turns their going on after a check off", http.StatusConflict}
 	errChainUnmerged = &codedError{"chain_unmerged",
 		"no one commit has the work of every job it waits on: the user merges their branches first", http.StatusConflict}
+	errChainWorkChanged = &codedError{"chain_work_changed",
+		"its work changed since its check passed: it waits for another check, or for the user to let the next jobs go on in the PWA", http.StatusConflict}
+	errChainWorkUnread = &codedError{"chain_work_unread",
+		"Termote cannot read its agent or its worktree now, so it cannot tell whether its check still counts", http.StatusConflict}
+	errChainRepoUnknown = &codedError{"chain_repo_unknown",
+		"which repository its checked commit is in was not kept, and the commit is not in this job's: the user takes it off what this job waits on, or turns its going on after a check off", http.StatusConflict}
 	errRunsRefused = &codedError{"runs_refused", "no job was approved: at least one of them cannot be as it is now", http.StatusConflict}
 )
 
@@ -87,7 +97,7 @@ type jobCleared struct {
 	// Head: the commit its branch was at then, "" for a job without a
 	// worktree.
 	Head string `json:"head,omitempty"`
-	// Repo: the repository Head is in (jobCheck.Repo).
+	// Repo: the repository Head is in, as its worktree said.
 	Repo string `json:"repo,omitempty"`
 }
 
@@ -110,6 +120,15 @@ const (
 	// chainWaitMerge: its branch to be merged, for no one commit has the work
 	// of every job waited on.
 	chainWaitMerge = "merge"
+	// What only the agent, the worktree or git tell (job_chain_now.go), as
+	// chainWaitMerge. chainWaitChanged: its work is not the one that passed any
+	// more: another check, or the user to let the others go on from it as it
+	// is; chainWaitUnread: whether it is cannot be read; chainWaitRepo: the
+	// commit that passed was kept without its repository, and is not in the
+	// waiting job's.
+	chainWaitChanged = "changed"
+	chainWaitUnread  = "unread"
+	chainWaitRepo    = "repo"
 )
 
 // chainHead is a commit a job goes on from, and the job that made it ("" for
@@ -117,16 +136,19 @@ const (
 type chainHead struct{ job, sha string }
 
 // chainWork is what the jobs a chained job waits on made: the commit of the
-// one still in review, and those of the ones done.
+// one still in review, and those of the ones done. unsure: others in review,
+// while one of them passed without its repository being kept: only chainNow
+// tells which are in the waiting job's, where one at most may be.
 type chainWork struct {
 	review chainHead
 	done   []chainHead
+	unsure []chainHead
 }
 
 // key names w, to tell whether it is still the same later.
 func (w chainWork) key() string {
 	var b strings.Builder
-	for _, h := range append([]chainHead{w.review}, w.done...) {
+	for _, h := range slices.Concat([]chainHead{w.review}, w.done, w.unsure) {
 		b.WriteString(h.job + "@" + h.sha + " ")
 	}
 	return b.String()
@@ -139,16 +161,27 @@ func (j job) checkPassed() bool {
 	return j.Check != nil && j.Check.State == checkPassed && headSHARe.MatchString(j.Check.Head)
 }
 
+// letThrough: the user let the jobs waiting on p go on, from p.Cleared.Head
+// ("" for a job without a worktree).
+func (p job) letThrough() bool {
+	return p.State == "done" && p.Cleared != nil && (p.Cleared.Head != "" || p.Worktree == nil)
+}
+
 // chainMet is the commit a chained job finds job p's work at, or why it
-// still waits for p. A job without a worktree has none.
+// still waits for p, by the ledger alone: whether a pass still counts,
+// workNow tells. A job without a worktree has none.
 func chainMet(p job) (sha, reason string) {
 	switch p.State {
 	case "review", "done":
 		switch {
+		case p.leasing():
+			// Its agent is being resumed: it goes on.
+			return "", chainWaitCheck
+		case p.letThrough():
+			// The user's word is newer than a pass it was given over.
+			return p.Cleared.Head, ""
 		case p.checkPassed():
 			return p.Check.Head, ""
-		case p.State == "done" && p.Cleared != nil && (p.Cleared.Head != "" || p.Worktree == nil):
-			return p.Cleared.Head, ""
 		case p.Check != nil && (p.Check.State == checkFailed || p.Check.State == checkStopped):
 			return "", chainWaitCheckFailed
 		}
@@ -164,16 +197,17 @@ func chainMet(p job) (sha, reason string) {
 
 // chainFrom is sha, the commit job p's work was found at, for a chained j to
 // start from: none when p's work is in another repository, where only its end
-// matters to j. The repository is the one kept with the commit: p's own is
-// read again from its workspace on any write, wherever that shows now.
+// matters to j. The repository is the one kept with the commit, never p's own,
+// which is read again from its workspace on any write, wherever that shows
+// now. One that was not kept drops nothing: workNow finds out.
 func chainFrom(p, j job, sha string) string {
-	repo := p.Repo
-	if p.checkPassed() {
-		repo = cmp.Or(p.Check.Repo, repo)
-	} else if p.Cleared != nil {
-		repo = cmp.Or(p.Cleared.Repo, repo)
+	repo := ""
+	if p.letThrough() {
+		repo = p.Cleared.Repo
+	} else if p.Check != nil {
+		repo = p.Check.Repo
 	}
-	if repo != "" && !sameAllowPath(repo, j.Repo) {
+	if repo != "" && !sameFolder(repo, j.Repo) {
 		return ""
 	}
 	return sha
@@ -196,6 +230,7 @@ func autoWaits(list []job, j job) (waits []autoWait, work chainWork) {
 	for _, sha := range j.Run.AfterHeads {
 		work.done = append(work.done, chainHead{"", sha})
 	}
+	unsure := false
 	for _, id := range j.After {
 		i := slices.IndexFunc(list, func(o job) bool { return o.ID == id })
 		if i < 0 {
@@ -209,12 +244,22 @@ func autoWaits(list []job, j job) (waits []autoWait, work chainWork) {
 		case sha == "":
 		case list[i].State != "review":
 			work.done = append(work.done, chainHead{id, sha})
-		case work.review.sha != "":
-			// Two branches nobody merged yet: one start holds only one.
-			waits = append(waits, autoWait{id, chainWaitDone})
 		default:
-			work.review = chainHead{id, sha}
+			// A commit in review is a pass's: chainMet.
+			unsure = unsure || list[i].Check.Repo == ""
+			if work.review.sha == "" {
+				work.review = chainHead{id, sha}
+			} else {
+				work.unsure = append(work.unsure, chainHead{id, sha})
+			}
 		}
+	}
+	if !unsure {
+		// Branches nobody merged yet: one start holds only one.
+		for _, h := range work.unsure {
+			waits = append(waits, autoWait{h.job, chainWaitDone})
+		}
+		work.unsure = nil
 	}
 	return waits, work
 }
@@ -261,30 +306,41 @@ func approvedAfter(j job) bool {
 	return !j.Run.AfterCheck || j.State != "todo" || j.leasing() || sameJobs(j.Run.Approval.After, j.After)
 }
 
+// waitsChained: j is a chained job still to start that waits on job id.
+func (j job) waitsChained(id string) bool {
+	return j.chained() && j.State == "todo" && slices.Contains(j.After, id)
+}
+
 // chainWaitedOn: a chained job still to start waits on job id.
 func chainWaitedOn(list []job, id string) bool {
-	return slices.ContainsFunc(list, func(j job) bool {
-		return j.chained() && j.State == "todo" && slices.Contains(j.After, id)
-	})
+	return slices.ContainsFunc(list, func(j job) bool { return j.waitsChained(id) })
 }
 
 // forgetChained is called as the user removes job gone from list: a chained
 // job that had what it waited for from it keeps its approval, and the
 // commit, which the digest then names; for any other the list of jobs it
-// waits on changes, which ends it.
-func forgetChained(list []job, gone job) {
-	sha, reason := chainMet(gone)
+// waits on changes, which ends it. A pass is had only while vouch says that it
+// counts for the job waiting, and from which commit (vouchWork).
+func forgetChained(list []job, gone job, vouch func(gone, j job) (sha string, ok bool)) {
+	met, reason := chainMet(gone)
 	if reason != "" {
 		return
 	}
 	for i := range list {
 		j := &list[i]
-		if !j.chained() || j.State != "todo" || !slices.Contains(j.After, gone.ID) {
+		if !j.waitsChained(gone.ID) {
 			continue
+		}
+		sha := chainFrom(gone, *j, met)
+		if !gone.letThrough() {
+			var ok bool
+			if sha, ok = vouch(gone, *j); !ok {
+				continue
+			}
 		}
 		ap := j.Run.Approval
 		held := ap != nil && ap.Digest == runDigest(*j)
-		if sha := chainFrom(gone, *j, sha); sha != "" && !slices.Contains(j.Run.AfterHeads, sha) {
+		if sha != "" && !slices.Contains(j.Run.AfterHeads, sha) {
 			j.Run.AfterHeads = append(j.Run.AfterHeads, sha)
 		}
 		if held {
@@ -457,7 +513,8 @@ func (a *agentAPI) chainBase(ctx context.Context, j job, work chainWork) (head c
 }
 
 // chainWaiting is what this process found the chained jobs wait for beyond
-// what the ledger says: a merge, which only git tells.
+// what the ledger says (chainRound): a merge, or work that changed since its
+// check, which only git and the agents tell.
 type chainWaiting struct {
 	mu sync.Mutex
 	by map[string][]autoWait
@@ -480,15 +537,24 @@ func (c *chainWaiting) get(id string) []autoWait {
 	return slices.Clone(c.by[id])
 }
 
+// settled forgets what was found of job id: its pass counts now, or the user let
+// the others go on.
+func (c *chainWaiting) settled(id string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for j, waits := range c.by {
+		c.by[j] = slices.DeleteFunc(slices.Clone(waits), func(w autoWait) bool { return w.Job == id })
+	}
+}
+
 // chainReady: j is not chained, or the commit it starts from can be told
 // now. nextDispatch asks it last, so a job waiting for a merge never keeps
 // the ones after it from starting.
-func (a *agentAPI) chainReady(f jobFile, j job) bool {
+func (a *agentAPI) chainReady(snap Snapshot, f jobFile, j job) bool {
 	if !j.chained() {
 		return true
 	}
-	_, work := autoWaits(f.Jobs, j)
-	_, waits, err := a.chainBase(context.Background(), j, work)
+	_, waits, err := a.chainNow(context.Background(), snap, f, j)
 	if err != nil {
 		log.Printf("dispatch %s: the commit it starts from: %v", j.ID, err)
 		return false
@@ -503,11 +569,15 @@ func (a *agentAPI) chainLease(ctx context.Context, j job, l *jobLease) error {
 	if !j.chained() {
 		return nil
 	}
+	snap, err := a.freshSnapshot(ctx)
+	if err != nil {
+		return err
+	}
 	f, _ := a.jobs.file()
 	_, work := autoWaits(f.Jobs, j)
-	head, waits, err := a.chainBase(ctx, j, work)
+	head, waits, err := a.chainNow(ctx, snap, f, j)
 	if err == nil && len(waits) > 0 {
-		err = errChainUnmerged
+		err = chainRefusal(waits[0])
 	}
 	l.Base, l.From, l.work = head.sha, head.job, work.key()
 	return err
@@ -607,71 +677,46 @@ func (a *agentAPI) dropChainBranch(ctx context.Context, j job) {
 
 // clearedFor is what a request that sets job id done records when the user
 // made it, from a browser that may give grants, and a chained job waits on a
-// job whose check did not pass: that they let it through, and the commit of
-// its branch, which has to be readable. nil for any other request.
-func (a *agentAPI) clearedFor(r *http.Request, id string, in jobInput) (*jobCleared, error) {
+// job whose check did not pass, or passed on other work than there is now:
+// that they let it through, and the commit of its branch, which has to be
+// readable. nil for any other request. settled: the jobs waiting on it wait for
+// nothing of it any more, let through or because its pass counts.
+func (a *agentAPI) clearedFor(r *http.Request, id string, in jobInput) (c *jobCleared, settled bool, err error) {
 	if in.State == nil || *in.State != "done" || !canGrant(r) {
-		return nil, nil
+		return nil, false, nil
 	}
 	list, _ := a.jobs.jobs()
 	i := slices.IndexFunc(list, func(j job) bool { return j.ID == id })
 	if i < 0 || list[i].Updated.Format(time.RFC3339Nano) != in.Updated {
 		// The write refuses it.
-		return nil, nil
+		return nil, false, nil
 	}
 	j := list[i]
-	if j.checkPassed() || !chainWaitedOn(list, id) {
-		return nil, nil
+	if !chainWaitedOn(list, id) {
+		return nil, false, nil
 	}
-	c := &jobCleared{At: a.jobs.now().UTC(), Repo: j.Repo}
+	if !j.letThrough() && j.checkPassed() {
+		switch a.passReason(r.Context(), j) {
+		case "":
+			return nil, true, nil
+		case chainWaitRepo:
+			// Done, but nothing tells where its commit is: the others wait on.
+			return nil, false, nil
+		}
+	}
+	c = &jobCleared{At: a.jobs.now().UTC(), Repo: j.Repo}
 	c.By, _ = auditWho(r)
 	if j.Worktree == nil {
-		return c, nil
+		return c, true, nil
 	}
-	var err error
-	if c.Head, err = a.clearedHead(r.Context(), j); err != nil {
+	if c.Head, c.Repo, err = a.clearedHead(r.Context(), list, j); err != nil {
 		log.Printf("job %s: the commit of its branch: %v", id, err)
-		return nil, errChainHead
+		if !errors.Is(err, errChainHeadUnknown) {
+			err = errChainHead
+		}
+		return nil, false, err
 	}
-	return c, nil
-}
-
-// clearedHead is the commit j's branch is at, read in its worktree: there, a
-// linked one of j's repository, on j's branch, with nothing to commit.
-func (a *agentAPI) clearedHead(ctx context.Context, j job) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, checkGitTimeout)
-	defer cancel()
-	dir, branch := j.Worktree.Dir, j.Worktree.Branch
-	var made []string
-	if j.Check != nil {
-		made = j.Check.Made
-	}
-	if a.files == nil {
-		return "", errWorktreeUnsupported
-	}
-	if _, err := os.Lstat(filepath.Clean(dir)); err != nil {
-		return "", errWorktreeNotFound
-	}
-	repo, ok, err := repoInfo(ctx, a.files.roots, dir)
-	if err == nil && (!ok || !repo.Linked || !sameAllowPath(repo.Top, dir) || !sameAllowPath(repo.Main, j.Repo) || repo.Branch != branch) {
-		err = errWorktreeChanged
-	}
-	if err != nil {
-		return "", err
-	}
-	keep, done := a.keepUntracked(repo, made)
-	defer done()
-	dirty, err := worktreeDirtyBut(ctx, a.files.git, repo, keep)
-	if err == nil && !dirty {
-		dirty, err = hiddenChanges(ctx, a.files.git, repo)
-	}
-	if err != nil {
-		return "", err
-	}
-	if dirty {
-		return "", errWorktreeDirty
-	}
-	return repoHead(ctx, a.files.git, repo)
+	return c, true, nil
 }
 
 // clear records c on j, now done.
@@ -680,9 +725,9 @@ func (s *jobStore) clear(j *job, c *jobCleared) {
 		return
 	}
 	j.Cleared = c
-	text := "the jobs waiting on it go on"
+	text := "the jobs waiting on it go on from their own base: it has no worktree"
 	if c.Head != "" {
-		text += " from " + shortSHA(c.Head)
+		text = "the jobs waiting on it go on from " + shortSHA(c.Head)
 	}
 	s.addEvent(j, "check", text)
 }
@@ -878,10 +923,8 @@ func (a *agentAPI) chainView(f jobFile, j job, v *jobView) {
 	if j.State != "todo" || j.Run == nil {
 		return
 	}
-	v.AutoWaits, _ = autoWaits(f.Jobs, j)
-	if len(v.AutoWaits) == 0 && j.chained() && a.dispatch != nil && a.dispatch.cfg.get().Enabled {
-		// Kept up to date only while Automation looks for a job to start.
-		v.AutoWaits = a.dispatch.chains.get(j.ID)
+	if v.AutoWaits, _ = autoWaits(f.Jobs, j); len(v.AutoWaits) == 0 {
+		v.AutoWaits = a.chainFound(j)
 	}
 	if err := chainChecked(f.Jobs, j); err != nil && v.RunView != nil && v.RunView.Blocked == "" {
 		v.RunView.Blocked = errChainNoCheck.code

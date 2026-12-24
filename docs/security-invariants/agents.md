@@ -2107,7 +2107,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     approval under every rule of a single one (the same `approvable` and `approveRun`; each names its `updated`,
     digest, `shown`, `checkSum` and `after`). One write of the ledger, all or none: one refused job approves
     none; the sheet (`pwa/src/components/job-chain-approve-sheet.tsx`) approves only what the user read: a chain that
-    changed while it was open, its repository included, is read again first. It shows for each job what its own card
+    changed while it was open, its repository included, is read again first. It names above the button each job that cannot be
+    approved, with why (`runApproveBlock`). It shows for each job what its own card
     does, the warning of a mode that loosens, the start by an orchestrator and its one start included, with the whole prompt and
     the repository; and that the order of a job without `afterCheck` is no part of its approval. The answer (409 `runs_refused`) gives the id and code of each refused job only
     (`TestRunsApproveChain`, `TestRunsApproveRefusals`, `TestMachineRunsApproveSeveral`).
@@ -2312,11 +2313,27 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     - _A command never lets it go on._ A job it waits on counts once the server's own check passed (in
       review or done), or once a browser with `canGrant` set it done (`jobCleared`: who, when, and the
       commit of its branch, read from a clean linked worktree of the job's repository on its branch, else 409
-      `chain_head_unread`). `done` from a command, a script or an agent does not count: the job waits
-      for the user (`chainMet`, `TestChainLetThrough`, `TestChainWaitsForTheCheck`). At most one may still be in review. `cleared`
+      `chain_head_unread`; the commit that passed once that worktree is gone, or 409 `chain_head_unknown` when neither the check nor
+      the one repository of the jobs waiting on it tells where it is). `done` from a command, a script or an agent does not count: the job waits
+      for the user (`chainMet`, `TestChainLetThrough`, `TestChainWaitsForTheCheck`). For a job without a worktree
+      no commit is kept, and the dialog says that the next one starts from its own base (`TestChainLetThroughWithoutWorktree`). At most one may still be in review. `cleared`
       comes from no request and goes once the job is not done.
-    - _Every start of it is this one._ `start --job` waits by the same rule (`autoStartBlock`: `job_waits`,
-      `chain_unmerged`), takes the same commit into its lease (`chainLease`) and uses the approval up as any
+    - _A pass counts only for the work it was about_ (`server/job_chain_now.go`, `passNow`), looked at again before every
+      lease, both ways of starting. Its agent gone on since the message that was checked ends it: a resume takes it back in the
+      ledger, spent rounds and resumes kept (`jobCheck.again`, `TestChainPassEndsOnceResumed`), an answer on its way holds it, and a
+      round gives a job in review back to the check (`checkAgain`, only while Automation is on and its run approved as it is:
+      `TestChainAgentGoesOnInReview`, `TestChainAgentWentOn`). Its worktree, while there, has to be at the commit that passed, on its branch, with nothing to
+      commit, or the next job waits (`changed`; `TestChainWaitsForChangedWork`), until another check or until a browser with
+      `canGrant` sets it done, which keeps the commit there is now under the rules above (`TestChainLetThroughOverAPass`). Only a
+      worktree that is gone lets the commit that passed stand (`TestChainWorktreeGone`): one replaced by something else, or that
+      cannot be read, waits (`TestChainWorktreeReplaced`, `TestChainWorkUnread`, `TestChainWorktreeSlow`).
+      The worktree and its repository are compared by folder (`sameFolder`), here and in the check: a symlink or an 8.3 name to
+      the same one is it (`TestChainWorktreeThroughALink`, `TestChainWorktreeByShortName`), one that leads to another worktree, the
+      main checkout or a clone is not (`TestChainLinkMoved`), and a link to another computer is never followed (`TestSameFolderWindows`),
+      nor looked into for a worktree (`remoteDir`, in `ownTree` and `checkTree`, `TestChainWorktreeRemoteLink`, `TestChainWorktreeRemote`). A folder that cannot be
+      looked into is not gone (`TestChainWorktreeLocked`).
+    - _Every start of it is this one._ `start --job` waits by the same rule (`autoStartBlock`, `chainNow`: `job_waits`,
+      `chain_unmerged`, `chain_work_changed`, `chain_work_unread`, `chain_repo_unknown`), takes the same commit into its lease (`chainLease`) and uses the approval up as any
       start as approved. A chained job never starts as one without a run, which would start from another
       commit: `cliRunStart` refuses it unapproved in any mode (`run_unapproved`), and `checkCLIJobStart` over the bridge
       too (`TestRunStartChained`, `TestRunStartChainedWaits`, `TestCLIJobStartChained`). A start the user makes in the PWA is
@@ -2326,16 +2343,19 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       when off so older approvals hold; `shown` holds `afterCheck`, else `client_too_old`). Another list
       ends it, with an event, an audit and one push (`tidyChains`). A job the user removes after it met
       the condition only leaves the list, its commit kept (`afterHeads`, the server's; in the digest, shown by the card and the
-      sheet, and gone once a request changes the list or turns the switch off: `TestChainRemovePredecessor`). An unfinished job
+      sheet, and gone once a request changes the list or turns the switch off: `TestChainRemovePredecessor`); a pass that does not count at the
+      removal hands nothing over, nor one to a job that moved to another repository meanwhile, and the approval ends (`vouchWork`, `TestChainRemoveLooksAtTheWork`). An unfinished job
       waited on without a check is refused, `chain_no_check`.
     - _The commit is pinned._ The base is the commit that passed, chosen before the lease with `gitRunner` in the
       main checkout, kept in the lease and compared with the ledger again under its lock (`chainHolds`): what the
-      agent before commits or checks out later moves nothing (`TestChainOfThree`). The run's own base is
+      agent before commits or checks out after that moves nothing (`TestChainOfThree`). The run's own base is
       used when it holds that work already; work no one commit holds waits for a merge. The commit has to
       be there (`chain_base_missing`), the branch has to be new (`chain_branch_exists`) and the worktree's HEAD
       has to be that commit whatever the backend did (`chain_base_other`); each stops the job at once, told.
       Work in another repository gives no commit (`chainFrom`): the one kept with the commit (`jobCheck.Repo`, `jobCleared.Repo`), never
-      the job's own, which follows what its workspace shows (`TestChainKeepsCommitOfMovedWorkspace`).
+      the job's own, which follows what its workspace shows (`TestChainKeepsCommitOfMovedWorkspace`). A pass kept without it is
+      never dropped by a guess: its worktree tells the repository, else the commit being in the next job's, else that job
+      waits for the user (`repo`, `TestChainPassWithoutRepository`).
     - _A failed start deletes only the branch it made_, with `update-ref -d` naming the commit it was made from, once
       its worktree is gone (`dropChainBranch`, `TestDropChainBranch`): one that moved or was there stays.
     - _Accepted gaps._ A pass is what Checks above says it is, so one weak check carries into every
@@ -2343,9 +2363,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       is squash-merged, the job after keeps its old base: nothing is rebased. Letting a chain go on takes the
       commit the branch is at as the user says so, not one the page named; the job's history names it. The
       pin is by commit id: an agent that rewrites what an id stands for (`git replace`) runs with the user's
-      rights and could as well write in the next worktree.
+      rights and could as well write in the next worktree. The look at the agent and the worktree comes just before the
+      lease, not under the ledger's lock: work begun between the two is not in the base, which stays the commit that passed.
+      Once the worktree is cleaned up nothing tells of commits made on the branch after the pass.
     - Audits `job_dispatched` with `base` and `from`, `job_run_unapproved` (`chain_changed`),
-      `job_branch_dropped`.
+      `job_branch_dropped`, `job_check_again` (`head`).
   - **Accepted gaps.** An approved agent runs with the user's rights, so its mode is what the user
     approved, the digest binds what is typed and how it starts, not what the agent then does.
 - **Schedules** (`server/cron_expr.go`, `server/schedule_store.go`, `server/schedule_runner.go`,

@@ -48,6 +48,9 @@ func repoHead(ctx context.Context, git *gitRunner, repo gitRepoInfo) (string, er
 func (a *agentAPI) checkTree(ctx context.Context, t dispatchTree, main string, made []string) (head, problem string, err error) {
 	ctx, cancel := context.WithTimeout(ctx, checkGitTimeout)
 	defer cancel()
+	if a.files.roots.remoteDir(t.Dir) {
+		return "", checkWorktreeGone, nil
+	}
 	if _, err := os.Lstat(t.Dir); errors.Is(err, os.ErrNotExist) {
 		return "", checkWorktreeGone, nil
 	}
@@ -55,7 +58,7 @@ func (a *agentAPI) checkTree(ctx context.Context, t dispatchTree, main string, m
 	switch {
 	case err != nil:
 		return "", "", err
-	case !ok || !repo.Linked || !sameAllowPath(repo.Top, t.Dir) || !sameAllowPath(repo.Main, main):
+	case !ok || !repo.Linked || !sameFolder(repo.Top, t.Dir) || !sameFolder(repo.Main, main):
 		return "", checkWorktreeGone, nil
 	case repo.Branch != t.Branch:
 		return "", checkBranchChanged, nil
@@ -175,7 +178,7 @@ func (a *agentAPI) treeAfterCheck(ctx context.Context, t dispatchTree, main stri
 	if err != nil {
 		return "", "", nil, false, err
 	}
-	if !ok || !sameAllowPath(repo.Main, main) {
+	if !ok || !sameFolder(repo.Main, main) {
 		return "", "", nil, false, errWorktreeNotFound
 	}
 	if head, err = repoHead(ctx, a.files.git, repo); err != nil {

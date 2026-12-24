@@ -171,6 +171,17 @@ export function runApprovable(job: Job): boolean {
   )
 }
 
+// Why the server would not take an approval of job's run now, as the code of
+// the error it answers with (derived: a schedule's or a trigger's job, which is
+// approved with that one only); null when it would. For a job whose run is open
+// (runOpen) and not approved yet.
+export function runApproveBlock(job: Job): string | null {
+  if (!job.run) return 'run_none'
+  if (job.runView?.blocked) return job.runView.blocked
+  if (job.runView?.unsupported) return 'run_unsupported'
+  return job.run.approvedFrom ? 'derived' : null
+}
+
 // The chain of id when there is something in it to approve: two jobs at
 // least, one of them with a run not approved yet; else none
 export function chainToApprove(jobs: readonly Job[], id: string): Job[] {
@@ -181,15 +192,29 @@ export function chainToApprove(jobs: readonly Job[], id: string): Job[] {
     : []
 }
 
+// The waits for a job that end once the user lets the next jobs go on from it:
+// its check did not pass, nobody checked it, its work changed since the check
+// passed, or whether it did cannot be read
+const LET_GO: ReadonlySet<string> = new Set([
+  'check_failed',
+  'user',
+  'changed',
+  'unread',
+])
+
 // The jobs that would go on from job's work but wait for the user to let
-// them: its check did not pass, or nobody checked it
+// them
 export function jobsHeldBy(job: Job, jobs: readonly Job[]): Job[] {
   return jobs.filter((j) =>
-    j.autoWaits?.some(
-      (w) =>
-        w.job === job.id &&
-        (w.reason === 'check_failed' || w.reason === 'user'),
-    ),
+    j.autoWaits?.some((w) => w.job === job.id && LET_GO.has(w.reason)),
+  )
+}
+
+// Whether job is waited for only because Termote cannot read it: its check may
+// still count
+export function heldUnread(job: Job, held: readonly Job[]): boolean {
+  return !held.some((j) =>
+    j.autoWaits?.some((w) => w.job === job.id && w.reason !== 'unread'),
   )
 }
 

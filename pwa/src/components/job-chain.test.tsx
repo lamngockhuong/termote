@@ -54,6 +54,9 @@ describe('what a job waits for', () => {
             { job: 'a', reason: 'user' },
             { job: '', reason: 'merge' },
             { job: 'gone', reason: 'toString' },
+            { job: 'a', reason: 'changed' },
+            { job: 'a', reason: 'unread' },
+            { job: 'a', reason: 'repo' },
           ],
         })}
         jobs={[job('a')]}
@@ -68,6 +71,9 @@ describe('what a job waits for', () => {
       'Nobody checked job a: let the next jobs go on yourself',
       'Waits for you to merge a job removed since: no single commit holds all the work it goes on from. After a squash merge, turn off “Run right after the job before passes its check”',
       'Waits until gone is done',
+      'The work of job a changed since its check passed: it has to be checked again, or let the next jobs go on from it as it is now',
+      'Termote cannot read the agent or the worktree of job a now, so it does not know whether its check still counts',
+      'The commit of job a that passed is not in this job’s repository, and Termote did not keep which one it is in: take job a off what this job waits on, or turn off “Run right after the job before passes its check”',
     ])
     expect(rows.map((r) => r.className === 'text-warning')).toEqual([
       false,
@@ -77,6 +83,9 @@ describe('what a job waits for', () => {
       true,
       true,
       false,
+      true,
+      true,
+      true,
     ])
     rerender(<JobAutoWaits job={job('z')} jobs={[]} />)
     expect(container).toBeEmptyDOMElement()
@@ -254,6 +263,68 @@ describe('JobChainSection', () => {
   })
 
   it.each([
+    [
+      'its branch, for one with a worktree',
+      { worktree: { dir: '/wt', branch: 'x' } },
+      /no check passed\. These jobs go on from its branch as it is now, each/,
+    ],
+    [
+      'the commit that passed too, for one that passed',
+      {
+        worktree: { dir: '/wt', branch: 'x' },
+        check: { state: 'passed' as const },
+      },
+      /or, when its worktree is gone, from the commit that passed/,
+    ],
+    [
+      'their own base, for one without a worktree',
+      {},
+      /has no worktree.*starts from its own base, and may lack work of this one that is not merged/,
+    ],
+  ])('says before they go on where they start: %s', (_, over, words) => {
+    const before = job('a', { state: 'review', ...over })
+    show(before, [
+      before,
+      job('b', {
+        run,
+        after: ['a'],
+        autoWaits: [{ job: 'a', reason: 'changed' }],
+      }),
+    ])
+    fireEvent.click(letGo()[0])
+    expect(screen.getByRole('dialog')).toHaveTextContent(words)
+  })
+
+  it('does not say the check no longer counts when that cannot be read', () => {
+    const before = job('a', {
+      state: 'review',
+      worktree: { dir: '/wt', branch: 'x' },
+      check: { state: 'passed' },
+    })
+    show(before, [
+      before,
+      job('b', {
+        run,
+        after: ['a'],
+        autoWaits: [{ job: 'a', reason: 'unread' }],
+      }),
+    ])
+    expect(
+      screen.getByText(
+        /cannot tell whether the check of this one still counts/,
+      ),
+    ).toBeInTheDocument()
+    fireEvent.click(letGo()[0])
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      /cannot tell whether its check still counts/,
+    )
+  })
+
+  it.each([
+    [
+      new RequestError(409, 'chain_head_unknown', 'x'),
+      /did not keep which repository it is in/,
+    ],
     [
       new RequestError(409, 'chain_head_unread', 'x'),
       /The next jobs cannot go on from its branch/,

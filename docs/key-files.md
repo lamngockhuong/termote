@@ -665,6 +665,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/job_run_start.go`                         | `start --job` of an approved run: `run/start`, one start each       |
 | `server/job_dispatch.go`                          | The dispatcher: leases, start, prompt at rest, resume, failures     |
 | `server/job_chain.go`                             | Jobs that go on from checked ones: waits, base, several approvals   |
+| `server/job_chain_now.go`                         | Whether the check they go on from still counts: agent, worktree     |
 | `server/job_check.go`                             | A job's check: when it runs, messages to the agent, the result      |
 | `server/job_check_git.go`                         | What a check reads of the job's worktree before and after           |
 | `server/job_dispatch_gate.go`                     | Automation's settings, the gate, `/api/mux/dispatch`                |

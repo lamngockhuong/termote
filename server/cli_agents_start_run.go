@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -40,10 +41,11 @@ func (c *cli) startJob(port int, id string) (*jobView, error) {
 		return nil, fmt.Errorf("job %s goes on from the jobs it waits on: only the Termote it is on starts it, once the user approved its run; nothing was started", plainText(id))
 	case j.chained():
 		// Not the plain rule: done is not enough, and in review may be. What
-		// is left to merge only the server tells, as it is asked.
+		// the ledger does not hold (a merge, work that changed since) only the
+		// server tells, as it is asked.
 		var waits []string
 		for _, w := range j.AutoWaits {
-			if w.Reason != chainWaitMerge {
+			if !slices.Contains([]string{chainWaitMerge, chainWaitChanged, chainWaitUnread, chainWaitRepo}, w.Reason) {
 				waits = append(waits, autoWaitText(w))
 			}
 		}

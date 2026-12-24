@@ -192,6 +192,17 @@ func (c *jobCheck) goOn(now time.Time) {
 	}
 }
 
+// checkAgainEvent: a pass that does not count any more.
+const checkAgainEvent = "its agent went on after the check passed: judged again after its turn"
+
+// again takes back a pass: the agent goes on, so only its next turn tells.
+// What was spent on it stays spent. At is now: the wait for its next turn
+// starts here.
+func (c *jobCheck) again(now time.Time) {
+	at := now.UTC()
+	c.State, c.Error, c.Nudge, c.At = "", "", nil, &at
+}
+
 // jobChecks is what this process remembers between two rounds.
 type jobChecks struct {
 	mu   sync.Mutex
@@ -777,15 +788,8 @@ func (a *agentAPI) turnMoved(ctx context.Context, j job, ts string) bool {
 	if err != nil {
 		return true
 	}
-	live := a.jobLiveIn(snap, j)
-	if live.Status == "gone" {
-		return false
-	}
-	if live.Status != "idle" {
-		return true
-	}
-	sum, err := a.summarizePane(live.PaneID)
-	return err != nil || sum.mark != jobMarkDone || sum.markTS != ts
+	moved, known := a.turnNow(snap, j, ts)
+	return moved || !known
 }
 
 // runCheck judges job j's work, its agent done at turn: the worktree first,

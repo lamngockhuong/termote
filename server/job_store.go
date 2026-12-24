@@ -712,8 +712,15 @@ func (s *jobStore) updateWith(id, updated string, op func(list []job, j *job) er
 func (s *jobStore) setOnReview(f func(id string)) { s.onReview.Store(&f) }
 
 // remove deletes job id and returns it as it was; finishedOnly refuses one
-// that is not finished, checked under the lock that deletes it.
+// that is not finished, checked under the lock that deletes it. No chained job
+// goes on from a pass of it: removeVouched has them.
 func (s *jobStore) remove(id, updated string, finishedOnly bool) (job, error) {
+	return s.removeVouched(id, updated, finishedOnly, func(job, job) (string, bool) { return "", false })
+}
+
+// removeVouched is remove, vouch telling which chained jobs go on from the
+// passed work of the one removed (forgetChained).
+func (s *jobStore) removeVouched(id, updated string, finishedOnly bool, vouch func(gone, j job) (string, bool)) (job, error) {
 	var gone job
 	err := s.change(func(list []job) ([]job, error) {
 		i := slices.IndexFunc(list, func(j job) bool { return j.ID == id })
@@ -732,7 +739,7 @@ func (s *jobStore) remove(id, updated string, finishedOnly bool) (job, error) {
 			return nil, errJobDispatching
 		}
 		gone = list[i].clone()
-		forgetChained(list, gone)
+		forgetChained(list, gone, vouch)
 		return slices.Delete(list, i, i+1), nil
 	})
 	return gone, err

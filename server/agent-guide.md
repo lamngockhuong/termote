@@ -336,7 +336,8 @@ made; from the pane of the agent of such a job not finished, `job finish` refuse
 each `job finish`, pick the next job with `jobs --ready` (the user's jobs from the PWA too; `--mine` or
 `--workspace <id>` narrows it), highest priority first: `start --job` refuses a job that still waits on another. One with `--after-check`
 waits for their check to pass instead (`done` from `job set` is not enough), starts from the commit that passed, and only as
-the user approved it, never under `--machine`; when it says it waits for the user, or for a merge
+the user approved it, never under `--machine`; work done on the job before after its check passed ends that pass
+(`chain_work_changed`), so send its agent nothing more unless the user asks. When it says it waits for the user, or for a merge
 (`chain_unmerged`), tell them. A job waiting on a failed or abandoned
 one is the user's call: ask with `ask add --job <id>`, never drop the dependency yourself. `--after` on a
 running or finished job only notes the order; it never holds up a state change or `job finish`. The ledger is the user's history: remove finished jobs

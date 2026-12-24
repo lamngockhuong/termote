@@ -158,14 +158,14 @@ func (cs *chainStarts) passes(id, state string) string {
 	gitIn(cs.t, j.Worktree.Dir, "commit", "-q", "--allow-empty", "-m", "work of "+j.Title)
 	sha := headOf(cs.t, j.Worktree.Dir, "HEAD")
 	set(cs.t, cs.a.jobs, id, func(j *job) {
-		j.State, j.Agent, j.Check = state, nil, &jobCheck{State: checkPassed, Head: sha}
+		j.State, j.Agent, j.Check = state, nil, &jobCheck{State: checkPassed, Head: sha, Repo: cs.f.dir}
 	})
 	cs.wm.close("wt-" + j.Worktree.Branch)
 	return sha
 }
 
 // Three jobs in a row, approved once: each starts by itself, from the commit
-// the one before passed at, whatever that one's worktree shows since.
+// the one before passed at, and nothing that one does later moves it.
 func TestChainOfThree(t *testing.T) {
 	logs := captureLog(t)
 	cs := newChainStarts(t)
@@ -183,9 +183,6 @@ func TestChainOfThree(t *testing.T) {
 		t.Errorf("%q starts before a passed", n)
 	}
 	passed := cs.passes(a, "review")
-	// Later work in a's worktree, on another branch even, moves nothing.
-	gitIn(t, first.Worktree.Dir, "checkout", "-q", "-b", "elsewhere")
-	gitIn(t, first.Worktree.Dir, "commit", "-q", "--allow-empty", "-m", "later")
 	if n := cs.next(); n != b {
 		t.Fatalf("second %q", n)
 	}
@@ -197,6 +194,8 @@ func TestChainOfThree(t *testing.T) {
 	if !strings.Contains(logs.String(), `base="`+passed+`" from="`+a+`"`) {
 		t.Errorf("audit names no base: %s", logs)
 	}
+	// Later work in a's worktree moves nothing any more.
+	gitIn(t, first.Worktree.Dir, "commit", "-q", "--allow-empty", "-m", "later")
 	sha := cs.passes(b, "done")
 	if n := cs.next(); n != c {
 		t.Fatalf("third %q", n)
@@ -252,9 +251,12 @@ func TestChainWaitsForAMerge(t *testing.T) {
 	if !slices.Equal(view.AutoWaits, want) {
 		t.Errorf("waits %v", view.AutoWaits)
 	}
-	// With Automation off nobody looks whether it is merged since.
+	if view.Ready || view.BlockedBy != blockWaitsOn {
+		t.Errorf("ready though it waits: %q", view.BlockedBy)
+	}
+	// With Automation off too, so start --job is not tried in vain.
 	cs.a.dispatch.cfg.cur.Enabled = false
-	if view := cs.a.viewJob(got(t, cs.a.jobs, b)); len(view.AutoWaits) != 0 {
+	if view := cs.a.viewJob(got(t, cs.a.jobs, b)); !slices.Equal(view.AutoWaits, want) {
 		t.Errorf("off: waits %v", view.AutoWaits)
 	}
 	cs.a.dispatch.cfg.cur.Enabled = true
@@ -308,7 +310,7 @@ func TestChainStartStops(t *testing.T) {
 		code    string
 	}{
 		"the commit is gone": {func(cs *chainStarts, a string) {
-			set(cs.t, cs.a.jobs, a, func(j *job) { j.Check.Head = shaA })
+			set(cs.t, cs.a.jobs, a, func(j *job) { j.Check.Head, j.Check.Repo = shaA, cs.f.dir })
 		}, chainBaseMissing},
 		"the branch exists": {func(cs *chainStarts, _ string) { gitIn(cs.t, cs.f.dir, "branch", "feat/b") }, chainBranchExists},
 		"another commit":    {func(cs *chainStarts, _ string) { cs.wm.from = "main" }, chainBaseOther},

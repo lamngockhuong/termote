@@ -465,6 +465,7 @@ func (a *agentAPI) dispatchRound(ctx context.Context) {
 	a.sendDispatchPrompts(ctx, snap)
 	a.endCheckApprovals()
 	a.settleLostChecks(ctx)
+	a.chainRound(ctx, snap)
 	s := a.dispatch.cfg.get()
 	if !s.Enabled {
 		return
@@ -533,7 +534,7 @@ func (a *agentAPI) nextDispatch(snap Snapshot) (job, bool, bool) {
 		if a.checkRunStartable(j) != nil {
 			continue
 		}
-		if _, ok := a.dispatchGroup(snap, j); !ok || !a.chainReady(f, j) {
+		if _, ok := a.dispatchGroup(snap, j); !ok || !a.chainReady(snap, f, j) {
 			continue
 		}
 		return j, false, true
@@ -725,6 +726,11 @@ func (s *jobStore) bindDispatched(id string, ag jobAgent, tree *jobTree, resume 
 		manual, by := d.Lease.Manual, d.Lease.By
 		if l := d.Lease; l.Start != "" {
 			d.Tree = &dispatchTree{Dir: l.Tree, Branch: l.Branch, Start: l.Start, Base: l.Base, From: l.From}
+		}
+		if j.checkPassed() {
+			// Its agent goes on: what passed is not its work any more.
+			j.Check.again(s.now())
+			s.addEvent(j, "check", checkAgainEvent)
 		}
 		if d.Lease.Lost {
 			j.check().goOn(s.now())

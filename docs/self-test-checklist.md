@@ -995,6 +995,8 @@ Linux/macOS with tmux and with Zellij (`termote start --mux tmux|zellij`); Windo
       the same command, with Automation off, prints "in bypass mode" and starts it; close its trust dialog instead and the card asks for your approval again
 - [ ] A job with `--after-check`: `start --job <id>` says what it waits for until the job before passed its check, `job set
       --state done` on that one included; then it starts in a worktree at the commit that passed
+- [ ] Commit once more in the worktree of a job that passed, in review: the job after it says that the work changed, `start --job`
+      is refused with the same reason, and **Let the next jobs go on** has it start from the new commit
 - [ ] Settings → Permissions, "Started from the CLI", Claude Code reads Auto at first: `termote agents start
       --workspace <id> --kind claude` without `--mode` says "in auto mode"; set to Ask first, the next one asks before its first command
 - [ ] Desktop app, Settings → Starting agents: `--model=<name>` is saved and the mode chip shows `+1`; a flag such as
