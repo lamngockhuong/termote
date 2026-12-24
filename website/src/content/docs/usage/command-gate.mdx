@@ -111,11 +111,13 @@ which the question shows with the folder and its size.
 - Cleaning needs a terminal and your answer. An agent only gets the commands to show you, even when it opens a
   terminal of its own.
 - It does not start while a command runs through the gate, and commands started meanwhile wait (one with
-  `--run-anyway` only until its longest wait has passed).
+  `--run-anyway` only until its longest wait has passed). Termote does not see a build you started without the gate, or
+  one whose gate said it cannot use its directory: let those end first.
 - If your shell moves a cache with a variable such as `GOMODCACHE` or `XDG_CACHE_HOME`, or Docker points to another machine, Termote
   does not clean it and says why. Where a command of your own would do it, Termote prints it.
 - A tool that comes from a project, or that would run with a project's program, such as a `node` in your `PATH` that
-  links into a repository, is not run at all.
+  links into a repository, is not run at all. Nor is one when Termote cannot tell what runs a program it may start; the
+  reason names that program.
 
 ## Watch the Machine
 

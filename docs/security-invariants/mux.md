@@ -1256,7 +1256,10 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     stdin and stdout both a terminal, and not in a coding agent's shell (`gateAgent`). No flag, setting, variable or file answers instead, no route reaches it, and
     Termote deletes no file of a cache itself. The question shows the program, the resolved place, the size and the
     command; program (path, target, size, time) and place are read again right before the run and must be the same, and the
-    program with all it runs (`programRuns`) before the tool is run again for anything, and after it was asked for the last time
+    program with all it runs (`programRuns`) is compared again (`sameProgram`) once the user said yes, before the tool is run for
+    anything, after it was asked for the last time, and after the cleaning before an engine is asked for its size: when it changed
+    by then the size is left out, and the cleaning is still told as run, with its result. The queries before the question
+    (`locateCache`) come after one check of the program. The question says that only commands in the gate's queue are seen
   - A cache's tool, asked or cleaning, is started by its absolute path as argv, in the home directory, with the
     variables `cacheEnv` lists and no others. A variable of the shell that names the cache's folder (`movers`) is only used
     to show where, and then nothing is cleaned. One that names settings (`settings`, and the `XDG` folders and Windows'
@@ -1265,9 +1268,12 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     `node_modules/.bin` is refused and never started, also through a link, and such folders are taken out of the
     tool's `PATH` (`projectProgram`; git clones of known package managers are named there one by one)
   - So is what runs that program: the interpreter of its `#!` line, through `env` too, and each file a shell or batch
-    launcher may mean, links resolved (`server/gate_cache_program.go#cacheRuns`). An interpreter that cannot be told
-    refuses the tool. Not seen: a name the launcher builds as it runs, a program it names that cannot be read, and what
-    a tool's own JavaScript or Python starts
+    launcher may mean, links resolved (`server/gate_cache_program.go#cacheRuns`). A shell counts as one by its name or by that of
+    the file it links to, also when another program of the first line starts it (`cacheRuns.shell`). An interpreter that cannot be told or found refuses the tool, also that of a
+    program a launcher only names, however deep (`errCacheRunsUnsure`); so does one that may be run but not read, as the system starts its
+    interpreter all the same, unless it has a set-user-ID or set-group-ID bit (`sudo`, `closedProgram`). Windows
+    gives a first line no meaning, so only batch files, `.vbs` and `.wsf` are followed there. Not seen: a name the launcher builds as it runs,
+    a copy of a shell under another name, the text of a file without the right to execute (one that `.` reads) or of a `.ps1`, a script that is itself the interpreter and hands the text to a shell, and what a tool's own JavaScript or Python starts
   - The place shown is the one the tool deletes, not always the one it names (Yarn 1 deletes the folder above).
     One that is or holds the home directory or the current project, links resolved, is refused (`holdsMore`), and so is
     a link where the command would delete the link (`whole`), and a path with hidden characters
@@ -1275,6 +1281,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     on as `DOCKER_HOST`, so a context chosen in between changes nothing. An address is shown without its user
     name and password (`engineText`)
   - Cleaning holds every slot of the gate (`takeAll`), and is refused while one is taken, a command runs without one, or the queue cannot be read; only a gate the user told
-    to run anyway can start meanwhile
+    to run anyway can start meanwhile. Not seen: a build outside the gate, and a command of a gate that could not use its
+    state directory when it began (`gateRun.unlimited`), also once the directory works again
   - A tool that fails or hangs is never told as having cleaned, and a size that could not be read is null, not 0
     (`cleanCache`, `measureFolders`). `gate watch --caches` only measures; its notification holds a sum, no path

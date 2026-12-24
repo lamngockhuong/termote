@@ -112,11 +112,13 @@ công cụ đó. Câu hỏi hiện rõ lệnh sẽ chạy, thư mục và dung l
 - Phải có terminal và câu trả lời của bạn thì Termote mới dọn. Agent chỉ nhận được các lệnh để đưa cho bạn, kể cả
   khi nó tự mở terminal.
 - Termote không dọn khi có lệnh đang chạy qua gate; lệnh gọi trong lúc dọn sẽ phải chờ (lệnh có
-  `--run-anyway` chỉ chờ đến hết thời gian chờ tối đa).
+  `--run-anyway` chỉ chờ đến hết thời gian chờ tối đa). Termote không thấy lệnh build chạy ngoài gate, cũng không thấy
+  lệnh mà gate đã báo là không dùng được thư mục của mình. Hãy đợi những lệnh đó xong rồi mới dọn.
 - Nếu shell của bạn dời cache bằng một biến như `GOMODCACHE` hay `XDG_CACHE_HOME`, hoặc Docker đang trỏ tới máy khác, Termote không dọn mục
   đó và nói rõ lý do. Nếu bạn tự chạy lệnh thì dọn được, Termote in lệnh đó ra.
 - Công cụ nằm trong một dự án, hoặc phải chạy nhờ chương trình của dự án (chẳng hạn `node` trong `PATH` là liên kết trỏ
-  vào một repository), thì Termote không chạy.
+  vào một repository), thì Termote không chạy. Nếu công cụ có thể gọi một chương trình mà Termote không xác định được thứ
+  gì sẽ chạy chương trình đó, Termote cũng không chạy công cụ và nêu tên chương trình ấy trong lý do.
 
 ## Theo dõi máy
 

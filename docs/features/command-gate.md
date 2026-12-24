@@ -250,7 +250,7 @@ each; `gate status --caches` adds the same list. A size that is not known is nul
   (`server/gate_caches.go#cli.findCache`, `#measureFolders`). A disk that gives no answer holds it up 2 s more
   (`server/gate_caches.go#cacheLooks`). Sizes are blocks on the disk, each file once;
   links are not followed, nor another filesystem entered.
-- `clean` asks for each cache, after showing its folder or engine, size, program and command; only `y` or `yes`
+- `clean` asks for each cache, after showing its folder or engine, size, program and command, and that other builds are not seen; only `y` or `yes`
   with Enter runs it, and what was typed before the question does not count, also when it came together with the last answer
   (`server/cli_gate_caches.go#cli.askClean`). The end of the input ends the whole command. Termote
   deletes no file itself: the tool does.
@@ -260,7 +260,8 @@ each; `gate status --caches` adds the same list. A size that is not known is nul
 - It refuses while a command runs through the gate, or when the queue cannot be read, and holds every slot while a tool cleans, so a command started
   then waits, for "cache cleanup" (`server/gate_slots.go#gateDir.takeAll`). The status then shows as many slots in use as the settings allow, not all 16.
 - Program and place are looked up again right before the command runs, and the program, with what it runs, before the first time it is run again and after its last answer; when either changed, that cache is left alone
-  (`server/cli_gate_caches.go#cli.cleanCache`).
+  (`server/cli_gate_caches.go#cli.cleanCache`). A container engine is looked at once more after the cleaning, before it is
+  asked for its size; when it changed, the size is not asked and the cleaning is told as run.
 - A tool runs in the home directory with a short list of variables (`server/gate_caches.go#cli.cacheEnv`), not with
   the shell's. When a variable of the shell, such as `GOMODCACHE`, puts the cache elsewhere, that place is shown with
   the command to run by hand, and nothing is cleaned (`server/gate_caches.go#cli.cacheMovers`). When it names a file or
@@ -270,7 +271,9 @@ each; `gate status --caches` adds the same list. A size that is not known is nul
 - What runs a tool is checked as the tool is (`server/gate_cache_program.go#cli.programRuns`): the interpreter of its
   first line, also through `env` and `env -S`, and for a launcher of a shell or a batch file every file its text may
   mean, in `PATH`, below its own folder or by a whole path, however deep. When one is a project's, also through a link,
-  or when the tool's interpreter cannot be told or found, the tool is not run and its cache not cleaned.
+  or when the interpreter of the tool or of such a program cannot be told or found, the tool is not run and its cache not
+  cleaned. So an old script in `PATH` whose interpreter is gone refuses a tool when the tool's launcher holds its name, even in a
+  comment; the reason names the script, and the user can run the command shown.
 - Not cleaned either: with a program found first in a repository, a virtual environment or `node_modules/.bin`
   (`server/gate_caches.go#cli.projectProgram`), a container engine on another machine
   (`server/gate_caches.go#localEngine`), and a folder that holds the home directory or the project the command runs in
@@ -378,7 +381,9 @@ only: with a number of its own, each command would follow another limit.
 - A watcher judges the disks of the home and temporary directories and of `volumes`: a worktree on another disk gets
   no notice.
 - A worktree on a disk that takes over 5 s to answer is not named (`server/gate_topio.go#identifyIO`).
-- A program that does not go through the gate, a build in another terminal, may use a cache while it is cleaned.
+- A program that does not go through the gate, a build in another terminal, may use a cache while it is cleaned. So may a
+  command whose gate could not use its state directory when it began: it runs without a place in the queue, also once the
+  directory works again (`server/gate_run.go#gateRun.unlimited`). The question before a cleaning says so.
 - A gate with `--run-anyway` starts its command once `maxWait` has passed, also while a cache is cleaned.
 - When the gate itself is killed while a tool cleans, the slots are free although the tool may go on. A cleaning
   command has no time limit; Ctrl-C ends it.
