@@ -338,7 +338,7 @@ func (a *agentAPI) endUnstartedJob(id, why, code string) bool {
 		if errors.Is(err, errNoChange) || errors.Is(err, errJobNotFound) {
 			return true
 		}
-		log.Printf("pr triggers: end the job %s: %v", id, err)
+		log.Printf("jobs: end the job %s: %v", id, err)
 		return false
 	}
 	auditf("job_dispatch_failed", "job", id, "code", code, "final", true)

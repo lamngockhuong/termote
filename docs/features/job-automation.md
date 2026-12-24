@@ -115,8 +115,10 @@ first (`server/job_preamble.go#preambleTyped`); the issue's sentence then follow
 instead of preceding it. A prompt too long with the preamble in front of it is not sent
 (`prompt_too_long`): approvals and schedules keep the prompt short enough for it. A newer Termote may have a
 longer preamble. A job approved before with a prompt that no longer fits is then not started and says so, with
-its prompt whole (`server/job_run.go#agentAPI.checkRunStartable`); its schedule or trigger can be turned off as
-it is, and needs a shorter prompt to stay on (`server/job_preamble.go#promptOverRoom`).
+its prompt whole (`server/job_run.go#agentAPI.checkRunStartable`). The job says it, not its schedule or trigger,
+which can be turned off as it is and needs a shorter prompt to stay on (`server/job_preamble.go#promptOverRoom`).
+Saving the schedule ends such a job, which would hold up its later runs
+(`server/schedule_routes.go#agentAPI.endOverRoomJobs`); a changed trigger ends its waiting jobs anyway.
 
 ### Failures and retry
 

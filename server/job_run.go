@@ -437,7 +437,7 @@ func (a *agentAPI) checkRunStartable(j job) error {
 	if strings.TrimSpace(p) == "" || cleanText(p) != p || shellEscape([]string{p}) {
 		return errRunPrompt
 	}
-	if len(p) > runPromptMaxFor(j.Run) {
+	if runOverRoom(j) {
 		return errPromptTooLong
 	}
 	if !a.unattendedSupport(j.Run.Kind).start {

@@ -2154,7 +2154,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     schedule or trigger approved with a prompt over the new `runPromptMax` keeps its approval and its whole
     prompt, and its jobs are not started (`checkRunStartable`, before any agent is), saying
     `prompt_too_long`. Such a schedule or trigger can still be turned off, and saved while it stays off, with
-    its prompt unchanged; no other way (`promptOverRoom`, `TestSchedulePromptOverRoom`, `TestPRTriggerPromptOverRoom`). It also names
+    its prompt unchanged; no other way (`promptOverRoom`, `TestSchedulePromptOverRoom`, `TestPRTriggerPromptOverRoom`).
+    Saving a schedule abandons its unstarted jobs over that room (`endOverRoomJobs`) and no other job of it. The preamble also names
     `termote gate` for heavy commands, what its status 75 means and never to pass `--run-anyway`; a run with
     `check` gets one more sentence (how the agent says it is done), for which only its prompt leaves room
     (`runPromptMaxFor`); the PWA shows it read only, folded, with

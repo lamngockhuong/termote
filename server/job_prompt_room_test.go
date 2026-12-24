@@ -85,6 +85,9 @@ func TestSchedulePromptOverRoom(t *testing.T) {
 		code, out := s.do("full", http.MethodPut, schedulesRoute+"/"+id, in)
 		return code, out["code"]
 	}
+	if s.round(utcAt(27, 0, 10)); len(s.scheduleJobs(id)) != 1 || s.sched(id).Skipped != 1 {
+		t.Error("a second job while the first waits")
+	}
 	if code, c := put(longPrompt, nil); code != http.StatusBadRequest || c != "prompt_too_long" {
 		t.Errorf("saved on = %d %v", code, c)
 	}
@@ -99,6 +102,24 @@ func TestSchedulePromptOverRoom(t *testing.T) {
 	}
 	if code, c := put(longPrompt[1:], true); code != http.StatusOK || !s.sched(id).Enabled {
 		t.Errorf("shorter = %d %v", code, c)
+	}
+	// The job that could not start is over, and the next run makes another.
+	if got := s.scheduleJobs(id); len(got) != 1 || got[0].State != "abandoned" || got[0].Prompt != longPrompt {
+		t.Fatalf("the old job: %+v", got)
+	}
+	s.round(utcAt(51, 0, 10))
+	got := s.scheduleJobs(id)
+	if len(got) != 2 {
+		t.Fatalf("%d jobs after the next run", len(got))
+	}
+	// One whose prompt fits stays when the schedule is saved.
+	if code, c := put("shorter still", nil); code != http.StatusOK {
+		t.Errorf("saved = %d %v", code, c)
+	}
+	for _, j := range s.scheduleJobs(id) {
+		if fits := j.Prompt != longPrompt; fits != (j.State == "todo") {
+			t.Errorf("%d characters: %s", len(j.Prompt), j.State)
+		}
 	}
 }
 

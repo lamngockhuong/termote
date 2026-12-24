@@ -289,7 +289,8 @@ schedule's or trigger's form show it folded, with how it goes. Claude Code and C
 the prompt, so a `/skill` prompt still runs its skill; OpenCode gets it before the prompt, and not
 at all before a prompt that starts with `/`. Codex's default sandbox cannot reach Termote, so a
 Codex job's questions are in its last turn. An update may make the note longer: a job, schedule or trigger whose
-prompt then no longer fits beside it is not started and says so. Shorten the prompt and approve or save it again.
+prompt then no longer fits beside it starts nothing, and the job it made says why. Shorten the prompt and approve or
+save it again; saving a schedule also ends its job that could not start.
 
 ### Schedules
 

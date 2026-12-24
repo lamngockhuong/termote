@@ -93,6 +93,12 @@ func promptOverRoom(prompt string, n int, off string) bool {
 	return n > runPromptMax && (off == "" || prompt != off)
 }
 
+// runOverRoom: j's prompt leaves its preamble no room, so no server with this
+// preamble starts it.
+func runOverRoom(j job) bool {
+	return j.Run != nil && len(runPrompt(j)) > runPromptMaxFor(j.Run)
+}
+
 // preambleSep goes between the preamble and the prompt typed after it.
 const preambleSep = "\n\n"
 

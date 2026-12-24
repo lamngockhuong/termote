@@ -477,10 +477,23 @@ func (a *agentAPI) handleSchedule(w http.ResponseWriter, r *http.Request) {
 	}
 	auditf("schedule_updated", "schedule", id, "digest", sc.Run.Approval.Digest, "kind", sc.Run.Kind,
 		"mode", cmp.Or(sc.Run.Mode, "default"), "enabled", sc.Enabled, "by", by, "via", via)
-	// A waiting job of the schedule, made before, is unapproved now unless
-	// it derives the same; the dispatcher reads that itself.
+	a.endOverRoomJobs(id)
+	// Another waiting job of the schedule, made before, is unapproved now
+	// unless it derives the same; the dispatcher reads that itself.
 	a.dispatch.wake()
 	a.respondSchedule(w, sc)
+}
+
+// endOverRoomJobs ends the jobs of schedule id, just saved, that wait to start
+// with a prompt too long for the preamble. They never could, and nobody can
+// approve them again: the schedule would skip every run for them.
+func (a *agentAPI) endOverRoomJobs(id string) {
+	jobs, _ := a.jobs.jobs()
+	for _, j := range scheduleJobs(jobs, id) {
+		if prRoundUnstarted(j) && runOverRoom(j) {
+			a.endUnstartedJob(j.ID, "its prompt was too long to start, and its schedule was saved again", errPromptTooLong.code)
+		}
+	}
 }
 
 // handleScheduleMissed: POST {action: run|skip, at, count}. run makes the
