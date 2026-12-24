@@ -157,7 +157,9 @@ running the server's own CLI.
   under its own bounds: 60 minutes after the last agent worked, 65 when a wakeup is due by then
   (`desktop/internal/core/awake_pending.go#awakeSpan`). The minutes start again when an agent works. With no agent seen
   working since the app started, only a job holds. Work that waits for the user (an open question, a dialog,
-  a run not approved) does not count, and an older server, which has no such route, holds nothing. A job held
+  a run not approved) does not count, and an older server, which has no such route, holds nothing. When the server
+  gives no answer (a slow one, a failure) a hold there is stays for that ask, within the same bounds; the second in a
+  row lets go, and none starts a hold (`#awakeSpan.ask`). A job held
   back by the gate (CPU, memory, plan limits) still counts, so a plan limit that lasts longer than the 60
   minutes lets the computer sleep.
 - **Global shortcuts:** two fixed actions on keys the user picks in Settings > Desktop app: show or

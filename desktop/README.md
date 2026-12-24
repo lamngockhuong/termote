@@ -62,7 +62,8 @@ sleep. Go reads the target's `snapshot?peek=1` itself every 15 s, and at once wh
 feed connects again, the target, a choice or the power source changes; an agent in a workspace hidden on this
 device counts too. When no agent works it asks the server whether work is about to go on by itself (the next
 approved job, a job's check, a wakeup or a background command of a Claude Code session) and holds on while it is, at most 60
-minutes after the last agent worked (65 for a wakeup due by then; `internal/core/awake_pending.go`). It lets go as soon as neither is
+minutes after the last agent worked (65 for a wakeup due by then; `internal/core/awake_pending.go`). One ask the server does not answer (too slow, a failure) keeps the
+hold, the second in a row lets go. It lets go as soon as neither is
 there, the choice is off, the computer runs on battery
 (unless chosen), the server cannot be read, the target changes or the app quits. The hold is the OS's own,
 with no process to clean up, under the fixed reason `Termote: coding agents are working`: an IOKit
@@ -75,7 +76,7 @@ Termote menu (Keep Computer Awake While Agents Work, Also on Battery, and a line
 turn it on and off; the tray icon's tooltip shows the same line (`internal/core/awake*.go`, `awake.go`).
 `desktop.log` gets one line each time it starts holding (`awake: holding (2 working, on battery false)`, or
 `(pending job, on battery false)` for work about to go on) and
-each time it lets go, with why (`awake: let go (noAgents)`; `limit` for the 60 minutes, `battery`, `off`, `unreachable`, `quit`, ...), or
+each time it lets go, with why (`awake: let go (noAgents)`; `limit` for the 60 minutes, `unanswered`, `battery`, `off`, `unreachable`, `quit`, ...), or
 `awake: release (<why>): <error>` when the OS refused the release, so whether the app kept the computer awake at
 a given time can be read afterwards.
 

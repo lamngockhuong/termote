@@ -162,8 +162,9 @@ type AwakeWatcher struct {
 	// count reads the backend's working agents, through a read that started
 	// at or after after; ok false when it cannot.
 	count func(ctx context.Context, b *Backend, after time.Time) (int, bool)
-	// pending asks the backend for work about to go on by itself.
-	pending func(ctx context.Context, b *Backend) pendingWork
+	// pending asks the backend for work about to go on by itself; ok false
+	// when it gives no answer.
+	pending func(ctx context.Context, b *Backend) (p pendingWork, ok bool)
 	now     func() time.Time
 	// span is what the bounds of a pending hold count from; only check, which
 	// never runs beside itself, touches it.
@@ -324,22 +325,16 @@ func (w *AwakeWatcher) Run(ctx context.Context) {
 	}
 }
 
-// pendingNow reports whether work about to go on may hold now that working
-// agents work, its kind for the log, and whether only the bound keeps it from
-// holding. The server is asked only when no agent works and the bound allows.
-func (w *AwakeWatcher) pendingNow(ctx context.Context, b *Backend, working int) (pending bool, kind string, limited bool) {
+// pendingNow is what work about to go on says of the hold now that working
+// agents work. The server is asked only when none does and the bound allows.
+func (w *AwakeWatcher) pendingNow(ctx context.Context, b *Backend, working int) pendingHold {
 	now := w.now()
 	w.span = w.span.of(b.Target.ID, now)
 	if working > 0 {
-		w.span.worked = now
-		return false, "", false
+		w.span.worked, w.span.last, w.span.missed = now, pendingWork{}, false
+		return pendingHold{}
 	}
-	if w.span.over(now) {
-		return false, "", true
-	}
-	p := w.pending(ctx, b)
-	pending = w.span.allows(p, now)
-	return pending, p.name(), p.Pending && !pending
+	return w.span.ask(now, func() (pendingWork, bool) { return w.pending(ctx, b) })
 }
 
 // logHolding logs what the hold is for: counts and fixed names only.
@@ -370,20 +365,22 @@ func (w *AwakeWatcher) check(ctx context.Context) time.Duration {
 		in.working, in.read = w.count(rctx, b, after)
 		cancel()
 	}
-	var kind string
-	var limited bool
+	var pend pendingHold
 	if in.read {
-		in.pending, kind, limited = w.pendingNow(ctx, b, in.working)
-	}
-	hold, reason := holdAwake(in)
-	if w.blocker == nil && in.settings.Enabled() {
-		hold, reason = false, AwakeUnsupported
+		pend = w.pendingNow(ctx, b, in.working)
 	}
 
 	w.op.Lock()
 	if w.stopped {
 		w.op.Unlock()
 		return 0
+	}
+	// Only now is the hold known: a change of target may have let go while
+	// the server was asked.
+	in.pending = pend.may && (w.held || !pend.onlyHeld)
+	hold, reason := holdAwake(in)
+	if w.blocker == nil && in.settings.Enabled() {
+		hold, reason = false, AwakeUnsupported
 	}
 	supported := w.blocker != nil
 	switch {
@@ -392,7 +389,7 @@ func (w *AwakeWatcher) check(ctx context.Context) time.Duration {
 		switch {
 		case err == nil:
 			w.held, w.failed, w.heldPending = true, false, in.pending
-			logHolding(in, kind)
+			logHolding(in, pend.kind)
 		case errors.Is(err, errAwakeUnsupported):
 			hold, reason, supported = false, AwakeUnsupported, false
 		default:
@@ -404,9 +401,9 @@ func (w *AwakeWatcher) check(ctx context.Context) time.Duration {
 		}
 	case hold && w.heldPending != in.pending:
 		w.heldPending = in.pending
-		logHolding(in, kind)
-	case !hold && limited && reason == AwakeNoAgents:
-		w.letGo(awakeLimit)
+		logHolding(in, pend.kind)
+	case !hold && pend.end != "" && reason == AwakeNoAgents:
+		w.letGo(pend.end)
 	case !hold:
 		w.letGo(reason)
 	}

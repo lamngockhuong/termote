@@ -12,7 +12,9 @@ import (
 // (/api/mux/pending-work, never a machine's), asked only when no agent
 // works; this app alone decides how long at most it holds, whatever the
 // server answers, so a command that never ends does not keep the computer
-// awake. An older server has no such route: no work, as before.
+// awake. An older server has no such route: no work, as before. A server that
+// is slow to answer (it may run git first) says nothing: one such ask keeps a
+// hold there is, the second in a row lets go.
 
 const (
 	// awakePendingMost is how long the computer is held at most after the
@@ -34,16 +36,20 @@ type pendingWork struct {
 	Until   time.Time `json:"until"`
 }
 
-// readPending asks b's server; one that cannot be read, or does not know the
-// route, has no pending work.
-func readPending(ctx context.Context, b *Backend) pendingWork {
+// readPending asks b's server; ok is false when it gave no answer: it cannot
+// be reached, takes too long, fails (5xx) or sends what cannot be read. One
+// that does not know the route or refuses it has no pending work.
+func readPending(ctx context.Context, b *Backend) (p pendingWork, ok bool) {
 	ctx, cancel := context.WithTimeout(ctx, pendingTimeout)
 	defer cancel()
-	var p pendingWork
-	if code, err := b.GetJSONMax(ctx, muxBase("")+"/pending-work", &p, pendingMostBytes); err != nil || code != http.StatusOK {
-		return pendingWork{}
+	code, err := b.GetJSONMax(ctx, muxBase("")+"/pending-work", &p, pendingMostBytes)
+	switch {
+	case err != nil || code >= http.StatusInternalServerError:
+		return pendingWork{}, false
+	case code != http.StatusOK:
+		return pendingWork{}, true
 	}
-	return p
+	return p, true
 }
 
 // name is p's reason for the log: one of the fixed names, never the
@@ -63,6 +69,10 @@ type awakeSpan struct {
 	// worked: when an agent of target was last seen working, zero when none
 	// was; started: when the app first read target.
 	worked, started time.Time
+	// last: the server's last answer since worked; missed: the ask after it
+	// got none.
+	last   pendingWork
+	missed bool
 }
 
 // of is s for target at now: s itself, kept while its server cannot be
@@ -97,6 +107,51 @@ func (s awakeSpan) allows(p pendingWork, now time.Time) bool {
 	return now.Before(s.from().Add(awakePendingMost)) || p.Reason != pendingCheck && now.Before(p.Until)
 }
 
-// awakeLimit is the reason logged when the computer is let go with work
-// still pending, for the bound was reached; the state then says noAgents.
-const awakeLimit = "limit"
+// Why the computer is let go, as logged, where the state only says noAgents:
+// awakeLimit, the bound was reached with work still pending; awakeUnanswered,
+// two asks in a row got no answer.
+const (
+	awakeLimit      = "limit"
+	awakeUnanswered = "unanswered"
+)
+
+// pendingHold is what the pending work says of the hold.
+type pendingHold struct {
+	// may: it may hold; onlyHeld: but not start a hold, for the server gave
+	// no answer this time.
+	may, onlyHeld bool
+	// kind is what it holds for, end why it does not when that is more than
+	// no work; fixed names, for the log.
+	kind, end string
+}
+
+// ask is what holds at now, when no agent works, asking the server unless the
+// bound is over.
+func (s *awakeSpan) ask(now time.Time, read func() (pendingWork, bool)) pendingHold {
+	if s.over(now) {
+		return pendingHold{end: awakeLimit}
+	}
+	p, ok := read()
+	if ok {
+		s.last, s.missed = p, false
+		switch {
+		case s.allows(p, now):
+			return pendingHold{may: true, kind: p.name()}
+		case p.Pending:
+			return pendingHold{end: awakeLimit}
+		}
+		return pendingHold{}
+	}
+	if s.missed {
+		return pendingHold{end: awakeUnanswered}
+	}
+	s.missed = true
+	// Under the bounds of the last answer, or of any work when an agent
+	// worked until now.
+	p = s.last
+	p.Pending = true
+	if !s.allows(p, now) {
+		return pendingHold{end: awakeLimit}
+	}
+	return pendingHold{may: true, onlyHeld: true, kind: awakeUnanswered}
+}

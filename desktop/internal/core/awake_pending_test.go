@@ -232,23 +232,124 @@ func TestPendingName(t *testing.T) {
 	}
 }
 
-// A server that answers, one without the route (an older one), one that
-// refuses, one that answers something else and one that cannot be reached.
+// A server that gives no answer keeps a hold there is once; the second ask
+// in a row without one lets go. It never starts a hold, nor passes a bound.
+func TestAwakePendingUnanswered(t *testing.T) {
+	type step struct {
+		after   time.Duration // since the last step
+		working int
+		silent  bool
+		p       pendingWork
+		want    string
+	}
+	work := step{working: 1, want: AwakeHolding}
+	silent := func(after time.Duration, want string) step {
+		return step{after: after, silent: true, want: want}
+	}
+	job := step{p: pendingFor("job"), want: AwakeHoldingPending}
+	wakeup := step{p: pendingWork{true, "wakeup", time.Date(2026, 12, 13, 2, 3, 0, 0, time.UTC)}, want: AwakeHoldingPending}
+	const tick = awakeInterval
+	for name, c := range map[string]struct {
+		steps []step
+		end   string // the last line logged
+	}{
+		"right after an agent worked":     {[]step{work, silent(tick, AwakeHoldingPending)}, "holding (pending unanswered, on battery false)"},
+		"twice after an agent worked":     {[]step{work, silent(tick, AwakeHoldingPending), silent(tick, AwakeNoAgents)}, "let go (unanswered)"},
+		"while held for a job":            {[]step{work, job, silent(tick, AwakeHoldingPending)}, "holding (pending job, on battery false)"},
+		"twice while held for a job":      {[]step{work, job, silent(tick, AwakeHoldingPending), silent(tick, AwakeNoAgents)}, "let go (unanswered)"},
+		"an answer counts anew":           {[]step{work, silent(tick, AwakeHoldingPending), job, silent(tick, AwakeHoldingPending), silent(tick, AwakeNoAgents)}, "let go (unanswered)"},
+		"an agent counts anew":            {[]step{work, silent(tick, AwakeHoldingPending), work, silent(tick, AwakeHoldingPending)}, "holding (pending unanswered, on battery false)"},
+		"then nothing is pending":         {[]step{work, silent(tick, AwakeHoldingPending), {want: AwakeNoAgents}}, "let go (noAgents)"},
+		"nothing pending lets go at once": {[]step{work, {want: AwakeNoAgents}}, "let go (noAgents)"},
+		"not held, nothing starts":        {[]step{silent(0, AwakeNoAgents), silent(tick, AwakeNoAgents)}, ""},
+		"let go, nothing starts again":    {[]step{work, {want: AwakeNoAgents}, silent(tick, AwakeNoAgents)}, "let go (noAgents)"},
+		"held for a job, no agent yet":    {[]step{job, silent(tick, AwakeHoldingPending), silent(tick, AwakeNoAgents)}, "let go (unanswered)"},
+		"a job, at 60 minutes":            {[]step{work, job, silent(awakePendingMost, AwakeNoAgents)}, "let go (limit)"},
+		"an agent, at 60 minutes":         {[]step{work, silent(awakePendingMost, AwakeNoAgents)}, "let go (limit)"},
+		"a wakeup, at 62 minutes":         {[]step{work, wakeup, silent(62*time.Minute, AwakeHoldingPending)}, "holding (pending wakeup, on battery false)"},
+		"a wakeup, past its time":         {[]step{work, wakeup, silent(63*time.Minute, AwakeNoAgents)}, "let go (limit)"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var logs bytes.Buffer
+			prev := log.Writer()
+			log.SetOutput(&logs)
+			t.Cleanup(func() { log.SetOutput(prev) })
+			r := newAwakeRig(t)
+			for i, s := range c.steps {
+				r.now = r.now.Add(s.after)
+				r.working, r.silent, r.pending = s.working, s.silent, s.p
+				r.w.check(context.Background())
+				_, _, held := r.blocker.counts()
+				if st := r.w.State(); st.Reason != s.want || held != (s.want != AwakeNoAgents) || st.Holding != held {
+					t.Fatalf("step %d: %+v, held %v, want %s", i, st, held, s.want)
+				}
+			}
+			lines := strings.Split(strings.TrimSpace(logs.String()), "\n")
+			if _, last, _ := strings.Cut(lines[len(lines)-1], "awake: "); last != c.end {
+				t.Errorf("logged last %q, want %q", last, c.end)
+			}
+		})
+	}
+}
+
+// What lets go at once does so with a server that gives no answer too, and a
+// hold let go while it was asked is not taken again.
+func TestAwakePendingUnansweredLetsGo(t *testing.T) {
+	for name, c := range map[string]struct {
+		op   func(r *awakeRig)
+		want string
+	}{
+		"battery": {func(r *awakeRig) {
+			r.power.on.Store(true)
+			r.power.known.Store(true)
+		}, AwakeBattery},
+		"off":                        {func(r *awakeRig) { r.settings.WhileWorking = boolp(false) }, AwakeOff},
+		"unreachable":                {func(r *awakeRig) { r.readOK = false }, AwakeUnreachable},
+		"another target":             {func(r *awakeRig) { r.w.Reset(); r.backend = &Backend{Target: WSLTarget("Ubuntu")} }, AwakeNoAgents},
+		"another target while asked": {func(r *awakeRig) { r.onAsk = r.w.Reset }, AwakeNoAgents},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newAwakeRig(t)
+			r.working = 1
+			r.check(t, AwakeHolding, 1, 0)
+			r.working, r.silent = 0, true
+			c.op(r)
+			r.check(t, c.want, 1, 1)
+		})
+	}
+	t.Run("quit while asked", func(t *testing.T) {
+		r := newAwakeRig(t)
+		r.working = 1
+		r.check(t, AwakeHolding, 1, 0)
+		r.working, r.silent, r.onAsk = 0, true, r.w.Stop
+		r.w.check(context.Background())
+		if h, rel, held := r.blocker.counts(); h != 1 || rel != 1 || held {
+			t.Fatalf("%d holds, %d releases, held %v", h, rel, held)
+		}
+	})
+}
+
+// A server that answers, one without the route (an older one) and one that
+// refuses say what is pending; one that fails, sends something else, takes
+// too long or cannot be reached gives no answer.
 func TestReadPending(t *testing.T) {
 	until := time.Date(2026, 12, 13, 1, 46, 0, 0, time.UTC)
 	for name, c := range map[string]struct {
 		code int
 		body string
 		want pendingWork
+		ok   bool
 	}{
-		"a wakeup":    {200, `{"pending":true,"reason":"wakeup","until":"2026-12-13T01:46:00Z","more":1}`, pendingWork{true, "wakeup", until}},
-		"a job":       {200, `{"pending":true,"reason":"job"}`, pendingFor("job")},
-		"nothing":     {200, `{"pending":false}`, pendingWork{}},
-		"no route":    {404, `404 page not found`, pendingWork{}},
-		"view only":   {403, `{"error":"no","pending":true,"reason":"job"}`, pendingWork{}},
-		"broken":      {200, `{"pending":true,"reason":"job","until":"soon"}`, pendingWork{}},
-		"another":     {200, `[]`, pendingWork{}},
-		"far too big": {200, `{"pending":true,"reason":"job","x":"` + strings.Repeat("x", pendingMostBytes) + `"}`, pendingWork{}},
+		"a wakeup":    {200, `{"pending":true,"reason":"wakeup","until":"2026-12-13T01:46:00Z","more":1}`, pendingWork{true, "wakeup", until}, true},
+		"a job":       {200, `{"pending":true,"reason":"job"}`, pendingFor("job"), true},
+		"nothing":     {200, `{"pending":false}`, pendingWork{}, true},
+		"no route":    {404, `404 page not found`, pendingWork{}, true},
+		"view only":   {403, `{"error":"no","pending":true,"reason":"job"}`, pendingWork{}, true},
+		"broken":      {200, `{"pending":true,"reason":"job","until":"soon"}`, pendingWork{}, false},
+		"another":     {200, `[]`, pendingWork{}, false},
+		"far too big": {200, `{"pending":true,"reason":"job","x":"` + strings.Repeat("x", pendingMostBytes) + `"}`, pendingWork{}, false},
+		"no service":  {503, `{"error":"no"}`, pendingWork{}, false},
+		"it fails":    {500, `{"pending":true,"reason":"job"}`, pendingWork{}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var asked string
@@ -262,15 +363,27 @@ func TestReadPending(t *testing.T) {
 			b.transport.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
 				return new(net.Dialer).DialContext(ctx, "tcp", srv.Listener.Addr().String())
 			}
-			if got := readPending(context.Background(), b); !got.Until.Equal(c.want.Until) || got.Pending != c.want.Pending || got.Reason != c.want.Reason {
-				t.Errorf("%+v, want %+v", got, c.want)
+			if got, ok := readPending(context.Background(), b); ok != c.ok || !got.Until.Equal(c.want.Until) || got.Pending != c.want.Pending || got.Reason != c.want.Reason {
+				t.Errorf("%+v %v, want %+v %v", got, ok, c.want, c.ok)
 			}
 			if asked != "GET /api/mux/pending-work" {
 				t.Errorf("asked %q", asked)
 			}
 		})
 	}
-	if got := readPending(context.Background(), newFakeBackend(t, "fail")); got.Pending {
-		t.Errorf("unreachable: %+v", got)
+	if got, ok := readPending(context.Background(), newFakeBackend(t, "fail")); ok || got.Pending {
+		t.Errorf("unreachable: %+v %v", got, ok)
+	}
+	// Too slow: the ask's time is over before the answer.
+	late, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	slow := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
+	defer slow.Close()
+	b := newFakeBackend(t, "fail")
+	b.transport.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return new(net.Dialer).DialContext(ctx, "tcp", slow.Listener.Addr().String())
+	}
+	if got, ok := readPending(late, b); ok || got.Pending {
+		t.Errorf("too slow: %+v %v", got, ok)
 	}
 }

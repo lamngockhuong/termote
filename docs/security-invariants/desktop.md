@@ -1129,8 +1129,10 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   each pane's `agent.status`, to count the `working` ones (a workspace hidden on this device counts, and is
   still named nowhere); no name is read for it or logged. Only when that read succeeded and counts none does it
   ask the same server `GET /api/mux/pending-work` (`awake_pending.go`: 3 s timeout, 4 KiB at most; never while an
-  agent works, the choice is off, or on battery without "also on battery"): an answer other than 200 (an older server's 404, a
-  view-only device's 403) or one that cannot be read is no pending work. That answer never decides how long: the
+  agent works, the choice is off, or on battery without "also on battery"): an older server's 404, a view-only device's
+  403 or any other answer below 500 but 200 is no pending work. No answer (unreachable, too slow, 5xx, one that cannot be
+  read) keeps a hold there is for that one ask, under the bounds below; the second in a row lets go, and it never
+  starts a hold, nor takes one again that was let go while the server was asked. That answer never decides how long: the
   app holds at most 60 minutes after it last saw an agent working, 65 with an `until` later than that (never for
   a check), in wall time, whatever `until` says; with no agent seen on this target yet only `job` holds, from the
   first read; past the bound the server is not asked. It reads every 15 s only while the choice is on,
@@ -1150,8 +1152,9 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   server is unreachable, or the app quits (`quit` and Wails' `ShouldQuit` stop the watcher first). A hold
   that fails is logged once and shown as `failed`; nothing else is retried faster than the read. Each hold
   and each release logs one line in `desktop.log`, carrying only the count of working agents, or the kind of
-  pending work (one of four fixed words, any other text the server sends logged as `other`), and whether the
-  computer runs on battery (`awake: holding`) or the fixed reason (`awake: let go`, an `Awake*` reason, `limit` or
+  pending work (one of four fixed words, any other text the server sends logged as `other`, and `unanswered` when it gave no
+  answer; its error is never logged), and whether the
+  computer runs on battery (`awake: holding`) or the fixed reason (`awake: let go`, an `Awake*` reason, `limit`, `unanswered` or
   `quit`): never a pane, workspace or target's name.
 - **Desktop waiting agents menu** (`desktop/internal/core/waiting.go`, `desktop/internal/core/notify.go`
   `readTargetSnapshot`, `desktop/internal/core/prefs.go` `HiddenKnown`, `desktop/waiting.go`, `desktop/main.go`):
