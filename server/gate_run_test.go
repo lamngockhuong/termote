@@ -643,3 +643,39 @@ func TestGateRunUnsavedState(t *testing.T) {
 		}
 	}
 }
+
+// Saving the record again may take the rest of the longest wait.
+func TestGateRunLateSaving(t *testing.T) {
+	was := gateRename
+	t.Cleanup(func() { gateRename = was })
+	for name, x := range map[string]struct {
+		flags map[string]string
+		code  int
+	}{
+		"late":        {map[string]string{"maxWait": "2s"}, gateExitNotRun},
+		"anyway":      {map[string]string{"maxWait": "2s", "runAnyway": "true"}, 0},
+		"not to wait": {map[string]string{"maxWait": "0"}, 0},
+	} {
+		tries := 0
+		gateRename = func(from, to string) error {
+			if err := failSaving(gateRunning)(from, to); err == nil {
+				return nil
+			}
+			if tries++; tries == 1 {
+				return errors.New("refused")
+			}
+			time.Sleep(2100 * time.Millisecond)
+			return renameEntry(from, to)
+		}
+		r := newGateRunTest(t, newGateHome(t), x.flags).end(0)
+		_, err := r.run()
+		if x.code != 0 {
+			wantExit(t, err, x.code, "the longest wait, 2s, was over before it could start")
+		} else if err != nil {
+			t.Errorf("%s = %v", name, err)
+		}
+		if tries != 2 || len(r.specs) != map[int]int{0: 1}[x.code] || !r.h.slotsFree() {
+			t.Errorf("%s: %d tries to save, %d started", name, tries, len(r.specs))
+		}
+	}
+}

@@ -97,6 +97,10 @@ func (g *gateRun) run() (int, error) {
 	return g.command(over)
 }
 
+func (g *gateRun) notRun(why string) error {
+	return &exitError{code: gateExitNotRun, msg: fmt.Sprintf("The command did not run: %s (waited %s).", why, gateWait(g.began))}
+}
+
 func (g *gateRun) interrupted() int {
 	n, _ := g.signals.first().(syscall.Signal)
 	g.c.gatef("Interrupted while waiting; the command did not run.")
@@ -125,7 +129,7 @@ func (g *gateRun) admit() (over bool, err error) {
 			}
 			return true, nil
 		}
-		return false, &exitError{code: gateExitNotRun, msg: fmt.Sprintf("The command did not run: %s (waited %s).", why, gateWait(g.began))}
+		return false, g.notRun(why)
 	}
 	if g.set.cfg.MaxWait == 0 {
 		// Asked not to wait: only a free slot counts.
@@ -133,14 +137,6 @@ func (g *gateRun) admit() (over bool, err error) {
 			return false, err
 		}
 		return timedOut(g.slotReason())
-	}
-	// admitted lets the command start, unless the longest wait passed while the
-	// machine was measured or a slot was looked for.
-	admitted := func() (bool, error) {
-		if time.Now().After(deadline) && !g.set.cfg.RunAnyway {
-			return timedOut(fmt.Sprintf("the longest wait, %s, was over before it could start", formatGateValue(g.set.cfg.MaxWait)))
-		}
-		return false, nil
 	}
 	for try := 0; ; try++ {
 		if err := g.measure(); err != nil {
@@ -186,14 +182,14 @@ func (g *gateRun) admit() (over bool, err error) {
 			}
 		}
 		if time.Since(g.readAt) <= g.fresh {
-			return admitted()
+			return false, nil
 		}
 		// The numbers are from before the wait: look again, holding the slot.
 		if err := g.measure(); err != nil {
 			return false, err
 		}
 		if len(g.blockers()) == 0 {
-			return admitted()
+			return false, nil
 		}
 	}
 }
@@ -362,6 +358,10 @@ func (g *gateRun) command(over bool) (int, error) {
 		if g.ticket.slot != nil {
 			spec.locks = append(spec.locks, g.ticket.slot)
 		}
+	}
+	// Last, as measuring, the slot and the record may each have taken long.
+	if c := g.set.cfg; !over && !c.RunAnyway && c.MaxWait > 0 && time.Since(g.began) > c.MaxWait {
+		return gateExitNotRun, g.notRun(fmt.Sprintf("the longest wait, %s, was over before it could start", formatGateValue(c.MaxWait)))
 	}
 	child, err := g.start(spec)
 	if err != nil {

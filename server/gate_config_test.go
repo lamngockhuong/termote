@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -424,5 +425,30 @@ func TestGateVolumeTwice(t *testing.T) {
 	}
 	if v, err := parseGateVolumes("/a=5GB,/b=1GB,/a=2GB"); err != nil || formatGateValue(v) != "/a=5GB,/b=1GB" {
 		t.Errorf("named twice = %v, %v", v, err)
+	}
+}
+
+// A 0 of the user's is no floor: the general one holds, which a project's floor
+// for the folder only raises.
+func TestGateVolumeZero(t *testing.T) {
+	h := newGateHome(t)
+	root, err := filepath.EvalSymlinks(gateRepo(t, `{"volumes": {".": "1GB"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(map[string]any{"volumes": map[string]string{root: "0B"}})
+	h.config(string(b))
+	c, _, _ := h.cli()
+	r, err := c.resolveGate(root, nil)
+	if err != nil || len(r.cfg.Volumes) != 1 {
+		t.Fatalf("volumes = %+v, %v", r.cfg.Volumes, err)
+	}
+	vols := gateVolumes(context.Background(), root, root, "", r.cfg.Volumes)
+	if len(vols) == 0 {
+		t.Fatal("nothing measured")
+	}
+	vols[0].Total = 1 << 40
+	if warn, _ := gateFloors(vols[0], r.cfg); warn != uint64(r.cfg.MinFree) {
+		t.Errorf("the floor is %d, want the general %d", warn, r.cfg.MinFree)
 	}
 }

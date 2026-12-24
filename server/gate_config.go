@@ -263,7 +263,8 @@ func parseGateVolumes(s string) (any, error) {
 }
 
 // mergeFloors keeps one floor for each folder, the strictest. It stays the
-// user's own when the user named the folder too.
+// user's own when the user named the folder too, unless with 0, which sets none:
+// a project's floor would else replace the user's general one.
 func mergeFloors(list []gateVolumeFloor) []gateVolumeFloor {
 	out, at := []gateVolumeFloor{}, map[string]int{}
 	for _, e := range list {
@@ -273,8 +274,9 @@ func mergeFloors(list []gateVolumeFloor) []gateVolumeFloor {
 			out = append(out, e)
 			continue
 		}
+		raises := func(v gateVolumeFloor) bool { return v.Project || v.MinFree == 0 }
+		out[i].Project = raises(out[i]) && raises(e)
 		out[i].MinFree = max(out[i].MinFree, e.MinFree)
-		out[i].Project = out[i].Project && e.Project
 	}
 	return out
 }
