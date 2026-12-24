@@ -18,6 +18,7 @@ func TestGateStatus(t *testing.T) {
 	h := newGateHome(t)
 	file := h.reading(gateReading{CPU: ptr(99.0), Memory: ptr(50.0)})
 	newGateSampler = func() gateSampler { return testSampler(file) }
+	h.config(`{"minFree": "1MB"}`) // this machine's own disk does not count
 	c := watchCLI(h)
 	root := gateRepo(t, "")
 	t.Chdir(root)
@@ -345,5 +346,19 @@ func TestGateStatusSlotsPastLimit(t *testing.T) {
 	}
 	if s := c.out.(*strings.Builder).String(); !strings.Contains(s, "16 of 2 in use") {
 		t.Errorf("no true count in\n%s", s)
+	}
+	// One that only asks to clean a cache holds no slot yet.
+	k := testTicket(t, d, "cache cleanup")
+	defer k.close()
+	k.update(func(e *gateEntry) { e.Cleaning = true })
+	for state, want := range map[string]string{gateWaitLoad: "16 of 2 in use", gateRunning: "2 of 2 in use"} {
+		k.update(func(e *gateEntry) { e.State = state })
+		c.out.(*strings.Builder).Reset()
+		if err := c.cmdGate([]string{"status"}); err != nil {
+			t.Fatal(err)
+		}
+		if s := c.out.(*strings.Builder).String(); !strings.Contains(s, " "+want) {
+			t.Errorf("cleaning %s: no %q in\n%s", state, want, s)
+		}
 	}
 }

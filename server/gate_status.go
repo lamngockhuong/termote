@@ -168,7 +168,7 @@ func (c *cli) gateStatus(ctx context.Context, looks *gateLooks, dir string, fres
 	res := judgeGate(s.gateReading, vols.there, set.cfg).forNext(len(s.Running) > 0)
 	s.Verdict, s.Reasons = res.Verdict, append(s.Reasons, res.Reasons...)
 	s.Slots.Limit = set.cfg.Slots
-	if s.Slots.Used != nil && *s.Slots.Used > s.Slots.Limit && slices.ContainsFunc(q.entries, func(e gateEntry) bool { return e.Cleaning }) {
+	if s.Slots.Used != nil && *s.Slots.Used > s.Slots.Limit && slices.ContainsFunc(q.entries, func(e gateEntry) bool { return e.Cleaning && e.hasCommand() }) {
 		s.Slots.Used = &s.Slots.Limit // it holds them all, also those past the limit
 	}
 	if w, _ := gateTry(ctx, looks, "the server's state directory", func() (string, error) { return c.otherGateDir(), nil }); w != "" {
