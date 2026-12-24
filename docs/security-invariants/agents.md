@@ -2255,8 +2255,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       meanwhile, the finish stops there with `job_conflict`. Until the finish
       is over the check stays recorded as that finish's, without a run (`finishing`): no round judges the job, resumes its agent
       or starts a check in a worktree being taken apart, a second finish is refused, and a server that finds the record
-      after another stopped gives the job to the user (`settleLostChecks`). A question open or on its way to the agent
-      when the slot comes keeps the commands from beginning.
+      after another stopped gives the job to the user (`settleLostChecks`). In the file it is no running check but a turn judged already and an
+      agent not to resume (`holdFinish`), so an older version, which does not know `waiting`, neither judges the job nor
+      resumes its agent in a worktree half taken apart: it leaves the job active.
     - _Accepted gaps._ The commands run what the agent wrote, tests included, with the user's rights,
       nobody watching and none of the agent's sandbox, permission mode or deny rules: for a run in a mode
       that holds the agent back, the check is a way around it, which the card says. The agent can weaken a

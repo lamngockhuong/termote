@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -179,7 +180,7 @@ func TestSetupKeepsChecksOut(t *testing.T) {
 	begin() // nothing is kept once it is over
 	atHeader(h.setup, slip)
 	repo, _, _ := h.setup.checkSetup(h.repo)
-	if m := h.setup.teardown(t.Context(), repo, h.wt, "feat/x"); m == nil || m.State != setupOK || beside != errSetupRunning {
+	if m := h.setup.teardown(t.Context(), repo, h.wt, "feat/x", nil); m == nil || m.State != setupOK || beside != errSetupRunning {
 		t.Fatalf("teardown %+v, the check beside it %v", m, beside)
 	}
 	// A rerun that fails half way keeps nothing either.
@@ -198,4 +199,113 @@ func TestSetupKeepsChecksOut(t *testing.T) {
 	}
 	begin()
 	h.setup.stopSetup(h.wt)
+}
+
+// tornDown is a finish test whose waiting check a finish takes the place of,
+// with a teardown that leaves the file it returns.
+func tornDown(t *testing.T) (*finishTest, string) {
+	t.Helper()
+	ft := waitingFinish(t, true)
+	ft.push()
+	key, err := worktreeSetupKey(ft.repo.main)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ran := filepath.Join(t.TempDir(), "ran")
+	if _, err := ft.agent.setup.store.put(key, worktreeSetupConfig{Teardown: []string{shellLines("echo x > '"+ran+"'", "Set-Content '"+ran+"' x")}}, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	return ft, ran
+}
+
+// The job is changed between the end of its waiting check and the teardown.
+func TestJobFinishChangedBeforeTheTeardown(t *testing.T) {
+	all := map[string]any{"close": true, "removeWorktree": true}
+	for what, change := range map[string]map[string]any{
+		"state": {"state": "todo"},
+		"agent": {"pane": "w1:self"},
+	} {
+		t.Run(what, func(t *testing.T) {
+			ft, ran := tornDown(t)
+			atHeader(ft.agent.setup, func() {
+				body := map[string]any{"updated": ft.job().Updated}
+				for k, v := range change {
+					body[k] = v
+				}
+				if code, out := ft.do("full", http.MethodPatch, "/api/mux/jobs/"+ft.id, body); code != http.StatusOK {
+					t.Errorf("change = %d %v", code, out)
+				}
+			})
+			code, out := ft.finish(all)
+			if code != http.StatusConflict || out["code"] != "job_conflict" {
+				t.Errorf("finish = %d %v", code, out)
+			}
+			if fileExists(ran) || len(ft.ff.closed)+len(ft.wm.removed) > 0 {
+				t.Errorf("teardown ran %t, closed %v, removed %v", fileExists(ran), ft.ff.closed, ft.wm.removed)
+			}
+			if j := ft.job(); j.checking() || what == "state" && j.State != "todo" || what == "agent" && j.State != "active" {
+				t.Errorf("job %s, check %+v", j.State, j.Check)
+			}
+		})
+	}
+	// Gone altogether.
+	ft, ran := tornDown(t)
+	atHeader(ft.agent.setup, func() {
+		if _, err := ft.agent.jobs.remove(ft.id, "", false); err != nil {
+			t.Error(err)
+		}
+	})
+	if code, _ := ft.finish(all); code != http.StatusNotFound || fileExists(ran) {
+		t.Errorf("finish of a job removed meanwhile = %d, teardown ran %t", code, fileExists(ran))
+	}
+	// Another prompt for the same agent: still that finish's, and nothing
+	// judges the job until it is over.
+	ft, ran = tornDown(t)
+	atHeader(ft.agent.setup, func() {
+		body := map[string]any{"prompt": "other", "updated": ft.job().Updated}
+		if code, out := ft.do("full", http.MethodPatch, "/api/mux/jobs/"+ft.id, body); code != http.StatusOK {
+			t.Errorf("change = %d %v", code, out)
+		}
+		if j := ft.job(); !j.finishing() || !j.checking() {
+			t.Errorf("no finish holds it: %+v", j.Check)
+		}
+	})
+	if code, out := ft.finish(all); code != http.StatusOK || !fileExists(ran) {
+		t.Errorf("finish = %d %v", code, out)
+	}
+	if j := ft.job(); j.State != "done" || j.checking() {
+		t.Errorf("job %s, check %+v", j.State, j.Check)
+	}
+}
+
+// An older Termote does not know that a finish takes a check's place: what it
+// reads is a turn judged already and an agent nobody resumes, so it leaves the
+// job to the user.
+func TestJobFinishReadByAnOlderVersion(t *testing.T) {
+	ct := doneCheckTest(t, nil)
+	gated(t, ct).holdSlots()
+	ct.waits()
+	if _, err := ct.agent.finishUnchecked(ct.job()); err != nil {
+		t.Fatal(err)
+	}
+	ct.settle()
+	if c, _ := ct.view("full")["check"].(map[string]any); c["state"] != checkRunning || c["waiting"] == nil || c["noResume"] != nil {
+		t.Errorf("a client gets %v", c)
+	}
+	// Its server is gone, and so is the field the older one does not know.
+	ct.edit(func(j *job) { j.Check.Waiting, j.Check.PID, j.Check.ProcStart = nil, 1<<30, "gone" })
+	ct.serve(t)
+	ct.at = ct.at.Add(2 * time.Hour)
+	ct.rounds(4)
+	if j := ct.want("active", "", ""); j.Check.Lost != 0 || ct.ran() != 0 || len(ct.sentTexts()) != 0 {
+		t.Errorf("%+v, %d runs, sent %q", j.Check, ct.ran(), ct.sentTexts())
+	}
+	ct.f.mu.Lock()
+	ct.f.snap.Groups = nil
+	ct.f.mu.Unlock()
+	ct.rounds(checkGoneRounds)
+	ct.want("review", checkStopped, checkAgentGone)
+	if !slices.Equal(ct.reviews, []string{ct.id}) {
+		t.Errorf("reviews %v", ct.reviews)
+	}
 }

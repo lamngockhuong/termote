@@ -176,7 +176,10 @@ spent, when:
 - The job has a question open for the user, asked during that look too: the turn is judged once it is answered.
 - The job is finished or its setup runs again: neither is held up by a check that only waits. A finish that is
   refused before it closed anything leaves the turn to be judged again; one that failed after it began to take
-  the worktree apart, or was cut short by the server stopping, leaves the job in review.
+  the worktree apart, or was cut short by the server stopping, leaves the job in review. A change to the job's
+  state or agent meanwhile ends the finish with `job_conflict`; made before the teardown commands began, none of
+  them runs (`server/job_finish.go#agentAPI.finishStill`). An older Termote that finds a finish cut short does not
+  judge the job again nor resume its agent: the job stays active, without a check, until the user moves it.
 - An hour went by without a free slot: the job goes to review with `check_no_room` and the user is told. The
   agent gets no message.
 

@@ -812,19 +812,18 @@ func TestJobFinishWaitingRefused(t *testing.T) {
 	if j := ft.job(); j.State != "review" || j.checking() {
 		t.Errorf("job %s, check %+v", j.State, j.Check)
 	}
-	// Another agent's by then: left alone.
+	// No finish holds it any more: left alone.
 	ft = waitingFinish(t, false)
-	j, err := ft.agent.finishUnchecked(ft.job())
-	if err != nil {
+	j := ft.job()
+	if _, err := ft.agent.finishUnchecked(j); err != nil {
 		t.Fatal(err)
 	}
-	ft.set(func(j *job) { j.Agent.Key = "other" })
+	ft.set(func(j *job) { j.Check = &jobCheck{TurnTS: "x"} })
 	ft.agent.finishLeft(j, true)
 	if j := ft.job(); j.State != "active" || j.Check.TurnTS != "x" {
 		t.Errorf("job %s, check %+v", j.State, j.Check)
 	}
-	// Beside another finish.
-	ft.refused("two finishes", map[string]any{"close": true}, http.StatusConflict, errFinishJobActive.code)
+	ft.refused("an active job", map[string]any{"close": true}, http.StatusConflict, errFinishJobActive.code)
 	ft = waitingFinish(t, false)
 	before := ft.job()
 	if _, err := ft.agent.finishUnchecked(before); err != nil {
@@ -1052,7 +1051,7 @@ func TestJobFinishKeepsTheRoundsOff(t *testing.T) {
 		ct.f.snap.Groups = nil
 		ct.f.mu.Unlock()
 		ct.rounds(checkGoneRounds + 2)
-		if j := ct.want("active", checkRunning, ""); !j.finishing() || ck.isLost(ct.id) || ct.agent.checkResumes(j) {
+		if j := ct.want("active", "", ""); !j.finishing() || ck.isLost(ct.id) || ct.agent.checkResumes(j) {
 			t.Fatalf("%+v, lost %t", j.Check, ck.isLost(ct.id))
 		}
 		if ends == "changed" {

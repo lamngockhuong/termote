@@ -216,18 +216,19 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 		}
 	}
 	switch {
-	case j.State != "review" && !jobFinished(j.State) && !j.checkWaits():
-		return nil, false, errFinishJobActive
 	case j.finishing():
 		return nil, false, errJobChecking // another finish is at it
+	case j.State != "review" && !jobFinished(j.State) && !j.checkWaits():
+		return nil, false, errFinishJobActive
 	}
+	torn := false // the worktree was begun to be taken apart
 	plan, err := a.finishCheck(ctx, j, in)
 	if err != nil {
 		return nil, false, err
 	}
 	// The job's pull requests, read before any lock and while the
 	// checkout is still there: a merged one at HEAD lets the branch go.
-	reason, checked := "", j
+	reason, checked, claimed := "", j, false
 	if in.RemoveWorktree {
 		j, reason = a.finishCI(ctx, j, plan.tree.head)
 	}
@@ -250,15 +251,24 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 		if j, err = a.finishUnchecked(checked); err != nil {
 			return nil, false, err
 		}
-		checked = j
+		claimed = true
 		// Its teardown ran, or something closed: too late for a check.
-		defer func() { a.finishLeft(checked, closed || in.RemoveWorktree) }()
+		defer func() { a.finishLeft(checked, closed || torn) }()
 	}
 	// The teardown, before the locks: a setup still running there stops
 	// first, and a teardown that fails never keeps the worktree. Its
 	// state reaches the job through the runs' onChange.
 	if in.RemoveWorktree {
-		a.finishTeardown(ctx, w, j, plan)
+		// What it does cannot be taken back: the job again, right before.
+		var moved error
+		a.finishTeardown(ctx, w, j, plan, func() bool {
+			_, moved = a.finishStill(checked, claimed)
+			return moved == nil
+		})
+		if moved != nil {
+			return nil, false, moved
+		}
+		torn = true
 	}
 
 	holdForLock(w)
@@ -287,14 +297,9 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	defer cancel()
 	// The job again: the user may have changed it during the wait (its
 	// pull requests aside, which the read just wrote).
-	now, ok := a.jobs.job(id)
-	if !ok {
-		return nil, false, errJobNotFound
+	if j, err = a.finishStill(checked, claimed); err != nil {
+		return nil, false, err
 	}
-	if !sameFinishJob(now, checked) {
-		return nil, false, &jobConflict{codedError{"job_conflict", "the job was changed elsewhere", http.StatusConflict}, now}
-	}
-	j = now
 	if plan, err = a.finishCheck(actx, j, in); err != nil {
 		return nil, false, err
 	}
@@ -331,8 +336,8 @@ func (a *agentAPI) finishServerMade(j job, by string) error {
 }
 
 // finishUnchecked ends the check of j that waits for its slot, for a finish:
-// errJobChecking when its commands began just before. The check stays as one
-// that waits, without a run (finishing), so meanwhile nothing judges the job or
+// errJobChecking when its commands began just before. The record stays that
+// finish's (finishing), so meanwhile nothing judges the job or
 // resumes its agent, and a server started after this one stopped finds it.
 func (a *agentAPI) finishUnchecked(j job) (job, error) {
 	run := j.Check.RunID
@@ -340,8 +345,7 @@ func (a *agentAPI) finishUnchecked(j job) (job, error) {
 		if !cur.checkWaits() || cur.finishing() || cur.Check.RunID != run {
 			return errJobChecking
 		}
-		self := askSelfClaim()
-		cur.Check.RunID, cur.Check.PID, cur.Check.ProcStart = "", self.PID, self.ProcStart
+		cur.Check.holdFinish(askSelfClaim(), cur.Check.Waiting)
 		a.jobs.addEvent(cur, "check", "did not run: the job is being finished")
 		return nil
 	})
@@ -352,18 +356,32 @@ func (a *agentAPI) finishUnchecked(j job) (job, error) {
 	return saved, nil
 }
 
-// finishLeft runs at the end of a finish that ended the check of j: a job still
-// as that finish left it, which then failed, has its turn judged again. With
-// touched the finish had begun to take the work apart, and nothing may judge
-// it any more: the job goes to review, to the user.
+// finishStill is the job j of a finish as it is now, an error when it is not
+// that finish's to go on with any more: another change took it, or with
+// claimed the place of its check (finishUnchecked).
+func (a *agentAPI) finishStill(j job, claimed bool) (job, error) {
+	now, ok := a.jobs.job(j.ID)
+	if !ok {
+		return j, errJobNotFound
+	}
+	if !sameFinishJob(now, j) || claimed && !now.finishing() {
+		return now, &jobConflict{codedError{"job_conflict", "the job was changed elsewhere", http.StatusConflict}, now}
+	}
+	return now, nil
+}
+
+// finishLeft runs at the end of a finish that ended the check of j, the job as
+// it was before: one that finish still holds, which then failed, has its turn
+// judged again. With touched the finish had begun to take the work apart, and
+// nothing may judge it any more: the job goes to review, to the user.
 func (a *agentAPI) finishLeft(j job, touched bool) {
 	if _, err := a.jobs.update(j.ID, "", func(cur *job) error {
 		if !cur.finishing() {
 			return errNoChange
 		}
 		cur.Check.unwait()
+		cur.Check.NoResume = j.Check.NoResume
 		switch {
-		case !sameFinishJob(*cur, j):
 		case touched:
 			cur.State = "review"
 			a.jobs.addEvent(cur, "state", "review")

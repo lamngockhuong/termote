@@ -196,14 +196,26 @@ func (j *job) check() *jobCheck {
 	return j.Check
 }
 
-func (j job) checking() bool { return j.Check != nil && j.Check.State == checkRunning }
+// checking: j's check runs or waits, or a finish holds its place.
+func (j job) checking() bool {
+	return j.Check != nil && (j.Check.State == checkRunning || j.finishing())
+}
 
 // checkWaits: j's check waits for its slot, none of its commands run yet.
 func (j job) checkWaits() bool { return j.checking() && j.Check.Waiting != nil }
 
 // finishing: a finish took the place of j's check, which waited
 // (finishUnchecked), and is not over.
-func (j job) finishing() bool { return j.checkWaits() && j.Check.RunID == "" }
+func (j job) finishing() bool { return j.Check != nil && j.Check.Waiting != nil && j.Check.RunID == "" }
+
+// holdFinish makes c the record of a finish of the server self, since at. Its
+// state is not running: an older version, which does not know Waiting, would
+// take that for a run lost with its server and judge the job again, in a
+// worktree perhaps half taken apart. It reads a turn judged already and an
+// agent nobody resumes, and so leaves the job to the user.
+func (c *jobCheck) holdFinish(self askClaim, at *time.Time) {
+	c.State, c.RunID, c.PID, c.ProcStart, c.Waiting, c.NoResume = "", "", self.PID, self.ProcStart, at, true
+}
 
 // unwait ends the wait of c with nothing run; its turn stays judged.
 func (c *jobCheck) unwait() { c.State, c.RunID, c.PID, c.ProcStart, c.Waiting = "", "", 0, "", nil }
@@ -484,7 +496,7 @@ func (a *agentAPI) checkPending(f jobFile, j job) bool {
 // the job then given back: nothing is judged until the agent has a newer one.
 func (j job) checkSettled(agentTS string) bool {
 	c := j.Check
-	return c != nil && c.State == "" && c.Nudge == nil && c.TurnTS != "" && !tsAfter(agentTS, c.TurnTS)
+	return c != nil && !j.checking() && c.State == "" && c.Nudge == nil && c.TurnTS != "" && !tsAfter(agentTS, c.TurnTS)
 }
 
 // checkPendingNow is checkPending with what j's agent does now: a turn judged
@@ -556,7 +568,7 @@ func (a *agentAPI) checkJob(ctx context.Context, snap Snapshot, s dispatchSettin
 	if j.Check != nil {
 		c = *j.Check
 	}
-	if c.State == checkRunning {
+	if j.checking() {
 		return
 	}
 	if askHolds(f.Asks, j.ID) {
@@ -667,7 +679,7 @@ func (a *agentAPI) checkJob(ctx context.Context, snap Snapshot, s dispatchSettin
 	}
 	a.updateCheck(j.ID, func(cur *job) error {
 		cc := cur.check()
-		if cc.State != "" || cc.TurnTS != c.TurnTS || cc.Rounds != c.Rounds {
+		if cur.checking() || cc.State != "" || cc.TurnTS != c.TurnTS || cc.Rounds != c.Rounds {
 			return errNoChange
 		}
 		cc.TurnTS = sum.agentTS
@@ -1135,7 +1147,7 @@ func (a *agentAPI) failRound(id, run, kind, code, turn string, made []string) {
 	var done job
 	if a.updateCheck(id, func(j *job) error {
 		c := j.check()
-		if run == "" && c.State != "" || run != "" && (c.State != checkRunning || c.RunID != run) {
+		if run == "" && (c.State != "" || j.checking()) || run != "" && (c.State != checkRunning || c.RunID != run) {
 			return errNoChange
 		}
 		c.PID, c.ProcStart, c.TurnTS = 0, "", turn
@@ -1325,6 +1337,14 @@ func (a *agentAPI) nudgeDone(id string, n checkNudge, code string) {
 func (j *job) dropCheck(before job, cli bool) string {
 	if j.Check == nil {
 		return ""
+	}
+	if before.finishing() {
+		// The finish holds the job as long as Automation would judge it.
+		defer func(at *time.Time, by askClaim) {
+			if checkWatched(*j) {
+				j.check().holdFinish(by, at)
+			}
+		}(j.Check.Waiting, askClaim{PID: j.Check.PID, ProcStart: j.Check.ProcStart})
 	}
 	sameAgent := j.Agent == nil && before.Agent == nil || j.Agent != nil && before.Agent != nil && *j.Agent == *before.Agent
 	if j.State == before.State && j.Prompt == before.Prompt && sameAgent {
