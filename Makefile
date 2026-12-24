@@ -1,7 +1,7 @@
 # Termote Makefile
 # Usage: make <target>
 
-.PHONY: help build build-pwa build-api build-desktop build-desktop-pwa build-desktop-windows perf desktop-syso test test-desktop test-go test-hc test-cli test-install test-homebrew-formula test-termote-plugins test-entrypoints test-herdr-plugin test-git-hooks test-site-installs test-spec-refs check-spec-refs start container-up container-down uninstall health clean release release-dry fmt fmt-check brand-assets llms claude-chat-tags codex-chat-items
+.PHONY: help build build-pwa build-api build-desktop build-desktop-pwa build-desktop-windows perf desktop-syso test test-desktop test-go test-hc test-cli test-install test-homebrew-formula test-termote-plugins test-entrypoints test-herdr-plugin test-git-hooks test-site-installs test-spec-refs test-perf check-spec-refs start container-up container-down uninstall health clean release release-dry fmt fmt-check brand-assets llms claude-chat-tags codex-chat-items
 
 # Default target
 help:
@@ -117,7 +117,7 @@ container-down:
 	./scripts/termote.sh container down
 
 # Test targets
-test: test-go test-cli test-install test-homebrew-formula test-termote-plugins test-entrypoints test-herdr-plugin test-git-hooks test-site-installs test-spec-refs
+test: test-go test-cli test-install test-homebrew-formula test-termote-plugins test-entrypoints test-herdr-plugin test-git-hooks test-site-installs test-spec-refs test-perf
 	@echo ""
 	@echo "All tests completed!"
 
@@ -172,6 +172,9 @@ test-site-installs:
 test-spec-refs:
 	@chmod +x tests/test-check-spec-refs.sh
 	@./tests/test-check-spec-refs.sh
+
+test-perf:
+	node --test tests/test-perf-api-name.mjs
 
 # The code references of docs/features: files and names, no line numbers
 check-spec-refs:
