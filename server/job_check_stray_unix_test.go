@@ -168,7 +168,8 @@ func TestCheckKeepsTheSlotOfWhatCannotEnd(t *testing.T) {
 	t.Cleanup(func() { setupKillWait = was })
 	setupKillWait = 200 * time.Millisecond
 	c, _, _ := h.cli()
-	for _, stopped := range []bool{false, true} {
+	for _, how := range []string{"another command follows", "the last command", "stopped"} {
+		stopped := how == "stopped"
 		work := t.TempDir()
 		t.Setenv("GATE_TEST_ROOTED", work)
 		s, err := (&checkGate{c}).wait(t.Context(), work, nil, io.Discard)
@@ -197,38 +198,43 @@ while ! ls '` + work + `'/tick-* >/dev/null 2>&1; do sleep 0.02; done`
 			t.Fatal(err)
 		}
 		logs := captureLogs(t)
-		ended := make(chan int, 1)
+		lines, want := []string{line}, setupOK
+		next := filepath.Join(work, "next")
+		switch how {
+		case "stopped":
+			want = setupStopped
+		case "another command follows": // it would run beside what is left
+			lines, want = append(lines, "echo x > '"+next+"'"), setupFailed
+		}
+		ended := make(chan string, 1)
 		go func() {
-			code, err := s.run(ctx, work, s.environ(terminalEnv()), line, lg)
-			if err != nil {
-				t.Error(err)
-			}
+			state, _ := runSetupCommands(ctx, s.run, work, s.environ(terminalEnv()), lines, lg)
 			s.close()
-			ended <- code
+			ended <- state
 		}()
 		select {
-		case code := <-ended:
+		case state := <-ended:
 			lg.Close()
 			said, _ := os.ReadFile(filepath.Join(logDir, id+".log"))
-			if code != 0 && !stopped || !strings.Contains(string(said), "cannot be ended") || strings.Count(logs.String(), "cannot be ended") != 1 {
-				t.Errorf("stopped %t: %d, %q, logs %q", stopped, code, said, logs)
+			if state != want || fileExists(next) || !strings.Contains(string(said), "cannot be ended") || strings.Count(logs.String(), "cannot be ended") != 1 {
+				t.Errorf("%s: %s, %q, logs %q", how, state, said, logs)
 			}
 		case <-time.After(20 * time.Second):
-			t.Errorf("stopped %t: the check does not end", stopped)
+			t.Errorf("%s: the check does not end", how)
 		}
 		cancel()
 		pids := tickers(work)
 		if len(pids) != 1 || !testAlive(pids[0]) || h.slotsFree() {
-			t.Errorf("stopped %t: left %v, alive %t, slots free %t", stopped, pids, anyAlive(pids), h.slotsFree())
+			t.Errorf("%s: left %v, alive %t, slots free %t", how, pids, anyAlive(pids), h.slotsFree())
 		}
-		next, err := (&checkGate{c}).wait(t.Context(), t.TempDir(), nil, io.Discard)
+		after, err := (&checkGate{c}).wait(t.Context(), t.TempDir(), nil, io.Discard)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if running, _ := next.runsIn(setupRunKey(work)); !running {
-			t.Errorf("stopped %t: the next check of the worktree would begin", stopped)
+		if running, _ := after.runsIn(setupRunKey(work)); !running {
+			t.Errorf("%s: the next check of the worktree would begin", how)
 		}
-		next.close()
+		after.close()
 		for _, p := range pids {
 			testKill(p)
 		}

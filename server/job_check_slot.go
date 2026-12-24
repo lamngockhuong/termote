@@ -168,14 +168,18 @@ func (s *checkSlot) begun() {
 func (s *checkSlot) environ(env []string) []string { return withGateEntry(env, s.marker) }
 
 // run runs one command line of the check as runSetupCommand does, the slot
-// shared with what guards its processes.
+// shared with what guards its processes. None runs beside what an earlier one
+// left and nobody can end: the check has then failed.
 func (s *checkSlot) run(ctx context.Context, dir string, env []string, line string, lg io.Writer) (int, error) {
+	if s.kept {
+		return 0, errors.New("a process of an earlier command cannot be ended")
+	}
 	var locks []*os.File
 	if s.ticket != nil {
 		locks = []*os.File{s.ticket.lock, s.ticket.slot}
 	}
 	code, kept, err := runGuardedCommand(ctx, s.exe, locks, dir, env, line, lg)
-	s.kept = s.kept || kept
+	s.kept = kept
 	return code, err
 }
 
