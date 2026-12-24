@@ -416,7 +416,8 @@ func (w *gateWatch) publish(ctx context.Context, r gateReading, gates []gateEntr
 	w.note("snapshot", w.dir.writeJSON(w.dir.snapshot(), gateSnapshot{V: gateSnapshotVersion, Version: w.version, Reading: r}))
 	cfg := w.settings()
 	vols := w.volumes(ctx, cfg)
-	res := judgeGate(r, vols.there, cfg).forNext(slices.ContainsFunc(gates, gateEntry.hasCommand))
+	machine := judgeGate(r, vols.there, cfg)
+	res := machine.forNext(slices.ContainsFunc(gates, gateEntry.hasCommand))
 	w.note("notice", w.notices.update(ctx, w.dir, res, r, now))
 	if w.notify != nil {
 		w.notify.update(res, func(x gateReason) bool { return r.has(x, vols) }, now)
@@ -425,7 +426,7 @@ func (w *gateWatch) publish(ctx context.Context, r gateReading, gates []gateEntr
 		w.report(res, r)
 	}
 	if w.caches != nil {
-		w.caches.update(ctx, res, now)
+		w.caches.update(ctx, machine, now) // reading them adds to the load whatever runs
 	}
 }
 

@@ -108,3 +108,31 @@ func TestGateWatchCaches(t *testing.T) {
 	x.wantText(x.out.String()+x.err.String(), "does not measure caches")
 	wantExit(t, x.c.cmdGate([]string{"watch", "--detach", "--caches"}), 2, "needs --notify")
 }
+
+// With a command running a busy CPU does not hold the next one, but it still
+// leaves no time to read the caches.
+func TestGateWatchCachesNotWhileOverloaded(t *testing.T) {
+	w := testWatch(t, testGateDir(t), watchStandalone)
+	w.volumes = func(context.Context, gateConfig) volumeLooks {
+		return volumeLooks{there: []gateVolume{{Label: "home", Total: 1 << 40, Free: 5 << 30, Counts: true}}}
+	}
+	asked := make(chan struct{}, 9)
+	w.caches = &gateCacheTeller{say: func([]gateCacheRow, string) {},
+		measure: func(context.Context) []gateCacheRow { asked <- struct{}{}; return nil }}
+	var told []gateVerdict
+	w.report = func(res gateResult, _ gateReading) { told = append(told, res.Verdict) }
+	runs := []gateEntry{{State: gateRunning}}
+	for range 3 {
+		w.publish(t.Context(), gateReading{CPU: ptr(99.0)}, runs, time.Now())
+	}
+	if w.caches.came != nil {
+		t.Error("measured while the CPU is overloaded")
+	}
+	if told[0] != gateClean {
+		t.Errorf("reported %v", told)
+	}
+	for range 2 {
+		w.publish(t.Context(), gateReading{CPU: ptr(9.0)}, runs, time.Now())
+	}
+	<-asked
+}
