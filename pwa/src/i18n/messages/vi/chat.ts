@@ -458,6 +458,15 @@ export default {
     '“{option}”: khi đã tin cậy, {agent} sẽ chạy những gì được thiết lập ở đây (cấu hình của thư mục, các hook) mà không hỏi lại, kể cả ngoài sandbox. Bạn có tin cậy thư mục này không?',
   'chat.prompt.trustYes': 'Có, tin cậy',
   'chat.prompt.trustBack': 'Quay lại',
+  'chat.prompt.held.title': 'Tin từ phiên khác đang bị giữ lại',
+  'chat.prompt.held.from': 'Phiên gửi (tên do bên gửi tự khai)',
+  'chat.prompt.held.message': 'Nội dung tin',
+  'chat.prompt.held.truncated':
+    'Claude Code chỉ hiện một phần tin này, nhưng khi chuyển sẽ gửi toàn bộ.',
+  'chat.prompt.held.terminalOnly':
+    'Muốn chuyển tin, hãy dùng terminal: server này không bật đăng nhập nên không phân biệt được bạn với agent.',
+  'chat.prompt.held.deny': 'Từ chối và báo cho bên gửi biết',
+  'chat.prompt.held.deliver': 'Chuyển tin này cho Claude',
   'chat.prompt.sent': 'Đã gửi câu trả lời…',
   'chat.prompt.waitingFor': 'Đang chờ {agent}…',
   'chat.prompt.yourAnswer': 'Câu trả lời của bạn',

@@ -482,6 +482,16 @@ export default {
     '“{option}”: once trusted, {agent} runs what is set up here (a folder’s settings, its hooks) without asking, and outside the sandbox. Trust it?',
   'chat.prompt.trustYes': 'Yes, trust',
   'chat.prompt.trustBack': 'Back',
+  // A message another session sent, which Claude Code holds
+  'chat.prompt.held.title': 'Held message from another session',
+  'chat.prompt.held.from': 'From (as the sender names itself)',
+  'chat.prompt.held.message': 'Message',
+  'chat.prompt.held.truncated':
+    'Claude Code shows only a part of this message, but delivers all of it.',
+  'chat.prompt.held.terminalOnly':
+    'To deliver it, use the terminal: this server has no sign-in, so it cannot tell you from an agent.',
+  'chat.prompt.held.deny': 'Deny, and tell the sender it was declined',
+  'chat.prompt.held.deliver': 'Deliver this message to Claude',
   'chat.prompt.sent': 'Answer sent…',
   'chat.prompt.waitingFor': 'Waiting for {agent}…',
   'chat.prompt.yourAnswer': 'Your answer',

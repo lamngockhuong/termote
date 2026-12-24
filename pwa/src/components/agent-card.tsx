@@ -93,6 +93,7 @@ const WAITING_LABEL: Record<OverviewWaiting['kind'], MessageKey> = {
   permission: 'tasks.card.waiting.permission',
   question: 'tasks.card.waiting.question',
   trust: 'tasks.card.waiting.trust',
+  held: 'tasks.card.waiting.held',
   other: 'tasks.card.waiting.other',
 }
 

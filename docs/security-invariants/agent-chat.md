@@ -44,8 +44,8 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   such an agent is `blocked` (`agentAPI.menuBlocked`, the activity tracker's `screens`, run outside its
   lock before each snapshot is observed): only a Claude Code agent whose snapshot status is idle or done
   and whose session says so too has its screen read, through the capture cache the prompt read shares,
-  at most `overviewParallel` at once, and only a `menu` prompt marks it, never another dialog shape on an
-  idle screen; the snapshot given is copied, never written. What a check found is kept for 5 s
+  at most `overviewParallel` at once, and only a `menu` prompt or a held message (`screenOnly`) marks it, never
+  another dialog shape on an idle screen; the snapshot given is copied, never written. What a check found is kept for 5 s
   (`menuChecks`, `menuCheckKeep`, `server/agent_menu_checks.go`), counted from before the screen was asked
   for, and shared by every reader, so a menu that opens or closes with no other change shows that much
   later at most, plus the age of a shared capture (500 ms and the time it took). It is kept under the pane, its status, its
@@ -343,7 +343,7 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   its number goes (`notificationMayChoose`): of a `permission` card or a `select` with no tab row or only its own
   tab and Submit with the question's tab open (`oneQuestion`: never the Submit tab, which sends answers picked in
   the terminal), no `fields`; and of those only what the CLI may choose (`cliMayChoose`,
-  `grantsChoice`, `menuStopsChoice`: 403 `answer_always_refused`). Everything else is 403 `answer_not_allowed`: a `trust`, `form`,
+  `grantsChoice`, `menuStopsChoice`: 403 `answer_always_refused`). Everything else is 403 `answer_not_allowed`: a `trust`, `held`, `form`,
   `multiselect` or `unsupported` card, a wizard, `cancel`, a tab, typed text, the free-text option, "Chat about
   this", and on a card marked `cut` any option but a refusal (`noLabel`). It is a flag of its own beside
   `cli`, not folded into it: the CLI's `dialog_answer` audit line names the dialog and the option, while an
@@ -598,6 +598,41 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   delegation grant never answers a `trust` card (only `permission`). The view-only role gets no
   `promptId` and is refused by `requireWriteRole`. Every answer to a `trust` card, from any client,
   writes an `audit: dialog_answer` line with the option chosen
+- **Held messages from another session** (`server/agent_claude_held.go`, `GET .../agent/prompt`,
+  `POST .../agent/answer` on a `held` card): the dialog Claude Code (2.1.358) opens for a message another session
+  sent and it does not deliver by itself. The sender's name and the message are **another agent's words**: nothing in
+  them may pass for an option, an edge, the footer or an input box. So the dialog is read before the input box and
+  every other dialog (`findHeldDialog` first in `readClaudeScreen`: a message can draw `───`, `❯`, `───` close
+  enough to the bottom to read as an empty box), and from its edges in: its footer as the last rows (its own hint
+  `to always deliver ›`, wrapped or not, or any dialog footer over its two options), then the two unnumbered options
+  by their exact words as the last rows above it, exactly one under `❯`, then the nearest rule at column 0 as its
+  top, its exact title, and the row `Message body (this is what will be delivered):` right above the message, which
+  lies between the only two rows of the dialog at column 0, both dashed. Claude Code indents every row of text, so
+  any other row at column 0, or another count of dashed ones, makes it not whole. One not read whole (its top above
+  the screen, a count of rows scrolled, other words) is an `unsupported` card with the title alone, never handed to
+  the other parsers, which would take a `Do you want …? 1. Yes` in the message for a permission dialog
+  (`TestReadHeldMessageForged`, `TestReadHeldMessageNotWhole`; `server/testdata/claude/screens/2.1.358-held-message-*.txt`).
+  The reason it is held is shown as Claude Code's only when it is one of `heldReasons`; any other paragraph stays with
+  the sender's words. The PWA shows sender and message as plain text (`visibleUnsafe`), each under its own label,
+  and says when Claude Code shows only a part of a message it delivers whole (`truncated`, `cut`); delivering waits
+  until the body was read whole, as a permission's options do.
+  **Only the user delivers.** Option 2 carries `grants` and is refused, when the `promptId` is taken and before any
+  key, to every client but a browser signed in with the password or as a full paired device, here or on the Termote
+  that forwards it (`mayDeliver`, the rule of `canGrant`; 403 `answer_always_refused`): so not the CLI, Basic auth,
+  another Termote's CLI, nor a server without sign-in, which cannot tell its user from an agent
+  (`TestHeldMessageDeliverIsTheUsers`); the PWA then offers only the refusal (`held.deliver`). A process of the same
+  OS user can still type in the pane itself: an accepted gap, as for `canGrant`. Refusing and `cancel` are taken from any
+  full client. A grant (`--delegated`) and a notification never answer it, the refusal included
+  (`TestHeldMessageOtherAnswers`). The CLI gets neither the message nor its sender (`heldFor`), also in the
+  dialog a refusal carries (`heldFailure`, `TestDelegatedAnswerHidesHeld`), since an agent that reads them there has
+  had the message delivered; a view-only device gets the title alone (`viewCard`), and the overview's summary, an
+  alert and an `audit:` line never hold them. Always delivering is offered nowhere: not the footer's shortcut, and a
+  dialog titled `Always deliver …`, which that shortcut opens, is `unsupported` whatever its options
+  (`notAlwaysDeliver`, `TestAlwaysDeliverNeverAnswered`). The options are reached with the arrows, as a trust
+  dialog's (`arrowSelect`). Claude Code's status stays idle or done, so the screen decides: the card is answerable
+  whatever the status (`statusAllows`: its footer is the last row, with no composer under it), and the agent is
+  `blocked` as for a menu (`screenOnly`, `menuBlocked`, read whole or not, `TestSnapshotHeldBlocked`). Every answer, from any client,
+  is an `audit: dialog_answer` line with the option's fixed label
 - **OpenCode service client** (`server/agent_opencode_client.go`): Termote reads OpenCode 2.x
   only through the user's own background service, never `opencode.db`, the TUI's screen or the
   `opencode` CLI (`opencode api` and the TUI start the service when none runs; Termote never

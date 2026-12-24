@@ -227,3 +227,53 @@ func TestAgentsWaitJobMenu(t *testing.T) {
 		t.Errorf("wait --job, menu closed: exit %d %s", exitCode(err), tc.stdout)
 	}
 }
+
+// A message Claude Code holds leaves its status done: list and wait say it
+// waits, answer shows neither the message nor its sender, and never delivers.
+func TestAgentsHeldMessage(t *testing.T) {
+	shortConfirm(t)
+	w := newMenuWait(t)
+	w.f.setScreen(fixtureScreen(t, heldWide))
+	time.Sleep(agentCacheTTL)
+	w.f.setStatus("%2", "done")
+
+	w.stdout.Reset()
+	w.dispatch("agents", []string{"list", "--json"})
+	var l agentsListing
+	json.Unmarshal(w.stdout.Bytes(), &l)
+	if len(l.Agents) < 2 || l.Agents[1].Pane != "%2" || l.Agents[1].Status != "blocked" {
+		t.Errorf("list --json: %s", w.stdout)
+	}
+	w.stdout.Reset()
+	err := w.dispatch("agents", []string{"wait", "%2@" + strconv.FormatUint(w.mark, 10)})
+	if exitCode(err) != agentsExitDialog || !strings.Contains(w.stdout.String(), "waits on a dialog; see it: termote agents answer %2\n") {
+		t.Errorf("wait: %v\n%s", err, w.stdout)
+	}
+
+	w.stdout.Reset()
+	if err := w.dispatch("agents", []string{"answer", "%2"}); err != nil {
+		t.Fatal(err)
+	}
+	out := w.stdout.String()
+	for _, want := range []string{"Dialog (held): Held message from another session\n", "shown only to the user",
+		"  1. Deny — drop it and tell the sender it was declined\n", "  2. Deliver this message to Claude (only the user chooses this, in the PWA or the terminal)\n"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("answer lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "PONG") || strings.Contains(out, "Demo") {
+		t.Errorf("answer shows the message:\n%s", out)
+	}
+	if err := w.dispatch("agents", []string{"answer", "%2", "2"}); err == nil || !strings.Contains(err.Error(), "(answer_always_refused)") {
+		t.Errorf("deliver: %v", err)
+	}
+	if err := w.dispatch("agents", []string{"answer", "%2", "--delegated"}); exitCode(err) != agentsExitNotDelegated {
+		t.Errorf("delegated: %v", err)
+	}
+	w.f.mu.Lock()
+	keys := len(w.f.keys)
+	w.f.mu.Unlock()
+	if keys != 0 {
+		t.Errorf("keys sent: %d", keys)
+	}
+}

@@ -856,6 +856,10 @@ Run on tmux (Linux/macOS), psmux (Windows) and Herdr (`herdr integration install
 - [ ] "Open terminal" switches to the terminal; the stream is still connected (no reconnect)
 - [ ] A Claude Code menu over an idle input box ("Teach auto mode about your environment?") shows as a card and the
       agent as waiting; `termote agents send` is refused naming the menu; "Don't show again" is not taken from the CLI
+- [ ] A message Claude Code holds from another session (two sessions in different permission modes, one sends the other a
+      message) shows as a card with the sender, the message and two buttons, at a wide and a narrow pane; the agent shows
+      as waiting and an alert goes out; Deny and Deliver each do what they say; `termote agents answer` shows no word of the
+      message and is refused option 2
 
 ### Commands From Chat
 

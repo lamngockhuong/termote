@@ -697,7 +697,7 @@ export async function refreshPlanLimits(): Promise<void> {
 // folder to trust, on one line; a view-only device gets no command, file or
 // folder.
 export interface OverviewWaiting {
-  kind: 'permission' | 'question' | 'trust' | 'other'
+  kind: 'permission' | 'question' | 'trust' | 'held' | 'other'
   tool?: string
   text?: string
 }
@@ -2652,6 +2652,8 @@ export interface AgentPrompt {
     | 'form'
     // A trust dialog the agent opens as it starts (a new folder, new hooks)
     | 'trust'
+    // A message from another session Claude Code holds: body is the message
+    | 'held'
     | 'unsupported'
   title: string
   body?: string
@@ -2664,9 +2666,18 @@ export interface AgentPrompt {
     preview?: string
     checked?: boolean
     // A trust dialog's option that trusts the folder or its hooks: asked
-    // again before it is sent
+    // again before it is sent. A held message's option that delivers it.
     grants?: boolean
   }[]
+  // Beside a held message: who sent it, in the sender's own words; why it is
+  // held; truncated when only a part shows and all of it is delivered;
+  // deliver when this client may deliver it
+  held?: {
+    from: string
+    reason?: string
+    truncated?: boolean
+    deliver?: boolean
+  }
   // The tabs of a question with several parts, answered one tab at a time
   steps?: { label: string; answered?: boolean; current?: boolean }[]
   // The question's "Type something" option, empty: answered with text

@@ -450,7 +450,8 @@ agent's command-line argument, which other local users can see. A dialog asking 
 try `answer <pane> --delegated` first (it answers only what a grant the user gave in the PWA
 covers, checked by Termote), else show the dialog to the user before answering. Termote refuses
 any option that stops a permission dialog or a menu asking again ("always allow", "Don't show
-again": `answer_always_refused`), and only the user gives a grant. A `send` to an agent waiting on a
+again": `answer_always_refused`), and only the user gives a grant. A `held` dialog is a message another session
+sent to that agent: only the user reads and delivers it, in the PWA or the terminal; tell them it waits. A `send` to an agent waiting on a
 dialog is refused `agent_blocked`, naming it; nothing is typed. Stop an agent only when the user asks for it; a stop refused
 with `session_changed` is never tried again, one refused with `agent_no_turn` means no turn runs
 that Esc would end (it may only wait for background work): read it instead, and exit 8 means Esc

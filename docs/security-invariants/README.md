@@ -79,6 +79,7 @@ Covers the Chat view of Claude Code, Codex and OpenCode. Code: `server/agent_*.g
 - Agent draft submit
 - Codex chat
 - Startup trust dialogs
+- Held messages from another session
 - OpenCode service client
 - OpenCode chat
 - Claude Code questions through its hook

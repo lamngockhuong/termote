@@ -10,7 +10,7 @@ export default {
   'errors.agent_unavailable': 'Dịch vụ của agent không trả lời. Hãy thử lại',
   'errors.ambiguous': 'Có hơn một worktree dùng nhánh này',
   'errors.answer_always_refused':
-    'Câu trả lời luôn cho phép chỉ bạn mới chọn được, ngay trong hộp thoại',
+    'Chỉ bạn mới chọn được câu trả lời luôn cho phép hoặc chuyển tin đang bị giữ, ngay trong hộp thoại',
   'errors.answer_not_allowed':
     'Câu trả lời này không gửi được từ thông báo: hãy trả lời trong pane',
   'errors.answer_not_confirmed': 'Đã gửi câu trả lời nhưng hộp thoại vẫn mở',

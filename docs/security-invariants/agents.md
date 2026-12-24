@@ -1721,7 +1721,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   menu (`AgentPrompt.menu`) that stops it asking again, a label holding `again` or starting with
   `Don't`, `Do not`, `Never` or `Always` (`menuStopsChoice`, `TestMenuStopsAskingRefused`), a menu's other
   options going through; a grant never answers a menu (`checkDelegation` takes only a `permission`
-  card, `TestMenuNeverDelegated`); a browser's answers, here
+  card, `TestMenuNeverDelegated`), nor a held message, whose delivery is refused to all of them (Held messages
+  from another session, [agent-chat](agent-chat.md)); a browser's answers, here
   or through another Termote's Machines, are unchanged. A grant revoked in the milliseconds between the grant check
   and the key still lets that one answer through. Every answer to a permission dialog over the socket, Basic auth or the bridge is logged as
   `audit: dialog_answer` (pane, agent, dialog title, option label, delegated, grant, confirmed, by,

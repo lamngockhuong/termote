@@ -336,6 +336,19 @@ or its hooks set up without asking, and Codex runs those hooks outside its sandb
 trust** to send it, or **Back** to choose again. `termote agents answer` never picks it: only you
 can, from the PWA or the terminal.
 
+### Messages Held From Another Session
+
+When another Claude Code session sends this one a message, Claude Code may hold it and ask you first,
+for example when the two run in different permission modes. The agent then shows as **Needs you**, and
+the Chat shows a card with the sender, the message and two answers: **Deny, and tell the sender it was
+declined** or **Deliver this message to Claude**. The sender's name is what that session calls itself.
+Claude Code shows only a part of a long message but delivers all of it; the card says so.
+
+Only you deliver a message: from the PWA when you are signed in, or from the terminal.
+`termote agents answer` may refuse it, but never delivers it nor prints it, so agents cannot approve
+each other's messages. On a server without sign-in the card only offers to refuse. Termote never offers
+to always deliver; that stays in Claude Code's own `/config`.
+
 ## Codex
 
 A pane running Codex gets the Chat view with its conversation: your messages, replies rendered
