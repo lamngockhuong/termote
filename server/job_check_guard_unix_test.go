@@ -7,6 +7,7 @@ import (
 	"context"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -34,14 +35,13 @@ func TestRunGuardedCommand(t *testing.T) {
 	// The guard killed on its own: a failure, and nothing is left running.
 	work := t.TempDir()
 	go func() {
-		deadline := time.Now().Add(20 * time.Second)
-		for len(tickers(work)) < 1 && time.Now().Before(deadline) {
-			time.Sleep(5 * time.Millisecond)
-		}
-		pids := tickers(work)
-		for _, p := range gateProcs() {
-			if len(pids) == 1 && p.pid == pids[0] {
-				testKill(guardOf(p.ppid))
+		// Until both are listed: one list may come without them.
+		for ; t.Context().Err() == nil; time.Sleep(5 * time.Millisecond) {
+			if pids := tickers(work); len(pids) == 1 {
+				if guard := parentOf(parentOf(pids[0])); guard > 1 {
+					testKill(guard)
+					return
+				}
 			}
 		}
 	}()
@@ -52,14 +52,14 @@ func TestRunGuardedCommand(t *testing.T) {
 	gateGone(t, tickers(work))
 }
 
-// guardOf is the parent of the shell pid.
-func guardOf(pid int) int {
+// parentOf is the parent of pid, 0 when it is not listed.
+func parentOf(pid int) int {
 	for _, p := range gateProcs() {
 		if p.pid == pid {
 			return p.ppid
 		}
 	}
-	return pid
+	return 0
 }
 
 // The guard killed as the command begins: it ends, and is not run once more.
@@ -67,9 +67,11 @@ func TestRunGuardedCommandNotTwice(t *testing.T) {
 	h := quickGate(t)
 	for when, code := range map[string]int{"running": 0, "unheld": 0} {
 		file, work := filepath.Join(t.TempDir(), "pid"), t.TempDir()
+		// The shell writes its line before it starts anything, and the guard dies
+		// only once it has; "true" keeps the shell from becoming its last command.
 		env := append(terminalEnv(), "GATE_TEST_GUARD_DIES="+when+" "+file)
 		var out bytes.Buffer
-		line := "echo $$ >> '" + filepath.Join(work, "ran") + "'; '" + h.exe + "' do tree '" + work + "' 1"
+		line := "echo $$ >> '" + filepath.Join(work, "ran") + "'; '" + h.exe + "' do tree '" + work + "' 1; true"
 		if when == "unheld" {
 			line = "echo $$ >> '" + filepath.Join(work, "ran") + "'"
 		}
@@ -80,9 +82,16 @@ func TestRunGuardedCommandNotTwice(t *testing.T) {
 		if n := len(fileLines(filepath.Join(work, "ran"))); n != 1 {
 			t.Errorf("%s: it ran %d times, %q", when, n, out.String())
 		}
-		if anyAlive(tickers(work)) {
-			t.Errorf("%s: the command runs on", when)
+		// The command may be ended before it has written anything itself.
+		pids := tickers(work)
+		for _, s := range fileLines(file) {
+			pid, _ := strconv.Atoi(s)
+			pids = append(pids, pid)
 		}
+		if when == "running" && len(pids) < 2 {
+			t.Errorf("processes of the command = %v", pids)
+		}
+		gateGone(t, pids)
 	}
 }
 
@@ -156,9 +165,8 @@ while ! ls '` + wt + `'/tick-* >/dev/null 2>&1; do sleep 0.02; done; echo > '` +
 	_ = server.Process.Kill()
 	_ = server.Wait()
 	gateUntil(t, "the slot is free", func() bool {
-		alive := anyAlive(pids)
-		free := h.slotsFree()
-		if free && alive {
+		free := h.slotsFree() // first: both may change in between
+		if free && anyAlive(pids) {
 			t.Fatal("the slot is free beside what the command left")
 		}
 		return free
