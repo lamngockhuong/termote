@@ -40,12 +40,19 @@ type menuChecks struct {
 	mu   sync.Mutex
 	// screens by pane id: a screen that did not change is not parsed again
 	screens map[string]menuScreen
-	// states is the menuKey each pane was last checked under
-	states map[string]string
+	// states is each pane of the last snapshots, by id
+	states map[string]menuState
+}
+
+// menuState is the state a pane was last seen in: its menuKey, empty when it
+// was not at rest, and the number of the snapshot read that saw it.
+type menuState struct {
+	key string
+	gen uint64
 }
 
 func newMenuChecks() *menuChecks {
-	return &menuChecks{kept: newTTLCache[menuCheck](menuCheckKeep), screens: map[string]menuScreen{}, states: map[string]string{}}
+	return &menuChecks{kept: newTTLCache[menuCheck](menuCheckKeep), screens: map[string]menuScreen{}, states: map[string]menuState{}}
 }
 
 // menuKey starts with the pane id, which menuKeyPane takes back.
@@ -58,21 +65,59 @@ func menuKeyPane(key string) string {
 	return id
 }
 
-// enter says key is the state of its pane from now on. When it was in another,
-// all its checks are dropped, for a pane that goes back to a state (also one
-// a reader held up since then checked late), and so are its captures
-// (dropCaptures), which may show the state it left; no reader checks the new
-// state before that is done.
-func (c *menuChecks) enter(key string, dropCaptures func()) {
+// enter says that the snapshot read numbered gen (activityTracker.gen) found
+// the pane of key in that state. When it was in another, all its checks are
+// dropped, for a pane that goes back to a state (also one a reader held up
+// since then checked late), and so are its captures (dropCaptures), which may
+// show the state it left; no reader checks the new state before that is done.
+// It is false for a read older than the one that found the pane's present
+// state: what it sees is not kept.
+func (c *menuChecks) enter(gen uint64, key string, dropCaptures func()) bool {
 	paneID := menuKeyPane(key)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.states[paneID] == key {
-		return
+	st := c.states[paneID]
+	if st.key == key {
+		c.states[paneID] = menuState{key, max(gen, st.gen)}
+		return true
 	}
-	c.states[paneID] = key
+	if gen < st.gen {
+		return false
+	}
+	c.states[paneID] = menuState{key, gen}
 	c.kept.forgetPrefix(paneID + "\x00")
 	dropCaptures()
+	return true
+}
+
+// leave says that the snapshot read numbered gen found paneID not at rest.
+func (c *menuChecks) leave(gen uint64, paneID string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if gen >= c.states[paneID].gen {
+		c.states[paneID] = menuState{gen: gen}
+		c.dropLocked(paneID)
+	}
+}
+
+// keepOnly drops all that is known of the panes the snapshot read numbered
+// gen does not have (has), but for one a newer read found.
+func (c *menuChecks) keepOnly(gen uint64, has map[string]bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for id, st := range c.states {
+		if !has[id] && gen >= st.gen {
+			delete(c.states, id)
+			c.dropLocked(id)
+		}
+	}
+}
+
+// dropLocked drops the checks of paneID and its last screen's hash. A check
+// under way still answers those waiting for it, but is not used again.
+func (c *menuChecks) dropLocked(paneID string) {
+	c.kept.forgetPrefix(paneID + "\x00")
+	delete(c.screens, paneID)
 }
 
 // check is whether the screen of paneID, asked for under key (menuKey), shows
@@ -111,31 +156,16 @@ func (c *menuChecks) read(paneID, screen string) bool {
 	return menu
 }
 
-// forgetFunc drops what is kept of the panes drop matches. A check under way
-// still answers those waiting for it, but is not used again.
-func (c *menuChecks) forgetFunc(drop func(paneID string) bool) {
-	c.kept.forgetFunc(func(key string) bool { return drop(menuKeyPane(key)) })
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	for id := range c.screens {
-		if drop(id) {
-			delete(c.screens, id)
-		}
-	}
-	for id := range c.states {
-		if drop(id) {
-			delete(c.states, id)
-		}
-	}
-}
-
 // correct drops the finished checks of paneID that do not say menu.
 func (c *menuChecks) correct(paneID string, menu bool) {
 	c.kept.forgetValue(func(key string, v menuCheck) bool { return menuKeyPane(key) == paneID && v.menu != menu })
 }
 
+// forget drops the checks of paneID, whose state did not change.
 func (c *menuChecks) forget(paneID string) {
-	c.forgetFunc(func(id string) bool { return id == paneID })
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.dropLocked(paneID)
 }
 
 // screenAnswered: keys were sent to the dialog of paneID, or may have been,
@@ -197,9 +227,10 @@ func restingClaudes(snap Snapshot) []restingClaude {
 // its status idle) marked blocked, so the sidebar, the activity ring, the
 // push alerts and job waits see it waiting on the user. Only those agents'
 // screens are read, a few at once, and a check is kept for menuCheckKeep;
-// a pane not at rest in snap loses its own. snap itself is never written
+// a pane not at rest in snap loses its own. gen numbers the read of snap: an
+// older one changes nothing a newer one found. snap itself is never written
 // (Herdr's is shared with its cache).
-func (a *agentAPI) menuBlocked(snap Snapshot) Snapshot {
+func (a *agentAPI) menuBlocked(gen uint64, snap Snapshot) Snapshot {
 	wr, ok := a.m.(agentWriter)
 	if !ok || a.loc == nil {
 		return snap
@@ -209,7 +240,14 @@ func (a *agentAPI) menuBlocked(snap Snapshot) Snapshot {
 	for _, r := range resting {
 		rests[r.paneID] = true
 	}
-	a.menus.forgetFunc(func(paneID string) bool { return !rests[paneID] })
+	has := map[string]bool{}
+	for _, p := range snapshotPanes(snap) {
+		has[p.pane.ID] = true
+		if !rests[p.pane.ID] {
+			a.menus.leave(gen, p.pane.ID)
+		}
+	}
+	a.menus.keepOnly(gen, has)
 	if len(resting) == 0 {
 		return snap
 	}
@@ -223,7 +261,7 @@ func (a *agentAPI) menuBlocked(snap Snapshot) Snapshot {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			menus[i] = a.screenMenu(wr, r, states)
+			menus[i] = a.screenMenu(wr, gen, r, states)
 		}()
 	}
 	wg.Wait()
@@ -254,11 +292,11 @@ func (a *agentAPI) menuBlocked(snap Snapshot) Snapshot {
 // screen shows a select menu; a read that fails shows none. The session is
 // the one the snapshot's own lookup found (tmux, Zellij), else the one in
 // states (Herdr), else looked up.
-func (a *agentAPI) screenMenu(wr agentWriter, r restingClaude, states map[string]AgentSession) bool {
+func (a *agentAPI) screenMenu(wr agentWriter, gen uint64, r restingClaude, states map[string]AgentSession) bool {
 	if r.agent.sessionID != "" {
 		// The session is looked up whole only for a capture, which needs its
 		// target; another one, or one that no longer rests, is not kept.
-		return a.menuCheck(menuKey(r.paneID, r.agent.Status, r.agent.sessionID, ""), func() (string, bool) {
+		return a.menuCheck(gen, menuKey(r.paneID, r.agent.Status, r.agent.sessionID, ""), func() (string, bool) {
 			s, err := a.session(r.paneID)
 			if err != nil || s.ID != r.agent.sessionID || !claudeAtRest(s) {
 				return "", false
@@ -274,17 +312,22 @@ func (a *agentAPI) screenMenu(wr agentWriter, r restingClaude, states map[string
 		}
 	}
 	if s.ID == "" || !claudeAtRest(s) {
-		a.menus.forget(r.paneID)
+		a.menus.leave(gen, r.paneID)
 		return false
 	}
-	return a.menuCheck(menuKey(r.paneID, s.Status, s.ID, s.Target), func() (string, bool) {
+	return a.menuCheck(gen, menuKey(r.paneID, s.Status, s.ID, s.Target), func() (string, bool) {
 		return a.menuCapture(wr, r.paneID, s)
 	})
 }
 
-// menuCheck is menuChecks.check for a pane now in the state key names.
-func (a *agentAPI) menuCheck(key string, capture func() (string, bool)) bool {
-	a.menus.enter(key, func() { a.input.captures.forgetPrefix(menuKeyPane(key) + "\x00") })
+// menuCheck is menuChecks.check for a pane the snapshot read numbered gen
+// found in the state key names; one that has changed since is only read.
+func (a *agentAPI) menuCheck(gen uint64, key string, capture func() (string, bool)) bool {
+	paneID := menuKeyPane(key)
+	if !a.menus.enter(gen, key, func() { a.input.captures.forgetPrefix(paneID + "\x00") }) {
+		screen, ok := capture()
+		return ok && a.menus.read(paneID, screen)
+	}
 	return a.menus.check(key, capture)
 }
 

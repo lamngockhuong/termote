@@ -141,7 +141,7 @@ func TestHerdrMenuCheckReadsSessionsOnce(t *testing.T) {
 	h := newHerdrSessionsTest(t, "idle")
 	snap, _ := h.a.activity.lastSnapshot()
 	lists, gets := h.f.count("agent.list"), h.f.count("pane.get")
-	h.a.menuBlocked(snap)
+	h.a.menuBlocked(h.a.activity.begin(), snap)
 	lists, gets = h.f.count("agent.list")-lists, h.f.count("pane.get")-gets
 	if lists != 1 || gets != 0 {
 		t.Errorf("%d agent.list and %d pane.get, want 1 and 0", lists, gets)

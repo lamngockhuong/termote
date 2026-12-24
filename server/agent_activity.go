@@ -117,7 +117,7 @@ type activityTracker struct {
 	// screens, when set, marks in a snapshot about to be observed the
 	// agents whose screen shows a dialog their status does not report
 	// (agentAPI.menuBlocked). It reads the backend, so it runs outside mu.
-	screens func(Snapshot) Snapshot
+	screens func(gen uint64, snap Snapshot) Snapshot
 }
 
 func newActivityTracker(now func() time.Time, overlay, byGroup bool) *activityTracker {
@@ -220,7 +220,7 @@ func (t *activityTracker) observe(gen uint64, snap Snapshot) Snapshot {
 		return snap
 	}
 	if t.screens != nil {
-		snap = t.screens(snap)
+		snap = t.screens(gen, snap)
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()

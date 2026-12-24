@@ -50,7 +50,8 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   for, and shared by every reader, so a menu that opens or closes with no other change shows that much
   later at most, plus the age of a shared capture (500 ms). It is kept under the pane, its status, its
   session id and its target, and dropped when a snapshot shows the pane gone or not at rest, once it is in
-  another state (with its captures, so a new state is never judged by an earlier screen: `menuChecks.enter`), and once keys may
+  another state (with its captures, so a new state is never judged by an earlier screen, and only by a
+  snapshot read no older than the one that found the present state: `menuChecks.enter`), and once keys may
   have gone to its dialog (`handleAnswer`, sent or refused by `answer`), with the pane's captures, before the
   reply (`screenAnswered`, captures first; a check under way then is not used again); a
   capture or a session lookup that failed, or that found another session than the snapshot's, is never kept. Only the yes or no and a SHA-256 of the pane's last

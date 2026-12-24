@@ -242,19 +242,53 @@ func TestMenuCheckLateReader(t *testing.T) {
 	a, b := menuKey("0", "idle", "a", ""), menuKey("0", "idle", "b", "")
 	drops := 0
 	drop := func() { drops++ }
-	c.enter(a, drop)
-	c.enter(b, drop)
+	c.enter(1, a, drop)
+	c.enter(2, b, drop)
 	c.check(a, func() (string, bool) { return "", true }) // the late one
-	c.enter(a, drop)
+	c.enter(3, a, drop)
 	read := false
 	c.check(a, func() (string, bool) { read = true; return "", true })
 	if !read || drops != 3 {
 		t.Errorf("screen read again: %v, captures dropped %d times, want 3", read, drops)
 	}
-	c.enter(a, drop)
+	c.enter(4, a, drop)
 	c.check(a, func() (string, bool) { t.Error("not shared in the same state"); return "", true })
 	if drops != 3 {
 		t.Error("captures dropped with no change")
+	}
+}
+
+// A snapshot read before the pane changed and observed after a newer one is
+// answered by the screen, and changes nothing of what the newer one found.
+func TestMenuCheckOlderSnapshot(t *testing.T) {
+	for name, newer := range map[string]string{"at rest otherwise": "done", "at work": "working"} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				m := newMenuTest(t)
+				see := func(gen uint64, snap Snapshot) string {
+					snap.Groups[0].Tabs[0].Panes[0].Agent.sessionID = testSessionID
+					p, _ := findAgentPane(m.a.menuBlocked(gen, snap), "0")
+					return p.status()
+				}
+				see(1, menuSnapshot("idle"))
+				see(3, menuSnapshot(newer))
+				kept := m.a.menus.states["0"]
+				m.b.setScreen(m.menu)
+				time.Sleep(agentCacheTTL)
+				if got := see(2, menuSnapshot("idle")); got != "blocked" {
+					t.Errorf("older read = %q, want what the screen shows", got)
+				}
+				m.a.menuBlocked(2, Snapshot{})
+				see(2, menuSnapshot("working"))
+				if got := m.a.menus.states["0"]; got != kept {
+					t.Errorf("state = %+v, want %+v", got, kept)
+				}
+				m.b.setScreen(m.noMenu)
+				if got := see(4, menuSnapshot("idle")); got != "idle" {
+					t.Errorf("back at rest = %q, want idle", got)
+				}
+			})
+		})
 	}
 }
 
@@ -427,7 +461,7 @@ func menuHerdr(h *herdrSessionsTest) string {
 	h.t.Helper()
 	snap, _ := h.a.activity.lastSnapshot()
 	from := len(h.f.callLog())
-	h.a.menuBlocked(snap)
+	h.a.menuBlocked(h.a.activity.begin(), snap)
 	n := map[string]int{}
 	for _, c := range h.f.callLog()[from:] {
 		n[strings.Fields(c)[0]]++
@@ -510,7 +544,7 @@ func TestHerdrListAgentStates(t *testing.T) {
 
 // A backend whose screens cannot be read shows the statuses it reports.
 func TestMenuCheckNeedsScreens(t *testing.T) {
-	got := newAgentAPI(&fakeMux{}).menuBlocked(menuSnapshot("idle"))
+	got := newAgentAPI(&fakeMux{}).menuBlocked(1, menuSnapshot("idle"))
 	if p, ok := findAgentPane(got, "0"); !ok || p.status() != "idle" {
 		t.Errorf("pane = %+v %v", p, ok)
 	}
