@@ -232,7 +232,8 @@ termote gate status                          # who runs, who waits, how busy the
 - The wait counts against the time limit of your shell tool, which may be 2 minutes. Run it in the background where
   your tool tells you when a command ends; else pass a `--max-wait` well under that limit.
 - Exit status 75 means that the command did not run: the wait was too long, or a disk is full. It is not a failed
-  build or test. Do something else and try again later, or tell the user.
+  build or test. The gate says so on stderr (`The command did not run`); without that line, 75 is the command's own.
+  Do something else and try again later, or tell the user.
 - Never pass `--run-anyway`, never change the number of slots or another setting of the gate, and never clean a cache
   for the user (`termote gate caches` shows what they take): those are the user's to decide.
 - Every machine has slots of its own, and the check of a job that Automation runs takes one too. `termote gate status

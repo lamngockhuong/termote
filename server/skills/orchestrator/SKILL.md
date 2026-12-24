@@ -413,11 +413,11 @@ The rest of this section is about the questions you recorded with `ask add`.
    on one line, nothing else repeated; with none open, leave that part out. Keep the user's
    decisions theirs.
 10. **Heavy commands take turns.** With several agents on one machine, tell each one in its prompt to run
-    builds, full test runs and installs as `termote gate -- <command>` and to run them in the background or with a
-    short `--max-wait`; run your own the same way. Exit status 75 means that the command did not run, not that a test
-    failed: it is tried again later. `termote gate status` says who runs and who waits (`--machine <m>`: on a machine,
-    which has slots of its own). A job's check takes a slot too, so it may wait for one before it starts. Never pass `--run-anyway`,
-    change its settings or clean a cache for the user, nor tell an agent to.
+    builds, full test runs and installs, never a server, as `termote gate -- <command>`, in the background or with
+    a short `--max-wait`; run your own the same way. Exit status 75 means that the command did not run, not that a
+    test failed: it is tried again later. `termote gate status` says who runs and who waits (`--machine <m>`: on a
+    machine, which has slots of its own). A job's check takes a slot too, so it may wait for one before it starts.
+    Never pass `--run-anyway`, change its settings or clean a cache for the user, nor tell an agent to.
 11. **Cleaning up needs a yes.** Run `job finish` only after the user said yes, only on a job you
     made or started, or one a schedule or a trigger made, with its agent at rest and its last turn `read`. Never close your own pane, and never
     clean up with `herdr worktree remove`, `tmux kill-window`, `git worktree remove` or

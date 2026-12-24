@@ -24,7 +24,7 @@ exit status. The Termote server does not have to be running.
 ## Tell Your Agents
 
 The gate only holds back commands that go through it. The agents that [Automation](/usage/orchestrator/) starts are
-told to use it, and so is an orchestrator with Termote's skill. For the others, paste this into your `CLAUDE.md` or
+told to use it (but not an OpenCode job whose prompt starts with `/`), and so is an orchestrator with Termote's skill. For the others, paste this into your `CLAUDE.md` or
 `AGENTS.md`; Termote never changes those files:
 
 ```text

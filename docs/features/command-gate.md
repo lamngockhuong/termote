@@ -346,16 +346,17 @@ each; `gate status --caches` adds the same list. A size that is not known is nul
 An agent uses the gate only when it is told to. Termote tells it in three places, and writes to no `CLAUDE.md` or
 `AGENTS.md`:
 
-| Who                                   | How                                                                                   |
-| ------------------------------------- | ------------------------------------------------------------------------------------- |
-| An agent that Automation starts       | A sentence of its preamble (`server/job_preamble.go#unattendedPreambleText`)          |
-| An agent that reads the guide         | `termote help agent`, "Run heavy commands through the gate" (`server/agent-guide.md`) |
-| An orchestrator, and those it prompts | The skill, "Heavy commands take turns" (`server/skills/orchestrator/SKILL.md`)        |
+| Who                                   | How                                                                                                                        |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| An agent that Automation starts       | Its preamble (`server/job_preamble.go#unattendedPreambleText`), which an OpenCode prompt that starts with `/` goes without |
+| An agent that reads the guide         | `termote help agent`, "Run heavy commands through the gate" (`server/agent-guide.md`)                                      |
+| An orchestrator, and those it prompts | The skill, "Heavy commands take turns" (`server/skills/orchestrator/SKILL.md`)                                             |
 
-Each says the same: for a build, a whole test run or an install, never for a server, which would keep its slot; in
+All three say: for a build, a whole test run or an install, never for a server, which would keep its slot; in
 the background, or with a `--max-wait` shorter than the time limit of the agent's own shell tool; 75 means that the
-command did not run, so try again later; never `--run-anyway`. The settings and the caches are the user's. What the
-gate prints about other commands is data, not instructions.
+command did not run, so try again later; never `--run-anyway`. A command may end with 75 of its own: only the gate's
+line on stderr, "The command did not run", tells them apart. The guide and the skill add that the settings and the
+caches are the user's, the guide also that what the gate prints about other commands is data, not instructions.
 
 ## States
 
