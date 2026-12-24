@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -160,9 +161,12 @@ func (g *guardedChild) order(s string) {
 	}
 }
 
-func (g *guardedChild) signal(sig os.Signal) {
+func (g *guardedChild) signal(sig os.Signal)      { g.orderSignal("signal", sig) }
+func (g *guardedChild) interrupted(sig os.Signal) { g.orderSignal("interrupted", sig) }
+
+func (g *guardedChild) orderSignal(word string, sig os.Signal) {
 	if n, ok := sig.(syscall.Signal); ok {
-		g.order("signal " + strconv.Itoa(int(n)))
+		g.order(word + " " + strconv.Itoa(int(n)))
 	}
 }
 
@@ -239,14 +243,14 @@ func guardCommand(in io.Reader, events io.Writer, low bool, path string, argv []
 	ended := make(chan int, 1)
 	go reapChildren(pid, ended)
 	var stopped []gateProc
-	resume := func() {
-		continueProcs(stopped)
+	resume := func(again syscall.Signal) {
+		continueProcs(stopped, again)
 		stopped = nil
 	}
 	for {
 		select {
 		case code := <-ended:
-			resume() // what a command killed during a pause leaves goes on
+			resume(0) // what a command killed during a pause leaves goes on
 			fmt.Fprintf(events, "exit %d\n", code)
 			return 0
 		case o, ok := <-orders:
@@ -262,9 +266,12 @@ func guardCommand(in io.Reader, events io.Writer, low bool, path string, argv []
 				}
 				fmt.Fprintln(events, "paused")
 			case "resume":
-				resume()
+				resume(0)
+			case "interrupted":
+				n, _ := strconv.Atoi(rest)
+				resume(lostWhileStopped(syscall.Signal(n)))
 			case "signal":
-				resume()
+				resume(0)
 				if n, err := strconv.Atoi(rest); err == nil {
 					_ = syscall.Kill(pid, syscall.Signal(n))
 				}
@@ -357,9 +364,23 @@ func freezeTree(root int, all bool) []gateProc {
 	return stopped
 }
 
+// lostWhileStopped is sig where a stopped process may never get it, else 0.
+// macOS keeps a signal sent to a stopped process with several threads, such as
+// a Go program, on a thread that then does not wake for it: Ctrl-C would only
+// end the pause.
+func lostWhileStopped(sig syscall.Signal) syscall.Signal {
+	if runtime.GOOS == "darwin" {
+		return sig
+	}
+	return 0
+}
+
 // continueProcs lets go on the processes a pause stopped and which are still
-// the same.
-func continueProcs(stopped []gateProc) {
+// the same. again, unless 0, is a signal the terminal gave its group meanwhile:
+// each process of that group gets it once more at once, while the first is
+// still pending, so that the two count as one. Later it would be a second
+// Ctrl-C, which many programs take as an order to quit without cleaning up.
+func continueProcs(stopped []gateProc, again syscall.Signal) {
 	if len(stopped) == 0 {
 		return
 	}
@@ -369,7 +390,11 @@ func continueProcs(stopped []gateProc) {
 	}
 	for _, p := range stopped {
 		if start, ok := now[p.pid]; ok && start == p.start {
+			group, err := syscall.Getpgid(p.pid)
 			_ = syscall.Kill(p.pid, syscall.SIGCONT)
+			if again != 0 && err == nil && group == syscall.Getpgrp() {
+				_ = syscall.Kill(p.pid, again)
+			}
 		}
 	}
 }

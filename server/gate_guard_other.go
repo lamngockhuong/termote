@@ -36,6 +36,7 @@ func startGateChild(s gateSpec) (gateChild, error) {
 func (c *plainChild) signal(s os.Signal)    { _ = c.cmd.Process.Signal(s) }
 func (c *plainChild) pause() error          { return errors.New("not supported on this system") }
 func (c *plainChild) resume()               {}
+func (c *plainChild) interrupted(os.Signal) {}
 func (c *plainChild) done() <-chan gateExit { return c.ended }
 
 func runGateGuard([]string) int  { return 2 }

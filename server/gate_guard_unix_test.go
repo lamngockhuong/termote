@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -118,16 +119,52 @@ func TestGateGuardFreeze(t *testing.T) {
 	}
 	reused := got[0]
 	reused.start++
-	continueProcs([]gateProc{reused})
-	continueProcs(nil)
+	continueProcs([]gateProc{reused}, 0)
+	continueProcs(nil, 0)
 	time.Sleep(20 * time.Millisecond)
 	if state(pids[1]) != 'T' {
 		t.Error("another process with the same PID was continued")
 	}
-	continueProcs(got)
+	continueProcs(got, 0)
 	gateUntil(t, "it goes on", func() bool { return state(pids[1]) != 'T' })
 	if state(pids[0]) != 'T' {
 		t.Error("somebody else's stopped process was continued")
+	}
+}
+
+// A signal the terminal gave during a pause is given again only to the
+// processes of its group, which are those that got it.
+func TestGateContinueWithSignal(t *testing.T) {
+	start := func(own bool) (*exec.Cmd, chan struct{}) {
+		c := exec.Command("sleep", "60")
+		c.SysProcAttr = &syscall.SysProcAttr{Setpgid: own}
+		if err := c.Start(); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan struct{})
+		go func() { _ = c.Wait(); close(done) }()
+		t.Cleanup(func() { _ = c.Process.Kill(); <-done })
+		return c, done
+	}
+	same, sameDone := start(false)
+	other, otherDone := start(true)
+	stopped := append(freezeTree(same.Process.Pid, false), freezeTree(other.Process.Pid, false)...)
+	if len(stopped) != 2 {
+		t.Fatalf("stopped = %+v", stopped)
+	}
+	continueProcs(stopped, syscall.SIGINT)
+	select {
+	case <-sameDone:
+	case <-time.After(10 * time.Second):
+		t.Error("the process of the group did not get the signal")
+	}
+	select {
+	case <-otherDone:
+		t.Error("a process of another group got the signal")
+	case <-time.After(100 * time.Millisecond):
+	}
+	if got := lostWhileStopped(syscall.SIGINT); (got == syscall.SIGINT) != (runtime.GOOS == "darwin") {
+		t.Errorf("lost while stopped = %v", got)
 	}
 }
 

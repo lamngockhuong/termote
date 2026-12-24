@@ -139,6 +139,9 @@ type gateChild interface {
 	// pause stops every process of the command, resume lets them go on.
 	pause() error
 	resume()
+	// interrupted lets a paused command go on that got sig from the terminal
+	// itself.
+	interrupted(sig os.Signal)
 	// done gives the one gateExit once the command has ended.
 	done() <-chan gateExit
 }

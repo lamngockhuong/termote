@@ -525,7 +525,7 @@ func (s *gateInterrupts) take(sig os.Signal) {
 func (s *gateInterrupts) forward(sig os.Signal) {
 	if s.terminal(sig) {
 		// The command has it already, once it runs.
-		s.child.resume()
+		s.child.interrupted(sig)
 	} else {
 		s.child.signal(sig)
 	}

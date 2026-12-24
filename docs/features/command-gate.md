@@ -113,6 +113,9 @@ two looks 30 s apart, never for the CPU. It goes on when that is over, when a si
 `maxPause`, and is then left alone for as long again. A pause that fails is tried again after
 `maxPause`. One command on the machine is paused at a time
 (`server/gate_run.go#gateRun.pauseLoop`). A paused command keeps its memory and its slot.
+Ctrl-C ends the pause and reaches the command. macOS can hold back a signal that came while a program with
+several threads was stopped, so there the guard gives it again right as the command goes on, to the
+processes of the terminal's group only; the two count as one (`server/gate_guard_unix.go#continueProcs`).
 
 ## States
 

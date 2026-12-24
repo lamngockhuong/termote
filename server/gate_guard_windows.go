@@ -145,6 +145,8 @@ func (c *jobChild) close() {
 // closing to every process on it, the command too.
 func (c *jobChild) signal(os.Signal) { c.resume() }
 
+func (c *jobChild) interrupted(os.Signal) { c.resume() }
+
 // jobProcesses lists the PIDs in job.
 func jobProcesses(job windows.Handle) ([]uint32, error) {
 	var list struct {

@@ -40,8 +40,9 @@ func (f *fakeChild) pause() error {
 	defer f.mu.Unlock()
 	return f.pauseErr
 }
-func (f *fakeChild) resume()               { f.add("resume") }
-func (f *fakeChild) done() <-chan gateExit { return f.ended }
+func (f *fakeChild) resume()                 { f.add("resume") }
+func (f *fakeChild) interrupted(s os.Signal) { f.add("resume after " + s.String()) }
+func (f *fakeChild) done() <-chan gateExit   { return f.ended }
 
 // syncText is an output several goroutines write.
 type syncText struct {
@@ -314,7 +315,7 @@ func TestGateRunSignals(t *testing.T) {
 	r.signals.take(syscall.SIGHUP)
 	fromTTY = true
 	r.signals.take(syscall.SIGINT)
-	if got := r.child.did(); got != "terminated hangup resume" {
+	if got := r.child.did(); got != "terminated hangup resume after interrupt" {
 		t.Errorf("the command got %q", got)
 	}
 }
