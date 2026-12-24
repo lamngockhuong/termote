@@ -55,10 +55,26 @@ describe('parseGate', () => {
     })
   })
 
-  it('takes nothing, or anything, without failing', () => {
-    for (const v of [null, 'x', [], { slots: 1, reasons: {}, psi: null }]) {
+  it('refuses an answer that is no status', () => {
+    for (const v of [
+      null,
+      'x',
+      [],
+      {},
+      { error: 'x' },
+      { verdict: '' },
+      { verdict: 5 },
+    ])
+      expect(() => parseGate(v)).toThrow('not a gate status')
+  })
+
+  it('takes anything beside the verdict without failing', () => {
+    for (const v of [
+      { verdict: 'go' },
+      { verdict: 'go', slots: 1, reasons: {}, psi: null },
+    ]) {
       expect(parseGate(v)).toMatchObject({
-        verdict: 'unknown',
+        verdict: 'go',
         reasons: [],
         cpu: null,
         disks: [],
@@ -86,7 +102,9 @@ describe('parseGate', () => {
       seconds: -5,
       busy: Number.NaN,
     })
-    expect(parseGate({ commands: [{}] }).commands?.[0].seconds).toBe(0)
+    expect(
+      parseGate({ verdict: 'go', commands: [{}] }).commands?.[0].seconds,
+    ).toBe(0)
     const gate = parseGate({
       verdict: 'valueOf',
       cpu: '20',
@@ -117,7 +135,8 @@ describe('parseGate', () => {
 
 it('tells a folder by its last name', () => {
   const at = (worktree: unknown) =>
-    parseGate({ commands: [{ worktree }] }).commands?.[0].worktree
+    parseGate({ verdict: 'go', commands: [{ worktree }] }).commands?.[0]
+      .worktree
   expect(at('/home/bob/api/')).toBe('api')
   expect(at('C:\\Users\\bob\\web')).toBe('web')
   expect(at('api')).toBe('api')
@@ -125,7 +144,12 @@ it('tells a folder by its last name', () => {
 })
 
 describe('what an answer is without', () => {
-  const known = { slots: { limit: 2, used: 0 }, running: 0, waiting: 0 }
+  const known = {
+    verdict: 'go',
+    slots: { limit: 2, used: 0 },
+    running: 0,
+    waiting: 0,
+  }
   const missing = (v: object) => parseGate({ ...known, ...v }).missing
 
   it('has a reason for each, and drops words it does not know', () => {

@@ -258,7 +258,7 @@ export default {
   'shell.gate.verdict.clean': 'A disk is almost full',
   'shell.gate.verdict.hold': 'Overloaded: commands wait',
   'shell.gate.verdict.unknown': 'The load could not be measured',
-  'shell.gate.short.go': 'Free',
+  'shell.gate.short.go': 'Not busy',
   'shell.gate.short.throttle': 'Busy',
   'shell.gate.short.clean': 'Disk almost full',
   'shell.gate.short.hold': 'Overloaded',

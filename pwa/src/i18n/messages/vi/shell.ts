@@ -213,7 +213,7 @@ export default {
   'shell.gate.verdict.clean': 'Ổ đĩa sắp đầy',
   'shell.gate.verdict.hold': 'Máy quá tải, các lệnh phải chờ',
   'shell.gate.verdict.unknown': 'Chưa đo được tải của máy',
-  'shell.gate.short.go': 'Rảnh',
+  'shell.gate.short.go': 'Không bận',
   'shell.gate.short.throttle': 'Bận',
   'shell.gate.short.clean': 'Ổ đĩa sắp đầy',
   'shell.gate.short.hold': 'Quá tải',

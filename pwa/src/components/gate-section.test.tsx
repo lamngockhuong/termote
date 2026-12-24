@@ -287,6 +287,26 @@ describe('OtherMachines', () => {
     ).toBeTruthy()
   })
 
+  it('says of a calm machine that it is not busy, not that a slot is free', async () => {
+    machines.list = [machine(PI, 'Pi')]
+    answers[`/api/machines/${PI}/mux/gate`] = {
+      ...calm,
+      slots: { limit: 2, used: 2 },
+      running: 2,
+    }
+    const { unmount } = render(<OtherMachines />)
+    expect(
+      await screen.findByRole('button', {
+        name: /^Pi.*Not busy · 2 running · 0 waiting/,
+      }),
+    ).toBeTruthy()
+    unmount()
+    renderWithLocale(<OtherMachines />, 'vi')
+    expect(
+      await screen.findByRole('button', { name: /^Pi.*Không bận/ }),
+    ).toBeTruthy()
+  })
+
   it('lists this server while another machine is open', async () => {
     setCurrentMachineForTest(PI)
     machines.list = [machine(PI, 'Pi')]

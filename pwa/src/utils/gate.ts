@@ -148,8 +148,11 @@ function missingOf(v: Raw): GateStatus['missing'] {
   })
 }
 
+// Throws for an answer that is no status: every status has a verdict, also one
+// without a number.
 export function parseGate(value: unknown): GateStatus {
   const v = raw(value)
+  if (!text(v.verdict)) throw new Error('not a gate status')
   const slots = raw(v.slots)
   const psi = v.psi ? raw(v.psi) : null
   const reasons = list(v.reasons, MAX_ITEMS).map((r) => word(r.kind, LOADS))
