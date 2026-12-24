@@ -60,6 +60,9 @@ type jobLive struct {
 	// another folder now (the job was given a pane elsewhere): the job's
 	// branch and folder are the pane's, not the worktree's.
 	OutsideWorktree bool `json:"outsideWorktree,omitempty"`
+	// screenUnread: the job's agent runs and is at rest or shows a menu,
+	// but its screen could not be read to tell which (status unknown).
+	screenUnread bool
 	// branchHidden: a view-only client may not read the folder's branch
 	// (a home dir, as the overview's changes)
 	branchHidden bool
@@ -1272,6 +1275,11 @@ func (a *agentAPI) jobLives(snap Snapshot, list []job, branch bool) []jobLive {
 	return lives
 }
 
+// runs: the job's agent is known to run in its pane, whatever it does now.
+func (l jobLive) runs() bool {
+	return l.Status != "" && l.Status != "gone" && (l.Status != "unknown" || l.screenUnread)
+}
+
 // jobLiveIn is what j's agent does in snap, the tracker's last snapshot
 // (no backend read but the agent lookup, which is cached).
 func (a *agentAPI) jobLiveIn(snap Snapshot, j job) jobLive {
@@ -1323,7 +1331,7 @@ func (a *agentAPI) jobLiveRead(snap Snapshot, j job, branch bool) jobLive {
 			live.Status = "idle"
 		case live.Status == "blocked":
 			// Neither is known: no wait ends on it.
-			live.Status = "unknown"
+			live.Status, live.screenUnread = "unknown", true
 			return live
 		}
 	}

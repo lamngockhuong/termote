@@ -724,19 +724,25 @@ func TestMenuNowCorrectsTheCheck(t *testing.T) {
 func TestJobStatusReadsTheMenu(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		m := newMenuTest(t)
+		runs := false
 		status := func(ag AgentInfo) string {
 			snap := menuSnapshot("")
 			snap.Groups[0].Tabs[0].Panes[0].Agent = &ag
 			p, _ := findAgentPane(snap, "0")
 			j := job{Agent: &jobAgent{Key: p.key(), PaneID: "0", Kind: "claude", PID: labSession.PID, Start: labSession.ProcStart}}
 			time.Sleep(agentCacheTTL)
-			return m.a.jobLiveRead(snap, j, false).Status
+			live := m.a.jobLiveRead(snap, j, false)
+			runs = live.runs()
+			return live.Status
 		}
 		idle, menu := AgentInfo{Name: "claude", Status: "idle"}, AgentInfo{Name: "claude", Status: "blocked", screenMenu: true}
 		check := func(what string, ag AgentInfo, want string) {
 			t.Helper()
 			if got := status(ag); got != want {
 				t.Errorf("%s: %q, want %q", what, got, want)
+			}
+			if !runs {
+				t.Errorf("%s: the job's agent does not run", what)
 			}
 		}
 		check("menu closed since", menu, "idle")
@@ -747,6 +753,15 @@ func TestJobStatusReadsTheMenu(t *testing.T) {
 		check("no menu, screen not read", idle, "idle")
 		check("dialog of its own", AgentInfo{Name: "claude", Status: "blocked"}, "blocked")
 	})
+}
+
+// The agent of a job runs only when it was found in its pane.
+func TestJobLiveRuns(t *testing.T) {
+	for _, l := range []jobLive{{}, {Status: "gone"}, {Status: "unknown"}} {
+		if l.runs() {
+			t.Errorf("%+v runs", l)
+		}
+	}
 }
 
 // forgetUnless drops, of the keys with its prefix, any call under way too:

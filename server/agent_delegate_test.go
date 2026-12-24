@@ -616,6 +616,19 @@ func TestGrantRoutes(t *testing.T) {
 	if code, _ := dt.do("full", http.MethodGet, path, nil); code != http.StatusMethodNotAllowed {
 		t.Errorf("GET = %d", code)
 	}
+	// A menu whose screen cannot be read leaves the job's status unknown, but
+	// its agent runs: it still gets a grant.
+	setPaneStatus(dt.f, "idle")
+	dt.f.setScreen(fixtureScreen(t, "2.1.352-menu-above-box-draft"))
+	dt.snapshot()
+	dt.agent.m = captureErrWriter{dt.f}
+	if j, _ := dt.agent.jobs.job(dt.job); dt.agent.viewJob(j).Live.Status != "unknown" {
+		t.Errorf("live %+v, want unknown", dt.agent.viewJob(j).Live)
+	}
+	if code, out := dt.do("full", http.MethodPost, path, body); code != http.StatusCreated {
+		t.Errorf("screen not read = %d %v", code, out)
+	}
+	dt.agent.m = dt.f
 	// A job whose agent is gone gets no grant.
 	dt.f.mu.Lock()
 	dt.f.session.PID = 7

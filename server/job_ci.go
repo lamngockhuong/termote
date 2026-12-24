@@ -625,7 +625,7 @@ func (p *ciPoller) target(ctx context.Context, j job) (ciTarget, error) {
 			return ciTarget{}, errCIWait
 		}
 		live := p.a.jobLiveIn(snap, j)
-		if live.Dir == "" || live.Status == "gone" || live.Status == "unknown" {
+		if live.Dir == "" || !live.runs() {
 			return ciTarget{}, errCIWait
 		}
 		dir = live.Dir
