@@ -40,7 +40,8 @@ Trong lúc chờ, gate báo lý do ra `stderr`, kèm thời gian đã chờ và 
 chương trình (`go build`), không bao giờ nêu tham số.
 
 Nếu máy bận nhưng chưa quá tải, lệnh vẫn được chạy với mức ưu tiên thấp. Khi ổ đĩa sắp đầy (còn dưới 10 GB, hoặc
-dưới một phần mười với ổ nhỏ) gate sẽ cảnh báo; còn dưới 2 GB thì không lệnh nào được chạy.
+dưới một phần mười với ổ nhỏ) gate sẽ cảnh báo. Còn dưới 2 GB, hoặc dưới 2% dung lượng ổ nếu mức này nhỏ hơn,
+thì không lệnh nào được chạy.
 
 ## Tùy chọn
 
@@ -56,6 +57,10 @@ dưới một phần mười với ổ nhỏ) gate sẽ cảnh báo; còn dướ
 
 Mọi thứ sau `--` đều thuộc về lệnh, kể cả khi lệnh có cờ `--label` riêng.
 
+Gate mất một giây để đo tải của máy, và một giây đó cũng tính vào thời gian chờ. Nếu đặt thời gian chờ tối đa chỉ
+khoảng một giây trở xuống, lệnh sẽ không bao giờ được chạy, kể cả khi máy rảnh, trừ khi bạn thêm `--run-anyway`.
+Muốn không chờ chút nào thì dùng `0`.
+
 ## Mã thoát
 
 | Mã             | Ý nghĩa                                                          |
@@ -65,8 +70,9 @@ Mọi thứ sau `--` đều thuộc về lệnh, kể cả khi lệnh có cờ `
 | 126, 127       | Không khởi động được lệnh, hoặc không tìm thấy lệnh              |
 | 130            | Bạn bấm Ctrl-C trong lúc chờ                                     |
 
-Nếu gate bị buộc dừng, mọi tiến trình của lệnh cũng kết thúc theo và suất được trả lại. Server mà lệnh chủ ý để
-chạy nền thì vẫn chạy tiếp.
+Nếu gate bị buộc dừng khi lệnh còn chạy, mọi tiến trình do lệnh tạo ra cũng kết thúc theo, kể cả tiến trình chạy
+nền, và suất được trả lại. Còn khi chính lệnh kết thúc hoặc bị buộc dừng, những gì nó để lại chạy nền, chẳng hạn
+một server, vẫn chạy tiếp.
 
 ## Cài đặt
 
@@ -80,12 +86,14 @@ termote gate config set memoryHold 80 --project
 
 Cài đặt của bạn nằm trong `gate.json` ở thư mục cấu hình của Termote. Thêm `--project` thì cài đặt được ghi vào
 `.termote/gate.json` của repository, áp dụng cho mọi người cùng làm dự án. Dự án chỉ có thể đặt mức thận trọng hơn
-cài đặt của bạn, và không đặt được `slots` hay `runAnyway`. Trừ `slots`, cài đặt nào cũng có biến môi trường
+cài đặt của bạn, kể cả mức dung lượng trống, và không đặt được `slots` hay `runAnyway`. Trừ `slots`, cài đặt nào cũng có biến môi trường
 riêng, chẳng hạn `TERMOTE_GATE_MAX_WAIT=20m`, và phần lớn có tùy chọn trên dòng lệnh; tùy chọn được ưu tiên hơn.
 
 ## Nên biết
 
 - Gate nằm trong một gate khác sẽ không chờ thêm lần nữa, nên script cũng dùng được gate.
+- Ctrl-C đến được lệnh. Muốn dừng lệnh từ một terminal khác, hãy gửi SIGTERM cho gate (`kill <pid>`): khi gate
+  đang chạy ở tiền cảnh của một terminal, `kill -INT` gửi cho gate không đến được lệnh.
 - WSL, Windows và container đếm lệnh riêng.
 - Trong sandbox không ghi được vào thư mục trạng thái của Termote, như sandbox mặc định của Codex, gate cảnh báo
   một lần: không giới hạn được số lệnh cùng chạy, nhưng vẫn chờ khi máy quá tải.

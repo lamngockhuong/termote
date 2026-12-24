@@ -603,6 +603,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/cli_gate.go`                              | `termote gate -- <cmd>` and `termote gate config`                   |
 | `server/gate_run.go`                              | One gated command: waits, run, pauses, signals, stderr              |
 | `server/gate_pressure.go`                         | How loaded the machine is, and the verdict (`judgeGate`)            |
+| `server/gate_look.go`                             | Time limits for looks at the machine that may hang                  |
 | `server/gate_slots.go`                            | Slots as file locks; `gate_entry.go`: the queue's records           |
 | `server/gate_config.go`                           | The gate's settings: flags, variables, user, project                |
 | `server/gate_guard_unix.go`                       | Ends a killed gate's command (`gate_guard_windows.go`: a job)       |

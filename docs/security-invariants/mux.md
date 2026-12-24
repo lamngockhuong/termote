@@ -1203,19 +1203,27 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     wait only starts the command sooner. It is opened through `os.Root` under the nearest `.git`, never
     through a link, at most 64 KB, and only when it, its folder, the repository and the `.git` belong
     to the user (in a container also when the workspace mount does). `.termote` is
-    looked at before anything in it, and its `volumes` are first asked for through the `os.Root`: a link to
+    looked at before anything in it. A floor in its `volumes` only raises the one in effect
+    (`gateFloors`, `AtLeast`), and its `volumes` are first asked for through the `os.Root`: a link to
     a network share is refused without being visited. They must lie in the project on a local disk. Messages
     print the values Termote parsed; the one text of the repository's own they can hold is the name of an
     existing folder in `gate config`, without hidden characters
   - The state directory is `<state dir>/gate`, 0700, its files 0600. A slot is taken while its file is
     locked, and only then; no PID is trusted for it, and none read from a file is ever signalled
+  - A look at a filesystem that hangs ends the wait for it, not the gate's (`gateLooks`): it counts as not
+    measured, and one goroutine at most is left behind for each thing looked at
   - The guard and the Job Object signal or suspend only processes under the command, found in the
     system's own process list by parentage, and continue only the ones they stopped (PID and start
-    time). A command that ended by itself has nothing killed: a daemon it left goes on, also when the command
+    time). When the list cannot be read they are kept and tried again; only once the command has ended and a
+    second has passed are they continued by PID alone, or they would stay stopped for good. A guard killed before it told the command's PID leaves an orphan
+    that the gate finds by its parent (itself on Linux; `launchd` on macOS, in the gate's own process group) and a
+    start no earlier than the guard's (`orphansSince`), and ends. A pause that does not stop every process is
+    undone and told as failed. A command that ended by itself has nothing killed: a daemon it left goes on, also when the command
     was killed during a pause
   - Lock and pipe descriptors are close-on-exec before the command starts: it can neither hold a slot
     nor give the guard orders
   - `TERMOTE_GATE_ENTRY` only makes an inner gate skip the wait when it names a live record that runs a
-    command, or a process above this one; anything else is ignored
+    command, or a process above this one; anything else is ignored. The process is named only when no record
+    could be made or saved
   - The settings are written under a lock, to a new file renamed into place, and a file that cannot be
     read is never written over

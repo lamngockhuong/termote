@@ -40,7 +40,8 @@ While it waits, the gate says why on stderr, how long it has waited and which co
 them by program only (`go build`), never with their arguments.
 
 A machine that is busy but not overloaded lets the command start at a low priority. When a disk is almost full
-(under 10 GB, or a tenth of a small disk) the gate warns; under 2 GB nothing starts.
+(under 10 GB, or a tenth of a small disk) the gate warns; under 2 GB, or 2% of the disk where that is less,
+nothing starts.
 
 ## Options
 
@@ -56,6 +57,9 @@ A machine that is busy but not overloaded lets the command start at a low priori
 
 Everything after `--` belongs to the command, its own `--label` too.
 
+Measuring the machine takes a second and counts as waiting. With a longest wait of about a second or less the
+command never starts, even on an idle machine, unless you add `--run-anyway`; to not wait at all, use `0`.
+
 ## Exit Status
 
 | Status        | Meaning                                                                     |
@@ -65,8 +69,9 @@ Everything after `--` belongs to the command, its own `--label` too.
 | 126, 127      | It could not be started, or was not found                                   |
 | 130           | You pressed Ctrl-C while it waited                                          |
 
-If the gate is killed, every process of the command ends with it and the slot is free again. A server the
-command left in the background on purpose keeps running.
+If the gate is killed while the command runs, every process the command started ends with it, those in the
+background too, and the slot is free again. When the command itself ends, or is killed, what it left in the
+background, such as a server, keeps running.
 
 ## Settings
 
@@ -79,13 +84,15 @@ termote gate config set memoryHold 80 --project
 ```
 
 Your settings are in `gate.json` in Termote's config folder. With `--project` they go into `.termote/gate.json`
-of the repository, for everybody who works on it. A project can only be more careful than your own settings, and
-never sets `slots` or `runAnyway`. Each setting but `slots` also has a variable, such as
+of the repository, for everybody who works on it. A project can only be more careful than your own settings, free
+space included, and never sets `slots` or `runAnyway`. Each setting but `slots` also has a variable, such as
 `TERMOTE_GATE_MAX_WAIT=20m`, and most have an option; the option wins.
 
 ## Good to Know
 
 - A gate inside another gate does not wait again, so a script may use it too.
+- Ctrl-C reaches the command. To end it from another terminal, send SIGTERM to the gate (`kill <pid>`):
+  `kill -INT` on a gate that runs in the foreground of a terminal does not reach the command.
 - WSL, Windows and a container count their commands separately.
 - In a sandbox that cannot write to Termote's state folder, such as Codex's default one, the gate warns once: it
   cannot limit how many commands run, but still waits while the machine is overloaded.
