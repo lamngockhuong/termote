@@ -601,6 +601,13 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/cli_agents_finish.go`                     | `agents job finish`: checks it can make, the one request            |
 | `server/cli_skills.go`                            | `skills install/uninstall/status`: the embedded skill               |
 | `server/cli_debug.go`                             | `debug profile`: the server's Go profile over the local socket      |
+| `server/cli_gate.go`                              | `termote gate -- <cmd>` and `termote gate config`                   |
+| `server/gate_run.go`                              | One gated command: waits, run, pauses, signals, stderr              |
+| `server/gate_pressure.go`                         | How loaded the machine is, and the verdict (`judgeGate`)            |
+| `server/gate_look.go`                             | Time limits for looks at the machine that may hang                  |
+| `server/gate_slots.go`                            | Slots as file locks; `gate_entry.go`: the queue's records           |
+| `server/gate_config.go`                           | The gate's settings: flags, variables, user, project                |
+| `server/gate_guard_unix.go`                       | Ends a killed gate's command (`gate_guard_windows.go`: a job)       |
 | `server/debug_profile.go`                         | `/api/mux/debug/profile`: pprof, local socket only                  |
 | `server/client_debug.go`                          | `/api/mux/debug/ui`: a device's UI debug entries, client-debug.log  |
 | `server/skills/orchestrator/SKILL.md`             | Orchestrator skill, copied to the termote-plugins marketplace       |

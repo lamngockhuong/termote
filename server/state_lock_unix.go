@@ -25,8 +25,14 @@ func openStateLock(path string) (*os.File, error) {
 	return f, nil
 }
 
-func tryLockFile(f *os.File) (bool, error) {
-	err := unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB)
+func tryLockFile(f *os.File) (bool, error) { return tryFlock(f, unix.LOCK_EX) }
+
+// trySharedLock is refused only while another process holds the exclusive
+// lock.
+func trySharedLock(f *os.File) (bool, error) { return tryFlock(f, unix.LOCK_SH) }
+
+func tryFlock(f *os.File, how int) (bool, error) {
+	err := unix.Flock(int(f.Fd()), how|unix.LOCK_NB)
 	if errors.Is(err, unix.EWOULDBLOCK) {
 		return false, nil
 	}

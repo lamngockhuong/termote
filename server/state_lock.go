@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"log"
+	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -50,4 +51,48 @@ func lockStateFile(path string, wait time.Duration) (func(), error) {
 		}
 		time.Sleep(stateLockRetry)
 	}
+}
+
+// errLockUnsupported means the file system cannot lock.
+var errLockUnsupported = errors.New("this file system cannot lock files")
+
+// tryStateLock takes the exclusive lock of path as lockStateFile does, but
+// once and saying which of the three it met: errStateLockTimeout when another
+// process holds it, errLockUnsupported when the file system cannot lock, or
+// the error of opening it. Closing the file releases the lock, once every
+// process that shares the open file has closed it.
+func tryStateLock(path string) (*os.File, error) {
+	f, err := openStateLock(path)
+	if err != nil {
+		return nil, err
+	}
+	locked, err := tryLockFile(f)
+	switch {
+	case lockUnsupported(err):
+		err = errLockUnsupported
+	case err == nil && !locked:
+		err = errStateLockTimeout
+	}
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	return f, nil
+}
+
+// stateLockHeld reports whether a process holds path's lock. It writes
+// nothing, so it also works where the state dir is read-only, and two probes
+// never meet: each asks for a shared lock.
+func stateLockHeld(path string) bool {
+	fi, err := os.Lstat(path)
+	if err != nil || !fi.Mode().IsRegular() {
+		return false
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	free, err := trySharedLock(f)
+	return err == nil && !free
 }

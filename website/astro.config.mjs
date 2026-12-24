@@ -222,6 +222,11 @@ export default defineConfig({
             { label: "Editing Files", link: "/usage/file-editing/", translations: { vi: "Sửa file" } },
             { label: "File Previews", link: "/usage/file-previews/", translations: { vi: "Xem trước file" } },
             { label: "Changes", link: "/usage/changes/", translations: { vi: "Thay đổi" } },
+            {
+              label: "Command Gate",
+              link: "/usage/command-gate/",
+              translations: { vi: "Xếp hàng lệnh nặng" },
+            },
             { label: "Gestures", link: "/usage/gestures/", translations: { vi: "Cử chỉ" } },
             { label: "Herdr Plugin", link: "/usage/herdr-plugin/", translations: { vi: "Plugin Herdr" } },
             { label: "Keyboard", link: "/usage/keyboard/", translations: { vi: "Bàn phím" } },

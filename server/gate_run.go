@@ -1,0 +1,645 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+)
+
+// gateRun is one `termote gate -- <cmd>`: it waits for the machine and for a
+// slot, runs the command as if it had been typed, and ends with its status.
+// Everything it says goes to stderr, so the command's output stays its own.
+type gateRun struct {
+	c     *cli
+	set   gateResolved
+	path  string
+	argv  []string
+	label string
+	dir   string
+
+	sampler gateSampler
+	volumes func(context.Context) []gateVolume
+	start   func(gateSpec) (gateChild, error)
+	writer  func(context.Context) string
+
+	loadWaits  []time.Duration // how long to wait for the machine, the last repeated
+	slotPoll   time.Duration
+	slotSay    time.Duration // how often a wait for a slot is told again
+	fresh      time.Duration // how old a measurement may be when the command starts
+	pauseEvery time.Duration
+	pauseCheck time.Duration
+
+	signals *gateInterrupts
+	ticket  *gateTicket // nil when slots cannot be used
+	marker  string      // TERMOTE_GATE_ENTRY of the command
+
+	began      time.Time
+	read       gateReading
+	judged     gateResult
+	readAt     time.Time
+	loadWaited bool
+	warned     bool // the disk is almost full, said once
+}
+
+// How often a waiting gate asks for a slot, and a running one looks whether to
+// pause its command. Variables for tests.
+var (
+	gateSlotPoll   = time.Second
+	gatePauseEvery = 30 * time.Second
+	gatePauseCheck = 5 * time.Second
+)
+
+func (c *cli) newGateRun(set gateResolved, path string, argv []string, label, dir string) *gateRun {
+	return &gateRun{c: c, set: set, path: path, argv: argv, label: label, dir: dir,
+		sampler: newGateSampler(),
+		volumes: func(ctx context.Context) []gateVolume {
+			return gateVolumes(ctx, dir, c.home, os.TempDir(), set.cfg.Volumes)
+		},
+		start: startGateChild, writer: gateTopWriter,
+		loadWaits: []time.Duration{15 * time.Second, 30 * time.Second, time.Minute},
+		slotPoll:  gateSlotPoll, slotSay: time.Minute, fresh: 5 * time.Second,
+		pauseEvery: gatePauseEvery, pauseCheck: gatePauseCheck,
+		signals: newGateInterrupts()}
+}
+
+func (c *cli) gatef(format string, a ...any) {
+	fmt.Fprintf(c.errOut, "[gate] "+format+"\n", a...)
+}
+
+// errGateInterrupted ends a wait a signal cut short.
+var errGateInterrupted = errors.New("interrupted")
+
+// run waits, runs the command and returns its status.
+func (g *gateRun) run() (int, error) {
+	g.began = time.Now()
+	stop := g.signals.listen()
+	defer stop()
+	over, err := g.admit()
+	if g.ticket != nil {
+		defer func() { g.ticket.close() }()
+	}
+	if errors.Is(err, errGateInterrupted) {
+		return g.interrupted(), nil
+	}
+	if err != nil {
+		return gateExitNotRun, err
+	}
+	return g.command(over)
+}
+
+func (g *gateRun) notRun(why string) error {
+	return &exitError{code: gateExitNotRun, msg: fmt.Sprintf("The command did not run: %s (waited %s).", why, gateWait(g.began))}
+}
+
+func (g *gateRun) interrupted() int {
+	n, _ := g.signals.first().(syscall.Signal)
+	g.c.gatef("Interrupted while waiting; the command did not run.")
+	return gateExitSignalBase + int(n)
+}
+
+// admit returns once the command may start. over says it starts past the
+// limit, as --run-anyway asked.
+func (g *gateRun) admit() (over bool, err error) {
+	if err := g.checkSpace(gateReading{}); err != nil {
+		return false, err
+	}
+	if err := g.register(); err == errGateAnyway {
+		g.c.gatef("Running anyway after %s: another termote gate holds the queue.", gateWait(g.began))
+		return true, nil
+	} else if err != nil {
+		return false, err
+	}
+	deadline := g.began.Add(g.set.cfg.MaxWait)
+	timedOut := func(why string) (bool, error) {
+		if g.set.cfg.RunAnyway {
+			g.c.gatef("Running anyway after %s: %s.", gateWait(g.began), why)
+			g.record(gateOver, "")
+			if g.ticket != nil {
+				g.ticket.giveBack()
+			}
+			return true, nil
+		}
+		return false, g.notRun(why)
+	}
+	if g.set.cfg.MaxWait == 0 {
+		// Asked not to wait: only a free slot counts.
+		if ok, err := g.takeSlot(); err != nil || ok {
+			return false, err
+		}
+		return timedOut(g.slotReason())
+	}
+	for try := 0; ; try++ {
+		if err := g.measure(); err != nil {
+			return false, err
+		}
+		if stuck := g.blockers(); len(stuck) > 0 {
+			g.loadWaited = true
+			why := g.loadReason(stuck)
+			if g.ticket != nil {
+				g.ticket.giveBack()
+			}
+			g.record(gateWaitLoad, stuck[0].Kind)
+			left := time.Until(deadline)
+			if left <= 0 {
+				return timedOut(why)
+			}
+			wait := min(g.loadWaits[min(try, len(g.loadWaits)-1)], left)
+			g.c.gatef("Waiting for %s: %s; looking again in %s.", gateAutoLabel(g.argv), why, gateSeconds(wait))
+			if !g.signals.sleep(wait) {
+				return false, errGateInterrupted
+			}
+			continue
+		}
+		said, saidAt := "", time.Time{}
+		for {
+			ok, err := g.takeSlot()
+			if err != nil {
+				return false, err
+			}
+			if ok {
+				break
+			}
+			why := g.slotReason()
+			if time.Now().After(deadline) {
+				return timedOut(why)
+			}
+			if why != said || time.Since(saidAt) >= g.slotSay {
+				g.c.gatef("Waiting for %s: %s (%s so far).", gateAutoLabel(g.argv), why, gateWait(g.began))
+				said, saidAt = why, time.Now()
+			}
+			if !g.signals.sleep(g.slotPoll) {
+				return false, errGateInterrupted
+			}
+		}
+		if time.Since(g.readAt) <= g.fresh {
+			return false, nil
+		}
+		// The numbers are from before the wait: look again, holding the slot.
+		if err := g.measure(); err != nil {
+			return false, err
+		}
+		if len(g.blockers()) == 0 {
+			return false, nil
+		}
+	}
+}
+
+// errGateAnyway ends the wait for the queue itself: run without a record.
+var errGateAnyway = errors.New("run anyway")
+
+// register makes this gate's record. A state directory that cannot be written
+// or locked (an agent's sandbox, some network disks) leaves the number of
+// commands unlimited, said once.
+func (g *gateRun) register() error {
+	dir, err := g.c.makeGateDir()
+	for err == nil {
+		now := time.Now()
+		g.ticket, err = dir.newTicket(gateEntry{
+			Version: gateEntryVersion, ID: newGateID(), Name: gateAutoLabel(g.argv), Label: g.label,
+			Worktree: gateWorktree(g.dir), Agent: gateAgent(g.c.getenv), State: gateWaitLoad, PID: os.Getpid(), Created: now,
+		}, &g.signals.critical)
+		if !errors.Is(err, errGateBusy) {
+			break
+		}
+		if late := now.After(g.began.Add(g.set.cfg.MaxWait)); late && g.set.cfg.RunAnyway {
+			g.marker = gateDirectMark + strconv.Itoa(os.Getpid())
+			return errGateAnyway
+		} else if late {
+			return &exitError{code: gateExitNotRun, msg: "The command did not run: another termote gate holds the queue."}
+		}
+		if err = nil; !g.signals.sleep(g.slotPoll) {
+			return errGateInterrupted
+		}
+	}
+	if err != nil {
+		g.unlimited(err)
+		return nil
+	}
+	g.marker = g.ticket.entry.ID
+	go func(t *gateTicket) {
+		for range time.Tick(gateBeat) {
+			t.beat(time.Now())
+		}
+	}(g.ticket)
+	return nil
+}
+
+// gateDirectMark starts the marker of a command run without a record; the
+// gate's PID follows.
+const gateDirectMark = "pid-"
+
+func (g *gateRun) unlimited(err error) {
+	var path *os.PathError
+	if errors.As(err, &path) {
+		err = path.Err
+	}
+	g.c.gatef("Cannot use %s (%v): the number of commands running at once is not limited.", g.c.gateDir(), err)
+	if g.ticket != nil {
+		g.ticket.close()
+		g.ticket = nil
+	}
+	g.marker = gateDirectMark + strconv.Itoa(os.Getpid())
+}
+
+// record notes the state for the other gates and for display.
+func (g *gateRun) record(state, reason string) {
+	if g.ticket == nil {
+		return
+	}
+	g.ticket.update(func(e *gateEntry) {
+		e.State, e.Reason = state, reason
+		if e.hasCommand() && e.Started.IsZero() {
+			e.Started = time.Now()
+		}
+	})
+}
+
+// takeSlot tries once for a slot. Without a gate directory there is none to
+// wait for. The limit is read again each time: every waiting gate follows the
+// same number.
+func (g *gateRun) takeSlot() (bool, error) {
+	if g.signals.first() != nil {
+		return false, errGateInterrupted
+	}
+	if g.ticket == nil {
+		return true, nil
+	}
+	g.set.cfg.Slots = g.c.gateSlots(g.set.cfg.Slots)
+	ok, err := g.ticket.take(g.set.cfg.Slots)
+	if err != nil && !errors.Is(err, errGateBusy) {
+		g.unlimited(err)
+		return true, nil
+	}
+	return ok, nil
+}
+
+// gateSlots is the user's limit now, or last when the file cannot be read.
+func (c *cli) gateSlots(last int) int {
+	s, _ := gateSettingNamed("slots")
+	user, err := c.readUserGate()
+	if err != nil {
+		return last
+	}
+	if _, ok := user[s.name]; !ok {
+		v, _ := s.parse(s.def)
+		return v.(int)
+	}
+	if v, err := user.value(s); err == nil {
+		return v.(int)
+	}
+	return last
+}
+
+// measure looks at the machine and at the free space.
+func (g *gateRun) measure() error {
+	r, err := g.sampler.read(g.signals.ctx)
+	if err != nil {
+		return errGateInterrupted
+	}
+	g.read, g.readAt = r, time.Now()
+	return g.checkSpace(r)
+}
+
+// checkSpace judges r with the volumes as they are now: under the hard floor
+// nothing starts, and waiting would not help; above it a full disk is said once.
+func (g *gateRun) checkSpace(r gateReading) error {
+	g.judged = judgeGate(r, g.volumes(g.signals.ctx), g.set.cfg)
+	if full := g.judged.space(true); len(full) > 0 {
+		return &exitError{code: gateExitNotRun, msg: fmt.Sprintf("The command did not run: %s. Free some space first.", gateReasonText(full[0]))}
+	}
+	if low := g.judged.space(false); len(low) > 0 && !g.warned {
+		g.warned = true
+		g.c.gatef("Warning: %s.", gateReasonText(low[0]))
+	}
+	return nil
+}
+
+func (g *gateRun) blockers() []gateReason {
+	return g.judged.blockers(g.ticket != nil && len(g.ticket.others()) > 0)
+}
+
+// lowPriority: auto lowers a command that starts on a loaded machine.
+func (g *gateRun) lowPriority() bool {
+	switch g.set.cfg.LowPriority {
+	case "on":
+		return true
+	case "off":
+		return false
+	}
+	return g.loadWaited || slices.ContainsFunc(g.judged.Reasons, func(r gateReason) bool { return r.Kind != loadSpace })
+}
+
+// command runs the command and waits for it.
+func (g *gateRun) command(over bool) (int, error) {
+	if g.signals.first() != nil {
+		return g.interrupted(), nil
+	}
+	if !over {
+		g.record(gateRunning, "")
+	}
+	if g.ticket != nil && !g.ticket.saved() {
+		// A gate inside the command would not see it run, and wait for the
+		// slot of its own parent: it looks for this process instead.
+		g.marker = gateDirectMark + strconv.Itoa(os.Getpid())
+	}
+	spec := gateSpec{exe: gateSelf(g.c.exe), path: g.path, argv: g.argv, vars: withGateEntry(os.Environ(), g.marker), low: g.lowPriority()}
+	if g.ticket != nil {
+		spec.locks = append(spec.locks, g.ticket.lock)
+		if g.ticket.slot != nil {
+			spec.locks = append(spec.locks, g.ticket.slot)
+		}
+	}
+	// Last, as measuring, the slot and the record may each have taken long.
+	if c := g.set.cfg; !over && !c.RunAnyway && c.MaxWait > 0 && time.Since(g.began) > c.MaxWait {
+		return gateExitNotRun, g.notRun(fmt.Sprintf("the longest wait, %s, was over before it could start", formatGateValue(c.MaxWait)))
+	}
+	child, err := g.start(spec)
+	if err != nil {
+		return gateStartError(g.argv[0], err)
+	}
+	g.signals.attach(child)
+	if g.set.cfg.PauseOnHold {
+		ctx, stop := context.WithCancel(context.Background())
+		ended := make(chan struct{})
+		go func() { defer close(ended); g.pauseLoop(ctx, child) }()
+		defer func() { stop(); <-ended }()
+	}
+	end := <-child.done()
+	if end.err != nil {
+		g.c.gatef("%v.", end.err)
+	}
+	return end.code, nil
+}
+
+// gateStartError tells why a program that was found did not start.
+func gateStartError(name string, err error) (int, error) {
+	code := gateExitCannotRun
+	var guard errGateGuard
+	switch {
+	case errors.As(err, &guard):
+		return code, &exitError{code: code, msg: "The command did not run: " + guard.Error() + "."}
+	case errors.Is(err, os.ErrNotExist):
+		code = gateExitNotFound // gone since, or its #! names a missing program
+	case errors.Is(err, syscall.ENOEXEC):
+		err = errors.New("not a program this system runs (a script needs a #! line)")
+	}
+	return code, &exitError{code: code, msg: fmt.Sprintf("%s did not start: %v", plainText(name), err)}
+}
+
+// pauseLoop stops the command while the machine is overloaded by more than CPU,
+// twice in a row, and lets it go on when that is over or after the longest
+// pause; then not again for as long. One command at a time over the whole
+// machine is paused, or two would take turns stopping for each other.
+func (g *gateRun) pauseLoop(ctx context.Context, child gateChild) {
+	if g.ticket == nil {
+		g.c.gatef("The command will not be paused: that needs %s.", g.c.gateDir())
+		return
+	}
+	stuck := func() []gateReason {
+		r, err := g.sampler.read(ctx)
+		if err != nil {
+			return nil
+		}
+		return judgeGate(r, g.volumes(ctx), g.set.cfg).blockers(true)
+	}
+	wait := func(d time.Duration) bool {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(d):
+			return true
+		}
+	}
+	held, notBefore := 0, time.Time{}
+	for wait(g.pauseEvery) {
+		why := stuck()
+		if len(why) == 0 || time.Now().Before(notBefore) {
+			held = 0
+			continue
+		}
+		if held++; held < 2 {
+			continue
+		}
+		lock, err := tryStateLock(filepath.Join(string(g.ticket.dir), "pause.lock"))
+		if err != nil {
+			continue
+		}
+		select { // of a signal from before this pause
+		case <-g.signals.woken:
+		default:
+		}
+		if err := child.pause(); err != nil {
+			closeGateLock(lock)
+			g.c.gatef("The command could not be paused: %v.", err)
+			held, notBefore = 0, time.Now().Add(g.set.cfg.MaxPause)
+			continue
+		}
+		before := g.ticket.state()
+		g.record(gatePaused, why[0].Kind)
+		g.c.gatef("Paused the command: %s; for at most %s.", gateReasonText(why[0]), formatGateValue(g.set.cfg.MaxPause))
+		since := time.Now()
+		for {
+			select {
+			case <-ctx.Done():
+			case <-g.signals.woken:
+			case <-time.After(min(g.pauseCheck, max(time.Until(since.Add(g.set.cfg.MaxPause)), 0))):
+				if time.Since(since) < g.set.cfg.MaxPause && len(stuck()) > 0 {
+					continue
+				}
+			}
+			break
+		}
+		child.resume()
+		closeGateLock(lock)
+		g.record(before, "")
+		held, notBefore = 0, time.Now().Add(g.set.cfg.MaxPause)
+		if ctx.Err() == nil {
+			g.c.gatef("The command goes on after %s.", gateWait(since))
+		}
+	}
+}
+
+func (t *gateTicket) state() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.entry.State
+}
+
+// gateInterrupts takes the signals of a gate. Before the command runs they end
+// the wait; afterwards they go to the command.
+type gateInterrupts struct {
+	ctx      context.Context
+	cancel   context.CancelFunc
+	terminal func(os.Signal) bool
+	// critical is held with admit.lock: a stop waits for it.
+	critical sync.Mutex
+	woken    chan struct{} // a signal let a paused command go on
+
+	mu    sync.Mutex
+	got   os.Signal
+	child gateChild
+}
+
+func newGateInterrupts() *gateInterrupts {
+	s := &gateInterrupts{terminal: fromTerminal, woken: make(chan struct{}, 1)}
+	s.ctx, s.cancel = context.WithCancel(context.Background())
+	return s
+}
+
+// notIgnored leaves out the signals the caller ignores, as nohup does: they
+// stay ignored for the command too.
+func notIgnored(list []os.Signal) []os.Signal {
+	return slices.DeleteFunc(slices.Clone(list), signal.Ignored)
+}
+
+func (s *gateInterrupts) listen() (stop func()) {
+	ch := make(chan os.Signal, 16)
+	stops := gateStopSignals()
+	if sigs := notIgnored(append(gateSignals(), stops...)); len(sigs) > 0 {
+		signal.Notify(ch, sigs...)
+	}
+	go func() {
+		for sig := range ch {
+			if slices.Contains(stops, sig) {
+				s.critical.Lock()
+				stopSelf()
+				s.critical.Unlock()
+				continue
+			}
+			s.take(sig)
+		}
+	}()
+	return func() { signal.Stop(ch); close(ch) }
+}
+
+func (s *gateInterrupts) take(sig os.Signal) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.child == nil {
+		if s.got == nil {
+			s.got = sig
+		}
+		s.cancel()
+		return
+	}
+	s.forward(sig)
+}
+
+func (s *gateInterrupts) forward(sig os.Signal) {
+	if s.terminal(sig) {
+		// The command has it already, once it runs.
+		s.child.interrupted(sig)
+	} else {
+		s.child.signal(sig)
+	}
+	select {
+	case s.woken <- struct{}{}:
+	default:
+	}
+}
+
+// attach hands the signals to the running command. One that came while it was
+// starting may have come too early to reach it, so it is passed on.
+func (s *gateInterrupts) attach(c gateChild) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.child = c
+	if s.got != nil {
+		c.signal(s.got)
+	}
+}
+
+func (s *gateInterrupts) first() os.Signal {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.got
+}
+
+// sleep waits for d, false when a signal came.
+func (s *gateInterrupts) sleep(d time.Duration) bool {
+	select {
+	case <-s.ctx.Done():
+		return false
+	case <-time.After(d):
+		return true
+	}
+}
+
+// Text for stderr.
+
+func gateWait(since time.Time) string { return gateSeconds(time.Since(since)) }
+
+func gateSeconds(d time.Duration) string {
+	return formatGateValue(max(d, 0).Round(time.Second))
+}
+
+func gateReasonText(r gateReason) string {
+	switch r.Kind {
+	case loadCPU:
+		return fmt.Sprintf("the CPU is %.0f%% busy", r.Value)
+	case loadMemory:
+		return fmt.Sprintf("%.0f%% of the memory is used", r.Value)
+	case loadDisk:
+		return fmt.Sprintf("the disk is %.0f%% busy", r.Value)
+	case loadLatency:
+		return fmt.Sprintf("the disk takes %.0f ms for a request", r.Value)
+	case loadPSIMemory:
+		return fmt.Sprintf("programs stand still %.0f%% of the time for memory", r.Value)
+	case loadPSIIO:
+		return fmt.Sprintf("programs stand still %.0f%% of the time for the disk", r.Value)
+	case loadSpace:
+		where := map[string]string{"workdir": "the disk of this directory", "home": "the disk of your home directory", "temp": "the disk of the temporary directory"}[r.Subject]
+		if where == "" {
+			where = "a disk named in the settings"
+		}
+		return fmt.Sprintf("%s has only %s free (the limit is %s)", where, gateSize(r.Value), gateSize(r.Limit))
+	}
+	return "the machine is busy"
+}
+
+// loadReason describes what holds the command back; for a busy disk with the
+// program writing most.
+func (g *gateRun) loadReason(stuck []gateReason) string {
+	text := gateReasonText(stuck[0])
+	switch stuck[0].Kind {
+	case loadDisk, loadLatency, loadPSIIO:
+		if name := g.writer(g.signals.ctx); name != "" {
+			text += ", most of it written by " + name
+		}
+	}
+	return text
+}
+
+// gateToldName is a name fit to show to another command's caller: a program's,
+// not a sentence a repository made a file name of.
+var gateToldName = regexp.MustCompile(`^[\p{L}\p{N}._+-]{1,40}( [a-z]+)?$`)
+
+// slotReason names the commands holding the slots by the labels Termote made:
+// what their owners wrote could be a line meant for the agent reading this.
+func (g *gateRun) slotReason() string {
+	var names []string
+	if g.ticket != nil {
+		for _, e := range g.ticket.others() {
+			name := "a command"
+			if gateToldName.MatchString(e.Name) {
+				name = e.Name
+			}
+			names = append(names, name)
+		}
+	}
+	text := "every slot is in use"
+	if len(names) > 0 {
+		text += " (" + strings.Join(names, ", ") + ")"
+	}
+	return text
+}

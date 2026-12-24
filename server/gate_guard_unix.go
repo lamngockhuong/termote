@@ -1,0 +1,670 @@
+//go:build linux || darwin
+
+package main
+
+import (
+	"bufio"
+	"cmp"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"os/signal"
+	"runtime"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+// The guard is a second Termote process between the gate and the command. The
+// two share the slot's lock, so when the gate is killed the slot stays taken
+// until the guard has ended every process of the command: a signal sent on the
+// parent's death would reach the command alone and leave what it started
+// running beside the next one.
+//
+// The gate writes orders to one file of the guard, one a line, and reads what
+// happens from another; the locks follow. All of them close when the command
+// starts, so a daemon the command leaves behind holds no slot. They have high
+// numbers, named in the guard's arguments: the low ones may be files the caller
+// opened for the command, such as the pipe of make's job server.
+
+const guardFirstFile = 64
+
+// inheritFiles copies files to free high numbers that a new process inherits.
+func inheritFiles(files []*os.File) (numbers string, closeAll func(), err error) {
+	var fds []int
+	closeAll = func() {
+		for _, fd := range fds {
+			syscall.Close(fd)
+		}
+	}
+	var list []string
+	for _, f := range files {
+		fd, err := unix.FcntlInt(f.Fd(), unix.F_DUPFD, guardFirstFile)
+		if err != nil {
+			closeAll()
+			return "", nil, err
+		}
+		fds, list = append(fds, fd), append(list, strconv.Itoa(fd))
+	}
+	return strings.Join(list, ","), closeAll, nil
+}
+
+// inheritedFiles reads what inheritFiles gave, at least two; the command gets
+// none of them.
+func inheritedFiles(numbers string) (files []uintptr, ok bool) {
+	for _, n := range strings.Split(numbers, ",") {
+		fd, err := strconv.Atoi(n)
+		if err != nil || fd < guardFirstFile {
+			return nil, false
+		}
+		syscall.CloseOnExec(fd)
+		files = append(files, uintptr(fd))
+	}
+	return files, len(files) >= 2
+}
+
+// guardedChild is the gate's side.
+type guardedChild struct {
+	mu     sync.Mutex
+	orders *os.File  // nil once the guard has ended
+	paused chan bool // answers an order to pause: whether it stopped
+	ended  chan gateExit
+}
+
+// startGateChild starts the guard and, through it, the command. It returns
+// once the command runs or has failed to start.
+func startGateChild(s gateSpec) (gateChild, error) {
+	ordersOut, ordersIn, err := os.Pipe()
+	if err != nil {
+		return nil, err
+	}
+	eventsOut, eventsIn, err := os.Pipe()
+	if err != nil {
+		ordersOut.Close()
+		ordersIn.Close()
+		return nil, err
+	}
+	priority := "normal"
+	if s.low {
+		priority = "low"
+	}
+	files, closeFiles, err := inheritFiles(append([]*os.File{ordersOut, eventsIn}, s.locks...))
+	if err != nil {
+		for _, f := range []*os.File{ordersOut, ordersIn, eventsOut, eventsIn} {
+			f.Close()
+		}
+		return nil, errGateGuard{err}
+	}
+	cmd := exec.Command(s.exe, append([]string{"gate", "guard", files, priority, "--", s.path}, s.argv...)...)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	cmd.Env = s.vars
+	err = cmd.Start()
+	closeFiles()
+	ordersOut.Close()
+	eventsIn.Close()
+	if err != nil {
+		ordersIn.Close()
+		eventsOut.Close()
+		return nil, errGateGuard{err}
+	}
+	g := &guardedChild{orders: ordersIn, paused: make(chan bool, 1), ended: make(chan gateExit, 1)}
+	started := make(chan error, 1)
+	go g.follow(cmd, eventsOut, started)
+	g.order("run")
+	if err := <-started; err != nil {
+		return nil, err
+	}
+	return g, nil
+}
+
+// follow reads the guard's events until it ends.
+func (g *guardedChild) follow(cmd *exec.Cmd, events *os.File, started chan<- error) {
+	defer events.Close()
+	var command gateProc // told before it may run
+	running := false
+	var failed error
+	var end *gateExit
+	for sc := bufio.NewScanner(events); sc.Scan(); {
+		word, rest, _ := strings.Cut(sc.Text(), " ")
+		n, _ := strconv.Atoi(rest)
+		switch word {
+		case "held":
+			_, _ = fmt.Sscan(rest, &command.pid, &command.start)
+		case "started":
+			running = true
+			started <- nil
+		case "unheld":
+			failed = errGateGuard{syscall.Errno(n)}
+		case "unknown":
+			failed = errGateGuard{errors.New("the system does not tell when it began")}
+		case "failed":
+			failed = syscall.Errno(n)
+		case "paused", "unpaused":
+			select {
+			case g.paused <- word == "paused":
+			default:
+			}
+		case "exit":
+			end = &gateExit{code: n}
+		}
+	}
+	_ = cmd.Wait()
+	g.mu.Lock()
+	g.orders.Close()
+	g.orders = nil
+	g.mu.Unlock()
+	switch {
+	case failed != nil:
+		started <- failed
+	case !running:
+		endTree(command) // it may just have begun
+		started <- errors.New("the process that starts it ended early")
+	case end != nil:
+		g.ended <- *end
+	default:
+		// Somebody killed the guard. The slot is still this gate's, and is
+		// not free before the command is gone.
+		endTree(command)
+		g.ended <- gateExit{code: gateExitSignalBase + int(syscall.SIGKILL), err: errors.New("the process guarding the command was killed, so the command was ended too")}
+	}
+}
+
+func (g *guardedChild) order(s string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.orders != nil {
+		_, _ = io.WriteString(g.orders, s+"\n")
+	}
+}
+
+func (g *guardedChild) signal(sig os.Signal)      { g.orderSignal("signal", sig) }
+func (g *guardedChild) interrupted(sig os.Signal) { g.orderSignal("interrupted", sig) }
+
+func (g *guardedChild) orderSignal(word string, sig os.Signal) {
+	if n, ok := sig.(syscall.Signal); ok {
+		g.order(word + " " + strconv.Itoa(int(n)))
+	}
+}
+
+// guardPauseWait bounds the wait for the guard's answer. A variable for tests.
+var guardPauseWait = 5 * time.Second
+
+func (g *guardedChild) pause() error {
+	select { // an answer that came too late for an earlier pause
+	case <-g.paused:
+	default:
+	}
+	g.order("pause")
+	select {
+	case stopped := <-g.paused:
+		if stopped {
+			return nil
+		}
+	case <-time.After(guardPauseWait):
+		g.order("resume")
+	}
+	return errors.New("the command did not stop")
+}
+
+func (g *guardedChild) resume()               { g.order("resume") }
+func (g *guardedChild) done() <-chan gateExit { return g.ended }
+
+// runGateGuard is `termote gate guard <files> <low|normal> -- <path> <argv>...`,
+// files being the numbers of the orders, the events and the locks.
+func runGateGuard(args []string) int {
+	if len(args) < 5 || args[2] != "--" {
+		return 2
+	}
+	files, ok := inheritedFiles(args[0])
+	if !ok {
+		return 2
+	}
+	// Taken, not ignored: an ignored signal would stay ignored in the
+	// command. One the caller ignores (nohup) stays so for the command.
+	taken := make(chan os.Signal, 1)
+	if sigs := notIgnored(append(gateSignals(), gateStopSignals()...)); len(sigs) > 0 {
+		signal.Notify(taken, sigs...)
+	}
+	becomeSubreaper()
+	return guardCommand(os.NewFile(files[0], "orders"), os.NewFile(files[1], "events"), args[1] == "low", args[3], args[4:])
+}
+
+const (
+	// guardRetry is how long the guard waits to try again to let a paused
+	// command go on, guardRetries how often once the command has ended.
+	guardRetry   = 50 * time.Millisecond
+	guardRetries = 20
+)
+
+// Variables for tests.
+var (
+	gateProcs   = listProcs
+	gateProcNow = lookProc
+	guardHold   = holdCommand
+)
+
+// heldCommand is a process that waits to become the command: this program,
+// started in the command's place. Killed at any point, the guard leaves either
+// one that ends by itself or a command the gate knows.
+type heldCommand struct {
+	pid    int
+	goOn   io.WriteCloser // one byte lets it run, closing alone ends it
+	failed *os.File       // why it could not run the command; empty if it does
+}
+
+func holdCommand(low bool, path string, argv []string) (heldCommand, error) {
+	wait, goOn, err := os.Pipe()
+	if err != nil {
+		return heldCommand{}, err
+	}
+	defer wait.Close()
+	failed, tell, err := os.Pipe()
+	if err != nil {
+		goOn.Close()
+		return heldCommand{}, err
+	}
+	defer tell.Close()
+	pid := 0
+	files, closeFiles, err := inheritFiles([]*os.File{wait, tell})
+	if err == nil {
+		path, argv = commandLine(low, path, argv)
+		pid, err = startAtPriority(low, os.Args[0], append([]string{os.Args[0], "gate", "held", files, "--", path}, argv...))
+		closeFiles()
+	}
+	if err != nil {
+		goOn.Close()
+		failed.Close()
+	}
+	return heldCommand{pid: pid, goOn: goOn, failed: failed}, err
+}
+
+// run lets the command run and tells once: 0 when it does, or has ended before
+// it could, else the error number.
+func (h heldCommand) run() <-chan int {
+	_, _ = h.goOn.Write([]byte{'\n'})
+	h.goOn.Close()
+	began := make(chan int, 1)
+	go func() {
+		b, _ := io.ReadAll(h.failed)
+		h.failed.Close()
+		errno, _ := strconv.Atoi(string(b))
+		began <- errno
+	}()
+	return began
+}
+
+// drop ends the held process, which has run nothing.
+func (h heldCommand) drop() {
+	h.goOn.Close()
+	h.failed.Close()
+	_, _ = syscall.Wait4(h.pid, nil, 0, nil)
+}
+
+// runGateHeld is `termote gate held <files> -- <path> <argv>...`, files being
+// the numbers of heldCommand's two. It becomes the command, with its own PID,
+// parent, group and standard files, once the guard says so.
+func runGateHeld(args []string) int {
+	if len(args) < 4 || args[1] != "--" {
+		return 2
+	}
+	files, ok := inheritedFiles(args[0])
+	if !ok {
+		return 2
+	}
+	if n, _ := os.NewFile(files[0], "go on").Read(make([]byte, 1)); n == 0 {
+		return 1 // the guard is gone
+	}
+	var errno syscall.Errno
+	errors.As(syscall.Exec(args[2], args[3:], os.Environ()), &errno)
+	_, _ = io.WriteString(os.NewFile(files[1], "failed"), strconv.Itoa(int(errno)))
+	return 1
+}
+
+// guardCommand starts the command once the gate says so and follows its orders
+// until the command ends, or the gate does.
+func guardCommand(in io.Reader, events io.Writer, low bool, path string, argv []string) int {
+	orders := make(chan string)
+	go func() {
+		for sc := bufio.NewScanner(in); sc.Scan(); {
+			orders <- sc.Text()
+		}
+		close(orders)
+	}()
+	if <-orders != "run" {
+		return 1 // the gate is already gone
+	}
+	held, err := guardHold(low, path, argv)
+	if err != nil {
+		var errno syscall.Errno
+		errors.As(err, &errno)
+		fmt.Fprintf(events, "unheld %d\n", int(errno))
+		return 0
+	}
+	// The gate knows the command before it runs, so it can end it should this
+	// process be killed. Not collected yet, the PID is still the command's.
+	command, _ := gateProcNow(held.pid)
+	for i := 0; i < guardRetries && command.start == 0; i++ {
+		time.Sleep(guardRetry)
+		command, _ = gateProcNow(held.pid)
+	}
+	if command.start == 0 {
+		held.drop()
+		fmt.Fprintln(events, "unknown")
+		return 0
+	}
+	if _, err := fmt.Fprintf(events, "held %d %d\n", command.pid, command.start); err != nil {
+		held.drop() // the gate is gone
+		return 1
+	}
+	began := held.run()
+	exited := make(chan int, 1)
+	go reapChildren(held.pid, exited)
+	var ended chan int // exited, once the gate was told that the command began
+	self := gateProc{pid: os.Getpid()}
+	// What a pause stopped is kept until it goes on, and asked for again while
+	// it cannot be looked up. lost is the signal to repeat.
+	var stopped []gateProc
+	var lost syscall.Signal
+	var retry <-chan time.Time
+	resume := func(again syscall.Signal) {
+		lost = cmp.Or(again, lost)
+		stopped, retry = continueProcs(stopped, lost), nil
+		if len(stopped) > 0 {
+			retry = time.After(guardRetry)
+		} else {
+			lost = 0
+		}
+	}
+	// A signal of the user's that could not be given yet, as the command could
+	// not be looked up, is not lost: it is tried again.
+	var unsent []syscall.Signal
+	send := func() {
+		for ; len(unsent) > 0; unsent = unsent[1:] {
+			if _, known := command.signal(unsent[0]); !known {
+				retry = cmp.Or(retry, time.After(guardRetry))
+				return
+			}
+		}
+	}
+	for {
+		select {
+		case errno := <-began:
+			if errno != 0 {
+				fmt.Fprintf(events, "failed %d\n", errno)
+				return 0
+			}
+			fmt.Fprintln(events, "started")
+			began, ended = nil, exited
+		case code := <-ended:
+			resume(0) // what a command killed during a pause leaves goes on
+			for i := 0; i < guardRetries && len(stopped) > 0; i++ {
+				time.Sleep(guardRetry)
+				resume(0)
+			}
+			fmt.Fprintf(events, "exit %d\n", code)
+			return 0
+		case <-retry:
+			resume(0)
+			send()
+		case o, ok := <-orders:
+			if !ok {
+				endTree(self)
+				return 1
+			}
+			word, rest, _ := strings.Cut(o, " ")
+			switch word {
+			case "pause":
+				// Looked at afresh, also when some of an earlier pause are
+				// still to go on: others may run since, or always did.
+				answer := "paused"
+				more, whole := freezeTree(self, false)
+				for _, p := range more {
+					if !slices.ContainsFunc(stopped, p.same) {
+						stopped = append(stopped, p)
+					}
+				}
+				retry = nil
+				if !whole {
+					answer = "unpaused"
+					resume(0)
+				}
+				fmt.Fprintln(events, answer)
+			case "resume":
+				resume(0)
+			case "interrupted":
+				n, _ := strconv.Atoi(rest)
+				resume(lostWhileStopped(syscall.Signal(n)))
+			case "signal":
+				resume(0)
+				if n, err := strconv.Atoi(rest); err == nil {
+					unsent = append(unsent, syscall.Signal(n))
+				}
+			}
+			send()
+		}
+	}
+}
+
+// reapChildren collects every child, on Linux the orphans handed to the guard
+// too, and reports the command's status.
+func reapChildren(pid int, ended chan<- int) {
+	for {
+		var ws syscall.WaitStatus
+		got, err := syscall.Wait4(-1, &ws, 0, nil)
+		switch {
+		case err == syscall.ECHILD:
+			time.Sleep(20 * time.Millisecond)
+		case err == nil && got == pid && ws.Signaled():
+			ended <- gateExitSignalBase + int(ws.Signal())
+		case err == nil && got == pid:
+			ended <- ws.ExitStatus()
+		}
+	}
+}
+
+// gateProc is one process: its state is 'T' when stopped, 'Z' when it only
+// waits to be collected. start tells two processes with one PID apart.
+type gateProc struct {
+	pid, ppid int
+	state     byte
+	start     uint64
+}
+
+func (p gateProc) same(q gateProc) bool { return p.pid == q.pid && p.start == q.start }
+
+// signal sends sig unless p has ended, its PID perhaps being another's by now.
+// known is false when that could not be found out: then nothing is sent, nor
+// when it was not known at the start which process p is.
+func (p gateProc) signal(sig syscall.Signal) (sent, known bool) {
+	now, known := gateProcNow(p.pid)
+	if !known || p.pid <= 0 || p.start == 0 || !now.same(p) {
+		return false, known
+	}
+	return syscall.Kill(p.pid, sig) == nil, true
+}
+
+// treeOf lists the processes under root, with root unless it is this process:
+// none when root has ended, or when it was started is not known.
+func treeOf(procs []gateProc, root gateProc) []gateProc {
+	children := map[int][]gateProc{}
+	var out []gateProc
+	for _, p := range procs {
+		if root.start != 0 && p.same(root) {
+			out = append(out, p)
+		}
+		children[p.ppid] = append(children[p.ppid], p)
+	}
+	if len(out) == 0 && root.pid != os.Getpid() {
+		return nil
+	}
+	seen := map[int]bool{root.pid: true}
+	for next := []int{root.pid}; len(next) > 0; next = next[1:] {
+		for _, p := range children[next[0]] {
+			if !seen[p.pid] {
+				seen[p.pid] = true
+				out = append(out, p)
+				next = append(next, p.pid)
+			}
+		}
+	}
+	return out
+}
+
+// freezeWait is well under guardPauseWait: signals for the command wait
+// meanwhile.
+const freezeWait = 2 * time.Second
+
+// freezeTree stops every process under root and returns the ones it stopped;
+// without all, one already stopped is left out, being somebody else's to
+// continue. It looks again until a look finds everything at rest, since a
+// process may fork just before it stops, and gives up after a while. whole
+// says all of them are stopped. One the kernel holds for a disk ('D', Linux)
+// counts too once it was told to stop: it runs nothing more before it does, and
+// a busy disk, when there are such, is what a pause is for.
+func freezeTree(root gateProc, all bool) (stopped []gateProc, whole bool) {
+	until := time.Now().Add(freezeWait)
+	seen, told := map[int]bool{}, map[int]bool{}
+	for range 100 {
+		procs := gateProcs()
+		rest := len(procs) > 0 // an empty list could not be read
+		whole = rest
+		for _, p := range treeOf(procs, root) {
+			if p.state == 'Z' {
+				continue
+			}
+			rest = rest && p.state == 'T'
+			whole = whole && (p.state == 'T' || p.state == 'D' && told[p.pid])
+			if seen[p.pid] {
+				continue
+			}
+			seen[p.pid] = true
+			if all || p.state != 'T' {
+				if sent, _ := p.signal(syscall.SIGSTOP); sent {
+					told[p.pid] = true
+					stopped = append(stopped, p)
+				}
+			}
+		}
+		if rest || time.Now().After(until) {
+			break
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+	return stopped, whole
+}
+
+// lostWhileStopped is sig where a stopped process may never get it, else 0.
+// macOS keeps a signal sent to a stopped process with several threads, such as
+// a Go program, on a thread that then does not wake for it: Ctrl-C would only
+// end the pause.
+func lostWhileStopped(sig syscall.Signal) syscall.Signal {
+	if runtime.GOOS == "darwin" {
+		return sig
+	}
+	return 0
+}
+
+// continueProcs lets go on the processes a pause stopped and which are still
+// the same. again, unless 0, is a signal the terminal gave its group meanwhile:
+// each process of that group gets it once more at once, while the first is
+// still pending, so that the two count as one. Later it would be a second
+// Ctrl-C, which many programs take as an order to quit without cleaning up.
+//
+// It returns the ones that could not be looked up, still to continue.
+func continueProcs(stopped []gateProc, again syscall.Signal) (left []gateProc) {
+	for _, p := range stopped {
+		group, err := syscall.Getpgid(p.pid)
+		sent, known := p.signal(syscall.SIGCONT)
+		if !known {
+			left = append(left, p)
+		}
+		if sent && again != 0 && err == nil && group == syscall.Getpgrp() {
+			_ = syscall.Kill(p.pid, again)
+		}
+	}
+	return left
+}
+
+// endTree kills every process under root, and root itself when it is not this
+// process, until none is left. They are all stopped first: a process killed
+// while another still forks leaves the new one without a parent to find it by.
+// It gives up when the processes cannot be listed for some seconds.
+func endTree(root gateProc) {
+	unread := 0
+	for wait := 5 * time.Millisecond; ; wait = min(wait*2, 500*time.Millisecond) {
+		freezeTree(root, true)
+		procs := gateProcs()
+		if len(procs) == 0 { // not even this one: the list could not be read
+			if unread++; unread > 10 {
+				return
+			}
+			time.Sleep(wait)
+			continue
+		}
+		live := false
+		// The deepest first: one that forks once more still has its parents.
+		tree := treeOf(procs, root)
+		slices.Reverse(tree)
+		for _, p := range tree {
+			if p.state != 'Z' {
+				live = true
+				p.signal(syscall.SIGKILL)
+			}
+		}
+		if !live {
+			return
+		}
+		time.Sleep(wait)
+	}
+}
+
+// gateHasAncestor reports whether pid is above this process.
+func gateHasAncestor(pid int) bool {
+	parent := map[int]int{}
+	for _, p := range gateProcs() {
+		parent[p.pid] = p.ppid
+	}
+	at := os.Getppid()
+	for hops := 0; at > 1 && hops < 256; hops++ {
+		if at == pid {
+			return true
+		}
+		at = parent[at]
+	}
+	return false
+}
+
+// runNested replaces this process with the command: nothing of the gate stays
+// between it and its caller.
+func runNested(s gateSpec) error { return syscall.Exec(s.path, s.argv, s.vars) }
+
+// gateOrphaned reports whether no shell could continue this process.
+func gateOrphaned() bool { return orphanedGroup(gateProcs(), unix.Getpgid, unix.Getsid) }
+
+// orphanedGroup reports whether no process of this one's group has a parent in
+// another group of the same session, which is what could continue the group.
+func orphanedGroup(procs []gateProc, groupOf, sessionOf func(int) (int, error)) bool {
+	group, _ := groupOf(0)
+	session, _ := sessionOf(0)
+	for _, p := range procs {
+		if p.state == 'Z' {
+			continue
+		}
+		if g, err := groupOf(p.pid); err != nil || g != group {
+			continue
+		}
+		g, err := groupOf(p.ppid)
+		s, err2 := sessionOf(p.ppid)
+		if err == nil && err2 == nil && g != group && s == session {
+			return false
+		}
+	}
+	return true
+}

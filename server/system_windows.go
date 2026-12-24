@@ -35,9 +35,9 @@ type systemPowerStatus struct {
 	BatteryFullLifeTime uint32
 }
 
-// collectSystem reads one sample through kernel32. Windows has no load
+// collectLoad reads one sample through kernel32. Windows has no load
 // average, so Load stays nil. prev is the previous sample's CPU counters.
-func collectSystem(scope string, prev cpuTimes) (systemStats, cpuTimes, sysErrors) {
+func collectLoad(scope string, prev cpuTimes) (systemStats, cpuTimes, sysErrors) {
 	errs := sysErrors{}
 	s := systemStats{Scope: scope}
 	var cur cpuTimes
@@ -59,7 +59,6 @@ func collectSystem(scope string, prev cpuTimes) (systemStats, cpuTimes, sysError
 		s.Memory = newMemStats(m.TotalPhys, m.TotalPhys-min(m.AvailPhys, m.TotalPhys), false)
 		s.Swap = windowsSwap(m.TotalPhys, m.AvailPhys, m.TotalPageFile, m.AvailPageFile)
 	}
-	s.Disks = homeDisk(errs)
 	var p systemPowerStatus
 	if r, _, err := procGetSystemPowerStatus.Call(uintptr(unsafe.Pointer(&p))); r == 0 {
 		errs.add(sysBattery, err)
