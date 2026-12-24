@@ -27,15 +27,15 @@ Related: [host-stats.md](host-stats.md), [tasks.md](tasks.md), [worktrees.md](wo
 | `termote gate [options] -- <cmd>`                                           | The machine's user, their agent                                         | `server/cli_gate.go#cli.cmdGate`                                    |
 | `termote gate config list, get, set, unset`                                 | The same                                                                | `server/cli_gate.go#cli.cmdGateConfig`                              |
 | `termote gate status [--fresh] [--caches] [--json]`                         | The same                                                                | `server/gate_status.go#cli.cmdGateStatus`                           |
-| `termote gate status --machine <label or id>`, `--all-machines`             | The same, for the machines this server reaches                          | `server/cli_gate_machine.go#cli.gateStatusMachines`                 |
-| `GET /api/mux/gate`                                                         | A signed-in browser, a paired device, the CLI, another Termote's bridge | `server/gate_routes.go#registerGateRoute`                           |
-| Host sheet, **Heavy commands** and **Other machines**                       | A signed-in browser or a paired device                                  | `pwa/src/components/gate-section.tsx#GateSection`, `#OtherMachines` |
 | `termote gate caches [--json]`                                              | The same                                                                | `server/cli_gate_caches.go#cli.cmdGateCaches`                       |
 | `termote gate caches clean [<name>...]`                                     | The machine's user, in a terminal                                       | `server/cli_gate_caches.go#cli.cleanCaches`                         |
 | `termote gate watch [--detach] [--notify] [--caches] [--stop]`              | The same                                                                | `server/cli_gate_watch.go#cli.cmdGateWatch`                         |
 | The running server, while a gate runs or waits                              | Nobody asks for it                                                      | `server/gate_watch.go#cli.serverGateWatch`                          |
 | `termote gate guard` and `gate held`, started by the gate and never by hand | The gate, a job's check                                                 | `server/gate_guard_unix.go#runGateGuard`                            |
 | A job's check, a slot over all of its commands                              | The running server                                                      | `server/job_check_slot.go#checkGate.wait`                           |
+| `termote gate status --machine <label or id>`, `--all-machines`             | The same, for the machines this server reaches                          | `server/cli_gate_machine.go#cli.gateStatusMachines`                 |
+| `GET /api/mux/gate`                                                         | A signed-in browser, a paired device, the CLI, another Termote's bridge | `server/gate_routes.go#registerGateRoute`                           |
+| Host sheet, **Heavy commands** and **Other machines**                       | A signed-in browser or a paired device                                  | `pwa/src/components/gate-section.tsx#GateSection`, `#OtherMachines` |
 
 ## Behaviour
 
@@ -244,11 +244,13 @@ goes through the gate (`server/gate_routes.go#registerGateRoute`).
 2. Any number of clients share one measurement, and one look at the queue for a second
    (`server/gate_routes.go#gateBoards.get`).
 3. The verdict is that of the user's settings, not of a project's (`server/gate_routes.go#gateWatch.board`).
-4. One look takes 4 s at most, whatever disk gives no answer. What it could not read is null with a word in `missing`,
+4. One look takes 4 s at most, whatever disk gives no answer, and one that hangs costs only what is read from it.
+   Without a reading 15 s after the first question, `measuring` ends and `missing` says `timed_out`. What it could not read is null with a word in `missing`,
    as in [Status](#status), the settings too: then the defaults are used. A volume has a `missing` of its own, and
    `unread` counts the commands in the queue that could not be read.
 5. A command's worktree and a program's are given by the last folder name, the home directory as `~` however it is
-   spelled (a link, a short name on Windows). One whose disk gives no answer may be that and is left out
+   spelled (a link, a short name on Windows), and any folder right below `Users` or `home` too. One that cannot be
+   looked at may be that and is left out
    (`server/gate_routes.go#gateWatch.places`).
 
 In the PWA the Host sheet has two sections for it. **Heavy commands** is about the open machine: verdict and
@@ -274,8 +276,8 @@ answer has its reason in its place and the status is still 0. They only read: `-
 (`server/cli_gate_machine.go#refuseGateMachine`).
 
 What another machine sends is taken as somebody else's text: at most 256 KB, 50 commands, known words only for
-states and reasons, short names without control characters, no path (`server/gate_routes.go#gateBoard.clean`,
-`pwa/src/utils/gate.ts#parseGate`). The CLI says the names are that machine's.
+states and reasons, short names, a folder by its last name (`server/gate_routes.go#gateBoard.clean`, `pwa/src/utils/gate.ts#parseGate`).
+The CLI drops hidden characters; the PWA shows them as marks. The CLI says the names are that machine's.
 
 ### Caches
 

@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"net/http"
+	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sync"
 	"time"
@@ -21,7 +24,10 @@ const (
 	gateBoardKeep = time.Second
 	// gateBoardMost is how long one look may take: less than a machine has to
 	// answer (gateMachineWait). What gave no answer by then is told as missing.
+	// Each of its three parts has a time of its own, so a disk that hangs in one
+	// takes nothing from the next.
 	gateBoardMost = 4 * time.Second
+	gateBoardPart = gateBoardMost / 3
 	// gateBoardCommands is how many commands an answer lists; the counts are
 	// of all.
 	gateBoardCommands = 50
@@ -294,25 +300,29 @@ func (g *gateBoards) get(ctx context.Context) (gateBoard, bool) {
 // the board.
 func (w *gateWatch) board(ctx context.Context) gateBoard {
 	now, looks := w.now(), w.sampler.bounds()
+	first, cancel := context.WithTimeout(ctx, gateBoardPart)
+	defer cancel()
 	type kept struct {
 		gateReading
 		ok bool
 	}
 	// Side by side: a hanging home directory costs one wait.
-	settings := gateAsk(ctx, looks, "your settings", func() (gateConfig, error) { return w.settings(), nil })
-	queue := gateAsk(ctx, looks, "queue", func() (gateQueue, error) { return w.dir.queue(now), nil })
+	settings := gateAsk(first, looks, "your settings", func() (gateConfig, error) { return w.settings(), nil })
+	queue := gateAsk(first, looks, "queue", func() (gateQueue, error) { return w.dir.queue(now), nil })
 	r, ok := w.ask()
+	overdue := false
 	if !ok {
-		k, _ := gateTry(ctx, looks, "shared reading", func() (kept, error) {
+		shared := gateAsk(first, looks, "shared reading", func() (kept, error) {
 			r, ok := w.dir.shared(w.version, w.sampler.scope, now)
 			return kept{r, ok}, nil
 		})
-		r, ok = k.gateReading, k.ok
+		overdue = w.overdue(now)
+		r = w.soFar(first, overdue)
+		if k, _ := shared(); k.ok {
+			r, ok = k.gateReading, true
+		}
 	}
-	if !ok {
-		r = w.soFar(ctx)
-	}
-	b := gateBoard{Measuring: !ok, CPU: r.CPU, Memory: r.Memory, Disks: r.Disks, PSI: r.PSI, Missing: map[string]string{}, IOCounts: gateIOCounts()}
+	b := gateBoard{Measuring: !ok && !overdue, CPU: r.CPU, Memory: r.Memory, Disks: r.Disks, PSI: r.PSI, Missing: map[string]string{}, IOCounts: gateIOCounts()}
 	maps.Copy(b.Missing, r.Missing) // the reading is everybody's
 	cfg, err := settings()
 	if err != nil {
@@ -345,7 +355,20 @@ func (w *gateWatch) board(ctx context.Context) gateBoard {
 	default:
 		b.Slots.Used = &q.used
 	}
-	vols := w.volumes(ctx, cfg)
+	// The folders of the commands that are told, then the volumes.
+	listed := slices.Concat(running, waiting)
+	listed = listed[:min(len(listed), gateBoardCommands)]
+	var dirs []string
+	for _, e := range listed {
+		dirs = append(dirs, e.Worktree)
+	}
+	for _, p := range r.IO {
+		dirs = append(dirs, p.Worktree)
+	}
+	place := w.places(ctx, dirs)
+	third, cancel := context.WithTimeout(ctx, gateBoardPart)
+	defer cancel()
+	vols := w.volumes(third, cfg)
 	for _, v := range vols.there {
 		b.Volumes = append(b.Volumes, gateBoardVolume{Label: v.Label, Total: &v.Total, Free: &v.Free, Counts: v.Counts})
 	}
@@ -358,16 +381,6 @@ func (w *gateWatch) board(ctx context.Context) gateBoard {
 	}
 	b.Verdict, b.Reasons = res.Verdict, res.Reasons
 
-	listed := slices.Concat(running, waiting)
-	listed = listed[:min(len(listed), gateBoardCommands)]
-	var dirs []string
-	for _, e := range listed {
-		dirs = append(dirs, e.Worktree)
-	}
-	for _, p := range r.IO {
-		dirs = append(dirs, p.Worktree)
-	}
-	place := w.places(ctx, dirs)
 	for _, e := range listed {
 		since := e.Created
 		if e.hasCommand() {
@@ -385,12 +398,23 @@ func (w *gateWatch) board(ctx context.Context) gateBoard {
 	return b.clean()
 }
 
+// gateHomeForm is a home directory by where it lies.
+var gateHomeForm = regexp.MustCompile(`(?i)(^|[/\\])(users|home)[/\\][^/\\]+[/\\]?$`)
+
 // places are dirs as they are told: ~ for the home directory, whose last name
-// is the user's, however it is spelled (a link, a short name of Windows). One
-// that gives no answer may be it, and is left out.
+// is the user's, however it is spelled (a link, a short name of Windows), and
+// for one that is a home directory by where it lies: Windows' own under WSL.
+// One that cannot be looked at may be it, and is left out.
 func (w *gateWatch) places(ctx context.Context, dirs []string) map[string]string {
+	ctx, cancel := context.WithTimeout(ctx, gateBoardPart)
+	defer cancel()
 	ask := func(dir string) func() (string, error) {
-		return gateAsk(ctx, w.sampler.bounds(), "folder "+dir, func() (string, error) { return foldGatePath(filepath.Clean(dir)), nil })
+		return gateAsk(ctx, w.sampler.bounds(), "folder "+dir, func() (string, error) {
+			if _, err := filepath.EvalSymlinks(dir); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return "", err
+			}
+			return foldGatePath(filepath.Clean(dir)), nil
+		})
 	}
 	asked := map[string]func() (string, error){}
 	for _, dir := range dirs {
@@ -409,7 +433,8 @@ func (w *gateWatch) places(ctx context.Context, dirs []string) map[string]string
 	for dir, answer := range asked {
 		real, err := answer()
 		switch {
-		case w.home != "" && filepath.Clean(dir) == filepath.Clean(w.home), err == nil && homeErr == nil && w.home != "" && real == home:
+		case gateHomeForm.MatchString(dir), err == nil && gateHomeForm.MatchString(real),
+			w.home != "" && filepath.Clean(dir) == filepath.Clean(w.home), err == nil && homeErr == nil && w.home != "" && real == home:
 			out[dir] = "~"
 		case err == nil && homeErr == nil:
 			out[dir] = dir
@@ -419,19 +444,30 @@ func (w *gateWatch) places(ctx context.Context, dirs []string) map[string]string
 }
 
 // soFar is what is known without waiting for a measurement: the CPU and memory
-// the server reads anyway. The rest is still being measured.
-func (w *gateWatch) soFar(ctx context.Context) gateReading {
-	r := gateReading{Missing: map[string]string{loadDisk: gateMissFirst, "psi": gateMissFirst, "io": gateMissFirst}}
-	stats, _, _ := w.sampler.load(ctx, cpuTimes{})
+// the server reads anyway. The rest is still being measured, or overdue: it
+// gave no answer in time.
+func (w *gateWatch) soFar(ctx context.Context, overdue bool) gateReading {
+	code := gateMissFirst
+	if overdue {
+		code = gateMissSlow
+	}
+	r := gateReading{Missing: map[string]string{loadDisk: code, "psi": code, "io": code}}
+	why := func(err error) string {
+		if err != nil {
+			return gateMissCode(err)
+		}
+		return code
+	}
+	stats, _, errs := w.sampler.load(ctx, cpuTimes{})
 	if stats.CPU != nil {
 		r.CPU = &stats.CPU.Percent
 	} else {
-		r.Missing[loadCPU] = gateMissFirst
+		r.Missing[loadCPU] = why(errs[sysCPU])
 	}
 	if stats.Memory != nil {
 		r.Memory = &stats.Memory.Percent
 	} else {
-		r.Missing[loadMemory] = gateMissFirst
+		r.Missing[loadMemory] = why(errs[sysMemory])
 	}
 	return r
 }

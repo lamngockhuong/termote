@@ -1304,8 +1304,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     and two counts; no name of a command, label, worktree, agent, program or disk, and no size or label of a volume the
     user added, though one that is short of space shows as the reason `space` (`TestGateRouteRoles` checks the exact keys and the values, `TestMachineGateRoles` through the proxy).
     No role gets a path (a folder is its last name, the home directory `~`), a PID or an error's text (a fixed word in `missing`).
-    The home directory is told apart by its real path (`gateWatch.places`): a folder that cannot be compared with it in time
-    is left out, since its last name may be the user's
+    The home directory is told apart by its real path, and one below `Users` or `home` by that (`gateWatch.places`): a
+    folder that cannot be looked at in time is left out, since its last name may be the user's
   - What the route cannot read is null with a word in `missing`, never 0 or an empty queue, on both ends
     (`TestGateBoardNotKnown`, `missingOf` in `pwa/src/utils/gate.ts`)
   - The route never measures per request: `gateWatch.ask` shares one measurement, `gateBoards` one look at the files a
@@ -1315,5 +1315,3 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     the CLI through `plainText` under a line that says whose words they are
   - Only `gate status` takes `--machine` and `--all-machines`: anything else is refused before it is read further
     (`refuseGateMachine`), so nobody believes a command ran or a cache was cleaned elsewhere
-  - Cleaning holds every slot of the gate (`takeAll`), and is refused while one is taken or a command runs without one; only a gate the user told
-    to run anyway can start meanwhile

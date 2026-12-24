@@ -145,6 +145,9 @@ func (c *cli) gateBoardOf(port int, id string, m *MachineInfo) (gateBoard, error
 			return gateBoard{}, err
 		}
 		b, err := readGateBoard(r, m)
+		if err != nil && last != nil {
+			return *last, nil // the proxy's word that the machine has gone since
+		}
 		if err != nil || !b.Measuring || time.Until(deadline) < gateMachineRetry+gateMachineLeast {
 			return b, err
 		}

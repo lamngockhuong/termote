@@ -290,6 +290,69 @@ func TestGateBoardNotKnown(t *testing.T) {
 	}
 }
 
+// A disk that begins to hang takes nothing from what is read elsewhere.
+func TestGateBoardHangs(t *testing.T) {
+	w := secretGate(t)
+	w.sampler.looks = newGateLooks(gateLookMost)
+	hang := make(chan struct{})
+	defer close(hang)
+	w.settings = func() gateConfig { <-hang; return gateConfig{} }
+	volumes := w.volumes
+	w.volumes = func(ctx context.Context, cfg gateConfig) volumeLooks {
+		if ctx.Err() != nil {
+			t.Error("no time left for the volumes")
+		}
+		return volumes(ctx, cfg)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), gateBoardMost)
+	defer cancel()
+	b := w.board(ctx)
+	if b.Missing["settings"] != gateMissSlow || b.Running == nil || b.Slots.Used == nil || b.Commands[0].Worktree != gateSecret+"-tree" || b.Volumes[0].Free == nil {
+		t.Errorf("board = %+v", b)
+	}
+}
+
+// A measurement that never comes is not told as going on for ever.
+func TestGateBoardOverdue(t *testing.T) {
+	w := testWatch(t, testGateDir(t), watchServer)
+	now := time.Now()
+	w.now = func() time.Time { return now }
+	w.sampler.system = func(string, cpuTimes) (systemStats, cpuTimes, sysErrors) {
+		return systemStats{}, cpuTimes{}, sysErrors{sysCPU: errors.New("x")}
+	}
+	if b := w.board(t.Context()); !b.Measuring || b.Missing[loadDisk] != gateMissFirst || b.Missing[loadCPU] != gateMissFailed || b.Missing[loadMemory] != gateMissFirst {
+		t.Errorf("at first: %+v", b)
+	}
+	for range 4 {
+		now = now.Add(5 * time.Second)
+		w.ask()
+	}
+	if b := w.board(t.Context()); b.Measuring || b.Missing[loadDisk] != gateMissSlow || b.Missing[loadMemory] != gateMissSlow || b.Verdict != gateUnknown {
+		t.Errorf("after 20 s: %+v", b)
+	}
+	now = now.Add(time.Hour)
+	if b := w.board(t.Context()); !b.Measuring {
+		t.Errorf("asked again after an hour: %+v", b)
+	}
+}
+
+// Another user's or system's home directory too has a person's name.
+func TestGatePlacesOtherHomes(t *testing.T) {
+	w := testWatch(t, testGateDir(t), watchServer)
+	w.home = t.TempDir()
+	loop := filepath.Join(t.TempDir(), "loop")
+	dirs := map[string]string{"/mnt/c/Users/bob": "~", `C:\Users\bob\`: "~", "/home/bob": "~", "/home/bob/api": "/home/bob/api"}
+	if os.Symlink(loop, loop) == nil {
+		dirs[loop] = "" // it cannot be looked at
+	}
+	got := w.places(t.Context(), slices.Collect(maps.Keys(dirs)))
+	for dir, want := range dirs {
+		if got[dir] != want {
+			t.Errorf("%s = %q, want %q", dir, got[dir], want)
+		}
+	}
+}
+
 // The home directory is not told by its name however it is spelled.
 func TestGatePlacesHomeByLink(t *testing.T) {
 	w := testWatch(t, testGateDir(t), watchServer)

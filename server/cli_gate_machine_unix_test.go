@@ -165,6 +165,20 @@ func TestGateStatusOnMachines(t *testing.T) {
 	if code, out := gateMachineRun(t, tc, "--machine", "Big"); code == 0 || !strings.Contains(out, "machine Big gave no answer (it has 5s)") {
 		t.Errorf("exit %d %s", code, out)
 	}
+	// One the proxy no longer reaches after its first answer.
+	gateMachineRetry = time.Millisecond
+	first := true
+	s.set(on(big), func(w http.ResponseWriter, r *http.Request) {
+		if first {
+			first = false
+			jsonOK(w, gateBoard{Verdict: gateUnknown, Measuring: true, Memory: ptr(41.0)})
+			return
+		}
+		answer(http.StatusBadGateway, `{"error":"x","code":"machine_offline"}`)(w, r)
+	})
+	if code, out := gateMachineRun(t, tc, "--machine", "Big"); code != 0 || !strings.Contains(out, "Still measuring") || !strings.Contains(out, "41%") {
+		t.Errorf("exit %d %s", code, out)
+	}
 	// Servers older than the command.
 	s.set(on(big), answer(http.StatusNotFound, fmt.Sprintf(`{"error":"x","code":%q}`, errMachineRouteForbidden.code)))
 	if _, out := gateMachineRun(t, tc, "--machine", "Big"); !strings.Contains(out, "termote restart") {

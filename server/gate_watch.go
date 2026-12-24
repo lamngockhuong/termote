@@ -179,6 +179,7 @@ type gateWatch struct {
 	wake   chan struct{}
 	mu     sync.Mutex
 	asked  time.Time
+	since  time.Time // the first question of those without a long gap
 	latest *gateReading
 }
 
@@ -245,6 +246,9 @@ func (w *gateWatch) ask() (gateReading, bool) {
 	w.mu.Lock()
 	fresh := now.Sub(w.asked) < gateAskFresh
 	w.asked = now
+	if !fresh {
+		w.since = now
+	}
 	r := w.latest
 	w.mu.Unlock()
 	if !fresh {
@@ -257,6 +261,14 @@ func (w *gateWatch) ask() (gateReading, bool) {
 		return gateReading{}, false
 	}
 	return *r, true
+}
+
+// overdue reports whether clients have asked for so long that a reading should
+// have come: a disk may hold the measuring up.
+func (w *gateWatch) overdue(now time.Time) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return now.Sub(w.since) >= gateAskFresh
 }
 
 func (w *gateWatch) wanted(now time.Time) bool {
