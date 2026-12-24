@@ -70,6 +70,29 @@ func TestJobCheckTranscriptsHeldUpAsItBegins(t *testing.T) {
 	}
 }
 
+// The ledger is busy as the commands are about to begin, and the check is stopped
+// meanwhile: the write comes late, and nothing runs on it.
+func TestJobCheckStoppedBeforeALateWrite(t *testing.T) {
+	ct := doneCheckTest(t, nil)
+	was := checkLooked
+	t.Cleanup(func() { checkLooked = was })
+	looked := make(chan struct{})
+	checkLooked = func() {
+		ct.agent.jobs.writeMu.Lock()
+		close(looked)
+	}
+	free := gated(t, ct).holdSlots()
+	run := ct.waits()
+	free()
+	<-looked
+	ct.agent.setup.runs.stopRun(run)
+	ct.agent.jobs.writeMu.Unlock()
+	ct.settle()
+	if j := ct.want("active", "", ""); j.Check.Lost != 0 || ct.ran() != 0 {
+		t.Errorf("%+v, %d runs", j.Check, ct.ran())
+	}
+}
+
 // Automation turned off, and on again, while the worktree is read.
 func TestJobCheckOffAndOnAsItBegins(t *testing.T) {
 	ct := doneCheckTest(t, nil)
@@ -180,7 +203,7 @@ func TestSetupKeepsChecksOut(t *testing.T) {
 	begin() // nothing is kept once it is over
 	atHeader(h.setup, slip)
 	repo, _, _ := h.setup.checkSetup(h.repo)
-	if m := h.setup.teardown(t.Context(), repo, h.wt, "feat/x", nil); m == nil || m.State != setupOK || beside != errSetupRunning {
+	if m, _ := h.setup.teardown(t.Context(), repo, h.wt, "feat/x", nil); m == nil || m.State != setupOK || beside != errSetupRunning {
 		t.Fatalf("teardown %+v, the check beside it %v", m, beside)
 	}
 	// A rerun that fails half way keeps nothing either.
@@ -275,6 +298,102 @@ func TestJobFinishChangedBeforeTheTeardown(t *testing.T) {
 	}
 	if j := ft.job(); j.State != "done" || j.checking() {
 		t.Errorf("job %s, check %+v", j.State, j.Check)
+	}
+}
+
+// A finish that fails before anything was taken apart has the turn judged again,
+// also when it had the worktree's removal ahead: the job is the user's only
+// once a teardown began, or a setup was stopped half way.
+func TestJobFinishFailsBeforeTheTeardown(t *testing.T) {
+	was, held := jobFinishLockWait, finishHeld
+	jobFinishLockWait = 10 * time.Millisecond
+	t.Cleanup(func() { jobFinishLockWait, finishHeld = was, held })
+	for _, c := range []struct {
+		name            string
+		teardown, setup bool
+		fail            error // of the remove, instead of the input being busy
+		want            string
+	}{
+		{"nothing to run", false, false, nil, "active"},
+		{"a teardown", true, false, nil, "review"},
+		{"a setup stopped", false, true, nil, "review"},
+		{"the remove", false, false, errUnsupported, "review"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var ft *finishTest
+			if c.teardown {
+				ft, _ = tornDown(t)
+			} else {
+				ft = waitingFinish(t, true)
+				ft.push()
+			}
+			finishHeld = func() {}
+			if c.setup {
+				finishHeld = func() {
+					waitUntil(t, "the check that waited ended", func() bool { _, ok := ft.agent.setup.runs.running(ft.repo.wt); return !ok })
+					if _, err := ft.agent.setup.runs.start(setupRunSpec{Kind: "setup", Worktree: ft.repo.wt, Commands: []string{shellLines("sleep 60", "Start-Sleep 60")}, Timeout: time.Minute}); err != nil {
+						t.Error(err)
+					}
+				}
+			}
+			if ft.wm.removeErr = c.fail; c.fail != nil {
+				// Its workspace, and so its tab, stays open.
+				groups := slices.Clone(ft.f.snap.Groups)
+				ft.wm.onRemove = func() { ft.f.mu.Lock(); defer ft.f.mu.Unlock(); ft.f.snap.Groups = groups }
+			} else {
+				unlock, err := ft.agent.input.lockWithin(t.Context(), labSession.Target, time.Second)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer unlock()
+			}
+			code, out := ft.finish(map[string]any{"close": true, "removeWorktree": true})
+			if code == http.StatusOK || out["closed"] == true || len(ft.ff.closed) > 0 || len(ft.wm.removed) > 0 != (c.fail != nil) {
+				t.Errorf("finish = %d %v, closed %v, removed %v", code, out, ft.ff.closed, ft.wm.removed)
+			}
+			if j := ft.job(); j.State != c.want || j.checking() || c.want == "active" && j.Check.TurnTS != "" {
+				t.Errorf("job %s, check %+v", j.State, j.Check)
+			}
+		})
+	}
+}
+
+// The job was taken from a finish, and has a check that waits again, whose place
+// a second finish took: the first neither goes on on that one's hold nor ends it.
+func TestJobFinishHoldOfAnother(t *testing.T) {
+	ft := waitingFinish(t, false)
+	first := ft.job()
+	if _, err := ft.agent.finishUnchecked(first); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ft.agent.finishStill(first, true); err != nil {
+		t.Fatal(err)
+	}
+	for _, state := range []string{"todo", "active"} {
+		if code, out := ft.do("full", http.MethodPatch, "/api/mux/jobs/"+ft.id, map[string]any{"state": state, "updated": ft.job().Updated}); code != http.StatusOK {
+			t.Fatalf("%s = %d %v", state, code, out)
+		}
+	}
+	if j := ft.job(); j.finishing() || j.State != "active" {
+		t.Fatalf("job %s, check %+v", j.State, j.Check)
+	}
+	ft.set(func(j *job) {
+		at := first.Check.Waiting.Add(time.Second)
+		j.Check = &jobCheck{State: checkRunning, RunID: "second", Waiting: &at, TurnTS: "y"}
+	})
+	second := ft.job()
+	if _, err := ft.agent.finishUnchecked(second); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ft.agent.finishStill(first, true); err == nil {
+		t.Error("the first finish goes on")
+	}
+	ft.agent.finishLeft(first, true)
+	if j := ft.job(); !j.finishing() || j.State != "active" {
+		t.Errorf("the second lost its hold: job %s, check %+v", j.State, j.Check)
+	}
+	if _, err := ft.agent.finishStill(second, true); err != nil {
+		t.Errorf("the second finish = %v", err)
 	}
 }
 

@@ -285,7 +285,10 @@ func TestTeardownWaitsForAnotherTeardown(t *testing.T) {
 	}
 	repo := setupRepo{Key: key, Main: repoDir, Name: "r"}
 	first := make(chan *setupRunMeta, 1)
-	go func() { first <- setup.teardown(context.Background(), repo, wt, "feat", nil) }()
+	go func() {
+		m, _ := setup.teardown(context.Background(), repo, wt, "feat", nil)
+		first <- m
+	}()
 	deadline := time.Now().Add(10 * time.Second)
 	for {
 		if m, ok := setup.runs.running(wt); ok && m.Kind == "teardown" {
@@ -296,7 +299,7 @@ func TestTeardownWaitsForAnotherTeardown(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	second := setup.teardown(context.Background(), repo, wt, "feat", nil)
+	second, _ := setup.teardown(context.Background(), repo, wt, "feat", nil)
 	a := <-first
 	if a == nil || second == nil || a.RunID != second.RunID || a.State != setupOK {
 		t.Fatalf("first %+v, second %+v", a, second)

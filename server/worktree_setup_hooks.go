@@ -181,10 +181,11 @@ func (s *worktreeSetup) startCheck(id, main, wt, branch, sum string, wait func(c
 // the teardown commands there and waits for them, at most the setup's
 // teardown timeout. nil when there is nothing to run (no teardown, or the
 // worktree is gone), or once still, asked right before they start, says no
-// (nil: not asked). Its failure never keeps the worktree.
-func (s *worktreeSetup) teardown(ctx context.Context, repo setupRepo, wt, branch string, still func() bool) *setupRunMeta {
+// (nil: not asked). Its failure never keeps the worktree. touched: commands began
+// there, or some that had begun were stopped, so the worktree may not be whole.
+func (s *worktreeSetup) teardown(ctx context.Context, repo setupRepo, wt, branch string, still func() bool) (run *setupRunMeta, touched bool) {
 	if s == nil || s.runs == nil {
-		return nil
+		return nil, false
 	}
 	// Another remove's teardown going on there is waited for, never cut
 	// short; a setup or a check still running stops.
@@ -192,33 +193,33 @@ func (s *worktreeSetup) teardown(ctx context.Context, repo setupRepo, wt, branch
 		wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Duration(m.TimeoutSec)*time.Second+setupKillWait+setupStopWait)
 		defer cancel()
 		done := s.runs.wait(wctx, m.RunID)
-		return &done
+		return &done, true
 	}
 	defer s.runs.keepChecksOut(wt)()
-	s.runs.stopKind(wt, "setup", "check")
+	touched = s.runs.stopKind(wt, "setup", "check")
 	e := s.entry(repo)
 	if e == nil || len(e.Teardown) == 0 {
-		return nil
+		return nil, touched
 	}
 	if fi, err := os.Stat(wt); err != nil || !fi.IsDir() {
-		return nil
+		return nil, touched
 	}
 	_, timeout := e.timeouts()
 	header := s.herdr.state(ctx, repo.Main).logLines()
 	if still != nil && !still() {
-		return nil
+		return nil, touched
 	}
 	m, err := s.runs.start(setupRunSpec{Kind: "teardown", Worktree: wt, Branch: branch, Main: repo.Main,
 		Commands: e.Teardown, Timeout: timeout, Header: header})
 	if err != nil {
 		log.Printf("worktree teardown in %s: %v", filepath.Base(wt), err)
-		return nil
+		return nil, touched
 	}
 	// Bounded by the run's own timeout, plus the time to end it.
 	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout+setupKillWait+setupStopWait)
 	defer cancel()
 	done := s.runs.wait(wctx, m.RunID)
-	return &done
+	return &done, true
 }
 
 // teardownTimeout is how long a teardown of the repository may take, 0 when
@@ -277,24 +278,25 @@ func newServeWorktreeSetup(dir string, m Mux) *worktreeSetup {
 }
 
 // finishTeardown runs the teardown of job j's worktree before job finish
-// removes it; plan.tree.repo names its main checkout.
-func (a *agentAPI) finishTeardown(ctx context.Context, w http.ResponseWriter, j job, plan finishPlan, still func() bool) {
+// removes it; plan.tree.repo names its main checkout. touched as teardown says.
+func (a *agentAPI) finishTeardown(ctx context.Context, w http.ResponseWriter, j job, plan finishPlan, still func() bool) (touched bool) {
 	// A review worktree of the old trigger kind holds a pull request's
 	// author's code: no command of the user's setup ever runs there.
 	if a.setup == nil || j.Worktree == nil || j.Worktree.Dir == "" || inLegacyPRTrees(a.home, j.Worktree.Dir) {
-		return
+		return false
 	}
 	main := plan.tree.repo.Main
 	key, err := worktreeSetupKey(main)
 	if err != nil {
-		return
+		return false
 	}
 	repo := setupRepo{Key: key, Main: main, Name: filepath.Base(key)}
 	if t := a.setup.teardownTimeout(repo); t > 0 && w != nil {
 		// Fails only on a writer without a connection (tests).
 		_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(t + agentRequestMost + muxTimeout))
 	}
-	a.setup.teardown(ctx, repo, j.Worktree.Dir, j.Worktree.Branch, still)
+	_, touched = a.setup.teardown(ctx, repo, j.Worktree.Dir, j.Worktree.Branch, still)
+	return touched
 }
 
 // setupRunChanged writes a run's state into every job whose worktree it ran
@@ -332,8 +334,6 @@ func (a *agentAPI) setupRunChanged(m setupRunMeta) {
 // stopSetup stops a setup or a check running in the worktree at wt, as a remove holds
 // the slot: one a rerun started after the teardown never runs on in a
 // removed folder.
-func (s *worktreeSetup) stopSetup(wt string) {
-	if s != nil && s.runs != nil && wt != "" {
-		s.runs.stopKind(wt, "setup", "check")
-	}
+func (s *worktreeSetup) stopSetup(wt string) (begun bool) {
+	return s != nil && s.runs != nil && wt != "" && s.runs.stopKind(wt, "setup", "check")
 }

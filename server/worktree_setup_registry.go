@@ -391,21 +391,22 @@ func (s *worktreeSetupRuns) running(path string) (setupRunMeta, bool) {
 func (s *worktreeSetupRuns) stop(path string) { s.stopKind(path) }
 
 // stopKind is stop for a run of one of kinds only (none named: any).
-func (s *worktreeSetupRuns) stopKind(path string, kinds ...string) {
+func (s *worktreeSetupRuns) stopKind(path string, kinds ...string) (begun bool) {
 	key := setupRunKey(path)
 	s.mu.Lock()
 	r := s.activeLocked(key)
 	// r.meta is written under s.mu as the run ends (finish): read it here.
 	var runKind, runID string
 	if r != nil {
-		runKind, runID = r.meta.Kind, r.meta.RunID
+		runKind, runID, begun = r.meta.Kind, r.meta.RunID, !r.waiting
 	}
 	s.mu.Unlock()
 	if r == nil || len(kinds) > 0 && !slices.Contains(kinds, runKind) {
-		return
+		return false
 	}
 	r.cancel()
 	r.ended(runID)
+	return begun
 }
 
 // ended waits, at most setupStopWait, for r (run id), just cancelled.

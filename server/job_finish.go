@@ -221,7 +221,7 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	case j.State != "review" && !jobFinished(j.State) && !j.checkWaits():
 		return nil, false, errFinishJobActive
 	}
-	torn := false // the worktree was begun to be taken apart
+	torn := false // commands began, or were stopped half way, in the worktree, or its remove did
 	plan, err := a.finishCheck(ctx, j, in)
 	if err != nil {
 		return nil, false, err
@@ -252,6 +252,7 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 			return nil, false, err
 		}
 		claimed = true
+		finishHeld()
 		// Its teardown ran, or something closed: too late for a check.
 		defer func() { a.finishLeft(checked, closed || torn) }()
 	}
@@ -261,14 +262,13 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	if in.RemoveWorktree {
 		// What it does cannot be taken back: the job again, right before.
 		var moved error
-		a.finishTeardown(ctx, w, j, plan, func() bool {
+		torn = a.finishTeardown(ctx, w, j, plan, func() bool {
 			_, moved = a.finishStill(checked, claimed)
 			return moved == nil
 		})
 		if moved != nil {
 			return nil, false, moved
 		}
-		torn = true
 	}
 
 	holdForLock(w)
@@ -287,7 +287,7 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 		defer release()
 		// A setup a rerun started after the teardown stops before the remove.
 		if j.Worktree != nil {
-			a.setup.stopSetup(j.Worktree.Dir)
+			torn = a.setup.stopSetup(j.Worktree.Dir) || torn
 		}
 	}
 	// Bounded from here, the waits for the locks left out, and run to its
@@ -311,7 +311,7 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 			return nil, false, err
 		}
 	}
-	return a.finishAct(actx, j, in, plan, reason)
+	return a.finishAct(actx, j, in, plan, reason, &torn)
 }
 
 // finishServerMade is whether the pane with key by may finish job j, which
@@ -356,15 +356,19 @@ func (a *agentAPI) finishUnchecked(j job) (job, error) {
 	return saved, nil
 }
 
+// finishHeld runs once a finish took the place of a waiting check. A variable
+// for tests.
+var finishHeld = func() {}
+
 // finishStill is the job j of a finish as it is now, an error when it is not
 // that finish's to go on with any more: another change took it, or with
-// claimed the place of its check (finishUnchecked).
+// claimed the place of its check (finishUnchecked), perhaps for a later finish.
 func (a *agentAPI) finishStill(j job, claimed bool) (job, error) {
 	now, ok := a.jobs.job(j.ID)
 	if !ok {
 		return j, errJobNotFound
 	}
-	if !sameFinishJob(now, j) || claimed && !now.finishing() {
+	if !sameFinishJob(now, j) || claimed && !now.heldAs(j) {
 		return now, &jobConflict{codedError{"job_conflict", "the job was changed elsewhere", http.StatusConflict}, now}
 	}
 	return now, nil
@@ -376,7 +380,7 @@ func (a *agentAPI) finishStill(j job, claimed bool) (job, error) {
 // nothing may judge it any more: the job goes to review, to the user.
 func (a *agentAPI) finishLeft(j job, touched bool) {
 	if _, err := a.jobs.update(j.ID, "", func(cur *job) error {
-		if !cur.finishing() {
+		if !cur.heldAs(j) {
 			return errNoChange
 		}
 		cur.Check.unwait()
@@ -753,7 +757,7 @@ func (a *agentAPI) finishAgentAtRest(ctx context.Context, j job, plan finishPlan
 }
 
 // finishAct closes and removes what plan names, then writes the ledger.
-func (a *agentAPI) finishAct(ctx context.Context, j job, in jobFinishInput, plan finishPlan, reason string) (map[string]any, bool, error) {
+func (a *agentAPI) finishAct(ctx context.Context, j job, in jobFinishInput, plan finishPlan, reason string, torn *bool) (map[string]any, bool, error) {
 	peer := localPeerPID(ctx)
 	closed, removed, already := false, false, false
 	branch, branchReason := "", ""
@@ -794,6 +798,7 @@ func (a *agentAPI) finishAct(ctx context.Context, j job, in jobFinishInput, plan
 		// The setup's own links go first: git lists one as untracked even
 		// where the repository ignores its name as a folder, and the
 		// backend's remove would refuse it as dirty.
+		*torn = true // how far a remove that fails came is not known
 		unlinkSetupLinks(plan.tree.repo.Main, plan.tree.repo.Top, plan.tree.links)
 		var err error
 		if plan.removeGroup != "" {

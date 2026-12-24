@@ -208,6 +208,13 @@ func (j job) checkWaits() bool { return j.checking() && j.Check.Waiting != nil }
 // (finishUnchecked), and is not over.
 func (j job) finishing() bool { return j.Check != nil && j.Check.Waiting != nil && j.Check.RunID == "" }
 
+// heldAs: the finish that holds j is the one that took the place of the check of
+// before, which waited, and not of a later one. When a check began to wait
+// tells it from every other of the job.
+func (j job) heldAs(before job) bool {
+	return j.finishing() && before.checkWaits() && j.Check.Waiting.Equal(*before.Check.Waiting)
+}
+
 // holdFinish makes c the record of a finish of the server self, since at. Its
 // state is not running: an older version, which does not know Waiting, would
 // take that for a run lost with its server and judge the job again, in a
