@@ -1257,9 +1257,10 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     Termote deletes no file of a cache itself. The question shows the program, the resolved place, the size and the
     command; program (path, target, size, time) and place are read again right before the run and must be the same
   - A cache's tool, asked or cleaning, is started by its absolute path as argv, in the home directory, with the
-    variables `cacheEnv` lists and no others. A variable of the shell that would move the cache (`cacheMovers`,
-    the `XDG` folders and Windows' `APPDATA` ones included) is only used to show where, and then nothing is cleaned; a
-    tool that would reach an engine or run a program through it is not asked at all (`opaque`, `shim`). A program in a repository, a virtual environment or
+    variables `cacheEnv` lists and no others. A variable of the shell that names the cache's folder (`movers`) is only used
+    to show where, and then nothing is cleaned. One that names settings (`settings`, and the `XDG` folders and Windows'
+    `APPDATA` ones for every tool, `cacheDirVars`), or any of a tool that would reach an engine through it (`opaque`), never
+    reaches the tool: a project's settings could have it run a program. A program in a repository, a virtual environment or
     `node_modules/.bin` is refused and never started, also through a link, and such folders are taken out of the
     tool's `PATH` (`projectProgram`; git clones of known package managers are named there one by one)
   - The place shown is the one the tool deletes, not always the one it names (Yarn 1 deletes the folder above).

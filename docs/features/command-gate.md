@@ -262,10 +262,11 @@ each; `gate status --caches` adds the same list. A size that is not known is nul
 - Program and place are looked up again right before the command runs; when either changed, that cache is left alone
   (`server/cli_gate_caches.go#cli.cleanCache`).
 - A tool runs in the home directory with a short list of variables (`server/gate_caches.go#cli.cacheEnv`), not with
-  the shell's. When a variable of the shell, such as `GOMODCACHE` or `XDG_CACHE_HOME`, puts the cache elsewhere, that
-  place is shown with the command to run by hand, and nothing is cleaned (`server/gate_caches.go#cli.cacheMovers`).
-  Homebrew, Podman and, for the `XDG` variables, pnpm and Yarn are not even asked then: these could have them reach
-  another engine, or run a program of the project.
+  the shell's. When a variable of the shell, such as `GOMODCACHE`, puts the cache elsewhere, that place is shown with
+  the command to run by hand, and nothing is cleaned (`server/gate_caches.go#cli.cacheMovers`). When it names a file or
+  folder of settings (`PIP_CONFIG_FILE`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`), or belongs to Homebrew or Podman, the
+  tool is not even asked, so no place and size are shown: a project's settings could have it run a program or reach
+  another engine.
 - Not cleaned either: with a program found first in a repository, a virtual environment or `node_modules/.bin`
   (`server/gate_caches.go#cli.projectProgram`), a container engine on another machine
   (`server/gate_caches.go#localEngine`), and a folder that holds the home directory or the project the command runs in
