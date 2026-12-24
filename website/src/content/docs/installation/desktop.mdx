@@ -526,7 +526,9 @@ seconds. On macOS the system reloads it, and after four times in five minutes th
 `termote update --check`, never GitHub, at most once an hour. **Update Termote** asks first, then the app runs
 `termote update` itself in the background, never in a tab (the browser opens one); a Homebrew install updates
 with brew. Settings closes and Termote stays on screen: a bar at the bottom of the sidebar shows **Updating the
-server** (in a narrow window, or a focus window, the bar sits in the header as a small icon that opens it). The
+server** (in a narrow window, or a focus window, the bar sits in the header as a small icon that opens it), with
+a percentage while the new version downloads. The other steps have none, nor does a Homebrew install or a server
+too old to report its download: the bar only pulses. The
 terminals reconnect after the server's restart, and the app starts its link again once the new version
 answers. The app never stops an update that is still running (✕ only hides the bar): a failed one rolls itself
 back, and the bar's **Details** opens what it said.

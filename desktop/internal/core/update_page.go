@@ -7,7 +7,6 @@ import (
 	"html"
 	"io"
 	"net/http"
-	"strconv"
 	"strings"
 )
 
@@ -85,7 +84,8 @@ type UpdateAnswer struct {
 
 // UpdateStatusAnswer is GET /desktop/update-status: State is idle,
 // confirming, server, app, cancelling, ready, restarting, done or failed;
-// Done and Total (-1: unknown) only in app; Message in done and failed;
+// Done and Total (-1: unknown) in app, and in server while termote update
+// tells its download (absent otherwise); Message in done and failed;
 // Details when /desktop/update has more to show.
 type UpdateStatusAnswer struct {
 	State   string `json:"state"`
@@ -195,6 +195,8 @@ func (p *Proxy) updateStatus() UpdateStatusAnswer {
 			if a.Total == 0 {
 				a.Total = -1
 			}
+		case SelfServer:
+			a.Done, a.Total = server.Done, server.Total
 		case SelfReady:
 			// Hidden: the bar shows nothing, not the Updater's run that
 			// came before it.
@@ -216,6 +218,7 @@ func (p *Proxy) updateStatus() UpdateStatusAnswer {
 		a.State, a.Message, a.Details = "confirming", "", false
 	case UpdateRunning:
 		a.State, a.Message = "server", ""
+		a.Done, a.Total = server.Done, server.Total
 	case UpdateDone:
 		a.State = "done"
 	case UpdateFailed:
@@ -458,6 +461,7 @@ func updatePage(lang string, st UpdateStatus, old bool) string {
 		if st.Slow {
 			b.WriteString(`<p>` + tr("update.page.slow") + `</p>`)
 		}
+		b.WriteString(serverDownload(lang, st))
 	case UpdateDone:
 		title = st.Message
 		b.WriteString(`<p><a class="button" href="/">` + tr("page.open") + `</a></p>`)
@@ -475,6 +479,16 @@ func updatePage(lang string, st UpdateStatus, old bool) string {
 		b.WriteString(`<p><a href="/">` + tr("page.backToTermote") + `</a></p>`)
 	}
 	return pageShell(lang, refresh, "", title, nil, b.String())
+}
+
+// serverDownload is the line of the server's download under way, in lang; ""
+// while none is known.
+func serverDownload(lang string, st UpdateStatus) string {
+	pct := updateProgressText(st.Done, st.Total)
+	if pct == "" {
+		return ""
+	}
+	return `<p>` + NativeText(lang, "update.page.download", pct) + `</p>`
 }
 
 // takeAppOldKey reports whether key is the app-old page's current one, and
@@ -556,12 +570,13 @@ func selfUpdatePage(lang string, st SelfStatus, server UpdateStatus, key string)
 	case SelfServer:
 		title = tr("self.page.server", st.Target)
 		b.WriteString(`<p>` + tr("self.page.serverNote", html.EscapeString(st.App)) + `</p>`)
+		b.WriteString(serverDownload(lang, server))
 	case SelfApp:
 		title = tr("self.page.app", st.App, st.To)
 		if st.Doing != "" {
-			pct := ""
-			if st.Total > 0 {
-				pct = " " + strconv.FormatInt(min(st.Done*100/st.Total, 100), 10) + "%"
+			pct := updateProgressText(st.Done, st.Total)
+			if pct != "" {
+				pct = " " + pct
 			}
 			b.WriteString(`<p>` + html.EscapeString(st.Doing) + `…` + pct + `</p>`)
 		}

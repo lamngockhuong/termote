@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-24
 ---
 
 # Self-update
@@ -68,6 +68,13 @@ the user to name the version (`server/release_tags.go#cli.latestRelease`).
 
 - The archive is downloaded into a temporary folder before anything else changes
   (`server/cli_update.go#cli.cmdUpdate`).
+- While it downloads, `update` shows how far it is, only when the server told a size of at most the
+  download cap (`server/cli_update_progress.go#cli.watchDownload`): on a terminal, a percentage on one line
+  redrawn in place; to a pipe, a file or an agent, nothing, unless `TERMOTE_UPDATE_PROGRESS=1` is in
+  its environment, as the desktop app sets it. It then prints lines of
+  `::termote-progress:: download <done> <total>` (bytes) and one `::termote-progress:: end` once the
+  download ended or failed. A percentage is reported once, at most every 250 ms
+  (`server/cli_update_progress.go#downloadProgress.report`). No other step has a percentage.
 - From 1.10.0 on, its SHA-256 must appear in the release's `checksums.txt`, whose Ed25519 signature
   `checksums.txt.sig` must verify with the public key pinned in the binary; then "Signature and
   checksum verified" (`server/release_sign.go#firstSignedVersion`,

@@ -210,6 +210,7 @@ Manual testing checklist for Termote features before release.
 - [ ] `termote update` updates to the latest stable release (1.0 or later)
 - [ ] `termote update --version X.Y.Z` pins to a specific version
 - [ ] `termote update --force` reinstalls the current version
+- [ ] In a terminal the download shows its percentage on one line; `termote update --force | cat` shows none
 - [ ] Update preserves saved configuration (port, LAN, auth, mux, allowlist, Tailscale)
 - [ ] A health check on the new version passing keeps it; a failing one switches `current` back
       to the previous version and restarts it
@@ -1825,7 +1826,8 @@ these need a person and the real systems.
       "App only" moves the app past the server, Settings > About then says the app is newer than Termote
 - [ ] A server run from a checkout: no dialog offers to update the server (`termote update` refuses it)
 - [ ] Settings > About > Update Termote in the app: no tab opens, Settings closes, the sidebar's bar shows
-      "Updating the server", then "Downloading v…" with a percentage that grows, then "v… is ready" with Restart;
+      "Updating the server" with a percentage that grows while the server's archive downloads and a pulsing bar
+      in its other steps, then "Downloading v…" with a percentage that grows, then "v… is ready" with Restart;
       Restart opens the new version; the terminals keep working the whole time
 - [ ] The same in a narrow window and in a focus window: the bar is an icon in the header that opens it
 - [ ] ✕ while it downloads: "Cancelling…", then the bar goes, no `.termote-desktop-update-*` folder is left
@@ -1839,6 +1841,9 @@ these need a person and the real systems.
 - [ ] An update to a release that changes the API: after the server restarts the window shows `/desktop/update`
       (never the app-old page) with the progress and Restart
 - [ ] Windows: ready, then sign out of Windows: the next launch runs the old version, with no marker left
+- [ ] The same with the server inside WSL and on Windows: the percentage shows, and Details never shows a
+      `::termote-progress::` line
+- [ ] A server too old to tell its progress, or a Homebrew one: the bar only pulses, and the update completes
 - [ ] A failed server update: the bar says the update did not finish, Details opens `/desktop/update` with the
       output
 - [ ] An app older than the newest release: it downloads the new version by itself, with no dialog, and the bar offers

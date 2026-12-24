@@ -61,6 +61,9 @@ type UpdateStatus struct {
 	From    string // the version it ran before, when known
 	Lines   []string
 	Message string
+	// Done and Total are the bytes of the download update is at, as the
+	// target told them (Total 0: not downloading, or unknown).
+	Done, Total int64
 	// Slow: still running past updateSlow; the app keeps waiting.
 	Slow bool
 	// Retry: the update ran and failed (not a refusal), so trying again
@@ -83,9 +86,10 @@ var spawnOpen = os.Open
 // app's, so quitting the app would end the run with SIGPIPE (or EPIPE) at
 // its next write, which may be just before update's rollback. The file is
 // read as it grows into out, and removed once the run ended; a run that
-// outlives the app keeps writing to it.
+// outlives the app keeps writing to it. Its environment asks update for its
+// progress (askProgress).
 func SpawnCommand(argv []string, out io.Writer) (func() error, error) {
-	return spawnWith(argv, nil, nil, out)
+	return spawnWith(argv, askProgress(argv, os.Environ()), nil, out)
 }
 
 // spawnWith is SpawnCommand with env (nil: the app's own) and stdin (nil:
@@ -151,8 +155,8 @@ func spawnWith(argv, env []string, stdin *os.File, out io.Writer) (func() error,
 
 // wslEnv is env for running name: for wsl.exe with WSL_UTF8=1, so that what
 // it writes of its own (why it failed) comes in UTF-8, as the run's output
-// is read, not in UTF-16LE. Nothing passes it into the distro (WSLENV
-// does not name it). env nil is the app's own environment.
+// is read, not in UTF-16LE. Nothing passes it into the distro (the app
+// names only updateProgressEnv in WSLENV). env nil is the app's own environment.
 func wslEnv(name string, env []string) []string {
 	if !strings.EqualFold(filepath.Base(name), "wsl.exe") {
 		return env
@@ -240,7 +244,7 @@ func (u *Updater) begin(t Target, from string) bool {
 		return false
 	}
 	u.lastBegin = now
-	u.runs[t.ID] = &updateRun{state: UpdateConfirming, label: t.Label, from: from, started: now, out: &lineTail{}, answered: make(chan struct{})}
+	u.runs[t.ID] = &updateRun{state: UpdateConfirming, label: t.Label, from: from, started: now, out: &lineTail{progress: true}, answered: make(chan struct{})}
 	return true
 }
 
@@ -326,12 +330,15 @@ func (u *Updater) Status(t Target) UpdateStatus {
 	if r == nil || r.state == UpdateConfirming && !u.active(r, u.now()) {
 		return UpdateStatus{Target: t.Label}
 	}
+	done, total := r.out.download()
 	return UpdateStatus{
 		State:   r.state,
 		Target:  r.label,
 		From:    r.from,
 		Lines:   r.out.lines(),
 		Message: r.message,
+		Done:    done,
+		Total:   total,
 		Slow:    r.state == UpdateRunning && u.now().Sub(r.started) >= updateSlow,
 		Retry:   r.retry,
 	}
@@ -389,6 +396,8 @@ func (u *Updater) step(r *updateRun, argv []string) error {
 		r.out.Write([]byte(err.Error() + "\n"))
 		return err
 	}
+	// A run that ended in the middle of its download downloads no more.
+	defer r.out.endDownload()
 	return wait()
 }
 
@@ -470,8 +479,11 @@ func homebrewPrefixOf(exe string) (string, bool) {
 // again (a progress line), each line bounded. A carriage return right before
 // a line feed only ends the line: wsl.exe ends its own messages with CRLF
 // (in UTF-16LE, a NUL between the two), which would otherwise leave them
-// blank.
+// blank. With progress, update's progress lines are kept out of the lines:
+// the last one tells the download, which any other line ends.
 type lineTail struct {
+	progress bool // set before the first write
+
 	mu   sync.Mutex
 	done []string
 	cur  []rune
@@ -481,6 +493,8 @@ type lineTail struct {
 	// cr: a carriage return came last; the next character kept starts the
 	// line again, unless it is a line feed.
 	cr bool
+	// got and total are the download's bytes (total 0: none).
+	got, total int64
 }
 
 // ansiOpenRe is the start of an escape that has not ended yet.
@@ -506,8 +520,17 @@ func (l *lineTail) Write(p []byte) (int, error) {
 	for _, r := range ansiRe.ReplaceAllString(string(data[:cut]), "") {
 		switch {
 		case r == '\n':
-			l.done = append(l.done, string(l.cur))
+			line := string(l.cur)
 			l.cur, l.cr = l.cur[:0], false
+			if l.progress {
+				rest, ok := strings.CutPrefix(line, updateProgressPrefix)
+				l.got, l.total = 0, 0
+				if ok {
+					l.got, l.total = parseUpdateProgress(rest)
+					continue
+				}
+			}
+			l.done = append(l.done, line)
 			if len(l.done) > updateLines {
 				l.done = l.done[len(l.done)-updateLines:]
 			}
@@ -529,12 +552,27 @@ func (l *lineTail) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// lines is the kept lines, the one still being written last.
+// download is the bytes of the download under way and its size; 0, 0 when
+// there is none.
+func (l *lineTail) download() (got, total int64) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.got, l.total
+}
+
+func (l *lineTail) endDownload() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.got, l.total = 0, 0
+}
+
+// lines is the kept lines, the one still being written last (never a part
+// of a progress line).
 func (l *lineTail) lines() []string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	out := append([]string(nil), l.done...)
-	if len(l.cur) > 0 {
+	if len(l.cur) > 0 && !(l.progress && partOfProgress(string(l.cur))) {
 		out = append(out, string(l.cur))
 	}
 	if len(out) > updateLines {

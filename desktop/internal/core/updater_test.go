@@ -536,7 +536,7 @@ func TestSpawnCommand(t *testing.T) {
 		t.Fatalf("wait: %v", err)
 	}
 	// Written before and after a pause longer than a poll, then PASS.
-	if !l.contains("stdout is a file") || !l.contains("stderr is a file") || !l.contains("after the pause") || !l.contains("PASS") {
+	if !l.contains("stdout is a file") || !l.contains("stderr is a file") || !l.contains("after the pause") || !l.contains("asked 1") || !l.contains("PASS") {
 		t.Fatalf("%q", l.lines())
 	}
 	if left, _ := filepath.Glob(filepath.Join(os.TempDir(), "termote-update-*.log")); len(left) > 0 {
@@ -576,6 +576,7 @@ func TestHelperPrints(t *testing.T) {
 	if os.Getenv("TERMOTE_TEST_SPAWN") != "1" {
 		return
 	}
+	fmt.Println("asked", os.Getenv(updateProgressEnv))
 	for name, f := range map[string]*os.File{"stdout": os.Stdout, "stderr": os.Stderr} {
 		if st, err := f.Stat(); err == nil && st.Mode().IsRegular() {
 			fmt.Fprintf(f, "%s is a file\n", name)

@@ -872,8 +872,8 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   updates the server alone through the same dialog when the target's check says it is behind and its install
   updates itself (the stage is kept), and otherwise starts nothing and answers 409 `update_ready`, showing the
   ready update again. The PWA's bar reads
-  `GET /desktop/update-status` (token, same origin, `no-store`): the state, the app's version, its
-  download's bytes, a message (plain text, escaped by React) and whether `/desktop/update` has more to show;
+  `GET /desktop/update-status` (token, same origin, `no-store`): the state, the app's version, the bytes of its
+  download or of the server's, a message (plain text, escaped by React) and whether `/desktop/update` has more to show;
   a ready update the user hid reads as idle. `POST /desktop/update-restart` and `POST /desktop/update-cancel`
   (token, same origin, an empty or `{}` body of at most 1 KB, else 400) answer 204, or 409 with a code
   (`update_not_ready`, `update_failed` when the restart did not go on, its reason in the status, `update_running`). Cancel never stops the server's part (the Updater never kills
@@ -901,16 +901,22 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   would skip its rollback): past 10 min the page says it is still running. The run's stdout and stderr are
   a temporary file the app reads as it grows, never a pipe the app holds, so quitting the app does not end
   the run by SIGPIPE; a check in flight when the run ends is not kept. The page shows the run's last
-  200 lines, escape sequences and control characters removed, HTML-escaped, only for a run the app
-  started. After a successful run, and when the event feed connects again and the server reports another
-  version that holds for two reads 5 s apart (an update that rolls back changes it twice), the app starts
-  its link again under the link's start lock. A server whose `apiVersion` differs from the page's makes the
-  desktop page open `/desktop/app-old` (the app is older than Termote there; `?termote=older` when the
-  server's is the older API: Termote needs the update) instead of reloading the same embedded page. While the
-  app's own update runs or waits ready (`server`, `app`, `cancelling`, `ready`, `restarting`),
-  `/desktop/app-old` sends the window to `/desktop/update` instead (`writeGoTo`): a release that bumps the API
-  leaves the PWA once the server restarts, and the progress and the restart stay reachable, with no
-  app-old ⇄ `/` loop. The app
+  200 lines, escape sequences and control characters removed, HTML-escaped, only for a run the app started. The
+  app asks that run for its download's progress (`update_progress.go`): `TERMOTE_UPDATE_PROGRESS=1` in its
+  environment, never a flag (an older `update` would refuse it), and through `wsl.exe` by naming that one
+  variable, and nothing else of the app's, in `WSLENV` after what the user's own names. What the target writes
+  is not trusted: a line starting with `::termote-progress::` never shows in the output, whole or partly
+  written, and only two whole numbers of at most 10 digits are read from it, the size over 0 and at most 1 GiB,
+  the count at most the size; anything else, any other line and the run's end read as no download, and nothing
+  but the last pair is kept. Both constants equal the CLI's (a server test compares them). After a successful
+  run, and when the event feed connects again and the server reports another version that holds for two reads 5
+  s apart (an update that rolls back changes it twice), the app starts its link again under the link's start
+  lock. A server whose `apiVersion` differs from the page's makes the desktop page open `/desktop/app-old` (the
+  app is older than Termote there; `?termote=older` when the server's is the older API: Termote needs the
+  update) instead of reloading the same embedded page. While the app's own update runs or waits ready (`server`,
+  `app`, `cancelling`, `ready`, `restarting`), `/desktop/app-old` sends the window to `/desktop/update` instead
+  (`writeGoTo`): a release that bumps the API leaves the PWA once the server restarts, and the progress and the
+  restart stay reachable, with no app-old ⇄ `/` loop. The app
   adds no runner for the terminal backend: its update is the PWA's `mux-update` task on the target's
   server (Mux backend update in [mux.md](mux.md)), and where no tab can run it (`unsupported_shell`,
   `no_client`, psmux) Settings shows the command, never `POST /desktop/update`.

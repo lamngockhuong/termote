@@ -15,15 +15,22 @@ interface Props {
   update: DesktopUpdate
 }
 
-// The percentage of the app's download; null while it is unknown.
-function percentOf(done?: number, total?: number): number | null {
-  if (!total || total <= 0 || done === undefined) return null
+// The percentage of the download under way, the app's or the server's; null
+// while its size is unknown and in every other step. The app leaves out a
+// done of 0.
+function percentOf({
+  state,
+  done = 0,
+  total,
+}: DesktopUpdate['status']): number | null {
+  if (state !== 'app' && state !== 'server') return null
+  if (!total || total <= 0) return null
   return Math.max(0, Math.min(100, Math.floor((done * 100) / total)))
 }
 
-// The desktop app's update in the background: the server's part, the app's
-// download with its percentage, the restart once ready, and how it ended.
-// Nothing while no update shows.
+// The desktop app's update in the background: the server's part and the app's,
+// each with the percentage of its download, the restart once ready, and how it
+// ended. Nothing while no update shows.
 export function UpdateProgressBar({ variant, update }: Props) {
   const { t } = useT()
   const [anchor, setAnchor] = useState<DOMRect | null>(null)
@@ -40,8 +47,7 @@ export function UpdateProgressBar({ variant, update }: Props) {
   if (!shown) return null
   if (variant === 'full') return <UpdateRow update={update} />
 
-  const percent =
-    status.state === 'app' ? percentOf(status.done, status.total) : null
+  const percent = percentOf(status)
   const summary = rowLabel(status, t)
   const label = t('desktop.update.label', {
     summary: percent === null ? summary : `${summary} ${percent}%`,
@@ -144,8 +150,7 @@ function UpdateRow({ update }: { update: DesktopUpdate }) {
   const { t } = useT()
   const { status, restart, cancel } = update
   const [busy, setBusy] = useState(false)
-  const percent =
-    status.state === 'app' ? percentOf(status.done, status.total) : null
+  const percent = percentOf(status)
   const label = rowLabel(status, t)
   const withBar =
     status.state === 'server' ||

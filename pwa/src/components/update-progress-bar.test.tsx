@@ -53,6 +53,44 @@ describe('UpdateProgressBar', () => {
     expect(u.cancel).toHaveBeenCalled()
   })
 
+  // Only while the server's Termote tells its download: an older one, and
+  // the steps around the download, keep the bar pulsing
+  it("shows the server's download with its percentage", () => {
+    const u = update({ state: 'server', done: 42, total: 100 })
+    const { rerender } = render(<UpdateProgressBar variant="full" update={u} />)
+    expect(screen.getByText('Updating the server')).toBeInTheDocument()
+    expect(screen.getByText('42%')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar')).toHaveAttribute(
+      'aria-valuenow',
+      '42',
+    )
+    // The app leaves a done of 0 out
+    rerender(
+      <UpdateProgressBar
+        variant="full"
+        update={update({ state: 'server', total: 100 })}
+      />,
+    )
+    expect(screen.getByText('0%')).toBeInTheDocument()
+    rerender(
+      <UpdateProgressBar variant="full" update={update({ state: 'server' })} />,
+    )
+    expect(screen.queryByText(/%$/)).toBeNull()
+    expect(screen.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow')
+    rerender(<UpdateProgressBar variant="rail" update={u} />)
+    expect(screen.getByTestId('update-progress-chip')).toHaveAccessibleName(
+      'Update: Updating the server 42%',
+    )
+    // Numbers in a step without a download show nothing
+    rerender(
+      <UpdateProgressBar
+        variant="full"
+        update={update({ state: 'restarting', done: 42, total: 100 })}
+      />,
+    )
+    expect(screen.queryByText(/%$/)).toBeNull()
+  })
+
   it('offers the restart once ready, and hides it', async () => {
     const u = update({ state: 'ready', to: '2.46.0' })
     render(<UpdateProgressBar variant="full" update={u} />)

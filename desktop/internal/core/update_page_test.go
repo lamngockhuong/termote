@@ -428,6 +428,12 @@ func TestSelfUpdatePage(t *testing.T) {
 			t.Errorf("%s: %s", c.st.State, body)
 		}
 	}
+	// The server's download, while its Termote tells it
+	server.Done, server.Total = 42, 100
+	st := SelfStatus{State: SelfServer, Target: "x", App: "2.39.0", Step: StepUpdater}
+	if body := selfUpdatePage("vi", st, server, ""); !strings.Contains(body, "<p>Đang tải… 42%</p>") {
+		t.Fatal(body)
+	}
 	if body := selfUpdatePage("en", SelfStatus{State: SelfFailed, Message: "m"}, server, ""); strings.Contains(body, "check=1") {
 		t.Fatal(body)
 	}
@@ -741,6 +747,55 @@ func TestProxyUpdateStatusRoutes(t *testing.T) {
 		t.Fatalf("cancel: %d", w.Code)
 	}
 	waitState(t, s2, SelfIdle)
+}
+
+// The server's download shows its bytes, in the app's own update and in a run
+// of the Updater alone, and none once it ended; its lines stay out of the
+// details page.
+func TestProxyUpdateStatusServerDownload(t *testing.T) {
+	b := newFakeBackend(t, "serve")
+	p, h := newTestProxy(t, b)
+	out, finish := make(chan io.Writer, 1), make(chan struct{})
+	u := NewUpdater(func(_ []string, w io.Writer) (func() error, error) {
+		out <- w
+		return func() error { <-finish; return nil }, nil
+	}, func(context.Context, []string) ([]byte, error) { return nil, nil })
+	p.Updates = u
+	status := func() string {
+		t.Helper()
+		return strings.TrimSpace(do(h, http.MethodGet, "/desktop/update-status", nil, withToken()).Body.String())
+	}
+	page := func() string { return do(h, http.MethodGet, "/desktop/update", nil, nil).Body.String() }
+	u.Begin(b.Target, "2.39.0")
+	u.Start(b.Target, false)
+	w := <-out
+	io.WriteString(w, "Updating v2.39.0\n")
+	if got := status(); got != `{"state":"server","details":true}` || strings.Contains(page(), "%</p>") {
+		t.Fatalf("no progress told: %s %s", got, page())
+	}
+	io.WriteString(w, updateProgressPrefix+"download 57 100\n")
+	if got := status(); got != `{"state":"server","done":57,"total":100,"details":true}` {
+		t.Fatal(got)
+	}
+	if body := page(); !strings.Contains(body, "<p>Downloading… 57%</p>") || strings.Contains(body, "termote-progress") {
+		t.Fatal(body)
+	}
+	// The app's own update, its server's part under way
+	s, _ := stagedSelf(t, nil)
+	p.Self = s
+	s.Begin(b.Target, "2.39.0", "2.40.0")
+	s.Answer(ChoiceBoth, StepUpdater)
+	if got := status(); got != `{"state":"server","done":57,"total":100,"details":true}` || !strings.Contains(page(), "Downloading… 57%") {
+		t.Fatal(got)
+	}
+	io.WriteString(w, updateProgressPrefix+"end\n")
+	if got := status(); got != `{"state":"server","details":true}` || strings.Contains(page(), "%</p>") {
+		t.Fatal(got)
+	}
+	close(finish)
+	for deadline := time.Now().Add(5 * time.Second); u.Busy(b.Target) && time.Now().Before(deadline); {
+		time.Sleep(5 * time.Millisecond)
+	}
 }
 
 // The server's part shows as one state, and only its end can be cleared;

@@ -123,6 +123,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `desktop/internal/core/html_frame.go`             | Desktop: an HTML preview's frame by one-time key, no token          |
 | `desktop/internal/core/opgate.go`                 | Desktop: one change per target (web, update, server)                |
 | `desktop/internal/core/update_page.go`            | Desktop: update routes, its page, the status the PWA reads          |
+| `desktop/internal/core/update_progress.go`        | Desktop: asks `termote update` for its download's bytes, reads them |
+| `server/cli_update_progress.go`                   | `termote update`: the download's percentage, or lines for the app   |
 | `desktop/internal/core/self_update.go`            | Desktop: the app's own update: download, ready, restart, quit       |
 | `pwa/src/components/update-progress-bar.tsx`      | Desktop: the update's bar in the sidebar or the header              |
 | `desktop/internal/core/server_control.go`         | Desktop: Start, Stop, Restart through the target's CLI              |

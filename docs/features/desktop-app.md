@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-24
 ---
 
 # Desktop app
@@ -132,7 +132,11 @@ running the server's own CLI.
 - **Updates:** Settings > About learns of a newer Termote from the target's
   `termote update --check --json`, never from GitHub; the app runs `termote update` itself after a
   native dialog, and updates its own binary separately (`desktop/internal/core/release.go`,
-  `desktop/internal/core/updater.go#Updater.run`, `desktop/README.md#termote-desktop-app`). See
+  `desktop/internal/core/updater.go#Updater.run`, `desktop/README.md#termote-desktop-app`). While the
+  server's archive downloads, the bar and `/desktop/update` show its percentage; the checks, the install and
+  the restart, a Homebrew install, an unknown size and a Termote too old to tell its progress show the
+  pulsing bar alone (`desktop/internal/core/update_progress.go#askProgress`, `#parseUpdateProgress`,
+  `pwa/src/components/update-progress-bar.tsx#percentOf`). See
   [self-update.md](self-update.md).
 - **Machines:** added and removed through the CLI's consent flags; see [machines.md](machines.md)
   (`desktop/internal/core/cli_contract.txt`).

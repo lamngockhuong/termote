@@ -218,7 +218,8 @@ tab, the app runs `termote update` itself (`internal/core/updater.go`) after a n
 background, and never kills it; a Homebrew install updates with brew by absolute path. The PWA stays on
 screen: a bar at the bottom of the sidebar (in the header of a narrow or focus window) shows the update, with
 a "Details" link to `/desktop/update`, the run's output (also where the old-termote page, which loads no PWA,
-follows it). After Cancel nothing changes. When the server comes back on another version, the link starts
+follows it). While the server's archive downloads, both show its percentage (`internal/core/update_progress.go`);
+the other steps, a Homebrew install and a Termote too old to tell it only pulse. After Cancel nothing changes. When the server comes back on another version, the link starts
 again (`version_watch.go`).
 
 The app updates itself to the newest release (`internal/core/self_update.go`), whatever version its server runs:

@@ -2294,7 +2294,8 @@ termote update --force           # Force reinstall current version
 1. Fetch the newest published stable 1.x release from GitHub (the releases list, not the tags: a draft still waiting for approval already has its tag) (or use `--version` to pin)
 2. Download the archive and its checksum (mandatory), verify it; from 1.10.0 the checksum comes
    from the release's `checksums.txt`, whose Ed25519 signature (`checksums.txt.sig`) must verify
-   with the key pinned in the binary (`server/release_sign.go`)
+   with the key pinned in the binary (`server/release_sign.go`). The download's percentage shows on a terminal
+   and in the desktop app (`server/cli_update_progress.go`)
 3. Unpack into `versions/<v>`, switch the `current` pointer atomically
 4. Restart the service, wait until health reports the new version and keeps answering
 5. Otherwise switch `current` back to the previous version and restart it (both kept)
