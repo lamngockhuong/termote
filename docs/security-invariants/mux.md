@@ -876,7 +876,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   for a full client on a backend with worktrees). Files copied from the main checkout into a
   worktree Termote makes, symlinks made there, setup commands run after the create, teardown
   commands run before Termote removes it, and check commands run in a job's worktree once its agent says
-  it is done (only for a job whose approved run asks for it, and once it has a slot, Checks in agents.md).
+  it is done (only for a job whose approved run asks for it, and once it has a slot, or without one where the
+  gate's state directory cannot be used, Checks in agents.md).
   - _No path from a client_: every route names a repository by `groupId` only, the run by its 16-hex
     `runId`; the key is the real path (`EvalSymlinks`, `worktreeSetupKey`, compared without case on
     Windows and macOS) of the entry `Linked == false` in `ListWorktrees(groupId)`, else the list's

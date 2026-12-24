@@ -163,7 +163,8 @@ commit is still the same and its tracked files are as committed (`server/job_che
 When the agent went on meanwhile, that run counts for nothing and its next turn is judged.
 
 A check takes one of the slots of [`termote gate`](command-gate.md), so checks and the commands run by hand
-never use more together than the user allows (`server/job_check_slot.go#checkGate.wait`). It waits for a slot
+never use more together than the user allows (`server/job_check_slot.go#checkGate.wait`). Only where the gate's
+state directory cannot be used does the check run without a slot, not limited, which its log says. It waits for a slot
 only, whatever the machine's load or free disk space. The wait is not part of the check's timeout. The job
 says that its check waits, and since when. When the slot comes, Termote looks again: Automation still on, the
 same commit, the approval in force, the agent still at rest. The part of this look that keeps Automation from being
