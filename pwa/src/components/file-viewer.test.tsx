@@ -45,6 +45,7 @@ import {
   useMostButtons,
 } from './file-viewer'
 
+const mockScroll = vi.fn()
 const mockContent = vi.fn()
 const mockImage = vi.fn()
 const mockDocument = vi.fn()
@@ -54,6 +55,9 @@ const mockBlame = vi.fn()
 // The desktop editor: shows where it was told to open
 // What the desktop editor gives a preview that scrolls with it, when set
 const sync = vi.hoisted(() => ({ side: undefined as SyncSide | undefined }))
+vi.mock('../utils/scroll-within', () => ({
+  scrollWithin: (...a: unknown[]) => mockScroll(...a),
+}))
 vi.mock('./code-editor', async () => {
   const { useEffect } = await import('react')
   return { default: MockCodeEditor }
@@ -590,19 +594,18 @@ describe('FileViewer: Markdown', () => {
   })
 
   it('starts at the heading of the link once, not again after Source', async () => {
-    const scrollIntoView = vi.fn()
-    Element.prototype.scrollIntoView = scrollIntoView
+    mockScroll.mockReset()
     mockContent.mockResolvedValue(md('# A\n\n## Usage'))
     show({ path: 'docs/a.md', anchor: 'usage' })
     await screen.findByTestId('markdown-preview')
-    expect(scrollIntoView).toHaveBeenCalledTimes(1)
+    expect(mockScroll).toHaveBeenCalledTimes(1)
 
     const toggle = screen.getByRole('button', { name: 'Preview' })
     fireEvent.click(toggle)
     await screen.findByTestId('code-block')
     fireEvent.click(toggle)
     expect(await screen.findByTestId('markdown-preview')).toBeInTheDocument()
-    expect(scrollIntoView).toHaveBeenCalledTimes(1)
+    expect(mockScroll).toHaveBeenCalledTimes(1)
   })
 
   it('restores where Back left it once, not again after Source', async () => {
@@ -618,8 +621,7 @@ describe('FileViewer: Markdown', () => {
   })
 
   it('starts at the heading when Source showed first', async () => {
-    const scrollIntoView = vi.fn()
-    Element.prototype.scrollIntoView = scrollIntoView
+    mockScroll.mockReset()
     localStorage.setItem(
       'termote-settings',
       JSON.stringify({ markdownPreview: false }),
@@ -629,7 +631,7 @@ describe('FileViewer: Markdown', () => {
     await screen.findByTestId('code-block')
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
     await screen.findByTestId('markdown-preview')
-    expect(scrollIntoView).toHaveBeenCalledTimes(1)
+    expect(mockScroll).toHaveBeenCalledTimes(1)
   })
 
   it('hands a followed link and where it was left to the caller', async () => {

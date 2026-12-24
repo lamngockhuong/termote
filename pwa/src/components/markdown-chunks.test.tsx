@@ -35,7 +35,12 @@ const END = doc.chunks.findIndex((c) => c.text.startsWith('## End'))
 
 let io: { cb: IntersectionObserverCallback; seen: Set<Element> } | undefined
 const root = { options: undefined as IntersectionObserverInit | undefined }
-const scrollIntoView = vi.fn()
+const mockScroll = vi.fn()
+vi.mock('../utils/scroll-within', () => ({
+  scrollWithin: (...a: unknown[]) => mockScroll(...a),
+}))
+// What the preview was scrolled to last
+const scrolledTo = () => mockScroll.mock.calls.at(-1)?.[1]
 
 let files = 0
 function show(over: Record<string, unknown> = {}) {
@@ -75,8 +80,7 @@ const near = (...at: number[]) =>
   })
 
 beforeEach(() => {
-  scrollIntoView.mockReset()
-  Element.prototype.scrollIntoView = scrollIntoView
+  mockScroll.mockReset()
   vi.stubGlobal('innerHeight', 20)
   vi.stubGlobal('CSS', { supports: () => false })
   vi.stubGlobal(
@@ -142,14 +146,11 @@ describe('MarkdownPreview in chunks', () => {
     await near(1)
     fireEvent.click(screen.getByRole('button', { name: 'the end' }))
     expect(drawn()).toEqual([0, 1, END])
-    expect(scrollIntoView.mock.contexts.at(-1)).toHaveTextContent('End')
+    expect(scrolledTo()).toHaveTextContent('End')
     fireEvent.click(screen.getByRole('button', { name: 'spot' }))
-    expect(scrollIntoView.mock.contexts.at(-1)).toHaveAttribute(
-      'data-name',
-      'user-content-spot',
-    )
+    expect(scrolledTo()).toHaveAttribute('data-name', 'user-content-spot')
     fireEvent.click(screen.getByRole('button', { name: '1' }))
-    expect(scrollIntoView.mock.contexts.at(-1)).toHaveTextContent('The note')
+    expect(scrolledTo()).toHaveTextContent('The note')
     await near(END + 1)
     box().scrollTop = 50
     fireEvent.click(screen.getByRole('button', { name: 'gone' }))
@@ -159,7 +160,7 @@ describe('MarkdownPreview in chunks', () => {
   it('opens at the anchor of a link from another file', () => {
     show({ anchor: 'end' })
     expect(drawn()).toEqual([END])
-    expect(scrollIntoView.mock.contexts.at(-1)).toHaveTextContent('End')
+    expect(scrolledTo()).toHaveTextContent('End')
   })
 
   it('opens an anchor it does not have at the top, saying so', () => {
@@ -259,9 +260,9 @@ describe('MarkdownPreview in chunks', () => {
     ).toEqual(['Top', 'Second', 'End', 'Footnotes'])
     fireEvent.click(within(nav).getByRole('button', { name: 'End' }))
     expect(drawn()).toEqual([0, END])
-    scrollIntoView.mockClear()
+    mockScroll.mockClear()
     resized()
-    expect(scrollIntoView.mock.contexts.at(-1)).toHaveTextContent('End')
+    expect(scrolledTo()).toHaveTextContent('End')
     disconnect.mockClear()
     view.again({ finding: true })
     expect(disconnect).toHaveBeenCalled()

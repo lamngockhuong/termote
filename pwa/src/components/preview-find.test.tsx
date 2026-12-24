@@ -11,6 +11,11 @@ import {
   TextPreviewFind,
 } from './preview-find'
 
+const mockScroll = vi.fn()
+vi.mock('../utils/scroll-within', () => ({
+  scrollWithin: (...a: unknown[]) => mockScroll(...a),
+}))
+
 class FakeHighlight extends Set<Range> {}
 let registry: Map<string, FakeHighlight>
 
@@ -49,14 +54,12 @@ const status = () =>
   (document.querySelector('[aria-live]') as HTMLElement).textContent
 
 describe('PreviewFind', () => {
-  let scroll: ReturnType<typeof vi.fn>
   beforeEach(() => {
     registry = new Map()
     vi.stubGlobal('Highlight', FakeHighlight)
     vi.stubGlobal('CSS', { highlights: registry })
     vi.useFakeTimers()
-    scroll = vi.fn()
-    Element.prototype.scrollIntoView = scroll as never
+    mockScroll.mockReset()
   })
   afterEach(() => {
     vi.useRealTimers()
@@ -73,7 +76,8 @@ describe('PreviewFind', () => {
     expect(painted()).toEqual(['beta', 'beta', 'beta'])
     const first = registry.get(FIND_CURRENT)?.values().next().value as Range
     expect(first.startContainer.parentElement?.tagName).toBe('STRONG')
-    expect(scroll).toHaveBeenCalledTimes(1)
+    expect(mockScroll).toHaveBeenCalledTimes(1)
+    expect(mockScroll.mock.calls[0][0]).toBe(screen.getByTestId('root'))
     fireEvent.keyDown(box(), { key: 'Enter' })
     expect(status()).toBe('2 of 3')
     fireEvent.keyDown(box(), { key: 'Enter', shiftKey: true })
@@ -81,7 +85,7 @@ describe('PreviewFind', () => {
     expect(status()).toBe('3 of 3')
     const now = registry.get(FIND_CURRENT)?.values().next().value as Range
     expect(now.startContainer.parentElement?.tagName).toBe('CODE')
-    expect(scroll).toHaveBeenCalledTimes(4)
+    expect(mockScroll).toHaveBeenCalledTimes(4)
   })
 
   it('matches case and a regex when asked, and tells an invalid one', () => {
@@ -117,7 +121,7 @@ describe('PreviewFind', () => {
     type('beta')
     fireEvent.keyDown(box(), { key: 'Enter' })
     expect(status()).toBe('2 of 2')
-    const calls = scroll.mock.calls.length
+    const calls = mockScroll.mock.calls.length
     const root = screen.getByTestId('root')
     const p = document.createElement('p')
     p.textContent = 'beta first'
@@ -128,7 +132,7 @@ describe('PreviewFind', () => {
     act(() => vi.advanceTimersByTime(REINDEX_DEBOUNCE))
     // The same match, now the third; not scrolled to again
     expect(status()).toBe('3 of 3')
-    expect(scroll.mock.calls.length).toBe(calls)
+    expect(mockScroll.mock.calls.length).toBe(calls)
     // A change that leaves the text as it was keeps the same reading
     await act(async () => {
       root.append(document.createElement('span'))
@@ -266,29 +270,41 @@ describe('TextPreviewFind', () => {
 })
 
 describe('scrollToRange', () => {
-  it('opens the disclosures the match is in, and centres the match in its scroller', () => {
-    document.body.innerHTML =
-      '<div id="s" style="overflow-y:auto"><details><summary>s</summary><p>hidden beta</p></details></div>'
-    const s = document.getElementById('s') as HTMLElement
-    const p = document.querySelector('p') as HTMLElement
-    p.scrollIntoView = vi.fn()
-    const r = document.createRange()
-    r.selectNodeContents(p.firstChild as Text)
-    r.getBoundingClientRect = () => ({ top: 500, height: 20 }) as DOMRect
-    s.getBoundingClientRect = () => ({ top: 0, height: 200 }) as DOMRect
-    scrollToRange(r)
-    expect(document.querySelector('details')?.open).toBe(true)
-    expect(p.scrollIntoView).toHaveBeenCalledWith({
-      block: 'center',
-      inline: 'nearest',
-    })
-    expect(s.scrollTop).toBe(410)
+  afterEach(() => {
     document.body.innerHTML = ''
+  })
+  // The match "beta" in the paragraph of html
+  function match(html: string) {
+    document.body.innerHTML = html
+    const p = document.querySelector('p') as HTMLElement
+    const range = document.createRange()
+    range.selectNodeContents(p.firstChild as Text)
+    mockScroll.mockReset()
+    return { p, range, root: document.getElementById('root') as HTMLElement }
+  }
+
+  it('opens the disclosures the match is in, and centres the match in its scroll box', () => {
+    const { range, root } = match(
+      '<div id="root"><details><summary>s</summary><p>beta</p></details></div>',
+    )
+    range.getClientRects = () => [{}] as unknown as DOMRectList
+    scrollToRange(range, root)
+    expect(document.querySelector('details')?.open).toBe(true)
+    expect(mockScroll.mock.calls).toEqual([[root, range, 'center']])
+  })
+
+  it('centres the element of a match that does not show', () => {
+    const { p, range, root } = match('<div id="root"><p> </p></div>')
+    range.getClientRects = () => [] as unknown as DOMRectList
+    scrollToRange(range, root)
+    expect(mockScroll.mock.calls).toEqual([[root, p, 'center']])
   })
 
   it('does nothing for a range in no element', () => {
-    const r = document.createRange()
-    r.setStart(document, 0)
-    expect(() => scrollToRange(r)).not.toThrow()
+    mockScroll.mockReset()
+    const none = document.createRange()
+    none.setStart(document, 0)
+    scrollToRange(none, document.body)
+    expect(mockScroll).not.toHaveBeenCalled()
   })
 })

@@ -23,7 +23,12 @@ vi.mock('../utils/highlight', async (orig) => ({
   highlightLang: (...a: unknown[]) => mockHighlight(...a),
 }))
 
-const scrollIntoView = vi.fn()
+const mockScroll = vi.fn()
+vi.mock('../utils/scroll-within', () => ({
+  scrollWithin: (...a: unknown[]) => mockScroll(...a),
+}))
+// What the preview was scrolled to, in order
+const scrolledTo = () => mockScroll.mock.calls.map(([, el]) => el)
 
 function show(text: string, over: Record<string, unknown> = {}) {
   const props = {
@@ -44,8 +49,7 @@ function show(text: string, over: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   mockHighlight.mockReset().mockResolvedValue(null)
-  scrollIntoView.mockReset()
-  Element.prototype.scrollIntoView = scrollIntoView
+  mockScroll.mockReset()
 })
 afterEach(() => vi.unstubAllGlobals())
 
@@ -334,7 +338,13 @@ describe('MarkdownPreview: links', () => {
     const box = screen.getByTestId('markdown-preview')
     fireEvent.click(screen.getByRole('button', { name: 'go' }))
     fireEvent.click(screen.getByRole('button', { name: 'self' }))
-    expect(scrollIntoView).toHaveBeenCalledTimes(2)
+    const usage = screen.getByRole('heading', { name: 'Usage' })
+    expect(mockScroll.mock.calls).toEqual([
+      [box, usage, 'start'],
+      [box, usage, 'start'],
+    ])
+    // What is absolute in the file is cut by it, not by the app around it
+    expect(box).toHaveClass('relative')
     box.scrollTop = 50
     fireEvent.click(screen.getByRole('button', { name: 'top' }))
     expect(box.scrollTop).toBe(0)
@@ -349,7 +359,7 @@ describe('MarkdownPreview: links', () => {
     const all = Array.from(container.querySelectorAll('details'))
     expect(all).toHaveLength(2)
     expect(all.every((d) => d.open)).toBe(true)
-    expect(scrollIntoView).toHaveBeenCalled()
+    expect(mockScroll).toHaveBeenCalled()
   })
 
   it('goes to an <a name> or an id of the HTML of the file', () => {
@@ -363,13 +373,10 @@ describe('MarkdownPreview: links', () => {
       ].join('\n'),
     )
     fireEvent.click(screen.getByRole('button', { name: 'up' }))
-    expect(scrollIntoView.mock.contexts.at(-1)).toHaveAttribute(
-      'data-name',
-      'user-content-top',
-    )
+    expect(scrolledTo().at(-1)).toHaveAttribute('data-name', 'user-content-top')
     fireEvent.click(screen.getByRole('button', { name: 'intro' }))
     fireEvent.click(screen.getByRole('button', { name: 'Intro' }))
-    for (const el of scrollIntoView.mock.contexts.slice(1))
+    for (const el of scrolledTo().slice(1))
       expect(el).toHaveAttribute('id', 'user-content-intro')
     // The id written in the file is kept, not one made from the text
     expect(screen.getByRole('heading', { name: 'Intro' }).id).toBe(
@@ -385,7 +392,7 @@ describe('MarkdownPreview: links', () => {
     expect(
       (container.querySelector('details') as HTMLDetailsElement).open,
     ).toBe(true)
-    expect(scrollIntoView.mock.contexts.at(-1)).toHaveTextContent('Deep')
+    expect(scrolledTo().at(-1)).toHaveTextContent('Deep')
   })
 
   it('says when a heading is missing', () => {
@@ -399,14 +406,11 @@ describe('MarkdownPreview: links', () => {
     const ref = screen.getByRole('button', { name: '1' })
     expect(ref.id).toBe('user-content-fnref-1')
     fireEvent.click(ref)
-    expect(scrollIntoView.mock.contexts[0]).toHaveAttribute(
-      'id',
-      'user-content-fn-1',
-    )
+    expect(scrolledTo()[0]).toHaveAttribute('id', 'user-content-fn-1')
     const back = screen.getByRole('button', { name: /Back to reference 1/ })
     fireEvent.click(back)
-    expect(scrollIntoView).toHaveBeenCalledTimes(2)
-    expect(scrollIntoView.mock.contexts[1]).toBe(ref)
+    expect(mockScroll).toHaveBeenCalledTimes(2)
+    expect(scrolledTo()[1]).toBe(ref)
   })
 
   it('opens http(s) links in a new tab, naming the host', () => {
@@ -472,14 +476,14 @@ describe('MarkdownPreview: links', () => {
 
   it('starts at the heading it was opened at', () => {
     show('# A\n\n## Usage', { anchor: 'usage' })
-    expect(scrollIntoView).toHaveBeenCalledTimes(1)
-    expect(scrollIntoView.mock.contexts[0]).toHaveTextContent('Usage')
+    expect(mockScroll).toHaveBeenCalledTimes(1)
+    expect(scrolledTo()[0]).toHaveTextContent('Usage')
   })
 
   it('starts at the offset it was left at', () => {
     show('# A', { scrollTop: 120 })
     expect(screen.getByTestId('markdown-preview').scrollTop).toBe(120)
-    expect(scrollIntoView).not.toHaveBeenCalled()
+    expect(mockScroll).not.toHaveBeenCalled()
   })
 })
 
@@ -512,17 +516,17 @@ describe('MarkdownPreview: start kept while diagrams draw', () => {
     show('# A\n\n## Usage', { anchor: 'usage' })
     const box = screen.getByTestId('markdown-preview')
     expect(observed).toBe(box.firstElementChild)
-    scrollIntoView.mockClear()
+    mockScroll.mockClear()
     resize?.()
-    expect(scrollIntoView).toHaveBeenCalledTimes(1)
-    expect(scrollIntoView.mock.contexts[0]).toHaveTextContent('Usage')
+    expect(mockScroll).toHaveBeenCalledTimes(1)
+    expect(scrolledTo()[0]).toHaveTextContent('Usage')
   })
 
   it('a heading gone meanwhile is left alone, without a message', () => {
     const p = show('# A\n\n## Usage', { anchor: 'gone' })
-    scrollIntoView.mockClear()
+    mockScroll.mockClear()
     resize?.()
-    expect(scrollIntoView).not.toHaveBeenCalled()
+    expect(mockScroll).not.toHaveBeenCalled()
     expect(p.notify).toHaveBeenCalledTimes(1)
   })
 
@@ -1124,7 +1128,7 @@ describe('MarkdownPreview: outline', () => {
     show(DOC)
     const nav = outline() as HTMLElement
     fireEvent.click(within(nav).getByRole('button', { name: 'Linux' }))
-    expect(scrollIntoView.mock.contexts.at(-1)).toHaveTextContent('Linux')
+    expect(scrolledTo().at(-1)).toHaveTextContent('Linux')
     expect(within(nav).getByRole('button', { name: 'Linux' })).toHaveAttribute(
       'aria-current',
       'location',
@@ -1164,7 +1168,7 @@ describe('MarkdownPreview: outline', () => {
       within(outline() as HTMLElement).getByRole('button', { name: 'Use' }),
     )
     expect(outline()).toBeNull()
-    expect(scrollIntoView.mock.contexts.at(-1)).toHaveTextContent('Use')
+    expect(scrolledTo().at(-1)).toHaveTextContent('Use')
 
     act(() => lastControl(onOutline).toggle())
     fireEvent.pointerDown(screen.getByTestId('markdown-preview'))

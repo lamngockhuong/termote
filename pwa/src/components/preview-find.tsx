@@ -18,6 +18,7 @@ import {
   moveOffset,
   rangeOf,
 } from '../utils/dom-text-index'
+import { scrollWithin } from '../utils/scroll-within'
 import { rangeFrom, type TextFindOptions } from '../utils/text-find'
 import { type FindFlags, TableFindBar } from './table-find-bar'
 
@@ -27,7 +28,7 @@ export interface PreviewFindHandle {
   step: (step: 1 | -1) => void
 }
 
-// The element of a preview whose text is searched (a Markdown file's, a
+// The scroll box of a preview whose text is searched (a Markdown file's, a
 // Word document's)
 export const PREVIEW_FIND_ROOT = 'data-preview-find-root'
 
@@ -166,9 +167,10 @@ export function PreviewFindBar({
 // Set on a disclosure find opened: the user did not (markdown-chunks.tsx)
 export const FIND_OPENED = 'data-find-opened'
 
-// Opens the closed disclosures a node is in, then scrolls it to the middle
-// of the view (along an inner scroller first: a wide table, a code block)
-export function scrollToRange(range: Range) {
+// Opens the closed disclosures a match is in, then scrolls it to the middle
+// of root, the scroll box of its view (along an inner scroller first: a wide
+// table, a code block)
+export function scrollToRange(range: Range, root: Element) {
   const el = range.startContainer.parentElement
   if (!el) return
   for (
@@ -179,17 +181,9 @@ export function scrollToRange(range: Range) {
     if (!d.open) d.setAttribute(FIND_OPENED, '')
     d.open = true
   }
-  el.scrollIntoView?.({ block: 'center', inline: 'nearest' })
-  // A long paragraph: the match itself to the middle, not its element
-  const rect = range.getBoundingClientRect?.()
-  if (!rect || rect.height === 0) return
-  for (let s = el.parentElement; s; s = s.parentElement) {
-    const { overflowY } = getComputedStyle(s)
-    if (overflowY !== 'auto' && overflowY !== 'scroll') continue
-    const box = s.getBoundingClientRect()
-    s.scrollTop += rect.top + rect.height / 2 - (box.top + box.height / 2)
-    return
-  }
+  // The match itself, not its element, which may be a long paragraph, unless
+  // it is only blanks that do not show
+  scrollWithin(root, range.getClientRects?.().length ? range : el, 'center')
 }
 
 // What the viewer drives (PreviewFindHandle), the box focused as find
@@ -239,6 +233,8 @@ export function PreviewFind({
 }) {
   const [index, setIndex] = useState<DomTextIndex | null>(null)
   const indexRef = useRef<DomTextIndex | null>(null)
+  // The scroll box index was read from
+  const rootRef = useRef<Element | null>(null)
   const barRef = useRef<HTMLDivElement>(null)
   const core = usePreviewFind(index?.text ?? '')
   const paint = useFindHighlights()
@@ -267,6 +263,7 @@ export function PreviewFind({
       if (old && next && anchor.current >= 0)
         anchor.current = moveOffset(old, next, anchor.current)
       indexRef.current = next
+      rootRef.current = root
       setIndex(next)
     }
     read()
@@ -308,7 +305,7 @@ export function PreviewFind({
     paint(all, now)
     if (now && scrolled.current !== moved) {
       scrolled.current = moved
-      scrollToRange(now)
+      scrollToRange(now, rootRef.current as Element)
     }
   }, [index, ranges, current, moved, paint])
 

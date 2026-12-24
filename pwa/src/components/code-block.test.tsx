@@ -28,6 +28,14 @@ import {
 import type { TextFind } from './preview-find'
 
 const mockHighlight = vi.fn()
+// Find scrolls with it: seen as a scrollIntoView of the row's text (jsdom's
+// ranges have no box), like the scroll to a picked line
+vi.mock('../utils/scroll-within', () => ({
+  scrollWithin: (root: Element, el: Element) => {
+    expect(root).toBe(screen.getByTestId('code-block'))
+    el.scrollIntoView({ block: 'center' })
+  },
+}))
 // The real parse, made to fail where a test says so
 vi.mock('../utils/definition-find', async (load) => {
   const real = await load<typeof import('../utils/definition-find')>()
