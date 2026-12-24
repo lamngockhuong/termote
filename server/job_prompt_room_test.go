@@ -2,6 +2,8 @@ package main
 
 import (
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -120,6 +122,30 @@ func TestSchedulePromptOverRoom(t *testing.T) {
 		if fits := j.Prompt != longPrompt; fits != (j.State == "todo") {
 			t.Errorf("%d characters: %s", len(j.Prompt), j.State)
 		}
+	}
+}
+
+// The ledger cannot be written: said in the log, the job left as it is.
+func TestEndUnstartedJobUnsaved(t *testing.T) {
+	jt := newRepoTest(t)
+	j := approvedJob(t, jt.agent.jobs, "a", "")
+	logs := captureLogs(t)
+	// A directory in the place of the ledger, which no system reads as a file.
+	jobsFile := filepath.Join(jt.dir, "jobs.json")
+	if err := os.Remove(jobsFile); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(jobsFile, "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if jt.agent.endUnstartedJob(j.ID, "why", errPromptTooLong.code) {
+		t.Error("said to be ended")
+	}
+	if !strings.Contains(logs.String(), "jobs: end the job "+j.ID) || strings.Contains(logs.String(), "audit:") {
+		t.Errorf("logs %q", logs)
+	}
+	if got := jt.stored(j.ID); got.State != "todo" {
+		t.Errorf("the job is %s", got.State)
 	}
 }
 
