@@ -26,10 +26,14 @@ func requireGit(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 }
 
-// gitT runs git for test setup, outside the runner under test.
+// gitT runs git for test setup, outside the runner under test. Automatic
+// maintenance is off: a commit leaves it running in the background, and it
+// removes its lock from .git/objects after gitT has returned, a change of the
+// repository that a test did not make.
 func gitT(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"}, args...)...)
+	cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main",
+		"-c", "maintenance.auto=false"}, args...)...)
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	if err != nil {
