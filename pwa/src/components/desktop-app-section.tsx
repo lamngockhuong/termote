@@ -30,6 +30,7 @@ export const DESKTOP_APP_POLL_MS = 5000
 // The line under the awake switches for each reason the app gives; none
 // while the setting is off
 const AWAKE_STATUS: Partial<Record<DesktopAwakeState['reason'], MessageKey>> = {
+  holdingPending: 'settings.desktopApp.awake.status.holdingPending',
   battery: 'settings.desktopApp.awake.status.battery',
   noAgents: 'settings.desktopApp.awake.status.noAgents',
   unreachable: 'settings.desktopApp.awake.status.unreachable',

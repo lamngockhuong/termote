@@ -1255,12 +1255,14 @@ export default {
   'settings.desktopApp.awake.whileWorking':
     'Keep the computer awake while agents work',
   'settings.desktopApp.awake.desc':
-    'While an agent of this Termote works, the computer does not go to sleep on its own. The display can still turn off, and closing a laptop still puts it to sleep.',
+    'While an agent of this Termote works, and for up to about an hour while more work is about to run (the next job, a check, a wakeup an agent set, a command in the background), the computer does not go to sleep on its own. The display can still turn off, and closing a laptop still puts it to sleep.',
   'settings.desktopApp.awake.onBattery': 'Also on battery',
   'settings.desktopApp.awake.status.holding_one':
     'Keeping this computer awake: {count} agent working',
   'settings.desktopApp.awake.status.holding_other':
     'Keeping this computer awake: {count} agents working',
+  'settings.desktopApp.awake.status.holdingPending':
+    'Keeping this computer awake: more work is about to run',
   'settings.desktopApp.awake.status.battery': 'Paused: on battery',
   'settings.desktopApp.awake.status.noAgents': 'No agent is working now',
   'settings.desktopApp.awake.status.unreachable':

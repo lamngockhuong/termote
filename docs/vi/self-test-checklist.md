@@ -1787,6 +1787,8 @@ kiểm: issue #1143).
       dụng không chạy, lệnh báo như vậy và thoát với mã 1
 - [ ] Bật "Không cho máy ngủ khi agent đang làm việc" rồi giao việc cho agent: log có dòng `awake: holding`. Rút sạc khi chưa bật "Cả khi
       dùng pin" thì log có dòng `awake: let go`
+- [ ] Bật Automation và duyệt hai job: giữa hai job log không có dòng `awake: let go` mà có `awake: holding (pending job, …)`. Agent chỉ
+      còn một server chạy nền: 60 phút sau lần làm việc cuối, log có dòng `awake: let go (limit)`
 
 ## Cửa sổ của ứng dụng desktop
 

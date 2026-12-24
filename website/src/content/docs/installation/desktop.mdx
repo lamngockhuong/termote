@@ -477,11 +477,22 @@ the app from a web page.
 While an agent of the Termote the app opens works (this computer's, or the WSL distro's; not an agent on a machine
 reached over SSH), the app keeps the computer from going to sleep on its own. The display can still turn off, and
 closing a laptop still puts it to sleep. By default this holds while plugged in only; turn on **Also on battery**
-to hold on battery too. An agent in a workspace hidden on this device counts as well. As soon as no agent works,
-the server cannot be reached, or the app quits, the computer may sleep again.
+to hold on battery too. An agent in a workspace hidden on this device counts as well. As soon as no agent works and
+no more work is about to run, the server cannot be reached, or the app quits, the computer may sleep again.
+
+The app also holds on while no agent works but more work is about to run by itself:
+
+- the next approved [job](/usage/orchestrator/) while Automation is on, or the check of a job;
+- a Claude Code agent that set itself a time to go on;
+- a command a Claude Code agent left running in the background.
+
+It does so for at most about an hour after the last agent worked, so a development server left running does not keep the
+computer awake all night. An agent that waits for your answer does not count. If your plan's limit takes longer than
+that to reset, the computer may sleep; the approved jobs start once it is awake again. This needs a Termote server that
+is as new as the app.
 
 Turn it on or off in **Settings > Desktop app** or in the **Termote** menu. While it holds, the menu shows a line
-such as "Keeping this computer awake: 2 agents working", as does the tray icon's tooltip; Settings says why it does
+such as "Keeping this computer awake: 2 agents working", or "more work is about to run", as does the tray icon's tooltip; Settings says why it does
 not hold otherwise (on battery, no agent working, not available on this desktop).
 
 To check it with the system's own tools: `pmset -g assertions` on macOS, `powercfg /requests` in an administrator

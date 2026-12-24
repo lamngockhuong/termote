@@ -474,6 +474,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/agent_claude_hook_card.go`                | Card of a held question and its answer through the hook             |
 | `server/agent_claude_model.go`                    | Last model a Claude Code transcript names                           |
 | `server/agent_subagents.go`                       | `agent/subagents`: a Claude session's subagent tree                 |
+| `server/agent_wakeup.go`                          | The wakeup a Claude session set itself                              |
+| `server/pending_work.go`                          | `/api/mux/pending-work`: work about to go on, for the desktop app   |
 | `server/agent_subagent_transcript.go`             | `agent/subagents/{agentId}/transcript`: its own file                |
 | `server/agent_image.go`                           | `agent/image`: a pasted image of a Claude/Codex chat, by ref        |
 | `server/agent_claude.go`                          | Claude Code transcript (JSONL) and session file                     |

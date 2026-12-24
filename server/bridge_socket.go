@@ -165,8 +165,9 @@ func machineForbidden(p string, a authInfo) bool {
 	}
 	// An agent's proposal of PWA settings is for this machine's own browsers
 	// (the snapshot does not name it to another Termote); so is where this
-	// machine's alerts go, and the UI debug log of its devices.
-	for _, prefix := range []string{"/api/mux/devices", "/api/mux/signins", "/api/mux/push", "/api/mux/alerts", "/api/mux/settings", "/api/mux/debug"} {
+	// machine's alerts go, the UI debug log of its devices, and what keeps
+	// this computer awake for its own desktop app.
+	for _, prefix := range []string{"/api/mux/devices", "/api/mux/signins", "/api/mux/push", "/api/mux/alerts", "/api/mux/settings", "/api/mux/debug", pendingWorkRoute} {
 		if p == prefix || strings.HasPrefix(p, prefix+"/") {
 			return true
 		}

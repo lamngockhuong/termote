@@ -263,6 +263,20 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     account comes from it alone. The context part is not held to the manifest: any process of the user
     can send one for any session, which only changes the context share the overview shows.
 
+- **Pending work** (`server/pending_work.go`, `server/agent_wakeup.go`, `GET /api/mux/pending-work`):
+  `requireMethod(GET)`, `crossSiteRejection`, `requireWriteRole` (a view-only device gets 403), `no-store`;
+  read only: it starts, resumes and creates nothing, and nothing comes from the client. Asks that come together or
+  within `agentCacheTTL` share one read, bounded by `muxTimeout`. The answer is `pending`, a `reason` out of the fixed `job`, `check`,
+  `wakeup` and `background`, and an `until` time: never a pane, workspace, job or session, their count
+  included. Only this server's own: `machineForbidden` refuses it over the bridge, whatever the
+  role, and the machine proxy does not forward it. `job` is `nextDispatch`, the dispatcher's own choice
+  (approval, order, asks, chains), so what it says cannot differ from what would start; nothing that waits
+  for the user counts. Internal errors are logged only. The wakeup is read from the pane's own Claude Code
+  session in the same scan, limits and open as its subagents (below): only the main chain's whole rows,
+  only the answer's `toolUseResult.scheduledFor`, an integer no earlier than its row and at most 65
+  minutes after it, anything else none; it counts until 5 minutes past its time. The text of a prompt or an answer is
+  never kept. How long the computer is held is the desktop app's to bound (Desktop keep awake).
+
 - **Agent subagents** (`server/agent_subagents.go`, `GET /api/mux/panes/{id}/agent/subagents`):
   `requireMethod(GET)`, `crossSiteRejection`, `requireAgentRead`; internal errors are logged only.
   Only the pane's own Claude Code or OpenCode session (`AgentSession`, as the transcript): another

@@ -1784,6 +1784,9 @@ Run on Windows (native and with a WSL target), Linux (with a tray and without) a
       folder; with no copy running the command says so and exits 1
 - [ ] Keep awake on and an agent working: the log has an `awake: holding` line; unplugged without "Also on
       battery", `awake: let go`
+- [ ] With Automation on and two approved jobs, no `awake: let go` line comes between them (`awake: holding
+      (pending job, …)`); an agent with only a server left in the background is let go 60 minutes after it last
+      worked (`awake: let go (limit)`)
 
 ## Desktop App Windows
 

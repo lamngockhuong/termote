@@ -16,9 +16,12 @@ import (
 // awakeInterval and at once when the feed tells an agent stopped, through
 // readTargetSnapshot, which the waiting agents menu shares, so a page
 // the webview slows down while hidden plays no part. Only the agents'
-// statuses are read; no name is read or logged. Each hold and each release
-// logs one line (awake: holding, with the count; awake: let go, with the
-// reason), so the log tells when the app kept the computer awake.
+// statuses are read; no name is read or logged. Once no agent works, the hold
+// goes on for a bounded while as long as the server says that work is about to
+// go on by itself (awake_pending.go). Each hold, each change between the two
+// and each release logs one line (awake: holding, with the count or the kind
+// of work; awake: let go, with the reason), so the log tells when the app kept
+// the computer awake.
 
 // AwakeReason is what the OS's tools show for the hold (pmset -g
 // assertions, powercfg /requests, systemd-inhibit --list): fixed, never
@@ -27,13 +30,15 @@ const AwakeReason = "Termote: coding agents are working"
 
 // Why the app holds the computer awake or not (awakeState.reason).
 const (
-	AwakeHolding     = "holding"
-	AwakeOff         = "off"
-	AwakeBattery     = "battery"
-	AwakeNoAgents    = "noAgents"
-	AwakeUnreachable = "unreachable"
-	AwakeUnsupported = "unsupported"
-	AwakeFailed      = "failed"
+	AwakeHolding = "holding"
+	// AwakeHoldingPending: no agent works, but work is about to go on.
+	AwakeHoldingPending = "holdingPending"
+	AwakeOff            = "off"
+	AwakeBattery        = "battery"
+	AwakeNoAgents       = "noAgents"
+	AwakeUnreachable    = "unreachable"
+	AwakeUnsupported    = "unsupported"
+	AwakeFailed         = "failed"
 )
 
 // The waits of the watcher: a read of the snapshot while one may hold, a
@@ -80,6 +85,8 @@ type awakeInput struct {
 	// read: the last read of the snapshot succeeded, with working agents.
 	read    bool
 	working int
+	// pending: no agent works, and the pending work may still hold.
+	pending bool
 }
 
 // mayRead reports whether the snapshot needs reading: the settings and the
@@ -99,6 +106,8 @@ func holdAwake(in awakeInput) (hold bool, reason string) {
 		return false, AwakeUnsupported
 	case !in.read:
 		return false, AwakeUnreachable
+	case in.working < 1 && in.pending:
+		return true, AwakeHoldingPending
 	case in.working < 1:
 		return false, AwakeNoAgents
 	}
@@ -153,6 +162,13 @@ type AwakeWatcher struct {
 	// count reads the backend's working agents, through a read that started
 	// at or after after; ok false when it cannot.
 	count func(ctx context.Context, b *Backend, after time.Time) (int, bool)
+	// pending asks the backend for work about to go on by itself; ok false
+	// when it gives no answer.
+	pending func(ctx context.Context, b *Backend) (p pendingWork, ok bool)
+	now     func() time.Time
+	// span is what the bounds of a pending hold count from; only check, which
+	// never runs beside itself, touches it.
+	span awakeSpan
 	// OnChange runs, off the lock, each time the state changed.
 	OnChange func(AwakeState)
 
@@ -168,6 +184,8 @@ type AwakeWatcher struct {
 	op      sync.Mutex
 	held    bool
 	stopped bool
+	// heldPending: the hold is for pending work, as last logged.
+	heldPending bool
 	// failed: the last hold failed, logged once until a hold succeeds.
 	failed bool
 
@@ -183,7 +201,7 @@ func NewAwakeWatcher(settings func() AwakeSettings, backend func() *Backend) *Aw
 
 func newAwakeWatcher(blocker sleepBlocker, power powerSource, settings func() AwakeSettings, backend func() *Backend) *AwakeWatcher {
 	w := &AwakeWatcher{blocker: blocker, power: power, settings: settings, backend: backend,
-		count: readWorking, interval: awakeInterval, powerInterval: awakePowerInterval,
+		count: readWorking, pending: readPending, now: wallNow, interval: awakeInterval, powerInterval: awakePowerInterval,
 		wake: make(chan struct{}, 1)}
 	w.state = AwakeState{Supported: blocker != nil, Reason: AwakeNoAgents}
 	return w
@@ -198,6 +216,9 @@ func readWorking(ctx context.Context, b *Backend, after time.Time) (int, bool) {
 	}
 	return workingAgents(snap), true
 }
+
+// wallNow is the time without its monotonic reading (awakeSpan).
+func wallNow() time.Time { return time.Now().Round(0) }
 
 // State is what the watcher does now.
 func (w *AwakeWatcher) State() AwakeState {
@@ -304,6 +325,27 @@ func (w *AwakeWatcher) Run(ctx context.Context) {
 	}
 }
 
+// pendingNow is what work about to go on says of the hold now that working
+// agents work. The server is asked only when none does and the bound allows.
+func (w *AwakeWatcher) pendingNow(ctx context.Context, b *Backend, working int) pendingHold {
+	now := w.now()
+	w.span = w.span.of(b.Target.ID, now)
+	if working > 0 {
+		w.span.worked, w.span.last, w.span.missed = now, pendingWork{}, false
+		return pendingHold{}
+	}
+	return w.span.ask(now, func() (pendingWork, bool) { return w.pending(ctx, b) })
+}
+
+// logHolding logs what the hold is for: counts and fixed names only.
+func logHolding(in awakeInput, kind string) {
+	if in.pending {
+		log.Printf("awake: holding (pending %s, on battery %v)", kind, in.onBattery)
+		return
+	}
+	log.Printf("awake: holding (%d working, on battery %v)", in.working, in.onBattery)
+}
+
 // check reads what the decision needs, holds or lets go, and returns the
 // wait before the next check (0: until poked).
 func (w *AwakeWatcher) check(ctx context.Context) time.Duration {
@@ -323,9 +365,9 @@ func (w *AwakeWatcher) check(ctx context.Context) time.Duration {
 		in.working, in.read = w.count(rctx, b, after)
 		cancel()
 	}
-	hold, reason := holdAwake(in)
-	if w.blocker == nil && in.settings.Enabled() {
-		hold, reason = false, AwakeUnsupported
+	var pend pendingHold
+	if in.read {
+		pend = w.pendingNow(ctx, b, in.working)
 	}
 
 	w.op.Lock()
@@ -333,14 +375,21 @@ func (w *AwakeWatcher) check(ctx context.Context) time.Duration {
 		w.op.Unlock()
 		return 0
 	}
+	// Only now is the hold known: a change of target may have let go while
+	// the server was asked.
+	in.pending = pend.may && (w.held || !pend.onlyHeld)
+	hold, reason := holdAwake(in)
+	if w.blocker == nil && in.settings.Enabled() {
+		hold, reason = false, AwakeUnsupported
+	}
 	supported := w.blocker != nil
 	switch {
 	case hold && !w.held:
 		err := w.blocker.Hold(AwakeReason)
 		switch {
 		case err == nil:
-			w.held, w.failed = true, false
-			log.Printf("awake: holding (%d working, on battery %v)", in.working, in.onBattery)
+			w.held, w.failed, w.heldPending = true, false, in.pending
+			logHolding(in, pend.kind)
 		case errors.Is(err, errAwakeUnsupported):
 			hold, reason, supported = false, AwakeUnsupported, false
 		default:
@@ -350,6 +399,11 @@ func (w *AwakeWatcher) check(ctx context.Context) time.Duration {
 			w.failed = true
 			hold, reason = false, AwakeFailed
 		}
+	case hold && w.heldPending != in.pending:
+		w.heldPending = in.pending
+		logHolding(in, pend.kind)
+	case !hold && pend.end != "" && reason == AwakeNoAgents:
+		w.letGo(pend.end)
 	case !hold:
 		w.letGo(reason)
 	}

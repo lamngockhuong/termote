@@ -293,6 +293,10 @@ describe('DesktopAppSection: keeping the computer awake', () => {
       awakeState({ holding: true, working: 3, reason: 'holding' }),
       'Keeping this computer awake: 3 agents working',
     ],
+    [
+      awakeState({ holding: true, reason: 'holdingPending' }),
+      'Keeping this computer awake: more work is about to run',
+    ],
     [awakeState({ onBattery: true, reason: 'battery' }), 'Paused: on battery'],
     [
       awakeState({ reason: 'unreachable' }),

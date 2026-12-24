@@ -81,6 +81,10 @@ func TestShowAwake(t *testing.T) {
 	if d.awakeStatus.Label() != "Keeping this computer awake: 3 agents working" {
 		t.Fatalf("%q", d.awakeStatus.Label())
 	}
+	d.showAwake(core.AwakeState{Supported: true, Holding: true, Reason: core.AwakeHoldingPending})
+	if d.awakeStatus.Hidden() || d.awakeStatus.Label() != "Keeping this computer awake: more work is about to run" {
+		t.Fatalf("%q", d.awakeStatus.Label())
+	}
 	d.showAwake(core.AwakeState{Supported: true, Reason: core.AwakeNoAgents})
 	if !d.awakeStatus.Hidden() {
 		t.Fatal("shown while not holding")
@@ -106,6 +110,9 @@ func TestAwakeMenuRelabel(t *testing.T) {
 	}
 	if d.awakeLabel(core.AwakeState{Holding: true, Working: 2}) != "Đang giữ máy không ngủ: 2 agent đang làm việc" {
 		t.Fatal(d.awakeLabel(core.AwakeState{Holding: true, Working: 2}))
+	}
+	if got := d.awakeLabel(core.AwakeState{Holding: true, Reason: core.AwakeHoldingPending}); got != "Đang giữ máy không ngủ: còn việc sắp chạy tiếp" {
+		t.Fatal(got)
 	}
 }
 

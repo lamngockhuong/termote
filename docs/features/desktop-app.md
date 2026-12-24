@@ -149,7 +149,19 @@ running the server's own CLI.
   "no idle sleep" (the display may still turn off, a closed lid still sleeps). It reads only the
   agents' statuses from the snapshot every 15 s and at once when an agent stops; two choices in the
   menu and Settings change it (`desktop/internal/core/awake.go#awakeInterval`,
-  `desktop/awake.go#desktop.startAwake`, `#desktop.watchPower`, `#desktop.awakeChosen`).
+  `desktop/awake.go#desktop.startAwake`, `#desktop.watchPower`, `#desktop.awakeChosen`). Once no agent
+  works, the app asks that server whether work is about to go on by itself (`GET /api/mux/pending-work`,
+  `server/pending_work.go#agentAPI.pendingWork`): the next job Automation would start or a start under way
+  (`job`), a job's check that runs or a turn still to be judged (`check`), a wakeup a Claude Code session
+  set itself (`wakeup`), or a background command of one (`background`). While there is any, it holds on,
+  under its own bounds: 60 minutes after the last agent worked, 65 when a wakeup is due by then
+  (`desktop/internal/core/awake_pending.go#awakeSpan`). The minutes start again when an agent works. With no agent seen
+  working since the app started, only a job holds. Work that waits for the user (an open question, a dialog,
+  a run not approved) does not count, and an older server, which has no such route, holds nothing. When the server
+  gives no answer (a slow one, a failure) a hold there is stays for that ask, within the same bounds; the second in a
+  row lets go, and none starts a hold (`#awakeSpan.ask`). A job held
+  back by the gate (CPU, memory, plan limits) still counts, so a plan limit that lasts longer than the 60
+  minutes lets the computer sleep.
 - **Global shortcuts:** two fixed actions on keys the user picks in Settings > Desktop app: show or
   hide the main window, and bring it forward to open the next waiting agent. A key another app holds
   gets a notice (`desktop/shortcuts.go#nextWaitingEvent`, `#desktop.newShortcuts`,
