@@ -525,6 +525,35 @@ func TestRunStartWorkspaceMovedMeanwhile(t *testing.T) {
 	}
 }
 
+// The workspace asked for closed meanwhile, with no other of the repository
+// open: refused as moved, no failure counted. Without one named the job has
+// no workspace to start in.
+func TestRunStartWorkspaceClosedMeanwhile(t *testing.T) {
+	for want, given := range map[string]map[string]any{"run_mismatch": {"workspace": "g"}, "no_workspace": nil} {
+		rt := newRunStartTest(t, "bypass")
+		// The request itself finds the workspace open.
+		open := true
+		rt.f.onSnapshot = func() error {
+			if !open {
+				rt.f.snap.Groups = nil
+			}
+			open = false
+			return nil
+		}
+		if code, out := rt.start("socket", given); code != http.StatusAccepted {
+			t.Fatalf("start = %d %v", code, out)
+		}
+		d := rt.settled().Dispatch
+		fails := 0
+		if given == nil {
+			fails = 1
+		}
+		if d.Error != want || d.Used || d.Failed || d.Fails != fails || len(rt.f.newTabs) != 0 {
+			t.Errorf("%s: dispatch %+v tabs %q", want, d, rt.f.newTabs)
+		}
+	}
+}
+
 // failLease never gives a used approval back, and the job stops.
 func TestFailLeaseUsedApproval(t *testing.T) {
 	rt := newRunStartTest(t, "bypass")

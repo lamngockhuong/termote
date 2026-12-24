@@ -819,13 +819,13 @@ func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (str
 		return "snapshot", err
 	}
 	g, ok := a.dispatchGroup(snap, j)
-	if !ok {
-		return "no_workspace", errors.New("the job's workspace is not open")
-	}
 	// start --job compared the workspace it names before the lease: the job
 	// may have moved since, or that workspace closed.
-	if j.leasing() && j.Dispatch.Lease.group != "" && j.Dispatch.Lease.group != g.ID {
+	if j.leasing() && j.Dispatch.Lease.group != "" && (!ok || j.Dispatch.Lease.group != g.ID) {
 		return errRunMismatch, errors.New("the job is no longer in the workspace asked for")
+	}
+	if !ok {
+		return "no_workspace", errors.New("the job's workspace is not open")
 	}
 	var tree *jobTree
 	var p snapPane
