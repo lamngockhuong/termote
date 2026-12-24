@@ -295,7 +295,36 @@ describe('JobChainSection', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent(words)
   })
 
+  it('does not say the check no longer counts when that cannot be read', () => {
+    const before = job('a', {
+      state: 'review',
+      worktree: { dir: '/wt', branch: 'x' },
+      check: { state: 'passed' },
+    })
+    show(before, [
+      before,
+      job('b', {
+        run,
+        after: ['a'],
+        autoWaits: [{ job: 'a', reason: 'unread' }],
+      }),
+    ])
+    expect(
+      screen.getByText(
+        /cannot tell whether the check of this one still counts/,
+      ),
+    ).toBeInTheDocument()
+    fireEvent.click(letGo()[0])
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      /cannot tell whether its check still counts/,
+    )
+  })
+
   it.each([
+    [
+      new RequestError(409, 'chain_head_unknown', 'x'),
+      /did not keep which repository it is in/,
+    ],
     [
       new RequestError(409, 'chain_head_unread', 'x'),
       /The next jobs cannot go on from its branch/,

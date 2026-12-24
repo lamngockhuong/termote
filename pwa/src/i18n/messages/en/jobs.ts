@@ -950,12 +950,19 @@ export default {
     '{count} job waits for you: no check passed on the work of this one as it is now',
   'jobs.chain.letWhy_other':
     '{count} jobs wait for you: no check passed on the work of this one as it is now',
+  // Termote cannot tell whether the check that passed still counts
+  'jobs.chain.letWhyUnread_one':
+    '{count} job waits for you: Termote cannot tell whether the check of this one still counts',
+  'jobs.chain.letWhyUnread_other':
+    '{count} jobs wait for you: Termote cannot tell whether the check of this one still counts',
   'jobs.chain.letTitle': 'Let the next jobs go on?',
   'jobs.chain.letText':
     'This marks the job done, though no check passed. These jobs go on from its branch as it is now, each once it is approved and waits for nothing else:',
   // Its check passed, but it has other work since
   'jobs.chain.letTextPassed':
     'This marks the job done, though its check does not cover its work as it is now. These jobs go on from its branch as it is now, or, when its worktree is gone, from the commit that passed, each once it is approved and waits for nothing else:',
+  'jobs.chain.letTextUnread':
+    'This marks the job done, though Termote cannot tell whether its check still counts. These jobs go on from its branch as it is now, or, when its worktree is gone, from the commit that passed, each once it is approved and waits for nothing else:',
   // It has no worktree
   'jobs.chain.letTextNoTree':
     'This marks the job done. It has no worktree, so Termote does not know which commit its work is at: each of these jobs starts from its own base, and may lack work of this one that is not merged there yet. Each starts once it is approved and waits for nothing else:',

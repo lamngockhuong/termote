@@ -383,7 +383,7 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 		writeJobError(w, errRunBound)
 		return
 	}
-	cleared, err := a.clearedFor(r, id, in)
+	cleared, settled, err := a.clearedFor(r, id, in)
 	if err != nil {
 		writeJobError(w, err)
 		return
@@ -470,7 +470,7 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.stopCheckRun(stopCheck)
-	if cleared != nil && a.dispatch != nil {
+	if settled && a.dispatch != nil {
 		a.dispatch.chains.settled(id)
 	}
 	auth, _ := authFrom(r.Context())

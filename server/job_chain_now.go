@@ -65,8 +65,16 @@ func (a *agentAPI) chainNow(ctx context.Context, snap Snapshot, f jobFile, j job
 			if work.review.job == p.ID {
 				work.review = chainHead{}
 			}
-			work.done = slices.DeleteFunc(work.done, func(h chainHead) bool { return h.job == p.ID })
+			its := func(h chainHead) bool { return h.job == p.ID }
+			work.done, work.unsure = slices.DeleteFunc(work.done, its), slices.DeleteFunc(work.unsure, its)
 		}
+	}
+	for _, h := range work.unsure {
+		if work.review.sha != "" {
+			waits = append(waits, autoWait{h.job, chainWaitDone})
+			continue
+		}
+		work.review = h
 	}
 	if len(waits) > 0 {
 		return chainHead{}, waits, nil
@@ -177,13 +185,20 @@ func (a *agentAPI) turnNow(snap Snapshot, j job, ts string) (moved, known bool) 
 // ownTree is the worktree at dir, while it is a linked one of one of mains
 // (any repository's when none is named): errWorktreeNotFound when none is there
 // any more, errWorktreeChanged when git says something else of what is there,
-// or cannot say what it is.
+// or cannot say what it is. Nothing is looked up through a link to another
+// computer.
 func (a *agentAPI) ownTree(ctx context.Context, dir string, mains []string) (gitRepoInfo, error) {
 	if a.files == nil {
 		return gitRepoInfo{}, errWorktreeUnsupported
 	}
-	if _, err := os.Lstat(filepath.Join(dir, ".git")); errors.Is(err, os.ErrNotExist) {
+	if a.files.roots.remoteDir(dir) {
+		return gitRepoInfo{}, errWorktreeChanged
+	}
+	switch _, err := os.Lstat(filepath.Join(dir, ".git")); {
+	case errors.Is(err, os.ErrNotExist):
 		return gitRepoInfo{}, errWorktreeNotFound
+	case err != nil:
+		return gitRepoInfo{}, err
 	}
 	repo, ok, err := repoInfo(ctx, a.files.roots, dir)
 	if err != nil {
@@ -215,18 +230,20 @@ func (a *agentAPI) cleanHead(ctx context.Context, repo gitRepoInfo, made []strin
 }
 
 // clearedHead is the commit j's branch is at, read in its worktree, and the
-// repository it is in: there, a linked one of one of mains, on j's branch, with
-// nothing to commit. For a job whose check passed and whose worktree is gone it
-// is the commit that passed, "" when its repository was not kept.
-func (a *agentAPI) clearedHead(ctx context.Context, j job, mains []string) (head, main string, err error) {
+// repository it is in: there, a linked one of those it may be of (chainRepos),
+// on j's branch, with nothing to commit. For a job whose check passed and whose
+// worktree is gone it is the commit that passed, errChainHeadUnknown when
+// nothing tells its repository.
+func (a *agentAPI) clearedHead(ctx context.Context, list []job, j job) (head, main string, err error) {
 	ctx, cancel := context.WithTimeout(ctx, checkGitTimeout)
 	defer cancel()
-	repo, err := a.ownTree(ctx, j.Worktree.Dir, mains)
+	repo, err := a.ownTree(ctx, j.Worktree.Dir, chainRepos(list, j))
 	if errors.Is(err, errWorktreeNotFound) && j.checkPassed() {
-		if j.Check.Repo == "" {
-			return "", "", nil
+		repo := cmp.Or(j.Check.Repo, a.waitingRepo(ctx, list, j))
+		if repo == "" {
+			return "", "", errChainHeadUnknown
 		}
-		return j.Check.Head, j.Check.Repo, nil
+		return j.Check.Head, repo, nil
 	}
 	if err == nil && repo.Branch != j.Worktree.Branch {
 		err = errWorktreeChanged
@@ -242,6 +259,31 @@ func (a *agentAPI) clearedHead(ctx context.Context, j job, mains []string) (head
 	return head, repo.Main, err
 }
 
+// waitingRepo is the repository of the chained jobs waiting on p when the
+// commit that passed is in it, "" when it is not, or they are in several: what
+// one of them would lose is not told then.
+func (a *agentAPI) waitingRepo(ctx context.Context, list []job, p job) string {
+	found := ""
+	for _, j := range list {
+		if !j.waitsChained(p.ID) {
+			continue
+		}
+		sha := ""
+		repo, err := a.chainRepo(ctx, j)
+		if err == nil {
+			sha, err = commitAt(ctx, a.files.git, repo, p.Check.Head)
+		}
+		if err != nil {
+			log.Printf("job %s: the commit of %s: %v", j.ID, p.ID, err)
+		}
+		if sha == "" || found != "" && !sameFolder(found, j.Repo) {
+			return ""
+		}
+		found = j.Repo
+	}
+	return found
+}
+
 // chainRepos are the repositories the worktree of p may be of: the one kept
 // with its check, any (none named) for a pass kept without it, else p's own as
 // its workspace shows it, or that of a job waiting on it.
@@ -254,23 +296,23 @@ func chainRepos(list []job, p job) []string {
 	}
 	repos := []string{p.Repo}
 	for _, j := range list {
-		if j.chained() && j.State == "todo" && slices.Contains(j.After, p.ID) {
+		if j.waitsChained(p.ID) {
 			repos = append(repos, j.Repo)
 		}
 	}
 	return slices.DeleteFunc(repos, func(r string) bool { return r == "" })
 }
 
-// passCounts: p's passed check is known to count now for every job that waits
-// on it.
-func (a *agentAPI) passCounts(ctx context.Context, p job) bool {
+// passReason is why p's passed check does not count now for a job that waits on
+// it, "" when it is known to count for every one.
+func (a *agentAPI) passReason(ctx context.Context, p job) string {
 	snap, err := a.freshSnapshot(ctx)
 	if err != nil {
-		return false
+		return chainWaitUnread
 	}
 	f, _ := a.jobs.file()
 	for _, j := range f.Jobs {
-		if !j.chained() || j.State != "todo" || !slices.Contains(j.After, p.ID) {
+		if !j.waitsChained(p.ID) {
 			continue
 		}
 		_, reason := chainMet(p)
@@ -278,16 +320,17 @@ func (a *agentAPI) passCounts(ctx context.Context, p job) bool {
 			_, reason = a.workNow(ctx, snap, f.Asks, p, j)
 		}
 		if reason != "" {
-			return false
+			return reason
 		}
 	}
-	return true
+	return ""
 }
 
 // vouchWork looks at the work of job id for each chained job that waits on it,
 // before the user or a command removes it: what it returns tells forgetChained,
 // under the ledger's lock, the commit each goes on from. A job that changed
-// meanwhile, or whose work does not count, is vouched for to none.
+// meanwhile, or whose work does not count, is vouched for to none, and so is one
+// waiting on it that is in another repository by then.
 func (a *agentAPI) vouchWork(ctx context.Context, id string) func(gone, j job) (string, bool) {
 	none := func(job, job) (string, bool) { return "", false }
 	f, _ := a.jobs.file()
@@ -300,17 +343,18 @@ func (a *agentAPI) vouchWork(ctx context.Context, id string) func(gone, j job) (
 	if err != nil {
 		return none
 	}
-	heads := map[string]string{}
+	type head struct{ sha, repo string }
+	heads := map[string]head{}
 	for _, j := range f.Jobs {
-		if j.chained() && j.State == "todo" && slices.Contains(j.After, id) {
+		if j.waitsChained(id) {
 			if sha, reason := a.workNow(ctx, snap, f.Asks, p, j); reason == "" {
-				heads[j.ID] = sha
+				heads[j.ID] = head{sha, j.Repo}
 			}
 		}
 	}
 	return func(gone, j job) (string, bool) {
-		sha, ok := heads[j.ID]
-		return sha, ok && gone.Updated.Equal(p.Updated)
+		h, ok := heads[j.ID]
+		return h.sha, ok && h.repo == j.Repo && gone.Updated.Equal(p.Updated)
 	}
 }
 

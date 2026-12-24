@@ -82,6 +82,12 @@ func TestAutoWaits(t *testing.T) {
 	}
 	// Two still in review: only one start holds.
 	list[0].State = "review"
+	if waits, work = autoWaits(list, list[3]); len(waits) != 0 || work.review != (chainHead{jid(0), shaA}) ||
+		!slices.Equal(work.unsure, []chainHead{{jid(1), shaB}}) || !strings.Contains(work.key(), jid(1)+"@"+shaB) {
+		t.Errorf("two in review, of repositories not kept: %v %+v", waits, work)
+	}
+	list[3].Repo = "/r"
+	list[0].Check, list[1].Check = &jobCheck{State: checkPassed, Head: shaA, Repo: "/r"}, &jobCheck{State: checkPassed, Head: shaB, Repo: "/r"}
 	if waits, _ = autoWaits(list, list[3]); !slices.Equal(waits, []autoWait{{jid(1), chainWaitDone}}) {
 		t.Errorf("two in review: %v", waits)
 	}
@@ -676,7 +682,7 @@ func TestChainLetThroughRecordsOnlyWhenNeeded(t *testing.T) {
 		if j, ok := cr.agent.jobs.job(id); ok {
 			in.Updated = j.Updated.Format(time.RFC3339Nano)
 		}
-		c, err := cr.agent.clearedFor(req(), id, in)
+		c, _, err := cr.agent.clearedFor(req(), id, in)
 		if err != nil {
 			t.Errorf("%s: %v", id, err)
 		}
@@ -700,29 +706,29 @@ func TestClearedHead(t *testing.T) {
 	j.Check = &jobCheck{Made: []string{"built"}}
 	os.WriteFile(filepath.Join(cr.wt, "built"), []byte("x"), 0o600)
 	want, _ := cr.agent.treeHead(t.Context(), cr.wt)
-	if sha, main, err := cr.agent.clearedHead(t.Context(), j, []string{cr.repo}); err != nil || sha != want || main != cr.repo {
+	if sha, main, err := cr.agent.clearedHead(t.Context(), nil, j); err != nil || sha != want || main != cr.repo {
 		t.Errorf("a file of the check's own: %s %s %v", sha, main, err)
 	}
 	other := j.clone()
 	other.Worktree = &jobTree{Dir: cr.wt, Branch: "other"}
-	if _, _, err := cr.agent.clearedHead(t.Context(), other, []string{cr.repo}); err != errWorktreeChanged {
+	if _, _, err := cr.agent.clearedHead(t.Context(), nil, other); err != errWorktreeChanged {
 		t.Errorf("another branch: %v", err)
 	}
 	other.Worktree = &jobTree{Dir: cr.repo, Branch: "main"}
-	if _, _, err := cr.agent.clearedHead(t.Context(), other, []string{cr.repo}); err != errWorktreeChanged {
+	if _, _, err := cr.agent.clearedHead(t.Context(), nil, other); err != errWorktreeChanged {
 		t.Errorf("the main checkout: %v", err)
 	}
 	other.Worktree = &jobTree{Dir: filepath.Join(cr.wt, "gone"), Branch: "feat/job"}
-	if _, _, err := cr.agent.clearedHead(t.Context(), other, []string{cr.repo}); err != errWorktreeNotFound {
+	if _, _, err := cr.agent.clearedHead(t.Context(), nil, other); err != errWorktreeNotFound {
 		t.Errorf("gone: %v", err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, _, err := cr.agent.clearedHead(ctx, j, []string{cr.repo}); err == nil {
+	if _, _, err := cr.agent.clearedHead(ctx, nil, j); err == nil {
 		t.Error("read though stopped")
 	}
 	cr.agent.files = nil
-	if _, _, err := cr.agent.clearedHead(t.Context(), j, []string{cr.repo}); err != errWorktreeUnsupported {
+	if _, _, err := cr.agent.clearedHead(t.Context(), nil, j); err != errWorktreeUnsupported {
 		t.Errorf("no files: %v", err)
 	}
 }

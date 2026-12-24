@@ -545,10 +545,58 @@ func TestChainLetThroughOverAPass(t *testing.T) {
 			t.Errorf("cleared %+v", c)
 		}
 	})
+	t.Run("work put back", func(t *testing.T) {
+		cr := passedRoutes(t)
+		os.WriteFile(filepath.Join(cr.wt, "b.txt"), []byte("b"), 0o600)
+		cr.wantWait("changed", chainWaitChanged)
+		os.Remove(filepath.Join(cr.wt, "b.txt"))
+		if code, out := done(cr); code != http.StatusOK || cr.job().Cleared != nil {
+			t.Fatalf("= %d %v %+v", code, out, cr.job().Cleared)
+		}
+		if w := cr.waitsOf(cr.next); w != "null" {
+			t.Errorf("shown at once: %s", w)
+		}
+	})
+	t.Run("its repository not kept, its worktree gone", func(t *testing.T) {
+		legacy := func() *chainRoutes {
+			cr := passedRoutes(t)
+			cr.edit(func(j *job) { j.Check.Repo = "" })
+			cr.say("user", "clean up")
+			gitIn(t, cr.repo, "worktree", "remove", "--force", cr.wt)
+			return cr
+		}
+		cr := legacy()
+		passed := cr.job().Check.Head
+		if code, out := done(cr); code != http.StatusOK {
+			t.Fatalf("= %d %v", code, out)
+		}
+		if c := cr.job().Cleared; c == nil || c.Head != passed || c.Repo != cr.repo {
+			t.Errorf("cleared %+v", c)
+		}
+		cr.wantWait("let through", "")
+		for name, op := range map[string]func(cr *chainRoutes){
+			"not in it": func(cr *chainRoutes) { cr.edit(func(j *job) { j.Check.Head = shaA }) },
+			"no repository": func(cr *chainRoutes) {
+				set(t, cr.agent.jobs, cr.next, func(j *job) { j.Repo = t.TempDir() })
+			},
+			"in two": func(cr *chainRoutes) {
+				clone := filepath.Join(tempDirReal(t), "clone")
+				gitIn(t, cr.repo, "clone", "-q", ".", clone)
+				id := cr.todo("c", cr.id)
+				set(t, cr.agent.jobs, id, func(j *job) { j.Repo = clone })
+			},
+		} {
+			cr := legacy()
+			op(cr)
+			if code, out := done(cr); code != http.StatusConflict || out["code"] != "chain_head_unknown" || cr.job().State != "review" {
+				t.Errorf("%s = %d %v %s", name, code, out["code"], cr.job().State)
+			}
+		}
+	})
 	t.Run("the panes cannot be read", func(t *testing.T) {
 		cr := passedRoutes(t)
 		cr.agent.m = unreadMux{cr.agent.m}
-		if cr.agent.passCounts(t.Context(), cr.job()) {
+		if cr.agent.passReason(t.Context(), cr.job()) != chainWaitUnread {
 			t.Error("counts though nothing was read")
 		}
 		if _, ok := cr.agent.vouchWork(t.Context(), cr.id)(cr.job(), cr.stored(cr.next)); ok {
@@ -617,6 +665,11 @@ func TestChainRemoveLooksAtTheWork(t *testing.T) {
 	was := cr.job()
 	if sha, ok := vouch(was, cr.stored(cr.next)); !ok || sha != was.Check.Head {
 		t.Errorf("vouched %q %v", sha, ok)
+	}
+	// The one waiting is in another repository by then: the commit is not its.
+	set(t, cr.agent.jobs, cr.next, func(j *job) { j.Repo = "/other" })
+	if _, ok := vouch(was, cr.stored(cr.next)); ok {
+		t.Error("vouched for a job in another repository")
 	}
 	cr.edit(func(j *job) { j.Title = "other" })
 	if _, ok := vouch(cr.job(), cr.stored(cr.next)); ok {
@@ -781,5 +834,70 @@ func TestChainRepoThroughALink(t *testing.T) {
 				t.Errorf("%s: workNow in %s = %q %q", name, repo, got, why)
 			}
 		}
+	}
+}
+
+// Nothing is looked up in a folder of another computer.
+func TestChainWorktreeRemote(t *testing.T) {
+	cr := passedRoutes(t)
+	cr.agent.files.roots.windows = true
+	if _, err := cr.agent.ownTree(t.Context(), `\\termote-test.invalid\share`, nil); err != errWorktreeChanged {
+		t.Errorf("a share: %v", err)
+	}
+	if _, problem, err := cr.agent.checkTree(t.Context(), dispatchTree{Dir: `\\termote-test.invalid\share`}, cr.repo, nil); err != nil || problem != checkWorktreeGone {
+		t.Errorf("the check of a share: %q %v", problem, err)
+	}
+}
+
+// Of two in review, one whose repository was not kept takes the place of the
+// other only when its worktree is in the waiting job's.
+func TestChainTwoInReviewOneUnsure(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		first bool // the unsure one is the first waited on
+		other bool // and in another repository
+	}{
+		{"first, another repository", true, true},
+		{"second, another repository", false, true},
+		{"first, the same", true, false},
+		{"second, the same", false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			cs, _ := newChainCLI(t)
+			cs.a.dispatch.cfg.cur.Enabled = true
+			known, unsure := cs.add("feat/known"), cs.add("feat/unsure")
+			cs.start(known)
+			passed := cs.passes(known, "review")
+			if j := cs.start(unsure); j.State != "active" || j.Worktree == nil {
+				t.Fatalf("unsure %s %+v", j.State, j.Dispatch)
+			}
+			cs.passes(unsure, "review")
+			set(t, cs.a.jobs, unsure, func(j *job) {
+				j.Check.Repo = ""
+				if c.other {
+					repo := worktreeRepo(t)
+					wt := filepath.Join(tempDirReal(t), "wt")
+					gitIn(t, repo, "worktree", "add", "-q", "-b", "x", wt)
+					j.Check.Head, j.Worktree = headOf(t, wt, "HEAD"), &jobTree{Dir: wt, Branch: "x"}
+				}
+			})
+			after := []string{known, unsure}
+			if c.first {
+				slices.Reverse(after)
+			}
+			b := cs.add("feat/b", after...)
+			if !c.other {
+				if w := cs.waits(b); !slices.Equal(w, []autoWait{{after[1], chainWaitDone}}) || cs.next() != "" {
+					t.Errorf("waits %v", w)
+				}
+				return
+			}
+			if w := cs.waits(b); len(w) != 0 || cs.next() != b {
+				t.Errorf("waits %v", w)
+			}
+			if j := cs.start(b); j.State != "active" || j.Dispatch.Tree.Base != passed {
+				t.Errorf("b %+v", j.Dispatch)
+			}
+		})
 	}
 }

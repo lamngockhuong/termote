@@ -218,7 +218,9 @@ on), it starts from their work as soon as that passed (`server/job_chain.go#auto
 - A job it waits on counts when it is in review or done with a passed check. Done without one counts only
   when the user set it in the PWA, with **Let the next jobs go on**: the server then keeps the commit of its
   branch, and refuses (`chain_head_unread`) when the worktree is gone, on another branch or has
-  something left to commit (`server/job_chain.go#agentAPI.clearedFor`). `job set --state done`, which any agent runs, does not
+  something left to commit (`server/job_chain.go#agentAPI.clearedFor`). For a pass whose worktree is gone it keeps the commit
+  that passed; when an older Termote kept no repository with it, only if the commit is in the one repository of the jobs waiting
+  on it, else it refuses (`chain_head_unknown`). `job set --state done`, which any agent runs, does not
   count. A job without a worktree has no commit to keep: the next one starts from its own base and may lack work
   not merged there, which the dialog says before the user confirms.
 - A pass counts only for the work it was about (`server/job_chain_now.go#agentAPI.passNow`). It is looked at again at each
@@ -229,7 +231,8 @@ on), it starts from their work as soon as that passed (`server/job_chain.go#auto
   - Its worktree is there but on another commit or branch, or has something left to commit: the next job waits
     (`changed`) for another check, or for **Let the next jobs go on**, which then keeps the commit the branch is at now.
   - Its worktree was cleaned up: the commit that passed counts.
-  - Its agent or worktree cannot be read: the next job waits (`unread`).
+  - Its agent or worktree cannot be read: the next job waits (`unread`), and the dialog says that Termote cannot tell
+    whether the check still counts.
 - At most one of them may still be in review: one worktree starts from one branch that is not merged.
 - The base is the commit that passed. For jobs that are done, it is the run's own base when that holds
   their work already, else the one commit that holds all of it, merged work included; with none, the job waits until the user

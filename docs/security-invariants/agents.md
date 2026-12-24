@@ -2311,7 +2311,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     - _A command never lets it go on._ A job it waits on counts once the server's own check passed (in
       review or done), or once a browser with `canGrant` set it done (`jobCleared`: who, when, and the
       commit of its branch, read from a clean linked worktree of the job's repository on its branch, else 409
-      `chain_head_unread`). `done` from a command, a script or an agent does not count: the job waits
+      `chain_head_unread`; the commit that passed once that worktree is gone, or 409 `chain_head_unknown` when neither the check nor
+      the one repository of the jobs waiting on it tells where it is). `done` from a command, a script or an agent does not count: the job waits
       for the user (`chainMet`, `TestChainLetThrough`, `TestChainWaitsForTheCheck`). For a job without a worktree
       no commit is kept, and the dialog says that the next one starts from its own base (`TestChainLetThroughWithoutWorktree`). At most one may still be in review. `cleared`
       comes from no request and goes once the job is not done.
@@ -2326,7 +2327,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       cannot be read, waits (`TestChainWorktreeReplaced`, `TestChainWorkUnread`, `TestChainWorktreeSlow`).
       The worktree and its repository are compared by folder (`sameFolder`), here and in the check: a symlink or an 8.3 name to
       the same one is it (`TestChainWorktreeThroughALink`, `TestChainWorktreeByShortName`), one that leads to another worktree, the
-      main checkout or a clone is not (`TestChainLinkMoved`), and a link to another computer is never followed (`TestSameFolderWindows`).
+      main checkout or a clone is not (`TestChainLinkMoved`), and a link to another computer is never followed (`TestSameFolderWindows`),
+      nor looked into for a worktree (`remoteDir`, in `ownTree` and `checkTree`, `TestChainWorktreeRemoteLink`, `TestChainWorktreeRemote`). A folder that cannot be
+      looked into is not gone (`TestChainWorktreeLocked`).
     - _Every start of it is this one._ `start --job` waits by the same rule (`autoStartBlock`, `chainNow`: `job_waits`,
       `chain_unmerged`, `chain_work_changed`, `chain_work_unread`, `chain_repo_unknown`), takes the same commit into its lease (`chainLease`) and uses the approval up as any
       start as approved. A chained job never starts as one without a run, which would start from another
@@ -2339,7 +2342,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       ends it, with an event, an audit and one push (`tidyChains`). A job the user removes after it met
       the condition only leaves the list, its commit kept (`afterHeads`, the server's; in the digest, shown by the card and the
       sheet, and gone once a request changes the list or turns the switch off: `TestChainRemovePredecessor`); a pass that does not count at the
-      removal hands nothing over, and the approval ends (`vouchWork`, `TestChainRemoveLooksAtTheWork`). An unfinished job
+      removal hands nothing over, nor one to a job that moved to another repository meanwhile, and the approval ends (`vouchWork`, `TestChainRemoveLooksAtTheWork`). An unfinished job
       waited on without a check is refused, `chain_no_check`.
     - _The commit is pinned._ The base is the commit that passed, chosen before the lease with `gitRunner` in the
       main checkout, kept in the lease and compared with the ledger again under its lock (`chainHolds`): what the

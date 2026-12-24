@@ -456,6 +456,8 @@ export default {
     'Termote cannot read the agent or the worktree of a job it waits on, so it does not know whether that check still counts',
   'errors.chain_repo_unknown':
     'The checked commit of a job it waits on is not in this repository, and which one it is in was not kept',
+  'errors.chain_head_unknown':
+    'The next jobs cannot go on from its checked commit: Termote did not keep which repository it is in. Take this job off what they wait on, or turn off “Run right after the job before passes its check” in them',
   'errors.chain_unmerged':
     'No one commit has the work of every job it waits on. Merge their branches first',
   'errors.run_none': 'This job has no run configuration',

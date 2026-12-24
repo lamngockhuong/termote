@@ -48,6 +48,9 @@ func repoHead(ctx context.Context, git *gitRunner, repo gitRepoInfo) (string, er
 func (a *agentAPI) checkTree(ctx context.Context, t dispatchTree, main string, made []string) (head, problem string, err error) {
 	ctx, cancel := context.WithTimeout(ctx, checkGitTimeout)
 	defer cancel()
+	if a.files.roots.remoteDir(t.Dir) {
+		return "", checkWorktreeGone, nil
+	}
 	if _, err := os.Lstat(t.Dir); errors.Is(err, os.ErrNotExist) {
 		return "", checkWorktreeGone, nil
 	}

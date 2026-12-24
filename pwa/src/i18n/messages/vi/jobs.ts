@@ -796,11 +796,15 @@ export default {
   'jobs.chain.let': 'Cho việc sau chạy tiếp',
   'jobs.chain.letWhy_other':
     'Có {count} việc đang đợi bạn: kết quả hiện giờ của việc này chưa đạt lần kiểm tra nào',
+  'jobs.chain.letWhyUnread_other':
+    'Có {count} việc đang đợi bạn: Termote không xác định được kết quả kiểm tra của việc này còn đúng không',
   'jobs.chain.letTitle': 'Cho việc sau chạy tiếp?',
   'jobs.chain.letText':
     'Việc này được đánh dấu là xong dù chưa đạt kiểm tra. Các việc dưới đây sẽ chạy tiếp từ nhánh của nó như hiện giờ, khi đã được duyệt và không còn chờ gì khác:',
   'jobs.chain.letTextPassed':
     'Việc này được đánh dấu là xong dù lần kiểm tra đã đạt không còn đúng với kết quả hiện giờ. Các việc dưới đây sẽ chạy tiếp từ nhánh của nó như hiện giờ, hoặc từ commit đã đạt nếu worktree không còn, khi đã được duyệt và không còn chờ gì khác:',
+  'jobs.chain.letTextUnread':
+    'Việc này được đánh dấu là xong dù Termote không xác định được kết quả kiểm tra của nó còn đúng không. Các việc dưới đây sẽ chạy tiếp từ nhánh của nó như hiện giờ, hoặc từ commit đã đạt nếu worktree không còn, khi đã được duyệt và không còn chờ gì khác:',
   'jobs.chain.letTextNoTree':
     'Việc này được đánh dấu là xong. Nó không có worktree nên Termote không biết kết quả nằm ở commit nào: mỗi việc dưới đây bắt đầu từ nền riêng của nó và có thể thiếu phần chưa merge của việc này. Từng việc khởi động khi đã được duyệt và không còn chờ gì khác:',
   'jobs.wait.done': 'Đang chờ {title} xong',

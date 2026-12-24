@@ -210,6 +210,14 @@ export function jobsHeldBy(job: Job, jobs: readonly Job[]): Job[] {
   )
 }
 
+// Whether job is waited for only because Termote cannot read it: its check may
+// still count
+export function heldUnread(job: Job, held: readonly Job[]): boolean {
+  return !held.some((j) =>
+    j.autoWaits?.some((w) => w.job === job.id && w.reason !== 'unread'),
+  )
+}
+
 // What the jobs ids name are called, for a list in words: a job's title,
 // hiddenLabel for one of a hidden workspace (its title may name the
 // project), the bare id of one no longer in jobs

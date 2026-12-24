@@ -305,7 +305,8 @@ next jobs go on**. A `job set --state done` from an agent does not let them go o
 
 A pass counts only for the work it checked. When the agent of a job that passed goes on, or its worktree has a new
 commit, another branch or changes not committed, the next job waits and says why: until the job passes again, or until you
-press **Let the next jobs go on**, which takes the branch as it is now and needs everything committed. Once the worktree is cleaned up, the commit
+press **Let the next jobs go on**, which takes the job's branch as it is now. For that, switch the worktree back to
+the job's own branch and commit everything first. Once the worktree is cleaned up, the commit
 that passed is used. A job without a worktree has no commit for the next one to start from: that one starts from its
 own base, and may lack work you have not merged yet. The dialog says so before you confirm.
 

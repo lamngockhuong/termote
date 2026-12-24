@@ -9,6 +9,7 @@ import type { Translate } from '../i18n/translate'
 import { currentMachine } from '../utils/api-base'
 import {
   chainToApprove,
+  heldUnread,
   jobFinished,
   jobNames,
   jobsHeldBy,
@@ -47,8 +48,9 @@ const YOURS: ReadonlySet<string> = new Set([
 ])
 
 // Where the next jobs start once the user lets them go on from job
-function letText(job: Job): MessageKey {
+function letText(job: Job, unread: boolean): MessageKey {
   if (!job.worktree) return 'jobs.chain.letTextNoTree'
+  if (unread) return 'jobs.chain.letTextUnread'
   return job.check?.state === 'passed'
     ? 'jobs.chain.letTextPassed'
     : 'jobs.chain.letText'
@@ -188,6 +190,7 @@ export function JobChainSection({
   const { from = '', base = '' } = job.dispatch?.tree ?? {}
   const chain = canApprove ? chainToApprove(jobs, job.id) : []
   const held = canApprove ? jobsHeldBy(job, jobs) : []
+  const unread = heldUnread(job, held)
   // The run's own card says it when the machine takes no approval at all
   const old = !canChain && currentMachine() !== '' && support === 'ready'
   const letGo = async () => {
@@ -223,7 +226,9 @@ export function JobChainSection({
       {held.length > 0 && (
         <>
           <p className="m-0 text-warning">
-            {t('jobs.chain.letWhy', { count: held.length })}
+            {t(unread ? 'jobs.chain.letWhyUnread' : 'jobs.chain.letWhy', {
+              count: held.length,
+            })}
           </p>
           <Button size="sm" disabled={busy} onClick={() => setAsking(true)}>
             {t('jobs.chain.let')}
@@ -258,7 +263,7 @@ export function JobChainSection({
         onConfirm={() => void letGo()}
         onCancel={() => setAsking(false)}
       >
-        <p className="m-0">{t(letText(job))}</p>
+        <p className="m-0">{t(letText(job, unread))}</p>
         <ul className="m-0 mt-2 flex flex-col gap-1 pl-5">
           {held.map((j) => (
             <li key={j.id} className="break-words">
