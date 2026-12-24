@@ -256,8 +256,9 @@ func (c *jobChild) resumeLocked() {
 
 func (c *jobChild) done() <-chan gateExit { return c.ended }
 
-// runGateGuard has nothing to do here.
+// runGateGuard and runGateHeld have nothing to do here.
 func runGateGuard([]string) int { return 2 }
+func runGateHeld([]string) int  { return 2 }
 
 func gateHasAncestor(pid int) bool {
 	parent := map[int]int{}

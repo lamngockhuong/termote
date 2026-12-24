@@ -40,6 +40,7 @@ func (c *plainChild) interrupted(os.Signal) {}
 func (c *plainChild) done() <-chan gateExit { return c.ended }
 
 func runGateGuard([]string) int  { return 2 }
+func runGateHeld([]string) int   { return 2 }
 func gateHasAncestor(int) bool   { return false }
 func runNested(s gateSpec) error { return syscall.Exec(s.path, s.argv, s.vars) }
 

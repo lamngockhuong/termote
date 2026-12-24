@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -11,18 +12,9 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// adoptOrphans makes an orphan below this process its child, instead of
-// init's, so it is still found.
-func adoptOrphans(on bool) {
-	var v uintptr
-	if on {
-		v = 1
-	}
-	_ = unix.Prctl(unix.PR_SET_CHILD_SUBREAPER, v, 0, 0, 0)
-}
-
-// orphanParent is the parent of an orphan below a process that adopts them.
-func orphanParent() int { return os.Getpid() }
+// becomeSubreaper makes an orphan below this process its child, instead of
+// init's, so the guard still finds it.
+func becomeSubreaper() { _ = unix.Prctl(unix.PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) }
 
 const (
 	gateNice = 10
@@ -31,7 +23,10 @@ const (
 	ioprioWhoProcess = 1
 )
 
-// startAtPriority starts the command. Linux keeps both priorities by thread and
+// commandLine is what runs the command.
+func commandLine(_ bool, path string, argv []string) (string, []string) { return path, argv }
+
+// startAtPriority starts a program. Linux keeps both priorities by thread and
 // a new process takes its thread's, so a low one is set on a thread of its own,
 // which ends with the goroutine.
 func startAtPriority(low bool, path string, argv []string) (pid int, err error) {
@@ -62,15 +57,21 @@ func listProcs() []gateProc {
 		if err != nil {
 			continue
 		}
-		b, err := os.ReadFile(filepath.Join("/proc", d.Name(), "stat"))
-		if err != nil {
-			continue
-		}
-		if p, ok := parseGateStat(pid, b); ok {
+		if p, _ := lookProc(pid); p.pid != 0 {
 			out = append(out, p)
 		}
 	}
 	return out
+}
+
+// lookProc is one process now, none (PID 0) when it has ended. known is false
+// when that could not be found out.
+func lookProc(pid int) (p gateProc, known bool) {
+	b, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "stat"))
+	if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ESRCH) {
+		return gateProc{}, true
+	}
+	return parseGateStat(pid, b)
 }
 
 // parseGateStat reads /proc/<pid>/stat: "pid (name) state ppid ...", the start

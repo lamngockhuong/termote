@@ -25,9 +25,13 @@ func (c *cli) cmdGate(args []string) error {
 		switch args[0] {
 		case "config":
 			return c.cmdGateConfig(args[1:])
-		case "guard":
+		case "guard", "held":
 			// What the gate starts to run and watch the command; never by hand.
-			if code := runGateGuard(args[1:]); code != 0 {
+			run := runGateGuard
+			if args[0] == "held" {
+				run = runGateHeld
+			}
+			if code := run(args[1:]); code != 0 {
 				return &exitError{code: code}
 			}
 			return nil

@@ -24,6 +24,7 @@ func TestGateUsage(t *testing.T) {
 		t.Errorf("--slots = %v", err)
 	}
 	wantExit(t, c.cmdGate([]string{"guard"}), 2, "")
+	wantExit(t, c.cmdGate([]string{"held"}), 2, "")
 	wantExit(t, c.cmdGate([]string{"--", "no-such-program-here"}), 127, "not found")
 	if (gateFlag{}).String() != "" {
 		t.Error("a flag has a default")
