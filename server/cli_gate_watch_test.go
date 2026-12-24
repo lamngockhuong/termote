@@ -282,6 +282,7 @@ func TestGateWatchInTerminal(t *testing.T) {
 	oldSampler, oldShell := newGateSampler, gatePowerShell
 	defer func() { newGateSampler, gatePowerShell = oldSampler, oldShell }()
 	h := newGateHome(t)
+	h.config(`{"minFree": "1MB"}`) // this machine's own disk does not count
 	file := h.reading(gateReading{Memory: ptr(99.0)})
 	newGateSampler = func() gateSampler { return testSampler(file) }
 	gatePowerShell = func() string { return "" }
