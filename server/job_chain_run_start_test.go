@@ -205,7 +205,7 @@ func TestRunStartChainedStops(t *testing.T) {
 	a := cs.add("feat/a")
 	b := cs.add("feat/b", a)
 	cs.bypassed(b)
-	set(t, cs.a.jobs, a, func(j *job) { j.State, j.Check = "review", &jobCheck{State: checkPassed, Head: shaA} })
+	set(t, cs.a.jobs, a, func(j *job) { j.State, j.Check = "review", &jobCheck{State: checkPassed, Head: shaA, Repo: cs.f.dir} })
 	if code, _ := cs.ask(jt, b); code != http.StatusAccepted {
 		t.Fatalf("start = %d", code)
 	}

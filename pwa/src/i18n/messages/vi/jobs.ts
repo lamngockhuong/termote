@@ -780,7 +780,10 @@ export default {
   'jobs.chain.approve_other': 'Duyệt {count} việc',
   'jobs.chain.risky_other': '{count} việc nới quyền hoặc có lệnh kiểm tra',
   'jobs.chain.blocked':
-    'Có việc chưa duyệt được, lý do ghi ở từng việc. Cả chuỗi được duyệt cùng một lúc',
+    'Cả chuỗi được duyệt cùng một lúc, mà các việc sau chưa duyệt được:',
+  'jobs.chain.blockedJob': '{title}: {reason}',
+  'jobs.chain.derived':
+    'Việc này do một lịch hoặc trigger tạo ra nên được duyệt cùng lịch hoặc trigger đó, không duyệt ở đây',
   'jobs.chain.changed':
     'Chuỗi đã đổi trong lúc bạn đọc. Hãy đọc lại các việc ở trên rồi mới duyệt',
   'jobs.chain.changedRead': 'Tôi đã đọc lại',
@@ -792,10 +795,14 @@ export default {
   'jobs.chain.startedFrom': 'Bắt đầu từ {sha}, kết quả của {title}',
   'jobs.chain.let': 'Cho việc sau chạy tiếp',
   'jobs.chain.letWhy_other':
-    'Có {count} việc đang đợi bạn: chúng không tự chạy tiếp khi việc này chưa đạt kiểm tra',
+    'Có {count} việc đang đợi bạn: kết quả hiện giờ của việc này chưa đạt lần kiểm tra nào',
   'jobs.chain.letTitle': 'Cho việc sau chạy tiếp?',
   'jobs.chain.letText':
     'Việc này được đánh dấu là xong dù chưa đạt kiểm tra. Các việc dưới đây sẽ chạy tiếp từ nhánh của nó như hiện giờ, khi đã được duyệt và không còn chờ gì khác:',
+  'jobs.chain.letTextPassed':
+    'Việc này được đánh dấu là xong dù lần kiểm tra đã đạt không còn đúng với kết quả hiện giờ. Các việc dưới đây sẽ chạy tiếp từ nhánh của nó như hiện giờ, hoặc từ commit đã đạt nếu worktree không còn, khi đã được duyệt và không còn chờ gì khác:',
+  'jobs.chain.letTextNoTree':
+    'Việc này được đánh dấu là xong. Nó không có worktree nên Termote không biết kết quả nằm ở commit nào: mỗi việc dưới đây bắt đầu từ nền riêng của nó và có thể thiếu phần chưa merge của việc này. Từng việc khởi động khi đã được duyệt và không còn chờ gì khác:',
   'jobs.wait.done': 'Đang chờ {title} xong',
   'jobs.wait.failed':
     '{title} thất bại hoặc đã bị bỏ: bạn cần quyết định làm gì tiếp',
@@ -806,6 +813,12 @@ export default {
     '{title} chưa được kiểm tra: đang đợi bạn cho việc sau chạy tiếp',
   'jobs.wait.merge':
     'Đang đợi bạn merge {title}: chưa có commit nào chứa đủ kết quả của các việc trước. Nếu đã squash merge, hãy tắt “Chạy ngay khi việc trước qua kiểm tra”',
+  'jobs.wait.changed':
+    '{title} đã thay đổi sau khi đạt kiểm tra: cần kiểm tra lại, hoặc bạn cho việc sau chạy tiếp từ kết quả hiện giờ',
+  'jobs.wait.unread':
+    'Termote hiện không đọc được agent hoặc worktree của {title} nên không biết kết quả kiểm tra còn đúng không',
+  'jobs.wait.repo':
+    'Commit đã đạt của {title} không có trong repository của việc này, và Termote không lưu nó thuộc repository nào: hãy bỏ {title} khỏi danh sách việc phải chờ, hoặc tắt “Chạy ngay khi việc trước qua kiểm tra”',
   'jobs.wait.removed': 'một việc đã bị xóa',
   'jobs.card.checkPassed': 'Đã qua kiểm tra',
   'jobs.card.checkFailed': 'Chưa đạt kiểm tra',

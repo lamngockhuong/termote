@@ -276,8 +276,9 @@ The rest of this section is about the questions you recorded with `ask add`.
   went, and you never send such an agent its fixes meanwhile. `--after-check` (with `--worktree` and
   `--after`) has the job go on from the commit of the job before once its check passed, in `review` already:
   `start --job` takes it only then and only as approved, never under `--machine`. Setting the job before
-  `done` yourself does not let it go on: the user does, in the PWA. When it answers `job_waits` or
-  `chain_unmerged`, tell the user what it waits for and leave its dependency as it is.
+  `done` yourself does not let it go on: the user does, in the PWA. Sending that job's agent more work ends its
+  pass: the next one waits for another check. When it answers `job_waits`, `chain_work_changed` (its work changed
+  since the check passed) or another `chain_` code, tell the user what it waits for and leave its dependency as it is.
 - Schedules: when the user asks for a recurring job, `schedule propose` one (five-field cron, an IANA
   time zone, the workspace, the prompt, the run). Nothing runs until the user saves it in the PWA;
   each run adds a job titled `<title> <date time>` (on branch `<branch>-<yyyymmdd-hhmm>` when the

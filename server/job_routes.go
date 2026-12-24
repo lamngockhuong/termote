@@ -304,7 +304,7 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 		// The CLI and an agent, on this machine or on the Termote that
 		// reaches it, remove a finished job only; a browser, here or there,
 		// any job it read.
-		gone, err := a.jobs.remove(id, updated, cli)
+		gone, err := a.jobs.removeVouched(id, updated, cli, a.vouchWork(r.Context(), id))
 		if err != nil {
 			writeJobError(w, err)
 			return
@@ -470,6 +470,9 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.stopCheckRun(stopCheck)
+	if cleared != nil && a.dispatch != nil {
+		a.dispatch.chains.settled(id)
+	}
 	auth, _ := authFrom(r.Context())
 	_, via := auditWho(r)
 	for _, reason := range []string{"agent_changed", "job_finished"} {
@@ -1127,7 +1130,7 @@ func (a *agentAPI) listJobs(w http.ResponseWriter, r *http.Request) {
 	}
 	var shown []job
 	for _, j := range list {
-		if (!all && jobFinished(j.State)) || (ws != "" && j.Workspace != ws && now[j.ID] != ws) || (ready && !jobReady(led, j)) {
+		if (!all && jobFinished(j.State)) || (ws != "" && j.Workspace != ws && now[j.ID] != ws) || (ready && a.startBlock(led, j) != "") {
 			continue
 		}
 		shown = append(shown, j)
@@ -1143,7 +1146,7 @@ func (a *agentAPI) listJobs(w http.ResponseWriter, r *http.Request) {
 			b.WaitsOn, b.WaitsOnFailed = jobWaits(list, j)
 			b.OpenAsks = jobOpenAsks(asks, j.ID)
 			if j.State == "todo" {
-				b.BlockedBy = autoStartBlock(led, j)
+				b.BlockedBy = a.startBlock(led, j)
 			}
 			b.Live.LastTS, b.Live.EntryTS, b.Live.Dir, b.Live.OutsideWorktree = "", "", "", false
 			if live.branchHidden {
@@ -1251,7 +1254,7 @@ func (a *agentAPI) jobViewOf(f jobFile, j job, live jobLive) jobView {
 	v.WaitsOn, v.WaitsOnFailed = jobWaits(f.Jobs, j)
 	v.OpenAsks = jobOpenAsks(f.Asks, j.ID)
 	if j.State == "todo" {
-		v.BlockedBy = autoStartBlock(f, j)
+		v.BlockedBy = a.startBlock(f, j)
 	}
 	v.Ready = v.BlockedBy == "" && j.State == "todo"
 	if a.ci.available() {

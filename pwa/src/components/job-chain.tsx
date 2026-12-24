@@ -30,6 +30,9 @@ const WAIT_WORDS: Record<string, MessageKey> = {
   check_failed: 'jobs.wait.check_failed',
   user: 'jobs.wait.user',
   merge: 'jobs.wait.merge',
+  changed: 'jobs.wait.changed',
+  unread: 'jobs.wait.unread',
+  repo: 'jobs.wait.repo',
 }
 
 // The waits the user has to end
@@ -38,7 +41,18 @@ const YOURS: ReadonlySet<string> = new Set([
   'check_failed',
   'user',
   'merge',
+  'changed',
+  'unread',
+  'repo',
 ])
+
+// Where the next jobs start once the user lets them go on from job
+function letText(job: Job): MessageKey {
+  if (!job.worktree) return 'jobs.chain.letTextNoTree'
+  return job.check?.state === 'passed'
+    ? 'jobs.chain.letTextPassed'
+    : 'jobs.chain.letText'
+}
 
 function waitText(
   w: JobAutoWait,
@@ -244,7 +258,7 @@ export function JobChainSection({
         onConfirm={() => void letGo()}
         onCancel={() => setAsking(false)}
       >
-        <p className="m-0">{t('jobs.chain.letText')}</p>
+        <p className="m-0">{t(letText(job))}</p>
         <ul className="m-0 mt-2 flex flex-col gap-1 pl-5">
           {held.map((j) => (
             <li key={j.id} className="break-words">

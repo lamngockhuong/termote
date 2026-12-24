@@ -449,6 +449,12 @@ export default {
   'errors.run_no_workspace':
     'Không có workspace nào của repository này đang mở',
   'errors.job_waits': 'Việc này đang chờ một việc khác',
+  'errors.chain_work_changed':
+    'Một việc phải chờ đã thay đổi sau khi đạt kiểm tra. Cần kiểm tra lại, hoặc bạn cho việc sau chạy tiếp',
+  'errors.chain_work_unread':
+    'Termote không đọc được agent hoặc worktree của một việc phải chờ nên không biết kết quả kiểm tra còn đúng không',
+  'errors.chain_repo_unknown':
+    'Commit đã đạt của một việc phải chờ không có trong repository này, và Termote không lưu nó thuộc repository nào',
   'errors.chain_unmerged':
     'Chưa có commit nào chứa đủ kết quả của các việc trước. Hãy merge các nhánh đó trước',
   'errors.run_none': 'Việc này chưa có cấu hình chạy',

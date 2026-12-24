@@ -45,6 +45,8 @@ func TestChainMet(t *testing.T) {
 		"done by a command":        {job{State: "done"}, "", chainWaitUser},
 		"let through":              {job{State: "done", Worktree: tree, Cleared: &jobCleared{Head: shaB}, Check: &jobCheck{State: checkFailed}}, shaB, ""},
 		"let through, no worktree": {job{State: "done", Cleared: &jobCleared{}}, "", ""},
+		"let through over a pass":  {job{State: "done", Worktree: tree, Cleared: &jobCleared{Head: shaB}, Check: passed}, shaB, ""},
+		"passed, being resumed":    {job{State: "review", Check: passed, Dispatch: &jobDispatch{Lease: &jobLease{Resume: true}}}, "", chainWaitCheck},
 		"let through, unread":      {job{State: "done", Worktree: tree, Cleared: &jobCleared{}}, "", chainWaitUser},
 		"failed":                   {job{State: "failed", Check: passed}, "", chainWaitFailed},
 		"abandoned":                {job{State: "abandoned"}, "", chainWaitFailed},
@@ -92,7 +94,8 @@ func TestAutoWaits(t *testing.T) {
 		t.Error("start --job would start it")
 	}
 	// Work in another repository only has to be found good.
-	list[0].Repo, list[1].Repo, list[3].Repo = "/other", "/r", "/r"
+	list[0].Repo, list[1].Repo, list[3].Repo = "/r", "/r", "/r"
+	list[0].Check = &jobCheck{State: checkPassed, Head: shaA, Repo: "/other"}
 	if waits, work = autoWaits(list, list[3]); len(waits) != 0 || work.review != (chainHead{jid(1), shaB}) || len(work.done) != 1 {
 		t.Errorf("another repository: %v %+v", waits, work)
 	}
@@ -242,7 +245,8 @@ func TestChainRemovePredecessor(t *testing.T) {
 	set(t, s, a.ID, func(j *job) {
 		j.State, j.Check = "done", &jobCheck{State: checkPassed, Head: shaA}
 	})
-	if _, err := s.remove(a.ID, "", true); err != nil {
+	vouch := func(gone, j job) (string, bool) { return chainFrom(gone, j, gone.Check.Head), true }
+	if _, err := s.removeVouched(a.ID, "", true, vouch); err != nil {
 		t.Fatal(err)
 	}
 	j := got(t, s, b.ID)
@@ -266,13 +270,22 @@ func TestChainRemovePredecessor(t *testing.T) {
 	// Work in another repository leaves no commit to start from.
 	s, a, b, lost = chainStore(t)
 	set(t, s, a.ID, func(j *job) {
-		j.Repo, j.State, j.Check = "/other", "done", &jobCheck{State: checkPassed, Head: shaA}
+		j.State, j.Check = "done", &jobCheck{State: checkPassed, Head: shaA, Repo: "/other"}
 	})
-	if _, err := s.remove(a.ID, "", true); err != nil {
+	if _, err := s.removeVouched(a.ID, "", true, vouch); err != nil {
 		t.Fatal(err)
 	}
 	if j := got(t, s, b.ID); len(*lost) != 0 || !runApproved(j) || j.Run.AfterHeads != nil {
 		t.Errorf("another repository: lost %v job %+v", *lost, j.Run)
+	}
+	// A pass nobody looked at again says nothing: what it waits on changed.
+	s, a, b, lost = chainStore(t)
+	set(t, s, a.ID, func(j *job) { j.State, j.Check = "done", &jobCheck{State: checkPassed, Head: shaA} })
+	if _, err := s.remove(a.ID, "", true); err != nil {
+		t.Fatal(err)
+	}
+	if j := got(t, s, b.ID); !slices.Equal(*lost, []string{b.ID}) || j.Run.Approval != nil || j.Run.AfterHeads != nil {
+		t.Errorf("not vouched for: lost %v job %+v", *lost, j.Run)
 	}
 	// Removed before it met the condition: what it waits on changed.
 	s, a, b, lost = chainStore(t)
@@ -669,7 +682,8 @@ func TestChainLetThroughRecordsOnlyWhenNeeded(t *testing.T) {
 		}
 		return c
 	}
-	cr.edit(func(j *job) { j.Check = &jobCheck{State: checkPassed, Head: shaA} })
+	head := headOf(t, cr.wt, "HEAD")
+	cr.edit(func(j *job) { j.State, j.Agent, j.Check = "review", nil, &jobCheck{State: checkPassed, Head: head} })
 	if ask(cr.id) != nil || ask("gone") != nil || ask(cr.next) != nil {
 		t.Error("recorded for a passed check, no job, or one nothing waits on")
 	}
@@ -686,29 +700,29 @@ func TestClearedHead(t *testing.T) {
 	j.Check = &jobCheck{Made: []string{"built"}}
 	os.WriteFile(filepath.Join(cr.wt, "built"), []byte("x"), 0o600)
 	want, _ := cr.agent.treeHead(t.Context(), cr.wt)
-	if sha, err := cr.agent.clearedHead(t.Context(), j); err != nil || sha != want {
-		t.Errorf("a file of the check's own: %s %v", sha, err)
+	if sha, main, err := cr.agent.clearedHead(t.Context(), j, []string{cr.repo}); err != nil || sha != want || main != cr.repo {
+		t.Errorf("a file of the check's own: %s %s %v", sha, main, err)
 	}
 	other := j.clone()
 	other.Worktree = &jobTree{Dir: cr.wt, Branch: "other"}
-	if _, err := cr.agent.clearedHead(t.Context(), other); err != errWorktreeChanged {
+	if _, _, err := cr.agent.clearedHead(t.Context(), other, []string{cr.repo}); err != errWorktreeChanged {
 		t.Errorf("another branch: %v", err)
 	}
 	other.Worktree = &jobTree{Dir: cr.repo, Branch: "main"}
-	if _, err := cr.agent.clearedHead(t.Context(), other); err != errWorktreeChanged {
+	if _, _, err := cr.agent.clearedHead(t.Context(), other, []string{cr.repo}); err != errWorktreeChanged {
 		t.Errorf("the main checkout: %v", err)
 	}
 	other.Worktree = &jobTree{Dir: filepath.Join(cr.wt, "gone"), Branch: "feat/job"}
-	if _, err := cr.agent.clearedHead(t.Context(), other); err != errWorktreeNotFound {
+	if _, _, err := cr.agent.clearedHead(t.Context(), other, []string{cr.repo}); err != errWorktreeNotFound {
 		t.Errorf("gone: %v", err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := cr.agent.clearedHead(ctx, j); err == nil {
+	if _, _, err := cr.agent.clearedHead(ctx, j, []string{cr.repo}); err == nil {
 		t.Error("read though stopped")
 	}
 	cr.agent.files = nil
-	if _, err := cr.agent.clearedHead(t.Context(), j); err != errWorktreeUnsupported {
+	if _, _, err := cr.agent.clearedHead(t.Context(), j, []string{cr.repo}); err != errWorktreeUnsupported {
 		t.Errorf("no files: %v", err)
 	}
 }

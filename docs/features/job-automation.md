@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Lam Ngoc Khuong
 approver: Lam Ngoc Khuong
 created: 2026-12-18
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Job automation
@@ -219,12 +219,24 @@ on), it starts from their work as soon as that passed (`server/job_chain.go#auto
   when the user set it in the PWA, with **Let the next jobs go on**: the server then keeps the commit of its
   branch, and refuses (`chain_head_unread`) when the worktree is gone, on another branch or has
   something left to commit (`server/job_chain.go#agentAPI.clearedFor`). `job set --state done`, which any agent runs, does not
-  count.
+  count. A job without a worktree has no commit to keep: the next one starts from its own base and may lack work
+  not merged there, which the dialog says before the user confirms.
+- A pass counts only for the work it was about (`server/job_chain_now.go#agentAPI.passNow`). It is looked at again at each
+  start, by Automation or `start --job`:
+  - Its agent went on (resumed, asked for more, an answer typed in): the pass is over. A resume takes it back in the
+    ledger (`server/job_check.go#jobCheck.again`), and while Automation is on a job in review whose agent goes on by itself is
+    active again, for the check to judge its next turn (`server/job_chain_now.go#agentAPI.checkAgain`). The rounds and resumes spent stay spent.
+  - Its worktree is there but on another commit or branch, or has something left to commit: the next job waits
+    (`changed`) for another check, or for **Let the next jobs go on**, which then keeps the commit the branch is at now.
+  - Its worktree was cleaned up: the commit that passed counts.
+  - Its agent or worktree cannot be read: the next job waits (`unread`).
 - At most one of them may still be in review: one worktree starts from one branch that is not merged.
 - The base is the commit that passed. For jobs that are done, it is the run's own base when that holds
   their work already, else the one commit that holds all of it, merged work included; with none, the job waits until the user
   merges (`server/job_chain.go#agentAPI.chainBase`). After a squash merge no commit ever does: the user turns `afterCheck` off.
-  A job in another repository only has to be found good; its commit is not used (`server/job_chain.go#chainFrom`); the repository is the one kept with that commit. It is written in the lease, so what happens to the branch before
+  A job in another repository only has to be found good; its commit is not used (`server/job_chain.go#chainFrom`); the repository is the one kept with that commit. For a pass an older Termote kept
+  without it, the worktree tells, else the commit being in the next job's repository; with neither, the next job waits for the
+  user (`repo`, `server/job_chain_now.go#agentAPI.workNow`), never guessing from the workspace. The base is written in the lease, so what happens to the branch before
   later changes nothing, and the job's details name the commit and the job it came from.
 - The branch has to be new, and the worktree has to start at that commit. Otherwise the start stops at once,
   with a push: `chain_base_missing`, `chain_branch_exists`, `chain_base_other`
@@ -235,19 +247,21 @@ The PWA approves a chain in one go: the sheet, opened from a job's details or fr
 unfinished job of it with all that a single approval shows, in the order they run (`pwa/src/utils/jobs.ts#chainOf`,
 `pwa/src/components/job-chain-approve-sheet.tsx#JobChainApproveSheet`). Its switch, off at first, turns on the check and
 `afterCheck` of the jobs that can take them, and the jobs are read again before anything is approved. When the chain changes in any other way
-while the sheet is open, the button stays off until the user says they read it again. One request then
+while the sheet is open, the button stays off until the user says they read it again. Above the button it names each job that
+cannot be approved yet, and why (`pwa/src/utils/jobs.ts#runApproveBlock`). One request then
 approves up to 20, all or none (`server/job_chain.go#agentAPI.handleRunsApprove`). Each job
 keeps its own approval, which also names the jobs it waits on: when that list changes, the
 approval ends and the user is told once (`server/job_chain.go#jobStore.tidyChains`). A job waited on that is not checked
 keeps the approval from being given (`chain_no_check`). When the user removes a job whose work was found good, the job after keeps its commit
-(`afterHeads`, shown before the approval and covered by it) until the jobs it waits on are changed while it is still to do. The card then says that it changed since it was approved (`runView.changed`). The list tells what such a job waits for apart, as `autoWaits`.
+(`afterHeads`, shown before the approval and covered by it) until the jobs it waits on are changed while it is still to do; when its pass does not count any more, the approval ends instead (`server/job_chain_now.go#agentAPI.vouchWork`). The card then says that it changed since it was approved (`runView.changed`). The list tells what such a job waits for apart, as `autoWaits`; what only git or the agent tells of it is found each round, Automation off too (`server/job_chain_now.go#agentAPI.chainRound`).
 
 `start --job` goes by the same rule, not by whether the jobs before are `done`, and from the same commit
 (`server/job_run_start.go#agentAPI.runStartRefusal`, `server/job_chain.go#agentAPI.chainLease`): it is refused with
-`job_waits`, or `chain_unmerged` when no one commit holds the work of them all. Such a job never starts as
+`job_waits`, `chain_unmerged` when no one commit holds the work of them all, or `chain_work_changed`, `chain_work_unread` and
+`chain_repo_unknown` when a pass does not count now. Such a job never starts as
 one without a run, not with `--machine` either: that start would know no commit
 (`server/job_run_start.go#agentAPI.cliRunStart`, `#agentAPI.checkCLIJobStart`). `jobs --ready` lists it by this rule
-too (`server/job_deps.go#jobReady`); a merge it waits for shows only when it is started. An
+too, with what the last round found (`server/job_chain_now.go#agentAPI.startBlock`). An
 approval of the whole chain is one for each job: in a mode that loosens, each is used by its own job's
 one start.
 

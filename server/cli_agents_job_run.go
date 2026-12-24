@@ -188,6 +188,12 @@ func autoWaitText(aw autoWait) string {
 		return id + ", which failed or was abandoned"
 	case chainWaitMerge:
 		return "the branch of " + id + " to be merged"
+	case chainWaitChanged:
+		return id + ", whose work changed since its check passed: another check passes, or the user lets it go on from the branch as it is, in the PWA"
+	case chainWaitUnread:
+		return id + ", whose agent or worktree cannot be read now, so whether its check still counts is not known"
+	case chainWaitRepo:
+		return id + ", whose checked commit is not in this job's repository, and which one it is in was not kept: the user takes it off what this job waits on, or turns off that this job goes on after a check"
 	}
 	return id + " to be done"
 }

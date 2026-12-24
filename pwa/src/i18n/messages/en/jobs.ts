@@ -926,7 +926,11 @@ export default {
   'jobs.chain.risky_one': '{count} with looser permissions or check commands',
   'jobs.chain.risky_other': '{count} with looser permissions or check commands',
   'jobs.chain.blocked':
-    'Some jobs cannot be approved yet: see the reason on each. The chain is approved all at once',
+    'The chain is approved all at once, and these jobs cannot be approved yet:',
+  // {title}: a job; {reason}: a sentence on what keeps it from its approval
+  'jobs.chain.blockedJob': '{title}: {reason}',
+  'jobs.chain.derived':
+    'A schedule or a trigger made it, so it is approved with that one, not here',
   // Another job, prompt or setting than when the sheet opened
   'jobs.chain.changed':
     'The chain changed while you were reading it. Read the jobs above again before you approve them',
@@ -943,12 +947,18 @@ export default {
   // A job the others wait on whose work was not found good
   'jobs.chain.let': 'Let the next jobs go on',
   'jobs.chain.letWhy_one':
-    '{count} job waits for you: it does not go on from work whose check did not pass',
+    '{count} job waits for you: no check passed on the work of this one as it is now',
   'jobs.chain.letWhy_other':
-    '{count} jobs wait for you: they do not go on from work whose check did not pass',
+    '{count} jobs wait for you: no check passed on the work of this one as it is now',
   'jobs.chain.letTitle': 'Let the next jobs go on?',
   'jobs.chain.letText':
     'This marks the job done, though no check passed. These jobs go on from its branch as it is now, each once it is approved and waits for nothing else:',
+  // Its check passed, but it has other work since
+  'jobs.chain.letTextPassed':
+    'This marks the job done, though its check does not cover its work as it is now. These jobs go on from its branch as it is now, or, when its worktree is gone, from the commit that passed, each once it is approved and waits for nothing else:',
+  // It has no worktree
+  'jobs.chain.letTextNoTree':
+    'This marks the job done. It has no worktree, so Termote does not know which commit its work is at: each of these jobs starts from its own base, and may lack work of this one that is not merged there yet. Each starts once it is approved and waits for nothing else:',
   'jobs.wait.done': 'Waits until {title} is done',
   'jobs.wait.failed': '{title} failed or was abandoned: decide what comes next',
   'jobs.wait.check': 'Waits for the check of {title}',
@@ -957,6 +967,12 @@ export default {
   'jobs.wait.user': 'Nobody checked {title}: let the next jobs go on yourself',
   'jobs.wait.merge':
     'Waits for you to merge {title}: no single commit holds all the work it goes on from. After a squash merge, turn off “Run right after the job before passes its check”',
+  'jobs.wait.changed':
+    'The work of {title} changed since its check passed: it has to be checked again, or let the next jobs go on from it as it is now',
+  'jobs.wait.unread':
+    'Termote cannot read the agent or the worktree of {title} now, so it does not know whether its check still counts',
+  'jobs.wait.repo':
+    'The commit of {title} that passed is not in this job’s repository, and Termote did not keep which one it is in: take {title} off what this job waits on, or turn off “Run right after the job before passes its check”',
   'jobs.wait.removed': 'a job removed since',
   'jobs.card.checkPassed': 'Check passed',
   'jobs.card.checkFailed': 'Check did not pass',

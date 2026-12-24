@@ -450,6 +450,12 @@ export default {
     'This job starts only as you approved it, with termote agents start --job',
   'errors.run_no_workspace': "No workspace of this job's repository is open",
   'errors.job_waits': 'This job waits on another job',
+  'errors.chain_work_changed':
+    'The work of a job it waits on changed since its check passed. It has to be checked again, or you let the next jobs go on',
+  'errors.chain_work_unread':
+    'Termote cannot read the agent or the worktree of a job it waits on, so it does not know whether that check still counts',
+  'errors.chain_repo_unknown':
+    'The checked commit of a job it waits on is not in this repository, and which one it is in was not kept',
   'errors.chain_unmerged':
     'No one commit has the work of every job it waits on. Merge their branches first',
   'errors.run_none': 'This job has no run configuration',

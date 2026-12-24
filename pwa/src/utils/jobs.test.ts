@@ -27,6 +27,7 @@ import {
   jobWorkspace,
   prRef,
   runApprovable,
+  runApproveBlock,
   runOpen,
   safeIssueUrl,
   safePRUrl,
@@ -675,7 +676,31 @@ describe('chains', () => {
       wait('c', 'a', 'user'),
       wait('d', 'a', 'check'),
       wait('e', 'b', 'user'),
+      wait('f', 'a', 'changed'),
+      wait('g', 'a', 'unread'),
+      // Letting them go on would name no commit
+      wait('h', 'a', 'repo'),
     ]
-    expect(ids(jobsHeldBy(jobs[0], jobs))).toEqual(['b', 'c'])
+    expect(ids(jobsHeldBy(jobs[0], jobs))).toEqual(['b', 'c', 'f', 'g'])
+  })
+
+  it('says why a run cannot be approved, by the server first', () => {
+    const view = { approved: false }
+    expect(runApproveBlock(job('a', { run }))).toBeNull()
+    expect(runApproveBlock(job('a', { run, runView: view }))).toBeNull()
+    expect(runApproveBlock(job('a'))).toBe('run_none')
+    const unsupported = { ...view, unsupported: true }
+    expect(runApproveBlock(job('a', { run, runView: unsupported }))).toBe(
+      'run_unsupported',
+    )
+    expect(
+      runApproveBlock(
+        job('a', { run, runView: { ...unsupported, blocked: 'run_prompt' } }),
+      ),
+    ).toBe('run_prompt')
+    const approvedFrom = { source: 'trigger', id: 't' }
+    expect(runApproveBlock(job('a', { run: { ...run, approvedFrom } }))).toBe(
+      'derived',
+    )
   })
 })
