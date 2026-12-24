@@ -19,7 +19,7 @@ import (
 // clipboard, the browser, but also a window's title, closing or hiding it).
 // It takes no token, so the proxy lets through only the calls the PWA makes
 // (runtimeAllowed) and refuses everything else, reading a call the way Wails
-// does (pkg/application/transport_http.go in Wails 3.1.0):
+// does (pkg/application/transport_http.go in Wails 3.2.0):
 //
 //   - a body: json.Unmarshal of all of it, where a key given twice keeps its
 //     last value; a query naming another object or method is refused too;
@@ -33,13 +33,13 @@ import (
 // the page's own openExternal sends (Wails refuses only a few schemes).
 //
 // The object and method numbers are Wails' own constants: a test fails when
-// Wails or @wailsio/runtime is not 3.1.0, to check them again.
+// Wails or @wailsio/runtime is not 3.2.0, to check them again.
 
 // runtimeAllowed is object -> method of the calls the page may make:
 // Clipboard SetText and Text (pwa/src/utils/copy-text.ts), Browser OpenURL
 // (openExternal in pwa/src/utils/desktop.ts), and Window FilesDropped, which
 // the runtime sends itself when the OS hands it a file dropped on the
-// window (handlePlatformFileDrop, on every OS in Wails 3.1.0). Its paths
+// window (handlePlatformFileDrop, on every OS in Wails 3.2.0). Its paths
 // come back only to the page that sent it (desktop/windows.go,
 // filesDropped): Wails names the sending window in x-wails-window-name
 // itself, over any value the page set (every window has a name, window-<id>

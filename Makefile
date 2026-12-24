@@ -98,7 +98,7 @@ perf: build build-desktop-windows
 # The Windows resources linked into the desktop app (icon, manifest, version),
 # committed as desktop/rsrc_windows_*.syso so a plain `go build` has them. Run
 # after changing desktop/winres or the icon.
-WAILS3 = go run github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+WAILS3 = go run github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
 desktop-syso:
 	cd desktop && for arch in amd64 arm64; do \
 		$(WAILS3) generate syso -arch $$arch -icon build/windows/icon.ico \

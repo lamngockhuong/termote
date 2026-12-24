@@ -48,7 +48,7 @@ func splitGoArgs(s string) []string {
 // app's Wails logger: a Warn line passes with debug off, a Debug line only
 // with debug on, and a Debug line not of the tray is dropped.
 func TestWailsTrayLinesReachTheLog(t *testing.T) {
-	requireStillV310(t, "the tray menu's log lines")
+	requireForkBase(t, "the tray menu's log lines")
 	call := regexp.MustCompile(`trayLog\((.*)\)\s*$`)
 	other := regexp.MustCompile(`globalApplication\.\w+\("tray`)
 	found := map[string]string{} // message -> its level expression
@@ -158,7 +158,7 @@ func TestWailsTrayLinesReachTheLog(t *testing.T) {
 }
 
 // The app sets the tray's menu again from refresh's goroutine as soon as it
-// starts, which can come before Wails made the tray's window. Wails v3.1.0
+// starts, which can come before Wails made the tray's window. Wails v3.2.0
 // then built the popup with 0 as its owner and kept it for the whole run:
 // every right click failed (TrackPopupMenuEx, ERROR_INVALID_WINDOW_HANDLE)
 // while left clicks still worked. The fork go.mod links sets the tray's impl
@@ -167,7 +167,7 @@ func TestWailsTrayLinesReachTheLog(t *testing.T) {
 // popup rebuilt in place the current window, and clears a live tray's menu
 // without building a popup from nil (wailsapp/wails#6727).
 func TestWailsTrayMenuWaitsForTheTrayWindow(t *testing.T) {
-	requireStillV310(t, "the tray menu's owner window fix")
+	requireForkBase(t, "the tray menu's owner window fix")
 	tray := linkedWails(t, "systemtray.go")
 	run := regexp.MustCompile(`InvokeSync\(func\(\) \{\s*s\.attach\(makeSystemTrayImpl\)\s*s\.impl\.run\(\)\s*\}\)`)
 	if !run.MatchString(tray) {
@@ -204,7 +204,7 @@ func funcBody(t *testing.T, src, header string) string {
 // A Windows menu row's command ID comes from one counter that never restarts
 // per build or per popup, so a WM_COMMAND still queued for a tray menu the app
 // rebuilt meanwhile (it rebuilds the menu on every refresh) runs no other row
-// (wailsapp/wails#6728). Wails v3.1.0 numbered every build from
+// (wailsapp/wails#6728). Wails v3.2.0 numbered every build from
 // MenuItemMsgID+1 again. Each build takes its IDs in one block, so a radio
 // group's IDs stay consecutive even when the counter goes round.
 //
@@ -212,7 +212,7 @@ func funcBody(t *testing.T, src, header string) string {
 // desktop-test job also runs the linked Wails' own tests of this behaviour
 // (TestReserveMenuCommandIDsGoesRound, TestWin32MenuRadioGroupAcrossTheLastCommandID).
 func TestWailsMenuCommandIDsNeverRestart(t *testing.T) {
-	requireStillV310(t, "the menu command ID fix")
+	requireForkBase(t, "the menu command ID fix")
 	src := linkedWails(t, "popupmenu_windows.go")
 
 	if !regexp.MustCompile(`(?m)^\s*lastMenuCommandID\s*=\s*0xFFFF\b`).MatchString(src) {

@@ -167,7 +167,7 @@ window holds (and never fewer than 2): it stops with an error instead of writing
   readable by you only, so `--snapshot-dir` must be a folder in WSL's own file system, not a Windows drive under
   `/mnt`.
 - **No CDP client may enable the Network domain.** With `Network.enable` and no buffer limit, the renderer keeps
-  the body of every response, as it does while DevTools is open. Wails v3.1.0 enables it itself on Windows
+  the body of every response, as it does while DevTools is open. Wails v3.2.0 enables it itself on Windows
   (`pkg/application/request_cancellation_windows.go`, to cancel requests); `desktop/go.mod` replaces it with a
   commit that passes buffer limits of 0 ([desktop security invariants](security-invariants/desktop.md)). A
   record measured before that fix is not comparable with one after it, and a measuring client that enabled

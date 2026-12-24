@@ -9,21 +9,21 @@ require (
 	github.com/coder/websocket v1.8.16
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/hashicorp/yamux v0.1.2
-	github.com/wailsapp/wails/v3 v3.1.0
+	github.com/wailsapp/wails/v3 v3.2.0
 	golang.org/x/sys v0.50.0
 	rsc.io/qr v0.2.0
 )
 
 require (
 	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3 // indirect
-	github.com/ebitengine/purego v0.11.1 // indirect
+	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/go-ole/go-ole v1.3.0 // indirect
 	golang.org/x/image v0.45.0 // indirect
 	golang.org/x/term v0.46.0 // indirect
 	golang.org/x/text v0.42.0 // indirect
 )
 
-// Temporary: Wails v3.1.0 plus commits on a fork. One enables the CDP Network
+// Temporary: Wails v3.2.0 plus commits on a fork. One enables the CDP Network
 // domain with both response buffer limits at 0 for Windows request
 // cancellation, so the WebView2 renderer no longer keeps a copy of every
 // response body (wailsapp/wails#6688). One, from wailsapp/wails#6547, makes a
@@ -43,4 +43,4 @@ require (
 // TestWailsMatchesAppKeys, TestWailsTrayLinesReachTheLog,
 // TestWailsTrayMenuWaitsForTheTrayWindow and
 // TestWailsMenuCommandIDsNeverRestart check the Wails source the build links.
-replace github.com/wailsapp/wails/v3 => github.com/lamngockhuong/wails/v3 v3.1.1-0.20261221160421-98a970eca053
+replace github.com/wailsapp/wails/v3 => github.com/lamngockhuong/wails/v3 v3.2.1-0.20261224113222-16db2ea35a7c

@@ -9,7 +9,7 @@ import (
 //
 // On Windows the page's origin is a plain http host that WebView2 hands to the
 // app only while the window's WebResourceRequested handler answers. Wails
-// 3.1.0 drops that handler as soon as a window starts to close
+// 3.2.0 drops that handler as soon as a window starts to close
 // (Chromium.ShuttingDown on WM_CLOSE) while the page still runs, and lets
 // through a request it cannot read; WebView2 then sends the request to the
 // network, where Chromium resolves *.localhost to the loopback. With the host
