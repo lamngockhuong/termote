@@ -449,8 +449,9 @@ func TestGateBoardSlots(t *testing.T) {
 	if b := w.board(t.Context()); b.Unread != 1 || *b.Waiting+*b.Running != 3 {
 		t.Errorf("board = %+v", b)
 	}
-	// The queue itself.
-	w.dir = gateDir(d.entryJSON(k.entry.ID))
+	// The queue itself: a name no system takes. A folder below a file does not
+	// exist on Windows, which is an empty queue.
+	w.dir = gateDir("x\x00")
 	if b := w.board(t.Context()); b.Running != nil || b.Missing["queue"] == "" {
 		t.Errorf("a queue that cannot be read = %+v", b)
 	}
