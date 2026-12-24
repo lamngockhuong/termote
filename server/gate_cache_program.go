@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,6 +24,14 @@ type errCacheRunsProject struct{ path, why string }
 
 func (e errCacheRunsProject) Error() string {
 	return "its program can run " + e.path + ", which is " + e.why
+}
+
+// errCacheRunsUnsure means that Termote cannot tell what would run a program
+// that the tool may run.
+type errCacheRunsUnsure struct{ path string }
+
+func (e errCacheRunsUnsure) Error() string {
+	return "its program can run " + e.path + ", and what runs that one cannot be told"
 }
 
 const (
@@ -59,9 +68,15 @@ func (r *cacheRuns) follow(path string, left int) error {
 	if left == 0 {
 		return errCacheRuns
 	}
+	if ext := strings.ToLower(filepath.Ext(path)); r.c.goos == "windows" && !slices.Contains([]string{".cmd", ".bat", ".vbs", ".wsf"}, ext) {
+		return nil // a first line means nothing there: npm.cmd names scripts for node
+	}
 	text, err := scriptText(path)
 	if err != nil {
 		return errCacheRuns
+	}
+	if r.c.goos == "windows" && text == "" {
+		return errCacheRuns // in UTF-16, which Windows runs too
 	}
 	first, ok := strings.CutPrefix(text, "#!")
 	if !ok || isBatchFile(path) {
@@ -77,13 +92,28 @@ func (r *cacheRuns) follow(path string, left int) error {
 			return err
 		}
 	}
-	if !slices.Contains(cacheShells, filepath.Base(programs[len(programs)-1])) {
+	// The interpreter may only start a shell: nice sh.
+	if !slices.ContainsFunc(append(programs, strings.Fields(first)...), r.shell) {
 		text = first // what it hands to the interpreter
 	}
 	return r.words(path, text)
 }
 
-var cacheShells = []string{"sh", "bash", "dash", "ash", "ksh", "ksh93", "mksh", "zsh", "yash", "fish", "csh", "tcsh", "busybox"}
+// shell reports whether name, a path or one in PATH, is a shell.
+func (r *cacheRuns) shell(name string) bool {
+	return isCacheShell(name) || programName.MatchString(name) && isCacheShell(r.find(name))
+}
+
+// cacheShell matches a shell's name, also with a version: zsh-5.9, ksh93. That
+// of another program costs only a longer look.
+var cacheShell = regexp.MustCompile(`^(\w*sh|busybox)([-.]?\d\S*|[-.]static)?$`)
+
+// isCacheShell reports whether the program at path is a shell, by its name or
+// by that of the file it is a link to.
+func isCacheShell(path string) bool {
+	real, _ := filepath.EvalSymlinks(path)
+	return cacheShell.MatchString(filepath.Base(path)) || cacheShell.MatchString(filepath.Base(real))
+}
 
 // use checks the program at path, which another one runs.
 func (r *cacheRuns) use(path string, left int) error {
@@ -104,7 +134,8 @@ func (r *cacheRuns) noProject(path string) error {
 	return nil
 }
 
-// scriptText is the text of the script at path, "" of another program.
+// scriptText is the text of the script at path, "" of another program. Of one
+// longer than maxCacheScript it is only a part, which words refuses.
 func scriptText(path string) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -117,9 +148,6 @@ func scriptText(path string) (string, error) {
 		return "", nil
 	}
 	b, err := io.ReadAll(io.LimitReader(f, maxCacheScript+1))
-	if err == nil && len(b) > maxCacheScript {
-		err = errCacheRuns
-	}
 	return string(head) + string(b), err
 }
 
@@ -189,7 +217,9 @@ var (
 	// spaces.
 	launcherQuoted = regexp.MustCompile(`"[^"\n]+"|'[^'\n]+'`)
 	launcherWord   = regexp.MustCompile("[^\\s\"'`;|&()<>{}=$%,@]+")
-	programName    = regexp.MustCompile(`^[\w.+-]*[A-Za-z][\w.+-]*$`)
+	// launcherPath matches a whole path, whose folders may be named a@b.
+	launcherPath = regexp.MustCompile("(?:[A-Za-z]:)?/[^\\s\"'`;|&()<>{}$]+")
+	programName  = regexp.MustCompile(`^[\w.+-]*[A-Za-z][\w.+-]*$`)
 	// batchFolder is the batch file's own folder; it ends in a backslash.
 	batchFolder = strings.NewReplacer(`%~dp0`, "./", `%dp0%`, "./", `\`, "/")
 )
@@ -197,13 +227,18 @@ var (
 // words checks each file that a word in the launcher at path may mean: one it
 // names whole, a program in PATH, or one below the launcher's folder, whatever
 // variable holds that. Which of them it runs is not worked out, so a word that
-// only looks like one counts too. Only a file of a project refuses it: much of
-// what it names is no program. Each program is followed once, however deep.
+// only looks like one counts too. A file of a project refuses it, and so does a
+// program whose own interpreter cannot be told or found. Each program is
+// followed once, however deep.
 func (r *cacheRuns) words(path, text string) error {
-	if isBatchFile(path) {
+	if len(text) > maxCacheScript {
+		return errCacheRuns
+	}
+	if r.c.goos == "windows" {
 		text = batchFolder.Replace(text)
 	}
 	words := launcherWord.FindAllString(text, -1)
+	words = append(words, launcherPath.FindAllString(text, -1)...)
 	for _, q := range launcherQuoted.FindAllString(text, -1) {
 		words = append(words, q[1:len(q)-1])
 	}
@@ -255,10 +290,30 @@ func (r *cacheRuns) mayUse(path string) error {
 		}
 		return r.noProject(path) // no stamp: it may be a log, which changes
 	}
+	if closedProgram(exe) {
+		r.stamps = append(r.stamps, fileStamp(exe))
+		return r.noProject(exe)
+	}
 	err = r.use(exe, maxCacheRuns)
 	var project errCacheRunsProject
-	if errors.As(err, &project) || errors.Is(err, errGateSlow) {
+	var unsure errCacheRunsUnsure
+	if err == nil || errors.As(err, &project) || errors.As(err, &unsure) || errors.Is(err, errGateSlow) {
 		return err
 	}
-	return nil
+	return errCacheRunsUnsure{exe}
+}
+
+// closedProgram reports whether nobody but its owner may read the program at
+// path although it is surely no script: some systems keep sudo so. Any other
+// that cannot be read may be a script, whose interpreter the system starts.
+func closedProgram(path string) bool {
+	fi, err := os.Stat(path)
+	if err != nil || fi.Mode()&(fs.ModeSetuid|fs.ModeSetgid) == 0 {
+		return false
+	}
+	f, err := os.Open(path)
+	if err == nil {
+		f.Close()
+	}
+	return errors.Is(err, fs.ErrPermission)
 }

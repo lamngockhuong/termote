@@ -156,6 +156,31 @@ func TestCachesInterpreterOfProject(t *testing.T) {
 		x.node(filepath.Join(other, fmt.Sprint("step", i+1)), fmt.Sprintf("#!/bin/sh\n# step%d", i+2))
 	}
 	x.node(filepath.Join(other, "step9"), "#!/bin/sh\nexec js")
+	// A shell under names of its own.
+	x.link("/bin/sh", filepath.Join(other, "shell-alias"))
+	x.link("/bin/sh", filepath.Join(other, "zsh-5.9"))
+	x.link("shell-alias", filepath.Join(other, "alias2"))
+	// Copies, which only their own names tell.
+	for _, name := range []string{"lksh", "ksh93u+m"} {
+		b, err := os.ReadFile("/bin/sh")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(other, name), b, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	nice, err := exec.LookPath("nice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	x.link(nice, filepath.Join(x.bin, "nice"))
+	at := filepath.Join(x.dir, "a@b,c=d")
+	x.link(js, filepath.Join(at, "only"))
+	// Programs of launchers, whose own interpreter is not known.
+	x.node(filepath.Join(other, "moves"), "#!/usr/bin/env -S PATH="+repo+"/bin js")
+	x.node(filepath.Join(other, "needs"), "#!/usr/bin/env none")
+	x.node(filepath.Join(other, "deeper"), "#!/bin/sh\nexec moves")
 	const project, unsure = "in the repository", "cannot be told"
 	for _, c := range [][2]string{
 		{"#!/usr/bin/env js", project},
@@ -176,6 +201,21 @@ func TestCachesInterpreterOfProject(t *testing.T) {
 		{"#!/bin/sh\nexec \"${0%/*}/beside\"", project},
 		{"#!/bin/sh\nplain", project},
 		{"#!/bin/sh\nstep1", project},
+		{"#!" + other + "/shell-alias\nexec " + js, project},
+		{"#!" + other + "/alias2\nexec js", project},
+		{"#!" + other + "/zsh-5.9\nexec js", project},
+		{"#!/usr/bin/env shell-alias\nexec js", project},
+		{"#!/usr/bin/env -S nice sh\nexec js", project},
+		{"#!/usr/bin/env -S nice " + other + "/alias2\nexec js", project},
+		{"#!" + other + "/lksh\nexec js", project},
+		{"#!" + other + "/ksh93u+m\nexec js", project},
+		{"#!/bin/sh\nexec " + at + "/only", project},
+		{"#!/bin/sh\nN=" + at + "/only\nexec $N", project},
+		{"#!/bin/sh\n(" + at + "/only;)", project},
+		{"#!/bin/sh\nexec moves \"$@\"", other + "/moves, and what runs that one cannot be told"},
+		{"#!/bin/sh\nexec '" + other + "/moves'", other + "/moves, and what runs that one cannot be told"},
+		{"#!/bin/sh\nexec needs", other + "/needs, and what runs that one cannot be told"},
+		{"#!/bin/sh\nexec deeper", other + "/moves, and what runs that one cannot be told"},
 		{"#!/usr/bin/env -S PATH=/x js", unsure},
 		{"#!/usr/bin/env -i js", unsure},
 		{"#!/usr/bin/env -S 'js'", unsure},
@@ -207,6 +247,27 @@ func TestCachesInterpreterOfProject(t *testing.T) {
 		}
 		if r := x.row("npm"); r.CanClean || !strings.Contains(r.Why, unsure) {
 			t.Errorf("one that cannot be read = %+v", r)
+		}
+		// Of a program that a launcher names, what cannot be read may be the
+		// interpreter: then nothing of the script was looked at.
+		if err := os.WriteFile(filepath.Join(other, "blind"), []byte("x"), 0o100); err != nil {
+			t.Fatal(err)
+		}
+		x.node(filepath.Join(other, "helper"), "#!"+filepath.Join(other, "blind"))
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+		x.script(x.bin, "#!/bin/sh\n# helper", cache)
+		if r := x.row("npm"); r.CanClean || !strings.Contains(r.Why, other+"/helper, and what runs that one") {
+			t.Errorf("an interpreter that cannot be read = %+v", r)
+		}
+		// The system starts the interpreter of a script all the same.
+		x.node(filepath.Join(other, "helper"), "#!/usr/bin/env js")
+		if err := os.Chmod(filepath.Join(other, "helper"), 0o100); err != nil {
+			t.Fatal(err)
+		}
+		if r := x.row("npm"); r.CanClean || !strings.Contains(r.Why, other+"/helper, and what runs that one") {
+			t.Errorf("a program that cannot be read = %+v", r)
 		}
 	}
 }
@@ -289,5 +350,43 @@ func TestCachesUsualInstalls(t *testing.T) {
 				t.Errorf("clean = %v, %q", err, x.calls(""))
 			}
 		})
+	}
+}
+
+// What a launcher only seems to name does not refuse a usual tool: sudo, which
+// some systems let nobody read, and a long script of an interpreter that is no
+// shell.
+func TestCachesLauncherNamesHarmless(t *testing.T) {
+	x := newCacheTest(t)
+	x.cache("npm/_cacache", 1<<20)
+	x.link("/bin/sh", filepath.Join(x.bin, "sh"))
+	x.link("/usr/bin/env", filepath.Join(x.bin, "js"))
+	sudo := filepath.Join(x.bin, "sudo")
+	if err := os.WriteFile(sudo, []byte("x"), 0o100); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(sudo, 0o100|os.ModeSetuid); err != nil {
+		t.Fatal(err)
+	}
+	long := "#!/usr/bin/env js\n//" + strings.Repeat("x", 2<<20)
+	if err := os.WriteFile(filepath.Join(x.bin, "bundle"), []byte(long), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	x.script(x.bin, "#!/bin/sh\n# sudo bundle", filepath.Join(x.dir, "npm"))
+	if r := x.row("npm"); !r.CanClean {
+		t.Errorf("row = %+v", r)
+	}
+	// One that can be read is.
+	if err := os.Chmod(sudo, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(sudo, []byte("#!/usr/bin/env none\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(sudo, 0o700|os.ModeSetuid); err != nil {
+		t.Fatal(err)
+	}
+	if r := x.row("npm"); r.CanClean || !strings.Contains(r.Why, sudo+", and what runs that one") {
+		t.Errorf("one that can be read = %+v", r)
 	}
 }

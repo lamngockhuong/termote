@@ -1221,3 +1221,45 @@ func TestCachesAnotherPlaceThanShown(t *testing.T) {
 	}
 	x.noClean()
 }
+
+// Windows gives a first line no meaning: npm.cmd names scripts for node, which
+// have one.
+func TestCachesBatchFileNamesScript(t *testing.T) {
+	x := newCacheTest(t)
+	x.c.goos = "windows"
+	if err := os.WriteFile(filepath.Join(x.bin, "npm-cli.js"), []byte("#!/usr/bin/env node\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	batch := filepath.Join(x.bin, "npm.cmd")
+	if err := os.WriteFile(batch, []byte("@echo off\r\nnode \"%~dp0\\npm-cli.js\" %*\r\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if stamp, err := x.c.programRuns(t.Context(), batch); err != nil || stamp == "" {
+		t.Errorf("runs = %q, %v", stamp, err)
+	}
+}
+
+// What a batch file starts by its ending is read as it is.
+func TestCachesBatchFileRunsVBScript(t *testing.T) {
+	x := newCacheTest(t)
+	x.c.goos = "windows"
+	node := x.tool(filepath.Join(gateRepo(t, ""), "bin"), "node", nil)
+	batch, script := filepath.Join(x.bin, "npm.cmd"), filepath.Join(x.bin, "npm.vbs")
+	for path, text := range map[string]string{batch: "@echo off\r\n\"%~dp0npm.vbs\" %*\r\n", script: "shell.Run \"" + node + "\"\r\n"} {
+		if err := os.WriteFile(path, []byte(text), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var project errCacheRunsProject
+	if _, err := x.c.programRuns(t.Context(), batch); !errors.As(err, &project) {
+		t.Errorf("runs = %v", err)
+	}
+	// Windows runs one in UTF-16 too, which is not read here.
+	if err := os.WriteFile(script, []byte("\xff\xfes\x00h\x00"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	var unsure errCacheRunsUnsure
+	if _, err := x.c.programRuns(t.Context(), batch); !errors.As(err, &unsure) {
+		t.Errorf("one in UTF-16 = %v", err)
+	}
+}
