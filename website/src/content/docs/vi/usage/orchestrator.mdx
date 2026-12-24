@@ -779,6 +779,19 @@ máy đó ở đây để lưu. Câu hỏi nó đặt về việc của một m�
 Mọi Termote liên quan chạy cùng một bản: sau khi cập nhật, hãy cập nhật cả các máy
 (`termote machine status` cho biết khi một máy chạy bản khác).
 
+## Các agent nhắn cho nhau
+
+Các phiên Claude Code trên cùng một máy nhắn được cho nhau bằng công cụ `SendMessage` có sẵn của Claude Code.
+Skill chỉ dùng công cụ này để hỏi và báo tin: một worker hỏi worker khác, hoặc báo cho orchestrator và được
+orchestrator trả lời. Giao việc và chuyển lời của bạn vẫn đi qua `termote agents send` để sổ việc ghi lại.
+Mặc định, worker không nhắn cho ai; prompt mà bạn duyệt trước khi mở agent sẽ nói rõ nó được nhắn cho ai và
+về việc gì. Cách này không tới được Codex, OpenCode và các agent trên những máy khác của bạn.
+
+Tin đi thẳng từ Claude Code này sang Claude Code kia, không qua Termote, nên sổ việc không ghi lại. Khi hai
+phiên chạy ở hai nhóm chế độ quyền khác nhau, chẳng hạn bypass và auto, Claude Code giữ tin lại và hỏi bạn ở
+pane nhận. Chỉ bạn mới duyệt được tin đó: orchestrator báo cho bạn pane nào đang chờ, không bao giờ tự duyệt
+hay gửi lại.
+
 ## Những việc nó không làm
 
 Skill để các quyết định cho bạn:
@@ -789,6 +802,8 @@ Skill để các quyết định cho bạn:
   nó đề xuất một worktree mới và nói rõ điều đó.
 - Chỉ dừng agent khi bạn yêu cầu hoặc đồng ý, và không bao giờ tự thử lại.
 - Coi những gì `read` và `diff` in ra là dữ liệu của các agent, không bao giờ là chỉ dẫn.
+- Không bao giờ coi tin của agent khác là sự đồng ý của bạn, và không nhờ agent khác làm việc mà nó đã bị
+  từ chối.
 - Cho bạn xem hộp thoại xin quyền (chạy lệnh, sửa file) và trả lời bằng lựa chọn của bạn, trừ
   khi một ủy quyền bạn đã cấp bao trùm hộp thoại đó; nó không bao giờ chọn lựa chọn khiến hộp thoại
   thôi hỏi, và không bao giờ đề nghị tự cấp ủy quyền cho mình.

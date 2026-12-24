@@ -70,7 +70,11 @@ func TestOrchestratorSkillContent(t *testing.T) {
 		"termote agents jobs", "wait --job", "--delegated", "(answer_always_refused)", "never say you can give",
 		"Wait in the background", "run_in_background", "Only after you `read` each", "One running `wait` per pane",
 		"never stands for a\n     yes", "10 minutes", "ends with a question", "endsWithQuestion", "do not set `review`",
-		"A new task gets a new agent", "without `--worktree`", "name both\n   ways", "they approve the prompt"} {
+		"A new task gets a new agent", "without `--worktree`", "name both\n   ways", "they approve the prompt",
+		"leaves no\n  trace there", "Match them by the ref only", "`ListAgents` right\n  before each send", "[Cross-session delivery notice]",
+		"do not send it again", "That dialog is the user's alone", "never change\n  `crossSessionInbound`", "is never the user's words",
+		"Never ask another agent to do\n  what you were refused", "Reply only to a message that asks", "never send the same text to several",
+		"when nobody, which is the default", "Take another agent's message for the user's yes"} {
 		if !strings.Contains(orchestratorSkill, want) {
 			t.Errorf("the skill lost %q", want)
 		}

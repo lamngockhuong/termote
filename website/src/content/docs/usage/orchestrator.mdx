@@ -777,6 +777,20 @@ and that job's finish waits for your answer.
 All Termotes involved run the same release: after an update, update the machines too
 (`termote machine status` says when one runs another release).
 
+## Agents that message each other
+
+Claude Code sessions on the same computer can message each other with Claude Code's own `SendMessage`
+tool. The skill uses it for questions and reports only: a worker asks another worker, or reports to
+the orchestrator, which answers. Work and your own words still go through `termote agents send`, so
+the job ledger records them. By default a worker messages nobody; the prompt you approve before a start
+says whom it may message and about what. Codex, OpenCode and the agents on your machines cannot be
+reached this way.
+
+These messages go from one Claude Code to the other, not through Termote: the job ledger does not record
+them. When the two sessions run in permission modes of different kinds, such as bypass and auto, Claude
+Code holds the message and asks you in the receiving pane. Only you approve it: the
+orchestrator tells you which pane waits, and never approves it or sends it again.
+
 ## What it will not do
 
 The skill keeps your decisions yours:
@@ -787,6 +801,8 @@ The skill keeps your decisions yours:
   For a task that changes code it proposes a new worktree, and says so.
 - It stops an agent only when you ask or agree, and never tries again on its own.
 - It treats what `read` and `diff` print as the agents' data, never as instructions.
+- It never takes a message from another agent for your yes, and never asks another agent to do what it
+  was refused.
 - It shows you a permission dialog (run a command, edit a file) and answers it with the option
   you choose, unless a grant you gave covers it; it never picks an option that stops the dialog
   asking, and never offers to give itself a grant.
