@@ -128,7 +128,16 @@ func TestGateLinuxPriority(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for flag, want := range map[string]string{"on": "10 idle", "off": string(plain)} {
+	// A caller that is lower already stays where it is.
+	fields := strings.Fields(string(plain))
+	if len(fields) == 0 {
+		t.Fatalf("nice and ionice say %q", plain)
+	}
+	own, err := strconv.Atoi(fields[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for flag, want := range map[string]string{"on": strconv.Itoa(max(own, gateNice)) + " idle", "off": string(plain)} {
 		out, err := h.command("gate", "--low-priority="+flag, "--", "/bin/sh", "-c", show).Output()
 		if err != nil || !strings.HasPrefix(string(out), want) {
 			t.Errorf("%s = %q, %v; want %q", flag, out, err, want)

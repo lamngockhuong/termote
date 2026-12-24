@@ -9,20 +9,20 @@ import (
 
 func TestGateAutoLabel(t *testing.T) {
 	for want, argv := range map[string][]string{
-		"":           nil,
-		"mysql":      {"mysql", "-pSECRET", "db"},
-		"curl":       {"curl", "-u", "me:SECRET", "https://x"},
-		"bash":       {"bash", "-c", "export K=SECRET; go build"},
-		"make":       {"make", "-C", "/home/someone/secret-project"},
-		"make test":  {"/usr/bin/make", "test"},
-		"go build":   {`C:\Go\bin\go.EXE`, "build", "./secret"},
-		"npm run":    {"npm.cmd", "run", "secret-script"},
-		"npm":        {"npm", "secret-script"},
-		"evil":       {"ev\u202ei\u200bl"},
-		".exe":       {".exe"},
-		"two  words": {"two\n words"},
+		"":          nil,
+		"mysql":     {"mysql", "-pSECRET", "db"},
+		"curl":      {"curl", "-u", "me:SECRET", "https://x"},
+		"bash":      {"bash", "-c", "export K=SECRET; go build"},
+		"make":      {"make", "-C", "/home/someone/secret-project"},
+		"make test": {"/usr/bin/make", "test"},
+		"go build":  {`C:\Go\bin\go.EXE`, "build", "./secret"},
+		"npm run":   {"npm.cmd", "run", "secret-script"},
+		"npm":       {"npm", "secret-script"},
+		"evil":      {"ev\u202ei\u200bl"},
+		".exe":      {".exe"},
+		"two words": {"two\n words"},
 	} {
-		if got := gateAutoLabel(argv); got != want && !(want == "two  words" && !strings.ContainsAny(got, "\n\r")) {
+		if got := gateAutoLabel(argv); got != want {
 			t.Errorf("%q = %q, want %q", argv, got, want)
 		}
 	}
