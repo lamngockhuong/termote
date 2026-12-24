@@ -39,7 +39,7 @@ func newCacheTest(t *testing.T) *cacheTest {
 	}
 	// Whatever this machine sets for its own tools does not count.
 	for _, g := range gateCaches {
-		for _, k := range g.movers {
+		for _, k := range append(slices.Clone(g.movers), g.settings...) {
 			h.set(k, "")
 		}
 	}
@@ -48,6 +48,12 @@ func newCacheTest(t *testing.T) *cacheTest {
 		h.set(k, "")
 	}
 	h.set("XDG_STATE_HOME", filepath.Join(real, "state"))
+	// Its usual place: elsewhere it would count as moving every cache.
+	local := filepath.Join(real, "AppData", "Local")
+	if err := os.MkdirAll(local, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	h.set("LOCALAPPDATA", local)
 	h.set("PATH", x.bin)
 	x.c, x.out, x.err = h.cli()
 	x.c.interactive, x.c.outTTY = true, true
@@ -387,7 +393,6 @@ func TestCachesMovedOnWindows(t *testing.T) {
 	dir, _ := x.cache("npm", 1<<20)
 	other, _ := x.cache("other", 1<<20)
 	path := x.tool(x.bin, "npm", map[string]string{"config get": dir})
-	x.set("LOCALAPPDATA", "") // the tests keep Termote's state there
 	x.set("npm_config_cache", other)
 	x.set("NPM_CONFIG_CACHE", other)
 	b, _ := os.ReadFile(path)
@@ -679,7 +684,7 @@ func TestCachesMeasuredOnly(t *testing.T) {
 	x.cache(".gradle/caches", 1<<20)
 	gradle, _ := x.cache("g/caches", 2<<20)
 	x.set("GRADLE_USER_HOME", filepath.Dir(gradle))
-	browsers := map[string]string{"linux": ".cache", "darwin": "Library/Caches", "windows": "state"}
+	browsers := map[string]string{"linux": ".cache", "darwin": "Library/Caches", "windows": "AppData/Local"}
 	for goos, dir := range browsers {
 		want, _ := x.cache(dir+"/ms-playwright", 1<<20)
 		x.c.goos = goos
@@ -917,18 +922,10 @@ func TestCachesMovedByFolderVariables(t *testing.T) {
 	x := newCacheTest(t)
 	dir, _ := x.cache("build", 1<<20)
 	theirs, _ := x.cache("work/go-build", 1<<20)
-	path := x.tool(x.bin, "go", map[string]string{"env GOCACHE": dir})
+	x.tool(x.bin, "go", map[string]string{"env GOCACHE": dir})
 	name, usual := "XDG_CACHE_HOME", filepath.Join(x.dir, ".cache")
 	if runtime.GOOS == "windows" {
 		name, usual = "APPDATA", filepath.Join(x.dir, "AppData", "Roaming")
-	}
-	b, _ := os.ReadFile(path)
-	text := strings.Replace(string(b), "echo '"+dir+"'", `echo "${XDG_CACHE_HOME:-`+dir+`}"`, 1)
-	if runtime.GOOS == "windows" {
-		text = strings.Replace(string(b), "echo "+dir, `if "%APPDATA%"=="`+usual+`" (echo `+dir+`) else echo %APPDATA%`, 1)
-	}
-	if err := os.WriteFile(path, []byte(text), 0o700); err != nil {
-		t.Fatal(err)
 	}
 	for _, v := range []string{"", usual, "relative"} {
 		x.set(name, v)
@@ -936,9 +933,25 @@ func TestCachesMovedByFolderVariables(t *testing.T) {
 			t.Errorf("%q = %+v", v, r)
 		}
 	}
-	x.set(name, theirs)
-	if r := x.row("go-build"); r.CanClean || r.Path != theirs || !strings.HasPrefix(r.Why, name+" in this shell") {
-		t.Errorf("moved = %+v", r)
+	if env := x.c.cacheEnv(nil); slices.Contains(env, name+"=relative") {
+		t.Errorf("environment = %q", env)
+	}
+	x.set(name, usual)
+	if env := x.c.cacheEnv(nil); !slices.Contains(env, name+"="+usual) {
+		t.Errorf("environment = %q", env)
+	}
+	// Not asked then, nor with settings of the project: these could have it run
+	// a program.
+	os.Remove(x.log)
+	for _, v := range [][2]string{{name, theirs}, {"GOENV", filepath.Join(theirs, "env")}} {
+		x.set(name, "")
+		x.set(v[0], v[1])
+		if r := x.row("go-build"); r.CanClean || r.Path != "" || r.Size != nil || !strings.HasPrefix(r.Why, v[0]+" in this shell") {
+			t.Errorf("moved = %+v", r)
+		}
+	}
+	if l := x.calls("go"); len(l) > 0 {
+		t.Errorf("asked %q", l)
 	}
 	if _, err := x.run("y\n", "clean"); err != nil {
 		t.Error(err)

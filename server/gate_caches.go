@@ -49,14 +49,13 @@ type gateCache struct {
 	tools []string // names of its program, the first found is used
 	clean []string // what the program is given to clean it
 	note  string   // what the cleaning does, where the name does not say it
-	// movers are the variables that put the cache elsewhere.
-	movers []string
+	// movers are the variables that put the cache elsewhere. settings are those
+	// that name a file or folder of settings: a project's could have the tool
+	// run a program of its own, so it is not asked with one.
+	movers, settings []string
 	// opaque: with a mover set its place cannot be asked for without
-	// reaching a remote engine, or taking up more settings than its place.
+	// reaching a remote engine, or changing more than its place.
 	opaque bool
-	// shim: its program may be a launcher that runs what it finds in the
-	// folders of cacheDirVars, so it is not asked with these moved.
-	shim bool
 	// whole: its command deletes the folder itself, not only what is in it.
 	whole bool
 	ask   func(q cacheQuery) (cacheTarget, error)
@@ -90,25 +89,25 @@ type cacheSize struct {
 }
 
 var gateCaches = []gateCache{
-	{name: "go-build", tools: []string{"go"}, clean: []string{"clean", "-cache"}, movers: []string{"GOCACHE", "GOENV"},
+	{name: "go-build", tools: []string{"go"}, clean: []string{"clean", "-cache"}, movers: []string{"GOCACHE"}, settings: []string{"GOENV"},
 		ask: askCacheDir("env", "GOCACHE")},
-	{name: "go-mod", tools: []string{"go"}, clean: []string{"clean", "-modcache"}, movers: []string{"GOMODCACHE", "GOPATH", "GOENV"}, whole: true,
+	{name: "go-mod", tools: []string{"go"}, clean: []string{"clean", "-modcache"}, movers: []string{"GOMODCACHE", "GOPATH"}, settings: []string{"GOENV"}, whole: true,
 		ask: askCacheDir("env", "GOMODCACHE")},
 	{name: "pnpm", tools: []string{"pnpm"}, clean: []string{"store", "prune"}, note: "removes only the packages no project uses",
-		movers: append(npmStyle("store_dir", "npm_config_", "pnpm_config_"), append(npmStyle("userconfig", "npm_config_"), "PNPM_HOME")...), shim: true,
+		movers: append(npmStyle("store_dir", "npm_config_", "pnpm_config_"), "PNPM_HOME"), settings: npmSettings,
 		ask: askCacheDir("store", "path")},
 	{name: "npm", tools: []string{"npm"}, clean: []string{"cache", "clean", "--force"},
-		movers: npmStyle("cache", "npm_config_", "userconfig", "npm_config_", "globalconfig", "npm_config_"), whole: true, ask: askNpmCache},
+		movers: npmStyle("cache", "npm_config_"), settings: npmSettings, whole: true, ask: askNpmCache},
 	{name: "yarn", tools: []string{"yarn"}, clean: []string{"cache", "clean"},
-		movers: append(npmStyle("cache_folder", "yarn_", "npm_config_"), "YARN_GLOBAL_FOLDER"), shim: true, whole: true, ask: askYarnCache},
-	{name: "pip", tools: []string{"pip", "pip3"}, clean: []string{"cache", "purge"}, movers: []string{"PIP_CACHE_DIR", "PIP_CONFIG_FILE", "PIP_NO_CACHE_DIR"},
+		movers: append(npmStyle("cache_folder", "yarn_", "npm_config_"), "YARN_GLOBAL_FOLDER"), settings: append(npmStyle("use_yarnrc", "yarn_", "npm_config_"), npmSettings...), whole: true, ask: askYarnCache},
+	{name: "pip", tools: []string{"pip", "pip3"}, clean: []string{"cache", "purge"}, movers: []string{"PIP_CACHE_DIR", "PIP_NO_CACHE_DIR"}, settings: []string{"PIP_CONFIG_FILE"},
 		ask: askCacheDir("cache", "dir")},
 	{name: "uv", tools: []string{"uv"}, clean: []string{"cache", "prune"}, note: "removes only what uv no longer uses",
-		movers: []string{"UV_CACHE_DIR", "UV_CONFIG_FILE"}, ask: askCacheDir("cache", "dir")},
+		movers: []string{"UV_CACHE_DIR"}, settings: []string{"UV_CONFIG_FILE"}, ask: askCacheDir("cache", "dir")},
 	{name: "homebrew", tools: []string{"brew"}, clean: []string{"cleanup"}, note: "also uninstalls old versions of formulae and deletes old logs; keeps recent downloads",
 		movers: []string{"HOMEBREW_CACHE", "HOMEBREW_LOGS", "HOMEBREW_CLEANUP_MAX_AGE_DAYS"}, opaque: true, ask: askBrewCache},
 	{name: "docker", tools: []string{"docker"}, clean: []string{"builder", "prune", "--force"}, note: "removes the build cache no image needs",
-		movers: []string{"DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG"}, ask: askDocker},
+		movers: []string{"DOCKER_HOST", "DOCKER_CONTEXT"}, settings: []string{"DOCKER_CONFIG"}, ask: askDocker},
 	{name: "podman", tools: []string{"podman"}, clean: []string{"builder", "prune", "--force"}, note: "removes every dangling image, which Podman keeps its build cache in",
 		movers: []string{"CONTAINER_HOST", "CONTAINER_CONNECTION", "CONTAINERS_CONF", "CONTAINERS_CONF_OVERRIDE", "CONTAINERS_STORAGE_CONF"}, opaque: true, ask: askPodman},
 	{name: "cargo", where: func(c *cli) []string {
@@ -134,6 +133,8 @@ var gateCaches = []gateCache{
 		return []string{filepath.Join(base, "ms-playwright")}
 	}},
 }
+
+var npmSettings = npmStyle("userconfig", "npm_config_", "globalconfig", "npm_config_", "prefix", "npm_config_")
 
 // npmStyle lists the variables npm and its like read a setting from, in both
 // spellings: pairs of a setting and the prefixes that follow it.
@@ -179,7 +180,7 @@ var cacheVars = []string{
 
 // cacheDirVars are the variables that move the folders every tool keeps its
 // caches and settings in, with where these are without them. A project's shell
-// can set them too, so they count as movers of each cache.
+// can set them too, so they count as settings of each cache.
 func (c *cli) cacheDirVars() [][2]string {
 	if c.goos == "windows" {
 		return [][2]string{{"LOCALAPPDATA", filepath.Join(c.home, "AppData", "Local")}, {"APPDATA", filepath.Join(c.home, "AppData", "Roaming")}}
@@ -187,9 +188,9 @@ func (c *cli) cacheDirVars() [][2]string {
 	return [][2]string{{"XDG_CACHE_HOME", filepath.Join(c.home, ".cache")}, {"XDG_CONFIG_HOME", filepath.Join(c.home, ".config")}, {"XDG_DATA_HOME", filepath.Join(c.home, ".local", "share")}}
 }
 
-// cacheMovers lists the variables of this shell that may put g elsewhere.
-func (c *cli) cacheMovers(g gateCache) []string {
-	var set []string
+// cacheMovers lists the variables of this shell that may put g elsewhere. ask
+// is false when its tool is not to be asked with them.
+func (c *cli) cacheMovers(g gateCache) (set []string, ask bool) {
 	add := func(k string) {
 		// Windows has one variable for both spellings.
 		if !slices.ContainsFunc(set, func(s string) bool { return c.goos == "windows" && strings.EqualFold(s, k) }) {
@@ -201,12 +202,18 @@ func (c *cli) cacheMovers(g gateCache) []string {
 			add(k)
 		}
 	}
+	folders := len(set)
+	for _, k := range g.settings {
+		if c.getenv(k) != "" {
+			add(k)
+		}
+	}
 	for _, v := range c.cacheDirVars() {
 		if dir := c.getenv(v[0]); filepath.IsAbs(dir) && filepath.Clean(dir) != v[1] {
 			add(v[0])
 		}
 	}
-	return set
+	return set, len(set) == folders && (folders == 0 || !g.opaque)
 }
 
 // cacheEnv is the environment of a cache's tool, with the variables named in
@@ -228,6 +235,13 @@ func (c *cli) cacheEnv(more []string) []string {
 	for _, k := range append(slices.Clone(cacheVars), more...) {
 		if v := c.getenv(k); v != "" {
 			env = append(env, k+"="+v)
+		}
+	}
+	// Set to the usual folder one still counts on macOS, where many a tool
+	// uses another without it.
+	for _, v := range c.cacheDirVars() {
+		if dir := c.getenv(v[0]); dir != "" && filepath.Clean(dir) == v[1] {
+			env = append(env, v[0]+"="+v[1])
 		}
 	}
 	if v := c.getenv("XDG_RUNTIME_DIR"); filepath.IsAbs(v) { // where a container engine listens
@@ -641,12 +655,9 @@ func (c *cli) locateCache(ctx context.Context, g gateCache) (foundCache, bool) {
 		return f, err != errNoCacheTool
 	}
 	f.stamp = fileStamp(exe)
-	set := c.cacheMovers(g)
+	set, ask := c.cacheMovers(g)
 	moved := strings.Join(set, ", ") + " in this shell can change what its command cleans: run it yourself"
-	dirVar := func(k string) bool {
-		return slices.ContainsFunc(c.cacheDirVars(), func(v [2]string) bool { return v[0] == k })
-	}
-	if g.opaque && len(set) > 0 || g.shim && slices.ContainsFunc(set, dirVar) {
+	if !ask {
 		f.why = moved
 		return f, true
 	}

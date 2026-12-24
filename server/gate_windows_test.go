@@ -257,6 +257,7 @@ func TestCacheToolFromNetworkHome(t *testing.T) {
 	x := newCacheTest(t)
 	x.tool(x.bin, "go", map[string]string{"env GOCACHE": x.dir})
 	x.c.home = `\\localhost\none`
+	x.set("LOCALAPPDATA", "") // that of another home
 	if r := x.row("go-build"); r.CanClean || !strings.Contains(r.Why, "did not answer") {
 		t.Errorf("row = %+v", r)
 	}
