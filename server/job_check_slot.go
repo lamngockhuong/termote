@@ -20,8 +20,12 @@ import (
 // checkSlotLabel names a check in the gate's queue.
 const checkSlotLabel = "job check"
 
-// checkSlotWait is how long a check waits for a slot. A variable for tests.
-var checkSlotWait = time.Hour
+// Variables for tests: how long a check waits for a slot, and how long a record
+// that cannot be read may be the one of a check still ending in its worktree.
+var (
+	checkSlotWait   = time.Hour
+	checkUnsureMost = 10 * time.Second
+)
 
 var (
 	// errCheckNoRoom: no slot was free in checkSlotWait.
@@ -48,12 +52,17 @@ type checkSlot struct {
 // slots cannot be used the check runs without one, as a command by hand does.
 func (g *checkGate) wait(ctx context.Context, wt string, off <-chan struct{}, lg io.Writer) (*checkSlot, error) {
 	s := &checkSlot{exe: gateSelf(g.c.stableExe()), marker: gateDirectMark + strconv.Itoa(os.Getpid())}
-	wt = gateWorktree(wt)
-	deadline := time.Now().Add(checkSlotWait)
+	// One spelling for every server: links and short names resolved. A disk that
+	// does not answer keeps nobody here.
+	if real, err := gateTry(ctx, machineLooks, "worktree "+wt, func() (string, error) { return setupRunKey(wt), nil }); err == nil {
+		wt = real
+	}
+	began := time.Now()
+	deadline := began.Add(checkSlotWait)
 	limit := gateDefaultSlots()
 	for said := false; ; said = true {
 		limit = g.c.gateSlots(limit)
-		ok, err := s.take(g.c, wt, limit)
+		ok, err := s.take(g.c, wt, limit, time.Since(began) >= checkUnsureMost)
 		if err != nil && !errors.Is(err, errGateBusy) {
 			log.Printf("job check: %s cannot be used (%v): the number of commands running at once is not limited", g.c.gateDir(), err)
 			s.close()
@@ -87,8 +96,9 @@ func gateDefaultSlots() int {
 	return v.(int)
 }
 
-// take asks once for one of limit slots.
-func (s *checkSlot) take(c *cli, wt string, limit int) (bool, error) {
+// take asks once for one of limit slots; late: a record that cannot be read was
+// waited for long enough.
+func (s *checkSlot) take(c *cli, wt string, limit int, late bool) (bool, error) {
 	if s.ticket == nil {
 		d, err := c.makeGateDir()
 		if err != nil {
@@ -102,14 +112,26 @@ func (s *checkSlot) take(c *cli, wt string, limit int) (bool, error) {
 		s.ticket, s.marker, s.stop = t, t.entry.ID, make(chan struct{})
 		go s.beat(t, s.stop)
 	}
-	// The check of a server that was killed: its guard still ends the
-	// commands in this worktree.
-	for _, e := range s.ticket.others() {
-		if e.Name == checkSlotLabel && e.Worktree == wt {
-			return false, nil
-		}
+	if running, sure := s.runsIn(wt); running || !sure && !late {
+		return false, nil
 	}
 	return s.ticket.take(limit)
+}
+
+// runsIn reports whether another check runs in the worktree wt: the one of a
+// server that was killed, whose guard still ends the commands. sure is false
+// when a record that may be its own cannot be read.
+func (s *checkSlot) runsIn(wt string) (running, sure bool) {
+	list, unread, err := s.ticket.dir.list(time.Now())
+	for _, e := range list {
+		// With a slot it is out of the queue, also when the record could not be
+		// saved once more to say that it runs.
+		has := e.hasCommand() || e.State == gateWaitLoad && !e.Queued.IsZero()
+		if has && e.ID != s.ticket.entry.ID && e.Name == checkSlotLabel && sameSetupKey(e.Worktree, wt) {
+			return true, true
+		}
+	}
+	return false, unread == 0 && err == nil
 }
 
 // beat keeps the record of t alive until stop closes.
@@ -126,10 +148,16 @@ func (s *checkSlot) beat(t *gateTicket, stop <-chan struct{}) {
 	}
 }
 
-// begun shows the check as running in the queue.
+// begun shows the check as running in the queue. A gate inside a command that
+// could not see so would wait for the slot of its own parent: it looks for this
+// process instead.
 func (s *checkSlot) begun() {
-	if s.ticket != nil {
-		s.ticket.update(func(e *gateEntry) { e.State, e.Started = gateRunning, time.Now() })
+	if s.ticket == nil {
+		return
+	}
+	s.ticket.update(func(e *gateEntry) { e.State, e.Started = gateRunning, time.Now() })
+	if !s.ticket.saved() {
+		s.marker = gateDirectMark + strconv.Itoa(os.Getpid())
 	}
 }
 

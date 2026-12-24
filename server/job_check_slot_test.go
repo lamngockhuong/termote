@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -112,7 +113,7 @@ func TestJobCheckWaitsForASlot(t *testing.T) {
 		if err := cmd.Start(); err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
+		t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait(); gateGone(t, tickers(work)) })
 	}
 	gateUntil(t, "both run", func() bool { return len(tickers(work)) == 2 })
 	h.reading(gateReading{Memory: ptr(99.0)})
@@ -276,17 +277,30 @@ func TestJobCheckWorkChangesWhileItWaits(t *testing.T) {
 	}
 }
 
+// afterLook closes once a check that has its slot has read all of the worktree.
+func afterLook(t *testing.T) <-chan struct{} {
+	t.Helper()
+	looked := make(chan struct{})
+	was, once := checkLooked, sync.OnceFunc(func() { close(looked) })
+	checkLooked = once
+	t.Cleanup(func() { checkLooked = was })
+	return looked
+}
+
 // A commit made after the worktree was read, before the commands begin.
 func TestJobCheckCommitAsItBegins(t *testing.T) {
 	ct := doneCheckTest(t, nil)
 	h := gated(t, ct)
 	free := h.holdSlots()
+	looked := afterLook(t)
 	ct.waits()
 	d := ct.agent.dispatch
 	d.acquire.Lock()
 	free()
-	gateUntil(t, "the check's slot", func() bool { return !h.slotsFree() })
-	time.Sleep(200 * time.Millisecond) // past its read of the worktree
+	<-looked
+	if h.slotsFree() {
+		t.Error("it looks at the work without a slot")
+	}
 	ct.commit("late.txt")
 	d.acquire.Unlock()
 	ct.settle()
@@ -300,17 +314,20 @@ func TestJobCheckStoppedAsItBegins(t *testing.T) {
 	ct := doneCheckTest(t, nil)
 	h := gated(t, ct)
 	free := h.holdSlots()
+	looked := afterLook(t)
 	ct.waits()
 	d := ct.agent.dispatch
 	d.acquire.Lock()
 	free()
-	gateUntil(t, "the check's slot", func() bool { return !h.slotsFree() })
-	time.Sleep(200 * time.Millisecond) // past its read of the worktree
-	stopped := make(chan struct{})
-	go func() { ct.agent.setup.runs.stopWaiting(ct.wt); close(stopped) }()
-	time.Sleep(50 * time.Millisecond)
+	<-looked
+	if h.slotsFree() {
+		t.Error("it looks at the work without a slot")
+	}
+	runs := ct.agent.setup.runs
+	runs.mu.Lock()
+	runs.activeLocked(setupRunKey(ct.wt)).cancel()
+	runs.mu.Unlock()
 	d.acquire.Unlock()
-	<-stopped
 	ct.settle()
 	if j := ct.want("active", "", ""); j.Check.Lost != 0 || ct.ran() != 0 {
 		t.Errorf("%+v, %d runs", j.Check, ct.ran())
@@ -342,13 +359,14 @@ func TestJobCheckPaneUnreadableAsItBegins(t *testing.T) {
 			return func() { set(nil) }
 		},
 		"session": func(ct *checkTest) func() {
-			was := ct.agent.loc
-			ct.agent.loc = failingLocator{was}
-			return func() { ct.agent.loc = was }
+			fails := &ct.agent.loc.(*failingLocator).fails
+			fails.Store(true)
+			return func() { fails.Store(false) }
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			ct := doneCheckTest(t, nil)
+			ct.agent.loc = &failingLocator{agentSessionLocator: ct.agent.loc}
 			free := gated(t, ct).holdSlots()
 			ct.waits()
 			undo := set(ct)
@@ -363,11 +381,17 @@ func TestJobCheckPaneUnreadableAsItBegins(t *testing.T) {
 	}
 }
 
-// failingLocator knows no session.
-type failingLocator struct{ agentSessionLocator }
+// failingLocator knows no session while fails is set.
+type failingLocator struct {
+	agentSessionLocator
+	fails atomic.Bool
+}
 
-func (failingLocator) AgentSession(context.Context, string) (AgentSession, bool, error) {
-	return AgentSession{}, false, errors.New("no answer")
+func (l *failingLocator) AgentSession(ctx context.Context, pane string) (AgentSession, bool, error) {
+	if l.fails.Load() {
+		return AgentSession{}, false, errors.New("no answer")
+	}
+	return l.agentSessionLocator.AgentSession(ctx, pane)
 }
 
 // Every way the agent's turn cannot be read is told from one that moved.
@@ -497,7 +521,7 @@ func TestCheckSlot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	old, err := d.newTicket(gateEntry{Version: gateEntryVersion, ID: newGateID(), Name: checkSlotLabel, Worktree: gateWorktree(wt), State: gateRunning}, new(sync.Mutex))
+	old, err := d.newTicket(gateEntry{Version: gateEntryVersion, ID: newGateID(), Name: checkSlotLabel, Worktree: setupRunKey(wt), State: gateRunning}, new(sync.Mutex))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -563,7 +587,7 @@ func TestCheckSlotServerKilled(t *testing.T) {
 		t.Error("the next check began beside the commands of the last")
 	}
 	s.close()
-	gateUntil(t, "every process is gone", func() bool { return !anyAlive(pids) })
+	gateGone(t, pids)
 	if !h.slotsFree() {
 		t.Error("a slot is still taken")
 	}
@@ -599,7 +623,7 @@ func TestCheckSlotCommands(t *testing.T) {
 	if code, out := run(t.Context(), shellLines(tree, "& "+tree+"; Start-Sleep 1")); code != 0 {
 		t.Errorf("%d %q", code, out)
 	}
-	gateUntil(t, "nothing is left", func() bool { return !anyAlive(tickers(work)) })
+	gateGone(t, tickers(work))
 	// Stopped with everything it started.
 	work = t.TempDir()
 	ctx, cancel := context.WithCancel(t.Context())
@@ -874,5 +898,120 @@ func TestServeChecksTakeSlots(t *testing.T) {
 	}
 	if agent.dispatch != nil && agent.checkGate != g {
 		t.Error("the checks take no slot")
+	}
+}
+
+// The check of a killed server is found however its worktree is spelled, and
+// when its record could not be saved as running; one that cannot be read may be
+// it for a while.
+func TestCheckSlotBesideTheLast(t *testing.T) {
+	was := checkUnsureMost
+	t.Cleanup(func() { checkUnsureMost = was })
+	h := quickGate(t)
+	c, _, _ := h.cli()
+	d, err := c.makeGateDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, wt, now := &checkGate{c}, t.TempDir(), time.Now()
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(wt, link); err != nil {
+		t.Logf("no link here: %v", err)
+		link = wt
+	}
+	kept := func(dir string) bool {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+		defer cancel()
+		s, err := g.wait(ctx, dir, nil, io.Discard)
+		if err == nil {
+			s.close()
+			return false
+		}
+		if err != errCheckUnwaited {
+			t.Fatal(err)
+		}
+		return true
+	}
+	for name, c := range map[string]struct {
+		change func(*gateEntry)
+		kept   bool
+	}{
+		"running":              {func(e *gateEntry) { e.State = gateRunning }, true},
+		"with a slot, unsaved": {func(e *gateEntry) { e.State, e.Queued = gateWaitLoad, now }, true},
+		"without a slot":       {func(e *gateEntry) { e.State, e.Queued = gateWaitSlot, now.Add(time.Hour) }, false},
+		"another worktree":     {func(e *gateEntry) { e.State, e.Worktree = gateRunning, wt+"-b" }, false},
+		"another command":      {func(e *gateEntry) { e.State, e.Name = gateRunning, "make" }, false},
+	} {
+		e := gateEntry{Version: gateEntryVersion, ID: newGateID(), Name: checkSlotLabel, Worktree: setupRunKey(wt)}
+		c.change(&e)
+		k, err := d.newTicket(e, new(sync.Mutex))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := kept(link); got != c.kept {
+			t.Errorf("%s: kept waiting %t", name, got)
+		}
+		k.close()
+	}
+	k, err := d.newTicket(gateEntry{Version: gateEntryVersion + 1, ID: newGateID()}, new(sync.Mutex))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer k.close()
+	if !kept(wt) {
+		t.Error("a record that cannot be read is taken for nobody's")
+	}
+	checkUnsureMost = 50 * time.Millisecond
+	s, err := g.wait(t.Context(), wt, nil, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.close()
+}
+
+// The disk of the worktree does not answer: the check waits as asked, no longer.
+func TestCheckSlotSlowDisk(t *testing.T) {
+	h := quickGate(t)
+	h.holdSlots()
+	c, _, _ := h.cli()
+	wt := t.TempDir()
+	was := machineLooks
+	t.Cleanup(func() { machineLooks = was })
+	machineLooks = newGateLooks(time.Minute)
+	machineLooks.stuck["worktree "+wt] = 1
+	off := make(chan struct{})
+	close(off)
+	if _, err := (&checkGate{c}).wait(t.Context(), wt, off, io.Discard); err != errCheckUnwaited {
+		t.Errorf("wait = %v", err)
+	}
+}
+
+// The record of a check that runs cannot be saved: a gate inside its commands
+// still finds the check, and does not wait for a slot.
+func TestCheckSlotNestedUnsaved(t *testing.T) {
+	t.Cleanup(func() { gateRename = renameEntry })
+	h := quickGate(t)
+	h.config(`{"slots": 1}`)
+	c, _, _ := h.cli()
+	for _, saved := range []bool{true, false} {
+		if !saved {
+			gateRename = failSaving(gateRunning)
+		}
+		s, err := (&checkGate{c}).wait(t.Context(), t.TempDir(), nil, io.Discard)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.begun()
+		if direct := strings.HasPrefix(s.marker, gateDirectMark); direct == saved {
+			t.Errorf("saved %t: marker %q", saved, s.marker)
+		}
+		inner := "'" + h.exe + "' gate --max-wait 0 -- '" + h.exe + "' do exit 7"
+		var out bytes.Buffer
+		code, err := s.run(t.Context(), t.TempDir(), s.environ(h.vars), shellLines(inner, "& "+inner+"; exit $LASTEXITCODE"), &out)
+		if code != 7 || err != nil {
+			t.Errorf("saved %t: %d, %v, %q", saved, code, err, out.String())
+		}
+		s.close()
 	}
 }

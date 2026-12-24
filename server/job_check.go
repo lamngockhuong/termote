@@ -990,6 +990,9 @@ func auditCheckStarted(j job) {
 	auditf("job_check_started", "job", j.ID, "run", j.Check.RunID, "head", shortSHA(j.Check.Head), "round", j.Check.Rounds)
 }
 
+// checkLooked runs between beginCheck's two looks. A variable for tests.
+var checkLooked = func() {}
+
 // beginCheck has the commands of j's check, which waited, begin: only on the
 // work, the approval and the turn it was recorded for, and while Automation is
 // on. The look and the step from waiting to running are one with respect to
@@ -1004,6 +1007,7 @@ func (a *agentAPI) beginCheck(ctx context.Context, j job, begin func() bool) err
 	if head != c.Head || problem != "" {
 		return errCheckMoved
 	}
+	checkLooked()
 	return a.dispatch.whileOn(func() error {
 		ctx, cancel := context.WithTimeout(ctx, checkBeginMost)
 		defer cancel()
