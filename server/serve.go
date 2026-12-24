@@ -1324,8 +1324,8 @@ type authOpts struct {
 	// and whose port the CLI then publishes on loopback only); otherwise
 	// only over loopback.
 	ProxyAnySource bool
-	// onVerify, when set (tests), runs while a password hash is verified.
-	onVerify func()
+	// gate, when set (tests), bounds the argon2 work instead of a new one.
+	gate *verifyGate
 }
 
 // envInContainer is runningInContainer, for newServeConfigFromEnv (a test
@@ -1632,7 +1632,10 @@ func basicAuth(user, pass string, next http.Handler) http.Handler {
 // its own, which ends no stream). opts names the proxy headers rateKey reads.
 func newBasicAuth(user string, pass passwordVerifier, dev *deviceAuth, sessions *sessionAuth, opts authOpts, next http.Handler) http.Handler {
 	limiter := newAuthRateLimiter()
-	gate := newVerifyGate(opts.onVerify)
+	gate := opts.gate
+	if gate == nil {
+		gate = newVerifyGate(nil)
+	}
 	// Pairing codes count per client too, but never per tailnet login.
 	pairOpts := opts
 	pairOpts.Tailnet = false
