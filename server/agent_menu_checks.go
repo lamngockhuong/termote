@@ -59,9 +59,10 @@ func menuKeyPane(key string) string {
 }
 
 // enter says key is the state of its pane from now on. When it was in another,
-// the checks of the others are dropped, for a pane that goes back to one, and
-// so are its captures (dropCaptures), which may show the state it left; no
-// reader checks the new state before that is done.
+// all its checks are dropped, for a pane that goes back to a state (also one
+// a reader held up since then checked late), and so are its captures
+// (dropCaptures), which may show the state it left; no reader checks the new
+// state before that is done.
 func (c *menuChecks) enter(key string, dropCaptures func()) {
 	paneID := menuKeyPane(key)
 	c.mu.Lock()
@@ -70,7 +71,7 @@ func (c *menuChecks) enter(key string, dropCaptures func()) {
 		return
 	}
 	c.states[paneID] = key
-	c.kept.forgetFunc(func(k string) bool { return k != key && menuKeyPane(k) == paneID })
+	c.kept.forgetPrefix(paneID + "\x00")
 	dropCaptures()
 }
 

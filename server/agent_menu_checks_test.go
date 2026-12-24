@@ -235,6 +235,29 @@ func TestMenuCheckBackToAState(t *testing.T) {
 	})
 }
 
+// A reader held up between entering a state and its check may check after the
+// pane left that state: the pane's return to it does not use that check.
+func TestMenuCheckLateReader(t *testing.T) {
+	c := newMenuChecks()
+	a, b := menuKey("0", "idle", "a", ""), menuKey("0", "idle", "b", "")
+	drops := 0
+	drop := func() { drops++ }
+	c.enter(a, drop)
+	c.enter(b, drop)
+	c.check(a, func() (string, bool) { return "", true }) // the late one
+	c.enter(a, drop)
+	read := false
+	c.check(a, func() (string, bool) { read = true; return "", true })
+	if !read || drops != 3 {
+		t.Errorf("screen read again: %v, captures dropped %d times, want 3", read, drops)
+	}
+	c.enter(a, drop)
+	c.check(a, func() (string, bool) { t.Error("not shared in the same state"); return "", true })
+	if drops != 3 {
+		t.Error("captures dropped with no change")
+	}
+}
+
 // The snapshot's own session spares the lookup: only a capture needs it.
 func TestMenuCheckLooksUpForCaptureOnly(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
