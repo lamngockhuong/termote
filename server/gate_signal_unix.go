@@ -22,10 +22,11 @@ func gateStopSignals() []os.Signal {
 
 // stopSelf stops this process as the signal it took would have, until the
 // shell continues it. Like the kernel it does nothing where no shell could: a
-// gate stopped there would keep its slot for good.
+// gate stopped there would keep its slot for good. It returns only once it was
+// continued: the caller holds what keeps the queue's lock from being taken.
 func stopSelf() {
 	if !gateOrphaned() {
-		_ = syscall.Kill(os.Getpid(), syscall.SIGSTOP)
+		stopProcess()
 	}
 }
 

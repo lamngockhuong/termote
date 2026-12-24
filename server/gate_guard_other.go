@@ -46,4 +46,6 @@ func runNested(s gateSpec) error { return syscall.Exec(s.path, s.argv, s.vars) }
 
 func gateSelf(exe string) string { return exe }
 
+func stopProcess() { _ = syscall.Kill(os.Getpid(), syscall.SIGSTOP) }
+
 func gateOrphaned() bool { return false }

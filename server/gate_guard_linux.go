@@ -16,6 +16,15 @@ import (
 // init's, so the guard still finds it.
 func becomeSubreaper() { _ = unix.Prctl(unix.PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) }
 
+// stopProcess stops this process. The signal goes to the calling thread, which
+// so cannot go on before it has stopped: one for the process may be taken by
+// another thread a moment later.
+func stopProcess() {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	_ = unix.Tgkill(os.Getpid(), unix.Gettid(), unix.SIGSTOP)
+}
+
 const (
 	gateNice = 10
 	// ioprioIdle is IOPRIO_CLASS_IDLE: disk time only when nobody else asks.

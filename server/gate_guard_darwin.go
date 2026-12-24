@@ -12,6 +12,9 @@ import (
 // parent while it is looked for; one that lost it before is not found.
 func becomeSubreaper() {}
 
+// stopProcess stops this process.
+func stopProcess() { _ = syscall.Kill(os.Getpid(), syscall.SIGSTOP) }
+
 // taskpolicy runs a program with background CPU and disk priority.
 const taskpolicy = "/usr/sbin/taskpolicy"
 
