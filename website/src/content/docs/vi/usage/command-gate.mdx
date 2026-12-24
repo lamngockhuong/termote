@@ -115,6 +115,8 @@ công cụ đó. Câu hỏi hiện rõ lệnh sẽ chạy, thư mục và dung l
   `--run-anyway` chỉ chờ đến hết thời gian chờ tối đa).
 - Nếu shell của bạn dời cache bằng một biến như `GOMODCACHE` hay `XDG_CACHE_HOME`, hoặc Docker đang trỏ tới máy khác, Termote không dọn mục
   đó và nói rõ lý do. Nếu bạn tự chạy lệnh thì dọn được, Termote in lệnh đó ra.
+- Công cụ nằm trong một dự án, hoặc phải chạy nhờ chương trình của dự án (chẳng hạn `node` trong `PATH` là liên kết trỏ
+  vào một repository), thì Termote không chạy.
 
 ## Theo dõi máy
 

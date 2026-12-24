@@ -1252,10 +1252,11 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     could be made or saved
   - The settings are written under a lock, to a new file renamed into place, and a file that cannot be
     read is never written over
-  - `gate caches clean` runs a cleaning command only after a `y` or `yes` ended by Enter, typed for that one cache after its question (`dropTyped`) with
+  - `gate caches clean` runs a cleaning command only after a `y` or `yes` ended by Enter, typed for that one cache after its question (`dropTyped`, and what `c.in` holds already is dropped) with
     stdin and stdout both a terminal, and not in a coding agent's shell (`gateAgent`). No flag, setting, variable or file answers instead, no route reaches it, and
     Termote deletes no file of a cache itself. The question shows the program, the resolved place, the size and the
-    command; program (path, target, size, time) and place are read again right before the run and must be the same
+    command; program (path, target, size, time) and place are read again right before the run and must be the same, and the
+    program with all it runs (`programRuns`) before the tool is run again for anything, and after it was asked for the last time
   - A cache's tool, asked or cleaning, is started by its absolute path as argv, in the home directory, with the
     variables `cacheEnv` lists and no others. A variable of the shell that names the cache's folder (`movers`) is only used
     to show where, and then nothing is cleaned. One that names settings (`settings`, and the `XDG` folders and Windows'
@@ -1263,6 +1264,10 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     reaches the tool: a project's settings could have it run a program. A program in a repository, a virtual environment or
     `node_modules/.bin` is refused and never started, also through a link, and such folders are taken out of the
     tool's `PATH` (`projectProgram`; git clones of known package managers are named there one by one)
+  - So is what runs that program: the interpreter of its `#!` line, through `env` too, and each file a shell or batch
+    launcher may mean, links resolved (`server/gate_cache_program.go#cacheRuns`). An interpreter that cannot be told
+    refuses the tool. Not seen: a name the launcher builds as it runs, a program it names that cannot be read, and what
+    a tool's own JavaScript or Python starts
   - The place shown is the one the tool deletes, not always the one it names (Yarn 1 deletes the folder above).
     One that is or holds the home directory or the current project, links resolved, is refused (`holdsMore`), and so is
     a link where the command would delete the link (`whole`), and a path with hidden characters

@@ -190,7 +190,7 @@ One watcher runs at a time: the process that holds `watch.lock` (`server/gate_wa
   also under WSL where `notify-send` does not work. When none works it says so once
   (`server/gate_notify.go#gateNotifier.update`). The server shows none.
 - `--caches` measures the caches of build tools ([Caches](#caches)) when a disk is almost full in two measurements
-  in a row, beside the watching and at most once in 30 minutes, and never while the machine is overloaded. It prints
+  in a row, beside the watching and at most once in 30 minutes, and never while the machine is overloaded, whether a command runs or not. It prints
   the list, and with `--notify` shows their sum; it cleans nothing. In the background it needs `--notify`
   (`server/gate_watch_caches.go#gateCacheTeller.update`). The server measures none.
 - When the disk is busy and a quarter or more of the traffic, of the disks and of the programs Termote can read,
@@ -251,15 +251,15 @@ each; `gate status --caches` adds the same list. A size that is not known is nul
   (`server/gate_caches.go#cacheLooks`). Sizes are blocks on the disk, each file once;
   links are not followed, nor another filesystem entered.
 - `clean` asks for each cache, after showing its folder or engine, size, program and command; only `y` or `yes`
-  with Enter runs it, and what was typed before the question does not count
+  with Enter runs it, and what was typed before the question does not count, also when it came together with the last answer
   (`server/cli_gate_caches.go#cli.askClean`). The end of the input ends the whole command. Termote
   deletes no file itself: the tool does.
 - Without a terminal for both input and output it cleans nothing, prints the commands and ends with 2. So it does in
   a coding agent's shell, told by the agent's variables (`server/gate_label.go#gateAgent`), even when the agent made a
   terminal. There is no option that answers.
 - It refuses while a command runs through the gate, or when the queue cannot be read, and holds every slot while a tool cleans, so a command started
-  then waits, for "cache cleanup" (`server/gate_slots.go#gateDir.takeAll`).
-- Program and place are looked up again right before the command runs; when either changed, that cache is left alone
+  then waits, for "cache cleanup" (`server/gate_slots.go#gateDir.takeAll`). The status then shows as many slots in use as the settings allow, not all 16.
+- Program and place are looked up again right before the command runs, and the program, with what it runs, before the first time it is run again and after its last answer; when either changed, that cache is left alone
   (`server/cli_gate_caches.go#cli.cleanCache`).
 - A tool runs in the home directory with a short list of variables (`server/gate_caches.go#cli.cacheEnv`), not with
   the shell's. When a variable of the shell, such as `GOMODCACHE`, puts the cache elsewhere, that place is shown with
@@ -267,6 +267,10 @@ each; `gate status --caches` adds the same list. A size that is not known is nul
   folder of settings (`PIP_CONFIG_FILE`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`), or belongs to Homebrew or Podman, the
   tool is not even asked, so no place and size are shown: a project's settings could have it run a program or reach
   another engine.
+- What runs a tool is checked as the tool is (`server/gate_cache_program.go#cli.programRuns`): the interpreter of its
+  first line, also through `env` and `env -S`, and for a launcher of a shell or a batch file every file its text may
+  mean, in `PATH`, below its own folder or by a whole path, however deep. When one is a project's, also through a link,
+  or when the tool's interpreter cannot be told or found, the tool is not run and its cache not cleaned.
 - Not cleaned either: with a program found first in a repository, a virtual environment or `node_modules/.bin`
   (`server/gate_caches.go#cli.projectProgram`), a container engine on another machine
   (`server/gate_caches.go#localEngine`), and a folder that holds the home directory or the project the command runs in
