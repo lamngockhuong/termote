@@ -191,9 +191,11 @@ Manual testing checklist for Termote features before release.
 
 - [ ] The Host sheet shows **Heavy commands**: two commands started with `termote gate -- sleep 60` (Windows:
       `termote gate -- powershell -NoProfile -Command "Start-Sleep 60"`) run, a third waits for a slot; a view-only device
-      sees only how many. **Other machines** shows the same for each machine, and one that is offline holds up no other
+      sees only how many. **Other machines** shows the same for each machine that is not disabled, and one
+      that is offline holds up no other
 - [ ] `termote gate status --all-machines` lists this machine and every other one, with the reason where one gave no answer
-- [ ] `termote gate caches` lists the caches of your tools with sizes; `termote gate caches clean` asks for each one, and
+- [ ] Once those three commands have ended, `termote gate caches` lists the caches of your tools with sizes;
+      `termote gate caches clean` asks for each one, and
       Enter, Ctrl-C and Ctrl-D clean nothing
 
 ### Uninstall

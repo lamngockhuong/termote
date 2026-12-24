@@ -233,6 +233,7 @@ func TestMachineProxyGateWait(t *testing.T) {
 	stalled := &stallDialer{fakeDialer: fakeDialer{t: t}, closed: make(chan struct{}, 1)}
 	srv, url := machineBodyServer(t, stalled)
 	client := &http.Client{Timeout: 10 * time.Second}
+	start := time.Now()
 	resp, err := client.Get(strings.TrimSuffix(url, "snapshot") + "gate")
 	if err != nil {
 		t.Fatal(err)
@@ -240,6 +241,9 @@ func TestMachineProxyGateWait(t *testing.T) {
 	defer resp.Body.Close()
 	if _, err := io.ReadAll(resp.Body); err == nil {
 		t.Error("a stalled body read to its end")
+	}
+	if took := time.Since(start); took > 5*time.Second { // the client's own limit is later
+		t.Errorf("the body stalled for %v", took)
 	}
 	select {
 	case <-stalled.closed:
