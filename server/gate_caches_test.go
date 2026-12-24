@@ -244,7 +244,7 @@ func TestCachesCleanOnlyWhatIsAgreed(t *testing.T) {
 	if err != nil || strings.Count(out, "Run it?") != 1 {
 		t.Errorf("named = %v\n%s", err, out)
 	}
-	x.wantText(out, "uv: nothing to clean")
+	x.wantText(out, "uv: nothing to clean", "not other builds")
 	if _, err := x.run("", "clean", "../x"); err == nil {
 		t.Error("an unknown name is taken")
 	}
@@ -1220,6 +1220,81 @@ func TestCachesAnotherPlaceThanShown(t *testing.T) {
 		t.Errorf("clean = %v", err)
 	}
 	x.noClean()
+}
+
+// Measuring an engine's cache after the cleaning runs it once more: not when
+// it was replaced meanwhile. The cleaning ran all the same, and is told so.
+func TestCachesEngineReplacedByCleaning(t *testing.T) {
+	x := newCacheTest(t)
+	docker, _ := gateCacheNamed("docker")
+	docker.ask = func(cacheQuery) (cacheTarget, error) { return cacheTarget{engine: "here"}, nil }
+	for _, c := range []struct {
+		name           string
+		replaced, fail bool
+		says           string
+	}{
+		{"same", false, false, "docker: about 1.9GB freed"},
+		{"replaced", true, false, "docker: how much was freed was not asked"},
+		{"replaced and failed", true, true, "docker builder prune --force ended with an error (exit status 3); how much was freed was not asked"},
+	} {
+		sizes := x.tool(x.bin, "docker", nil)
+		add := ""
+		// Its first answer is larger than the next one.
+		left := filepath.Join(x.dir, "left")
+		if runtime.GOOS == "windows" {
+			add = fmt.Sprintf("if \"%%~1\"==\"system\" if exist \"%[1]s\" echo {\"Type\":\"Build Cache\",\"Size\":\"2GB\"}\r\n"+
+				"if \"%%~1\"==\"system\" if not exist \"%[1]s\" echo {\"Type\":\"Build Cache\",\"Size\":\"0B\"}\r\n"+
+				"if \"%%~1\"==\"builder\" del \"%[1]s\"\r\n", left)
+		} else {
+			add = fmt.Sprintf("[ \"$1\" = system ] && if [ -e '%[1]s' ]; then echo '{\"Type\":\"Build Cache\",\"Size\":\"2GB\"}'; else echo '{\"Type\":\"Build Cache\",\"Size\":\"0B\"}'; fi\n"+
+				"[ \"$1\" = builder ] && /bin/rm '%[1]s'\n", left)
+		}
+		if c.replaced && runtime.GOOS == "windows" {
+			add += "if \"%~1\"==\"builder\" echo rem >> \"%~f0\"\r\n"
+		} else if c.replaced {
+			add += "[ \"$1\" = builder ] && echo '#' >> \"$0\"\n"
+		}
+		if c.fail && runtime.GOOS == "windows" {
+			add += "if \"%~1\"==\"builder\" exit /b 3\r\n"
+		} else if c.fail {
+			add += "[ \"$1\" = builder ] && exit 3\n"
+		}
+		if runtime.GOOS != "windows" {
+			add += "exit 0\n"
+		}
+		b, err := os.ReadFile(sizes)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(sizes, append(b, add...), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(left, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		f := foundCache{gateCache: docker, can: true}
+		if f.exe, f.stamp, err = x.c.cacheTool(t.Context(), docker.tools); err != nil {
+			t.Fatal(err)
+		}
+		f.target.engine, f.target.size = "here", dockerCacheSize
+		os.Remove(x.log)
+		x.out.Reset()
+		err = x.c.cleanCache(f)
+		said := x.out.String()
+		if err != nil {
+			said += "docker: " + err.Error()
+		}
+		if (err != nil) != c.fail || !strings.Contains(said, c.says) {
+			t.Errorf("%s = %v, %q, want %q", c.name, err, said, c.says)
+		}
+		want := 2
+		if c.replaced {
+			want = 1
+		}
+		if n := len(x.calls("docker system df")); n != want || len(x.calls("docker builder prune")) != 1 {
+			t.Errorf("%s: asked for the size %d times, want %d: %q", c.name, n, want, x.calls(""))
+		}
+	}
 }
 
 // Windows gives a first line no meaning: npm.cmd names scripts for node, which

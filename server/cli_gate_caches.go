@@ -203,6 +203,7 @@ func (c *cli) askClean(f foundCache) (bool, error) {
 	line("Program", f.exe)
 	line("Command", r.Command)
 	line("Note", f.note)
+	line("Check", "nothing else uses it: only commands in termote gate's queue are seen, not other builds")
 	// Typed before this question was there is not its answer, also when it
 	// was read together with the last one.
 	dropTyped(os.Stdin)
@@ -275,11 +276,17 @@ func (c *cli) cleanCache(f foundCache) error {
 	cmd.Env = append(c.cacheEnv(nil), f.target.vars...)
 	cmd.Stdout, cmd.Stderr = c.out, c.errOut // no input: the question was asked
 	failed := cmd.Run()
-	after, spaceAfter := c.cleanedSize(f), cacheVolumeFree(f)
+	var after *uint64
+	text := "how much was freed is not known"
+	if f.target.engine != "" && c.sameProgram(f) != nil { // the size is asked of it
+		text = "how much was freed was not asked, as its program may be another one now"
+	} else {
+		after = c.cleanedSize(f)
+	}
+	spaceAfter := cacheVolumeFree(f)
 	freed := func(before, after uint64) string {
 		return "about " + gateSize(max(before, after)-after).String()
 	}
-	text := "how much was freed is not known"
 	switch {
 	case before != nil && after != nil:
 		text = freed(*before, *after) + " freed"
