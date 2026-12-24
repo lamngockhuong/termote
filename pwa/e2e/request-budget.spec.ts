@@ -86,8 +86,12 @@ test.describe('request budget', () => {
     // The server creates its tmux session on the first snapshot
     expect((await request.get('/api/mux/snapshot')).ok()).toBe(true)
     const name = `budget-${Date.now()}`
+    // Without -d it is the session's current window from the start. Opening a
+    // pane's terminal makes its window the current one, and every page
+    // follows: the Overview, opened with another window current, could take
+    // the other pages away from the agent.
     windowId = tmux(
-      'new-window', '-d', '-P', '-F', '#{window_id}', '-t', `${tmuxSession}:`, '-n', name, '-c', repo,
+      'new-window', '-P', '-F', '#{window_id}', '-t', `${tmuxSession}:`, '-n', name, '-c', repo,
       'env', `CLAUDE_CONFIG_DIR=${path.join(dir, 'claude')}`, 'FAKE_CLAUDE_SLOW=300', 'bash', fakeClaude, 'slow',
     ).trim()
     // The tab's link, once the server sees its agent at work
