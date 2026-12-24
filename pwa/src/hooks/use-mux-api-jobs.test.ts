@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setCurrentMachineForTest } from '../utils/api-base'
 import {
   answerAsk,
+  approveJobRuns,
   askFileRawUrl,
   confirmFinishEnv,
   createGrant,
@@ -13,6 +14,7 @@ import {
   fetchAsks,
   fetchDispatch,
   fetchJobs,
+  type Job,
   jobCI,
   jobRunAction,
   listJobIssues,
@@ -418,6 +420,85 @@ describe('job requests', () => {
       url: '/api/mux/jobs/a1/run/retry',
       method: 'POST',
       body: { updated: 'u2' },
+    })
+  })
+
+  it('names the jobs waited on for a run that goes on from checked ones', async () => {
+    const sent = mockFetch({ job: JOB })
+    await jobRunAction('a1', 'approve', 'u1', 'd1', 's1', ['b'])
+    await jobRunAction('a1', 'approve', 'u1', 'd1', undefined, [])
+    expect(sent.map((s) => s.body)).toEqual([
+      {
+        updated: 'u1',
+        digest: 'd1',
+        shown: ['check', 'afterCheck'],
+        checkSum: 's1',
+        after: ['b'],
+      },
+      { updated: 'u1', digest: 'd1', shown: ['afterCheck'], after: [] },
+    ])
+  })
+
+  it('approves several runs in one request, each as read', async () => {
+    const job = (id: string, over: object) => ({ ...JOB, ...over, id }) as Job
+    const sent = mockFetch({ jobs: [JOB] })
+    const jobs = [
+      job('a', { run: { kind: 'claude' }, runView: { digest: 'da' } }),
+      job('b', {
+        run: { kind: 'claude', check: true, afterCheck: true },
+        runView: { digest: 'db', checkSum: 's' },
+        after: ['a'],
+      }),
+      job('c', { run: { kind: 'claude', afterCheck: true } }),
+    ]
+    expect(await approveJobRuns(jobs)).toEqual([JOB])
+    expect(sent).toEqual([
+      {
+        url: '/api/mux/jobs/runs/approve',
+        method: 'POST',
+        body: {
+          jobs: [
+            { id: 'a', updated: 'u1', digest: 'da' },
+            {
+              id: 'b',
+              updated: 'u1',
+              digest: 'db',
+              shown: ['check', 'afterCheck'],
+              checkSum: 's',
+              after: ['a'],
+            },
+            {
+              id: 'c',
+              updated: 'u1',
+              digest: '',
+              shown: ['afterCheck'],
+              after: [],
+            },
+          ],
+        },
+      },
+    ])
+    mockFetch({})
+    expect(await approveJobRuns([])).toEqual([])
+  })
+
+  it('says which of several runs cannot be approved', async () => {
+    const refused = { id: 'a', code: 'run_changed' }
+    mockFetch(
+      {
+        code: 'runs_refused',
+        error: 'x',
+        jobs: [refused, null, { id: 1 }, {}],
+      },
+      409,
+    )
+    await expect(approveJobRuns([])).rejects.toMatchObject({
+      code: 'runs_refused',
+      refused: [refused],
+    })
+    mockFetch({ code: 'job_invalid', error: 'x', jobs: [refused] }, 400)
+    await expect(approveJobRuns([])).rejects.toMatchObject({
+      refused: undefined,
     })
   })
 

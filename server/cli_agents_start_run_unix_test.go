@@ -264,3 +264,55 @@ func TestPrintRunStartJob(t *testing.T) {
 		}
 	}
 }
+
+// A chained job goes by its own waits, not by whether the job before is
+// done, and never starts as one without a run.
+func TestAgentsStartChainedJob(t *testing.T) {
+	chainedView := func(cliStart string, waits ...autoWait) jobView {
+		j := approvedJobView("bypass", cliStart)
+		j.After = []string{jid(1)}
+		j.Run.AfterCheck, j.Run.Worktree = true, &jobRunTree{Branch: "feat/b"}
+		j.AutoWaits = waits
+		return j
+	}
+	args := []string{"start", "--job", "0123456789abcdef"}
+	for want, j := range map[string]jobView{
+		"waits for job " + jid(1) + " to pass its check (job_waits); nothing was started": chainedView("run_approved", autoWait{jid(1), chainWaitCheck}),
+		"waits for the user to approve its run (claude, bypass mode)":                     chainedView("run_unapproved"),
+	} {
+		tc, s := runStartCLI(t, j)
+		if err := tc.dispatch("agents", append(args, "--workspace", "w", "--kind", "claude")); err == nil || !strings.Contains(err.Error(), want) || len(s.posts) != 0 {
+			t.Errorf("%s: %v %q", want, err, s.posts)
+		}
+	}
+	// Its job before is only in review, or was found to need a merge by an
+	// earlier round: the server is asked.
+	j := chainedView("run_approved", autoWait{jid(1), chainWaitMerge})
+	j.WaitsOn, j.BlockedBy = []string{jid(1)}, blockWaitsOn
+	started := j
+	started.State, started.Agent = "active", &jobAgent{PaneID: "%7"}
+	tc, s := runStartCLI(t, j, started)
+	if err := tc.dispatch("agents", args); err != nil || lastPost(s, runStartPath) == "" {
+		t.Errorf("not asked: %v %q", err, s.posts)
+	}
+	j.OpenAsks = []string{"Q1"}
+	tc, _ = runStartCLI(t, j)
+	if err := tc.dispatch("agents", args); err == nil || !strings.Contains(err.Error(), "job_open_ask") {
+		t.Errorf("an open question: %v", err)
+	}
+	tc, s = runStartCLI(t, chainedView("run_approved"))
+	tc.machine = agentsTarget{id: "m1", label: "Box"}
+	s.set("GET "+machineAPIPath("m1", "/api/mux/jobs"), jsonAnswer(map[string]any{"jobs": []jobView{chainedView("run_approved")}}))
+	if _, err := tc.startJob(scriptedPort, "0123456789abcdef"); err == nil || !strings.Contains(err.Error(), "only the Termote it is on starts it") {
+		t.Errorf("on a machine: %v", err)
+	}
+}
+
+func TestNoAgentToWaitChained(t *testing.T) {
+	j := approvedJobView("plan", "run_approved")
+	j.Run.AfterCheck, j.Run.Worktree = true, &jobRunTree{Branch: "feat/b"}
+	j.AutoWaits = []autoWait{{jid(1), chainWaitUser}}
+	if err := noAgentToWait(j); !strings.Contains(err.Error(), "it waits for job "+jid(1)+", which was not checked") {
+		t.Errorf("%v", err)
+	}
+}

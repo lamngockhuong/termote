@@ -84,6 +84,9 @@ jobs too (made by `schedule:<id>`, titled with their run's date and time).
 - The order only feeds what is shown, `--ready`, the refusal of `start --job` and the dispatcher's
   choice of the next job; it never holds up a state change or a finish (`server/job_deps.go`,
   `server/cli_agents.go#cli.agentsStart`).
+- By default the jobs it waits on have to be `done`; a run with `afterCheck` goes on once their check
+  passed, for `--ready` and `start --job` too ([job-automation.md](job-automation.md), Chains). The ledger never drops a finished job such a job still
+  waits on (`server/job_chain.go#chainPins`)
 - A removed job is dropped from every other job's `after`, with an event on each
   (`server/job_deps.go#jobStore.pruneAfter`, `#jobStore.pruneAfterJobs`).
 - The workspace can be changed only while the job has no agent and no worktree; after that,
@@ -169,7 +172,8 @@ jobs too (made by `schedule:<id>`, titled with their run's date and time).
   nothing is sent and nothing syncs. Only `todo` jobs are exported; the originals stay
   (`server/cli_agents_jobs_transfer.go#cli.agentsJobExport`).
 - The file holds only title, prompt, note, priority, the jobs of the same file each waits on, and
-  the GitHub issue as host/owner/repo and number; never a path, pane, workspace, worktree, owner or
+  the GitHub issue as host/owner/repo and number, and for a job that is checked or goes on from checked
+  ones the run proposed for it, never its approval; never a path, pane, workspace, worktree, owner or
   history (`server/cli_agents_jobs_transfer.go#jobTransferFile`, `#jobTransferEntry`,
   `#jobTransferIssue`). A wait on a job not in the file is dropped with a warning
   (`server/cli_agents_jobs_transfer.go#toTransferEntry`).

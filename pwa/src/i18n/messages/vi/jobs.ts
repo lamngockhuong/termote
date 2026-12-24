@@ -484,6 +484,8 @@ export default {
     'Termote không xóa được worktree đã tạo nên để lại cho bạn: hãy xem worktree đó trước',
   'jobs.run.cliStart':
     'Khi bạn duyệt, orchestrator cũng khởi động được việc này đúng như trên đây bằng {command}, kể cả lúc Tự động đang tắt.',
+  'jobs.run.cliStartAfter':
+    'Việc này chỉ khởi động khi các việc trước cho phép, và chạy tiếp từ kết quả của chúng.',
   'jobs.run.once':
     'Vì chế độ này nới quyền, mỗi lần duyệt chỉ dùng cho một lần khởi động, do Tự động hoặc orchestrator thực hiện.',
   'jobs.run.changed': 'Đã thay đổi sau khi bạn duyệt. Hãy duyệt lại',
@@ -753,4 +755,65 @@ export default {
   'jobs.prTriggers.form.changedOff': 'đang tắt',
   'jobs.prTriggers.form.changedReplace': 'Giữ bản của tôi để lưu đè',
   'jobs.prTriggers.form.save': 'Lưu và duyệt',
+  'jobs.chain.switch': 'Chạy ngay khi việc trước qua kiểm tra',
+  'jobs.chain.switchHint':
+    'Việc này bắt đầu từ đúng commit đã đạt, không đợi bạn đánh dấu việc trước là xong',
+  'jobs.chain.open': 'Duyệt cả chuỗi',
+  'jobs.chain.openFor': 'Duyệt cả chuỗi của {title}',
+  'jobs.chain.count_other': '{count} việc',
+  'jobs.chain.title': 'Duyệt cả chuỗi',
+  'jobs.chain.intro':
+    'Các việc này chờ nhau và bắt đầu theo thứ tự dưới đây. Bạn duyệt đúng những gì mỗi việc hiện ở đây',
+  'jobs.chain.repo': 'Repository: {path}',
+  'jobs.chain.allSwitch': 'Chạy tiếp khi qua kiểm tra',
+  'jobs.chain.allSwitchHint':
+    'Mỗi việc đều được kiểm tra, việc sau bắt đầu từ commit đã đạt của việc trước. Không ai đọc kết quả ở giữa chuỗi. Khi tắt, một việc chỉ bắt đầu sau khi bạn đánh dấu các việc trước là xong',
+  'jobs.chain.noCheck':
+    'Repository chưa có lệnh kiểm tra nên chưa thể chạy tiếp theo kết quả kiểm tra',
+  'jobs.chain.noCheckOpen': 'Khai lệnh kiểm tra',
+  'jobs.chain.noWorktree':
+    'Việc này không có worktree nên không chạy tiếp theo kết quả kiểm tra được: nó chờ đến khi các việc trước xong',
+  'jobs.chain.afterCheck': 'Bắt đầu khi các việc này qua kiểm tra: {names}',
+  'jobs.chain.afterDone':
+    'Bắt đầu khi các việc này xong: {names}. Orchestrator có thể đổi thứ tự này mà không cần hỏi lại bạn',
+  'jobs.chain.checked': 'Được kiểm tra khi agent làm xong',
+  'jobs.chain.approve_other': 'Duyệt {count} việc',
+  'jobs.chain.risky_other': '{count} việc nới quyền hoặc có lệnh kiểm tra',
+  'jobs.chain.blocked':
+    'Có việc chưa duyệt được, lý do ghi ở từng việc. Cả chuỗi được duyệt cùng một lúc',
+  'jobs.chain.changed':
+    'Chuỗi đã đổi trong lúc bạn đọc. Hãy đọc lại các việc ở trên rồi mới duyệt',
+  'jobs.chain.changedRead': 'Tôi đã đọc lại',
+  'jobs.chain.keptFrom': 'Bắt đầu từ cả kết quả của các việc đã bị xóa: {shas}',
+  'jobs.chain.tooMany': 'Mỗi lần duyệt được nhiều nhất {most} việc',
+  'jobs.chain.allApproved': 'Mọi việc ở đây đã được duyệt hoặc đã bắt đầu',
+  'jobs.chain.none': 'Chuỗi này không còn việc nào chưa xong',
+  'jobs.chain.onMachine': 'Agent của các việc này sẽ chạy trên {machine}',
+  'jobs.chain.startedFrom': 'Bắt đầu từ {sha}, kết quả của {title}',
+  'jobs.chain.let': 'Cho việc sau chạy tiếp',
+  'jobs.chain.letWhy_other':
+    'Có {count} việc đang đợi bạn: chúng không tự chạy tiếp khi việc này chưa đạt kiểm tra',
+  'jobs.chain.letTitle': 'Cho việc sau chạy tiếp?',
+  'jobs.chain.letText':
+    'Việc này được đánh dấu là xong dù chưa đạt kiểm tra. Các việc dưới đây sẽ chạy tiếp từ nhánh của nó như hiện giờ, khi đã được duyệt và không còn chờ gì khác:',
+  'jobs.wait.done': 'Đang chờ {title} xong',
+  'jobs.wait.failed':
+    '{title} thất bại hoặc đã bị bỏ: bạn cần quyết định làm gì tiếp',
+  'jobs.wait.check': 'Đang chờ kiểm tra {title}',
+  'jobs.wait.check_failed':
+    '{title} chưa đạt kiểm tra: xem kết quả rồi cho việc sau chạy tiếp',
+  'jobs.wait.user':
+    '{title} chưa được kiểm tra: đang đợi bạn cho việc sau chạy tiếp',
+  'jobs.wait.merge':
+    'Đang đợi bạn merge {title}: chưa có commit nào chứa đủ kết quả của các việc trước. Nếu đã squash merge, hãy tắt “Chạy ngay khi việc trước qua kiểm tra”',
+  'jobs.wait.removed': 'một việc đã bị xóa',
+  'jobs.card.checkPassed': 'Đã qua kiểm tra',
+  'jobs.card.checkFailed': 'Chưa đạt kiểm tra',
+  'jobs.card.checkStopped': 'Kiểm tra đã dừng',
+  'jobs.run.baseMissing':
+    'Termote đã dừng: repository không còn commit mà việc này phải bắt đầu từ đó',
+  'jobs.run.branchExists':
+    'Termote đã dừng: đã có nhánh trùng tên. Xóa hoặc đổi tên nhánh đó, hoặc đặt nhánh khác cho việc này, rồi bấm Thử lại',
+  'jobs.run.baseOther':
+    'Termote đã dừng: worktree không bắt đầu ở commit của việc trước. Xem lại nhánh vừa tạo rồi bấm Thử lại',
 } satisfies Translation<typeof en>

@@ -20,6 +20,7 @@ import {
   jobUnlocks,
 } from '../utils/jobs'
 import { visibleUnsafe } from '../utils/unsafe-chars'
+import { JobChainWait, JobCheckMark } from './job-chain'
 import { JobPRChip } from './job-pr-chip'
 import { OrchestratorChip } from './orchestrator-icon'
 import { FOCUS_RING } from './ui/button'
@@ -325,6 +326,8 @@ export function JobCard({
             <JobOwnerChip job={job} onFilter={onFilterOwner} />
           </span>
         )}
+        <JobCheckMark job={job} />
+        <JobChainWait job={job} jobs={jobs} hidden={hidden} />
         {status && live && <span className={LIVE_TONE[status]}>{live}</span>}
         {(ref || branch || job.ciSummary) && (
           <span className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2.5 gap-y-1 font-term text-[11px] text-fg-muted">

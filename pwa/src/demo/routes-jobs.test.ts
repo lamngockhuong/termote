@@ -427,6 +427,19 @@ describe('demo automation routes', () => {
     }
   })
 
+  it('approves no chain either, naming each job', async () => {
+    const none = await call('POST', '/jobs/runs/approve', {})
+    expect(none.body.code).toBe('job_invalid')
+    const res = await call('POST', '/jobs/runs/approve', {
+      jobs: [{ id: DARK }],
+    })
+    expect(res.status).toBe(409)
+    expect(res.body).toMatchObject({
+      code: 'runs_refused',
+      jobs: [{ id: DARK, code: 'run_none' }],
+    })
+  })
+
   it('approves no run: the demo jobs carry none', async () => {
     const jobs = (await call('GET', '/jobs?all=1')).body.jobs as Job[]
     const j = jobs.find((x) => x.id === DARK) as Job

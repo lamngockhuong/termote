@@ -238,7 +238,8 @@ their states in [orchestrator-jobs.md](orchestrator-jobs.md).
 - On psmux the pane the command runs in cannot be told, so `--mine`, `jobs --mine` and `job finish`
   refuse (`server/cli_agents_wait_mine.go#errWaitMineSelf`).
 - With `--machine`, `start --job` never uses the mode of an approved run
-  (`server/cli_agents_start_run.go#cli.approvedStart`).
+  (`server/cli_agents_start_run.go#cli.approvedStart`), and refuses a job that goes on from checked ones
+  (`#cli.startJob`).
 - A prompt cannot be handed to an agent at start on Windows
   (`server/cli_agents.go#cli.agentsStart`).
 

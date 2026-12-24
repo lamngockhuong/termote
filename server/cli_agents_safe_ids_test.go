@@ -151,9 +151,11 @@ func TestDropUnsafeRemote(t *testing.T) {
 	badAfter.After = []string{"a;id"}
 	badWaits := mk(ok2)
 	badWaits.WaitsOn = []string{"a b"}
-	jobs := []jobView{good, badID, badPane, badAfter, badWaits}
+	badAuto := mk(ok2)
+	badAuto.AutoWaits = []autoWait{{Job: ""}, {Job: "a;id"}}
+	jobs := []jobView{good, badID, badPane, badAfter, badWaits, badAuto}
 	kept, n := keepSafeRemoteJobs(jobs)
-	if n != 4 || len(kept) != 1 || kept[0].ID != ok {
+	if n != 5 || len(kept) != 1 || kept[0].ID != ok {
 		t.Errorf("kept %d jobs, dropped %d", len(kept), n)
 	}
 }

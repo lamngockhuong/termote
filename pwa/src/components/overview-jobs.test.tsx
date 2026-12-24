@@ -1378,3 +1378,38 @@ describe('OverviewJobs orchestrator filter', () => {
     expect(screen.getByRole('dialog', { name: 'job t' })).toBeInTheDocument()
   })
 })
+
+describe('the approval of a chain', () => {
+  const run = { kind: 'claude' }
+  const jobs = [job('a', { run }), job('b', { run, after: ['a'] })]
+  const approve = () =>
+    screen.queryByRole('button', { name: /^Approve the chain/ })
+
+  it("opens from a job's details and from the graph, on a server that takes it", () => {
+    const { unmount } = show({ jobs, jobFields: ['after', 'afterCheck'] })
+    pick('job a')
+    fireEvent.click(approve() as HTMLElement)
+    const sheet = screen.getByRole('dialog', { name: 'Approve the chain' })
+    expect(within(sheet).getAllByTestId('job-chain-item')).toHaveLength(2)
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
+    expect(
+      screen.queryByRole('dialog', { name: 'Approve the chain' }),
+    ).toBeNull()
+    unmount()
+    const again = show({ jobs, jobFields: ['after', 'afterCheck'] })
+    fireEvent.click(screen.getByRole('button', { name: 'Graph' }))
+    fireEvent.click(
+      within(screen.getByTestId('job-graph')).getByRole('button', {
+        name: /^Approve the chain/,
+      }),
+    )
+    expect(
+      screen.getByRole('dialog', { name: 'Approve the chain' }),
+    ).toBeInTheDocument()
+    again.unmount()
+    localStorage.clear()
+    show({ jobs, jobFields: ['after'] })
+    pick('job a')
+    expect(approve()).toBeNull()
+  })
+})

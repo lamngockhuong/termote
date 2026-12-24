@@ -64,6 +64,7 @@ func TestMachineProxyHelpers(t *testing.T) {
 	for rest, want := range map[string]string{
 		"jobs/0123456789abcdef/run/approve": "jobs/*/run/approve",
 		"jobs/a b/run/retry":                "jobs/*/run/retry",
+		"jobs/runs/approve":                 "jobs/runs/approve",
 		"jobs/x/run/other":                  "jobs",
 		"jobs/x/grants/g1":                  "jobs",
 		"dispatch":                          "dispatch",

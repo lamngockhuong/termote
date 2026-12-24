@@ -339,6 +339,7 @@ func TestMachineForbidden(t *testing.T) {
 		// and turning it off here is the local socket's.
 		"/api/mux/jobs/abc/run/approve": true,
 		"/api/mux/jobs/abc/run/retry":   true,
+		"/api/mux/jobs/runs/approve":    true,
 		"/api/mux/jobs/abc/run":         true,
 		"/api/mux/jobs/abc/runner":      false,
 		"/api/mux/jobs/abc/run/x":       true,
@@ -410,6 +411,7 @@ func TestMachineForbiddenJobRoutesByOrigin(t *testing.T) {
 			"/api/mux/jobs/abc/finish/env":  c.env,
 			"/api/mux/jobs/abc/run/approve": c.grants,
 			"/api/mux/jobs/abc/run/retry":   c.grants,
+			"/api/mux/jobs/runs/approve":    c.grants,
 			"/api/mux/jobs/abc/run/x":       false,
 			"/api/mux/jobs/abc/run/start":   false,
 			"/api/mux/dispatch":             true,

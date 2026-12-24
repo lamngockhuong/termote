@@ -175,6 +175,10 @@ func TestMachineRunsRefusals(t *testing.T) {
 		{"basic approve", apiRequest("POST", approve, approveBody(j)), http.StatusForbidden, "machine_forbidden"},
 		{"basic settings", apiRequest("PUT", m.base+"dispatch", put), http.StatusForbidden, "run_user_only"},
 		{"view approve", asDevice("POST", approve, approveBody(j), view), http.StatusForbidden, "view_only"},
+		{"basic approve several", apiRequest("POST", m.base+"jobs/runs/approve", approveRunsBody(j)), http.StatusForbidden, "machine_forbidden"},
+		{"view approve several", asDevice("POST", m.base+"jobs/runs/approve", approveRunsBody(j), view), http.StatusForbidden, "view_only"},
+		{"runs", apiRequest("POST", m.base+"jobs/runs/x", "{}"), http.StatusNotFound, "machine_route_forbidden"},
+		{"runs/approve/x", apiRequest("POST", m.base+"jobs/runs/approve/x", "{}"), http.StatusNotFound, "machine_route_forbidden"},
 		{"view settings", asDevice("PUT", m.base+"dispatch", put, view), http.StatusForbidden, "view_only"},
 		{"off", apiRequest("POST", m.base+"dispatch/off", "{}"), http.StatusNotFound, "machine_route_forbidden"},
 		{"dispatch/x", apiRequest("GET", m.base+"dispatch/x", ""), http.StatusNotFound, "machine_route_forbidden"},
@@ -189,6 +193,34 @@ func TestMachineRunsRefusals(t *testing.T) {
 	}
 	if j, _ := m.machine.jobs.job(j.ID); j.Run.Approval != nil || m.machine.dispatch.cfg.get().Enabled {
 		t.Errorf("changed by a refused request: %+v", j.Run)
+	}
+}
+
+func approveRunsBody(j job) string {
+	return `{"jobs":[{"id":"` + j.ID + `",` + strings.TrimPrefix(approveBody(j), "{") + `]}`
+}
+
+// A browser signed in here approves several of a machine's runs at once: the
+// machine records who it was for each, this server only the route.
+func TestMachineRunsApproveSeveral(t *testing.T) {
+	m := newRepoMachine(t, "")
+	full := pairDevice(t, m.h, "full")
+	as := func(method, path, body string) *http.Request { return asDevice(method, path, body, full) }
+	logs := captureLogs(t)
+	j := m.addJob(t, as)
+	if rec := serve(m.h, as("POST", m.base+"jobs/runs/approve", approveRunsBody(j))); rec.Code != http.StatusOK {
+		t.Fatalf("approve: %d %s", rec.Code, rec.Body)
+	}
+	j, _ = m.machine.jobs.job(j.ID)
+	by := "machine:" + m.main.instanceID + "/device:" + deviceIDOf(t, m.h, "Test full")
+	if !runApproved(j) || j.Run.Approval.By != by {
+		t.Errorf("approval %+v, want by %s", j.Run.Approval, by)
+	}
+	if !strings.Contains(logs.String(), `path="jobs/runs/approve"`) {
+		t.Errorf("no machine-request: %s", logs)
+	}
+	if req := onBridge(as("POST", m.base+"jobs/runs/approve", approveRunsBody(j))); serve(m.h, req).Code != http.StatusForbidden {
+		t.Error("approved through two bridges")
 	}
 }
 

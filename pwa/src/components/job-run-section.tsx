@@ -5,15 +5,18 @@ import {
   useMachineSupport,
   useOpenMachine,
 } from '../contexts/open-machine-context'
-import { runJob, setJobCheck } from '../hooks/use-jobs'
+import { runJob, setJobAfterCheck, setJobCheck } from '../hooks/use-jobs'
 import { type Job, RequestError } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
+import type { Translate } from '../i18n/translate'
 import { currentMachine } from '../utils/api-base'
+import { runApprovable, runOpen } from '../utils/jobs'
 import { refusedByOlderMachine } from '../utils/machine-version'
 import { errorKey, serverErrorText } from '../utils/server-error'
 import { unanswered } from '../utils/settled-save'
 import { visibleUnsafe } from '../utils/unsafe-chars'
+import { JobAutoWaits } from './job-chain'
 import { MachineTooOld } from './machine-too-old'
 import { PreambleNote } from './preamble-note'
 import { Button } from './ui/button'
@@ -38,6 +41,10 @@ interface Props {
   canApprove: boolean
   // The job can be changed here: its check turned on or off
   canChange?: boolean
+  // The server takes a run that goes on from checked jobs
+  canChain?: boolean
+  // Every job held: the names of those this one waits on
+  jobs?: readonly Job[]
 }
 
 // A job's run: what Termote starts for it on its own and how that stands.
@@ -51,6 +58,9 @@ const STOPPED: Record<string, MessageKey> = {
   dialog_closed: 'jobs.run.dialogClosed',
   worktree_left: 'jobs.run.worktreeLeft',
   tab_left: 'jobs.run.tabLeft',
+  chain_base_missing: 'jobs.run.baseMissing',
+  chain_branch_exists: 'jobs.run.branchExists',
+  chain_base_other: 'jobs.run.baseOther',
 }
 
 // What a failed start left behind, said beside a used approval, where the
@@ -60,9 +70,199 @@ const LEFT: Record<string, MessageKey> = {
   tab_left: 'jobs.run.leftTab',
 }
 
-export function JobRunSection({ job, canApprove, canChange }: Props) {
+const NO_JOBS: readonly Job[] = []
+
+const isBang = (l: string) => l.trimStart().startsWith('!')
+
+// How job's run stands, the most pressing first, and its colour
+export function runState(
+  job: Job,
+  t: Translate<MessageKey>,
+): { state: string; tone: string } {
+  const { run, runView: view, dispatch } = job
+  if (dispatch?.lease)
+    return { state: t('jobs.run.starting'), tone: 'text-fg-muted' }
+  if (view?.used) {
+    const used = t(view.blocked ? errorKey(view.blocked) : 'jobs.run.used')
+    const left = LEFT[dispatch?.error ?? '']
+    return {
+      state: left ? `${used}. ${t(left)}` : used,
+      tone: 'text-warning',
+    }
+  }
+  if (dispatch?.failed) {
+    const stop = STOPPED[dispatch.error ?? '']
+    return {
+      state: stop
+        ? t(stop)
+        : t('jobs.run.gaveUp', { count: dispatch.fails ?? 0 }),
+      tone: 'text-danger',
+    }
+  }
+  if (dispatch?.prompt)
+    return { state: t('jobs.run.promptPending'), tone: 'text-fg-muted' }
+  if (!runOpen(job))
+    return { state: t('jobs.run.started'), tone: 'text-fg-muted' }
+  if (view?.unsupported)
+    return { state: t('jobs.run.unsupported'), tone: 'text-warning' }
+  if (view?.blocked)
+    return { state: t(errorKey(view.blocked)), tone: 'text-warning' }
+  if (view?.approved)
+    return { state: t('jobs.run.approved'), tone: 'text-success' }
+  return run?.approval || view?.changed
+    ? { state: t('jobs.run.changed'), tone: 'text-warning' }
+    : { state: t('jobs.run.waiting'), tone: 'text-fg-muted' }
+}
+
+type Run = NonNullable<Job['run']>
+
+// The agent, its mode and the worktree of a run
+export function RunSummary({ run }: { run: Run }) {
+  const { t } = useT()
+  const kind = agentLabel(run.kind)
+  const heads = (run.afterCheck && run.afterHeads) || []
+  return (
+    <p className="m-0">
+      {t('jobs.run.summary', {
+        kind: kind === 'agent' ? visibleUnsafe(run.kind) : kind,
+        mode: visibleUnsafe(run.mode || 'default'),
+      })}
+      {run.worktree && (
+        <>
+          {' · '}
+          <span className="break-all font-term text-[11px]">
+            {visibleUnsafe(run.worktree.branch)}
+          </span>
+          {run.worktree.base && (
+            <span className="text-fg-muted">
+              {' '}
+              {t('jobs.run.from', { base: visibleUnsafe(run.worktree.base) })}
+            </span>
+          )}
+          {run.setup === 'none' && (
+            <span className="text-fg-muted">
+              {' · '}
+              {t('jobs.run.noSetup')}
+            </span>
+          )}
+        </>
+      )}
+      {heads.length > 0 && (
+        <span className="block text-warning">
+          {t('jobs.chain.keptFrom', {
+            shas: visibleUnsafe(heads.map((h) => h.slice(0, 12)).join(', ')),
+          })}
+        </span>
+      )}
+    </p>
+  )
+}
+
+// The warning about a mode that loosens the agent's permissions
+export function RunLoosens() {
+  const { t } = useT()
+  return (
+    <p className="m-0 flex items-start gap-1.5 text-warning">
+      <ShieldAlert size={14} aria-hidden="true" className="mt-px shrink-0" />
+      <span>{t('jobs.run.loosens')}</span>
+    </p>
+  )
+}
+
+// What an approval of job's run allows besides Automation, while there is one
+// to give or one in force
+export function RunCliStart({ job }: { job: Job }) {
+  const { t } = useT()
+  const view = job.runView
+  if (!runApprovable(job) && !(runOpen(job) && view?.approved)) return null
+  return (
+    <p className="m-0 text-fg-muted">
+      {t('jobs.run.cliStart', {
+        command: `termote agents start --job ${visibleUnsafe(job.id)}`,
+      })}
+      {job.run?.afterCheck && ` ${t('jobs.run.cliStartAfter')}`}
+      {view?.loosens && ` ${t('jobs.run.once')}`}
+    </p>
+  )
+}
+
+// The start of the prompt Termote sends, and every line of it that may run
+// as a shell command; whole where nothing else shows the rest
+export function RunPromptStart({ job, whole }: { job: Job; whole?: boolean }) {
+  const { t } = useT()
+  const prompt = runPromptOf(job)
+  if (!prompt) return null
+  const lines = prompt.split('\n')
+  const shown = whole ? lines : lines.slice(0, 6)
+  const bang = lines.filter(isBang).length
+  // Those past the start shown: listed too, so none is approved unseen
+  const late = lines.slice(shown.length).filter(isBang)
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-fg-muted">
+        {t(whole ? 'jobs.card.prompt' : 'jobs.run.promptStart')}
+      </span>
+      <pre className="m-0 max-h-32 overflow-y-auto whitespace-pre-wrap break-words rounded-control bg-surface-raised px-2.5 py-2 font-term text-[11px] ui-terminal:bg-bg">
+        {shown.map((l, i) => (
+          <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: the lines of one prompt, in order
+            key={i}
+            className={isBang(l) ? 'text-danger' : undefined}
+          >
+            {visibleUnsafe(l)}
+            {'\n'}
+          </span>
+        ))}
+        {lines.length > shown.length && '…'}
+      </pre>
+      {bang > 0 && (
+        <span className="text-danger">
+          {t('jobs.run.bangLines', { count: bang })}
+        </span>
+      )}
+      {late.length > 0 && (
+        <pre
+          data-testid="job-run-late-commands"
+          className="m-0 max-h-32 overflow-y-auto whitespace-pre-wrap break-words rounded-control bg-surface-raised px-2.5 py-2 font-term text-[11px] text-danger ui-terminal:bg-bg"
+        >
+          {late.map((l) => `${visibleUnsafe(l)}\n`).join('')}
+        </pre>
+      )}
+    </div>
+  )
+}
+
+// The check commands an approval covers, and whose rights they run with
+export function RunCheckCommands({ view }: { view: Job['runView'] }) {
+  const { t } = useT()
+  const commands = view?.checkCommands ?? []
+  if (commands.length === 0) return null
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-fg-muted">
+        {t('jobs.run.checkCommands', { minutes: view?.checkTimeout ?? 0 })}
+      </span>
+      <pre
+        data-testid="job-run-check"
+        className="m-0 max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-control bg-surface-raised px-2.5 py-2 font-term text-[11px] ui-terminal:bg-bg"
+      >
+        {commands.map((l) => `${visibleUnsafe(l)}\n`).join('')}
+      </pre>
+      <span className="text-warning">{t('jobs.run.checkWarning')}</span>
+    </div>
+  )
+}
+
+export function JobRunSection({
+  job,
+  canApprove,
+  canChange,
+  canChain,
+  jobs = NO_JOBS,
+}: Props) {
   const { t } = useT()
   const checkId = useId()
+  const chainId = useId()
   const [busy, setBusy] = useState(false)
   // op: what a call without an answer asked for; once the card no longer
   // offers it, that tells more than the lost answer
@@ -79,22 +279,15 @@ export function JobRunSection({ job, canApprove, canChange }: Props) {
   if (!run) return null
   const view = job.runView
   const dispatch = job.dispatch
-  const kind = agentLabel(run.kind)
-  const mode = run.mode || 'default'
-  const prompt = runPromptOf(job)
-  const lines = prompt.split('\n')
-  const shown = lines.slice(0, 6)
-  const isBang = (l: string) => l.trimStart().startsWith('!')
-  const bang = lines.filter(isBang).length
-  // Those past the start shown: listed too, so none is approved unseen
-  const late = lines.slice(shown.length).filter(isBang)
   const open = job.state === 'todo' && !job.agent
   const commands = view?.checkCommands ?? []
-  const act = async (op: 'approve' | 'retry' | 'check') => {
+  const act = async (op: 'approve' | 'retry' | 'check' | 'chain') => {
     setBusy(true)
     setProblem(null)
     try {
       if (op === 'check') await setJobCheck(job, run, !run.check)
+      else if (op === 'chain')
+        await setJobAfterCheck(job, run, !!run.check, !run.afterCheck)
       else await runJob(job, op)
     } catch (err) {
       if (refusedByOlderMachine(err)) setRefused(true)
@@ -104,48 +297,17 @@ export function JobRunSection({ job, canApprove, canChange }: Props) {
             err instanceof RequestError
               ? serverErrorText(err, t)
               : t('jobs.run.failed'),
-          op: unanswered(err) && op !== 'check' ? op : undefined,
+          op:
+            unanswered(err) && (op === 'approve' || op === 'retry')
+              ? op
+              : undefined,
         })
     } finally {
       setBusy(false)
     }
   }
-  // How the run stands, the most pressing first
-  let state: string
-  let tone = 'text-fg-muted'
-  if (dispatch?.lease) state = t('jobs.run.starting')
-  else if (view?.used) {
-    state = t(view.blocked ? errorKey(view.blocked) : 'jobs.run.used')
-    const left = LEFT[dispatch?.error ?? '']
-    if (left) state = `${state}. ${t(left)}`
-    tone = 'text-warning'
-  } else if (dispatch?.failed) {
-    const stop = STOPPED[dispatch.error ?? '']
-    state = stop
-      ? t(stop)
-      : t('jobs.run.gaveUp', { count: dispatch.fails ?? 0 })
-    tone = 'text-danger'
-  } else if (dispatch?.prompt) state = t('jobs.run.promptPending')
-  else if (!open) state = t('jobs.run.started')
-  else if (view?.unsupported) {
-    state = t('jobs.run.unsupported')
-    tone = 'text-warning'
-  } else if (view?.blocked) {
-    state = t(errorKey(view.blocked))
-    tone = 'text-warning'
-  } else if (view?.approved) {
-    state = t('jobs.run.approved')
-    tone = 'text-success'
-  } else if (run.approval) {
-    state = t('jobs.run.changed')
-    tone = 'text-warning'
-  } else state = t('jobs.run.waiting')
-  const canApproveNow =
-    open &&
-    !view?.approved &&
-    !view?.unsupported &&
-    !view?.blocked &&
-    !dispatch?.lease
+  const { state, tone } = runState(job, t)
+  const canApproveNow = runApprovable(job)
   if (
     problem?.op &&
     !(problem.op === 'approve' ? canApproveNow : dispatch?.failed)
@@ -164,92 +326,22 @@ export function JobRunSection({ job, canApprove, canChange }: Props) {
       <h4 className="m-0 text-[12px] font-semibold text-fg-muted">
         {t('jobs.run.title')}
       </h4>
-      <p className="m-0">
-        {t('jobs.run.summary', {
-          kind: kind === 'agent' ? visibleUnsafe(run.kind) : kind,
-          mode: visibleUnsafe(mode),
-        })}
-        {run.worktree && (
-          <>
-            {' · '}
-            <span className="break-all font-term text-[11px]">
-              {visibleUnsafe(run.worktree.branch)}
-            </span>
-            {run.worktree.base && (
-              <span className="text-fg-muted">
-                {' '}
-                {t('jobs.run.from', { base: visibleUnsafe(run.worktree.base) })}
-              </span>
-            )}
-            {run.setup === 'none' && (
-              <span className="text-fg-muted">
-                {' · '}
-                {t('jobs.run.noSetup')}
-              </span>
-            )}
-          </>
-        )}
-      </p>
+      <RunSummary run={run} />
       <p role="status" className={`m-0 ${tone}`}>
         {state}
       </p>
+      {open && <JobAutoWaits job={job} jobs={jobs} />}
       {dispatch?.error && !dispatch.lease && (
         <p className="m-0 text-fg-muted">
           {t('jobs.run.lastError', { code: visibleUnsafe(dispatch.error) })}
         </p>
       )}
-      {view?.loosens && (
-        <p className="m-0 flex items-start gap-1.5 text-warning">
-          <ShieldAlert
-            size={14}
-            aria-hidden="true"
-            className="mt-px shrink-0"
-          />
-          <span>{t('jobs.run.loosens')}</span>
-        </p>
-      )}
-      {(canApproveNow || (open && view?.approved && !dispatch?.lease)) && (
-        <p className="m-0 text-fg-muted">
-          {t('jobs.run.cliStart', {
-            command: `termote agents start --job ${visibleUnsafe(job.id)}`,
-          })}
-          {view?.loosens && ` ${t('jobs.run.once')}`}
-        </p>
-      )}
+      {view?.loosens && <RunLoosens />}
+      <RunCliStart job={job} />
       {view?.noResume && !view.unsupported && (
         <p className="m-0 text-fg-muted">{t('jobs.run.noResume')}</p>
       )}
-      {open && prompt && (
-        <div className="flex flex-col gap-1">
-          <span className="text-fg-muted">{t('jobs.run.promptStart')}</span>
-          <pre className="m-0 max-h-32 overflow-y-auto whitespace-pre-wrap break-words rounded-control bg-surface-raised px-2.5 py-2 font-term text-[11px] ui-terminal:bg-bg">
-            {shown.map((l, i) => (
-              <span
-                // biome-ignore lint/suspicious/noArrayIndexKey: the lines of one prompt, in order
-                key={i}
-                className={isBang(l) ? 'text-danger' : undefined}
-              >
-                {visibleUnsafe(l)}
-                {'\n'}
-              </span>
-            ))}
-            {lines.length > shown.length && '…'}
-          </pre>
-          {bang > 0 && (
-            <span className="text-danger">
-              {t('jobs.run.bangLines', { count: bang })}
-            </span>
-          )}
-          {late.length > 0 && (
-            <pre
-              data-testid="job-run-late-commands"
-              className="m-0 max-h-32 overflow-y-auto whitespace-pre-wrap break-words rounded-control bg-surface-raised px-2.5 py-2 font-term text-[11px] text-danger ui-terminal:bg-bg"
-            >
-              {late.map((l) => `${visibleUnsafe(l)}\n`).join('')}
-            </pre>
-          )}
-        </div>
-      )}
+      {open && <RunPromptStart job={job} />}
       {open &&
         canChange &&
         !dispatch?.lease &&
@@ -267,20 +359,28 @@ export function JobRunSection({ job, canApprove, canChange }: Props) {
             />
           </div>
         )}
-      {open && run.check && commands.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <span className="text-fg-muted">
-            {t('jobs.run.checkCommands', { minutes: view?.checkTimeout ?? 0 })}
-          </span>
-          <pre
-            data-testid="job-run-check"
-            className="m-0 max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-control bg-surface-raised px-2.5 py-2 font-term text-[11px] ui-terminal:bg-bg"
-          >
-            {commands.map((l) => `${visibleUnsafe(l)}\n`).join('')}
-          </pre>
-          <span className="text-warning">{t('jobs.run.checkWarning')}</span>
-        </div>
-      )}
+      {open &&
+        canChange &&
+        !dispatch?.lease &&
+        canChain &&
+        run.worktree &&
+        (run.afterCheck || !!job.after?.length) && (
+          <div className="flex items-center gap-3">
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span id={chainId}>{t('jobs.chain.switch')}</span>
+              <span className="text-fg-muted">
+                {t('jobs.chain.switchHint')}
+              </span>
+            </span>
+            <Switch
+              checked={!!run.afterCheck}
+              disabled={busy}
+              labelledBy={chainId}
+              onChange={() => void act('chain')}
+            />
+          </div>
+        )}
+      {open && run.check && <RunCheckCommands view={view} />}
       {view?.preamble && (
         <PreambleNote
           text={view.preamble}

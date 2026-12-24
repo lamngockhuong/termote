@@ -154,7 +154,7 @@ func TestJobListOrderAndReady(t *testing.T) {
 	high := jt.create(map[string]any{"title": "high", "priority": "high"})["id"].(string)
 	low := jt.create(map[string]any{"title": "low", "priority": "low"})["id"].(string)
 	code, out := jt.do("full", http.MethodGet, "/api/mux/jobs", nil)
-	if code != http.StatusOK || !slices.Equal(strs(out["jobFields"]), []string{"priority", "after", "workspace", "issue", "noEvict"}) {
+	if code != http.StatusOK || !slices.Equal(strs(out["jobFields"]), []string{"priority", "after", "workspace", "issue", "noEvict", "afterCheck"}) {
 		t.Fatalf("list = %d %v", code, out)
 	}
 	var ids []string
@@ -181,7 +181,7 @@ func TestJobListOrderAndReady(t *testing.T) {
 	}
 	// A view-only device gets the ids and the enum, and the fields list.
 	_, out = jt.do("view", http.MethodGet, "/api/mux/jobs", nil)
-	if !slices.Equal(strs(out["jobFields"]), []string{"priority", "after", "workspace", "issue", "noEvict"}) {
+	if !slices.Equal(strs(out["jobFields"]), []string{"priority", "after", "workspace", "issue", "noEvict", "afterCheck"}) {
 		t.Errorf("view fields %v", out)
 	}
 	for _, j := range asSlice(out["jobs"]) {

@@ -73,10 +73,13 @@ type jobView struct {
 	WaitsOn       []string `json:"waitsOn,omitempty"`
 	WaitsOnFailed []string `json:"waitsOnFailed,omitempty"`
 	Ready         bool     `json:"ready,omitempty"`
-	// BlockedBy: why a job to do cannot start now (jobStartBlock), "" when
+	// BlockedBy: why a job to do cannot start now (autoStartBlock), "" when
 	// it can; OpenAsks, the ids of the open asks about it.
 	BlockedBy string   `json:"blockedBy,omitempty"`
 	OpenAsks  []string `json:"openAsks,omitempty"`
+	// AutoWaits: what a start as approved waits for, by the job it waits on
+	// (job_chain.go): unlike WaitsOn, a run with AfterCheck waits for a check.
+	AutoWaits []autoWait `json:"autoWaits,omitempty"`
 	// WorkspaceNow: the open group of the job's repository it is shown
 	// under while its workspace is gone (job_repo.go).
 	WorkspaceNow string `json:"workspaceNow,omitempty"`
@@ -213,6 +216,7 @@ func (a *agentAPI) registerJobRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/mux/jobs/{id}/grants/{gid}", a.handleGrants)
 	mux.HandleFunc("/api/mux/jobs/{id}/run/{op}", a.handleJobRun)
 	mux.HandleFunc("/api/mux/jobs/{id}/run/start", a.handleRunStart)
+	mux.HandleFunc("/api/mux/jobs/runs/approve", a.handleRunsApprove)
 	mux.HandleFunc("/api/mux/dispatch", a.handleDispatch)
 	mux.HandleFunc(dispatchOffRoute, a.handleDispatchOff)
 	mux.HandleFunc(remoteJobsRoute, a.handleRemoteJobs)
@@ -379,6 +383,11 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 		writeJobError(w, errRunBound)
 		return
 	}
+	cleared, err := a.clearedFor(r, id, in)
+	if err != nil {
+		writeJobError(w, err)
+		return
+	}
 	base := a.readMark(agent)
 	snap, repos := a.jobAnchors()
 	if in.State != nil && jobFinished(*in.State) && a.jobExists(id) {
@@ -417,6 +426,10 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 		if err := a.applyJobOrder(list, j, order); err != nil {
 			return err
 		}
+		if run != nil && run.AfterCheck && len(j.After) == 0 && (orig.Run == nil || !orig.Run.AfterCheck) {
+			// One that was so already may be changed in another part.
+			return errRunChainAfter
+		}
 		if err := a.applyJobWorkspace(j, agent, ws); err != nil {
 			return err
 		}
@@ -449,6 +462,7 @@ func (a *agentAPI) handleJob(w http.ResponseWriter, r *http.Request) {
 			ended["job_finished"] = revokeGrants(j, a.jobs.now())
 		}
 		stopCheck = j.dropCheck(orig, socket || originCLI(r))
+		a.jobs.clear(j, cleared)
 		return nil
 	})
 	if err != nil {
@@ -722,6 +736,9 @@ func (a *agentAPI) newJob(r *http.Request, in jobInput) (job, error) {
 		if err := applyRunInput(&j, run, false); err != nil {
 			return job{}, err
 		}
+		if run.AfterCheck && len(j.After) == 0 {
+			return job{}, errRunChainAfter
+		}
 	}
 	snap, repos := a.jobAnchors()
 	a.anchorJob(&j, "", snap, repos)
@@ -829,6 +846,12 @@ func (a *agentAPI) applyJobOrder(list []job, j *job, o jobOrder) error {
 		j.After = o.after
 		if len(diff) > 0 {
 			a.jobs.addEvent(j, "after", strings.Join(diff, " "))
+			if j.Run != nil && j.State == "todo" {
+				// It waits on other work now: that of the jobs removed
+				// since the last list goes with that list. Once started,
+				// the list only notes the order, and its approval stands.
+				j.Run.AfterHeads = nil
+			}
 		}
 	}
 	if o.setPrio && o.priority != j.Priority {
@@ -1063,7 +1086,7 @@ func dirHolds(dir, home string) bool {
 
 // jobFields are the job fields this server reads from a client beyond the
 // first ones: a client hides the editors of those an older server lacks.
-var jobFields = []string{"priority", "after", "workspace", "issue", "noEvict"}
+var jobFields = []string{"priority", "after", "workspace", "issue", "noEvict", "afterCheck"}
 
 // listJobs answers the ledger: unfinished jobs, or every one with all=1,
 // of one workspace with workspace=<id>, only those ready to start with
@@ -1120,7 +1143,7 @@ func (a *agentAPI) listJobs(w http.ResponseWriter, r *http.Request) {
 			b.WaitsOn, b.WaitsOnFailed = jobWaits(list, j)
 			b.OpenAsks = jobOpenAsks(asks, j.ID)
 			if j.State == "todo" {
-				b.BlockedBy = jobStartBlock(led, j)
+				b.BlockedBy = autoStartBlock(led, j)
 			}
 			b.Live.LastTS, b.Live.EntryTS, b.Live.Dir, b.Live.OutsideWorktree = "", "", "", false
 			if live.branchHidden {
@@ -1228,7 +1251,7 @@ func (a *agentAPI) jobViewOf(f jobFile, j job, live jobLive) jobView {
 	v.WaitsOn, v.WaitsOnFailed = jobWaits(f.Jobs, j)
 	v.OpenAsks = jobOpenAsks(f.Asks, j.ID)
 	if j.State == "todo" {
-		v.BlockedBy = jobStartBlock(f, j)
+		v.BlockedBy = autoStartBlock(f, j)
 	}
 	v.Ready = v.BlockedBy == "" && j.State == "todo"
 	if a.ci.available() {
@@ -1242,11 +1265,12 @@ func (a *agentAPI) jobViewOf(f jobFile, j job, live jobLive) jobView {
 		v.IssueLine = issueLine(*j.Issue)
 	}
 	v.RunView = a.runViewOf(j)
+	a.chainView(f, j, &v)
 	v.CheckPending = a.checkPendingNow(f, j, live)
 	if v.Check != nil {
 		// The server's own bookkeeping.
 		v.Check = v.Check.clone()
-		v.Check.Made, v.Check.PID, v.Check.ProcStart = nil, 0, ""
+		v.Check.Made, v.Check.PID, v.Check.ProcStart, v.Check.Repo = nil, 0, "", ""
 	}
 	return v
 }

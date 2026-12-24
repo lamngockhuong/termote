@@ -142,6 +142,7 @@ func TestPRTriggerRoutesPermissions(t *testing.T) {
 		"bypass":       {map[string]any{"run": map[string]any{"kind": "claude", "mode": "bypass"}}, "pr_trigger_bypass"},
 		"oc auto":      {map[string]any{"run": map[string]any{"kind": "opencode", "mode": "auto"}}, "pr_trigger_bypass"},
 		"check":        {map[string]any{"run": map[string]any{"kind": "claude", "branch": "x", "check": true}}, "run_invalid"},
+		"afterCheck":   {map[string]any{"run": map[string]any{"kind": "claude", "branch": "x", "afterCheck": true}}, "run_invalid"},
 		"post":         {map[string]any{"run": map[string]any{"kind": "claude", "postReview": "draft"}}, "run_invalid"},
 		"unknown var":  {map[string]any{"prompt": "review {title}"}, "pr_trigger_placeholder"},
 		"lone brace":   {map[string]any{"prompt": "review } it"}, "pr_trigger_placeholder"},

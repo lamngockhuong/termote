@@ -45,7 +45,7 @@ func machineRest(p string) string {
 // from this server's orchestrator (termote agents --machine) or browser
 // only (machineForbidden there): a job's history and its finish, the CLI's;
 // its grants, a finish's confirm and its run's approval and retry, a
-// signed-in browser's. Never this server's index of those jobs (remote-jobs).
+// signed-in browser's (runs/approve, several approvals at once, too). Never this server's index of those jobs (remote-jobs).
 // The dispatcher's settings, never turning it off without a browser
 // (dispatch/off, the machine's local socket's). The schedules, their
 // proposals, the pull request triggers, their proposals and what their form
@@ -65,7 +65,7 @@ func machineRest(p string) string {
 // restore_screen and its layout source: the machine takes a change of any
 // from a browser signed in here only (canGrant, planMayChange).
 var machineRouteRe = regexp.MustCompile(`^(?:snapshot|overview|activity|system|stream-token|stream|health|uploads|files/places|usage|` +
-	`jobs(?:/[^/]+(?:/(?:ci|event|finish(?:/env)?|grants(?:/[^/]+)?|run/(?:approve|retry)))?)?|dispatch|` +
+	`jobs/runs/approve|jobs(?:/[^/]+(?:/(?:ci|event|finish(?:/env)?|grants(?:/[^/]+)?|run/(?:approve|retry)))?)?|dispatch|` +
 	`schedules(?:/[^/]+(?:/missed)?)?|schedule-preview|schedule-proposals(?:/[^/]+)?|pr-triggers(?:/[^/]+)?|pr-trigger-(?:proposals(?:/[^/]+)?|authors|matches)|asks(?:/[^/]+/(?:answer|dismiss|files/(?:content|raw)))?|` +
 	`mux-update|agent-start-flags|cli-start-mode|` +
 	`plan-limits(?:/(?:refresh|consent|statusline))?|claude-hook/(?:state|settings)|hc/(?:restore-screen|layout-source)|worktree-setup(?:/(?:suggest|rerun|runs/[^/]+(?:/log)?|proposal(?:/apply)?))?|` +
@@ -607,7 +607,7 @@ func machineAuditPath(rest string) string {
 		return "jobs/*/run/" + m[1]
 	}
 	switch rest {
-	case "pr-triggers/legacy", "worktree-setup/proposal", "worktree-setup/proposal/apply":
+	case "jobs/runs/approve", "pr-triggers/legacy", "worktree-setup/proposal", "worktree-setup/proposal/apply":
 		return rest
 	}
 	if m := machineScheduleRe.FindStringSubmatch(rest); m != nil {

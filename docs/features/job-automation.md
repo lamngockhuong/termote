@@ -18,22 +18,22 @@ itself is in [orchestrator-jobs.md](orchestrator-jobs.md), questions about a job
 
 ## Where it is reached
 
-| Entry point                                                                                    | Who                       | Note                                                                                                                           |
-| ---------------------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `termote agents job add\|set --kind --mode --worktree --base --setup --check [--no-run]`       | Orchestrator agent, user  | Proposes a run (`server/cli_agents_job_run.go#runFlags`)                                                                       |
-| `termote agents jobs --auto`                                                                   | Same                      | Only the jobs with a run (`server/cli_agents_jobs.go#jobsUsage`)                                                               |
-| The job's detail in the Plan tab, section "Run on its own"                                     | User, a signed-in browser | Approve, try again (`pwa/src/components/job-run-section.tsx`)                                                                  |
-| Settings → Automation                                                                          | User, a signed-in browser | On/off and the gate's thresholds (`pwa/src/components/dispatch-settings-section.tsx`)                                          |
-| `termote agents start --job <id>` (`POST /api/mux/jobs/{id}/run/start`)                        | The CLI on that computer  | Starts an approved job as approved, Automation off too (`server/job_run_start.go#agentAPI.handleRunStart`)                     |
-| `termote agents automation off` (`POST /api/mux/dispatch/off`)                                 | The CLI on that computer  | Turns Automation off; no command turns it on (`server/cli_agents_automation.go`)                                               |
-| `POST /api/mux/jobs/{id}/run/approve\|retry`, `GET`/`PUT /api/mux/dispatch`                    | The PWA                   | `server/job_routes.go#agentAPI.registerJobRoutes`                                                                              |
-| `termote agents schedule list [--json]`, `schedule propose <json\|->`                          | Orchestrator agent, user  | Reads schedules, proposes one (`server/cli_agents_schedule.go#cli.agentsScheduleList`, `#cli.agentsSchedulePropose`)           |
-| `termote agents trigger list [--json]`, `trigger propose <json\|->`                            | Orchestrator agent, user  | Reads triggers, proposes one (`server/cli_agents_trigger.go#cli.agentsTriggerList`, `#cli.agentsTriggerPropose`)               |
-| The overview's Plan, section Schedules                                                         | User, full client         | Create, change, turn on/off, run or skip a missed run, apply a proposal                                                        |
-| `/api/mux/schedules*`, `/api/mux/schedule-preview`, `/api/mux/schedule-proposals*`             | The PWA, the CLI          | `server/schedule_routes.go#agentAPI.registerScheduleRoutes`                                                                    |
-| The overview's Plan, section Pull request triggers                                             | User, full client         | Create, change, turn on/off, remove, look at a proposed one; the pull requests that got a job                                  |
-| `/api/mux/pr-trigger-proposals*`, `/api/mux/pr-trigger-authors`, `/api/mux/pr-trigger-matches` | The CLI, the PWA          | `server/pr_trigger_proposal.go#agentAPI.registerPRProposalRoutes`, `server/pr_trigger_match.go#agentAPI.registerPRMatchRoutes` |
-| `/api/mux/pr-triggers*`                                                                        | The PWA                   | `server/pr_trigger_routes.go#agentAPI.registerPRTriggerRoutes`                                                                 |
+| Entry point                                                                                                    | Who                       | Note                                                                                                                           |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `termote agents job add\|set --kind --mode --worktree --base --setup --check --after-check [--no-run]`         | Orchestrator agent, user  | Proposes a run (`server/cli_agents_job_run.go#runFlags`)                                                                       |
+| `termote agents jobs --auto`                                                                                   | Same                      | Only the jobs with a run (`server/cli_agents_jobs.go#jobsUsage`)                                                               |
+| The job's detail in the Plan tab, section "Run on its own"                                                     | User, a signed-in browser | Approve, try again (`pwa/src/components/job-run-section.tsx`)                                                                  |
+| Settings → Automation                                                                                          | User, a signed-in browser | On/off and the gate's thresholds (`pwa/src/components/dispatch-settings-section.tsx`)                                          |
+| `termote agents start --job <id>` (`POST /api/mux/jobs/{id}/run/start`)                                        | The CLI on that computer  | Starts an approved job as approved, Automation off too (`server/job_run_start.go#agentAPI.handleRunStart`)                     |
+| `termote agents automation off` (`POST /api/mux/dispatch/off`)                                                 | The CLI on that computer  | Turns Automation off; no command turns it on (`server/cli_agents_automation.go`)                                               |
+| `POST /api/mux/jobs/{id}/run/approve\|retry`, `POST /api/mux/jobs/runs/approve`, `GET`/`PUT /api/mux/dispatch` | The PWA                   | `server/job_routes.go#agentAPI.registerJobRoutes`                                                                              |
+| `termote agents schedule list [--json]`, `schedule propose <json\|->`                                          | Orchestrator agent, user  | Reads schedules, proposes one (`server/cli_agents_schedule.go#cli.agentsScheduleList`, `#cli.agentsSchedulePropose`)           |
+| `termote agents trigger list [--json]`, `trigger propose <json\|->`                                            | Orchestrator agent, user  | Reads triggers, proposes one (`server/cli_agents_trigger.go#cli.agentsTriggerList`, `#cli.agentsTriggerPropose`)               |
+| The overview's Plan, section Schedules                                                                         | User, full client         | Create, change, turn on/off, run or skip a missed run, apply a proposal                                                        |
+| `/api/mux/schedules*`, `/api/mux/schedule-preview`, `/api/mux/schedule-proposals*`                             | The PWA, the CLI          | `server/schedule_routes.go#agentAPI.registerScheduleRoutes`                                                                    |
+| The overview's Plan, section Pull request triggers                                                             | User, full client         | Create, change, turn on/off, remove, look at a proposed one; the pull requests that got a job                                  |
+| `/api/mux/pr-trigger-proposals*`, `/api/mux/pr-trigger-authors`, `/api/mux/pr-trigger-matches`                 | The CLI, the PWA          | `server/pr_trigger_proposal.go#agentAPI.registerPRProposalRoutes`, `server/pr_trigger_match.go#agentAPI.registerPRMatchRoutes` |
+| `/api/mux/pr-triggers*`                                                                                        | The PWA                   | `server/pr_trigger_routes.go#agentAPI.registerPRTriggerRoutes`                                                                 |
 
 ## Behaviour
 
@@ -208,6 +208,50 @@ anyone drops the result, and the same turn is never judged twice (`server/job_ch
 Meanwhile `wait --job` and `wait --mine` report no ended turn of it, and `job finish` is refused with
 `job_checking`. A check that did not pass, or stopped, has a push of its own (`job_check`); a pass is
 the usual one for a review.
+
+### Chains: going on once a check passed
+
+By default a job that waits on others (`after`) starts once they are all `done`, from its own base. With
+**Run right after the job before passes its check** (`afterCheck`, only with a worktree and a job it waits
+on), it starts from their work as soon as that passed (`server/job_chain.go#autoWaits`):
+
+- A job it waits on counts when it is in review or done with a passed check. Done without one counts only
+  when the user set it in the PWA, with **Let the next jobs go on**: the server then keeps the commit of its
+  branch, and refuses (`chain_head_unread`) when the worktree is gone, on another branch or has
+  something left to commit (`server/job_chain.go#agentAPI.clearedFor`). `job set --state done`, which any agent runs, does not
+  count.
+- At most one of them may still be in review: one worktree starts from one branch that is not merged.
+- The base is the commit that passed. For jobs that are done, it is the run's own base when that holds
+  their work already, else the one commit that holds all of it, merged work included; with none, the job waits until the user
+  merges (`server/job_chain.go#agentAPI.chainBase`). After a squash merge no commit ever does: the user turns `afterCheck` off.
+  A job in another repository only has to be found good; its commit is not used (`server/job_chain.go#chainFrom`); the repository is the one kept with that commit. It is written in the lease, so what happens to the branch before
+  later changes nothing, and the job's details name the commit and the job it came from.
+- The branch has to be new, and the worktree has to start at that commit. Otherwise the start stops at once,
+  with a push: `chain_base_missing`, `chain_branch_exists`, `chain_base_other`
+  (`server/job_chain.go#agentAPI.chainStart`, `#chainStarted`). A start that fails later also deletes the branch it made, so the next
+  try can make it again (`server/job_chain.go#agentAPI.dropChainBranch`).
+
+The PWA approves a chain in one go: the sheet, opened from a job's details or from the dependency graph, lists every
+unfinished job of it with all that a single approval shows, in the order they run (`pwa/src/utils/jobs.ts#chainOf`,
+`pwa/src/components/job-chain-approve-sheet.tsx#JobChainApproveSheet`). Its switch, off at first, turns on the check and
+`afterCheck` of the jobs that can take them, and the jobs are read again before anything is approved. When the chain changes in any other way
+while the sheet is open, the button stays off until the user says they read it again. One request then
+approves up to 20, all or none (`server/job_chain.go#agentAPI.handleRunsApprove`). Each job
+keeps its own approval, which also names the jobs it waits on: when that list changes, the
+approval ends and the user is told once (`server/job_chain.go#jobStore.tidyChains`). A job waited on that is not checked
+keeps the approval from being given (`chain_no_check`). When the user removes a job whose work was found good, the job after keeps its commit
+(`afterHeads`, shown before the approval and covered by it) until the jobs it waits on are changed while it is still to do. The card then says that it changed since it was approved (`runView.changed`). The list tells what such a job waits for apart, as `autoWaits`.
+
+`start --job` goes by the same rule, not by whether the jobs before are `done`, and from the same commit
+(`server/job_run_start.go#agentAPI.runStartRefusal`, `server/job_chain.go#agentAPI.chainLease`): it is refused with
+`job_waits`, or `chain_unmerged` when no one commit holds the work of them all. Such a job never starts as
+one without a run, not with `--machine` either: that start would know no commit
+(`server/job_run_start.go#agentAPI.cliRunStart`, `#agentAPI.checkCLIJobStart`). `jobs --ready` lists it by this rule
+too (`server/job_deps.go#jobReady`); a merge it waits for shows only when it is started. An
+approval of the whole chain is one for each job: in a mode that loosens, each is used by its own job's
+one start.
+
+When the branch before is squash-merged, the job after keeps its old base: Termote rebases nothing.
 
 ## Schedules
 
@@ -496,7 +540,7 @@ older review kind were dropped. The proposed triggers are in `pr-trigger-proposa
 - Turning Automation off takes no more jobs to start; a start already under way and the agents already running go on, and schedules and triggers may
   still add jobs to the plan.
 - With `--machine`, `start --job` never uses a run's approved mode: it starts the job as one without a
-  run, and warns when the run is approved or in bypass.
+  run, and warns when the run is approved or in bypass; a job that goes on from checked ones is refused.
 - An approval given before `start --job` used it allows that start too.
 - An approved agent runs with the user's rights: the approved mode is what limits it, not a sandbox.
 - Codex's default sandbox (`workspace-write`, `read-only`) cannot reach Termote's local socket, so its

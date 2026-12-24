@@ -309,6 +309,12 @@ export default {
   'errors.setup_running':
     'Lệnh thiết lập, dọn dẹp hoặc kiểm tra vẫn đang chạy trong worktree này',
   'errors.check_missing': 'Repo không còn lệnh kiểm tra, hoặc lệnh đã thay đổi',
+  'errors.chain_no_check':
+    'Có việc phải chờ chưa bật kiểm tra: hãy bật kiểm tra cho việc đó trước',
+  'errors.chain_head_unread':
+    'Việc sau chưa chạy tiếp từ nhánh này được: worktree phải còn, đang ở đúng nhánh và không còn thay đổi chưa commit',
+  'errors.runs_refused':
+    'Chưa duyệt việc nào: ít nhất một việc hiện không duyệt được',
   'errors.job_checking':
     'Termote đang chạy kiểm tra cho việc này, hãy chờ xong',
   'errors.client_too_old':
@@ -443,6 +449,8 @@ export default {
   'errors.run_no_workspace':
     'Không có workspace nào của repository này đang mở',
   'errors.job_waits': 'Việc này đang chờ một việc khác',
+  'errors.chain_unmerged':
+    'Chưa có commit nào chứa đủ kết quả của các việc trước. Hãy merge các nhánh đó trước',
   'errors.run_none': 'Việc này chưa có cấu hình chạy',
   'errors.run_no_repo':
     'Việc chỉ tự chạy được trong workspace của một repository git',

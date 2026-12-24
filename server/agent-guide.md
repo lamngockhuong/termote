@@ -247,7 +247,7 @@ termote agents job add --title 'Docs' --priority high --after <job> --workspace 
 termote agents job set <id> --priority low --no-after <job>   # also --after <job>, --workspace <id> or --no-workspace
 termote agents job add --issue 42 --workspace <id>   # a job made from issue 42 of the workspace's repository (--title optional)
 termote agents job set <id> --issue 43         # or --no-issue; only before the job starts
-termote agents job set <id> --kind claude --mode plan --worktree fix-docs --base main   # propose how Termote may start it on its own (--setup none, --no-run; --check: Termote runs the repository's check commands once the agent is done, needs --worktree)
+termote agents job set <id> --kind claude --mode plan --worktree fix-docs --base main   # propose how Termote may start it on its own (--setup none, --no-run; --check: Termote runs the repository's check commands once the agent is done, needs --worktree; --after-check: it goes on from the commit of the job it waits on once that one's check passed, needs --worktree and --after)
 termote agents start --job <id>                # a job whose run the user approved: started as approved, in that mode
 termote agents jobs --auto                     # the jobs with a run: Termote starts them once the user approved each one in the PWA
 termote agents automation off                  # only when the user asks: Termote takes no more jobs to start on its own here (a start under way goes on); they turn it on again in the PWA
@@ -333,7 +333,10 @@ yours to set to `review` once you read its last turn, and to `job finish` after 
 made; from the pane of the agent of such a job not finished, `job finish` refuses them all
 (`finish_from_job_agent`): the orchestrator or the user finishes it. At the start of a session, after each job reaches `review` and after
 each `job finish`, pick the next job with `jobs --ready` (the user's jobs from the PWA too; `--mine` or
-`--workspace <id>` narrows it), highest priority first: `start --job` refuses a job that still waits on another. A job waiting on a failed or abandoned
+`--workspace <id>` narrows it), highest priority first: `start --job` refuses a job that still waits on another. One with `--after-check`
+waits for their check to pass instead (`done` from `job set` is not enough), starts from the commit that passed, and only as
+the user approved it, never under `--machine`; when it says it waits for the user, or for a merge
+(`chain_unmerged`), tell them. A job waiting on a failed or abandoned
 one is the user's call: ask with `ask add --job <id>`, never drop the dependency yourself. `--after` on a
 running or finished job only notes the order; it never holds up a state change or `job finish`. The ledger is the user's history: remove finished jobs
 (`job remove <id>`, `jobs prune`) only when the user asks; an unfinished one is refused, so
