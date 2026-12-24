@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"os"
@@ -52,6 +53,17 @@ const (
 	gateMissSlow        = "timed_out"   // no answer in time
 )
 
+// gateMissCode is why a look gave no number.
+func gateMissCode(err error) string {
+	switch {
+	case errors.Is(err, errGateSlow):
+		return gateMissSlow
+	case errors.Is(err, errors.ErrUnsupported):
+		return gateMissUnsupported
+	}
+	return gateMissFailed
+}
+
 // gateReading is one measurement of the machine: raw numbers only.
 type gateReading struct {
 	At     time.Time          `json:"at"`
@@ -92,6 +104,39 @@ type gateVolume struct {
 	// AtLeast is a project's, which only raises the one in effect.
 	MinFree uint64 `json:"-"`
 	AtLeast uint64 `json:"-"`
+}
+
+// whole reports whether r has every number of the load this system gives. One
+// that could not be read this time is not known to be low.
+func (r gateReading) whole() bool {
+	for _, kind := range []string{loadCPU, loadMemory, loadDisk, "psi"} {
+		switch r.Missing[kind] {
+		case "", gateMissUnsupported, gateMissNoDisk:
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// has reports whether the number x was about is there in r, or for a disk's
+// free space among vols.
+func (r gateReading) has(x gateReason, vols volumeLooks) bool {
+	switch x.Kind {
+	case loadCPU:
+		return r.CPU != nil
+	case loadMemory:
+		return r.Memory != nil
+	case loadDisk, loadLatency:
+		return slices.ContainsFunc(r.Disks, func(d gateDiskActivity) bool {
+			return d.Name == x.Subject && (x.Kind == loadDisk && d.Busy != nil || x.Kind == loadLatency && d.LatencyMs != nil)
+		})
+	case loadSpace:
+		label := func(v gateVolume) bool { return v.Label == x.Subject }
+		return slices.ContainsFunc(vols.there, label) && !slices.ContainsFunc(vols.missed, func(m missedVolume) bool { return label(m.gateVolume) })
+	}
+	p := cmp.Or(r.PSI, &gatePSI{})
+	return map[string]*float64{loadPSIMemory: p.Memory, loadPSIIO: p.IO, loadPSICPU: p.CPU}[x.Kind] != nil
 }
 
 // gateReason is one number past a threshold.
@@ -329,10 +374,8 @@ func (s gateSampler) since(ctx context.Context, prev gateSample) (gateReading, g
 	stats, cpu, errs := s.load(ctx, prev.cpu)
 	r := gateReading{At: time.Now(), Scope: s.scope, Missing: map[string]string{}}
 	miss := func(kind string, err error, code string) {
-		if errors.Is(err, errGateSlow) {
-			code = gateMissSlow
-		} else if err != nil {
-			code = gateMissFailed
+		if err != nil {
+			code = gateMissCode(err)
 		}
 		r.Missing[kind] = code
 	}
@@ -362,7 +405,7 @@ func (s gateSampler) since(ctx context.Context, prev gateSample) (gateReading, g
 			miss("io", err, "")
 		} else {
 			top := ioActivity(prev.io, cur.io, gateIOProc.total)
-			r.IO = identifyIO(top[:min(len(top), gateTopIO)])
+			r.IO = identifyIO(ctx, s.bounds(), top[:min(len(top), gateTopIO)])
 		}
 	}
 	return r, cur
@@ -381,13 +424,23 @@ func (s gateSampler) read(ctx context.Context) (gateReading, error) {
 	return r, ctx.Err()
 }
 
-// gateVolumes lists the filesystems a command run in dir writes to: that
-// directory's, the home directory's and the temporary directory's, then the
-// ones the settings add. A filesystem holding two of them is listed once,
-// under its first label. Drive C: is shown under WSL and on Windows without
-// counting. One that gives no answer in time is left out, like one that cannot
-// be measured.
-func gateVolumes(ctx context.Context, dir, home, temp string, extra []gateVolumeFloor) []gateVolume {
+// volumeLooks are filesystems as they were looked at: the ones that answered,
+// and the ones that did not.
+type volumeLooks struct {
+	there  []gateVolume
+	missed []missedVolume
+}
+
+// missedVolume could not be measured; why is a gateMiss code.
+type missedVolume struct {
+	gateVolume
+	why string
+}
+
+// gatePlaces are the directories a command run in dir writes to: dir itself,
+// the home directory and the temporary directory, then the ones the settings
+// add. Drive C: is shown under WSL and on Windows without counting.
+func gatePlaces(dir, home, temp string, extra []gateVolumeFloor) []gateVolume {
 	places := []gateVolume{{Label: "workdir", Path: dir, Counts: true}, {Label: "home", Path: home, Counts: true}, {Label: "temp", Path: temp, Counts: true}}
 	for _, e := range extra {
 		v := gateVolume{Label: "extra", Path: e.Path, Counts: true}
@@ -398,8 +451,20 @@ func gateVolumes(ctx context.Context, dir, home, temp string, extra []gateVolume
 		}
 		places = append(places, v)
 	}
-	places = append(places, gateVolume{Label: "drive-c", Path: gateDriveC()})
-	return volumesAt(ctx, machineLooks, measureVolume, places)
+	return append(places, gateVolume{Label: gateDriveLabel, Path: gateDriveC()})
+}
+
+const gateDriveLabel = "drive-c"
+
+// lookAtVolumes measures the filesystems of gatePlaces.
+func lookAtVolumes(ctx context.Context, dir, home, temp string, extra []gateVolumeFloor) volumeLooks {
+	return askVolumes(ctx, machineLooks, measureVolume, gatePlaces(dir, home, temp, extra))
+}
+
+// gateVolumes are the ones of lookAtVolumes that answered: one that gives no
+// answer in time is left out, like one that cannot be measured.
+func gateVolumes(ctx context.Context, dir, home, temp string, extra []gateVolumeFloor) []gateVolume {
+	return lookAtVolumes(ctx, dir, home, temp, extra).there
 }
 
 // measuredVolume is what the system says of the filesystem holding a path.
@@ -417,30 +482,34 @@ func measureVolume(path string) (measuredVolume, error) {
 	return measuredVolume{total: d.Total, free: d.Free, id: gateVolumeID(path), disks: gateDisksOf(path)}, nil
 }
 
-// volumesAt measures places side by side, so one that hangs costs the wait for
-// one look however many there are.
-func volumesAt(ctx context.Context, looks *gateLooks, measure func(string) (measuredVolume, error), places []gateVolume) []gateVolume {
+// askVolumes measures places side by side, so one that hangs costs the wait for
+// one look however many there are. A filesystem holding two of them is listed
+// once, under its first label.
+func askVolumes(ctx context.Context, looks *gateLooks, measure func(string) (measuredVolume, error), places []gateVolume) (out volumeLooks) {
 	places = slices.DeleteFunc(places, func(p gateVolume) bool { return p.Path == "" })
 	var asked []func() (measuredVolume, error)
 	for _, p := range places {
 		asked = append(asked, gateAsk(ctx, looks, "volume "+p.Path, func() (measuredVolume, error) { return measure(p.Path) }))
 	}
-	var out []gateVolume
 	seen := map[string]int{}
 	for i, p := range places {
 		m, err := asked[i]()
 		if err != nil {
+			// WSL may be set up without the Windows drives.
+			if p.Label != gateDriveLabel || !errors.Is(err, os.ErrNotExist) {
+				out.missed = append(out.missed, missedVolume{p, gateMissCode(err)})
+			}
 			continue
 		}
 		if i, ok := seen[m.id]; ok && m.id != "" {
 			// The strictest floor named for a filesystem is its floor.
-			out[i].MinFree = max(out[i].MinFree, p.MinFree)
-			out[i].AtLeast = max(out[i].AtLeast, p.AtLeast)
+			v := &out.there[i]
+			v.MinFree, v.AtLeast = max(v.MinFree, p.MinFree), max(v.AtLeast, p.AtLeast)
 			continue
 		}
-		seen[m.id] = len(out)
+		seen[m.id] = len(out.there)
 		p.Total, p.Free, p.Disks = m.total, m.free, m.disks
-		out = append(out, p)
+		out.there = append(out.there, p)
 	}
 	return out
 }

@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -111,18 +112,30 @@ func (d gateDir) readEntry(id string, now time.Time) (gateEntry, bool) {
 	return e, true
 }
 
-// entries lists the live records.
+// entries lists the live records that can be read.
 func (d gateDir) entries(now time.Time) []gateEntry {
-	files, _ := os.ReadDir(string(d))
-	var out []gateEntry
+	out, _, _ := d.list(now)
+	return out
+}
+
+// list is entries for a caller that has to tell an empty queue from one it
+// could not read: unread counts the live records it could not, err is the
+// directory's.
+func (d gateDir) list(now time.Time) (out []gateEntry, unread int, err error) {
+	files, err := os.ReadDir(string(d))
+	if errors.Is(err, os.ErrNotExist) {
+		err = nil
+	}
 	for _, f := range files {
 		if m := gateEntryFile.FindStringSubmatch(f.Name()); m != nil && m[2] == "json" {
 			if e, ok := d.readEntry(m[1], now); ok {
 				out = append(out, e)
+			} else if stateLockHeld(d.entryLock(m[1])) {
+				unread++
 			}
 		}
 	}
-	return out
+	return out, unread, err
 }
 
 // sweep removes the records nobody holds. The caller holds admit.lock, which a

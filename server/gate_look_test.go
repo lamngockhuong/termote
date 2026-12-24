@@ -28,7 +28,7 @@ func TestGateVolumeHangs(t *testing.T) {
 	}
 	look := func(ctx context.Context) string {
 		out := ""
-		for _, v := range volumesAt(ctx, looks, measure, []gateVolume{{Label: "workdir", Path: "/a", Counts: true}, {Label: "home", Path: ""}, {Label: "temp", Path: "/dead"}, {Label: "extra", Path: "/bad"}, {Label: "extra", Path: "/a", AtLeast: 7}, {Label: "extra", Path: "/b"}}) {
+		for _, v := range askVolumes(ctx, looks, measure, []gateVolume{{Label: "workdir", Path: "/a", Counts: true}, {Label: "home", Path: ""}, {Label: "temp", Path: "/dead"}, {Label: "extra", Path: "/bad"}, {Label: "extra", Path: "/a", AtLeast: 7}, {Label: "extra", Path: "/b"}}).there {
 			out += v.Label + v.Path + v.Disks[0] + " "
 		}
 		return out

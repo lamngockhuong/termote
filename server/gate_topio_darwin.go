@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/binary"
+	"errors"
 	"runtime"
 	"syscall"
 	"time"
@@ -46,14 +47,14 @@ func darwinProcInfo(call, pid, flavor, size uintptr, buf []byte) (int, error) {
 
 func readGateIO() (gateIOTable, error) {
 	t := gateIOTable{At: time.Now(), Procs: map[int]ioCounts{}}
-	var last error
-	for _, pid := range procAllPIDs() {
+	last := errors.New("the processes cannot be listed")
+	for _, p := range gateProcs() {
 		buf := make([]byte, rusageSize)
-		if _, err := darwinProcInfo(procInfoPIDRusage, uintptr(pid), rusageInfoV2, 0, buf); err != nil {
+		if _, err := darwinProcInfo(procInfoPIDRusage, uintptr(p.pid), rusageInfoV2, 0, buf); err != nil {
 			last = err
 			continue
 		}
-		t.Procs[pid] = ioCounts{Read: binary.LittleEndian.Uint64(buf[rusageRead:]), Write: binary.LittleEndian.Uint64(buf[rusageWrite:])}
+		t.Procs[p.pid] = ioCounts{Start: p.start, Read: binary.LittleEndian.Uint64(buf[rusageRead:]), Write: binary.LittleEndian.Uint64(buf[rusageWrite:])}
 	}
 	if len(t.Procs) == 0 {
 		return t, last

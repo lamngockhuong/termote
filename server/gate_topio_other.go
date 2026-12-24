@@ -6,5 +6,5 @@ import "errors"
 
 const gateIODiskOnly = false
 
-func readGateIO() (gateIOTable, error) { return gateIOTable{}, errors.New("unsupported") }
+func readGateIO() (gateIOTable, error) { return gateIOTable{}, errors.ErrUnsupported }
 func procCwd(int) string               { return "" }

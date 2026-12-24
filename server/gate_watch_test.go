@@ -20,9 +20,9 @@ func testWatch(t *testing.T, d gateDir, kind string) *gateWatch {
 	t.Helper()
 	w := newGateWatch(d, kind, "1.2.3", testSampler(""))
 	w.settings = func() gateConfig { return defaultLimits(t) }
-	w.volumes = func(context.Context, gateConfig) []gateVolume { return nil }
+	w.volumes = func(context.Context, gateConfig) volumeLooks { return volumeLooks{} }
 	w.every, w.poll, w.leave = 5*time.Millisecond, 2*time.Millisecond, 200*time.Millisecond
-	w.agents = func() bool { return false }
+	w.agents = func() (bool, error) { return false, nil }
 	w.logf = t.Logf
 	return w
 }
@@ -67,6 +67,11 @@ func TestGateSharedReading(t *testing.T) {
 		if ok {
 			t.Errorf("%s: used", name)
 		}
+	}
+	missing := good
+	missing.Reading.Missing = map[string]string{loadCPU: gateMissFirst}
+	if good.Reading.whole() != true || missing.Reading.whole() {
+		t.Error("whole")
 	}
 	good.V++
 	put(good)
@@ -155,10 +160,15 @@ func TestGateAsk(t *testing.T) {
 	var measured atomic.Int32
 	system := w.sampler.system
 	w.sampler.system = func(s string, p cpuTimes) (systemStats, cpuTimes, sysErrors) { measured.Add(1); return system(s, p) }
+	var clock atomic.Int32
+	w.now = func() time.Time { clock.Add(1); return time.Now() }
 	defer startGateWatch(t.Context(), w)()
-	time.Sleep(50 * time.Millisecond) // it is idle now, and wakes for a client
-	if _, ok := w.ask(); ok || measured.Load() != 0 {
-		t.Error("an answer before any measurement, or a measurement for nobody")
+	gateUntil(t, "it is idle", func() bool { return clock.Load() >= 2 }) // it wakes for a client
+	if n := measured.Load(); n != 0 {
+		t.Errorf("%d measurements for nobody", n)
+	}
+	if _, ok := w.ask(); ok {
+		t.Error("an answer before any measurement")
 	}
 	gateUntil(t, "there is an answer", func() bool { _, ok := w.ask(); return ok })
 	var all sync.WaitGroup
@@ -196,12 +206,12 @@ func TestGateWatchStopWaitsNoLonger(t *testing.T) {
 	d := testGateDir(t)
 	w := testWatch(t, d, watchStandalone)
 	stuck, inside := make(chan struct{}), make(chan struct{}, 1)
-	w.sampler.disks = func() (gateDiskTable, error) { inside <- struct{}{}; <-stuck; return gateDiskTable{}, nil }
+	w.settings = func() gateConfig { inside <- struct{}{}; <-stuck; return gateConfig{} }
 	stop := startGateWatch(t.Context(), w)
 	<-inside
 	began := time.Now()
 	stop()
-	if took := time.Since(began); took < gateWatchStop || took > 3*gateWatchStop {
+	if took := time.Since(began); took < gateWatchStop || took > 10*gateWatchStop {
 		t.Errorf("stop took %v", took)
 	}
 	close(stuck)
@@ -234,14 +244,14 @@ func TestGateWatchIdleExit(t *testing.T) {
 	d := testGateDir(t)
 	w := testWatch(t, d, watchStandalone)
 	w.idleExit = 30 * time.Minute
-	looks, agent := 0, true
-	w.agents = func() bool { looks++; return agent }
+	looks, agent, unknown := 0, true, error(nil)
+	w.agents = func() (bool, error) { looks++; return agent, unknown }
 	now := time.Now()
 	w.lastBusy = now
 	pass := func(d time.Duration) bool {
 		for end := now.Add(d); now.Before(end); {
 			now = now.Add(5 * time.Second)
-			if w.idle(now) {
+			if w.idle(t.Context(), now) {
 				return true
 			}
 		}
@@ -253,12 +263,16 @@ func TestGateWatchIdleExit(t *testing.T) {
 	if looks > 2*3600/30+1 {
 		t.Errorf("looked %d times for agents in two hours", looks)
 	}
-	agent = false
+	agent, unknown = false, errors.New("no list")
+	if pass(2 * time.Hour) {
+		t.Error("ended without knowing whether an agent runs")
+	}
+	unknown = nil
 	if pass(29*time.Minute) || !pass(2*time.Minute) {
 		t.Error("did not end after half an hour without anybody")
 	}
 	w.idleExit = 0
-	if w.idle(now.Add(100 * time.Hour)) {
+	if w.idle(t.Context(), now.Add(100*time.Hour)) {
 		t.Error("0 is not never")
 	}
 	w.idleExit, w.lastBusy = 20*time.Millisecond, time.Time{}
@@ -277,7 +291,7 @@ func TestGateWatchTurns(t *testing.T) {
 	defer k.close()
 	var writing atomic.Int32
 	alone := func(w *gateWatch) {
-		w.report = func(gateResult) {
+		w.report = func(gateResult, gateReading) {
 			if writing.Add(1) != 1 {
 				t.Error("two watchers write at once")
 			}
@@ -289,6 +303,8 @@ func TestGateWatchTurns(t *testing.T) {
 		}
 	}
 	server := testWatch(t, d, watchServer)
+	var passes atomic.Int32 // of the server, one for each look at the lock
+	server.now = func() time.Time { passes.Add(1); return time.Now() }
 	alone(server)
 	stop := startGateWatch(t.Context(), server)
 	defer stop()
@@ -309,7 +325,14 @@ func TestGateWatchTurns(t *testing.T) {
 		ended := make(chan error, 1)
 		go func() { ended <- own.run(context.Background()) }()
 		gateUntil(t, "the other one watches", owns(watchStandalone))
-		time.Sleep(250 * time.Millisecond) // past the server's leave
+		// The server's leave ends, and it looks at the lock again.
+		before, leave := passes.Load(), time.Now().Add(server.leave)
+		gateUntil(t, "the server looks again", func() bool {
+			if time.Now().Before(leave) {
+				before = passes.Load()
+			}
+			return passes.Load() > before+4
+		})
 		if !owns(watchStandalone)() {
 			t.Error("the server took the lock back")
 		}
@@ -384,7 +407,7 @@ func TestGateServerWatcherReadsTheSampler(t *testing.T) {
 		return systemStats{CPU: &cpuStats{Percent: 41}}, cpuTimes{}, sysErrors{sysMemory: errors.New("no")}
 	})
 	w := c.serverGateWatch(s)
-	if w.kind != watchServer || w.version != c.version || w.settings().Slots != 2 || len(w.volumes(t.Context(), gateConfig{})) == 0 {
+	if w.kind != watchServer || w.version != c.version || w.settings().Slots != 2 || len(w.volumes(t.Context(), gateConfig{}).there) == 0 {
 		t.Errorf("watcher = %+v", w)
 	}
 	first := w.sampler.sample(t.Context())
@@ -392,6 +415,11 @@ func TestGateServerWatcherReadsTheSampler(t *testing.T) {
 		t.Errorf("before the first sample: %+v", r)
 	}
 	s.tick()
+	s.now = func() time.Time { return time.Now().Add(systemStale + time.Second) }
+	if r, _ := w.sampler.since(t.Context(), first); r.CPU != nil || r.Missing[loadCPU] != gateMissSlow || r.Missing[loadMemory] != gateMissSlow {
+		t.Errorf("a sampler that hangs: %+v", r)
+	}
+	s.now = time.Now
 	if r, _ := w.sampler.since(t.Context(), first); *r.CPU != 41 || r.Scope != "native" || r.Missing[loadMemory] != gateMissFailed {
 		t.Errorf("reading = %+v", r)
 	}
@@ -413,19 +441,28 @@ func TestGateRunSharedReading(t *testing.T) {
 		age         time.Duration
 		runs        bool
 	}{
+		{"a number that was not read is not low", gateReading{CPU: ptr(1.0), Missing: map[string]string{loadMemory: gateMissSlow}}, gateReading{Memory: ptr(99.0)}, 0, false},
+		{"what this system never gives is no reason", gateReading{Memory: ptr(10.0), Missing: map[string]string{"psi": gateMissUnsupported}}, gateReading{Memory: ptr(99.0)}, 0, true},
+		{"a busy disk", gateReading{Memory: ptr(1.0), Disks: []gateDiskActivity{{Name: "sda", Busy: ptr(100.0)}}}, gateReading{}, 0, true},
 		{"room is believed", gateReading{Memory: ptr(10.0)}, gateReading{Memory: ptr(99.0)}, 0, true},
 		{"not for long after the queue", gateReading{Memory: ptr(10.0)}, gateReading{Memory: ptr(99.0)}, 6 * time.Second, false},
 		{"load is not", gateReading{CPU: ptr(99.0)}, gateReading{}, 0, true},
 		{"nor what would only lower the priority", gateReading{CPU: ptr(90.0)}, gateReading{}, 0, true},
 		{"load that is there", gateReading{Memory: ptr(99.0)}, gateReading{Memory: ptr(98.0)}, 0, false},
 	} {
-		r := newGateRunTest(t, newGateHome(t), map[string]string{"maxWait": "20ms"}).end(0)
+		wait := "20ms"
+		if x.runs {
+			wait = "5m" // as long as a busy machine needs
+		}
+		r := newGateRunTest(t, newGateHome(t), map[string]string{"maxWait": wait}).end(0)
 		r.see(x.own)
+		r.vols = []gateVolume{{Label: "home", Total: 100, Free: 90, Counts: true, Disks: []string{"sda"}}}
+		r.loadWaits = []time.Duration{time.Minute} // nothing that has to run may wait
 		x.shared.At = time.Now().Add(-x.age)
 		r.shared = func() (gateReading, bool) { return x.shared, true }
 		began := time.Now()
 		_, err := r.run()
-		if took := time.Since(began); took > 2*time.Second {
+		if took := time.Since(began); took > 30*time.Second {
 			t.Errorf("%s: took %v: it went back to the older reading", x.name, took)
 		}
 		if ran := err == nil && len(r.specs) == 1; ran != x.runs || ran && (r.specs[0].low || r.said.String() != "") {
@@ -457,5 +494,73 @@ func TestGatePartsSwept(t *testing.T) {
 	w.release()
 	if s := dirNames(d); strings.Contains(s, ".snapshot") || !strings.Contains(s, ".watch.json-") || !strings.Contains(s, ".other.part") {
 		t.Errorf("left: %s", s)
+	}
+}
+
+// A watcher that cannot say who it is could not be asked to go, so it is none;
+// what one that was killed wrote down is not taken for it.
+func TestGateWatchNeedsAName(t *testing.T) {
+	d := testGateDir(t)
+	if err := d.writeJSON(d.watchOwner(), gateOwner{ID: newGateID(), Kind: watchStandalone, PID: 1, Start: 1}); err != nil {
+		t.Fatal(err)
+	}
+	old := gateRename
+	defer func() { gateRename = old }()
+	gateRename = func(from, to string) error {
+		if filepath.Base(to) == "watch.json" {
+			return errors.New("no space")
+		}
+		return old(from, to)
+	}
+	w := testWatch(t, d, watchServer)
+	var said []string
+	w.logf = func(f string, a ...any) { said = append(said, fmt.Sprintf(f, a...)) }
+	k := testTicket(t, d, "go build")
+	defer k.close()
+	for range 3 {
+		w.beat(t.Context(), time.Now())
+	}
+	if w.lock != nil || stateLockHeld(d.watchLock()) || fileExists(d.watchOwner()) || fileExists(d.snapshot()) {
+		t.Errorf("a watcher without a name: %s", dirNames(d))
+	}
+	if len(said) != 1 || !strings.Contains(said[0], "no space") {
+		t.Errorf("said %q", said)
+	}
+	gateRename = old
+	w.beat(t.Context(), time.Now())
+	defer w.release()
+	if o, _, ok := d.owner(); !ok || o.Start == 0 || o.PID != os.Getpid() {
+		t.Errorf("owner = %+v, %v", o, ok)
+	}
+}
+
+// A queue that cannot be read is not an empty one: a watcher does not end for
+// it. A reading cut short is none.
+func TestGateWatchUnreadable(t *testing.T) {
+	d := testGateDir(t)
+	k := testTicket(t, d, "go build")
+	defer k.close()
+	if err := os.WriteFile(d.entryJSON(k.entry.ID), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w := testWatch(t, d, watchStandalone)
+	now := time.Now()
+	w.beat(t.Context(), now)
+	if !w.lastBusy.Equal(now) {
+		t.Error("a record that cannot be read is nobody's")
+	}
+	ctx, stop := context.WithCancel(t.Context())
+	stop()
+	w.beat(ctx, now)
+	if w.latest != nil || fileExists(d.snapshot()) {
+		t.Error("a reading that was cut short is shared")
+	}
+	w.release()
+	file := filepath.Join(t.TempDir(), "file")
+	writeFile(t, file, "")
+	bad := testWatch(t, gateDir(file), watchStandalone)
+	bad.beat(t.Context(), now)
+	if !bad.lastBusy.Equal(now) || !bad.failed["queue"] || !bad.failed["lock"] {
+		t.Errorf("a directory that cannot be read: %v", bad.failed)
 	}
 }

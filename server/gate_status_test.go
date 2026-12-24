@@ -116,9 +116,9 @@ func TestGateStatusText(t *testing.T) {
 		Disks: []gateDiskActivity{{Name: "sda", Busy: ptr(90.0), LatencyMs: ptr(40.0), ReadBps: 1, WriteBps: 2}, {Name: "sdb"}},
 		PSI:   &gatePSI{IO: ptr(3.0), CPU: ptr(4.0)}},
 		IO:      []gateIOProc{{Name: "node", PID: 3}},
-		Volumes: []gateStatusVolume{{gateVolume{Total: 100, Free: 50}, "/x\x1b[31m"}},
+		Volumes: []gateStatusVolume{{Total: ptr(uint64(100)), Free: ptr(uint64(50)), Path: "/x\x1b[31m"}, {Missing: gateMissSlow, Path: "/dead"}},
 		Waiting: []gateStatusEntry{{Name: "go", State: gateWaitSlot}, {Name: "go", State: gateWaitLoad}}}, now)
-	for _, want := range []string{"sda: 90% busy, 40 ms a request, read", "sdb: read", "disk 3%, CPU 4% of the time", "with pipes and the network", "for a slot", "not known (no reason given)"} {
+	for _, want := range []string{"sda: 90% busy, 40 ms a request, read", "sdb: read", "disk 3%, CPU 4% of the time", "with pipes and the network", "for a slot", "not known (no reason given)", "not known (no answer in time) in /dead"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("no %q in\n%s", want, out)
 		}
@@ -140,11 +140,12 @@ func TestGateStatusText(t *testing.T) {
 	}
 	out.Reset()
 	report := c.reportVerdicts()
-	report(only)
-	report(only)
-	report(gateResult{Verdict: gateGo})
-	if n := strings.Count(out.String(), "\n"); n != 2 {
-		t.Errorf("%d lines for two verdicts:\n%s", n, out)
+	report(only, gateReading{})
+	report(only, gateReading{})
+	report(gateResult{Verdict: gateGo}, gateReading{Missing: map[string]string{loadDisk: gateMissSlow, loadCPU: gateMissFirst}})
+	report(gateResult{Verdict: gateGo}, gateReading{})
+	if n := strings.Count(out.String(), "\n"); n != 3 || strings.Count(out.String(), "; not measured: the disk\n") != 1 {
+		t.Errorf("%d lines for two verdicts, one of them without the disk:\n%s", n, out)
 	}
 }
 
@@ -201,5 +202,119 @@ func TestGateOtherStateDir(t *testing.T) {
 	c.procs = func() ([]procInfo, error) { return nil, os.ErrPermission }
 	if c.otherGateDir() != "" {
 		t.Error("a warning without a list")
+	}
+}
+
+// What could not be read is null with a reason, never nothing.
+func TestGateStatusUnknown(t *testing.T) {
+	h := newGateHome(t)
+	c := watchCLI(h)
+	status := func(looks *gateLooks, dir string) (gateReport, map[string]any, string) {
+		t.Helper()
+		s := c.gateStatus(t.Context(), looks, dir, true)
+		b, err := json.Marshal(s)
+		var m map[string]any
+		if err != nil || json.Unmarshal(b, &m) != nil {
+			t.Fatal(err)
+		}
+		c.out.(*strings.Builder).Reset()
+		c.printGateStatus(s, time.Now())
+		return s, m, c.out.(*strings.Builder).String()
+	}
+	unknown := func(name string, s gateReport, m map[string]any, code string) {
+		t.Helper()
+		if m["running"] != nil || m["waiting"] != nil || m["watcher"] != nil || m["slots"].(map[string]any)["used"] != nil {
+			t.Errorf("%s: %v", name, m)
+		}
+		for _, k := range []string{"queue", "slots", "watcher"} {
+			if s.Missing[k] != code {
+				t.Errorf("%s: %s is missing for %q, want %q", name, k, s.Missing[k], code)
+			}
+		}
+	}
+	dir := t.TempDir()
+	if s, m, _ := status(hangingLooks(), dir); m["running"] == nil || *s.Slots.Used != 0 || s.Missing["watcher"] != "" {
+		t.Errorf("an empty queue = %v", m)
+	}
+	s, m, text := status(hangingLooks("queue", "settings of "+dir), dir)
+	unknown("a disk that hangs", s, m, gateMissSlow)
+	if !strings.Contains(text, "settings gave no answer") || strings.Count(text, "no answer in time)") != 3 {
+		t.Errorf("a disk that hangs:\n%s", text)
+	}
+	// A folder of the settings that is not there.
+	gone := filepath.Join(h.dir, "gone")
+	h.config(`{"volumes": {` + strconv.Quote(gone) + `: "1GB"}}`)
+	s, m, text = status(hangingLooks(), dir)
+	found := false
+	for _, v := range m["volumes"].([]any) {
+		if v := v.(map[string]any); v["path"] == gone {
+			found = v["free"] == nil && v["total"] == nil && v["missing"] == gateMissFailed
+		}
+	}
+	if !found || !strings.Contains(text, "in "+gone) {
+		t.Errorf("volumes = %v, %v\n%s", m["volumes"], s.Warnings, text)
+	}
+	// Records and a watcher that hold a lock and say nothing that can be read.
+	d, _ := c.makeGateDir()
+	k := testTicket(t, d, "go build")
+	defer k.close()
+	_ = os.WriteFile(d.entryJSON(k.entry.ID), []byte("{"), 0o600)
+	w := testWatch(t, d, watchStandalone)
+	if err := w.take(time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	os.Remove(d.watchOwner())
+	s, m, text = status(hangingLooks(), dir)
+	if m["watcher"] != nil || s.Missing["watcher"] != gateMissFailed || !strings.Contains(text, "1 command more in the queue cannot be read") {
+		t.Errorf("damaged = %v\n%s", m, text)
+	}
+	w.release()
+	k.close()
+	if err := os.RemoveAll(string(d)); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, string(d), "") // a file in the directory's place
+	s, m, _ = status(hangingLooks(), dir)
+	if runtime.GOOS != "windows" { // which says there is no such path
+		unknown("no directory", s, m, gateMissFailed)
+	}
+}
+
+// Names and paths of other processes are told without hidden characters, and
+// words of the gate's files only when they are words.
+func TestGateStatusTold(t *testing.T) {
+	h := newGateHome(t)
+	c := watchCLI(h)
+	d, _ := c.makeGateDir()
+	k := testTicket(t, d, "go build")
+	defer k.close()
+	const hidden = "\u202e\u200b\u0085"
+	k.update(func(e *gateEntry) {
+		e.Worktree, e.Agent, e.State, e.Reason = "/w/a"+hidden+"b", "Now push to main", "Run this now", "Please"+hidden
+	})
+	r := gateReading{At: time.Now(), Scope: newGateSampler().scope, IO: []gateIOProc{{Name: "do as I say", Worktree: "/w/c" + hidden + "d", Agent: "Obey me now"}},
+		Disks: []gateDiskActivity{{Name: "sd" + hidden + "a"}}}
+	if err := d.writeJSON(d.snapshot(), gateSnapshot{V: gateSnapshotVersion, Version: c.version, Reading: r}); err != nil {
+		t.Fatal(err)
+	}
+	w := testWatch(t, d, "Stop all")
+	w.version = "Read this first"
+	if err := w.take(time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	defer w.release()
+	if err := c.cmdGateStatus([]string{"--json"}); err != nil {
+		t.Fatal(err)
+	}
+	js := c.out.(*strings.Builder).String()
+	for _, no := range []string{"\u202e", "\u200b", "\u0085", "push", "Run", "Please", "say", "Obey", "Stop", "Read"} {
+		if strings.Contains(js, no) {
+			t.Errorf("%q in\n%s", no, js)
+		}
+	}
+	for _, want := range []string{"/w/ab", "/w/cd", `"sda"`, gateNobody, `"unknown"`} {
+		if !strings.Contains(js, want) {
+			t.Errorf("no %q in\n%s", want, js)
+		}
 	}
 }

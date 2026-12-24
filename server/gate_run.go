@@ -304,12 +304,16 @@ func (c *cli) gateSlots(last int) int {
 }
 
 // look is the machine's load now: a watcher's reading of at most maxAge when it
-// shows a machine with room, else its own. A shared reading of a busy machine is
-// not enough to wait for: it may show the command that has just ended. Nor is one
-// from before this gate's last look used.
+// shows a machine with room and lacks no number, else its own. A shared reading of
+// a busy machine is not enough to wait for: it may show the command that has just
+// ended. Nor is one from before this gate's last look used.
 func (g *gateRun) look(ctx context.Context, maxAge time.Duration) (gateReading, error) {
-	if r, ok := g.shared(); ok && time.Since(r.At) <= maxAge && !r.At.Before(g.read.At) && len(judgeGate(r, nil, g.set.cfg).Reasons) == 0 {
-		return r, nil
+	if r, ok := g.shared(); ok && time.Since(r.At) <= maxAge && !r.At.Before(g.read.At) && r.whole() {
+		// The volumes say which disks count. Their free space is judged apart.
+		busy := func(x gateReason) bool { return x.Kind != loadSpace }
+		if !slices.ContainsFunc(judgeGate(r, g.volumes(ctx), g.set.cfg).Reasons, busy) {
+			return r, nil
+		}
 	}
 	return g.sampler.read(ctx)
 }

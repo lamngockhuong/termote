@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -107,7 +108,7 @@ func (c *cli) runGate(argv []string, flags map[string]string, label string) erro
 		return err
 	}
 	c.gateNotes(set)
-	if line := c.gateDir().takeNotice(gateWorktree(dir), time.Now()); line != "" {
+	if line := c.gateDir().takeNotice(context.Background(), gateWorktree(dir), time.Now()); line != "" {
 		c.gatef("%s.", line)
 	}
 	code, err := c.newGateRun(set, path, argv, label, dir).run()

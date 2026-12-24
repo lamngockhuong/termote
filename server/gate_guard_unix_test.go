@@ -746,3 +746,53 @@ func TestGateGuardUnheard(t *testing.T) {
 		t.Errorf("held process %d is left", pid)
 	}
 }
+
+// A process that cannot be looked up is not ended, and one that does not end is
+// said.
+func TestGateEndProcessUnknown(t *testing.T) {
+	defer func() { gateProcNow = lookProc }()
+	const nobody = 1 << 30
+	gateProcNow = func(int) (gateProc, bool) { return gateProc{}, false }
+	if err := endGateProcess(nobody, 7, time.Second); !errors.Is(err, errGateUncertain) {
+		t.Errorf("not looked up = %v", err)
+	}
+	gateProcNow = func(pid int) (gateProc, bool) { return gateProc{pid: pid, start: 7, state: 'R'}, true }
+	if err := endGateProcess(nobody, 7, time.Millisecond); err == nil || errors.Is(err, errGateUncertain) {
+		t.Errorf("one that stays = %v", err)
+	}
+	// So a watcher is not said to have stopped.
+	shortAskWait(t, time.Millisecond)
+	h := newGateHome(t)
+	c := watchCLI(h)
+	d, _ := c.makeGateDir()
+	w := testWatch(t, d, watchStandalone)
+	if err := w.take(time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	defer w.release()
+	o, _, _ := d.owner()
+	o.PID, o.Start = nobody, 7
+	looks := 0
+	gateProcNow = func(pid int) (gateProc, bool) { looks++; return gateProc{pid: pid, start: 7}, looks == 1 }
+	if err := c.endGateWatch(d, o); err == nil || !strings.Contains(err.Error(), "could not be ended") {
+		t.Errorf("watcher = %v", err)
+	}
+	// Nor one that gave no reading.
+	old := gateFirstWait
+	gateFirstWait = 50 * time.Millisecond
+	defer func() { gateFirstWait = old }()
+	w.release()
+	t.Setenv(helperEnv, "sleep")
+	gateProcNow = func(int) (gateProc, bool) { return gateProc{}, false }
+	err := c.detachGateWatch(d, time.Second, 0, false)
+	gateProcNow = lookProc
+	if err == nil || !strings.Contains(err.Error(), "could not be stopped") {
+		t.Fatalf("detach = %v", err)
+	}
+	for _, p := range gateProcs() {
+		if p.ppid == os.Getpid() && strings.Contains(err.Error(), "PID "+strconv.Itoa(p.pid)+")") {
+			testKill(p.pid)
+			gateGone(t, []int{p.pid})
+		}
+	}
+}

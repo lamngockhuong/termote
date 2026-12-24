@@ -80,19 +80,33 @@ func tryStateLock(path string) (*os.File, error) {
 	return f, nil
 }
 
-// stateLockHeld reports whether a process holds path's lock. It writes
-// nothing, so it also works where the state dir is read-only, and two probes
-// never meet: each asks for a shared lock.
+// stateLockHeld reports whether a process holds path's lock; one that cannot
+// be looked at counts as free.
 func stateLockHeld(path string) bool {
+	held, err := probeStateLock(path)
+	return err == nil && held
+}
+
+// probeStateLock is stateLockHeld for a caller that has to tell a free lock, or
+// none, from one that could not be looked at. It writes nothing, so it also
+// works where the state dir is read-only, and two probes never meet: each asks
+// for a shared lock.
+func probeStateLock(path string) (held bool, err error) {
 	fi, err := os.Lstat(path)
-	if err != nil || !fi.Mode().IsRegular() {
-		return false
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if !fi.Mode().IsRegular() {
+		return false, errors.New("the lock is not a regular file")
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return false
+		return false, err
 	}
 	defer f.Close()
 	free, err := trySharedLock(f)
-	return err == nil && !free
+	return err == nil && !free, err
 }

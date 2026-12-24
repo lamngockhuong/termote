@@ -25,10 +25,11 @@ func TestGateNotifier(t *testing.T) {
 		return fail
 	}
 	now := time.Now()
+	measured := true
 	see := func(v gateVerdict, after time.Duration) []string {
 		sent = nil
 		now = now.Add(after)
-		n.update(gateResult{v, []gateReason{{Kind: loadCPU, Level: gateThrottle, Value: 90}, {Kind: loadMemory, Level: v, Value: 97}}}, now)
+		n.update(gateResult{v, []gateReason{{Kind: loadCPU, Level: gateThrottle, Value: 90}, {Kind: loadMemory, Level: v, Value: 97}}}, func(x gateReason) bool { return measured && x.Kind == loadMemory }, now)
 		n.sent.Wait()
 		return sent
 	}
@@ -51,6 +52,9 @@ func TestGateNotifier(t *testing.T) {
 	}
 	expect(see(gateHold, time.Hour))
 	expect(see(gateUnknown, time.Second))
+	measured = false
+	expect(see(gateGo, time.Second)) // the memory was not read: not known to be over
+	measured = true
 	expect(see(gateThrottle, time.Second), "room again")
 	expect(see(gateGo, time.Second))
 	expect(see(gateClean, 5*time.Minute))
@@ -59,6 +63,12 @@ func TestGateNotifier(t *testing.T) {
 	expect(see(gateHold, 4*time.Minute))
 	expect(see(gateHold, time.Second)) // too soon after the last trouble
 	expect(see(gateGo, time.Second))   // and its end is not news either
+	expect(see(gateHold, time.Minute))
+	expect(see(gateHold, time.Second), "overloaded")
+	measured = false
+	expect(see(gateGo, 5*time.Minute)) // out of sight for good
+	measured = true
+	expect(see(gateGo, time.Second))
 	fail = errors.New("no bus")
 	expect(see(gateHold, time.Minute))
 	expect(see(gateHold, time.Second), "overloaded")
@@ -135,6 +145,9 @@ func TestGateRunNotifyCommands(t *testing.T) {
 	program("bad", "echo no service >&2; exit 1")
 	if err := runNotifyCommands(t.Context(), []gateNotifyCommand{{name: filepath.Join(dir, "bad")}}); err == nil || !strings.Contains(err.Error(), "no service") {
 		t.Errorf("failed = %v", err)
+	}
+	if err := runNotifyCommands(t.Context(), []gateNotifyCommand{{name: filepath.Join(dir, "gone")}}); err == nil || !strings.Contains(err.Error(), "gone") {
+		t.Errorf("a program that is not there = %v", err)
 	}
 	if runNotifyCommands(t.Context(), nil) == nil {
 		t.Error("nothing to run, and no error")

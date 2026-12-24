@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"path/filepath"
 	"time"
 	"unsafe"
@@ -21,11 +22,15 @@ func readGateIO() (gateIOTable, error) {
 			return
 		}
 		defer windows.CloseHandle(h)
+		start, _ := gateStartOfHandle(h)
 		var c windows.IO_COUNTERS
 		if ok, _, _ := procGetProcessIoCounters.Call(uintptr(h), uintptr(unsafe.Pointer(&c))); ok != 0 {
-			t.Procs[pid] = ioCounts{Read: c.ReadTransferCount, Write: c.WriteTransferCount}
+			t.Procs[pid] = ioCounts{Read: c.ReadTransferCount, Write: c.WriteTransferCount, Start: start}
 		}
 	})
+	if err == nil && len(t.Procs) == 0 {
+		err = errors.New("no process can be read")
+	}
 	return t, err
 }
 

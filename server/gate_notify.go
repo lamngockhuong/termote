@@ -30,6 +30,7 @@ type gateNotifier struct {
 
 	seen   gateVerdict // the last verdict
 	told   gateVerdict // what the user was told last, "" once it was over
+	why    gateReason  // and for what reason
 	last   time.Time
 	order  sync.Mutex
 	failed sync.Once
@@ -49,8 +50,10 @@ func (n *gateNotifier) close() {
 }
 
 // update tells the user when it matters: a trouble seen twice in a row, at most
-// one every gateNotifyAgain, and its end only when the trouble was told.
-func (n *gateNotifier) update(res gateResult, now time.Time) {
+// one every gateNotifyAgain, and its end only when the trouble was told. known
+// says whether the number a reason was about was measured this time: without it
+// the trouble is not over, only out of sight.
+func (n *gateNotifier) update(res gateResult, known func(gateReason) bool, now time.Time) {
 	twice := n.seen == res.Verdict
 	n.seen = res.Verdict
 	switch res.Verdict {
@@ -58,16 +61,20 @@ func (n *gateNotifier) update(res gateResult, now time.Time) {
 		if !twice || n.told == res.Verdict || !n.last.IsZero() && now.Sub(n.last) < gateNotifyAgain {
 			return
 		}
-		n.told, n.last = res.Verdict, now
+		n.told, n.why, n.last = res.Verdict, res.worst(), now
 		text := "The machine is overloaded: %s. Heavy commands wait."
 		if res.Verdict == gateClean {
 			text = "A disk is almost full: %s."
 		}
-		n.tell(fmt.Sprintf(text, gateReasonText(res.worst())))
+		n.tell(fmt.Sprintf(text, gateReasonText(n.why)))
 	case gateGo, gateThrottle:
-		if n.told != "" {
+		switch {
+		case n.told == "":
+		case known(n.why):
 			n.told = ""
 			n.tell("The machine has room again.")
+		case now.Sub(n.last) >= gateNotifyAgain:
+			n.told = "" // out of sight for good, as a disk taken away
 		}
 	}
 }
@@ -144,15 +151,23 @@ var gatePowerShell = sync.OnceValue(func() string {
 })
 
 func sendGateNotification(ctx context.Context, title, text string) error {
-	return runNotifyCommands(ctx, gateNotifyCommands(runtime.GOOS, gatePowerShell(), title, text))
+	// Under WSL it is looked for on a Windows drive.
+	powershell, _ := gateTry(ctx, machineLooks, "powershell", func() (string, error) { return gatePowerShell(), nil })
+	return runNotifyCommands(ctx, gateNotifyCommands(runtime.GOOS, powershell, title, text))
 }
 
 // runNotifyCommands runs them until one works.
 func runNotifyCommands(ctx context.Context, list []gateNotifyCommand) error {
 	last := errors.New("this system has no program for them")
 	for _, x := range list {
+		// PATH may name folders of a dead disk.
+		path, err := gateTry(ctx, machineLooks, "program "+x.name, func() (string, error) { return exec.LookPath(x.name) })
+		if err != nil {
+			last = fmt.Errorf("%s: %w", baseName(x.name), err)
+			continue
+		}
 		ctx, stop := context.WithTimeout(ctx, gateNotifyWait)
-		cmd := exec.CommandContext(ctx, x.name, x.args...)
+		cmd := exec.CommandContext(ctx, path, x.args...)
 		cmd.SysProcAttr = setupSysProcAttr()
 		if runtime.GOOS != "windows" {
 			cmd.Dir = "/" // a Windows program cannot start in every Linux folder
@@ -160,7 +175,7 @@ func runNotifyCommands(ctx context.Context, list []gateNotifyCommand) error {
 		cmd.WaitDelay = time.Second
 		var said bytes.Buffer
 		cmd.Stderr = &said
-		err := cmd.Run()
+		err = cmd.Run()
 		stop()
 		if err == nil {
 			return nil

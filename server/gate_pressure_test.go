@@ -310,3 +310,24 @@ func TestGateIoreg(t *testing.T) {
 		t.Error("no disk was read as some")
 	}
 }
+
+// Whether a trouble is over is known only from the number that told of it.
+func TestGateReadingHas(t *testing.T) {
+	r := gateReading{CPU: ptr(1.0), Disks: []gateDiskActivity{{Name: "sda", Busy: ptr(1.0)}}, PSI: &gatePSI{IO: ptr(1.0)}}
+	vols := volumeLooks{there: []gateVolume{{Label: "home"}, {Label: "extra"}}, missed: []missedVolume{{gateVolume{Label: "extra"}, gateMissSlow}}}
+	for x, want := range map[gateReason]bool{{Kind: loadCPU}: true, {Kind: loadMemory}: false, {Kind: loadDisk, Subject: "sda"}: true, {Kind: loadLatency, Subject: "sda"}: false,
+		{Kind: loadDisk, Subject: "sdb"}: false, {Kind: loadPSIIO}: true, {Kind: loadPSIMemory}: false,
+		{Kind: loadSpace, Subject: "home"}: true, {Kind: loadSpace, Subject: "extra"}: false, {Kind: loadSpace, Subject: "temp"}: false} {
+		if got := r.has(x, vols); got != want {
+			t.Errorf("%+v = %v", x, got)
+		}
+	}
+	if (gateReading{}).has(gateReason{Kind: loadPSICPU}, vols) {
+		t.Error("a number out of nothing")
+	}
+	none := func(string) (measuredVolume, error) { return measuredVolume{}, os.ErrNotExist }
+	got := askVolumes(t.Context(), machineLooks, none, gatePlaces("/w", "", "", nil))
+	if len(got.there) != 0 || len(got.missed) != 1 || got.missed[0].Label != "workdir" || got.missed[0].why != gateMissFailed {
+		t.Errorf("without a Windows drive = %+v", got)
+	}
+}

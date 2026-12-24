@@ -8,6 +8,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -24,6 +25,9 @@ var (
 	gateAskWait   = 10 * time.Second
 	gateFirstWait = 30 * time.Second
 )
+
+// errGateUncertain means nobody knows any more whose PID it is.
+var errGateUncertain = errors.New("it is not certain which process has that PID")
 
 // cmdGateWatch runs, starts or stops the watcher of this user.
 func (c *cli) cmdGateWatch(args []string) error {
@@ -78,19 +82,30 @@ func (c *cli) cmdGateWatch(args []string) error {
 	ctx, done := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer done()
 	c.infof("Watching this machine every %s (PID %d)", formatGateValue(*every), os.Getpid())
-	if err := w.run(ctx); !errors.Is(err, context.Canceled) {
+	if err := w.runOrLeave(ctx); !errors.Is(err, context.Canceled) {
 		c.infof("The watcher ended: %v", err)
 	}
 	return nil
 }
 
-// reportVerdicts prints each change of the verdict.
-func (c *cli) reportVerdicts() func(gateResult) {
-	last := gateVerdict("")
-	return func(r gateResult) {
-		if r.Verdict != last {
-			last = r.Verdict
-			fmt.Fprintf(c.out, "%s  %s\n", time.Now().Format(time.TimeOnly), gateVerdictLine(r))
+// reportVerdicts prints each change of the verdict, or of what it is made
+// without.
+func (c *cli) reportVerdicts() func(gateResult, gateReading) {
+	last := ""
+	return func(res gateResult, r gateReading) {
+		var without []string
+		for _, x := range []struct{ kind, name string }{{loadCPU, "the CPU"}, {loadMemory, "memory"}, {loadDisk, "the disk"}} {
+			if code := r.Missing[x.kind]; code == gateMissFailed || code == gateMissSlow {
+				without = append(without, x.name)
+			}
+		}
+		line := gateVerdictLine(res)
+		if len(without) > 0 {
+			line += "; not measured: " + strings.Join(without, ", ")
+		}
+		if now := string(res.Verdict) + strings.Join(without, ","); now != last {
+			last = now
+			fmt.Fprintf(c.out, "%s  %s\n", time.Now().Format(time.TimeOnly), line)
 		}
 	}
 }
@@ -112,7 +127,7 @@ func (c *cli) takeGateWatch(w *gateWatch) (*gateOwner, error) {
 			return nil, nil
 		}
 		if !errors.Is(err, errStateLockTimeout) {
-			return nil, fmt.Errorf("cannot lock %s: %w", w.dir, err)
+			return nil, fmt.Errorf("cannot use %s: %w", w.dir, err)
 		}
 		if o, _, ok := w.dir.owner(); ok {
 			if o.Kind == watchStandalone && o.Version == w.version {
@@ -133,8 +148,9 @@ func (c *cli) takeGateWatch(w *gateWatch) (*gateOwner, error) {
 // belongs to the process that wrote it down; the server never is.
 func (c *cli) endGateWatch(d gateDir, o gateOwner) error {
 	gone := func() bool {
-		now, held, ok := d.owner()
-		return !held || ok && now.ID != o.ID
+		held, err := probeStateLock(d.watchLock())
+		now, _, ok := d.owner()
+		return err == nil && !held || ok && now.ID != o.ID
 	}
 	defer os.Remove(d.watchAsk())
 	asked := time.Time{}
@@ -143,11 +159,13 @@ func (c *cli) endGateWatch(d gateDir, o gateOwner) error {
 			if o.Kind != watchStandalone {
 				return errors.New("the Termote server did not hand over the watching; try again")
 			}
-			start, ok := procStartTime(o.PID)
-			if !ok || start != o.Start || o.PID == c.pid {
+			if start, _ := gateStartOf(o.PID); start == 0 || start != o.Start || o.PID == c.pid {
 				return fmt.Errorf("the watcher (PID %d) does not answer, and that PID is no longer certain to be its own; nothing was stopped", o.PID)
 			}
-			return c.terminate(o.PID, 5*time.Second)
+			if err := endGateProcess(o.PID, o.Start, 5*time.Second); err != nil {
+				return fmt.Errorf("the watcher (PID %d) does not answer and could not be ended: %w", o.PID, err)
+			}
+			return nil
 		}
 		// Again now and then: somebody else may have asked for another one.
 		if time.Since(asked) >= time.Second {
@@ -162,7 +180,7 @@ func (c *cli) endGateWatch(d gateDir, o gateOwner) error {
 	}
 	// Windows deletes no program that still runs.
 	for deadline := time.Now().Add(gateWatchStop); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
-		if start, ok := procStartTime(o.PID); !ok || start != o.Start {
+		if start, known := gateStartOf(o.PID); known && start != o.Start {
 			break
 		}
 	}
@@ -173,8 +191,11 @@ func (c *cli) endGateWatch(d gateDir, o gateOwner) error {
 // the server: it is only named.
 func (c *cli) stopGateWatch() error {
 	d := c.gateDir()
-	o, held, ok := d.owner()
+	held, err := probeStateLock(d.watchLock())
+	o, _, ok := d.owner()
 	switch {
+	case err != nil:
+		return fmt.Errorf("cannot tell whether a watcher runs: %w", err)
 	case !held:
 		c.infof("No watcher runs")
 		return nil
@@ -210,6 +231,7 @@ func (c *cli) detachGateWatch(d gateDir, every, idle time.Duration, notify bool)
 	if err != nil {
 		return err
 	}
+	start, _ := gateStartOf(pid)
 	for deadline := began.Add(gateFirstWait); ; time.Sleep(20 * time.Millisecond) {
 		var s gateSnapshot
 		if o, ok := running(); ok && o.PID == pid && readGateJSON(d.snapshot(), &s) && !s.Reading.At.Before(began) {
@@ -226,18 +248,20 @@ func (c *cli) detachGateWatch(d gateDir, every, idle time.Duration, notify bool)
 		default:
 		}
 		if time.Now().After(deadline) {
-			_ = c.terminate(pid, 5*time.Second)
+			if err := endGateProcess(pid, start, 5*time.Second); err != nil {
+				return fmt.Errorf("the watcher (PID %d) gave no reading and could not be stopped: %w", pid, err)
+			}
 			return errors.New("the watcher gave no reading; it was stopped")
 		}
 	}
 }
 
 // removeGate stops the standalone watcher (on Windows its program could not be
-// deleted while it runs) and removes the gate directory; one that commands
-// still use is kept. It returns what could not be removed yet.
+// deleted while it runs) and removes the gate directory; one that is still in
+// use, or may be, is kept. It returns what could not be removed yet.
 func (c *cli) removeGate() []string {
 	d := c.gateDir()
-	if _, err := os.Lstat(string(d)); err != nil {
+	if _, err := os.Lstat(string(d)); errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
 	if o, _, ok := d.owner(); ok && o.Kind == watchStandalone {
@@ -247,8 +271,17 @@ func (c *cli) removeGate() []string {
 			c.infof("Stopped the gate's watcher (PID %d)", o.PID)
 		}
 	}
-	if n := len(d.entries(time.Now())); n > 0 {
+	list, unread, err := d.list(time.Now())
+	held, lockErr := probeStateLock(d.watchLock())
+	switch n := len(list) + unread; {
+	case err != nil || lockErr != nil:
+		c.warnf("Kept %s: cannot tell whether termote gate still uses it: %v", d, errors.Join(err, lockErr))
+		return nil
+	case n > 0:
 		c.warnf("Kept %s: %s still running or waiting in termote gate", d, plural(n, "command"))
+		return nil
+	case held:
+		c.warnf("Kept %s: a watcher of termote gate still uses it", d)
 		return nil
 	}
 	if err := os.RemoveAll(string(d)); err != nil {

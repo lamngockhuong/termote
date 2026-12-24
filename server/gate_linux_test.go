@@ -88,9 +88,16 @@ func TestGateLinuxStat(t *testing.T) {
 // fakeProcIO makes procRoot a folder of the test's and returns a function that
 // writes one process there.
 func fakeProcIO(t *testing.T) func(pid, comm string, read, written int) string {
-	old := procRoot
+	oldRoot, oldProcs, oldNow := procRoot, gateProcs, gateProcNow
 	procRoot = t.TempDir()
-	t.Cleanup(func() { procRoot = old })
+	gateProcs = func() (out []gateProc) {
+		for _, pid := range procAllPIDs() {
+			out = append(out, gateProc{pid: pid, ppid: 1, state: 'R', start: 5})
+		}
+		return out
+	}
+	gateProcNow = func(pid int) (gateProc, bool) { return gateProc{pid: pid, start: 5}, true }
+	t.Cleanup(func() { procRoot, gateProcs, gateProcNow = oldRoot, oldProcs, oldNow })
 	return func(pid, comm string, read, written int) string {
 		dir := filepath.Join(procRoot, pid)
 		if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -126,13 +133,13 @@ func TestGateLinuxTopWriter(t *testing.T) {
 		x.At = before.At.Add(time.Second)
 		return x
 	}
-	if topWriter(before, later()) != "" {
+	if topWriter(t.Context(), before, later()) != "" {
 		t.Error("an idle machine has a top writer")
 	}
 	put("1", "init", 99999, 150)
 	put("2", "backup", 0, 900)
 	put("4", "new", 0, 99999)
-	if got := topWriter(before, later()); got != "backup" {
+	if got := topWriter(t.Context(), before, later()); got != "backup" {
 		t.Errorf("top writer = %q", got)
 	}
 	ctx, stop := context.WithCancel(context.Background())
@@ -264,7 +271,7 @@ func TestGateLinuxAgentAt(t *testing.T) {
 	if a, b := gateProgramOf(13), gateProgramOf(14); a != "claude" || b != "vim" {
 		t.Errorf("programs = %q, %q", a, b)
 	}
-	if !gateAnyAgent() {
+	if some, err := gateAnyAgent(); !some || err != nil {
 		t.Error("no agent found")
 	}
 }

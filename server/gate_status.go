@@ -3,7 +3,9 @@ package main
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -24,23 +26,31 @@ type gateReport struct {
 	// and the network.
 	IOCounts string `json:"ioCounts"`
 	// IO is the reading's, always there: null when it is missing.
-	IO       []gateIOProc       `json:"io"`
-	Volumes  []gateStatusVolume `json:"volumes"`
-	Slots    gateStatusSlots    `json:"slots"`
+	IO      []gateIOProc       `json:"io"`
+	Volumes []gateStatusVolume `json:"volumes"`
+	Slots   gateStatusSlots    `json:"slots"`
+	// Running and Waiting are null, and so is Watcher, when they could not be
+	// read: then missing holds "queue" or "watcher".
 	Running  []gateStatusEntry  `json:"running"`
 	Waiting  []gateStatusEntry  `json:"waiting"`
 	Watcher  *gateStatusWatcher `json:"watcher"`
 	Warnings []string           `json:"warnings"`
 }
 
+// gateStatusVolume is a filesystem. Total and Free are null when it could not
+// be measured, and Missing says why.
 type gateStatusVolume struct {
 	gateVolume
-	Path string `json:"path"`
+	Total   *uint64 `json:"total"`
+	Free    *uint64 `json:"free"`
+	Missing string  `json:"missing,omitempty"`
+	Path    string  `json:"path"`
 }
 
+// gateStatusSlots: Used is null when it could not be read ("slots" in missing).
 type gateStatusSlots struct {
-	Limit int `json:"limit"`
-	Used  int `json:"used"`
+	Limit int  `json:"limit"`
+	Used  *int `json:"used"`
 }
 
 // gateStatusEntry is one command. Name is Termote's own word for it. Label is
@@ -75,11 +85,13 @@ func (c *cli) cmdGateStatus(args []string) error {
 	if len(pos) > 0 {
 		return usageError("%s", gateUsage)
 	}
-	dir, err := os.Getwd()
+	ctx := context.Background()
+	// The folder may be on a disk that gives no answer.
+	dir, err := gateTry(ctx, machineLooks, "this directory", os.Getwd)
 	if err != nil {
-		return err
+		return fmt.Errorf("cannot read this directory: %w", err)
 	}
-	s := c.gateStatus(dir, *fresh)
+	s := c.gateStatus(ctx, machineLooks, dir, *fresh)
 	if *asJSON {
 		return c.printGateJSON(s)
 	}
@@ -87,33 +99,132 @@ func (c *cli) cmdGateStatus(args []string) error {
 	return nil
 }
 
-func (c *cli) gateStatus(dir string, fresh bool) gateReport {
-	set, _ := c.resolveGate(dir, nil) // only a flag can be wrong
+func (c *cli) gateStatus(ctx context.Context, looks *gateLooks, dir string, fresh bool) gateReport {
 	d, now := c.gateDir(), time.Now()
 	sampler := newGateSampler().withIO()
-	s := gateReport{Version: c.version, Measured: "watcher", IOCounts: "all", Reasons: []gateReason{}, Volumes: []gateStatusVolume{},
-		Running: []gateStatusEntry{}, Waiting: []gateStatusEntry{}, Warnings: append([]string{}, set.warnings...)}
+	s := gateReport{Version: c.version, Measured: "watcher", IOCounts: "all", Reasons: []gateReason{}, Volumes: []gateStatusVolume{}, Warnings: []string{}}
 	if gateIODiskOnly {
 		s.IOCounts = "disk"
 	}
-	r, ok := d.shared(c.version, sampler.scope, now)
-	if !ok || fresh {
-		s.Measured = "now"
-		r, _ = sampler.read(context.Background())
+	warn := func(w string) { s.Warnings = append(s.Warnings, plainText(w)) }
+
+	settings := func(dir string) func() (gateResolved, error) {
+		return func() (gateResolved, error) { set, _ := c.resolveGate(dir, nil); return set, nil } // only a flag can be wrong
 	}
-	s.gateReading, s.IO = r, r.IO
-	if s.IO == nil && r.Missing["io"] == "" {
+	set, err := gateTry(ctx, looks, "settings of "+dir, settings(dir))
+	if err != nil {
+		set, _ = settings("")()
+		warn("this project's settings gave no answer in time: they are not used here")
+	}
+	for _, w := range set.warnings {
+		warn(w)
+	}
+
+	type kept struct {
+		gateReading
+		ok bool
+	}
+	r, _ := gateTry(ctx, looks, "shared reading", func() (kept, error) {
+		r, ok := d.shared(c.version, sampler.scope, now)
+		return kept{r, ok}, nil
+	})
+	if !r.ok || fresh {
+		s.Measured = "now"
+		r.gateReading, _ = sampler.read(ctx)
+	}
+	vols := lookAtVolumes(ctx, dir, c.home, os.TempDir(), set.cfg.Volumes)
+	for _, v := range vols.there {
+		s.Volumes = append(s.Volumes, gateStatusVolume{gateVolume: v, Total: &v.Total, Free: &v.Free, Path: plainText(v.Path)})
+	}
+	for _, v := range vols.missed {
+		s.Volumes = append(s.Volumes, gateStatusVolume{gateVolume: v.gateVolume, Missing: v.why, Path: plainText(v.Path)})
+	}
+	s.gateReading = r.told()
+	if s.IO = s.gateReading.IO; s.IO == nil && r.Missing["io"] == "" {
 		s.IO = []gateIOProc{}
 	}
-	vols := gateVolumes(context.Background(), dir, c.home, os.TempDir(), set.cfg.Volumes)
-	for _, v := range vols {
-		s.Volumes = append(s.Volumes, gateStatusVolume{v, v.Path})
+
+	q, err := gateTry(ctx, looks, "queue", func() (gateQueue, error) { return d.queue(now), nil })
+	if err != nil {
+		q = gateQueue{err: err, slotsErr: err, watcherErr: err}
 	}
-	entries := d.entries(now)
+	s.queue(q)
+	if o := s.Watcher; o != nil && o.Version != gateToldWord(c.version) {
+		warn(fmt.Sprintf("the watcher (PID %d) is of Termote %s, this is %s: its readings are not used", o.PID, o.Version, c.version))
+	}
+	if q.unread > 0 {
+		warn(fmt.Sprintf("%s more in the queue cannot be read", plural(q.unread, "command")))
+	}
+	res := judgeGate(r.gateReading, vols.there, set.cfg).forNext(len(s.Running) > 0)
+	s.Verdict, s.Reasons = res.Verdict, append(s.Reasons, res.Reasons...)
+	s.Slots.Limit = c.gateSlots(set.cfg.Slots)
+	if w, _ := gateTry(ctx, looks, "the server's state directory", func() (string, error) { return c.otherGateDir(), nil }); w != "" {
+		warn(w)
+	}
+	return s
+}
+
+// told is r fit to show to anybody: names and paths come from other processes,
+// which may have put hidden characters or a sentence into them.
+func (r gateReading) told() gateReading {
+	r.Missing, r.IO, r.Disks = maps.Clone(r.Missing), slices.Clone(r.IO), slices.Clone(r.Disks)
+	if r.Missing == nil {
+		r.Missing = map[string]string{}
+	}
+	for i := range r.IO {
+		p := &r.IO[i]
+		p.Name, p.Worktree, p.Agent = gateProgramName(p.Name), plainText(p.Worktree), gateToldWord(p.Agent)
+	}
+	for i := range r.Disks {
+		r.Disks[i].Name = plainText(r.Disks[i].Name)
+	}
+	return r
+}
+
+// gateQueue is what the gate directory says now. An error stands for what could
+// not be read, which is not the same as nothing.
+type gateQueue struct {
+	entries    []gateEntry
+	unread     int
+	err        error
+	used       int
+	slotsErr   error
+	owner      gateOwner
+	watched    bool
+	watcherErr error
+}
+
+func (d gateDir) queue(now time.Time) (q gateQueue) {
+	q.entries, q.unread, q.err = d.list(now)
 	// The longest waiting first, as the queue goes.
-	slices.SortStableFunc(entries, func(a, b gateEntry) int { return cmp.Or(a.Queued.Compare(b.Queued), a.Created.Compare(b.Created)) })
-	for _, e := range entries {
-		x := gateStatusEntry{Name: gateToldLabel(e.Name), Label: e.Label, State: e.State, Reason: e.Reason, Since: e.Created, Worktree: e.Worktree, Agent: e.Agent, PID: e.PID}
+	slices.SortStableFunc(q.entries, func(a, b gateEntry) int { return cmp.Or(a.Queued.Compare(b.Queued), a.Created.Compare(b.Created)) })
+	for n := range gateMaxSlots {
+		held, err := probeStateLock(d.slotLock(n))
+		if held {
+			q.used++
+		}
+		q.slotsErr = errors.Join(q.slotsErr, err)
+	}
+	held, err := probeStateLock(d.watchLock())
+	if held {
+		if q.owner, _, q.watched = d.owner(); !q.watched {
+			err = errors.New("the watcher has not said who it is")
+		}
+	}
+	q.watcherErr = err
+	return q
+}
+
+// queue fills in what q says.
+func (s *gateReport) queue(q gateQueue) {
+	if q.err != nil {
+		s.Missing["queue"] = gateMissCode(q.err)
+	} else {
+		s.Running, s.Waiting = []gateStatusEntry{}, []gateStatusEntry{}
+	}
+	for _, e := range q.entries {
+		x := gateStatusEntry{Name: gateToldLabel(e.Name), Label: e.Label, State: gateToldWord(e.State), Reason: gateToldWord(e.Reason),
+			Since: e.Created, Worktree: plainText(e.Worktree), Agent: gateToldWord(e.Agent), PID: e.PID}
 		if e.hasCommand() {
 			x.Since = e.Started
 			s.Running = append(s.Running, x)
@@ -121,24 +232,24 @@ func (c *cli) gateStatus(dir string, fresh bool) gateReport {
 			s.Waiting = append(s.Waiting, x)
 		}
 	}
-	res := judgeGate(r, vols, set.cfg).forNext(len(s.Running) > 0)
-	s.Verdict, s.Reasons = res.Verdict, append(s.Reasons, res.Reasons...)
-	s.Slots.Limit = c.gateSlots(set.cfg.Slots)
-	for n := range gateMaxSlots {
-		if stateLockHeld(d.slotLock(n)) {
-			s.Slots.Used++
-		}
+	if q.slotsErr != nil {
+		s.Missing["slots"] = gateMissCode(q.slotsErr)
+	} else {
+		s.Slots.Used = &q.used
 	}
-	if o, _, ok := d.owner(); ok {
-		s.Watcher = &gateStatusWatcher{o.Kind, o.Version, o.PID, o.Notify}
-		if o.Version != c.version {
-			s.Warnings = append(s.Warnings, fmt.Sprintf("the watcher (PID %d) is of Termote %s, this is %s: its readings are not used", o.PID, o.Version, c.version))
-		}
+	if q.watcherErr != nil {
+		s.Missing["watcher"] = gateMissCode(q.watcherErr)
+	} else if q.watched {
+		s.Watcher = &gateStatusWatcher{gateToldWord(q.owner.Kind), gateToldWord(q.owner.Version), q.owner.PID, q.owner.Notify}
 	}
-	if w := c.otherGateDir(); w != "" {
-		s.Warnings = append(s.Warnings, w)
+}
+
+// gateToldWord is a word of one of the gate's files, fit to show to anybody.
+func gateToldWord(s string) string {
+	if s == "" || gateToldName.MatchString(s) {
+		return s
 	}
-	return s
+	return "unknown"
 }
 
 // gateToldLabel is another command's label, fit to show to anybody.
@@ -215,7 +326,7 @@ func gateWaitText(state, reason string) string {
 
 // gateMissing says why a number is not there.
 func gateMissing(code string) string {
-	return "not known (" + cmp.Or(map[string]string{gateMissUnsupported: "this system does not give it", gateMissFailed: "it could not be read",
+	return "not known (" + cmp.Or(map[string]string{gateMissUnsupported: "this system does not give it", gateMissFailed: "it could not be read", gateMissSlow: "no answer in time",
 		gateMissFirst: "still measuring", gateMissNoDisk: "no disk was found"}[code], "no reason given") + ")"
 }
 
@@ -261,9 +372,23 @@ func (c *cli) printGateStatus(s gateReport, now time.Time) {
 		row("Stalled", "%s of the time", strings.Join(parts, ", "))
 	}
 	for _, v := range s.Volumes {
-		row("Free", "%s of %s in %s", gateSize(v.Free), gateSize(v.Total), v.Path)
+		if v.Free == nil {
+			row("Free", "%s in %s", gateMissing(v.Missing), v.Path)
+			continue
+		}
+		row("Free", "%s of %s in %s", gateSize(*v.Free), gateSize(*v.Total), v.Path)
 	}
-	row("Slots", "%d of %d in use", s.Slots.Used, s.Slots.Limit)
+	if s.Slots.Used == nil {
+		row("Slots", "%s, of %d", gateMissing(s.Missing["slots"]), s.Slots.Limit)
+	} else {
+		row("Slots", "%d of %d in use", *s.Slots.Used, s.Slots.Limit)
+	}
+	if code := s.Missing["queue"]; code != "" {
+		row("Commands", "%s", gateMissing(code))
+	}
+	if code := s.Missing["watcher"]; code != "" {
+		row("Watcher", "%s", gateMissing(code))
+	}
 	entry := func(name string, e gateStatusEntry) {
 		text := e.Name
 		if e.Label != "" && c.outTTY {

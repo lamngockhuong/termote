@@ -154,6 +154,7 @@ func gateDo(what string, args []string) {
 	case "deaf": // <gate dir> <version>: a watcher that never answers
 		w := newGateWatch(gateDir(args[0]), watchStandalone, args[1], testSampler(""))
 		if w.take(time.Now()) == nil {
+			defer w.release() // keeps the lock's file from a garbage collection
 			select {}
 		}
 	case "write": // <dir>: writes to the disk without end

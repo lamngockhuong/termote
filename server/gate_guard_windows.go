@@ -7,7 +7,6 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -261,14 +260,63 @@ func (c *jobChild) done() <-chan gateExit { return c.ended }
 func runGateGuard([]string) int { return 2 }
 func runGateHeld([]string) int  { return 2 }
 
+// gateStartOf tells pid's process apart from a later one with that number: 0
+// when it has ended. known is false when that could not be found out.
+func gateStartOf(pid int) (start uint64, known bool) {
+	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.SYNCHRONIZE, false, uint32(pid))
+	if err != nil {
+		return 0, errors.Is(err, windows.ERROR_INVALID_PARAMETER)
+	}
+	defer windows.CloseHandle(h)
+	if s, err := windows.WaitForSingleObject(h, 0); err == nil && s == windows.WAIT_OBJECT_0 {
+		return 0, true // ended, and somebody still holds a handle to it
+	}
+	return gateStartOfHandle(h)
+}
+
+func gateStartOfHandle(h windows.Handle) (start uint64, known bool) {
+	var created, exited, kernel, user windows.Filetime
+	if windows.GetProcessTimes(h, &created, &exited, &kernel, &user) != nil {
+		return 0, false
+	}
+	return uint64(created.HighDateTime)<<32 | uint64(created.LowDateTime), true
+}
+
+// endGateProcess ends the process known by its PID and start time, and waits
+// for it. The open handle keeps the PID from passing to another meanwhile.
+func endGateProcess(pid int, start uint64, wait time.Duration) error {
+	if pid <= 0 || start == 0 {
+		return errGateUncertain
+	}
+	h, err := windows.OpenProcess(windows.PROCESS_TERMINATE|windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.SYNCHRONIZE, false, uint32(pid))
+	if errors.Is(err, windows.ERROR_INVALID_PARAMETER) {
+		return nil // already gone
+	}
+	if err != nil {
+		return err
+	}
+	defer windows.CloseHandle(h)
+	now, known := gateStartOfHandle(h)
+	if !known {
+		return errGateUncertain
+	}
+	if now != start {
+		return nil // it has ended, and the PID is another's
+	}
+	// Refused for one that is just ending, too: the wait tells.
+	refused := windows.TerminateProcess(h, 1)
+	if s, err := windows.WaitForSingleObject(h, uint32(wait.Milliseconds())); err == nil && s == windows.WAIT_OBJECT_0 {
+		return nil
+	}
+	return errors.Join(errors.New("it does not end"), refused)
+}
+
 // gateStillParent reports whether parent is the process that started child: one
 // that began later only has the number of the one that did.
 func gateStillParent(parent, child int) bool {
-	a, ok := procStartTime(parent)
-	b, ok2 := procStartTime(child)
-	x, _ := strconv.ParseUint(a, 10, 64)
-	y, _ := strconv.ParseUint(b, 10, 64)
-	return ok && ok2 && x <= y
+	a, _ := gateStartOf(parent)
+	b, _ := gateStartOf(child)
+	return a != 0 && b != 0 && a <= b
 }
 
 // gateParents is the parent of every process. Windows keeps the number of a

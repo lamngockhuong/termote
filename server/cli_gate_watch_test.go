@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,7 +16,7 @@ import (
 // watchCLI is a cli of h that can stop processes, as the real one.
 func watchCLI(h *gateHome) *cli {
 	c, _, _ := h.cli()
-	c.version, c.pid, c.terminate = cliVersion, os.Getpid(), terminateProcess
+	c.version, c.pid = cliVersion, os.Getpid()
 	c.procs = func() ([]procInfo, error) { return nil, nil }
 	return c
 }
@@ -26,11 +27,13 @@ func shortAskWait(t *testing.T, d time.Duration) {
 	t.Cleanup(func() { gateAskWait = old })
 }
 
-// watchers ends the watcher of h, if a test left one.
+// stopWatcher ends the watcher of h, if a test left one, and waits: it would
+// write to the test's directory while that is removed.
 func stopWatcher(t *testing.T, h *gateHome) {
 	t.Helper()
 	if o, _, ok := h.gates().owner(); ok && o.PID != os.Getpid() {
 		testKill(o.PID)
+		gateGone(t, []int{o.PID})
 	}
 }
 
@@ -178,7 +181,8 @@ func startDeaf(t *testing.T, h *gateHome, version string) *exec.Cmd {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { testKill(cmd.Process.Pid); _ = cmd.Wait() })
+	go func() { _ = cmd.Wait() }()
+	t.Cleanup(func() { testKill(cmd.Process.Pid); gateGone(t, []int{cmd.Process.Pid}) })
 	gateUntil(t, "it holds the lock", func() bool { _, _, ok := d.owner(); return ok })
 	return cmd
 }
@@ -193,7 +197,7 @@ func TestGateWatchDeaf(t *testing.T) {
 	o, _, _ := d.owner()
 
 	other := o
-	other.Start += "1"
+	other.Start++
 	if err := d.writeJSON(d.watchOwner(), other); err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +223,6 @@ func TestGateWatchDeaf(t *testing.T) {
 		t.Errorf("take from a server that does not answer = %v", err)
 	}
 	_ = d.writeJSON(d.watchOwner(), o)
-	go func() { _ = cmd.Wait() }()
 	if err := c.stopGateWatch(); err != nil || testAlive(cmd.Process.Pid) {
 		t.Errorf("stop = %v", err)
 	}
@@ -263,6 +266,9 @@ func TestGateDetachFails(t *testing.T) {
 // In a terminal it prints each verdict; notifications that do not work are said
 // once, and another watcher's request ends it.
 func TestGateWatchInTerminal(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("osascript is there on every Mac: it would show a notification")
+	}
 	oldSampler, oldShell := newGateSampler, gatePowerShell
 	defer func() { newGateSampler, gatePowerShell = oldSampler, oldShell }()
 	h := newGateHome(t)
@@ -273,9 +279,6 @@ func TestGateWatchInTerminal(t *testing.T) {
 	c := watchCLI(h)
 	said := &syncText{}
 	c.out, c.outTTY = said, true
-	if runtime.GOOS == "darwin" {
-		t.Skip("osascript is there on every Mac: it would show a notification")
-	}
 	ended := make(chan error, 1)
 	go func() { ended <- c.cmdGateWatch([]string{"--notify", "--interval", "1s"}) }()
 	gateUntil(t, "it says so", func() bool { return strings.Contains(said.String(), "do not work") })
@@ -296,8 +299,15 @@ func TestGateWatchDamagedDirectory(t *testing.T) {
 	if err := os.Mkdir(d.watchLock(), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.cmdGateWatch(nil); err == nil || !strings.Contains(err.Error(), "cannot lock") {
+	if err := c.cmdGateWatch(nil); err == nil || !strings.Contains(err.Error(), "cannot use") {
 		t.Errorf("a folder for the lock = %v", err)
+	}
+	// Not known to be free, so nothing is said to be gone, and nothing removed.
+	if err := c.stopGateWatch(); err == nil || !strings.Contains(err.Error(), "cannot tell") {
+		t.Errorf("stop = %v", err)
+	}
+	if left := c.removeGate(); left != nil || !isDir(string(d)) {
+		t.Errorf("removed without knowing: %v", left)
 	}
 	os.Remove(d.watchLock())
 	w := testWatch(t, d, watchStandalone)
@@ -334,7 +344,6 @@ func TestGateUninstall(t *testing.T) {
 		t.Errorf("without a gate: %v, %s", left, c.out)
 	}
 	cmd := startDeaf(t, h, "0.0.1")
-	go func() { _ = cmd.Wait() }()
 	k := testTicket(t, h.gates(), "go build")
 	if left := c.removeGate(); left != nil || testAlive(cmd.Process.Pid) || !isDir(string(h.gates())) || !strings.Contains(c.out.(*strings.Builder).String(), "1 command still") {
 		t.Errorf("while a command waits: %v, %s", left, c.out)
@@ -350,8 +359,8 @@ func TestGateUninstall(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.removeGate()
-	if w.askedToGo() {
-		t.Error("the server was asked to go")
+	if w.askedToGo() || !isDir(string(d)) {
+		t.Error("the server was asked to go, or lost its directory")
 	}
 	w.release()
 	// One that cannot be stopped is said.
@@ -361,7 +370,7 @@ func TestGateUninstall(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.removeGate()
-	if !strings.Contains(c.out.(*strings.Builder).String(), "Could not stop") {
+	if !isDir(string(d)) || !strings.Contains(c.out.(*strings.Builder).String(), "Could not stop") {
 		t.Errorf("said %s", c.out)
 	}
 	w.release()
@@ -372,5 +381,34 @@ func TestUninstallRemovesGate(t *testing.T) {
 	writeFile(t, filepath.Join(string(tc.gateDir()), "slot-00.lock"), "")
 	if code := tc.main([]string{"uninstall"}); code != 0 || isDir(string(tc.gateDir())) {
 		t.Fatalf("%d, %s", code, tc.stderr.String())
+	}
+}
+
+// Only the process that began at that time is ended, and never on a guess.
+func TestGateEndProcess(t *testing.T) {
+	h := newGateHome(t)
+	work := t.TempDir()
+	cmd := h.command("do", "tree", work, "1")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	pid := cmd.Process.Pid
+	go func() { _ = cmd.Wait() }()
+	t.Cleanup(func() { testKill(pid); gateGone(t, []int{pid}) })
+	start, known := gateStartOf(pid)
+	if !known || start == 0 {
+		t.Fatalf("start = %d, %v", start, known)
+	}
+	for _, x := range []struct {
+		pid   int
+		start uint64
+		want  error
+	}{{pid, 0, errGateUncertain}, {0, start, errGateUncertain}, {-1, start, errGateUncertain}, {pid, start + 1, nil}, {1 << 30, start, nil}} {
+		if err := endGateProcess(x.pid, x.start, time.Second); !errors.Is(err, x.want) || !testAlive(pid) {
+			t.Fatalf("%d %d = %v, alive %v", x.pid, x.start, err, testAlive(pid))
+		}
+	}
+	if err := endGateProcess(pid, start, 20*time.Second); err != nil || testAlive(pid) {
+		t.Errorf("ended = %v", err)
 	}
 }

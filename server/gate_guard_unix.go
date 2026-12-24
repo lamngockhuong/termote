@@ -625,6 +625,40 @@ func endTree(root gateProc) {
 	}
 }
 
+// gateStartOf tells pid's process apart from a later one with that number: 0
+// when it has ended. known is false when that could not be found out.
+func gateStartOf(pid int) (start uint64, known bool) {
+	p, known := gateProcNow(pid)
+	return p.start, known
+}
+
+// ended reports whether p is certainly gone; one that only waits to be
+// collected is.
+func (p gateProc) ended() bool {
+	now, known := gateProcNow(p.pid)
+	return known && (!now.same(p) || now.state == 'Z')
+}
+
+// endGateProcess ends the process known by its PID and start time, and waits
+// for it. A PID that is another's by now gets no signal.
+func endGateProcess(pid int, start uint64, wait time.Duration) error {
+	p := gateProc{pid: pid, start: start}
+	if pid <= 0 || start == 0 {
+		return errGateUncertain
+	}
+	for _, sig := range []syscall.Signal{syscall.SIGTERM, syscall.SIGKILL} {
+		if _, known := p.signal(sig); !known {
+			return errGateUncertain
+		}
+		for until := time.Now().Add(wait); time.Now().Before(until); time.Sleep(20 * time.Millisecond) {
+			if p.ended() {
+				return nil
+			}
+		}
+	}
+	return errors.New("it does not end")
+}
+
 // gateStillParent: an orphan is given another parent at once.
 func gateStillParent(int, int) bool { return true }
 

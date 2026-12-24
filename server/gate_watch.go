@@ -118,8 +118,9 @@ type gateOwner struct {
 	Kind    string `json:"kind"`
 	Version string `json:"version"`
 	PID     int    `json:"pid"`
-	// Start tells the process apart from a later one with its PID.
-	Start  string `json:"start"`
+	// Start tells the process apart from a later one with its PID; 0 when it
+	// is not known, and then the PID is never signalled.
+	Start  uint64 `json:"start"`
 	Notify bool   `json:"notify"`
 }
 
@@ -147,7 +148,7 @@ type gateWatch struct {
 	version  string
 	sampler  gateSampler
 	settings func() gateConfig
-	volumes  func(context.Context, gateConfig) []gateVolume // of the user's settings
+	volumes  func(context.Context, gateConfig) volumeLooks // of the user's settings
 	now      func() time.Time
 	every    time.Duration
 	poll     time.Duration
@@ -155,10 +156,10 @@ type gateWatch struct {
 	// idleExit ends a standalone watcher after so long without a gate or an
 	// agent; 0 never.
 	idleExit time.Duration
-	agents   func() bool
+	agents   func() (bool, error)
 	notify   *gateNotifier // nil: no notifications
-	// report is told each verdict; nil when nobody reads it.
-	report func(gateResult)
+	// report is told each verdict and its reading; nil when nobody reads it.
+	report func(gateResult, gateReading)
 	logf   func(format string, a ...any)
 
 	// Of the goroutine that runs it.
@@ -192,8 +193,8 @@ func (c *cli) watcher(kind string, sampler gateSampler) *gateWatch {
 		set, _ := c.resolveGate("", nil)
 		return set.cfg
 	}
-	w.volumes = func(ctx context.Context, cfg gateConfig) []gateVolume {
-		return gateVolumes(ctx, "", c.home, os.TempDir(), cfg.Volumes)
+	w.volumes = func(ctx context.Context, cfg gateConfig) volumeLooks {
+		return lookAtVolumes(ctx, "", c.home, os.TempDir(), cfg.Volumes)
 	}
 	return w
 }
@@ -211,13 +212,24 @@ func (c *cli) serverGateWatch(system *systemSampler) *gateWatch {
 func startGateWatch(ctx context.Context, w *gateWatch) (stop func()) {
 	ctx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
-	go func() { defer close(done); w.run(ctx) }()
-	return func() {
-		cancel()
-		select {
-		case <-done:
-		case <-time.After(gateWatchStop):
-		}
+	go func() { defer close(done); _ = w.runOrLeave(ctx) }()
+	return func() { cancel(); <-done }
+}
+
+// runOrLeave is run, left behind when it hangs on a disk as ctx ends.
+func (w *gateWatch) runOrLeave(ctx context.Context) error {
+	ended := make(chan error, 1)
+	go func() { ended <- w.run(ctx) }()
+	select {
+	case err := <-ended:
+		return err
+	case <-ctx.Done():
+	}
+	select {
+	case err := <-ended:
+		return err
+	case <-time.After(gateWatchStop):
+		return ctx.Err()
 	}
 }
 
@@ -272,7 +284,7 @@ func (w *gateWatch) run(ctx context.Context) error {
 		}
 		if !now.Before(next) {
 			next = now.Add(w.beat(ctx, now))
-			if w.idle(now) {
+			if w.idle(ctx, now) {
 				return errWatchIdle
 			}
 		}
@@ -296,12 +308,20 @@ func (w *gateWatch) run(ctx context.Context) error {
 // server only lists the gate directory: it writes nothing and reads no
 // counters.
 func (w *gateWatch) beat(ctx context.Context, now time.Time) time.Duration {
-	gates := w.dir.entries(now)
-	if len(gates) > 0 {
+	gates, unread, err := w.dir.list(now)
+	w.note("queue", err)
+	if len(gates) > 0 || unread > 0 {
 		w.lastGate, w.lastBusy = now, now
 	}
+	if err != nil {
+		w.lastBusy = now // not known to be idle
+	}
 	if w.kind == watchStandalone || now.Sub(w.lastGate) < gateWatchLinger {
-		_ = w.take(now) // another one measures
+		err := w.take(now)
+		if errors.Is(err, errStateLockTimeout) {
+			err = nil // another one measures
+		}
+		w.note("lock", err)
 	} else {
 		w.release()
 	}
@@ -344,9 +364,13 @@ func (w *gateWatch) take(now time.Time) error {
 		return err
 	}
 	w.lock, w.id = f, newGateID()
+	os.Remove(w.dir.watchOwner()) // of one that was killed
 	w.dir.sweepParts(now)
-	start, _ := procStartTime(os.Getpid())
-	w.note("owner", w.dir.writeJSON(w.dir.watchOwner(), gateOwner{ID: w.id, Kind: w.kind, Version: w.version, PID: os.Getpid(), Start: start, Notify: w.notify != nil}))
+	start, _ := gateStartOf(os.Getpid())
+	if err := w.dir.writeJSON(w.dir.watchOwner(), gateOwner{ID: w.id, Kind: w.kind, Version: w.version, PID: os.Getpid(), Start: start, Notify: w.notify != nil}); err != nil {
+		w.release() // a watcher without a name could not be asked to go
+		return err
+	}
 	return nil
 }
 
@@ -370,14 +394,15 @@ func (w *gateWatch) askedToGo() bool {
 }
 
 // idle reports whether a standalone watcher has had nothing to watch for long
-// enough. Agents are looked for now and then: that reads every process.
-func (w *gateWatch) idle(now time.Time) bool {
+// enough. Agents are looked for now and then: that reads every process. Not
+// knowing whether one runs is no reason to end.
+func (w *gateWatch) idle(ctx context.Context, now time.Time) bool {
 	if w.kind != watchStandalone || w.idleExit <= 0 {
 		return false
 	}
 	if now.Sub(w.lastBusy) >= min(gateAgentEvery, w.idleExit) && now.Sub(w.lastLook) >= min(gateAgentEvery, w.idleExit) {
 		w.lastLook = now
-		if w.agents() {
+		if some, err := gateTry(ctx, machineLooks, "agents", w.agents); some || err != nil {
 			w.lastBusy = now
 		}
 	}
@@ -388,13 +413,14 @@ func (w *gateWatch) idle(now time.Time) bool {
 func (w *gateWatch) publish(ctx context.Context, r gateReading, gates []gateEntry, now time.Time) {
 	w.note("snapshot", w.dir.writeJSON(w.dir.snapshot(), gateSnapshot{V: gateSnapshotVersion, Version: w.version, Reading: r}))
 	cfg := w.settings()
-	res := judgeGate(r, w.volumes(ctx, cfg), cfg).forNext(slices.ContainsFunc(gates, gateEntry.hasCommand))
-	w.note("notice", w.notices.update(w.dir, res, r, now))
+	vols := w.volumes(ctx, cfg)
+	res := judgeGate(r, vols.there, cfg).forNext(slices.ContainsFunc(gates, gateEntry.hasCommand))
+	w.note("notice", w.notices.update(ctx, w.dir, res, r, now))
 	if w.notify != nil {
-		w.notify.update(res, now)
+		w.notify.update(res, func(x gateReason) bool { return r.has(x, vols) }, now)
 	}
 	if w.report != nil {
-		w.report(res)
+		w.report(res, r)
 	}
 }
 

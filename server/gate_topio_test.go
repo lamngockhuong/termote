@@ -5,14 +5,16 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"testing"
 	"time"
 )
 
 func TestGateIOActivity(t *testing.T) {
 	at := time.Now()
-	prev := gateIOTable{At: at, Procs: map[int]ioCounts{1: {100, 100}, 2: {0, 0}, 3: {500, 0}, 4: {5, 5}, 6: {0, 0}}}
-	cur := gateIOTable{At: at.Add(2 * time.Second), Procs: map[int]ioCounts{1: {300, 100}, 2: {0, 1000}, 3: {4, 0}, 4: {5, 5}, 5: {9999, 9999}, 6: {200, 0}}}
+	prev := gateIOTable{At: at, Procs: map[int]ioCounts{1: {100, 100, 1}, 2: {0, 0, 1}, 3: {500, 0, 1}, 4: {5, 5, 1}, 6: {0, 0, 1}, 7: {0, 0, 1}}}
+	cur := gateIOTable{At: at.Add(2 * time.Second), Procs: map[int]ioCounts{1: {300, 100, 1}, 2: {0, 1000, 1}, 3: {4, 0, 1}, 4: {5, 5, 1}, 5: {9999, 9999, 1}, 6: {200, 0, 1},
+		7: {0, 9999, 2}}} // another process with the PID of one that ended
 	got := ioActivity(prev, cur, gateIOProc.total)
 	if len(got) != 3 || got[0].PID != 2 || got[0].WriteBps != 500 || got[1].PID != 1 || got[1].ReadBps != 100 || got[2].PID != 6 {
 		t.Errorf("activity = %+v", got)
@@ -20,33 +22,67 @@ func TestGateIOActivity(t *testing.T) {
 	if ioActivity(cur, prev, gateIOProc.total) != nil {
 		t.Error("samples in the wrong order give an activity")
 	}
-	if identifyIO(nil) != nil {
-		t.Error("nothing became something")
-	}
 }
 
 // On Linux a parent takes over what its ended children had read and written.
 func TestGateIOEndedChildren(t *testing.T) {
 	at := time.Now()
-	prev := gateIOTable{At: at, Parents: map[int]int{10: 1, 11: 10, 12: 11, 20: 1, 21: 20, 30: 999},
-		Procs: map[int]ioCounts{10: {0, 100}, 11: {0, 5000}, 12: {0, 70000}, 20: {0, 50}, 21: {0, 9000}, 30: {0, 4}}}
-	// 12 and 11 ended and were waited for; 21 ended and was not.
-	cur := gateIOTable{At: at.Add(time.Second), Procs: map[int]ioCounts{10: {0, 100 + 5000 + 70000 + 300}, 20: {0, 60}}}
+	prev := gateIOTable{At: at, Parents: map[int]int{10: 1, 11: 10, 12: 11, 20: 1, 21: 20, 30: 999, 13: 10},
+		Procs: map[int]ioCounts{10: {0, 100, 1}, 11: {0, 5000, 1}, 12: {0, 70000, 1}, 20: {0, 50, 1}, 21: {0, 9000, 1}, 30: {0, 4, 1}, 13: {0, 800, 1}}}
+	// 13, 12 and 11 ended and were waited for, 13 leaving its PID to another; 21
+	// ended and was not.
+	cur := gateIOTable{At: at.Add(time.Second), Procs: map[int]ioCounts{10: {0, 100 + 5000 + 70000 + 800 + 300, 1}, 20: {0, 60, 1}, 13: {0, 1, 2}}}
 	got := ioActivity(prev, cur, gateIOProc.total)
 	if len(got) != 1 || got[0].PID != 10 || got[0].WriteBps != 300 {
 		t.Errorf("activity = %+v, want 300 a second of 10 alone", got)
 	}
 }
 
-func TestGateRootSoon(t *testing.T) {
-	stuck := make(chan struct{})
-	slow := func() string { <-stuck; return "x" }
-	if soon(10*time.Millisecond, slow) != "" || soon(10*time.Millisecond, func() string { return "y" }) != "" {
-		t.Error("an answer beside a disk that gives none")
+// hangingLooks are looks of which these hang already.
+func hangingLooks(what ...string) *gateLooks {
+	l := newGateLooks(gateLookMost)
+	for _, w := range what {
+		l.stuck[w]++
 	}
-	close(stuck)
-	if got := soon(10*time.Second, func() string { return "y" }); got != "y" {
-		t.Errorf("after it = %q", got)
+	return l
+}
+
+// Who a process is is told only when it is certainly the one that was measured,
+// and no process or disk that hangs is waited for.
+func TestGateIdentify(t *testing.T) {
+	pid := os.Getpid()
+	start, known := gateStartOf(pid)
+	if !known || start == 0 {
+		t.Fatal("this process has no start time")
+	}
+	root := gateRepo(t, "")
+	t.Chdir(root)
+	mine := procCwd(pid)
+	if mine == "" {
+		t.Fatal("this process has no directory")
+	}
+	who := func(looks *gateLooks, start uint64) gateIOProc {
+		return identifyIO(t.Context(), looks, []gateIOProc{{PID: pid, start: start}, {PID: pid, start: start}})[1]
+	}
+	if p := who(hangingLooks(), start); p.Name == gateNobody || foldGatePath(p.Worktree) != foldGatePath(root) {
+		t.Errorf("this process = %+v, want worktree %s", p, root)
+	}
+	for _, s := range []uint64{0, start + 1} {
+		if p := who(hangingLooks(), s); p.Name != gateNobody || p.Worktree != "" || p.Agent != "" {
+			t.Errorf("start %d instead of %d = %+v", s, start, p)
+		}
+	}
+	if p := who(hangingLooks("process "+strconv.Itoa(pid)), start); p.Name != gateNobody || p.Worktree != "" {
+		t.Errorf("a process that hangs = %+v", p)
+	}
+	if p := who(hangingLooks("repository of "+mine), start); p.Name == gateNobody || p.Worktree != "" {
+		t.Errorf("a disk that hangs = %+v", p)
+	}
+	if identifyIO(t.Context(), machineLooks, nil) != nil {
+		t.Error("nothing became something")
+	}
+	if s, known := gateStartOf(1 << 30); s != 0 || !known {
+		t.Errorf("a PID nobody has = %d, %v", s, known)
 	}
 }
 
@@ -75,24 +111,32 @@ func TestGateAgentAbove(t *testing.T) {
 	if !ancestorOf(7, 9, parents) || ancestorOf(4, 9, parents) || ancestorOf(3, 20, parents) {
 		t.Error("ancestors")
 	}
-	gateAnyAgent() // reads every process; whether one is an agent is the machine's affair
+	if _, err := gateAnyAgent(); err != nil { // whether one runs is the machine's affair
+		t.Error(err)
+	}
+	if _, err := anyAgentOf(nil); err == nil {
+		t.Error("no process at all was taken for no agent")
+	}
 }
 
 func TestGateSamplerIO(t *testing.T) {
 	n := 0
 	s := testSampler("")
+	start, _ := gateStartOf(os.Getpid())
 	s.io = func() (gateIOTable, error) {
 		n++
-		return gateIOTable{At: time.Now().Add(time.Duration(n) * time.Second), Procs: map[int]ioCounts{os.Getpid(): {Write: uint64(n) << 20}}}, nil
+		return gateIOTable{At: time.Now().Add(time.Duration(n) * time.Second), Procs: map[int]ioCounts{os.Getpid(): {Write: uint64(n) << 20, Start: start}}}, nil
 	}
 	first := s.sample(t.Context())
 	r, _ := s.since(t.Context(), first)
 	if len(r.IO) != 1 || r.IO[0].PID != os.Getpid() || r.IO[0].Name == "" || r.IO[0].WriteBps <= 0 || r.Missing["io"] != "" {
 		t.Errorf("io = %+v, %v", r.IO, r.Missing)
 	}
-	s.io = func() (gateIOTable, error) { return gateIOTable{}, errors.New("no") }
-	if r, _ := s.since(t.Context(), first); r.IO != nil || r.Missing["io"] != gateMissFailed {
-		t.Errorf("failed io = %+v, %v", r.IO, r.Missing)
+	for err, code := range map[error]string{errors.New("no"): gateMissFailed, errors.ErrUnsupported: gateMissUnsupported, errGateSlow: gateMissSlow} {
+		s.io = func() (gateIOTable, error) { return gateIOTable{}, err }
+		if r, _ := s.since(t.Context(), first); r.IO != nil || r.Missing["io"] != code {
+			t.Errorf("%v = %+v, %v", err, r.IO, r.Missing)
+		}
 	}
 }
 
@@ -138,7 +182,7 @@ func TestGateProcessTopIO(t *testing.T) {
 		all := ioActivity(first.io, cur, gateIOProc.total)
 		for i := range all {
 			if all[i].PID == cmd.Process.Pid {
-				mine = &identifyIO(all[i : i+1])[0]
+				mine = &identifyIO(t.Context(), machineLooks, all[i:i+1])[0]
 			}
 		}
 		return mine != nil

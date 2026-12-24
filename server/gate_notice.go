@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -37,16 +39,21 @@ type gateNotice struct {
 
 var gateNoticeFile = regexp.MustCompile(`^notice-[0-9a-f]{32}\.json$`)
 
-func (d gateDir) noticeFile(worktree string) string {
-	sum := sha256.Sum256([]byte(foldGatePath(worktree)))
-	return filepath.Join(string(d), "notice-"+hex.EncodeToString(sum[:16])+".json")
+// noticeFile is worktree's. Following its links may hang on a dead disk.
+func (d gateDir) noticeFile(ctx context.Context, worktree string) (string, error) {
+	path, err := gateTry(ctx, machineLooks, "links of "+worktree, func() (string, error) { return foldGatePath(worktree), nil })
+	if err != nil {
+		return "", fmt.Errorf("the worktree of a busy program: %w", err)
+	}
+	sum := sha256.Sum256([]byte(path))
+	return filepath.Join(string(d), "notice-"+hex.EncodeToString(sum[:16])+".json"), nil
 }
 
 // gateNotices remembers the last notice written for each worktree.
 type gateNotices map[string]gateNotice
 
 // update writes the notices a reading calls for.
-func (n gateNotices) update(d gateDir, res gateResult, r gateReading, now time.Time) error {
+func (n gateNotices) update(ctx context.Context, d gateDir, res gateResult, r gateReading, now time.Time) error {
 	for file, x := range n {
 		if now.Sub(x.At) >= gateNoticeAgain {
 			delete(n, file)
@@ -54,10 +61,11 @@ func (n gateNotices) update(d gateDir, res gateResult, r gateReading, now time.T
 	}
 	d.sweepNotices(now)
 	level := diskLevel(res)
-	if level == gateGo {
+	// Without the disks' own figures, which also hold what other users' programs
+	// do, a worktree's share of the traffic is not known.
+	if level == gateGo || len(r.Disks) == 0 {
 		return nil
 	}
-	// The disks' own figures also hold what other users' programs do.
 	var all, disks float64
 	for _, x := range r.Disks {
 		disks += x.ReadBps + x.WriteBps
@@ -73,21 +81,27 @@ func (n gateNotices) update(d gateDir, res gateResult, r gateReading, now time.T
 		}
 	}
 	all = max(all, disks)
+	var failed error
 	for worktree, bps := range by {
 		if bps < gateNoticeBps || bps < all*gateNoticeShare {
 			continue
 		}
-		file := d.noticeFile(worktree)
+		file, err := d.noticeFile(ctx, worktree)
+		if err != nil {
+			failed = errors.Join(failed, err)
+			continue
+		}
 		if last, ok := n[file]; ok && gateSeverity[level] <= gateSeverity[last.Level] {
 			continue
 		}
 		x := gateNotice{V: gateNoticeVersion, At: now, Level: level, Program: top[worktree], Bps: bps}
 		if err := d.writeJSON(file, x); err != nil {
-			return err
+			failed = errors.Join(failed, err)
+			continue
 		}
 		n[file] = x
 	}
-	return nil
+	return failed
 }
 
 // diskLevel is how heavy the disk's load is in res.
@@ -115,10 +129,10 @@ func (d gateDir) sweepNotices(now time.Time) {
 
 // takeNotice returns the line for a gate started in worktree, "" when there is
 // none. Of several gates started at once the one that removes it says it.
-func (d gateDir) takeNotice(worktree string, now time.Time) string {
-	file := d.noticeFile(worktree)
+func (d gateDir) takeNotice(ctx context.Context, worktree string, now time.Time) string {
+	file, err := d.noticeFile(ctx, worktree)
 	var n gateNotice
-	if !readGateJSON(file, &n) || os.Remove(file) != nil {
+	if err != nil || !readGateJSON(file, &n) || os.Remove(file) != nil {
 		return ""
 	}
 	age := now.Sub(n.At)

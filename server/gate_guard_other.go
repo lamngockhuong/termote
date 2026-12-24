@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"syscall"
+	"time"
 )
 
 // Without a list of processes there is no guard: the command runs directly,
@@ -43,7 +44,11 @@ func runGateGuard([]string) int     { return 2 }
 func runGateHeld([]string) int      { return 2 }
 func gateParents() map[int]int      { return nil }
 func gateStillParent(int, int) bool { return true }
-func runNested(s gateSpec) error    { return syscall.Exec(s.path, s.argv, s.vars) }
+
+func gateStartOf(int) (uint64, bool)                  { return 0, false }
+func endGateProcess(int, uint64, time.Duration) error { return errGateUncertain }
+
+func runNested(s gateSpec) error { return syscall.Exec(s.path, s.argv, s.vars) }
 
 func gateSelf(exe string) string { return exe }
 

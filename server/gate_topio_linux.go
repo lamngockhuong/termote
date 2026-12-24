@@ -14,14 +14,16 @@ const gateIODiskOnly = true
 
 // readGateIO reads /proc/<pid>/io of every process it may: this user's.
 func readGateIO() (gateIOTable, error) {
-	t := gateIOTable{At: time.Now(), Procs: map[int]ioCounts{}, Parents: gateParents()}
-	for _, pid := range procAllPIDs() {
-		b, err := os.ReadFile(filepath.Join(procRoot, strconv.Itoa(pid), "io"))
+	t := gateIOTable{At: time.Now(), Procs: map[int]ioCounts{}, Parents: map[int]int{}}
+	for _, p := range gateProcs() {
+		t.Parents[p.pid] = p.ppid
+		b, err := os.ReadFile(filepath.Join(procRoot, strconv.Itoa(p.pid), "io"))
 		if err != nil {
 			continue
 		}
 		if c, ok := parseProcIO(b); ok {
-			t.Procs[pid] = c
+			c.Start = p.start
+			t.Procs[p.pid] = c
 		}
 	}
 	if len(t.Procs) == 0 {

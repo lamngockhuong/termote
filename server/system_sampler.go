@@ -13,6 +13,8 @@ const (
 	systemInterval = 5 * time.Second
 	// systemHistory points of CPU and memory: 15 minutes at 5 s.
 	systemHistory = 180
+	// systemStale is when the latest sample no longer tells about now.
+	systemStale = 3 * systemInterval
 )
 
 // sysPoint is one point of the CPU and memory history, null where the
@@ -133,10 +135,14 @@ func (s *systemSampler) tickLocked() {
 }
 
 // last gives the latest sample as a collectFunc, reading nothing: what the
-// gate's watcher takes CPU and memory from.
+// gate's watcher takes CPU and memory from. A sampler that hangs on a disk has
+// only old numbers, which are none.
 func (s *systemSampler) last(string, cpuTimes) (systemStats, cpuTimes, sysErrors) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.have && s.now().Sub(s.latest.SampledAt) > systemStale {
+		return systemStats{}, cpuTimes{}, sysErrors{sysCPU: errGateSlow, sysMemory: errGateSlow}
+	}
 	return s.latest, cpuTimes{}, s.errs
 }
 

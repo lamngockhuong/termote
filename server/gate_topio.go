@@ -3,8 +3,11 @@ package main
 import (
 	"cmp"
 	"context"
+	"errors"
 	"os"
 	"slices"
+	"strconv"
+	"sync"
 	"time"
 )
 
@@ -15,8 +18,9 @@ import (
 // gateTopIO is how many programs a reading lists.
 const gateTopIO = 5
 
-// ioCounts are the bytes one process has read and written since it started.
-type ioCounts struct{ Read, Write uint64 }
+// ioCounts are the bytes one process has read and written since it started,
+// at Start, which tells it apart from a later one with its PID.
+type ioCounts struct{ Read, Write, Start uint64 }
 
 // gateIOTable is every readable process's counters at one moment.
 type gateIOTable struct {
@@ -36,13 +40,13 @@ type gateIOProc struct {
 	WriteBps float64 `json:"writeBps"`
 	Worktree string  `json:"worktree,omitempty"`
 	Agent    string  `json:"agent,omitempty"`
+	start    uint64
 }
 
 func (p gateIOProc) total() float64 { return p.ReadBps + p.WriteBps }
 
 // ioActivity compares two samples: the processes that read or wrote, the one
-// with the greatest weight first. One that came in between, or whose PID has
-// passed to another with lower counters, is left out.
+// with the greatest weight first. One that came in between is left out.
 func ioActivity(prev, cur gateIOTable, weight func(gateIOProc) float64) []gateIOProc {
 	wall := cur.At.Sub(prev.At).Seconds()
 	if wall <= 0 {
@@ -52,14 +56,19 @@ func ioActivity(prev, cur gateIOTable, weight func(gateIOProc) float64) []gateIO
 	// takes over its counters.
 	ended := map[int]ioCounts{}
 	if prev.Parents != nil {
+		runs := func(pid int) bool {
+			now, ok := cur.Procs[pid]
+			was, had := prev.Procs[pid]
+			return ok && (!had || now.Start == was.Start)
+		}
 		for pid, c := range prev.Procs {
-			at, hops := pid, 0
-			for _, runs := cur.Procs[at]; !runs && at > 1 && hops < 64; _, runs = cur.Procs[at] {
-				at, hops = prev.Parents[at], hops+1
+			at := pid
+			for hops := 0; !runs(at) && at > 1 && hops < 64; hops++ {
+				at = prev.Parents[at]
 			}
 			if at != pid {
 				x := ended[at]
-				ended[at] = ioCounts{x.Read + c.Read, x.Write + c.Write}
+				ended[at] = ioCounts{Read: x.Read + c.Read, Write: x.Write + c.Write}
 			}
 		}
 	}
@@ -69,10 +78,10 @@ func ioActivity(prev, cur gateIOTable, weight func(gateIOProc) float64) []gateIO
 		// Never above c: a parent that did not wait took nothing over.
 		p.Read = max(p.Read, min(c.Read, p.Read+ended[pid].Read))
 		p.Write = max(p.Write, min(c.Write, p.Write+ended[pid].Write))
-		if !ok || c.Read < p.Read || c.Write < p.Write {
+		if !ok || c.Start != p.Start || c.Read < p.Read || c.Write < p.Write {
 			continue
 		}
-		x := gateIOProc{PID: pid, ReadBps: round1(float64(c.Read-p.Read) / wall), WriteBps: round1(float64(c.Write-p.Write) / wall)}
+		x := gateIOProc{PID: pid, start: c.Start, ReadBps: round1(float64(c.Read-p.Read) / wall), WriteBps: round1(float64(c.Write-p.Write) / wall)}
 		if weight(x) > 0 {
 			out = append(out, x)
 		}
@@ -83,52 +92,61 @@ func ioActivity(prev, cur gateIOTable, weight func(gateIOProc) float64) []gateIO
 	return out
 }
 
-// identifyIO fills in who the processes are. One outside every repository has
-// no worktree.
-func identifyIO(list []gateIOProc) []gateIOProc {
+// gateNobody stands for a program that cannot be named.
+const gateNobody = "a program"
+
+// gateWho is who a process is, and the directory it works in.
+type gateWho struct{ name, agent, dir string }
+
+// whoIs looks at p's process. When that has ended, or its PID is another's by
+// now, what was read is not p's and none of it is told.
+func whoIs(p gateIOProc, parents map[int]int) gateWho {
+	w := gateWho{gateProgramOf(p.PID), gateAgentAbove(p.PID, parents, gateAgentAt, gateStillParent), procCwd(p.PID)}
+	if start, _ := gateStartOf(p.PID); start == 0 || start != p.start {
+		return gateWho{name: gateNobody}
+	}
+	return w
+}
+
+// gateAskWho is whoIs beside the caller: a process that hangs in the kernel may
+// give no answer about its memory.
+func gateAskWho(ctx context.Context, looks *gateLooks, p gateIOProc, parents map[int]int) func() gateWho {
+	wait := gateAsk(ctx, looks, "process "+strconv.Itoa(p.PID), func() (gateWho, error) { return whoIs(p, parents), nil })
+	return func() gateWho {
+		w, err := wait()
+		if err != nil {
+			return gateWho{name: gateNobody}
+		}
+		return w
+	}
+}
+
+// identifyIO fills in who the processes are. One outside every repository, or
+// on a disk that gives no answer, has no worktree.
+func identifyIO(ctx context.Context, looks *gateLooks, list []gateIOProc) []gateIOProc {
 	if len(list) == 0 {
 		return nil
 	}
-	parents := gateParents()
+	parents, _ := gateTry(ctx, looks, "parents", func() (map[int]int, error) { return gateParents(), nil })
+	asked := make([]func() gateWho, len(list))
+	for i, p := range list {
+		asked[i] = gateAskWho(ctx, looks, p, parents)
+	}
+	roots := map[string]func() (string, error){}
+	dirs := make([]string, len(list))
 	for i := range list {
-		p := &list[i]
-		p.Name = gateProgramOf(p.PID)
-		if dir := procCwd(p.PID); dir != "" {
-			p.Worktree = projectRootSoon(dir)
+		w := asked[i]()
+		list[i].Name, list[i].Agent, dirs[i] = w.name, w.agent, w.dir
+		if _, ok := roots[w.dir]; !ok && w.dir != "" {
+			roots[w.dir] = sync.OnceValues(gateAsk(ctx, looks, "repository of "+w.dir, func() (string, error) { return gateProjectRoot(w.dir), nil }))
 		}
-		p.Agent = gateAgentAbove(p.PID, parents, gateAgentAt, gateStillParent)
+	}
+	for i, dir := range dirs {
+		if root := roots[dir]; root != nil {
+			list[i].Worktree, _ = root()
+		}
 	}
 	return list
-}
-
-// gateRootWait is how long a process's directory is looked at, and gateRootBusy
-// holds the one look at a time.
-const gateRootWait = time.Second
-
-var gateRootBusy = make(chan struct{}, 1)
-
-// projectRootSoon is gateProjectRoot for another process's directory, "" when
-// the answer takes long: that may be a network disk that does not answer, and
-// then one look waits for it and no other begins.
-func projectRootSoon(dir string) string {
-	return soon(gateRootWait, func() string { return gateProjectRoot(dir) })
-}
-
-func soon(wait time.Duration, look func() string) string {
-	late := time.After(wait)
-	select {
-	case gateRootBusy <- struct{}{}:
-	case <-late:
-		return ""
-	}
-	found := make(chan string, 1)
-	go func() { defer func() { <-gateRootBusy }(); found <- look() }()
-	select {
-	case root := <-found:
-		return root
-	case <-late:
-		return ""
-	}
 }
 
 // gateProgramOf names the program pid runs: a coding agent's by the agent, whose
@@ -146,7 +164,7 @@ func gateProgramName(name string) string {
 	if name = cutLabel(name); gateToldName.MatchString(name) {
 		return name
 	}
-	return "a program"
+	return gateNobody
 }
 
 // gateAgentAt names the coding agent process pid is, "" for any other.
@@ -176,9 +194,14 @@ func gateAgentAbove(pid int, parents map[int]int, agentAt func(int) string, stil
 	return ""
 }
 
-// gateAnyAgent reports whether a coding agent runs. A variable for tests.
-var gateAnyAgent = func() bool {
-	return slices.ContainsFunc(procAllPIDs(), func(pid int) bool { return gateAgentAt(pid) != "" })
+// gateAnyAgent reports whether a coding agent runs.
+func gateAnyAgent() (bool, error) { return anyAgentOf(procAllPIDs()) }
+
+func anyAgentOf(pids []int) (bool, error) {
+	if len(pids) == 0 { // not even this one: the list could not be read
+		return false, errors.New("the processes cannot be listed")
+	}
+	return slices.ContainsFunc(pids, func(pid int) bool { return gateAgentAt(pid) != "" }), nil
 }
 
 // gateHasAncestor reports whether pid is above this process.
@@ -203,7 +226,7 @@ func gateTopWriter(ctx context.Context) string {
 	if !gateIODiskOnly {
 		return ""
 	}
-	before, err := readGateIO()
+	before, err := gateTry(ctx, machineLooks, "io", readGateIO)
 	if err != nil {
 		return ""
 	}
@@ -212,14 +235,17 @@ func gateTopWriter(ctx context.Context) string {
 		return ""
 	case <-time.After(gateWriterGap):
 	}
-	after, _ := readGateIO()
-	return topWriter(before, after)
+	after, err := gateTry(ctx, machineLooks, "io", readGateIO)
+	if err != nil {
+		return ""
+	}
+	return topWriter(ctx, before, after)
 }
 
-func topWriter(before, after gateIOTable) string {
+func topWriter(ctx context.Context, before, after gateIOTable) string {
 	top := ioActivity(before, after, func(p gateIOProc) float64 { return p.WriteBps })
 	if len(top) == 0 {
 		return ""
 	}
-	return gateProgramOf(top[0].PID)
+	return gateAskWho(ctx, machineLooks, top[0], nil)().name
 }
