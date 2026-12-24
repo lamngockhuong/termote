@@ -85,6 +85,9 @@ termote gate status --fresh    # measure now
 The status also lists the five programs that read and write most, with the worktree and the coding agent they
 belong to. On Windows these figures include pipes and the network, not only the disk.
 
+What could not be measured is shown as not known, with the reason. In `--json` it is `null`, never 0, and
+`missing` says why.
+
 ## Watch the Machine
 
 Waiting commands share one watcher that measures the machine. The Termote server does it by itself while the gate

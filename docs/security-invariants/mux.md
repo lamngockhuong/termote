@@ -1213,16 +1213,24 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   - The state directory is `<state dir>/gate`, 0700, its files 0600. A slot is taken while its file is
     locked, and only then; no PID is trusted for it. One PID read from a file is ever signalled: a standalone watcher's
     (`endGateWatch`), after it did not answer a request to end, and only while the process with that PID has
-    the start time written beside it. A watcher of kind `server` is never signalled
+    the start time written beside it (`endGateProcess`: every signal through `gateProc.signal`, on Windows on one open
+    handle). A start time that is 0, differs or cannot be read, or a lock that cannot be probed, ends nothing and is
+    an error. A watcher of kind `server` is never signalled. `uninstall` keeps the directory while anything uses it
+    or that is not known
   - A look at a filesystem that hangs ends the wait for it, not the gate's (`gateLooks`): it counts as not
     measured, and one goroutine at most is left behind for each thing looked at
   - The watcher's lock works as a slot does: what `watch.json` says counts only while `watch.lock` is held.
     A request to go names the lock's present holder by a random id, so it cannot reach the next one
   - `snapshot.json` holds numbers, never a verdict or a threshold: a gate judges with its own settings, so no
-    project's or older version's limits reach another command. A damaged, old or foreign one is not used
+    project's or older version's limits reach another command. A damaged, old or foreign one is not used, and a reading with a number missing never lets a command start (`gateReading.whole`)
+  - What cannot be read is told as null with a reason (`gateReport`), never as 0, an empty list or "no watcher", and
+    never as idle, roomy or over
   - Of another process Termote reads its counters, directory, and whether it is a coding agent. Only the
     program's base name is kept (`gateProgramName`, "a program" when it is not one short word), never an
-    argument. Its worktree goes into `snapshot.json` and `gate status`, for the user's own terminal
+    argument, and only while its start time is the one it was measured with (`whoIs`). Its worktree goes into
+    `snapshot.json` and `gate status`, for the user's own terminal. All that `gate status` tells from other processes
+    and from the gate's files loses its hidden characters, in `--json` too, and a word that is not one is "unknown"
+    (`gateReading.told`, `gateToldWord`)
   - A notice holds a level, a number and a program's name; the gate makes the sentence. Its file name is a
     hash of the worktree, so it is said only there, and it holds no path and no text of a repository
   - A desktop notification holds fixed words and numbers, no name, path or label. `notify-send` gets them as argv

@@ -21,13 +21,13 @@ Related: [host-stats.md](host-stats.md), [tasks.md](tasks.md), [worktrees.md](wo
 
 ## Where it is reached
 
-| Entry point                                                 | Who                             | Source                                      |
-| ----------------------------------------------------------- | ------------------------------- | ------------------------------------------- |
-| `termote gate [options] -- <cmd>`                           | The machine's user, their agent | `server/cli_gate.go#cli.cmdGate`            |
-| `termote gate config list, get, set, unset`                 | The same                        | `server/cli_gate.go#cli.cmdGateConfig`      |
-| `termote gate status [--fresh] [--json]`                    | The same                        | `server/gate_status.go#cli.cmdGateStatus`   |
-| `termote gate watch [--detach] [--notify] [--stop]`         | The same                        | `server/cli_gate_watch.go#cli.cmdGateWatch` |
-| The running server, while a gate runs or waits              | Nobody asks for it              | `server/gate_watch.go#cli.serverGateWatch`  |
+| Entry point                                                                 | Who                             | Source                                      |
+| --------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------- |
+| `termote gate [options] -- <cmd>`                                           | The machine's user, their agent | `server/cli_gate.go#cli.cmdGate`            |
+| `termote gate config list, get, set, unset`                                 | The same                        | `server/cli_gate.go#cli.cmdGateConfig`      |
+| `termote gate status [--fresh] [--json]`                                    | The same                        | `server/gate_status.go#cli.cmdGateStatus`   |
+| `termote gate watch [--detach] [--notify] [--stop]`                         | The same                        | `server/cli_gate_watch.go#cli.cmdGateWatch` |
+| The running server, while a gate runs or waits                              | Nobody asks for it              | `server/gate_watch.go#cli.serverGateWatch`  |
 | `termote gate guard` and `gate held`, started by the gate and never by hand | The gate                        | `server/gate_guard_unix.go#runGateGuard`    |
 
 ## Behaviour
@@ -156,8 +156,9 @@ processes of the terminal's group only; the two count as one (`server/gate_guard
 A watcher measures the machine every 5 s and leaves the numbers in the gate directory, so that waiting gates
 need not all measure (`server/gate_watch.go#gateWatch.publish`). It leaves no verdict: every gate judges the
 numbers with its own settings and its own volumes. A reading is used while it is under 15 s old, by the same
-version of Termote and for the same machine (`server/gate_watch.go#gateDir.shared`); otherwise a gate measures
-for itself, so nothing depends on a watcher.
+version of Termote and for the same machine (`server/gate_watch.go#gateDir.shared`). A gate trusts it only when no
+number was missing (`server/gate_pressure.go#gateReading.whole`) and it gives no reason to wait; otherwise it
+measures for itself, so nothing depends on a watcher.
 
 One watcher runs at a time: the process that holds `watch.lock` (`server/gate_watch.go#gateWatch.take`).
 
@@ -176,17 +177,22 @@ One watcher runs at a time: the process that holds `watch.lock` (`server/gate_wa
   older one; a newer one was started after an update the server has not followed yet.
 - `--stop` never stops the server. It asks a watcher to end; one that has not after 10 s is ended by its PID, if
   the process with that PID still has the start time the watcher wrote down
-  (`server/cli_gate_watch.go#cli.endGateWatch`).
+  (`server/cli_gate_watch.go#cli.endGateWatch`). When that is not certain nothing is ended, and the command says so.
+- A watcher that cannot write down who it is does not start: nobody could ask it to go
+  (`server/gate_watch.go#gateWatch.take`). One that cannot read the queue or the processes does not take that for
+  idleness and stays.
 - `--detach` returns after the first reading, or fails (`server/cli_gate_watch.go#cli.detachGateWatch`).
 - `--notify` shows a desktop notification when the machine becomes overloaded or a disk almost full in two
-  measurements in a row, at most once in 5 minutes, and when that is over. It uses `notify-send` on Linux, `osascript` on macOS and a Windows toast,
+  measurements in a row, at most once in 5 minutes, and when that is over, which it only says when the number that
+  gave the trouble was measured again (`server/gate_pressure.go#gateReading.has`). It uses `notify-send` on Linux, `osascript` on macOS and a Windows toast,
   also under WSL where `notify-send` does not work. When none works it says so once
   (`server/gate_notify.go#gateNotifier.update`). The server shows none.
 - When the disk is busy and a quarter or more of the traffic, of the disks and of the programs Termote can read,
   comes from one worktree, that worktree gets a notice, and the next gate started there says it once
   (`server/gate_notice.go#gateNotices.update`, `#gateDir.takeNotice`). It is written again when the load is
   heavier, or after 5 minutes, and dropped after 10.
-- `termote uninstall` stops a watcher and removes the gate directory, unless commands still use it
+- `termote uninstall` stops a watcher and removes the gate directory, unless commands or a watcher still use it, or
+  that cannot be told: then it is kept with a warning
   (`server/cli_gate_watch.go#cli.removeGate`); the settings go with `--purge`.
 
 ### Status
@@ -194,8 +200,15 @@ One watcher runs at a time: the process that holds `watch.lock` (`server/gate_wa
 `termote gate status` prints the verdict for the next command started in this directory, the numbers behind it,
 the free space, the slots, the commands that run and wait, and the five programs that read and write most, with
 their worktree and coding agent (`server/gate_status.go#cli.gateStatus`). It uses the watcher's reading;
-`--fresh`, or no watcher, measures now, which takes a second. `--json` has the same as an object; a number that
-is not known is null, and `missing` says why.
+`--fresh`, or no watcher, measures now, which takes a second. `--json` has the same as an object. What could not
+be read is null, never 0 or an empty list, and `missing` says why: `one_sample`,
+`no_disk`, `unsupported`, `failed` or `timed_out`. That holds for the numbers, for `running` and `waiting` (`queue`), `slots.used` (`slots`) and
+`watcher`; a volume has a `missing` of its own.
+
+Every look at a disk, a folder or another process has 5 s to answer, so a dead network disk delays the status and
+the watcher but does not stop them (`server/gate_look.go#gateTry`). A program is named, with its worktree and
+agent, only when its process still has the start time it was measured with; else it is "a program"
+(`server/gate_topio.go#whoIs`).
 
 | OS      | What a program's figures count                                              | Source                                    |
 | ------- | --------------------------------------------------------------------------- | ----------------------------------------- |
@@ -297,14 +310,13 @@ only: with a number of its own, each command would follow another limit.
 - A waiting gate names the program that writes most to a busy disk on Linux and macOS only: the Windows figures
   count pipes and the network too.
 - A program that ended, or began, between two measurements is not in the list of programs, nor one of another
-  user. What the kernel writes later for a program may be missing or counted for another.
+  user, nor one on a system without these figures. What the kernel writes later for a program may be missing or counted for another.
 - Up to 15 s pass before a gate sees a load that began after the watcher's last reading.
 - On Windows a worktree whose programs only move much through pipes or the network can get a notice while something
   else keeps the disk busy.
 - A watcher judges the disks of the home and temporary directories and of `volumes`: a worktree on another disk gets
   no notice.
-- A worktree on a network disk that takes over a second to answer is not named
-  (`server/gate_topio.go#projectRootSoon`).
+- A worktree on a disk that takes over 5 s to answer is not named (`server/gate_topio.go#identifyIO`).
 
 ## Open questions
 

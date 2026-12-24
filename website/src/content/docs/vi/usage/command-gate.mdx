@@ -86,6 +86,9 @@ termote gate status --fresh    # đo lại ngay
 Lệnh này còn liệt kê năm chương trình đọc ghi nhiều nhất, kèm worktree và agent chạy chương trình đó. Trên
 Windows, con số này gồm cả dữ liệu truyền giữa các chương trình và qua mạng, không chỉ ổ đĩa.
 
+Số nào không đo được thì hiện là không biết, kèm lý do. Trong `--json`, giá trị đó là `null` chứ không phải 0, còn
+`missing` ghi lý do.
+
 ## Theo dõi máy
 
 Các lệnh đang chờ dùng chung số đo của một tiến trình theo dõi. Khi có lệnh đi qua gate, server Termote tự làm
