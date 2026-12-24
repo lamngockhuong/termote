@@ -60,6 +60,7 @@ import {
 } from '../utils/markdown-links'
 import { exportName } from '../utils/mermaid-export'
 import { LINK, PROSE } from '../utils/prose'
+import { scrollWithin } from '../utils/scroll-within'
 import { CodeFence, FencedCode } from './fenced-code'
 import type { ChunksHandle } from './markdown-chunk-find'
 import { MarkdownChunks, useChunkDrawing } from './markdown-chunks'
@@ -542,7 +543,10 @@ export default function MarkdownPreview({
     held.current = stop
   }
   const holdAnchor = (a: string) =>
-    hold(() => findAnchor(box(), a)?.scrollIntoView({ block: 'start' }))
+    hold(() => {
+      const el = findAnchor(box(), a)
+      if (el) scrollWithin(box(), el, 'start')
+    })
   // A link or a heading picked: in a file in chunks, its chunk is drawn
   // first, and those around it after
   const jumpTo = (a: string) => {
@@ -561,7 +565,7 @@ export default function MarkdownPreview({
     ) {
       d.open = true
     }
-    if (el) el.scrollIntoView({ block: 'start' })
+    if (el) scrollWithin(box(), el, 'start')
     else notify(t('files.markdown.headingMissing'))
   }
 
@@ -794,7 +798,9 @@ export default function MarkdownPreview({
       <div ref={outer} className="relative flex min-h-0 min-w-0 flex-1">
         <div
           ref={ref}
-          className="min-h-0 min-w-0 flex-1 overflow-auto bg-bg"
+          // relative: what is absolute in the file (the sr-only heading of its
+          // footnotes) stays in this box, not over the clipped ones around it
+          className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-bg"
           data-testid="markdown-preview"
           data-native-menu
           data-scroll-restore={editing ? undefined : ''}

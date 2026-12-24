@@ -96,7 +96,8 @@ describe('DocxPreview', () => {
     const root = document.querySelector(
       '[data-preview-find-root]',
     ) as HTMLElement
-    expect(root.tagName).toBe('ARTICLE')
+    // The scroll box, which find scrolls
+    expect(root).toHaveClass('overflow-auto')
     const idx = indexText(root)
     const find = (q: string) => [
       ...findRanges(

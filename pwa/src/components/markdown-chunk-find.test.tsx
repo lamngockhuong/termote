@@ -83,7 +83,12 @@ const currentIn = () =>
 
 let io: { cb: IntersectionObserverCallback } | undefined
 let resized: (() => void)[] = []
-const scroll = vi.fn()
+const mockScroll = vi.fn()
+vi.mock('../utils/scroll-within', () => ({
+  scrollWithin: (...a: unknown[]) => mockScroll(...a),
+}))
+// What the preview was scrolled to: an element (these ranges have no box)
+const scrolledTo = () => mockScroll.mock.calls.map(([, el]) => el)
 
 let files = 0
 function Viewer({
@@ -219,8 +224,7 @@ beforeEach(() => {
     },
   )
   vi.useFakeTimers()
-  scroll.mockReset()
-  Element.prototype.scrollIntoView = scroll as never
+  mockScroll.mockReset()
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -238,7 +242,7 @@ describe('MarkdownChunkFind', () => {
     expect(drawn()).toEqual([0, 50])
     expect(painted()).toEqual(['needle'])
     expect(currentIn()?.tagName).toBe('STRONG')
-    expect(scroll.mock.contexts.at(-1)).toBe(currentIn())
+    expect(scrolledTo().at(-1)).toBe(currentIn())
     expect(chunkEls()[50].contains(currentIn() as Element)).toBe(true)
   })
 
@@ -249,11 +253,11 @@ describe('MarkdownChunkFind', () => {
     await reader().say({ ready: true })
     await readMore(2)
     expect(status()).toBe('1 of 1, searching…')
-    const calls = scroll.mock.calls.length
+    const calls = mockScroll.mock.calls.length
     await readMore(2)
     expect(status()).toBe('1 of 2, searching…')
     // The current one stays, nothing scrolls
-    expect(scroll).toHaveBeenCalledTimes(calls)
+    expect(mockScroll).toHaveBeenCalledTimes(calls)
     await readMore(9)
     expect(status()).toBe('1 of 2')
     await type('nothing')
@@ -266,11 +270,11 @@ describe('MarkdownChunkFind', () => {
     await readMore(2)
     await type('late')
     expect(status()).toBe('Searching…')
-    expect(scroll).not.toHaveBeenCalled()
+    expect(mockScroll).not.toHaveBeenCalled()
     await readMore(9)
     expect(status()).toBe('1 of 1')
     expect(drawn()).toContain(18)
-    expect(scroll).toHaveBeenCalled()
+    expect(mockScroll).toHaveBeenCalled()
   })
 
   it('keeps the matches found while a longer text is searched', async () => {
@@ -375,17 +379,17 @@ describe('MarkdownChunkFind', () => {
     show(parts(9, { 7: 'spot' }))
     await readAll()
     await type('spot')
-    scroll.mockClear()
+    mockScroll.mockClear()
     act(() => {
       for (const cb of [...resized]) cb()
     })
-    expect(scroll.mock.contexts).toEqual([currentIn()])
+    expect(scrolledTo()).toEqual([currentIn()])
     // Another query without a match: nowhere to stay
     await type('gone')
     act(() => {
       for (const cb of [...resized]) cb()
     })
-    expect(scroll).toHaveBeenCalledTimes(1)
+    expect(mockScroll).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the current match when the file changes', async () => {
@@ -395,7 +399,7 @@ describe('MarkdownChunkFind', () => {
     fireEvent.keyDown(box(), { key: 'Enter' })
     await frame()
     expect(status()).toBe('2 of 2')
-    scroll.mockClear()
+    mockScroll.mockClear()
     const next = `hit new\n\n${parts(9, { 2: 'hit a', 6: 'hit b' })}`
     view.again({ text: next })
     // Not those of the file before
@@ -404,7 +408,7 @@ describe('MarkdownChunkFind', () => {
     expect(status()).toBe('2 of 2, searching…')
     await readMore(9)
     expect(status()).toBe('3 of 3')
-    expect(scroll).not.toHaveBeenCalled()
+    expect(mockScroll).not.toHaveBeenCalled()
   })
 
   it('takes a changed file with nothing found yet', async () => {
@@ -442,7 +446,7 @@ describe('MarkdownChunkFind', () => {
       ;(p.firstChild as Text).data = 'else'
     })
     await type('spot')
-    expect(scroll.mock.contexts).toEqual([chunkEls()[7]])
+    expect(scrolledTo()).toEqual([chunkEls()[7]])
     expect(painted(FIND_CURRENT)).toEqual([])
   })
 
@@ -451,12 +455,12 @@ describe('MarkdownChunkFind', () => {
     await readAll()
     await type('spot')
     expect(status()).toBe('1 of 1')
-    expect(scroll).not.toHaveBeenCalled()
+    expect(mockScroll).not.toHaveBeenCalled()
     view.again({ preview: true })
     await act(async () => {})
     await frame()
     expect(painted(FIND_CURRENT)).toEqual(['spot'])
-    expect(scroll).toHaveBeenCalled()
+    expect(mockScroll).toHaveBeenCalled()
   })
 
   it('says why it could not read the rest', async () => {
@@ -513,11 +517,11 @@ describe('MarkdownChunkFind', () => {
     await type('hit')
     expect(status()).toBe('1 of 2')
     expect(painted()).toEqual([])
-    scroll.mockClear()
+    mockScroll.mockClear()
     fireEvent.keyDown(box(), { key: 'Enter' })
     await act(async () => {})
     expect(status()).toBe('2 of 2')
-    expect(scroll).not.toHaveBeenCalled()
+    expect(mockScroll).not.toHaveBeenCalled()
   })
 
   it('does nothing without a viewer', () => {

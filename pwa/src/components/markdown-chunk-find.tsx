@@ -24,6 +24,7 @@ import {
   partEnd,
   placeInPage,
 } from '../utils/markdown-text-parts'
+import { scrollWithin } from '../utils/scroll-within'
 import { rangeFrom } from '../utils/text-find'
 import {
   PREVIEW_FIND_ROOT,
@@ -167,7 +168,12 @@ export function MarkdownChunkFind({
       (e) => partOf(e, file) === part,
     )
     if (!el) return
-    return { el, chunk: part - file.front, range: () => rangeIn(el, current) }
+    return {
+      root,
+      el,
+      chunk: part - file.front,
+      range: () => rangeIn(el, current),
+    }
   }
   // The matches of what is drawn, the nearest to the view first
   const paintDrawn = () => {
@@ -217,11 +223,12 @@ export function MarkdownChunkFind({
     paintDrawn()
     if (!now) return
     const range = now.range()
-    if (range) scrollToRange(range)
-    else now.el.scrollIntoView({ block: 'center' })
+    if (range) scrollToRange(range, now.root)
+    else scrollWithin(now.root, now.el, 'center')
     chunks.current?.hold(() => {
-      const range = place()?.range()
-      if (range) scrollToRange(range)
+      const at = place()
+      const range = at?.range()
+      if (at && range) scrollToRange(range, at.root)
     })
   }
   const latestSettle = useRef(settle)

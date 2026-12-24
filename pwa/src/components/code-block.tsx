@@ -368,7 +368,7 @@ export function CodeBlock({
     paint(all, now)
     if ((now || nowRow) && findDone.current !== findWanted.current) {
       findDone.current = findWanted.current
-      if (now) scrollToRange(now)
+      if (now) scrollToRange(now, frame.current as Element)
       else nowRow?.scrollIntoView?.({ block: 'center' })
       win?.sync()
     }
