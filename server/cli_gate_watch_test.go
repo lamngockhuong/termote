@@ -249,19 +249,19 @@ func TestGateDetachFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.exe = filepath.Join(h.dir, "gone")
-	if c.detachGateWatch(d, time.Second, 0, false) == nil {
+	if c.detachGateWatch(d, time.Second, 0, false, false) == nil {
 		t.Error("a program that is not there began")
 	}
 	t.Setenv(helperEnv, "exit-stderr")
 	c.exe = h.exe
-	if err := c.detachGateWatch(d, time.Second, 0, false); err == nil || !strings.Contains(err.Error(), "ended at once") {
+	if err := c.detachGateWatch(d, time.Second, 0, false, false); err == nil || !strings.Contains(err.Error(), "ended at once") {
 		t.Errorf("one that ends at once = %v", err)
 	}
 	t.Setenv(helperEnv, "sleep")
 	old := gateFirstWait
 	gateFirstWait = 50 * time.Millisecond
 	defer func() { gateFirstWait = old }()
-	if err := c.detachGateWatch(d, time.Second, 0, false); err == nil || !strings.Contains(err.Error(), "gave no reading") {
+	if err := c.detachGateWatch(d, time.Second, 0, false, false); err == nil || !strings.Contains(err.Error(), "gave no reading") {
 		t.Errorf("one that never measures = %v", err)
 	}
 	// The directory cannot be made.
@@ -286,11 +286,12 @@ func TestGateWatchInTerminal(t *testing.T) {
 	newGateSampler = func() gateSampler { return testSampler(file) }
 	gatePowerShell = func() string { return "" }
 	t.Setenv("PATH", t.TempDir())
+	h.set("PATH", t.TempDir()) // no tool whose cache could be asked for
 	c := watchCLI(h)
 	said := &syncText{}
 	c.out, c.outTTY = said, true
 	ended := make(chan error, 1)
-	go func() { ended <- c.cmdGateWatch([]string{"--notify", "--interval", "1s"}) }()
+	go func() { ended <- c.cmdGateWatch([]string{"--notify", "--caches", "--interval", "1s"}) }()
 	gateUntil(t, "it says so", func() bool { return strings.Contains(said.String(), "do not work") })
 	h.reading(gateReading{})
 	gateUntil(t, "the end is seen", func() bool { return strings.Contains(said.String(), "go: room") })

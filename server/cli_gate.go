@@ -17,7 +17,7 @@ import (
 
 const gateUsage = `usage: termote gate [options] -- <command> [arguments]
        termote gate status [--fresh] [--caches] [--json]
-       termote gate watch [--interval <5s>] [--detach] [--notify] [--idle-exit <30m>] | --stop
+       termote gate watch [--interval <5s>] [--detach] [--notify] [--caches] [--idle-exit <30m>] | --stop
        termote gate caches [--json] | clean [<name>...]
        termote gate config [list | get <key> | set <key> <value> | unset <key>] [--project] [--json]
 (see: termote help)`

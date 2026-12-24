@@ -122,6 +122,7 @@ type gateOwner struct {
 	// is not known, and then the PID is never signalled.
 	Start  uint64 `json:"start"`
 	Notify bool   `json:"notify"`
+	Caches bool   `json:"caches,omitempty"`
 }
 
 // owner is the watcher that runs, ok false without one. held without ok is a
@@ -157,7 +158,8 @@ type gateWatch struct {
 	// agent; 0 never.
 	idleExit time.Duration
 	agents   func() (bool, error)
-	notify   *gateNotifier // nil: no notifications
+	notify   *gateNotifier    // nil: no notifications
+	caches   *gateCacheTeller // nil: the caches are not measured
 	// report is told each verdict and its reading; nil when nobody reads it.
 	report func(gateResult, gateReading)
 	logf   func(format string, a ...any)
@@ -367,7 +369,7 @@ func (w *gateWatch) take(now time.Time) error {
 	os.Remove(w.dir.watchOwner()) // of one that was killed
 	w.dir.sweepParts(now)
 	start, _ := gateStartOf(os.Getpid())
-	if err := w.dir.writeJSON(w.dir.watchOwner(), gateOwner{ID: w.id, Kind: w.kind, Version: w.version, PID: os.Getpid(), Start: start, Notify: w.notify != nil}); err != nil {
+	if err := w.dir.writeJSON(w.dir.watchOwner(), gateOwner{ID: w.id, Kind: w.kind, Version: w.version, PID: os.Getpid(), Start: start, Notify: w.notify != nil, Caches: w.caches != nil}); err != nil {
 		w.release() // a watcher without a name could not be asked to go
 		return err
 	}
@@ -421,6 +423,9 @@ func (w *gateWatch) publish(ctx context.Context, r gateReading, gates []gateEntr
 	}
 	if w.report != nil {
 		w.report(res, r)
+	}
+	if w.caches != nil {
+		w.caches.update(ctx, res, now)
 	}
 }
 

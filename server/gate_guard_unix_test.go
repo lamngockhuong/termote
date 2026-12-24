@@ -784,7 +784,7 @@ func TestGateEndProcessUnknown(t *testing.T) {
 	w.release()
 	t.Setenv(helperEnv, "sleep")
 	gateProcNow = func(int) (gateProc, bool) { return gateProc{}, false }
-	err := c.detachGateWatch(d, time.Second, 0, false)
+	err := c.detachGateWatch(d, time.Second, 0, false, false)
 	gateProcNow = lookProc
 	if err == nil || !strings.Contains(err.Error(), "could not be stopped") {
 		t.Fatalf("detach = %v", err)

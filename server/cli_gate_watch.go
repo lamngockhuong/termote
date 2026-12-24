@@ -37,6 +37,7 @@ func (c *cli) cmdGateWatch(args []string) error {
 	detach := fs.Bool("detach", false, "run in the background")
 	stop := fs.Bool("stop", false, "stop the watcher")
 	notify := fs.Bool("notify", false, "desktop notifications")
+	caches := fs.Bool("caches", false, "when a disk is almost full, tell what build caches take")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return flagErr(err)
@@ -51,6 +52,9 @@ func (c *cli) cmdGateWatch(args []string) error {
 	if *idle != 0 && (*idle < time.Minute || *idle > 24*time.Hour) {
 		return usageError("--idle-exit must be from 1m to 24h, or 0 for never")
 	}
+	if *caches && *detach && !*notify {
+		return usageError("--caches in the background needs --notify: nobody would see it")
+	}
 	if *stop {
 		return c.stopGateWatch()
 	}
@@ -59,7 +63,7 @@ func (c *cli) cmdGateWatch(args []string) error {
 		return fmt.Errorf("cannot use %s: %w", c.gateDir(), err)
 	}
 	if *detach {
-		return c.detachGateWatch(dir, *every, *idle, *notify)
+		return c.detachGateWatch(dir, *every, *idle, *notify, *caches)
 	}
 	w := c.watcher(watchStandalone, newGateSampler())
 	w.every, w.idleExit = *every, *idle
@@ -67,6 +71,9 @@ func (c *cli) cmdGateWatch(args []string) error {
 	if *notify {
 		w.notify = newGateNotifier(w.logf)
 		defer w.notify.close()
+	}
+	if *caches {
+		w.caches = c.cacheTeller(w.notify)
 	}
 	if c.outTTY {
 		w.report = c.reportVerdicts()
@@ -78,7 +85,7 @@ func (c *cli) cmdGateWatch(args []string) error {
 		return err
 	}
 	if other != nil {
-		c.sayWatching(*other, *notify)
+		c.sayWatching(*other, *notify, *caches)
 		return nil
 	}
 	c.infof("Watching this machine every %s (PID %d)", formatGateValue(*every), os.Getpid())
@@ -111,10 +118,13 @@ func (c *cli) reportVerdicts() func(gateResult, gateReading) {
 }
 
 // sayWatching tells about the watcher that runs already.
-func (c *cli) sayWatching(o gateOwner, notify bool) {
+func (c *cli) sayWatching(o gateOwner, notify, caches bool) {
 	c.infof("A watcher already runs (PID %d)", o.PID)
 	if notify && !o.Notify {
 		c.warnf("It shows no notifications. Stop it first: termote gate watch --stop")
+	}
+	if caches && !o.Caches {
+		c.warnf("It does not measure caches. Stop it first: termote gate watch --stop")
 	}
 }
 
@@ -220,16 +230,16 @@ func (c *cli) stopGateWatch() error {
 
 // detachGateWatch starts a watcher that outlives this command and returns once
 // it has given its first reading.
-func (c *cli) detachGateWatch(d gateDir, every, idle time.Duration, notify bool) error {
+func (c *cli) detachGateWatch(d gateDir, every, idle time.Duration, notify, caches bool) error {
 	running := func() (gateOwner, bool) {
 		o, _, ok := d.owner()
 		return o, ok && o.Kind == watchStandalone && o.Version == c.version
 	}
 	if o, ok := running(); ok {
-		c.sayWatching(o, notify)
+		c.sayWatching(o, notify, caches)
 		return nil
 	}
-	args := []string{"gate", "watch", "--interval", every.String(), "--idle-exit", idle.String(), "--notify=" + strconv.FormatBool(notify)}
+	args := []string{"gate", "watch", "--interval", every.String(), "--idle-exit", idle.String(), "--notify=" + strconv.FormatBool(notify), "--caches=" + strconv.FormatBool(caches)}
 	logFile := filepath.Join(string(d), gateWatchLog)
 	os.Remove(logFile) // what the last one said
 	began := time.Now()
@@ -247,7 +257,7 @@ func (c *cli) detachGateWatch(d gateDir, every, idle time.Duration, notify bool)
 		select {
 		case <-exited:
 			if o, ok := running(); ok { // another one was faster
-				c.sayWatching(o, notify)
+				c.sayWatching(o, notify, caches)
 				return nil
 			}
 			return fmt.Errorf("the watcher ended at once: %s", plainText(tailFile(logFile, 3)))

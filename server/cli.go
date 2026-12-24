@@ -587,6 +587,7 @@ Commands:
                        [--caches] (and what build caches take) [--json]
   gate watch           Measure the machine for every gate; the server does it while one is used
                        [--interval <5s>] [--detach] [--notify] (desktop notifications)
+                       [--caches] (when a disk is almost full, tell what build caches take)
                        [--idle-exit <30m>] (0: never) [--stop]
   gate caches          What the caches of build tools and package managers take, and the command
                        that cleans each [--json]; caches clean [<name>...] asks for each one,
