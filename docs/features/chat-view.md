@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # Chat view
@@ -79,7 +79,11 @@ condition drops, while the session list catches up with an agent that is startin
   up by name (`server/agent_proc_codex.go`, `server/agent_codex.go#codexJournal.Locate`). Only a
   Codex run with `--no-daemon` writes its own rollout; a Codex started without it, whose rollouts a
   shared `app-server` daemon writes, gets no Chat view. A start from Chat adds `--no-daemon`
-  (`server/agent_proc_codex.go`, `server/agent_start.go#agentStartArgs`).
+  (`server/agent_proc_codex.go`, `server/agent_start.go#agentStartArgs`). On tmux its status is the
+  rollout's latest turn. A turn begun before the Codex process started was cut short by an earlier
+  Codex, so a session resumed after that is idle, not working (`server/agent_codex.go#codexStatus`).
+  This needs a server that was running before that Codex started: with an older Codex, the turn shows
+  as working until the next one ends (`server/agent_proc_clock.go#bootClock`).
 - **OpenCode.** The session comes from the TUI's `--session` argument, or on Herdr from what Herdr's
   OpenCode integration reports. Its messages are read from OpenCode's background service. A TUI
   started without `--session`, or one whose service is not running, shows only the agent's logo

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -130,6 +131,14 @@ func procStartTime(pid int) (string, bool) {
 	}
 	return strconv.FormatUint(uint64(created.HighDateTime)<<32|uint64(created.LowDateTime), 10), true
 }
+
+// procBoot is read from the server's start on, so the clock set back while a
+// process found later runs is seen.
+var procBoot = monoClock()
+
+// procStartWall is the wall time of start, procStartTime's token; zero when
+// it cannot be told, as for a process older than the server.
+func procStartWall(start string) time.Time { return procBoot.since(filetimeWall(start)) }
 
 // procClaudeDir reads CLAUDE_CONFIG_DIR from the process's environment
 // block, else %USERPROFILE%\.claude of the user running the server

@@ -60,6 +60,14 @@ func procStartTime(pid int) (string, bool) {
 	return s, true
 }
 
+// procBoot is read from the server's start on, so the clock set back while a
+// process found later runs is seen.
+var procBoot = monoClock()
+
+// procStartWall is the wall time of start, procStartTime's token; zero when
+// it cannot be told, as for a process older than the server.
+func procStartWall(start string) time.Time { return procBoot.since(lstartWall(start)) }
+
 // procClaudeDir reads CLAUDE_CONFIG_DIR, else HOME, from the process's
 // environment through kern.procargs2, which only the process's own user (or
 // root) can read.
