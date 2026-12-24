@@ -345,6 +345,9 @@ func (a *agentAPI) finishUnchecked(j job) (job, error) {
 		if !cur.checkWaits() || cur.finishing() || cur.Check.RunID != run {
 			return errJobChecking
 		}
+		if cur.leasing() { // its agent is being resumed there
+			return errJobDispatching
+		}
 		cur.Check.holdFinish(askSelfClaim(), cur.Check.Waiting)
 		a.jobs.addEvent(cur, "check", "did not run: the job is being finished")
 		return nil
@@ -384,7 +387,6 @@ func (a *agentAPI) finishLeft(j job, touched bool) {
 			return errNoChange
 		}
 		cur.Check.unwait()
-		cur.Check.NoResume = j.Check.NoResume
 		switch {
 		case touched:
 			cur.State = "review"
@@ -741,7 +743,9 @@ func (a *agentAPI) finishAgentAtRest(ctx context.Context, j job, plan finishPlan
 		return errFinishAgentBackground
 	}
 	// Nothing written yet reads as an empty conversation: nothing unread.
-	res, err := a.readCached(s, "", "")
+	// Beside this: a read may wait for others of a transcript, or for a disk,
+	// that take no notice of ctx.
+	res, err := gateTry(ctx, checkLooks, "finish of job "+j.ID, func() (transcriptResponse, error) { return a.readCached(s, "", "") })
 	if err != nil {
 		return err
 	}

@@ -1248,7 +1248,8 @@ func (a *agentAPI) jobViewOf(f jobFile, j job, live jobLive) jobView {
 		v.Check.Made, v.Check.PID, v.Check.ProcStart = nil, 0, ""
 	}
 	if j.finishing() { // to a client, a check that waits
-		v.Check.State, v.Check.NoResume = checkRunning, false
+		v.Check.State = checkRunning
+		v.Check.mayResume()
 	}
 	return v
 }

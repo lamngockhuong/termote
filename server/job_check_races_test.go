@@ -2,11 +2,13 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -87,6 +89,66 @@ func TestJobCheckStoppedBeforeALateWrite(t *testing.T) {
 	<-looked
 	ct.agent.setup.runs.stopRun(run)
 	ct.agent.jobs.writeMu.Unlock()
+	ct.settle()
+	if j := ct.want("active", "", ""); j.Check.Lost != 0 || ct.ran() != 0 {
+		t.Errorf("%+v, %d runs", j.Check, ct.ran())
+	}
+}
+
+// deadDisk has every look at a folder under dir wait, once it is set to, until
+// the test is over, as on a disk whose server is gone.
+func deadDisk(t *testing.T, dir string) (dead *atomic.Bool, asked <-chan struct{}) {
+	t.Helper()
+	dead = new(atomic.Bool)
+	ask, over := make(chan struct{}, 100), make(chan struct{})
+	was := setupRealPath
+	setupRealPath = func(p string) (string, error) {
+		if dead.Load() && strings.HasPrefix(p, dir) {
+			ask <- struct{}{}
+			<-over
+		}
+		return was(p)
+	}
+	t.Cleanup(func() { dead.Store(false); close(over) })
+	return dead, ask
+}
+
+// The disk of one worktree does not answer: the runs of the others go on, and so
+// does the ledger, which the start of a check holds.
+func TestSetupRunsBesideADeadDisk(t *testing.T) {
+	runs, err := newWorktreeSetupRuns(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(runs.stopAll)
+	dir := t.TempDir()
+	dead, asked := deadDisk(t, dir)
+	dead.Store(true)
+	go runs.latestRun(dir, "check")
+	<-asked
+	done := make(chan struct{})
+	go func() { runs.isActive("x"); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(20 * time.Second):
+		t.Error("the runs of every worktree wait for one disk")
+	}
+}
+
+// The disk goes as the slot comes: the check can still be stopped, and gives
+// its slot back.
+func TestJobCheckDiskGoneAsItBegins(t *testing.T) {
+	ct := doneCheckTest(t, nil)
+	h := gated(t, ct)
+	dead, asked := deadDisk(t, ct.repo)
+	free := h.holdSlots()
+	run := ct.waits()
+	dead.Store(true)
+	free()
+	<-asked
+	ct.agent.setup.runs.stopRun(run)
+	gateUntil(t, "the slot is free", h.slotsFree)
+	dead.Store(false)
 	ct.settle()
 	if j := ct.want("active", "", ""); j.Check.Lost != 0 || ct.ran() != 0 {
 		t.Errorf("%+v, %d runs", j.Check, ct.ran())
@@ -394,6 +456,111 @@ func TestJobFinishHoldOfAnother(t *testing.T) {
 	}
 	if _, err := ft.agent.finishStill(second, true); err != nil {
 		t.Errorf("the second finish = %v", err)
+	}
+}
+
+// Whether the agent of a job may be resumed is, after a finish that failed,
+// what it was before it, or what the user made it meanwhile.
+func TestJobFinishKeepsNoResume(t *testing.T) {
+	held := func(t *testing.T) (*finishTest, job) {
+		ft := waitingFinish(t, false)
+		j := ft.job()
+		if _, err := ft.agent.finishUnchecked(j); err != nil {
+			t.Fatal(err)
+		}
+		return ft, j
+	}
+	want := func(ft *finishTest, what string, noResume bool) {
+		t.Helper()
+		if j := ft.job(); j.finishing() || j.Check == nil || j.Check.NoResume != noResume {
+			t.Errorf("%s: %+v", what, j.Check)
+		}
+	}
+	ft, before := held(t)
+	ft.agent.finishLeft(before, false)
+	want(ft, "failed", false)
+
+	ft, before = held(t)
+	ft.agent.checkedPanesClosed([]string{before.Agent.Key})
+	ft.agent.finishLeft(before, false)
+	want(ft, "its pane closed meanwhile", true)
+
+	ft, before = held(t)
+	ft.set(func(j *job) { was := j.clone(); j.State = "review"; j.dropCheck(was, true) })
+	ft.agent.finishLeft(before, false)
+	want(ft, "set to review by a command", false)
+
+	ft, before = held(t)
+	ft.set(func(j *job) { was := j.clone(); j.Prompt = "other"; j.dropCheck(was, true) })
+	ft.agent.finishLeft(before, false)
+	want(ft, "another prompt", false)
+
+	ft, _ = held(t)
+	ft.set(func(j *job) { j.Check.PID, j.Check.ProcStart = 1<<30, "gone" })
+	ft.agent.settleLostChecks(t.Context())
+	want(ft, "the server gone", false)
+	if j := ft.job(); j.State != "review" {
+		t.Errorf("job %s", j.State)
+	}
+}
+
+// An answer for the agent that is gone waits while a finish holds the job: the
+// agent is not resumed in the worktree it takes apart, nor the job held while
+// its agent is being resumed.
+func TestJobFinishKeepsItsAgentGone(t *testing.T) {
+	ft := waitingFinish(t, false)
+	ft.set(func(j *job) {
+		j.Agent.Session, j.Worktree = "11111111-1111-4111-8111-111111111111", &jobTree{Branch: "b", Dir: "/src/app-wt"}
+	})
+	before := ft.job()
+	asks := []ask{{ID: "Q1", Job: ft.id, State: askAnswered, AnsweredBy: "pwa", Delivery: deliveryPending}}
+	lease := jobLease{Resume: true, Step: leaseTaken}
+	if !ft.agent.needsResume(jobFile{Asks: asks}, Snapshot{}, before) {
+		t.Fatal("not resumed without a finish")
+	}
+	if _, err := ft.agent.finishUnchecked(before); err != nil {
+		t.Fatal(err)
+	}
+	if ft.agent.needsResume(jobFile{Asks: asks}, Snapshot{}, ft.job()) {
+		t.Error("resumed during the finish")
+	}
+	ft.set(func(j *job) { j.Run.ApprovedFrom = &jobRunSource{} })
+	if _, err := ft.agent.jobs.takeLease(ft.id, runDigest(ft.job()), lease); err != errJobNotTodo {
+		t.Errorf("a lease during the finish = %v", err)
+	}
+	// The other way round.
+	ft = waitingFinish(t, false)
+	before = ft.job()
+	ft.set(func(j *job) { j.Dispatch.Lease = &lease })
+	if _, err := ft.agent.finishUnchecked(before); err != errJobDispatching {
+		t.Errorf("a finish during the resume = %v", err)
+	}
+}
+
+// The reads of transcripts are held up: a finish waits for one only so long.
+func TestJobFinishTranscriptsHeldUp(t *testing.T) {
+	ft := waitingFinish(t, false)
+	plan, err := ft.agent.finishCheck(t.Context(), ft.job(), jobFinishInput{Close: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range cap(transcriptReads) {
+		transcriptReads <- struct{}{}
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- ft.agent.finishAgentAtRest(ctx, ft.job(), plan) }()
+	select {
+	case err = <-done:
+	case <-time.After(20 * time.Second):
+		err = nil
+	}
+	for range cap(transcriptReads) {
+		<-transcriptReads
+	}
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("at rest = %v", err)
 	}
 }
 

@@ -154,7 +154,7 @@ func newWorktreeSetupRuns(dir string) (*worktreeSetupRuns, error) {
 			}
 			s.writeMeta(m)
 		}
-		s.index(m)
+		s.index(setupRunKey(m.Worktree), m)
 	}
 	return s, nil
 }
@@ -197,11 +197,13 @@ func latestKey(key, kind string) string {
 	return kind + "\x00" + key
 }
 
-// index records m as the newest of its worktree and kind unless a newer
-// run is recorded; under mu, or before the registry is shared.
-func (s *worktreeSetupRuns) index(m setupRunMeta) {
+// index records m as the newest of its worktree (key) and kind unless a newer
+// run is recorded; under mu, or before the registry is shared. The key is read
+// before mu is taken, here as everywhere: its disk may not answer, and the
+// ledger waits for mu as a check begins.
+func (s *worktreeSetupRuns) index(key string, m setupRunMeta) {
 	s.byID[m.RunID] = m
-	k := latestKey(setupRunKey(m.Worktree), m.Kind)
+	k := latestKey(key, m.Kind)
 	if cur, ok := s.latest[k]; !ok || cur.RunID == m.RunID || !cur.Started.After(m.Started) {
 		s.latest[k] = m
 	}
@@ -273,10 +275,11 @@ func (s *worktreeSetupRuns) start(spec setupRunSpec) (setupRunMeta, error) {
 	if spec.Prepare != nil {
 		warnings = spec.Prepare(lg)
 	}
+	indexed := setupRunKey(spec.Worktree)
 	s.mu.Lock()
 	r.meta.Warnings = warnings
 	meta := r.meta
-	s.index(meta)
+	s.index(indexed, meta)
 	s.mu.Unlock()
 	s.writeMeta(meta)
 	s.changed(meta)
@@ -327,6 +330,7 @@ func (s *worktreeSetupRuns) begin(ctx context.Context, r *setupRun) bool {
 // and the rerun guard see the run going on until all of them see it ended.
 func (s *worktreeSetupRuns) finish(r *setupRun, lg *setupLog, state string, exit int) {
 	var meta setupRunMeta
+	var key string
 	if lg != nil {
 		s.mu.Lock()
 		meta = r.meta
@@ -334,11 +338,12 @@ func (s *worktreeSetupRuns) finish(r *setupRun, lg *setupLog, state string, exit
 		t := s.now().UTC().Round(0)
 		meta.State, meta.Exit, meta.Ended = state, exit, &t
 		s.writeMeta(meta)
+		key = setupRunKey(meta.Worktree)
 	}
 	s.mu.Lock()
 	if lg != nil {
 		r.meta = meta
-		s.index(meta)
+		s.index(key, meta)
 	}
 	delete(s.active, r.key)
 	s.mu.Unlock()
@@ -448,9 +453,10 @@ func (s *worktreeSetupRuns) stopRun(id string) {
 
 // latestRun is the newest run of kind in the worktree.
 func (s *worktreeSetupRuns) latestRun(path, kind string) (setupRunMeta, bool) {
+	key := setupRunKey(path)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	m, ok := s.latest[latestKey(setupRunKey(path), kind)]
+	m, ok := s.latest[latestKey(key, kind)]
 	return m, ok
 }
 
