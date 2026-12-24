@@ -405,7 +405,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   menu and dialogs speak it before a page loads; a saved value the app does not speak reads as `en`
   (`SavedLocale`). A click opens only a link Go
   built itself and that matches `ValidLink` (a pane of this server or a machine, that pane's Chat with the
-  exact suffix `?view=chat` and nothing after it, or the Plan), always in the main window. No native notification shows while any window of the app is on screen and focused, asked
+  exact suffix `?view=chat` and nothing after it, or the Plan, alone or with `&job=` and a job's id of 16 hex digits), always in the main window. No native notification shows while any window of the app is on screen and focused, asked
   of each window as it is at that moment (the page shows its own banner); a hidden window is not on screen.
   The notice that the app still runs, sent once the first time the main window hides (`closeHint`), is one
   of the app's own texts with the fixed link `/`, kept as sent in `settings.json` only once it was. On

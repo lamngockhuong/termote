@@ -23,7 +23,7 @@ ids are described in [session-tabs](session-tabs.md); focus windows opened from 
 | -------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------- |
 | Address bar `#/s/<group>/<tab>[/<pane>][?…]` | Anyone who can sign in | Read on load and on every hash change (`pwa/src/App.tsx#App`)                                           |
 | **Copy link** in the More menu               | Anyone                 | Copies the link of what is on screen (`pwa/src/App.tsx#copyLink`)                                       |
-| `#/overview[?solo=1][&plan=1]`               | Anyone                 | The agent overview, see [agent-overview](agent-overview.md) (`pwa/src/utils/deep-link.ts#Screen`)       |
+| `#/overview[?solo=1][&plan=1[&job=<id>]]`    | Anyone                 | The agent overview, see [agent-overview](agent-overview.md) (`pwa/src/utils/deep-link.ts#Screen`)       |
 | `termote url [options]`                      | Machine owner          | Prints a link from the command line (`server/cli_url.go#cli.cmdURL`)                                    |
 | Herdr plugin (`termote url --herdr`)         | Herdr user             | Link to the Herdr pane the plugin ran on (`server/cli_url.go#cli.herdrContext`); see Herdr plugin below |
 | Notifications                                | Anyone with push       | A notification opens its pane by link (`pwa/src/utils/agent-notify.ts#hash`)                            |

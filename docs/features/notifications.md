@@ -115,7 +115,9 @@ cleaned and capped at 64 characters, and a workspace hidden on this browser is l
 (`pwa/src/utils/agent-notify.ts#notificationContent`; names capped by `cleanName`,
 `pwa/src/utils/agent-notify.ts#NAME_MAX`, `#cleanName`;
 `pwa/src/hooks/use-agent-notifications.ts#useAgentNotifications`). A click opens the pane through
-its deep link; a link kept by the worker is taken once, at most 60 s old
+its deep link, and a job's the Plan on that job
+(`pwa/src/utils/deep-link.ts#formatOverviewJobLink`): its card is marked and scrolled to, and its
+details open where the device may read them (`pwa/src/components/overview-jobs.tsx#OverviewJobs`). A link kept by the worker is taken once, at most 60 s old
 (`pwa/src/hooks/use-agent-notifications.ts#useAgentNotifications`, `#takePendingLink`).
 
 ### App badge and page title

@@ -30,7 +30,7 @@ The overview has two tabs. **Agents** holds the agents' cards; its label counts 
 those waiting on you. **Plan** holds the jobs of an [orchestrator](/usage/orchestrator/); its label
 counts the open jobs and, in red, those whose agent waits on you. Without a job ledger on the server
 there is only Agents, and no tabs. The overview opens on the tab you looked at last on this device;
-a job's notification opens the Plan, and the header's usage chip opens Agents on its pane's card.
+a job's notification opens the Plan on that job, and the header's usage chip opens Agents on its pane's card.
 What is open in one tab (a dialog skipped, a History, a job's details) stays open while you look at
 the other.
 
@@ -154,7 +154,7 @@ grant and its history. Each grant in force says when it ends and how often it wa
   `--no-auth`.
 
 When the orchestrator moves a job to review, a device with notifications on gets a push; tapping
-it opens the Plan. A [view-only device](/usage/devices/#view-only) sees each job's title,
+it opens the Plan on that job, with its details. A [view-only device](/usage/devices/#view-only) sees each job's title,
 state, pane and branch, its priority, what it waits on and its workspace only, and a job opens
 nothing.
 

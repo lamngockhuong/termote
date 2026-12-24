@@ -60,10 +60,10 @@ interface Props {
   agents: JobAgentChoice[]
   // Opens the pane of one of agents, as its card would
   onOpenPane: (paneId: string) => void
-  // A new object brings the section into view and focuses its title (a
-  // job's notification was tapped); onFocused says it was done, so the
-  // same request is not met again
-  focus?: object
+  // A new object brings the section into view and focuses its title, or
+  // shows the job it names (a job's notification was tapped); onFocused says
+  // it was taken, so the same request is not met again
+  focus?: { job?: string }
   onFocused?: () => void
   // The overview's Activity is open, and the screen wide enough for it to
   // be a column (1280px)
@@ -134,6 +134,30 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
   return null
 }
 
+// Under a column's sticky heading (h-7), with some room
+const JOB_TOP = 40
+
+// Scrolls the overview's own scroller, the one around list, and nothing else,
+// until el is offset below its top. Found from list, not el: a finished job's
+// table and the graph scroll sideways in boxes of their own, which count as
+// scrollers. scrollIntoView (and a plain focus) also scroll every overflow:
+// hidden ancestor up to the root when that scroller cannot bring el there
+// (the columns scroll on their own, so it rarely can): the whole app went up
+// by the header's height, cutting it off under the title bar above a blank
+// band.
+function scrollPlan(
+  list: HTMLElement,
+  el: HTMLElement,
+  offset: (scroller: HTMLElement) => number,
+) {
+  const scroller = scrollParent(list)
+  if (scroller)
+    scroller.scrollTop +=
+      el.getBoundingClientRect().top -
+      scroller.getBoundingClientRect().top -
+      offset(scroller)
+}
+
 // The overview's Plan: the jobs an orchestrator agent handed out, kept by
 // the server (use-jobs.ts), in columns by what they need from the user
 // (on a phone one under another), the finished ones in a table. A full
@@ -198,6 +222,7 @@ export function OverviewJobs({
   const finishedId = useId()
   const detailTitleId = useId()
   const titleRef = useRef<HTMLHeadingElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const [showFinished, setShowFinished] = useState(false)
   // undefined: no editor; null: a new job
   const [editing, setEditing] = useState<Job | null | undefined>()
@@ -206,6 +231,14 @@ export function OverviewJobs({
   const [chaining, setChaining] = useState<string | null>(null)
   // The job whose details are open, by id: read again from each read
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  // The job a notification asked for, until it is shown: a page that slept
+  // may hear of it before the read that lists it. laidOut: what hid it was
+  // put aside, so the next render draws it
+  const [asked, setAsked] = useState<{ id: string; laidOut?: boolean }>()
+  const askedJob = asked && visibleJobs.find((j) => j.id === asked.id)
+  // The last one shown so: marked on a view-only device, which opens no
+  // details, and shown over the workspace filter until that is changed
+  const [revealedId, setRevealedId] = useState<string>()
   // The sheet on how an agent fills the Plan
   const [setupOpen, setSetupOpen] = useState(false)
   const canWrite = !readOnly && !store.readOnly
@@ -223,10 +256,16 @@ export function OverviewJobs({
   // A workspace with no job now shows every workspace; the choice stays
   // saved, for when its job is listed there again (a workspace opened again,
   // a list read before its repository was known)
-  const filter =
+  const chosenFilter =
     byWorkspace && ownerFilter === undefined
       ? effectiveFilter(view.filter, jobs, named)
       : 'all'
+  const revealedJob = jobs.find((j) => j.id === revealedId)
+  const filter =
+    revealedJob && filterJobs([revealedJob], chosenFilter).length === 0
+      ? 'all'
+      : chosenFilter
+  const markedId = canWrite ? selected?.id : revealedId
   const grouped = byWorkspace && view.grouped
   // The text the jobs shown hold in their title or id: this page's only
   const [query, setQuery] = useState('')
@@ -238,18 +277,51 @@ export function OverviewJobs({
     if (!focus || !shown) return
     // Shown, so the title is drawn
     const title = titleRef.current!
-    // Only the overview's own scroller moves. scrollIntoView (and a plain
-    // focus) also scroll every overflow: hidden ancestor up to the root when
-    // that scroller cannot bring the title to its top (the columns scroll on
-    // their own, so it rarely can): the whole app went up by the header's
-    // height, cutting it off under the title bar above a blank band.
-    const scroller = scrollParent(title)
-    if (scroller)
-      scroller.scrollTop +=
-        title.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+    scrollPlan(listRef.current!, title, () => 0)
     title.focus({ preventScroll: true })
+    setAsked(focus.job ? { id: focus.job } : undefined)
     onFocused?.()
   }, [focus, shown, onFocused])
+  useEffect(() => {
+    if (!asked || !askedJob) return
+    if (!asked.laidOut) {
+      // First what hides the job goes, and what changes the layout comes
+      setQuery('')
+      if (ownerFilter !== undefined && !jobOwnedByPane(askedJob, ownerFilter))
+        onClearOwner?.()
+      if (jobFinished(askedJob.state)) setShowFinished(true)
+      onCloseActivity?.()
+      if (canWrite && wide) setSelectedId(asked.id)
+      setRevealedId(asked.id)
+      setAsked({ id: asked.id, laidOut: true })
+      return
+    }
+    // Not drawn: the graph leaves out a job with no dependency
+    const list = listRef.current!
+    const el = list.querySelector<HTMLElement>(
+      `[data-job="${asked.id}"], [data-node="${asked.id}"]`,
+    )
+    if (el) {
+      scrollPlan(list, el, (scroller) =>
+        Math.max(JOB_TOP, (scroller.clientHeight - el.offsetHeight) / 2),
+      )
+      const button = el.matches('button')
+        ? el
+        : el.querySelector<HTMLElement>('button[aria-pressed]')
+      button?.focus({ preventScroll: true })
+    }
+    // After the focus: the sheet gives it back to the job as it closes
+    if (canWrite && !wide) setSelectedId(asked.id)
+    setAsked(undefined)
+  }, [
+    asked,
+    askedJob,
+    canWrite,
+    wide,
+    ownerFilter,
+    onClearOwner,
+    onCloseActivity,
+  ])
   // A job gone from the ledger closes its details, unless its editor shows
   // why (removed elsewhere) and is still open
   useEffect(() => {
@@ -304,12 +376,12 @@ export function OverviewJobs({
   // column's sticky heading (h-7), never under it. On the button too: a
   // margin counts only on the element brought into view
   const card = (job: Job) => (
-    <li key={job.id} className="scroll-mt-7 **:scroll-mt-7">
+    <li key={job.id} data-job={job.id} className="scroll-mt-7 **:scroll-mt-7">
       <JobCard
         job={job}
         now={now}
         onSelect={canWrite ? choose : undefined}
-        selected={job.id === selected?.id}
+        selected={job.id === markedId}
         jobs={store.jobs}
         hidden={hiddenGroupIds}
         onFilterOwner={onFilterOwner}
@@ -424,7 +496,7 @@ export function OverviewJobs({
 
   return (
     <section aria-labelledby={titleId} className="flex h-full gap-5">
-      <div className="flex min-w-0 flex-1 flex-col gap-4 pb-4">
+      <div ref={listRef} className="flex min-w-0 flex-1 flex-col gap-4 pb-4">
         <div className="flex flex-wrap items-center gap-3">
           {/* The tab says Plan: its name is for a screen reader, and where a
             job's notification puts the focus */}
@@ -538,7 +610,10 @@ export function OverviewJobs({
                 jobs={jobs}
                 groups={named}
                 view={{ ...view, filter, grouped }}
-                onChange={setView}
+                onChange={(next) => {
+                  setRevealedId(undefined)
+                  setView(next)
+                }}
               />
             )}
           </div>
@@ -609,7 +684,7 @@ export function OverviewJobs({
             filter={filter}
             hidden={hiddenGroupIds}
             search={query}
-            selectedId={selected?.id}
+            selectedId={markedId}
             onSelect={canWrite ? choose : undefined}
             onApproveChain={
               canWrite && store.canGrant && canChain ? setChaining : undefined
@@ -708,11 +783,12 @@ export function OverviewJobs({
                     {jobGroups.finished.map((job) => {
                       const title = visibleUnsafe(job.title)
                       const branch = jobBranch(job)
-                      const isSelected = job.id === selected?.id
+                      const isSelected = job.id === markedId
                       const expiry = expiries.get(job.id)
                       return (
                         <tr
                           key={job.id}
+                          data-job={job.id}
                           className={`border-b border-border last:border-b-0 ${isSelected ? 'bg-accent/10' : ''}`}
                         >
                           <th scope="row" className="px-2.5 py-1 font-medium">

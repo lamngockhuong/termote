@@ -19,7 +19,11 @@ import type {
 } from '../types/session'
 import { agentCards, type OverviewCard } from '../utils/agent-cards'
 import { stuckFor } from '../utils/agent-stuck'
-import { asksOverviewPlan } from '../utils/deep-link'
+import {
+  asksOverviewPlan,
+  dropOverviewJob,
+  overviewPlanJob,
+} from '../utils/deep-link'
 import { visibleGroups, visibleSessions } from '../utils/hidden-workspaces'
 import { jobOfPane } from '../utils/job-of-pane'
 import { groupJobs, jobWorkspace, visibleAsks } from '../utils/jobs'
@@ -158,10 +162,17 @@ export function OverviewScreen({
   // Focus moves into the overview and back to where it was when it closes.
   const titleRef = useRef<HTMLHeadingElement>(null)
   // The Plan asked for by the address (a job's notification), now or once
-  // open: it takes focus over the title
-  const [planFocus, setPlanFocus] = useState<object | undefined>(() =>
-    asksOverviewPlan(window.location.hash) ? {} : undefined,
+  // open: it takes focus over the title, and shows the job the address names
+  const [planFocus, setPlanFocus] = useState<{ job?: string } | undefined>(
+    () =>
+      asksOverviewPlan(window.location.hash)
+        ? { job: overviewPlanJob(window.location.hash) }
+        : undefined,
   )
+  // Kept here now, so the address no longer needs to name it
+  useEffect(() => {
+    if (planFocus?.job) dropOverviewJob()
+  }, [planFocus])
   const askedPlan = useRef(!!planFocus)
   // Without a job ledger there is no Plan, and no tabs
   const jobs = useJobs()
@@ -194,7 +205,7 @@ export function OverviewScreen({
       const hash = e.newURL ? new URL(e.newURL).hash : window.location.hash
       if (!asksOverviewPlan(hash)) return
       setTab('plan')
-      setPlanFocus({})
+      setPlanFocus({ job: overviewPlanJob(hash) })
       // As a tab chosen by hand: the Plan has no picking
       setPicking(false)
       setPicked(new Set())

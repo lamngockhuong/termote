@@ -129,7 +129,7 @@ func TestWebhookPostJobLink(t *testing.T) {
 	cfg := webhookConfig{Preset: presetJSON, Secret: "http://x/h", LinkBase: "https://h", Lang: "en"}
 	m := &webhookMessage{Kind: "job_ci_failed", JobID: "j1", JobTitle: "Fix login", Machine: "box"}
 	v := decodePost(t, buildWebhookPost(cfg, m))
-	if v["url"] != "https://h/#/overview?plan=1" || v["text"] != `box · Job "Fix login": checks failed` {
+	if v["url"] != "https://h/#/overview?plan=1&job=j1" || v["text"] != `box · Job "Fix login": checks failed` {
 		t.Fatalf("body = %v", v)
 	}
 	m = &webhookMessage{Kind: scheduleMissedKind, ScheduleID: "s1", ScheduleTitle: "Nightly"}
