@@ -128,7 +128,9 @@ could not save that its command runs, the variable names the parent's process in
 - The guard starts the command as a held process, which becomes the command, with the same PID, group and
   standard files, only after the gate was told its PID and start time. When the guard alone is killed, the gate
   ends the command, and one still held ends by itself without having run anything
-  (`server/gate_guard_unix.go#heldCommand`, `#runGateHeld`).
+  (`server/gate_guard_unix.go#heldCommand`, `#runGateHeld`). A guard that hangs before it told that the command
+  began does not hold up a signal to the gate: after 2 seconds the gate ends the guard and all it started
+  (`server/gate_guard_unix.go#startGuard`, `#guardedChild.end`).
 - Without a start time after a second of asking, the command does not run. A process is stopped, continued,
   killed or given a signal sent to the gate only after a look at that PID shows the start time it is known by; a
   signal for the command waits while there is no answer

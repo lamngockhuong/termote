@@ -1255,7 +1255,9 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   - A check's command and what it leaves behind are ended by their process group, and only while the group's leader
     is still the guard, by PID and start time, or no process has that PID (`checkGroup.same`). The guard also ends those
     below it that left the group but not its session (`endOwnGroup`), which it finds on Linux only: on macOS a
-    background process that calls `setpgid` goes on, and one that calls `setsid` does on both. When the group cannot be told,
+    background process that calls `setpgid` goes on, and one that calls `setsid` does on both. A guard that hangs is ended with everything below
+    it (`guardedChild.end`), also before it told that the command began: a start heeds its caller's end
+    (`startGuard`, `guardStartWait`), and returns, so the slot is freed, only once the command is gone. When the group cannot be told,
     nothing is sent and the guard ends the command itself (`guardedChild.leave`). The command runs without a
     guard only when the guard told that it never ran (`errGateGuard`), so never twice
   - `TERMOTE_GATE_ENTRY` only makes an inner gate skip the wait when it names a live record that runs a

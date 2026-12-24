@@ -101,7 +101,7 @@ func newGateRunTest(t *testing.T, h *gateHome, flags map[string]string) *gateRun
 	r.sampler.psi = func() (*gatePSI, error) { r.mu.Lock(); defer r.mu.Unlock(); return r.load.PSI, nil }
 	r.volumes = func(context.Context) []gateVolume { r.mu.Lock(); defer r.mu.Unlock(); return r.vols }
 	r.writer = func(context.Context) string { return "backup" }
-	r.start = func(s gateSpec) (gateChild, error) {
+	r.start = func(_ context.Context, s gateSpec) (gateChild, error) {
 		r.specs = append(r.specs, s)
 		return r.child, nil
 	}
@@ -181,7 +181,10 @@ func TestGateRunTimeout(t *testing.T) {
 	r.see(gateReading{Memory: ptr(99.0)})
 	state := ""
 	start := r.start
-	r.start = func(s gateSpec) (gateChild, error) { state = r.ticket.state(); return start(s) }
+	r.start = func(ctx context.Context, s gateSpec) (gateChild, error) {
+		state = r.ticket.state()
+		return start(ctx, s)
+	}
 	if code, err := r.run(); code != 3 || err != nil || state != gateOver || len(r.specs[0].locks) != 1 {
 		t.Errorf("anyway = %d, %v, %s, %d locks", code, err, state, len(r.specs[0].locks))
 	}
@@ -387,7 +390,7 @@ func TestGateRunStartErrors(t *testing.T) {
 	}{{os.ErrNotExist, 127, "did not start"}, {syscall.ENOEXEC, 126, "#! line"}, {os.ErrPermission, 126, "permission"},
 		{errGateGuard{os.ErrNotExist}, 126, "just updated"}} {
 		r := newGateRunTest(t, newGateHome(t), nil)
-		r.start = func(gateSpec) (gateChild, error) { return nil, x.err }
+		r.start = func(context.Context, gateSpec) (gateChild, error) { return nil, x.err }
 		_, err := r.run()
 		wantExit(t, err, x.code, x.text)
 	}

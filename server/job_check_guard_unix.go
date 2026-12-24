@@ -21,7 +21,7 @@ func runGuardedCommand(ctx context.Context, exe string, locks []*os.File, dir st
 	shell, args, err := setupShell(line)
 	var g *guardedChild
 	if err == nil {
-		g, err = startGuard(gateSpec{exe: exe, path: shell, argv: append([]string{shell}, args...), vars: env, locks: locks, dir: dir, out: lg})
+		g, err = startGuard(ctx, gateSpec{exe: exe, path: shell, argv: append([]string{shell}, args...), vars: env, locks: locks, dir: dir, out: lg})
 	}
 	var none errGateGuard
 	if errors.As(err, &none) { // the command never ran
@@ -29,9 +29,9 @@ func runGuardedCommand(ctx context.Context, exe string, locks []*os.File, dir st
 		return runSetupCommand(ctx, dir, env, line, lg)
 	}
 	if err != nil {
-		return 0, err // it may have begun: not once more
+		return 0, err // it may have begun, or was given up: not once more
 	}
-	group := guardGroup(g.cmd.Process.Pid)
+	group := g.group
 	var end gateExit
 	ends := func(within time.Duration) bool {
 		select {
@@ -49,7 +49,7 @@ func runGuardedCommand(ctx context.Context, exe string, locks []*os.File, dir st
 		if !group.ask() || !ends(setupKillWait) {
 			g.leave()
 			if !ends(setupKillWait) {
-				group.kill(g.cmd)
+				g.end()
 				end = <-g.done()
 			}
 		}

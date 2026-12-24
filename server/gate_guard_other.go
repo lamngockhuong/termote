@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
@@ -17,7 +18,7 @@ type plainChild struct {
 	ended chan gateExit
 }
 
-func startGateChild(s gateSpec) (gateChild, error) {
+func startGateChild(_ context.Context, s gateSpec) (gateChild, error) {
 	cmd := &exec.Cmd{Path: s.path, Args: s.argv, Env: s.vars, Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr}
 	if err := cmd.Start(); err != nil {
 		return nil, err

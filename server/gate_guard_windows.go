@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -77,7 +78,7 @@ func throughCmd(cmd *exec.Cmd, dir string) error {
 	return nil
 }
 
-func startGateChild(s gateSpec) (gateChild, error) {
+func startGateChild(_ context.Context, s gateSpec) (gateChild, error) {
 	cmd, err := gateCmd(s)
 	if err != nil {
 		return nil, err

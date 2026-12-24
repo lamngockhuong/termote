@@ -124,7 +124,7 @@ func TestGateWindowsCmd(t *testing.T) {
 	if _, err := gateCmd(gateSpec{path: "x.cmd", argv: []string{"x", "a\nb"}}); err == nil {
 		t.Error("a line break was passed")
 	}
-	if _, err := startGateChild(gateSpec{path: "x.cmd", argv: []string{"x", "a\nb"}}); err == nil {
+	if _, err := startGateChild(t.Context(), gateSpec{path: "x.cmd", argv: []string{"x", "a\nb"}}); err == nil {
 		t.Error("a line break was started")
 	}
 	if err := runNested(gateSpec{path: "x.cmd", argv: []string{"x", "a\nb"}}); err == nil {

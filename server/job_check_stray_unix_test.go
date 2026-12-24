@@ -5,6 +5,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
+	"path/filepath"
 	"runtime"
 	"testing"
 	"time"
@@ -81,4 +83,42 @@ func TestCheckGuardHangs(t *testing.T) {
 		t.Errorf("processes of the command = %v", pids)
 	}
 	gateGone(t, pids)
+}
+
+// The guard hangs before it told that the command began: the end of the check
+// ends it, and everything the command started, all the same.
+func TestCheckGuardStuckStarting(t *testing.T) {
+	h := quickGate(t)
+	for _, when := range []string{"untold", "told", "running"} {
+		file, work := filepath.Join(t.TempDir(), "pid"), t.TempDir()
+		ctx, cancel := context.WithCancel(t.Context())
+		type result struct {
+			code int
+			err  error
+		}
+		ended := make(chan result, 1)
+		var out bytes.Buffer
+		go func() {
+			code, err := runGuardedCommand(ctx, h.exe, nil, t.TempDir(), append(terminalEnv(), "GATE_TEST_GUARD_DIES=stuck-"+when+" "+file),
+				"'"+h.exe+"' do tree '"+work+"' 1; true", &out)
+			ended <- result{code, err}
+		}()
+		pids := stuckGuard(file, t.Context().Done())
+		cancel()
+		select {
+		case r := <-ended:
+			if !errors.Is(r.err, context.Canceled) {
+				t.Errorf("%s: %d, %v, %q", when, r.code, r.err, out.String())
+			}
+			if pids = append(pids, tickers(work)...); anyAlive(pids) {
+				t.Errorf("%s: left running: %v", when, pids)
+			}
+		case <-time.After(20 * time.Second):
+			t.Errorf("%s: the check does not end", when)
+		}
+		for _, p := range pids {
+			testKill(p)
+		}
+		gateGone(t, pids)
+	}
 }

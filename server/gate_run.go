@@ -30,7 +30,7 @@ type gateRun struct {
 	sampler gateSampler
 	volumes func(context.Context) []gateVolume
 	shared  func() (gateReading, bool) // a watcher's reading, when it is recent
-	start   func(gateSpec) (gateChild, error)
+	start   func(context.Context, gateSpec) (gateChild, error)
 	writer  func(context.Context) string
 
 	loadWaits  []time.Duration // how long to wait for the machine, the last repeated
@@ -92,7 +92,7 @@ func (g *gateRun) run() (int, error) {
 		defer func() { g.ticket.close() }()
 	}
 	if errors.Is(err, errGateInterrupted) {
-		return g.interrupted(), nil
+		return g.interrupted(gateNotBegun), nil
 	}
 	if err != nil {
 		return gateExitNotRun, err
@@ -104,9 +104,11 @@ func (g *gateRun) notRun(why string) error {
 	return &exitError{code: gateExitNotRun, msg: fmt.Sprintf("The command did not run: %s (waited %s).", why, gateWait(g.began))}
 }
 
-func (g *gateRun) interrupted() int {
+const gateNotBegun = "Interrupted while waiting; the command did not run."
+
+func (g *gateRun) interrupted(said string) int {
 	n, _ := g.signals.first().(syscall.Signal)
-	g.c.gatef("Interrupted while waiting; the command did not run.")
+	g.c.gatef("%s", said)
 	return gateExitSignalBase + int(n)
 }
 
@@ -360,7 +362,7 @@ func (g *gateRun) lowPriority() bool {
 // command runs the command and waits for it.
 func (g *gateRun) command(over bool) (int, error) {
 	if g.signals.first() != nil {
-		return g.interrupted(), nil
+		return g.interrupted(gateNotBegun), nil
 	}
 	if !over {
 		g.record(gateRunning, "")
@@ -381,7 +383,10 @@ func (g *gateRun) command(over bool) (int, error) {
 	if c := g.set.cfg; !over && !c.RunAnyway && c.MaxWait > 0 && time.Since(g.began) > c.MaxWait {
 		return gateExitNotRun, g.notRun(fmt.Sprintf("the longest wait, %s, was over before it could start", formatGateValue(c.MaxWait)))
 	}
-	child, err := g.start(spec)
+	child, err := g.start(g.signals.ctx, spec)
+	if errors.Is(err, context.Canceled) {
+		return g.interrupted("Interrupted: the command did not start in time and was ended."), nil
+	}
 	if err != nil {
 		return gateStartError(g.argv[0], err)
 	}

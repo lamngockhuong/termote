@@ -5,6 +5,7 @@ package main
 import (
 	"bufio"
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -83,9 +84,14 @@ func extraFiles(files []*os.File) (numbers string, extra []*os.File) {
 	return strings.Join(list, ","), extra
 }
 
+// guardStartWait is how long a start whose caller gave up may still take: a
+// command that has just begun is then ended the way any other is.
+const guardStartWait = 2 * time.Second
+
 // guardedChild is the gate's side.
 type guardedChild struct {
 	cmd    *exec.Cmd // the guard
+	group  checkGroup
 	mu     sync.Mutex
 	orders *os.File  // nil once the guard has ended
 	paused chan bool // answers an order to pause: whether it stopped
@@ -93,16 +99,17 @@ type guardedChild struct {
 }
 
 // startGateChild starts the guard and, through it, the command. It returns
-// once the command runs or has failed to start.
-func startGateChild(s gateSpec) (gateChild, error) {
-	g, err := startGuard(s)
+// once the command runs or has failed to start. When ctx ends before that and
+// the guard does not get on, nothing of it is left and ctx's error comes back.
+func startGateChild(ctx context.Context, s gateSpec) (gateChild, error) {
+	g, err := startGuard(ctx, s)
 	if err != nil {
 		return nil, err
 	}
 	return g, nil
 }
 
-func startGuard(s gateSpec) (*guardedChild, error) {
+func startGuard(ctx context.Context, s gateSpec) (*guardedChild, error) {
 	ordersOut, ordersIn, err := os.Pipe()
 	if err != nil {
 		return nil, err
@@ -148,14 +155,39 @@ func startGuard(s gateSpec) (*guardedChild, error) {
 		eventsOut.Close()
 		return nil, errGateGuard{err}
 	}
-	g := &guardedChild{cmd: cmd, orders: ordersIn, paused: make(chan bool, 1), ended: make(chan gateExit, 1)}
+	g := &guardedChild{cmd: cmd, group: guardGroup(cmd.Process.Pid), orders: ordersIn, paused: make(chan bool, 1), ended: make(chan gateExit, 1)}
 	started := make(chan error, 1)
 	go g.follow(eventsOut, started)
 	g.order("run")
-	if err := <-started; err != nil {
+	select {
+	case err = <-started:
+	case <-ctx.Done():
+		select {
+		case err = <-started:
+		case <-time.After(guardStartWait):
+			// It hangs. What it holds may have begun without a word of it.
+			g.end()
+			if <-started == nil {
+				<-g.ended
+			}
+			if s.out != nil {
+				g.group.kill(cmd)
+			}
+			return nil, ctx.Err()
+		}
+	}
+	if err != nil {
 		return nil, err
 	}
 	return g, nil
+}
+
+// end ends a guard that hangs, with every process below it: while it is there,
+// those whose parent has ended are found below it too. follow then ends what is
+// left of the command, and only after that tells.
+func (g *guardedChild) end() {
+	endTree(g.group.guard)
+	_ = g.cmd.Process.Kill() // this process's own child, also when nobody can look it up
 }
 
 // follow reads the guard's events until it ends.
