@@ -40,6 +40,8 @@ type agentsFake struct {
 	state      string // what AgentStartState reports
 	// captureFails: how many of the next captures fail
 	captureFails atomic.Int32
+	// captureHeld: captures answer only once their reader gives up
+	captureHeld atomic.Bool
 }
 
 var _ agentStarter = (*agentsFake)(nil)
@@ -48,6 +50,10 @@ func (f *agentsFake) Caps() Caps   { return Caps{AgentStart: true, Files: true} 
 func (f *agentsFake) Name() string { return "tmux" }
 
 func (f *agentsFake) Capture(ctx context.Context, target string) (string, error) {
+	if f.captureHeld.Load() {
+		<-ctx.Done()
+		return "", ctx.Err()
+	}
 	if f.captureFails.Load() > 0 {
 		f.captureFails.Add(-1)
 		return "", errors.New("no answer")

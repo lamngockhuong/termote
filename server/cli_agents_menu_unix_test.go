@@ -171,6 +171,35 @@ func TestAgentsWaitMenuOpened(t *testing.T) {
 	}
 }
 
+// A screen that does not answer keeps a wait little longer than its timeout,
+// and no pane is looked at past it.
+func TestAgentsWaitReadsEndAtTheDeadline(t *testing.T) {
+	w := newMenuWait(t)
+	port, _ := w.agentsPort()
+	s, err := w.agentsSnapshot(port)
+	p, ok := findAgentPane(s, "%2")
+	if err != nil || !ok {
+		t.Fatal(err, ok)
+	}
+	settle()
+	w.f.captureHeld.Store(true)
+	start := time.Now()
+	if w.anyScreenDialog(port, s, []string{p.key()}, start.Add(300*time.Millisecond)) {
+		t.Error("a dialog on a screen that was not read")
+	}
+	if _, closed, err := w.dialogClosed(port, s, map[string]waitEnd{p.key(): waitDialog}, start); closed || err == nil {
+		t.Errorf("closed %v, error %v", closed, err)
+	}
+	if d := time.Since(start); d < 300*time.Millisecond || d > 2*time.Second {
+		t.Errorf("the reads took %v", d)
+	}
+	start = time.Now()
+	w.anyScreenDialog(port, s, []string{p.key()}, start)
+	if d := time.Since(start); d > 10*time.Millisecond {
+		t.Errorf("a screen was read past the deadline (%v)", d)
+	}
+}
+
 // wait --job (and so wait --mine, which reads the same jobs) reports a job
 // whose Claude Code shows a menu over its box as waiting on a dialog: the
 // server's own status says blocked, though Claude Code's says idle.

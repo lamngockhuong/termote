@@ -237,7 +237,12 @@ func (c *cli) agentsCallOn(port int, machine, method, path string, body any, tim
 
 // agentsGet reads path into out, or says why the server refused.
 func (c *cli) agentsGet(port int, path string, out any) error {
-	r, err := c.agentsCall(port, http.MethodGet, path, nil, agentsReadTimeout)
+	return c.agentsGetWithin(port, path, out, agentsReadTimeout)
+}
+
+// agentsGetWithin is agentsGet with a timeout of its own.
+func (c *cli) agentsGetWithin(port int, path string, out any, timeout time.Duration) error {
+	r, err := c.agentsCall(port, http.MethodGet, path, nil, timeout)
 	if err != nil {
 		return err
 	}
@@ -1169,7 +1174,7 @@ func (c *cli) agentsWait(args []string) error {
 			}
 			from = max(from, page.Latest)
 			ends := waitVerdict(events, keys, marks, s)
-			now, closed, err := c.dialogClosed(port, s, ends)
+			now, closed, err := c.dialogClosed(port, s, ends, deadline)
 			if closed {
 				s, unread = now, 0
 				continue
@@ -1201,7 +1206,7 @@ func (c *cli) agentsWait(args []string) error {
 				} else if time.Since(busyAt) >= agentsWaitGrace {
 					// A menu that just opened may not show in s yet: reading
 					// the screen lets the next snapshot tell of it.
-					if again = !menuRead && c.anyScreenDialog(port, s, keys); again {
+					if again = !menuRead && c.anyScreenDialog(port, s, keys, deadline); again {
 						menuRead = true
 					} else if snapFailures == 0 && !c.waitIdle(true) {
 						return c.waitNothing(port, s, w, page.Latest)
@@ -1269,7 +1274,7 @@ func (c *cli) screenDialogEnds(port int, s Snapshot, ends map[string]waitEnd) {
 // may have closed in the terminal: reading its screen corrects that. A
 // dialog the screen shows no card of stays blocked in now too. err: a read
 // failed, and no pane is known to have closed its dialog.
-func (c *cli) dialogClosed(port int, s Snapshot, ends map[string]waitEnd) (now Snapshot, closed bool, err error) {
+func (c *cli) dialogClosed(port int, s Snapshot, ends map[string]waitEnd, deadline time.Time) (now Snapshot, closed bool, err error) {
 	var none []string
 	for key, end := range ends {
 		p, ok := findPaneByKey(s, key)
@@ -1277,7 +1282,7 @@ func (c *cli) dialogClosed(port int, s Snapshot, ends map[string]waitEnd) (now S
 			continue
 		}
 		var pr promptResponse
-		if e := c.agentsGet(port, panePath(p.pane.ID, "/agent/prompt"), &pr); e != nil {
+		if e := c.agentsGetWithin(port, panePath(p.pane.ID, "/agent/prompt"), &pr, waitReadTimeout(deadline)); e != nil {
 			err = e
 		} else if pr.Prompt == nil {
 			none = append(none, key)
@@ -1293,11 +1298,18 @@ func (c *cli) dialogClosed(port int, s Snapshot, ends map[string]waitEnd) (now S
 	}), errors.Join(err, e)
 }
 
-// anyScreenDialog: screenDialog for one of the panes of keys in s.
-func (c *cli) anyScreenDialog(port int, s Snapshot, keys []string) bool {
+// waitReadTimeout is the timeout of one read of a wait that ends at deadline:
+// a screen that does not answer keeps the wait little longer than that.
+func waitReadTimeout(deadline time.Time) time.Duration {
+	return min(agentsReadTimeout, max(time.Until(deadline), agentsWaitEvery))
+}
+
+// anyScreenDialog: screenDialog for one of the panes of keys in s; it looks
+// at no further pane once the wait's deadline has passed.
+func (c *cli) anyScreenDialog(port int, s Snapshot, keys []string, deadline time.Time) bool {
 	return slices.ContainsFunc(keys, func(key string) bool {
 		p, ok := findPaneByKey(s, key)
-		return ok && c.screenDialog(port, p)
+		return ok && time.Now().Before(deadline) && c.screenDialogWithin(port, p, waitReadTimeout(deadline))
 	})
 }
 
@@ -1343,8 +1355,13 @@ func (c *cli) paneBackground(port int, paneID string) string {
 // dialog, and else the background work it says it still runs. A read that
 // fails shows neither.
 func (c *cli) paneScreen(port int, paneID string) (dialog bool, background string) {
+	return c.paneScreenWithin(port, paneID, agentsReadTimeout)
+}
+
+// paneScreenWithin is paneScreen with a timeout of its own.
+func (c *cli) paneScreenWithin(port int, paneID string, timeout time.Duration) (dialog bool, background string) {
 	var pr promptResponse
-	if err := c.agentsGet(port, panePath(paneID, "/agent/prompt"), &pr); err != nil {
+	if err := c.agentsGetWithin(port, panePath(paneID, "/agent/prompt"), &pr, timeout); err != nil {
 		return false, ""
 	}
 	if pr.Prompt != nil {
@@ -1359,10 +1376,15 @@ func (c *cli) paneScreen(port int, paneID string) (dialog bool, background strin
 // screenDialog: the Claude Code pane p shows a dialog its status does not
 // report (a menu over its input box), read off its screen.
 func (c *cli) screenDialog(port int, p snapPane) bool {
+	return c.screenDialogWithin(port, p, agentsReadTimeout)
+}
+
+// screenDialogWithin is screenDialog with a timeout of its own.
+func (c *cli) screenDialogWithin(port int, p snapPane, timeout time.Duration) bool {
 	if p.pane.Agent == nil || p.pane.Agent.Name != "claude" || p.status() == "blocked" {
 		return false
 	}
-	dialog, _ := c.paneScreen(port, p.pane.ID)
+	dialog, _ := c.paneScreenWithin(port, p.pane.ID, timeout)
 	return dialog
 }
 
