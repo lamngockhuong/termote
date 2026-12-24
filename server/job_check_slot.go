@@ -65,6 +65,7 @@ func (g *checkGate) wait(ctx context.Context, wt string, off <-chan struct{}, lg
 		ok, err := s.take(g.c, wt, limit, time.Since(began) >= checkUnsureMost)
 		if err != nil && !errors.Is(err, errGateBusy) {
 			log.Printf("job check: %s cannot be used (%v): the number of commands running at once is not limited", g.c.gateDir(), err)
+			fmt.Fprintln(lg, "\nruns without a slot: Termote cannot use its state folder, so checks and commands are not limited")
 			s.close()
 			return s, nil
 		}

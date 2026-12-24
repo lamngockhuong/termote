@@ -894,9 +894,13 @@ func TestCheckSlotUnwritable(t *testing.T) {
 		t.Fatal(err)
 	}
 	logs := captureLogs(t)
-	s, err := (&checkGate{c}).wait(t.Context(), t.TempDir(), nil, io.Discard)
+	var lg bytes.Buffer
+	s, err := (&checkGate{c}).wait(t.Context(), t.TempDir(), nil, &lg)
 	if err != nil || s.ticket != nil || !strings.Contains(logs.String(), "is not limited") {
 		t.Fatalf("%v, logs %q", err, logs)
+	}
+	if !strings.Contains(lg.String(), "without a slot") || strings.Contains(lg.String(), string(d)) {
+		t.Errorf("the check's log %q", lg.String())
 	}
 	s.begun()
 	if env := s.environ(nil); !slices.Equal(env, []string{gateEnvEntry + "=" + gateDirectMark + strconv.Itoa(os.Getpid())}) {
