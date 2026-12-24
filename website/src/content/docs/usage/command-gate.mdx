@@ -70,7 +70,8 @@ command never starts, even on an idle machine, unless you add `--run-anyway`; to
 | 130           | You pressed Ctrl-C while it waited                                          |
 
 If the gate is killed while the command runs, every process the command started ends with it, those in the
-background too, and the slot is free again. When the command itself ends, or is killed, what it left in the
+background too, and the slot is free again. On macOS a background process whose own parent has already ended is
+the exception: it keeps running. When the command itself ends, or is killed, what it left in the
 background, such as a server, keeps running.
 
 ## Settings

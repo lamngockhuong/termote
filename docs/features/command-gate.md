@@ -21,11 +21,11 @@ Related: [host-stats.md](host-stats.md), [tasks.md](tasks.md), [worktrees.md](wo
 
 ## Where it is reached
 
-| Entry point                                                 | Who                             | Source                                   |
-| ----------------------------------------------------------- | ------------------------------- | ---------------------------------------- |
-| `termote gate [options] -- <cmd>`                           | The machine's user, their agent | `server/cli_gate.go#cli.cmdGate`         |
-| `termote gate config list, get, set, unset`                 | The same                        | `server/cli_gate.go#cli.cmdGateConfig`   |
-| `termote gate guard`, started by the gate and never by hand | The gate                        | `server/gate_guard_unix.go#runGateGuard` |
+| Entry point                                                                 | Who                             | Source                                   |
+| --------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------- |
+| `termote gate [options] -- <cmd>`                                           | The machine's user, their agent | `server/cli_gate.go#cli.cmdGate`         |
+| `termote gate config list, get, set, unset`                                 | The same                        | `server/cli_gate.go#cli.cmdGateConfig`   |
+| `termote gate guard` and `gate held`, started by the gate and never by hand | The gate                        | `server/gate_guard_unix.go#runGateGuard` |
 
 ## Behaviour
 
@@ -45,9 +45,9 @@ Related: [host-stats.md](host-stats.md), [tasks.md](tasks.md), [worktrees.md](wo
 6. It asks for a slot every second. Numbers older than 5 s when it gets one are measured again; if it has to
    wait after all, it gives the slot back and keeps its place (`server/gate_run.go#gateRun.admit`).
 7. Once `maxWait` has passed the command does not start, even if the machine and a slot are free by then, unless
-   `runAnyway` is on. A measurement takes a second, so with a `maxWait` of about a second or less no command
-   ever starts; `0` is not such a wait: it takes a free slot without measuring the load
-   (`server/gate_run.go#gateRun.admit`).
+   `runAnyway` is on. That is looked at last, after the record is saved. A measurement takes a second, so with a
+   `maxWait` of about a second or less no command ever starts; `0` is not such a wait: it takes a free slot without measuring the load
+   (`server/gate_run.go#gateRun.command`).
 8. It starts the command and ends with its status (`server/gate_run.go#gateRun.command`).
 
 ### What counts as overloaded
@@ -86,7 +86,8 @@ Free space is checked on the same volumes. Under `minFree` (10 GB, or a tenth of
 warns; under `hardFree` (2 GB, or a fiftieth) nothing starts, whatever the options
 (`server/gate_pressure.go#gateFloors`, `server/gate_run.go#gateRun.checkSpace`). A floor the user sets for a
 folder in `volumes` replaces `minFree` on its disk; one a project sets only raises the floor in effect, and never
-lowers it. A folder named twice has the stricter of its floors (`server/gate_config.go#mergeFloors`).
+lowers it. The user's `0` for a folder sets no floor of its own. A folder named twice has the stricter of its
+floors (`server/gate_config.go#mergeFloors`).
 
 ### Slots and the queue
 
@@ -113,8 +114,12 @@ could not save that its command runs, the variable names the parent's process in
   gate is killed, even with `kill -9`, the guard ends every process of the command and only then frees the slot
   (`server/gate_guard_unix.go#guardCommand`, `#endTree`). On Windows a Job Object does it
   (`server/gate_guard_windows.go#startGateChild`).
-- When the guard alone is killed, the gate ends the command, also in the moment before the guard has told which
-  process it is (`server/gate_guard_unix.go#endLost`).
+- The guard starts the command as a held process, which becomes the command, with the same PID, group and
+  standard files, only after the gate was told its PID and start time. When the guard alone is killed, the gate
+  ends the command, and one still held ends by itself without having run anything
+  (`server/gate_guard_unix.go#heldCommand`, `#runGateHeld`).
+- A process is stopped, continued or killed only after a look at that PID shows the start time it is known by
+  (`server/gate_guard_unix.go#gateProc.signal`).
 - A command that ends by itself, or is killed itself, has nothing else killed. A daemon it leaves goes on and holds no slot.
 - Low priority is nice 10 with idle disk priority on Linux, `taskpolicy -b` on macOS, and below-normal CPU with
   low disk priority on Windows (`server/gate_guard_linux.go#startAtPriority`,
@@ -129,8 +134,9 @@ two looks 30 s apart, never for the CPU. It goes on when that is over, when a si
 `maxPause`, and is then left alone for as long again, whichever it was. A pause that cannot stop every process of
 the command stops none, says so and is tried again after `maxPause`; on Linux a process the kernel holds for a
 disk counts as stopped, since it runs nothing more before it stops (`server/gate_guard_unix.go#freezeTree`,
-`server/gate_guard_windows.go#jobChild.pause`). When the processes cannot be listed as the command is to go on,
-the guard tries again until it does. One command on the machine is paused at a time
+`server/gate_guard_windows.go#jobChild.pause`). A process that cannot be looked up as the command is to go on
+is kept and tried again. A new pause looks at all processes again, whatever an earlier one had stopped. One
+command on the machine is paused at a time
 (`server/gate_run.go#gateRun.pauseLoop`). A paused command keeps its memory and its slot.
 Ctrl-C ends the pause and reaches the command. macOS can hold back a signal that came while a program with
 several threads was stopped, so there the guard gives it again right as the command goes on, to the
@@ -197,8 +203,11 @@ only: with a number of its own, each command would follow another limit.
   runs as before.
 - `kill -9` on the guard as well as on the gate leaves the command running without a slot. Killed alone, the
   guard is noticed by the gate, which ends the command.
+- When the system gives no answer about a process, the guard leaves it alone rather than signal another one: a
+  paused process that cannot be looked up until a second after the command has ended stays stopped, and one that
+  cannot be found when the gate or the guard is killed is not ended.
 - macOS gives an orphan to `launchd`: a process whose parent had ended before the gate was killed is not found
-  (`server/gate_guard_darwin.go#adoptOrphans`). macOS also gives no busy share for a disk.
+  and keeps running (`server/gate_guard_darwin.go#becomeSubreaper`). macOS also gives no busy share for a disk.
 - SIGINT or SIGQUIT sent to the gate's process alone (`kill -INT <pid>`) while it is in the foreground of a
   terminal does not reach the command: it is taken for the terminal's own Ctrl-C, which the command already has.
   Go does not say who sent a signal, and a guess could give the command Ctrl-C twice. SIGTERM and SIGHUP are

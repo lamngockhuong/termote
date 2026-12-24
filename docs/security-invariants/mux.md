@@ -1214,12 +1214,13 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     measured, and one goroutine at most is left behind for each thing looked at
   - The guard and the Job Object signal or suspend only processes under the command, found in the
     system's own process list by parentage, and continue only the ones they stopped (PID and start
-    time). When the list cannot be read they are kept and tried again; only once the command has ended and a
-    second has passed are they continued by PID alone, or they would stay stopped for good. A guard killed before it told the command's PID leaves an orphan
-    that the gate finds by its parent (itself on Linux; `launchd` on macOS, in the gate's own process group) and a
-    start no earlier than the guard's (`orphansSince`), and ends. A pause that does not stop every process is
-    undone and told as failed. A command that ended by itself has nothing killed: a daemon it left goes on, also when the command
-    was killed during a pause
+    time). `gateProc.signal` is the only way they send SIGSTOP, SIGCONT or SIGKILL: it looks the PID up
+    just before and sends nothing when the start time differs, was never known, or cannot be read. Never
+    fall back to a bare PID: a process left over is better than a signal to somebody else's. The command
+    is held (`heldCommand`) until its PID and start time are told to the gate, and ends unrun when the
+    guard goes first, so no process is ever guessed to be the command. A pause that does not stop every
+    process is undone and told as failed. A command that ended by itself has nothing killed: a daemon it
+    left goes on, also when the command was killed during a pause
   - Lock and pipe descriptors are close-on-exec before the command starts: it can neither hold a slot
     nor give the guard orders
   - `TERMOTE_GATE_ENTRY` only makes an inner gate skip the wait when it names a live record that runs a
