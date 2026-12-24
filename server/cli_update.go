@@ -326,7 +326,8 @@ var (
 // errTooLarge is an archive, or its contents, over the caps above.
 var errTooLarge = errors.New("release archive too large")
 
-// download saves url to dst and returns its sha256.
+// download saves url to dst and returns its sha256; its progress shows as
+// watchDownload tells.
 func (c *cli) download(url, dst string) (string, error) {
 	resp, err := c.get(url, nil)
 	if err != nil {
@@ -339,7 +340,9 @@ func (c *cli) download(url, dst string) (string, error) {
 	}
 	defer f.Close()
 	h := sha256.New()
-	n, err := io.Copy(io.MultiWriter(f, h), io.LimitReader(resp.Body, maxDownloadBytes+1))
+	progress, end := c.watchDownload(resp.ContentLength)
+	n, err := io.Copy(io.MultiWriter(f, h, progress), io.LimitReader(resp.Body, maxDownloadBytes+1))
+	end()
 	if err != nil {
 		return "", err
 	}

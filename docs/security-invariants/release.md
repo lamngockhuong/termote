@@ -276,6 +276,11 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   rewrites it (`registeredOtherExe`, `server/cli_start.go`) and, when it ran another binary, still registers
   this install and warns with the old binary's path; it never refuses, so `update`'s advice (`<current> start`)
   keeps working, and nothing it cannot read fails `start` or prints a warning.
+  The download's progress (`server/cli_update_progress.go`) only counts the bytes as they are written: it
+  changes nothing of the size cap, the checksum, the signature or the rollback, and holds only byte counts.
+  It prints for a terminal, or as `::termote-progress::` lines when `TERMOTE_UPDATE_PROGRESS` is `1` (what the
+  desktop app sets); any other output is unchanged. A Termote that does not know the variable ignores it, which
+  a flag would not allow, and `serve` strips it with every `TERMOTE_*`.
 - **Desktop app release** (`.github/workflows/desktop.yml`, `scripts/package-desktop.sh`,
   `scripts/package-desktop-installer.sh`): the desktop
   app (`desktop/`) is built and packaged by a called workflow that gets no secret (its callers pass no

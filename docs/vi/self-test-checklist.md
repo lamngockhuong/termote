@@ -208,6 +208,7 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 - [ ] `termote update` cập nhật lên bản ổn định mới nhất (từ 1.0 trở lên)
 - [ ] `termote update --version X.Y.Z` cố định một phiên bản
 - [ ] `termote update --force` cài lại phiên bản hiện tại
+- [ ] Trong terminal, phần trăm tải hiện trên một dòng; `termote update --force | cat` thì không hiện phần trăm
 - [ ] Cập nhật giữ nguyên cấu hình đã lưu (cổng, LAN, auth, mux, danh sách Host cho phép, Tailscale)
 - [ ] Bản mới khởi động lên và health check đạt thì được giữ lại; không đạt thì `current` trỏ về phiên bản trước và
       phiên bản đó chạy lại
@@ -1834,7 +1835,8 @@ các mục dưới đây cần người kiểm trên hệ thống thật.
       chọn "Chỉ ứng dụng" thì ứng dụng mới hơn server, và Cài đặt > Giới thiệu báo ứng dụng mới hơn Termote
 - [ ] Server chạy từ mã nguồn: không hộp thoại nào đề nghị cập nhật server (`termote update` từ chối trường hợp này)
 - [ ] Cài đặt > Giới thiệu > Cập nhật Termote trong ứng dụng: không mở tab nào, Cài đặt đóng lại, thanh ở thanh bên
-      hiện "Đang cập nhật server", rồi "Đang tải v…" với phần trăm tăng dần, rồi "Bản v… đã sẵn sàng" kèm nút Khởi động
+      hiện "Đang cập nhật server", kèm phần trăm tăng dần khi server đang tải gói cập nhật và chỉ nhấp nháy ở các
+      bước còn lại, rồi "Đang tải v…" với phần trăm tăng dần, rồi "Bản v… đã sẵn sàng" kèm nút Khởi động
       lại; bấm vào thì bản mới mở ra; terminal vẫn dùng được suốt quá trình đó
 - [ ] Làm lại trong cửa sổ hẹp và trong cửa sổ tập trung: thanh thành một biểu tượng trên thanh tiêu đề, bấm vào để
       mở
@@ -1849,6 +1851,9 @@ các mục dưới đây cần người kiểm trên hệ thống thật.
 - [ ] Cập nhật lên một bản đổi API: sau khi server khởi động lại, cửa sổ hiện `/desktop/update` (không hiện trang
       ứng dụng cũ) với tiến trình và nút Khởi động lại
 - [ ] Windows: đã sẵn sàng, rồi đăng xuất khỏi Windows: lần mở sau vẫn chạy bản cũ, không còn sót file đánh dấu nào
+- [ ] Làm lại với server nằm trong WSL và trên Windows: phần trăm vẫn hiện, và Chi tiết không bao giờ hiện dòng
+      `::termote-progress::`
+- [ ] Server quá cũ, chưa báo được tiến độ tải, hoặc cài bằng Homebrew: thanh chỉ nhấp nháy và cập nhật vẫn xong
 - [ ] Cập nhật server thất bại: thanh báo cập nhật không hoàn tất, Chi tiết mở `/desktop/update` kèm những gì lệnh đã in ra
 - [ ] Mở một bản ứng dụng cũ hơn bản phát hành mới nhất: ứng dụng lặng lẽ tải bản mới, không hỏi gì, tải xong thì thanh cập nhật có nút
       Khởi động lại. Server không bị cập nhật theo

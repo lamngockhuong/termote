@@ -70,9 +70,10 @@ export type DesktopUpdateState =
   | 'done'
   | 'failed'
 
-// The update as the app tells it: done and total are the app's download
-// (total -1 when unknown), message the end of an update that ended (or why a ready one did not restart), details
-// whether its page has more to show.
+// The update as the app tells it: done and total are the bytes of the app's
+// download (total -1 when unknown), or of the server's while its Termote tells
+// them, message the end of an update that ended (or why a ready one did not
+// restart), details whether its page has more to show.
 export interface DesktopUpdateStatus {
   state: DesktopUpdateState
   to?: string
