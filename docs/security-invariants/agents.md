@@ -1994,7 +1994,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `finish_agent_working`, blocked or a dialog on a fresh capture 409 `agent_blocked`, Claude Code
   background work 409 `finish_agent_background`, a turn later than the read mark or another
   conversation 409 `finish_unread`). Every refusal closes nothing. The close and remove run under a
-  context of their own (`worktreeTimeout` + `muxTimeout`) made once the locks are held: a tab
+  context of their own (`finishTreeReads` + `worktreeTimeout` + `muxTimeout`) made once the locks are held: a tab
   outside the worktree through `Mux.CloseTab` with its key; the worktree through
   `worktreeMux.RemoveWorktree(group, false)`, which closes the job's tab with its workspace (git
   still removes with `--force` after Termote's dirty check, so ignored files go with it: the skill
@@ -2245,7 +2245,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       lock's holder, which waits 10 s at most (`checkBeginMost`, `lastLook`): transcript reads take no notice of a
       context, and must not keep Automation from being turned off. The update itself is not in the 10 s: like a lease's
       it stays inside `whileOn`, or a turn-off could fall between the look and the commands. It waits for other writes
-      of the ledger, another process's at most `jobsLockWait`, and for the disk; a check stopped by then does not begin.
+      of the ledger, another process's at most `jobsLockWait`, and for the disk; a check stopped by then does not begin. No look at a worktree's
+      disk is made under the runs' own lock, which the update takes (`worktreeSetupRuns.index`), and the read of the
+      worktree before it ends with the check too (`gateTry`), so a disk that is gone keeps neither the ledger nor the slot.
       Turning Automation off (`dispatcher.save`, both ways) closes `off`, which ends the wait, also when it is on again
       before the commands begin (`beginCheck` looks at `off` under the lock); the waiting record is
       made in the `whileOn` that reads `off`, so no turn-off falls between them. A wait that ended spends nothing
@@ -2253,7 +2255,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       a waiting check (`finishUnchecked`, `stopWaiting`), each only while no command has begun, else they are refused
       as before. A setup run again and a teardown keep other checks out of the worktree from then until they are
       recorded themselves (`keepChecksOut`). A finish ends the wait only after its own checks passed, and one refused later has the turn judged
-      again (`finishLeft`), unless something closed, commands of a setup or a teardown began there or were
+      again (`finishLeft`), unless the job's tab closed, commands of a setup or a teardown began there or were
       stopped, or the remove began (`torn`): then the job goes to review. The job is read
       again right before the teardown commands start (`finishStill`), which cannot be undone: given another state or agent
       meanwhile, the finish stops there with `job_conflict`. Until the finish
@@ -2262,7 +2264,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       or starts a check in a worktree being taken apart, a second finish is refused, and a server that finds the record
       after another stopped gives the job to the user (`settleLostChecks`). In the file it is no running check but a turn judged already and an
       agent not to resume (`holdFinish`), so an older version, which does not know `waiting`, neither judges the job nor
-      resumes its agent in a worktree half taken apart: it leaves the job active. A check that only waits stays `running`
+      resumes its agent in a worktree half taken apart: it leaves the job active, or in review once it finds the agent
+      gone. `heldResume` says that `noResume` is only the finish's, taken back at its end; a pane the user closes
+      meanwhile makes it theirs. An answer that waits for the agent resumes it neither (`needsResume`, `takeLease`), and
+      no finish takes the place of a check while the agent is being resumed. A check that only waits stays `running`
       in the file: that version counts it as one lost run (`Lost`), accepted, as any other state would have it leave the
       turn unjudged or judge it beside the wait.
     - _Accepted gaps._ The commands run what the agent wrote, tests included, with the user's rights,
@@ -2277,7 +2282,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       and the server's say so), may they go on beside the next run. A process that only makes a group of its own (`setpgid`) ends with the rest on
       Linux, where the guard still finds it below itself; on macOS, which gives an orphan to another parent, it may go on
       once the slot is free. One in a session of its own (`setsid`) is a daemon: it goes on after a check that ended, and
-      may escape the stop, the timeout and, on macOS, the guard.
+      may escape the stop, the timeout and, on macOS, the guard. A command the user may not end (`sudo`) keeps the slot, and
+      the checks of other jobs waiting, until it ends by itself.
     - Audits `job_check_started`, `job_check_done` (state, code, run, head, round), `job_check_nudged`,
       `job_check_nudge_failed`, `job_check_stalled`, `job_run_unapproved` (`TestJobCheck*`).
   - **Accepted gaps.** An approved agent runs with the user's rights, so its mode is what the user

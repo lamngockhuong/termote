@@ -179,7 +179,8 @@ spent, when:
   remove began, or after it stopped a setup half way, or was cut short by the server stopping, leaves the job in review. A change to the job's
   state or agent meanwhile ends the finish with `job_conflict`; made before the teardown commands began, none of
   them runs (`server/job_finish.go#agentAPI.finishStill`). An older Termote that finds a finish cut short does not
-  judge the job again nor resume its agent: the job stays active, without a check, until the user moves it. A check that only waits is
+  judge the job again nor resume its agent: the job stays active, without a check, until the user moves it
+  or its agent is gone, when it goes to review. A check that only waits is
   recorded as a running one, so an older Termote started meanwhile takes it for a run lost with the server: it counts
   as one of the 5, though no command ran.
 - An hour went by without a free slot: the job goes to review with `check_no_room` and the user is told. The
