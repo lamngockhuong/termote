@@ -391,7 +391,7 @@ make test-install     # Test install.sh (fake curl)
 make test-termote-plugins # Test the termote-plugins marketplace generator
 make test-entrypoints # Test Docker entrypoints
 make test-git-hooks   # Test the git hooks installer (prepare)
-make test-perf        # Test the API names the request budget counts under
+make test-perf        # Test what make perf computes and the API names it shares with the request budget
 make test-desktop     # The desktop app's tests (not in make test: needs GTK 4 + WebKitGTK 6.0 on Linux,
                       # Xcode tools on macOS; TERMOTE_DESKTOP_TEST_BIN=<termote> adds a real-server test)
 make build-desktop    # The desktop app (desktop/termote-desktop); scripts/package-desktop.sh <os> <arch>

@@ -11,8 +11,9 @@
 // keep every response body, which is the growth this kit is there to catch.
 // Windows processes are sampled by sample.ps1, the server (in WSL) from /proc.
 //
-// The record carries process kinds and numbers only: never a path, user,
-// host, workspace, pane or job name.
+// The record carries process kinds, API names (api-name.mjs), the server's
+// function names and numbers only: never a path, user, host, workspace, pane
+// or job name.
 import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
@@ -20,6 +21,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { ApiLog, fetchCounter, summarizeApis } from './api-cost.mjs'
+import { apiComparison, apiRows, comparable, fmt, latestValid, mdTable, parseHistory, profileComparison, profileRows, textTable } from './history.mjs'
+import { maxProfileSeconds, takeProfile } from './server-profile.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const powershell = '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe'
@@ -33,6 +37,8 @@ const usage = `usage: node scripts/perf/measure.mjs [options]
   --idle <minutes>       how long each scenario stays idle (default 10)
   --interval <seconds>   process sample interval (default 10)
   --rounds <n>           rounds through every agent in S2 and S4 (default 3)
+  --profile-seconds <n>  how long the server's CPU is profiled after each idle window, 0 for not at
+                         all (default 30, at most 300)
   --deep                 also a memory-infra dump at the end of each scenario (it inflates the
                          renderer: compare deep runs only with deep runs)
   --snapshot-dir <dir>   with --deep: write a heap snapshot of each scenario there
@@ -49,6 +55,7 @@ const { values: opt } = parseArgs({
     idle: { type: 'string', default: '10' },
     interval: { type: 'string', default: '10' },
     rounds: { type: 'string', default: '3' },
+    'profile-seconds': { type: 'string', default: '30' },
     deep: { type: 'boolean', default: false },
     'snapshot-dir': { type: 'string' },
     'desktop-exe': { type: 'string', default: path.join(root, 'desktop/termote-desktop.exe') },
@@ -65,6 +72,7 @@ if (opt.help) {
 const idleMin = Number(opt.idle)
 const intervalSec = Number(opt.interval)
 const rounds = Number(opt.rounds)
+const profileSeconds = Number(opt['profile-seconds'])
 const cdpPort = Number(opt['cdp-port'])
 const serverPort = opt.port === undefined ? undefined : Number(opt.port)
 const scenarios = opt.scenarios.split(',').map((s) => s.trim().toUpperCase())
@@ -76,6 +84,7 @@ if (idleMin > 1440) fail('--idle is at most 1440 minutes (a day)')
 for (const [name, v] of Object.entries({ interval: intervalSec, rounds, 'cdp-port': cdpPort, ...(serverPort !== undefined && { port: serverPort }) })) {
   if (!Number.isInteger(v) || v <= 0) fail(`--${name} must be a positive whole number`)
 }
+if (!/^\d+$/.test(opt['profile-seconds']) || profileSeconds > maxProfileSeconds) fail(`--profile-seconds must be a whole number from 0 (off) to ${maxProfileSeconds}`)
 if (cdpPort < 1024 || cdpPort > 65534) fail('--cdp-port must be 1024 to 65534')
 if (serverPort > 65535) fail('--port must be at most 65535')
 if (serverPort !== undefined && !opt.real) fail('--port needs --real')
@@ -261,20 +270,13 @@ async function selectAgent(page, labels, i, view) {
   await sleep(2500)
   if (view && !(await pageTrue(page, `document.querySelector('[role=tab][title=${view}]')?.getAttribute('aria-selected') === 'true'`))) throw new Error(`agent ${i + 1} of ${labels.length}: the ${view} view did not open: nothing recorded`)
 }
-// The bytes fetch() and the page's own loads received, summed from the
-// resource timing entries, which are then cleared: the buffer keeps 250
-// With an end (ms since the epoch), the responses completed after it are
-// left out: the idle window's count stops at its end.
-const fetchCounter = (until = Infinity) => `((until) => {
-  const p = (window.__termotePerf ??= { bytes: 0, requests: 0 })
-  for (const e of performance.getEntriesByType('resource')) {
-    if (performance.timeOrigin + e.responseEnd > until) continue
-    p.bytes += e.decodedBodySize || e.encodedBodySize || 0
-    p.requests++
-  }
-  performance.clearResourceTimings()
-  return p
-})(${until})`
+// Reads and clears the page's resource timing entries (api-cost.mjs) into
+// apis, and returns its totals so far
+async function readFetches(page, apis, until) {
+  const f = await evaluate(page, fetchCounter(apis.seen, until))
+  apis.add(f)
+  return f
+}
 // Whether the page is really drawn: its visibility, focus, and the
 // requestAnimationFrame callbacks of one second (0 while hidden or while
 // Chrome counts its window as covered, about the display's rate when shown)
@@ -285,11 +287,11 @@ const visibilityProbe = `new Promise((done) => {
   requestAnimationFrame(tick)
   setTimeout(() => done({ state: document.visibilityState, focus: document.hasFocus(), fps: frames }), 1100)
 })`
-async function pageMetrics(page, gc = false) {
+async function pageMetrics(page, apis, gc = false) {
   if (gc) await page.send('HeapProfiler.collectGarbage')
   const heap = await page.send('Runtime.getHeapUsage')
   const dom = await page.send('Memory.getDOMCounters')
-  const f = await evaluate(page, fetchCounter())
+  const f = await readFetches(page, apis)
   return {
     heapMB: round(heap.usedSize / 1048576),
     nodes: dom.nodes,
@@ -576,60 +578,13 @@ if (!distro) fail('cannot tell the WSL distro')
 
 // The app's copy, its data and Chrome's profile go in your own temporary
 // folder on Windows, which other users of the machine cannot read
-// The records of results.jsonl. A line that does not parse may hold whole
-// records an append without its newline joined, or end with one an append
-// cut short: the whole ones are kept. Only the last line may be cut short;
-// a damaged line before it is an error. rewrite says the file needs writing
-// again (records split apart, a cut tail dropped, or no final newline)
-function recoverLine(l) {
-  const parts = []
-  let pos = 0
-  while (pos < l.length) {
-    let end = -1
-    for (let i = l.indexOf('}', pos); i >= 0; i = l.indexOf('}', i + 1)) {
-      if (i + 1 < l.length && l[i + 1] !== '{') continue
-      try {
-        JSON.parse(l.slice(pos, i + 1))
-        end = i + 1
-        break
-      } catch {}
-    }
-    if (end < 0) return { parts, cut: true }
-    parts.push(l.slice(pos, end))
-    pos = end
-  }
-  return { parts, cut: false }
-}
-function parseHistory(text) {
-  const out = { records: [], lines: [], cut: false, rewrite: text !== '' && !text.endsWith('\n') }
-  const lines = text.split('\n')
-  const last = lines.findLastIndex(Boolean)
-  lines.forEach((l, i) => {
-    if (!l) return
-    let r
-    try {
-      JSON.parse(l)
-      r = { parts: [l], cut: false }
-    } catch {
-      r = recoverLine(l)
-      if (r.cut && i !== last) throw new Error(`${path.relative(root, jsonl)} line ${i + 1} is not JSON: repair it first`)
-      out.rewrite = true
-      out.cut ||= r.cut
-    }
-    for (const part of r.parts) {
-      out.records.push(JSON.parse(part))
-      out.lines.push(part)
-    }
-  })
-  return out
-}
 // Read before anything is measured: a damaged line stops the run now, not
 // after an hour of measuring
 const recordsDir = path.join(root, 'docs/records/perf')
 const jsonl = path.join(recordsDir, 'results.jsonl')
 let history = []
 try {
-  const h = fs.existsSync(jsonl) ? parseHistory(fs.readFileSync(jsonl, 'utf8')) : { records: [] }
+  const h = fs.existsSync(jsonl) ? parseHistory(fs.readFileSync(jsonl, 'utf8'), path.relative(root, jsonl)) : { records: [] }
   history = h.records
   if (h.cut) log(`${path.relative(root, jsonl)} ends with a record cut short: it is left out, and removed when this run records`)
 } catch (e) {
@@ -652,6 +607,8 @@ let demoStarted = false
 // The roots this run launched, by PID, with their start time
 const live = new Map()
 let stopping = false
+// Ends a server profile a signal finds running
+const stopProfile = new AbortController()
 let stopped
 let flowSettled
 const flowDone = new Promise((r) => (flowSettled = r))
@@ -703,6 +660,7 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
     if (stopping) return
     stopping = true
     log('stopping, cleaning up')
+    stopProfile.abort()
     for (const wake of [...sleepers]) wake()
     // The scenario's own end first (with --real it revokes its device),
     // for 30 s at most, then the cleanup
@@ -963,6 +921,7 @@ async function scenario(name) {
     // Resource timing is summed and cleared every 30 s, so its 250-entry
     // buffer never fills
     await evaluate(page, 'performance.setResourceTimingBufferSize(5000)')
+    const apis = new ApiLog()
     let paging = true
     finish.push(async () => {
       paging = false
@@ -970,7 +929,7 @@ async function scenario(name) {
     })
     const pageLoop = (async () => {
       while (paging) {
-        await evaluate(page, fetchCounter()).catch(() => {})
+        await readFetches(page, apis).catch(() => {})
         for (let i = 0; i < 30 && paging; i++) await sleep(1000)
       }
     })()
@@ -997,7 +956,7 @@ async function scenario(name) {
     // The forced GC goes before the window opens and after it closes, so
     // neither is in its samples
     if (samplerExit !== undefined) throw new Error(`the Windows sampler ended before the idle window (exit ${samplerExit}): nothing recorded for ${name}`)
-    const before = await pageMetrics(page, true)
+    const before = await pageMetrics(page, apis, true)
     const shownStart = await evaluate(page, visibilityProbe)
     if (name === 'S3' && shownStart.state !== 'hidden') throw new Error(`S3: the minimized window still counts as ${shownStart.state}: nothing recorded`)
     // Every visibility change inside the window (an event, so it costs no
@@ -1005,9 +964,11 @@ async function scenario(name) {
     // something else than it says, even when both ends look right
     // Timed by the page's own clock from the listener's start, so only those
     // inside the idle window count
-    await evaluate(page, `(() => { const v = (window.__termotePerfVis = { from: Date.now(), at: [] }); document.addEventListener('visibilitychange', () => v.at.push(Date.now() - v.from)) })()`)
+    // Requests are placed in the window by the same clock
+    const pageFrom = await evaluate(page, `(() => { const v = (window.__termotePerfVis = { from: Date.now(), at: [] }); document.addEventListener('visibilitychange', () => v.at.push(Date.now() - v.from)); return v.from })()`)
     const idleFrom = Date.now()
     const idleEnd = idleFrom + idleMin * 60000
+    const pageEnd = pageFrom + idleMin * 60000
     if (name === 'S3') {
       // An agent switch every two minutes while hidden
       let i = 0
@@ -1024,7 +985,7 @@ async function scenario(name) {
     paging = false
     await pageLoop
     // What the page fetched while idle, read at the window's end
-    const fetchedEnd = await evaluate(page, fetchCounter(idleEnd))
+    const fetchedEnd = await readFetches(page, apis, pageEnd)
     const visChanges = await evaluate(page, `window.__termotePerfVis.at.filter((t) => t <= ${idleEnd - idleFrom}).length`)
     const shownEnd = await evaluate(page, visibilityProbe)
     if (visChanges > 0) throw new Error(`${name}: the page changed visibility ${visChanges} times while idle: nothing recorded`)
@@ -1044,8 +1005,19 @@ async function scenario(name) {
     const inWindow = samples.filter((s) => s.t >= idleFrom && s.t <= idleEnd).length
     const expected = Math.floor((idleEnd - idleFrom) / (intervalSec * 1000))
     if (inWindow < Math.max(2, expected * 0.8)) throw new Error(`${name}: ${inWindow} samples in the idle window, ${expected} expected; nothing recorded`)
-    const after = await pageMetrics(page, true)
+    const after = await pageMetrics(page, apis, true)
     const serverAfter = await serverInfo(page).catch(() => ({}))
+    // In a window of its own: every number above is taken, and the page goes
+    // on asking as it did while idle. Before --deep, whose dump stalls it
+    let profile
+    if (profileSeconds === 0) profile = { skipped: 'off (--profile-seconds 0)' }
+    else if (chrome && !opt.real) profile = { skipped: 'the demo server Chrome opens runs without a saved config, so it has no local socket to ask' }
+    else {
+      log(`${name}: profiling the server's CPU for ${profileSeconds} s`)
+      profile = await takeProfile({ cli: cliScript, dir: linuxDir, seconds: profileSeconds, signal: stopProfile.signal })
+      checkStop()
+    }
+    if (profile.skipped) log(`${name}: no server CPU profile: ${profile.skipped}`)
     let deep
     if (opt.deep) {
       browser = await cdp(target.browserUrl)
@@ -1074,6 +1046,8 @@ async function scenario(name) {
         fetchMB: round((fetchedEnd.bytes - before.fetchBytes) / 1048576, 2),
         requests: fetchedEnd.requests - before.requests,
       },
+      apis: summarizeApis(apis.entries, pageFrom, pageEnd),
+      profile,
       deep,
     }
   } finally {
@@ -1157,24 +1131,9 @@ run.webview2 = Object.values(run.scenarios).find((s) => s.client === 'webview2')
 run.chrome = run.scenarios.S4?.browserVersion?.replace(/^Chrome\//, '') || ''
 run.agents = first?.agents ?? 0
 
-// Only runs of the same kind on the same machine compare; each scenario
-// with the latest of them that measured it validly (a scenario marked
-// invalid in results.jsonl never is a baseline)
-const earlier = history.filter((r) => ['machine', 'server', 'deep', 'idleMinutes', 'intervalSeconds', 'rounds'].every((k) => r[k] === run[k]))
-// The latest earlier scenario that compares: valid, and on a server known
-// to have stayed up through it
-const previousOf = (n) => earlier.findLast((r) => r.scenarios?.[n] && !r.scenarios[n].invalid && r.scenarios[n].serverRestarted === false)
+const earlier = comparable(history, run)
+const previousOf = (n) => latestValid(earlier, n)
 
-const fmt = (v) => (v === undefined || v === null || v === '' ? '–' : String(v))
-// A Markdown table as dprint lays it out (make fmt-check): the first column
-// to the left, the numbers to the right, every column padded to its widest
-function mdTable(rows) {
-  const cells = rows.map((r) => r.map(String))
-  const w = cells[0].map((_, i) => Math.max(3, ...cells.map((r) => r[i].length)))
-  const line = (r) => `| ${r.map((c, i) => (i ? c.padStart(w[i]) : c.padEnd(w[i]))).join(' | ')} |`
-  const rule = `| ${w.map((n, i) => (i ? `${'-'.repeat(n - 1)}:` : '-'.repeat(n))).join(' | ')} |`
-  return [line(cells[0]), rule, ...cells.slice(1).map(line)]
-}
 function scenarioMarkdown(name, s) {
   const lines = [`## ${name}: ${s.title}`, '']
   lines.push(`${s.agents} agents, ${s.client === 'chrome' ? 'Chrome' : 'WebView2'} ${s.browserVersion.replace(/^\w+\//, '')}${s.serverRestarted ? ', **the server restarted during the run**' : s.serverRestarted === null ? ', **whether the server restarted is unknown**' : ''}.`)
@@ -1198,6 +1157,14 @@ function scenarioMarkdown(name, s) {
   )
   lines.push('')
   lines.push(`While idle the page fetched ${p.requests} responses, ${p.fetchMB} MB of bodies.`)
+  lines.push('')
+  lines.push(...(Object.keys(s.apis).length ? mdTable(apiRows(s.apis)) : ['No API request ended while idle.']))
+  lines.push('')
+  if (s.profile.skipped) lines.push(`No server CPU profile: ${s.profile.skipped}.`)
+  else {
+    lines.push(`Server CPU over ${s.profile.seconds} s of its own after the idle window: ${s.profile.cpuPct} % of one core.`)
+    for (const rows of profileRows(s.profile)) lines.push('', ...mdTable(rows))
+  }
   if (s.deep) {
     lines.push('')
     lines.push(`Memory-infra (renderers): buffer partition ${s.deep.bufferMB} MB, Blink GC ${s.deep.blinkGcMB} MB, V8 ${s.deep.v8MB} MB, malloc ${s.deep.mallocMB} MB.`)
@@ -1234,12 +1201,16 @@ const markdown = `${[...front, '', ...body].join('\n').trimEnd()}\n`
 
 // The comparison with the previous run of the same kind
 const baselines = new Set()
+// The scenario of the earlier run that s compares with: numbers from a run
+// whose server restarted, or may have, do not
+function baselineOf(n, s) {
+  return s.serverRestarted === false ? previousOf(n) : undefined
+}
 function compareTable() {
   const rows = [['Scenario', 'Total end (MB)', 'Growth (MB/min)', 'CPU avg (%)', 'JS heap end (MB)', 'Fetched (MB)']]
   for (const [n, s] of Object.entries(run.scenarios)) {
-    // Numbers from a run whose server restarted, or may have, do not compare
-    const prev = previousOf(n)
-    const p = s.serverRestarted !== false || prev?.scenarios[n].serverRestarted !== false ? undefined : prev?.scenarios[n]
+    const prev = baselineOf(n, s)
+    const p = prev?.scenarios[n]
     if (p) baselines.add(`${prev.date} (${prev.termote}, ${prev.commit})`)
     const cell = (now, before) => (before === undefined ? String(now) : `${now} (was ${before})`)
     rows.push([
@@ -1251,11 +1222,17 @@ function compareTable() {
       cell(s.page.fetchMB, p?.page?.fetchMB),
     ])
   }
-  const widths = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length)))
-  return rows.map((r) => r.map((c, i) => c.padEnd(widths[i])).join('  ')).join('\n')
+  return textTable(rows)
 }
 const table = compareTable()
 process.stdout.write(`\n${baselines.size ? `Compared with ${[...baselines].join(', ')}:` : 'No earlier run of this kind to compare with.'}\n${table}\n`)
+// Then each scenario's APIs and server functions, against the same run
+for (const [n, s] of Object.entries(run.scenarios)) {
+  const p = baselineOf(n, s)?.scenarios[n]
+  process.stdout.write(`\n${n}, requests while idle:\n${textTable(apiComparison(s.apis, p))}\n`)
+  if (s.profile.skipped) process.stdout.write(`\n${n}: no server CPU profile: ${s.profile.skipped}\n`)
+  else process.stdout.write(`\n${n}, server CPU over ${s.profile.seconds} s after the idle window:\n${profileComparison(s.profile, p).map(textTable).join('\n\n')}\n`)
+}
 
 if (!opt['no-record']) {
   fs.mkdirSync(recordsDir, { recursive: true })
@@ -1293,7 +1270,7 @@ if (!opt['no-record']) {
     }
   }
   try {
-    const h = fs.existsSync(jsonl) ? parseHistory(fs.readFileSync(jsonl, 'utf8')) : { lines: [], rewrite: false }
+    const h = fs.existsSync(jsonl) ? parseHistory(fs.readFileSync(jsonl, 'utf8'), path.relative(root, jsonl)) : { lines: [], rewrite: false }
     if (h.rewrite) {
       const tmp = `${jsonl}.${id}`
       fs.writeFileSync(tmp, h.lines.map((l) => `${l}\n`).join(''))

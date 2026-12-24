@@ -1,6 +1,7 @@
 # Performance Measurement
 
-How much RAM and CPU the desktop app and the PWA use, measured the same way before each release so that one
+How much RAM and CPU the desktop app and the PWA use, what the page asks the server for while it is idle, and which
+functions the server spends its CPU in, measured the same way before each release so that one
 release compares with the last. It covers the desktop app on Windows (Wails v3 + WebView2) and the PWA in a
 normal Chrome window; Linux and macOS are not measured yet (issue
 [#1358](https://github.com/lamngockhuong/termote/issues/1358)).
@@ -16,7 +17,10 @@ The kit lives in `scripts/perf/`, the results in [`docs/records/perf/`](records/
 | `scripts/perf/sample.ps1`         | Windows side, run through `powershell.exe`: launches, minimizes and stops the copies measure.mjs owns, and samples their process tree                          |
 | `scripts/perf/demo-server.sh`     | The fixed demo server: [`video/capture/demo-env.sh`](../video/capture/demo-env.sh) on Herdr from a saved config, 6 Claude Code agents, an OpenCode one, 6 jobs |
 | `docs/records/perf/*.md`          | One record per run: `YYYY-MM-DD-<version>-windows.md`                                                                                                          |
-| `scripts/perf/api-name.mjs`       | The name an API's requests are counted under, shared with the request budget (its tests: `make test-perf`)                                                     |
+| `scripts/perf/api-name.mjs`       | The name an API's requests are counted under, shared with the request budget                                                                                   |
+| `scripts/perf/api-cost.mjs`       | The requests, bytes and answer times per API, from the page's resource timing                                                                                  |
+| `scripts/perf/server-profile.mjs` | The server's CPU profile: takes it, reads it, or says why there is none                                                                                        |
+| `scripts/perf/history.mjs`        | Reads `results.jsonl`, finds the run to compare with, and the tables (tests of these four: `make test-perf`)                                                   |
 | `docs/records/perf/results.jsonl` | One line per run, every number of the record: what the next run compares with                                                                                  |
 
 ## Run it
@@ -30,6 +34,7 @@ stops when it is not mirrored.
 ```sh
 make perf                          # builds, then runs S1 to S4 against the demo server (about 45 min)
 make perf PERF_ARGS="--scenarios S2 --idle 5"
+make perf PERF_ARGS="--profile-seconds 0"   # without the server's CPU profile
 make perf PERF_ARGS=--real         # your own server instead of the demo (see below)
 node scripts/perf/measure.mjs --help
 ```
@@ -86,6 +91,9 @@ only checks. Its Claude Code agents are the panes the server says run `claude`, 
 S1 needs none. Each copy revokes its own device at the end; if a run stops before that, revoke the device named
 `Desktop (...)` or `Termote perf (Chrome)` in Settings > Devices.
 
+The CPU profile is then one of your own server: `termote debug profile cpu` runs once per scenario (each writes an
+`audit: debug_profile` line in its log), and costs it a little CPU for those 30 seconds.
+
 The record of a real run holds the same numbers as a demo run, and its agent count: no workspace, pane, job,
 path, user or host name. It is compared only with other real runs. Skip writing it with `--no-record`.
 
@@ -100,6 +108,10 @@ left behind. Each scenario has an idle window (`--idle`, 10 minutes, a day at mo
 | S2       | Chat on every Claude Code agent in turn, three rounds (`--rounds`), then idle on the last one                                          |
 | S3       | One visible round through every agent's Chat, then the window is minimized; while hidden, the selected agent changes every two minutes |
 | S4       | S2 in Chrome on the PWA, to compare with the desktop app                                                                               |
+
+After the idle window, and once every number of it is taken, the server's CPU is profiled for 30 seconds
+(`--profile-seconds`, 1 to 300, 0 for not at all) while the page stays as it was: a window of its own, so that
+profiling is in no RAM or CPU number. It adds about two minutes to a full run.
 
 The page is driven only by `Runtime.evaluate` (clicks on the agent list and the view tabs).
 
@@ -125,12 +137,32 @@ Per scenario, one row per kind of process over the idle window:
   page's visibility and its `requestAnimationFrame` callbacks in one second, at the start and end of the idle
   window, and the responses `fetch` and the page's own loads received while idle, summed
   from resource timing (`decodedBodySize`). The WebSocket of the terminal stream is not in it.
+- **Requests per API**: what the page asked for during the idle window, one row per API under the name the
+  [request budget](#read-its-table) uses.
+  - **Requests/min**: how often. Compare it with the periods in `pwa/e2e/request-budget.ts`.
+  - **KB/min**: the bodies of the answers, uncompressed, as `Fetched` counts them; not what went over the wire.
+  - **Median (ms)**, **p95 (ms)**: from the page's request to the end of the answer, so it holds the browser's queue
+    and, in the app, the way through `desktop-link`: compare S2 with S2, not with S4. Under 20 requests, p95 is the
+    slowest one.
+- **Server CPU**: from the profile after the idle window, in percent of one logical core, as the CPU columns are.
+  - **Function, its own time**: the ten that ran the most themselves, of any package (Go's runtime and system calls
+    are normal at the top of an idle server).
+  - **Termote's function, with what it calls**: the ten of Termote's own (`main.`) with the most time under them, a
+    handler with everything it does. The layers around every request are left out, and the rows overlap: do not add
+    them up.
+  - Go samples 100 times a second: at 1 % of a core, 30 seconds hold about 30 samples, so a function at 0.1 % is
+    three of them. Read the first rows; to compare small ones, profile longer (`--profile-seconds 120`).
 - A note says when the server restarted during the scenario (its PID changed): the numbers of that scenario
   then do not compare.
 
 `measure.mjs` prints a table against the previous run of the same kind from `results.jsonl`: the same machine,
 demo or real, `--deep` or not, and the same `--idle`, `--interval` and `--rounds`; a scenario whose server
-restarted on either side shows no earlier number. Records an append joined on one line (no newline) are split again, and a last record cut short (a run that
+restarted on either side shows no earlier number. Below it, each scenario's APIs and server functions are printed
+against the same run. `(was –)` is a number the earlier record does not hold: one made before these numbers were
+recorded, one without a profile, or a function that was not among its top ten. An API that only one of the two runs
+asked for shows 0 requests in the other.
+
+Records an append joined on one line (no newline) are split again, and a last record cut short (a run that
 failed to append) is left out: the next run to record writes the file again without it, under a lock it holds
 while it reads the file again and appends; a damaged line before the last stops the run before it measures. The machine is a random id kept in
 `~/.local/state/termote/perf-machine-id` (under `XDG_STATE_HOME` when set), which names no host or user; a
@@ -140,8 +172,32 @@ the record names both.
 A run records nothing for a scenario whose Windows sampler failed, or left fewer than 80 % of the samples its
 window holds (and never fewer than 2): it stops with an error instead of writing a record of zeros.
 
+### When there is no profile
+
+The run goes on, and the record says why. The profile needs a server that opens Termote's local socket (one with a
+saved config) and Go in WSL to read it:
+
+- **S4 on the demo server never has one**: for Chrome, the demo runs from its environment, without a saved config.
+  S1 to S3 have one, and so has S4 with `--real`.
+- The running Termote is older than `termote debug profile`, did not answer, or another CPU profile was running.
+
+The profile itself is kept nowhere. It is written, readable by you only (0600), in the run's own `/tmp/termote-perf-*`
+folder, outside the repository, and removed as soon as its functions are read, or when it failed; the folder goes at
+the end of the run, also on Ctrl+C. For a profile to look into, run `termote debug profile cpu` yourself.
+
+### When to measure again
+
+- Before each release, all four scenarios, as the [release guide](release-guide.md) lists.
+- After a change to what an API does on the server, or to how often the PWA asks for it: S2, before and after.
+- When the request budget had to be raised: it counts requests only, this shows what they cost.
+
+A single run is one sample: when a number moved, run it again before looking for a cause.
+
 ## Traps
 
+- **Only the page's own requests are counted.** The terminal's WebSocket, other browsers and devices, the CLI and the
+  agents' hooks ask the server too: they are in its CPU and its profile, not in the table per API. A write shows under
+  its path without its method, which resource timing does not hold.
 - **Restart the app before each measurement.** `measure.mjs` does; when measuring by hand, a long-open window
   carries what earlier views left.
 - **A copy with no saved target waits on "Choose a Termote".** With the WSL distros listed next to this
