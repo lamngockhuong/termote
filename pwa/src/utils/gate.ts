@@ -43,9 +43,13 @@ export interface GateStatus {
   disks: GateDisk[]
   // Shares of the time programs stood still for memory and for the disk
   stalled: { memory: number | null; io: number | null } | null
-  slots: { limit: number; used: number }
-  running: number
-  waiting: number
+  // null: not known, and missing says why
+  slots: { limit: number; used: number | null }
+  running: number | null
+  waiting: number | null
+  // How many more commands of the queue could not be read
+  unread: number
+  missing: { what: GateMissing; why: GateMissingWhy }[]
   // null for a view-only device, which gets the counts only
   commands: GateCommand[] | null
   // null when not known, or not told
@@ -74,6 +78,22 @@ const STATES = [
   'over',
 ] as const
 
+// What an answer may be without; space is the free space of a disk
+const MISSING = [
+  'cpu',
+  'memory',
+  'disk',
+  'psi',
+  'space',
+  'io',
+  'queue',
+  'slots',
+  'settings',
+] as const
+export type GateMissing = (typeof MISSING)[number]
+const WHY = ['unsupported', 'no_disk', 'failed', 'timed_out'] as const
+export type GateMissingWhy = (typeof WHY)[number]
+
 const AGENTS = ['claude', 'codex', 'opencode'] as const
 
 const MAX_COMMANDS = 50
@@ -95,6 +115,29 @@ const amount = (v: unknown): number | null =>
 const word = <T extends string>(v: unknown, words: readonly T[]): T | null =>
   words.find((w) => w === v) ?? null
 
+function missingOf(v: Raw): GateStatus['missing'] {
+  const told = raw(v.missing)
+  const space = list(v.volumes, MAX_ITEMS).find(
+    (x) => x.counts === true && amount(x.free) === null,
+  )
+  const codes: Partial<Record<GateMissing, unknown>> = {
+    ...Object.fromEntries(MISSING.map((what) => [what, told[what]])),
+    space: space && (space.missing ?? 'failed'),
+  }
+  // A count that is not there needs a reason
+  if (amount(raw(v.slots).used) === null) codes.slots ??= 'failed'
+  if (amount(v.running) === null || amount(v.waiting) === null)
+    codes.queue ??= 'failed'
+  return MISSING.flatMap((what) => {
+    const code = codes[what]
+    // Still measured: the answer says so by itself. Few systems tell how long
+    // programs stall, so that says nothing.
+    if (!code || code === 'one_sample') return []
+    const why = word(code, WHY) ?? 'failed'
+    return what === 'psi' && why === 'unsupported' ? [] : [{ what, why }]
+  })
+}
+
 export function parseGate(value: unknown): GateStatus {
   const v = raw(value)
   const slots = raw(v.slots)
@@ -114,9 +157,11 @@ export function parseGate(value: unknown): GateStatus {
       writeBps: amount(d.writeBps) ?? 0,
     })),
     stalled: psi && { memory: amount(psi.memory), io: amount(psi.io) },
-    slots: { limit: amount(slots.limit) ?? 0, used: amount(slots.used) ?? 0 },
-    running: amount(v.running) ?? 0,
-    waiting: amount(v.waiting) ?? 0,
+    slots: { limit: amount(slots.limit) ?? 0, used: amount(slots.used) },
+    running: amount(v.running),
+    waiting: amount(v.waiting),
+    unread: amount(v.unread) ?? 0,
+    missing: missingOf(v),
     commands: Array.isArray(v.commands)
       ? list(v.commands, MAX_COMMANDS).map((c) => ({
           name: text(c.name),

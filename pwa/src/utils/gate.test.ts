@@ -63,8 +63,13 @@ describe('parseGate', () => {
         cpu: null,
         disks: [],
         stalled: null,
-        slots: { limit: 0, used: 0 },
-        running: 0,
+        slots: { limit: 0, used: null },
+        running: null,
+        unread: 0,
+        missing: [
+          { what: 'queue', why: 'failed' },
+          { what: 'slots', why: 'failed' },
+        ],
         commands: null,
         programs: null,
       })
@@ -94,7 +99,7 @@ describe('parseGate', () => {
     expect(gate.verdict).toBe('unknown')
     expect(gate.reasons).toEqual([])
     expect(gate.cpu).toBeNull()
-    expect(gate.waiting).toBe(0)
+    expect(gate.waiting).toBeNull()
     expect(gate.disks).toHaveLength(16)
     expect(gate.disks[0].busy).toBeNull()
     expect(gate.programs).toHaveLength(16)
@@ -107,6 +112,47 @@ describe('parseGate', () => {
       agent: '',
       seconds: 0,
     })
+  })
+})
+
+describe('what an answer is without', () => {
+  const known = { slots: { limit: 2, used: 0 }, running: 0, waiting: 0 }
+  const missing = (v: object) => parseGate({ ...known, ...v }).missing
+
+  it('has a reason for each, and drops words it does not know', () => {
+    expect(missing({})).toEqual([])
+    expect(
+      missing({
+        missing: {
+          cpu: 'timed_out',
+          disk: 'no_disk',
+          queue: 'constructor',
+          other: 'failed',
+        },
+      }),
+    ).toEqual([
+      { what: 'cpu', why: 'timed_out' },
+      { what: 'disk', why: 'no_disk' },
+      { what: 'queue', why: 'failed' },
+    ])
+  })
+
+  it('says nothing of what is still measured or few systems give', () => {
+    expect(
+      missing({ missing: { io: 'one_sample', psi: 'unsupported' } }),
+    ).toEqual([])
+    expect(missing({ missing: { psi: 'failed' } })).toHaveLength(1)
+  })
+
+  it('tells of free space only where it counts', () => {
+    const at = (x: object) =>
+      missing({ volumes: [{ total: null, free: null, ...x }] })
+    expect(at({ counts: false, missing: 'timed_out' })).toEqual([])
+    expect(at({ counts: true, missing: 'timed_out' })).toEqual([
+      { what: 'space', why: 'timed_out' },
+    ])
+    expect(at({ counts: true })).toEqual([{ what: 'space', why: 'failed' }])
+    expect(at({ counts: true, free: 5 })).toEqual([])
   })
 })
 

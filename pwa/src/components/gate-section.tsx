@@ -56,7 +56,9 @@ export function GateSection() {
 }
 
 const slotsText = ({ slots }: GateStatus, t: T) =>
-  t('shell.gate.slots', { used: slots.used, limit: slots.limit })
+  slots.used === null
+    ? t('shell.gate.slotsUnknown', { limit: slots.limit })
+    : t('shell.gate.slots', { used: slots.used, limit: slots.limit })
 
 // How every other machine does, this server too while one is open. A machine
 // the user disabled is not connected to, so it is left out.
@@ -137,7 +139,7 @@ function RowState({ state }: { state: GateState }) {
       </span>
     )
   }
-  const { verdict, measuring, running, waiting } = state.gate
+  const { verdict, measuring } = state.gate
   return (
     <span className="text-xs tabular-nums text-fg-muted">
       <span className={VERDICT_TEXT[verdict]}>
@@ -145,13 +147,15 @@ function RowState({ state }: { state: GateState }) {
           ? t('shell.gate.measuring')
           : t(`shell.gate.short.${verdict}`)}
       </span>
-      {` · ${countsText(running, waiting, t)}`}
+      {` · ${countsText(state.gate, t)}`}
     </span>
   )
 }
 
-const countsText = (running: number, waiting: number, t: T) =>
-  `${t('shell.gate.running', { count: running })} · ${t('shell.gate.waiting', { count: waiting })}`
+const countsText = ({ running, waiting }: GateStatus, t: T) =>
+  running === null || waiting === null
+    ? t('shell.gate.queueUnknown')
+    : `${t('shell.gate.running', { count: running })} · ${t('shell.gate.waiting', { count: waiting })}`
 
 function GateBody({ state }: { state: GateState }) {
   const { t } = useT()
@@ -177,8 +181,9 @@ function GateDetails({ gate }: { gate: GateStatus }) {
     (p) => Math.max(p.readBps, p.writeBps) >= LEAST_BPS,
   )
   const numbers = numbersText(gate, t)
-  const idle = running + waiting === 0
-  const more = commands ? running + waiting - commands.length : 0
+  const all = running === null || waiting === null ? null : running + waiting
+  const idle = all === 0 && gate.unread === 0
+  const more = commands && all !== null ? all - commands.length : 0
   return (
     <>
       <p className={`m-0 text-sm ${VERDICT_TEXT[verdict]}`}>
@@ -192,6 +197,11 @@ function GateDetails({ gate }: { gate: GateStatus }) {
       {numbers && (
         <p className="m-0 text-xs tabular-nums text-fg-muted">{numbers}</p>
       )}
+      {gate.missing.length > 0 && (
+        <p className="m-0 text-xs text-warning">
+          {t('shell.gate.missing', { what: missingText(gate, t) })}
+        </p>
+      )}
       {idle && (
         <p className="m-0 text-xs text-fg-muted">
           {t('shell.gate.empty')}{' '}
@@ -200,10 +210,10 @@ function GateDetails({ gate }: { gate: GateStatus }) {
       )}
       {!idle && (
         <p className="m-0 text-xs tabular-nums text-fg-muted">
-          {countsText(running, waiting, t)}
+          {countsText(gate, t)}
         </p>
       )}
-      {!idle && !commands && (
+      {!!all && !commands && (
         <p className="m-0 text-xs text-fg-muted">{t('shell.gate.viewOnly')}</p>
       )}
       {!!commands?.length && (
@@ -217,6 +227,11 @@ function GateDetails({ gate }: { gate: GateStatus }) {
       {more > 0 && (
         <p className="m-0 text-xs text-fg-muted">
           {t('shell.gate.more', { count: more })}
+        </p>
+      )}
+      {gate.unread > 0 && (
+        <p className="m-0 text-xs text-warning">
+          {t('shell.gate.unread', { count: gate.unread })}
         </p>
       )}
       {!!programs?.length && (
@@ -289,6 +304,15 @@ function stateText(c: GateCommand, t: T): string {
       return t(`shell.gate.state.${c.state}`, { time })
   }
 }
+
+// What is not known, with why
+const missingText = (gate: GateStatus, t: T) =>
+  gate.missing
+    .map(
+      ({ what, why }) =>
+        `${t(`shell.gate.missing.${what}`)} (${t(`shell.gate.why.${why}`)})`,
+    )
+    .join(', ')
 
 // CPU and memory are what the gate goes by; the busiest disk stands for all
 function numbersText(gate: GateStatus, t: T): string {

@@ -121,7 +121,7 @@ describe('GateSection', () => {
       'Running for 30 s',
       'Paused after 2 min, until the machine has room',
       'A command',
-      'Ending, after 1 h 01 min',
+      'Running beyond the slots for 1 h 01 min',
       'Waiting for a free slot for 5 s',
       'Waiting for 5 s: the disk is busy',
       'Waiting for 5 s: the machine is overloaded',
@@ -172,6 +172,39 @@ describe('GateSection', () => {
     expect(
       await screen.findByText('The load could not be measured'),
     ).toBeTruthy()
+  })
+
+  it('never shows what is not known as nothing', async () => {
+    answers['/api/mux/gate'] = {
+      ...calm,
+      slots: { limit: 2, used: null },
+      running: null,
+      waiting: null,
+      missing: { queue: 'timed_out', slots: 'timed_out', memory: 'failed' },
+    }
+    const { unmount } = render(<GateSection />)
+    expect(await screen.findByText('Slots in use not known, of 2')).toBeTruthy()
+    expect(screen.getByText('The queue is not known')).toBeTruthy()
+    expect(
+      screen.getByText(
+        'Not known: memory (it could not be read), the queue (no answer in time), the slots in use (no answer in time)',
+      ),
+    ).toBeTruthy()
+    expect(screen.queryByText(/Nothing runs or waits/)).toBeNull()
+    unmount()
+    // A command nobody can read is there all the same, and more slots than the
+    // limit are told as they are
+    answers['/api/mux/gate'] = {
+      ...calm,
+      slots: { limit: 2, used: 16 },
+      unread: 1,
+    }
+    render(<GateSection />)
+    expect(await screen.findByText('16 of 2 slots in use')).toBeTruthy()
+    expect(
+      screen.getByText('1 more in the queue could not be read'),
+    ).toBeTruthy()
+    expect(screen.queryByText(/Nothing runs or waits/)).toBeNull()
   })
 
   it('reads the open machine, and in Vietnamese', async () => {
