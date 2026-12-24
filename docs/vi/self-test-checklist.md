@@ -193,6 +193,14 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
       (`~/.claude/skills/termote-orchestrator`), còn thư mục trùng tên do bạn tự tạo thì giữ nguyên
 - [ ] Khi có worktree do `agents start --worktree` tạo, `termote uninstall` (cả `--purge`) giữ
       `~/.termote/worktrees` và in đường dẫn của nó
+- [ ] Bảng Server có mục **Lệnh nặng**: chạy hai lệnh `termote gate -- sleep 60` thì cả hai chạy, lệnh thứ ba chờ suất;
+      thiết bị chỉ xem chỉ thấy số lượng. **Các máy khác** cho biết điều tương tự về từng máy, máy ngoại tuyến không làm
+      các máy còn lại phải đợi
+- [ ] `termote gate status --all-machines` liệt kê máy này và mọi máy khác, kèm lý do nếu máy nào không trả lời
+- [ ] `termote gate caches` liệt kê cache của các công cụ kèm dung lượng; `termote gate caches clean` hỏi từng cache, bấm
+      Enter, Ctrl-C hay Ctrl-D thì không dọn gì
+- [ ] Khi `termote gate watch --detach` đang chạy, `termote uninstall` dừng nó và xóa thư mục của gate trong thư mục
+      trạng thái
 - [ ] `termote uninstall --purge` xóa luôn cấu hình và log; mục Uninstall trong menu hỏi trước
 - [ ] Windows: sau khi `termote uninstall` kết thúc, `%LOCALAPPDATA%\termote` chỉ còn `state\` (không còn gì nếu
       dùng `--purge`), và không in ra `The system cannot find the path specified.`
