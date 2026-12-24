@@ -386,7 +386,7 @@ Everything the gate says about a command goes to stderr, after `[gate]`; stdout 
 | ------------- | --------------------------------------------------------------------------------------------------------- |
 | The command's | It ran; 128 plus the signal's number when a signal ended it                                               |
 | 1             | `gate caches clean`: a cache failed or was refused, or the answers ended                                  |
-| 2             | Wrong use of `termote gate`, or `gate caches clean` without a terminal                                    |
+| 2             | Wrong use of `termote gate`, or `gate caches clean` without a terminal or in a coding agent's shell       |
 | 75            | It did not run: `maxWait` passed, or a disk is under `hardFree` (`server/gate_command.go#gateExitNotRun`) |
 | 126, 127      | It cannot be started, or was not found                                                                    |
 | 130, 143, 129 | Ctrl-C, SIGTERM or SIGHUP while it waited: it did not run                                                 |
