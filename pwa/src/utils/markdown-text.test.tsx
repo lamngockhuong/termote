@@ -59,6 +59,10 @@ describe('the text of a chunk', () => {
     ['headings', '# One `x`\n\nTwo\n===\n\n### [Three](#one)'],
     ['lists', '- a\n  - b\n\n    c\n- [x] done\n- [ ] not\n\n1. x\n2. y'],
     ['code', '```js\nconst a = 1\n\nb()\n\n```\n\n    indented\n\n```\n```'],
+    [
+      'HTML <pre>',
+      '<pre>a <b>b</b>\nc</pre>\n\n<pre></pre>\n\n<pre><code>d</code> e</pre>\n\nf',
+    ],
     ['a diagram', '```mermaid\ngraph TD; A-->B\n```\n\nafter'],
     ['a table', 'x\n\n| A | **B** |\n|---|--:|\n| 1<br>2 | `3` |\n| | x |'],
     ['a quote', '> one\n>\n> two\n> - three'],

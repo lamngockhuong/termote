@@ -5,7 +5,7 @@ import { useT } from '../i18n/i18n-context'
 import { writeClipboard } from '../utils/copy-text'
 import { highlightLang, type Token } from '../utils/highlight'
 import { type LanguageId, languageForName } from '../utils/highlight-langs'
-import { isMermaidInfo, textOf } from '../utils/markdown-links'
+import { type HastNode, isMermaidInfo, textOf } from '../utils/markdown-links'
 import { codeText, splitLines, tokenStyle } from './code-block'
 import { type FrameParts, MermaidBlock } from './mermaid-block'
 import { IconButton } from './ui/button'
@@ -136,14 +136,9 @@ export function FencedCode({
   )
 }
 
-interface HastElement {
-  type: string
-  properties: { className?: string[]; dataMermaidIndex?: number }
-  children: HastElement[]
-}
-
 // The <pre> of react-markdown: a code block comes as <pre><code
-// class="language-x">, the code element always there and always alone. A
+// class="language-x">, the code element always there and always alone; one
+// written in HTML holds anything, or nothing, and shows all its text. A
 // Mermaid block needs rehypeMermaidIndex among the rehype plugins.
 export function CodeFence({
   node,
@@ -153,15 +148,16 @@ export function CodeFence({
   dataLine,
   ...opts
 }: { node?: unknown; dataLine?: number } & FenceOptions) {
-  const code = (node as HastElement).children[0]
+  const pre = node as HastNode
+  const props = pre.children?.[0]?.properties
   const info =
-    (code.properties.className ?? [])
+    ((props?.className ?? []) as string[])
       .find((c) => c.startsWith('language-'))
       ?.slice('language-'.length) ?? ''
-  const text = textOf(code).replace(/\n$/, '')
+  const text = textOf(pre).replace(/\n$/, '')
   if (isMermaidInfo(info)) {
     // Set by rehypeMermaidIndex for every Mermaid block
-    const index = code.properties.dataMermaidIndex as number
+    const index = props?.dataMermaidIndex as number
     return (
       <MermaidBlock
         text={text}

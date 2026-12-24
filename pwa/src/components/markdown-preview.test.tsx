@@ -228,6 +228,18 @@ describe('MarkdownPreview: code blocks', () => {
     )
   })
 
+  it.each([
+    ['text and tags', '<pre>plain <b>text</b></pre>', 'plain text'],
+    ['nothing', '<pre></pre>', ''],
+    ['text after its code', '<pre><code>a</code> b</pre>', 'a b'],
+  ])('shows an HTML <pre> that holds %s as a block', (_, html, text) => {
+    show(`# Before\n\n${html}\n\nAfter`)
+    expect(
+      screen.getByTestId('fenced-code').querySelector('pre'),
+    ).toHaveProperty('textContent', text)
+    expect(screen.getByText('After')).toBeInTheDocument()
+  })
+
   it('wraps code blocks when Wrap is on', () => {
     const { container } = show('```\nx\n```', { wrap: true })
     expect(container.querySelector('pre code')).toHaveClass(
