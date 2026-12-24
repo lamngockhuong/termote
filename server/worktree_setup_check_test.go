@@ -256,7 +256,7 @@ func TestCheckHoldsTheWorktreeAndStops(t *testing.T) {
 	}
 	m = start()
 	repo, _, _ := h.setup.checkSetup(h.repo)
-	td, _ := h.setup.teardown(t.Context(), repo, h.wt, "feat/x", nil)
+	td := h.setup.teardown(t.Context(), repo, h.wt, "feat/x")
 	if got, _ := h.setup.runs.get(m.RunID); td == nil || td.State != setupOK || got.State != setupStopped {
 		t.Errorf("teardown %+v, check %+v", td, got)
 	}

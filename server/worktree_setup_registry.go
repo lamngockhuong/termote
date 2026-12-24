@@ -275,11 +275,10 @@ func (s *worktreeSetupRuns) start(spec setupRunSpec) (setupRunMeta, error) {
 	if spec.Prepare != nil {
 		warnings = spec.Prepare(lg)
 	}
-	indexed := setupRunKey(spec.Worktree)
 	s.mu.Lock()
 	r.meta.Warnings = warnings
 	meta := r.meta
-	s.index(indexed, meta)
+	s.index(key, meta)
 	s.mu.Unlock()
 	s.writeMeta(meta)
 	s.changed(meta)
@@ -330,7 +329,6 @@ func (s *worktreeSetupRuns) begin(ctx context.Context, r *setupRun) bool {
 // and the rerun guard see the run going on until all of them see it ended.
 func (s *worktreeSetupRuns) finish(r *setupRun, lg *setupLog, state string, exit int) {
 	var meta setupRunMeta
-	var key string
 	if lg != nil {
 		s.mu.Lock()
 		meta = r.meta
@@ -338,12 +336,11 @@ func (s *worktreeSetupRuns) finish(r *setupRun, lg *setupLog, state string, exit
 		t := s.now().UTC().Round(0)
 		meta.State, meta.Exit, meta.Ended = state, exit, &t
 		s.writeMeta(meta)
-		key = setupRunKey(meta.Worktree)
 	}
 	s.mu.Lock()
 	if lg != nil {
 		r.meta = meta
-		s.index(key, meta)
+		s.index(r.key, meta)
 	}
 	delete(s.active, r.key)
 	s.mu.Unlock()
@@ -396,26 +393,23 @@ func (s *worktreeSetupRuns) running(path string) (setupRunMeta, bool) {
 func (s *worktreeSetupRuns) stop(path string) { s.stopKind(path) }
 
 // stopKind is stop for a run of one of kinds only (none named: any).
-func (s *worktreeSetupRuns) stopKind(path string, kinds ...string) (begun bool) {
+func (s *worktreeSetupRuns) stopKind(path string, kinds ...string) {
 	key := setupRunKey(path)
 	s.mu.Lock()
 	r := s.activeLocked(key)
-	// r.meta is written under s.mu as the run ends (finish): read it here.
-	var runKind, runID string
-	if r != nil {
-		runKind, runID, begun = r.meta.Kind, r.meta.RunID, !r.waiting
+	if r == nil || len(kinds) > 0 && !slices.Contains(kinds, r.meta.Kind) {
+		s.mu.Unlock()
+		return
 	}
-	s.mu.Unlock()
-	if r == nil || len(kinds) > 0 && !slices.Contains(kinds, runKind) {
-		return false
-	}
-	r.cancel()
-	r.ended(runID)
-	return begun
+	s.cancelLocked(r)
 }
 
-// ended waits, at most setupStopWait, for r (run id), just cancelled.
-func (r *setupRun) ended(id string) {
+// cancelLocked stops r, under mu, so that one that waits cannot begin any more,
+// lets go of mu and waits, at most setupStopWait, for r to end.
+func (s *worktreeSetupRuns) cancelLocked(r *setupRun) {
+	r.cancel()
+	id := r.meta.RunID // written under mu as the run ends (finish)
+	s.mu.Unlock()
 	select {
 	case <-r.done:
 	case <-time.After(setupStopWait):
@@ -433,10 +427,7 @@ func (s *worktreeSetupRuns) stopWaiting(path string) {
 		s.mu.Unlock()
 		return
 	}
-	r.cancel()
-	id := r.meta.RunID
-	s.mu.Unlock()
-	r.ended(id)
+	s.cancelLocked(r)
 }
 
 // stopRun cancels run id, if it still goes on, wherever its worktree is now.

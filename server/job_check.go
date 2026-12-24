@@ -131,9 +131,6 @@ type jobCheck struct {
 	Resumes int `json:"resumes,omitempty"`
 	// NoResume: the agent's pane was closed in Termote: left closed.
 	NoResume bool `json:"noResume,omitempty"`
-	// HeldResume: NoResume is only a finish's, for as long as it holds the job
-	// (holdFinish).
-	HeldResume bool `json:"heldResume,omitempty"`
 	// RunID: the newest run (its log), PID and ProcStart the server it
 	// runs in, Head the commit it checks, At when it started.
 	RunID     string     `json:"runId,omitempty"`
@@ -199,50 +196,10 @@ func (j *job) check() *jobCheck {
 	return j.Check
 }
 
-// checking: j's check runs or waits, or a finish holds its place.
-func (j job) checking() bool {
-	return j.Check != nil && (j.Check.State == checkRunning || j.finishing())
-}
+func (j job) checking() bool { return j.Check != nil && j.Check.State == checkRunning }
 
 // checkWaits: j's check waits for its slot, none of its commands run yet.
 func (j job) checkWaits() bool { return j.checking() && j.Check.Waiting != nil }
-
-// finishing: a finish took the place of j's check, which waited
-// (finishUnchecked), and is not over.
-func (j job) finishing() bool { return j.Check != nil && j.Check.Waiting != nil && j.Check.RunID == "" }
-
-// heldAs: the finish that holds j is the one that took the place of the check of
-// before, which waited, and not of a later one. When a check began to wait
-// tells it from every other of the job.
-func (j job) heldAs(before job) bool {
-	return j.finishing() && before.checkWaits() && j.Check.Waiting.Equal(*before.Check.Waiting)
-}
-
-// holdFinish makes c the record of a finish of the server self, since at. Its
-// state is not running: an older version, which does not know Waiting, would
-// take that for a run lost with its server and judge the job again, in a
-// worktree perhaps half taken apart. It reads a turn judged already and an
-// agent nobody resumes, and so leaves the job to the user.
-func (c *jobCheck) holdFinish(self askClaim, at *time.Time) {
-	c.State, c.RunID, c.PID, c.ProcStart, c.Waiting = "", "", self.PID, self.ProcStart, at
-	if !c.NoResume {
-		c.NoResume, c.HeldResume = true, true
-	}
-}
-
-// unwait ends the wait of c, or a finish's hold, with nothing run; its turn stays
-// judged.
-func (c *jobCheck) unwait() {
-	c.State, c.RunID, c.PID, c.ProcStart, c.Waiting = "", "", 0, "", nil
-	c.mayResume()
-}
-
-// mayResume takes back what a finish made of NoResume.
-func (c *jobCheck) mayResume() {
-	if c.HeldResume {
-		c.NoResume, c.HeldResume = false, false
-	}
-}
 
 // judgeAgain has the turn of cur's check judged again, nothing spent.
 func judgeAgain(cur *job) { cur.Check.State, cur.Check.TurnTS = "", "" }
@@ -263,9 +220,6 @@ type jobChecks struct {
 	// job, run: the check this process starts or runs now, one at a time;
 	// last: the job that had it last.
 	job, run, last string
-	// finish: the jobs a finish of this process ends the wait of, and how many
-	// try to.
-	finish map[string]int
 }
 
 type checkRest struct {
@@ -355,28 +309,10 @@ func (c *jobChecks) inTurn(list []job) []job {
 	return slices.Concat(list[i:], list[:i])
 }
 
-// runs reports whether this process holds run of job id, "" being a finish.
 func (c *jobChecks) runs(id, run string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.job == id && c.run == run || run == "" && c.finish[id] > 0
-}
-
-// finishes keeps job id for a finish until over is called.
-func (c *jobChecks) finishes(id string) (over func()) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.finish == nil {
-		c.finish = map[string]int{}
-	}
-	c.finish[id]++
-	return func() {
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		if c.finish[id]--; c.finish[id] == 0 {
-			delete(c.finish, id)
-		}
-	}
+	return c.job == id && c.run == run
 }
 
 // transcriptMark is the mark on the last line of the agent's newest message
@@ -520,7 +456,7 @@ func (a *agentAPI) checkPending(f jobFile, j job) bool {
 // the job then given back: nothing is judged until the agent has a newer one.
 func (j job) checkSettled(agentTS string) bool {
 	c := j.Check
-	return c != nil && !j.checking() && c.State == "" && c.Nudge == nil && c.TurnTS != "" && !tsAfter(agentTS, c.TurnTS)
+	return c != nil && c.State == "" && c.Nudge == nil && c.TurnTS != "" && !tsAfter(agentTS, c.TurnTS)
 }
 
 // checkPendingNow is checkPending with what j's agent does now: a turn judged
@@ -566,16 +502,6 @@ func (a *agentAPI) settleLostChecks(ctx context.Context) {
 	list, _ := a.jobs.jobs()
 	for _, j := range list {
 		if checkWatched(j) && j.checking() && !a.dispatch.checks.runs(j.ID, j.Check.RunID) && !otherServerRuns(*j.Check) {
-			if j.finishing() {
-				// How far that finish came nobody knows: the user's.
-				a.settleRun(j.ID, "", func(cur *job) {
-					cur.Check.unwait()
-					a.jobs.addEvent(cur, "check", "did not run: the server stopped while the job was being finished")
-					cur.State = "review"
-					a.jobs.addEvent(cur, "state", "review")
-				})
-				continue
-			}
 			if j.checkWaits() {
 				// Nothing ran, so nothing is lost.
 				a.settleRun(j.ID, j.Check.RunID, judgeAgain)
@@ -592,7 +518,7 @@ func (a *agentAPI) checkJob(ctx context.Context, snap Snapshot, s dispatchSettin
 	if j.Check != nil {
 		c = *j.Check
 	}
-	if j.checking() {
+	if c.State == checkRunning {
 		return
 	}
 	if askHolds(f.Asks, j.ID) {
@@ -703,7 +629,7 @@ func (a *agentAPI) checkJob(ctx context.Context, snap Snapshot, s dispatchSettin
 	}
 	a.updateCheck(j.ID, func(cur *job) error {
 		cc := cur.check()
-		if cur.checking() || cc.State != "" || cc.TurnTS != c.TurnTS || cc.Rounds != c.Rounds {
+		if cc.State != "" || cc.TurnTS != c.TurnTS || cc.Rounds != c.Rounds {
 			return errNoChange
 		}
 		cc.TurnTS = sum.agentTS
@@ -1124,8 +1050,8 @@ func (a *agentAPI) beginCheck(ctx context.Context, j job, off <-chan struct{}, b
 	})
 }
 
-// checkLooks are the looks of beginCheck and of a finish that did not come back,
-// whose time is that of their context.
+// checkLooks are the looks of beginCheck that did not come back, whose time is
+// that of their context.
 var checkLooks = newGateLooks(time.Hour)
 
 // lastLook reads what the check of j, which has its slot, is to run on: errors
@@ -1182,7 +1108,7 @@ func (a *agentAPI) failRound(id, run, kind, code, turn string, made []string) {
 	var done job
 	if a.updateCheck(id, func(j *job) error {
 		c := j.check()
-		if run == "" && (c.State != "" || j.checking()) || run != "" && (c.State != checkRunning || c.RunID != run) {
+		if run == "" && c.State != "" || run != "" && (c.State != checkRunning || c.RunID != run) {
 			return errNoChange
 		}
 		c.PID, c.ProcStart, c.TurnTS = 0, "", turn
@@ -1373,14 +1299,6 @@ func (j *job) dropCheck(before job, cli bool) string {
 	if j.Check == nil {
 		return ""
 	}
-	if before.finishing() {
-		// The finish holds the job as long as Automation would judge it.
-		defer func(at *time.Time, by askClaim) {
-			if checkWatched(*j) {
-				j.check().holdFinish(by, at)
-			}
-		}(j.Check.Waiting, askClaim{PID: j.Check.PID, ProcStart: j.Check.ProcStart})
-	}
 	sameAgent := j.Agent == nil && before.Agent == nil || j.Agent != nil && before.Agent != nil && *j.Agent == *before.Agent
 	if j.State == before.State && j.Prompt == before.Prompt && sameAgent {
 		return ""
@@ -1389,7 +1307,7 @@ func (j *job) dropCheck(before job, cli bool) string {
 	if j.checking() {
 		run = old.RunID
 	}
-	if jobFinished(j.State) && !j.checking() && sameAgent && j.Prompt == before.Prompt {
+	if jobFinished(j.State) && run == "" && sameAgent && j.Prompt == before.Prompt {
 		return ""
 	}
 	j.Check = nil
@@ -1398,7 +1316,7 @@ func (j *job) dropCheck(before job, cli bool) string {
 		// files the commands left are still theirs.
 		j.Check = &jobCheck{TurnTS: old.TurnTS, Made: old.Made}
 		if cli && j.Prompt == before.Prompt {
-			j.Check.Rounds, j.Check.Lost, j.Check.Resumes, j.Check.NoResume = old.Rounds, old.Lost, old.Resumes, old.NoResume && !old.HeldResume
+			j.Check.Rounds, j.Check.Lost, j.Check.Resumes, j.Check.NoResume = old.Rounds, old.Lost, old.Resumes, old.NoResume
 		}
 	}
 	return run
@@ -1449,8 +1367,7 @@ func (a *agentAPI) checkedPanes(match func(snapPane) bool) []string {
 func (a *agentAPI) checkedPanesClosed(keys []string) {
 	for _, j := range a.checkedJobs(keys) {
 		a.updateCheck(j.ID, func(cur *job) error {
-			c := cur.check()
-			c.NoResume, c.HeldResume = true, false // the user's, whatever a finish does
+			cur.check().NoResume = true
 			return nil
 		})
 	}

@@ -216,59 +216,31 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 		}
 	}
 	switch {
-	case j.finishing():
-		return nil, false, errJobChecking // another finish is at it
-	case j.State != "review" && !jobFinished(j.State) && !j.checkWaits():
+	case j.State != "review" && !jobFinished(j.State):
 		return nil, false, errFinishJobActive
 	}
-	torn := false // commands began, or were stopped half way, in the worktree, or its remove did
 	plan, err := a.finishCheck(ctx, j, in)
 	if err != nil {
 		return nil, false, err
 	}
 	// The job's pull requests, read before any lock and while the
 	// checkout is still there: a merged one at HEAD lets the branch go.
-	reason, checked, claimed := "", j, false
+	reason, checked := "", j
 	if in.RemoveWorktree {
 		j, reason = a.finishCI(ctx, j, plan.tree.head)
 	}
 	if err := finishTreeRefusal(plan, j.CI, in); err != nil {
 		return nil, false, err
 	}
-	// Its agent is done and only a slot was missing for the check: the finish
-	// takes the check's place, once nothing it read refuses it.
-	if checked.checkWaits() {
-		// Read again under the lock below: here so that an agent not at
-		// rest, or a turn nobody read, costs no wait.
-		if plan.agent {
-			if err := a.finishAgentAtRest(ctx, j, plan); err != nil {
-				return nil, false, err
-			}
-		}
-		if a.dispatch != nil {
-			defer a.dispatch.checks.finishes(id)()
-		}
-		if j, err = a.finishUnchecked(checked); err != nil {
-			return nil, false, err
-		}
-		claimed = true
-		finishHeld()
-		// Its teardown ran, or something closed: too late for a check.
-		defer func() { a.finishLeft(checked, closed || torn) }()
-	}
 	// The teardown, before the locks: a setup still running there stops
 	// first, and a teardown that fails never keeps the worktree. Its
 	// state reaches the job through the runs' onChange.
 	if in.RemoveWorktree {
-		// What it does cannot be taken back: the job again, right before.
-		var moved error
-		torn = a.finishTeardown(ctx, w, j, plan, func() bool {
-			_, moved = a.finishStill(checked, claimed)
-			return moved == nil
-		})
-		if moved != nil {
-			return nil, false, moved
+		// It cannot be taken back, and reading the pull requests took a while.
+		if _, err := a.finishStill(checked); err != nil {
+			return nil, false, err
 		}
+		a.finishTeardown(ctx, w, j, plan)
 	}
 
 	holdForLock(w)
@@ -287,7 +259,7 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 		defer release()
 		// A setup a rerun started after the teardown stops before the remove.
 		if j.Worktree != nil {
-			torn = a.setup.stopSetup(j.Worktree.Dir) || torn
+			a.setup.stopSetup(j.Worktree.Dir)
 		}
 	}
 	// Bounded from here, the waits for the locks left out, and run to its
@@ -297,7 +269,7 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	defer cancel()
 	// The job again: the user may have changed it during the wait (its
 	// pull requests aside, which the read just wrote).
-	if j, err = a.finishStill(checked, claimed); err != nil {
+	if j, err = a.finishStill(checked); err != nil {
 		return nil, false, err
 	}
 	if plan, err = a.finishCheck(actx, j, in); err != nil {
@@ -311,7 +283,7 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 			return nil, false, err
 		}
 	}
-	return a.finishAct(actx, j, in, plan, reason, &torn)
+	return a.finishAct(actx, j, in, plan, reason)
 }
 
 // finishServerMade is whether the pane with key by may finish job j, which
@@ -335,69 +307,17 @@ func (a *agentAPI) finishServerMade(j job, by string) error {
 	return nil
 }
 
-// finishUnchecked ends the check of j that waits for its slot, for a finish:
-// errJobChecking when its commands began just before. The record stays that
-// finish's (finishing), so meanwhile nothing judges the job or
-// resumes its agent, and a server started after this one stopped finds it.
-func (a *agentAPI) finishUnchecked(j job) (job, error) {
-	run := j.Check.RunID
-	saved, err := a.jobs.update(j.ID, "", func(cur *job) error {
-		if !cur.checkWaits() || cur.finishing() || cur.Check.RunID != run {
-			return errJobChecking
-		}
-		if cur.leasing() { // its agent is being resumed there
-			return errJobDispatching
-		}
-		cur.Check.holdFinish(askSelfClaim(), cur.Check.Waiting)
-		a.jobs.addEvent(cur, "check", "did not run: the job is being finished")
-		return nil
-	})
-	if err != nil {
-		return j, err
-	}
-	a.stopCheckRun(run)
-	return saved, nil
-}
-
-// finishHeld runs once a finish took the place of a waiting check. A variable
-// for tests.
-var finishHeld = func() {}
-
-// finishStill is the job j of a finish as it is now, an error when it is not
-// that finish's to go on with any more: another change took it, or with
-// claimed the place of its check (finishUnchecked), perhaps for a later finish.
-func (a *agentAPI) finishStill(j job, claimed bool) (job, error) {
+// finishStill is the job j of a finish as it is now, an error once another
+// change took it.
+func (a *agentAPI) finishStill(j job) (job, error) {
 	now, ok := a.jobs.job(j.ID)
 	if !ok {
 		return j, errJobNotFound
 	}
-	if !sameFinishJob(now, j) || claimed && !now.heldAs(j) {
+	if !sameFinishJob(now, j) {
 		return now, &jobConflict{codedError{"job_conflict", "the job was changed elsewhere", http.StatusConflict}, now}
 	}
 	return now, nil
-}
-
-// finishLeft runs at the end of a finish that ended the check of j, the job as
-// it was before: one that finish still holds, which then failed, has its turn
-// judged again. With touched the finish had begun to take the work apart, and
-// nothing may judge it any more: the job goes to review, to the user.
-func (a *agentAPI) finishLeft(j job, touched bool) {
-	if _, err := a.jobs.update(j.ID, "", func(cur *job) error {
-		if !cur.heldAs(j) {
-			return errNoChange
-		}
-		cur.Check.unwait()
-		switch {
-		case touched:
-			cur.State = "review"
-			a.jobs.addEvent(cur, "state", "review")
-		default:
-			judgeAgain(cur)
-		}
-		return nil
-	}); err != nil && !errors.Is(err, errNoChange) && !errors.Is(err, errJobNotFound) {
-		log.Printf("job finish: %s: %v", j.ID, err)
-	}
 }
 
 // sameFinishJob: b is a as far as a finish goes: its state, who made it and
@@ -422,7 +342,7 @@ func treeWithoutSetup(t *jobTree) *jobTree {
 // before it closes anything: which pane is the job's, that its tab and
 // the worktree hold nothing else, and the worktree's git state.
 func (a *agentAPI) finishCheck(ctx context.Context, j job, in jobFinishInput) (finishPlan, error) {
-	if j.checking() && !j.checkWaits() {
+	if j.checking() {
 		return finishPlan{}, errJobChecking
 	}
 	snap, err := a.finishSnapshot(ctx)
@@ -743,9 +663,7 @@ func (a *agentAPI) finishAgentAtRest(ctx context.Context, j job, plan finishPlan
 		return errFinishAgentBackground
 	}
 	// Nothing written yet reads as an empty conversation: nothing unread.
-	// Beside this: a read may wait for others of a transcript, or for a disk,
-	// that take no notice of ctx.
-	res, err := gateTry(ctx, checkLooks, "finish of job "+j.ID, func() (transcriptResponse, error) { return a.readCached(s, "", "") })
+	res, err := a.readCached(s, "", "")
 	if err != nil {
 		return err
 	}
@@ -761,7 +679,7 @@ func (a *agentAPI) finishAgentAtRest(ctx context.Context, j job, plan finishPlan
 }
 
 // finishAct closes and removes what plan names, then writes the ledger.
-func (a *agentAPI) finishAct(ctx context.Context, j job, in jobFinishInput, plan finishPlan, reason string, torn *bool) (map[string]any, bool, error) {
+func (a *agentAPI) finishAct(ctx context.Context, j job, in jobFinishInput, plan finishPlan, reason string) (map[string]any, bool, error) {
 	peer := localPeerPID(ctx)
 	closed, removed, already := false, false, false
 	branch, branchReason := "", ""
@@ -802,7 +720,6 @@ func (a *agentAPI) finishAct(ctx context.Context, j job, in jobFinishInput, plan
 		// The setup's own links go first: git lists one as untracked even
 		// where the repository ignores its name as a folder, and the
 		// backend's remove would refuse it as dirty.
-		*torn = true // how far a remove that fails came is not known
 		unlinkSetupLinks(plan.tree.repo.Main, plan.tree.repo.Top, plan.tree.links)
 		var err error
 		if plan.removeGroup != "" {
@@ -834,7 +751,7 @@ func (a *agentAPI) finishAct(ctx context.Context, j job, in jobFinishInput, plan
 			}
 		}
 	}
-	saved, updated := a.finishLedger(j.ID, j.State, finishedText(closed, already, removed, len(tabs), branch, branchReason), in.By)
+	saved, updated := a.finishLedger(j.ID, finishedText(closed, already, removed, len(tabs), branch, branchReason), in.By)
 	if !updated {
 		saved = j
 	}
@@ -895,17 +812,13 @@ func finishedText(closed, already, removed bool, tabs int, branch, reason string
 }
 
 // finishLedger moves a job in review to done, its grants ending with it,
-// and adds the finished event; a finished job keeps its state, and an active
-// one moves only when the finish began on it so (was: its check waited). The
-// finish is done whatever the job became meanwhile, so no updated is compared.
-func (a *agentAPI) finishLedger(id, was, text, by string) (job, bool) {
+// and adds the finished event; a finished job keeps its state. The finish
+// is done whatever the job became meanwhile, so no updated is compared.
+func (a *agentAPI) finishLedger(id, text, by string) (job, bool) {
 	var ended []string
 	saved, err := a.jobs.update(id, "", func(j *job) error {
 		ended = nil
-		if j.State == "review" || j.State == "active" && was == j.State {
-			if j.finishing() {
-				j.Check.unwait()
-			}
+		if j.State == "review" {
 			j.State = "done"
 			a.jobs.addEvent(j, "state", "done")
 			ended = revokeGrants(j, a.jobs.now())

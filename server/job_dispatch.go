@@ -530,7 +530,7 @@ func (a *agentAPI) nextDispatch(snap Snapshot) (job, bool, bool) {
 // needsResume: j's agent, gone from its pane, has an answer still to be
 // typed for it, and j can be resumed here.
 func (a *agentAPI) needsResume(f jobFile, snap Snapshot, j job) bool {
-	if j.Agent == nil || jobFinished(j.State) || j.leasing() || j.finishing() || j.Agent.Session == "" || resumeRoot(j) == "" {
+	if j.Agent == nil || jobFinished(j.State) || j.leasing() || j.Agent.Session == "" || resumeRoot(j) == "" {
 		return false
 	}
 	if j.Dispatch == nil || j.Dispatch.AgentKey == "" || j.Dispatch.AgentKey != j.Agent.Key || j.Agent.Kind != j.Run.Kind {
@@ -594,7 +594,7 @@ func (s *jobStore) takeLease(id, digest string, l jobLease) (job, error) {
 			return errRunChanged
 		case !l.Resume && jobStartBlock(*f, *j) != "":
 			return errJobNotTodo
-		case l.Resume && (j.Agent == nil || jobFinished(j.State) || j.finishing()):
+		case l.Resume && (j.Agent == nil || jobFinished(j.State)):
 			return errJobNotTodo
 		}
 		if j.Dispatch == nil {

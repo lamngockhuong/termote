@@ -285,10 +285,7 @@ func TestTeardownWaitsForAnotherTeardown(t *testing.T) {
 	}
 	repo := setupRepo{Key: key, Main: repoDir, Name: "r"}
 	first := make(chan *setupRunMeta, 1)
-	go func() {
-		m, _ := setup.teardown(context.Background(), repo, wt, "feat", nil)
-		first <- m
-	}()
+	go func() { first <- setup.teardown(context.Background(), repo, wt, "feat") }()
 	deadline := time.Now().Add(10 * time.Second)
 	for {
 		if m, ok := setup.runs.running(wt); ok && m.Kind == "teardown" {
@@ -299,43 +296,13 @@ func TestTeardownWaitsForAnotherTeardown(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	second, _ := setup.teardown(context.Background(), repo, wt, "feat", nil)
+	second := setup.teardown(context.Background(), repo, wt, "feat")
 	a := <-first
 	if a == nil || second == nil || a.RunID != second.RunID || a.State != setupOK {
 		t.Fatalf("first %+v, second %+v", a, second)
 	}
 	if _, err := os.Stat(marker); err != nil {
 		t.Error("the first teardown was cut short")
-	}
-}
-
-// Where no teardown can start, the worktree is as it was.
-func TestTeardownThatCannotStart(t *testing.T) {
-	setup, wt, main := testSetup(t), t.TempDir(), t.TempDir()
-	key, _ := worktreeSetupKey(main)
-	if _, err := setup.store.put(key, worktreeSetupConfig{Teardown: []string{"echo x"}}, time.Time{}); err != nil {
-		t.Fatal(err)
-	}
-	repo := setupRepo{Key: key, Main: main, Name: "r"}
-	gone := filepath.Join(wt, "gone")
-	want := func(what string, s *worktreeSetup, dir string) {
-		t.Helper()
-		if m, touched := s.teardown(t.Context(), repo, dir, "feat", nil); m != nil || touched {
-			t.Errorf("%s: %+v, touched %v", what, m, touched)
-		}
-	}
-	want("no setups", nil, wt)
-	want("the worktree gone", setup, gone)
-	setup.runs.stopAll()
-	want("the server stopping", setup, wt)
-
-	j := job{Worktree: &jobTree{Dir: wt, Branch: "feat"}}
-	for what, a := range map[string]*agentAPI{"no setups": {}, "the main checkout gone": {setup: setup, home: t.TempDir()}} {
-		var plan finishPlan
-		plan.tree.repo.Main = gone
-		if a.finishTeardown(t.Context(), nil, j, plan, nil) {
-			t.Errorf("%s: touched", what)
-		}
 	}
 }
 

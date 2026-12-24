@@ -94,32 +94,6 @@ func TestAgentsJobFinish(t *testing.T) {
 	}
 }
 
-// Whether a job at work whose check waits for a slot can be finished is the
-// server's to say: the check may begin at any moment.
-func TestAgentsJobFinishCheckWaits(t *testing.T) {
-	tc, s, j := finishCLI(t)
-	at := time.Date(2026, 11, 24, 6, 0, 0, 0, time.UTC)
-	j.State, j.Check = "active", &jobCheck{State: checkRunning, Waiting: &at}
-	done := *j
-	done.State, done.Check = "done", nil
-	s.set("POST /api/mux/jobs/j1/finish", jsonAnswer(jobFinishReply{Job: done, Closed: true, JobUpdated: true}))
-	if err := finishRun(tc, "j1", "--close"); err != nil || !strings.Contains(tc.stdout.String(), "tab closed; the job is done") {
-		t.Errorf("finish: %v %s", err, tc.stdout)
-	}
-	// Done, but not in the ledger.
-	s.set("POST /api/mux/jobs/j1/finish", jsonAnswer(jobFinishReply{Job: *j, Closed: true}))
-	if err := finishRun(tc, "j1", "--close"); err != nil || !strings.Contains(tc.stderr.String(), "termote agents job set j1 --state done") {
-		t.Errorf("not in the ledger: %v %s", err, tc.stderr)
-	}
-	// Begun meanwhile, or a server from before this.
-	for _, e := range []*codedError{errJobChecking, errFinishJobActive} {
-		s.set("POST /api/mux/jobs/j1/finish", answer(http.StatusConflict, `{"code":"`+e.code+`","error":"`+e.Error()+`"}`))
-		if err := finishRun(tc, "j1", "--close"); err == nil || !strings.Contains(err.Error(), e.Error()) {
-			t.Errorf("%s: %v", e.code, err)
-		}
-	}
-}
-
 // What the CLI can tell itself is refused before anything is sent.
 func TestAgentsJobFinishRefusedHere(t *testing.T) {
 	tc, s, j := finishCLI(t)
@@ -144,7 +118,10 @@ func TestAgentsJobFinishRefusedHere(t *testing.T) {
 		{"not mine", func(j *jobView) { j.CreatedBy = "pwa" }, []string{"--close"}, "was not made or started from this pane"},
 		{"started elsewhere", func(j *jobView) { j.CreatedBy, j.StartedBy = "pwa", "w1:pA" }, []string{"--close"}, "was not made or started from this pane"},
 		{"active", func(j *jobView) { j.State = "active" }, []string{"--close"}, "job j1 is active; after the user's yes: termote agents job set j1 --state review"},
-		{"its check runs", func(j *jobView) { j.State, j.Check = "active", &jobCheck{State: checkRunning} }, []string{"--close"}, "job j1 is active"},
+		{"its check runs", func(j *jobView) { j.State, j.Check = "active", &jobCheck{State: checkRunning} }, []string{"--close"},
+			"its check runs now: wait for it (termote agents wait --job j1), as moving the job to review stops it"},
+		{"its check waits", func(j *jobView) { j.State, j.Check = "active", &jobCheck{State: checkRunning, Waiting: new(time.Time)} }, []string{"--close"},
+			"after the user's yes: termote agents job set j1 --state review, which ends the wait of its check for a free slot"},
 		{"no worktree", func(j *jobView) { j.Worktree = nil }, []string{"--remove-worktree"}, "has no worktree"},
 		{"not made", func(j *jobView) { j.Worktree.Made = false }, []string{"--close", "--remove-worktree"}, "was not made by it"},
 	}

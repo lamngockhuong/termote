@@ -101,8 +101,15 @@ func (c *cli) agentsJobFinish(args []string) error {
 		return fmt.Errorf("Termote cannot tell which pane this command runs in; finish the job in the PWA: close its tab, then remove its worktree under Worktrees")
 	case !c.mineJob(j, self):
 		return fmt.Errorf("job %s was not made or started from this pane; only a job you made or started is finished here", id)
-	case j.State != "review" && !jobFinished(j.State) && !j.checkWaits(): // of one that waits the server says
-		return fmt.Errorf("job %s is %s; after the user's yes: termote agents job set %s --state review", id, plainText(j.State), shellArg(id))
+	case j.State != "review" && !jobFinished(j.State):
+		what := ""
+		switch {
+		case j.checkWaits():
+			what = ", which ends the wait of its check for a free slot"
+		case j.checking():
+			return fmt.Errorf("job %s is %s, and its check runs now: wait for it (termote agents wait --job %s), as moving the job to review stops it", id, plainText(j.State), shellArg(id))
+		}
+		return fmt.Errorf("job %s is %s; after the user's yes: termote agents job set %s --state review%s", id, plainText(j.State), shellArg(id), what)
 	case removeTree && j.Worktree == nil:
 		return fmt.Errorf("job %s has no worktree; finish it with --close alone", id)
 	case removeTree && !j.Worktree.Made:
@@ -137,7 +144,7 @@ func (c *cli) agentsJobFinish(args []string) error {
 	if out.JobUpdated {
 		c.noteRemoteJobs([]jobView{out.Job}, false, time.Time{})
 	}
-	if !out.JobUpdated && !jobFinished(j.State) {
+	if !out.JobUpdated && j.State == "review" {
 		fmt.Fprintf(c.errOut, "%s the job ledger was not updated: termote agents job set %s --state done\n", c.paint(ansiYellow, "[WARN]"), shellArg(id))
 	}
 	if asJSON {
