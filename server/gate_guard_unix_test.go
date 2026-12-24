@@ -286,7 +286,8 @@ func testProc(t *testing.T, pid int) gateProc {
 // "<when> <file>": when the guard is killed, and where the command's PID goes
 // just before. While the file GATE_TEST_BLIND names is there, no process can be
 // listed or looked up; with "partly" in it, one list still comes, without what
-// the command started.
+// the command started, and with "briefly" that ends after some lookups. Each
+// lookup refused adds a line to the file's name with ".asked".
 func testGuardHooks() {
 	if when, file, ok := strings.Cut(os.Getenv("GATE_TEST_GUARD_DIES"), " "); ok {
 		guardHold = func(low bool, path string, argv []string) (heldCommand, error) {
@@ -303,10 +304,10 @@ func testGuardHooks() {
 		}
 	}
 	if file := os.Getenv("GATE_TEST_BLIND"); file != "" {
-		lists := 0
+		lists, refused := 0, 0
 		blind := func() bool {
 			b, err := os.ReadFile(file)
-			return err == nil && (string(b) != "partly" || lists > 1)
+			return err == nil && (string(b) != "partly" || lists > 1) && (string(b) != "briefly" || refused < 5)
 		}
 		gateProcs = func() []gateProc {
 			if !fileExists(file) {
@@ -320,6 +321,8 @@ func testGuardHooks() {
 		}
 		gateProcNow = func(pid int) (gateProc, bool) {
 			if blind() {
+				refused++
+				appendLine(file+".asked", strconv.Itoa(pid))
 				return gateProc{}, false
 			}
 			return lookProc(pid)
@@ -504,10 +507,25 @@ func TestGateGuardBlind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	start := func(t *testing.T) (g gateChild, pids []int, blind func(string)) {
+	var asked func(n int)
+	spec := func(work, file string) gateSpec {
+		return gateSpec{exe: self, path: self, argv: []string{self, "do", "tree", work, "2"},
+			vars: append(os.Environ(), helperEnv+"=gate", "GATE_TEST_BLIND="+file)}
+	}
+	start := func(t *testing.T, how string) (g gateChild, pids []int, blind func(string)) {
 		work, file := t.TempDir(), filepath.Join(t.TempDir(), "blind")
-		g, err := startGateChild(gateSpec{exe: self, path: self, argv: []string{self, "do", "tree", work, "2"},
-			vars: append(os.Environ(), helperEnv+"=gate", "GATE_TEST_BLIND="+file)})
+		blind = func(how string) {
+			if how == "" {
+				os.Remove(file)
+			} else if err := os.WriteFile(file, []byte(how), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if how == "all" { // from here on
+				os.Remove(file + ".asked")
+			}
+		}
+		blind(how)
+		g, err := startGateChild(spec(work, file))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -518,14 +536,56 @@ func TestGateGuardBlind(t *testing.T) {
 				testKill(p)
 			}
 		})
-		return g, pids, func(how string) {
-			if how == "" {
-				os.Remove(file)
-			} else if err := os.WriteFile(file, []byte(how), 0o600); err != nil {
-				t.Fatal(err)
+		asked = func(n int) {
+			gateUntil(t, "the guard has asked in vain", func() bool { return len(fileLines(file+".asked")) >= n })
+		}
+		return g, pids, blind
+	}
+	t.Run("starting", func(t *testing.T) {
+		g, pids, _ := start(t, "briefly")
+		// The gate knows the command: without its guard it ends it.
+		for _, p := range listProcs() {
+			if p.pid == pids[0] && p.ppid != pids[1] || p.pid == pids[1] && p.ppid != pids[0] {
+				testKill(p.ppid)
 			}
 		}
-	}
+		if end := <-g.done(); end.code != gateExitSignalBase+int(syscall.SIGKILL) || anyAlive(pids) {
+			t.Errorf("ended with %+v, alive %v", end, anyAlive(pids))
+		}
+	})
+	t.Run("starting in vain", func(t *testing.T) {
+		work, file := t.TempDir(), filepath.Join(t.TempDir(), "blind")
+		if err := os.WriteFile(file, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		g, err := startGateChild(spec(work, file))
+		if err == nil {
+			for _, p := range tickers(work) {
+				testKill(p)
+			}
+			t.Fatalf("it runs unknown: %v", g)
+		}
+		if !errors.As(err, new(errGateGuard)) || !strings.Contains(err.Error(), "does not tell when it began") {
+			t.Errorf("error = %v", err)
+		}
+		pid, _ := strconv.Atoi(fileLines(file + ".asked")[0])
+		if testAlive(pid) || len(tickers(work)) != 0 {
+			t.Error("the held process is left, or ran")
+		}
+	})
+	t.Run("told to end", func(t *testing.T) {
+		g, pids, blind := start(t, "")
+		blind("all")
+		g.signal(syscall.SIGTERM)
+		asked(3)
+		if !testAlive(pids[0]) || !testAlive(pids[1]) {
+			t.Error("a process nobody could look up got the signal")
+		}
+		blind("")
+		if end := <-g.done(); end.code != gateExitSignalBase+int(syscall.SIGTERM) {
+			t.Errorf("ended with %d", end.code)
+		}
+	})
 	stopped := func(pids []int) int {
 		n := 0
 		for _, p := range gateProcs() {
@@ -538,7 +598,7 @@ func TestGateGuardBlind(t *testing.T) {
 		return n
 	}
 	t.Run("pausing", func(t *testing.T) {
-		g, pids, blind := start(t)
+		g, pids, blind := start(t, "")
 		blind("all")
 		began := time.Now()
 		if err := g.pause(); err == nil || time.Since(began) >= guardPauseWait {
@@ -553,13 +613,13 @@ func TestGateGuardBlind(t *testing.T) {
 		}
 	})
 	t.Run("going on", func(t *testing.T) {
-		g, pids, blind := start(t)
+		g, pids, blind := start(t, "")
 		if err := g.pause(); err != nil {
 			t.Fatal(err)
 		}
 		blind("all")
 		g.resume()
-		time.Sleep(3 * guardRetry)
+		asked(6)
 		if n := stopped(pids); n != 2 {
 			t.Errorf("%d processes stopped, want both still", n)
 		}
@@ -571,11 +631,15 @@ func TestGateGuardBlind(t *testing.T) {
 		gateUntil(t, "both go on", func() bool { return stopped(pids) == 0 })
 	})
 	ended := func(t *testing.T, seen bool) {
-		g, pids, blind := start(t)
+		g, pids, blind := start(t, "")
 		if err := g.pause(); err != nil {
 			t.Fatal(err)
 		}
-		blind("all")
+		if seen {
+			blind("briefly")
+		} else {
+			blind("all")
+		}
 		command := pids[0]
 		for _, p := range gateProcs() {
 			if p.pid == pids[0] && p.ppid == pids[1] {
@@ -583,10 +647,6 @@ func TestGateGuardBlind(t *testing.T) {
 			}
 		}
 		testKill(command)
-		if seen {
-			time.Sleep(3 * guardRetry)
-			blind("")
-		}
 		<-g.done()
 		if seen {
 			gateUntil(t, "the process left goes on", func() bool { return stopped(pids) == 0 })
@@ -597,7 +657,7 @@ func TestGateGuardBlind(t *testing.T) {
 	t.Run("ended", func(t *testing.T) { ended(t, true) })
 	t.Run("ended for good", func(t *testing.T) { ended(t, false) })
 	t.Run("stopped in part", func(t *testing.T) {
-		g, pids, blind := start(t)
+		g, pids, blind := start(t, "")
 		blind("partly")
 		for try := range 2 {
 			if err := g.pause(); err == nil {
@@ -646,5 +706,42 @@ func TestGateProcessGoneBlind(t *testing.T) {
 		if !testAlive(p) {
 			t.Errorf("process %d was ended", p)
 		}
+	}
+}
+
+type closedPipe struct{}
+
+func (closedPipe) Write([]byte) (int, error) { return 0, syscall.EPIPE }
+
+// noGoAhead is the guard's end of the pipe a held command waits at.
+type noGoAhead struct {
+	io.WriteCloser
+	t *testing.T
+}
+
+func (n noGoAhead) Write([]byte) (int, error) {
+	n.t.Error("the command was let run")
+	return 0, syscall.EPIPE
+}
+
+// The gate goes before it could be told which process the command is.
+func TestGateGuardUnheard(t *testing.T) {
+	t.Setenv(helperEnv, "gate")
+	truth, err := exec.LookPath("true")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid := 0
+	guardHold = func(low bool, path string, argv []string) (heldCommand, error) {
+		h, err := holdCommand(low, path, argv)
+		h.goOn, pid = noGoAhead{h.goOn, t}, h.pid
+		return h, err
+	}
+	defer func() { guardHold = holdCommand }()
+	if code := guardCommand(strings.NewReader("run\n"), closedPipe{}, false, truth, []string{"true"}); code != 1 {
+		t.Errorf("status = %d", code)
+	}
+	if pid == 0 || testAlive(pid) {
+		t.Errorf("held process %d is left", pid)
 	}
 }

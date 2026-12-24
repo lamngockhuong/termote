@@ -142,6 +142,8 @@ func (g *guardedChild) follow(cmd *exec.Cmd, events *os.File, started chan<- err
 			started <- nil
 		case "unheld":
 			failed = errGateGuard{syscall.Errno(n)}
+		case "unknown":
+			failed = errGateGuard{errors.New("the system does not tell when it began")}
 		case "failed":
 			failed = syscall.Errno(n)
 		case "paused", "unpaused":
@@ -298,6 +300,13 @@ func (h heldCommand) run() <-chan int {
 	return began
 }
 
+// drop ends the held process, which has run nothing.
+func (h heldCommand) drop() {
+	h.goOn.Close()
+	h.failed.Close()
+	_, _ = syscall.Wait4(h.pid, nil, 0, nil)
+}
+
 // runGateHeld is `termote gate held <files> -- <path> <argv>...`, files being
 // the numbers of heldCommand's two. It becomes the command, with its own PID,
 // parent, group and standard files, once the guard says so.
@@ -341,7 +350,19 @@ func guardCommand(in io.Reader, events io.Writer, low bool, path string, argv []
 	// The gate knows the command before it runs, so it can end it should this
 	// process be killed. Not collected yet, the PID is still the command's.
 	command, _ := gateProcNow(held.pid)
-	fmt.Fprintf(events, "held %d %d\n", held.pid, command.start)
+	for i := 0; i < guardRetries && command.start == 0; i++ {
+		time.Sleep(guardRetry)
+		command, _ = gateProcNow(held.pid)
+	}
+	if command.start == 0 {
+		held.drop()
+		fmt.Fprintln(events, "unknown")
+		return 0
+	}
+	if _, err := fmt.Fprintf(events, "held %d %d\n", command.pid, command.start); err != nil {
+		held.drop() // the gate is gone
+		return 1
+	}
 	began := held.run()
 	exited := make(chan int, 1)
 	go reapChildren(held.pid, exited)
@@ -359,6 +380,17 @@ func guardCommand(in io.Reader, events io.Writer, low bool, path string, argv []
 			retry = time.After(guardRetry)
 		} else {
 			lost = 0
+		}
+	}
+	// A signal of the user's that could not be given yet, as the command could
+	// not be looked up, is not lost: it is tried again.
+	var unsent []syscall.Signal
+	send := func() {
+		for ; len(unsent) > 0; unsent = unsent[1:] {
+			if _, known := command.signal(unsent[0]); !known {
+				retry = cmp.Or(retry, time.After(guardRetry))
+				return
+			}
 		}
 	}
 	for {
@@ -380,6 +412,7 @@ func guardCommand(in io.Reader, events io.Writer, low bool, path string, argv []
 			return 0
 		case <-retry:
 			resume(0)
+			send()
 		case o, ok := <-orders:
 			if !ok {
 				endTree(self)
@@ -411,9 +444,10 @@ func guardCommand(in io.Reader, events io.Writer, low bool, path string, argv []
 			case "signal":
 				resume(0)
 				if n, err := strconv.Atoi(rest); err == nil {
-					_ = syscall.Kill(held.pid, syscall.Signal(n))
+					unsent = append(unsent, syscall.Signal(n))
 				}
 			}
+			send()
 		}
 	}
 }
