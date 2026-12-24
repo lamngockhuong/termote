@@ -1315,11 +1315,16 @@ func (a *agentAPI) jobLiveRead(snap Snapshot, j job, branch bool) jobLive {
 	if live.Status == "idle" || (live.Status == "blocked" && p.pane.Agent.screenMenu) {
 		// The snapshot's word on a menu may be menuCheckKeep old: a wait
 		// must not end on one that closed, nor miss one that opened.
-		if menu, ok := a.menuNow(p.pane.ID, s); ok {
+		menu, ok := a.menuNow(p.pane.ID, s)
+		switch {
+		case menu:
+			live.Status = "blocked"
+		case ok:
 			live.Status = "idle"
-			if menu {
-				live.Status = "blocked"
-			}
+		case live.Status == "blocked":
+			// Neither is known: no wait ends on it.
+			live.Status = "unknown"
+			return live
 		}
 	}
 	if live.Status == "working" && s.Agent == "claude" {

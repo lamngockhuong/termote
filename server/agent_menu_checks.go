@@ -40,10 +40,12 @@ type menuChecks struct {
 	mu   sync.Mutex
 	// screens by pane id: a screen that did not change is not parsed again
 	screens map[string]menuScreen
+	// states is the menuKey each pane was last checked under
+	states map[string]string
 }
 
 func newMenuChecks() *menuChecks {
-	return &menuChecks{kept: newTTLCache[menuCheck](menuCheckKeep), screens: map[string]menuScreen{}}
+	return &menuChecks{kept: newTTLCache[menuCheck](menuCheckKeep), screens: map[string]menuScreen{}, states: map[string]string{}}
 }
 
 // menuKey starts with the pane id, which menuKeyPane takes back.
@@ -54,6 +56,22 @@ func menuKey(paneID, status, sessionID, target string) string {
 func menuKeyPane(key string) string {
 	id, _, _ := strings.Cut(key, "\x00")
 	return id
+}
+
+// enter says key is the state of its pane from now on. When it was in another,
+// the checks of the others are dropped, for a pane that goes back to one, and
+// so are its captures (dropCaptures), which may show the state it left; no
+// reader checks the new state before that is done.
+func (c *menuChecks) enter(key string, dropCaptures func()) {
+	paneID := menuKeyPane(key)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.states[paneID] == key {
+		return
+	}
+	c.states[paneID] = key
+	c.kept.forgetFunc(func(k string) bool { return k != key && menuKeyPane(k) == paneID })
+	dropCaptures()
 }
 
 // check is whether the screen of paneID, asked for under key (menuKey), shows
@@ -101,6 +119,11 @@ func (c *menuChecks) forgetFunc(drop func(paneID string) bool) {
 	for id := range c.screens {
 		if drop(id) {
 			delete(c.screens, id)
+		}
+	}
+	for id := range c.states {
+		if drop(id) {
+			delete(c.states, id)
 		}
 	}
 }
@@ -233,10 +256,10 @@ func (a *agentAPI) menuBlocked(snap Snapshot) Snapshot {
 func (a *agentAPI) screenMenu(wr agentWriter, r restingClaude, states map[string]AgentSession) bool {
 	if r.agent.sessionID != "" {
 		// The session is looked up whole only for a capture, which needs its
-		// target; one that no longer rests is not kept as showing no menu.
-		return a.menus.check(menuKey(r.paneID, r.agent.Status, r.agent.sessionID, ""), func() (string, bool) {
+		// target; another one, or one that no longer rests, is not kept.
+		return a.menuCheck(menuKey(r.paneID, r.agent.Status, r.agent.sessionID, ""), func() (string, bool) {
 			s, err := a.session(r.paneID)
-			if err != nil || !claudeAtRest(s) {
+			if err != nil || s.ID != r.agent.sessionID || !claudeAtRest(s) {
 				return "", false
 			}
 			return a.menuCapture(wr, r.paneID, s)
@@ -253,9 +276,15 @@ func (a *agentAPI) screenMenu(wr agentWriter, r restingClaude, states map[string
 		a.menus.forget(r.paneID)
 		return false
 	}
-	return a.menus.check(menuKey(r.paneID, s.Status, s.ID, s.Target), func() (string, bool) {
+	return a.menuCheck(menuKey(r.paneID, s.Status, s.ID, s.Target), func() (string, bool) {
 		return a.menuCapture(wr, r.paneID, s)
 	})
+}
+
+// menuCheck is menuChecks.check for a pane now in the state key names.
+func (a *agentAPI) menuCheck(key string, capture func() (string, bool)) bool {
+	a.menus.enter(key, func() { a.input.captures.forgetPrefix(menuKeyPane(key) + "\x00") })
+	return a.menus.check(key, capture)
 }
 
 // menuNow is whether the Claude Code pane, whose session s rests, shows a menu

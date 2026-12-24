@@ -206,6 +206,35 @@ func TestMenuCheckAgainOnChange(t *testing.T) {
 	}
 }
 
+// A pane back in a state it left is checked again, and a check of a new state
+// never takes a capture from before it, however recent.
+func TestMenuCheckBackToAState(t *testing.T) {
+	const other = "00000000-0000-4000-8000-000000000002"
+	synctest.Test(t, func(t *testing.T) {
+		m := newMenuTest(t)
+		m.snapSession(testSessionID)
+		m.want("first", "idle", 1)
+		time.Sleep(agentCacheTTL)
+		m.snapSession(other)
+		m.want("other session", "idle", 1)
+		m.b.setScreen(m.menu)
+		m.snapSession(testSessionID)
+		// The lookup still holds the other session: nothing is read or kept.
+		m.want("back, looked up as the other", "idle", 0)
+		time.Sleep(agentCacheTTL)
+		m.want("back", "blocked", 1)
+	})
+	synctest.Test(t, func(t *testing.T) {
+		m := newMenuTest(t)
+		m.want("idle", "idle", 1)
+		m.b.setScreen(m.menu)
+		m.snapStatus("working")
+		m.want("working", "working", 0)
+		m.snapStatus("idle")
+		m.want("idle again at once", "blocked", 1)
+	})
+}
+
 // The snapshot's own session spares the lookup: only a capture needs it.
 func TestMenuCheckLooksUpForCaptureOnly(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -474,6 +503,24 @@ func TestMenuCheckOldMenuStopsNoWrite(t *testing.T) {
 		typing(m.b.fakeWriter)
 		time.Sleep(agentCacheTTL)
 		m.want("menu just closed", "blocked", 0)
+		snap, err := m.a.freshSnapshot(context.Background())
+		p, ok := findAgentPane(snap, "0")
+		if err != nil || !ok || p.status() != "blocked" {
+			t.Fatalf("pane = %+v %v", p, err)
+		}
+		m.b.set(func() { m.b.captureErr = errors.New("no answer") })
+		if m.a.askerAtRest(p, labSession) {
+			t.Error("at rest with the screen not read")
+		}
+		m.b.set(func() { m.b.captureErr = nil })
+		time.Sleep(agentCacheTTL)
+		if !m.a.askerAtRest(p, labSession) {
+			t.Error("not at rest with the menu closed")
+		}
+		p.pane.Agent = &AgentInfo{Name: "claude", Status: "blocked"}
+		if m.a.askerAtRest(p, labSession) {
+			t.Error("at rest with a dialog of the agent's own status")
+		}
 		if p := getPrompt(t, m.mux, "0"); p != nil {
 			t.Errorf("card = %v", p)
 		}
@@ -521,6 +568,37 @@ func TestMenuNowCorrectsTheCheck(t *testing.T) {
 		if menu, ok := m.a.menuNow("0", working); menu || ok {
 			t.Errorf("a working agent = %v %v", menu, ok)
 		}
+	})
+}
+
+// A job's status goes by the screen, not by the menu a snapshot was told of;
+// with no screen to tell, no wait may end on it. A dialog the agent's own
+// status tells of needs no screen.
+func TestJobStatusReadsTheMenu(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := newMenuTest(t)
+		status := func(ag AgentInfo) string {
+			snap := menuSnapshot("")
+			snap.Groups[0].Tabs[0].Panes[0].Agent = &ag
+			p, _ := findAgentPane(snap, "0")
+			j := job{Agent: &jobAgent{Key: p.key(), PaneID: "0", Kind: "claude", PID: labSession.PID, Start: labSession.ProcStart}}
+			time.Sleep(agentCacheTTL)
+			return m.a.jobLiveRead(snap, j, false).Status
+		}
+		idle, menu := AgentInfo{Name: "claude", Status: "idle"}, AgentInfo{Name: "claude", Status: "blocked", screenMenu: true}
+		check := func(what string, ag AgentInfo, want string) {
+			t.Helper()
+			if got := status(ag); got != want {
+				t.Errorf("%s: %q, want %q", what, got, want)
+			}
+		}
+		check("menu closed since", menu, "idle")
+		m.b.setScreen(m.menu)
+		check("menu opened since", idle, "blocked")
+		m.b.set(func() { m.b.captureErr = errors.New("no answer") })
+		check("menu, screen not read", menu, "unknown")
+		check("no menu, screen not read", idle, "idle")
+		check("dialog of its own", AgentInfo{Name: "claude", Status: "blocked"}, "blocked")
 	})
 }
 
