@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -542,11 +543,22 @@ func userVolumes(v any) error {
 // projectVolumes resolves the folders a project file lists, which must be
 // inside the project once links are followed and on a disk of this machine: a
 // path elsewhere, or a dead network mount, could hang or slow every command.
+//
+// One may be on a mount in the project that does not answer, so this is a look
+// with a limit too.
 func projectVolumes(root string, v any) (any, error) {
 	list, ok := v.([]gateVolumeFloor)
 	if !ok {
 		return v, nil
 	}
+	resolve := resolveVolumes
+	return gateTry(context.Background(), machineLooks, "folders of "+root, func() (any, error) { return resolve(root, list) })
+}
+
+// A variable for tests.
+var resolveVolumes = resolveProjectVolumes
+
+func resolveProjectVolumes(root string, list []gateVolumeFloor) (any, error) {
 	bad := errors.New("a folder must be inside the project, on a local disk")
 	top, err := filepath.EvalSymlinks(root)
 	if err != nil {

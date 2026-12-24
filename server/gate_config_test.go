@@ -452,3 +452,26 @@ func TestGateVolumeZero(t *testing.T) {
 		t.Errorf("the floor is %d, want the general %d", warn, r.cfg.MinFree)
 	}
 }
+
+// A folder of the project's on a mount that does not answer costs one wait, and
+// only that setting.
+func TestGateProjectVolumeHangs(t *testing.T) {
+	h := newGateHome(t)
+	root := gateRepo(t, `{"volumes": {".": "1GB"}, "memoryHold": 80}`)
+	looks, resolve := machineLooks, resolveVolumes
+	hold := make(chan struct{})
+	t.Cleanup(func() { close(hold); machineLooks, resolveVolumes = looks, resolve })
+	machineLooks = newGateLooks(20 * time.Millisecond)
+	resolveVolumes = func(string, []gateVolumeFloor) (any, error) { <-hold; return nil, nil }
+	c, _, _ := h.cli()
+	came := make(chan gateResolved, 1)
+	go func() { r, _ := c.resolveGate(root, nil); came <- r }()
+	select {
+	case r := <-came:
+		if len(r.cfg.Volumes) != 0 || r.cfg.MemoryHold != 80 || !strings.Contains(strings.Join(r.warnings, "|"), "volumes: "+errGateSlow.Error()) {
+			t.Errorf("settings = %+v, warnings %q", r.cfg, r.warnings)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the settings wait for the folder")
+	}
+}
