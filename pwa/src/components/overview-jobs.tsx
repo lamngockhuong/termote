@@ -9,7 +9,14 @@ import {
   SearchX,
   X,
 } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { useMachineSupport } from '../contexts/open-machine-context'
 import { useJobs } from '../hooks/use-jobs'
@@ -138,6 +145,10 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
 // Under a column's sticky heading (h-7), with some room
 const JOB_TOP = 40
 
+// How long the list stays on the job a notification asked for: past the read
+// after it and what loads late above it
+const FOLLOW_MS = 15_000
+
 // Scrolls the overview's own scroller, the one around list, and nothing else,
 // until el is offset below its top. Found from list, not el: a finished job's
 // table and the graph scroll sideways in boxes of their own, which count as
@@ -240,6 +251,10 @@ export function OverviewJobs({
   // The last one shown so: marked on a view-only device, which opens no
   // details, and shown over the workspace filter until that is changed
   const [revealedId, setRevealedId] = useState<string>()
+  // The job the list stays on for a while once shown: the list a page that
+  // slept holds is old, and the next read may move the job to another column
+  // or to the finished ones
+  const [followedId, setFollowedId] = useState<string>()
   // The sheet on how an agent fills the Plan
   const [setupOpen, setSetupOpen] = useState(false)
   const canWrite = !readOnly && !store.readOnly
@@ -281,8 +296,29 @@ export function OverviewJobs({
     scrollPlan(listRef.current!, title, () => 0)
     title.focus({ preventScroll: true })
     setAsked(focus.job ? { id: focus.job } : undefined)
+    setFollowedId(undefined)
     onFocused?.()
   }, [focus, shown, onFocused])
+  // Scrolls to a job and gives its element; none when it is not drawn (the
+  // graph leaves out a job with no dependency). In the middle, but at the
+  // top where the sheet of its details covers what is below
+  const sheeted = canWrite && !wide
+  const showJob = useCallback(
+    (id: string) => {
+      const list = listRef.current
+      const el = list?.querySelector<HTMLElement>(
+        `[data-job="${id}"], [data-node="${id}"]`,
+      )
+      if (!list || !el) return null
+      scrollPlan(list, el, (scroller) =>
+        sheeted
+          ? JOB_TOP
+          : Math.max(JOB_TOP, (scroller.clientHeight - el.offsetHeight) / 2),
+      )
+      return el
+    },
+    [sheeted],
+  )
   useEffect(() => {
     if (!asked || !askedJob) return
     if (!asked.laidOut) {
@@ -297,32 +333,62 @@ export function OverviewJobs({
       setAsked({ id: asked.id, laidOut: true })
       return
     }
-    // Not drawn: the graph leaves out a job with no dependency
-    const list = listRef.current!
-    const el = list.querySelector<HTMLElement>(
-      `[data-job="${asked.id}"], [data-node="${asked.id}"]`,
-    )
-    if (el) {
-      scrollPlan(list, el, (scroller) =>
-        Math.max(JOB_TOP, (scroller.clientHeight - el.offsetHeight) / 2),
-      )
-      const button = el.matches('button')
-        ? el
-        : el.querySelector<HTMLElement>('button[aria-pressed]')
-      button?.focus({ preventScroll: true })
-    }
+    const el = showJob(asked.id)
+    const button = el?.matches('button')
+      ? el
+      : el?.querySelector<HTMLElement>('button[aria-pressed]')
+    button?.focus({ preventScroll: true })
     // After the focus: the sheet gives it back to the job as it closes
-    if (canWrite && !wide) setSelectedId(asked.id)
+    if (sheeted) setSelectedId(asked.id)
+    setFollowedId(asked.id)
     setAsked(undefined)
   }, [
     asked,
     askedJob,
     canWrite,
     wide,
+    sheeted,
+    showJob,
     ownerFilter,
     onClearOwner,
     onCloseActivity,
   ])
+  const followedFinished = visibleJobs.some(
+    (j) => j.id === followedId && jobFinished(j.state),
+  )
+  useEffect(() => {
+    if (followedFinished) setShowFinished(true)
+  }, [followedFinished])
+  // Each render may have moved it (a read), and so may what draws itself
+  // later (the schedules' banners, the observer below)
+  useLayoutEffect(() => {
+    if (followedId) showJob(followedId)
+  })
+  useEffect(() => {
+    const list = listRef.current
+    if (!followedId || !list) return
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? undefined
+        : new ResizeObserver(() => showJob(followedId))
+    observer?.observe(list)
+    const stop = () => setFollowedId(undefined)
+    const timer = setTimeout(stop, FOLLOW_MS)
+    // The user takes the list over. Not from the details' sheet, a dialog
+    // drawn inside the same scroller
+    const scroller = scrollParent(list) ?? list
+    const onInput = (e: Event) => {
+      if (!(e.target as Element).closest('dialog')) stop()
+    }
+    const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+    for (const type of inputs)
+      scroller.addEventListener(type, onInput, { passive: true })
+    return () => {
+      observer?.disconnect()
+      clearTimeout(timer)
+      for (const type of inputs) scroller.removeEventListener(type, onInput)
+    }
+  }, [followedId, showJob])
   // A job gone from the ledger closes its details, unless its editor shows
   // why (removed elsewhere) and is still open
   useEffect(() => {
@@ -362,6 +428,7 @@ export function OverviewJobs({
   const groupIds = groups.map((g) => g.id)
   // An ask's job opens as its card would, never closed by it
   const openJob = (id: string) => {
+    setFollowedId(undefined)
     setSelectedId(id)
     if (wide) onCloseActivity?.()
   }

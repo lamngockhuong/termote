@@ -881,7 +881,9 @@ describe('OverviewJobs', () => {
       const top = vi
         .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
         .mockImplementation(function (this: HTMLElement) {
-          return { top: this.dataset.job === id ? 500 : 0 } as DOMRect
+          return {
+            top: this.dataset.job === id ? 500 - scroller.scrollTop : 0,
+          } as DOMRect
         })
       store.state = loaded()
       render(
@@ -897,6 +899,101 @@ describe('OverviewJobs', () => {
       top.mockRestore()
       scroller.remove()
       css.remove()
+    })
+
+    it('stays on it as a read moves it, until the user takes the list', () => {
+      const scroller = document.createElement('div')
+      scroller.style.overflowY = 'auto'
+      document.body.append(scroller)
+      let y = 500
+      const top = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: HTMLElement) {
+          return {
+            top: this.dataset.job === 'v' ? y - scroller.scrollTop : 0,
+          } as DOMRect
+        })
+      const props = { readOnly: false, agents: AGENTS, onOpenPane: vi.fn() }
+      const read = (state: Job['state']) => {
+        store.state = loaded({ jobs: [job('t'), job('v', { state })] })
+        rerender(<OverviewJobs {...props} />)
+      }
+      store.state = loaded()
+      const { rerender } = render(
+        <OverviewJobs {...props} focus={{ job: 'v' }} />,
+        { container: scroller },
+      )
+      expect(scroller.scrollTop).toBe(460)
+      // Merged meanwhile: in the finished table now, which opens
+      y = 900
+      read('done')
+      expect(finished()).toHaveAttribute('aria-expanded', 'true')
+      expect(scroller.scrollTop).toBe(860)
+      // Its details' sheet is not the list
+      fireEvent.pointerDown(screen.getByRole('dialog', { name: 'job v' }))
+      y = 700
+      read('done')
+      expect(scroller.scrollTop).toBe(660)
+      fireEvent.wheel(screen.getByRole('article', { name: 'job t' }))
+      y = 200
+      read('done')
+      expect(scroller.scrollTop).toBe(660)
+      top.mockRestore()
+      scroller.remove()
+    })
+
+    it('stays on it as what is above it draws itself late', () => {
+      let resized = () => {}
+      const disconnect = vi.fn()
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(cb: () => void) {
+            resized = cb
+          }
+          observe() {}
+          disconnect = disconnect
+        },
+      )
+      const scroller = document.createElement('div')
+      scroller.style.overflowY = 'auto'
+      document.body.append(scroller)
+      let y = 500
+      const top = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: HTMLElement) {
+          return {
+            top: this.dataset.job === 'v' ? y - scroller.scrollTop : 0,
+          } as DOMRect
+        })
+      store.state = loaded()
+      const { unmount } = render(
+        <OverviewJobs
+          readOnly
+          agents={AGENTS}
+          onOpenPane={vi.fn()}
+          focus={{ job: 'v' }}
+        />,
+        { container: scroller },
+      )
+      y = 620
+      resized()
+      expect(scroller.scrollTop).toBe(580)
+      unmount()
+      expect(disconnect).toHaveBeenCalled()
+      top.mockRestore()
+      vi.unstubAllGlobals()
+      scroller.remove()
+    })
+
+    it('lets the list go after a while', () => {
+      vi.useFakeTimers()
+      const { rerender } = show({}, true, { job: 'v' })
+      act(() => vi.advanceTimersByTime(15_000))
+      store.state = loaded({ jobs: [job('v', { state: 'done' })] })
+      rerender(<OverviewJobs readOnly agents={AGENTS} onOpenPane={vi.fn()} />)
+      expect(finished()).toHaveAttribute('aria-expanded', 'false')
+      vi.useRealTimers()
     })
 
     it('opens in a sheet on a narrow screen', () => {
