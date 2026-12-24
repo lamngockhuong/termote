@@ -284,7 +284,7 @@ func testProc(t *testing.T, pid int) gateProc {
 
 // testGuardHooks breaks the guard of a test's own gate. GATE_TEST_GUARD_DIES is
 // "<when> <file>": when the guard is killed, and where the command's PID goes
-// just before. While the file GATE_TEST_BLIND names is there, no process can be
+// just before, followed by those the command has started, if it runs. While the file GATE_TEST_BLIND names is there, no process can be
 // listed or looked up; with "partly" in it, one list still comes, without what
 // the command started, and with "briefly" that ends after some lookups. Each
 // lookup refused adds a line to the file's name with ".asked".
@@ -299,7 +299,7 @@ func testGuardHooks() {
 			if when == "untold" {
 				dieNow()
 			}
-			h.goOn = &dyingGuard{h.goOn, h.pid, when == "running"}
+			h.goOn = &dyingGuard{h.goOn, h.pid, when == "running", file}
 			return h, err
 		}
 	}
@@ -340,13 +340,19 @@ type dyingGuard struct {
 	io.WriteCloser
 	pid     int
 	running bool
+	file    string
 }
 
 func (d *dyingGuard) Write(b []byte) (int, error) {
 	if d.running {
 		_, _ = d.WriteCloser.Write(b)
-		for !slices.ContainsFunc(listProcs(), func(p gateProc) bool { return p.ppid == d.pid }) {
-			time.Sleep(time.Millisecond)
+		for began := false; !began; time.Sleep(time.Millisecond) {
+			for _, p := range listProcs() {
+				if p.ppid == d.pid {
+					appendLine(d.file, strconv.Itoa(p.pid))
+					began = true
+				}
+			}
 		}
 	}
 	dieNow()
@@ -405,22 +411,30 @@ func TestGateProcessGuardKilledStarting(t *testing.T) {
 				}
 				return
 			}
-			if len(pids) != 1 {
-				t.Fatalf("held = %q", pids)
+			if len(pids) == 0 {
+				t.Fatal("nothing was held")
 			}
 			pid, _ := strconv.Atoi(pids[0])
+			var started []int
+			for _, s := range pids[1:] {
+				n, _ := strconv.Atoi(s)
+				started = append(started, n)
+			}
 			defer func() {
-				if testAlive(pid) {
-					testKill(pid)
+				for _, p := range append(started, pid) {
+					if testAlive(p) {
+						testKill(p)
+					}
 				}
 			}()
 			if when != "untold" && testAlive(pid) {
 				t.Error("the command runs on without a slot")
 			}
 			gateUntil(t, "it is gone", func() bool { return !testAlive(pid) })
+			// The command may be ended before it has written anything.
 			ran := tickers(work)
-			if (len(ran) > 0) != (when == "running") || anyAlive(ran) {
-				t.Errorf("processes of the command = %v", ran)
+			if (len(started) > 0) != (when == "running") || anyAlive(append(started, ran...)) || when != "running" && len(ran) > 0 {
+				t.Errorf("processes of the command = %v, of them wrote %v", started, ran)
 			}
 		})
 	}

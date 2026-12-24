@@ -270,7 +270,8 @@ func TestCachesUsualInstalls(t *testing.T) {
 		{"homebrew", func(x *cacheTest, cache string) string {
 			brew := filepath.Join(x.dir, ".linuxbrew")
 			x.cache(".linuxbrew/.git", 1)
-			x.node(filepath.Join(brew, "Cellar", "node", "1", "bin", "node"), "#!/bin/sh")
+			// No script: macOS runs none as the interpreter of another.
+			x.link("/bin/sh", filepath.Join(brew, "Cellar", "node", "1", "bin", "node"))
 			x.link("../Cellar/node/1/bin/node", filepath.Join(brew, "bin", "node"))
 			lib := filepath.Join(brew, "lib", "node_modules", "npm", "bin")
 			x.link(x.script(lib, "#!"+filepath.Join(brew, "bin", "node"), cache), filepath.Join(brew, "bin", "npm"))
