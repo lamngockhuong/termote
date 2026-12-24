@@ -246,7 +246,7 @@ gate caches          What the caches of build tools take and the command that cl
                      asks for each one, in the user's own terminal only, and has its own tool clean it
                      (server/gate_caches.go, server/cli_gate_caches.go)
 gate watch           One watcher per user shares its readings with every gate; the server is it while a gate is used;
-                     --interval, --idle-exit, --detach, --notify, --stop (server/gate_watch.go, server/cli_gate_watch.go)
+                     --interval, --idle-exit, --detach, --notify, --caches, --stop (server/gate_watch.go, server/cli_gate_watch.go)
 gate config <cmd>    Its settings: list, get, set, unset [--project: .termote/gate.json, which may only tighten them] [--json]
                      (server/gate_config.go)
 debug profile <kind> The running server's Go profile (cpu, heap, goroutine, allocs) into a 0600 file for go tool pprof

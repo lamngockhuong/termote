@@ -28,7 +28,7 @@ Related: [host-stats.md](host-stats.md), [tasks.md](tasks.md), [worktrees.md](wo
 | `termote gate status [--fresh] [--caches] [--json]`                         | The same                          | `server/gate_status.go#cli.cmdGateStatus`     |
 | `termote gate caches [--json]`                                              | The same                          | `server/cli_gate_caches.go#cli.cmdGateCaches` |
 | `termote gate caches clean [<name>...]`                                     | The machine's user, in a terminal | `server/cli_gate_caches.go#cli.cleanCaches`   |
-| `termote gate watch [--detach] [--notify] [--stop]`                         | The same                          | `server/cli_gate_watch.go#cli.cmdGateWatch`   |
+| `termote gate watch [--detach] [--notify] [--caches] [--stop]`              | The same                          | `server/cli_gate_watch.go#cli.cmdGateWatch`   |
 | The running server, while a gate runs or waits                              | Nobody asks for it                | `server/gate_watch.go#cli.serverGateWatch`    |
 | `termote gate guard` and `gate held`, started by the gate and never by hand | The gate                          | `server/gate_guard_unix.go#runGateGuard`      |
 
@@ -189,6 +189,10 @@ One watcher runs at a time: the process that holds `watch.lock` (`server/gate_wa
   that gave the trouble was measured again (`server/gate_pressure.go#gateReading.has`). It uses `notify-send` on Linux, `osascript` on macOS and a Windows toast,
   also under WSL where `notify-send` does not work. When none works it says so once
   (`server/gate_notify.go#gateNotifier.update`). The server shows none.
+- `--caches` measures the caches of build tools ([Caches](#caches)) when a disk is almost full in two measurements
+  in a row, beside the watching and at most once in 30 minutes, and never while the machine is overloaded. It prints
+  the list, and with `--notify` shows their sum; it cleans nothing. In the background it needs `--notify`
+  (`server/gate_watch_caches.go#gateCacheTeller.update`). The server measures none.
 - When the disk is busy and a quarter or more of the traffic, of the disks and of the programs Termote can read,
   comes from one worktree, that worktree gets a notice, and the next gate started there says it once
   (`server/gate_notice.go#gateNotices.update`, `#gateDir.takeNotice`). It is written again when the load is
@@ -205,7 +209,7 @@ their worktree and coding agent (`server/gate_status.go#cli.gateStatus`). It use
 `--fresh`, or no watcher, measures now, which takes a second. `--json` has the same as an object. What could not
 be read is null, never 0 or an empty list, and `missing` says why: `one_sample`,
 `no_disk`, `unsupported`, `failed` or `timed_out`. That holds for the numbers, for `running` and `waiting` (`queue`), `slots.used` (`slots`) and
-`watcher`; a volume has a `missing` of its own.
+`watcher`; a volume and a cache have a `missing` of their own, for a cache also `not_asked`.
 
 Every look at a disk, a folder or another process has 5 s to answer, so a dead network disk delays the status and
 the watcher but does not stop them (`server/gate_look.go#gateTry`). A program is named, with its worktree and
@@ -226,45 +230,51 @@ than this shell, since the two then share no slots (`server/gate_status.go#cli.o
 ### Caches
 
 `termote gate caches` lists what the caches of build tools take, the largest first, with the command that cleans
-each; `gate status --caches` adds the same list. A warning about free space names the command.
+each; `gate status --caches` adds the same list. A size that is not known is null in `--json`, never 0. A warning about free space names the command.
 
-| Name                            | Place, as its tool says                  | Cleaned with                                                                                               |
-| ------------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `go-build`, `go-mod`            | `go env GOCACHE`, `GOMODCACHE`           | `go clean -cache`, `go clean -modcache`                                                                    |
-| `pnpm`                          | `pnpm store path`                        | `pnpm store prune`: only what no project uses                                                              |
-| `npm`                           | `_cacache` in `npm config get cache`     | `npm cache clean --force`                                                                                  |
-| `yarn`                          | the folder above `yarn cache dir`        | `yarn cache clean`; Yarn 2 and later: only measured                                                        |
-| `pip`                           | `pip cache dir`, else `pip3`             | `pip cache purge`                                                                                          |
-| `uv`                            | `uv cache dir`                           | `uv cache prune`: only what uv no longer uses                                                              |
-| `homebrew`                      | `brew --cache`                           | `brew cleanup`: old versions of formulae and casks too, but not unused formulae (`HOMEBREW_NO_AUTOREMOVE`) |
-| `docker`                        | The address of the current context       | `docker builder prune --force`                                                                             |
-| `podman`                        | Its storage, or its virtual machine      | `podman builder prune --force`: every dangling image                                                       |
-| `cargo`, `gradle`, `playwright` | Their usual folders, or their variable's | Only measured                                                                                              |
+| Name                            | Place, as its tool says                  | Cleaned with                                                                                                  |
+| ------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `go-build`, `go-mod`            | `go env GOCACHE`, `GOMODCACHE`           | `go clean -cache`, `go clean -modcache`                                                                       |
+| `pnpm`                          | `pnpm store path`                        | `pnpm store prune`: only what no project uses                                                                 |
+| `npm`                           | `_cacache` in `npm config get cache`     | `npm cache clean --force`                                                                                     |
+| `yarn`                          | the folder above `yarn cache dir`        | `yarn cache clean`; Yarn 2 and later: only measured                                                           |
+| `pip`                           | `pip cache dir`, else `pip3`             | `pip cache purge`                                                                                             |
+| `uv`                            | `uv cache dir`                           | `uv cache prune`: only what uv no longer uses                                                                 |
+| `homebrew`                      | `brew --cache`                           | `brew cleanup`: old versions of formulae and old logs too, but not unused formulae (`HOMEBREW_NO_AUTOREMOVE`) |
+| `docker`                        | The address of the current context       | `docker builder prune --force`                                                                                |
+| `podman`                        | Its storage, or its virtual machine      | `podman builder prune --force`: every dangling image                                                          |
+| `cargo`, `gradle`, `playwright` | Their usual folders, or their variable's | Only measured                                                                                                 |
 
 - The list is `server/gate_caches.go#gateCaches`. A tool that is not in `PATH`, and a folder that does not exist, are
   left out. One cache gets 10 s for its tool's answers and its measurement, then says "at least"
-  (`server/gate_caches.go#cli.findCache`, `#measureFolders`). Sizes are blocks on the disk, each file once;
+  (`server/gate_caches.go#cli.findCache`, `#measureFolders`). A disk that gives no answer holds it up 2 s more
+  (`server/gate_caches.go#cacheLooks`). Sizes are blocks on the disk, each file once;
   links are not followed, nor another filesystem entered.
 - `clean` asks for each cache, after showing its folder or engine, size, program and command; only `y` or `yes`
   with Enter runs it, and what was typed before the question does not count
   (`server/cli_gate_caches.go#cli.askClean`). The end of the input ends the whole command. Termote
   deletes no file itself: the tool does.
-- Without a terminal for both input and output it cleans nothing, prints the commands and ends with 2. There is
-  no option that answers.
-- It refuses while a command runs through the gate, and holds every slot while a tool cleans, so a command started
+- Without a terminal for both input and output it cleans nothing, prints the commands and ends with 2. So it does in
+  a coding agent's shell, told by the agent's variables (`server/gate_label.go#gateAgent`), even when the agent made a
+  terminal. There is no option that answers.
+- It refuses while a command runs through the gate, or when the queue cannot be read, and holds every slot while a tool cleans, so a command started
   then waits, for "cache cleanup" (`server/gate_slots.go#gateDir.takeAll`).
 - Program and place are looked up again right before the command runs; when either changed, that cache is left alone
   (`server/cli_gate_caches.go#cli.cleanCache`).
 - A tool runs in the home directory with a short list of variables (`server/gate_caches.go#cli.cacheEnv`), not with
-  the shell's. When a variable of the shell, such as `GOMODCACHE`, puts the cache elsewhere, that place is shown with
-  the command to run by hand, and nothing is cleaned.
+  the shell's. When a variable of the shell, such as `GOMODCACHE` or `XDG_CACHE_HOME`, puts the cache elsewhere, that
+  place is shown with the command to run by hand, and nothing is cleaned (`server/gate_caches.go#cli.cacheMovers`).
+  Homebrew, Podman and, for the `XDG` variables, pnpm and Yarn are not even asked then: these could have them reach
+  another engine, or run a program of the project.
 - Not cleaned either: with a program found first in a repository, a virtual environment or `node_modules/.bin`
   (`server/gate_caches.go#cli.projectProgram`), a container engine on another machine
   (`server/gate_caches.go#localEngine`), and a folder that holds the home directory or the project the command runs in
-  (`server/gate_caches.go#cli.holdsMore`).
+  (`server/gate_caches.go#cli.holdsMore`). Neither is a folder of `go-mod`, `npm` or `yarn` that is a link: their
+  commands delete the folder itself, so only the link would go.
 - Afterwards it says how much was freed: the difference of two measurements, without files another folder still
   holds by a hard link. When the cache is too large to measure in 10 s it is the change of the disk's free space, which
-  other programs change too. A cache that fails does not stop the next; the status is then 1.
+  other programs change too. A command that ends with an error is told as "not cleaned, or only in part". It does not
+  stop the next cache; the status is then 1.
 
 ## States
 
@@ -365,6 +375,9 @@ only: with a number of its own, each command would follow another limit.
 - A worktree on a disk that takes over 5 s to answer is not named (`server/gate_topio.go#identifyIO`).
 - A program that does not go through the gate, a build in another terminal, may use a cache while it is cleaned.
 - A gate with `--run-anyway` starts its command once `maxWait` has passed, also while a cache is cleaned.
+- When the gate itself is killed while a tool cleans, the slots are free although the tool may go on. A cleaning
+  command has no time limit; Ctrl-C ends it.
+- A shell that inherited a coding agent's variables, such as a tmux server an agent started, counts as the agent's.
 - A tool installed in a virtual environment of its own (`uv` with pipx), or in a clone of a version manager outside its
   usual folder, counts as a project's and is refused.
 - On Windows, sizes are file lengths, and a file with several hard links counts each time.

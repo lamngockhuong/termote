@@ -105,13 +105,14 @@ which the question shows with the folder and its size.
 
 <Aside type="caution">
   The next build or install downloads or builds again what you cleaned. `brew cleanup` also removes old versions of
-  installed packages (run by Termote it keeps packages nothing else needs; typed by you it may remove them), and Podman's command removes every dangling image.
+  installed packages and old logs (run by Termote it keeps packages nothing else needs; typed by you it may remove them), and Podman's command removes every dangling image.
 </Aside>
 
-- Cleaning needs a terminal and your answer. An agent only gets the commands to show you.
+- Cleaning needs a terminal and your answer. An agent only gets the commands to show you, even when it opens a
+  terminal of its own.
 - It does not start while a command runs through the gate, and commands started meanwhile wait (one with
   `--run-anyway` only until its longest wait has passed).
-- If your shell moves a cache with a variable such as `GOMODCACHE`, or Docker points to another machine, Termote
+- If your shell moves a cache with a variable such as `GOMODCACHE` or `XDG_CACHE_HOME`, or Docker points to another machine, Termote
   does not clean it and says why. Where a command of your own would do it, Termote prints it.
 
 ## Watch the Machine
@@ -122,12 +123,14 @@ is used, so there is nothing to start. Without the server each gate measures for
 ```bash
 termote gate watch --detach            # in the background
 termote gate watch --detach --notify   # and show desktop notifications
+termote gate watch --caches            # when a disk fills up, list what build caches take
 termote gate watch --stop
 ```
 
 It ends by itself after 30 minutes without a coding agent or a gated command; `--idle-exit 0` keeps it.
 `--notify` tells you when the machine is overloaded or a disk almost full, at most once in five minutes, and when
-that is over. `--stop` never stops the Termote server.
+that is over. With `--caches` too, it says how much the build caches take when a disk is almost full; it never
+cleans them. In the background `--caches` needs `--notify`. `--stop` never stops the Termote server.
 
 When most of the disk's load comes from one worktree, the next `termote gate` in that worktree says so once, so
 the agent working there can hold back.

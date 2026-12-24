@@ -611,6 +611,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/cli_gate_watch.go`                        | `termote gate watch`: detach, stop, uninstall                       |
 | `server/gate_status.go`                           | `termote gate status`                                               |
 | `server/gate_caches.go`                           | Caches of build tools: place, size, the tool's environment          |
+| `server/gate_watch_caches.go`                     | `termote gate watch --caches`: the caches when a disk fills up      |
 | `server/cli_gate_caches.go`                       | `termote gate caches`, and `clean` with its question                |
 | `server/gate_topio.go`                            | Programs that read and write most (`gate_topio_<os>.go`)            |
 | `server/gate_notice.go`                           | Notice for a worktree; `gate_notify.go`: desktop                    |
