@@ -58,6 +58,8 @@ export interface TerminalHandle {
   // than the screen.
   readonly scroller: HTMLElement | null
   readonly connectionState: ConnectionState
+  // When the stream last brought output, in performance.now() time (0: never)
+  readonly lastOutputAt: number
   // Backend has tmux copy mode.
   readonly copyModeSupported: boolean
   // Whether this terminal is in tmux copy mode.
@@ -686,6 +688,7 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
       [layout, wantsDrive, flushReset],
     )
 
+    const lastOutputAtRef = useRef(0)
     const socket = useTermSocket({
       paneId,
       followPane,
@@ -714,6 +717,7 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
       sizeReady: () => webglRef.current?.ready,
       drive: () => wantsDrive(),
       onOutput: (data) => {
+        lastOutputAtRef.current = performance.now()
         const term = termRef.current
         if (!term) return
         if (pendingResetRef.current) {
@@ -783,6 +787,9 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(
         },
         get connectionState() {
           return socketRef.current.state
+        },
+        get lastOutputAt() {
+          return lastOutputAtRef.current
         },
         get copyModeSupported() {
           return copyModeRef.current

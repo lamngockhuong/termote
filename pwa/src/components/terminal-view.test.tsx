@@ -595,11 +595,14 @@ describe('TerminalView', () => {
     expect(socketOpts.spareToken).toBe(true)
   })
 
-  it('writes stream output to the terminal', () => {
-    const { term } = renderView()
+  it('writes stream output to the terminal, and tells when it came', () => {
+    const { term, ref } = renderView()
+    expect(ref.current!.lastOutputAt).toBe(0)
+    const before = performance.now()
     const bytes = new Uint8Array([104, 105])
     socketOpts.onOutput(bytes)
     expect(term.write).toHaveBeenCalledWith(bytes)
+    expect(ref.current!.lastOutputAt).toBeGreaterThanOrEqual(before)
   })
 
   it('tmux: resets and sends its size on open and on resize', () => {

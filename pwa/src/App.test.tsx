@@ -2615,6 +2615,37 @@ describe('App', () => {
     })
   })
 
+  it('tells the toolbar which pane its keys go to and when a held key may repeat', async () => {
+    const base = mockUseLocalSessions()
+    const { rerender } = render(<App />)
+    await screen.findByTestId('keyboard-toolbar')
+    const props = () => vi.mocked(KeyboardToolbar).mock.lastCall![0]
+    act(() => reportStreamState('connected'))
+    expect(props().canRepeat).toBe(true)
+    // A loss still shown as connecting is a loss
+    act(() => reportStreamState('disconnected', 'connecting'))
+    expect(props().canRepeat).toBe(false)
+    act(() => reportStreamState('connected'))
+    expect(props().canRepeat).toBe(true)
+    act(() => reportStreamState('exited'))
+    expect(props().canRepeat).toBe(false)
+
+    expect(props().lastOutputAt!()).toBe(0)
+    terminalHandle = { lastOutputAt: 42 } as any
+    act(() => reportStreamState('connected'))
+    expect(props().lastOutputAt!()).toBe(42)
+    terminalHandle = null
+
+    const before = props().target
+    mockUseLocalSessions.mockReturnValue({
+      ...base,
+      activeSession: { ...base.activeSession, paneId: '%99' },
+    })
+    rerender(<App />)
+    expect(props().target).toMatch(/\/%99$/)
+    expect(props().target).not.toBe(before)
+  })
+
   it('does not render mobile components when isMobile=false', async () => {
     render(<App />)
     await waitFor(() => {
@@ -6563,6 +6594,10 @@ describe('App views, view-only and deep links', () => {
 
     it('maximized, the panel covers the main area and the terminal keeps its size', async () => {
       render(<App views={[...APP_VIEWS, SIZED]} />)
+      const canRepeat = () =>
+        vi.mocked(KeyboardToolbar).mock.lastCall![0].canRepeat
+      act(() => reportStreamState('connected'))
+      expect(canRepeat()).toBe(true)
       fireEvent.click(await screen.findByRole('button', { name: 'Files' }))
       fireEvent.click(screen.getByRole('button', { name: 'Maximize panel' }))
       const panel = screen.getByRole('complementary', { name: 'Files' })
@@ -6572,6 +6607,7 @@ describe('App views, view-only and deep links', () => {
       expect(coveredNow()).toBe(true)
       // Nobody sees the pane under the maximized panel
       expect(watchedNow()).toBe(false)
+      expect(canRepeat()).toBe(false)
       // Only the main area: the sidebar and the header stay
       expect(screen.getByTestId('session-sidebar')).not.toHaveAttribute(
         'hidden',
@@ -6585,6 +6621,7 @@ describe('App views, view-only and deep links', () => {
       expect(toolbar().closest('[inert]')).toBeNull()
       expect(coveredNow()).toBe(false)
       expect(watchedNow()).toBe(true)
+      expect(canRepeat()).toBe(true)
     })
 
     it('the full window button hides the sidebar, the header and the pane strip', async () => {

@@ -1304,6 +1304,9 @@ Test trên thiết bị di động thật:
 ### Cuộn và copy mode
 
 - [ ] Cuộn lên/xuống hoạt động như Page Up/Down khi bật copy mode
+- [ ] Thanh công cụ, trên điện thoại: giữ một phím mũi tên hoặc Backspace thì sau khoảng 0,4 giây phím lặp lại, và dừng khi nhấc
+      ngón tay, trượt ra khỏi phím hoặc cuộn hàng phím; chạm nhanh chỉ gửi một phím; Esc, Tab và Enter không bao giờ lặp; không có
+      menu nào mở ra và bàn phím ảo giữ nguyên trạng thái
 - [ ] Terminal co lại vừa phía trên thanh công cụ khi bàn phím điện thoại mở (các hàng dưới cùng vẫn thấy được)
 - [ ] Terminal vừa phía trên thanh công cụ ở chế độ nhập IME tiếng Việt
 - [ ] Chrome trên iOS: khi các thanh công cụ của Chrome đã thu lại (bàn phím vừa mở), ứng dụng phủ tới đáy màn hình, không còn dải trống dưới ô soạn tin; khi các thanh đó hiện ra, ô soạn tin nằm ngay trên thanh công cụ dưới cùng

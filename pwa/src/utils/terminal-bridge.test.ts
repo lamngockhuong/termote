@@ -75,6 +75,7 @@ function createMockHandle(
     element: document.createElement('div'),
     scroller: null,
     connectionState: 'connected',
+    lastOutputAt: 0,
     copyModeSupported: true,
     copyMode: false,
     scrollHistory: vi.fn(() => false),
