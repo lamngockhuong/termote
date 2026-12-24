@@ -2238,7 +2238,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     - _A check waits for a slot_ of the command gate (`job_check_slot.go`, Command gate in mux.md) before its
       timeout counts, at most an hour (`checkSlotWait`). The job is recorded as `waiting` meanwhile, and no command has
       run. The step from waiting to running is one update of the job inside `whileOn` (`beginCheck`), after the
-      worktree was read again: Automation on, the approval and its commands, HEAD, the agent at rest on the same turn,
+      worktree was read again: Automation on, the approval and its commands, HEAD, the agent there and at rest on the same turn with nothing in the background (`jobLive.atRest`),
       no question about the job open or on its way (read again in the update itself), this run still the job's and not
       stopped (`worktreeSetupRuns.begin`). So nothing that changed during the wait is run on. The look runs beside the
       lock's holder, which waits 10 s at most (`checkBeginMost`, `lastLook`): transcript reads take no notice of a
@@ -2253,9 +2253,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       (`Lost` stays), and a check found waiting after a restart is judged again. A setup run again ends a waiting check (`stopWaiting`), only while no command has begun, else it is refused as before; both ways to stop a run cancel it under the lock its commands begin under (`cancelLocked`). A setup run again and a teardown keep other checks out of the worktree from then until they are
       recorded themselves (`keepChecksOut`). A finish never takes the place of a check: the job is
       moved to review first, which ends the wait. It reads the job
-      again right before the teardown commands start (`finishStill`), which cannot be undone: given another state or agent
+      again right before the teardown commands start (`finishStill`, asked by `teardown` once it stopped what ran there and
+      read the Herdr plugin), as they cannot be undone: given another state or agent
       meanwhile, it stops there with `job_conflict`. A check that only waits stays `running`
-      in the file: that version counts it as one lost run (`Lost`), accepted, as any other state would have it leave the
+      in the file: that version counts it as one lost run (`Lost`) and takes untracked files added meanwhile, the user's
+      own too, for the check's (`Made`), accepted, as any other state would have it leave the
       turn unjudged or judge it beside the wait.
     - _Accepted gaps._ The commands run what the agent wrote, tests included, with the user's rights,
       nobody watching and none of the agent's sandbox, permission mode or deny rules: for a run in a mode
@@ -2272,7 +2274,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       may escape the stop, the timeout and, on macOS, the guard. A process the user may not end (`sudo`) does not hold up the check, Automation turned off or the server stopping:
       once it outlived being killed, the guard says so (`kept`) and the check ends, with a line in its log and the server's. The guard stays,
       and with it the slot and the check's record (`gateTicket.leave`), until that process ends by itself, so the next check of
-      that worktree waits. The guard gives up only when the machine's processes cannot be listed for some seconds.
+      that worktree waits. No further command of the check runs beside it (`checkSlot.run`): with some left the check has
+      failed, never passed. The registry of runs knows nothing of that process, so a setup run again, a remove or a finish may
+      run commands beside it, as beside one a setup left: accepted. The guard gives up only when the machine's processes cannot be listed for some seconds.
     - Audits `job_check_started`, `job_check_done` (state, code, run, head, round), `job_check_nudged`,
       `job_check_nudge_failed`, `job_check_stalled`, `job_run_unapproved` (`TestJobCheck*`).
   - **Accepted gaps.** An approved agent runs with the user's rights, so its mode is what the user
