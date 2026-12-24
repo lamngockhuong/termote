@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -320,6 +321,11 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 	// prompt's words come after them all (agentStartLine).
 	args := append(append(argsOf(), modeArgs...), extra...)
 	line, err := a.startIssueLine(body.Job)
+	if err == nil {
+		// A job whose run is approved, or waits to be, never starts here in
+		// the mode of the CLI's starts instead (job_run_start.go).
+		err = a.checkCLIJobStart(r, body.Job)
+	}
 	if err != nil {
 		a.startError(w, err)
 		return
@@ -352,7 +358,7 @@ func (a *agentAPI) startAgent(w http.ResponseWriter, r *http.Request) {
 		defer a.dispatch.done(body.Job)
 		ready = func() error {
 			_, err := a.startIssueLine(body.Job)
-			return err
+			return cmp.Or(err, a.checkCLIJobStart(r, body.Job))
 		}
 	}
 	res, err := a.startAgentIn(r.Context(), startCall{paneID: paneID, kind: body.Kind, mode: mode, args: args, prompt: prompt,
@@ -416,12 +422,17 @@ type startCall struct {
 	// hold runs before the wait for the pane's lock (the route keeps its
 	// client's connection alive); nil for none.
 	hold func()
-	// ready runs under the pane's lock right before the line is typed: an
+	// ready runs under the pane's lock before the start looks at the shell: an
 	// error starts nothing and is returned (the job the start is for was
 	// ended or taken meanwhile); nil for none. job: the job it is for, whose
 	// typing lock is held from ready until the line is typed.
 	ready func() error
 	job   string
+	// typing runs last, right before the line is typed (or the backend asked
+	// to start the agent): once it returned nil the agent may have run,
+	// whatever the start answers. An error starts nothing and is returned;
+	// nil for none.
+	typing func() error
 }
 
 // startResult: the alias the backend started the agent under, whether the
@@ -503,6 +514,7 @@ func (a *agentAPI) startAgentIn(parent context.Context, c startCall) (startResul
 	shell, delivered, system := c.viaShell, false, false
 	var name string
 	if tryLine {
+		withLine.typing = c.typing
 		name, err = withLine.startWith(ctx, paneID, c.kind, c.args, withIssueLine(c.line, c.prompt), c.system, c.newTab)
 		// A shell that cannot take a prompt refuses before anything is typed
 		// but the C-c that clears the line.
@@ -514,7 +526,16 @@ func (a *agentAPI) startAgentIn(parent context.Context, c startCall) (startResul
 		}
 	}
 	if !tryLine {
-		name, err = st.StartAgent(ctx, paneID, c.kind, c.args, c.prompt, c.newTab)
+		err = nil
+		if sh, ok := st.(shellStarter); ok {
+			sh.typing = c.typing
+			st = sh
+		} else if c.typing != nil {
+			err = c.typing()
+		}
+		if err == nil {
+			name, err = st.StartAgent(ctx, paneID, c.kind, c.args, c.prompt, c.newTab)
+		}
 	}
 	switch {
 	case err == nil || errors.Is(err, errStartUnknown):

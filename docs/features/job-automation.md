@@ -24,6 +24,7 @@ itself is in [orchestrator-jobs.md](orchestrator-jobs.md), questions about a job
 | `termote agents jobs --auto`                                                                   | Same                      | Only the jobs with a run (`server/cli_agents_jobs.go#jobsUsage`)                                                               |
 | The job's detail in the Plan tab, section "Run on its own"                                     | User, a signed-in browser | Approve, try again (`pwa/src/components/job-run-section.tsx`)                                                                  |
 | Settings → Automation                                                                          | User, a signed-in browser | On/off and the gate's thresholds (`pwa/src/components/dispatch-settings-section.tsx`)                                          |
+| `termote agents start --job <id>` (`POST /api/mux/jobs/{id}/run/start`)                        | The CLI on that computer  | Starts an approved job as approved, Automation off too (`server/job_run_start.go#agentAPI.handleRunStart`)                     |
 | `termote agents automation off` (`POST /api/mux/dispatch/off`)                                 | The CLI on that computer  | Turns Automation off; no command turns it on (`server/cli_agents_automation.go`)                                               |
 | `POST /api/mux/jobs/{id}/run/approve\|retry`, `GET`/`PUT /api/mux/dispatch`                    | The PWA                   | `server/job_routes.go#agentAPI.registerJobRoutes`                                                                              |
 | `termote agents schedule list [--json]`, `schedule propose <json\|->`                          | Orchestrator agent, user  | Reads schedules, proposes one (`server/cli_agents_schedule.go#cli.agentsScheduleList`, `#cli.agentsSchedulePropose`)           |
@@ -51,7 +52,8 @@ the kind drops the mode (`server/cli_agents_job_run.go#runFlags.body`).
 The PWA shows what an approval covers: agent and mode, worktree, the start of the prompt (the
 issue's sentence first) with every line starting with `!` marked, those further down listed under it, and, for a mode that loosens the
 agent's permissions, a warning that a worktree is no boundary
-(`pwa/src/components/job-run-section.tsx`). Approve sends the digest the server gave
+(`pwa/src/components/job-run-section.tsx`). It says that approving also lets an orchestrator start the
+job with `start --job`, and that such a mode's approval is good for one start. Approve sends the digest the server gave
 (`server/job_run.go#runDigest`), which covers the repository, issue, prompt, kind, mode, worktree
 and setup; a change made meanwhile is refused with `run_changed`, and any later change leaves the
 job unapproved (`server/job_run.go#agentAPI.handleJobRun`, `#runApproved`). An approval is refused
@@ -85,7 +87,8 @@ still shows another at the end), starts the agent without a prompt
 (`server/job_dispatch.go#agentAPI.dispatchSteps`, `#agentAPI.newTabIn`,
 `server/agent_start.go#agentAPI.startAgentIn`), then gives the job its agent
 (`server/job_dispatch.go#jobStore.bindDispatched`). A trust or folder dialog is left to the user;
-closing it stops the job until the user's Try again, with no failure counted and no push
+closing it stops the job until the user's Try again (a new approval, in a mode that loosens the agent's
+permissions), with no failure counted and no push
 (`server/job_dispatch.go#jobStore.failLease`). The prompt is typed once the agent is at rest, and
 only while the run is still approved (`server/job_dispatch.go#agentAPI.sendDispatchPrompts`,
 `#agentAPI.sendDispatchPrompt`); a prompt typed whose record failed is recorded later and never
@@ -132,6 +135,30 @@ user's Try again, and a push and the alert webhook say so
 `server/alert_webhook.go#webhookEvents.wants`). Marking the job done, failed or abandoned ends a
 start waiting on a dialog; its tab and agent are left to the user
 (`server/job_routes.go#agentAPI.handleJob`).
+
+### Starting an approved job from the CLI
+
+`termote agents start --job <id>` of a job whose run is approved starts it exactly as approved: its
+workspace, prompt, agent, mode (bypass included), worktree and setup, with Automation off too and
+without waiting for the gate (`server/job_run_start.go#agentAPI.startRun`). The command sends no mode;
+what else it names (`--workspace`, `--kind`, `--mode`, `--worktree`, `--base`, a prompt) is compared with
+the run, and any difference refuses the start with `run_mismatch`; the workspace is compared again once
+the job is taken, before anything opens. Leave `--mode` out for a mode that loosens the agent's
+permissions: the CLI refuses to name one, `--mode bypass` too, even when it is the approved one
+(`server/cli_agents.go#cliStartMode`). A job changed since its approval,
+or a bypass one never approved, starts nothing: the command says it waits for the user in the PWA
+(`server/cli_agents_start_run.go#cli.approvedStart`). A run in another mode that was never approved is
+not waited for: the command then needs `--workspace` and `--kind`, and starts the job as one without a
+run, never in the run's mode. A start as approved is followed: the command prints the mode and the
+pane, and exits 3 when the agent waits on a dialog (`#cli.startAsApproved`).
+
+An approval of a mode that loosens the agent's permissions is good for one start, by Automation or by
+this command, also when both ask at once (`server/job_run_start.go#jobStore.spendRun`). It is
+used right before the agent's line is typed: a start that fails before that leaves it as it was. Once
+the line may have been typed nothing gives it back, whether or not an agent was seen: the job stops and the
+user approves it again (`server/job_dispatch.go#jobStore.failLease`). A schedule's or a trigger's job
+in such a mode has one start only; in another mode an approval is not used up.
+An agent started this way is not resumed when it is gone.
 
 ### Resuming
 
@@ -418,6 +445,7 @@ user's yes, as any job's.
 | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Propose or clear a run                                    | Any client with the write role, the CLI, an orchestrator agent                                                                                            |
 | Approve, try again                                        | A browser signed in with the password or as a full paired device (`canGrant`), on this server or on a Termote that reaches it as a [machine](machines.md) |
+| Start an approved job                                     | The dispatcher while Automation is on, and the CLI on that computer (`start --job`), never a machine's CLI through `--machine`                            |
 | Read Automation's settings                                | A full client of this server or of that Termote                                                                                                           |
 | Change them                                               | Same as approving                                                                                                                                         |
 | Turn Automation off                                       | Same as approving, and the CLI on that computer (`termote agents automation off`)                                                                         |
@@ -467,6 +495,9 @@ older review kind were dropped. The proposed triggers are in `pr-trigger-proposa
   it shows a notice to update it instead (`pwa/src/components/machine-too-old.tsx`).
 - Turning Automation off takes no more jobs to start; a start already under way and the agents already running go on, and schedules and triggers may
   still add jobs to the plan.
+- With `--machine`, `start --job` never uses a run's approved mode: it starts the job as one without a
+  run, and warns when the run is approved or in bypass.
+- An approval given before `start --job` used it allows that start too.
 - An approved agent runs with the user's rights: the approved mode is what limits it, not a sandbox.
 - Codex's default sandbox (`workspace-write`, `read-only`) cannot reach Termote's local socket, so its
   `termote agents ask add` fails: its questions are in its final summary. Termote loosens no sandbox

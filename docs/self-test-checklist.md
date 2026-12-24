@@ -984,6 +984,8 @@ Linux/macOS with tmux and with Zellij (`termote start --mux tmux|zellij`); Windo
 - [ ] Settings → Permissions, "Started from the Chat", Claude Code: the next start and Resume use that mode, on this device only
 - [ ] Bypass permissions: Claude Code's own warning shows as a card, and only accepting it there goes on
 - [ ] `termote agents start --mode` takes `default`, `plan` and `read-only`, and refuses `bypass`
+- [ ] A job with a bypass run: `start --job <id>` says it waits for your approval and opens nothing; approved in the PWA,
+      the same command, with Automation off, prints "in bypass mode" and starts it; close its trust dialog instead and the card asks for your approval again
 - [ ] Settings → Permissions, "Started from the CLI", Claude Code reads Auto at first: `termote agents start
       --workspace <id> --kind claude` without `--mode` says "in auto mode"; set to Ask first, the next one asks before its first command
 - [ ] Desktop app, Settings → Starting agents: `--model=<name>` is saved and the mode chip shows `+1`; a flag such as

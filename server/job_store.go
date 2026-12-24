@@ -759,6 +759,9 @@ func (s *jobStore) renameGroup(from, to string) {
 			j.Workspace = renamedGroupID(j.Workspace, from, to)
 			if j.Dispatch != nil {
 				j.Dispatch.AgentKey = renamedGroupID(j.Dispatch.AgentKey, from, to)
+				if l := j.Dispatch.Lease; l != nil {
+					l.By = renamedGroupID(l.By, from, to)
+				}
 			}
 			if j.Agent != nil {
 				j.Agent.Key = renamedGroupID(j.Agent.Key, from, to)

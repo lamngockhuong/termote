@@ -266,6 +266,24 @@ cho bạn; bấm **Thử lại** trong việc để tiếp tục. Muốn dừng,
 `termote agents automation off` trên máy đó: Termote không nhận thêm việc nào để khởi động nữa, còn việc
 đang khởi động dở và agent đang chạy vẫn tiếp tục. Tự động chỉ chạy ở máy chủ native, không chạy trong container.
 
+Khi bạn đã duyệt, orchestrator cũng khởi động được việc đó, kể cả lúc Tự động đang tắt:
+
+```bash
+termote agents start --job <id>   # khởi động việc đã duyệt, đúng như bạn đã duyệt
+```
+
+Agent chạy ở chế độ bạn đã duyệt, kể cả bypass, và lệnh in ra chế độ đó. Lệnh không đổi được gì: prompt,
+agent, chế độ, workspace hay worktree khác với những gì bạn duyệt thì bị từ chối. Việc có
+phê duyệt không còn hiệu lực, hoặc có lần chạy bypass chưa được duyệt, cũng vậy. Lần chạy ở chế độ khác mà bạn chưa
+duyệt thì không được dùng: orchestrator vẫn khởi động được việc đó như việc không có lần chạy, bằng cách
+nêu workspace và agent, ở chế độ đặt cho khởi động từ CLI hoặc một chế độ không nới quyền. Với chế độ nới quyền của agent, mỗi lần duyệt chỉ dùng cho một lần khởi động, do Tự động hoặc
+orchestrator thực hiện; khi Termote đã gõ lệnh khởi động agent thì phê duyệt coi như đã dùng, kể cả khi
+lần đó thất bại (chẳng hạn bạn đóng hộp thoại tin cậy), và bạn duyệt lại để khởi động thêm lần nữa. Việc do lịch hay trigger tạo ở chế độ như vậy chỉ có đúng một lần khởi động. Agent khởi động theo cách này không
+được tiếp tục phiên khi đã thoát. Khi dùng `--machine`, orchestrator ở Termote khác không bao giờ khởi
+động việc theo phê duyệt: nếu nêu workspace và agent, nó khởi động việc đó như việc không có lần chạy. Thiết lập khi đó
+có thể khác những gì bạn đã duyệt, chỉ ở chế độ nới quyền nếu cài đặt khởi động từ CLI của máy đó cho phép,
+và lệnh có cảnh báo.
+
 Với lần chạy có worktree, công tắc **Chạy lệnh kiểm tra của repository khi agent làm xong** (hoặc
 `--check`) cho Termote thử kết quả trước khi bạn xem. Repository cần có
 [lệnh kiểm tra](/vi/usage/sessions/); thẻ duyệt hiện đủ các lệnh này, bạn duyệt là duyệt cả chúng, và khi các

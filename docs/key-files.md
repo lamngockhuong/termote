@@ -654,11 +654,13 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/job_finish_git.go`                        | A job's worktree: clean, pushed or merged; branch delete            |
 | `server/job_finish_tabs.go`                       | Idle shell tabs a confirmed finish closes with the worktree         |
 | `server/job_run.go`                               | A job's run: proposal, digest, `run/approve` and `run/retry`        |
+| `server/job_run_start.go`                         | `start --job` of an approved run: `run/start`, one start each       |
 | `server/job_dispatch.go`                          | The dispatcher: leases, start, prompt at rest, resume, failures     |
 | `server/job_check.go`                             | A job's check: when it runs, messages to the agent, the result      |
 | `server/job_check_git.go`                         | What a check reads of the job's worktree before and after           |
 | `server/job_dispatch_gate.go`                     | Automation's settings, the gate, `/api/mux/dispatch`                |
 | `server/cli_agents_automation.go`                 | `termote agents automation off`                                     |
+| `server/cli_agents_start_run.go`                  | `start --job` of an approved run, in the CLI: asks, then follows it |
 | `server/cli_agents_job_run.go`                    | `job add`/`set --kind --mode --worktree --base --setup --check`     |
 | `server/cron_expr.go`                             | A schedule's cron expression: fields, next run, time zones          |
 | `server/schedule_store.go`                        | `schedules.json`: schedules, proposals, lock order, input checks    |

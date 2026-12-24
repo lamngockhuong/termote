@@ -4635,6 +4635,8 @@ export interface JobRun {
 export interface JobRunView {
   approved: boolean
   digest?: string
+  // Its approval was for one start (a mode that loosens), made already
+  used?: boolean
   unsupported?: boolean
   noResume?: boolean
   loosens?: boolean

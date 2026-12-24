@@ -208,6 +208,8 @@ agents <cmd>         The agents in the panes, for an orchestrator agent (native 
                      machine's, in the same wait; 12: the machines stopped answering), answer [--delegated]
                      [--field <n>=<answer>] (a form: one answer per question, in order), stop --cursor, diff [--stat] [--base],
                      start --workspace <id> --kind <kind> [--worktree <branch> [--base <ref>]] [--title | --job <id>],
+                     start --job <id> (a job whose run the user approved: as approved, in that mode, bypass too, Automation
+                     off too, one start per approval of a mode that loosens, server/job_run_start.go; not under --machine),
                      jobs [--mine] [--ready], jobs prune [--older-than] [--dry-run], job add|show|set [--pr <n>]|remove
                      (the job ledger, server/job_store.go; remove and prune: finished jobs only),
                      job add|set [--priority] [--after <job>] [--no-after <job>] [--workspace] [--no-workspace]

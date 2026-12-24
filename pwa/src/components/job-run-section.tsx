@@ -53,6 +53,13 @@ const STOPPED: Record<string, MessageKey> = {
   tab_left: 'jobs.run.tabLeft',
 }
 
+// What a failed start left behind, said beside a used approval, where the
+// way on is another approval and not Try again
+const LEFT: Record<string, MessageKey> = {
+  worktree_left: 'jobs.run.leftWorktree',
+  tab_left: 'jobs.run.leftTab',
+}
+
 export function JobRunSection({ job, canApprove, canChange }: Props) {
   const { t } = useT()
   const checkId = useId()
@@ -107,7 +114,12 @@ export function JobRunSection({ job, canApprove, canChange }: Props) {
   let state: string
   let tone = 'text-fg-muted'
   if (dispatch?.lease) state = t('jobs.run.starting')
-  else if (dispatch?.failed) {
+  else if (view?.used) {
+    state = t(view.blocked ? errorKey(view.blocked) : 'jobs.run.used')
+    const left = LEFT[dispatch?.error ?? '']
+    if (left) state = `${state}. ${t(left)}`
+    tone = 'text-warning'
+  } else if (dispatch?.failed) {
     const stop = STOPPED[dispatch.error ?? '']
     state = stop
       ? t(stop)
@@ -139,8 +151,10 @@ export function JobRunSection({ job, canApprove, canChange }: Props) {
     !(problem.op === 'approve' ? canApproveNow : dispatch?.failed)
   )
     setProblem(null)
+  // A used approval is given again, not its start tried again
+  const canRetry = !!dispatch?.failed && !view?.used
   // What the buttons below would do now
-  const offers = canApproveNow || !!dispatch?.failed
+  const offers = canApproveNow || canRetry
   const onMachine = currentMachine() !== ''
   return (
     <section
@@ -192,6 +206,14 @@ export function JobRunSection({ job, canApprove, canChange }: Props) {
             className="mt-px shrink-0"
           />
           <span>{t('jobs.run.loosens')}</span>
+        </p>
+      )}
+      {(canApproveNow || (open && view?.approved && !dispatch?.lease)) && (
+        <p className="m-0 text-fg-muted">
+          {t('jobs.run.cliStart', {
+            command: `termote agents start --job ${visibleUnsafe(job.id)}`,
+          })}
+          {view?.loosens && ` ${t('jobs.run.once')}`}
         </p>
       )}
       {view?.noResume && !view.unsupported && (
@@ -286,7 +308,7 @@ export function JobRunSection({ job, canApprove, canChange }: Props) {
               {t('jobs.run.approve')}
             </Button>
           )}
-          {dispatch?.failed && (
+          {canRetry && (
             <Button size="sm" disabled={busy} onClick={() => void act('retry')}>
               {t('jobs.run.retry')}
             </Button>

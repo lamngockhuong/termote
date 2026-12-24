@@ -497,7 +497,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   from the local socket, Basic auth or `--no-auth` (403 `mode_refused`, nothing sent); `termote agents
   start --mode` takes only `default`, `plan` and `read-only` and refuses the others before it makes a tab
   or a worktree (`cliStartMode`), and refuses a server that answers in another mode (an older one) or
-  another start already under way (`starting`, which it would otherwise follow as its own).
+  another start already under way (`starting`, which it would otherwise follow as its own). `start --job` of a
+  job whose run the user approved starts in the approved mode, `bypass` included, without the CLI naming it
+  (Start as approved, in Job dispatcher); this route then refuses the job (409 `run_approved`), and one that
+  waits for the user (`run_unapproved`, `run_used`), so it never starts in another mode instead.
   **The mode of CLI starts** (`server/cli_start_mode_store.go`, `server/cli_start_mode_routes.go`,
   `<state>/cli-start-mode/cli-start-mode.json`, 0600 in a 0700 dir, written whole under its lock file): a
   `cliRequest` start of Claude Code whose body names no `mode` takes the user's setting (Settings, Permissions),
@@ -2096,7 +2099,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     the start of the prompt with every line starting with `!` marked, those further down listed under it
     whole, and for a mode that loosens the
     agent's permissions (`modeLoosens`) the warning that a worktree is no boundary: the agent can write
-    outside it, read `~/.ssh`, change the job ledger and type into other panes. Approve appears only
+    outside it, read `~/.ssh`, change the job ledger and type into other panes. It says that approving also lets
+    an orchestrator start the job with `start --job`, Automation off too, and, for such a mode, that an approval is good
+    for one start; a used one is said, and approved again. Approve appears only
     for `canGrant`, and with a machine open only when its snapshot has `caps.bridgeRuns`: the card then names the
     machine, and asks to update one without the cap (`pwa/src/utils/machine-version.ts`).
   - **Settings.** `GET /api/mux/dispatch`: `crossSiteRejection`, `requireWriteRole`; `PUT`: `writeGuard`,
@@ -2148,7 +2153,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     bound later, by another process after a restart, binds only that agent (`jobLease.vouches`); any
     other agent in its pane (a pane id the backend gave again) is left as it is and the lease fails
     (`abandoned`). A dialog the user closes (its agent leaves the pane while this process waits on it)
-    stops the job at once (`dialog_closed`), no failure counted and no push, until the user retries; a
+    stops the job at once (`dialog_closed`), no failure counted and no push, until the user retries (approves
+    again, in a mode that loosens: that start used the approval); a
     lease another process left, or one waiting only because the ledger's write failed (`bind`) or on
     its agent's session with no dialog seen (`session`; a lease becomes `dialog` only when the start
     or a later round sees the agent blocked), is never read as a closed dialog. Audit `agent_start ... by=dispatcher job=<id>` (with `preamble_system`) and `job_dispatched`.
@@ -2198,14 +2204,47 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   - **Resume.** A job whose agent is gone while an answer to one of its asks waits to be typed, or once
     before a checked job was done, is
     resumed only when that agent is the one the dispatcher bound (`dispatch.agentKey`, written by the
-    server only) and of the run's kind: an agent bound by `start --job` or `job set --pane` never runs
-    with the approved mode. It is resumed in a new tab of its worktree's workspace (of the job's
+    server only) and of the run's kind: an agent bound by `job set --pane`, or by a start in another mode,
+    never runs with the approved mode, and one `start --job` started as approved is not resumed at all
+    (`dispatch.manual`). It is resumed in a new tab of its worktree's workspace (of the job's
     workspace, in its repository's checkout, for a run without a worktree) with the approved mode; the
     tab is recorded in the lease even when typing fails, so a failure closes it (`resumeInTab`,
     `findHistorySession`, `validTaskDir`; audit `agent-resume ... via=dispatcher` and `job_resumed`).
     Where the kind or backend cannot resume (`unattendedSupport`), the job goes back to `todo` with a
     note (`job_back_to_todo`), never resumed elsewhere; it keeps its worktree, so it is not dispatched
     again (`run_bound`) until the user decides.
+  - **Start as approved** (`termote agents start --job`, `POST /api/mux/jobs/{id}/run/start`,
+    `server/job_run_start.go`, `server/cli_agents_start_run.go`). The user's approval of a run lets this machine's
+    CLI start that job too, with Automation off and without the gate. `writeGuard`, `requireWriteRole`, then the
+    local socket only (403 `socket_only`: no browser, Basic auth, `--no-auth` client or bridge), a job body limit.
+    - _The request names a job, never a mode to use._ The start is the dispatcher's own (`takeLease`,
+      `dispatchSteps`), so what runs is the approved run. `digest` must be the run's now (`run_changed`), and
+      `kind`, `mode`, `workspace`, `branch`, `base` and `prompt`, when given, must equal it (`run_mismatch`): they
+      are compared, never used. The job must be to do, wait on nothing (`job_waits`, `job_open_ask`), be approved
+      (`run_unapproved`), not stopped (`run_stopped`), startable (`checkRunStartable`: a trigger's job never in
+      bypass) and its repository open in a workspace (`run_no_workspace`). Digest and approval are checked again
+      under the ledger's lock, and the approval again under the pane's lock before the line is typed. A refusal
+      starts nothing and never falls back to another mode. The workspace named is compared again under
+      the lease, before a tab or a worktree is made (`dispatchSteps`: the job moved, or that workspace closed): the start
+      ends with `run_mismatch`, no failure counted, the approval not used.
+    - _One start for each approval of a mode that loosens_ (`modeLoosens`), whoever makes it, Automation included:
+      `spendRun` sets `dispatch.used` in the ledger, under its lock, right before the agent's line is typed; with it
+      set neither `nextDispatch` nor `takeLease` starts the job (`run_used`). Only a new
+      approval clears it (`failLease` never does): `startCall.typing` spends it when nothing is left to refuse, so a start
+      that failed before used nothing, and one after may have run an agent, seen or not, and stops the job.
+      A job of a schedule or trigger is approved with its template, so once used
+      it never starts again. An approval is refused while such a start is under way (`job_dispatching`).
+      The prompt, a check's messages and a resume of the agent that start made need no other approval.
+    - _Nothing else is approved._ `run/approve` still needs `canGrant`, `--mode bypass` is refused as before, the
+      setting for CLI starts still has no `bypass`, and a job that waits for the user starts nothing: the CLI says so.
+      A run never approved in a mode other than bypass keeps the old behaviour (its mode is not used).
+    - _Machines keep their limits._ The proxy does not forward `run/start` (`machineRouteRe`) and the bridge refuses
+      it (`machineForbidden`); `--machine <m> start --job` starts as a job without a run, and warns that the run's mode is not used.
+    - _Accepted gaps:_ any process of the same OS user can ask for the start of an approved job, which Automation
+      would start as well; an approval given before this route existed allows it too; an older Termote that
+      writes the ledger drops `used`.
+    - Audits: `job_dispatched` (kind, mode, digest, `by=socket`, `peer_pid`, `started_by`), `agent_start` (`mode`, `asked=true`).
+      Tests: `server/job_run_start_test.go`, `server/cli_agents_start_run_unix_test.go`.
   - **Checks** (`server/job_check.go`, `server/job_check_git.go`; a run's `check`, only with a worktree, refused
     for a schedule or trigger, `run_invalid`). Once the agent says it is done, the server runs the
     repository's check commands (Worktree setup in mux.md) in the job's worktree.

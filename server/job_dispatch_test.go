@@ -594,6 +594,23 @@ func TestDispatchWorktreeLeft(t *testing.T) {
 	}
 }
 
+// A start undone with its worktree removed left nothing: an approval it used
+// is good again.
+func TestUndoLeaseRemovesWorktree(t *testing.T) {
+	jt := newJobsTest(t)
+	jt.agent.dispatch = newDispatcher(jt.dir)
+	jt.agent.wm, jt.agent.worktreeSlot = &fakeWorktreeMux{}, newWorktreeSlot()
+	g := &jt.f.snap.Groups[0]
+	for i := range g.Tabs {
+		for k := range g.Tabs[i].Panes {
+			g.Tabs[i].Panes[k].Process = &ProcessInfo{Name: "zsh", Cwd: "/src/app-wt"}
+		}
+	}
+	if got := jt.agent.undoLease(t.Context(), jobLease{Tree: "/src/app-wt", TreeGroup: g.ID, TreeMade: true}); got != undoDone {
+		t.Errorf("undo = %d (%q)", got, groupCwd(*g))
+	}
+}
+
 // A prompt typed whose record failed is recorded at the next round, never
 // typed twice; one whose agent left before it is dropped.
 func TestDispatchPromptOnce(t *testing.T) {

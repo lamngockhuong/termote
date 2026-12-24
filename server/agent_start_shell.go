@@ -16,6 +16,9 @@ import (
 type shellStarter struct {
 	tm taskMux
 	wr agentWriter
+	// typing runs when nothing is left to refuse, right before the line is
+	// typed; its error types nothing and is returned. nil for none.
+	typing func() error
 }
 
 // shellStarterOf is m's shellStarter when it runs tasks (not psmux) and can
@@ -122,6 +125,11 @@ func (s shellStarter) startWith(ctx context.Context, paneID, kind string, args [
 		}
 	}
 	line := agentStartLine(resumeShellKind(shell), kind, args, files)
+	if s.typing != nil {
+		if err := s.typing(); err != nil {
+			return "", err
+		}
+	}
 	name = agentStartName(kind)
 	typing = true
 	err = callStep(ctx, func(ctx context.Context) error { return s.tm.TypeLine(ctx, paneID, line) })

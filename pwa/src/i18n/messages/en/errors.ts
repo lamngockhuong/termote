@@ -433,6 +433,17 @@ export default {
   'errors.run_unsupported': 'This server cannot start that agent on its own',
   'errors.run_changed':
     'The job changed since you read it. Look at it again before approving',
+  'errors.run_unapproved': 'This job waits for your approval of its run',
+  'errors.run_used':
+    'The approval of this job was good for one start, already made',
+  'errors.run_mismatch':
+    'The start asked for differs from the run you approved: nothing was started',
+  'errors.run_stopped':
+    'Termote stopped starting this job after a failure. Try again from the job',
+  'errors.run_approved':
+    'This job starts only as you approved it, with termote agents start --job',
+  'errors.run_no_workspace': "No workspace of this job's repository is open",
+  'errors.job_waits': 'This job waits on another job',
   'errors.run_none': 'This job has no run configuration',
   'errors.run_no_repo':
     'A job runs on its own only in a workspace of a git repository',

@@ -267,6 +267,25 @@ you; **Try again** in the job resumes. To stop it, turn Automation off, or run
 `termote agents automation off` on that computer: Termote takes no more jobs to start; a start already under way and the agents already running go on.
 Automation runs on a native server only, not in a container.
 
+Your approval also lets an orchestrator start the job, with Automation off too:
+
+```bash
+termote agents start --job <id>   # starts the approved job exactly as you approved it
+```
+
+The agent starts in the mode you approved, bypass included, and the command prints that mode. It cannot
+change anything: a prompt, agent, mode, workspace or worktree that differs from what you approved is
+refused. So is a job whose approval no longer holds, or whose bypass run you never approved. A run in another mode that you
+never approved is not used: the orchestrator can still start that job as one without a run, naming a workspace and an
+agent, in the mode set for CLI starts or one that does not loosen permissions. For a mode that loosens the agent's permissions, each
+approval is good for one start, by Automation or by an orchestrator; once Termote has typed the
+command that starts the agent, the approval is used even if that start fails (you closed the agent's trust dialog,
+for example), and you approve the job again to start it once more. A schedule's or a trigger's job in such a mode
+has that one start only. An agent started this way is not resumed when it exits. With `--machine`, an orchestrator on
+another Termote never makes an approved start: given a workspace and an agent, it starts the job as one without a
+run, so its settings can differ from what you approved, never in a mode that loosens permissions unless
+that machine's setting for CLI starts says so, and the command warns about it.
+
 For a run with a worktree, **Run the repository's check once the agent is done** (or `--check`) has
 Termote test the work before you see it. It needs the repository's
 [check commands](/usage/sessions/), which the card then shows: approving covers them too, and once they

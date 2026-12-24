@@ -112,7 +112,14 @@ func printRun(w io.Writer, j jobView) {
 		case v.Unsupported:
 			state = "this server cannot start it on its own"
 		case v.Approved:
-			state = "approved; Termote starts it while the automation is on and the machine has room"
+			state = "approved; Termote starts it while the automation is on and the machine has room, or now with start --job"
+			if modeLoosens(r.Kind, r.Mode) {
+				state += ", once"
+			}
+		case v.Used && r.ApprovedFrom != nil:
+			state = "the approval of its schedule or trigger was good for one start of it, made already"
+		case v.Used:
+			state = "its approval was good for one start, made already; waits for the user's approval in the PWA"
 		case r.Approval != nil:
 			state = "changed since its approval; waits for the user's approval in the PWA"
 		}
@@ -122,6 +129,8 @@ func printRun(w io.Writer, j jobView) {
 		switch {
 		case d.Lease != nil:
 			fmt.Fprintf(w, "  Termote is starting its agent (%s)\n", plainText(d.Lease.Step))
+		case d.Failed && j.RunView != nil && j.RunView.Used:
+			fmt.Fprintf(w, "  Termote stopped starting it (%s)\n", plainText(d.Error))
 		case d.Failed:
 			fmt.Fprintf(w, "  Termote stopped starting it after %d failures (%s); the user retries it in the PWA\n", d.Fails, plainText(d.Error))
 		case d.Prompt:

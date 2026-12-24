@@ -997,6 +997,8 @@ Linux/macOS với tmux và với Zellij (`termote start --mux tmux|zellij`); Win
       bị khác không bị ảnh hưởng
 - [ ] Chọn Bỏ qua mọi quyền: Chat hiện cảnh báo của Claude Code thành thẻ, bạn chấp nhận thì agent mới chạy
 - [ ] `termote agents start --mode` chỉ nhận `default`, `plan` và `read-only`; đưa `bypass` vào thì bị từ chối
+- [ ] Với việc có cấu hình chạy ở chế độ bypass: `start --job <id>` báo việc đang chờ bạn duyệt và không mở gì. Duyệt trên PWA rồi chạy lại
+      khi Tự động đang tắt: lệnh in "in bypass mode" và agent khởi động. Nếu đóng hộp thoại tin cậy lúc khởi động thì thẻ yêu cầu bạn duyệt lại
 - [ ] Ở Cài đặt → Quyền, khối "Khởi động từ CLI", dòng Claude Code ban đầu là Tự động: chạy `termote agents start
       --workspace <id> --kind claude` không có `--mode` thì lệnh báo "in auto mode". Đổi sang Hỏi trước: agent khởi động sau đó hỏi bạn trước lệnh đầu tiên
 - [ ] Trong ứng dụng desktop, mở Cài đặt → Khởi động agent và lưu `--model=<name>`: chip chế độ có thêm `+1`. Không lưu được

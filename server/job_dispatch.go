@@ -110,6 +110,13 @@ type jobDispatch struct {
 	// Tree: the worktree the start made for a run with Check, as it was
 	// then: what the check runs in, whatever the job's worktree says now.
 	Tree *dispatchTree `json:"tree,omitempty"`
+	// Used: the agent's line of a start in a mode that loosens was typed, so
+	// its approval is good for no other start (runSpent); cleared by a new
+	// approval only.
+	Used bool `json:"used,omitempty"`
+	// Manual: start --job asked for the start that gave the job its agent:
+	// that agent is never resumed with the approved mode.
+	Manual bool `json:"manual,omitempty"`
 }
 
 // dispatchTree is a worktree the dispatcher made: its folder, its branch,
@@ -132,6 +139,13 @@ type jobLease struct {
 	// Lost: that resume is the one a checked job gets when its agent is
 	// gone before it was done (job_check.go).
 	Lost bool `json:"lost,omitempty"`
+	// Manual: start --job asked for the start (job_run_start.go), from the
+	// pane By ("" when not known); label names what it opens and group is the
+	// workspace it named, "" for none (neither kept).
+	Manual bool   `json:"manual,omitempty"`
+	By     string `json:"by,omitempty"`
+	label  string
+	group  string
 	// System: the start handed the agent the preamble as its system
 	// instructions.
 	System bool `json:"system,omitempty"`
@@ -269,6 +283,9 @@ type dispatcher struct {
 	// it (the agent's key): recorded again, never typed twice
 	sent map[string]string
 	last time.Time
+	// life: the context runDispatcher runs in, for the starts start --job
+	// asks for
+	life context.Context
 
 	// acquire orders a lease taken against Automation turned off: once
 	// set returns, no new lease is taken.
@@ -411,6 +428,7 @@ func (d *dispatcher) busy(id string) bool {
 // runDispatcher runs a round every dispatchTick, and when woken, until ctx
 // ends.
 func (a *agentAPI) runDispatcher(ctx context.Context) {
+	a.dispatch.begin(ctx)
 	t := time.NewTicker(dispatchTick)
 	defer t.Stop()
 	for {
@@ -500,7 +518,7 @@ func (a *agentAPI) nextDispatch(snap Snapshot) (job, bool, bool) {
 		}
 	}
 	for _, j := range list {
-		if j.Dispatch != nil && j.Dispatch.Failed || jobStartBlock(f, j) != "" || !a.dispatchApproved(j) || a.dispatch.busy(j.ID) {
+		if j.Dispatch != nil && j.Dispatch.Failed || jobStartBlock(f, j) != "" || a.runGo(j) != nil || a.dispatch.busy(j.ID) {
 			continue
 		}
 		if a.checkRunStartable(j) != nil {
@@ -520,7 +538,7 @@ func (a *agentAPI) needsResume(f jobFile, snap Snapshot, j job) bool {
 	if j.Agent == nil || jobFinished(j.State) || j.leasing() || j.Agent.Session == "" || resumeRoot(j) == "" {
 		return false
 	}
-	if j.Dispatch == nil || j.Dispatch.AgentKey == "" || j.Dispatch.AgentKey != j.Agent.Key || j.Agent.Kind != j.Run.Kind {
+	if j.Dispatch == nil || j.Dispatch.Manual || j.Dispatch.AgentKey == "" || j.Dispatch.AgentKey != j.Agent.Key || j.Agent.Kind != j.Run.Kind {
 		return false
 	}
 	if !askPending(f.Asks, j.ID) && !a.checkResumes(j) {
@@ -579,6 +597,8 @@ func (s *jobStore) takeLease(id, digest string, l jobLease) (job, error) {
 			return errJobDispatching
 		case runDigest(*j) != digest || j.Run == nil || j.Run.ApprovedFrom == nil && !runApproved(*j):
 			return errRunChanged
+		case !l.Resume && runSpent(*j):
+			return errRunUsed
 		case !l.Resume && jobStartBlock(*f, *j) != "":
 			return errJobNotTodo
 		case l.Resume && (j.Agent == nil || jobFinished(j.State)):
@@ -617,8 +637,11 @@ func (s *jobStore) stepLease(id string, self askClaim, op func(l *jobLease)) err
 // failLease ends job id's lease as failed with code: the failure counted,
 // the job failed for the dispatcher at dispatchMaxFails. A dialog the user
 // closed (dialogClosed) is no failure: the user said no, so the job stops
-// at once, its count kept, until the user tries again. It returns whether
-// the job stopped for good.
+// at once, its count kept, until the user tries again. A start that used its
+// approval (spendRun) may have run an agent, seen or not: the approval stays
+// used and the job stops, for the user to approve it again. One refused for
+// its workspace (errRunMismatch) opened nothing and counts for nothing. It
+// returns whether the job stopped for good.
 func (s *jobStore) failLease(id, code string) (bool, error) {
 	failed := false
 	err := s.changeFile(func(f *jobFile) error {
@@ -628,8 +651,13 @@ func (s *jobStore) failLease(id, code string) (bool, error) {
 		}
 		j := &f.Jobs[i]
 		d := j.Dispatch
+		spent := !d.Lease.Resume && runSpent(*j)
 		d.Lease, d.Error = nil, code
 		switch code {
+		case errRunMismatch:
+			s.addEvent(j, "run", "not started: the job is no longer in the workspace asked for")
+			j.Updated = s.stamp(j.Updated)
+			return nil
 		case dialogClosed:
 			d.Failed, failed = true, true
 			s.addEvent(j, "run", "stopped: the agent's dialog was closed")
@@ -650,6 +678,9 @@ func (s *jobStore) failLease(id, code string) (bool, error) {
 		if d.Fails >= dispatchMaxFails {
 			d.Failed, failed = true, true
 			s.addEvent(j, "run", "dispatch failed: "+code)
+		} else if spent {
+			d.Failed, failed = true, true
+			s.addEvent(j, "run", "stopped: "+code+", and the approval was for one start")
 		} else {
 			s.addEvent(j, "run", "start failed: "+code)
 		}
@@ -675,6 +706,7 @@ func (s *jobStore) bindDispatched(id string, ag jobAgent, tree *jobTree, resume 
 		}
 		d := j.Dispatch
 		system := d.Lease != nil && d.Lease.System
+		manual, by := d.Lease.Manual, d.Lease.By
 		if l := d.Lease; l.Start != "" {
 			d.Tree = &dispatchTree{Dir: l.Tree, Branch: l.Branch, Start: l.Start, Base: l.Base}
 		}
@@ -695,7 +727,15 @@ func (s *jobStore) bindDispatched(id string, ag jobAgent, tree *jobTree, resume 
 		if resume {
 			kind = "resumed"
 		}
-		s.addEvent(j, "run", kind+" by Termote")
+		kind += " by Termote"
+		if !resume {
+			d.Manual = manual
+			if manual {
+				j.StartedBy = by
+				kind += ", as start --job asked"
+			}
+		}
+		s.addEvent(j, "run", kind)
 		return nil
 	})
 }
@@ -747,6 +787,11 @@ func (a *agentAPI) dispatchJob(ctx context.Context, j job) {
 		return
 	}
 	auditf("job_dispatched", "job", j.ID, "kind", j.Run.Kind, "mode", runModeName(j.Run.Mode), "digest", digest)
+	a.runLease(ctx, j, self)
+}
+
+// runLease runs the start of j, whose lease is self's.
+func (a *agentAPI) runLease(ctx context.Context, j job, self askClaim) {
 	code, err := a.dispatchSteps(ctx, j, self)
 	if err == nil {
 		return
@@ -774,6 +819,11 @@ func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (str
 		return "snapshot", err
 	}
 	g, ok := a.dispatchGroup(snap, j)
+	// start --job compared the workspace it names before the lease: the job
+	// may have moved since, or that workspace closed.
+	if j.leasing() && j.Dispatch.Lease.group != "" && (!ok || j.Dispatch.Lease.group != g.ID) {
+		return errRunMismatch, errors.New("the job is no longer in the workspace asked for")
+	}
 	if !ok {
 		return "no_workspace", errors.New("the job's workspace is not open")
 	}
@@ -819,10 +869,11 @@ func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (str
 	if _, ok := agentSystemFlag[j.Run.Kind]; ok {
 		system = jobPreamble(j)
 	}
-	// Checked again under the pane's lock, right before the line is typed.
-	ready := a.leaseReady(j.ID, self)
+	// Checked again under the pane's lock, and right before the line is
+	// typed, where the approval is used too.
+	ready, typing := a.leaseReady(j.ID, self), a.startReady(j.ID, self)
 	res, err := a.startAgentIn(ctx, startCall{paneID: p.pane.ID, kind: j.Run.Kind, mode: mode, args: append(argsOf(), modeArgs...),
-		system: system, viaShell: len(modeArgs) > 0, newTab: true, ready: ready, job: j.ID})
+		system: system, viaShell: len(modeArgs) > 0, newTab: true, ready: ready, job: j.ID, typing: typing})
 	if errors.Is(err, errNoChange) {
 		return "ended", errors.New("the job's start was ended")
 	}
@@ -831,7 +882,7 @@ func (a *agentAPI) dispatchSteps(ctx context.Context, j job, self askClaim) (str
 	}
 	started := err == nil || errors.Is(err, errStartUnknown)
 	auditf("agent_start", "pane", p.pane.ID, "kind", j.Run.Kind, "mode", mode, "started", started, "by", startedByDispatcher, "job", j.ID,
-		"preamble_system", res.system)
+		"preamble_system", res.system, "asked", j.askedFor())
 	if !started {
 		return "start", err
 	}
@@ -926,7 +977,7 @@ func (a *agentAPI) dispatchTab(ctx context.Context, j job, g Group, self askClai
 		return snapPane{}, errors.New("the workspace's panes are in different folders")
 	}
 	tctx, cancel := context.WithTimeout(ctx, muxTimeout)
-	tabID, err := a.newTabIn(tctx, g.ID, dir)
+	tabID, err := a.newTabIn(tctx, g.ID, dir, j.startLabel())
 	cancel()
 	if err != nil {
 		return snapPane{}, err
@@ -940,18 +991,19 @@ func (a *agentAPI) dispatchTab(ctx context.Context, j job, g Group, self askClai
 	return p, nil
 }
 
-// newTabIn opens a tab of group groupID whose shell starts in dir, without
+// newTabIn opens a tab of group groupID, named name when not empty, whose
+// shell starts in dir, without
 // focusing it, on a backend that opens one at a folder (taskMux): a plain
 // new tab opens where the backend likes, on Zellij the folder of this server
 // (the client asking), on tmux the session's start folder, not always the
 // one its panes share now. psmux gets the plain new tab; awaitPane then
 // tells whether it opened in dir.
-func (a *agentAPI) newTabIn(ctx context.Context, groupID, dir string) (string, error) {
+func (a *agentAPI) newTabIn(ctx context.Context, groupID, dir, name string) (string, error) {
 	if tm, ok := a.m.(taskMux); ok && runsTasks(a.m) {
-		tab, err := tm.NewTaskTab(ctx, groupID, "", dir)
+		tab, err := tm.NewTaskTab(ctx, groupID, name, dir)
 		return tab.TabID, err
 	}
-	return a.m.NewTab(ctx, groupID, "")
+	return a.m.NewTab(ctx, groupID, name)
 }
 
 // awaitPane waits for the first pane match finds, in dir when dir is set.
@@ -1014,7 +1066,7 @@ func (a *agentAPI) dispatchWorktree(ctx context.Context, j job, g Group, base st
 		return nil, snapPane{}, errors.New("another worktree change is under way")
 	}
 	wctx, cancel := context.WithTimeout(ctx, worktreeTimeout)
-	id, err := a.wm.CreateWorktree(wctx, g.ID, branch, base, "")
+	id, err := a.wm.CreateWorktree(wctx, g.ID, branch, base, j.startLabel())
 	// A checkout made whose workspace did not open is this start's all the
 	// same: opened again here, or left for the user (never made twice).
 	made := err == nil || errors.Is(err, errWorktreeOpenFailed)

@@ -431,6 +431,18 @@ export default {
   'errors.run_unsupported': 'Server này không tự khởi động được agent đó',
   'errors.run_changed':
     'Việc này đã thay đổi từ lúc bạn xem. Hãy xem lại trước khi duyệt',
+  'errors.run_unapproved': 'Việc này đang chờ bạn duyệt cấu hình chạy',
+  'errors.run_used':
+    'Lần duyệt của việc này chỉ dùng cho một lần khởi động và đã dùng rồi',
+  'errors.run_mismatch':
+    'Yêu cầu khởi động khác với cấu hình bạn đã duyệt nên chưa khởi động gì',
+  'errors.run_stopped':
+    'Termote đã dừng khởi động việc này sau một lần lỗi. Hãy bấm Thử lại trong việc',
+  'errors.run_approved':
+    'Việc này chỉ khởi động đúng như bạn đã duyệt, bằng termote agents start --job',
+  'errors.run_no_workspace':
+    'Không có workspace nào của repository này đang mở',
+  'errors.job_waits': 'Việc này đang chờ một việc khác',
   'errors.run_none': 'Việc này chưa có cấu hình chạy',
   'errors.run_no_repo':
     'Việc chỉ tự chạy được trong workspace của một repository git',

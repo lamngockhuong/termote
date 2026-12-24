@@ -180,6 +180,7 @@ func TestMachineRunsRefusals(t *testing.T) {
 		{"dispatch/x", apiRequest("GET", m.base+"dispatch/x", ""), http.StatusNotFound, "machine_route_forbidden"},
 		{"run", apiRequest("POST", m.base+"jobs/"+j.ID+"/run", "{}"), http.StatusNotFound, "machine_route_forbidden"},
 		{"run/x", apiRequest("POST", m.base+"jobs/"+j.ID+"/run/x", "{}"), http.StatusNotFound, "machine_route_forbidden"},
+		{"run/start", apiRequest("POST", m.base+"jobs/"+j.ID+"/run/start", "{}"), http.StatusNotFound, "machine_route_forbidden"},
 		{"run/approve/x", apiRequest("POST", approve+"/x", "{}"), http.StatusNotFound, "machine_route_forbidden"},
 	} {
 		if rec := serve(m.h, c.req); rec.Code != c.code || !strings.Contains(rec.Body.String(), c.want) {

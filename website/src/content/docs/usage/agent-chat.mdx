@@ -552,7 +552,8 @@ sessions to resume below. Your first message starts that agent in the pane with 
   sets, which may let them act without asking.
   The modes that let the agent act without asking you are marked with a shield; only you pick them,
   in a signed-in browser or the desktop app, never `termote agents start` (whose `--mode` takes only
-  `default`, `plan` and `read-only`). Without `--mode`, that command starts Claude Code in the mode of
+  `default`, `plan` and `read-only`; a job whose [run you approved](/usage/orchestrator/#start-jobs-on-their-own)
+  starts in the mode you approved). Without `--mode`, that command starts Claude Code in the mode of
   **Settings → Permissions → Started from the CLI**: **Auto** until you change it to **Ask first** or
   **Accept edits**. The server keeps it for every device. Started in **Bypass permissions**, Claude Code first shows its
   own warning, answered in the Chat view like a trust question; it refuses this mode when it runs as
