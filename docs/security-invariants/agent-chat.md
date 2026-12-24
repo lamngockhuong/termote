@@ -48,7 +48,7 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   idle screen; the snapshot given is copied, never written. What a check found is kept for 5 s
   (`menuChecks`, `menuCheckKeep`, `server/agent_menu_checks.go`), counted from before the screen was asked
   for, and shared by every reader, so a menu that opens or closes with no other change shows that much
-  later at most, plus the age of a shared capture (500 ms). It is kept under the pane, its status, its
+  later at most, plus the age of a shared capture (500 ms and the time it took). It is kept under the pane, its status, its
   session id and its target, and dropped when a snapshot shows the pane gone, not at rest or in
   another state (entering a state drops the captures too, so it is never judged by an earlier screen). Snapshot
   reads may end in any order: an older one never sets a pane's state nor keeps a check (`activityTracker.gen`,

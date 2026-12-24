@@ -18,8 +18,8 @@ import (
 
 // menuCheckKeep is how long a pane's check is used again, counted from before
 // its screen was asked for. A menu that opens or closes with no change of the
-// agent's status or session shows that much later at most (plus the age of a
-// shared capture, agentCacheTTL).
+// agent's status or session shows that much later at most, plus the age of a
+// shared capture: agentCacheTTL and the time it took.
 const menuCheckKeep = 5 * time.Second
 
 // menuCheck is one check of a pane. failed: its screen was not read, so it
