@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -286,5 +287,78 @@ func TestJobReadyChained(t *testing.T) {
 	list[0].State, list[0].Check = "review", &jobCheck{State: checkPassed, Head: shaA}
 	if !jobReady(f, list[1]) {
 		t.Error("not ready after a passed check")
+	}
+	// The list says the same.
+	cr := newChainRoutes(t)
+	cr.edit(func(j *job) { j.State, j.Check = "review", &jobCheck{State: checkPassed, Head: shaA} })
+	if v := cr.agent.viewJob(cr.stored(cr.next)); v.BlockedBy != "" || !v.Ready {
+		t.Errorf("view after a pass: %q %v", v.BlockedBy, v.Ready)
+	}
+	cr.edit(func(j *job) { j.State, j.Check = "done", nil })
+	if v := cr.agent.viewJob(cr.stored(cr.next)); v.BlockedBy != blockWaitsOn || v.Ready {
+		t.Errorf("view after done by a command: %q %v", v.BlockedBy, v.Ready)
+	}
+}
+
+// The commit that passed is where the next job starts though the workspace of
+// the job before shows another repository since: what is written of that job
+// later moves its repository, not the commit's.
+func TestChainKeepsCommitOfMovedWorkspace(t *testing.T) {
+	cs := newChainStarts(t)
+	a := cs.add("feat/a")
+	b := cs.add("feat/b", a)
+	sha := commitOn(t, cs.f.dir, "x", "main")
+	set(t, cs.a.jobs, a, func(j *job) {
+		j.State, j.Check, j.Repo = "review", &jobCheck{State: checkPassed, Head: sha, Repo: cs.f.dir}, "/elsewhere"
+	})
+	if j := cs.start(b); j.State != "active" || j.Dispatch.Tree.Base != sha {
+		t.Fatalf("b %+v", j.Dispatch)
+	}
+	here, there := job{Repo: "/r"}, job{Repo: "/other"}
+	let := job{State: "done", Repo: "/other", Cleared: &jobCleared{Head: shaA, Repo: "/r"}}
+	if chainFrom(let, here, shaA) != shaA || chainFrom(let, there, shaA) != "" {
+		t.Error("the repository of a job let through is not the commit's")
+	}
+}
+
+// Once its start is under way the jobs waited on only note the order: a
+// change to them ends no approval.
+func TestChainAfterOfRunningJob(t *testing.T) {
+	cr := newChainRoutes(t)
+	other := cr.todo("other")
+	run := func(state string) job {
+		if _, err := cr.agent.jobs.update(cr.next, "", func(j *job) error {
+			j.State, j.After, j.Run.AfterHeads = state, []string{cr.id}, []string{shaA}
+			approveNow(j)
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if code, out := cr.patch("socket", cr.next, map[string]any{"after": []string{other}}); code != http.StatusOK {
+			t.Fatalf("%s: %d %v", state, code, out)
+		}
+		return cr.stored(cr.next)
+	}
+	if j := run("active"); !runApproved(j) || !slices.Equal(j.Run.AfterHeads, []string{shaA}) {
+		t.Errorf("active: %+v", j.Run)
+	}
+	if j := run("todo"); runApproved(j) || j.Run.AfterHeads != nil {
+		t.Errorf("to do: %+v", j.Run)
+	} else if v := cr.agent.runViewOf(j); !v.Changed || v.CLIStart != "run_unapproved" {
+		t.Errorf("the view does not say it changed: %+v", v)
+	}
+	if code, out := cr.approveAll("full", cr.entryOf(cr.next), cr.entryOf(other)); code != http.StatusOK {
+		t.Fatalf("approve = %d %v", code, out)
+	}
+	j := cr.stored(cr.next)
+	if cr.agent.runViewOf(j).Changed {
+		t.Error("changed though approved again")
+	}
+	j.Run.Approval = nil
+	if approvalEnded(j) {
+		t.Error("an approval not ended reads as ended")
+	}
+	if approvalEnded(job{Run: chainRun(true), Events: []jobEvent{{Kind: "note", Text: "approved"}}}) || approvalEnded(job{}) {
+		t.Error("never approved reads as ended")
 	}
 }

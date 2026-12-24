@@ -87,6 +87,8 @@ type jobCleared struct {
 	// Head: the commit its branch was at then, "" for a job without a
 	// worktree.
 	Head string `json:"head,omitempty"`
+	// Repo: the repository Head is in (jobCheck.Repo).
+	Repo string `json:"repo,omitempty"`
 }
 
 // autoWait is a job the dispatcher waits for before it starts another, and
@@ -162,9 +164,16 @@ func chainMet(p job) (sha, reason string) {
 
 // chainFrom is sha, the commit job p's work was found at, for a chained j to
 // start from: none when p's work is in another repository, where only its end
-// matters to j.
+// matters to j. The repository is the one kept with the commit: p's own is
+// read again from its workspace on any write, wherever that shows now.
 func chainFrom(p, j job, sha string) string {
-	if p.Repo != "" && !sameAllowPath(p.Repo, j.Repo) {
+	repo := p.Repo
+	if p.checkPassed() {
+		repo = cmp.Or(p.Check.Repo, repo)
+	} else if p.Cleared != nil {
+		repo = cmp.Or(p.Cleared.Repo, repo)
+	}
+	if repo != "" && !sameAllowPath(repo, j.Repo) {
 		return ""
 	}
 	return sha
@@ -614,7 +623,7 @@ func (a *agentAPI) clearedFor(r *http.Request, id string, in jobInput) (*jobClea
 	if j.checkPassed() || !chainWaitedOn(list, id) {
 		return nil, nil
 	}
-	c := &jobCleared{At: a.jobs.now().UTC()}
+	c := &jobCleared{At: a.jobs.now().UTC(), Repo: j.Repo}
 	c.By, _ = auditWho(r)
 	if j.Worktree == nil {
 		return c, nil
@@ -845,6 +854,24 @@ func (a *agentAPI) handleRunsApprove(w http.ResponseWriter, r *http.Request) {
 	jsonOK(w, map[string]any{"jobs": views})
 }
 
+// approvalEnded: the server ended the approval of j's run, for a change to it
+// or to what it waits on, and the user approved none since.
+func approvalEnded(j job) bool {
+	if j.Run == nil || j.Run.Approval != nil {
+		return false
+	}
+	for _, e := range slices.Backward(j.Events) {
+		switch {
+		case e.Kind != "run":
+		case e.Text == "approved":
+			return false
+		case e.Text == chainUnapprovedEvent, e.Text == checkUnapprovedEvent:
+			return true
+		}
+	}
+	return false
+}
+
 // chainView adds to v, the view of j, what the dispatcher waits for and what
 // keeps a chained run from its approval.
 func (a *agentAPI) chainView(f jobFile, j job, v *jobView) {
@@ -852,7 +879,8 @@ func (a *agentAPI) chainView(f jobFile, j job, v *jobView) {
 		return
 	}
 	v.AutoWaits, _ = autoWaits(f.Jobs, j)
-	if len(v.AutoWaits) == 0 && j.chained() && a.dispatch != nil {
+	if len(v.AutoWaits) == 0 && j.chained() && a.dispatch != nil && a.dispatch.cfg.get().Enabled {
+		// Kept up to date only while Automation looks for a job to start.
 		v.AutoWaits = a.dispatch.chains.get(j.ID)
 	}
 	if err := chainChecked(f.Jobs, j); err != nil && v.RunView != nil && v.RunView.Blocked == "" {

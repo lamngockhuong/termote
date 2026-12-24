@@ -1396,6 +1396,18 @@ describe('the approval of a chain', () => {
       screen.queryByRole('dialog', { name: 'Approve the chain' }),
     ).toBeNull()
     unmount()
+    const again = show({ jobs, jobFields: ['after', 'afterCheck'] })
+    fireEvent.click(screen.getByRole('button', { name: 'Graph' }))
+    fireEvent.click(
+      within(screen.getByTestId('job-graph')).getByRole('button', {
+        name: /^Approve the chain/,
+      }),
+    )
+    expect(
+      screen.getByRole('dialog', { name: 'Approve the chain' }),
+    ).toBeInTheDocument()
+    again.unmount()
+    localStorage.clear()
     show({ jobs, jobFields: ['after'] })
     pick('job a')
     expect(approve()).toBeNull()

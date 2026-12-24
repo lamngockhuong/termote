@@ -17,7 +17,13 @@ import {
   type JobGraphNode,
   layoutJobGraph,
 } from '../utils/job-graph'
-import { jobFinished, jobNames, jobReady, jobWaitsOnYou } from '../utils/jobs'
+import {
+  jobFinished,
+  jobNames,
+  jobReady,
+  jobWaits,
+  jobWaitsOnYou,
+} from '../utils/jobs'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { JOB_STATE_WORDS } from './job-card'
 import { chainsOf } from './job-chain'
@@ -129,7 +135,7 @@ function GraphNode({
     jobNames(ids, jobs, hidden, t('shell.hidden.label')).join(', ')
   const waitsOn = block.edges.filter((e) => e.to === job.id).map((e) => e.from)
   const unlocks = block.edges.filter((e) => e.from === job.id).map((e) => e.to)
-  const waits = job.waitsOn?.length ?? 0
+  const waits = jobWaits(job)
   const ready = jobReady(job)
   // Why a job to do is not ready: the jobs it waits on, or a question for
   // the user; nothing more for one that has an agent already

@@ -154,6 +154,26 @@ describe('JobRunSection', () => {
     }
   })
 
+  it('shows no prompt for a job without one', () => {
+    render(<JobRunSection job={job({ prompt: undefined })} canApprove />)
+    expect(
+      screen.queryByText('The prompt Termote sends begins with:'),
+    ).toBeNull()
+  })
+
+  it('says that a run changed since its approval, which the server ended', () => {
+    render(
+      <JobRunSection
+        job={job({ runView: { approved: false, changed: true, digest: 'd1' } })}
+        canApprove
+      />,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Changed since you approved it',
+    )
+    expect(approve()).toBeInTheDocument()
+  })
+
   it('asks for a new approval once the one start of the last was made', () => {
     const used = { approved: false, used: true, digest: 'd1', loosens: true }
     const dispatch = { failed: true, fails: 1, error: 'bind' }

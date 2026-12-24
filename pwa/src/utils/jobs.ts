@@ -35,9 +35,11 @@ export function sortByPriority(jobs: readonly Job[]): Job[] {
   return [...jobs].sort((a, b) => priorityRank(a) - priorityRank(b))
 }
 
-// The jobs job still waits on (not done yet), as the server worked them out
+// The jobs job still waits on, as the server worked them out: not done yet,
+// or, for one that goes on from checked jobs, what it waits for of them
 export function jobWaits(job: Job): number {
-  return job.waitsOn?.length ?? 0
+  const waits = job.run?.afterCheck ? job.autoWaits : job.waitsOn
+  return waits?.length ?? 0
 }
 
 // A job to do that can start now, as the server says (blockedBy: another

@@ -252,6 +252,12 @@ func TestChainWaitsForAMerge(t *testing.T) {
 	if !slices.Equal(view.AutoWaits, want) {
 		t.Errorf("waits %v", view.AutoWaits)
 	}
+	// With Automation off nobody looks whether it is merged since.
+	cs.a.dispatch.cfg.cur.Enabled = false
+	if view := cs.a.viewJob(got(t, cs.a.jobs, b)); len(view.AutoWaits) != 0 {
+		t.Errorf("off: waits %v", view.AutoWaits)
+	}
+	cs.a.dispatch.cfg.cur.Enabled = true
 	if j := cs.start(b); j.State != "todo" || len(cs.wm.bases) != 0 {
 		t.Errorf("started %+v", j)
 	}

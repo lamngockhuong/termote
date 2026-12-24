@@ -763,7 +763,8 @@ export default {
   'jobs.chain.count_other': '{count} việc',
   'jobs.chain.title': 'Duyệt cả chuỗi',
   'jobs.chain.intro':
-    'Các việc này chờ nhau và bắt đầu theo thứ tự dưới đây. Bạn duyệt đúng những gì mỗi việc hiện ở đây, kể cả các việc nó phải chờ',
+    'Các việc này chờ nhau và bắt đầu theo thứ tự dưới đây. Bạn duyệt đúng những gì mỗi việc hiện ở đây',
+  'jobs.chain.repo': 'Repository: {path}',
   'jobs.chain.allSwitch': 'Chạy tiếp khi qua kiểm tra',
   'jobs.chain.allSwitchHint':
     'Mỗi việc đều được kiểm tra, việc sau bắt đầu từ commit đã đạt của việc trước. Không ai đọc kết quả ở giữa chuỗi. Khi tắt, một việc chỉ bắt đầu sau khi bạn đánh dấu các việc trước là xong',
@@ -773,7 +774,8 @@ export default {
   'jobs.chain.noWorktree':
     'Việc này không có worktree nên không chạy tiếp theo kết quả kiểm tra được: nó chờ đến khi các việc trước xong',
   'jobs.chain.afterCheck': 'Bắt đầu khi các việc này qua kiểm tra: {names}',
-  'jobs.chain.afterDone': 'Bắt đầu khi các việc này xong: {names}',
+  'jobs.chain.afterDone':
+    'Bắt đầu khi các việc này xong: {names}. Orchestrator có thể đổi thứ tự này mà không cần hỏi lại bạn',
   'jobs.chain.checked': 'Được kiểm tra khi agent làm xong',
   'jobs.chain.approve_other': 'Duyệt {count} việc',
   'jobs.chain.risky_other': '{count} việc nới quyền hoặc có lệnh kiểm tra',

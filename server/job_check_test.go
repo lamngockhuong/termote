@@ -276,7 +276,7 @@ func TestJobCheckPasses(t *testing.T) {
 	ct.round()
 	j := ct.want("review", checkPassed, "")
 	head, _ := ct.agent.treeHead(t.Context(), ct.wt)
-	if j.Check.Head != head || j.Check.PID != 0 || ct.ran() != 1 || !slices.Equal(ct.reviews, []string{ct.id}) || len(ct.sentTexts()) != 0 {
+	if j.Check.Head != head || j.Check.Repo != j.Repo || j.Repo == "" || j.Check.PID != 0 || ct.ran() != 1 || !slices.Equal(ct.reviews, []string{ct.id}) || len(ct.sentTexts()) != 0 {
 		t.Errorf("check %+v, %d runs, reviews %v, sent %v", j.Check, ct.ran(), ct.reviews, ct.sentTexts())
 	}
 	// Given back by the user: the result goes, and the same turn never

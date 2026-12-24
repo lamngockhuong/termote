@@ -643,7 +643,7 @@ func TestChainLetThrough(t *testing.T) {
 	if code, out := cr.patch("full", cr.id, map[string]any{"state": "done"}); code != http.StatusOK {
 		t.Fatalf("let through = %d %v", code, out)
 	}
-	if c := cr.job().Cleared; c == nil || c.Head != head || c.By == "" {
+	if c := cr.job().Cleared; c == nil || c.Head != head || c.Repo != cr.repo || c.By == "" {
 		t.Errorf("cleared %+v, want %s", c, head)
 	}
 	if w := cr.waitsOf(cr.next); w != "null" {

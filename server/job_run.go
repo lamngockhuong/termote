@@ -554,6 +554,8 @@ type runView struct {
 	// Used: it was approved for one start, made already (runSpent), and the
 	// job is to do again: the user approves it again.
 	Used bool `json:"used,omitempty"`
+	// Changed: its approval ended since, for a change (approvalEnded).
+	Changed bool `json:"changed,omitempty"`
 	// CLIStart: how start --job on this server takes the job (cliRunStart),
 	// for a job to do: a code, or "" for a start as without a run.
 	CLIStart string `json:"cliStart,omitempty"`
@@ -613,6 +615,7 @@ func (a *agentAPI) runViewOf(j job) *runView {
 		v.Blocked = errRunUsed.code
 	}
 	if todo {
+		v.Changed = approvalEnded(j)
 		if ce := a.cliRunStart(j); ce != nil {
 			v.CLIStart = ce.code
 		}

@@ -123,11 +123,14 @@ type jobCheck struct {
 	NoResume bool `json:"noResume,omitempty"`
 	// RunID: the newest run (its log), PID and ProcStart the server it
 	// runs in, Head the commit it checks, At when it started.
-	RunID     string     `json:"runId,omitempty"`
-	PID       int        `json:"pid,omitempty"`
-	ProcStart string     `json:"procStart,omitempty"`
-	Head      string     `json:"head,omitempty"`
-	At        *time.Time `json:"at,omitempty"`
+	RunID     string `json:"runId,omitempty"`
+	PID       int    `json:"pid,omitempty"`
+	ProcStart string `json:"procStart,omitempty"`
+	Head      string `json:"head,omitempty"`
+	// Repo: the repository Head is in, kept with it: the job's own follows
+	// what its workspace shows.
+	Repo string     `json:"repo,omitempty"`
+	At   *time.Time `json:"at,omitempty"`
 	// TurnTS: the time of the agent's entry judged last: only a newer one
 	// is judged.
 	TurnTS string      `json:"turnTs,omitempty"`
@@ -819,7 +822,7 @@ func (a *agentAPI) runCheck(ctx context.Context, j job, run, turn string) {
 			at := a.jobs.now().UTC()
 			c := cur.check()
 			c.State, c.RunID, c.PID, c.ProcStart, c.Head, c.At = checkRunning, run, self.PID, self.ProcStart, head, &at
-			c.TurnTS, c.Nudge, c.Error = turn, nil, ""
+			c.TurnTS, c.Nudge, c.Error, c.Repo = turn, nil, "", cur.Repo
 			a.jobs.addEvent(cur, "check", "started at "+shortSHA(head))
 			return nil
 		})

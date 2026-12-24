@@ -2105,8 +2105,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     approval under every rule of a single one (the same `approvable` and `approveRun`; each names its `updated`,
     digest, `shown`, `checkSum` and `after`). One write of the ledger, all or none: one refused job approves
     none; the sheet (`pwa/src/components/job-chain-approve-sheet.tsx`) approves only what the user read: a chain that
-    changed while it was open is read again first. It shows for each job what its own card does, the warning of a mode that
-    loosens, the start by an orchestrator and its one start included. The answer (409 `runs_refused`) gives the id and code of each refused job only
+    changed while it was open, its repository included, is read again first. It shows for each job what its own card
+    does, the warning of a mode that loosens, the start by an orchestrator and its one start included, with the whole prompt and
+    the repository; and that the order of a job without `afterCheck` is no part of its approval. The answer (409 `runs_refused`) gives the id and code of each refused job only
     (`TestRunsApproveChain`, `TestRunsApproveRefusals`, `TestMachineRunsApproveSeveral`).
   - **The approval card** (`pwa/src/components/job-run-section.tsx`) shows the agent, mode, worktree,
     the start of the prompt with every line starting with `!` marked, those further down listed under it
@@ -2331,7 +2332,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       used when it holds that work already; work no one commit holds waits for a merge. The commit has to
       be there (`chain_base_missing`), the branch has to be new (`chain_branch_exists`) and the worktree's HEAD
       has to be that commit whatever the backend did (`chain_base_other`); each stops the job at once, told.
-      Work in another repository gives no commit (`chainFrom`).
+      Work in another repository gives no commit (`chainFrom`): the one kept with the commit (`jobCheck.Repo`, `jobCleared.Repo`), never
+      the job's own, which follows what its workspace shows (`TestChainKeepsCommitOfMovedWorkspace`).
     - _A failed start deletes only the branch it made_, with `update-ref -d` naming the commit it was made from, once
       its worktree is gone (`dropChainBranch`, `TestDropChainBranch`): one that moved or was there stays.
     - _Accepted gaps._ A pass is what Checks above says it is, so one weak check carries into every

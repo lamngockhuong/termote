@@ -904,7 +904,8 @@ export default {
   'jobs.chain.count_other': '{count} jobs',
   'jobs.chain.title': 'Approve the chain',
   'jobs.chain.intro':
-    'These jobs wait on one another and start in this order. Approving covers what each one shows here, and the jobs it waits on',
+    'These jobs wait on one another and start in this order. Approving covers what each one shows here',
+  'jobs.chain.repo': 'Repository: {path}',
   'jobs.chain.allSwitch': 'Go on once the check passes',
   'jobs.chain.allSwitchHint':
     'Each job is checked, and the next one starts from the commit that passed. Nobody reads the work in between. Off: a job starts once you mark those before it done',
@@ -915,7 +916,8 @@ export default {
     'It has no worktree, so it cannot go on from a check: it waits until the jobs before it are done',
   // {names}: the jobs it waits on
   'jobs.chain.afterCheck': 'Starts once these pass their check: {names}',
-  'jobs.chain.afterDone': 'Starts once these are done: {names}',
+  'jobs.chain.afterDone':
+    'Starts once these are done: {names}. An orchestrator can change this order without asking you again',
   'jobs.chain.checked': 'Its work is checked once its agent is done',
   // {count} jobs approved in one go; risky: those with a mode that loosens
   // permissions or with check commands

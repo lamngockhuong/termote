@@ -109,7 +109,7 @@ export function runState(
     return { state: t(errorKey(view.blocked)), tone: 'text-warning' }
   if (view?.approved)
     return { state: t('jobs.run.approved'), tone: 'text-success' }
-  return run?.approval
+  return run?.approval || view?.changed
     ? { state: t('jobs.run.changed'), tone: 'text-warning' }
     : { state: t('jobs.run.waiting'), tone: 'text-fg-muted' }
 }
@@ -187,19 +187,21 @@ export function RunCliStart({ job }: { job: Job }) {
 }
 
 // The start of the prompt Termote sends, and every line of it that may run
-// as a shell command
-export function RunPromptStart({ job }: { job: Job }) {
+// as a shell command; whole where nothing else shows the rest
+export function RunPromptStart({ job, whole }: { job: Job; whole?: boolean }) {
   const { t } = useT()
   const prompt = runPromptOf(job)
   if (!prompt) return null
   const lines = prompt.split('\n')
-  const shown = lines.slice(0, 6)
+  const shown = whole ? lines : lines.slice(0, 6)
   const bang = lines.filter(isBang).length
   // Those past the start shown: listed too, so none is approved unseen
   const late = lines.slice(shown.length).filter(isBang)
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-fg-muted">{t('jobs.run.promptStart')}</span>
+      <span className="text-fg-muted">
+        {t(whole ? 'jobs.card.prompt' : 'jobs.run.promptStart')}
+      </span>
       <pre className="m-0 max-h-32 overflow-y-auto whitespace-pre-wrap break-words rounded-control bg-surface-raised px-2.5 py-2 font-term text-[11px] ui-terminal:bg-bg">
         {shown.map((l, i) => (
           <span

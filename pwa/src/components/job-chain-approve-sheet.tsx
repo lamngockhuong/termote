@@ -46,7 +46,8 @@ function readOf(todo: readonly Job[]): { core: string; checks: string } {
       todo.map((j) => {
         const { kind, mode, worktree, setup, afterHeads } = j.run ?? {}
         const run = [kind, mode, worktree, setup, afterHeads]
-        return [j.id, j.title, runPromptOf(j), j.after, j.workspace, run]
+        const place = [j.workspace, j.repo]
+        return [j.id, j.title, runPromptOf(j), j.after, place, run]
       }),
     ),
     checks: JSON.stringify(
@@ -211,6 +212,11 @@ export function JobChainApproveSheet({ jobId, jobs, groups, onClose }: Props) {
                     })}
                   </p>
                 )}
+                {open && j.repo && (
+                  <p className="m-0 break-all text-fg-muted">
+                    {t('jobs.chain.repo', { path: visibleUnsafe(j.repo) })}
+                  </p>
+                )}
                 {j.run ? (
                   <>
                     <RunSummary run={j.run} />
@@ -254,7 +260,7 @@ export function JobChainApproveSheet({ jobId, jobs, groups, onClose }: Props) {
                         {t('jobs.run.noResume')}
                       </p>
                     )}
-                    <RunPromptStart job={j} />
+                    <RunPromptStart job={j} whole />
                     {j.run.check &&
                       (oneCheck ? (
                         <p className="m-0 text-fg-muted">

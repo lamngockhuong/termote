@@ -224,7 +224,7 @@ on), it starts from their work as soon as that passed (`server/job_chain.go#auto
 - The base is the commit that passed. For jobs that are done, it is the run's own base when that holds
   their work already, else the one commit that holds all of it, merged work included; with none, the job waits until the user
   merges (`server/job_chain.go#agentAPI.chainBase`). After a squash merge no commit ever does: the user turns `afterCheck` off.
-  A job in another repository only has to be found good; its commit is not used (`server/job_chain.go#chainFrom`). It is written in the lease, so what happens to the branch before
+  A job in another repository only has to be found good; its commit is not used (`server/job_chain.go#chainFrom`); the repository is the one kept with that commit. It is written in the lease, so what happens to the branch before
   later changes nothing, and the job's details name the commit and the job it came from.
 - The branch has to be new, and the worktree has to start at that commit. Otherwise the start stops at once,
   with a push: `chain_base_missing`, `chain_branch_exists`, `chain_base_other`
@@ -240,7 +240,7 @@ approves up to 20, all or none (`server/job_chain.go#agentAPI.handleRunsApprove`
 keeps its own approval, which also names the jobs it waits on: when that list changes, the
 approval ends and the user is told once (`server/job_chain.go#jobStore.tidyChains`). A job waited on that is not checked
 keeps the approval from being given (`chain_no_check`). When the user removes a job whose work was found good, the job after keeps its commit
-(`afterHeads`, shown before the approval and covered by it) until the jobs it waits on are changed. The list tells what such a job waits for apart, as `autoWaits`.
+(`afterHeads`, shown before the approval and covered by it) until the jobs it waits on are changed while it is still to do. The card then says that it changed since it was approved (`runView.changed`). The list tells what such a job waits for apart, as `autoWaits`.
 
 `start --job` goes by the same rule, not by whether the jobs before are `done`, and from the same commit
 (`server/job_run_start.go#agentAPI.runStartRefusal`, `server/job_chain.go#agentAPI.chainLease`): it is refused with

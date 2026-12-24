@@ -242,6 +242,22 @@ describe('priority and dependencies', () => {
     expect(ids(sortTodo([asked, job('free')]))).toEqual(['free', 'asked'])
   })
 
+  it('counts what a job that goes on from checked ones waits for by its own rule', () => {
+    const run = { kind: 'claude', afterCheck: true }
+    // In review and passed: not done, yet nothing to wait for
+    const free = job('b', { run, waitsOn: ['a'] })
+    expect(jobWaits(free)).toBe(0)
+    expect(jobReady(free)).toBe(true)
+    // Done by a command: nothing in waitsOn, yet it waits
+    const held = job('c', {
+      run,
+      blockedBy: 'waits_on',
+      autoWaits: [{ job: 'a', reason: 'no_check' }],
+    })
+    expect(jobWaits(held)).toBe(1)
+    expect(jobReady(held)).toBe(false)
+  })
+
   it('sorts the open columns, never the finished ones', () => {
     const g = groupJobs([
       job('d1', { state: 'done' }),

@@ -95,6 +95,24 @@ beforeEach(() => {
 afterEach(() => setCurrentMachineForTest(''))
 
 describe('JobChainApproveSheet', () => {
+  it('shows the whole prompt and the repository, and asks to read another repository again', () => {
+    const lines = Array.from({ length: 9 }, (_, i) => `line ${i + 1}`)
+    const jobs = three().map((j) => ({
+      ...j,
+      prompt: lines.join('\n'),
+      repo: '/src/one',
+    }))
+    const { again } = show(jobs)
+    expect(items()[0]).toHaveTextContent('Prompt')
+    expect(items()[0]).toHaveTextContent('line 9')
+    expect(items()[0]).not.toHaveTextContent('…')
+    expect(items()[0]).toHaveTextContent('Repository: /src/one')
+    expect(approve()).toBeEnabled()
+    again(jobs.map((j) => ({ ...j, repo: '/src/two' })))
+    expect(approve()).toBeDisabled()
+    expect(items()[0]).toHaveTextContent('Repository: /src/two')
+  })
+
   it('asks again for a job whose one start was made, and not for the others', async () => {
     const jobs = three().map(chained)
     const [c, a, b] = jobs

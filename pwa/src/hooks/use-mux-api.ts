@@ -4559,6 +4559,8 @@ export interface Job {
   // is in now when the server found it again under another id
   workspace?: string
   workspaceNow?: string
+  // The main checkout of the workspace's repository
+  repo?: string
   // The GitHub issue it was made from (full clients)
   issue?: JobIssue
   // The sentence about the issue its agent gets first (full clients)
@@ -4677,6 +4679,8 @@ export interface JobRunView {
   digest?: string
   // Its approval was for one start (a mode that loosens), made already
   used?: boolean
+  // Its approval ended since, for a change to it or to what it waits on
+  changed?: boolean
   unsupported?: boolean
   noResume?: boolean
   loosens?: boolean

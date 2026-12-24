@@ -73,7 +73,7 @@ type jobView struct {
 	WaitsOn       []string `json:"waitsOn,omitempty"`
 	WaitsOnFailed []string `json:"waitsOnFailed,omitempty"`
 	Ready         bool     `json:"ready,omitempty"`
-	// BlockedBy: why a job to do cannot start now (jobStartBlock), "" when
+	// BlockedBy: why a job to do cannot start now (autoStartBlock), "" when
 	// it can; OpenAsks, the ids of the open asks about it.
 	BlockedBy string   `json:"blockedBy,omitempty"`
 	OpenAsks  []string `json:"openAsks,omitempty"`
@@ -846,9 +846,10 @@ func (a *agentAPI) applyJobOrder(list []job, j *job, o jobOrder) error {
 		j.After = o.after
 		if len(diff) > 0 {
 			a.jobs.addEvent(j, "after", strings.Join(diff, " "))
-			if j.Run != nil {
+			if j.Run != nil && j.State == "todo" {
 				// It waits on other work now: that of the jobs removed
-				// since the last list goes with that list.
+				// since the last list goes with that list. Once started,
+				// the list only notes the order, and its approval stands.
 				j.Run.AfterHeads = nil
 			}
 		}
@@ -1142,7 +1143,7 @@ func (a *agentAPI) listJobs(w http.ResponseWriter, r *http.Request) {
 			b.WaitsOn, b.WaitsOnFailed = jobWaits(list, j)
 			b.OpenAsks = jobOpenAsks(asks, j.ID)
 			if j.State == "todo" {
-				b.BlockedBy = jobStartBlock(led, j)
+				b.BlockedBy = autoStartBlock(led, j)
 			}
 			b.Live.LastTS, b.Live.EntryTS, b.Live.Dir, b.Live.OutsideWorktree = "", "", "", false
 			if live.branchHidden {
@@ -1250,9 +1251,9 @@ func (a *agentAPI) jobViewOf(f jobFile, j job, live jobLive) jobView {
 	v.WaitsOn, v.WaitsOnFailed = jobWaits(f.Jobs, j)
 	v.OpenAsks = jobOpenAsks(f.Asks, j.ID)
 	if j.State == "todo" {
-		v.BlockedBy = jobStartBlock(f, j)
+		v.BlockedBy = autoStartBlock(f, j)
 	}
-	v.Ready = jobReady(f, j)
+	v.Ready = v.BlockedBy == "" && j.State == "todo"
 	if a.ci.available() {
 		v.CISummary = ciSummary(j.CI)
 	}
@@ -1269,7 +1270,7 @@ func (a *agentAPI) jobViewOf(f jobFile, j job, live jobLive) jobView {
 	if v.Check != nil {
 		// The server's own bookkeeping.
 		v.Check = v.Check.clone()
-		v.Check.Made, v.Check.PID, v.Check.ProcStart = nil, 0, ""
+		v.Check.Made, v.Check.PID, v.Check.ProcStart, v.Check.Repo = nil, 0, "", ""
 	}
 	return v
 }
