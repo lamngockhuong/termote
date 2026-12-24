@@ -564,6 +564,14 @@ describe('router', () => {
       (await call('GET', '/snapshot')).body.groups[0].tabs[0].panes[0].agent
         .status
     expect(await status()).toBe('blocked')
+    // The overview's card names what that dialog asks about, while it is open
+    const waiting = async () =>
+      (await call('GET', '/overview')).body.panes.find(
+        (p: { paneId: string }) => p.paneId === 'w1:p1',
+      ).waiting
+    const asks = await waiting()
+    expect(asks.tool).toBe('Bash')
+    expect(asked.body.prompt.body).toContain(asks.text)
     expect(
       (await call('POST', `${agent}/answer`, { promptId: 'stale', choice: 1 }))
         .body.code,
@@ -580,6 +588,7 @@ describe('router', () => {
     expect(next.body.reset).toBe(false)
     expect(next.body.entries.at(-1).parts[0].text).toContain('both tests pass')
     expect(await status()).toBe('done')
+    expect(await waiting()).toBeUndefined()
     const events = (await call('GET', '/activity?after=2')).body.events
     expect(events.map((e: { to: string }) => e.to)).toEqual([
       'working',

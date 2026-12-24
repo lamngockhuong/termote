@@ -6,6 +6,7 @@ import type {
   ActivityEvent,
   OverviewPane,
   OverviewUsage,
+  OverviewWaiting,
   SubagentNode,
 } from '../hooks/use-mux-api'
 import { AgentRequestError } from '../hooks/use-mux-api'
@@ -84,6 +85,41 @@ function ContextUsage({ usage }: { usage: OverviewUsage }) {
         </span>
       )}
       {model && <span className="truncate">· {visibleUnsafe(model)}</span>}
+    </span>
+  )
+}
+
+const WAITING_LABEL: Record<OverviewWaiting['kind'], MessageKey> = {
+  permission: 'tasks.card.waiting.permission',
+  question: 'tasks.card.waiting.question',
+  trust: 'tasks.card.waiting.trust',
+  other: 'tasks.card.waiting.other',
+}
+
+// What a blocked agent waits for, as the server read its dialog: "Needs
+// approval: Bash git push". The tool and the text are the program's own
+// words, so they show in their own type and safe: two lines at most, the
+// whole of it on hover.
+function WaitingFor({ id, waiting }: { id: string; waiting: OverviewWaiting }) {
+  const { t } = useT()
+  const what = [waiting.tool, waiting.text]
+    .filter(Boolean)
+    .map((s) => visibleUnsafe(s as string))
+    .join(' ')
+  const label = t(WAITING_LABEL[waiting.kind] ?? WAITING_LABEL.other)
+  return (
+    <span
+      id={id}
+      data-waiting={waiting.kind}
+      title={what || undefined}
+      className="line-clamp-2 break-words text-[12px] text-fg-muted"
+    >
+      <span className="font-medium text-danger">
+        {what ? `${label}:` : label}
+      </span>
+      {/* Outside both spans: an accessible name trims each one's own */}
+      {what && ' '}
+      {what && <span className="font-term text-[11px] text-fg">{what}</span>}
     </span>
   )
 }
@@ -210,6 +246,7 @@ export const AgentCard = memo(function AgentCard({
   const jobId = useId()
   const metricsId = useId()
   const moreId = useId()
+  const waitingId = useId()
   const [expanded, setExpanded] = useState(false)
   // Only Claude Code's and OpenCode's sessions have a subagent tree to read.
   const hasSubagents = subagentAgent(pane.agentName)
@@ -225,6 +262,8 @@ export const AgentCard = memo(function AgentCard({
   const status = pane.agentStatus
   const age = statusAge(pane.agentSince, pane.agentSinceFirstSeen, now, t)
   const pending = (what: string) => overview?.unavailable?.includes(what)
+  // The overview may be a poll behind the status
+  const waiting = status === 'blocked' ? overview?.waiting : undefined
   const showChanges =
     overview && !pending('changes') && overview.changed !== undefined
   // The cursor of the session the card sums up: a Stop never reaches
@@ -276,7 +315,12 @@ export const AgentCard = memo(function AgentCard({
           status: status ? t(STATUS_WORDS[status]) : t('tasks.card.noStatus'),
           place,
         })}
-        aria-describedby={[job && jobId, detailsId, metrics && metricsId]
+        aria-describedby={[
+          waiting && waitingId,
+          job && jobId,
+          detailsId,
+          metrics && metricsId,
+        ]
           .filter(Boolean)
           .join(' ')}
         className={`flex w-full min-h-touch flex-col rounded-t-panel text-left transition-colors duration-(--duration-fast) ease-standard hover:bg-surface-raised ${FOCUS_RING}`}
@@ -313,8 +357,13 @@ export const AgentCard = memo(function AgentCard({
               </span>
             )}
           </span>
+          {waiting && <WaitingFor id={waitingId} waiting={waiting} />}
           {status === 'blocked' && (
-            <AgentReport kind={pane.agentKind} message={pane.agentMessage} />
+            <AgentReport
+              // The dialog itself says it better than the kind reported
+              kind={waiting ? undefined : pane.agentKind}
+              message={pane.agentMessage}
+            />
           )}
           <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-[12px] text-fg-muted">
             <span

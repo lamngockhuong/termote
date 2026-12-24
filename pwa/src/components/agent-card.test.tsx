@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { AgentRequestError } from '../hooks/use-mux-api'
+import { AgentRequestError, type OverviewWaiting } from '../hooks/use-mux-api'
 import { tFor } from '../i18n/i18n-context'
 
 const { mockFetchSubagents, mockInterrupt } = vi.hoisted(() => ({
@@ -63,6 +63,76 @@ describe('statusAge', () => {
 })
 
 describe('AgentCard', () => {
+  const waitingOverview = (waiting?: OverviewWaiting) => ({
+    paneId: 'w1:p1',
+    key: 'w1:p1',
+    waiting,
+  })
+
+  it.each<[OverviewWaiting, string]>([
+    [
+      { kind: 'permission', tool: 'Bash', text: 'git push' },
+      'Needs approval: Bash git push',
+    ],
+    // A view-only device gets the tool alone
+    [{ kind: 'permission', tool: 'Bash' }, 'Needs approval: Bash'],
+    [{ kind: 'permission' }, 'Needs approval'],
+    [{ kind: 'question', text: 'Which size?' }, 'Asks: Which size?'],
+    [
+      { kind: 'trust', text: '/home/user/demo' },
+      'Asks to trust the folder: /home/user/demo',
+    ],
+    [{ kind: 'other', text: 'Select model' }, 'Waiting: Select model'],
+    // A kind of a newer server
+    [{ kind: 'later' as 'other', text: 'x' }, 'Waiting: x'],
+  ])('says what a blocked agent waits for: %o', (waiting, text) => {
+    const { container } = renderCard({ overview: waitingOverview(waiting) })
+    expect(container.querySelector('[data-waiting]')?.textContent).toBe(text)
+    // Read with the card, whose label only says it needs the user
+    expect(
+      screen.getByRole('button', { name: /^Open chat/ }),
+    ).toHaveAccessibleDescription(expect.stringContaining(text))
+  })
+
+  it('shows the hidden characters of what the agent waits for', () => {
+    const { container } = renderCard({
+      overview: waitingOverview({
+        kind: 'permission',
+        tool: 'Bash',
+        text: 'rm \u202egnp.exe',
+      }),
+    })
+    const line = container.querySelector('[data-waiting]')
+    expect(line).toHaveTextContent('Bash rm ⟨U+202E⟩gnp.exe')
+    expect(line).toHaveAttribute('title', 'Bash rm ⟨U+202E⟩gnp.exe')
+  })
+
+  it('names no dialog once the agent works again', () => {
+    const { container } = renderCard({
+      pane: pane({ agentStatus: 'working' }),
+      overview: waitingOverview({ kind: 'permission', tool: 'Bash' }),
+    })
+    expect(container.querySelector('[data-waiting]')).toBeNull()
+  })
+
+  it('falls back to the kind the agent reported, and keeps its message', () => {
+    const reported = pane({ agentKind: 'permission', agentMessage: 'please' })
+    const { container, unmount } = renderCard({
+      pane: reported,
+      overview: waitingOverview(),
+    })
+    expect(container.querySelector('[data-waiting]')).toBeNull()
+    expect(screen.getByText('Needs permission')).toBeInTheDocument()
+    unmount()
+    renderCard({
+      pane: reported,
+      overview: waitingOverview({ kind: 'permission', tool: 'Bash' }),
+    })
+    expect(screen.getByText('Needs approval:')).toBeInTheDocument()
+    expect(screen.queryByText('Needs permission')).toBeNull()
+    expect(screen.getByText('please')).toBeInTheDocument()
+  })
+
   it('shows how full the context is, ~ when the window is assumed', () => {
     const usage = {
       contextTokens: 144_000,

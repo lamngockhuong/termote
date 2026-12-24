@@ -87,6 +87,14 @@ job ledger ([orchestrator-jobs](orchestrator-jobs.md)) and the orchestrators' qu
   agent already in that status, not a change, and at least a minute has passed
   (`pwa/src/components/agent-card.tsx#statusAge`,
   `server/agent_activity.go#activityState.firstSeen`).
+- What a blocked agent waits for: the kind of dialog, then the tool and its command or file
+  ("Needs approval: Bash git push"), the question, or the folder to trust
+  (`server/agent_waiting.go#waitingOf`, `pwa/src/components/agent-card.tsx#WaitingFor`). It is read as
+  the dialog's own card is, only for a pane the snapshot shows blocked, cut to 200 characters
+  (`server/agent_waiting.go#waitingTextMax`). The command or file is left out when the dialog may not
+  show the whole of it. A screen slow to read never holds up the transcripts
+  (`server/agent_overview.go#agentAPI.readOverview`). When no dialog can be read in time, the card shows the kind the agent reported, if any
+  (`pwa/src/components/agent-report.tsx#AgentReport`).
 - The job the agent works on, when an orchestrator gave it one
   (`pwa/src/components/overview-screen.tsx#jobByPane`).
 
@@ -187,11 +195,11 @@ it (`pwa/src/components/overview-screen.tsx#rows`).
 
 ## Permissions
 
-| Role               | May                                                                   | May not                                                                                                                                                                                                               |
-| ------------------ | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Full device        | Read every card, answer dialogs, pick and message agents, stop agents | Read another server's data without going through [machines](machines.md)                                                                                                                                              |
-| View-only device   | Read the cards, the queue and the activity log                        | Answer dialogs, pick agents, stop agents (`pwa/src/components/overview-screen.tsx#pickable`, `#AgentCard`); see a hidden directory's changes or an account email (`server/agent_overview.go#agentAPI.handleOverview`) |
-| Cross-site request | Nothing                                                               | `GET /api/mux/overview` and `/api/mux/activity` refuse it with 403 (`server/agent_overview.go#agentAPI.handleOverview`, `server/mux.go#registerMuxRoutes`)                                                            |
+| Role               | May                                                                   | May not                                                                                                                                                                                                                                                                |
+| ------------------ | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Full device        | Read every card, answer dialogs, pick and message agents, stop agents | Read another server's data without going through [machines](machines.md)                                                                                                                                                                                               |
+| View-only device   | Read the cards, the queue and the activity log                        | Answer dialogs, pick agents, stop agents (`pwa/src/components/overview-screen.tsx#pickable`, `#AgentCard`); see a hidden directory's changes, an account email or the command, file or folder a dialog asks about (`server/agent_overview.go#agentAPI.handleOverview`) |
+| Cross-site request | Nothing                                                               | `GET /api/mux/overview` and `/api/mux/activity` refuse it with 403 (`server/agent_overview.go#agentAPI.handleOverview`, `server/mux.go#registerMuxRoutes`)                                                                                                             |
 
 The read guard itself lets every signed-in role read the overview
 (`server/auth_role.go#requireAgentRead`).

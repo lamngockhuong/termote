@@ -106,9 +106,16 @@ type overviewPane struct {
 	// working line names it ("1 background agent"); its turn is done, so
 	// the card shows no Stop button.
 	Background string `json:"background,omitempty"`
+	// Waiting: what a blocked agent's dialog waits for (agent_waiting.go);
+	// a view-only client gets viewWaiting in its place.
+	Waiting     *overviewWaiting `json:"waiting,omitempty"`
+	viewWaiting *overviewWaiting
 	// working: a Claude Code pane the snapshot shows working, whose screen
 	// is read for Background.
 	working bool
+	// blocked: a pane the snapshot shows blocked, whose dialog is read for
+	// Waiting.
+	blocked bool
 	// change: the pane's directory as last read, for the role check of
 	// each request (a view-only client never sees a home dir's changes).
 	change *overviewChange
@@ -188,6 +195,9 @@ func (a *agentAPI) handleOverview(w http.ResponseWriter, r *http.Request) {
 			n := c.changed
 			p.Branch, p.Changed, p.ChangedTruncated = c.branch, &n, c.truncated
 		}
+		if viewOnly {
+			p.Waiting = p.viewWaiting
+		}
 		if p.AccountKey == "" && p.claudeDir != "" {
 			if k := claudeAccountKey(canonicalDir(p.claudeDir)); accounts[k] {
 				p.AccountKey = k
@@ -226,7 +236,8 @@ func (a *agentAPI) readOverview(only string) overviewRead {
 			for _, p := range t.Panes {
 				if p.Agent != nil && len(panes) < overviewMaxPanes && (only == "" || p.ID == only) {
 					panes = append(panes, overviewPane{PaneID: p.ID, Key: activityKey(t, p),
-						working: p.Agent.Name == "claude" && p.Agent.Status == "working"})
+						working: p.Agent.Name == "claude" && p.Agent.Status == "working",
+						blocked: p.Agent.Status == "blocked"})
 				}
 			}
 		}
@@ -262,8 +273,16 @@ func (a *agentAPI) readOverview(only string) overviewRead {
 		usageFailed bool
 		background  string
 	}
+	type dialog struct {
+		i          int
+		full, view *overviewWaiting
+	}
 	results := make(chan result, len(panes))
+	dialogs := make(chan dialog, len(panes))
 	sem := make(chan struct{}, overviewParallel)
+	// The dialogs are read beside the transcripts, with turns of their own,
+	// so a slow capture never holds up a transcript or loses one read.
+	dialogSem := make(chan struct{}, overviewParallel)
 	ids := make([]string, len(panes))
 	for i := range panes {
 		ids[i] = panes[i].PaneID
@@ -285,13 +304,30 @@ func (a *agentAPI) readOverview(only string) overviewRead {
 			results <- res
 		}()
 	}
+	left := len(panes)
+	for i := range panes {
+		if !panes[i].blocked {
+			continue
+		}
+		left++
+		go func() {
+			dialogSem <- struct{}{}
+			defer func() { <-dialogSem }()
+			share(panes[i].PaneID)
+			d := dialog{i: i}
+			d.full, d.view = a.paneWaiting(panes[i].PaneID)
+			dialogs <- d
+		}()
+	}
 	deadline := time.NewTimer(overviewBudget)
 	defer deadline.Stop()
 	done := make([]bool, len(panes))
 	// By pane, so the accounts keep the panes' order whatever read ends first.
 	limits := make([]*codexLimits, len(panes))
-	for left := len(panes); left > 0; left-- {
+	for ; left > 0; left-- {
 		select {
+		case d := <-dialogs:
+			panes[d.i].Waiting, panes[d.i].viewWaiting = d.full, d.view
 		case r := <-results:
 			done[r.i] = true
 			p := &panes[r.i]

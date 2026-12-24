@@ -164,6 +164,12 @@ export default {
   'tasks.card.noStatus': 'status unknown',
   'tasks.card.firstSeen': 'Already in this state when the server first saw it',
   'tasks.card.worktree': 'worktree',
+  // What a blocked agent waits for, before the tool and its command, the
+  // question or the folder: "Needs approval: Bash git push"
+  'tasks.card.waiting.permission': 'Needs approval',
+  'tasks.card.waiting.question': 'Asks',
+  'tasks.card.waiting.trust': 'Asks to trust the folder',
+  'tasks.card.waiting.other': 'Waiting',
   // The card's figures, each under its name
   'tasks.card.metric.branch': 'Branch',
   'tasks.card.metric.context': 'Context',

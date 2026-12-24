@@ -344,6 +344,9 @@ type AgentPrompt struct {
 	// read without its title), so it can be part of the command or name the
 	// file to write.
 	textTitle bool
+	// titleAsks: Title is the first row of the question itself, not a header
+	// over it (a question under a tab row), so a wrapped one goes on in Body.
+	titleAsks bool
 }
 
 // PromptFreeText is the option of a question that takes typed text.
@@ -1353,6 +1356,7 @@ func parseDialog(region []screenLine, preview, menu bool) *AgentPrompt {
 	if len(head) > 0 {
 		p.Title = strings.TrimSpace(strings.TrimPrefix(head[0], "☐"))
 		p.Body = strings.Join(head[1:], "\n")
+		p.titleAsks = wizard
 	}
 	question := wizard || askOne || (len(head) > 0 && strings.HasPrefix(head[0], "☐"))
 	for _, o := range opts {

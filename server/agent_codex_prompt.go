@@ -47,9 +47,11 @@ const codexApprovalFooter = "Press enter to confirm or esc to cancel"
 
 // codexApprovalTitles are the approval dialogs this code answers.
 var codexApprovalTitles = map[string]bool{
-	"Would you like to run the following command?": true,
-	"Would you like to make the following edits?":  true,
+	codexRunTitle: true,
+	"Would you like to make the following edits?": true,
 }
+
+const codexRunTitle = "Would you like to run the following command?"
 
 var (
 	// codexOptionRe: an option row, "› 1. Yes, proceed (y)" under the

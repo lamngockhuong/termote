@@ -692,6 +692,16 @@ export async function refreshPlanLimits(): Promise<void> {
 // wrote (server time). usage: how full its context is. accountKey: the
 // Codex account it uses. unavailable: what could not be read this time
 // ('transcript', 'changes', 'sessionUsage'), shown as pending.
+// What a blocked agent's dialog waits for, in a few words. tool: the tool a
+// permission names (Bash). text: its command or file, the question, or the
+// folder to trust, on one line; a view-only device gets no command, file or
+// folder.
+export interface OverviewWaiting {
+  kind: 'permission' | 'question' | 'trust' | 'other'
+  tool?: string
+  text?: string
+}
+
 export interface OverviewPane {
   paneId: string
   key: string
@@ -712,6 +722,9 @@ export interface OverviewPane {
   // What a working Claude Code pane only waits for ("1 background agent"):
   // its turn is done, so the card shows no Stop
   background?: string
+  // A blocked pane's; absent from an older server, and when its dialog
+  // could not be read
+  waiting?: OverviewWaiting
 }
 
 // A session's tokens and estimated cost (USD, absent when no model of it
