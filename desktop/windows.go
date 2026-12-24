@@ -456,6 +456,7 @@ func (d *desktop) onWindowCreated(w application.Window) {
 	}
 	ww.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
 		d.giveToken(ww)
+		d.giveWebAddress(ww)
 		d.syncZoom(ww)
 	})
 	// macOS applies no Zoom option: the level is given as the page starts

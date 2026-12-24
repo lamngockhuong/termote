@@ -544,7 +544,13 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   link with a host, no user info and no control character; the app opens or copies that link as is, never
   with the password or a sign-in token, the clipboard written on the main thread. The addresses belong to
   the current backend: a target change and a failed check clear them, a status read for a replaced backend is
-  dropped, and Copy copies the address its label names (both read on the main thread).
+  dropped, and Copy copies the address its label names (both read on the main thread). The app also puts that
+  address, "" for none, on each window's own page with `ExecJS` (`webAddressScript`, origin checked as for the
+  token, the address as a string literal), when the page is ready and each time it changes, numbered so that a script
+  Wails runs late never puts an older address back. The page's Copy link
+  uses only its origin, and only when it is `http` or `https` (`pwa/src/hooks/use-desktop-web-address.ts`),
+  followed by the open machine's id and the link of what is on screen: never the password, a sign-in token, user
+  info or a query of the address. Without an address the item is hidden.
   A Termote older than 2.38.0 prints its help on
   stdout before refusing `desktop-link`: the link reads the first stdout line, and `Termote vX.Y.Z -` below
   2.38.0 makes the offline page name it as too old with its version (the process reads to its end and exits

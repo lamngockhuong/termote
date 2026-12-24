@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-24
 ---
 
 # Deep links
@@ -79,6 +79,12 @@ ids are described in [session-tabs](session-tabs.md); focus windows opened from 
   address gives a link to that very pane (`pwa/src/App.tsx#App`).
 - The address carries the pane only where the backend picks panes per device (Herdr, Zellij,
   herdr-core). On tmux the address bar names group and tab only (`pwa/src/App.tsx#currentLink`).
+- In the desktop app, whose page has no address another device can open, **Copy link** puts the same
+  link on the server's web address: the one the app's **Copy &lt;address&gt;** names (Tailscale's, else
+  Cloudflare's, else the first LAN address, else this computer's), with the machine open. The item is
+  hidden while there is none: the web port is off, or the server is not running or not healthy
+  (`pwa/src/App.tsx#copyLink`, `pwa/src/hooks/use-desktop-web-address.ts#useDesktopWebAddress`,
+  `desktop/internal/core/webtoggle.go#WebLinks`).
 
 ### `termote url`
 

@@ -1709,6 +1709,9 @@ Run on Windows (native and with a WSL target), Linux (with a tray and without) a
       workspaces`); a tab named `a & b_c` reads the same in the menu
 - [ ] Web access on: **Open in Browser** opens the local address, and **Copy …** names and copies the Tailscale,
       Cloudflare or LAN address, else the local one; both are greyed out with web access off or the server stopped
+- [ ] Web access on: the window's More menu has **Copy link**, which copies that address with the pane on screen
+      (`…/#/s/…`, `?machine=…` for a machine) and opens it on a phone; it goes away with web access off, and comes
+      back with it on, without reloading the page
 - [ ] Web access off, another program takes the port, then turn it on: the question names the old and the new
       port, and the notice after it the address
 
