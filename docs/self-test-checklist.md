@@ -187,6 +187,15 @@ Manual testing checklist for Termote features before release.
 - [ ] Saved config reused on restart (port, LAN, auth, mux, allowlist, Tailscale, workspace)
 - [ ] A new password is printed once, in a terminal only; through a pipe only the username and the commands to run
 
+### Command Gate
+
+- [ ] The Host sheet shows **Heavy commands**: two commands started with `termote gate -- sleep 60` (Windows:
+      `termote gate -- powershell -NoProfile -Command "Start-Sleep 60"`) run, a third waits for a slot; a view-only device
+      sees only how many. **Other machines** shows the same for each machine, and one that is offline holds up no other
+- [ ] `termote gate status --all-machines` lists this machine and every other one, with the reason where one gave no answer
+- [ ] `termote gate caches` lists the caches of your tools with sizes; `termote gate caches clean` asks for each one, and
+      Enter, Ctrl-C and Ctrl-D clean nothing
+
 ### Uninstall
 
 - [ ] `termote uninstall` stops the service, removes the registration, the `termote` command,
@@ -195,12 +204,6 @@ Manual testing checklist for Termote features before release.
       wrote (`~/.claude/skills/termote-orchestrator`), and leaves a folder of that name you made
 - [ ] With a worktree from `agents start --worktree`, `termote uninstall` (and `--purge`) keeps
       `~/.termote/worktrees` and prints its path
-- [ ] The Host sheet shows **Heavy commands**: two commands started with `termote gate -- sleep 60` run, a third waits
-      for a slot; a view-only device sees only how many. **Other machines** shows the same for each machine, and one
-      that is offline holds up no other
-- [ ] `termote gate status --all-machines` lists this machine and every other one, with the reason where one gave no answer
-- [ ] `termote gate caches` lists the caches of your tools with sizes; `termote gate caches clean` asks for each one, and
-      Enter, Ctrl-C and Ctrl-D clean nothing
 - [ ] With `termote gate watch --detach` running, `termote uninstall` ends it and removes the gate folder in the
       state directory
 - [ ] `termote uninstall --purge` also removes the config and the logs; the menu's Uninstall asks

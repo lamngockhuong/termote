@@ -1619,8 +1619,9 @@ is logged once until it works again. The PWA polls every 10 s while the page is 
 chip is on or its sheet open; `termote status` asks once.
 
 `GET /api/mux/gate` (`server/gate_routes.go`) is the load as `termote gate` judges it, its slots and its queue. The
-first request starts the gate's watcher, which measures disks, stalls and the busiest programs every 5 s until 15 s
-after the last one, for all clients together; a view-only client gets the numbers and counts in a type of its own.
+gate's watcher runs as long as the server and measures disks, stalls and the busiest programs every 5 s only while that
+is wanted: until 15 s after the last request, for all clients together, and until a minute after the last command of
+`termote gate` ran or waited. A view-only client gets the numbers and counts in a type of its own.
 The Host sheet asks it for this machine and, through `/api/machines/{id}/mux/gate`, for every other one, each 5 s
 after its last answer while the sheet is open. See [Command gate](features/command-gate.md).
 
