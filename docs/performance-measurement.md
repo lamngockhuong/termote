@@ -144,6 +144,9 @@ Per scenario, one row per kind of process over the idle window:
   - **Median (ms)**, **p95 (ms)**: from the page's request to the end of the answer, so it holds the browser's queue
     and, in the app, the way through `desktop-link`: compare S2 with S2, not with S4. Under 20 requests, p95 is the
     slowest one.
+  - The rows can add up to a little less than the responses fetched while idle. From the code, that older number also
+    holds what is not an API of the server (the app's own `/desktop/` routes, files) and the second before the window
+    in which the frames are counted. This was read from the code, not checked request by request.
 - **Server CPU**: from the profile after the idle window, in percent of one logical core, as the CPU columns are.
   - **Function, its own time**: the ten that ran the most themselves, of any package (Go's runtime and system calls
     are normal at the top of an idle server).
@@ -152,6 +155,8 @@ Per scenario, one row per kind of process over the idle window:
     them up.
   - Go samples 100 times a second: at 1 % of a core, 30 seconds hold about 30 samples, so a function at 0.1 % is
     three of them. Read the first rows; to compare small ones, profile longer (`--profile-seconds 120`).
+  - Compare it with an earlier profile only, not with the `server (WSL)` row: that one is the kernel's own count, over
+    the idle window. On an idle server the two were seen to differ, and why is not known.
 - A note says when the server restarted during the scenario (its PID changed): the numbers of that scenario
   then do not compare.
 
