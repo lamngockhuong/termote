@@ -433,6 +433,12 @@ func TestGateRunPause(t *testing.T) {
 		r.see(gateReading{})
 		gateUntil(t, "it goes on", func() bool { return r.child.did() == "pause resume" })
 		gateUntil(t, "it says so", func() bool { return strings.Contains(r.said.String(), "goes on") })
+		// Overloaded again at once: it is left alone for a while all the same.
+		r.see(gateReading{Memory: ptr(99.0)})
+		time.Sleep(200 * time.Millisecond)
+		if got := r.child.did(); got != "pause resume" {
+			t.Errorf("paused again at once: %q", got)
+		}
 		finish(t, r, done)
 	})
 	t.Run("for the longest pause", func(t *testing.T) {
@@ -493,7 +499,13 @@ func TestGateRunPause(t *testing.T) {
 		r.child.mu.Lock()
 		r.child.pauseErr = nil
 		r.child.mu.Unlock()
-		gateUntil(t, "it is paused after all", func() bool { return r.child.did() == "pause" })
+		gateUntil(t, "it is paused after all", func() bool {
+			e := r.h.gates().entries(time.Now())
+			return len(e) == 1 && e[0].State == gatePaused
+		})
+		if got := r.child.did(); got != "pause pause" {
+			t.Errorf("the command got %q", got)
+		}
 		finish(t, r, done)
 	})
 }
@@ -566,6 +578,68 @@ func TestGateBatchLine(t *testing.T) {
 	for _, bad := range []string{"a\nb", "a\rb", "a\x00b", strings.Repeat("x", maxBatchLine)} {
 		if _, err := batchLine("x.cmd", []string{bad}); err == nil {
 			t.Errorf("%.5q was passed", bad)
+		}
+	}
+}
+
+// Room found only once the longest wait is over comes too late, but for a
+// command that runs anyway: it takes the free slot.
+func TestGateRunLate(t *testing.T) {
+	r := newGateRunTest(t, newGateHome(t), map[string]string{"maxWait": "20ms"}).end(0)
+	r.sampler.between = 50 * time.Millisecond
+	_, err := r.run()
+	wantExit(t, err, gateExitNotRun, "the longest wait, 20ms, was over before it could start")
+	if len(r.specs) != 0 || !r.h.slotsFree() {
+		t.Error("it started, or holds a slot")
+	}
+
+	r = newGateRunTest(t, newGateHome(t), map[string]string{"maxWait": "20ms", "runAnyway": "true"}).end(3)
+	r.sampler.between = 50 * time.Millisecond
+	if code, err := r.run(); code != 3 || err != nil || len(r.specs[0].locks) != 2 || r.said.String() != "" {
+		t.Errorf("anyway = %d, %v, %q", code, err, r.said)
+	}
+}
+
+// A settings file that cannot be read keeps the limit read last, not the one
+// the gate started with.
+func TestGateRunLastSlots(t *testing.T) {
+	h := newGateHome(t)
+	c, _, _ := h.cli()
+	d, _ := c.makeGateDir()
+	holder := testTicket(t, d, "x")
+	defer holder.close()
+	mustTake(t, holder, 1, true)
+	r := newGateRunTest(t, h, nil)
+	r.ticket = testTicket(t, d, "y")
+	defer r.ticket.close()
+	for _, settings := range []string{`{"slots": 1}`, `{`, `{`} {
+		h.config(settings)
+		if ok, err := r.takeSlot(); ok || err != nil {
+			t.Fatalf("with %s it takes a slot: %v, %v", settings, ok, err)
+		}
+	}
+}
+
+// Without a record that says the command runs, a gate inside it would wait for
+// the slot of its own parent: the command is told this process instead.
+func TestGateRunUnsavedState(t *testing.T) {
+	was := gateRename
+	t.Cleanup(func() { gateRename = was })
+	for _, state := range []string{gateRunning, gateOver} {
+		gateRename = failSaving(state)
+		flags := map[string]string{}
+		if state == gateOver {
+			flags = map[string]string{"maxWait": "1ms", "runAnyway": "true"}
+		}
+		r := newGateRunTest(t, newGateHome(t), flags).end(0)
+		if state == gateOver {
+			r.see(gateReading{Memory: ptr(99.0)})
+		}
+		if code, err := r.run(); code != 0 || err != nil {
+			t.Fatalf("%s = %d, %v", state, code, err)
+		}
+		if got := gateVar(r.specs[0].vars, gateEnvEntry); got != gateDirectMark+strconv.Itoa(os.Getpid()) {
+			t.Errorf("%s: the command is told %q", state, got)
 		}
 	}
 }

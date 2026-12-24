@@ -134,6 +134,14 @@ func (g *gateRun) admit() (over bool, err error) {
 		}
 		return timedOut(g.slotReason())
 	}
+	// admitted lets the command start, unless the longest wait passed while the
+	// machine was measured or a slot was looked for.
+	admitted := func() (bool, error) {
+		if time.Now().After(deadline) && !g.set.cfg.RunAnyway {
+			return timedOut(fmt.Sprintf("the longest wait, %s, was over before it could start", formatGateValue(g.set.cfg.MaxWait)))
+		}
+		return false, nil
+	}
 	for try := 0; ; try++ {
 		if err := g.measure(); err != nil {
 			return false, err
@@ -178,14 +186,14 @@ func (g *gateRun) admit() (over bool, err error) {
 			}
 		}
 		if time.Since(g.readAt) <= g.fresh {
-			return false, nil
+			return admitted()
 		}
 		// The numbers are from before the wait: look again, holding the slot.
 		if err := g.measure(); err != nil {
 			return false, err
 		}
 		if len(g.blockers()) == 0 {
-			return false, nil
+			return admitted()
 		}
 	}
 }
@@ -270,7 +278,8 @@ func (g *gateRun) takeSlot() (bool, error) {
 	if g.ticket == nil {
 		return true, nil
 	}
-	ok, err := g.ticket.take(g.c.gateSlots(g.set.cfg.Slots))
+	g.set.cfg.Slots = g.c.gateSlots(g.set.cfg.Slots)
+	ok, err := g.ticket.take(g.set.cfg.Slots)
 	if err != nil && !errors.Is(err, errGateBusy) {
 		g.unlimited(err)
 		return true, nil
@@ -341,6 +350,11 @@ func (g *gateRun) command(over bool) (int, error) {
 	}
 	if !over {
 		g.record(gateRunning, "")
+	}
+	if g.ticket != nil && !g.ticket.saved() {
+		// A gate inside the command would not see it run, and wait for the
+		// slot of its own parent: it looks for this process instead.
+		g.marker = gateDirectMark + strconv.Itoa(os.Getpid())
 	}
 	spec := gateSpec{exe: gateSelf(g.c.exe), path: g.path, argv: g.argv, vars: withGateEntry(os.Environ(), g.marker), low: g.lowPriority()}
 	if g.ticket != nil {
@@ -438,11 +452,8 @@ func (g *gateRun) pauseLoop(ctx context.Context, child gateChild) {
 			select {
 			case <-ctx.Done():
 			case <-g.signals.woken:
-				notBefore = time.Now().Add(g.set.cfg.MaxPause)
 			case <-time.After(min(g.pauseCheck, max(time.Until(since.Add(g.set.cfg.MaxPause)), 0))):
-				if time.Since(since) >= g.set.cfg.MaxPause {
-					notBefore = time.Now().Add(g.set.cfg.MaxPause)
-				} else if len(stuck()) > 0 {
+				if time.Since(since) < g.set.cfg.MaxPause && len(stuck()) > 0 {
 					continue
 				}
 			}
@@ -451,7 +462,7 @@ func (g *gateRun) pauseLoop(ctx context.Context, child gateChild) {
 		child.resume()
 		closeGateLock(lock)
 		g.record(before, "")
-		held = 0
+		held, notBefore = 0, time.Now().Add(g.set.cfg.MaxPause)
 		if ctx.Err() == nil {
 			g.c.gatef("The command goes on after %s.", gateWait(since))
 		}

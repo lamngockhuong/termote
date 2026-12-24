@@ -126,6 +126,17 @@ func (t *gateTicket) update(change func(*gateEntry)) {
 	}
 }
 
+// saved tries once more to save a record whose last write failed, and reports
+// whether the one on disk is right.
+func (t *gateTicket) saved() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.unsaved {
+		t.unsaved = t.dir.writeEntry(t.entry) != nil
+	}
+	return !t.unsaved
+}
+
 // beat says this gate still runs.
 func (t *gateTicket) beat(now time.Time) {
 	t.mu.Lock()

@@ -2,8 +2,10 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -36,8 +38,21 @@ func helperGate() {
 	if d, err := time.ParseDuration(os.Getenv("GATE_TEST_SLOW")); err == nil {
 		gateRename = func(from, to string) error { time.Sleep(d); return renameEntry(from, to) }
 	}
+	if state := os.Getenv("GATE_TEST_UNSAVED"); state != "" {
+		gateRename = failSaving(state)
+	}
 	newGateSampler = func() gateSampler { return testSampler(os.Getenv(gateTestReading)) }
 	os.Exit(runCLI(args))
+}
+
+// failSaving is a disk that refuses the records in one state.
+func failSaving(state string) func(from, to string) error {
+	return func(from, to string) error {
+		if b, _ := os.ReadFile(from); bytes.Contains(b, []byte(`"state":"`+state+`"`)) {
+			return errors.New("refused")
+		}
+		return renameEntry(from, to)
+	}
 }
 
 func testSampler(file string) gateSampler {

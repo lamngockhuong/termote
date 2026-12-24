@@ -342,3 +342,18 @@ func TestGateProcessLeavesDaemon(t *testing.T) {
 		t.Error("a daemon left by a command that ended well was killed")
 	}
 }
+
+// The outer gate cannot save that its command runs: the gate inside it still
+// must not wait for the only slot, its parent's.
+func TestGateProcessNestedUnsaved(t *testing.T) {
+	t.Parallel()
+	h := newGateHome(t)
+	h.config(`{"slots": 1}`)
+	h.vars = append(h.vars, "GATE_TEST_UNSAVED="+gateRunning)
+	var errOut bytes.Buffer
+	cmd := h.command("gate", "--", h.exe, "gate", "--max-wait", "2s", "--", h.exe, "do", "exit", "6")
+	cmd.Stderr = &errOut
+	if code := gateExitCode(cmd.Run()); code != 6 {
+		t.Errorf("status = %d, %s", code, errOut.String())
+	}
+}
