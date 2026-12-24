@@ -761,6 +761,7 @@ export default {
     'Only a browser signed in to the Termote that opened this page saves or turns on a trigger',
   'jobs.prTriggers.failed': 'Could not reach the server',
   'jobs.prTriggers.authors': 'Authors: {logins}',
+  'jobs.prTriggers.reviewers': 'Reviewers: {logins}',
   'jobs.prTriggers.base': 'Into {base}',
   'jobs.prTriggers.switch': 'Add jobs for the pull requests of {title}',
   'jobs.prTriggers.editLabel': 'Edit {title}',
@@ -815,6 +816,8 @@ export default {
     'The draft was dismissed or expired. Save again to make the trigger from what is here.',
   'jobs.prTriggers.form.tooOld':
     'This Termote is older and cannot check the accounts shown. Update it, then reload this page.',
+  'jobs.prTriggers.form.reviewersTooOld':
+    'This Termote is older and does not know reviewers: it would add jobs for pull requests that ask nobody you named. Nothing was saved. Update it, then reload this page.',
   'jobs.prTriggers.form.proposalTitle': 'Draft trigger',
   'jobs.prTriggers.form.proposalHint':
     'An agent proposed this trigger for {repo}. Nothing runs until you save it.',
@@ -822,6 +825,9 @@ export default {
   'jobs.prTriggers.form.account': '@{login} is account {id}',
   'jobs.prTriggers.form.accountNone': '@{login}: no such GitHub account',
   'jobs.prTriggers.form.accountBot': 'bot',
+  'jobs.prTriggers.form.reviewerAccounts': 'Reviewers on GitHub',
+  'jobs.prTriggers.form.reviewersFirst':
+    'See which account each login is before saving a trigger with reviewers',
   'jobs.prTriggers.form.accountsReading': 'Reading the accounts from GitHub…',
   'jobs.prTriggers.form.accountsCheck': 'Check the accounts',
   'jobs.prTriggers.form.accountsFirst':
@@ -839,6 +845,10 @@ export default {
   'jobs.prTriggers.form.authorsLabel': 'Authors',
   'jobs.prTriggers.form.authorsHint':
     'GitHub logins, separated by commas or spaces. Each is kept by its account id: a login someone takes later is not matched.',
+  'jobs.prTriggers.form.reviewersLabel': 'Reviewers (optional)',
+  'jobs.prTriggers.form.reviewersHint':
+    'GitHub logins. When you name some, a pull request gets its first job only while at least one of them is asked to review it. Only people asked directly count, not teams. Later rounds do not check it again: GitHub drops a reviewer from the request once their review is in.',
+  'jobs.prTriggers.form.reviewersInvalid': 'Name at most 50 reviewers',
   'jobs.prTriggers.form.baseLabel': 'Base branch',
   'jobs.prTriggers.form.baseHint':
     'Only pull requests into this branch add a job. A job with a worktree starts it from this branch, fetched from GitHub.',
@@ -880,6 +890,8 @@ export default {
   'jobs.prTriggers.form.riskAuthors': 'Name only authors you trust',
   'jobs.prTriggers.form.approves':
     'Saving approves it: for each new pull request of these authors into this branch, Termote adds a job and starts its agent with this prompt and mode, while Automation is on.',
+  'jobs.prTriggers.form.approvesReviewers':
+    'Saving approves it: for each new pull request of these authors into this branch that asks one of these reviewers, Termote adds a job and starts its agent with this prompt and mode, while Automation is on.',
   'jobs.prTriggers.form.invalid': 'Not valid: {reason}',
   'jobs.prTriggers.form.noRepo':
     'A trigger reads the pull requests of a git repository: pick an open workspace',

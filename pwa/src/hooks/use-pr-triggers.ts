@@ -185,10 +185,16 @@ async function write<T>(run: () => Promise<T>): Promise<T> {
 
 // Whether t holds what input asks for
 function holds(t: PRTrigger, input: PRTriggerInput): boolean {
-  const key = (x: PRTriggerInput | PRTrigger, logins: string[]) =>
+  const names = (logins: string[]) => logins.map((l) => l.toLowerCase()).sort()
+  const key = (
+    x: PRTriggerInput | PRTrigger,
+    authors: string[],
+    reviewers: string[],
+  ) =>
     JSON.stringify([
       oneLine(x.title),
-      logins.map((l) => l.toLowerCase()).sort(),
+      names(authors),
+      names(reviewers),
       x.base,
       x.drafts,
       x.rereview,
@@ -205,11 +211,12 @@ function holds(t: PRTrigger, input: PRTriggerInput): boolean {
     key(
       t,
       t.authors.map((a) => a.login),
-    ) === key(input, input.authors) &&
+      t.reviewers.map((r) => r.login),
+    ) === key(input, input.authors, input.reviewers) &&
     onWorkspace(t, input.workspace) &&
     // The accounts shown, not only their logins: one may have changed hands
     (!input.accounts ||
-      t.authors.every((a) =>
+      [...t.authors, ...t.reviewers].every((a) =>
         input.accounts?.some(
           (s) =>
             s.id === a.id &&
@@ -279,6 +286,7 @@ export function prTriggerInput(
     title: t.title,
     workspace: '',
     authors: t.authors.map((a) => a.login),
+    reviewers: t.reviewers.map((r) => r.login),
     base: t.base,
     drafts: t.drafts,
     rereview: t.rereview,

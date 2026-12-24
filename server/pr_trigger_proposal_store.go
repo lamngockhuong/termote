@@ -27,7 +27,10 @@ const (
 	prProposalsFile   = "pr-trigger-proposals.json"
 	prProposalsLock   = "pr-trigger-proposals.lock"
 	prProposalsPrefix = "pr-trigger-proposals"
-	prProposalsFormat = 1
+	// prProposalsFormat is the format of a file holding a proposal with
+	// reviewers; one without is written as 1, which a Termote from before
+	// them still changes.
+	prProposalsFormat = 2
 	// maxPRProposals wait at once: past them a new one is refused, so an
 	// agent proposing over and over never pushes out one the user has not
 	// seen.
@@ -42,7 +45,7 @@ var errTooManyPRProposals = &codedError{"too_many_pr_proposals",
 	fmt.Sprintf("%d proposed triggers wait already: the user saves or dismisses some first, in the PWA", maxPRProposals), http.StatusConflict}
 
 // prTriggerProposal is one proposal. Input is as the agent gave it, checked:
-// its authors are logins, never read on GitHub here. Repo and RepoLabel come
+// its authors and reviewers are logins, never read on GitHub here. Repo and RepoLabel come
 // from the workspace it named, looked up by the server; Repo never reaches a
 // client.
 type prTriggerProposal struct {
@@ -70,7 +73,14 @@ type prProposalPane struct {
 type prProposalFile struct {
 	V         int                 `json:"v"`
 	Proposals []prTriggerProposal `json:"proposals"`
+	// Reviewed: in the file only, the proposals that name reviewers, apart
+	// from the rest: a Termote from before them would show one without its
+	// reviewers, for the user to save so. Read, they are among Proposals.
+	Reviewed []prTriggerProposal `json:"reviewed,omitempty"`
 }
+
+// namesReviewers: p is kept in the file's Reviewed.
+func namesReviewers(p prTriggerProposal) bool { return len(p.Input.Reviewers) > 0 }
 
 type prProposalStore struct {
 	dir     string
@@ -115,6 +125,10 @@ func (s *prProposalStore) read() (prProposalFile, error) {
 	}
 	if f.V < 1 {
 		return prProposalFile{}, fmt.Errorf("%s is corrupt: no format version", prProposalsFile)
+	}
+	if len(f.Reviewed) > 0 {
+		f.Proposals, f.Reviewed = append(f.Proposals, f.Reviewed...), nil
+		slices.SortStableFunc(f.Proposals, func(a, b prTriggerProposal) int { return a.Created.Compare(b.Created) })
 	}
 	return f, nil
 }
@@ -171,7 +185,13 @@ func (s *prProposalStore) change(op func(list []prTriggerProposal) ([]prTriggerP
 	if f.Proposals, err = op(s.waiting(f.Proposals)); err != nil {
 		return err
 	}
-	f.V = prProposalsFormat
+	f.V = 1
+	for _, p := range f.Proposals {
+		if namesReviewers(p) {
+			f.V, f.Reviewed = prProposalsFormat, append(f.Reviewed, p)
+		}
+	}
+	f.Proposals = slices.DeleteFunc(f.Proposals, namesReviewers)
 	data, err := json.Marshal(f)
 	if err != nil {
 		return err
@@ -217,26 +237,29 @@ func (s *prProposalStore) remove(id string) error {
 }
 
 // samePRProposal is the one of list that would make the same trigger as p on
-// the same repository, by the same authors, if any.
+// the same repository, by the same authors and for the same reviewers, if any.
 func samePRProposal(list []prTriggerProposal, p prTriggerProposal) (prTriggerProposal, bool) {
 	pc, err := checkPRTriggerInput(p.Input)
 	if err != nil {
 		return prTriggerProposal{}, false
 	}
-	logins := func(c checkedPRTrigger) []string {
-		out := make([]string, len(c.logins))
-		for i, l := range c.logins {
-			out[i] = strings.ToLower(l)
+	same := func(a, b []string) bool {
+		lower := func(list []string) []string {
+			out := make([]string, len(list))
+			for i, l := range list {
+				out[i] = strings.ToLower(l)
+			}
+			slices.Sort(out)
+			return out
 		}
-		slices.Sort(out)
-		return out
+		return slices.Equal(lower(a), lower(b))
 	}
 	for _, o := range list {
 		if o.Repo != p.Repo {
 			continue
 		}
 		if oc, err := checkPRTriggerInput(o.Input); err == nil && samePRTrigger(prTriggerOf(oc, o.Repo), prTriggerOf(pc, p.Repo)) &&
-			slices.Equal(logins(oc), logins(pc)) {
+			same(oc.logins, pc.logins) && same(oc.reviewers, pc.reviewers) {
 			return o, true
 		}
 	}

@@ -4,6 +4,7 @@ import { useOpenMachine } from '../contexts/open-machine-context'
 import {
   fetchPRTriggerDefaultBase,
   type PRTrigger,
+  type PRTriggerAuthor,
   type PRTriggerInput,
   type PRTriggerProposal,
   type PRTriggerRun,
@@ -82,12 +83,13 @@ const reviewModeOf = (kind: StartAgentKind, mode: string | undefined) => {
 }
 
 // The server's own bounds (prQuietDefault, prQuietMost, prRoundsDefault,
-// prRoundsMost, maxPRAuthors)
+// prRoundsMost, maxPRAuthors, maxPRReviewers)
 const DEFAULT_QUIET = 10
 const MAX_QUIET = 24 * 60
 const DEFAULT_ROUNDS = 5
 const MAX_ROUNDS = 20
 const MAX_AUTHORS = 50
+const MAX_REVIEWERS = 50
 
 // A new trigger's prompt: the server fills in its variables for each job
 export const DEFAULT_PR_PROMPT =
@@ -124,16 +126,20 @@ function count(text: string, most: number): number | undefined {
   return Number.isInteger(n) && n >= 1 && n <= most ? n : undefined
 }
 
+const names = (list: readonly PRTriggerAuthor[]) =>
+  list.map((a) => `@${visibleUnsafe(a.login)}`).join(', ')
+
 // Adds a pull request trigger or changes one: its title, the workspace of
 // the repository whose pull requests it reads, the authors it takes (GitHub
-// logins, kept by their numeric ids), the base branch they go into, drafts,
+// logins, kept by their numeric ids), the reviewers one of whom has to be
+// asked (none: whoever is), the base branch they go into, drafts,
 // further rounds when new commits come, and the job each one makes, as a
 // schedule's: the prompt with its variables, the agent, its mode, the
 // worktree and its setup. Saving approves it, so only a browser signed in to
 // the server the page came from saves, on a machine too; any other reads it. The agent never runs in bypass:
 // it reads other people's text. A proposal fills in the form; its logins are
 // an agent's, so it is saved only once the user was shown the account each
-// one names, and as those accounts.
+// one names, and as those accounts; so is any trigger that names reviewers.
 export function PRTriggerEditSheet({
   trigger: opened,
   proposal,
@@ -161,6 +167,11 @@ export function PRTriggerEditSheet({
   const [workspace, setWorkspace] = useState(from?.workspace ?? '')
   const [authors, setAuthors] = useState(
     (opened?.authors.map((a) => a.login) ?? proposal?.authors ?? []).join(', '),
+  )
+  const [reviewersText, setReviewersText] = useState(
+    (opened?.reviewers.map((r) => r.login) ?? proposal?.reviewers ?? []).join(
+      ', ',
+    ),
   )
   const [drafts, setDrafts] = useState(from?.drafts ?? false)
   const [rereview, setRereview] = useState(from?.rereview ?? true)
@@ -244,25 +255,42 @@ export function PRTriggerEditSheet({
   const [held, setHeld] = useState(!!looks)
   if (looks && !held) setHeld(true)
   const logins = parseLogins(authors)
+  const reviewers = parseLogins(reviewersText)
   const loginsOK = logins.length > 0 && logins.length <= MAX_AUTHORS
-  const look = { workspace: pickedWorkspace, trigger: trigger?.id, logins }
-  const known = usePRTriggerAccounts(look, opened?.authors)
+  const reviewersOK = reviewers.length <= MAX_REVIEWERS
+  const look = {
+    workspace: pickedWorkspace,
+    trigger: trigger?.id,
+    logins,
+    reviewers,
+  }
+  const known = usePRTriggerAccounts(look, opened ?? undefined)
+  // Reviewers are always held to the accounts shown: the server takes them
+  // no other way, and an older one is told apart as the accounts are read
+  const holds = held || reviewers.length > 0
   const canLook =
-    canSave && held && loginsOK && (!!pickedWorkspace || keepsRepo)
-  const found =
-    !!known.accounts?.length && known.accounts.every((a) => a.id > 0)
-  // An agent wrote these logins: the user sees whose they are first
-  const unseen = !!proposal && !found
+    canSave &&
+    holds &&
+    loginsOK &&
+    reviewersOK &&
+    (!!pickedWorkspace || keepsRepo)
+  const accounts = known.accounts
+  const all = accounts && [...accounts.authors, ...accounts.reviewers]
+  const found = !!accounts?.authors.length && !!all?.every((a) => a.id > 0)
+  // An agent wrote these logins, or some are reviewers: the user sees whose
+  // they are first
+  const unseen = (!!proposal || reviewers.length > 0) && !found
   const checkAccounts = () => {
     if (canLook && !known.accounts && !known.reading) known.check()
   }
   // A proposal's accounts are read as it opens, and again on another
-  // repository; the logins typed since, when the field is left
+  // repository, as those of a trigger with reviewers are; the logins typed
+  // since, when the field is left
   const checkRef = useRef(checkAccounts)
   checkRef.current = checkAccounts
   // biome-ignore lint/correctness/useExhaustiveDependencies: read again when the workspace changes, or an earlier try's trigger is what is changed
   useEffect(() => {
-    if (proposal) checkRef.current()
+    if (proposal || reviewers.length > 0) checkRef.current()
   }, [proposal, pickedWorkspace, trigger?.id])
 
   const lines = prompt.split('\n')
@@ -318,6 +346,7 @@ export function PRTriggerEditSheet({
       title: title.trim(),
       workspace: pickedWorkspace,
       authors: logins,
+      reviewers,
       base: base.trim(),
       drafts,
       rereview,
@@ -326,13 +355,9 @@ export function PRTriggerEditSheet({
       prompt,
       run: r,
       ...(trigger && { enabled: trigger.enabled }),
-      ...(held &&
+      ...(holds &&
         found && {
-          accounts: known.accounts?.map(({ login, id, host }) => ({
-            login,
-            id,
-            host,
-          })),
+          accounts: all?.map(({ login, id, host }) => ({ login, id, host })),
         }),
     }
     setSaving(true)
@@ -374,6 +399,30 @@ export function PRTriggerEditSheet({
       setSaving(false)
     }
   }
+
+  const accountList = (label: MessageKey, list: PRTriggerAuthor[]) => (
+    <ul
+      aria-label={t(label)}
+      className="m-0 flex max-h-32 list-none flex-col gap-0.5 overflow-y-auto p-0"
+    >
+      {list.map((a) => (
+        <li
+          key={a.login.toLowerCase()}
+          className={a.id > 0 ? undefined : 'text-danger'}
+        >
+          {a.id > 0
+            ? t('jobs.prTriggers.form.account', {
+                login: visibleUnsafe(a.login),
+                id: String(a.id),
+              })
+            : t('jobs.prTriggers.form.accountNone', {
+                login: visibleUnsafe(a.login),
+              })}
+          {a.bot && ` · ${t('jobs.prTriggers.form.accountBot')}`}
+        </li>
+      ))}
+    </ul>
+  )
 
   return (
     <Sheet
@@ -467,30 +516,43 @@ export function PRTriggerEditSheet({
         <p id={`${ids}-authors-hint`} className={HINT}>
           {t('jobs.prTriggers.form.authorsHint')}
         </p>
-        {canSave && held && (
+        <label htmlFor={`${ids}-reviewers`} className={LABEL}>
+          {t('jobs.prTriggers.form.reviewersLabel')}
+        </label>
+        <input
+          id={`${ids}-reviewers`}
+          type="text"
+          value={reviewersText}
+          autoComplete="off"
+          spellCheck={false}
+          aria-describedby={`${ids}-reviewers-hint`}
+          aria-invalid={!reviewersOK}
+          onChange={(e) => setReviewersText(e.target.value)}
+          onBlur={checkAccounts}
+          className={`${LINE} font-term`}
+        />
+        <p id={`${ids}-reviewers-hint`} className={HINT}>
+          {t('jobs.prTriggers.form.reviewersHint')}
+        </p>
+        {!reviewersOK && (
+          <p role="alert" className="m-0 text-[12px] text-danger">
+            {t('jobs.prTriggers.form.reviewersInvalid')}
+          </p>
+        )}
+        {canSave && holds && (
           <div className="flex flex-col gap-1 text-[12px] text-fg-muted">
-            {known.accounts && (
-              <ul
-                aria-label={t('jobs.prTriggers.form.accounts')}
-                className="m-0 flex max-h-32 list-none flex-col gap-0.5 overflow-y-auto p-0"
-              >
-                {known.accounts.map((a) => (
-                  <li
-                    key={a.login.toLowerCase()}
-                    className={a.id > 0 ? undefined : 'text-danger'}
-                  >
-                    {a.id > 0
-                      ? t('jobs.prTriggers.form.account', {
-                          login: visibleUnsafe(a.login),
-                          id: String(a.id),
-                        })
-                      : t('jobs.prTriggers.form.accountNone', {
-                          login: visibleUnsafe(a.login),
-                        })}
-                    {a.bot && ` · ${t('jobs.prTriggers.form.accountBot')}`}
-                  </li>
-                ))}
-              </ul>
+            {accounts &&
+              accountList('jobs.prTriggers.form.accounts', accounts.authors)}
+            {!!accounts?.reviewers.length && (
+              <>
+                <span aria-hidden="true">
+                  {t('jobs.prTriggers.form.reviewerAccounts')}
+                </span>
+                {accountList(
+                  'jobs.prTriggers.form.reviewerAccounts',
+                  accounts.reviewers,
+                )}
+              </>
             )}
             {known.reading && (
               <p role="status" className="m-0">
@@ -503,9 +565,15 @@ export function PRTriggerEditSheet({
               </p>
             )}
             {unseen && !known.reading && (
-              <p className="m-0">{t('jobs.prTriggers.form.accountsFirst')}</p>
+              <p className="m-0">
+                {t(
+                  proposal
+                    ? 'jobs.prTriggers.form.accountsFirst'
+                    : 'jobs.prTriggers.form.reviewersFirst',
+                )}
+              </p>
             )}
-            {!known.accounts && (
+            {!accounts && (
               <div className="flex">
                 <Button
                   size="sm"
@@ -721,7 +789,11 @@ export function PRTriggerEditSheet({
         </div>
         <p className={HINT}>
           {canSave
-            ? t('jobs.prTriggers.form.approves')
+            ? t(
+                reviewers.length > 0
+                  ? 'jobs.prTriggers.form.approvesReviewers'
+                  : 'jobs.prTriggers.form.approves',
+              )
             : readOnly
               ? t('jobs.prTriggers.readOnly')
               : t('jobs.prTriggers.userOnly')}
@@ -740,9 +812,9 @@ export function PRTriggerEditSheet({
             <p className="m-0 break-all font-term text-[11px] text-fg-muted">
               {visibleUnsafe(changed.title)}
               {' · '}
-              {changed.authors
-                .map((a) => `@${visibleUnsafe(a.login)}`)
-                .join(', ')}
+              {names(changed.authors)}
+              {changed.reviewers.length > 0 &&
+                ` · ${t('jobs.prTriggers.reviewers', { logins: names(changed.reviewers) })}`}
               {' · '}
               {t(
                 changed.enabled

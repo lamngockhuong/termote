@@ -52,6 +52,7 @@ const TRIGGER: PRTrigger = {
   repoLabel: 'api',
   workspace: '$1',
   authors: [{ id: 101, login: 'alice' }],
+  reviewers: [],
   base: 'main',
   drafts: true,
   rereview: false,
@@ -210,6 +211,7 @@ describe('pull request trigger writes', () => {
       title: 'Team reviews',
       workspace: '',
       authors: ['alice'],
+      reviewers: [],
       base: 'main',
       drafts: true,
       rereview: false,
@@ -318,6 +320,39 @@ describe('pull request trigger writes', () => {
         }),
       )
     await act(async () => expect(await save(at(1, 'gh'))).toEqual(there))
+  })
+
+  it('takes a save found there for its own only with the same reviewers', async () => {
+    withProposal()
+    await read()
+    const reviewers = [{ id: 201, login: 'carol', host: 'gh' }]
+    const there = {
+      ...TRIGGER,
+      id: 'p1',
+      updated: 'u9',
+      authors: [{ id: 1, login: 'alice', host: 'gh' }],
+      reviewers,
+    }
+    api.fetchPRTriggers.mockResolvedValue({ ...LIST, triggers: [there] })
+    api.createPRTrigger.mockRejectedValue(new Error('offline'))
+    const accounts = [...there.authors, ...reviewers]
+    const save = (patch: object) =>
+      savePRTrigger(
+        { ...prTriggerInput(there), accounts, ...patch },
+        { id: 'p1', again: false, proposal: true },
+      )
+    for (const other of [
+      { reviewers: [] },
+      { accounts: [accounts[0], { ...accounts[1], id: 999 }] },
+    ])
+      await act(() =>
+        expect(save(other)).rejects.toMatchObject({
+          code: 'pr_trigger_changed',
+        }),
+      )
+    await act(async () =>
+      expect(await save({ reviewers: ['Carol'] })).toEqual(there),
+    )
   })
 
   it('dismisses a proposal, and reads again when it is gone', async () => {

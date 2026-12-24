@@ -11,10 +11,11 @@ import (
 )
 
 // What the trigger's form asks GitHub for, before the user saves: the
-// account each author's login names now (GET pr-trigger-authors), and the
-// open pull requests that meet the form's conditions (GET
-// pr-trigger-matches), decided as the loop decides (prMatches). Both only
-// read: no job, no round, nothing kept but for a short while in memory.
+// account each author's and reviewer's login names now (GET
+// pr-trigger-authors), and the open pull requests that meet the form's
+// conditions (GET pr-trigger-matches), decided as the loop decides
+// (prMatches). Both only read: no job, no round, nothing kept but for a short
+// while in memory.
 // Only a browser that may save a trigger asks (userOnly), and prLooks bounds
 // what the asking costs of gh's budget.
 
@@ -33,7 +34,7 @@ const (
 )
 
 var errPRAuthorChanged = &codedError{"pr_author_changed",
-	"a login names another GitHub account than the one shown: look at the authors again", http.StatusConflict}
+	"a login names another GitHub account than the one shown: look at the accounts again", http.StatusConflict}
 
 // prLooks keeps what the form read, and how many calls it made. nil spends
 // nothing (a server without the triggers).
@@ -167,8 +168,8 @@ type prAccount struct {
 	Host  string `json:"host"`
 }
 
-// accountsAsShown is nil when every author is the account shown was for its
-// login: what the user saw is what is saved.
+// accountsAsShown is nil when every one of authors (or reviewers) is the
+// account shown was for its login: what the user saw is what is saved.
 func accountsAsShown(authors []prAuthor, shown []prAccount) error {
 	for _, au := range authors {
 		if !slices.ContainsFunc(shown, func(s prAccount) bool {
@@ -190,12 +191,12 @@ type prAuthorView struct {
 }
 
 // prLookAt is what both routes ask about: the checkout, its GitHub
-// repository, the logins, and the authors a trigger being changed holds,
-// which keep their ids when it is saved.
+// repository, the authors' logins and the reviewers', and those a trigger
+// being changed holds, which keep their ids when it is saved.
 type prLookAt struct {
-	gr     ghRepo
-	logins []string
-	known  []prAuthor
+	gr                ghRepo
+	logins, asked     []string
+	known, knownAsked []prAuthor
 }
 
 // lookAt reads r's workspace, or its trigger's repository when it names
@@ -229,45 +230,68 @@ func (a *agentAPI) readLookAt(ctx context.Context, r *http.Request) (prLookAt, e
 	if err != nil {
 		return at, err
 	}
+	asked, err := prReviewerLogins(q["reviewer"])
+	if err != nil {
+		return at, err
+	}
 	repo := a.workspaceMainRepo(q.Get("workspace"))
 	if t, ok := a.schedules.trigger(q.Get("trigger")); ok {
 		if q.Get("workspace") == "" {
 			repo = t.Repo
 		}
-		at.known = t.Authors
+		at.known, at.knownAsked = t.Authors, t.Reviewers
 	}
 	if repo == "" {
 		return at, errScheduleNoRepo
 	}
-	at.logins = logins
+	at.logins, at.asked = logins, asked
 	at.gr, err = a.ci.issueRepo(ctx, repo)
 	return at, err
 }
 
-// authorAccounts reads at's logins, in their order; one GitHub has no account for
-// is left with id 0.
-func (a *agentAPI) authorAccounts(ctx context.Context, at prLookAt) ([]prAuthor, error) {
-	out := make([]prAuthor, 0, len(at.logins))
-	for _, l := range at.logins {
-		if k, ok := knownAuthor(at.known, at.gr.Host, l); ok {
+// lookAccounts reads at's authors and reviewers.
+func (a *agentAPI) lookAccounts(ctx context.Context, at prLookAt) (authors, reviewers []prAuthor, err error) {
+	if authors, err = a.accountsOf(ctx, at.gr.Host, at.logins, at.known); err != nil {
+		return nil, nil, err
+	}
+	reviewers, err = a.accountsOf(ctx, at.gr.Host, at.asked, at.knownAsked)
+	return authors, reviewers, err
+}
+
+// accountsOf reads logins on host, in their order, keeping the ones known;
+// one GitHub has no account for is left with id 0.
+func (a *agentAPI) accountsOf(ctx context.Context, host string, logins []string, known []prAuthor) ([]prAuthor, error) {
+	out := make([]prAuthor, 0, len(logins))
+	for _, l := range logins {
+		if k, ok := knownAuthor(known, host, l); ok {
 			out = append(out, k)
 			continue
 		}
-		u, err := a.prLooks.user(ctx, a.ci.gh, at.gr.Host, l)
+		u, err := a.prLooks.user(ctx, a.ci.gh, host, l)
 		switch {
 		case errors.Is(err, errGhNotFound):
-			out = append(out, prAuthor{Login: l, Host: at.gr.Host})
+			out = append(out, prAuthor{Login: l, Host: host})
 		case err != nil:
 			return nil, err
 		default:
-			out = append(out, authorOf(u, at.gr.Host))
+			out = append(out, authorOf(u, host))
 		}
 	}
 	return out, nil
 }
 
-// handlePRAuthors: GET ?workspace=<id>|trigger=<id>&login=<login>... is the
-// account each login names now.
+func accountViews(list []prAuthor) []prAuthorView {
+	out := make([]prAuthorView, len(list))
+	for i, au := range list {
+		out[i] = prAuthorView{Login: au.Login, ID: au.ID, Bot: au.Bot, Host: au.Host}
+	}
+	return out
+}
+
+// handlePRAuthors: GET ?workspace=<id>|trigger=<id>&login=<login>...&reviewer=<login>...
+// is the account each login names now. The reviewers are always answered: a
+// Termote from before them leaves them out, which tells the form it would
+// not hold a trigger to them.
 func (a *agentAPI) handlePRAuthors(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), prAuthorResolveMost)
 	defer cancel()
@@ -275,17 +299,13 @@ func (a *agentAPI) handlePRAuthors(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	list, err := a.authorAccounts(ctx, at)
+	authors, reviewers, err := a.lookAccounts(ctx, at)
 	if err != nil {
 		writeJobError(w, err)
 		return
 	}
-	out := make([]prAuthorView, len(list))
-	for i, au := range list {
-		out[i] = prAuthorView{Login: au.Login, ID: au.ID, Bot: au.Bot, Host: au.Host}
-	}
 	w.Header().Set("Cache-Control", "no-store")
-	jsonOK(w, map[string]any{"authors": out})
+	jsonOK(w, map[string]any{"authors": accountViews(authors), "reviewers": accountViews(reviewers)})
 }
 
 // prMatchView is an open pull request the conditions take: never its title,
@@ -298,8 +318,9 @@ type prMatchView struct {
 	Created time.Time `json:"created"`
 }
 
-// handlePRMatches: GET ?workspace=|trigger=&login=...&base=&drafts=1 is the
-// open pull requests that meet those conditions now.
+// handlePRMatches: GET ?workspace=|trigger=&login=...&reviewer=...&base=&drafts=1
+// is the open pull requests that meet those conditions now, and the reviewers
+// they were held to, as handlePRAuthors answers them.
 func (a *agentAPI) handlePRMatches(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), prAuthorResolveMost)
 	defer cancel()
@@ -314,11 +335,11 @@ func (a *agentAPI) handlePRMatches(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var err error
-	if t.Authors, err = a.authorAccounts(ctx, at); err != nil {
+	if t.Authors, t.Reviewers, err = a.lookAccounts(ctx, at); err != nil {
 		writeJobError(w, err)
 		return
 	}
-	if slices.ContainsFunc(t.Authors, func(au prAuthor) bool { return au.ID == 0 }) {
+	if slices.ContainsFunc(t.accounts(true), func(au prAuthor) bool { return au.ID == 0 }) {
 		writeJobError(w, errPRAuthorUnknown)
 		return
 	}
@@ -335,7 +356,7 @@ func (a *agentAPI) handlePRMatches(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	// more: only the newest prListMax were read, as the loop reads them
-	jsonOK(w, map[string]any{"prs": out, "more": len(prs) >= prListMax})
+	jsonOK(w, map[string]any{"prs": out, "more": len(prs) >= prListMax, "reviewers": accountViews(t.Reviewers)})
 }
 
 // takesPR: pr's author, an id on host, is one t takes, and pr is no draft
@@ -348,5 +369,5 @@ func (t prTrigger) takesPR(host string, pr ghRepoPR) bool {
 // first round, but for when it was opened; its parameters then.
 func (t prTrigger) matches(host string, pr ghRepoPR) (runParams, bool) {
 	p := prRunParams(t, pr.Number, prTriggerPR{Event: prEventOpened, Round: 1, Head: pr.HeadSHA, Base: pr.Base, Author: pr.UserID, Login: pr.Login})
-	return p, t.takesPR(host, pr) && pr.Base == t.Base && prRunValuesOK(p)
+	return p, t.takesPR(host, pr) && t.asksReview(host, pr.ReviewerIDs) && pr.Base == t.Base && prRunValuesOK(p)
 }

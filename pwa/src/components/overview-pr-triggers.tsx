@@ -200,6 +200,12 @@ export function OverviewPRTriggers({
                   .map((a) => `@${visibleUnsafe(a.login)}`)
                   .join(', '),
               })}
+              {tr.reviewers.length > 0 &&
+                ` · ${t('jobs.prTriggers.reviewers', {
+                  logins: tr.reviewers
+                    .map((r) => `@${visibleUnsafe(r.login)}`)
+                    .join(', '),
+                })}`}
             </span>
             <span className="text-[12px] text-fg-muted">
               {t('jobs.prTriggers.base', { base: visibleUnsafe(tr.base) })}
@@ -341,6 +347,10 @@ export function OverviewPRTriggers({
           {t('jobs.prTriggers.authors', {
             logins: p.authors.map((a) => `@${visibleUnsafe(a)}`).join(', '),
           })}
+          {p.reviewers.length > 0 &&
+            ` · ${t('jobs.prTriggers.reviewers', {
+              logins: p.reviewers.map((r) => `@${visibleUnsafe(r)}`).join(', '),
+            })}`}
           {' · '}
           {t('jobs.prTriggers.base', { base: visibleUnsafe(p.base) })}
         </span>
@@ -377,6 +387,7 @@ export function OverviewPRTriggers({
             condition={{
               workspace: p.workspace,
               logins: p.authors,
+              reviewers: p.reviewers,
               base: p.base,
               drafts: p.drafts,
             }}

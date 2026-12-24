@@ -39,8 +39,9 @@ const (
 	// schedulesFormat is the highest v this Termote reads and writes; a
 	// file with a higher one is read only. A file without a pull request
 	// trigger nor the mark of the review kind's dropped is written as 1, so
-	// a Termote before them still changes it.
-	schedulesFormat = schedulesTriggersFormat
+	// a Termote before them still changes it; one without a trigger's
+	// reviewers as 2, the same way.
+	schedulesFormat = schedulesReviewersFormat
 	maxSchedules    = 50
 	// maxScheduleProposals agents' proposals wait, the oldest dropped.
 	maxScheduleProposals = 10
@@ -347,6 +348,9 @@ func (s *scheduleStore) change(op func(f *scheduleFile) error) error {
 	f.V = 1
 	if len(f.Triggers) > 0 || f.LegacyTriggersDropped {
 		f.V = schedulesTriggersFormat
+	}
+	if slices.ContainsFunc(f.Triggers, func(t prTrigger) bool { return len(t.Reviewers) > 0 }) {
+		f.V = schedulesReviewersFormat
 	}
 	data, err := json.Marshal(f)
 	if err != nil {

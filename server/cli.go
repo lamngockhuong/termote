@@ -773,7 +773,8 @@ Options of agents (a <pane> is its id or a name only one pane has):
                              it would do, with the start of each job's prompt
   trigger list [--json]      The pull request triggers, and the proposed ones the user has not saved
   trigger propose [--workspace <id|name>] <json | ->  Propose a trigger: a job for each new pull
-                             request of the authors named into its base. Checked here (its
+                             request of the authors named into its base, only those asked of
+                             one of its "reviewers" when it names some. Checked here (its
                              fields, the workspace, the base on GitHub); the user looks at it,
                              changes it and saves it in the PWA, and nothing runs until then. At
                              most 10 wait, 7 days each; the same one again keeps the first

@@ -645,6 +645,11 @@ Native server, a git repository open as a workspace, a browser signed in with th
       ends in `-pr<n>-r1-…`; one by another author, one into another base, and a draft add none
 - [ ] A new commit on it, left alone for the quiet minutes once the first round is over: a job for round 2;
       Termote itself posts nothing on the pull request
+- [ ] The same trigger with a **reviewer**: the form shows their account and saves only then; a pull request asking
+      nobody, or only a team they are in, adds no job, and adds one at the next read once they are asked directly;
+      after their review is in, a new commit still gets its round
+- [ ] A trigger with reviewers on a machine with an older Termote: the form, and `trigger propose --machine`, say to
+      update it, and nothing is saved there
 - [ ] `termote agents trigger propose <json>`: it waits under **Draft triggers** with the pane it came from; an unknown
       `{name}`, a base GitHub does not have or an eleventh one is refused; nothing runs
 - [ ] **Review** on a draft: the form is filled in, shows the GitHub account of each login, and saves only once it does;

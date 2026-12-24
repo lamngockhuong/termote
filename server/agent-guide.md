@@ -324,9 +324,10 @@ default sandbox cannot reach Termote) put the question in the final summary, so 
 (`schedule propose`): propose one only when the user asks for a recurring job; it runs only once the user
 saved it in the PWA, each run's job titled with its date and time and, when the schedule names a
 worktree branch, that branch suffixed with it. A pull request trigger makes a job `<title> · PR #<n>` from its template for each new pull request
-of the authors it names into its base branch, and `<title> · PR #<n> (round k)` when they push again; Termote
+of the authors it names into its base branch (with `"reviewers":["<login>"]`, only those asking one of them, directly and
+not through a team, to review), and `<title> · PR #<n> (round k)` when they push again; Termote
 starts it like any approved job, never yours to start, finish early or reuse for other work. Propose one
-(`trigger propose`) only when the user asks for it, with the logins and the base they named: it is refused at
+(`trigger propose`) only when the user asks for it, with the logins, the reviewers if any and the base they named: it is refused at
 once when a field, a variable of the prompt (`{pr}`, `{url}`, `{repo}`, `{base}`, …), the workspace or the base is wrong, and it does nothing until the
 user saved it in the PWA, where they see which GitHub account each login names. At most 10 proposals wait. A job a schedule or a trigger made is
 yours to set to `review` once you read its last turn, and to `job finish` after the user's yes, as one you

@@ -340,7 +340,7 @@ the trigger never starts an agent itself, and Termote posts nothing on the pull 
 ### Making one
 
 The trigger keeps a title, its repository (read from the workspace the user picked, as a
-schedule's), the authors, the base branch, whether drafts count (off), whether a new head makes
+schedule's), the authors, the reviewers if any, the base branch, whether drafts count (off), whether a new head makes
 another round (on), how long the head must stay quiet before that (10 minutes), how many rounds at
 most (5), and the template: the prompt and the run, as a schedule's (the agent's kind and mode, a
 worktree branch and whether it runs the workspace's setup) (`server/pr_trigger_store.go#prTrigger`,
@@ -363,6 +363,36 @@ form warns, whatever the mode, that the agent reads the pull request and its com
 outside the team can write; that it runs the author's code when what it runs checks out the pull
 request or runs a test or a build; that the setup may copy secrets; and to name only authors the
 user trusts.
+
+### Reviewers
+
+A trigger may name reviewers too, as GitHub logins kept by their numeric ids like the authors
+(`server/pr_trigger_store.go#prTrigger`). With none, who is asked to review does not matter. With some, a pull
+request makes its first round only while at least one of them is asked to review it; one asked after the pull
+request was opened counts at the next read. Only people asked directly count, never a team they are in, and the
+form says so. A read lists the 100 newest open pull requests, so in a repository with more of them an older one
+asked late is not seen. The ids come with the list the loop reads already (`requested_reviewers`,
+`server/pr_trigger_gh.go#ghRepoPRsJq`), so a read costs no more gh calls.
+
+GitHub takes a reviewer out of that list once their review is in. Termote therefore remembers everyone asked on a
+pull request it made a round for, at the first round and at each read since, and never asks again for the further
+rounds, which follow `rereview` and the maximum as without reviewers (`server/pr_trigger.go#decidePRRounds`).
+
+Changing the reviewers follows the rules of the authors: saving approves the trigger again, and pull requests
+opened since it was made can get a job. A pull request that never asked any of the reviewers now named gets no
+further round, and its job still to do is ended once its pull requests were read again; until that read the job
+waits unapproved (`server/pr_trigger_store.go#prTrigger.unreadReviewers`). A job ended that way never ran: once one of
+the reviewers is asked, the pull request gets a new one, with no new commit needed. Who was asked is remembered on a
+trigger without reviewers too, so one given its first reviewers goes on with the pull requests that asked them before,
+their review in or not; requests from before this version are known only while GitHub still lists them.
+
+The reviewers are saved only as the accounts the form showed, for a trigger the user writes too, and at a path of
+their own (`POST /api/mux/pr-triggers/{id}/reviewers`, `server/pr_trigger_routes.go#agentAPI.handlePRTriggerReviewers`).
+A Termote from before them does not have that path, so it refuses the trigger rather than keep it without its
+condition; the form then says to update it. An agent's proposal with reviewers goes to
+`POST /api/mux/pr-trigger-proposals/reviewers` for the same reason, and the CLI says which Termote to update
+(`server/cli_agents_trigger.go#cli.proposeTrigger`). A page from before reviewers keeps the ones a trigger has when
+it changes it, and cannot save a proposal that names some.
 
 ### Draft triggers: an agent proposes one
 
@@ -387,9 +417,9 @@ again and refuses when one is another by then (`pr_author_changed`,
 ### Checking the conditions
 
 **See matching pull requests**, on a draft and in the form of any trigger, reads the open pull requests once
-with gh and lists those the conditions take: the authors by account, the base, drafts or not
+with gh and lists those the conditions take: the authors by account, a reviewer asked now when the trigger names some, the base, drafts or not
 (`server/pr_trigger_match.go#agentAPI.handlePRMatches`, `pwa/src/components/pr-trigger-matches.tsx#PRTriggerMatches`).
-It only checks the conditions: it makes no job, and a new trigger takes only pull requests opened after it is saved. One already saved takes those opened since it was made, last turned on, or given another base or repository, so adding an author or taking drafts can add jobs for pull requests already open: the note under the list says so.
+It only checks the conditions: it makes no job, and a new trigger takes only pull requests opened after it is saved. One already saved takes those opened since it was made, last turned on, or given another base or repository, so adding an author, changing the reviewers or taking drafts can add jobs for pull requests already open: the note under the list says so.
 These reads and the accounts' take at most 200 gh calls an hour (`server/pr_trigger_match.go#prLooksPerHour`).
 
 ### Prompt variables
@@ -426,9 +456,9 @@ Every 30 seconds the loop reads, for each trigger whose turn came, the repositor
 requests through `gh api` (every 2 minutes, longer with many triggers, so their regular reads aim at
 half of gh's hourly budget, `server/pr_trigger.go#prPollInterval`; a save has only that trigger read
 once sooner, and gh's own budget still bounds every read). It keeps only numbers, commits, the base
-branch, the draft flag and the author's id and login (`server/pr_trigger_gh.go#ghRepoPRsJq`). A pull
-request opened after the trigger was saved by one of its authors into its base makes a job, the
-`opened` event; one into another base is left out, logged once
+branch, the draft flag, the author's id and login and the ids of the people asked to review (`server/pr_trigger_gh.go#ghRepoPRsJq`). A pull
+request opened after the trigger was saved by one of its authors into its base, and asked of one of its
+reviewers when it names some, makes a job, the `opened` event; one into another base is left out, logged once
 (`server/pr_trigger.go#decidePRRounds`). The round is marked made only once its job follows the pull
 request (`server/pr_trigger.go#agentAPI.makePRJobs`). Its head moved since its last round makes the
 `head` event, round k, once the head was quiet for the trigger's minutes, the round before is over

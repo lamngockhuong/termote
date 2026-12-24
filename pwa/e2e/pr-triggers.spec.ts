@@ -33,7 +33,14 @@ const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd,
 // What the server's --jq filters print (the stand-in applies none): an
 // account, and an open pull request into base
 const ALICE = { id: 101, login: 'alice', type: 'User' }
-const pull = (number: number, userId: number, login: string, created: string, base = 'main') => ({
+const CAROL = { id: 303, login: 'carol', type: 'User' }
+const pull = (
+  number: number,
+  userId: number,
+  login: string,
+  created: string,
+  { base = 'main', reviewers = [CAROL.id] } = {},
+) => ({
   number,
   draft: false,
   created_at: created,
@@ -43,6 +50,7 @@ const pull = (number: number, userId: number, login: string, created: string, ba
   user_id: userId,
   user_login: login,
   user_type: 'User',
+  reviewer_ids: reviewers,
 })
 
 test.describe('a pull request trigger', () => {
@@ -61,6 +69,7 @@ test.describe('a pull request trigger', () => {
     mkdirSync(ghDir, { recursive: true })
     // The authors are read when the trigger is saved; no pull request yet
     writeFileSync(path.join(ghDir, 'user-alice.json'), JSON.stringify(ALICE))
+    writeFileSync(path.join(ghDir, 'user-carol.json'), JSON.stringify(CAROL))
     // The stand-in gh answers as signed in for this spec only: the other
     // specs on this server see a gh without a login, as without the stand-in
     writeFileSync(path.join(ghDir, 'signed-in'), '')
@@ -99,10 +108,10 @@ test.describe('a pull request trigger', () => {
     }
     await api.dispose()
     if (repo) rmSync(repo, { recursive: true, force: true, maxRetries: 5 })
-    for (const f of ['signed-in', 'user-alice.json', 'pulls.json']) rmSync(path.join(ghDir, f), { force: true })
+    for (const f of ['signed-in', 'user-alice.json', 'user-carol.json', 'pulls.json']) rmSync(path.join(ghDir, f), { force: true })
   })
 
-  test("adds a job from its template for an allowlisted author's new pull request into its base, none for others", async ({
+  test("adds a job from its template for an allowlisted author's new pull request into its base that asks its reviewer, none for others", async ({
     browser,
     baseURL,
     request,
@@ -136,6 +145,13 @@ test.describe('a pull request trigger', () => {
       await form.getByLabel('Title').fill(TITLE)
       await form.getByRole('combobox', { name: 'Workspace' }).selectOption({ label: SESSION })
       await form.getByLabel('Authors').fill('@alice')
+      // Saved only once the form showed whose each login is
+      await form.getByLabel('Reviewers (optional)').fill('@carol')
+      await expect(form.getByRole('button', { name: 'Save and approve' })).toBeDisabled()
+      await form.getByLabel('Reviewers (optional)').blur()
+      await expect(form.getByRole('list', { name: 'Reviewers on GitHub' })).toContainText('@carol is account 303', {
+        timeout: 30_000,
+      })
       // The base: the default branch of the workspace's GitHub repository
       await expect(form.getByLabel('Base branch')).toHaveValue('main', { timeout: 30_000 })
       // A variable it does not have blocks the save
@@ -158,7 +174,7 @@ test.describe('a pull request trigger', () => {
       await expect(form).toHaveCount(0, { timeout: 60_000 })
 
       const row = section.getByRole('listitem').filter({ hasText: TITLE })
-      await expect(row).toContainText('Authors: @alice')
+      await expect(row).toContainText('Authors: @alice · Reviewers: @carol')
       await expect(row).toContainText('Into main')
       // Its first read finds no pull request; the repository is read from
       // the workspace's origin
@@ -166,14 +182,15 @@ test.describe('a pull request trigger', () => {
 
       // Opened after the trigger was saved: new to it. #7 by alice into
       // main, #8 by someone the trigger does not take, #9 by alice into
-      // another branch
+      // another branch, #6 by alice with no reviewer asked
       const created = new Date(Date.now() + 60_000).toISOString().replace(/\.\d+Z$/, 'Z')
       writeFileSync(
         path.join(ghDir, 'pulls.json'),
         JSON.stringify([
-          pull(9, ALICE.id, 'alice', created, 'dev'),
+          pull(9, ALICE.id, 'alice', created, { base: 'dev' }),
           pull(8, 202, 'mallory', created),
           pull(7, ALICE.id, 'alice', created),
+          pull(6, ALICE.id, 'alice', created, { reviewers: [] }),
         ]),
       )
       // Saving it again has the server read its pull requests at once
@@ -187,6 +204,7 @@ test.describe('a pull request trigger', () => {
       await expect(made.getByRole('button', { name: job })).toBeVisible({ timeout: 60_000 })
       await expect(made).not.toContainText('#8')
       await expect(made).not.toContainText('#9')
+      await expect(made).not.toContainText('#6')
 
       const card = plan.getByRole('article', { name: job })
       await expect(card).toBeVisible({ timeout: 30_000 })

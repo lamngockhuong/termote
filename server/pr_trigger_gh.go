@@ -22,9 +22,11 @@ const prListMax = 100
 // ghRepoPRsJq keeps what a trigger decides on: never a title, a body or the
 // head's branch, which are the author's text. The base branch is kept to be
 // compared with the trigger's and to fill {base} (checked, prRunValuesOK),
-// the author's login to fill {author} (checked the same).
+// the author's login to fill {author} (checked the same), and the numeric
+// ids of the people asked to review it (never the teams).
 const ghRepoPRsJq = `map({number, draft, created_at, head_sha: .head.sha, head_repo: (.head.repo.full_name // ""), ` +
-	`base: (.base.ref // ""), user_id: (.user.id // 0), user_login: (.user.login // ""), user_type: (.user.type // "")})`
+	`base: (.base.ref // ""), user_id: (.user.id // 0), user_login: (.user.login // ""), user_type: (.user.type // ""), ` +
+	`reviewer_ids: [(.requested_reviewers // [])[] | .id // 0]})`
 
 // ghUserJq keeps a user's id, login and type.
 const ghUserJq = `{id, login, type}`
@@ -40,6 +42,9 @@ type ghRepoPR struct {
 	UserID   int64     `json:"user_id"`
 	Login    string    `json:"user_login"`
 	UserType string    `json:"user_type"`
+	// ReviewerIDs: who is asked to review it now; GitHub takes one out once
+	// their review is in.
+	ReviewerIDs []int64 `json:"reviewer_ids"`
 }
 
 // ghUser is a GitHub account.

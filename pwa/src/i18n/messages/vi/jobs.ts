@@ -626,6 +626,7 @@ export default {
     'Chỉ trình duyệt đã đăng nhập vào Termote mở trang này mới lưu hoặc bật được trigger',
   'jobs.prTriggers.failed': 'Không kết nối được server',
   'jobs.prTriggers.authors': 'Tác giả: {logins}',
+  'jobs.prTriggers.reviewers': 'Người review: {logins}',
   'jobs.prTriggers.base': 'Vào {base}',
   'jobs.prTriggers.switch': 'Thêm việc cho các pull request của {title}',
   'jobs.prTriggers.editLabel': 'Sửa {title}',
@@ -679,6 +680,8 @@ export default {
     'Trigger nháp này đã bị bỏ qua hoặc hết hạn. Bấm lưu lần nữa để tạo trigger từ nội dung đang có ở đây.',
   'jobs.prTriggers.form.tooOld':
     'Bản Termote này cũ hơn nên không kiểm tra được các tài khoản đã hiện. Hãy cập nhật nó rồi tải lại trang.',
+  'jobs.prTriggers.form.reviewersTooOld':
+    'Bản Termote này cũ hơn nên không hiểu điều kiện người review: nó sẽ thêm việc cho cả những pull request không yêu cầu ai trong danh sách của bạn. Chưa có gì được lưu. Hãy cập nhật nó rồi tải lại trang.',
   'jobs.prTriggers.form.proposalTitle': 'Trigger nháp',
   'jobs.prTriggers.form.proposalHint':
     'Một agent đề xuất trigger này cho {repo}. Không có gì chạy cho tới khi bạn lưu.',
@@ -686,6 +689,9 @@ export default {
   'jobs.prTriggers.form.account': '@{login} là tài khoản {id}',
   'jobs.prTriggers.form.accountNone': '@{login}: không có tài khoản GitHub này',
   'jobs.prTriggers.form.accountBot': 'bot',
+  'jobs.prTriggers.form.reviewerAccounts': 'Người review trên GitHub',
+  'jobs.prTriggers.form.reviewersFirst':
+    'Trigger có người review thì cần xem mỗi login là tài khoản nào trước khi lưu',
   'jobs.prTriggers.form.accountsReading': 'Đang đọc các tài khoản từ GitHub…',
   'jobs.prTriggers.form.accountsCheck': 'Kiểm tra tài khoản',
   'jobs.prTriggers.form.accountsFirst':
@@ -703,6 +709,10 @@ export default {
   'jobs.prTriggers.form.authorsLabel': 'Tác giả',
   'jobs.prTriggers.form.authorsHint':
     'Các login GitHub, cách nhau bằng dấu phẩy hoặc khoảng trắng. Termote lưu mỗi login theo id tài khoản, nên login mà người khác lấy sau này sẽ không khớp.',
+  'jobs.prTriggers.form.reviewersLabel': 'Người review (không bắt buộc)',
+  'jobs.prTriggers.form.reviewersHint':
+    'Các login GitHub. Khi bạn điền, pull request chỉ có việc đầu tiên trong lúc nó đang yêu cầu ít nhất một người trong số này review. Chỉ tính người được yêu cầu trực tiếp, không tính team. Các lượt sau không xét lại điều kiện này, vì GitHub bỏ một người khỏi yêu cầu sau khi họ gửi review.',
+  'jobs.prTriggers.form.reviewersInvalid': 'Chỉ nhập tối đa 50 người review',
   'jobs.prTriggers.form.baseLabel': 'Nhánh gốc',
   'jobs.prTriggers.form.baseHint':
     'Chỉ pull request vào nhánh này mới thêm việc. Việc có worktree sẽ tạo worktree từ nhánh này, lấy về từ GitHub.',
@@ -743,6 +753,8 @@ export default {
   'jobs.prTriggers.form.riskAuthors': 'Chỉ ghi tên những tác giả bạn tin',
   'jobs.prTriggers.form.approves':
     'Lưu là duyệt: với mỗi pull request mới của các tác giả này vào nhánh này, Termote thêm một việc và khởi động agent với prompt và chế độ này, khi Tự động đang bật.',
+  'jobs.prTriggers.form.approvesReviewers':
+    'Lưu là duyệt: với mỗi pull request mới của các tác giả này vào nhánh này và có yêu cầu một trong những người review này, Termote thêm một việc và khởi động agent với prompt và chế độ này, khi Tự động đang bật.',
   'jobs.prTriggers.form.invalid': 'Không hợp lệ: {reason}',
   'jobs.prTriggers.form.noRepo':
     'Trigger đọc pull request của một repository git: hãy chọn một workspace đang mở',

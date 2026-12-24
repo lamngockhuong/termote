@@ -1,4 +1,4 @@
-import { RequestError } from '../hooks/use-mux-api'
+import { PRReviewersUnsupported, RequestError } from '../hooks/use-mux-api'
 import type { MessageKey } from '../i18n/messages/en'
 import type { Translate } from '../i18n/translate'
 import { serverErrorText } from './server-error'
@@ -19,6 +19,8 @@ export function prTriggerErrorText(
     return t('jobs.prTriggers.form.invalid', {
       reason: visibleUnsafe(err.message),
     })
+  if (err instanceof PRReviewersUnsupported)
+    return t('jobs.prTriggers.form.reviewersTooOld')
   // A Termote that would not hold the save to the accounts shown
   if (err.status === 405) return t('jobs.prTriggers.form.tooOld')
   return serverErrorText(err, t)

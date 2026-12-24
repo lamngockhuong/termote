@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,13 +12,14 @@ import (
 )
 
 // termote agents trigger list|propose: the pull request triggers that add a
-// job for each new pull request of the authors they name (pr_trigger.go). An
+// job for each new pull request of the authors they name, asked of one of the
+// reviewers they name, if any (pr_trigger.go). An
 // agent reads them and proposes one, here or on a machine (--machine); only
 // the user creates, changes or approves one, in the PWA.
 
 const triggerUsage = `usage: termote agents trigger list [--json]
        termote agents trigger propose [--workspace <id | name>] <json | ->
-         json: {"title", "authors": ["<login>"], "base", "prompt", "run": {"kind", "mode", "branch", "setup"}, "drafts", "rereview", "quietMinutes", "maxRounds"}`
+         json: {"title", "authors": ["<login>"], "reviewers": ["<login>"], "base", "prompt", "run": {"kind", "mode", "branch", "setup"}, "drafts", "rereview", "quietMinutes", "maxRounds"}`
 
 // agentsProposeTimeout: the server may ask GitHub whether the base exists.
 var agentsProposeTimeout = prProposeMost + 15*time.Second
@@ -81,7 +83,7 @@ func (c *cli) agentsTriggerList(args []string) error {
 		fmt.Fprintln(c.out, "No pull request triggers. Propose one with: termote agents trigger propose '<json>' (the user saves it in the PWA)")
 	} else {
 		tw := tabwriter.NewWriter(raw, 0, 2, 2, ' ', 0)
-		fmt.Fprintln(tw, "ID\tTITLE\tREPO\tBASE\tAUTHORS\tON\tLAST READ\tERROR")
+		fmt.Fprintln(tw, "ID\tTITLE\tREPO\tBASE\tAUTHORS\tREVIEWERS\tON\tLAST READ\tERROR")
 		for _, t := range ans.Triggers {
 			on, failed := "no", "-"
 			if t.Enabled {
@@ -90,12 +92,8 @@ func (c *cli) agentsTriggerList(args []string) error {
 			if t.Error != "" {
 				failed = t.Error
 			}
-			logins := make([]string, len(t.Authors))
-			for i, a := range t.Authors {
-				logins[i] = a.Login
-			}
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", plainText(t.ID), plainText(t.Title), plainText(t.RepoLabel), plainText(t.Base),
-				plainText(strings.Join(logins, ",")), on, scheduleTime(t.LastPoll), plainText(failed))
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", plainText(t.ID), plainText(t.Title), plainText(t.RepoLabel), plainText(t.Base),
+				plainText(accountLogins(t.Authors)), plainText(cmp.Or(accountLogins(t.Reviewers), "-")), on, scheduleTime(t.LastPoll), plainText(failed))
 		}
 		tw.Flush()
 	}
@@ -109,6 +107,34 @@ func (c *cli) agentsTriggerList(args []string) error {
 		}
 	}
 	return nil
+}
+
+func accountLogins(list []prAuthor) string {
+	logins := make([]string, len(list))
+	for i, a := range list {
+		logins[i] = a.Login
+	}
+	return strings.Join(logins, ",")
+}
+
+// proposeTrigger sends in to the server, one with reviewers to the path only
+// a server that knows them has: an older one refuses it rather than keep the
+// proposal without them.
+func (c *cli) proposeTrigger(port int, path string, in any) (agentsReply, error) {
+	if path == prProposalsRoute {
+		return c.scheduleCall(port, http.MethodPost, path, in, agentsProposeTimeout)
+	}
+	r, err := c.agentsCall(port, http.MethodPost, path, in, agentsProposeTimeout)
+	switch {
+	case err != nil:
+		return r, err
+	case r.status != http.StatusMethodNotAllowed && (r.status != http.StatusNotFound || r.failure().Code != ""):
+		return r, c.scheduleRefusal(r)
+	case c.machine.id != "":
+		return r, fmt.Errorf("machine %s runs an older Termote, which does not know a trigger's reviewers, so nothing was proposed; update it: termote machine update %s",
+			plainText(c.machine.label), c.machine.ref)
+	}
+	return r, errors.New("the running server is older and does not know a trigger's reviewers, so nothing was proposed; restart it: termote restart")
 }
 
 func (c *cli) agentsTriggerPropose(args []string) error {
@@ -141,7 +167,11 @@ func (c *cli) agentsTriggerPropose(args []string) error {
 		return err
 	}
 	in.Workspace, in.Pane = g.ID, c.selfPaneID(s)
-	r, err := c.scheduleCall(port, http.MethodPost, prProposalsRoute, in, agentsProposeTimeout)
+	path := prProposalsRoute
+	if len(in.Reviewers) > 0 {
+		path = prProposalsAskedRoute
+	}
+	r, err := c.proposeTrigger(port, path, in)
 	if errors.Is(err, errAgentsMaybeSent) || errors.Is(err, errAgentsAnswerLost) {
 		return fmt.Errorf("%w; see whether it is there before proposing it again: termote agents trigger list", err)
 	}
