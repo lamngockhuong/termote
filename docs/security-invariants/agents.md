@@ -2252,7 +2252,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       test to pass, and a file git ignores (`.git/info/exclude` too) may make a pass that its commit alone
       would not. A server killed outright ends the commands of its check: on Linux and
       macOS each runs under the gate's guard (`runGuardedCommand`), which holds the slot until they are gone, and the
-      next check in that worktree waits for that; on Windows the kill-on-close job ends them. Only where the guard could not start,
+      next check in that worktree waits for that (`checkSlot.runsIn`: worktrees compared by their real paths, a record that cannot be read waited for 10 s); on Windows the kill-on-close job ends them. Only where the guard could not start,
       or slots cannot be used, may they go on beside the next run. A command that moves a
       process into a session of its own (`setsid`) escapes the stop and the timeout.
     - Audits `job_check_started`, `job_check_done` (state, code, run, head, round), `job_check_nudged`,

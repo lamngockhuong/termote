@@ -1249,7 +1249,12 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
     nor give the guard orders. The server gives them to a check's guard through `ExtraFiles` only (`extraFiles`), never
     as inheritable copies in itself: another program it starts at that moment would keep them open
   - A check's slot count comes from the user's settings only, never from the project's file. Its record holds the fixed
-    name `job check` and the worktree; `TERMOTE_GATE_ENTRY` is added after `setupEnv` took every `TERMOTE_*` out
+    name `job check` and the worktree; `TERMOTE_GATE_ENTRY` is added after `setupEnv` took every `TERMOTE_*` out. When
+    the record cannot be saved as running, that variable names the server's process instead (`checkSlot.begun`)
+  - A check's command and what it leaves behind are ended by their process group, and only while the group's leader
+    is still the guard, by PID and start time, or no process has that PID (`checkGroup.kill`). When that cannot be told,
+    nothing is sent and the guard ends the command itself (`guardedChild.leave`). The command runs without a
+    guard only when the guard told that it never ran (`errGateGuard`), so never twice
   - `TERMOTE_GATE_ENTRY` only makes an inner gate skip the wait when it names a live record that runs a
     command, or a process above this one; anything else is ignored. The process is named only when no record
     could be made or saved
