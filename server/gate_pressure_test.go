@@ -90,12 +90,17 @@ func TestGateJudge(t *testing.T) {
 
 func TestGateFloors(t *testing.T) {
 	cfg := gateConfig{MinFree: 1000, HardFree: 200}
-	for _, x := range []struct{ total, own, warn, hard uint64 }{
-		{1 << 20, 0, 1000, 200},
-		{5000, 0, 500, 100},
-		{5000, 4000, 4000, 100},
+	for _, x := range []struct{ total, own, project, warn, hard uint64 }{
+		{1 << 20, 0, 0, 1000, 200},
+		{5000, 0, 0, 500, 100},
+		{5000, 4000, 0, 4000, 100},
+		// A project's floor raises the one in effect and never lowers it.
+		{1 << 20, 0, 10, 1000, 200},
+		{1 << 20, 0, 3000, 3000, 200},
+		{5000, 40, 10, 40, 100},
+		{5000, 40, 60, 60, 100},
 	} {
-		if warn, hard := gateFloors(gateVolume{Total: x.total, MinFree: x.own}, cfg); warn != x.warn || hard != x.hard {
+		if warn, hard := gateFloors(gateVolume{Total: x.total, MinFree: x.own, AtLeast: x.project}, cfg); warn != x.warn || hard != x.hard {
 			t.Errorf("%+v: %d, %d", x, warn, hard)
 		}
 	}
@@ -156,8 +161,8 @@ func TestGateSamplerReal(t *testing.T) {
 		t.Error("PSI outside Linux")
 	}
 	dir := t.TempDir()
-	vols := gateVolumes(dir, dir, "", []gateVolumeFloor{{Path: dir, MinFree: 5}, {Path: filepath.Join(dir, "gone"), MinFree: 9}})
-	if len(vols) == 0 || vols[0].Label != "workdir" || vols[0].Total == 0 || vols[0].MinFree != 5 || !vols[0].Counts {
+	vols := gateVolumes(context.Background(), dir, dir, "", []gateVolumeFloor{{Path: dir, MinFree: 5}, {Path: dir, MinFree: 7, Project: true}, {Path: filepath.Join(dir, "gone"), MinFree: 9}})
+	if len(vols) == 0 || vols[0].Label != "workdir" || vols[0].Total == 0 || vols[0].MinFree != 5 || vols[0].AtLeast != 7 || !vols[0].Counts {
 		t.Fatalf("volumes = %+v", vols)
 	}
 	for _, v := range vols[1:] {

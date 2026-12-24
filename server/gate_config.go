@@ -31,6 +31,8 @@ type gateSize uint64
 type gateVolumeFloor struct {
 	Path    string
 	MinFree gateSize
+	// Project: a project's file named it, so it only raises a floor.
+	Project bool
 }
 
 type gateConfig struct {
@@ -112,8 +114,10 @@ var gateSettings = []gateSetting{
 	gateBytes("hardFree", "2GB", "free space, refuse (at most a fiftieth of the disk)", func(c *gateConfig) *gateSize { return &c.HardFree }),
 	{name: "volumes", help: "free space to warn at for other folders: <path>=<size>,...",
 		parse: parseGateVolumes, format: formatGateValue,
-		tighter: func(a, b any) any { return append(slices.Clone(a.([]gateVolumeFloor)), b.([]gateVolumeFloor)...) },
-		set:     func(c *gateConfig, v any) { c.Volumes = v.([]gateVolumeFloor) }},
+		tighter: func(a, b any) any {
+			return mergeFloors(append(slices.Clone(a.([]gateVolumeFloor)), b.([]gateVolumeFloor)...))
+		},
+		set: func(c *gateConfig, v any) { c.Volumes = v.([]gateVolumeFloor) }},
 }
 
 // gateLevel is a threshold: lower is tighter. A project may not go under
@@ -255,7 +259,24 @@ func parseGateVolumes(s string) (any, error) {
 		}
 		out = append(out, gateVolumeFloor{Path: part[:i], MinFree: size})
 	}
-	return out, nil
+	return mergeFloors(out), nil
+}
+
+// mergeFloors keeps one floor for each folder, the strictest. It stays the
+// user's own when the user named the folder too.
+func mergeFloors(list []gateVolumeFloor) []gateVolumeFloor {
+	out, at := []gateVolumeFloor{}, map[string]int{}
+	for _, e := range list {
+		i, ok := at[e.Path]
+		if !ok {
+			at[e.Path] = len(out)
+			out = append(out, e)
+			continue
+		}
+		out[i].MinFree = max(out[i].MinFree, e.MinFree)
+		out[i].Project = out[i].Project && e.Project
+	}
+	return out
 }
 
 func formatGateValue(v any) string {
@@ -545,7 +566,7 @@ func projectVolumes(root string, v any) (any, error) {
 		if err != nil || !underDir(top, path) || !gateLocalFS(path) {
 			return nil, bad
 		}
-		out = append(out, gateVolumeFloor{Path: path, MinFree: e.MinFree})
+		out = append(out, gateVolumeFloor{Path: path, MinFree: e.MinFree, Project: true})
 	}
 	return out, nil
 }

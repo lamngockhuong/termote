@@ -28,7 +28,7 @@ type gateRun struct {
 	dir   string
 
 	sampler gateSampler
-	volumes func() []gateVolume
+	volumes func(context.Context) []gateVolume
 	start   func(gateSpec) (gateChild, error)
 	writer  func(context.Context) string
 
@@ -62,8 +62,10 @@ var (
 func (c *cli) newGateRun(set gateResolved, path string, argv []string, label, dir string) *gateRun {
 	return &gateRun{c: c, set: set, path: path, argv: argv, label: label, dir: dir,
 		sampler: newGateSampler(),
-		volumes: func() []gateVolume { return gateVolumes(dir, c.home, os.TempDir(), set.cfg.Volumes) },
-		start:   startGateChild, writer: gateTopWriter,
+		volumes: func(ctx context.Context) []gateVolume {
+			return gateVolumes(ctx, dir, c.home, os.TempDir(), set.cfg.Volumes)
+		},
+		start: startGateChild, writer: gateTopWriter,
 		loadWaits: []time.Duration{15 * time.Second, 30 * time.Second, time.Minute},
 		slotPoll:  gateSlotPoll, slotSay: time.Minute, fresh: 5 * time.Second,
 		pauseEvery: gatePauseEvery, pauseCheck: gatePauseCheck,
@@ -306,7 +308,7 @@ func (g *gateRun) measure() error {
 // checkSpace judges r with the volumes as they are now: under the hard floor
 // nothing starts, and waiting would not help; above it a full disk is said once.
 func (g *gateRun) checkSpace(r gateReading) error {
-	g.judged = judgeGate(r, g.volumes(), g.set.cfg)
+	g.judged = judgeGate(r, g.volumes(g.signals.ctx), g.set.cfg)
 	if full := g.judged.space(true); len(full) > 0 {
 		return &exitError{code: gateExitNotRun, msg: fmt.Sprintf("The command did not run: %s. Free some space first.", gateReasonText(full[0]))}
 	}
@@ -394,7 +396,7 @@ func (g *gateRun) pauseLoop(ctx context.Context, child gateChild) {
 		if err != nil {
 			return nil
 		}
-		return judgeGate(r, g.volumes(), g.set.cfg).blockers(true)
+		return judgeGate(r, g.volumes(ctx), g.set.cfg).blockers(true)
 	}
 	wait := func(d time.Duration) bool {
 		select {

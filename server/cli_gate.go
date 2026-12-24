@@ -306,6 +306,10 @@ func (c *cli) changeGateConfig(root string, asJSON bool, s gateSetting, value *s
 	} else {
 		file[s.name] = raw
 	}
+	// A larger one would be refused, whole, at every read.
+	if len(encodeGateFile(file)) > gateMaxFile {
+		return fmt.Errorf("%s: not changed, as it would be larger than 64 KB", where)
+	}
 	if err := write(file); err != nil {
 		return fmt.Errorf("%s: %w", where, err)
 	}

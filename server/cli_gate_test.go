@@ -217,3 +217,20 @@ func TestGateConfigHiddenNames(t *testing.T) {
 		t.Errorf("a folder that is not there = %v, %q", err, out.String())
 	}
 }
+
+// Settings too large to be read again are not written.
+func TestGateConfigTooLarge(t *testing.T) {
+	h := newGateHome(t)
+	h.config(`{"slots": 3}`)
+	c, _, _ := h.cli()
+	var many []string
+	for i := range 2000 {
+		many = append(many, filepath.Join(h.dir, strings.Repeat("x", 20), strconv.Itoa(i))+"=1GB")
+	}
+	if err := c.cmdGate([]string{"config", "set", "volumes", strings.Join(many, ",")}); err == nil || !strings.Contains(err.Error(), "larger than 64 KB") {
+		t.Errorf("set = %v", err)
+	}
+	if n := c.gateSlots(7); n != 3 {
+		t.Errorf("slots = %d, want the 3 saved before", n)
+	}
+}

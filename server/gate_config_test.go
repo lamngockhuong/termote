@@ -185,7 +185,7 @@ func TestGateVolumeSettings(t *testing.T) {
 	c, _, _ := h.cli()
 	r, _ := c.resolveGate(root, nil)
 	real, _ := filepath.EvalSymlinks(root)
-	want := []gateVolumeFloor{{h.dir, 3 << 30}, {filepath.Join(real, "out"), 2 << 30}}
+	want := []gateVolumeFloor{{Path: h.dir, MinFree: 3 << 30}, {Path: filepath.Join(real, "out"), MinFree: 2 << 30, Project: true}}
 	if !reflect.DeepEqual(r.cfg.Volumes, want) || !reflect.DeepEqual(r.tightened, []string{"volumes"}) {
 		t.Errorf("volumes = %+v, %q, %q", r.cfg.Volumes, r.tightened, r.warnings)
 	}
@@ -213,13 +213,13 @@ func TestGateVolumeSettings(t *testing.T) {
 		if err := os.Symlink(h.dir, filepath.Join(root, "away")); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := projectVolumes(root, []gateVolumeFloor{{"away", 1}}); err == nil {
+		if _, err := projectVolumes(root, []gateVolumeFloor{{Path: "away", MinFree: 1}}); err == nil {
 			t.Error("a link out of the project was taken")
 		}
 		if err := os.Symlink("out", filepath.Join(root, "in")); err != nil {
 			t.Fatal(err)
 		}
-		if v, err := projectVolumes(root, []gateVolumeFloor{{"in", 1}}); err != nil || !reflect.DeepEqual(v, []gateVolumeFloor{{filepath.Join(real, "out"), 1}}) {
+		if v, err := projectVolumes(root, []gateVolumeFloor{{Path: "in", MinFree: 1}}); err != nil || !reflect.DeepEqual(v, []gateVolumeFloor{{Path: filepath.Join(real, "out"), MinFree: 1, Project: true}}) {
 			t.Errorf("a link inside the project = %v, %v", v, err)
 		}
 	}
@@ -395,5 +395,34 @@ func TestGateProjectFolderLink(t *testing.T) {
 	writeRepoGate(t, linked, `{"cpuHold": 60}`)
 	if _, err := readProjectGate(linked); err == nil {
 		t.Error("a linked .git was followed")
+	}
+}
+
+// A folder the user and the project both name has one floor, the stricter, in
+// the settings shown too.
+func TestGateVolumeTwice(t *testing.T) {
+	h := newGateHome(t)
+	root, err := filepath.EvalSymlinks(gateRepo(t, `{"volumes": {".": "1GB"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, _, _ := h.cli()
+	for user, want := range map[string]string{"5GB": "5GB", "512MB": "1GB"} {
+		b, _ := json.Marshal(map[string]any{"volumes": map[string]string{root: user}})
+		h.config(string(b))
+		r, err := c.resolveGate(root, nil)
+		size, _ := parseGateSize(want)
+		if err != nil || !reflect.DeepEqual(r.cfg.Volumes, []gateVolumeFloor{{Path: root, MinFree: size}}) {
+			t.Errorf("%s over a project's 1GB = %+v, %v", user, r.cfg.Volumes, err)
+		}
+		if shown := string(rawGateValue(r.values["volumes"])); !strings.Contains(shown, `"`+want+`"`) {
+			t.Errorf("shown as %s, want %s", shown, want)
+		}
+		if tightened := len(r.tightened) == 1; tightened != (user != want) {
+			t.Errorf("%s: tightened = %q", user, r.tightened)
+		}
+	}
+	if v, err := parseGateVolumes("/a=5GB,/b=1GB,/a=2GB"); err != nil || formatGateValue(v) != "/a=5GB,/b=1GB" {
+		t.Errorf("named twice = %v, %v", v, err)
 	}
 }

@@ -99,7 +99,7 @@ func newGateRunTest(t *testing.T, h *gateHome, flags map[string]string) *gateRun
 		return s, x, e
 	}
 	r.sampler.psi = func() (*gatePSI, error) { r.mu.Lock(); defer r.mu.Unlock(); return r.load.PSI, nil }
-	r.volumes = func() []gateVolume { r.mu.Lock(); defer r.mu.Unlock(); return r.vols }
+	r.volumes = func(context.Context) []gateVolume { r.mu.Lock(); defer r.mu.Unlock(); return r.vols }
 	r.writer = func(context.Context) string { return "backup" }
 	r.start = func(s gateSpec) (gateChild, error) {
 		r.specs = append(r.specs, s)
