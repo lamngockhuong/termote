@@ -5,6 +5,9 @@ release compares with the last. It covers the desktop app on Windows (Wails v3 +
 normal Chrome window; Linux and macOS are not measured yet (issue
 [#1358](https://github.com/lamngockhuong/termote/issues/1358)).
 
+How often the PWA asks the server for each API is checked on every pull request instead:
+[Request budget](#request-budget).
+
 The kit lives in `scripts/perf/`, the results in [`docs/records/perf/`](records/perf/).
 
 | File                              | What it does                                                                                                                                                   |
@@ -13,6 +16,7 @@ The kit lives in `scripts/perf/`, the results in [`docs/records/perf/`](records/
 | `scripts/perf/sample.ps1`         | Windows side, run through `powershell.exe`: launches, minimizes and stops the copies measure.mjs owns, and samples their process tree                          |
 | `scripts/perf/demo-server.sh`     | The fixed demo server: [`video/capture/demo-env.sh`](../video/capture/demo-env.sh) on Herdr from a saved config, 6 Claude Code agents, an OpenCode one, 6 jobs |
 | `docs/records/perf/*.md`          | One record per run: `YYYY-MM-DD-<version>-windows.md`                                                                                                          |
+| `scripts/perf/api-name.mjs`       | The name an API's requests are counted under, shared with the request budget (its tests: `make test-perf`)                                                     |
 | `docs/records/perf/results.jsonl` | One line per run, every number of the record: what the next run compares with                                                                                  |
 
 ## Run it
@@ -179,3 +183,82 @@ window holds (and never fewer than 2): it stops with an error instead of writing
   after a failure (with `--real`, revoking its device), for 30 seconds at most, before the cleanup stops what
   the run started.
 - **Resource timing keeps 250 entries.** `measure.mjs` raises the buffer and clears it after summing each 30 s.
+
+## Request budget
+
+`pwa/e2e/request-budget.spec.ts` counts what the PWA asks the server while nothing happens, and fails when a screen
+asks for an API more often than its limit. It runs with the other E2E specs in CI, on Linux (no
+Windows, no `make perf`), and takes about 45 seconds.
+
+It opens Terminal, Chat, Changes and Overview at once, each in a browser context of its own, on a tab where the
+stand-in Claude Code (`tests/fixtures/fake-claude.sh`) works all along (Chat asks the most then), leaves them 6 seconds
+to settle, then counts 30 seconds of requests per API.
+
+### Run the budget
+
+Against a throwaway server of its own HOME, XDG dirs and tmux socket, as the other E2E specs
+([code standards](code-standards.md)):
+
+```sh
+cd pwa
+TERMOTE_NO_AUTH=true TERMOTE_PORT=<port> TMUX_SOCKET=<socket> TMUX_SESSION=<session> \
+  pnpm exec playwright test e2e/request-budget.spec.ts --workers=1
+```
+
+Name the file with its `e2e/` folder and `.spec.ts`: Playwright matches a filter anywhere in the whole path, so a
+checkout in a folder named like the filter runs every spec. Without `TMUX_SOCKET` only the tests of the check itself
+run.
+
+### Read its table
+
+Every run prints one table per screen, a passing one too; a failure prints what is over, then the same tables:
+
+```text
+Chat
+API                          in 30 s  limit  a minute  limit a minute
+panes/{id}/agent/prompt           56     37       112              74  OVER
+panes/{id}/agent/transcript       20     25        40              50
+```
+
+- An API's name has its ids folded to `{id}` and keeps only the parameters that make it another read: `only=`,
+  `pane=` and `all=` (`scripts/perf/api-name.mjs`). `overview`, `overview?pane=` and `overview?only=accounts` cost the
+  server very different work, so they are counted apart. A word that file does not know shows as `{id}` too, so that no
+  workspace or path is ever written down: add the words of a new route there.
+- `OVER`: more requests than the limit.
+- `OVER, not in the budget`: an API the screen's budget does not name, asked more than once. A new poll shows here.
+- `NEVER ASKED`: the screen did not ask for an API it is known to poll, so it was not measured (the view did not open,
+  or the poll is gone and its line has to go too).
+
+### Limits, and when to raise one
+
+They are all in `pwa/e2e/request-budget.ts`: per screen, each API with the period it is expected at. The limit is the
+expected count in 30 seconds plus a fifth, rounded up, plus one. The periods are written there as numbers on purpose,
+not read from the PWA's constants: a shorter period in the PWA has to fail the test, not move its limit.
+
+Change a period, or add an API, only in the change that means to ask more often, and say in its pull request why the
+user needs it and what one read costs the server. Lower it in the change that asks less often, or the budget no longer
+guards the gain. Never raise a limit to make a failing run pass before knowing which code asks: the count hardly
+depends on the machine, since nearly every poll waits for its answer before it sets the next timer, so a slow machine
+asks less, not more.
+
+### What it does not catch
+
+- **A small change.** Up to a fifth more, and one read, is within the limit: 1 s to 0.9 s passes. 5 s to 3 s is at the
+  edge: tried on every such poll, most failed by one read (10, limit 9), but `overview` and `jobs?all=1` on the
+  Overview passed with 9, the time of each answer adding to their period.
+- **A poll that rarely runs.** In 30 seconds it is asked too few times to tell: `jobs?all=1` from 15 s to 10 s (3,
+  limit 4) and `machines` from 30 s to 15 s (2, limit 3) pass.
+- **One of the two polls of `asks` on the Overview.** Its limit there is for both (the comment beside it says why), so
+  one of them asking more often can stay under it.
+- **What is not open in the test**: other screens and dialogs, an agent at rest, a machine added, a hidden page.
+- **What a request costs.** The budget counts requests; it says nothing about the server's CPU.
+
+### Traps of counting requests
+
+- **Many requests are not much CPU.** The cost is in what the server does for one: an API asked 12 times a minute that
+  reads every pane can cost more than one asked 60 times that reads one. Find what costs CPU with
+  `termote debug profile cpu`, not with this table.
+- **Compare only under the same conditions**: the same screens, agent state, number of agents and settings (the list's
+  refresh period moves `snapshot` and `overview`). Counts from your own server do not compare with the test's.
+- **Do not merge a fast API with a slow one** to bring the count down: the fast part then waits for the slow one, and
+  each read pays for both.

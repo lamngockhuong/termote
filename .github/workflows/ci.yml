@@ -1568,6 +1568,9 @@ jobs:
       - name: Run spec reference check tests
         run: ./tests/test-check-spec-refs.sh
 
+      - name: Run API name tests of the performance kit
+        run: node --test tests/test-perf-api-name.mjs
+
   # install.sh is POSIX sh; macOS has BSD tools and shasum. Cancelled with no
   # step run: no arm64 macOS runner took the job (see go-test).
   test-install-macos:

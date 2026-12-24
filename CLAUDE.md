@@ -391,6 +391,7 @@ make test-install     # Test install.sh (fake curl)
 make test-termote-plugins # Test the termote-plugins marketplace generator
 make test-entrypoints # Test Docker entrypoints
 make test-git-hooks   # Test the git hooks installer (prepare)
+make test-perf        # Test the API names the request budget counts under
 make test-desktop     # The desktop app's tests (not in make test: needs GTK 4 + WebKitGTK 6.0 on Linux,
                       # Xcode tools on macOS; TERMOTE_DESKTOP_TEST_BIN=<termote> adds a real-server test)
 make build-desktop    # The desktop app (desktop/termote-desktop); scripts/package-desktop.sh <os> <arch>
@@ -433,6 +434,10 @@ server (7681, without sign-in: no browser of it answers a review).
 on its own socket, `HOME` and XDG dirs, `headless = "80x24"` in that core's config, and the server
 with sign-in on. `server/mux_hc_real_test.go` runs with `TERMOTE_TEST_HC=1` and refuses a socket
 outside a temporary directory. Never point either at your own core.
+
+`pwa/e2e/request-budget.spec.ts` fails when a screen asks the server for an API more often than its limit in
+`pwa/e2e/request-budget.ts`: when one may be raised, and what it does not catch, is in
+[`docs/performance-measurement.md`](docs/performance-measurement.md#request-budget).
 
 On a real Android phone (keyboard input, `pwa/src/utils/android-input.ts`): a throwaway server reached
 through `adb reverse`, Chrome driven over DevTools, keys tapped on the phone's own keyboard and the

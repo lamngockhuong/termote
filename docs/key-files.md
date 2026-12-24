@@ -154,6 +154,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `desktop/internal/core/streams.go`                | Desktop: the terminal over Wails Streams                            |
 | `scripts/package-desktop.sh`                      | Desktop: build and package one platform as a release ships it       |
 | `.github/workflows/desktop.yml`                   | Desktop: packages for every platform (CI and release)               |
+| `pwa/e2e/request-budget.ts`                       | E2E: each screen's limit of requests per API                        |
+| `scripts/perf/api-name.mjs`                       | The name an API's requests are counted under, no id or path         |
 | `pwa/src/utils/terminal-probe.ts`                 | E2E only: a terminal's rows read from its buffer                    |
 | `pwa/src/components/chat-view.tsx`                | Chat view of a pane running Claude Code (lazy-loaded)               |
 | `pwa/src/components/chat-composer.tsx`            | Chat view message box                                               |

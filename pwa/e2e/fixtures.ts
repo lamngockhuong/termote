@@ -146,6 +146,22 @@ export async function seedSettings(target: Page | BrowserContext, defaults: Reco
   }, defaults)
 }
 
+// Keeps a page from asking GitHub for the newest release, as the
+// noReleaseCheck fixture does for each spec's own page: a spec that opens a
+// page in a browser context of its own calls it before the page loads.
+export async function skipReleaseCheck(page: Page) {
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem(
+        'termote-update-check',
+        JSON.stringify({ version: '1.0.0', url: '', checkedAt: Date.now() }),
+      )
+    } catch {
+      // No storage here (about:blank)
+    }
+  })
+}
+
 // An HTML preview's frame: the server's files/html route (of a machine too),
 // or the desktop app's frame route
 export function isHtmlPreviewFrame(url: string): boolean {
@@ -186,16 +202,7 @@ export const test = base.extend<{
   // (CI's rate limit, a test that counts the page's requests).
   noReleaseCheck: [
     async ({ page }, use) => {
-      await page.addInitScript(() => {
-        try {
-          localStorage.setItem(
-            'termote-update-check',
-            JSON.stringify({ version: '1.0.0', url: '', checkedAt: Date.now() }),
-          )
-        } catch {
-          // No storage here (about:blank)
-        }
-      })
+      await skipReleaseCheck(page)
       await use()
     },
     { auto: true },
