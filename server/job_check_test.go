@@ -665,6 +665,25 @@ func TestJobCheckPromptNotSent(t *testing.T) {
 	ct.want("review", checkStopped, checkPromptNotSent)
 }
 
+// A prompt refused for good leaves a checked job to the check round, which
+// records why it stopped.
+func TestJobCheckPromptRefused(t *testing.T) {
+	for code, want := range map[string]string{
+		errPromptTooLong.code: checkPromptNotSent, "input_has_draft": checkPromptNotSent, "agent_gone": checkAgentGone,
+	} {
+		t.Run(code, func(t *testing.T) {
+			ct := newCheckTest(t, nil)
+			ct.edit(func(j *job) {
+				j.Dispatch.PromptAt, j.Dispatch.Prompt, j.Dispatch.PromptTries = nil, true, dispatchPromptMost-1
+			})
+			ct.agent.promptDone(ct.id, false, code, "")
+			ct.want("active", "", "")
+			ct.round()
+			ct.want("review", checkStopped, want)
+		})
+	}
+}
+
 // A run going on is seen by every way to end the job, and stopped by it.
 func TestJobCheckEndedFromOutside(t *testing.T) {
 	ct := newCheckTest(t, func(ct *checkTest) worktreeSetupConfig {

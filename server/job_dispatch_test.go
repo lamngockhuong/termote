@@ -426,8 +426,12 @@ func TestPromptRefusedForGoodGoesToReview(t *testing.T) {
 	}{
 		{"not approved", "prompt_not_approved", "active", "review", 0},
 		{"last try", "input_has_draft", "active", "review", dispatchPromptMost - 1},
+		{"agent left", "agent_gone", "active", "review", 0},
+		{"last try, maybe submitted", promptUnsure, "active", "active", dispatchPromptMost - 1},
+		{"maybe submitted, at rest since", promptUnsure, "active", "review", dispatchPromptMost},
 		{"not the last try", "input_has_draft", "active", "active", dispatchPromptMost - 2},
 		{"not approved, ended since", "prompt_not_approved", "done", "done", 0},
+		{"agent left, ended since", "agent_gone", "failed", "failed", 0},
 		{"last try, ended since", "input_has_draft", "abandoned", "abandoned", dispatchPromptMost - 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -462,6 +466,32 @@ func TestPromptRefusedForGoodGoesToReview(t *testing.T) {
 				t.Errorf("its schedule busy: %v", busy)
 			}
 		})
+	}
+}
+
+// The last try's submit was not seen: while its agent works the job stays
+// under way, and once it is at rest nothing is typed again.
+func TestPromptMaybeSubmittedWaitsForRest(t *testing.T) {
+	jt := newJobsTest(t)
+	jt.agent.dispatch = newDispatcher(jt.dir)
+	ag, err := jt.agent.jobAgentFor("w1:pa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	j := approvedJob(t, jt.agent.jobs, "a", "")
+	jt.agent.jobs.update(j.ID, "", func(j *job) error {
+		j.Agent, j.State = &ag, "active"
+		j.Dispatch = &jobDispatch{Prompt: true, PromptTries: dispatchPromptMost, Error: promptUnsure}
+		return nil
+	})
+	for _, tc := range []struct{ status, state string }{{"working", "active"}, {"idle", "review"}} {
+		setPaneStatus(jt.f, tc.status)
+		jt.snapshot()
+		snap, _ := jt.agent.activity.lastSnapshot()
+		jt.agent.sendDispatchPrompts(context.Background(), snap)
+		if got := jt.stored(j.ID); got.State != tc.state || got.Dispatch.Prompt != (tc.state == "active") || len(jt.f.pasted) != 0 {
+			t.Errorf("agent %s: %s, typed %q, %+v", tc.status, got.State, jt.f.pasted, got.Dispatch)
+		}
 	}
 }
 

@@ -1425,6 +1425,10 @@ func (a *agentAPI) bindLeaseAgent(id string, l jobLease, ag jobAgent) bool {
 	return true
 }
 
+// promptUnsure is the code of a try whose text reached the input box, its
+// submit not confirmed.
+const promptUnsure = "delivered_not_submitted"
+
 // sendDispatchPrompts types the approved prompt into each job's agent the
 // dispatcher started, once it is at rest, its run still approved.
 func (a *agentAPI) sendDispatchPrompts(ctx context.Context, snap Snapshot) {
@@ -1455,6 +1459,10 @@ func (a *agentAPI) sendDispatchPrompt(ctx context.Context, snap Snapshot, j job)
 	}
 	s, err := a.session(p.pane.ID)
 	if err != nil || !j.Agent.matches(p, s) || !a.askerAtRest(p, s) {
+		return
+	}
+	if j.Dispatch.PromptTries >= dispatchPromptMost {
+		a.promptDone(j.ID, false, j.Dispatch.Error, "")
 		return
 	}
 	// The checks of an approval are the user's part's (runPrompt): the
@@ -1525,11 +1533,12 @@ func (a *agentAPI) promptDone(id string, sent bool, code, via string) {
 	// refused: the prompt is never sent. The job is no longer under way, which
 	// would hold up its schedule: the user is told, and its agent stays. One
 	// ended or moved to review since it was read keeps its state, and nobody
-	// is told.
+	// is told. A checked job is the check round's to end, which records why
+	// (checkJob).
 	refused := func(j *job, why string) {
 		j.Dispatch.Prompt, j.Dispatch.Error = false, code
 		a.jobs.addEvent(j, "run", "prompt not sent: "+why)
-		if j.State == "active" {
+		if j.State == "active" && !checkWatched(*j) {
 			j.State = "review"
 			a.jobs.addEvent(j, "state", "review")
 		}
@@ -1552,12 +1561,17 @@ func (a *agentAPI) promptDone(id string, sent bool, code, via string) {
 		case code == errPromptTooLong.code:
 			refused(j, "too long with Termote's preamble in front of it")
 		case code == "agent_gone":
-			d.Prompt, d.Error = false, code
-			a.jobs.addEvent(j, "run", "prompt not sent: its agent left before it")
+			refused(j, "its agent left before it")
 		default:
-			d.PromptTries++
-			d.Error = code
-			if d.PromptTries >= dispatchPromptMost {
+			// Settled: the last try was made before, its agent at rest since.
+			settled := d.PromptTries >= dispatchPromptMost
+			if !settled {
+				d.PromptTries++
+				d.Error = code
+			}
+			// The agent may have taken a prompt whose submit was not seen,
+			// and work on it: the job stays under way until it is at rest.
+			if settled || d.PromptTries >= dispatchPromptMost && code != promptUnsure {
 				refused(j, code)
 			}
 		}

@@ -2215,7 +2215,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     resumed binding) it is typed before the prompt with a blank line (`prefix`), except before a prompt
     that is a `/` command, which must come first (`skipped_slash`; the issue's sentence then goes after
     the prompt, `withIssueLine`). The text typed passes no new check of its own (fixed text), and is
-    refused, never cut, past `agentMaxText` (`prompt_too_long`, final: a job still `active` goes to review). Audit `job_prompt_sent` adds
+    refused, never cut, past `agentMaxText` (`prompt_too_long`, final). Audit `job_prompt_sent` adds
     `preamble_v` and `preamble` (how it went); its SHA-256 and length are of the text typed.
   - **The prompt** is typed once the agent is at rest (`askerAtRest`, under the pane's lock, the
     session read again), only while the job is `active`, the run still approved and the text passes the
@@ -2223,9 +2223,12 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     otherwise it is never sent (`prompt_not_approved`), nor when its agent is gone (`agent_gone`). A
     prompt typed whose record failed is kept in memory (`dispatcher.sent`) and recorded at the next round,
     never typed again. Audit `job_prompt_sent` (SHA-256 and length, never the text) or
-    `job_prompt_failed`; at most 5 tries. A prompt refused for good while its agent runs (not approved, too
-    long, the last try failed) moves a job still `active` to review, its agent left open
-    (`TestPromptRefusedForGoodGoesToReview`).
+    `job_prompt_failed`; at most 5 tries. A prompt refused for good (not approved, too long, its agent
+    gone, the last try failed) moves a job still `active` to review, its agent left open
+    (`TestPromptRefusedForGoodGoesToReview`). A last try whose submit was not seen (`delivered_not_submitted`)
+    may have been taken: the job stays `active` until its agent is at rest, and nothing is typed again
+    (`TestPromptMaybeSubmittedWaitsForRest`). A checked job is ended by the check round of the same pass, which
+    records why (`TestJobCheckPromptRefused`).
   - **Failure.** A failed step undoes what the lease made and counts a failure: its tab only through
     its pane, found in a fresh snapshot in the folder the lease recorded (`leasePane`: tmux numbers
     pane and session ids again from 0 once its server starts again) and closed by the tab's key (a tmux
