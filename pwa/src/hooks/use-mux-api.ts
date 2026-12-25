@@ -908,11 +908,7 @@ export async function fetchSubagents(paneId: string): Promise<Subagents> {
 
 // How the server was installed, which names the way to update it.
 export type InstallKind =
-  | 'release'
-  | 'homebrew'
-  | 'checkout'
-  | 'container'
-  | 'unknown'
+  'release' | 'homebrew' | 'checkout' | 'container' | 'unknown'
 
 export interface Health {
   apiVersion?: number
@@ -1008,11 +1004,7 @@ export function unsubscribePush(
 // The outside destination the server sends its alerts to too
 // (/api/mux/alerts/webhook): never its URL or token, only their host.
 export type AlertWebhookPreset =
-  | 'ntfy'
-  | 'slack'
-  | 'discord'
-  | 'telegram'
-  | 'json'
+  'ntfy' | 'slack' | 'discord' | 'telegram' | 'json'
 
 export interface AlertWebhookEvents {
   blocked: boolean
@@ -1386,12 +1378,7 @@ export interface WorktreeSetupView extends WorktreeSetupConfig {
 // or linked items were refused (each named in the log); failed: a command
 // exited with exit; interrupted: the server stopped during the run.
 export type SetupRunState =
-  | 'running'
-  | 'ok'
-  | 'failed'
-  | 'timeout'
-  | 'stopped'
-  | 'interrupted'
+  'running' | 'ok' | 'failed' | 'timeout' | 'stopped' | 'interrupted'
 
 // A run's state as a worktree or a job carries it: never its output
 export interface SetupRunRef {
@@ -2505,11 +2492,7 @@ export type StartAgentKind = 'claude' | 'codex' | 'opencode'
 // How a start goes: starting until the agent is ready for a message, asks
 // something first (blocked), ends (exited) or never gets ready (timeout).
 export type AgentStartState =
-  | 'starting'
-  | 'ready'
-  | 'blocked'
-  | 'exited'
-  | 'timeout'
+  'starting' | 'ready' | 'blocked' | 'exited' | 'timeout'
 
 // A start may wait for a shell and make several Herdr calls (about 22 s at
 // worst on the server): waited for longer than a read.
@@ -2895,11 +2878,7 @@ export interface FilesTree {
 // The encodings the server reads and saves a text file in. The PWA only
 // sees UTF-8: the server decodes on read and encodes back on save.
 export type FileEncoding =
-  | 'utf-8'
-  | 'utf-16le'
-  | 'utf-16be'
-  | 'shift_jis'
-  | 'euc-jp'
+  'utf-8' | 'utf-16le' | 'utf-16be' | 'shift_jis' | 'euc-jp'
 
 // A text file. hash: the sha256 of its bytes, sent back as a save's
 // baseHash; size: their count. encoding: what text was decoded from, sent
@@ -4363,12 +4342,7 @@ export type JobState = (typeof JOB_STATES)[number]
 // What the job's agent does now. gone: the pane no longer runs it;
 // unknown: it could not be read; absent for a job without an agent.
 export type JobLiveStatus =
-  | 'working'
-  | 'blocked'
-  | 'background'
-  | 'idle'
-  | 'gone'
-  | 'unknown'
+  'working' | 'blocked' | 'background' | 'idle' | 'gone' | 'unknown'
 
 export interface JobLive {
   status?: JobLiveStatus
@@ -4502,10 +4476,7 @@ export interface JobIssueItem {
 
 // The ci_* code of the last failed read
 export type JobCIError =
-  | 'ci_gh_missing'
-  | 'ci_gh_auth'
-  | 'ci_no_repo'
-  | 'ci_failed'
+  'ci_gh_missing' | 'ci_gh_auth' | 'ci_no_repo' | 'ci_failed'
 
 // What the server knows of a job's pull requests (full clients)
 export interface JobCI {

@@ -23,7 +23,7 @@ afterEach(() => {
   resetPaneKeys()
 })
 
-// Mock window.matchMedia (not available in jsdom)
+// No media query matches, whatever jsdom's own virtual screen would answer
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
   value: (query: string) => ({
@@ -44,3 +44,9 @@ Object.defineProperty(window, 'matchMedia', {
 Range.prototype.getClientRects ??= () =>
   Object.assign([], { item: () => null }) as unknown as DOMRectList
 Range.prototype.getBoundingClientRect ??= () => new DOMRect()
+
+// jsdom's own pointer capture knows only its simulated mouse and throws
+// NotFoundError for the pointer id of a fireEvent.pointerDown, which cuts the
+// handler of a drag short. In a browser the pointer of a pointerdown is active.
+Element.prototype.setPointerCapture = () => {}
+Element.prototype.releasePointerCapture = () => {}

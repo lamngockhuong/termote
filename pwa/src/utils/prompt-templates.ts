@@ -152,8 +152,7 @@ export function exportFile(
 }
 
 export type ParsedImport =
-  | { ok: true; templates: TemplateEntry[] }
-  | { ok: false; error: string }
+  { ok: true; templates: TemplateEntry[] } | { ok: false; error: string }
 
 // The templates of an export file, or what is wrong with it. What the
 // server would add or replace is asked of it (a dry run), never worked out

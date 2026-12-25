@@ -9,11 +9,7 @@ import { PeleError, type RenderOptions, render } from 'pele'
 
 // Why a diagram is shown as code instead (MermaidFailure in mermaid-render.ts)
 export type DrawFailure =
-  | 'too_large'
-  | 'unsupported'
-  | 'syntax'
-  | 'render_failed'
-  | 'load_failed'
+  'too_large' | 'unsupported' | 'syntax' | 'render_failed' | 'load_failed'
 
 export interface DrawRequest {
   id: number
@@ -24,8 +20,7 @@ export interface DrawRequest {
 }
 
 export type DrawReply =
-  | { id: number; svg: string }
-  | { id: number; error: DrawFailure }
+  { id: number; svg: string } | { id: number; error: DrawFailure }
 
 // Sent as drawing starts: the timeout counts from here, so a slow load of
 // the sandbox is not taken for a stuck diagram.

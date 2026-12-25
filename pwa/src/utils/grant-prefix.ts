@@ -87,12 +87,7 @@ export const PROGRAMS: Record<string, DelegateProgram> = {
 // options, and a tool run outside the grant's folder or led out of it
 // through a link
 export type PrefixProblem =
-  | 'empty'
-  | 'length'
-  | 'chars'
-  | 'program'
-  | 'command'
-  | 'path'
+  'empty' | 'length' | 'chars' | 'program' | 'command' | 'path'
 
 // What is wrong with prefix, or null when the server would take it. The
 // prefix is checked as typed: the server trims it, but a space typed inside

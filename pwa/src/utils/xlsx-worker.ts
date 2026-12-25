@@ -19,8 +19,7 @@ export interface SheetInfo {
 }
 
 export type XlsxRequest =
-  | { type: 'open'; buf: ArrayBuffer }
-  | { type: 'sheet'; name: string }
+  { type: 'open'; buf: ArrayBuffer } | { type: 'sheet'; name: string }
 
 export type XlsxReply =
   | { type: 'open'; sheets: SheetInfo[] }

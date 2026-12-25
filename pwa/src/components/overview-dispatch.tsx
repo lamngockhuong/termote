@@ -14,9 +14,7 @@ export interface DispatchTarget {
 }
 
 type Outcome =
-  | { kind: 'sent' }
-  | { kind: 'queued' }
-  | { kind: 'failed'; reason: string }
+  { kind: 'sent' } | { kind: 'queued' } | { kind: 'failed'; reason: string }
 
 interface Props {
   // The agents picked, in the overview's order

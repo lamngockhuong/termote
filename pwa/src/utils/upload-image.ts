@@ -40,8 +40,7 @@ export type UploadErrorReason =
   | 'failed'
 
 export type UploadResult =
-  | { ok: true; upload: Upload }
-  | { ok: false; reason: UploadErrorReason }
+  { ok: true; upload: Upload } | { ok: false; reason: UploadErrorReason }
 
 const SERVER_REASONS: readonly UploadErrorReason[] = [
   'too_large',

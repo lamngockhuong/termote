@@ -43,11 +43,7 @@ const REQUEST_MS = 15_000
 // (tooLong), the text could not be read or the server refused it before
 // typing (failed), or no answer said whether it was typed (unknown)
 export type SimpleRefusal =
-  | 'secret'
-  | 'multiline'
-  | 'tooLong'
-  | 'failed'
-  | 'unknown'
+  'secret' | 'multiline' | 'tooLong' | 'failed' | 'unknown'
 
 // Types command, then Enter, into the pane, and keeps it as a sent command
 // (recordSentCommand): after a read that found no password prompt at the
