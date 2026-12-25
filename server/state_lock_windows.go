@@ -33,9 +33,15 @@ func openStateLock(path string) (*os.File, error) {
 	return f, nil
 }
 
-func tryLockFile(f *os.File) (bool, error) {
+func tryLockFile(f *os.File) (bool, error) { return tryLockEx(f, windows.LOCKFILE_EXCLUSIVE_LOCK) }
+
+// trySharedLock is refused only while another process holds the exclusive
+// lock.
+func trySharedLock(f *os.File) (bool, error) { return tryLockEx(f, 0) }
+
+func tryLockEx(f *os.File, how uint32) (bool, error) {
 	var ol windows.Overlapped
-	err := windows.LockFileEx(windows.Handle(f.Fd()), windows.LOCKFILE_EXCLUSIVE_LOCK|windows.LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, &ol)
+	err := windows.LockFileEx(windows.Handle(f.Fd()), how|windows.LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, &ol)
 	if errors.Is(err, windows.ERROR_LOCK_VIOLATION) {
 		return false, nil
 	}

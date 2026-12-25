@@ -1,0 +1,208 @@
+---
+title: Xếp hàng lệnh nặng
+description: "Cho các lượt build và test nặng xếp hàng, để nhiều agent trên cùng một máy không làm chậm nhau: termote gate -- <lệnh>."
+head:
+  - tag: title
+    content: "Xếp hàng lệnh nặng của các agent lập trình | Termote"
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+Khi nhiều agent làm việc trên cùng một máy, agent nào cũng tự build và chạy test. Tất cả cùng chạy một lúc thì
+lượt nào cũng chậm đi, có khi máy không còn phản hồi. Đặt `termote gate --` trước lệnh nặng để lệnh chờ đến
+lượt:
+
+```bash
+termote gate -- go test ./...
+termote gate -- pnpm build
+```
+
+Mỗi lúc có hai lệnh như vậy được chạy, các lệnh sau xếp hàng. Lệnh cũng chờ khi máy đang quá tải vì chuyện khác.
+Đến lượt, lệnh chạy y như bạn tự gõ: cùng terminal, cùng đầu ra, cùng mã thoát. Server Termote không cần phải
+đang chạy.
+
+## Dặn các agent
+
+Chỉ những lệnh đi qua gate mới phải chờ. Agent do [Tự động](/vi/usage/orchestrator/) khởi động đã được dặn dùng gate
+(trừ việc của OpenCode có prompt bắt đầu bằng `/`),
+orchestrator có skill của Termote cũng vậy. Với các agent khác, hãy dán đoạn này vào `CLAUDE.md` hoặc `AGENTS.md`;
+Termote không bao giờ sửa hai file đó:
+
+```text
+Run builds, full test runs and installs as `termote gate -- <command>`, in the background or with a short --max-wait.
+Exit status 75 with `The command did not run` on stderr is no failure: try again later.
+```
+
+<Aside>
+  Công cụ chạy lệnh của agent thường dừng lệnh sau vài phút, tính cả thời gian chờ. Vì vậy nên chạy nền, hoặc đặt
+  `--max-wait` ngắn. Đừng chạy dev server qua gate: nó sẽ giữ suất cho tới khi bạn dừng nó.
+</Aside>
+
+Nếu agent của bạn hỏi trước khi chạy lệnh, quy tắc cho phép `pnpm test` không áp dụng cho
+`termote gate -- pnpm test`. Hãy thêm quy tắc cho cả dòng lệnh; quy tắc chỉ ghi `termote gate` sẽ cho phép mọi lệnh.
+
+## Khi nào lệnh phải chờ
+
+| Lý do                                   | Mặc định                                                    |
+| --------------------------------------- | ----------------------------------------------------------- |
+| Mọi suất đều có lệnh đang chạy          | 2 lệnh cùng lúc                                             |
+| CPU                                     | Bận 95%, trừ khi đang có lệnh khác của gate chạy            |
+| Bộ nhớ                                  | Đã dùng 92%                                                 |
+| Ổ đĩa                                   | Bận 90%, hoặc mỗi yêu cầu mất 100 ms                        |
+| Chương trình phải đứng chờ (Linux)      | 15% thời gian vì bộ nhớ, 60% vì ổ đĩa                       |
+
+Trong lúc chờ, gate báo lý do ra `stderr`, kèm thời gian đã chờ và những lệnh đang giữ suất. Gate chỉ nêu tên
+chương trình (`go build`), không bao giờ nêu tham số.
+
+Nếu máy bận nhưng chưa quá tải, lệnh vẫn được chạy với mức ưu tiên thấp. Khi ổ đĩa sắp đầy (còn dưới 10 GB, hoặc
+dưới một phần mười với ổ nhỏ) gate sẽ cảnh báo. Còn dưới 2 GB, hoặc dưới 2% dung lượng ổ nếu mức này nhỏ hơn,
+thì không lệnh nào được chạy.
+
+## Tùy chọn
+
+| Tùy chọn                        | Tác dụng                                                                      |
+| ------------------------------- | ----------------------------------------------------------------------------- |
+| `--max-wait 10m`                | Thời gian chờ tối đa. `0` là không chờ suất và không xét tải của máy          |
+| `--run-anyway`                  | Hết thời gian chờ thì vẫn chạy, dù vượt giới hạn                              |
+| `--low-priority[=auto\|on\|off]` | `auto` chỉ hạ mức ưu tiên khi máy bận                                         |
+| `--pause-on-hold`               | Tạm dừng lệnh đang chạy khi bộ nhớ hoặc ổ đĩa quá tải                         |
+| `--max-pause 5m`                | Thời gian tạm dừng tối đa                                                     |
+| `--min-free 10GB`               | Dung lượng trống mà dưới mức đó gate sẽ cảnh báo                              |
+| `--label nightly`               | Tên bạn tự đặt cho lệnh                                                       |
+
+Mọi thứ sau `--` đều thuộc về lệnh, kể cả khi lệnh có cờ `--label` riêng.
+
+Gate mất một giây để đo tải của máy, và một giây đó cũng tính vào thời gian chờ. Nếu đặt thời gian chờ tối đa chỉ
+khoảng một giây trở xuống, lệnh sẽ không bao giờ được chạy, kể cả khi máy rảnh, trừ khi bạn thêm `--run-anyway`.
+Muốn không chờ chút nào thì dùng `0`.
+
+## Mã thoát
+
+| Mã             | Ý nghĩa                                                          |
+| -------------- | ---------------------------------------------------------------- |
+| Mã của lệnh    | Lệnh đã chạy                                                     |
+| 75             | Lệnh chưa chạy: hết thời gian chờ, hoặc ổ đĩa đã đầy. Khi đó gate in `The command did not run` ra stderr; không có dòng này thì 75 là mã của chính lệnh |
+| 126, 127       | Không khởi động được lệnh, hoặc không tìm thấy lệnh              |
+| 130            | Bạn bấm Ctrl-C trong lúc chờ, hoặc khi lệnh bị treo lúc khởi động |
+
+Nếu gate bị buộc dừng khi lệnh còn chạy, mọi tiến trình do lệnh tạo ra cũng kết thúc theo, kể cả tiến trình chạy
+nền, và suất được trả lại. Riêng trên macOS, tiến trình nền có tiến trình cha đã kết thúc từ trước thì vẫn chạy
+tiếp. Còn khi chính lệnh kết thúc hoặc bị buộc dừng, những gì nó để lại chạy nền, chẳng hạn
+một server, vẫn chạy tiếp.
+
+## Xem máy đang thế nào
+
+```bash
+termote gate status            # máy bận tới đâu, các suất, lệnh nào đang chạy, lệnh nào đang chờ
+termote gate status --json     # cùng nội dung, dành cho script hoặc agent
+termote gate status --fresh    # đo lại ngay
+termote gate status --caches   # kèm dung lượng cache của các công cụ build
+termote gate status --machine pi     # xem một máy khác của bạn
+termote gate status --all-machines   # xem máy này và mọi máy khác
+```
+
+Lệnh này còn liệt kê năm chương trình đọc ghi nhiều nhất, kèm worktree và agent chạy chương trình đó. Trên
+Windows, con số này gồm cả dữ liệu truyền giữa các chương trình và qua mạng, không chỉ ổ đĩa.
+
+Số nào không đo được thì hiện là không biết, kèm lý do. Trong `--json`, giá trị đó là `null` chứ không phải 0, còn
+`missing` ghi lý do.
+
+### Xem từ điện thoại
+
+Mở bảng **Server**: bấm chip CPU và bộ nhớ trên thanh đầu trang; trên điện thoại, bấm nút đồng hồ đo rồi chọn dòng
+Server. Mục **Lệnh nặng** cho biết máy bận tới đâu, bao nhiêu suất đang dùng, lệnh nào đang chạy hay đang chờ, kèm
+worktree, agent và lý do phải chờ. Bảng liệt kê tối đa 50 lệnh và ghi số lệnh còn lại.
+Mục **Các máy khác** cho biết điều tương tự về từng [máy](/vi/usage/machines/) của bạn; bấm vào một máy để xem các lệnh ở đó. Khi bảng đang mở, số liệu được hỏi lại mỗi 5 giây.
+Mục nào không đọc được sẽ được nêu tên kèm lý do, không hiện thành 0.
+
+Thiết bị chỉ xem biết máy bận tới đâu, bao nhiêu lệnh đang chạy và đang chờ, nhưng không biết đó là lệnh nào. Bảng này
+không cho chạy hay dừng lệnh.
+
+`--machine` và `--all-machines` hỏi qua server Termote đang chạy và chỉ để xem. Muốn chạy lệnh qua gate của máy khác,
+hoặc đổi cài đặt gate ở đó, hãy dùng terminal trên chính máy đó.
+
+## Giải phóng dung lượng
+
+Ổ đĩa đầy thường là do cache. Hãy xem cache nào lớn rồi dọn những mục bạn chọn:
+
+```bash
+termote gate caches              # từng cache, dung lượng và lệnh dọn
+termote gate caches clean        # hỏi lần lượt từng mục
+termote gate caches clean npm uv # chỉ hỏi những mục này
+```
+
+Termote biết cache của Go, pnpm, npm, Yarn, pip, uv, Homebrew, Docker và Podman; riêng Cargo, Gradle, Playwright và
+Yarn từ bản 2 trở đi thì chỉ đo dung lượng. Termote không tự xóa gì: khi bạn đồng ý, Termote chạy lệnh dọn của chính
+công cụ đó. Câu hỏi hiện rõ lệnh sẽ chạy, thư mục và dung lượng.
+
+<Aside type="caution">
+  Lần build hoặc cài đặt sau sẽ phải tải hoặc build lại những gì đã dọn. `brew cleanup` còn gỡ các phiên bản cũ của gói
+  đã cài và xóa log cũ (khi Termote chạy thì gói không còn gói nào cần đến vẫn được giữ; khi bạn tự gõ thì có thể bị gỡ), và lệnh của Podman xóa mọi image không còn tên.
+</Aside>
+
+- Phải có terminal và câu trả lời của bạn thì Termote mới dọn. Agent chỉ nhận được các lệnh để đưa cho bạn, kể cả
+  khi nó tự mở terminal.
+- Termote không dọn khi có lệnh đang chạy qua gate; lệnh gọi trong lúc dọn sẽ phải chờ (lệnh có
+  `--run-anyway` chỉ chờ đến hết thời gian chờ tối đa). Termote không thấy lệnh build chạy ngoài gate, cũng không thấy
+  lệnh mà gate đã báo là không dùng được thư mục của mình, hay lệnh nằm trong hàng đợi của một thư mục trạng thái khác
+  (shell có `XDG_STATE_HOME` riêng). Hãy đợi những lệnh đó xong rồi mới dọn.
+- Nếu chính Termote bị tắt đột ngột trong lúc công cụ đang dọn, công cụ có thể vẫn chạy tiếp, còn các lệnh đang chờ thì bắt đầu
+  chạy. Hãy đợi công cụ dọn xong rồi mới build.
+- Nếu shell của bạn dời cache bằng một biến như `GOMODCACHE` hay `XDG_CACHE_HOME`, hoặc Docker đang trỏ tới máy khác, Termote không dọn mục
+  đó và nói rõ lý do. Nếu bạn tự chạy lệnh thì dọn được, Termote in lệnh đó ra.
+- Công cụ nằm trong một dự án, hoặc phải chạy nhờ chương trình của dự án (chẳng hạn `node` trong `PATH` là liên kết trỏ
+  vào một repository), thì Termote không chạy. Nếu công cụ có thể gọi một chương trình mà Termote không xác định được thứ
+  gì sẽ chạy chương trình đó, Termote cũng không chạy công cụ và nêu tên chương trình ấy trong lý do.
+
+## Theo dõi máy
+
+Các lệnh đang chờ dùng chung số đo của một tiến trình theo dõi. Khi có lệnh đi qua gate, server Termote tự làm
+phần này, bạn không phải bật gì. Nếu server không chạy, mỗi gate tự đo, hoặc bạn chạy riêng một tiến trình theo
+dõi:
+
+```bash
+termote gate watch --detach            # chạy nền
+termote gate watch --detach --notify   # kèm thông báo trên màn hình
+termote gate watch --caches            # khi ổ đĩa sắp đầy, liệt kê dung lượng cache
+termote gate watch --stop
+```
+
+Tiến trình này tự kết thúc sau 30 phút không có agent lẫn lệnh nào qua gate; `--idle-exit 0` giữ cho nó chạy mãi.
+Với `--notify`, bạn được báo khi máy quá tải hoặc ổ đĩa sắp đầy, nhiều nhất năm phút một lần, và khi tình trạng
+đó đã hết. Thêm `--caches` thì khi ổ đĩa sắp đầy, bạn còn biết các cache đang chiếm bao nhiêu; lệnh này không bao
+giờ dọn cache. Chạy nền thì `--caches` phải đi kèm `--notify`. `--stop` không bao giờ dừng server Termote.
+
+Khi phần lớn tải của ổ đĩa đến từ một worktree, lần chạy `termote gate` kế tiếp trong worktree đó sẽ nhắc một
+lần, để agent làm việc ở đó bớt chạy lệnh nặng.
+
+## Cài đặt
+
+```bash
+termote gate config                      # mọi cài đặt, giá trị và nơi đặt giá trị đó
+termote gate config set slots 3
+termote gate config set memoryHold 85
+termote gate config unset memoryHold
+termote gate config set memoryHold 80 --project
+```
+
+Cài đặt của bạn nằm trong `gate.json` ở thư mục cấu hình của Termote. Thêm `--project` thì cài đặt được ghi vào
+`.termote/gate.json` của repository, áp dụng cho mọi người cùng làm dự án. Dự án chỉ có thể đặt mức thận trọng hơn
+cài đặt của bạn, kể cả mức dung lượng trống, và không đặt được `slots` hay `runAnyway`. Trừ `slots`, cài đặt nào cũng có biến môi trường
+riêng, chẳng hạn `TERMOTE_GATE_MAX_WAIT=20m`, và phần lớn có tùy chọn trên dòng lệnh; tùy chọn được ưu tiên hơn.
+
+## Nên biết
+
+- Gate nằm trong một gate khác sẽ không chờ thêm lần nữa, nên script cũng dùng được gate.
+- Ctrl-C đến được lệnh. Muốn dừng lệnh từ một terminal khác, hãy gửi SIGTERM cho gate (`kill <pid>`): khi gate
+  đang chạy ở tiền cảnh của một terminal, `kill -INT` gửi cho gate không đến được lệnh.
+- [Lượt kiểm tra của một việc](/vi/usage/orchestrator/) do Tự động chạy cũng chiếm một suất, nên tổng số lệnh cùng
+  chạy không vượt mức bạn cho phép. Nó chỉ chờ suất trống, không xét tải của máy. Ngoại lệ duy nhất: khi không dùng
+  được thư mục trạng thái của Termote, lượt kiểm tra chạy mà không chiếm suất nào, và nhật ký của nó ghi rõ điều đó.
+- Trên Linux và macOS, tiến trình mà bạn không có quyền dừng, chẳng hạn tiến trình chạy bằng `sudo`, giữ suất cho đến khi tự kết thúc,
+  kể cả khi lượt kiểm tra đã tạo ra nó đã xong hoặc gate đã bị buộc dừng. Nhật ký của lượt kiểm tra ghi rõ điều đó.
+- WSL, Windows và container đếm lệnh riêng.
+- Trong sandbox không ghi được vào thư mục trạng thái của Termote, như sandbox mặc định của Codex, gate cảnh báo
+  một lần: không giới hạn được số lệnh cùng chạy, nhưng vẫn chờ khi máy quá tải.
+- Trên Windows, `npm`, `pnpm` và các file `.cmd` khác đều chạy được. Tham số có ký tự xuống dòng thì bị từ chối.
+- Trên Windows, `termote gate` không chạy chương trình chỉ tìm thấy trong thư mục hiện tại. Hãy thêm `.\` vào
+  trước tên.

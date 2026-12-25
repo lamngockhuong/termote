@@ -193,7 +193,7 @@ func TestScheduleInputChecks(t *testing.T) {
 		"title":      {"title", strings.Repeat("t", maxScheduleTitle+1), "schedule_invalid"},
 		"prompt":     {"prompt", "", "run_prompt"},
 		"shell":      {"prompt", "!rm -rf ~", "run_prompt"},
-		"long":       {"prompt", strings.Repeat("p", runPromptMax+1), "run_prompt"},
+		"long":       {"prompt", strings.Repeat("p", runPromptMax+1), "prompt_too_long"},
 		"no run":     {"run", nil, "schedule_invalid"},
 		"approval":   {"run", map[string]any{"kind": "claude", "approval": map[string]any{}}, "run_invalid"},
 		"review":     {"run", map[string]any{"kind": "claude", "postReview": "post"}, "run_invalid"},

@@ -566,6 +566,9 @@ func (a *agentAPI) changePRTrigger(w http.ResponseWriter, r *http.Request, id st
 	if in.Enabled == nil {
 		in.Enabled = &old.Enabled
 	}
+	if !*in.Enabled {
+		in.offPrompt = old.Prompt
+	}
 	if in.Reviewers == nil {
 		// A page from before reviewers never dropped them on purpose
 		for _, r := range old.Reviewers {

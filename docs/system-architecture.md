@@ -1632,6 +1632,19 @@ cgroup's usage less inactive file cache, marked `limit`. A reading the OS does n
 is logged once until it works again. The PWA polls every 10 s while the page is visible and the Host
 chip is on or its sheet open; `termote status` asks once.
 
+`GET /api/mux/gate` (`server/gate_routes.go`) is the load as `termote gate` judges it, its slots and its queue. The
+gate's watcher runs as long as the server and measures disks, stalls and the busiest programs every 5 s only while that
+is wanted: until 15 s after the last request, for all clients together, and until a minute after the last command of
+`termote gate` ran or waited. A view-only client gets the numbers and counts in a type of its own.
+The Host sheet asks it for this machine and, through `/api/machines/{id}/mux/gate`, for every other one, each 5 s
+after its last answer while the sheet is open.
+
+The gate itself is no part of the server: each `termote gate -- <cmd>` is a process of its own that takes a slot, a
+locked file in `<state dir>/gate`, and runs the command under a guard process (a Job Object on Windows) that ends
+the whole command and only then frees the slot when the gate is killed. The server is one more user of those files:
+it takes a slot for a job's check, and shares what it measures with the gates.
+See [Command gate](features/command-gate.md).
+
 ### Agent activity (`/api/mux/activity`)
 
 `server/agent_activity.go` records, for each pane with an agent, its status and when it began,

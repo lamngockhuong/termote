@@ -59,7 +59,7 @@ func TestRunSetupCommandsEnv(t *testing.T) {
 	t.Setenv("GIT_DIR", "/nope")
 	env := setupEnv(terminalEnv(), setupVars{Branch: "feature/checkout", Path: dir, RepoPath: "/src/repo"})
 	var log bytes.Buffer
-	state, exit := runSetupCommands(context.Background(), dir, env, []string{shellLines("env", "Get-ChildItem Env: | ForEach-Object { $_.Name + '=' + $_.Value }")}, &log)
+	state, exit := runSetupCommands(context.Background(), runSetupCommand, dir, env, []string{shellLines("env", "Get-ChildItem Env: | ForEach-Object { $_.Name + '=' + $_.Value }")}, &log)
 	if state != setupOK || exit != 0 {
 		t.Fatalf("state %s %d: %s", state, exit, log.String())
 	}
@@ -78,7 +78,7 @@ func TestRunSetupCommandsEnv(t *testing.T) {
 func TestRunSetupCommandsStopsAtFirstFailure(t *testing.T) {
 	dir := t.TempDir()
 	var log bytes.Buffer
-	state, exit := runSetupCommands(context.Background(), dir, terminalEnv(),
+	state, exit := runSetupCommands(context.Background(), runSetupCommand, dir, terminalEnv(),
 		[]string{shellLines("exit 3", "exit 3"), shellLines("touch x", "New-Item x")}, &log)
 	if state != setupFailed || exit != 3 {
 		t.Fatalf("state %s %d", state, exit)
@@ -90,11 +90,11 @@ func TestRunSetupCommandsStopsAtFirstFailure(t *testing.T) {
 		t.Errorf("log = %s", log.String())
 	}
 	// stdin is empty: a command reading it ends.
-	state, _ = runSetupCommands(context.Background(), dir, terminalEnv(), []string{shellLines("cat", "$input | Out-Null")}, &log)
+	state, _ = runSetupCommands(context.Background(), runSetupCommand, dir, terminalEnv(), []string{shellLines("cat", "$input | Out-Null")}, &log)
 	if state != setupOK {
 		t.Errorf("reading stdin: %s", state)
 	}
-	if st, _ := runSetupCommands(context.Background(), filepath.Join(dir, "gone"), terminalEnv(), []string{"echo"}, &log); st != setupFailed {
+	if st, _ := runSetupCommands(context.Background(), runSetupCommand, filepath.Join(dir, "gone"), terminalEnv(), []string{"echo"}, &log); st != setupFailed {
 		t.Errorf("a missing dir = %s", st)
 	}
 }
@@ -111,7 +111,7 @@ func TestRunSetupCommandsTimeoutKillsTheTree(t *testing.T) {
 	defer cancel()
 	var log bytes.Buffer
 	start := time.Now()
-	state, _ := runSetupCommands(ctx, dir, terminalEnv(), []string{cmd, "echo never"}, &log)
+	state, _ := runSetupCommands(ctx, runSetupCommand, dir, terminalEnv(), []string{cmd, "echo never"}, &log)
 	if state != setupTimedOut {
 		t.Fatalf("state %s: %s", state, log.String())
 	}
@@ -136,7 +136,7 @@ func TestRunSetupCommandsTimeoutKillsTheTree(t *testing.T) {
 	// Canceled is stopped.
 	sctx, scancel := context.WithCancel(context.Background())
 	scancel()
-	if st, _ := runSetupCommands(sctx, dir, terminalEnv(), []string{"echo"}, &log); st != setupStopped {
+	if st, _ := runSetupCommands(sctx, runSetupCommand, dir, terminalEnv(), []string{"echo"}, &log); st != setupStopped {
 		t.Errorf("canceled = %s", st)
 	}
 }

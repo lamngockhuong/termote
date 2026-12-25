@@ -13,6 +13,8 @@ const (
 	systemInterval = 5 * time.Second
 	// systemHistory points of CPU and memory: 15 minutes at 5 s.
 	systemHistory = 180
+	// systemStale is when the latest sample no longer tells about now.
+	systemStale = 3 * systemInterval
 )
 
 // sysPoint is one point of the CPU and memory history, null where the
@@ -49,6 +51,7 @@ type systemSampler struct {
 
 	mu     sync.Mutex
 	latest systemStats
+	errs   sysErrors
 	have   bool
 	ring   [systemHistory]sysPoint
 	head   int // next slot to write
@@ -125,10 +128,25 @@ func (s *systemSampler) tickLocked() {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.latest, s.have = st, true
+	s.latest, s.errs, s.have = st, errs, true
 	s.ring[s.head] = p
 	s.head = (s.head + 1) % systemHistory
 	s.n = min(s.n+1, systemHistory)
+}
+
+// last gives the latest sample as a collectFunc, reading nothing: what the
+// gate's watcher takes CPU and memory from. A sampler that hangs on a disk has
+// only old numbers, which are none.
+func (s *systemSampler) last(string, cpuTimes) (systemStats, cpuTimes, sysErrors) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.have {
+		return systemStats{}, cpuTimes{}, sysErrors{sysCPU: errGateFirst, sysMemory: errGateFirst}
+	}
+	if s.now().Sub(s.latest.SampledAt) > systemStale {
+		return systemStats{}, cpuTimes{}, sysErrors{sysCPU: errGateSlow, sysMemory: errGateSlow}
+	}
+	return s.latest, cpuTimes{}, s.errs
 }
 
 // report is the latest sample and the history in time order. Before the

@@ -340,7 +340,7 @@ export function JobDetail({
         />
       )}
       {job.run?.check && job.dispatch && (
-        <JobCheckSection key={`check-${job.id}`} job={job} />
+        <JobCheckSection key={`check-${job.id}`} job={job} now={now} />
       )}
       <JobChainSection
         key={`chain-${job.id}`}

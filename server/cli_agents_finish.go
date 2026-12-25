@@ -102,7 +102,14 @@ func (c *cli) agentsJobFinish(args []string) error {
 	case !c.mineJob(j, self):
 		return fmt.Errorf("job %s was not made or started from this pane; only a job you made or started is finished here", id)
 	case j.State != "review" && !jobFinished(j.State):
-		return fmt.Errorf("job %s is %s; after the user's yes: termote agents job set %s --state review", id, plainText(j.State), shellArg(id))
+		what := ""
+		switch {
+		case j.checkWaits():
+			what = ", which ends the wait of its check for a free slot"
+		case j.checking():
+			return fmt.Errorf("job %s is %s, and its check runs now: wait for it (termote agents wait --job %s), as moving the job to review stops it", id, plainText(j.State), shellArg(id))
+		}
+		return fmt.Errorf("job %s is %s; after the user's yes: termote agents job set %s --state review%s", id, plainText(j.State), shellArg(id), what)
 	case removeTree && j.Worktree == nil:
 		return fmt.Errorf("job %s has no worktree; finish it with --close alone", id)
 	case removeTree && !j.Worktree.Made:

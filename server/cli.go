@@ -296,6 +296,8 @@ func (c *cli) dispatch(cmd string, args []string) error {
 		return c.cmdAgents(args)
 	case "skills":
 		return c.cmdSkills(args)
+	case "gate":
+		return c.cmdGate(args)
 	case "debug":
 		return c.cmdDebug(args)
 	case "menu":
@@ -577,6 +579,25 @@ Commands:
                        and automation
   skills <cmd>         The orchestrator skill for Claude Code and Codex, embedded here:
                        install, uninstall [--agent claude|codex|all], status [--json]
+  gate [options] -- <cmd>  Run a heavy command (a build, a test run) once the machine has room:
+                       it waits for one of 2 slots and while the machine is overloaded, then
+                       runs it unchanged and ends with its status (75: it did not run)
+                       [--max-wait <10m>] [--run-anyway] [--low-priority[=auto|on|off]]
+                       [--pause-on-hold] [--max-pause <5m>] [--min-free <10GB>] [--label <name>]
+  gate status          How loaded the machine is, the slots, the commands that run and wait, and
+                       the programs that read and write most [--fresh] (measure now)
+                       [--caches] (and what build caches take) [--json];
+                       --machine <label|id>: of one of your machines, --all-machines: of this
+                       one and all of them (through the running server)
+  gate watch           Measure the machine for every gate; the server does it while one is used
+                       [--interval <5s>] [--detach] [--notify] (desktop notifications)
+                       [--caches] (when a disk is almost full, tell what build caches take)
+                       [--idle-exit <30m>] (0: never) [--stop]
+  gate caches          What the caches of build tools and package managers take, and the command
+                       that cleans each [--json]; caches clean [<name>...] asks for each one,
+                       in a terminal only, and has its own tool clean it
+  gate config <cmd>    Its settings: list, get <key>, set <key> <value>, unset <key>
+                       [--project] (this repository's .termote/gate.json) [--json]
   debug profile <kind> The running server's Go profile (cpu, heap, goroutine, allocs) into a file
                        for go tool pprof (native only): [--seconds <n>] (cpu, default 30) [--out <file>]
   version              Show version

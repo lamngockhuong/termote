@@ -2,6 +2,12 @@ import type { TabLayout } from '../types/session'
 import type { NotifyDoneMode } from '../utils/agent-notify'
 import { apiBase, currentMachine, LOCAL_API } from '../utils/api-base'
 import { clearBadge } from '../utils/app-badge'
+import {
+  GATE_MAX_BYTES,
+  type GateStatus,
+  parseGate,
+  readUpTo,
+} from '../utils/gate'
 
 // /api/mux/* version this bundle speaks; must match apiVersion in
 // server/mux.go. A server reporting another version gets a reload.
@@ -830,6 +836,23 @@ export async function fetchHostStats(): Promise<HostStats> {
   })
   if (!res.ok) throw await requestError(res)
   return res.json()
+}
+
+// How long one machine has to say how loaded it is
+export const GATE_TIMEOUT_MS = 5_000
+
+// The load and the queue of `termote gate` on the machine behind base
+// (GET /api/mux/gate). A view-only device gets the counts, no command.
+export async function fetchGate(base: string): Promise<GateStatus> {
+  const res = await fetch(`${base}/gate`, {
+    signal: AbortSignal.timeout(GATE_TIMEOUT_MS),
+  })
+  // An error too may be another machine's: of any length, and never this
+  // server's word that the device may only view
+  const body = await readUpTo(res, GATE_MAX_BYTES)
+  if (!res.ok)
+    throw await requestError(new Response(body, { status: res.status }), true)
+  return parseGate(JSON.parse(body))
 }
 
 // One subagent of a Claude session. status is running until the transcript
@@ -4633,9 +4656,11 @@ export interface Job {
 
 // The check of a job: its state (absent: it waits for the agent to be done),
 // the messages sent to the agent, the newest run (its log) and the commit it
-// ran on, and why it did not pass or stopped
+// ran on, and why it did not pass or stopped. waiting: since when a running
+// one waits for a slot of termote gate, none of its commands run yet
 export interface JobCheck {
   state?: 'running' | 'passed' | 'failed' | 'stopped'
+  waiting?: string
   rounds?: number
   runId?: string
   head?: string

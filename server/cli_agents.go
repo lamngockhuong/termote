@@ -165,12 +165,22 @@ func (c *cli) agentsDispatch(args []string) error {
 // agentsPort is the port of the native server to talk to, or why there is
 // none to reach over a local socket.
 func (c *cli) agentsPort() (int, error) {
-	saved, _ := c.loadConfig()
-	if saved != nil && saved.Container != nil && c.installedSupervisor() == nil {
+	port, ok := c.nativePort()
+	if !ok {
 		return 0, errors.New("termote agents is not supported in container mode (the container has no local socket); " +
 			"run Termote natively (termote start) to coordinate agents from the command line")
 	}
-	return c.savedPort(saved), nil
+	return port, nil
+}
+
+// nativePort is the port of the native server, false when Termote runs in a
+// container instead.
+func (c *cli) nativePort() (int, bool) {
+	saved, _ := c.loadConfig()
+	if saved != nil && saved.Container != nil && c.installedSupervisor() == nil {
+		return 0, false
+	}
+	return c.savedPort(saved), true
 }
 
 // agentsReply is the server's answer to one request.
@@ -205,6 +215,15 @@ func (c *cli) agentsCall(port int, method, path string, body any, timeout time.D
 
 // agentsCallOn is agentsCall on machine (this server when "").
 func (c *cli) agentsCallOn(port int, machine, method, path string, body any, timeout time.Duration) (agentsReply, error) {
+	r, err := c.agentsCallUpTo(agentsReadMax, port, machine, method, path, body, timeout)
+	if err == nil && len(r.body) > agentsReadMax {
+		return agentsReply{}, fmt.Errorf("the server's answer is larger than %d MB", agentsReadMax>>20)
+	}
+	return r, err
+}
+
+// agentsCallUpTo is agentsCallOn reading one byte past most, and no further.
+func (c *cli) agentsCallUpTo(most, port int, machine, method, path string, body any, timeout time.Duration) (agentsReply, error) {
 	path = machineAPIPath(machine, path)
 	var data []byte
 	// A json.RawMessage goes as written: json.Marshal would escape its <, >
@@ -225,12 +244,9 @@ func (c *cli) agentsCallOn(port int, machine, method, path string, body any, tim
 		return agentsReply{}, errAgentsMaybeSent
 	}
 	defer resp.Body.Close()
-	b, err := io.ReadAll(io.LimitReader(resp.Body, int64(agentsReadMax)+1))
+	b, err := io.ReadAll(io.LimitReader(resp.Body, int64(most)+1))
 	if err != nil {
 		return agentsReply{}, fmt.Errorf("%w: %v", errAgentsAnswerLost, err)
-	}
-	if len(b) > agentsReadMax {
-		return agentsReply{}, fmt.Errorf("the server's answer is larger than %d MB", agentsReadMax>>20)
 	}
 	return agentsReply{status: resp.StatusCode, body: b}, nil
 }

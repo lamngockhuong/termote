@@ -876,7 +876,8 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   for a full client on a backend with worktrees). Files copied from the main checkout into a
   worktree Termote makes, symlinks made there, setup commands run after the create, teardown
   commands run before Termote removes it, and check commands run in a job's worktree once its agent says
-  it is done (only for a job whose approved run asks for it, Checks in agents.md).
+  it is done (only for a job whose approved run asks for it, and once it has a slot, or without one where the
+  gate's state directory cannot be used, Checks in agents.md).
   - _No path from a client_: every route names a repository by `groupId` only, the run by its 16-hex
     `runId`; the key is the real path (`EvalSymlinks`, `worktreeSetupKey`, compared without case on
     Windows and macOS) of the entry `Linked == false` in `ListWorktrees(groupId)`, else the list's
@@ -1180,3 +1181,142 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   and always says so. Nothing restarts a backend server: only `hc update` restarts its core, which
   keeps its terminals (the task's run is followed across that restart: same shell pid, its exit
   read, `TestHcRealTaskRunSurvivesCoreRestart`). Errors are logged only; the answer carries codes.
+- **Command gate** (`termote gate`, `server/cli_gate.go`, `server/gate_*.go`): runs one command of the
+  user's, as the user, without a shell and without raising a right. It listens on nothing, asks the
+  server nothing (`gate status --machine` and `--all-machines` do, over the local socket) and sends nothing anywhere (the tools `gate caches` runs may, see the privacy page); the server reads and writes the same files, takes a slot for a job's check
+  (Checks in agents.md), and one route reads them: `GET /api/mux/gate`, below. No route starts, stops, pauses or changes anything. Slots, records and settings are an agreement between one
+  user's own processes, **not** a security boundary: any of them can remove the files.
+  - The command is what follows the first `--`, split off before any flag is read, and is passed as
+    argv. It never goes into a record, a log or a message: the label Termote makes holds the program's
+    base name and, only from a fixed list, its first word (`gateSubcommands`), so no password or path
+    does; a script run directly is named. What the user wrote with `--label` is kept in the record and never shown to
+    another command's caller: a gate that waits names the others by Termote's own label, or that line
+    could carry an instruction to the agent reading it, and says "a command" for a name that is not one
+    short word (`gateToldName`), with a second one only where Termote itself writes it (`gateToldLabel`). `gate status` shows it in a terminal only, never in `--json`, also another machine's; a full client's Host sheet shows it too, never a view-only one. Every name goes through `plainText`
+  - On Windows a program found only in the current directory is refused (`exec.ErrDot`), and `cmd.exe`
+    is taken from the system directory. A `.cmd` or `.bat` file runs through it with one line made by
+    `batchLine`: each argument in quotes, a quote doubled, every `%` followed by an empty expansion,
+    delayed expansion and AutoRun off; a line break, a line over 8191 characters and a network
+    directory are refused. No argument can end the quotes or name a variable (`TestGateProcessBatchFile`
+    tries on Windows)
+  - A project's `.termote/gate.json` is somebody else's input. It can only tighten the user's settings,
+    within limits (`gateLevel`: at most half the default threshold; `maxWait` at least a minute), and
+    never sets `slots` or `runAnyway`; its `maxWait` is ignored while `runAnyway` is on, where a shorter
+    wait only starts the command sooner. It is opened through `os.Root` under the nearest `.git`, never
+    through a link, at most 64 KB, and only when it, its folder, the repository and the `.git` belong
+    to the user (in a container also when the workspace mount does). `.termote` is
+    looked at before anything in it. A floor in its `volumes` only raises the one in effect
+    (`gateFloors`, `AtLeast`), and its `volumes` are first asked for through the `os.Root`: a link to
+    a network share is refused without being visited, and one that does not answer is given up (`projectVolumes`).
+    They must lie in the project on a local disk. Messages print the values Termote parsed; the one text of the
+    repository's own they can hold is the name of an
+    existing folder in `gate config`, without hidden characters
+  - The state directory is `<state dir>/gate`, 0700, its files 0600. A slot is taken while its file is
+    locked, and only then; no PID is trusted for it. One PID read from a file is ever signalled: a standalone watcher's
+    (`endGateWatch`), after it did not answer a request to end, and only while the process with that PID has
+    the start time written beside it (`endGateProcess`: every signal through `gateProc.signal`, on Windows on one open
+    handle). A start time that is 0, differs or cannot be read, or a lock that cannot be probed, ends nothing and is
+    an error. A watcher of kind `server` is never signalled. `uninstall` keeps the directory while anything uses it
+    or that is not known
+  - A look at a filesystem that hangs ends the wait for it, not the gate's (`gateLooks`): it counts as not
+    measured, and one goroutine at most is left behind for each thing looked at
+  - The watcher's lock works as a slot does: what `watch.json` says counts only while `watch.lock` is held.
+    A request to go names the lock's present holder by a random id, so it cannot reach the next one
+  - `snapshot.json` holds numbers, never a verdict or a threshold: a gate judges with its own settings, so no
+    project's or older version's limits reach another command. A damaged, old or foreign one is not used, and a reading with a number missing never lets a command start (`gateReading.whole`)
+  - What cannot be read is told as null with a reason (`gateReport`), never as 0, an empty list or "no watcher", and
+    never as idle, roomy or over
+  - Of another process Termote reads its counters, directory, and whether it is a coding agent. Only the
+    program's base name is kept (`gateProgramName`, "a program" when it is not one short word), never an
+    argument, and only while its start time is the one it was measured with (`whoIs`). Its worktree goes into
+    `snapshot.json` and `gate status`, for the user's own terminal; the route gives its last folder name only. All that `gate status` tells from other processes
+    and from the gate's files loses its hidden characters, in `--json` too, and a word that is not one is "unknown"
+    (`gateReading.told`, `gateToldWord`)
+  - A notice holds a level, a number and a program's name; the gate makes the sentence. Its file name is a
+    hash of the worktree, so it is said only there, and it holds no path and no text of a repository
+  - A desktop notification holds fixed words and numbers, no name, path or label. `notify-send` gets them as argv
+    after `--`, `osascript` and PowerShell quoted (`appleQuote`, `psQuote`); PowerShell is taken from the system
+    directory. Only `gate watch --notify`, which the user starts, shows any
+  - The guard and the Job Object signal or suspend only processes under the command, found in the
+    system's own process list by parentage, and continue only the ones they stopped (PID and start
+    time). `gateProc.signal` is the only way they send SIGSTOP, SIGCONT, SIGKILL or a signal the gate got: it
+    looks the PID up just before and sends nothing when the start time differs, was never known, or cannot be read.
+    Never fall back to a bare PID: a process left over is better than a signal to somebody else's. The command
+    is held (`heldCommand`) until its PID and start time are told to the gate, and ends unrun when there is no
+    start time, or the guard or the gate goes first, so no process is ever guessed to be the command.
+    A pause that does not stop every process is undone and told as failed. A command that ended by itself has nothing killed: a daemon it
+    left goes on, also when the command was killed during a pause
+  - Lock and pipe descriptors are close-on-exec before the command starts: it can neither hold a slot
+    nor give the guard orders. The server gives them to a check's guard through `ExtraFiles` only (`extraFiles`), never
+    as inheritable copies in itself: another program it starts at that moment would keep them open
+  - A check's slot count comes from the user's settings only, never from the project's file. Its record holds the fixed
+    name `job check` and the worktree; `TERMOTE_GATE_ENTRY` is added after `setupEnv` took every `TERMOTE_*` out. When
+    the record cannot be saved as running, that variable names the server's process instead (`checkSlot.begun`)
+  - A check's command and what it leaves behind are ended by their process group, and only while the group's leader
+    is still the guard, by PID and start time, or no process has that PID (`checkGroup.same`). The guard also ends those
+    below it that left the group but not its session (`endOwnGroup`), which it finds on Linux only: on macOS a
+    background process that calls `setpgid` goes on, and one that calls `setsid` does on both. A guard that hangs is ended with everything below
+    it (`guardedChild.end`), also before it told that the command began: a start heeds its caller's end
+    (`startGuard`, `guardStartWait`), and returns, so the slot is freed, only once the command is gone. When the group cannot be told,
+    nothing is sent and the guard ends the command itself (`guardedChild.leave`). The command runs without a
+    guard only when the guard told that it never ran (`errGateGuard`), so never twice
+  - `TERMOTE_GATE_ENTRY` only makes an inner gate skip the wait when it names a live record that runs a
+    command, or a process above this one; anything else is ignored. The process is named only when no record
+    could be made or saved
+  - The settings are written under a lock, to a new file renamed into place, and a file that cannot be
+    read is never written over
+  - `gate caches clean` runs a cleaning command only after a `y` or `yes` ended by Enter, typed for that one cache after its question (`dropTyped`, and what `c.in` holds already is dropped) with
+    stdin and stdout both a terminal, and not in a coding agent's shell (`gateAgent`). No flag, setting, variable or file answers instead, no route reaches it, and
+    Termote deletes no file of a cache itself. The question shows the program, the resolved place, the size and the
+    command; program (path, target, size, time) and place are read again right before the run and must be the same, and the
+    program with all it runs (`programRuns`) is compared again (`sameProgram`) once the user said yes, before the tool is run for
+    anything, after it was asked for the last time, and after the cleaning before an engine is asked for its size: when it changed
+    by then the size is left out, and the cleaning is still told as run, with its result. The queries before the question
+    (`locateCache`) come after one check of the program. The question says that only commands in the gate's queue are seen
+  - A cache's tool, asked or cleaning, is started by its absolute path as argv, in the home directory, with the
+    variables `cacheEnv` lists and no others. A variable of the shell that names the cache's folder (`movers`) is only used
+    to show where, and then nothing is cleaned. One that names settings (`settings`, and the `XDG` folders and Windows'
+    `APPDATA` ones for every tool, `cacheDirVars`), or any of a tool that would reach an engine through it (`opaque`), never
+    reaches the tool: a project's settings could have it run a program. A program in a repository, a virtual environment or
+    `node_modules/.bin` is refused and never started, also through a link, and such folders are taken out of the
+    tool's `PATH` (`projectProgram`; git clones of known package managers are named there one by one)
+  - So is what runs that program: the interpreter of its `#!` line, through `env` too, and each file a shell or batch
+    launcher may mean, links resolved (`server/gate_cache_program.go#cacheRuns`). A shell counts as one by its name or by that of
+    the file it links to, also when another program of the first line starts it (`cacheRuns.shell`). An interpreter that cannot be told or found refuses the tool, also that of a
+    program a launcher only names, however deep (`errCacheRunsUnsure`); so does one that may be run but not read, as the system starts its
+    interpreter all the same, unless it has a set-user-ID or set-group-ID bit (`sudo`, `closedProgram`). Windows
+    gives a first line no meaning, so only batch files, `.vbs` and `.wsf` are followed there. Not seen: a name the launcher builds as it runs,
+    a copy of a shell under another name, the text of a file without the right to execute (one that `.` reads) or of a `.ps1`, a script that is itself the interpreter and hands the text to a shell, and what a tool's own JavaScript or Python starts
+  - The place shown is the one the tool deletes, not always the one it names (Yarn 1 deletes the folder above).
+    One that is or holds the home directory or the current project, links resolved, is refused (`holdsMore`), and so is
+    a link where the command would delete the link (`whole`), and a path with hidden characters
+  - Only a container engine on this machine is asked for its size or pruned (`localEngine`); Docker's address is passed
+    on as `DOCKER_HOST`, so a context chosen in between changes nothing. An address is shown without its user
+    name and password (`engineText`)
+  - Cleaning holds every slot of the gate (`takeAll`), and is refused while one is taken, a command runs without one, or the queue cannot be read; only a gate the user told
+    to run anyway can start meanwhile. Not seen: a build outside the gate, and a command of a gate that could not use its
+    state directory when it began (`gateRun.unlimited`), also once the directory works again
+  - A tool that fails or hangs is never told as having cleaned, and a size that could not be read is null, not 0
+    (`cleanCache`, `measureFolders`). `gate watch --caches` only measures; its notification holds a sum, no path
+  - `GET /api/mux/gate` (`server/gate_routes.go`): `requireMethod(GET)`, `crossSiteRejection`, no parameters, `no-store`.
+    Each role has a Go type of its own, down to its nested values (`gateBoard`, `gateBoardView`): a field added for one
+    never reaches the other. A view-only client gets the verdict, reason kinds, numbers, the fixed volume labels, slots
+    and two counts; no name of a command, label, worktree, agent, program or disk, and no size or label of a volume the
+    user added, though one that is short of space shows as the reason `space` (`TestGateRouteRoles` checks the exact keys and the values, `TestMachineGateRoles` through the proxy).
+    No role gets a path (a folder is its last name, the home directory `~`), a PID or an error's text (a fixed word in `missing`).
+    The home directory is told apart by its real path, and one below `Users` or `home` by that (`gateWatch.places`): a
+    folder that cannot be looked at in time is left out, since its last name may be the user's
+  - What the route cannot read is null with a word in `missing`, never 0 or an empty queue, on both ends
+    (`TestGateBoardNotKnown`, `missingOf` in `pwa/src/utils/gate.ts`)
+  - The route never measures per request: `gateWatch.ask` shares one measurement, `gateBoards` one look at the files a
+    second, and a look held up by a disk that does not answer is waited for once, 4 s at most (`gateBoardMost`), and by nobody longer than their request
+  - What a machine answers is somebody else's text: `readGateBoard` takes at most 256 KB and `gateBoard.clean`, the PWA's
+    `parseGate` too, keeps known words, bounded lists and short names; the PWA shows them through `visibleUnsafe`,
+    the CLI through `plainText` under a line that says whose words they are. An answer without a verdict is refused by both.
+    Without a terminal, and in `--json`, the CLI also drops every name of a folder or disk that is not one short word
+    (`gateBoard.quiet`), as it does labels: an agent reads that. A machine's refusal is read as bounded text and never as
+    this server's (`fetchGate`)
+  - The proxy ends a question to a machine after `machineGateWait` (10 s), answer and all: it is asked every few seconds
+    and shares the machine's `machineMaxConns` with its terminals and jobs (`TestMachineProxyGateWait`)
+  - Only `gate status` takes `--machine` and `--all-machines`: anything else is refused before it is read further
+    (`refuseGateMachine`), so nobody believes a command ran or a cache was cleaned elsewhere

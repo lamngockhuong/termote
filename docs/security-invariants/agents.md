@@ -1924,7 +1924,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   --state` checks no caller there (the pane it names, `changedBy`, only goes into the history as the
   state event's `by`, never an origin key); every other check below holds for a server-made job
   as for any (`TestJobFinishServerMade*`), the job in `review` or
-  finished (409 `finish_job_active`). A new snapshot, past Herdr's cache (`invalidate`), finds the
+  finished (409 `finish_job_active`), also while its check only waits for a slot. A new snapshot, past Herdr's cache (`invalidate`), finds the
   job's pane by its agent's activity key whatever runs there: an agent that is not the job's
   (`jobAgent.matches`) is 409 `finish_agent_changed`, one working 409 `finish_agent_working`; a pane
   with no agent left counts only in the job's own workspace and under its recorded `ref` (tmux reuses
@@ -2025,7 +2025,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `finish_agent_working`, blocked or a dialog on a fresh capture 409 `agent_blocked`, Claude Code
   background work 409 `finish_agent_background`, a turn later than the read mark or another
   conversation 409 `finish_unread`). Every refusal closes nothing. The close and remove run under a
-  context of their own (`worktreeTimeout` + `muxTimeout`) made once the locks are held: a tab
+  context of their own (`finishTreeReads` + `worktreeTimeout` + `muxTimeout`) made once the locks are held: a tab
   outside the worktree through `Mux.CloseTab` with its key; the worktree through
   `worktreeMux.RemoveWorktree(group, false)`, which closes the job's tab with its workspace (git
   still removes with `--force` after Termote's dirty check, so ignored files go with it: the skill
@@ -2106,8 +2106,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     (`decodeJobBody`), `updated` required. Approve checks the job as it is (`checkRunStartable`: a
     repository and workspace, `run_no_repo`; not made or started by another Termote's orchestrator,
     `run_remote`; the prompt with the issue's sentence not empty, at most `runPromptMax` (`agentMaxText`
-    less the longest preamble and its separator, so the approved prompt always fits with it), unchanged by
-    `cleanText` and not a shell escape, `run_prompt`; no worktree bound to the job outside its run,
+    less the longest preamble and its separator, so the approved prompt always fits with it; longer is
+    `prompt_too_long`), unchanged by `cleanText` and not a shell escape, `run_prompt`; no worktree bound to the job outside its run,
     `run_bound`, so a worktree an agent binds after the approval is never where the approved mode
     runs; a backend that can start the kind unattended, `run_unsupported`) and the digest the client read against the job inside the ledger's write (409
     `run_changed`, so a change made meanwhile is never approved unseen). The digest (`runDigest`)
@@ -2195,7 +2195,16 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     to the text needs a new version), with only the job's id filled in (16 hex characters) and, for a job
     a pull request trigger made (`createdBy` `pr:`), a sentence that the pull request's text is other
     people's and never to approve or merge it. It is no part of the approval: `runDigest` covers only
-    the run's prompt, so a new version never unapproves a job; a run with
+    the run's prompt, so a new version never unapproves a job, but a longer one leaves less room: a job,
+    schedule or trigger approved with a prompt over the new `runPromptMax` keeps its approval and its whole
+    prompt, and its jobs are not started (`checkRunStartable`, before any agent is), saying
+    `prompt_too_long`. Such a schedule or trigger can still be turned off, and saved while it stays off, with
+    its prompt unchanged; no other way (`promptOverRoom`, `TestSchedulePromptOverRoom`, `TestPRTriggerPromptOverRoom`).
+    Saving a schedule abandons its unstarted jobs over that room (`endOverRoomJobs`) and no other job of it, both
+    read again under the ledger's lock; where the ledger was locked then, its next run does, once its own prompt
+    fits (`scheduleHeld`), and the schedule is not shown as busy for them until then (`neverStarts`) (`TestEndOverRoomJobsReadsThePromptAgain`, `TestScheduleRunEndsJobOverRoom`). The preamble also names
+    `termote gate` for heavy commands, that status 75 with its line on stderr is no failure (75 alone may be the
+    command's own) and never to pass `--run-anyway`; a run with
     `check` gets one more sentence (how the agent says it is done), for which only its prompt leaves room
     (`runPromptMaxFor`); the PWA shows it read only, folded, with
     its version and how it goes. Claude Code takes it with `--append-system-prompt`, Codex with `-c
@@ -2206,7 +2215,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     resumed binding) it is typed before the prompt with a blank line (`prefix`), except before a prompt
     that is a `/` command, which must come first (`skipped_slash`; the issue's sentence then goes after
     the prompt, `withIssueLine`). The text typed passes no new check of its own (fixed text), and is
-    refused, never cut, past `agentMaxText` (`prompt_too_long`, final). Audit `job_prompt_sent` adds
+    refused, never cut, past `agentMaxText` (`prompt_too_long`, final: a job still `active` goes to review). Audit `job_prompt_sent` adds
     `preamble_v` and `preamble` (how it went); its SHA-256 and length are of the text typed.
   - **The prompt** is typed once the agent is at rest (`askerAtRest`, under the pane's lock, the
     session read again), only while the job is `active`, the run still approved and the text passes the
@@ -2315,12 +2324,48 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
       working at the gate. A run no process holds any more is taken back, with Automation off
       too, and run again, 5 times at most. A lost agent is
       resumed once, through the lease of Resume below.
+    - _A check waits for a slot_ of the command gate (`job_check_slot.go`, Command gate in mux.md) before its
+      timeout counts, at most an hour (`checkSlotWait`). The job is recorded as `waiting` meanwhile, and no command has
+      run. The step from waiting to running is one update of the job inside `whileOn` (`beginCheck`), after the
+      worktree was read again: Automation on, the approval and its commands, HEAD, the agent there and at rest on the same turn with nothing in the background (`jobLive.atRest`),
+      no question about the job open or on its way (read again in the update itself), this run still the job's and not
+      stopped (`worktreeSetupRuns.begin`). So nothing that changed during the wait is run on. The look runs beside the
+      lock's holder, which waits 10 s at most (`checkBeginMost`, `lastLook`): transcript reads take no notice of a
+      context, and must not keep Automation from being turned off. The update itself is not in the 10 s: like a lease's
+      it stays inside `whileOn`, or a turn-off could fall between the look and the commands. It waits for other writes
+      of the ledger, another process's at most `jobsLockWait`, and for the disk; a check stopped by then does not begin. No look at a worktree's
+      disk is made under the runs' own lock, which the update takes (`worktreeSetupRuns.index`), and the read of the
+      worktree before it ends with the check too (`gateTry`), so a disk that is gone keeps neither the ledger nor the slot.
+      Turning Automation off (`dispatcher.save`, both ways) closes `off`, which ends the wait, also when it is on again
+      before the commands begin (`beginCheck` looks at `off` under the lock); the waiting record is
+      made in the `whileOn` that reads `off`, so no turn-off falls between them. A wait that ended spends nothing
+      (`Lost` stays), and a check found waiting after a restart is judged again. A setup run again ends a waiting check (`stopWaiting`), only while no command has begun, else it is refused as before; both ways to stop a run cancel it under the lock its commands begin under (`cancelLocked`). A setup run again and a teardown keep other checks out of the worktree from then until they are
+      recorded themselves (`keepChecksOut`). A finish never takes the place of a check: the job is
+      moved to review first, which ends the wait. It reads the job
+      again right before the teardown commands start (`finishStill`, asked by `teardown` once it stopped what ran there and
+      read the Herdr plugin), as they cannot be undone: given another state or agent
+      meanwhile, it stops there with `job_conflict`. A check that only waits stays `running`
+      in the file: that version counts it as one lost run (`Lost`) and takes untracked files added meanwhile, the user's
+      own too, for the check's (`Made`), accepted, as any other state would have it leave the
+      turn unjudged or judge it beside the wait.
     - _Accepted gaps._ The commands run what the agent wrote, tests included, with the user's rights,
       nobody watching and none of the agent's sandbox, permission mode or deny rules: for a run in a mode
       that holds the agent back, the check is a way around it, which the card says. The agent can weaken a
       test to pass, and a file git ignores (`.git/info/exclude` too) may make a pass that its commit alone
-      would not. A server killed outright leaves its commands going, with no timeout, beside the next run. A command that moves a
-      process into a session of its own (`setsid`) escapes the stop and the timeout.
+      would not. A server killed outright ends the commands of its check: on Linux and
+      macOS each runs under the gate's guard (`runGuardedCommand`), which holds the slot until they are gone, what the
+      command left in the background too (`endOwnGroup`: the guard leads their process group), and the
+      next check in that worktree waits for that (`checkSlot.runsIn`: worktrees compared by their real paths, a record that cannot be read waited for 10 s); on Windows the kill-on-close job ends them. Only where the guard could not start,
+      or slots cannot be used (the gate's state directory: the check then runs without one, not limited, and its log
+      and the server's say so), may they go on beside the next run. A process that only makes a group of its own (`setpgid`) ends with the rest on
+      Linux, where the guard still finds it below itself; on macOS, which gives an orphan to another parent, it may go on
+      once the slot is free. One in a session of its own (`setsid`) is a daemon: it goes on after a check that ended, and
+      may escape the stop, the timeout and, on macOS, the guard. A process the user may not end (`sudo`) does not hold up the check, Automation turned off or the server stopping:
+      once it outlived being killed, the guard says so (`kept`) and the check ends, with a line in its log and the server's. The guard stays,
+      and with it the slot and the check's record (`gateTicket.leave`), until that process ends by itself, so the next check of
+      that worktree waits. No further command of the check runs beside it (`checkSlot.run`): with some left the check has
+      failed, never passed. The registry of runs knows nothing of that process, so a setup run again, a remove or a finish may
+      run commands beside it, as beside one a setup left: accepted. The guard gives up only when the machine's processes cannot be listed for some seconds.
     - Audits `job_check_started`, `job_check_done` (state, code, run, head, round), `job_check_nudged`,
       `job_check_nudge_failed`, `job_check_stalled`, `job_run_unapproved` (`TestJobCheck*`).
   - **Chains** (`server/job_chain.go`; a run's `afterCheck`, only with a worktree and a job it waits on, refused for
@@ -2407,7 +2452,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     `approval.digest` is `templateDigest` of the rule `schedule-v1`, the title and `runDigest` of the job it
     makes (repository, prompt, kind, mode, worktree, setup). The fields are checked as a dispatched job's
     (`checkScheduleInput`: `parseRunInput`, no `approval`/`approvedFrom`; the prompt not
-    blank, at most `agentMaxText`, unchanged by `cleanText`, not a shell escape, `run_prompt`; the cron
+    blank, unchanged by `cleanText`, not a shell escape, `run_prompt`, and at most `runPromptMax`,
+    `prompt_too_long`; the cron
     expression parsed and due at least once; an IANA time zone, never `Local`; the branch still valid
     with a run's `-yyyymmdd-hhmm`), and the kind one this server starts unattended (`run_unsupported`).
     `bypass` is allowed, with the PWA's warning that a worktree is no boundary. A `PUT` naming no

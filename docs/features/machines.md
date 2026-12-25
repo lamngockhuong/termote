@@ -109,6 +109,10 @@ Used by the desktop app and by scripts that want to see every question first
   count by any other (`server/machine_proxy.go#machineRouteRe`, `#machineReadRe`). What a machine
   says of its backend is shown without its command or its link
   (`pwa/src/components/mux-update-block.tsx#fromMachine`).
+- A machine's load and heavy commands (`gate`) are read only: a full client sees the commands' names, a view-only
+  one how many there are. The Host sheet asks every machine that is not disabled, each on its own with 5 s, and
+  `termote gate status --machine` does the same from a terminal
+  ([command-gate.md](command-gate.md#from-a-phone-and-on-other-machines)).
 - The main Termote's proxy runs the cross-site checks itself and strips this server's credentials
   and headers before forwarding (`server/machine_proxy.go#registerMachineProxy`).
 - The server's own ssh runs with `BatchMode=yes`, `StrictHostKeyChecking=yes`, Termote's key only,

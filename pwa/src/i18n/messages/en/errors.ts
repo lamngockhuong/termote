@@ -470,7 +470,7 @@ export default {
   'errors.run_user_only':
     'Only you do this, from a browser signed in to the Termote that opened this page',
   'errors.run_prompt':
-    'A job that runs on its own needs a prompt: not empty, not too long, and not a shell command',
+    'A job that runs on its own needs a prompt: not empty, and not a shell command',
   'errors.run_remote':
     "Another Termote's orchestrator made or started this job: it starts it",
   'errors.job_dispatching': "Termote is starting this job's agent now",

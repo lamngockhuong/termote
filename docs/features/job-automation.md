@@ -105,7 +105,10 @@ Termote also gives the agent a short fixed note of its own, the preamble
 (`server/job_preamble.go#jobPreamble`): no one is at the screen, so it asks its questions with
 `termote agents ask add --job <id>`, and when that command fails it puts them in its final summary;
 a pull request trigger's job adds that the pull request's text is other people's, and that the agent
-never approves or merges it. The preamble is English, versioned, and outside the approval: a new
+never approves or merges it. It also asks for heavy commands to go through `termote gate`, and says that
+status 75 with its line "The command did not run" is no failure ([command-gate.md](command-gate.md#agents)); without `termote`, or where the agent's
+permission rules allow only the command itself, it runs that as it is. A mode that asks can still stop at a dialog for
+`termote gate -- <command>` where a rule covers `<command>` alone: allow the form you want in the agent's own settings. The preamble is English, versioned, and outside the approval: a new
 version never makes the user approve again. The PWA shows it folded and read only, on the job's run
 and in a schedule's form, with how it goes. Claude Code gets it with `--append-system-prompt` and
 Codex with `-c developer_instructions`, both read from a file of the server as a start prompt is; a
@@ -113,7 +116,15 @@ Codex with `-c developer_instructions`, both read from a file of the server as a
 the prompt with a blank line, and left out before a prompt that starts with `/`, which must come
 first (`server/job_preamble.go#preambleTyped`); the issue's sentence then follows such a prompt
 instead of preceding it. A prompt too long with the preamble in front of it is not sent
-(`prompt_too_long`): approvals and schedules keep the prompt short enough for it.
+(`prompt_too_long`): approvals and schedules keep the prompt short enough for it. A newer Termote may have a
+longer preamble. A job approved before with a prompt that no longer fits is then not started and says so, with
+its prompt whole (`server/job_run.go#agentAPI.checkRunStartable`). The job says it, not its schedule or trigger,
+which can be turned off as it is and needs a shorter prompt to stay on (`server/job_preamble.go#promptOverRoom`).
+Saving the schedule ends such a job, which would hold up its later runs
+(`server/schedule_routes.go#agentAPI.endOverRoomJobs`); one it could not end then (the ledger was locked) is ended at
+the schedule's next run (`server/schedule_runner.go#agentAPI.scheduleHeld`). A changed trigger ends its waiting jobs
+anyway. A job whose agent had started before the update, its prompt still to be typed, goes to review instead, with
+that agent left open (`server/job_dispatch.go#agentAPI.promptDone`).
 
 ### Failures and retry
 
@@ -185,9 +196,28 @@ newest message (`server/job_check.go#transcriptMark`), and only once the agent w
 in the background, in two rounds in a row. Termote then reads the worktree
 (`server/job_check_git.go#agentAPI.checkTree`): on the branch the job started, with a commit since then,
 and with nothing uncommitted but what the setup put there and what earlier checks left. The commands run
-there, one check at a time on the server, and the job moves to review as passed when all exit 0, the
+there, once the check has a slot, one check at a time on the server, and the job moves to review as passed when all exit 0, the
 commit is still the same and its tracked files are as committed (`server/job_check.go#agentAPI.runCheck`).
 When the agent went on meanwhile, that run counts for nothing and its next turn is judged.
+
+A check takes one of the slots of [`termote gate`](command-gate.md), so checks and the commands run by hand
+never use more together than the user allows (`server/job_check_slot.go#checkGate.wait`). Only where the gate's
+state directory cannot be used does the check run without a slot, not limited, which its log and the server's say. It waits for a slot
+only, whatever the machine's load or free disk space. The wait is not part of the check's timeout. The job
+says that its check waits, and since when. When the slot comes, Termote looks again: Automation still on, the
+same commit, the approval in force, the agent still there and at rest, with nothing in the background. The part of this look that keeps Automation from being
+turned off reads for 10 seconds at most; writing the job to the ledger comes on top, as for every start. If all of that holds, the commands begin in the
+same step (`server/job_check.go#agentAPI.beginCheck`). A wait ends without a command run, and with nothing
+spent, when:
+
+- Automation is turned off (also when it is on again by then), the work or the approval changed, the agent is gone or has something in the background, or
+  the server stopped: the turn is judged again.
+- The job has a question open for the user, asked during that look too: the turn is judged once it is answered.
+- The job's setup runs again, or the user moves the job out of active: neither is held up by a check that only
+  waits. A check that only waits is recorded as a running one, so an older Termote started meanwhile takes it for a run lost with the server: it counts
+  as one of the 5, though no command ran, and untracked files added meanwhile, the user's own too, then count as made by the check.
+- An hour went by without a free slot: the job goes to review with `check_no_room` and the user is told. The
+  agent gets no message.
 
 Otherwise Termote types one of three fixed messages to the agent: it did not say whether it is done, its
 work is not committed, or the commands did not pass (`server/job_check.go#checkNudgeText`). No output of
@@ -205,8 +235,10 @@ to review. A job with no news for 6 hours is told to
 the user once (`server/job_check.go#agentAPI.checkStall`). A run lost with the server is run again, up
 to 5 times (`server/job_check.go#agentAPI.lostCheck`). A change to the job's state, prompt or agent by
 anyone drops the result, and the same turn is never judged twice (`server/job_check.go#job.dropCheck`).
-Meanwhile `wait --job` and `wait --mine` report no ended turn of it, and `job finish` is refused with
-`job_checking`. A check that did not pass, or stopped, has a push of its own (`job_check`); a pass is
+Meanwhile `wait --job` and `wait --mine` report no ended turn of it, and `job finish` is refused, as for every active job, also while the check only waits for its slot. To finish
+the job then, the user moves it to review first, which ends the wait. Once the commands run, that move would stop
+them: wait for them instead. A finish reads the job again right before the worktree's teardown commands start, and one
+changed meanwhile is left alone with `job_conflict` (`server/job_finish.go#agentAPI.finishStill`). A check that did not pass, or stopped, has a push of its own (`job_check`); a pass is
 the usual one for a review.
 
 ### Chains: going on once a check passed
@@ -578,6 +610,11 @@ older review kind were dropped. The proposed triggers are in `pr-trigger-proposa
 - A schedule's or a trigger's job is not checked; nor is a repository with submodules.
 - A process the agent leaves running in the background (a dev server) keeps its job from being checked; the
   user is told after 6 hours.
+- One check at a time: while one waits for a slot, the checks of other jobs wait behind it.
+- A check that waits for a slot counts as an agent at work, so Automation may start one job less meanwhile.
+- A process of a check that nobody may end (`sudo`) keeps the slot. The check runs no further command beside it: it has
+  passed when that was its last one and it exited 0, else it failed. A setup run again or a removal of the worktree does
+  not wait for that process: its commands may run beside it.
 - The agent can change the tests the check runs: a pass says the commands passed on its commit, not that
   the work is right.
 - The desktop app keeps this computer awake for the next job, a job's check or a start under way, but at most 60

@@ -236,7 +236,12 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	// first, and a teardown that fails never keeps the worktree. Its
 	// state reaches the job through the runs' onChange.
 	if in.RemoveWorktree {
-		a.finishTeardown(ctx, w, j, plan)
+		// It cannot be taken back, and what comes before it takes a while.
+		var changed error
+		a.finishTeardown(ctx, w, j, plan, func() bool { _, changed = a.finishStill(checked); return changed == nil })
+		if changed != nil {
+			return nil, false, changed
+		}
 	}
 
 	holdForLock(w)
@@ -265,14 +270,9 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	defer cancel()
 	// The job again: the user may have changed it during the wait (its
 	// pull requests aside, which the read just wrote).
-	now, ok := a.jobs.job(id)
-	if !ok {
-		return nil, false, errJobNotFound
+	if j, err = a.finishStill(checked); err != nil {
+		return nil, false, err
 	}
-	if !sameFinishJob(now, checked) {
-		return nil, false, &jobConflict{codedError{"job_conflict", "the job was changed elsewhere", http.StatusConflict}, now}
-	}
-	j = now
 	if plan, err = a.finishCheck(actx, j, in); err != nil {
 		return nil, false, err
 	}
@@ -306,6 +306,19 @@ func (a *agentAPI) finishServerMade(j job, by string) error {
 		}
 	}
 	return nil
+}
+
+// finishStill is the job j of a finish as it is now, an error once another
+// change took it.
+func (a *agentAPI) finishStill(j job) (job, error) {
+	now, ok := a.jobs.job(j.ID)
+	if !ok {
+		return j, errJobNotFound
+	}
+	if !sameFinishJob(now, j) {
+		return now, &jobConflict{codedError{"job_conflict", "the job was changed elsewhere", http.StatusConflict}, now}
+	}
+	return now, nil
 }
 
 // sameFinishJob: b is a as far as a finish goes: its state, who made it and

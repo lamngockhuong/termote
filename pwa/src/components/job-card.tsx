@@ -56,7 +56,8 @@ export const LIVE_TONE: Record<JobLiveStatus, string> = {
 // What the job's agent does now, in words
 export function jobLiveWords(job: Job, t: Translate<MessageKey>) {
   const status = job.live.status
-  if (job.check?.state === 'running') return t('jobs.check.running')
+  if (job.check?.state === 'running')
+    return t(job.check.waiting ? 'jobs.check.slot' : 'jobs.check.running')
   if (!status) return undefined
   if (job.checkPending && (status === 'idle' || status === 'gone'))
     return t('jobs.check.pending')

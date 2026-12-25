@@ -224,6 +224,58 @@ func TestMachineProxyHeaderWaitAndMaybeSent(t *testing.T) {
 	}
 }
 
+// How loaded a machine is may be asked of one that is stuck: the question gives
+// its connection back soon, whether no header comes or the body stalls.
+func TestMachineProxyGateWait(t *testing.T) {
+	old := machineGateWait
+	machineGateWait = 100 * time.Millisecond
+	t.Cleanup(func() { machineGateWait = old })
+	stalled := &stallDialer{fakeDialer: fakeDialer{t: t}, closed: make(chan struct{}, 1)}
+	srv, url := machineBodyServer(t, stalled)
+	client := &http.Client{Timeout: 10 * time.Second}
+	start := time.Now()
+	resp, err := client.Get(strings.TrimSuffix(url, "snapshot") + "gate")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if _, err := io.ReadAll(resp.Body); err == nil {
+		t.Error("a stalled body read to its end")
+	}
+	if took := time.Since(start); took > 5*time.Second { // the client's own limit is later
+		t.Errorf("the body stalled for %v", took)
+	}
+	select {
+	case <-stalled.closed:
+	case <-time.After(5 * time.Second):
+		t.Error("the connection to the machine is still open")
+	}
+	srv.Close()
+
+	path := filepath.Join(t.TempDir(), "machines.json")
+	id := "0123456789abcdef"
+	saveMachines(path, []machineRecord{testMachine(id, "Box", "box")})
+	mm := newMachineManager(path, &muteDialer{fakeDialer{t: t}})
+	t.Cleanup(mm.stop)
+	mux := http.NewServeMux()
+	hub := newStreamHub(4)
+	t.Cleanup(func() { hub.shutdown(context.Background()) })
+	registerMachineProxy(mux, &agentAPI{machines: mm}, hub, hostAllowlist{}, "")
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	req := onLocalSocket(apiRequest("GET", "/api/machines/"+id+"/mux/gate", "")).WithContext(ctx)
+	if rec := serve(mux, onLocalSocket(req)); ctx.Err() != nil || rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "machine_offline") {
+		t.Errorf("a machine that never answers = %d %s, %v", rec.Code, rec.Body, ctx.Err())
+	}
+}
+
+// The clients give up first, with words of their own.
+func TestMachineGateWaitBound(t *testing.T) {
+	if machineGateWait <= gateMachineWait || machineGateWait > time.Minute {
+		t.Errorf("machineGateWait %v, a client waits %v", machineGateWait, gateMachineWait)
+	}
+}
+
 // An open question to the user about a machine's job holds its finish here,
 // before anything reaches the machine; another job's finish goes through.
 func TestMachineProxyFinishOpenAsk(t *testing.T) {

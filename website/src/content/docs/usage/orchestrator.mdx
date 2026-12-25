@@ -292,7 +292,9 @@ Termote test the work before you see it. It needs the repository's
 change the job waits for your approval again. The agent commits its work and says it is done; Termote runs
 the commands in its worktree and moves the job to **Review** as passed. When work is not committed or a
 command fails, it tells the agent, three times at most, then moves the job to **Review** as not passed and
-notifies you. An agent that closes before it is done is resumed once. The job's **Check** section says
+notifies you. A check shares the slots of [`termote gate`](/usage/command-gate/): while other heavy commands
+use them all, it waits, and the job says so. After an hour without a free slot the job goes to **Review**
+unchecked. An agent that closes before it is done is resumed once. The job's **Check** section says
 how it went and opens the log. A pass means that the commands passed on the agent's commit: the agent may
 have changed the tests too, so still read the changes. Schedules and pull request triggers have no check.
 
@@ -322,11 +324,15 @@ each job on its own, so in a mode that loosens permissions each of them has one 
 Since no one is at the screen, Termote gives every agent it starts a short note of its own: ask your
 questions with `termote agents ask add`, and put them in your final summary when that command fails.
 A pull request trigger's job is also told that the pull request's text is other people's, and never
-to approve or merge it. The note is fixed text with a version, outside your approval: **Run on its own** and a
+to approve or merge it. The note also asks for heavy commands to go through
+[`termote gate`](/usage/command-gate/). Your permission rules for a command do not cover
+`termote gate -- <command>`: where the agent asks before commands, allow that form too, or it may stop at a dialog. The note is fixed text with a version, outside your approval: **Run on its own** and a
 schedule's or trigger's form show it folded, with how it goes. Claude Code and Codex get it as instructions beside
 the prompt, so a `/skill` prompt still runs its skill; OpenCode gets it before the prompt, and not
 at all before a prompt that starts with `/`. Codex's default sandbox cannot reach Termote, so a
-Codex job's questions are in its last turn.
+Codex job's questions are in its last turn. An update may make the note longer: a job, schedule or trigger whose
+prompt then no longer fits beside it starts nothing, and the job it made says why. Shorten the prompt and approve or
+save it again; saving a schedule also ends its job that could not start.
 
 ### Schedules
 
@@ -635,7 +641,8 @@ remove, and moves the job from review to done, which can make the jobs waiting o
 when one check fails:
 
 - the job was started from the orchestrator's own pane, or made by a schedule or a pull request
-  trigger (never from the pane of such a job's own agent), and is in review or finished;
+  trigger (never from the pane of such a job's own agent), and is in review or finished.
+  A job whose check still waits for a free slot is active: move it to review first, which ends the wait;
 - its agent is at rest (not working, no dialog, nothing in the background) and its last turn was
   read; an agent that exited leaves a shell, which closes too;
 - nothing else runs in the tab, and no other workspace works in the worktree (other tabs of the
