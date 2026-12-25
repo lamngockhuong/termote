@@ -641,7 +641,8 @@ remove, and moves the job from review to done, which can make the jobs waiting o
 when one check fails:
 
 - the job was started from the orchestrator's own pane, or made by a schedule or a pull request
-  trigger (never from the pane of such a job's own agent), and is in review or finished.
+  trigger (never from the pane of such a job's own agent), or the panes that made and started it are
+  all closed, and it is in review or finished.
   A job whose check still waits for a free slot is active: move it to review first, which ends the wait;
 - its agent is at rest (not working, no dialog, nothing in the background) and its last turn was
   read; an agent that exited leaves a shell, which closes too;
@@ -686,6 +687,23 @@ in, so it refuses: close the tab and remove the worktree in the PWA.
 Termote also removes finished jobs on its own: one not changed for 30 days goes at the next change
 to the ledger (changing it keeps it), and when the ledger holds 200 jobs, adding one removes the
 oldest finished job first. `job remove` and `jobs prune` remove them sooner.
+
+### Clean up a job yourself
+
+An orchestrator closed before it cleaned up leaves its jobs' tabs and worktrees behind. In the PWA,
+open the job's details in the Plan and choose **Finish and clean up**. The button shows for a job in review or
+finished that still has its agent's tab or the worktree the job made, whichever pane made the job, in an
+app signed in with the password or a full paired device.
+
+The dialog names the tab that closes, the worktree that is deleted (with every file in it git ignores) and
+its branch, and says when the orchestrator has not read the agent's last answer. A job in review is then done. Termote
+makes the same checks as for the command, except for who started the job, and also refuses:
+
+- when the agent answered again after the dialog opened: read that answer, then try again;
+- when another job uses the same agent or worktree now.
+
+If `.env` files or other tabs hold the cleanup back, the job's details list them and ask once more.
+Setting a job to done yourself only changes its state; it closes and deletes nothing.
 
 ## Stop
 

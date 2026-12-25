@@ -69,6 +69,7 @@ func TestBridgeForbidsPasswordOnlyRoutes(t *testing.T) {
 		{"POST", "/api/mux/jobs/abc/finish"},
 		{"POST", "/api/mux/jobs/abc/finish/env"},
 		{"DELETE", "/api/mux/jobs/abc/finish/env"},
+		{"POST", "/api/mux/jobs/abc/finish/user"},
 		{"GET", "/api/mux/settings/proposal"},
 		{"GET", "/api/mux/alerts/webhook"},
 	}
@@ -326,14 +327,15 @@ func TestMachineForbidden(t *testing.T) {
 		"/api/mux/usage":                  false,
 		// The other Termote's CLI finishes a job, never gives a grant or
 		// confirms a finish.
-		"/api/mux/jobs/abc/grants":     true,
-		"/api/mux/jobs/abc/grants/g1":  true,
-		"/api/mux/jobs/abc/finish":     false,
-		"/api/mux/jobs/abc/finish/env": true,
-		"/api/mux/jobs/abc/finish/x":   true,
-		"/api/mux/jobs/abc/finishx":    false,
-		"/api/mux/jobs/abc/ci":         false,
-		"/api/mux/jobs/abc/event":      false,
+		"/api/mux/jobs/abc/grants":      true,
+		"/api/mux/jobs/abc/grants/g1":   true,
+		"/api/mux/jobs/abc/finish":      false,
+		"/api/mux/jobs/abc/finish/env":  true,
+		"/api/mux/jobs/abc/finish/user": true,
+		"/api/mux/jobs/abc/finish/x":    true,
+		"/api/mux/jobs/abc/finishx":     false,
+		"/api/mux/jobs/abc/ci":          false,
+		"/api/mux/jobs/abc/event":       false,
 		// A run's approval and retry are a signed-in browser's; the
 		// dispatcher's settings decide by method (canGrant for a change),
 		// and turning it off here is the local socket's.
@@ -414,6 +416,7 @@ func TestMachineForbiddenJobRoutesByOrigin(t *testing.T) {
 			"/api/mux/jobs/abc/grants":      c.grants,
 			"/api/mux/jobs/abc/grants/g1":   c.grants,
 			"/api/mux/jobs/abc/finish/env":  c.env,
+			"/api/mux/jobs/abc/finish/user": c.env,
 			"/api/mux/jobs/abc/run/approve": c.grants,
 			"/api/mux/jobs/abc/run/retry":   c.grants,
 			"/api/mux/jobs/runs/approve":    c.grants,
@@ -508,18 +511,22 @@ func TestJobGrantsOverTheBridgeByHandler(t *testing.T) {
 		{http.MethodPost, "/api/mux/jobs/" + id + "/grants"},
 		{http.MethodDelete, "/api/mux/jobs/" + id + "/grants/g1"},
 		{http.MethodPost, "/api/mux/jobs/" + id + "/finish/env"},
+		{http.MethodPost, "/api/mux/jobs/" + id + "/finish/user"},
+	}
+	pwaOnly := func(code any) bool {
+		return code == "grant_pwa_only" || code == "finish_env_pwa_only" || code == "finish_user_pwa_only"
 	}
 	for _, as := range []string{"bridge-full:socket", "bridge-full:basic", "bridge-full:none", "bridge-full:"} {
 		for _, rt := range routes {
 			code, out := jt.do(as, rt.method, rt.path, map[string]any{"kind": "edit", "minutes": 10})
-			if code != http.StatusForbidden || (out["code"] != "grant_pwa_only" && out["code"] != "finish_env_pwa_only") {
+			if code != http.StatusForbidden || !pwaOnly(out["code"]) {
 				t.Errorf("%s %s from %s = %d %v", rt.method, rt.path, as, code, out)
 			}
 		}
 	}
 	for _, as := range []string{"bridge-full:password", "bridge-full:device"} {
 		for _, rt := range routes {
-			if _, out := jt.do(as, rt.method, rt.path, map[string]any{"kind": "edit", "minutes": 10}); out["code"] == "grant_pwa_only" || out["code"] == "finish_env_pwa_only" {
+			if _, out := jt.do(as, rt.method, rt.path, map[string]any{"kind": "edit", "minutes": 10}); pwaOnly(out["code"]) {
 				t.Errorf("%s %s from %s refused: %v", rt.method, rt.path, as, out)
 			}
 		}

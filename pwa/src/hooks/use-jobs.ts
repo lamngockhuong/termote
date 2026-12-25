@@ -17,6 +17,7 @@ import {
   dismissFinishEnv,
   fetchAsks,
   fetchJobs,
+  finishJobByUser,
   type GrantKind,
   type Job,
   type JobCIAction,
@@ -736,6 +737,35 @@ export async function confirmJobEnv(job: Job): Promise<Job> {
     )
     put(r.job)
     return r.job
+  } catch (err) {
+    await reloadJobs()
+    throw err
+  }
+}
+
+// Closes the tab and removes the worktree job left (its cleanup), as the
+// user read it: a job in review is done. A refusal reads the jobs again: it
+// may wait for one more yes (envConfirm), or something changed. Throws
+// RequestError.
+export async function cleanUpJob(job: Job): Promise<Job> {
+  try {
+    const removeWorktree = !!job.cleanup?.worktree
+    // The worktree's teardown runs first, for up to its timeout
+    const teardownMs = removeWorktree
+      ? await teardownAllowance(job.worktree?.groupId)
+      : 0
+    const done = await finishJobByUser(
+      job.id,
+      {
+        updated: job.updated,
+        close: !!job.cleanup?.tab,
+        removeWorktree,
+        readTs: job.live.lastTs ?? '',
+      },
+      teardownMs,
+    )
+    put(done)
+    return done
   } catch (err) {
     await reloadJobs()
     throw err

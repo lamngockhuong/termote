@@ -97,6 +97,9 @@ type jobView struct {
 	// EnvConfirm: a finish refused over ignored .env files waits for the
 	// user's confirm (in memory, job_finish_env.go).
 	EnvConfirm *jobEnvConfirm `json:"envConfirm,omitempty"`
+	// Cleanup: the tab and the worktree a job in review or finished left,
+	// which the user may finish it with in the PWA (job_finish_user.go).
+	Cleanup *jobCleanup `json:"cleanup,omitempty"`
 	// IssueLine: the sentence an agent started for the job gets first
 	// (issueLine), derived from Issue, never kept.
 	IssueLine string `json:"issueLine,omitempty"`
@@ -218,6 +221,7 @@ func (a *agentAPI) registerJobRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/mux/jobs/{id}/ci", a.handleJobCI)
 	mux.HandleFunc("/api/mux/jobs/{id}/finish", a.handleJobFinish)
 	mux.HandleFunc("/api/mux/jobs/{id}/finish/env", a.handleFinishEnv)
+	mux.HandleFunc("/api/mux/jobs/{id}/finish/user", a.handleFinishUser)
 	mux.HandleFunc("/api/mux/jobs/{id}/grants", a.handleGrants)
 	mux.HandleFunc("/api/mux/jobs/{id}/grants/{gid}", a.handleGrants)
 	mux.HandleFunc("/api/mux/jobs/{id}/run/{op}", a.handleJobRun)
@@ -1175,6 +1179,7 @@ func (a *agentAPI) listJobs(w http.ResponseWriter, r *http.Request) {
 		v := a.jobViewOf(led, j, live)
 		v.WorkspaceNow = now[j.ID]
 		v.Owners = ownersIn(snap, j)
+		v.Cleanup = a.cleanupOf(snap, list, j, live)
 		full = append(full, v)
 	}
 	var out map[string]any
@@ -1251,6 +1256,7 @@ func (a *agentAPI) viewJob(j job) jobView {
 	v := a.jobViewOf(jobFile{Jobs: list, Asks: asks}, j, a.jobLiveIn(snap, j))
 	v.WorkspaceNow = workspaceNow(snap, a.groupRepos(snap, false), j)
 	v.Owners = ownersIn(snap, j)
+	v.Cleanup = a.cleanupOf(snap, list, j, v.Live)
 	return v
 }
 

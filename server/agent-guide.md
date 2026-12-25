@@ -293,7 +293,7 @@ termote agents wait --job <id>...              # 0: a turn not read yet, 3: a di
 termote agents wait --mine                     # the same over every unfinished job made or started from your pane (needs self)
 termote agents job set <id> --state review --note 'What was done'
 termote agents job remove <id>                 # a finished job only; jobs prune [--older-than 7d] [--dry-run]: every finished one
-termote agents job finish <id> --close --remove-worktree   # after the user's yes: close its tab, remove the worktree it made
+termote agents job finish <id> --close --remove-worktree   # after the user's yes: close its tab, remove the worktree it made; yours, or one whose own panes are closed
 termote agents job finish <id> --close --remove-worktree --close-tabs <key>,<key>   # also the idle shell tabs the user agreed to close
 termote agents job export <id> <id> --out jobs.json   # jobs to do, for the user to move to another machine (the jobs stay)
 termote agents job import jobs.json --workspace <id> --dry-run   # what an import would make; show the user, then run it without --dry-run

@@ -149,7 +149,8 @@ func originCLI(r *http.Request) bool {
 // sign-in links, the devices and sign-ins lists with their revokes, Web
 // Push, alerts and settings proposals (a machine's are for its own browsers),
 // for any role and origin. Of the job ledger: a finish only from the other
-// Termote's CLI (originCLIAuth), its env confirm, the grants and a run's
+// Termote's CLI (originCLIAuth), its env confirm, the user's own finish, the
+// grants and a run's
 // approval and retry only from a browser signed in there with a full role
 // (signedInBrowserOrigin): the user's own decisions, made in a browser, there
 // as here. The dispatcher's settings, the schedules and pull request
@@ -190,7 +191,7 @@ func machineForbidden(p string, a authInfo) bool {
 		return !browser
 	case tail == "finish":
 		return !originCLIAuth(a)
-	case tail == "finish/env", tail == "grants", strings.HasPrefix(tail, "grants/"), tail == "run/approve", tail == "run/retry":
+	case tail == "finish/env", tail == "finish/user", tail == "grants", strings.HasPrefix(tail, "grants/"), tail == "run/approve", tail == "run/retry":
 		return !browser
 	case strings.HasPrefix(tail, "finish/"), tail == "run" || strings.HasPrefix(tail, "run/"):
 		return true

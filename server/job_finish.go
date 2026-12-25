@@ -16,7 +16,8 @@ import (
 // POST /api/mux/jobs/{id}/finish (termote agents job finish): the
 // orchestrator that started a job closes its tab and removes its worktree
 // once the user said yes, through the same backend calls as the PWA's close
-// tab and remove worktree. Over the local socket only. Every check runs
+// tab and remove worktree. Over the local socket only; the user's own finish
+// in the PWA (job_finish_user.go) runs finishJob too. Every check runs
 // before anything closes, and again under the pane's lock and the worktree
 // slot right before it: the agent at rest with its last turn read, nothing
 // else in its tab or the worktree (but other tabs of the worktree's
@@ -61,6 +62,8 @@ var (
 	errFinishAgentBackground = &codedError{"finish_agent_background", "the agent still runs work in the background", http.StatusConflict}
 	errFinishUnread          = &codedError{"finish_unread", "the agent's last turn is not read yet", http.StatusConflict}
 	errFinishOpenAsk         = &codedError{"finish_open_ask", "a question about this job waits for the user", http.StatusConflict}
+	errFinishNewTurn         = &codedError{"finish_new_turn", "the agent wrote a newer answer than the one the user was shown", http.StatusConflict}
+	errFinishOtherJob        = &codedError{"finish_other_job", "another job uses the job's agent or worktree", http.StatusConflict}
 	errFinishFailed          = &codedError{"finish_failed", "could not finish the job", http.StatusInternalServerError}
 	// A git command past its limit, often a machine short of memory: a
 	// finish again usually goes through. Partial once something closed,
@@ -88,9 +91,16 @@ type jobFinishInput struct {
 	// (job_finish_env.go); never read from a request body.
 	envOK []string
 	// confirmed: the user confirmed this finish in the PWA, which answers
-	// any open ask about it, so such an ask does not hold it; never read
-	// from a request body.
+	// any open ask about it, so such an ask does not hold it, and stands for
+	// the owner, checked when the finish was refused; never read from a
+	// request body.
 	confirmed bool
+	// user: the user asked for this finish in the PWA (job_finish_user.go),
+	// so no pane runs it and who made the job does not matter; readTS is the
+	// time of the agent's last entry they were shown, which stands for the
+	// read mark. Neither is ever read from a request body here.
+	user   bool
+	readTS string
 }
 
 // freshSnapshotter is a backend that keeps its snapshot a while (Herdr):
@@ -190,13 +200,17 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 		)
 		switch {
 		case errors.As(err, &tr) && tr.confirmable():
-			ask := finishEnvAsk{by: in.By, close: in.Close, tabs: tr.tabs, at: time.Now()}
+			ask := finishEnvAsk{by: in.By, close: in.Close, tabs: tr.tabs, at: time.Now(), user: in.user, readTS: in.readTS}
 			if tr.env != nil {
 				ask.files = tr.env.files
 			}
 			a.finishEnv.set(id, ask)
 		case errors.As(err, &er) && er.confirmable():
-			a.finishEnv.set(id, finishEnvAsk{by: in.By, close: in.Close, closeTabs: in.CloseTabs, files: er.files, at: time.Now()})
+			a.finishEnv.set(id, finishEnvAsk{by: in.By, close: in.Close, closeTabs: in.CloseTabs, files: er.files, at: time.Now(),
+				user: in.user, readTS: in.readTS})
+		case in.user && errors.Is(err, errFinishNewTurn):
+			// What the user agreed to is out of date: they are asked anew.
+			a.finishEnv.drop(id)
 		case err == nil, errors.As(err, &er), errors.As(err, &tr):
 			a.finishEnv.drop(id)
 		}
@@ -210,13 +224,11 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 		return nil, false, errJobNotFound
 	case j.Updated.Format(time.RFC3339Nano) != in.Updated:
 		return nil, false, &jobConflict{codedError{"job_conflict", "the job was changed elsewhere", http.StatusConflict}, j}
-	case !j.ownedBy(in.By):
-		if err := a.finishServerMade(j, in.By); err != nil {
-			return nil, false, err
-		}
 	}
-	switch {
-	case j.State != "review" && !jobFinished(j.State):
+	if err := a.finishOwner(ctx, j, in); err != nil {
+		return nil, false, err
+	}
+	if j.State != "review" && !jobFinished(j.State) {
 		return nil, false, errFinishJobActive
 	}
 	plan, err := a.finishCheck(ctx, j, in)
@@ -273,6 +285,9 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	if j, err = a.finishStill(checked); err != nil {
 		return nil, false, err
 	}
+	if err := a.finishOwner(actx, j, in); err != nil {
+		return nil, false, err
+	}
 	if plan, err = a.finishCheck(actx, j, in); err != nil {
 		return nil, false, err
 	}
@@ -280,28 +295,38 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 		return nil, false, err
 	}
 	if plan.agent {
-		if err := a.finishAgentAtRest(actx, j, plan); err != nil {
+		if err := a.finishAgentAtRest(actx, j, plan, in); err != nil {
 			return nil, false, err
 		}
 	}
 	return a.finishAct(actx, j, in, plan, reason)
 }
 
-// finishServerMade is whether the pane with key by may finish job j, which
-// it neither made nor started: only a job a schedule or a trigger made
-// (serverMade), from a pane of this machine (another Termote's origin key
-// keeps its own rule), and never from the agent of such a job still running:
-// it may be reading another person's text (a pull request's), and could
-// otherwise close another job's tab and worktree, or its own. On this
+// finishOwner is whether in may finish job j: the user in the PWA, whoever
+// made it, the pane that made or started it, or one finishUnowned lets.
+func (a *agentAPI) finishOwner(ctx context.Context, j job, in jobFinishInput) error {
+	if in.user || in.confirmed || j.ownedBy(in.By) {
+		return nil
+	}
+	return a.finishUnowned(ctx, j, in.By)
+}
+
+// finishUnowned is whether the pane with key by may finish job j, which it
+// neither made nor started: only a job a schedule or a trigger made
+// (serverMade), or one whose own panes are all closed (ownersGone), from a
+// pane of this machine (another Termote's origin key keeps its own rule),
+// and never from the agent of a job a schedule or a trigger made that is not
+// finished: it may be reading another person's text (a pull request's), and
+// could otherwise close another job's tab and worktree, or its own. On this
 // machine a job's owner guards against mistakes only: the user's own panes
 // reach the local socket with the user's rights.
-func (a *agentAPI) finishServerMade(j job, by string) error {
-	if !j.serverMade() || strings.HasPrefix(by, originKeyPrefix) {
+func (a *agentAPI) finishUnowned(ctx context.Context, j job, by string) error {
+	if strings.HasPrefix(by, originKeyPrefix) || !j.serverMade() && !a.ownersGone(ctx, j, by) {
 		return errFinishNotMine
 	}
 	list, _ := a.jobs.jobs()
 	for _, o := range list {
-		if o.serverMade() && !jobFinished(o.State) && o.Agent != nil && o.Agent.Key == by {
+		if o.templateMade() && !jobFinished(o.State) && o.Agent != nil && o.Agent.Key == by {
 			return errFinishFromJobAgent
 		}
 	}
@@ -346,6 +371,11 @@ func (a *agentAPI) finishCheck(ctx context.Context, j job, in jobFinishInput) (f
 	if j.checking() {
 		return finishPlan{}, errJobChecking
 	}
+	if in.user {
+		if list, _ := a.jobs.jobs(); jobUsedByOther(list, j) {
+			return finishPlan{}, errFinishOtherJob
+		}
+	}
 	snap, err := a.finishSnapshot(ctx)
 	if err != nil {
 		return finishPlan{}, err
@@ -371,6 +401,7 @@ func (a *agentAPI) finishCheck(ctx context.Context, j job, in jobFinishInput) (f
 		plan.pane = nil
 	}
 	self, selfFound := findPaneByKey(snap, in.By)
+	selfFound = selfFound && !in.user
 	if p := plan.pane; p != nil && selfFound && self.group.ID == p.group.ID && self.tab.ID == p.tab.ID {
 		return finishPlan{}, errFinishSelf
 	}
@@ -634,8 +665,9 @@ func (a *agentAPI) finishCI(ctx context.Context, j job, head string) (job, strin
 
 // finishAgentAtRest checks, under the pane's lock and past every cache,
 // that the job's agent is still the job's and at rest: not working, no
-// dialog, no background work, its last turn read.
-func (a *agentAPI) finishAgentAtRest(ctx context.Context, j job, plan finishPlan) error {
+// dialog, no background work, its last turn read, or for the user in the
+// PWA, no later than the one they were shown.
+func (a *agentAPI) finishAgentAtRest(ctx context.Context, j job, plan finishPlan, in jobFinishInput) error {
 	wr, ok := a.m.(agentWriter)
 	if !ok || a.loc == nil {
 		return errFinishTabBusy
@@ -674,7 +706,12 @@ func (a *agentAPI) finishAgentAtRest(ctx context.Context, j job, plan finishPlan
 		conv = c.Session
 	}
 	if sum.agentTS != "" && (conv != j.ReadConv || tsAfter(sum.agentTS, j.ReadTS)) {
-		return errFinishUnread
+		switch {
+		case !in.user:
+			return errFinishUnread
+		case tsAfter(sum.agentTS, in.readTS):
+			return errFinishNewTurn
+		}
 	}
 	return nil
 }

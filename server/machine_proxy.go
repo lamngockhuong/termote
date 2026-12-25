@@ -65,7 +65,7 @@ func machineRest(p string) string {
 // restore_screen and its layout source: the machine takes a change of any
 // from a browser signed in here only (canGrant, planMayChange).
 var machineRouteRe = regexp.MustCompile(`^(?:snapshot|overview|activity|system|gate|stream-token|stream|health|uploads|files/places|usage|` +
-	`jobs/runs/approve|jobs(?:/[^/]+(?:/(?:ci|event|finish(?:/env)?|grants(?:/[^/]+)?|run/(?:approve|retry)))?)?|dispatch|` +
+	`jobs/runs/approve|jobs(?:/[^/]+(?:/(?:ci|event|finish(?:/(?:env|user))?|grants(?:/[^/]+)?|run/(?:approve|retry)))?)?|dispatch|` +
 	`schedules(?:/[^/]+(?:/missed)?)?|schedule-preview|schedule-proposals(?:/[^/]+)?|pr-triggers(?:/[^/]+(?:/reviewers)?)?|pr-trigger-(?:proposals(?:/[^/]+)?|authors|matches)|asks(?:/[^/]+/(?:answer|dismiss|files/(?:content|raw)))?|` +
 	`mux-update|agent-start-flags|cli-start-mode|` +
 	`plan-limits(?:/(?:refresh|consent|statusline))?|claude-hook/(?:state|settings)|hc/(?:restore-screen|layout-source)|worktree-setup(?:/(?:suggest|rerun|runs/[^/]+(?:/log)?|proposal(?:/apply)?))?|` +
@@ -111,11 +111,12 @@ const maxForwardedStreams = 32
 // or session is still signed in (a revoke in another process, an expiry).
 var forwardedStreamRecheck = 15 * time.Second
 
-// machineFinishRe is a job's finish, or its confirm, among the routes;
-// machineFinishJobRe the finish only, with the job's id.
+// machineFinishRe is a job's finish, its confirm, or the user's own, among
+// the routes; machineFinishJobRe a finish an open question holds back, with
+// the job's id: the confirm answers one.
 var (
-	machineFinishRe    = regexp.MustCompile(`^jobs/[^/]+/finish(?:/env)?$`)
-	machineFinishJobRe = regexp.MustCompile(`^jobs/([^/]+)/finish$`)
+	machineFinishRe    = regexp.MustCompile(`^jobs/[^/]+/finish(?:/(?:env|user))?$`)
+	machineFinishJobRe = regexp.MustCompile(`^jobs/([^/]+)/finish(?:/user)?$`)
 )
 
 // machineRunRe is a job's run approval or retry among the routes;

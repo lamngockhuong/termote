@@ -45,7 +45,7 @@ Part of the [security invariants](README.md): other Termote servers reached over
   mode in pwa.md) answer 403 `machine_forbidden` before any handler,
   whatever the role and origin (cleaned path, `machineForbidden(p, a)`, run after the role and origin are
   read). Of a job (`/api/mux/jobs/{id}/...`, see Dialog delegation): `finish` only from the other
-  Termote's CLI (`originCLIAuth`: full role, origin `socket`), `finish/env`, `grants*`, `run/approve`,
+  Termote's CLI (`originCLIAuth`: full role, origin `socket`), `finish/env`, `finish/user`, `grants*`, `run/approve`,
   `run/retry` and `/api/mux/jobs/runs/approve` (several at once) only from a full browser signed in there (`signedInBrowserOrigin`: `password` or `device`), any other
   `finish/*`, and `run` with any other `run/*`, never, else 403 `machine_forbidden` (`TestMachineForbiddenJobRoutesByOrigin`,
   `TestBridgeAuthForbidsByOrigin`); their handlers check the same (`canGrant`, which is false for the
@@ -241,7 +241,7 @@ Part of the [security invariants](README.md): other Termote servers reached over
   match the allowlist (`snapshot`, `overview`, `activity`, `system`, `gate`, `stream-token`, `stream`,
   `health`, `uploads`, `files/places`, `tabs*`, `panes*`, `groups*`, `worktrees*`, `tasks*`,
   `templates*`, `recent-groups*`, `usage` (every session's token totals), of the job ledger `jobs`,
-  `jobs/{id}`, `jobs/{id}/ci`, `jobs/{id}/event`, `jobs/{id}/finish`, `jobs/{id}/finish/env` and
+  `jobs/{id}`, `jobs/{id}/ci`, `jobs/{id}/event`, `jobs/{id}/finish`, `jobs/{id}/finish/env`, `jobs/{id}/finish/user` and
   `jobs/{id}/grants*`, and `jobs/runs/approve` (the machine decides each by origin on the bridge, Machine bridge), `schedules`,
   `schedules/{id}`, `schedules/{id}/missed`, `schedule-preview`, `schedule-proposals`,
   `schedule-proposals/{id}`, `pr-triggers`, `pr-triggers/{id}` (`legacy` and `default-base` among them) and `pr-triggers/{id}/reviewers`,

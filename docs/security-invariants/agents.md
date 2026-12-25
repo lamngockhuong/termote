@@ -1893,7 +1893,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `TestIssueSearchQuota`, `TestIssueGhErrors`, `TestShellAgentStartIssueLine`,
   `TestShellAgentStartIssueFallback`, `TestAgentsStartIssueJob`, `TestPRReadClosingFallback`).
 - **Finishing a job** (`POST /api/mux/jobs/{id}/finish`, `server/job_finish.go`,
-  `server/job_finish_git.go`, `server/cli_agents_finish.go`): `termote agents job finish <id> [--close]
+  `server/job_finish_git.go`, `server/cli_agents_finish.go`; the user's own from the PWA,
+  `server/job_finish_user.go`, is at the end of this entry): `termote agents job finish <id> [--close]
   [--remove-worktree] [--close-tabs <key>,...]` closes the tab of a job its own orchestrator started and removes the worktree
   the job made, after the user said yes. With `removeWorktree`, once the first checks and the CI read
   passed and before the pane's lock and the worktree slot, the repository's teardown runs in the job's
@@ -1914,16 +1915,26 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   pane's once its `start --job` ran there, until a start from another pane or from one Termote
   cannot tell), or else a job one of the server's loops made (`job.serverMade`: its run's
   `approvedFrom` is a schedule or a pull request trigger, `createdBy` is `<source>:<id>` of that
-  template, which no client sets, and `startedBy` is the dispatcher or empty) finished from a pane
-  here: never for a `by` that is an origin key (another Termote keeps its own rule, 403
-  `finish_not_mine`), and never from the pane of the agent (`jobAgent.Key`) of any such job not
-  finished, its own included (403 `finish_from_job_agent`): that agent may be reading another
+  template, which no client sets, and `startedBy` is the dispatcher or empty), or an orphan (next),
+  finished from a pane here (`finishUnowned`): never for a `by` that is an origin key (another Termote keeps its own rule, 403
+  `finish_not_mine`), and never from the pane of the agent (`jobAgent.Key`) of any job a schedule or a
+  trigger made (`job.templateMade`, whoever started it since) that is not finished, its own included (403 `finish_from_job_agent`): that agent may be reading another
   person's text, a pull request's, and would otherwise close another job's tab and worktree. On this
   machine a job's owner guards against mistakes only, not against the user's own panes: the local
   socket runs with the user's rights, takes any `by` or `startedBy` a client sends, and `job set
   --state` checks no caller there (the pane it names, `changedBy`, only goes into the history as the
   state event's `by`, never an origin key); every other check below holds for a server-made job
-  as for any (`TestJobFinishServerMade*`), the job in `review` or
+  and an orphan as for any (`TestJobFinishServerMade*`, `TestJobFinishOrphan*`). An orphan is a job whose
+  own panes are all closed (`ownersGone`, `server/job_owner.go`): of `createdBy` and `startedBy`, at least one
+  is a pane's key and every one that is a pane's is gone (`orphanKeys`: `pwa`, the dispatcher and a
+  template own nothing; `cli`, `machine` or an origin key beside it, which nobody can tell gone, is never
+  an orphan). Gone means both missing from a new snapshot, whatever runs at that address (a shell left there, or
+  a tmux `%N` used again, still counts as there), and said not to exist by the backend itself
+  (`taskMux.IdleShell`'s `errTaskTargetGone`; herdr-core's `paneGone`, since its `IdleShell` also calls a
+  terminal it does not show gone): a snapshot or an answer that fails, a backend that cannot tell
+  (psmux) and a key of another backend all count as a pane still there, 403 `finish_not_mine`. `by` must be a pane of
+  that snapshot. The owner is checked again under the locks. The CLI only looks at the snapshot
+  (`orphanedIn`) before it sends; under `--machine` neither rule applies. Then the job in `review` or
   finished (409 `finish_job_active`), also while its check only waits for a slot. A new snapshot, past Herdr's cache (`invalidate`), finds the
   job's pane by its agent's activity key whatever runs there: an agent that is not the job's
   (`jobAgent.matches`) is 409 `finish_agent_changed`, one working 409 `finish_agent_working`; a pane
@@ -2011,10 +2022,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   the CLI asked for (`finishJob`, its `updated` the job as the user read it, `by` and `close` from the
   ask, `--remove-worktree`), every check above again, with those names allowed (`jobFinishInput.envOK`,
   unexported, so no request body sets it) and the waiting tabs' keys as `closeTabs` (the CLI's own when
-  the ask is over files alone): a file that differs and is not among them still refuses, and a tab opened
+  the ask is over files alone; who made the job is not checked again, since the refusal that made the ask did, so an
+  orchestrator closed while its finish waited does not void the user's yes): a file that differs and is not among them still refuses, and a tab opened
   or replaced since is `finish_tabs_changed`, the ask then naming the tabs found.
   `audit: job_env_confirmed` (job, the count of files, via), `job_tabs_confirmed` (job, the count of
-  tabs, via), each only when the ask holds files or tabs, and `job_env_dismissed` (job, via). An open ask of the job's is 409 `finish_open_ask`, except for a finish the user confirmed in the PWA (`jobFinishInput.confirmed`, set only by `finish/env`): that confirm answers the question. For a job in `review`
+  tabs, via), each only when the ask holds files or tabs, and `job_env_dismissed` (job, via). An open ask of the job's is 409 `finish_open_ask`, except for a finish the user confirmed in the PWA (`jobFinishInput.confirmed`, set only by `finish/env` for a finish the CLI asked): that confirm answers the question. For a job in `review`
   with no merged pull request at HEAD known, the job's pull requests are read once
   (`ciPoller.refresh`) before any lock, waited for 20 s at most (the read goes on in the
   background); what it says only decides whether the branch goes. Then the agent's pane lock
@@ -2082,6 +2094,25 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   first reads before the locks, bounded per pane only (`muxTimeout`, one that times out refuses); the
   CLI waits 5 minutes and never sends again, and its hang-up ends a finish still before the locks, a
   refusal.
+  **The user's own finish** (`POST /api/mux/jobs/{id}/finish/user`, `handleFinishUser`,
+  `server/job_finish_user.go`; Finish and clean up in the job's details): `requireWriteRole`, then `canGrant` only
+  (403 `finish_user_pwa_only`: never the local socket, Basic auth, a server without sign-in, nor the
+  bridge but for a browser signed in there, `machineForbidden`), so no agent uses it to get past the
+  owner's check; a 4 KB body `{updated, close, removeWorktree, readTs}` (`updated` and one of the two;
+  `readTs` empty or RFC 3339, else 400), a ledger a newer Termote wrote 409 `newer_format`. It runs the same `finishJob`
+  with `by` set by the server to `pwa` (never read from the body) and `jobFinishInput.user` and `readTS`,
+  unexported, so the CLI's body cannot claim them (`TestJobFinishUserPWAOnly`). Every check above
+  holds, an open question too, but for three that are about a pane: who made the job, the pane the command
+  runs in, and the read mark, which only an orchestrator's `read` moves. Instead of the mark, the dialog
+  warns of a turn not read and sends the time of the agent's last entry it showed: a later one is 409
+  `finish_new_turn`. One more holds here only: another job not finished with the same agent or worktree,
+  or a later one that made that worktree again, is 409 `finish_other_job` (`jobUsedByOther`). A refusal over
+  ignored env files or other tabs waits in `finishEnvAsks` as the CLI's does, marked `user` with its `readTS`: its confirm in
+  `finish/env` runs as the user's (an open ask still holds it, `finish_new_turn` drops it).
+  `audit: job_finish_user` (job, close, worktree, via) before the finish's own lines. What the button offers
+  is the view's `cleanup` (`cleanupOf`: for a job in review or finished, the names of its agent's tab and that
+  tab's workspace, and whether the worktree it made is there), a hint for full clients only. For a job of a
+  machine, a question about it kept on this server holds it as it holds the CLI's (`machineFinishJobRe`).
 - **Job dispatcher** (`server/job_run.go`, `server/job_dispatch.go`, `server/job_dispatch_gate.go`,
   `POST /api/mux/jobs/{id}/run/approve|retry`, `POST /api/mux/jobs/runs/approve` and the chains of
   `server/job_chain.go`, `GET`/`PUT /api/mux/dispatch`, the `run` field of the job

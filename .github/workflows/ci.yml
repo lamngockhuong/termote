@@ -731,7 +731,7 @@ jobs:
       # second server with a password, on its own port, tmux socket, session
       # and state dir (the paired devices), for devices.spec.ts,
       # signins.spec.ts, login-link.spec.ts, prompt-templates.spec.ts,
-      # tasks.spec.ts, review.spec.ts, pr-triggers.spec.ts (saving a trigger
+      # tasks.spec.ts, review.spec.ts, job-cleanup.spec.ts, pr-triggers.spec.ts (saving a trigger
       # approves it, which takes a signed-in browser) and the view-only part
       # of files-upload.spec.ts alone. The password is made here and never
       # printed. pwa/e2e/bin first on PATH: its stand-in gh answers as a gh
@@ -772,7 +772,7 @@ jobs:
           TMUX_SESSION: e2e-auth
           TERMOTE_E2E_GH: "1"
           TERMOTE_E2E_GH_DIR: ${{ runner.temp }}/gh-auth
-        run: TMUX_SOCKET="$RUNNER_TEMP/tmux-auth.sock" pnpm exec playwright test devices signins login-link prompt-templates tasks e2e/review files-upload terminal-reconnect e2e/pr-triggers --workers=1
+        run: TMUX_SOCKET="$RUNNER_TEMP/tmux-auth.sock" pnpm exec playwright test devices signins login-link prompt-templates tasks e2e/review files-upload terminal-reconnect e2e/pr-triggers job-cleanup --workers=1
 
       # Places (--allow-path): a third server, configured from the
       # environment like the others, offers one folder (TERMOTE_PLACES) on

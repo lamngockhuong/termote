@@ -4638,6 +4638,10 @@ export interface Job {
   // in the main checkout: the tabs and the files' names, for the user to
   // confirm (full clients; kept in the server's memory only)
   envConfirm?: JobEnvConfirm
+  // What a job in review or finished left, for the user to clean up here
+  // (full clients of a server that takes it): its agent's tab, or the shell
+  // it left, and whether the worktree it made is still there
+  cleanup?: JobCleanup
   // The teardown run before the job's worktree was removed, its state only
   teardown?: SetupRunRef
   // The worktree's setup run (view-only clients, which get no worktree)
@@ -4803,6 +4807,13 @@ export interface JobEnvConfirm {
   // Absent from a server before the tabs' confirm
   tabs?: JobFinishTab[]
   at: string
+  // The user started this cleanup here, not the orchestrator
+  user?: boolean
+}
+
+export interface JobCleanup {
+  tab?: { name: string; group: string }
+  worktree?: boolean
 }
 
 // A tab the cleanup closes besides the job's: key is what the confirm
@@ -5171,6 +5182,38 @@ export async function confirmFinishEnv(
     job: replyJob(body.job),
     worktreeRemoved: body.worktreeRemoved === true,
   }
+}
+
+// The user's own cleanup of a job: closes its agent's tab (close), removes
+// the worktree it made (removeWorktree), and a job in review is done.
+// readTs: the time of the agent's last answer the user was shown, a newer
+// one refuses (finish_new_turn). Waits as confirmFinishEnv. Throws
+// RequestError (finish_worktree_env and finish_tabs_open wait for
+// confirmFinishEnv; finish_other_job, finish_user_pwa_only, job_conflict and
+// any refusal of the cleanup itself).
+export async function finishJobByUser(
+  id: string,
+  what: {
+    updated: string
+    close: boolean
+    removeWorktree: boolean
+    readTs: string
+  },
+  teardownMs = 0,
+): Promise<Job> {
+  const res = await fetch(
+    `${apiBase()}/jobs/${encodeURIComponent(id)}/finish/user`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(what),
+      signal: AbortSignal.timeout(
+        FINISH_REQUEST_TIMEOUT_MS + Math.max(0, teardownMs),
+      ),
+    },
+  )
+  if (!res.ok) throw await requestError(res)
+  return replyJob((await res.json()).job)
 }
 
 // Above the server's worst case for a cleanup

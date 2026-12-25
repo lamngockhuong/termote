@@ -239,6 +239,29 @@ export default {
   'jobs.grant.revokeTitle': 'Thu hồi ủy quyền này?',
   'jobs.envConfirm.note_other':
     'Lượt dọn dẹp do orchestrator yêu cầu đang chờ bạn: xóa worktree sẽ xóa {count} file .env bị git bỏ qua và khác với bản ở checkout chính',
+  'jobs.envConfirm.myNote_other':
+    'Lượt dọn dẹp của bạn cần xác nhận thêm: xóa worktree sẽ xóa {count} file .env bị git bỏ qua và khác với bản ở checkout chính',
+  'jobs.envConfirm.myTabsNote_one':
+    'Lượt dọn dẹp của bạn cần xác nhận thêm: xóa worktree sẽ đóng {count} tab khác trong workspace của nó (một shell đang chờ ở dấu nhắc)',
+  'jobs.envConfirm.myTabsNote_other':
+    'Lượt dọn dẹp của bạn cần xác nhận thêm: xóa worktree sẽ đóng {count} tab khác trong workspace của nó (đều là shell đang chờ ở dấu nhắc)',
+  'jobs.envConfirm.myBody':
+    'Các file sẽ bị xóa hẳn cùng worktree. File nào còn cần, hãy lưu lại trước.',
+  'jobs.cleanup.button': 'Kết thúc và dọn',
+  'jobs.cleanup.running': 'Đang dọn…',
+  'jobs.cleanup.title': 'Kết thúc và dọn việc này?',
+  'jobs.cleanup.tab': 'Đóng tab {tab} trong {workspace}',
+  'jobs.cleanup.worktree':
+    'Xóa hẳn worktree {dir}, kể cả mọi file trong đó mà git bỏ qua (kết quả build, gói đã cài, cấu hình cục bộ)',
+  'jobs.cleanup.branch':
+    'Xóa nhánh {branch} nếu pull request của nó đã merge, nếu chưa thì giữ lại',
+  'jobs.cleanup.review': 'Đánh dấu việc này là đã xong',
+  'jobs.cleanup.unread':
+    'Orchestrator chưa đọc câu trả lời cuối của agent ({ago}). Nếu bạn cũng chưa đọc, hãy đọc trước.',
+  'jobs.cleanup.unreadNoTime':
+    'Orchestrator chưa đọc câu trả lời cuối của agent. Nếu bạn cũng chưa đọc, hãy đọc trước.',
+  'jobs.cleanup.done': 'Đã dọn dẹp xong việc này',
+  'jobs.cleanup.failed': 'Không dọn được việc này',
   'jobs.envConfirm.review': 'Xem các file',
   'jobs.envConfirm.dismiss': 'Bỏ qua',
   'jobs.envConfirm.title': 'Xóa các file này cùng worktree?',

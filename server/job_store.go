@@ -763,12 +763,17 @@ func (j job) ownedBy(key string) bool {
 // no pane owns it. Its run names the template it came from, which no client
 // can set (applyRunInput), and its creator is that template.
 func (j job) serverMade() bool {
+	return j.templateMade() && (j.StartedBy == "" || j.StartedBy == startedByDispatcher)
+}
+
+// templateMade: a schedule or a pull request trigger made j, whoever started
+// it since.
+func (j job) templateMade() bool {
 	if j.Run == nil || j.Run.ApprovedFrom == nil {
 		return false
 	}
 	from := j.Run.ApprovedFrom
-	return (from.Source == scheduleSource || from.Source == prTriggerSource) && j.CreatedBy == from.Source+":"+from.ID &&
-		(j.StartedBy == "" || j.StartedBy == startedByDispatcher)
+	return (from.Source == scheduleSource || from.Source == prTriggerSource) && j.CreatedBy == from.Source+":"+from.ID
 }
 
 // renameGroup follows a Zellij group renamed from from to to, as the

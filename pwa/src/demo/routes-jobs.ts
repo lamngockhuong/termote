@@ -793,6 +793,32 @@ const confirmEnv: Handler = (req) => {
   })
 }
 
+// The user's own cleanup, as server/job_finish_user.go: what the job left
+// goes, and one in review is done
+const finishUser: Handler = (req) => {
+  const j = find(req)
+  if (!j) return notFound()
+  const { updated, close, removeWorktree } = req.body ?? {}
+  if (close !== true && removeWorktree !== true)
+    return fail(400, 'invalid_request', 'close or removeWorktree is required')
+  if (updated !== j.updated) return conflict(j)
+  if (j.state === 'todo' || j.state === 'active')
+    return fail(409, 'finish_job_active', 'the job is not in review')
+  const did = [
+    close === true && 'tab closed',
+    removeWorktree === true && 'worktree removed; branch kept',
+  ].filter(Boolean)
+  if (removeWorktree === true) j.worktree = undefined
+  j.cleanup = undefined
+  if (j.state === 'review') j.state = 'done'
+  event(req, j, 'finished', did.join('; '))
+  return json({
+    job: view(req.state, j),
+    closed: close === true,
+    worktreeRemoved: removeWorktree === true,
+  })
+}
+
 const dismissEnv: Handler = (req) => {
   const j = find(req)
   if (!j) return notFound()
@@ -889,4 +915,5 @@ export const JOB_ROUTES: Record<string, Handler> = {
   'POST /jobs/{id}/ci': ci,
   'POST /jobs/{id}/finish/env': confirmEnv,
   'DELETE /jobs/{id}/finish/env': dismissEnv,
+  'POST /jobs/{id}/finish/user': finishUser,
 }

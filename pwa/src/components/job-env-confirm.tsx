@@ -15,7 +15,8 @@ interface Props {
   canConfirm: boolean
 }
 
-// The cleanup the orchestrator asked for, held back by other tabs of the
+// The cleanup the orchestrator, or the user (job-cleanup-section.tsx),
+// asked for, held back by other tabs of the
 // worktree's workspace, shells waiting at their prompt, or by ignored .env
 // files the main checkout does not hold the same: the tabs and the files'
 // names (never their contents, which the server never sends), and the
@@ -26,6 +27,8 @@ export function JobEnvConfirmNotice({ job, canConfirm }: Props) {
   const { t } = useT()
   const files = job.envConfirm?.files ?? []
   const tabs = job.envConfirm?.tabs ?? []
+  // The user's own cleanup names no orchestrator
+  const mine = !!job.envConfirm?.user
   const both = tabs.length > 0 && files.length > 0
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -65,8 +68,13 @@ export function JobEnvConfirmNotice({ job, canConfirm }: Props) {
     <div className="flex flex-col gap-2 rounded-panel border border-warning/40 bg-warning/5 p-3">
       <p className="m-0 text-warning">
         {tabs.length > 0
-          ? t('jobs.envConfirm.tabsNote', { count: tabs.length })
-          : t('jobs.envConfirm.note', { count: files.length })}
+          ? t(
+              mine ? 'jobs.envConfirm.myTabsNote' : 'jobs.envConfirm.tabsNote',
+              { count: tabs.length },
+            )
+          : t(mine ? 'jobs.envConfirm.myNote' : 'jobs.envConfirm.note', {
+              count: files.length,
+            })}
       </p>
       {both && (
         <p className="m-0 text-warning">
@@ -152,7 +160,9 @@ export function JobEnvConfirmNotice({ job, canConfirm }: Props) {
                 </li>
               ))}
             </ul>
-            <p className="m-0">{t('jobs.envConfirm.body')}</p>
+            <p className="m-0">
+              {t(mine ? 'jobs.envConfirm.myBody' : 'jobs.envConfirm.body')}
+            </p>
           </>
         )}
       </ConfirmDialog>

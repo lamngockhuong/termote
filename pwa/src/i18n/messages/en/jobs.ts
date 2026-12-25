@@ -316,6 +316,31 @@ export default {
     "The orchestrator's cleanup waits for you: removing the worktree deletes {count} .env file git ignores that the main checkout does not hold the same",
   'jobs.envConfirm.note_other':
     "The orchestrator's cleanup waits for you: removing the worktree deletes {count} .env files git ignores that the main checkout does not hold the same",
+  'jobs.envConfirm.myNote_one':
+    'Your cleanup waits for one more yes: removing the worktree deletes {count} .env file git ignores that the main checkout does not hold the same',
+  'jobs.envConfirm.myNote_other':
+    'Your cleanup waits for one more yes: removing the worktree deletes {count} .env files git ignores that the main checkout does not hold the same',
+  'jobs.envConfirm.myTabsNote_one':
+    'Your cleanup waits for one more yes: removing the worktree closes {count} other tab of its workspace, a shell waiting at its prompt',
+  'jobs.envConfirm.myTabsNote_other':
+    'Your cleanup waits for one more yes: removing the worktree closes {count} other tabs of its workspace, shells waiting at their prompt',
+  'jobs.envConfirm.myBody':
+    'They are deleted for good with the worktree. Save any you still need first.',
+  'jobs.cleanup.button': 'Finish and clean up',
+  'jobs.cleanup.running': 'Cleaning up…',
+  'jobs.cleanup.title': 'Finish and clean up this job?',
+  'jobs.cleanup.tab': 'Closes the tab {tab} in {workspace}',
+  'jobs.cleanup.worktree':
+    'Deletes the worktree {dir} for good, with every file in it git ignores (build output, installed packages, local settings)',
+  'jobs.cleanup.branch':
+    'Deletes the branch {branch} if its pull request is merged, else keeps it',
+  'jobs.cleanup.review': 'Marks the job done',
+  'jobs.cleanup.unread':
+    "The orchestrator has not read the agent's last answer ({ago}). Read it first if you have not.",
+  'jobs.cleanup.unreadNoTime':
+    "The orchestrator has not read the agent's last answer. Read it first if you have not.",
+  'jobs.cleanup.done': 'The job was cleaned up',
+  'jobs.cleanup.failed': 'Could not clean up the job',
   'jobs.envConfirm.review': 'Review files',
   'jobs.envConfirm.dismiss': 'Dismiss',
   'jobs.envConfirm.title': 'Delete these files with the worktree?',

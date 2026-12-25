@@ -116,6 +116,7 @@ func TestAgentsJobFinishRefusedHere(t *testing.T) {
 		want   string
 	}{
 		{"not mine", func(j *jobView) { j.CreatedBy = "pwa" }, []string{"--close"}, "was not made or started from this pane"},
+		{"another Termote's", func(j *jobView) { j.CreatedBy, j.StartedBy = testOrigin, "w1:pX" }, []string{"--close"}, "was not made or started from this pane"},
 		{"started elsewhere", func(j *jobView) { j.CreatedBy, j.StartedBy = "pwa", "w1:pA" }, []string{"--close"}, "was not made or started from this pane"},
 		{"active", func(j *jobView) { j.State = "active" }, []string{"--close"}, "job j1 is active; after the user's yes: termote agents job set j1 --state review"},
 		{"its check runs", func(j *jobView) { j.State, j.Check = "active", &jobCheck{State: checkRunning} }, []string{"--close"},
@@ -332,5 +333,30 @@ func TestAgentsJobFinishStartedHere(t *testing.T) {
 	s.set("POST /api/mux/jobs/j1/finish", jsonAnswer(jobFinishReply{Job: done, Closed: true, JobUpdated: true}))
 	if err := finishRun(tc, "j1", "--close"); err != nil || !strings.Contains(lastPost(s, "/api/mux/jobs/j1/finish"), `"by":"w1:pO"`) {
 		t.Errorf("started here: %v (%s)", err, tc.stderr)
+	}
+}
+
+// A job whose own panes are closed, and one a schedule or a trigger made,
+// are the server's to judge: the CLI sends the finish.
+func TestAgentsJobFinishUnowned(t *testing.T) {
+	for name, change := range map[string]func(j *jobView){
+		"orphan": func(j *jobView) { j.CreatedBy = "w1:pX" },
+		"server made": func(j *jobView) {
+			j.CreatedBy, j.StartedBy = "schedule:0123456789abcdef", startedByDispatcher
+			j.Run = &jobRun{Kind: "claude", ApprovedFrom: &jobRunSource{Source: scheduleSource, ID: "0123456789abcdef"}}
+		},
+	} {
+		tc, s, j := finishCLI(t)
+		change(j)
+		done := *j
+		done.State = "done"
+		s.set("POST /api/mux/jobs/j1/finish", jsonAnswer(jobFinishReply{Job: done, Closed: true, JobUpdated: true}))
+		if err := finishRun(tc, "j1", "--close"); err != nil || !strings.Contains(lastPost(s, "/api/mux/jobs/j1/finish"), `"by":"w1:pO"`) {
+			t.Errorf("%s: %v %s", name, err, tc.stderr)
+		}
+		s.set("POST /api/mux/jobs/j1/finish", answer(http.StatusForbidden, `{"error":"no","code":"finish_not_mine"}`))
+		if err := finishRun(tc, "j1", "--close"); err == nil || !strings.Contains(err.Error(), "Finish and clean up") {
+			t.Errorf("%s refused: %v", name, err)
+		}
 	}
 }

@@ -318,6 +318,35 @@ describe('demo plan routes: a cleanup waiting on .env files', () => {
     expect(res.body.job.events.at(-1).text).toMatch(/^1 other tab closed; /)
   })
 
+  it("runs the user's own cleanup of what a job left", async () => {
+    const j = state.jobs.find((x) => x.cleanup)!
+    const path = `/jobs/${j.id}/finish/user`
+    let res = await call('POST', path, { updated: j.updated })
+    expect(res.status).toBe(400)
+    res = await call('POST', path, { updated: 'old', removeWorktree: true })
+    expect(res.body.code).toBe('job_conflict')
+    res = await call('POST', path, {
+      updated: j.updated,
+      close: true,
+      removeWorktree: true,
+    })
+    expect(res.body).toMatchObject({ closed: true, worktreeRemoved: true })
+    expect(res.body.job.state).toBe('done')
+    expect(res.body.job.cleanup).toBeUndefined()
+    expect(res.body.job.worktree).toBeUndefined()
+    // Done already, it stays so; one at work is refused
+    res = await call('POST', path, { updated: j.updated, close: true })
+    expect(res.body.job.events.at(-1).text).toBe('tab closed')
+    const active = state.jobs.find((x) => x.state === 'active')!
+    res = await call('POST', `/jobs/${active.id}/finish/user`, {
+      updated: active.updated,
+      close: true,
+    })
+    expect(res.body.code).toBe('finish_job_active')
+    res = await call('POST', '/jobs/0000000000000000/finish/user', {})
+    expect(res.status).toBe(404)
+  })
+
   it('drops the ask', async () => {
     waiting()
     const res = await call('DELETE', `/jobs/${DARK}/finish/env`)

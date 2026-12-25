@@ -84,7 +84,7 @@ export default {
   'errors.finish_env_changed':
     'Các tab hoặc file .env cần xác nhận đã thay đổi. Hãy xem lại',
   'errors.finish_env_none':
-    'Không còn lượt dọn dẹp nào chờ xác nhận này. Hãy nhờ orchestrator chạy lại',
+    'Không còn lượt dọn dẹp nào chờ xác nhận này. Hãy dọn lại, hoặc nhờ orchestrator chạy lại',
   'errors.finish_env_pwa_only':
     'Chỉ bạn mới xác nhận được thao tác này, từ ứng dụng đã đăng nhập bằng mật khẩu hoặc thiết bị đã ghép',
   'errors.finish_failed': 'Không dọn được việc này',
@@ -100,6 +100,12 @@ export default {
   'errors.finish_not_mine': 'Chỉ agent đã giao việc này mới dọn được nó ở đây',
   'errors.finish_from_job_agent':
     'Agent của việc do Termote tự khởi động không được dọn việc do lịch hay trigger tạo ra',
+  'errors.finish_new_turn':
+    'Agent vừa trả lời thêm sau lúc bạn xem. Hãy đọc câu trả lời cuối rồi thử lại',
+  'errors.finish_other_job':
+    'Một việc khác đang dùng agent hoặc worktree của việc này',
+  'errors.finish_user_pwa_only':
+    'Chỉ bạn mới dọn được việc theo cách này, từ ứng dụng đã đăng nhập bằng mật khẩu hoặc thiết bị đã ghép',
   'errors.finish_open_ask': 'Vẫn còn một câu hỏi về việc này đang chờ trả lời',
   'errors.finish_self':
     'Tab hoặc worktree của việc này chứa chính agent đang dọn nó',

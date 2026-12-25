@@ -14,6 +14,7 @@ import {
   fetchAsks,
   fetchDispatch,
   fetchJobs,
+  finishJobByUser,
   type Job,
   jobCI,
   jobRunAction,
@@ -718,6 +719,29 @@ describe('ask requests', () => {
     const err = await dismissAsk('Q1', 'u1').catch((e: unknown) => e)
     expect(err).toBeInstanceOf(RequestError)
     expect(err).toMatchObject({ status: 409, code: 'ask_closed' })
+  })
+})
+
+describe("the user's own cleanup of a job", () => {
+  it('sends what goes and the answer shown, then answers the job', async () => {
+    const what = {
+      updated: 'u1',
+      close: true,
+      removeWorktree: false,
+      readTs: 't1',
+    }
+    const sent = mockFetch({ job: JOB, closed: true })
+    expect(await finishJobByUser(JOB.id, what)).toEqual(JOB)
+    expect(sent[0]).toEqual({
+      url: `/api/mux/jobs/${JOB.id}/finish/user`,
+      method: 'POST',
+      body: what,
+    })
+    mockFetch({ code: 'finish_new_turn', error: 'x' }, 409)
+    await expect(finishJobByUser(JOB.id, what)).rejects.toMatchObject({
+      status: 409,
+      code: 'finish_new_turn',
+    })
   })
 })
 

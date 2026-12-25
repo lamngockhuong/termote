@@ -99,8 +99,9 @@ func (c *cli) agentsJobFinish(args []string) error {
 	switch {
 	case self == "":
 		return fmt.Errorf("Termote cannot tell which pane this command runs in; finish the job in the PWA: close its tab, then remove its worktree under Worktrees")
-	case !c.mineJob(j, self):
-		return fmt.Errorf("job %s was not made or started from this pane; only a job you made or started is finished here", id)
+	case !c.mineJob(j, self) && (c.machine.id != "" || !j.serverMade() && !orphanedIn(snap, j.job)):
+		return fmt.Errorf("job %s was not made or started from this pane; only a job you made or started, or one whose own panes "+
+			"are all closed, is finished here: the user finishes it in the PWA (Finish and clean up, in the job's details)", id)
 	case j.State != "review" && !jobFinished(j.State):
 		what := ""
 		switch {
@@ -302,7 +303,9 @@ func finishRefusal(r agentsReply, j jobView) error {
 		hint = "; another workspace works in the worktree (or its workspace has too many tabs): ask the user to close it first"
 	case "finish_needs_close", "finish_needs_remove":
 		hint = "; run it with both: termote agents job finish " + id + " --close --remove-worktree"
-	case "finish_worktree_not_made", "finish_not_mine", "finish_self_unknown", "tab_confirm_required":
+	case "finish_not_mine", "finish_self_unknown":
+		hint = "; the user finishes it in the PWA (Finish and clean up, in the job's details)"
+	case "finish_worktree_not_made", "tab_confirm_required":
 		hint = "; the user finishes it in the PWA"
 	case "finish_from_job_agent":
 		hint = "; this pane runs the agent of a job a schedule or a trigger made: the orchestrator or the user finishes it"

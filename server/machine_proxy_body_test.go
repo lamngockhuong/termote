@@ -209,6 +209,7 @@ func TestMachineProxyHeaderWaitAndMaybeSent(t *testing.T) {
 		{"GET", "snapshot", "machine_offline", 0},
 		{"POST", "jobs/4723c86c728c9838/event", "machine_maybe_sent", 0},
 		{"POST", "jobs/4723c86c728c9838/finish", "machine_maybe_sent", 500 * time.Millisecond},
+		{"POST", "jobs/4723c86c728c9838/finish/user", "machine_maybe_sent", 500 * time.Millisecond},
 	} {
 		start := time.Now()
 		req := onLocalSocket(apiRequest(c.method, base+c.path, `{"kind":"sent"}`))

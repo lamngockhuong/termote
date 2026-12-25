@@ -240,6 +240,20 @@ func (m *hcMux) IdleShell(ctx context.Context, target string) (string, int, bool
 	return shell, pid, t.Foreground != nil && t.Foreground.Pid == pid, nil
 }
 
+// paneGone: the core runs and has no terminal id. IdleShell also calls gone
+// an id of another shape and a terminal herdr-core does not show, which may
+// both be alive.
+func (m *hcMux) paneGone(ctx context.Context, id string) (bool, error) {
+	if !validHcAddress(id) {
+		return false, inputError("invalid pane id")
+	}
+	if err := m.view(ctx, false); err != nil {
+		return false, hcError(err)
+	}
+	_, ok := m.state.terminal(id)
+	return !ok, nil
+}
+
 func (m *hcMux) Interrupt(ctx context.Context, target string) error {
 	if _, err := m.requirePane(ctx, target); err != nil {
 		return err

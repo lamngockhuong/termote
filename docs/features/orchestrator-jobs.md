@@ -23,18 +23,19 @@ jobs too (made by `schedule:<id>`, titled with their run's date and time).
 
 ## Where it is reached
 
-| Entry point                                                        | Who                                                | Note                                                                                         |
-| ------------------------------------------------------------------ | -------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `termote agents jobs [--workspace] [--mine] [--ready] [--all]`     | Orchestrator agent, user                           | Lists the ledger (`server/cli_agents_jobs.go#cli.agentsJobs`)                                |
-| `termote agents job add \| show \| set \| remove`                  | Same                                               | Usage at `server/cli_agents.go#agentsUsage`                                                  |
-| `termote agents jobs prune [--older-than] [--dry-run]`             | Same                                               | Removes finished jobs (`server/cli_agents_jobs.go#cli.agentsJobsPrune`)                      |
-| `termote agents job ci <id> [--refresh] [--send \| --send-review]` | Same                                               | The job's pull requests (`server/cli_agents_ci.go`)                                          |
-| `termote agents job finish <id> [--close] [--remove-worktree]`     | The orchestrator pane that made or last started it | After the user's yes (`server/cli_agents_finish.go`, `server/job_store.go#job.ownedBy`)      |
-| `termote agents job export \| import`                              | Same                                               | Jobs to do moved between machines in a file (`server/cli_agents_jobs_transfer.go`)           |
-| `termote agents start --job <id>`                                  | Orchestrator                                       | Takes up a job to do, see the CLI spec                                                       |
-| Overview > Plan tab                                                | Every PWA client                                   | Columns of open jobs, a Finished table (`pwa/src/components/overview-jobs.tsx#OverviewJobs`) |
-| `/api/mux/jobs*` routes                                            | PWA and CLI                                        | Registered at `server/job_routes.go#agentAPI.registerJobRoutes`                              |
-| Pull request poller (background)                                   | Nobody                                             | Follows every unfinished job's pull requests (`server/job_ci.go`)                            |
+| Entry point                                                        | Who                                                                                   | Note                                                                                                                                                 |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `termote agents jobs [--workspace] [--mine] [--ready] [--all]`     | Orchestrator agent, user                                                              | Lists the ledger (`server/cli_agents_jobs.go#cli.agentsJobs`)                                                                                        |
+| `termote agents job add \| show \| set \| remove`                  | Same                                                                                  | Usage at `server/cli_agents.go#agentsUsage`                                                                                                          |
+| `termote agents jobs prune [--older-than] [--dry-run]`             | Same                                                                                  | Removes finished jobs (`server/cli_agents_jobs.go#cli.agentsJobsPrune`)                                                                              |
+| `termote agents job ci <id> [--refresh] [--send \| --send-review]` | Same                                                                                  | The job's pull requests (`server/cli_agents_ci.go`)                                                                                                  |
+| `termote agents job finish <id> [--close] [--remove-worktree]`     | The orchestrator pane that made or last started it, or any pane once those are closed | After the user's yes (`server/cli_agents_finish.go`, `server/job_store.go#job.ownedBy`)                                                              |
+| `termote agents job export \| import`                              | Same                                                                                  | Jobs to do moved between machines in a file (`server/cli_agents_jobs_transfer.go`)                                                                   |
+| `termote agents start --job <id>`                                  | Orchestrator                                                                          | Takes up a job to do, see the CLI spec                                                                                                               |
+| Overview > Plan tab                                                | Every PWA client                                                                      | Columns of open jobs, a Finished table (`pwa/src/components/overview-jobs.tsx#OverviewJobs`)                                                         |
+| `/api/mux/jobs*` routes                                            | PWA and CLI                                                                           | Registered at `server/job_routes.go#agentAPI.registerJobRoutes`                                                                                      |
+| Finish and clean up in a job's details (PWA)                       | A browser that may give a grant                                                       | Closes the tab and removes the worktree a job in review or finished left (`pwa/src/components/job-cleanup-section.tsx`, `server/job_finish_user.go`) |
+| Pull request poller (background)                                   | Nobody                                                                                | Follows every unfinished job's pull requests (`server/job_ci.go`)                                                                                    |
 
 ## Behaviour
 
@@ -130,8 +131,9 @@ jobs too (made by `schedule:<id>`, titled with their run's date and time).
 
 ### Finishing a job
 
-- Only `termote agents` on this machine (or the machine bridge) starts a finish; any other caller
-  gets 403 `socket_only` (`server/job_finish.go#agentAPI.handleJobFinish`).
+- `POST /api/mux/jobs/{id}/finish` is for `termote agents` on this machine (or the machine bridge);
+  any other caller gets 403 `socket_only` (`server/job_finish.go#agentAPI.handleJobFinish`). The
+  user's own finish in the PWA is below.
 - Refused when the command's pane is unknown, the job was neither made nor last started from this
   pane (`finish_not_mine`), or it is not in `review` or finished
   (`server/job_finish.go#agentAPI.finishJob`, `server/job_store.go#job.ownedBy`).
@@ -139,9 +141,14 @@ jobs too (made by `schedule:<id>`, titled with their run's date and time).
   this machine after the user's yes, as one it made (`server/job_store.go#job.serverMade`). Never
   from the pane of the agent of such a job still unfinished (`finish_from_job_agent`): that agent
   may be reading other people's text. Another Termote's orchestrator keeps its own rule
-  (`server/job_finish.go#agentAPI.finishServerMade`). On this machine the owner only guards against
+  (`server/job_finish.go#agentAPI.finishUnowned`). On this machine the owner only guards against
   mistakes: `job set --state` checks no caller, and records the pane that changed the state in the
   job's history.
+- A job whose own panes are all closed is finished from any pane of this machine too, after the
+  user's yes. A pane counts as closed only when a new snapshot does not show it and the backend says
+  it does not exist; while one of the two that made and started the job is there, or Termote cannot
+  tell (psmux, a job another Termote or an unnamed CLI made), it is `finish_not_mine`
+  (`server/job_owner.go#agentAPI.ownersGone`, `#orphanKeys`).
 - `wait --job` waits for a job while Termote starts its agent (a lease), and exits at once, saying
   why, for a job without an agent that nothing starts now or whose start failed
   (`server/cli_agents_jobs.go#noAgentToWait`).
@@ -162,6 +169,14 @@ jobs too (made by `schedule:<id>`, titled with their run's date and time).
   those files and tabs allowed; never the local socket
   (`server/job_finish_env.go#agentAPI.handleFinishEnv`,
   `server/job_routes.go#agentAPI.registerJobRoutes`).
+- In the PWA, a job in review or finished that still has its agent's tab, or the worktree it made,
+  offers **Finish and clean up** to a browser that may give a grant, whoever made the job
+  (`server/job_finish_user.go#agentAPI.cleanupOf`, `#agentAPI.handleFinishUser`). The dialog names the
+  tab, the worktree and the branch, and warns when the agent's last turn was not read; the server
+  keeps every other check, refuses when the agent wrote after what the dialog showed
+  (`finish_new_turn`), and when another job uses the agent or the worktree (`finish_other_job`). Env
+  files or other tabs then wait for a second yes, as above. Marking a job `done` still removes
+  nothing.
 - The branch is deleted only when a merged pull request has its head
   (`server/job_finish.go#agentAPI.finishJob`, `#agentAPI.finishAct`). A job in `review` becomes
   `done` (`server/job_finish.go#agentAPI.finishLedger`).
@@ -235,12 +250,12 @@ state but `todo` (`server/cli_agents_jobs.go#cli.agentsJobSet`); over the API a 
 
 ## Permissions
 
-| Role                                           | May                                                                                                                    | May not                                                                                                                                                                     |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Full PWA client                                | Add, change, remove any job it read (`server/job_routes.go#agentAPI.handleJobs`, `#agentAPI.handleJob`)                | Start a finish (`server/job_finish.go#agentAPI.handleJobFinish`); it may confirm one waiting over `.env` files or tabs, if it may give a grant (`server/job_finish_env.go`) |
-| View-only device                               | See each job's title, state, priority, order, workspace, branch, CI summary (`server/job_routes.go#agentAPI.listJobs`) | See prompts and notes; open a job's details; write (`server/job_routes.go#agentAPI.handleJobs`, `pwa/src/components/overview-jobs.tsx#canWrite`)                            |
-| CLI over the local socket                      | Every command; change a job without `updated` (`server/job_routes.go#agentAPI.handleJob`)                              | Remove an unfinished job (`server/job_store.go#jobStore.remove`)                                                                                                            |
-| Orchestrator pane that made or last started it | `job finish` (`server/job_finish.go#agentAPI.finishJob`, `server/job_store.go#job.ownedBy`)                            | Finish another pane's job (`finish_not_mine`)                                                                                                                               |
+| Role                                           | May                                                                                                                    | May not                                                                                                                                                                                       |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Full PWA client                                | Add, change, remove any job it read (`server/job_routes.go#agentAPI.handleJobs`, `#agentAPI.handleJob`)                | Finish a job, unless it may give a grant (`server/job_finish_user.go#agentAPI.handleFinishUser`); then it may also confirm one waiting over `.env` files or tabs (`server/job_finish_env.go`) |
+| View-only device                               | See each job's title, state, priority, order, workspace, branch, CI summary (`server/job_routes.go#agentAPI.listJobs`) | See prompts and notes; open a job's details; write (`server/job_routes.go#agentAPI.handleJobs`, `pwa/src/components/overview-jobs.tsx#canWrite`)                                              |
+| CLI over the local socket                      | Every command; change a job without `updated` (`server/job_routes.go#agentAPI.handleJob`)                              | Remove an unfinished job (`server/job_store.go#jobStore.remove`)                                                                                                                              |
+| Orchestrator pane that made or last started it | `job finish` (`server/job_finish.go#agentAPI.finishJob`, `server/job_store.go#job.ownedBy`)                            | Finish another pane's job while that pane is open (`finish_not_mine`)                                                                                                                         |
 
 ## Validation and messages
 

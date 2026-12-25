@@ -231,6 +231,10 @@ type finishEnvAsk struct {
 	// tabs: the other tabs to confirm, which close with the remove.
 	tabs []finishTab
 	at   time.Time
+	// user, readTS: the user asked for the finish in the PWA, and the last
+	// entry of the agent they were shown (jobFinishInput).
+	user   bool
+	readTS string
 }
 
 // closing is the tab keys the confirmed finish closes.
@@ -277,6 +281,8 @@ type jobEnvConfirm struct {
 	Files []string    `json:"files"`
 	Tabs  []finishTab `json:"tabs"`
 	At    string      `json:"at"`
+	// User: the user started this finish in the PWA, not an orchestrator.
+	User bool `json:"user,omitempty"`
 }
 
 func (s *finishEnvAsks) view(id string) *jobEnvConfirm {
@@ -285,7 +291,7 @@ func (s *finishEnvAsks) view(id string) *jobEnvConfirm {
 		return nil
 	}
 	return &jobEnvConfirm{Files: append([]string{}, a.files...), Tabs: append([]finishTab{}, a.tabs...),
-		At: a.at.UTC().Format(activityTimeFormat)}
+		At: a.at.UTC().Format(activityTimeFormat), User: a.user}
 }
 
 // finishEnvInput is a confirm: the job as the user read it, and the names
@@ -361,7 +367,8 @@ func (a *agentAPI) handleFinishEnv(w http.ResponseWriter, r *http.Request) {
 		auditf("job_tabs_confirmed", "job", id, "tabs", len(ask.tabs), "via", via)
 	}
 	res, closed, err := a.finishJob(r.Context(), w, id, jobFinishInput{Updated: in.Updated, By: ask.by, Close: ask.close,
-		RemoveWorktree: true, CloseTabs: ask.closing(), envOK: ask.files, confirmed: true})
+		RemoveWorktree: true, CloseTabs: ask.closing(), envOK: ask.files, confirmed: !ask.user,
+		user: ask.user, readTS: ask.readTS})
 	if err != nil {
 		finishError(w, err, closed)
 		return

@@ -92,6 +92,33 @@ describe('JobEnvConfirmNotice', () => {
     )
   })
 
+  it("names no orchestrator for the user's own cleanup", () => {
+    const mine = (files: string[], tabs: string[]): Job => ({
+      ...job(files),
+      envConfirm: {
+        files,
+        tabs: tabs.map((id) => ({ id, key: id, name: id })),
+        at: 'x',
+        user: true,
+      },
+    })
+    const { rerender } = render(
+      <JobEnvConfirmNotice job={mine(['.env'], [])} canConfirm />,
+    )
+    expect(
+      screen.getByText(/^Your cleanup waits .* deletes 1 \.env file/),
+    ).toBeInTheDocument()
+    fireEvent.click(button('Review files'))
+    expect(
+      screen.getByText(/^They are deleted for good with the worktree\. Save/),
+    ).toBeInTheDocument()
+    rerender(<JobEnvConfirmNotice job={mine([], ['t2'])} canConfirm />)
+    expect(
+      screen.getByText(/^Your cleanup waits .* closes 1 other tab/),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/orchestrator/)).toBeNull()
+  })
+
   it('dismisses the ask, saying a refusal', async () => {
     const j = job(['.env'])
     mockDismiss.mockResolvedValueOnce(j)

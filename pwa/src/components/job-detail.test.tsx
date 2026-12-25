@@ -88,6 +88,15 @@ describe('JobDetail', () => {
     ).toBeInTheDocument()
   })
 
+  it('offers the cleanup only where this browser may do it', () => {
+    const left = job({ state: 'done', cleanup: { worktree: true } })
+    const { rerender } = render(<JobDetail job={left} now={NOW} canEndGrants />)
+    const name = 'Finish and clean up'
+    expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    rerender(<JobDetail job={left} now={NOW} />)
+    expect(screen.queryByRole('button', { name })).toBeNull()
+  })
+
   it('shows the id and copies a line an agent can act on, saying how the copy went', async () => {
     mockCopy.mockReset()
     mockCopy.mockResolvedValueOnce('ok')

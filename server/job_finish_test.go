@@ -1038,7 +1038,7 @@ func TestJobFinishTabIdleUnsupported(t *testing.T) {
 	if err := a.finishTabIdle(context.Background(), snapPane{}, false); err != errFinishTabBusy {
 		t.Errorf("no task backend: %v", err)
 	}
-	if err := a.finishAgentAtRest(context.Background(), job{}, finishPlan{}); err != errFinishTabBusy {
+	if err := a.finishAgentAtRest(context.Background(), job{}, finishPlan{}, jobFinishInput{}); err != errFinishTabBusy {
 		t.Errorf("no agent writer: %v", err)
 	}
 }
