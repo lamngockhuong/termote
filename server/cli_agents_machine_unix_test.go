@@ -17,6 +17,7 @@ import (
 func machineAgentsTest(t *testing.T) (tc *testCLI, origin, machine *agentsFake, id string) {
 	t.Helper()
 	shortConfirm(t)
+	quickFollow(t)
 	machine = newAgentsFake(t, lines(0, 1))
 	mdir, mport := socketTestServerOver(t, machine, nil)
 	tc, dir := socketCLI(t)
