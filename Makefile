@@ -174,7 +174,7 @@ test-spec-refs:
 	@./tests/test-check-spec-refs.sh
 
 test-perf:
-	node --test tests/test-perf-api-name.mjs
+	node --test tests/test-perf-api-name.mjs tests/test-perf-results.mjs
 
 # The code references of docs/features: files and names, no line numbers
 check-spec-refs:
