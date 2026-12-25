@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { apiBase } from '../utils/api-base'
-import { visibleAsks } from '../utils/jobs'
+import { jobFinished, visibleAsks } from '../utils/jobs'
 import { olderMachine } from '../utils/machine-version'
 import { type Orchestration, orchestratorsByPane } from '../utils/orchestrators'
 import { unanswered } from '../utils/settled-save'
@@ -81,7 +81,7 @@ export interface JobsState {
   // The machines' jobs the panes here own (none from an older server or a
   // view-only read). A failed read keeps the last ones.
   remoteOwned: RemoteOwned[]
-  // Ids of the jobs cleaned up that the server then could not save as done
+  // Ids of the jobs cleaned up that the server then could not save
   unsavedCleanups: string[]
 }
 
@@ -509,6 +509,10 @@ function put(job: Job) {
       at === -1
         ? [...state.jobs, job]
         : state.jobs.map((j, i) => (i === at ? job : j)),
+    // Saved as finished now, whatever its cleanup could not save before
+    unsavedCleanups: jobFinished(job.state)
+      ? state.unsavedCleanups.filter((id) => id !== job.id)
+      : state.unsavedCleanups,
   })
 }
 
@@ -722,7 +726,7 @@ export async function runJob(job: Job, op: 'approve' | 'retry'): Promise<Job> {
 }
 
 // What a cleanup answered: what it closed and removed is gone even when the
-// server could not save the job as done, which is told apart then.
+// server could not save the job after it, which is told apart then.
 function cleanedUp({ job, saved }: { job: Job; saved: boolean }): Job {
   put(job)
   if (!saved) set({ unsavedCleanups: [...state.unsavedCleanups, job.id] })
@@ -736,7 +740,7 @@ function subscribeJobs(fn: () => void) {
   }
 }
 
-// Job id was cleaned up, but the server could not save it as done.
+// Job id was cleaned up, but the server could not save what became of it.
 export function useCleanupUnsaved(id: string): boolean {
   return useSyncExternalStore(subscribeJobs, () =>
     state.unsavedCleanups.includes(id),

@@ -1236,7 +1236,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   the server does not see in time writes the job without its pane, and the start's pane holds it at
   once all the same. A browser's or a bridge's key is ignored, with a pane or without. Every start
   sends the key: a later start from another pane replaces it, and one from a
-  pane Termote cannot tell (psmux) sends `""`, which clears it, so the newest
+  pane Termote cannot tell (psmux) sends `""`, kept as `cli` (`machine` from another Termote's CLI), so the newest
   start always holds the job and the pane before it no longer finishes it; a request without the key
   (`job set --pane`, `job add`) keeps it. A file written before it was kept reads without it (`omitempty`,
   `TestJobStartedBy`); the Machine proxy forwards `jobs`, `jobs/{id}` and `jobs/{id}/ci` and nothing else of the
@@ -1928,10 +1928,11 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   own panes are all closed (`ownersGone`, `server/job_owner.go`): of `createdBy` and `startedBy`, at least one
   is a pane's key and every one that is a pane's is gone (`orphanKeys`: `pwa`, the dispatcher and a
   template own nothing; `cli`, `machine` or an origin key beside it, which nobody can tell gone, is never
-  an orphan). Gone means both missing from a new snapshot, whatever runs at that address (a shell left there, or
+  an orphan, a start that could not tell its pane among them). Gone means both missing from a new snapshot, whatever runs at that address (a shell left there, or
   a tmux `%N` used again, still counts as there), and said not to exist by the backend itself
   (`paneGoneTeller`, one answer per backend, `TestPaneGoneBackends`: tmux and Zellij listed every pane and it is
-  not among them, a dead or exited one still counts as there; Herdr answered `pane_not_found` and no other
+  not among them, a dead or exited one still counts as there, and for Zellij also a new listing of the sessions without
+  its own (a pane list that says the session does not run is a failure: Zellij drops a command now and then); Herdr answered `pane_not_found` and no other
   code; never `taskMux.IdleShell`'s `errTaskTargetGone`, which also covers a pane whose program ended): a
   snapshot or an answer that fails, a list that is empty or not understood, a backend that cannot tell
   (psmux) and a key of another backend all count as a pane still there, 403 `finish_not_mine`. `by` must be a pane of
@@ -2113,13 +2114,18 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   showed: a later one is 409 `finish_new_turn`, whoever read it since (an orchestrator's read is not the
   user's), and an agent that left since is 409 `finish_agent_left`, as nothing tells what it wrote last.
   `finishShown` checks both before the worktree's teardown, once more right before its commands, and again
-  under the locks (`TestJobFinishUserShown*`). One more holds here only: another job not finished with the
+  under the locks (`TestJobFinishUserShown*`), from the transcript itself, never the polls' cache
+  (`finishRead`, the CLI's read mark too, `TestJobFinishReadsPastCache`). Before the teardown, for the CLI as well,
+  `finishBeforeTeardown` takes a new snapshot (the agent the job's and not at work, no other job on it for the user's
+  own) and looks for an open question; the worktree's git state is only read again under the locks. One more holds here only: another job not finished with the
   same agent or worktree, or a finished one that says it made that worktree too, is 409 `finish_other_job`
   (`jobUsedByOther`): when they were made does not tell which made it last, so an owner nobody can tell
   refuses. A finish that removed a worktree takes `made` from its job (`finishLedger`), so what another job
   makes at that path later is never its own. A refusal over
-  ignored env files or other tabs waits in `finishEnvAsks` as the CLI's does, marked `user` with what was shown: its confirm in
-  `finish/env` runs as the user's (an open ask still holds it, `finish_new_turn` and `finish_agent_left` drop it).
+  ignored env files or other tabs waits in `finishEnvAsks` as the CLI's does, marked `user` with what was shown and the job's agent then: its confirm in
+  `finish/env` runs as the user's (an open ask still holds it), and is 409 `finish_agent_changed` once the job has another
+  agent, whatever `updated` it names (`TestJobFinishEnvConfirmAnotherAgent`). That, `finish_new_turn` and
+  `finish_agent_left` drop the request confirmed and no other (`TestJobFinishUserStaleKeepsOtherRequest`).
   `audit: job_finish_user` (job, close, worktree, via) before the finish's own lines. What the button offers
   is the view's `cleanup` (`cleanupOf`: for a job in review or finished, the names of its agent's tab and that
   tab's workspace, and whether the worktree it made is there), a hint for full clients only. For a job of a

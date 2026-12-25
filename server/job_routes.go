@@ -165,7 +165,7 @@ type jobInput struct {
 	Pane      *string `json:"pane"`
 	CreatedBy string  `json:"createdBy"`
 	// StartedBy: the pane of the termote agents start that sends it, ""
-	// when the start could not tell its pane (which clears it); absent in
+	// when the start could not tell its pane (kept as "cli"); absent in
 	// any other request. Taken from the local socket only, with or without
 	// Pane (a start whose agent the server does not see yet sends none).
 	StartedBy *string `json:"startedBy"`
@@ -782,16 +782,31 @@ func changedBy(r *http.Request, in jobInput) string {
 	return ""
 }
 
+// startedBy is who the start that sends in says it is, false for a request
+// that is no start or may not name one. A start that could not tell its pane
+// is kept as "cli" or "machine", as in createdBy: its pane may still be
+// open, so the job is never taken for one whose panes are all closed.
 func startedBy(r *http.Request, in jobInput) (string, bool) {
 	switch {
 	case in.StartedBy == nil:
 		return "", false
 	case isLocalSocket(r.Context()):
-		return clipJobText(*in.StartedBy, 128), true
+		return starterKey(*in.StartedBy), true
+	case originCLI(r) && *in.StartedBy == "":
+		return "machine", true
 	case originCLI(r) && originKeyRe.MatchString(*in.StartedBy):
 		return *in.StartedBy, true
 	}
 	return "", false
+}
+
+// starterKey is by as a start on this machine is kept, "cli" when it names
+// no pane.
+func starterKey(by string) string {
+	if by = clipJobText(by, 128); by != "" {
+		return by
+	}
+	return "cli"
 }
 
 // checkOriginKeys refuses, on the local socket, a createdBy or startedBy

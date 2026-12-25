@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 )
 
@@ -46,18 +47,23 @@ func (m *zellijMux) IdleShell(ctx context.Context, target string) (string, int, 
 	return procExeBase(pid), pid, procForeground(pid), nil
 }
 
-// paneGone: the session's list does not hold the pane, or the session does
-// not run. One whose program exited is still there, held open.
+// paneGone: the session's list does not hold the pane, or a listing of the
+// sessions taken now does not hold its session. One whose program exited is
+// still there, held open. A pane list that says the session does not run is
+// no such answer: Zellij drops a command now and then (zellijQuery).
 func (m *zellijMux) paneGone(ctx context.Context, target string) (bool, error) {
 	session, n, ok := parseZellijPaneID(target)
 	if !ok {
 		return false, inputError("invalid pane id")
 	}
-	_, err := zellijFindPane(ctx, session, n)
-	if errors.Is(err, errUnknownPane) {
+	panes, err := zellijPanes(ctx, session)
+	if errors.Is(err, errZellijNotListed) {
 		return true, nil
 	}
-	return false, err
+	if err != nil {
+		return false, err
+	}
+	return !slices.ContainsFunc(panes, func(p zellijPaneInfo) bool { return !p.IsPlugin && p.ID == n }), nil
 }
 
 func (m *zellijMux) Interrupt(ctx context.Context, target string) error {

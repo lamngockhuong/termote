@@ -104,6 +104,10 @@ type jobFinishInput struct {
 	user       bool
 	agentShown bool
 	readTS     string
+	// askID: the waiting request (finishEnvAsk) the user confirmed, "" for a
+	// finish asked for the first time; askAgent the job's agent then.
+	askID    string
+	askAgent *jobAgent
 }
 
 // freshSnapshotter is a backend that keeps its snapshot a while (Herdr):
@@ -196,6 +200,10 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	// A refusal over other tabs or .env files the user may confirm waits
 	// for it in the PWA; a finish that went through, or one refused over too
 	// many files to name, leaves nothing waiting.
+	var (
+		j  job
+		ok bool
+	)
 	defer func() {
 		var (
 			er *envRefusal
@@ -203,18 +211,19 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 		)
 		switch {
 		case errors.As(err, &tr) && tr.confirmable():
-			ask := finishEnvAsk{by: in.By, close: in.Close, tabs: tr.tabs, at: time.Now(), user: in.user, agentShown: in.agentShown, readTS: in.readTS}
+			ask := finishEnvAsk{by: in.By, close: in.Close, tabs: tr.tabs, at: time.Now(), user: in.user, agentShown: in.agentShown, readTS: in.readTS, agent: j.Agent}
 			if tr.env != nil {
 				ask.files = tr.env.files
 			}
 			a.finishEnv.set(id, ask)
 		case errors.As(err, &er) && er.confirmable():
 			a.finishEnv.set(id, finishEnvAsk{by: in.By, close: in.Close, closeTabs: in.CloseTabs, files: er.files, at: time.Now(),
-				user: in.user, agentShown: in.agentShown, readTS: in.readTS})
-		case errors.Is(err, errFinishNewTurn), errors.Is(err, errFinishAgentLeft):
+				user: in.user, agentShown: in.agentShown, readTS: in.readTS, agent: j.Agent})
+		case in.user && (errors.Is(err, errFinishNewTurn) || errors.Is(err, errFinishAgentLeft) || errors.Is(err, errFinishAgentChanged)):
 			// What the user agreed to is out of date: they are asked anew.
-			// An orchestrator's finish that waits is another request.
-			a.finishEnv.dropUser(id)
+			// Any other request that waits, an orchestrator's or one of the
+			// user's from another browser, is not this one's to drop.
+			a.finishEnv.dropAsk(id, in.askID)
 		case err == nil, errors.As(err, &er), errors.As(err, &tr):
 			a.finishEnv.drop(id)
 		}
@@ -222,12 +231,16 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	if in.By == "" {
 		return nil, false, errFinishSelfUnknown
 	}
-	j, ok := a.jobs.job(id)
+	j, ok = a.jobs.job(id)
 	switch {
 	case !ok:
 		return nil, false, errJobNotFound
 	case j.Updated.Format(time.RFC3339Nano) != in.Updated:
 		return nil, false, &jobConflict{codedError{"job_conflict", "the job was changed elsewhere", http.StatusConflict}, j}
+	case in.user && in.askID != "" && !reflect.DeepEqual(j.Agent, in.askAgent):
+		// The job went to another agent since: the user never said yes to
+		// closing that one.
+		return nil, false, errFinishAgentChanged
 	}
 	if err := a.finishOwner(ctx, j, in); err != nil {
 		return nil, false, err
@@ -259,8 +272,8 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	if in.RemoveWorktree {
 		// It cannot be taken back, and what comes before it takes a while.
 		var changed error
-		if changed = a.finishBeforeTeardown(checked, plan, in); changed == nil {
-			a.finishTeardown(ctx, w, j, plan, func() bool { changed = a.finishBeforeTeardown(checked, plan, in); return changed == nil })
+		if changed = a.finishBeforeTeardown(ctx, checked, in); changed == nil {
+			a.finishTeardown(ctx, w, j, plan, func() bool { changed = a.finishBeforeTeardown(ctx, checked, in); return changed == nil })
 		}
 		if changed != nil {
 			return nil, false, changed
@@ -316,14 +329,33 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	return a.finishAct(actx, j, in, plan, reason)
 }
 
-// finishBeforeTeardown is whether job j, as plan found it, may have its
-// worktree's teardown run: nothing changed it since, and the user in the PWA
-// was shown the agent's last answer.
-func (a *agentAPI) finishBeforeTeardown(j job, plan finishPlan, in jobFinishInput) error {
-	if _, err := a.finishStill(j); err != nil {
+// finishBeforeTeardown is whether job j may have its worktree's teardown
+// run, which nothing undoes: nothing changed it since the first checks, no
+// check of it runs, no other job took its agent, a new snapshot has its agent not at work, no
+// question about it is open, and the user in the PWA was shown the agent's
+// last answer. The worktree's git state is not read again: that is slow, and
+// the checks under the locks do.
+func (a *agentAPI) finishBeforeTeardown(ctx context.Context, j job, in jobFinishInput) error {
+	j, err := a.finishStill(j)
+	if err != nil {
 		return err
 	}
+	plan, _, err := a.finishPane(ctx, j, in)
+	if err != nil {
+		return err
+	}
+	if a.finishAskOpen(j, in) {
+		return errFinishOpenAsk
+	}
 	return a.finishShown(plan, in)
+}
+
+// finishRead is the end of a session's transcript as it is now: a finish
+// never goes by one of agentCacheTTL ago, as the polls do.
+func finishRead(s AgentSession) (transcriptResponse, error) {
+	transcriptReads <- struct{}{}
+	defer func() { <-transcriptReads }()
+	return readTranscript(s, "", "")
 }
 
 // finishShown checks a finish the user asked for in the PWA against what
@@ -339,7 +371,7 @@ func (a *agentAPI) finishShown(plan finishPlan, in jobFinishInput) error {
 	case !plan.agent:
 		return nil
 	}
-	res, err := a.readCached(plan.session, "", "")
+	res, err := finishRead(plan.session)
 	if err != nil {
 		return err
 	}
@@ -411,21 +443,21 @@ func treeWithoutSetup(t *jobTree) *jobTree {
 	return &c
 }
 
-// finishCheck reads a new snapshot and checks everything a finish needs
-// before it closes anything: which pane is the job's, that its tab and
-// the worktree hold nothing else, and the worktree's git state.
-func (a *agentAPI) finishCheck(ctx context.Context, j job, in jobFinishInput) (finishPlan, error) {
+// finishPane reads a new snapshot and finds the pane of job j in it: one
+// with another agent, or an agent at work, refuses, as does another job's
+// claim on the agent or the worktree in the user's own finish.
+func (a *agentAPI) finishPane(ctx context.Context, j job, in jobFinishInput) (finishPlan, Snapshot, error) {
 	if j.checking() {
-		return finishPlan{}, errJobChecking
+		return finishPlan{}, Snapshot{}, errJobChecking
 	}
 	if in.user {
 		if list, _ := a.jobs.jobs(); jobUsedByOther(list, j) {
-			return finishPlan{}, errFinishOtherJob
+			return finishPlan{}, Snapshot{}, errFinishOtherJob
 		}
 	}
 	snap, err := a.finishSnapshot(ctx)
 	if err != nil {
-		return finishPlan{}, err
+		return finishPlan{}, Snapshot{}, err
 	}
 	var plan finishPlan
 	if j.Agent != nil {
@@ -436,16 +468,34 @@ func (a *agentAPI) finishCheck(ctx context.Context, j job, in jobFinishInput) (f
 	if p := plan.pane; p != nil && p.pane.Agent != nil {
 		s, err := a.session(p.pane.ID)
 		if err != nil || !j.Agent.matches(*p, s) {
-			return finishPlan{}, errFinishAgentChanged
+			return finishPlan{}, Snapshot{}, errFinishAgentChanged
 		}
 		if p.status() == "working" {
-			return finishPlan{}, errFinishAgentWorking
+			return finishPlan{}, Snapshot{}, errFinishAgentWorking
 		}
 		plan.agent, plan.session = true, s
 	} else if p != nil && (p.group.ID != j.Agent.GroupID || p.ref() != j.Agent.Ref) {
 		// A shell at the address in another workspace or tab is not the one
 		// the agent left (tmux reuses %N and $N once its server restarts).
 		plan.pane = nil
+	}
+	return plan, snap, nil
+}
+
+// finishAskOpen: a question about job j waits for the user, who did not
+// answer it by confirming the finish.
+func (a *agentAPI) finishAskOpen(j job, in jobFinishInput) bool {
+	asks, _ := a.jobs.asksList()
+	return !in.confirmed && slices.ContainsFunc(asks, func(q ask) bool { return q.Machine == "" && q.Job == j.ID && q.State == askOpen })
+}
+
+// finishCheck reads a new snapshot and checks everything a finish needs
+// before it closes anything: which pane is the job's, that its tab and
+// the worktree hold nothing else, and the worktree's git state.
+func (a *agentAPI) finishCheck(ctx context.Context, j job, in jobFinishInput) (finishPlan, error) {
+	plan, snap, err := a.finishPane(ctx, j, in)
+	if err != nil {
+		return finishPlan{}, err
 	}
 	self, selfFound := findPaneByKey(snap, in.By)
 	selfFound = selfFound && !in.user
@@ -529,7 +579,7 @@ func (a *agentAPI) finishCheck(ctx context.Context, j job, in jobFinishInput) (f
 			return finishPlan{}, err
 		}
 	}
-	if asks, _ := a.jobs.asksList(); !in.confirmed && slices.ContainsFunc(asks, func(q ask) bool { return q.Machine == "" && q.Job == j.ID && q.State == askOpen }) {
+	if a.finishAskOpen(j, in) {
 		return finishPlan{}, errFinishOpenAsk
 	}
 	return plan, nil
@@ -746,7 +796,7 @@ func (a *agentAPI) finishAgentAtRest(ctx context.Context, j job, plan finishPlan
 		return nil
 	}
 	// Nothing written yet reads as an empty conversation: nothing unread.
-	res, err := a.readCached(s, "", "")
+	res, err := finishRead(s)
 	if err != nil {
 		return err
 	}

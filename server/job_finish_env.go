@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -237,6 +238,9 @@ type finishEnvAsk struct {
 	user       bool
 	agentShown bool
 	readTS     string
+	// agent: the job's agent when it was asked for, which the user's yes is
+	// about.
+	agent *jobAgent
 	// id names this request to the PWA, so a yes is for the one it showed
 	// and no other that took its place.
 	id string
@@ -244,7 +248,7 @@ type finishEnvAsk struct {
 
 // same: b asks for exactly what a does.
 func (a finishEnvAsk) same(b finishEnvAsk) bool {
-	return a.by == b.by && a.close == b.close && a.user == b.user && a.agentShown == b.agentShown && a.readTS == b.readTS &&
+	return a.by == b.by && a.close == b.close && a.user == b.user && a.agentShown == b.agentShown && a.readTS == b.readTS && reflect.DeepEqual(a.agent, b.agent) &&
 		sameEnvNames(a.closeTabs, b.closeTabs) && sameEnvNames(a.files, b.files) && sameEnvNames(tabKeys(a.tabs), tabKeys(b.tabs))
 }
 
@@ -293,11 +297,11 @@ func (s *finishEnvAsks) drop(id string) {
 	delete(s.asks, id)
 }
 
-// dropUser drops the finish of job id that waits if the user asked for it.
-func (s *finishEnvAsks) dropUser(id string) {
+// dropAsk drops the finish of job id that waits if it is still request ask.
+func (s *finishEnvAsks) dropAsk(id, ask string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.asks[id].user {
+	if s.asks[id].id == ask {
 		delete(s.asks, id)
 	}
 }
@@ -405,7 +409,7 @@ func (a *agentAPI) handleFinishEnv(w http.ResponseWriter, r *http.Request) {
 	}
 	res, closed, err := a.finishJob(r.Context(), w, id, jobFinishInput{Updated: in.Updated, By: ask.by, Close: ask.close,
 		RemoveWorktree: true, CloseTabs: ask.closing(), envOK: ask.files, confirmed: !ask.user,
-		user: ask.user, agentShown: ask.agentShown, readTS: ask.readTS})
+		user: ask.user, agentShown: ask.agentShown, readTS: ask.readTS, askID: ask.id, askAgent: ask.agent})
 	if err != nil {
 		finishError(w, err, closed)
 		return

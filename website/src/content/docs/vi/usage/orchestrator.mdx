@@ -703,7 +703,8 @@ chi tiết của việc trong Kế hoạch trên PWA rồi chọn **Kết thúc 
 
 Hộp thoại nêu tab sẽ đóng, worktree sẽ xóa (kèm mọi file trong đó mà git bỏ qua) và nhánh của nó, đồng thời
 báo khi orchestrator chưa đọc câu trả lời cuối của agent. Việc đang chờ xem lại sẽ chuyển thành đã xong. Termote
-kiểm tra mọi điều như với lệnh trên, trừ chuyện ai đã giao việc, và còn từ chối thêm ba trường hợp:
+kiểm tra mọi điều như với lệnh trên, trừ ba điều: ai đã giao việc, yêu cầu đến từ pane nào, và orchestrator đã đọc
+câu trả lời cuối hay chưa (chỉ cảnh báo). Termote còn từ chối thêm ba trường hợp:
 
 - agent trả lời thêm sau khi hộp thoại mở ra: hãy đọc câu trả lời đó rồi thử lại;
 - agent đã thoát sau khi hộp thoại mở ra: hãy xem lại việc này rồi thử lại;

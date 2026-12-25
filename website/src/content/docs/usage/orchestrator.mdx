@@ -697,7 +697,8 @@ app signed in with the password or a full paired device.
 
 The dialog names the tab that closes, the worktree that is deleted (with every file in it git ignores) and
 its branch, and says when the orchestrator has not read the agent's last answer. A job in review is then done. Termote
-makes the same checks as for the command, except for who started the job, and also refuses:
+makes the same checks as for the command, except for three: who started the job, which pane the request comes
+from, and whether the orchestrator has read the last answer (you are only warned). It also refuses:
 
 - when the agent answered again after the dialog opened: read that answer, then try again;
 - when the agent left after the dialog opened: look at the job again, then try again;

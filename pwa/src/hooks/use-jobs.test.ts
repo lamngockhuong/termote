@@ -195,6 +195,13 @@ describe('useJobs', () => {
     await act(() => confirmJobEnv(waits).then(() => {}))
     expect(api.confirmFinishEnv.mock.lastCall?.[5]).toBe('R1')
     expect(result.current).toBe(true)
+    // Still in review after another write; saved as done, it is over
+    api.updateJob.mockResolvedValueOnce(job('a', { state: 'review' }))
+    await act(() => changeJob(waits, { note: 'n' }).then(() => {}))
+    expect(result.current).toBe(true)
+    api.updateJob.mockResolvedValueOnce(job('a', { state: 'done' }))
+    await act(() => changeJob(waits, { note: 'n' }).then(() => {}))
+    expect(result.current).toBe(false)
     unmount()
   })
 

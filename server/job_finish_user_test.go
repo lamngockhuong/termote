@@ -398,7 +398,7 @@ func TestJobFinishOrphanRefused(t *testing.T) {
 		// Owners that are no pane here: nobody can tell they are gone.
 		{"cli", "gone"}, {"machine", "gone"}, {testOrigin, "gone"}, {"gone", testOrigin},
 		// No pane ever owned it.
-		{"pwa", ""}, {"cli", ""}, {"machine", ""}, {"pwa", startedByDispatcher}, {testOrigin, ""},
+		{"gone", "cli"}, {"gone", "machine"}, {"pwa", ""}, {"cli", ""}, {"machine", ""}, {"pwa", startedByDispatcher}, {testOrigin, ""},
 	} {
 		orphan(ft, c[0], c[1])
 		ft.refused(c[0]+" "+c[1], closeTab, http.StatusForbidden, "finish_not_mine")

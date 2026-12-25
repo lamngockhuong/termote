@@ -344,6 +344,8 @@ export default {
     'No answer came, and the cleanup may still be going on. Look at the job again in a moment',
   'jobs.cleanup.unsaved':
     'The cleanup went through, but the job could not be saved as done. Mark it done yourself',
+  'jobs.cleanup.unsavedFinished':
+    "The cleanup went through, but the job's record could not be updated. It may still count as the owner of a worktree made in the same folder later",
   'jobs.envConfirm.review': 'Review files',
   'jobs.envConfirm.dismiss': 'Dismiss',
   'jobs.envConfirm.title': 'Delete these files with the worktree?',

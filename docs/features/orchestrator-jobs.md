@@ -178,8 +178,11 @@ jobs too (made by `schedule:<id>`, titled with their run's date and time).
   when another job uses the agent or may own the worktree (`finish_other_job`). Env files or other
   tabs then wait for a second yes, as above, which is for the request the dialog showed and no other
   (`server/job_finish_env.go#finishEnvAsk`). Marking a job `done` still removes nothing.
-- When the ledger cannot be written after a cleanup, the PWA says that it went through and that the
-  user marks the job done themselves (`pwa/src/hooks/use-jobs.ts#useCleanupUnsaved`).
+- When the ledger cannot be written after a cleanup, the PWA says that it went through, and for a
+  job in review that the user marks it done themselves
+  (`pwa/src/hooks/use-jobs.ts#useCleanupUnsaved`). The job then still counts as the maker of the
+  worktree removed, also once it is marked done: a later job with a worktree at the same path is
+  refused with `finish_other_job` until the old job is removed, its history with it.
 - The branch is deleted only when a merged pull request has its head
   (`server/job_finish.go#agentAPI.finishJob`, `#agentAPI.finishAct`). A job in `review` becomes
   `done` (`server/job_finish.go#agentAPI.finishLedger`).

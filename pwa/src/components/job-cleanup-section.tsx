@@ -3,6 +3,7 @@ import { cleanUpJob, cleanupWaits, useCleanupUnsaved } from '../hooks/use-jobs'
 import { type Job, RequestError } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import { formatAgo } from '../utils/format-ago'
+import { jobFinished } from '../utils/jobs'
 import { serverErrorText } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { Button } from './ui/button'
@@ -18,6 +19,9 @@ interface Props {
 // when the server found more files than it can name
 const WAITS = ['finish_worktree_env', 'finish_tabs_open', 'finish_tabs_changed']
 
+// One text for each agent a job had, and for none
+const agentOf = (j: Job) => JSON.stringify([j.agent])
+
 // The user's own cleanup of a job in review or finished that left its tab
 // or worktree behind: the orchestrator that gave it may be gone. Shown only
 // where the browser may do it (as a grant), and not while one already waits
@@ -29,14 +33,17 @@ export function JobCleanupSection({ job, now }: Props) {
   const [asked, setAsked] = useState<Job | null>(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
-  const [done, setDone] = useState(false)
+  // The agent of the job cleaned up: a read may still show its tab for a
+  // moment, but another agent the job got since left things of its own
+  const [cleaned, setCleaned] = useState<string>()
+  const done = cleaned === agentOf(job)
   const run = async (j: Job) => {
     setAsked(null)
     setBusy(true)
     setProblem(null)
     try {
       await cleanUpJob(j)
-      setDone(true)
+      setCleaned(agentOf(j))
     } catch (err) {
       if (!(err instanceof RequestError))
         setProblem(t('jobs.cleanup.unanswered'))
@@ -46,8 +53,8 @@ export function JobCleanupSection({ job, now }: Props) {
       setBusy(false)
     }
   }
-  // Said until the user marks it done
-  const unsaved = useCleanupUnsaved(job.id) && job.state === 'review'
+  // Said until a write saves the job as finished
+  const unsaved = useCleanupUnsaved(job.id)
   const offered = !!job.cleanup && !job.envConfirm && !done
   if (!offered && !busy && !problem && !done && !unsaved) return null
 
@@ -76,7 +83,11 @@ export function JobCleanupSection({ job, now }: Props) {
       )}
       {unsaved && (
         <p role="alert" className="m-0 text-[12px] text-danger">
-          {t('jobs.cleanup.unsaved')}
+          {t(
+            jobFinished(job.state)
+              ? 'jobs.cleanup.unsavedFinished'
+              : 'jobs.cleanup.unsaved',
+          )}
         </p>
       )}
       {done && !unsaved && (

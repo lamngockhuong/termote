@@ -34,18 +34,18 @@ export function JobEnvConfirmNotice({ job, canConfirm }: Props) {
   // The user's own cleanup names no orchestrator
   const mine = !!job.envConfirm?.user
   const both = tabs.length > 0 && files.length > 0
-  // The request as it was when the dialog opened: the yes is for that one,
-  // though another may have taken its place since
-  const [asked, setAsked] = useState<JobEnvConfirm>()
+  // The job as it was when the dialog opened, its request with it: the yes
+  // is for that one, though the job or the request may have changed since
+  const [asked, setAsked] = useState<AskedJob>()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [done, setDone] = useState(false)
-  const confirm = async (envConfirm: JobEnvConfirm) => {
+  const confirm = async (asked: AskedJob) => {
     setAsked(undefined)
     setBusy(true)
     setProblem(null)
     try {
-      await confirmJobEnv({ ...job, envConfirm })
+      await confirmJobEnv(asked)
       setDone(true)
     } catch (err) {
       setProblem(
@@ -94,7 +94,7 @@ export function JobEnvConfirmNotice({ job, canConfirm }: Props) {
           <Button
             variant="danger"
             disabled={busy}
-            onClick={() => setAsked(job.envConfirm)}
+            onClick={() => setAsked(job as AskedJob)}
             className="border border-danger/40 bg-danger/5"
           >
             {t(
@@ -126,7 +126,7 @@ export function JobEnvConfirmNotice({ job, canConfirm }: Props) {
       )}
       {asked && (
         <EnvConfirmDialog
-          asked={asked}
+          asked={asked.envConfirm}
           onConfirm={() => void confirm(asked)}
           onCancel={() => setAsked(undefined)}
         />
@@ -134,6 +134,9 @@ export function JobEnvConfirmNotice({ job, canConfirm }: Props) {
     </div>
   )
 }
+
+// Shown only for a job with a request
+type AskedJob = Job & { envConfirm: JobEnvConfirm }
 
 interface DialogProps {
   asked: JobEnvConfirm

@@ -362,7 +362,7 @@ func TestAgentsStartRecordsJob(t *testing.T) {
 	snap, _ = tc.agentsSnapshot(port)
 	tc.recordStart(port, startTarget{paneID: taken.Agent.PaneID}, startRecord{snap: snap, group: Group{ID: "web", Name: "web"}, kind: "claude", todo: &taken})
 	for _, j := range jobsOf(t, tc) {
-		if j.ID == todo.ID && (j.StartedBy != "" || j.CreatedBy != "cli") {
+		if j.ID == todo.ID && (j.StartedBy != "cli" || j.CreatedBy != "cli") {
 			t.Errorf("started from an unknown pane: %+v", j)
 		}
 	}

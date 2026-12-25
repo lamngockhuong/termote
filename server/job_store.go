@@ -123,9 +123,10 @@ type job struct {
 	// StartedBy: the activity key of the pane whose termote agents start
 	// started the job last (a job the PWA made, taken up with --job, too);
 	// the CLI on this machine writes it only, at each start, with or without
-	// the agent the server sees by then. Empty when the
-	// last start could not tell its pane, and in a file written before it
-	// was kept.
+	// the agent the server sees by then. "cli" (or
+	// "machine", over the bridge) when the last start could not tell its
+	// pane; empty for a job no start took, in a file written before it was
+	// kept, and for such a start of an older Termote.
 	StartedBy string `json:"startedBy,omitempty"`
 	// Priority: high, low, or empty for normal (job_deps.go).
 	Priority string `json:"priority,omitempty"`

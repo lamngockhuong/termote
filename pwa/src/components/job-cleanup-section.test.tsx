@@ -168,8 +168,29 @@ describe('JobCleanupSection', () => {
       <JobCleanupSection job={left} now={NOW} />,
     )
     expect(screen.getByRole('alert')).toHaveTextContent('Mark it done yourself')
+    // One finished already has nothing to mark
+    rerender(<JobCleanupSection job={{ ...left, state: 'done' }} now={NOW} />)
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "the job's record could not be updated",
+    )
+    unsaved.mockReturnValue(false)
     rerender(<JobCleanupSection job={{ ...left, state: 'done' }} now={NOW} />)
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it('offers the cleanup again once the job has another agent', async () => {
+    const agent = (key: string) => ({ key, paneId: key, kind: 'claude' })
+    const j = job({ agent: agent('w1:p1') })
+    mockCleanUp.mockResolvedValue(j)
+    const { rerender } = render(<JobCleanupSection job={j} now={NOW} />)
+    fireEvent.click(button(NAME))
+    await confirm()
+    expect(screen.queryByRole('button', { name: NAME })).toBeNull()
+    rerender(
+      <JobCleanupSection job={{ ...j, agent: agent('w1:p2') }} now={NOW} />,
+    )
+    expect(button(NAME)).toBeEnabled()
+    expect(screen.queryByRole('status')).toBeNull()
   })
 
   it('does not claim one that went right while it was not saved', async () => {

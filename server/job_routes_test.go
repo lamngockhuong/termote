@@ -217,10 +217,13 @@ func TestJobStartedBy(t *testing.T) {
 	if j := patch("socket", map[string]any{"pane": "w1:pa"}); j["startedBy"] != "w1:two" {
 		t.Errorf("job set --pane %v", j)
 	}
-	// A start from a pane Termote cannot tell clears it: the newest start
-	// holds the job, and only its creator may finish it now.
-	if j := patch("socket", map[string]any{"pane": "w1:pa", "startedBy": ""}); j["startedBy"] != nil || j["createdBy"] != "pwa" {
+	// A start from a pane Termote cannot tell takes it from the pane before,
+	// and says so: that pane may still be open.
+	if j := patch("socket", map[string]any{"pane": "w1:pa", "startedBy": ""}); j["startedBy"] != "cli" || j["createdBy"] != "pwa" {
 		t.Errorf("started from an unknown pane %v", j)
+	}
+	if j := patch("bridge-full:socket", map[string]any{"note": "v", "startedBy": ""}); j["startedBy"] != "machine" {
+		t.Errorf("started from an unknown pane elsewhere %v", j)
 	}
 }
 

@@ -244,6 +244,13 @@ func TestPaneGoneBackends(t *testing.T) {
 	if gone(z, "main") {
 		t.Error("zellij: a bad id is gone")
 	}
+	if !gone(z, zellijPaneID("other", 3)) {
+		t.Error("zellij: a session not listed is not gone")
+	}
+	useFakeZellij(t, map[string]string{"list-panes": "1\nThere is no active session!\n", "list-sessions": "0\nmain [Created 1m ago] \n"})
+	if gone(z, zellijPaneID("main", 9)) {
+		t.Error("zellij: a dropped command of a session that runs is gone")
+	}
 	useFakeZellij(t, map[string]string{"list-panes": "1\nbroken\n"})
 	if gone(z, zellijPaneID("main", 9)) {
 		t.Error("zellij: a failed list is gone")
@@ -275,19 +282,47 @@ func TestJobFinishUserShownBeforeTeardown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := ft.agent.finishBeforeTeardown(j, plan, in); err != nil {
+	before := func(in jobFinishInput) error { return ft.agent.finishBeforeTeardown(ctx5s(t), j, in) }
+	if err := before(in); err != nil {
 		t.Errorf("nothing newer = %v", err)
 	}
 	ft.appendTranscript(laterTurn)
-	if err := ft.agent.finishBeforeTeardown(j, plan, in); err != errFinishNewTurn {
+	if err := before(in); err != errFinishNewTurn {
 		t.Errorf("newer = %v", err)
 	}
-	if err := ft.agent.finishBeforeTeardown(j, plan, jobFinishInput{By: "w1:self"}); err != nil {
+	if err := before(jobFinishInput{By: "w1:self"}); err != nil {
 		t.Errorf("the orchestrator's = %v", err)
 	}
+	in.readTS = laterTS
+	q, err := ft.agent.jobs.addAsk(ask{Text: "Merge?", Job: ft.id, CreatedBy: "w1:self", State: askOpen}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := before(in); err != errFinishOpenAsk {
+		t.Errorf("a question since = %v", err)
+	}
+	if _, err := ft.agent.jobs.closeAsk(q.ID, "w1:self", ""); err != nil {
+		t.Fatal(err)
+	}
+	// Another task given to its agent meanwhile changes nothing of the job.
+	o, err := ft.agent.jobs.create(job{Title: "other", State: "active", CreatedBy: "w1:self", Agent: j.Agent})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := before(in); err != errFinishOtherJob {
+		t.Errorf("its agent has another job = %v", err)
+	}
+	if _, err := ft.agent.jobs.update(o.ID, "", func(o *job) error { o.State = "done"; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	ft.set(func(j *job) { j.Check = &jobCheck{State: checkRunning} })
+	if err := before(in); err != errJobChecking {
+		t.Errorf("its check runs since = %v", err)
+	}
+	ft.set(func(j *job) { j.Check = nil })
 	ft.set(func(j *job) { j.State = "done" })
 	var conflict *jobConflict
-	if err := ft.agent.finishBeforeTeardown(j, plan, in); !errors.As(err, &conflict) {
+	if err := before(in); !errors.As(err, &conflict) {
 		t.Errorf("changed job = %v", err)
 	}
 	plan.session.Agent = "nope"
@@ -320,5 +355,68 @@ func TestJobFinishUserShownUnderLocks(t *testing.T) {
 		if len(ft.ff.closed)+len(ft.wm.removed) > 0 {
 			t.Errorf("%s: closed %v removed %v", want, ft.ff.closed, ft.wm.removed)
 		}
+	}
+}
+
+// An answer written within the read cache's life of the polls still counts:
+// a finish reads the transcript itself.
+func TestJobFinishReadsPastCache(t *testing.T) {
+	for _, user := range []bool{true, false} {
+		ft := newFinishTest(t, false)
+		ft.readUpTo(shownTS)
+		ft.agent.reads = newTTLCache[transcriptResponse](time.Hour)
+		s, err := ft.agent.session("w1:pa")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ft.agent.readCached(s, "", ""); err != nil {
+			t.Fatal(err)
+		}
+		ft.appendTranscript(laterTurn)
+		if user {
+			ft.userRefused("the user's", map[string]any{"close": true, "agent": true, "readTs": shownTS}, http.StatusConflict, "finish_new_turn")
+		} else {
+			ft.refused("the orchestrator's", map[string]any{"close": true}, http.StatusConflict, "finish_unread")
+		}
+	}
+}
+
+// The job went to another agent while the user's cleanup waited: the yes was
+// never about that one, whatever version of the job the confirm names.
+func TestJobFinishEnvConfirmAnotherAgent(t *testing.T) {
+	ft := newFinishTest(t, true)
+	ft.push()
+	writeEnv(t, ft.repo.wt, ignoredEnv, secretValue)
+	ft.userRefused("the user's", cleanUpBoth(), http.StatusConflict, "finish_worktree_env")
+	id := ft.shownRequest()
+	ft.set(func(j *job) { ag := *j.Agent; ag.Session = "99999999-2222-4333-8444-555555555555"; j.Agent = &ag })
+	if code, out := ft.confirmShown("full", id, nil); code != http.StatusConflict || out["code"] != "finish_agent_changed" {
+		t.Errorf("confirm = %d %v", code, out)
+	}
+	if ft.shownRequest() != "" {
+		t.Error("the request out of date still waits")
+	}
+	if len(ft.ff.closed)+len(ft.wm.removed) > 0 {
+		t.Errorf("closed %v removed %v", ft.ff.closed, ft.wm.removed)
+	}
+}
+
+// A cleanup sent from a dialog out of date refuses alone: the one another
+// browser asked for since keeps waiting.
+func TestJobFinishUserStaleKeepsOtherRequest(t *testing.T) {
+	ft := newFinishTest(t, true)
+	ft.push()
+	writeEnv(t, ft.repo.wt, ignoredEnv, secretValue)
+	ft.appendTranscript(laterTurn)
+	newer := cleanUpBoth()
+	newer["readTs"] = laterTS
+	ft.userRefused("shown the newer answer", newer, http.StatusConflict, "finish_worktree_env")
+	id := ft.shownRequest()
+	ft.userRefused("shown the older one", cleanUpBoth(), http.StatusConflict, "finish_new_turn")
+	if ft.shownRequest() != id {
+		t.Fatal("the other request is dropped")
+	}
+	if code, out := ft.confirmShown("full", id, nil); code != http.StatusOK || out["worktreeRemoved"] != true {
+		t.Errorf("confirm = %d %v", code, out)
 	}
 }

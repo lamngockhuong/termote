@@ -231,7 +231,7 @@ func (a *agentAPI) startRun(r *http.Request, in runStartInput) (job, error) {
 	}
 	self := askSelfClaim()
 	l := jobLease{At: a.jobs.now().UTC(), PID: self.PID, ProcStart: self.ProcStart, Step: leaseTaken,
-		Manual: true, By: clipJobText(in.StartedBy, 128), label: in.Name}
+		Manual: true, By: starterKey(in.StartedBy), label: in.Name}
 	if in.Workspace != nil {
 		l.group = *in.Workspace
 	}

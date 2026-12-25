@@ -102,17 +102,18 @@ describe('JobEnvConfirmNotice', () => {
       <JobEnvConfirmNotice job={at('R1', ['a.local'], true)} canConfirm />,
     )
     fireEvent.click(button('Review files'))
-    rerender(<JobEnvConfirmNotice job={at('R2', ['b.local'])} canConfirm />)
+    rerender(
+      <JobEnvConfirmNotice
+        job={{ ...at('R2', ['b.local']), updated: 'u2' }}
+        canConfirm
+      />,
+    )
     const dialog = screen.getByRole('dialog')
     expect(dialog).toHaveTextContent('a.local')
     expect(dialog).not.toHaveTextContent('b.local')
     await act(async () => fireEvent.click(button('Delete and clean up')))
-    expect(mockConfirm.mock.lastCall?.[0].envConfirm).toEqual({
-      id: 'R1',
-      files: ['a.local'],
-      at: 'x',
-      user: true,
-    })
+    // The version too: the job may have gone to another agent since
+    expect(mockConfirm).toHaveBeenCalledWith(at('R1', ['a.local'], true))
   })
 
   it("names no orchestrator for the user's own cleanup", () => {
