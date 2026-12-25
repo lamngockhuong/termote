@@ -55,7 +55,7 @@ export default {
     'Lệnh chạy mã của nhánh với quyền của bạn. Với nhánh không rõ nguồn gốc, nên thêm cờ như --ignore-scripts (npm ci --ignore-scripts).',
   'worktree.field.check': 'Lệnh kiểm tra',
   'worktree.field.checkHelp':
-    'Chạy lần lượt trong worktree của job có bật kiểm tra, khi agent báo đã làm xong, ví dụ pnpm test. Mọi lệnh phải có mã thoát 0. Các worktree khác không chạy những lệnh này.',
+    'Chạy lần lượt trong worktree của việc có bật kiểm tra, khi agent báo đã làm xong, ví dụ pnpm test. Mọi lệnh phải có mã thoát 0. Các worktree khác không chạy những lệnh này.',
   'worktree.field.checkWarning':
     'Các lệnh này chạy đúng những gì agent vừa viết, kể cả test và script, với quyền của bạn và không có ai theo dõi.',
   'worktree.field.setupTimeout': 'Giới hạn thời gian thiết lập (phút, 1–60)',

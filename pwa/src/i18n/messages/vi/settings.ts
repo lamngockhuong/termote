@@ -273,7 +273,7 @@ export default {
     'Dùng khi lệnh termote agents start không ghi chế độ. Áp dụng cho mọi thiết bị dùng server này.',
   'settings.cliStartMode': 'Claude Code khởi động từ CLI',
   'settings.cliStartModeDesc':
-    'Kể cả khi một agent khởi động agent khác. Job, lịch và trigger đã duyệt vẫn giữ chế độ bạn đã duyệt.',
+    'Kể cả khi một agent khởi động agent khác. Việc, lịch và trigger đã duyệt vẫn giữ chế độ bạn đã duyệt.',
   'settings.startFlags': 'Tham số bổ sung khi khởi động agent',
   'settings.startFlagsDesc':
     'Termote thêm các tham số này khi bạn khởi động hoặc tiếp tục một agent từ trình duyệt hay từ ứng dụng này trên máy này, không bao giờ khi chạy từ CLI. Các tham số cách nhau bằng dấu cách; giá trị viết liền với tham số, như --model=opus. Tham số không đổi được quyền hay sandbox (hãy dùng chế độ), và đừng đặt bí mật ở đây.',
@@ -459,7 +459,7 @@ export default {
   'settings.dispatch.browserOnly':
     'Chỉ trình duyệt đã đăng nhập vào server này mới đổi được các mục này',
   'settings.dispatch.browserOnlyMachine':
-    'Chỉ trình duyệt đã đăng nhập vào Termote mở trang này mới đổi được các mục này',
+    'Chỉ trình duyệt đang đăng nhập vào Termote đã mở trang này mới đổi được các mục này',
   'settings.dispatch.machine': 'Đây là cài đặt của {machine}, máy đang mở',
   'settings.dispatch.confirm.title': 'Bật Tự động trên {machine}?',
   'settings.dispatch.confirm.body':
@@ -794,7 +794,7 @@ export default {
   'settings.backend.warn.pinned':
     'Homebrew đang ghim formula này: bỏ ghim để cập nhật.',
   'settings.backend.warn.brew_not_writable':
-    'Người dùng này không có quyền sửa thư mục của Homebrew: hãy cập nhật bằng tài khoản sở hữu nó.',
+    'Người dùng này không có quyền sửa thư mục của Homebrew: hãy cập nhật bằng tài khoản sở hữu thư mục đó.',
   'settings.backend.warn.elevated': 'Hãy chạy trong terminal quyền quản trị.',
   'settings.backend.warn.ends_sessions':
     'Hãy dừng psmux trước. Việc này sẽ kết thúc mọi phiên, kể cả phiên của Termote.',
@@ -1223,7 +1223,7 @@ export default {
   'settings.desktopApp.awake.whileWorking':
     'Không cho máy ngủ khi agent đang làm việc',
   'settings.desktopApp.awake.desc':
-    'Khi còn agent của Termote này đang làm việc, và tối đa khoảng một giờ khi còn việc sắp chạy tiếp (job kế tiếp, lượt kiểm tra, giờ hẹn agent tự đặt, lệnh chạy nền), máy không tự ngủ. Màn hình vẫn tắt được, và gập laptop thì máy vẫn ngủ.',
+    'Máy không tự ngủ khi còn agent của Termote này đang làm việc, và thêm tối đa khoảng một giờ nếu còn việc sắp chạy tiếp (việc kế tiếp trong Kế hoạch, lượt kiểm tra, giờ agent tự hẹn, lệnh chạy nền). Màn hình vẫn tắt được, và gập laptop thì máy vẫn ngủ.',
   'settings.desktopApp.awake.onBattery': 'Cả khi dùng pin',
   'settings.desktopApp.awake.status.holding_other':
     'Đang giữ máy không ngủ: {count} agent đang làm việc',
