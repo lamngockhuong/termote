@@ -2223,7 +2223,9 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     otherwise it is never sent (`prompt_not_approved`), nor when its agent is gone (`agent_gone`). A
     prompt typed whose record failed is kept in memory (`dispatcher.sent`) and recorded at the next round,
     never typed again. Audit `job_prompt_sent` (SHA-256 and length, never the text) or
-    `job_prompt_failed`; at most 5 tries.
+    `job_prompt_failed`; at most 5 tries. A prompt refused for good while its agent runs (not approved, too
+    long, the last try failed) moves a job still `active` to review, its agent left open
+    (`TestPromptRefusedForGoodGoesToReview`).
   - **Failure.** A failed step undoes what the lease made and counts a failure: its tab only through
     its pane, found in a fresh snapshot in the folder the lease recorded (`leasePane`: tmux numbers
     pane and session ids again from 0 once its server starts again) and closed by the tab's key (a tmux
