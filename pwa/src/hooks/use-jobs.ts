@@ -239,7 +239,10 @@ async function reloadAsks(): Promise<void> {
   try {
     const list = await fetchAsks()
     if (id !== askSeq) return
+    const found = asksMissing
     asksMissing = false
+    // The asks' own poll was waiting a minute
+    if (found) rescheduleAsks()
     set({
       asks: list.asks,
       asksReadOnly: list.readOnly,
@@ -288,6 +291,13 @@ function untilAsksDue() {
   const wait = Math.max(askReadAt + askPeriod(), askLeftUntil) - Date.now()
   // A timer may fire a little early
   return wait > 250 ? wait : 0
+}
+
+// Sets the timer again after what it was set from changed. A poll that is
+// reading sets it itself once answered: a second one beside it would drop
+// that answer.
+function rescheduleAsks() {
+  if (!polling && askListeners.size > 0) scheduleAsks(untilAsksDue())
 }
 
 // The overview's poll reads the jobs and the asks. One slower than the asks'
@@ -343,9 +353,8 @@ let polling = false
 async function pollAsks() {
   // A hidden page reads nothing; it reads again once shown
   if (!document.hidden) {
-    const wait = untilAsksDue()
-    if (wait > 0) {
-      scheduleAsks(wait)
+    if (untilAsksDue() > 0) {
+      rescheduleAsks()
       return
     }
     polling = true
@@ -466,7 +475,7 @@ function subscribe(fn: () => void) {
       stopFollowing = undefined
       // The asks' own poll goes on a period after the last read
       askLeftUntil = 0
-      if (askListeners.size > 0) scheduleAsks(untilAsksDue())
+      rescheduleAsks()
     }
   }
 }

@@ -211,6 +211,44 @@ describe('the two polls of the asks', () => {
     expect(Math.max(...gapsSince(from))).toBeLessThan(5500)
   })
 
+  it('takes over in time from an overview that stopped once the server got the asks', async () => {
+    answerAsks(refused(new RequestError(404, '', 'not found')))
+    renderHook(() => useOpenAsks())
+    await pass(1000)
+    // The other poll now waits a minute; the overview finds them, then stalls
+    answerAsks(later({ asks: [], readOnly: false, canReview: true }))
+    openOverview()
+    await pass(1000)
+    api.fetchOverview.mockImplementation(() => new Promise(() => {}))
+    const from = Date.now()
+    await pass(30_000)
+    expect(Math.max(...gapsSince(from))).toBeLessThanOrEqual(10_000)
+  })
+
+  it('starts no second read when the overview closes during one', async () => {
+    const slow = { asks: [], readOnly: false, canReview: true }
+    let under = 0
+    let most = 0
+    answerAsks(async () => {
+      most = Math.max(most, ++under)
+      await new Promise((r) => setTimeout(r, 9000))
+      under--
+      return slow
+    })
+    // An overview that leaves the asks to the other poll between its reads
+    api.fetchOverview.mockImplementation(() => new Promise(() => {}))
+    renderHook(() => useOpenAsks())
+    const overview = openOverview(30_000)
+    await pass(1000)
+    overview.unmount()
+    await pass(60_000)
+    expect(most).toBe(1)
+    // Each a period after the answer to the one before
+    expect(reads.slice(1).map((t, i) => t - reads[i])).toEqual([
+      14_000, 14_000, 14_000, 14_000,
+    ])
+  })
+
   it('reads the jobs of the orchestrators every 15 s again once the overview closes', async () => {
     renderHook(() => useOrchestrators())
     const overview = openOverview()
