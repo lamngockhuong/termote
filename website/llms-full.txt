@@ -926,9 +926,17 @@ The setup, the `.deb`/`.rpm` package, the macOS app and the Microsoft Store app 
 
 [Section titled “Keeping the computer awake”](#keeping-the-computer-awake)
 
-While an agent of the Termote the app opens works (this computer’s, or the WSL distro’s; not an agent on a machine reached over SSH), the app keeps the computer from going to sleep on its own. The display can still turn off, and closing a laptop still puts it to sleep. By default this holds while plugged in only; turn on **Also on battery** to hold on battery too. An agent in a workspace hidden on this device counts as well. As soon as no agent works, the server cannot be reached, or the app quits, the computer may sleep again.
+While an agent of the Termote the app opens works (this computer’s, or the WSL distro’s; not an agent on a machine reached over SSH), the app keeps the computer from going to sleep on its own. The display can still turn off, and closing a laptop still puts it to sleep. By default this holds while plugged in only; turn on **Also on battery** to hold on battery too. An agent in a workspace hidden on this device counts as well. As soon as no agent works and no more work is about to run, the server cannot be reached, or the app quits, the computer may sleep again.
 
-Turn it on or off in **Settings > Desktop app** or in the **Termote** menu. While it holds, the menu shows a line such as “Keeping this computer awake: 2 agents working”, as does the tray icon’s tooltip; Settings says why it does not hold otherwise (on battery, no agent working, not available on this desktop).
+The app also holds on while no agent works but more work is about to run by itself:
+
+* the next approved [job](/usage/orchestrator/) while Automation is on, or the check of a job;
+* a Claude Code agent that set itself a time to go on;
+* a command a Claude Code agent left running in the background.
+
+It does so for at most about an hour after the last agent worked, so a development server left running does not keep the computer awake all night. An agent that waits for your answer does not count. If your plan’s limit takes longer than that to reset, the computer may sleep; the approved jobs start once it is awake again. This needs a Termote server that is as new as the app.
+
+Turn it on or off in **Settings > Desktop app** or in the **Termote** menu. While it holds, the menu shows a line such as “Keeping this computer awake: 2 agents working”, or “more work is about to run”, as does the tray icon’s tooltip; Settings says why it does not hold otherwise (on battery, no agent working, not available on this desktop).
 
 To check it with the system’s own tools: `pmset -g assertions` on macOS, `powercfg /requests` in an administrator terminal on Windows, `systemd-inhibit --list` on Linux. Each shows `Termote: coding agents are working`. On Linux this needs the desktop portal (GNOME, KDE) or logind; WSLg has neither.
 
@@ -957,7 +965,7 @@ If a window’s page stops (a crash or running out of memory, often after the co
 
 [Section titled “Updating Termote”](#updating-termote)
 
-**Settings → About** shows when a newer Termote release exists: the app asks the server’s own `termote update --check`, never GitHub, at most once an hour. **Update Termote** asks first, then the app runs `termote update` itself in the background, never in a tab (the browser opens one); a Homebrew install updates with brew. Settings closes and Termote stays on screen: a bar at the bottom of the sidebar shows **Updating the server** (in a narrow window, or a focus window, the bar sits in the header as a small icon that opens it). The terminals reconnect after the server’s restart, and the app starts its link again once the new version answers. The app never stops an update that is still running (✕ only hides the bar): a failed one rolls itself back, and the bar’s **Details** opens what it said.
+**Settings → About** shows when a newer Termote release exists: the app asks the server’s own `termote update --check`, never GitHub, at most once an hour. **Update Termote** asks first, then the app runs `termote update` itself in the background, never in a tab (the browser opens one); a Homebrew install updates with brew. Settings closes and Termote stays on screen: a bar at the bottom of the sidebar shows **Updating the server** (in a narrow window, or a focus window, the bar sits in the header as a small icon that opens it), with a percentage while the new version downloads. The other steps have none, nor does a Homebrew install or a server too old to report its download: the bar only pulses. The terminals reconnect after the server’s restart, and the app starts its link again once the new version answers. The app never stops an update that is still running (✕ only hides the bar): a failed one rolls itself back, and the bar’s **Details** opens what it said.
 
 A Termote 2.38.x cannot check from the app: Settings says so and still offers the update button, which tells when it is already on the newest release. When the server is much newer than the app, the app shows a page asking you to update the app itself.
 
@@ -1023,6 +1031,8 @@ While the web port is on, two items under it reach the server from a browser:
 * **Copy \<address>** names and copies the address another device most likely reaches, picked as `termote url` picks it: the Tailscale address, else the Cloudflare one, else the first LAN address, else this computer’s.
 
 Neither address carries the password or a sign-in token. With the port off, both are greyed out.
+
+To open the pane on screen on another device, use **Copy link** in the window’s More menu: it copies the address **Copy \<address>** names with a link to that pane, and the other device signs in as usual. With the port off, the item is hidden.
 
 ## When something goes wrong
 
@@ -1559,7 +1569,7 @@ termote update --version 1.13.0-rc.1  # a pre-release, only when named
 termote update --force           # reinstall the current version
 ```
 
-`update` downloads the release and checks its `.sha256` and, from 1.10.0 on, the release signature: an archive the Termote release key did not sign is refused even when its checksum matches. Without `--version` it never goes back from a signed release to one before 1.10.0; name that version to install it. It installs it beside the current version, switches to it, restarts the service and waits until the server reports the new version and keeps answering. If it does not, it switches back to the previous version and restarts that one. The current and the previous version are kept; your config and the service registration do not change. It works when typed inside a Termote pane.
+`update` downloads the release and checks its `.sha256` and, from 1.10.0 on, the release signature: an archive the Termote release key did not sign is refused even when its checksum matches. Without `--version` it never goes back from a signed release to one before 1.10.0; name that version to install it. It installs it beside the current version, switches to it, restarts the service and waits until the server reports the new version and keeps answering. If it does not, it switches back to the previous version and restarts that one. The current and the previous version are kept; your config and the service registration do not change. It works when typed inside a Termote pane. In a terminal, the download shows its percentage.
 
 `update` refuses to run from a git checkout (use `git pull && make build` there) and for a binary that the installer did not put in place.
 
@@ -1807,7 +1817,7 @@ With an MTU below 1280, Linux removes the IPv6 address from `tailscale0`: this m
 
 > What the Termote website, server, PWA and desktop app collect, what leaves your machine and to whom, what stays on it, and how to reach the maintainer.
 
-**Effective date:** 2026-12-21
+**Effective date:** 2026-12-23
 
 Termote is self-hosted: the server, the PWA and the desktop app run on your own machines, and the maintainer receives nothing from your Termote. There is no account with the maintainer, no telemetry and no crash reporting. Your password, sessions, paired devices, files, settings and logs stay on the machine that runs the server.
 
@@ -1836,6 +1846,7 @@ The server and the command connect out only for the following:
 * **Terminal backend updates:** while the update settings are open, the server checks the newest version of your backend, at most once an hour, with `User-Agent: termote/<version>`: GitHub for Zellij and psmux, `herdr.dev` for Herdr, `releases.herdr.dev` for herdr-core, and Homebrew for a Homebrew install. Its **Update … in a new tab** button runs the backend’s own updater (`brew upgrade`, `herdr update`, `hc update`, or, for an install from crates.io, `cargo install`), which connects to the same places.
 * **Jobs:** a job’s GitHub issue, pull requests and CI status are read with your own `gh` command, as your GitHub account. A pull request trigger reads its repository’s open pull requests the same way, and the GitHub accounts of the authors you name; a job it starts in a worktree first fetches the trigger’s base branch from GitHub over https with your `gh`’s credential. Termote posts nothing on GitHub for it: what the agent posts, with your `gh`, is up to your prompt.
 * **Machines:** another computer in **Machines** is reached over your own `ssh`, with keys on your machine. Adding one can install Termote there with the online installer, which downloads from GitHub.
+* **Cache cleaning:** `termote gate caches` runs your own tools (Go, npm, Docker and others) to ask where their caches are, and `termote gate caches clean` has them clean the ones you agree to. Termote sends nothing. It turns off Homebrew’s analytics and automatic update for these runs, but Homebrew may still download its list of packages from its own servers when it has none.
 * **Tailscale and Cloudflare:** only when you start Termote with `--tailscale` or `--cloudflare`. With Cloudflare, `termote start`, `status`, `url` and `panel` request your tunnel’s hostname from outside, without a password or cookie, to see whether Cloudflare Access stands in front of it.
 
 ## Plan Limits
@@ -1881,7 +1892,7 @@ Each of these sees only what the sections above say, and only when that feature 
 * Push services: [Google](https://policies.google.com/privacy), [Apple](https://www.apple.com/legal/privacy/), [Mozilla](https://www.mozilla.org/privacy/firefox/), [Microsoft](https://privacy.microsoft.com/privacystatement)
 * Anthropic: [Privacy Policy](https://www.anthropic.com/legal/privacy)
 * OpenAI: [Privacy Policy](https://openai.com/policies/privacy-policy/)
-* Herdr (`herdr.dev`), Homebrew and crates.io, for backend updates
+* Herdr (`herdr.dev`), Homebrew and crates.io, for backend updates; Homebrew also for cache cleaning
 * Your own SSH hosts, and Tailscale or Cloudflare when you use them
 
 ## Children
@@ -2057,6 +2068,14 @@ Two dialogs an agent opens as it starts are cards too, on tmux and Herdr alike: 
 
 The option that trusts asks again before anything is sent: trusted, the agent runs what the folder or its hooks set up without asking, and Codex runs those hooks outside its sandbox. Tap **Yes, trust** to send it, or **Back** to choose again. `termote agents answer` never picks it: only you can, from the PWA or the terminal.
 
+### Messages Held From Another Session
+
+[Section titled “Messages Held From Another Session”](#messages-held-from-another-session)
+
+When another Claude Code session sends this one a message, Claude Code may hold it and ask you first, for example when the two run in different permission modes. The agent then shows as **Needs you**, and the Chat shows a card with the sender, the message and two answers: **Deny, and tell the sender it was declined** or **Deliver this message to Claude**. The sender’s name is what that session calls itself. Claude Code shows only a part of a long message but delivers all of it; the card says so.
+
+Only you deliver a message: from the PWA when you are signed in, or from the terminal. `termote agents answer` may refuse it, but never delivers it nor prints it, so agents cannot approve each other’s messages. On a server without sign-in the card only offers to refuse. Termote never offers to always deliver; that stays in Claude Code’s own `/config`.
+
 ## Codex
 
 [Section titled “Codex”](#codex)
@@ -2149,7 +2168,7 @@ On Windows the background service runs under the OpenCode window that started it
 A pane that shows only its shell (nothing running, not even a program started with `exec`) also offers the Chat view. Instead of a conversation it shows a message box, with the agent to start as a chip inside it (**Claude Code**, **Codex** or **OpenCode**, picked from its menu), and your recent sessions to resume below. Your first message starts that agent in the pane with the message.
 
 * Claude Code starts as `claude`, Codex as `codex --no-daemon`, OpenCode as `opencode --session <id>` with a new session id Termote makes, so the Chat view knows the session from the start. The message is handed over as the agent’s prompt: Termote writes it to a private file and the command line it types reads it back, so the text is never typed into the shell. Only a permission mode and the desktop app’s extra flags can be added (below).
-* A second chip picks the permission mode for this start, from the agent’s default set in **Settings → Permissions**: Claude Code takes **Ask first**, **Plan**, **Accept edits**, **Auto** or **Bypass permissions** (`--permission-mode`, `--dangerously-skip-permissions`), Codex **Default**, **Read only**, **Workspace write** or **Bypass permissions** (`-s`, `-a`, `--dangerously-bypass-approvals-and-sandbox`), OpenCode **Default** or **Auto-approve** (`--auto`). **Ask first** starts Claude Code in its manual mode (`--permission-mode manual`, Claude Code 2.1.200 or later), which asks before each edit and command even when your account makes auto mode Claude Code’s default. Codex’s and OpenCode’s **Default** add no flag: they start in the default their own configuration sets, which may let them act without asking. The modes that let the agent act without asking you are marked with a shield; only you pick them, in a signed-in browser or the desktop app, never `termote agents start` (whose `--mode` takes only `default`, `plan` and `read-only`). Without `--mode`, that command starts Claude Code in the mode of **Settings → Permissions → Started from the CLI**: **Auto** until you change it to **Ask first** or **Accept edits**. The server keeps it for every device. Started in **Bypass permissions**, Claude Code first shows its own warning, answered in the Chat view like a trust question; it refuses this mode when it runs as root. A server or machine too old for modes shows no mode chip and starts the agent in its default mode, whatever mode Settings holds; a machine whose Termote is older than 2.50.0 starts Claude Code’s **Ask first** with no flag, in the default your account sets. Where you sign in without a password (`--no-auth`), only Ask first, Default and the named modes that ask (Plan, Read only) are offered.
+* A second chip picks the permission mode for this start, from the agent’s default set in **Settings → Permissions**: Claude Code takes **Ask first**, **Plan**, **Accept edits**, **Auto** or **Bypass permissions** (`--permission-mode`, `--dangerously-skip-permissions`), Codex **Default**, **Read only**, **Workspace write** or **Bypass permissions** (`-s`, `-a`, `--dangerously-bypass-approvals-and-sandbox`), OpenCode **Default** or **Auto-approve** (`--auto`). **Ask first** starts Claude Code in its manual mode (`--permission-mode manual`, Claude Code 2.1.200 or later), which asks before each edit and command even when your account makes auto mode Claude Code’s default. Codex’s and OpenCode’s **Default** add no flag: they start in the default their own configuration sets, which may let them act without asking. The modes that let the agent act without asking you are marked with a shield; only you pick them, in a signed-in browser or the desktop app, never `termote agents start` (whose `--mode` takes only `default`, `plan` and `read-only`; a job whose [run you approved](/usage/orchestrator/#start-jobs-on-their-own) starts in the mode you approved). Without `--mode`, that command starts Claude Code in the mode of **Settings → Permissions → Started from the CLI**: **Auto** until you change it to **Ask first** or **Accept edits**. The server keeps it for every device. Started in **Bypass permissions**, Claude Code first shows its own warning, answered in the Chat view like a trust question; it refuses this mode when it runs as root. A server or machine too old for modes shows no mode chip and starts the agent in its default mode, whatever mode Settings holds; a machine whose Termote is older than 2.50.0 starts Claude Code’s **Ask first** with no flag, in the default your account sets. Where you sign in without a password (`--no-auth`), only Ask first, Default and the named modes that ask (Plan, Read only) are offered.
 * In the desktop app, **Settings → Starting agents → Extra flags when an agent starts** adds flags to every start and resume from a browser or the app (never from the CLI, nor a `/resume` sent to an agent already running), such as `--model=opus` (a value always goes with its flag after `=`). They cannot change permissions, the sandbox, settings files, MCP servers or the session (use the mode), and they show in `ps`, so keep secrets out of them. A start with extra flags that exits at once offers **Retry without extra flags** while you are still on its pane, which starts it again with your first message in one click. Codex and OpenCode on a shell that cannot pass the prompt (PowerShell) show that message with Copy, for you to send in the terminal, so the retry starts them without it: copy it first.
 * Before typing the command, Termote presses Ctrl+C in the pane, so a half-typed line, a continuation prompt or a heredoc does not take the command. A pane running anything else is refused with nothing typed.
 * Your message shows at once with a working row under it; the conversation takes over once the agent has written it. If the agent first asks to trust the folder, the question shows in the Chat view to answer there.
@@ -2349,6 +2368,178 @@ In a file of a git repository, the **Blame** button in the viewer’s header (on
 * When the file changed on the host since it was opened, the viewer reads it again first, so each name stands beside the line it is about.
 * When git counts the lines of the file differently from the viewer (a UTF-16 file), the column is hidden with a note.
 * A view-only device sees blame too, for the files it may read.
+
+# Command Gate
+
+> Queue heavy builds and test runs so several coding agents on one machine do not slow each other down: termote gate -- <command>.
+
+Several agents on one machine each start their own build or test run. All at once, every one of them gets slower, and the machine may stop answering. Put `termote gate --` before a heavy command and it waits for its turn:
+
+```bash
+termote gate -- go test ./...
+termote gate -- pnpm build
+```
+
+Two such commands run at a time; the next ones wait in a queue. A command also waits while the machine is overloaded by anything else. Then it runs as if you had typed it: the same terminal, the same output, the same exit status. The Termote server does not have to be running.
+
+## Tell Your Agents
+
+[Section titled “Tell Your Agents”](#tell-your-agents)
+
+The gate only holds back commands that go through it. The agents that [Automation](/usage/orchestrator/) starts are told to use it (but not an OpenCode job whose prompt starts with `/`), and so is an orchestrator with Termote’s skill. For the others, paste this into your `CLAUDE.md` or `AGENTS.md`; Termote never changes those files:
+
+```text
+Run builds, full test runs and installs as `termote gate -- <command>`, in the background or with a short --max-wait.
+Exit status 75 with `The command did not run` on stderr is no failure: try again later.
+```
+
+Note
+
+An agent’s shell tool often stops a command after a few minutes, the wait included: hence the background, or the short `--max-wait`. Do not put a dev server behind the gate: it would keep its slot until you stop it.
+
+If your agent asks before it runs a command, a rule that allows `pnpm test` does not cover `termote gate -- pnpm test`. Add one for the whole line; a rule for `termote gate` alone allows any command.
+
+## When a Command Waits
+
+[Section titled “When a Command Waits”](#when-a-command-waits)
+
+| Reason                          | Default                                                 |
+| ------------------------------- | ------------------------------------------------------- |
+| Every slot is in use            | 2 commands at once                                      |
+| CPU                             | 95% busy, unless another command of the gate is running |
+| Memory                          | 92% used                                                |
+| Disk                            | 90% busy, or 100 ms for a request                       |
+| Programs standing still (Linux) | 15% of the time for memory, 60% for the disk            |
+
+While it waits, the gate says why on stderr, how long it has waited and which commands hold the slots. It names them by program only (`go build`), never with their arguments.
+
+A machine that is busy but not overloaded lets the command start at a low priority. When a disk is almost full (under 10 GB, or a tenth of a small disk) the gate warns; under 2 GB, or 2% of the disk where that is less, nothing starts.
+
+## Options
+
+[Section titled “Options”](#options)
+
+| Option                           | What it does                                                                 |
+| -------------------------------- | ---------------------------------------------------------------------------- |
+| `--max-wait 10m`                 | The longest wait. `0` does not wait for a slot and does not look at the load |
+| `--run-anyway`                   | After the longest wait, run the command over the limit                       |
+| `--low-priority[=auto\|on\|off]` | `auto` lowers the priority on a busy machine only                            |
+| `--pause-on-hold`                | Pause the running command while memory or the disk is overloaded             |
+| `--max-pause 5m`                 | The longest pause                                                            |
+| `--min-free 10GB`                | Free space under which the gate warns                                        |
+| `--label nightly`                | A name of your own for the command                                           |
+
+Everything after `--` belongs to the command, its own `--label` too.
+
+Measuring the machine takes a second and counts as waiting. With a longest wait of about a second or less the command never starts, even on an idle machine, unless you add `--run-anyway`; to not wait at all, use `0`.
+
+## Exit Status
+
+[Section titled “Exit Status”](#exit-status)
+
+| Status        | Meaning                                                                                                                                                         |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The command’s | The command ran                                                                                                                                                 |
+| 75            | It did not run: the longest wait has passed, or the disk is full. The gate says `The command did not run` on stderr; without that line, 75 is the command’s own |
+| 126, 127      | It could not be started, or was not found                                                                                                                       |
+| 130           | You pressed Ctrl-C while it waited, or while its start hung (it was ended)                                                                                      |
+
+If the gate is killed while the command runs, every process the command started ends with it, those in the background too, and the slot is free again. On macOS a background process whose own parent has already ended is the exception: it keeps running. When the command itself ends, or is killed, what it left in the background, such as a server, keeps running.
+
+## See What Is Going On
+
+[Section titled “See What Is Going On”](#see-what-is-going-on)
+
+```bash
+termote gate status            # how busy the machine is, the slots, who runs and who waits
+termote gate status --json     # the same for a script or an agent
+termote gate status --fresh    # measure now
+termote gate status --caches   # and what build caches take
+termote gate status --machine pi     # one of your machines
+termote gate status --all-machines   # this one and all of them
+```
+
+The status also lists the five programs that read and write most, with the worktree and the coding agent they belong to. On Windows these figures include pipes and the network, not only the disk.
+
+What could not be measured is shown as not known, with the reason. In `--json` it is `null`, never 0, and `missing` says why.
+
+### From your phone
+
+[Section titled “From your phone”](#from-your-phone)
+
+Open the **Host** sheet: press the CPU and memory chip in the header, or on a phone the gauge button and then its Host row. **Heavy commands** shows how busy the machine is, the slots in use, and each command that runs or waits, with its worktree, its agent and why it waits. It lists up to 50 commands and says how many more there are. **Other machines** shows the same for each of your [machines](/usage/machines/); press one for its commands. The sheet asks again every 5 seconds while it is open. What could not be read is named with the reason, not shown as 0.
+
+A view-only device sees how busy the machine is and how many commands run and wait, not which ones. Nothing can be started or stopped from the sheet.
+
+`--machine` and `--all-machines` go through your running Termote server and only read. To run a command through the gate of another machine, or to change its settings, use a terminal on that machine.
+
+## Free Some Space
+
+[Section titled “Free Some Space”](#free-some-space)
+
+When a disk fills up, caches are often what fills it. See how large they are, then clean the ones you choose:
+
+```bash
+termote gate caches              # each cache, its size, and the command that cleans it
+termote gate caches clean        # ask for each one
+termote gate caches clean npm uv # ask for these only
+```
+
+Termote knows the caches of Go, pnpm, npm, Yarn, pip, uv, Homebrew, Docker and Podman, and only measures those of Cargo, Gradle, Playwright and Yarn 2 or later. It deletes nothing itself: after your yes it runs the tool’s own command, which the question shows with the folder and its size.
+
+Caution
+
+The next build or install downloads or builds again what you cleaned. `brew cleanup` also removes old versions of installed packages and old logs (run by Termote it keeps packages nothing else needs; typed by you it may remove them), and Podman’s command removes every dangling image.
+
+* Cleaning needs a terminal and your answer. An agent only gets the commands to show you, even when it opens a terminal of its own.
+* It does not start while a command runs through the gate, and commands started meanwhile wait (one with `--run-anyway` only until its longest wait has passed). Termote does not see a build you started without the gate, or one whose gate said it cannot use its directory, or one in the queue of another state directory (a shell with its own `XDG_STATE_HOME`): let those end first.
+* If Termote itself is killed while a tool cleans, the tool may go on, and commands that waited start meanwhile. Let it end before you build.
+* If your shell moves a cache with a variable such as `GOMODCACHE` or `XDG_CACHE_HOME`, or Docker points to another machine, Termote does not clean it and says why. Where a command of your own would do it, Termote prints it.
+* A tool that comes from a project, or that would run with a project’s program, such as a `node` in your `PATH` that links into a repository, is not run at all. Nor is one when Termote cannot tell what runs a program it may start; the reason names that program.
+
+## Watch the Machine
+
+[Section titled “Watch the Machine”](#watch-the-machine)
+
+Waiting commands share one watcher that measures the machine. The Termote server does it by itself while the gate is used, so there is nothing to start. Without the server each gate measures for itself, or you run a watcher:
+
+```bash
+termote gate watch --detach            # in the background
+termote gate watch --detach --notify   # and show desktop notifications
+termote gate watch --caches            # when a disk fills up, list what build caches take
+termote gate watch --stop
+```
+
+It ends by itself after 30 minutes without a coding agent or a gated command; `--idle-exit 0` keeps it. `--notify` tells you when the machine is overloaded or a disk almost full, at most once in five minutes, and when that is over. With `--caches` too, it says how much the build caches take when a disk is almost full; it never cleans them. In the background `--caches` needs `--notify`. `--stop` never stops the Termote server.
+
+When most of the disk’s load comes from one worktree, the next `termote gate` in that worktree says so once, so the agent working there can hold back.
+
+## Settings
+
+[Section titled “Settings”](#settings)
+
+```bash
+termote gate config                      # every setting, its value and where it comes from
+termote gate config set slots 3
+termote gate config set memoryHold 85
+termote gate config unset memoryHold
+termote gate config set memoryHold 80 --project
+```
+
+Your settings are in `gate.json` in Termote’s config folder. With `--project` they go into `.termote/gate.json` of the repository, for everybody who works on it. A project can only be more careful than your own settings, free space included, and never sets `slots` or `runAnyway`. Each setting but `slots` also has a variable, such as `TERMOTE_GATE_MAX_WAIT=20m`, and most have an option; the option wins.
+
+## Good to Know
+
+[Section titled “Good to Know”](#good-to-know)
+
+* A gate inside another gate does not wait again, so a script may use it too.
+* Ctrl-C reaches the command. To end it from another terminal, send SIGTERM to the gate (`kill <pid>`): `kill -INT` on a gate that runs in the foreground of a terminal does not reach the command.
+* The [check of a job](/usage/orchestrator/) that Automation runs takes a slot too, so it never adds to the commands you allow at once. It waits for a slot only, not for the machine’s load. The one exception: when Termote’s state folder cannot be used, the check runs without a slot, and its log says so.
+* On Linux and macOS a process you may not end, such as one started with `sudo`, keeps its slot until it ends by itself, also when the job’s check that started it is over or the gate was killed. The check’s log says so.
+* WSL, Windows and a container count their commands separately.
+* In a sandbox that cannot write to Termote’s state folder, such as Codex’s default one, the gate warns once: it cannot limit how many commands run, but still waits while the machine is overloaded.
+* On Windows, `npm`, `pnpm` and other `.cmd` files work. A line break in their arguments is refused.
+* `termote gate` does not run a program it finds only in the current folder on Windows. Write `.\` before it.
 
 # Pair a Device
 
@@ -2640,7 +2831,7 @@ Besides text, [Files](/usage/files/) shows some kinds of file as what they are: 
 
 [Section titled “Markdown Preview”](#markdown-preview)
 
-A Markdown file (`.md`, `.markdown`, `.mdx`) opens rendered: headings, lists, tables (they scroll sideways on a phone), task lists, footnotes and code. The eye button in its bar switches between the preview and the source; the choice is remembered on this device. A Markdown file over 256 KiB opens as its source, with a note that it is too large to preview.
+A Markdown file (`.md`, `.markdown`, `.mdx`) opens rendered: headings, lists, tables (they scroll sideways on a phone), task lists, footnotes and code. The eye button in its bar switches between the preview and the source; the choice is remembered on this device. A Markdown file over 256 KiB is drawn part by part as you scroll; links, footnotes and the outline still reach the whole file. Parts far behind are let go and drawn again when you come back. Only one that cannot be split (a single table or numbered list over 256 KiB) opens as its source, with a note that it is too large to preview.
 
 * **Outline**: a file with two headings or more has an outline button in its bar. With room for it (768 px or more), the outline of the headings shows beside the preview, indented by level, the heading you are reading marked; the button hides it, and that choice is remembered on this device. Narrower (a phone, a side panel, the preview beside the editor), the button opens the outline over the preview: picking a heading, Escape or a tap on the text closes it. Picking a heading scrolls to it, opening a `<details>` block it is in.
 * **Code blocks** are highlighted in the language named after the opening fence (` ```ts `, ` ```bash `, ` ```go `…), with a button to copy the block. A block in a language not covered is shown as plain text. The wrap button wraps code blocks too.
@@ -2676,6 +2867,8 @@ A Markdown preview, a Word document and a file shown as code (read, not being ed
 * Escape or the close button closes the box, clears the tint and gives the focus back. Another view of the file (its source, its preview) closes it too.
 
 A browser without the CSS Custom Highlight API (older Safari and Firefox) still counts the matches and scrolls to them, with a box around the current one and no tint on the others. A regular expression, and any search of a file over 256 KiB, runs apart from the page, so it never freezes; one still running after 10 seconds (30 for the first search) is stopped and the box says `Search took too long`. At most 100,000 matches are counted (`100000+`).
+
+In a Markdown file over 256 KiB, find goes through the parts not drawn yet as well, apart from the page: the box says `Searching…` with the matches found so far, and says `No matches` only once the whole file is searched. You can read, scroll and step through the matches meanwhile. The source of a diagram is not searched there, even while it is shown. The browser’s own find sees only the parts drawn.
 
 Tables, PDFs and Excel workbooks have their own find (below), and the editor its own. An HTML page shown as a page has none: it runs apart from Termote, which cannot read it, so find in its source.
 
@@ -3330,6 +3523,12 @@ A desktop can hide the toolbar: turn off **Show key toolbar** in [Settings](/usa
 
 When the row does not fit the screen it scrolls sideways, and the edge that still hides keys fades out. The ⋯ button stays at the right end, outside the scrolling part, so it is always on screen.
 
+### Hold a Key to Repeat It
+
+[Section titled “Hold a Key to Repeat It”](#hold-a-key-to-repeat-it)
+
+Hold an arrow, Bksp, Del, Home, End, PgUp or PgDn and it repeats, as on a physical keyboard, until you let go or slide off the key. With Ctrl or Shift on, every repeat carries the modifier, which then turns off. The other keys (Esc, Tab, Enter, the Ctrl combos) are always sent once.
+
 ## Expanded Rows
 
 [Section titled “Expanded Rows”](#expanded-rows)
@@ -3770,6 +3969,8 @@ Removing a machine does not stop it: its agents go on, and with Automation on it
 
 [Plan limits](/usage/overview/#plan-limits) (in Settings and the chip), the token totals of the Overview and a repository’s [worktree setup](/usage/sessions/#setup-and-teardown) are the open machine’s too. Turning plan limits on there, making Termote its status line, or changing a worktree setup takes a browser signed in here with the password or a paired device with full access, as on that machine itself, and only such a browser or device sees the account emails; a view-only device only reads them. A worktree setup an agent proposes there shows here with the machine’s name, and is applied to that machine; a settings proposal shows on that machine’s own Termote only. **Settings → About** shows the machine’s terminal backend and updates it there; when Settings says so, update it in a terminal on that machine.
 
+The **Host** sheet lists your other machines under **Other machines**: how busy each one is, and how many [heavy commands](/usage/command-gate/#from-your-phone) run and wait there. “Older Termote” means that machine needs an update to answer; “Not reached” means it is offline, did not answer within 5 seconds, or gave an error or an answer that cannot be read: press the row for the reason. `termote gate status --all-machines` prints the same.
+
 What stays on this computer whatever machine is open: signing out, Web Push, [paired devices](/usage/devices/) and signed-in browsers, and the app’s version check. A notification from an agent on another machine opens the app on that machine.
 
 ## Status
@@ -4016,9 +4217,25 @@ Nothing starts from a proposal. Open the job in the Plan tab: **Run on its own**
 
 Then turn on **Settings → Automation** (off by default). Termote starts approved jobs that wait on nothing, in the ledger’s order, one at a time and at most one a minute, while the machine has room: fewer job agents working than the limit (2), and CPU, memory and plan limits under their thresholds (70 %, 80 %, 90 %, averaged over the last minute). The page says why it waits, including when it cannot measure the machine, in which case nothing starts. The agent starts in a new tab of the job’s workspace, or of the worktree its run names, then gets the prompt once it is at rest; a trust dialog at the start waits for you, and closing it stops the job until you press **Try again**. If the agent stops while an answer to one of its questions waits, Termote resumes its session in a new tab of the same place; where it cannot, the job goes back to To do. After three failed starts in a row it stops trying and notifies you; **Try again** in the job resumes. To stop it, turn Automation off, or run `termote agents automation off` on that computer: Termote takes no more jobs to start; a start already under way and the agents already running go on. Automation runs on a native server only, not in a container.
 
-For a run with a worktree, **Run the repository’s check once the agent is done** (or `--check`) has Termote test the work before you see it. It needs the repository’s [check commands](/usage/sessions/), which the card then shows: approving covers them too, and once they change the job waits for your approval again. The agent commits its work and says it is done; Termote runs the commands in its worktree and moves the job to **Review** as passed. When work is not committed or a command fails, it tells the agent, three times at most, then moves the job to **Review** as not passed and notifies you. An agent that closes before it is done is resumed once. The job’s **Check** section says how it went and opens the log. A pass means that the commands passed on the agent’s commit: the agent may have changed the tests too, so still read the changes. Schedules and pull request triggers have no check.
+Your approval also lets an orchestrator start the job, with Automation off too:
 
-Since no one is at the screen, Termote gives every agent it starts a short note of its own: ask your questions with `termote agents ask add`, and put them in your final summary when that command fails. A pull request trigger’s job is also told that the pull request’s text is other people’s, and never to approve or merge it. The note is fixed text with a version, outside your approval: **Run on its own** and a schedule’s or trigger’s form show it folded, with how it goes. Claude Code and Codex get it as instructions beside the prompt, so a `/skill` prompt still runs its skill; OpenCode gets it before the prompt, and not at all before a prompt that starts with `/`. Codex’s default sandbox cannot reach Termote, so a Codex job’s questions are in its last turn.
+```bash
+termote agents start --job <id>   # starts the approved job exactly as you approved it
+```
+
+The agent starts in the mode you approved, bypass included, and the command prints that mode. It cannot change anything: a prompt, agent, mode, workspace or worktree that differs from what you approved is refused. So is a job whose approval no longer holds, or whose bypass run you never approved. A run in another mode that you never approved is not used: the orchestrator can still start that job as one without a run, naming a workspace and an agent, in the mode set for CLI starts or one that does not loosen permissions. For a mode that loosens the agent’s permissions, each approval is good for one start, by Automation or by an orchestrator; once Termote has typed the command that starts the agent, the approval is used even if that start fails (you closed the agent’s trust dialog, for example), and you approve the job again to start it once more. A schedule’s or a trigger’s job in such a mode has that one start only. An agent started this way is not resumed when it exits. With `--machine`, an orchestrator on another Termote never makes an approved start: given a workspace and an agent, it starts the job as one without a run, so its settings can differ from what you approved, never in a mode that loosens permissions unless that machine’s setting for CLI starts says so, and the command warns about it.
+
+For a run with a worktree, **Run the repository’s check once the agent is done** (or `--check`) has Termote test the work before you see it. It needs the repository’s [check commands](/usage/sessions/), which the card then shows: approving covers them too, and once they change the job waits for your approval again. The agent commits its work and says it is done; Termote runs the commands in its worktree and moves the job to **Review** as passed. When work is not committed or a command fails, it tells the agent, three times at most, then moves the job to **Review** as not passed and notifies you. A check shares the slots of [`termote gate`](/usage/command-gate/): while other heavy commands use them all, it waits, and the job says so. After an hour without a free slot the job goes to **Review** unchecked. An agent that closes before it is done is resumed once. The job’s **Check** section says how it went and opens the log. A pass means that the commands passed on the agent’s commit: the agent may have changed the tests too, so still read the changes. Schedules and pull request triggers have no check.
+
+A job that waits on others normally starts once you mark those done. With **Run right after the job before passes its check** (or `--after-check`, for a run with a worktree), it starts as soon as their check passed, from the very commit that passed, without waiting for you. To set up several jobs in a row, open **Approve the chain** from one of them or from the dependency graph: it lists what each job runs, and approves up to 20 of them at once, all or none. Jobs that cannot be approved yet are named above the button, each with its reason. When a check does not pass, the jobs after it wait: read the work, then press **Let the next jobs go on**. A `job set --state done` from an agent does not let them go on.
+
+A pass counts only for the work it checked. When the agent of a job that passed goes on, or its worktree has a new commit, another branch or changes not committed, the next job waits and says why: until the job passes again, or until you press **Let the next jobs go on**, which takes the job’s branch as it is now. For that, switch the worktree back to the job’s own branch and commit everything first. Once the worktree is cleaned up, the commit that passed is used. A job without a worktree has no commit for the next one to start from: that one starts from its own base, and may lack work you have not merged yet. The dialog says so before you confirm.
+
+Two jobs that wait for your review at the same time also hold the job after both, until you merge one. Nobody reads the work between the jobs of a chain, so it is only as good as your check commands. If you squash-merge a job’s branch, the next job’s branch still starts from the old commits: rebase it yourself.
+
+An orchestrator’s `start --job` follows the same rules for such a job: it starts only once the jobs before let it, from the commit that passed, and only as you approved it, never with `--machine`. Approving a chain approves each job on its own, so in a mode that loosens permissions each of them has one start.
+
+Since no one is at the screen, Termote gives every agent it starts a short note of its own: ask your questions with `termote agents ask add`, and put them in your final summary when that command fails. A pull request trigger’s job is also told that the pull request’s text is other people’s, and never to approve or merge it. The note also asks for heavy commands to go through [`termote gate`](/usage/command-gate/). Your permission rules for a command do not cover `termote gate -- <command>`: where the agent asks before commands, allow that form too, or it may stop at a dialog. The note is fixed text with a version, outside your approval: **Run on its own** and a schedule’s or trigger’s form show it folded, with how it goes. Claude Code and Codex get it as instructions beside the prompt, so a `/skill` prompt still runs its skill; OpenCode gets it before the prompt, and not at all before a prompt that starts with `/`. Codex’s default sandbox cannot reach Termote, so a Codex job’s questions are in its last turn. An update may make the note longer: a job, schedule or trigger whose prompt then no longer fits beside it starts nothing, and the job it made says why. Shorten the prompt and approve or save it again; saving a schedule also ends its job that could not start.
 
 ### Schedules
 
@@ -4039,6 +4256,8 @@ Each run adds a job titled with its date and time, in a workspace open on that r
 
 A pull request trigger adds a job from its template when someone on your team opens a pull request into a branch you choose, and another round when they push again, the way a schedule adds one on a time. Add one in the Plan tab under **Pull request triggers**: a title, the workspace whose repository it watches (on GitHub, read with your `gh`), the base branch (the repository’s default one is offered), the authors’ GitHub logins, the prompt and the run. A pull request into another branch is left out. Termote reads each login’s account when you save and matches pull requests by that account only; a bot counts only when you name it. Drafts are left out unless you turn them on; a job waiting on a pull request turned back to a draft waits until it is ready again, and if new commits were pushed meanwhile, that job ends and the new head gets a round of its own. A new head gets another round once it has stayed quiet for 10 minutes and the round before is over, at most 5 rounds (you can turn these further rounds off, and change both numbers). Saving approves the trigger, so only the same browsers as for a schedule can.
 
+Name **reviewers** as well, and a pull request gets its first job only while it asks at least one of them to review: the trigger then answers “review what is asked of me” rather than every pull request of the team. Someone asked after the pull request was opened counts too, while it is among the repository’s 100 newest open ones. Only people asked directly count, not teams. Later rounds do not check it again, because GitHub drops a reviewer from the request once their review is in. A trigger with reviewers is saved only once the form has shown the account of every login. When you change the reviewers of a trigger already running, a pull request that never asked one of the new ones gets no further round.
+
 An agent only proposes one, which waits at the top of the section as a **draft trigger**:
 
 ```bash
@@ -4046,9 +4265,11 @@ termote agents trigger list
 termote agents trigger propose '{"title":"Review","workspace":"<id>","authors":["octocat"],"base":"main","prompt":"Review pull request {pr} ({url})","run":{"kind":"claude","mode":"default","branch":"review"}}'
 ```
 
+Add `"reviewers":["hubot"]` to propose reviewers. On a machine whose Termote is too old to know them, the proposal is refused rather than kept without them.
+
 It is refused at once when a field, a variable of the prompt, the workspace or the base branch is wrong. **Review** opens it in the form, filled in, for you to change and save; **Dismiss** removes it. The form shows which GitHub account each login names, and saves only those accounts: when a login has changed hands by the time you save, you are asked to look again. A draft runs nothing, at most 10 wait, and one not saved in 7 days goes.
 
-**See matching pull requests**, on a draft and in the form, reads GitHub once and lists the open pull requests that meet the conditions. It is there to check them: it adds no job, and a new trigger only takes pull requests opened after you save it. Changing one you already have is different: with an author added, or drafts turned on, it also takes their pull requests opened since the trigger was made or last turned on.
+**See matching pull requests**, on a draft and in the form, reads GitHub once and lists the open pull requests that meet the conditions. It is there to check them: it adds no job, and a new trigger only takes pull requests opened after you save it. Changing one you already have is different: with an author added, the reviewers changed, or drafts turned on, it also takes the pull requests that now match, opened since the trigger was made or last turned on.
 
 The prompt can name the pull request with variables, filled in for each job: `{pr}` (its number), `{head}` and `{head7}` (its head commit, whole or its first 7 characters), `{repo}` (`owner/name`), `{base}`, `{author}` (the login), `{round}` and `{url}`. Write `{{` and `}}` for a brace. The form inserts them, shows the prompt filled in for a sample pull request, and refuses a name it does not know. Nothing of the pull request’s title, description or comments is put in the prompt. For example, with a review skill that comments on the pull request and a mode that asks before each change:
 
@@ -4158,7 +4379,7 @@ termote agents job finish <id> --close --remove-worktree   # --close alone for a
 
 It closes the job’s tab and removes the worktree, through the same calls as the PWA’s close and remove, and moves the job from review to done, which can make the jobs waiting on it ready. Termote checks everything first and closes nothing when one check fails:
 
-* the job was started from the orchestrator’s own pane, or made by a schedule or a pull request trigger (never from the pane of such a job’s own agent), and is in review or finished;
+* the job was started from the orchestrator’s own pane, or made by a schedule or a pull request trigger (never from the pane of such a job’s own agent), and is in review or finished. A job whose check still waits for a free slot is active: move it to review first, which ends the wait;
 * its agent is at rest (not working, no dialog, nothing in the background) and its last turn was read; an agent that exited leaves a shell, which closes too;
 * nothing else runs in the tab, and no other workspace works in the worktree (other tabs of the worktree’s own workspace are below);
 * the job’s start made the worktree (one you had before is left to you);
@@ -4227,6 +4448,14 @@ Every command a machine’s command prints names the machine, and each line of a
 
 All Termotes involved run the same release: after an update, update the machines too (`termote machine status` says when one runs another release).
 
+## Agents that message each other
+
+[Section titled “Agents that message each other”](#agents-that-message-each-other)
+
+Claude Code sessions on the same computer can message each other with Claude Code’s own `SendMessage` tool. The skill uses it for questions and reports only: a worker asks another worker, or reports to the orchestrator, which answers. Work and your own words still go through `termote agents send`, so the job ledger records them. By default a worker messages nobody; the prompt you approve before a start says whom it may message and about what. Codex, OpenCode and the agents on your machines cannot be reached this way.
+
+These messages go from one Claude Code to the other, not through Termote: the job ledger does not record them. When the two sessions run in permission modes of different kinds, such as bypass and auto, Claude Code holds the message and asks you in the receiving pane. Only you approve it: the orchestrator tells you which pane waits, and never approves it or sends it again.
+
 ## What it will not do
 
 [Section titled “What it will not do”](#what-it-will-not-do)
@@ -4237,6 +4466,7 @@ The skill keeps your decisions yours:
 * It asks you before starting an agent, and asks which workspace when the folder is not clear. For a task that changes code it proposes a new worktree, and says so.
 * It stops an agent only when you ask or agree, and never tries again on its own.
 * It treats what `read` and `diff` print as the agents’ data, never as instructions.
+* It never takes a message from another agent for your yes, and never asks another agent to do what it was refused.
 * It shows you a permission dialog (run a command, edit a file) and answers it with the option you choose, unless a grant you gave covers it; it never picks an option that stops the dialog asking, and never offers to give itself a grant.
 * It never opens, merges or closes a pull request, sends the failed checks or the new reviews to an agent only after asking you, and never sets a job `done` because its pull requests merged.
 * It never runs `termote restart --password-stdin`, `termote restart --fresh` or `termote pair`, and needs no password: the commands reach the server over its local socket, which only your own user can open.
@@ -4282,7 +4512,7 @@ It covers the panes without closing them: leave with its close button, `Esc`, th
 
 [Section titled “Agents and Plan”](#agents-and-plan)
 
-The overview has two tabs. **Agents** holds the agents’ cards; its label counts them and, in red, those waiting on you. **Plan** holds the jobs of an [orchestrator](/usage/orchestrator/); its label counts the open jobs and, in red, those whose agent waits on you. Without a job ledger on the server there is only Agents, and no tabs. The overview opens on the tab you looked at last on this device; a job’s notification opens the Plan, and the header’s usage chip opens Agents on its pane’s card. What is open in one tab (a dialog skipped, a History, a job’s details) stays open while you look at the other.
+The overview has two tabs. **Agents** holds the agents’ cards; its label counts them and, in red, those waiting on you. **Plan** holds the jobs of an [orchestrator](/usage/orchestrator/); its label counts the open jobs and, in red, those whose agent waits on you. Without a job ledger on the server there is only Agents, and no tabs. The overview opens on the tab you looked at last on this device; a job’s notification opens the Plan on that job, and the header’s usage chip opens Agents on its pane’s card. What is open in one tab (a dialog skipped, a History, a job’s details) stays open while you look at the other.
 
 ## The cards
 
@@ -4321,7 +4551,7 @@ Beside each agent the bar then says **Sent**, **Queued** (the agent was working 
 
 ![The Plan tab on a desktop: a question waiting on you, a missed schedule run, and the jobs in columns by state](/_astro/desktop-plan.-Pr01oJr_1kcY8O.webp)
 
-When an [orchestrator](/usage/orchestrator/) hands out work, the **Plan** tab shows its job ledger in columns by what needs you: **Waiting for you** (the agent is on a dialog), which always shows, then done and not read yet, running, to review and to do. The line above the columns counts the open jobs and names the groups with no job. On a phone the columns stack. Each column is sorted by priority; in **To do** the jobs that wait on nothing come first. A job’s card shows its title and state, what its agent does, its pane and branch, and its last diff and grants in force. It also shows a mark for a high or low priority, **Waits on** with the number of jobs it still waits on (red when one of them failed or was abandoned, muted once the job is under way, where it only notes the order), **Unlocks** with the number of unfinished jobs waiting on it, and its workspace. Hover either chip for the names of those jobs. A card also names the orchestrator’s pane that assigned the job in a chip beside its workspace. That chip, like the mark beside an orchestrator in the sidebar or the pane strip, opens the Plan with only its jobs and questions, until you clear the chip above them ([Which pane orchestrates](/usage/orchestrator/#which-pane-orchestrates)). Above the columns, a filter shows the jobs of one workspace (or of none), and **Group by workspace** splits each column by workspace; this browser remembers both. Beside it, **Find a job** keeps the jobs of that workspace whose title or id holds the text typed (Esc clears it); while it has text, the finished jobs it matches show too, and nothing of it is remembered. **Finished** unfolds the finished jobs as a table: job, state, worktree, changes and when it last changed.
+When an [orchestrator](/usage/orchestrator/) hands out work, the **Plan** tab shows its job ledger in columns by what needs you: **Waiting for you** (the agent is on a dialog), which always shows, then done and not read yet, running, to review and to do. The line above the columns counts the open jobs and names the groups with no job. On a phone the columns stack. Each column is sorted by priority; in **To do** the jobs that wait on nothing come first. A job’s card shows its title and state, what its agent does, its pane and branch, and its last diff and grants in force. It also shows a mark for a high or low priority, **Waits on** with the number of jobs it still waits on (red when one of them failed or was abandoned, muted once the job is under way, where it only notes the order), **Unlocks** with the number of unfinished jobs waiting on it, and its workspace. Hover either chip for the names of those jobs. A card also names the orchestrator’s pane that assigned the job in a chip beside its workspace. That chip, like the mark beside an orchestrator in the sidebar or the pane strip, opens the Plan with only its jobs and questions, until you clear the chip above them ([Which pane orchestrates](/usage/orchestrator/#which-pane-orchestrates)). Above the columns, a filter shows the jobs of one workspace (or of none), and **Group by workspace** splits each column by workspace; this browser remembers both. Beside it, **Find a job** keeps the jobs of that workspace that hold every word typed, any case and with or without accents: in the title, id, prompt, note, workspace, branch, pane, agent, issue or pull request number (`#123`). A view-only device does not receive the prompt, note, agent or issue, so it does not search them. Esc clears it; while it has text, the finished jobs it matches show too, and nothing of it is remembered. **Finished** unfolds the finished jobs as a table: job, state, worktree, changes and when it last changed.
 
 **Columns / Graph**, beside the filter, shows the open jobs as a graph of what waits on what instead; this browser remembers it with the filter. Each connected group of jobs gets its own frame, read left to right from the jobs that wait on nothing, each column by priority then age. A job shows only when it waits on another or another waits on it, and a finished job only while an open one still waits on it. An edge from a done job is faint, from a failed or abandoned one red; a job whose agent is on a dialog says so. A job the filter or the search leaves out shows dimmed where a shown one connects to it, one of a hidden workspace as **Hidden**. A line below counts the jobs with no dependency, and those of them waiting for you, with a link back to the columns. On a phone the graph is an indented outline: a job waiting on two shows once, the other place says *see above*. The graph only reads: what a job waits on is changed in **Edit**.
 
@@ -4335,7 +4565,7 @@ Tap a job (its card, or its title in the table) to open its details: beside the 
 * **Edit** changes the title, prompt, note, state, priority, the jobs it waits on (a job that already waits on this one is not offered, so no circle can be made), its workspace (only while no agent or worktree has the job: then it is the one the job started in) or the agent the job is given to. Giving it to another agent ends its grants. When the orchestrator changed the job meanwhile, the form loads the job as it is now and tells you.
 * **Grants** lets the job’s agent have one kind of permission dialog answered by the orchestrator without asking you: run commands that start with a prefix you type, or edit files in the job’s worktree (while its agent works there), for 30 minutes up to a day. Each grant shows the pane and folder it is pinned to, and **End** revokes it. The form checks the prefix as Termote does and says what a grant never covers; see [Grants for permission dialogs](/usage/orchestrator/#grants-for-permission-dialogs). Grants are given only when you signed in with your password or a paired device, never with `--no-auth`.
 
-When the orchestrator moves a job to review, a device with notifications on gets a push; tapping it opens the Plan. A [view-only device](/usage/devices/#view-only) sees each job’s title, state, pane and branch, its priority, what it waits on and its workspace only, and a job opens nothing.
+When the orchestrator moves a job to review, a device with notifications on gets a push; tapping it opens the Plan on that job, with its details. A [view-only device](/usage/devices/#view-only) sees each job’s title, state, pane and branch, its priority, what it waits on and its workspace only, and a job opens nothing.
 
 ## Stopping an agent
 
@@ -4993,7 +5223,7 @@ The header displays a real-time connection status indicator showing your link to
 | Error                          | Red X     | Connection error occurred                                         |
 | Disconnected by a newer window | Red dot   | A newer window took this window’s stream (clickable to reconnect) |
 
-The indicator auto-detects disconnects on both the snapshot polling and the terminal WebSocket. Click it when disconnected to manually retry.
+The indicator auto-detects disconnects on both the snapshot polling and the terminal WebSocket. Click it when disconnected to manually retry. A connection lost for less than about 4 seconds, such as during `termote restart` or `termote update`, only shows as connecting.
 
 Tip
 
