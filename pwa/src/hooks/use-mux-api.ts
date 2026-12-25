@@ -2259,6 +2259,53 @@ export async function fetchAgentHistory(
   return res.json()
 }
 
+// An excerpt of a message found in an old session
+export interface HistoryHit {
+  role: 'user' | 'assistant'
+  ts?: string
+  text: string
+  // The matches in text, in UTF-16 units
+  ranges: [number, number][]
+  // Reads the transcript up to some entries after the message (its before);
+  // absent when the end of the transcript shows it
+  open?: string
+}
+
+export interface HistoryFound extends HistorySession {
+  // Messages that match: 0 when only the title or the branch does
+  matches: number
+  // The newest of them
+  hits: HistoryHit[]
+}
+
+export interface HistorySearchPage {
+  sessions: HistoryFound[]
+  // Sessions this reply went through
+  searched: number
+  // Goes on with the older sessions; absent when none are left
+  next?: string
+  truncated: boolean
+  // The agents whose sessions are searched by title only
+  titlesOnly?: HistoryAgent[]
+}
+
+// Sessions of the pane's history whose title, branch or words hold q, newest
+// first: those the server got through in a few seconds. For a full device.
+export async function searchAgentHistory(
+  paneId: string,
+  query: { q: string; agent?: HistoryAgent; cursor?: string },
+  signal: AbortSignal,
+): Promise<HistorySearchPage> {
+  const params = new URLSearchParams({ q: query.q })
+  if (query.agent) params.set('agent', query.agent)
+  if (query.cursor) params.set('cursor', query.cursor)
+  const res = await fetch(`${agentPath(paneId, 'history/search')}?${params}`, {
+    signal,
+  })
+  if (!res.ok) throw await requestError(res, true)
+  return res.json()
+}
+
 // The transcript of a session of the history: its end, or the entries older
 // than before.
 export async function fetchHistoryTranscript(

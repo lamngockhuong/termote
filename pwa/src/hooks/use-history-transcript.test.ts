@@ -127,4 +127,45 @@ describe('useHistoryTranscript', () => {
     expect(result.current.entries.map((e) => e.id)).toEqual(['four'])
     expect(result.current.loadingOlder).toBe(false)
   })
+
+  it('starts at a place, then reads the end when asked', async () => {
+    replies.push(() => json(200, page(['m'], { reset: false, before: 'b1' })))
+    const { result, rerender } = renderHook(
+      ({ open }: { open?: string }) =>
+        useHistoryTranscript('p1', 'claude', ID, open),
+      { initialProps: { open: 'o1' } as { open?: string } },
+    )
+    await waitFor(() => expect(result.current.loaded).toBe(true))
+    expect(urls[0]).toContain('before=o1')
+    expect(result.current.partial).toBe(true)
+    // The file was replaced since: its end came
+    replies.push(() => json(200, page(['new'])))
+    act(() => result.current.loadOlder())
+    await waitFor(() => expect(result.current.partial).toBe(false))
+    replies.push(() => json(200, page(['end'])))
+    rerender({ open: undefined })
+    await waitFor(() => expect(result.current.entries[0]?.id).toBe('end'))
+    expect(urls.at(-1)).not.toContain('before')
+    expect(result.current.partial).toBe(false)
+  })
+
+  it('reads the end when the place is no longer good', async () => {
+    replies.push(() => json(200, page(['end'])))
+    const { result, rerender } = renderHook(
+      ({ open }) => useHistoryTranscript('p1', 'claude', ID, open),
+      { initialProps: { open: 'old' } },
+    )
+    await waitFor(() => expect(result.current.loaded).toBe(true))
+    expect(result.current.partial).toBe(false)
+    replies.push(
+      () => json(400, { error: 'invalid before' }),
+      () => json(200, page(['end2'])),
+    )
+    rerender({ open: 'bad' })
+    await waitFor(() => expect(result.current.entries[0]?.id).toBe('end2'))
+    expect(result.current.error).toBeUndefined()
+    replies.push(() => json(404, { code: 'session_not_found' }))
+    rerender({ open: 'gone' })
+    await waitFor(() => expect(result.current.error).toBe('gone'))
+  })
 })

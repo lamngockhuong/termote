@@ -580,6 +580,27 @@ export default {
   'chat.history.loadMore': 'Load more',
   'chat.history.truncated':
     'Only sessions among the latest 2000 Codex runs are shown.',
+  // Searching what was said (components/history-search-results.tsx)
+  'chat.history.find.start': 'Find “{words}” in what was said',
+  'chat.history.find.searching_one': 'Searched {count} session…',
+  'chat.history.find.searching_other': 'Searched {count} sessions…',
+  'chat.history.find.found_one': '{count} session found of {searched} searched',
+  'chat.history.find.found_other':
+    '{count} sessions found of {searched} searched',
+  'chat.history.find.messages_one': '{count} matching message',
+  'chat.history.find.messages_other': '{count} matching messages',
+  'chat.history.find.you': 'You',
+  'chat.history.find.stop': 'Stop',
+  'chat.history.find.more': 'Search older sessions',
+  'chat.history.find.titlesOnly':
+    'OpenCode sessions are searched by title only.',
+  'chat.history.find.busy': 'Another search is running. Try again in a moment.',
+  'chat.history.find.failed': 'The search failed.',
+  'chat.history.find.outdated':
+    'Termote on this machine is too old to search what was said. Update it to search here.',
+  // A session opened at a message found in it
+  'chat.history.partial': 'Showing part of the conversation',
+  'chat.history.toEnd': 'Go to the end',
   'chat.history.running': 'Running',
   'chat.history.untitled': 'Untitled session',
   'chat.history.back': 'Back to the list',

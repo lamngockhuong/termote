@@ -1,9 +1,9 @@
-import { ArrowLeft, ChevronDown } from 'lucide-react'
+import { ArrowLeft, ChevronDown, TextSearch } from 'lucide-react'
 import {
   type KeyboardEvent,
   type ReactNode,
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -16,8 +16,13 @@ import {
 } from '../chat-agents'
 import { HISTORY_AGENTS, useAgentHistory } from '../hooks/use-agent-history'
 import { useHistoryClose } from '../hooks/use-history-close'
+import {
+  historySearchWords,
+  useHistorySearch,
+} from '../hooks/use-history-search'
 import type {
   HistoryAgent,
+  HistoryHit,
   HistorySession,
   ResumeWhere,
 } from '../hooks/use-mux-api'
@@ -29,7 +34,11 @@ import type { AgentModes } from '../utils/agent-modes'
 import { AgentHistoryRow, HistoryTitle } from './agent-history-row'
 import { AgentLogo } from './agent-logo'
 import { ResumeModeBadge } from './agent-mode-chip'
-import { HistoryTranscriptView } from './history-transcript-view'
+import { HistorySearchResults } from './history-search-results'
+import {
+  type HistoryPlace,
+  HistoryTranscriptView,
+} from './history-transcript-view'
 import { ReadOnlyBar } from './read-only-bar'
 import { SessionSearchField } from './session-search-field'
 import { SessionUsageLine } from './session-usage-line'
@@ -82,7 +91,7 @@ export interface AgentHistorySheetProps {
 }
 
 // The sessions of Claude Code and Codex that ran in a pane's folder: a
-// list to search, each read as the Chat view reads one, then resumed in a
+// list to filter and search, each read as the Chat view reads one, then resumed in a
 // new tab, in the pane itself, or (running elsewhere) opened or forked.
 export function AgentHistorySheet({
   target,
@@ -132,8 +141,17 @@ function HistoryContent({
   const [selected, setSelected] = useState<HistorySession | undefined>(
     target.open,
   )
-  // The row last opened, focused again on coming back to the list
-  const lastOpened = useRef<string>(undefined)
+  // The message the open session is shown at
+  const [place, setPlace] = useState<HistoryPlace>()
+  // A search of what was said; the results stand in for the list until the
+  // words typed change
+  const search = useHistorySearch(target.paneId)
+  // The row last opened and where the sheet was scrolled, for coming back
+  const lastOpened = useRef<{ key: string; top: number }>(undefined)
+  const rootRef = useRef<HTMLDivElement>(null)
+  // What the sheet scrolls its content in
+  const scroller = () =>
+    (rootRef.current as HTMLElement).parentElement as HTMLElement
   const listRef = useRef<HTMLDivElement>(null)
   const now = useMemo(() => Date.now(), [])
 
@@ -148,17 +166,52 @@ function HistoryContent({
   // agent's sessions load
   const listed = history.agents.length > 0 || history.sessions.length > 0
 
-  // Back on the list: the row that was open takes focus
-  useEffect(() => {
+  // Back on the list: where it was, the row that was open with focus
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only on coming back
+  useLayoutEffect(() => {
     if (selected || !lastOpened.current) return
-    listRef.current
-      ?.querySelector<HTMLElement>(`[data-history-id="${lastOpened.current}"]`)
-      ?.focus()
+    const { key, top } = lastOpened.current
+    scroller().scrollTop = top
+    const row = listRef.current?.querySelector<HTMLElement>(
+      `[data-history-id="${key}"]`,
+    )
+    row?.focus({ preventScroll: true })
+    // Opened with Enter from the box, it may be far above
+    row?.scrollIntoView({ block: 'nearest' })
   }, [selected])
 
-  const open = (s: HistorySession) => {
-    lastOpened.current = s.id
+  const open = (s: HistorySession, key = s.id, hit?: HistoryHit) => {
+    lastOpened.current = {
+      key,
+      top: scroller().scrollTop,
+    }
+    setPlace(
+      hit && {
+        query: search.query,
+        role: hit.role,
+        ts: hit.ts,
+        open: hit.open,
+      },
+    )
     setSelected(s)
+  }
+  // Only a full device searches what was said
+  const words = readOnly ? '' : historySearchWords(query)
+  const found = !!search.query
+  const find = words && !found ? () => search.start(words, agent) : undefined
+  const type = (value: string) => {
+    setQuery(value)
+    if (found && historySearchWords(value) !== search.query) search.clear()
+  }
+  const pickAgent = (a?: HistoryAgent) => {
+    setAgent(a)
+    if (found) search.start(search.query, a)
+  }
+  const openFirst = () => {
+    const first = found ? search.sessions[0] : shown[0]
+    if (!first) find?.()
+    else if (found) open(first, first.id, search.sessions[0].hits[0])
+    else open(first)
   }
   const onListKey = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
@@ -182,17 +235,24 @@ function HistoryContent({
     notify,
     onResumed: done,
     // The list's row is what the open session reads from
-    onLive: history.setLive,
+    onLive: (id, live) => {
+      history.setLive(id, live)
+      search.setLive(id, live)
+      setSelected((s) => (s?.id === id ? { ...s, live } : s))
+    },
     modes: resumeModes,
   })
 
   if (selected) {
-    // The list's copy is the newest (marked running since)
-    const s = history.sessions.find((x) => x.id === selected.id) ?? selected
+    // The newest copy says whether it runs: a search's, read after the list
+    const same = (x: HistorySession) => x.id === selected.id
+    const s =
+      search.sessions.find(same) ?? history.sessions.find(same) ?? selected
     return (
       <SessionScreen
         session={s}
         paneId={target.paneId}
+        place={place}
         onBack={() => setSelected(undefined)}
         notify={notify}
         openFile={openFile}
@@ -251,7 +311,11 @@ function HistoryContent({
     (a) => history.agents.includes(a) || a === agent,
   )
   return (
-    <div className="flex flex-col">
+    <div
+      ref={rootRef}
+      // Clear of the box, which stays on top
+      className="flex flex-col [&_[data-history-id]]:scroll-mt-20"
+    >
       <div className="sticky top-0 z-10 border-b border-border bg-bg px-4 py-3 ui-native:bg-surface">
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
@@ -259,9 +323,10 @@ function HistoryContent({
               id="history-search"
               label={t('chat.history.search')}
               value={query}
-              onChange={setQuery}
-              onClose={() => setQuery('')}
-              onSubmit={() => shown[0] && open(shown[0])}
+              onChange={type}
+              onClose={() => type('')}
+              onSubmit={openFirst}
+              onModSubmit={words ? () => find?.() : undefined}
               onArrowDown={() =>
                 listRef.current
                   ?.querySelector<HTMLElement>('[data-history-id]')
@@ -292,10 +357,7 @@ function HistoryContent({
                 </>
               }
             >
-              <MenuItemRadio
-                checked={!agent}
-                onSelect={() => setAgent(undefined)}
-              >
+              <MenuItemRadio checked={!agent} onSelect={() => pickAgent()}>
                 {t('chat.history.all')}
               </MenuItemRadio>
               {filters.map((a) => (
@@ -303,7 +365,7 @@ function HistoryContent({
                   key={a}
                   checked={a === agent}
                   icon={<AgentLogo agent={a} className="text-[16px]" />}
-                  onSelect={() => setAgent(a)}
+                  onSelect={() => pickAgent(a)}
                 >
                   {agentLabel(a)}
                 </MenuItemRadio>
@@ -312,12 +374,30 @@ function HistoryContent({
           )}
         </div>
       </div>
-      <UsageTotalsStrip
-        summary={usage.summary}
-        now={now}
-        className="mx-4 mt-3"
-      />
-      {!history.loaded && history.sessions.length === 0 ? (
+      {!found && (
+        <UsageTotalsStrip
+          summary={usage.summary}
+          now={now}
+          className="mx-4 mt-3"
+        />
+      )}
+      {find && (
+        <button
+          type="button"
+          onClick={find}
+          className="flex min-h-11 w-full items-center gap-3 border-b border-border px-4 py-2 text-left text-[13px] text-accent hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none"
+        >
+          <TextSearch size={18} aria-hidden="true" className="shrink-0" />
+          <span className="min-w-0 truncate">
+            {t('chat.history.find.start', { words })}
+          </span>
+        </button>
+      )}
+      {found ? (
+        <div ref={listRef} onKeyDown={onListKey}>
+          <HistorySearchResults search={search} now={now} onOpen={open} />
+        </div>
+      ) : !history.loaded && history.sessions.length === 0 ? (
         loading
       ) : history.error && history.sessions.length === 0 ? (
         failed
@@ -332,7 +412,12 @@ function HistoryContent({
             className={`divide-y divide-border transition-opacity duration-(--duration-fast) ${history.loaded ? '' : 'pointer-events-none opacity-50'}`}
           >
             {shown.map((s) => (
-              <AgentHistoryRow key={s.id} session={s} now={now} onOpen={open} />
+              <AgentHistoryRow
+                key={s.id}
+                session={s}
+                now={now}
+                onOpen={(x) => open(x)}
+              />
             ))}
           </div>
           {shown.length === 0 && (
@@ -369,6 +454,7 @@ function HistoryContent({
 function SessionScreen({
   session,
   paneId,
+  place,
   onBack,
   notify,
   openFile,
@@ -376,6 +462,7 @@ function SessionScreen({
   actions,
 }: {
   session: HistorySession
+  place?: HistoryPlace
   paneId: string
   onBack: () => void
   notify: (message: string) => void
@@ -444,6 +531,7 @@ function SessionScreen({
         notify={notify}
         openFile={open}
         findSlot={findSlot}
+        at={place}
       />
       {actions}
     </div>

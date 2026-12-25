@@ -259,7 +259,7 @@ func (a *agentAPI) searchHistory(ctx context.Context, scan historyScan, in histo
 func (t *historyText) search(in historyQuery, session string) (matches int, hits []historyHit) {
 	hits = []historyHit{}
 	for _, m := range slices.Backward(t.messages) {
-		text, at := in.find(m.text)
+		text, at := in.find(m.role, m.text)
 		if at == nil {
 			continue
 		}
@@ -304,10 +304,11 @@ const markdownChars = "*_`~["
 
 var markdownLink = regexp.MustCompile(`\[([^\[\]]*)\]\([^()\s]*\)`)
 
-// find is the first match in text and the text matched: for a phrase as it
-// reads once drawn (withoutMarks), else as written.
-func (in historyQuery) find(text string) (string, []int) {
-	if in.phrase && strings.ContainsAny(text, markdownChars) {
+// find is the first match in the text of role and the text matched: for a
+// phrase as it reads once drawn (withoutMarks), else as written. The user's
+// own words are drawn as written.
+func (in historyQuery) find(role, text string) (string, []int) {
+	if in.phrase && role == "assistant" && strings.ContainsAny(text, markdownChars) {
 		drawn := withoutMarks(text)
 		if at := in.first(drawn); at != nil {
 			return drawn, at

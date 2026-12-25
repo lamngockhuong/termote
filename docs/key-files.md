@@ -183,6 +183,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/utils/agent-start.ts`                    | Whether an agent can be started in the pane on screen               |
 | `pwa/src/components/agent-history-sheet.tsx`      | Session history of a pane: list, read, resume, open or fork         |
 | `pwa/src/components/agent-history-row.tsx`        | One session of the history: agent, title, age, branch, folder       |
+| `pwa/src/components/history-search-results.tsx`   | Sessions a search of the history found, with excerpts               |
 | `pwa/src/components/history-transcript-view.tsx`  | An old session's conversation, read only                            |
 | `pwa/src/components/chat-transcript-list.tsx`     | Messages and tool runs, shared by the Chat view and history         |
 | `pwa/src/components/chat-turn-rail.tsx`           | Rail of the reader's own messages beside the Chat view: jump to one |
@@ -191,6 +192,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/utils/chat-find.ts`                      | Which messages of a conversation hold the words                     |
 | `pwa/src/components/recent-sessions.tsx`          | Latest sessions of an idle pane's folder, to resume                 |
 | `pwa/src/hooks/use-agent-history.ts`              | Reads the history of a pane, page by page (no polling)              |
+| `pwa/src/hooks/use-history-search.ts`             | Searches what was said in old sessions, reply by reply              |
 | `pwa/src/hooks/use-history-transcript.ts`         | Reads an old session's transcript, older pages on request           |
 | `pwa/src/hooks/use-resume-session.ts`             | Sends a resume, tells a refusal, marks a running session            |
 | `pwa/src/utils/session-age.ts`                    | How long ago a session was active (minutes, hours, days)            |

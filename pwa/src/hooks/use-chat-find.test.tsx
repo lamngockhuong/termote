@@ -11,7 +11,12 @@ import {
 } from 'vitest'
 import { ChatFindBar, ChatFindButton } from '../components/chat-find-bar'
 import { ChatFoundContext, ChatMessage } from '../components/chat-message'
-import { CHAT_FIND_DEBOUNCE, CHAT_FIND_MAX, useChatFind } from './use-chat-find'
+import {
+  CHAT_FIND_DEBOUNCE,
+  CHAT_FIND_MAX,
+  type ChatFindStart,
+  useChatFind,
+} from './use-chat-find'
 import { FIND_CURRENT_ATTR, MAX_PAINTED } from './use-find-highlights'
 import type { TranscriptEntry } from './use-mux-api'
 
@@ -33,6 +38,7 @@ interface ViewProps {
   // An entry the view does not draw
   without?: string
   children?: ReactNode
+  start?: ChatFindStart
 }
 const noop = () => {}
 
@@ -48,6 +54,7 @@ function View({
   onMoved,
   without,
   children,
+  start,
 }: ViewProps) {
   const listRef = useRef<HTMLDivElement>(null)
   const find = useChatFind({
@@ -60,6 +67,7 @@ function View({
     loadingOlder,
     loadOlder,
     onMoved,
+    start,
   })
   return (
     <div data-chat-view="">
@@ -112,6 +120,46 @@ const LIST = [
 ]
 
 describe('useChatFind', () => {
+  describe('open from the start', () => {
+    const at = (id: string, ts: string) => ({ ...entry(id, 'login'), ts })
+    const start: ChatFindStart = { query: 'login', role: 'assistant', ts: '1' }
+    const older = [at('old', '1'), at('new', '2')]
+
+    it('goes to its message once that one is read, and only once', () => {
+      const { rerender } = render(
+        <View entries={[at('new', '2')]} start={start} />,
+      )
+      expect(current()).toBe('new')
+      expect(document.activeElement).toBe(document.body)
+      rerender(<View entries={older} start={start} />)
+      expect(current()).toBe('old')
+      fireEvent.click(screen.getByRole('button', { name: 'Newer message' }))
+      expect(current()).toBe('new')
+      // Closed with nothing that opened it: on to its button
+      fireEvent.click(screen.getByRole('button', { name: 'Close find' }))
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Find in conversation' }),
+      )
+      openFind()
+      expect(document.activeElement).toBe(box())
+    })
+
+    it('stays with a reader who moved or typed', async () => {
+      const list = [at('mid', '2'), at('new', '3')]
+      const { rerender, unmount } = render(
+        <View entries={list} start={start} />,
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Older message' }))
+      rerender(<View entries={[older[0], ...list]} start={start} />)
+      expect(current()).toBe('mid')
+      unmount()
+      const again = render(<View entries={list} start={start} />)
+      await type('logi')
+      again.rerender(<View entries={[older[0], ...list]} start={start} />)
+      expect(current()).toBe('new')
+    })
+  })
+
   it('goes from the newest message up, and round', async () => {
     const onMoved = vi.fn()
     render(<View entries={LIST} onMoved={onMoved} />)

@@ -512,22 +512,26 @@ func TestWithoutMarks(t *testing.T) {
 			t.Errorf("%q = %q, want %q", in, got, want)
 		}
 	}
-	find := func(q, text string) string {
+	find := func(role, q, text string) string {
 		in, err := parseHistoryQuery(url.Values{"q": {q}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		read, at := in.find(text)
+		read, at := in.find(role, text)
 		if at == nil {
 			return ""
 		}
 		return read[at[0]:at[1]]
 	}
-	if got := find("foo_bar is next", "Call `foo_bar` is **next**"); got != "foo_bar is next" {
+	if got := find("assistant", "foo_bar is next", "Call `foo_bar` is **next**"); got != "foo_bar is next" {
 		t.Errorf("a phrase with a mark = %q", got)
 	}
-	if got := find("is **next**", "Call `foo_bar` is **next**"); got != "is **next**" {
+	if got := find("assistant", "is **next**", "Call `foo_bar` is **next**"); got != "is **next**" {
 		t.Errorf("a phrase as written = %q", got)
+	}
+	// The user's own words are drawn as written
+	if got := find("user", "foo_bar is next", "Call `foo_bar` is **next**"); got != "" {
+		t.Errorf("a phrase across the user's marks = %q", got)
 	}
 }
 

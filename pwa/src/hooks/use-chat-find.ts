@@ -40,6 +40,13 @@ const REPAINT_DEBOUNCE = 150
 const NOT_TEXT = 'button[aria-expanded]'
 const NO_MATCHES: ChatFindMatch[] = []
 
+// Find open from the start: its words, and the message to stand on
+export interface ChatFindStart {
+  query: string
+  role: TranscriptEntry['role']
+  ts?: string
+}
+
 interface Options {
   // The box the messages scroll in
   listRef: RefObject<HTMLElement | null>
@@ -56,6 +63,9 @@ interface Options {
   loadOlder: () => void
   // The list was scrolled to a match
   onMoved?: () => void
+  // Read once, as the conversation is first shown. The message may come with
+  // older ones: it is gone to then, unless the reader moved or typed first.
+  start?: ChatFindStart
 }
 
 export interface ChatFind {
@@ -80,6 +90,11 @@ export interface ChatFind {
   // they are read anyway
   searchOlder?: () => void
   inputRef: RefObject<HTMLInputElement | null>
+  // The button that opens find: takes focus on closing when nothing opened it
+  buttonRef: RefObject<HTMLButtonElement | null>
+  // Opened by the reader: its box takes focus. Not when it was open from the
+  // start, where a phone would raise its keyboard over the message.
+  focus: boolean
   // The message gone to: a long one of the reader's own unfolds
   foundId: string | null
 }
@@ -131,11 +146,15 @@ export function useChatFind({
   loadingOlder,
   loadOlder,
   onMoved,
+  start,
 }: Options): ChatFind {
-  const [open, setOpen] = useState(false)
-  const [input, setInput] = useState('')
+  const [open, setOpen] = useState(!!start)
+  const [focus, setFocus] = useState(!start)
+  const [input, setInput] = useState(start?.query ?? '')
   const [matchCase, setMatchCase] = useState(false)
+  const [awaited, setAwaited] = useState(start)
   const inputRef = useRef<HTMLInputElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
   const opener = useRef<Element | null>(null)
 
   const typed = useMemo<ChatFindOptions>(
@@ -169,13 +188,24 @@ export function useChatFind({
   const move = at?.move ?? 0
   const found =
     at?.query === query ? matches.findIndex((m) => m.id === at?.id) : -1
-  if (query && matches.length && found < 0)
+  const wanted =
+    query &&
+    awaited &&
+    matches.find(({ index }) => {
+      const e = entries[index]
+      return e.ts === awaited.ts && e.role === awaited.role
+    })
+  if (wanted) {
+    setAwaited(undefined)
+    setAt({ query, id: wanted.id, move: move + 1 })
+  } else if (query && matches.length && found < 0)
     setAt({ query, id: matches[0].id, move: move + 1 })
   const current = Math.max(found, 0)
   const step = useCallback(
     (s: 1 | -1) => {
       const n = matches.length
       if (!n || !query) return
+      setAwaited(undefined)
       const { id } = matches[(current + s + n) % n]
       setAt({ query, id, move: move + 1 })
     },
@@ -313,7 +343,9 @@ export function useChatFind({
   }, [])
   const close = useCallback(() => {
     setOpen(false)
-    const el = opener.current
+    setFocus(true)
+    setAwaited(undefined)
+    const el = opener.current ?? buttonRef.current
     opener.current = null
     if (el instanceof HTMLElement && el.isConnected && el !== document.body)
       el.focus({ preventScroll: true })
@@ -345,7 +377,10 @@ export function useChatFind({
     show,
     close,
     input,
-    setInput,
+    setInput: (words) => {
+      setAwaited(undefined)
+      setInput(words)
+    },
     matchCase,
     setMatchCase,
     count: matches.length,
@@ -355,6 +390,8 @@ export function useChatFind({
     searching,
     searchOlder,
     inputRef,
+    buttonRef,
+    focus,
     foundId: query && found >= 0 ? matches[found].id : null,
   }
 }
