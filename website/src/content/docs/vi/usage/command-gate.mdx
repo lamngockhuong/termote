@@ -72,8 +72,9 @@ thì không lệnh nào được chạy.
 
 Mọi thứ sau `--` đều thuộc về lệnh, kể cả khi lệnh có cờ `--label` riêng.
 
-Gate mất một giây để đo tải của máy, và một giây đó cũng tính vào thời gian chờ. Nếu đặt thời gian chờ tối đa chỉ
-khoảng một giây trở xuống, lệnh sẽ không bao giờ được chạy, kể cả khi máy rảnh, trừ khi bạn thêm `--run-anyway`.
+Gate mất khoảng một giây để đo tải của máy, tính cả vào thời gian chờ; nếu [tiến trình theo dõi](#theo-dõi-máy) vừa đo
+và thấy máy rảnh thì gate không phải đo nữa. Vì vậy, nếu đặt thời gian chờ tối đa chỉ khoảng một giây trở xuống, lệnh có
+thể không được chạy dù máy rảnh, trừ khi bạn thêm `--run-anyway`.
 Muốn không chờ chút nào thì dùng `0`.
 
 ## Mã thoát

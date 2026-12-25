@@ -58,7 +58,9 @@ Related: [host-stats.md](host-stats.md), [tasks.md](tasks.md), [worktrees.md](wo
    wait after all, it gives the slot back and keeps its place (`server/gate_run.go#gateRun.admit`).
 7. Once `maxWait` has passed the command does not start, even if the machine and a slot are free by then, unless
    `runAnyway` is on. That is looked at last, after the record is saved. A measurement takes a second, so with a
-   `maxWait` of about a second or less no command ever starts; `0` is not such a wait: it takes a free slot without measuring the load
+   `maxWait` of about a second or less a command starts only when a watcher's reading spares the gate its own
+   (step 5) and is at most 5 s old when it gets a slot (step 6); `0` is not such a wait: it takes a free slot
+   without measuring the load
    (`server/gate_run.go#gateRun.command`).
 8. It starts the command and ends with its status (`server/gate_run.go#gateRun.command`).
 
