@@ -71,8 +71,9 @@ nothing starts.
 
 Everything after `--` belongs to the command, its own `--label` too.
 
-Measuring the machine takes a second and counts as waiting. With a longest wait of about a second or less the
-command never starts, even on an idle machine, unless you add `--run-anyway`; to not wait at all, use `0`.
+Measuring the machine takes about a second and counts as waiting; the gate skips it when the
+[watcher](#watch-the-machine) has just measured an idle machine. So with a longest wait of about a second or less the
+command may not start, even on an idle machine, unless you add `--run-anyway`; to not wait at all, use `0`.
 
 ## Exit Status
 
