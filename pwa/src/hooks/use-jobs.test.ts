@@ -407,9 +407,10 @@ describe('useJobs', () => {
     const b = renderHook(() => useJobs())
     expect(api.follow).toHaveBeenCalledTimes(1)
     expect(a.result.current.loaded).toBe(false)
-    const read = api.follow.mock.calls[0][0] as () => Promise<void>
-    expect(read).toBe(reloadJobs)
-    await act(() => read())
+    const read = api.follow.mock.calls[0][0] as (p: number) => Promise<void>
+    await act(() => read(5000))
+    expect(api.fetchJobs).toHaveBeenCalledTimes(1)
+    expect(api.fetchAsks).toHaveBeenCalledTimes(1)
     expect(b.result.current).toMatchObject({
       jobs: [job('a')],
       loaded: true,

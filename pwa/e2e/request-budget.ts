@@ -6,15 +6,14 @@ import { apiName } from '../../scripts/perf/api-name.mjs'
 // How long the requests are counted, in seconds
 export const WINDOW = 30
 
-// What an API is expected to be asked: once every period seconds, times
-// over. Written here as numbers, never read from the PWA's constants: a
-// shorter period there has to fail the test, not move its limit.
+// What an API is expected to be asked: once every period seconds. Written
+// here as numbers, never read from the PWA's constants: a shorter period
+// there has to fail the test, not move its limit.
 interface Poll {
   period: number
-  times?: number
 }
 
-const expected = ({ period, times = 1 }: Poll) => (WINDOW / period) * times
+const expected = ({ period }: Poll) => WINDOW / period
 
 // A fifth more than expected, and one: a read at each edge of the window
 export const limitOf = (poll: Poll) => Math.ceil(expected(poll) * 1.2) + 1
@@ -59,11 +58,7 @@ export const BUDGET = {
     overview: every(5),
     activity: every(5),
     'jobs?all=1': every(5),
-    // Twice: the overview's poll reads the asks, and so does the poll of the
-    // asks alone, which skips its turn only when the last read is less than
-    // 4.75 s old (pwa/src/hooks/use-jobs.ts, pollAsks). Which of the two
-    // happens depends on how the two timers fall: 6 to 12 reads in 30 s.
-    asks: { period: 5, times: 2 },
+    asks: every(5),
     schedules: every(15),
     'pr-triggers': every(15),
   },

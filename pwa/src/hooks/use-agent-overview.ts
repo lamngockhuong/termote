@@ -93,7 +93,7 @@ async function read() {
     state = { ...state, error: true }
   }
   // The reads that ride on this one (the job ledger): one timer for all
-  await Promise.all([...followers].map((fn) => fn()))
+  await Promise.all([...followers].map((fn) => fn(period)))
   reading = false
   emit()
   for (const fn of trailers) trail(fn)
@@ -114,16 +114,17 @@ function readLimits() {
   if (limits && !asked && listeners.size > 0) readNow()
 }
 
-// Reads run right after each overview read, while it polls. Each handles
-// its own failure: it never rejects.
-const followers = new Set<() => Promise<void>>()
+// Reads run right after each overview read, while it polls, told the poll's
+// period (ms). Each handles its own failure: it never rejects.
+type Follower = (period: number) => Promise<void>
+const followers = new Set<Follower>()
 
 // Runs read after every overview read until the returned function is
 // called; at once too when the overview polls and no read is under way
 // (the next one would be a period away).
-export function followOverview(read: () => Promise<void>): () => void {
+export function followOverview(read: Follower): () => void {
   followers.add(read)
-  if (listeners.size > 0 && !reading) void read()
+  if (listeners.size > 0 && !reading) void read(period)
   return () => {
     followers.delete(read)
   }
