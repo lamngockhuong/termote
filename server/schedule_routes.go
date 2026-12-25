@@ -101,7 +101,7 @@ func (a *agentAPI) viewSchedule(sc schedule, jobs []job, repos []groupRepo) sche
 	v := scheduleView{ID: sc.ID, Title: sc.Title, Cron: sc.Cron, Timezone: sc.Timezone, RepoLabel: sc.RepoLabel,
 		Workspace: openRepoGroup(repos, sc.Repo), Workspaces: openRepoGroups(repos, sc.Repo), Prompt: sc.Prompt, Run: runViewInput(sc.Run), Keep: sc.Keep, Enabled: sc.Enabled,
 		Approved: sc.approved(), Loosens: sc.Run.Mode != "" && modeLoosens(sc.Run.Kind, sc.Run.Mode),
-		Unsupported: !a.unattendedSupport(sc.Run.Kind).start, Missed: sc.Missed, Busy: scheduleBusy(jobs, sc.ID),
+		Unsupported: !a.unattendedSupport(sc.Run.Kind).start, Missed: sc.Missed, Busy: scheduleBusy(jobs, sc),
 		Updated: sc.Updated.Format(time.RFC3339Nano), Jobs: []scheduleJobRef{}}
 	if !sc.LastFire.IsZero() {
 		t := sc.LastFire
@@ -487,7 +487,8 @@ func (a *agentAPI) handleSchedule(w http.ResponseWriter, r *http.Request) {
 // endOverRoomJobs ends the jobs of schedule id, saved since, that wait to start
 // with a prompt too long for the preamble. They never could, and nobody can
 // approve them again: the schedule would skip every run for them. One the
-// ledger could not end is ended at the schedule's next run (scheduleHeld).
+// ledger could not end is ended at the schedule's next run (scheduleHeld), and
+// does not show the schedule as busy until then (scheduleBusy).
 func (a *agentAPI) endOverRoomJobs(id string) {
 	jobs, _ := a.jobs.jobs()
 	for _, j := range scheduleJobs(jobs, id) {

@@ -147,7 +147,8 @@ func overRoomSchedule(t *testing.T) (*scheduleTest, string) {
 }
 
 // shortenSchedule saves schedule id with a prompt that fits, while the ledger
-// is locked by another process: its old job cannot be ended then.
+// is locked by another process: its old job cannot be ended then, which is
+// logged, and does not show the schedule as busy.
 func shortenSchedule(s *scheduleTest, id string) {
 	s.t.Helper()
 	old := jobsLockWait
@@ -158,14 +159,25 @@ func shortenSchedule(s *scheduleTest, id string) {
 		s.t.Fatal(err)
 	}
 	defer unlock()
+	if s.viewOf(id)["busy"] != true {
+		s.t.Error("not busy while its own prompt is too long")
+	}
+	logs := captureLogs(s.t)
 	code, out := s.do("full", http.MethodPut, schedulesRoute+"/"+id, map[string]any{"title": "Nightly", "cron": "0 3 * * *",
 		"timezone": "UTC", "prompt": "shorter", "run": map[string]any{"kind": "claude", "mode": "bypass", "branch": "deps", "base": "main"},
 		"updated": s.sched(id).Updated.Format(time.RFC3339Nano)})
 	if code != http.StatusOK {
 		s.t.Fatalf("saved = %d %v", code, out)
 	}
-	if jobs := s.scheduleJobs(id); len(jobs) != 1 || jobs[0].State != "todo" {
+	jobs := s.scheduleJobs(id)
+	if len(jobs) != 1 || jobs[0].State != "todo" {
 		s.t.Fatalf("ended while the ledger was locked: %+v", jobs)
+	}
+	if !strings.Contains(logs.String(), "jobs: end the job "+jobs[0].ID) {
+		s.t.Errorf("the failed write is not logged: %q", logs)
+	}
+	if v := out["schedule"].(map[string]any); v["busy"] != nil || s.viewOf(id)["busy"] != nil {
+		s.t.Errorf("busy for a job that never starts: %v", v)
 	}
 }
 
@@ -181,6 +193,32 @@ func TestScheduleRunEndsJobOverRoom(t *testing.T) {
 	}
 	if len(states) != 2 || states[longPrompt] != "abandoned" || states["shorter"] != "todo" || s.sched(id).Skipped != 0 {
 		t.Errorf("%d jobs, the old one %s, the new one %s, skipped %d", len(states), states[longPrompt], states["shorter"], s.sched(id).Skipped)
+	}
+	if s.viewOf(id)["busy"] != true {
+		t.Error("not busy with the new job to do")
+	}
+}
+
+// The ledger is locked at the next run as well: that run is skipped, no second
+// job is made, and the run after ends the old one.
+func TestScheduleRunSkipsWhileLedgerIsLocked(t *testing.T) {
+	s, id := overRoomSchedule(t)
+	shortenSchedule(s, id)
+	old := jobsLockWait
+	jobsLockWait = 50 * time.Millisecond
+	defer func() { jobsLockWait = old }()
+	unlock, err := lockStateFile(filepath.Join(s.dir, jobsLock), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.round(utcAt(27, 0, 10))
+	unlock()
+	if sc := s.sched(id); sc.Skipped != 1 || sc.PendingFire != nil || len(s.scheduleJobs(id)) != 1 {
+		t.Errorf("skipped %d, pending %v, %d jobs", sc.Skipped, sc.PendingFire, len(s.scheduleJobs(id)))
+	}
+	s.round(utcAt(51, 0, 10))
+	if sc := s.sched(id); sc.Skipped != 0 || len(s.scheduleJobs(id)) != 2 {
+		t.Errorf("then skipped %d, %d jobs", sc.Skipped, len(s.scheduleJobs(id)))
 	}
 }
 
