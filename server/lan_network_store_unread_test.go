@@ -1,0 +1,63 @@
+//go:build !windows
+
+package main
+
+import (
+	"os"
+	"testing"
+	"time"
+)
+
+// A file that cannot be read for a moment changes nothing; one that stays so
+// counts as blocking on, until it can be read again.
+func TestLANNetworkFileUnread(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root reads every file")
+	}
+	m := testMonitor(t, homeLAN(), false)
+	trustHere(t, m)
+	path := m.store.path
+	touch := func(mode os.FileMode) {
+		t.Helper()
+		if err := os.Chmod(path, mode); err != nil {
+			t.Fatal(err)
+		}
+		now := time.Now().Add(time.Duration(mode) * time.Second)
+		if err := os.Chtimes(path, now, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	touch(0)
+	if s := m.status(); s.state != lanTrusted || s.saved.Block {
+		t.Fatalf("a moment: %s %+v", s.state, s.saved)
+	}
+	m.store.unread = time.Now().Add(-lanFileGrace)
+	if s := m.status(); s.state != lanUnknown || !s.saved.Block || !s.saved.Corrupt {
+		t.Fatalf("for long: %s %+v", s.state, s.saved)
+	}
+	// Only the permissions change back: same file, size and time.
+	if err := os.Chmod(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if s := m.status(); s.state != lanTrusted || s.saved.Block || s.saved.Corrupt {
+		t.Fatalf("readable again: %s %+v", s.state, s.saved)
+	}
+
+	// A change waits for it instead of moving it aside.
+	touch(0)
+	time.AfterFunc(lanFileRetry*3/2, func() { os.Chmod(path, 0o600) })
+	if err := m.setBlock(true); err != nil {
+		t.Fatal(err)
+	}
+	if s := m.status(); !s.saved.Block || len(s.saved.Networks) != 1 || len(corruptCopies(t, path)) != 0 {
+		t.Errorf("changed meanwhile: %+v", s.saved)
+	}
+	// One that stays unreadable is moved aside, so it can be repaired.
+	touch(0)
+	if err := changeLANFile(path, func(f *lanFile) error { f.Block = false; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := readLANFile(path); err != nil || s.Block || len(corruptCopies(t, path)) != 1 {
+		t.Errorf("repaired: %+v %v", s, err)
+	}
+}

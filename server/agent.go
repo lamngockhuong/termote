@@ -549,6 +549,8 @@ type agentAPI struct {
 	// nester nests linked worktrees by git in the snapshot (tmux, Zellij,
 	// herdr-core); nil leaves the snapshot as the backend gives it.
 	nester *gitNester
+	// lan tells a full client that --lan is on in a network not trusted.
+	lan *lanNetworkAPI
 	// machines are the machines this server reaches, machinePoll reads
 	// their snapshots; nil without any.
 	machines    *machineManager

@@ -147,7 +147,10 @@ func newTestCLI(t *testing.T, goos string) *testCLI {
 		procs:        func() ([]procInfo, error) { return nil, nil },
 		localIPv4s:   func() []string { return []string{"192.168.1.20", "10.0.0.5"} },
 		herdrRunning: func() bool { return false },
-		pid:          os.Getpid(),
+		lanSys: func() lanSystem {
+			return lanSystem{supported: func() (bool, error) { return false, nil }}
+		},
+		pid: os.Getpid(),
 	}
 	// SystemRoot is a temp dir: the scheduled task supervisor reads the
 	// task file under it, never the real task's on a Windows test run.

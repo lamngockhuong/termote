@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -577,6 +578,36 @@ func TestRollbackRefusesBelowNoWebVersion(t *testing.T) {
 		if call == "start 2.37.0" {
 			t.Fatalf("started the release before web off: %v", svc.calls)
 		}
+	}
+}
+
+// Likewise with other machines blocked on networks that are not trusted: an
+// older release would serve them, so neither an update nor a rollback goes
+// below the first one that blocks.
+func TestUpdateRefusesBelowLANGuardVersion(t *testing.T) {
+	tc, gh, svc := setupUpdate(t)
+	priv := useTestReleaseKey(t)
+	gh.publishSigned(t, firstLANGuardVersion, priv, "good")
+	writeFile(t, tc.versionBinary(firstLANGuardVersion), "damaged")
+	writeFile(t, tc.versionBinary("2.51.0"), "ELF 2.51.0")
+	tc.setPointer("current", firstLANGuardVersion)
+	tc.setPointer("previous", "2.51.0")
+	tc.version, tc.exe = firstLANGuardVersion, tc.versionBinary(firstLANGuardVersion)
+	cfg, _ := tc.loadConfig()
+	cfg.LAN = true
+	tc.saveConfig(*cfg)
+	if err := changeLANFile(tc.lanNetworksFile(), func(f *lanFile) error { f.Block = true; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if code := tc.main([]string{"update", "--version", "2.51.0"}); code != 1 || !strings.Contains(tc.stderr.String(), "termote network block off") {
+		t.Fatalf("update: code %d\nstderr %s", code, tc.stderr.String())
+	}
+	svc.broken[firstLANGuardVersion] = "dead"
+	if code := tc.main([]string{"update", "--version", firstLANGuardVersion, "--force"}); code != 1 || !strings.Contains(tc.stderr.String(), "not rolled back") {
+		t.Fatalf("rollback: code %d\nstderr %s", code, tc.stderr.String())
+	}
+	if tc.currentVersion() != firstLANGuardVersion || tc.previousVersion() != "2.51.0" || slices.Contains(svc.calls, "start 2.51.0") {
+		t.Fatalf("current %q previous %q, calls %v", tc.currentVersion(), tc.previousVersion(), svc.calls)
 	}
 }
 

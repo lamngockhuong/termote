@@ -530,4 +530,15 @@ export default {
   'errors.rate_limited': 'Too many requests. Try again shortly',
   'errors.bad_ui_debug': 'The server refused a UI debug measurement',
   'errors.ui_debug_write_failed': 'The server could not write its UI debug log',
+  'errors.lan_networks_full':
+    'Too many networks are trusted already. Forget one first',
+  'errors.unknown_network': 'This network is not trusted any more',
+  'errors.network_changed':
+    'The machine is on another network now, or this one is trusted already',
+  'errors.network_unidentified':
+    'This network cannot be identified (its router does not answer), so it cannot be trusted',
+  'errors.network_local_only':
+    'Without sign-in, only the machine that runs Termote can change this',
+  'errors.network_save_failed':
+    'The server could not save the trusted networks',
 } as const

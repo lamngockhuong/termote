@@ -86,6 +86,7 @@ func (c *cli) loadServeConfig() (serveConfig, error) {
 	cfg := serveConfigFromSaved(*saved, c.defaultPort())
 	// Native only: the container runs from the environment.
 	cfg.LocalSocketDir = c.localSocketDir()
+	cfg.LANNetworksFile = c.lanNetworksFile()
 	cfg.MachinesFile = c.machinesFile()
 	cfg.MachineSSHDir = c.machineSSHDir()
 	cfg.MachineCtlDir = filepath.Join(c.localSocketDir(), "ssh")
