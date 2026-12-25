@@ -24,6 +24,7 @@ own: it reads what the agents already wrote to disk, or asks OpenCode's service.
 | Sidebar group menu                                           | Full device, backend with groups and Files | Opens the sheet without "Resume here" (`pwa/src/components/session-sidebar.tsx#groupMenuItems`, `pwa/src/App.tsx#groupActions`)                                                                                                                                                   |
 | Recent sessions in the Chat view of a pane with no agent     | Full device (needs Files)                  | The 3 newest sessions not running now; the no-agent Chat view is offered only to a full device (`pwa/src/components/recent-sessions.tsx#RECENT_SESSIONS`, `#RecentSessions`, `pwa/src/app-views.ts#shellChatOffered`, `#startOffered`, `pwa/src/components/chat-view.tsx#Recent`) |
 | `GET /api/mux/panes/{id}/agent/history`                      | Any role                                   | The list (`server/agent_history.go#agentAPI.registerHistoryRoutes`)                                                                                                                                                                                                               |
+| `GET /api/mux/panes/{id}/agent/history/search`               | Full role                                  | Search in the sessions' words (`server/agent_history.go#agentAPI.registerHistoryRoutes`)                                                                                                                                                                                          |
 | `GET /api/mux/panes/{id}/agent/history/{session}/transcript` | Any role                                   | One old conversation (`server/agent_resume.go#agentAPI.registerResumeRoutes`)                                                                                                                                                                                                     |
 | `POST /api/mux/panes/{id}/agent/resume`                      | Full role, CLI                             | Resume, fork (`server/agent_resume.go#agentAPI.registerResumeRoutes`)                                                                                                                                                                                                             |
 
@@ -81,6 +82,32 @@ line), [files-and-changes](files-and-changes.md) (the pane root, files a session
   again. Search filters the rows already loaded, by title and branch only. The filter menu shows
   only when more than one agent has sessions (`pwa/src/components/agent-history-sheet.tsx#agent`,
   `#history`, `#shown`, `#HistoryContent`).
+
+### Searching what was said
+
+The server can look for a phrase in the sessions themselves
+(`server/agent_history_search.go#agentAPI.handleHistorySearch`). It is for a full device only.
+
+- **What is searched.** The user's messages and the agent's answers of the Claude Code and Codex
+  sessions the list would show, and every session's title and branch. A tool's input and output, thinking,
+  notes and compaction summaries are not (`server/agent_history_text.go#historyText.add`). An OpenCode
+  session is found by its title only, and the reply then says so in `titlesOnly`
+  (`server/agent_history_search.go#agentAPI.searchHistory`).
+- **How.** The phrase as typed, 2 characters to 256 bytes, without case unless `case=1`; accents count.
+  Several words are found across Markdown marks and link addresses, as they read once drawn
+  (`server/agent_history_search.go#parseHistoryQuery`, `#historyQuery.find`).
+- **What comes back.** For each session, newest first, its row of the list, how many messages match and
+  excerpts of the newest 3, of at most 240 characters each. An excerpt's `open` is a place to read the
+  transcript up to, some entries after the match; without it, the end of the transcript shows the match
+  (`server/agent_history_search.go#historyText.search`, `#historyText.openAt`).
+- **In parts.** A reply covers what 3 seconds reach, or 20 sessions found, and `next` goes on with the
+  older ones; a long session is gone on with where the reply before stopped
+  (`server/agent_history_search.go#historySearchTime`, `#historySearchSessions`).
+- **Kept in memory.** The words are read once and then only what was appended. At most 64 MB of them is
+  kept, and all of it goes 10 minutes after the last search; nothing is written to disk
+  (`server/agent_history_text.go#historyTexts`, `#historyTextMax`, `#historyTextIdle`).
+- One search runs at a time on the whole server. Another waits a second, then gets `busy`
+  (`server/agent_history_search.go#historySearchWait`).
 
 ### What a row shows
 
@@ -191,7 +218,10 @@ from the session list at each request (`server/agent_resume.go#agentAPI.liveSess
 | View-only device | List and read in a git repository that is not a home folder; words only | List outside such a repository (`view_only`); see OpenCode titles; resume or fork (`server/agent_history.go#agentAPI.historyRoot`, `#viewHistoryTitles`, `server/files.go#filesAPI.viewHidesRoot`, `server/agent_resume.go#agentAPI.handleResume`) |
 | Local CLI        | The same routes; resume without the desktop app's extra flags           | Pick a mode that loosens permissions (`mode_refused`, `server/agent_start_mode.go#checkAgentMode`)                                                                                                                                                 |
 
-The list and the transcript refuse a cross-site page
+Searching what was said is for a full device and the local CLI: a view-only device gets `view_only`
+(`server/agent_history_search.go#agentAPI.handleHistorySearch`).
+
+The list, the search and the transcript refuse a cross-site page
 (`server/agent_history.go#agentAPI.handleHistory`,
 `server/agent_resume.go#agentAPI.handleHistoryTranscript`). Resume passes the server-wide write
 guard (`server/serve.go#buildServerWith`). Rules: `docs/security-invariants/agents.md`, "Agent
@@ -199,23 +229,26 @@ session history and resume".
 
 ## Validation and messages
 
-| Case                                                       | Code                                                   | Where                                                                                                                                 |
-| ---------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Unknown agent, bad cursor, bad id, bad where               | `invalid_request`                                      | `server/agent_history.go#agentAPI.handleHistory`, `server/agent_resume.go#agentAPI.handleHistoryTranscript`, `#agentAPI.handleResume` |
-| Body over 8 KB                                             | `too_large`                                            | `server/agent_resume.go#agentAPI.handleResume`                                                                                        |
-| Backend without Files, or without Tasks (psmux)            | `unsupported` (501)                                    | `server/agent_history.go#agentAPI.historyRoot`, `server/agent_resume.go#agentAPI.handleResume`, `server/mux_tmux_tasks.go#runsTasks`  |
-| Session not in this folder                                 | `session_not_found`                                    | `server/agent_resume.go#errSessionNotFound`                                                                                           |
-| Session runs in another tab                                | `session_live`                                         | `server/agent_resume.go#errSessionLive`                                                                                               |
-| Agent in the pane cannot take it                           | `resume_agent_kind`, `resume_agent_dir`                | `server/agent_resume.go#errResumeAgentKind`, `#errResumeAgentDir`                                                                     |
-| Pane not at an idle prompt                                 | `pane_busy`                                            | `server/agent_start.go#errStartPaneBusy`                                                                                              |
-| Shell not supported                                        | `unsupported_shell`                                    | `server/tasks_run.go#errTaskShell`                                                                                                    |
-| Mode that loosens, without a grant                         | `mode_refused` (403)                                   | `server/agent_start_mode.go#errInvalidAgentMode`, `#checkAgentMode`                                                                   |
-| Unknown mode                                               | `invalid_mode`                                         | `server/agent_start_mode.go`, `server/agent_resume.go#agentAPI.handleResume`                                                          |
-| Pane gone from the snapshot                                | `unknown_pane`                                         | `server/agent_resume.go#agentAPI.handleResume`                                                                                        |
-| Session folder not usable                                  | `invalid_root`                                         | `server/agent_resume.go#agentAPI.handleResume`                                                                                        |
-| OpenCode service does not answer a fork                    | `agent_unavailable`                                    | `server/agent_opencode_input.go#errOpencodeNoReply`                                                                                   |
-| View-only device where Files hides the root                | `view_only`                                            | `server/agent_history.go#agentAPI.historyRoot`                                                                                        |
-| "Here" in a running agent that is not idle, or has a draft | `input_not_ready`, `input_has_draft`, other send codes | `server/agent_resume.go#agentAPI.resumeInAgent`                                                                                       |
+| Case                                                                           | Code                                                   | Where                                                                                                                                 |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Unknown agent, bad cursor, bad id, bad where                                   | `invalid_request`                                      | `server/agent_history.go#agentAPI.handleHistory`, `server/agent_resume.go#agentAPI.handleHistoryTranscript`, `#agentAPI.handleResume` |
+| Search for under 2 characters or over 256 bytes, or a cursor of another search | `invalid_request`                                      | `server/agent_history_search.go#parseHistoryQuery`                                                                                    |
+| Search while another runs                                                      | `busy` (429)                                           | `server/agent_history_search.go#agentAPI.handleHistorySearch`                                                                         |
+| Search from a view-only device                                                 | `view_only`                                            | `server/agent_history_search.go#agentAPI.handleHistorySearch`                                                                         |
+| Body over 8 KB                                                                 | `too_large`                                            | `server/agent_resume.go#agentAPI.handleResume`                                                                                        |
+| Backend without Files, or without Tasks (psmux)                                | `unsupported` (501)                                    | `server/agent_history.go#agentAPI.historyRoot`, `server/agent_resume.go#agentAPI.handleResume`, `server/mux_tmux_tasks.go#runsTasks`  |
+| Session not in this folder                                                     | `session_not_found`                                    | `server/agent_resume.go#errSessionNotFound`                                                                                           |
+| Session runs in another tab                                                    | `session_live`                                         | `server/agent_resume.go#errSessionLive`                                                                                               |
+| Agent in the pane cannot take it                                               | `resume_agent_kind`, `resume_agent_dir`                | `server/agent_resume.go#errResumeAgentKind`, `#errResumeAgentDir`                                                                     |
+| Pane not at an idle prompt                                                     | `pane_busy`                                            | `server/agent_start.go#errStartPaneBusy`                                                                                              |
+| Shell not supported                                                            | `unsupported_shell`                                    | `server/tasks_run.go#errTaskShell`                                                                                                    |
+| Mode that loosens, without a grant                                             | `mode_refused` (403)                                   | `server/agent_start_mode.go#errInvalidAgentMode`, `#checkAgentMode`                                                                   |
+| Unknown mode                                                                   | `invalid_mode`                                         | `server/agent_start_mode.go`, `server/agent_resume.go#agentAPI.handleResume`                                                          |
+| Pane gone from the snapshot                                                    | `unknown_pane`                                         | `server/agent_resume.go#agentAPI.handleResume`                                                                                        |
+| Session folder not usable                                                      | `invalid_root`                                         | `server/agent_resume.go#agentAPI.handleResume`                                                                                        |
+| OpenCode service does not answer a fork                                        | `agent_unavailable`                                    | `server/agent_opencode_input.go#errOpencodeNoReply`                                                                                   |
+| View-only device where Files hides the root                                    | `view_only`                                            | `server/agent_history.go#agentAPI.historyRoot`                                                                                        |
+| "Here" in a running agent that is not idle, or has a draft                     | `input_not_ready`, `input_has_draft`, other send codes | `server/agent_resume.go#agentAPI.resumeInAgent`                                                                                       |
 
 The PWA shows `errors.<code>` for each (`pwa/src/i18n/messages/en/errors.ts`, for example
 `pwa/src/i18n/messages/en/errors.ts#errors.pane_busy`, `#errors.resume_agent_kind`,
@@ -234,6 +267,8 @@ service (`server/agent_history_opencode.go#opencodeClient.fork`).
 - Termote does not handle worktrees specially. A linked worktree is its own root, so its pane lists
   only the sessions that ran inside it (`server/agent_history.go#agentAPI.historyRoot`,
   `#inHistoryRoot`).
+- A search does not look in OpenCode's conversations, in tool output, nor past the first 32 KB of one
+  message, the part the Chat view shows (`server/agent_claude.go#claudeMaxText`).
 - psmux cannot resume (`server/mux_tmux_tasks.go#runsTasks`). On Zellij, a session with no client
   attached cannot open the new tab (`server/mux_zellij_tasks.go#zellijMux.NewTaskTab`).
 - Windows PowerShell 5.1 is accepted for resume, with PowerShell syntax

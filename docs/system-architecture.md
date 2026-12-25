@@ -407,6 +407,7 @@ GET    /api/mux/panes/{id}/agent/commands                        → {commands: 
 POST   /api/mux/panes/{id}/agent/start    body: {kind, prompt?} → {ok, state: "starting", prompt} | {error, code}   (caps.agentStart; codex: caps.agentStartCodex)
 GET    /api/mux/panes/{id}/agent/start                           → {kind, state} | 404 no_start
 GET    /api/mux/panes/{id}/agent/history?agent=&cursor=          → {sessions: [{agent, id, title, titleSource, cwd, branch?, updatedAt, live?}], next?, truncated}
+GET    /api/mux/panes/{id}/agent/history/search?q=&case=1&agent=&cursor= (full role) → {sessions: [{…a history row, matches, hits: [{role, ts?, text, ranges, open?}]}], searched, next?, truncated, titlesOnly?} | 429 busy
 GET    /api/mux/panes/{id}/agent/history/{session}/transcript?agent=&before= → as agent/transcript | 404 session_not_found
 POST   /api/mux/panes/{id}/agent/resume   body: {agent, session, where: tab|here, fork?} → {ok, tabId, paneId} | 409 session_live {tabId, paneId} (caps.tasks)
 GET    /api/mux/panes/{id}/files/tree?path=&root=               → {root, isRepo, dir?, path, entries, truncated}
@@ -471,7 +472,12 @@ The session history (`/agent/history`, `server/agent_history*.go`) lists the Cla
 sessions whose recorded cwd is the pane's root (as Files finds it) or under it, read from the
 server user's own Claude Code dir and `CODEX_HOME` (at most 2000 files per agent, 64 KB at each
 end of a transcript), and OpenCode's root sessions in that folder or under it, from its service
-(see OpenCode below), newest first, 30 a page; `live` names the pane that runs one now. An old
+(see OpenCode below), newest first, 30 a page; `live` names the pane that runs one now.
+`/agent/history/search` looks for a phrase in what the user and the agent said in those sessions
+(OpenCode's: in their titles only), newest session first: a reply covers what 3 seconds reach, and
+`next` goes on. The words are read from the transcripts once and kept in memory (at most 64 MB,
+dropped 10 minutes after the last search); a hit's `open` is a `before` of the transcript route that
+shows it (`server/agent_history_search.go`, `server/agent_history_text.go`). An old
 session's transcript is read through the same reader as the Chat view's. A Codex fork's rollout
 holds only what is said after the fork, so its transcript is the parent's rollout up to the fork,
 then its own (`server/agent_codex_fork.go`). `/agent/resume` types
