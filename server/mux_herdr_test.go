@@ -2412,8 +2412,39 @@ func TestHerdrStartingAgent(t *testing.T) {
 	}
 }
 
-// A tab Herdr still names itself has its number as label (Herdr 0.9.5) or,
-// renamed to nothing, an empty one; any other label is a name, digits too.
+// The label of a tab Herdr names itself is its position in the workspace, not
+// the number it got when created: they differ once a tab before it was closed
+// or moved. A name before it counts as a position, and each workspace counts
+// from 1.
+func TestHerdrAutoNamedTabsByPosition(t *testing.T) {
+	var s herdrSnapshot
+	if err := json.Unmarshal([]byte(`{
+		"workspaces":[{"workspace_id":"w1","number":1},{"workspace_id":"w2","number":2}],
+		"tabs":[{"tab_id":"w1:tA","workspace_id":"w1","number":552,"label":"1"},
+		        {"tab_id":"w2:tA","workspace_id":"w2","number":145,"label":"1"},
+		        {"tab_id":"w1:tB","workspace_id":"w1","number":2,"label":"api"},
+		        {"tab_id":"w1:tC","workspace_id":"w1","number":653,"label":"3"},
+		        {"tab_id":"w1:tD","workspace_id":"w1","number":656,"label":"656"},
+		        {"tab_id":"w1:tE","workspace_id":"w1","number":657,"label":""}]}`), &s); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{"w1:tA": true, "w2:tA": true, "w1:tB": false, "w1:tC": true, "w1:tD": false, "w1:tE": true}
+	seen := 0
+	for _, g := range mapHerdrSnapshot(s).snap.Groups {
+		for _, tab := range g.Tabs {
+			seen++
+			if tab.AutoNamed != want[tab.ID] {
+				t.Errorf("tab %s (%q) autoNamed = %v, want %v", tab.ID, tab.Name, tab.AutoNamed, want[tab.ID])
+			}
+		}
+	}
+	if seen != len(want) {
+		t.Errorf("saw %d of %d tabs", seen, len(want))
+	}
+}
+
+// A tab Herdr still names itself has its position as label (Herdr 0.9.5)
+// or, renamed to nothing, an empty one; any other label is a name, digits too.
 func TestHerdrSnapshotAutoNamedTabs(t *testing.T) {
 	f := newFakeHerdr(t)
 	for _, tab := range f.snapshot["tabs"].([]any) {

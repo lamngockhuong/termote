@@ -1038,7 +1038,7 @@ Part of the [security invariants](README.md): tmux, psmux, Herdr, Zellij and her
   its window ids are checked to be unique on the server). `tmuxListFormat` also reads
   `#{automatic-rename}`, before the names, into `Tab.autoNamed` (snapshot `autoNamed`): 1 while
   tmux still names the window itself, never true on psmux (it reports the option on for named
-  windows too). Herdr sets it for a label that is empty or the tab's number, herdr-core for a tab
+  windows too). Herdr sets it for a label that is empty or the tab's position, herdr-core for a tab
   without a name in its document, Zellij for `Tab #<n>`. It is display only: the PWA may show a
   pane's agent title (`pwa/src/utils/tab-auto-name.ts`, plain text through `visibleUnsafe`) in
   place of the name, and never targets, renames or matches a tab by it.
