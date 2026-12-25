@@ -24,9 +24,7 @@ export class DocumentWorkerError extends Error {
 // each request by its id
 type ToWorker<Req> = { id: number; req: Req }
 type FromWorker<Reply> =
-  | { ready: true }
-  | { id: number; reply: Reply }
-  | { id: number; failed: true }
+  { ready: true } | { id: number; reply: Reply } | { id: number; failed: true }
 
 interface Job<Req, Reply> {
   msg: ToWorker<Req>

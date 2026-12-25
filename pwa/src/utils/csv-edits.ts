@@ -280,12 +280,7 @@ export function findRow(
 // was not applied (it may target what that op made), or the new text is no
 // table at all.
 export type SkipReason =
-  | 'missing'
-  | 'many'
-  | 'column'
-  | 'columns'
-  | 'depends'
-  | 'unreadable'
+  'missing' | 'many' | 'column' | 'columns' | 'depends' | 'unreadable'
 
 export interface Skipped {
   op: TableOp

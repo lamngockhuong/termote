@@ -8,21 +8,12 @@ import type { MessageKey } from '../i18n/messages/en'
 // desktop app, never the CLI).
 
 export type ClaudeStartMode =
-  | 'default'
-  | 'acceptEdits'
-  | 'plan'
-  | 'auto'
-  | 'bypass'
+  'default' | 'acceptEdits' | 'plan' | 'auto' | 'bypass'
 export type CodexStartMode =
-  | 'default'
-  | 'read-only'
-  | 'workspace-write'
-  | 'bypass'
+  'default' | 'read-only' | 'workspace-write' | 'bypass'
 export type OpencodeStartMode = 'default' | 'auto'
 export type AgentStartMode =
-  | ClaudeStartMode
-  | CodexStartMode
-  | OpencodeStartMode
+  ClaudeStartMode | CodexStartMode | OpencodeStartMode
 
 export interface AgentModeInfo {
   mode: AgentStartMode

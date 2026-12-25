@@ -5,12 +5,7 @@ export const FOCUS_RING =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 
 export type ButtonVariant =
-  | 'primary'
-  | 'secondary'
-  | 'ghost'
-  | 'danger'
-  | 'dangerSolid'
-  | 'onSurface'
+  'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerSolid' | 'onSurface'
 // grow: at least md's height, taller for content on several lines
 export type ButtonSize = 'sm' | 'md' | 'grow'
 

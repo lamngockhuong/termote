@@ -6,12 +6,7 @@ import { CSV_WORKER_MIN } from '../utils/csv-parse-client'
 import { viewCache } from '../utils/csv-view'
 
 export type FindStatus =
-  | 'ready'
-  | 'busy'
-  | 'invalid'
-  | 'timeout'
-  | 'failed'
-  | 'unavailable'
+  'ready' | 'busy' | 'invalid' | 'timeout' | 'failed' | 'unavailable'
 
 export interface FindState {
   // Pairs (place in rows, place in cols), as findMatches gives them

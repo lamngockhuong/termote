@@ -74,12 +74,10 @@ export type StartOptionsError =
   | { kind: 'failed'; message?: string }
 
 export type StartOptionsRead =
-  | { kind: 'ok'; state: StartOptionsState }
-  | StartOptionsError
+  { kind: 'ok'; state: StartOptionsState } | StartOptionsError
 
 export type StartOptionsPreview =
-  | { kind: 'ok'; next: StartOptions }
-  | StartOptionsError
+  { kind: 'ok'; next: StartOptions } | StartOptionsError
 
 // How an apply ended: the user said no, or it ran (the devices signed out,
 // and the app paired itself again, or could not: pairError is the sign-in

@@ -18,13 +18,13 @@
     "@remotion/media": "4.0.551",
     "@remotion/transitions": "4.0.551",
     "@types/qrcode": "1.5.6",
-    "@types/react": "19.3.3",
-    "@types/web": "0.0.368",
-    "eslint": "10.16.0",
+    "@types/react": "19.3.4",
+    "@types/web": "0.0.369",
+    "eslint": "10.17.0",
     "qrcode": "1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "remotion": "4.0.551",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   }
 }

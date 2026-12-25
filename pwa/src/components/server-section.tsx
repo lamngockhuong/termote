@@ -16,9 +16,7 @@ const DONE: Record<ServerAction, MessageKey> = {
 }
 
 type Notice =
-  | { tone: 'status'; text: string }
-  | { tone: 'alert'; text: string }
-  | null
+  { tone: 'status'; text: string } | { tone: 'alert'; text: string } | null
 
 // Settings > Termote on this computer (the desktop app only): the state of
 // the Termote the app reaches, and Start, Stop and Restart, which the app

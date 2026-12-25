@@ -24,8 +24,7 @@ export interface MermaidImage {
 }
 
 export type MermaidResult =
-  | ({ ok: true } & MermaidImage)
-  | { ok: false; reason: MermaidFailure }
+  ({ ok: true } & MermaidImage) | { ok: false; reason: MermaidFailure }
 
 // UTF-8 bytes of a diagram's source; past this the sandbox is never asked
 export const MERMAID_MAX_BYTES = 50_000

@@ -98,9 +98,7 @@ export type ToolError = PhoneError
 export type Read<T> = { kind: 'ok'; value: T } | ToolError
 // cancelled: the user said no in the app's dialog
 export type Change<T> =
-  | { kind: 'cancelled' }
-  | { kind: 'ok'; value: T }
-  | ToolError
+  { kind: 'cancelled' } | { kind: 'ok'; value: T } | ToolError
 
 function obj(v: unknown): Record<string, unknown> {
   return v && typeof v === 'object' ? (v as Record<string, unknown>) : {}

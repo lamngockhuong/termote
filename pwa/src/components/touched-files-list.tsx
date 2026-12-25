@@ -20,8 +20,7 @@ import { SkeletonLines } from './ui/skeleton'
 // Where a touched file opens: its diff in Changes while git lists it, else
 // the file in Files; a file deleted since opens nowhere.
 export type TouchedTarget =
-  | { kind: 'diff'; side: ChangeSide }
-  | { kind: 'file'; path: string }
+  { kind: 'diff'; side: ChangeSide } | { kind: 'file'; path: string }
 
 export interface TouchedRow {
   file: TouchedFile

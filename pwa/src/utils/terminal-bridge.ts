@@ -110,8 +110,7 @@ export type PasteErrorReason =
 // image: the clipboard held an image and no text; nothing was pasted, the
 // caller uploads it (attachImageToTerminal).
 export type PasteResult =
-  | { ok: true; image?: Blob }
-  | { ok: false; reason: PasteErrorReason }
+  { ok: true; image?: Blob } | { ok: false; reason: PasteErrorReason }
 
 // What clipboard.read() found: an image only when no item has text (the same
 // rule as a paste event), else the text. null when read() is missing or

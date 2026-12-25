@@ -29,9 +29,7 @@ import { Sheet } from './ui/sheet'
 // What the sheet edits: a schedule, an agent's proposal, or nothing (a new
 // schedule)
 export type ScheduleDraftSource =
-  | { schedule: Schedule }
-  | { proposal: ScheduleProposal }
-  | null
+  { schedule: Schedule } | { proposal: ScheduleProposal } | null
 
 interface Props {
   source: ScheduleDraftSource

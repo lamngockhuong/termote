@@ -13,12 +13,7 @@ export const SIGNIN_PATH = '/desktop/signin'
 export const PAIR_COMMAND = 'termote pair --role full --expires never'
 
 export type SignInError =
-  | 'wrong'
-  | 'busy'
-  | 'conflict'
-  | 'unavailable'
-  | 'unreachable'
-  | 'failed'
+  'wrong' | 'busy' | 'conflict' | 'unavailable' | 'unreachable' | 'failed'
 
 const ERRORS: readonly SignInError[] = [
   'wrong',
@@ -30,8 +25,7 @@ const ERRORS: readonly SignInError[] = [
 ]
 
 export type SignInRequest =
-  | { code: string }
-  | { username: string; password: string }
+  { code: string } | { username: string; password: string }
 
 // Why the app could not pair itself: it was signed out of a target it had
 // signed in to (only the user's press pairs it again), the target's Termote

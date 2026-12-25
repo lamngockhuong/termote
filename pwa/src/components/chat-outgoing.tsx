@@ -46,8 +46,7 @@ export function ChatOutgoing({ list }: { list: Outgoing[] }) {
 }
 
 type SentRun =
-  | { kind: 'text'; text: string }
-  | { kind: 'images'; images: OutgoingImage[] }
+  { kind: 'text'; text: string } | { kind: 'images'; images: OutgoingImage[] }
 
 // A message's text and its images in the order the transcript shows them:
 // each image where it went in the text, the ones next to each other side by

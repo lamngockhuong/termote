@@ -75,8 +75,7 @@ export function messageWithImages(
 }
 
 export type ImageSegment =
-  | { kind: 'text'; text: string }
-  | { kind: 'image'; n: number }
+  { kind: 'text'; text: string } | { kind: 'image'; n: number }
 
 // text cut at the tokens of the images it has, each image where its token
 // was, as Claude Code places a pasted image: a token of no image, or one

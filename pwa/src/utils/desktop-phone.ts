@@ -64,13 +64,10 @@ export type PhoneError =
   | { kind: 'failed'; message?: string }
 
 export type PhoneAddressesRead =
-  | { kind: 'ok'; addresses: PhoneAddresses }
-  | PhoneError
+  { kind: 'ok'; addresses: PhoneAddresses } | PhoneError
 
 export type PhonePairResult =
-  | { kind: 'cancelled' }
-  | { kind: 'ok'; code: PhoneCode }
-  | PhoneError
+  { kind: 'cancelled' } | { kind: 'ok'; code: PhoneCode } | PhoneError
 
 function str(v: unknown): string {
   return typeof v === 'string' ? v : ''

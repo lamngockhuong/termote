@@ -45,11 +45,7 @@ export interface DesktopAppSettings {
 // or none this copy can register (a build from source, an extracted
 // AppImage, a temporary folder)
 export type DesktopLinkHandler =
-  | 'this'
-  | 'other'
-  | 'none'
-  | 'installed'
-  | 'unavailable'
+  'this' | 'other' | 'none' | 'installed' | 'unavailable'
 
 const LINK_HANDLERS: readonly DesktopLinkHandler[] = [
   'this',
@@ -79,12 +75,7 @@ const LAUNCH_STATES: readonly DesktopLaunchState[] = [
 
 // Why this copy cannot open at login
 export type DesktopLaunchReason =
-  | 'dev'
-  | 'dmg'
-  | 'translocated'
-  | 'extracted'
-  | 'temp'
-  | 'store'
+  'dev' | 'dmg' | 'translocated' | 'extracted' | 'temp' | 'store'
 
 const LAUNCH_REASONS: readonly DesktopLaunchReason[] = [
   'dev',
@@ -125,12 +116,7 @@ export type DesktopShortcuts = Record<DesktopShortcutAction, string>
 
 // What a shortcut does now
 export type DesktopShortcutStatus =
-  | 'none'
-  | 'active'
-  | 'taken'
-  | 'requested'
-  | 'refused'
-  | 'unsupported'
+  'none' | 'active' | 'taken' | 'requested' | 'refused' | 'unsupported'
 
 const SHORTCUT_STATUSES: readonly DesktopShortcutStatus[] = [
   'none',
