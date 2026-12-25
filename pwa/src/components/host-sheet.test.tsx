@@ -46,8 +46,8 @@ describe('HostDetails', () => {
       }),
     ).toBeTruthy()
     expect(
-      screen.getByText('1 min 1.23 · 5 min 1.00 · 15 min 0.50'),
-    ).toBeTruthy()
+      screen.getAllByRole('term').map((dt) => dt.parentElement?.textContent),
+    ).toEqual(['1 min1.23', '5 min1.00', '15 min0.50'])
     const meters = screen
       .getAllByRole('meter')
       .map((m) => m.getAttribute('aria-label'))

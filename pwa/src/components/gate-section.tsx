@@ -1,4 +1,11 @@
-import { ChevronDown } from 'lucide-react'
+import {
+  ChevronDown,
+  CircleCheck,
+  CircleHelp,
+  CirclePause,
+  type LucideIcon,
+  TriangleAlert,
+} from 'lucide-react'
 import { useId, useState } from 'react'
 import { agentLabel } from '../chat-agents'
 import { type GateState, LOST, useGateStatus } from '../hooks/use-gate-status'
@@ -9,6 +16,7 @@ import type { Translate } from '../i18n/translate'
 import { apiBase, currentMachine, LOCAL_API } from '../utils/api-base'
 import {
   type GateCommand,
+  type GateProgram,
   type GateStatus,
   type GateVerdict,
   isWaiting,
@@ -27,6 +35,14 @@ const VERDICT_TEXT: Record<GateVerdict, string> = {
   clean: 'text-warning',
   hold: 'text-danger',
   unknown: 'text-fg-muted',
+}
+
+const VERDICT_ICON: Record<GateVerdict, LucideIcon> = {
+  go: CircleCheck,
+  throttle: TriangleAlert,
+  clean: TriangleAlert,
+  hold: CirclePause,
+  unknown: CircleHelp,
 }
 
 // i18n-ignore: what the user types
@@ -93,7 +109,7 @@ function MachineRow({ base, label }: { base: string; label: string }) {
   const [open, setOpen] = useState(false)
   const id = useId()
   return (
-    <li className="rounded-control border border-line">
+    <li className="rounded-control border border-border">
       <button
         type="button"
         aria-expanded={open}
@@ -113,7 +129,7 @@ function MachineRow({ base, label }: { base: string; label: string }) {
       </button>
       <div id={id} hidden={!open} className="px-3 pb-3">
         {open && (
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-3">
             {state.is === 'ok' && (
               <p className="m-0 text-xs tabular-nums text-fg-muted">
                 {slotsText(state.gate, t)}
@@ -175,110 +191,183 @@ function GateDetails({ gate }: { gate: GateStatus }) {
   const programs = gate.programs?.filter(
     (p) => Math.max(p.readBps, p.writeBps) >= LEAST_BPS,
   )
-  const numbers = numbersText(gate, t)
   const all = running === null || waiting === null ? null : running + waiting
   const idle = all === 0 && gate.unread === 0
   const more = commands && all !== null ? all - commands.length : 0
+  const reasons = [...new Set(gate.reasons)].map((r) =>
+    t(`shell.gate.load.${r}`),
+  )
+  const Icon = VERDICT_ICON[verdict]
   return (
-    <>
-      <p className={`m-0 text-sm ${VERDICT_TEXT[verdict]}`}>
-        {measuring && verdict === 'unknown'
-          ? t('shell.gate.measuring')
-          : [
-              t(`shell.gate.verdict.${verdict}`),
-              ...new Set(gate.reasons.map((r) => t(`shell.gate.load.${r}`))),
-            ].join(' · ')}
-      </p>
-      {numbers && (
-        <p className="m-0 text-xs tabular-nums text-fg-muted">{numbers}</p>
-      )}
+    <div className="flex flex-col gap-3">
+      <div className="flex items-start gap-2">
+        <Icon
+          size={16}
+          aria-hidden="true"
+          className={`mt-0.5 shrink-0 ${VERDICT_TEXT[verdict]}`}
+        />
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <p className={`m-0 text-sm font-medium ${VERDICT_TEXT[verdict]}`}>
+            {measuring && verdict === 'unknown'
+              ? t('shell.gate.measuring')
+              : t(`shell.gate.verdict.${verdict}`)}
+          </p>
+          {reasons.length > 0 && (
+            <p className="m-0 text-xs text-fg-muted first-letter:uppercase">
+              {reasons.join(' · ')}
+            </p>
+          )}
+        </div>
+      </div>
+      <GateNumbers gate={gate} />
       {gate.missing.length > 0 && (
         <p className="m-0 text-xs text-warning">
           {t('shell.gate.missing', { what: missingText(gate, t) })}
         </p>
       )}
-      {idle && (
+      {idle ? (
         <p className="m-0 text-xs text-fg-muted">
           {t('shell.gate.empty')}{' '}
           <code className="font-mono text-fg">{GATE_COMMAND}</code>
         </p>
-      )}
-      {!idle && (
-        <p className="m-0 text-xs tabular-nums text-fg-muted">
-          {countsText(gate, t)}
-        </p>
-      )}
-      {!!all && !commands && (
-        <p className="m-0 text-xs text-fg-muted">{t('shell.gate.viewOnly')}</p>
-      )}
-      {!!commands?.length && (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
-          {commands.map((c, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: a command has no id here, and a row keeps no state
-            <CommandRow key={i} command={c} />
-          ))}
-        </ul>
-      )}
-      {more > 0 && (
-        <p className="m-0 text-xs text-fg-muted">
-          {t('shell.gate.more', { count: more })}
-        </p>
-      )}
-      {gate.unread > 0 && (
-        <p className="m-0 text-xs text-warning">
-          {t('shell.gate.unread', { count: gate.unread })}
-        </p>
-      )}
-      {!!programs?.length && (
-        <div className="flex flex-col gap-1">
-          <h4 className="m-0 text-xs font-medium text-fg-muted">
-            {t(
-              gate.diskOnly ? 'shell.gate.programs' : 'shell.gate.programsAll',
-            )}
+      ) : (
+        <div className="flex flex-col gap-1.5">
+          <h4 className="m-0 text-xs font-medium tabular-nums text-fg-muted">
+            {countsText(gate, t)}
           </h4>
-          <ul className="m-0 flex list-none flex-col gap-1 p-0 text-xs text-fg-muted">
-            {programs.map((p, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: two programs may share a name, and a row keeps no state
-              <li key={i} className="break-words tabular-nums">
-                <span className="text-fg">{whose(p)}</span>
-                {' · '}
-                {t('shell.gate.rates', {
-                  read: formatBytes(p.readBps),
-                  write: formatBytes(p.writeBps),
-                })}
-              </li>
-            ))}
-          </ul>
+          {!!all && !commands && (
+            <p className="m-0 text-xs text-fg-muted">
+              {t('shell.gate.viewOnly')}
+            </p>
+          )}
+          {!!commands?.length && (
+            <ul className="m-0 flex list-none flex-col divide-y divide-border border-y border-border p-0">
+              {commands.map((c, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: a command has no id here, and a row keeps no state
+                <CommandRow key={i} command={c} />
+              ))}
+            </ul>
+          )}
+          {more > 0 && (
+            <p className="m-0 text-xs text-fg-muted">
+              {t('shell.gate.more', { count: more })}
+            </p>
+          )}
+          {gate.unread > 0 && (
+            <p className="m-0 text-xs text-warning">
+              {t('shell.gate.unread', { count: gate.unread })}
+            </p>
+          )}
         </div>
       )}
-    </>
+      {!!programs?.length && (
+        <ProgramTable programs={programs} diskOnly={gate.diskOnly} />
+      )}
+    </div>
   )
 }
 
-// A name with the folder and the agent it belongs to, when known
-const whose = (x: { name: string; worktree: string; agent: string }) =>
-  [x.name, x.worktree, x.agent && agentLabel(x.agent)]
+// What the gate goes by; the busiest disk stands for all
+function GateNumbers({ gate }: { gate: GateStatus }) {
+  const { t } = useT()
+  const busy = gate.disks.flatMap((d) => d.busy ?? [])
+  const all: [MessageKey, number | null | undefined][] = [
+    ['shell.gate.cpu', gate.cpu],
+    ['shell.gate.memory', gate.memory],
+    ['shell.gate.disk', busy.length ? Math.max(...busy) : null],
+    ['shell.gate.stalledMemory', gate.stalled?.memory],
+    ['shell.gate.stalledIo', gate.stalled?.io],
+  ]
+  const known = all.flatMap(([key, n]) => (n == null ? [] : [{ key, n }]))
+  if (known.length === 0) return null
+  return (
+    <dl className="m-0 grid auto-cols-fr grid-flow-col grid-rows-3 gap-x-6 gap-y-1 text-xs">
+      {known.map(({ key, n }) => (
+        <div key={key} className="flex items-baseline justify-between gap-2">
+          <dt className="text-fg-muted">{t(key)}</dt>
+          <dd className="m-0 tabular-nums text-fg">{hostPercent(n)}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function ProgramTable({
+  programs,
+  diskOnly,
+}: {
+  programs: GateProgram[]
+  diskOnly: boolean
+}) {
+  const { t } = useT()
+  const cell = 'py-1.5 pl-3 text-right align-baseline whitespace-nowrap'
+  return (
+    <table className="w-full border-collapse text-xs text-fg-muted">
+      <thead>
+        <tr className="border-b border-border">
+          <th scope="col" className="pb-1.5 text-left font-medium">
+            {t(diskOnly ? 'shell.gate.programs' : 'shell.gate.programsAll')}
+          </th>
+          <th scope="col" className={`${cell} pt-0 font-medium`}>
+            {t('shell.gate.read')}
+          </th>
+          <th scope="col" className={`${cell} pt-0 font-medium`}>
+            {t('shell.gate.write')}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {programs.map((p, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: two programs may share a name, and a row keeps no state
+          <tr key={i} className="border-b border-border">
+            <td className="py-1.5 text-left align-baseline wrap-anywhere">
+              <span className="text-sm text-fg">{visibleUnsafe(p.name)}</span>{' '}
+              <span className="ml-1">{whose(p)}</span>
+            </td>
+            <td className={`${cell} tabular-nums`}>
+              {formatBytes(p.readBps)}/s
+            </td>
+            <td className={`${cell} tabular-nums`}>
+              {formatBytes(p.writeBps)}/s
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+// The folder and the agent a command or program belongs to, when known
+const whose = (x: { worktree: string; agent: string }) =>
+  [x.worktree, x.agent && agentLabel(x.agent)]
     .filter(Boolean)
     .map((s) => visibleUnsafe(s))
     .join(' · ')
 
 function CommandRow({ command: c }: { command: GateCommand }) {
   const { t } = useT()
+  const place = whose(c)
+  const waits = isWaiting(c)
   return (
-    <li className="flex flex-col gap-0.5" data-state={c.state}>
-      <span className="break-words text-sm text-fg">
-        {whose({ ...c, name: c.name || t('shell.gate.unnamed') })}
+    <li className="flex flex-col gap-0.5 py-2" data-state={c.state}>
+      <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <span className="text-sm font-medium text-fg wrap-anywhere">
+          {c.name ? visibleUnsafe(c.name) : t('shell.gate.unnamed')}
+        </span>
+        <span
+          className={`text-xs tabular-nums ${waits ? 'text-warning' : 'text-fg-muted'}`}
+        >
+          {stateText(c, t)}
+        </span>
       </span>
+      {place && (
+        <span className="text-xs text-fg-muted wrap-anywhere">{place}</span>
+      )}
       {c.label && (
-        <span className="break-words text-xs text-fg-muted">
+        <span className="text-xs text-fg-muted wrap-anywhere">
           {visibleUnsafe(c.label)}
         </span>
       )}
-      <span
-        className={`text-xs tabular-nums ${isWaiting(c) ? 'text-warning' : 'text-fg-muted'}`}
-      >
-        {stateText(c, t)}
-      </span>
     </li>
   )
 }
@@ -308,20 +397,3 @@ const missingText = (gate: GateStatus, t: T) =>
         `${t(`shell.gate.missing.${what}`)} (${t(`shell.gate.why.${why}`)})`,
     )
     .join(', ')
-
-// CPU and memory are what the gate goes by; the busiest disk stands for all
-function numbersText(gate: GateStatus, t: T): string {
-  const busy = gate.disks.flatMap((d) => d.busy ?? [])
-  const parts: [MessageKey, number | null | undefined][] = [
-    ['shell.gate.cpu', gate.cpu],
-    ['shell.gate.memory', gate.memory],
-    ['shell.gate.disk', busy.length ? Math.max(...busy) : null],
-    ['shell.gate.stalledMemory', gate.stalled?.memory],
-    ['shell.gate.stalledIo', gate.stalled?.io],
-  ]
-  return parts
-    .flatMap(([key, n]) =>
-      n == null ? [] : t(key, { percent: hostPercent(n) }),
-    )
-    .join(' · ')
-}

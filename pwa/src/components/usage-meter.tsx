@@ -40,7 +40,7 @@ export function UsageMeter({
       aria-valuemax={100}
       aria-valuetext={valueText}
       data-level={shown}
-      className={`block h-1 overflow-hidden rounded-full bg-surface-raised ${className ?? ''}`}
+      className={`block h-1 overflow-hidden rounded-full bg-border ${className ?? ''}`}
     >
       <span
         className={`block h-full rounded-full ${FILL[shown]}`}
