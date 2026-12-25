@@ -6,7 +6,7 @@ head:
     content: "Privacy Policy | Termote"
 ---
 
-**Effective date:** 2026-12-23
+**Effective date:** 2026-12-25
 
 Termote is self-hosted: the server, the PWA and the desktop app run on your own machines, and the maintainer
 receives nothing from your Termote. There is no account with the maintainer, no telemetry and no crash reporting.
@@ -59,6 +59,9 @@ The server and the command connect out only for the following:
   are, and `termote gate caches clean` has them clean the ones you agree to. Termote sends nothing. It turns off
   Homebrew's analytics and automatic update for these runs, but Homebrew may still download its list of packages from
   its own servers when it has none.
+- **Your router:** with `--lan`, the server sends your router an empty UDP packet now and then, to tell which local
+  network the machine is on. It keeps the router's addresses (IP and MAC) of the networks you trust on your machine, and
+  sends nothing past the router.
 - **Tailscale and Cloudflare:** only when you start Termote with `--tailscale` or `--cloudflare`. With Cloudflare,
   `termote start`, `status`, `url` and `panel` request your tunnel's hostname from outside, without a password or
   cookie, to see whether Cloudflare Access stands in front of it.

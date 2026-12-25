@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-25
 ---
 
 # Network access
@@ -28,6 +28,8 @@ refused. Starting and saving options is in [server-lifecycle](server-lifecycle.m
 | Host check on every request                | Nobody (server)    | `server/guard.go#hostGuard`                                                                                                  |
 | Local-user check on every local connection | Nobody (server)    | `server/peer_user_listener.go`                                                                                               |
 | Tailscale mapping at server start and stop | Nobody (server)    | `server/tailscale.go#applyTailscale`, `#releaseTailscale`                                                                    |
+| `termote network`                          | The machine's user | Trusted networks and blocking (`server/cli_network.go#cli.cmdNetwork`)                                                       |
+| Network check on every LAN connection      | Nobody (server)    | `server/lan_network_gate.go`                                                                                                 |
 | `termote status`, `panel`                  | The machine's user | Show the addresses and the Cloudflare Access check (`server/cli_start.go#cli.cmdStatus`, `server/cli_panel.go#cli.cmdPanel`) |
 
 All of these options are saved and kept until changed, like every start option
@@ -52,6 +54,39 @@ per IPv4 address and warns that every device on the network can reach the sign-i
 warns that the port is free after logout for another user to take
 (`server/cli_service_systemd.go#cli.lanLingerWarning`). Connections from other machines are not
 checked for their OS user (`server/peer_user_listener.go`).
+
+### Trusted networks and blocking
+
+Native with `--lan` only. The server reads the machine's IPv4 networks every 15 seconds and after a sleep
+(`server/lan_network_monitor.go#lanMonitor.run`) and tells each by its router's address and MAC and its
+subnet (`server/lan_network.go#lanNetwork`). The state is one of (`server/lan_network.go#concludeLAN`):
+
+| State          | When                                                                    |
+| -------------- | ----------------------------------------------------------------------- |
+| `trusted`      | Every network identified is trusted                                     |
+| `unknown`      | One identified network is not trusted                                   |
+| `unidentified` | On some network, but no router's MAC could be confirmed                 |
+| `offline`      | On no network                                                           |
+| `unsupported`  | The system does not show the networks (WSL 2's NAT networking, for one) |
+
+- `--lan` typed in a terminal trusts the networks the machine is on then, and says so. Passed by a program
+  it trusts nothing unless `--trust-network` is given, which needs LAN access on
+  (`server/cli_start.go#cli.stopAndSave`, `server/cli_network.go#cli.trustNetworkNow`). A network that
+  cannot be identified only gives a warning.
+- `termote network` shows the state, `trust` trusts the current networks, `forget <id>` stops trusting one,
+  `block on|off` turns blocking on or off (`server/cli_network.go#cli.cmdNetwork`). They go to the running
+  server over its local socket, so they work over SSH. `termote status` adds a line on an `unknown` or
+  `unidentified` network.
+- Blocking is off by default. When on, another machine is served only from the subnet of a trusted network
+  this one is on now (`server/lan_network_gate.go#lanMonitor.lanVerdict`), and not when another card is on
+  a network not identified with an overlapping subnet; a VPN's, another VLAN's, a Docker
+  container's and a direct Tailscale address are refused. The refused machine is told nothing; the server log
+  says `lan-network-refused`. Open connections close at once on an `unknown` network, and after five reads
+  in a row (about a minute) on an `unidentified` or `offline` one (`server/lan_network_gate.go#lanMonitor.sweep`).
+- With `--no-auth`, only the machine itself may trust a network or change blocking
+  (`server/lan_network_routes.go#lanNetworkAPI.here`).
+- `update` refuses a release that does not know blocking while it is on with LAN access
+  (`server/cli_network.go#cli.lanGuardDowngrade`).
 
 ### --no-auth together with remote access
 
@@ -193,12 +228,20 @@ Described in [server-lifecycle](server-lifecycle.md#--webfalse), which owns it.
 ## Data touched
 
 The saved config (`LAN`, `Tailscale`, `Cloudflare`, `ProxyClientHeader`, `AllowHosts`,
-`AllowLocalUsers`; `server/cli_start.go#cli.stopAndSave`), and Tailscale's own serve configuration.
+`AllowLocalUsers`; `server/cli_start.go#cli.stopAndSave`), Tailscale's own serve configuration, and
+`lan-networks.json` beside the config: whether blocking is on, and at most 64 trusted networks with their
+router's address and MAC (`server/lan_network_store.go#lanFile`). No API answer or log holds a MAC.
 
 ## Known limits
 
 - Termote does not run or configure a Cloudflare Tunnel, Cloudflare Access or a reverse proxy.
 - No wildcard host.
+- A router that never answers (most VPNs have none) leaves its network `unidentified`: it cannot be
+  trusted. On macOS that includes a router that works but ignores packets to a closed UDP port, since
+  only that answer confirms its MAC there (`server/lan_network_darwin.go`).
+- WSL 2 with mirrored networking has not been verified for trusted networks and blocking.
+- Only IPv4 networks are told apart. `--lan` also accepts IPv6 connections: with blocking on, every one
+  from another machine is refused, at home too; with it off, a network with IPv6 only gives no warning.
 
 ## Open questions
 

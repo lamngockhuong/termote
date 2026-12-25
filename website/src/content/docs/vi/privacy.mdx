@@ -6,7 +6,7 @@ head:
     content: "Chính sách quyền riêng tư | Termote"
 ---
 
-**Ngày hiệu lực:** 2026-12-23
+**Ngày hiệu lực:** 2026-12-25
 
 Termote là phần mềm tự host: server, PWA và ứng dụng desktop đều chạy trên máy của bạn, và người duy trì không nhận
 được gì từ Termote của bạn. Không có tài khoản nào với người duy trì, không có telemetry, không gửi báo cáo lỗi.
@@ -59,6 +59,9 @@ Server và lệnh `termote` chỉ kết nối ra ngoài trong những trường 
   nằm ở đâu, còn `termote gate caches clean` để chính các công cụ đó dọn những mục bạn đồng ý. Termote không gửi gì
   đi. Trong những lần chạy này, Termote tắt phần thống kê và tự cập nhật của Homebrew, nhưng Homebrew vẫn có thể tải
   danh sách gói từ server của họ khi máy chưa có danh sách đó.
+- **Router của bạn:** khi bật `--lan`, thỉnh thoảng server gửi cho router một gói UDP rỗng để biết máy đang ở mạng nội
+  bộ nào. Địa chỉ router (IP và MAC) của những mạng bạn tin cậy chỉ được lưu trên máy bạn, và server không gửi gì ra
+  ngoài router.
 - **Tailscale và Cloudflare:** chỉ khi bạn chạy Termote với `--tailscale` hoặc `--cloudflare`. Với Cloudflare,
   `termote start`, `status`, `url` và `panel` gửi một request từ bên ngoài tới hostname của tunnel, không kèm mật
   khẩu hay cookie, để xem Cloudflare Access có đứng trước Termote hay không.

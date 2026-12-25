@@ -31,6 +31,11 @@ what Termote can reach, run it as another user with less access.
   the other end runs as the server's OS user, root/SYSTEM, or a user named with
   `--allow-local-user` (a reverse proxy). A connection whose owner cannot be found, or that is no longer
   established, is refused too. On by default; refusals leave `local-user-refused` audit lines (at most one per user every 10 s).
+- With `--lan`, the native server knows which networks you trust, by the router's address and MAC and the
+  subnet, and `termote status` says when the machine is on another one. With `termote network block on` (off
+  by default) it serves other machines only from the subnet of a trusted network it is on now: every other
+  connection is closed before its first byte is read, and open terminals close when the machine moves to a
+  network that is not trusted.
 - The CLI reaches the native server over a socket only its own OS user can open (a `0600` Unix socket in
   a `0700` dir, or a named pipe whose ACL names that user and SYSTEM), after checking the server end
   runs as that user or root/SYSTEM (on Windows, that the pipe is owned by that user or SYSTEM). It sends no password there; `termote status` says `Via: socket`.
@@ -91,6 +96,19 @@ what Termote can reach, run it as another user with less access.
   has an address of its own on the bridged network (an LXC container with `lxc-user-nic`, for one) is
   treated as another machine on the LAN and meets only the password. Rootless podman connects from the
   host's namespace and is checked.
+- **A network that pretends to be a trusted one.** Blocking tells a network by its router's MAC, which can be
+  copied by someone who knows it. The password stays the protection that counts; with `--no-auth` nothing
+  is left behind it. Two networks whose routers share a virtual MAC (VRRP, HSRP), an address and a subnet
+  look like one.
+- **The first minute on another network.** When the network changes without a sign of it (no new address
+  or route, no sleep), up to 60 seconds may pass before Termote notices. On a network
+  it cannot identify, blocking refuses new connections at once, but one already open stays for about a minute
+  more.
+- **What blocking does not see.** A proxy or port forward on this machine (`tailscale serve`, `cloudflared`,
+  Windows' `netsh interface portproxy` to `127.0.0.1`) connects from this machine, so whoever reaches it
+  gets in as before. With blocking off, a VPN or a card whose router does not answer is reported as not
+  identified only when no other network is identified. Under WSL 2's NAT networking and in a container
+  there is no blocking. An older Termote installed by hand ignores it (`termote update` refuses to go there).
 - **Machines added to this Termote.** Whoever controls this Termote controls every machine added with
   `termote machine add`, with the role they have here. The key installed on each machine runs only
   `termote bridge` (forced command, `restrict`) and signs in there as another Termote, never as its CLI:
@@ -178,6 +196,9 @@ what Termote can reach, run it as another user with less access.
 - A reverse proxy running as another OS user needs `termote start --allow-local-user <name>`; until then
   its connections are refused and the log says so.
 - Look at Settings > Devices & sign-in (or `termote signins`) from time to time.
+- If you take the machine to networks you do not know, run `termote network block on`. Phones on another VLAN,
+  Docker containers and a direct Tailscale address are refused then, at home too (`tailscale serve` still
+  works), and so is every IPv6 connection from another machine.
 - Use HTTPS: `termote start --tailscale <host>`, or a proxy with a certificate.
 - Give Termote a host name no other service uses.
 - Pair a device view-only unless it must type.
