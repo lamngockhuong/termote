@@ -5,6 +5,8 @@
 export default {
   // A code this version does not know. The server's own unknown (Herdr did
   // not answer in time) is told by the worktree dialog, which owns it.
+  'errors.held_same_dialog':
+    'The answer was sent. An identical dialog is showing: it may be a second message, or the first one has not closed yet. Check it before you answer again.',
   'errors.unknown': 'The server could not finish this. Try again',
   'errors.agent_blocked': 'The agent waits for an answer to a dialog',
   'errors.agent_no_turn':
@@ -14,7 +16,7 @@ export default {
   'errors.agent_unavailable': "The agent's service did not answer. Try again",
   'errors.ambiguous': 'More than one worktree uses this branch',
   'errors.answer_always_refused':
-    'Only you choose an answer that always allows something, in the dialog itself',
+    'Only you choose an answer that always allows something or delivers a held message, in the dialog itself',
   'errors.answer_not_allowed':
     'This answer is never sent from a notification: answer in the pane',
   'errors.answer_not_confirmed':

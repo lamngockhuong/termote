@@ -1,0 +1,23 @@
+∷ Held peer message — from uds:/run/user/4242/cc-socks/1234567.sock [verified pid 1234567] (peer claims name:
+  Demo: hai agent trao đổi thử); preview: «PONG 42 từ agent mẫu: đây là tin trả lời của phép thử nhắn tin, bạn hãy
+  làm bước 4.» — not delivered to Claude (1 held). The sending session's permission mode class doesn't match this
+  session's. Review it below, or set "crossSessionInbound" to "accept".
+
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Held message from another session
+
+ Another Claude session sent a message: from uds:/run/user/4242/cc-socks/1234567.sock [verified pid 1234567] (peer
+ claims name: Demo: hai agent trao đổi thử)
+
+ The sending session's permission mode class doesn't match this session's, so it wasn't delivered automatically.
+
+ Message body (this is what will be delivered):
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ │ PONG 42 từ agent mẫu: đây là tin trả lời của phép thử nhắn tin, bạn hãy
+ │ …[1 line, 82 chars total — full body will be delivered on approve]
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Deliver by default: /config → Messaging → Messages from your other sessions
+ ❯ Deny — drop it and tell the sender it was declined
+   Deliver this message to Claude
+
+ ctrl+x a to always deliver › · esc to cancel

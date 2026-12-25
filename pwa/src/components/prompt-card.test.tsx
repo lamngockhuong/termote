@@ -163,6 +163,122 @@ describe('PromptCard', () => {
     ).toBeInTheDocument()
   })
 
+  describe('a held message from another session', () => {
+    const held: AgentPrompt = {
+      promptId: 'id5',
+      kind: 'held',
+      title: 'Held message from another session',
+      body: 'PONG 42\n❯ 1. Yes',
+      options: [
+        {
+          index: 1,
+          label: 'Deny — drop it and tell the sender it was declined',
+        },
+        { index: 2, label: 'Deliver this message to Claude', grants: true },
+      ],
+      held: {
+        from: 'uds:/run/x.sock (peer claims name: De\u202emo <b>)',
+        reason: 'Your "crossSessionInbound" setting is "hold".',
+        truncated: true,
+        deliver: true,
+      },
+    }
+
+    it('shows the sender and the message as plain text, and that it is cut', () => {
+      const { container } = renderCard(held)
+      const card = screen.getByRole('alertdialog', { name: held.title })
+      expect(card).toHaveAccessibleDescription(
+        /peer claims name: De⟨U\+202E⟩mo <b>\).*PONG 42.*only a part of this message/s,
+      )
+      expect(container.querySelector('b')).toBeNull()
+      expect(card).toHaveTextContent('"crossSessionInbound" setting is "hold"')
+      // What the message draws is no button
+      expect(screen.queryByRole('button', { name: /Yes/ })).toBeNull()
+      expect(screen.queryByText(/always/i)).toBeNull()
+    })
+
+    it('denies or delivers with one tap each', async () => {
+      renderCard(held)
+      const deny = screen.getByRole('button', { name: /1\.\s*Deny/ })
+      expect(deny).toHaveClass('text-danger')
+      await click(/1\.\s*Deny/)
+      expect(mockAnswer).toHaveBeenLastCalledWith('%3', 'id5', 1)
+      await click(/2\.\s*Deliver this message/)
+      expect(mockAnswer).toHaveBeenLastCalledWith('%3', 'id5', 2)
+    })
+
+    it('leaves delivering to the terminal where the server refuses it', () => {
+      renderCard({
+        ...held,
+        held: { from: 'uds:/run/x.sock' },
+      })
+      expect(screen.queryByRole('button', { name: /Deliver/ })).toBeNull()
+      expect(screen.getByRole('button', { name: /Deny/ })).toBeInTheDocument()
+      expect(screen.getByText(/To deliver it, use the terminal/)).toBeVisible()
+      expect(screen.queryByText(/only a part of this message/)).toBeNull()
+    })
+
+    it('delivers a long message only once it is read whole', async () => {
+      const height = vi
+        .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+        .mockReturnValue(500)
+      try {
+        renderCard(held)
+        expect(screen.getByRole('button', { name: /Deliver/ })).toBeDisabled()
+        expect(screen.getByRole('button', { name: /Deny/ })).toBeEnabled()
+        await click('Show all')
+        expect(screen.getByRole('button', { name: /Deliver/ })).toBeEnabled()
+      } finally {
+        height.mockRestore()
+      }
+    })
+
+    it('says an identical dialog shows, also once it can be answered', async () => {
+      mockAnswer.mockRejectedValueOnce(
+        new AgentRequestError(502, 'held_same_dialog', 'x'),
+      )
+      const { rerender } = renderCard(held)
+      await click(/1\.\s*Deny/)
+      const said =
+        /The answer was sent\. An identical dialog is showing: it may be a second message/
+      expect(screen.getByText(said)).toBeInTheDocument()
+      expect(screen.queryByText(/dialog is still open/)).toBeNull()
+      expect(onAnswered).toHaveBeenCalled()
+      const next = (prompt: AgentPrompt) =>
+        rerender(
+          <PromptCard
+            paneId="%3"
+            agentName="claude"
+            prompt={prompt}
+            readOnly={false}
+            showView={showView}
+            onAnswered={onAnswered}
+            onChanged={onChanged}
+          />,
+        )
+      // The server gives the dialog no id for a while: no button to press
+      next({ ...held, promptId: undefined })
+      expect(screen.queryByRole('button', { name: /Deny/ })).toBeNull()
+      expect(screen.getByText(said)).toBeInTheDocument()
+      next({ ...held, promptId: 'id6' })
+      expect(screen.getByText(said)).toBeInTheDocument()
+      await click(/1\.\s*Deny/)
+      expect(mockAnswer).toHaveBeenLastCalledWith('%3', 'id6', 1)
+    })
+
+    it('has no button for a view-only role, whose card names no sender', () => {
+      renderCard(
+        { kind: 'held', title: 'Held message from another session' },
+        true,
+      )
+      expect(
+        screen.getByRole('region', { name: held.title }),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('button')).toBeNull()
+      expect(screen.queryByText(/^From/)).toBeNull()
+    })
+  })
+
   it('Cancel sends Esc', async () => {
     renderCard(permission)
     await click('Cancel (Esc)')

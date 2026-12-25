@@ -82,6 +82,7 @@ describe('AgentCard', () => {
       { kind: 'trust', text: '/home/user/demo' },
       'Asks to trust the folder: /home/user/demo',
     ],
+    [{ kind: 'held' }, 'Holds a message from another session'],
     [{ kind: 'other', text: 'Select model' }, 'Waiting: Select model'],
     // A kind of a newer server
     [{ kind: 'later' as 'other', text: 'x' }, 'Waiting: x'],

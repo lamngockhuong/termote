@@ -9,7 +9,8 @@ import (
 	"time"
 )
 
-// Whether a Claude Code at rest shows a menu its status does not report is
+// Whether a Claude Code at rest shows a menu, or a held message ("menu" below
+// is either, AgentPrompt.screenOnly), its status does not report is
 // read off its screen (agentAPI.menuBlocked) before every snapshot observed:
 // each open PWA's, the push watcher's, the held waits'. They share one check
 // of a pane for menuCheckKeep. What is kept only sets the status a snapshot
@@ -186,7 +187,7 @@ func (c *menuChecks) read(paneID, screen string) bool {
 		return last.menu
 	}
 	p := readAgentScreen("claude", screen).prompt
-	menu := p != nil && p.menu
+	menu := p.screenOnly()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.screens[paneID] = menuScreen{sum: sum, menu: menu}
@@ -262,7 +263,7 @@ func restingClaudes(snap Snapshot) []restingClaude {
 // menuBlocked is snap with every Claude Code agent whose status says its
 // turn is over (idle, done) but whose screen shows a select menu
 // (AgentPrompt.menu: an onboarding nudge over its input box, which leaves
-// its status idle) marked blocked, so the sidebar, the activity ring, the
+// its status idle) or a message it holds (heldMessage) marked blocked, so the sidebar, the activity ring, the
 // push alerts and job waits see it waiting on the user. Only those agents'
 // screens are read, a few at once, and a check is kept for menuCheckKeep;
 // a pane not at rest in snap loses its own. gen numbers the read of snap: an

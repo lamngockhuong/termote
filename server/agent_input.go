@@ -154,7 +154,7 @@ type agentFailure struct {
 	// screen shows it, cut to draftPreviewMax runes
 	draft string
 	// keySent: the key that answers the dialog was sent, but the dialog
-	// did not close in time (answer_not_confirmed): the answer may still
+	// did not close in time (answer_not_confirmed, held_same_dialog): the answer may still
 	// take effect.
 	keySent bool
 }
@@ -1341,12 +1341,12 @@ func (a *agentAPI) handlePrompt(w http.ResponseWriter, r *http.Request) {
 	}
 	sc := withWriting(r, readAgentScreen(s.Agent, screen), s.Agent == "claude" && s.Status == "working")
 	// A snapshot read after this one goes by this screen, not by an older check.
-	a.menus.correct(paneID, sc.prompt != nil && sc.prompt.menu)
+	a.menus.correct(paneID, sc.prompt.screenOnly())
 	// A question held for Claude Code's hook: its card comes from the
 	// request's JSON, unless the screen shows another dialog (a tool's
-	// permission, the folder's trust) the card would hide. A question just
+	// permission, the folder's trust, a held message) the card would hide. A question just
 	// answered through the hook is no card while Claude Code still draws it.
-	if sc.prompt == nil || sc.prompt.Kind != "permission" && sc.prompt.Kind != "trust" {
+	if !hidesHook(sc.prompt) {
 		if p := a.claudeHookPrompt(paneID, s, isViewOnly(r)); p != nil {
 			jsonOK(w, promptResponse{Prompt: p, Activity: sc.activity, Suggestion: sc.suggestion, SuggestionCut: sc.suggestionCut, Queued: sc.queued})
 			return
@@ -1359,7 +1359,7 @@ func (a *agentAPI) handlePrompt(w http.ResponseWriter, r *http.Request) {
 		jsonOK(w, promptResponse{Prompt: viewPrompt(sc), Activity: sc.activity, Suggestion: sc.suggestion, SuggestionCut: sc.suggestionCut, Queued: sc.queued})
 		return
 	}
-	jsonOK(w, promptResponse{Prompt: a.promptOf(paneID, s, sc), Activity: sc.activity, Suggestion: sc.suggestion, SuggestionCut: sc.suggestionCut, Queued: sc.queued})
+	jsonOK(w, promptResponse{Prompt: heldFor(r, a.promptOf(paneID, s, sc)), Activity: sc.activity, Suggestion: sc.suggestion, SuggestionCut: sc.suggestionCut, Queued: sc.queued})
 }
 
 // startingPrompt answers the prompt route for an agent still starting: only
@@ -1428,6 +1428,12 @@ func shellEscape(parts []string) bool {
 	return false
 }
 
+// hidesHook: the screen's dialog goes before a question held for Claude
+// Code's hook, which cannot be that dialog.
+func hidesHook(p *AgentPrompt) bool {
+	return p != nil && (p.Kind == "permission" || p.Kind == "trust" || p.heldMessage)
+}
+
 // viewPrompt is the card a view-only client gets for a screen's dialog.
 func viewPrompt(sc agentScreen) *AgentPrompt {
 	if sc.prompt == nil {
@@ -1448,6 +1454,7 @@ func viewPrompt(sc agentScreen) *AgentPrompt {
 func viewCard(p AgentPrompt) *AgentPrompt {
 	p.PromptID = ""
 	p.Body = ""
+	p.Held = nil
 	p.Options = nil
 	p.FreeText = nil
 	if p.textTitle {
@@ -1540,13 +1547,13 @@ func (a *agentAPI) handleAnswer(w http.ResponseWriter, r *http.Request) {
 	var d delegation
 	if body.Delegated {
 		if d, err = a.delegatedAnswer(ctx, wr, paneID, body.PromptID); err != nil {
-			a.writeFailure(w, err)
+			a.writeFailure(w, heldFailure(r, err))
 			return
 		}
 		choice = json.RawMessage(strconv.Itoa(d.yes))
 	}
 	var rec *promptRecord
-	err = a.answer(ctx, wr, paneID, body.PromptID, choice, cli, notification, &rec)
+	err = a.answer(ctx, wr, paneID, body.PromptID, choice, answerer{cli: cli, notification: notification, deliver: mayDeliver(r)}, &rec)
 	// Refused or not: a key may have changed the screen, and a refusal says
 	// the dialog kept is not the one there.
 	a.screenAnswered(paneID)
@@ -1561,8 +1568,9 @@ func (a *agentAPI) handleAnswer(w http.ResponseWriter, r *http.Request) {
 		if body.Delegated {
 			a.recordDelegation(paneID, d, confirmed, via, peer)
 		}
-		// Every answer to a trust dialog is logged, whoever sent it.
-		if rec != nil && ((cli && rec.prompt.Kind == "permission") || rec.prompt.Kind == "trust") {
+		// Every answer to a trust dialog or a held message is logged,
+		// whoever sent it.
+		if rec != nil && ((cli && rec.prompt.Kind == "permission") || rec.prompt.Kind == "trust" || rec.prompt.Kind == "held") {
 			auditf("dialog_answer", "pane", paneID, "agent", rec.session.Agent, "dialog", rec.prompt.Title,
 				"option", optionLabel(rec.prompt, choice), "delegated", body.Delegated, "grant", d.grantID,
 				"confirmed", confirmed, "by", via, "peer_pid", peer)
@@ -1575,7 +1583,7 @@ func (a *agentAPI) handleAnswer(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err != nil {
-		a.writeFailure(w, err)
+		a.writeFailure(w, heldFailure(r, err))
 		return
 	}
 	// The screen moved on from the dialog answered: whatever shows blocked
@@ -1655,10 +1663,11 @@ func grantsChoice(p AgentPrompt, choice json.RawMessage) bool {
 // answerable: the footer is the last row, so no composer is under it. A
 // Claude Code menu (AgentPrompt.menu) leaves its status idle or done, so its
 // shape decides too: a rule at column 0 over it, which nothing the model
-// prints draws, and its own rows down to the box or the last row. Every
+// prints draws, and its own rows down to the box or the last row. A held
+// message leaves its status so too, and has no composer under it. Every
 // other dialog also needs the status (dialogStatus).
 func statusAllows(s AgentSession, p *AgentPrompt) bool {
-	return p.Kind == "trust" || dialogStatus(s) || (p.menu && claudeAtRest(s))
+	return p.Kind == "trust" || p.Kind == "held" || dialogStatus(s) || (p.menu && claudeAtRest(s))
 }
 
 // claudeAtRest: Claude Code's status says its turn is over (idle or done).
@@ -1806,12 +1815,16 @@ func optionLabel(p AgentPrompt, choice json.RawMessage) string {
 	return string(choice)
 }
 
+// answerer is what is known of who sent an answer. cli: the CLI or another
+// Termote (cliMayChoose). notification: it was picked in a system
+// notification (notificationMayChoose); kept apart from cli, whose audit line
+// names the dialog and the option. deliver: it may deliver a held message
+// (mayDeliver).
+type answerer struct{ cli, notification, deliver bool }
+
 // answer answers the dialog promptID names with choice; out, when not nil,
-// gets the dialog's record once it is taken. cli: the answer comes from the
-// CLI or another Termote (cliMayChoose). notification: it was picked in a
-// system notification (notificationMayChoose); kept apart from cli, whose
-// audit line names the dialog and the option.
-func (a *agentAPI) answer(ctx context.Context, wr agentWriter, paneID, promptID string, choice json.RawMessage, cli, notification bool, out **promptRecord) error {
+// gets the dialog's record once it is taken.
+func (a *agentAPI) answer(ctx context.Context, wr agentWriter, paneID, promptID string, choice json.RawMessage, by answerer, out **promptRecord) error {
 	var key, text, decision string
 	var answer map[string]any
 	var held claudeHookChoice
@@ -1820,7 +1833,7 @@ func (a *agentAPI) answer(ctx context.Context, wr agentWriter, paneID, promptID 
 	rec, err := a.input.consumePrompt(paneID, promptID, func(r *promptRecord) error {
 		// Checked first, for a question held for Claude Code's hook too, so
 		// a refused answer leaves the id to answer with.
-		if notification {
+		if by.notification {
 			if err := notificationMayChoose(r.prompt, choice); err != nil {
 				return err
 			}
@@ -1832,15 +1845,19 @@ func (a *agentAPI) answer(ctx context.Context, wr agentWriter, paneID, promptID 
 		}
 		// The CLI (and another Termote over the bridge) never picks an
 		// option that stops a permission dialog from asking again.
-		if cli && r.prompt.Kind == "permission" && !cliMayChoose(r.prompt, choice) {
+		if by.cli && r.prompt.Kind == "permission" && !cliMayChoose(r.prompt, choice) {
 			return errAnswerAlwaysRefused
 		}
 		// Nor one that stops a menu from asking again ("Don't show again").
-		if cli && menuStopsChoice(r.prompt, choice) {
+		if by.cli && menuStopsChoice(r.prompt, choice) {
 			return errAnswerAlwaysRefused
 		}
+		// Only the user's browser delivers a held message.
+		if !by.deliver && deliversChoice(r.prompt, choice) {
+			return errAnswerDeliverRefused
+		}
 		// Nor one that trusts a folder or its hooks.
-		if cli && grantsChoice(r.prompt, choice) {
+		if by.cli && grantsChoice(r.prompt, choice) {
 			return errAnswerTrustRefused
 		}
 		if r.session.Agent == "opencode" {
@@ -1952,6 +1969,9 @@ func (a *agentAPI) answer(ctx context.Context, wr agentWriter, paneID, promptID 
 	closed := pollScreen(ctx, wr, s.Agent, s.Target, func(sc agentScreen) bool { return sc.sig != closeFrom })
 	if !closed {
 		f := fail(http.StatusBadGateway, "answer_not_confirmed", "the key was sent but the dialog is still open")
+		if rec.prompt.Kind == "held" {
+			f = errHeldSameDialog()
+		}
 		f.keySent = true
 		return f
 	}

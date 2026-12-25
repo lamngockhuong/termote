@@ -29,6 +29,7 @@ export function promptSig(p: AgentPrompt): string {
     p.kind,
     p.title,
     p.body ?? '',
+    p.held?.from ?? '',
     p.hook ?? false,
     p.question ?? false,
     p.action ?? '',

@@ -56,6 +56,12 @@ const OPENCODE_OPTION: Record<number, MessageKey> = {
   3: 'chat.prompt.opencode.reject',
 }
 
+// A held message's options, by number
+const HELD_OPTION: Record<number, MessageKey> = {
+  1: 'chat.prompt.held.deny',
+  2: 'chat.prompt.held.deliver',
+}
+
 interface Props {
   paneId: string
   // The pane's agent, named while the card waits for it
@@ -133,6 +139,8 @@ export function PromptCard({
   const bodyId = useId()
   const textId = useId()
   const lockedId = useId()
+  const fromId = useId()
+  const cutId = useId()
   const answerable =
     !readOnly && prompt.kind !== 'unsupported' && !!prompt.promptId
   const multi = prompt.kind === 'multiselect'
@@ -144,8 +152,11 @@ export function PromptCard({
     (!!prompt.hook || (!!prompt.question && prompt.fields.length > 1))
   // The body was read whole: it fits, was opened or scrolled to its end
   const [bodySeen, setBodySeen] = useState(true)
-  // A command is not approved unread: until then only refusing is offered
-  const locked = prompt.kind === 'permission' && !!prompt.body && !bodySeen
+  const held = prompt.kind === 'held' ? prompt.held : undefined
+  // A command is not approved unread, nor a message delivered: until then
+  // only refusing is offered
+  const locked =
+    (prompt.kind === 'permission' || !!held) && !!prompt.body && !bodySeen
 
   // The button pressed is disabled while the answer is sent, which drops
   // its focus: give it back, so ticking several options of a multiSelect
@@ -238,7 +249,10 @@ export function PromptCard({
             err instanceof AgentRequestError &&
               err.code === 'answer_not_confirmed'
               ? 'chat.prompt.answerNotConfirmed'
-              : 'chat.prompt.unconfirmed',
+              : err instanceof AgentRequestError &&
+                  err.code === 'held_same_dialog'
+                ? 'chat.prompt.held.sameDialog'
+                : 'chat.prompt.unconfirmed',
           ),
         )
         onAnswered()
@@ -253,13 +267,23 @@ export function PromptCard({
   // An OpenCode permission is worded in the app's language
   const opencode = agentName === 'opencode' && prompt.kind === 'permission'
   const labelOf = (o: NonNullable<AgentPrompt['options']>[number]) => {
-    const key = opencode ? OPENCODE_OPTION[o.index] : undefined
+    const key = opencode
+      ? OPENCODE_OPTION[o.index]
+      : prompt.kind === 'held'
+        ? HELD_OPTION[o.index]
+        : undefined
     return key ? t(key) : o.label
   }
   const title =
     opencode && prompt.action
       ? t('chat.prompt.opencode.allow', { action: prompt.action })
-      : prompt.title
+      : prompt.kind === 'held'
+        ? t('chat.prompt.held.title')
+        : prompt.title
+  // A held message is delivered only where the server takes it from
+  const options = prompt.options?.filter(
+    (o) => prompt.kind !== 'held' || !o.grants || held?.deliver,
+  )
   const free = prompt.freeText
   const confirmingOption = prompt.options?.find(
     (o) => o.grants && o.index === confirming,
@@ -276,7 +300,12 @@ export function PromptCard({
         disabled={busy || (locked && !refusing)}
         // A screen reader hears why it cannot be pressed yet
         aria-describedby={locked && !refusing ? lockedId : undefined}
-        onClick={() => (o.grants ? setConfirming(o.index) : answer(o.index))}
+        // A trusting option is asked again; a held message was just read
+        onClick={() =>
+          o.grants && prompt.kind !== 'held'
+            ? setConfirming(o.index)
+            : answer(o.index)
+        }
         // On a multiSelect tab a digit toggles the option
         aria-pressed={ticks ? !!o.checked : undefined}
         className={`${CHOICE_ROW} ${choiceState(ticks && !!o.checked)} disabled:opacity-50 ${refusing ? 'text-danger' : 'text-fg'}`}
@@ -377,7 +406,10 @@ export function PromptCard({
   )
   const label = {
     'aria-labelledby': titleId,
-    'aria-describedby': prompt.body ? bodyId : undefined,
+    'aria-describedby':
+      [held && fromId, prompt.body && bodyId, held?.truncated && cutId]
+        .filter(Boolean)
+        .join(' ') || undefined,
     // A card in the composer's place, framed as the composer is; in the
     // overview's queue, whose own card frames it, a part of that card. At
     // most most of the screen: the rest scrolls, the actions stay.
@@ -450,6 +482,28 @@ export function PromptCard({
           >
             {visibleUnsafe(title) || asking}
           </p>
+          {held && (
+            // The sender's words, each under its own label: plain text
+            <>
+              <p className="text-[12px] text-fg-muted">
+                {t('chat.prompt.held.from')}
+              </p>
+              <p
+                id={fromId}
+                className="max-h-24 overflow-y-auto whitespace-pre-wrap break-words font-mono text-[12px] text-fg"
+              >
+                {visibleUnsafe(held.from, true)}
+              </p>
+              {held.reason && (
+                <p className="text-[12px] text-fg-muted">
+                  {visibleUnsafe(held.reason)}
+                </p>
+              )}
+              <p className="text-[12px] text-fg-muted">
+                {t('chat.prompt.held.message')}
+              </p>
+            </>
+          )}
           {prompt.body && (
             // A new body is read from its start, shut again
             <PromptBody
@@ -458,6 +512,16 @@ export function PromptCard({
               body={prompt.body}
               onSeen={setBodySeen}
             />
+          )}
+          {held?.truncated && (
+            <p id={cutId} className="text-[12px] text-warning">
+              {t('chat.prompt.held.truncated')}
+            </p>
+          )}
+          {answerable && held && !held.deliver && (
+            <p className="text-[12px] text-fg-muted">
+              {t('chat.prompt.held.terminalOnly')}
+            </p>
           )}
           {prompt.autoBlock && (
             <p className="text-[12px] text-warning">
@@ -536,12 +600,11 @@ export function PromptCard({
             <div className="flex flex-col gap-1.5">
               {/* "Type something" sits where the terminal draws it, above
               "Chat about this" */}
-              {prompt.options
+              {options
                 ?.filter((o) => !free || o.index < free.index)
                 .map(option)}
               {free && other(free)}
-              {free &&
-                prompt.options?.filter((o) => o.index > free.index).map(option)}
+              {free && options?.filter((o) => o.index > free.index).map(option)}
             </div>
           )}
         </div>

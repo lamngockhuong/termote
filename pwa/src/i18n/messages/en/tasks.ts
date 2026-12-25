@@ -169,6 +169,7 @@ export default {
   'tasks.card.waiting.permission': 'Needs approval',
   'tasks.card.waiting.question': 'Asks',
   'tasks.card.waiting.trust': 'Asks to trust the folder',
+  'tasks.card.waiting.held': 'Holds a message from another session',
   'tasks.card.waiting.other': 'Waiting',
   // The card's figures, each under its name
   'tasks.card.metric.branch': 'Branch',

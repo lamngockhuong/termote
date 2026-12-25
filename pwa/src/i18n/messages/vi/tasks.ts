@@ -140,6 +140,7 @@ export default {
   'tasks.card.waiting.permission': 'Chờ duyệt',
   'tasks.card.waiting.question': 'Đang hỏi',
   'tasks.card.waiting.trust': 'Chờ bạn tin cậy thư mục',
+  'tasks.card.waiting.held': 'Giữ lại một tin từ phiên khác',
   'tasks.card.waiting.other': 'Đang chờ',
   'tasks.card.metric.branch': 'Nhánh',
   'tasks.card.metric.context': 'Context',

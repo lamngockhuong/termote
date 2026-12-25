@@ -16,7 +16,7 @@ const waitingTextMax = 200
 
 // overviewWaiting is what a card says its agent waits for.
 type overviewWaiting struct {
-	Kind string `json:"kind"` // permission | question | trust | other
+	Kind string `json:"kind"` // permission | question | trust | held | other
 	// Tool: the tool a permission dialog names (Bash, Edit), or the dialog's
 	// own header when Termote does not know the tool.
 	Tool string `json:"tool,omitempty"`
@@ -71,8 +71,8 @@ func (a *agentAPI) openDialog(paneID string) (*AgentPrompt, string) {
 		return p, screen
 	}
 	// As handlePrompt: a question held for the hook goes before the screen's,
-	// unless the screen shows a permission or a trust dialog.
-	if p == nil || p.Kind != "permission" && p.Kind != "trust" {
+	// unless the screen shows a dialog that hides it.
+	if !hidesHook(p) {
 		if held, _, ok := a.heldQuestion(paneID, s); ok {
 			return &held, ""
 		}
@@ -87,6 +87,10 @@ func (a *agentAPI) openDialog(paneID string) (*AgentPrompt, string) {
 func waitingOf(p AgentPrompt, screen string) *overviewWaiting {
 	w := &overviewWaiting{Kind: "other"}
 	switch {
+	case p.heldMessage:
+		// The sender's name and the message are another agent's words: only
+		// the card shows them.
+		w.Kind = "held"
 	case p.Kind == "permission", p.opencodeID == "" && codexApprovalTitles[p.Title]:
 		w.Kind = "permission"
 		w.Tool, w.Text = waitingTool(p, screen)

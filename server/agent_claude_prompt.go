@@ -280,7 +280,7 @@ type agentScreen struct {
 // AgentPrompt is a dialog the PWA shows as a card.
 type AgentPrompt struct {
 	PromptID string         `json:"promptId,omitempty"`
-	Kind     string         `json:"kind"` // permission | select | multiselect | form | trust | unsupported
+	Kind     string         `json:"kind"` // permission | select | multiselect | form | trust | held | unsupported
 	Title    string         `json:"title"`
 	Body     string         `json:"body,omitempty"`
 	Options  []PromptOption `json:"options,omitempty"`
@@ -312,7 +312,10 @@ type AgentPrompt struct {
 	// one whose top edge may be a rule its own text draws, or an OpenCode
 	// body clamped to opencodeMaxCardText. Only a refusal is chosen from a
 	// notification for such a card (notificationMayChoose).
-	Cut           bool `json:"cut,omitempty"`
+	Cut bool `json:"cut,omitempty"`
+	// Held: the sender of a message Claude Code holds, whose text is Body
+	// (kind held, agent_claude_held.go).
+	Held          *HeldMessage `json:"held,omitempty"`
 	moveThenEnter bool
 	// arrowSelect: a dialog whose options are picked by moving the pointer
 	// with Up and Down to the option, then Enter (a startup trust dialog:
@@ -325,8 +328,11 @@ type AgentPrompt struct {
 	// pick and cancel (isMenuFooter), its own status never saying so
 	// (statusAllows). It is answered as arrowSelect; an option that stops it
 	// from asking again (menuStopsAsking) is the user's alone.
-	menu    bool
-	pointer int // the option the ❯ is on, 0 when none
+	menu bool
+	// heldMessage: a dialog about a message Claude Code holds, answerable
+	// (kind held) or not (screenOnly).
+	heldMessage bool
+	pointer     int // the option the ❯ is on, 0 when none
 	// submitRow: a single multiSelect question (2.1.339), sent from the
 	// Submit row under its options: Right moves the pointer there, Enter
 	// sends the ticks. onSubmitRow: the pointer is on that row.
@@ -382,8 +388,9 @@ type PromptOption struct {
 	// Checked: a multiSelect option ticked ("[✔]"); its digit toggles it.
 	Checked bool `json:"checked,omitempty"`
 	// Grants: an option of a trust dialog that trusts what the agent will
-	// run from then on (the folder, its hooks). The PWA asks again before it
-	// sends one; the CLI never chooses one.
+	// run from then on (the folder, its hooks), or of a held message that
+	// delivers it. The PWA asks again before it sends one that trusts; the
+	// CLI never chooses one.
 	Grants bool `json:"grants,omitempty"`
 }
 
@@ -403,6 +410,10 @@ var claudeInputPlaceholders = map[string]bool{"Press up to edit queued messages"
 // readClaudeScreen classifies a capture.
 func readClaudeScreen(capture string) agentScreen {
 	lines := parseScreen(capture)
+	// Before the input box: a held message's own rows can draw one.
+	if sc, ok := findHeldDialog(lines); ok {
+		return sc
+	}
 	if sc, ok := findInputBox(lines); ok {
 		return sc
 	}
@@ -847,7 +858,7 @@ func findDialog(lines []screenLine) agentScreen {
 		p.textTitle = true
 		p.Cut = true
 	}
-	return agentScreen{sig: dialogSig(lines[top:]), prompt: p}
+	return agentScreen{sig: dialogSig(lines[top:]), prompt: notAlwaysDeliver(p)}
 }
 
 // menuAbove reads a select menu Claude Code draws right above its input box
@@ -880,7 +891,7 @@ func menuAbove(rows []screenLine) (*AgentPrompt, string) {
 			if !p.menu {
 				return nil, ""
 			}
-			return p, dialogSig(rows[i:end])
+			return notAlwaysDeliver(p), dialogSig(rows[i:end])
 		}
 		if atColumnZero(rows[i]) {
 			return nil, ""
@@ -1097,8 +1108,9 @@ var vimFooterRe = regexp.MustCompile(`^-- [A-Z]+ -- · (?:Enter to select|↑/�
 // case ("↑/↓ to navigate", "enter to select", "esc to cancel"); from 2.1.345 a
 // key may be a chord ("ctrl+x r to report unwanted prompt"), from 2.1.353 of
 // two modified keys pressed twice ("ctrl+x ctrl+k twice to stop background
-// agents").
-var lowerHintRe = regexp.MustCompile(`^[^\sA-Z]+(?: (?:[^\sA-Z]|[a-z]+\+[^\sA-Z]+))*(?: twice)? to [a-z]+(?: [a-z]+)*$`)
+// agents"); 2.1.358 ends one that opens another dialog in "›" ("ctrl+x a to
+// always deliver ›").
+var lowerHintRe = regexp.MustCompile(`^[^\sA-Z]+(?: (?:[^\sA-Z]|[a-z]+\+[^\sA-Z]+))*(?: twice)? to [a-z]+(?: [a-z]+)*(?: ›)?$`)
 
 // isLowerFooter: a footer from Claude Code 2.1.341, in lower case: hints
 // alone, joined by " · ", the last "esc to cancel" ("↑/↓ to navigate · ←/→

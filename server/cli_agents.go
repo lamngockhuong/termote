@@ -280,6 +280,8 @@ func agentsRefusal(r agentsReply) error {
 		hint = "; check the pane again: termote agents list"
 	case "prompt_changed":
 		hint = "; read the dialog again: termote agents answer <pane>"
+	case "held_same_dialog":
+		hint = "; read the dialog again before another answer: termote agents answer <pane>"
 	case "agent_not_working":
 		hint = "; nothing to stop"
 	case "agent_no_turn":
@@ -291,7 +293,7 @@ func agentsRefusal(r agentsReply) error {
 			hint = fmt.Sprintf("; it waits on the dialog \"%s\": termote agents answer <pane>", clipLine(p.Title, 120))
 		}
 	case "answer_always_refused":
-		hint = "; only the user picks an option that stops it asking: ask the user, or answer another option (Yes this once, No, Not now)"
+		hint = "; only the user picks an option that stops it asking, that trusts, or that delivers a held message: ask the user, or answer another option (Yes this once, No, Not now, Deny)"
 	case "grant_pwa_only":
 		hint = "; only the user gives a grant, from the PWA"
 	case "ci_gh_auth":
@@ -1823,6 +1825,9 @@ func (c *cli) printPrompt(p AgentPrompt, paneID string) {
 	fmt.Fprintf(c.out, "Dialog (%s): %s\n", plainText(p.Kind), plainText(p.Title))
 	if p.Body != "" {
 		fmt.Fprintf(c.out, "%s\n", cleanOut(p.Body))
+	}
+	if p.Kind == "held" {
+		fmt.Fprintln(c.out, "The message and its sender are shown only to the user, in the PWA or the terminal.")
 	}
 	for _, o := range p.Options {
 		mark := ""

@@ -291,13 +291,37 @@ Sources: `server/agent_input.go#agentReady`, `#agentAPI.sendMessage`, `#agentAPI
 OpenCode is not in this table: its messages go to its service before this check
 (`server/agent_input.go#agentAPI.sendMessage`).
 
+### A held message from another session
+
+Claude Code can hold a message another session sent instead of delivering it, and asks in a dialog
+its own status does not report.
+
+- Chat shows a card with the sender (as it names itself), why the message is held, the message, and
+  two answers: refuse it, which tells the sender, or deliver it
+  (`server/agent_claude_held.go#findHeldDialog`, `pwa/src/components/prompt-card.tsx#PromptCard`).
+  The card says when Claude Code shows only a part of the message, since all of it is delivered
+  (`server/agent_claude_held.go#HeldMessage`).
+- The pane counts as waiting for the user: Needs you, alerts, `termote agents list` and `wait`
+  (`server/agent_menu_checks.go#agentAPI.menuBlocked`, `server/agent_claude_held.go#AgentPrompt.screenOnly`).
+- Only a signed-in browser delivers. The CLI, Basic auth and a server without sign-in may only
+  refuse; on such a server the card sends the user to the terminal
+  (`server/agent_claude_held.go#mayDeliver`). The CLI is not shown the message
+  (`server/agent_claude_held.go#heldFor`).
+- When the same message was sent twice, a second dialog that reads the same opens at once. Termote
+  cannot tell it from the first still open, so the card says the answer was sent and to check before
+  answering again; its buttons come back after 3 seconds
+  (`server/agent_claude_held.go#errHeldSameDialog`, `server/agent_input.go#agentAnsweredHold`).
+- "Always deliver" is never offered (`server/agent_claude_held.go#notAlwaysDeliver`).
+- A dialog that does not fit on the pane's screen is answered in the terminal
+  (`server/agent_claude_held.go#findHeldDialog`).
+
 ## Permissions
 
 | Role             | May                                                                | May not                                                                                                                                  |
 | ---------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Full device      | Read, send, stop, answer dialogs, start agents, run shell commands | –                                                                                                                                        |
 | View-only device | Read words and pasted images; see dialogs without buttons          | Send, stop, start, run commands; see tool calls or notes (`server/agent.go#viewTranscript`, `pwa/src/components/chat-view.tsx#viewCard`) |
-| Local CLI        | Read and send through `termote agents`                             | Send a `!` shell escape (`server/agent_input.go#agentAPI.handleMessage`)                                                                 |
+| Local CLI        | Read and send through `termote agents`                             | Send a `!` shell escape (`server/agent_input.go#agentAPI.handleMessage`); deliver or read a held message                                 |
 
 Every state-changing route also passes the server-wide same-site write guard
 (`server/serve.go#buildServerWith`). The transcript read refuses a cross-site page

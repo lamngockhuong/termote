@@ -320,6 +320,19 @@ của nó thiết lập mà không hỏi, và Codex còn chạy các hook đó n
 hoặc **Quay lại** để chọn lại. `termote agents answer` không bao giờ chọn lựa chọn này: chỉ bạn chọn được,
 từ PWA hoặc trong terminal.
 
+### Tin bị giữ lại từ phiên khác
+
+Khi một phiên Claude Code khác nhắn cho phiên này, Claude Code có thể giữ tin lại và hỏi bạn trước, chẳng hạn
+khi hai phiên chạy ở hai chế độ quyền khác nhau. Lúc đó agent hiện **Cần bạn**, còn chế độ xem Chat hiện một thẻ
+gồm phiên gửi, nội dung tin và hai lựa chọn: **Từ chối và báo cho bên gửi biết** hoặc **Chuyển tin này cho
+Claude**. Tên phiên gửi là do chính phiên đó tự khai. Với tin dài, Claude Code chỉ hiện một phần nhưng khi
+chuyển sẽ gửi toàn bộ; thẻ có ghi rõ điều này.
+
+Chỉ bạn mới chuyển được tin: từ PWA khi đã đăng nhập, hoặc từ terminal. `termote agents answer` có thể từ chối
+nhưng không bao giờ chuyển tin hay in nội dung tin, nên các agent không thể tự duyệt tin cho nhau. Trên server
+không bật đăng nhập, thẻ chỉ cho từ chối. Termote không bao giờ đưa ra lựa chọn luôn chuyển tin; mục đó nằm
+trong `/config` của chính Claude Code.
+
 ## Codex
 
 Pane chạy Codex có chế độ xem Chat với cuộc trò chuyện của nó: tin nhắn của bạn, câu trả lời dạng markdown, lệnh kèm

@@ -1,0 +1,26 @@
+─────────────────────────────────────────────
+ Held message from another session
+
+ Another Claude session sent a message: from
+ uds:/run/user/4242/cc-socks/1234567.sock
+ [verified pid 1234567] (peer claims name:
+ Demo SendMessage…)
+
+ The sending session's permission mode class
+ doesn't match this session's, so it wasn't
+ delivered automatically.
+
+ Message body (this is what will be
+ delivered):
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ PING từ agent mẫu: phép thử nhắn tin, hãy
+ trả lời PONG kèm một con số.
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Deliver by default: /config → Messaging →
+ Messages from your other sessions
+ ❯ Deny — drop it and tell the sender it was
+   declined
+   Deliver this message to Claude
+
+ ctrl+x a to always deliver › · esc to
+ cancel

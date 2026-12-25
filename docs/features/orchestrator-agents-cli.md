@@ -125,10 +125,13 @@ page that shows all of it in [agent-overview.md](agent-overview.md).
 - `--delegated` sends no option, only "answer under the user's grant"; exit 9 when no grant covers
   the dialog (`server/cli_agents.go#cli.agentsAnswer`). What a grant covers and who gives one is in
   [job-grants.md](job-grants.md).
-- An option of a permission dialog that would stop it asking again, or of a trust dialog that trusts
-  a folder or hooks, is refused by the server with 403 `answer_always_refused`
-  (`server/agent_input.go#errAnswerAlwaysRefused`, `#errAnswerTrustRefused`, hint at
-  `server/cli_agents.go#agentsRefusal`).
+- An option of a permission dialog that would stop it asking again, of a trust dialog that trusts
+  a folder or hooks, or that delivers a message Claude Code holds from another session, is refused by
+  the server with 403 `answer_always_refused`
+  (`server/agent_input.go#errAnswerAlwaysRefused`, `#errAnswerTrustRefused`,
+  `server/agent_claude_held.go#errAnswerDeliverRefused`, hint at `server/cli_agents.go#agentsRefusal`).
+  Such a message and its sender are not printed; the CLI may refuse it (`Deny`)
+  (`server/agent_claude_held.go#heldFor`).
 
 ### stop
 

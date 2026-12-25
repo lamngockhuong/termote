@@ -1709,7 +1709,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   connection was accepted (`connPeerPID`: `SO_PEERCRED`, `LOCAL_PEERPID`, `LOCAL_PEEREID`, the named
   pipe's client; 0 when unknown, as on FreeBSD, and the process may have exited since): once the key
   that answers is sent the use is recorded even when the dialog is not seen to close
-  (`answer_not_confirmed`, `keySent`), with `confirmed="false"`, since the answer may still take
+  (`answer_not_confirmed`, `held_same_dialog`, `keySent`), with `confirmed="false"`, since the answer may still take
   effect; a refusal before the key records nothing. Over the local socket, with Basic auth (the
   CLI's sign-in over TCP, a browser has a session by then, as `isCLI` and a forwarded `basic` origin
   hold) and over the bridge, `answer` refuses (403 `answer_always_refused`, checked when the `promptId` is taken,
@@ -1721,7 +1721,8 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   menu (`AgentPrompt.menu`) that stops it asking again, a label holding `again` or starting with
   `Don't`, `Do not`, `Never` or `Always` (`menuStopsChoice`, `TestMenuStopsAskingRefused`), a menu's other
   options going through; a grant never answers a menu (`checkDelegation` takes only a `permission`
-  card, `TestMenuNeverDelegated`); a browser's answers, here
+  card, `TestMenuNeverDelegated`), nor a held message, whose delivery is refused to all of them (Held messages
+  from another session, [agent-chat](agent-chat.md)); a browser's answers, here
   or through another Termote's Machines, are unchanged. A grant revoked in the milliseconds between the grant check
   and the key still lets that one answer through. Every answer to a permission dialog over the socket, Basic auth or the bridge is logged as
   `audit: dialog_answer` (pane, agent, dialog title, option label, delegated, grant, confirmed, by,

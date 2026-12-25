@@ -390,7 +390,7 @@ GET    /api/mux/panes/{id}/agent/transcript?cursor=&before=     → {agent, sess
 GET    /api/mux/panes/{id}/agent/image?src=<part.image>          → the image bytes (PNG/JPEG/GIF/WebP) | 404 not_found | 429 busy
 POST   /api/mux/panes/{id}/agent/message  body: {text, cursor, images?, at?, replaceDraft?, via?: "notification"}  → 204 | 202 (queued) | 409 input_has_draft {draft} | agent_blocked {prompt} | 403 shell_refused
 POST   /api/mux/panes/{id}/agent/submit-draft body: {cursor, draft} → 204 | 409 draft_changed | input_not_ready | session_changed | 403 draft_cli_refused | 502 draft_not_submitted
-GET    /api/mux/panes/{id}/agent/prompt                          → {prompt: null | {promptId, kind, title, body, options, steps, freeText, cut}}
+GET    /api/mux/panes/{id}/agent/prompt                          → {prompt: null | {promptId, kind, title, body, options, steps, freeText, cut, held}}
 POST   /api/mux/panes/{id}/agent/interrupt body: {cursor} → 204 | 409 agent_not_working | agent_blocked | agent_no_turn | interrupt_pending | session_changed
 GET    /api/mux/jobs?all=1&workspace=                            → {jobs, readOnly, serverNow, canGrant}   (view-only: id, title, state, branch, live, updated)
        ?keptThrough=<the last list's keptThrough>: jobs not changed since come without prompt and note, marked kept (full clients; the PWA fills them in)
@@ -907,6 +907,7 @@ else is refused and sends nothing:
 | `prompt_changed`          | 409    | The dialog on screen is not the one the client answered; the reply carries the new one |
 | `prompt_expired`          | 409    | The `promptId` was already used, is unknown, or is older than 60 s                     |
 | `answer_not_confirmed`    | 502    | The key was sent but the dialog is still open                                          |
+| `held_same_dialog`        | 502    | A held message was answered, and an identical dialog shows: a second one, or the first |
 | `text_not_confirmed`      | 502    | A typed answer did not show in the free-text option, or was not submitted              |
 | `invalid_choice`          | 400    | `choice` is not one of the dialog's options                                            |
 | `invalid_text`            | 400    | A typed answer is empty or holds a control character (a newline or tab included)       |
@@ -1007,7 +1008,10 @@ else, which the PWA shows read-only with a way to the terminal. A Claude Code me
 as `enter to confirm · esc to cancel`) is a `select` picked with the arrows and Enter, also when
 Claude Code draws it over its input box (an onboarding nudge), where it leaves its status idle (the
 server reports that agent `blocked` all the same, `agentAPI.menuBlocked`); the
-CLI never picks its option that stops it asking ("Don't show again"). A question keeps its buttons,
+CLI never picks its option that stops it asking ("Don't show again"). A message from another
+session that Claude Code holds is a `held` card (`{from, reason, truncated, deliver}` beside the message in
+`body`), its agent `blocked` the same way; only a signed-in browser delivers it, and the CLI is not shown it
+(`server/agent_claude_held.go`). A question keeps its buttons,
 "Chat about this" included; its free-text option is not one of them. That option is the last
 one above "Chat about this": its label is "Type something" (drawn faint under the pointer, so
 text typed to read the same is not taken for it) until text is typed into it, then the text,
