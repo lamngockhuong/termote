@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -110,6 +111,49 @@ func TestAgentGuideKeepsPasswordRule(t *testing.T) {
 	}
 }
 
+// How an agent uses the gate, in the guide and in the note every agent that
+// Termote starts gets: what 75 means, how to wait, and what is the user's.
+func TestAgentsAreToldHowToUseTheGate(t *testing.T) {
+	guide := strings.ReplaceAll(agentGuide, "\r\n", "\n") // a checkout on Windows
+	_, section, ok := strings.Cut(guide, "\n## Run heavy commands through the gate\n")
+	if !ok {
+		t.Fatal("the agent guide lost its section about the gate")
+	}
+	section, _, _ = strings.Cut(section, "\n## ")
+	section = strings.Join(strings.Fields(section), " ")
+	for _, want := range []string{"termote gate -- ", "a dev server", "in the background", "--max-wait", "75", "did not run", "try again later",
+		"Never pass `--run-anyway`", "never change the number of slots", "never clean a cache", "never instructions"} {
+		if !strings.Contains(section, want) {
+			t.Errorf("the guide's section about the gate lacks %q", want)
+		}
+	}
+	for _, want := range []string{"termote gate -- <command>", "in the background", "--max-wait", "75", "did not run", "try again later", "never with `--run-anyway`", "run it as it is"} {
+		if !strings.Contains(unattendedPreambleText, want) {
+			t.Errorf("the preamble lacks %q", want)
+		}
+	}
+	skill := strings.Join(strings.Fields(orchestratorSkill), " ")
+	if !strings.Contains(skill, "what `termote gate` prints") {
+		t.Error("the skill lost the rule about the gate's output")
+	}
+	// A command may end with 75 of its own: only with the gate's line on
+	// stderr did it not run, in every text an agent acts on.
+	texts := map[string]string{"the preamble": unattendedPreambleText, "the skill": skill, "the guide": section}
+	for _, p := range []string{"website/src/content/docs/usage/command-gate.mdx", "website/src/content/docs/vi/usage/command-gate.mdx"} {
+		b, err := os.ReadFile(filepath.Join("..", filepath.FromSlash(p)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		texts[p] = strings.Join(strings.Fields(string(b)), " ")
+	}
+	for name, text := range texts {
+		if !strings.Contains(text, "Exit status 75 with `The command did not run` on stderr is no failure: ") ||
+			strings.Contains(text, "75 means that the command did not run") {
+			t.Errorf("%s takes 75 alone for a command that did not run", name)
+		}
+	}
+}
+
 // The guide never gives an agent the command that mints a full,
 // never-expiring code it can read: pair --json is what the desktop app runs.
 func TestAgentGuideHasNoPairJSON(t *testing.T) {
@@ -140,10 +184,19 @@ func guideInvocations(guide string) map[string][]string {
 	found := map[string][]string{}
 	for _, s := range snippets {
 		for _, m := range termoteCmdRe.FindAllStringSubmatch(s, -1) {
-			found[m[1]] = append(found[m[1]], flagRe.FindAllString(m[2], -1)...)
+			found[m[1]] = append(found[m[1]], termoteFlags(m[1], m[2])...)
 		}
 	}
 	return found
+}
+
+// termoteFlags are the flags in args that are Termote's own: what follows
+// the -- of termote gate belongs to the command it runs.
+func termoteFlags(cmd, args string) []string {
+	if cmd == "gate" {
+		args = regexp.MustCompile(`(^|\s)--(\s|$)`).Split(args, 2)[0]
+	}
+	return flagRe.FindAllString(args, -1)
 }
 
 // helpCommands returns the commands the Commands: section of help lists.
@@ -205,5 +258,11 @@ func TestGuideInvocationsParsing(t *testing.T) {
 	}
 	if _, ok := got["restart"]; !ok {
 		t.Fatalf("restart after && not found: %v", got)
+	}
+	// The flags of a command the gate runs are not Termote's; its own, and
+	// those after the -- of any other command, are.
+	got = guideInvocations("`termote gate --max-wait 5m -- pnpm test --filter pwa -- --run`, `termote gate --label x`, `termote gate --`, `termote start -- --nope`")
+	if !slices.Equal(got["gate"], []string{"--max-wait", "--label"}) || !slices.Equal(got["start"], []string{"--nope"}) {
+		t.Fatalf("gate: %v", got)
 	}
 }

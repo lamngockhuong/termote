@@ -590,6 +590,8 @@ type agentAPI struct {
 	menus *menuChecks
 	// system samples the host's CPU, memory, disk and battery.
 	system *systemSampler
+	// gateWatch watches the machine while `termote gate` is used; nil without.
+	gateWatch *gateWatch
 	// overview shares one summary of every agent between clients; changes
 	// holds their directories' changes, read in the background.
 	overview *ttlCache[overviewRead]
@@ -643,6 +645,8 @@ type agentAPI struct {
 	// dispatch starts the jobs whose run the user approved
 	// (job_dispatch.go); nil without the ledger or in a container.
 	dispatch *dispatcher
+	// checkGate: the slots the checks of jobs wait for; nil: none.
+	checkGate *checkGate
 	// dispatchFailed tells the user a job's dispatch failed for good (a
 	// push); nil for none.
 	dispatchFailed func(id string)

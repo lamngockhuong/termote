@@ -121,8 +121,12 @@ func (a *agentAPI) pendingJobs(p *pendingFound, snap Snapshot) {
 }
 
 // checkEnds is when the check of j that runs has to be over: its time limit,
-// and a while for its end to be read.
+// and a while for its end to be read. One that waits for a slot of termote gate
+// has not started: until the longest wait is over.
 func (a *agentAPI) checkEnds(j job) time.Time {
+	if j.checkWaits() {
+		return timeOf(j.Check.Waiting).Add(checkSlotWait)
+	}
 	limit := pendingCheckMost
 	if _, e, ok := a.setup.checkSetup(j.Repo); ok {
 		limit = min(limit, e.checkTimeout()+checkGitTimeout)

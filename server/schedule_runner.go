@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"slices"
 	"sync"
 	"time"
 )
@@ -218,14 +219,30 @@ func scheduleJobs(list []job, id string) []job {
 	return out
 }
 
-// scheduleBusy: a job of schedule id is to do or under way.
-func scheduleBusy(list []job, id string) bool {
-	for _, j := range scheduleJobs(list, id) {
-		if j.State == "todo" || j.State == "active" {
-			return true
-		}
+// neverStarts: j, a job of sc, waits with a prompt too long to ever start, so
+// it does not hold up sc's runs. While sc's own prompt is too long as well, it
+// does, to say why: the next job could not start either.
+func (sc schedule) neverStarts(j job) bool {
+	return prRoundUnstarted(j) && runOverRoom(j) && !promptOverRoom(sc.Prompt, len(sc.Prompt), "")
+}
+
+// scheduleBusy: a job of sc is to do or under way, and holds up its next run.
+func scheduleBusy(list []job, sc schedule) bool {
+	return slices.ContainsFunc(scheduleJobs(list, sc.ID), func(j job) bool {
+		return (j.State == "todo" || j.State == "active") && !sc.neverStarts(j)
+	})
+}
+
+// scheduleHeld is scheduleBusy for a run about to be made: the jobs that never
+// start are ended first (endOverRoomJobs), and one the ledger could not end
+// still holds the run up.
+func (a *agentAPI) scheduleHeld(sc schedule) bool {
+	list, _ := a.jobs.jobs()
+	if slices.ContainsFunc(scheduleJobs(list, sc.ID), sc.neverStarts) {
+		a.endOverRoomJobs(sc.ID)
+		list, _ = a.jobs.jobs()
 	}
-	return false
+	return scheduleBusy(list, sc) || slices.ContainsFunc(scheduleJobs(list, sc.ID), sc.neverStarts)
 }
 
 // unchanged: the schedule's runs are as sc read them (no run recorded
@@ -261,7 +278,7 @@ func (a *agentAPI) scheduleDue(sc schedule, now, last time.Time, repos []groupRe
 	a.scheduleRun.fire.Lock()
 	defer a.scheduleRun.fire.Unlock()
 	// Read under fire: a job the missed route made just now counts.
-	if list, _ := a.jobs.jobs(); scheduleBusy(list, sc.ID) {
+	if a.scheduleHeld(sc) {
 		a.skipRun(sc, latest, prev, count)
 		return
 	}

@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import type {
   HostBattery,
   HostDisk,
@@ -16,6 +15,8 @@ import {
   hostPercent,
   peak,
 } from '../utils/host-format'
+import { GateSection, OtherMachines } from './gate-section'
+import { Section } from './host-section'
 import { Sparkline } from './sparkline'
 import { Sheet } from './ui/sheet'
 import { UsageMeter } from './usage-meter'
@@ -39,7 +40,8 @@ interface Props {
 // The machine running Termote in full: whose numbers they are, CPU and
 // memory over the last 15 minutes, the load average, and meters for
 // memory, swap, each disk and the battery. A part the server could not
-// read is left out.
+// read is left out. Then the heavy commands on it, and how the other machines
+// do; both are asked for only while the sheet is open.
 export function HostSheet({ isOpen, onClose, stats }: Props) {
   const { t } = useT()
   return (
@@ -52,6 +54,8 @@ export function HostSheet({ isOpen, onClose, stats }: Props) {
             {t('shell.host.unavailable')}
           </p>
         )}
+        <GateSection />
+        <OtherMachines />
       </div>
     </Sheet>
   )
@@ -119,30 +123,6 @@ export function HostDetails({ stats }: { stats: HostStats }) {
       ))}
       {stats.battery && <BatteryMeter b={stats.battery} />}
     </>
-  )
-}
-
-function Section({
-  title,
-  aside,
-  children,
-}: {
-  title: string
-  aside?: string
-  children: ReactNode
-}) {
-  return (
-    <section className="flex flex-col gap-1.5">
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 className="m-0 text-xs font-medium uppercase tracking-wide text-fg-muted ui-terminal:font-label">
-          {title}
-        </h3>
-        {aside && (
-          <span className="text-xs tabular-nums text-fg-muted">{aside}</span>
-        )}
-      </div>
-      {children}
-    </section>
   )
 }
 

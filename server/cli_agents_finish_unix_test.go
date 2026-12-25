@@ -118,6 +118,10 @@ func TestAgentsJobFinishRefusedHere(t *testing.T) {
 		{"not mine", func(j *jobView) { j.CreatedBy = "pwa" }, []string{"--close"}, "was not made or started from this pane"},
 		{"started elsewhere", func(j *jobView) { j.CreatedBy, j.StartedBy = "pwa", "w1:pA" }, []string{"--close"}, "was not made or started from this pane"},
 		{"active", func(j *jobView) { j.State = "active" }, []string{"--close"}, "job j1 is active; after the user's yes: termote agents job set j1 --state review"},
+		{"its check runs", func(j *jobView) { j.State, j.Check = "active", &jobCheck{State: checkRunning} }, []string{"--close"},
+			"its check runs now: wait for it (termote agents wait --job j1), as moving the job to review stops it"},
+		{"its check waits", func(j *jobView) { j.State, j.Check = "active", &jobCheck{State: checkRunning, Waiting: new(time.Time)} }, []string{"--close"},
+			"after the user's yes: termote agents job set j1 --state review, which ends the wait of its check for a free slot"},
 		{"no worktree", func(j *jobView) { j.Worktree = nil }, []string{"--remove-worktree"}, "has no worktree"},
 		{"not made", func(j *jobView) { j.Worktree.Made = false }, []string{"--close", "--remove-worktree"}, "was not made by it"},
 	}

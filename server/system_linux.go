@@ -5,9 +5,9 @@ import (
 	"time"
 )
 
-// collectSystem reads one sample from /proc and /sys. prev is the previous
+// collectLoad reads one sample from /proc and /sys. prev is the previous
 // sample's CPU counters (the first sample has no CPU share).
-func collectSystem(scope string, prev cpuTimes) (systemStats, cpuTimes, sysErrors) {
+func collectLoad(scope string, prev cpuTimes) (systemStats, cpuTimes, sysErrors) {
 	errs := sysErrors{}
 	s := systemStats{Scope: scope}
 	var cur cpuTimes
@@ -44,16 +44,6 @@ func collectSystem(scope string, prev cpuTimes) (systemStats, cpuTimes, sysError
 	if scope == scopeContainer && s.Memory != nil {
 		if m := containerMemory("/sys/fs/cgroup", s.Memory.Total); m != nil {
 			s.Memory = m
-		}
-	}
-	s.Disks = homeDisk(errs)
-	// Under WSL the Linux disk is a virtual one; the Windows drive is where
-	// space actually runs out.
-	if scope == scopeWSL && isDir("/mnt/c") {
-		if d, err := diskStatsOf("/mnt/c", "windows"); err == nil {
-			s.Disks = append(s.Disks, d)
-		} else {
-			errs.add(sysDisk, err)
 		}
 	}
 	// A container's /sys is the VM's or the host's: its battery is not read.

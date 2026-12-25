@@ -283,7 +283,7 @@ func TestJobRunApproveRefusals(t *testing.T) {
 	}
 	// Room is kept for the preamble that may go in front of it.
 	jt.patch("socket", id, map[string]any{"prompt": strings.Repeat("x", runPromptMax+1)})
-	if code, c := approve(); c != "run_prompt" {
+	if code, c := approve(); c != "prompt_too_long" {
 		t.Errorf("too long with the preamble = %d %s", code, c)
 	}
 	jt.patch("socket", id, map[string]any{"prompt": strings.Repeat("x", runPromptMax)})

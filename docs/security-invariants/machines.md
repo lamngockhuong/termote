@@ -238,7 +238,7 @@ Part of the [security invariants](README.md): other Termote servers reached over
   behind `basicAuth`, `writeGuard`, `securityHeaders` and `hostGuard`; `writeGuard`'s raw-body cases
   (`uploads`, `files/upload`, `files/image`) match on the path with the prefix removed
   (`machineRest`). The id is 16 hex of a stored machine (else 404 `machine_unknown`); `rest` must
-  match the allowlist (`snapshot`, `overview`, `activity`, `system`, `stream-token`, `stream`,
+  match the allowlist (`snapshot`, `overview`, `activity`, `system`, `gate`, `stream-token`, `stream`,
   `health`, `uploads`, `files/places`, `tabs*`, `panes*`, `groups*`, `worktrees*`, `tasks*`,
   `templates*`, `recent-groups*`, `usage` (every session's token totals), of the job ledger `jobs`,
   `jobs/{id}`, `jobs/{id}/ci`, `jobs/{id}/event`, `jobs/{id}/finish`, `jobs/{id}/finish/env` and
@@ -252,7 +252,7 @@ Part of the [security invariants](README.md): other Termote servers reached over
   ask files in files-read.md), `asks/{id}/answer` and `asks/{id}/dismiss` only; `mux-update` (Mux backend update in
   mux.md) and `agent-start-flags` (its tokens for `canGrant` only, else the counts, Extra flags in agents.md);
   `cli-start-mode` (a mode that loosens from a browser signed in here only, The mode of CLI starts in agents.md); of
-  these the reads (`machineReadRe`: `asks`, a review's files, `mux-update`, `agent-start-flags`) take `GET`/`HEAD`
+  these the reads (`machineReadRe`: `gate` (Command gate in mux.md), `asks`, a review's files, `mux-update`, `agent-start-flags`) take `GET`/`HEAD`
   only, the one method check of the allowlist, so a machine's extra flags are never changed from here
   (`TestMachineBackendUpdateAndStartFlags`); `plan-limits` and its `refresh`, `consent` and
   `statusline`, never `report`; `hc/restore-screen` and `hc/layout-source` (their `PUT` from a browser

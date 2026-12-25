@@ -156,7 +156,7 @@ var (
 	errRunBound       = &codedError{"run_bound", "the run of a job is set only while it waits for its first agent", http.StatusConflict}
 	errRunUserOnly    = &codedError{"run_user_only", "only you approve a run, from a browser signed in with the password or as a paired device", http.StatusForbidden}
 	errRunRemote      = &codedError{"run_remote", "another Termote's orchestrator made or started this job: it starts it", http.StatusConflict}
-	errRunPrompt      = &codedError{"run_prompt", "a job that runs on its own needs a prompt the CLI could send: not empty, not too long, never a shell command", http.StatusBadRequest}
+	errRunPrompt      = &codedError{"run_prompt", "a job that runs on its own needs a prompt the CLI could send: not empty, never a shell command", http.StatusBadRequest}
 )
 
 func runInvalid(msg string) *codedError {
@@ -455,8 +455,11 @@ func (a *agentAPI) checkRunStartable(j job) error {
 		return errCheckMissing
 	}
 	p := runPrompt(j)
-	if strings.TrimSpace(p) == "" || len(p) > runPromptMaxFor(j.Run) || cleanText(p) != p || shellEscape([]string{p}) {
+	if strings.TrimSpace(p) == "" || cleanText(p) != p || shellEscape([]string{p}) {
 		return errRunPrompt
+	}
+	if runOverRoom(j) {
+		return errPromptTooLong
 	}
 	if !a.unattendedSupport(j.Run.Kind).start {
 		return errRunUnsupported

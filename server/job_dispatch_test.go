@@ -355,10 +355,63 @@ func TestSendDispatchPromptPreamble(t *testing.T) {
 	if strings.Join(jt.f.pasted, "") != "/review 5" || got.Dispatch.Preamble != preambleSkippedSlash {
 		t.Errorf("command: %q %+v", jt.f.pasted, got.Dispatch)
 	}
+	var told []string
+	jt.agent.jobs.setOnReview(func(id string) { told = append(told, id) })
 	got = send(strings.Repeat("x", agentMaxText-10))
 	if len(jt.f.pasted) != 0 || got.Dispatch.Prompt || got.Dispatch.Error != errPromptTooLong.code ||
 		!slices.Contains(jobEventTextsOf(got, "run"), "prompt not sent: too long with Termote's preamble in front of it") {
 		t.Errorf("too long: %d %+v", len(jt.f.pasted), got.Dispatch)
+	}
+	// Refused for good: it no longer counts as under way, so its schedule
+	// goes on, and its agent stays for the user.
+	if got.State != "review" || got.Agent == nil || !slices.Equal(told, []string{got.ID}) || !slices.Contains(jobEventTextsOf(got, "state"), "review") {
+		t.Errorf("too long: the job is %s, agent %v, told of %v", got.State, got.Agent, told)
+	}
+}
+
+// The job left "active" after the round read it: its state is kept, only the
+// refusal is recorded, and nobody is told that it waits for review.
+func TestPromptTooLongKeepsAnEndedJob(t *testing.T) {
+	for _, state := range []string{"active", "done", "failed", "abandoned", "review"} {
+		t.Run(state, func(t *testing.T) {
+			jt := newJobsTest(t)
+			jt.agent.dispatch = newDispatcher(jt.dir)
+			ag, err := jt.agent.jobAgentFor("w1:pa")
+			if err != nil {
+				t.Fatal(err)
+			}
+			set := func(id string, op func(*job)) job {
+				t.Helper()
+				j, err := jt.agent.jobs.update(id, "", func(j *job) error { op(j); return nil })
+				if err != nil {
+					t.Fatal(err)
+				}
+				return j
+			}
+			read := set(approvedJob(t, jt.agent.jobs, "a", "").ID, func(j *job) {
+				j.Prompt = strings.Repeat("x", agentMaxText-10)
+				j.Run.Approval.Digest = runDigest(*j)
+				j.Agent, j.State, j.Dispatch = &ag, "active", &jobDispatch{Prompt: true}
+			})
+			set(read.ID, func(j *job) { j.State = state })
+			var told []string
+			jt.agent.jobs.setOnReview(func(id string) { told = append(told, id) })
+			snap, _ := jt.agent.activity.lastSnapshot()
+			jt.agent.sendDispatchPrompt(context.Background(), snap, read)
+
+			got := jt.stored(read.ID)
+			if got.Dispatch.Prompt || got.Dispatch.Error != errPromptTooLong.code ||
+				!slices.Contains(jobEventTextsOf(got, "run"), "prompt not sent: too long with Termote's preamble in front of it") {
+				t.Errorf("refusal not recorded: %+v", got.Dispatch)
+			}
+			want, moved := state, state == "active"
+			if moved {
+				want = "review"
+			}
+			if got.State != want || (len(told) == 1) != moved || slices.Contains(jobEventTextsOf(got, "state"), "review") != moved {
+				t.Errorf("now %s, told of %v, events %v", got.State, told, jobEventTextsOf(got, "state"))
+			}
+		})
 	}
 }
 

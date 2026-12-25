@@ -26,27 +26,36 @@ func procReadWord(h windows.Handle, addr uintptr) (uintptr, bool) {
 	return w, err == nil
 }
 
-// procEnv is pid's environment block, read from its PEB
-// (ProcessParameters.Environment and EnvironmentSize, Windows 8+). Only a
-// process of the server user that is not elevated can be opened for
-// reading; nil, false on any error.
-func procEnv(pid int) ([]string, bool) {
+// procParameters opens pid for reading and returns the address of its
+// ProcessParameters, found in its PEB. Only a process of the server user that
+// is not elevated can be opened so. The caller closes the handle when ok.
+func procParameters(pid int) (h windows.Handle, params uintptr, ok bool) {
 	h, err := windows.OpenProcess(windows.PROCESS_QUERY_INFORMATION|windows.PROCESS_VM_READ, false, uint32(pid))
 	if err != nil {
+		return 0, 0, false
+	}
+	var pbi processBasicInfo
+	var peb windows.PEB
+	if windows.NtQueryInformationProcess(h, windows.ProcessBasicInformation,
+		unsafe.Pointer(&pbi), uint32(unsafe.Sizeof(pbi)), nil) == nil && pbi.pebBase != 0 {
+		params, ok = procReadWord(h, pbi.pebBase+unsafe.Offsetof(peb.ProcessParameters))
+	}
+	if !ok || params == 0 {
+		windows.CloseHandle(h)
+		return 0, 0, false
+	}
+	return h, params, true
+}
+
+// procEnv is pid's environment block (ProcessParameters.Environment and
+// EnvironmentSize, Windows 8+); nil, false on any error.
+func procEnv(pid int) ([]string, bool) {
+	h, pp, ok := procParameters(pid)
+	if !ok {
 		return nil, false
 	}
 	defer windows.CloseHandle(h)
-	var pbi processBasicInfo
-	if windows.NtQueryInformationProcess(h, windows.ProcessBasicInformation,
-		unsafe.Pointer(&pbi), uint32(unsafe.Sizeof(pbi)), nil) != nil || pbi.pebBase == 0 {
-		return nil, false
-	}
-	var peb windows.PEB
 	var params windows.RTL_USER_PROCESS_PARAMETERS
-	pp, ok := procReadWord(h, pbi.pebBase+unsafe.Offsetof(peb.ProcessParameters))
-	if !ok || pp == 0 {
-		return nil, false
-	}
 	envAddr, ok1 := procReadWord(h, pp+unsafe.Offsetof(params.Environment))
 	size, ok2 := procReadWord(h, pp+unsafe.Offsetof(params.EnvironmentSize))
 	if !ok1 || !ok2 || envAddr == 0 || size < 4 || size > procEnvMax {

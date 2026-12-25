@@ -368,13 +368,16 @@ func setupCommandProblem(s string) string {
 	return ""
 }
 
+// setupRealPath is filepath.EvalSymlinks. A variable for tests.
+var setupRealPath = filepath.EvalSymlinks
+
 // worktreeSetupKey is the key of the main checkout at root: its real path,
 // cleaned. Fails when root is gone.
 func worktreeSetupKey(root string) (string, error) {
 	if root == "" {
 		return "", errors.New("no main checkout")
 	}
-	real, err := filepath.EvalSymlinks(root)
+	real, err := setupRealPath(root)
 	if err != nil {
 		return "", err
 	}

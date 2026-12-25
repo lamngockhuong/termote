@@ -131,6 +131,8 @@ func printRun(w io.Writer, j jobView) {
 		switch {
 		case v.Unsupported:
 			state = "this server cannot start it on its own"
+		case v.Blocked != "" && !v.Used && j.State == "todo":
+			state = "cannot start as it is (" + plainText(v.Blocked) + ")"
 		case v.Approved:
 			state = "approved; Termote starts it while the automation is on and the machine has room, or now with start --job"
 			if modeLoosens(r.Kind, r.Mode) {
@@ -202,6 +204,9 @@ func autoWaitText(aw autoWait) string {
 func checkLine(c jobCheck) string {
 	switch c.State {
 	case checkRunning:
+		if c.Waiting != nil {
+			return "waits for a free slot (termote gate status)"
+		}
 		return "running at " + plainText(shortSHA(c.Head))
 	case checkPassed:
 		return "passed at " + plainText(shortSHA(c.Head))

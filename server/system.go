@@ -131,7 +131,25 @@ func (e sysErrors) add(kind string, err error) {
 	}
 }
 
-// homeDisk measures the filesystem holding the home dir.
+// collectSystem reads one sample: what collectLoad gives, and the disks. prev
+// is the previous sample's CPU counters.
+func collectSystem(scope string, prev cpuTimes) (systemStats, cpuTimes, sysErrors) {
+	s, cur, errs := collectLoad(scope, prev)
+	s.Disks = homeDisk(errs)
+	// Under WSL the Linux disk is a virtual one; the Windows drive is where
+	// space actually runs out.
+	if scope == scopeWSL && isDir("/mnt/c") {
+		if d, err := diskStatsOf("/mnt/c", "windows"); err == nil {
+			s.Disks = append(s.Disks, d)
+		} else {
+			errs.add(sysDisk, err)
+		}
+	}
+	return s, cur, errs
+}
+
+// homeDisk measures the filesystem holding the home dir. On macOS that is the
+// APFS data volume; / is the sealed system one.
 func homeDisk(errs sysErrors) []diskStats {
 	home, err := os.UserHomeDir()
 	if err != nil {

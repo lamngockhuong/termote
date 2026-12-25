@@ -319,10 +319,18 @@ func machineHintError(err error, ref string) error {
 // machineReplyError words a refusal of this server's proxy to the machine;
 // nil for any other answer.
 func (c *cli) machineReplyError(r agentsReply) error {
-	if c.machine.id == "" || (r.status != http.StatusBadGateway && r.status != http.StatusNotFound) {
+	if c.machine.id == "" {
 		return nil
 	}
-	name := plainText(c.machine.label)
+	return machineReplyErrorOf(c.machine.id, c.machine.label, r)
+}
+
+// machineReplyErrorOf is machineReplyError for the machine with this id.
+func machineReplyErrorOf(id, label string, r agentsReply) error {
+	if r.status != http.StatusBadGateway && r.status != http.StatusNotFound {
+		return nil
+	}
+	name := plainText(label)
 	code := r.failure().Code
 	var err error
 	switch code {
@@ -337,7 +345,7 @@ func (c *cli) machineReplyError(r agentsReply) error {
 	case "machine_unknown":
 		err = fmt.Errorf("machine %s was removed; see: termote machine list", name)
 	case "machine_disabled":
-		err = fmt.Errorf("machine %s is disabled; the user enables it: termote machine enable %s", name, c.machine.id)
+		err = fmt.Errorf("machine %s is disabled; the user enables it: termote machine enable %s", name, id)
 	case "machine_route_forbidden":
 		return fmt.Errorf("this is not available on another machine")
 	default:

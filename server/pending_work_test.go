@@ -209,6 +209,10 @@ func TestPendingWorkCheck(t *testing.T) {
 	ct.commit("a.txt")
 	ct.say("assistant", "Done.\nTERMOTE-JOB: done")
 	wantPending(t, ct.agent, ct.at, "true check")
+	// It waits for a slot of termote gate: until the longest wait is over.
+	ct.edit(func(j *job) { at := ct.at; j.Check = &jobCheck{State: checkRunning, RunID: "r", Waiting: &at} })
+	wantPending(t, ct.agent, ct.at.Add(time.Minute), "true check "+ct.at.Add(checkSlotWait).Format(time.RFC3339))
+	wantPending(t, ct.agent, ct.at.Add(checkSlotWait), "false ")
 	// It runs: until its time limit, Automation turned off meanwhile too.
 	running := func(limit time.Duration) string {
 		return "true check " + ct.at.Add(limit).Format(time.RFC3339)

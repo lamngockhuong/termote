@@ -244,6 +244,9 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `pwa/src/components/usage-chip.tsx`               | Header chip: the open pane's context share and Codex limit          |
 | `pwa/src/components/host-chip.tsx`                | Header chip: CPU, RAM, battery of Termote's machine                 |
 | `pwa/src/components/host-sheet.tsx`               | Host sheet: scope, CPU/RAM lines, load, meters                      |
+| `pwa/src/components/gate-section.tsx`             | Host sheet: heavy commands here, and the other machines             |
+| `pwa/src/hooks/use-gate-status.ts`                | Polls one machine's gate (5 s) while shown and visible              |
+| `pwa/src/utils/gate.ts`                           | `/api/mux/gate`'s answer, checked and bounded                       |
 | `pwa/src/components/sparkline.tsx`                | Inline SVG line of the last values, gaps for nulls                  |
 | `pwa/src/hooks/use-host-stats.ts`                 | Polls `/api/mux/system` (10 s) while visible and on                 |
 | `pwa/src/utils/host-format.ts`                    | Host levels (80/95, battery 20/10), bytes, minutes                  |
@@ -621,6 +624,24 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/cli_agents_finish.go`                     | `agents job finish`: checks it can make, the one request            |
 | `server/cli_skills.go`                            | `skills install/uninstall/status`: the embedded skill               |
 | `server/cli_debug.go`                             | `debug profile`: the server's Go profile over the local socket      |
+| `server/cli_gate.go`                              | `termote gate -- <cmd>` and `termote gate config`                   |
+| `server/gate_run.go`                              | One gated command: waits, run, pauses, signals, stderr              |
+| `server/gate_pressure.go`                         | How loaded the machine is, and the verdict (`judgeGate`)            |
+| `server/gate_look.go`                             | Time limits for looks at the machine that may hang                  |
+| `server/gate_slots.go`                            | Slots as file locks; `gate_entry.go`: the queue's records           |
+| `server/gate_config.go`                           | The gate's settings: flags, variables, user, project                |
+| `server/gate_watch.go`                            | The one watcher: lock, snapshot, handover, the server's             |
+| `server/cli_gate_watch.go`                        | `termote gate watch`: detach, stop, uninstall                       |
+| `server/gate_status.go`                           | `termote gate status`                                               |
+| `server/cli_gate_machine.go`                      | `gate status --machine`, `--all-machines`, through the proxy        |
+| `server/gate_routes.go`                           | `GET /api/mux/gate`: one type per role, one look for all            |
+| `server/gate_caches.go`                           | Caches of build tools: place, size, the tool's environment          |
+| `server/gate_cache_program.go`                    | What runs a cache's tool: its interpreter, a launcher's programs    |
+| `server/gate_watch_caches.go`                     | `termote gate watch --caches`: the caches when a disk fills up      |
+| `server/cli_gate_caches.go`                       | `termote gate caches`, and `clean` with its question                |
+| `server/gate_topio.go`                            | Programs that read and write most (`gate_topio_<os>.go`)            |
+| `server/gate_notice.go`                           | Notice for a worktree; `gate_notify.go`: desktop                    |
+| `server/gate_guard_unix.go`                       | Ends a killed gate's command (`gate_guard_windows.go`: a job)       |
 | `server/debug_profile.go`                         | `/api/mux/debug/profile`: pprof, local socket only                  |
 | `server/client_debug.go`                          | `/api/mux/debug/ui`: a device's UI debug entries, client-debug.log  |
 | `server/skills/orchestrator/SKILL.md`             | Orchestrator skill, copied to the termote-plugins marketplace       |
@@ -678,6 +699,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/job_chain.go`                             | Jobs that go on from checked ones: waits, base, several approvals   |
 | `server/job_chain_now.go`                         | Whether the check they go on from still counts: agent, worktree     |
 | `server/job_check.go`                             | A job's check: when it runs, messages to the agent, the result      |
+| `server/job_check_slot.go`                        | The slot a check waits for; `job_check_guard_*.go`: its commands    |
 | `server/job_check_git.go`                         | What a check reads of the job's worktree before and after           |
 | `server/job_dispatch_gate.go`                     | Automation's settings, the gate, `/api/mux/dispatch`                |
 | `server/cli_agents_automation.go`                 | `termote agents automation off`                                     |

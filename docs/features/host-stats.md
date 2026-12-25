@@ -4,7 +4,7 @@ status: IN REVIEW
 owner: Hoang Nguyen Tan Vinh
 approver: Lam Ngoc Khuong
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-23
 ---
 
 # Host stats
@@ -17,7 +17,8 @@ one line. The figures name no pane, path or person, so a view-only device reads 
 
 Related: [settings.md](settings.md), [server-lifecycle.md](server-lifecycle.md),
 [container-mode.md](container-mode.md), [machines.md](machines.md),
-[plan-limits.md](plan-limits.md), [tokens-and-cost.md](tokens-and-cost.md).
+[plan-limits.md](plan-limits.md), [tokens-and-cost.md](tokens-and-cost.md),
+[command-gate.md](command-gate.md).
 
 ## Where it is reached
 
@@ -49,18 +50,18 @@ Related: [settings.md](settings.md), [server-lifecycle.md](server-lifecycle.md),
 
 ### What each OS reads
 
-| OS            | CPU                                                                                                                                                                                                                                                                | Memory and swap                                                                                                                                                 | Battery                                                                                                                                                |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Linux, WSL    | `/proc/stat`, share between two samples (`server/system_linux.go#collectSystem`); in a container under a CPU limit, its share of that limit (`server/system_linux.go#collectSystem`, `server/system_parse.go#readCgroupCPU`, `#cgroupCPUPercent`, `#cgroupMemory`) | `/proc/meminfo`; a container's cgroup limit when lower (`server/system_linux.go#collectSystem`, `server/system_parse.go#containerMemory`, `#cgroupMemory`)      | `/sys/class/power_supply`, batteries added up; never in a container (`server/system_linux.go#collectSystem`, `server/system_parse.go#readPowerSupply`) |
-| macOS         | `ps -A -o %cpu=` summed over the cores (`server/system_darwin.go#collectSystem`)                                                                                                                                                                                   | `hw.memsize` and `kern.memorystatus_level`, marked approximate; `vm.swapusage` (`server/system_darwin.go#collectSystem`, `server/system_parse.go#darwinMemory`) | `pmset -g batt` (`server/system_darwin.go#collectSystem`)                                                                                              |
-| Windows       | `GetSystemTimes`, share between two samples (`server/system_windows.go#collectSystem`)                                                                                                                                                                             | `GlobalMemoryStatusEx`; swap from the page file, approximate (`server/system_windows.go#collectSystem`, `server/system_parse.go#windowsSwap`)                   | `GetSystemPowerStatus` (`server/system_windows.go#collectSystem`)                                                                                      |
-| Other systems | -                                                                                                                                                                                                                                                                  | -                                                                                                                                                               | - (home disk only, `server/system_other.go#collectSystem`)                                                                                             |
+| OS            | CPU                                                                                                                                                                                                                                                            | Memory and swap                                                                                                                                               | Battery                                                                                                                                              |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Linux, WSL    | `/proc/stat`, share between two samples (`server/system_linux.go#collectLoad`); in a container under a CPU limit, its share of that limit (`server/system_linux.go#collectLoad`, `server/system_parse.go#readCgroupCPU`, `#cgroupCPUPercent`, `#cgroupMemory`) | `/proc/meminfo`; a container's cgroup limit when lower (`server/system_linux.go#collectLoad`, `server/system_parse.go#containerMemory`, `#cgroupMemory`)      | `/sys/class/power_supply`, batteries added up; never in a container (`server/system_linux.go#collectLoad`, `server/system_parse.go#readPowerSupply`) |
+| macOS         | `ps -A -o %cpu=` summed over the cores (`server/system_darwin.go#collectLoad`)                                                                                                                                                                                 | `hw.memsize` and `kern.memorystatus_level`, marked approximate; `vm.swapusage` (`server/system_darwin.go#collectLoad`, `server/system_parse.go#darwinMemory`) | `pmset -g batt` (`server/system_darwin.go#collectLoad`)                                                                                              |
+| Windows       | `GetSystemTimes`, share between two samples (`server/system_windows.go#collectLoad`)                                                                                                                                                                           | `GlobalMemoryStatusEx`; swap from the page file, approximate (`server/system_windows.go#collectLoad`, `server/system_parse.go#windowsSwap`)                   | `GetSystemPowerStatus` (`server/system_windows.go#collectLoad`)                                                                                      |
+| Other systems | -                                                                                                                                                                                                                                                              | -                                                                                                                                                             | - (home disk only, `server/system.go#collectSystem`)                                                                                                 |
 
-The load average comes from `/proc/loadavg` or `vm.loadavg` (`server/system_linux.go#collectSystem`,
-`server/system_darwin.go#collectSystem`); Windows has none, so `load` stays null
-(`server/system_windows.go#collectSystem`). The disk is the filesystem holding the home directory,
+The load average comes from `/proc/loadavg` or `vm.loadavg` (`server/system_linux.go#collectLoad`,
+`server/system_darwin.go#collectLoad`); Windows has none, so `load` stays null
+(`server/system_windows.go#collectLoad`). The disk is the filesystem holding the home directory,
 labelled `home`; under WSL drive C: is added, labelled `windows` (`server/system.go#homeDisk`,
-`server/system_linux.go#collectSystem`). Free disk is what this user may still write, and the
+`server/system.go#collectSystem`). Free disk is what this user may still write, and the
 percentage is df's (`server/system.go#newDiskStats`). The macOS commands run by argv in the C locale
 and give up after 2 s (`server/system_darwin.go#runSysCommand`). On Linux, a battery estimate over
 48 hours is dropped (`server/system_parse.go#maxBatteryMinutes`, `#readPowerSupply`); the macOS and
@@ -113,6 +114,10 @@ limit" or "approximate" (`pwa/src/components/host-sheet.tsx#MemoryMeter`). The b
 Charging, Plugged in or On battery, with the time until full or left when the OS gives one
 (`pwa/src/components/host-sheet.tsx#BatteryMeter`). Without stats the sheet says "Host stats are not
 available" (`pwa/src/components/host-sheet.tsx#HostSheet`).
+
+Under them, with or without stats, are the heavy commands of the open machine and a row for each other machine,
+from another route (`pwa/src/components/gate-section.tsx#GateSection`, `#OtherMachines`):
+[command-gate.md](command-gate.md#from-a-phone-and-on-other-machines).
 
 ### `termote status`
 
@@ -177,7 +182,7 @@ setting `showHostChip` (on by default) is saved in this browser
    watches (`server/system_sampler.go#systemSampler.run`, `server/serve.go#runServer`); on macOS
    that runs `ps` and `pmset` every 5 s. Is that cost accepted, or should it sample only while read?
    (Lam Ngoc Khuong)
-2. macOS CPU is a sum of `ps` per-process shares (`server/system_darwin.go#collectSystem`), yet the
+2. macOS CPU is a sum of `ps` per-process shares (`server/system_darwin.go#collectLoad`), yet the
    chip never marks CPU approximate (`pwa/src/components/host-chip.tsx#hostParts`). Should it carry
    `~` as macOS memory does? (Lam Ngoc Khuong)
 3. The settings guide names "the host chip" in its index

@@ -166,21 +166,23 @@ func (s *worktreeSetup) checkSum(main string) string {
 // are still the ones of sum (the digest the user approved): nothing is
 // copied or linked. errCheckMissing when they are not, or there are none;
 // errSetupRunning while another run of the worktree goes on. The run gets
-// id, which its caller recorded first (newSetupRunID).
-func (s *worktreeSetup) startCheck(id, main, wt, branch, sum string) (setupRunMeta, error) {
+// id, which its caller recorded first (newSetupRunID); wait is its
+// setupRunSpec.Wait, nil for none.
+func (s *worktreeSetup) startCheck(id, main, wt, branch, sum string, wait func(context.Context, io.Writer, func() bool) setupSlot) (setupRunMeta, error) {
 	repo, e, ok := s.checkSetup(main)
 	if !ok || e.checkSum() != sum {
 		return setupRunMeta{}, errCheckMissing
 	}
 	return s.runs.start(setupRunSpec{ID: id, Kind: "check", Worktree: wt, Branch: branch, Main: repo.Main,
-		Commands: e.Check, Timeout: e.checkTimeout()})
+		Commands: e.Check, Timeout: e.checkTimeout(), Wait: wait})
 }
 
 // teardown stops a setup or a check still running in the worktree at wt, then runs
 // the teardown commands there and waits for them, at most the setup's
 // teardown timeout. nil when there is nothing to run (no teardown, or the
-// worktree is gone). Its failure never keeps the worktree.
-func (s *worktreeSetup) teardown(ctx context.Context, repo setupRepo, wt, branch string) *setupRunMeta {
+// worktree is gone), or when still, unless nil asked right before they start,
+// says no. Its failure never keeps the worktree.
+func (s *worktreeSetup) teardown(ctx context.Context, repo setupRepo, wt, branch string, still func() bool) *setupRunMeta {
 	if s == nil || s.runs == nil {
 		return nil
 	}
@@ -192,6 +194,7 @@ func (s *worktreeSetup) teardown(ctx context.Context, repo setupRepo, wt, branch
 		done := s.runs.wait(wctx, m.RunID)
 		return &done
 	}
+	defer s.runs.keepChecksOut(wt)()
 	s.runs.stopKind(wt, "setup", "check")
 	e := s.entry(repo)
 	if e == nil || len(e.Teardown) == 0 {
@@ -200,9 +203,13 @@ func (s *worktreeSetup) teardown(ctx context.Context, repo setupRepo, wt, branch
 	if fi, err := os.Stat(wt); err != nil || !fi.IsDir() {
 		return nil
 	}
+	header := s.herdr.state(ctx, repo.Main).logLines()
+	if still != nil && !still() {
+		return nil
+	}
 	_, timeout := e.timeouts()
 	m, err := s.runs.start(setupRunSpec{Kind: "teardown", Worktree: wt, Branch: branch, Main: repo.Main,
-		Commands: e.Teardown, Timeout: timeout, Header: s.herdr.state(ctx, repo.Main).logLines()})
+		Commands: e.Teardown, Timeout: timeout, Header: header})
 	if err != nil {
 		log.Printf("worktree teardown in %s: %v", filepath.Base(wt), err)
 		return nil
@@ -270,8 +277,8 @@ func newServeWorktreeSetup(dir string, m Mux) *worktreeSetup {
 }
 
 // finishTeardown runs the teardown of job j's worktree before job finish
-// removes it; plan.tree.repo names its main checkout.
-func (a *agentAPI) finishTeardown(ctx context.Context, w http.ResponseWriter, j job, plan finishPlan) {
+// removes it; plan.tree.repo names its main checkout, still is teardown's.
+func (a *agentAPI) finishTeardown(ctx context.Context, w http.ResponseWriter, j job, plan finishPlan, still func() bool) {
 	// A review worktree of the old trigger kind holds a pull request's
 	// author's code: no command of the user's setup ever runs there.
 	if a.setup == nil || j.Worktree == nil || j.Worktree.Dir == "" || inLegacyPRTrees(a.home, j.Worktree.Dir) {
@@ -287,7 +294,7 @@ func (a *agentAPI) finishTeardown(ctx context.Context, w http.ResponseWriter, j 
 		// Fails only on a writer without a connection (tests).
 		_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(t + agentRequestMost + muxTimeout))
 	}
-	a.setup.teardown(ctx, repo, j.Worktree.Dir, j.Worktree.Branch)
+	a.setup.teardown(ctx, repo, j.Worktree.Dir, j.Worktree.Branch, still)
 }
 
 // setupRunChanged writes a run's state into every job whose worktree it ran

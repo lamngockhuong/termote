@@ -11,10 +11,10 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// collectSystem reads one sample from sysctl, `ps` and `pmset`. macOS has no
+// collectLoad reads one sample from sysctl, `ps` and `pmset`. macOS has no
 // cumulative CPU counters without cgo, so the CPU share is ps's per-process
 // %cpu summed over the cores and prev is unused.
-func collectSystem(scope string, prev cpuTimes) (systemStats, cpuTimes, sysErrors) {
+func collectLoad(scope string, prev cpuTimes) (systemStats, cpuTimes, sysErrors) {
 	errs := sysErrors{}
 	s := systemStats{Scope: scope}
 	if out, err := runSysCommand("ps", "-A", "-o", "%cpu="); err != nil {
@@ -41,8 +41,6 @@ func collectSystem(scope string, prev cpuTimes) (systemStats, cpuTimes, sysError
 	} else if s.Swap, err = parseXswUsage(b); err != nil {
 		errs.add(sysMemory, err)
 	}
-	// The home dir is on the APFS data volume; / is the sealed system one.
-	s.Disks = homeDisk(errs)
 	if out, err := runSysCommand("pmset", "-g", "batt"); err != nil {
 		errs.add(sysBattery, err)
 	} else {

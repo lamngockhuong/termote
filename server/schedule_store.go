@@ -407,6 +407,9 @@ type scheduleInput struct {
 	Run       json.RawMessage `json:"run"`
 	Keep      int             `json:"keep,omitempty"`
 	Enabled   *bool           `json:"enabled,omitempty"`
+	// offPrompt: the prompt as saved, for a change that leaves the schedule
+	// off (promptOverRoom); never from a client.
+	offPrompt string
 }
 
 // checkedSchedule is an input once checked: the fields a schedule keeps.
@@ -437,8 +440,11 @@ func checkScheduleInput(in scheduleInput) (checkedSchedule, error) {
 		return c, invalidSchedule("the cron expression is never due")
 	}
 	p := in.Prompt
-	if strings.TrimSpace(p) == "" || len(p) > runPromptMax || cleanText(p) != p || shellEscape([]string{p}) {
+	if strings.TrimSpace(p) == "" || cleanText(p) != p || shellEscape([]string{p}) {
 		return c, errRunPrompt
+	}
+	if promptOverRoom(p, len(p), in.offPrompt) {
+		return c, errPromptTooLong
 	}
 	run, _, err := parseRunInput(in.Run)
 	if err != nil {

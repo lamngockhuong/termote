@@ -46,7 +46,7 @@ Covers who gets in and as what: config, sign-in, cookies, guards, devices, roles
 
 ## [Mux backends and panes](mux.md)
 
-Covers tmux, psmux, Herdr, Zellij and herdr-core, panes, groups and worktrees. Code: `server/mux*.go`, `server/psmux*.go`, `server/herdr_*.go`, `server/zellij_*.go`, `server/hc_*.go`, `server/git_worktree*.go`, `server/system*.go`, `server/recent*.go`.
+Covers tmux, psmux, Herdr, Zellij and herdr-core, panes, groups, worktrees and the command gate. Code: `server/mux*.go`, `server/psmux*.go`, `server/herdr_*.go`, `server/zellij_*.go`, `server/hc_*.go`, `server/git_worktree*.go`, `server/system*.go`, `server/recent*.go`, `server/gate_*.go`, `server/cli_gate*.go`.
 
 - Herdr guard
 - Herdr autostart
@@ -69,6 +69,7 @@ Covers tmux, psmux, Herdr, Zellij and herdr-core, panes, groups and worktrees. C
 - tmux panes
 - Recent groups
 - Mux backend update
+- Command gate
 
 ## [Agent chat](agent-chat.md)
 

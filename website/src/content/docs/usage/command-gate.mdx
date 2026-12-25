@@ -1,0 +1,204 @@
+---
+title: Command Gate
+description: "Queue heavy builds and test runs so several coding agents on one machine do not slow each other down: termote gate -- <command>."
+head:
+  - tag: title
+    content: "Queue Heavy Commands of Coding Agents | Termote"
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+Several agents on one machine each start their own build or test run. All at once, every one of them gets
+slower, and the machine may stop answering. Put `termote gate --` before a heavy command and it waits for its
+turn:
+
+```bash
+termote gate -- go test ./...
+termote gate -- pnpm build
+```
+
+Two such commands run at a time; the next ones wait in a queue. A command also waits while the machine is
+overloaded by anything else. Then it runs as if you had typed it: the same terminal, the same output, the same
+exit status. The Termote server does not have to be running.
+
+## Tell Your Agents
+
+The gate only holds back commands that go through it. The agents that [Automation](/usage/orchestrator/) starts are
+told to use it (but not an OpenCode job whose prompt starts with `/`), and so is an orchestrator with Termote's skill. For the others, paste this into your `CLAUDE.md` or
+`AGENTS.md`; Termote never changes those files:
+
+```text
+Run builds, full test runs and installs as `termote gate -- <command>`, in the background or with a short --max-wait.
+Exit status 75 with `The command did not run` on stderr is no failure: try again later.
+```
+
+<Aside>
+  An agent's shell tool often stops a command after a few minutes, the wait included: hence the background, or the short
+  `--max-wait`. Do not put a dev server behind the gate: it would keep its slot until you stop it.
+</Aside>
+
+If your agent asks before it runs a command, a rule that allows `pnpm test` does not cover
+`termote gate -- pnpm test`. Add one for the whole line; a rule for `termote gate` alone allows any command.
+
+## When a Command Waits
+
+| Reason                           | Default                                                               |
+| -------------------------------- | --------------------------------------------------------------------- |
+| Every slot is in use             | 2 commands at once                                                    |
+| CPU                              | 95% busy, unless another command of the gate is running               |
+| Memory                           | 92% used                                                              |
+| Disk                             | 90% busy, or 100 ms for a request                                     |
+| Programs standing still (Linux)  | 15% of the time for memory, 60% for the disk                          |
+
+While it waits, the gate says why on stderr, how long it has waited and which commands hold the slots. It names
+them by program only (`go build`), never with their arguments.
+
+A machine that is busy but not overloaded lets the command start at a low priority. When a disk is almost full
+(under 10 GB, or a tenth of a small disk) the gate warns; under 2 GB, or 2% of the disk where that is less,
+nothing starts.
+
+## Options
+
+| Option                          | What it does                                                                     |
+| ------------------------------- | -------------------------------------------------------------------------------- |
+| `--max-wait 10m`                | The longest wait. `0` does not wait for a slot and does not look at the load     |
+| `--run-anyway`                  | After the longest wait, run the command over the limit                           |
+| `--low-priority[=auto\|on\|off]` | `auto` lowers the priority on a busy machine only                                |
+| `--pause-on-hold`               | Pause the running command while memory or the disk is overloaded                 |
+| `--max-pause 5m`                | The longest pause                                                                |
+| `--min-free 10GB`               | Free space under which the gate warns                                            |
+| `--label nightly`               | A name of your own for the command                                               |
+
+Everything after `--` belongs to the command, its own `--label` too.
+
+Measuring the machine takes a second and counts as waiting. With a longest wait of about a second or less the
+command never starts, even on an idle machine, unless you add `--run-anyway`; to not wait at all, use `0`.
+
+## Exit Status
+
+| Status        | Meaning                                                                     |
+| ------------- | --------------------------------------------------------------------------- |
+| The command's | The command ran                                                             |
+| 75            | It did not run: the longest wait has passed, or the disk is full. The gate says `The command did not run` on stderr; without that line, 75 is the command's own |
+| 126, 127      | It could not be started, or was not found                                   |
+| 130           | You pressed Ctrl-C while it waited, or while its start hung (it was ended)  |
+
+If the gate is killed while the command runs, every process the command started ends with it, those in the
+background too, and the slot is free again. On macOS a background process whose own parent has already ended is
+the exception: it keeps running. When the command itself ends, or is killed, what it left in the
+background, such as a server, keeps running.
+
+## See What Is Going On
+
+```bash
+termote gate status            # how busy the machine is, the slots, who runs and who waits
+termote gate status --json     # the same for a script or an agent
+termote gate status --fresh    # measure now
+termote gate status --caches   # and what build caches take
+termote gate status --machine pi     # one of your machines
+termote gate status --all-machines   # this one and all of them
+```
+
+The status also lists the five programs that read and write most, with the worktree and the coding agent they
+belong to. On Windows these figures include pipes and the network, not only the disk.
+
+What could not be measured is shown as not known, with the reason. In `--json` it is `null`, never 0, and
+`missing` says why.
+
+### From your phone
+
+Open the **Host** sheet: press the CPU and memory chip in the header, or on a phone the gauge button and then its Host
+row. **Heavy commands** shows how busy the machine is, the slots in use, and each command that runs or waits, with
+its worktree, its agent and why it waits. It lists up to 50 commands and says how many more there are.
+**Other machines** shows the same for each of your [machines](/usage/machines/); press one for its commands. The sheet asks again every 5 seconds while it is open.
+What could not be read is named with the reason, not shown as 0.
+
+A view-only device sees how busy the machine is and how many commands run and wait, not which ones. Nothing can be
+started or stopped from the sheet.
+
+`--machine` and `--all-machines` go through your running Termote server and only read. To run a command through the gate
+of another machine, or to change its settings, use a terminal on that machine.
+
+## Free Some Space
+
+When a disk fills up, caches are often what fills it. See how large they are, then clean the ones you choose:
+
+```bash
+termote gate caches              # each cache, its size, and the command that cleans it
+termote gate caches clean        # ask for each one
+termote gate caches clean npm uv # ask for these only
+```
+
+Termote knows the caches of Go, pnpm, npm, Yarn, pip, uv, Homebrew, Docker and Podman, and only measures those of
+Cargo, Gradle, Playwright and Yarn 2 or later. It deletes nothing itself: after your yes it runs the tool's own command,
+which the question shows with the folder and its size.
+
+<Aside type="caution">
+  The next build or install downloads or builds again what you cleaned. `brew cleanup` also removes old versions of
+  installed packages and old logs (run by Termote it keeps packages nothing else needs; typed by you it may remove them), and Podman's command removes every dangling image.
+</Aside>
+
+- Cleaning needs a terminal and your answer. An agent only gets the commands to show you, even when it opens a
+  terminal of its own.
+- It does not start while a command runs through the gate, and commands started meanwhile wait (one with
+  `--run-anyway` only until its longest wait has passed). Termote does not see a build you started without the gate, or
+  one whose gate said it cannot use its directory, or one in the queue of another state directory (a shell with its own
+  `XDG_STATE_HOME`): let those end first.
+- If Termote itself is killed while a tool cleans, the tool may go on, and commands that waited start meanwhile. Let it
+  end before you build.
+- If your shell moves a cache with a variable such as `GOMODCACHE` or `XDG_CACHE_HOME`, or Docker points to another machine, Termote
+  does not clean it and says why. Where a command of your own would do it, Termote prints it.
+- A tool that comes from a project, or that would run with a project's program, such as a `node` in your `PATH` that
+  links into a repository, is not run at all. Nor is one when Termote cannot tell what runs a program it may start; the
+  reason names that program.
+
+## Watch the Machine
+
+Waiting commands share one watcher that measures the machine. The Termote server does it by itself while the gate
+is used, so there is nothing to start. Without the server each gate measures for itself, or you run a watcher:
+
+```bash
+termote gate watch --detach            # in the background
+termote gate watch --detach --notify   # and show desktop notifications
+termote gate watch --caches            # when a disk fills up, list what build caches take
+termote gate watch --stop
+```
+
+It ends by itself after 30 minutes without a coding agent or a gated command; `--idle-exit 0` keeps it.
+`--notify` tells you when the machine is overloaded or a disk almost full, at most once in five minutes, and when
+that is over. With `--caches` too, it says how much the build caches take when a disk is almost full; it never
+cleans them. In the background `--caches` needs `--notify`. `--stop` never stops the Termote server.
+
+When most of the disk's load comes from one worktree, the next `termote gate` in that worktree says so once, so
+the agent working there can hold back.
+
+## Settings
+
+```bash
+termote gate config                      # every setting, its value and where it comes from
+termote gate config set slots 3
+termote gate config set memoryHold 85
+termote gate config unset memoryHold
+termote gate config set memoryHold 80 --project
+```
+
+Your settings are in `gate.json` in Termote's config folder. With `--project` they go into `.termote/gate.json`
+of the repository, for everybody who works on it. A project can only be more careful than your own settings, free
+space included, and never sets `slots` or `runAnyway`. Each setting but `slots` also has a variable, such as
+`TERMOTE_GATE_MAX_WAIT=20m`, and most have an option; the option wins.
+
+## Good to Know
+
+- A gate inside another gate does not wait again, so a script may use it too.
+- Ctrl-C reaches the command. To end it from another terminal, send SIGTERM to the gate (`kill <pid>`):
+  `kill -INT` on a gate that runs in the foreground of a terminal does not reach the command.
+- The [check of a job](/usage/orchestrator/) that Automation runs takes a slot too, so it never adds to the
+  commands you allow at once. It waits for a slot only, not for the machine's load. The one exception: when
+  Termote's state folder cannot be used, the check runs without a slot, and its log says so.
+- On Linux and macOS a process you may not end, such as one started with `sudo`, keeps its slot until it ends by itself, also when
+  the job's check that started it is over or the gate was killed. The check's log says so.
+- WSL, Windows and a container count their commands separately.
+- In a sandbox that cannot write to Termote's state folder, such as Codex's default one, the gate warns once: it
+  cannot limit how many commands run, but still waits while the machine is overloaded.
+- On Windows, `npm`, `pnpm` and other `.cmd` files work. A line break in their arguments is refused.
+- `termote gate` does not run a program it finds only in the current folder on Windows. Write `.\` before it.

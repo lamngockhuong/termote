@@ -290,7 +290,9 @@ Với lần chạy có worktree, công tắc **Chạy lệnh kiểm tra của re
 lệnh đổi thì việc cần bạn duyệt lại. Agent commit rồi báo đã làm xong, Termote chạy các lệnh trong worktree
 của việc và chuyển việc sang Cần xem lại với kết quả đạt. Nếu còn thay đổi chưa commit hoặc có lệnh lỗi,
 Termote nhắc agent, nhiều nhất ba lần, rồi chuyển việc sang Cần xem lại với kết quả chưa đạt và báo cho bạn.
-Agent bị đóng trước khi làm xong được mở lại một lần. Mục **Kiểm tra** của việc cho biết kết quả và mở log.
+Lượt kiểm tra dùng chung số suất với [`termote gate`](/vi/usage/command-gate/): khi các lệnh nặng khác đang
+chiếm hết suất thì nó chờ, và việc đó có ghi là đang chờ. Sau một giờ vẫn không có suất trống, việc chuyển sang
+Cần xem lại mà chưa được kiểm tra. Agent bị đóng trước khi làm xong được mở lại một lần. Mục **Kiểm tra** của việc cho biết kết quả và mở log.
 Đạt nghĩa là các lệnh chạy thành công trên commit của agent; agent có thể đã sửa cả test, nên bạn vẫn cần đọc
 các thay đổi. Lịch và trigger pull request không có bước kiểm tra.
 
@@ -320,12 +322,16 @@ vẫn là duyệt riêng từng việc, nên ở chế độ nới quyền, mỗ
 Vì không có ai trước màn hình, Termote đưa cho mọi agent do nó khởi động một ghi chú ngắn của riêng
 Termote: hãy hỏi bằng `termote agents ask add`, và khi lệnh đó lỗi thì ghi câu hỏi vào phần tóm tắt cuối. Với
 việc do trigger pull request tạo, ghi chú nói thêm rằng nội dung pull request là chữ của người khác,
-và agent không bao giờ duyệt hay merge pull request đó. Ghi chú là văn bản cố định có phiên
+và agent không bao giờ duyệt hay merge pull request đó. Ghi chú cũng dặn agent chạy lệnh nặng qua
+[`termote gate`](/vi/usage/command-gate/). Quy tắc quyền dành cho một lệnh không áp dụng cho
+`termote gate -- <lệnh>`: nếu agent phải hỏi trước khi chạy lệnh, hãy cho phép cả dạng này, không thì agent có thể dừng ở hộp thoại. Ghi chú là văn bản cố định có phiên
 bản, nằm ngoài phần bạn duyệt: mục **Tự chạy** và biểu mẫu của lịch hay trigger hiện ghi chú ở dạng thu gọn,
 kèm cách nó được gửi. Claude Code và Codex nhận ghi chú như chỉ dẫn riêng đi kèm prompt, nên prompt `/skill` vẫn
 chạy skill của nó; OpenCode nhận ghi chú ở đầu prompt, và không nhận gì khi prompt bắt đầu bằng `/`.
 Sandbox mặc định của Codex không gọi được Termote, nên câu hỏi của một việc Codex nằm ở lượt cuối của
-nó.
+nó. Bản cập nhật có thể làm ghi chú dài hơn: việc, lịch hay trigger nào có prompt không còn vừa với ghi chú thì không
+khởi động được gì, và việc đã tạo sẽ nêu lý do. Hãy rút ngắn prompt rồi duyệt hoặc lưu lại; khi bạn lưu lịch, việc không
+khởi động được của lịch đó cũng kết thúc.
 
 ### Lịch
 
@@ -636,7 +642,8 @@ rồi chuyển việc từ cần xem lại sang đã xong; nhờ vậy các vi�
 là không đóng gì:
 
 - việc được giao từ chính pane của orchestrator, hoặc do một lịch hay một trigger pull request tạo
-  (nhưng lệnh không chạy được từ pane của agent đang làm một việc như vậy), và đang chờ xem lại hoặc đã kết thúc;
+  (nhưng lệnh không chạy được từ pane của agent đang làm một việc như vậy), và đang chờ xem lại hoặc đã kết thúc. Việc có lượt kiểm tra còn chờ suất trống vẫn là việc đang làm: hãy chuyển nó
+  sang cần xem lại trước, lượt chờ sẽ kết thúc;
 - agent của việc đang nghỉ (không làm, không chờ hộp thoại, không còn gì chạy nền) và lượt cuối của
   nó đã được đọc; agent đã thoát thì còn lại shell, shell đó cũng được đóng;
 - trong tab không còn gì khác đang chạy, và không có workspace nào khác làm việc trong worktree (các

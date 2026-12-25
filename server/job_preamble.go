@@ -26,7 +26,7 @@ import (
 
 // unattendedPreambleV is the preamble's version: raise it with any change to
 // its text (unattendedPreambleText, unattendedTriggerText, unattendedCheckText).
-const unattendedPreambleV = 2
+const unattendedPreambleV = 3
 
 // How the preamble reached the agent, as the ledger and the audit log say.
 const (
@@ -41,6 +41,10 @@ const unattendedPreambleText = "This is an unattended run that Termote started f
 	"When a decision needs a person, record it with `termote agents ask add --job %JOB% --text '<question>'` " +
 	"(add `--choice '<option>'` for each option), then go on with what you can do without it, or end the turn. " +
 	"If that command fails, put the question in your final summary instead. " +
+	"Run a heavy build, test run or install, never a server, as `termote gate -- <command>`, in the background or with a `--max-wait` shorter than your tool's time limit: " +
+	"it waits until this machine has room. " +
+	"Exit status 75 with `The command did not run` on stderr is no failure: try again later, never with `--run-anyway`. " +
+	"When `termote` is not found, or your permission rules allow only the command itself, run it as it is. " +
 	"When the task is done or cannot go further, end with a short summary of what you did and what is left."
 
 // unattendedTriggerText follows the preamble for a job a pull request trigger
@@ -56,8 +60,9 @@ const unattendedCheckText = "Termote runs this repository's check commands once 
 	"End no other message with either line."
 
 // errPromptTooLong: a dispatched job's prompt with the preamble in front of
-// it is longer than one message takes; an approval made before the room for
-// the preamble was kept (runPromptMax) can come to it.
+// it is longer than one message takes. An approval, a schedule or a trigger
+// made while the preamble was shorter can come to it: such a job is not
+// started (checkRunStartable), its prompt never cut.
 var errPromptTooLong = &codedError{"prompt_too_long", "the prompt is too long with Termote's preamble in front of it", http.StatusBadRequest}
 
 // jobIDLen is the length of a job's id (newJobID: 16 hex).
@@ -79,6 +84,19 @@ func runPromptMaxFor(run *jobRun) int {
 		return runPromptMax - len(" "+unattendedCheckText)
 	}
 	return runPromptMax
+}
+
+// promptOverRoom: a template's prompt, at most n bytes long once filled in,
+// is longer than runPromptMax. One saved while the preamble was shorter may
+// be: turning its template off (off, the prompt it was saved with) keeps it.
+func promptOverRoom(prompt string, n int, off string) bool {
+	return n > runPromptMax && (off == "" || prompt != off)
+}
+
+// runOverRoom: j's prompt leaves its preamble no room, so no server with this
+// preamble starts it.
+func runOverRoom(j job) bool {
+	return j.Run != nil && len(runPrompt(j)) > runPromptMaxFor(j.Run)
 }
 
 // preambleSep goes between the preamble and the prompt typed after it.

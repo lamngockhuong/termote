@@ -298,6 +298,9 @@ type dispatcher struct {
 	// acquire orders a lease taken against Automation turned off: once
 	// set returns, no new lease is taken.
 	acquire sync.Mutex
+	// off closes, under acquire, each time Automation is turned off, and
+	// another takes its place.
+	off chan struct{}
 	// typing: per job, held from a start's last check of the job until its
 	// line is typed, and by a change that ends the job, so a job ended
 	// after that check waits for the line rather than slip between them.
@@ -351,7 +354,7 @@ func (d *dispatcher) typingHeld() int {
 
 func newDispatcher(dir string) *dispatcher {
 	return &dispatcher{cfg: loadDispatchConfig(dir), wakeCh: make(chan struct{}, 1), inflight: map[string]bool{},
-		held: map[string]time.Time{}, sent: map[string]string{}}
+		held: map[string]time.Time{}, sent: map[string]string{}, off: make(chan struct{})}
 }
 
 // setSettings saves s, ordered with the leases taken (acquire). With was,
@@ -364,7 +367,17 @@ func (d *dispatcher) setSettings(s dispatchSettings, was *dispatchSettings) erro
 	if was != nil && *was != cur || was == nil && s.valid() && s.Enabled && !cur.Enabled {
 		return errDispatchChanged
 	}
-	return d.cfg.set(s)
+	return d.save(s)
+}
+
+// save writes s, under acquire; off, a check that waits for its slot ends.
+func (d *dispatcher) save(s dispatchSettings) error {
+	err := d.cfg.set(s)
+	if err == nil && !s.Enabled {
+		close(d.off)
+		d.off = make(chan struct{})
+	}
+	return err
 }
 
 // turnOff turns Automation off and keeps the thresholds, ordered as
@@ -377,7 +390,7 @@ func (d *dispatcher) turnOff() (s dispatchSettings, changed bool, err error) {
 		return s, false, nil
 	}
 	s.Enabled = false
-	return s, true, d.cfg.set(s)
+	return s, true, d.save(s)
 }
 
 // whileOn runs take (a lease's write) only while Automation is on.
@@ -1509,13 +1522,11 @@ func (a *agentAPI) promptSent(j job) bool {
 // false and no try left), or a failed try. A sent one whose record fails
 // stays in sent, recorded at the next round.
 func (a *agentAPI) promptDone(id string, sent bool, code, via string) {
-	err := a.jobs.changeFile(func(f *jobFile) error {
-		i := slices.IndexFunc(f.Jobs, func(j job) bool { return j.ID == id })
-		if i < 0 || f.Jobs[i].Dispatch == nil || !f.Jobs[i].Dispatch.Prompt {
+	_, err := a.jobs.update(id, "", func(j *job) error {
+		d := j.Dispatch
+		if d == nil || !d.Prompt {
 			return errNoChange
 		}
-		j := &f.Jobs[i]
-		d := j.Dispatch
 		switch {
 		case sent:
 			at := a.jobs.now().UTC()
@@ -1530,6 +1541,13 @@ func (a *agentAPI) promptDone(id string, sent bool, code, via string) {
 		case code == errPromptTooLong.code:
 			d.Prompt, d.Error = false, code
 			a.jobs.addEvent(j, "run", "prompt not sent: too long with Termote's preamble in front of it")
+			// No longer under way, which would hold up its schedule: the
+			// user is told, and its agent stays. One ended or moved to
+			// review since it was read keeps its state, and nobody is told.
+			if j.State == "active" {
+				j.State = "review"
+				a.jobs.addEvent(j, "state", "review")
+			}
 		case code == "agent_gone":
 			d.Prompt, d.Error = false, code
 			a.jobs.addEvent(j, "run", "prompt not sent: its agent left before it")
@@ -1541,10 +1559,9 @@ func (a *agentAPI) promptDone(id string, sent bool, code, via string) {
 				a.jobs.addEvent(j, "run", "prompt not sent: "+code)
 			}
 		}
-		j.Updated = a.jobs.stamp(j.Updated)
 		return nil
 	})
-	if sent && (err == nil || errors.Is(err, errNoChange)) {
+	if sent && (err == nil || errors.Is(err, errNoChange) || errors.Is(err, errJobNotFound)) {
 		a.dispatch.mu.Lock()
 		delete(a.dispatch.sent, id)
 		a.dispatch.mu.Unlock()

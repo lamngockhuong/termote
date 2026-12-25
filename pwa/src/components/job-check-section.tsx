@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Job } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
+import { formatAgo } from '../utils/format-ago'
 import { visibleUnsafe } from '../utils/unsafe-chars'
 import { Button } from './ui/button'
 import { WorktreeSetupLogSheet } from './worktree-setup-log-sheet'
@@ -27,17 +28,22 @@ const CHECK_ERRORS: Record<string, MessageKey> = {
   worktree_gone: 'jobs.check.error.worktree_gone',
   check_submodules: 'jobs.check.error.check_submodules',
   unapproved: 'jobs.check.error.unapproved',
+  check_no_room: 'jobs.check.error.check_no_room',
 }
 
 // How the check of a job's work goes: its state, the commit it ran on, why it
 // did not pass, how often the agent was told, and the newest run's log.
-export function JobCheckSection({ job }: { job: Job }) {
+export function JobCheckSection({ job, now }: { job: Job; now: number }) {
   const { t } = useT()
   const [log, setLog] = useState(false)
   const c = job.check ?? {}
   let state: string
   let tone = 'text-fg-muted'
-  if (c.state === 'running') state = t('jobs.check.running')
+  if (c.state === 'running' && c.waiting)
+    state = t('jobs.check.slotSince', {
+      ago: formatAgo(Math.max(0, now - Date.parse(c.waiting)), t),
+    })
+  else if (c.state === 'running') state = t('jobs.check.running')
   else if (c.state === 'passed') {
     state = t('jobs.check.passed')
     tone = 'text-success'

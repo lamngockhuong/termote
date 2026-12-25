@@ -80,6 +80,18 @@ type setupRunSpec struct {
 	// Header: lines for the log's start (the Herdr plugin's warning).
 	Header  []string
 	Prepare func(log io.Writer) (warnings int)
+	// Wait, for a job's check: waits, in the background and before Timeout
+	// counts, until the commands may run. It calls begin right before it
+	// returns; false: the run was stopped, or its wait was ended
+	// (stopWaiting). nil ends the run as stopped, no command run.
+	Wait func(ctx context.Context, log io.Writer, begin func() bool) setupSlot
+}
+
+// setupSlot is what a run waited for, held until its last command ended.
+type setupSlot interface {
+	environ([]string) []string
+	run(ctx context.Context, dir string, env []string, line string, log io.Writer) (int, error)
+	close()
 }
 
 type setupRun struct {
@@ -87,6 +99,8 @@ type setupRun struct {
 	meta   setupRunMeta
 	cancel context.CancelFunc
 	done   chan struct{}
+	// waiting: its Wait has not begun the commands; under the registry's mu
+	waiting bool
 }
 
 type worktreeSetupRuns struct {
@@ -96,7 +110,10 @@ type worktreeSetupRuns struct {
 
 	mu     sync.Mutex
 	active map[string]*setupRun // by worktree key
-	byID   map[string]setupRunMeta
+	// noChecks: the worktree keys where no check starts now, one for each call
+	// of keepChecksOut that is not over.
+	noChecks []string
+	byID     map[string]setupRunMeta
 	// latest: the newest run of each worktree key and kind
 	latest map[string]setupRunMeta
 	// onChange is told of each run's start and end (the job ledger).
@@ -137,7 +154,7 @@ func newWorktreeSetupRuns(dir string) (*worktreeSetupRuns, error) {
 			}
 			s.writeMeta(m)
 		}
-		s.index(m)
+		s.index(setupRunKey(m.Worktree), m)
 	}
 	return s, nil
 }
@@ -180,11 +197,13 @@ func latestKey(key, kind string) string {
 	return kind + "\x00" + key
 }
 
-// index records m as the newest of its worktree and kind unless a newer
-// run is recorded; under mu, or before the registry is shared.
-func (s *worktreeSetupRuns) index(m setupRunMeta) {
+// index records m as the newest of its worktree (key) and kind unless a newer
+// run is recorded; under mu, or before the registry is shared. The key is read
+// before mu is taken, here as everywhere: its disk may not answer, and the
+// ledger waits for mu as a check begins.
+func (s *worktreeSetupRuns) index(key string, m setupRunMeta) {
 	s.byID[m.RunID] = m
-	k := latestKey(setupRunKey(m.Worktree), m.Kind)
+	k := latestKey(key, m.Kind)
 	if cur, ok := s.latest[k]; !ok || cur.RunID == m.RunID || !cur.Started.After(m.Started) {
 		s.latest[k] = m
 	}
@@ -200,8 +219,23 @@ func (s *worktreeSetupRuns) activeLocked(key string) *setupRun {
 	return nil
 }
 
+// keepChecksOut keeps the worktree for a setup or a teardown that is about to
+// start: until over is called, start refuses a check there.
+func (s *worktreeSetupRuns) keepChecksOut(path string) (over func()) {
+	key := setupRunKey(path)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.noChecks = append(s.noChecks, key)
+	return func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		i := slices.Index(s.noChecks, key)
+		s.noChecks = slices.Delete(s.noChecks, i, i+1)
+	}
+}
+
 // start runs spec: errSetupRunning while another run of the worktree goes
-// on. Prepare runs before it returns; the commands after, in the
+// on, or a check is kept out of it. Prepare runs before it returns; the commands after, in the
 // background.
 func (s *worktreeSetupRuns) start(spec setupRunSpec) (setupRunMeta, error) {
 	key := setupRunKey(spec.Worktree)
@@ -210,13 +244,14 @@ func (s *worktreeSetupRuns) start(spec setupRunSpec) (setupRunMeta, error) {
 		s.mu.Unlock()
 		return setupRunMeta{}, errors.New("the server is stopping")
 	}
-	if s.activeLocked(key) != nil {
+	if s.activeLocked(key) != nil || spec.Kind == "check" &&
+		slices.ContainsFunc(s.noChecks, func(k string) bool { return sameSetupKey(k, key) }) {
 		s.mu.Unlock()
 		return setupRunMeta{}, errSetupRunning
 	}
 	id := cmp.Or(spec.ID, newSetupRunID())
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &setupRun{key: key, cancel: cancel, done: make(chan struct{}),
+	r := &setupRun{key: key, cancel: cancel, done: make(chan struct{}), waiting: spec.Wait != nil,
 		meta: setupRunMeta{RunID: id, Kind: spec.Kind, Worktree: spec.Worktree, Branch: spec.Branch, State: setupRunning,
 			HasCommands: len(spec.Commands) > 0, TimeoutSec: int(spec.Timeout / time.Second), Started: s.now().UTC().Round(0)}}
 	s.active[key] = r
@@ -243,25 +278,49 @@ func (s *worktreeSetupRuns) start(spec setupRunSpec) (setupRunMeta, error) {
 	s.mu.Lock()
 	r.meta.Warnings = warnings
 	meta := r.meta
-	s.index(meta)
+	s.index(key, meta)
 	s.mu.Unlock()
 	s.writeMeta(meta)
 	s.changed(meta)
 	go func() {
 		defer s.wg.Done()
 		state, exit := setupOK, 0
-		if len(spec.Commands) > 0 {
+		run, slot := setupRunner(runSetupCommand), setupSlot(nil)
+		if spec.Wait != nil {
+			if slot = spec.Wait(ctx, lg, func() bool { return s.begin(ctx, r) }); slot != nil {
+				run, env = slot.run, slot.environ(env)
+			}
+		}
+		switch {
+		case spec.Wait != nil && slot == nil:
+			state = setupStopped
+		case len(spec.Commands) > 0:
 			tctx, tcancel := context.WithTimeout(ctx, spec.Timeout)
-			state, exit = runSetupCommands(tctx, spec.Worktree, env, spec.Commands, lg)
+			state, exit = runSetupCommands(tctx, run, spec.Worktree, env, spec.Commands, lg)
 			tcancel()
-		} else {
+		default:
 			fmt.Fprintln(lg, "\nno commands")
+		}
+		if slot != nil {
+			slot.close()
 		}
 		fmt.Fprintf(lg, "\n[%s]\n", state)
 		lg.Close()
 		s.finish(r, lg, state, exit)
 	}()
 	return meta, nil
+}
+
+// begin ends r's wait, unless r was stopped first: from here on stopWaiting
+// leaves it alone.
+func (s *worktreeSetupRuns) begin(ctx context.Context, r *setupRun) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if ctx.Err() != nil {
+		return false
+	}
+	r.waiting = false
+	return true
 }
 
 // finish records the end of r, with state and exit; lg nil: the run never
@@ -281,7 +340,7 @@ func (s *worktreeSetupRuns) finish(r *setupRun, lg *setupLog, state string, exit
 	s.mu.Lock()
 	if lg != nil {
 		r.meta = meta
-		s.index(meta)
+		s.index(r.key, meta)
 	}
 	delete(s.active, r.key)
 	s.mu.Unlock()
@@ -338,21 +397,37 @@ func (s *worktreeSetupRuns) stopKind(path string, kinds ...string) {
 	key := setupRunKey(path)
 	s.mu.Lock()
 	r := s.activeLocked(key)
-	// r.meta is written under s.mu as the run ends (finish): read it here.
-	var runKind, runID string
-	if r != nil {
-		runKind, runID = r.meta.Kind, r.meta.RunID
-	}
-	s.mu.Unlock()
-	if r == nil || len(kinds) > 0 && !slices.Contains(kinds, runKind) {
+	if r == nil || len(kinds) > 0 && !slices.Contains(kinds, r.meta.Kind) {
+		s.mu.Unlock()
 		return
 	}
+	s.cancelLocked(r)
+}
+
+// cancelLocked stops r, under mu, so that one that waits cannot begin any more,
+// lets go of mu and waits, at most setupStopWait, for r to end.
+func (s *worktreeSetupRuns) cancelLocked(r *setupRun) {
 	r.cancel()
+	id := r.meta.RunID // written under mu as the run ends (finish)
+	s.mu.Unlock()
 	select {
 	case <-r.done:
 	case <-time.After(setupStopWait):
-		log.Printf("worktree setup: run %s still going after %s", runID, setupStopWait)
+		log.Printf("worktree setup: run %s still going after %s", id, setupStopWait)
 	}
+}
+
+// stopWaiting is stop for a run whose commands have not begun: they never do.
+// One whose commands run goes on.
+func (s *worktreeSetupRuns) stopWaiting(path string) {
+	key := setupRunKey(path)
+	s.mu.Lock()
+	r := s.activeLocked(key)
+	if r == nil || !r.waiting {
+		s.mu.Unlock()
+		return
+	}
+	s.cancelLocked(r)
 }
 
 // stopRun cancels run id, if it still goes on, wherever its worktree is now.
@@ -369,9 +444,10 @@ func (s *worktreeSetupRuns) stopRun(id string) {
 
 // latestRun is the newest run of kind in the worktree.
 func (s *worktreeSetupRuns) latestRun(path, kind string) (setupRunMeta, bool) {
+	key := setupRunKey(path)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	m, ok := s.latest[latestKey(setupRunKey(path), kind)]
+	m, ok := s.latest[latestKey(key, kind)]
 	return m, ok
 }
 

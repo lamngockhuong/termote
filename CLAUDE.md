@@ -239,6 +239,20 @@ agents <cmd>         The agents in the panes, for an orchestrator agent (native 
                      (server/cli_agents_machine.go; its jobs' owners here: server/remote_jobs.go)
 skills <cmd>         The embedded orchestrator skill for Claude Code and Codex: install, uninstall [--agent], status [--json]
                      (the same skill ships as the termote-plugins marketplace, scripts/termote-plugins.sh)
+gate [options] -- <cmd> A heavy command run once the machine has room: slots shared by every process of the user (2), a wait
+                     while it is overloaded, then the command unchanged, with its own status (75: it did not run);
+                     --max-wait, --run-anyway, --low-priority, --pause-on-hold, --max-pause, --min-free, --label
+                     (server/cli_gate.go, server/gate_run.go, server/gate_slots.go, server/gate_guard_*.go)
+gate status          The machine's load and verdict, slots, commands that run and wait, and the programs that read and
+                     write most; [--fresh] [--caches] [--json] (server/gate_status.go); --machine <label|id>, --all-machines:
+                     those of machines, through this server (server/cli_gate_machine.go, server/gate_routes.go)
+gate caches          What the caches of build tools take and the command that cleans each [--json]; caches clean [<name>...]
+                     asks for each one, in the user's own terminal only, and has its own tool clean it
+                     (server/gate_caches.go, server/cli_gate_caches.go)
+gate watch           One watcher per user shares its readings with every gate; the server is it while a gate is used;
+                     --interval, --idle-exit, --detach, --notify, --caches, --stop (server/gate_watch.go, server/cli_gate_watch.go)
+gate config <cmd>    Its settings: list, get, set, unset [--project: .termote/gate.json, which may only tighten them] [--json]
+                     (server/gate_config.go)
 debug profile <kind> The running server's Go profile (cpu, heap, goroutine, allocs) into a 0600 file for go tool pprof
                      (native only, local socket; --seconds <n> for cpu, default 30, at most 300; --out <file>; server/cli_debug.go)
 pair [options]       Make a one-time code (5 min) that signs a new device in; --role <view|full> (default view), --name <name>, --expires <12h|7d|2w|never> (default 30d),

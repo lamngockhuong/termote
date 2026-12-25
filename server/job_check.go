@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -61,6 +63,7 @@ const (
 	checkWorktreeGone    = "worktree_gone"
 	checkSubmodules      = "check_submodules"
 	checkUnapproved      = "unapproved"
+	checkNoRoom          = "check_no_room"
 	checkUnapprovedEvent = "approval ended: the repository's check commands changed"
 )
 
@@ -96,6 +99,10 @@ const (
 	maxCheckMade = 200
 )
 
+// checkBeginMost bounds the last look before the commands begin, which keeps
+// Automation from being turned off meanwhile. A variable for tests.
+var checkBeginMost = 10 * time.Second
+
 var (
 	// checkMarkWaits: how long an agent whose turn ended without the mark
 	// is left before each message: it may have reached a usage limit, which
@@ -110,6 +117,9 @@ var (
 	errRunCheckTemplate = runInvalid("run.check is for a job, not for a schedule or a pull request trigger")
 	errJobChecking      = &codedError{"job_checking", "Termote runs the job's check now: wait for it, or end the job to stop it", http.StatusConflict}
 )
+
+// errCheckMoved: the work a check waited to run on is not there any more.
+var errCheckMoved = errors.New("the work changed while the check waited")
 
 // jobCheck is how the check of a job goes.
 type jobCheck struct {
@@ -131,6 +141,9 @@ type jobCheck struct {
 	// what its workspace shows.
 	Repo string     `json:"repo,omitempty"`
 	At   *time.Time `json:"at,omitempty"`
+	// Waiting: since when a running check waits for a slot of termote gate,
+	// none of its commands run yet. An older client shows it as running.
+	Waiting *time.Time `json:"waiting,omitempty"`
 	// TurnTS: the time of the agent's entry judged last: only a newer one
 	// is judged.
 	TurnTS string      `json:"turnTs,omitempty"`
@@ -162,6 +175,10 @@ func (c *jobCheck) clone() *jobCheck {
 		t := *c.At
 		o.At = &t
 	}
+	if c.Waiting != nil {
+		t := *c.Waiting
+		o.Waiting = &t
+	}
 	if c.Nudge != nil {
 		n := *c.Nudge
 		if n.Next != nil {
@@ -183,6 +200,12 @@ func (j *job) check() *jobCheck {
 }
 
 func (j job) checking() bool { return j.Check != nil && j.Check.State == checkRunning }
+
+// checkWaits: j's check waits for its slot, none of its commands run yet.
+func (j job) checkWaits() bool { return j.checking() && j.Check.Waiting != nil }
+
+// judgeAgain has the turn of cur's check judged again, nothing spent.
+func judgeAgain(cur *job) { cur.Check.State, cur.Check.TurnTS = "", "" }
 
 // goOn has the agent, resumed after it was lost, told to go on, unless
 // another message already waits for it.
@@ -493,6 +516,11 @@ func (a *agentAPI) settleLostChecks(ctx context.Context) {
 	list, _ := a.jobs.jobs()
 	for _, j := range list {
 		if checkWatched(j) && j.checking() && !a.dispatch.checks.runs(j.ID, j.Check.RunID) && !otherServerRuns(*j.Check) {
+			if j.checkWaits() {
+				// Nothing ran, so nothing is lost.
+				a.settleRun(j.ID, j.Check.RunID, judgeAgain)
+				continue
+			}
 			a.lostCheck(ctx, j, j.Check.RunID)
 		}
 	}
@@ -507,7 +535,7 @@ func (a *agentAPI) checkJob(ctx context.Context, snap Snapshot, s dispatchSettin
 	if c.State == checkRunning {
 		return
 	}
-	if len(jobOpenAsks(f.Asks, j.ID)) > 0 || askPending(f.Asks, j.ID) {
+	if askHolds(f.Asks, j.ID) {
 		// The user's turn, or an answer on its way to the agent.
 		ck.notRested(j.ID)
 		ck.notLost(j.ID)
@@ -550,7 +578,7 @@ func (a *agentAPI) checkJob(ctx context.Context, snap Snapshot, s dispatchSettin
 	}
 	ck.notLost(j.ID)
 	var sum transcriptSummary
-	atRest := live.Status == "idle" && live.Background == ""
+	atRest := live.atRest()
 	if atRest || now.Sub(news) >= checkStallAfter {
 		var err error
 		if sum, err = a.summarizePane(live.PaneID); err != nil {
@@ -716,7 +744,7 @@ func (a *agentAPI) stopCheckAt(id, code, turnTS string) {
 // review; the store's onReview tells the user.
 func (a *agentAPI) endCheck(j *job, code, turnTS string) {
 	c := j.check()
-	c.Error, c.Nudge, c.PID, c.ProcStart = code, nil, 0, ""
+	c.Error, c.Nudge, c.PID, c.ProcStart, c.Waiting = code, nil, 0, "", nil
 	if turnTS != "" {
 		c.TurnTS = turnTS
 	}
@@ -772,7 +800,7 @@ func (a *agentAPI) lostCheck(ctx context.Context, j job, run string) {
 			done = &d
 			return nil
 		}
-		c.State, c.TurnTS, c.PID, c.ProcStart = "", "", 0, ""
+		c.State, c.TurnTS, c.PID, c.ProcStart, c.Waiting = "", "", 0, "", nil
 		a.jobs.addEvent(j, "check", "the run ended without a result: it runs again")
 		return nil
 	})
@@ -782,18 +810,31 @@ func (a *agentAPI) lostCheck(ctx context.Context, j job, run string) {
 }
 
 // turnMoved: j's agent is not at rest on the message of ts any more: it works
-// again, or somebody wrote to it. One that is gone left its work as it is.
+// again, or somebody wrote to it. One that is gone left its work as it is,
+// one that cannot be read counts as moved.
 func (a *agentAPI) turnMoved(ctx context.Context, j job, ts string) bool {
+	_, moved, err := a.turnRead(ctx, j, ts)
+	return err != nil || moved
+}
+
+// turnRead is turnMoved, telling one that cannot be read apart, with the agent
+// as it is.
+func (a *agentAPI) turnRead(ctx context.Context, j job, ts string) (live jobLive, moved bool, err error) {
 	snap, err := a.freshSnapshot(ctx)
 	if err != nil {
-		return true
+		return live, false, err
 	}
+	live = a.jobLiveIn(snap, j)
 	moved, known := a.turnNow(snap, j, ts)
-	return moved || !known
+	if !known {
+		return live, false, errors.New("the agent's turn cannot be read")
+	}
+	return live, moved, nil
 }
 
 // runCheck judges job j's work, its agent done at turn: the worktree first,
-// then the check commands (as run), then what they were run on again.
+// then, once the check has a slot, its commands (as run), then what they
+// were run on again.
 func (a *agentAPI) runCheck(ctx context.Context, j job, run, turn string) {
 	t := j.Dispatch.Tree
 	if t == nil || a.files == nil {
@@ -815,19 +856,29 @@ func (a *agentAPI) runCheck(ctx context.Context, j job, run, turn string) {
 		return
 	}
 	self := askSelfClaim()
+	var off <-chan struct{}
+	// Before the lock: it reads where the repository is, from a disk that may
+	// not answer. The update sees an approval taken back since.
+	if !a.dispatchApproved(j) {
+		log.Printf("job check %s: %v", j.ID, errDispatchUnapproved)
+		return
+	}
 	err = a.dispatch.whileOn(func() error {
-		if !a.dispatchApproved(j) {
-			return errDispatchUnapproved
-		}
-		saved, err := a.jobs.update(j.ID, "", func(cur *job) error {
-			if !checkWatched(*cur) || cur.checking() || cur.Agent.Session != j.Agent.Session || runDigest(*cur) != runDigest(j) {
+		off = a.dispatch.off
+		saved, err := a.jobs.updateIn(j.ID, "", func(f *jobFile, cur *job) error {
+			if askHolds(f.Asks, j.ID) || !checkWatched(*cur) || cur.checking() || cur.Agent.Session != j.Agent.Session || !reflect.DeepEqual(cur.Run, j.Run) ||
+				runDigest(*cur) != runDigest(j) {
 				return errNoChange
 			}
 			at := a.jobs.now().UTC()
 			c := cur.check()
-			c.State, c.RunID, c.PID, c.ProcStart, c.Head, c.At = checkRunning, run, self.PID, self.ProcStart, head, &at
+			c.State, c.RunID, c.PID, c.ProcStart, c.Head = checkRunning, run, self.PID, self.ProcStart, head
 			c.TurnTS, c.Nudge, c.Error, c.Repo = turn, nil, "", cur.Repo
-			a.jobs.addEvent(cur, "check", "started at "+shortSHA(head))
+			if a.checkGate != nil {
+				c.Waiting = &at
+				return nil
+			}
+			a.checkStarted(cur)
 			return nil
 		})
 		if err == nil {
@@ -841,15 +892,33 @@ func (a *agentAPI) runCheck(ctx context.Context, j job, run, turn string) {
 		}
 		return
 	}
-	auditf("job_check_started", "job", j.ID, "run", run, "head", shortSHA(head), "round", j.check().Rounds)
-	if _, err := a.setup.startCheck(run, j.Repo, t.Dir, t.Branch, j.Run.Approval.CheckSum); err != nil {
+	var wait func(context.Context, io.Writer, func() bool) setupSlot
+	var waited error // why the commands did not begin; written before the run ends
+	if a.checkGate == nil {
+		auditCheckStarted(j)
+	} else {
+		wait = func(ctx context.Context, lg io.Writer, begin func() bool) setupSlot {
+			slot, err := a.checkGate.wait(ctx, t.Dir, off, lg)
+			if err != nil {
+				waited = err
+				return nil
+			}
+			if waited = a.beginCheck(ctx, j, off, begin); waited != nil {
+				slot.close()
+				return nil
+			}
+			slot.begun()
+			return slot
+		}
+	}
+	if _, err := a.setup.startCheck(run, j.Repo, t.Dir, t.Branch, j.Run.Approval.CheckSum, wait); err != nil {
 		log.Printf("job check %s: start: %v", j.ID, err)
 		switch {
 		case errors.Is(err, errCheckMissing):
 			a.settleRun(j.ID, run, func(cur *job) { a.endCheck(cur, checkUnapproved, "") })
 		case errors.Is(err, errSetupRunning):
 			// A setup the user runs again: after it.
-			a.settleRun(j.ID, run, func(cur *job) { cur.Check.State, cur.Check.TurnTS = "", "" })
+			a.settleRun(j.ID, run, judgeAgain)
 		default:
 			a.lostCheck(ctx, j, run)
 		}
@@ -862,6 +931,20 @@ func (a *agentAPI) runCheck(ctx context.Context, j job, run, turn string) {
 	m := a.setup.runs.wait(ctx, run)
 	if ctx.Err() != nil {
 		// The server stops: the next one finds the run lost.
+		return
+	}
+	if waited != nil {
+		log.Printf("job check %s: %v", j.ID, waited)
+		a.settleRun(j.ID, run, func(cur *job) {
+			if errors.Is(waited, errCheckNoRoom) {
+				a.endCheck(cur, checkNoRoom, "")
+				return
+			}
+			judgeAgain(cur)
+			if errors.Is(waited, errCheckMoved) {
+				a.jobs.addEvent(cur, "check", "the work changed while it waited: judged again")
+			}
+		})
 		return
 	}
 	code := ""
@@ -880,7 +963,7 @@ func (a *agentAPI) runCheck(ctx context.Context, j job, run, turn string) {
 		// Files may have changed under the commands: the agent's next turn
 		// is judged instead, and nothing is spent.
 		a.settleRun(j.ID, run, func(cur *job) {
-			cur.Check.State, cur.Check.TurnTS = "", ""
+			judgeAgain(cur)
 			a.jobs.addEvent(cur, "check", "its agent went on meanwhile: judged again after its turn")
 		})
 		return
@@ -907,6 +990,105 @@ func (a *agentAPI) runCheck(ctx context.Context, j job, run, turn string) {
 	}
 }
 
+// checkStarted records in cur that the commands of its check begin.
+func (a *agentAPI) checkStarted(cur *job) {
+	at := a.jobs.now().UTC()
+	cur.Check.At, cur.Check.Waiting = &at, nil
+	a.jobs.addEvent(cur, "check", "started at "+shortSHA(cur.Check.Head))
+}
+
+func auditCheckStarted(j job) {
+	auditf("job_check_started", "job", j.ID, "run", j.Check.RunID, "head", shortSHA(j.Check.Head), "round", j.Check.Rounds)
+}
+
+// checkLooked runs between beginCheck's two looks. A variable for tests.
+var checkLooked = func() {}
+
+// beginCheck has the commands of j's check, which waited, begin: only on the
+// work, the approval and the turn it was recorded for, and while Automation is
+// on, and was all along (off, closed once it is turned off). The look and the
+// step from waiting to running are one with respect to Automation turned off,
+// a change to the job, a question about it and an end of the wait.
+func (a *agentAPI) beginCheck(ctx context.Context, j job, off <-chan struct{}, begin func() bool) error {
+	t, c := *j.Dispatch.Tree, *j.Check
+	// All of the worktree, which may take a while, before the lock.
+	// Beside this, as the disk may be gone while the slot is held.
+	type tree struct{ head, problem string }
+	read, stop := context.WithTimeout(ctx, checkGitTimeout)
+	now, err := gateTry(read, checkLooks, "worktree of job "+j.ID, func() (tree, error) {
+		head, problem, err := a.checkTree(read, t, j.Repo, c.Made)
+		return tree{head, problem}, err
+	})
+	stop()
+	if err != nil {
+		return err
+	}
+	if head, problem := now.head, now.problem; head != c.Head || problem != "" {
+		return errCheckMoved
+	}
+	checkLooked()
+	return a.dispatch.whileOn(func() error {
+		select {
+		case <-off:
+			return errCheckUnwaited
+		default:
+		}
+		ctx, cancel := context.WithTimeout(ctx, checkBeginMost)
+		defer cancel()
+		// Beside this, which only waits so long: a read may wait for others of
+		// a transcript, or for a disk, that take no notice of ctx.
+		now, err := gateTry(ctx, checkLooks, "job "+j.ID, func() (job, error) { return a.lastLook(ctx, j) })
+		if err != nil {
+			return err
+		}
+		saved, err := a.jobs.updateIn(j.ID, "", func(f *jobFile, cur *job) error {
+			if askHolds(f.Asks, j.ID) || !checkWatched(*cur) || !cur.checkWaits() || cur.Check.RunID != c.RunID ||
+				!reflect.DeepEqual(cur.Run, now.Run) || runDigest(*cur) != runDigest(j) || !begin() {
+				return errCheckUnwaited
+			}
+			a.checkStarted(cur)
+			return nil
+		})
+		if err == nil {
+			auditCheckStarted(saved)
+		}
+		return err
+	})
+}
+
+// checkLooks are the looks of beginCheck that did not come back, whose time is
+// that of their context.
+var checkLooks = newGateLooks(time.Hour)
+
+// lastLook reads what the check of j, which has its slot, is to run on: errors
+// say what is not as recorded. It returns the job as it is now.
+func (a *agentAPI) lastLook(ctx context.Context, j job) (job, error) {
+	now, ok := a.jobs.job(j.ID)
+	if !ok || !a.dispatchApproved(now) {
+		return now, errDispatchUnapproved
+	}
+	if head, err := a.treeHead(ctx, j.Dispatch.Tree.Dir); err != nil {
+		return now, err
+	} else if head != j.Check.Head {
+		return now, errCheckMoved
+	}
+	live, moved, err := a.turnRead(ctx, j, j.Check.TurnTS)
+	switch {
+	case err != nil:
+	case moved:
+		err = errCheckMoved
+	case !live.atRest():
+		err = errors.New("the agent is gone or has something in the background")
+	}
+	return now, err
+}
+
+// askHolds: a question about job id is the user's to answer, or its answer is on
+// its way to the agent: nothing is judged or run before.
+func askHolds(asks []ask, id string) bool {
+	return len(jobOpenAsks(asks, id)) > 0 || askPending(asks, id)
+}
+
 // checkRuns: run is still the check going on of job id.
 func (a *agentAPI) checkRuns(id, run string) bool {
 	list, _ := a.jobs.jobs()
@@ -921,7 +1103,7 @@ func (a *agentAPI) settleRun(id, run string, op func(*job)) {
 			return errNoChange
 		}
 		op(j)
-		j.Check.PID, j.Check.ProcStart = 0, ""
+		j.Check.PID, j.Check.ProcStart, j.Check.Waiting = 0, "", nil
 		done = j.clone()
 		return nil
 	}) && done.State == "review" {

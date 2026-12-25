@@ -19,6 +19,7 @@ import (
 var preambleSums = map[int]string{
 	1: "a1648e05ebee4db3324b54b1e5d0db51705850c84493b67a1cdbb46a1bf14061",
 	2: "ee302a4ea2943ddcb17543aea4139487ae58ea8df9e7bb273b7b245fa05318d0",
+	3: "8f61e7bfd4747a38cbb636154740aa742b1f49bcba7415b127c599b734197a29",
 }
 
 func TestUnattendedPreambleVersionPinned(t *testing.T) {

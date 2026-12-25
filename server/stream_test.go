@@ -74,6 +74,8 @@ func TestMain(m *testing.M) {
 		helperTree()
 	case "sleep":
 		time.Sleep(5 * time.Minute)
+	case "gate":
+		helperGate()
 	case "ready-sleep":
 		// READY says the process has finished starting, then it sleeps.
 		fmt.Println("READY")
