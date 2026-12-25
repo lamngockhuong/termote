@@ -110,6 +110,27 @@ Cài từ đầu? Hãy làm theo bài [Điều khiển Claude Code từ điện 
   `$skill` của Codex) hiện thành một chip, rê chuột vào thì thấy mô tả. Một từ không trùng tên nào, như
   một đường dẫn, vẫn là chữ thường.
 
+<a id="finding-in-the-conversation"></a>
+
+### Tìm trong hội thoại
+
+Bấm **Ctrl+F** (**Cmd+F** trên máy Mac) khi đang ở chế độ xem Chat hoặc ô soạn tin, hay bấm biểu tượng kính lúp
+ở đầu Chat, rồi gõ từ cần tìm. Termote tìm trong tin nhắn của bạn và câu trả lời của agent, không tìm trong các
+bước dùng công cụ và output của chúng. Kết quả bắt đầu từ tin khớp mới nhất, chữ khớp được tô sáng.
+
+| Phím                        | Tác dụng                      |
+| --------------------------- | ----------------------------- |
+| Ctrl+F (Cmd+F trên máy Mac) | Mở ô tìm, hoặc quay lại ô tìm |
+| Enter hoặc F3               | Tin cũ hơn                    |
+| Shift+Enter hoặc Shift+F3   | Tin mới hơn                   |
+| Escape                      | Đóng ô tìm                    |
+
+- `Tin 3/12` đếm số tin, dù mỗi tin có bao nhiêu chỗ khớp.
+- Các tin cũ chưa tải sẽ được đọc dần trong lúc tìm, tối đa 2.000 mục (tin nhắn và các bước dùng công cụ). Với
+  hội thoại dài hơn, bấm **Tìm trong tin cũ hơn** để tìm tiếp.
+- Khi mở một phiên cũ từ lịch sử hoặc hội thoại của một subagent, bạn tìm theo cùng cách này. Thiết bị chỉ xem
+  cũng tìm được.
+
 ## Gửi tin nhắn
 
 Gõ vào ô ở dưới cùng rồi bấm nút gửi (trên máy tính là Ctrl+Enter). Muốn chỉ bấm Enter là gửi, hãy chọn

@@ -386,6 +386,7 @@ function SessionScreen({
   const { t } = useT()
   const back = useHistoryClose(onBack)
   const usage = useSessionUsage(paneId, session.agent, session.id)
+  const [findSlot, setFindSlot] = useState<HTMLElement | null>(null)
   const open = useMemo(
     () =>
       openFile
@@ -426,6 +427,7 @@ function SessionScreen({
             />
           )}
         </span>
+        <span ref={setFindSlot} className="shrink-0" />
       </div>
       {openTouched && sessionFilesAgent(session.agent) && (
         <TouchedFilesSection
@@ -441,6 +443,7 @@ function SessionScreen({
         sessionId={session.id}
         notify={notify}
         openFile={open}
+        findSlot={findSlot}
       />
       {actions}
     </div>

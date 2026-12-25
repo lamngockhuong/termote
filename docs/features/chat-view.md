@@ -113,6 +113,24 @@ condition drops, while the session list catches up with an agent that is startin
   calls or their output, no notes such as `!` command output or hook output, and a compaction
   summary reads "Context compacted" (`server/agent.go#viewTranscript`).
 
+### Finding in the conversation
+
+- Ctrl+F (Cmd+F on Apple platforms) in Chat or its message box, or the header's magnifier, opens a find
+  bar. The same bar is in an old session's and a subagent's conversation
+  (`pwa/src/hooks/use-chat-find.ts#useChatFind`, `#forList`,
+  `pwa/src/components/chat-find-bar.tsx#ChatFindBar`,
+  `pwa/src/components/history-transcript-view.tsx#TranscriptReader`). Every role has it: it reads only
+  what the device may already read.
+- What matches is a message: the user's and the agent's text, as written and without Markdown's marks.
+  Notes, summaries, thinking and tool calls are not searched, nor a correction the bubbles layout leaves
+  out (`pwa/src/utils/chat-find.ts#chatFindMatches`, `#withoutMarks`).
+- It starts at the newest match, and Enter goes to an older one. The current message is kept by its id as
+  others come in. A message not drawn is drawn first; one whose match does not show, such as a link's
+  address, is boxed (`pwa/src/hooks/use-chat-find.ts#useChatFind`).
+- Older entries are read one page at a time while there are words to find, without moving the page, up to
+  2,000 entries held (`pwa/src/hooks/use-chat-find.ts#CHAT_FIND_MAX`). Past that, or after a read that
+  failed, **Search older messages** goes on.
+
 ### Sending a message
 
 - Messages are refused in these cases:
@@ -359,6 +377,8 @@ settings are stored with the device's other settings in localStorage `termote-se
 - Starting an agent from Chat is not offered on psmux (`server/mux_tmux.go#tmuxMux.Caps`).
 - The reply being written is read for Claude Code only, from the screen alone
   (`server/agent_claude_writing.go`).
+- Find does not search tool calls or their output, and does not ignore accents: "tim" does not find "tìm"
+  (`pwa/src/utils/chat-find.ts#compileChatFind`).
 
 ## Open questions
 

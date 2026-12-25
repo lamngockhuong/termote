@@ -111,6 +111,17 @@ export const FIXED_SHORTCUTS: FixedGroup[] = [
     ],
   },
   {
+    id: 'chat-find',
+    title: 'chat.find.label',
+    docs: { page: '/usage/agent-chat/', id: 'finding-in-the-conversation' },
+    items: [
+      { keys: ['Mod+F'], desc: 'help.keys.findOpen' },
+      { keys: ['Enter', 'F3'], desc: 'chat.find.up' },
+      { keys: ['Shift+Enter', 'Shift+F3'], desc: 'chat.find.down' },
+      { keys: ['Escape'], desc: 'help.keys.findClose' },
+    ],
+  },
+  {
     id: 'definition',
     title: 'help.keys.definition',
     docs: { page: '/usage/keyboard/', id: 'going-to-a-definition' },

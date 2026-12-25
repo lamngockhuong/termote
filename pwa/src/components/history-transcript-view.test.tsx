@@ -1,7 +1,25 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import type { TranscriptEntry } from '../hooks/use-mux-api'
-import { HistoryTranscriptView } from './history-transcript-view'
+import {
+  HistoryTranscriptView,
+  TranscriptReader,
+} from './history-transcript-view'
 
 const ID = 'aaaaaaaa-0000-4000-8000-000000000001'
 
@@ -151,6 +169,142 @@ describe('HistoryTranscriptView', () => {
     expect(
       screen.queryByRole('button', { name: 'Show earlier messages' }),
     ).toBeNull()
+  })
+
+  it('finds in it, reading older messages out of the page until shown', async () => {
+    const older = Array.from({ length: 160 }, (_, i) =>
+      entry(`o${i}`, `old ${i}`),
+    )
+    replies.push(
+      () =>
+        json(200, {
+          entries: [entry('a', 'hello')],
+          before: 'b1',
+          reset: true,
+        }),
+      () => json(200, { entries: older, before: 'b2', reset: false }),
+      () => json(200, { entries: [entry('p', 'first')], reset: false }),
+    )
+    let height = 500
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(
+      () => height,
+    )
+    const slot = document.createElement('span')
+    document.body.append(slot)
+    onTestFinished(() => slot.remove())
+    render(
+      <HistoryTranscriptView
+        paneId="p1"
+        agent="claude"
+        sessionId={ID}
+        notify={vi.fn()}
+        findSlot={slot}
+      />,
+    )
+    const list = await screen.findByTestId('history-transcript')
+    list.scrollTop = 100
+    fireEvent.click(
+      within(slot).getByRole('button', { name: 'Find in conversation' }),
+    )
+    const box = screen.getByRole('textbox', { name: 'Find' })
+    fireEvent.change(box, { target: { value: 'nowhere' } })
+    expect(await screen.findByText('No matches')).toBeTruthy()
+    expect(fetch).toHaveBeenCalledTimes(3)
+    expect(screen.queryByText('old 159')).toBeNull()
+    expect(list.scrollTop).toBe(100)
+
+    // Shown a part at a time, the entry being read staying in place
+    const showEarlier = () => {
+      list.scrollTop = 100
+      height += 300
+      const was = height - 300
+      // The height before the press, then the one after it
+      let reads = 0
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(
+        () => (reads++ ? height : was),
+      )
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Show earlier messages' }),
+      )
+    }
+    showEarlier()
+    expect(screen.getByText('old 10')).toBeTruthy()
+    expect(screen.queryByText('old 9')).toBeNull()
+    expect(list.scrollTop).toBe(400)
+    showEarlier()
+    expect(screen.getByText('first')).toBeTruthy()
+    expect(list.scrollTop).toBe(400)
+    expect(
+      screen.queryByRole('button', { name: 'Show earlier messages' }),
+    ).toBeNull()
+  })
+
+  it('draws an older message find goes to', async () => {
+    replies.push(
+      () =>
+        json(200, {
+          entries: [entry('a', 'hello')],
+          before: 'b1',
+          reset: true,
+        }),
+      () =>
+        json(200, {
+          entries: [entry('x', 'too old'), entry('y', 'the words')],
+          reset: false,
+        }),
+    )
+    view()
+    await screen.findByTestId('history-transcript')
+    fireEvent.keyDown(document.body, { key: 'f', ctrlKey: true })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Find' }), {
+      target: { value: 'the words' },
+    })
+    expect(await screen.findByText('the words')).toBeTruthy()
+    expect(screen.queryByText('too old')).toBeNull()
+    expect(screen.getByText('Message 1 of 1')).toBeTruthy()
+  })
+
+  it('keeps those drawn as a running conversation goes on', async () => {
+    const loadOlder = vi.fn()
+    const reader = (entries: TranscriptEntry[], loading = false) => (
+      <TranscriptReader
+        entries={entries}
+        hasOlder
+        loadingOlder={loading}
+        loadOlder={loadOlder}
+        scroll="follow"
+        working
+        notify={vi.fn()}
+        imagePane=""
+        testId="reader"
+      />
+    )
+    const { rerender } = render(reader([entry('a', 'hello')]))
+    fireEvent.keyDown(document.body, { key: 'f', ctrlKey: true })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Find' }), {
+      target: { value: 'hello' },
+    })
+    await waitFor(() => expect(loadOlder).toHaveBeenCalled())
+    rerender(reader([entry('o', 'older'), entry('a', 'hello')]))
+    expect(screen.queryByText('older')).toBeNull()
+    rerender(
+      reader([entry('o', 'older'), entry('a', 'hello'), entry('b', 'newer')]),
+    )
+    expect(screen.getByText('hello')).toBeTruthy()
+    expect(screen.getByText('newer')).toBeTruthy()
+    expect(screen.queryByText('older')).toBeNull()
+    // Shown while find reads the page before: that one stays out
+    const held = [entry('o', 'older'), entry('a', 'hello'), entry('b', 'newer')]
+    rerender(reader(held, true))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show earlier messages' }),
+    )
+    expect(screen.getByText('older')).toBeTruthy()
+    rerender(reader([entry('p', 'oldest'), ...held]))
+    expect(screen.queryByText('oldest')).toBeNull()
+    // Started over: all of it
+    rerender(reader([entry('x', 'new one'), entry('y', 'new two')]))
+    expect(screen.getByText('new one')).toBeTruthy()
   })
 
   it('says an empty conversation, a gone session and a failure', async () => {

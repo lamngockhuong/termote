@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import type { SubagentNode } from '../hooks/use-mux-api'
 import { useSubagentTranscript } from '../hooks/use-subagent-transcript'
 import { useSubagents } from '../hooks/use-subagents'
@@ -49,6 +49,7 @@ export function SubagentTranscriptSheet({
   const listed = !!found || !tree
   const live = listed && node?.status === 'running'
   const now = useServerSeconds(!!target && live, clockOffset)
+  const [findSlot, setFindSlot] = useState<HTMLElement | null>(null)
   return (
     <Sheet
       isOpen={!!target}
@@ -59,18 +60,21 @@ export function SubagentTranscriptSheet({
     >
       {target && node && (
         <div className="flex h-[min(75vh,48rem)] flex-col">
-          <div className="shrink-0 border-b border-border px-4 py-2 text-[12px]">
-            {node.description && (
-              <p className="truncate text-fg">
-                {visibleUnsafe(node.description)}
+          <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2 text-[12px]">
+            <div className="min-w-0 flex-1">
+              {node.description && (
+                <p className="truncate text-fg">
+                  {visibleUnsafe(node.description)}
+                </p>
+              )}
+              <p
+                className="text-fg-muted"
+                data-status={live ? 'running' : node.status}
+              >
+                {subagentFacts(live ? node : notRunning(node), now, t)}
               </p>
-            )}
-            <p
-              className="text-fg-muted"
-              data-status={live ? 'running' : node.status}
-            >
-              {subagentFacts(live ? node : notRunning(node), now, t)}
-            </p>
+            </div>
+            <span ref={setFindSlot} className="shrink-0" />
           </div>
           <SubagentConversation
             key={`${target.paneId}\0${node.id}`}
@@ -79,6 +83,7 @@ export function SubagentTranscriptSheet({
             live={live}
             listed={listed}
             notify={notify}
+            findSlot={findSlot}
           />
         </div>
       )}
@@ -100,12 +105,14 @@ function SubagentConversation({
   live,
   listed,
   notify,
+  findSlot,
 }: {
   paneId: string
   agentId: string
   live: boolean
   listed: boolean
   notify: (message: string) => void
+  findSlot: Element | null
 }) {
   const { t } = useT()
   const s = useSubagentTranscript(paneId, agentId, live, listed)
@@ -137,6 +144,7 @@ function SubagentConversation({
       working={live}
       notify={notify}
       imagePane=""
+      findSlot={findSlot}
       testId="subagent-transcript"
       empty={t('chat.subagent.empty')}
       notice={

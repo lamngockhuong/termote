@@ -21,6 +21,7 @@ import { useAgentPrompt } from '../hooks/use-agent-prompt'
 import { useAgentTranscript } from '../hooks/use-agent-transcript'
 import { useChatColumn } from '../hooks/use-chat-column'
 import { useChatCommands } from '../hooks/use-chat-commands'
+import { useChatFind } from '../hooks/use-chat-find'
 import { useDomSelection } from '../hooks/use-dom-selection'
 import {
   FOLLOW_NOTICES,
@@ -42,6 +43,7 @@ import { useT } from '../i18n/i18n-context'
 import { toAgentStatus } from '../types/session'
 import { agentModesOf } from '../utils/agent-modes'
 import { canResumeHere, canStartAgent, paneCommand } from '../utils/agent-start'
+import { entriesAfter } from '../utils/chat-find'
 import {
   matchOutgoing,
   removeOutgoing,
@@ -67,8 +69,13 @@ import {
 } from './chat-activity-row'
 import { ChatAsks } from './chat-asks'
 import { ChatFileLinkContext } from './chat-file-link'
+import { ChatFindBar, ChatFindButton } from './chat-find-bar'
 import { ChatImageViewer } from './chat-image-viewer'
-import { ChatCommandsContext, ChatMarkdownContext } from './chat-message'
+import {
+  ChatCommandsContext,
+  ChatFoundContext,
+  ChatMarkdownContext,
+} from './chat-message'
 import { ChatOutgoing } from './chat-outgoing'
 import { ChatPendingFirst } from './chat-pending-first'
 import { ChatQueued } from './chat-queued'
@@ -112,6 +119,8 @@ import { ConfirmDialog } from './ui/confirm-dialog'
 export const RENDER_WINDOW = 150
 // Within this many pixels of the bottom, the list follows new entries.
 const STICK_DISTANCE = 48
+const nearBottom = (el: HTMLElement) =>
+  el.scrollHeight - el.scrollTop - el.clientHeight < STICK_DISTANCE
 // Room left above a message the rail jumped to
 const JUMP_MARGIN = 12
 
@@ -720,8 +729,7 @@ function AgentChat({
     const el = listRef.current
     /* v8 ignore next */
     if (!el) return
-    const bottom =
-      el.scrollHeight - el.scrollTop - el.clientHeight < STICK_DISTANCE
+    const bottom = nearBottom(el)
     topRef.current = el.scrollTop
     setAtBottom(bottom)
     if (bottom) setUnseen(false)
@@ -749,8 +757,44 @@ function AgentChat({
       fromServer: hidden === 0,
     }
     if (hidden > 0) setShown((n) => n + RENDER_WINDOW)
-    else t.loadOlder()
+    else loadOlder()
   }
+
+  const { loadOlder } = t
+  const loadForFind = useCallback(() => {
+    // Those it brings stay out of the page, which then does not move
+    setShown((n) => Math.min(n, t.entries.length))
+    loadOlder()
+  }, [t.entries.length, loadOlder])
+  // One that comes in takes none away from a reader above the end, who may be
+  // at the first one drawn, nor while fewer than the usual are drawn
+  const [end, setEnd] = useState(lastId)
+  if (end !== lastId) {
+    setEnd(lastId)
+    const added = entriesAfter(t.entries, end)
+    setShown((n) =>
+      added !== undefined && !atBottom
+        ? n + added
+        : Math.max(n, Math.min(RENDER_WINDOW, n + (added ?? RENDER_WINDOW))),
+    )
+  }
+  // Find draws a message not drawn yet, and leaves the end of the list for
+  // it, as a reader scrolling up does
+  const find = useChatFind({
+    listRef,
+    of: placeKey,
+    entries: t.entries,
+    hidden,
+    draw: (from) => setShown(t.entries.length - from),
+    hasOlder: !!t.before,
+    loadingOlder: t.loadingOlder,
+    loadOlder: loadForFind,
+    onMoved: () => {
+      const el = listRef.current as HTMLElement
+      atBottomRef.current = nearBottom(el)
+      onScroll()
+    },
+  })
 
   // The rail's ticks: pressing one brings that message to the top of the
   // list, drawing the entries from it on first when it is not drawn yet
@@ -866,7 +910,7 @@ function AgentChat({
       ? shownPane?.label
       : shownPane?.name
   return (
-    <div className="relative flex h-full flex-col">
+    <div data-chat-view="" className="relative flex h-full flex-col">
       <header className="@container flex shrink-0 items-center gap-2 border-b border-border px-3 py-1 text-[12px]">
         <AgentStatusBadge status={status} />
         <span className="flex min-w-0 flex-1 items-center gap-2">
@@ -890,6 +934,7 @@ function AgentChat({
             {translate('chat.view.reconnecting')}
           </span>
         )}
+        <ChatFindButton find={find} />
         {openHistory && mux.caps.files && paneId && (
           <IconButton
             size="sm"
@@ -901,6 +946,7 @@ function AgentChat({
           </IconButton>
         )}
       </header>
+      <ChatFindBar find={find} />
       {/* The jump to the end sits on the list's bottom edge, above the
           subagents and questions under it */}
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -938,90 +984,92 @@ function AgentChat({
             <ChatImageViewer paneId={paneId} notify={notify}>
               <ChatMarkdownContext.Provider value={markdown}>
                 <ChatCommandsContext.Provider value={commands}>
-                  <div
-                    ref={contentRef}
-                    data-chat-column
-                    className={`space-y-3 ${column}`}
-                  >
-                    {(hidden > 0 || t.before) && (
-                      <div className="flex justify-center">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={t.loadingOlder}
-                          onClick={showEarlier}
-                        >
-                          {t.loadingOlder
-                            ? translate('chat.view.loadingOlder')
-                            : translate('chat.view.showEarlier')}
-                        </Button>
-                      </div>
-                    )}
-                    {visible.length === 0 && sent.waiting.length === 0 && (
-                      <p className="text-center text-fg-muted">
-                        {translate('chat.view.empty')}
-                      </p>
-                    )}
-                    <ChatTranscriptList
-                      entries={t.entries}
-                      hidden={hidden}
-                      runs={runs}
-                      working={status === 'working'}
-                      waiting={status === 'blocked'}
-                      settled={settled}
-                      enters={(id, index) =>
-                        isNew(id) &&
-                        index > firstKnown &&
-                        !tookPlace.current.ids.has(id)
-                      }
-                    />
-                    <ChatOutgoing list={sentHere} />
-                    {/* The messages waiting in its queue, as the terminal
-                        shows them above the working line */}
-                    {queueShown && session.paneId && (
-                      <ChatQueued
-                        paneId={session.paneId}
-                        status={status}
-                        agent={agent}
+                  <ChatFoundContext.Provider value={find.foundId}>
+                    <div
+                      ref={contentRef}
+                      data-chat-column
+                      className={`space-y-3 ${column}`}
+                    >
+                      {(hidden > 0 || t.before) && (
+                        <div className="flex justify-center">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={t.loadingOlder}
+                            onClick={showEarlier}
+                          >
+                            {t.loadingOlder
+                              ? translate('chat.view.loadingOlder')
+                              : translate('chat.view.showEarlier')}
+                          </Button>
+                        </div>
+                      )}
+                      {visible.length === 0 && sent.waiting.length === 0 && (
+                        <p className="text-center text-fg-muted">
+                          {translate('chat.view.empty')}
+                        </p>
+                      )}
+                      <ChatTranscriptList
                         entries={t.entries}
-                        sent={sentQueued}
+                        hidden={hidden}
+                        runs={runs}
+                        working={status === 'working'}
+                        waiting={status === 'blocked'}
+                        settled={settled}
+                        enters={(id, index) =>
+                          isNew(id) &&
+                          index > firstKnown &&
+                          !tookPlace.current.ids.has(id)
+                        }
                       />
-                    )}
-                    {chatWritingPreview &&
-                      status === 'working' &&
-                      chatInputAgent(session.agentName) && (
-                        <ChatWriting
+                      <ChatOutgoing list={sentHere} />
+                      {/* The messages waiting in its queue, as the terminal
+                        shows them above the working line */}
+                      {queueShown && session.paneId && (
+                        <ChatQueued
                           paneId={session.paneId}
                           status={status}
                           agent={agent}
                           entries={t.entries}
+                          sent={sentQueued}
                         />
                       )}
-                    {status === 'working' ? (
-                      <ChatActivity
-                        paneId={
-                          chatInputAgent(session.agentName)
-                            ? session.paneId
-                            : undefined
-                        }
-                        status={status}
-                        agent={agent}
-                      />
-                    ) : sentHere.some((o) => o.state === 'sent') ? (
-                      // Sent, the agent not working yet: it starts reading
-                      // it, so its working row shows at once
-                      <ChatActivityRow activity={null} agent={agent} />
-                    ) : (
-                      !runningChip &&
-                      chatInputAgent(session.agentName) &&
-                      session.paneId && (
-                        <ChatBackground
-                          paneId={session.paneId}
+                      {chatWritingPreview &&
+                        status === 'working' &&
+                        chatInputAgent(session.agentName) && (
+                          <ChatWriting
+                            paneId={session.paneId}
+                            status={status}
+                            agent={agent}
+                            entries={t.entries}
+                          />
+                        )}
+                      {status === 'working' ? (
+                        <ChatActivity
+                          paneId={
+                            chatInputAgent(session.agentName)
+                              ? session.paneId
+                              : undefined
+                          }
                           status={status}
+                          agent={agent}
                         />
-                      )
-                    )}
-                  </div>
+                      ) : sentHere.some((o) => o.state === 'sent') ? (
+                        // Sent, the agent not working yet: it starts reading
+                        // it, so its working row shows at once
+                        <ChatActivityRow activity={null} agent={agent} />
+                      ) : (
+                        !runningChip &&
+                        chatInputAgent(session.agentName) &&
+                        session.paneId && (
+                          <ChatBackground
+                            paneId={session.paneId}
+                            status={status}
+                          />
+                        )
+                      )}
+                    </div>
+                  </ChatFoundContext.Provider>
                 </ChatCommandsContext.Provider>
               </ChatMarkdownContext.Provider>
             </ChatImageViewer>

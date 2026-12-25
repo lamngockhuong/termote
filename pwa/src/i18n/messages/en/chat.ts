@@ -57,6 +57,15 @@ export default {
   'chat.view.empty': 'No messages yet.',
   'chat.view.newMessages': 'New messages',
   'chat.view.scrollToBottom': 'Scroll to bottom',
+
+  // Finding in the conversation (chat-find-bar.tsx)
+  'chat.find.label': 'Find in conversation',
+  'chat.find.at': 'Message {current} of {total}',
+  'chat.find.up': 'Older message',
+  'chat.find.upTitle': 'Older message (Enter, F3)',
+  'chat.find.down': 'Newer message',
+  'chat.find.downTitle': 'Newer message (Shift+Enter, Shift+F3)',
+  'chat.find.older': 'Search older messages',
   // The rail of the reader's own messages beside the conversation
   // (components/chat-turn-rail.tsx)
   'chat.rail.label': 'Your messages',
