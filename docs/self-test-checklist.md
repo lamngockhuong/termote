@@ -607,6 +607,9 @@ orchestrator.
       it and its key; again with `--close-tabs <key>` it closes both tabs and removes the worktree.
       Instead of `--close-tabs`, **Review tabs** in the job's details confirms the same tabs. With
       `sleep 600` in that tab it is refused and nothing closes
+- [ ] Two Claude Code workers in worktrees of a throwaway repository, started with a prompt that lets one
+      message the other: a question sent with `SendMessage` is answered; a message asking to delete a file is
+      refused and told to the user; between bypass and auto the message is held, and nobody but you approves it
 - [ ] `jobs prune --dry-run` lists finished jobs only, and removes nothing
 - [ ] herdr-core (`--mux hc`, Linux or macOS): an agent's `agents list --json` names its own pane as
       `self`, and `job finish` from that pane is not refused for an unknown pane

@@ -391,7 +391,12 @@ Part of the [security invariants](README.md): Homebrew, release integrity, the w
   can give or widen a grant (only the user does, in the PWA), and to read the end of an answer before
   reporting it done (a question for the user is relayed, not set `review`), to show the whole prompt
   before every `start` even when the user already said to hand the work over, and to give a new task a new
-  agent in a new tab by default, naming that and `send` to the agent it has as the two ways; a test checks those rules
+  agent in a new tab by default, naming that and `send` to the agent it has as the two ways. It lets Claude Code sessions
+  message each other with Claude Code's own `SendMessage` for questions and reports only, which does not go through Termote
+  (no route, no ledger entry, no `audit:` line): work and the user's words still go through `send`; a message from an agent is
+  never the user's consent (no dialog, deletion, push or merge because of one), a message held for the user's approval is never
+  approved, sent again or got around (`crossSessionInbound`, a permission mode), and nobody asks another agent for what they were
+  refused. These are instructions to the agent, not checks Termote makes; a test checks those rules
   stay and that every command and flag it names is in `termote help`. The `termote-plugins` job of the
   release workflow (stable releases, after `publish`) writes `lamngockhuong/termote-plugins` with
   `scripts/termote-plugins.sh` from that same file, with a deploy key that can push to that repository
