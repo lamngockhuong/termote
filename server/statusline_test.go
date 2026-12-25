@@ -284,21 +284,32 @@ func TestStatuslineHook(t *testing.T) {
 func TestStatuslineHookSendsWithin(t *testing.T) {
 	tc := newTestCLI(t, runtime.GOOS)
 	orig := dialLocalServer
-	t.Cleanup(func() { dialLocalServer = orig })
-	block := make(chan struct{})
-	t.Cleanup(func() { close(block) })
+	block, called := make(chan struct{}), make(chan struct{})
+	t.Cleanup(func() { close(block); dialLocalServer = orig })
 	dialLocalServer = func(string, int) (net.Conn, error) {
+		close(called)
 		<-block
 		return nil, errors.New("closed")
 	}
-	b, _ := os.ReadFile("testdata/plan_limits/claude_statusline.json")
+	b, err := os.ReadFile("testdata/plan_limits/claude_statusline.json")
+	if err != nil {
+		t.Fatal(err)
+	}
 	tc.in = bufio.NewReader(strings.NewReader(string(b)))
 	start := time.Now()
 	if err := tc.cmdStatusline(nil); err != nil {
 		t.Fatal(err)
 	}
-	if d := time.Since(start); d > statuslineReportWait+100*time.Millisecond {
-		t.Fatalf("the hook took %v with a server that never answers", d)
+	took := time.Since(start)
+	// The hook's goroutine outlives it: it has read dialLocalServer once it
+	// calls it, and only then may the variable be put back.
+	select {
+	case <-called:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the hook never called the server")
+	}
+	if took > statuslineReportWait+100*time.Millisecond {
+		t.Fatalf("the hook took %v with a server that never answers", took)
 	}
 }
 

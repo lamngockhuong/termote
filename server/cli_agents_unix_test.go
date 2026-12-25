@@ -179,6 +179,18 @@ func startAgentsServer(t *testing.T, tc *testCLI, dir string, m Mux) {
 	startAgentsServerWith(t, tc, dir, m, nil)
 }
 
+// quickFollow has a held wait look again as often as the tests' waits poll. A
+// test that starts another server first calls it before: that one reads the
+// variable in a goroutine of its own.
+func quickFollow(t *testing.T) {
+	t.Helper()
+	const quick = 20 * time.Millisecond
+	if follow := activityFollowEvery; follow != quick {
+		activityFollowEvery = quick
+		t.Cleanup(func() { activityFollowEvery = follow })
+	}
+}
+
 // startAgentsServerWith is startAgentsServer with edit applied to the
 // server's config.
 func startAgentsServerWith(t *testing.T, tc *testCLI, dir string, m Mux, edit func(*serveConfig)) *agentAPI {
@@ -188,10 +200,7 @@ func startAgentsServerWith(t *testing.T, tc *testCLI, dir string, m Mux, edit fu
 		t.Fatal(err)
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
-	// A held wait looks again as often as the tests' waits poll.
-	follow := activityFollowEvery
-	activityFollowEvery = 20 * time.Millisecond
-	t.Cleanup(func() { activityFollowEvery = follow })
+	quickFollow(t)
 	cfg := testConfig(t)
 	cfg.LocalSocketDir = dir
 	cfg.JobsDir = filepath.Join(dir, "jobs")
