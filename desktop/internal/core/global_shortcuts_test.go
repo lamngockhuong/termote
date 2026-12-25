@@ -148,7 +148,7 @@ func TestShortcutModeFor(t *testing.T) {
 	}
 }
 
-// Wails 3.1.0's Wayland backend starts each refusal with "global
+// Wails 3.2.0's Wayland backend starts each refusal with "global
 // shortcuts:" (global_shortcut_linux_portal.go). Check this text again on
 // a Wails upgrade (docs/release-guide.md).
 func TestPortalRefusal(t *testing.T) {

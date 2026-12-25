@@ -109,7 +109,7 @@ Chromium's steps from 50% to 200%; F11 (Ctrl+Cmd+F on macOS) toggles full screen
 tray icon they are the View menu's items too. The size is one for every window, kept in `settings.json` and given
 to each window as it opens; Settings > Desktop app shows it with buttons to change and reset it. Full screen is
 not kept. The app takes these keys before the page: they no longer reach the terminal (Ctrl+- sent `^_`, readline's
-undo), as in a browser where they are zoom too, and Settings > Shortcuts does not offer them. Wails v3.1.0 never
+undo), as in a browser where they are zoom too, and Settings > Shortcuts does not offer them. Wails v3.2.0 never
 matched Ctrl+= nor Ctrl+- on Windows, matched no digit or punctuation key on Linux, and let a matched key reach
 the page there too: the Wails fork `go.mod` replaces it with carries those fixes (`zoom.go`,
 `internal/core/zoom.go`).
@@ -363,7 +363,7 @@ On Windows, a development build flashes a terminal window for a moment at startu
 | macOS    | `termote-desktop-<v>-darwin-<arch>.zip`     | macOS (cgo, both arches), signed ad hoc     |
 | Windows  | `termote-desktop-<v>-windows-<arch>.zip`    | any OS (no cgo), `-H windowsgui`, needs zip |
 
-Every package is built with `-tags production`, and the script refuses a binary without it: Wails 3.1.0
+Every package is built with `-tags production`, and the script refuses a binary without it: Wails 3.2.0
 enables DevTools (the Web Inspector on macOS, WebView2's DevTools on Windows, WebKitGTK's inspector on Linux)
 in every window of a build without that tag, whatever the window's options say, so a release window cannot be
 inspected while `make build-desktop` and `go test` keep DevTools for development. The tag also makes Wails

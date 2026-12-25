@@ -50,7 +50,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   that changed or a part sent twice drops the body. Once every part came, the whole body is checked as
   above and handed to Wails as one request, so no later part can name another call than the one checked.
   The object and method numbers are Wails' constants: a test fails when Wails or `@wailsio/runtime` is not
-  3.1.0. A failure to reach
+  3.2.0. A failure to reach
   the server answers 502 `desktop_unreachable` and logs only the path and Go's error. `/desktop/offline`,
   `/desktop/starting`, `/desktop/retry`, `/desktop/app-old`, `/desktop/crashed` and `GET`/`HEAD /desktop/update` take no token and show only the
   target's label, the CLI's first line, or the app's own update's output (`GET`/`HEAD /desktop/app-log/view`: the
@@ -1201,7 +1201,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   watches no other key. Under Wayland it uses only the desktop portal `org.freedesktop.portal.GlobalShortcuts`,
   whose version it reads first (`org.freedesktop.DBus.Properties.Get` on `org.freedesktop.portal.Desktop`,
   5 s); without it nothing is registered and the state is `unsupported`. The portal decides the final key
-  (`requested`); its refusal reaches the app's error handler, recognised by Wails 3.1.0's `global shortcuts:`
+  (`requested`); its refusal reaches the app's error handler, recognised by Wails 3.2.0's `global shortcuts:`
   prefix (a test keeps the text, the release guide asks to check it on an upgrade). A callback takes no data:
   `toggle` only shows the main window or, when it is in front, hides it (macOS hides the app, Linux without
   a tray host minimises it); `nextWaiting` only brings the main window forward and dispatches the fixed event
@@ -1380,7 +1380,7 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   installers is signed (as the packages)
 - **Desktop release build** (`scripts/package-desktop.sh`, `desktop/devtools_release_test.go`): no window of
   a release package can be inspected (no Web Inspector on macOS, so Safari's Develop menu does not list it;
-  no WebView2 DevTools on Windows; no WebKitGTK inspector on Linux). Wails 3.1.0 decides this by build tag,
+  no WebView2 DevTools on Windows; no WebKitGTK inspector on Linux). Wails 3.2.0 decides this by build tag,
   not by window: without `production` it enables DevTools in every window on macOS and Windows whatever
   `DevToolsEnabled` says, and on Linux whenever it runs in debug mode. So the script builds every platform
   with `-tags production` and refuses a binary whose `go version -m` does not show `-tags=production`
@@ -1403,12 +1403,12 @@ webview and the server's desktop socket, and the PWA's desktop build. The server
   Fetch, Runtime, Page and Target domains on the page and on each worker it attaches to. With the Network
   domain's default buffers the renderer keeps a copy of every response body, the token-bearing API answers
   included, up to about 200 MB a page, that nothing releases (wailsapp/wails#6688). Until a Wails release
-  fixes it, `desktop/go.mod` replaces Wails v3.1.0 with a fork's commit (its module sum in `go.sum`) that only
+  fixes it, `desktop/go.mod` replaces Wails v3.2.0 with a fork's commit (its module sum in `go.sum`) that only
   passes `maxTotalBufferSize` and `maxResourceBufferSize` of 0 to every `Network.enable`;
   `TestWailsKeepsNoResponseBodies` reads the Wails source the build links and fails when a call keeps the
-  defaults, or when the require moves off v3.1.0 while that replace stays. The same fork carries two key
+  defaults, or when the require moves off v3.2.0 while that replace stays. The same fork carries two key
   fixes the app's own keys need: on Windows a punctuation key also matches the accelerator written with the
-  character it types (the key matching part of wailsapp/wails#6547; v3.1.0 matched only `OEM_PLUS` and
+  character it types (the key matching part of wailsapp/wails#6547; v3.2.0 matched only `OEM_PLUS` and
   `OEM_MINUS`, so `CmdOrCtrl+=` and `CmdOrCtrl+-` never fired), and on Linux GTK4 a digit or punctuation key
   matches at all, and a key a window or menu binding claims is consumed (the webview's key controller runs in
   the capture phase and returns TRUE) instead of reaching the page too. `TestWailsMatchesAppKeys` reads the

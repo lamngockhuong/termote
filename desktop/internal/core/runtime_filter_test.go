@@ -234,23 +234,23 @@ func TestRuntimeFilterSplitRefuses(t *testing.T) {
 	}
 }
 
-// The object and method numbers are Wails 3.1.0's: check them again when
+// The object and method numbers are Wails 3.2.0's: check them again when
 // either side moves.
 func TestRuntimeFilterPinnedToWails(t *testing.T) {
 	mod, err := os.ReadFile(filepath.Join("..", "..", "go.mod"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !regexp.MustCompile(`(?m)^\s*github\.com/wailsapp/wails/v3 v3\.1\.0\r?$`).Match(mod) {
-		t.Error("Wails is no longer v3.1.0: check runtimeAllowed against messageprocessor.go, messageprocessor_clipboard.go " +
+	if !regexp.MustCompile(`(?m)^\s*github\.com/wailsapp/wails/v3 v3\.2\.0\r?$`).Match(mod) {
+		t.Error("Wails is no longer v3.2.0: check runtimeAllowed against messageprocessor.go, messageprocessor_clipboard.go " +
 			"and messageprocessor_browser.go, and the body reading of transport_http.go, then update this test")
 	}
 	pkg, err := os.ReadFile(filepath.Join("..", "..", "..", "pwa", "package.json"))
 	if err != nil {
 		t.Skip("no PWA source:", err)
 	}
-	if !strings.Contains(string(pkg), `"@wailsio/runtime": "3.1.0"`) {
-		t.Error("@wailsio/runtime is no longer 3.1.0: check runtimeAllowed and how runtime.ts sends a call, then update this test")
+	if !strings.Contains(string(pkg), `"@wailsio/runtime": "3.2.0"`) {
+		t.Error("@wailsio/runtime is no longer 3.2.0: check runtimeAllowed and how runtime.ts sends a call, then update this test")
 	}
 }
 

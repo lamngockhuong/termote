@@ -125,7 +125,7 @@ func waylandSession(getenv func(string) string) bool {
 }
 
 // PortalRefusal reports an error Wails' Wayland backend gives its error
-// handler when the portal did not bind the shortcuts. Wails 3.1.0 starts
+// handler when the portal did not bind the shortcuts. Wails 3.2.0 starts
 // each one with this text (global_shortcut_linux_portal.go); a test keeps
 // it, and the release guide asks to check it on a Wails upgrade.
 func PortalRefusal(err error) bool {

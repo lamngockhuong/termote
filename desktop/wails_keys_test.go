@@ -40,31 +40,31 @@ func linkedWails(t *testing.T, file string) string {
 	return string(src)
 }
 
-// requireStillV310 fails when go.mod's require left v3.1.0 while its replace
-// still names the fork, which is v3.1.0 plus its fixes: moving the require
+// requireForkBase fails when go.mod's require left v3.2.0 while its replace
+// still names the fork, which is v3.2.0 plus its fixes: moving the require
 // alone would keep linking that copy.
-func requireStillV310(t *testing.T, fix string) {
+func requireForkBase(t *testing.T, fix string) {
 	t.Helper()
 	mod, err := os.ReadFile("go.mod")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if regexp.MustCompile(`(?m)^replace github\.com/wailsapp/wails/v3 =>`).Match(mod) &&
-		!regexp.MustCompile(`(?m)^\s*github\.com/wailsapp/wails/v3 v3\.1\.0\r?$`).Match(mod) {
-		t.Error("Wails is no longer v3.1.0 but go.mod still replaces it with v3.1.0 plus " + fix +
+		!regexp.MustCompile(`(?m)^\s*github\.com/wailsapp/wails/v3 v3\.2\.0\r?$`).Match(mod) {
+		t.Error("Wails is no longer v3.2.0 but go.mod still replaces it with v3.2.0 plus " + fix +
 			": remove the replace once the new version has the fixes, else rebase them onto it")
 	}
 }
 
 // The interface size keys (CmdOrCtrl+=, CmdOrCtrl+-, CmdOrCtrl+0) and F11
-// need two fixes Wails v3.1.0 lacks, on the fork go.mod replaces it with:
+// need two fixes Wails v3.2.0 lacks, on the fork go.mod replaces it with:
 // on Windows a punctuation key matches the accelerator written with its
-// character (wailsapp/wails#6547; v3.1.0 names it OEM_PLUS), and on Linux a
+// character (wailsapp/wails#6547; v3.2.0 names it OEM_PLUS), and on Linux a
 // digit or punctuation key matches at all and a matched key is consumed
 // instead of reaching the page too. This reads the Wails source the build
 // links, so it fails if the replace goes away before a release has both.
 func TestWailsMatchesAppKeys(t *testing.T) {
-	requireStillV310(t, "the key fixes")
+	requireForkBase(t, "the key fixes")
 	win := linkedWails(t, "webview_window_windows.go")
 	if !strings.Contains(win, "punctuationAcceleratorCandidates(") {
 		t.Error("the linked Wails matches a Windows punctuation key by its OEM name only, so CmdOrCtrl+= and CmdOrCtrl+- " +

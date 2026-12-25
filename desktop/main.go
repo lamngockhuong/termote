@@ -1827,13 +1827,11 @@ func (d *desktop) copyWeb() {
 // updateMenu shows the menu's changes, in the menu bar or on the tray icon.
 // refresh calls this from a goroutine of its own, and GTK touched from another
 // thread than the main loop's corrupts its state and crashes the app, so the
-// update runs on the main thread. Wails 3.1 rebuilds the native menu on the
-// goroutine that calls Menu.Update (on Linux, GMenu changes that GTK applies
-// to the menu bar at once); from Wails 3.2 Menu.Update moves to the main
-// thread itself (wailsapp/wails#6651), and its InvokeSync then runs inline
-// here. The wrap stays for tray.SetMenu, which that change does not cover. A
-// tray icon's menu is set again: on Linux, Menu.Update rebuilds only the GTK
-// menu, never the tray's D-Bus one.
+// update runs on the main thread. Since Wails 3.2 Menu.Update moves there
+// itself (wailsapp/wails#6651), and its InvokeSync runs inline here; the wrap
+// stays for tray.SetMenu. A tray icon's menu is set again with that, not with
+// Menu.Update: it refreshes a tray too, but first builds a native menu of its
+// own that nothing here shows.
 //
 // With debug mode on, how long the caller waited for it is traced, measured
 // here once InvokeSync returned (never inside the main thread's closure).
