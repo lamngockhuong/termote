@@ -80,7 +80,9 @@ is [orchestrator-jobs](orchestrator-jobs.md), and the rest of the CLI is
   (`?state=open&delivery=1`); any other `state` value is refused (`server/ask_routes.go`,
   `listAsks`). The list also says whether this client may answer a review (`canReview`). It polls
   every 5 s while a page is shown, every 60 s from a server that keeps no questions
-  (`pwa/src/hooks/use-jobs.ts#ASKS_MISSING_POLL`, `#askTimer`, `#askPeriod`).
+  (`pwa/src/hooks/use-jobs.ts#ASKS_MISSING_POLL`, `#askTimer`, `#askPeriod`). While the overview is open
+  and refreshes at least that often, its own poll reads them instead; the other takes over when it has not
+  for 10 s (`pwa/src/hooks/use-jobs.ts#readWithOverview`).
 - For each open question a full client also learns whether the asking agent still runs in its pane
   (`running` or `gone`), the job's title, and the machine's label
   (`server/ask_routes.go#agentAPI.askViewIn`).

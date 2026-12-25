@@ -260,22 +260,41 @@ async function reloadAsks(): Promise<void> {
 
 // The asks alone, read for the screens outside the overview (the badge on
 // its button, the questions in an orchestrator's chat): every poll period
-// while the page is shown, unless the overview's poll read them since; a
-// minute apart from a server that keeps none.
+// while the page is shown, unless the overview's poll reads them; a minute
+// apart from a server that keeps none.
 // The overview's own period (OVERVIEW_POLL)
 const ASKS_POLL = 5000
 const ASKS_MISSING_POLL = 60_000
+// How long after the overview's poll read the asks they are left to it: its
+// next read is due by then even when it is slow to answer
+const ASKS_LEFT_TO_OVERVIEW = 2 * ASKS_POLL
+// Until when (ms) the asks are left to the overview's poll
+let askLeftUntil = 0
 let askTimer: ReturnType<typeof setTimeout> | undefined
 
 function askPeriod() {
   return asksMissing ? ASKS_MISSING_POLL : ASKS_POLL
 }
 
-function scheduleAsks() {
+function scheduleAsks(wait = askPeriod()) {
   clearTimeout(askTimer)
   askTimer = askListeners.size
-    ? setTimeout(() => void pollAsks(), askPeriod())
+    ? setTimeout(() => void pollAsks(), wait)
     : undefined
+}
+
+// How long until the asks' own poll is to read them (ms), 0 when it is now
+function untilAsksDue() {
+  const wait = Math.max(askReadAt + askPeriod(), askLeftUntil) - Date.now()
+  // A timer may fire a little early
+  return wait > 250 ? wait : 0
+}
+
+// The overview's poll reads the jobs and the asks. One slower than the asks'
+// own (Settings) leaves them to that one between two of its reads.
+function readWithOverview(period: number): Promise<void> {
+  askLeftUntil = period <= ASKS_POLL ? Date.now() + ASKS_LEFT_TO_OVERVIEW : 0
+  return reloadJobs()
 }
 
 // The readers of the open asks that leave out those of hidden workspaces:
@@ -323,7 +342,12 @@ let polling = false
 
 async function pollAsks() {
   // A hidden page reads nothing; it reads again once shown
-  if (!document.hidden && Date.now() - askReadAt >= askPeriod() - 250) {
+  if (!document.hidden) {
+    const wait = untilAsksDue()
+    if (wait > 0) {
+      scheduleAsks(wait)
+      return
+    }
     polling = true
     try {
       await reloadAsks()
@@ -434,12 +458,15 @@ export function useOrchestrators(
 
 function subscribe(fn: () => void) {
   listeners.add(fn)
-  if (listeners.size === 1) stopFollowing = followOverview(reloadJobs)
+  if (listeners.size === 1) stopFollowing = followOverview(readWithOverview)
   return () => {
     listeners.delete(fn)
     if (listeners.size === 0) {
       stopFollowing?.()
       stopFollowing = undefined
+      // The asks' own poll goes on a period after the last read
+      askLeftUntil = 0
+      if (askListeners.size > 0) scheduleAsks(untilAsksDue())
     }
   }
 }
@@ -788,6 +815,7 @@ export function resetJobs() {
   readSeq = 0
   askSeq = 0
   askReadAt = 0
+  askLeftUntil = 0
   jobsReadAt = 0
   orchestratorReaders = 0
   polling = false

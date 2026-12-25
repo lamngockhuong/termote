@@ -311,8 +311,6 @@ asks less, not more.
   Overview passed with 9, the time of each answer adding to their period.
 - **A poll that rarely runs.** In 30 seconds it is asked too few times to tell: `jobs?all=1` from 15 s to 10 s (3,
   limit 4) and `machines` from 30 s to 15 s (2, limit 3) pass.
-- **One of the two polls of `asks` on the Overview.** Its limit there is for both (the comment beside it says why), so
-  one of them asking more often can stay under it.
 - **What is not open in the test**: other screens and dialogs, an agent at rest, a machine added, a hidden page.
 - **What a request costs.** The budget counts requests; it says nothing about the server's CPU.
 
