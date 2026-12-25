@@ -16,8 +16,8 @@ File Markdown (`.md`, `.markdown`, `.mdx`) mở ra ở dạng đã hiển thị:
 điện thoại thì cuộn ngang được), danh sách việc cần làm, chú thích cuối trang và code. Nút hình con
 mắt trên thanh của file chuyển qua lại giữa bản xem trước và văn bản gốc; thiết bị này nhớ lựa chọn
 của bạn. File Markdown lớn hơn 256 KiB được vẽ dần từng phần khi bạn cuộn; liên kết, chú thích cuối
-trang và mục lục vẫn dùng được cho cả file. Phần đã cuộn qua xa được bỏ
-khỏi trang, quay lại thì vẽ lại. Chỉ file không chia nhỏ được (một bảng hoặc một danh sách
+trang và mục lục vẫn dùng được cho cả file. Phần bạn đã cuộn qua khá xa được bỏ khỏi
+trang, khi quay lại thì vẽ lại. Chỉ file không chia nhỏ được (một bảng hoặc một danh sách
 đánh số lớn hơn 256 KiB) mới mở ở dạng văn bản gốc, kèm dòng báo file quá lớn để xem trước.
 
 - **Mục lục**: file có từ hai tiêu đề trở lên có thêm nút mục lục trên thanh của file. Khi đủ chỗ
@@ -123,7 +123,7 @@ lần tìm trên file lớn hơn 256 KiB, chạy tách khỏi trang nên trang k
 quá 10 giây (lần đầu là 30 giây) thì bị dừng và ô tìm báo `Tìm quá lâu`. Tối đa 100.000 chỗ khớp được
 đếm (`100000+`).
 
-Với file Markdown lớn hơn 256 KiB, ô tìm tìm cả trong những phần chưa vẽ và chạy tách khỏi trang: ô tìm
+Với file Markdown lớn hơn 256 KiB, ô tìm quét cả những phần chưa vẽ và chạy tách khỏi trang. Ô này
 báo `Đang tìm…` kèm số chỗ khớp đã có, và chỉ báo `Không có kết quả` khi đã tìm hết file. Trong lúc đó
 bạn vẫn đọc, cuộn và chuyển giữa các chỗ khớp được. Mã nguồn của sơ đồ trong file như vậy không được
 tìm, kể cả khi đang hiện. Ô tìm của trình duyệt chỉ thấy những phần đã vẽ.

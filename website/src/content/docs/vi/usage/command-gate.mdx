@@ -46,7 +46,7 @@ Nếu agent của bạn hỏi trước khi chạy lệnh, quy tắc cho phép `p
 | Lý do                                   | Mặc định                                                    |
 | --------------------------------------- | ----------------------------------------------------------- |
 | Mọi suất đều có lệnh đang chạy          | 2 lệnh cùng lúc                                             |
-| CPU                                     | Bận 95%, trừ khi đang có lệnh khác của gate chạy            |
+| CPU                                     | Bận 95%, trừ khi đang có lệnh khác chạy qua gate |
 | Bộ nhớ                                  | Đã dùng 92%                                                 |
 | Ổ đĩa                                   | Bận 90%, hoặc mỗi yêu cầu mất 100 ms                        |
 | Chương trình phải đứng chờ (Linux)      | 15% thời gian vì bộ nhớ, 60% vì ổ đĩa                       |
@@ -67,7 +67,7 @@ thì không lệnh nào được chạy.
 | `--low-priority[=auto\|on\|off]` | `auto` chỉ hạ mức ưu tiên khi máy bận                                         |
 | `--pause-on-hold`               | Tạm dừng lệnh đang chạy khi bộ nhớ hoặc ổ đĩa quá tải                         |
 | `--max-pause 5m`                | Thời gian tạm dừng tối đa                                                     |
-| `--min-free 10GB`               | Dung lượng trống mà dưới mức đó gate sẽ cảnh báo                              |
+| `--min-free 10GB`               | Gate cảnh báo khi dung lượng trống xuống dưới mức này                              |
 | `--label nightly`               | Tên bạn tự đặt cho lệnh                                                       |
 
 Mọi thứ sau `--` đều thuộc về lệnh, kể cả khi lệnh có cờ `--label` riêng.
@@ -83,7 +83,7 @@ Muốn không chờ chút nào thì dùng `0`.
 | Mã của lệnh    | Lệnh đã chạy                                                     |
 | 75             | Lệnh chưa chạy: hết thời gian chờ, hoặc ổ đĩa đã đầy. Khi đó gate in `The command did not run` ra stderr; không có dòng này thì 75 là mã của chính lệnh |
 | 126, 127       | Không khởi động được lệnh, hoặc không tìm thấy lệnh              |
-| 130            | Bạn bấm Ctrl-C trong lúc chờ, hoặc khi lệnh bị treo lúc khởi động |
+| 130            | Bạn bấm Ctrl-C trong lúc chờ, hoặc khi lệnh bị treo lúc khởi động (lệnh đã bị dừng) |
 
 Nếu gate bị buộc dừng khi lệnh còn chạy, mọi tiến trình do lệnh tạo ra cũng kết thúc theo, kể cả tiến trình chạy
 nền, và suất được trả lại. Riêng trên macOS, tiến trình nền có tiến trình cha đã kết thúc từ trước thì vẫn chạy
@@ -112,7 +112,8 @@ Số nào không đo được thì hiện là không biết, kèm lý do. Trong 
 Mở bảng **Server**: bấm chip CPU và bộ nhớ trên thanh đầu trang; trên điện thoại, bấm nút đồng hồ đo rồi chọn dòng
 Server. Mục **Lệnh nặng** cho biết máy bận tới đâu, bao nhiêu suất đang dùng, lệnh nào đang chạy hay đang chờ, kèm
 worktree, agent và lý do phải chờ. Bảng liệt kê tối đa 50 lệnh và ghi số lệnh còn lại.
-Mục **Các máy khác** cho biết điều tương tự về từng [máy](/vi/usage/machines/) của bạn; bấm vào một máy để xem các lệnh ở đó. Khi bảng đang mở, số liệu được hỏi lại mỗi 5 giây.
+Mục **Các máy khác** cũng cho biết như vậy về từng [máy](/vi/usage/machines/) của bạn; bấm vào một máy để xem các
+lệnh ở đó. Khi bảng đang mở, số liệu được cập nhật mỗi 5 giây.
 Mục nào không đọc được sẽ được nêu tên kèm lý do, không hiện thành 0.
 
 Thiết bị chỉ xem biết máy bận tới đâu, bao nhiêu lệnh đang chạy và đang chờ, nhưng không biết đó là lệnh nào. Bảng này
@@ -137,7 +138,8 @@ công cụ đó. Câu hỏi hiện rõ lệnh sẽ chạy, thư mục và dung l
 
 <Aside type="caution">
   Lần build hoặc cài đặt sau sẽ phải tải hoặc build lại những gì đã dọn. `brew cleanup` còn gỡ các phiên bản cũ của gói
-  đã cài và xóa log cũ (khi Termote chạy thì gói không còn gói nào cần đến vẫn được giữ; khi bạn tự gõ thì có thể bị gỡ), và lệnh của Podman xóa mọi image không còn tên.
+  đã cài và xóa log cũ. Chạy qua Termote, lệnh này giữ lại những gói không được gói nào khác dùng tới; bạn tự gõ thì các
+  gói đó có thể bị gỡ. Lệnh của Podman xóa mọi image không còn tên.
 </Aside>
 
 - Phải có terminal và câu trả lời của bạn thì Termote mới dọn. Agent chỉ nhận được các lệnh để đưa cho bạn, kể cả
@@ -149,10 +151,11 @@ công cụ đó. Câu hỏi hiện rõ lệnh sẽ chạy, thư mục và dung l
 - Nếu chính Termote bị tắt đột ngột trong lúc công cụ đang dọn, công cụ có thể vẫn chạy tiếp, còn các lệnh đang chờ thì bắt đầu
   chạy. Hãy đợi công cụ dọn xong rồi mới build.
 - Nếu shell của bạn dời cache bằng một biến như `GOMODCACHE` hay `XDG_CACHE_HOME`, hoặc Docker đang trỏ tới máy khác, Termote không dọn mục
-  đó và nói rõ lý do. Nếu bạn tự chạy lệnh thì dọn được, Termote in lệnh đó ra.
+  đó và nói rõ lý do. Trường hợp bạn tự gõ lệnh thì dọn được, Termote in
+  lệnh đó ra.
 - Công cụ nằm trong một dự án, hoặc phải chạy nhờ chương trình của dự án (chẳng hạn `node` trong `PATH` là liên kết trỏ
-  vào một repository), thì Termote không chạy. Nếu công cụ có thể gọi một chương trình mà Termote không xác định được thứ
-  gì sẽ chạy chương trình đó, Termote cũng không chạy công cụ và nêu tên chương trình ấy trong lý do.
+  vào một repository), thì Termote không chạy. Nếu công cụ có thể gọi tới một chương trình khác mà Termote không biết chương
+  trình đó được chạy bằng gì, Termote cũng không chạy công cụ; lý do in ra có tên chương trình ấy.
 
 ## Theo dõi máy
 
@@ -168,8 +171,8 @@ termote gate watch --stop
 ```
 
 Tiến trình này tự kết thúc sau 30 phút không có agent lẫn lệnh nào qua gate; `--idle-exit 0` giữ cho nó chạy mãi.
-Với `--notify`, bạn được báo khi máy quá tải hoặc ổ đĩa sắp đầy, nhiều nhất năm phút một lần, và khi tình trạng
-đó đã hết. Thêm `--caches` thì khi ổ đĩa sắp đầy, bạn còn biết các cache đang chiếm bao nhiêu; lệnh này không bao
+Với `--notify`, bạn được báo khi máy quá tải hoặc ổ đĩa sắp đầy, nhiều nhất năm phút một lần, rồi được báo
+lại khi máy trở lại bình thường. Thêm `--caches` thì khi ổ đĩa sắp đầy, bạn còn biết các cache đang chiếm bao nhiêu; lệnh này không bao
 giờ dọn cache. Chạy nền thì `--caches` phải đi kèm `--notify`. `--stop` không bao giờ dừng server Termote.
 
 Khi phần lớn tải của ổ đĩa đến từ một worktree, lần chạy `termote gate` kế tiếp trong worktree đó sẽ nhắc một
@@ -197,9 +200,9 @@ riêng, chẳng hạn `TERMOTE_GATE_MAX_WAIT=20m`, và phần lớn có tùy ch�
   đang chạy ở tiền cảnh của một terminal, `kill -INT` gửi cho gate không đến được lệnh.
 - [Lượt kiểm tra của một việc](/vi/usage/orchestrator/) do Tự động chạy cũng chiếm một suất, nên tổng số lệnh cùng
   chạy không vượt mức bạn cho phép. Nó chỉ chờ suất trống, không xét tải của máy. Ngoại lệ duy nhất: khi không dùng
-  được thư mục trạng thái của Termote, lượt kiểm tra chạy mà không chiếm suất nào, và nhật ký của nó ghi rõ điều đó.
+  được thư mục trạng thái của Termote, lượt kiểm tra chạy mà không chiếm suất nào, và log của nó ghi rõ điều đó.
 - Trên Linux và macOS, tiến trình mà bạn không có quyền dừng, chẳng hạn tiến trình chạy bằng `sudo`, giữ suất cho đến khi tự kết thúc,
-  kể cả khi lượt kiểm tra đã tạo ra nó đã xong hoặc gate đã bị buộc dừng. Nhật ký của lượt kiểm tra ghi rõ điều đó.
+  kể cả khi lượt kiểm tra đã tạo ra nó đã xong hoặc gate đã bị buộc dừng. Log của lượt kiểm tra ghi rõ điều đó.
 - WSL, Windows và container đếm lệnh riêng.
 - Trong sandbox không ghi được vào thư mục trạng thái của Termote, như sandbox mặc định của Codex, gate cảnh báo
   một lần: không giới hạn được số lệnh cùng chạy, nhưng vẫn chờ khi máy quá tải.

@@ -189,8 +189,8 @@ Danh sách kiểm tra thủ công các tính năng của Termote trước khi ph
 
 - [ ] Bảng Server có mục **Lệnh nặng**: chạy hai lệnh `termote gate -- sleep 60` (Windows:
       `termote gate -- powershell -NoProfile -Command "Start-Sleep 60"`) thì cả hai chạy, lệnh thứ ba chờ suất; thiết bị
-      chỉ xem chỉ thấy số lượng. **Các máy khác** cho biết điều tương tự về từng máy không bị tắt, máy ngoại tuyến không làm các máy
-      còn lại phải đợi
+      chỉ xem chỉ thấy số lượng. **Các máy khác** cũng cho biết như vậy về từng máy chưa bị vô hiệu hóa, máy ngoại tuyến không
+      làm các máy còn lại phải đợi
 - [ ] `termote gate status --all-machines` liệt kê máy này và mọi máy khác, kèm lý do nếu máy nào không trả lời
 - [ ] Khi ba lệnh trên đã chạy xong, `termote gate caches` liệt kê cache của các công cụ kèm dung lượng; `termote gate caches clean` hỏi từng cache, bấm
       Enter, Ctrl-C hay Ctrl-D thì không dọn gì
@@ -627,6 +627,9 @@ orchestrator.
       tên tab đó và khóa của nó; chạy lại với `--close-tabs <key>` thì đóng cả hai tab và xóa worktree.
       Thay cho `--close-tabs`, **Xem các tab** trong chi tiết của việc xác nhận đúng các tab đó. Khi tab đó
       đang chạy `sleep 600` thì lệnh bị từ chối và không đóng gì
+- [ ] Hai worker Claude Code trong hai worktree của một repository chỉ dùng để thử, khởi động bằng prompt cho phép một
+      worker nhắn cho worker kia: câu hỏi gửi bằng công cụ `SendMessage` được trả lời; tin nhờ xóa một file thì bị từ
+      chối và được báo cho bạn; giữa bypass và auto thì tin bị giữ lại, và chỉ bạn mới duyệt được
 - [ ] `jobs prune --dry-run` chỉ liệt kê các việc đã xong, và không xóa gì
 - [ ] herdr-core (`--mux hc`, Linux hoặc macOS): `agents list --json` của một agent ghi đúng pane của
       chính nó vào `self`, và `job finish` chạy từ pane đó không bị từ chối vì không rõ pane
@@ -667,6 +670,11 @@ ghép có toàn quyền.
       nhánh worktree kết thúc bằng `-pr<n>-r1-…`. Pull request của người khác, vào nhánh khác, hay còn là bản nháp thì không có việc
 - [ ] Đợi lượt đầu xong rồi đẩy thêm commit lên pull request đó: sau số phút chờ đã đặt mà không có commit nào nữa, Kế hoạch có
       thêm việc cho lượt 2. Trên pull request không có bình luận nào do Termote đăng
+- [ ] Vẫn trigger đó, điền thêm **người review**: form hiện tài khoản của người đó rồi mới cho lưu. Pull request không nhờ ai
+      review, hoặc chỉ nhờ một team có người đó, thì không có việc; khi được nhờ trực tiếp thì lần đọc sau có việc. Người đó
+      gửi review xong, commit mới vẫn có lượt tiếp theo
+- [ ] Trigger có người review trên một máy chạy bản Termote cũ hơn: cả form lẫn `trigger propose --machine` đều nhắc cập nhật
+      máy đó, và không lưu gì ở đó
 - [ ] Đề xuất gửi bằng `termote agents trigger propose <json>` nằm ở mục **Trigger nháp**, có ghi pane đã gửi, và chưa chạy gì.
       Lệnh báo lỗi ngay khi prompt có biến lạ, nhánh gốc không có trên GitHub, hoặc đã có 10 trigger nháp đang chờ
 - [ ] Bấm **Xem** ở một trigger nháp: form điền sẵn, hiện tài khoản GitHub của từng login rồi mới cho lưu. Nút **Xem pull
@@ -876,6 +884,12 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr (đã chạy `herdr i
 - [ ] Khi Claude Code đang rảnh mà hiện một menu đè lên ô nhập (ví dụ `Teach auto mode about your environment?`), Chat hiện menu đó
       thành thẻ và agent chuyển sang trạng thái chờ bạn. Lúc này `termote agents send` từ chối và cho biết menu nào đang mở; CLI
       cũng không cho chọn `Don't show again`
+- [ ] Tin mà Claude Code giữ lại từ phiên khác (hai phiên ở hai chế độ quyền khác nhau, một phiên nhắn cho phiên kia) hiện
+      thành thẻ gồm phiên gửi, nội dung tin và hai nút, cả khi pane rộng lẫn khi pane hẹp; agent hiện là đang chờ và có cảnh
+      báo gửi đi. Nút từ chối và nút chuyển tin đều làm đúng như nhãn ghi. `termote agents answer` không in ra chữ nào của
+      tin và không cho chọn lựa chọn 2
+- [ ] Cùng một tin bị giữ lại hai lần: sau khi từ chối (và sau khi chuyển) ở thẻ đầu, thẻ báo một hộp thoại giống hệt đang
+      hiện, khoảng 3 giây sau các nút có lại, và tin thứ hai vẫn còn đó để trả lời
 
 ### Chạy lệnh từ Chat
 
@@ -1163,10 +1177,10 @@ Chạy trên tmux (Linux/macOS), psmux (Windows) và Herdr.
       `<details><summary>Why</summary>...</details>` mở ra khi chạm, còn hàng đang bị cắt bớt thì không bung ra
       theo; `<ul>` thiếu `</ul>` hiện thành chữ
 - [ ] File Markdown trên 256 KiB mở ra là thấy ngay bản xem trước, cuộn tới đâu phần sau hiện tới đó, trên
-      điện thoại cũng vậy, chữ không bị nhảy; mục lục và liên kết `#tiêu-đề` ở gần cuối file tới đúng
-      tiêu đề; Back và chuyển tab về đúng chỗ cũ; cuộn xuống thật xa rồi quay lại vẫn thấy đủ phần đầu; Tìm trong file báo `Đang tìm…` kèm số chỗ khớp đã có,
-      không báo `Không có kết quả` khi chưa tìm hết file, trong lúc đó trang vẫn cuộn được, và nút sau, trước
-      tới được chỗ khớp ở rất xa
+      điện thoại cũng vậy, chữ không bị nhảy. Mục lục và liên kết `#tiêu-đề` ở gần cuối file tới đúng
+      tiêu đề; Back và chuyển tab về đúng chỗ cũ; cuộn xuống thật xa rồi quay lại vẫn thấy đủ phần đầu. Tìm trong
+      file báo `Đang tìm…` kèm số chỗ khớp đã có, chưa tìm hết file thì không báo `Không có kết quả`; trong lúc đó
+      trang vẫn cuộn được, và nút tới chỗ khớp trước, sau vẫn tới được chỗ ở rất xa
 - [ ] File chỉ gồm một bảng trên 256 KiB hiện "Quá lớn để xem trước: đang hiện văn bản gốc"
 - [ ] Thay đổi: "Xem trước" của file `.md` đã sửa hiện bản xem trước của nội dung hiện tại
 
@@ -1799,7 +1813,7 @@ kiểm: issue #1143).
       dụng không chạy, lệnh báo như vậy và thoát với mã 1
 - [ ] Bật "Không cho máy ngủ khi agent đang làm việc" rồi giao việc cho agent: log có dòng `awake: holding`. Rút sạc khi chưa bật "Cả khi
       dùng pin" thì log có dòng `awake: let go`
-- [ ] Bật Automation và duyệt hai job: giữa hai job log không có dòng `awake: let go` mà có `awake: holding (pending job, …)`. Agent chỉ
+- [ ] Bật Tự động và duyệt hai việc: giữa hai việc, log không có dòng `awake: let go` mà có `awake: holding (pending job, …)`. Agent chỉ
       còn một server chạy nền: 60 phút sau lần làm việc cuối, log có dòng `awake: let go (limit)`
 
 ## Cửa sổ của ứng dụng desktop
