@@ -1709,7 +1709,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   connection was accepted (`connPeerPID`: `SO_PEERCRED`, `LOCAL_PEERPID`, `LOCAL_PEEREID`, the named
   pipe's client; 0 when unknown, as on FreeBSD, and the process may have exited since): once the key
   that answers is sent the use is recorded even when the dialog is not seen to close
-  (`answer_not_confirmed`, `keySent`), with `confirmed="false"`, since the answer may still take
+  (`answer_not_confirmed`, `held_same_dialog`, `keySent`), with `confirmed="false"`, since the answer may still take
   effect; a refusal before the key records nothing. Over the local socket, with Basic auth (the
   CLI's sign-in over TCP, a browser has a session by then, as `isCLI` and a forwarded `basic` origin
   hold) and over the bridge, `answer` refuses (403 `answer_always_refused`, checked when the `promptId` is taken,

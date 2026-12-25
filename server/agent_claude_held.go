@@ -299,6 +299,15 @@ func heldFailure(r *http.Request, err error) error {
 var errAnswerDeliverRefused = fail(http.StatusForbidden, "answer_always_refused",
 	"only the user delivers a held message, in the PWA signed in or in the terminal")
 
+// errHeldSameDialog: a held message was answered and the same dialog still
+// shows. The same message sent twice opens a second dialog that reads the
+// same at once, and Claude Code writes nothing when one is refused, so that
+// is not told from the first one still open.
+func errHeldSameDialog() *agentFailure {
+	return fail(http.StatusBadGateway, "held_same_dialog",
+		"the answer was sent; an identical dialog shows now: a second message, or the first one not closed yet")
+}
+
 // deliversChoice: choice names the option of p that delivers its message.
 func deliversChoice(p AgentPrompt, choice json.RawMessage) bool {
 	return p.Kind == "held" && grantsChoice(p, choice)

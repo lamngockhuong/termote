@@ -276,4 +276,19 @@ func TestAgentsHeldMessage(t *testing.T) {
 	if keys != 0 {
 		t.Errorf("keys sent: %d", keys)
 	}
+
+	// Refused, the same dialog shows again: a second message like it, or the
+	// first not closed. The command says so, not that nothing happened.
+	w.f.mu.Lock()
+	w.f.onKeys = nil
+	w.f.mu.Unlock()
+	w.stdout.Reset()
+	err = w.dispatch("agents", []string{"answer", "%2", "1"})
+	if err == nil || !strings.Contains(err.Error(), "the answer was sent") || !strings.Contains(err.Error(), "a second message") ||
+		!strings.Contains(err.Error(), "(held_same_dialog); read the dialog again before another answer: termote agents answer <pane>") {
+		t.Errorf("deny: %v", err)
+	}
+	if out := w.stdout.String(); strings.Contains(out, "Answered") || strings.Contains(out, "PONG") {
+		t.Errorf("deny:\n%s", out)
+	}
 }

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // "2.1.358-held-message-120" and "-45" are written by hand with the rows of
@@ -427,6 +428,97 @@ func TestHeldMessageWaiting(t *testing.T) {
 		if want := (overviewWaiting{Kind: "held"}); *full != want || *view != want {
 			t.Errorf("%s: %+v, %+v", name, *full, *view)
 		}
+	}
+}
+
+// The same message sent twice is two dialogs that read the same: once the
+// first is answered, the second cannot be told from the first still open. The
+// answer is never called confirmed, and no answer reaches the second.
+func TestHeldMessageSameAgain(t *testing.T) {
+	shortConfirm(t)
+	user := &authInfo{Kind: authSession, Role: roleFull}
+	first := fixtureScreen(t, heldWide)
+	for _, tt := range []struct {
+		name   string
+		auth   *authInfo
+		choice any
+		keys   string
+		next   bool // a second dialog opens, else the first stays open
+	}{
+		{"denied, a second one", user, 1, "Enter", true},
+		{"denied, still open", user, 1, "Enter", false},
+		{"denied from the CLI, a second one", nil, 1, "Enter", true},
+		{"canceled, a second one", user, "cancel", "Escape", true},
+		{"delivered, a second one", user, 2, "Down Enter", true},
+		{"delivered, still open", user, 2, "Down Enter", false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			logs := captureLog(t)
+			f := heldWriter(t)
+			arrows := f.onKeys
+			f.onKeys = func(f *fakeWriter, keys []string) {
+				switch {
+				case keys[0] == "Down" || keys[0] == "Up":
+					arrows(f, keys)
+				case tt.next:
+					f.setScreen(first) // its pointer is on the first option
+				}
+			}
+			mux := agentMux(f)
+			card := func() map[string]any {
+				_, body := heldAs(t, mux, tt.auth, http.MethodGet, "prompt", nil)
+				p, _ := body["prompt"].(map[string]any)
+				return p
+			}
+			id := card()["promptId"]
+			answer := func() (int, map[string]any) {
+				return heldAs(t, mux, tt.auth, http.MethodPost, "answer", map[string]any{"promptId": id, "choice": tt.choice})
+			}
+			if code, body := answer(); code != http.StatusBadGateway || body["code"] != "held_same_dialog" {
+				t.Fatalf("answer = %d %v", code, body)
+			}
+			if out := logs.String(); strings.Count(out, "audit: dialog_answer") != 1 || !strings.Contains(out, `confirmed="false"`) {
+				t.Errorf("log = %s", out)
+			}
+			// The tap sent again, and the card read right after: neither
+			// answers the dialog that shows now.
+			if code, _ := answer(); code != http.StatusConflict {
+				t.Errorf("again = %d", code)
+			}
+			if p := card(); p == nil || p["kind"] != "held" || p["promptId"] != nil {
+				t.Errorf("card = %v", p)
+			}
+			if got := keysText(f); got != tt.keys {
+				t.Errorf("keys = %q, want %q", got, tt.keys)
+			}
+		})
+	}
+}
+
+// The second of two dialogs that read the same is answered on its own, once
+// the hold after the first answer is over.
+func TestHeldMessageSameAgainAnswered(t *testing.T) {
+	shortConfirm(t)
+	f := heldWriter(t)
+	closes := f.onKeys
+	f.onKeys = func(*fakeWriter, []string) {}
+	mux := agentMux(f)
+	id := getPrompt(t, mux, "0")["promptId"]
+	start := time.Now()
+	postJSON(t, mux, "/api/mux/panes/0/agent/answer", map[string]any{"promptId": id, "choice": 1})
+	var next any
+	for next == nil && time.Since(start) < 2*agentAnsweredHold {
+		time.Sleep(50 * time.Millisecond)
+		next = getPrompt(t, mux, "0")["promptId"]
+	}
+	if next == nil || next == id || time.Since(start) < agentAnsweredHold {
+		t.Fatalf("second id %v (first %v) after %v", next, id, time.Since(start))
+	}
+	f.mu.Lock()
+	f.onKeys = closes
+	f.mu.Unlock()
+	if code, body := postJSON(t, mux, "/api/mux/panes/0/agent/answer", map[string]any{"promptId": next, "choice": 1}); code != http.StatusNoContent || keysText(f) != "Enter Enter" {
+		t.Errorf("second answer = %d %v keys %q", code, body, keysText(f))
 	}
 }
 

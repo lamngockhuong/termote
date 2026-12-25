@@ -467,6 +467,8 @@ export default {
     'Muốn chuyển tin, hãy dùng terminal: server này không bật đăng nhập nên không phân biệt được bạn với agent.',
   'chat.prompt.held.deny': 'Từ chối và báo cho bên gửi biết',
   'chat.prompt.held.deliver': 'Chuyển tin này cho Claude',
+  'chat.prompt.held.sameDialog':
+    'Đã gửi câu trả lời. Một hộp thoại giống hệt đang hiện: có thể là tin thứ hai, hoặc tin đầu chưa đóng. Hãy xem lại trước khi trả lời tiếp.',
   'chat.prompt.sent': 'Đã gửi câu trả lời…',
   'chat.prompt.waitingFor': 'Đang chờ {agent}…',
   'chat.prompt.yourAnswer': 'Câu trả lời của bạn',

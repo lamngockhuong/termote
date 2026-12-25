@@ -2,6 +2,8 @@ import type en from '../en/errors'
 import type { Translation } from '../types'
 
 export default {
+  'errors.held_same_dialog':
+    'Đã gửi câu trả lời. Một hộp thoại giống hệt đang hiện: có thể là tin thứ hai, hoặc tin đầu chưa đóng. Hãy xem lại trước khi trả lời tiếp.',
   'errors.unknown': 'Server không hoàn tất được yêu cầu. Hãy thử lại',
   'errors.agent_blocked': 'Agent đang chờ trả lời một hộp thoại',
   'errors.agent_no_turn':

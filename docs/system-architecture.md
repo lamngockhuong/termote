@@ -907,6 +907,7 @@ else is refused and sends nothing:
 | `prompt_changed`          | 409    | The dialog on screen is not the one the client answered; the reply carries the new one |
 | `prompt_expired`          | 409    | The `promptId` was already used, is unknown, or is older than 60 s                     |
 | `answer_not_confirmed`    | 502    | The key was sent but the dialog is still open                                          |
+| `held_same_dialog`        | 502    | A held message was answered, and an identical dialog shows: a second one, or the first |
 | `text_not_confirmed`      | 502    | A typed answer did not show in the free-text option, or was not submitted              |
 | `invalid_choice`          | 400    | `choice` is not one of the dialog's options                                            |
 | `invalid_text`            | 400    | A typed answer is empty or holds a control character (a newline or tab included)       |

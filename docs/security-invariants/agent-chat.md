@@ -632,7 +632,13 @@ Part of the [security invariants](README.md): the Chat view of Claude Code, Code
   dialog's (`arrowSelect`). Claude Code's status stays idle or done, so the screen decides: the card is answerable
   whatever the status (`statusAllows`: its footer is the last row, with no composer under it), and the agent is
   `blocked` as for a menu (`screenOnly`, `menuBlocked`, read whole or not, `TestSnapshotHeldBlocked`). Every answer, from any client,
-  is an `audit: dialog_answer` line with the option's fixed label
+  is an `audit: dialog_answer` line with the option's fixed label.
+  **The same message sent twice** opens a second dialog that reads the same as soon as the first is answered, and
+  Claude Code writes nothing when one is refused, so the second is not told from the first still open. An answer after
+  which the same dialog shows is never called confirmed, delivered ones included (the pointer back on the first option
+  is no proof: anyone can move it in the terminal): 502 `held_same_dialog`, which says both, and `confirmed="false"` in
+  the audit. No tap answers both: the `promptId` is single use, and the dialog on screen gets a new one only
+  `agentAnsweredHold` after the first answer (`TestHeldMessageSameAgain`, `TestHeldMessageSameAgainAnswered`)
 - **OpenCode service client** (`server/agent_opencode_client.go`): Termote reads OpenCode 2.x
   only through the user's own background service, never `opencode.db`, the TUI's screen or the
   `opencode` CLI (`opencode api` and the TUI start the service when none runs; Termote never

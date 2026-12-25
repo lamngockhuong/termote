@@ -249,7 +249,10 @@ export function PromptCard({
             err instanceof AgentRequestError &&
               err.code === 'answer_not_confirmed'
               ? 'chat.prompt.answerNotConfirmed'
-              : 'chat.prompt.unconfirmed',
+              : err instanceof AgentRequestError &&
+                  err.code === 'held_same_dialog'
+                ? 'chat.prompt.held.sameDialog'
+                : 'chat.prompt.unconfirmed',
           ),
         )
         onAnswered()

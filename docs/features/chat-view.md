@@ -307,6 +307,10 @@ its own status does not report.
   refuse; on such a server the card sends the user to the terminal
   (`server/agent_claude_held.go#mayDeliver`). The CLI is not shown the message
   (`server/agent_claude_held.go#heldFor`).
+- When the same message was sent twice, a second dialog that reads the same opens at once. Termote
+  cannot tell it from the first still open, so the card says the answer was sent and to check before
+  answering again; its buttons come back after 3 seconds
+  (`server/agent_claude_held.go#errHeldSameDialog`, `server/agent_input.go#agentAnsweredHold`).
 - "Always deliver" is never offered (`server/agent_claude_held.go#notAlwaysDeliver`).
 - A dialog that does not fit on the pane's screen is answered in the terminal
   (`server/agent_claude_held.go#findHeldDialog`).

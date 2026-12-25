@@ -492,6 +492,8 @@ export default {
     'To deliver it, use the terminal: this server has no sign-in, so it cannot tell you from an agent.',
   'chat.prompt.held.deny': 'Deny, and tell the sender it was declined',
   'chat.prompt.held.deliver': 'Deliver this message to Claude',
+  'chat.prompt.held.sameDialog':
+    'The answer was sent. An identical dialog is showing: it may be a second message, or the first one has not closed yet. Check it before you answer again.',
   'chat.prompt.sent': 'Answer sent…',
   'chat.prompt.waitingFor': 'Waiting for {agent}…',
   'chat.prompt.yourAnswer': 'Your answer',

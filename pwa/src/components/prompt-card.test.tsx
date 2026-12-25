@@ -233,6 +233,39 @@ describe('PromptCard', () => {
       }
     })
 
+    it('says an identical dialog shows, also once it can be answered', async () => {
+      mockAnswer.mockRejectedValueOnce(
+        new AgentRequestError(502, 'held_same_dialog', 'x'),
+      )
+      const { rerender } = renderCard(held)
+      await click(/1\.\s*Deny/)
+      const said =
+        /The answer was sent\. An identical dialog is showing: it may be a second message/
+      expect(screen.getByText(said)).toBeInTheDocument()
+      expect(screen.queryByText(/dialog is still open/)).toBeNull()
+      expect(onAnswered).toHaveBeenCalled()
+      const next = (prompt: AgentPrompt) =>
+        rerender(
+          <PromptCard
+            paneId="%3"
+            agentName="claude"
+            prompt={prompt}
+            readOnly={false}
+            showView={showView}
+            onAnswered={onAnswered}
+            onChanged={onChanged}
+          />,
+        )
+      // The server gives the dialog no id for a while: no button to press
+      next({ ...held, promptId: undefined })
+      expect(screen.queryByRole('button', { name: /Deny/ })).toBeNull()
+      expect(screen.getByText(said)).toBeInTheDocument()
+      next({ ...held, promptId: 'id6' })
+      expect(screen.getByText(said)).toBeInTheDocument()
+      await click(/1\.\s*Deny/)
+      expect(mockAnswer).toHaveBeenLastCalledWith('%3', 'id6', 1)
+    })
+
     it('has no button for a view-only role, whose card names no sender', () => {
       renderCard(
         { kind: 'held', title: 'Held message from another session' },

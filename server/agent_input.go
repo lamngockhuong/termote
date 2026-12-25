@@ -154,7 +154,7 @@ type agentFailure struct {
 	// screen shows it, cut to draftPreviewMax runes
 	draft string
 	// keySent: the key that answers the dialog was sent, but the dialog
-	// did not close in time (answer_not_confirmed): the answer may still
+	// did not close in time (answer_not_confirmed, held_same_dialog): the answer may still
 	// take effect.
 	keySent bool
 }
@@ -1969,6 +1969,9 @@ func (a *agentAPI) answer(ctx context.Context, wr agentWriter, paneID, promptID 
 	closed := pollScreen(ctx, wr, s.Agent, s.Target, func(sc agentScreen) bool { return sc.sig != closeFrom })
 	if !closed {
 		f := fail(http.StatusBadGateway, "answer_not_confirmed", "the key was sent but the dialog is still open")
+		if rec.prompt.Kind == "held" {
+			f = errHeldSameDialog()
+		}
 		f.keySent = true
 		return f
 	}

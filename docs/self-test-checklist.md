@@ -860,6 +860,8 @@ Run on tmux (Linux/macOS), psmux (Windows) and Herdr (`herdr integration install
       message) shows as a card with the sender, the message and two buttons, at a wide and a narrow pane; the agent shows
       as waiting and an alert goes out; Deny and Deliver each do what they say; `termote agents answer` shows no word of the
       message and is refused option 2
+- [ ] The same message held twice: after Deny (and after Deliver) on the first card, the card says an identical dialog
+      shows, its buttons come back after about 3 seconds, and the second message is still there to answer
 
 ### Commands From Chat
 

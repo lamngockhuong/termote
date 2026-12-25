@@ -280,6 +280,8 @@ func agentsRefusal(r agentsReply) error {
 		hint = "; check the pane again: termote agents list"
 	case "prompt_changed":
 		hint = "; read the dialog again: termote agents answer <pane>"
+	case "held_same_dialog":
+		hint = "; read the dialog again before another answer: termote agents answer <pane>"
 	case "agent_not_working":
 		hint = "; nothing to stop"
 	case "agent_no_turn":
