@@ -38,7 +38,7 @@ export function JobCleanupSection({ job, now }: Props) {
       setDone(true)
     } catch (err) {
       if (!(err instanceof RequestError)) setProblem(t('jobs.cleanup.failed'))
-      else if (!WAITS.includes(err.code ?? ''))
+      else if (!WAITS.some((c) => c === err.code))
         setProblem(serverErrorText(err, t))
     } finally {
       setBusy(false)
@@ -82,9 +82,7 @@ export function JobCleanupSection({ job, now }: Props) {
         destructive
         // Deleting a worktree never defaults to the destructive button
         defaultAction="cancel"
-        onConfirm={() => {
-          if (asked) void run(asked)
-        }}
+        onConfirm={asked ? () => void run(asked) : undefined}
         onCancel={() => setAsked(null)}
       >
         <ul className="m-0 flex list-disc flex-col gap-2 pl-4">
