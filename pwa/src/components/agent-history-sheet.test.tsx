@@ -628,8 +628,8 @@ describe('AgentHistorySheet', () => {
 
   describe('searching what was said', () => {
     const hit = (text: string, extra: object = {}) => ({
+      id: 'm1',
       role: 'user',
-      ts: 't1',
       text,
       ranges: [[0, 4]],
       ...extra,
@@ -661,7 +661,7 @@ describe('AgentHistorySheet', () => {
         matches: 5,
         hits: [
           hit('word one', { open: 'o1' }),
-          hit('word two', { role: 'assistant', ts: 't2' }),
+          hit('word two', { role: 'assistant', id: 'm2' }),
         ],
       }
       searches.push(() =>
@@ -685,7 +685,7 @@ describe('AgentHistorySheet', () => {
       const scroller = second.closest('.overflow-y-auto') as HTMLElement
       scroller.scrollTop = 70
       fireEvent.click(second)
-      expect(at()).toEqual({ query: 'word', role: 'assistant', ts: 't2' })
+      expect(at()).toEqual({ query: 'word', id: 'm2' })
       scroller.scrollTop = 0
       fireEvent.click(screen.getByRole('button', { name: 'Back to the list' }))
       await waitFor(() =>
@@ -697,7 +697,7 @@ describe('AgentHistorySheet', () => {
       expect(urls()).toHaveLength(1)
       // Enter: the first session, at its newest message
       fireEvent.keyDown(box(), { key: 'Enter' })
-      expect(at()).toMatchObject({ ts: 't1', open: 'o1' })
+      expect(at()).toMatchObject({ id: 'm1', open: 'o1' })
       fireEvent.click(screen.getByRole('button', { name: 'Back to the list' }))
       // One found by its title opens as from the list
       fireEvent.click(await screen.findByText('Title b'))

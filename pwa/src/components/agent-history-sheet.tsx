@@ -188,8 +188,7 @@ function HistoryContent({
     setPlace(
       hit && {
         query: search.query,
-        role: hit.role,
-        ts: hit.ts,
+        id: hit.id,
         open: hit.open,
       },
     )

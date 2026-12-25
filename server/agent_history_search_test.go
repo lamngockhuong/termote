@@ -412,6 +412,9 @@ func TestHistorySearchOpens(t *testing.T) {
 		t.Fatalf("found = %+v", res)
 	}
 	late, early := res.Sessions[0].Hits[0], res.Sessions[0].Hits[1]
+	if late.ID != "late" || early.ID != "early" {
+		t.Errorf("ids = %q %q", late.ID, early.ID)
+	}
 	if late.Open != "" || early.Open == "" {
 		t.Fatalf("open = %q %q", late.Open, early.Open)
 	}
@@ -532,6 +535,22 @@ func TestWithoutMarks(t *testing.T) {
 	// The user's own words are drawn as written
 	if got := find("user", "foo_bar is next", "Call `foo_bar` is **next**"); got != "" {
 		t.Errorf("a phrase across the user's marks = %q", got)
+	}
+}
+
+// A run of blanks is one, in what was said and in what is looked for.
+func TestHistorySearchBlanks(t *testing.T) {
+	text := &historyText{}
+	text.add([]TranscriptEntry{{ID: "a", Role: "user", Parts: []TranscriptPart{{Kind: "text", Text: "run git  status\n\n\tnow\u200b"}}}})
+	for _, q := range []string{"git status now", " git \t status "} {
+		in, err := parseHistoryQuery(url.Values{"q": {q}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		n, hits := text.search(in, histID1)
+		if n != 1 || hits[0].Text != "run git status now" || marked(hits[0])[0] != strings.Join(strings.Fields(q), " ") {
+			t.Errorf("%q = %d %+v", q, n, hits)
+		}
 	}
 }
 

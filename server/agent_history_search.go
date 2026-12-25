@@ -51,6 +51,8 @@ var (
 
 // historyHit is an excerpt of a message that matches.
 type historyHit struct {
+	// ID is the message's entry in the transcript.
+	ID   string `json:"id"`
 	Role string `json:"role"`
 	TS   string `json:"ts,omitempty"`
 	Text string `json:"text"`
@@ -104,6 +106,8 @@ func parseHistoryQuery(v url.Values) (historyQuery, error) {
 	if agent != "" && !historyAgent(agent) {
 		return historyQuery{}, inputError("agent must be claude, codex or opencode")
 	}
+	// As the words are kept (historyWords)
+	q = strings.Join(strings.Fields(q), " ")
 	re, err := searchRegexp(q, false, matchCase, false)
 	if err != nil {
 		return historyQuery{}, err
@@ -268,7 +272,7 @@ func (t *historyText) search(in historyQuery, session string) (matches int, hits
 			continue
 		}
 		line := lineMatch(0, []byte(text), at, in.re)
-		hit := historyHit{Role: m.role, TS: m.ts, Text: line.Text, Ranges: line.Ranges}
+		hit := historyHit{ID: m.id, Role: m.role, TS: m.ts, Text: line.Text, Ranges: line.Ranges}
 		if off, ok := t.openAt(m.off); ok {
 			hit.Open = encodeCursor(agentCursor{Session: session, Offset: off, File: t.id})
 		}

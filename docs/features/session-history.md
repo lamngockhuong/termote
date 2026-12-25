@@ -93,7 +93,7 @@ The server can look for a phrase in the sessions themselves
   notes and compaction summaries are not (`server/agent_history_text.go#historyText.add`). An OpenCode
   session is found by its title only, and the reply then says so in `titlesOnly`
   (`server/agent_history_search.go#agentAPI.searchHistory`).
-- **How.** The phrase as typed, 2 characters to 256 bytes, without case unless `case=1`; accents count.
+- **How.** The phrase as typed, 2 characters to 256 bytes, without case unless `case=1`; accents count, and a run of blanks is one.
   In an answer, several words are found across Markdown marks and link addresses, as they read once drawn
   (`server/agent_history_search.go#parseHistoryQuery`, `#historyQuery.find`).
 - **What comes back.** For each session, newest first, its row of the list, how many messages match and
@@ -114,7 +114,7 @@ The server can look for a phrase in the sessions themselves
   **Search older sessions** after. `busy` is asked again once
   (`pwa/src/hooks/use-history-search.ts#useHistorySearch`). A machine whose Termote has no such route says
   that it has to be updated (`pwa/src/components/history-search-results.tsx#HistorySearchResults`).
-- A message found opens its session there: read from `open`, with find open on that message and its box
+- A message found opens its session there: read from `open`, with find open on that message (the excerpt's `id`) and its box
   without focus, so a phone raises no keyboard. A line says that only part of the conversation shows, with
   **Go to the end** (`pwa/src/components/history-transcript-view.tsx#HistoryTranscriptView`). Where `open` is
   no longer good, the end is read and find goes on to older messages

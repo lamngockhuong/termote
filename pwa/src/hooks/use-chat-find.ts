@@ -43,8 +43,7 @@ const NO_MATCHES: ChatFindMatch[] = []
 // Find open from the start: its words, and the message to stand on
 export interface ChatFindStart {
   query: string
-  role: TranscriptEntry['role']
-  ts?: string
+  id: string
 }
 
 interface Options {
@@ -166,17 +165,24 @@ export function useChatFind({
   const query = open ? compiled : null
   // The bubbles layout leaves out a correction said again
   const bubbles = useSettings().settings.chatLayout === 'bubbles'
-  const matches = useMemo(
-    () =>
-      query
-        ? chatFindMatches(
-            entries,
-            query,
-            bubbles ? withoutRepeatedCorrections(entries) : undefined,
-          )
-        : NO_MATCHES,
+  const replaced = useMemo(
+    () => (query && bubbles ? withoutRepeatedCorrections(entries) : undefined),
     [query, entries, bubbles],
   )
+  // The message asked for at the start, where its words are not found here
+  const [pinned, setPinned] = useState<{ query: ChatFindQuery; id: string }>()
+  const matches = useMemo(() => {
+    if (!query) return NO_MATCHES
+    const out = chatFindMatches(entries, query, replaced)
+    if (pinned?.query === query && !out.some((m) => m.id === pinned.id)) {
+      const index = entries.findIndex((e) => e.id === pinned.id)
+      if (index >= 0) {
+        out.push({ id: pinned.id, index })
+        out.sort((a, b) => b.index - a.index)
+      }
+    }
+    return out
+  }, [query, entries, replaced, pinned])
 
   // The message gone to, kept by its id as others come in around it; move
   // changes each time the list should scroll to it
@@ -189,15 +195,18 @@ export function useChatFind({
   const found =
     at?.query === query ? matches.findIndex((m) => m.id === at?.id) : -1
   const wanted =
-    query &&
-    awaited &&
-    matches.find(({ index }) => {
-      const e = entries[index]
-      return e.ts === awaited.ts && e.role === awaited.role
-    })
-  if (wanted) {
+    query && awaited ? entries.findIndex((e) => e.id === awaited.id) : -1
+  if (query && wanted >= 0) {
+    const { id } = entries[wanted]
+    // A correction said again is not drawn: the one before it says the same
+    const hit =
+      matches.find((m) => m.index === wanted) ??
+      (replaced?.has(wanted)
+        ? matches.find((m) => m.index < wanted)
+        : undefined)
+    if (!hit) setPinned({ query, id })
     setAwaited(undefined)
-    setAt({ query, id: wanted.id, move: move + 1 })
+    setAt({ query, id: hit?.id ?? id, move: move + 1 })
   } else if (query && matches.length && found < 0)
     setAt({ query, id: matches[0].id, move: move + 1 })
   const current = Math.max(found, 0)

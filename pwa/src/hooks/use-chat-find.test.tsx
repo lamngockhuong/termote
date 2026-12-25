@@ -121,14 +121,39 @@ const LIST = [
 
 describe('useChatFind', () => {
   describe('open from the start', () => {
-    const at = (id: string, ts: string) => ({ ...entry(id, 'login'), ts })
-    const start: ChatFindStart = { query: 'login', role: 'assistant', ts: '1' }
-    const older = [at('old', '1'), at('new', '2')]
+    const at = (id: string) => entry(id, 'login')
+    const start: ChatFindStart = { query: 'login', id: 'old' }
+    const older = [at('old'), at('new')]
+
+    it('stands on it though its words are not found here', () => {
+      const list = [at('a'), entry('old', 'log\u200bin'), at('b')]
+      const { rerender } = render(<View entries={list} start={start} />)
+      expect(current()).toBe('old')
+      expect(screen.getByText('Message 2 of 3')).toBeTruthy()
+      // Gone with the conversation starting over
+      rerender(<View entries={[at('b')]} start={start} />)
+      expect(screen.getByText('Message 1 of 1')).toBeTruthy()
+    })
+
+    it('stands on the correction shown for one said again', () => {
+      localStorage.setItem(
+        'termote-settings',
+        JSON.stringify({ chatLayout: 'bubbles' }),
+      )
+      onTestFinished(() => localStorage.clear())
+      const said = 'Corrected message: "please login".'
+      const list = [
+        entry('u', 'pls login', 'user'),
+        entry('first', said),
+        entry('old', `${said}\n\nDone.`),
+        at('b'),
+      ]
+      render(<View entries={list} start={start} />)
+      expect(screen.getByText('Message 2 of 3')).toBeTruthy()
+    })
 
     it('goes to its message once that one is read, and only once', () => {
-      const { rerender } = render(
-        <View entries={[at('new', '2')]} start={start} />,
-      )
+      const { rerender } = render(<View entries={[at('new')]} start={start} />)
       expect(current()).toBe('new')
       expect(document.activeElement).toBe(document.body)
       rerender(<View entries={older} start={start} />)
@@ -145,7 +170,7 @@ describe('useChatFind', () => {
     })
 
     it('stays with a reader who moved or typed', async () => {
-      const list = [at('mid', '2'), at('new', '3')]
+      const list = [at('mid'), at('new')]
       const { rerender, unmount } = render(
         <View entries={list} start={start} />,
       )

@@ -91,7 +91,7 @@ describe('HistoryTranscriptView', () => {
       json(200, {
         entries: [
           entry('a', 'word old'),
-          { ...entry('b', 'word mine'), ts: '2026-11-14T11:00:00Z' },
+          entry('b', 'word mine'),
           entry('c', 'word new', 'assistant'),
         ],
         reset: false,
@@ -108,8 +108,7 @@ describe('HistoryTranscriptView', () => {
         findSlot={slot}
         at={{
           query: 'word',
-          role: 'user',
-          ts: '2026-11-14T11:00:00Z',
+          id: 'b',
           open: 'o1',
         }}
       />,

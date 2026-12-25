@@ -25,7 +25,7 @@ const (
 	// still, right before the place a grown file is read on from.
 	historyTextTail = 4096
 	// historyTextRow is about what one message costs beside its text.
-	historyTextRow = 96
+	historyTextRow = 112
 )
 
 // Variables, so tests can lower them: how many bytes of words are kept, for
@@ -38,6 +38,7 @@ var (
 // historyMessage is one message of a transcript: off is its line's offset.
 type historyMessage struct {
 	off      int64
+	id       string
 	role, ts string
 	text     string
 }
@@ -234,21 +235,27 @@ func (t *historyText) add(entries []TranscriptEntry) {
 		}
 		// A copy: the parser's string may be a part of a longer one
 		text := strings.Clone(historyWords(strings.Join(said, "\n")))
-		t.messages = append(t.messages, historyMessage{off: e.off, role: e.Role, ts: strings.Clone(e.TS), text: text})
-		t.cost += int64(len(text)) + historyTextRow
+		t.messages = append(t.messages, historyMessage{off: e.off, id: strings.Clone(e.ID), role: e.Role, ts: strings.Clone(e.TS), text: text})
+		t.cost += int64(len(text)+len(e.ID)) + historyTextRow
 	}
 }
 
-// historyWords is s as searched and sent: blanks as spaces, no control or
-// invisible character.
+// historyWords is s as searched and sent: a run of blanks as one space, no
+// control or invisible character.
 func historyWords(s string) string {
+	blank := false
 	return strings.Map(func(r rune) rune {
-		if r == '\n' || r == '\t' || r == '\r' {
+		switch {
+		case unicode.IsSpace(r):
+			if blank {
+				return -1
+			}
+			blank = true
 			return ' '
-		}
-		if unicode.IsControl(r) || hiddenRune(r) {
+		case unicode.IsControl(r) || hiddenRune(r):
 			return -1
 		}
+		blank = false
 		return r
 	}, s)
 }

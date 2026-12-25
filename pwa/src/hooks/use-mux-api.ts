@@ -2261,6 +2261,8 @@ export async function fetchAgentHistory(
 
 // An excerpt of a message found in an old session
 export interface HistoryHit {
+  // The message's entry in the transcript
+  id: string
   role: 'user' | 'assistant'
   ts?: string
   text: string
