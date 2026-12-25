@@ -83,10 +83,21 @@ type localPeerCheck struct {
 	// established (WSL 2: Windows reaching the server over the shared
 	// loopback); false elsewhere.
 	foreignLoopback bool
-	// interfaceAddrs lists this machine's addresses (net.InterfaceAddrs).
+	// machineAddrs tells this machine's addresses from another's; the LAN
+	// network gate uses the same one (lan_network_gate.go).
+	*machineAddrs
+	slots   chan struct{}
+	timeout time.Duration
+
+	logMu sync.Mutex
+	logs  map[string]*peerLog
+}
+
+// machineAddrs is the list of this machine's addresses, read again as
+// needed.
+type machineAddrs struct {
+	// interfaceAddrs lists them (net.InterfaceAddrs).
 	interfaceAddrs func() ([]net.Addr, error)
-	slots          chan struct{}
-	timeout        time.Duration
 
 	addrMu    sync.Mutex
 	addrs     map[netip.Addr]bool
@@ -94,9 +105,10 @@ type localPeerCheck struct {
 	// addrsFailed: the last read of the list failed, so a miss in addrs
 	// says nothing about the address.
 	addrsFailed bool
+}
 
-	logMu sync.Mutex
-	logs  map[string]*peerLog
+func newMachineAddrs() *machineAddrs {
+	return &machineAddrs{interfaceAddrs: net.InterfaceAddrs}
 }
 
 // peerLog is the log rate limit of one refused user, with its name read
@@ -137,7 +149,7 @@ func newLocalPeerCheck(allow []string) *localPeerCheck {
 		owner:           peerOwner,
 		trusted:         trusted,
 		foreignLoopback: foreign,
-		interfaceAddrs:  net.InterfaceAddrs,
+		machineAddrs:    newMachineAddrs(),
 		slots:           make(chan struct{}, peerLookupSlots),
 		timeout:         peerLookupTimeout,
 		logs:            map[string]*peerLog{},
@@ -298,7 +310,7 @@ func (p *localPeerCheck) fromForeignStack(client, server netip.AddrPort) bool {
 // is as local as one to 127.0.0.1. An address that just became this
 // machine's is never taken for another's: a miss holds only on a list whose
 // read started after the call did, and succeeded.
-func (p *localPeerCheck) fromThisMachine(ip netip.Addr) bool {
+func (p *machineAddrs) fromThisMachine(ip netip.Addr) bool {
 	if ip.IsLoopback() {
 		return true
 	}
@@ -328,7 +340,7 @@ func (p *localPeerCheck) fromThisMachine(ip netip.Addr) bool {
 }
 
 // readAddrsLocked lists this machine's addresses.
-func (p *localPeerCheck) readAddrsLocked() {
+func (p *machineAddrs) readAddrsLocked() {
 	p.addrsRead = time.Now()
 	list, err := p.interfaceAddrs()
 	p.addrsFailed = err != nil
@@ -350,6 +362,44 @@ func (p *localPeerCheck) readAddrsLocked() {
 		}
 	}
 	p.addrs = addrs
+}
+
+// addrOwner is whose address an address is.
+type addrOwner int
+
+const (
+	// addrUnknown: the list could not be read.
+	addrUnknown addrOwner = iota
+	addrThisMachine
+	addrOtherMachine
+)
+
+// ownerSince tells whose address ip is by a list read after since only (a
+// connection's arrival): unlike fromThisMachine, an address this machine had a
+// moment ago does not count, and an unreadable list leaves it unknown.
+func (p *machineAddrs) ownerSince(ip netip.Addr, since time.Time) addrOwner {
+	if ip.IsLoopback() {
+		return addrThisMachine
+	}
+	p.addrMu.Lock()
+	defer p.addrMu.Unlock()
+	for read := false; !read && !p.addrsRead.After(since); {
+		if wait := machineAddrsMissFloor - time.Since(p.addrsRead); wait > 0 {
+			p.addrMu.Unlock()
+			time.Sleep(wait)
+			p.addrMu.Lock()
+			continue
+		}
+		p.readAddrsLocked()
+		read = true
+	}
+	switch {
+	case p.addrsFailed:
+		return addrUnknown
+	case p.addrs[ip]:
+		return addrThisMachine
+	}
+	return addrOtherMachine
 }
 
 // refused logs a refused connection as an audit line, at most once per

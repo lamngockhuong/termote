@@ -51,14 +51,27 @@ func trustedPeerIDs() []string { return []string{"0"} }
 // the server through a relay process of root, and WSL 1 shares Windows'
 // own sockets: neither needs the exception.
 func foreignLoopbackPossible() bool {
+	mode, err := wslNetworking()
+	return err == nil && mode == "mirrored"
+}
+
+// wslNetworking is WSL's networking mode (mirrored, nat, virtioproxy, none,
+// ...), "" outside WSL. An error means that it could not be told.
+func wslNetworking() (string, error) {
 	b, err := os.ReadFile("/proc/sys/kernel/osrelease")
-	if err != nil || !isWSLRelease(string(b)) {
-		return false
+	if err != nil {
+		return "", err
+	}
+	if !isWSLRelease(string(b)) {
+		return "", nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, "wslinfo", "--networking-mode").Output()
-	return err == nil && strings.TrimSpace(string(out)) == "mirrored"
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
 }
 
 func isWSLRelease(release string) bool {

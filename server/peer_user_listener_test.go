@@ -20,12 +20,12 @@ import (
 // newTestPeerCheck returns a check trusting "1000" whose lookup is owner.
 func newTestPeerCheck(owner func(client, server netip.AddrPort) (string, error)) *localPeerCheck {
 	return &localPeerCheck{
-		owner:          owner,
-		trusted:        map[string]bool{"1000": true, "0": true},
-		interfaceAddrs: func() ([]net.Addr, error) { return nil, nil },
-		slots:          make(chan struct{}, peerLookupSlots),
-		timeout:        peerLookupTimeout,
-		logs:           map[string]*peerLog{},
+		owner:        owner,
+		trusted:      map[string]bool{"1000": true, "0": true},
+		machineAddrs: &machineAddrs{interfaceAddrs: func() ([]net.Addr, error) { return nil, nil }},
+		slots:        make(chan struct{}, peerLookupSlots),
+		timeout:      peerLookupTimeout,
+		logs:         map[string]*peerLog{},
 	}
 }
 
