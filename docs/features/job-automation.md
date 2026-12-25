@@ -361,7 +361,9 @@ Every 30 seconds the loop compares the wall clock with each schedule's next run 
   looked up.
 - A run due while a job of the schedule is still to do or under way is skipped; one in review does
   not count. The first skip in a row is pushed, every one is audited
-  (`server/schedule_runner.go#scheduleBusy`, `#agentAPI.skipRun`).
+  (`server/schedule_runner.go#scheduleBusy`, `#agentAPI.skipRun`). One held up only by a job that can
+  never start, which the locked ledger did not let end, waits within the 2 minutes, then it is missed as
+  `failed` (`server/schedule_runner.go#agentAPI.scheduleHeld`).
 - A run found later than 2 minutes (the machine slept, the server was off) makes no job: it is
   recorded as missed (so are the runs before one still on time, which runs), folded with the missed
   runs before it (their count, the latest time), pushed and sent to the alert webhook without the

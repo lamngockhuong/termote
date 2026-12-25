@@ -585,8 +585,8 @@ func (a *agentAPI) handleScheduleMissed(w http.ResponseWriter, r *http.Request) 
 	a.scheduleRun.fire.Lock()
 	defer a.scheduleRun.fire.Unlock()
 	// Read under fire: a job the loop made just now counts.
-	if a.scheduleHeld(cur) {
-		writeJobError(w, errScheduleOverlap)
+	if err := a.scheduleHeld(cur); err != nil {
+		writeJobError(w, err)
 		return
 	}
 	var p schedulePending
