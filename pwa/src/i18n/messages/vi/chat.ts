@@ -49,6 +49,15 @@ export default {
   'chat.view.empty': 'Chưa có tin nhắn nào.',
   'chat.view.newMessages': 'Có tin nhắn mới',
   'chat.view.scrollToBottom': 'Cuộn xuống cuối',
+
+  // Finding in the conversation (chat-find-bar.tsx)
+  'chat.find.label': 'Tìm trong hội thoại',
+  'chat.find.at': 'Tin {current}/{total}',
+  'chat.find.up': 'Tin cũ hơn',
+  'chat.find.upTitle': 'Tin cũ hơn (Enter, F3)',
+  'chat.find.down': 'Tin mới hơn',
+  'chat.find.downTitle': 'Tin mới hơn (Shift+Enter, Shift+F3)',
+  'chat.find.older': 'Tìm trong tin cũ hơn',
   'chat.rail.label': 'Tin nhắn của bạn',
   'chat.rail.goTo': 'Tới tin nhắn {n}',
   'chat.rail.goToText': 'Tới tin nhắn {n}: {text}',

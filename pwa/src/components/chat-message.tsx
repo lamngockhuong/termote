@@ -200,7 +200,7 @@ const MARKDOWN_CLASSES = [
 
 export function MarkdownText({ text }: { text: string }) {
   return (
-    <div className={MARKDOWN_CLASSES}>
+    <div data-chat-text="" className={MARKDOWN_CLASSES}>
       <Markdown
         remarkPlugins={[remarkGfm, htmlAsText]}
         rehypePlugins={[rehypeMermaidIndex]}
@@ -402,7 +402,7 @@ function UserWords({ text }: { text: string }) {
   const commands = useContext(ChatCommandsContext)
   const { t } = useT()
   return (
-    <p className="whitespace-pre-wrap break-words">
+    <p data-chat-text="" className="whitespace-pre-wrap break-words">
       {userMessageTokens(text, commands).map((tok, i) => {
         if (tok.kind === 'link') {
           return (
@@ -441,15 +441,33 @@ function UserWords({ text }: { text: string }) {
   )
 }
 
+// The message find went to, if any (use-chat-find.ts)
+export const ChatFoundContext = createContext<string | null>(null)
+
 // A long message of the reader's own, cut to USER_LINES lines until opened:
 // when its text holds more lines, or overflows the cut (a long line wraps
 // over several). The cut is on while closed, so the overflow can be measured
 // against it; the last line shown fades out over the button that opens it.
 const USER_LINES = 12
 
-function UserFold({ lines, children }: { lines: number; children: ReactNode }) {
+function UserFold({
+  id,
+  lines,
+  children,
+}: {
+  // The message's entry: opened when find goes to it
+  id: string
+  lines: number
+  children: ReactNode
+}) {
   const { t } = useT()
+  const found = useContext(ChatFoundContext) === id
+  const [wasFound, setWasFound] = useState(false)
   const [open, setOpen] = useState(false)
+  if (found !== wasFound) {
+    setWasFound(found)
+    if (found) setOpen(true)
+  }
   const [tall, setTall] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: measured again when the content changes
@@ -739,6 +757,7 @@ export const ChatMessage = memo(function ChatMessage({
         data-role="user"
         data-chat-own=""
         data-entry-id={entry.id}
+        data-message-id={entry.id}
         className={`group/msg flex items-end justify-end gap-2 ${className}`}
       >
         <div className={`flex shrink-0 items-center gap-1 ${REVEAL}`}>
@@ -757,7 +776,7 @@ export const ChatMessage = memo(function ChatMessage({
           data-chat-bubble=""
           className="w-fit min-w-0 max-w-[85%] space-y-1.5 rounded-control border border-border bg-surface px-3 py-2"
         >
-          <UserFold lines={said.split('\n').length}>
+          <UserFold id={entry.id} lines={said.split('\n').length}>
             {userRuns(entry.parts, numbers).map((run, k) => {
               if (run.kind === 'images') {
                 // Images side by side, wrapping
@@ -802,6 +821,7 @@ export const ChatMessage = memo(function ChatMessage({
       data-role={entry.role}
       data-run-entry={onlySteps ? entry.id : undefined}
       data-step={step}
+      data-message-id={entry.id}
       className={`group/msg relative flex flex-col ${steps ? '' : 'gap-3'} ${className}`}
     >
       {!answer && showTime && (

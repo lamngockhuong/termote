@@ -132,7 +132,11 @@ describe('SubagentTranscriptSheet', () => {
     // No input and no action: closing, and copying an answer
     expect(
       screen.getAllByRole('button').map((b) => b.getAttribute('aria-label')),
-    ).toEqual(["Close the subagent's conversation", 'Copy answer'])
+    ).toEqual([
+      "Close the subagent's conversation",
+      'Find in conversation',
+      'Copy answer',
+    ])
 
     // Polled while it runs
     replies.push(() =>

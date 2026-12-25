@@ -109,7 +109,8 @@ line), [files-and-changes](files-and-changes.md) (the pane root, files a session
 - The file read is the one the scan matched (`server/agent_resume.go#agentAPI.historyAgentSession`).
   The first read is the end of the conversation, and **Show earlier** loads older entries
   (`server/agent_resume.go#agentAPI.handleHistoryTranscript`). The PWA reads it once and does not
-  poll (`pwa/src/hooks/use-history-transcript.ts`).
+  poll (`pwa/src/hooks/use-history-transcript.ts`). It can be searched as in Chat (see
+  [chat-view.md](chat-view.md)).
 - The size limits are those of the Chat view: 200 entries per read, at most 8 MB read from a file's
   end, and 4 reads at once across the server (`server/agent.go#agentMaxEntries`,
   `#transcriptReads`).

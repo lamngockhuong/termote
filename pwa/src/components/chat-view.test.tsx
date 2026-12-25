@@ -19,6 +19,7 @@ import { chatAvailable, shellChatOffered, type ViewProps } from '../app-views'
 import { ThemeProvider } from '../contexts/theme-context'
 import type { TranscriptState } from '../hooks/use-agent-transcript'
 import { resetChatAttachments } from '../hooks/use-chat-attachments'
+import { CHAT_FIND_DEBOUNCE } from '../hooks/use-chat-find'
 import {
   resetChatRunningOpen,
   useChatRunningOpen,
@@ -2044,6 +2045,81 @@ describe('ChatView: a message just sent', () => {
     act(() => vi.advanceTimersByTime(OUTGOING_EXPIRE_MS))
     left.rerender()
     expect(left.result.current).toEqual([])
+  })
+})
+
+describe('ChatView find', () => {
+  const words = async (text: string) => {
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Find in conversation' }),
+    )
+    fireEvent.change(screen.getByRole('textbox', { name: 'Find' }), {
+      target: { value: text },
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, CHAT_FIND_DEBOUNCE + 20))
+    })
+  }
+
+  it('draws an old message it goes to, and leaves the end', async () => {
+    set({ entries: entries(RENDER_WINDOW + 50) })
+    render(<ChatView {...props} />)
+    const list = screen.getByRole('region', { name: 'Conversation' })
+    expect(screen.queryByText('message 3')).toBeNull()
+    layout(list, { scrollTop: 100 })
+    await words('message 3')
+    // Newest first: 39, 38, … 30, then 3
+    fireEvent.click(screen.getByRole('button', { name: 'Newer message' }))
+    expect(screen.getByText('message 3')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Scroll to bottom' }),
+    ).toBeInTheDocument()
+  })
+
+  it('keeps the message found as others come in', async () => {
+    const list = entries(RENDER_WINDOW + 50)
+    set({ entries: list })
+    const { rerender } = render(<ChatView {...props} />)
+    layout(screen.getByRole('region', { name: 'Conversation' }), {
+      scrollTop: 100,
+    })
+    await words('message 40')
+    expect(screen.getByText('message 40')).toBeInTheDocument()
+    set({ entries: [...list, entry(RENDER_WINDOW + 50)] })
+    rerender(<ChatView {...props} />)
+    expect(screen.getByText('message 40')).toBeInTheDocument()
+    expect(screen.getByText('message 200')).toBeInTheDocument()
+  })
+
+  it('reads older messages without drawing them', async () => {
+    set({ entries: entries(2), before: 'b' })
+    const { rerender } = render(<ChatView {...props} />)
+    await words('older 1')
+    expect(transcript.loadOlder).toHaveBeenCalledTimes(1)
+    const list = screen.getByRole('region', { name: 'Conversation' })
+    layout(list, { scrollTop: 300 })
+    const older = (i: number): TranscriptEntry => ({
+      id: `o${i}`,
+      role: 'user',
+      parts: [{ kind: 'text', text: `older ${i}` }],
+    })
+    set({ entries: [older(2), ...entries(2)], before: 'c' })
+    rerender(<ChatView {...props} />)
+    expect(screen.queryByText('older 2')).toBeNull()
+    expect(list.scrollTop).toBe(300)
+    expect(transcript.loadOlder).toHaveBeenCalledTimes(2)
+    // One that comes in pushes out none of those shown
+    set({ entries: [older(2), ...entries(3)], before: 'c' })
+    rerender(<ChatView {...props} />)
+    expect(screen.getByText('message 0')).toBeInTheDocument()
+    expect(screen.getByText('message 2')).toBeInTheDocument()
+    expect(screen.queryByText('older 2')).toBeNull()
+    // The one looked for: drawn with those after it
+    set({ entries: [older(0), older(1), older(2), ...entries(3)] })
+    rerender(<ChatView {...props} />)
+    expect(screen.getByText('older 1')).toBeInTheDocument()
+    expect(screen.getByText('older 2')).toBeInTheDocument()
+    expect(screen.queryByText('older 0')).toBeNull()
   })
 })
 

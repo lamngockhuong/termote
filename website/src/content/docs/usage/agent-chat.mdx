@@ -112,6 +112,25 @@ Setting it up from scratch? Follow [Control Claude Code from your phone](/guides
   `/my-skill`, a Codex `$skill`) shows as a chip, its description on hover. A word naming none,
   such as a path, stays plain text.
 
+### Finding in the Conversation
+
+Press **Ctrl+F** (**Cmd+F** on a Mac) in the Chat view or its message box, or the magnifier in its header, and
+type what to look for. It finds your messages and the agent's replies, not tool calls or their output, and
+starts at the newest message that has the words, which are highlighted.
+
+| Keys                      | What they do                |
+| ------------------------- | --------------------------- |
+| Ctrl+F (Cmd+F on a Mac)   | Open find, or go back to it |
+| Enter or F3               | Older message               |
+| Shift+Enter or Shift+F3   | Newer message               |
+| Escape                    | Close find                  |
+
+- `Message 3 of 12` counts messages, however many times each one has the words.
+- Earlier messages not loaded yet are read as you search, up to 2,000 entries (messages and tool steps). In a
+  longer conversation, **Search older messages** goes on from there.
+- It works the same in an old session opened from the history and in a subagent's conversation, and on a
+  view-only device.
+
 ## Sending a Message
 
 Type in the box at the bottom and tap the send button (Ctrl+Enter on desktop). To send with Enter

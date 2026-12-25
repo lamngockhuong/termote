@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp, X } from 'lucide-react'
-import type { KeyboardEvent, RefObject } from 'react'
+import type { KeyboardEvent, ReactNode, RefObject } from 'react'
 import type { FindStatus } from '../hooks/use-csv-find'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
@@ -33,6 +33,10 @@ interface Props {
   f3?: boolean
   // Part of the text is not searched yet: count is of those found so far
   searching?: boolean
+  // Matches are messages, counted from the last: the next one is above
+  upward?: boolean
+  // Shown under the bar's own row
+  children?: ReactNode
 }
 
 const TOGGLES: { flag: keyof FindFlags; label: MessageKey; text: string }[] = [
@@ -46,6 +50,7 @@ function statusText(
   count: number,
   current: number,
   searching: boolean,
+  upward: boolean,
   t: Translate<MessageKey>,
 ) {
   if (status === 'invalid') return t('files.tableFind.invalid')
@@ -58,7 +63,7 @@ function statusText(
     return t(searching ? 'files.previewFind.searching' : 'files.search.none')
   const total = count > MAX_FIND ? `${MAX_FIND}+` : String(count)
   // The one past MAX_FIND can be gone to, never counted
-  const found = t('files.tableFind.at', {
+  const found = t(upward ? 'chat.find.at' : 'files.tableFind.at', {
     current: Math.min(current + 1, MAX_FIND),
     total,
   })
@@ -83,6 +88,8 @@ export function TableFindBar({
   label,
   f3 = true,
   searching = false,
+  upward = false,
+  children,
 }: Props) {
   const { t } = useT()
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -143,41 +150,53 @@ export function TableFindBar({
           </IconButton>
         ),
       )}
-      <span className="min-w-16 tabular-nums text-fg-muted" aria-live="polite">
-        {input && statusText(status, count, current, searching, t)}
-      </span>
-      <IconButton
-        size="sm"
-        aria-label={t('files.tableFind.previous')}
-        title={t(
-          f3
-            ? 'files.tableFind.previousTitleF3'
-            : 'files.tableFind.previousTitle',
-        )}
-        disabled={!count}
-        onClick={() => onStep(-1)}
-      >
-        <ChevronUp size={15} aria-hidden="true" />
-      </IconButton>
-      <IconButton
-        size="sm"
-        aria-label={t('files.tableFind.next')}
-        title={t(
-          f3 ? 'files.tableFind.nextTitleF3' : 'files.tableFind.nextTitle',
-        )}
-        disabled={!count}
-        onClick={() => onStep(1)}
-      >
-        <ChevronDown size={15} aria-hidden="true" />
-      </IconButton>
-      <IconButton
-        size="sm"
-        aria-label={t('files.tableFind.close')}
-        title={t('files.tableFind.closeTitle')}
-        onClick={onClose}
-      >
-        <X size={15} aria-hidden="true" />
-      </IconButton>
+      {/* Kept together when the bar takes two lines */}
+      <div className="ml-auto flex items-center gap-1">
+        <span
+          className="min-w-16 tabular-nums text-fg-muted"
+          aria-live="polite"
+        >
+          {input && statusText(status, count, current, searching, upward, t)}
+        </span>
+        <IconButton
+          size="sm"
+          aria-label={t(upward ? 'chat.find.up' : 'files.tableFind.previous')}
+          title={t(
+            upward
+              ? 'chat.find.upTitle'
+              : f3
+                ? 'files.tableFind.previousTitleF3'
+                : 'files.tableFind.previousTitle',
+          )}
+          disabled={!count}
+          onClick={() => onStep(upward ? 1 : -1)}
+        >
+          <ChevronUp size={15} aria-hidden="true" />
+        </IconButton>
+        <IconButton
+          size="sm"
+          aria-label={t(upward ? 'chat.find.down' : 'files.tableFind.next')}
+          title={t(
+            upward
+              ? 'chat.find.downTitle'
+              : f3
+                ? 'files.tableFind.nextTitleF3'
+                : 'files.tableFind.nextTitle',
+          )}
+          disabled={!count}
+          onClick={() => onStep(upward ? -1 : 1)}
+        >
+          <ChevronDown size={15} aria-hidden="true" />
+        </IconButton>
+        <IconButton
+          size="sm"
+          aria-label={t('files.tableFind.close')}
+          title={t('files.tableFind.closeTitle')}
+          onClick={onClose}
+        >
+          <X size={15} aria-hidden="true" />
+        </IconButton>
+      </div>
       {(hidden > 0 || shown !== input) && (
         <div className="basis-full text-[12px] text-fg-subtle">
           {/* What was typed with its hidden characters shown, as a cell's
@@ -188,6 +207,7 @@ export function TableFindBar({
           {hidden > 0 && t('files.tableFind.hidden')}
         </div>
       )}
+      {children && <div className="basis-full">{children}</div>}
     </search>
   )
 }
