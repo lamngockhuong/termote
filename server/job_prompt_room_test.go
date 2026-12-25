@@ -151,14 +151,7 @@ func overRoomSchedule(t *testing.T) (*scheduleTest, string) {
 // logged, and does not show the schedule as busy.
 func shortenSchedule(s *scheduleTest, id string) {
 	s.t.Helper()
-	old := jobsLockWait
-	jobsLockWait = 50 * time.Millisecond
-	defer func() { jobsLockWait = old }()
-	unlock, err := lockStateFile(filepath.Join(s.dir, jobsLock), 0)
-	if err != nil {
-		s.t.Fatal(err)
-	}
-	defer unlock()
+	defer s.lockLedger()()
 	if s.viewOf(id)["busy"] != true {
 		s.t.Error("not busy while its own prompt is too long")
 	}
@@ -199,26 +192,58 @@ func TestScheduleRunEndsJobOverRoom(t *testing.T) {
 	}
 }
 
-// The ledger is locked at the next run as well: that run is skipped, no second
-// job is made, and the run after ends the old one.
-func TestScheduleRunSkipsWhileLedgerIsLocked(t *testing.T) {
-	s, id := overRoomSchedule(t)
-	shortenSchedule(s, id)
+// lockLedger locks the job ledger as another process would, until the func it
+// returns is called.
+func (s *scheduleTest) lockLedger() func() {
+	s.t.Helper()
 	old := jobsLockWait
 	jobsLockWait = 50 * time.Millisecond
-	defer func() { jobsLockWait = old }()
 	unlock, err := lockStateFile(filepath.Join(s.dir, jobsLock), 0)
 	if err != nil {
-		t.Fatal(err)
+		s.t.Fatal(err)
 	}
+	return func() { unlock(); jobsLockWait = old }
+}
+
+// The ledger is locked at the next run as well: the run waits, and a round
+// within the grace ends the old job and makes the new one.
+func TestScheduleRunWaitsWhileLedgerIsLocked(t *testing.T) {
+	s, id := overRoomSchedule(t)
+	shortenSchedule(s, id)
+	unlock := s.lockLedger()
 	s.round(utcAt(27, 0, 10))
 	unlock()
-	if sc := s.sched(id); sc.Skipped != 1 || sc.PendingFire != nil || len(s.scheduleJobs(id)) != 1 {
-		t.Errorf("skipped %d, pending %v, %d jobs", sc.Skipped, sc.PendingFire, len(s.scheduleJobs(id)))
+	if sc := s.sched(id); sc.Skipped != 0 || sc.Missed != nil || !sc.LastFire.Equal(utcAt(3, 0, 0)) || len(s.scheduleJobs(id)) != 1 {
+		t.Errorf("the run did not wait: %+v, %d jobs", sc, len(s.scheduleJobs(id)))
 	}
-	s.round(utcAt(51, 0, 10))
-	if sc := s.sched(id); sc.Skipped != 0 || len(s.scheduleJobs(id)) != 2 {
-		t.Errorf("then skipped %d, %d jobs", sc.Skipped, len(s.scheduleJobs(id)))
+	s.round(utcAt(27, 0, 40))
+	if sc := s.sched(id); sc.Skipped != 0 || sc.Missed != nil || !sc.LastFire.Equal(utcAt(27, 0, 0)) || len(s.scheduleJobs(id)) != 2 {
+		t.Errorf("then %+v, %d jobs", sc, len(s.scheduleJobs(id)))
+	}
+}
+
+// Locked past the grace: the run is missed, which the user is told, and Run
+// now says that the ledger is busy for as long as it is.
+func TestScheduleRunMissedWhileLedgerIsLocked(t *testing.T) {
+	s, id := overRoomSchedule(t)
+	shortenSchedule(s, id)
+	unlock := s.lockLedger()
+	s.round(utcAt(27, 0, 10))
+	s.round(utcAt(27, 1, 40))
+	s.round(utcAt(27, 2, 10))
+	sc := s.sched(id)
+	if sc.Missed == nil || sc.Missed.Reason != missedFailed || sc.Missed.Count != 1 || !sc.Missed.At.Equal(utcAt(27, 0, 0)) || sc.Skipped != 0 {
+		t.Fatalf("missed %+v, skipped %d", sc.Missed, sc.Skipped)
+	}
+	run := func() (int, map[string]any) {
+		return s.do("full", http.MethodPost, schedulesRoute+"/"+id+"/missed", s.missedBody(id, "run"))
+	}
+	if code, out := run(); code != http.StatusServiceUnavailable || out["code"] != errJobsBusy.code {
+		t.Errorf("run now while locked = %d %v", code, out)
+	}
+	unlock()
+	if code, out := run(); code != http.StatusOK || len(s.scheduleJobs(id)) != 2 {
+		t.Errorf("run now = %d %v", code, out)
 	}
 }
 

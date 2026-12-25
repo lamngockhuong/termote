@@ -233,16 +233,23 @@ func scheduleBusy(list []job, sc schedule) bool {
 	})
 }
 
-// scheduleHeld is scheduleBusy for a run about to be made: the jobs that never
-// start are ended first (endOverRoomJobs), and one the ledger could not end
-// still holds the run up.
-func (a *agentAPI) scheduleHeld(sc schedule) bool {
+// scheduleHeld says why a run of sc cannot be made now, nil when it can: the
+// jobs that never start are ended first (endOverRoomJobs). errScheduleOverlap:
+// a job of it is to do or under way; errJobsBusy: only one that never starts
+// is left, which the ledger could not end, so another try may do.
+func (a *agentAPI) scheduleHeld(sc schedule) error {
 	list, _ := a.jobs.jobs()
 	if slices.ContainsFunc(scheduleJobs(list, sc.ID), sc.neverStarts) {
 		a.endOverRoomJobs(sc.ID)
 		list, _ = a.jobs.jobs()
 	}
-	return scheduleBusy(list, sc) || slices.ContainsFunc(scheduleJobs(list, sc.ID), sc.neverStarts)
+	switch {
+	case scheduleBusy(list, sc):
+		return errScheduleOverlap
+	case slices.ContainsFunc(scheduleJobs(list, sc.ID), sc.neverStarts):
+		return errJobsBusy
+	}
+	return nil
 }
 
 // unchanged: the schedule's runs are as sc read them (no run recorded
@@ -267,6 +274,11 @@ func (a *agentAPI) scheduleDue(sc schedule, now, last time.Time, repos []groupRe
 		if group == "" && !last.IsZero() && !last.Before(latest) {
 			reason = missedRepoClosed
 		}
+		// The ledger could not be changed all along (scheduleHeld).
+		if jobs, _ := a.jobs.jobs(); group != "" && !last.IsZero() && !last.Before(latest) &&
+			slices.ContainsFunc(scheduleJobs(jobs, sc.ID), sc.neverStarts) {
+			reason = missedFailed
+		}
 		a.missRuns(sc, latest, count, reason)
 		return
 	}
@@ -278,8 +290,12 @@ func (a *agentAPI) scheduleDue(sc schedule, now, last time.Time, repos []groupRe
 	a.scheduleRun.fire.Lock()
 	defer a.scheduleRun.fire.Unlock()
 	// Read under fire: a job the missed route made just now counts.
-	if a.scheduleHeld(sc) {
+	switch a.scheduleHeld(sc) {
+	case errScheduleOverlap:
 		a.skipRun(sc, latest, prev, count)
+		return
+	case errJobsBusy:
+		// The next round tries again, within the grace.
 		return
 	}
 	p := schedulePending{At: latest, Job: newTemplateID()}

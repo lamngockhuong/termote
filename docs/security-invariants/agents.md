@@ -2202,7 +2202,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     its prompt unchanged; no other way (`promptOverRoom`, `TestSchedulePromptOverRoom`, `TestPRTriggerPromptOverRoom`).
     Saving a schedule abandons its unstarted jobs over that room (`endOverRoomJobs`) and no other job of it, both
     read again under the ledger's lock; where the ledger was locked then, its next run does, once its own prompt
-    fits (`scheduleHeld`), and the schedule is not shown as busy for them until then (`neverStarts`) (`TestEndOverRoomJobsReadsThePromptAgain`, `TestScheduleRunEndsJobOverRoom`). The preamble also names
+    fits (`scheduleHeld`), and the schedule is not shown as busy for them until then (`neverStarts`) (`TestEndOverRoomJobsReadsThePromptAgain`, `TestScheduleRunEndsJobOverRoom`).
+    Locked at that run as well, the run is not skipped: it is tried again each round within the grace, then missed
+    as `failed`, and Run now answers `busy` (`TestScheduleRunWaitsWhileLedgerIsLocked`,
+    `TestScheduleRunMissedWhileLedgerIsLocked`). The preamble also names
     `termote gate` for heavy commands, that status 75 with its line on stderr is no failure (75 alone may be the
     command's own) and never to pass `--run-anyway`; a run with
     `check` gets one more sentence (how the agent says it is done), for which only its prompt leaves room
@@ -2485,7 +2488,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   - **A missed run.** `POST .../missed {action, at, count}`: `at` and `count` are the missed entry the
     user saw, and one the runner changed since is refused (`schedule_changed`). `run` takes `canGrant`
     (it starts an approved mode) and refuses with `schedule_repo_closed`,
-    `schedule_overlap`, `schedule_no_missed` or an unapproved schedule (`run_none`); it makes the job
+    `schedule_overlap`, `busy` (the ledger is locked), `schedule_no_missed` or an unapproved schedule (`run_none`); it makes the job
     through the same `pendingFire` path. `skip` takes the write role, and is refused while Run now's job
     is still to be made (`schedule_run_pending`). Never run on their own.
   - **Proposals.** `POST /api/mux/schedule-proposals` takes the local socket, or another Termote's CLI over the
