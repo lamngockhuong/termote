@@ -50,7 +50,12 @@ Part of the [security invariants](README.md): other Termote servers reached over
   `finish/*`, and `run` with any other `run/*`, never, else 403 `machine_forbidden` (`TestMachineForbiddenJobRoutesByOrigin`,
   `TestBridgeAuthForbidsByOrigin`); their handlers check the same (`canGrant`, which is false for the
   CLI's socket and every origin but a signed-in browser, `TestJobGrantsOverTheBridgeByHandler`), and
-  the job list's `canGrant` says it. A machine run with `--web=false` has no browser of its own, so its
+  the job list's `canGrant` says it. A confirm (`finish/env`) forwarded while a question about that job is
+  open on the Termote that forwards it carries `X-Termote-Open-Ask` (`bridgeOpenAskHeader`, set by
+  `machineProxy` after a client's own `X-Termote-*` are dropped): the machine, which alone knows who asked for
+  the finish, answers 409 `finish_open_ask` for the user's own and keeps it waiting, and runs the CLI's, which the confirm
+  answers. It only ever refuses, and is read from the bridge alone (`TestJobFinishEnvConfirmHeldByOrigin`,
+  `TestMachineProxyConfirmSaysOpenAsk`). A machine run with `--web=false` has no browser of its own, so its
   user grants, confirms, approves runs and sets Automation from the browser of the Termote that reaches it; an
   agent there never does.
   `plan-limits*` are reached (the report answers 404 off the local socket). The rest of the job ledger

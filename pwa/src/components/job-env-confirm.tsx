@@ -1,6 +1,10 @@
 import { useState } from 'react'
 import { confirmJobEnv, dismissJobEnv } from '../hooks/use-jobs'
-import { type Job, RequestError } from '../hooks/use-mux-api'
+import {
+  type Job,
+  type JobEnvConfirm,
+  RequestError,
+} from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import { serverErrorText } from '../utils/server-error'
 import { visibleUnsafe } from '../utils/unsafe-chars'
@@ -30,25 +34,25 @@ export function JobEnvConfirmNotice({ job, canConfirm }: Props) {
   // The user's own cleanup names no orchestrator
   const mine = !!job.envConfirm?.user
   const both = tabs.length > 0 && files.length > 0
-  const [open, setOpen] = useState(false)
+  // The request as it was when the dialog opened: the yes is for that one,
+  // though another may have taken its place since
+  const [asked, setAsked] = useState<JobEnvConfirm>()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [done, setDone] = useState(false)
-  const failed = (err: unknown) =>
-    setProblem(
-      err instanceof RequestError
-        ? serverErrorText(err, t)
-        : t('jobs.envConfirm.failed'),
-    )
-  const confirm = async () => {
-    setOpen(false)
+  const confirm = async (envConfirm: JobEnvConfirm) => {
+    setAsked(undefined)
     setBusy(true)
     setProblem(null)
     try {
-      await confirmJobEnv(job)
+      await confirmJobEnv({ ...job, envConfirm })
       setDone(true)
     } catch (err) {
-      failed(err)
+      setProblem(
+        err instanceof RequestError
+          ? serverErrorText(err, t)
+          : t('jobs.cleanup.unanswered'),
+      )
     } finally {
       setBusy(false)
     }
@@ -59,7 +63,11 @@ export function JobEnvConfirmNotice({ job, canConfirm }: Props) {
     try {
       await dismissJobEnv(job)
     } catch (err) {
-      failed(err)
+      setProblem(
+        err instanceof RequestError
+          ? serverErrorText(err, t)
+          : t('jobs.envConfirm.failed'),
+      )
     } finally {
       setBusy(false)
     }
@@ -86,7 +94,7 @@ export function JobEnvConfirmNotice({ job, canConfirm }: Props) {
           <Button
             variant="danger"
             disabled={busy}
-            onClick={() => setOpen(true)}
+            onClick={() => setAsked(job.envConfirm)}
             className="border border-danger/40 bg-danger/5"
           >
             {t(
@@ -116,56 +124,78 @@ export function JobEnvConfirmNotice({ job, canConfirm }: Props) {
           {t('jobs.envConfirm.done')}
         </p>
       )}
-      <ConfirmDialog
-        isOpen={open}
-        title={t(
-          both
-            ? 'jobs.envConfirm.bothTitle'
-            : tabs.length > 0
-              ? 'jobs.envConfirm.tabsTitle'
-              : 'jobs.envConfirm.title',
-        )}
-        confirmLabel={t(
-          files.length > 0
-            ? 'jobs.envConfirm.confirm'
-            : 'jobs.envConfirm.closeConfirm',
-        )}
-        destructive
-        // Deleting files or closing tabs never defaults to the destructive
-        // button
-        defaultAction="cancel"
-        onConfirm={() => void confirm()}
-        onCancel={() => setOpen(false)}
-      >
-        {tabs.length > 0 && (
-          <>
-            <ul className="m-0 mb-3 flex list-none flex-col gap-1 p-0 text-[12px] text-fg">
-              {tabs.map((tab) => (
-                <li key={tab.key} className="break-all">
-                  {visibleUnsafe(tab.name || tab.id)}
-                </li>
-              ))}
-            </ul>
-            <p className={files.length > 0 ? 'm-0 mb-3' : 'm-0'}>
-              {t('jobs.envConfirm.tabsBody')}
-            </p>
-          </>
-        )}
-        {files.length > 0 && (
-          <>
-            <ul className="m-0 mb-3 flex list-none flex-col gap-1 p-0 font-term text-[12px] text-fg">
-              {files.map((f) => (
-                <li key={f} className="break-all">
-                  {visibleUnsafe(f)}
-                </li>
-              ))}
-            </ul>
-            <p className="m-0">
-              {t(mine ? 'jobs.envConfirm.myBody' : 'jobs.envConfirm.body')}
-            </p>
-          </>
-        )}
-      </ConfirmDialog>
+      {asked && (
+        <EnvConfirmDialog
+          asked={asked}
+          onConfirm={() => void confirm(asked)}
+          onCancel={() => setAsked(undefined)}
+        />
+      )}
     </div>
+  )
+}
+
+interface DialogProps {
+  asked: JobEnvConfirm
+  onConfirm: () => void
+  onCancel: () => void
+}
+
+function EnvConfirmDialog({ asked, onConfirm, onCancel }: DialogProps) {
+  const { t } = useT()
+  const files = asked.files
+  const tabs = asked.tabs ?? []
+  const both = tabs.length > 0 && files.length > 0
+  return (
+    <ConfirmDialog
+      isOpen
+      title={t(
+        both
+          ? 'jobs.envConfirm.bothTitle'
+          : tabs.length > 0
+            ? 'jobs.envConfirm.tabsTitle'
+            : 'jobs.envConfirm.title',
+      )}
+      confirmLabel={t(
+        files.length > 0
+          ? 'jobs.envConfirm.confirm'
+          : 'jobs.envConfirm.closeConfirm',
+      )}
+      destructive
+      // Deleting files or closing tabs never defaults to the destructive
+      // button
+      defaultAction="cancel"
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    >
+      {tabs.length > 0 && (
+        <>
+          <ul className="m-0 mb-3 flex list-none flex-col gap-1 p-0 text-[12px] text-fg">
+            {tabs.map((tab) => (
+              <li key={tab.key} className="break-all">
+                {visibleUnsafe(tab.name || tab.id)}
+              </li>
+            ))}
+          </ul>
+          <p className={files.length > 0 ? 'm-0 mb-3' : 'm-0'}>
+            {t('jobs.envConfirm.tabsBody')}
+          </p>
+        </>
+      )}
+      {files.length > 0 && (
+        <>
+          <ul className="m-0 mb-3 flex list-none flex-col gap-1 p-0 font-term text-[12px] text-fg">
+            {files.map((f) => (
+              <li key={f} className="break-all">
+                {visibleUnsafe(f)}
+              </li>
+            ))}
+          </ul>
+          <p className="m-0">
+            {t(asked.user ? 'jobs.envConfirm.myBody' : 'jobs.envConfirm.body')}
+          </p>
+        </>
+      )}
+    </ConfirmDialog>
   )
 }

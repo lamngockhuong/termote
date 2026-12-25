@@ -195,8 +195,12 @@ func (ft *finishTest) envConfirmOf() map[string]any {
 
 func (ft *finishTest) confirmEnv(as string, files ...string) (int, map[string]any) {
 	ft.t.Helper()
-	return ft.do(as, http.MethodPost, "/api/mux/jobs/"+ft.id+"/finish/env",
-		map[string]any{"updated": ft.job().Updated.Format("2006-01-02T15:04:05.999999999Z07:00"), "files": files})
+	body := map[string]any{"updated": ft.job().Updated.Format("2006-01-02T15:04:05.999999999Z07:00"), "files": files}
+	if c := ft.envConfirmOf(); c["user"] == true {
+		// An orchestrator's is taken without, from an older PWA.
+		body["id"] = c["id"]
+	}
+	return ft.do(as, http.MethodPost, "/api/mux/jobs/"+ft.id+"/finish/env", body)
 }
 
 // A file not the same in the main checkout: the CLI is refused with its

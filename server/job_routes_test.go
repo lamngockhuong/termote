@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -75,6 +76,12 @@ func (jt *jobsTest) snapshot() {
 // there that signed in as origin).
 func (jt *jobsTest) do(as, method, path string, body any) (int, map[string]any) {
 	jt.t.Helper()
+	return jt.doWith(as, method, path, body, nil)
+}
+
+// doWith is do with more headers.
+func (jt *jobsTest) doWith(as, method, path string, body any, header http.Header) (int, map[string]any) {
+	jt.t.Helper()
 	var rd *bytes.Reader
 	if s, ok := body.(string); ok {
 		rd = bytes.NewReader([]byte(s))
@@ -85,6 +92,7 @@ func (jt *jobsTest) do(as, method, path string, body any) (int, map[string]any) 
 		rd = bytes.NewReader(nil)
 	}
 	req := httptest.NewRequest(method, path, rd)
+	maps.Copy(req.Header, header)
 	req.Header.Set("Content-Type", "application/json")
 	switch as {
 	case "socket":

@@ -728,15 +728,21 @@ describe("the user's own cleanup of a job", () => {
       updated: 'u1',
       close: true,
       removeWorktree: false,
+      agent: true,
       readTs: 't1',
     }
     const sent = mockFetch({ job: JOB, closed: true })
-    expect(await finishJobByUser(JOB.id, what)).toEqual(JOB)
+    expect(await finishJobByUser(JOB.id, what)).toEqual({
+      job: JOB,
+      saved: true,
+    })
     expect(sent[0]).toEqual({
       url: `/api/mux/jobs/${JOB.id}/finish/user`,
       method: 'POST',
       body: what,
     })
+    mockFetch({ job: JOB, jobUpdated: false })
+    expect((await finishJobByUser(JOB.id, what)).saved).toBe(false)
     mockFetch({ code: 'finish_new_turn', error: 'x' }, 409)
     await expect(finishJobByUser(JOB.id, what)).rejects.toMatchObject({
       status: 409,
@@ -750,7 +756,7 @@ describe('the .env files a cleanup waits on', () => {
     const sent = mockFetch({ job: JOB, worktreeRemoved: true, closed: true })
     expect(
       await confirmFinishEnv(JOB.id, 'u1', ['.env.local', 'app/.env']),
-    ).toEqual({ job: JOB, worktreeRemoved: true })
+    ).toEqual({ job: JOB, worktreeRemoved: true, saved: true })
     expect(sent[0]).toEqual({
       url: `/api/mux/jobs/${JOB.id}/finish/env`,
       method: 'POST',
@@ -760,6 +766,13 @@ describe('the .env files a cleanup waits on', () => {
     expect(
       (await confirmFinishEnv(JOB.id, 'u1', ['.env'])).worktreeRemoved,
     ).toBe(false)
+  })
+
+  it('names the request shown, and says when the job was not saved', async () => {
+    const sent = mockFetch({ job: JOB, jobUpdated: false })
+    const r = await confirmFinishEnv(JOB.id, 'u1', ['a.local'], [], 0, 'R1')
+    expect(r.saved).toBe(false)
+    expect(sent[0].body).toMatchObject({ id: 'R1' })
   })
 
   it('confirms the keys of the tabs shown', async () => {

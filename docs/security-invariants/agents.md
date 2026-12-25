@@ -1930,8 +1930,10 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   template own nothing; `cli`, `machine` or an origin key beside it, which nobody can tell gone, is never
   an orphan). Gone means both missing from a new snapshot, whatever runs at that address (a shell left there, or
   a tmux `%N` used again, still counts as there), and said not to exist by the backend itself
-  (`taskMux.IdleShell`'s `errTaskTargetGone`; herdr-core's `paneGone`, since its `IdleShell` also calls a
-  terminal it does not show gone): a snapshot or an answer that fails, a backend that cannot tell
+  (`paneGoneTeller`, one answer per backend, `TestPaneGoneBackends`: tmux and Zellij listed every pane and it is
+  not among them, a dead or exited one still counts as there; Herdr answered `pane_not_found` and no other
+  code; never `taskMux.IdleShell`'s `errTaskTargetGone`, which also covers a pane whose program ended): a
+  snapshot or an answer that fails, a list that is empty or not understood, a backend that cannot tell
   (psmux) and a key of another backend all count as a pane still there, 403 `finish_not_mine`. `by` must be a pane of
   that snapshot. The owner is checked again under the locks. The CLI only looks at the snapshot
   (`orphanedIn`) before it sends; under `--machine` neither rule applies. Then the job in `review` or
@@ -2012,13 +2014,16 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   confirmable) in its message and `files`, with `confirmable`, never their contents: no log line,
   answer, error or ledger text holds a byte of them. A confirmable refusal is kept in the server's
   memory only (`finishEnvAsks`, by job: the CLI's `by`, `close` and `closeTabs`, the names, the tabs
-  `{id, key, name}` of a tabs refusal, when), shown to a full client as the job's `envConfirm` (`files`,
+  `{id, key, name}` of a tabs refusal, when, and a random `id` that stays only while the same request is
+  made again), shown to a full client as the job's `envConfirm` (`id`, `files`,
   `tabs`, `at`); a finish that goes through, or one refused over files it cannot name, drops it.
-  `POST /api/mux/jobs/{id}/finish/env` (the user's yes, `{updated, files, tabs}`, the tabs by key, 64 KiB
+  `POST /api/mux/jobs/{id}/finish/env` (the user's yes, `{id, updated, files, tabs}`, the tabs by key, 64 KiB
   at most, one of the two lists not empty) and `DELETE` (dismiss) answer only `canGrantJob` (a browser signed in with the password or a full
   paired device of this server: never the local socket, the bridge, Basic auth or a server without sign-in, 403
-  `finish_env_pwa_only`; the bridge refuses `finish*` with `machine_forbidden` first), after `requireWriteRole`; the names and tab keys sent must be the ones waiting,
-  in any order (409 `finish_env_changed`; none waiting 409 `finish_env_none`). It then runs the same finish
+  `finish_env_pwa_only`; the bridge refuses `finish*` with `machine_forbidden` first), after `requireWriteRole`; the request's `id`, the names and tab keys sent must be the ones waiting,
+  in any order (409 `finish_env_changed`; none waiting 409 `finish_env_none`): one slot holds the CLI's
+  request or the user's, so a yes to one never runs the other (`TestJobFinishEnvConfirmNamesRequest`; a confirm
+  without an `id`, an older PWA's, is taken for the CLI's request only). It then runs the same finish
   the CLI asked for (`finishJob`, its `updated` the job as the user read it, `by` and `close` from the
   ask, `--remove-worktree`), every check above again, with those names allowed (`jobFinishInput.envOK`,
   unexported, so no request body sets it) and the waiting tabs' keys as `closeTabs` (the CLI's own when
@@ -2098,21 +2103,28 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   `server/job_finish_user.go`; Finish and clean up in the job's details): `requireWriteRole`, then `canGrant` only
   (403 `finish_user_pwa_only`: never the local socket, Basic auth, a server without sign-in, nor the
   bridge but for a browser signed in there, `machineForbidden`), so no agent uses it to get past the
-  owner's check; a 4 KB body `{updated, close, removeWorktree, readTs}` (`updated` and one of the two;
+  owner's check; a 4 KB body `{updated, close, removeWorktree, agent, readTs}` (`updated` and one of the two;
   `readTs` empty or RFC 3339, else 400), a ledger a newer Termote wrote 409 `newer_format`. It runs the same `finishJob`
-  with `by` set by the server to `pwa` (never read from the body) and `jobFinishInput.user` and `readTS`,
+  with `by` set by the server to `pwa` (never read from the body) and `jobFinishInput.user`, `agentShown` and `readTS`,
   unexported, so the CLI's body cannot claim them (`TestJobFinishUserPWAOnly`). Every check above
   holds, an open question too, but for three that are about a pane: who made the job, the pane the command
   runs in, and the read mark, which only an orchestrator's `read` moves. Instead of the mark, the dialog
-  warns of a turn not read and sends the time of the agent's last entry it showed: a later one is 409
-  `finish_new_turn`. One more holds here only: another job not finished with the same agent or worktree,
-  or a later one that made that worktree again, is 409 `finish_other_job` (`jobUsedByOther`). A refusal over
-  ignored env files or other tabs waits in `finishEnvAsks` as the CLI's does, marked `user` with its `readTS`: its confirm in
-  `finish/env` runs as the user's (an open ask still holds it, `finish_new_turn` drops it).
+  warns of a turn not read and sends whether the agent was there (`agent`) and the time of its last entry it
+  showed: a later one is 409 `finish_new_turn`, whoever read it since (an orchestrator's read is not the
+  user's), and an agent that left since is 409 `finish_agent_left`, as nothing tells what it wrote last.
+  `finishShown` checks both before the worktree's teardown, once more right before its commands, and again
+  under the locks (`TestJobFinishUserShown*`). One more holds here only: another job not finished with the
+  same agent or worktree, or a finished one that says it made that worktree too, is 409 `finish_other_job`
+  (`jobUsedByOther`): when they were made does not tell which made it last, so an owner nobody can tell
+  refuses. A finish that removed a worktree takes `made` from its job (`finishLedger`), so what another job
+  makes at that path later is never its own. A refusal over
+  ignored env files or other tabs waits in `finishEnvAsks` as the CLI's does, marked `user` with what was shown: its confirm in
+  `finish/env` runs as the user's (an open ask still holds it, `finish_new_turn` and `finish_agent_left` drop it).
   `audit: job_finish_user` (job, close, worktree, via) before the finish's own lines. What the button offers
   is the view's `cleanup` (`cleanupOf`: for a job in review or finished, the names of its agent's tab and that
   tab's workspace, and whether the worktree it made is there), a hint for full clients only. For a job of a
-  machine, a question about it kept on this server holds it as it holds the CLI's (`machineFinishJobRe`).
+  machine, a question about it kept on this server holds it as it holds the CLI's (`machineFinishJobRe`), and
+  its confirm too: `X-Termote-Open-Ask` in machines.md.
 - **Job dispatcher** (`server/job_run.go`, `server/job_dispatch.go`, `server/job_dispatch_gate.go`,
   `POST /api/mux/jobs/{id}/run/approve|retry`, `POST /api/mux/jobs/runs/approve` and the chains of
   `server/job_chain.go`, `GET`/`PUT /api/mux/dispatch`, the `run` field of the job

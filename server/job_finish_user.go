@@ -15,8 +15,9 @@ import (
 // the same finish (finishJob), with every check of it but three that only
 // make sense for a pane: who made the job, the pane the command runs in, and
 // the read mark, which only an orchestrator's read moves. For the last one
-// the request says up to when the user was shown the agent's answers
-// (readTs), and a later one refuses. Only a browser that may give a grant
+// the request says whether the user was shown its agent (agent) and up to
+// when its answers (readTs): a later one refuses, whoever read it, and so
+// does an agent that left since. Only a browser that may give a grant
 // (canGrant) reaches it, as finish/env: never the local socket, nor another
 // Termote's CLI, which would get past the owner's check here. A refusal over
 // ignored env files or other tabs waits for the user in finish/env.
@@ -28,11 +29,13 @@ var errFinishUserPWAOnly = &codedError{"finish_user_pwa_only",
 	"a job is finished this way only in the PWA, signed in with the password or a paired device", http.StatusForbidden}
 
 // finishUserInput is the request: the job as the user read it, what the
-// dialog named, and the time of the agent's last entry shown (live.lastTs).
+// dialog named, whether the agent was there (live.status) and the time of
+// its last entry shown (live.lastTs).
 type finishUserInput struct {
 	Updated        string `json:"updated"`
 	Close          bool   `json:"close"`
 	RemoveWorktree bool   `json:"removeWorktree"`
+	Agent          bool   `json:"agent"`
 	ReadTS         string `json:"readTs"`
 }
 
@@ -79,7 +82,7 @@ func (a *agentAPI) handleFinishUser(w http.ResponseWriter, r *http.Request) {
 	_, via := auditWho(r)
 	auditf("job_finish_user", "job", id, "close", in.Close, "worktree", in.RemoveWorktree, "via", via)
 	res, closed, err := a.finishJob(r.Context(), w, id, jobFinishInput{Updated: in.Updated, By: "pwa", Close: in.Close,
-		RemoveWorktree: in.RemoveWorktree, user: true, readTS: in.ReadTS})
+		RemoveWorktree: in.RemoveWorktree, user: true, agentShown: in.Agent, readTS: in.ReadTS})
 	if err != nil {
 		finishError(w, err, closed)
 		return
@@ -133,9 +136,10 @@ func (a *agentAPI) cleanupOf(snap Snapshot, list []job, j job, live jobLive) *jo
 }
 
 // jobUsedByOther: another job of list not finished has j's agent (a second
-// task given to it) or its worktree, or a later one made that worktree
-// again, so the user's finish of j would close or remove what is no longer
-// j's.
+// task given to it) or its worktree, or one, finished or not, says it made
+// that worktree too, so the user's finish of j could close or remove what is
+// no longer j's. Nothing recorded says which of two made it last (one
+// removed outside a finish keeps its mark), so neither is taken for it.
 func jobUsedByOther(list []job, j job) bool {
 	return slices.ContainsFunc(list, func(o job) bool {
 		if o.ID == j.ID {
@@ -146,6 +150,6 @@ func jobUsedByOther(list []job, j job) bool {
 			return true
 		}
 		return j.Worktree != nil && o.Worktree != nil && sameAllowPath(j.Worktree.Dir, o.Worktree.Dir) &&
-			(open || o.Worktree.Made && o.Created.After(j.Created))
+			(open || o.Worktree.Made)
 	})
 }

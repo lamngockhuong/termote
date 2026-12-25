@@ -775,6 +775,7 @@ const confirmEnv: Handler = (req) => {
   j.envConfirm = undefined
   j.worktree = undefined
   j.state = 'done'
+  revokeAll(req, j)
   const others =
     tabs.length === 0
       ? ''
@@ -811,6 +812,7 @@ const finishUser: Handler = (req) => {
   if (removeWorktree === true) j.worktree = undefined
   j.cleanup = undefined
   if (j.state === 'review') j.state = 'done'
+  revokeAll(req, j)
   event(req, j, 'finished', did.join('; '))
   return json({
     job: view(req.state, j),

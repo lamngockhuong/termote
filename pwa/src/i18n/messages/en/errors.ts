@@ -81,6 +81,8 @@ export default {
   'errors.filtered': 'The file goes through a git filter. Use a terminal',
   'errors.finish_agent_background':
     'The agent still runs work in the background. Wait for it',
+  'errors.finish_agent_left':
+    'The agent left after this was shown. Look at the job again, then try again',
   'errors.finish_agent_changed': "The job's pane runs another agent now",
   'errors.finish_agent_working': 'The agent is working. Wait until it stops',
   'errors.finish_env_changed':
@@ -105,7 +107,7 @@ export default {
   'errors.finish_new_turn':
     'The agent answered again after this was shown. Read its last answer, then try again',
   'errors.finish_other_job':
-    "Another job uses this job's agent or worktree now",
+    "Another job uses this job's agent, or may own its worktree",
   'errors.finish_user_pwa_only':
     'Only you clean up a job this way, in the app signed in with the password or a paired device',
   'errors.finish_open_ask':

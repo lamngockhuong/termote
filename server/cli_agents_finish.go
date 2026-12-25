@@ -114,7 +114,7 @@ func (c *cli) agentsJobFinish(args []string) error {
 	case removeTree && j.Worktree == nil:
 		return fmt.Errorf("job %s has no worktree; finish it with --close alone", id)
 	case removeTree && !j.Worktree.Made:
-		return fmt.Errorf("the worktree of job %s was not made by it (or was made before Termote kept track); the user decides about it in the PWA", id)
+		return fmt.Errorf("the worktree of job %s was not made by it (or was made before Termote kept track, or a finish removed it already); the user decides about it in the PWA", id)
 	}
 	body := map[string]any{"updated": j.Updated.Format(time.RFC3339Nano), "by": self, "close": closeTab, "removeWorktree": removeTree}
 	if len(closeTabs) > 0 {

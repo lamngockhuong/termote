@@ -38,6 +38,10 @@ const (
 	bridgeRoleHeader       = "X-Termote-Role"
 	bridgeOriginAuthHeader = "X-Termote-Origin-Auth"
 	bridgeOriginByHeader   = "X-Termote-Origin-By"
+	// bridgeOpenAskHeader, on the user's yes to a waiting finish: a question
+	// about that job is open on the Termote that forwards it, which the
+	// machine's own ledger does not know.
+	bridgeOpenAskHeader = "X-Termote-Open-Ask"
 )
 
 // bridgeOriginBy is the bridgeOriginByHeader of a request that signed in on

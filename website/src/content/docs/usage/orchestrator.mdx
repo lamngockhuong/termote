@@ -700,7 +700,8 @@ its branch, and says when the orchestrator has not read the agent's last answer.
 makes the same checks as for the command, except for who started the job, and also refuses:
 
 - when the agent answered again after the dialog opened: read that answer, then try again;
-- when another job uses the same agent or worktree now.
+- when the agent left after the dialog opened: look at the job again, then try again;
+- when another job uses the same agent, or may own the worktree.
 
 If `.env` files or other tabs hold the cleanup back, the job's details list them and ask once more.
 Setting a job to done yourself only changes its state; it closes and deletes nothing.

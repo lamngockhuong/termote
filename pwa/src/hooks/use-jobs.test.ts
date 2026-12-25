@@ -40,16 +40,7 @@ vi.mock('./use-mux-api', async (orig) => ({
   jobCI: (id: string, a: string) => api.jobCI(id, a),
   jobRunAction: (...a: unknown[]) => api.jobRunAction(...a),
   approveJobRuns: (...a: unknown[]) => api.approveJobRuns(...a),
-  confirmFinishEnv: (
-    id: string,
-    u: string,
-    f: string[],
-    t: string[],
-    ms?: number,
-  ) =>
-    ms === undefined || ms === 0
-      ? api.confirmFinishEnv(id, u, f, t)
-      : api.confirmFinishEnv(id, u, f, t, ms),
+  confirmFinishEnv: (...a: unknown[]) => api.confirmFinishEnv(...a),
   finishJobByUser: (...a: unknown[]) => api.finishJobByUser(...a),
   getWorktreeSetup: (id: string) => api.getWorktreeSetup(id),
   dismissFinishEnv: (id: string) => api.dismissFinishEnv(id),
@@ -68,6 +59,7 @@ import {
   approveRuns,
   changeJob,
   cleanUpJob,
+  cleanupWaits,
   confirmJobEnv,
   dismissJobEnv,
   dismissQuestion,
@@ -83,6 +75,7 @@ import {
   setChainAfterCheck,
   setJobAfterCheck,
   setJobCheck,
+  useCleanupUnsaved,
   useCurrentJob,
   useJobs,
   useOpenAsks,
@@ -135,13 +128,13 @@ describe('useJobs', () => {
   it('cleans up what a job left, and reads the jobs again on a refusal', async () => {
     const left = job('a', {
       state: 'review',
-      live: { lastTs: 't1' },
+      live: { status: 'idle', lastTs: 't1' },
       worktree: { branch: 'b', dir: '/wt/b', groupId: 'w2' },
       cleanup: { tab: { name: 'x', group: 'y' } },
     })
     api.fetchJobs.mockResolvedValue(list([left]))
     const done = job('a', { state: 'done', updated: 'a-2' })
-    api.finishJobByUser.mockResolvedValue(done)
+    api.finishJobByUser.mockResolvedValue({ job: done, saved: true })
     const { result } = renderHook(() => useJobs())
     await act(() => reloadJobs())
     // Only the tab: no teardown to wait for
@@ -149,7 +142,13 @@ describe('useJobs', () => {
     expect(api.getWorktreeSetup).not.toHaveBeenCalled()
     expect(api.finishJobByUser).toHaveBeenCalledWith(
       'a',
-      { updated: 'a-1', close: true, removeWorktree: false, readTs: 't1' },
+      {
+        updated: 'a-1',
+        close: true,
+        removeWorktree: false,
+        agent: true,
+        readTs: 't1',
+      },
       0,
     )
     expect(result.current.jobs[0]).toEqual(done)
@@ -169,10 +168,34 @@ describe('useJobs', () => {
       updated: 'a-1',
       close: false,
       removeWorktree: true,
+      agent: false,
       readTs: '',
     })
     expect(teardownMs).toBeGreaterThanOrEqual(4000)
     expect(api.fetchJobs).toHaveBeenCalled()
+    // One whose agent was gone when shown says so
+    await expect(
+      cleanUpJob({ ...left, live: { status: 'gone' } }),
+    ).rejects.toThrow()
+    expect(api.finishJobByUser.mock.lastCall?.[1].agent).toBe(false)
+  })
+
+  it('knows a cleanup that waits, and one the server could not save', async () => {
+    const waits = job('a', { envConfirm: { id: 'R1', files: ['x'], at: 'x' } })
+    api.fetchJobs.mockResolvedValue(list([waits, job('b')]))
+    const { result, unmount } = renderHook(() => useCleanupUnsaved('a'))
+    await act(() => reloadJobs())
+    expect([cleanupWaits('a'), cleanupWaits('b')]).toEqual([true, false])
+    expect(result.current).toBe(false)
+    api.confirmFinishEnv.mockResolvedValue({
+      job: job('a', { state: 'review' }),
+      worktreeRemoved: true,
+      saved: false,
+    })
+    await act(() => confirmJobEnv(waits).then(() => {}))
+    expect(api.confirmFinishEnv.mock.lastCall?.[5]).toBe('R1')
+    expect(result.current).toBe(true)
+    unmount()
   })
 
   it('confirms the .env files of a cleanup, and dismisses the ask', async () => {
@@ -185,13 +208,19 @@ describe('useJobs', () => {
     await act(() => reloadJobs())
 
     const done = job('a', { state: 'done', updated: 'a-2' })
-    api.confirmFinishEnv.mockResolvedValue({ job: done, worktreeRemoved: true })
+    api.confirmFinishEnv.mockResolvedValue({
+      job: done,
+      worktreeRemoved: true,
+      saved: true,
+    })
     await act(() => confirmJobEnv(asked).then(() => {}))
     expect(api.confirmFinishEnv).toHaveBeenCalledWith(
       'a',
       'a-1',
       ['.env.local'],
       [],
+      0,
+      undefined,
     )
     expect(result.current.jobs[0]).toEqual(done)
 
@@ -210,6 +239,8 @@ describe('useJobs', () => {
       'a-1',
       [],
       ['k92'],
+      0,
+      undefined,
     )
 
     // A refusal reads the jobs again: the files may have changed
@@ -218,11 +249,22 @@ describe('useJobs', () => {
     await expect(confirmJobEnv(job('a'))).rejects.toMatchObject({
       code: 'finish_worktree_env',
     })
-    expect(api.confirmFinishEnv).toHaveBeenLastCalledWith('a', 'a-1', [], [])
+    expect(api.confirmFinishEnv).toHaveBeenLastCalledWith(
+      'a',
+      'a-1',
+      [],
+      [],
+      0,
+      undefined,
+    )
     expect(api.fetchJobs).toHaveBeenCalled()
 
     // The worktree's teardown runs first: the request waits for it too
-    api.confirmFinishEnv.mockResolvedValue({ job: done, worktreeRemoved: true })
+    api.confirmFinishEnv.mockResolvedValue({
+      job: done,
+      worktreeRemoved: true,
+      saved: true,
+    })
     api.getWorktreeSetup.mockResolvedValue({
       entry: { teardown: ['docker compose down'], teardownTimeout: 4 },
     })
@@ -238,6 +280,7 @@ describe('useJobs', () => {
       [],
       [],
       240_000,
+      undefined,
     )
 
     api.dismissFinishEnv.mockResolvedValue(job('a', { updated: 'a-3' }))

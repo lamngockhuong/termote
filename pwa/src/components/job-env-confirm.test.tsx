@@ -88,8 +88,31 @@ describe('JobEnvConfirmNotice', () => {
     fireEvent.click(button('Review files'))
     await act(async () => fireEvent.click(button('Delete and clean up')))
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Could not clean up the job',
+      'the cleanup may still be going on',
     )
+  })
+
+  it('confirms the request the dialog showed, not one that took its place', async () => {
+    const at = (id: string, files: string[], user?: boolean): Job => ({
+      ...job(files),
+      envConfirm: { id, files, at: 'x', user },
+    })
+    mockConfirm.mockResolvedValue(job([]))
+    const { rerender } = render(
+      <JobEnvConfirmNotice job={at('R1', ['a.local'], true)} canConfirm />,
+    )
+    fireEvent.click(button('Review files'))
+    rerender(<JobEnvConfirmNotice job={at('R2', ['b.local'])} canConfirm />)
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent('a.local')
+    expect(dialog).not.toHaveTextContent('b.local')
+    await act(async () => fireEvent.click(button('Delete and clean up')))
+    expect(mockConfirm.mock.lastCall?.[0].envConfirm).toEqual({
+      id: 'R1',
+      files: ['a.local'],
+      at: 'x',
+      user: true,
+    })
   })
 
   it("names no orchestrator for the user's own cleanup", () => {
@@ -132,6 +155,11 @@ describe('JobEnvConfirmNotice', () => {
     await act(async () => fireEvent.click(button('Dismiss')))
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Only you confirm this, in the app signed in with the password or a paired device',
+    )
+    mockDismiss.mockRejectedValueOnce(new Error('network'))
+    await act(async () => fireEvent.click(button('Dismiss')))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Could not reach the server',
     )
   })
 

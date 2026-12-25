@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"strings"
 )
@@ -117,8 +116,9 @@ func orphanedIn(snap Snapshot, j job) bool {
 	return len(keys) > 0 && !slices.ContainsFunc(keys, func(k string) bool { return keyInSnapshot(snap, k) })
 }
 
-// paneGoneTeller is a backend that says itself whether a pane is gone, where
-// its IdleShell calls more than that gone.
+// paneGoneTeller is a backend that can say a pane does not exist: true only
+// when it answered so. IdleShell's errTaskTargetGone is no such answer: a
+// dead pane tmux or Zellij still shows has it too.
 type paneGoneTeller interface {
 	paneGone(ctx context.Context, id string) (bool, error)
 }
@@ -148,14 +148,10 @@ func (a *agentAPI) ownersGone(ctx context.Context, j job, by string) bool {
 func (a *agentAPI) paneGone(ctx context.Context, id string) bool {
 	ctx, cancel := context.WithTimeout(ctx, muxTimeout)
 	defer cancel()
-	if t, ok := a.m.(paneGoneTeller); ok {
-		gone, err := t.paneGone(ctx, id)
-		return err == nil && gone
-	}
-	tm, ok := a.m.(taskMux)
+	t, ok := a.m.(paneGoneTeller)
 	if !ok {
 		return false
 	}
-	_, _, _, err := tm.IdleShell(ctx, id)
-	return errors.Is(err, errTaskTargetGone)
+	gone, err := t.paneGone(ctx, id)
+	return err == nil && gone
 }

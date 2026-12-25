@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { cleanUpJob } from '../hooks/use-jobs'
+import { cleanUpJob, cleanupWaits, useCleanupUnsaved } from '../hooks/use-jobs'
 import { type Job, RequestError } from '../hooks/use-mux-api'
 import { useT } from '../i18n/i18n-context'
 import { formatAgo } from '../utils/format-ago'
@@ -14,7 +14,8 @@ interface Props {
   now: number
 }
 
-// These wait for one more yes, which JobEnvConfirmNotice asks for
+// These may wait for one more yes, which JobEnvConfirmNotice asks for: not
+// when the server found more files than it can name
 const WAITS = ['finish_worktree_env', 'finish_tabs_open', 'finish_tabs_changed']
 
 // The user's own cleanup of a job in review or finished that left its tab
@@ -37,15 +38,18 @@ export function JobCleanupSection({ job, now }: Props) {
       await cleanUpJob(j)
       setDone(true)
     } catch (err) {
-      if (!(err instanceof RequestError)) setProblem(t('jobs.cleanup.failed'))
-      else if (!WAITS.some((c) => c === err.code))
+      if (!(err instanceof RequestError))
+        setProblem(t('jobs.cleanup.unanswered'))
+      else if (!WAITS.some((c) => c === err.code) || !cleanupWaits(j.id))
         setProblem(serverErrorText(err, t))
     } finally {
       setBusy(false)
     }
   }
+  // Said until the user marks it done
+  const unsaved = useCleanupUnsaved(job.id) && job.state === 'review'
   const offered = !!job.cleanup && !job.envConfirm && !done
-  if (!offered && !busy && !problem && !done) return null
+  if (!offered && !busy && !problem && !done && !unsaved) return null
 
   const tab = asked?.cleanup?.tab
   const tree = asked?.cleanup?.worktree ? asked.worktree : undefined
@@ -70,7 +74,12 @@ export function JobCleanupSection({ job, now }: Props) {
           {problem}
         </p>
       )}
-      {done && (
+      {unsaved && (
+        <p role="alert" className="m-0 text-[12px] text-danger">
+          {t('jobs.cleanup.unsaved')}
+        </p>
+      )}
+      {done && !unsaved && (
         <p role="status" className="m-0 text-[12px] text-fg-muted">
           {t('jobs.cleanup.done')}
         </p>

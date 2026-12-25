@@ -79,6 +79,8 @@ export default {
   'errors.filtered': 'File được git xử lý qua filter. Hãy dùng terminal',
   'errors.finish_agent_background':
     'Agent vẫn còn việc chạy nền. Hãy chờ nó xong',
+  'errors.finish_agent_left':
+    'Agent đã thoát sau lúc bạn xem. Hãy xem lại việc này rồi thử lại',
   'errors.finish_agent_changed': 'Pane của việc này giờ chạy một agent khác',
   'errors.finish_agent_working': 'Agent đang làm. Hãy chờ nó dừng',
   'errors.finish_env_changed':
@@ -103,7 +105,7 @@ export default {
   'errors.finish_new_turn':
     'Agent vừa trả lời thêm sau lúc bạn xem. Hãy đọc câu trả lời cuối rồi thử lại',
   'errors.finish_other_job':
-    'Một việc khác đang dùng agent hoặc worktree của việc này',
+    'Một việc khác đang dùng agent của việc này, hoặc có thể là chủ của worktree',
   'errors.finish_user_pwa_only':
     'Chỉ bạn mới dọn được việc theo cách này, từ ứng dụng đã đăng nhập bằng mật khẩu hoặc thiết bị đã ghép',
   'errors.finish_open_ask': 'Vẫn còn một câu hỏi về việc này đang chờ trả lời',

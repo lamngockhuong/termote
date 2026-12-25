@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -231,10 +232,20 @@ type finishEnvAsk struct {
 	// tabs: the other tabs to confirm, which close with the remove.
 	tabs []finishTab
 	at   time.Time
-	// user, readTS: the user asked for the finish in the PWA, and the last
-	// entry of the agent they were shown (jobFinishInput).
-	user   bool
-	readTS string
+	// user, agentShown, readTS: the user asked for the finish in the PWA,
+	// and what they were shown of the agent (jobFinishInput).
+	user       bool
+	agentShown bool
+	readTS     string
+	// id names this request to the PWA, so a yes is for the one it showed
+	// and no other that took its place.
+	id string
+}
+
+// same: b asks for exactly what a does.
+func (a finishEnvAsk) same(b finishEnvAsk) bool {
+	return a.by == b.by && a.close == b.close && a.user == b.user && a.agentShown == b.agentShown && a.readTS == b.readTS &&
+		sameEnvNames(a.closeTabs, b.closeTabs) && sameEnvNames(a.files, b.files) && sameEnvNames(tabKeys(a.tabs), tabKeys(b.tabs))
 }
 
 // closing is the tab keys the confirmed finish closes.
@@ -253,11 +264,18 @@ type finishEnvAsks struct {
 	asks map[string]finishEnvAsk
 }
 
+// set makes a the finish of job id that waits, with an id of its own unless
+// the same request waits already.
 func (s *finishEnvAsks) set(id string, a finishEnvAsk) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.asks == nil {
 		s.asks = map[string]finishEnvAsk{}
+	}
+	if old, ok := s.asks[id]; ok && old.same(a) {
+		a.id = old.id
+	} else {
+		a.id = rand.Text()
 	}
 	s.asks[id] = a
 }
@@ -275,9 +293,20 @@ func (s *finishEnvAsks) drop(id string) {
 	delete(s.asks, id)
 }
 
+// dropUser drops the finish of job id that waits if the user asked for it.
+func (s *finishEnvAsks) dropUser(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.asks[id].user {
+		delete(s.asks, id)
+	}
+}
+
 // jobEnvConfirm is what a full client is shown of a finish waiting for its
 // confirm: the files' names, the tabs and when it was refused.
 type jobEnvConfirm struct {
+	// ID is what the confirm names (finishEnvInput).
+	ID    string      `json:"id"`
 	Files []string    `json:"files"`
 	Tabs  []finishTab `json:"tabs"`
 	At    string      `json:"at"`
@@ -290,13 +319,15 @@ func (s *finishEnvAsks) view(id string) *jobEnvConfirm {
 	if !ok {
 		return nil
 	}
-	return &jobEnvConfirm{Files: append([]string{}, a.files...), Tabs: append([]finishTab{}, a.tabs...),
+	return &jobEnvConfirm{ID: a.id, Files: append([]string{}, a.files...), Tabs: append([]finishTab{}, a.tabs...),
 		At: a.at.UTC().Format(activityTimeFormat), User: a.user}
 }
 
-// finishEnvInput is a confirm: the job as the user read it, and the names
-// and tab keys shown to them.
+// finishEnvInput is a confirm: the job as the user read it, the request
+// shown to them, and its names and tab keys. A PWA older than ID sends none,
+// which only an orchestrator's request takes.
 type finishEnvInput struct {
+	ID      string   `json:"id"`
 	Updated string   `json:"updated"`
 	Files   []string `json:"files"`
 	Tabs    []string `json:"tabs"`
@@ -356,8 +387,14 @@ func (a *agentAPI) handleFinishEnv(w http.ResponseWriter, r *http.Request) {
 		writeJobError(w, errFinishEnvNone)
 		return
 	}
-	if !sameEnvNames(ask.files, in.Files) || !sameEnvNames(tabKeys(ask.tabs), in.Tabs) {
+	if in.ID != ask.id && (in.ID != "" || ask.user) || !sameEnvNames(ask.files, in.Files) || !sameEnvNames(tabKeys(ask.tabs), in.Tabs) {
 		writeJobError(w, errFinishEnvChanged)
+		return
+	}
+	// A question about the job open on the Termote that forwards this: the
+	// user's own finish waits for its answer, as for one open here.
+	if ask.user && isBridge(r.Context()) && r.Header.Get(bridgeOpenAskHeader) != "" {
+		writeJobError(w, errFinishOpenAsk)
 		return
 	}
 	if len(ask.files) > 0 {
@@ -368,7 +405,7 @@ func (a *agentAPI) handleFinishEnv(w http.ResponseWriter, r *http.Request) {
 	}
 	res, closed, err := a.finishJob(r.Context(), w, id, jobFinishInput{Updated: in.Updated, By: ask.by, Close: ask.close,
 		RemoveWorktree: true, CloseTabs: ask.closing(), envOK: ask.files, confirmed: !ask.user,
-		user: ask.user, readTS: ask.readTS})
+		user: ask.user, agentShown: ask.agentShown, readTS: ask.readTS})
 	if err != nil {
 		finishError(w, err, closed)
 		return

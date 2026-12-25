@@ -23,6 +23,7 @@ vi.mock('../hooks/use-jobs', () => ({
   grantJob: vi.fn(),
   revokeJobGrant: vi.fn(),
   answerQuestion: vi.fn(),
+  useCleanupUnsaved: () => false,
 }))
 
 // The schedules' section: what it is given, and a button that opens a job
@@ -105,6 +106,7 @@ function loaded(over: Partial<JobsState> = {}): JobsState {
     asksCanReview: true,
     asksOutdated: false,
     remoteOwned: [],
+    unsavedCleanups: [],
     ...over,
   }
 }

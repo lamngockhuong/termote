@@ -146,7 +146,7 @@ jobs too (made by `schedule:<id>`, titled with their run's date and time).
   job's history.
 - A job whose own panes are all closed is finished from any pane of this machine too, after the
   user's yes. A pane counts as closed only when a new snapshot does not show it and the backend says
-  it does not exist; while one of the two that made and started the job is there, or Termote cannot
+  it does not exist (one still shown after its program ended is there); while one of the two that made and started the job is there, or Termote cannot
   tell (psmux, a job another Termote or an unnamed CLI made), it is `finish_not_mine`
   (`server/job_owner.go#agentAPI.ownersGone`, `#orphanKeys`).
 - `wait --job` waits for a job while Termote starts its agent (a lease), and exits at once, saying
@@ -174,9 +174,12 @@ jobs too (made by `schedule:<id>`, titled with their run's date and time).
   (`server/job_finish_user.go#agentAPI.cleanupOf`, `#agentAPI.handleFinishUser`). The dialog names the
   tab, the worktree and the branch, and warns when the agent's last turn was not read; the server
   keeps every other check, refuses when the agent wrote after what the dialog showed
-  (`finish_new_turn`), and when another job uses the agent or the worktree (`finish_other_job`). Env
-  files or other tabs then wait for a second yes, as above. Marking a job `done` still removes
-  nothing.
+  (`finish_new_turn`), whoever read it since, when the agent left since (`finish_agent_left`), and
+  when another job uses the agent or may own the worktree (`finish_other_job`). Env files or other
+  tabs then wait for a second yes, as above, which is for the request the dialog showed and no other
+  (`server/job_finish_env.go#finishEnvAsk`). Marking a job `done` still removes nothing.
+- When the ledger cannot be written after a cleanup, the PWA says that it went through and that the
+  user marks the job done themselves (`pwa/src/hooks/use-jobs.ts#useCleanupUnsaved`).
 - The branch is deleted only when a merged pull request has its head
   (`server/job_finish.go#agentAPI.finishJob`, `#agentAPI.finishAct`). A job in `review` becomes
   `done` (`server/job_finish.go#agentAPI.finishLedger`).

@@ -4803,6 +4803,9 @@ export interface RemoteOwned {
 }
 
 export interface JobEnvConfirm {
+  // Names this request to the confirm: another may take its place. Absent
+  // from a server before the user's own cleanup
+  id?: string
   files: string[]
   // Absent from a server before the tabs' confirm
   tabs?: JobFinishTab[]
@@ -5164,13 +5167,15 @@ export async function confirmFinishEnv(
   files: string[],
   tabs: string[] = [],
   teardownMs = 0,
-): Promise<{ job: Job; worktreeRemoved: boolean }> {
+  // The request the user was shown (envConfirm.id)
+  requestId?: string,
+): Promise<{ job: Job; worktreeRemoved: boolean; saved: boolean }> {
   const res = await fetch(
     `${apiBase()}/jobs/${encodeURIComponent(id)}/finish/env`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ updated, files, tabs }),
+      body: JSON.stringify({ updated, files, tabs, id: requestId }),
       signal: AbortSignal.timeout(
         FINISH_REQUEST_TIMEOUT_MS + Math.max(0, teardownMs),
       ),
@@ -5181,13 +5186,16 @@ export async function confirmFinishEnv(
   return {
     job: replyJob(body.job),
     worktreeRemoved: body.worktreeRemoved === true,
+    saved: body.jobUpdated !== false,
   }
 }
 
 // The user's own cleanup of a job: closes its agent's tab (close), removes
 // the worktree it made (removeWorktree), and a job in review is done.
 // readTs: the time of the agent's last answer the user was shown, a newer
-// one refuses (finish_new_turn). Waits as confirmFinishEnv. Throws
+// one refuses (finish_new_turn), as an agent that left since does
+// (finish_agent_left). saved: false when the server could not save the job as
+// done after it. Waits as confirmFinishEnv. Throws
 // RequestError (finish_worktree_env and finish_tabs_open wait for
 // confirmFinishEnv; finish_other_job, finish_user_pwa_only, job_conflict and
 // any refusal of the cleanup itself).
@@ -5197,10 +5205,12 @@ export async function finishJobByUser(
     updated: string
     close: boolean
     removeWorktree: boolean
+    // The agent was in its pane, and the time of its last answer shown
+    agent: boolean
     readTs: string
   },
   teardownMs = 0,
-): Promise<Job> {
+): Promise<{ job: Job; saved: boolean }> {
   const res = await fetch(
     `${apiBase()}/jobs/${encodeURIComponent(id)}/finish/user`,
     {
@@ -5213,11 +5223,14 @@ export async function finishJobByUser(
     },
   )
   if (!res.ok) throw await requestError(res)
-  return replyJob((await res.json()).job)
+  const body = await res.json()
+  return { job: replyJob(body.job), saved: body.jobUpdated !== false }
 }
 
-// Above the server's worst case for a cleanup
-export const FINISH_REQUEST_TIMEOUT_MS = 120_000
+// Above the server's worst case for a cleanup, its teardown aside, as
+// agentsFinishTimeout (server/cli_agents_finish.go): given up sooner, the
+// server would go on closing and removing with nobody told
+export const FINISH_REQUEST_TIMEOUT_MS = 300_000
 
 // The user's approval of job id's run as read (digest; checkSum names the
 // check commands shown, for a run with check; after the jobs it waits on, for

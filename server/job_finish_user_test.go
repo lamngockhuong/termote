@@ -64,7 +64,7 @@ func TestJobFinishUserCloseTab(t *testing.T) {
 		ft := newFinishTest(t, false)
 		logs := captureLog(t)
 		ft.set(func(j *job) { j.CreatedBy, j.StartedBy = by, "" })
-		code, out := ft.finishUser("full", map[string]any{"close": true, "readTs": shownTS})
+		code, out := ft.finishUser("full", map[string]any{"close": true, "agent": true, "readTs": shownTS})
 		if code != http.StatusOK || out["closed"] != true || out["jobUpdated"] != true {
 			t.Fatalf("%s: finish = %d %v", by, code, out)
 		}
@@ -86,7 +86,7 @@ func TestJobFinishUserRemoveWorktree(t *testing.T) {
 	ft := newFinishTest(t, true)
 	ft.merged()
 	ft.set(func(j *job) { j.State = "abandoned" })
-	code, out := ft.finishUser("bridge-full:password", map[string]any{"close": true, "removeWorktree": true, "readTs": shownTS})
+	code, out := ft.finishUser("bridge-full:password", map[string]any{"close": true, "removeWorktree": true, "agent": true, "readTs": shownTS})
 	if code != http.StatusOK || out["closed"] != true || out["worktreeRemoved"] != true || out["branch"] != "deleted" {
 		t.Fatalf("finish = %d %v", code, out)
 	}
@@ -104,13 +104,13 @@ func TestJobFinishUserRemoveWorktree(t *testing.T) {
 func TestJobFinishUserPWAOnly(t *testing.T) {
 	ft := newFinishTest(t, false)
 	for _, as := range []string{"socket", "", "bridge", "bridge-full:socket", "bridge-full:basic", "bridge-full:none"} {
-		code, out := ft.finishUser(as, map[string]any{"close": true, "readTs": shownTS})
+		code, out := ft.finishUser(as, map[string]any{"close": true, "agent": true, "readTs": shownTS})
 		if code != http.StatusForbidden || out["code"] != "finish_user_pwa_only" {
 			t.Errorf("as %q = %d %v", as, code, out)
 		}
 	}
 	for _, as := range []string{"view", "bridge-view:password"} {
-		if code, _ := ft.finishUser(as, map[string]any{"close": true, "readTs": shownTS}); code != http.StatusForbidden {
+		if code, _ := ft.finishUser(as, map[string]any{"close": true, "agent": true, "readTs": shownTS}); code != http.StatusForbidden {
 			t.Errorf("as %q = %d", as, code)
 		}
 	}
@@ -174,7 +174,7 @@ func TestJobFinishUserNewerLedger(t *testing.T) {
 	if ft.agent.jobs, err = newJobStore(ft.dir); err != nil {
 		t.Fatal(err)
 	}
-	code, out := ft.do("full", http.MethodPost, "/api/mux/jobs/"+ft.id+"/finish/user", map[string]any{"updated": updated, "close": true, "readTs": shownTS})
+	code, out := ft.do("full", http.MethodPost, "/api/mux/jobs/"+ft.id+"/finish/user", map[string]any{"updated": updated, "close": true, "agent": true, "readTs": shownTS})
 	if code != http.StatusConflict || out["code"] != "newer_format" || len(ft.ff.closed) > 0 {
 		t.Errorf("finish = %d %v, closed %v", code, out, ft.ff.closed)
 	}
@@ -183,7 +183,7 @@ func TestJobFinishUserNewerLedger(t *testing.T) {
 // Every other check of a finish holds for the user's.
 func TestJobFinishUserKeepsChecks(t *testing.T) {
 	ft := newFinishTest(t, true)
-	both := map[string]any{"close": true, "removeWorktree": true, "readTs": shownTS}
+	both := map[string]any{"close": true, "removeWorktree": true, "agent": true, "readTs": shownTS}
 	ft.userRefused("not pushed", both, http.StatusConflict, "worktree_not_pushed")
 	os.WriteFile(filepath.Join(ft.repo.wt, "new.txt"), []byte("x"), 0o600)
 	ft.userRefused("dirty", both, http.StatusConflict, "dirty")
@@ -219,7 +219,7 @@ func TestJobFinishUserKeepsChecks(t *testing.T) {
 func TestJobFinishUserNewTurn(t *testing.T) {
 	ft := newFinishTest(t, false)
 	ft.appendTranscript(laterTurn)
-	ft.userRefused("a newer answer", map[string]any{"close": true, "readTs": shownTS}, http.StatusConflict, "finish_new_turn")
+	ft.userRefused("a newer answer", map[string]any{"close": true, "agent": true, "readTs": shownTS}, http.StatusConflict, "finish_new_turn")
 	ft.userRefused("no answer shown", map[string]any{"close": true}, http.StatusConflict, "finish_new_turn")
 	ft.refused("the CLI", map[string]any{"close": true}, http.StatusConflict, "finish_unread")
 	code, out := ft.finishUser("full", map[string]any{"close": true, "readTs": "2026-11-23T09:05:00.000Z"})
@@ -236,7 +236,7 @@ func TestJobFinishUserEnvConfirm(t *testing.T) {
 	ft.push()
 	ft.set(func(j *job) { j.CreatedBy = "gone" })
 	writeEnv(t, ft.repo.wt, ".env.local", secretValue)
-	both := map[string]any{"close": true, "removeWorktree": true, "readTs": shownTS}
+	both := map[string]any{"close": true, "removeWorktree": true, "agent": true, "readTs": shownTS}
 	ft.userRefused("env file", both, http.StatusConflict, "finish_worktree_env")
 	if c := ft.envConfirmOf(); c == nil || c["user"] != true {
 		t.Fatalf("envConfirm %v", c)
@@ -265,7 +265,7 @@ func TestJobFinishUserEnvConfirm(t *testing.T) {
 	ft.f.mu.Unlock()
 	ft.userRefused("other tab", both, http.StatusConflict, "finish_tabs_open")
 	code, out := ft.do("full", http.MethodPost, "/api/mux/jobs/"+ft.id+"/finish/env", map[string]any{
-		"updated": ft.job().Updated.Format(time.RFC3339Nano), "files": []string{".env.local"}, "tabs": []string{"k92"}})
+		"updated": ft.job().Updated.Format(time.RFC3339Nano), "files": []string{".env.local"}, "tabs": []string{"k92"}, "id": ft.envConfirmOf()["id"]})
 	if code != http.StatusOK || out["worktreeRemoved"] != true {
 		t.Fatalf("confirm = %d %v", code, out)
 	}
@@ -298,7 +298,7 @@ func TestJobFinishEnvConfirmOrphan(t *testing.T) {
 func TestJobFinishUserOtherJob(t *testing.T) {
 	ft := newFinishTest(t, true)
 	ft.push()
-	both := map[string]any{"close": true, "removeWorktree": true, "readTs": shownTS}
+	both := map[string]any{"close": true, "removeWorktree": true, "agent": true, "readTs": shownTS}
 	j := ft.job()
 	add := func(o job) string {
 		t.Helper()

@@ -94,6 +94,11 @@ func (f *finishFake) IdleShell(_ context.Context, target string) (string, int, b
 	}
 	return "bash", 1, !f.busy[target], nil
 }
+
+// paneGone: only "gone" does not exist.
+func (f *finishFake) paneGone(_ context.Context, target string) (bool, error) {
+	return target == "gone", nil
+}
 func (f *finishFake) NewTaskTab(context.Context, string, string, string) (taskTab, error) {
 	return taskTab{}, errUnsupported
 }

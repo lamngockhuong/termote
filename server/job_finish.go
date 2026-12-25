@@ -63,7 +63,8 @@ var (
 	errFinishUnread          = &codedError{"finish_unread", "the agent's last turn is not read yet", http.StatusConflict}
 	errFinishOpenAsk         = &codedError{"finish_open_ask", "a question about this job waits for the user", http.StatusConflict}
 	errFinishNewTurn         = &codedError{"finish_new_turn", "the agent wrote a newer answer than the one the user was shown", http.StatusConflict}
-	errFinishOtherJob        = &codedError{"finish_other_job", "another job uses the job's agent or worktree", http.StatusConflict}
+	errFinishAgentLeft       = &codedError{"finish_agent_left", "the agent left since the user was shown the job, so its last answer cannot be checked", http.StatusConflict}
+	errFinishOtherJob        = &codedError{"finish_other_job", "another job uses the job's agent, or may own its worktree", http.StatusConflict}
 	errFinishFailed          = &codedError{"finish_failed", "could not finish the job", http.StatusInternalServerError}
 	// A git command past its limit, often a machine short of memory: a
 	// finish again usually goes through. Partial once something closed,
@@ -96,11 +97,13 @@ type jobFinishInput struct {
 	// request body.
 	confirmed bool
 	// user: the user asked for this finish in the PWA (job_finish_user.go),
-	// so no pane runs it and who made the job does not matter; readTS is the
-	// time of the agent's last entry they were shown, which stands for the
-	// read mark. Neither is ever read from a request body here.
-	user   bool
-	readTS string
+	// so no pane runs it and who made the job does not matter; agentShown:
+	// they saw its agent in its pane, and readTS is the time of the agent's
+	// last entry they were shown, which stands for the read mark
+	// (finishShown). None is ever read from a request body here.
+	user       bool
+	agentShown bool
+	readTS     string
 }
 
 // freshSnapshotter is a backend that keeps its snapshot a while (Herdr):
@@ -200,17 +203,18 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 		)
 		switch {
 		case errors.As(err, &tr) && tr.confirmable():
-			ask := finishEnvAsk{by: in.By, close: in.Close, tabs: tr.tabs, at: time.Now(), user: in.user, readTS: in.readTS}
+			ask := finishEnvAsk{by: in.By, close: in.Close, tabs: tr.tabs, at: time.Now(), user: in.user, agentShown: in.agentShown, readTS: in.readTS}
 			if tr.env != nil {
 				ask.files = tr.env.files
 			}
 			a.finishEnv.set(id, ask)
 		case errors.As(err, &er) && er.confirmable():
 			a.finishEnv.set(id, finishEnvAsk{by: in.By, close: in.Close, closeTabs: in.CloseTabs, files: er.files, at: time.Now(),
-				user: in.user, readTS: in.readTS})
-		case in.user && errors.Is(err, errFinishNewTurn):
+				user: in.user, agentShown: in.agentShown, readTS: in.readTS})
+		case errors.Is(err, errFinishNewTurn), errors.Is(err, errFinishAgentLeft):
 			// What the user agreed to is out of date: they are asked anew.
-			a.finishEnv.drop(id)
+			// An orchestrator's finish that waits is another request.
+			a.finishEnv.dropUser(id)
 		case err == nil, errors.As(err, &er), errors.As(err, &tr):
 			a.finishEnv.drop(id)
 		}
@@ -235,6 +239,11 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	if err != nil {
 		return nil, false, err
 	}
+	// Before a refusal the user could confirm: what they were shown must
+	// still be so.
+	if err := a.finishShown(plan, in); err != nil {
+		return nil, false, err
+	}
 	// The job's pull requests, read before any lock and while the
 	// checkout is still there: a merged one at HEAD lets the branch go.
 	reason, checked := "", j
@@ -250,7 +259,9 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 	if in.RemoveWorktree {
 		// It cannot be taken back, and what comes before it takes a while.
 		var changed error
-		a.finishTeardown(ctx, w, j, plan, func() bool { _, changed = a.finishStill(checked); return changed == nil })
+		if changed = a.finishBeforeTeardown(checked, plan, in); changed == nil {
+			a.finishTeardown(ctx, w, j, plan, func() bool { changed = a.finishBeforeTeardown(checked, plan, in); return changed == nil })
+		}
 		if changed != nil {
 			return nil, false, changed
 		}
@@ -299,7 +310,43 @@ func (a *agentAPI) finishJob(ctx context.Context, w http.ResponseWriter, id stri
 			return nil, false, err
 		}
 	}
+	if err := a.finishShown(plan, in); err != nil {
+		return nil, false, err
+	}
 	return a.finishAct(actx, j, in, plan, reason)
+}
+
+// finishBeforeTeardown is whether job j, as plan found it, may have its
+// worktree's teardown run: nothing changed it since, and the user in the PWA
+// was shown the agent's last answer.
+func (a *agentAPI) finishBeforeTeardown(j job, plan finishPlan, in jobFinishInput) error {
+	if _, err := a.finishStill(j); err != nil {
+		return err
+	}
+	return a.finishShown(plan, in)
+}
+
+// finishShown checks a finish the user asked for in the PWA against what
+// they were shown, whatever its orchestrator read: no answer of the agent
+// later than theirs, and an agent they saw still there. Once it left,
+// nothing says where its last answer is.
+func (a *agentAPI) finishShown(plan finishPlan, in jobFinishInput) error {
+	switch {
+	case !in.user:
+		return nil
+	case !plan.agent && in.agentShown:
+		return errFinishAgentLeft
+	case !plan.agent:
+		return nil
+	}
+	res, err := a.readCached(plan.session, "", "")
+	if err != nil {
+		return err
+	}
+	if tsAfter(summarizeTranscript(res.Entries, plan.session).agentTS, in.readTS) {
+		return errFinishNewTurn
+	}
+	return nil
 }
 
 // finishOwner is whether in may finish job j: the user in the PWA, whoever
@@ -665,8 +712,8 @@ func (a *agentAPI) finishCI(ctx context.Context, j job, head string) (job, strin
 
 // finishAgentAtRest checks, under the pane's lock and past every cache,
 // that the job's agent is still the job's and at rest: not working, no
-// dialog, no background work, its last turn read, or for the user in the
-// PWA, no later than the one they were shown.
+// dialog, no background work, and its last turn read, which for the user in
+// the PWA finishShown checks instead.
 func (a *agentAPI) finishAgentAtRest(ctx context.Context, j job, plan finishPlan, in jobFinishInput) error {
 	wr, ok := a.m.(agentWriter)
 	if !ok || a.loc == nil {
@@ -695,6 +742,9 @@ func (a *agentAPI) finishAgentAtRest(ctx context.Context, j job, plan finishPlan
 	case s.Agent == "claude" && sc.activity != nil && sc.activity.Background != "":
 		return errFinishAgentBackground
 	}
+	if in.user {
+		return nil
+	}
 	// Nothing written yet reads as an empty conversation: nothing unread.
 	res, err := a.readCached(s, "", "")
 	if err != nil {
@@ -706,12 +756,7 @@ func (a *agentAPI) finishAgentAtRest(ctx context.Context, j job, plan finishPlan
 		conv = c.Session
 	}
 	if sum.agentTS != "" && (conv != j.ReadConv || tsAfter(sum.agentTS, j.ReadTS)) {
-		switch {
-		case !in.user:
-			return errFinishUnread
-		case tsAfter(sum.agentTS, in.readTS):
-			return errFinishNewTurn
-		}
+		return errFinishUnread
 	}
 	return nil
 }
@@ -789,7 +834,11 @@ func (a *agentAPI) finishAct(ctx context.Context, j job, in jobFinishInput, plan
 			}
 		}
 	}
-	saved, updated := a.finishLedger(j.ID, finishedText(closed, already, removed, len(tabs), branch, branchReason), in.By)
+	gone := ""
+	if removed {
+		gone = j.Worktree.Dir
+	}
+	saved, updated := a.finishLedger(j.ID, finishedText(closed, already, removed, len(tabs), branch, branchReason), in.By, gone)
 	if !updated {
 		saved = j
 	}
@@ -852,7 +901,9 @@ func finishedText(closed, already, removed bool, tabs int, branch, reason string
 // finishLedger moves a job in review to done, its grants ending with it,
 // and adds the finished event; a finished job keeps its state. The finish
 // is done whatever the job became meanwhile, so no updated is compared.
-func (a *agentAPI) finishLedger(id, text, by string) (job, bool) {
+// removed is the worktree it removed, "" for none: the job did not make
+// what is at that path from now on.
+func (a *agentAPI) finishLedger(id, text, by, removed string) (job, bool) {
 	var ended []string
 	saved, err := a.jobs.update(id, "", func(j *job) error {
 		ended = nil
@@ -860,6 +911,11 @@ func (a *agentAPI) finishLedger(id, text, by string) (job, bool) {
 			j.State = "done"
 			a.jobs.addEvent(j, "state", "done")
 			ended = revokeGrants(j, a.jobs.now())
+		}
+		if removed != "" && j.Worktree != nil && sameAllowPath(j.Worktree.Dir, removed) {
+			t := *j.Worktree
+			t.Made = false
+			j.Worktree = &t
 		}
 		a.jobs.addEvent(j, "finished", text)
 		return nil

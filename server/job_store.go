@@ -199,8 +199,9 @@ type jobTree struct {
 	Dir     string `json:"dir"`
 	GroupID string `json:"groupId,omitempty"`
 	// Made: the start that recorded it made the worktree (not one opened
-	// again that the user had), so job finish may remove it. Only the
-	// server writes it, from a request over the local socket.
+	// again that the user had), so job finish may remove it; false again
+	// once a finish removed it. Only the server writes it, from a request
+	// over the local socket.
 	Made bool `json:"made,omitempty"`
 	// Setup: the newest setup run in the worktree, its state only (never
 	// output), written by the server only.

@@ -340,7 +340,10 @@ export default {
   'jobs.cleanup.unreadNoTime':
     "The orchestrator has not read the agent's last answer. Read it first if you have not.",
   'jobs.cleanup.done': 'The job was cleaned up',
-  'jobs.cleanup.failed': 'Could not clean up the job',
+  'jobs.cleanup.unanswered':
+    'No answer came, and the cleanup may still be going on. Look at the job again in a moment',
+  'jobs.cleanup.unsaved':
+    'The cleanup went through, but the job could not be saved as done. Mark it done yourself',
   'jobs.envConfirm.review': 'Review files',
   'jobs.envConfirm.dismiss': 'Dismiss',
   'jobs.envConfirm.title': 'Delete these files with the worktree?',
@@ -348,7 +351,7 @@ export default {
     'They are deleted for good with the worktree, and the job is cleaned up as the orchestrator asked. Save any you still need first.',
   'jobs.envConfirm.confirm': 'Delete and clean up',
   'jobs.envConfirm.done': 'The job was cleaned up',
-  'jobs.envConfirm.failed': 'Could not clean up the job',
+  'jobs.envConfirm.failed': 'Could not reach the server',
   'jobs.envConfirm.noGrant':
     'Confirm this in the app signed in with the password or a paired device',
   'jobs.envConfirm.tabsNote_one':

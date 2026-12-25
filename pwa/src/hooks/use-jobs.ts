@@ -81,6 +81,8 @@ export interface JobsState {
   // The machines' jobs the panes here own (none from an older server or a
   // view-only read). A failed read keeps the last ones.
   remoteOwned: RemoteOwned[]
+  // Ids of the jobs cleaned up that the server then could not save as done
+  unsavedCleanups: string[]
 }
 
 const INITIAL: JobsState = {
@@ -101,6 +103,7 @@ const INITIAL: JobsState = {
   asksCanReview: false,
   asksOutdated: false,
   remoteOwned: [],
+  unsavedCleanups: [],
 }
 
 let state = INITIAL
@@ -718,6 +721,33 @@ export async function runJob(job: Job, op: 'approve' | 'retry'): Promise<Job> {
   }
 }
 
+// What a cleanup answered: what it closed and removed is gone even when the
+// server could not save the job as done, which is told apart then.
+function cleanedUp({ job, saved }: { job: Job; saved: boolean }): Job {
+  put(job)
+  if (!saved) set({ unsavedCleanups: [...state.unsavedCleanups, job.id] })
+  return job
+}
+
+function subscribeJobs(fn: () => void) {
+  listeners.add(fn)
+  return () => {
+    listeners.delete(fn)
+  }
+}
+
+// Job id was cleaned up, but the server could not save it as done.
+export function useCleanupUnsaved(id: string): boolean {
+  return useSyncExternalStore(subscribeJobs, () =>
+    state.unsavedCleanups.includes(id),
+  )
+}
+
+// A cleanup of job id waits for the user's yes, as the last read has it.
+export function cleanupWaits(id: string): boolean {
+  return state.jobs.some((j) => j.id === id && !!j.envConfirm)
+}
+
 // Runs the cleanup of job the orchestrator asked for, its ignored .env
 // files deleted and its other idle tabs closed with the worktree. A refusal
 // reads the jobs again: what to confirm may have changed. Throws
@@ -734,9 +764,9 @@ export async function confirmJobEnv(job: Job): Promise<Job> {
       job.envConfirm?.files ?? [],
       (job.envConfirm?.tabs ?? []).map((t) => t.key),
       teardownMs,
+      job.envConfirm?.id,
     )
-    put(r.job)
-    return r.job
+    return cleanedUp(r)
   } catch (err) {
     await reloadJobs()
     throw err
@@ -760,12 +790,12 @@ export async function cleanUpJob(job: Job): Promise<Job> {
         updated: job.updated,
         close: !!job.cleanup?.tab,
         removeWorktree,
+        agent: !!job.live.status && job.live.status !== 'gone',
         readTs: job.live.lastTs ?? '',
       },
       teardownMs,
     )
-    put(done)
-    return done
+    return cleanedUp(done)
   } catch (err) {
     await reloadJobs()
     throw err

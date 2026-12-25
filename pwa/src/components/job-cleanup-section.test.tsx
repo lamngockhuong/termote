@@ -1,11 +1,17 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockCleanUp } = vi.hoisted(() => ({ mockCleanUp: vi.fn() }))
+const { mockCleanUp, waits, unsaved } = vi.hoisted(() => ({
+  mockCleanUp: vi.fn(),
+  waits: vi.fn(),
+  unsaved: vi.fn(),
+}))
 vi.mock('../hooks/use-media-query', () => ({ useIsMobile: () => false }))
 vi.mock('../hooks/use-jobs', async (orig) => ({
   ...(await orig<typeof import('../hooks/use-jobs')>()),
   cleanUpJob: (...a: unknown[]) => mockCleanUp(...a),
+  cleanupWaits: (id: string) => waits(id),
+  useCleanupUnsaved: (id: string) => unsaved(id),
 }))
 
 import { type Job, RequestError } from '../hooks/use-mux-api'
@@ -47,6 +53,8 @@ beforeEach(() => {
     this.removeAttribute('open')
   })
   mockCleanUp.mockReset()
+  waits.mockReset().mockReturnValue(false)
+  unsaved.mockReset().mockReturnValue(false)
 })
 
 describe('JobCleanupSection', () => {
@@ -130,22 +138,56 @@ describe('JobCleanupSection', () => {
     mockCleanUp.mockRejectedValueOnce(
       new RequestError(409, 'finish_worktree_env', 'files'),
     )
+    waits.mockReturnValue(true)
     const { rerender } = render(<JobCleanupSection job={job()} now={NOW} />)
     fireEvent.click(button(NAME))
     await confirm()
+    expect(waits).toHaveBeenCalledWith('a')
     expect(screen.queryByRole('alert')).toBeNull()
     const envConfirm = { files: ['a.local'], at: 'x', user: true }
     rerender(<JobCleanupSection job={job({ envConfirm })} now={NOW} />)
     expect(screen.queryByRole('button', { name: NAME })).toBeNull()
   })
 
-  it('says it failed without an answer', async () => {
+  it('says a refusal nothing waits on: too many files to confirm', async () => {
+    mockCleanUp.mockRejectedValueOnce(
+      new RequestError(409, 'finish_worktree_env', 'more than 200'),
+    )
+    render(<JobCleanupSection job={job()} now={NOW} />)
+    fireEvent.click(button(NAME))
+    await confirm()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'files git ignores, which removing it would delete',
+    )
+  })
+
+  it('says a cleanup that was not saved, until the job is done', async () => {
+    unsaved.mockReturnValue(true)
+    const left = job({ cleanup: undefined })
+    const { rerender, container } = render(
+      <JobCleanupSection job={left} now={NOW} />,
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent('Mark it done yourself')
+    rerender(<JobCleanupSection job={{ ...left, state: 'done' }} now={NOW} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('does not claim one that went right while it was not saved', async () => {
+    mockCleanUp.mockResolvedValue(job())
+    unsaved.mockReturnValue(true)
+    render(<JobCleanupSection job={job()} now={NOW} />)
+    fireEvent.click(button(NAME))
+    await confirm()
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('says it may still go on without an answer', async () => {
     mockCleanUp.mockRejectedValueOnce(new Error('network'))
     render(<JobCleanupSection job={job()} now={NOW} />)
     fireEvent.click(button(NAME))
     await confirm()
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Could not clean up the job',
+      'the cleanup may still be going on',
     )
   })
 
