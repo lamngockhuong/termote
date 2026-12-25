@@ -24,6 +24,9 @@ import { UsageMeter } from './usage-meter'
 // Points of a full history: 15 minutes at one sample every 5 s
 const HISTORY_SLOTS = 180
 
+// What the three load averages are over
+const LOAD_MINUTES = [1, 5, 15]
+
 const LEVEL_TEXT = {
   normal: 'text-fg-muted',
   warning: 'text-warning',
@@ -54,8 +57,10 @@ export function HostSheet({ isOpen, onClose, stats }: Props) {
             {t('shell.host.unavailable')}
           </p>
         )}
-        <GateSection />
-        <OtherMachines />
+        <div className="flex flex-col gap-5 border-t border-border pt-5">
+          <GateSection />
+          <OtherMachines />
+        </div>
       </div>
     </Sheet>
   )
@@ -103,25 +108,32 @@ export function HostDetails({ stats }: { stats: HostStats }) {
       />
       {stats.load && stats.load.length >= 3 && (
         <Section title={t('shell.host.load')}>
-          <p className="m-0 text-sm tabular-nums text-fg">
-            {t('shell.host.loadValues', {
-              a: stats.load[0].toFixed(2),
-              b: stats.load[1].toFixed(2),
-              c: stats.load[2].toFixed(2),
-            })}
-          </p>
+          <dl className="m-0 grid grid-cols-3 gap-3">
+            {LOAD_MINUTES.map((m, i) => (
+              <div key={m} className="flex flex-col">
+                <dt className="text-xs text-fg-muted">
+                  {t('shell.host.min', { m })}
+                </dt>
+                <dd className="m-0 text-sm tabular-nums text-fg">
+                  {stats.load?.[i].toFixed(2)}
+                </dd>
+              </div>
+            ))}
+          </dl>
         </Section>
       )}
-      {stats.memory && (
-        <MemoryMeter title={t('shell.host.memory')} m={stats.memory} />
-      )}
-      {stats.swap && (
-        <MemoryMeter title={t('shell.host.swap')} m={stats.swap} />
-      )}
-      {stats.disks?.map((d) => (
-        <DiskMeter key={d.label} disk={d} scope={scope} />
-      ))}
-      {stats.battery && <BatteryMeter b={stats.battery} />}
+      <div className="grid gap-x-6 gap-y-5 empty:hidden sm:grid-cols-2">
+        {stats.memory && (
+          <MemoryMeter title={t('shell.host.memory')} m={stats.memory} />
+        )}
+        {stats.swap && (
+          <MemoryMeter title={t('shell.host.swap')} m={stats.swap} />
+        )}
+        {stats.disks?.map((d) => (
+          <DiskMeter key={d.label} disk={d} scope={scope} />
+        ))}
+        {stats.battery && <BatteryMeter b={stats.battery} />}
+      </div>
     </>
   )
 }

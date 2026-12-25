@@ -107,18 +107,22 @@ describe('GateSection', () => {
     answers['/api/mux/gate'] = busy
     render(<GateSection />)
     expect(
-      await screen.findByText(
-        'Overloaded: commands wait · the disk is busy · little free space is left',
-      ),
+      await screen.findByText('the disk is busy · little free space is left'),
     ).toBeTruthy()
+    expect(screen.getByText('Overloaded: commands wait')).toBeTruthy()
     expect(
-      screen.getByText(
-        'CPU 20% · Memory 61% · Disk 97% busy · Stalled by memory 0% · Stalled by the disk 31%',
-      ),
-    ).toBeTruthy()
+      screen.getAllByRole('term').map((dt) => dt.parentElement?.textContent),
+    ).toEqual([
+      'CPU20%',
+      'Memory61%',
+      'Disk busy97%',
+      'Stalled by memory0%',
+      'Stalled by the disk31%',
+    ])
     expect(screen.getByText('3 running · 5 waiting')).toBeTruthy()
     for (const text of [
-      'go build · api · Claude Code',
+      'go build',
+      'api · Claude Code',
       'Running for 30 s',
       'Paused after 2 min, until the machine has room',
       'A command',
@@ -127,11 +131,12 @@ describe('GateSection', () => {
       'Waiting for 5 s: the disk is busy',
       'Waiting for 5 s: the machine is overloaded',
       'and 2 more',
-      'cargo · api',
     ]) {
       expect(screen.getByText(text), text).toBeTruthy()
     }
-    expect(screen.getByText(/reads 0 MB\/s, writes 5 MB\/s/)).toBeTruthy()
+    expect(
+      screen.getByRole('row', { name: 'cargo api 0 MB/s 5 MB/s' }),
+    ).toBeTruthy()
     expect(screen.queryByText(/idler/)).toBeNull()
     // What reorders text is shown, not obeyed
     expect(screen.queryByText(/\u202E/)).toBeNull()
