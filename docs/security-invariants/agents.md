@@ -2170,7 +2170,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
     resumed binding) it is typed before the prompt with a blank line (`prefix`), except before a prompt
     that is a `/` command, which must come first (`skipped_slash`; the issue's sentence then goes after
     the prompt, `withIssueLine`). The text typed passes no new check of its own (fixed text), and is
-    refused, never cut, past `agentMaxText` (`prompt_too_long`, final: the job goes to review). Audit `job_prompt_sent` adds
+    refused, never cut, past `agentMaxText` (`prompt_too_long`, final: a job still `active` goes to review). Audit `job_prompt_sent` adds
     `preamble_v` and `preamble` (how it went); its SHA-256 and length are of the text typed.
   - **The prompt** is typed once the agent is at rest (`askerAtRest`, under the pane's lock, the
     session read again), only while the job is `active`, the run still approved and the text passes the

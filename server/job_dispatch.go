@@ -1455,9 +1455,12 @@ func (a *agentAPI) promptDone(id string, sent bool, code, via string) {
 			d.Prompt, d.Error = false, code
 			a.jobs.addEvent(j, "run", "prompt not sent: too long with Termote's preamble in front of it")
 			// No longer under way, which would hold up its schedule: the
-			// user is told, and its agent stays.
-			j.State = "review"
-			a.jobs.addEvent(j, "state", "review")
+			// user is told, and its agent stays. One ended or moved to
+			// review since it was read keeps its state, and nobody is told.
+			if j.State == "active" {
+				j.State = "review"
+				a.jobs.addEvent(j, "state", "review")
+			}
 		case code == "agent_gone":
 			d.Prompt, d.Error = false, code
 			a.jobs.addEvent(j, "run", "prompt not sent: its agent left before it")
