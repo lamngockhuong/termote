@@ -12,7 +12,7 @@ export default {
   'errors.agent_unavailable': 'Dịch vụ của agent không trả lời. Hãy thử lại',
   'errors.ambiguous': 'Có hơn một worktree dùng nhánh này',
   'errors.answer_always_refused':
-    'Chỉ bạn mới chọn được câu trả lời luôn cho phép hoặc chuyển tin đang bị giữ, ngay trong hộp thoại',
+    'Chỉ bạn mới được chọn câu trả lời luôn cho phép, hoặc chuyển tin đang bị giữ, và phải chọn ngay trong hộp thoại',
   'errors.answer_not_allowed':
     'Câu trả lời này không gửi được từ thông báo: hãy trả lời trong pane',
   'errors.answer_not_confirmed': 'Đã gửi câu trả lời nhưng hộp thoại vẫn mở',
@@ -312,7 +312,7 @@ export default {
     'Lệnh thiết lập, dọn dẹp hoặc kiểm tra vẫn đang chạy trong worktree này',
   'errors.check_missing': 'Repo không còn lệnh kiểm tra, hoặc lệnh đã thay đổi',
   'errors.chain_no_check':
-    'Có việc phải chờ chưa bật kiểm tra: hãy bật kiểm tra cho việc đó trước',
+    'Việc này phải chờ một việc chưa bật kiểm tra: hãy bật kiểm tra cho việc kia trước',
   'errors.chain_head_unread':
     'Việc sau chưa chạy tiếp từ nhánh này được: worktree phải còn, đang ở đúng nhánh và không còn thay đổi chưa commit',
   'errors.runs_refused':
@@ -467,7 +467,7 @@ export default {
   'errors.run_bound':
     'Chỉ đổi được cấu hình chạy khi việc còn chờ agent đầu tiên',
   'errors.run_user_only':
-    'Chỉ bạn mới làm được việc này, từ trình duyệt đã đăng nhập vào Termote mở trang này',
+    'Chỉ bạn mới làm được việc này, từ trình duyệt đang đăng nhập vào Termote đã mở trang này',
   'errors.run_prompt':
     'Việc tự chạy cần một prompt: không rỗng và không phải lệnh shell',
   'errors.run_remote':
@@ -501,11 +501,11 @@ export default {
   'errors.pr_trigger_base_unknown':
     'Repository không có nhánh này trên GitHub, hoặc gh không xem được repository',
   'errors.pr_author_changed':
-    'Có login không còn là tài khoản GitHub đã hiện. Hãy xem lại các tài khoản rồi lưu lại',
+    'Có login nay thuộc về một tài khoản GitHub khác với tài khoản đã hiện. Hãy xem lại các tài khoản rồi lưu lại',
   'errors.pr_proposal_hidden':
-    'Prompt có ký tự mà mắt thường không thấy. Hãy viết lại, bỏ các ký tự đó',
+    'Prompt có ký tự vô hình. Hãy viết lại, bỏ các ký tự đó',
   'errors.too_many_pr_proposals':
-    'Đã có 10 trigger nháp đang chờ. Hãy lưu hoặc bỏ qua bớt một trigger',
+    'Đã có 10 trigger nháp đang chờ. Hãy lưu hoặc bỏ qua bớt một trigger trước',
   'errors.pr_author_unknown': 'Có một login không thuộc tài khoản GitHub nào',
   'errors.pr_trigger_invalid': 'Trigger này không hợp lệ',
   'errors.pr_trigger_placeholder':

@@ -484,21 +484,22 @@ con số đó về server Termote của bạn, để bạn đọc chúng trên m
 1. Mở About và chạm vào số phiên bản 7 lần trong vòng 3 giây (chạm chậm hơn thì không có tác dụng), hoặc mở trang với `?debug-ui` thêm vào địa chỉ. Thiết
    bị phải có quyền ghi (không phải thiết bị chỉ xem) và server phải chạy native: server trong
    container không nhận các số đo này.
-2. Một dấu `DBG` nhỏ ở mép trái terminal, khoảng giữa chiều cao, hiện thời gian còn lại. Chế độ giữ bật 2 giờ kể từ lần bật gần nhất, kể cả khi
-   tải lại trang (khi trình duyệt không cho lưu, như một số cửa sổ ẩn danh, tải lại trang sẽ tắt chế độ); menu của dấu này cho bật thêm 2 giờ, hiện các con số trên trang, hoặc tắt.
+2. Một dấu `DBG` nhỏ ở mép trái terminal, khoảng giữa chiều cao, hiện thời gian còn lại. Chế độ này bật trong 2 giờ kể từ
+   lần bật gần nhất, tải lại trang cũng không tắt (trừ khi trình duyệt không cho lưu, như một số cửa sổ ẩn danh).
+   Menu của dấu này cho bật thêm 2 giờ, hiện các con số trên trang, hoặc tắt.
 3. Làm lại lỗi, rồi đọc log trên máy tính:
 
 ```bash
 termote logs client     # mỗi sự kiện một dòng, kèm số đo
 ```
 
-Mỗi dòng có giờ, phiên bản và id tiến trình của server, một id cho lượt tải trang, sự kiện (phần
+Mỗi dòng có giờ, phiên bản và id tiến trình của server, một id cho lượt tải trang, sự kiện (vùng
 nhìn thấy đổi cỡ hoặc cuộn, bàn phím hiện hoặc ẩn, focus vào ô nhập chữ, lỗi JavaScript, vi phạm
-Content-Security-Policy) và kích thước của trang: cửa sổ, phần nhìn thấy, giá trị mà `100dvh`,
-`100svh`, `100lvh` và `100vh` quy ra, và khung của ứng dụng. Giá trị ô nhập và chữ trên trang không được thu thập,
+Content-Security-Policy) và kích thước của trang: cửa sổ, vùng nhìn thấy, giá trị thực của `100dvh`,
+`100svh`, `100lvh` và `100vh`, và khung của ứng dụng. Giá trị ô nhập và chữ trên trang không được thu thập,
 nhưng thông báo lỗi JavaScript có thể trích dữ liệu của ứng dụng: hãy đọc log trước khi chia sẻ. Log
-giữ tối đa 2 MB và một file cũ hơn, bỏ các dòng cũ hơn 7 ngày (khi thiết bị ghi vào, và khi
-`termote logs client` đọc nó), và `termote logs clean` làm rỗng nó.
+giữ tối đa 2 MB và một file cũ hơn, bỏ các dòng quá 7 ngày (khi có thiết bị ghi vào, và khi
+`termote logs client` đọc log); `termote logs clean` xóa sạch nội dung.
 
 ### Phiên tmux / psmux
 

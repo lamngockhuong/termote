@@ -95,10 +95,10 @@ quyền của một việc trên máy đó, và việc xác nhận các file `.e
 [cấu hình chạy](/vi/usage/orchestrator/#tự-khởi-động-việc) cho việc của máy đó và chỉnh
 **Cài đặt → Tự động** của nó; khi bạn bật, Termote hỏi lại kèm tên máy. [Lịch](/vi/usage/orchestrator/#lịch) và
 [trigger pull request](/vi/usage/orchestrator/#trigger-pull-request) trong tab Kế hoạch cũng là của máy đang mở,
-và cũng lưu từ trình duyệt như vậy: máy đó giữ chúng, chạy trong workspace của nó và đọc GitHub bằng `gh` của
-nó. Thiết bị chỉ xem, agent và Basic
-auth không bao giờ làm được những việc này, trình duyệt của một Termote chạy không cần đăng nhập cũng vậy.
-Máy có bản Termote quá cũ để làm việc này sẽ hiện lời nhắc cập nhật. Nếu máy
+và cũng phải lưu từ trình duyệt như vậy. Lịch và trigger được lưu trên máy đó, chạy trong workspace ở đó và đọc
+GitHub bằng `gh` của máy đó. Thiết bị chỉ xem, agent, Basic auth và trình duyệt của một Termote chạy không cần
+đăng nhập đều không bao giờ làm được những việc này. Nếu bản Termote trên máy đó quá cũ để làm việc này, trang
+hiện lời nhắc cập nhật. Nếu máy
 chạy bản Termote quá cũ để giữ việc hay câu hỏi, tab Kế hoạch nhắc bạn chạy `termote update` trên máy đó.
 
 [Orchestrator](/vi/usage/orchestrator/#agent-trên-các-máy-của-bạn) trên máy tính này cũng điều khiển
@@ -107,11 +107,11 @@ ngược máy tính này.
 
 Gỡ một máy không làm máy đó dừng lại: agent ở đó vẫn chạy, và nếu Tự động đang bật thì nó vẫn khởi động
 tiếp các việc bạn đã duyệt. Trước khi gỡ, hãy mở máy đó rồi tắt Tự động, hoặc chạy
-`termote agents automation off` trên máy đó; việc đang khởi động dở vẫn tiếp tục, agent đang chạy cũng chạy tiếp
-cho tới khi bạn dừng nó, nên hãy xem tab Kế hoạch của máy đó trước khi gỡ. Lịch và trigger pull request của nó cũng vẫn bật và tiếp tục
-thêm việc, các việc này chỉ nằm chờ khi Tự động đang tắt: hãy tắt chúng trước. Thông báo đẩy về chúng (lần chạy bị lỡ,
-đề xuất mới) chỉ tới những thiết bị đã bật thông báo trên Termote của chính máy đó; webhook cảnh báo đã cài trên máy đó
-cũng có thể báo lần chạy bị lỡ. Log của máy đó ghi lại ai đã duyệt
+`termote agents automation off` trên máy đó; việc đang khởi động dở và agent đang chạy
+vẫn tiếp tục cho tới khi bạn dừng, nên hãy xem tab Kế hoạch của máy đó trước khi gỡ. Lịch và trigger pull request
+ở đó cũng vẫn bật và tiếp tục thêm việc (khi Tự động đang tắt thì các việc này chỉ nằm chờ), nên hãy tắt cả lịch và
+trigger trước. Thông báo đẩy về lịch và trigger (lượt bị lỡ, đề xuất mới) chỉ tới những thiết bị đã bật thông báo trên Termote của chính máy đó; webhook cảnh báo đã cài trên máy đó
+cũng có thể báo lượt bị lỡ. Log của máy đó ghi lại ai đã duyệt
 một việc hay đổi Tự động theo lời Termote này báo (máy đó không tự kiểm chứng được), ở dạng `machine:<instance id>/password` hoặc
 `machine:<instance id>/device:<id>`: chạy `termote status` ở đây để xem instance id của Termote này và
 `termote devices` để biết đó là thiết bị nào.
@@ -194,10 +194,10 @@ termote machine enable pi
 
 Máy nào tạm thời chưa cần thì cứ để trong danh sách mà không tốn tài nguyên: sau khi vô hiệu hóa, Termote này
 đóng kết nối SSH, không hỏi trạng thái máy đó nữa, ẩn nó khỏi sidebar (trừ khi bạn đang mở chính máy đó) và không còn thông báo từ các agent ở đó.
-Khóa, host key và các job vẫn được giữ, nên khi bật lại bạn không phải thiết lập gì thêm. Mỗi máy được vô hiệu hóa
+Khóa, host key và các việc vẫn được giữ, nên khi bật lại bạn không phải thiết lập gì thêm. Mỗi máy được vô hiệu hóa
 riêng; ứng dụng desktop có nút **Vô hiệu hóa** và **Bật lại** cạnh từng máy trong **Cài đặt > Máy**.
 
-Trên máy đó không có gì dừng lại: các agent vẫn chạy, Automation cũng vậy.
+Trên máy đó không có gì dừng lại: các agent vẫn chạy, Tự động cũng vậy.
 
 ## Gỡ máy
 

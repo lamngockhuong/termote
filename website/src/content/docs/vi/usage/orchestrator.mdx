@@ -250,8 +250,8 @@ lệnh shell) và, với chế độ nới quyền của agent, lời cảnh bá
 vẫn ghi được ra ngoài, đọc được `~/.ssh`, sửa được danh sách việc hay gõ vào pane khác. **Duyệt** chỉ
 áp dụng cho đúng những gì bạn thấy; prompt, issue, agent, chế độ hay worktree đổi sau đó thì việc cần
 bạn duyệt lại. Chỉ trình duyệt đã đăng nhập mới duyệt được, không bao giờ là agent hay CLI: đăng nhập
-vào máy chủ này, hoặc vào Termote đang dùng máy chủ này như một trong các [máy](/vi/usage/machines/) của
-nó. Việc do orchestrator của một Termote khác tạo thì chính orchestrator đó khởi động, nên không duyệt được.
+vào server này, hoặc vào một Termote có server này trong danh sách [máy](/vi/usage/machines/). Việc do
+orchestrator của một Termote khác tạo sẽ do chính orchestrator đó khởi động, nên bạn không duyệt được.
 
 Sau đó bật **Cài đặt → Tự động** (mặc định tắt). Termote khởi động các việc đã duyệt và không còn chờ
 việc nào, theo thứ tự trong danh sách, mỗi lần một việc và tối đa một việc mỗi phút, khi máy còn sức:
@@ -264,7 +264,7 @@ dừng trong lúc một câu trả lời cho câu hỏi của nó còn chờ gia
 làm được thì việc trở về Chưa làm. Sau ba lần khởi động thất bại liên tiếp, Termote ngừng thử và báo
 cho bạn; bấm **Thử lại** trong việc để tiếp tục. Muốn dừng, hãy tắt Tự động, hoặc chạy
 `termote agents automation off` trên máy đó: Termote không nhận thêm việc nào để khởi động nữa, còn việc
-đang khởi động dở và agent đang chạy vẫn tiếp tục. Tự động chỉ chạy ở máy chủ native, không chạy trong container.
+đang khởi động dở và agent đang chạy vẫn tiếp tục. Tự động chỉ chạy ở server native, không chạy trong container.
 
 Khi bạn đã duyệt, orchestrator cũng khởi động được việc đó, kể cả lúc Tự động đang tắt:
 
@@ -272,17 +272,19 @@ Khi bạn đã duyệt, orchestrator cũng khởi động được việc đó, 
 termote agents start --job <id>   # khởi động việc đã duyệt, đúng như bạn đã duyệt
 ```
 
-Agent chạy ở chế độ bạn đã duyệt, kể cả bypass, và lệnh in ra chế độ đó. Lệnh không đổi được gì: prompt,
-agent, chế độ, workspace hay worktree khác với những gì bạn duyệt thì bị từ chối. Việc có
-phê duyệt không còn hiệu lực, hoặc có lần chạy bypass chưa được duyệt, cũng vậy. Lần chạy ở chế độ khác mà bạn chưa
-duyệt thì không được dùng: orchestrator vẫn khởi động được việc đó như việc không có lần chạy, bằng cách
-nêu workspace và agent, ở chế độ đặt cho khởi động từ CLI hoặc một chế độ không nới quyền. Với chế độ nới quyền của agent, mỗi lần duyệt chỉ dùng cho một lần khởi động, do Tự động hoặc
-orchestrator thực hiện; khi Termote đã gõ lệnh khởi động agent thì phê duyệt coi như đã dùng, kể cả khi
-lần đó thất bại (chẳng hạn bạn đóng hộp thoại tin cậy), và bạn duyệt lại để khởi động thêm lần nữa. Việc do lịch hay trigger tạo ở chế độ như vậy chỉ có đúng một lần khởi động. Agent khởi động theo cách này không
-được tiếp tục phiên khi đã thoát. Khi dùng `--machine`, orchestrator ở Termote khác không bao giờ khởi
-động việc theo phê duyệt: nếu nêu workspace và agent, nó khởi động việc đó như việc không có lần chạy. Thiết lập khi đó
-có thể khác những gì bạn đã duyệt, chỉ ở chế độ nới quyền nếu cài đặt khởi động từ CLI của máy đó cho phép,
-và lệnh có cảnh báo.
+Agent chạy ở chế độ bạn đã duyệt, kể cả bypass, và lệnh in ra chế độ đó. Lệnh không đổi được gì: chỉ cần
+prompt, agent, chế độ, workspace hay worktree khác với những gì bạn duyệt là bị từ chối. Lệnh cũng từ chối khi
+lần duyệt không còn hiệu lực, hoặc khi việc có cấu hình chạy bypass mà bạn chưa duyệt. Còn cấu hình chạy ở chế
+độ khác mà bạn chưa duyệt thì bị bỏ qua: orchestrator vẫn khởi động được việc đó như một việc không có cấu hình
+chạy, bằng cách nêu workspace và agent, ở chế độ đặt cho khởi động từ CLI hoặc một chế độ không nới quyền.
+Với chế độ nới quyền của agent, mỗi lần duyệt chỉ dùng cho một lần khởi động, do Tự động hoặc orchestrator
+thực hiện. Termote đã gõ lệnh khởi động agent là lần duyệt đó coi như đã dùng, kể cả khi agent không chạy được
+(chẳng hạn bạn đóng hộp thoại tin cậy); muốn khởi động thêm lần nữa, bạn duyệt lại. Việc do lịch hay trigger
+tạo ở chế độ như vậy chỉ có đúng một lần khởi động. Agent khởi động theo cách này mà thoát thì Termote không tự
+mở lại phiên. Khi dùng `--machine`, orchestrator ở Termote khác không bao giờ khởi động được việc dựa trên lần
+duyệt của bạn: nếu nêu workspace và agent, nó khởi động việc đó như một việc không có cấu hình chạy. Khi đó
+thiết lập có thể khác những gì bạn đã duyệt, và lệnh có cảnh báo về điều này; agent chỉ chạy ở chế độ nới quyền
+nếu cài đặt khởi động từ CLI của máy đó đặt như vậy.
 
 Với lần chạy có worktree, công tắc **Chạy lệnh kiểm tra của repository khi agent làm xong** (hoặc
 `--check`) cho Termote thử kết quả trước khi bạn xem. Repository cần có
@@ -291,16 +293,18 @@ lệnh đổi thì việc cần bạn duyệt lại. Agent commit rồi báo đ�
 của việc và chuyển việc sang Cần xem lại với kết quả đạt. Nếu còn thay đổi chưa commit hoặc có lệnh lỗi,
 Termote nhắc agent, nhiều nhất ba lần, rồi chuyển việc sang Cần xem lại với kết quả chưa đạt và báo cho bạn.
 Lượt kiểm tra dùng chung số suất với [`termote gate`](/vi/usage/command-gate/): khi các lệnh nặng khác đang
-chiếm hết suất thì nó chờ, và việc đó có ghi là đang chờ. Sau một giờ vẫn không có suất trống, việc chuyển sang
-Cần xem lại mà chưa được kiểm tra. Agent bị đóng trước khi làm xong được mở lại một lần. Mục **Kiểm tra** của việc cho biết kết quả và mở log.
+chiếm hết suất thì lượt kiểm tra phải chờ, và việc có ghi rõ như vậy. Sau một giờ vẫn không có suất trống, việc chuyển sang
+Cần xem lại mà chưa được kiểm tra. Nếu agent bị đóng trước khi làm xong, Termote mở lại
+một lần. Mục **Kiểm tra** của việc cho biết kết quả và mở log.
 Đạt nghĩa là các lệnh chạy thành công trên commit của agent; agent có thể đã sửa cả test, nên bạn vẫn cần đọc
 các thay đổi. Lịch và trigger pull request không có bước kiểm tra.
 
 Bình thường, một việc chờ việc khác chỉ bắt đầu khi bạn đánh dấu các việc trước là xong. Bật **Chạy ngay khi
 việc trước qua kiểm tra** (hoặc `--after-check`, khi việc chạy trong worktree) thì nó bắt đầu ngay khi các
 việc trước qua kiểm tra, từ đúng commit đã đạt, không đợi bạn. Để xếp nhiều việc nối tiếp nhau, mở **Duyệt cả
-chuỗi** từ một việc trong chuỗi hoặc từ sơ đồ phụ thuộc: bảng này cho biết mỗi việc sẽ chạy gì, và duyệt một
-lần tối đa 20 việc, được hết hoặc không việc nào. Việc nào chưa duyệt được thì bảng nêu tên kèm lý do ngay phía trên nút duyệt. Khi một việc chưa đạt, các việc sau nó dừng lại chờ: bạn
+chuỗi** từ một việc trong chuỗi hoặc từ sơ đồ phụ thuộc: bảng này cho biết mỗi việc sẽ chạy gì và cho duyệt
+tối đa 20 việc cùng lúc, chỉ cần một việc không duyệt được thì chưa việc nào được duyệt. Ngay phía trên nút duyệt, bảng nêu
+tên và lý do của từng việc chưa duyệt được. Khi một việc chưa đạt, các việc sau nó dừng lại chờ: bạn
 xem kết quả rồi bấm **Cho việc sau chạy tiếp**. Agent tự chạy `job set --state done` thì các việc sau vẫn
 chờ.
 
@@ -308,15 +312,16 @@ Kết quả đạt chỉ có giá trị với đúng phần đã kiểm tra. Khi
 commit mới, chuyển sang nhánh khác hay còn thay đổi chưa commit, việc sau dừng lại chờ và nêu lý do. Việc sau chạy tiếp khi
 việc trước đạt lại, hoặc khi bạn bấm **Cho việc sau chạy tiếp**: Termote lấy nhánh của việc đó như hiện giờ, nên trước khi bấm, bạn
 cần chuyển worktree về đúng nhánh của việc và commit mọi thay đổi. Nếu worktree đã được dọn, Termote dùng commit đã đạt. Việc không có worktree thì không có commit để việc
-sau xuất phát: việc sau bắt đầu từ nền riêng của nó và có thể thiếu phần bạn chưa merge. Hộp thoại nói rõ điều này trước khi
+sau xuất phát: việc sau bắt đầu từ nhánh gốc của chính nó và có thể thiếu phần bạn chưa merge. Hộp thoại nói rõ điều này trước khi
 bạn xác nhận.
 
-Hai việc cùng đang đợi bạn xem lại cũng giữ việc chờ cả hai, cho đến khi bạn merge một việc. Không ai
+Nếu một việc chờ hai việc khác và cả hai đang đợi bạn xem lại, việc đó cũng phải chờ cho đến khi bạn merge một
+trong hai. Không ai
 đọc kết quả ở giữa chuỗi, nên chuỗi chỉ đáng tin bằng chính các lệnh kiểm tra. Nếu bạn dùng `Squash and merge` cho nhánh của một
 việc, nhánh của việc sau vẫn xuất phát từ các commit cũ: bạn cần tự rebase.
 
-Khi orchestrator chạy `start --job` cho một việc như vậy, lệnh cũng theo đúng quy tắc trên: việc chỉ bắt đầu khi các
-việc trước đã cho phép, từ commit đã đạt, đúng như bạn đã duyệt, và không bao giờ chạy qua `--machine`. Duyệt cả chuỗi
+Khi orchestrator chạy `start --job` cho một việc như vậy, lệnh cũng theo đúng quy tắc trên: việc chỉ bắt đầu khi không còn
+phải chờ các việc trước, từ commit đã đạt, đúng như bạn đã duyệt, và không bao giờ chạy qua `--machine`. Duyệt cả chuỗi
 vẫn là duyệt riêng từng việc, nên ở chế độ nới quyền, mỗi việc trong chuỗi chỉ được khởi động một lần.
 
 Vì không có ai trước màn hình, Termote đưa cho mọi agent do nó khởi động một ghi chú ngắn của riêng
@@ -329,8 +334,8 @@ bản, nằm ngoài phần bạn duyệt: mục **Tự chạy** và biểu mẫu
 kèm cách nó được gửi. Claude Code và Codex nhận ghi chú như chỉ dẫn riêng đi kèm prompt, nên prompt `/skill` vẫn
 chạy skill của nó; OpenCode nhận ghi chú ở đầu prompt, và không nhận gì khi prompt bắt đầu bằng `/`.
 Sandbox mặc định của Codex không gọi được Termote, nên câu hỏi của một việc Codex nằm ở lượt cuối của
-nó. Bản cập nhật có thể làm ghi chú dài hơn: việc, lịch hay trigger nào có prompt không còn vừa với ghi chú thì không
-khởi động được gì, và việc đã tạo sẽ nêu lý do. Hãy rút ngắn prompt rồi duyệt hoặc lưu lại; khi bạn lưu lịch, việc không
+nó. Bản cập nhật có thể làm ghi chú dài hơn. Nếu vì vậy mà prompt của một việc, lịch hay trigger cộng với ghi chú
+vượt giới hạn độ dài, Termote không khởi động gì, và việc đã tạo sẽ nêu lý do. Hãy rút ngắn prompt rồi duyệt hoặc lưu lại; khi bạn lưu lịch, việc không
 khởi động được của lịch đó cũng kết thúc.
 
 ### Lịch
@@ -339,7 +344,7 @@ Lịch tạo một việc theo biểu thức cron, để Tự động khởi đ�
 mỗi đêm, viết báo cáo mỗi tuần. Thêm lịch trong tab Kế hoạch, ở mục **Lịch**: tiêu đề, workspace có
 repository mà lịch làm việc trên đó, năm trường cron (phút, giờ, ngày trong tháng, tháng, thứ; hoặc
 `@daily`, `@weekly`...) kèm múi giờ, prompt và cấu hình chạy. Biểu mẫu hiện năm lần chạy kế tiếp. Lưu
-lịch là duyệt lịch, nên chỉ trình duyệt đã đăng nhập vào máy chủ này mới lưu được, còn lịch của một
+lịch là duyệt lịch, nên chỉ trình duyệt đã đăng nhập vào server này mới lưu được, còn lịch của một
 [máy](/vi/usage/machines/) thì cần trình duyệt đã đăng nhập vào Termote đang mở máy đó; agent chỉ đề xuất,
 và đề xuất nằm trong danh sách chờ bạn sửa rồi lưu:
 
@@ -371,13 +376,13 @@ lại, còn nếu trong lúc đó tác giả đẩy commit mới thì việc ấ
 lượt thêm này, và đổi cả hai con số). Lưu trigger là duyệt trigger, nên chỉ những trình duyệt
 lưu được lịch mới lưu được trigger.
 
-Nếu bạn điền thêm **Người review**, pull request chỉ có việc đầu tiên trong lúc nó đang yêu cầu ít nhất một người
-trong số đó review. Nhờ vậy trigger chỉ lo những pull request nhờ đến bạn, thay vì mọi pull request của nhóm. Người
-được yêu cầu sau khi pull request đã mở cũng được tính, miễn là nó còn trong 100 pull request đang mở mới nhất của
-repository. Termote chỉ tính người được yêu cầu trực tiếp, không tính team.
+Nếu bạn điền thêm **Người review**, một pull request chỉ được thêm việc đầu tiên khi đang nhờ ít nhất một người
+trong số đó review. Nhờ vậy trigger chỉ lo những pull request cần đến bạn, thay vì mọi pull request của nhóm.
+Pull request mở rồi mới nhờ review cũng được tính, miễn là còn nằm trong 100 pull request đang mở mới nhất của
+repository. Termote chỉ tính người được nhờ trực tiếp, không tính team.
 Các lượt sau không xét lại điều kiện này, vì GitHub bỏ một người khỏi yêu cầu sau khi họ gửi review. Trigger có người
 review chỉ lưu được khi biểu mẫu đã hiện tài khoản của mọi login. Khi bạn đổi người review của một trigger đang chạy,
-pull request nào chưa từng yêu cầu ai trong danh sách mới sẽ không có thêm lượt.
+pull request nào chưa từng nhờ ai trong danh sách mới review thì không có thêm lượt.
 
 Agent chỉ đề xuất được trigger, và đề xuất nằm ở đầu mục này dưới tên **Trigger nháp**:
 
@@ -389,7 +394,7 @@ termote agents trigger propose '{"title":"Review","workspace":"<id>","authors":[
 Thêm `"reviewers":["hubot"]` để đề xuất cả người review. Nếu máy được chọn chạy bản Termote quá cũ, chưa biết điều
 kiện này, đề xuất bị từ chối chứ không được giữ lại mà thiếu điều kiện.
 
-Lệnh báo lỗi ngay khi một trường, một biến trong prompt, workspace hay nhánh base không đúng. Nút **Xem** mở
+Lệnh báo lỗi ngay khi một trường, một biến trong prompt, workspace hay nhánh gốc không đúng. Nút **Xem** mở
 biểu mẫu đã điền sẵn để bạn sửa rồi lưu; nút **Bỏ qua** xóa đề xuất. Biểu mẫu cho thấy mỗi login là tài khoản
 GitHub nào và chỉ lưu đúng những tài khoản đó: nếu tới lúc lưu mà login đã thuộc về người khác, Termote yêu cầu
 bạn xem lại. Trigger nháp không chạy gì; nhiều nhất 10 bản nằm chờ, bản nào quá 7 ngày chưa lưu thì tự mất.
@@ -412,7 +417,7 @@ lên pull request và một chế độ hỏi trước mỗi thay đổi:
 
 Tự động khởi động mỗi việc như mọi việc đã duyệt, với tiêu đề `<title> · PR #<n>`. Cấu hình chạy giống của
 lịch: agent, chế độ của nó, và hoặc thư mục của workspace, hoặc một worktree trên nhánh
-`<branch>-pr<n>-r<round>-<id>`. Worktree đó tạo từ nhánh base, mà Termote tải về trước qua https bằng
+`<branch>-pr<n>-r<round>-<id>`. Worktree đó tạo từ nhánh gốc, được Termote tải về trước qua https bằng
 credential của `gh`. Thiết lập worktree tắt trừ khi bạn bật: thiết lập có thể chép bí mật, như file `.env`, vào
 chỗ agent đọc chữ của người khác. Agent không bao giờ chạy ở chế độ **Bỏ qua mọi quyền**, hay ở chế độ **Tự
 duyệt** của OpenCode. Bản

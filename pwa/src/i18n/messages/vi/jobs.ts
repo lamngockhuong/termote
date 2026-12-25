@@ -456,13 +456,14 @@ export default {
   'jobs.check.error.nudge_failed': 'Termote không gõ được vào pane của agent',
   'jobs.check.error.check_interrupted': 'Lượt kiểm tra bị ngắt quá nhiều lần',
   'jobs.check.error.branch_changed':
-    'Worktree đang ở nhánh hoặc lịch sử commit khác lúc bắt đầu',
+    'Worktree không còn ở đúng nhánh hoặc lịch sử commit như lúc việc bắt đầu',
   'jobs.check.error.worktree_gone': 'Worktree không còn',
   'jobs.check.error.check_submodules':
     'Termote không kiểm tra repository có submodule',
-  'jobs.check.error.unapproved': 'Phần duyệt hết hiệu lực khi agent đang làm',
+  'jobs.check.error.unapproved':
+    'Lần duyệt hết hiệu lực trong lúc agent đang làm',
   'jobs.check.error.check_no_room':
-    'Suốt một giờ không có suất trống nên chưa kiểm tra',
+    'Chờ một giờ vẫn không có suất trống nên chưa kiểm tra',
   'jobs.check.error.other': 'Lý do: {code}',
   'jobs.run.title': 'Tự chạy',
   'jobs.run.summary': '{kind}, chế độ {mode}',
@@ -489,11 +490,11 @@ export default {
   'jobs.run.leftTab':
     'Tab mở cho lần đó có thể vẫn còn, và Termote không phân biệt được với tab khác: hãy xem lại các tab trước',
   'jobs.run.leftWorktree':
-    'Termote không xóa được worktree đã tạo nên để lại cho bạn: hãy xem worktree đó trước',
+    'Termote không xóa được worktree đã tạo nên vẫn để lại đó: hãy xem worktree này trước',
   'jobs.run.cliStart':
-    'Khi bạn duyệt, orchestrator cũng khởi động được việc này đúng như trên đây bằng {command}, kể cả lúc Tự động đang tắt.',
+    'Sau khi bạn duyệt, orchestrator cũng khởi động được việc này bằng {command}, đúng như nội dung ở trên, kể cả lúc Tự động đang tắt.',
   'jobs.run.cliStartAfter':
-    'Việc này chỉ khởi động khi các việc trước cho phép, và chạy tiếp từ kết quả của chúng.',
+    'Việc này chỉ khởi động khi không còn phải chờ các việc trước, và làm tiếp từ kết quả của chúng.',
   'jobs.run.once':
     'Vì chế độ này nới quyền, mỗi lần duyệt chỉ dùng cho một lần khởi động, do Tự động hoặc orchestrator thực hiện.',
   'jobs.run.changed': 'Đã thay đổi sau khi bạn duyệt. Hãy duyệt lại',
@@ -508,13 +509,13 @@ export default {
     'Có {count} dòng bắt đầu bằng "!": agent có thể chạy những dòng này như lệnh shell',
   'jobs.run.onMachine': 'Agent của việc này sẽ chạy trên {machine}',
   'jobs.run.signIn':
-    'Muốn duyệt việc trên {machine}, hãy đăng nhập ở Termote mở trang này',
+    'Muốn duyệt việc trên {machine}, hãy đăng nhập vào Termote đã mở trang này',
   'jobs.run.checkSwitch':
     'Chạy lệnh kiểm tra của repository khi agent làm xong',
   'jobs.run.checkCommands':
     'Khi agent đã commit xong, Termote chạy các lệnh này trong worktree của việc, tối đa {minutes} phút:',
   'jobs.run.checkWarning':
-    'Các lệnh chạy bằng quyền tài khoản của bạn, trên mã do agent viết, không có ai theo dõi, và nằm ngoài sandbox cùng chế độ quyền của agent',
+    'Các lệnh chạy với quyền của tài khoản bạn, trên mã do agent viết, không có ai theo dõi, và nằm ngoài sandbox cùng chế độ quyền của agent',
   'jobs.run.approve': 'Duyệt',
   'jobs.run.retry': 'Thử lại',
   'jobs.run.failed': 'Không kết nối được server',
@@ -529,11 +530,11 @@ export default {
   'jobs.event.run': 'Tự chạy',
   'jobs.event.check': 'Kiểm tra',
   'jobs.save.missing':
-    'Không có phản hồi và chưa thấy thay đổi. Hãy thử lại: không có gì bị lưu hai lần',
+    'Không có phản hồi và thay đổi chưa được lưu. Bạn cứ thử lại, sẽ không bị lưu hai lần',
   'jobs.save.unknown':
-    'Không có phản hồi: chưa rõ đã lưu hay chưa. Hãy thử lại: không có gì bị lưu hai lần',
+    'Không có phản hồi: chưa rõ đã lưu hay chưa. Bạn cứ thử lại, sẽ không bị lưu hai lần',
   'jobs.save.savedBefore':
-    'Lần lưu trước đã thành công. Lưu lần này sẽ sửa bản đó theo nội dung ở đây',
+    'Lần lưu trước đã thành công. Lưu lần này sẽ thay bản đó bằng nội dung ở đây',
   'jobs.schedules.title': 'Lịch',
   'jobs.schedules.withTriggers': 'Lịch và trigger pull request',
   'jobs.schedules.new': 'Lịch mới',
@@ -543,7 +544,7 @@ export default {
   'jobs.schedules.readOnly':
     'Một bản Termote mới hơn đã lưu các lịch này: hãy cập nhật Termote để sửa',
   'jobs.schedules.userOnly':
-    'Chỉ trình duyệt đã đăng nhập vào Termote mở trang này mới lưu được lịch hay chạy bù một lượt lỡ',
+    'Chỉ trình duyệt đang đăng nhập vào Termote đã mở trang này mới lưu được lịch hay chạy bù lượt bị lỡ',
   'jobs.schedules.when': '{repo} · {cron} · {timezone}',
   'jobs.schedules.next': 'Lượt kế tiếp: {time}',
   'jobs.schedules.off': 'Đang tắt: không thêm lượt nào',
@@ -589,7 +590,7 @@ export default {
   'jobs.schedules.form.proposalHint':
     'Một agent đề xuất lịch này. Không có gì chạy cho tới khi bạn lưu.',
   'jobs.schedules.form.onMachine':
-    '{machine} giữ lịch này và chạy agent của lịch',
+    'Lịch này được lưu trên {machine}, và agent của lịch cũng chạy ở đó',
   'jobs.schedules.form.titleLabel': 'Tiêu đề',
   'jobs.schedules.form.workspaceLabel': 'Workspace',
   'jobs.schedules.form.workspacePick': 'Chọn một workspace đang mở',
@@ -631,7 +632,7 @@ export default {
   'jobs.prTriggers.readOnly':
     'Một bản Termote mới hơn đã lưu các trigger: ở đây chỉ đọc được, không sửa được',
   'jobs.prTriggers.userOnly':
-    'Chỉ trình duyệt đã đăng nhập vào Termote mở trang này mới lưu hoặc bật được trigger',
+    'Chỉ trình duyệt đang đăng nhập vào Termote đã mở trang này mới lưu hoặc bật được trigger',
   'jobs.prTriggers.failed': 'Không kết nối được server',
   'jobs.prTriggers.authors': 'Tác giả: {logins}',
   'jobs.prTriggers.reviewers': 'Người review: {logins}',
@@ -683,13 +684,13 @@ export default {
   'jobs.prTriggers.matches.note':
     'Danh sách này để bạn kiểm tra điều kiện: trigger chỉ nhận pull request mở sau khi bạn lưu, và chưa có việc nào được thêm.',
   'jobs.prTriggers.matches.noteSaved':
-    'Danh sách này để bạn kiểm tra điều kiện, và chưa có việc nào được thêm. Khi bạn lưu, một số pull request ở đây có thể có việc ngay: trigger đã lưu nhận cả những pull request mở từ lúc nó được tạo, được bật lại, hay đổi nhánh base hoặc repository.',
+    'Danh sách này để bạn kiểm tra điều kiện, và chưa có việc nào được thêm. Khi bạn lưu, Termote có thể thêm việc ngay cho một số pull request ở đây: trigger đã lưu nhận cả những pull request mở từ lúc nó được tạo, được bật lại, hay đổi nhánh gốc hoặc repository.',
   'jobs.prTriggers.form.proposalGone':
     'Trigger nháp này đã bị bỏ qua hoặc hết hạn. Bấm lưu lần nữa để tạo trigger từ nội dung đang có ở đây.',
   'jobs.prTriggers.form.tooOld':
-    'Bản Termote này cũ hơn nên không kiểm tra được các tài khoản đã hiện. Hãy cập nhật nó rồi tải lại trang.',
+    'Bản Termote này cũ nên không kiểm tra được các tài khoản đã hiện. Hãy cập nhật Termote rồi tải lại trang.',
   'jobs.prTriggers.form.reviewersTooOld':
-    'Bản Termote này cũ hơn nên không hiểu điều kiện người review: nó sẽ thêm việc cho cả những pull request không yêu cầu ai trong danh sách của bạn. Chưa có gì được lưu. Hãy cập nhật nó rồi tải lại trang.',
+    'Bản Termote này cũ nên chưa biết điều kiện người review: nó sẽ thêm việc cho cả những pull request không nhờ ai trong danh sách của bạn review. Chưa có gì được lưu. Hãy cập nhật Termote rồi tải lại trang.',
   'jobs.prTriggers.form.proposalTitle': 'Trigger nháp',
   'jobs.prTriggers.form.proposalHint':
     'Một agent đề xuất trigger này cho {repo}. Không có gì chạy cho tới khi bạn lưu.',
@@ -707,7 +708,7 @@ export default {
   'jobs.prTriggers.form.newTitle': 'Trigger pull request mới',
   'jobs.prTriggers.form.editTitle': 'Sửa {title}',
   'jobs.prTriggers.form.onMachine':
-    '{machine} giữ trigger này, đọc GitHub bằng gh của máy đó và chạy agent',
+    'Trigger này được lưu trên {machine}: máy đó đọc GitHub bằng gh của mình và chạy agent',
   'jobs.prTriggers.form.titleLabel': 'Tiêu đề',
   'jobs.prTriggers.form.workspaceLabel': 'Workspace',
   'jobs.prTriggers.form.workspacePick': 'Chọn một workspace đang mở',
@@ -719,7 +720,7 @@ export default {
     'Các login GitHub, cách nhau bằng dấu phẩy hoặc khoảng trắng. Termote lưu mỗi login theo id tài khoản, nên login mà người khác lấy sau này sẽ không khớp.',
   'jobs.prTriggers.form.reviewersLabel': 'Người review (không bắt buộc)',
   'jobs.prTriggers.form.reviewersHint':
-    'Các login GitHub. Khi bạn điền, pull request chỉ có việc đầu tiên trong lúc nó đang yêu cầu ít nhất một người trong số này review. Chỉ tính người được yêu cầu trực tiếp, không tính team. Các lượt sau không xét lại điều kiện này, vì GitHub bỏ một người khỏi yêu cầu sau khi họ gửi review.',
+    'Các login GitHub. Nếu bạn điền, một pull request chỉ được thêm việc đầu tiên khi đang nhờ ít nhất một người trong số này review. Chỉ tính người được nhờ trực tiếp, không tính team. Các lượt sau không xét lại điều kiện này, vì GitHub bỏ một người khỏi yêu cầu sau khi họ gửi review.',
   'jobs.prTriggers.form.reviewersInvalid': 'Chỉ nhập tối đa 50 người review',
   'jobs.prTriggers.form.baseLabel': 'Nhánh gốc',
   'jobs.prTriggers.form.baseHint':
@@ -762,7 +763,7 @@ export default {
   'jobs.prTriggers.form.approves':
     'Lưu là duyệt: với mỗi pull request mới của các tác giả này vào nhánh này, Termote thêm một việc và khởi động agent với prompt và chế độ này, khi Tự động đang bật.',
   'jobs.prTriggers.form.approvesReviewers':
-    'Lưu là duyệt: với mỗi pull request mới của các tác giả này vào nhánh này và có yêu cầu một trong những người review này, Termote thêm một việc và khởi động agent với prompt và chế độ này, khi Tự động đang bật.',
+    'Lưu là duyệt: với mỗi pull request mới của các tác giả này vào nhánh này mà có nhờ một trong những người này review, Termote thêm một việc và khởi động agent với prompt và chế độ này, khi Tự động đang bật.',
   'jobs.prTriggers.form.invalid': 'Không hợp lệ: {reason}',
   'jobs.prTriggers.form.noRepo':
     'Trigger đọc pull request của một repository git: hãy chọn một workspace đang mở',
@@ -790,7 +791,7 @@ export default {
     'Mỗi việc đều được kiểm tra, việc sau bắt đầu từ commit đã đạt của việc trước. Không ai đọc kết quả ở giữa chuỗi. Khi tắt, một việc chỉ bắt đầu sau khi bạn đánh dấu các việc trước là xong',
   'jobs.chain.noCheck':
     'Repository chưa có lệnh kiểm tra nên chưa thể chạy tiếp theo kết quả kiểm tra',
-  'jobs.chain.noCheckOpen': 'Khai lệnh kiểm tra',
+  'jobs.chain.noCheckOpen': 'Thêm lệnh kiểm tra',
   'jobs.chain.noWorktree':
     'Việc này không có worktree nên không chạy tiếp theo kết quả kiểm tra được: nó chờ đến khi các việc trước xong',
   'jobs.chain.afterCheck': 'Bắt đầu khi các việc này qua kiểm tra: {names}',
@@ -800,17 +801,18 @@ export default {
   'jobs.chain.approve_other': 'Duyệt {count} việc',
   'jobs.chain.risky_other': '{count} việc nới quyền hoặc có lệnh kiểm tra',
   'jobs.chain.blocked':
-    'Cả chuỗi được duyệt cùng một lúc, mà các việc sau chưa duyệt được:',
+    'Cả chuỗi phải được duyệt cùng lúc, nhưng những việc dưới đây chưa duyệt được:',
   'jobs.chain.blockedJob': '{title}: {reason}',
   'jobs.chain.derived':
     'Việc này do một lịch hoặc trigger tạo ra nên được duyệt cùng lịch hoặc trigger đó, không duyệt ở đây',
   'jobs.chain.changed':
     'Chuỗi đã đổi trong lúc bạn đọc. Hãy đọc lại các việc ở trên rồi mới duyệt',
   'jobs.chain.changedRead': 'Tôi đã đọc lại',
-  'jobs.chain.keptFrom': 'Bắt đầu từ cả kết quả của các việc đã bị xóa: {shas}',
+  'jobs.chain.keptFrom':
+    'Bắt đầu từ kết quả của cả những việc nay đã bị xóa: {shas}',
   'jobs.chain.tooMany': 'Mỗi lần duyệt được nhiều nhất {most} việc',
   'jobs.chain.allApproved': 'Mọi việc ở đây đã được duyệt hoặc đã bắt đầu',
-  'jobs.chain.none': 'Chuỗi này không còn việc nào chưa xong',
+  'jobs.chain.none': 'Chuỗi này không còn việc nào cần làm',
   'jobs.chain.onMachine': 'Agent của các việc này sẽ chạy trên {machine}',
   'jobs.chain.startedFrom': 'Bắt đầu từ {sha}, kết quả của {title}',
   'jobs.chain.let': 'Cho việc sau chạy tiếp',
@@ -820,17 +822,17 @@ export default {
     'Có {count} việc đang đợi bạn: Termote không xác định được kết quả kiểm tra của việc này còn đúng không',
   'jobs.chain.letTitle': 'Cho việc sau chạy tiếp?',
   'jobs.chain.letText':
-    'Việc này được đánh dấu là xong dù chưa đạt kiểm tra. Các việc dưới đây sẽ chạy tiếp từ nhánh của nó như hiện giờ, khi đã được duyệt và không còn chờ gì khác:',
+    'Việc này sẽ được đánh dấu là xong dù chưa đạt kiểm tra. Các việc dưới đây chạy tiếp từ nhánh của nó như hiện giờ. Mỗi việc bắt đầu khi đã được duyệt và không còn chờ gì khác:',
   'jobs.chain.letTextPassed':
-    'Việc này được đánh dấu là xong dù lần kiểm tra đã đạt không còn đúng với kết quả hiện giờ. Các việc dưới đây sẽ chạy tiếp từ nhánh của nó như hiện giờ, hoặc từ commit đã đạt nếu worktree không còn, khi đã được duyệt và không còn chờ gì khác:',
+    'Việc này sẽ được đánh dấu là xong dù lần kiểm tra đã đạt không còn đúng với kết quả hiện giờ. Các việc dưới đây chạy tiếp từ nhánh của nó như hiện giờ, hoặc từ commit đã đạt nếu worktree không còn. Mỗi việc bắt đầu khi đã được duyệt và không còn chờ gì khác:',
   'jobs.chain.letTextUnread':
-    'Việc này được đánh dấu là xong dù Termote không xác định được kết quả kiểm tra của nó còn đúng không. Các việc dưới đây sẽ chạy tiếp từ nhánh của nó như hiện giờ, hoặc từ commit đã đạt nếu worktree không còn, khi đã được duyệt và không còn chờ gì khác:',
+    'Việc này sẽ được đánh dấu là xong dù Termote không xác định được kết quả kiểm tra còn đúng không. Các việc dưới đây chạy tiếp từ nhánh của nó như hiện giờ, hoặc từ commit đã đạt nếu worktree không còn. Mỗi việc bắt đầu khi đã được duyệt và không còn chờ gì khác:',
   'jobs.chain.letTextNoTree':
-    'Việc này được đánh dấu là xong. Nó không có worktree nên Termote không biết kết quả nằm ở commit nào: mỗi việc dưới đây bắt đầu từ nền riêng của nó và có thể thiếu phần chưa merge của việc này. Từng việc khởi động khi đã được duyệt và không còn chờ gì khác:',
+    'Việc này sẽ được đánh dấu là xong. Nó không có worktree nên Termote không biết kết quả nằm ở commit nào: mỗi việc dưới đây bắt đầu từ nhánh gốc của chính mình và có thể thiếu phần chưa merge của việc này. Mỗi việc bắt đầu khi đã được duyệt và không còn chờ gì khác:',
   'jobs.wait.done': 'Đang chờ {title} xong',
   'jobs.wait.failed':
     '{title} thất bại hoặc đã bị bỏ: bạn cần quyết định làm gì tiếp',
-  'jobs.wait.check': 'Đang chờ kiểm tra {title}',
+  'jobs.wait.check': 'Đang chờ kết quả kiểm tra của {title}',
   'jobs.wait.check_failed':
     '{title} chưa đạt kiểm tra: xem kết quả rồi cho việc sau chạy tiếp',
   'jobs.wait.user':
@@ -848,7 +850,7 @@ export default {
   'jobs.card.checkFailed': 'Chưa đạt kiểm tra',
   'jobs.card.checkStopped': 'Kiểm tra đã dừng',
   'jobs.run.baseMissing':
-    'Termote đã dừng: repository không còn commit mà việc này phải bắt đầu từ đó',
+    'Termote đã dừng: commit mà việc này cần làm tiếp không còn trong repository',
   'jobs.run.branchExists':
     'Termote đã dừng: đã có nhánh trùng tên. Xóa hoặc đổi tên nhánh đó, hoặc đặt nhánh khác cho việc này, rồi bấm Thử lại',
   'jobs.run.baseOther':

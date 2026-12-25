@@ -484,19 +484,20 @@ nối qua SSH thì không tính), ứng dụng không để máy tự ngủ. Mà
 thiết bị này cũng được tính. Khi không còn agent nào làm việc và cũng không còn việc sắp chạy tiếp, khi không kết nối
 được server, hoặc khi thoát ứng dụng, máy lại được ngủ ngay.
 
-Ứng dụng cũng giữ máy không ngủ khi chưa agent nào làm việc nhưng sắp có việc tự chạy tiếp:
+Ứng dụng cũng giữ máy không ngủ khi không có agent nào làm việc nhưng vẫn còn việc sắp tự chạy tiếp:
 
-- [job](/vi/usage/orchestrator/) kế tiếp đã duyệt khi Automation đang bật, hoặc lượt kiểm tra của một job;
-- agent Claude Code tự hẹn giờ để làm tiếp;
+- [việc](/vi/usage/orchestrator/) kế tiếp đã duyệt trong Kế hoạch khi **Tự động** đang bật, hoặc lượt kiểm tra của một
+  việc;
+- agent Claude Code đã tự hẹn giờ làm tiếp;
 - lệnh mà agent Claude Code để chạy nền.
 
-Thời gian giữ thêm tối đa khoảng một giờ tính từ lần cuối có agent làm việc, nên một server phát triển bị bỏ quên không
-làm máy thức cả đêm. Agent đang chờ bạn trả lời thì không tính. Nếu hạn mức của gói cần lâu hơn thế mới đặt lại, máy có
-thể ngủ; các job đã duyệt sẽ chạy khi máy thức lại. Server Termote cần mới bằng ứng dụng.
+Thời gian giữ thêm tối đa khoảng một giờ tính từ lần cuối có agent làm việc, nên một dev server bị bỏ quên không làm
+máy thức cả đêm. Agent đang chờ bạn trả lời thì không tính. Nếu giới hạn gói đặt lại muộn hơn thời gian đó, máy có
+thể ngủ; các việc đã duyệt sẽ chạy khi máy thức lại. Tính năng này cần server Termote không cũ hơn ứng dụng.
 
 Bật hay tắt trong **Cài đặt > Ứng dụng desktop** hoặc trong menu **Termote**. Khi đang giữ, menu có một dòng như
-"Đang giữ máy không ngủ: 2 agent đang làm việc" hoặc "còn việc sắp chạy tiếp", dòng chữ hiện khi rê chuột lên biểu tượng khay cũng vậy; khi không giữ, Cài đặt cho biết lý
-do (đang dùng pin, không có agent nào làm việc, desktop này không hỗ trợ).
+"Đang giữ máy không ngủ: 2 agent đang làm việc" hoặc "còn việc sắp chạy tiếp"; rê chuột lên biểu tượng khay cũng
+thấy dòng này. Khi không giữ, Cài đặt cho biết lý do (đang dùng pin, không có agent nào làm việc, desktop này không hỗ trợ).
 
 Muốn kiểm tra bằng công cụ của hệ thống: `pmset -g assertions` trên macOS, `powercfg /requests` trong terminal quyền
 quản trị trên Windows, `systemd-inhibit --list` trên Linux. Mỗi lệnh đều hiện `Termote: coding agents are working`.
