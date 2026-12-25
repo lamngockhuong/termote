@@ -505,6 +505,8 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/agent_start_flags_*.go`                   | Extra flags per agent, saved; changed by the desktop app only       |
 | `server/cli_start_mode_*.go`                      | The mode of a CLI start that names none; changed in Settings        |
 | `server/agent_history.go`                         | `agent/history`: sessions of a pane's root, index, pages            |
+| `server/agent_history_search.go`                  | `agent/history/search`: a phrase in the sessions' words, excerpts   |
+| `server/agent_history_text.go`                    | The words of the sessions searched, kept in memory                  |
 | `server/agent_history_claude.go`                  | History: Claude Code project dirs, titles, cwd, branch              |
 | `server/agent_history_codex.go`                   | History: Codex rollouts by day, `session_index.jsonl` names         |
 | `server/agent_history_opencode.go`                | History: OpenCode root sessions from its service, fork              |

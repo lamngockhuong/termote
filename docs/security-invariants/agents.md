@@ -568,6 +568,7 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   A machine's list is read through the Machine proxy (`GET`/`HEAD` only: it is changed in that machine's
   own desktop app), its tokens by a browser signed in there only (`canGrant`), else the count per kind.
 - **Agent session history and resume** (`GET /api/mux/panes/{id}/agent/history`,
+  `GET /api/mux/panes/{id}/agent/history/search`,
   `GET /api/mux/panes/{id}/agent/history/{session}/transcript?agent=`, `POST
   /api/mux/panes/{id}/agent/resume` `{agent, session, where, fork}`; `server/agent_history*.go`,
   `server/agent_resume.go`): the client names only a pane, an agent (`claude`|`codex`|`opencode`)
@@ -597,7 +598,21 @@ Part of the [security invariants](README.md): agent status, overview, subagents,
   (another root's, another agent's or an unknown id: 404 `session_not_found`, no reason given),
   and from the file that listing matched to the root (Claude Code: `Transcript`, never another
   project dir's file of the same id; Codex: its rollout), through the journal adapters' own `Locate`
-  checks. One scan of a root's Claude Code and Codex files is shared for 10 s; parsed
+  checks. Search (`GET /api/mux/panes/{id}/agent/history/search?q=&case=&agent=&cursor=`,
+  `server/agent_history_search.go`, `server/agent_history_text.go`): `crossSiteRejection`, then
+  `requireWriteRole` though it is a read (it goes through every session at once: a view-only client gets
+  403 `view_only` before anything is parsed or read, over the machine bridge too), then `historyRoot`; only
+  the sessions the listing finds in that root, each opened as the transcript route opens it. Only the user's
+  and the agent's text is searched and sent (never a tool part, thinking, a note or a summary),
+  without control or invisible characters; OpenCode sessions by title only. The phrase (2
+  characters to `findMaxQuery` bytes) is matched literally through `searchRegexp`, never as a pattern, and is
+  never logged; excerpts are at most 240 characters, 3 a session, `no-store`. One search at a time server-wide in a slot
+  of its own (`searching`, never `transcriptReads`: a search never holds up a Chat), 429 `busy` after 1 s; it stops after 3 s
+  or 20 sessions found, or when the client leaves, within a 4 MB chunk. The words are kept in memory only (at
+  most 64 MB, all dropped after 10 min without a search), under the file's path, identity, size and time: a grown file
+  is read on only when the 4 KB before that place are unchanged, any other change reads it again. `next` is MAC'd with a prefix of
+  its own and names its search (phrase, case, agent), so no other cursor is taken for it; `open` is a transcript
+  cursor (`agentCursor`) of that session and file. One scan of a root's Claude Code and Codex files is shared for 10 s; parsed
   files are kept by path, size and mtime (at most 5000). `live` marks a session some pane runs now
   (its agent lookup, cached). OpenCode's sessions come only from the server user's own service
   (see OpenCode service client in [`agent-chat.md`](agent-chat.md); never `opencode.db`): `GET /api/session?parentID=null&limit=100`,

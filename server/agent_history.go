@@ -208,12 +208,17 @@ type historyAPI struct {
 	opencodeModels *ttlCache[string]
 	// opencodeScans: a root's OpenCode sessions, from opencode
 	opencodeScans *ttlCache[opencodeRootScan]
+	// texts: the words of the sessions searched; searching: the search that
+	// runs, one at a time server-wide, apart from the transcripts' reads
+	texts     *historyTexts
+	searching chan struct{}
 }
 
 func newHistoryAPI() *historyAPI {
 	return &historyAPI{index: newHistoryIndex(), scans: newTTLCache[historyScan](historyTTL), dirs: serverHistoryDirs,
 		children: newTTLCache[[]string](codexChildTTL), opencode: newTTLCache[opencodeHistoryList](historyTTL),
-		opencodeModels: newTTLCache[string](opencodeModelTTL), opencodeScans: newTTLCache[opencodeRootScan](historyTTL)}
+		opencodeModels: newTTLCache[string](opencodeModelTTL), opencodeScans: newTTLCache[opencodeRootScan](historyTTL),
+		texts: newHistoryTexts(), searching: make(chan struct{}, 1)}
 }
 
 // registerHistoryRoutes adds the history routes. They need the files
@@ -221,6 +226,7 @@ func newHistoryAPI() *historyAPI {
 func (a *agentAPI) registerHistoryRoutes(mux *http.ServeMux) {
 	a.history = newHistoryAPI()
 	mux.HandleFunc("/api/mux/panes/{id}/agent/history", a.handleHistory)
+	mux.HandleFunc("/api/mux/panes/{id}/agent/history/search", a.handleHistorySearch)
 	a.registerResumeRoutes(mux)
 	a.registerUsageRoutes(mux)
 	a.registerTouchedRoutes(mux)
