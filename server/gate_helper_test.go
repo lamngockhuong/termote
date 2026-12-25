@@ -176,13 +176,13 @@ func gateDo(what string, args []string) {
 		if err == nil {
 			defer f.Close() // else a garbage collection closes it, and frees the lock
 			appendLine(args[1], "held")
-			select {}
+			time.Sleep(gateTestMost) // select {} may end as a deadlock, which frees the lock too
 		}
 	case "deaf": // <gate dir> <version>: a watcher that never answers
 		w := newGateWatch(gateDir(args[0]), watchStandalone, args[1], testSampler(""))
 		if w.take(time.Now()) == nil {
 			defer w.release() // keeps the lock's file from a garbage collection
-			select {}
+			time.Sleep(gateTestMost)
 		}
 	case "write": // <dir>: writes to the disk without end
 		for i := 0; ; i++ {
