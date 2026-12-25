@@ -94,6 +94,11 @@ func (f *finishFake) IdleShell(_ context.Context, target string) (string, int, b
 	}
 	return "bash", 1, !f.busy[target], nil
 }
+
+// paneGone: only "gone" does not exist.
+func (f *finishFake) paneGone(_ context.Context, target string) (bool, error) {
+	return target == "gone", nil
+}
 func (f *finishFake) NewTaskTab(context.Context, string, string, string) (taskTab, error) {
 	return taskTab{}, errUnsupported
 }
@@ -1038,7 +1043,7 @@ func TestJobFinishTabIdleUnsupported(t *testing.T) {
 	if err := a.finishTabIdle(context.Background(), snapPane{}, false); err != errFinishTabBusy {
 		t.Errorf("no task backend: %v", err)
 	}
-	if err := a.finishAgentAtRest(context.Background(), job{}, finishPlan{}); err != errFinishTabBusy {
+	if err := a.finishAgentAtRest(context.Background(), job{}, finishPlan{}, jobFinishInput{}); err != errFinishTabBusy {
 		t.Errorf("no agent writer: %v", err)
 	}
 }

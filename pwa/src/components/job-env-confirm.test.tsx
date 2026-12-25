@@ -88,8 +88,59 @@ describe('JobEnvConfirmNotice', () => {
     fireEvent.click(button('Review files'))
     await act(async () => fireEvent.click(button('Delete and clean up')))
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Could not clean up the job',
+      'the cleanup may still be going on',
     )
+  })
+
+  it('confirms the request the dialog showed, not one that took its place', async () => {
+    const at = (id: string, files: string[], user?: boolean): Job => ({
+      ...job(files),
+      envConfirm: { id, files, at: 'x', user },
+    })
+    mockConfirm.mockResolvedValue(job([]))
+    const { rerender } = render(
+      <JobEnvConfirmNotice job={at('R1', ['a.local'], true)} canConfirm />,
+    )
+    fireEvent.click(button('Review files'))
+    rerender(
+      <JobEnvConfirmNotice
+        job={{ ...at('R2', ['b.local']), updated: 'u2' }}
+        canConfirm
+      />,
+    )
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent('a.local')
+    expect(dialog).not.toHaveTextContent('b.local')
+    await act(async () => fireEvent.click(button('Delete and clean up')))
+    // The version too: the job may have gone to another agent since
+    expect(mockConfirm).toHaveBeenCalledWith(at('R1', ['a.local'], true))
+  })
+
+  it("names no orchestrator for the user's own cleanup", () => {
+    const mine = (files: string[], tabs: string[]): Job => ({
+      ...job(files),
+      envConfirm: {
+        files,
+        tabs: tabs.map((id) => ({ id, key: id, name: id })),
+        at: 'x',
+        user: true,
+      },
+    })
+    const { rerender } = render(
+      <JobEnvConfirmNotice job={mine(['.env'], [])} canConfirm />,
+    )
+    expect(
+      screen.getByText(/^Your cleanup waits .* deletes 1 \.env file/),
+    ).toBeInTheDocument()
+    fireEvent.click(button('Review files'))
+    expect(
+      screen.getByText(/^They are deleted for good with the worktree\. Save/),
+    ).toBeInTheDocument()
+    rerender(<JobEnvConfirmNotice job={mine([], ['t2'])} canConfirm />)
+    expect(
+      screen.getByText(/^Your cleanup waits .* closes 1 other tab/),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/orchestrator/)).toBeNull()
   })
 
   it('dismisses the ask, saying a refusal', async () => {
@@ -105,6 +156,11 @@ describe('JobEnvConfirmNotice', () => {
     await act(async () => fireEvent.click(button('Dismiss')))
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Only you confirm this, in the app signed in with the password or a paired device',
+    )
+    mockDismiss.mockRejectedValueOnce(new Error('network'))
+    await act(async () => fireEvent.click(button('Dismiss')))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Could not reach the server',
     )
   })
 

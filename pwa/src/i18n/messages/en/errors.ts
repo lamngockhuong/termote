@@ -81,12 +81,14 @@ export default {
   'errors.filtered': 'The file goes through a git filter. Use a terminal',
   'errors.finish_agent_background':
     'The agent still runs work in the background. Wait for it',
+  'errors.finish_agent_left':
+    'The agent left after this was shown. Look at the job again, then try again',
   'errors.finish_agent_changed': "The job's pane runs another agent now",
   'errors.finish_agent_working': 'The agent is working. Wait until it stops',
   'errors.finish_env_changed':
     'The tabs or .env files to confirm changed. Read them again',
   'errors.finish_env_none':
-    'No cleanup waits for this any more. Ask the orchestrator to run it again',
+    'No cleanup waits for this any more. Start it again, or ask the orchestrator to',
   'errors.finish_env_pwa_only':
     'Only you confirm this, in the app signed in with the password or a paired device',
   'errors.finish_failed': 'Could not clean up the job',
@@ -102,6 +104,12 @@ export default {
     'Only the agent that started this job can clean it up here',
   'errors.finish_from_job_agent':
     'The agent of a job Termote started on its own cannot clean up a job a schedule or a trigger made',
+  'errors.finish_new_turn':
+    'The agent answered again after this was shown. Read its last answer, then try again',
+  'errors.finish_other_job':
+    "Another job uses this job's agent, or may own its worktree",
+  'errors.finish_user_pwa_only':
+    'Only you clean up a job this way, in the app signed in with the password or a paired device',
   'errors.finish_open_ask':
     'A question about this job still waits for an answer',
   'errors.finish_self':

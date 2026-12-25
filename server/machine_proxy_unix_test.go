@@ -296,7 +296,7 @@ func TestMachineProxyJobs(t *testing.T) {
 	// CLI's, its grants and a finish's confirm a signed-in browser's, and
 	// Basic auth here is neither.
 	for _, rt := range []struct{ method, path, code string }{{"POST", job + "/event", "socket_only"}, {"POST", job + "/finish", "machine_forbidden"},
-		{"POST", job + "/finish/env", "machine_forbidden"}, {"POST", job + "/grants", "machine_forbidden"}, {"DELETE", job + "/grants/g1", "machine_forbidden"}} {
+		{"POST", job + "/finish/env", "machine_forbidden"}, {"POST", job + "/finish/user", "machine_forbidden"}, {"POST", job + "/grants", "machine_forbidden"}, {"DELETE", job + "/grants/g1", "machine_forbidden"}} {
 		if rec := serve(h, apiRequest(rt.method, rt.path, `{}`)); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), rt.code) {
 			t.Errorf("%s %s through the proxy: %d %s", rt.method, rt.path, rec.Code, rec.Body)
 		}

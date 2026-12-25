@@ -155,7 +155,7 @@ func TestRunStartPlanModeIsNotSpent(t *testing.T) {
 		t.Fatalf("start = %d %v", code, out)
 	}
 	j := rt.settled()
-	if j.Agent == nil || j.Dispatch.Used || j.StartedBy != "" {
+	if j.Agent == nil || j.Dispatch.Used || j.StartedBy != "cli" {
 		t.Fatalf("job %+v dispatch %+v", j, j.Dispatch)
 	}
 	rt.a.jobBackToTodo(rt.id, "gone")

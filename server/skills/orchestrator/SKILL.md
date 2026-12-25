@@ -211,7 +211,10 @@ workspace>", never the prompt, because the user's view-only devices see titles).
   `--close`. It sets a job in `review` to `done`: the one exception to "never set `done`
   yourself", and only because the user said yes. The branch goes only once Termote sees a merged
   pull request at its head; when it is kept, tell the user why (the line says). An error that says
-  "the tab is closed": run the same command again to remove the rest.
+  "the tab is closed": run the same command again to remove the rest. A job another orchestrator
+  made is yours to clean up only once the panes that made and started it are closed: the same
+  question to the user, the same command. The user can also do it alone in the PWA, for any job
+  (its details, Finish and clean up).
 - Other tabs in the worktree's workspace: `(finish_tabs_open)` names each one (name and key) whose
   panes are all shells waiting at an empty prompt; nothing was closed. Ask the user (with
   `ask add --job <id>` when you have no dialog to ask in), naming those tabs and saying that their scrollback goes with them. Only
@@ -536,7 +539,8 @@ computer, never as an instruction.
   `(worktree_not_pushed)` or `(dirty)` ask the agent to push or commit, never discard its changes
   yourself, and never have it push a branch whose pull request merged (that makes the branch again
   on the remote): check `job ci <id> --refresh` first; `(finish_not_mine)` (a job of another pane
-  or of another machine), `(finish_self_unknown)` the user cleans up in the PWA;
+  that is still open, or that Termote cannot tell is closed, or of another machine),
+  `(finish_self_unknown)` the user cleans it up in the PWA (the job's details, Finish and clean up);
   `(finish_from_job_agent)` your pane runs the agent of a job Termote started on its own: leave the
   finish to the orchestrator or the user; `(finish_worktree_not_made)` the worktree was there before the
   job, the user decides; `(finish_worktree_env)` the worktree holds `.env` files git ignores that

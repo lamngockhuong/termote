@@ -622,6 +622,7 @@ and file families: [`codebase-summary.md`](codebase-summary.md).
 | `server/cli_agents_question.go`                   | A turn that ends with a question: `read` and `wait` say so          |
 | `server/cli_agents_ask.go`                        | `agents ask add/list/close`: the questions for the user             |
 | `server/cli_agents_finish.go`                     | `agents job finish`: checks it can make, the one request            |
+| `server/job_finish_user.go`                       | The user's own finish of a job in the PWA, and what a job left      |
 | `server/cli_skills.go`                            | `skills install/uninstall/status`: the embedded skill               |
 | `server/cli_debug.go`                             | `debug profile`: the server's Go profile over the local socket      |
 | `server/cli_gate.go`                              | `termote gate -- <cmd>` and `termote gate config`                   |

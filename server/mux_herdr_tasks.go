@@ -62,6 +62,20 @@ func (m *herdrMux) IdleShell(ctx context.Context, target string) (string, int, b
 	return name, info.ShellPID, true, nil
 }
 
+// paneGone: Herdr answered that it has no such pane, not that something
+// else of it was not found.
+func (m *herdrMux) paneGone(ctx context.Context, target string) (bool, error) {
+	if !herdrPaneIDRe.MatchString(target) {
+		return false, inputError("invalid pane id")
+	}
+	_, err := m.paneProcess(ctx, target)
+	var he *herdrError
+	if errors.As(err, &he) && he.Code == "pane_not_found" {
+		return true, nil
+	}
+	return false, err
+}
+
 func (m *herdrMux) Interrupt(ctx context.Context, target string) error {
 	if !herdrPaneIDRe.MatchString(target) {
 		return inputError("invalid pane id")

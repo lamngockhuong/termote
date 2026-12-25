@@ -224,7 +224,8 @@ agents <cmd>         The agents in the panes, for an orchestrator agent (native 
                      automation off (stops those starts on this computer; only the PWA turns them on, not under --machine,
                      server/cli_agents_automation.go),
                      job ci <id> [--refresh] [--send] (its pull requests via the user's gh, server/job_ci.go),
-                     job finish <id> [--close] [--remove-worktree] (after the user's yes, server/job_finish.go)
+                     job finish <id> [--close] [--remove-worktree] (after the user's yes, server/job_finish.go; its own job,
+                     or one whose own panes are closed; the user's own in the PWA: server/job_finish_user.go)
                      job export <id>... [--out <file>], job import <file|-> [--workspace] [--dry-run] (jobs to do
                      moved to another machine in a file, server/cli_agents_jobs_transfer.go; not under --machine)
                      schedule list [--json], schedule propose <json|-> (a job made on a cron expression, saved and

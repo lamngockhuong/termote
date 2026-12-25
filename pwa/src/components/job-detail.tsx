@@ -43,6 +43,7 @@ import {
 import { JobChainSection } from './job-chain'
 import { JobCheckSection } from './job-check-section'
 import { JobCISection } from './job-ci-section'
+import { JobCleanupSection } from './job-cleanup-section'
 import { JobEnvConfirmNotice } from './job-env-confirm'
 import { JobRunSection } from './job-run-section'
 import { Button, FOCUS_RING, IconButton } from './ui/button'
@@ -328,6 +329,9 @@ export function JobDetail({
             </Button>
           )}
         </div>
+      )}
+      {canEndGrants && (
+        <JobCleanupSection key={`cleanup-${job.id}`} job={job} now={now} />
       )}
       {job.run && (
         <JobRunSection

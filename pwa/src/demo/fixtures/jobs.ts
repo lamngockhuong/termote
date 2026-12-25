@@ -120,6 +120,8 @@ export function demoJobs(now: number): DemoJob[] {
         dir: `${ACME_ROOT}-docs`,
         groupId: 'w1',
       },
+      // The orchestrator that gave it is gone: the user cleans it up
+      cleanup: { worktree: true },
       events: [
         { at: at(180), kind: 'created' },
         { at: at(90), kind: 'state', text: 'review' },

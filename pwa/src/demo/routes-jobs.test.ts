@@ -256,6 +256,15 @@ describe('demo plan routes: a cleanup waiting on .env files', () => {
     )
     return { status: res.status, body: await res.json() }
   }
+  // One given to the job's agent, still running
+  const grant = () => ({
+    id: 'g1',
+    agent: { key: 'k', paneId: 'p', kind: 'claude' },
+    kind: 'bash' as const,
+    prefix: 'npm test',
+    created: '2026-11-24T08:00:00Z',
+    expires: '2026-11-24T09:00:00Z',
+  })
   const waiting = () => {
     const j = state.jobs.find((x) => x.id === DARK)!
     j.envConfirm = { files: ['.env.local', 'app/.env'], at: 'x' }
@@ -271,6 +280,7 @@ describe('demo plan routes: a cleanup waiting on .env files', () => {
     let res = await call('POST', path, { updated: 'x', files: ['.env'] })
     expect(res.body.code).toBe('finish_env_none')
     const j = waiting()
+    j.grants = [grant()]
     res = await call('POST', path, {
       updated: j.updated,
       files: ['.env.local'],
@@ -290,6 +300,7 @@ describe('demo plan routes: a cleanup waiting on .env files', () => {
     expect(res.status).toBe(200)
     expect(res.body.worktreeRemoved).toBe(true)
     expect(res.body.job.state).toBe('done')
+    expect(j.grants[0].revoked).toBeTruthy()
     expect(res.body.job.envConfirm).toBeUndefined()
     expect(res.body.job.worktree).toBeUndefined()
     res = await call('POST', '/jobs/0000000000000000/finish/env', {})
@@ -316,6 +327,37 @@ describe('demo plan routes: a cleanup waiting on .env files', () => {
       tabs: ['k2'],
     })
     expect(res.body.job.events.at(-1).text).toMatch(/^1 other tab closed; /)
+  })
+
+  it("runs the user's own cleanup of what a job left", async () => {
+    const j = state.jobs.find((x) => x.cleanup)!
+    j.grants = [grant()]
+    const path = `/jobs/${j.id}/finish/user`
+    let res = await call('POST', path, { updated: j.updated })
+    expect(res.status).toBe(400)
+    res = await call('POST', path, { updated: 'old', removeWorktree: true })
+    expect(res.body.code).toBe('job_conflict')
+    res = await call('POST', path, {
+      updated: j.updated,
+      close: true,
+      removeWorktree: true,
+    })
+    expect(res.body).toMatchObject({ closed: true, worktreeRemoved: true })
+    expect(res.body.job.state).toBe('done')
+    expect(j.grants[0].revoked).toBeTruthy()
+    expect(res.body.job.cleanup).toBeUndefined()
+    expect(res.body.job.worktree).toBeUndefined()
+    // Done already, it stays so; one at work is refused
+    res = await call('POST', path, { updated: j.updated, close: true })
+    expect(res.body.job.events.at(-1).text).toBe('tab closed')
+    const active = state.jobs.find((x) => x.state === 'active')!
+    res = await call('POST', `/jobs/${active.id}/finish/user`, {
+      updated: active.updated,
+      close: true,
+    })
+    expect(res.body.code).toBe('finish_job_active')
+    res = await call('POST', '/jobs/0000000000000000/finish/user', {})
+    expect(res.status).toBe(404)
   })
 
   it('drops the ask', async () => {

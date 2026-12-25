@@ -65,7 +65,7 @@ func machineRest(p string) string {
 // restore_screen and its layout source: the machine takes a change of any
 // from a browser signed in here only (canGrant, planMayChange).
 var machineRouteRe = regexp.MustCompile(`^(?:snapshot|overview|activity|system|gate|stream-token|stream|health|uploads|files/places|usage|` +
-	`jobs/runs/approve|jobs(?:/[^/]+(?:/(?:ci|event|finish(?:/env)?|grants(?:/[^/]+)?|run/(?:approve|retry)))?)?|dispatch|` +
+	`jobs/runs/approve|jobs(?:/[^/]+(?:/(?:ci|event|finish(?:/(?:env|user))?|grants(?:/[^/]+)?|run/(?:approve|retry)))?)?|dispatch|` +
 	`schedules(?:/[^/]+(?:/missed)?)?|schedule-preview|schedule-proposals(?:/[^/]+)?|pr-triggers(?:/[^/]+(?:/reviewers)?)?|pr-trigger-(?:proposals(?:/[^/]+)?|authors|matches)|asks(?:/[^/]+/(?:answer|dismiss|files/(?:content|raw)))?|` +
 	`mux-update|agent-start-flags|cli-start-mode|` +
 	`plan-limits(?:/(?:refresh|consent|statusline))?|claude-hook/(?:state|settings)|hc/(?:restore-screen|layout-source)|worktree-setup(?:/(?:suggest|rerun|runs/[^/]+(?:/log)?|proposal(?:/apply)?))?|` +
@@ -111,11 +111,15 @@ const maxForwardedStreams = 32
 // or session is still signed in (a revoke in another process, an expiry).
 var forwardedStreamRecheck = 15 * time.Second
 
-// machineFinishRe is a job's finish, or its confirm, among the routes;
-// machineFinishJobRe the finish only, with the job's id.
+// machineFinishRe is a job's finish, its confirm, or the user's own, among
+// the routes; machineFinishJobRe a finish an open question holds back, with
+// the job's id; machineFinishEnvRe a confirm, whose machine alone knows
+// whether the user started that finish (held back too) or an orchestrator
+// did (the confirm answers the question), so it is told of one.
 var (
-	machineFinishRe    = regexp.MustCompile(`^jobs/[^/]+/finish(?:/env)?$`)
-	machineFinishJobRe = regexp.MustCompile(`^jobs/([^/]+)/finish$`)
+	machineFinishRe    = regexp.MustCompile(`^jobs/[^/]+/finish(?:/(?:env|user))?$`)
+	machineFinishJobRe = regexp.MustCompile(`^jobs/([^/]+)/finish(?:/user)?$`)
+	machineFinishEnvRe = regexp.MustCompile(`^jobs/([^/]+)/finish/env$`)
 )
 
 // machineRunRe is a job's run approval or retry among the routes;
@@ -278,14 +282,21 @@ func registerMachineProxy(mux *http.ServeMux, agent *agentAPI, fwd *streamHub, a
 		// A question to the user about a job of the machine's waits here,
 		// in this server's asks: its finish waits for the answer, as a
 		// finish of a job of this server's does.
-		if m := machineFinishJobRe.FindStringSubmatch(rest); m != nil && r.Method == http.MethodPost && agent.jobs != nil {
-			if asks, _ := agent.jobs.asksList(); slices.ContainsFunc(asks, func(q ask) bool {
-				return q.State == askOpen && q.Machine == id && q.Job == m[1]
-			}) {
-				writeCoded(w, errFinishOpenAsk)
-				return
+		openAsk := func(re *regexp.Regexp) bool {
+			m := re.FindStringSubmatch(rest)
+			if m == nil || r.Method != http.MethodPost || agent.jobs == nil {
+				return false
 			}
+			asks, _ := agent.jobs.asksList()
+			return slices.ContainsFunc(asks, func(q ask) bool {
+				return q.State == askOpen && q.Machine == id && q.Job == m[1]
+			})
 		}
+		if openAsk(machineFinishJobRe) {
+			writeCoded(w, errFinishOpenAsk)
+			return
+		}
+		confirmHeld := openAsk(machineFinishEnvRe)
 		a, signedIn := authFrom(r.Context())
 		if rest == "stream-token" {
 			max := machineTokenMax
@@ -345,6 +356,9 @@ func registerMachineProxy(mux *http.ServeMux, agent *agentAPI, fwd *streamHub, a
 				pr.Out.Host = localSocketHost
 				stripMachineHeaders(pr.Out.Header, proxyHeader)
 				pr.Out.Header.Set(bridgeRoleHeader, string(requestRole(r.Context())))
+				if confirmHeld {
+					pr.Out.Header.Set(bridgeOpenAskHeader, "1")
+				}
 				if origin := originAuth(a, signedIn, isLocalSocket(r.Context())); origin != "" {
 					pr.Out.Header.Set(bridgeOriginAuthHeader, origin)
 					if by := bridgeOriginBy(agent.instanceID, a, origin); by != "" {

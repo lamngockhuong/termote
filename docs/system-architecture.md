@@ -1809,7 +1809,9 @@ runs before anything closes and again under the pane's lock right before it: the
 its last turn read, nothing else in its tab or the worktree, the worktree made by the job, clean, and
 its work pushed or merged (`server/job_finish_git.go`). The other tabs of the worktree's workspace
 close with it only when every pane in them is a shell waiting at an empty prompt and the user
-confirmed exactly those tabs, with `--close-tabs` or in the PWA (`server/job_finish_tabs.go`). A job
+confirmed exactly those tabs, with `--close-tabs` or in the PWA (`server/job_finish_tabs.go`). The
+command finishes a job of the pane it runs in, or one whose own panes are all closed; the user
+finishes any from the PWA (`POST /api/mux/jobs/{id}/finish/user`, `server/job_finish_user.go`). A job
 in review becomes `done`. The checks
 are the Finishing a job entry of [`security-invariants/agents.md`](security-invariants/agents.md).
 

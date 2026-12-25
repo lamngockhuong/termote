@@ -1,6 +1,10 @@
 package main
 
-import "strings"
+import (
+	"context"
+	"slices"
+	"strings"
+)
 
 // Which pane here made or started a job: what the PWA marks as an
 // orchestrator. The ledger keeps only the owner's activity key, never its
@@ -74,4 +78,80 @@ func (a *agentAPI) remoteOwnedIn(snap Snapshot, index []remoteJob) []remoteOwned
 			Owner: ownerIn(snap, "started", r.Owner)})
 	}
 	return out
+}
+
+// orphanKeys are the keys of the panes that made and started j, for a job
+// no other owner has a claim on; none when no pane owned it, or when one of
+// its owners is somebody Termote cannot tell gone: a CLI or a machine that
+// named no pane, or the orchestrator of another Termote. The PWA, the
+// dispatcher and an approved template are no pane, and claim nothing.
+func orphanKeys(j job) []string {
+	var keys []string
+	for _, k := range []string{j.CreatedBy, j.StartedBy} {
+		switch {
+		case k == "" || k == "pwa" || k == startedByDispatcher ||
+			strings.HasPrefix(k, scheduleSource+":") || strings.HasPrefix(k, prTriggerSource+":"):
+		case !isPaneOwnerKey(k):
+			return nil
+		case !slices.Contains(keys, k):
+			keys = append(keys, k)
+		}
+	}
+	return keys
+}
+
+// keyInSnapshot: a pane of snap is at key, whatever runs there. A shell the
+// orchestrator left, and another program at a tmux %N used again, both
+// count: only an address nothing has is free.
+func keyInSnapshot(snap Snapshot, key string) bool {
+	return slices.ContainsFunc(snapshotPanes(snap), func(p snapPane) bool {
+		return p.pane.ID == key || p.key() == key || paneKey(p.pane) == key
+	})
+}
+
+// orphanedIn: panes owned j and snap shows none of them. The server asks the
+// backend about each as well (ownersGone); the CLI has only this.
+func orphanedIn(snap Snapshot, j job) bool {
+	keys := orphanKeys(j)
+	return len(keys) > 0 && !slices.ContainsFunc(keys, func(k string) bool { return keyInSnapshot(snap, k) })
+}
+
+// paneGoneTeller is a backend that can say a pane does not exist: true only
+// when it answered so. IdleShell's errTaskTargetGone is no such answer: a
+// dead pane tmux or Zellij still shows has it too.
+type paneGoneTeller interface {
+	paneGone(ctx context.Context, id string) (bool, error)
+}
+
+// ownersGone: the panes that made and started j are all closed, and by, a
+// pane here, is there to finish it instead. Missing from a snapshot is not
+// enough (tmux shows only each window's active pane when its pane list
+// fails), so the backend must also say of each one that it does not exist;
+// a snapshot or an answer that fails, and a key of another backend, count
+// as a pane still there.
+func (a *agentAPI) ownersGone(ctx context.Context, j job, by string) bool {
+	keys := orphanKeys(j)
+	if len(keys) == 0 {
+		return false
+	}
+	snap, err := a.finishSnapshot(ctx)
+	if err != nil || !orphanedIn(snap, j) {
+		return false
+	}
+	if _, ok := findPaneByKey(snap, by); !ok {
+		return false
+	}
+	return !slices.ContainsFunc(keys, func(k string) bool { return !a.paneGone(ctx, k) })
+}
+
+// paneGone: the backend answered that it has no pane id.
+func (a *agentAPI) paneGone(ctx context.Context, id string) bool {
+	ctx, cancel := context.WithTimeout(ctx, muxTimeout)
+	defer cancel()
+	t, ok := a.m.(paneGoneTeller)
+	if !ok {
+		return false
+	}
+	gone, err := t.paneGone(ctx, id)
+	return err == nil && gone
 }

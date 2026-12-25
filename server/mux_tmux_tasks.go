@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -80,6 +81,26 @@ func (tmuxMux) IdleShell(ctx context.Context, target string) (string, int, bool,
 		return "", 0, false, fmt.Errorf("pane_pid %q", parts[3])
 	}
 	return procExeBase(pid), pid, parts[2] == "0" && procForeground(pid), nil
+}
+
+// paneGone: tmux listed every pane it has, dead ones too, and target is not
+// among them. An empty list, or a line that is no pane id, says nothing.
+func (tmuxMux) paneGone(ctx context.Context, target string) (bool, error) {
+	if tmuxIsPsmux {
+		return false, errUnsupported
+	}
+	if !tmuxPaneIDRe.MatchString(target) {
+		return false, inputError("invalid pane")
+	}
+	out, err := tmuxCmd(ctx, "list-panes", "-a", "-F", "#{pane_id}").Output()
+	if err != nil {
+		return false, err
+	}
+	ids := strings.Fields(string(out))
+	if len(ids) == 0 || slices.ContainsFunc(ids, func(id string) bool { return !tmuxPaneIDRe.MatchString(id) }) {
+		return false, fmt.Errorf("list-panes printed %q", capBytes(string(out), 128))
+	}
+	return !slices.Contains(ids, target), nil
 }
 
 func (tmuxMux) Interrupt(ctx context.Context, target string) error {

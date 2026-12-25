@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { apiBase } from '../utils/api-base'
-import { visibleAsks } from '../utils/jobs'
+import { jobFinished, visibleAsks } from '../utils/jobs'
 import { olderMachine } from '../utils/machine-version'
 import { type Orchestration, orchestratorsByPane } from '../utils/orchestrators'
 import { unanswered } from '../utils/settled-save'
@@ -17,6 +17,7 @@ import {
   dismissFinishEnv,
   fetchAsks,
   fetchJobs,
+  finishJobByUser,
   type GrantKind,
   type Job,
   type JobCIAction,
@@ -80,6 +81,8 @@ export interface JobsState {
   // The machines' jobs the panes here own (none from an older server or a
   // view-only read). A failed read keeps the last ones.
   remoteOwned: RemoteOwned[]
+  // Ids of the jobs cleaned up that the server then could not save
+  unsavedCleanups: string[]
 }
 
 const INITIAL: JobsState = {
@@ -100,6 +103,7 @@ const INITIAL: JobsState = {
   asksCanReview: false,
   asksOutdated: false,
   remoteOwned: [],
+  unsavedCleanups: [],
 }
 
 let state = INITIAL
@@ -505,6 +509,10 @@ function put(job: Job) {
       at === -1
         ? [...state.jobs, job]
         : state.jobs.map((j, i) => (i === at ? job : j)),
+    // Saved as finished now, whatever its cleanup could not save before
+    unsavedCleanups: jobFinished(job.state)
+      ? state.unsavedCleanups.filter((id) => id !== job.id)
+      : state.unsavedCleanups,
   })
 }
 
@@ -717,6 +725,33 @@ export async function runJob(job: Job, op: 'approve' | 'retry'): Promise<Job> {
   }
 }
 
+// What a cleanup answered: what it closed and removed is gone even when the
+// server could not save the job after it, which is told apart then.
+function cleanedUp({ job, saved }: { job: Job; saved: boolean }): Job {
+  put(job)
+  if (!saved) set({ unsavedCleanups: [...state.unsavedCleanups, job.id] })
+  return job
+}
+
+function subscribeJobs(fn: () => void) {
+  listeners.add(fn)
+  return () => {
+    listeners.delete(fn)
+  }
+}
+
+// Job id was cleaned up, but the server could not save what became of it.
+export function useCleanupUnsaved(id: string): boolean {
+  return useSyncExternalStore(subscribeJobs, () =>
+    state.unsavedCleanups.includes(id),
+  )
+}
+
+// A cleanup of job id waits for the user's yes, as the last read has it.
+export function cleanupWaits(id: string): boolean {
+  return state.jobs.some((j) => j.id === id && !!j.envConfirm)
+}
+
 // Runs the cleanup of job the orchestrator asked for, its ignored .env
 // files deleted and its other idle tabs closed with the worktree. A refusal
 // reads the jobs again: what to confirm may have changed. Throws
@@ -733,9 +768,38 @@ export async function confirmJobEnv(job: Job): Promise<Job> {
       job.envConfirm?.files ?? [],
       (job.envConfirm?.tabs ?? []).map((t) => t.key),
       teardownMs,
+      job.envConfirm?.id,
     )
-    put(r.job)
-    return r.job
+    return cleanedUp(r)
+  } catch (err) {
+    await reloadJobs()
+    throw err
+  }
+}
+
+// Closes the tab and removes the worktree job left (its cleanup), as the
+// user read it: a job in review is done. A refusal reads the jobs again: it
+// may wait for one more yes (envConfirm), or something changed. Throws
+// RequestError.
+export async function cleanUpJob(job: Job): Promise<Job> {
+  try {
+    const removeWorktree = !!job.cleanup?.worktree
+    // The worktree's teardown runs first, for up to its timeout
+    const teardownMs = removeWorktree
+      ? await teardownAllowance(job.worktree?.groupId)
+      : 0
+    const done = await finishJobByUser(
+      job.id,
+      {
+        updated: job.updated,
+        close: !!job.cleanup?.tab,
+        removeWorktree,
+        agent: !!job.live.status && job.live.status !== 'gone',
+        readTs: job.live.lastTs ?? '',
+      },
+      teardownMs,
+    )
+    return cleanedUp(done)
   } catch (err) {
     await reloadJobs()
     throw err

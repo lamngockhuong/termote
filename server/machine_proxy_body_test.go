@@ -209,6 +209,7 @@ func TestMachineProxyHeaderWaitAndMaybeSent(t *testing.T) {
 		{"GET", "snapshot", "machine_offline", 0},
 		{"POST", "jobs/4723c86c728c9838/event", "machine_maybe_sent", 0},
 		{"POST", "jobs/4723c86c728c9838/finish", "machine_maybe_sent", 500 * time.Millisecond},
+		{"POST", "jobs/4723c86c728c9838/finish/user", "machine_maybe_sent", 500 * time.Millisecond},
 	} {
 		start := time.Now()
 		req := onLocalSocket(apiRequest(c.method, base+c.path, `{"kind":"sent"}`))
@@ -306,6 +307,60 @@ func TestMachineProxyFinishOpenAsk(t *testing.T) {
 		req.Header.Del("Origin")
 		if rec := serve(mux, req); rec.Code != c.status || !strings.Contains(rec.Body.String(), c.code) {
 			t.Errorf("finish %s = %d %s", c.job, rec.Code, rec.Body)
+		}
+	}
+}
+
+// headerDialer is a machine that answers every request with the value of
+// one header it was sent.
+type headerDialer struct {
+	fakeDialer
+	name string
+}
+
+func (d *headerDialer) dial(context.Context, machineRecord) (net.Conn, string, error) {
+	mine, theirs := net.Pipe()
+	go func() {
+		defer theirs.Close()
+		req, err := http.ReadRequest(bufio.NewReader(theirs))
+		if err != nil {
+			return
+		}
+		io.Copy(io.Discard, req.Body)
+		body := `{"status":"ok","apiVersion":` + itoa(apiVersion) + `,"header":"` + req.Header.Get(d.name) + `"}`
+		theirs.Write([]byte("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: " + itoa(len(body)) + "\r\n\r\n" + body))
+	}()
+	return mine, "", nil
+}
+
+// A yes to a waiting finish is forwarded with whether a question about the
+// job is open here, for the machine to judge: a client cannot say so.
+func TestMachineProxyConfirmSaysOpenAsk(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "machines.json")
+	id := "0123456789abcdef"
+	saveMachines(path, []machineRecord{testMachine(id, "Box", "box")})
+	mm := newMachineManager(path, &headerDialer{fakeDialer{t: t}, "X-Termote-Open-Ask"})
+	t.Cleanup(mm.stop)
+	jobs, _ := newTestJobStore(t)
+	jobs.addRemoteJob(remoteJob{Machine: id, Job: "4723c86c728c9838", Owner: askKey})
+	q := testAsk("merge it?")
+	q.Job, q.Machine = "4723c86c728c9838", id
+	mustAddAsk(t, jobs, q)
+	mux := http.NewServeMux()
+	hub := newStreamHub(4)
+	t.Cleanup(func() { hub.shutdown(context.Background()) })
+	registerMachineProxy(mux, &agentAPI{machines: mm, jobs: jobs}, hub, hostAllowlist{}, "")
+	base := "/api/machines/" + id + "/mux/jobs/"
+	for _, c := range []struct{ method, path, want string }{
+		{"POST", "4723c86c728c9838/finish/env", `"header":"1"`},
+		{"DELETE", "4723c86c728c9838/finish/env", `"header":""`},
+		{"POST", "5723c86c728c9838/finish/env", `"header":""`},
+	} {
+		req := onLocalSocket(apiRequest(c.method, base+c.path, `{"id":"x"}`))
+		req.Header.Del("Origin")
+		req.Header.Set("X-Termote-Open-Ask", "2")
+		if rec := serve(mux, req); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), c.want) {
+			t.Errorf("%s %s = %d %s, want %s", c.method, c.path, rec.Code, rec.Body, c.want)
 		}
 	}
 }

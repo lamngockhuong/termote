@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -75,6 +76,12 @@ func (jt *jobsTest) snapshot() {
 // there that signed in as origin).
 func (jt *jobsTest) do(as, method, path string, body any) (int, map[string]any) {
 	jt.t.Helper()
+	return jt.doWith(as, method, path, body, nil)
+}
+
+// doWith is do with more headers.
+func (jt *jobsTest) doWith(as, method, path string, body any, header http.Header) (int, map[string]any) {
+	jt.t.Helper()
 	var rd *bytes.Reader
 	if s, ok := body.(string); ok {
 		rd = bytes.NewReader([]byte(s))
@@ -85,6 +92,7 @@ func (jt *jobsTest) do(as, method, path string, body any) (int, map[string]any) 
 		rd = bytes.NewReader(nil)
 	}
 	req := httptest.NewRequest(method, path, rd)
+	maps.Copy(req.Header, header)
 	req.Header.Set("Content-Type", "application/json")
 	switch as {
 	case "socket":
@@ -209,10 +217,13 @@ func TestJobStartedBy(t *testing.T) {
 	if j := patch("socket", map[string]any{"pane": "w1:pa"}); j["startedBy"] != "w1:two" {
 		t.Errorf("job set --pane %v", j)
 	}
-	// A start from a pane Termote cannot tell clears it: the newest start
-	// holds the job, and only its creator may finish it now.
-	if j := patch("socket", map[string]any{"pane": "w1:pa", "startedBy": ""}); j["startedBy"] != nil || j["createdBy"] != "pwa" {
+	// A start from a pane Termote cannot tell takes it from the pane before,
+	// and says so: that pane may still be open.
+	if j := patch("socket", map[string]any{"pane": "w1:pa", "startedBy": ""}); j["startedBy"] != "cli" || j["createdBy"] != "pwa" {
 		t.Errorf("started from an unknown pane %v", j)
+	}
+	if j := patch("bridge-full:socket", map[string]any{"note": "v", "startedBy": ""}); j["startedBy"] != "machine" {
+		t.Errorf("started from an unknown pane elsewhere %v", j)
 	}
 }
 

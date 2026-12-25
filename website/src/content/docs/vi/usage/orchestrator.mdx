@@ -647,7 +647,8 @@ rồi chuyển việc từ cần xem lại sang đã xong; nhờ vậy các vi�
 là không đóng gì:
 
 - việc được giao từ chính pane của orchestrator, hoặc do một lịch hay một trigger pull request tạo
-  (nhưng lệnh không chạy được từ pane của agent đang làm một việc như vậy), và đang chờ xem lại hoặc đã kết thúc. Việc có lượt kiểm tra còn chờ suất trống vẫn là việc đang làm: hãy chuyển nó
+  (nhưng lệnh không chạy được từ pane của agent đang làm một việc như vậy), hoặc các pane đã tạo và
+  giao việc đều đã đóng; và việc đang chờ xem lại hoặc đã kết thúc. Việc có lượt kiểm tra còn chờ suất trống vẫn là việc đang làm: hãy chuyển nó
   sang cần xem lại trước, lượt chờ sẽ kết thúc;
 - agent của việc đang nghỉ (không làm, không chờ hộp thoại, không còn gì chạy nền) và lượt cuối của
   nó đã được đọc; agent đã thoát thì còn lại shell, shell đó cũng được đóng;
@@ -692,6 +693,25 @@ nên từ chối: hãy đóng tab và xóa worktree trong PWA.
 Termote cũng tự xóa việc đã kết thúc: việc không đổi trong 30 ngày bị xóa ở lần sổ việc thay đổi tiếp
 theo (sửa việc ấy thì nó được giữ lại), và khi sổ đã đủ 200 việc, thêm một việc mới sẽ xóa trước việc
 đã kết thúc cũ nhất. `job remove` và `jobs prune` dùng để xóa sớm hơn.
+
+### Tự dọn một việc
+
+Orchestrator bị đóng trước khi kịp dọn sẽ để lại tab và worktree của các việc nó đã giao. Khi đó, hãy mở
+chi tiết của việc trong Kế hoạch trên PWA rồi chọn **Kết thúc và dọn**. Nút này hiện với việc đang chờ xem lại hoặc
+đã kết thúc mà vẫn còn tab của agent hoặc worktree do việc đó tạo, bất kể pane nào đã tạo việc, trong
+ứng dụng đã đăng nhập bằng mật khẩu hoặc trên thiết bị đã ghép có toàn quyền.
+
+Hộp thoại nêu tab sẽ đóng, worktree sẽ xóa (kèm mọi file trong đó mà git bỏ qua) và nhánh của nó, đồng thời
+báo khi orchestrator chưa đọc câu trả lời cuối của agent. Việc đang chờ xem lại sẽ chuyển thành đã xong. Termote
+kiểm tra mọi điều như với lệnh trên, trừ ba điều: ai đã giao việc, yêu cầu đến từ pane nào, và orchestrator đã đọc
+câu trả lời cuối hay chưa (chỉ cảnh báo). Termote còn từ chối thêm ba trường hợp:
+
+- agent trả lời thêm sau khi hộp thoại mở ra: hãy đọc câu trả lời đó rồi thử lại;
+- agent đã thoát sau khi hộp thoại mở ra: hãy xem lại việc này rồi thử lại;
+- một việc khác đang dùng chính agent đó, hoặc có thể là chủ của worktree.
+
+Nếu còn file `.env` hoặc tab khác cản việc dọn, phần chi tiết sẽ liệt kê chúng và hỏi bạn thêm một lần.
+Khi bạn tự chuyển một việc sang đã xong, chỉ trạng thái thay đổi, không có gì bị đóng hay xóa.
 
 ## Dừng
 

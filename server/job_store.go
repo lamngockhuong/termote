@@ -123,9 +123,10 @@ type job struct {
 	// StartedBy: the activity key of the pane whose termote agents start
 	// started the job last (a job the PWA made, taken up with --job, too);
 	// the CLI on this machine writes it only, at each start, with or without
-	// the agent the server sees by then. Empty when the
-	// last start could not tell its pane, and in a file written before it
-	// was kept.
+	// the agent the server sees by then. "cli" (or
+	// "machine", over the bridge) when the last start could not tell its
+	// pane; empty for a job no start took, in a file written before it was
+	// kept, and for such a start of an older Termote.
 	StartedBy string `json:"startedBy,omitempty"`
 	// Priority: high, low, or empty for normal (job_deps.go).
 	Priority string `json:"priority,omitempty"`
@@ -199,8 +200,9 @@ type jobTree struct {
 	Dir     string `json:"dir"`
 	GroupID string `json:"groupId,omitempty"`
 	// Made: the start that recorded it made the worktree (not one opened
-	// again that the user had), so job finish may remove it. Only the
-	// server writes it, from a request over the local socket.
+	// again that the user had), so job finish may remove it; false again
+	// once a finish removed it. Only the server writes it, from a request
+	// over the local socket.
 	Made bool `json:"made,omitempty"`
 	// Setup: the newest setup run in the worktree, its state only (never
 	// output), written by the server only.
@@ -763,12 +765,17 @@ func (j job) ownedBy(key string) bool {
 // no pane owns it. Its run names the template it came from, which no client
 // can set (applyRunInput), and its creator is that template.
 func (j job) serverMade() bool {
+	return j.templateMade() && (j.StartedBy == "" || j.StartedBy == startedByDispatcher)
+}
+
+// templateMade: a schedule or a pull request trigger made j, whoever started
+// it since.
+func (j job) templateMade() bool {
 	if j.Run == nil || j.Run.ApprovedFrom == nil {
 		return false
 	}
 	from := j.Run.ApprovedFrom
-	return (from.Source == scheduleSource || from.Source == prTriggerSource) && j.CreatedBy == from.Source+":"+from.ID &&
-		(j.StartedBy == "" || j.StartedBy == startedByDispatcher)
+	return (from.Source == scheduleSource || from.Source == prTriggerSource) && j.CreatedBy == from.Source+":"+from.ID
 }
 
 // renameGroup follows a Zellij group renamed from from to to, as the
