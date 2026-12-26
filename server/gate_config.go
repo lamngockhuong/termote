@@ -63,9 +63,10 @@ const (
 
 // gateSetting describes one key. parse returns the checked value; tighter
 // picks the more careful of two; project refuses a value a project file may
-// not set (nil: any).
+// not set (nil: any). own is the default of one that follows the machine.
 type gateSetting struct {
 	name, def, help string
+	own             func() any
 	userOnly        bool
 	parse           func(string) (any, error)
 	format          func(any) string
@@ -75,7 +76,8 @@ type gateSetting struct {
 }
 
 var gateSettings = []gateSetting{
-	{name: "slots", def: "2", help: "commands running at once, 1 to 16", userOnly: true,
+	{name: "slots", own: func() any { return gateDefaultSlots() }, userOnly: true,
+		help:  "commands running at once, 1 to 16; from this machine's CPUs and memory unless set",
 		parse: parseGateInt(1, gateMaxSlots), format: formatGateValue,
 		set: func(c *gateConfig, v any) { c.Slots = v.(int) }},
 	gateDuration("maxWait", "10m", "longest wait for a slot and for the machine", 0, 24*time.Hour, false, time.Minute,
@@ -307,6 +309,18 @@ func formatGateValue(v any) string {
 	return fmt.Sprint(v)
 }
 
+// initial is the value of a setting nobody set.
+func (s gateSetting) initial() any {
+	switch {
+	case s.own != nil:
+		return s.own()
+	case s.def == "":
+		return []gateVolumeFloor{}
+	}
+	v, _ := s.parse(s.def)
+	return v
+}
+
 func gateSettingNamed(name string) (gateSetting, bool) {
 	i := slices.IndexFunc(gateSettings, func(s gateSetting) bool { return s.name == name })
 	if i < 0 {
@@ -441,12 +455,7 @@ func (c *cli) resolveGate(dir string, flags map[string]string) (gateResolved, er
 	own := map[string]any{} // each value before the project's
 	ownSource := map[string]string{}
 	for _, s := range gateSettings {
-		v, src := any(nil), "default"
-		if s.def != "" {
-			v, _ = s.parse(s.def)
-		} else {
-			v = []gateVolumeFloor{}
-		}
+		v, src := s.initial(), "default"
 		if _, ok := user[s.name]; ok {
 			if x, err := user.value(s); err != nil {
 				warn(c.gateConfigFile(), s.name, err)
@@ -602,10 +611,7 @@ func (c *cli) readUserGate() (gateFile, error) {
 // gateDefaults are the settings of a user who has set none.
 func gateDefaults() (cfg gateConfig) {
 	for _, s := range gateSettings {
-		if s.def != "" {
-			v, _ := s.parse(s.def)
-			s.set(&cfg, v)
-		}
+		s.set(&cfg, s.initial())
 	}
 	return cfg
 }

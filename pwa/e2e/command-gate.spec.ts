@@ -4,10 +4,12 @@ import { Gates, openHostSheet } from './gate'
 
 // Heavy commands in the Host sheet, against a real server and real commands
 // run through `termote gate`. TERMOTE_E2E_STATE is the server's own
-// (throwaway) XDG_STATE_HOME: the queue is there. Its two slots are the
-// default, and nothing else may use them meanwhile.
+// (throwaway) XDG_STATE_HOME: the queue is there. TERMOTE_E2E_CONFIG is its
+// XDG_CONFIG_HOME, throwaway too: the test writes its gate.json, for two
+// slots. Nothing else may use them meanwhile.
 const stateDir = process.env.TERMOTE_E2E_STATE ?? ''
-test.skip(!path.isAbsolute(stateDir), 'needs TERMOTE_E2E_STATE')
+const configDir = process.env.TERMOTE_E2E_CONFIG ?? ''
+test.skip(!path.isAbsolute(stateDir) || !path.isAbsolute(configDir), 'needs TERMOTE_E2E_STATE and TERMOTE_E2E_CONFIG')
 
 const SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1280, height: 800 } }
 
@@ -16,7 +18,8 @@ for (const [name, viewport] of Object.entries(SIZES)) {
     test.use({ viewport })
     let gates: Gates
     test.beforeEach(() => {
-      gates = new Gates(stateDir)
+      gates = new Gates(stateDir, configDir)
+      gates.setSlots(2)
     })
     test.afterEach(() => gates.stop())
 

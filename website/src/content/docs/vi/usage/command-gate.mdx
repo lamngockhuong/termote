@@ -45,7 +45,7 @@ Nếu agent của bạn hỏi trước khi chạy lệnh, quy tắc cho phép `p
 
 | Lý do                                   | Mặc định                                                    |
 | --------------------------------------- | ----------------------------------------------------------- |
-| Mọi suất đều có lệnh đang chạy          | 2 lệnh cùng lúc                                             |
+| Mọi suất đều có lệnh đang chạy          | 2 đến 6 lệnh cùng lúc, tùy số CPU và RAM                    |
 | CPU                                     | Bận 95%, trừ khi đang có lệnh khác chạy qua gate |
 | Bộ nhớ                                  | Đã dùng 92%                                                 |
 | Ổ đĩa                                   | Bận 90%, hoặc mỗi yêu cầu mất 100 ms                        |
@@ -188,6 +188,9 @@ termote gate config set memoryHold 85
 termote gate config unset memoryHold
 termote gate config set memoryHold 80 --project
 ```
+
+Nếu bạn chưa đặt `slots`, cứ 4 CPU và cứ 6 GB RAM Termote tính một suất, lấy số nhỏ hơn, từ 2 đến 6: máy 12 CPU, 24 GB
+có 3 suất. Lệnh `termote gate config get slots` cho biết số suất đang dùng.
 
 Cài đặt của bạn nằm trong `gate.json` ở thư mục cấu hình của Termote. Thêm `--project` thì cài đặt được ghi vào
 `.termote/gate.json` của repository, áp dụng cho mọi người cùng làm dự án. Dự án chỉ có thể đặt mức thận trọng hơn

@@ -107,7 +107,10 @@ floors (`server/gate_config.go#mergeFloors`).
 
 ### Slots and the queue
 
-Two commands run at once by default. A slot is a locked file in `<state dir>/gate`, shared by every process of
+How many commands run at once is the user's `slots`, else one for every 4 CPUs and every 6 GB of memory, whichever
+is less, rounded down, from 2 to 6; 2 where either is not known (`server/gate_hardware.go#hardware.slots`). A
+container counts what it may use, not the machine. The CPUs are the machine's, not those one process may run on
+(`taskset`, `GOMAXPROCS`), so every gate, the server and a job's check work out the same number. A slot is a locked file in `<state dir>/gate`, shared by every process of
 the user that uses that directory (`server/gate_slots.go#gateTicket.take`). The gate that asked first goes
 first; one stopped with Ctrl-Z is passed over until it goes on. Lowering `slots` stops nothing: no new command
 starts until enough have ended. The number is read again at each try, so every waiting gate follows a change; while
@@ -479,7 +482,8 @@ only: with a number of its own, each command would follow another limit.
   on. Ctrl-Z waits for that moment to pass (`server/gate_signal_unix.go#stopSelf`).
 - On Windows the lock and the Job Object are let go together, in no fixed order: the next command may start
   while the last processes of a killed one end.
-- A container, WSL and Windows each have their own state directory, so their own slots.
+- A container, WSL and Windows each have their own state directory, so their own slots, and each works out its
+  default alone: together they may run more commands than the machine has room for.
 - Where the state directory cannot be written, as in Codex's default sandbox, the gate says once that it does
   not limit the number of commands, and still waits for the machine (`server/gate_run.go#gateRun.unlimited`).
 - A quote (`"`) in an argument to a `.cmd` file reaches Node.js and other programs that read `""` as one quote;

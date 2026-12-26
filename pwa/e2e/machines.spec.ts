@@ -199,7 +199,7 @@ test.describe('machines', () => {
       await row(page).click()
       await expect(sheet.getByRole('listitem').filter({ hasText: 'nightly' }).last()).toContainText('Running for')
       // This server's own queue is another one
-      await expect(sheet.getByText('0 of 2 slots in use')).toBeVisible()
+      await expect(sheet.getByText(/^0 of \d+ slots in use$/)).toBeVisible()
       await row(page).scrollIntoViewIfNeeded()
       await page.screenshot({ path: test.info().outputPath('other-machines.png') })
 

@@ -1,12 +1,13 @@
 import { type ChildProcess, spawn } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expect, type Page } from './fixtures'
 
 // Commands run through `termote gate` beside a throwaway server: they share
 // its queue by its state directory (XDG_STATE_HOME), as every process of one
-// user does.
+// user does. With the server's configuration directory too (XDG_CONFIG_HOME)
+// they follow the same settings; without, they have none.
 
 const bin = process.env.TERMOTE_E2E_BIN || path.resolve(import.meta.dirname, '../../server/termote-dev')
 
@@ -26,7 +27,17 @@ export class Gates {
   private dir = mkdtempSync(path.join(tmpdir(), 'termote-gate-'))
   private children: ChildProcess[] = []
 
-  constructor(private stateDir: string) {}
+  constructor(
+    private stateDir: string,
+    private configDir = '',
+  ) {}
+
+  // The number of slots, which else follows the machine the test runs on.
+  setSlots(slots: number) {
+    const dir = path.join(this.configDir, 'termote')
+    mkdirSync(dir, { recursive: true, mode: 0o700 })
+    writeFileSync(path.join(dir, 'gate.json'), JSON.stringify({ slots }), { mode: 0o600 })
+  }
 
   // Runs a command that ends when finish(label) is called.
   start(label: string) {
@@ -40,7 +51,7 @@ export class Gates {
       {
         cwd: this.dir,
         stdio: 'ignore',
-        env: { ...env, ...CALM, HOME: this.dir, XDG_CONFIG_HOME: this.dir, XDG_STATE_HOME: this.stateDir },
+        env: { ...env, ...CALM, HOME: this.dir, XDG_CONFIG_HOME: this.configDir || this.dir, XDG_STATE_HOME: this.stateDir },
       },
     )
     this.children.push(child)

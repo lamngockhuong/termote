@@ -99,7 +99,7 @@ func TestGateSettingPrecedence(t *testing.T) {
 			}
 		}
 		got, src, _ := run("", "", "", nil)
-		is("nothing set", s.def, "default", got, src)
+		is("nothing set", formatGateValue(s.initial()), "default", got, src)
 		got, src, _ = run(loose, "", "", nil)
 		is("user", loose, "user", got, src)
 		if s.userOnly {

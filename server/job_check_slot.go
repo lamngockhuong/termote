@@ -100,13 +100,6 @@ func (g *checkGate) wait(ctx context.Context, wt string, off <-chan struct{}, lg
 	}
 }
 
-// gateDefaultSlots is the number of slots of a user who set none.
-func gateDefaultSlots() int {
-	s, _ := gateSettingNamed("slots")
-	v, _ := s.parse(s.def)
-	return v.(int)
-}
-
 // take asks once for one of limit slots; late: a record that cannot be read was
 // waited for long enough.
 func (s *checkSlot) take(c *cli, wt string, limit int, late bool) (bool, error) {
