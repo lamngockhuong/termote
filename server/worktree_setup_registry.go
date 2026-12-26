@@ -92,6 +92,9 @@ type setupSlot interface {
 	environ([]string) []string
 	run(ctx context.Context, dir string, env []string, line string, log io.Writer) (int, error)
 	close()
+	// ended comes once the commands have ended, after close: the
+	// run is over for everybody else.
+	ended()
 }
 
 type setupRun struct {
@@ -307,6 +310,9 @@ func (s *worktreeSetupRuns) start(spec setupRunSpec) (setupRunMeta, error) {
 		fmt.Fprintf(lg, "\n[%s]\n", state)
 		lg.Close()
 		s.finish(r, lg, state, exit)
+		if slot != nil {
+			slot.ended()
+		}
 	}()
 	return meta, nil
 }

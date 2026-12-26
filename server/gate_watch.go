@@ -99,17 +99,26 @@ type gateSnapshot struct {
 	V       int         `json:"v"`
 	Version string      `json:"version"`
 	Reading gateReading `json:"reading"`
+	// Running is how many commands ran through the gate, null when the queue
+	// could not be read.
+	Running *int `json:"running,omitempty"`
 }
 
 // shared returns the watcher's last reading when it is recent and of this
 // version of Termote and this machine.
 func (d gateDir) shared(version, scope string, now time.Time) (gateReading, bool) {
+	s, ok := d.snap(version, scope, now)
+	return s.Reading, ok
+}
+
+// snap is shared with what else the watcher left.
+func (d gateDir) snap(version, scope string, now time.Time) (gateSnapshot, bool) {
 	var s gateSnapshot
 	if !readGateJSON(d.snapshot(), &s) || s.V != gateSnapshotVersion || s.Version != version || s.Reading.Scope != scope {
-		return gateReading{}, false
+		return gateSnapshot{}, false
 	}
 	age := now.Sub(s.Reading.At)
-	return s.Reading, age >= 0 && age < gateSnapshotFresh
+	return s, age >= 0 && age < gateSnapshotFresh
 }
 
 // gateOwner says who holds watch.lock. ID is new each time the lock is taken.
@@ -359,7 +368,7 @@ func (w *gateWatch) beat(ctx context.Context, now time.Time) time.Duration {
 	w.latest = &r
 	w.mu.Unlock()
 	if w.lock != nil {
-		w.publish(ctx, r, gates, now)
+		w.publish(ctx, r, gates, err == nil && unread == 0, now)
 	}
 	return w.every
 }
@@ -425,9 +434,20 @@ func (w *gateWatch) idle(ctx context.Context, now time.Time) bool {
 	return now.Sub(w.lastBusy) >= w.idleExit
 }
 
-// publish shares a reading, and what follows from it.
-func (w *gateWatch) publish(ctx context.Context, r gateReading, gates []gateEntry, now time.Time) {
-	w.note("snapshot", w.dir.writeJSON(w.dir.snapshot(), gateSnapshot{V: gateSnapshotVersion, Version: w.version, Reading: r}))
+// publish shares a reading, and what follows from it. all: gates is every
+// command of the queue.
+func (w *gateWatch) publish(ctx context.Context, r gateReading, gates []gateEntry, all bool, now time.Time) {
+	s := gateSnapshot{V: gateSnapshotVersion, Version: w.version, Reading: r}
+	if all {
+		n := 0
+		for _, e := range gates {
+			if e.hasCommand() {
+				n++
+			}
+		}
+		s.Running = &n
+	}
+	w.note("snapshot", w.dir.writeJSON(w.dir.snapshot(), s))
 	cfg, _ := w.settings() // the defaults count where they cannot be read
 	vols := w.volumes(ctx, cfg)
 	machine := judgeGate(r, vols.there, cfg)

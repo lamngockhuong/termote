@@ -165,7 +165,7 @@ processes of the terminal's group only; the two count as one (`server/gate_guard
 ### Watching the machine
 
 A watcher measures the machine every 5 s and leaves the numbers in the gate directory, so that waiting gates
-need not all measure (`server/gate_watch.go#gateWatch.publish`). It leaves no verdict: every gate judges the
+need not all measure (`server/gate_watch.go#gateWatch.publish`). It adds how many commands run, for the [history](#history). It leaves no verdict: every gate judges the
 numbers with its own settings and its own volumes. A reading is used while it is under 15 s old, by the same
 version of Termote and for the same machine (`server/gate_watch.go#gateDir.shared`). A gate trusts it only when no
 number was missing (`server/gate_pressure.go#gateReading.whole`) and it gives no reason to wait; otherwise it
@@ -403,6 +403,35 @@ label Termote makes: the program and a known first word, never an argument, sinc
 A damaged settings file or value is ignored with one line saying which; the command still runs. A wrong flag
 is refused.
 
+### History
+
+Every command that asked for a slot leaves one line in the gate directory once it has ended and its slot is free,
+and so does a job's check (`server/gate_history.go#cli.rememberGate`, `server/job_check_slot.go#checkHistory`).
+Always: there is no setting for it. Nothing reads the lines yet; they are there to judge the number of slots by what
+happened on this machine. They never leave it.
+
+| Field                               | Says                                                                                                                                                                                |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `at`, `admitted`                    | When it ended, and when it got its slot                                                                                                                                             |
+| `name`                              | A tool of Termote's own list with a known first word (`go test`), `job check`, else `a command` (`server/gate_history.go#gateKnownName`)                                            |
+| `outcome`, `blocked`, `over`        | `ran`, `not_started` (for `slot`, `load`, `space`, `start` or, when looking at the machine took too long, `time`) or `interrupted` before it started; whether it ran past the limit |
+| `slots`, `limitChanged`             | The limit it waited under, and whether that changed meanwhile                                                                                                                       |
+| `cpus`, `memory`                    | What the machine has, or the container may use (`server/gate_hardware.go#readHardware`)                                                                                             |
+| `slotWaitMs`, `loadWaitMs`, `runMs` | How long it waited for a slot, for the machine by reason, and ran                                                                                                                   |
+| `memoryStart`                       | Used memory in percent right before it started                                                                                                                                      |
+| `waiting`, `running`                | How the machine was during the wait for a slot and the run: counts over the watcher's readings (`server/gate_tally.go#gateTally.sample`), null without one, as for a check          |
+
+- What is not known is null, never 0. The outcome is noted where it happens, not taken from the exit status: a command may
+  end with 75 itself, and one interrupted while it runs did run.
+- The readings are the watcher's; a gate measures nothing for its line. They are judged with the user's settings alone, not
+  the project's file, a variable or an option (`server/gate_tally.go#cli.userGate`), and free space does not count.
+- A gate inside another one, and a check whose commands never began for a reason other than the slot, leave no line.
+- A line waits 200 ms at most for its turn and the end of a command 1 s for its line; then it is left out. That changes neither
+  the exit status nor what is printed.
+- Lines are read for 30 days. The next command to write one removes the old ones once the first is over 31 days old or the
+  file over 1 MB, and leaves 512 KB at most (`server/gate_history.go#gateDir.cutHistory`). Where the file cannot be
+  replaced, as on Windows while it is read, it grows to 2 MB and then takes no more lines.
+
 ## Data touched
 
 | Where                                                         | What                                                                                                                                                     |
@@ -414,6 +443,7 @@ is refused.
 | `<state dir>/gate/watch.lock`, `watch.json`, `watch-ask.json` | Who watches: kind, version, PID, start time; and the request to go, addressed to one watcher                                                             |
 | `<state dir>/gate/snapshot.json`                              | The last reading: numbers, disk names, and the five programs with name, PID, worktree and agent (`server/gate_watch.go#gateSnapshot`)                    |
 | `<state dir>/gate/notice-<hash>.json`                         | A notice for one worktree: time, level, program, bytes a second. The name is a hash of its path                                                          |
+| `<state dir>/gate/history.jsonl`, `history.lock`              | One line for each command that ended ([History](#history)): times, counts and sizes, and a name of Termote's own list                                    |
 | `<state dir>/gate/watch.log`                                  | What a detached watcher said, emptied when one starts                                                                                                    |
 | `TERMOTE_GATE_ENTRY`                                          | Set for the command: the record it runs under                                                                                                            |
 
@@ -423,6 +453,8 @@ only: with a number of its own, each command would follow another limit.
 
 ## Known limits
 
+- A gate that is killed (`kill -9`) leaves no line in the history. Lines past their time stay in the file until the next
+  command goes through the gate.
 - The time a command has run or waited counts from its machine's clock when it was asked, and stands still in the
   sheet until the next answer.
 - A job's check waits for a slot only: it runs on an overloaded machine too, and is never paused.

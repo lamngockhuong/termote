@@ -204,6 +204,8 @@ riêng, chẳng hạn `TERMOTE_GATE_MAX_WAIT=20m`, và phần lớn có tùy ch�
   được thư mục trạng thái của Termote, lượt kiểm tra chạy mà không chiếm suất nào, và log của nó ghi rõ điều đó.
 - Trên Linux và macOS, tiến trình mà bạn không có quyền dừng, chẳng hạn tiến trình chạy bằng `sudo`, giữ suất cho đến khi tự kết thúc,
   kể cả khi lượt kiểm tra đã tạo ra nó đã xong hoặc gate đã bị buộc dừng. Log của lượt kiểm tra ghi rõ điều đó.
+- Termote giữ một [lịch sử ngắn](/vi/privacy/#lịch-sử-lệnh) về các lệnh đã qua gate trên máy này: mỗi lệnh chờ
+  bao lâu, chạy bao lâu, không bao giờ ghi tham số của lệnh, trừ từ đầu tiên quen thuộc như `test`.
 - WSL, Windows và container đếm lệnh riêng.
 - Trong sandbox không ghi được vào thư mục trạng thái của Termote, như sandbox mặc định của Codex, gate cảnh báo
   một lần: không giới hạn được số lệnh cùng chạy, nhưng vẫn chờ khi máy quá tải.

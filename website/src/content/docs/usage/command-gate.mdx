@@ -198,6 +198,8 @@ space included, and never sets `slots` or `runAnyway`. Each setting but `slots` 
   Termote's state folder cannot be used, the check runs without a slot, and its log says so.
 - On Linux and macOS a process you may not end, such as one started with `sudo`, keeps its slot until it ends by itself, also when
   the job's check that started it is over or the gate was killed. The check's log says so.
+- Termote keeps a short [history](/privacy/#command-history) of the commands that went through the gate on this
+  machine: how long each waited and ran, never its arguments beyond a known first word such as `test`.
 - WSL, Windows and a container count their commands separately.
 - In a sandbox that cannot write to Termote's state folder, such as Codex's default one, the gate warns once: it
   cannot limit how many commands run, but still waits while the machine is overloaded.

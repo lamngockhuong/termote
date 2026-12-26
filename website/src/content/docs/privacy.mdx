@@ -6,7 +6,7 @@ head:
     content: "Privacy Policy | Termote"
 ---
 
-**Effective date:** 2026-12-25
+**Effective date:** 2026-12-26
 
 Termote is self-hosted: the server, the PWA and the desktop app run on your own machines, and the maintainer
 receives nothing from your Termote. There is no account with the maintainer, no telemetry and no crash reporting.
@@ -65,6 +65,18 @@ The server and the command connect out only for the following:
 - **Tailscale and Cloudflare:** only when you start Termote with `--tailscale` or `--cloudflare`. With Cloudflare,
   `termote start`, `status`, `url` and `panel` request your tunnel's hostname from outside, without a password or
   cookie, to see whether Cloudflare Access stands in front of it.
+
+## Command History
+
+Each command run through [`termote gate`](/usage/command-gate/), and each check of a job, leaves one line in a file
+on the machine it ran on, in `gate/history.jsonl` of Termote's state folder. It says when the command ended, how long
+it waited, for what, and ran, how it ended for the gate, the limit it ran under, the machine's CPUs and memory, and how
+loaded the machine was. The command is named only when it is a known tool, such as `go test`; any other is "a command".
+Its other arguments, output, label, folder and agent are not in it.
+
+Nothing sends this file anywhere. It is always kept and there is no setting to turn it off. It takes at most 2 MB. Lines
+over 30 days old are no longer used, and are removed when a later command goes through the gate, so not on the very
+day. You can delete the file at any time; `termote uninstall` removes it.
 
 ## Plan Limits
 

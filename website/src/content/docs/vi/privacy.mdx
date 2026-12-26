@@ -6,7 +6,7 @@ head:
     content: "Chính sách quyền riêng tư | Termote"
 ---
 
-**Ngày hiệu lực:** 2026-12-25
+**Ngày hiệu lực:** 2026-12-26
 
 Termote là phần mềm tự host: server, PWA và ứng dụng desktop đều chạy trên máy của bạn, và người duy trì không nhận
 được gì từ Termote của bạn. Không có tài khoản nào với người duy trì, không có telemetry, không gửi báo cáo lỗi.
@@ -65,6 +65,18 @@ Server và lệnh `termote` chỉ kết nối ra ngoài trong những trường 
 - **Tailscale và Cloudflare:** chỉ khi bạn chạy Termote với `--tailscale` hoặc `--cloudflare`. Với Cloudflare,
   `termote start`, `status`, `url` và `panel` gửi một request từ bên ngoài tới hostname của tunnel, không kèm mật
   khẩu hay cookie, để xem Cloudflare Access có đứng trước Termote hay không.
+
+## Lịch sử lệnh
+
+Mỗi lệnh chạy qua [`termote gate`](/vi/usage/command-gate/), và mỗi lượt kiểm tra của một việc, để lại một dòng trong
+file `gate/history.jsonl` ở thư mục trạng thái của Termote, ngay trên máy đã chạy lệnh. Dòng đó ghi: lệnh kết thúc lúc
+nào, chờ bao lâu và chờ gì, chạy bao lâu, kết quả đối với gate, giới hạn số suất lúc đó, số CPU và bộ nhớ của máy, và
+máy bận đến đâu. Tên lệnh chỉ được ghi khi đó là công cụ quen thuộc, chẳng hạn `go test`; mọi lệnh khác đều ghi là
+"a command". Các tham số khác, kết quả in ra, nhãn, thư mục và agent đều không có trong đó.
+
+Không có gì gửi file này đi đâu. Termote luôn ghi file này và không có cài đặt để tắt. File chiếm tối đa 2 MB. Dòng quá
+30 ngày không còn được dùng, và bị xóa khi có lệnh tiếp theo chạy qua gate, nên không nhất thiết đúng ngày thứ 30. Bạn
+có thể xóa file bất cứ lúc nào; `termote uninstall` cũng xóa nó.
 
 ## Giới hạn gói
 
