@@ -69,7 +69,10 @@ type StartOptionsInfo struct {
 	// AvailableMuxes are the backends --mux would take on the target (nil:
 	// a Termote that predates the list).
 	AvailableMuxes []string `json:"availableMuxes"`
-	Warnings       []string `json:"warnings"`
+	// SupportsTrustNetwork: this Termote takes --trust-network (false from one
+	// that predates it).
+	SupportsTrustNetwork bool     `json:"supportsTrustNetwork"`
+	Warnings             []string `json:"warnings"`
 }
 
 // StartChange is what the page asks to change; a field left out keeps its
@@ -307,6 +310,12 @@ func (c StartChange) Flags(cur StartOptionsInfo) []string {
 	}
 	if c.LAN != nil && *c.LAN != cur.LAN {
 		f = append(f, boolFlag("lan", *c.LAN))
+		// The user turns LAN access on now, on the network this computer is
+		// on, and the dialog says it becomes trusted: as typing --lan in a
+		// terminal. Never in restoreFlags, which runs on its own.
+		if *c.LAN && cur.SupportsTrustNetwork {
+			f = append(f, trustNetworkFlag)
+		}
 	}
 	if c.NoAuth != nil && *c.NoAuth != cur.NoAuth {
 		f = append(f, boolFlag("no-auth", *c.NoAuth))
@@ -337,6 +346,9 @@ func (c StartChange) Flags(cur StartOptionsInfo) []string {
 	}
 	return f
 }
+
+// trustNetworkFlag has the CLI trust the network the computer is on.
+const trustNetworkFlag = "--trust-network"
 
 func sameString(a, b string) bool { return a == b }
 
@@ -376,7 +388,8 @@ func listFlags(want *[]string, cur []string, name string, eq func(a, b string) b
 
 // restoreFlags are the options of restart that bring back before, after a
 // change that applied flags: every value, and the lists' entries the change
-// added or removed. Never --fresh: a new password cannot be undone. The port
+// added or removed. Never --fresh: a new password cannot be undone. Never
+// --trust-network: only the user trusts a network. The port
 // only when the change named one: --port pins it, and a port Termote chose
 // itself (moved off one in use) stays free to move.
 func restoreFlags(before StartOptionsInfo, flags []string) []string {

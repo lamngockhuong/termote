@@ -214,6 +214,14 @@ func TestStartConfirmText(t *testing.T) {
 			t.Errorf("%s: %+v", c.name, q)
 		}
 	}
+	lan := cur
+	lan.LAN = true
+	for _, flags := range [][]string{{"--lan=true"}, {"--lan=true", "--trust-network"}} {
+		q := StartConfirmText("en", "This computer", StartPreview{Current: cur, Next: lan, Flags: flags})
+		if strings.Contains(q.Message, "becomes trusted") != (len(flags) == 2) {
+			t.Errorf("%q:\n%s", flags, q.Message)
+		}
+	}
 	next := cur
 	next.AllowPaths, next.Mux, next.Port, next.Warnings = []string{"/home/u/notes"}, "herdr", 7700, []string{"LAN access is on"}
 	own := StartConfirmText("en", "This computer", StartPreview{Current: cur, Next: cur, Fresh: true, OwnPassword: true, Password: "my own secret"})

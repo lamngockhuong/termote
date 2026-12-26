@@ -292,6 +292,49 @@ func TestRestoreFlagsWithoutPort(t *testing.T) {
 	}
 }
 
+// Turning LAN access on trusts the network the computer is on, when that
+// Termote takes the flag; no other change does.
+func TestStartChangeFlagsTrustNetwork(t *testing.T) {
+	cur := newFakeOptions().saved
+	if f := (StartChange{LAN: ptr(true)}).Flags(cur); !slices.Equal(f, []string{"--lan=true"}) {
+		t.Fatalf("an older Termote: %q", f)
+	}
+	cur.SupportsTrustNetwork = true
+	if f := (StartChange{LAN: ptr(true)}).Flags(cur); !slices.Equal(f, []string{"--lan=true", "--trust-network"}) {
+		t.Fatalf("on: %q", f)
+	}
+	if f := (StartChange{Port: ptr(7700)}).Flags(cur); !slices.Equal(f, []string{"--port=7700"}) {
+		t.Fatalf("another option: %q", f)
+	}
+	cur.LAN = true
+	if f := (StartChange{LAN: ptr(true), Port: ptr(7700)}).Flags(cur); !slices.Equal(f, []string{"--port=7700"}) {
+		t.Fatalf("on already: %q", f)
+	}
+	if f := (StartChange{LAN: ptr(false)}).Flags(cur); !slices.Equal(f, []string{"--lan=false"}) {
+		t.Fatalf("off: %q", f)
+	}
+}
+
+// Putting the options back after a failed change never trusts a network,
+// with LAN access on before it too.
+func TestStartOptionsRollbackTrustsNoNetwork(t *testing.T) {
+	for _, lan := range []bool{false, true} {
+		f := newFakeOptions()
+		f.saved.SupportsTrustNetwork, f.saved.LAN = true, lan
+		f.failAfter = "the server did not become healthy within 15s"
+		if _, err, _ := applyChange(t, newTestOptions(f), StartChange{LAN: ptr(!lan)}, true); err == nil {
+			t.Fatalf("lan %v: no error", lan)
+		}
+		last := f.calls[len(f.calls)-1]
+		if !strings.HasPrefix(last, "restart ") || !strings.Contains(last, " --lan="+strconv.FormatBool(lan)+" ") || strings.Contains(last, "trust-network") {
+			t.Fatalf("lan %v: rollback %q", lan, last)
+		}
+		if sent := slices.ContainsFunc(f.calls, func(c string) bool { return strings.Contains(c, "--trust-network") }); sent == lan {
+			t.Fatalf("lan %v: %q", lan, f.calls)
+		}
+	}
+}
+
 // WebOnPreview is restart --web's dry run, its moved port included.
 func TestStartOptionsWebOnPreview(t *testing.T) {
 	var ran []string
