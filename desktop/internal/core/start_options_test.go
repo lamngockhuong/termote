@@ -322,8 +322,13 @@ func TestStartOptionsRollbackTrustsNoNetwork(t *testing.T) {
 		f := newFakeOptions()
 		f.saved.SupportsTrustNetwork, f.saved.LAN = true, lan
 		f.failAfter = "the server did not become healthy within 15s"
-		if _, err, _ := applyChange(t, newTestOptions(f), StartChange{LAN: ptr(!lan)}, true); err == nil {
+		_, err, _ := applyChange(t, newTestOptions(f), StartChange{LAN: ptr(!lan)}, true)
+		if err == nil {
 			t.Fatalf("lan %v: no error", lan)
+		}
+		// The network the change trusted stays trusted, and the user is told.
+		if told := strings.Contains(err.Error(), "may stay trusted for LAN access; see: termote network"); told == lan {
+			t.Fatalf("lan %v: %v", lan, err)
 		}
 		last := f.calls[len(f.calls)-1]
 		if !strings.HasPrefix(last, "restart ") || !strings.Contains(last, " --lan="+strconv.FormatBool(lan)+" ") || strings.Contains(last, "trust-network") {

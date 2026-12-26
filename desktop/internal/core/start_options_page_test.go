@@ -218,7 +218,7 @@ func TestStartConfirmText(t *testing.T) {
 	lan.LAN = true
 	for _, flags := range [][]string{{"--lan=true"}, {"--lan=true", "--trust-network"}} {
 		q := StartConfirmText("en", "This computer", StartPreview{Current: cur, Next: lan, Flags: flags})
-		if strings.Contains(q.Message, "becomes trusted") != (len(flags) == 2) {
+		if strings.Contains(q.Message, "become trusted") != (len(flags) == 2) {
 			t.Errorf("%q:\n%s", flags, q.Message)
 		}
 	}

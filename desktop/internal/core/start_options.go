@@ -311,7 +311,7 @@ func (c StartChange) Flags(cur StartOptionsInfo) []string {
 	if c.LAN != nil && *c.LAN != cur.LAN {
 		f = append(f, boolFlag("lan", *c.LAN))
 		// The user turns LAN access on now, on the network this computer is
-		// on, and the dialog says it becomes trusted: as typing --lan in a
+		// on, and the dialog says so: as typing --lan in a
 		// terminal. Never in restoreFlags, which runs on its own.
 		if *c.LAN && cur.SupportsTrustNetwork {
 			f = append(f, trustNetworkFlag)
@@ -666,13 +666,19 @@ func (s *StartOptions) Apply(ctx context.Context, t Target, p StartPreview, conf
 	if runErr != nil {
 		reason = cliRefusal(runErr).Error()
 	}
+	// What it trusted is not taken back: which of the networks were trusted
+	// before is not known here.
+	kept := ""
+	if slices.Contains(p.Flags, trustNetworkFlag) {
+		kept = ". The network this computer is on may stay trusted for LAN access; see: termote network"
+	}
 	if _, err := s.run(ctx, t, "restart", restoreFlags(p.Current, p.Flags)...); err != nil {
-		return done, fmt.Errorf("%s, and starting it again as before failed too: %s. Run in a terminal there: termote logs server", reason, cliRefusal(err).Error())
+		return done, fmt.Errorf("%s, and starting it again as before failed too: %s. Run in a terminal there: termote logs server%s", reason, cliRefusal(err).Error(), kept)
 	}
 	if !s.waitFor(ctx, t, p.Current, namesPort(p.Flags)) {
-		return done, fmt.Errorf("%s; it was started again as before, but does not answer yet. Run in a terminal there: termote logs server", reason)
+		return done, fmt.Errorf("%s; it was started again as before, but does not answer yet. Run in a terminal there: termote logs server%s", reason, kept)
 	}
-	return done, fmt.Errorf("%s; it was started again as before", reason)
+	return done, fmt.Errorf("%s; it was started again as before%s", reason, kept)
 }
 
 // sameOptions reports two reads of the same options.
