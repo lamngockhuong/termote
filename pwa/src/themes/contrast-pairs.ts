@@ -33,6 +33,10 @@ export const AVATARS = [1, 2, 3, 4, 5, 6, 7, 8].map(
 // The part of a Markdown colour the tinted style keeps (markdown-style.ts),
 // the rest being --tm-fg
 export const MARKDOWN_TINT = 0.45
+// Tinted grounds of that style: inline code on its own colour, a quote's
+// text on the subheading's
+export const MARKDOWN_CODE_GROUND = 0.08
+export const MARKDOWN_QUOTE_GROUND = 0.06
 // The strongest tint a component lays under a status's own text
 // (bg-danger/15 text-danger)
 export const STATUS_TINT = 0.15
@@ -44,8 +48,10 @@ export interface ContrastPair {
   group:
     | 'text'
     | 'markdown'
+    | 'markdownGround'
     | 'accent'
     | 'accentText'
+    | 'onAccentSoft'
     | 'diff'
     | 'avatar'
     | 'status'
@@ -99,6 +105,31 @@ export const SHARED_PAIRS: readonly ContrastPair[] = [
       ground: (read) => flatten(read('--tm-accent-soft'), read(under)),
     }),
   ),
+  // An editorial quote, inline code and the editor's active line
+  ...SURFACES.map(
+    (under): ContrastPair => ({
+      group: 'onAccentSoft',
+      name: `--tm-fg on --tm-accent-soft over ${under}`,
+      text: (read) => read('--tm-fg'),
+      ground: (read) => flatten(read('--tm-accent-soft'), read(under)),
+    }),
+  ),
+  ...SURFACES.flatMap((under): ContrastPair[] => [
+    {
+      group: 'markdownGround',
+      name: `tinted inline code on its ground over ${under}`,
+      text: (read) => mix(read('--tm-md-code'), read('--tm-fg'), MARKDOWN_TINT),
+      ground: (read) =>
+        mix(read('--tm-md-code'), read(under), MARKDOWN_CODE_GROUND),
+    },
+    {
+      group: 'markdownGround',
+      name: `--tm-fg on a tinted quote over ${under}`,
+      text: (read) => read('--tm-fg'),
+      ground: (read) =>
+        mix(read('--tm-md-subheading'), read(under), MARKDOWN_QUOTE_GROUND),
+    },
+  ]),
   ...plain('diff', ['--tm-fg', '--tm-fg-muted'], DIFFS),
   ...AVATARS.map(
     (avatar): ContrastPair => ({

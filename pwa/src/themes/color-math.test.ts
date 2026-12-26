@@ -79,6 +79,14 @@ describe('fitLightness', () => {
     expect(Math.abs(hue(fitted) - hue('#40a02b'))).toBeLessThan(2)
   })
 
+  it('stops at the nearest lightness that reads, past which one may not', () => {
+    const start = toLab('#336699')[0]
+    const moved = (c: string) => toLab(c)[0] - start
+    const reads = (c: string) =>
+      (moved(c) > 0.1 && moved(c) < 0.13) || moved(c) > 0.3
+    expect(moved(fitLightness('#336699', '#ffffff', reads))).toBeLessThan(0.11)
+  })
+
   it('ends at white or black when nothing reads', () => {
     expect(fitLightness('#336699', '#ffffff', () => false)).toBe('#ffffff')
     expect(fitLightness('#336699', '#000000', () => false)).toBe('#000000')

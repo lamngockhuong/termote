@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import css from '../index.css?raw'
 import { UI_ACCENTS } from '../ui-style'
 import { BUILTIN_THEMES } from './builtin-themes'
-import { contrast, luminance, mix } from './color-math'
+import { contrast, flatten, luminance, mix, toLab } from './color-math'
 import {
   type ContrastPair,
+  MARKDOWN_CODE_GROUND,
+  MARKDOWN_TINT,
   SHARED_PAIRS,
   STATUS_TINT,
   STATUSES,
@@ -40,9 +42,18 @@ function missed(
   const pairs = [...SHARED_PAIRS, ...themePairs(mode)]
     .filter((p) => !except.includes(p.group))
     .map((p) => ({ name: p.name, text: p.text(read), ground: p.ground(read) }))
-  const codePairs = Object.entries(code).flatMap(([role, text]) =>
-    SURFACES.map((s) => ({ name: `${role} on ${s}`, text, ground: read(s) })),
-  )
+  const codePairs = Object.entries(code).flatMap(([role, text]) => [
+    ...SURFACES.map((s) => ({
+      name: `${role} on ${s}`,
+      text,
+      ground: read(s),
+    })),
+    {
+      name: `${role} on the editor's active line`,
+      text,
+      ground: flatten(read('--tm-accent-soft'), read('--tm-bg')),
+    },
+  ])
   return [...pairs, ...codePairs]
     .map((p) => ({ name: p.name, ratio: contrast(p.text, p.ground) }))
     .filter((p) => p.ratio < 4.5)
@@ -181,6 +192,23 @@ describe('deriveTheme', () => {
     )
   })
 
+  it('moves a status no further than its own tint asks', () => {
+    const { tokens } = deriveTheme(
+      {
+        background: '#133206',
+        foreground: '#e2d7f9',
+        surface: '#1b3910',
+        surfaceRaised: '#354d2d',
+        green: '#0ed425',
+      },
+      'dark',
+    )
+    const way = (c: string) =>
+      (toLab(c)[0] - toLab('#0ed425')[0]) / (1 - toLab('#0ed425')[0])
+    expect(way(tokens['--tm-success'])).toBeGreaterThan(0.31)
+    expect(way(tokens['--tm-success'])).toBeLessThan(0.345)
+  })
+
   it('moves a panel, not the text, when the text cannot read on it', () => {
     const { tokens } = deriveTheme(
       { ...side, surface: '#ffffff', surfaceRaised: '#c0c0c0' },
@@ -268,7 +296,7 @@ describe('deriveTheme on palettes no one should publish', () => {
     surface: '#909090',
   }
 
-  // A status on its own tint cannot reach 4.5:1 there: it gets the most a
+  // A status or Markdown on its own tint cannot reach 4.5:1 there: it gets the most a
   // colour can have, that of white or black. White on a danger fill cannot
   // either while the text of a light side has to be white.
   it.each(greys)('on the middle grey %s', (background) => {
@@ -286,12 +314,28 @@ describe('deriveTheme on palettes no one should publish', () => {
         const { tokens } = derived
         const turned = mode === 'light' && contrast('#000000', background) < 4.5
         const except: ContrastPair['group'][] = turned
-          ? ['statusTint', 'dangerFill']
-          : ['statusTint']
+          ? ['statusTint', 'markdownGround', 'dangerFill']
+          : ['statusTint', 'markdownGround']
         expect(missed(derived, mode, except), where).toEqual([])
         expect(missedInTerminal(derived, mode), where).toEqual([])
         const lighter = luminance(tokens['--tm-fg']) > luminance(background)
         const end = lighter ? '#ffffff' : '#000000'
+        const read = (name: string) => tokens[name]
+        // Inline code is mixed with the text, so with the text there is
+        const text = mix(end, read('--tm-fg'), MARKDOWN_TINT)
+        const most = Math.min(
+          4.5,
+          ...SURFACES.map((s) =>
+            contrast(text, mix(end, read(s), MARKDOWN_CODE_GROUND)),
+          ),
+        )
+        for (const p of SHARED_PAIRS) {
+          if (p.group !== 'markdownGround') continue
+          expect(
+            contrast(p.text(read), p.ground(read)),
+            `${where} ${p.name}`,
+          ).toBeGreaterThanOrEqual(most)
+        }
         for (const status of STATUSES) {
           for (const surface of SURFACES) {
             const on = (c: string) =>

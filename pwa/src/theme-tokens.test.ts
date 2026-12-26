@@ -125,7 +125,7 @@ describe('text, Markdown, diff and avatar colours', () => {
     { name: `${s.id} dark`, t: s.dark },
   ])
   it.each(modes)('$name: every pair keeps 4.5:1', ({ t }) => {
-    expectPairs(t, ['text', 'markdown', 'diff', 'avatar'])
+    expectPairs(t, ['text', 'markdown', 'markdownGround', 'diff', 'avatar'])
   })
 })
 
@@ -285,7 +285,7 @@ describe('accent colors', () => {
   // Accent text also on the soft tint (the selected tab, segment or item)
   it.each(modes.map((m) => ({ ...m, mode: m.dark ? 'dark' : 'light' })))(
     '$style $mode: its own accent text keeps 4.5:1',
-    ({ t }) => expectPairs(t, ['accentText']),
+    ({ t }) => expectPairs(t, ['accentText', 'onAccentSoft']),
   )
 
   it.each(
@@ -305,7 +305,7 @@ describe('accent colors', () => {
       ['--tm-accent-text', pair[2]],
       ['--tm-accent-soft', translucent(pair[0], alpha)],
     ])
-    expectPairs(chosen, ['accent', 'accentText'])
+    expectPairs(chosen, ['accent', 'accentText', 'onAccentSoft'])
   })
 })
 

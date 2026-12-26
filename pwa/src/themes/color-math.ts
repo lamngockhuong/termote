@@ -110,12 +110,15 @@ export function fromLab([L, a, b]: Vector): string {
   return toHex([channel(rgb[0]), channel(rgb[1]), channel(rgb[2])])
 }
 
-const FIT_STEPS = 14
+// About one step of an 8-bit grey, so the walk passes over no colour a screen
+// would tell apart
+const LIGHTNESS_STEP = 1 / 256
 
 // The colour itself where it reads, else the nearest lightness toward white
-// or black that does, its hue kept. White or black itself when nothing
-// between reads, so a caller whose `reads` accepts that end always gets a
-// colour that reads.
+// or black that does, its hue kept. It walks instead of halving the way: when
+// the ground is a tint of the colour, a lightness that reads can have one that
+// does not beyond it. White or black itself when nothing between reads, so a
+// caller whose `reads` accepts that end always gets a colour that reads.
 export function fitLightness(
   color: string,
   toward: Extreme,
@@ -123,19 +126,10 @@ export function fitLightness(
 ): string {
   if (reads(color)) return color
   const [L, a, b] = toLab(color)
-  const end = toward === WHITE ? 1 : 0
-  let failing = 0
-  let passing = 1
-  let found: string = toward
-  for (let i = 0; i < FIT_STEPS; i++) {
-    const mid = (failing + passing) / 2
-    const candidate = fromLab([L + (end - L) * mid, a, b])
-    if (reads(candidate)) {
-      passing = mid
-      found = candidate
-    } else {
-      failing = mid
-    }
+  const way = toward === WHITE ? LIGHTNESS_STEP : -LIGHTNESS_STEP
+  for (let l = L + way; l > 0 && l < 1; l += way) {
+    const candidate = fromLab([l, a, b])
+    if (reads(candidate)) return candidate
   }
-  return found
+  return toward
 }

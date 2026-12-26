@@ -15,6 +15,8 @@ import {
   translucent,
 } from './color-math'
 import {
+  MARKDOWN_CODE_GROUND,
+  MARKDOWN_QUOTE_GROUND,
   MARKDOWN_TINT,
   STATUS_TINT,
   SURFACES,
@@ -192,18 +194,37 @@ export function deriveTheme(
   const diffAdd = diff(ansi('green'))
   const diffDel = diff(ansi('red'))
 
-  const textGrounds = [...surfaces, diffAdd, diffDel]
-  const fg = fitOn(side.foreground, textGrounds)
-  const fgMuted = fitOn(mix(fg, bg, MUTED.fg), textGrounds)
-  const fgSubtle = fitOn(mix(fg, bg, MUTED.subtle), surfaces)
-
   const chosen = accentColor(accentChoice)?.[mode][0]
   const accent = fitOn(chosen ?? side.accent ?? ansi('blue'), surfaces)
   const soft = tint(accent, SOFT[mode], surfaces)
-  const accentText = fitOn(accent, [
-    ...surfaces,
-    ...surfaces.map((under) => mix(accent, under, soft)),
+  const softs = surfaces.map((under) => mix(accent, under, soft))
+  const accentText = fitOn(accent, [...surfaces, ...softs])
+
+  // Tinted Markdown is the colour and the text together, so it is the mix that
+  // must read, on the grounds `under` gives
+  const markdown = (
+    color: string,
+    text: string,
+    under: (candidate: string) => readonly string[] = () => surfaces,
+  ) =>
+    fitLightness(
+      color,
+      end,
+      (c) =>
+        surfaces.every((g) => reads(c, g)) &&
+        under(c).every((g) => reads(mix(c, text, MARKDOWN_TINT), g)),
+    )
+
+  const textGrounds = [...surfaces, diffAdd, diffDel]
+  const plainFg = fitOn(side.foreground, [...textGrounds, ...softs])
+  const subheading = markdown(ansi('cyan'), plainFg)
+  const fg = fitOn(plainFg, [
+    ...textGrounds,
+    ...softs,
+    ...surfaces.map((g) => mix(subheading, g, MARKDOWN_QUOTE_GROUND)),
   ])
+  const fgMuted = fitOn(mix(fg, bg, MUTED.fg), textGrounds)
+  const fgSubtle = fitOn(mix(fg, bg, MUTED.subtle), surfaces)
 
   // On a middle grey not even white or black reads on its own tint, and the
   // colour ends there: the most it can have.
@@ -212,11 +233,6 @@ export function deriveTheme(
       surfaces.map((under) => mix(c, under, STATUS_TINT)),
     )
   const danger = status(ansi('red'))
-  // Tinted text is the colour and fg together, so it is the mix that must read
-  const markdown = (color: string) =>
-    fitLightness(color, end, (c) =>
-      surfaces.every((g) => reads(c, g) && reads(mix(c, fg, MARKDOWN_TINT), g)),
-    )
   const avatar = (color: string) =>
     fitLightness(
       color,
@@ -246,11 +262,14 @@ export function deriveTheme(
     '--tm-info': status(ansi('blue')),
     '--tm-diff-add': diffAdd,
     '--tm-diff-del': diffDel,
-    '--tm-md-heading': markdown(ansi('blue')),
-    '--tm-md-subheading': markdown(ansi('cyan')),
-    '--tm-md-strong': markdown(ansi('yellow')),
-    '--tm-md-emphasis': markdown(ansi('purple')),
-    '--tm-md-code': markdown(between('red', 'purple')),
+    '--tm-md-heading': markdown(ansi('blue'), fg),
+    '--tm-md-subheading': subheading,
+    '--tm-md-strong': markdown(ansi('yellow'), fg),
+    '--tm-md-emphasis': markdown(ansi('purple'), fg),
+    '--tm-md-code': markdown(between('red', 'purple'), fg, (c) => [
+      ...surfaces,
+      ...surfaces.map((g) => mix(c, g, MARKDOWN_CODE_GROUND)),
+    ]),
     '--tm-avatar-1': avatar(ansi('red')),
     '--tm-avatar-2': avatar(between('red', 'yellow')),
     '--tm-avatar-3': avatar(ansi('yellow')),
@@ -261,18 +280,20 @@ export function deriveTheme(
     '--tm-avatar-8': avatar(ansi('purple')),
   }
 
-  const onSurfaces = (name: AnsiName) => fitOn(ansi(name), surfaces)
+  // Code lies on the panels and on the editor's active line, over bg alone
+  const codeGrounds = [...surfaces, mix(accent, bg, soft)]
+  const codeIn = (name: AnsiName) => fitOn(ansi(name), codeGrounds)
   const code: CodePalette = {
-    keyword: onSurfaces('purple'),
-    string: onSurfaces('green'),
-    comment: fgSubtle,
-    constant: fitOn(between('red', 'yellow'), surfaces),
-    fn: onSurfaces('blue'),
-    type: onSurfaces('yellow'),
-    tag: onSurfaces('red'),
-    deleted: onSurfaces('red'),
-    inserted: onSurfaces('green'),
-    invalid: danger,
+    keyword: codeIn('purple'),
+    string: codeIn('green'),
+    comment: fitOn(fgSubtle, codeGrounds),
+    constant: fitOn(between('red', 'yellow'), codeGrounds),
+    fn: codeIn('blue'),
+    type: codeIn('yellow'),
+    tag: codeIn('red'),
+    deleted: codeIn('red'),
+    inserted: codeIn('green'),
+    invalid: fitOn(danger, codeGrounds),
   }
 
   const cursor = fitLightness(
