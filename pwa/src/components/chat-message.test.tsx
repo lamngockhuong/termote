@@ -9,6 +9,7 @@ import type { ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '../contexts/theme-context'
 import type { TranscriptEntry } from '../hooks/use-mux-api'
+import { writeSettingsPatch } from '../hooks/use-settings'
 import { tFor } from '../i18n/i18n-context'
 import { resetThumbnails } from '../utils/image-load-queue'
 import type { MermaidResult } from '../utils/mermaid-render'
@@ -1396,6 +1397,22 @@ describe('ChatMessage code blocks', () => {
         expect.any(AbortSignal),
       ),
     )
+  })
+
+  it('asks for the variables of a color theme, once for every theme', () => {
+    localStorage.setItem('termote-theme', 'dark')
+    writeSettingsPatch({ darkTheme: 'dracula' })
+    const asked = (theme: string) =>
+      mockHighlight.mock.calls.filter(
+        ([text, , t]) => text === 'let themed' && t === theme,
+      ).length
+    render(<ChatMessage entry={assistant('```ts\nlet themed\n```')} />)
+    expect(asked('termote')).toBe(1)
+    act(() => writeSettingsPatch({ darkTheme: 'nord' }))
+    expect(asked('termote')).toBe(1)
+    act(() => writeSettingsPatch({ darkTheme: 'auto' }))
+    expect(asked('dark')).toBe(1)
+    localStorage.removeItem('termote-theme')
   })
 
   it('draws each Mermaid block of a message as a numbered image', async () => {

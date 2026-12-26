@@ -475,6 +475,7 @@ let reportStreamState: (state: string, shown?: string) => void = () => {}
 let pasteImage: ((image: File) => void) | undefined
 let terminalCopy: ((result: 'ok' | 'failed') => void) | undefined
 let terminalCopyOnSelect: boolean | undefined
+let terminalPalette: unknown
 let terminalDragReported: (() => void) | undefined
 // The handle the mocked terminal hands App through its ref; none by default.
 let terminalHandle: { paste: (text: string) => boolean } | null = null
@@ -510,6 +511,7 @@ vi.mock('./components/terminal-view', () => ({
       onPasteImage?: (image: File) => void
       onCopy?: (result: 'ok' | 'failed') => void
       copyOnSelect?: boolean
+      palette?: unknown
       onDragReported?: () => void
       ref?: { current: unknown } | ((h: unknown) => void)
     }) => {
@@ -518,6 +520,7 @@ vi.mock('./components/terminal-view', () => ({
       pasteImage = props.onPasteImage
       terminalCopy = props.onCopy
       terminalCopyOnSelect = props.copyOnSelect
+      terminalPalette = props.palette
       terminalDragReported = props.onDragReported
       if (typeof props.ref === 'function') props.ref(terminalHandle)
       else if (props.ref) props.ref.current = terminalHandle
@@ -2406,6 +2409,41 @@ describe('App', () => {
     expect(toast).toHaveTextContent('Copied')
     expect(toast).toHaveAttribute('data-variant', 'success')
     expect(mockSendKeyToTerminal).not.toHaveBeenCalled()
+  })
+
+  it('gives the terminal the colors of the chosen theme, and none without', async () => {
+    const meta = document.createElement('meta')
+    meta.name = 'theme-color'
+    document.head.append(meta)
+    // The theme context sets it, which these tests stand in for
+    document.documentElement.classList.add('dark')
+    const bare = mockUseSettings()
+    const choose = (darkTheme: string) =>
+      mockUseSettings.mockReturnValue({
+        ...bare,
+        settings: { ...bare.settings, uiAccent: 'auto', darkTheme },
+      } as never)
+    try {
+      choose('dracula')
+      const { rerender } = render(<App />)
+      await waitFor(() =>
+        expect(terminalPalette).toMatchObject({ background: '#282a36' }),
+      )
+      expect(document.getElementById('tm-theme')).not.toBeNull()
+      // The browser's own bar follows, at a change of theme too
+      expect(meta.content).toBe('#282a36')
+      choose('nord')
+      rerender(<App />)
+      expect(terminalPalette).toMatchObject({ background: '#2e3440' })
+      expect(meta.content).toBe('#2e3440')
+      choose('auto')
+      rerender(<App />)
+      expect(terminalPalette).toBeUndefined()
+      expect(document.getElementById('tm-theme')).toBeNull()
+    } finally {
+      meta.remove()
+      document.documentElement.classList.remove('dark')
+    }
   })
 
   it('a failed terminal copy shows an error toast', async () => {

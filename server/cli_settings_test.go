@@ -34,6 +34,7 @@ func TestSettingsSchemaCommand(t *testing.T) {
 	out := tc.stdout.String()
 	for _, want := range []string{
 		"KEY", "editorVim", "true, false", `"light", "dark", "system"`, "6-24", "text, up to 200 bytes",
+		"lightTheme", "darkTheme", ", custom:<id>",
 		"list of folder names, up to 50", "{command: {key, inTerminal} | null}", `["node_modules",".ven...`,
 		"Set on the device only, never proposed: welcomeSeenVersion", "notifyAgents", "notifyDone", "inAppAlerts", "termote settings propose",
 	} {
