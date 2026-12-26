@@ -125,6 +125,9 @@ function expectPairs(t: Map<string, string>, groups: ContrastPair['group'][]) {
   }
 }
 
+const EDITORIAL_RULES =
+  /^(?::is\()?\[data-markdown-style="editorial"\][^{]*\{[^}]*\}/gm
+
 // What only a colour theme sets: without one, each rule draws what it did
 describe('tokens of a colour theme', () => {
   const all = css + chatCss
@@ -163,11 +166,7 @@ describe('tokens of a colour theme', () => {
   // The editorial rules themselves, on real elements: jsdom resolves the
   // cascade, so a rule that no longer wins is caught too
   describe('in the editorial Markdown style', () => {
-    const rules = [
-      ...css.matchAll(
-        /^(?::is\()?\[data-markdown-style="editorial"\][^{]*\{[^}]*\}/gm,
-      ),
-    ]
+    const rules = [...css.matchAll(EDITORIAL_RULES)]
       .map((m) => m[0].replaceAll('var(--color-accent-soft)', 'rgb(1, 2, 3)'))
       .join('\n')
     let sheet: HTMLStyleElement
@@ -253,6 +252,64 @@ describe('tokens of a colour theme', () => {
       expect(tints(markup)).toBe(0)
     })
   })
+
+  // In Cards and Bubbles a table has an opaque ground, which covers the tint of
+  // the quote around it
+  it.each([
+    ['a header cell', '<th id="at">a</th>', 'cards', 1],
+    [
+      'inline code in a header cell',
+      '<th><code id="at">a</code></th>',
+      'cards',
+      1,
+    ],
+    ['a body cell', '<td id="at">a</td>', 'cards', 0],
+    [
+      'inline code in a body cell',
+      '<td><code id="at">a</code></td>',
+      'cards',
+      1,
+    ],
+    ['a header cell', '<th id="at">a</th>', 'bubbles', 1],
+    ['a header cell', '<th id="at">a</th>', 'classic', 1],
+    [
+      'inline code in a body cell',
+      '<td><code id="at">a</code></td>',
+      'classic',
+      1,
+    ],
+  ])(
+    'lay the tint once at most: %s (%s) of a quoted table in Chat, %s',
+    (_, cell, layout, tints) => {
+      const sheet = document.createElement('style')
+      sheet.textContent = [
+        ...(css.match(EDITORIAL_RULES) ?? []),
+        chatCss.replace(/\/\*[\s\S]*?\*\//g, ''),
+      ]
+        .join('\n')
+        .replaceAll('var(--color-accent-soft)', 'rgb(1, 2, 3)')
+        .replaceAll('var(--color-bg)', 'rgb(9, 9, 9)')
+      document.head.append(sheet)
+      document.documentElement.dataset.markdownStyle = 'editorial'
+      const view = document.createElement('div')
+      view.innerHTML = `<div data-chat-layout="${layout}"><div><div data-role="assistant"><div class="md-styled"><blockquote><table><tr>${cell}</tr></table></blockquote></div></div></div></div>`
+      document.body.append(view)
+      let seen = 0
+      for (
+        let el = view.querySelector('#at');
+        el && el !== view;
+        el = el.parentElement
+      ) {
+        const { backgroundColor } = getComputedStyle(el)
+        if (backgroundColor === 'rgb(9, 9, 9)') break
+        if (backgroundColor === 'rgb(1, 2, 3)') seen++
+      }
+      sheet.remove()
+      view.remove()
+      delete document.documentElement.dataset.markdownStyle
+      expect(seen).toBe(tints)
+    },
+  )
 
   it('color a link in a quote or a header cell with a tint', () => {
     expect(css).toContain(

@@ -124,6 +124,11 @@
 [data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="assistant"]:not([data-run], [data-run-entry]) table {
   background: var(--color-bg);
 }
+/* That background covers the tint of an editorial quote, so what index.css
+   leaves untinted on it has its own tint here */
+[data-markdown-style="editorial"] [data-chat-layout]:not([data-chat-layout="classic"]) > div > [data-role="assistant"]:not([data-run], [data-run-entry]) blockquote table :is(th, td code:not(:is(pre, a, button) > code)) {
+  background: var(--color-accent-soft);
+}
 
 /* A phone: the card keeps the whole width, with less room around its text */
 @media (max-width: 640px) {
