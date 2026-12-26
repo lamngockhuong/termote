@@ -124,8 +124,19 @@ export const SHARED_PAIRS: readonly ContrastPair[] = [
     },
     {
       group: 'markdownGround',
-      name: `--tm-fg on a tinted quote over ${under}`,
-      text: (read) => read('--tm-fg'),
+      name: `tinted inline code in a quote over ${under}`,
+      text: (read) => mix(read('--tm-md-code'), read('--tm-fg'), MARKDOWN_TINT),
+      ground: (read) =>
+        mix(
+          read('--tm-md-code'),
+          mix(read('--tm-md-subheading'), read(under), MARKDOWN_QUOTE_GROUND),
+          MARKDOWN_CODE_GROUND,
+        ),
+    },
+    {
+      group: 'markdownGround',
+      name: `--tm-fg-muted on a tinted quote over ${under}`,
+      text: (read) => read('--tm-fg-muted'),
       ground: (read) =>
         mix(read('--tm-md-subheading'), read(under), MARKDOWN_QUOTE_GROUND),
     },

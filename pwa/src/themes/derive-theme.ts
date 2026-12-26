@@ -200,11 +200,13 @@ export function deriveTheme(
   const softs = surfaces.map((under) => mix(accent, under, soft))
   const accentText = fitOn(accent, [...surfaces, ...softs])
 
+  const textGrounds = [...surfaces, diffAdd, diffDel]
+  const fg = fitOn(side.foreground, [...textGrounds, ...softs])
+
   // Tinted Markdown is the colour and the text together, so it is the mix that
   // must read, on the grounds `under` gives
   const markdown = (
     color: string,
-    text: string,
     under: (candidate: string) => readonly string[] = () => surfaces,
   ) =>
     fitLightness(
@@ -212,18 +214,11 @@ export function deriveTheme(
       end,
       (c) =>
         surfaces.every((g) => reads(c, g)) &&
-        under(c).every((g) => reads(mix(c, text, MARKDOWN_TINT), g)),
+        under(c).every((g) => reads(mix(c, fg, MARKDOWN_TINT), g)),
     )
-
-  const textGrounds = [...surfaces, diffAdd, diffDel]
-  const plainFg = fitOn(side.foreground, [...textGrounds, ...softs])
-  const subheading = markdown(ansi('cyan'), plainFg)
-  const fg = fitOn(plainFg, [
-    ...textGrounds,
-    ...softs,
-    ...surfaces.map((g) => mix(subheading, g, MARKDOWN_QUOTE_GROUND)),
-  ])
-  const fgMuted = fitOn(mix(fg, bg, MUTED.fg), textGrounds)
+  const subheading = markdown(ansi('cyan'))
+  const quotes = surfaces.map((g) => mix(subheading, g, MARKDOWN_QUOTE_GROUND))
+  const fgMuted = fitOn(mix(fg, bg, MUTED.fg), [...textGrounds, ...quotes])
   const fgSubtle = fitOn(mix(fg, bg, MUTED.subtle), surfaces)
 
   // On a middle grey not even white or black reads on its own tint, and the
@@ -262,13 +257,13 @@ export function deriveTheme(
     '--tm-info': status(ansi('blue')),
     '--tm-diff-add': diffAdd,
     '--tm-diff-del': diffDel,
-    '--tm-md-heading': markdown(ansi('blue'), fg),
+    '--tm-md-heading': markdown(ansi('blue')),
     '--tm-md-subheading': subheading,
-    '--tm-md-strong': markdown(ansi('yellow'), fg),
-    '--tm-md-emphasis': markdown(ansi('purple'), fg),
-    '--tm-md-code': markdown(between('red', 'purple'), fg, (c) => [
+    '--tm-md-strong': markdown(ansi('yellow')),
+    '--tm-md-emphasis': markdown(ansi('purple')),
+    '--tm-md-code': markdown(between('red', 'purple'), (c) => [
       ...surfaces,
-      ...surfaces.map((g) => mix(c, g, MARKDOWN_CODE_GROUND)),
+      ...[...surfaces, ...quotes].map((g) => mix(c, g, MARKDOWN_CODE_GROUND)),
     ]),
     '--tm-avatar-1': avatar(ansi('red')),
     '--tm-avatar-2': avatar(between('red', 'yellow')),

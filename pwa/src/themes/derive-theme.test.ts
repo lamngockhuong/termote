@@ -6,6 +6,7 @@ import { contrast, flatten, luminance, mix, toLab } from './color-math'
 import {
   type ContrastPair,
   MARKDOWN_CODE_GROUND,
+  MARKDOWN_QUOTE_GROUND,
   MARKDOWN_TINT,
   SHARED_PAIRS,
   STATUS_TINT,
@@ -321,12 +322,20 @@ describe('deriveTheme on palettes no one should publish', () => {
         const lighter = luminance(tokens['--tm-fg']) > luminance(background)
         const end = lighter ? '#ffffff' : '#000000'
         const read = (name: string) => tokens[name]
-        // Inline code is mixed with the text, so with the text there is
+        // Inline code is mixed with the text, so with the text there is,
+        // and it may lie in a quote
         const text = mix(end, read('--tm-fg'), MARKDOWN_TINT)
         const most = Math.min(
           4.5,
           ...SURFACES.map((s) =>
-            contrast(text, mix(end, read(s), MARKDOWN_CODE_GROUND)),
+            contrast(
+              text,
+              mix(
+                end,
+                mix(read('--tm-md-subheading'), read(s), MARKDOWN_QUOTE_GROUND),
+                MARKDOWN_CODE_GROUND,
+              ),
+            ),
           ),
         )
         for (const p of SHARED_PAIRS) {
