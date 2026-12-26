@@ -323,8 +323,7 @@ func (c *cli) gateSlots(last int) int {
 		return last
 	}
 	if _, ok := user[s.name]; !ok {
-		v, _ := s.parse(s.def)
-		return v.(int)
+		return gateDefaultSlots()
 	}
 	if v, err := user.value(s); err == nil {
 		return v.(int)

@@ -20,6 +20,19 @@ type hardware struct {
 // gateHardware is read once per process. A variable for tests.
 var gateHardware = sync.OnceValue(func() hardware { return readHardware(systemScope(), "/sys/fs/cgroup") })
 
+// gateDefaultSlots is the number of slots of a user who set none.
+func gateDefaultSlots() int { return gateHardware().slots() }
+
+// slots is how many heavy commands h has room for: one for every 4 CPUs and
+// every 6 GB, from 2 to 6. 2 where either is not known.
+func (h hardware) slots() int {
+	const cpus, memory, least, most = 4, 6 << 30, 2, 6
+	if h.cpus <= 0 || h.memory == 0 {
+		return least
+	}
+	return max(least, min(h.cpus/cpus, int(min(h.memory/memory, most)), most))
+}
+
 func readHardware(scope, cgroup string) hardware {
 	h := hardware{machineCPUs(), machineMemory()}
 	if scope == scopeContainer {

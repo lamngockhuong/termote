@@ -1,6 +1,8 @@
 package main
 
 import (
+	"io"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -92,5 +94,61 @@ func TestGateHardwareSame(t *testing.T) {
 	}
 	if want := "counted " + strconv.Itoa(h.cpus) + "\n"; !strings.Contains(string(out), want) {
 		t.Errorf("on one CPU: %s, want %s", out, want)
+	}
+}
+
+func TestGateDefaultSlots(t *testing.T) {
+	const gb = 1 << 30
+	for _, x := range []struct {
+		h    hardware
+		want int
+	}{
+		{hardware{4, 8 * gb}, 2},
+		{hardware{12, 19 * gb}, 3},
+		{hardware{16, 16 * gb}, 2},
+		{hardware{32, 64 * gb}, 6},
+		{hardware{1, gb / 2}, 2},
+		{hardware{15, 64 * gb}, 3},
+		{hardware{64, 24*gb - 1}, 3},
+		{hardware{64, 24 * gb}, 4},
+		{hardware{512, math.MaxUint64}, 6},
+		{hardware{}, 2},
+		{hardware{32, 0}, 2},
+		{hardware{0, 64 * gb}, 2},
+	} {
+		if n := x.h.slots(); n != x.want {
+			t.Errorf("%+v = %d, want %d", x.h, n, x.want)
+		}
+	}
+}
+
+// Every place that needs the number of a user who set none takes the same one.
+func TestGateDefaultSlotsEverywhere(t *testing.T) {
+	old := gateHardware
+	gateHardware = func() hardware { return hardware{20, 64 << 30} }
+	defer func() { gateHardware = old }()
+	h := newGateHome(t)
+	c, _, _ := h.cli()
+	set, err := c.resolveGate("", nil)
+	if err != nil || set.cfg.Slots != 5 || set.source["slots"] != "default" {
+		t.Errorf("settings = %d from %s, %v", set.cfg.Slots, set.source["slots"], err)
+	}
+	if n := c.gateSlots(7); n != 5 {
+		t.Errorf("a waiting gate = %d", n)
+	}
+	if n := gateDefaults().Slots; n != 5 {
+		t.Errorf("without settings = %d", n)
+	}
+	s, err := (&checkGate{c}).wait(t.Context(), t.TempDir(), nil, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.close()
+	if n := s.hist.row.Slots; n == nil || *n != 5 {
+		t.Errorf("a check = %v", n)
+	}
+	h.config(`{"slots": 2}`)
+	if set, _ = c.resolveGate("", nil); set.cfg.Slots != 2 || c.gateSlots(7) != 2 {
+		t.Errorf("set = %d, %d", set.cfg.Slots, c.gateSlots(7))
 	}
 }

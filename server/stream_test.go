@@ -56,6 +56,8 @@ func TestMain(m *testing.M) {
 	// A fake terminal may never draw: its input goes through at once, except
 	// in the tests of the hold itself.
 	streamInputHold = 0
+	// The default number of slots is 2, whatever machine the tests run on.
+	gateHardware = func() hardware { return hardware{4, 8 << 30} }
 	switch os.Getenv(helperEnv) {
 	case "":
 		// Files' git runs with an empty hooks dir of the tests' own, not

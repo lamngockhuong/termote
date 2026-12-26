@@ -587,8 +587,9 @@ Commands:
   skills <cmd>         The orchestrator skill for Claude Code and Codex, embedded here:
                        install, uninstall [--agent claude|codex|all], status [--json]
   gate [options] -- <cmd>  Run a heavy command (a build, a test run) once the machine has room:
-                       it waits for one of 2 slots and while the machine is overloaded, then
-                       runs it unchanged and ends with its status (75: it did not run)
+                       it waits for a slot (2 to 6 by the machine's CPUs and memory; gate
+                       config set slots) and while the machine is overloaded, then runs it
+                       unchanged and ends with its status (75: it did not run)
                        [--max-wait <10m>] [--run-anyway] [--low-priority[=auto|on|off]]
                        [--pause-on-hold] [--max-pause <5m>] [--min-free <10GB>] [--label <name>]
   gate status          How loaded the machine is, the slots, the commands that run and wait, and
