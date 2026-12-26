@@ -166,7 +166,7 @@ func checkSettingValue(spec pwaSettingSpec, value json.RawMessage) string {
 			return "must be a string"
 		}
 		if !slices.Contains(spec.Values, any(s)) && !customThemeChoice.MatchString(s) {
-			return "must be one of " + formatValues(spec.Values) + ", or custom:<id>"
+			return "must be one of " + formatValues(spec.Values)
 		}
 	case "integer":
 		var f float64
@@ -190,7 +190,8 @@ func checkSettingValue(spec pwaSettingSpec, value json.RawMessage) string {
 	return ""
 }
 
-// customThemeChoice is a theme of the user's own, in the form the PWA keeps
+// customThemeChoice is a theme of the user's own, in the form the PWA keeps:
+// reserved, and named to nobody while the PWA has no such themes
 // (resolveThemeChoice, pwa/src/themes/theme-choice.ts). The server does not
 // know the browser's themes: one it does not have, the browser skips.
 var customThemeChoice = regexp.MustCompile(`^custom:[a-z0-9-]{1,40}$`)

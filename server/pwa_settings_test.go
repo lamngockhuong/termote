@@ -79,7 +79,7 @@ func TestSettingsProposalReasons(t *testing.T) {
 		`{"sidebarWidth":1.5}`:                                      "whole number",
 		`{"theme":"blue"}`:                                          `"light", "dark", "system"`,
 		`{"darkTheme":"gruvbox-light"}`:                             `"dracula"`,
-		`{"lightTheme":"custom:A"}`:                                 "or custom:<id>",
+		`{"lightTheme":"custom:A"}`:                                 `must be one of "auto", "amber-light"`,
 		`{"lightTheme":5}`:                                          "a string",
 		`{"nope":true}`:                                             "termote settings schema",
 		`{"notifyAgents":true}`:                                     "device only",

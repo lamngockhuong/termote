@@ -45,7 +45,7 @@
       "type": "themeChoice",
       "values": ["auto", "amber-light", "charcoal-light", "codex-light", "catppuccin-latte", "tokyo-night-day", "gruvbox-light", "one-light", "solarized-light", "kanagawa-lotus", "rose-pine-dawn"],
       "default": "auto",
-      "description": "Color theme of the light mode, terminal and code included; auto keeps the interface style's colors; custom:<id> is a theme of the user's own"
+      "description": "Color theme of the light mode, terminal and code included; auto keeps the interface style's colors"
     },
     {
       "key": "darkTheme",
@@ -53,7 +53,7 @@
       "type": "themeChoice",
       "values": ["auto", "amber", "charcoal", "codex", "black", "catppuccin-mocha", "tokyo-night", "gruvbox", "one-dark", "solarized", "kanagawa", "rose-pine", "dracula", "nord", "vesper"],
       "default": "auto",
-      "description": "Color theme of the dark mode, terminal and code included; auto keeps the interface style's colors; custom:<id> is a theme of the user's own"
+      "description": "Color theme of the dark mode, terminal and code included; auto keeps the interface style's colors"
     },
     {
       "key": "markdownStyle",

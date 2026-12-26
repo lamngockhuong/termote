@@ -34,13 +34,17 @@ func TestSettingsSchemaCommand(t *testing.T) {
 	out := tc.stdout.String()
 	for _, want := range []string{
 		"KEY", "editorVim", "true, false", `"light", "dark", "system"`, "6-24", "text, up to 200 bytes",
-		"lightTheme", "darkTheme", ", custom:<id>",
+		"lightTheme", "darkTheme", `"auto", "amber"`,
 		"list of folder names, up to 50", "{command: {key, inTerminal} | null}", `["node_modules",".ven...`,
 		"Set on the device only, never proposed: welcomeSeenVersion", "notifyAgents", "notifyDone", "inAppAlerts", "termote settings propose",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("schema table lacks %q:\n%s", want, out)
 		}
+	}
+	// Reserved, with nothing in the PWA to apply it
+	if strings.Contains(out, "custom:") {
+		t.Errorf("schema table offers a custom theme:\n%s", out)
 	}
 }
 
