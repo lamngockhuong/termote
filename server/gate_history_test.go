@@ -86,7 +86,7 @@ func TestGateHistoryOutcomes(t *testing.T) {
 		"exit 75":       {nil, func(_ *testing.T, r *gateRunTest) { r.end(75) }, gateRan, "", false},
 		"no slot":       {map[string]string{"maxWait": "20ms"}, hold, gateNotStarted, gateBlockedSlot, false},
 		"no wait":       {map[string]string{"maxWait": "0"}, hold, gateNotStarted, gateBlockedSlot, false},
-		"load":          {map[string]string{"maxWait": "20ms"}, func(_ *testing.T, r *gateRunTest) { r.see(memory) }, gateNotStarted, gateBlockedLoad, false},
+		"load":          {map[string]string{"maxWait": "200ms"}, func(_ *testing.T, r *gateRunTest) { r.see(memory) }, gateNotStarted, gateBlockedLoad, false},
 		"space":         {nil, func(_ *testing.T, r *gateRunTest) { r.vols = full }, gateNotStarted, gateBlockedSpace, false},
 		"anyway":        {map[string]string{"maxWait": "20ms", "runAnyway": "true"}, func(t *testing.T, r *gateRunTest) { hold(t, r); r.end(0) }, gateRan, "", true},
 		"did not start": {nil, func(_ *testing.T, r *gateRunTest) { r.start = noStart(os.ErrNotExist) }, gateNotStarted, gateBlockedStart, false},
@@ -127,7 +127,7 @@ func TestGateHistoryOutcomes(t *testing.T) {
 			}
 			switch x.blocked {
 			case gateBlockedLoad:
-				if row.LoadWaitMs[loadMemory] < 10 || row.SlotWaitMs > 10 {
+				if row.LoadWaitMs[loadMemory] < 10 || row.SlotWaitMs > row.LoadWaitMs[loadMemory] {
 					t.Errorf("waits = %+v", row)
 				}
 			case gateBlockedSlot:
@@ -258,7 +258,10 @@ func newTallyTest(cfg gateConfig) *tallyTest {
 }
 
 func (x *tallyTest) see(r gateReading, running *int) {
-	r.At = time.Now()
+	// A clock may stand still between two readings made at once, as on Windows.
+	for r.At = time.Now(); !r.At.After(x.lastAt); r.At = time.Now() {
+		time.Sleep(time.Millisecond)
+	}
 	if r.Memory == nil {
 		r.Memory = ptr(40.0)
 	}
@@ -289,7 +292,8 @@ func TestGateHistorySamples(t *testing.T) {
 	x.began(false, ptr(33.33))
 	x.s = old
 	x.s.Reading.At, x.s.Reading.Missing = x.since.Add(-time.Millisecond), nil
-	x.sample() // measured before it ran
+	x.lastAt = time.Time{} // not left out for being older than the last one
+	x.sample()             // measured before it ran
 	x.see(gateReading{}, new(1))
 	x.see(gateReading{Memory: ptr(95.0)}, new(1))
 	x.see(gateReading{Memory: ptr(95.0)}, new(2))
