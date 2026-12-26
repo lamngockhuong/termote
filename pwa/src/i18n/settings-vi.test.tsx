@@ -162,15 +162,19 @@ describe('Settings in Vietnamese', () => {
       'Thông báo',
       'File',
       'Mức sử dụng',
+      'Máy',
       'Dữ liệu',
     ])
       expect(screen.getByRole('heading', { name: group })).toBeTruthy()
-    // The Agents run's heading; no Connections without a page under it
+    // The headings of the Agents and Connections runs
     expect(within(nav).getByText('Agent')).toHaveAttribute(
       'data-cluster-heading',
       'agents',
     )
-    expect(within(nav).queryByText('Kết nối')).toBeNull()
+    expect(within(nav).getByText('Kết nối')).toHaveAttribute(
+      'data-cluster-heading',
+      'connections',
+    )
     expect(screen.getByRole('radio', { name: 'Trung tính' })).toBeTruthy()
     expect(screen.getByRole('radiogroup', { name: 'Màu nhấn' })).toBeTruthy()
     expect(screen.getByRole('radio', { name: 'Theo style' })).toBeTruthy()

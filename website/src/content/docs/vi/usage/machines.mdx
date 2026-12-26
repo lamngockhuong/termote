@@ -155,7 +155,7 @@ termote machine status                  # trạng thái server đang thấy: onl
 
 Sau mỗi lần lỗi, server chờ rồi mới thử lại (5 giây, mỗi lần gấp đôi, tối đa 5 phút);
 `termote machine status` và sidebar cho biết nguyên nhân. Khi máy đã bật lại hoặc VPN đã nối lại, bấm
-**Thử lại** dưới máy đó ở sidebar, hoặc cạnh máy trong **Cài đặt > Máy** của ứng dụng desktop, để server
+**Thử lại** dưới máy đó ở sidebar, hoặc cạnh máy trong **Cài đặt > Máy**, để server
 thử ngay mà không chờ. Khi máy vẫn lỗi, log của server ghi lại nguyên nhân sau mỗi lần bấm Thử lại, và
 nhắc lại nhiều nhất 10 phút một lần: xem bằng `termote logs server`.
 
@@ -196,6 +196,7 @@ Máy nào tạm thời chưa cần thì cứ để trong danh sách mà không t
 đóng kết nối SSH, không hỏi trạng thái máy đó nữa, ẩn nó khỏi sidebar (trừ khi bạn đang mở chính máy đó) và không còn thông báo từ các agent ở đó.
 Khóa, host key và các việc vẫn được giữ, nên khi bật lại bạn không phải thiết lập gì thêm. Mỗi máy được vô hiệu hóa
 riêng; ứng dụng desktop có nút **Vô hiệu hóa** và **Bật lại** cạnh từng máy trong **Cài đặt > Máy**.
+Trên trình duyệt, mục này chỉ liệt kê các máy và trạng thái của chúng.
 
 Trên máy đó không có gì dừng lại: các agent vẫn chạy, Tự động cũng vậy.
 

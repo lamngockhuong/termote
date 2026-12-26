@@ -78,6 +78,15 @@ vi.mock('./alert-webhook-section', () => ({
 vi.mock('./machines-section', () => ({
   MachinesSection: () => <div data-testid="machines-section" />,
 }))
+vi.mock('./machine-list-section', () => ({
+  MachineListSection: (p: { machines: unknown[]; readOnly: boolean }) => (
+    <div
+      data-testid="machine-list-section"
+      data-count={p.machines.length}
+      data-read-only={p.readOnly}
+    />
+  ),
+}))
 vi.mock('./logs-section', () => ({
   LogsSection: () => <div data-testid="logs-section" />,
 }))
@@ -2257,8 +2266,35 @@ describe('SettingsModal for a view-only device or with devices', () => {
     expect(
       screen.queryByRole('button', { name: 'Devices & sign-in' }),
     ).toBeNull()
-    // Nor a Connections heading, with no page under it in a browser
-    expect(screen.queryByText('Connections')).toBeNull()
+    // Connections still heads Machines
+    expect(screen.getByText('Connections')).toBeInTheDocument()
+  })
+
+  it('only lists the machines in a browser', () => {
+    renderWith({
+      initialGroup: 'machines',
+      readOnly: true,
+      machines: [{ id: 'a', label: 'Box', status: 'online' }],
+    })
+    const list = screen.getByTestId('machine-list-section')
+    expect(list).toHaveAttribute('data-count', '1')
+    expect(list).toHaveAttribute('data-read-only', 'true')
+    expect(screen.queryByTestId('machines-section')).toBeNull()
+    cleanup()
+    renderWith({ initialGroup: 'machines' })
+    expect(screen.getByTestId('machine-list-section')).toHaveAttribute(
+      'data-count',
+      '0',
+    )
+    cleanup()
+    desktop.isDesktop.mockReturnValue(true)
+    try {
+      renderWith({ initialGroup: 'machines' })
+      expect(screen.getByTestId('machines-section')).toBeInTheDocument()
+      expect(screen.queryByTestId('machine-list-section')).toBeNull()
+    } finally {
+      desktop.isDesktop.mockReturnValue(false)
+    }
   })
 
   // The rail top to bottom: a page by its id, a run's heading by its text,
@@ -2413,11 +2449,12 @@ describe('SettingsModal for a view-only device or with devices', () => {
     expect(screen.queryByRole('button', { name: 'Automation' })).toBeNull()
   })
 
-  it('has only Devices & sign-in under Connections in a browser', () => {
+  it('has only Machines and Devices & sign-in under Connections in a browser', () => {
     renderWith({ devices: true })
     const items = railItems()
     expect(items.slice(items.indexOf('# Connections'))).toEqual([
       '# Connections',
+      'machines',
       'devices',
       '-',
       'data',

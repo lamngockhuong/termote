@@ -1795,6 +1795,8 @@ Run on Windows (native and with a WSL target), Linux (with a tray and without) a
       wants 8 characters, twice the same; the app is still signed in after the restart, a browser has to sign in again
 - [ ] Settings > Machines > Add a machine offers the `Host` names of `~/.ssh/config`; picking one only fills the
       field, and nothing connects before **Connect**. A machine that is offline has **Retry**
+- [ ] In a browser, Settings > Machines only lists the machines with their status, and says to add one with the desktop
+      app or `termote machine add`; an offline one has **Retry**, except on a view-only device
 
 ### Log and Debug Mode
 

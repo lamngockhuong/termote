@@ -1073,6 +1073,10 @@ export default {
   'settings.group.machines': 'Machines',
   'settings.machines.intro':
     'Other computers this Termote reaches over SSH, listed in the sidebar. Adding one runs your own ssh (your ~/.ssh/config, a jump host too); the app asks before it connects, shows the host key the machine offers, and asks again before it installs anything there.',
+  'settings.machines.viewIntro':
+    'Other computers this Termote reaches over SSH. Open one from the sidebar.',
+  'settings.machines.viewManage':
+    'To add, disable or remove one, use Settings > Machines of the desktop app, or run on the computer Termote runs on:',
   'settings.machines.none': 'No machine yet.',
   'settings.machines.remove': 'Remove',
   'settings.machines.disable': 'Disable',
