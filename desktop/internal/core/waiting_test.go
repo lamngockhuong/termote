@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -76,6 +77,47 @@ func TestBuildWaiting(t *testing.T) {
 	}
 	if !l.equal(buildWaiting(snap, p)) || l.equal(WaitingList{}) {
 		t.Fatal("equal")
+	}
+}
+
+// titledSnapshot: tabs nobody named whose agent titled its conversation, in a
+// workspace shown, one hidden in the tests and that one's worktree; the last
+// tab was given its name.
+const titledSnapshot = `{"groups":[
+ {"id":"$1","name":"proj","tabs":[
+  {"id":"@1","name":"6","autoNamed":true,"panes":[
+   {"id":"%1","title":"Write the docs","agent":{"name":"claude","status":"done"}},
+   {"id":"%2","active":true,"title":"✳ Fix the\u202e login bug","agent":{"name":"claude","status":"blocked"}}]},
+  {"id":"@5","name":"api","panes":[{"id":"%5","active":true,"title":"Add a retry","agent":{"name":"codex","status":"done"}}]},
+  {"id":"@6","name":"7","autoNamed":true,"panes":[{"id":"%6","active":true,"title":"\u202e\u2066","agent":{"name":"codex","status":"done"}}]}]},
+ {"id":"$2","name":"secret","tabs":[{"id":"@2","name":"8","autoNamed":true,"panes":[{"id":"%3","active":true,"title":"Ship the secret","agent":{"name":"claude","status":"blocked"}}]}]},
+ {"id":"$3","name":"secret-wt","worktree":{"parent":"$2"},"tabs":[{"id":"@3","name":"9","autoNamed":true,"panes":[{"id":"%4","active":true,"title":"Ship the secret","agent":{"name":"claude","status":"done"}}]}]}
+]}`
+
+// A tab nobody named is called by its conversation's title, cleaned, the
+// active pane's for every row of the tab; its link stays the pane's. Nothing
+// of a hidden workspace or its worktree is, nor before the page told which
+// ones are hidden.
+func TestBuildWaitingTitles(t *testing.T) {
+	snap := parseSnapshot(t, titledSnapshot)
+	p := &Prefs{}
+	if l := buildWaiting(snap, p); l.Total != 6 || len(l.Agents) != 0 {
+		t.Fatalf("unknown: %+v", l)
+	}
+	postPrefs(t, p, `{"hidden":["\u0000secret"]}`)
+	l := buildWaiting(snap, p)
+	want := []WaitingAgent{
+		{Name: "claude", Group: "proj", Tab: "Fix the login bug", Blocked: true, Link: "/#/s/%241/%401/%252"},
+		{Name: "claude", Group: "proj", Tab: "Fix the login bug", Link: "/#/s/%241/%401/%251"},
+		{Name: "codex", Group: "proj", Tab: "api", Link: "/#/s/%241/%405/%255"},
+		{Name: "codex", Group: "proj", Tab: "7", Link: "/#/s/%241/%406/%256"},
+	}
+	if l.Hidden != 2 || !slices.Equal(l.Agents, want) {
+		t.Fatalf("%+v", l)
+	}
+	p.ForgetHidden()
+	if l := buildWaiting(snap, p); len(l.Agents) != 0 {
+		t.Fatalf("forgotten: %+v", l)
 	}
 }
 

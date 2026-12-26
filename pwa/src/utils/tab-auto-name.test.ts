@@ -7,6 +7,7 @@ import {
   shortenAutoName,
   tabName,
 } from './tab-auto-name'
+import cases from './tab-auto-name-cases.json'
 
 const pane = (
   title: string,
@@ -32,6 +33,12 @@ const named = (title: string, agent = 'claude', more: Partial<MuxPane> = {}) =>
   autoTabName(tab([pane(title, agent, more)]))
 
 describe('autoTabName', () => {
+  // The same cases hold the service worker's copy (notify-sw.test.ts) and the
+  // desktop app's (desktop/internal/core/tab_name_test.go): change them here.
+  it.each(cases)('shared case: $name', ({ tab: shared, want }) => {
+    expect(autoTabName(shared as unknown as MuxTab) ?? '').toBe(want)
+  })
+
   it("names a tab after Claude Code's topic, without its spinner", () => {
     expect(named('✳ Fix the login bug')).toBe('Fix the login bug')
     expect(named('⠐ Fix the login bug')).toBe('Fix the login bug')

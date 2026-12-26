@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import badgeFixture from '../../../server/testdata/badge-snapshot.json'
 import source from '../../public/notify-sw.js?raw'
 import { buildSessions } from '../hooks/use-local-sessions'
-import type { MuxPane, MuxSnapshot } from '../hooks/use-mux-api'
+import type { MuxPane, MuxSnapshot, MuxTab } from '../hooks/use-mux-api'
 import { LOCALES } from '../i18n'
 import { tFor } from '../i18n/i18n-context'
 import { cleanName, notificationContent } from '../utils/agent-notify'
@@ -14,6 +14,7 @@ import {
 } from '../utils/hidden-workspaces'
 import { LOCALE_CACHE, LOCALE_URL } from '../utils/notify-locale'
 import { NOTIFY_WORKER_VERSION } from '../utils/notify-permission'
+import autoNameCases from '../utils/tab-auto-name-cases.json'
 
 type Listener = (event: unknown) => void
 
@@ -623,6 +624,20 @@ describe('notify-sw.js', () => {
         const got = await bodies(snapshotOf(panes, true))
         expect(got.worker).toBe(got.page)
         expect(got.worker).toBe(`${agent} · work / ${name}`)
+      })
+
+      // The desktop app's copy is held to the same cases
+      // (desktop/internal/core/tab_name_test.go).
+      it.each(autoNameCases)('shared case: $name', async ({ tab, want }) => {
+        const snap = snapshotOf(
+          tab.panes as unknown as MuxPane[],
+          (tab as Partial<MuxTab>).autoNamed,
+        )
+        const got = await bodies(snap)
+        expect(got.worker).toBe(got.page)
+        expect(got.worker.endsWith(` · work / ${cleanName(want) || '6'}`)).toBe(
+          true,
+        )
       })
 
       it('counts code points without Intl.Segmenter, as the page does', async () => {

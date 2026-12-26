@@ -119,6 +119,36 @@ func (d *fakeDaemon) emit(t *testing.T, member string, id uint32, arg any) {
 	}
 }
 
+// A body for Wails, which sends it as it is: escaped once, only when the
+// daemon that owns the name now reads markup, one without buttons too; as it
+// is when no daemon or no bus answers.
+func TestDaemonBody(t *testing.T) {
+	const body, escaped = "Fix <b> & co", "Fix &lt;b&gt; &amp; co"
+	addr := privateBus(t)
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", addr)
+	check := func(what, want string) {
+		t.Helper()
+		if got := DaemonBody(body); got != want {
+			t.Errorf("%s: %q, want %q", what, got, want)
+		}
+	}
+	check("no daemon", body)
+	plain := startDaemon(t, addr, "actions", "body")
+	check("no markup", body)
+	if _, err := plain.conn.ReleaseName(notifyDest); err != nil {
+		t.Fatal(err)
+	}
+	marked := startDaemon(t, addr, "body", "body-markup")
+	check("markup, no buttons", escaped)
+	// Nothing to escape: the daemon is not asked.
+	marked.conn.Close()
+	if got := DaemonBody("plain text"); got != "plain text" {
+		t.Errorf("plain: %q", got)
+	}
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent/bus")
+	check("no bus", body)
+}
+
 type clickSeen struct{ link, token, action string }
 
 func TestDBusNotifier(t *testing.T) {
