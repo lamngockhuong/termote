@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest'
 import html from '../index.html?raw'
 import viteConfig from '../vite.config.ts?raw'
 import css from './index.css?raw'
+import { contrast, parseHex, translucent } from './themes/color-math'
+import { type ContrastPair, SHARED_PAIRS } from './themes/contrast-pairs'
 import {
   type AccentColor,
   accentColor,
@@ -104,98 +106,27 @@ describe('design tokens', () => {
   })
 })
 
-// WCAG relative luminance and contrast ratio of two #rrggbb colours
-function luminance(hex: string) {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-  })
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-function contrast(a: string, b: string) {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
-  return (hi + 0.05) / (lo + 0.05)
+// Every pair of these groups (themes/contrast-pairs.ts) reads with those tokens
+function expectPairs(t: Map<string, string>, groups: ContrastPair['group'][]) {
+  const read = (name: string) => t.get(name)!
+  const pairs = SHARED_PAIRS.filter((p) => groups.includes(p.group))
+  expect(pairs.length).toBeGreaterThan(0)
+  for (const p of pairs) {
+    expect(
+      contrast(p.text(read), p.ground(read)),
+      p.name,
+    ).toBeGreaterThanOrEqual(4.5)
+  }
 }
 
-describe('avatar colours', () => {
+describe('text, Markdown, diff and avatar colours', () => {
   const modes = styles.flatMap((s) => [
     { name: `${s.id} light`, t: s.light },
     { name: `${s.id} dark`, t: s.dark },
   ])
-  it.each(modes)('$name: a white letter reads on every avatar', ({ t }) => {
-    for (let i = 1; i <= 8; i++) {
-      const bg = t.get(`--tm-avatar-${i}`)!
-      expect(
-        contrast('#ffffff', bg),
-        `--tm-avatar-${i} ${bg}`,
-      ).toBeGreaterThanOrEqual(4.5)
-    }
+  it.each(modes)('$name: every pair keeps 4.5:1', ({ t }) => {
+    expectPairs(t, ['text', 'markdown', 'diff', 'avatar'])
   })
-})
-
-describe('diff colours', () => {
-  const modes = styles.flatMap((s) => [
-    { name: `${s.id} light`, t: s.light },
-    { name: `${s.id} dark`, t: s.dark },
-  ])
-  it.each(modes)('$name: diff text and line numbers stay readable', ({ t }) => {
-    for (const bg of ['--tm-diff-add', '--tm-diff-del']) {
-      for (const fg of ['--tm-fg', '--tm-fg-muted']) {
-        expect(
-          contrast(t.get(fg)!, t.get(bg)!),
-          `${fg} on ${bg}`,
-        ).toBeGreaterThanOrEqual(4.5)
-      }
-    }
-  })
-})
-
-// The --tm-md-* colors of the tinted and colorful Markdown styles
-// (markdown-style.ts): the color itself (colorful) and 45% of it toward
-// --tm-fg (tinted, color-mix in srgb) read on every ground a reply or a
-// preview sits on.
-function mix(a: string, b: string, part: number) {
-  const channel = (i: number) =>
-    Math.round(
-      Number.parseInt(a.slice(i, i + 2), 16) * part +
-        Number.parseInt(b.slice(i, i + 2), 16) * (1 - part),
-    )
-      .toString(16)
-      .padStart(2, '0')
-  return `#${[1, 3, 5].map(channel).join('')}`
-}
-
-describe('markdown colours', () => {
-  const modes = styles.flatMap((s) => [
-    { name: `${s.id} light`, t: s.light },
-    { name: `${s.id} dark`, t: s.dark },
-  ])
-  const tokens = ['heading', 'subheading', 'strong', 'emphasis', 'code']
-  it.each(modes)(
-    '$name: every Markdown color reads, plain and tinted',
-    ({ t }) => {
-      const fg = t.get('--tm-fg')!
-      for (const name of tokens) {
-        const color = t.get(`--tm-md-${name}`)
-        expect(color, name).toMatch(/^#[0-9a-f]{6}$/)
-        for (const ground of [
-          '--tm-bg',
-          '--tm-surface',
-          '--tm-surface-raised',
-        ]) {
-          const bg = t.get(ground)!
-          expect(
-            contrast(color!, bg),
-            `--tm-md-${name} on ${ground}`,
-          ).toBeGreaterThanOrEqual(4.5)
-          expect(
-            contrast(mix(color!, fg, 0.45), bg),
-            `tinted --tm-md-${name} on ${ground}`,
-          ).toBeGreaterThanOrEqual(4.5)
-        }
-      }
-    },
-  )
 })
 
 // APCA 0.0.98G-4g lightness contrast (Lc) of light text on a dark background,
@@ -224,17 +155,6 @@ describe('dark text brightness', () => {
       const lc = apcaDarkLc(s.dark.get(fg)!, s.dark.get('--tm-bg')!)
       expect(lc, s.id).toBeGreaterThanOrEqual(min)
       expect(lc, s.id).toBeLessThanOrEqual(max)
-    }
-  })
-
-  it.each(styles)('$id dark text keeps 4.5:1 on every surface', (s) => {
-    for (const fg of ['--tm-fg', '--tm-fg-muted', '--tm-fg-subtle']) {
-      for (const bg of ['--tm-bg', '--tm-surface', '--tm-surface-raised']) {
-        expect(
-          contrast(s.dark.get(fg)!, s.dark.get(bg)!),
-          `${fg} on ${bg}`,
-        ).toBeGreaterThanOrEqual(4.5)
-      }
     }
   })
 })
@@ -317,26 +237,6 @@ describe('pre-paint script and browser colours', () => {
   })
 })
 
-// #rrggbb or rgb(r g b / a) as 0-255 channels and an alpha
-function parseColor(value: string): { rgb: number[]; alpha: number } {
-  if (value.startsWith('#')) {
-    return {
-      rgb: [1, 3, 5].map((i) => Number.parseInt(value.slice(i, i + 2), 16)),
-      alpha: 1,
-    }
-  }
-  const m = value.match(/^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/)
-  if (!m) throw new Error(`unparsed colour ${value}`)
-  return { rgb: [m[1], m[2], m[3]].map(Number), alpha: Number(m[4]) }
-}
-const toHex = (rgb: number[]) =>
-  `#${rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`
-// `top` at `alpha` over an opaque `bottom`, both #rrggbb or rgb()
-function over(top: number[], alpha: number, bottom: string) {
-  const b = parseColor(bottom).rgb
-  return toHex(top.map((c, i) => c * alpha + b[i] * (1 - alpha)))
-}
-
 describe('accent colors', () => {
   const colors = UI_ACCENTS.filter((a): a is AccentColor => a.id !== 'auto')
   const accentBlocks = colors.map((a) => ({
@@ -348,10 +248,6 @@ describe('accent colors', () => {
     { style: s.id, dark: false, t: s.light },
     { style: s.id, dark: true, t: s.dark },
   ])
-  const surfaces = ['--tm-bg', '--tm-surface', '--tm-surface-raised']
-  const softBases = [...surfaces, '--tm-term-bg']
-  const softAlpha = (t: Map<string, string>) =>
-    Number(t.get('--tm-accent-soft-alpha'))
 
   it('keeps every block in index.css equal to UI_ACCENTS', () => {
     for (const { a, light, dark } of accentBlocks) {
@@ -362,9 +258,8 @@ describe('accent colors', () => {
         expect(m.get('--tm-accent'), a.id).toBe(pair[0])
         expect(m.get('--tm-accent-fg'), a.id).toBe(pair[1])
         expect(m.get('--tm-accent-text'), a.id).toBe(pair[2])
-        const [r, g, b] = parseColor(pair[0]).rgb
         expect(m.get('--tm-accent-soft'), a.id).toBe(
-          `rgb(${r} ${g} ${b} / var(--tm-accent-soft-alpha))`,
+          `rgb(${parseHex(pair[0]).join(' ')} / var(--tm-accent-soft-alpha))`,
         )
       }
     }
@@ -387,50 +282,10 @@ describe('accent colors', () => {
     }
   })
 
-  it.each(
-    accentBlocks.flatMap(({ a }) =>
-      modes.map((m) => ({
-        name: `${a.id} on ${m.style} ${m.dark ? 'dark' : 'light'}`,
-        pair: m.dark ? a.dark : a.light,
-        t: m.t,
-      })),
-    ),
-  )('$name: buttons and accent text keep 4.5:1', ({ pair, t }) => {
-    const [accent, fg] = pair
-    expect(contrast(fg, accent), 'accent-fg on accent').toBeGreaterThanOrEqual(
-      4.5,
-    )
-    for (const bg of surfaces) {
-      expect(contrast(accent, t.get(bg)!), bg).toBeGreaterThanOrEqual(4.5)
-    }
-  })
-
-  // Accent text on the soft tint (the selected tab, segment or item):
-  // --tm-accent-text keeps 4.5:1 on the tint laid over every surface, for each
-  // style's own accent and for every chosen color on every style.
-  function expectTextOnTint(
-    text: string,
-    tint: { rgb: number[]; alpha: number },
-    t: Map<string, string>,
-  ) {
-    for (const bg of softBases) {
-      const ratio = contrast(text, over(tint.rgb, tint.alpha, t.get(bg)!))
-      expect(ratio, `on the tint over ${bg}`).toBeGreaterThanOrEqual(4.5)
-    }
-    for (const bg of surfaces) {
-      expect(contrast(text, t.get(bg)!), bg).toBeGreaterThanOrEqual(4.5)
-    }
-  }
-
+  // Accent text also on the soft tint (the selected tab, segment or item)
   it.each(modes.map((m) => ({ ...m, mode: m.dark ? 'dark' : 'light' })))(
-    '$style $mode: selected accent text keeps 4.5:1 on the tint',
-    ({ t }) => {
-      expectTextOnTint(
-        t.get('--tm-accent-text')!,
-        parseColor(t.get('--tm-accent-soft')!),
-        t,
-      )
-    },
+    '$style $mode: its own accent text keeps 4.5:1',
+    ({ t }) => expectPairs(t, ['accentText']),
   )
 
   it.each(
@@ -441,9 +296,16 @@ describe('accent colors', () => {
         t: m.t,
       })),
     ),
-  )('$name: selected accent text keeps 4.5:1 on the tint', ({ pair, t }) => {
-    const tint = { rgb: parseColor(pair[0]).rgb, alpha: softAlpha(t) }
-    expectTextOnTint(pair[2], tint, t)
+  )('$name: buttons and accent text keep 4.5:1', ({ pair, t }) => {
+    const alpha = Number(t.get('--tm-accent-soft-alpha'))
+    const chosen = new Map([
+      ...t,
+      ['--tm-accent', pair[0]],
+      ['--tm-accent-fg', pair[1]],
+      ['--tm-accent-text', pair[2]],
+      ['--tm-accent-soft', translucent(pair[0], alpha)],
+    ])
+    expectPairs(chosen, ['accent', 'accentText'])
   })
 })
 

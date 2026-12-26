@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CONNECTION_GRACE_MS } from '../hooks/use-connection-grace'
 import type { StreamControl, TermSize } from '../hooks/use-term-socket'
 import css from '../index.css?raw'
+import { THEMES } from '../themes/terminal-palettes'
 import { type AccentColor, UI_ACCENTS } from '../ui-style'
 import { paneSelection, resetPaneSelections } from '../utils/pane-selection'
 import { terminalFontFamily } from '../utils/terminal-font'
@@ -17,7 +18,6 @@ import {
   stripTerminalReplies,
   type TerminalHandle,
   TerminalView,
-  THEMES,
   terminalTheme,
   wheelRows,
   zoomFontSize,

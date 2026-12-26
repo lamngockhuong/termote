@@ -16,6 +16,7 @@ import { terminalShortcut } from '../hooks/use-shortcuts'
 import { type StreamControl, useTermSocket } from '../hooks/use-term-socket'
 import { useT } from '../i18n/i18n-context'
 import type { MessageKey } from '../i18n/messages/en'
+import { THEMES } from '../themes/terminal-palettes'
 import {
   accentColor,
   readToken,
@@ -163,62 +164,6 @@ const FAILED_TEXT: Record<
   error: 'shell.terminal.lost',
   evicted: 'shell.connection.evicted',
   exited: 'shell.connection.disconnected',
-}
-
-// Foreground colours reach WCAG AA (4.5:1) on the terminal background of every
-// UI style (ANSI black stays black: programs use it as a background). On the
-// light background the bright colours are darker than the normal ones, so they
-// stay AA and still tell apart. The backgrounds here are the neutral style's,
-// used when no token is readable.
-export const THEMES = {
-  light: {
-    background: '#f7f7f8',
-    foreground: '#24292e',
-    cursor: '#24292e',
-    cursorAccent: '#f7f7f8',
-    selectionBackground: 'rgba(3, 102, 214, 0.3)',
-    selectionForeground: '#24292e',
-    black: '#24292e',
-    red: '#d42d3d',
-    green: '#208037',
-    yellow: '#8c6c00',
-    blue: '#0366d6',
-    magenta: '#6f42c1',
-    cyan: '#1b7c83',
-    white: '#68707a',
-    brightBlack: '#586069',
-    brightRed: '#b11f2b',
-    brightGreen: '#19682b',
-    brightYellow: '#705805',
-    brightBlue: '#0052b0',
-    brightMagenta: '#582fa3',
-    brightCyan: '#226475',
-    brightWhite: '#545b63',
-  },
-  dark: {
-    background: '#0c0c0e',
-    foreground: '#d2d2d2',
-    cursor: '#adadad',
-    cursorAccent: '#0c0c0e',
-    selectionBackground: 'rgba(255, 255, 255, 0.2)',
-    selectionForeground: '#ffffff',
-    black: '#000000',
-    red: '#f22200',
-    green: '#5ea702',
-    yellow: '#cfae00',
-    blue: '#457fba',
-    magenta: '#95709a',
-    cyan: '#00a7aa',
-    white: '#dbded8',
-    brightBlack: '#7b7d79',
-    brightRed: '#f54235',
-    brightGreen: '#99e343',
-    brightYellow: '#fdeb61',
-    brightBlue: '#84b0d8',
-    brightMagenta: '#bc94b7',
-    brightCyan: '#37e6e8',
-    brightWhite: '#f1f1f0',
-  },
 }
 
 // Weight of a chosen accent under selected text: selectionForeground keeps
