@@ -155,7 +155,7 @@ export function OverviewScreen({
   // The activity log: a column beside the cards on a wide screen, a sheet
   // anywhere else.
   const [logOpen, setLogOpen] = useState(false)
-  // Where OverviewJobs puts a job's details on a wide screen
+  // Where OverviewJobs puts a job's details on a wide screen, over the list
   const [detailSlot, setDetailSlot] = useState<HTMLDivElement | null>(null)
   const wide = useMediaQuery('(min-width: 1280px)')
   const isMobile = useIsMobile()
@@ -584,8 +584,8 @@ export function OverviewScreen({
           </IconButton>
         </div>
       </div>
-      <div className="flex min-h-0 flex-1">
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-3 scrollbar-hover">
+      <div className="relative flex min-h-0 flex-1 overflow-x-clip">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto px-3 py-3 scrollbar-hover">
           {overview.error && (
             <p role="status" className="mb-3 text-[12px] text-fg-muted">
               {t('tasks.overview.readFailed')}
@@ -602,6 +602,7 @@ export function OverviewScreen({
                   onFocused={() => setPlanFocus(undefined)}
                   activityOpen={logOpen}
                   wide={wide}
+                  covered={shownTab !== 'plan'}
                   detailSlot={detailSlot}
                   onCloseActivity={() => setLogOpen(false)}
                   groups={allGroups}
@@ -821,7 +822,7 @@ export function OverviewScreen({
             )}
           </div>
         </div>
-        {/* The Plan tab's job details, a column of their own (OverviewJobs):
+        {/* The Plan tab's job details, over the list's right (OverviewJobs):
           hidden, not emptied, on the Agents tab, so they outlive a switch as
           the panels do */}
         <div

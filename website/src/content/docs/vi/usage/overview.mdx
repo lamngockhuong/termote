@@ -92,7 +92,8 @@ cho các agent khác. Agent có pane bị đóng cũng được bỏ chọn. B�
 Khi một [orchestrator](/vi/usage/orchestrator/) giao việc, tab **Kế hoạch** hiện sổ việc của nó thành các
 cột, xếp theo mức cần bạn: **Đang chờ bạn** (agent đang ở một hộp thoại) luôn hiện, rồi tới **Xong, chưa
 đọc**, **Đang chạy**, **Cần xem lại** và **Chưa làm**. Dòng phía trên các cột đếm số việc đang mở và nêu
-tên những group chưa có việc nào. Trên điện thoại, các cột xếp chồng lên nhau. Mỗi cột xếp theo mức ưu tiên;
+tên những group chưa có việc nào. Trên màn hình rộng, các cột có cùng một
+bề rộng cố định và nằm trên một hàng, thiếu chỗ thì cuộn ngang; trên điện thoại, chúng xếp chồng lên nhau. Mỗi cột xếp theo mức ưu tiên;
 trong cột **Chưa làm**, những việc không chờ việc nào đứng trước. Thẻ của một việc hiện tiêu đề và trạng
 thái, việc agent của nó đang làm, pane và nhánh, diff gần nhất và các ủy quyền còn hiệu lực. Thẻ còn có dấu
 cho mức ưu tiên cao hoặc thấp, **Chờ N việc** với số việc nó còn chờ (màu đỏ khi một trong số đó thất bại
@@ -132,9 +133,11 @@ Nút **?** ở đầu tab (và dòng gợi ý khi Kế hoạch còn trống) m�
 [cài skill orchestrator](/vi/usage/orchestrator/#cài-skill), mỗi lệnh có sẵn để sao chép. Chưa có skill
 thì **Thêm việc** vẫn thêm việc bằng tay được.
 
-Chạm vào một việc (thẻ của nó, hoặc tiêu đề trong bảng) để mở chi tiết: trên màn hình rộng, chi tiết nằm
-cạnh các cột, thế chỗ cột Hoạt động (mở Hoạt động thì chi tiết đóng lại); trên điện thoại, chi tiết là một
-sheet. Trong đó có nút mở pane của việc, **Ủy quyền** và **Sửa**, rồi tới trạng thái, agent, nhánh, thư mục
+Chạm vào một việc (thẻ của nó, hoặc tiêu đề trong bảng) để mở chi tiết. Trên màn hình rộng, chi tiết
+nổi trên phần bên phải của các cột, còn các cột vẫn ở nguyên chỗ cũ: cuộn ngang để đưa cột bị che ra ngoài,
+hoặc dùng hai nút mũi tên ở đầu phần chi tiết để sang việc trước hay việc kế tiếp trong cùng cột. Nhấn
+**Esc**, bấm nút đóng, bấm vào chỗ trống của Kế hoạch hoặc mở Hoạt động đều đóng chi tiết. Trên điện thoại,
+chi tiết là một sheet. Trong đó có nút mở pane của việc, **Ủy quyền** và **Sửa**, rồi tới trạng thái, agent, nhánh, thư mục
 worktree, diff gần nhất, mức ưu tiên, workspace, các việc nó chờ và các việc chờ nó (mỗi việc mở được chi
 tiết của nó), prompt, ghi chú, các ủy quyền còn hiệu lực, các hộp thoại đã được trả lời theo ủy quyền và
 lịch sử của việc. Mỗi ủy quyền còn hiệu lực ghi khi nào nó hết hạn và đã được dùng bao nhiêu lần; **Thu

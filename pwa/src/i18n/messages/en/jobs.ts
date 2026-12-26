@@ -35,10 +35,12 @@ export default {
   'jobs.openCount_one': '{count} open job',
   'jobs.openCount_other': '{count} open jobs',
   'jobs.groupEmpty': '{name} 0',
+  'jobs.groupName.waiting': 'Waiting for you',
   'jobs.groupName.unread': 'Done, not read',
   'jobs.groupName.running': 'Running',
   'jobs.groupName.review': 'To review',
   'jobs.groupName.todo': 'To do',
+  'jobs.groupName.finished': 'Finished',
   // The finished jobs' table
   'jobs.table.label': 'Finished jobs',
   'jobs.table.job': 'Job',
@@ -171,6 +173,10 @@ export default {
   'jobs.owner.clear': 'Show every orchestrator',
   // A job's details (components/job-detail.tsx); {ago}: "3 min ago"
   'jobs.detail.close': 'Close the details',
+  'jobs.detail.previous': 'Previous job in the column',
+  'jobs.detail.next': 'Next job in the column',
+  // Where the job is in its column: "To do · 2 of 8"
+  'jobs.detail.place': '{group} · {n} of {total}',
   'jobs.detail.state': 'State',
   'jobs.detail.agent': 'Agent',
   'jobs.detail.branch': 'Branch',

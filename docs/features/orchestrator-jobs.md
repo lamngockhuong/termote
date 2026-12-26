@@ -218,6 +218,15 @@ jobs too (made by `schedule:<id>`, titled with their run's date and time).
   made without it, with a warning (`server/cli_agents_jobs_transfer.go#cli.agentsJobImport`).
 - Neither command runs under `--machine` (`server/cli_agents_machine.go#cli.agentsOnMachine`).
 
+### The Plan on a wide screen
+
+- From 1280 px the columns keep one width in one row and scroll sideways with the overview's scroller; what
+  is above and below them stays in place (`pwa/src/components/overview-jobs.tsx#OverviewJobs`).
+- A job's details float over the right of the list, so no card moves or changes size as they open, change or
+  close. Two buttons go to the job before and after it as its column lists them; Escape, the close button, a
+  click on the list's empty space and opening the Activity close them, the first three giving the focus back to
+  the job (`pwa/src/components/overview-jobs.tsx#OverviewJobs`).
+
 ### Removing and pruning
 
 - `job remove` removes a finished job only; an unfinished one is refused with a hint to set it
